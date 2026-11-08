@@ -1587,6 +1587,34 @@ static JSValue f_wl_grab_keys(JSContext *c, JSValueConst this_val, int argc, JSV
     JS_FreeCString(c, name);
     return JS_NewBool(c, ok);
 }
+/* lord.wayland.claimKeys([{ vendor, product, code }]) → how many were taken: the keys and mouse buttons the person
+ * gave an action on one device (Settings → Devices, sdk/hiddevices.js), which then stay with LordOS on that device
+ * even when an app has the keyboard. Replaces the whole list; keygrab_assignable refuses any key that types, a
+ * modifier, Esc, the arrows and F1–F12. At most KEYGRAB_CLAIMS_MAX. */
+static JSValue f_wl_claim_keys(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (argc < 1 || !JS_IsArray(c, argv[0])) return JS_NewInt32(c, 0);
+    keygrab_claim_clear();
+    int64_t len = 0;
+    JSValue lv = JS_GetPropertyStr(c, argv[0], "length");
+    JS_ToInt64(c, &len, lv);
+    JS_FreeValue(c, lv);
+    int taken = 0;
+    for (int64_t i = 0; i < len && i < KEYGRAB_CLAIMS_MAX; i++) {
+        JSValue e = JS_GetPropertyUint32(c, argv[0], (uint32_t)i);
+        int32_t v = -1, p = -1, k = -1;
+        if (JS_IsObject(e)) {
+            JSValue x = JS_GetPropertyStr(c, e, "vendor"), y = JS_GetPropertyStr(c, e, "product"), z = JS_GetPropertyStr(c, e, "code");
+            if (JS_IsNumber(x) && JS_IsNumber(y) && JS_IsNumber(z) && !JS_ToInt32(c, &v, x) && !JS_ToInt32(c, &p, y) && !JS_ToInt32(c, &k, z))
+                taken += keygrab_claim_add(v, p, k);
+            JS_FreeValue(c, x);
+            JS_FreeValue(c, y);
+            JS_FreeValue(c, z);
+        }
+        JS_FreeValue(c, e);
+    }
+    return JS_NewInt32(c, taken);
+}
 static JSValue f_wl_fullscreen(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
     return JS_NewBool(c, wl_fullscreen_active());
@@ -1594,6 +1622,7 @@ static JSValue f_wl_fullscreen(JSContext *c, JSValueConst this_val, int argc, JS
 
 static const JSCFunctionListEntry wayland_funcs[] = {
     JS_CFUNC_DEF("grabKeys", 1, f_wl_grab_keys),
+    JS_CFUNC_DEF("claimKeys", 1, f_wl_claim_keys),
     JS_CFUNC_DEF("fullscreen", 0, f_wl_fullscreen),
     JS_CFUNC_DEF("paste", 0, f_wl_paste),
     JS_CFUNC_DEF("hasKeyboard", 0, f_wl_has_focus),

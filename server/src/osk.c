@@ -21,6 +21,7 @@ int osk_key_allowed(int code) {
     switch (code) {
     case KEY_BACKSPACE: case KEY_ENTER: case KEY_TAB: case KEY_ESC:
     case KEY_LEFT: case KEY_RIGHT: case KEY_UP: case KEY_DOWN:
+    case KEY_BACK: case KEY_FORWARD:            /* a key or button given Back or Forward (sdk/hiddevices.js) */
         return 1;
     default:
         return 0;

@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "about": "Device profiles for Settings → Keyboard and Mouse & Trackpad, Devices (sdk/hiddevicemodel.js, docs/SHORTCUTS.md). Data only: which special keys and buttons a known device has, under which name and icon, and a default action that differs from the generic one. A device without a profile still works: every key it declares in the generic catalog does. ids are matched first (bus 3 USB or a receiver, 5 Bluetooth; vendor and product in hex), then names (regular expressions over the evdev name). Only ids checked against the kernel's report on a real device or systemd's hwdb are listed; the names cover the rest of the family.",
+  "profiles": [
+    {
+      "id": "logitech-mx-keys",
+      "kind": "keyboard",
+      "icon": "keyboard",
+      "ids": [
+        { "bus": 3, "vendor": "046d", "product": "408a", "source": "/proc/bus/input/devices on the maintainer's machine; hwdb 60-input-id (Logitech MX Keys)" }
+      ],
+      "names": ["^(Logitech )?MX Keys( S| Mini| for Mac| for Business)?( Keyboard)?$", "^(Logitech )?MX Mechanical( Mini)?( Keyboard)?$"],
+      "keys": [
+        { "code": 224, "id": "brightnessDown" },
+        { "code": 225, "id": "brightnessUp" },
+        { "code": 229, "id": "keyLightDown" },
+        { "code": 230, "id": "keyLightUp" },
+        { "code": 204, "id": "allApps" },
+        { "code": 586, "id": "dictate" },
+        { "code": 585, "id": "emoji" },
+        { "code": 99, "id": "printScreen" },
+        { "code": 190, "id": "micMute", "action": "mic.mute" },
+        { "code": 248, "id": "micMute" },
+        { "code": 165, "id": "previous" },
+        { "code": 164, "id": "playPause" },
+        { "code": 163, "id": "next" },
+        { "code": 113, "id": "mute" },
+        { "code": 114, "id": "volumeDown" },
+        { "code": 115, "id": "volumeUp" },
+        { "code": 140, "id": "calculator" },
+        { "code": 152, "id": "lock" },
+        { "code": 217, "id": "search" },
+        { "code": 591, "id": "doNotDisturb" },
+        { "id": "easySwitch", "info": "firmware" }
+      ]
+    },
+    {
+      "id": "logitech-mx-master-3s",
+      "kind": "mouse",
+      "icon": "mouse",
+      "ids": [
+        { "bus": 5, "vendor": "046d", "product": "b035", "source": "hwdb 70-mouse (MX Master 3S B Mouse, Bluetooth)" }
+      ],
+      "names": ["^(Logitech )?MX Master 3S( B)?( Mouse)?$"],
+      "keys": [
+        { "code": 275, "id": "buttonBack" },
+        { "code": 276, "id": "buttonForward" },
+        { "id": "thumbWheel", "info": "hscroll" },
+        { "id": "gesture", "info": "hidpp" },
+        { "id": "smartShift", "info": "firmware" }
+      ]
+    },
+    {
+      "id": "logitech-mx-master-3",
+      "kind": "mouse",
+      "icon": "mouse",
+      "ids": [
+        { "bus": 3, "vendor": "046d", "product": "4082", "source": "/proc/bus/input/devices on the maintainer's machine (Logitech MX Master 3, receiver)" }
+      ],
+      "names": ["^(Logitech )?MX Master 3( for Mac)?( Mouse)?$"],
+      "keys": [
+        { "code": 275, "id": "buttonBack" },
+        { "code": 276, "id": "buttonForward" },
+        { "id": "thumbWheel", "info": "hscroll" },
+        { "id": "gesture", "info": "hidpp" },
+        { "id": "smartShift", "info": "firmware" }
+      ]
+    }
+  ]
+}

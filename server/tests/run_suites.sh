@@ -159,6 +159,7 @@ EOF
     if have node; then run "statusplace-test (sdk/statusplace.js)" node tests/statusplace_test.mjs; fi
     if have node; then run "menubar-model-test (sdk/menubarmodel.js, sdk/ticker.js)" node tests/menubar_model_test.mjs; fi
     if have node; then run "hwkeys-test (sdk/hwkeymodel.js)" node ../tests/hwkeys_test.mjs; fi
+    if have node; then run "hiddevice-test (sdk/hiddevicemodel.js, assets/devices/profiles.json)" node ../tests/hiddevice_test.mjs; fi
     if have node; then run "fwrule-input-test (sdk/fwrule.js)" node tests/fwrule_input_test.mjs
     else skip "fwrule-input-test" "node"; fi
     # which installed kernels Cleaner may offer (sdk/oldkernels.js)
@@ -283,6 +284,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "menubar-test (themes/default ControlCenter, NotificationCenter, MenuBars on every display, sdk/soundoutputs.js)" node tests/menubar_test.mjs
     else skip "menubar-test" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.8.6) special keys and buttons per device: an MX Keys' and an MX Master 3's, defaults, choices, claims, capture
+    if have node && [ -d ../node_modules/esbuild ]; then
+        run "hidkeys-test (sdk/shortcuts.js, sdk/hiddevices.js)" node tests/hidkeys_test.mjs
+    else skip "hidkeys-test" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.6) the Terminal's key mappings: iTerm2's keypad, "\n", settings migration 2
     if have node && [ -d ../node_modules/esbuild ]; then
         run "terminal-keymap-test (apps/terminal, sdk/settings.js)" node tests/terminal_keymap_test.mjs

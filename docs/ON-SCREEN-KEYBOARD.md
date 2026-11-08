@@ -96,7 +96,8 @@ the active layout types, and the text goes to the field, which handles its own d
 ## Security and privacy
 
 - **No new way to run anything.** `lord.input.tap` takes one key from a closed list (`osk_key_allowed`):
-  letters, digits, punctuation, Tab, Esc, Enter, Backspace, arrows. Never Ctrl, Alt, Super, function or
+  letters, digits, punctuation, Tab, Esc, Enter, Backspace, arrows, and (0.8.8.6) Back and Forward, which a key or
+  mouse button given that action in Settings → Devices sends (SHORTCUTS.md). Never Ctrl, Alt, Super, function or
   system keys; Shift and AltGr come only from a level, and AltGr only if the layout has a third level
   (otherwise Right Alt is plain Alt). A tap can't be a shortcut, and Super, which starts LordOS's
   shortcuts, can't be pressed at all. Modifiers are pressed and released with the key, so none stays down.

@@ -17,6 +17,7 @@
  * (wlx_attach). Not there yet: drag and drop, text-input (LordOS input methods inside Wayland apps). */
 #include "wl.h"
 #include "keygrab.h"
+#include "../inputkind.h"
 #include "../keylag.h"
 
 #include <errno.h>
@@ -2674,7 +2675,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
         }
     }
     for (int i = 0; i < nbuttons; i++)          /* click outside the menus: they close */
-        if (down[i] && npopups && (!target || target->role != R_POPUP)) {
+        if (down[i] && button[i] < 3 && npopups && (!target || target->role != R_POPUP)) {
             Surf *t = target;
             while (t && t->role == R_SUB) t = t->parent;
             if (!t || t->role != R_POPUP) dismiss_popups();
@@ -2687,7 +2688,9 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
         if (moved && !(constraint && constraint->active && constraint->lock))
             wl_pointer_send_motion(p, t, wl_fixed_from_double(lx), wl_fixed_from_double(ly));
         for (int i = 0; i < nbuttons; i++) {
-            uint32_t b = button[i] == 0 ? BTN_LEFT : button[i] == 1 ? BTN_MIDDLE : BTN_RIGHT;
+            /* 3 and 4: back and forward (inputkind.h), as BTN_SIDE and BTN_EXTRA, what toolkits read as such */
+            uint32_t b = button[i] == 0 ? BTN_LEFT : button[i] == 1 ? BTN_MIDDLE : button[i] == 2 ? BTN_RIGHT : (uint32_t)input_aux_code(button[i]);
+            if (!b) continue;
             wl_pointer_send_button(p, wl_display_next_serial(dpy), t, b,
                                    down[i] ? WL_POINTER_BUTTON_STATE_PRESSED : WL_POINTER_BUTTON_STATE_RELEASED);
         }
@@ -2696,7 +2699,7 @@ int wl_pointer(float x, float y, Node *hit, int moved, int nbuttons, const int *
     }
     for (int i = 0; i < nbuttons; i++) {
         buttons_held += down[i] ? 1 : -1;
-        if (down[i]) { press_x = x; press_y = y; }
+        if (down[i] && button[i] < 3) { press_x = x; press_y = y; }
     }
     if (buttons_held < 0) buttons_held = 0;
     Surf *top = target;
@@ -2893,8 +2896,9 @@ int wl_key(int code, int value, const KeyInfo *k) {
         if (value != 2 && (focus_is_lord_app() ? super || !system_meta_key(code, k) : super && !value)) send_key_to_focus(code, value);
         return 0;
     }
-    if (keygrab_system_key(code)) return 0;
-    if (value == 2) return 1;                   /* apps repeat on their own (repeat_info) */
+    /* the desktop's keys, a key assigned on the device that sent it, and the codes past BTN_MISC (no keymap has them) */
+    if (keygrab_system_key(code) || keygrab_claimed(code) || code >= BTN_MISC) return 0;
+    if (value == 2) return 1;                  /* apps repeat on their own (repeat_info) */
     send_key_to_focus(code, value);
     return 1;
 }

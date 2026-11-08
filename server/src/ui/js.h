@@ -20,6 +20,9 @@ void   js_pointer(const char *type, int target, float x, float y, int button);
  * "scroll" (dx, dy, source), "pinch" (scale, rotation, dx, dy), "swipe" (dx, dy, fingers, system). */
 void   js_gesture(const char *kind, const char *phase, int target, float x, float y, double a, double b, double c, double d);
 void   js_key(int code, int value);
+/* A mouse button the person gave an action (keygrab_claim): to __lordKey as a key with its code, with the
+ * modifiers held, and to nobody else (no Wayland app, no input method). */
+void   js_button_key(int code, int value);
 void   js_keyboards_event(int present);
 void   js_wl_event(int id, const char *type, const char *json);
 void   js_before_exit(void);             /* __lordBeforeExit(): the session's last word, once */

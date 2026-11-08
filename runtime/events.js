@@ -1,13 +1,14 @@
 // events.js — mouse and keyboard events sent by lord-server, with DOM-style bubbling.
 // Props: onMouseDown, onMouseUp, onClick, onDoubleClick, onContextMenu, onMouseMove,
-// onMouseEnter, onMouseLeave, onWheel, onPinch, onSwipe.
+// onMouseEnter, onMouseLeave, onWheel, onPinch, onSwipe. A mouse's back and forward buttons are no mouse
+// event: addListener('auxbutton', ({ button, down, target }) => …), button 3 back, 4 forward, 5 task.
 // keepFocus on a View: a press inside it is not a click elsewhere: the global 'pointerdown' listeners
 // don't hear it, so a text field keeps the focus and an open menu stays (the on-screen keyboard).
 import { DiscreteEventPriority, ContinuousEventPriority, DefaultEventPriority } from 'react-reconciler/constants';
 import { translate, nativeKey, modifiers } from './keymap.js';
 
 const instances = new Map();          // native id → reconciler instance
-const listeners = { pointermove: new Set(), pointerdown: new Set(), pointerup: new Set(), keydown: new Set(), keyup: new Set(), swipe: new Set(), pinch: new Set() };
+const listeners = { pointermove: new Set(), pointerdown: new Set(), pointerup: new Set(), keydown: new Set(), keyup: new Set(), swipe: new Set(), pinch: new Set(), auxbutton: new Set() };
 
 export const register = (inst) => instances.set(inst.id, inst);
 export const unregister = (inst) => instances.delete(inst.id);
@@ -69,6 +70,12 @@ globalThis.__lordEvent = (type, id, x, y, button) => {
   const chain = chainOf(id);
   const target = chain[0] || null;
   const fire = (set, ev) => { for (const fn of listeners[set]) fn(ev); };
+  // a mouse's back (3), forward (4) and task (5) buttons are no click: only the 'auxbutton' listeners hear them
+  // (sdk/hiddevices.js), so a thumb button never presses, drags or focuses what is under the pointer
+  if (button >= 3 && (type === 'down' || type === 'up')) {
+    run(DiscreteEventPriority, () => fire('auxbutton', { button, down: type === 'down', target, x, y }));
+    return;
+  }
   if (type === 'move') run(ContinuousEventPriority, () => {
     const now = new Set(chain), before = new Set(hover);
     for (const n of hover) if (!now.has(n)) n.props.onMouseLeave?.(makeEvent('mouseleave', n, x, y, 0));

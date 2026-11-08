@@ -38,9 +38,14 @@ static void add_device(Input *in, int fd, const char *path) {
     struct input_id id = {0};
     ioctl(fd, EVIOCGID, &id);
     d->bus = id.bustype;
+    d->vendor = id.vendor;
+    d->product = id.product;
+    d->mouse = mouse;
     d->keyboard = keyboard && osk_full_keyboard(keys, NLONGS(KEY_MAX + 1), d->name);
     unsigned long rel[NLONGS(REL_MAX + 1)] = {0};
     ioctl(fd, EVIOCGBIT(EV_REL, sizeof rel), rel);
+    memcpy(d->keybits, keys, sizeof d->keybits < sizeof keys ? sizeof d->keybits : sizeof keys);
+    memcpy(d->relbits, rel, sizeof d->relbits < sizeof rel ? sizeof d->relbits : sizeof rel);
     d->wheel_hires = HAS(rel, REL_WHEEL_HI_RES);
     d->hwheel_hires = HAS(rel, REL_HWHEEL_HI_RES);
     unsigned long led[NLONGS(LED_MAX + 1)] = {0};
@@ -144,6 +149,34 @@ void input_set_leds(Input *in, int mask) {
             fprintf(stderr, "input: %s: could not set the lock lights: %s\n", d->name, strerror(errno));
         d->led_state = want;
     }
+}
+
+int input_list_json(const Input *in, char *out, size_t size) {
+    if (!size) return 0;
+    size_t o = 0;
+    int k = snprintf(out, size, "[");
+    if (k > 0) o = (size_t)k;
+    for (int i = 0; i < in->count && o + 512 < size; i++) {
+        const InputDevice *d = &in->dev[i];
+        if (!d->keyboard && !d->mouse && !d->tp && !d->has_abs) continue;
+        char name[80], keys[INPUT_KEY_LONGS * 20 + 4], rel[64];
+        size_t n = 0;
+        /* printable ASCII only: the text goes into JSON as it is */
+        for (const char *p = d->name; *p && n < sizeof name - 1; p++)
+            if (*p != '"' && *p != '\\' && (unsigned char)*p >= 32 && (unsigned char)*p < 127) name[n++] = *p;
+        name[n] = 0;
+        input_bits_hex(d->keybits, INPUT_KEY_LONGS, keys, sizeof keys);
+        input_bits_hex(d->relbits, INPUT_REL_LONGS, rel, sizeof rel);
+        k = snprintf(out + o, size - o,
+                     "%s{\"name\":\"%s\",\"bus\":%d,\"vendor\":%d,\"product\":%d,\"keyboard\":%s,\"mouse\":%s,\"touch\":%s,\"keys\":\"%s\",\"rel\":\"%s\"}",
+                     o > 1 ? "," : "", name, d->bus, d->vendor, d->product, d->keyboard ? "true" : "false",
+                     d->mouse && !d->tp ? "true" : "false", d->tp ? "true" : "false", keys, rel);
+        if (k < 0 || (size_t)k >= size - o) { out[o] = 0; break; }     /* the last one didn't fit: left out whole */
+        o += (size_t)k;
+    }
+    k = o + 1 < size ? snprintf(out + o, size - o, "]") : 0;
+    if (k > 0) o += (size_t)k;
+    return (int)o;
 }
 
 /* Read once: the kind of computer doesn't change while it runs. No DMI (a Raspberry Pi): 0. */

@@ -727,6 +727,18 @@ void js_key(int code, int value) {
     drain_jobs();
 }
 
+void js_button_key(int code, int value) {
+    if (!ctx) return;
+    KeyInfo k;
+    kb_key(code, value, &k);                    /* only the modifiers: a button has no keysym */
+    int flags = k.shift | k.ctrl << 1 | k.alt << 2 | k.altgr << 3 | k.meta << 4;
+    JSValueConst args[6] = { JS_NewInt32(ctx, code), JS_NewInt32(ctx, value), JS_NewString(ctx, ""),
+                             JS_NewString(ctx, ""), JS_NewString(ctx, ""), JS_NewInt32(ctx, flags) };
+    JS_FreeValue(ctx, call_global("__lordKey", 6, args));
+    for (int i = 2; i < 5; i++) JS_FreeValue(ctx, args[i]);
+    drain_jobs();
+}
+
 /* A keyboard was plugged in, removed, or typed for the first time → __lordKeyboards(present). */
 void js_keyboards_event(int present) {
     if (!ctx) return;

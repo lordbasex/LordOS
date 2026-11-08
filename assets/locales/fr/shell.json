@@ -365,5 +365,9 @@
   "liveSpeech.placeholder": "Tapez quelque chose à dire à voix haute…",
   "liveSpeech.recent": "Récents",
   "liveSpeech.hint": "Entrée le dit · Échap arrête ou ferme · ❖⇧Esc",
-  "liveSpeech.title": "Parole en direct"
+  "liveSpeech.title": "Parole en direct",
+  "hwkeys.micOff": "Micro coupé",
+  "hwkeys.micOn": "Micro activé",
+  "hwkeys.dndOn": "Ne pas déranger activé",
+  "hwkeys.dndOff": "Ne pas déranger désactivé"
 }

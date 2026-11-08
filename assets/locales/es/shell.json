@@ -365,5 +365,9 @@
   "liveSpeech.placeholder": "Escribí algo para decir en voz alta…",
   "liveSpeech.recent": "Recientes",
   "liveSpeech.hint": "Enter lo dice · Esc detiene o cierra · ❖⇧Esc",
-  "liveSpeech.title": "Voz en tiempo real"
+  "liveSpeech.title": "Voz en tiempo real",
+  "hwkeys.micOff": "Micrófono apagado",
+  "hwkeys.micOn": "Micrófono encendido",
+  "hwkeys.dndOn": "No molestar activado",
+  "hwkeys.dndOff": "No molestar desactivado"
 }

@@ -130,16 +130,71 @@ int keygrab_is_remap(char letter, unsigned mods) {
     return remaps && mods == KG_META && letter && strchr("cvxazftwnlrps", letter) != NULL;
 }
 
-/* Player, sound, screen and keyboard light, and Print Screen (Screenshots). A laptop sends these from its
- * top row with no modifier, so an app in front must not swallow them. */
+/* Player, sound, microphone, screen and keyboard light, Print Screen (Screenshots), and the keys that name a
+ * desktop function: lock, emoji, Do Not Disturb, search, the apps, the calculator, Files, Mail, the browser,
+ * Settings (sdk/hiddevicemodel.js, SPECIAL_KEYS, has a default action for each; Home is the browser's). A keyboard sends these with no
+ * modifier, so an app in front must not swallow them. Back and Forward and F13–F24 are the app's unless the
+ * person assigned them (keygrab_claim). Codes from BTN_MISC up never reach a Wayland app (wl_key). */
 int keygrab_system_key(int code) {
     switch (code) {
     case KEY_PLAYPAUSE: case KEY_NEXTSONG: case KEY_PREVIOUSSONG: case KEY_STOPCD: case KEY_PLAYCD: case KEY_PAUSECD:
-    case KEY_MUTE: case KEY_VOLUMEDOWN: case KEY_VOLUMEUP:
-    case KEY_BRIGHTNESSDOWN: case KEY_BRIGHTNESSUP: case KEY_KBDILLUMDOWN: case KEY_KBDILLUMUP:
-    case KEY_SYSRQ:
+    case KEY_MUTE: case KEY_VOLUMEDOWN: case KEY_VOLUMEUP: case KEY_MICMUTE:
+    case KEY_BRIGHTNESSDOWN: case KEY_BRIGHTNESSUP: case KEY_KBDILLUMDOWN: case KEY_KBDILLUMUP: case KEY_KBDILLUMTOGGLE:
+    case KEY_SYSRQ: case KEY_PRINT:
+    case KEY_SCREENLOCK: case KEY_ALL_APPLICATIONS: case KEY_SCALE: case KEY_SEARCH: case KEY_CALC:
+    case KEY_FILE: case KEY_COMPUTER: case KEY_MAIL: case KEY_WWW: case KEY_CONTROLPANEL:
         return 1;
     default:
         return 0;
     }
 }
+
+/* Keys that can be given an action per device (Settings → Keyboard and Mouse & Trackpad, Devices). Never a key
+ * that types or edits text, a modifier, Esc, the arrows or F1–F12: Print Screen, and from KEY_MUTE up through the media and
+ * application keys (without the keypad's =, , ( and ), the Korean and Japanese keys, ❖ and the menu key),
+ * F13–F24, a mouse's back, forward and task buttons and BTN_TASK's unnamed neighbours, and the codes from
+ * KEY_OK up. The same rule is isAssignable in sdk/hiddevicemodel.js. */
+int keygrab_assignable(int code) {
+    switch (code) {
+    case KEY_KPEQUAL: case KEY_KPCOMMA: case KEY_HANGEUL: case KEY_HANJA: case KEY_YEN:
+    case KEY_LEFTMETA: case KEY_RIGHTMETA: case KEY_COMPOSE: case KEY_KPLEFTPAREN: case KEY_KPRIGHTPAREN:
+    case KEY_RESERVED: case KEY_UNKNOWN:
+        return 0;
+    default:
+        break;
+    }
+    if (code == KEY_SYSRQ || (code >= KEY_MUTE && code < BTN_MISC)) return 1;
+    if (code >= BTN_SIDE && code <= BTN_TASK + 8) return 1;
+    if (code >= KEY_OK && code <= KEY_MAX) {
+        if (code >= BTN_DPAD_UP && code <= BTN_DPAD_RIGHT) return 0;
+        if (code >= BTN_TRIGGER_HAPPY && code <= BTN_TRIGGER_HAPPY40) return 0;
+        return 1;
+    }
+    return 0;
+}
+
+/* The keys the person gave an action, per device: a short list, replaced whole by the shell. */
+typedef struct { unsigned short vendor, product, code; } Claim;
+static Claim claims[KEYGRAB_CLAIMS_MAX];
+static int nclaims;
+static int src_vendor = -1, src_product = -1;
+
+void keygrab_claim_clear(void) { nclaims = 0; }
+
+int keygrab_claim_add(int vendor, int product, int code) {
+    if (vendor < 0 || vendor > 0xffff || product < 0 || product > 0xffff || !keygrab_assignable(code)) return 0;
+    if (keygrab_claimed_by(vendor, product, code)) return 1;
+    if (nclaims >= KEYGRAB_CLAIMS_MAX) return 0;
+    claims[nclaims++] = (Claim){ (unsigned short)vendor, (unsigned short)product, (unsigned short)code };
+    return 1;
+}
+
+int keygrab_claimed_by(int vendor, int product, int code) {
+    for (int i = 0; i < nclaims; i++)
+        if (claims[i].vendor == vendor && claims[i].product == product && claims[i].code == code) return 1;
+    return 0;
+}
+
+void keygrab_set_source(int vendor, int product) { src_vendor = vendor; src_product = product; }
+
+int keygrab_claimed(int code) { return src_vendor >= 0 && keygrab_claimed_by(src_vendor, src_product, code); }

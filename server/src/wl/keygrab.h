@@ -24,4 +24,18 @@ int keygrab_is_remap(char letter, unsigned mods);
 /* The keys on a keyboard's media row: always LordOS's, whatever has the keyboard. 1 if code is one. */
 int keygrab_system_key(int code);
 
+/* ---- keys assigned per device (Settings → Devices, sdk/hiddevices.js) ----
+ * The shell lists the (vendor, product, code) it gave an action, with lord.wayland.claimKeys; only codes
+ * keygrab_assignable accepts, never a key that types. A claimed key from that device is LordOS's even when an
+ * app has the keyboard; the same key from another device is not. */
+#define KEYGRAB_CLAIMS_MAX 64
+int  keygrab_assignable(int code);
+void keygrab_claim_clear(void);
+int  keygrab_claim_add(int vendor, int product, int code);   /* 1 ok; 0 refused or full */
+int  keygrab_claimed_by(int vendor, int product, int code);
+/* The device of the key being handled (main.c's on_input), -1 -1 for one that no device sent (the on-screen
+ * keyboard, the remote desktop): those are never claimed. */
+void keygrab_set_source(int vendor, int product);
+int  keygrab_claimed(int code);
+
 #endif

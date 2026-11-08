@@ -11,6 +11,8 @@
 //                             belongs to the apps
 //   addShortcuts(entries)     a module's own (Screenshots, the Terminal's drop-down window);
 //                             runShortcut(id) runs one from elsewhere
+//   special keys and buttons  sdk/hiddevices.js: what the person chose per device comes first, the default of a
+//                             special key (emoji, Do Not Disturb, calculator…) after every table
 //   shortcutList()            what is active now, for Settings → Keyboard
 //
 // An entry: { id, keys: ['Meta+Shift+V', …], run, label?, group?, when?, repeat? }. `run` is always a
@@ -34,6 +36,7 @@ import { wm } from './windows.js';
 import { switcherOpen, switcherKey } from './appswitcher.jsx';
 import { speakSelection } from './voice.js';
 import { liveSpeech } from './livespeech.jsx';
+import { hwCapture, hwKey, hwDefault, runAction, startHidDevices } from './hiddevices.js';
 
 const MOD_BITS = { Shift: 1, Alt: 2, Ctrl: 4, Meta: 8 };
 const NAMED = {
@@ -143,6 +146,7 @@ let superAlone = false;
 
 function filter(e) {
   if (!e.code) return false;                       // text an input method committed
+  if (hwCapture(e)) return true;                   // Settings → Devices is waiting for a key
   if (switcherOpen()) { if (e.down) taken.add(e.code); else taken.delete(e.code); return switcherKey(e); }
   if (!e.down) {
     const tap = SUPER(e.code) && superAlone;
@@ -156,9 +160,19 @@ function filter(e) {
   // The repeats of a key held down. A new press of a key still marked lost its release: pressed with no
   // Linux app in front, released with one (the key that switched to its desktop), it went to the app.
   if (taken.has(e.code)) { if (e.repeat) return true; taken.delete(e.code); }
+  // a special key or button the person gave an action on this device (sdk/hiddevices.js) comes before any table
+  const own = hwKey(e);
+  if (own) { (own.repeat ? repeating : taken).add(e.code); runAction(own.action, e); return true; }
   const entries = (lookup = lookup || index()).get(`${e.mods}:${keyName(e).toLowerCase()}`);
   const entry = entries?.find((x) => !x.when || x.when(e));
-  if (!entry) return false;
+  if (!entry) {
+    // a special key no shortcut takes does its default (the emoji key, Do Not Disturb, the calculator…)
+    const def = e.mods ? null : hwDefault(e);
+    if (!def) return false;
+    (def.repeat ? repeating : taken).add(e.code);
+    runAction(def.action, e);
+    return true;
+  }
   (entry.repeat ? repeating : taken).add(e.code);
   entry.run(e);
   return true;
@@ -171,6 +185,7 @@ export function resetShortcuts() {
   appsPaste = false;
   setGrabs('');
   setKeyFilter(filter);
+  startHidDevices();
   changed();
 }
 function setGrabs(name) { if (typeof lord.wayland !== 'undefined') lord.wayland.grabKeys(name); }
@@ -191,8 +206,19 @@ export function useShortcuts({ grabs = '', table = [], onSuperTap: tap = null, a
   useEffect(() => { themeTable = table; setGrabs(grabs); changed(); }, [grabs]);
 }
 
-// Runs a module's entry by its id (Lord Classic's ❖⇧S is Screenshots' area capture).
-export function runShortcut(id) { added.find((x) => x.id === id)?.run(); }
+// Runs an entry by its id: a module's (Lord Classic's ❖⇧S is Screenshots' area capture), the theme's or the base's
+// (a key given a shortcut in Settings → Devices). One whose `when` says no now does nothing.
+export function runShortcut(id, e) {
+  const entry = [...added, ...themeTable, ...BASE].find((x) => x.id === id && (!x.when || x.when(e || {})));
+  entry?.run(e || {});
+}
+
+// The apps: the theme's launcher (Lord Flow's Launchpad), else what ❖ pressed alone opens (Lord Classic's Start).
+export function runLauncher() {
+  const entry = [...added, ...themeTable].find((x) => x.id === 'launcher');
+  if (entry) entry.run({});
+  else onSuperTap?.();
+}
 
 export function addShortcuts(entries) {
   added = [...added, ...entries];

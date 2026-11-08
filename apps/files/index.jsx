@@ -710,6 +710,9 @@ export default function Files() {
     if (mod && b === 'x') { if (selPaths.length && !readOnly) cutFiles(selPaths); return; }
     if (e.ctrl && b === 'v') { doPaste(); return; }
     if (mod && b === 'a') { setSelected(new Set(flat.map((x) => x.path))); return; }
+    // a keyboard's Back and Forward keys, and a mouse's back and forward buttons (sdk/hiddevices.js)
+    if (e.code === 158) { goBack(); return; }
+    if (e.code === 159) { goForward(); return; }
     // [ and ] need a modifier on many layouts: the character itself counts, and ⌥← and ⌥→ work on all of them
     if ((mod && (b === '[' || e.key === '[')) || (e.alt && e.key === 'ArrowLeft')) { goBack(); return; }
     if ((mod && (b === ']' || e.key === ']')) || (e.alt && e.key === 'ArrowRight')) { goForward(); return; }

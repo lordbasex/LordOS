@@ -8,6 +8,9 @@
  *                                 natural, secondary, threeDrag, dwt, scroll, kinetic, pinch,
  *                                 swipe3, swipe4 }
  *   lord.input.configure(obj) → applies the valid fields (the rest stay as they are); true
+ *   lord.input.hidDevices()   → the keyboards and mice: [{ name, bus, vendor, product, keyboard, mouse, touch,
+ *                               keys, rel }] (input_list_json), read from memory
+ *   lord.input.keySource()    → 'vvvv:pppp' of the device of the key being handled, or ''
  *
  * The on-screen keyboard (docs/ON-SCREEN-KEYBOARD.md). The theme's and the login screen's context
  * only: an isolated app's process has the broker's `lord`, without any of these.
@@ -172,7 +175,36 @@ void js_input_flush(void) {
 
 void js_input_drop(void) { osk_clear(); }
 
+/* ---- keyboards and mice: their special keys and buttons (Settings → Devices, sdk/hiddevices.js) ---- */
+
+static const Input *devices;
+static int source_vendor = -1, source_product = -1;
+void js_input_set_devices(const Input *in) { devices = in; }
+void js_input_key_source(int vendor, int product) { source_vendor = vendor; source_product = product; }
+
+/* lord.input.hidDevices() → [{ name, bus, vendor, product, keyboard, mouse, touch, keys, rel }]: what
+ * lord-server read when the device appeared, the capability bitmaps as /proc prints them. */
+static JSValue f_hid_devices(JSContext *c, JSValueConst this, int argc, JSValueConst *argv) {
+    (void)this; (void)argc; (void)argv;
+    static char buf[INPUT_MAX_DEVICES * 512 + 16];
+    if (!devices) return JS_NewArray(c);
+    int n = input_list_json(devices, buf, sizeof buf);
+    return JS_ParseJSON(c, buf, (size_t)n, "<input>");
+}
+
+/* lord.input.keySource() → 'vvvv:pppp' of the device whose key or button is being handled, '' for none
+ * (a tap of the on-screen keyboard, the remote desktop, an input method). */
+static JSValue f_key_source(JSContext *c, JSValueConst this, int argc, JSValueConst *argv) {
+    (void)this; (void)argc; (void)argv;
+    if (source_vendor < 0) return JS_NewString(c, "");
+    char id[16];
+    snprintf(id, sizeof id, "%04x:%04x", source_vendor & 0xffff, source_product & 0xffff);
+    return JS_NewString(c, id);
+}
+
 static const JSCFunctionListEntry input_funcs[] = {
+    JS_CFUNC_DEF("hidDevices", 0, f_hid_devices),
+    JS_CFUNC_DEF("keySource", 0, f_key_source),
     JS_CFUNC_DEF("devices", 0, f_devices),
     JS_CFUNC_DEF("config", 0, f_config),
     JS_CFUNC_DEF("configure", 1, f_configure),

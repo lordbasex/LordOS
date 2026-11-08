@@ -30,6 +30,8 @@
 #include "canvas.h"
 #include "par.h"
 #include "input.h"
+#include "inputkind.h"
+#include "wl/keygrab.h"
 #include "kms.h"
 #include "drmcard.h"
 #include "term/term.h"
@@ -104,7 +106,7 @@ extern int paint_profile;
 #define MAX_BUTTONS 16
 #define LOGOUT_CLOSE_MS 3000             /* how long the apps get to close at the end of a session */
 
-typedef struct { int down, button; } ButtonEvent;
+typedef struct { int down, button; unsigned src; } ButtonEvent;   /* src: vendor << 16 | product of a mouse's extra button, else 0 */
 
 /* Drag measurement (docs/WINDOWS.md): with a button held and the pointer moving, the frames
  * and the work of each one are counted (pointer JS + layout + paint + present). On
@@ -474,7 +476,7 @@ static void dispatch_pointer(Server *s) {
         if (s->buttons[i].down) s->held |= 1 << s->buttons[i].button;
         else s->held &= ~(1 << s->buttons[i].button);
     }
-    grab_note_pointer(x, y, s->held);           /* antes del "down" en JS: ahí puede empezar un arrastre */
+    grab_note_pointer(x, y, s->held & 7);       /* before JS's "down", where a drag can start; back and forward never drag */
     int gnode = 0, gedges = 0;
     float gdx = 0, gdy = 0, gdw = 0, gdh = 0;
     int ended = grabbing && grab_finish(&gnode, &gedges, &gdx, &gdy, &gdw, &gdh);
@@ -496,7 +498,12 @@ static void dispatch_pointer(Server *s) {
     if (om != s->over_media) { s->over_media = om; s->cursor_dirty = 1; }
     if (s->moved && !grabbing) js_pointer("move", id, x, y, 0);
     for (int i = 0; i < s->nbuttons; i++)          /* sobre un menú, solo los "up" (terminan arrastres) */
-        if (over != 2 || !s->buttons[i].down) js_pointer(s->buttons[i].down ? "down" : "up", id, x, y, s->buttons[i].button);
+        if (s->buttons[i].button >= 3) {        /* back and forward: the UI's, unless an app's surface took them */
+            if (over) continue;
+            js_input_key_source((int)(s->buttons[i].src >> 16), (int)(s->buttons[i].src & 0xffff));
+            js_pointer(s->buttons[i].down ? "down" : "up", id, x, y, s->buttons[i].button);
+            js_input_key_source(-1, -1);
+        } else if (over != 2 || !s->buttons[i].down) js_pointer(s->buttons[i].down ? "down" : "up", id, x, y, s->buttons[i].button);
     if (s->wheel && over != 2) js_pointer("wheel", id, x, y, s->wheel);
     if (dstat.held && s->moved) {
         if (!dstat.active) { dstat.active = 1; dstat.t0 = dstat.last = t0; }
@@ -568,7 +575,7 @@ static void remote_pointer(int fx, int fy) {
 
 static void remote_button(int button, int down) {
     Server *s = remote_server;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
     remote_settle(s);
 }
 
@@ -1144,12 +1151,28 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         int button = ev->code == BTN_LEFT ? 0 : ev->code == BTN_MIDDLE ? 1 : ev->code == BTN_RIGHT ? 2 : -1;
         /* Settings → Mouse & Trackpad, primary button on the right: a mouse's (not a touchpad's) */
         if ((button == 0 || button == 2) && !d->tp && d->fd >= 0 && tp_config()->mouse_left_handed) button = 2 - button;
-        if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
-            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button };
-        else if (ev->code < BTN_MISC) {
+        /* Back, forward and task (an MX Master's thumb buttons): to the Wayland app under the pointer and the UI
+         * (back and forward there); one the person gave an action on this mouse (Settings → Mouse & Trackpad,
+         * keygrab_claim) goes to the shell alone, as a key (docs/SHORTCUTS.md, "Special keys and buttons"). */
+        int aux = input_aux_button(ev->code);
+        if (aux >= 0) {
+            if (ev->value == 2) break;
+            if (keygrab_claimed_by(d->vendor, d->product, input_aux_code(aux))) {
+                js_input_key_source(d->vendor, d->product);
+                js_button_key(input_aux_code(aux), ev->value);
+                js_input_key_source(-1, -1);
+            } else if (s->nbuttons < MAX_BUTTONS)
+                s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, aux, (unsigned)(d->vendor & 0xffff) << 16 | (unsigned)(d->product & 0xffff) };
+        } else if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
+            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
+        else if (input_key_code(ev->code)) {
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
             if (keylag_enabled) keylag_rx(ev->value, &ev->time);
+            keygrab_set_source(d->vendor, d->product);     /* a key assigned on this device (wl_key) */
+            js_input_key_source(d->vendor, d->product);
             js_key(ev->code, ev->value);
+            js_input_key_source(-1, -1);
+            keygrab_set_source(-1, -1);
             if (keylag_enabled) keylag_handled();
         }
         break;
@@ -1208,7 +1231,7 @@ static void tp_warp(double x, double y) {
 }
 static void tp_button(int button, int down) {
     Server *s = remote_server;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
 static void tp_position(double *x, double *y, int *w, int *h) {
     Server *s = remote_server;
@@ -2421,6 +2444,7 @@ int main(int argc, char **argv) {
     s.cy = s.ly = s.H / 2;
 
     int vt = -1;
+    js_input_set_devices(&s.input);             /* Settings lists them (lord.input.hidDevices) */
     if (!s.headless) {
         if (input_open(&s.input)) fprintf(stderr, "input: no devices (permissions?)\n");
         /* The text console stops drawing over us. */

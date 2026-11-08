@@ -365,5 +365,9 @@
   "liveSpeech.placeholder": "Digite algo para dizer em voz alta…",
   "liveSpeech.recent": "Recentes",
   "liveSpeech.hint": "Enter fala · Esc para ou fecha · ❖⇧Esc",
-  "liveSpeech.title": "Fala ao vivo"
+  "liveSpeech.title": "Fala ao vivo",
+  "hwkeys.micOff": "Microfone desligado",
+  "hwkeys.micOn": "Microfone ligado",
+  "hwkeys.dndOn": "Não perturbe ativado",
+  "hwkeys.dndOff": "Não perturbe desativado"
 }

@@ -1,10 +1,11 @@
 // Settings → Mouse & Trackpad, one section per device: Pointer (size, for every device), Mouse
-// (speed, natural scrolling, primary button) and Trackpad (speed, touch sensitivity, tap to click,
+// (speed, natural scrolling, primary button), each mouse's extra buttons (Devices.jsx) and Trackpad (speed, touch sensitivity, tap to click,
 // secondary click, three-finger drag, scrolling and its speed, inertia, pinch and swipe). Each
 // trackpad row comes with a small drawing of the gesture that animates on mouse hover. Saved in
 // settings.trackpad and applied live (sdk/trackpad.js → lord.input.configure). See docs/TRACKPAD.md.
 import { View, Text, useTheme, useLocale, Toggle, Segmented, Slider, useSettings, useTrackpads, TRACKPAD_DEFAULTS, setTrackpad, spacing, typeScale } from '@lordos/sdk';
 import { Stack, Section, SettingRow, Note } from './ui.jsx';
+import { DevicesSection } from './Devices.jsx';
 import { useEffect, useState } from 'react';
 
 const PAD_W = 64, PAD_H = 44;
@@ -103,6 +104,7 @@ export function TrackpadSettings() {
             options={[['left', tr('trackpad.mouse.primary.left')], ['right', tr('trackpad.mouse.primary.right')]]} />
         </SettingRow>
       </Section>
+      <DevicesSection kind="mouse" />
       <Section title={tr('trackpad.pad.title')} />
       {devices.length === 0 && <Note>{tr('trackpad.noDevice')}</Note>}
       <View style={{ alignItems: 'center' }}>

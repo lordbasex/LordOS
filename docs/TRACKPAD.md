@@ -250,6 +250,13 @@ pointer image and are already open keep theirs.
 | Natural scrolling (`mouseNatural`: the content moves against the wheel's direction) | no |
 | Primary button (`mouseLeftHanded`: Left or Right; Right swaps a mouse's left and right buttons, not a touchpad's) | Left |
 
+**Devices** (0.8.8.6, in development): each connected mouse with its back, forward and task buttons, what each one
+does (back and forward by default) and "Press a button…" to add another; a known model (MX Master 3 and 3S,
+`assets/devices/profiles.json`) also lists its thumb wheel (horizontal scrolling: `REL_HWHEEL_HI_RES`, sent to Linux
+apps as `axis_value120` on the horizontal axis, positive to the right) and the buttons that need the maker's protocol.
+Natural scrolling turns the vertical wheel only; the horizontal one keeps its direction. The keyboards' special keys
+are in Settings → Keyboard, Devices. See [SHORTCUTS.md](SHORTCUTS.md#special-keys-and-buttons).
+
 **Trackpad**: without a touchpad, a note says these rows apply when one is connected. Each row has a small drawing
 of the gesture that animates on mouse hover.
 

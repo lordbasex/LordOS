@@ -132,3 +132,4 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | Document | What it covers |
 |---|---|
 | [HANDWIRED_NOTES.md](HANDWIRED_NOTES.md) | Research notes on a related UI project |
+| [drafts/HIDPP.md](drafts/HIDPP.md) | Draft, not approved: HID++ over hidraw for Logitech keyboards and mice in a sandboxed helper (battery, DPI, SmartShift, gesture button, Easy-Switch), phase 2 of the special keys |

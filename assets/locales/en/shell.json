@@ -365,5 +365,9 @@
   "liveSpeech.placeholder": "Type something to say aloud…",
   "liveSpeech.recent": "Recent",
   "liveSpeech.hint": "Enter says it · Esc stops or closes · ❖⇧Esc",
-  "liveSpeech.title": "Live Speech"
+  "liveSpeech.title": "Live Speech",
+  "hwkeys.micOff": "Microphone off",
+  "hwkeys.micOn": "Microphone on",
+  "hwkeys.dndOn": "Do Not Disturb on",
+  "hwkeys.dndOff": "Do Not Disturb off"
 }

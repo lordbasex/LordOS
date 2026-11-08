@@ -365,5 +365,9 @@
   "liveSpeech.placeholder": "Scrivi qualcosa da dire ad alta voce…",
   "liveSpeech.recent": "Recenti",
   "liveSpeech.hint": "Invio lo dice · Esc ferma o chiude · ❖⇧Esc",
-  "liveSpeech.title": "Voce dal vivo"
+  "liveSpeech.title": "Voce dal vivo",
+  "hwkeys.micOff": "Microfono disattivato",
+  "hwkeys.micOn": "Microfono attivato",
+  "hwkeys.dndOn": "Non disturbare attivato",
+  "hwkeys.dndOff": "Non disturbare disattivato"
 }

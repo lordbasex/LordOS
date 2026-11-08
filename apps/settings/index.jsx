@@ -19,6 +19,7 @@ import { ClipboardSettings } from './Clipboard.jsx';
 import { PrivacySettings } from './Privacy.jsx';
 import { PrintersSettings } from './Printers.jsx';
 import { TrackpadSettings } from './Trackpad.jsx';
+import { DevicesSection } from './Devices.jsx';
 import { DockSettings } from './Dock.jsx';
 import { SwitcherSettings } from './Switcher.jsx';
 import { BrowserFrameSettings } from './BrowserFrame.jsx';
@@ -786,6 +787,7 @@ function Keyboard() {
           <TextInput value={sample} onChange={setSample} placeholder={tr('settings.kb.placeholder')} onCancel={() => setSample('')} />
         </View>
       </Section>
+      <DevicesSection kind="keyboard" />
       <SwitcherSettings tr={tr} />
       <ShortcutsList />
     </Stack>

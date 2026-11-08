@@ -14,6 +14,9 @@ export { keyboard } from './keyboard.js';
 export { regionOf, localeOf, regionCountry } from './localename.js';   // glibc region names (installer, Settings)
 export { LANGUAGE_NAMES } from './langnames.js';   // languages not translated yet (Settings → Language & Region)
 export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken } from './shortcuts.js';
+// special keys and buttons per keyboard and mouse (Settings → Keyboard and Mouse & Trackpad, Devices)
+export { hidDevices, refreshDevices, devicePrefs, setKeyAction, resetDevice, startCapture, stopCapture } from './hiddevices.js';
+export { ACTIONS as KEY_ACTIONS, deviceKeys, defaultAction as defaultKeyAction, SPECIAL_KEYS, isButton } from './hiddevicemodel.js';
 export { ContextMenu } from './contextmenu.jsx';
 export { liveSpeech } from './livespeech.jsx';
 export { speak, stopSpeaking, pauseSpeaking, replaySpeaking, closePlayer, saveSpeech, speaking, player, speakSelection, speakAvailable, registerSelection, speechMenu, speechItems, useMenusWithSpeech, voiceSettings, VOICE_DEFAULTS, previewVoice, tryVoice } from './voice.js';

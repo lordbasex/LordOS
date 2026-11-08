@@ -58,9 +58,9 @@ static void test_counts(void) {
 }
 
 static void test_keys(void) {
-    static const int yes[] = { KEY_A, KEY_Z, KEY_1, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_TAB, KEY_ESC, KEY_LEFT, KEY_DOWN, KEY_102ND, KEY_SEMICOLON };
+    static const int yes[] = { KEY_A, KEY_Z, KEY_1, KEY_SPACE, KEY_ENTER, KEY_BACKSPACE, KEY_TAB, KEY_ESC, KEY_LEFT, KEY_DOWN, KEY_102ND, KEY_SEMICOLON, KEY_BACK, KEY_FORWARD };
     static const int no[] = { 0, -1, KEY_LEFTMETA, KEY_RIGHTMETA, KEY_LEFTCTRL, KEY_RIGHTCTRL, KEY_LEFTALT, KEY_RIGHTALT, KEY_LEFTSHIFT,
-                              KEY_RIGHTSHIFT, KEY_F1, KEY_F12, KEY_SYSRQ, KEY_POWER, KEY_DELETE, KEY_PLAYPAUSE, BTN_LEFT, 100000 };
+                              KEY_RIGHTSHIFT, KEY_F1, KEY_F12, KEY_SYSRQ, KEY_POWER, KEY_DELETE, KEY_PLAYPAUSE, KEY_HOMEPAGE, KEY_MUTE, BTN_LEFT, BTN_SIDE, 100000 };
     for (size_t i = 0; i < sizeof yes / sizeof yes[0]; i++) CHECK(osk_key_allowed(yes[i]));
     for (size_t i = 0; i < sizeof no / sizeof no[0]; i++) CHECK(!osk_key_allowed(no[i]));
     CHECK(osk_level_valid(0) && osk_level_valid(3) && !osk_level_valid(4) && !osk_level_valid(-1));
