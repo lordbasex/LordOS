@@ -12,6 +12,38 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **VMware guests: share LordOS's clipboard with the host, optional and off by default (GitHub #76; approved by the
+  maintainer on 2026-11-17 as a setting at the person's own risk).** Until now what was copied in LordOS or a Wayland
+  app never reached the VMware host (host → guest already worked with the agent started by hand). In a VMware guest
+  only, Settings → Clipboard shows **Share the clipboard with the VMware host**, with a warning that is always visible:
+  what you copy in LordOS, including passwords copied from apps, leaves the virtual machine and reaches the host; while
+  it is handed over another X11 program you run could read it; turn it on only if you trust the host and the programs
+  you run, at your own risk. Turning it on asks again in a dialog with the same warning; turning it off asks nothing.
+  How it works:
+  - The setting is `vmwareClipboard` in `settings.json` (default `false`; new key, no migration). lord-server reads it
+    itself in C, when the session starts and from what `lord.settings.save` writes; JS never names a program, an
+    argument or an environment variable. `lord.wayland.vmware()` only reports `{ guest, tools, enabled, running }`.
+    The guest check is DMI `sys_vendor` exactly `VMware, Inc.`, read in C; outside a guest nothing happens.
+  - With the setting on, lord-server starts `/usr/bin/vmware-user-suid-wrapper` once (only if it is a regular file of
+    root's that its group and others can't write; no arguments; a fixed environment without `XDG_SESSION_TYPE`, so no
+    `/dev/uinput`), in `lordos-vmware-user.scope`, through a "keeper": a forked copy of lord-server that never execs,
+    is a child subreaper and so becomes the parent of the `vmtoolsd -n vmusr` the wrapper forks. Its log is
+    `vmware-user.log` in the user's log folder. If the agent exits by itself it is not started again until the setting
+    is turned off and on, or the next session.
+  - The window manager then holds CLIPBOARD in X (never PRIMARY, never a secret from Passwords or a password field)
+    while the agent runs, and answers a paste request only from that agent's process, checked again right before
+    each answer from X-Resource's pid and `/proc`: its parent is the keeper, all four uids are the user's, its command
+    line is exactly the wrapper's `vmtoolsd -n vmusr` (with only `--blockFd`/`--uinputFd`), `/usr/bin/vmtoolsd` is
+    root's and not writable by others, its `exe` is `/usr/bin/vmtoolsd` and it is not sandboxed (the agent is not
+    dumpable after a setuid start, so these two can't be read: the parent check covers them). Every other requestor
+    is still refused, and the agent gets text, HTML and images, never a list of files.
+  - Turning it off stops answering at once (a large answer still being sent is dropped), gives CLIPBOARD up and stops
+    the agent.
+  (`server/src/wl/vmuser.c`, `vmuser.h`, `vmgate.c`, `vmgate.h`, `xwm.c`, `x11wire.c` `x11_resource_pid`,
+  `server/src/ui/js_sys.c`, `server/src/main.c`, `sdk/vmwareclipmodel.js`, `sdk/wayland.js`, `sdk/settings.js`,
+  `apps/settings/Clipboard.jsx`, seven texts in every language, `docs/WAYLAND.md` "VMware Tools", `docs/PRIVACY.md`;
+  tests in `build/vmgate-test`, `build/xwm-test`, `server/tests/vmware_clip_model_test.mjs`.) Not yet checked on a
+  VMware host.
 - **Desktop widgets in Lord Flow and Lord Classic too**, the same as in Lord Workspaces: "Add widget…" in the
   wallpaper's right-click menu opens the catalog (search, categories, sizes), widgets sit on each display's grid, can be
   dragged to another block and keep their data fresh through the shared widget feed. The catalog moved from the theme

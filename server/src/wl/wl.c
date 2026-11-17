@@ -76,6 +76,7 @@
 #include "keyboard-shortcuts-inhibit-unstable-v1-protocol.h"
 #include "xwm.h"
 #include "xwayland.h"
+#include "vmuser.h"
 #include "xwscale.h"
 #include "framegate.h"
 #include "../outputs.h"
@@ -5287,6 +5288,7 @@ int wl_start(void) {
 
 void wl_stop(void) {
     if (!dpy) return;
+    vmuser_stop();
     xwl_stop();
     wl_display_destroy_clients(dpy);
     wl_display_destroy(dpy);

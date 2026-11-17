@@ -284,6 +284,16 @@ static void test_same_process(void) {
     CHECK(!x11_same_process(0x400005, 0x600002, b, p, -1, mask));            /* too many clients to tell */
     p[1] = p[2] = 0x80000000u;                                               /* not a pid */
     CHECK(!x11_same_process(0x400005, 0x600002, b, p, 4, mask));
+    /* the pid of one requestor's client (the VMware agent's paste request, src/wl/vmuser.h, GitHub #76) */
+    p[1] = p[2] = 1001;
+    CHECK(x11_resource_pid(0x400005, b, p, 4, mask) == 1001);
+    CHECK(x11_resource_pid(0x200001, b, p, 4, mask) == 1000);
+    CHECK(x11_resource_pid(0x800001, b, p, 4, mask) == 0);                   /* no pid known */
+    CHECK(x11_resource_pid(0xa00001, b, p, 4, mask) == 0);                   /* not listed */
+    CHECK(x11_resource_pid(0, b, p, 4, mask) == 0);
+    CHECK(x11_resource_pid(0x400005, b, p, -1, mask) == 0);                  /* too many clients to tell */
+    p[1] = 0x80000000u;
+    CHECK(x11_resource_pid(0x400005, b, p, 4, mask) == 0);                   /* not a pid */
 }
 
 static void notify_ev(uint8_t ev[32], int code, uint32_t req, uint32_t sel, uint32_t target, uint32_t prop) {

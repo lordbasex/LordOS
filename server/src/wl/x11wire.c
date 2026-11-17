@@ -325,6 +325,10 @@ static uint32_t xres_pid_of(uint32_t win, const uint32_t *base, const uint32_t *
     return 0;
 }
 
+uint32_t x11_resource_pid(uint32_t win, const uint32_t *base, const uint32_t *pid, int n, uint32_t id_mask) {
+    return n < 0 ? 0 : xres_pid_of(win, base, pid, n, id_mask);
+}
+
 int x11_same_process(uint32_t a, uint32_t b, const uint32_t *base, const uint32_t *pid, int n, uint32_t id_mask) {
     if (n < 0) return 0;
     uint32_t pa = xres_pid_of(a, base, pid, n, id_mask);

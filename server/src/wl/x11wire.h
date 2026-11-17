@@ -158,6 +158,9 @@ int x11_xres_pids(const uint8_t *r, size_t n, uint32_t *base, uint32_t *pid, int
  * apps, has a helper window on a second connection) is still that app. 0 if n < 0 (too many clients), either has
  * no pid known, or a pid is out of range. */
 int x11_same_process(uint32_t a, uint32_t b, const uint32_t *base, const uint32_t *pid, int n, uint32_t id_mask);
+/* The pid X-Resource gives for the client of resource (window) win; 0 if n < 0 (too many clients), the client isn't
+ * listed, has no pid known or one out of range. */
+uint32_t x11_resource_pid(uint32_t win, const uint32_t *base, const uint32_t *pid, int n, uint32_t id_mask);
 /* Whether an X drag of files may reach LordOS (Files copies them): the selection owner's client has a pid
  * the server knows, and no client of the display is sandboxed (sandboxed(pid) != 0; it is called for every pid):
  * on one X display any client can stand in for another's selection, so one sandboxed client is enough to

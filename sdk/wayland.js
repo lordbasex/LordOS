@@ -271,6 +271,13 @@ applyX11Scaling();
 settings.subscribe(applyX11Scaling);
 export const setX11Scaling = (mode) => settings.set((s) => ({ ...s, x11Scaling: mode === 'lordos' ? 'lordos' : 'self' }));
 
+// Settings → Clipboard's VMware option (GitHub #76, docs/WAYLAND.md "VMware Tools"): { guest, tools, enabled, running },
+// all read by lord-server in C. Turning it on or off is only settings.json "vmwareClipboard", which lord-server reads
+// itself; nothing in JS starts or stops the agent.
+export const vmwareInfo = () => (typeof lord.wayland !== 'undefined' && typeof lord.wayland.vmware === 'function'
+  ? lord.wayland.vmware() : { guest: false, tools: false, enabled: false, running: false });
+export const setVmwareClipboard = (on) => settings.set((s) => ({ ...s, vmwareClipboard: on === true }));
+
 export const wayland = {
   info: () => (typeof lord.wayland !== 'undefined' ? lord.wayland.info() : { socket: '', windows: 0 }),
   isLinuxWindow: (id) => surfaceOf(id) > 0,

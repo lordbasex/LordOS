@@ -1,10 +1,55 @@
-// Settings → Clipboard: saved history, limits, privacy (sdk/clipboard.js).
+// Settings → Clipboard: saved history, limits, privacy (sdk/clipboard.js), and in a VMware guest the option to share
+// the clipboard with the host (GitHub #76: off by default, turned on only after a warning; lord-server reads it).
 import {
-  View, Text, Button, Toggle, Stepper, TextInput, useTheme, useLocale, useSettings, useStore, clipboard, clipboardHistory, clipboardPanel,
+  View, Text, Button, Toggle, Stepper, TextInput, ConfirmDialog, Layer, useTheme, useLocale, useSettings, useStore, useAppWindow, wm,
+  clipboard, clipboardHistory, clipboardPanel, vmwareInfo, setVmwareClipboard, vmwareClipShown, vmwareClipToggle, vmwareClipStatus,
   spacing, typeScale,
 } from '@lordos/sdk';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, Note, Actions } from './ui.jsx';
+
+// A dialog over this Settings window (the page itself scrolls).
+function Over({ children }) {
+  const win = useAppWindow();
+  const g = wm.frame(wm.get(win.id) || {}) || {};
+  return <Layer name="modal">{children({ x: g.x || 0, y: g.y || 0, w: g.w || 640, h: g.h || 480 })}</Layer>;
+}
+
+// Share the clipboard with the VMware host: only in a VMware guest (lord-server says so); on asks first, off doesn't.
+function VmwareShare() {
+  const { t: tr } = useLocale();
+  const [s] = useSettings();
+  const on = s.vmwareClipboard === true;
+  const [info, setInfo] = useState(() => vmwareInfo());
+  const [asking, setAsking] = useState(false);
+  // lord-server reads the setting a moment after it is saved: ask again for whether the agent runs
+  useEffect(() => { const id = setTimeout(() => setInfo(vmwareInfo()), 1500); return () => clearTimeout(id); }, [on]);
+  if (!vmwareClipShown(info)) return null;
+  const flip = (want) => {
+    const a = vmwareClipToggle(want, on);
+    if (a.kind === 'confirm') setAsking(true);
+    else if (a.kind === 'set') setVmwareClipboard(a.value);
+  };
+  const status = vmwareClipStatus(info, on);
+  return (
+    <>
+      <Section>
+        <SettingRow label={tr('settings.clipboard.vmware')}>
+          <Toggle small on={on} onChange={flip} />
+        </SettingRow>
+      </Section>
+      <Note tone="warn">{tr('settings.clipboard.vmwareWarn')}</Note>
+      {status ? <Note>{tr(status === 'noTools' ? 'settings.clipboard.vmwareNoTools' : 'settings.clipboard.vmwareStopped')}</Note> : null}
+      {asking ? (
+        <Over>{(area) => (
+          <ConfirmDialog area={area} cautious title={tr('settings.clipboard.vmwareConfirm')} detail={tr('settings.clipboard.vmwareWarn')}
+            okLabel={tr('settings.clipboard.vmwareOk')} cancelLabel={tr('settings.clipboard.cancel')}
+            onOk={() => { setAsking(false); setVmwareClipboard(true); }} onCancel={() => setAsking(false)} />
+        )}</Over>
+      ) : null}
+    </>
+  );
+}
 
 const DEFAULTS = { save: true, max: 500, maxMB: 200, expireDays: 30, ignoreApps: [], clearOnLogout: false };
 
@@ -64,6 +109,7 @@ export function ClipboardSettings() {
         </SettingRow>
       </Section>
       <Note>{tr('settings.clipboard.privacy')}</Note>
+      <VmwareShare />
     </Stack>
   );
 }

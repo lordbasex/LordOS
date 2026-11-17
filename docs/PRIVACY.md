@@ -694,7 +694,11 @@ The window manager refuses paste requests that come from a window of a client ot
 focused one, unless the X server's X-Resource extension says both clients are one process (the pid
 it takes from the socket's credentials, never a property the client sets: some toolkits open a
 second X connection just for the clipboard). That is only a hint: X11 doesn't authenticate who sends
-a request, so it is not a boundary between X apps. **If two programs must not see each other, at least one of them should be
+a request, so it is not a boundary between X apps. The one exception is optional and off by default (GitHub #76): in a
+VMware guest with Settings → Clipboard's "Share the clipboard with the VMware host" on, LordOS's CLIPBOARD (never a
+secret, never PRIMARY) is held in X while the VMware agent LordOS started runs and is answered to that agent's process
+only; while it is handed over, any X client of the session could read it, which the setting's warning says
+(`WAYLAND.md`, "VMware Tools"). **If two programs must not see each other, at least one of them should be
 a Wayland app.**
 
 **What LordOS controls: the border between X11 and the rest.**

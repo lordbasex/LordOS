@@ -928,7 +928,10 @@ Both ways, for **CLIPBOARD** and **PRIMARY** (select to copy, middle click to pa
   (`XResQueryClientIds`, the pid Xwayland reads from the socket) ties to the same process, as with
   apps whose clipboard library opens its own X connection and window (arboard in Rust apps; GitHub
   #125). Any other requestor, a client without a known pid, or a focus change before X-Resource
-  answers gets a refusal. Large pastes go in `INCR` chunks. Files copied
+  answers gets a refusal. The one exception is optional and off by default: in a VMware guest with Settings →
+  Clipboard's "Share the clipboard with the VMware host" on, CLIPBOARD (never PRIMARY) is also held while the agent
+  LordOS started runs, and only that agent's process gets it ("VMware Tools" below, GitHub #76). Large pastes go in
+  `INCR` chunks. Files copied
   in Files are also offered as `text/uri-list` and `x-special/gnome-copied-files`; files an X app
   copies arrive as their text only (the window manager reads one text target; an X client's sandbox
   can't be told, so its file list is never read).
@@ -977,52 +980,85 @@ What works with LordOS (0.8.8.7, issue #76):
   shows `x11` as its source: the agent has no managed window).
 - **Guest → host, from an X11 app**: the X app answers `vmware-user` directly.
 
-What doesn't, and why:
-
-- **Nothing starts it.** LordOS doesn't run XDG autostart entries (`/etc/xdg/autostart`,
-  `~/.config/autostart`), and lord-server only launches the programs listed in `AGENTS.md`. Starting
-  `vmware-user` by itself in a VMware guest is a new launcher exception (a setuid-root program, so it
-  can't run with `no_new_privs`) that needs the maintainer's approval. Until then it can be started
-  from the Terminal: `setsid vmware-user &` (it lives until the session ends).
-- **Guest → host, from LordOS or a Wayland app.** LordOS's selection is in X only while an X window
-  has the keyboard ("LordOS → X11" above). `vmware-user` never has it: when the pointer leaves the
-  VMware window the keyboard is still on a LordOS window, so what was copied there is not readable by
-  `vmware-user`. Offering it would make it readable by every X client while the agent runs (the
-  requestor of a selection isn't authenticated and the data lands in a window property any X client
-  can read), which also needs the maintainer's approval.
-- Drag and drop with the host: not tested (XDND inside the guest's session: see "Drag and drop").
+Until 0.8.9 nothing started the agent (LordOS doesn't run XDG autostart entries, `/etc/xdg/autostart`,
+`~/.config/autostart`) and what was copied in LordOS or a Wayland app never reached the host: LordOS's selection was
+in X only while an X window had the keyboard, and the agent never has it.
 
 Checked by the reporter on a VMware host with 0.8.8.8 (GitHub #76, 2026-11): host → guest works, guest → host doesn't
 (from LordOS's own apps, as expected above). `setsid vmware-user &` "exits at once": that is normal. `setsid` run from
-a shell's background job forks and returns, and the wrapper replaces itself with `vmtoolsd -n vmusr` (host → guest
-working means an agent is already running). `pgrep -a vmtoolsd` shows whether `vmtoolsd -n vmusr` is there; not
+a shell's background job forks and returns, and the wrapper forks `vmtoolsd -n vmusr` and exits (host → guest working
+means an agent is already running). `pgrep -a vmtoolsd` shows whether `vmtoolsd -n vmusr` is there.
+
+#### Guest → host: Settings → Clipboard, off by default (0.8.9, GitHub #76)
+
+Approved by the maintainer on 2026-11-17 as an **optional setting, off by default, at the person's own risk**. In a
+VMware guest, Settings → Clipboard shows **Share the clipboard with the VMware host** with its warning always visible:
+what you copy in LordOS, including passwords copied from apps, leaves the virtual machine and reaches the host; while
+it is handed over, another X11 program you run could read it; turn it on only if you trust the host and the programs
+you run. Turning it on asks again in a dialog with the same warning; turning it off asks nothing. Outside a VMware
+guest the option is not shown and nothing below happens.
+
+- **The setting.** `vmwareClipboard` in `~/.config/lordos/settings.json` (default `false`, `sdk/settings.js`; a new
+  key, no migration). lord-server reads it itself (`server/src/wl/vmuser.c`): from the file when the session starts,
+  and from the text `lord.settings.save` has just written. It is a boolean in the user's settings, never a command:
+  nothing in JS names a program, an argument or an environment variable, and `lord.wayland.vmware()` only reports
+  `{ guest, tools, enabled, running }`. `settings.json` is on `lord.fs`'s deny list (`fsops_protected`), and
+  isolated apps' `lord.settings` is a stub that saves nothing (`js_broker.c`).
+- **The guest check.** DMI `sys_vendor` (`/sys/class/dmi/id/sys_vendor`) is exactly `VMware, Inc.`, read by
+  lord-server (`vmg_dmi_vmware`). Not a guest: the setting is never even read.
+- **Starting the agent** (a launcher exception). Only when the setting is on, the DMI check passes, the session has
+  an X display, and `/usr/bin/vmware-user-suid-wrapper` is a regular file of root's that its group and others can't
+  write (`vmg_root_binary`, checked right before each start): lord-server runs that fixed path with no arguments
+  and the environment `HOME`, `XDG_RUNTIME_DIR`, `DISPLAY`, `XAUTHORITY`, `PATH=/usr/bin:/bin`, `LANG=C.UTF-8`.
+  No `XDG_SESSION_TYPE`, so the wrapper opens no `/dev/uinput` (drag and drop with the host is not part of this). It
+  is setuid root (it opens vmblock), so `no_new_privs` can't be set; it runs outside the apps' sandbox, in
+  `lordos-vmware-user.scope`, with its output in `vmware-user.log` of the user's log folder. The agent connects to
+  the session's X socket with the cookie, so Xwayland starts as for any X app and stays while the agent runs (the
+  agent is an X client).
+- **The keeper.** The wrapper forks `vmtoolsd -n vmusr` and exits at once, so its pid is unknown to fork(). A forked
+  copy of lord-server that never execs (the keeper) enters the scope, becomes a child subreaper
+  (`PR_SET_CHILD_SUBREAPER`) and starts the wrapper in its own process group; the agent is then reparented to the
+  keeper, and only the wrapper's descendants can be. lord-server holds a pidfd of the keeper. The keeper reaps,
+  stops its children (SIGTERM, then SIGKILL after 3 s) when lord-server asks or dies (`PR_SET_PDEATHSIG`), and exits
+  when none is left. It stays non-dumpable, as lord-server is, so no program of the session can ptrace it.
+- **Once per session.** It starts when the session begins with the setting on, or when the person turns it on. If
+  the agent exits by itself it is not started again (Settings says it isn't running) until the setting is turned off
+  and on, or the next session.
+- **Turning it off** takes effect when Settings saves (within a second): xwm.c stops holding CLIPBOARD for the agent,
+  every answer asks the setting again (so no new paste is answered), a large answer still being sent in pieces
+  (INCR) is dropped, and the keeper is told to stop the agent, which also ends host → guest copies until it is turned
+  on again.
+- **Holding the clipboard.** With the setting on and the agent alive, LordOS holds CLIPBOARD in X (never PRIMARY)
+  even while no X window has the keyboard, so the agent can ask for it when the pointer leaves the VMware window.
+  Secrets are never held (`lord_has`: Passwords and password fields), as before.
+- **Who gets it** (a widening of the approved #125 rule in `xwm.c`). A CLIPBOARD request from any X client other than
+  the focused window's goes to X-Resource `XResQueryClientIds` (the pid the X server took from the socket). When the
+  focus rule doesn't answer it, the request is answered only if `vmuser_requestor_ok(pid)` holds, read again from
+  `/proc` right before the answer is written (`vmg_requestor_ok`): the setting on, a VMware guest, the keeper alive,
+  the process's parent is the keeper (`/proc/<pid>/status` `PPid`), its real, effective, saved and filesystem uids
+  are lord-server's, its command line is exactly `/usr/bin/vmtoolsd -n vmusr` (or `vmtoolsd -n vmusr`), optionally
+  followed by the wrapper's own `--blockFd <n>` and then `--uinputFd <n>` (`vmg_cmdline_ok`), `/usr/bin/vmtoolsd` is
+  root's and not writable by others, its `/proc/<pid>/exe` is `/usr/bin/vmtoolsd` or can't be read, and it is not
+  sandboxed (`dndg_proc_sandboxed`) or can't be looked at. The last two are needed because the agent was started
+  through a setuid program: it is not dumpable, so lord-server can't read its `exe` or its `root` at all; an
+  unreadable one passes only because the parent check, which nothing else can satisfy, already holds. Every other
+  requestor is still refused. The agent gets text, HTML and images, never a list of the guest's files.
+- **What remains** is X's own weakness: the answer is written into a property of the agent's window, which any X
+  client of the session could read at that moment. Restricted Linux apps and isolated apps have no `DISPLAY`, so only
+  unrestricted X programs the person runs could; that is what the warning says. A stale X-Resource pid (a client
+  that connected before the agent started, kept its connection and whose pid the agent later got) would also pass;
+  the same is true of the #125 rule.
+- An agent started by hand (`setsid vmware-user &`, the workaround before 0.8.9) is not LordOS's child: it still
+  copies host → guest, but it never gets LordOS's clipboard. Quit it (`pkill -f 'vmtoolsd -n vmusr'`) and let LordOS
+  start its own.
+
+Tests: `build/vmgate-test` (DMI, the binaries' owner and mode, the command lines, `/proc` status, every refusal of
+`vmg_requestor_ok`, `vmg_may_start`), `build/xwm-test` (`x11_resource_pid`) and
+`server/tests/vmware_clip_model_test.mjs` (Settings: shown only in a guest, on asks first, off doesn't). Not yet
 checked on a VMware host.
 
-#### Proposed for guest → host (not built: needs the maintainer's approval, GitHub #76)
-
-Two pieces, each a new exception in `AGENTS.md`; neither can be done with what is approved today.
-
-1. **Starting the agent** (a new launcher exception in lord-server). Once per session, only when the machine is a
-   VMware guest (DMI `sys_vendor` "VMware, Inc." read by lord-server itself, as `sysreport.c` does, never a value from
-   JS) and `/usr/bin/vmware-user-suid-wrapper` exists, is root-owned and not writable by others: run that fixed path,
-   no arguments, with the session's `DISPLAY` and `XAUTHORITY` (so it reaches Xwayland, which then starts as usual),
-   outside the apps' sandbox. It is setuid root (it opens `/dev/uinput` for drag and drop, then drops to the user and
-   execs `vmtoolsd -n vmusr`), so `no_new_privs` can't be set on it; that is why it needs its own review. Never from
-   JS, never another path, no XDG autostart in general.
-2. **An authenticated requestor for LordOS's clipboard** (a widening of the approved #125 rule in `xwm.c`). Today
-   LordOS owns CLIPBOARD in X only while an X window has the keyboard, and answers only the focused X client's process.
-   The agent asks for the guest's clipboard when the pointer leaves the VMware window, with a LordOS window focused.
-   The change: in a VMware guest, LordOS also holds CLIPBOARD (never PRIMARY) in X while the agent is connected, and
-   answers a paste request when X-Resource `XResQueryClientIds` gives a pid whose `/proc/<pid>/exe` is
-   `/usr/bin/vmtoolsd` (root-owned, not writable by others), whose command line is exactly `vmtoolsd -n vmusr`, of the
-   session's uid and not sandboxed (`dndg_pid_sandboxed`), checked again when the answer is sent; secrets
-   (`lord_has`: Passwords and password fields) are never offered, and other requestors are still refused. What remains
-   is X's own weakness: the answer is written into a property of the agent's window, which any X client of the session
-   could read at that moment. Restricted Linux apps and isolated apps have no `DISPLAY`, so only unrestricted X
-   programs the person runs could.
-
-Without these, the workaround stays: copy from an X11 app (for example `xterm`, or a GTK app started with
-`GDK_BACKEND=x11`), which answers the agent itself.
+Without the setting, the workaround stays: copy from an X11 app (for example `xterm`, or a GTK app started with
+`GDK_BACKEND=x11`), which answers the agent itself, with the agent started from the Terminal.
 
 Not tested on VMware yet: the guest side was checked against `open-vm-tools-desktop`
 2:12.5.0-2+deb13u1 (Debian 13) by reading what its binaries call, not on a VMware host.

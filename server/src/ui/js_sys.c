@@ -39,6 +39,7 @@
 #include "../wl/wl.h"
 #include "../wl/keygrab.h"
 #include "../wl/xwayland.h"
+#include "../wl/vmuser.h"
 #include "../wl/xwm.h"
 #include "../wl/urilist.h"
 #include "../keyboard.h"
@@ -441,6 +442,8 @@ static JSValue f_settings_save(JSContext *c, JSValueConst this_val, int argc, JS
         int d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
         if (d >= 0) { fsync(d); close(d); }
     }
+    /* lord-server reads its own settings from what was written (wl/vmuser.h: "vmwareClipboard"), never a command */
+    if (ok) vmuser_settings_saved(txt, len);
     JS_FreeCString(c, txt);
     return JS_NewBool(c, ok);
 }
@@ -1691,6 +1694,19 @@ static JSValue f_wl_x11_self_scale(JSContext *c, JSValueConst this_val, int argc
     return JS_TRUE;
 }
 
+/* lord.wayland.vmware() → { guest, tools, enabled, running }: Settings → Clipboard shows the VMware option only in a
+ * VMware guest. All read in C (DMI, the wrapper's file, settings.json); nothing here starts or stops anything. */
+static JSValue f_wl_vmware(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    JSValue o = JS_NewObject(c);
+    int guest = vmuser_guest();
+    JS_SetPropertyStr(c, o, "guest", JS_NewBool(c, guest));
+    JS_SetPropertyStr(c, o, "tools", JS_NewBool(c, guest && vmuser_tools()));
+    JS_SetPropertyStr(c, o, "enabled", JS_NewBool(c, guest && vmuser_enabled()));
+    JS_SetPropertyStr(c, o, "running", JS_NewBool(c, guest && vmuser_running()));
+    return o;
+}
+
 /* lord.wayland.paste(): synthetic Ctrl+V to the Linux app with keyboard focus (only to that app). */
 static JSValue f_wl_paste(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;
@@ -1823,6 +1839,7 @@ static const JSCFunctionListEntry wayland_funcs[] = {
     JS_CFUNC_DEF("state", 7, f_wl_state),
     JS_CFUNC_DEF("info", 0, f_wl_info),
     JS_CFUNC_DEF("x11SelfScale", 1, f_wl_x11_self_scale),
+    JS_CFUNC_DEF("vmware", 0, f_wl_vmware),
 };
 
 /* ---- lord.apps: installed Linux apps (.desktop, apps.c) ---- */

@@ -21,7 +21,8 @@
  *   - the clipboard: CLIPBOARD and PRIMARY both ways (XFixes tells when an X app copies; the copy is
  *     read once and becomes LordOS's; LordOS's is offered to X only while an X window has the
  *     keyboard, so a background X app can't read what was copied elsewhere, and a secret copied in
- *     Passwords never is);
+ *     Passwords never is; with Settings → Clipboard's VMware option on, CLIPBOARD is also held, and answered
+ *     only to the agent lord-server started, vmuser.h);
  *   - drag and drop both ways (XDND): a Files or Wayland drag over an X window, and an X app's drag over a
  *     Wayland window or Files (see "drag and drop" below);
  *   - the root window's cursor is LordOS's arrow (Render cursor);
@@ -36,6 +37,7 @@
 #include "x11wire.h"
 #include "urilist.h"
 #include "dndgate.h"
+#include "vmuser.h"
 #include "xwscale.h"
 #include "wl.h"
 #include "../cursor.h"
@@ -116,6 +118,7 @@ typedef struct { uint32_t seq; ReplyFn fn; uint32_t a, b; } Pend;
 /* a selection being sent to an X app in chunks (INCR) */
 typedef struct Xfer {
     uint32_t win, prop, type;
+    int vm;                             /* an answer to the VMware agent (vmuser.h): dropped once that is turned off */
     uint8_t *buf;
     size_t len, off;
     time_t t0;
@@ -427,19 +430,23 @@ static int lord_has(int k) {
     return term_clipboard()[0] && !term_clipboard_sensitive();
 }
 
-/* LordOS's selection is offered to X only while an X window has the keyboard, and only if it is
- * newer than what an X app copied. */
+/* Whether LordOS's selection k is offered to X now: while an X window has the keyboard, and CLIPBOARD (never
+ * PRIMARY) also while the VMware agent lord-server started runs with its setting on (vmuser.h, GitHub #76). */
+static int hold_for(int k) { return X.focus || (k == SEL_CLIP && vmuser_clip_active()); }
+
+/* LordOS's selection is offered to X only while hold_for says so, and only if it is newer than what an X app
+ * copied. */
 static void clip_sync(void) {
     for (int k = 0; k < NSEL; k++) {
         Sel *s = &X.sel[k];
         unsigned g = lord_gen(k);
-        if (X.focus && lord_has(k) && g != s->x_gen) {
+        if (hold_for(k) && lord_has(k) && g != s->x_gen) {
             if (!s->owned || s->owned_gen != g) {
                 set_owner(X.wmwin, sel_atom(k));
                 s->owned = 1;
                 s->owned_gen = g;
             }
-        } else if (s->owned && (!X.focus || !lord_has(k))) {
+        } else if (s->owned && (!hold_for(k) || !lord_has(k))) {
             set_owner(0, sel_atom(k));
             s->owned = 0;
         }
@@ -569,6 +576,8 @@ static void notify_requestor(uint32_t time, uint32_t requestor, uint32_t selecti
     send_event(requestor, ev);
 }
 
+static int answering_vm;                /* sel_answer is answering the VMware agent (write_data marks its INCR transfers) */
+
 static void write_data(uint32_t win, uint32_t prop, uint32_t type, const uint8_t *data, size_t len) {
     if (len + 64 <= X.su.max_req_bytes) { change_prop(win, prop, type, 8, data, (uint32_t)len); return; }
     Xfer *t = calloc(1, sizeof *t);
@@ -578,6 +587,7 @@ static void write_data(uint32_t win, uint32_t prop, uint32_t type, const uint8_t
     t->win = win;
     t->prop = prop;
     t->type = type;
+    t->vm = answering_vm;
     t->t0 = time(NULL);
     t->next = X.xfers;
     X.xfers = t;
@@ -616,7 +626,7 @@ static SelAsk sel_asks[NASK];
 static unsigned sel_ask_n;
 
 static void xres_pids(ReplyFn fn, uint32_t a, uint32_t b);
-static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, uint32_t target, uint32_t prop);
+static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, uint32_t target, uint32_t prop, int vm);
 
 static void sel_ask_reply(const uint8_t *r, size_t n, uint32_t slot, uint32_t serial) {
     SelAsk *q = &sel_asks[slot];
@@ -626,10 +636,17 @@ static void sel_ask_reply(const uint8_t *r, size_t n, uint32_t slot, uint32_t se
     uint32_t base[256], pid[256];
     int k = r ? x11_xres_pids(r, n, base, pid, 256) : -1;
     /* the keyboard may have moved while X-Resource answered: the window asked about must still have it */
-    int ok = X.focus && X.focus->id == a.focus && x11_same_process(a.requestor, a.focus, base, pid, k, X.su.id_mask);
+    int ok = a.focus && X.focus && X.focus->id == a.focus && x11_same_process(a.requestor, a.focus, base, pid, k, X.su.id_mask);
+    /* or, CLIPBOARD only, the VMware agent lord-server started (vmuser.h): its process is checked now, right before
+     * the answer is written, and the setting is read again */
+    int vm = 0;
+    if (!ok && sel_index(a.selection) == SEL_CLIP && vmuser_clip_active()) {
+        uint32_t p = x11_resource_pid(a.requestor, base, pid, k, X.su.id_mask);
+        vm = p && vmuser_requestor_ok((int)p);
+    }
     if (X.debug) fprintf(stderr, "xwm: paste request from 0x%x (focus 0x%x): %s\n", a.requestor, a.focus,
-                         ok ? "the same process" : "another process, refused");
-    if (ok) sel_answer(a.time, a.requestor, a.selection, a.target, a.prop);
+                         ok ? "the same process" : vm ? "the VMware agent" : "another process, refused");
+    if (ok || vm) sel_answer(a.time, a.requestor, a.selection, a.target, a.prop, !ok);
     else notify_requestor(a.time, a.requestor, a.selection, a.target, 0);
 }
 
@@ -645,29 +662,33 @@ static void sel_request(const uint8_t *p) {
      * (X-Resource's pid, which the X server takes from the socket, never from the client; arboard's clipboard
      * has its own connection). That is a hint, not a boundary: the requestor id isn't authenticated in X11 and
      * X apps on one display can read each other's selections anyway (docs/PRIVACY.md, "X11 apps") */
-    if (k < 0 || owner != X.wmwin || !X.sel[k].owned || !X.focus || !lord_has(k)) {
+    if (k < 0 || owner != X.wmwin || !X.sel[k].owned || !hold_for(k) || !lord_has(k)) {
         notify_requestor(time_, requestor, selection, target, 0);
         return;
     }
-    if (!same_client(requestor, X.focus->id)) {
+    if (!X.focus || !same_client(requestor, X.focus->id)) {
         unsigned slot = sel_ask_n++ % NASK;
         if (!X.xres_op || !requestor || sel_asks[slot].used) {    /* no X-Resource, or too many waiting */
             notify_requestor(time_, requestor, selection, target, 0);
             return;
         }
-        sel_asks[slot] = (SelAsk){ 1, time_, requestor, selection, target, prop, X.focus->id };
+        sel_asks[slot] = (SelAsk){ 1, time_, requestor, selection, target, prop, X.focus ? X.focus->id : 0 };
         xres_pids(sel_ask_reply, slot, requestor);
         return;
     }
-    sel_answer(time_, requestor, selection, target, prop);
+    sel_answer(time_, requestor, selection, target, prop, 0);
 }
 
-static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, uint32_t target, uint32_t prop) {
+/* vm: the requestor is the VMware agent (sel_ask_reply), not the focused window's app: CLIPBOARD only, and only
+ * while that is still on. */
+static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, uint32_t target, uint32_t prop, int vm) {
     int k = sel_index(selection);
-    if (k < 0 || !X.sel[k].owned || !X.focus || !lord_has(k)) {     /* checked again: an X-Resource answer comes later */
+    int allowed = vm ? k == SEL_CLIP && vmuser_clip_active() : X.focus != NULL;
+    if (k < 0 || !X.sel[k].owned || !allowed || !lord_has(k)) {     /* checked again: an X-Resource answer comes later */
         notify_requestor(time_, requestor, selection, target, 0);
         return;
     }
+    answering_vm = vm;
     int image = k == SEL_CLIP && wl_clip_is_image();
     const char *text = "";
     size_t tlen = 0;
@@ -679,7 +700,8 @@ static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, u
     /* files copied in Files: also as the file lists X file managers read (wl.c, urilist.c) */
     size_t flen = 0;
     int fcount, fcut, fown;
-    int files = k == SEL_CLIP && !image && wl_clip_files(&flen, &fcount, &fcut, &fown);
+    /* (not to the VMware agent: it gets text, HTML and images, never a list of the guest's files) */
+    int files = !vm && k == SEL_CLIP && !image && wl_clip_files(&flen, &fcount, &fcut, &fown);
     if (target == AT(TARGETS)) {
         uint32_t list[12];
         uint32_t nl = 0;
@@ -697,13 +719,13 @@ static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, u
         write_data(requestor, prop, target, (const uint8_t *)html, hlen);
     } else if (files && (target == AT(MIME_URIS) || target == AT(GNOME_FILES))) {
         char *f = wl_clip_files_as(target == AT(GNOME_FILES) ? URIL_GNOME : URIL_URI_LIST, &flen);
-        if (!f) { notify_requestor(time_, requestor, selection, target, 0); return; }
+        if (!f) { answering_vm = 0; notify_requestor(time_, requestor, selection, target, 0); return; }
         write_data(requestor, prop, target, (const uint8_t *)f, flen);
         free(f);
     } else if (image && target == AT(MIME_PNG)) {
         size_t n = 0;
         const unsigned char *png = wl_clip_png(&n);
-        if (!png) { notify_requestor(time_, requestor, selection, target, 0); return; }
+        if (!png) { answering_vm = 0; notify_requestor(time_, requestor, selection, target, 0); return; }
         write_data(requestor, prop, target, png, n);
     } else if (!image && target == XA_STRING) {             /* Latin-1 (what can't be said becomes '?') */
         uint8_t *l = malloc(tlen + 1);
@@ -723,8 +745,10 @@ static void sel_answer(uint32_t time_, uint32_t requestor, uint32_t selection, u
         write_data(requestor, prop, target == AT(TEXT) ? AT(UTF8_STRING) : target, (const uint8_t *)text, tlen);
     } else {
         notify_requestor(time_, requestor, selection, target, 0);
+        answering_vm = 0;
         return;
     }
+    answering_vm = 0;
     notify_requestor(time_, requestor, selection, target, prop);
 }
 
@@ -1929,7 +1953,8 @@ void xwm_tick(void) {
     if (!X.ready) return;
     clip_sync();
     time_t now = time(NULL);
-    for (Xfer *t = X.xfers, *nx; t; t = nx) { nx = t->next; if (now - t->t0 > 30) xfer_free(t); }   /* a paste nobody reads */
+    /* a paste nobody reads; and one to the VMware agent once that is turned off (vmuser.h) */
+    for (Xfer *t = X.xfers, *nx; t; t = nx) { nx = t->next; if (now - t->t0 > 30 || (t->vm && !vmuser_clip_active())) xfer_free(t); }
     dnd_tick(now);
     flush();
 }
