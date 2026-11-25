@@ -326,7 +326,7 @@ function trashItems(items) {
   const launchers = items.filter((it) => it.launcher).map((it) => it.launcher);
   if (launchers.length) removeFromDesktop(launchers);
   const files = items.filter((it) => isFileKey(it.key) && it.path);
-  Promise.all(files.map((it) => fs.trashAsync(it.path).then(() => null, (e) => `${it.name}: ${errorText(e)}`))).then((errs) => {
+  Promise.all(files.map((it) => fs.trashAsync(it.path).then(() => null, (e) => `${displayName(it.name)}: ${errorText(e)}`))).then((errs) => {
     const bad = errs.filter(Boolean);
     if (bad.length) say(t('shell.deskIcons.trashFailed', { error: bad.slice(0, 3).join('; ') }));
     refreshDeskFolder();

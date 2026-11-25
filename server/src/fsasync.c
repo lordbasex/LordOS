@@ -178,6 +178,8 @@ static char *op_stat(const char *path) {
     jw_s(&w, ",\"atime\":"); jw_num(&w, s->atime);
     jw_s(&w, ",\"ctime\":"); jw_num(&w, s->ctime);
     if (s->has_btime) { jw_s(&w, ",\"btime\":"); jw_num(&w, s->btime); }
+    /* the same `protected` as lord.fs.stat's (the desktop resolves its folder with statAsync, sdk/deskicons.js) */
+    jw_s(&w, fsops_stat_protected(r, target) ? ",\"protected\":true" : ",\"protected\":false");
     jw_s(&w, s->writable ? ",\"writable\":true}}" : ",\"writable\":false}}");
     free(s);
     if (w.oom) { free(w.p); return error_json("sys.outOfMemory"); }

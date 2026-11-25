@@ -1452,8 +1452,7 @@ static JSValue f_fs_stat(JSContext *c, JSValueConst this_val, int argc, JSValueC
     JS_SetPropertyStr(c, o, "writable", JS_NewBool(c, s.writable));
     /* (read-only) it is, or lies in, a folder lord.fs never writes (fsops_protected), the links on its way followed: the
      * desktop shows nothing for a Desktop folder that points at ~/.config/autostart (docs/DESKTOP-ICONS.md 2.1) */
-    char real[PATH_MAX];
-    JS_SetPropertyStr(c, o, "protected", JS_NewBool(c, r == -2 || fsops_protected(target) || (realpath(target, real) && fsops_protected(real))));
+    JS_SetPropertyStr(c, o, "protected", JS_NewBool(c, fsops_stat_protected(r, target)));
     /* a file a Machines guest sent (6.21): Files says where it came from and never opens a runnable one by itself */
     if (s.quarantine) { JS_SetPropertyStr(c, o, "quarantine", JS_TRUE); JS_SetPropertyStr(c, o, "fromMachine", JS_NewString(c, s.from)); }
     return o;

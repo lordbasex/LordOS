@@ -32,8 +32,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     Names are shown without control characters (U+FFFD) or bidi overrides and zero-width marks, so `invoice‮fdp.exe`
     shows as what it is. The folder comes from `XDG_DESKTOP_DIR`; `$HOME` itself, `..`, a path outside the home, under
     a hidden folder of it, or a folder `lord.fs` never writes (`lord.fs.stat`'s new `protected` flag, links followed:
-    a Desktop folder that points at `~/.config/autostart`) shows nothing. It is created only on the first drop, paste
-    or New Folder. No new root action, helper, library or exception.
+    a Desktop folder that points at `~/.config/autostart`) shows nothing. `protected` is in `lord.fs.statAsync`'s answer
+    too (`fsops_stat_protected`, shared by both), which is what the desktop resolves its folder with. The folder is
+    judged where it really is (the stat's resolved `path`), so `$HOME/x/Desktop` with `~/x` a link to `~/.config` or to
+    `/` shows nothing either. Resolving again is ordered: when the folder is removed and made again in a row, a stale
+    answer from the workers can no longer leave the desktop empty, and a replaced `~/.config` is watched again. It is
+    created only on the first drop, paste or New Folder. No new root action, helper, library or exception.
   - **Following the folder: `lord.fs.watch` / `lord.fs.unwatch`** (new, read-only; decision D13). `lord.fs.watch(folder,
     fn)` returns an id and calls `fn({ changed: true, overflow, gone })` at most once every 150 ms per watch (the first
     change after a quiet time at once, the rest coalesced), with no file names: the caller lists the folder again with

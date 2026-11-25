@@ -110,15 +110,19 @@ export async function resolveDeskFolder() {
   const p = parseDesktopDir(conf, home);
   if (p.none) return { dir: null, want: null, state: p.none === 'home' ? 'home' : 'invalid' };
   const at = fs.parent(p.path) || '/';                  // the folder that holds it, watched for it to come or go
-  let real = p.path;
-  let st = await statOrNull(real);
+  // lord.fs.stat answers with the folders on the way resolved (its `path`): the rules below judge where the folder
+  // really is, so "$HOME/x/Desktop" with ~/x a link to ~/.config or to / is judged there, not by its spelling
+  const where = (st, asked) => (st && typeof st.path === 'string' && st.path.startsWith('/') ? normPath(st.path) : asked);
+  let st = await statOrNull(p.path);
+  let real = where(st, p.path);
   // the folder itself a link: followed once, to where it points; a chain of links isn't
   if (st && st.link) {
     const tgt = typeof st.target === 'string' ? st.target : '';
     if (!tgt) return { dir: null, want: null, at, state: 'invalid' };
-    real = normPath(tgt.startsWith('/') ? tgt : `${fs.parent(p.path)}/${tgt}`);
-    st = await statOrNull(real);
+    const asked = normPath(tgt.startsWith('/') ? tgt : `${fs.parent(real)}/${tgt}`);
+    st = await statOrNull(asked);
     if (st && st.link) return { dir: null, want: null, at, state: 'invalid' };
+    real = where(st, asked);
   }
   const state = desktopDirState(real, st, home);
   return { dir: state === 'ok' ? real : null, want: state === 'missing' && !st && real === p.path ? p.path : null, at, state };
@@ -175,9 +179,18 @@ function relist() {
   });
   return listing;
 }
-// where the folder is, asked again; listed again when it changed (or always, unless onlyMoved)
+// where the folder is, asked again; listed again when it changed (or always, unless onlyMoved). Resolving waits on
+// statAsync's workers, which may answer out of order: only the latest call applies what it found (the folder removed
+// and made again in a row must not end on the older "missing"), with what the calls it overtook asked for.
+let reloadGen = 0, reloadForce = false, reloadList = false;
 async function reload(force, onlyMoved = false) {
+  const gen = ++reloadGen;
+  reloadForce = reloadForce || !!force;
+  reloadList = reloadList || !onlyMoved;
   const r = await resolveDeskFolder();
+  if (gen !== reloadGen) return undefined;
+  force = reloadForce; onlyMoved = !reloadList;
+  reloadForce = false; reloadList = false;
   const cur = deskFolder.get();
   const moved = force || r.dir !== cur.dir || r.state !== cur.state || r.want !== cur.want || r.at !== cur.at;
   if (moved) {
@@ -215,7 +228,12 @@ export function holdDeskFolder() {
     let home = '';
     try { home = fs.home(); } catch (e) { home = ''; }
     // ~/.config: user-dirs.dirs changed (Settings → Language renamed the folders, xdg-user-dirs-update ran)
-    confWatch = home ? watch(`${home}/.config`, () => reload(false, true)) : null;
+    // (~/.config itself removed or replaced: watched again where it is now, so its slot isn't held by a dead watch)
+    const onConf = (ev) => {
+      if (ev && ev.gone && users) { unwatch(confWatch); confWatch = watch(`${home}/.config`, onConf); }
+      reload(false, true);
+    };
+    confWatch = home ? watch(`${home}/.config`, onConf) : null;
     offLocale = locale.subscribe(() => reload(false, true));
     reload(true);
   }
