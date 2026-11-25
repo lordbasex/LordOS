@@ -6,18 +6,21 @@
 //   deskIconsPrefs() / useDeskIconsPrefs()   the effective choices for this theme (on, size, arrange, sortBy, places,
 //                               display, previews, launchers, cells)
 //   setDeskIconsPrefs(change, themeId?)      { on } and { places } apply to that theme only, the rest to every theme
-//   deskFolder / useDeskFolder()             { dir, want, state, entries, error }: the folder shown (null when none),
-//                               where it would be created, why it isn't shown ('ok' | 'missing' | 'home' | 'invalid' |
-//                               'outside' | 'protected' | 'notDir' | 'pending'), its entries (lord.fs.listAsync's)
+//   deskFolder / useDeskFolder()             { dir, want, at, state, entries, error }: the folder shown (null when none),
+//                               where it would be created, the folder that holds it, why it isn't shown ('ok' |
+//                               'missing' | 'home' | 'invalid' | 'outside' | 'protected' | 'notDir' | 'pending'), its
+//                               entries (lord.fs.listAsync's)
 //   ensureDeskFolder()          the folder, created on the first drop, paste or New Folder (Promise → path | null)
 //   refreshDeskFolder()         list again now (after the desktop's own operations; watching does the rest)
 //   addToDesktop(id) / removeFromDesktop(ids)   launchers: typed launcher ids (sdk/dockmodel.js), never files
 //   launcherIdOfApp(app)        a launcher app (useLauncherApps) → its typed id, or null
 //
-// Watching: lord.fs.watch(path, cb) → id and lord.fs.unwatch(id) (read-only inotify, coalesced, no names) on the folder
-// and on ~/.config (user-dirs.dirs); where lord.fs.watch doesn't exist (an older lord-server), or refuses the folder (a
-// network mount), the folder is listed again every POLL_MS while some desktop shows it. Nothing runs while no
-// <DesktopIcons /> is mounted.
+// Watching: lord.fs.watch(path, cb) → id and lord.fs.unwatch(id) (read-only inotify, coalesced, no names; it ships in
+// the same package as these bundles, so there is no older lord-server to poll for) on the folder, on the folder that
+// holds it (the folder made, removed, renamed or replaced by a link) and on ~/.config (user-dirs.dirs). The only timer
+// is for a Desktop folder on a network or cloud share, which lord.fs.watch refuses (fs.watchRemote: the server's
+// changes never reach this machine's inotify): that one is listed again every POLL_MS while some desktop shows it.
+// Nothing runs while no <DesktopIcons /> is mounted.
 //
 // Security (docs/drafts/DESKTOP-ICONS.md §6): the folder must resolve inside the home or the user's disks, never be the
 // home itself nor a protected or hidden folder; nothing listed is ever run; launchers are typed ids that launchApp
@@ -85,7 +88,7 @@ export function launcherIdOfApp(a) {
 }
 
 // ---- the Desktop folder ----
-export const deskFolder = createStore({ dir: null, want: null, state: 'pending', entries: [], error: null });
+export const deskFolder = createStore({ dir: null, want: null, at: null, state: 'pending', entries: [], error: null });
 export const useDeskFolder = () => useStore(deskFolder);
 
 const normPath = (p) => {
@@ -106,18 +109,19 @@ export async function resolveDeskFolder() {
   try { conf = fs.read('.config/user-dirs.dirs'); } catch (e) { conf = ''; }
   const p = parseDesktopDir(conf, home);
   if (p.none) return { dir: null, want: null, state: p.none === 'home' ? 'home' : 'invalid' };
+  const at = fs.parent(p.path) || '/';                  // the folder that holds it, watched for it to come or go
   let real = p.path;
   let st = await statOrNull(real);
   // the folder itself a link: followed once, to where it points; a chain of links isn't
   if (st && st.link) {
     const tgt = typeof st.target === 'string' ? st.target : '';
-    if (!tgt) return { dir: null, want: null, state: 'invalid' };
+    if (!tgt) return { dir: null, want: null, at, state: 'invalid' };
     real = normPath(tgt.startsWith('/') ? tgt : `${fs.parent(p.path)}/${tgt}`);
     st = await statOrNull(real);
-    if (st && st.link) return { dir: null, want: null, state: 'invalid' };
+    if (st && st.link) return { dir: null, want: null, at, state: 'invalid' };
   }
   const state = desktopDirState(real, st, home);
-  return { dir: state === 'ok' ? real : null, want: state === 'missing' && !st && real === p.path ? p.path : null, state };
+  return { dir: state === 'ok' ? real : null, want: state === 'missing' && !st && real === p.path ? p.path : null, at, state };
 }
 
 // The folder, made on the first drop, paste or New Folder (only the one user-dirs.dirs names, in the home); null when
@@ -131,13 +135,16 @@ export async function ensureDeskFolder() {
   return deskFolder.get().dir;
 }
 
-let users = 0, folderWatch = null, confWatch = null, pollTimer = 0, listing = null, again = false;
+let users = 0, folderWatch = null, atWatch = null, confWatch = null, pollTimer = 0, listing = null, again = false;
 const watchApi = () => (typeof lord !== 'undefined' && lord.fs && typeof lord.fs.watch === 'function' && typeof lord.fs.unwatch === 'function' ? lord.fs : null);
 function unwatch(id) { const w = watchApi(); if (w && id != null) { try { w.unwatch(id); } catch (e) { /* gone */ } } }
+// the watch's id, or null when refused: { remote: true } for a network or cloud share (listed on a timer instead)
+let lastRefusal = null;
 function watch(path, fn) {
+  lastRefusal = null;
   const w = watchApi();
   if (!w) return null;
-  try { return w.watch(path, fn); } catch (e) { return null; }       // refused (a network mount, too many): polling
+  try { return w.watch(path, fn); } catch (e) { lastRefusal = e && e.code === 'fs.watchRemote' ? { remote: true } : { remote: false }; return null; }
 }
 
 const entryKey = (e) => `${e.name}\u0000${e.dir ? 1 : 0}${e.link ? 1 : 0}${e.locked ? 1 : 0}\u0000${e.mtime || 0}\u0000${e.size || 0}`;
@@ -172,7 +179,7 @@ function relist() {
 async function reload(force, onlyMoved = false) {
   const r = await resolveDeskFolder();
   const cur = deskFolder.get();
-  const moved = force || r.dir !== cur.dir || r.state !== cur.state || r.want !== cur.want;
+  const moved = force || r.dir !== cur.dir || r.state !== cur.state || r.want !== cur.want || r.at !== cur.at;
   if (moved) {
     if (r.state !== 'ok' && r.state !== 'missing' && r.state !== cur.state) console.log(`desktop icons: no Desktop folder shown (${r.state})`);
     setFolder({ ...r, entries: r.dir === cur.dir ? cur.entries : [] });
@@ -181,22 +188,23 @@ async function reload(force, onlyMoved = false) {
   return moved || !onlyMoved ? relist() : undefined;
 }
 function rewatch() {
-  unwatch(folderWatch);
-  folderWatch = null;
+  unwatch(folderWatch); unwatch(atWatch);
+  folderWatch = null; atWatch = null;
   clearInterval(pollTimer);
   pollTimer = 0;
   if (!users) return;
-  const dir = deskFolder.get().dir;
+  const { dir, at } = deskFolder.get();
   // an overflow, or the folder itself removed or moved: where it is is asked again; any other change: listed again
-  if (dir) folderWatch = watch(dir, (ev) => { if (ev && (ev.overflow || ev.gone)) reload(true); else relist(); });
-  // no watch (an older lord-server, a share, no folder yet): listed again every POLL_MS, and where the folder is asked
-  // again with it while it can't be watched
-  if (!folderWatch || confWatch == null) {
-    pollTimer = setInterval(() => {
-      if (!folderWatch) reload(false);                   // asked where it is, and listed
-      else reload(false, true);                          // the folder is watched: only where it is
-    }, POLL_MS);
+  let remote = false;
+  if (dir) {
+    folderWatch = watch(dir, (ev) => { if (ev && (ev.overflow || ev.gone)) reload(true); else relist(); });
+    remote = !folderWatch && !!(lastRefusal && lastRefusal.remote);
   }
+  // the folder that holds it (normally the home): the Desktop folder made, removed, renamed or replaced; only where it
+  // is is asked again (a change inside the home's other folders is never seen: the watch isn't recursive)
+  if (at && at !== dir) atWatch = watch(at, (ev) => reload(!!(ev && (ev.overflow || ev.gone)), true));
+  // a share inotify can't follow: listed again every POLL_MS
+  if (remote) pollTimer = setInterval(() => reload(false), POLL_MS);
 }
 export const refreshDeskFolder = () => (users ? relist() : Promise.resolve());
 
@@ -213,8 +221,8 @@ export function holdDeskFolder() {
   }
   return () => {
     if (--users) return;
-    unwatch(folderWatch); unwatch(confWatch);
-    folderWatch = null; confWatch = null;
+    unwatch(folderWatch); unwatch(atWatch); unwatch(confWatch);
+    folderWatch = null; atWatch = null; confWatch = null;
     clearInterval(pollTimer); pollTimer = 0;
     if (offLocale) { offLocale(); offLocale = null; }
   };
