@@ -965,6 +965,15 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   Depends on 5673 improvements 1 and 3. To do first, in go-link's repository: push `feat/lordos-app` and
   `feat/lordos-build`, which exist only on the maintainer's machine.
 
+- [ ] **Pro audio: low latency, JACK apps and an Audio Patchbay** (asked by the maintainer on 2026-11-25; design study
+  `docs/drafts/PRO-AUDIO.md`, not started). `pipewire-jack` as a Recommends with PipeWire's libjack as the system's, so
+  DAWs (Ardour, REAPER, Bitwig, LMMS, Audacity) reach PipeWire through JACK; a per-user low-latency mode (buffer and
+  sample rate through PipeWire's `settings` metadata, shown in ms); a native Patchbay app (cables between app and
+  device ports, MIDI, virtual cables and microphones, scenes, meters) on a second native-protocol connection of
+  lord-server, with the PipeWire guard's capture taint so a cable can't carry the microphone past a restriction or the
+  indicator. Decisions D1–D13 in the draft, among them two new exceptions (rtkit for app threads, the graph
+  connection's writes). About 60–75 agent-hours.
+
 - [ ] **Sentinela, phase 1** (approved by the maintainer on 2026-11-23; `docs/SENTINELA.md`; branch `feat/sentinela`).
   Done in code: the rules over the Monitor's process list every 10 s (high CPU for 5 minutes, memory that keeps
   growing, a program imitating a system one, a program deleted or replaced after it started, a new autostart entry),
