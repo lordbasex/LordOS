@@ -1,5 +1,5 @@
 // fileops.js — what Files and the desktop's icons share about files (moved out of apps/files/ops.js for the desktop
-// icons, docs/drafts/DESKTOP-ICONS.md): the file clipboard, the copy and move jobs with their queue, free names and the
+// icons, docs/DESKTOP-ICONS.md): the file clipboard, the copy and move jobs with their queue, free names and the
 // "something changed on disk" counter. One copy for the whole session: a cut on the desktop pasted in Files moves, and
 // the other way round. Files' own ops.js re-exports all of it.
 import { createStore } from './store.js';

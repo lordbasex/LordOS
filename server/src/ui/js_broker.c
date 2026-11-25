@@ -247,7 +247,7 @@ static JSValue f_fs_list(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_IsException(v) ? (JS_FreeValue(c, JS_GetException(c)), JS_NewArray(c)) : v;
 }
 
-/* lord.fs.watch is not offered to isolated apps (docs/drafts/DESKTOP-ICONS.md 5.1): the broker has no operation for it
+/* lord.fs.watch is not offered to isolated apps (docs/DESKTOP-ICONS.md 5.1): the broker has no operation for it
  * (brokersrv.c answers any other op with an error), and the call says so here instead of being a missing function */
 static JSValue f_fs_watch(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;

@@ -88,8 +88,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   already focused window. Only what Rename changes without a notice: never in a read-only folder, the Trash, an
   archive, Applications, the Network page or on a mount point. A key, a double click or the window losing the focus
   cancels a rename that is waiting. The timing rule is the SDK's `sdk/slowclick.js` (pure; `server/tests/slowclick_test.mjs`)
-  for every view that shows files; LordOS's desktops (Lord Flow, Lord Classic, Lord Workspaces, Lord Celeste) don't
-  show files on the desktop, so Files is its only user today. Headless scene: `tests/app_scene_headless.sh
+  for every view that shows files, Files' and the desktop icons' (`docs/DESKTOP-ICONS.md`, in development). Headless scene: `tests/app_scene_headless.sh
   files_slowrename_scene`.
 - **Copy, cut and paste files:** Files keeps its own list (a cut moves only between Files windows) and
   also puts the paths on the session clipboard as Linux file managers do (`text/uri-list`,
@@ -97,12 +96,12 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   editor. Files copied in a Linux file manager paste in Files as a copy, only this machine's files,
   only from an app outside a sandbox (never a Flatpak or isolated app) whose clipboard text names those
   same paths, and only after a sheet asks "Paste N items copied in <app>?" with the first five names
-  (Enter cancels) (`docs/WAYLAND.md`, "Clipboard"; `apps/files/clipfiles.js`).
+  (Enter cancels) (`docs/WAYLAND.md`, "Clipboard"; `sdk/clipfiles.js`, shared with the desktop icons).
   Copying into the same place duplicates with a free name («notas 2.txt»).
 - **Copy and move in the background** (server threads): with progress in the status bar and a
   button to cancel. If something fails, no half-made copies are left. lord-server runs at most 8 copy or
   move jobs at a time; since 0.8.8.8 the items past the free slots wait in Files and start in the order
-  chosen as slots free up (`apps/files/jobqueue.js`, GitHub #104). The status bar says how many are left,
+  chosen as slots free up (`sdk/jobqueue.js`, shared with the desktop icons; GitHub #104). The status bar says how many are left,
   and its ✕ stops the copy in progress and drops the waiting ones.
 - **Drag and drop:** moves to a folder, to the sidebar, to a tab or to the Trash; with ⌥ it
   copies. While dragging you see the icon, the count and a «+» when copying. If a file with that
@@ -159,7 +158,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
 
 ## Settings (0.8.7)
 
-**Files → Settings** (❖,), kept in `settings.json` under `files` (`apps/files/prefs.js`). General: what a new window shows, and a double click opening a folder in a new tab. Tags: a name for each color and which show in the sidebar. Sidebar: each item. Advanced: show extensions (the name shown only; renaming still works on the real one), warn before changing an extension or emptying the Trash, remove items over 30 days old from the Trash when Files opens (there is no background job), folders first, and where a search looks. What the reference has and LordOS doesn't (desktop icons, cloud sync) isn't offered.
+**Files → Settings** (❖,), kept in `settings.json` under `files` (`apps/files/prefs.js`). General: what a new window shows, and a double click opening a folder in a new tab. Tags: a name for each color and which show in the sidebar. Sidebar: each item. Advanced: show extensions (the name shown only; renaming still works on the real one), warn before changing an extension or emptying the Trash, remove items over 30 days old from the Trash when Files opens (there is no background job), folders first, and where a search looks. What the reference has and LordOS doesn't (cloud sync) isn't offered; the desktop icons (in development) have their own section in Settings → Desktop & Dock (`docs/DESKTOP-ICONS.md`).
 
 **List columns** are data in `apps/files/columns.js`, tested without a screen. Extra columns read `lord.fs.stat`, once per file until something changes. Date Changed is the inode's. Comments live in `~/.local/share/lordos/comments.json`, like tags. There is no Version column, and no "date added", because Linux keeps neither.
 
@@ -594,7 +593,8 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
 - PDF, video and SVG thumbnails in the icon view (PDF already shows in Quick Preview); app icons per
   file type.
 - Watching folders with inotify: today the view reloads on re-entering or after one of its own
-  operations.
+  operations. The read-only `lord.fs.watch` it needs now exists (`sdk/fs.js` `watch`/`useWatch`, used by the desktop
+  icons; in development); Files doesn't use it yet.
 - The status bar and the path bar end up behind the Dock with the window maximized, as on other
   desktop systems when the Dock doesn't hide.
 - On the VM, ❖C opened Settings, because some ❖ shortcut of the theme or another part of the

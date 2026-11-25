@@ -2,7 +2,7 @@
 // the grid of each display, where every icon goes, the two arrangements, the saved cells, the keyboard, the launcher
 // list, the .desktop files other systems left there, names made safe to show and the Desktop folder's rules. Pure: no
 // React, no lord.*, so server/tests/desk_icons_model_test.mjs checks it with node. The runtime is sdk/deskicons.js and
-// the component sdk/deskicons.jsx (docs/drafts/DESKTOP-ICONS.md).
+// the component sdk/deskicons.jsx (docs/DESKTOP-ICONS.md).
 //
 // Names: sdk/desktopmodel.js is the virtual desktops' model; everything here says "desk icons".
 //
@@ -279,7 +279,7 @@ export function dropMoves(g, obstacles, layout, keys, lead, at) {
   return out;
 }
 
-// ---- drag and drop (docs/drafts/DESKTOP-ICONS.md §3.7) ----
+// ---- drag and drop (docs/DESKTOP-ICONS.md §3.7) ----
 // What the node under the pointer takes, walking up its parents (the runtime's instances: { props, parent }), the way
 // Files reads a drop place (apps/files/index.jsx dropOf / filesDropOf):
 //   { kind: 'desk', root }       inside one of the desktops' own nodes (isDeskRoot(node)): the desktop decides by the

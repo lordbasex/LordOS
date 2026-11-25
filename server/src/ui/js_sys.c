@@ -1451,7 +1451,7 @@ static JSValue f_fs_stat(JSContext *c, JSValueConst this_val, int argc, JSValueC
     if (s.has_btime) JS_SetPropertyStr(c, o, "btime", JS_NewFloat64(c, s.btime));
     JS_SetPropertyStr(c, o, "writable", JS_NewBool(c, s.writable));
     /* (read-only) it is, or lies in, a folder lord.fs never writes (fsops_protected), the links on its way followed: the
-     * desktop shows nothing for a Desktop folder that points at ~/.config/autostart (docs/drafts/DESKTOP-ICONS.md 2.1) */
+     * desktop shows nothing for a Desktop folder that points at ~/.config/autostart (docs/DESKTOP-ICONS.md 2.1) */
     char real[PATH_MAX];
     JS_SetPropertyStr(c, o, "protected", JS_NewBool(c, r == -2 || fsops_protected(target) || (realpath(target, real) && fsops_protected(real))));
     /* a file a Machines guest sent (6.21): Files says where it came from and never opens a runnable one by itself */
@@ -1635,7 +1635,7 @@ static JSValue f_fs_mounts(JSContext *c, JSValueConst this_val, int argc, JSValu
     return a.arr;
 }
 
-/* lord.fs.watch(folder, fn) → id; lord.fs.unwatch(id) → bool (fswatch.c, docs/drafts/DESKTOP-ICONS.md 5.1): read-only.
+/* lord.fs.watch(folder, fn) → id; lord.fs.unwatch(id) → bool (fswatch.c, docs/DESKTOP-ICONS.md 5.1): read-only.
  * fn({ changed: true, overflow, gone }) at most every 150 ms per watch, with no file names: the caller lists the folder
  * again (listAsync). overflow: list again and resolve the folder again (the kernel's queue overflowed, or the folder
  * itself was deleted, moved or unmounted); gone: the watch no longer sees the folder. At most 16 per session, refused on

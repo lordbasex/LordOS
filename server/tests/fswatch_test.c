@@ -1,6 +1,6 @@
 /* fswatch_test.c — lord.fs.watch / unwatch (fswatch.c) on a temporary home folder.
  *
- * Checks (docs/drafts/DESKTOP-ICONS.md 5.1 and 7):
+ * Checks (docs/DESKTOP-ICONS.md 5.1 and 7):
  *   - create, delete, rename within the folder, rename into and out of it, a file written: each makes a call;
  *   - coalescing: at most one call per watch every 150 ms, whatever the number of events; the poll's timeout says when;
  *   - the calls carry no file names (the callback only gets the id and two flags);

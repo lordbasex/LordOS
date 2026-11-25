@@ -1,4 +1,4 @@
-// Settings → Desktop & Dock → Desktop icons (docs/drafts/DESKTOP-ICONS.md): the switch for the current desktop style
+// Settings → Desktop & Dock → Desktop icons (docs/DESKTOP-ICONS.md): the switch for the current desktop style
 // (its default from theme.json "desktopIcons", sdk/thememeta.js), the icon size, Keep Arranged or arranged by hand,
 // the order, previews, which displays, which places, and the apps added to the desktop. Kept in
 // settings.desktopIcons (sdk/deskicons.js setDeskIconsPrefs; the rules in sdk/deskiconsmodel.js); every theme reads

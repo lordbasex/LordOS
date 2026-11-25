@@ -952,14 +952,16 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   screenshot (a notification and the Settings page) and on a Raspberry Pi. Later: the network trigger (per-process
   connections), packaged programs checked against dpkg's checksums, cancelling a model download (needs a root-side
   cancel for `pkg-install`), the engine on the GPU, the "Live statistics" board.
-- [ ] **Icons and files on the desktop** (maintainer, 2026-11-24; not started). Today the desktop holds widgets only, in
-  every desktop style. Plan: files and folders of `~/Desktop` (and optional app launchers and mounted volumes) shown as
-  icons on each display, in every theme through one SDK piece (per-display positions keyed by connector, grid snap,
-  RTL), with the same selection rules as Files (click, Shift/Ctrl, rubber band `apps/files/marquee.js`), drag and drop
-  to and from Files and apps, the context menu, and renaming by Enter, F2 or the slow second click on the name
-  (`sdk/slowclick.js`, already shared). Widgets stay above or beside them. Security: the folder is the user's own; a
-  `.desktop` file shown there never runs without the same trust check as the launcher; nothing outside `~/Desktop` is
-  written.
+- [x] **Icons and files on the desktop** (maintainer, 2026-11-24; built, in development after 0.8.9.6;
+  `docs/DESKTOP-ICONS.md`, decisions D1–D13 approved). The files and folders of the Desktop folder, and Home, the Trash,
+  the disks and network places behind their own switches, are icons on each display in all four desktop styles,
+  through one SDK piece (`sdk/deskicons.jsx`, `sdk/deskiconsmodel.js`): per-display cells keyed by connector, grid
+  snap, right to left, Files' selection rules, rubber band, the context menus, renaming by Enter, F2 or the slow second
+  click, drag and drop to and from Files, LordOS apps and Linux apps, and widgets and each theme's own bars kept clear.
+  A `.desktop` file never runs; JS never writes one. New read-only `lord.fs.watch`/`unwatch` and `lord.fs.stat`'s
+  `protected` flag. Left for later (`docs/DESKTOP-ICONS.md` §12): the check on VM 127 with real Thunderbird and
+  Chromium drags and on several monitors, "Add to Desktop" from each theme's app launcher, undo and Quick Preview on
+  the desktop, and Files watching its open folders.
 - [ ] **iCloud: choose what to sync** ([#241](https://github.com/lordbasex/LordOS/issues/241); on the roadmap, not
   started). Today adding an iCloud account in Mail syncs every calendar and every address book it finds and adds an
   "iCloud – Calendar & Contacts" row to Mail's sidebar even when it carries no mail. Plan:

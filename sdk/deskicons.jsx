@@ -1,5 +1,5 @@
 // deskicons.jsx — the icons on the desktop: the files and folders of the Desktop folder, the places (Home, Trash, disks,
-// network places) and the apps added to the desktop, handled the way Files handles them (docs/drafts/DESKTOP-ICONS.md).
+// network places) and the apps added to the desktop, handled the way Files handles them (docs/DESKTOP-ICONS.md).
 // The rules are in sdk/deskiconsmodel.js (pure, node-tested), the folder, the watching and the choices in
 // sdk/deskicons.js. Every theme uses this one component; a theme only places it and styles it.
 //
@@ -47,9 +47,8 @@
 //   point, for wayland.takeDrop), dropOnDesktop(paths, { x, y, move }) (copies or moves files there, making the folder
 //   on the first drop), deskIconDrag (a store: the icons being dragged, { keys, paths, x, y } | null), deskSelection (the
 //   selection, read only: { dk, keys, anchor }), deskIconsShown (read only, by display id: { count, more }),
-//   addToDesktop(id) /
-//   removeFromDesktop(ids) (launchers), DeskIconsSettings (the Settings section), desktopFocus / setDesktopFocus
-//   (windows.js: the desktop has the keyboard).
+//   addToDesktop(id) / removeFromDesktop(ids) (launchers), DeskIconsSettings (the Settings section), desktopFocus /
+//   setDesktopFocus (windows.js: the desktop has the keyboard).
 //
 // What the person can do here (as in Files): click selects, Ctrl/❖+click toggles, ⇧+click selects the range in the flow
 // order, a drag from empty space draws a rubber band (⇧ adds, Ctrl toggles), arrows move by cell (mirrored in right to

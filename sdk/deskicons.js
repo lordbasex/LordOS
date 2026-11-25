@@ -1,4 +1,4 @@
-// deskicons.js — the runtime of the desktop's icons (docs/drafts/DESKTOP-ICONS.md): which folder is the Desktop
+// deskicons.js — the runtime of the desktop's icons (docs/DESKTOP-ICONS.md): which folder is the Desktop
 // folder, its listing kept up to date, the places, the launchers and the choices in settings.json. The rules are in
 // sdk/deskiconsmodel.js (pure, node-tested); the component is sdk/deskicons.jsx.
 //
@@ -22,7 +22,7 @@
 // changes never reach this machine's inotify): that one is listed again every POLL_MS while some desktop shows it.
 // Nothing runs while no <DesktopIcons /> is mounted.
 //
-// Security (docs/drafts/DESKTOP-ICONS.md §6): the folder must resolve inside the home or the user's disks, never be the
+// Security (docs/DESKTOP-ICONS.md §6): the folder must resolve inside the home or the user's disks, never be the
 // home itself nor a protected or hidden folder; nothing listed is ever run; launchers are typed ids that launchApp
 // alone opens; JS never writes a .desktop file.
 import { useMemo } from 'react';
