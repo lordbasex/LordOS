@@ -14,5 +14,6 @@
     { "key": "hover", "label": "shell.celeste.opt.hover", "hint": "shell.celeste.opt.hoverHint", "toggle": true, "default": true },
     { "key": "wpEffect", "label": "shell.celeste.opt.wpEffect", "default": "fade",
       "choices": [["none", "shell.celeste.fx.none"], ["fade", "shell.celeste.fx.fade"], ["curtain", "shell.celeste.fx.curtain"], ["blinds", "shell.celeste.fx.blinds"], ["shutter", "shell.celeste.fx.shutter"], ["zoom", "shell.celeste.fx.zoom"]] }
-  ]
+  ],
+  "desktopIcons": {"default": false}
 }

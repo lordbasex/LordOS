@@ -17,9 +17,13 @@
 //   author         who made it (plain text, at most 80 characters; "author pending" or none reads as an unknown author)
 //   license        its license as an SPDX expression ("MIT", "GPL-3.0-or-later", "MIT OR Apache-2.0")
 //   version        its own version ("1.2.0", "0.3.1-beta"); the official themes have none and show LordOS's
+//   desktopIcons   { default: bool, places: ['home' | 'trash' | 'drives' | 'network'] }: whether the desktop shows the
+//                  Desktop folder's icons for a user who never chose (sdk/deskiconsmodel.js), and which places
 //
 // theme.json is data (at most 4 KB, read by lord-server), never code: every field is checked here, labels must be
 // locale keys of the shell catalog, values short plain strings, and anything else is dropped.
+import { cleanThemeDeskIcons } from './deskiconsmodel.js';
+
 const KEY = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const LABEL = /^shell\.[A-Za-z0-9_.-]{1,80}$/;
 const VALUE = /^[a-z][a-z0-9-]{0,23}$/;
@@ -63,7 +67,8 @@ export function cleanThemeMeta(meta) {
     wallpaperDefault: typeof wp.default === 'string' && WALLPAPER.test(wp.default) ? wp.default : null, wallpaperSlideshow: wp.slideshow === true,
     community: m.community === true, author: themeAuthor(m.author),
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
-    version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '' };
+    version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
+    desktopIcons: cleanThemeDeskIcons(m.desktopIcons) };
 }
 
 // The value of a theme option in the settings (its default when unset or not one of its choices).
