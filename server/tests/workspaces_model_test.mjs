@@ -425,4 +425,30 @@ eq('contrast option: read from the theme options', wsPrefs({ themeOptions: { wor
   yes('band: longer names need more', T.stripWidth({ ...four, names: [160, 160, 160, 160] }, false) > need);
 }
 
+// ---- the desktop's icons (model/deskicons.js): the empty-activity card as an obstacle, decision D10, the look ----
+{
+  const K = await import('../../themes/workspaces/model/deskicons.js');
+  const area = { x: 100, y: 100, w: 1600, h: 900 };
+  eq('card: the measured box grows by the pad', K.cardObstacle([600, 400, 560, 200], area), { x: 600 - K.CARD_PAD, y: 400 - K.CARD_PAD, w: 560 + 2 * K.CARD_PAD, h: 200 + 2 * K.CARD_PAD });
+  eq('card: hidden (no size) is no obstacle', K.cardObstacle([0, 0, 0, 0], area), null);
+  eq('card: not measured yet', K.cardObstacle([], area), null);
+  eq('card: junk', K.cardObstacle('x', area), null);
+  eq('card: outside the area', K.cardObstacle([2000, 400, 100, 100], area), null);
+  eq('D10: the card stays while the icons fit', K.cardYield(null, { shown: true, count: 12, more: 0 }), null);
+  eq('D10: it gives way when they overflow', K.cardYield(null, { shown: true, count: 80, more: 6 }), 80);
+  eq('D10: not shown, nothing to give', K.cardYield(null, { shown: false, count: 80, more: 6 }), null);
+  eq('D10: away while they are still that many (they fit now)', K.cardYield(80, { shown: false, count: 80, more: 0 }), 80);
+  eq('D10: away while they grow', K.cardYield(80, { shown: false, count: 95, more: 0 }), 80);
+  eq('D10: back with fewer', K.cardYield(80, { shown: false, count: 79, more: 0 }), null);
+  eq('D10: no icons at all', K.cardYield(null, { shown: true }), null);
+  for (const mode of ['dark', 'light']) {
+    const L = K.deskLook(makeTheme({ mode, accent: 'violeta' }));
+    eq(`look ${mode}: white labels over the wallpaper`, L.label, '#FFFFFF');
+    eq(`look ${mode}: selection on the accent`, L.selFill, makeTheme({ mode, accent: 'violeta' }).accent);
+    yes(`look ${mode}: band fill is the accent, see-through`, /^#[0-9A-Fa-f]{8}$/.test(L.bandFill));
+  }
+  const hc = K.deskLook(makeTheme({ mode: 'dark', contrast: true }));
+  eq('look high contrast: the 7:1 accent', hc.selFill, makeTheme({ mode: 'dark', contrast: true }).accent);
+}
+
 console.log(process.exitCode ? 'workspaces-model-test: FAILED' : `workspaces-model-test: ${ok} ok`);
