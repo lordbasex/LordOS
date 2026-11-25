@@ -84,6 +84,17 @@ i9; worth a "prefer CPU encoder when it is faster" rule. Design: `docs/drafts/RE
   needed so that no one can divert the microphone without the capture indicator showing it.
 - **Design:** `docs/drafts/PRO-AUDIO.md` (being written; branch `docs/pro-audio`).
 
+### Community themes: a Claude Code plugin, installing and approving themes, app skins
+
+- **What:**
+  - a Claude Code plugin (`lordos-theme-kit`, its own repository) with skills, the theme docs and the Wayland tables,
+    to create, check, screenshot and package themes, and publish them as an issue;
+  - installing community themes on a normal LordOS (the missing security piece, THEMES-PLAN.md stage 2);
+  - approved themes get a star in a `LordOS-themes` repository, like LordOS-wallpapers, and show as "Verified";
+  - app skins, up to Files reshaped as the XP Explorer.
+- **Rule:** we take ideas and build our own; code only with a license that allows it, credited.
+- **Design:** `docs/drafts/COMMUNITY-THEMES.md`. To decide after 0.8.9.6.2.
+
 ### Smaller items
 
 - **NVIDIA:** `strace` of `lord-nvgpu` on real NVIDIA hardware, and reports from the testers asked in #235, #224 and

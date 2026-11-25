@@ -16,6 +16,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Components, processes, dependencies and platforms |
 | [ROADMAP.md](ROADMAP.md) | Milestones, what is done and what comes next |
 | [NEXT-PLANS.md](NEXT-PLANS.md) | Everything approved and not yet released, with its state and design, in one place |
+| [drafts/COMMUNITY-THEMES.md](drafts/COMMUNITY-THEMES.md) | Draft: a Claude Code plugin for themes, installing and approving community themes, app skins |
 | [DESKTOP-PARITY.md](DESKTOP-PARITY.md) | What KDE Plasma and GNOME have that LordOS still lacks, in phases by priority, with what needs approval |
 | [DESIGN.md](DESIGN.md) | Design guide for LordOS apps |
 | [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Lumo mascot |
