@@ -79,7 +79,10 @@
     sdk.registerWidgetType('ztakes', target('TAKES-FILES', { onFilesDrop: (paths) => got.drop.push(paths), onFilesOver: (paths) => got.over.push(paths) }));
     sdk.registerWidgetType('ztrash', target('TRASH-HERE', { dropTrash: true }));
     sdk.registerWidgetType('zdir', target('DIR-HERE', { dropPath: `${home}/Docs` }));
-    sdk.setWidgets('dicons', [{ id: 'one', x: 0, y: 0, w: 0, h: 0 }]);
+    // a theme that draws the icons itself (Lord Flow, Lord Classic) needs no second copy; otherwise a widget type
+    // mounts them
+    await sleep(2500);
+    if (!textId('a.txt')) sdk.setWidgets('dicons', [{ id: 'one', x: 0, y: 0, w: 0, h: 0 }]);
     sdk.setWidgets('ztakes', [{ id: 't', x: 1040, y: 120, w: 200, h: 90 }]);
     sdk.setWidgets('ztrash', [{ id: 't', x: 1040, y: 240, w: 200, h: 90 }]);
     sdk.setWidgets('zdir', [{ id: 't', x: 1040, y: 360, w: 200, h: 90 }]);
