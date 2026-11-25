@@ -66,6 +66,36 @@ export function hoverZone(x, y, d, rtl) {
   return null;
 }
 
+// The hover edges seen from the desktop icons (sdk/deskicons.jsx `obstacles`): for each zone of hoverZone, a strip along
+// the work area `a` facing it, so no icon sits where a drawer slides out and reaching for an icon at the edge never
+// ends in a drawer's dwell. cell: the icon cell's size ({ cellW, cellH }, DESK_ICON_SIZES); each strip is one cell
+// plus the grid's margin (EDGE_MARGIN, deskiconsmodel.js MARGIN) deep, so it takes exactly the outer row or column of
+// cells, never two. Clipped to `a`; [] without a frame or a work area.
+export const EDGE_MARGIN = 12;
+export const DEFAULT_CELL = { cellW: 92, cellH: 96 };
+export function hoverObstacles(d, rtl, a, cell = DEFAULT_CELL) {
+  const g = frameGeom(d, rtl);
+  if (!g || !a || !(a.w > 0) || !(a.h > 0)) return [];
+  const { inner } = g;
+  const dw = (cell?.cellW > 0 ? cell.cellW : DEFAULT_CELL.cellW) + EDGE_MARGIN;
+  const dh = (cell?.cellH > 0 ? cell.cellH : DEFAULT_CELL.cellH) + EDGE_MARGIN;
+  const cx = Math.round(inner.x + inner.w / 2), cy = Math.round(inner.y + inner.h / 2);
+  const endX = rtl ? a.x : a.x + a.w - dw;
+  const zones = [
+    { x: cx - 120, y: a.y, w: 240, h: dh },                       // dash, top centre
+    { x: cx - 120, y: a.y + a.h - dh, w: 240, h: dh },            // launcher, bottom centre
+    { x: endX, y: cy - 50, w: dw, h: 100 },                       // session, end edge centre
+    { x: endX, y: inner.y, w: dw, h: 160 },                       // sidebar, end edge top
+  ];
+  const out = [];
+  for (const z of zones) {
+    const x0 = Math.max(z.x, a.x), y0 = Math.max(z.y, a.y);
+    const x1 = Math.min(z.x + z.w, a.x + a.w), y1 = Math.min(z.y + z.h, a.y + a.h);
+    if (x1 > x0 && y1 > y0) out.push({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+  }
+  return out;
+}
+
 // The pointer is more than m px outside rect.
 export const outside = (x, y, r, m = 0) => !r || x < r.x - m || x > r.x + r.w + m || y < r.y - m || y > r.y + r.h + m;
 

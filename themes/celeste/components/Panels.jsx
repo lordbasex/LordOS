@@ -9,7 +9,7 @@
 // Each one is mounted only while its drawer is out, so their polls (system information, CPU, media) run only then.
 import {
   Image, ScrollView, Text, TextInput, View, addListener, appName, clearNotifyHistory, clipboard, defaultSink,
-  dndActive, formatBytes, formatTime, getApp, launchApp, locale, mediaFormatTime, memUsedKB, monthName, monthWeeks,
+  dndActive, formatBytes, launcherIdOfApp, formatTime, getApp, launchApp, locale, mediaFormatTime, memUsedKB, monthName, monthWeeks,
   nightActive, notifyHistory, notifyPrefs, openCalendarApp, refreshApps, session, setBluetoothPower, setNightManual,
   settings, sound, t as tr, useBacklight, useBattery, useBluetooth, useCpuUsage, useLauncherApps, useSound, useStore,
   useSystemInfo, weekStartFor, weekdayName, wifiTileView, wm, BluetoothGlyph, MoonGlyph, SignalGlyph, SunGlyph,
@@ -240,11 +240,16 @@ export const LAUNCHER_ROW = 46;
 // rows: the result count shown (the drawer's height follows it, launcherHeight)
 export const launcherHeight = (rows) => 70 + (rows ? rows * LAUNCHER_ROW + 12 : 0);
 
-export function Launcher({ cx, onClose, onAction, onRows }) {
+// seek: { id, n } from a desktop launcher's "Show in App Launcher": the search shows that app (n changes on each ask)
+export function Launcher({ cx, onClose, onAction, onRows, seek }) {
   const apps = useLauncherApps();
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(0);
   useEffect(refreshApps, []);
+  useEffect(() => {
+    const a = seek ? apps.find((x) => launcherIdOfApp(x) === seek.id) : null;
+    if (a) { setQ(appName(a)); setSel(0); }
+  }, [seek && seek.n]);
   const raw = q.trim();
   let rows = [];
   let mode = 'apps';

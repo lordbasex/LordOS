@@ -1,7 +1,8 @@
 // Lord Celeste's geometry, hover edges and launcher calculator (themes/celeste/model.js), and its theme.json options as
 // Settings reads them (sdk/thememeta.js). node server/tests/celeste_model_test.mjs
 import fs from 'node:fs';
-import { FRAME, BAR_W, GAP, F, frameGeom, workArea, drawerRect, hiddenOffset, hoverZone, DWELL, outside, calc } from '../../themes/celeste/model.js';
+import { FRAME, BAR_W, GAP, F, frameGeom, workArea, drawerRect, hiddenOffset, hoverZone, DWELL, outside, calc, hoverObstacles, EDGE_MARGIN } from '../../themes/celeste/model.js';
+import { deskGridOf, blockedCells, cellRect, ICON_SIZES, MARGIN } from '../../sdk/deskiconsmodel.js';
 import { cleanThemeMeta } from '../../sdk/thememeta.js';
 
 let ok = 0;
@@ -65,6 +66,35 @@ eq('calc divide by zero', calc('1/0'), null);
 eq('calc too deep', calc('('.repeat(40) + '1' + ')'.repeat(40)), null);
 eq('calc too long', calc('1+'.repeat(150) + '1'), null);
 
+// the desktop icons keep clear of the hover edges: a strip along the work area facing each zone, mirrored in RTL
+const wa = workArea(d, true, false), war = workArea(d, true, true);
+const hob = hoverObstacles(d, false, wa), hobR = hoverObstacles(d, true, war);
+eq('hover obstacles: four', hob.length, 4);
+eq('hover obstacles inside the work area', hob.every((r) => r.x >= wa.x && r.y >= wa.y && r.x + r.w <= wa.x + wa.w && r.y + r.h <= wa.y + wa.h), true);
+eq('hover obstacles: top and bottom centre', [hob[0].y, hob[1].y + hob[1].h, hob[0].x + hob[0].w / 2], [wa.y, wa.y + wa.h, Math.round(frameGeom(d, false).inner.x + frameGeom(d, false).inner.w / 2)]);
+eq('hover obstacles: the end edge', [hob[2].x + hob[2].w, hob[3].x + hob[3].w], [wa.x + wa.w, wa.x + wa.w]);
+eq('hover obstacles rtl: the end edge is the left', [hobR[2].x, hobR[3].x], [war.x, war.x]);
+eq('hover obstacles depth: a cell and the margin', hob[0].h, 96 + EDGE_MARGIN);
+eq('the margin matches the grid', EDGE_MARGIN, MARGIN);
+eq('no frame, no hover obstacles', hoverObstacles(null, false, wa), []);
+eq('no work area, no hover obstacles', hoverObstacles(d, false, null), []);
+const tiny = { x: 0, y: 0, w: 400, h: 300 };
+eq('clipped to a small work area', hoverObstacles(tiny, false, workArea(tiny, true, false)).every((r) => r.w > 0 && r.h > 0 && r.x >= workArea(tiny, true, false).x), true);
+// on the grid: the start column stays free (icons start there), the cells under the zones are taken
+for (const [rtl, a] of [[false, wa], [true, war], [false, workArea({ x: 0, y: 0, w: 1366, h: 768 }, true, false)], [true, workArea({ x: 0, y: 0, w: 1301, h: 777 }, true, true)]]) for (const size of ['s', 'm', 'l', 'xl']) {
+  const dd = a.w > 1500 ? d : { x: 0, y: 0, w: a.w + BAR_W + FRAME + 2 * GAP, h: a.h + 2 * FRAME + 2 * GAP };
+  const obs = hoverObstacles(dd, rtl, a, ICON_SIZES[size]);
+  const g = deskGridOf(a, size, rtl);
+  const taken = blockedCells(g, obs);
+  const col0 = [...taken].filter((k) => k.startsWith('0,'));
+  const tag = `${rtl ? 'rtl' : 'ltr'} ${a.w}x${a.h} ${size}`;
+  eq(`start column free (${tag})`, col0.length, 0);
+  const endTop = cellRect(g, g.cols - 1, 0);
+  eq(`end column's top cell taken (${tag})`, obs.some((o) => o.x < endTop.x + endTop.w && endTop.x < o.x + o.w && o.y < endTop.y + endTop.h && endTop.y < o.y + o.h), true);
+  eq(`a few cells taken, not a whole row (${tag})`, taken.size > 0 && taken.size < g.cols + g.rows, true);
+  eq(`never the second column from the end (${tag})`, [...taken].some((k) => k.startsWith(`${g.cols - 2},`) && !k.endsWith(`,0`) && !k.endsWith(`,${g.rows - 1}`)), false);
+}
+
 // theme.json: every option survives Settings' check, with its labels in the shell catalog
 const meta = JSON.parse(fs.readFileSync(new URL('../../themes/celeste/theme.json', import.meta.url), 'utf8'));
 const clean = cleanThemeMeta(meta);
@@ -74,6 +104,7 @@ const en = JSON.parse(fs.readFileSync(new URL('../../assets/locales/en/shell.jso
 const labels = clean.options.flatMap((o) => [o.label, o.hint, ...(o.choices || []).map((c) => c[1])]).filter(Boolean);
 eq('labels translated', labels.filter((k) => !(k.slice(6) in en)), []);
 eq('community', [meta.community, meta.license], [true, 'MIT']);
+eq('desktop icons off by default, no places', [clean.desktopIcons && clean.desktopIcons.default, (clean.desktopIcons && clean.desktopIcons.places || []).length], [false, 0]);
 eq('small', fs.statSync(new URL('../../themes/celeste/theme.json', import.meta.url)).size < 4096, true);
 
 console.log(`celeste-model-test: ${ok} ok`);
