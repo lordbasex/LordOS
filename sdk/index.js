@@ -130,7 +130,7 @@ import { refreshPackages, forgetGonePackaged, packageList as packageListOf } fro
 export {
   windows, wm, openedAt, useWindows, configureWindows, getApp, listApps, isLiveSystem, appIdOf, workArea, workAreaOf, pointerWorkArea, appMenus, useAppMenus, windowTitle, windowMenuTitle, windowAccent, appRegistry, appMenuClick,
   registerBuiltinApp, isSystemApp, snapPreview, snapRect, snapZoneAt, isWindowLocked, moveGrab, SNAP_DWELL_MS, locksChanged, snapEnabled, SNAP_ZONES, useWindowHidden, windowsOutOfSight, useWindowsOutOfSight, activeDesktop, desktopList, desktopNames, renameDesktop, moveDesktop,
-  keepWindowsInWorkAreas, pointerDisplay, windowChrome,
+  keepWindowsInWorkAreas, pointerDisplay, windowChrome, desktopFocus, setDesktopFocus,
 } from './windows.js';
 // Desktops and the Overview (docs/DESKTOPS.md)
 export { desktopName, switchDesktop, nextDesktopBy, addDesktopAndShow, closeActiveDesktop, removeDesktopById, moveToDesktopItems, flowDesktopKeys, classicDesktopKeys, flowGrabs, ctrlArrowsOn, desktopSwipe, DesktopHud } from './desktops.js';
@@ -188,6 +188,12 @@ export { fsVersion, bump as bumpFiles, fileClipboard, copyFiles, cutFiles, canPa
 export { pasteFrom, offerable, pasteAsk } from './clipfiles.js';
 export { freeNameOf, nameBytes, NAME_MAX } from './filenames.js';
 export { createJobQueue } from './jobqueue.js';
+// the icons on the desktop (files of the Desktop folder, places, app launchers): one component for every theme
+// (sdk/deskicons.jsx, its API for theme authors is at the top), the runtime (sdk/deskicons.js) and the model
+// (sdk/deskiconsmodel.js)
+export { DesktopIcons, desktopIconsMenuItems, deskDropTarget, dropOnDesktop, deskIconDrag, deskSelection } from './deskicons.jsx';
+export { deskTheme, deskIconsPrefs, useDeskIconsPrefs, setDeskIconsPrefs, deskFolder, useDeskFolder, resolveDeskFolder, addToDesktop, removeFromDesktop, launcherIdOfApp } from './deskicons.js';
+export { ICON_SIZES as DESK_ICON_SIZES, SIZE_ORDER as DESK_ICON_SIZE_ORDER, SORT_KEYS as DESK_ICON_SORT_KEYS, PLACES as DESK_ICON_PLACES, MAX_LAUNCHERS as DESK_MAX_LAUNCHERS } from './deskiconsmodel.js';
 import { FloatingWindows } from './components.jsx';
 // One stacking order for the desktop: <Layer name>, <Overlay anchor> (docs/LAYERS.md)
 export { LAYERS, Layer, Overlay, shellLayers } from './layers.js';

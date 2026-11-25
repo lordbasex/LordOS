@@ -90,6 +90,28 @@ export const windows = createStore([]);
 // the windows of activeDesktop show, take the front place and get the keyboard. All displays switch
 // together. desktopList is the order on screen; sdk/desktops.js switches, persists and animates.
 export const activeDesktop = createStore(FIRST_DESKTOP);
+
+// The desktop itself has the keyboard (its icons, sdk/deskicons.jsx: a click on the wallpaper or an icon, Show Desktop).
+// While it does no window is the focused one: wm.focused() is null, no window is drawn focused, and neither a LordOS
+// app nor a Linux app gets keys (the compositor's keyboard focus goes as for a shell surface, sdk/wayland.js). Any
+// window brought forward, clicked or opened takes it back. It gives nothing to anyone: it only takes the keys away
+// from the windows.
+export const desktopFocus = createStore(false);
+let frontWhenTaken = null;
+export function setDesktopFocus(on) {
+  const v = !!on;
+  if (v === desktopFocus.get()) return;
+  frontWhenTaken = v ? focusedOn(windows.get(), activeDesktop.get())?.id ?? null : null;
+  desktopFocus.set(v);
+  windows.set((ws) => [...ws]);           // what reads wm.focused() from the windows' store looks again
+}
+// a window opened, raised or closed (a new front window), or the desktop in view changed: the desktop lets go
+windows.subscribe(() => {
+  if (!desktopFocus.get()) return;
+  const top = focusedOn(windows.get(), activeDesktop.get())?.id ?? null;
+  if (top !== frontWhenTaken) setDesktopFocus(false);
+});
+activeDesktop.subscribe(() => setDesktopFocus(false));
 export const desktopList = createStore([FIRST_DESKTOP]);
 // The names given to desktops: id → name, none for a desktop with its default name ("Desktop 2", by position).
 export const desktopNames = createStore({});
@@ -451,6 +473,7 @@ export const wm = {
   },
   // To the front of its desktop, and that desktop comes into view.
   focus(id) {
+    setDesktopFocus(false);
     showDesktopOf(id);
     windows.set((ws) => raiseUnlessTop(ws, id));
   },
@@ -541,11 +564,11 @@ export const wm = {
   },
   get: (id) => windows.get().find((w) => w.id === id) || null,
   // The window in front of the showing desktop.
-  focused: () => focusedOn(windows.get(), activeDesktop.get())?.id ?? null,
+  focused: () => (desktopFocus.get() ? null : focusedOn(windows.get(), activeDesktop.get())?.id ?? null),
   // Whether the keys typed now are window `id`'s: it is in front of the showing desktop and no shell surface (search,
   // the launcher, a sheet, a system prompt) has the keyboard (desktopmodel.js keyboardWindow). A key listener is the
   // whole session's, so whatever sends keys out of LordOS (Machines' guest) asks this at each key.
-  hasKeyboard: (id) => id != null && keyboardWindow(windows.get(), activeDesktop.get(), typeof shellHasKeyboard === 'function' && shellHasKeyboard()) === id,
+  hasKeyboard: (id) => id != null && keyboardWindow(windows.get(), activeDesktop.get(), desktopFocus.get() || (typeof shellHasKeyboard === 'function' && shellHasKeyboard())) === id,
   // Protected window (capture protection, docs/PRIVACY.md "Protected windows"): it looks normal on the screen, and is an
   // opaque neutral fill with a lock in every capture: screenshots, recordings, the remote desktop, screen sharing,
   // portal stills. A window opened protected (wm.open's `protected`, a manifest's "protected") stays so.
@@ -645,7 +668,8 @@ export function useWindows() {
   const overview = useStore(overviewShowing);
   // fullscreen and picture-in-picture windows are drawn by the SDK (FloatingWindows)
   const visible = visibleOn(list, desktop);
-  const top = visible.length ? visible[visible.length - 1].id : null;
+  const onDesk = useStore(desktopFocus);
+  const top = visible.length && !onDesk ? visible[visible.length - 1].id : null;
   return { windows: list, visible, mounted: mountedOn(list, desktop, overview), focused: top, desktop };
 }
 // The window is out of sight (minimized or on a hidden desktop): what animates in it should stop.

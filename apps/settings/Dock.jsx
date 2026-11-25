@@ -5,7 +5,7 @@
 // Menu Bar (Taskbar in Lord Classic) and Control Center: what the bar and the panel show (issue #58,
 // sdk/menubarmodel.js); everything is on until the user turns it off. Title bars: the side of the window buttons in
 // both themes (sdk/windowbuttons.js, issue #58). Their size, ❖ + drag and the Window menu's tiling options are in
-// Appearance → Window options (WindowPrefs.jsx, #151, #219).
+// Appearance → Window options (WindowPrefs.jsx, #151, #219). Desktop icons: DesktopIcons.jsx, in every theme.
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
   spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay, WINDOW_BUTTON_SIDES, windowButtonsPref,
@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Stack, Section, SettingRow, Actions } from './ui.jsx';
 import { DesktopsSection } from './Desktops.jsx';
 import { ThemeOptions } from './ThemeExtras.jsx';
+import { DesktopIconsSection } from './DesktopIcons.jsx';
 
 // A small picture of the screen with the Dock (or the taskbar) on the chosen side.
 function Preview({ side, t }) {
@@ -180,6 +181,7 @@ export function DockSettings() {
     return (
       <Stack>
         <DesktopsSection tr={tr} />
+        <DesktopIconsSection />
         <ThemeOptions theme={info} />
         <SnapSection />
         <WindowsSection plain />
@@ -192,6 +194,7 @@ export function DockSettings() {
         <Section title={tr('settings.dock.taskbar')} footer={`${tr('settings.dock.taskbarHint')} ${tr('settings.dock.sidesHint')}`}>
           <SidePicker value={p.taskbarPosition} sides={['bottom', 'top', 'left', 'right']} onChange={(v) => set({ taskbarPosition: v })} />
         </Section>
+        <DesktopIconsSection />
         {p.taskbarPosition === 'bottom' || p.taskbarPosition === 'top' ? (
           <Section>
             <SettingRow label={tr('settings.dock.taskbarAlign')}>
@@ -210,6 +213,7 @@ export function DockSettings() {
   return (
     <Stack>
       <DesktopsSection tr={tr} />
+      <DesktopIconsSection />
       <Section title={tr('settings.dock.position')} footer={tr('settings.dock.sidesHint')}>
         <SidePicker value={p.dockPosition} sides={['left', 'bottom', 'right']} onChange={(v) => set({ dockPosition: v })} />
       </Section>
