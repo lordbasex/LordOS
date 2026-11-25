@@ -1,5 +1,5 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh desk_icons_scene: the desktop's icons
-// (sdk/deskicons.jsx) mounted through a widget type (no theme draws them yet), driven the way a mouse and a keyboard do:
+// (sdk/deskicons.jsx), drawn by the theme or, in a theme that doesn't draw them, mounted through a widget type, driven the way a mouse and a keyboard do:
 // the Desktop folder's files and the places are drawn, a U+202E name is shown without the override, a .desktop of no
 // installed app is a plain file that never runs, a click selects and takes the keyboard, typing and arrows move the
 // selection, F2 renames on disk, the empty-space menu makes a folder, Delete moves to the Trash, the rubber band
@@ -41,9 +41,13 @@
     const home = lord.fs.home();
     const desk = `${home}/Desktop`;
     sdk.setDeskIconsPrefs({ on: true, places: { home: true, trash: true } });
-    sdk.registerWidgetType('dicons', () => React.createElement(sdk.DesktopIcons, {}));
-    sdk.setWidgets('dicons', [{ id: 'one', x: 0, y: 0, w: 0, h: 0 }]);
-    await sleep(3000);
+    await sleep(2500);
+    // a theme that draws the icons itself (Lord Flow) needs no second copy; otherwise they are mounted through a widget type
+    if (!textId('notes.txt')) {
+      sdk.registerWidgetType('dicons', () => React.createElement(sdk.DesktopIcons, {}));
+      sdk.setWidgets('dicons', [{ id: 'one', x: 0, y: 0, w: 0, h: 0 }]);
+      await sleep(3000);
+    }
 
     const notes = textId('notes.txt');
     step('a file of the Desktop folder is drawn', !!notes);
