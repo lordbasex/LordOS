@@ -1,4 +1,5 @@
 {
   "name": "Lord Flow",
-  "description": "Menu bar, magnifying dock, app launcher and Control Center."
+  "description": "Menu bar, magnifying dock, app launcher and Control Center.",
+  "desktopIcons": {"default": true, "places": ["drives"]}
 }

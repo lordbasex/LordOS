@@ -31,6 +31,35 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   poll timeout, non-recursive, a queue overflow telling every watch, a folder deleted or moved and replaced by a link,
   the 16-watch limit, shared watches, `/proc`, a file, a link to a file, a missing path, FUSE and CIFS mounts, clearing),
   a broker case and `tests/fs_watch_sdk_test.mjs`. 3 new error strings in all 35 languages.
+- **Desktop icons, the shared SDK part (in development, not shown by any theme yet)** (`docs/drafts/DESKTOP-ICONS.md`,
+  decisions D1–D13). `sdk/deskiconsmodel.js` is the pure model, tested by `server/tests/desk_icons_model_test.mjs`
+  (150 checks, in `make test`): a grid per display keyed by its connector, column-major from the start edge and mirrored
+  in right to left, cells kept logically; four icon sizes (32/48/64/96 px icons in 76×76, 92×96, 108×116 and 140×152
+  cells); widgets and a theme's own rectangles as obstacles; Keep Arranged (folders first, by name, kind, date or size)
+  or arranged by hand (a cell that is gone shows the icon on the nearest free cell without saving it, and it goes back
+  when the room returns); never more icons than cells, the last free one becoming a "+N, Show all in Files" tile; at
+  most 64 launchers (typed ids checked with the Dock's own rules) and 500 saved cells per display, the least recently
+  moved dropped first; a `.desktop` file shown as an installed app only when its file name is that app's id (its
+  contents are never read); names shown without control characters (U+FFFD) or bidi overrides and zero-width marks;
+  the Desktop folder from `XDG_DESKTOP_DIR` (`$HOME` itself, `..`, a path outside the home or under a hidden folder of
+  it show nothing; `lord.fs.stat`'s `protected` flag is honoured when present), created only on the first drop, paste
+  or New Folder. `sdk/deskicons.js` lists the folder off the interface's thread (`lord.fs.listAsync`), follows it with
+  `lord.fs.watch` where lord-server has it and every 2 s otherwise, and keeps the choices in `settings.desktopIcons`
+  (new key, no migration). `sdk/deskicons.jsx` is `<DesktopIcons />` (its API for theme authors is at the top of the
+  file): Files' selection rules, rubber band, arrows and type-ahead, Enter, F2 and the slow second click to rename,
+  double click or ❖↓ to open through `sdk/sysopen.js` (a program or script in the Desktop folder is shown in Files,
+  never run) and launchers through `launchDockItem`, the empty-space and item menus (New Folder, Paste, Sort By, Keep
+  Arranged, Clean Up, Icon Size, Show in Files, Change Wallpaper…, Desktop Settings…), copy, cut and paste on Files'
+  own clipboard, Delete to the Trash, `dropPath` for Files' drags and an `onDrop` hook for the drag-and-drop wiring. A
+  new `desktopFocus` state (`sdk/windows.js`) lets the desktop hold the keyboard: no window is focused and no Linux
+  app gets keys meanwhile; any window brought forward takes it back. Files' clipboard, copy jobs, free names and the
+  rubber band's rules moved into the SDK (`sdk/fileops.js`, `sdk/clipfiles.js`, `sdk/jobqueue.js`,
+  `sdk/filenames.js`, `sdk/marquee.js`) so Files and the desktop share one copy; Files behaves as before. Settings →
+  Desktop & Dock has a Desktop Icons section (per desktop style: the switch and the places; for all: size,
+  arrangement, order, previews, displays, the apps added). `theme.json` gains `"desktopIcons": { "default", "places" }`:
+  on with disks in Lord Flow, on with Home and Trash in Lord Classic, off in Lord Workspaces and Lord Celeste. Every
+  string is in all 35 languages. A headless scene (`server/tests/desk_icons_scene`) mounts the component and checks
+  drawing, selection, typing, F2 rename on disk, New Folder, Delete, the rubber band, the tile and the focus hand-back.
 - **Monitor → GPU: "Couldn't read NVIDIA data" and a report to send us** (`docs/MONITOR.md`, "NVIDIA"), so NVIDIA
   users can test the sandboxed `lord-nvgpu` in 0.8.9.6.1-beta and tell us what failed. The helper now answers even when
   it can't read the cards, with a fixed code and one number in its header (wire `"NVG2"`), never a string from NVML or
