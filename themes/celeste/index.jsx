@@ -7,22 +7,27 @@
 // hasBar); the wallpaper is each display's own (wallpaperIdFor, by connector). In Arabic and Hebrew the frame is
 // mirrored. The theme's options (colour scheme, frame, hover edges, wallpaper effect) are in theme.json and shown by
 // Settings → Appearance.
+//
+// Desktop icons (sdk/deskicons.jsx): off by default here (theme.json "desktopIcons"), turned on in Settings → Desktop &
+// Dock. They sit inside the frame (the theme's work area), keep clear of the hover edges while those are on
+// (model.js hoverObstacles) and of the widgets, use the colour scheme for the selection, and merge the theme's own
+// wallpaper menu after the SDK's items.
 import {
-  AppSwitcher, ConfirmDialog, DesktopHud, DesktopWidgets, Layer, LevelHud, MotionWallpaper, OverviewBackdrop, OverviewChrome,
+  AppSwitcher, ConfirmDialog, DESK_ICON_SIZES, DesktopHud, DesktopIcons, DesktopWidgets, Layer, LevelHud, MotionWallpaper, OverviewBackdrop, OverviewChrome,
   PowerDialog, ThemeProvider, View, WidgetDropTarget, WidgetPicker, addListener, appSettingsItem, closeOverview, configureWindows,
-  cycleAppWindows, desktopSwipe, direction, displayAt, dndActive, findWallpaper, flowDesktopKeys, flowGrabs, getApp, hasBar, hideApp,
+  cycleAppWindows, deskIconDrag, deskIconsPrefs, desktopSwipe, direction, displayAt, dndActive, findWallpaper, flowDesktopKeys, flowGrabs, getApp, hasBar, hideApp,
   hideOthers, keepWindowsInWorkAreas, mainDisplay, menuBarEveryDisplay, nightActive, notifyHistory, notifyPrefs, openOverview,
-  openSwitcher, registerGestureActions, screen, screenDisplays, session, setNightManual, settings, snapPreview, startDeskWidgets,
+  openSwitcher, registerGestureActions, screen, screenDisplays, session, setDesktopFocus, setNightManual, settings, snapPreview, startDeskWidgets,
   startShell, switcherGrabs, switcherHold, switcherKeys, t as tr, themeOptionPatch, toggleOverview, toggleShowDesktop, useSettings,
-  useShortcuts, useStore, useWindows, wallpaperIdFor, wallpaperSrc, widgetPicker, wm,
+  useDeskIconsPrefs, useShortcuts, useStore, useWindows, wallpaperIdFor, wallpaperSrc, widgetPicker, wm,
   titleBarPx,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { makeTheme } from './tokens.js';
 import { minimizeStarts } from './minimize.js';
 import { OPTIONS, THEME_ID, caeTokens, option } from './cae.js';
-import { DWELL, drawerRect, frameGeom, hoverZone, outside, workArea } from './model.js';
+import { DWELL, drawerRect, frameGeom, hoverObstacles, hoverZone, outside, workArea } from './model.js';
 import { Guard } from './components/Guard.jsx';
 import { Frame } from './components/Frame.jsx';
 import { Bar } from './components/Bar.jsx';
@@ -72,11 +77,33 @@ function SnapPreview({ cx }) {
   );
 }
 
+// Show Desktop (❖F11) also gives the desktop's icons the keyboard when it cleared the screen and the icons are on.
+function showDesktop() {
+  toggleShowDesktop();
+  if (deskIconsPrefs().on && !wm.focused()) setDesktopFocus(true);
+}
+
+// The icons' look from the colour scheme: white labels on the wallpaper, the scheme's primary as a rounded pill under a
+// selected label, a soft tint of it behind the icon, the frame's colour on the "+N" tile.
+const rgba = (hex, a) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return `rgba(255,255,255,${a})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+};
+function iconLook(cx) {
+  return {
+    label: '#ffffff', labelShadow: '0 1px 3px rgba(0,0,0,0.85)', labelSel: cx.onPrimary, selFill: cx.primary, selRadius: 10,
+    iconSel: rgba(cx.primary, 0.28), iconRadius: 14, hover: rgba(cx.primary, 0.14), dropFill: rgba(cx.primary, 0.38),
+    bandFill: rgba(cx.primary, 0.18), bandBorder: cx.primary, tileFill: cx.frame, tileText: cx.text,
+  };
+}
+
 const onFront = (fn) => () => { const id = wm.focused(); if (id) fn(id); };
 const frontSettings = () => { const id = wm.focused(); return id ? appSettingsItem(id) : null; };
 const shortcutTable = (toggleLauncher) => [
   { id: 'launcher', keys: ['F4'], show: ['❖', 'F4'], run: toggleLauncher, label: 'shell.shortcuts.launcher', group: 'system' },
-  { id: 'showDesktop', keys: ['Meta+F11'], run: toggleShowDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
+  { id: 'showDesktop', keys: ['Meta+F11'], run: showDesktop, label: 'shell.shortcuts.showDesktop', group: 'system' },
   { id: 'switchApps', keys: switcherKeys('meta'), run: (e) => openSwitcher(switcherHold(e), e.shift), label: 'shell.shortcuts.switchApps', group: 'windows' },
   { id: 'cycleWindows', keys: ['Meta+`', 'Meta+Shift+`'], run: (e) => cycleAppWindows(e.shift), label: 'shell.shortcuts.cycleWindows', group: 'windows' },
   { id: 'minimize', keys: ['Meta+M'], run: onFront(wm.minimize), label: 'shell.shortcuts.minimize', group: 'windows' },
@@ -112,6 +139,7 @@ function App() {
   const [open, setOpen] = useState(null);
   const [launcherOn, setLauncherOn] = useState(false);   // the launcher's layer stays while it slides back
   const [launcherRows, setLauncherRows] = useState(7);
+  const [launcherSeek, setLauncherSeek] = useState(null);  // { id, n }: "Show in App Launcher" from a desktop launcher
   const [askLogout, setAskLogout] = useState(false);
   const [context, setContext] = useState(null);
   const close = () => setOpen(null);
@@ -143,7 +171,7 @@ function App() {
       addListener('pointerup', () => { down = false; }),
       addListener('pointermove', (e) => {
         live.current.pointer = { x: e.x, y: e.y };
-        if (down) return;
+        if (down || deskIconDrag.get()) return;   // an icon being dragged to the edge never opens a drawer
         const L = live.current;
         if (L.open) {
           // a drawer a hover edge opened closes when the pointer goes well away from it
@@ -207,6 +235,40 @@ function App() {
     else if (id === 'scheme') nextScheme();
   };
 
+  // the theme's own items of the wallpaper menu (x, y: where it opened); `wallpaper` false when the desktop icons'
+  // menu adds its own Change Wallpaper…
+  const frameAt = (x, y) => frames.find((f) => f.d.id === displayAt(x, y)?.id) || mainFrame;
+  const themeMenu = (x, y, wallpaper) => [
+    { label: tr('shell.celeste.bar.dashboard'), onClick: () => { const f = frameAt(x, y); if (f) openName('dash', f.d.id); } },
+    { label: tr('shell.celeste.bar.launcher'), onClick: () => { const f = frameAt(x, y); if (f) openName('launcher', f.d.id); } },
+    ...(wallpaper ? [{ label: tr('shell.desktop.wallpaper'), onClick: () => doAction('wallpaper') }] : []),
+    { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: displayAt(x, y) || main, x, y }) },
+    { label: tr('shell.desktops.overview'), onClick: () => toggleOverview() },
+    '-',
+    { label: tr('shell.celeste.action.scheme'), onClick: nextScheme },
+    { label: tr('shell.celeste.action.options'), onClick: () => doAction('options') },
+    { label: tr('shell.menu.settings'), onClick: () => wm.open('settings') },
+  ];
+
+  // the desktop icons: inside each display's frame, clear of the hover edges while they are on
+  const icons = useDeskIconsPrefs();
+  const hoverOn = !!option(s, 'hover');
+  const cell = DESK_ICON_SIZES[icons.size] || DESK_ICON_SIZES.m;
+  const geomKey = all.map((d) => `${d.id}:${d.x},${d.y},${d.w},${d.h}:${framed(d, s) ? 1 : 0}`).join('|');
+  const edges = useMemo(() => {
+    const m = new Map();
+    for (const d of all) m.set(d.id, hoverOn && framed(d, s) ? hoverObstacles(d, rtl, areaFn(d), cell) : []);
+    return m;
+  }, [geomKey, rtl, hoverOn, cell]);
+  const look = useMemo(() => iconLook(cx), [cx.id, cx.mode, cx.frame]);
+  const deskMenu = ({ x, y }) => themeMenu(x, y, false);
+  const showInLauncher = (id) => {
+    const f = mainFrame;
+    if (!f) return;
+    setLauncherSeek((x) => ({ id, n: (x ? x.n : 0) + 1 }));
+    openName('launcher', f.d.id);
+  };
+
   const effect = option(s, 'wpEffect');
   const drawer = (f, name, content, extra = {}) => (
     <Drawer key={`${name}:${f.d.id}`} color={cx.frame} rtl={rtl} reduce={reduce}
@@ -227,6 +289,10 @@ function App() {
           );
         })}
         {all.map((d) => <MotionWallpaper key={`${d.id}:${d.x}`} display={d} />)}
+        {icons.on ? all.map((d) => (
+          <DesktopIcons key={`${d.id}:${d.x}:${rtl ? 'r' : 'l'}:${framed(d, s) ? 'f' : 'n'}`} display={d} area={areaFn} obstacles={edges.get(d.id)}
+            look={look} menuItems={deskMenu} onChangeWallpaper={() => doAction('wallpaper')} onShowInLauncher={showInLauncher} />
+        )) : null}
         <DesktopWidgets layer="below" />
         <WidgetDropTarget />
         <OverviewBackdrop />
@@ -256,24 +322,14 @@ function App() {
         {launcherOn ? (
           <Layer name="overlay">
             <Guard name="launcher">
-              {frames.map((f) => drawer(f, 'launcher', <Launcher cx={cx} onClose={close} onAction={doAction} onRows={setLauncherRows} />,
+              {frames.map((f) => drawer(f, 'launcher', <Launcher cx={cx} onClose={close} onAction={doAction} onRows={setLauncherRows} seek={launcherSeek} />,
                 { onClosed: () => { const o = live.current.open; if (!o || o.name !== 'launcher') setLauncherOn(false); } }))}
             </Guard>
           </Layer>
         ) : null}
 
         {context ? (
-          <Menu t={t} x={context.x} y={context.y} onClose={() => setContext(null)} items={[
-            { label: tr('shell.celeste.bar.dashboard'), onClick: () => { const f = frames.find((x) => x.d.id === displayAt(context.x, context.y)?.id) || mainFrame; if (f) openName('dash', f.d.id); } },
-            { label: tr('shell.celeste.bar.launcher'), onClick: () => { const f = frames.find((x) => x.d.id === displayAt(context.x, context.y)?.id) || mainFrame; if (f) openName('launcher', f.d.id); } },
-            { label: tr('shell.desktop.wallpaper'), onClick: () => doAction('wallpaper') },
-            { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: displayAt(context.x, context.y) || main, x: context.x, y: context.y }) },
-            { label: tr('shell.desktops.overview'), onClick: () => toggleOverview() },
-            '-',
-            { label: tr('shell.celeste.action.scheme'), onClick: nextScheme },
-            { label: tr('shell.celeste.action.options'), onClick: () => doAction('options') },
-            { label: tr('shell.menu.settings'), onClick: () => wm.open('settings') },
-          ]} />
+          <Menu t={t} x={context.x} y={context.y} onClose={() => setContext(null)} items={themeMenu(context.x, context.y, true)} />
         ) : null}
 
         {askLogout ? (
