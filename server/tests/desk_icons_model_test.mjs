@@ -8,6 +8,7 @@ import {
   typeAheadTarget, cleanLaunchers, addLauncher, removeLaunchers, pruneLaunchers, desktopFileApp, displayName, nameIsOdd,
   renameTarget, stemRange, parseDesktopDir, desktopDirState, cleanDeskPrefs, deskPrefsFor, deskPrefsPatch, cleanThemeDeskIcons,
   stepSize, deskDisplayKey, placeKey, appKey, isFileKey, MAX_LAUNCHERS, MAX_POSITIONS, LAUNCHER_GRACE_MS, MARGIN,
+  dropTargetOf, dropIntoOf, deskDropAction, crossMoves, movedAcross, linuxDropDir,
 } from '../../sdk/deskiconsmodel.js';
 import { parseDockId, dockId } from '../../sdk/dockmodel.js';
 import { cleanThemeMeta } from '../../sdk/thememeta.js';
@@ -137,6 +138,94 @@ moves = dropMoves(small, [], L, ['b.txt'], 'b.txt', { col: 2, row: 2 });
 eq('drop on a taken cell: nearest free', moves.length === 1 && !(moves[0].col === 2 && moves[0].row === 2), true);
 moves = dropMoves(small, [], L, ['b.txt', 'Zeta'], 'b.txt', { col: 1, row: 1 });
 eq('two dropped keep their offset', moves, [{ key: 'b.txt', col: 1, row: 1 }, { key: 'Zeta', col: 1, row: 2 }]);
+
+// ---- drag and drop: what is under the pointer ----
+const node = (props, parent = null) => ({ props, parent });
+const deskRoot = node({ dropPath: '/h/Desktop' });
+const deskIcon = node({ dropPath: '/h/Desktop/Photos' }, deskRoot);
+const roots = new Set([deskRoot]);
+const isRoot = (n) => roots.has(n);
+eq('target: a desktop icon is the desktop', dropTargetOf(node({}, deskIcon), isRoot).kind, 'desk');
+eq('target: the desktop root', dropTargetOf(deskRoot, isRoot).root === deskRoot, true);
+const filesWin = node({ onFilesDrop: () => 1 });
+const filesView = node({ dropPath: '/h/Docs' }, filesWin);
+eq('target: a Files folder', dropTargetOf(node({}, filesView), isRoot), { kind: 'dir', dir: '/h/Docs' });
+eq('target: dropPath wins over onFilesDrop above it', dropTargetOf(filesView, isRoot).kind, 'dir');
+eq('target: the Dock trash', dropTargetOf(node({}, node({ dropTrash: true })), isRoot), { kind: 'trash' });
+const term = node({ onFilesDrop: () => 1, onFilesOver: () => 2 });
+const tt = dropTargetOf(node({}, term), isRoot);
+eq('target: an app that takes files', [tt.kind, typeof tt.fn, typeof tt.over], ['app', 'function', 'function']);
+eq('target: an app without onFilesOver', dropTargetOf(node({}, node({ onFilesDrop: () => 1 })), isRoot).over, null);
+eq('target: nothing', dropTargetOf(node({}, node({ style: {} })), isRoot), { kind: 'none' });
+eq('target: no node', dropTargetOf(null, isRoot), { kind: 'none' });
+eq('target: empty dropPath ignored', dropTargetOf(node({ dropPath: '' }), isRoot), { kind: 'none' });
+const loop = node({}); loop.parent = loop;
+eq('target: a cycle ends', dropTargetOf(loop, isRoot), { kind: 'none' });
+
+// ---- drag and drop: what an icon takes ----
+const fItem = (name, extra = {}) => ({ key: name, name, path: `/h/Desktop/${name}`, ...extra });
+const photos = fItem('Photos', { dir: true });
+const trashPlace = { key: placeKey('trash'), place: 'trash' };
+const homePlace = { key: placeKey('home'), place: 'home', path: '/h' };
+const diskPlace = { key: placeKey('disk:/media/u/USB'), place: 'drive', path: '/media/u/USB' };
+const launcher = { key: appKey('app:notes'), launcher: 'app:notes' };
+eq('into: a folder', dropIntoOf(photos), '/h/Desktop/Photos');
+eq('into: a file takes nothing', dropIntoOf(fItem('a.txt')), null);
+eq('into: the Trash place', dropIntoOf(trashPlace), 'trash');
+eq('into: Home', dropIntoOf(homePlace), '/h');
+eq('into: a launcher takes nothing', dropIntoOf(launcher), null);
+eq('into: nothing', dropIntoOf(null), null);
+
+// ---- drag and drop: the action ----
+const note = fItem('note.txt');
+const desk = { kind: 'desk', root: deskRoot };
+const act = (o) => deskDropAction({ dk: 'DP-1', fromDk: 'DP-1', ...o });
+eq('onto a folder icon moves', act({ items: [note], target: desk, hit: photos }), { do: 'transfer', paths: ['/h/Desktop/note.txt'], dir: '/h/Desktop/Photos', move: true });
+eq('onto a folder icon with alt copies', act({ items: [note], target: desk, hit: photos, alt: true }).move, false);
+eq('onto Home moves', act({ items: [note], target: desk, hit: homePlace }).move, true);
+eq('onto a disk copies', act({ items: [note], target: desk, hit: diskPlace }).move, false);
+eq('onto the Trash place', act({ items: [note, launcher], target: desk, hit: trashPlace }), { do: 'trash', paths: ['/h/Desktop/note.txt'], launchers: ['app:notes'] });
+eq('a folder onto itself: nothing', act({ items: [photos], target: desk, hit: photos, arrange: 'keep' }), { do: 'none' });
+eq('a folder onto itself, by hand: a cell', act({ items: [photos], target: desk, hit: photos, arrange: 'manual' }), { do: 'cells' });
+eq('launchers only onto a folder', act({ items: [launcher], target: desk, hit: photos }), { do: 'appsOnly' });
+eq('a file onto a file, kept arranged: back', act({ items: [note], target: desk, hit: fItem('b.txt') }), { do: 'none' });
+eq('empty cell, kept arranged: back', act({ items: [note], target: desk }), { do: 'none' });
+eq('empty cell, by hand: stays', act({ items: [note], target: desk, arrange: 'manual' }), { do: 'cells' });
+eq('another display, by hand, all displays', act({ items: [note], target: desk, arrange: 'manual', dk: 'HDMI-1', displayMode: 'all' }), { do: 'cross', dk: 'HDMI-1' });
+eq('another display, main only: back', act({ items: [note], target: desk, arrange: 'manual', dk: 'HDMI-1' }), { do: 'none' });
+eq('into Files', act({ items: [note], target: { kind: 'dir', dir: '/h/Docs' } }), { do: 'transfer', paths: ['/h/Desktop/note.txt'], dir: '/h/Docs', move: true });
+eq('into Files with alt copies', act({ items: [note], target: { kind: 'dir', dir: '/h/Docs' }, alt: true }).move, false);
+eq('a folder into its own child: nothing', act({ items: [photos], target: { kind: 'dir', dir: '/h/Desktop/Photos/2024' } }), { do: 'none' });
+eq('onto Files favourites: nothing', act({ items: [photos], target: { kind: 'dir', dir: 'fav:' } }), { do: 'none' });
+eq('launchers into Files: said', act({ items: [launcher], target: { kind: 'dir', dir: '/h/Docs' } }), { do: 'appsOnly' });
+eq('files and launchers into Files: the files', act({ items: [note, launcher], target: { kind: 'dir', dir: '/h/Docs' } }).paths, ['/h/Desktop/note.txt']);
+eq('onto the Dock trash', act({ items: [note], target: { kind: 'trash' } }).do, 'trash');
+const fn = () => true;
+eq('onto an app', act({ items: [note], target: { kind: 'app', fn } }), { do: 'app', paths: ['/h/Desktop/note.txt'], fn });
+eq('launchers onto an app: said', act({ items: [launcher], target: { kind: 'app', fn } }).do, 'appsOnly');
+eq('a Linux window took it', act({ items: [note], target: { kind: 'none' }, taken: 'copy' }), { do: 'linux' });
+eq('nothing took it: the theme', act({ items: [note], target: { kind: 'none' } }), { do: 'hook' });
+eq('launchers over a Linux window: the theme', act({ items: [launcher], target: { kind: 'none' }, taken: 'copy' }), { do: 'hook' });
+eq('places carry no path to drag', act({ items: [homePlace], target: { kind: 'dir', dir: '/h/Docs' } }), { do: 'none' });
+
+// ---- drag and drop: another display, a Linux app's drop ----
+L = layoutIcons({ items: files, grid: small, arrange: 'manual', saved });
+const taken0 = L.placed.map((p) => `${p.col},${p.row}`);
+const cm = crossMoves(small, [], L, ['x1', 'x2'], { col: 0, row: 0 });
+eq('cross: two moves', cm.length, 2);
+eq('cross: never on a taken cell', cm.some((m) => taken0.includes(`${m.col},${m.row}`)), false);
+eq('cross: distinct cells', cm[0].col !== cm[1].col || cm[0].row !== cm[1].row, true);
+const freeAt = small.cols - 1;
+eq('cross: a free cell is kept', crossMoves(small, [], { placed: [] }, ['x'], { col: freeAt, row: 2 }), [{ key: 'x', col: freeAt, row: 2 }]);
+eq('cross: full grid', crossMoves(deskGridOf({ x: 0, y: 0, w: 10, h: 10 }, 'm'), [], { placed: [] }, ['x'], { col: 0, row: 0 }), []);
+cells = movedAcross({ 'DP-1': { a: [0, 0, 1], b: [1, 0, 2] } }, 'DP-1', 'HDMI-1', [{ key: 'a', col: 2, row: 1 }], 50);
+eq('across: forgotten there, kept here', cells, { 'DP-1': { b: [1, 0, 2] }, 'HDMI-1': { a: [2, 1, 50] } });
+eq('linux drop: onto a folder', linuxDropDir(photos, '/h/Desktop'), '/h/Desktop/Photos');
+eq('linux drop: onto a file', linuxDropDir(note, '/h/Desktop'), '/h/Desktop');
+eq('linux drop: empty space', linuxDropDir(null, '/h/Desktop'), '/h/Desktop');
+eq('linux drop: no folder yet', linuxDropDir(null, null), '');
+eq('linux drop: the Trash place refuses', linuxDropDir(trashPlace, '/h/Desktop'), null);
+eq('linux drop: a disk', linuxDropDir(diskPlace, '/h/Desktop'), '/media/u/USB');
 
 // ---- several displays ----
 const ds = [{ key: 'DP-1', main: true }, { key: 'DP-2' }, { key: 'HDMI-1' }];

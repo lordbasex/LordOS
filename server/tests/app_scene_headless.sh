@@ -10,7 +10,8 @@
 # them), desk_icons_flow_scene (Lord Flow's icons round widgets, the menu bar and the Dock), classic_deskicons_scene
 # (Lord Classic's icons; run it with classic), ws_desk_icons_scene (the icons in Lord Workspaces round its empty-activity
 # card and a widget; run it with workspaces), desk_icons_celeste_scene (Lord Celeste's desktop icons around a widget and
-# its hover edges; run it with the celeste theme) and desk_dnd_scene (drag and drop to and from the desktop).
+# its hover edges; run it with the celeste theme) and desk_dnd_scene (their drag and drop: the grid, folders, Trash, Files, LordOS and Linux apps, a Linux
+# app's .eml).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

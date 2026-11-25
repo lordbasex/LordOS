@@ -31,12 +31,17 @@
 //                   menuItems has one)
 //   onDesktopSettings   Desktop Settings… (default: Settings → Desktop & Dock)
 //   onShowInLauncher    (launcher id) → shows that app in the theme's app launcher; without it the item is left out
-//   onDrop          icons dragged off the desktop and released somewhere the desktop doesn't handle itself (not one of
-//                   its folders, the Trash place or a cell of a desktop grid): ({ paths, keys, launchers, x, y, alt,
-//                   shift }) → true when taken. The drag-and-drop wiring (Files, the Dock's Trash, Linux apps through
-//                   wayland.dragFiles) goes here.
-//   dropPath        true (the default): the empty desktop carries dropPath = the Desktop folder and each folder icon its
-//                   own path, so Files' drags (apps/files/index.jsx dropOf) land there with no extra code
+//   onDrop          icons dragged off the desktop and released somewhere nothing takes them: ({ paths, keys, launchers,
+//                   x, y, alt, shift }) → true when taken. The desktop already handles (deskiconsmodel.js deskDropAction):
+//                   its folder icons, Home and disks (moved, ⌥ copies; a disk copies), the Trash place and any dropTrash
+//                   node (the Dock's Trash), cells of a desktop arranged by hand (another display's too), any dropPath
+//                   node (Files' folders, tabs and sidebar: moved, ⌥ copies), a LordOS app's onFilesDrop (with
+//                   onFilesOver while over it), and Linux windows (wayland.dragFiles from the drag's start; lord-server
+//                   drops there). A Linux app's files released over the desktop are claimed with wayland.takeDrop and
+//                   copied into the folder icon under the pointer or the Desktop folder (not over the Trash place).
+//   dropPath        true (the default): the empty desktop carries dropPath = the Desktop folder, each folder icon its own
+//                   path and the Trash place dropTrash, so Files' drags (apps/files/index.jsx dropOf) land there with no
+//                   extra code
 //
 //   Also exported: desktopIconsMenuItems({ display, x, y }), deskDropTarget(x, y) → { dir, display } (the folder under a
 //   point, for wayland.takeDrop), dropOnDesktop(paths, { x, y, move }) (copies or moves files there, making the folder
@@ -82,10 +87,12 @@ import { admin } from './admin.js';
 import { disks } from './disks.js';
 import { diskRelease } from './diskplaces.js';
 import { lan } from './lan.js';
+import { wayland } from './wayland.js';
 import {
   deskGridOf, layoutIcons, assignDisplays, nearestFreeCell, freeCells, blockedCells, cellAtPoint, nearestCellToPoint, keyTarget, rangeKeys,
   typeAheadTarget, TYPE_AHEAD_MS, withCells, renamedCells, packedMoves, dropMoves, sortItems, desktopFileApp, displayName, renameTarget,
   sizeOf, stepSize, deskDisplayKey, placeKey, appKey, isFileKey, SELECTED_LINES, SORT_KEYS, SIZE_ORDER,
+  dropTargetOf, dropIntoOf, deskDropAction, crossMoves, movedAcross, linuxDropDir,
 } from './deskiconsmodel.js';
 import {
   useDeskIconsPrefs, deskIconsPrefs, setDeskIconsPrefs, useDeskFolder, deskFolder, holdDeskFolder, ensureDeskFolder, refreshDeskFolder,
@@ -101,14 +108,14 @@ const isShare = (v) => SHARE_FS.includes(v?.fs);
 // ---- shared state (one selection for every display: a click on one display clears the others) ----
 const deskSel = createStore({ dk: null, keys: [], anchor: null });
 const deskRenaming = createStore(null);                // { dk, key, value }
-export const deskIconDrag = createStore(null);         // { dk, keys, paths, lead, x, y, dx, dy }
+export const deskIconDrag = createStore(null);         // { dk, keys, paths, lead, x, y, dx, dy, takes, alt, over }
 const deskBand = createStore(null);                    // { dk, x, y, w, h }
 // read-only for themes and tests: { dk, keys, anchor } (keys: file names, PLACE_PREFIX…, APP_PREFIX…)
 export const deskSelection = { get: () => deskSel.get(), subscribe: (fn) => deskSel.subscribe(fn) };
 const setSel = (dk, keys, anchor) => deskSel.set(() => ({ dk, keys: [...keys], anchor: anchor === undefined ? deskSel.get().anchor : anchor }));
 
 // The mounted desktops, by display key: what each shows now (for drops across displays and deskDropTarget)
-const mounted = new Map();                             // dk → { grid, layout, items, display, area, obstacles }
+const mounted = new Map();                             // dk → { grid, layout, items, display, area, obstacles, root }
 // What each mounted desktop shows, read only, by display id: { [id]: { count, more } } (count: the icons that belong
 // on that display, more: how many didn't fit, 0 when all did). A theme reads it to give room back (Lord Workspaces hides
 // its empty-activity card when the icons fill the grid, decision D10).
@@ -123,6 +130,22 @@ function noteShown(id, v) {
     return n;
   });
 }
+// the mounted desktops' own root nodes (the runtime's instances), so a node under the pointer is known to be a desktop's
+const deskRoots = new Set();
+const isDeskRoot = (n) => deskRoots.has(n);
+// A LordOS app's onFilesOver(paths, how) while the desktop's drag is over its window, and null once it leaves or drops
+// (the Terminal says where the files will go), as Files does
+let overNow = null;
+function tellOver(fn, paths, how) {
+  if (overNow && overNow !== fn) { try { overNow(null); } catch (e) { /* its app is gone */ } }
+  overNow = fn || null;
+  if (fn) { try { fn(paths, how); } catch (e) { overNow = null; } }
+}
+// the item of a mounted desktop under (x, y), leaving out the dragged keys
+const itemAt = (m, x, y, skip) => {
+  const hit = m.layout.placed.find((p) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h && !(skip && skip.includes(p.key)));
+  return hit ? m.items.find((i) => i.key === hit.key) || null : null;
+};
 
 // A press on a desktop takes the keyboard for it; a press anywhere else (a window, the Dock, a menu bar) gives it back.
 let pressedDesk = false, focusWired = false;
@@ -315,15 +338,21 @@ function duplicateItems(items) {
   const paths = items.filter((it) => isFileKey(it.key) && it.path).map((it) => it.path);
   if (dir && paths.length) transfer(paths, dir, false, [...namesIn()]);
 }
-// Files dropped on the desktop (by another agent's wiring: a Linux app through wayland.takeDrop, Files' drag): copied or
-// moved into the folder under (x, y) or the Desktop folder, made on the first drop. → Promise of the errors.
+// Files dropped on the desktop from somewhere else (a theme's own drop, a test; the desktop's own drags, Files' drags
+// and Linux apps' drops are handled by the component): copied or moved into the folder under (x, y) or the Desktop
+// folder, made on the first drop. → Promise of the errors.
 export async function dropOnDesktop(paths, { x, y, move = false } = {}) {
+  const target = Number.isFinite(x) && Number.isFinite(y) ? deskDropTarget(x, y) : null;
+  return dropInto(paths, target?.dir || null, move);
+}
+// into `dir`, or the Desktop folder (made on the first drop) when dir is null; never overwriting (free names)
+async function dropInto(paths, dir, move) {
   const list = (paths || []).filter((p) => typeof p === 'string' && p.startsWith('/'));
   if (!list.length) return [];
-  const target = Number.isFinite(x) && Number.isFinite(y) ? deskDropTarget(x, y) : null;
-  const dir = target?.dir || await ensureDeskFolder();
-  if (!dir) { say(t('shell.deskIcons.noFolder')); return [t('shell.deskIcons.noFolder')]; }
-  const errs = transfer(list, dir, move, dir === deskFolder.get().dir ? [...namesIn()] : undefined);
+  const into = dir || await ensureDeskFolder();
+  if (!into) { say(t('shell.deskIcons.noFolder')); return [t('shell.deskIcons.noFolder')]; }
+  let errs;
+  try { errs = transfer(list, into, move, into === deskFolder.get().dir ? [...namesIn()] : undefined); } catch (e) { errs = [errorText(e)]; }
   if (errs.length) say(t('shell.deskIcons.dropFailed', { error: errs.slice(0, 3).join('; ') }));
   return errs;
 }
@@ -333,10 +362,8 @@ export function deskDropTarget(x, y) {
   for (const m of mounted.values()) {
     const a = m.area;
     if (!(x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h)) continue;
-    const hit = m.layout.placed.find((p) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h);
-    const it = hit ? m.items.find((i) => i.key === hit.key) : null;
-    if (it && it.dir && it.path) return { dir: it.path, display: m.display };
-    if (it && it.place && it.path && it.place !== 'trash') return { dir: it.path, display: m.display };
+    const into = dropIntoOf(itemAt(m, x, y));
+    if (into && into !== 'trash') return { dir: into, display: m.display };
     return { dir: deskFolder.get().dir || null, display: m.display };
   }
   return null;
@@ -401,12 +428,18 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
   const byKey = useMemo(() => new Map(mine.map((it) => [it.key, it])), [mine]);
   const latest = useRef(null);
   latest.current = { layout, byKey, grid, obstacles, items: mine, display, area, prefs, dk };
+  const rootRef = useRef(null);
   useEffect(() => {
-    mounted.set(dk, { grid, layout, items: mine, display, area, obstacles });
+    mounted.set(dk, { grid, layout, items: mine, display, area, obstacles, root: rootRef.current });
     noteShown(String(display.id), { count: mine.length, more: layout.more ? layout.more.count : 0 });
     return () => { if (mounted.get(dk)?.layout === layout) mounted.delete(dk); };
   }, [dk, grid, layout, mine, display, area, obstacles]);
   useEffect(() => () => noteShown(String(display.id), null), [display.id]);
+  useEffect(() => {
+    const n = rootRef.current;
+    if (n) deskRoots.add(n);
+    return () => { if (n) deskRoots.delete(n); };
+  }, []);
 
   const sel = useStore(deskSel);
   const selected = useMemo(() => new Set(sel.dk === dk ? sel.keys : []), [sel, dk]);
@@ -507,78 +540,121 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
       const p = press.current;
       if (!p) return;
       if (!p.moving && Math.abs(e.x - p.x) + Math.abs(e.y - p.y) < DRAG_MIN) return;
-      p.moving = true;
-      if (p.kind === 'band') bandGate.push(bandRectOf({ x: p.x, y: p.y }, { x: e.x, y: e.y }));
-      else {
+      if (p.kind === 'band') { p.moving = true; bandGate.push(bandRectOf({ x: p.x, y: p.y }, { x: e.x, y: e.y })); return; }
+      if (!p.moving) {
+        // the drag starts: its files (never a launcher or a place) go with it, so a Linux window it goes over is offered
+        // them as text/uri-list by lord-server (docs/WAYLAND.md, "Drag and drop")
         const { byKey: bk } = latest.current;
-        const paths = p.keys.map((k) => bk.get(k)).filter((it) => it && isFileKey(it.key) && it.path).map((it) => it.path);
-        dragGate.push({ dk, keys: p.keys, paths, lead: p.lead, x: e.x, y: e.y, dx: e.x - p.x, dy: e.y - p.y });
+        p.paths = p.keys.map((k) => bk.get(k)).filter((it) => it && isFileKey(it.key) && it.path).map((it) => it.path);
+        p.linux = p.paths.length ? !!wayland.dragFiles(p.paths) : false;
       }
+      p.moving = true;
+      // over a LordOS app that takes files, or a Linux window that agreed to: the ghost shows a +
+      const tg = dropTargetOf(e.target, isDeskRoot);
+      const takes = !!p.paths.length && (tg.kind === 'app' || (tg.kind === 'none' && p.linux && !!wayland.dragTaken()));
+      tellOver(tg.kind === 'app' && p.paths.length ? tg.over : null, p.paths, { alt: !!e.alt });
+      let over = null;                                   // the desktop under the pointer (not a window above it)
+      if (tg.kind === 'desk') for (const [k, x] of mounted) if (x.root === tg.root) over = k;
+      dragGate.push({ dk, keys: p.keys, paths: p.paths, lead: p.lead, x: e.x, y: e.y, dx: e.x - p.x, dy: e.y - p.y, takes, alt: !!e.alt, over });
     });
     const offUp = addListener('pointerup', (e) => {
       const p = press.current;
       press.current = null;
       const at = slow.current.release({ t: lord.now(), x: e.x, y: e.y });
       if (at != null) setTimeout(() => { const k = slow.current.due(lord.now()); if (k) fns.current.startRename(k); }, Math.max(0, at - lord.now()) + 5);
-      if (!p) return;
+      if (!p) { fns.current.linuxRelease(e); return; }
       if (p.kind === 'band') { bandGate.cancel(); deskBand.set(null); return; }
       dragGate.cancel();
       deskIconDrag.set(null);
-      if (p.moving) fns.current.dropIcons(p, e);
-      else if (p.plain && p.keys.length > 1) setSel(dk, [p.lead], p.lead);
+      tellOver(null);
+      if (!p.moving) { if (p.plain && p.keys.length > 1) setSel(dk, [p.lead], p.lead); return; }
+      // what a Linux window under the pointer agreed to, read before the drag is ended (lord-server already dropped there)
+      const taken = p.linux ? wayland.dragTaken() || '' : '';
+      if (p.linux) wayland.endDrag();
+      fns.current.dropIcons(p, e, taken);
     });
-    return () => { offMove(); offUp(); };
+    return () => {
+      offMove(); offUp();
+      const p = press.current;
+      if (p && p.linux) wayland.endDrag();                // unmounted mid-drag: nothing is left offered
+      press.current = null;
+      tellOver(null);
+    };
   }, [dk]);
 
-  // icons released after a drag: onto a folder icon (moved there; ⌥ copies), onto the Trash place, onto a cell of a
-  // desktop (arranged by hand: they stay there), or elsewhere (the theme's onDrop: Files, the Dock, a Linux app)
-  const dropIcons = (p, e) => {
+  // icons released after a drag (deskiconsmodel.js deskDropAction): onto a folder icon (moved there; ⌥ copies), onto the
+  // Trash place or the Dock's Trash, onto a cell of a desktop (arranged by hand: they stay there, on another display
+  // too), into Files (a node with dropPath: moved, ⌥ copies, as Files), onto a LordOS app that takes files (its
+  // onFilesDrop), onto a Linux window (already dropped there by lord-server), or elsewhere (the theme's onDrop)
+  const dropIcons = (p, e, taken) => {
     const { byKey: bk } = latest.current;
     const items = p.keys.map((k) => bk.get(k)).filter(Boolean);
-    const paths = items.filter((it) => isFileKey(it.key) && it.path).map((it) => it.path);
-    for (const [mdk, m] of mounted) {
-      const a = m.area;
-      if (!(e.x >= a.x && e.x < a.x + a.w && e.y >= a.y && e.y < a.y + a.h)) continue;
-      const hit = m.layout.placed.find((x) => e.x >= x.x && e.x < x.x + x.w && e.y >= x.y && e.y < x.y + x.h);
-      const target = hit && !p.keys.includes(hit.key) ? m.items.find((i) => i.key === hit.key) : null;
-      if (target && target.place === 'trash') { trashItems(items); return; }
-      if (target && (target.dir || (target.place && target.path)) && paths.length) {
-        transfer(paths, target.path, !e.alt && !target.place);         // into a folder it moves (⌥ copies); onto a disk it copies
+    let tg = dropTargetOf(e.target, isDeskRoot);
+    let m = null, mdk = null;
+    if (tg.kind === 'desk') {
+      for (const [k, x] of mounted) if (x.root === tg.root) { m = x; mdk = k; }
+      if (!m) tg = { kind: 'none' };
+    } else if (!e.target && !taken) {
+      // no node under the release (a test, a gap): the desktop whose area holds the point
+      for (const [k, x] of mounted) {
+        const a = x.area;
+        if (e.x >= a.x && e.x < a.x + a.w && e.y >= a.y && e.y < a.y + a.h) { m = x; mdk = k; tg = { kind: 'desk', root: x.root }; }
+      }
+    }
+    const pr = deskIconsPrefs();
+    const act = deskDropAction({ items, target: tg, hit: m ? itemAt(m, e.x, e.y, p.keys) : null, dk: mdk, fromDk: dk,
+      arrange: pr.arrange, displayMode: pr.display, alt: !!e.alt, taken });
+    switch (act.do) {
+      case 'trash':
+        trashItems(items.filter((it) => (it.launcher && act.launchers.includes(it.launcher)) || (it.path && act.paths.includes(it.path))));
+        return;
+      case 'transfer': {
+        let errs;
+        try { errs = transfer(act.paths, act.dir, act.move, act.dir === deskFolder.get().dir ? [...namesIn()] : undefined); } catch (err) { errs = [errorText(err)]; }
+        if (errs.length) say(t('shell.deskIcons.dropFailed', { error: errs.slice(0, 3).join('; ') }));
         return;
       }
-      const pr = deskIconsPrefs();
-      if (pr.arrange !== 'manual') return;                  // kept arranged: they spring back
-      const cell = nearestCellToPoint(m.grid, e.x, e.y);
-      if (!cell) return;
-      if (mdk === dk) {
-        const moves = dropMoves(m.grid, m.obstacles, m.layout, p.keys, p.lead, cell);
-        setDeskIconsPrefs({ cells: withCells(pr.cells, dk, moves, Date.now()) });
-      } else if (pr.display === 'all') {
-        // to another display: they live there now (their cells here are forgotten)
-        const free = new Set(blockedCells(m.grid, m.obstacles));
-        for (const x of m.layout.placed) free.add(`${x.col},${x.row}`);
-        const moves = [];
-        let c = cell;
-        for (const k of p.keys) {
-          if (!c || free.has(`${c.col},${c.row}`)) c = nearestFreeCell(m.grid, free, (c || cell).col, (c || cell).row);
-          if (!c) break;
-          free.add(`${c.col},${c.row}`);
-          moves.push({ key: k, col: c.col, row: c.row });
-          c = null;
-        }
-        let cells = pr.cells;
-        cells = { ...cells, [dk]: Object.fromEntries(Object.entries(cells[dk] || {}).filter(([k]) => !p.keys.includes(k))) };
-        setDeskIconsPrefs({ cells: withCells(cells, mdk, moves, Date.now()) });
+      case 'cells': {
+        const cell = nearestCellToPoint(m.grid, e.x, e.y);
+        if (cell) setDeskIconsPrefs({ cells: withCells(pr.cells, dk, dropMoves(m.grid, m.obstacles, m.layout, p.keys, p.lead, cell), Date.now()) });
+        return;
       }
-      return;
-    }
-    if (typeof onDrop === 'function') {
-      onDrop({ paths, keys: p.keys, launchers: items.filter((it) => it.launcher).map((it) => it.launcher), x: e.x, y: e.y, alt: !!e.alt, shift: !!e.shift });
+      case 'cross': {
+        // to another display: they live there now (their cells here are forgotten)
+        const cell = nearestCellToPoint(m.grid, e.x, e.y);
+        if (cell) setDeskIconsPrefs({ cells: movedAcross(pr.cells, dk, mdk, crossMoves(m.grid, m.obstacles, m.layout, p.keys, cell), Date.now()) });
+        return;
+      }
+      case 'app':
+        try { act.fn(act.paths, { alt: !!e.alt, x: e.x, y: e.y }); } catch (err) { console.warn('desktop icons drop:', err); }
+        return;
+      case 'appsOnly': say(t('shell.deskIcons.appsOnlyHere')); return;
+      case 'hook':
+        if (typeof onDrop === 'function') {
+          onDrop({ paths: items.filter((it) => isFileKey(it.key) && it.path).map((it) => it.path), keys: p.keys,
+            launchers: items.filter((it) => it.launcher).map((it) => it.launcher), x: e.x, y: e.y, alt: !!e.alt, shift: !!e.shift });
+        }
+        return;
+      default:                                             // 'linux' (lord-server dropped them), 'none' (they spring back)
     }
   };
 
+  // A Linux app's files (a Thunderbird message, a Chromium download, a GTK file chooser's selection) released over this
+  // desktop: claimed at the release (wayland.takeDrop: only the UI's handling of that very release may claim it) and
+  // copied, never moved, into the folder icon under the pointer or the Desktop folder, made on the first drop. The
+  // source may lie outside the home (Thunderbird's /tmp/dnd_file/…): lord.fs.copy takes only a regular file there
+  // (fsops_resolve_copy_source). Over the Trash place it is not claimed, so the drop is cancelled.
+  const linuxRelease = (e) => {
+    const tg = dropTargetOf(e.target, isDeskRoot);
+    if (tg.kind !== 'desk' || tg.root !== rootRef.current || !rootRef.current) return;
+    const m = mounted.get(dk);
+    const dir = linuxDropDir(m ? itemAt(m, e.x, e.y) : null, deskFolder.get().dir);
+    if (dir === null) return;
+    wayland.takeDrop((paths) => { dropInto(paths, dir || null, false); });
+  };
+
   const fns = useRef(null);
-  fns.current = { startRename, dropIcons };
+  fns.current = { startRename, dropIcons, linuxRelease };
 
   // ---- keyboard (while the desktop has it and this display holds the selection, or the main one when none does) ----
   useEffect(() => addListener('keydown', (e) => {
@@ -685,7 +761,7 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
   const drag = useStore(deskIconDrag);
   const dragging = drag && drag.dk === dk ? new Set(drag.keys) : null;
   const dropHotKey = useMemo(() => {
-    if (!drag) return null;
+    if (!drag || (drag.over !== undefined && drag.over !== dk)) return null;
     const hit = layout.placed.find((p) => drag.x >= p.x && drag.x < p.x + p.w && drag.y >= p.y && drag.y < p.y + p.h);
     const it = hit ? byKey.get(hit.key) : null;
     return it && !drag.keys.includes(it.key) && (it.dir || it.place) ? it.key : null;
@@ -693,7 +769,7 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
 
   return (
     <>
-      <View onMouseDown={onEmptyDown} onMouseDownCapture={() => { pressedDesk = true; }}
+      <View ref={rootRef} onMouseDown={onEmptyDown} onMouseDownCapture={() => { pressedDesk = true; }}
         onContextMenu={(e) => { openMenu(e.x, e.y, emptyMenu(e.x, e.y)); }}
         onWheel={(e) => { if (!e.ctrl || (e.precise && !e.notches)) return; e.stopPropagation(); setDeskIconsPrefs({ size: stepSize(prefs.size, e.deltaY < 0 ? 1 : -1) }); }}
         {...(dropPath && folder.dir ? { dropPath: folder.dir } : {})}
@@ -786,6 +862,13 @@ function Ghost({ drag, layout, byKey, icon, font, L, previews, dark }) {
           ) : null;
         })}
       </View>
+      {drag.takes || (drag.alt && drag.paths.length) ? (
+        // a window that takes the files, or ⌥ held (a copy): a + by the pointer, as Files' ghost
+        <View style={{ position: 'absolute', left: drag.x + 14, top: drag.y + 12, width: 18, height: 18, borderRadius: 9, backgroundColor: '#30d158',
+          alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+          <Text style={{ fontSize: 13, fontWeight: 700, color: '#ffffff', lineHeight: 13 }}>+</Text>
+        </View>
+      ) : null}
     </Layer>
   );
 }
@@ -833,7 +916,7 @@ const DeskIcon = memo(function DeskIcon({ it, x, y, w, h, icon, font, L, selecte
       onDoubleClick={(ev) => { ev.stopPropagation(); onOpen(it.key); }}
       onContextMenu={(ev) => { ev.stopPropagation(); onMenu(it.key, ev); }}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      {...(takesDrop ? { dropPath: it.path } : {})}
+      {...(takesDrop ? { dropPath: it.path } : dropPath && it.place === 'trash' ? { dropTrash: true } : {})}
       style={{ position: 'absolute', left: x, top: y, width: w, minHeight: h, alignItems: 'center', paddingTop: 6, opacity: faded ? 0.45 : 1,
         ...(selected ? { zIndex: 2 } : null) }}>
       <View style={{ padding: 3, borderRadius: L.iconRadius, backgroundColor: hot ? L.dropFill : selected ? L.iconSel : hover ? L.hover : 'transparent' }}>

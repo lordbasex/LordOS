@@ -279,6 +279,118 @@ export function dropMoves(g, obstacles, layout, keys, lead, at) {
   return out;
 }
 
+// ---- drag and drop (docs/drafts/DESKTOP-ICONS.md §3.7) ----
+// What the node under the pointer takes, walking up its parents (the runtime's instances: { props, parent }), the way
+// Files reads a drop place (apps/files/index.jsx dropOf / filesDropOf):
+//   { kind: 'desk', root }       inside one of the desktops' own nodes (isDeskRoot(node)): the desktop decides by the
+//                                point (a folder icon, the Trash place, a cell)
+//   { kind: 'trash' }            a node with dropTrash (the Dock's or the taskbar's Trash, Files' sidebar)
+//   { kind: 'dir', dir }         a node with dropPath: a folder that takes files (Files' views, tabs and sidebar)
+//   { kind: 'app', fn, over }    a LordOS app's window that takes files (onFilesDrop, and onFilesOver when it has one)
+//   { kind: 'none' }             anything else: a Linux window, the Dock, a panel, nothing
+// The desktop's own folder icons carry dropPath too (for Files' drags), so the desktop is looked for first.
+export function dropTargetOf(node, isDeskRoot = () => false) {
+  for (let n = node, i = 0; n && i < 512; n = n.parent, i++) if (isDeskRoot(n)) return { kind: 'desk', root: n };
+  for (let n = node, i = 0; n && i < 512; n = n.parent, i++) {
+    const p = n.props || {};
+    if (typeof p.dropPath === 'string' && p.dropPath) return { kind: 'dir', dir: p.dropPath };
+    if (p.dropTrash) return { kind: 'trash' };
+  }
+  for (let n = node, i = 0; n && i < 512; n = n.parent, i++) {
+    const p = n.props || {};
+    if (typeof p.onFilesDrop === 'function') return { kind: 'app', fn: p.onFilesDrop, over: typeof p.onFilesOver === 'function' ? p.onFilesOver : null };
+  }
+  return { kind: 'none' };
+}
+
+const DISK_PLACES = ['drive', 'network'];
+// Whether an icon takes files dropped on it, and where they go: a folder, Home, a disk or a network place (their path);
+// the Trash place takes them too, but to the Trash ('trash'); anything else (a file, a launcher) null.
+export function dropIntoOf(it) {
+  if (!it) return null;
+  if (it.place === 'trash') return 'trash';
+  if (it.place && typeof it.path === 'string' && it.path) return it.path;
+  if (it.dir && typeof it.path === 'string' && it.path && !it.launcher) return it.path;
+  return null;
+}
+
+// Icons dragged off their places and released. → one action:
+//   { do: 'trash', paths, launchers }   to the Trash (files) and off the desktop (launchers)
+//   { do: 'transfer', paths, dir, move } into a folder: moved (⌥ copies); onto a disk or network place copied
+//   { do: 'cells' }                     onto a cell of the same desktop, arranged by hand: they stay there
+//   { do: 'cross', dk }                 onto another display's desktop, arranged by hand with icons on every display
+//   { do: 'app', paths, fn }            onto a LordOS app that takes files (its onFilesDrop)
+//   { do: 'linux' }                     a Linux window took the paths (wayland.dragFiles): nothing left to do here
+//   { do: 'appsOnly' }                  only apps were dragged onto a place for files: they don't go there (said)
+//   { do: 'hook' }                      somewhere the desktop doesn't know: the theme's onDrop
+//   { do: 'none' }                      nothing happens (kept arranged, or onto itself): they spring back
+// items: the dragged items ({ key, path?, launcher? }); target: dropTargetOf's; hit: the desktop's item under the
+// point when the target is a desktop (not one of the dragged ones), dk / fromDk: the display key there and the one the
+// drag started on; arrange, displayMode: the prefs; taken: what a Linux window under the pointer agreed to ('' none).
+export function deskDropAction({ items = [], target, hit = null, dk = null, fromDk = null, arrange = 'keep', displayMode = 'main', alt = false, taken = '' } = {}) {
+  const paths = items.filter((it) => it && isFileKey(it.key) && typeof it.path === 'string' && it.path).map((it) => it.path);
+  const launchers = items.filter((it) => it && typeof it.launcher === 'string').map((it) => it.launcher);
+  const own = (dir) => paths.some((p) => dir === p || dir.startsWith(`${p}/`));
+  const kind = target?.kind || 'none';
+  if (kind === 'desk') {
+    const into = hit && !items.some((it) => it && it.key === hit.key) ? dropIntoOf(hit) : null;
+    if (into === 'trash') return paths.length || launchers.length ? { do: 'trash', paths, launchers } : { do: 'none' };
+    if (into) {
+      if (!paths.length) return launchers.length ? { do: 'appsOnly' } : { do: 'none' };
+      if (own(into)) return { do: 'none' };
+      return { do: 'transfer', paths, dir: into, move: !alt && !DISK_PLACES.includes(hit.place) };
+    }
+    if (arrange !== 'manual') return { do: 'none' };
+    if (dk === fromDk) return { do: 'cells' };
+    return displayMode === 'all' ? { do: 'cross', dk } : { do: 'none' };
+  }
+  if (kind === 'trash') return paths.length || launchers.length ? { do: 'trash', paths, launchers } : { do: 'none' };
+  if (kind === 'dir') {
+    if (target.dir === 'fav:') return { do: 'none' };                     // Files' "Add to Favorites": its own drags only
+    if (!paths.length) return launchers.length ? { do: 'appsOnly' } : { do: 'none' };
+    if (own(target.dir)) return { do: 'none' };
+    return { do: 'transfer', paths, dir: target.dir, move: !alt };
+  }
+  if (kind === 'app') {
+    if (!paths.length) return launchers.length ? { do: 'appsOnly' } : { do: 'none' };
+    return { do: 'app', paths, fn: target.fn };
+  }
+  if (taken && paths.length) return { do: 'linux' };
+  return { do: 'hook' };
+}
+
+// Icons dropped on another display's desktop (arranged by hand, icons on every display): from cell `at` on, each takes
+// the next free cell there in drag order. → the moves for withCells on that display.
+export function crossMoves(g, obstacles, layout, keys, at) {
+  const taken = blockedCells(g, obstacles);
+  for (const p of layout.placed) if (!(keys || []).includes(p.key)) taken.add(ck(p.col, p.row));
+  const out = [];
+  for (const key of keys || []) {
+    const c = nearestFreeCell(g, taken, at.col, at.row);
+    if (!c) break;
+    taken.add(ck(c.col, c.row));
+    out.push({ key, col: c.col, row: c.row });
+  }
+  return out;
+}
+// The saved cells after icons moved from display fromDk to display toDk: forgotten there, kept here.
+export function movedAcross(cells, fromDk, toDk, moves, now) {
+  const keys = new Set((moves || []).map((m) => m.key));
+  const all = cleanCells(cells);
+  const out = { ...all, [fromDk]: Object.fromEntries(Object.entries(all[fromDk] || {}).filter(([k]) => !keys.has(k))) };
+  return withCells(out, toDk, moves, now);
+}
+
+// A Linux app's files released over a desktop (wayland.takeDrop): the folder they are copied into. hit: the item under
+// the point; deskDir: the Desktop folder (null while it doesn't exist yet: '' asks for it to be made). null: not taken
+// (the Trash place: a message dragged from a mail app isn't thrown away by mistake; the drop is cancelled, as Files does).
+export function linuxDropDir(hit, deskDir) {
+  const into = dropIntoOf(hit);
+  if (into === 'trash') return null;
+  if (into) return into;
+  return deskDir || '';
+}
+
 // ---- several displays ----
 // Which display each icon is on. displays: [{ key, main }] in Settings → Displays' order; mode 'main' puts every icon on
 // the main display; 'all' keeps an icon on the display its saved cell is on (when that display is connected), and the
