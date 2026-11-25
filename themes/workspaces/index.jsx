@@ -22,7 +22,7 @@ import {
   switchDesktop, windows as windowsStore, windowTitle, windowIcon, appName, removeDesktopById, renameDesktop, createStore, lordosWallpapers,
   VideoSetup, setDesktopDecor, setStatusPanelPlacer, WidgetPicker, widgetPicker, setPointerAccent,
   guestAppsMode, startDisplayApps,
-  titleBarPx,
+  titleBarPx, DesktopIcons,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useFirstStartOpen } from '@lordos/sdk';   // (0.8.9) the activity onboarding waits for the first-start desktop chooser
@@ -31,7 +31,8 @@ import { makeTheme } from './tokens.js';
 import { displayPlan, shownDisplays, onChrome } from './model/geometry.js';
 import { wsPrefs, optPatch, effectiveSurface, needsOnboarding } from './model/activities.js';
 import { minimizeStarts } from '../default/minimize.js';
-import { startGroups, groupHidden, showGroup } from './state.js';
+import { startGroups, groupHidden, showGroup, cardRects } from './state.js';
+import { deskLook } from './model/deskicons.js';
 import { activities, panel, deleting, startActivities, updateActivity, setUpActivity, activityOf, noteLaunch, newActivity } from './state.js';
 import { startTiler, areasChanged, keyOfDisplay, setLayout, layoutOf, tiled, windowLocked, aimLaunch, tileApps } from './tiler.js';
 import { startMagnet } from './magnet.js';
@@ -98,6 +99,24 @@ const H = {
   help: () => { panel.set(null); shortcutsHelp.set((v) => !v); },
   closePanel: () => panel.set(null),
 };
+
+// The theme's own items in the desktop icons' empty-space menu (sdk/deskicons.jsx puts the SDK's New Folder, Paste,
+// Sort By… first and Desktop Settings… last): the same as the wallpaper's menu below.
+const deskIconItems = ({ x, y, display }) => wallpaperItems(display || displayAt(x, y) || mainDisplay(), { x, y });
+function wallpaperItems(d, at) {
+  return [
+    { label: tr('shell.ws.layout.add'), onClick: () => H.addWindow(d, at) },
+    { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: d, x: at.x, y: at.y }) },
+    { label: tr('shell.ws.add.webapp'), onClick: () => H.addWebApp() },
+    '-',
+    { label: tr('shell.ws.activity.new'), disabled: desktopList.get().length >= 9, onClick: () => newActivity() },
+    { label: tr('shell.desktops.overview'), onClick: () => openOverview() },
+    '-',
+    { label: tr('shell.desktop.wallpaper'), onClick: () => wm.open('settings', { args: { section: 'wallpaper' } }) },
+    { label: tr('shell.classic.personalize'), onClick: () => wm.open('settings', { args: { section: 'appearance' } }) },
+  ];
+}
+const NO_RECTS = [];
 
 const DIGITS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9 };     // evdev codes of the digits row
 function stepActivity(dir) {
@@ -226,6 +245,7 @@ function App() {
   const editId = useStore(editing);
   const crown = useStore(crownMenu);
   const desk = useStore(deskMenu);
+  const cards = useStore(cardRects);
   const seen = useRef(0);
   const controlRef = useRef(null);
   const rtl = rtlNow();
@@ -312,6 +332,7 @@ function App() {
     const sp = panelPlan?.plan.spine || { x: panelDisplay.x, y: panelDisplay.y + panelDisplay.h - 60, w: 0, h: 48 };
     return { x: sp.x, y: sp.y + sp.h - 60, w: sp.w, h: 48 };
   };
+  const iconLook = useMemo(() => deskLook(t), [t]);
   const leavingWins = leaving.map((id) => all.find((w) => w.id === id)).filter((w) => w && !mounted.includes(w));
   const tight = new Set(tiles.tight);
   // what the crown's menu opens goes to the display that menu is on (the spine's), not to wherever the last window was
@@ -338,6 +359,13 @@ function App() {
             style={{ position: 'absolute', left: d.x, top: d.y, width: d.w, height: d.h, objectFit: 'cover' }} />
         ))}
         {!ga && displays.map((d) => <MotionWallpaper key={d.id + ':' + d.x} display={d} />)}
+        {/* the icons on the desktop (sdk/deskicons.jsx; off by default here, Settings → Desktop & Dock): in each display's
+            work area, so never under the spine, the top band or the frame header; they flow round the widgets and the
+            empty-activity card. Not on the display the first activity's set-up covers. */}
+        {!ga && plans.map(({ d, plan }) => (onboarding && d === main?.d ? null : (
+          <DesktopIcons key={d.id} display={d} area={plan.work} obstacles={cards[d.id] || NO_RECTS} look={iconLook}
+            menuItems={deskIconItems} onChangeWallpaper={null} />
+        )))}
         {!ga && <DesktopWidgets layer="below" />}
         <WidgetDropTarget />
         {!ga && plans.map(({ d, key, label: dname, plan }) => (
@@ -401,17 +429,7 @@ function App() {
         ) : null}
         {crown && <Menu t={t} x={crown.x} y={crown.y} onClose={() => crownMenu.set(null)} items={crownItems} />}
         {desk && (
-          <Menu t={t} x={desk.x} y={desk.y} onClose={() => deskMenu.set(null)} items={[
-            { label: tr('shell.ws.layout.add'), onClick: () => H.addWindow(displayAt(desk.x, desk.y) || mainDisplay(), desk) },
-            { label: tr('shell.widgets.add'), onClick: () => widgetPicker.set({ display: displayAt(desk.x, desk.y) || mainDisplay(), x: desk.x, y: desk.y }) },
-            { label: tr('shell.ws.add.webapp'), onClick: () => H.addWebApp() },
-            '-',
-            { label: tr('shell.ws.activity.new'), disabled: list.length >= 9, onClick: () => newActivity() },
-            { label: tr('shell.desktops.overview'), onClick: () => openOverview() },
-            '-',
-            { label: tr('shell.desktop.wallpaper'), onClick: () => wm.open('settings', { args: { section: 'wallpaper' } }) },
-            { label: tr('shell.classic.personalize'), onClick: () => wm.open('settings', { args: { section: 'appearance' } }) },
-          ]} />
+          <Menu t={t} x={desk.x} y={desk.y} onClose={() => deskMenu.set(null)} items={wallpaperItems(displayAt(desk.x, desk.y) || mainDisplay(), desk)} />
         )}
         {editId != null && list.includes(editId) ? (
           <Layer name="modal">

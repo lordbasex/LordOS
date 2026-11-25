@@ -41,7 +41,8 @@
 //   Also exported: desktopIconsMenuItems({ display, x, y }), deskDropTarget(x, y) → { dir, display } (the folder under a
 //   point, for wayland.takeDrop), dropOnDesktop(paths, { x, y, move }) (copies or moves files there, making the folder
 //   on the first drop), deskIconDrag (a store: the icons being dragged, { keys, paths, x, y } | null), deskSelection (the
-//   selection, read only: { dk, keys, anchor }), addToDesktop(id) /
+//   selection, read only: { dk, keys, anchor }), deskIconsShown (read only, by display id: { count, more }),
+//   addToDesktop(id) /
 //   removeFromDesktop(ids) (launchers), DeskIconsSettings (the Settings section), desktopFocus / setDesktopFocus
 //   (windows.js: the desktop has the keyboard).
 //
@@ -108,6 +109,20 @@ const setSel = (dk, keys, anchor) => deskSel.set(() => ({ dk, keys: [...keys], a
 
 // The mounted desktops, by display key: what each shows now (for drops across displays and deskDropTarget)
 const mounted = new Map();                             // dk → { grid, layout, items, display, area, obstacles }
+// What each mounted desktop shows, read only, by display id: { [id]: { count, more } } (count: the icons that belong
+// on that display, more: how many didn't fit, 0 when all did). A theme reads it to give room back (Lord Workspaces hides
+// its empty-activity card when the icons fill the grid, decision D10).
+const shownStore = createStore({});
+export const deskIconsShown = { get: () => shownStore.get(), subscribe: (fn) => shownStore.subscribe(fn) };
+function noteShown(id, v) {
+  shownStore.set((s) => {
+    const o = s[id];
+    if (v ? o && o.count === v.count && o.more === v.more : !o) return s;
+    const n = { ...s };
+    if (v) n[id] = v; else delete n[id];
+    return n;
+  });
+}
 
 // A press on a desktop takes the keyboard for it; a press anywhere else (a window, the Dock, a menu bar) gives it back.
 let pressedDesk = false, focusWired = false;
@@ -388,8 +403,10 @@ function DeskIconsOn({ display, area: areaProp, obstacles: obstaclesProp, look: 
   latest.current = { layout, byKey, grid, obstacles, items: mine, display, area, prefs, dk };
   useEffect(() => {
     mounted.set(dk, { grid, layout, items: mine, display, area, obstacles });
+    noteShown(String(display.id), { count: mine.length, more: layout.more ? layout.more.count : 0 });
     return () => { if (mounted.get(dk)?.layout === layout) mounted.delete(dk); };
   }, [dk, grid, layout, mine, display, area, obstacles]);
+  useEffect(() => () => noteShown(String(display.id), null), [display.id]);
 
   const sel = useStore(deskSel);
   const selected = useMemo(() => new Set(sel.dk === dk ? sel.keys : []), [sel, dk]);

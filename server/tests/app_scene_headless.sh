@@ -6,7 +6,8 @@
 # screenshots_menu_scene (Screenshots' Options menu above the bar on its first open, #237) and settings_region_scene
 # (Settings → Region names each region's language, #239), files_renamelayout_scene (Files' rename field keeps the layout)
 # and ws_topbar_scene (Lord Workspaces' top band in any language and size; run it with the workspaces theme), and
-# desk_icons_scene (the desktop's icons, sdk/deskicons.jsx, mounted through a widget type until a theme draws them).
+# desk_icons_scene (the desktop's icons, sdk/deskicons.jsx, mounted through a widget type until a theme draws them) and
+# ws_desk_icons_scene (the icons in Lord Workspaces round its empty-activity card and a widget; run it with workspaces).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
