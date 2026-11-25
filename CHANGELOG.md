@@ -40,6 +40,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   on with disks in Lord Flow, on with Home and Trash in Lord Classic, off in Lord Workspaces and Lord Celeste. Every
   string is in all 35 languages. A headless scene (`server/tests/desk_icons_scene`) mounts the component and checks
   drawing, selection, typing, F2 rename on disk, New Folder, Delete, the rubber band, the tile and the focus hand-back.
+- **Desktop icons: drag and drop (in development, not shown by any theme yet)** (`docs/drafts/DESKTOP-ICONS.md`
+  §3.7, GitHub #188). `<DesktopIcons />` now handles every drag itself, through one pure rule
+  (`deskiconsmodel.js` `deskDropAction`, with `dropTargetOf`, `dropIntoOf`, `crossMoves`, `movedAcross` and
+  `linuxDropDir`; 55 new checks in `desk_icons_model_test.mjs`). Icons dragged onto a folder icon, Home or a disk move
+  in (⌥ copies; a disk or network place copies); onto the Trash place or any `dropTrash` node (the Dock's or the
+  taskbar's Trash) they go to the Trash, launchers only off the desktop; onto a cell, arranged by hand, they stay there,
+  on another display too; onto any `dropPath` node (Files' views, tabs and sidebar) they move there (⌥ copies), as
+  Files' own drags do; onto a LordOS app that takes files (`onFilesDrop`) it gets their paths, and `onFilesOver` while
+  the drag is over it; only apps dropped where files go are refused with a note. A drag of files is offered to Linux
+  windows from its start (`wayland.dragFiles`) and ended at the release; the ghost shows a + over a window that takes
+  them. The node under the pointer decides, so a window above the desktop is never mistaken for it. A Linux app's
+  files released over the desktop (a Thunderbird message, a Chromium download) are claimed at that release with
+  `wayland.takeDrop` and copied, never moved, into the folder icon under the pointer or the Desktop folder (made on the
+  first drop); `lord.fs.copy` takes a source outside the home only when it is a regular file
+  (`fsops_resolve_copy_source`), so a link from there is refused. Over the Trash place, or a window, the desktop
+  doesn't claim it. The Trash place carries `dropTrash`, so Files' drags onto it trash. Nothing new in C, no new API.
+  A headless scene (`server/tests/desk_dnd_scene`, 26 checks) drives each flow, with the compositor's side stood in for
+  and lord-server's real copy: a message kept outside the home is saved on the desktop as `.eml` (#188).
 - **Monitor → GPU: "Couldn't read NVIDIA data" and a report to send us** (`docs/MONITOR.md`, "NVIDIA"), so NVIDIA
   users can test the sandboxed `lord-nvgpu` in 0.8.9.6.1-beta and tell us what failed. The helper now answers even when
   it can't read the cards, with a fixed code and one number in its header (wire `"NVG2"`), never a string from NVML or
