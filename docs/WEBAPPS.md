@@ -750,13 +750,21 @@ A messaging web app checked on 2026-11-26 (its bundle as cached by lord-web) use
 `Notification.maxActions` is at least 1, which WebKit 2.54 doesn't implement, so its message notifications are page
 notifications; its app log since 2026-11-11 has none of the criticals the service-worker path writes.
 
-Follow-up, not built: a WebKit patch for the backport (`+4.2` or later, `tools/pkg/wpewebkit-chroot.sh`): when a
-pageless notification arrives, `WebKitNotificationProvider` looks for a view of the same network session whose page
-has the notification's origin and emits that view's `show-notification`, keeping the D-Bus path when there is none.
-lord-web's own path would then apply unchanged (`notify:` line, sound rule, tag replace, the window brought forward on
-click), and `webkit_notification_clicked` and `webkit_notification_close` would reach the service worker as
-`notificationclick` and `notificationclose` through the service-worker notification manager, as they do now from
-D-Bus. A page-side shim was set aside: it can't fire `notificationclick` and doesn't see what the worker shows itself.
+With LordOS's WebKit `2.54.3-1~lordos13+4.2` (in development, `lordos-sw-notifications.patch`,
+[WPEWEBKIT.md](WPEWEBKIT.md), "Service-worker notifications") this path is only the fallback. A pageless notification
+goes to the `show-notification` signal of a view of the same network session whose page has the worker's origin, so
+lord-web's own path applies unchanged (its sanitizing, the `notify:` line, the sound rule, tag replace, the window
+brought forward on click), and `webkit_notification_clicked` and `webkit_notification_close` reach the service worker
+as `notificationclick` and `notificationclose` through the service-worker notification manager, as they did from
+D-Bus. lord-web's view stays while its window is hidden in the background, so that covers an app running behind its
+tray icon; only a notification with no view of its origin left (the view on a sign-in page of another site) still
+goes over D-Bus as above. The same patch implements `focusFromServiceWorker`: a worker's `clients.focus()` (WebKit
+allows it only while the worker handles a user gesture, a click on its notification) emits the view's
+`lordos-focus-from-service-worker`, on which lord-web brings its window forward (`web_show`, webengine.c, connected
+only when the signal exists). `clients.openWindow()` is still not implemented (GLib's WebKit has no
+`WebsiteDataStoreClient`); a click already brings the app's one window forward. Checked in the WebKit build's test
+chroot by `tests/webcalls_check.py --swnotify`. A page-side shim was set aside: it can't fire `notificationclick` and
+doesn't see what the worker shows itself.
 
 ## Calls (in development; approved by the maintainer on 2026-11-25)
 

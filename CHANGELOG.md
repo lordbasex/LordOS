@@ -57,7 +57,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   app's: a service worker's notification (`registration.showNotification`) goes from WebKit straight to
   `org.freedesktop.Notifications`, not through the view, and carried `[Invalid UTF-8]` as its app name with a GLib
   critical each time. That path, what it lacks (LordOS's sound rule, the window brought forward on click) and the
-  WebKit patch that would route it through lord-web (a follow-up, not built) are in docs/WEBAPPS.md, "Permissions";
+  WebKit patch that routes it through lord-web (`+4.2`, in development, docs/WPEWEBKIT.md) are in docs/WEBAPPS.md,
+  "Permissions";
   the messaging app's message notifications don't use it in WebKit 2.54 (no `Notification.maxActions`). Tests:
   `webapp-test` (the line's shape, the hash keyed per run, no tag text).
 - **Web apps played no sound of their own without a click first:** a messaging web app's incoming-call ringtone and
