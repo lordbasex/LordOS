@@ -1574,6 +1574,13 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
 
 ## After the final ISO
 
+- [ ] **Lumo, the assistant of the whole system: the plan is [LUMO.md](LUMO.md)** (asked for by the maintainer on
+  2026-11-26; unifies his 2026-10-22 draft with what is built). Chat (a hotkey and the Lumo panel), talk (hold to talk,
+  a realtime cascade with barge-in, a wake word later) and show (pictures, the screen); typed tools per app with the
+  levels read only / with your permission / administrator, Hands as the fallback. Stages: 0 done (Brain, Sentinela,
+  Writing, `lumo`, Voice, Eyes; Hands being finished), 1 Ear, 2 conversation and panel, 3 core-app tools and
+  `lumo-agent-bench`, 4 system areas and admin flows, 5 vision, 6 multi-step and wake word, 7 Raspberry Pi. It
+  supersedes the two items below, kept for their history (`lord-ai` became `lord-llm`).
 - [ ] **AI assistants through MCP, with permissions** (study first, then build). Let an AI
   assistant, local or remote, use LordOS through the Model Context Protocol only as far as the
   user allows, following the same rules as the rest of the distribution. Today there is no
