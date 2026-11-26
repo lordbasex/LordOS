@@ -31,6 +31,7 @@ import { cloudState } from './cloud.js';
 import { windows, wm, workAreaOf, onActiveDesktop } from './windows.js';
 import { overParent } from './dialogmodel.js';
 import { CloudGlyph } from './cloudui.jsx';
+import { inMachinesLibrary } from './handsvm.js';
 
 const ROW_H = 24;
 const GRID_PAD = 8;     // the tiles' sizes come from the size control (thumbMetrics)
@@ -98,6 +99,7 @@ export function FilePicker({ onPick, onClose, filter = null, title = '', multipl
     return { dir: statOf(dir)?.dir && (cloud || !cloudRoot(dir, home)) ? dir : home, back: [], fwd: [] };
   });
   const { dir } = nav;
+  const inLib = useMemo(() => inMachinesLibrary(dir), [dir]);
   const [cursor, setCursor] = useState(null);        // the row selected, a path
   const [chosen, setChosen] = useState([]);          // multiple: files, also from other folders
   const anchor = useRef(null);
@@ -252,7 +254,8 @@ export function FilePicker({ onPick, onClose, filter = null, title = '', multipl
   const rtl = direction() === 'rtl';
   const onSort = (k) => setSort((s) => ({ by: k, desc: s.by === k && !s.desc }));
   return (
-    <View ref={root} onMouseDown={(e) => { e.stopPropagation?.(); hold(); }} style={{ position: 'absolute', left: 30, top: 40, right: 30, bottom: 30, flexDirection: 'row', borderRadius: 12, overflow: 'hidden',
+    // handsDeny inside the machines' library: an AI agent never browses it (docs/HANDS.md, "A virtual machine")
+    <View ref={root} onMouseDown={(e) => { e.stopPropagation?.(); hold(); }} handsDeny={inLib || undefined} style={{ position: 'absolute', left: 30, top: 40, right: 30, bottom: 30, flexDirection: 'row', borderRadius: 12, overflow: 'hidden',
       backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' }}>
       {!narrow && (
         <View style={{ width: SIDE_W, backgroundColor: th.sidebarBg }}>

@@ -9,6 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
+  inMachinesLibrary,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderGlyph, TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon } from './glyphs.jsx';
@@ -341,6 +342,9 @@ export default function Files() {
   // Cloud (docs/CLOUD.md): the statuses of what is shown, the account of this folder
   const cf = useCloudFiles(useMemo(() => flat.map((e) => e.path), [flat]));
   const curDir = baseLoc.type === 'dir' ? baseLoc.path : null;
+  // the machines' library (links followed) is never an AI agent's to browse: Files isn't a way around a machine's Hands
+  // switch (docs/HANDS.md, "A virtual machine")
+  const inLib = useMemo(() => inMachinesLibrary(curDir), [curDir]);
   const curAcc = curDir ? cf.accountOf(curDir) : null;
   // outside the home folder and the user's disks a folder is only browsed (lord.fs reads there but
   // doesn't write): the actions that change it are left out
@@ -1262,7 +1266,7 @@ export default function Files() {
   }, skinActions.current.stable) : null;
 
   return (
-    <View ref={root} style={{ flex: 1, flexDirection: 'row' }}>
+    <View ref={root} handsDeny={inLib || undefined} style={{ flex: 1, flexDirection: 'row' }}>
       {/* sidebar (source list) */}
       {sb.narrow ? null : <View style={{ width: sideW, backgroundColor: t.sidebarBg }}>
         <Hairline edge="end" />

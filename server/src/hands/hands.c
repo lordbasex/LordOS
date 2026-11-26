@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <limits.h>
 
 /* ---- closed words ---- */
 
@@ -141,6 +142,15 @@ int hands_path_ok(const char *s) {
         if (!strncmp(p, "/../", 4) || !strcmp(p, "/..") || !strncmp(p, "/./", 3) || !strcmp(p, "/.") || !strncmp(p, "//", 2)) return 0;
     }
     return 1;
+}
+
+int hands_in_machines(const char *path) {
+    const char *home = getenv("HOME");
+    char h[PATH_MAX], lib[PATH_MAX], real[PATH_MAX];
+    if (!path || !home || home[0] != '/' || snprintf(h, sizeof h, "%s/Machines", home) >= (int)sizeof h) return 0;
+    if (!realpath(h, lib) || !realpath(path, real)) return 0;   /* no library, or no such path: nothing of it */
+    size_t n = strlen(lib);
+    return !strncmp(real, lib, n) && (real[n] == 0 || real[n] == '/');
 }
 
 int hands_filter(const char *s) {
@@ -1039,9 +1049,14 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
     S.last_agent = now();
     S.agent_seq = ++S.seq;
         break;
-    case HANDS_C_OPENPATH:
+    case HANDS_C_OPENPATH: {
+        /* the path the shell opens is the resolved one (links followed): the home and the machines' library are checked on
+         * it, here and in the shell; the machines' library is never the agent's (docs/HANDS.md, "A virtual machine") */
+        char real[PATH_MAX];
+        if (!realpath(r->text, real)) { rc = HANDS_E_NOTFOUND; break; }
+        if (hands_in_machines(real)) { *why = HANDS_WHY_OUTSIDE; rc = HANDS_E_REFUSED; break; }
         jb_s(&a, "{\"path\":");
-        jb_q(&a, r->text);
+        jb_q(&a, real);
         jb_s(&a, ",");
         allow_json(&a);
         jb_s(&a, "}");
@@ -1051,6 +1066,7 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
     S.last_agent = now();
     S.agent_seq = ++S.seq;
         break;
+    }
     case HANDS_C_CLOSE:
         jb_s(&a, "{\"window\":");
         jb_q(&a, r->window);

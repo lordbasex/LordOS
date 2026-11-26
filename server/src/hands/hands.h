@@ -120,6 +120,9 @@ int  hands_ref_ok(const char *s);           /* "" or "ref_" and 1 to 9 digits */
 int  hands_id_ok(const char *s);            /* a window or app id: [A-Za-z0-9._:#@+-], 1..HANDS_ID_MAX */
 int  hands_name_ok(const char *s);          /* an app's id or shown name: hands_text_ok, 1..HANDS_ID_MAX, one line */
 int  hands_path_ok(const char *s);          /* absolute, one line, no "/../" or "/./" parts, < HANDS_PATH_MAX */
+/* 1 when path, resolved (links followed), is the person's machines library ($HOME/Machines, resolved) or inside it:
+ * never an agent's to open or browse (docs/HANDS.md, "A virtual machine"); 0 otherwise or when either can't be resolved */
+int  hands_in_machines(const char *path);
 int  hands_filter(const char *s);           /* "all" 0, "interactive" 1, "" 0; -1 otherwise */
 /* A target for Screenshot: "display", "display:<id>", "window:<id>", "region"; *id gets the number or window id */
 enum { HANDS_SHOT_NONE = 0, HANDS_SHOT_DISPLAY, HANDS_SHOT_WINDOW, HANDS_SHOT_REGION };

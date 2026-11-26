@@ -1546,6 +1546,21 @@ static JSValue f_budget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
  *            shares: [{ tag, path, writable }], bootOrder: "auto"|"network,disk"…, bootMenu, pointer: "lordos"|"guest", captureFullscreen, perfProfile,
  *            cpuPin: "off"|"auto", automation, hands, kernelBoot, kernel, initrd: path|"none", cmdline }) → job id: lord-vm --set on a
  * machine that is off (Configure). shares replaces the list ([] empties it); lord-vm decides which folders may be shared */
+/* a set() an AI agent's input led to (hands_agent_owns_input: since the person's last real click or key) that names one of
+ * the person's consents: Hands, Automation, and every channel between the guest and this computer */
+static int agent_set_refused(JSContext *c, JSValueConst o) {
+    static const char *const PERSON[] = { "hands", "automation", "agent", "clipboard", "clipboardAsk", "shares", "transfer", "network", "bridge",
+                                           "ports", "guestFiles", "guestLinks", "guestNotify", "usb", "usbAuto", NULL };
+    if (!hands_agent_owns_input()) return 0;
+    for (int i = 0; PERSON[i]; i++) {
+        JSValue v = JS_GetPropertyStr(c, o, PERSON[i]);
+        int there = !JS_IsUndefined(v);
+        JS_FreeValue(c, v);
+        if (there) return 1;
+    }
+    return 0;
+}
+
 static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     char dir[PATH_MAX];
@@ -1553,6 +1568,9 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     char ua[VM_USB_AUTO][VM_USB_RULE_MAX + 1];
     char *args[102 + 2 * VM_SHARES + 2 * VM_PORTS + 2 * VM_USB_AUTO], hds[4] = "", shv[VM_SHARES][VM_TAG_MAX + VM_PATH_MAX + 8], pv[VM_PORTS][48], br[VM_IFNAME_MAX + 1] = "", sv[16], sm[16], sd[16], name[VM_NAME_MAX + 8] = "", net[16] = "", iso[PATH_MAX] = "";
     int n = 0, ok = 1;
+    /* the person's own consents (docs/HANDS.md, "A virtual machine"): what reaches between the guest and this computer
+     * is never changed by an AI agent's input, whatever surface missed its handsDeny */
+    if (agent_set_refused(c, argv[1])) return JS_NewInt32(c, 0);
     args[n++] = "lord-vm"; args[n++] = "--set"; args[n++] = dir;
     JSValue v = JS_GetPropertyStr(c, argv[1], "name");
     if (JS_IsString(v)) {
@@ -1719,15 +1737,12 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     v = JS_GetPropertyStr(c, argv[1], "automation");
     if (JS_IsBool(v)) { args[n++] = "--automation"; args[n++] = JS_ToBool(c, v) ? "on" : "off"; }
     else if (!JS_IsUndefined(v)) ok = 0;
-    /* the person's own consents (docs/HANDS.md): never changed by an AI agent's input, whatever surface missed its handsDeny */
-    if (!JS_IsUndefined(v) && hands_agent_owns_input()) ok = 0;
     JS_FreeValue(c, v);
     /* Hands may use this machine (schema 24, docs/HANDS.md "A virtual machine"); lord-vm refuses it for a group's member and
      * anonymity */
     v = JS_GetPropertyStr(c, argv[1], "hands");
     if (JS_IsBool(v)) { args[n++] = "--hands"; args[n++] = JS_ToBool(c, v) ? "on" : "off"; }
     else if (!JS_IsUndefined(v)) ok = 0;
-    if (!JS_IsUndefined(v) && hands_agent_owns_input()) ok = 0;
     JS_FreeValue(c, v);
     /* Vulkan through venus (6.10): with 3D only; lord-vm turns it off with 2D */
     v = JS_GetPropertyStr(c, argv[1], "vulkan");
@@ -4340,6 +4355,7 @@ static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 static JSValue f_send_file(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     Sess *s = argc >= 2 ? get(c, argv[0]) : NULL;
+    if (hands_injecting()) return JS_NewInt32(c, 0);   /* a file goes into a machine only by the person's own doing (docs/HANDS.md) */
     const char *p = s ? JS_ToCString(c, argv[1]) : NULL;
     int slot = -1, fd = -1, want_open = 0, mode = 0;
     int32_t pw = 0, pc = 0, pd = 0;
@@ -4596,6 +4612,7 @@ static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst
     (void)t;
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     int bus = argc >= 3 ? ival(c, argv[1]) : 0, dev = argc >= 3 ? ival(c, argv[2]) : 0;
+    if (hands_injecting()) return JS_NewString(c, "hands.refused");   /* a device goes into a machine only by the person's doing */
     if (!s) return JS_NewString(c, "vm.usbBusy");
     if (bus < 1 || bus > VMUSB_BUS_MAX || dev < 1 || dev > VMUSB_DEV_MAX) return JS_NewString(c, "vm.usbGone");
     const char *why = usb_attach(s, bus, dev, 1);
@@ -4616,7 +4633,7 @@ static JSValue f_usb_detach(JSContext *c, JSValueConst t, int argc, JSValueConst
 static JSValue f_usb_auto(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
-    if (!s || s->vm < 0 || !JS_IsString(argv[1])) return JS_FALSE;
+    if (!s || s->vm < 0 || !JS_IsString(argv[1]) || hands_agent_owns_input()) return JS_FALSE;   /* a rule is the person's (docs/HANDS.md) */
     const char *r = JS_ToCString(c, argv[1]);
     int ok = r && vm_usb_rule_valid(r);
     if (ok) {
@@ -4871,6 +4888,7 @@ static JSValue f_sound(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (JS_IsBool(v)) so = JS_ToBool(c, v); else if (!JS_IsUndefined(v)) ok = 0;
     JS_FreeValue(c, v);
     v = JS_GetPropertyStr(c, argv[1], "microphone");
+    if (JS_IsBool(v) && JS_ToBool(c, v) && hands_agent_owns_input()) { JS_FreeValue(c, v); return JS_NULL; }   /* the person's own (docs/HANDS.md) */
     if (JS_IsBool(v)) mi = JS_ToBool(c, v); else if (!JS_IsUndefined(v)) ok = 0;
     JS_FreeValue(c, v);
     v = JS_GetPropertyStr(c, argv[1], "volume");
@@ -5007,6 +5025,15 @@ static JSValue f_snapshot(JSContext *c, JSValueConst t, int argc, JSValueConst *
     return JS_NewBool(c, !vm_thumb_save_async(s->dir, m->px, m->w, m->h, VM_THUMB_W));
 }
 
+/* lord.vm.inLibrary(path) → the path, links followed, is the machines' library or inside it (hands.c hands_in_machines):
+ * Files keeps it out of an AI agent's reach (docs/HANDS.md, "A virtual machine") */
+static JSValue f_in_library(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *p = argc >= 1 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int in = p && hands_in_machines(p);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewBool(c, in);
+}
 /* lord.vm.handsAllowed(dir) → may Hands' AI agents use this machine (docs/HANDS.md, "A virtual machine")? machine.json read
  * now: its "hands" (schema 24), never a group's member or an anonymity machine (vm_hands_allowed); false when unreadable */
 static JSValue f_hands_allowed(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -5479,6 +5506,7 @@ static JSValue f_clip_gate(JSContext *c, JSValueConst t, int argc, JSValueConst 
     Sess *s = argc >= 2 ? get(c, argv[0]) : NULL;
     if (!s) return JS_FALSE;
     int on = JS_ToBool(c, argv[1]);
+    if (on && hands_injecting()) return JS_FALSE;      /* an AI agent's click never opens the clipboard's way (docs/HANDS.md) */
     if (s->gate_on && !on) s->gate_until = mono_ms() + CLIP_GRACE_MS;
     if (on) s->gate_until = 0;
     s->gate_on = on;
@@ -5493,6 +5521,7 @@ static JSValue f_clip_answer(JSContext *c, JSValueConst t, int argc, JSValueCons
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     uint32_t gen = 0;
     if (!s || JS_ToUint32(c, &gen, argv[1]) || !gen) return JS_FALSE;
+    if (hands_agent_owns_input()) return JS_FALSE;      /* the clipboard's question is the person's own to answer (docs/HANDS.md) */
     int yes = JS_ToBool(c, argv[2]), any = 0;
     for (int f = AGF_TEXT; f <= AGF_PNG; f++) {
         if (s->ask_gen[f] != gen) continue;
@@ -5623,6 +5652,7 @@ static JSValue f_guest_link_answer(JSContext *c, JSValueConst t, int argc, JSVal
     int32_t seq = 0;
     if (argc > 1) JS_ToInt32(c, &seq, argv[1]);
     int open = argc > 2 && JS_ToBool(c, argv[2]);
+    if (open && hands_agent_owns_input()) return JS_FALSE;   /* a link from the guest opens only on the person's own Open */
     if (!s || !s->link[0] || (uint32_t)seq != s->link_seq) return JS_FALSE;
     if (open && (!s->link_seen || mono_ms() - s->link_seen < LINK_MIN_MS)) return JS_FALSE;     /* too soon: the bar stays */
     char url[AG_LINK_MAX + 1];
@@ -6572,7 +6602,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("stop", 2, f_stop), JS_CFUNC_DEF("key", 3, f_key), JS_CFUNC_DEF("motion", 3, f_motion), JS_CFUNC_DEF("button", 3, f_button),
     JS_CFUNC_DEF("wheel", 3, f_wheel), JS_CFUNC_DEF("release", 1, f_release), JS_CFUNC_DEF("capture", 3, f_capture), JS_CFUNC_DEF("resize", 3, f_resize), JS_CFUNC_DEF("rate", 2, f_rate), JS_CFUNC_DEF("shown", 2, f_shown),
     JS_CFUNC_DEF("close", 1, f_close), JS_CFUNC_DEF("allDisplays", 2, f_all_displays), JS_CFUNC_DEF("log", 3, f_log), JS_CFUNC_DEF("eject", 1, f_eject),
-    JS_CFUNC_DEF("set", 2, f_set), JS_CFUNC_DEF("stats", 1, f_stats), JS_CFUNC_DEF("snapshot", 1, f_snapshot), JS_CFUNC_DEF("protect", 1, f_protect), JS_CFUNC_DEF("handsAllowed", 1, f_hands_allowed),
+    JS_CFUNC_DEF("set", 2, f_set), JS_CFUNC_DEF("stats", 1, f_stats), JS_CFUNC_DEF("snapshot", 1, f_snapshot), JS_CFUNC_DEF("protect", 1, f_protect), JS_CFUNC_DEF("handsAllowed", 1, f_hands_allowed), JS_CFUNC_DEF("inLibrary", 1, f_in_library),
     JS_CFUNC_DEF("isoInfo", 1, f_isoinfo), JS_CFUNC_DEF("hash", 1, f_hash), JS_CFUNC_DEF("netCable", 2, f_net_cable), JS_CFUNC_DEF("sigCheck", 3, f_sig_check), JS_CFUNC_DEF("screenshot", 1, f_screenshot), JS_CFUNC_DEF("cdrom", 2, f_cdrom),
     JS_CFUNC_DEF("usbDevices", 0, f_usb_devices), JS_CFUNC_DEF("usbAttach", 3, f_usb_attach), JS_CFUNC_DEF("usbDetach", 3, f_usb_detach), JS_CFUNC_DEF("usbAuto", 3, f_usb_auto),
     JS_CFUNC_DEF("snaps", 1, f_snaps), JS_CFUNC_DEF("snapNote", 3, f_snap_note), JS_CFUNC_DEF("snapTake", 3, f_snap_take), JS_CFUNC_DEF("snapRevert", 2, f_snap_revert),

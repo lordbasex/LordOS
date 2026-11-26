@@ -189,7 +189,10 @@ passwords and files. Hands may use it only when the person said so for that mach
   `motion`, `button`, `wheel` and `cmd` drop it and a Screenshot, Recording or snapshot picture of the guest is refused
   for a machine Hands may not use (machine.json read again at most once a second, fail closed); an agent's screenshot
   paints the machine's picture as the protected fill (`handsmark.c`'s media hook). The card's picture in the library and
-  the Snapshots window's pictures are `handsDeny` too, and `open_path` never opens `~/Machines`.
+  the Snapshots window's pictures are `handsDeny` too. The machines' library is never a way around the switch:
+  `open_path` resolves the path first (links followed; `..`, `.` and `//` were already refused by the bus) and refuses
+  `~/Machines` and anything in it, in C (`hands_in_machines`) and in the shell; Files and the file picker are `handsDeny`
+  while they show a folder of it (`lord.vm.inLibrary`, links followed).
 - **On**: the agent may take screenshots of the machine's windows and send pointer, wheel and keys into the guest through
   LordOS's own input path (the same as the person's: lord-vmdisplay's keyboard and pointer). There is **no UI tree inside
   the guest**, only pixels: `read_window` shows the machine's toolbar and its screen as one `clickable "Screen of Ubuntu"`
@@ -200,6 +203,13 @@ passwords and files. Hands may use it only when the person said so for that mach
 - **Guest passwords**: LordOS can't see the guest system's own password fields (they are pixels of another system), so
   the password exclusions above can't apply inside a machine. The agent must ask the person to type a guest's passwords;
   windows_context's description says so to every MCP client. Turn the switch on only for a machine where that is fine.
+- **The machine's consents stay the person's, on or off**: the clipboard's question ("Ask before each paste") and a
+  link from the guest are `handsDeny` always, and lord-server refuses natively whatever the switch says: opening the
+  clipboard's way on an agent's click (`clipboardGate`), answering its question (`clipboardAnswer`), opening a guest's
+  link, sending a file into the machine (`sendFile`), connecting a USB device (`usbAttach`) or changing its rules
+  (`usbAuto`), turning the microphone on, and any `lord.vm.set` of a channel (Hands, Automation, the agent, clipboard,
+  shared folders, transfer folder, network and ports, files, links and notifications from the guest, USB) after an
+  agent's input.
 - **Machines' own person-only answers stay `handsDeny`**, on or off: deleting a machine or a snapshot and going back to
   one (destructive confirmations), encryption and the recovery key, Automation's question, and this switch.
 - **Not covered**: a picture is a file like any other once it is one. A screenshot of the guest the person saved, or a

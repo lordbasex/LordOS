@@ -192,6 +192,14 @@ eq('log lines that hold the pattern', filterLog('a error 1\nb ok\nc ERROR 2', 'e
   yes('vm: the banner names the machine', /\{client\}/.test(sh['banner.usingVm']) && /\{machine\}/.test(sh['banner.usingVm']));
 }
 
+// the machine's consent bars are the person's own whatever its Hands switch says (docs/HANDS.md, "A virtual machine")
+{
+  const src = (f) => readFileSync(fileURLToPath(new URL(`../../${f}`, import.meta.url)), 'utf8');
+  yes('vm: the clipboard question is handsDeny', /<View handsDeny style=\{\{ position: 'absolute', top,/.test(src('apps/machines/clipask.jsx')));
+  yes('vm: the guest link bar is handsDeny', /<View handsDeny style=\{\{ position: 'absolute', top: BAR \+ 12/.test(src('apps/machines/vmwindow.jsx')));
+  yes('vm: Files and the file picker hide the library', /handsDeny=\{inLib/.test(src('apps/files/index.jsx')) && /handsDeny=\{inLib/.test(src('sdk/filepicker.jsx')));
+}
+
 // the prompt and the settings claim no identity: the name and the program are reported, never verified
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const cat = JSON.parse(readFileSync(`${root}assets/locales/en/hands.json`, 'utf8'));

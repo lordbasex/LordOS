@@ -22,6 +22,13 @@ export const handsVmOf = (winId) => (typeof winId === 'string' && vms.has(winId)
 // a machine's window Hands may not use: no agent key while it is in front
 export const handsVmDenied = (winId) => { const v = handsVmOf(winId); return !!v && !v.allowed; };
 
+// the machines' library ($HOME/Machines, links followed; lord.vm.inLibrary): Files and the file picker keep it out of an
+// AI agent's reach (handsDeny), so it is never a way around a machine's switch
+export function inMachinesLibrary(path) {
+  if (typeof path !== 'string' || !path) return false;
+  try { return typeof lord !== 'undefined' && !!lord.vm && typeof lord.vm.inLibrary === 'function' && lord.vm.inLibrary(path) === true; } catch (e) { return false; }
+}
+
 // the machine the agent's last input action went to (its name), or null: the banner names it
 export const handsVmTarget = createStore(null);
 let touched = null;

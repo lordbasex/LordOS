@@ -65,7 +65,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     and `hands: false`. lord-server also refuses natively while the input being handled is an agent's: `lord.vm.key`,
     `motion`, `button`, `wheel` and `cmd` drop it, a screenshot, recording or snapshot picture of the guest is refused,
     and an agent's screenshot paints the machine's picture as the protected fill (`handsmark.c`'s media hook).
-    `open_path` never opens `~/Machines`.
+    The machines' library is never a way around it: `open_path` resolves links first and refuses `~/Machines` in C and in
+    the shell, and Files and the file picker are out of an agent's reach while they show a folder of it.
+  - **The machine's consents are the person's whatever the switch says**: the clipboard's question and a guest's link
+    are always `handsDeny`, and lord-server refuses an agent's input natively for the clipboard's gate and answer, a
+    guest link's Open, sending a file in, USB devices and their rules, the microphone, and every channel `lord.vm.set`
+    changes (security review of feat/hands-vm).
   - **On**: screenshots of the machine's windows and pointer and keys into the guest through LordOS's own input path;
     pixels only (`read_window` shows its screen as one `clickable "Screen of Ubuntu"`); an agent's click never
     captures the mouse. The banner names the machine while the agent's last input went to it ("Claude Code is using the

@@ -1633,7 +1633,8 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
         </View>
       ) : null}
       {linkSeq && st?.guestLink?.url ? (
-        <View style={{ position: 'absolute', top: BAR + 12, left: 0, right: 0, alignItems: 'center' }}>
+        // handsDeny: opening a link the guest sent is the person's own answer (docs/HANDS.md), Hands' switch or not
+        <View handsDeny style={{ position: 'absolute', top: BAR + 12, left: 0, right: 0, alignItems: 'center' }}>
           <View style={{ maxWidth: 560, marginHorizontal: 16, padding: 12, gap: 8, borderRadius: 12, backgroundColor: p.dark ? '#2c2c33' : '#fbfbfd', border: `1px solid ${p.line}`, boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }}>
             <Text style={{ fontSize: 13, fontWeight: 700, color: p.text, textAlign: 'start' }}>{tr('machines.link.ask', { name: name || '' })}</Text>
             <Text style={{ fontSize: 12, fontFamily: 'monospace', color: p.text, direction: 'ltr', textAlign: 'left', maxHeight: 54, overflow: 'hidden', wordBreak: 'break-all' }}>{st.guestLink.url}</Text>

@@ -127,6 +127,36 @@ def flows():
         H.check(is_fill(p), f'off: black in a screenshot ({tuple(p)})')
         o = a.text('open_path', path=os.path.join(home, 'Machines', 'Ubuntu.lordvm', 'machine.json'))
         H.check(o.startswith('ERROR'), f'open_path never opens the machines\' library ({o[:60]})')
+        os.symlink(os.path.join(home, 'Machines', 'Ubuntu.lordvm'), os.path.join(home, 'Documents', 'vm-link'))
+        for what, p in (('through a link', os.path.join(home, 'Documents', 'vm-link', 'machine.json')),
+                        ('the link itself', os.path.join(home, 'Documents', 'vm-link')),
+                        ('spelled with ..', os.path.join(home, 'Documents', '..', 'Machines', 'Ubuntu.lordvm')),
+                        ('spelled with //', home + '//Machines/Ubuntu.lordvm')):
+            o = a.text('open_path', path=p)
+            H.check(o.startswith('ERROR'), f'open_path refuses the library {what} ({o[:50]})')
+        # Files isn't a way around it: its window shows nothing of the library to the agent
+        o = a.text('open_path', path=os.path.join(home, 'Documents'))
+        H.check(not o.startswith('ERROR'), f'open_path elsewhere in the home folder still works ({o[:50]})')
+        time.sleep(1.5)
+        fw = next((x for x in json.loads(a.text('windows_context'))['windows'] if x['app'] == 'files'), None)
+        t = a.text('read_window', window_id=fw['id'], filter='interactive') if fw else ''
+        r = H.ref(t, r'clickable "⌂ Home"')
+        if r:
+            a.text('computer', action='left_click', ref=r)
+            time.sleep(1.2)
+        t = a.text('find', window_id=fw['id'], query='Machines') if fw else ''
+        r = H.ref(t, r'"Machines')
+        H.check(r is not None, 'Files lists the library folder in the home folder')
+        if r:
+            a.text('computer', action='double_click', ref=r)
+            time.sleep(1.5)
+            t = a.text('read_window', window_id=fw['id'])
+            body = t.split('\nclickable')[0]                      # the window, before the menu bar's lines
+            H.check('Ubuntu.lordvm' not in t and 'Search' not in body and len(body.splitlines()) <= 6, f'Files inside the library: nothing of it in the tree ({len(body.splitlines())} lines)')
+            c = a.text('computer', action='left_click', coordinate=[fw['x'] + fw['w'] // 2, fw['y'] + fw['h'] // 2])
+            H.check('Refused' in c, f'Files inside the library: a click refused ({c[:60]})')
+            a.text('close_window', window_id=fw['id'])
+            time.sleep(0.5)
 
         before = banner_white(a)
         write_machine(home, schema=24, hands=True)              # what Configure → Security's switch writes

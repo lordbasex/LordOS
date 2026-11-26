@@ -44,7 +44,9 @@ export function ClipAskBar({ ask, onAnswer, top = 12 }) {
   const line = pv.kind === 'image' ? tr('machines.clip.picture', { w: pv.w, h: pv.h }) : pv.text;
   const yes = tr(out ? 'machines.clip.bring' : 'machines.clip.paste'), no = tr(out ? 'machines.clip.ignore' : 'machines.clip.dontPaste');
   return (
-    <View style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center' }}>
+    // handsDeny: the clipboard's question is the person's own to answer, whatever the machine's Hands switch says
+    // (docs/HANDS.md, "A virtual machine"); lord.vm.clipboardAnswer refuses an agent's answer natively too
+    <View handsDeny style={{ position: 'absolute', top, left: 0, right: 0, alignItems: 'center' }}>
       <View style={{ maxWidth: 620, minWidth: 320, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10,
         borderRadius: 12, backgroundColor: 'rgba(28,28,33,0.96)', border: '1px solid rgba(255,255,255,0.12)' }}>
         <View style={{ flex: 1, gap: 2 }}>

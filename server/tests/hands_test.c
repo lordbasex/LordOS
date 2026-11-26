@@ -592,6 +592,44 @@ static void marks(void) {
 
 /* lordos-mcp's pure parts: the tools, the errors' sentences, a screenshot's points, base64, the GIF */
 /* F1, F5 and the rest: the security-state natives an agent's input never sets off */
+/* the machines' library is never an agent's to open (docs/HANDS.md, "A virtual machine"): links followed, any spelling */
+static void in_machines(void) {
+    char tmpl[] = "/tmp/hands-lib-XXXXXX", p[PATH_MAX + 64], q[PATH_MAX + 64];
+    char *d = mkdtemp(tmpl);
+    CHECK(d != NULL, "a temporary home");
+    if (!d) return;
+    const char *old = getenv("HOME");
+    char *saved = old ? strdup(old) : NULL;
+    setenv("HOME", d, 1);
+    snprintf(p, sizeof p, "%s/Documents", d); mkdir(p, 0700);
+    CHECK(!hands_in_machines(p), "no library yet: nothing is in it");
+    snprintf(p, sizeof p, "%s/Machines", d); mkdir(p, 0700);
+    snprintf(p, sizeof p, "%s/Machines/Ubuntu.lordvm", d); mkdir(p, 0700);
+    snprintf(p, sizeof p, "%s/Machines/Ubuntu.lordvm/thumb.png", d); close(open(p, O_CREAT | O_WRONLY | O_CLOEXEC, 0600));
+    CHECK(hands_in_machines(p), "a file of a machine's folder");
+    snprintf(p, sizeof p, "%s/Machines", d);
+    CHECK(hands_in_machines(p), "the library itself");
+    snprintf(p, sizeof p, "%s/Documents/../Machines/./Ubuntu.lordvm//thumb.png", d);
+    CHECK(hands_in_machines(p), "spelled with .., . and //");
+    snprintf(p, sizeof p, "%s/Machines/Ubuntu.lordvm", d); snprintf(q, sizeof q, "%s/Documents/link", d);
+    CHECK(!symlink(p, q) && hands_in_machines(q), "a link from elsewhere into it");
+    snprintf(q, sizeof q, "%s/Documents/link/thumb.png", d);
+    CHECK(hands_in_machines(q), "a file through that link");
+    snprintf(p, sizeof p, "%s/MachinesOld", d); mkdir(p, 0700);
+    CHECK(!hands_in_machines(p), "a folder whose name only starts the same: not it");
+    snprintf(p, sizeof p, "%s/Documents", d);
+    CHECK(!hands_in_machines(p) && !hands_in_machines(NULL) && !hands_in_machines("/nonexistent/x"), "elsewhere: no");
+    /* the library itself a link (to a disk): followed too */
+    snprintf(p, sizeof p, "%s/Machines", d); snprintf(q, sizeof q, "%s/Disk", d);
+    CHECK(!rename(p, q) && !symlink(q, p), "the library moved to a disk, linked back");
+    snprintf(q, sizeof q, "%s/Disk/Ubuntu.lordvm/thumb.png", d);
+    CHECK(hands_in_machines(q), "its real folder is the library");
+    if (saved) { setenv("HOME", saved, 1); free(saved); } else unsetenv("HOME");
+    char cmd[PATH_MAX + 16];
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", d);
+    if (system(cmd)) { /* best effort */ }
+}
+
 static void native_guard(void) {
     const char *refused[] = { "keyring.request", "vault.request", "vault.fidoAttach", "term.fill", "term.saveSecret", "fw.setAppRule", "fw.addRule", "fw.setMode",
                               "fw.removeList", "perms.set", "admin.request", "sentinela.unblock", "themes.trust", "themes.remove",
@@ -678,6 +716,7 @@ int main(void) {
     marks();
     mcp();
     native_guard();
+    in_machines();
     printf("hands-test: %d passed, %d failed\n", passes, fails);
     return fails ? 1 : 0;
 }
