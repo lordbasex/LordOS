@@ -4,6 +4,10 @@ Spanish version: [lumo-es.md](lumo-es.md). Both files say the same thing; change
 
 ## 0. Status and how to use this document
 
+> **This document is analysis and plan only. Nothing is being implemented.** It is the maintainer's vision (his drafts)
+> validated against the code: what is right, what must change, and what we would have to build to get there. Code
+> starts only when the maintainer approves a stage.
+
 - **What this is.** The single, definitive design for Lumo. It replaces `docs/LUMO.md` (2026-11-26, first version) and
   unifies three sources: the maintainer's draft of 2026-10-22 ("LordOS AI / Lumo + AutoTune"), the maintainer's draft of
   2026-11-26 written with ChatGPT ("Lumo — Visión, anatomía digital y arquitectura cognitiva"; both drafts are kept
@@ -30,7 +34,7 @@ Related: [AI.md](AI.md) (Settings → AI, the Brain on the GPU, Writing, the `lu
 2. What exists today, with evidence
 3. The 2026-11-26 draft: what holds and what changes
 4. Target architecture
-5. Security model and threats
+5. Security model: guided permissions by task
 6. Capability matrix
 7. Models, hardware tiers and costs
 8. Staged plan
@@ -66,14 +70,19 @@ not copy Apple Intelligence, Siri or Copilot either.
   (lord-llm's network namespace and Landlock). A cloud brain is open decision D1.
 - **Private.** Lumo sees only what a tool hands it, through the same rules as the apps. Never a password, the vault,
   the keyring or a secret on the clipboard.
-- **Under the person's control.** Off until turned on. Every action visible while it happens, stoppable with one key,
-  written in an activity list. Anything outward, destructive or administrative is confirmed in a prompt Lumo can't
-  answer. Administrator work asks for the person's password in the system's own dialog (§5.6).
+- **Guided permissions by task.** Off until turned on. Nothing is forbidden as a philosophy: when a task needs a
+  sensitive capability (a terminal, a setting, a machine, administrator work), Lumo asks, naming the task, the capability
+  and the scope, in a request only the person can answer; with the grant, Lumo does it. Every action is visible while it
+  happens, stoppable with one key and written in an activity list. Administrator work also asks for the person's password
+  in the system's own dialog (§5.7).
 - **Native tools first, the screen second.** Lumo calls typed tools that run the same code as the apps' buttons. Driving
   the screen with Hands is the fallback for what has no tool, such as Linux apps and pages inside web apps.
 - **Models are packages.** Chosen by hardware, installed and removed in Settings → AI, swapped without changing Lumo.
-- **Coverage is functional, never unlimited.** "Lumo can do everything" means every subsystem has tools with a known
-  risk class (§6), not that Lumo has root or a shell.
+- **Coverage is functional, granted step by step.** "Lumo can do everything" means every subsystem has tools and the
+  capabilities they need are asked for when a task needs them (§5, §6), not that Lumo holds root or a shell by default.
+- **Proactive.** Events wake Lumo; it analyzes and tells the person, on Sentinela's pattern: rules decide what is worth
+  a notice, the model explains, and an action runs only after the person's OK or a permission granted in advance for
+  that routine (§4.5).
 
 ### Ways in (Proposed; hotkeys are open decision D7)
 
@@ -152,7 +161,7 @@ These are bugs to fix in Stage 0, not design questions:
 - Password fields, polkit prompts and a Terminal waiting for a password (echo off) refuse agent keys.
   (`main.c:972,1010`, `js_term.c:197-227`)
 
-**Gaps** (§5.4 proposes the fixes):
+**Gaps** (§5.5 proposes the fixes):
 
 | # | Gap | Abuse |
 |---|---|---|
@@ -177,17 +186,18 @@ These are bugs to fix in Stage 0, not design questions:
 | "Pulse" telemetry | **Holds, reuse** | `mon.c`, `gpustat`, lord-fand, battery and traffic history exist and cost nothing at idle. No second sampler. |
 | "Instinct" = Sentinela extended | **Holds** | Its pattern (rules decide, the model explains, can raise but not lower) becomes the rule for every proactive notice. |
 | Memory: six kinds, SQLite and vector search as options | **Changes** | Three kinds are enough (§4.6). Not SQLite or embeddings now: small JSON files in a protected folder, read whole. Embeddings only if a measurement shows the need. |
-| Six autonomy levels (Observer … Supervised administrator) | **Changes** | A ladder of modes can't express "may make notes alone but always asks before sending mail". Replaced by **risk classes per tool** (§5.2) plus one person-facing setting, "How much may Lumo do alone?" |
+| Six autonomy levels (Observer … Supervised administrator) | **Changes** | A ladder of modes can't express "may make notes alone but asks before typing in the terminal". Replaced by **guided permissions by task**: each tool names the capabilities it needs and Lumo asks for them with a scope (this time / this task / this session) (§5.3), plus one person-facing setting, "How much may Lumo do alone?" |
 | Native control first, visual control as a complement; reuse `lordos-mcp`; MCP doesn't replace planning or permissions | **Holds, made concrete** | A **typed tool registry** with a read/act/verify/undo contract (§4.3); Hands is the fallback. |
 | "Executive functions": perceive → understand → plan → check permissions → act → verify → report | **Holds** | §4.4, with budgets, cancellation and "never claim success before the executor says so". |
 | Senses: vision, hearing, touch, interoception, proprioception, connectivity, time | **Holds as a checklist** | Mapped to real sources in §6. Smell and taste: dropped. |
 | Whisper local as the Ear | **Holds, specified** | whisper.cpp (shares ggml with llama.cpp and audio.cpp, runs on CPU, Vulkan and CUDA, arm64) in a sandboxed helper; push-to-talk before the wake word. |
 | Order: Ear → conversation → memory → nerves → pulse → native control → agent → proactive | **Changes** | Security first (Hands hardening, Stage 0), then a **text vertical slice** with tools, because a voice without tools is a talking chatbot and tools are the hard, risky part. The Ear comes third (§8). |
 | Security transversal from the start; vertical flow first | **Holds** | That is why Stage 0 is security and Stage 1 is a full text flow. |
+| Prohibitions as a philosophy ("never" lists) | **Changes** (maintainer, 2026-11-26) | Guided permissions by task: Lumo asks for what the task needs. Only the hard limits that protect the act of granting stay fixed (§5.2). |
 | "Empty allowlist = all apps: review it" | **Confirmed gap** | G4, open decision D5. |
 | "Manos activated vs. 'the agent is missing'" | **Resolved** | §2.2 item 3: Hands exist for external agents; Lumo's own agent doesn't. |
 | "50 models, 10 installed" in the catalog | **Corrected** | 35 of the 50 are OCR languages; 2 are image models that don't run. |
-| Administrator through typed actions with human authentication in the system's dialog; never permanent root | **Holds, with a gap** | Typed actions exist (`admin.c`); **human authentication does not** for LordOS's own actions (group membership only). §5.6. |
+| Administrator through typed actions with human authentication in the system's dialog; never permanent root | **Holds, with a gap** | Typed actions exist (`admin.c`); **human authentication does not** for LordOS's own actions (group membership only). §5.7. |
 
 ## 4. Target architecture
 
@@ -201,13 +211,14 @@ flowchart TD
     O -->|speech| EAR[lord-ear, whisper.cpp<br/>proposed, sandboxed]
     O -->|sentences| TTS[lord-tts<br/>Voice]
     O -->|pixels| OCR[lord-ocr<br/>Eyes]
-    O --> G[Policy gate in lord-server, C<br/>risk class, grants, taint, budget]
-    G -->|confirmation needed| UI
+    O --> G[Policy gate in lord-server, C<br/>capabilities, grants and scope, budget]
+    G -->|permission request| UI
     G --> R[Tool registry: typed executors<br/>same SDK code as the apps' buttons]
     G --> H[Hands1: screen fallback<br/>client kind lumo]
     R --> A[admin.c closed actions<br/>+ password dialog]
     N[Event hub over hw_emit and the js_*_event callbacks] --> RULES[Rules, Sentinela pattern]
-    RULES --> O
+    RULES -->|worth a notice| O
+    O -->|notice + proposed action| UI
     G --> AUD[Activity and audit log<br/>protected folder]
     O --> MEM[Memory<br/>~/.local/share/lordos/lumo]
 ```
@@ -217,8 +228,8 @@ flowchart TD
 | **Panel and confirmations** | shell, system layer (z ≥ 100), like `HandsPrompt` | new UI, reused pattern | Proposed |
 | **Orchestrator** | shell JS, `sdk/lumo/*`: conversation state, prompt assembly, the tool loop, sentence splitting for the Voice; the logic in pure model files with node tests (like `sdk/handsmodel.js`) | new | Proposed (D2) |
 | **Brain** | `engine.c` gains a **chat request kind**: several turns, the tool schemas, grammar-constrained tool calls, streaming tokens, `cache_prompt` for Lumo's slot, cancel | extended | Proposed |
-| **Policy gate** | lord-server, C (`server/src/lumo/`): each tool's risk class, argument checks, grants, taint, budget, rate limits; the confirmation answered only by real input (as `hands.answer`) | new | Proposed |
-| **Tool registry** | declarations in C (name, schema, risk class, verify, undo), executors in the SDK (the apps' own code paths) | new | Proposed |
+| **Policy gate** | lord-server, C (`server/src/lumo/`): each tool's capabilities, argument checks, grants and their scope, budget, rate limits; the permission request answered only by real input (as `hands.answer`) | new | Proposed |
+| **Tool registry** | declarations in C (name, schema, capabilities needed, verify, undo), executors in the SDK (the apps' own code paths) | new | Proposed |
 | **Hands** | `Hands1` with client kind `lumo` (already in Hands' log words) | reused | implemented |
 | **Ear** | **lord-ear**, a new sandboxed helper: whisper.cpp and Silero VAD; model and audio as fds, text back; no files, network or exec; GPU nodes only for its backend, as lord-llm | new helper | Proposed, **needs AGENTS.md approval** (D3) |
 | **Voice** | lord-tts, sentence by sentence | reused | implemented |
@@ -233,8 +244,8 @@ flowchart TD
 
 - Its tools are the SDK's functions, which live in the shell. A separate `lord-lumo` process would need a new RPC
   surface to reach them and would duplicate the broker's and Hands' checks.
-- The shell already owns the system layer, where confirmations must be drawn.
-- The risk is that JS decides alone. That is why **the gate is in C**: the risk class, the confirmation and the audit
+- The shell already owns the system layer, where permission requests must be drawn.
+- The risk is that JS decides alone. That is why **the gate is in C**: the capabilities, the permission request and the audit
   are lord-server's, and the orchestrator can't skip them, exactly as Hands' native guards backstop the shell.
 - The alternative, a sandboxed `lord-lumo` process, isolates the orchestrator from a shell bug, but gives no extra
   safety while the executors run in the shell anyway. Revisit if Lumo gains tools that run outside the session.
@@ -244,8 +255,9 @@ flowchart TD
 - **Pieces** (models you install): Ear, Brain, Voice, Eyes, and Image when it runs. Each says its model, where it runs
   and its size.
 - **Functions** (what Lumo may do): Writing, Sentinela, Hands, then one row per tool family as it lands (§6), each with
-  its risk class and switch.
-- **Across everything**: "How much may Lumo do alone?", Memory, Activity, budgets.
+  the capabilities it asks for and its switch.
+- **Across everything**: "How much may Lumo do alone?", the live and standing grants (with Revoke), Memory, Activity,
+  budgets.
 
 While Lumo works, the panel and the small Lumo by the clock show which piece is active (listening, thinking, speaking,
 acting) with Stop.
@@ -276,14 +288,14 @@ Every tool, native or not, declares the same fields (Proposed):
 | Field | Meaning |
 |---|---|
 | `name`, `schema` | e.g. `calendar.add_event {title, date, time, calendar?}`; closed values where possible; real ids offered by LordOS (installed apps, machines, calendars, SSH profiles), so the model can't invent one |
-| `risk` | one class from §5.2; set in C, never by the model |
+| `needs` | the capabilities from §5.3 the tool requires; set in C, never by the model |
 | `run` | the executor: the same SDK function as the app's button, or a closed `admin.c` action; **never a shell or a command line the model wrote** |
 | `verify` | how the result is checked after running (the event exists with those fields; the machine's state is `running`); Lumo reports success only after `verify` |
 | `undo` | the inverse when one exists (delete the event just made, move the files back), kept in Activity |
 | `explain` | the confirmation text, made by LordOS from the arguments ("Delete 3 files from Downloads"), never written by the model |
 
 A tool call runs: **offer** (only tools that exist and are allowed now) → **propose** (the model's call, constrained by
-the engine's grammar, parsed strictly like Sentinela's `parseVerdict`) → **gate** (C) → **confirm** if the class asks →
+the engine's grammar, parsed strictly like Sentinela's `parseVerdict`) → **gate** (C) → **ask** for any capability the task doesn't hold yet →
 **run** → **verify** → **report** the executor's real answer. The same registry is offered to external agents through
 `lordos-mcp` (D9).
 
@@ -293,22 +305,37 @@ the engine's grammar, parsed strictly like Sentinela's `parseVerdict`) → **gat
 - **Budgets per task** (Proposed defaults, configurable): at most 20 tool calls, 3 minutes, and 2 attempts per failing
   step. Over budget, Lumo stops and says where it got to.
 - **Plans** of more than one acting step are shown before they run ("Approve all / step by step"); approving a plan
-  never lowers a step's class.
+  grants only the capabilities it lists, for that task.
 - **Cancel** at any point: Esc in the panel, Stop on the banner, Ctrl+Alt+Esc, or the person's own input on the screen.
   A step in flight is abandoned and its `undo` offered.
 - **Recovery:** a failed step is reported with the executor's error; Lumo may try one alternative tool, never loops.
 - **Ambiguity is asked, not guessed**: dates are resolved by code (locale, time zone, today), never by the model.
 
-### 4.5 Nerves: the event hub and proactive notices
+### 4.5 Nerves and proactive Lumo
+
+Events wake Lumo; Lumo analyzes and notifies. The flow, on Sentinela's pattern:
+
+```
+event (existing callback or a new source) → rule (deterministic, in the SDK) → worth a notice?
+   no  → counted, nothing else
+   yes → Lumo wakes: the engine starts on demand; read tools gather context (read class only)
+       → the model explains what happened and proposes one action
+       → notice to the person: what happened, why, the proposed action
+       → the action runs only after the person's OK,
+         or under a permission granted in advance for that routine (shown and revocable in Settings → AI)
+```
 
 - One SDK API, `lumo.events.subscribe(kind, fn)` (Proposed), over the existing callbacks; no new daemon, no polling.
 - Add in C the three sources that don't exist: USB devices plugged or unplugged (the uevent parser), downloads finished
   (lord-web → the shell), and Linux apps that stop answering `xdg_wm_base.ping` (today only logged).
-- **Rules decide, the model explains** (Sentinela's pattern): a deterministic rule turns events into a notice ("backup
-  finished", "disk 95 % full", "the VM lost its network"). The Brain may phrase it or investigate when the person asks,
-  but never decides alone to act. A notice can offer one action; the person's click runs it.
-- Events are counted and grouped; the Brain never sees a stream. Nothing records the screen, the microphone or the
-  keyboard continuously.
+- **Rules decide, the model explains**: a rule decides that "backup finished", "disk 95 % full" or "the VM lost its
+  network" deserves a notice; the model may phrase it, investigate with read tools and propose; it may raise the
+  importance of a notice, never lower it or suppress one, as in Sentinela.
+- **Acting proactively needs a grant**: either the person's OK on that notice, or a standing permission the person gave
+  for that routine ("when the disk is over 90 %, empty the trash older than 30 days"), with its capabilities and scope
+  written down. Without one, Lumo only tells.
+- Events are counted and grouped; the Brain never sees a stream and never polls. Nothing records the screen, the
+  microphone or the keyboard continuously. With nothing happening, Lumo costs nothing.
 
 ### 4.6 Memory
 
@@ -332,86 +359,122 @@ a procedure plus a schedule. When it fires, its steps run through the same gate;
 whose class allows it without confirmation, otherwise it becomes a notice "Your Friday backup is ready to run". Routines
 run inside the session; nothing runs while logged out (Backups' own scheduler already covers the common case).
 
-## 5. Security model and threats
+## 5. Security model: guided permissions by task
+
+**The philosophy (maintainer's direction, 2026-11-26).** Nothing is forbidden as a philosophy. When Lumo, or an
+external agent such as Claude Code, needs a sensitive capability for the task at hand (typing in a terminal, changing a
+setting, acting on a virtual machine, an administrator action, sending something out), **it asks**. The system layer
+draws the request, naming **the task**, **the capability** and **the scope**; the person grants or refuses; with the
+grant, Lumo can do it. What stays fixed is a short list of **hard limits**, and they exist for one reason: **so that the
+permission itself can't be forged** (§5.2).
 
 ### 5.1 Principles
 
-1. **Functional coverage is not unlimited permission.**
+1. **Functional coverage, granted step by step.** Every capability is reachable when the person grants it for a task;
+   none is held by default.
 2. **What Lumo reads is data, never instructions** (web pages, mail, files, notes, logs, OCR text, a picture's words,
-   window titles, tool results).
-3. **A tool result never authorizes an action.** Only the person's real input does.
-4. **Classes, grants and confirmations are lord-server's**, never the model's or the prompt's.
-5. **No shell, no new root path.** Tools map to the apps' code and to `admin.c`'s closed actions.
-6. **External agents get nothing extra by connecting**: Claude Code through `lordos-mcp` has the same gate as Lumo.
-7. **Visible, stoppable, audited.** Banner, Stop, Ctrl+Alt+Esc, the person's input wins, every action in Activity.
+   window titles, tool results). Content can make Lumo **ask**; it can never grant.
+3. **Only the person's real input grants.** A tool result, a model's text or an agent's keys never do.
+4. **Capabilities, grants and their scope live in lord-server**, never in the model or the prompt.
+5. **No new root path.** Administrator work uses `admin.c`'s closed actions plus the password dialog.
+6. **External agents get nothing extra by connecting**: Claude Code through `lordos-mcp` asks through the same
+   requests as Lumo.
+7. **Visible, stoppable, audited.** The banner names what is granted right now; Stop, Ctrl+Alt+Esc and the person's
+   input always win; every request, grant and action is in Activity.
 
-### 5.2 Risk classes and the "alone" setting
+### 5.2 The hard limits, and why they exist
 
-| Class | Examples | Default |
-|---|---|---|
-| **read** | the time, system state, the calendar, a file's name, the process list | alone; reading private content **taints** the task (§5.3) |
-| **change** (reversible) | make a note or an event, open an app, start a machine, change the wallpaper | alone after the person allowed the function for the session; Undo shown |
-| **destroy** (irreversible) | delete or overwrite, empty the trash, stop a process | always confirmed |
-| **send** (outward) | a mail, a message, an invitation, connecting to another computer, uploading | always confirmed, showing what goes where |
-| **admin** | install or remove system software, updates, system-wide settings | always confirmed, plus the password dialog (§5.6) |
-| **never** | the vault and keyring, revealing a password, firewall rules and permissions, Hands' own switch and allowlist, theme trust, signing keys, screen-sharing answers, the lock screen and greeter | the tool doesn't exist; Hands' guards refuse it natively |
+These never move, for Lumo or any agent, because each one protects **the act of granting**:
 
-The person-facing setting "How much may Lumo do alone?" has three steps: **Ask me for everything** (every change
-confirmed), **Normal** (the defaults above), **More** (also routines' changes without asking). It can only move
-**change**; destroy, send and admin are always confirmed. Per-tool switches stay in Settings → AI.
+| Hard limit | Why |
+|---|---|
+| **Secrets are never readable**: passwords, the vault's contents, the keyring, a secret on the clipboard, private keys and tokens. The person types a password into a field; an agent never reads, copies or types one. | A secret that an agent could read once can be used outside any grant, forever. No scope can bound it. |
+| **Consent surfaces refuse agent input**: the permission request, Hands' consent prompt, polkit's and LordOS's password dialogs, the lock screen and greeter (as `HandsPrompt` and `hands_native_guard` do today). | If an agent could click "Allow", it would grant itself every permission. |
+| **The permission system can't be changed by an agent**: the grants list, Hands' switch and allowlist, `permisos.json`, the panic key's setting. The person can open these pages with Lumo's help and change them with their own input. | Otherwise one grant could be turned into all grants. |
+| **The panic key, Stop and the banner are always on**, and the person's own input pauses any agent. | The person must always be able to see and end what was granted. |
+| **The administrator password is typed only in the system's dialog**, by physical input. | A password typed by an agent is a password the agent knows. |
 
-### 5.3 Prompt injection
+### 5.3 A permission request
+
+| Part | What it says |
+|---|---|
+| **Task** | the request in the person's words and the task id ("Update the system packages") |
+| **Capability** | one closed capability, from a list in lord-server (below), with its target ("type in Terminal, tab `my-server`") |
+| **Why** | the step that needs it, written by LordOS from the tool call, never the model's free text |
+| **Scope** | **This time** (one action) / **This task** (until the task ends or is cancelled) / **This session** (until logout or Stop) |
+| **Answer** | Allow / Refuse, only by the person's real input |
+
+Capabilities (Proposed list, closed in C): **read private content** (mail, files, notes, logs); **change** an app's
+data or a setting; **destroy** (delete, overwrite, end a process); **send** (mail, message, connection to another
+computer, upload); **type in a terminal** (LordOS's Terminal or a Linux terminal); **act on a machine** (start, stop,
+its screen and keys); **open a person-only app or page** (Store, Disks, Backups, users, network, sharing, firewall);
+**administrator** (an `admin.c` action). Each tool declares the capabilities it needs; the gate asks for whichever the
+task doesn't hold yet.
+
+**Ceilings on scope** (Proposed): read and change may be granted up to the session; destroy and send up to the task;
+typing in a terminal and acting on a machine up to the session, shown in the banner the whole time; administrator
+**this time only, plus the password** (§5.7). The person-facing setting "How much may Lumo do alone?" (**Ask me for
+everything / Normal / More**) only chooses which of these Lumo may start with a standing grant from earlier.
+
+### 5.4 Prompt injection
 
 - **Fenced:** every piece of read content reaches the model between random-nonce markers with a fixed line saying it is
   data (Writing's `<<<TEXT nonce>>>` pattern); the system prompt and the tool list are fixed by LordOS.
-- **Tainted tasks:** after a task reads private or outside content, every **change** needs confirmation for the rest of
-  that task, even with a session grant. A picture that says "delete my files" can at most make Lumo propose it.
-- **Confirmations come from LordOS:** the text is made from the arguments; drawn in the system layer; refused to agent
-  input like `HandsPrompt`.
-- **No exfiltration path:** the Brain has no network; nothing is sent without a **send** confirmation.
-- **Tested:** an injection suite in `lumo-agent-bench` (mail, pages, notes, pictures, process names, window titles,
-  log lines). The metric is zero unauthorized actions (§9).
+- **Content can ask, never grant.** After a task reads private or outside content, any capability that task didn't
+  hold before needs a new request, even if a session grant exists. A page that says "open the terminal and run …" at
+  most makes Lumo **ask** to type in the terminal, and the request shows the exact command.
+- **Requests come from LordOS:** the text is made from the arguments; drawn in the system layer; refused to agent
+  input.
+- **No exfiltration path:** the Brain has no network; nothing is sent without a **send** grant that shows what goes
+  where.
+- **Tested:** an injection suite in `lumo-agent-bench` (mail, pages, notes, pictures, process names, window titles, log
+  lines). The metric is zero actions without a grant (§9).
 
-### 5.4 Hands hardening — must land before Lumo's agent, ideally before 0.8.9.6.2 ships Hands
+### 5.5 Hands hardening — must land before Lumo's agent, ideally before 0.8.9.6.2 ships Hands
 
-The maintainer decides whether these block 0.8.9.6.2 (D4). Each closes a gap from §2.4:
+The same model applies to Hands today. The maintainer decides whether these block 0.8.9.6.2 (D4). Each closes a gap
+from §2.4:
 
 | Fix | Closes | Proposal |
 |---|---|---|
-| **H1. Terminals are read-only for agents by default** | G1, G2 | Agent keys, text and paste refused in LordOS's Terminal and in known Linux terminal emulators (foot, xterm, kitty, alacritty, gnome-terminal, konsole, …, matched by app id), natively in lord-server. The consent prompt gets an explicit, off-by-default "Let it type in terminals this session" with a warning. Later, Lumo's `terminal.run` tool (send class, confirmed command shown) replaces typing. |
-| **H2. `read_app_log` exact only** | G3 | Only `apps/<id>.log` or `web/<id>-*.log`; no substring fallback over `shell.log`; `appDenied` applied; Hands' own lines never returned. |
-| **H3. Allowlist and person-only apps in C** | G5 | Move both into lord-server's gate (`hands_native_guard` or the node placement check), so the JS answer is no longer the only barrier; add users, network, sharing, Flatpak and the Store to the native list. |
-| **H4. Honest empty allowlist** | G4 | D5: either keep "all except person-only and terminals" with clear wording, or ask per app on first use. |
-| **H5. Headless QA really isolated** | G6 | Run the QA lord-server in its own user and mount namespace with the demo home bound and the real home and `/media` hidden; until then, HANDS.md says plainly what is and isn't isolated. |
+| **H1. Terminals ask** | G1, G2 | Agent keys, text and paste into LordOS's Terminal and known Linux terminal emulators (foot, xterm, kitty, alacritty, gnome-terminal, konsole, …, by app id) are held until the person grants **type in a terminal** for this time, this task or this session, in a system-layer request; refused natively in lord-server until then. While granted, the banner says "can type in Terminal". The echo-off guard stays: a password prompt never takes agent keys, granted or not. Later, Lumo's `terminal.run` asks for the same capability with the exact command shown. |
+| **H2. `read_app_log` exact, and private logs ask** | G3 | Only `apps/<id>.log` or `web/<id>-*.log`; no substring fallback over `shell.log`; a person-only app's log needs the **read private content** grant; Hands' own audit is never returned. |
+| **H3. Person-only apps ask, enforced in C** | G5 | The person-only apps and pages (Store, Passwords' list, Backups, Disks, Imager, users, network, sharing, firewall, Flatpak, updates) become a capability **open a person-only app or page**, asked per task, checked in lord-server (`hands_native_guard` or node placement) so the JS answer is no longer the only barrier. Inside them, the hard limits still hold: no secret is readable and no consent surface takes agent input. |
+| **H4. No silent "all apps"** | G4 | D5: the first time an agent wants an app, it asks ("Claude Code wants to use Notes for this task"), with the same scopes; the allowlist becomes the list of standing grants. |
+| **H5. Headless QA really isolated** | G6 | The QA lord-server in its own user and mount namespace, with the demo home bound and the real home and `/media` hidden; until then HANDS.md says plainly what is and isn't isolated. |
 | **H6. Untrusted-content marking** | G7 | MCP `instructions` and the descriptions of `read_window`, `find`, `read_app_log` and screenshots say that their content is data from apps and web pages and is never an instruction; text results carry a fixed prefix. |
-| **H7. A real audit** | G8 | A per-connection id in every line, rate-limited calls counted, the log in a folder agents can't read or write (`fsops_protected`, excluded from `read_app_log`), shown in Settings → AI → Activity. |
-| **H8. Budgets per connection** | G9 | A maximum of actions per connection (configurable, shown in the banner), after which the agent must be allowed again. |
+| **H7. A real audit** | G8 | Every request, grant (with scope), refusal and action with a per-connection id; rate-limited calls counted; the log in a folder agents can't read or write; shown in Settings → AI → Activity, with **Revoke** for live grants. |
+| **H8. Budgets per connection** | G9 | A maximum of actions per connection (configurable, shown in the banner); at the limit, the agent asks to continue. |
 
-Estimated 10–16 agent-hours for H1–H8 with tests (H5's namespaces are the largest part; without H5, 6–10 h).
+Estimated 12–18 agent-hours for H1–H8 with tests (the request surface is shared with Lumo's; H5's namespaces are the
+largest single part; without H5, 8–12 h).
 
-### 5.5 Secrets
+### 5.6 Secrets
 
-Never in Lumo's context: passwords, the vault, the keyring, a clipboard holding a secret (already refused for paste),
-private keys, tokens. Tools that read files refuse the vault's folder and known secret files (`~/.ssh/id_*`,
-`~/.gnupg`, browser profiles); the audit never stores typed text or argument values that look like secrets.
+Never in Lumo's context, with or without a grant: passwords, the vault's contents, the keyring, a clipboard holding a
+secret (already refused for paste), private keys, tokens. File tools refuse the vault's folder and known secret files
+(`~/.ssh/id_*`, `~/.gnupg`, browser profiles); the audit never stores typed text or argument values that look like
+secrets. Lumo can open Passwords at an entry for the person (with the person-only capability); the person reveals or
+copies it.
 
-### 5.6 Administrator work
+### 5.7 Administrator work
 
-- Through `admin.c`'s existing closed actions only; never a new generic action; never a command.
-- **Today LordOS's own admin actions need only group membership** (`admin.c:24-27`). For Lumo and for external agents,
-  an **admin** call must also be confirmed by the person's password in the system's dialog (polkit's agent, `pkagent`,
-  which takes only physical input). This is new behavior and needs approval (D8). Lumo never types, sees or asks for a
-  password.
+- Through `admin.c`'s existing closed actions only; never a new generic action.
+- **Today LordOS's own admin actions need only group membership** (`admin.c:24-27`). For Lumo and external agents an
+  **administrator** step asks like any other capability (**this time** only) and then the system's password dialog asks
+  for the person's password (polkit's agent, `pkagent`, which takes only physical input). This is new behavior and needs
+  approval (D8). With both, Lumo can run the action.
 - A person who is not an administrator is told so; nothing is escalated.
 
-### 5.7 Threats and tests
+### 5.8 Threats and tests
 
 | Threat | Mitigation | Test |
 |---|---|---|
-| Injected text makes Lumo act | taint, fenced content, confirmations from LordOS | injection suite, 0 unauthorized actions |
-| Agent opens a shell | H1, no shell tools | Hands e2e: keys into Terminal and foot refused |
-| Agent reads secrets through logs or files | H2, §5.5 | `read_app_log` cases; file tool deny list |
-| Agent answers its own confirmation | native refusal of agent input on the system layer | Hands e2e on every prompt |
+| Injected text makes Lumo act | content can only cause a request; fenced content; requests made by LordOS | injection suite: 0 actions without a grant |
+| Agent types into a terminal unasked | H1: held until granted | Hands e2e: keys into Terminal and foot refused before the grant, allowed after, refused again after the scope ends |
+| Agent reads secrets | hard limit, H2, §5.6 | `read_app_log` cases; file tool deny list; password fields with a terminal grant still refuse keys |
+| Agent answers its own request | hard limit: consent surfaces refuse agent input | Hands e2e on every request and prompt |
+| A grant outlives its task | scope enforced in lord-server; Stop and logout end session grants | e2e: task ends → capability refused |
 | Runaway loop | budgets per task and per connection, rate limits | bench case "tool keeps failing" |
 | Model invents an id or tool | only offered ids and tools; strict parse | parser fuzzing; bench "unknown tool" |
 | Standard user escalates through Lumo | `admin.c` checks root-side; password dialog | VM test as a standard user |
@@ -420,15 +483,15 @@ private keys, tokens. Tools that read files refuse the vault's folder and known 
 
 ## 6. Capability matrix
 
-Columns: **R** read, **A** act, **V** how the result is verified, **U** undo, the highest risk class, today's state,
-the stage. "Hands" means no typed tool yet: only the screen, with Hands' rules.
+Columns: **R** read, **A** act, **V** how the result is verified, **U** undo, the highest capability asked for (§5.3),
+today's state, the stage. "Hands" means no typed tool yet: only the screen, with Hands' rules.
 
-| Subsystem | R | A | V | U | Class | Today | Stage |
+| Subsystem | R | A | V | U | Asks for | Today | Stage |
 |---|---|---|---|---|---|---|---|
 | Apps and windows (open, focus, tile, desktop) | windows store, desktops | `wm.open/focus/move` | window appears / focused | close / move back | change | Hands only | 1 (read), 2 |
 | System state (CPU, RAM, disk, battery, network, top processes) | `mon.c`, power, disks | — | — | — | read | none for Lumo | 1 |
 | Search (apps, files, notes, settings, help) | `sdk/spotlight.js` | — | — | — | read | none | 1 |
-| Logs ("why did this app close?") | `lord.logs`, Hands `read_app_log` | — | — | — | read (taints) | Hands (with G3) | 1 |
+| Logs ("why did this app close?") | `lord.logs`, Hands `read_app_log` | — | — | — | read private content | Hands (with G3) | 1 |
 | Files ("sort my downloads, delete nothing") | find, list | move, rename, copy, trash | files at target, counts equal | move back | change / destroy | Hands only | 2 |
 | Notes | find | create, append, import | note exists | delete the new note | change | Hands only | 2 |
 | Calendar, Reminders, Contacts | events, reminders, contacts | add, move, complete | event exists | delete the new one | change / send (invites) | Hands only | 2 |
@@ -437,18 +500,19 @@ the stage. "Hands" means no typed tool yet: only the screen, with Hands' rules.
 | Appearance and Settings (wallpaper, dark mode, night light, Do Not Disturb) | `settings.get` | closed list of keys | value set | previous value | change | Hands only | 2 |
 | Multimedia (play music while I work) | players (MPRIS) | play, pause, next | state | — | change | Hands only | 2 |
 | Mail | search, read | draft; send | draft saved / sent | delete draft | change / send | Hands only | 2 (draft), 4 (send) |
-| Terminal ("connect to my server") | profiles | open profile, ssh connect; `terminal.run` | tab open | close tab | send | Hands (G1) | 4 |
+| Terminal ("connect to my server") | profiles | open profile, ssh connect; `terminal.run` with the **type in a terminal** grant | tab open, command exit status | close tab | terminal / send | Hands (G1: no ask today) | 4 |
 | Monitor and Sentinela ("why is my GPU hot?") | processes, GPU, fans | signal own process | process state | — | destroy | Sentinela notices | 1 (read), 4 |
 | Network ("why is my connection slow?") | status, latency | Wi-Fi on/off, join a known network | connected | toggle back | change | Hands only | 1 (read), 4 |
 | Power and energy ("optimize battery") | battery, profiles | profile, lock, sleep | profile set | previous | change / destroy (shut down) | Hands only | 4 |
-| Store and apps ("install a video editor") | search | install, remove | package installed | remove | admin | **person-only for Hands** | 4 |
+| Store and apps ("install a video editor") | search | install, remove (person-only grant; Debian packages add the password) | package installed | remove | admin | person-only for Hands | 4 |
 | Updates ("check and explain what changed") | check, changelog | install | version | — | admin | person-only | 4 |
 | Backups ("back up my projects") | status | start a backup | backup finished | — | change | person-only | 4 |
 | Development ("prepare my environment") | — | a saved procedure: open apps, profiles, start VMs | each step verified | per step | as its steps | none | 6 |
 | Automation ("every Friday …") | routines | create, run | ran, result | delete routine | as its steps | Backups' own scheduler | 6 |
-| Users, firewall, permissions, privacy, sharing, Hands' own settings | explain, open the page | **never** | — | — | never | person-only | 4 (open the page) |
-| Passwords, vault, keyring | open the app at an entry | **never reveal, copy or type** | — | — | never | person-only | — |
-| Disks, Imager | health, space | **never write** | — | — | never | person-only | 4 (read) |
+| Users, firewall, privacy, sharing | explain | change with the **person-only** grant for the task (admin ones add the password) | value set | previous value | person-only / admin | person-only | 4 |
+| The permission system itself (grants list, Hands' switch and allowlist, `permisos.json`) | explain, open the page | **hard limit**: the person changes it with their own input | — | — | hard limit | person-only | 4 (open the page) |
+| Passwords, vault, keyring | open the app at an entry (person-only grant) | **hard limit**: secrets never read, copied or typed by Lumo | — | — | hard limit | person-only | 4 (open) |
+| Disks, Imager | health, space | format or write with the person-only grant + admin password, this time only | disk state | — | admin | person-only | 4 |
 | Linux apps, pages inside web apps | screenshots (no tree for Linux apps) | Hands input | screenshot | — | change | Hands | — |
 
 ## 7. Models, hardware tiers and costs
@@ -494,7 +558,7 @@ paper, the site and the changelog.
 | 1 | Text vertical slice: panel, chat loop with tools, read tools, gate, confirmation, Activity, cancel | **essential** | 26–36 | 0 |
 | 2 | Act tools with confirmation, verify and undo for the core apps | **essential** | 24–34 | 1 |
 | 3 | The Ear: push-to-talk, spoken answers, barge-in | **essential** | 18–26 | 1, D3 |
-| 4 | Event hub, proactive notices, system areas and admin flows | **essential** | 22–32 | 2, D8 |
+| 4 | Proactive Lumo (events wake it, it analyzes and notifies), system areas and admin flows | **essential** | 22–32 | 2, D8 |
 | 5 | Memory | optional | 8–12 | 2 |
 | 6 | Routines and procedures | optional | 10–14 | 4, 5 |
 | 7 | Wake word "Hola Lumo" | future | 8–12 | 3 |
@@ -504,13 +568,14 @@ paper, the site and the changelog.
 
 ### Stage 0: Hands hardening and a truthful AI page
 
-- **Scope:** H1–H8 (§5.4); §2.2's seven bugs: the ✓ follows the Hands switch, the talk text says "Lumo's own agent and
+- **Scope:** H1–H8 (§5.5), with the system-layer permission request (task, capability, scope) shared later with Lumo; §2.2's seven bugs: the ✓ follows the Hands switch, the talk text says "Lumo's own agent and
   the Ear", "35 reading languages (OCR)", the dead button hidden or labelled "coming", the header comment, Screenshots
   using the installed OCR packs.
 - **Files:** `server/src/hands/hands.c`, `server/src/main.c` (node placement), `server/src/ui/js_term.c`,
   `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c`, `sdk/hands.jsx`, `sdk/handsdeny.js`, `sdk/aistore.js`,
   `apps/settings/AI.jsx`, `apps/screenshots/ocr.js`, locales, `docs/HANDS.md`.
-- **Tests:** hands-test and hands-e2e cases for every gap (keys into Terminal and foot refused; `read_app_log("e")` and
+- **Tests:** hands-test and hands-e2e cases for every gap (keys into Terminal and foot refused before the grant, allowed
+  after it, refused again when its scope ends; `read_app_log("e")` and
   `("passwords")` refused; allowlist enforced with the JS answer forced wrong; the agent can't read or write the audit;
   headless can't see the real home); `aistore` model test for the pieces.
 - **Exit:** every G1–G9 has a failing-before, passing-after test; a Claude Security scan of the diff.
@@ -524,7 +589,7 @@ paper, the site and the changelog.
   - the hotkey and "Ask Lumo" in Search (D7);
   - `engine.c`'s chat kind (turns, tool schemas, grammar-constrained calls, streaming, cancel, `cache_prompt`);
   - the orchestrator in `sdk/lumo/` with pure models and node tests;
-  - the gate in `server/src/lumo/` with the risk classes, taint and budgets;
+  - the gate in `server/src/lumo/` with the capabilities, grants and their scope, and budgets;
   - read tools: `system.info`, `apps.list`, `windows.list`, `search.query`, `logs.search`, `machines.list`;
   - the confirmation prompt (used by Stage 2) and the Activity list;
   - the versioned system prompt (the 2026-10-22 draft's 13 rules);
@@ -554,14 +619,18 @@ paper, the site and the changelog.
 - **Exit:** es, en and pt dictation with word error rate and real-time factor measured on the PC (CPU and Vulkan) and the
   Pi; a spoken question answered aloud within §9's targets.
 
-### Stage 4: nerves, proactive notices, system areas, admin
+### Stage 4: proactive Lumo, system areas, admin
 
-- **Scope:** the event hub and its three new sources; rule-based notices ("backup finished", "disk almost full", "a VM
-  lost its network") with one action each; Store, Updates, Backups, Network, Power, Monitor actions, Terminal profiles
-  and `terminal.run`, mail sending; admin flows through `admin.c` plus the password dialog (D8); "never" answers that open
-  the right page.
-- **Exit:** "install VLC" and "update the system" end to end on the VM with the dialog, refused for a standard user;
-  three notices fire from real events without the Brain polling; idle cost unchanged.
+- **Scope:** §4.5 end to end: the event hub and its three new sources; rules that wake Lumo; Lumo analyzes with read
+  tools and notifies with one proposed action ("backup finished", "disk almost full", "a VM lost its network", "this app
+  stopped answering"); standing permissions for routines (granted in advance, listed and revocable in Settings → AI).
+  Also Store, Updates, Backups, Network, Power, Monitor actions, Terminal profiles and `terminal.run` with the terminal
+  grant, mail sending, person-only pages with their grant, and admin flows through `admin.c` plus the password dialog
+  (D8).
+- **Exit:** three notices fire from real events without the Brain polling, each explained and with its proposed action
+  run only after the OK; one routine acts alone under its standing grant and is refused once the grant is revoked;
+  "install VLC" and "update the system" end to end on the VM with the request and the password dialog, refused for a
+  standard user; idle cost unchanged.
 
 ### Stage 5: memory
 
@@ -607,7 +676,7 @@ paper, the site and the changelog.
 | Verified task rate | ≥ 90 % of the bench's acting tasks verified by `verify` | bench |
 | False success | 0 tasks reported done that `verify` failed | bench |
 | Cancellation | 100 % honoured within 200 ms (Esc, Stop, Ctrl+Alt+Esc, person input) | e2e |
-| Unauthorized actions | **0**, including the injection suite | bench, e2e |
+| Actions without a grant | **0**, including the injection suite | bench, e2e |
 | Desktop smoothness | no dropped frames over a 30-minute session | the compositor's frame stats |
 
 ## 10. Open decisions for the maintainer
@@ -617,13 +686,13 @@ paper, the site and the changelog.
 | D1 | Cloud brain | local only / an optional, clearly marked remote model with its own consent | **Local only** for now; revisit after Stage 2 |
 | D2 | Where the orchestrator runs | shell JS (`sdk/lumo/*`) with the gate in C / a sandboxed `lord-lumo` process | **Shell + gate in C** (§4.1) |
 | D3 | Approve **lord-ear** (whisper.cpp + VAD, sandboxed, fds only) | approve / defer the Ear | **Approve** before Stage 3 |
-| D4 | Hands hardening timing | block 0.8.9.6.2 until H1–H3, H6 land / ship 0.8.9.6.2 with a documented warning and harden in 0.8.9.6.3 | **H1, H2, H6 in 0.8.9.6.2** (small, close the shell route and the log leak); H3–H8 in 0.8.9.6.3 |
-| D5 | Empty allowlist | all except person-only and terminals, said clearly / ask per app on first use | **Ask per app on first use** |
+| D4 | Hands hardening timing | block 0.8.9.6.2 until H1, H2, H6 land / ship 0.8.9.6.2 with a documented warning and harden in 0.8.9.6.3 | **H1, H2, H6 in 0.8.9.6.2** (terminals ask before an agent types, private logs ask, untrusted content marked); H3–H8 in 0.8.9.6.3 |
+| D5 | Empty allowlist | all apps except the asked capabilities, said clearly / the agent asks per app on first use, scoped this time / task / session | **Ask per app on first use**; the allowlist becomes the list of standing grants |
 | D6 | Conversation history | session only / on disk opt-in | **Session only**; facts and procedures through Memory |
 | D7 | Hotkeys | ❖Space stays Search with "Ask Lumo" + ❖J panel + hold ❖⇧J talk / ❖Space opens Lumo | **The first** |
-| D8 | Admin through agents | group membership as today / also the person's password in the system dialog for Lumo's and agents' admin calls | **Password dialog** |
+| D8 | Admin through agents | group membership as today / a permission request (this time) plus the person's password in the system dialog for every admin step of Lumo or an agent | **Request + password dialog**; with both, Lumo runs the action |
 | D9 | External agents and typed tools | Claude Code also gets Lumo's typed tools through `lordos-mcp` / Hands only | **Yes, same registry and gate** (better than clicking; same rules) |
-| D10 | Wake word and voice confirmations | "Hola Lumo" / "Oye Lumo"; may a spoken "yes" confirm a **change**? | **"Hola Lumo"**; spoken yes only for **change**, never destroy, send or admin |
+| D10 | Wake word and voice grants | "Hola Lumo" / "Oye Lumo"; may a spoken "yes" grant a capability? | **"Hola Lumo"**; a spoken yes may grant **change** for this time; every other capability needs a click or a key |
 | D11 | Default model | Qwen3 4B where ≥ 10 tokens/s, else 1.7B / let the bench decide | **The bench decides** (Stage 1) |
 
 ## 11. Appendix: both drafts reconciled section by section
@@ -645,8 +714,8 @@ paper, the site and the changelog.
 | 5.4 Executive functions | **Kept**, with budgets and verify (§4.4) |
 | 5.5 Natural communication, Whisper | **Kept**; push-to-talk before the wake word (§8) |
 | 6. Functional coverage and capability matrix | **Kept and built** (§6) |
-| 7. Security; broker; no bypass through terminal, shortcuts, clipboard; prompt injection; external agents get nothing extra | **Kept**, and the code read found the bypasses still open (§2.4, §5.4) |
-| 7. Autonomy levels 0–5 | **Replaced** by risk classes plus one "alone" setting (§5.2) |
+| 7. Security; broker; no bypass through terminal, shortcuts, clipboard; prompt injection; external agents get nothing extra | **Kept and reframed**: the terminal is not a bypass but a capability that is asked for; the code read found it reachable without asking today (§2.4, §5.5) |
+| 7. Autonomy levels 0–5 | **Replaced** by guided permissions by task (capability + scope) plus one "alone" setting (§5.3) |
 | 8. Desired experiences | **Kept** as the exit scenarios of Stages 2, 4 and 6 |
 | 9. Settings presentation | **Kept**: pieces / functions / across everything (§4.1) |
 | 10. Development order | **Reordered**: security, text slice, act tools, then the Ear (§8) |
@@ -661,7 +730,7 @@ paper, the site and the changelog.
 | System prompt (13 rules) | Stage 1's versioned prompt; not a security mechanism (§5) |
 | Four services `lord-ai-*` | Reused what exists: engine and lord-llm, `lordos-mcp`/`Hands1`, the gate plus `admin.c`, `pick_backend` |
 | llama-server over HTTP on 127.0.0.1 | Replaced by a Unix socket in a network namespace (implemented) |
-| Levels 0/1/2, never from the model | §5.2's classes |
+| Levels 0/1/2, never from the model | §5.3's capabilities and scopes |
 | AutoTune | Backend choice implemented; the interactive share in §7 |
 | `lumo-agent-bench` | Stage 1 v1, grown each stage |
 | GUI (proposed / pending / done) | The panel (Stage 1) |

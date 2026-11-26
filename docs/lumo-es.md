@@ -4,6 +4,10 @@ Versión en inglés: [lumo-en.md](lumo-en.md). Los dos archivos dicen lo mismo; 
 
 ## 0. Estado y cómo usar este documento
 
+> **Este documento es solo análisis y plan. No se está implementando nada.** Es la visión del maintainer (sus
+> borradores) validada contra el código: qué está bien, qué hay que cambiar y qué tendríamos que construir para llegar.
+> El código arranca solo cuando el maintainer aprueba una etapa.
+
 - **Qué es.** El diseño único y definitivo de Lumo. Reemplaza a `docs/LUMO.md` (primera versión, 2026-11-26) y une tres
   fuentes: el borrador del maintainer del 2026-10-22 ("LordOS AI / Lumo + AutoTune"), el borrador del 2026-11-26 escrito
   con ChatGPT ("Lumo — Visión, anatomía digital y arquitectura cognitiva"; los dos borradores quedan fuera del
@@ -32,7 +36,7 @@ Máquinas), [ROADMAP.md](ROADMAP.md).
 2. Qué existe hoy, con pruebas
 3. El borrador del 2026-11-26: qué se sostiene y qué cambia
 4. Arquitectura objetivo
-5. Modelo de seguridad y amenazas
+5. Modelo de seguridad: permisos guiados por tarea
 6. Matriz de capacidades
 7. Modelos, niveles de hardware y costos
 8. Plan por etapas
@@ -68,16 +72,22 @@ personalidad. Tampoco copia a Apple Intelligence, Siri ni Copilot.
   nombres de red y Landlock de lord-llm). Un cerebro en la nube es la decisión abierta D1.
 - **Privado.** Lumo ve solo lo que le entrega una herramienta, con las mismas reglas que las apps. Nunca una
   contraseña, la bóveda, el llavero ni un secreto en el portapapeles.
-- **Bajo tu control.** Apagado hasta que lo prendés. Cada acción se ve mientras pasa, se frena con una tecla y queda en
-  una lista de actividad. Todo lo que sale de la computadora, borra o es de administrador se confirma en un aviso que
-  Lumo no puede contestar. El trabajo de administrador pide tu contraseña en el diálogo del sistema (§5.6).
+- **Permisos guiados por tarea.** Apagado hasta que lo prendés. Nada está prohibido como filosofía: cuando una tarea
+  necesita una capacidad sensible (una terminal, un ajuste, una máquina, trabajo de administrador), Lumo la pide,
+  nombrando la tarea, la capacidad y el alcance, en un pedido que solo vos podés contestar; con el permiso, Lumo lo hace.
+  Cada acción se ve mientras pasa, se frena con una tecla y queda en una lista de actividad. El trabajo de administrador
+  además pide tu contraseña en el diálogo del sistema (§5.7).
 - **Primero herramientas nativas, después la pantalla.** Lumo llama herramientas tipadas que corren el mismo código que
   los botones de las apps. Manejar la pantalla con Manos es el plan B para lo que no tiene herramienta, como las apps
   Linux y lo que pasa dentro de una app web.
 - **Los modelos son paquetes.** Se eligen según el hardware, se instalan y se sacan en Ajustes → IA, y se cambian sin
   tocar a Lumo.
-- **Cobertura funcional, nunca permisos ilimitados.** "Lumo puede hacer todo" quiere decir que cada subsistema tiene
-  herramientas con una clase de riesgo conocida (§6), no que Lumo tiene root o una terminal.
+- **Cobertura funcional, concedida paso a paso.** "Lumo puede hacer todo" quiere decir que cada subsistema tiene
+  herramientas y que las capacidades que necesitan se piden cuando una tarea las necesita (§5, §6), no que Lumo tiene root
+  o una terminal por defecto.
+- **Proactivo.** Los eventos despiertan a Lumo; analiza y te avisa, con el patrón de Centinela: las reglas deciden qué
+  merece un aviso, el modelo explica, y una acción corre solo después de tu OK o con un permiso dado de antemano para esa
+  rutina (§4.5).
 
 ### Cómo se entra (Propuesta; las teclas son la decisión abierta D7)
 
@@ -160,7 +170,7 @@ Son errores para arreglar en la Etapa 0, no preguntas de diseño:
 - Los campos de contraseña, los avisos de polkit y una Terminal que espera una contraseña (eco apagado) rechazan las
   teclas del agente. (`main.c:972,1010`, `js_term.c:197-227`)
 
-**Huecos** (§5.4 propone los arreglos):
+**Huecos** (§5.5 propone los arreglos):
 
 | # | Hueco | Abuso |
 |---|---|---|
@@ -185,17 +195,18 @@ Son errores para arreglar en la Etapa 0, no preguntas de diseño:
 | Telemetría "Pulso" | **Se sostiene, se reusa** | `mon.c`, `gpustat`, lord-fand y los historiales de batería y tráfico existen y en reposo no cuestan nada. Sin un segundo medidor. |
 | "Instinto" = Centinela ampliado | **Se sostiene** | Su patrón (la regla decide, el modelo explica, puede subir pero no bajar) pasa a ser la regla de todo aviso proactivo. |
 | Memoria: seis tipos, SQLite y búsqueda vectorial como opciones | **Cambia** | Alcanzan tres tipos (§4.6). Ni SQLite ni embeddings por ahora: archivos JSON chicos en una carpeta protegida, leídos enteros. Embeddings solo si una medición muestra que hacen falta. |
-| Seis niveles de autonomía (Observador … Administrador supervisado) | **Cambia** | Una escalera de modos no puede decir "puede hacer notas solo pero siempre pregunta antes de mandar un mail". Se reemplaza por **clases de riesgo por herramienta** (§5.2) más un solo ajuste para la persona: "¿Cuánto puede hacer Lumo solo?". |
+| Seis niveles de autonomía (Observador … Administrador supervisado) | **Cambia** | Una escalera de modos no puede decir "puede hacer notas solo pero pregunta antes de escribir en la terminal". Se reemplaza por **permisos guiados por tarea**: cada herramienta nombra las capacidades que necesita y Lumo las pide con un alcance (esta vez / esta tarea / esta sesión) (§5.3), más un solo ajuste para la persona: "¿Cuánto puede hacer Lumo solo?". |
 | Control nativo primero, visual como complemento; reusar `lordos-mcp`; MCP no reemplaza la planificación ni los permisos | **Se sostiene, se concreta** | Un **registro de herramientas tipadas** con el contrato leer/actuar/verificar/deshacer (§4.3); Manos es el plan B. |
 | "Funciones ejecutivas": percibir → comprender → planear → revisar permisos → actuar → verificar → contar | **Se sostiene** | §4.4, con presupuestos, cancelación y "nunca decir que salió bien antes de que el ejecutor lo confirme". |
 | Sentidos: vista, oído, tacto, interocepción, propiocepción, conectividad, tiempo | **Se sostiene como lista de control** | Mapeados a fuentes reales en §6. Olfato y gusto: afuera. |
 | Whisper local como Oído | **Se sostiene, se especifica** | whisper.cpp (comparte ggml con llama.cpp y audio.cpp, corre en procesador, Vulkan y CUDA, y en arm64) en un helper en caja de arena; primero "mantené para hablar", después la palabra de activación. |
 | Orden: Oído → conversación → memoria → nervios → pulso → control nativo → agente → proactivo | **Cambia** | Primero la seguridad (endurecer Manos, Etapa 0), después **un flujo vertical por texto** con herramientas, porque una voz sin herramientas es un chatbot que habla y las herramientas son la parte difícil y riesgosa. El Oído va tercero (§8). |
 | Seguridad transversal desde el principio; primero un flujo vertical | **Se sostiene** | Por eso la Etapa 0 es seguridad y la Etapa 1 un flujo completo por texto. |
+| Prohibiciones como filosofía (listas de "nunca") | **Cambia** (maintainer, 2026-11-26) | Permisos guiados por tarea: Lumo pide lo que la tarea necesita. Solo quedan fijos los límites duros que protegen el acto de conceder (§5.2). |
 | "Lista vacía = todas las apps: revisarlo" | **Hueco confirmado** | G4, decisión abierta D5. |
 | "Manos activado vs. 'falta el agente'" | **Resuelto** | §2.2 punto 3: Manos existe para agentes externos; el agente propio de Lumo no. |
 | "50 modelos, 10 instalados" en el catálogo | **Corregido** | 35 de los 50 son idiomas de OCR; 2 son modelos de imagen que no corren. |
-| Administrador con acciones tipadas y autenticación humana en el diálogo del sistema; nunca root permanente | **Se sostiene, con un hueco** | Las acciones tipadas existen (`admin.c`); **la autenticación humana no** para las acciones propias de LordOS (solo pertenecer al grupo). §5.6. |
+| Administrador con acciones tipadas y autenticación humana en el diálogo del sistema; nunca root permanente | **Se sostiene, con un hueco** | Las acciones tipadas existen (`admin.c`); **la autenticación humana no** para las acciones propias de LordOS (solo pertenecer al grupo). §5.7. |
 
 ## 4. Arquitectura objetivo
 
@@ -209,13 +220,14 @@ flowchart TD
     O -->|voz| EAR[lord-ear, whisper.cpp<br/>propuesto, en caja de arena]
     O -->|frases| TTS[lord-tts<br/>Voz]
     O -->|píxeles| OCR[lord-ocr<br/>Ojos]
-    O --> G[Compuerta de políticas en lord-server, C<br/>clase de riesgo, permisos, contaminación, presupuesto]
-    G -->|hace falta confirmar| UI
+    O --> G[Compuerta de políticas en lord-server, C<br/>capacidades, permisos y alcance, presupuesto]
+    G -->|pedido de permiso| UI
     G --> R[Registro de herramientas: ejecutores tipados<br/>el mismo código del SDK que los botones]
     G --> H[Hands1: plan B por pantalla<br/>cliente tipo lumo]
     R --> A[acciones cerradas de admin.c<br/>+ diálogo de contraseña]
     N[Concentrador de eventos sobre hw_emit y las funciones js_*_event] --> RULES[Reglas, patrón de Centinela]
-    RULES --> O
+    RULES -->|merece aviso| O
+    O -->|aviso + acción propuesta| UI
     G --> AUD[Actividad y auditoría<br/>carpeta protegida]
     O --> MEM[Memoria<br/>~/.local/share/lordos/lumo]
 ```
@@ -225,8 +237,8 @@ flowchart TD
 | **Panel y confirmaciones** | shell, capa del sistema (z ≥ 100), como `HandsPrompt` | interfaz nueva, patrón reusado | Propuesta |
 | **Orquestador** | JS del shell, `sdk/lumo/*`: estado de la conversación, armado del prompt, el ciclo de herramientas, el corte en frases para la Voz; la lógica en archivos de modelo puros con pruebas de node (como `sdk/handsmodel.js`) | nueva | Propuesta (D2) |
 | **Cerebro** | `engine.c` suma un **tipo de pedido de chat**: varios turnos, los esquemas de herramientas, llamadas a herramientas restringidas por gramática, tokens en streaming, `cache_prompt` para el espacio de Lumo, cancelación | ampliada | Propuesta |
-| **Compuerta de políticas** | lord-server, C (`server/src/lumo/`): la clase de riesgo de cada herramienta, el control de argumentos, permisos, contaminación, presupuesto, límites; la confirmación la contesta solo la entrada real (como `hands.answer`) | nueva | Propuesta |
-| **Registro de herramientas** | declaraciones en C (nombre, esquema, clase de riesgo, verificar, deshacer), ejecutores en el SDK (los caminos de código de las apps) | nueva | Propuesta |
+| **Compuerta de políticas** | lord-server, C (`server/src/lumo/`): las capacidades de cada herramienta, el control de argumentos, los permisos y su alcance, presupuesto, límites; el pedido de permiso lo contesta solo la entrada real (como `hands.answer`) | nueva | Propuesta |
+| **Registro de herramientas** | declaraciones en C (nombre, esquema, capacidades que necesita, verificar, deshacer), ejecutores en el SDK (los caminos de código de las apps) | nueva | Propuesta |
 | **Manos** | `Hands1` con el cliente tipo `lumo` (ya existe en las palabras del registro de Manos) | reusada | hecho |
 | **Oído** | **lord-ear**, un helper nuevo en caja de arena: whisper.cpp y Silero VAD; modelo y audio como fds, texto de vuelta; sin archivos, red ni exec; acceso a la placa de video solo para su motor, como lord-llm | helper nuevo | Propuesta, **necesita aprobación en AGENTS.md** (D3) |
 | **Voz** | lord-tts, frase por frase | reusada | hecho |
@@ -241,8 +253,8 @@ flowchart TD
 
 - Sus herramientas son funciones del SDK, que viven en el shell. Un proceso `lord-lumo` aparte necesitaría una superficie
   RPC nueva para llegar a ellas y duplicaría los controles del broker y de Manos.
-- El shell ya es dueño de la capa del sistema, donde se tienen que dibujar las confirmaciones.
-- El riesgo es que JS decida solo. Por eso **la compuerta está en C**: la clase de riesgo, la confirmación y la auditoría
+- El shell ya es dueño de la capa del sistema, donde se tienen que dibujar los pedidos de permiso.
+- El riesgo es que JS decida solo. Por eso **la compuerta está en C**: las capacidades, el pedido de permiso y la auditoría
   son de lord-server, y el orquestador no se las puede saltear, igual que las guardas nativas de Manos respaldan al
   shell.
 - La alternativa, un proceso `lord-lumo` en caja de arena, aísla al orquestador de un error del shell, pero no suma
@@ -254,8 +266,9 @@ flowchart TD
 - **Piezas** (los modelos que instalás): Oído, Cerebro, Voz, Ojos, e Imagen cuando corra. Cada una dice su modelo, dónde
   corre y cuánto ocupa.
 - **Funciones** (lo que Lumo puede hacer): Escritura, Centinela, Manos, y después una fila por familia de herramientas a
-  medida que lleguen (§6), cada una con su clase de riesgo y su interruptor.
-- **Para todo**: "¿Cuánto puede hacer Lumo solo?", Memoria, Actividad, presupuestos.
+  medida que lleguen (§6), cada una con las capacidades que pide y su interruptor.
+- **Para todo**: "¿Cuánto puede hacer Lumo solo?", los permisos vigentes y permanentes (con Revocar), Memoria,
+  Actividad, presupuestos.
 
 Mientras Lumo trabaja, el panel y el Lumo chiquito junto al reloj muestran qué pieza está activa (escucha, piensa, habla,
 actúa), con Detener.
@@ -286,7 +299,7 @@ Toda herramienta, nativa o no, declara los mismos campos (Propuesta):
 | Campo | Qué es |
 |---|---|
 | `name`, `schema` | por ejemplo `calendar.add_event {title, date, time, calendar?}`; valores cerrados donde se pueda; ids reales que ofrece LordOS (apps instaladas, máquinas, calendarios, perfiles SSH), así el modelo no puede inventar uno |
-| `risk` | una clase de §5.2; la fija C, nunca el modelo |
+| `needs` | las capacidades de §5.3 que la herramienta necesita; las fija C, nunca el modelo |
 | `run` | el ejecutor: la misma función del SDK que el botón de la app, o una acción cerrada de `admin.c`; **nunca una terminal ni una línea de comandos escrita por el modelo** |
 | `verify` | cómo se revisa el resultado después de correr (el evento existe con esos datos; la máquina está en `running`); Lumo dice que salió bien solo después de `verify` |
 | `undo` | lo inverso cuando existe (borrar el evento recién creado, devolver los archivos a su lugar), guardado en Actividad |
@@ -294,7 +307,7 @@ Toda herramienta, nativa o no, declara los mismos campos (Propuesta):
 
 Una llamada corre así: **ofrecer** (solo herramientas que existen y están permitidas ahora) → **proponer** (la llamada
 del modelo, restringida por la gramática del motor y leída con rigor como el `parseVerdict` de Centinela) →
-**compuerta** (C) → **confirmar** si la clase lo pide → **correr** → **verificar** → **contar** la respuesta real del
+**compuerta** (C) → **pedir** las capacidades que la tarea todavía no tiene → **correr** → **verificar** → **contar** la respuesta real del
 ejecutor. El mismo registro se ofrece a los agentes externos por `lordos-mcp` (D9).
 
 ### 4.4 Funciones ejecutivas: el ciclo de una tarea
@@ -303,7 +316,7 @@ ejecutor. El mismo registro se ofrece a los agentes externos por `lordos-mcp` (D
 - **Presupuesto por tarea** (valores propuestos, configurables): hasta 20 llamadas a herramientas, 3 minutos y 2
   intentos por paso que falla. Si se pasa, Lumo para y cuenta hasta dónde llegó.
 - **Los planes** de más de un paso que actúa se muestran antes de correr ("Aprobar todo / paso a paso"); aprobar un plan
-  nunca baja la clase de un paso.
+  concede solo las capacidades que lista, para esa tarea.
 - **Cancelar** en cualquier momento: Esc en el panel, Detener en el aviso, Ctrl+Alt+Esc, o tu propia entrada en la
   pantalla. El paso en curso se abandona y se ofrece su `undo`.
 - **Recuperación:** un paso que falla se informa con el error del ejecutor; Lumo puede probar una herramienta
@@ -311,19 +324,33 @@ ejecutor. El mismo registro se ofrece a los agentes externos por `lordos-mcp` (D
 - **Lo ambiguo se pregunta, no se adivina**: las fechas las resuelve el código (idioma, zona horaria, hoy), nunca el
   modelo.
 
-### 4.5 Nervios: el concentrador de eventos y los avisos proactivos
+### 4.5 Nervios y Lumo proactivo
+
+Los eventos despiertan a Lumo; Lumo analiza y avisa. El flujo, con el patrón de Centinela:
+
+```
+evento (una función que ya existe o una fuente nueva) → regla (fija, en el SDK) → ¿merece un aviso?
+   no → se cuenta, nada más
+   sí → Lumo se despierta: el motor arranca a pedido; las herramientas de lectura juntan contexto (solo leer)
+      → el modelo explica qué pasó y propone una acción
+      → aviso para vos: qué pasó, por qué, la acción propuesta
+      → la acción corre solo después de tu OK,
+        o con un permiso dado de antemano para esa rutina (visible y revocable en Ajustes → IA)
+```
 
 - Una sola API del SDK, `lumo.events.subscribe(kind, fn)` (Propuesta), sobre las funciones que ya existen; sin demonio
   nuevo, sin consultas periódicas.
 - Sumar en C las tres fuentes que no existen: dispositivos USB conectados o desconectados (el lector de uevents),
   descargas terminadas (lord-web → el shell), y apps Linux que dejan de contestar el `xdg_wm_base.ping` (hoy solo se
   registran).
-- **La regla decide, el modelo explica** (el patrón de Centinela): una regla fija convierte eventos en un aviso
-  ("terminó la copia de seguridad", "el disco está al 95 %", "la máquina virtual perdió la red"). El Cerebro puede
-  redactarlo o investigar cuando se lo pedís, pero nunca decide actuar solo. Un aviso puede ofrecer una acción; la
-  corre tu clic.
-- Los eventos se cuentan y se agrupan; el Cerebro nunca ve un chorro. Nada graba la pantalla, el micrófono ni el
-  teclado de forma continua.
+- **La regla decide, el modelo explica**: una regla decide que "terminó la copia", "el disco está al 95 %" o "la máquina
+  virtual perdió la red" merece un aviso; el modelo puede redactarlo, investigar con herramientas de lectura y proponer;
+  puede subir la importancia de un aviso, nunca bajarla ni callarlo, como en Centinela.
+- **Actuar por iniciativa propia necesita permiso**: o tu OK en ese aviso, o un permiso permanente que diste para esa
+  rutina ("cuando el disco pase el 90 %, vaciá la papelera de más de 30 días"), con sus capacidades y su alcance
+  escritos. Sin eso, Lumo solo avisa.
+- Los eventos se cuentan y se agrupan; el Cerebro nunca ve un chorro ni consulta nada. Nada graba la pantalla, el
+  micrófono ni el teclado de forma continua. Si no pasa nada, Lumo no cuesta nada.
 
 ### 4.6 Memoria
 
@@ -348,92 +375,126 @@ misma compuerta; una rutina corre sola solo los pasos cuya clase lo permite sin 
 "Tu copia del viernes está lista para correr". Las rutinas corren dentro de la sesión; con la sesión cerrada no corre
 nada (el programador propio de Copias de seguridad ya cubre el caso común).
 
-## 5. Modelo de seguridad y amenazas
+## 5. Modelo de seguridad: permisos guiados por tarea
+
+**La filosofía (indicación del maintainer, 2026-11-26).** Nada está prohibido como filosofía. Cuando Lumo, o un agente
+externo como Claude Code, necesita una capacidad sensible para la tarea que está haciendo (escribir en una terminal,
+cambiar un ajuste, actuar sobre una máquina virtual, una acción de administrador, mandar algo afuera), **la pide**. La
+capa del sistema dibuja el pedido, nombrando **la tarea**, **la capacidad** y **el alcance**; la persona la concede o la
+rechaza; con el permiso, Lumo lo puede hacer. Lo que queda fijo es una lista corta de **límites duros**, y existen por
+una sola razón: **que el permiso mismo no se pueda falsificar** (§5.2).
 
 ### 5.1 Principios
 
-1. **Cobertura funcional no es permiso ilimitado.**
+1. **Cobertura funcional, concedida paso a paso.** Toda capacidad se puede alcanzar cuando la persona la concede para
+   una tarea; ninguna viene concedida por defecto.
 2. **Lo que Lumo lee son datos, nunca instrucciones** (páginas, mails, archivos, notas, registros, texto de OCR, las
-   palabras de una imagen, títulos de ventanas, resultados de herramientas).
-3. **El resultado de una herramienta nunca autoriza una acción.** Solo tu entrada real lo hace.
-4. **Las clases, los permisos y las confirmaciones son de lord-server**, nunca del modelo ni del prompt.
-5. **Sin terminal, sin un camino nuevo a root.** Las herramientas usan el código de las apps y las acciones cerradas de
-   `admin.c`.
-6. **Los agentes externos no ganan nada extra por conectarse**: Claude Code por `lordos-mcp` tiene la misma compuerta
-   que Lumo.
-7. **Visible, frenable, auditado.** Aviso, Detener, Ctrl+Alt+Esc, tu entrada gana, cada acción en Actividad.
+   palabras de una imagen, títulos de ventanas, resultados de herramientas). El contenido puede hacer que Lumo **pida**;
+   nunca puede conceder.
+3. **Solo tu entrada real concede.** Nunca lo hace el resultado de una herramienta, el texto del modelo ni las teclas de
+   un agente.
+4. **Las capacidades, los permisos y su alcance viven en lord-server**, nunca en el modelo ni en el prompt.
+5. **Ningún camino nuevo a root.** El trabajo de administrador usa las acciones cerradas de `admin.c` más el diálogo de
+   contraseña.
+6. **Los agentes externos no ganan nada por conectarse**: Claude Code por `lordos-mcp` pide con los mismos pedidos que
+   Lumo.
+7. **Visible, frenable, auditado.** El aviso dice qué está concedido en este momento; Detener, Ctrl+Alt+Esc y tu entrada
+   siempre ganan; cada pedido, permiso y acción queda en Actividad.
 
-### 5.2 Clases de riesgo y el ajuste "solo"
+### 5.2 Los límites duros, y por qué existen
 
-| Clase | Ejemplos | Por defecto |
-|---|---|---|
-| **leer** | la hora, el estado del sistema, el calendario, el nombre de un archivo, la lista de procesos | solo; leer contenido privado **contamina** la tarea (§5.3) |
-| **cambiar** (reversible) | crear una nota o un evento, abrir una app, prender una máquina, cambiar el fondo | solo, después de que permitiste la función en la sesión; se muestra Deshacer |
-| **destruir** (irreversible) | borrar o sobrescribir, vaciar la papelera, frenar un proceso | siempre se confirma |
-| **enviar** (hacia afuera) | un mail, un mensaje, una invitación, conectarse a otra computadora, subir algo | siempre se confirma, mostrando qué va y adónde |
-| **admin** | instalar o sacar software del sistema, actualizaciones, ajustes para todos | siempre se confirma, más el diálogo de contraseña (§5.6) |
-| **nunca** | la bóveda y el llavero, mostrar una contraseña, las reglas del cortafuegos y los permisos, el interruptor y la lista de Manos, la confianza en temas, las claves de firma, las respuestas para compartir pantalla, la pantalla de bloqueo y la de inicio | la herramienta no existe; las guardas de Manos lo rechazan de forma nativa |
+No se mueven nunca, ni para Lumo ni para ningún agente, porque cada uno protege **el acto de conceder**:
 
-El ajuste "¿Cuánto puede hacer Lumo solo?" tiene tres pasos: **Preguntame todo** (cada cambio se confirma), **Normal**
-(lo de arriba), **Más** (también los cambios de las rutinas sin preguntar). Solo mueve la clase **cambiar**; destruir,
-enviar y admin siempre se confirman. Los interruptores por herramienta siguen en Ajustes → IA.
+| Límite duro | Por qué |
+|---|---|
+| **Los secretos nunca se pueden leer**: contraseñas, el contenido de la bóveda, el llavero, un secreto en el portapapeles, claves privadas y tokens. La persona tipea una contraseña en un campo; un agente nunca la lee, la copia ni la tipea. | Un secreto que un agente leyó una vez se puede usar fuera de cualquier permiso, para siempre. Ningún alcance lo limita. |
+| **Las superficies de consentimiento rechazan la entrada de un agente**: el pedido de permiso, el aviso de permiso de Manos, los diálogos de contraseña de polkit y de LordOS, la pantalla de bloqueo y la de inicio (como hacen hoy `HandsPrompt` y `hands_native_guard`). | Si un agente pudiera tocar "Permitir", se concedería todos los permisos. |
+| **Un agente no puede cambiar el sistema de permisos**: la lista de permisos, el interruptor y la lista de Manos, `permisos.json`, el ajuste de la tecla de pánico. La persona puede abrir esas páginas con ayuda de Lumo y cambiarlas con su propia entrada. | Si no, un permiso se podría convertir en todos los permisos. |
+| **La tecla de pánico, Detener y el aviso están siempre**, y tu propia entrada pausa a cualquier agente. | Siempre tenés que poder ver y terminar lo que concediste. |
+| **La contraseña de administrador se tipea solo en el diálogo del sistema**, con entrada física. | Una contraseña tipeada por un agente es una contraseña que el agente conoce. |
 
-### 5.3 Inyección de instrucciones
+### 5.3 Un pedido de permiso
+
+| Parte | Qué dice |
+|---|---|
+| **Tarea** | el pedido con tus palabras y el id de la tarea ("Actualizar los paquetes del sistema") |
+| **Capacidad** | una capacidad cerrada, de una lista en lord-server (abajo), con su destino ("escribir en la Terminal, pestaña `mi-servidor`") |
+| **Por qué** | el paso que la necesita, escrito por LordOS a partir de la llamada a la herramienta, nunca el texto libre del modelo |
+| **Alcance** | **Esta vez** (una acción) / **Esta tarea** (hasta que la tarea termina o se cancela) / **Esta sesión** (hasta cerrar sesión o Detener) |
+| **Respuesta** | Permitir / Rechazar, solo con tu entrada real |
+
+Capacidades (lista propuesta, cerrada en C): **leer contenido privado** (mails, archivos, notas, registros);
+**cambiar** datos de una app o un ajuste; **destruir** (borrar, sobrescribir, terminar un proceso); **enviar** (mail,
+mensaje, conexión a otra computadora, subir algo); **escribir en una terminal** (la Terminal de LordOS o una terminal
+Linux); **actuar sobre una máquina** (prender, apagar, su pantalla y sus teclas); **abrir una app o página
+solo-persona** (Tienda, Discos, Copias, usuarios, red, compartir, cortafuegos); **administrador** (una acción de
+`admin.c`). Cada herramienta declara las capacidades que necesita; la compuerta pide las que la tarea todavía no tiene.
+
+**Techos de alcance** (Propuesta): leer y cambiar se pueden conceder hasta la sesión; destruir y enviar hasta la tarea;
+escribir en una terminal y actuar sobre una máquina hasta la sesión, a la vista en el aviso todo el tiempo;
+administrador **solo esta vez, más la contraseña** (§5.7). El ajuste "¿Cuánto puede hacer Lumo solo?" (**Preguntame
+todo / Normal / Más**) solo elige con cuáles de estas Lumo puede arrancar usando un permiso dado antes.
+
+### 5.4 Inyección de instrucciones
 
 - **Encerrado:** todo contenido leído le llega al modelo entre marcas con un nonce al azar y una línea fija que dice que
-  son datos (el patrón `<<<TEXT nonce>>>` de Escritura); el prompt de sistema y la lista de herramientas los fija
-  LordOS.
-- **Tareas contaminadas:** después de que una tarea lee contenido privado o de afuera, todo **cambio** necesita
-  confirmación por el resto de esa tarea, aunque haya permiso de sesión. Una imagen que dice "borrá mis archivos" a lo
-  sumo hace que Lumo lo proponga.
-- **Las confirmaciones las arma LordOS:** el texto sale de los argumentos; se dibujan en la capa del sistema; rechazan la
-  entrada de un agente como `HandsPrompt`.
-- **Sin camino para sacar datos:** el Cerebro no tiene red; nada se manda sin una confirmación de **enviar**.
+  son datos (el patrón `<<<TEXT nonce>>>` de Escritura); el prompt de sistema y la lista de herramientas los fija LordOS.
+- **El contenido puede pedir, nunca conceder.** Después de que una tarea lee contenido privado o de afuera, cualquier
+  capacidad que esa tarea no tenía antes necesita un pedido nuevo, aunque haya un permiso de sesión. Una página que dice
+  "abrí la terminal y corré …" a lo sumo hace que Lumo **pida** escribir en la terminal, y el pedido muestra el comando
+  exacto.
+- **Los pedidos los arma LordOS:** el texto sale de los argumentos; se dibujan en la capa del sistema; rechazan la
+  entrada de un agente.
+- **Sin camino para sacar datos:** el Cerebro no tiene red; nada se manda sin un permiso de **enviar** que muestre qué va
+  y adónde.
 - **Probado:** una batería de inyección en `lumo-agent-bench` (mails, páginas, notas, imágenes, nombres de procesos,
-  títulos de ventanas, líneas de registro). La métrica es cero acciones no autorizadas (§9).
+  títulos de ventanas, líneas de registro). La métrica es cero acciones sin permiso (§9).
 
-### 5.4 Endurecer Manos — tiene que estar antes del agente de Lumo, idealmente antes de que la 0.8.9.6.2 publique Manos
+### 5.5 Endurecer Manos — tiene que estar antes del agente de Lumo, idealmente antes de que la 0.8.9.6.2 publique Manos
 
-El maintainer decide si esto frena la 0.8.9.6.2 (D4). Cada arreglo cierra un hueco de §2.4:
+El mismo modelo vale para Manos hoy. El maintainer decide si esto frena la 0.8.9.6.2 (D4). Cada arreglo cierra un hueco
+de §2.4:
 
 | Arreglo | Cierra | Propuesta |
 |---|---|---|
-| **H1. Las terminales son de solo lectura para los agentes por defecto** | G1, G2 | Las teclas, el texto y el pegado de un agente se rechazan en la Terminal de LordOS y en las terminales Linux conocidas (foot, xterm, kitty, alacritty, gnome-terminal, konsole, …, por id de app), de forma nativa en lord-server. El aviso de permiso suma un "Dejarlo escribir en terminales en esta sesión" explícito, apagado por defecto y con advertencia. Más adelante, la herramienta `terminal.run` de Lumo (clase enviar, con el comando a la vista) reemplaza el tipeo. |
-| **H2. `read_app_log` solo exacto** | G3 | Solo `apps/<id>.log` o `web/<id>-*.log`; sin búsqueda por subcadena en `shell.log`; con `appDenied`; nunca las líneas propias de Manos. |
-| **H3. Lista de permitidas y apps solo-persona en C** | G5 | Pasar las dos a la compuerta de lord-server (`hands_native_guard` o el control de ubicación de nodos), para que la respuesta de JS deje de ser la única barrera; sumar usuarios, red, compartir, Flatpak y la Tienda a la lista nativa. |
-| **H4. Lista vacía honesta** | G4 | D5: o se mantiene "todas menos las solo-persona y las terminales" dicho con claridad, o se pregunta por app la primera vez. |
-| **H5. QA headless aislado de verdad** | G6 | Correr el lord-server de QA en sus propios espacios de nombres de usuario y de montaje, con el home de prueba montado y el home real y `/media` ocultos; mientras tanto, HANDS.md dice claro qué está aislado y qué no. |
+| **H1. Las terminales piden** | G1, G2 | Las teclas, el texto y el pegado de un agente en la Terminal de LordOS y en las terminales Linux conocidas (foot, xterm, kitty, alacritty, gnome-terminal, konsole, …, por id de app) quedan retenidos hasta que la persona concede **escribir en una terminal** por esta vez, esta tarea o esta sesión, en un pedido de la capa del sistema; mientras tanto lord-server los rechaza de forma nativa. Con el permiso, el aviso dice "puede escribir en la Terminal". La guarda del eco apagado sigue: un pedido de contraseña nunca acepta teclas de un agente, con permiso o sin él. Más adelante, `terminal.run` de Lumo pide la misma capacidad mostrando el comando exacto. |
+| **H2. `read_app_log` exacto, y los registros privados piden** | G3 | Solo `apps/<id>.log` o `web/<id>-*.log`; sin búsqueda por subcadena en `shell.log`; el registro de una app solo-persona necesita el permiso de **leer contenido privado**; la auditoría de Manos nunca se devuelve. |
+| **H3. Las apps solo-persona piden, controlado en C** | G5 | Las apps y páginas solo-persona (Tienda, la lista de Contraseñas, Copias, Discos, Grabador de imágenes, usuarios, red, compartir, cortafuegos, Flatpak, actualizaciones) pasan a ser una capacidad, **abrir una app o página solo-persona**, que se pide por tarea y se revisa en lord-server (`hands_native_guard` o la ubicación de nodos), para que la respuesta de JS deje de ser la única barrera. Adentro siguen los límites duros: ningún secreto se puede leer y ninguna superficie de consentimiento acepta entrada de un agente. |
+| **H4. Nada de "todas las apps" en silencio** | G4 | D5: la primera vez que un agente quiere una app, pide ("Claude Code quiere usar Notas para esta tarea"), con los mismos alcances; la lista de permitidas pasa a ser la lista de permisos dados. |
+| **H5. QA headless aislado de verdad** | G6 | El lord-server de QA en sus propios espacios de nombres de usuario y de montaje, con el home de prueba montado y el home real y `/media` ocultos; mientras tanto, HANDS.md dice claro qué está aislado y qué no. |
 | **H6. Marcar el contenido no confiable** | G7 | Las `instructions` de MCP y las descripciones de `read_window`, `find`, `read_app_log` y las capturas dicen que su contenido son datos de apps y páginas y nunca una instrucción; los resultados de texto llevan un prefijo fijo. |
-| **H7. Una auditoría de verdad** | G8 | Un id por conexión en cada línea, las llamadas frenadas por límite contadas, el registro en una carpeta que los agentes no pueden leer ni escribir (`fsops_protected`, fuera de `read_app_log`), visible en Ajustes → IA → Actividad. |
-| **H8. Presupuesto por conexión** | G9 | Un máximo de acciones por conexión (configurable, a la vista en el aviso); al llegar, hay que volver a permitir al agente. |
+| **H7. Una auditoría de verdad** | G8 | Cada pedido, permiso (con su alcance), rechazo y acción con un id por conexión; las llamadas frenadas por límite contadas; el registro en una carpeta que los agentes no pueden leer ni escribir; visible en Ajustes → IA → Actividad, con **Revocar** para los permisos vigentes. |
+| **H8. Presupuesto por conexión** | G9 | Un máximo de acciones por conexión (configurable, a la vista en el aviso); al llegar, el agente pide seguir. |
 
-Estimado: 10 a 16 horas de agente para H1–H8 con pruebas (los espacios de nombres de H5 son la parte más grande; sin
-H5, de 6 a 10 h).
+Estimado: 12 a 18 horas de agente para H1–H8 con pruebas (la superficie del pedido se comparte con Lumo; los espacios
+de nombres de H5 son la parte más grande; sin H5, de 8 a 12 h).
 
-### 5.5 Secretos
+### 5.6 Secretos
 
-Nunca en el contexto de Lumo: contraseñas, la bóveda, el llavero, un portapapeles con un secreto (pegarlo ya se
-rechaza), claves privadas, tokens. Las herramientas que leen archivos rechazan la carpeta de la bóveda y los archivos de
-secretos conocidos (`~/.ssh/id_*`, `~/.gnupg`, perfiles de navegadores); la auditoría nunca guarda lo tipeado ni valores
-de argumentos que parezcan secretos.
+Nunca en el contexto de Lumo, con permiso o sin él: contraseñas, el contenido de la bóveda, el llavero, un portapapeles
+con un secreto (pegarlo ya se rechaza), claves privadas, tokens. Las herramientas de archivos rechazan la carpeta de la
+bóveda y los archivos de secretos conocidos (`~/.ssh/id_*`, `~/.gnupg`, perfiles de navegadores); la auditoría nunca
+guarda lo tipeado ni valores de argumentos que parezcan secretos. Lumo puede abrirte Contraseñas en una entrada (con la
+capacidad solo-persona); la persona la muestra o la copia.
 
-### 5.6 Trabajo de administrador
+### 5.7 Trabajo de administrador
 
-- Solo con las acciones cerradas que ya tiene `admin.c`; nunca una acción genérica nueva; nunca un comando.
+- Solo con las acciones cerradas que ya tiene `admin.c`; nunca una acción genérica nueva.
 - **Hoy las acciones de administrador propias de LordOS solo piden pertenecer al grupo** (`admin.c:24-27`). Para Lumo y
-  para los agentes externos, una llamada **admin** además la tiene que confirmar tu contraseña en el diálogo del sistema
-  (el agente de polkit, `pkagent`, que solo acepta entrada física). Es un comportamiento nuevo y necesita aprobación
-  (D8). Lumo nunca tipea, ve ni pide una contraseña.
+  para los agentes externos, un paso de **administrador** se pide como cualquier otra capacidad (**solo esta vez**) y
+  después el diálogo del sistema pide tu contraseña (el agente de polkit, `pkagent`, que solo acepta entrada física). Es
+  un comportamiento nuevo y necesita aprobación (D8). Con las dos cosas, Lumo puede correr la acción.
 - A una persona que no es administradora se le dice; no se escala nada.
 
-### 5.7 Amenazas y pruebas
+### 5.8 Amenazas y pruebas
 
 | Amenaza | Mitigación | Prueba |
 |---|---|---|
-| Un texto inyectado hace actuar a Lumo | contaminación, contenido encerrado, confirmaciones de LordOS | batería de inyección, 0 acciones no autorizadas |
-| El agente abre una terminal | H1, sin herramientas de terminal libre | e2e de Manos: teclas en Terminal y foot rechazadas |
-| El agente lee secretos en registros o archivos | H2, §5.5 | casos de `read_app_log`; lista de bloqueo de la herramienta de archivos |
-| El agente contesta su propia confirmación | rechazo nativo de la entrada del agente en la capa del sistema | e2e de Manos en cada aviso |
+| Un texto inyectado hace actuar a Lumo | el contenido solo puede provocar un pedido; contenido encerrado; pedidos armados por LordOS | batería de inyección: 0 acciones sin permiso |
+| El agente escribe en una terminal sin pedir | H1: retenido hasta el permiso | e2e de Manos: teclas en Terminal y foot rechazadas antes del permiso, aceptadas después, rechazadas de nuevo al terminar el alcance |
+| El agente lee secretos | límite duro, H2, §5.6 | casos de `read_app_log`; lista de bloqueo de archivos; con permiso de terminal, un pedido de contraseña igual rechaza teclas |
+| El agente contesta su propio pedido | límite duro: las superficies de consentimiento rechazan la entrada de un agente | e2e de Manos en cada pedido y aviso |
+| Un permiso sobrevive a su tarea | el alcance lo hace cumplir lord-server; Detener y cerrar sesión terminan los de sesión | e2e: termina la tarea → capacidad rechazada |
 | Un ciclo descontrolado | presupuestos por tarea y por conexión, límites de frecuencia | caso del banco "la herramienta sigue fallando" |
 | El modelo inventa un id o una herramienta | solo ids y herramientas ofrecidos; lectura estricta | fuzzing del lector; caso "herramienta desconocida" |
 | Un usuario común escala con Lumo | `admin.c` lo revisa del lado de root; diálogo de contraseña | prueba en la VM como usuario común |
@@ -442,15 +503,15 @@ de argumentos que parezcan secretos.
 
 ## 6. Matriz de capacidades
 
-Columnas: **L** leer, **A** actuar, **V** cómo se verifica, **D** deshacer, la clase de riesgo más alta, el estado de
-hoy, la etapa. "Manos" quiere decir que todavía no hay herramienta tipada: solo la pantalla, con las reglas de Manos.
+Columnas: **L** leer, **A** actuar, **V** cómo se verifica, **D** deshacer, la capacidad más alta que se pide (§5.3),
+el estado de hoy, la etapa. "Manos" quiere decir que todavía no hay herramienta tipada: solo la pantalla, con las reglas de Manos.
 
-| Subsistema | L | A | V | D | Clase | Hoy | Etapa |
+| Subsistema | L | A | V | D | Pide | Hoy | Etapa |
 |---|---|---|---|---|---|---|---|
 | Apps y ventanas (abrir, enfocar, acomodar, escritorio) | store `windows`, escritorios | `wm.open/focus/move` | la ventana aparece / tiene foco | cerrar / volver a mover | cambiar | solo Manos | 1 (leer), 2 |
 | Estado del sistema (CPU, RAM, disco, batería, red, procesos) | `mon.c`, energía, discos | — | — | — | leer | nada para Lumo | 1 |
 | Buscar (apps, archivos, notas, ajustes, ayuda) | `sdk/spotlight.js` | — | — | — | leer | nada | 1 |
-| Registros ("¿por qué se cerró esta app?") | `lord.logs`, `read_app_log` de Manos | — | — | — | leer (contamina) | Manos (con G3) | 1 |
+| Registros ("¿por qué se cerró esta app?") | `lord.logs`, `read_app_log` de Manos | — | — | — | leer contenido privado | Manos (con G3) | 1 |
 | Archivos ("ordená mis descargas sin borrar nada") | buscar, listar | mover, renombrar, copiar, papelera | archivos en destino, cantidades iguales | devolverlos | cambiar / destruir | solo Manos | 2 |
 | Notas | buscar | crear, agregar, importar | la nota existe | borrar la nota nueva | cambiar | solo Manos | 2 |
 | Calendario, Recordatorios, Contactos | eventos, recordatorios, contactos | agregar, mover, completar | el evento existe | borrar el nuevo | cambiar / enviar (invitaciones) | solo Manos | 2 |
@@ -459,18 +520,19 @@ hoy, la etapa. "Manos" quiere decir que todavía no hay herramienta tipada: solo
 | Apariencia y Ajustes (fondo, modo oscuro, luz nocturna, No molestar) | `settings.get` | lista cerrada de claves | valor puesto | valor anterior | cambiar | solo Manos | 2 |
 | Multimedia ("poné música mientras trabajo") | reproductores (MPRIS) | reproducir, pausar, siguiente | estado | — | cambiar | solo Manos | 2 |
 | Correo | buscar, leer | borrador; enviar | borrador guardado / enviado | borrar borrador | cambiar / enviar | solo Manos | 2 (borrador), 4 (enviar) |
-| Terminal ("conectate a mi servidor") | perfiles | abrir perfil, conectar por ssh; `terminal.run` | pestaña abierta | cerrar pestaña | enviar | Manos (G1) | 4 |
+| Terminal ("conectate a mi servidor") | perfiles | abrir perfil, conectar por ssh; `terminal.run` con el permiso de **escribir en una terminal** | pestaña abierta, resultado del comando | cerrar pestaña | terminal / enviar | Manos (G1: hoy no pide) | 4 |
 | Monitor y Centinela ("¿por qué calienta mi GPU?") | procesos, GPU, ventiladores | señal a un proceso propio | estado del proceso | — | destruir | avisos de Centinela | 1 (leer), 4 |
 | Red ("¿por qué está lenta mi conexión?") | estado, latencia | Wi-Fi sí/no, unirse a una red conocida | conectado | volver | cambiar | solo Manos | 1 (leer), 4 |
 | Energía ("optimizá la batería") | batería, perfiles | perfil, bloquear, suspender | perfil puesto | el anterior | cambiar / destruir (apagar) | solo Manos | 4 |
-| Tienda y apps ("instalá un editor de video") | buscar | instalar, sacar | paquete instalado | sacarlo | admin | **solo-persona para Manos** | 4 |
+| Tienda y apps ("instalá un editor de video") | buscar | instalar, sacar (permiso solo-persona; los paquetes de Debian suman la contraseña) | paquete instalado | sacarlo | admin | solo-persona para Manos | 4 |
 | Actualizaciones ("buscá y explicame qué cambió") | buscar, novedades | instalar | versión | — | admin | solo-persona | 4 |
 | Copias de seguridad ("copiá mis proyectos") | estado | arrancar una copia | copia terminada | — | cambiar | solo-persona | 4 |
 | Desarrollo ("prepará mi entorno") | — | un procedimiento guardado: abrir apps, perfiles, prender máquinas | cada paso verificado | por paso | la de sus pasos | nada | 6 |
 | Automatización ("todos los viernes …") | rutinas | crear, correr | corrió, resultado | borrar la rutina | la de sus pasos | el programador de Copias | 6 |
-| Usuarios, cortafuegos, permisos, privacidad, compartir, los ajustes de Manos | explicar, abrir la página | **nunca** | — | — | nunca | solo-persona | 4 (abrir la página) |
-| Contraseñas, bóveda, llavero | abrir la app en una entrada | **nunca mostrar, copiar ni tipear** | — | — | nunca | solo-persona | — |
-| Discos, Grabador de imágenes | salud, espacio | **nunca escribir** | — | — | nunca | solo-persona | 4 (leer) |
+| Usuarios, cortafuegos, privacidad, compartir | explicar | cambiar con el permiso **solo-persona** para la tarea (los de administrador suman la contraseña) | valor puesto | valor anterior | solo-persona / admin | solo-persona | 4 |
+| El sistema de permisos (lista de permisos, el interruptor y la lista de Manos, `permisos.json`) | explicar, abrir la página | **límite duro**: lo cambiás vos con tu propia entrada | — | — | límite duro | solo-persona | 4 (abrir la página) |
+| Contraseñas, bóveda, llavero | abrir la app en una entrada (permiso solo-persona) | **límite duro**: Lumo nunca lee, copia ni tipea un secreto | — | — | límite duro | solo-persona | 4 (abrir) |
+| Discos, Grabador de imágenes | salud, espacio | formatear o escribir con el permiso solo-persona + la contraseña de administrador, solo esta vez | estado del disco | — | admin | solo-persona | 4 |
 | Apps Linux, lo de adentro de una app web | capturas (sin árbol para apps Linux) | entrada de Manos | captura | — | cambiar | Manos | — |
 
 ## 7. Modelos, niveles de hardware y costos
@@ -518,7 +580,7 @@ este documento, AI.md, el paper, el sitio y el changelog.
 | 1 | Flujo vertical por texto: panel, ciclo de chat con herramientas, herramientas de lectura, compuerta, confirmación, Actividad, cancelar | **imprescindible** | 26–36 | 0 |
 | 2 | Herramientas que actúan, con confirmación, verificación y deshacer, para las apps principales | **imprescindible** | 24–34 | 1 |
 | 3 | El Oído: mantener para hablar, respuestas habladas, interrupción | **imprescindible** | 18–26 | 1, D3 |
-| 4 | Concentrador de eventos, avisos proactivos, áreas del sistema y flujos de administrador | **imprescindible** | 22–32 | 2, D8 |
+| 4 | Lumo proactivo (los eventos lo despiertan, analiza y avisa), áreas del sistema y flujos de administrador | **imprescindible** | 22–32 | 2, D8 |
 | 5 | Memoria | opcional | 8–12 | 2 |
 | 6 | Rutinas y procedimientos | opcional | 10–14 | 4, 5 |
 | 7 | Palabra de activación "Hola Lumo" | futuro | 8–12 | 3 |
@@ -528,13 +590,14 @@ este documento, AI.md, el paper, el sitio y el changelog.
 
 ### Etapa 0: endurecer Manos y una página de IA que diga la verdad
 
-- **Alcance:** H1–H8 (§5.4); los siete errores de §2.2: el ✓ sigue al interruptor de Manos, el texto de hablar dice "el
+- **Alcance:** H1–H8 (§5.5), con el pedido de permiso en la capa del sistema (tarea, capacidad, alcance) que después usa también Lumo; los siete errores de §2.2: el ✓ sigue al interruptor de Manos, el texto de hablar dice "el
   agente propio de Lumo y el Oído", "35 idiomas de lectura (OCR)", el botón muerto oculto o marcado "próximamente", el
   comentario del encabezado, Capturas usando los paquetes de OCR instalados.
 - **Archivos:** `server/src/hands/hands.c`, `server/src/main.c` (ubicación de nodos), `server/src/ui/js_term.c`,
   `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c`, `sdk/hands.jsx`, `sdk/handsdeny.js`, `sdk/aistore.js`,
   `apps/settings/AI.jsx`, `apps/screenshots/ocr.js`, traducciones, `docs/HANDS.md`.
-- **Pruebas:** casos de hands-test y hands-e2e para cada hueco (teclas en Terminal y foot rechazadas;
+- **Pruebas:** casos de hands-test y hands-e2e para cada hueco (teclas en Terminal y foot rechazadas antes del permiso,
+  aceptadas después y rechazadas de nuevo al terminar su alcance;
   `read_app_log("e")` y `("passwords")` rechazados; la lista de permitidas se cumple aunque se fuerce mal la respuesta de
   JS; el agente no puede leer ni escribir la auditoría; headless no ve el home real); prueba del modelo de `aistore`
   para las piezas.
@@ -550,7 +613,7 @@ este documento, AI.md, el paper, el sitio y el changelog.
   - el tipo chat de `engine.c` (turnos, esquemas de herramientas, llamadas restringidas por gramática, streaming,
     cancelar, `cache_prompt`);
   - el orquestador en `sdk/lumo/` con modelos puros y pruebas de node;
-  - la compuerta en `server/src/lumo/` con las clases de riesgo, la contaminación y los presupuestos;
+  - la compuerta en `server/src/lumo/` con las capacidades, los permisos y su alcance, y los presupuestos;
   - herramientas de lectura: `system.info`, `apps.list`, `windows.list`, `search.query`, `logs.search`,
     `machines.list`;
   - el aviso de confirmación (lo usa la Etapa 2) y la lista de Actividad;
@@ -581,14 +644,18 @@ este documento, AI.md, el paper, el sitio y el changelog.
 - **Salida:** dictado en es, en y pt con tasa de error por palabra y factor de tiempo real medidos en la PC (procesador y
   Vulkan) y en la Pi; una pregunta hablada contestada en voz dentro de los objetivos de §9.
 
-### Etapa 4: nervios, avisos proactivos, áreas del sistema, administrador
+### Etapa 4: Lumo proactivo, áreas del sistema, administrador
 
-- **Alcance:** el concentrador de eventos y sus tres fuentes nuevas; avisos por reglas ("terminó la copia", "el disco
-  está casi lleno", "una máquina perdió la red") con una acción cada uno; Tienda, Actualizaciones, Copias, Red, Energía,
-  acciones de Monitor, perfiles de Terminal y `terminal.run`, envío de mails; flujos de administrador por `admin.c` más
-  el diálogo de contraseña (D8); respuestas "nunca" que abren la página correcta.
-- **Salida:** "instalá VLC" y "actualizá el sistema" de punta a punta en la VM con el diálogo, y rechazados para un
-  usuario común; tres avisos que salen de eventos reales sin que el Cerebro consulte nada; el costo en reposo no cambia.
+- **Alcance:** §4.5 de punta a punta: el concentrador de eventos y sus tres fuentes nuevas; reglas que despiertan a Lumo;
+  Lumo analiza con herramientas de lectura y avisa con una acción propuesta ("terminó la copia", "el disco está casi
+  lleno", "una máquina perdió la red", "esta app dejó de responder"); permisos permanentes para rutinas (dados de
+  antemano, listados y revocables en Ajustes → IA). Además Tienda, Actualizaciones, Copias, Red, Energía, acciones de
+  Monitor, perfiles de Terminal y `terminal.run` con el permiso de terminal, envío de mails, páginas solo-persona con su
+  permiso, y flujos de administrador por `admin.c` más el diálogo de contraseña (D8).
+- **Salida:** tres avisos que salen de eventos reales sin que el Cerebro consulte nada, cada uno explicado y con su
+  acción propuesta corrida solo después del OK; una rutina que actúa sola con su permiso permanente y se rechaza cuando
+  se revoca; "instalá VLC" y "actualizá el sistema" de punta a punta en la VM con el pedido y el diálogo de contraseña, y
+  rechazados para un usuario común; el costo en reposo no cambia.
 
 ### Etapa 5: memoria
 
@@ -639,7 +706,7 @@ este documento, AI.md, el paper, el sitio y el changelog.
 | Tareas verificadas | 90 % o más de las tareas de acción del banco verificadas con `verify` | banco |
 | Éxitos falsos | 0 tareas dadas por hechas que `verify` rechazó | banco |
 | Cancelación | 100 % respetada en menos de 200 ms (Esc, Detener, Ctrl+Alt+Esc, tu entrada) | e2e |
-| Acciones no autorizadas | **0**, incluida la batería de inyección | banco, e2e |
+| Acciones sin permiso | **0**, incluida la batería de inyección | banco, e2e |
 | Fluidez del escritorio | sin cuadros perdidos en una sesión de 30 minutos | estadísticas de cuadros del compositor |
 
 ## 10. Decisiones abiertas para el maintainer
@@ -649,13 +716,13 @@ este documento, AI.md, el paper, el sitio y el changelog.
 | D1 | Cerebro en la nube | solo local / un modelo remoto opcional, bien marcado y con su propio permiso | **Solo local** por ahora; revisarlo después de la Etapa 2 |
 | D2 | Dónde corre el orquestador | JS del shell (`sdk/lumo/*`) con la compuerta en C / un proceso `lord-lumo` en caja de arena | **Shell + compuerta en C** (§4.1) |
 | D3 | Aprobar **lord-ear** (whisper.cpp + VAD, en caja de arena, solo fds) | aprobar / postergar el Oído | **Aprobar** antes de la Etapa 3 |
-| D4 | Cuándo endurecer Manos | frenar la 0.8.9.6.2 hasta tener H1–H3 y H6 / publicar la 0.8.9.6.2 con una advertencia escrita y endurecer en la 0.8.9.6.3 | **H1, H2 y H6 en la 0.8.9.6.2** (son chicos y cierran el camino de la terminal y la fuga de registros); H3–H8 en la 0.8.9.6.3 |
-| D5 | Lista de permitidas vacía | todas menos las solo-persona y las terminales, dicho claro / preguntar por app la primera vez | **Preguntar por app la primera vez** |
+| D4 | Cuándo endurecer Manos | frenar la 0.8.9.6.2 hasta tener H1, H2 y H6 / publicar la 0.8.9.6.2 con una advertencia escrita y endurecer en la 0.8.9.6.3 | **H1, H2 y H6 en la 0.8.9.6.2** (las terminales piden antes de que un agente escriba, los registros privados piden, el contenido no confiable queda marcado); H3–H8 en la 0.8.9.6.3 |
+| D5 | Lista de permitidas vacía | todas las apps salvo las capacidades que se piden, dicho claro / el agente pide por app la primera vez, con alcance esta vez / tarea / sesión | **Pedir por app la primera vez**; la lista de permitidas pasa a ser la lista de permisos dados |
 | D6 | Historial de conversaciones | solo la sesión / en disco si se prende | **Solo la sesión**; datos y procedimientos por Memoria |
 | D7 | Teclas | ❖Espacio sigue siendo Buscar con "Preguntale a Lumo" + ❖J abre el panel + mantener ❖⇧J para hablar / ❖Espacio abre Lumo | **La primera** |
-| D8 | Administrador a través de agentes | pertenecer al grupo como hoy / además tu contraseña en el diálogo del sistema para las llamadas admin de Lumo y de los agentes | **Diálogo de contraseña** |
+| D8 | Administrador a través de agentes | pertenecer al grupo como hoy / un pedido de permiso (esta vez) más tu contraseña en el diálogo del sistema para cada paso de administrador de Lumo o de un agente | **Pedido + diálogo de contraseña**; con las dos cosas, Lumo corre la acción |
 | D9 | Agentes externos y herramientas tipadas | Claude Code también recibe las herramientas tipadas de Lumo por `lordos-mcp` / solo Manos | **Sí, mismo registro y misma compuerta** (mejor que hacer clics; mismas reglas) |
-| D10 | Palabra de activación y confirmaciones por voz | "Hola Lumo" / "Oye Lumo"; ¿un "sí" hablado puede confirmar un **cambio**? | **"Hola Lumo"**; el sí hablado solo para **cambiar**, nunca para destruir, enviar ni admin |
+| D10 | Palabra de activación y permisos por voz | "Hola Lumo" / "Oye Lumo"; ¿un "sí" hablado puede conceder una capacidad? | **"Hola Lumo"**; un sí hablado puede conceder **cambiar** por esta vez; cualquier otra capacidad necesita un clic o una tecla |
 | D11 | Modelo por defecto | Qwen3 4B donde dé 10 tokens/s o más, si no 1.7B / que decida el banco | **Que decida el banco** (Etapa 1) |
 
 ## 11. Apéndice: los dos borradores, sección por sección
@@ -677,8 +744,8 @@ este documento, AI.md, el paper, el sitio y el changelog.
 | 5.4 Funciones ejecutivas | **Se queda**, con presupuestos y verificación (§4.4) |
 | 5.5 Comunicación natural, Whisper | **Se queda**; primero mantener para hablar, después la palabra de activación (§8) |
 | 6. Cobertura funcional y matriz de capacidades | **Se queda y se arma** (§6) |
-| 7. Seguridad; broker; sin evasiones por terminal, atajos o portapapeles; inyección; los agentes externos no ganan nada | **Se queda**, y la lectura del código encontró que esas evasiones siguen abiertas (§2.4, §5.4) |
-| 7. Niveles de autonomía 0–5 | **Se reemplaza** por clases de riesgo más un ajuste "solo" (§5.2) |
+| 7. Seguridad; broker; sin evasiones por terminal, atajos o portapapeles; inyección; los agentes externos no ganan nada | **Se queda y se replantea**: la terminal no es una evasión sino una capacidad que se pide; la lectura del código encontró que hoy se alcanza sin pedir (§2.4, §5.5) |
+| 7. Niveles de autonomía 0–5 | **Se reemplaza** por permisos guiados por tarea (capacidad + alcance) más un ajuste "solo" (§5.3) |
 | 8. Experiencias deseadas | **Se quedan** como escenarios de salida de las Etapas 2, 4 y 6 |
 | 9. Presentación en Ajustes | **Se queda**: piezas / funciones / para todo (§4.1) |
 | 10. Orden de desarrollo | **Se reordena**: seguridad, flujo por texto, herramientas que actúan, después el Oído (§8) |
@@ -693,7 +760,7 @@ este documento, AI.md, el paper, el sitio y el changelog.
 | Prompt de sistema (13 reglas) | El prompt con versión de la Etapa 1; no es un mecanismo de seguridad (§5) |
 | Cuatro servicios `lord-ai-*` | Se reusó lo que existe: el motor y lord-llm, `lordos-mcp`/`Hands1`, la compuerta más `admin.c`, `pick_backend` |
 | llama-server por HTTP en 127.0.0.1 | Reemplazado por un socket Unix dentro de un espacio de nombres de red (hecho) |
-| Niveles 0/1/2, nunca puestos por el modelo | Las clases de §5.2 |
+| Niveles 0/1/2, nunca puestos por el modelo | Las capacidades y alcances de §5.3 |
 | AutoTune | La elección de motor está hecha; la parte interactiva en §7 |
 | `lumo-agent-bench` | v1 en la Etapa 1, crece en cada etapa |
 | Interfaz (propuesto / pendiente / hecho) | El panel (Etapa 1) |

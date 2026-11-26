@@ -32,6 +32,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **The target architecture** (the orchestrator in the shell, a policy gate in C, typed tools with read/act/verify/
     undo, `lord-ear` as the one new helper), a capability matrix, models and hardware tiers, Stages 0–9 with
     agent-hours, metrics, and eleven open decisions.
+  - **Guided permissions by task** (the maintainer's direction): nothing is forbidden as a philosophy; when a task needs a
+    sensitive capability (typing in a terminal, a setting, a machine, administrator work) Lumo or an external agent
+    asks in a system-layer request naming the task, the capability and the scope (this time, this task, this session),
+    and with the grant it can do it; administrator steps also need the password in the system dialog. Only the hard
+    limits that keep a permission from being forged stay fixed (secrets never readable, consent surfaces never
+    answerable by an agent, the permission system unchangeable by agents, the panic key and the banner).
+  - **Proactive Lumo**: events wake it, rules decide what deserves a notice, the model explains, and an action runs only
+    after the person's OK or a permission granted in advance for that routine (Sentinela's pattern).
+  - The document is analysis and plan only; nothing is being implemented.
 - **Hands (Manos): an AI agent uses the LordOS desktop** (in development; approved by the maintainer on 2026-11-26,
   AGENTS.md; docs/HANDS.md). Modelled on Claude in Chrome: Claude Code today, and later Lumo's own agent, reads the
   windows as a tree, clicks, types, scrolls and takes screenshots through lord-server.
