@@ -22,6 +22,13 @@ export const handsVmOf = (winId) => (typeof winId === 'string' && vms.has(winId)
 // a machine's window Hands may not use: no agent key while it is in front
 export const handsVmDenied = (winId) => { const v = handsVmOf(winId); return !!v && !v.allowed; };
 
+// what runs now is an AI agent's doing, deferred or not (lord.hands.agentOwnsInput: hands_agent_owns_input, sticky until
+// the person's own click or key). Fail closed: when it can't be told (no lord.hands, an older lord-server, an error), it
+// counts as the agent's
+export function agentOwnsInput() {
+  try { return !(typeof lord !== 'undefined' && !!lord.hands && typeof lord.hands.agentOwnsInput === 'function' && lord.hands.agentOwnsInput() === false); } catch (e) { return true; }
+}
+
 // the machines' library ($HOME/Machines, links followed; lord.vm.inLibrary): Files and the file picker keep it out of an
 // AI agent's reach (handsDeny), so it is never a way around a machine's switch
 export function inMachinesLibrary(path) {

@@ -5,7 +5,7 @@
 // guest and blacks the picture out of an agent's screenshot by itself (ui/js_vm.c). The window says which machine it
 // shows (sdk/handsvm.js): windows_context's kind "vm", the banner's "… is using the machine “Ubuntu”".
 import { useEffect, useState } from 'react';
-import { handsVmRegister, handsVmUnregister, handsVmTouch, handsStatus, useStore } from '@lordos/sdk';
+import { handsVmRegister, handsVmUnregister, handsVmTouch, handsStatus, useStore, agentOwnsInput } from '@lordos/sdk';
 
 // may Hands use the machine in dir now: never a protected (anonymity) machine's window, and false when it can't be known
 export function handsAllowedFor(dir, prot) {
@@ -33,6 +33,8 @@ export function useHandsVm(winId, dir, name, prot) {
 
 // the window's guest got input: the banner names the machine when it was the agent's
 export const touchHands = (winId) => handsVmTouch(winId);
+// what runs now is an AI agent's doing, deferred or not (sdk/handsvm.js agentOwnsInput: sticky, fail closed)
+export { agentOwnsInput };
 // the input being handled now is an AI agent's (lord.hands.injecting): it never captures the mouse
 export function agentInput() {
   try { return typeof lord !== 'undefined' && !!lord.hands && lord.hands.injecting() === true; } catch (e) { return false; }

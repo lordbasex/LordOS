@@ -185,6 +185,16 @@ eq('log lines that hold the pattern', filterLog('a error 1\nb ok\nc ERROR 2', 'e
   V.handsVmCallEnded('hands: claude type ok', 'machines#vm-a');
   V.handsVmReset();
   eq('vm: Stop forgets it', V.handsVmTarget.get(), null);
+  // the sticky answer for a queued request (an "Open with" made after the agent's click): fail closed when unknown
+  globalThis.lord = { hands: { injecting: () => false, agentOwnsInput: () => true } };
+  yes('vm: a request made after the agent\'s click, injection over, is the agent\'s', V.agentOwnsInput() === true);
+  globalThis.lord = { hands: { injecting: () => false, agentOwnsInput: () => false } };
+  yes('vm: after the person\'s own click it is the person\'s', V.agentOwnsInput() === false);
+  globalThis.lord = { hands: { injecting: () => false } };
+  yes('vm: an older lord-server that can\'t say: the agent\'s', V.agentOwnsInput() === true);
+  globalThis.lord = { hands: { agentOwnsInput: () => { throw new Error('x'); } } };
+  yes('vm: an error: the agent\'s', V.agentOwnsInput() === true);
+  globalThis.lord = { hands: { injecting: () => inj } };
   V.handsVmUnregister('machines#vm-a');
   eq('vm: unregistered', V.handsVmOf('machines#vm-a'), null);
   delete globalThis.lord;

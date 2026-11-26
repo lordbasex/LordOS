@@ -23,7 +23,7 @@ import { readMeta, writeMeta, readCpuUse, isProtectedMachine } from './meta.js';
 import { CloneSheet } from './clone.jsx';
 import { ExportSheet, ImportExportSheet } from './vmkey.jsx';
 import { withAsk } from './openwith.js';
-import { agentInput } from './handsvm.js';
+import { agentOwnsInput } from './handsvm.js';
 import { disposableOf, disposableAllowed, disposableToggle } from './storagemodel.js';
 import { libraryItems, groupMenu, groupShows } from './group.js';
 import { GroupMark, TorChip, groupLine, groupStateOf, groupColors, startGroup, stopGroup, FreshDialog, GroupSnapDialog, DeleteGroupDialog, RenameGroupDialog, RepairGroupDialog, groupJob, groupWorkText } from './groupui.jsx';
@@ -55,7 +55,7 @@ let askSeq = 0;
 export function openInMachine(m, path) {
   if (typeof path !== 'string' || !path.startsWith('/')) return false;
   // an AI agent's input asking for it is recorded, and refused when the file would go in (vmwindow.jsx; docs/HANDS.md)
-  openAsks.set((x) => withAsk(x, m.dir, path, ++askSeq, Date.now(), agentInput()));
+  openAsks.set((x) => withAsk(x, m.dir, path, ++askSeq, Date.now(), agentOwnsInput()));
   openMachine(m);
   return true;
 }

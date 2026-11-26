@@ -26,7 +26,7 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, stopHands, answerHands, refreshHands } from './hands.jsx';
-export { handsVmRegister, handsVmUnregister, handsVmTouch, handsVmOf, handsVmTarget, inMachinesLibrary } from './handsvm.js';
+export { handsVmRegister, handsVmUnregister, handsVmTouch, handsVmOf, handsVmTarget, inMachinesLibrary, agentOwnsInput } from './handsvm.js';
 import { HandsPrompt, HandsBanner } from './hands.jsx';
 export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor } from './writing.jsx';
 export { writingEnabled } from './writingmodel.js';

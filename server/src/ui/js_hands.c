@@ -6,6 +6,8 @@
  *   lord.hands.stop()              the banner's Stop: every client stopped, every grant forgotten
  *   lord.hands.status()            {on, qa, allow, clients: [{bus, name, exe, kind, state, actions}], events}
  *   lord.hands.injecting()         the input being handled now is the agent's (it is counted in status().events)
+ *   lord.hands.agentOwnsInput()    the sticky answer (hands_agent_owns_input): the agent's input came after the person's
+ *                                  last real click or key, so what runs now, deferred or not, is the agent's doing
  *
  * lord-server calls the shell back through __lordHands(op, json) (the tree, refs, windows, opening; sdk/hands.jsx) and
  * tells it of changes through __lordHandsEvent(json). */
@@ -64,12 +66,18 @@ static JSValue f_injecting(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewBool(c, hands_injecting());
 }
 
+static JSValue f_agent_owns(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return JS_NewBool(c, hands_agent_owns_input());
+}
+
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("serve", 2, f_serve),
     JS_CFUNC_DEF("answer", 2, f_answer),
     JS_CFUNC_DEF("stop", 0, f_stop),
     JS_CFUNC_DEF("status", 0, f_status),
     JS_CFUNC_DEF("injecting", 0, f_injecting),
+    JS_CFUNC_DEF("agentOwnsInput", 0, f_agent_owns),
 };
 
 void js_hands_register(JSContext *c, JSValue lord) {

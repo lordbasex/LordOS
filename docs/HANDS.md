@@ -209,8 +209,8 @@ passwords and files. Hands may use it only when the person said so for that mach
 - **The machine's consents stay the person's, on or off**: the clipboard's question ("Ask before each paste") and a
   link from the guest are `handsDeny` always, and lord-server refuses natively whatever the switch says: opening the
   clipboard's way on an agent's click (`clipboardGate`), answering its question (`clipboardAnswer`), opening a guest's
-  link, sending a file into the machine (`sendFile`; a queued "Open with" an agent's input asked for is marked and never
-  goes in), connecting or disconnecting a USB device (`usbAttach`, `usbDetach`) or changing its rules (`usbAuto`), all
+  link, sending a file into the machine (`sendFile`; a queued "Open with" is marked by the sticky answer when it is made,
+  `lord.hands.agentOwnsInput()`, and goes in only when it was the person's; one that can't be attributed never does), connecting or disconnecting a USB device (`usbAttach`, `usbDetach`) or changing its rules (`usbAuto`), all
   with the sticky check, turning the microphone on, and any `lord.vm.set` of a channel (Hands, Automation, the agent, clipboard,
   shared folders, transfer folder, network and ports, files, links and notifications from the guest, USB) after an
   agent's input.

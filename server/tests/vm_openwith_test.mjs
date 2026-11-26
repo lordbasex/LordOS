@@ -43,8 +43,8 @@ eq('step: tools that open → send', openStep(3, { state: 'running', agent: win(
 eq('step: tools that can\'t → cant', openStep(3, { state: 'running', agent: win(C.windows) }), 'cant');
 
 let asks = {};
-asks = withAsk(asks, '/m/a', '/home/u/x.exe', 1, 100);
-asks = withAsk(asks, '/m/a', '/home/u/x.exe', 2, 200);
+asks = withAsk(asks, '/m/a', '/home/u/x.exe', 1, 100, false);
+asks = withAsk(asks, '/m/a', '/home/u/x.exe', 2, 200, false);
 eq('a path asked twice waits once', asks['/m/a'].map((a) => a.id), [1]);
 for (let i = 0; i < OPEN_QUEUE + 3; i++) asks = withAsk(asks, '/m/a', `/f${i}`, 10 + i, 300);
 eq('at most OPEN_QUEUE wait', asks['/m/a'].length, OPEN_QUEUE);
@@ -52,9 +52,12 @@ eq('taken', withoutAsks(asks, '/m/a'), {});
 eq('nothing to take', withoutAsks({}, '/m/z'), {});
 // an "Open with" an AI agent's input asked for is kept as such and never goes in, whenever it is answered (docs/HANDS.md)
 let ag = withAsk({}, '/m/b', '/home/u/a.txt', 30, 100, true);
-ag = withAsk(ag, '/m/b', '/home/u/b.txt', 31, 100);
-eq('the agent\'s ask is marked', ag['/m/b'].map((a) => !!a.agent), [true, false]);
-eq('only the person\'s asks go in', personAsks(ag['/m/b']).map((a) => a.id), [31]);
+ag = withAsk(ag, '/m/b', '/home/u/b.txt', 31, 100, false);
+ag = withAsk(ag, '/m/b', '/home/u/c.txt', 32, 100);                 // not attributed: counts as the agent's
+ag = withAsk(ag, '/m/b', '/home/u/d.txt', 33, 100, undefined);
+eq('the agent\'s ask is marked', ag['/m/b'].map((a) => a.agent), [true, false, true, true]);
+eq('only the person\'s asks go in (fail closed)', personAsks(ag['/m/b']).map((a) => a.id), [31]);
+eq('an ask with no mark never goes in', personAsks([{ id: 1, path: '/x' }]), []);
 eq('personAsks of nothing', personAsks(null), []);
 eq('stale after OPEN_WAIT_MS', [askStale({ at: 0 }, OPEN_WAIT_MS), askStale({ at: 0 }, OPEN_WAIT_MS + 1)], [false, true]);
 console.log(`vm-openwith-test: ${pass} passed, ${fail} failed`);
