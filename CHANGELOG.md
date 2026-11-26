@@ -70,7 +70,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **The machine's consents are the person's whatever the switch says**: the clipboard's question and a guest's link
     are always `handsDeny`, and lord-server refuses an agent's input natively for the clipboard's gate and answer, a
     guest link's Open, sending a file in, USB devices and their rules, the microphone, and every channel `lord.vm.set`
-    changes (security review of feat/hands-vm). Every one of these gates is sticky (`hands_agent_owns_input`: a call a
+    changes (security review of feat/hands-vm). The guest's pointer, wheel and keys are refused only while an agent's
+    own event is delivered, so the person's own input always reaches a machine; every action and consent gate is sticky (`hands_agent_owns_input`: a call a
     handler defers past the agent's event is still the agent's until the person's own click or key), and a queued "Open
     with" an agent's input asked for is marked and refused when it would go in; tested in `build/hands-test` (a call
     deferred past the agent's click) and `vm_openwith_test.mjs`.

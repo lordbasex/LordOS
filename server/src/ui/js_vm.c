@@ -2660,11 +2660,14 @@ static int sess_hands_ok(Sess *s) {
     }
     return s->hands_ok;
 }
-/* the input that set this off is an AI agent's (hands_agent_owns_input: sticky until the person's own click or key, so a
- * call a handler defers past the injected event, a timer, an await or a dialog's later answer, is still the agent's) and
- * this guest isn't one Hands may use: refused here, natively, whatever surface missed its handsDeny. The person's own
- * input is never refused when no agent acted since their last click or key */
-static int agent_refused(Sess *s) { return hands_agent_owns_input() && !sess_hands_ok(s); }
+/* an action or a consent of this machine (a command, a picture, the clipboard's way, a file, a USB device) that an AI agent's
+ * input set off (hands_agent_owns_input: sticky until the person's own click or key, so a call a handler defers past the
+ * injected event, a timer, an await or a dialog's later answer, is still the agent's) for a guest Hands may not use:
+ * refused here, natively, whatever surface missed its handsDeny (hands.h hands_guest_action_refused) */
+static int agent_refused(Sess *s) { return hands_agent_owns_input() && hands_guest_action_refused(sess_hands_ok(s)); }
+/* the guest's pointer, wheel and keys: refused only while the event being delivered is the agent's (input is synchronous),
+ * never the person's own input after an agent acted (hands.h hands_guest_input_refused) */
+static int agent_input_refused(Sess *s) { return hands_injecting() && hands_guest_input_refused(sess_hands_ok(s)); }
 /* hands/handsmark.c's question for a media node in an agent's screenshot: is it a machine's picture Hands may not see? */
 static int media_hands_denied(int src) {
     if (src <= 0) return 0;
@@ -4708,13 +4711,13 @@ static JSValue f_cmd(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
 static JSValue f_key(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     int k = s ? ival(c, argv[1]) : 0;
-    if (s && agent_refused(s)) return JS_UNDEFINED;
+    if (s && agent_input_refused(s)) return JS_UNDEFINED;
     if (s && k > 0 && k < 768) vdsend(s, VD_KEY, k, ival(c, argv[2]) ? 1 : 0);
     return JS_UNDEFINED;
 }
 static JSValue f_motion(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
-    if (s && agent_refused(s)) return JS_UNDEFINED;
+    if (s && agent_input_refused(s)) return JS_UNDEFINED;
     if (s && s->w > 0) {
         int x = ival(c, argv[1]), y = ival(c, argv[2]);
         x = x < 0 ? 0 : x >= s->w ? s->w - 1 : x;
@@ -4725,7 +4728,7 @@ static JSValue f_motion(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 }
 static JSValue f_button(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
-    if (s && agent_refused(s)) return JS_UNDEFINED;
+    if (s && agent_input_refused(s)) return JS_UNDEFINED;
     if (s) {
         int b = ival(c, argv[1]);
         int q = b == 0 ? VDB_LEFT : b == 1 ? VDB_MIDDLE : b == 2 ? VDB_RIGHT : b == 3 ? VDB_SIDE : b == 4 ? VDB_EXTRA : -1;
@@ -4735,7 +4738,7 @@ static JSValue f_button(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 }
 static JSValue f_wheel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
-    if (s && agent_refused(s)) return JS_UNDEFINED;
+    if (s && agent_input_refused(s)) return JS_UNDEFINED;
     if (s) {
         int dy = ival(c, argv[1]), dx = ival(c, argv[2]);
         dy = dy < -32 ? -32 : dy > 32 ? 32 : dy;

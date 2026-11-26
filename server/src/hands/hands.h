@@ -215,6 +215,13 @@ int  hands_injecting(void);
  * agent's doing and is refused (js.c prof_call, the broker, term.fill). hands_agent_recent is the same. */
 int  hands_agent_owns_input(void);
 int  hands_agent_recent(void);
+/* A virtual machine Hands may not use (allowed 0; docs/HANDS.md "A virtual machine"). Its guest's pointer, wheel and
+ * keys are refused only while the event being delivered is the agent's (input is handled synchronously: the person's own
+ * motion and keys, physical or a remote viewer's, always reach the guest, even right after an agent acted). Its actions
+ * and consents (a command, a picture, the clipboard's way, a file, a USB device) are refused while the input is the
+ * agent's in the sticky sense (hands_agent_owns_input), so a call deferred past the agent's event is refused too. */
+int  hands_guest_input_refused(int allowed);
+int  hands_guest_action_refused(int allowed);
 int  hands_active(void);                     /* a Hands client is granted and connected */
 void hands_person_press(void);               /* a real click or key (on_input, a remote viewer): the person's own again */
 /* what a lord.<ns>.<fn> native is to an agent's input: HANDS_G_REFUSE (a security-state change), HANDS_G_CLIP

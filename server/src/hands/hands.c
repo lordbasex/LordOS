@@ -414,6 +414,9 @@ int hands_agent_owns_input(void) {
 }
 int hands_agent_recent(void) { return hands_agent_owns_input(); }
 
+int hands_guest_input_refused(int allowed) { return !allowed && S.injecting; }
+int hands_guest_action_refused(int allowed) { return !allowed && hands_agent_owns_input(); }
+
 void hands_person_press(void) {
     if (S.injecting) return;
     S.person_press = now();

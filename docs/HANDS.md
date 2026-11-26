@@ -185,11 +185,12 @@ passwords and files. Hands may use it only when the person said so for that mach
 - **Off**: every window of the machine (its window with the toolbar and Picture in Picture, its other displays, its
   apps-mode windows) is `handsDeny` from the shell: no read, click, key or pixel, and windows_context still lists it
   (`kind: "vm"`, `machine`, `hands: false`) so the agent knows why. lord-server enforces it natively too, whatever surface
-  missed its mark (`ui/js_vm.c`): while the input is the agent's (`hands_agent_owns_input`, sticky until the person's
-  own click or key, so a call a handler defers past the injected event is still the agent's), `lord.vm.key`, `motion`,
-  `button`, `wheel` and `cmd` drop it and a Screenshot, Recording or snapshot picture of the guest is refused for a
-  machine Hands may not use (the person's own pointer moves over such a machine wait for their next click after an
-  agent acted) (machine.json read again at most once a second, fail closed); an agent's screenshot
+  missed its mark (`ui/js_vm.c`, `hands.h` `hands_guest_input_refused`, `hands_guest_action_refused`): `lord.vm.key`,
+  `motion`, `button` and `wheel` drop the agent's own events while they are delivered (input is synchronous, so the
+  person's own motion, keys and wheel, physical or a remote viewer's, always reach the guest, even right after an agent
+  acted); `cmd` and a Screenshot, Recording or snapshot picture of the guest are refused while the input is the agent's in
+  the sticky sense (`hands_agent_owns_input`, until the person's own click or key, so a call a handler defers past the
+  agent's event is refused too), for a machine Hands may not use (machine.json read again at most once a second, fail closed); an agent's screenshot
   paints the machine's picture as the protected fill (`handsmark.c`'s media hook). The card's picture in the library and
   the Snapshots window's pictures are `handsDeny` too. The machines' library is never a way around the switch:
   `open_path` resolves the path first (links followed; `..`, `.` and `//` were already refused by the bus) and refuses

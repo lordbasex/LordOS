@@ -69,7 +69,12 @@ static int place(double x, double y, int *node) { (void)x; *node = y < 30 ? 99 :
 static int same_target(int hit, int ref) { return same && hit == ref; }
 static int node_place(int node) { return node == 77 ? dialog_node_why : node_why; }
 static int keys_place(void) { return keys_why; }
-static void move(double x, double y) { (void)x; (void)y; moves++; }
+/* set by the fake host's move while an agent's event is delivered: what a Hands-off and an allowed machine's input gate say */
+static int injected_probe, probe_refused_off = -1, probe_refused_on = -1;
+static void move(double x, double y) {
+    (void)x; (void)y; moves++;
+    if (injected_probe) { probe_refused_off = hands_guest_input_refused(0); probe_refused_on = hands_guest_input_refused(1); }
+}
 static void button(int b, int d) { (void)b; (void)d; buttons++; }
 static void wheel(int dx, int dy) { (void)dx; (void)dy; }
 static int key_refuse;
@@ -283,6 +288,21 @@ static void policy(void) {
     CHECK(hands_agent_owns_input(), "the person's motion and time don't make the deferred call the person's");
     hands_person_press();
     CHECK(!hands_agent_owns_input(), "a call deferred past the person's own click is the person's");
+    /* a machine Hands may not use (docs/HANDS.md, "A virtual machine"): the agent's own pointer and keys refused, its deferred
+     * actions refused, and the person's own motion and keys reach the guest even right after the agent acted */
+    clock_ms += 4000;
+    CHECK(call(":1.1", &lc, &why) == HANDS_OK && hands_agent_owns_input(), "the agent acts again");
+    hands_person_input();                   /* the person's own motion, physical or a remote viewer's: not injected */
+    CHECK(!hands_guest_input_refused(0), "after an agent action, the person's motion into a Hands-off machine reaches the guest");
+    CHECK(hands_guest_action_refused(0), "while an action the agent's click deferred is still refused there");
+    CHECK(!hands_guest_input_refused(1) && !hands_guest_action_refused(1), "a machine Hands may use: neither refused");
+    injected_probe = 1;
+    HandsReq mv = { .call = HANDS_C_POINTER, .action = HANDS_P_HOVER, .x = 210, .y = 210 };
+    clock_ms += 4000;
+    CHECK(call(":1.1", &mv, &why) == HANDS_OK && probe_refused_off == 1 && probe_refused_on == 0,
+          "the agent's own motion, while it is delivered: refused for a Hands-off machine, not for an allowed one");
+    injected_probe = 0;
+    hands_person_press();
     clock_ms += 4000;
     CHECK(call(":1.1", &pv, &why) == HANDS_OK, "the agent's key once more");
     hands_gone(":1.1");
