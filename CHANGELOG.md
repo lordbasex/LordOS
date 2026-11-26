@@ -11,19 +11,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
-- **Lumo's plan: the assistant of the whole system** (`docs/LUMO.md`; asked for by the maintainer on 2026-11-26; a
-  plan, nothing new is built). Unifies the maintainer's draft of 2026-10-22 (benchmarks, the prototype that opened the
-  Calculator, the 0/1/2 levels, AutoTune, `lumo-agent-bench`, the acceptance criteria) with what LordOS has built since,
-  each item marked done, in progress or planned. The vision: chat (a hotkey and the Lumo panel), talk (hold to talk, a
-  realtime cascade VAD → streaming Whisper → streaming Qwen3 → sentence-by-sentence voice with barge-in, about 1 s on a
-  GPU as an estimate to measure) and show (a picture, an area of the screen); typed tools per app first and Hands as the
-  fallback; the levels read only / with your permission / administrator / never mapped to `admin.c` and the system
-  password dialog, Hands' system layer, `handsdeny`, per-session consent, the banner and Stop; prompt-injection
-  defence (fenced data, tainted turns, confirmations only the person answers); a capability map of every native app
-  and system area; seven worked scenarios; Stages 1–7 with agent-hours (Ear, conversation and panel, core-app tools,
-  system areas and admin flows, vision, multi-step and wake word, Raspberry Pi); hardware tiers with the measured
-  tokens/s; principles and open questions. Linked from `docs/README.md` and `docs/ROADMAP.md`; the paper (en, es, pt)
-  says the assistant is planned, in development, with a PAPER-VALIDATION row.
+- **Lumo's plan: the intelligence of the whole system** (`docs/lumo-en.md` and `docs/lumo-es.md`, the same document in
+  English and Spanish, replacing `docs/LUMO.md`; asked for by the maintainer on 2026-11-26; a plan, nothing new is
+  built). Unifies the maintainer's drafts of 2026-10-22 and 2026-11-26 with a read of the code, citing files and lines:
+  - **What exists today**, organ by organ: the Brain does fixed one-shot jobs only (no conversation, no tool calling,
+    `cache_prompt` off); no Ear (a whisper.cpp recipe nothing calls); the Voice is Pocket TTS in lord-tts; the Eyes are
+    OCR only, and Settings → AI's "35 vision models" are 35 Tesseract language packs; no memory and no SQLite; no Lumo
+    panel; "Talk to Lumo" is a disabled button with an empty handler, and the Hands piece shows ✓ even when Hands is
+    off. Events are about 30 separate callbacks (no USB hotplug, finished downloads or Linux app hangs); telemetry costs
+    nothing at idle; three schedulers live in the session; permissions have no audit log; `admin.c` checks group
+    membership with no password.
+  - **The 2026-11-26 draft validated**: kept (own identity, local, native tools first, executive functions, security
+    from the start); changed (one orchestrator instead of 13 `lumo-*` processes, an SDK event hub instead of a bus
+    daemon, three memory kinds in JSON instead of SQLite, risk classes per tool instead of six autonomy levels, the Ear
+    after a text vertical slice).
+  - **Hands' security read**: nine gaps with abuse scenarios (Terminal and Linux terminals reachable by agent keys,
+    `read_app_log`'s substring match and missing deny check, an empty allowlist meaning every app, the allowlist only
+    in JS, `--headless` not really isolated, no untrusted-content marking, an audit that can't tell connections apart,
+    no per-connection budget) and fixes H1–H8 proposed for the maintainer's decision.
+  - **The target architecture** (the orchestrator in the shell, a policy gate in C, typed tools with read/act/verify/
+    undo, `lord-ear` as the one new helper), a capability matrix, models and hardware tiers, Stages 0–9 with
+    agent-hours, metrics, and eleven open decisions.
 - **Hands (Manos): an AI agent uses the LordOS desktop** (in development; approved by the maintainer on 2026-11-26,
   AGENTS.md; docs/HANDS.md). Modelled on Claude in Chrome: Claude Code today, and later Lumo's own agent, reads the
   windows as a tree, clicks, types, scrolls and takes screenshots through lord-server.
