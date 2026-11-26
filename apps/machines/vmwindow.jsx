@@ -25,7 +25,7 @@ import { xferStep, xferShown, xferNextExpiry } from './xfer.js';
 import { KeysBtn, sendKeysItems } from './keys.jsx';
 import { usePal, hexOf, has, Btn, IconBtn, IconMenuBtn, BarGroup, BarSep, icons, StateDot, TONE, overlayRoot, menus, vmRefusal, startPrep, needsPrep, soundDevItems } from './ui.jsx';
 import { openLogs, openSnapshots, playAsks, openAsks } from './library.jsx';
-import { opensOf, openStep, withoutAsks, askStale } from './openwith.js';
+import { opensOf, openStep, withoutAsks, askStale, personAsks } from './openwith.js';
 import { Configure } from './configure.jsx';
 import { useAllDisplays } from './alldisplays.jsx';
 import { Sheet, Pill } from './kit.jsx';
@@ -1328,7 +1328,8 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     if (step !== 'send') return;
     openAsks.set((x) => withoutAsks(x, dir));
     for (const a of asks) {
-      const id = lord.vm.sendFile(sid, a.path, { open: true });
+      // an ask an AI agent's input made never goes in, however long after it is answered (docs/HANDS.md)
+      const id = personAsks([a]).length ? lord.vm.sendFile(sid, a.path, { open: true }) : 0;
       if (id) opening.current.set(id, a.path.split('/').pop());
       else notify({ app: 'machines', label: tr('machines.title'), title: tr('machines.openWith.failed', { machine: name, name: a.path.split('/').pop() }), body: tr('machines.openWith.refused'), sound: false });
     }

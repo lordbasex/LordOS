@@ -1,6 +1,6 @@
 // vm_openwith_test.mjs — apps/machines/openwith.js: a machine in Files' "Open with" (docs/VIRTUALIZATION.md 7.3).
 // node server/tests/vm_openwith_test.mjs
-import { opensOf, openMachines, windowsNeedsTools, openStep, withAsk, withoutAsks, askStale, OPEN_QUEUE, OPEN_WAIT_MS } from '../../apps/machines/openwith.js';
+import { opensOf, openMachines, windowsNeedsTools, openStep, withAsk, withoutAsks, askStale, personAsks, OPEN_QUEUE, OPEN_WAIT_MS } from '../../apps/machines/openwith.js';
 import { AGENT_CAPS } from '../../apps/machines/model.js';
 
 let pass = 0, fail = 0;
@@ -50,6 +50,12 @@ for (let i = 0; i < OPEN_QUEUE + 3; i++) asks = withAsk(asks, '/m/a', `/f${i}`, 
 eq('at most OPEN_QUEUE wait', asks['/m/a'].length, OPEN_QUEUE);
 eq('taken', withoutAsks(asks, '/m/a'), {});
 eq('nothing to take', withoutAsks({}, '/m/z'), {});
+// an "Open with" an AI agent's input asked for is kept as such and never goes in, whenever it is answered (docs/HANDS.md)
+let ag = withAsk({}, '/m/b', '/home/u/a.txt', 30, 100, true);
+ag = withAsk(ag, '/m/b', '/home/u/b.txt', 31, 100);
+eq('the agent\'s ask is marked', ag['/m/b'].map((a) => !!a.agent), [true, false]);
+eq('only the person\'s asks go in', personAsks(ag['/m/b']).map((a) => a.id), [31]);
+eq('personAsks of nothing', personAsks(null), []);
 eq('stale after OPEN_WAIT_MS', [askStale({ at: 0 }, OPEN_WAIT_MS), askStale({ at: 0 }, OPEN_WAIT_MS + 1)], [false, true]);
 console.log(`vm-openwith-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

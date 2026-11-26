@@ -269,6 +269,22 @@ static void policy(void) {
     CHECK(!hands_agent_owns_input(), "the person's own click or key: theirs again");
     clock_ms += 4000;                       /* past the pause the person's input asks for */
     CHECK(call(":1.1", &pv, &why) == HANDS_OK && hands_agent_owns_input(), "the agent's key again: the agent's");
+    /* a handler that defers its call past the injected event (a timer, an await, a dialog's later answer; Machines' clipboard
+     * gate, sendFile, usbAttach, a queued "Open with"): when it runs the injection is over (hands_injecting says no), yet
+     * the input is still the agent's, so js_vm.c's gates use the sticky hands_agent_owns_input (docs/HANDS.md) */
+    hands_person_press();
+    clock_ms += 4000;
+    HandsReq lc = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+    CHECK(call(":1.1", &lc, &why) == HANDS_OK, "the agent's click");
+    clock_ms += 1;                          /* the deferred call runs later, from the event loop */
+    CHECK(!hands_injecting() && hands_agent_owns_input(), "a call deferred past the agent's click: no longer injecting, still the agent's (refused)");
+    hands_person_input();
+    clock_ms += 60000;
+    CHECK(hands_agent_owns_input(), "the person's motion and time don't make the deferred call the person's");
+    hands_person_press();
+    CHECK(!hands_agent_owns_input(), "a call deferred past the person's own click is the person's");
+    clock_ms += 4000;
+    CHECK(call(":1.1", &pv, &why) == HANDS_OK, "the agent's key once more");
     hands_gone(":1.1");
     CHECK(!hands_active() && hands_agent_owns_input(), "the agent disconnecting never gives the input back");
     hands_hello(":1.1", "Claude Code", "");

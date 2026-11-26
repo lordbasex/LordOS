@@ -2660,9 +2660,11 @@ static int sess_hands_ok(Sess *s) {
     }
     return s->hands_ok;
 }
-/* the input being handled is an agent's (hands_injecting) and this guest isn't one Hands may use: dropped here, natively,
- * whatever surface missed its handsDeny */
-static int agent_refused(Sess *s) { return hands_injecting() && !sess_hands_ok(s); }
+/* the input that set this off is an AI agent's (hands_agent_owns_input: sticky until the person's own click or key, so a
+ * call a handler defers past the injected event, a timer, an await or a dialog's later answer, is still the agent's) and
+ * this guest isn't one Hands may use: refused here, natively, whatever surface missed its handsDeny. The person's own
+ * input is never refused when no agent acted since their last click or key */
+static int agent_refused(Sess *s) { return hands_agent_owns_input() && !sess_hands_ok(s); }
 /* hands/handsmark.c's question for a media node in an agent's screenshot: is it a machine's picture Hands may not see? */
 static int media_hands_denied(int src) {
     if (src <= 0) return 0;
@@ -2675,7 +2677,6 @@ static int media_hands_denied(int src) {
  * the one gate for a media source's pixels (media/capture.c; docs/PRIVACY.md "Protected windows"). */
 static int pic_out_ok(Sess *s, MediaSrc *m) {
     if (s && s->protect) { media_src_protect(m); return 0; }
-    if (s && agent_refused(s)) return 0;    /* an AI agent's click on Screenshot or Record of a machine Hands may not use */
     return m && media_src_exportable(m);
 }
 
@@ -4355,7 +4356,7 @@ static JSValue f_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 static JSValue f_send_file(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     Sess *s = argc >= 2 ? get(c, argv[0]) : NULL;
-    if (hands_injecting()) return JS_NewInt32(c, 0);   /* a file goes into a machine only by the person's own doing (docs/HANDS.md) */
+    if (hands_agent_owns_input()) return JS_NewInt32(c, 0);   /* a file goes into a machine only by the person's own doing (docs/HANDS.md) */
     const char *p = s ? JS_ToCString(c, argv[1]) : NULL;
     int slot = -1, fd = -1, want_open = 0, mode = 0;
     int32_t pw = 0, pc = 0, pd = 0;
@@ -4612,7 +4613,7 @@ static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst
     (void)t;
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     int bus = argc >= 3 ? ival(c, argv[1]) : 0, dev = argc >= 3 ? ival(c, argv[2]) : 0;
-    if (hands_injecting()) return JS_NewString(c, "hands.refused");   /* a device goes into a machine only by the person's doing */
+    if (hands_agent_owns_input()) return JS_NewString(c, "hands.refused");   /* a device goes into a machine only by the person's doing */
     if (!s) return JS_NewString(c, "vm.usbBusy");
     if (bus < 1 || bus > VMUSB_BUS_MAX || dev < 1 || dev > VMUSB_DEV_MAX) return JS_NewString(c, "vm.usbGone");
     const char *why = usb_attach(s, bus, dev, 1);
@@ -4624,6 +4625,7 @@ static JSValue f_usb_attach(JSContext *c, JSValueConst t, int argc, JSValueConst
 static JSValue f_usb_detach(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
+    if (hands_agent_owns_input()) return JS_FALSE;      /* a device leaves a machine only by the person's doing (docs/HANDS.md) */
     if (!s || s->vm < 0) return JS_FALSE;
     return JS_NewBool(c, usb_detach(s, ival(c, argv[1]), ival(c, argv[2])));
 }
@@ -5121,6 +5123,7 @@ static JSValue f_all_displays(JSContext *c, JSValueConst t, int argc, JSValueCon
 static JSValue f_screenshot(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc;
     Sess *s = get(c, argv[0]);
+    if (s && agent_refused(s)) return JS_NewString(c, "");     /* an AI agent's Screenshot of a machine Hands may not use */
     MediaSrc *m = s && s->media ? media_src_get(s->media) : NULL;
     const char *home = getenv("HOME");
     if (m && !pic_out_ok(s, m)) return JS_NewString(c, "");     /* a protected machine: no screenshot of it */
@@ -5506,7 +5509,7 @@ static JSValue f_clip_gate(JSContext *c, JSValueConst t, int argc, JSValueConst 
     Sess *s = argc >= 2 ? get(c, argv[0]) : NULL;
     if (!s) return JS_FALSE;
     int on = JS_ToBool(c, argv[1]);
-    if (on && hands_injecting()) return JS_FALSE;      /* an AI agent's click never opens the clipboard's way (docs/HANDS.md) */
+    if (on && hands_agent_owns_input()) return JS_FALSE;   /* an AI agent's click never opens the clipboard's way (docs/HANDS.md) */
     if (s->gate_on && !on) s->gate_until = mono_ms() + CLIP_GRACE_MS;
     if (on) s->gate_until = 0;
     s->gate_on = on;
@@ -5691,6 +5694,7 @@ static int sound_ring(void) {
 static JSValue f_record(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc;
     Sess *s = get(c, argv[0]);
+    if (s && agent_refused(s)) return JS_NewInt32(c, 0);       /* an AI agent's Record of a machine Hands may not use */
     MediaSrc *m = s && s->media ? media_src_get(s->media) : NULL;
     const char *home = getenv("HOME");
     if (m && !pic_out_ok(s, m)) return JS_NewInt32(c, 0);       /* a protected machine: never recorded */
@@ -5937,7 +5941,7 @@ static JSValue f_snap_take(JSContext *c, JSValueConst t, int argc, JSValueConst 
     snprintf(file, sizeof file, "%s.png", tag);
     Sess *s = argc >= 3 ? get(c, argv[2]) : NULL;
     MediaSrc *m = s && s->media ? media_src_get(s->media) : NULL;
-    int shut = (s && s->protect) || (m && !pic_out_ok(s, m));    /* a protected machine's snapshot keeps no picture */
+    int shut = (s && s->protect) || (m && !pic_out_ok(s, m)) || (s && agent_refused(s));    /* a protected machine's snapshot keeps no picture, nor one an AI agent took of a machine Hands may not use */
     {
         /* nor an encrypted machine's (docs/VIRTUALIZATION.md 8): a picture would be the guest's screen in the clear */
         VmMachine em;

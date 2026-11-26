@@ -185,9 +185,11 @@ passwords and files. Hands may use it only when the person said so for that mach
 - **Off**: every window of the machine (its window with the toolbar and Picture in Picture, its other displays, its
   apps-mode windows) is `handsDeny` from the shell: no read, click, key or pixel, and windows_context still lists it
   (`kind: "vm"`, `machine`, `hands: false`) so the agent knows why. lord-server enforces it natively too, whatever surface
-  missed its mark (`ui/js_vm.c`): while the input being handled is the agent's (`hands_injecting`), `lord.vm.key`,
-  `motion`, `button`, `wheel` and `cmd` drop it and a Screenshot, Recording or snapshot picture of the guest is refused
-  for a machine Hands may not use (machine.json read again at most once a second, fail closed); an agent's screenshot
+  missed its mark (`ui/js_vm.c`): while the input is the agent's (`hands_agent_owns_input`, sticky until the person's
+  own click or key, so a call a handler defers past the injected event is still the agent's), `lord.vm.key`, `motion`,
+  `button`, `wheel` and `cmd` drop it and a Screenshot, Recording or snapshot picture of the guest is refused for a
+  machine Hands may not use (the person's own pointer moves over such a machine wait for their next click after an
+  agent acted) (machine.json read again at most once a second, fail closed); an agent's screenshot
   paints the machine's picture as the protected fill (`handsmark.c`'s media hook). The card's picture in the library and
   the Snapshots window's pictures are `handsDeny` too. The machines' library is never a way around the switch:
   `open_path` resolves the path first (links followed; `..`, `.` and `//` were already refused by the bus) and refuses
@@ -206,8 +208,9 @@ passwords and files. Hands may use it only when the person said so for that mach
 - **The machine's consents stay the person's, on or off**: the clipboard's question ("Ask before each paste") and a
   link from the guest are `handsDeny` always, and lord-server refuses natively whatever the switch says: opening the
   clipboard's way on an agent's click (`clipboardGate`), answering its question (`clipboardAnswer`), opening a guest's
-  link, sending a file into the machine (`sendFile`), connecting a USB device (`usbAttach`) or changing its rules
-  (`usbAuto`), turning the microphone on, and any `lord.vm.set` of a channel (Hands, Automation, the agent, clipboard,
+  link, sending a file into the machine (`sendFile`; a queued "Open with" an agent's input asked for is marked and never
+  goes in), connecting or disconnecting a USB device (`usbAttach`, `usbDetach`) or changing its rules (`usbAuto`), all
+  with the sticky check, turning the microphone on, and any `lord.vm.set` of a channel (Hands, Automation, the agent, clipboard,
   shared folders, transfer folder, network and ports, files, links and notifications from the guest, USB) after an
   agent's input.
 - **Machines' own person-only answers stay `handsDeny`**, on or off: deleting a machine or a snapshot and going back to

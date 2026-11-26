@@ -56,13 +56,16 @@ export function openStep(sid, st) {
   return v ? 'send' : 'cant';
 }
 
-// files asked for a machine (dir → [{ id, path, at }]): one more, each path once, at most OPEN_QUEUE kept
+// files asked for a machine (dir → [{ id, path, at, agent }]): one more, each path once, at most OPEN_QUEUE kept; agent:
+// an AI agent's input asked for it (docs/HANDS.md), so it is refused when the file would go in
 export const OPEN_QUEUE = 8;
-export function withAsk(asks, dir, path, id, at) {
+export function withAsk(asks, dir, path, id, at, agent = false) {
   const cur = (asks && asks[dir]) || [];
   if (cur.some((a) => a.path === path)) return asks;
-  return { ...asks, [dir]: [...cur, { id, path, at }].slice(-OPEN_QUEUE) };
+  return { ...asks, [dir]: [...cur, { id, path, at, ...(agent ? { agent: true } : null) }].slice(-OPEN_QUEUE) };
 }
+// the asks that may go in: never one an AI agent's input made, whenever it is answered
+export const personAsks = (list) => (list || []).filter((a) => a && !a.agent);
 export function withoutAsks(asks, dir) {
   if (!asks || !asks[dir]) return asks;
   const out = { ...asks };
