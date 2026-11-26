@@ -35,7 +35,7 @@ MCP server over stdio; each tool is one or two calls to lord-server's `org.lordo
 
 | Claude in Chrome | lordos-mcp | What it does |
 |---|---|---|
-| `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package), frame |
+| `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package, vm; a machine's window adds `machine` and `hands`), frame |
 | `tabs_create`, `navigate` | `open_app(app)` | opens an app by id or shown name; answers its window id |
 | `navigate` | `open_path(path)` | a file or folder of the home folder or a disk in its default app, through `openFileWithApps` with `untrusted` (a file that would run code is only shown in Files) |
 | `tabs_close` | `close_window(window_id)` | closes a window (the app may ask about unsaved changes) |
@@ -123,6 +123,8 @@ LordOS; take a screenshot of it. An isolated `.lpk` app runs in its own process:
   fields (`protected`: the vault, password fields): no click, key or read.
 - nodes marked **`handsDeny`**: Settings → AI → Hands (so an agent can't turn itself on, widen its allowlist or answer
   for the person) and the theme-trust sheet.
+- **a virtual machine** the person hasn't let Hands use (Configure → Security, "Hands may use this machine"), and never an
+  anonymity machine or a group's member: "A virtual machine" below.
 - **the person's own answers**: every destructive confirmation (`ConfirmDialog` is `handsDeny` when `destructive`:
   deleting files for good, emptying the Trash, removing machines, packages, web apps and themes…), the theme-trust
   dialog, Machines' automation permission, encryption choice and recovery key, signing out (`logOut` refuses an agent's
@@ -166,6 +168,58 @@ prompt shows the client's name and program path as **reported, not verified**. T
 per-session consent on a prompt only real input answers, the visible banner with Stop, the panic key, pausing on real
 input, the closed list of what an agent can do, the system layer and password exclusions, and the optional allowlist.
 
+## A virtual machine
+
+A machine of **Machines** (docs/VIRTUALIZATION.md) is the person's own computer inside this one: its own accounts,
+passwords and files. Hands may use it only when the person said so for that machine (approved by the maintainer on
+2026-11-26).
+
+- **The switch**, per machine and off by default: Configure → Security, **Hands may use this machine** (a row of "Guest
+  can see"). It is `machine.json`'s `"hands": true` (schema 24, written only when on; a file without it is off, so an
+  older machine needs no migration). It changes with the machine off, as Automation (lord-vm `--set --hands on|off`);
+  `machines set` and a `machines apply` file can't give it (only the person, on screen). The switch itself is `handsDeny`,
+  and `lord.vm.set` refuses a change to it, or to Automation, after an agent's input (`hands_agent_owns_input`).
+- **Never** for a machine locked for anonymity (19.5) or a machine group's member (a Whonix gateway or workstation): the
+  row isn't there, `vm_machine_check` refuses a file that says `"hands": true` for one (lord-vm and lord-server then can't
+  load it at all), and `vm_hands_allowed` (`machine.c`, the one answer lord-server asks) says no whatever the file says.
+- **Off**: every window of the machine (its window with the toolbar and Picture in Picture, its other displays, its
+  apps-mode windows) is `handsDeny` from the shell: no read, click, key or pixel, and windows_context still lists it
+  (`kind: "vm"`, `machine`, `hands: false`) so the agent knows why. lord-server enforces it natively too, whatever surface
+  missed its mark (`ui/js_vm.c`): while the input being handled is the agent's (`hands_injecting`), `lord.vm.key`,
+  `motion`, `button`, `wheel` and `cmd` drop it and a Screenshot, Recording or snapshot picture of the guest is refused
+  for a machine Hands may not use (machine.json read again at most once a second, fail closed); an agent's screenshot
+  paints the machine's picture as the protected fill (`handsmark.c`'s media hook). The card's picture in the library and
+  the Snapshots window's pictures are `handsDeny` too, and `open_path` never opens `~/Machines`.
+- **On**: the agent may take screenshots of the machine's windows and send pointer, wheel and keys into the guest through
+  LordOS's own input path (the same as the person's: lord-vmdisplay's keyboard and pointer). There is **no UI tree inside
+  the guest**, only pixels: `read_window` shows the machine's toolbar and its screen as one `clickable "Screen of Ubuntu"`
+  line. An agent's click never captures the mouse (its next action would find the pointer locked).
+- **The banner** names the machine while the agent's last input went to it: "Claude Code is using the machine
+  “Ubuntu”" (`sdk/handsvm.js`: a machine's window says when the agent's press, move or key reached it; the call's log
+  line settles it; a key or typing to a machine's window in front counts).
+- **Guest passwords**: LordOS can't see the guest system's own password fields (they are pixels of another system), so
+  the password exclusions above can't apply inside a machine. The agent must ask the person to type a guest's passwords;
+  windows_context's description says so to every MCP client. Turn the switch on only for a machine where that is fine.
+- **Machines' own person-only answers stay `handsDeny`**, on or off: deleting a machine or a snapshot and going back to
+  one (destructive confirmations), encryption and the recovery key, Automation's question, and this switch.
+- **Not covered**: a picture is a file like any other once it is one. A screenshot of the guest the person saved, or a
+  machine folder's `thumb.png` reached through Files rather than `open_path`, is the person's file, readable as any file
+  of the home folder; Hands' switch governs the machine's windows and lord-server's own exports of its picture.
+- **Remote Desk** stays person-only (`sdk/handsdeny.js`). How an agent could help someone else on their computer through
+  it, with consent on both sides, is a design study only: [drafts/HANDS-REMOTE-SUPPORT.md](drafts/HANDS-REMOTE-SUPPORT.md).
+- **Programs in the guest**: Hands clients get no `exec` or `cp`. Running programs in a machine stays in the separate
+  `machines mcp` (docs/VIRTUALIZATION.md 6.15), which needs Automation on for that machine and is another MCP server the
+  person adds on purpose. The two don't share a grant: Hands' prompt and banner don't cover `machines mcp`, and
+  Automation doesn't let Hands in. A Hands-side `exec` with a system-layer confirmation per command is not built.
+- Tests: `build/vm-test` (schema 24: its values, written only when on, refused below 24, never with the anonymity lock or
+  a group), `build/vmgroup-test` (a Whonix member's file with `"hands": true` refused), `build/mcli-test` (`machines set
+  --hands` and an apply file's `hands` refused), `build/hands-test` (a machine's picture black unless allowed),
+  `tests/vm_model_test.mjs` (the row: off by default, the person's own, absent for anonymity and every group member),
+  `tests/hands_model_test.mjs` (kind `vm`, the machine's name, the keys' gate, the banner's machine), and
+  `tests/hands_vm_e2e.py` (through `lordos-mcp --headless`, a made-up machine folder in the demo home and a lord-vm
+  stand-in that refuses to start anything, so no machine ever runs: off refused and black, on allowed with the banner
+  naming the machine, the anonymity lock and a group with `"hands": true` refused and black again).
+
 ## The input path
 
 The agent's pointer, wheel and keys go through lord-server's own input path, the remote desktop's (`main.c`
@@ -201,6 +255,8 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
 | `server/src/ui/js_hands.c` | `lord.hands` (desktop context only: never a community theme's or an isolated app's) |
 | `sdk/handsmodel.js`, `sdk/hands.jsx` | the reader and refs; the shell's answers, the prompt, the banner |
 | `apps/settings/AI.jsx` | Settings → AI → Hands |
+| `sdk/handsvm.js`, `apps/machines/handsvm.js` | a machine's windows: which machine, whether Hands may use it, the banner's machine |
+| `server/src/ui/js_vm.c` (`sess_hands_ok`, `agent_refused`), `server/src/vm/machine.c` (`vm_hands_allowed`) | the same, natively |
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |
 
 ## Tests

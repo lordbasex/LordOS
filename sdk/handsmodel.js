@@ -302,12 +302,15 @@ export const appOfWindow = (w) => String((w && (w.app || w.id)) || '').split('#'
 export const allowed = (allow, app) => !Array.isArray(allow) || !allow.length || allow.includes(app);
 
 // windows_context's list: id, app, title, display, focused, minimized, kind, frame
-export function windowsList(list, { focusedId, displayOf, titleOf, allow, kindOf } = {}) {
+// vmOf: a machine's window → { name, allowed } (sdk/handsvm.js): its machine and whether Hands may use it ("hands")
+export function windowsList(list, { focusedId, displayOf, titleOf, allow, kindOf, vmOf } = {}) {
   return (list || []).filter((w) => w && allowed(allow, appOfWindow(w))).map((w) => {
     const f = w.frame || w;
+    const vm = vmOf ? vmOf(w.id) : null;
     return {
       id: w.id, app: appOfWindow(w), title: clean(titleOf ? titleOf(w) : w.title || ''), display: displayOf ? displayOf(w) : null,
-      focused: w.id === focusedId, minimized: !!w.minimized, kind: kindOf ? kindOf(w) : 'native',
+      focused: w.id === focusedId, minimized: !!w.minimized, kind: vm ? 'vm' : kindOf ? kindOf(w) : 'native',
+      ...(vm ? { machine: clean(vm.name), hands: vm.allowed === true } : null),
       x: Math.round(f.x || 0), y: Math.round(f.y || 0), w: Math.round(f.w || 0), h: Math.round(f.h || 0),
     };
   });

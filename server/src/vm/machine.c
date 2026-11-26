@@ -571,9 +571,14 @@ static int check_member(const VmMachine *m, char *err, size_t n) {
         /* All Displays would tell the guest how many displays this computer has, and their sizes */
         if (m->heads > 1) return fail(err, n, VM_E_RANGE, "locked for anonymity: several displays");
         if (m->automation) return fail(err, n, VM_E_RANGE, "locked for anonymity: automation");
+        if (m->hands) return fail(err, n, VM_E_RANGE, "locked for anonymity: Hands");
         if (m->n_usb_auto || m->usb) return fail(err, n, VM_E_RANGE, "locked for anonymity: USB devices");
     }
     return VM_OK;
+}
+
+int vm_hands_allowed(const VmMachine *m) {
+    return m && m->hands == 1 && m->schema >= 24 && !m->group[0] && m->profile_lock == VM_LOCK_NONE;
 }
 
 int vm_machine_check(const VmMachine *m, char *err, size_t n) {
@@ -703,6 +708,10 @@ int vm_machine_check(const VmMachine *m, char *err, size_t n) {
     if (m->vulkan && m->graphics != VM_GFX_3D) return fail(err, n, VM_E_RANGE, "vulkan needs graphics 3d");
     if (m->kernel_boot & ~1) return fail(err, n, VM_E_RANGE, "kernel_boot is true or false");
     if (m->schema < 23 && m->kernel_boot) return fail(err, n, VM_E_FIELD, "kernel_boot needs schema 23");
+    if (m->hands & ~1) return fail(err, n, VM_E_RANGE, "hands is true or false");
+    if (m->schema < 24 && m->hands) return fail(err, n, VM_E_FIELD, "hands needs schema 24");
+    /* an AI agent never sees or drives a group's member (a Whonix workstation or gateway) or an anonymity machine */
+    if (m->hands && (m->group[0] || m->profile_lock)) return fail(err, n, VM_E_RANGE, "Hands is never for a machine group's member or a machine locked for anonymity");
     /* a directly started kernel skips the boot loader: secure boot's chain would be skipped too (refused, not weakened);
      * the virtio-win devices are another system's; an encrypted machine's boot files would lie on the disk in the clear;
      * a group's member keeps its anonymity profile's boot */
@@ -865,7 +874,7 @@ static const char *const KEYS[] = {
     "shares", "secure_boot", "tpm", "hyperv", "drivers", "graphics", "bridge", "ports", "sound", "volume", "microphone", "resolution",
     "boot_order", "boot_menu", "transfer", "sound_out", "sound_in", "clipboard_ask", "pointer", "gpu", "capture_fullscreen", "perf_profile", "cpu_pin",
     "group", "role", "uplink", "link_mac", "profile_lock", "timers", "guest_links", "guest_notify", "disposable", "encrypted", "disk_format", "backup", "automation", "cpu_model", "heads",
-    "guest_files", "usb_auto", "usb", "vulkan", "kernel_boot", NULL,
+    "guest_files", "usb_auto", "usb", "vulkan", "kernel_boot", "hands", NULL,
 };
 
 static int get_str(const JVal *o, const char *k, char *out, size_t cap, int required, char *err, size_t n) {
@@ -1195,6 +1204,10 @@ int vm_machine_parse(const char *text, size_t len, VmMachine *m, char *err, size
         const JVal *kb = json_get(o, "kernel_boot");
         if (kb && kb->type != J_BOOL) { r = fail(err, n, VM_E_FIELD, "kernel_boot must be true or false"); goto out; }
         m->kernel_boot = kb ? json_bool(o, "kernel_boot", 0) : 0;
+        /* schema 24: missing means Hands may not use it */
+        const JVal *hv = json_get(o, "hands");
+        if (hv && hv->type != J_BOOL) { r = fail(err, n, VM_E_FIELD, "hands must be true or false"); goto out; }
+        m->hands = hv ? json_bool(o, "hands", 0) : 0;
         /* schema 13: missing means this computer's default (vmpin_default_on) */
         char pin[8];
         if ((r = get_str(o, "cpu_pin", pin, sizeof pin, 0, err, n))) goto out;
@@ -1342,6 +1355,7 @@ char *vm_machine_json(const VmMachine *m) {
     }
     if (m->schema >= 22 && m->vulkan) jb_raw(&b, ",\n  \"vulkan\": true");
     if (m->schema >= 23 && m->kernel_boot) jb_raw(&b, ",\n  \"kernel_boot\": true");
+    if (m->schema >= 24 && m->hands) jb_raw(&b, ",\n  \"hands\": true");
     if (m->schema >= 13 && m->cpu_pin) { jb_raw(&b, ",\n  \"cpu_pin\": "); jb_str(&b, VM_PIN_NAMES[m->cpu_pin]); }
     if (m->schema >= 14 && m->group[0]) {
         jb_raw(&b, ",\n  \"group\": "); jb_str(&b, m->group);

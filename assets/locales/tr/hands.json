@@ -12,6 +12,7 @@
   "prompt.deny": "Reddet",
   "prompt.allow": "Bu oturum",
   "banner.using": "{client} bilgisayarınızı kullanıyor",
+  "banner.usingVm": "{client} “{machine}” makinesini kullanıyor",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Durdur",
   "state.asking": "yanıtınızı bekliyor",

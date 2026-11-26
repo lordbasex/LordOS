@@ -12,6 +12,7 @@
   "prompt.deny": "Neka",
   "prompt.allow": "Den här sessionen",
   "banner.using": "{client} använder din dator",
+  "banner.usingVm": "{client} använder maskinen ”{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Stoppa",
   "state.asking": "väntar på ditt svar",

@@ -12,6 +12,7 @@
   "prompt.deny": "拒絕",
   "prompt.allow": "本次工作階段",
   "banner.using": "{client} 正在使用你的電腦",
+  "banner.usingVm": "{client} 正在使用機器「{machine}」",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "停止",
   "state.asking": "正在等候你的回答",

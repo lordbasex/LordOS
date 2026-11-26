@@ -12,6 +12,7 @@
   "prompt.deny": "Denega",
   "prompt.allow": "Aquesta sessió",
   "banner.using": "{client} està fent servir l’ordinador",
+  "banner.usingVm": "{client} està fent servir la màquina «{machine}»",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Atura",
   "state.asking": "esperant la teva resposta",

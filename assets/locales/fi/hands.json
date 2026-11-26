@@ -12,6 +12,7 @@
   "prompt.deny": "Estä",
   "prompt.allow": "Tämä istunto",
   "banner.using": "{client} käyttää tietokonettasi",
+  "banner.usingVm": "{client} käyttää konetta ”{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Pysäytä",
   "state.asking": "odottaa vastaustasi",

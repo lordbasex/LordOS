@@ -12,6 +12,7 @@
   "prompt.deny": "Weigeren",
   "prompt.allow": "Deze sessie",
   "banner.using": "{client} gebruikt je computer",
+  "banner.usingVm": "{client} gebruikt de machine ‘{machine}’",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Stoppen",
   "state.asking": "wacht op je antwoord",

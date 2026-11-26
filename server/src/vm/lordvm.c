@@ -9453,7 +9453,7 @@ out:
 
 static int cmd_set(const char *dir, int argc, char **argv) {
     const char *name = NULL, *iso = NULL;
-    int vcpus = 0, mem = 0, disk = 0, disp = -1, net = -1, agent = -1, clip = -1, devs = -1, nicm = -1, gfx = -1, sound = -1, vol = -1, mic = -1, resw = 0, reshh = 0, res_set = 0, xfer = -1, cask = -1, ptr = -1, gpu = -1, capfs = -1, perf = -1, pin = -1, glinks = -1, gnote = -1, autom = -1, heads = 0, gfiles = -1, vk = -1;
+    int vcpus = 0, mem = 0, disk = 0, disp = -1, net = -1, agent = -1, clip = -1, devs = -1, nicm = -1, gfx = -1, sound = -1, vol = -1, mic = -1, resw = 0, reshh = 0, res_set = 0, xfer = -1, cask = -1, ptr = -1, gpu = -1, capfs = -1, perf = -1, pin = -1, glinks = -1, gnote = -1, autom = -1, heads = 0, gfiles = -1, vk = -1, handsv = -1;
     int dispo = -1, bkp = -1, fwup = 0, usbc = -1;
     /* shared folders (6.7): --share ro|rw:TAG:PATH, as many as wanted up to VM_SHARES, replace the list; --shares none
      * empties it */
@@ -9539,6 +9539,7 @@ static int cmd_set(const char *dir, int argc, char **argv) {
         if (!strcmp(a, "--cpu-pin")) { pin = !strcmp(v, "off") ? VM_PIN_OFF : !strcmp(v, "auto") ? VM_PIN_AUTO : !strcmp(v, "default") ? VM_PIN_DEFAULT : -1; if (pin < 0) { fprintf(stderr, "lord-vm: --cpu-pin off|auto|default\n"); return 2; } continue; }
         if (!strcmp(a, "--capture-fullscreen")) { capfs = parse_enum(v, "off", "on"); if (capfs < 0) { fprintf(stderr, "lord-vm: --capture-fullscreen on|off\n"); return 2; } continue; }
         if (!strcmp(a, "--automation")) { autom = parse_enum(v, "off", "on"); if (autom < 0) { fprintf(stderr, "lord-vm: --automation on|off\n"); return 2; } continue; }
+        if (!strcmp(a, "--hands")) { handsv = parse_enum(v, "off", "on"); if (handsv < 0) { fprintf(stderr, "lord-vm: --hands on|off\n"); return 2; } continue; }
         if (!strcmp(a, "--perf-profile")) { perf = parse_enum(v, "off", "on"); if (perf < 0) { fprintf(stderr, "lord-vm: --perf-profile on|off\n"); return 2; } continue; }
         /* storage (schema 16): the disposable session (6.2), Backups (6.14), the firmware moved to this computer's (3.6) */
         if (!strcmp(a, "--disposable")) { dispo = !strcmp(v, "off") ? 0 : !strcmp(v, "memory") ? VM_DISP_MEMORY : !strcmp(v, "disk") ? VM_DISP_DISK : -1; if (dispo < 0) { fprintf(stderr, "lord-vm: --disposable off|memory|disk\n"); return 2; } continue; }
@@ -9639,6 +9640,7 @@ static int cmd_set(const char *dir, int argc, char **argv) {
     if (gnote >= 0) { m.guest_notify = gnote; if (gnote) m.schema = VM_SCHEMA; }
     if (heads) { m.heads = heads; if (heads > 1) m.schema = VM_SCHEMA; }
     if (autom >= 0) { m.automation = autom; if (autom) m.schema = VM_SCHEMA; }
+    if (handsv >= 0) { m.hands = handsv; if (handsv) m.schema = VM_SCHEMA; }
     if (gfiles >= 0) { m.guest_files_off = !gfiles; if (!gfiles) m.schema = VM_SCHEMA; }
     if (usbc >= 0) { m.usb = usbc; if (usbc) m.schema = VM_SCHEMA; }
     if (uauto_set) {
@@ -12714,6 +12716,7 @@ static void import_untrust(VmMachine *m) {
      * the person's consent on this computer, never the file's; they would wake up as soon as the agent is turned on */
     m->guest_links = m->guest_notify = 0;
     m->automation = 0;
+    m->hands = 0;                       /* Hands (docs/HANDS.md): the person's consent on this computer, never the file's */
     m->clipboard = VM_CLIP_OFF;
     m->clipboard_ask = 1;
     m->transfer = 0;
@@ -12865,6 +12868,7 @@ static int usage(void) {
             "                         [--guest-notify on|off]   (the guest's notifications are shown here, as from the machine)\n"
             "                         [--heads 1-4]   (All Displays, 5.4: the guest's displays; while it is off)\n"
             "                         [--automation on|off]   (machines exec and cp may run programs in the guest: docs/VIRTUALIZATION.md 6.15)\n"
+            "                         [--hands on|off]   (AI agents the person allowed may see and use this machine's window: docs/HANDS.md)\n"
             "                         [--vulkan on|off]   (a 3D machine's guest gets Vulkan through venus: docs/VIRTUALIZATION.md 6.10)\n"
             "                         [--guest-files on|off]   (files the guest sends land in this machine's quarantine folder; on by default)\n"
             "                         [--usb on|off]   (a USB controller for this computer's devices, with the machine off: 6.6)\n"

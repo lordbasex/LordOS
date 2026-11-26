@@ -21,10 +21,10 @@
 
 /* 1: Phase 1. 2 (Beta): base, agent, clipboard. 3 (Import, 6.22): devices, nic_model, extra_nics, cpu_sockets/cores/threads,
  * smbios, disk_serial, data_disks, rtc. 4 (0.8.8.7): shares. 5: secure_boot, tpm, hyperv, drivers, the windows devices,
- * graphics. 6: the bridged and host-only networks, bridge, ports (6.5); sound, volume, microphone (6.9); boot_order, boot_menu. 7: transfer (6.7.1). 8: sound_out, sound_in (6.9). 9: clipboard_ask (6.8). 10: pointer (7.1.2). 11: gpu (docs/MACHINES-GPU.md, Mode A). 12: capture_fullscreen (6.25). 13: perf_profile (7.1.4), cpu_pin (3.7.1). 14: group, role, the "link" network, uplink, link_mac, profile_lock, timers (machine groups, 19.4). 15: guest_links, guest_notify (6.12). 16: disposable, encrypted, backup, disk_format (storage: 6.2, 6.4, 8). 17: automation (6.15, `machines exec` and `cp`). 18: cpu_model (5.5). 19: heads (5.4, All Displays). 20: guest_files (6.21). 21: usb, usb_auto (6.6). 22: vulkan (6.10, venus). 23: kernel_boot (direct kernel boot, 6.1). An older file is read as
+ * graphics. 6: the bridged and host-only networks, bridge, ports (6.5); sound, volume, microphone (6.9); boot_order, boot_menu. 7: transfer (6.7.1). 8: sound_out, sound_in (6.9). 9: clipboard_ask (6.8). 10: pointer (7.1.2). 11: gpu (docs/MACHINES-GPU.md, Mode A). 12: capture_fullscreen (6.25). 13: perf_profile (7.1.4), cpu_pin (3.7.1). 14: group, role, the "link" network, uplink, link_mac, profile_lock, timers (machine groups, 19.4). 15: guest_links, guest_notify (6.12). 16: disposable, encrypted, backup, disk_format (storage: 6.2, 6.4, 8). 17: automation (6.15, `machines exec` and `cp`). 18: cpu_model (5.5). 19: heads (5.4, All Displays). 20: guest_files (6.21). 21: usb, usb_auto (6.6). 22: vulkan (6.10, venus). 23: kernel_boot (direct kernel boot, 6.1). 24: hands (docs/HANDS.md, "A virtual machine"). An older file is read as
  * is and written as the current schema, with a copy of the old
  * one kept beside it (machine.json.schema1); a newer one is never rewritten. */
-#define VM_SCHEMA 23
+#define VM_SCHEMA 24
 /* direct kernel boot's files, in the machine's disks/ folder (QEMU's Landlock reads only there): copied in by lord-vm --set
  * --kernel/--initrd/--cmdline, never a link to the person's file */
 #define VM_KBOOT_DIR     "boot"
@@ -235,6 +235,12 @@ typedef struct {
      * "kernel_boot": true (written only then) starts the kernel, initrd and command line kept in disks/boot/ (VM_KBOOT_*)
      * instead of the boot loader on the disk; never with secure boot, the virtio-win devices, encryption or a group */
     int kernel_boot;
+    /* schema 24: the person lets Hands' AI agents use this machine (docs/HANDS.md, "A virtual machine"; Configure →
+     * Security, "Hands may use this machine"): "hands": true (written only then; missing: no) lets an agent the person
+     * granted see the machine's picture and send it pointer and keys through LordOS's own input path. Never for a
+     * machine group's member or a machine locked for anonymity (vm_machine_check refuses the file); vm_hands_allowed is
+     * the one answer lord-server asks */
+    int hands;
     /* schema 14: a member of a machine group (docs/VIRTUALIZATION.md 19.4), written only for members. group: the group's
      * id (group.json "id"); role: VM_ROLE_*; uplink_tor: the gateway's passt has no DNS forwarding and no forwarded ports
      * ("uplink": "tor", with network "shared"); link_mac: the gateway's second card, on the internal link; profile_lock:
@@ -384,6 +390,9 @@ void vm_boot_indexes(const VmMachine *m, int first, int idx[VM_BOOT_DEVS]);
 int vm_machine_parse(const char *text, size_t len, VmMachine *m, char *err, size_t errlen);
 /* the checks that hold everywhere (parse calls it; call it again after changing fields) */
 int vm_machine_check(const VmMachine *m, char *err, size_t errlen);
+/* Hands may use this machine (schema 24): "hands" on, and never a group's member or a machine locked for anonymity, even
+ * when its file says so (docs/HANDS.md, "A virtual machine"). 1 or 0 */
+int vm_hands_allowed(const VmMachine *m);
 /* the checks for this computer: KVM for the same architecture only, vCPUs at most the host's, memory at most
  * RAM minus the desktop's floor. warn (optional) gets advice that doesn't refuse (more vCPUs than recommended). */
 int vm_machine_check_host(const VmMachine *m, const VmHost *h, char *err, size_t errlen, char *warn, size_t warnlen);

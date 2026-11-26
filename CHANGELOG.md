@@ -48,6 +48,44 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Settings → AI → Hands**: the session switch, what it can and can never do, the allowlist, the connected clients
     with Stop, how to add it to Claude Code; the Hands piece of Lumo is ready and "Hands" is one of Lumo's functions.
   - Texts in all 35 languages.
+- **Hands may use a virtual machine** (in development; approved by the maintainer on 2026-11-26, AGENTS.md;
+  docs/HANDS.md "A virtual machine", docs/VIRTUALIZATION.md 6.15 and 8).
+  - **The switch**, per machine and off by default: Machines → Configure → Security, *Hands may use this machine*, a row
+    of "Guest can see" with what it allows (the screen, the keyboard and the mouse; the guest's passwords are typed by the
+    person). `machine.json` **schema 24** adds `"hands": true`, written only when on: a file without it reads as off, so
+    nothing to migrate (a schema 24 file is opened read-only by an older LordOS, as every newer schema). It changes with the
+    machine off (`lord-vm --set DIR --hands on|off`, `lord.vm.set(dir, { hands })`); `machines set` and a `machines
+    apply` file can't give it, and an imported machine arrives with it off.
+  - **Never for anonymity or a group**: the row doesn't exist for a machine locked for anonymity or a machine group's
+    member (a Whonix gateway or workstation); `vm_machine_check` refuses a file that says so and `vm_hands_allowed`
+    (`machine.c`, lord-server's one question) says no whatever the file says.
+  - **Off**: every window of the machine (its window, Picture in Picture, All Displays' windows, apps-mode windows), its
+    card's picture in the library and its snapshots' pictures are out of an agent's reach (`handsDeny`): no tree, no
+    click, no key, black in screenshots; windows_context still lists the window with `kind: "vm"`, the machine's name
+    and `hands: false`. lord-server also refuses natively while the input being handled is an agent's: `lord.vm.key`,
+    `motion`, `button`, `wheel` and `cmd` drop it, a screenshot, recording or snapshot picture of the guest is refused,
+    and an agent's screenshot paints the machine's picture as the protected fill (`handsmark.c`'s media hook).
+    `open_path` never opens `~/Machines`.
+  - **On**: screenshots of the machine's windows and pointer and keys into the guest through LordOS's own input path;
+    pixels only (`read_window` shows its screen as one `clickable "Screen of Ubuntu"`); an agent's click never
+    captures the mouse. The banner names the machine while the agent's last input went to it ("Claude Code is using the
+    machine “Ubuntu”"). windows_context's description tells MCP clients to ask the person to type a guest's passwords.
+  - The switch and Automation's are the person's own (`handsDeny`, and `lord.vm.set` refuses a change to either after an
+    agent's input). Hands gets no guest `exec` or `cp`: running programs in a machine stays in `machines mcp` with
+    Automation on, a separate consent.
+  - New `sdk/handsvm.js` (which machine a window shows, the keys' gate, the banner's machine), `apps/machines/handsvm.js`,
+    `lord.vm.handsAllowed(dir)` and `lord.vm.list()`'s `hands`. Texts in all 35 languages
+    (`machines.cfg.see.row.hands`, `machines.cfg.see.handsNote`, `machines.hands.screen`, `hands.banner.usingVm`).
+  - **Tests**: `build/vm-test` (schema 24's values, round trip, refused below 24, with the anonymity lock or a group),
+    `build/vmgroup-test` (a Whonix member's file with `"hands": true` refused), `build/mcli-test` (`--hands` and an apply
+    file's `hands` refused), `build/hands-test` (a machine's picture black unless allowed), `vm_model_test.mjs` (the row,
+    absent for anonymity and every group member), `hands_model_test.mjs` (kind `vm`, the keys' gate, the banner's
+    machine) and the new `tests/hands_vm_e2e.py` (20 checks through `lordos-mcp --headless` with a made-up machine
+    folder and a lord-vm stand-in that starts nothing: off refused and black, on allowed with the banner naming the
+    machine, the anonymity lock and a group with `"hands": true` refused and black), run by `make test`.
+- **Remote technical support with an AI agent through Remote Desk: a design** (`docs/drafts/HANDS-REMOTE-SUPPORT.md`,
+  design only, nothing built): consent on both sides, per-session grants, the threat model, pixels-only control of the
+  remote screen, stages and open questions. Remote Desk stays person-only for Hands.
 - **How many processor cores the Brain uses** (asked and approved by the maintainer on 2026-11-26; docs/AI.md "The
   engine's threads"). The engine always ran with `-t 2 -tb 2` in a cgroup of two cores; on an i9-10900 with Qwen3 1.7B
   a Writing job takes 6.1 s on 2 threads, 3.4 s on 4 and 2.0 s on 8.

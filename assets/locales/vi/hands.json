@@ -12,6 +12,7 @@
   "prompt.deny": "Từ chối",
   "prompt.allow": "Phiên này",
   "banner.using": "{client} đang dùng máy tính của bạn",
+  "banner.usingVm": "{client} đang dùng máy “{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Dừng",
   "state.asking": "đang chờ bạn trả lời",

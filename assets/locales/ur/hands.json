@@ -12,6 +12,7 @@
   "prompt.deny": "انکار",
   "prompt.allow": "یہ سیشن",
   "banner.using": "{client} آپ کا کمپیوٹر استعمال کر رہا ہے",
+  "banner.usingVm": "{client} مشین “{machine}” استعمال کر رہا ہے",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "روکیں",
   "state.asking": "آپ کے جواب کا انتظار",

@@ -13,7 +13,7 @@
 
 static const char TOOLS[] =
 "{\"tools\":["
-"{\"name\":\"windows_context\",\"description\":\"List the open windows of the LordOS desktop: id, app, title, display, focused, minimized, kind (native, linux, package) and frame. Start here, as tabs_context in a browser.\","
+"{\"name\":\"windows_context\",\"description\":\"List the open windows of the LordOS desktop: id, app, title, display, focused, minimized, kind (native, linux, package, vm) and frame. Start here, as tabs_context in a browser. A virtual machine's window (kind vm) also has machine (its name) and hands (whether the person lets you use that machine; if false, its screen is black to you and your input is refused). Inside a machine there is no tree, only pixels: use screenshots and coordinates. LordOS can't see the guest system's password fields, so never type a password into a machine: ask the person to type it.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
 "{\"name\":\"open_app\",\"description\":\"Open an app by its id or its name (\\\"notes\\\", \\\"Files\\\"). Returns the new window's id.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"app\":{\"type\":\"string\"}},\"required\":[\"app\"]}},"

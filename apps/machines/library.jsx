@@ -145,7 +145,8 @@ function Picture({ m, sys, on, height, radius = 0 }) {
   const [c1, c2] = m.meta?.color && COLOR_HEX[m.meta.color] ? [COLOR_HEX[m.meta.color][1], COLOR_HEX[m.meta.color][0]] : markColors(sys.id);
   return (
     <View style={{ height, borderRadius: radius, overflow: 'hidden', ...(src ? { backgroundColor: '#000' } : { background: `linear-gradient(135deg, ${c2}, ${c1})` }) }}>
-      {src ? <Image src={src} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, objectFit: 'cover', opacity: on ? 1 : 0.72 }} /> : (
+      {/* handsDeny: the guest's last picture is an AI agent's only when Hands may use the machine (docs/HANDS.md) */}
+      {src ? <Image src={src} handsDeny={!m.hands || undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, objectFit: 'cover', opacity: on ? 1 : 0.72 }} /> : (
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><OsMark id={sys.id} color={m.meta?.color} letter={m.name} size={Math.min(56, height * 0.4)} /></View>
       )}
     </View>

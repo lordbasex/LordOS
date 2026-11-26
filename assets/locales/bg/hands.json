@@ -12,6 +12,7 @@
   "prompt.deny": "Отказ",
   "prompt.allow": "Тази сесия",
   "banner.using": "{client} използва компютъра ви",
+  "banner.usingVm": "{client} използва машината „{machine}“",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Спиране",
   "state.asking": "чака вашия отговор",

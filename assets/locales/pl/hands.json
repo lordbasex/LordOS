@@ -12,6 +12,7 @@
   "prompt.deny": "Odmów",
   "prompt.allow": "Ta sesja",
   "banner.using": "{client} używa twojego komputera",
+  "banner.usingVm": "{client} używa maszyny „{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Zatrzymaj",
   "state.asking": "czeka na twoją odpowiedź",

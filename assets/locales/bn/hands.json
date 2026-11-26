@@ -12,6 +12,7 @@
   "prompt.deny": "অস্বীকার",
   "prompt.allow": "এই সেশন",
   "banner.using": "{client} আপনার কম্পিউটার ব্যবহার করছে",
+  "banner.usingVm": "{client} “{machine}” মেশিনটি ব্যবহার করছে",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "থামান",
   "state.asking": "আপনার উত্তরের অপেক্ষায়",

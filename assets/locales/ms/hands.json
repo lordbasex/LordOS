@@ -12,6 +12,7 @@
   "prompt.deny": "Tolak",
   "prompt.allow": "Sesi ini",
   "banner.using": "{client} sedang menggunakan komputer anda",
+  "banner.usingVm": "{client} sedang menggunakan mesin “{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Hentikan",
   "state.asking": "menunggu jawapan anda",

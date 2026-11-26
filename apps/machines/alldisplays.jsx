@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { allDisplaysPlan, headInstance, headWindowId, HEADS_MAX } from './alldisplays.js';
 import { toPicture, guestSize, wheelSteps, familyOf } from './model.js';
 import { readMeta } from './meta.js';
+import { useHandsVm, touchHands } from './handsvm.js';
 
 // a further output's window asks the machine's window to go back to one display (dir → a counter)
 export const backToOne = createStore({});
@@ -120,6 +121,8 @@ export function HeadWindow({ dir, k, name }) {
   const sized = useRef({ want: null, at: 0, last: null });
   const wheel = useRef(0);
   const buttons = useRef(new Set());
+  // Hands (docs/HANDS.md, "A virtual machine"): as the machine's own window (handsvm.js)
+  const handsOk = useHandsVm(winId, dir, name, !!wm.get(winId)?.protected);
   useEffect(() => { wm.setTitle(winId, tr('machines.alld.title', { name: name || '', n: k + 1 })); }, [name, k]);
   useEffect(() => {
     let s = 0;
@@ -152,6 +155,7 @@ export function HeadWindow({ dir, k, name }) {
     if (!live || !focused) return undefined;
     const ka = addListener('keydown', (e) => {
       if (!(e.code > 0) || !wm.hasKeyboard(winId) || (e.meta && !e.ctrl && !e.alt)) return;    // ❖ stays LordOS's here
+      touchHands(winId);
       lord.vm.key(sid, e.code, 1);
       e.preventDefault?.();
     });
@@ -161,12 +165,13 @@ export function HeadWindow({ dir, k, name }) {
   }, [live, focused, sid]);
   const at = (e) => (box.current && st?.w ? toPicture(e.x, e.y, lord.getLayout(box.current.id), st.w, st.h) : null);
   const move = (e) => {
+    touchHands(winId);
     const b = box.current && lord.getLayout(box.current.id);
     setBar(!!b && e.y - b[1] < 6 ? true : (bar && b && e.y - b[1] < 48));
     const q = live && at(e);
     if (q) lord.vm.motion(sid, q[0], q[1]);
   };
-  const down = (e) => { if (!live) return; move(e); buttons.current.add(e.button); lord.vm.button(sid, e.button, 1); };
+  const down = (e) => { touchHands(winId); if (!live) return; move(e); buttons.current.add(e.button); lord.vm.button(sid, e.button, 1); };
   const onWheel = (e) => {
     if (!live) return;
     move(e);
@@ -176,8 +181,8 @@ export function HeadWindow({ dir, k, name }) {
   };
   const back = () => backToOne.set((x) => ({ ...x, [dir]: (x[dir] || 0) + 1 }));
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View ref={box} onMouseDown={down} onMouseMove={move} onWheel={onWheel} style={{ flex: 1 }}>
+    <View handsDeny={!handsOk || undefined} style={{ flex: 1, backgroundColor: '#000' }}>
+      <View ref={box} onMouseDown={down} onMouseMove={move} onWheel={onWheel} accessibilityLabel={tr('machines.hands.screen', { name: name || '' })} style={{ flex: 1 }}>
         {live && st.media ? <MediaView media={st.media} style={{ flex: 1 }} /> : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: '#aaa', fontSize: 14 }}>{tr('machines.alld.waiting')}</Text>

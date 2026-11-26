@@ -12,6 +12,7 @@
   "prompt.deny": "رد کردن",
   "prompt.allow": "این نشست",
   "banner.using": "{client} در حال استفاده از رایانهٔ شماست",
+  "banner.usingVm": "{client} در حال استفاده از ماشین «{machine}» است",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "توقف",
   "state.asking": "در انتظار پاسخ شما",

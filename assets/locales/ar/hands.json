@@ -12,6 +12,7 @@
   "prompt.deny": "رفض",
   "prompt.allow": "هذه الجلسة",
   "banner.using": "{client} يستخدم حاسوبك",
+  "banner.usingVm": "{client} يستخدم الجهاز «{machine}»",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "إيقاف",
   "state.asking": "في انتظار ردّك",

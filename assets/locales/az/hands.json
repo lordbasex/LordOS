@@ -12,6 +12,7 @@
   "prompt.deny": "Rədd et",
   "prompt.allow": "Bu seans",
   "banner.using": "{client} kompüterinizdən istifadə edir",
+  "banner.usingVm": "{client} “{machine}” maşınından istifadə edir",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Dayandır",
   "state.asking": "cavabınızı gözləyir",

@@ -12,6 +12,7 @@
   "prompt.deny": "拒绝",
   "prompt.allow": "本次会话",
   "banner.using": "{client} 正在使用你的电脑",
+  "banner.usingVm": "{client} 正在使用机器“{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "停止",
   "state.asking": "正在等待你的回答",

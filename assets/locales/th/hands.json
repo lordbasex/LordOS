@@ -12,6 +12,7 @@
   "prompt.deny": "ปฏิเสธ",
   "prompt.allow": "เซสชันนี้",
   "banner.using": "{client} กำลังใช้คอมพิวเตอร์ของคุณ",
+  "banner.usingVm": "{client} กำลังใช้เครื่อง “{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "หยุด",
   "state.asking": "รอคำตอบจากคุณ",

@@ -693,6 +693,47 @@ static void test_schema(void) {
             CHECK(vm_machine_check(&k, err, sizeof err) == VM_OK);
             CHECK(VM_SCHEMA >= 23);
         }
+        /* schema 24: hands (docs/HANDS.md, "A virtual machine"), true or false, written only when true, never below 24;
+         * vm_hands_allowed is no for a group's member or an anonymity machine whatever the file says (and the file is refused) */
+        {
+            struct { const char *add; int schema, want, on; } s24[] = {
+                { "\"hands\":true", 24, VM_OK, 1 }, { "\"hands\":false", 24, VM_OK, 0 }, { "\"hands\":1", 24, VM_E_FIELD, 0 },
+                { "\"hands\":\"on\"", 24, VM_E_FIELD, 0 }, { "\"hands\":null", 24, VM_E_FIELD, 0 }, { "\"hands\":true", 23, VM_E_FIELD, 0 },
+                { "\"hands\":false", 23, VM_OK, 0 }, { "\"hands\":true", VM_SCHEMA + 1, VM_E_NEWER, 0 },
+            };
+            for (size_t i = 0; i < sizeof s24 / sizeof s24[0]; i++) {
+                char t[4096];
+                const char *at = strstr(GOOD, "\"schema\":1");
+                snprintf(t, sizeof t, "%.*s\"schema\":%d%.*s,%s}", (int)(at - GOOD), GOOD, s24[i].schema, (int)(strlen(at) - 10 - 1), at + 10, s24[i].add);
+                int r = vm_machine_parse(t, strlen(t), &m, err, sizeof err);
+                if (r != s24[i].want) fprintf(stderr, "  schema 24 %s (%d): got %d (%s)\n", s24[i].add, s24[i].schema, r, err);
+                CHECK(r == s24[i].want);
+                if (r != VM_OK) continue;
+                CHECK(m.hands == s24[i].on && vm_hands_allowed(&m) == s24[i].on);
+                m.schema = VM_SCHEMA;
+                char *jj = vm_machine_json(&m);
+                CHECK(jj && !!strstr(jj, "\"hands\": true") == s24[i].on && !strstr(jj, "\"hands\": false"));
+                CHECK(jj && vm_machine_parse(jj, strlen(jj), &m2, err, sizeof err) == VM_OK && !memcmp(&m, &m2, sizeof m));
+                free(jj);
+            }
+            CHECK(vm_machine_parse(GOOD, strlen(GOOD), &m, err, sizeof err) == VM_OK && !m.hands && !vm_hands_allowed(&m));
+            m.hands = 1;
+            CHECK(vm_machine_check(&m, err, sizeof err) == VM_E_FIELD && !vm_hands_allowed(&m));   /* an old file can't say it */
+            m.schema = VM_SCHEMA;
+            CHECK(vm_machine_check(&m, err, sizeof err) == VM_OK && vm_hands_allowed(&m));
+            m.hands = 2;
+            CHECK(vm_machine_check(&m, err, sizeof err) == VM_E_RANGE && !vm_hands_allowed(&m));
+            m.hands = 1;
+            /* a tampered file: the anonymity lock or a group never lets an agent in, in the check and in the answer */
+            VmMachine k = m;
+            k.profile_lock = VM_LOCK_ANONYMITY;
+            CHECK(vm_machine_check(&k, err, sizeof err) != VM_OK && !vm_hands_allowed(&k));
+            k = m;
+            snprintf(k.group, sizeof k.group, "%s", "0b3f6c1e-8a1d-4c5e-9f00-123456789abc");
+            CHECK(vm_machine_check(&k, err, sizeof err) != VM_OK && !vm_hands_allowed(&k));
+            CHECK(!vm_hands_allowed(NULL));
+            CHECK(VM_SCHEMA >= 24);
+        }
         /* schema 17: automation (6.15), true or false, written only when true, never below 17, never for anonymity */
         {
             struct { const char *add; int schema, want, on; } s16[] = {

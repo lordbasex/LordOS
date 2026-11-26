@@ -12,6 +12,7 @@
   "prompt.deny": "Kataa",
   "prompt.allow": "Kipindi hiki",
   "banner.using": "{client} inatumia kompyuta yako",
+  "banner.usingVm": "{client} inatumia mashine “{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Simamisha",
   "state.asking": "inasubiri jibu lako",

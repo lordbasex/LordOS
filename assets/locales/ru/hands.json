@@ -12,6 +12,7 @@
   "prompt.deny": "Запретить",
   "prompt.allow": "На этот сеанс",
   "banner.using": "{client} управляет вашим компьютером",
+  "banner.usingVm": "{client} управляет машиной «{machine}»",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Остановить",
   "state.asking": "ждёт вашего ответа",

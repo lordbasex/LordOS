@@ -12,6 +12,7 @@
   "prompt.deny": "Atmesti",
   "prompt.allow": "Šis seansas",
   "banner.using": "{client} naudoja jūsų kompiuterį",
+  "banner.usingVm": "{client} naudoja mašiną „{machine}“",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Sustabdyti",
   "state.asking": "laukia jūsų atsakymo",

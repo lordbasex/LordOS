@@ -12,6 +12,7 @@
   "prompt.deny": "Заборонити",
   "prompt.allow": "На цей сеанс",
   "banner.using": "{client} керує вашим комп’ютером",
+  "banner.usingVm": "{client} керує машиною «{machine}»",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Зупинити",
   "state.asking": "чекає на вашу відповідь",

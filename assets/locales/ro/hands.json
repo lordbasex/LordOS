@@ -12,6 +12,7 @@
   "prompt.deny": "Refuză",
   "prompt.allow": "Această sesiune",
   "banner.using": "{client} îți folosește computerul",
+  "banner.usingVm": "{client} folosește mașina „{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Oprește",
   "state.asking": "așteaptă răspunsul tău",

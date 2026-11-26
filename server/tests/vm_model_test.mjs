@@ -916,7 +916,7 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
     guestLinks: false, guestNotify: true, sound: true, microphone: false, graphics: '3d', agentState: 'connected' };
   const rows = M.guestChannels(m, m, {});
   const on = Object.fromEntries(rows.map((r) => [r.id, r.on]));
-  eq('see: the channels', rows.map((r) => r.id), ['network', 'display', 'input', 'sound', 'microphone', 'clipIn', 'clipOut', 'folders', 'transfer', 'agent', 'automation', 'files', 'links', 'notify']);
+  eq('see: the channels', rows.map((r) => r.id), ['network', 'display', 'input', 'sound', 'microphone', 'clipIn', 'clipOut', 'folders', 'transfer', 'agent', 'automation', 'files', 'links', 'notify', 'hands']);
   eq('see: states', [on.network, on.clipIn, on.clipOut, on.folders, on.transfer, on.agent, on.automation, on.files, on.links, on.notify, on.sound, on.microphone],
     [true, true, false, true, true, true, false, true, false, true, true, false]);
   eq('see: display kind', rows.find((r) => r.id === 'display').vars.kind, '3d');
@@ -947,6 +947,17 @@ eq('boot summary', [M.bootSummary('auto'), M.bootSummary(undefined), M.bootSumma
   eq('see: network back on is shared', M.channelSet('network', true, { network: 'isolated' }), { network: 'shared' });
   eq('see: files', M.channelSet('files', false, {}), { guestFiles: false });
   eq('see: unknown', M.channelSet('display', true, {}), {});
+  // Hands (docs/HANDS.md, "A virtual machine"): off by default, the person's own switch, absent for a group's member and
+  // for anonymity whatever the draft or the file says
+  const hr = rows.find((r) => r.id === 'hands');
+  eq('see: hands off by default, the person\'s own', [hr.on, hr.key, hr.person], [false, 'hands', true]);
+  eq('see: hands on', M.guestChannels({ ...m, hands: true }, m, {}).find((r) => r.id === 'hands').on, true);
+  eq('see: hands switch', M.channelSet('hands', true, {}), { hands: true });
+  eq('see: no hands row for anonymity, even with hands in the file', M.guestChannels({ ...m, hands: true }, { ...m, hands: true, profileLock: 'anonymity' }, {}).some((r) => r.id === 'hands'), false);
+  for (const g of [{ groupId: 'g' }, { groupKind: 'whonix' }, { groupDir: '/x.lordgroup' }, { role: 'gateway' }])
+    eq(`see: no hands row for a group's member (${Object.keys(g)[0]})`, M.guestChannels({ ...m, hands: true }, { ...m, ...g }, {}).some((r) => r.id === 'hands'), false);
+  eq('see: handsOffered needs a machine', M.handsOffered(null), false);
+  eq('see: hands words', [typeof en['cfg.see.handsNote'], typeof en['hands.screen']], ['string', 'string']);
 }
 
 // ---- Start Linux directly (6.1, schema 21): when the switch is refused ----

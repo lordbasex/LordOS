@@ -361,4 +361,4 @@ build/vmwatch-test: tests/vmwatch_test.c src/vm/vmwatch.h src/vm/vmproto.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmwatch_test.c
 	./$@ || { rm -f $@; exit 1; }
-build/obj/ui/js_vm.o: src/vm/vmwatch.h
+build/obj/ui/js_vm.o: src/vm/vmwatch.h src/hands/hands.h src/hands/handsmark.h

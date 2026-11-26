@@ -12,6 +12,7 @@
   "prompt.deny": "Tanggihan",
   "prompt.allow": "Sa session na ito",
   "banner.using": "Ginagamit ng {client} ang iyong computer",
+  "banner.usingVm": "Ginagamit ng {client} ang machine na “{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Ihinto",
   "state.asking": "naghihintay ng sagot mo",

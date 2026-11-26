@@ -545,6 +545,7 @@ static void pidfds(void) {
 static Node nodes[1200];
 static Node *get(int id) { return id > 0 && id < 1200 ? &nodes[id] : NULL; }
 static void add(Node *p, Node *c) { c->parent = p; if (p->last) { p->last->next = c; c->prev = p->last; } else p->first = c; p->last = c; }
+static int vm_denied_42(int src) { return src == 42; }
 static void marks(void) {
     for (int i = 0; i < 1200; i++) { memset(&nodes[i], 0, sizeof nodes[i]); nodes[i].id = i; }
     Node *root = &nodes[1], *base = &nodes[2], *sys = &nodes[3];
@@ -561,6 +562,23 @@ static void marks(void) {
           "the prompt, the denied node and the other window marked: %d", n);
     hands_unmark_nodes(get, marked, n);
     CHECK(!nodes[4].protect && !nodes[6].protect && !nodes[7].protect, "and put back");
+    /* a virtual machine's picture (docs/HANDS.md, "A virtual machine"): black unless its machine lets Hands use it */
+    add(&nodes[5], &nodes[8]);
+    nodes[8].type = NODE_MEDIA; nodes[8].term = 42;          /* a machine without "Hands may use this machine" */
+    add(&nodes[5], &nodes[9]);
+    nodes[9].type = NODE_MEDIA; nodes[9].term = 43;          /* one with it */
+    add(&nodes[5], &nodes[10]);
+    nodes[10].type = NODE_VIEW; nodes[10].term = 42;         /* not a picture: the number means nothing */
+    CHECK(!hands_mark_nodes(root, get, NULL, 0, marked, 8, &n) && !nodes[8].protect && !nodes[9].protect, "no hook: no machine is known");
+    hands_unmark_nodes(get, marked, n);
+    hands_mark_media_hook(vm_denied_42);
+    CHECK(!hands_mark_nodes(root, get, NULL, 0, marked, 8, &n) && nodes[8].protect && !nodes[9].protect && !nodes[10].protect && nodes[6].protect,
+          "the machine Hands may not use is black, the allowed one is shown");
+    hands_unmark_nodes(get, marked, n);
+    CHECK(!nodes[8].protect, "and put back");
+    hands_mark_media_hook(NULL);
+    nodes[5].first = nodes[5].last = NULL; nodes[6].next = NULL; nodes[6].prev = NULL;
+    add(&nodes[5], &nodes[6]);
     int unknown[] = { 5000 };
     CHECK(hands_mark_nodes(root, get, unknown, 1, marked, 8, &n) == -1 && !nodes[4].protect, "a window that can't be found to black out: refused");
     /* more prompts than room: nothing stays marked, the capture is refused */

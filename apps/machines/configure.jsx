@@ -89,11 +89,14 @@ function GuestCanSee({ rows, running, onSet, onShow }) {
       const state = r.live ? tr(`machines.cfg.see.live.${r.live}`) : tr(r.on ? 'machines.cfg.on' : 'machines.cfg.off');
       const detail = r.id === 'network'
         ? [tr('machines.cfg.see.network', { mode: r.vars.mode === 'link' ? tr('machines.cfg.see.netLink') : tr(`machines.cfg.net.${r.vars.mode}`) }), r.vars.ports ? tr('machines.cfg.see.ports', { n: r.vars.ports }) : ''].filter(Boolean).join(' ')
-        : r.id === 'display' ? tr(`machines.cfg.see.display.${r.vars.kind}`) : r.id === 'folders' && r.vars.n ? tr('machines.cfg.see.folders', r.vars) : null;
+        : r.id === 'display' ? tr(`machines.cfg.see.display.${r.vars.kind}`) : r.id === 'folders' && r.vars.n ? tr('machines.cfg.see.folders', r.vars)
+        : r.id === 'hands' ? tr('machines.cfg.see.handsNote') : null;
       return <Row key={r.id} label={tr(`machines.cfg.see.row.${r.id}`)} last={i === rows.length - 1} note={detail}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Text style={{ fontSize: 12, color: r.live === 'next' ? '#ffc56e' : p.dim }}>{state}</Text>
-          {r.key ? <Off off={running || !!r.locked}><Toggle on={r.on} onChange={(x) => onSet(r.id, x)} /></Off>
+          {/* person: the person's own consent (Hands, docs/HANDS.md): an AI agent never reads or flips it (handsDeny), and
+              lord.vm.set refuses it natively after an agent's input */}
+          {r.key ? <View handsDeny={r.person || undefined}><Off off={running || !!r.locked}><Toggle on={r.on} onChange={(x) => onSet(r.id, x)} /></Off></View>
             : r.section ? <Btn label={tr('machines.cfg.see.show')} onClick={() => onShow(r.section)} style={{ height: 28 }} /> : null}
         </View>
       </Row>;
@@ -296,12 +299,12 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
     agent: !!m.agent, clipboard: m.clipboard || 'off', clipboardAsk: !!m.clipboardAsk, shares: m.shares || [], transfer: !!m.transfer,
     graphics: m.graphics || '2d', resolution: m.resolution || 'follow', bootOrder: m.bootOrder || 'auto', bootMenu: !!m.bootMenu,
     pointer: m.pointer || 'lordos', gpu: m.gpu || '', captureFullscreen: !!m.captureFullscreen, perfProfile: !!m.perfProfile, cpuPin: m.cpuPin || 'off', cpuModel: m.cpuModel || 'host',
-    guestLinks: !!m.guestLinks, guestNotify: !!m.guestNotify, automation: !!m.automation, guestFiles: m.guestFiles !== false, vulkan: !!m.vulkan,
+    guestLinks: !!m.guestLinks, guestNotify: !!m.guestNotify, automation: !!m.automation, guestFiles: m.guestFiles !== false, vulkan: !!m.vulkan, hands: !!m.hands,
     kernelBoot: !!m.kernelBoot, cmdline: m.kernelCmdline || '', ...draft };
   const set = (patch) => { setMsg(null); setDraft((d) => ({ ...d, ...patch })); };
   // the shares list is compared by value
   const differs = (k, val) => (Array.isArray(val) ? JSON.stringify(val) !== JSON.stringify(k === 'ports' ? (m.ports || []).map(portRule) : m[k] || [])
-    : val !== (k === 'bridge' ? m.bridge || '' : k === 'bootOrder' ? m.bootOrder || 'auto' : k === 'bootMenu' ? !!m.bootMenu : k === 'pointer' ? m.pointer || 'lordos' : k === 'gpu' ? m.gpu || '' : k === 'captureFullscreen' ? !!m.captureFullscreen : k === 'perfProfile' ? !!m.perfProfile : k === 'guestLinks' ? !!m.guestLinks : k === 'guestNotify' ? !!m.guestNotify : k === 'automation' ? !!m.automation : k === 'guestFiles' ? m.guestFiles !== false : k === 'cpuPin' ? m.cpuPin || 'off' : k === 'cpuModel' ? m.cpuModel || 'host' : k === 'kernelBoot' ? !!m.kernelBoot : k === 'cmdline' ? m.kernelCmdline || '' : m[k]));
+    : val !== (k === 'bridge' ? m.bridge || '' : k === 'bootOrder' ? m.bootOrder || 'auto' : k === 'bootMenu' ? !!m.bootMenu : k === 'pointer' ? m.pointer || 'lordos' : k === 'gpu' ? m.gpu || '' : k === 'captureFullscreen' ? !!m.captureFullscreen : k === 'perfProfile' ? !!m.perfProfile : k === 'guestLinks' ? !!m.guestLinks : k === 'guestNotify' ? !!m.guestNotify : k === 'automation' ? !!m.automation : k === 'hands' ? !!m.hands : k === 'guestFiles' ? m.guestFiles !== false : k === 'cpuPin' ? m.cpuPin || 'off' : k === 'cpuModel' ? m.cpuModel || 'host' : k === 'kernelBoot' ? !!m.kernelBoot : k === 'cmdline' ? m.kernelCmdline || '' : m[k]));
   // the network's rules are checked as lord-vm checks them: Save waits until they are right
   const portIssues = portProblems(cur.ports, cur.network);
   const netBad = (usesPorts(cur.network) && portIssues.length > 0) || (cur.network === 'bridged' && !cur.bridge);

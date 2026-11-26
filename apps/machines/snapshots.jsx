@@ -10,6 +10,7 @@ import { stateView, snapName, snapSize, thumbSrc } from './model.js';
 import { usePal, has, bytes, Btn, Sheet, markColors } from './ui.jsx';
 import { readMeta } from './meta.js';
 import { openMachine } from './library.jsx';
+import { handsAllowedFor } from './handsvm.js';
 import { CloneSheet } from './clone.jsx';
 import { Sym, Pill } from './kit.jsx';
 
@@ -58,6 +59,7 @@ export function Snapshots({ dir, name: name0 }) {
   const [noting, setNoting] = useState(null);       // { tag, text }: a note being written
   const [takeNote, setTakeNote] = useState('');     // the note typed with a new snapshot
   const thumb = useRef(0);
+  const handsPic = handsAllowedFor(dir, false);
   const load = () => {
     if (!has()) return;
     const x = lord.vm.list().find((y) => y.dir === dir) || null;
@@ -137,7 +139,8 @@ export function Snapshots({ dir, name: name0 }) {
         <View ref={gridRef} style={{ gap: 12, paddingBottom: 6 }}>
           {rowsOf([...list.map((s) => (
             <View key={s.tag} onClick={() => setSel(s.tag)} style={{ width: 196, height: 250 }}>
-              <Pic src={s.picture} colors={colors} on={sel === s.tag} />
+              {/* the guest's pictures are an AI agent's only when Hands may use the machine (docs/HANDS.md) */}
+              <View handsDeny={!handsPic || undefined}><Pic src={s.picture} colors={colors} on={sel === s.tag} /></View>
               <Node on={sel === s.tag} />
               <Text style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: p.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{s.name}</Text>
               <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{when(s.created)}</Text>
@@ -145,7 +148,7 @@ export function Snapshots({ dir, name: name0 }) {
             </View>
           )),
           <View key="now" style={{ width: 196, height: 250 }}>
-            <Pic src={thumbSrc(dir, thumb.current)} colors={colors} on={false} />
+            <View handsDeny={!handsPic || undefined}><Pic src={thumbSrc(dir, thumb.current)} colors={colors} on={false} /></View>
             <Node on={false} last />
             <Text style={{ marginTop: 4, fontSize: 13, fontWeight: 600, color: p.text, textAlign: 'start' }}>{tr('machines.snap.now')}</Text>
             <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{tr(`machines.state.${v.key}`)}</Text>

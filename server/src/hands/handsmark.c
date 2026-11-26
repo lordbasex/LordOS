@@ -1,6 +1,10 @@
 /* handsmark.c — the nodes an agent's screenshot paints black (see handsmark.h) */
 #include "handsmark.h"
 
+/* a media node's source Hands may not see (a machine's picture: ui/js_vm.c, docs/HANDS.md "A virtual machine") */
+static int (*media_denied)(int src);
+void hands_mark_media_hook(int (*denied)(int src)) { media_denied = denied; }
+
 static int mark(Node *n, int *marked, int max, int *k) {
     if (n->protect) return 0;                       /* already the protected fill: nothing to undo later */
     if (*k >= max) return -1;
@@ -12,7 +16,7 @@ static int mark(Node *n, int *marked, int max, int *k) {
 static int walk(Node *n, int depth, int *marked, int max, int *k) {
     if (!n) return 0;
     if (depth > 4096) return -1;                    /* deeper than any real tree: refused */
-    if (n->hands_deny) return mark(n, marked, max, k);
+    if (n->hands_deny || (n->type == NODE_MEDIA && media_denied && media_denied(n->term))) return mark(n, marked, max, k);
     for (Node *c = n->first; c; c = c->next) if (walk(c, depth + 1, marked, max, k)) return -1;
     return 0;
 }

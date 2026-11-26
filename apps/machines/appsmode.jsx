@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { ClipAskBar } from './clipask.jsx';
 import { menus } from './ui.jsx';
+import { useHandsVm, touchHands } from './handsvm.js';
 import { appsGuestSize, guestScale, toHostRect, toGuestRect, cropOf, cropPoint, nearRect, guestKept, insideWork, isPopup, popupOwnerWait, popupRect, guestInstance, planWindows, guestAppItems, runningWindows, runningKey, wheelSteps, guestPlace, offsetRect, minimizedByUs, iconsToAsk, AGENT_CAPS, copyLine, placeBatch, closeRefusedOf, launchStart, launchPending, launchPrune, closeStart, closePrune, guestKeys, guestMayTakeFront, anchorPoint, cropsStale, STALE_MS } from './model.js';
 import { isProtectedMachine } from './meta.js';
 import { saveGuestApps } from './guestlaunch.js';
@@ -281,6 +282,8 @@ export function GuestWindow({ dir, gid }) {
   const meRef = useRef(me);
   meRef.current = me;
   const minimized = useStore(windows, (ws) => !!ws.find((w) => w.id === winId)?.minimized);
+  // Hands (docs/HANDS.md, "A virtual machine"): a guest's window in apps mode is its machine's (handsvm.js)
+  const handsOk = useHandsVm(winId, dir, g?.name || '', !!wm.get(winId)?.protected);
   // the Applications menu's Running rows, set again only when they change (not on every move of a window)
   const running = runningKey(runningWindows(g?.list));
   const title = me ? (me.title || me.app || '') : '';
@@ -362,7 +365,7 @@ export function GuestWindow({ dir, gid }) {
     // another window, a search or a system prompt; a release only for a press that went to the guest
     const gk = guestKeys({ send: (c, v) => lord.vm.key(sid, c, v), owns: () => wm.hasKeyboard(winId), release: () => lord.vm.release(sid) });
     // while the clipboard's bar asks, the keys are the bar's; while a menu of ours is open (the status item's search), the menu's
-    const ka = addListener('keydown', (e) => { if (!(e.code > 0) || gref.current?.ask || menus.open > 0) return; if (gk.down(e.code)) e.preventDefault?.(); });
+    const ka = addListener('keydown', (e) => { if (!(e.code > 0) || gref.current?.ask || menus.open > 0) return; touchHands(winId); if (gk.down(e.code)) e.preventDefault?.(); });
     const kb = addListener('keyup', (e) => { gk.up(e.code); });
     // a drag that started on this window (the guest's own title bar, a selection) goes on wherever the pointer goes,
     // mapped as at the press: the guest moves its window and this one follows it a moment later
@@ -406,8 +409,9 @@ export function GuestWindow({ dir, gid }) {
   // this window's drops still copying (the machine's window publishes them), as a line at its bottom
   const line = copyLine((g?.copies || []).filter((f) => sent.current.has(f.id)));
   // with a button held the drag's own listener above sends the motion (anchored); a move over the window otherwise
-  const move = (e) => { if (buttons.current.size && anchor.current) return; const q = g?.sid && at(e); if (q) lord.vm.motion(g.sid, q[0], q[1]); };
+  const move = (e) => { touchHands(winId); if (buttons.current.size && anchor.current) return; const q = g?.sid && at(e); if (q) lord.vm.motion(g.sid, q[0], q[1]); };
   const down = (e) => {
+    touchHands(winId);
     if (trackOf(dir).get(gid)?.popup) e.stopPropagation?.();     // a popup's own frame (picture-in-picture) would start a drag
     if (!g?.sid || g.ask) return;     // the clipboard's bar is asking: its clicks are its own
     // a click on the machine: its clipboard's gate opens and the guest gets the offer; a click that just carried a new
@@ -439,8 +443,8 @@ export function GuestWindow({ dir, gid }) {
     );
   }
   return (
-    <View ref={box} {...drop.props} onMouseDown={down} onMouseMove={move} onWheel={onWheel}
-      style={{ flex: 1, backgroundColor: '#000', ...(trackOf(dir).get(gid)?.popup || full(me, g) ? null : { borderRadius: 8, overflow: 'hidden' }) }}>
+    <View ref={box} {...drop.props} onMouseDown={down} onMouseMove={move} onWheel={onWheel} handsDeny={!handsOk || undefined}
+      accessibilityLabel={tr('machines.hands.screen', { name: g.name || '' })} style={{ flex: 1, backgroundColor: '#000', ...(trackOf(dir).get(gid)?.popup || full(me, g) ? null : { borderRadius: 8, overflow: 'hidden' }) }}>
       {g.media && !stale ? <MediaView media={g.media} crop={cropOf(me, trackOf(dir).get(gid)?.cap)} style={{ flex: 1 }} /> : null}
       {focused && g.ask ? <ClipAskBar ask={g.ask} onAnswer={(yes) => g.askAnswer?.(yes)} /> : null}
       {line ? (

@@ -12,6 +12,7 @@
   "prompt.deny": "Deny",
   "prompt.allow": "This session",
   "banner.using": "{client} is using your computer",
+  "banner.usingVm": "{client} is using the machine “{machine}”",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Stop",
   "state.asking": "waiting for your answer",

@@ -91,6 +91,10 @@ static void test_set(void) {
     CHECK(mcli_set_args(0, a10, out, 64, &st, &bo, &bv));                   /* nothing to set */
     char *a11[] = { "--start", "x" };                                        /* never another lord-vm command */
     CHECK(mcli_set_args(2, a11, out, 64, &st, &bo, &bv));
+    char *a11b[] = { "--hands", "on" };                                     /* the person's consent on screen only (docs/HANDS.md) */
+    CHECK(mcli_set_args(2, a11b, out, 64, &st, &bo, &bv) && !strcmp(bo, "--hands"));
+    char *a11c[] = { "--automation", "on" };
+    CHECK(mcli_set_args(2, a11c, out, 64, &st, &bo, &bv));
     char *a12[] = { "--=x" };
     CHECK(mcli_set_args(1, a12, out, 64, &st, &bo, &bv));
     /* out's room: never past max */
@@ -396,7 +400,7 @@ static void test_apply(void) {
     CHECK(apply_ok("name = \"a\\\"b\\\\c\"", a) && !strcmp(a->name, "a\"b\\c"));
     CHECK(apply_ok("name = \"Año ñ\"", a) && !strcmp(a->name, "Año ñ"));
     const char *bad[] = {
-        "", "memory = \"8G\"\n", "name = \"x\"\nname = \"y\"\n", "name = \"x\"\nautomation = true\n", "name = \"x\"\n[machine]\n",
+        "", "memory = \"8G\"\n", "name = \"x\"\nname = \"y\"\n", "name = \"x\"\nautomation = true\n", "name = \"x\"\nhands = true\n", "name = \"x\"\n[machine]\n",
         "[machine]\n[machine]\nname=\"x\"", "[other]\nname=\"x\"", "name = x\n", "name = \"x\" y\n", "name = \"x\ny\"\n", "name = \"\"\n",
         "name = \"x\"\ncpus = 0\n", "name = \"x\"\ncpus = 65\n", "name = \"x\"\ncpus = 07\n", "name = \"x\"\ncpus = 12345\n", "name = \"x\"\ncpus = \"4\"\n",
         "name = \"x\"\nagent = yes\n", "name = \"x\"\nports = [\"a\" \"b\"]\n", "name = \"x\"\nports = [\"a\",\n\"b\"]\n", "name = \"x\"\nports = \"a\"\n",

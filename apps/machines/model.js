@@ -242,6 +242,9 @@ export function guestChannels(cur, m, { running = false, agentState = '' } = {})
     { id: 'files', on: !!cur.agent && cur.guestFiles !== false && !lock, key: 'guestFiles', locked: lock || !cur.agent },
     { id: 'links', on: !!cur.agent && !!cur.guestLinks, key: 'guestLinks', locked: lock || !cur.agent },
     { id: 'notify', on: !!cur.agent && !!cur.guestNotify, key: 'guestNotify', locked: lock || !cur.agent },
+    // Hands (docs/HANDS.md, "A virtual machine"): AI agents the person allowed may see the screen and use the keyboard and
+    // mouse; the row doesn't exist for a group's member or an anonymity machine (lord-vm refuses the key for them too)
+    ...(handsOffered(m) ? [{ id: 'hands', on: !!cur.hands, key: 'hands', person: true }] : []),
   ];
   for (const r of rows) {
     r.live = '';
@@ -252,6 +255,9 @@ export function guestChannels(cur, m, { running = false, agentState = '' } = {})
   }
   return rows;
 }
+// may the machine have "Hands may use this machine" at all: never a group's member (a Whonix gateway or workstation) or a
+// machine locked for anonymity (machine.c vm_hands_allowed says the same)
+export const handsOffered = (m) => !!m && !m.profileLock && !m.groupId && !m.groupKind && !m.groupDir && !m.role;
 // what the machine itself has (machine.json as lord.vm.list reads it), for a running machine's 'next'
 function channelWas(id, m) {
   return guestChannels({ ...m, clipboard: m.clipboard, shares: m.shares, ports: m.ports }, { ...m, profileLock: m.profileLock }, {})
@@ -266,7 +272,7 @@ export function channelSet(id, on, cur) {
   if (id === 'clipIn') return { clipboard: both(on, out) };
   if (id === 'clipOut') return { clipboard: both(inn, on) };
   if (id === 'network') return { network: on ? (cur.network && cur.network !== 'isolated' ? cur.network : 'shared') : 'isolated' };
-  const key = { transfer: 'transfer', agent: 'agent', automation: 'automation', files: 'guestFiles', links: 'guestLinks', notify: 'guestNotify' }[id];
+  const key = { transfer: 'transfer', agent: 'agent', automation: 'automation', files: 'guestFiles', links: 'guestLinks', notify: 'guestNotify', hands: 'hands' }[id];
   return key ? { [key]: !!on } : {};
 }
 

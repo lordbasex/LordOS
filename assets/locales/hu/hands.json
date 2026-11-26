@@ -12,6 +12,7 @@
   "prompt.deny": "Elutasítás",
   "prompt.allow": "Erre a munkamenetre",
   "banner.using": "{client} használja a számítógépedet",
+  "banner.usingVm": "{client} a(z) „{machine}” gépet használja",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Leállítás",
   "state.asking": "a válaszodra vár",

@@ -12,6 +12,7 @@
   "prompt.deny": "拒否",
   "prompt.allow": "このセッション",
   "banner.using": "{client} がコンピューターを使用中",
+  "banner.usingVm": "{client} がマシン「{machine}」を使用中",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "停止",
   "state.asking": "返答待ち",

@@ -175,6 +175,17 @@ static void test_machine(void) {
         x.schema = VM_SCHEMA; x.automation = 1;
         CHECK(vm_machine_check(&x, err, sizeof err) == VM_E_RANGE && strstr(err, "automation"), "locked: automation");
     }
+    {
+        /* Hands (docs/HANDS.md, "A virtual machine"): never a Whonix member's, even when its file says so */
+        VmMachine x;
+        CHECK(vm_machine_parse(M14, strlen(M14), &x, err, sizeof err) == VM_OK, err);
+        x.schema = VM_SCHEMA; x.hands = 1;
+        CHECK(vm_machine_check(&x, err, sizeof err) == VM_E_RANGE && strstr(err, "Hands"), "locked: Hands");
+        CHECK(!vm_hands_allowed(&x), "and never allowed");
+        x.profile_lock = VM_LOCK_NONE;
+        CHECK(vm_machine_check(&x, err, sizeof err) == VM_E_RANGE && !vm_hands_allowed(&x), "a group's member without the lock: never either");
+        CHECK(mvariant("\"schema\": 14, ", "\"schema\": 24, \"hands\": true, ") != VM_OK, "a member's file with hands: refused");
+    }
     CHECK(mvariant("\"agent\": false", "\"agent\": false, \"disk_serial\": \"X1\"") != VM_OK, "locked: disk serial");
     CHECK(mvariant("\"agent\": false", "\"agent\": false, \"ports\": [{\"proto\": \"tcp\", \"host\": 2222, \"guest\": 22, \"open\": \"this-computer\"}]") != VM_OK, "tor: ports");
     CHECK(mvariant("\"agent\": false", "\"agent\": false, \"shares\": [{\"tag\": \"a\", \"path\": \"/home/u/a\", \"writable\": false}]") != VM_OK, "locked: shares");

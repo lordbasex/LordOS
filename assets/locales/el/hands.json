@@ -12,6 +12,7 @@
   "prompt.deny": "Άρνηση",
   "prompt.allow": "Αυτή η συνεδρία",
   "banner.using": "Το {client} χρησιμοποιεί τον υπολογιστή σας",
+  "banner.usingVm": "Το {client} χρησιμοποιεί το μηχάνημα «{machine}»",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "Διακοπή",
   "state.asking": "περιμένει την απάντησή σας",

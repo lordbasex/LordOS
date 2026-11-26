@@ -39,6 +39,7 @@ import {
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied } from './handsdeny.js';
+import { handsVmOf, handsVmDenied, handsVmTarget, handsVmCallEnded, handsVmReset } from './handsvm.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -75,8 +76,8 @@ globalThis.__lordHandsEvent = (json) => {
   let e;
   try { e = JSON.parse(json); } catch (err) { return; }
   if (e.t === 'clients' && e.status) handsStatus.set(e.status);
-  else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
-  else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z_ -]+$/.test(e.line)) console.log(e.line);
+  else if (e.t === 'stopped') { handsStopped.set(typeof e.why === 'string' ? e.why : 'stop'); handsVmReset(); }
+  else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z_ -]+$/.test(e.line)) { console.log(e.line); handsVmCallEnded(e.line, frontWindow()); }
 };
 
 // ---- the tree ----
@@ -147,7 +148,8 @@ function displayOf(w) {
   const d = screen.displays.find((x) => cx >= x.x && cx < x.x + x.w && cy >= x.y && cy < x.y + x.h) || screen.displays[0];
   return d ? d.id : 0;
 }
-const kindOf = (w) => (w.args && w.args.surface ? 'linux' : getApp(appOfWindow(w))?.package ? 'package' : 'native');
+// a machine's window (sdk/handsvm.js) is "vm": pixels only, no tree inside the guest
+const kindOf = (w) => (handsVmOf(w.id) ? 'vm' : w.args && w.args.surface ? 'linux' : getApp(appOfWindow(w))?.package ? 'package' : 'native');
 
 const OPS = {
   status(a) {
@@ -156,7 +158,7 @@ const OPS = {
   },
   windows(a) {
     const list = windows.get().map((w) => ({ ...w, frame: wm.frame ? wm.frame(w) : w }));
-    return { windows: windowsList(list, { focusedId: frontWindow(), displayOf, titleOf: (w) => windowTitle(w), allow: a.allow, kindOf }) };
+    return { windows: windowsList(list, { focusedId: frontWindow(), displayOf, titleOf: (w) => windowTitle(w), allow: a.allow, kindOf, vmOf: handsVmOf }) };
   },
   read(a) {
     refs.prune();
@@ -196,6 +198,8 @@ const OPS = {
     // a person-only app in front (sdk/handsdeny.js), or its frame in a denied place: no key, whatever holds the focus
     const frontDenied = !!(f && appDenied(appOfId(f))) || !!(fi && deniedOrProtected(fi));
     const secure = held.some(deniedOrProtected) || frontDenied || !!(f && wm.get(f)?.protected);
+    // a machine's window in front that Hands may not use (sdk/handsvm.js): its guest takes no agent key
+    const denied = !!(f && handsVmDenied(f));
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
     // band), or one whose root isn't known, refuses every key (fail closed)
@@ -205,7 +209,7 @@ const OPS = {
       dialog = !dn || dn.deleted || deniedOrProtected(dn);
       dialogNode = dn && !dn.deleted && typeof dn.id === 'number' ? dn.id : 0;
     }
-    return { secure, nodes, dialog, dialogNode, allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
+    return { secure, denied, nodes, dialog, dialogNode, allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   setvalue(a) {
     const n = refs.nodeOf(a.ref);
@@ -258,6 +262,8 @@ const OPS = {
     const home = fs.home();
     const p = String(a.path || '');
     if (!(p === home || p.startsWith(`${home}/`) || p.startsWith(`/media/`))) return { error: 'outside' };
+    // the machines' library (their disks, pictures and keys) is the person's own: Hands sees a machine only in its window
+    if (p === `${home}/Machines` || p.startsWith(`${home}/Machines/`)) return { error: 'outside' };
     let st = null;
     try { st = fs.stat(p); } catch (e) { st = null; }
     if (!st) return { error: 'not-found' };
@@ -328,6 +334,7 @@ function PromptBtn({ label, primary, onClick }) {
 // one pill at the top of every display while an agent is connected and granted
 export function HandsBanner() {
   const st = useStore(handsStatus);
+  const vm = useStore(handsVmTarget);           // the machine the agent's last input went to (sdk/handsvm.js)
   const active = (st.clients || []).filter((c) => c.state === 'granted');
   if (!active.length) return null;
   const who = [...new Set(active.map(clientName))].join(', ');
@@ -339,7 +346,7 @@ export function HandsBanner() {
   },
   h(View, { style: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' } }),
   h(Text, { style: { flex: 1, fontSize: 12, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' } },
-    t('hands.banner.using', { client: who })),
+    vm ? t('hands.banner.usingVm', { client: who, machine: vm }) : t('hands.banner.using', { client: who })),
   h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' } }, t('hands.banner.panic')),
   h(View, { onClick: stopHands, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
     h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop'))))));

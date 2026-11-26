@@ -12,6 +12,7 @@
   "prompt.deny": "거부",
   "prompt.allow": "이번 세션",
   "banner.using": "{client}이(가) 컴퓨터를 사용하고 있습니다",
+  "banner.usingVm": "{client}이(가) 머신 “{machine}”을(를) 사용하고 있습니다",
   "banner.panic": "Ctrl+Alt+Esc",
   "banner.stop": "중지",
   "state.asking": "응답 대기 중",

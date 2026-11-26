@@ -57,6 +57,8 @@
 #include "../apps.h"
 #include "../fsops.h"
 #include "../pointerlock.h"
+#include "../hands/hands.h"
+#include "../hands/handsmark.h"
 
 #include <crypt.h>
 #include <dirent.h>
@@ -562,6 +564,7 @@ static JSValue list_one(JSContext *c, const char *dir, const char *folder, const
         JS_SetPropertyStr(c, o, "guestFiles", JS_NewBool(c, !m.guest_files_off && !m.profile_lock));   /* files from the guest (6.21) */
         set_int(c, o, "heads", m.heads > 1 ? m.heads : 1);                       /* All Displays (5.4) */
         JS_SetPropertyStr(c, o, "automation", JS_NewBool(c, m.automation));      /* machines exec and cp may run programs (6.15) */
+        JS_SetPropertyStr(c, o, "hands", JS_NewBool(c, vm_hands_allowed(&m)));    /* Hands may use it (docs/HANDS.md; never a group's or anonymity) */
         JS_SetPropertyStr(c, o, "vulkan", JS_NewBool(c, m.vulkan));              /* Vulkan through venus with 3D (6.10) */
         JS_SetPropertyStr(c, o, "usb", JS_NewBool(c, m.usb));                    /* a USB controller for this computer's devices (6.6) */
         {
@@ -1541,7 +1544,7 @@ static JSValue f_budget(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 /* set(dir, { name, vcpus, memoryMb, diskGb, network, bridge, ports: [{ proto, host, guest, open }], iso,
  *            shares: [{ tag, path, writable }], bootOrder: "auto"|"network,disk"…, bootMenu, pointer: "lordos"|"guest", captureFullscreen, perfProfile,
- *            cpuPin: "off"|"auto", automation, kernelBoot, kernel, initrd: path|"none", cmdline }) → job id: lord-vm --set on a
+ *            cpuPin: "off"|"auto", automation, hands, kernelBoot, kernel, initrd: path|"none", cmdline }) → job id: lord-vm --set on a
  * machine that is off (Configure). shares replaces the list ([] empties it); lord-vm decides which folders may be shared */
 static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -1716,6 +1719,15 @@ static JSValue f_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     v = JS_GetPropertyStr(c, argv[1], "automation");
     if (JS_IsBool(v)) { args[n++] = "--automation"; args[n++] = JS_ToBool(c, v) ? "on" : "off"; }
     else if (!JS_IsUndefined(v)) ok = 0;
+    /* the person's own consents (docs/HANDS.md): never changed by an AI agent's input, whatever surface missed its handsDeny */
+    if (!JS_IsUndefined(v) && hands_agent_owns_input()) ok = 0;
+    JS_FreeValue(c, v);
+    /* Hands may use this machine (schema 24, docs/HANDS.md "A virtual machine"); lord-vm refuses it for a group's member and
+     * anonymity */
+    v = JS_GetPropertyStr(c, argv[1], "hands");
+    if (JS_IsBool(v)) { args[n++] = "--hands"; args[n++] = JS_ToBool(c, v) ? "on" : "off"; }
+    else if (!JS_IsUndefined(v)) ok = 0;
+    if (!JS_IsUndefined(v) && hands_agent_owns_input()) ok = 0;
     JS_FreeValue(c, v);
     /* Vulkan through venus (6.10): with 3D only; lord-vm turns it off with 2D */
     v = JS_GetPropertyStr(c, argv[1], "vulkan");
@@ -2411,6 +2423,8 @@ typedef struct {
     int note_n, note_seq, note_dropped;
     int rec;                            /* a recording of the picture (6.20): its media source, fed as frames come */
     int protect;                        /* a protected machine's (lord.vm.protect): its picture never leaves as a picture */
+    int hands_ok;                       /* Hands may use it (sess_hands_ok: machine.json's "hands", read again each second) */
+    long long hands_at;
     double rec_fed;
     int rec_sound;                      /* lord-vmdisplay writes the guest's sound into the recording's ring */
     int notice, notice_code, notice_seq; /* VM_NOTICE: VMN_*, its number, a counter of them, and its words */
@@ -2617,11 +2631,36 @@ static Sess *get(JSContext *c, JSValueConst v) {
 
 static int new_slot(void) { for (int i = 0; i < MAX_SESS; i++) if (!sess[i].used) return i; return -1; }
 
+/* Hands (docs/HANDS.md, "A virtual machine"): may an AI agent see this session's picture and send its guest input now?
+ * machine.json's "hands" through vm_hands_allowed (never a group's member or a machine locked for anonymity, whatever
+ * the file says), read again at most once a second so a change counts, and never a protected machine's. Fail closed: a
+ * file that can't be read says no. */
+static int sess_hands_ok(Sess *s) {
+    if (!s || s->protect) return 0;
+    long long now = mono_ms();
+    if (s->hands_at <= 0 || now - s->hands_at >= 1000 || now < s->hands_at) {
+        VmMachine m;
+        s->hands_ok = !vm_machine_load(s->dir, &m, NULL, 0) && vm_hands_allowed(&m);
+        s->hands_at = now;
+    }
+    return s->hands_ok;
+}
+/* the input being handled is an agent's (hands_injecting) and this guest isn't one Hands may use: dropped here, natively,
+ * whatever surface missed its handsDeny */
+static int agent_refused(Sess *s) { return hands_injecting() && !sess_hands_ok(s); }
+/* hands/handsmark.c's question for a media node in an agent's screenshot: is it a machine's picture Hands may not see? */
+static int media_hands_denied(int src) {
+    if (src <= 0) return 0;
+    for (int i = 0; i < MAX_SESS; i++) if (sess[i].used && sess[i].media == src) return !sess_hands_ok(&sess[i]);
+    return 0;
+}
+
 /* May the session's picture leave as a picture of its own (the card's thumb.png, a screenshot, a recording, a snapshot's
  * picture)? Not a protected machine's (lord.vm.protect), nor one shown inside a protected window: media_src_exportable,
  * the one gate for a media source's pixels (media/capture.c; docs/PRIVACY.md "Protected windows"). */
 static int pic_out_ok(Sess *s, MediaSrc *m) {
     if (s && s->protect) { media_src_protect(m); return 0; }
+    if (s && agent_refused(s)) return 0;    /* an AI agent's click on Screenshot or Record of a machine Hands may not use */
     return m && media_src_exportable(m);
 }
 
@@ -4626,6 +4665,7 @@ static JSValue f_net_cable(JSContext *c, JSValueConst t, int argc, JSValueConst 
 static JSValue f_cmd(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     Sess *s = argc >= 2 ? get(c, argv[0]) : NULL;
+    if (s && agent_refused(s)) return JS_FALSE;
     const char *w = argc >= 2 ? JS_ToCString(c, argv[1]) : NULL;
     int ok = 0;
     if (s && w) {
@@ -4649,11 +4689,13 @@ static JSValue f_cmd(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
 static JSValue f_key(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
     int k = s ? ival(c, argv[1]) : 0;
+    if (s && agent_refused(s)) return JS_UNDEFINED;
     if (s && k > 0 && k < 768) vdsend(s, VD_KEY, k, ival(c, argv[2]) ? 1 : 0);
     return JS_UNDEFINED;
 }
 static JSValue f_motion(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
+    if (s && agent_refused(s)) return JS_UNDEFINED;
     if (s && s->w > 0) {
         int x = ival(c, argv[1]), y = ival(c, argv[2]);
         x = x < 0 ? 0 : x >= s->w ? s->w - 1 : x;
@@ -4664,6 +4706,7 @@ static JSValue f_motion(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 }
 static JSValue f_button(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
+    if (s && agent_refused(s)) return JS_UNDEFINED;
     if (s) {
         int b = ival(c, argv[1]);
         int q = b == 0 ? VDB_LEFT : b == 1 ? VDB_MIDDLE : b == 2 ? VDB_RIGHT : b == 3 ? VDB_SIDE : b == 4 ? VDB_EXTRA : -1;
@@ -4673,6 +4716,7 @@ static JSValue f_button(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 }
 static JSValue f_wheel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; Sess *s = argc >= 3 ? get(c, argv[0]) : NULL;
+    if (s && agent_refused(s)) return JS_UNDEFINED;
     if (s) {
         int dy = ival(c, argv[1]), dx = ival(c, argv[2]);
         dy = dy < -32 ? -32 : dy > 32 ? 32 : dy;
@@ -4961,6 +5005,15 @@ static JSValue f_snapshot(JSContext *c, JSValueConst t, int argc, JSValueConst *
     /* nor of an encrypted machine (docs/VIRTUALIZATION.md 8): its folder keeps nothing of the guest in the clear */
     if (vm_machine_load(s->dir, &mm, NULL, 0) || mm.profile_lock || mm.encrypted) return JS_FALSE;
     return JS_NewBool(c, !vm_thumb_save_async(s->dir, m->px, m->w, m->h, VM_THUMB_W));
+}
+
+/* lord.vm.handsAllowed(dir) → may Hands' AI agents use this machine (docs/HANDS.md, "A virtual machine")? machine.json read
+ * now: its "hands" (schema 24), never a group's member or an anonymity machine (vm_hands_allowed); false when unreadable */
+static JSValue f_hands_allowed(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char dir[PATH_MAX];
+    VmMachine m;
+    return JS_NewBool(c, argc >= 1 && !machine_dir(c, argv[0], dir, sizeof dir) && !vm_machine_load(dir, &m, NULL, 0) && vm_hands_allowed(&m));
 }
 
 /* protect(session) → bool: the machine is a protected one (Machines: the anonymity profile, docs/VIRTUALIZATION.md 19.5):
@@ -6519,7 +6572,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("stop", 2, f_stop), JS_CFUNC_DEF("key", 3, f_key), JS_CFUNC_DEF("motion", 3, f_motion), JS_CFUNC_DEF("button", 3, f_button),
     JS_CFUNC_DEF("wheel", 3, f_wheel), JS_CFUNC_DEF("release", 1, f_release), JS_CFUNC_DEF("capture", 3, f_capture), JS_CFUNC_DEF("resize", 3, f_resize), JS_CFUNC_DEF("rate", 2, f_rate), JS_CFUNC_DEF("shown", 2, f_shown),
     JS_CFUNC_DEF("close", 1, f_close), JS_CFUNC_DEF("allDisplays", 2, f_all_displays), JS_CFUNC_DEF("log", 3, f_log), JS_CFUNC_DEF("eject", 1, f_eject),
-    JS_CFUNC_DEF("set", 2, f_set), JS_CFUNC_DEF("stats", 1, f_stats), JS_CFUNC_DEF("snapshot", 1, f_snapshot), JS_CFUNC_DEF("protect", 1, f_protect),
+    JS_CFUNC_DEF("set", 2, f_set), JS_CFUNC_DEF("stats", 1, f_stats), JS_CFUNC_DEF("snapshot", 1, f_snapshot), JS_CFUNC_DEF("protect", 1, f_protect), JS_CFUNC_DEF("handsAllowed", 1, f_hands_allowed),
     JS_CFUNC_DEF("isoInfo", 1, f_isoinfo), JS_CFUNC_DEF("hash", 1, f_hash), JS_CFUNC_DEF("netCable", 2, f_net_cable), JS_CFUNC_DEF("sigCheck", 3, f_sig_check), JS_CFUNC_DEF("screenshot", 1, f_screenshot), JS_CFUNC_DEF("cdrom", 2, f_cdrom),
     JS_CFUNC_DEF("usbDevices", 0, f_usb_devices), JS_CFUNC_DEF("usbAttach", 3, f_usb_attach), JS_CFUNC_DEF("usbDetach", 3, f_usb_detach), JS_CFUNC_DEF("usbAuto", 3, f_usb_auto),
     JS_CFUNC_DEF("snaps", 1, f_snaps), JS_CFUNC_DEF("snapNote", 3, f_snap_note), JS_CFUNC_DEF("snapTake", 3, f_snap_take), JS_CFUNC_DEF("snapRevert", 2, f_snap_revert),
@@ -6541,5 +6594,7 @@ void js_vm_register(JSContext *c, JSValue lord) {
     JS_SetPropertyFunctionList(c, o, funcs, sizeof funcs / sizeof funcs[0]);
     /* the screen locks, the user switches or logs out: the encrypted machines' keys held here go (vmkeysrv.h) */
     vc_set_lock_hook(vmkey_wipe_all);
+    /* an agent's screenshot paints a machine's picture Hands may not see as the protected fill (docs/HANDS.md) */
+    hands_mark_media_hook(media_hands_denied);
     JS_SetPropertyStr(c, lord, "vm", o);
 }

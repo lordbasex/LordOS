@@ -101,6 +101,10 @@ yes('find: never a password value', !findNodes(roots, 'hunter2', { box, refs }).
 const list = windowsList([{ id: 'notes', app: 'notes', title: 'Notes', x: 1, y: 2, w: 3, h: 4 }, { id: 'files#2', app: 'files', x: 0, y: 0, w: 9, h: 9 }],
   { focusedId: 'notes', allow: ['notes'] });
 eq('windows with an allowlist', list.map((w) => [w.id, w.focused]), [['notes', true]]);
+// a virtual machine's window (docs/HANDS.md, "A virtual machine"): kind vm, its machine's name and whether Hands may use it
+const vml = windowsList([{ id: 'machines#vm-1', app: 'machines', title: 'Ubuntu' }, { id: 'notes', app: 'notes' }],
+  { kindOf: () => 'native', vmOf: (id) => (id === 'machines#vm-1' ? { name: 'Ubuntu\u202e', allowed: false } : null) });
+eq('a machine\'s window: kind vm, machine and hands', [vml[0].kind, vml[0].machine, vml[0].hands, vml[1].kind, 'machine' in vml[1]], ['vm', 'Ubuntu', false, 'native', false]);
 yes('allowed: empty list = every app', allowed([], 'x') && !allowed(['a'], 'x'));
 eq('an app by name, accents ignored', matchApp([{ id: 'notes', name: 'Notas' }], 'notas')?.id, 'notes');
 eq('log lines that hold the pattern', filterLog('a error 1\nb ok\nc ERROR 2', 'error', 1), 'c ERROR 2');
@@ -142,6 +146,50 @@ eq('log lines that hold the pattern', filterLog('a error 1\nb ok\nc ERROR 2', 'e
   yes('the system band is left to lord-server (always black there)', !is(prompt));
   const none = new Set(blackoutNodes(allRoots, () => false));
   yes('nothing allowed: every surface black', none.has(wallpaper.id) && none.has(widget.id) && none.has(windowsBox.id) && none.has(dockItem.id) && none.has(myMenu.id));
+}
+
+// handsvm.js: which machine a window shows, the keys' gate, the banner's machine (the agent's last input call)
+{
+  const V = await import('../../sdk/handsvm.js');
+  let inj = false;
+  globalThis.lord = { hands: { injecting: () => inj } };
+  V.handsVmRegister('machines#vm-a', { name: 'Ubuntu', allowed: true });
+  V.handsVmRegister('machines#vm-b', { name: 'Win\u0007', allowed: false });
+  eq('vm: registered', [V.handsVmOf('machines#vm-a'), V.handsVmOf('machines#vm-b')?.name, V.handsVmOf('notes')], [{ name: 'Ubuntu', allowed: true }, 'Win', null]);
+  eq('vm: keys refused only for the machine Hands may not use', [V.handsVmDenied('machines#vm-a'), V.handsVmDenied('machines#vm-b'), V.handsVmDenied('notes')], [false, true, false]);
+  V.handsVmTouch('machines#vm-a');
+  V.handsVmCallEnded('hands: claude pointer left_click ok');
+  eq('vm: the person\'s input names no machine', V.handsVmTarget.get(), null);
+  inj = true;
+  V.handsVmTouch('machines#vm-a');
+  inj = false;
+  V.handsVmCallEnded('hands: claude screenshot ok');
+  eq('vm: a screenshot is not an input call', V.handsVmTarget.get(), null);
+  V.handsVmCallEnded('hands: claude pointer left_click ok');
+  eq('vm: the agent\'s click into the machine names it', V.handsVmTarget.get(), 'Ubuntu');
+  V.handsVmCallEnded('hands: claude key ok');
+  eq('vm: the next input elsewhere clears it', V.handsVmTarget.get(), null);
+  inj = true;
+  V.handsVmTouch('machines#vm-b');
+  V.handsVmCallEnded('hands: claude pointer left_click ok');
+  eq('vm: a machine Hands may not use is never named (its input never got there)', V.handsVmTarget.get(), null);
+  V.handsVmTouch('machines#vm-a');
+  V.handsVmCallEnded('hands: claude type ok');
+  eq('vm: typing into it', V.handsVmTarget.get(), 'Ubuntu');
+  V.handsVmCallEnded('hands: claude key ok', 'machines#vm-a');
+  eq('vm: keys to its window in front name it', V.handsVmTarget.get(), 'Ubuntu');
+  V.handsVmCallEnded('hands: claude key ok', 'machines#vm-b');
+  eq('vm: never a machine Hands may not use in front', V.handsVmTarget.get(), null);
+  V.handsVmCallEnded('hands: claude key refused hidden-from-agent', 'machines#vm-a');
+  eq('vm: a refused key names nothing', V.handsVmTarget.get(), null);
+  V.handsVmCallEnded('hands: claude type ok', 'machines#vm-a');
+  V.handsVmReset();
+  eq('vm: Stop forgets it', V.handsVmTarget.get(), null);
+  V.handsVmUnregister('machines#vm-a');
+  eq('vm: unregistered', V.handsVmOf('machines#vm-a'), null);
+  delete globalThis.lord;
+  const sh = JSON.parse(readFileSync(fileURLToPath(new URL('../../assets/locales/en/hands.json', import.meta.url)), 'utf8'));
+  yes('vm: the banner names the machine', /\{client\}/.test(sh['banner.usingVm']) && /\{machine\}/.test(sh['banner.usingVm']));
 }
 
 // the prompt and the settings claim no identity: the name and the program are reported, never verified

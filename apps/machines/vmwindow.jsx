@@ -29,6 +29,7 @@ import { opensOf, openStep, withoutAsks, askStale } from './openwith.js';
 import { Configure } from './configure.jsx';
 import { useAllDisplays } from './alldisplays.jsx';
 import { Sheet, Pill } from './kit.jsx';
+import { useHandsVm, touchHands, agentInput } from './handsvm.js';
 import { captureOffer, captureStep, captureEndedByServer, captureLabelKey, CAPTURE_IDLE, CAPTURE_NOTICE_MS } from './capture.js';
 
 const BAR = 48;
@@ -531,6 +532,9 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const preApps = useRef(null);
   const [log, setLog] = useState('');
   const [name, setName] = useState(name0);
+  // Hands (docs/HANDS.md, "A virtual machine"): an AI agent may see and use this machine only when its Configure →
+  // Security says so; otherwise the window's content is handsDeny (and lord-server refuses natively too)
+  const handsOk = useHandsVm(winId, dir, name, prot);
   const [iso, setIso] = useState('');
   const [pickCd, setPickCd] = useState(false);
   const [cdWant, setCdWant] = useState(null);       // the disc asked for while lord-vm changes it
@@ -897,6 +901,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
     const gk = guestKeys({ send: (c, v) => lord.vm.key(sid, c, v), owns: () => wm.hasKeyboard(winId), release: () => { lord.vm.release(sid); dropLatched(); } });
     const ka = addListener('keydown', (e) => {
       if (!(e.code > 0)) return;
+      touchHands(winId);
       // ❖0 opens the library (index.jsx), never reaches the machine
       if (menus.open > 0 || kept.has(e.code) || (e.meta && !e.ctrl && !e.alt && (e.base || e.key) === '0')) { kept.add(e.code); return; }
       if (!gk.down(e.code)) return;
@@ -921,13 +926,14 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   useEffect(() => (live && focused && readMeta(dir).input?.shortcuts !== 'never' ? inhibitShortcuts(winId, 'machines') : undefined), [live, focused, winId]);
 
   const at = (e) => (box.current && st?.w ? toPicture(e.x, e.y, lord.getLayout(box.current.id), st.w, st.h) : null);
-  const move = (e) => { const q = live && at(e); if (q) lord.vm.motion(sid, q[0], q[1]); };
+  const move = (e) => { touchHands(winId); const q = live && at(e); if (q) lord.vm.motion(sid, q[0], q[1]); };
   // a click that just carried a new clipboard in waits a moment, so the guest has it when the press opens a menu with
   // Paste (a right-click); its release keeps the order
   const held = useRef(0);
   const down = (e, fresh) => {
     if (!live) return;
-    if (!capRef.current.on) capDo({ type: 'click', full, autoFs: !!cfgRef.current?.captureFullscreen, mouse: readMeta(dir).input?.mouse });
+    // an AI agent's click never captures the mouse (its next pointer action would find the pointer locked)
+    if (!capRef.current.on && !agentInput()) capDo({ type: 'click', full, autoFs: !!cfgRef.current?.captureFullscreen, mouse: readMeta(dir).input?.mouse });
     move(e);
     buttons.current.add(e.button);
     const b = e.button, id = sid;
@@ -1598,9 +1604,11 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   else if (st.state === 'stopping') card = <Card title={tr('machines.state.stopping')} text={tr('machines.win.shuttingDownHint')} />;
 
   return (
-    <View ref={root} {...drop.props} style={{ flex: 1, backgroundColor: '#000' }}>
+    // an AI agent's press anywhere in the machine's window (its picture, a card over it): the banner names the machine
+    <View ref={root} {...drop.props} onMouseDownCapture={() => touchHands(winId)} handsDeny={!handsOk || undefined} style={{ flex: 1, backgroundColor: '#000' }}>
       {appsActive ? <AppsController name={name} g={gApps} onLeave={() => setApps(false)} ctl={ctl} />
-        : <View ref={box} onMouseDown={(e) => { setShellKeys(false); down(e, sendClipRef.current(true)); }} onDoubleClick={pip ? fromPip : undefined} onMouseMove={move} onWheel={onWheel} style={{ flex: 1, marginTop: full || pip ? 0 : BAR }}>
+        : <View ref={box} onMouseDown={(e) => { setShellKeys(false); down(e, sendClipRef.current(true)); }} onDoubleClick={pip ? fromPip : undefined} onMouseMove={move} onWheel={onWheel}
+          accessibilityLabel={tr('machines.hands.screen', { name })} style={{ flex: 1, marginTop: full || pip ? 0 : BAR }}>
           {st?.media && st.display === 'up' ? <MediaView media={st.media} style={{ flex: 1 }} /> : null}
         </View>}
       {shell && !full ? (
