@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Expérimental",
   "gpus.composedGpu": "Composé sur cette carte — expérimental",
   "gpus.composedCpu": "Composé par le processeur",
-  "gpus.desktopNvHint": "Bureau : le pilote libre (nouveau) reste celui par défaut. Avec le pilote de NVIDIA, à installer au choix depuis la Boutique, un rapport de la communauté montre le bureau composé sur la carte (une GTX 1070 avec le pilote 580) ; un rapport plus ancien (une RTX 3060 sous LordOS 0.8.8.9) était composé par le processeur, et des fenêtres de certaines apps ne s’affichaient pas. C’est expérimental."
+  "gpus.desktopNvHint": "Bureau : le pilote libre (nouveau) reste celui par défaut. Avec le pilote de NVIDIA, à installer au choix depuis la Boutique, un rapport de la communauté montre le bureau composé sur la carte (une GTX 1070 avec le pilote 580) ; un rapport plus ancien (une RTX 3060 sous LordOS 0.8.8.9) était composé par le processeur, et des fenêtres de certaines apps ne s’affichaient pas. C’est expérimental.",
+  "gpus.cpuImport.title": "Les apps qui dessinent avec la carte graphique peuvent se fermer",
+  "gpus.cpuImport.bodyOld": "Avec le pilote NVIDIA {version}, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte. Un rapport montre le pilote NVIDIA 580 composant le bureau sur la carte ; la Boutique ne le propose pas encore (Debian 13 fournit le 550).",
+  "gpus.cpuImport.bodyNew": "Avec le pilote NVIDIA {version}, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte. Un rapport de compatibilité depuis Cartes graphiques nous aide à le corriger.",
+  "gpus.cpuImport.bodyAny": "Avec le pilote NVIDIA, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte."
 }

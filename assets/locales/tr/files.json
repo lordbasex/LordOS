@@ -346,5 +346,16 @@
   "skin.address": "Adres",
   "skin.tasks": "Dosya ve Klasör Görevleri",
   "skin.otherPlaces": "Diğer Yerler",
-  "skin.details": "Ayrıntılar"
+  "skin.details": "Ayrıntılar",
+  "conflict.title": "“{folder}” içinde “{name}” adlı bir öğe zaten var",
+  "conflict.replaceDetail": "Değiştir, şu an orada olan öğeyi Çöp Kutusuna taşır.",
+  "conflict.replaceFolderDetail": "Değiştir, şu an orada olan klasörü içindeki her şeyle birlikte Çöp Kutusuna taşır.",
+  "conflict.mergeDetail": "Birleştir, bu klasörün içindekileri oradaki klasöre koyar ve ikisinde de olan her ad için sorar.",
+  "conflict.keepDetail": "İkisini de Sakla, yeni öğeye numaralı bir ad verir.",
+  "conflict.keepBoth": "İkisini de Sakla",
+  "conflict.skip": "Atla",
+  "conflict.replace": "Değiştir",
+  "conflict.merge": "Birleştir",
+  "conflict.all": "Diğer çakışmalar için de aynısını yap",
+  "conflict.trashFailed": "{name}: oradaki öğe Çöp Kutusuna taşınamadı, bu yüzden saklandı"
 }

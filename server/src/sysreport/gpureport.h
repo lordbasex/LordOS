@@ -46,7 +46,8 @@ typedef struct {
     int nv_loaded;                      /* the nvidia module is loaded */
     char nv_version[24];                /* "550.163.01", "" unknown */
     int nv_open;                        /* 1 open kernel modules, 0 proprietary ones, -1 unknown */
-    int nv_modeset, nv_fbdev;           /* nvidia_drm's modeset and fbdev: 1, 0, -1 module not loaded */
+    int nv_modeset, nv_fbdev;           /* nvidia_drm's modeset and fbdev: 1, 0, -1 module not loaded, -2 loaded but the
+                                         * setting isn't readable (its parameters are root's only, 0400; #291) */
     int nouveau_loaded;
     int cuda;                           /* libcuda.so.1 is installed */
     int nv_smi;                         /* nvidia-smi is installed */

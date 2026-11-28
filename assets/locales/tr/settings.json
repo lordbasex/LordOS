@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Deneysel",
   "gpus.composedGpu": "Bu kartta birleştiriliyor — deneysel",
   "gpus.composedCpu": "İşlemci tarafından birleştiriliyor",
-  "gpus.desktopNvHint": "Masaüstü: varsayılan olarak özgür sürücü (nouveau) kalır. Mağaza'dan isteğe bağlı kurulan NVIDIA'nın kendi sürücüsüyle bir topluluk raporu masaüstünün kartta birleştirildiğini gösteriyor (580 sürücülü bir GTX 1070); daha eski bir rapor (LordOS 0.8.8.9'da bir RTX 3060) işlemciyle birleştiriliyordu ve bazı uygulamaların pencerelerinin görünmediği bildirildi. Deneyseldir."
+  "gpus.desktopNvHint": "Masaüstü: varsayılan olarak özgür sürücü (nouveau) kalır. Mağaza'dan isteğe bağlı kurulan NVIDIA'nın kendi sürücüsüyle bir topluluk raporu masaüstünün kartta birleştirildiğini gösteriyor (580 sürücülü bir GTX 1070); daha eski bir rapor (LordOS 0.8.8.9'da bir RTX 3060) işlemciyle birleştiriliyordu ve bazı uygulamaların pencerelerinin görünmediği bildirildi. Deneyseldir.",
+  "gpus.cpuImport.title": "Ekran kartıyla çizen uygulamalar kapanabilir",
+  "gpus.cpuImport.bodyOld": "NVIDIA’nın {version} sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor. Bir rapor NVIDIA’nın 580 sürücüsünün masaüstünü kartta oluşturduğunu gösteriyor; Mağaza onu henüz sunmuyor (Debian 13’te 550 var).",
+  "gpus.cpuImport.bodyNew": "NVIDIA’nın {version} sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor. Ekran kartları bölümünden gönderilen bir uyumluluk raporu bunu düzeltmemize yardım eder.",
+  "gpus.cpuImport.bodyAny": "NVIDIA’nın sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor."
 }

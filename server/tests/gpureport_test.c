@@ -201,6 +201,35 @@ static void test_collect(const char *root) {
     free(r);
 }
 
+/* (#291) nvidia-drm loaded, its parameters root's only (0400): "loaded, setting not readable", never "not loaded"; and the
+ * module's folder absent: "not loaded" */
+static void test_nv_drm_unreadable(void) {
+    char root[] = "/tmp/gpureport-nvdrm-XXXXXX";
+    if (!mkdtemp(root)) { perror("mkdtemp"); n_bad++; return; }
+    fixture(root);
+    char p[1024];
+    snprintf(p, sizeof p, "%s/sys/module/nvidia_drm/parameters/modeset", root);
+    unlink(p);                                    /* as the person sees it: no value to read (a 0400 file, or none) */
+    snprintf(p, sizeof p, "%s/sys/module/nvidia_drm/parameters/fbdev", root);
+    if (geteuid()) chmod(p, 0); else unlink(p);   /* as root a mode 0 file still reads */
+    GpuReport *r = malloc(sizeof *r);
+    gpureport_collect(r, root, NULL);
+    CHECK(r->nv_modeset == -2 && r->nv_fbdev == -2, "nvidia-drm loaded, settings unreadable (%d, %d)", r->nv_modeset, r->nv_fbdev);
+    char *text = gpureport_text(r), *json = gpureport_json(r);
+    CHECK(has(text, "nvidia-drm modeset: module loaded, setting not readable; fbdev: not readable"), "the report says loaded, not readable");
+    CHECK(!has(text, "module not loaded"), "never \"module not loaded\" while it is");
+    CHECK(has(json, "\"modeset\":-2,\"fbdev\":-2"), "the JSON says -2");
+    free(text); free(json);
+    snprintf(p, sizeof p, "%s/sys/module/nvidia_drm", root);
+    rmtree(p);
+    gpureport_collect(r, root, NULL);
+    text = gpureport_text(r);
+    CHECK(r->nv_modeset == -1 && has(text, "nvidia-drm modeset: module not loaded; fbdev: unknown"), "no module folder: not loaded");
+    free(text);
+    free(r);
+    rmtree(root);
+}
+
 static void test_nv_version(void) {
     char v[24];
     int open_ = 7;
@@ -284,6 +313,7 @@ int main(void) {
     fixture(root);
     test_collect(root);
     rmtree(root);
+    test_nv_drm_unreadable();
     test_nv_version();
     test_redact();
     printf("gpureport-test: %d ok, %d failed\n", n_ok, n_bad);

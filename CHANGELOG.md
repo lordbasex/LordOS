@@ -123,6 +123,43 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `net-test wifi-hidden` (33 checks, in `make test`) and `wifi_model_test.mjs` (45 checks, 26 new); not yet joined
   against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
 
+- **Files asks when a name is already taken** (#263). Copying, moving, pasting (Files' own copy or files copied in a
+  Linux app) or dropping (within Files, or from a Linux app) onto a name the folder already has used to give the new
+  item a free name ("notes 2.txt") without asking. Now a dialog says "An item named “notes.txt” already exists in
+  “Documents”" and offers **Cancel**, **Skip**, **Keep Both** (the free name, as before, and what Enter does),
+  **Replace** and, for a folder copied onto a folder, **Merge**; with more conflicts to come, **Do the same for the
+  other conflicts** answers the rest where that answer is offered. **Replace** sends the item there (a folder with
+  everything in it) to the Trash before the copy, never deletes it; it is not offered in a cloud account's folder,
+  whose Trash deletes, nor when the item there holds what is being moved; if the Trash refuses the item, it is kept
+  and that one copy left out ("…couldn’t go to the Trash, so it was kept"). **Merge** puts what the folder holds into
+  the one there and asks again for each name both have; it is offered for copies between local folders (a move would
+  leave the emptied folder behind, and a slow network folder isn't listed on the interface's thread). Every answer is
+  collected before anything starts, so **Cancel** (or Escape, or a click outside) leaves everything as it was and a
+  cut stays on the clipboard. Not conflicts, as before: Duplicate (a copy into its own folder), a move into its own
+  folder, and two items of one operation with one name. The rules are pure (`apps/files/conflicts.js`); the dialog is
+  `ConflictDialog` (`apps/files/dialogs.jsx`) on a new SDK `ChoiceDialog` (`sdk/controls.jsx`), a dialog of more than
+  two answers drawn and keyed like `ConfirmDialog` (`choiceKey` in `sdk/dialogkeys.js`: Escape cancels, Enter the safe
+  default, Tab and Shift+Tab round the buttons, Space the focused one; the buttons wrap for long translations). Texts
+  in all 35 interface languages. Tests: `tests/files_conflicts_test.mjs` (new, 45 checks: the answers each conflict
+  offers, Keep Both, Skip, Replace, Merge with conflicts inside, the same for all, Cancel, an answer not offered, what
+  is never a conflict, a slow folder's known names), `tests/files_conflict_scene.mjs` (new, 10 checks: a drag onto a
+  taken name in the real Files component asks, Replace trashes first and then moves, Escape moves nothing, Enter keeps
+  both, Skip), `dialog_keys_test.mjs` (`choiceKey`, 12 more checks) and, in a real headless lord-server,
+  `tests/app_scene_headless.sh files_conflict_headless_scene` (Ctrl+C in one folder, Ctrl+V in another: the folder's
+  dialog with Merge, Merge asking for the inner name, Replace, then the file; on disk the new ones, the old ones in the
+  Trash, no renamed copies; 9 of 9 in English and in Arabic, right to left). docs/FILES.md.
+
+- **Hardware reports: the graphics card reports #283 and #284 (`docs/HARDWARE-REPORT.md`, updated 2026-11-28).** #283
+  is a GeForce GT 730 (GK208B, Kepler, `10de:1287`) on Mesa's free `nouveau` driver, 0.8.9.6.1-beta: the desktop
+  composed on the GPU (`NV106`), smooth, with no glitches; the first report on nouveau and the first Kepler card, so
+  "nouveau untested" becomes "nouveau on other cards untested" everywhere it was said. #284 is the Iris Xe (Tiger
+  Lake-LP GT2, `8086:9a49`) of #272's Dell Inspiron 15 3511, now on 0.8.9.6.1-beta, composed on the GPU, smooth (the
+  same machine, so not counted again). The rows of #274 and #276 now say why their reports read `nvidia-drm` as not
+  loaded (its setting is root's only; fixed in the report, #291). Counts now 32 physical machines, 5 graphics card
+  reports, 33 people, 19 Intel, 5 AMD and 4 NVIDIA GPUs; the comparison, what works, untested combinations and thanks
+  follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ, `GPU.md`,
+  `ARCHITECTURE.md`, `SESSIONS.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
+  (`web/content/hardware/gpus.*.md`).
 
 ### Fixed
 
@@ -132,6 +169,47 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   switch fell back to off at once and any other write dropped them (`cloneKind`, written when cloning, was lost the same
   way). `readMeta` now reads all three. New `tests/machines_meta_keys_test.mjs` (in run_suites.sh) finds every key
   Machines writes with `writeMeta` and fails if `readMeta` doesn't read it back.
+
+- **Machines: a LordOS guest can write its transfer folder** (#292). A Linux machine's agent mounted the transfer folder
+  at `/mnt/LordOS` and linked `~/LordOS` to it; inside a guest running LordOS, `lord.fs` resolves that link and writes
+  only in the home and the person's mounts, so Files showed the folder read-only ("outside the home folder"), made no
+  thumbnails, and Settings → Wallpaper refused its pictures. The agent's script (`XFER_MOUNT_SH`, now in
+  `server/src/vm/xferguest.h`) mounts it instead at `/media/<person>/LordOS`, one mount per person with a home (virtiofs
+  lets the same tag be mounted more than once, one file system), with `nosuid,nodev`, where the guest's Files already
+  writes and lists it among the volumes; `fsops_allowed` is not widened. `/media/<person>` must be a real folder owned by
+  root, never a link (made `0750` with a read-only ACL for the person, as udisks does, or `0755` without `setfacl`),
+  with group and other write taken away each time and refused when a named ACL entry may write, so a person in the guest
+  can't swap anything in it between the checks and the mount; `LordOS` there is made with `mkdir` (no `-p`) or must be
+  an empty folder of root's, must resolve to exactly that path right before the mount (`--no-canonicalize`), and a
+  link or another disk there is left alone (hardened after a security review). Older guests move over by themselves at the agent's next connection: their `/mnt/LordOS` is unmounted
+  (lazily when busy) and removed, and a `~/LordOS` that linked there now links to the new place; a person's own folder
+  called `LordOS` is never touched. A guest with no person (root only) keeps root's `/mnt/LordOS`, and the drop
+  scripts look for the person's mount first, then that one. Other Linux guests get the same. Tests:
+  `build/xferguest-test` (new, in `make test`: the script itself run by `/bin/sh` in a made-up guest, 29 checks: new
+  and older guests, idempotent, links, a link, a folder not root's or another disk at the place, a `LordOS` link or a
+  non-empty one in a folder of root's, a folder others could write, a write ACL, no person, no mount)
+  and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
+  writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
+
+- **NVIDIA's driver 550: GPU apps that close now say why, and the report no longer says nvidia-drm isn't loaded**
+  (#291, a GTX 1060 3GB on Debian's `nvidia-driver` 550.163.01; the small part of the issue, not its fix). On that
+  driver lord-server can't create its GPU surface through NVIDIA's GBM (`gpu: could not create the context or the
+  surface`), composes with the CPU, and there accepts only linear buffers, so apps that draw with the GPU (Brave on
+  Wayland, Xwayland's glamor) send buffers it can't read and stop on `could not import`. The import is unchanged.
+  Now the first such refusal of a session is logged with the GPU start's reason, the card's driver and NVIDIA's
+  version (`wayland: a GPU buffer refused on the CPU path (no-context, driver nvidia 550.163.01): GPU apps may stop`)
+  and told to the shell once (`importrefused`, `import_refused_cpu` in `server/src/wl/wl.c`; `GpuInfo` gained the
+  card's `driver`); with NVIDIA's driver and `no-context` a notification says "Apps that draw with the graphics card
+  may close" and why, with a **Graphics cards** button that opens Settings → Graphics cards. Before 580 it adds that a
+  report shows NVIDIA's 580 driver composing on the card (#276) and that the Store doesn't offer it yet (its card
+  installs Debian 13's 550; NVIDIA's own repository is still a design in docs/NVIDIA-PLAN.md), so it doesn't send the
+  person to a driver LordOS can't give them; from 580 on it asks for a compatibility report instead. Translated into
+  all 35 languages (`settings.gpus.cpuImport.*`). The compatibility report said "nvidia-drm modeset: module not
+  loaded" while the module was loaded: `nvidia-drm`'s `modeset` and `fbdev` parameters are root's only (mode 0400),
+  so the person's read fails. It now says "module loaded, setting not readable" (and "fbdev: not readable") whenever
+  `/sys/module/nvidia_drm` exists (`-2` in the JSON), and "not loaded" only when it doesn't. Tests:
+  `tests/gpu_report_test.mjs` (`importNotice`: 550, 580, 620, no version, a bad version, `LORD_GPU=0`, nouveau, a VM;
+  9 checks) and `build/gpureport-test` (`test_nv_drm_unreadable`, 5 checks). docs/GPU.md, docs/NVIDIA-PLAN.md.
 
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's

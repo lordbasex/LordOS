@@ -3295,9 +3295,23 @@ person's own shares are.
   guest can't reach a `machine.json`. lord-server refuses a start when the folder is one `fsops_protected` covers, as for a
   writable share.
 - **Cost:** the shared memory backend (6.7) for every machine that has it: the guest's memory counts in full once touched.
-- **Linux guests:** at each connection of the agent one fixed script, as root, mounts the tag at `/mnt/LordOS` (root's own
-  folder: never a path in a person's home) with `nosuid,nodev`, unless it's mounted already, then as each person with a home
-  (`runuser`) adds `~/LordOS`, a link to it, when that name is free. It prints "mounted": the agent's state gets `VAC_TRANSFER`.
+- **Linux guests:** at each connection of the agent one fixed script (`XFER_MOUNT_SH`, `src/vm/xferguest.h`), as root,
+  mounts the tag at `/media/<person>/LordOS` for each person with a home (uid 1000 to 59999, a login shell) with
+  `nosuid,nodev`, unless it's mounted there already; virtiofs lets the same tag be mounted more than once, one file system.
+  `/media/<person>` is where that person's disks are mounted, so a LordOS guest's Files writes there, shows thumbnails and
+  lists the folder with the other volumes (#292; before 0.8.9.6.3 the one mount was `/mnt/LordOS`, outside what a LordOS
+  guest's `lord.fs` writes, and the folder was read-only there). `/media/<person>` must be a real folder owned by root, never
+  a link (made `0750` with a read-only ACL for the person, as udisks makes it, or `0755` without `setfacl`), with no write
+  for group or others (taken away each time) and no named ACL entry that may write (refused), so the person can't swap
+  anything in it between the checks and the mount; `LordOS` in it must be the transfer folder already, or is made there
+  with `mkdir` (no `-p`), or is an empty folder of root's, must resolve to exactly `/media/<person>/LordOS` right before
+  the mount, and is mounted with `--no-canonicalize`: root's mount never lands anywhere else, and a disk labelled LordOS
+  is left alone.
+  Then, as each person (`runuser`), `~/LordOS` becomes a link to their mount when that name is free, or is moved there when
+  it is the old link to `/mnt/LordOS`. An older guest's `/mnt/LordOS` is then unmounted (lazily when busy) and removed. A
+  guest with no person keeps root's own `/mnt/LordOS`. It prints "mounted": the agent's state gets `VAC_TRANSFER`.
+  `build/xferguest-test` runs this very script in a made-up guest (29 checks: new and older guests, links, taken places,
+  a `LordOS` link or a non-empty one, a folder others could write, a write ACL, no person, no mount) and `tests/vm_share_boot.sh` in a real one.
 - **Windows guests:** the virtio-win guest tools install the VirtIO-FS service (`VirtioFsSvc`, the virtiofs driver's user-mode
   half), which needs WinFsp. WinFsp is a pinned catalog download (`assets/machines/systems.json` "winfsp": 2.1, the project's own
   GitHub release, SHA-256 and size pinned, GPLv3 with a FLOSS exception) through `vm-image-get`, kept in the image store like the
@@ -3316,7 +3330,7 @@ person's own shares are.
   the guest can write the transfer folder, so nothing there is followed or trusted), then hashes the person's file (SHA-256).
   Not a hard link: the guest could then write the person's original. The person's copy in the guest is written to a hidden
   file in their Downloads and gets its name only when its size and SHA-256 are the ones `lord-vm` measured; otherwise it's
-  deleted and the agent's way follows. On Linux root only checks that `/mnt/LordOS` is mounted and, as the person, a fixed
+  deleted and the agent's way follows. On Linux root only checks that the person's `/media/<person>/LordOS` (or root's `/mnt/LordOS`) is mounted and, as the person, a fixed
   script checks the drop's folder and file aren't links, copies and hashes in one pass (`tee | sha256sum`), and names it. On
   Windows SYSTEM finds the transfer drive itself and never by a name a guest could plant: only a global drive (no person can
   make one) labelled `LordOS` whose drop folder, not a reparse point, holds `token`, a random value `lord-vm` wrote there and
@@ -4512,7 +4526,7 @@ old name in Files. Now they follow the name while the machine is off.
   paths), `run.json`, `operation.json` (recovered first), `identity.json`, the logs and `thumb.png` are all found from
   wherever the folder is. A linked clone's frozen base is in `<library>/.shared/` (6.3), outside the folder, and its
   siblings keep naming it. The runtime socket is `$XDG_RUNTIME_DIR/lordos-vm/<id>.sock`, a bridged machine's macvtap
-  `lvm<id>`: by id. The transfer folder's tag in the guest is always `LordOS`, so the guest's mount (`/mnt/LordOS`, the
+  `lvm<id>`: by id. The transfer folder's tag in the guest is always `LordOS`, so the guest's mount (`/media/<person>/LordOS`, the
   drive on the other system) doesn't change. A person's shares are outside the library (`vm_share_allowed`). Only an
   ISO or a drivers' disc kept inside the folder is a path in `machine.json` that points into it: rewritten.
 - **While it runs** only the name changes: lord-vm holds the lock, so `lord-vm --rename` sends `VM_RENAME` to the

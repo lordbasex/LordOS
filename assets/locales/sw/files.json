@@ -346,5 +346,16 @@
   "skin.address": "Anwani",
   "skin.tasks": "Kazi za Faili na Folda",
   "skin.otherPlaces": "Maeneo Mengine",
-  "skin.details": "Maelezo"
+  "skin.details": "Maelezo",
+  "conflict.title": "Kipengee kinachoitwa “{name}” tayari kipo katika “{folder}”",
+  "conflict.replaceDetail": "Badilisha huhamishia kwenye Tupio kipengee kilichopo hapo sasa.",
+  "conflict.replaceFolderDetail": "Badilisha huhamishia kwenye Tupio folda iliyopo hapo sasa, pamoja na kila kitu kilichomo.",
+  "conflict.mergeDetail": "Unganisha huweka yaliyomo kwenye folda hii ndani ya folda iliyopo na huuliza kuhusu kila jina lililo katika zote mbili.",
+  "conflict.keepDetail": "Weka Vyote Viwili hukipa kipengee kipya jina lenye namba.",
+  "conflict.keepBoth": "Weka Vyote Viwili",
+  "conflict.skip": "Ruka",
+  "conflict.replace": "Badilisha",
+  "conflict.merge": "Unganisha",
+  "conflict.all": "Fanya vivyo hivyo kwa migongano mingine",
+  "conflict.trashFailed": "{name}: kipengee kilichokuwepo hakikuweza kwenda kwenye Tupio, kwa hiyo kimebaki"
 }

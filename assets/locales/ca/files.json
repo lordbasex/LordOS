@@ -346,5 +346,16 @@
   "skin.address": "Adreça",
   "skin.tasks": "Tasques de fitxers i carpetes",
   "skin.otherPlaces": "Altres llocs",
-  "skin.details": "Detalls"
+  "skin.details": "Detalls",
+  "conflict.title": "Ja hi ha un element anomenat «{name}» a «{folder}»",
+  "conflict.replaceDetail": "Substitueix mou a la Paperera l’element que hi ha ara.",
+  "conflict.replaceFolderDetail": "Substitueix mou a la Paperera la carpeta que hi ha ara, amb tot el que conté.",
+  "conflict.mergeDetail": "Combina posa el que conté aquesta carpeta a la que ja hi és i pregunta per cada nom que tinguin totes dues.",
+  "conflict.keepDetail": "Conserva’ls tots dos dona al nou un nom numerat.",
+  "conflict.keepBoth": "Conserva’ls tots dos",
+  "conflict.skip": "Omet",
+  "conflict.replace": "Substitueix",
+  "conflict.merge": "Combina",
+  "conflict.all": "Fes el mateix amb els altres conflictes",
+  "conflict.trashFailed": "{name}: l’element que hi havia no ha pogut anar a la Paperera, així que s’ha conservat"
 }

@@ -346,5 +346,16 @@
   "skin.address": "ঠিকানা",
   "skin.tasks": "ফাইল ও ফোল্ডারের কাজ",
   "skin.otherPlaces": "অন্যান্য স্থান",
-  "skin.details": "বিবরণ"
+  "skin.details": "বিবরণ",
+  "conflict.title": "“{folder}”-এ “{name}” নামে একটি আইটেম আগে থেকেই আছে",
+  "conflict.replaceDetail": "প্রতিস্থাপন এখন সেখানে থাকা আইটেমটিকে ট্র্যাশে সরায়।",
+  "conflict.replaceFolderDetail": "প্রতিস্থাপন এখন সেখানে থাকা ফোল্ডারটিকে, ভিতরের সবকিছুসহ, ট্র্যাশে সরায়।",
+  "conflict.mergeDetail": "একত্র করুন এই ফোল্ডারের সবকিছু সেখানকার ফোল্ডারে রাখে এবং দুটিতেই থাকা প্রতিটি নাম নিয়ে জিজ্ঞেস করে।",
+  "conflict.keepDetail": "দুটিই রাখুন নতুনটিকে একটি সংখ্যাযুক্ত নাম দেয়।",
+  "conflict.keepBoth": "দুটিই রাখুন",
+  "conflict.skip": "এড়িয়ে যান",
+  "conflict.replace": "প্রতিস্থাপন",
+  "conflict.merge": "একত্র করুন",
+  "conflict.all": "অন্য দ্বন্দ্বগুলোর জন্যও একই করুন",
+  "conflict.trashFailed": "{name}: সেখানকার আইটেমটি ট্র্যাশে যেতে পারেনি, তাই রেখে দেওয়া হয়েছে"
 }

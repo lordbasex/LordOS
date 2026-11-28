@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Kokeellinen",
   "gpus.composedGpu": "Koostetaan tällä kortilla — kokeellinen",
   "gpus.composedCpu": "Suoritin koostaa",
-  "gpus.desktopNvHint": "Työpöytä: oletuksena pysyy vapaa ajuri (nouveau). NVIDIAn omalla ajurilla, joka on valinnainen Kaupasta, yksi yhteisön raportti näyttää työpöydän koostettuna kortilla (GTX 1070 ja ajuri 580); aiemmassa (RTX 3060 LordOS 0.8.8.9:llä) suoritin koosti sen, ja joidenkin sovellusten ikkunoiden kerrottiin jäävän näkymättä. Se on kokeellinen."
+  "gpus.desktopNvHint": "Työpöytä: oletuksena pysyy vapaa ajuri (nouveau). NVIDIAn omalla ajurilla, joka on valinnainen Kaupasta, yksi yhteisön raportti näyttää työpöydän koostettuna kortilla (GTX 1070 ja ajuri 580); aiemmassa (RTX 3060 LordOS 0.8.8.9:llä) suoritin koosti sen, ja joidenkin sovellusten ikkunoiden kerrottiin jäävän näkymättä. Se on kokeellinen.",
+  "gpus.cpuImport.title": "Näytönohjaimella piirtävät sovellukset voivat sulkeutua",
+  "gpus.cpuImport.bodyOld": "NVIDIAn ajurilla {version} työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille. Raportin mukaan NVIDIAn ajuri 580 koostaa työpöydän kortilla; Kauppa ei vielä tarjoa sitä (Debian 13:ssa on 550).",
+  "gpus.cpuImport.bodyNew": "NVIDIAn ajurilla {version} työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille. Yhteensopivuusraportti Näytönohjaimet-osiosta auttaa meitä korjaamaan sen.",
+  "gpus.cpuImport.bodyAny": "NVIDIAn ajurilla työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille."
 }

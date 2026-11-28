@@ -378,5 +378,16 @@
   "skin.address": "العنوان",
   "skin.tasks": "مهام الملفات والمجلدات",
   "skin.otherPlaces": "أماكن أخرى",
-  "skin.details": "التفاصيل"
+  "skin.details": "التفاصيل",
+  "conflict.title": "يوجد بالفعل عنصر باسم «{name}» في «{folder}»",
+  "conflict.replaceDetail": "يؤدي الاستبدال إلى نقل العنصر الموجود هناك الآن إلى سلة المهملات.",
+  "conflict.replaceFolderDetail": "يؤدي الاستبدال إلى نقل المجلد الموجود هناك الآن، بكل ما فيه، إلى سلة المهملات.",
+  "conflict.mergeDetail": "يضع الدمج محتويات هذا المجلد في المجلد الموجود هناك ويسأل عن كل اسم موجود في كليهما.",
+  "conflict.keepDetail": "يمنح الاحتفاظ بكليهما العنصر الجديد اسمًا مرقّمًا.",
+  "conflict.keepBoth": "الاحتفاظ بكليهما",
+  "conflict.skip": "تخطٍّ",
+  "conflict.replace": "استبدال",
+  "conflict.merge": "دمج",
+  "conflict.all": "افعل الشيء نفسه مع التعارضات الأخرى",
+  "conflict.trashFailed": "{name}: تعذّر نقل العنصر الموجود هناك إلى سلة المهملات، لذا احتُفظ به"
 }

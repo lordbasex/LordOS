@@ -204,7 +204,7 @@ export { useNavigateButtons, useVisitHistory, navFor, visitNote, visitStep } fro
 export { placePlayer as placeFloatingBar, rememberPlace as rememberFloatingBar } from './voiceplayermodel.js';
 import { Layer, enableShellLayers } from './layers.js';
 export {
-  ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog,
+  ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog, ChoiceDialog,
   Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph,
 } from './controls.jsx';
 export { CommandBlock } from './codeblock.jsx';   // a command shown as code, with Copy (Settings → AI → Hands)

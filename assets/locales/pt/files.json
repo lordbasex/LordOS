@@ -346,5 +346,16 @@
   "skin.address": "Endereço",
   "skin.tasks": "Tarefas de arquivo e pasta",
   "skin.otherPlaces": "Outros locais",
-  "skin.details": "Detalhes"
+  "skin.details": "Detalhes",
+  "conflict.title": "Já existe um item chamado “{name}” em “{folder}”",
+  "conflict.replaceDetail": "Substituir leva para o Lixo o item que está lá agora.",
+  "conflict.replaceFolderDetail": "Substituir leva para o Lixo a pasta que está lá agora, com tudo o que ela tem.",
+  "conflict.mergeDetail": "Mesclar coloca o que esta pasta tem na que já está lá e pergunta sobre cada nome que as duas tenham.",
+  "conflict.keepDetail": "Manter ambos dá ao novo um nome numerado.",
+  "conflict.keepBoth": "Manter ambos",
+  "conflict.skip": "Pular",
+  "conflict.replace": "Substituir",
+  "conflict.merge": "Mesclar",
+  "conflict.all": "Fazer o mesmo com os outros conflitos",
+  "conflict.trashFailed": "{name}: o item que estava lá não pôde ir para o Lixo, então foi mantido"
 }

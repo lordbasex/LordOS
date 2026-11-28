@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Eksperimental",
   "gpus.composedGpu": "Binubuo sa card na ito — eksperimental",
   "gpus.composedCpu": "Binubuo ng processor",
-  "gpus.desktopNvHint": "Desktop: nananatiling default ang libreng driver (nouveau). Sa sariling driver ng NVIDIA, na opsyonal mula sa Store, may isang ulat ng komunidad na binubuo ang desktop sa card (isang GTX 1070 na may driver 580); sa mas naunang ulat (isang RTX 3060 sa LordOS 0.8.8.9) ang processor ang bumuo nito, at iniulat na hindi lumalabas ang mga window ng ilang app. Eksperimental ito."
+  "gpus.desktopNvHint": "Desktop: nananatiling default ang libreng driver (nouveau). Sa sariling driver ng NVIDIA, na opsyonal mula sa Store, may isang ulat ng komunidad na binubuo ang desktop sa card (isang GTX 1070 na may driver 580); sa mas naunang ulat (isang RTX 3060 sa LordOS 0.8.8.9) ang processor ang bumuo nito, at iniulat na hindi lumalabas ang mga window ng ilang app. Eksperimental ito.",
+  "gpus.cpuImport.title": "Maaaring magsara ang mga app na gumuguhit gamit ang graphics card",
+  "gpus.cpuImport.bodyOld": "Sa driver na {version} ng NVIDIA, hindi nakapagsimula ang desktop sa graphics card, kaya ang processor ang bumubuo nito at hindi nito maipakita ang iginuguhit ng mga app na iyon sa card. May ulat na nagpapakitang binubuo ng 580 driver ng NVIDIA ang desktop sa card; hindi pa ito iniaalok ng Store (550 ang nasa Debian 13).",
+  "gpus.cpuImport.bodyNew": "Sa driver na {version} ng NVIDIA, hindi nakapagsimula ang desktop sa graphics card, kaya ang processor ang bumubuo nito at hindi nito maipakita ang iginuguhit ng mga app na iyon sa card. Nakakatulong sa aming ayusin ito ang isang compatibility report mula sa Mga graphics card.",
+  "gpus.cpuImport.bodyAny": "Sa driver ng NVIDIA, hindi nakapagsimula ang desktop sa graphics card, kaya ang processor ang bumubuo nito at hindi nito maipakita ang iginuguhit ng mga app na iyon sa card."
 }

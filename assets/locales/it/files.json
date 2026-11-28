@@ -346,5 +346,16 @@
   "skin.address": "Indirizzo",
   "skin.tasks": "Operazioni su file e cartelle",
   "skin.otherPlaces": "Altre risorse",
-  "skin.details": "Dettagli"
+  "skin.details": "Dettagli",
+  "conflict.title": "Un elemento chiamato “{name}” esiste già in “{folder}”",
+  "conflict.replaceDetail": "Sostituisci sposta nel Cestino l’elemento che si trova lì ora.",
+  "conflict.replaceFolderDetail": "Sostituisci sposta nel Cestino la cartella che si trova lì ora, con tutto il suo contenuto.",
+  "conflict.mergeDetail": "Unisci mette il contenuto di questa cartella in quella già presente e chiede per ogni nome che hanno entrambe.",
+  "conflict.keepDetail": "Mantieni entrambi dà al nuovo elemento un nome numerato.",
+  "conflict.keepBoth": "Mantieni entrambi",
+  "conflict.skip": "Salta",
+  "conflict.replace": "Sostituisci",
+  "conflict.merge": "Unisci",
+  "conflict.all": "Fai lo stesso per gli altri conflitti",
+  "conflict.trashFailed": "{name}: l’elemento presente non è potuto andare nel Cestino, quindi è stato mantenuto"
 }

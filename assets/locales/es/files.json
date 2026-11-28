@@ -346,5 +346,16 @@
   "skin.address": "Dirección",
   "skin.tasks": "Tareas de archivo y carpeta",
   "skin.otherPlaces": "Otros sitios",
-  "skin.details": "Detalles"
+  "skin.details": "Detalles",
+  "conflict.title": "Ya hay un elemento llamado «{name}» en «{folder}»",
+  "conflict.replaceDetail": "Reemplazar lleva a la Papelera el elemento que está ahí ahora.",
+  "conflict.replaceFolderDetail": "Reemplazar lleva a la Papelera la carpeta que está ahí ahora, con todo lo que tiene.",
+  "conflict.mergeDetail": "Combinar pone lo que tiene esta carpeta en la que ya está y pregunta por cada nombre que tengan las dos.",
+  "conflict.keepDetail": "Conservar ambos le da al nuevo un nombre numerado.",
+  "conflict.keepBoth": "Conservar ambos",
+  "conflict.skip": "Omitir",
+  "conflict.replace": "Reemplazar",
+  "conflict.merge": "Combinar",
+  "conflict.all": "Hacer lo mismo con los demás conflictos",
+  "conflict.trashFailed": "{name}: el elemento que estaba ahí no pudo ir a la Papelera, así que se conservó"
 }

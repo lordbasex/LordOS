@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Composta nesta placa — experimental",
   "gpus.composedCpu": "Composta pelo processador",
-  "gpus.desktopNvHint": "Área de trabalho: o driver livre (nouveau) continua sendo o padrão. Com o driver da própria NVIDIA, opcional pela Loja, um relato da comunidade mostra a área de trabalho composta na placa (uma GTX 1070 com o driver 580); um anterior (uma RTX 3060 no LordOS 0.8.8.9) era composto pelo processador, e foi relatado que as janelas de alguns apps não apareciam. É experimental."
+  "gpus.desktopNvHint": "Área de trabalho: o driver livre (nouveau) continua sendo o padrão. Com o driver da própria NVIDIA, opcional pela Loja, um relato da comunidade mostra a área de trabalho composta na placa (uma GTX 1070 com o driver 580); um anterior (uma RTX 3060 no LordOS 0.8.8.9) era composto pelo processador, e foi relatado que as janelas de alguns apps não apareciam. É experimental.",
+  "gpus.cpuImport.title": "Os apps que desenham com a placa de vídeo podem fechar",
+  "gpus.cpuImport.bodyOld": "Com o driver {version} da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa. Um relatório mostra o driver 580 da NVIDIA compondo a área de trabalho na placa; a Loja ainda não o oferece (o Debian 13 traz o 550).",
+  "gpus.cpuImport.bodyNew": "Com o driver {version} da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa. Um relatório de compatibilidade em Placas de vídeo nos ajuda a corrigir isso.",
+  "gpus.cpuImport.bodyAny": "Com o driver da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa."
 }

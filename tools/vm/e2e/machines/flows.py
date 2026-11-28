@@ -860,15 +860,15 @@ def flow_s3window(s, r, c):
 
 
 def flow_s3guest(s, r, c):
-    """This build's lordos-guest (10) into the guest through the transfer folder (/mnt/LordOS, mounted by the agent), run
+    """This build's lordos-guest (10) into the guest through the transfer folder (/media/tester/LordOS, mounted by the agent; #292), run
     as the guest's person with the port theirs (what the helper's udev rule and user unit do in a desktop session)."""
     need_machine(s, c, running=True)
     xf = os.path.join(s.library, "Transfer", NAME)
     r.step("s3guest: the transfer folder is there", lambda: _until(lambda: os.path.isdir(xf), 60))
     shutil.copyfile(os.path.join(BUILD, "lordos-guest"), os.path.join(xf, "lordos-guest"))
     con = s.console(c["id"])
-    out, st = con.run("for i in $(seq 30); do mountpoint -q /mnt/LordOS && [ -s /mnt/LordOS/lordos-guest ] && break; sleep 1; done; "
-                      "install -m755 /mnt/LordOS/lordos-guest /usr/local/bin/lordos-guest && /usr/local/bin/lordos-guest --version")
+    out, st = con.run("for i in $(seq 30); do mountpoint -q /media/tester/LordOS && [ -s /media/tester/LordOS/lordos-guest ] && break; sleep 1; done; "
+                      "install -m755 /media/tester/LordOS/lordos-guest /usr/local/bin/lordos-guest && /usr/local/bin/lordos-guest --version")
     r.t("s3guest: lordos-guest 10 in the guest (%s)" % out.strip()[:60], "lordos-guest 10" in out, out)
     con.run("chmod 666 /dev/virtio-ports/org.lordos.agent; loginctl enable-linger tester; for i in $(seq 20); do [ -d /run/user/1000 ] && break; sleep 0.5; done; "
             "systemctl stop mh-lg 2>/dev/null; pkill -x lordos-guest; sleep 1; "

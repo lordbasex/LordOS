@@ -1108,5 +1108,9 @@
   "gpus.experimental": "Thử nghiệm",
   "gpus.composedGpu": "Được kết hợp trên card này — thử nghiệm",
   "gpus.composedCpu": "Được bộ xử lý kết hợp",
-  "gpus.desktopNvHint": "Màn hình nền: trình điều khiển tự do (nouveau) vẫn là mặc định. Với trình điều khiển riêng của NVIDIA, tùy chọn từ Cửa hàng, một báo cáo cộng đồng cho thấy màn hình nền được kết hợp trên card (một GTX 1070 với trình điều khiển 580); một báo cáo trước (một RTX 3060 trên LordOS 0.8.8.9) do bộ xử lý kết hợp, và có báo cáo cửa sổ của một số ứng dụng không hiện. Đây là thử nghiệm."
+  "gpus.desktopNvHint": "Màn hình nền: trình điều khiển tự do (nouveau) vẫn là mặc định. Với trình điều khiển riêng của NVIDIA, tùy chọn từ Cửa hàng, một báo cáo cộng đồng cho thấy màn hình nền được kết hợp trên card (một GTX 1070 với trình điều khiển 580); một báo cáo trước (một RTX 3060 trên LordOS 0.8.8.9) do bộ xử lý kết hợp, và có báo cáo cửa sổ của một số ứng dụng không hiện. Đây là thử nghiệm.",
+  "gpus.cpuImport.title": "Các ứng dụng vẽ bằng card đồ họa có thể bị đóng",
+  "gpus.cpuImport.bodyOld": "Với trình điều khiển NVIDIA {version}, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card. Một báo cáo cho thấy trình điều khiển NVIDIA 580 ghép màn hình nền trên card; Cửa hàng chưa cung cấp nó (Debian 13 có bản 550).",
+  "gpus.cpuImport.bodyNew": "Với trình điều khiển NVIDIA {version}, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card. Một báo cáo tương thích từ mục Card đồ họa giúp chúng tôi sửa lỗi này.",
+  "gpus.cpuImport.bodyAny": "Với trình điều khiển NVIDIA, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card."
 }

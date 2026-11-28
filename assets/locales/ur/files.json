@@ -346,5 +346,16 @@
   "skin.address": "پتا",
   "skin.tasks": "فائل اور فولڈر کے کام",
   "skin.otherPlaces": "دیگر مقامات",
-  "skin.details": "تفصیلات"
+  "skin.details": "تفصیلات",
+  "conflict.title": "“{folder}” میں “{name}” نام کا آئٹم پہلے سے موجود ہے",
+  "conflict.replaceDetail": "تبدیل کریں اس وقت وہاں موجود آئٹم کو ردی کی ٹوکری میں ڈال دیتا ہے۔",
+  "conflict.replaceFolderDetail": "تبدیل کریں اس وقت وہاں موجود فولڈر کو، اس کی ہر چیز سمیت، ردی کی ٹوکری میں ڈال دیتا ہے۔",
+  "conflict.mergeDetail": "ضم کریں اس فولڈر کا مواد وہاں کے فولڈر میں رکھتا ہے اور دونوں میں موجود ہر نام کے بارے میں پوچھتا ہے۔",
+  "conflict.keepDetail": "دونوں رکھیں نئے آئٹم کو نمبر والا نام دیتا ہے۔",
+  "conflict.keepBoth": "دونوں رکھیں",
+  "conflict.skip": "چھوڑیں",
+  "conflict.replace": "تبدیل کریں",
+  "conflict.merge": "ضم کریں",
+  "conflict.all": "باقی تنازعات کے لیے بھی یہی کریں",
+  "conflict.trashFailed": "{name}: وہاں کا آئٹم ردی کی ٹوکری میں نہیں جا سکا، اس لیے رکھ لیا گیا"
 }

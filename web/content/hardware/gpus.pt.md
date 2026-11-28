@@ -25,6 +25,8 @@ modelo.
 | Intel UHD Graphics (Tiger Lake-H GT1) | `i915`, Mesa `iris` | Desenha a área de trabalho, composta na GPU, num notebook com uma segunda GPU NVIDIA; o relatório diz que funciona com problemas que não nomeia | ◐ Experimental | Um relatório da comunidade ([#274](https://github.com/lordbasex/LordOS/issues/274)) |
 | NVIDIA GeForce GTX 1070 (GP104) | `nvidia` 580.196.11 (o driver proprietário) | A área de trabalho funciona, fluida, sem falhas, composta na GPU com o OpenGL ES da NVIDIA; reprodução de vídeo | ◐ Experimental | Um relatório da comunidade ([#276](https://github.com/lordbasex/LordOS/issues/276)) |
 | NVIDIA GeForce GTX 1650 Mobile / Max-Q (TU117M) | `nvidia` 550.163.01 (o driver proprietário, dos pacotes do Debian) | A segunda GPU de um notebook híbrido, ao lado da placa Intel que desenha a área de trabalho. O Monitor → GPU não mostrou os números dela: ainda não encontra a NVML onde os pacotes do Debian a colocam | ◐ Experimental | Um relatório da comunidade ([#274](https://github.com/lordbasex/LordOS/issues/274), [#273](https://github.com/lordbasex/LordOS/issues/273)) |
+| NVIDIA GeForce GT 730 (GK208B, Kepler) | `nouveau`, Mesa | A área de trabalho funciona, fluida, sem falhas, composta na GPU (`NV106`); o primeiro relatório com o driver livre | ◐ Experimental | Um relatório da comunidade ([#283](https://github.com/lordbasex/LordOS/issues/283)) |
+| Intel Iris Xe Graphics (Tiger Lake-LP GT2) | `i915`, Mesa `iris` | A área de trabalho funciona, fluida, sem falhas, composta na GPU (um Dell Inspiron 15 3511, também em [#272](https://github.com/lordbasex/LordOS/issues/272)) | ◐ Experimental | Um relatório da comunidade ([#284](https://github.com/lordbasex/LordOS/issues/284)) |
 
 Mais gráficos Intel e AMD rodam o LordOS nos
 [relatórios de hardware](https://github.com/lordbasex/LordOS/blob/main/docs/HARDWARE-REPORT.md) da comunidade; esta
@@ -33,7 +35,8 @@ página lista as placas verificadas especificamente em gráficos.
 ## NVIDIA: o que funciona hoje
 
 - **O driver livre é o padrão.** Qualquer placa NVIDIA mostra a área de trabalho com o driver `nouveau` do Mesa.
-  Ajustes → Placas de vídeo a marca como *Experimental — ainda não verificada no modelo da sua placa*.
+  Ajustes → Placas de vídeo a marca como *Experimental — ainda não verificada no modelo da sua placa*. Um relatório da
+  comunidade a mostra compondo a área de trabalho na GPU, fluida (uma GT 730, Kepler, [#283](https://github.com/lordbasex/LordOS/issues/283)).
 - **O driver da própria NVIDIA é opcional**: Loja → Para este computador o oferece para uma placa NVIDIA enquanto o
   driver livre está em uso.
 - **A área de trabalho no driver da NVIDIA é experimental.** Um relato da comunidade a mostra composta na GPU, fluida

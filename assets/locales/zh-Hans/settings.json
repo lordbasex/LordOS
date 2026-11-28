@@ -1108,5 +1108,9 @@
   "gpus.experimental": "实验性",
   "gpus.composedGpu": "在此显卡上合成 — 实验性",
   "gpus.composedCpu": "由处理器合成",
-  "gpus.desktopNvHint": "桌面：默认仍是自由驱动（nouveau）。使用可在商店中选择安装的 NVIDIA 自家驱动时，一份社区报告显示桌面在显卡上合成（GTX 1070，驱动 580）；更早的一份报告（LordOS 0.8.8.9 上的 RTX 3060）由处理器合成，另有报告称部分应用的窗口无法显示。这是实验性的。"
+  "gpus.desktopNvHint": "桌面：默认仍是自由驱动（nouveau）。使用可在商店中选择安装的 NVIDIA 自家驱动时，一份社区报告显示桌面在显卡上合成（GTX 1070，驱动 580）；更早的一份报告（LordOS 0.8.8.9 上的 RTX 3060）由处理器合成，另有报告称部分应用的窗口无法显示。这是实验性的。",
+  "gpus.cpuImport.title": "使用显卡绘制的应用可能会关闭",
+  "gpus.cpuImport.bodyOld": "在 NVIDIA 驱动 {version} 下，桌面无法在显卡上启动，因此由处理器合成，无法显示这些应用在显卡上绘制的内容。有报告显示 NVIDIA 580 驱动可以在显卡上合成桌面；商店暂未提供它（Debian 13 提供的是 550）。",
+  "gpus.cpuImport.bodyNew": "在 NVIDIA 驱动 {version} 下，桌面无法在显卡上启动，因此由处理器合成，无法显示这些应用在显卡上绘制的内容。从“显卡”发送兼容性报告可以帮助我们修复此问题。",
+  "gpus.cpuImport.bodyAny": "在 NVIDIA 驱动下，桌面无法在显卡上启动，因此由处理器合成，无法显示这些应用在显卡上绘制的内容。"
 }

@@ -348,10 +348,15 @@ void gpureport_collect(GpuReport *r, const char *root, const char *pci_ids) {
     r->nouveau_loaded = exists(root, "/sys/module/nouveau");
     pathf(p, sizeof p, "%s/proc/driver/nvidia/version", root);
     if (rd(p, t, sizeof t) > 0) gpureport_nv_version(t, r->nv_version, sizeof r->nv_version, &r->nv_open);
+    /* nvidia-drm's parameters are 0400 (root only, module_param_named(..., 0400)): read as the person they say nothing,
+     * which is never "not loaded" while its module's folder is there (#291) */
+    int drm_loaded = exists(root, "/sys/module/nvidia_drm");
     pathf(p, sizeof p, "%s/sys/module/nvidia_drm/parameters/modeset", root);
     r->nv_modeset = yes_no(p);
+    if (r->nv_modeset < 0 && drm_loaded) r->nv_modeset = -2;
     pathf(p, sizeof p, "%s/sys/module/nvidia_drm/parameters/fbdev", root);
     r->nv_fbdev = yes_no(p);
+    if (r->nv_fbdev < 0 && drm_loaded) r->nv_fbdev = -2;
     r->nv_smi = exists(root, "/usr/bin/nvidia-smi");
     r->nv_uvm = exists(root, "/dev/nvidia-uvm");
     libs_read(r, root);
@@ -451,8 +456,9 @@ char *gpureport_text(const GpuReport *r) {
         hb_printf(&b, "\nNVIDIA\n");
         hb_printf(&b, "  nvidia module: %s", r->nv_loaded ? "loaded" : "not loaded");
         if (r->nv_version[0]) hb_printf(&b, ", %s (%s kernel modules)", r->nv_version, r->nv_open > 0 ? "open" : r->nv_open == 0 ? "proprietary" : "unknown");
-        hb_printf(&b, "\n  nvidia-drm modeset: %s; fbdev: %s\n", r->nv_modeset < 0 ? "module not loaded" : r->nv_modeset ? "on" : "off",
-                  r->nv_fbdev < 0 ? "unknown" : r->nv_fbdev ? "on" : "off");
+        hb_printf(&b, "\n  nvidia-drm modeset: %s; fbdev: %s\n",
+                  r->nv_modeset == -2 ? "module loaded, setting not readable" : r->nv_modeset < 0 ? "module not loaded" : r->nv_modeset ? "on" : "off",
+                  r->nv_fbdev == -2 ? "not readable" : r->nv_fbdev < 0 ? "unknown" : r->nv_fbdev ? "on" : "off");
         hb_printf(&b, "  nouveau module: %s\n", r->nouveau_loaded ? "loaded" : "not loaded");
         hb_printf(&b, "  CUDA: libcuda %s; nvidia-smi %s; /dev/nvidia-uvm %s\n", r->cuda ? "installed" : "not installed",
                   r->nv_smi ? "installed" : "not installed", r->nv_uvm ? "present" : "absent");

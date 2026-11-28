@@ -1122,5 +1122,9 @@
   "gpus.experimental": "Eksperymentalne",
   "gpus.composedGpu": "Składany na tej karcie — eksperymentalnie",
   "gpus.composedCpu": "Składany przez procesor",
-  "gpus.desktopNvHint": "Pulpit: domyślny pozostaje wolny sterownik (nouveau). Z własnym sterownikiem NVIDIA, instalowanym z wyboru ze Sklepu, jeden raport społeczności pokazuje pulpit składany na karcie (GTX 1070 ze sterownikiem 580); wcześniejszy (RTX 3060 na LordOS 0.8.8.9) składał procesor, a okna niektórych aplikacji się nie pokazywały. To funkcja eksperymentalna."
+  "gpus.desktopNvHint": "Pulpit: domyślny pozostaje wolny sterownik (nouveau). Z własnym sterownikiem NVIDIA, instalowanym z wyboru ze Sklepu, jeden raport społeczności pokazuje pulpit składany na karcie (GTX 1070 ze sterownikiem 580); wcześniejszy (RTX 3060 na LordOS 0.8.8.9) składał procesor, a okna niektórych aplikacji się nie pokazywały. To funkcja eksperymentalna.",
+  "gpus.cpuImport.title": "Aplikacje rysujące kartą graficzną mogą się zamykać",
+  "gpus.cpuImport.bodyOld": "Ze sterownikiem NVIDIA {version} pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie. Jeden raport pokazuje sterownik NVIDIA 580 składający pulpit na karcie; Sklep jeszcze go nie oferuje (Debian 13 ma 550).",
+  "gpus.cpuImport.bodyNew": "Ze sterownikiem NVIDIA {version} pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie. Raport zgodności z sekcji Karty graficzne pomaga nam to naprawić.",
+  "gpus.cpuImport.bodyAny": "Ze sterownikiem NVIDIA pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie."
 }

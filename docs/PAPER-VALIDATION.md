@@ -395,6 +395,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | A saved hidden network is rejoined by itself, is marked hidden and can be forgotten | Design (`scan_ssid=1` on every network loaded, `wifi.c`; the `.json`'s `hidden`) | Not yet on hardware |
 | 2.4 | WPA3-Personal requires management frame protection; WPA2 and WPA3 chosen by name are pinned at boot too | Design (`ieee80211w 2`, the `.key`'s `sec=`) | Untested: no WPA3 access point in the test bench |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): fixes from issues; the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1 | A Linux machine mounts its transfer folder at `/media/<person>/LordOS` (one mount per person, `nosuid,nodev`, only in a root-owned folder, never through a link), links `~/LordOS` there and moves an older guest's `/mnt/LordOS` over; a guest with no person keeps `/mnt/LordOS` (#292) | Test (`build/xferguest-test`, 29 checks: the script itself in a made-up guest); `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM, 16 of 16 on 2026-11-28 | Holds in tests and a real guest; not yet seen in a LordOS guest's Files |
+| 5.1 | Files asks on a taken name when copying, moving, pasting or dropping: Cancel, Skip, Keep Both (default), Replace (the item there to the Trash first, never deleted; not in a cloud account's folder) and Merge for a folder copied onto a folder, with "Do the same for the other conflicts"; every answer before anything is copied (#263) | Test (`tests/files_conflicts_test.mjs`, 45 checks; `tests/files_conflict_scene.mjs`, 10 checks, the real Files component; `dialog_keys_test.mjs` `choiceKey`) | Holds in tests; not yet on the VM with a screenshot |
+| 3.2 | With NVIDIA's driver whose GPU surface couldn't be made (`no-context`), a GPU buffer refused on the CPU path tells the shell once a session and a notification says GPU apps may close (580 reported composing on the card, not offered by the Store yet, before 580); the import is unchanged; the report says "module loaded, setting not readable" for `nvidia-drm`'s 0400 parameters (#291) | Test (`gpu_report_test.mjs` `importNotice`, 9 checks; `build/gpureport-test` `test_nv_drm_unreadable`) | Holds in tests; **Untested** on NVIDIA hardware |
+| 3.2, 3.5, 10.2, 10.3 | (2026-11-28) 32 physical machines: the author's PC, 14 with a hardware report's data, 12 from other issues and 5 graphics card reports (#283 new: GeForce GT 730, GK208B, Kepler, on `nouveau`, composed on the GPU, smooth, 0.8.9.6.1, the first nouveau report; #284 the graphics card report of #272's Inspiron 15 3511, Iris Xe on Tiger Lake-LP, composed on the GPU, smooth, 0.8.9.6.1); GPUs 19 Intel, 5 AMD, 4 NVIDIA, 4 not given | `docs/HARDWARE-REPORT.md` | Reported by users; not repeated by a test |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in

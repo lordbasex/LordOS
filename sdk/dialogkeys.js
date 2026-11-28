@@ -23,6 +23,24 @@ export function dialogKey(e, { destructive, focus }) {
   return null;
 }
 
+// A dialog of more than two answers (ChoiceDialog in sdk/controls.jsx: Files' "already exists" with Replace, Keep Both,
+// Skip, Merge; #263): the same rules. Escape cancels; Enter presses the default answer `dflt` (never a destructive
+// one: the caller picks a safe default); Tab moves the focus to the next button and Shift+Tab to the one before, round;
+// Space presses the focused one. buttons: the answers' ids in the order they are drawn (Cancel among them, as 'cancel').
+// Returns { press: id }, { focus: id } or null (not ours).
+export function choiceKey(e, { buttons, focus, dflt }) {
+  if (e.key === 'Escape') return { press: 'cancel' };
+  if (!plain(e)) return null;
+  const at = buttons.indexOf(focus) >= 0 ? focus : dflt;
+  if (e.key === 'Enter') return { press: dflt };
+  if (e.key === 'Tab' && buttons.length) {
+    const i = Math.max(0, buttons.indexOf(at));
+    return { focus: buttons[(i + (e.shift ? buttons.length - 1 : 1)) % buttons.length] };
+  }
+  if (e.key === ' ') return { press: at };
+  return null;
+}
+
 // The open dialogs, oldest first. Each one is { token, win, focused }: win is the id of the window
 // it is in, or null for one of the desktop itself (the Dock's «Empty Trash»), which covers every
 // window and so is always in front; focused says whether its window is the focused one.

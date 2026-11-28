@@ -354,5 +354,16 @@
   "skin.address": "Адреса",
   "skin.tasks": "Завдання для файлів і тек",
   "skin.otherPlaces": "Інші місця",
-  "skin.details": "Подробиці"
+  "skin.details": "Подробиці",
+  "conflict.title": "Об’єкт із назвою «{name}» уже є в «{folder}»",
+  "conflict.replaceDetail": "«Замінити» переміщує в Кошик об’єкт, який там зараз.",
+  "conflict.replaceFolderDetail": "«Замінити» переміщує в Кошик теку, яка там зараз, з усім її вмістом.",
+  "conflict.mergeDetail": "«Об’єднати» кладе вміст цієї теки в наявну й питає про кожну назву, яка є в обох.",
+  "conflict.keepDetail": "«Залишити обидва» дає новому об’єкту назву з номером.",
+  "conflict.keepBoth": "Залишити обидва",
+  "conflict.skip": "Пропустити",
+  "conflict.replace": "Замінити",
+  "conflict.merge": "Об’єднати",
+  "conflict.all": "Так само з іншими конфліктами",
+  "conflict.trashFailed": "{name}: наявний об’єкт не вдалося перемістити в Кошик, тому його збережено"
 }

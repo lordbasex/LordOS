@@ -346,5 +346,16 @@
   "skin.address": "Address",
   "skin.tasks": "Mga Gawain sa File at Folder",
   "skin.otherPlaces": "Iba Pang Lugar",
-  "skin.details": "Mga Detalye"
+  "skin.details": "Mga Detalye",
+  "conflict.title": "May item na nang “{name}” sa “{folder}”",
+  "conflict.replaceDetail": "Inililipat ng Palitan sa Basurahan ang item na naroon ngayon.",
+  "conflict.replaceFolderDetail": "Inililipat ng Palitan sa Basurahan ang folder na naroon ngayon, kasama ang lahat ng laman nito.",
+  "conflict.mergeDetail": "Inilalagay ng Pagsamahin ang laman ng folder na ito sa folder na naroon at nagtatanong tungkol sa bawat pangalang mayroon ang dalawa.",
+  "conflict.keepDetail": "Binibigyan ng Panatilihin ang Dalawa ang bago ng pangalang may numero.",
+  "conflict.keepBoth": "Panatilihin ang Dalawa",
+  "conflict.skip": "Laktawan",
+  "conflict.replace": "Palitan",
+  "conflict.merge": "Pagsamahin",
+  "conflict.all": "Gawin din ito sa iba pang conflict",
+  "conflict.trashFailed": "{name}: hindi nailipat sa Basurahan ang item na naroon, kaya pinanatili ito"
 }

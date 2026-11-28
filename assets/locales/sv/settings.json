@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Experimentellt",
   "gpus.composedGpu": "Sammansätts på det här kortet — experimentellt",
   "gpus.composedCpu": "Sammansätts av processorn",
-  "gpus.desktopNvHint": "Skrivbord: den fria drivrutinen (nouveau) är fortfarande standard. Med NVIDIAs egen drivrutin, ett val i Butiken, visar en rapport från gemenskapen skrivbordet sammansatt på kortet (ett GTX 1070 med drivrutin 580); en tidigare (ett RTX 3060 på LordOS 0.8.8.9) sammansattes av processorn, och fönster för vissa appar rapporterades inte visas. Det är experimentellt."
+  "gpus.desktopNvHint": "Skrivbord: den fria drivrutinen (nouveau) är fortfarande standard. Med NVIDIAs egen drivrutin, ett val i Butiken, visar en rapport från gemenskapen skrivbordet sammansatt på kortet (ett GTX 1070 med drivrutin 580); en tidigare (ett RTX 3060 på LordOS 0.8.8.9) sammansattes av processorn, och fönster för vissa appar rapporterades inte visas. Det är experimentellt.",
+  "gpus.cpuImport.title": "Appar som ritar med grafikkortet kan stängas",
+  "gpus.cpuImport.bodyOld": "Med NVIDIAs drivrutin {version} kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet. En rapport visar NVIDIAs drivrutin 580 som sätter ihop skrivbordet på kortet; Butiken erbjuder den inte än (Debian 13 har 550).",
+  "gpus.cpuImport.bodyNew": "Med NVIDIAs drivrutin {version} kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet. En kompatibilitetsrapport från Grafikkort hjälper oss att rätta det.",
+  "gpus.cpuImport.bodyAny": "Med NVIDIAs drivrutin kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet."
 }

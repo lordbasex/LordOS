@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Experimentell",
   "gpus.composedGpu": "Auf dieser Karte zusammengesetzt — experimentell",
   "gpus.composedCpu": "Vom Prozessor zusammengesetzt",
-  "gpus.desktopNvHint": "Desktop: Der freie Treiber (nouveau) bleibt der Standard. Mit NVIDIAs eigenem Treiber, wahlweise aus dem Store, zeigt ein Community-Bericht den Desktop auf der Karte zusammengesetzt (eine GTX 1070 mit Treiber 580); ein früherer (eine RTX 3060 mit LordOS 0.8.8.9) wurde vom Prozessor zusammengesetzt, und es wurde gemeldet, dass Fenster mancher Apps nicht erschienen. Das ist experimentell."
+  "gpus.desktopNvHint": "Desktop: Der freie Treiber (nouveau) bleibt der Standard. Mit NVIDIAs eigenem Treiber, wahlweise aus dem Store, zeigt ein Community-Bericht den Desktop auf der Karte zusammengesetzt (eine GTX 1070 mit Treiber 580); ein früherer (eine RTX 3060 mit LordOS 0.8.8.9) wurde vom Prozessor zusammengesetzt, und es wurde gemeldet, dass Fenster mancher Apps nicht erschienen. Das ist experimentell.",
+  "gpus.cpuImport.title": "Apps, die mit der Grafikkarte zeichnen, können sich schließen",
+  "gpus.cpuImport.bodyOld": "Mit NVIDIAs Treiber {version} konnte der Schreibtisch nicht auf der Grafikkarte starten; der Prozessor setzt ihn zusammen und kann nicht zeigen, was diese Apps auf der Karte zeichnen. Ein Bericht zeigt NVIDIAs Treiber 580, der den Schreibtisch auf der Karte zusammensetzt; der Store bietet ihn noch nicht an (Debian 13 hat 550).",
+  "gpus.cpuImport.bodyNew": "Mit NVIDIAs Treiber {version} konnte der Schreibtisch nicht auf der Grafikkarte starten; der Prozessor setzt ihn zusammen und kann nicht zeigen, was diese Apps auf der Karte zeichnen. Ein Kompatibilitätsbericht aus „Grafikkarten“ hilft uns, das zu beheben.",
+  "gpus.cpuImport.bodyAny": "Mit NVIDIAs Treiber konnte der Schreibtisch nicht auf der Grafikkarte starten; der Prozessor setzt ihn zusammen und kann nicht zeigen, was diese Apps auf der Karte zeichnen."
 }

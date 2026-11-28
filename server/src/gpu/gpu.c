@@ -29,7 +29,7 @@ int  gpu_init(Kms *k) { (void)k; return -1; }
 int  gpu_active(void) { return 0; }
 void gpu_shutdown(void) {}
 const char *gpu_renderer(void) { return ""; }
-void gpu_info(GpuInfo *i) { *i = (GpuInfo){ .why = "not-built", .renderer = "", .render_node = "" }; }
+void gpu_info(GpuInfo *i) { *i = (GpuInfo){ .why = "not-built", .renderer = "", .render_node = "", .driver = "" }; }
 int  gpu_formats(GpuFormat *out, int max) { (void)out; (void)max; return 0; }
 int  gpu_device(dev_t *dev) { (void)dev; return -1; }
 GpuTex *gpu_tex_pixels(GpuTex *t, const uint32_t *px, int w, int h, int opaque) { (void)t; (void)px; (void)w; (void)h; (void)opaque; return NULL; }
@@ -215,6 +215,7 @@ static int fence_wanted;                /* gpu_fence_on (outlives the context) *
 /* These outlive the context (G is wiped by gpu_shutdown). */
 static unsigned last_gen;
 static const char *last_why = "";       /* gpu_info: the last gpu_init's outcome */
+static char last_driver[64];            /* and the kernel driver of the card it tried */
 static unsigned long total_scanouts;
 static char last_renderer[160];         /* the software renderer that was turned down */
 static long sc_frames, sc_cut;          /* frames with the scissor on, and those that redrew less than the whole output */
@@ -510,6 +511,7 @@ void gpu_info(GpuInfo *i) {
     i->render_node = G.on ? G.render_node : "";
     i->dmabuf = G.on && G.create_image != NULL;
     i->scanouts = total_scanouts;
+    i->driver = last_driver;
 }
 
 int gpu_init(Kms *k) {
@@ -518,7 +520,9 @@ int gpu_init(Kms *k) {
     if (env && !strcmp(env, "0")) { fprintf(stderr, "gpu: off (LORD_GPU=0), CPU composition\n"); last_why = "env-off"; return -1; }
     G.k = k;
     char drv[64];
-    if (!drm_accelerated(k->fd, drv, sizeof drv) && !(env && !strcmp(env, "1"))) {
+    int accel = drm_accelerated(k->fd, drv, sizeof drv);
+    snprintf(last_driver, sizeof last_driver, "%s", drv);
+    if (!accel && !(env && !strcmp(env, "1"))) {
         fprintf(stderr, "gpu: the card (%s) has no 3D acceleration: CPU composition (LORD_GPU=1 forces it)\n", drv);
         last_why = "no-3d";
         return -1;

@@ -1122,5 +1122,9 @@
   "gpus.experimental": "Eksperimentinis",
   "gpus.composedGpu": "Komponuojama šioje plokštėje — eksperimentinis",
   "gpus.composedCpu": "Komponuoja procesorius",
-  "gpus.desktopNvHint": "Darbalaukis: numatytoji lieka laisvoji tvarkyklė (nouveau). Su NVIDIA tvarkykle, kurią galima pasirinktinai įdiegti iš Parduotuvės, viena bendruomenės ataskaita rodo darbalaukį komponuojamą plokštėje (GTX 1070 su 580 tvarkykle); ankstesnėje (RTX 3060 su LordOS 0.8.8.9) komponavo procesorius, ir buvo pranešta, kad kai kurių programų langai nepasirodė. Tai eksperimentinė funkcija."
+  "gpus.desktopNvHint": "Darbalaukis: numatytoji lieka laisvoji tvarkyklė (nouveau). Su NVIDIA tvarkykle, kurią galima pasirinktinai įdiegti iš Parduotuvės, viena bendruomenės ataskaita rodo darbalaukį komponuojamą plokštėje (GTX 1070 su 580 tvarkykle); ankstesnėje (RTX 3060 su LordOS 0.8.8.9) komponavo procesorius, ir buvo pranešta, kad kai kurių programų langai nepasirodė. Tai eksperimentinė funkcija.",
+  "gpus.cpuImport.title": "Programos, piešiančios vaizdo plokšte, gali užsidaryti",
+  "gpus.cpuImport.bodyOld": "Su NVIDIA tvarkykle {version} darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje. Viena ataskaita rodo, kad NVIDIA tvarkyklė 580 sudaro darbalaukį plokštėje; Parduotuvė jos dar nesiūlo („Debian 13“ turi 550).",
+  "gpus.cpuImport.bodyNew": "Su NVIDIA tvarkykle {version} darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje. Suderinamumo ataskaita iš skilties Vaizdo plokštės padeda mums tai sutaisyti.",
+  "gpus.cpuImport.bodyAny": "Su NVIDIA tvarkykle darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje."
 }

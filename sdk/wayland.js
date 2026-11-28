@@ -14,7 +14,7 @@ import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
 import { desktopOfSurface } from './desktops.js';
 import { useAppWindow } from './components.jsx';
-import { locale, appName, direction } from './i18n.js';
+import { locale, appName, direction, t } from './i18n.js';
 import { linuxAppFor, windowLinuxApp, windowPixelIcons } from './apps.js';
 import { shortcutsWho } from './kbinhibitmodel.js';
 import { webOwnerOf } from './webapps.js';
@@ -27,7 +27,8 @@ import { dockIdOfWindow } from './dock.js';
 import { promptForServer } from './privacy.js';
 import { fitFrame } from './sessionmodel.js';
 import { chromeInset, dragFrameAt, tagKey, placeKeyOf, descriptionTitle, restoredFrame, bellAction, blurBoxes, BLUR_RADIUS, fullscreenRectOf } from './shellxmodel.js';
-import { dndActive } from './notify.js';
+import { dndActive, notify } from './notify.js';
+import { importNotice } from './gpureport.js';
 import { sound } from './sound.js';
 
 // the launcher entry a new window belongs to (as sdk/dock.js launcherIdOf), for its assigned display
@@ -121,8 +122,19 @@ function windowOwnIcon(sid, id) {
     return next;
   });
 }
+// (#291) a GPU buffer refused while the desktop is composed on the CPU: told once a session, when it is NVIDIA's driver
+// that couldn't make the GPU surface (gpureport.js importNotice); the import itself is unchanged
+let importTold = false;
+function importRefused(d) {
+  const n = importNotice(d);
+  if (!n || importTold) return;
+  importTold = true;
+  notify({ app: 'settings', title: t(n.title), body: t(n.body, n.vars), timeout: 15000,
+    actions: [{ id: 'gpus', label: t('settings.section.gpus'), run: () => wm.open('settings', { args: { section: 'gpus', nonce: Date.now() } }) }] });
+}
 globalThis.__lordWayland = (sid, type, d = {}) => {
   if (sid === 0 && type === 'bell') { ringBell(null); return; }   // xdg-system-bell with no window
+  if (sid === 0 && type === 'importrefused') { importRefused(d); return; }
   if (sid === 0 && type === 'filesdrop') {
     const fn = dropTaker;
     dropTaker = null;

@@ -346,5 +346,16 @@
   "skin.address": "Adres",
   "skin.tasks": "Bestands- en maptaken",
   "skin.otherPlaces": "Andere locaties",
-  "skin.details": "Details"
+  "skin.details": "Details",
+  "conflict.title": "Er staat al een onderdeel met de naam ‘{name}’ in ‘{folder}’",
+  "conflict.replaceDetail": "Vervang verplaatst het onderdeel dat er nu staat naar de prullenmand.",
+  "conflict.replaceFolderDetail": "Vervang verplaatst de map die er nu staat, met alles erin, naar de prullenmand.",
+  "conflict.mergeDetail": "Voeg samen zet de inhoud van deze map in de bestaande map en vraagt bij elke naam die in beide voorkomt wat er moet gebeuren.",
+  "conflict.keepDetail": "Behoud beide geeft het nieuwe onderdeel een genummerde naam.",
+  "conflict.keepBoth": "Behoud beide",
+  "conflict.skip": "Sla over",
+  "conflict.replace": "Vervang",
+  "conflict.merge": "Voeg samen",
+  "conflict.all": "Doe hetzelfde bij de andere conflicten",
+  "conflict.trashFailed": "{name}: het bestaande onderdeel kon niet naar de prullenmand, dus het is behouden"
 }

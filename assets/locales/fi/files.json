@@ -346,5 +346,16 @@
   "skin.address": "Osoite",
   "skin.tasks": "Tiedosto- ja kansiotehtävät",
   "skin.otherPlaces": "Muut sijainnit",
-  "skin.details": "Tiedot"
+  "skin.details": "Tiedot",
+  "conflict.title": "Kohde nimeltä ”{name}” on jo kansiossa ”{folder}”",
+  "conflict.replaceDetail": "Korvaa siirtää siellä nyt olevan kohteen roskakoriin.",
+  "conflict.replaceFolderDetail": "Korvaa siirtää siellä nyt olevan kansion kaikkine sisältöineen roskakoriin.",
+  "conflict.mergeDetail": "Yhdistä siirtää tämän kansion sisällön siellä olevaan kansioon ja kysyy jokaisesta nimestä, joka on molemmissa.",
+  "conflict.keepDetail": "Säilytä molemmat antaa uudelle kohteelle numeroidun nimen.",
+  "conflict.keepBoth": "Säilytä molemmat",
+  "conflict.skip": "Ohita",
+  "conflict.replace": "Korvaa",
+  "conflict.merge": "Yhdistä",
+  "conflict.all": "Tee sama muille ristiriidoille",
+  "conflict.trashFailed": "{name}: siellä ollutta kohdetta ei voitu siirtää roskakoriin, joten se säilytettiin"
 }
