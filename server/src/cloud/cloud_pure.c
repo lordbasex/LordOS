@@ -1072,6 +1072,28 @@ static const char *kit_label(const JVal *o, const char *k, const char *def) {
 /* a value lord-server gives: printable text or "" (nothing in the kit may break its lines) */
 static const char *kit_val(const char *v) { return v && text_ok(v, 1024) ? v : ""; }
 
+/* one shell word, whatever it holds: in single quotes, a quote as '\'' (the kit's command is pasted into a shell) */
+static void kit_shq(JBuf *b, const char *s) {
+    jb_raw(b, "'");
+    for (const char *q = s; *q; ) {
+        const char *e = strchr(q, '\'');
+        size_t n = e ? (size_t)(e - q) : strlen(q);
+        if (n) jb_rawn(b, q, n);
+        if (!e) break;
+        jb_raw(b, "'\\''");
+        q = e + 1;
+    }
+    jb_raw(b, "'");
+}
+
+/* rclone's obscured form is base64url: anything else isn't one, and is never written */
+static int obscured_ok(const char *v) {
+    size_t n = v ? strlen(v) : 0;
+    if (!n || n > 1024) return 0;
+    for (const char *q = v; *q; q++) if (!isalnum((unsigned char)*q) && *q != '-' && *q != '_' && *q != '=') return 0;
+    return 1;
+}
+
 char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
     if (!k) return NULL;
     JDoc d;
@@ -1082,8 +1104,14 @@ char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
     const char *dirs = strcmp(names, "off") ? "true" : "false";
     const char *pass = k->pass && k->pass[0] && text_ok(k->pass, CLOUD_CRYPT_PASS_MAX) ? k->pass : NULL;
     const char *salt = k->salt && text_ok(k->salt, CLOUD_CRYPT_PASS_MAX) ? k->salt : NULL;
-    const char *opass = k->opass && k->opass[0] && text_ok(k->opass, 1024) ? k->opass : NULL;
-    const char *osalt = k->osalt && k->osalt[0] && text_ok(k->osalt, 1024) ? k->osalt : NULL;
+    const char *opass = obscured_ok(k->opass) ? k->opass : NULL;
+    const char *osalt = obscured_ok(k->osalt) ? k->osalt : NULL;
+    /* the folder goes into a shell command and an rclone.conf line: a folder that isn't one of the account's (a line
+     * break, a control character, "..", an absolute path) makes no kit at all */
+    if (!k->folder || !k->folder[0] || !cloud_rel_ok(k->folder)) { if (have) json_free(&d); return NULL; }
+    /* rclone.conf drops a value's trailing white space, so such a folder's section would name another folder: no kit
+     * (cloud_crypt_draft refuses such a folder too) */
+    if (isspace((unsigned char)k->folder[strlen(k->folder) - 1])) { if (have) json_free(&d); return NULL; }
     JBuf b;
     jb_init(&b);
     jb_printf(&b, "LordOS Cloud — %s: \"%s\"\n", kit_label(L, "title", "recovery kit for the encrypted folder"), kit_val(k->name));
@@ -1095,23 +1123,25 @@ char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
         jb_printf(&b, "%s: %s\n", kit_label(L, "password", "Password"), pass);
         jb_printf(&b, "%s: %s\n", kit_label(L, "salt", "Salt"), salt && salt[0] ? salt : "-");
         jb_printf(&b, "\n%s\n", kit_label(L, "plain", "With rclone on any computer, add the provider as a remote named \"provider\", then run:"));
-        jb_printf(&b, "  rclone config create lordos-crypt crypt remote=provider:%s filename_encryption=%s directory_name_encryption=%s filename_encoding=%s",
-                  kit_val(k->folder), names, dirs, enc);
-        /* shell quoting: the key LordOS makes is letters, digits and '-'; a person's passphrase goes in single quotes */
-        jb_raw(&b, " password='");
-        for (const char *q = pass; *q; q++) { if (*q == '\'') jb_raw(&b, "'\\''"); else jb_printf(&b, "%c", *q); }
-        jb_raw(&b, "'");
-        if (salt && salt[0]) {
-            jb_raw(&b, " password2='");
-            for (const char *q = salt; *q; q++) { if (*q == '\'') jb_raw(&b, "'\\''"); else jb_printf(&b, "%c", *q); }
-            jb_raw(&b, "'");
-        }
+        /* every value that isn't one of the closed option words is one single-quoted shell word: the folder (chosen in
+         * the sheet, or a name that came from the provider), the passphrase and the salt */
+        JBuf w;
+        jb_init(&w);
+        jb_raw(&w, "remote=provider:");
+        jb_raw(&w, k->folder);
+        jb_raw(&b, "  rclone config create lordos-crypt crypt ");
+        if (!w.oom) kit_shq(&b, w.p); else b.oom = 1;
+        jb_free(&w);
+        jb_printf(&b, " filename_encryption=%s directory_name_encryption=%s filename_encoding=%s", names, dirs, enc);
+        jb_raw(&b, " password=");
+        kit_shq(&b, pass);
+        if (salt && salt[0]) { jb_raw(&b, " password2="); kit_shq(&b, salt); }
         jb_raw(&b, " --obscure\n");
     }
     if (opass) {
         jb_printf(&b, "\n%s\n", kit_label(L, "conf", "Or paste this section into rclone.conf (the passwords below are rclone's obscured form):"));
         jb_printf(&b, "[lordos-crypt]\ntype = crypt\nremote = provider:%s\nfilename_encryption = %s\ndirectory_name_encryption = %s\nfilename_encoding = %s\npassword = %s\n",
-                  kit_val(k->folder), names, dirs, enc, opass);
+                  k->folder, names, dirs, enc, opass);
         if (osalt) jb_printf(&b, "password2 = %s\n", osalt);
         if (!pass) jb_printf(&b, "\n%s\n", kit_label(L, "reveal", "\"rclone reveal <password>\" shows the password itself."));
     }
@@ -1120,3 +1150,5 @@ char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
     if (b.oom || b.n > CLOUD_KIT_MAX) { if (b.p) explicit_bzero(b.p, b.n); jb_free(&b); return NULL; }
     return b.p;
 }
+
+const char *cloud_person_gate(int hands_injecting) { return hands_injecting ? "cloud.personOnly" : NULL; }

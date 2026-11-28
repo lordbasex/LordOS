@@ -187,8 +187,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     (nothing is deleted in the cloud). It can't be signed in again: a new key would make its files unreadable.
   - `show_mapping` (it would log every plain name), `no_data_encryption`, `pass_bad_blocks` and `strict_names` are now
     refused for every account. Making an encrypted folder through the generic `cloud.add` is refused.
+  - The kit's `rclone config create` line is safe to paste into a shell: the folder (`remote=provider:<folder>`), the
+    passphrase and the salt are each one single-quoted word, a folder with a line break, a control character, `..` or a
+    trailing space makes no kit at all, and an obscured value that isn't rclone's base64url is never written.
   - **Hands:** the sheet is in Settings → Cloud's person-only box, and `cloud.cryptDraft`, `cloud.exportKit` and
-    `cloud.addCrypt` refuse an agent's input in C (`hands_native_guard`).
+    `cloud.addCrypt` refuse an agent's input in C (`hands_native_guard`); lord-server also refuses them, and removing
+    an account with its encrypted folders, while Hands is injecting (`cloud.personOnly`).
   - Measured on the development PC (i9-10900, rclone 1.75.2, tmpfs): about 620 MB/s per core to encrypt and 650 MB/s to
     decrypt, so a 1 Gbit/s line uses about a fifth of a core; a 1 GiB file is 256 KiB bigger encrypted. The Raspberry Pi 5
     is still to measure.
@@ -252,9 +256,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   keyboard (`/sys/class/power_supply/hidpp_battery_*`, scope "Device") counted as the computer's, so with "Pause on
   battery" on, every cloud account showed paused and scheduled backups waited. Device batteries are now left out
   (`on_battery` in `server/src/cloud/cloud.c` and `server/src/backup/backup.c`).
-- **Cloud: a file saved into a folder made on this computer could wait for ever to go up** when the provider answered
-  "directory not found" to the conflict check (rclone's crypt does; WebDAV answered "no object"). The folder not being in
-  the cloud now means the file isn't either, so there is no conflict and it goes up (`conflict_check`).
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
   sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep

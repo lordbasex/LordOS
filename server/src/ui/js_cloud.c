@@ -29,6 +29,7 @@
 #include "../cloud/cloud_pure.h"
 
 #include "../fsops.h"
+#include "../hands/hands.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -161,7 +162,9 @@ static JSValue f_remove(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         if (JS_ToBool(c, v) > 0) discard |= CLOUD_RM_ENCRYPTED;
         JS_FreeValue(c, v);
     }
-    JSValue r = id ? parsed(c, cloud_remove(id, discard)) : err(c, "cloud.badArgument");
+    /* with its encrypted folders: the person's own answer (security review of #265) */
+    const char *gate = discard & CLOUD_RM_ENCRYPTED ? cloud_person_gate(hands_injecting()) : NULL;
+    JSValue r = gate ? err(c, gate) : id ? parsed(c, cloud_remove(id, discard)) : err(c, "cloud.badArgument");
     fr(c, id);
     return r;
 }
@@ -368,6 +371,9 @@ static JSValue json_arg(JSContext *c, int argc, JSValueConst *argv, int i, const
 
 static JSValue f_crypt_draft(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
+    /* the person's own, checked here too while Hands injects an agent's input (security review of #265) */
+    const char *gate = cloud_person_gate(hands_injecting());
+    if (gate) return err(c, gate);
     const char *id = arg(c, argc, argv, 0), *folder = arg(c, argc, argv, 1), *o = NULL;
     JSValue s = json_arg(c, argc, argv, 2, &o);
     int req = 0;
@@ -395,6 +401,9 @@ static int kit_open(const char *path, const char **why) {
 
 static JSValue f_export_kit(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
+    /* the person's own, checked here too while Hands injects an agent's input (security review of #265) */
+    const char *gate = cloud_person_gate(hands_injecting());
+    if (gate) return err(c, gate);
     const char *target = arg(c, argc, argv, 0), *path = arg(c, argc, argv, 1), *labels = NULL;
     JSValue s = json_arg(c, argc, argv, 2, &labels);
     JSValue r;
@@ -416,6 +425,9 @@ static JSValue f_export_kit(JSContext *c, JSValueConst t, int argc, JSValueConst
 
 static JSValue f_add_crypt(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
+    /* the person's own, checked here too while Hands injects an agent's input (security review of #265) */
+    const char *gate = cloud_person_gate(hands_injecting());
+    if (gate) return err(c, gate);
     const char *n = arg(c, argc, argv, 0);
     int confirmed = 0;
     if (argc > 1 && JS_IsObject(argv[1])) { JSValue v = JS_GetPropertyStr(c, argv[1], "confirmed"); confirmed = JS_ToBool(c, v) > 0; JS_FreeValue(c, v); }

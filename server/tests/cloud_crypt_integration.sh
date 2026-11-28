@@ -84,7 +84,7 @@ check "the kit is 0600" test "$(stat -c %a "$T/kit.txt")" = 600
 KEY=$(sed -n 's/^Password: //p' "$T/kit.txt")
 SALT=$(sed -n 's/^Salt: //p' "$T/kit.txt")
 check "the kit has the made key (13 groups) and a salt" sh -c 'printf "%s" "$1" | grep -Eq "^([0-9A-HJKMNP-TV-Z]{4}-){12}[0-9A-HJKMNP-TV-Z]{4}$" && [ -n "$2" ] && [ "$2" != "-" ]' x "$KEY" "$SALT"
-check "the kit names the folder and has rclone's command" sh -c "grep -q '\"Private\"' '$T/kit.txt' && grep -q 'rclone config create lordos-crypt crypt remote=provider:Encrypted' '$T/kit.txt'"
+check "the kit names the folder and has rclone's command" sh -c "grep -q '\"Private\"' '$T/kit.txt' && grep -qF \"rclone config create lordos-crypt crypt 'remote=provider:Encrypted'\" '$T/kit.txt'"
 check "no folder made on the server before the account" test ! -e "$S/Encrypted"
 r=$(cmd addcrypt Work)
 check "the name of another account: cloud.nameTaken" has "$r" 'cloud.nameTaken'

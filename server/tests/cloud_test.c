@@ -1065,12 +1065,14 @@ static void t_crypt(void) {
           cloud_crypt_remote("c1a2b3c4d:../x", id, sizeof id, fo, sizeof fo) && cloud_crypt_remote("cZZZZZZZZ:x", id, sizeof id, fo, sizeof fo) &&
           cloud_crypt_remote(NULL, id, sizeof id, fo, sizeof fo));
     CHECK(!strcmp(cloud_off_reason(CLOUD_OFF_PARENT), CLOUD_OFF_PARENT));
+    /* lord.cloud's encrypted-folder calls refuse in lord-server while Hands injects an agent's input */
+    CHECK(cloud_person_gate(1) && !strcmp(cloud_person_gate(1), "cloud.personOnly") && !cloud_person_gate(0));
     /* the kit: a made key in plain with the rclone command; an existing folder's obscured section; never another option */
     CloudKit kit = { .name = "Personal (Encrypted)", .parent = "Personal", .folder = "Encrypted", .provider = "WebDAV", .names = "standard",
                      .encoding = "base64", .made_on = "host", .date = "2026-11-28", .pass = "AAAA-BBBB", .salt = "CCCC-DDDD" };
     char *txt = cloud_kit_text(&kit, "{\"title\":\"kit\",\"warning\":\"careful\",\"bad\":\"x\\u0001\"}");
     CHECK(txt && strstr(txt, "\"Personal (Encrypted)\"") && strstr(txt, "careful") && strstr(txt, "AAAA-BBBB") && strstr(txt, "CCCC-DDDD"));
-    CHECK(txt && strstr(txt, "rclone config create lordos-crypt crypt remote=provider:Encrypted filename_encryption=standard directory_name_encryption=true filename_encoding=base64 password='AAAA-BBBB' password2='CCCC-DDDD' --obscure"));
+    CHECK(txt && strstr(txt, "rclone config create lordos-crypt crypt 'remote=provider:Encrypted' filename_encryption=standard directory_name_encryption=true filename_encoding=base64 password='AAAA-BBBB' password2='CCCC-DDDD' --obscure"));
     CHECK(txt && !strstr(txt, "show_mapping") && !strstr(txt, "no_data_encryption") && !strstr(txt, "[lordos-crypt]"));
     free(txt);
     CloudKit old = { .name = "Old", .parent = "Work", .folder = "Private", .provider = "S3", .names = "off", .encoding = "evil\nshow_mapping = true",
@@ -1079,10 +1081,52 @@ static void t_crypt(void) {
     CHECK(txt && strstr(txt, "[lordos-crypt]\ntype = crypt\nremote = provider:Private\nfilename_encryption = off\ndirectory_name_encryption = false\nfilename_encoding = base32\npassword = obscuredPW\n"));
     CHECK(txt && !strstr(txt, "password2") && strstr(txt, "rclone reveal") && !strstr(txt, "show_mapping") && !strstr(txt, "config create"));
     free(txt);
-    /* a passphrase with a quote stays one shell word; a value with a line break never reaches the kit */
-    CloudKit q = { .name = "Q", .parent = "P", .folder = "F\nx", .names = "standard", .encoding = "base32", .pass = "it's a long phrase", .salt = "" };
+    /* a passphrase with a quote stays one shell word */
+    CloudKit q = { .name = "Q", .parent = "P", .folder = "F", .names = "standard", .encoding = "base32", .pass = "it's a long phrase", .salt = "" };
     txt = cloud_kit_text(&q, "not json");
-    CHECK(txt && strstr(txt, "password='it'\\''s a long phrase' --obscure") && strstr(txt, "remote=provider: ") && !strstr(txt, "F\nx"));
+    CHECK(txt && strstr(txt, "password='it'\\''s a long phrase' --obscure"));
+    free(txt);
+    /* the folder (chosen in the sheet, or a name from the provider) is one single-quoted shell word, whatever it holds */
+    static const struct { const char *folder, *word; } sh[] = {
+        { "it's", "'remote=provider:it'\\''s'" },
+        { "a;rm -rf ~", "'remote=provider:a;rm -rf ~'" },
+        { "$(touch pwned)", "'remote=provider:$(touch pwned)'" },
+        { "`id`", "'remote=provider:`id`'" },
+        { "Taxes 2026/My Docs", "'remote=provider:Taxes 2026/My Docs'" },
+        { "x'$(id)'y", "'remote=provider:x'\\''$(id)'\\''y'" },
+    };
+    for (size_t i = 0; i < sizeof sh / sizeof sh[0]; i++) {
+        CloudKit f = { .name = "N", .parent = "P", .folder = sh[i].folder, .names = "standard", .encoding = "base32", .pass = "AAAA-BBBB", .salt = "CCCC",
+                       .opass = "b2JzY3VyZWQ", .osalt = NULL };
+        txt = cloud_kit_text(&f, NULL);
+        char want[256];
+        snprintf(want, sizeof want, "crypt %s filename_encryption=", sh[i].word);
+        CHECK(txt && strstr(txt, want));
+        /* rclone.conf takes the value as it is: the same folder, no quoting there */
+        snprintf(want, sizeof want, "\nremote = provider:%s\n", sh[i].folder);
+        CHECK(txt && strstr(txt, want));
+        free(txt);
+    }
+    /* a line break, a control character, "..", an absolute path, a trailing space or no folder: no kit at all, so it can't
+     * gain a line of its own */
+    static const char *const bad[] = { "F\nx", "a\r", "x\ty", "../up", "/abs", "a/../b", "end ", "", NULL };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        CloudKit f = { .name = "N", .parent = "P", .folder = bad[i], .names = "standard", .encoding = "base32", .pass = "AAAA-BBBB", .salt = "CCCC", .opass = "b2JzY3VyZWQ" };
+        txt = cloud_kit_text(&f, NULL);
+        CHECK(!txt);
+        free(txt);
+    }
+    /* an obscured value that isn't base64url (a line break, a quote) is never written */
+    CloudKit ob = { .name = "N", .parent = "P", .folder = "F", .names = "standard", .encoding = "base32", .opass = "abc\n[evil]", .osalt = "x'y" };
+    txt = cloud_kit_text(&ob, NULL);
+    CHECK(txt && !strstr(txt, "[lordos-crypt]") && !strstr(txt, "evil") && !strstr(txt, "x'y"));
+    free(txt);
+    /* every line of a kit with a hostile folder is one of the kit's own: the command is still one line */
+    CloudKit hf = { .name = "N", .parent = "P", .folder = "a;b`c`$(d)'e", .names = "off", .encoding = "base64", .pass = "p'q;r", .salt = "s$(t)" };
+    txt = cloud_kit_text(&hf, NULL);
+    int cmdlines = 0;
+    for (const char *l = txt; l && (l = strstr(l, "rclone config create")); l++) cmdlines++;
+    CHECK(txt && cmdlines == 1 && strstr(txt, "password='p'\\''q;r' password2='s$(t)' --obscure\n"));
     free(txt);
 }
 

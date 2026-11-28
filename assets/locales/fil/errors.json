@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Hindi maaaring i-save ang recovery kit sa folder na iyon.",
   "cloud.kitInCloud": "I-save ang recovery kit sa labas ng iyong mga cloud folder.",
   "cloud.draftGone": "Masyadong natagalan ito. Magsimula ulit.",
-  "cloud.linkEncrypted": "Hindi makakagawa ng link mula sa naka-encrypt na folder: gulong data ang makukuha ng sinumang magbukas nito."
+  "cloud.linkEncrypted": "Hindi makakagawa ng link mula sa naka-encrypt na folder: gulong data ang makukuha ng sinumang magbukas nito.",
+  "cloud.personOnly": "Ikaw lang ang makagagawa nito: hindi kailanman ang input ng isang AI agent"
 }

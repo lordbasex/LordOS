@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Il kit di recupero non può essere salvato in quella cartella.",
   "cloud.kitInCloud": "Salva il kit di recupero fuori dalle tue cartelle cloud.",
   "cloud.draftGone": "Ci è voluto troppo tempo. Ricomincia.",
-  "cloud.linkEncrypted": "Non si possono creare link da una cartella cifrata: chi ne aprisse uno riceverebbe dati illeggibili."
+  "cloud.linkEncrypted": "Non si possono creare link da una cartella cifrata: chi ne aprisse uno riceverebbe dati illeggibili.",
+  "cloud.personOnly": "Solo tu puoi farlo: mai l'input di un agente IA"
 }

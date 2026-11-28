@@ -983,5 +983,6 @@
   "cloud.kitProtected": "Kitul de recuperare nu poate fi salvat în acel dosar.",
   "cloud.kitInCloud": "Salvați kitul de recuperare în afara dosarelor din cloud.",
   "cloud.draftGone": "A durat prea mult. Începeți din nou.",
-  "cloud.linkEncrypted": "Nu se pot crea linkuri dintr-un dosar criptat: cine ar deschide unul ar primi date amestecate."
+  "cloud.linkEncrypted": "Nu se pot crea linkuri dintr-un dosar criptat: cine ar deschide unul ar primi date amestecate.",
+  "cloud.personOnly": "Doar dumneavoastră puteți face asta: niciodată intrarea unui agent IA"
 }

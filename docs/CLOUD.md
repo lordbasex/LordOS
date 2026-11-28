@@ -1270,11 +1270,14 @@ The design, approved by the maintainer on 2026-11-28 with every recommended answ
   and on again with it; removing it answers `{ error: 'hasEncrypted', names }` until `withEncrypted`, then removes both
   (nothing in the cloud is deleted). The state of an encrypted folder has `parent`, `cryptFolder`, `cryptNames` and
   `cryptEncoding`, never its key.
-- **Two fixes found by its tests.** A wireless mouse's or keyboard's battery (`/sys/class/power_supply/*/scope` "Device")
+- **A fix found by its tests.** A wireless mouse's or keyboard's battery (`/sys/class/power_supply/*/scope` "Device")
   made Cloud and Backups believe the computer ran on battery, so a desktop with a Logitech mouse paused every account
-  (`on_battery` in `cloud.c` and `backup.c`). And an upload into a folder made here was held for ever when the provider
-  answered `operations/stat` with "directory not found" (crypt does; WebDAV answered "no object"): that is now "nothing
-  there", not "can't tell" (`conflict_check`).
+  (`on_battery` in `cloud.c` and `backup.c`).
+- **The kit in a shell** (security review): the `config create` line's folder, passphrase and salt are each one
+  single-quoted word (`kit_shq`); a folder with a line break, a control character, `..` or a trailing space (rclone.conf
+  drops it) makes no kit, and `cryptDraft` refuses a folder ending in white space; obscured values must be base64url.
+- **Hands, again in lord-server:** `cryptDraft`, `exportKit`, `addCrypt` and `remove(id, { withEncrypted })` answer
+  `cloud.personOnly` while Hands is injecting (`cloud_person_gate`), besides `hands_native_guard` and the handsDeny box.
 - **Tests.** `cloud_test` `t_crypt` (key text, name lengths against the measured table, passphrase rule, probe rules, the
   kit's text), `cloud_model_test.mjs` (the model's encrypted-folder helpers), and `tests/cloud_crypt_integration.sh` (in
   `make test` when lordos-rclone and fuse3 are there): 50 checks against `rclone serve webdav`, among them that the server

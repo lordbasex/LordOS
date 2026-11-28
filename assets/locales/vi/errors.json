@@ -981,5 +981,6 @@
   "cloud.kitProtected": "Không thể lưu bộ khôi phục vào thư mục đó.",
   "cloud.kitInCloud": "Hãy lưu bộ khôi phục bên ngoài các thư mục đám mây của bạn.",
   "cloud.draftGone": "Việc này mất quá lâu. Hãy bắt đầu lại.",
-  "cloud.linkEncrypted": "Không thể tạo liên kết từ thư mục mã hóa: ai mở liên kết sẽ chỉ nhận được dữ liệu bị xáo trộn."
+  "cloud.linkEncrypted": "Không thể tạo liên kết từ thư mục mã hóa: ai mở liên kết sẽ chỉ nhận được dữ liệu bị xáo trộn.",
+  "cloud.personOnly": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI"
 }

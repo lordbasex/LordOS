@@ -336,5 +336,9 @@ typedef struct {
     const char *pass, *salt, *opass, *osalt;
 } CloudKit;
 char *cloud_kit_text(const CloudKit *k, const char *labels_json);
+/* lord.cloud's encrypted-folder calls (cryptDraft, exportKit, addCrypt, remove with its encrypted folders) are the
+ * person's own: while Hands is injecting an agent's input lord-server refuses them itself, besides the React tree's
+ * handsDeny and hands_native_guard (security review of #265). The error code, or NULL to go on. */
+const char *cloud_person_gate(int hands_injecting);
 
 #endif

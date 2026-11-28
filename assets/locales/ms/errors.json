@@ -981,5 +981,6 @@
   "cloud.kitProtected": "Kit pemulihan tidak boleh disimpan dalam folder itu.",
   "cloud.kitInCloud": "Simpan kit pemulihan di luar folder awan anda.",
   "cloud.draftGone": "Ini mengambil masa terlalu lama. Mulakan semula.",
-  "cloud.linkEncrypted": "Pautan tidak boleh dibuat daripada folder tersulit: sesiapa yang membukanya akan mendapat data berselerak."
+  "cloud.linkEncrypted": "Pautan tidak boleh dibuat daripada folder tersulit: sesiapa yang membukanya akan mendapat data berselerak.",
+  "cloud.personOnly": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI"
 }

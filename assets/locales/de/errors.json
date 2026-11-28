@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Das Wiederherstellungspaket kann nicht in diesem Ordner gesichert werden.",
   "cloud.kitInCloud": "Sichere das Wiederherstellungspaket außerhalb deiner Cloud-Ordner.",
   "cloud.draftGone": "Das hat zu lange gedauert. Fang neu an.",
-  "cloud.linkEncrypted": "Aus einem verschlüsselten Ordner lassen sich keine Links erstellen: Wer einen öffnet, bekäme unlesbare Daten."
+  "cloud.linkEncrypted": "Aus einem verschlüsselten Ordner lassen sich keine Links erstellen: Wer einen öffnet, bekäme unlesbare Daten.",
+  "cloud.personOnly": "Nur du kannst das tun: nie die Eingabe eines KI-Agenten"
 }

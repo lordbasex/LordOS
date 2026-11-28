@@ -982,5 +982,6 @@
   "cloud.kitProtected": "A helyreállítási csomag nem menthető abba a mappába.",
   "cloud.kitInCloud": "A helyreállítási csomagot a felhőmappáin kívül mentse.",
   "cloud.draftGone": "Ez túl sokáig tartott. Kezdje újra.",
-  "cloud.linkEncrypted": "Titkosított mappából nem lehet hivatkozást létrehozni: aki megnyitná, csak összekevert adatot kapna."
+  "cloud.linkEncrypted": "Titkosított mappából nem lehet hivatkozást létrehozni: aki megnyitná, csak összekevert adatot kapna.",
+  "cloud.personOnly": "Ezt csak te teheted meg: egy MI-ügynök bevitele soha"
 }

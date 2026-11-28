@@ -981,5 +981,6 @@
   "cloud.kitProtected": "無法將復原套件儲存在那個資料夾中。",
   "cloud.kitInCloud": "請將復原套件儲存在雲端資料夾之外。",
   "cloud.draftGone": "花費時間太久。請重新開始。",
-  "cloud.linkEncrypted": "無法從加密資料夾建立連結：開啟連結的人只會得到無法讀懂的資料。"
+  "cloud.linkEncrypted": "無法從加密資料夾建立連結：開啟連結的人只會得到無法讀懂的資料。",
+  "cloud.personOnly": "只有你本人可以執行此操作：AI 代理的輸入永遠不行"
 }

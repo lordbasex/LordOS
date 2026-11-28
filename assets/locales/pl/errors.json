@@ -983,5 +983,6 @@
   "cloud.kitProtected": "Zestawu odzyskiwania nie można zapisać w tym folderze.",
   "cloud.kitInCloud": "Zapisz zestaw odzyskiwania poza folderami w chmurze.",
   "cloud.draftGone": "To trwało zbyt długo. Zacznij od nowa.",
-  "cloud.linkEncrypted": "Z zaszyfrowanego folderu nie można tworzyć linków: kto by go otworzył, dostałby zaszyfrowane dane."
+  "cloud.linkEncrypted": "Z zaszyfrowanego folderu nie można tworzyć linków: kto by go otworzył, dostałby zaszyfrowane dane.",
+  "cloud.personOnly": "Tylko Ty możesz to zrobić: nigdy wejście agenta AI"
 }

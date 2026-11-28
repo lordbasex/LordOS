@@ -983,5 +983,6 @@
   "cloud.kitProtected": "Atkūrimo rinkinio negalima įrašyti į tą aplanką.",
   "cloud.kitInCloud": "Įrašykite atkūrimo rinkinį ne debesies aplankuose.",
   "cloud.draftGone": "Tai užtruko per ilgai. Pradėkite iš naujo.",
-  "cloud.linkEncrypted": "Iš šifruoto aplanko negalima kurti nuorodų: kas ją atidarytų, gautų sumaišytus duomenis."
+  "cloud.linkEncrypted": "Iš šifruoto aplanko negalima kurti nuorodų: kas ją atidarytų, gautų sumaišytus duomenis.",
+  "cloud.personOnly": "Tai galite padaryti tik jūs: niekada DI agento įvestis"
 }

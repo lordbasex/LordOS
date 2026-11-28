@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Kurtarma seti o klasöre kaydedilemez.",
   "cloud.kitInCloud": "Kurtarma setini bulut klasörlerinizin dışına kaydedin.",
   "cloud.draftGone": "Bu çok uzun sürdü. Baştan başlayın.",
-  "cloud.linkEncrypted": "Şifreli bir klasörden bağlantı oluşturulamaz: bağlantıyı açan kişi karıştırılmış veri alırdı."
+  "cloud.linkEncrypted": "Şifreli bir klasörden bağlantı oluşturulamaz: bağlantıyı açan kişi karıştırılmış veri alırdı.",
+  "cloud.personOnly": "Bunu yalnızca siz yapabilirsiniz: bir yapay zekâ ajanının girdisi asla"
 }
