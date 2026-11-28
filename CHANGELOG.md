@@ -126,6 +126,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: "Close the window when the machine stops" and "Pause while I'm away" stay on** (GitHub #267, reported again
+  by its author after 0.8.9.6.2): both switches in Configure → Startup and shutdown wrote their choice to the machine's
+  `app.json`, but `readMeta` (apps/machines/meta.js) keeps only the keys it checks and didn't check these two, so each
+  switch fell back to off at once and any other write dropped them (`cloneKind`, written when cloning, was lost the same
+  way). `readMeta` now reads all three. New `tests/machines_meta_keys_test.mjs` (in run_suites.sh) finds every key
+  Machines writes with `writeMeta` and fails if `readMeta` doesn't read it back.
+
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
   sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep
