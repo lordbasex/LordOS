@@ -11,10 +11,11 @@ export const tint = { ok: '#30d158', warn: '#ff9f0a', error: '#ff453a', off: '#8
 // A row of a GroupBox: label (and an optional hint below it) at the start, the control at the end.
 // Rows are 28 px of content with 4 px above and below (36 px between hairlines), taller with a hint.
 // stack: the control goes under the label instead of at the trailing edge (wide segmented controls).
-export function SettingRow({ label, hint, children, icon, disabled, onClick, minHeight = 36, labelStyle, stack }) {
+// handsFinal: the row's onClick applies something at once (Hands: the person presses it, docs/HANDS.md)
+export function SettingRow({ label, hint, children, icon, disabled, onClick, minHeight = 36, labelStyle, stack, handsFinal }) {
   const t = useTheme();
   return (
-    <View onClick={disabled ? undefined : onClick} style={{ minHeight, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: hint ? 7 : 4,
+    <View onClick={disabled ? undefined : onClick} handsFinal={handsFinal} style={{ minHeight, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: hint ? 7 : 4,
       opacity: disabled ? 0.45 : 1 }}>
       {icon || null}
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -162,7 +163,8 @@ const popup = createStore(null);       // { node, options, value, onChange, widt
 // near the bottom of the screen). options = [[value, label]]; a value of '-' is a separator.
 // A Tab stop (sdk/focus.js): Space, Enter, ↓ or ↑ open the list on the current value; while it is open ↓ and ↑ go
 // through the options (lit), Enter or Space chooses one, Escape and Tab close it.
-export function PopUp({ value, options, onChange, width = 190, disabled }) {
+// final: choosing an option applies it at once with a consequence (Hands: the person picks it, docs/HANDS.md)
+export function PopUp({ value, options, onChange, width = 190, disabled, final }) {
   const t = useTheme();
   const [hover, setHover] = useState(false);
   const btn = useRef(null);
@@ -170,7 +172,7 @@ export function PopUp({ value, options, onChange, width = 190, disabled }) {
   useEffect(() => () => { if (popup.get()?.node === btn.current) popup.set(null); }, []);
   const cur = options.find(([v]) => v === value);
   const keys = useRef(null);
-  const show = () => popup.set({ node: btn.current, options, value, onChange, width, lit: options.findIndex(([v]) => v === value), keys });
+  const show = () => popup.set({ node: btn.current, options, value, onChange, width, lit: options.findIndex(([v]) => v === value), keys, final: !!final });
   const toggle = () => { if (disabled) return; if (open) popup.set(null); else show(); };
   keys.current = (e) => {
     if (e.ctrl || e.meta || e.alt) return false;
@@ -244,7 +246,7 @@ function PopUpLayer() {
         <ScrollView style={{ flex: 1 }}>
           {p.options.map(([v, label], i) => (v === '-' ? <View key={`s${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: t.separator }} />
             : <PopRow key={String(v)} label={label} Icon={p.options[i][2]} checked={v === p.value} lit={i === p.lit} onHover={() => { if (p.lit !== -1) popup.set({ lit: -1 }); }}
-              onClick={() => { popup.set(null); if (v !== p.value) p.onChange(v); }} />))}
+              handsFinal={p.final} onClick={() => { popup.set(null); if (v !== p.value) p.onChange(v); }} />))}
         </ScrollView>
       </View>
     </Overlay>
@@ -252,13 +254,13 @@ function PopUpLayer() {
 }
 
 // keyed: the keyboard is on the row (as a hover); onHover: the pointer came onto it
-function PopRow({ label, checked, onClick, Icon, lit: keyed, onHover }) {
+function PopRow({ label, checked, onClick, Icon, lit: keyed, onHover, handsFinal }) {
   const t = useTheme();
   const [over, setHover] = useState(false);
   const lit = over || keyed;
   const hover = lit && t.menuHighlight !== 'subtle';
   return (
-    <View onClick={onClick} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
+    <View onClick={onClick} handsFinal={handsFinal || undefined} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: 24, paddingHorizontal: 6, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
         backgroundColor: hover ? t.accent : lit ? t.hover : 'transparent' }}>
       <Text style={{ width: 14, fontSize: 11, color: hover ? '#fff' : checked && !hover && t.menuHighlight === 'subtle' ? t.accent : t.text }}>{checked ? '✓' : ''}</Text>

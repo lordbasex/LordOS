@@ -57,5 +57,14 @@
   "settings.motionHuman": "Ihminen",
   "settings.motionMachine": "Kone",
   "settings.motionHumanHint": "Agentin violetti osoitin liukuu jokaiseen kohteeseen, pysähtyy hetkeksi sen päälle ja napsauttaa vasta sitten, ja se kirjoittaa ihmisen tahtiin, jotta voit seurata, mitä se tekee. Kun ”Vähennä liikettä” on päällä, liu’ut ovat lyhyitä.",
-  "settings.motionMachineHint": "Jokainen toiminto tapahtuu heti; agentin osoitin vain välähtää siinä, mihin se osuu."
+  "settings.motionMachineHint": "Jokainen toiminto tapahtuu heti; agentin osoitin vain välähtää siinä, mihin se osuu.",
+  "turn.grant": "Anna {client} valmistella tämä ikkuna",
+  "turn.grantNote": "{client} pyytää saada täyttää ikkunan ”{title}” puolestasi. Se ei koskaan näe salasanoja eikä paina viimeistä painiketta: sen teet sinä.",
+  "turn.grantFail": "Tätä ikkunaa ei voi lainata agentille.",
+  "turn.marked": "Paina merkittyä painiketta.",
+  "turn.picture": "Missä merkitty painike on",
+  "grant.preparing": "{client} valmistelee ikkunaa ”{title}”",
+  "grant.left": "{minutes} min jäljellä",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Ota takaisin"
 }

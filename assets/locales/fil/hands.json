@@ -57,5 +57,14 @@
   "settings.motionHuman": "Parang tao",
   "settings.motionMachine": "Parang makina",
   "settings.motionHumanHint": "Dumudulas ang lilang cursor ng agent papunta sa bawat target, humihinto saglit sa ibabaw nito, saka nagki-click, at nagta-type ito sa bilis ng tao para masundan mo ang ginagawa nito. Kapag naka-on ang Bawasan ang galaw, maiikli ang mga dulas.",
-  "settings.motionMachineHint": "Agad nangyayari ang bawat aksyon; kumikislap lang ang cursor ng agent kung saan ito tumama."
+  "settings.motionMachineHint": "Agad nangyayari ang bawat aksyon; kumikislap lang ang cursor ng agent kung saan ito tumama.",
+  "turn.grant": "Hayaang ihanda ng {client} ang window na ito",
+  "turn.grantNote": "Hinihiling ng {client} na punan ang “{title}” para sa iyo. Hindi ito kailanman nakakakita ng password at hindi pumipindot ng huling button: ikaw ang gagawa noon.",
+  "turn.grantFail": "Hindi maipapahiram sa agent ang window na ito.",
+  "turn.marked": "Pindutin ang may markang button.",
+  "turn.picture": "Kung nasaan ang may markang button",
+  "grant.preparing": "Inihahanda ng {client} ang “{title}”",
+  "grant.left": "{minutes} min na lang",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Bawiin"
 }

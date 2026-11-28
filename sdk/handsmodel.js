@@ -14,7 +14,11 @@
 // What never comes out, whatever the tree holds (the same lines as for community themes, docs/HANDS.md "Never"):
 //   - a layer of the system band (zIndex 100 and above: permission, keyring, password and polkit prompts, the file
 //     chooser of Linux apps, Hands' own banner): the caller never passes them, and serializeTree drops them again;
-//   - a node marked handsDeny (Settings → AI → Hands, the theme-trust sheet) and everything inside it;
+//   - a node marked handsDeny (Settings → AI → Hands, the theme-trust sheet) and everything inside it; a person-only
+//     surface (handsDeny 'person') too, unless it is in the window the person lent to this agent (opts.lent, its id:
+//     docs/HANDS.md "Preparing a window"), where it is read as any other;
+//   - a control marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window) says {final}:
+//     only the person presses it (the gate refuses it in C);
 //   - a protected node (a password field, a protected window: props.protected) shows as `protected` with its label and
 //     never its value, text or children; a field marked secure has no value either.
 // A role comes from accessibilityRole (the SDK's controls set it), else from what the node does: a View with a click
@@ -22,6 +26,12 @@
 // screenshot), a Terminal a terminal.
 
 export const SYSTEM_Z = 100;
+
+// the window the person lent to an agent now (lord-server's status().grant.window; sdk/hands.jsx keeps it here): the
+// shell's own key path (sdk/focus.js) lets that agent's keys into its person-only surfaces, never into a final control
+let lentNow = null;
+export const setLentWindow = (id) => { lentNow = typeof id === 'string' && id ? id : null; };
+export const lentWindow = () => lentNow;
 export const ROLES = new Set([
   'window', 'button', 'link', 'textfield', 'textarea', 'searchfield', 'checkbox', 'switch', 'radio', 'radiogroup', 'tab',
   'tablist', 'menubar', 'menu', 'menuitem', 'list', 'row', 'listitem', 'combobox', 'option', 'slider', 'spinbutton', 'dialog',
@@ -60,8 +70,36 @@ function hidden(n) {
   const st = n.style;
   return !!(st && st.display === 'none');
 }
-const denied = (n) => !!own(n.props, 'handsDeny');
 const isProtected = (n) => !!own(n.props, 'protected');
+// handsDeny: true (or any other true value) never; 'person' a person-only surface the person may lend for one window
+export const softDenied = (n) => own(n.props, 'handsDeny') === 'person';
+export const hardDenied = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'person'; };
+// the root of the lent window: its frame (lordWin) or one of its sheets, menus and pop-ups (handsWin)
+export const lentRoot = (n, lent) => !!lent && (own(n.props, 'lordWin') === lent || own(n.props, 'handsWin') === lent);
+// out of reach in a walk down the tree: ctx.lent (inside the lent window's root) lends a person-only surface
+const denied = (n, ctx) => hardDenied(n) || (softDenied(n) && !(ctx && ctx.lent));
+// a node's handsFinal: true always; 'auto' inside a person-only surface or the lent window
+export const finalHere = (n, ctx) => {
+  if (ctx && ctx.fin) return true;
+  const f = own(n.props, 'handsFinal');
+  return f === true || (f === 'auto' && (softDenied(n) || !!(ctx && (ctx.soft || ctx.lent))));
+};
+// The same walking up from a node (its parent, or the container it hangs from): 'never' (protected, handsDeny true, a
+// person-only surface not under the lent window's root), 'lent' (inside a person-only surface of the lent window), ''
+// (free); final: the node or one it is in is marked final there
+export function reachUp(n, lent) {
+  let soft = false, saw = false, fin = false, aut = false, root = false;
+  for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {
+    if (isProtected(p) || hardDenied(p)) return { reach: 'never', final: false };
+    const f = own(p.props, 'handsFinal');
+    if (f === true) fin = true;
+    else if (f === 'auto') aut = true;
+    if (softDenied(p)) { soft = true; saw = true; }
+    if (lentRoot(p, lent)) { soft = false; root = true; }
+    if (p.isContainer) break;
+  }
+  return { reach: soft ? 'never' : saw ? 'lent' : '', final: fin || (aut && (saw || root)) };
+}
 
 // the role of a host node, or '' for a plain container
 export function roleOf(n) {
@@ -79,11 +117,11 @@ export function roleOf(n) {
 }
 
 // the text a node shows (its texts, depth first), never inside a protected or denied node
-export function gatherText(n, max = TEXT_MAX) {
+export function gatherText(n, max = TEXT_MAX, ctx = null) {
   const out = [];
   let len = 0;
   const walk = (k, d) => {
-    if (len >= max || d > 40 || hidden(k) || denied(k) || isProtected(k)) return;
+    if (len >= max || d > 40 || hidden(k) || denied(k, ctx) || isProtected(k)) return;
     if (k.type === 'raw') { const t = str(k.text); if (t) { out.push(t); len += t.length; } return; }
     for (let c = k.first; c; c = c.next) walk(c, d + 1);
   };
@@ -91,13 +129,13 @@ export function gatherText(n, max = TEXT_MAX) {
   return clean(out.join(' '), max);
 }
 
-function nameOf(n, role) {
+function nameOf(n, role, ctx) {
   const p = n.props;
   const label = clean(own(p, 'accessibilityLabel'));
   if (label) return label;
   if (role === 'window') return clean(own(p, 'lordTitle')) || '';
   if (VALUE_ROLES.has(role) || role === 'protected') return clean(own(p, 'placeholder'));
-  const text = gatherText(n, NAME_MAX);
+  const text = gatherText(n, NAME_MAX, ctx);
   return text || clean(own(p, 'title')) || clean(own(p, 'placeholder'));
 }
 
@@ -151,8 +189,10 @@ function walkTree(roots, opts, visit) {
   const box = opts.box || (() => null);
   const maxDepth = Math.min(Math.max(1, opts.depth || 30), 60);
   let stop = false;
-  const walk = (n, depth, clip, inWin) => {
-    if (stop || hidden(n) || denied(n)) return;
+  const lent = typeof opts.lent === 'string' && opts.lent ? opts.lent : null;
+  const walk = (n, depth, clip, inWin, up) => {
+    const ctx = { lent: up.lent || lentRoot(n, lent), soft: up.soft || softDenied(n) };
+    if (stop || hidden(n) || denied(n, ctx)) return;
     let b = null;
     if (n.type !== 'raw' && n.id) { try { b = box(n); } catch (e) { b = null; } }
     const st = n.style || {};
@@ -161,7 +201,7 @@ function walkTree(roots, opts, visit) {
       // there, unless it clips them away
       if (st.overflow === 'hidden') return;
       if (isProtected(n)) return;
-      for (let c = n.first; c; c = c.next) walk(c, depth, clip, inWin);
+      for (let c = n.first; c; c = c.next) walk(c, depth, clip, inWin, ctx);
       return;
     }
     const vis = b ? intersect(b, clip) : null;
@@ -169,26 +209,30 @@ function walkTree(roots, opts, visit) {
     const role = isProtected(n) ? 'protected' : roleOf(n);
     const nextClip = b && st.overflow === 'hidden' ? (clip ? intersect(clip, b) : b) : clip;
     if (role && n.type !== 'raw') {
-      const entry = { node: n, role, name: nameOf(n, role), states: statesOf(n, role), value: valueOf(n, role), box: vis || b, depth, win: inWin };
+      const entry = { node: n, role, name: nameOf(n, role, ctx), states: statesOf(n, role), value: valueOf(n, role), box: vis || b, depth, win: inWin };
+      if (finalHere(n, ctx)) entry.states.push('final');
       if (role === 'window') entry.win = own(n.props, 'lordWin');
       if (visit(entry) === false) { stop = true; return; }
       if (LEAF_ROLES.has(role) || depth >= maxDepth) return;
-      for (let c = n.first; c; c = c.next) walk(c, depth + 1, nextClip, entry.win || inWin);
+      // a final container (a row that acts at once) makes what is in it final too
+      const inner = own(n.props, 'handsFinal') === true ? { ...ctx, fin: true } : ctx;
+      for (let c = n.first; c; c = c.next) walk(c, depth + 1, nextClip, entry.win || inWin, inner);
       return;
     }
-    for (let c = n.first; c; c = c.next) walk(c, depth, nextClip, inWin);
+    for (let c = n.first; c; c = c.next) walk(c, depth, nextClip, inWin, ctx);
   };
   for (const r of roots || []) {
     if (!r || !r.node || (r.z || 0) >= SYSTEM_Z) continue;
     if (r.win) {
       // a window's frame (whatever node the theme made it): its line first, its inside below it
-      if (hidden(r.node) || denied(r.node)) continue;
+      const rctx = { lent: !!lent && r.win === lent, soft: softDenied(r.node) };
+      if (hidden(r.node) || denied(r.node, rctx)) continue;
       let b = null;
       try { b = box(r.node); } catch (e) { b = null; }
       if (visit({ node: r.node, role: 'window', name: clean(r.title || ''), states: [], value: null, box: b, depth: 0, win: r.win }) === false) break;
       if (isProtected(r.node)) continue;
-      for (let c = r.node.first; c; c = c.next) walk(c, 1, b && (r.node.style || {}).overflow === 'hidden' ? b : null, r.win);
-    } else walk(r.node, 0, null, null);
+      for (let c = r.node.first; c; c = c.next) walk(c, 1, b && (r.node.style || {}).overflow === 'hidden' ? b : null, r.win, rctx);
+    } else walk(r.node, 0, null, null, { lent: false, soft: false });
     if (stop) break;
   }
 }

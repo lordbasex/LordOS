@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -172,6 +172,40 @@ const texts = Object.values(cat).flatMap((v) => (typeof v === 'string' ? [v] : O
 yes('no text claims a verified identity', texts.every((s) => !/verified|trusted|system program/i.test(s.replace(/not verified/gi, ''))));
 yes('the prompt says the name and program are not verified', /not verified/.test(cat['prompt.reported']));
 yes('the prompt says a program of the account asked', /program running on your account/.test(cat['prompt.title']));
+
+// ---- a lent window (docs/HANDS.md "Preparing a window") ----
+{
+  const ssid = node('view', { accessibilityRole: 'textfield', accessibilityLabel: 'Network name', accessibilityValue: 'Home', onClick: noop }, [], [300, 100, 200, 28]);
+  const pass = node('view', { accessibilityRole: 'textfield', accessibilityLabel: 'Wi-Fi password', accessibilityValue: 'hunter2', protected: true, onClick: noop }, [], [300, 140, 200, 28]);
+  const join = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [text('Join')], [300, 180, 80, 28]);
+  const forget = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: true }, [text('Forget')], [400, 180, 80, 28]);
+  const confirm = node('view', { handsDeny: true }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Erase everything')])]);
+  const page = node('view', { handsDeny: 'person', handsSurface: 'settings:network' }, [ssid, pass, join, forget, confirm], [250, 0, 550, 600]);
+  const sidebar = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [text('Wallpaper')], [0, 100, 200, 28]);
+  const setWin = node('view', { lordWin: 'settings' }, [sidebar, page], [0, 0, 800, 600]);
+  const other = node('view', { lordWin: 'backup', handsDeny: 'person' }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Restore all')])], [0, 0, 400, 300]);
+  const r2 = [{ node: setWin, z: 0, win: 'settings', title: 'Settings' }, { node: other, z: 0, win: 'backup', title: 'Backups' }];
+  const closed = serializeTree(r2, { box }).text;
+  yes('not lent: the person-only page is not read', !/Network name|Join|Forget/.test(closed) && /Wallpaper/.test(closed));
+  yes('not lent: a person-only app is not read', !/Restore all/.test(closed));
+  const open = serializeTree(r2, { box, lent: 'settings' }).text;
+  yes('lent: its page is read', /Network name/.test(open) && /value="Home"/.test(open));
+  yes('lent: a password never: no value', /protected "Wi-Fi password"/.test(open) && !/hunter2/.test(open));
+  yes('lent: a handsDeny true inside it never', !/Erase everything/.test(open));
+  yes('lent: another person-only window stays closed', !/Restore all/.test(open));
+  yes('lent: the final controls say so', /button "Join" \[ref_\d+\][^\n]*\{final\}/.test(open) && /button "Forget" \[ref_\d+\][^\n]*\{final\}/.test(open));
+  yes('lent: auto-final only inside the lent window or a person-only surface', /button "Wallpaper" \[ref_\d+\][^\n]*\{final\}/.test(open));
+  const notLentWallpaper = serializeTree(r2, { box }).text;
+  yes('a normal window: an auto button is not final', !/Wallpaper[^\n]*\{final\}/.test(notLentWallpaper));
+  yes('find in the lent window', /Join/.test(findNodes(r2, 'Join', { box, lent: 'settings' }).text) && !findNodes(r2, 'Join', { box }).text);
+  setWin.isContainer = false;
+  const up = (n, l) => reachUp(n, l);
+  yes('reachUp: not lent', up(ssid, null).reach === 'never');
+  yes('reachUp: lent', up(ssid, 'settings').reach === 'lent' && !up(ssid, 'settings').final);
+  yes('reachUp: final', up(join, 'settings').final && up(forget, 'settings').final && up(forget, null).reach === 'never');
+  yes('reachUp: a password field never', up(pass, 'settings').reach === 'never');
+  yes('reachUp: a free control', up(sidebar, null).reach === '' && !up(sidebar, null).final && up(sidebar, 'settings').final);
+}
 
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

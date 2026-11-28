@@ -124,7 +124,7 @@ function AddUser({ onDone, run }) {
         <FieldRow label={tr('settings.users.repeat')}>
           <TextInput secure value={f.pass2} placeholder={tr('settings.users.repeat')} style={field} onChange={(pass2) => put({ pass2 })} onSubmit={() => !err && create()} />
         </FieldRow>
-        <SettingRow label={tr('settings.users.makeAdmin')} hint={tr('settings.users.makeAdminHint')}><Toggle small on={f.admin} onChange={(admin) => put({ admin })} /></SettingRow>
+        <SettingRow label={tr('settings.users.makeAdmin')} hint={tr('settings.users.makeAdminHint')}><Toggle small final={false} on={f.admin} onChange={(admin) => put({ admin })} /></SettingRow>
       </Section>
       <Actions>
         <Button label={tr('settings.users.cancel')} onClick={() => onDone(null)} />
@@ -160,7 +160,7 @@ function UserDetail({ user, isAdmin, run, autologin, admins }) {
         <Section title={tr('settings.users.avatar')}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, paddingVertical: spacing.m, direction: 'ltr' }}>
             {COLORS.map((c) => (
-              <View key={c} onClick={() => setColor(c)} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
+              <View key={c} handsFinal onClick={() => setColor(c)} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
                 background: `linear-gradient(170deg, ${c}, ${shade(c, 0.78)})` }}>
                 {user.color === c ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
               </View>
@@ -168,7 +168,7 @@ function UserDetail({ user, isAdmin, run, autologin, admins }) {
           </View>
           <View style={{ flexDirection: 'row', gap: spacing.s, paddingVertical: spacing.s, alignItems: 'center' }}>
             <Button small label={tr('settings.users.chooseImage')} onClick={() => setEditing(true)} />
-            {user.image ? <Button small label={tr('settings.users.removeImage')} onClick={() => run('user-avatar', [user.name, user.color || '', '-'].join('\n'), tr('settings.users.avatarSaved'))} /> : null}
+            {user.image ? <Button small final label={tr('settings.users.removeImage')} onClick={() => run('user-avatar', [user.name, user.color || '', '-'].join('\n'), tr('settings.users.avatarSaved'))} /> : null}
           </View>
           {editing ? (
             <AvatarEditor onClose={() => setEditing(false)}
@@ -196,7 +196,7 @@ function UserDetail({ user, isAdmin, run, autologin, admins }) {
             </FieldRow>
           </Section>
           <Actions>
-            <Button label={tr('settings.users.changePassword')} disabled={!pw.pass || !!pwErr} onClick={() => !pwErr && pw.pass &&
+            <Button final label={tr('settings.users.changePassword')} disabled={!pw.pass || !!pwErr} onClick={() => !pwErr && pw.pass &&
               run('user-passwd', [user.name, pw.pass, pw.old].join('\n'), tr('settings.users.passwordChanged')).then((ok) => ok && setPw({ old: '', pass: '', pass2: '' }))} />
           </Actions>
         </View>
@@ -212,15 +212,15 @@ function UserDetail({ user, isAdmin, run, autologin, admins }) {
         </Section>
       )}
       {isAdmin && !user.self && (!del ? (
-        <Actions><Button destructive label={tr('settings.users.delete')} onClick={() => setDel(true)} /></Actions>
+        <Actions><Button destructive final={false} label={tr('settings.users.delete')} onClick={() => setDel(true)} /></Actions>
       ) : (
         <View style={{ gap: spacing.m }}>
           <Section footer={tr('settings.users.deleteConfirm', { name: user.full || user.name })}>
-            <SettingRow label={tr('settings.users.keepHome')}><Toggle small on={keep} onChange={setKeep} /></SettingRow>
+            <SettingRow label={tr('settings.users.keepHome')}><Toggle small final={false} on={keep} onChange={setKeep} /></SettingRow>
           </Section>
           <Actions>
             <Button label={tr('settings.users.cancel')} onClick={() => setDel(false)} />
-            <Button destructive label={tr('settings.users.delete')} onClick={() => run('user-del', `${user.name}\n${keep ? 1 : 0}`, tr('settings.users.deleted'))} />
+            <Button destructive final label={tr('settings.users.delete')} onClick={() => run('user-del', `${user.name}\n${keep ? 1 : 0}`, tr('settings.users.deleted'))} />
           </Actions>
         </View>
       ))}

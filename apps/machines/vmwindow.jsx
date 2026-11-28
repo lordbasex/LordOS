@@ -431,7 +431,7 @@ function Failed({ name, v, st, log, fixes, onStart, onSettings, onAnyway, onDisc
         <Btn big primary={!offers2d(v.why) && !(fixes || []).some((f) => f.k === 'less')} label={tr('machines.fail.startAgain')} disabled={busy} onClick={onStart} />
         {v.why === 'resume-failed' ? <>
           <Btn big label={tr('machines.fail.resumeAnyway')} onClick={onAnyway} />
-          <Btn big danger label={tr('machines.fail.discardState')} onClick={onDiscard} />
+          <Btn big danger final label={tr('machines.fail.discardState')} onClick={onDiscard} />
         </> : <Btn big label={tr('machines.cmd.configure')} onClick={onSettings} />}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>

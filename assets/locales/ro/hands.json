@@ -59,5 +59,14 @@
   "settings.motionHuman": "Umană",
   "settings.motionMachine": "Mașină",
   "settings.motionHumanHint": "Cursorul violet al agentului alunecă până la fiecare țintă, se oprește o clipă deasupra ei și abia apoi dă clic, și tastează în ritmul unui om, ca să poți urmări ce face. Cu „Reduce mișcarea”, alunecările sunt scurte.",
-  "settings.motionMachineHint": "Fiecare acțiune are loc imediat; cursorul agentului doar clipește acolo unde ajunge."
+  "settings.motionMachineHint": "Fiecare acțiune are loc imediat; cursorul agentului doar clipește acolo unde ajunge.",
+  "turn.grant": "Lasă {client} să pregătească această fereastră",
+  "turn.grantNote": "{client} cere să completeze „{title}” pentru tine. Nu vede niciodată parole și nu apasă niciodată butonul final: asta faci tu.",
+  "turn.grantFail": "Această fereastră nu poate fi împrumutată unui agent.",
+  "turn.marked": "Apasă butonul marcat.",
+  "turn.picture": "Unde este butonul marcat",
+  "grant.preparing": "{client} pregătește „{title}”",
+  "grant.left": "au rămas {minutes} min",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Ia înapoi"
 }

@@ -59,5 +59,14 @@
   "settings.motionHuman": "Ludzki",
   "settings.motionMachine": "Maszynowy",
   "settings.motionHumanHint": "Fioletowy kursor agenta przesuwa się płynnie do każdego celu, zatrzymuje się nad nim na chwilę i dopiero wtedy klika, a pisze w tempie człowieka, więc możesz śledzić, co robi. Przy włączonym „Ogranicz ruch” przesunięcia są krótkie.",
-  "settings.motionMachineHint": "Każda czynność dzieje się od razu; kursor agenta tylko błyska tam, gdzie trafia."
+  "settings.motionMachineHint": "Każda czynność dzieje się od razu; kursor agenta tylko błyska tam, gdzie trafia.",
+  "turn.grant": "Pozwól {client} przygotować to okno",
+  "turn.grantNote": "{client} prosi o wypełnienie „{title}” za Ciebie. Nigdy nie widzi haseł i nigdy nie naciska ostatniego przycisku: to robisz Ty.",
+  "turn.grantFail": "Tego okna nie można udostępnić agentowi.",
+  "turn.marked": "Naciśnij zaznaczony przycisk.",
+  "turn.picture": "Gdzie jest zaznaczony przycisk",
+  "grant.preparing": "{client} przygotowuje „{title}”",
+  "grant.left": "zostało {minutes} min",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Odbierz"
 }

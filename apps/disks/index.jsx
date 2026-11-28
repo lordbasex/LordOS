@@ -177,13 +177,15 @@ function DiskToolbar({ disk, part, onDialog, run, busy, side }) {
   const io = use(disk) || (disk.system && !!part && isAdmin);
   const target = part || disk;
   const actions = [];
-  if (io && partMountable(disk, target)) actions.push(['mount', tr('disks.mount'), () => run('disk-mount', target.name, tr('disks.mounted'))]);
-  if (io && partUnmountable(disk, target)) actions.push(['unmount', tr('disks.unmount'), () => run('disk-unmount', target.name, tr('disks.unmounted'))]);
-  if (io && !part && disk.removable) actions.push(['eject', tr('disks.eject'), () => run('disk-eject', disk.name, tr('disks.ejected'))]);
+  if (io && partMountable(disk, target)) actions.push(['mount', tr('disks.mount'), () => run('disk-mount', target.name, tr('disks.mounted')), true]);
+  if (io && partUnmountable(disk, target)) actions.push(['unmount', tr('disks.unmount'), () => run('disk-unmount', target.name, tr('disks.unmounted')), true]);
+  if (io && !part && disk.removable) actions.push(['eject', tr('disks.eject'), () => run('disk-eject', disk.name, tr('disks.ejected')), true]);
   if (ok) actions.push(['format', tr('disks.format'), () => onDialog({ kind: 'format' })]);
   if (ok && part && ['vfat', 'exfat', 'ext2', 'ext3', 'ext4', 'ntfs'].includes(part.fstype)) actions.push(['label', tr('disks.rename'), () => onDialog({ kind: 'label' })]);
   if (ok) actions.push(['erase', tr('disks.erase'), () => onDialog({ kind: 'erase' })]);
   if (ok && !part) actions.push(['image', tr('disks.makeBootable'), () => onDialog({ kind: 'image' })]);
+  // the fourth element (Hands): true = the action runs at once (final, the person presses it); the others only
+  // open a dialog whose own last button is the final one
   // what fits: label width (≈ 7 px per character at 13 px) + 16 px padding + 8 px gap
   const room = width - 2 * spacing.m - 36 - (side ? 36 : 0);
   const shown = [];
@@ -203,9 +205,9 @@ function DiskToolbar({ disk, part, onDialog, run, busy, side }) {
           <Text style={{ flex: 1, fontSize: typeScale.callout, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>
             {disk.system ? tr('disks.systemNote') : disk.ro ? tr('disks.readOnlyNote') : tr('disks.adminNote')}</Text>
         ) : null}
-        {shown.map(([k, label, fn]) => <ToolbarButton key={k} label={label} disabled={busy} onClick={fn} />)}
+        {shown.map(([k, label, fn, fin]) => <ToolbarButton key={k} label={label} disabled={busy} onClick={fn} final={!!fin} />)}
         {ok ? <ToolbarSpacer /> : null}
-        {rest.length ? <MenuButton title={tr('disks.more')} items={rest.map(([, label, fn]) => ({ label, onClick: fn, disabled: busy }))} /> : null}
+        {rest.length ? <MenuButton title={tr('disks.more')} items={rest.map(([, label, fn, fin]) => ({ label, onClick: fn, disabled: busy, final: !!fin }))} /> : null}
       </Bar>
     </View>
   );

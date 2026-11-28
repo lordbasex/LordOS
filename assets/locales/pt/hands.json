@@ -57,5 +57,14 @@
   "settings.motionHuman": "Humano",
   "settings.motionMachine": "Máquina",
   "settings.motionHumanHint": "O cursor violeta do agente desliza até cada alvo, para um instante sobre ele e só então clica, e digita no ritmo de uma pessoa, para você acompanhar o que ele faz. Com Reduzir movimento os deslizes são curtos.",
-  "settings.motionMachineHint": "Cada ação acontece na hora; o cursor do agente só pisca onde ela cai."
+  "settings.motionMachineHint": "Cada ação acontece na hora; o cursor do agente só pisca onde ela cai.",
+  "turn.grant": "Deixar {client} preparar esta janela",
+  "turn.grantNote": "{client} pede para preencher “{title}” por você. Ele nunca vê senhas nem aperta o botão final: isso é com você.",
+  "turn.grantFail": "Esta janela não pode ser emprestada a um agente.",
+  "turn.marked": "Toque no botão marcado.",
+  "turn.picture": "Onde está o botão marcado",
+  "grant.preparing": "{client} está preparando “{title}”",
+  "grant.left": "faltam {minutes} min",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Retomar"
 }

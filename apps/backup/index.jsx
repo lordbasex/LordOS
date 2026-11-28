@@ -111,7 +111,7 @@ function Confirm({ title, body, ok, onOk, onCancel, danger }) {
         <Label dim style={{ lineHeight: 1.4 }}>{body}</Label>
         <Row style={{ justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.xs }}>
           <Button label={tr('backup.cancel')} onClick={onCancel} />
-          <Button label={ok} primary onClick={onOk} style={danger ? { backgroundColor: '#d9443b' } : null} />
+          <Button label={ok} primary final onClick={onOk} style={danger ? { backgroundColor: '#d9443b' } : null} />
         </Row>
       </View>
     </View>
@@ -153,7 +153,7 @@ function Header({ st }) {
         {running ? (
           <Row style={{ gap: spacing.s }}>
             <Button label={st.userPause ? tr('backup.resume') : tr('backup.pause')} onClick={() => act(() => backup.pause(!st.userPause))} />
-            <Button label={tr('backup.stop')} onClick={() => act(() => backup.cancel())} />
+            <Button label={tr('backup.stop')} final onClick={() => act(() => backup.cancel())} />
           </Row>
         ) : (
           <Button label={tr('backup.now')} primary onClick={() => act(() => backup.runNow())} />
@@ -219,7 +219,7 @@ function Settings({ st }) {
               {removable.map((v) => {
                 const on = cfg.dest === v.path;
                 return (
-                  <View key={v.path} onClick={() => save({ ...cfg, dest: v.path })}
+                  <View key={v.path} handsFinal onClick={() => save({ ...cfg, dest: v.path })}
                     style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: spacing.s }}>
                     <DriveGlyph color={th.mode === 'dark' ? '#8e8e93' : '#aeaeb2'} />
                     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -234,19 +234,19 @@ function Settings({ st }) {
               {!removable.length ? <View style={{ minHeight: 36, justifyContent: 'center' }}><Label dim size={typeScale.callout}>{tr('backup.noDisks')}</Label></View> : null}
               <Row style={{ minHeight: 44, gap: spacing.s }}>
                 <TextInput value={folder} onChange={setFolder} placeholder={tr('backup.folderPlaceholder')} style={{ flex: 1 }} onSubmit={useFolder} />
-                <Button label={tr('backup.useFolder')} onClick={useFolder} />
+                <Button label={tr('backup.useFolder')} final onClick={useFolder} />
                 <Button label={tr('backup.choose')} onClick={() => setPicking('dest')} />
               </Row>
               {cfg.dest ? (
                 <Row style={{ minHeight: 44, gap: spacing.s }}>
                   <Label size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.current', { path: short(cfg.dest) })}{st && st.destTotal > 0 ? ` · ${tr('backup.free', { free: formatBytes(st.destFree), total: formatBytes(st.destTotal) })}` : ''}</Label>
-                  <Button small label={tr('backup.stopUsing')} onClick={() => save({ ...cfg, dest: '' })} />
+                  <Button small final label={tr('backup.stopUsing')} onClick={() => save({ ...cfg, dest: '' })} />
                 </Row>
               ) : null}
             </GroupBox>
             <GroupBox title={tr('backup.schedule')} footer={tr('backup.retention')}>
               <Row style={{ minHeight: 44 }}>
-                <Segmented appearance="neutral" fill style={{ flex: 1 }} value={cfg.interval} onChange={(v) => save({ ...cfg, interval: v })}
+                <Segmented appearance="neutral" fill final style={{ flex: 1 }} value={cfg.interval} onChange={(v) => save({ ...cfg, interval: v })}
                   options={[['hourly', tr('backup.hourly')], ['daily', tr('backup.daily')], ['weekly', tr('backup.weekly')], ['manual', tr('backup.manual')]]} />
               </Row>
               <Row style={{ minHeight: 48, gap: spacing.m, paddingVertical: spacing.s }}>
@@ -262,12 +262,12 @@ function Settings({ st }) {
                 <Row key={x} style={{ minHeight: 36 }}>
                   <FolderGlyph color={th.textDim} />
                   <Label style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' }}>~/{x}</Label>
-                  <Button small plain label={tr('backup.remove')} onClick={() => save({ ...cfg, exclude: cfg.exclude.filter((y) => y !== x) })} />
+                  <Button small plain final label={tr('backup.remove')} onClick={() => save({ ...cfg, exclude: cfg.exclude.filter((y) => y !== x) })} />
                 </Row>
               ))}
               <Row style={{ minHeight: 44, gap: spacing.s }}>
                 <TextInput value={ex} onChange={(v) => { setEx(v); setExErr(''); }} placeholder={tr('backup.excludePlaceholder')} style={{ flex: 1 }} onSubmit={addExclude} />
-                <Button label={tr('backup.add')} onClick={addExclude} />
+                <Button label={tr('backup.add')} final onClick={addExclude} />
                 <Button label={tr('backup.choose')} onClick={() => { setExErr(''); setPicking('exclude'); }} />
               </Row>
               {exErr ? <View style={{ minHeight: 32, justifyContent: 'center' }}><Label size={typeScale.callout} style={{ color: '#e5534b', lineHeight: 1.35 }}>{exErr}</Label></View> : null}
@@ -313,7 +313,8 @@ function Encryption({ st, cfg, save }) {
       {!destEnc && !setup ? (
         <Row style={{ minHeight: 48, gap: spacing.m, paddingVertical: spacing.s }}>
           <Label dim size={typeScale.callout} style={{ flex: 1, lineHeight: 1.35 }}>{tr('backup.encOffHelp')}</Label>
-          <Toggle small on={false} onChange={() => (cfg.dest ? setWantOn(true) : setErr(tr('backup.noDest')))} />
+          {/* only opens the passphrase form below; its Turn on button is the final one */}
+          <Toggle small final={false} on={false} onChange={() => (cfg.dest ? setWantOn(true) : setErr(tr('backup.noDest')))} />
         </Row>
       ) : null}
       {setup ? (
@@ -339,7 +340,7 @@ function Encryption({ st, cfg, save }) {
       {destEnc && !locked ? (
         <Row style={{ minHeight: 44 }}>
           <Label style={{ flex: 1 }}>{tr('backup.encOn')}</Label>
-          <Button small label={tr('backup.encLock')} onClick={() => run(() => backup.lock())} />
+          <Button small final label={tr('backup.encLock')} onClick={() => run(() => backup.lock())} />
         </Row>
       ) : null}
       {msg ? <View style={{ minHeight: 32, justifyContent: 'center' }}><Label size={typeScale.callout} style={{ color: busy ? th.textDim : '#e5534b' }}>{msg}</Label></View> : null}
@@ -483,14 +484,15 @@ function Browser({ st }) {
           ) : null}
           {err && items.length ? <Label size={typeScale.callout} style={{ color: '#e5534b' }}>{err}</Label> : null}
           <Row style={{ gap: spacing.s }}>
-            <Toggle small on={replace} onChange={setReplace} />
+            <Toggle small final={false} on={replace} onChange={setReplace} />
             <Label size={typeScale.callout} style={{ whiteSpace: 'nowrap' }}>{tr('backup.replace')}</Label>
             <ToolbarSpacer />
             {narrow ? (
               <MenuButton title={tr('backup.more')} items={[
-                { label: tr('backup.restoreAll'), disabled: busy, onClick: () => setAsk('all') },
+                { label: tr('backup.restoreAll'), disabled: busy, final: false, onClick: () => setAsk('all') },
                 '-',
-                { label: tr('backup.delete'), destructive: true, disabled: busy, onClick: () => setAsk('delete') },
+                // both only open a Confirm, whose OK button is the final one
+                { label: tr('backup.delete'), destructive: true, disabled: busy, final: false, onClick: () => setAsk('delete') },
               ]} />
             ) : [
               <Button key="del" label={tr('backup.delete')} disabled={busy} onClick={() => setAsk('delete')} />,

@@ -142,13 +142,14 @@ export function Bar({ frac, color, height = 6 }) {
 }
 
 // A button in the mocks' style: filled (accent), plain (gray) or a text link; a pill, as hypervisaur's (kit.jsx)
-export function Btn({ label, onClick, primary, disabled, big, link, danger, style }) {
+// final: a delete-type action the person presses (Hands, docs/HANDS.md)
+export function Btn({ label, onClick, primary, disabled, big, link, danger, style, final }) {
   const p = usePal();
   const [hover, setHover] = useState(false);
   const bg = link ? 'transparent' : primary ? (danger ? '#e5483f' : p.accent) : p.dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)';
   const h = big ? 44 : 32;
   return (
-    <View onClick={disabled ? undefined : onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={disabled ? undefined : onClick} handsFinal={final || undefined} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ height: h, paddingHorizontal: big ? 22 : 16, borderRadius: h / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: bg, opacity: disabled ? 0.45 : hover && !link ? 0.86 : 1,
         border: link || primary ? 'none' : `1px solid ${p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}`, ...style }}>

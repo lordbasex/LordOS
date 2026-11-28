@@ -67,7 +67,7 @@ function Confirm({ disk, part, action, onBack, onGo }) {
       ) : null}
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
         <Button label={tr('disks.back')} onClick={onBack} />
-        <Button label={action} onClick={() => ok && onGo()} style={{ backgroundColor: ok ? RED : t.control, opacity: ok ? 1 : 0.5 }} />
+        <Button label={action} final onClick={() => ok && onGo()} style={{ backgroundColor: ok ? RED : t.control, opacity: ok ? 1 : 0.5 }} />
       </View>
     </View>
   );
@@ -122,7 +122,7 @@ function Result({ job, okText, onClose, onCancel }) {
       {job.result ? <Text style={{ fontSize: 12, color: '#30d158', textAlign: 'start' }}>{okText(job.result)}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
         {job.running && onCancel ? <Button label={tr('disks.cancel')} onClick={onCancel} /> : null}
-        {!job.running ? <Button primary label={tr('disks.done')} onClick={onClose} /> : null}
+        {!job.running ? <Button primary final={false} label={tr('disks.done')} onClick={onClose} /> : null}
       </View>
     </View>
   );
@@ -156,7 +156,7 @@ function FormatDialog({ disk, part, tools, onClose }) {
           )}
           <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
             <Button label={tr('disks.cancel')} onClick={onClose} />
-            {kinds.length ? <Button primary label={tr('disks.continue')} onClick={() => !badLabel && setStep('confirm')} /> : null}
+            {kinds.length ? <Button primary final={false} label={tr('disks.continue')} onClick={() => !badLabel && setStep('confirm')} /> : null}
           </View>
         </View>
       ) : step === 'confirm' ? (
@@ -181,7 +181,7 @@ function EraseDialog({ disk, part, onClose }) {
           <Text style={{ fontSize: 11, color: t.textDim, textAlign: 'start' }}>{tr(`disks.eraseHint.${mode}`)}</Text>
           <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
             <Button label={tr('disks.cancel')} onClick={onClose} />
-            <Button primary label={tr('disks.continue')} onClick={() => setStep('confirm')} />
+            <Button primary final={false} label={tr('disks.continue')} onClick={() => setStep('confirm')} />
           </View>
         </View>
       ) : step === 'confirm' ? (
@@ -261,7 +261,7 @@ function ImageDialog({ disk, onClose }) {
           {full && !st ? <Text style={{ fontSize: 11, color: RED, textAlign: 'start' }}>{tr('disks.imageMissing')}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
             <Button label={tr('disks.cancel')} onClick={onClose} />
-            <Button primary label={tr('disks.continue')} onClick={() => okFile && setStep('confirm')} style={{ opacity: okFile ? 1 : 0.5 }} />
+            <Button primary final={false} label={tr('disks.continue')} onClick={() => okFile && setStep('confirm')} style={{ opacity: okFile ? 1 : 0.5 }} />
           </View>
         </View>
       ) : step === 'confirm' ? (

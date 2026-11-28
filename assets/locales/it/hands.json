@@ -57,5 +57,14 @@
   "settings.motionHuman": "Umano",
   "settings.motionMachine": "Macchina",
   "settings.motionHumanHint": "Il cursore viola dell’agente scivola fino a ogni obiettivo, si ferma un attimo sopra e poi fa clic, e scrive al ritmo di una persona, così puoi seguire cosa fa. Con «Riduci il movimento» gli spostamenti sono brevi.",
-  "settings.motionMachineHint": "Ogni azione avviene subito; il cursore dell’agente lampeggia solo dove arriva."
+  "settings.motionMachineHint": "Ogni azione avviene subito; il cursore dell’agente lampeggia solo dove arriva.",
+  "turn.grant": "Lascia che {client} prepari questa finestra",
+  "turn.grantNote": "{client} chiede di compilare «{title}» per te. Non vede mai le password e non preme mai il pulsante finale: lo fai tu.",
+  "turn.grantFail": "Questa finestra non può essere prestata a un agente.",
+  "turn.marked": "Premi il pulsante segnato.",
+  "turn.picture": "Dove si trova il pulsante segnato",
+  "grant.preparing": "{client} sta preparando «{title}»",
+  "grant.left": "{minutes} min rimasti",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Riprendi"
 }

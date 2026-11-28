@@ -57,5 +57,14 @@
   "settings.motionHuman": "Humà",
   "settings.motionMachine": "Màquina",
   "settings.motionHumanHint": "El cursor violeta de l’agent llisca fins a cada objectiu, s’hi atura un moment i després fa clic, i escriu al ritme d’una persona, perquè puguis seguir què fa. Amb «Redueix el moviment», els lliscaments són curts.",
-  "settings.motionMachineHint": "Cada acció passa de seguida; el cursor de l’agent només fa un centelleig on cau."
+  "settings.motionMachineHint": "Cada acció passa de seguida; el cursor de l’agent només fa un centelleig on cau.",
+  "turn.grant": "Deixa que {client} prepari aquesta finestra",
+  "turn.grantNote": "{client} demana omplir «{title}» per tu. Mai no veu contrasenyes ni prem el botó final: això ho fas tu.",
+  "turn.grantFail": "Aquesta finestra no es pot deixar a un agent.",
+  "turn.marked": "Prem el botó marcat.",
+  "turn.picture": "On és el botó marcat",
+  "grant.preparing": "{client} està preparant «{title}»",
+  "grant.left": "queden {minutes} min",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Recupera"
 }

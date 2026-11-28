@@ -55,5 +55,14 @@
   "settings.motionHuman": "Như người",
   "settings.motionMachine": "Như máy",
   "settings.motionHumanHint": "Con trỏ màu tím của tác nhân lướt tới từng mục tiêu, dừng một chút phía trên rồi mới nhấp, và gõ với tốc độ của một người để bạn theo dõi được nó đang làm gì. Khi bật «Giảm chuyển động», các cú lướt sẽ ngắn.",
-  "settings.motionMachineHint": "Mỗi thao tác diễn ra ngay lập tức; con trỏ của tác nhân chỉ lóe lên ở nơi thao tác diễn ra."
+  "settings.motionMachineHint": "Mỗi thao tác diễn ra ngay lập tức; con trỏ của tác nhân chỉ lóe lên ở nơi thao tác diễn ra.",
+  "turn.grant": "Để {client} chuẩn bị cửa sổ này",
+  "turn.grantNote": "{client} xin điền “{title}” giúp bạn. Nó không bao giờ thấy mật khẩu và không bao giờ bấm nút cuối cùng: việc đó là của bạn.",
+  "turn.grantFail": "Không thể cho tác nhân mượn cửa sổ này.",
+  "turn.marked": "Bấm nút được đánh dấu.",
+  "turn.picture": "Vị trí nút được đánh dấu",
+  "grant.preparing": "{client} đang chuẩn bị “{title}”",
+  "grant.left": "còn {minutes} phút",
+  "grant.renew": "+15 phút",
+  "grant.revoke": "Lấy lại"
 }

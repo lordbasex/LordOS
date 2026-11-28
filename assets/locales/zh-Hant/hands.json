@@ -55,5 +55,14 @@
   "settings.motionHuman": "像人一樣",
   "settings.motionMachine": "像機器一樣",
   "settings.motionHumanHint": "代理的紫色游標會滑到每個目標上，稍作停留後再點按，並以人的速度打字，方便你看清它在做什麼。開啟「減少動態效果」時，滑動會很短。",
-  "settings.motionMachineHint": "每個操作都立即完成；代理的游標只會在操作落點處閃一下。"
+  "settings.motionMachineHint": "每個操作都立即完成；代理的游標只會在操作落點處閃一下。",
+  "turn.grant": "讓 {client} 準備這個視窗",
+  "turn.grantNote": "{client} 請求替你填寫「{title}」。它絕不會看到密碼，也絕不會按下最後的按鈕：那一步由你來做。",
+  "turn.grantFail": "這個視窗不能借給代理。",
+  "turn.marked": "請按下標記的按鈕。",
+  "turn.picture": "標記的按鈕在哪裡",
+  "grant.preparing": "{client} 正在準備「{title}」",
+  "grant.left": "還剩 {minutes} 分鐘",
+  "grant.renew": "+15 分鐘",
+  "grant.revoke": "收回"
 }

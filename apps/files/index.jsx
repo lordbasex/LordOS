@@ -800,7 +800,7 @@ export default function Files() {
     const paths = selected.has(e.path) ? selPaths : [e.path];
     const list = selected.has(e.path) ? sel : [e];
     if (loc.type === 'trash') {
-      return [{ label: tr('files.menu.restore'), onClick: () => restore(paths) }, { label: tr('files.menu.deleteNow'), danger: true, onClick: () => askDelete(paths) }, '-',
+      return [{ label: tr('files.menu.restore'), onClick: () => restore(paths) }, { label: tr('files.menu.deleteNow'), danger: true, final: true, onClick: () => askDelete(paths) }, '-',
         { label: tr('files.menu.quickLook'), hint: '␣', onClick: () => setQuick(true) }, { label: tr('files.menu.getInfo'), hint: '❖I', onClick: () => setInfo(true) }];
     }
     if (e.netWay) return [{ label: tr('files.net.connect'), onClick: () => open(e) }];
@@ -870,7 +870,7 @@ export default function Files() {
         { label: tr('files.net.allDevices'), checked: !!prefs.netAllDevices, onClick: () => setPrefs({ netAllDevices: !prefs.netAllDevices }) }, '-',
         { label: tr('files.menu.view'), submenu: viewItems }];
     }
-    if (loc.type === 'trash') return [{ label: tr('files.menu.emptyTrash'), danger: true, onClick: askEmpty, disabled: !entries.length }, '-', { label: tr('files.menu.view'), submenu: viewItems }];
+    if (loc.type === 'trash') return [{ label: tr('files.menu.emptyTrash'), danger: true, final: true, onClick: askEmpty, disabled: !entries.length }, '-', { label: tr('files.menu.view'), submenu: viewItems }];
     return [
       // on the empty space: the folder shown (the selection the click cleared doesn't count); the last column's in columns
       ...(wDir || roWhy ? [{ label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null, shownView === 'columns' ? undefined : curDir) }, { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) }, '-'] : []),

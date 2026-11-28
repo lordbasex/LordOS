@@ -972,14 +972,51 @@ static int share_restricted(const char *id) { return restrict_blocks(id, FW_R_NO
  * a point or a key would land and refuse the places an agent never reaches. */
 
 /* the system band (sdk/layers.js: system 100, agent 105, input 110, capture 120): HANDS_SYSTEM_Z, handsmark.h */
+/* handsDeny 'person' (2): a person-only surface, reachable only under the root of the window the person lent to this
+ * agent (hands_grant, marked by hands.c for the lent window's agent's calls only; docs/HANDS.md "Preparing a window");
+ * any other handsDeny never */
 static int hands_node_place(const Node *n) {
     if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
+    int soft = 0;
     for (const Node *a = n; a; a = a->parent) {
         if (a->protect) return HANDS_WHY_PROTECTED;
-        if (a->hands_deny) return HANDS_WHY_DENIED_NODE;
+        if (a->hands_deny == 2) soft = 1;
+        else if (a->hands_deny) return HANDS_WHY_DENIED_NODE;
+        if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
         if (a->parent == ui.root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
     }
-    return 0;
+    return soft ? HANDS_WHY_DENIED_NODE : 0;
+}
+/* HANDS_NF_FINAL: marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window: its menus and
+ * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
+static int hands_node_flags(int id) {
+    const Node *n = id > 0 ? node_get(id) : NULL;
+    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0;
+    for (const Node *a = n; a; a = a->parent) {
+        if (a->hands_final == 1) fin = 1;
+        else if (a->hands_final) aut = 1;
+        if (a->hands_deny == 2) soft = 1;
+        if (a->hands_grant) { root = 1; if (soft) lent = 1; }
+    }
+    return ((fin || (aut && (soft || root))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0);
+}
+/* the lent window's roots for the call now (hands.c grant_apply): the marks before are taken off first; by id and serial,
+ * so a node freed and its id reused is never marked */
+static struct { int id; uint64_t serial; } hands_grant_nodes[HANDS_GRANT_ROOTS];
+static int hands_ngrant;
+static void hands_grant_mark(const int *ids, int n) {
+    for (int i = 0; i < hands_ngrant; i++) {
+        Node *x = node_get(hands_grant_nodes[i].id);
+        if (x && x->serial == hands_grant_nodes[i].serial) x->hands_grant = 0;
+    }
+    hands_ngrant = 0;
+    for (int i = 0; ids && i < n && hands_ngrant < HANDS_GRANT_ROOTS; i++) {
+        Node *x = ids[i] > 0 ? node_get(ids[i]) : NULL;
+        if (!x) continue;
+        x->hands_grant = 1;
+        hands_grant_nodes[hands_ngrant].id = x->id;
+        hands_grant_nodes[hands_ngrant++].serial = x->serial;
+    }
 }
 static int hands_place(double x, double y, int *node) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
@@ -1128,9 +1165,9 @@ static int hands_type(const char *t, size_t n) {
  * an allowlist, marked for the capture and put back; when they can't all be marked, there is no capture (fail closed) */
 static int hands_marked[HANDS_MARK_MAX + HANDS_BLACK_MAX], hands_nmarked;
 static Node *hands_node_get(int id) { return node_get(id); }
-static uint8_t *hands_shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
-                           const int *black, int nblack, const int *also, int nalso, size_t *len, int *iw, int *ih, char *meta, size_t metan) {
-    *len = 0;
+/* an agent's capture as RGB (hands_shot's PNG, Handoff2's picture): the same marks, the same paths */
+static uint8_t *hands_capture(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
+                              const int *black, int nblack, const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
     MediaSrc *m = NULL;
     double lx = 0, ly = 0, lw = remote_server->W, lh = remote_server->H;
     if (hands_mark_nodes(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
@@ -1168,10 +1205,20 @@ static uint8_t *hands_shot(int kind, uint32_t display, int node, double x, doubl
     hands_fit(m->w, m->h, maxdim, kind == HANDS_SHOT_REGION, iw, ih);
     uint8_t *rgb = hands_scale_rgb(m->px, m->w, m->w, m->h, *iw, *ih);
     media_src_close(m);
+    snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":%d,\"height\":%d}", lx, ly, lw, lh, *iw, *ih);
+    return rgb;
+}
+static uint8_t *hands_shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
+                           const int *black, int nblack, const int *also, int nalso, size_t *len, int *iw, int *ih, char *meta, size_t metan) {
+    *len = 0;
+    uint8_t *rgb = hands_capture(kind, display, node, x, y, w, h, maxdim, black, nblack, also, nalso, iw, ih, meta, metan);
     uint8_t *png = rgb ? hands_png(rgb, *iw, *ih, len) : NULL;
     free(rgb);
-    snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":%d,\"height\":%d}", lx, ly, lw, lh, *iw, *ih);
     return png;
+}
+static uint8_t *hands_pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
+                          const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
+    return hands_capture(HANDS_SHOT_WINDOW, 0, node, x, y, w, h, maxdim, black, nblack, also, nalso, iw, ih, meta, metan);
 }
 static char *hands_shell(const char *op, const char *json) { return js_hands_call(op, json); }
 static double hands_now(void) { return now_ms(); }
@@ -1186,7 +1233,7 @@ static int hands_pointer_at(double *x, double *y) {
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
-    hands_cursor_ev, hands_pointer_at,
+    hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic,
 };
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }
