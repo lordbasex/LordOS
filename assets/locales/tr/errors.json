@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} topluluk temaları için kullanılamaz",
   "theme.noHost": "Masaüstü stilinin LordOS bölümü eksik",
   "hands.refused": "Bunu yalnızca siz yapabilirsiniz: bir yapay zekâ ajanının girdisi asla",
-  "install.diskTooManyParts": "Bu diskte, yükleyicinin listeleyemeyeceği kadar çok bölüm var"
+  "install.diskTooManyParts": "Bu diskte, yükleyicinin listeleyemeyeceği kadar çok bölüm var",
+  "cloud.parentDown": "Bu şifreli klasörün bulunduğu hesap bekleniyor.",
+  "cloud.cryptNotEmpty": "Bu klasörde sıradan dosyalar var. Boş veya yeni bir klasör seçin.",
+  "cloud.cryptExisting": "Bu klasör zaten şifreli bir klasör: kendi parola ifadesi gerekir.",
+  "cloud.cryptWeak": "Parola ifadesi çok kısa.",
+  "cloud.cryptCantLook": "Klasör hesapta okunamadı. Hesap bağlandığında yeniden deneyin.",
+  "cloud.cryptCantMake": "Klasör hesapta oluşturulamadı.",
+  "cloud.kitFirst": "Önce kurtarma setini kaydedin.",
+  "cloud.kitFailed": "Kurtarma seti kaydedilemedi.",
+  "cloud.kitProtected": "Kurtarma seti o klasöre kaydedilemez.",
+  "cloud.kitInCloud": "Kurtarma setini bulut klasörlerinizin dışına kaydedin.",
+  "cloud.draftGone": "Bu çok uzun sürdü. Baştan başlayın.",
+  "cloud.linkEncrypted": "Şifreli bir klasörden bağlantı oluşturulamaz: bağlantıyı açan kişi karıştırılmış veri alırdı."
 }

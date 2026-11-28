@@ -70,8 +70,52 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
 
 
+- **Cloud: encrypted folders** ([#265](https://github.com/lordbasex/LordOS/issues/265), design approved by the
+  maintainer on 2026-11-28; `docs/design/CLOUD-ENCRYPTION.md`, docs/CLOUD.md section 20). A folder of any cloud account
+  can be made an **Encrypted folder**: its files and their names are encrypted on this computer, by rclone's `crypt`,
+  before they go up, so the provider only ever stores scrambled data, and the folder shows in Files as an account of its
+  own with its files as they are.
+  - **Where:** Settings → Cloud → an account → **New Encrypted Folder…**, Add Account's **Encrypted folder** tile, and
+    the account's menu in Files' sidebar (which opens that Settings sheet). It takes a new or empty folder of the account
+    ("Encrypted" by default) or one that is already an encrypted folder (with its passphrase and salt); a folder with
+    ordinary files is refused.
+  - **The key:** by default LordOS makes it (`getrandom` in lord-server, 256 bits, written as 13 groups of 4 letters and
+    digits) with a random salt, so rclone's fixed scrypt cost doesn't matter and the key never passes through JavaScript;
+    or the person's own passphrase of at least 12 characters, with a strength line. Names are encrypted by default;
+    "scrambled" and "readable" are under Advanced, with what each one hides. A red warning says that a lost key means the
+    files are gone for good.
+  - **The recovery kit** comes before the folder exists: **Create** stays off until it is saved (with an own passphrase,
+    "I have it written down" is enough). It is a text file, 0600, written by lord-server itself where the person chose,
+    never in a cloud folder, with the key and salt and rclone's own `config create` command, so the folder opens on
+    another computer or with plain rclone anywhere. **Save Recovery Kit…** on an encrypted folder's page writes it again
+    later, with rclone.conf's section.
+  - **The key is never in a file of LordOS's**: it goes from lord-server's memory to rclone over the rc socket and to the
+    account's keyring item, like any account's password; rclone.conf keeps only the folder and the name options.
+  - An encrypted folder offers no share links (whoever opened one would get scrambled data) and no website; it comes
+    after its account at each start, turns off and on with it, and removing the account names it and removes both
+    (nothing is deleted in the cloud). It can't be signed in again: a new key would make its files unreadable.
+  - `show_mapping` (it would log every plain name), `no_data_encryption`, `pass_bad_blocks` and `strict_names` are now
+    refused for every account. Making an encrypted folder through the generic `cloud.add` is refused.
+  - **Hands:** the sheet is in Settings → Cloud's person-only box, and `cloud.cryptDraft`, `cloud.exportKit` and
+    `cloud.addCrypt` refuse an agent's input in C (`hands_native_guard`).
+  - Measured on the development PC (i9-10900, rclone 1.75.2, tmpfs): about 620 MB/s per core to encrypt and 650 MB/s to
+    decrypt, so a 1 Gbit/s line uses about a fifth of a core; a 1 GiB file is 256 KiB bigger encrypted. The Raspberry Pi 5
+    is still to measure.
+  - Translated into all 35 interface languages. Tests: `cloud_test` (`t_crypt`), `cloud_model_test.mjs` and the new
+    `tests/cloud_crypt_integration.sh` (50 checks against rclone's own WebDAV server, in `make test` when lordos-rclone
+    and fuse3 are present: nothing plain on the server, no key in any file, command line or environment, and the folder
+    read back by a plain rclone with only the kit). Not yet: importing a kit file, a wrong-key check, Files' check of
+    name lengths before a copy.
+
 ### Fixed
 
+- **Cloud and Backups paused on a desktop with a wireless mouse** (found while testing #265): the battery of a mouse or
+  keyboard (`/sys/class/power_supply/hidpp_battery_*`, scope "Device") counted as the computer's, so with "Pause on
+  battery" on, every cloud account showed paused and scheduled backups waited. Device batteries are now left out
+  (`on_battery` in `server/src/cloud/cloud.c` and `server/src/backup/backup.c`).
+- **Cloud: a file saved into a folder made on this computer could wait for ever to go up** when the provider answered
+  "directory not found" to the conflict check (rclone's crypt does; WebDAV answered "no object"). The folder not being in
+  the cloud now means the file isn't either, so there is no conflict and it goes up (`conflict_check`).
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
   sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep

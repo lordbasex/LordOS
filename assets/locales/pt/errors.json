@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} não está disponível para temas da comunidade",
   "theme.noHost": "Falta a parte do LordOS do estilo de área de trabalho",
   "hands.refused": "Só você pode fazer isto: nunca a entrada de um agente de IA",
-  "install.diskTooManyParts": "Este disco tem partições demais para o instalador listá-las"
+  "install.diskTooManyParts": "Este disco tem partições demais para o instalador listá-las",
+  "cloud.parentDown": "Esperando a conta em que esta pasta criptografada está.",
+  "cloud.cryptNotEmpty": "Esta pasta tem arquivos comuns. Escolha uma pasta vazia ou uma nova.",
+  "cloud.cryptExisting": "Esta pasta já é uma pasta criptografada: ela precisa da sua própria frase secreta.",
+  "cloud.cryptWeak": "A frase secreta é curta demais.",
+  "cloud.cryptCantLook": "Não foi possível ler a pasta na conta. Tente de novo quando a conta estiver conectada.",
+  "cloud.cryptCantMake": "Não foi possível criar a pasta na conta.",
+  "cloud.kitFirst": "Salve primeiro o kit de recuperação.",
+  "cloud.kitFailed": "Não foi possível salvar o kit de recuperação.",
+  "cloud.kitProtected": "O kit de recuperação não pode ser salvo nessa pasta.",
+  "cloud.kitInCloud": "Salve o kit de recuperação fora das suas pastas na nuvem.",
+  "cloud.draftGone": "Isto demorou demais. Comece de novo.",
+  "cloud.linkEncrypted": "Não é possível criar links de uma pasta criptografada: quem abrisse um receberia dados embaralhados."
 }

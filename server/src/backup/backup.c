@@ -265,6 +265,10 @@ static int on_battery(void) {
         char p[320], v[64];
         snprintf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name);
         if (read_small(p, v, sizeof v)) continue;
+        /* a wireless mouse's or keyboard's battery (scope Device) is not the computer's (found with #265's tests) */
+        char sc[32];
+        snprintf(p, sizeof p, "/sys/class/power_supply/%s/scope", e->d_name);
+        if (!read_small(p, sc, sizeof sc) && !strcmp(sc, "Device")) continue;
         if (!strcmp(v, "Battery")) {
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name);
             if (!read_small(p, v, sizeof v) && !strcmp(v, "Discharging")) discharging = 1;

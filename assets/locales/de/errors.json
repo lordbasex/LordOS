@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} ist für Community-Themes nicht verfügbar",
   "theme.noHost": "Der LordOS-Teil des Schreibtischstils fehlt",
   "hands.refused": "Nur du kannst das tun: nie die Eingabe eines KI-Agenten",
-  "install.diskTooManyParts": "Dieser Datenträger hat zu viele Partitionen, als dass das Installationsprogramm sie auflisten könnte"
+  "install.diskTooManyParts": "Dieser Datenträger hat zu viele Partitionen, als dass das Installationsprogramm sie auflisten könnte",
+  "cloud.parentDown": "Warte auf das Konto, in dem dieser verschlüsselte Ordner liegt.",
+  "cloud.cryptNotEmpty": "Dieser Ordner enthält normale Dateien. Wähle einen leeren oder einen neuen Ordner.",
+  "cloud.cryptExisting": "Dieser Ordner ist bereits ein verschlüsselter Ordner: Er braucht seine eigene Passphrase.",
+  "cloud.cryptWeak": "Die Passphrase ist zu kurz.",
+  "cloud.cryptCantLook": "Der Ordner im Konto konnte nicht gelesen werden. Versuche es erneut, wenn das Konto verbunden ist.",
+  "cloud.cryptCantMake": "Der Ordner konnte im Konto nicht erstellt werden.",
+  "cloud.kitFirst": "Sichere zuerst das Wiederherstellungspaket.",
+  "cloud.kitFailed": "Das Wiederherstellungspaket konnte nicht gesichert werden.",
+  "cloud.kitProtected": "Das Wiederherstellungspaket kann nicht in diesem Ordner gesichert werden.",
+  "cloud.kitInCloud": "Sichere das Wiederherstellungspaket außerhalb deiner Cloud-Ordner.",
+  "cloud.draftGone": "Das hat zu lange gedauert. Fang neu an.",
+  "cloud.linkEncrypted": "Aus einem verschlüsselten Ordner lassen sich keine Links erstellen: Wer einen öffnet, bekäme unlesbare Daten."
 }

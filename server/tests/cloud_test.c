@@ -1010,7 +1010,84 @@ static void t_pause(void) {
     unlink(f); unlink(l); unlink(e); rmdir(dir);
 }
 
+
+/* encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265) */
+static void t_crypt(void) {
+    /* the options that would weaken an encrypted folder are refused for every kind */
+    static const char *const weak[] = { "show_mapping", "no_data_encryption", "pass_bad_blocks", "strict_names" };
+    for (size_t i = 0; i < sizeof weak / sizeof weak[0]; i++) CHECK(cloud_option_refused(weak[i], "bool"));
+    CHECK(!cloud_option_refused("filename_encryption", "string") && !cloud_option_refused("filename_encoding", "string") &&
+          !cloud_option_refused("directory_name_encryption", "bool") && !cloud_option_refused("password2", "string"));
+    /* the key's text: Crockford base32 in groups of 4, 52 characters for 32 bytes */
+    unsigned char b[32];
+    for (int i = 0; i < 32; i++) b[i] = (unsigned char)(i * 37 + 11);
+    char k[80], k2[80];
+    CHECK(cloud_crypt_key_text(b, 32, k, sizeof k) == 0);
+    CHECK(strlen(k) == 52 + 12);
+    int ok = 1;
+    for (size_t i = 0; k[i]; i++) {
+        if (i % 5 == 4) { if (k[i] != '-') ok = 0; continue; }
+        if (!strchr("0123456789ABCDEFGHJKMNPQRSTVWXYZ", k[i])) ok = 0;
+    }
+    CHECK(ok);
+    CHECK(cloud_crypt_key_text(b, 32, k2, 64) == -1 && !k2[0]);           /* doesn't fit */
+    memset(b, 0, sizeof b);
+    CHECK(cloud_crypt_key_text(b, 5, k2, sizeof k2) == 0 && !strcmp(k2, "0000-0000"));
+    memset(b, 0xff, sizeof b);
+    CHECK(cloud_crypt_key_text(b, 5, k2, sizeof k2) == 0 && !strcmp(k2, "ZZZZ-ZZZZ"));
+    CHECK(cloud_crypt_key_text(b, 16, k2, sizeof k2) == 0 && strlen(k2) == 26 + 6);
+    /* the name options */
+    CHECK(cloud_crypt_names_ok("standard") && cloud_crypt_names_ok("obfuscate") && cloud_crypt_names_ok("off"));
+    CHECK(!cloud_crypt_names_ok("") && !cloud_crypt_names_ok(NULL) && !cloud_crypt_names_ok("Standard"));
+    CHECK(cloud_crypt_encoding_ok("base32") && cloud_crypt_encoding_ok("base64") && cloud_crypt_encoding_ok("base32768") && !cloud_crypt_encoding_ok("hex"));
+    CHECK(!strcmp(cloud_crypt_encoding_for("s3"), "base64") && !strcmp(cloud_crypt_encoding_for("webdav"), "base64") &&
+          !strcmp(cloud_crypt_encoding_for("onedrive"), "base32768") && !strcmp(cloud_crypt_encoding_for("drive"), "base32") &&
+          !strcmp(cloud_crypt_encoding_for(NULL), "base32"));
+    /* the lengths measured with rclone 1.75.2 on ext4 (CLOUD-ENCRYPTION.md 3.4) */
+    CHECK(cloud_crypt_name_len("base32", 100) == 180 && cloud_crypt_name_len("base32", 143) == 231 && cloud_crypt_name_len("base32", 144) > 255);
+    CHECK(cloud_crypt_name_len("base64", 100) == 150 && cloud_crypt_name_len("base64", 143) == 192 && cloud_crypt_name_len("base64", 144) == 214 &&
+          cloud_crypt_name_len("base64", 175) == 235 && cloud_crypt_name_len("base64", 176) > 255);
+    CHECK(cloud_crypt_name_len("base32768", 100) == 180 && cloud_crypt_name_len("base32768", 143) == 231);
+    CHECK(cloud_crypt_name_max("base32", 255) == 143 && cloud_crypt_name_max("base64", 255) == 175 && cloud_crypt_name_max("base32768", 255) == 143);
+    /* a person's own passphrase: 12 characters (not bytes), no control characters */
+    CHECK(!cloud_crypt_pass_ok("short") && !cloud_crypt_pass_ok(NULL) && cloud_crypt_pass_ok("twelve chars"));
+    CHECK(!cloud_crypt_pass_ok("ñññññññññññ") && cloud_crypt_pass_ok("ññññññññññññ"));
+    CHECK(!cloud_crypt_pass_ok("line\nbreak here!"));
+    /* what a folder holds */
+    CHECK(cloud_crypt_magic_ok((const unsigned char *)"RCLONE\0\0xyz", 11) && !cloud_crypt_magic_ok((const unsigned char *)"RCLONE\0", 7) &&
+          !cloud_crypt_magic_ok((const unsigned char *)"PK\3\4abcd", 8));
+    CHECK(cloud_crypt_classify(0, 0, 0) == CLOUD_CRYPT_NEW && cloud_crypt_classify(3, 2, 2) == CLOUD_CRYPT_EXISTING &&
+          cloud_crypt_classify(3, 2, 1) == CLOUD_CRYPT_PLAIN && cloud_crypt_classify(2, 0, 0) == CLOUD_CRYPT_PLAIN);
+    char id[16], fo[64];
+    CHECK(!cloud_crypt_remote("c1a2b3c4d:Encrypted", id, sizeof id, fo, sizeof fo) && !strcmp(id, "c1a2b3c4d") && !strcmp(fo, "Encrypted"));
+    CHECK(!cloud_crypt_remote("c1a2b3c4d:A/B", id, sizeof id, fo, sizeof fo) && !strcmp(fo, "A/B"));
+    CHECK(cloud_crypt_remote("c1a2b3c4d:", id, sizeof id, fo, sizeof fo) && cloud_crypt_remote("Work:Private", id, sizeof id, fo, sizeof fo) &&
+          cloud_crypt_remote("c1a2b3c4d:../x", id, sizeof id, fo, sizeof fo) && cloud_crypt_remote("cZZZZZZZZ:x", id, sizeof id, fo, sizeof fo) &&
+          cloud_crypt_remote(NULL, id, sizeof id, fo, sizeof fo));
+    CHECK(!strcmp(cloud_off_reason(CLOUD_OFF_PARENT), CLOUD_OFF_PARENT));
+    /* the kit: a made key in plain with the rclone command; an existing folder's obscured section; never another option */
+    CloudKit kit = { .name = "Personal (Encrypted)", .parent = "Personal", .folder = "Encrypted", .provider = "WebDAV", .names = "standard",
+                     .encoding = "base64", .made_on = "host", .date = "2026-11-28", .pass = "AAAA-BBBB", .salt = "CCCC-DDDD" };
+    char *txt = cloud_kit_text(&kit, "{\"title\":\"kit\",\"warning\":\"careful\",\"bad\":\"x\\u0001\"}");
+    CHECK(txt && strstr(txt, "\"Personal (Encrypted)\"") && strstr(txt, "careful") && strstr(txt, "AAAA-BBBB") && strstr(txt, "CCCC-DDDD"));
+    CHECK(txt && strstr(txt, "rclone config create lordos-crypt crypt remote=provider:Encrypted filename_encryption=standard directory_name_encryption=true filename_encoding=base64 password='AAAA-BBBB' password2='CCCC-DDDD' --obscure"));
+    CHECK(txt && !strstr(txt, "show_mapping") && !strstr(txt, "no_data_encryption") && !strstr(txt, "[lordos-crypt]"));
+    free(txt);
+    CloudKit old = { .name = "Old", .parent = "Work", .folder = "Private", .provider = "S3", .names = "off", .encoding = "evil\nshow_mapping = true",
+                     .opass = "obscuredPW", .osalt = NULL };
+    txt = cloud_kit_text(&old, NULL);
+    CHECK(txt && strstr(txt, "[lordos-crypt]\ntype = crypt\nremote = provider:Private\nfilename_encryption = off\ndirectory_name_encryption = false\nfilename_encoding = base32\npassword = obscuredPW\n"));
+    CHECK(txt && !strstr(txt, "password2") && strstr(txt, "rclone reveal") && !strstr(txt, "show_mapping") && !strstr(txt, "config create"));
+    free(txt);
+    /* a passphrase with a quote stays one shell word; a value with a line break never reaches the kit */
+    CloudKit q = { .name = "Q", .parent = "P", .folder = "F\nx", .names = "standard", .encoding = "base32", .pass = "it's a long phrase", .salt = "" };
+    txt = cloud_kit_text(&q, "not json");
+    CHECK(txt && strstr(txt, "password='it'\\''s a long phrase' --obscure") && strstr(txt, "remote=provider: ") && !strstr(txt, "F\nx"));
+    free(txt);
+}
+
 int main(void) {
+    t_crypt();
     t_onoff();
     t_pause();
     t_browse();

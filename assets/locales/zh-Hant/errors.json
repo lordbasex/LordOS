@@ -969,5 +969,17 @@
   "theme.notAllowed": "社群主題無法使用 {call}",
   "theme.noHost": "缺少桌面風格的 LordOS 部分",
   "hands.refused": "只有你本人可以執行此操作：AI 代理的輸入永遠不行",
-  "install.diskTooManyParts": "此磁碟的分割區過多，安裝程式無法列出"
+  "install.diskTooManyParts": "此磁碟的分割區過多，安裝程式無法列出",
+  "cloud.parentDown": "正在等待這個加密資料夾所在的帳號。",
+  "cloud.cryptNotEmpty": "這個資料夾含有一般檔案。請選擇空資料夾或新資料夾。",
+  "cloud.cryptExisting": "這個資料夾已是加密資料夾：需要它自己的密碼短語。",
+  "cloud.cryptWeak": "密碼短語太短。",
+  "cloud.cryptCantLook": "無法讀取帳號中的資料夾。請在帳號連線後再試一次。",
+  "cloud.cryptCantMake": "無法在帳號中建立資料夾。",
+  "cloud.kitFirst": "請先儲存復原套件。",
+  "cloud.kitFailed": "無法儲存復原套件。",
+  "cloud.kitProtected": "無法將復原套件儲存在那個資料夾中。",
+  "cloud.kitInCloud": "請將復原套件儲存在雲端資料夾之外。",
+  "cloud.draftGone": "花費時間太久。請重新開始。",
+  "cloud.linkEncrypted": "無法從加密資料夾建立連結：開啟連結的人只會得到無法讀懂的資料。"
 }

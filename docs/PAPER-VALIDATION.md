@@ -381,6 +381,17 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | A saved hidden network is rejoined by itself, is marked hidden and can be forgotten | Design (`scan_ssid=1` on every network loaded, `wifi.c`; the `.json`'s `hidden`) | Not yet on hardware |
 | 2.4 | WPA3-Personal requires management frame protection; WPA2 and WPA3 chosen by name are pinned at boot too | Design (`ieee80211w 2`, the `.key`'s `sec=`) | Untested: no WPA3 access point in the test bench |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): Cloud's encrypted folders (#265); the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1 | New Encrypted Folder… encrypts names and contents on this computer with rclone's `crypt` before they go up; the provider's copy has no plain name or content | Test (`tests/cloud_crypt_integration.sh` against `rclone serve webdav`: no plain name or marker on the server, every file with rclone crypt's header) | Holds in the test; not yet with a real provider |
+| 5.1 | By default `lord-server` makes a 256-bit key and a random salt; the key never reaches JavaScript; an own passphrase needs 12 characters | Test (`cloud_test` `t_crypt`: key text, passphrase rule; the integration run: the draft's answer has no key, a short passphrase refused) | Holds in the tests |
+| 5.1 | The recovery kit is required before the folder exists, is 0600, is never written in a cloud folder, and a plain rclone opens the folder with only the kit (its command, or the rclone.conf section of a later kit) | Test (integration: `cloud.kitFirst`, the kit's mode, `rclone cat` through a config built from the kit alone, both forms) | Holds in the test |
+| 5.1 | The key is in no file of LordOS's, on no command line and in no environment; rclone.conf keeps only the folder and the name options | Test (integration: rclone.conf, every file of `~/.config/lordos/cloud`, `/proc/<rclone>/cmdline` and `environ`) | Holds in the test |
+| 5.1 | `show_mapping`, `no_data_encryption`, `pass_bad_blocks` and `strict_names` are refused for every account; encrypted folders offer no links | Test (`cloud_test` `t_crypt`; integration: `linksSupported` false, `cloud.linkEncrypted`) | Holds in the tests |
+| 5.1 | About 620 MB/s per core to encrypt and 650 MB/s to decrypt on the development PC | Measured (i9-10900, rclone 1.75.2, a 512 MiB file on tmpfs, `taskset` one core, `--ignore-checksum`, 2026-11-28; docs/design/CLOUD-ENCRYPTION.md 6) | Measured on one PC; the Pi 5 to measure |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in

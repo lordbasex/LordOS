@@ -842,6 +842,19 @@
           }
         },
         {
+          "id": "cloud-encryption",
+          "q": {
+            "en": "Can my cloud provider read my files?",
+            "es": "¿Mi proveedor de nube puede leer mis archivos?",
+            "pt": "Meu provedor de nuvem pode ler meus arquivos?"
+          },
+          "a": {
+            "en": "In an ordinary cloud folder, yes: the provider stores your files as they are. In development for 0.8.9.6.3, Settings → Cloud → an account → New Encrypted Folder… makes a folder whose names and contents are encrypted on your computer, with rclone's crypt, before they go up, so the provider only stores scrambled data. LordOS makes the key and asks you to save a recovery kit first: without the key nobody can open the files, not even LordOS, and with the kit you can open the folder on another computer or with plain rclone anywhere. The provider still sees how many files there are, their sizes and dates, and encrypted folders can't share links.",
+            "es": "En una carpeta común de la nube, sí: el proveedor guarda tus archivos tal como son. En desarrollo para 0.8.9.6.3, Configuración → Nube → una cuenta → Nueva carpeta cifrada… crea una carpeta cuyos nombres y contenidos se cifran en tu computadora, con el crypt de rclone, antes de subir, así que el proveedor solo guarda datos ilegibles. LordOS genera la clave y te pide guardar primero un kit de recuperación: sin la clave nadie puede abrir los archivos, ni siquiera LordOS, y con el kit podés abrir la carpeta en otra computadora o con rclone común en cualquier lado. El proveedor igual ve cuántos archivos hay, sus tamaños y fechas, y las carpetas cifradas no pueden compartir enlaces.",
+            "pt": "Numa pasta comum da nuvem, sim: o provedor guarda seus arquivos como são. Em desenvolvimento para 0.8.9.6.3, Configurações → Nuvem → uma conta → Nova pasta criptografada… cria uma pasta cujos nomes e conteúdos são criptografados no seu computador, com o crypt do rclone, antes de subir, então o provedor só guarda dados ilegíveis. O LordOS gera a chave e pede que você salve antes um kit de recuperação: sem a chave ninguém abre os arquivos, nem o LordOS, e com o kit você abre a pasta em outro computador ou com o rclone comum em qualquer lugar. O provedor ainda vê quantos arquivos há, seus tamanhos e datas, e pastas criptografadas não compartilham links."
+          }
+        },
+        {
           "id": "signed-packages",
           "q": {
             "en": "Are packages signed?",

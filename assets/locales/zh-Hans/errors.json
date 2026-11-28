@@ -969,5 +969,17 @@
   "theme.notAllowed": "社区主题无法使用 {call}",
   "theme.noHost": "缺少桌面风格的 LordOS 部分",
   "hands.refused": "只有你本人可以执行此操作：AI 代理的输入永远不行",
-  "install.diskTooManyParts": "此磁盘的分区过多，安装程序无法列出"
+  "install.diskTooManyParts": "此磁盘的分区过多，安装程序无法列出",
+  "cloud.parentDown": "正在等待此加密文件夹所在的账户。",
+  "cloud.cryptNotEmpty": "此文件夹含有普通文件。请选择空文件夹或新文件夹。",
+  "cloud.cryptExisting": "此文件夹已是加密文件夹：需要它自己的密码短语。",
+  "cloud.cryptWeak": "密码短语太短。",
+  "cloud.cryptCantLook": "无法读取账户中的文件夹。请在账户连接后重试。",
+  "cloud.cryptCantMake": "无法在账户中创建文件夹。",
+  "cloud.kitFirst": "请先保存恢复包。",
+  "cloud.kitFailed": "无法保存恢复包。",
+  "cloud.kitProtected": "无法将恢复包保存在该文件夹中。",
+  "cloud.kitInCloud": "请将恢复包保存在云端文件夹之外。",
+  "cloud.draftGone": "用时太久。请重新开始。",
+  "cloud.linkEncrypted": "无法从加密文件夹创建链接：打开链接的人只会得到无法读懂的数据。"
 }

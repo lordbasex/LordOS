@@ -1,8 +1,9 @@
 # Cloud: encrypted folders (design)
 
 Design for [#265](https://github.com/lordbasex/LordOS/issues/265): optional client-side ("zero-knowledge") encryption for
-LordOS Cloud with rclone's `crypt` backend. **Design only: nothing here is built.** The maintainer asked for the design first
-(2026-11-28) and reviews it before any code. It builds on [docs/CLOUD.md](../CLOUD.md) and keeps every rule of that document
+LordOS Cloud with rclone's `crypt` backend. **Status: phase 1 approved by the maintainer on 2026-11-28, with every recommended
+answer of section 9, and built (in development for 0.8.9.6.3).** What was built, and where it differs from this design, is
+docs/CLOUD.md section 20; the differences are listed at the end of this document. It builds on [docs/CLOUD.md](../CLOUD.md) and keeps every rule of that document
 (the closed rc table, `--config ""`, secrets only in the keyring) and of AGENTS.md.
 
 The scope the roadmap already set for 0.8.9.6.3 (docs/ROADMAP.md): *a shortcut to the existing "Encrypted folder" from an
@@ -518,3 +519,17 @@ Each with the recommended answer.
 9. **Refuse the dangerous advanced options for every kind, not only `crypt`?** — *Recommended: yes* (the names are
    crypt's; refusing them everywhere is simpler and costs nothing).
 10. **Record the three AGENTS.md lines of 5.4?** — *Recommended: yes*, they are the only new ways a Cloud secret moves.
+
+## 10. As built (phase 1), where it differs
+
+- **The kit's file** is chosen in Settings' own file dialog (`FilePicker` in save mode, Settings is an in-process app) and
+  `lord-server` opens the path itself with `lord.fs`'s write rules (`fsops_resolve_target`), `O_NOFOLLOW`, 0600, instead of
+  receiving an fd from the isolated apps' powerbox. Every cloud and network folder is refused, not only the parent's.
+- **Lock this folder** (4.5) is the account's existing on/off switch: off unmounts it and drops it from rclone.
+- **Files' name-length check** (3.4) and the lock badge in Files (3.3) wait: another piece of work changes Files' copy dialog
+  now. `cryptNameFits`/`cryptNameMax` are in `sdk/cloudmodel.js` and tested.
+- **"Made without a salt"** (7) isn't shown: it needs the keyring item read for the state.
+- **Opening an existing folder** works in phase 1 with its passphrase and salt typed (the kit shows both); importing the
+  kit file is phase 2.
+- Found while testing it, fixed with it: a wireless mouse's battery made Cloud and Backups pause on a desktop, and uploads
+  into a new folder were held for ever by the conflict check when the provider answered "directory not found".

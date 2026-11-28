@@ -970,5 +970,17 @@
   "theme.notAllowed": "A(z) {call} nem érhető el a közösségi témák számára",
   "theme.noHost": "Hiányzik az asztali stílus LordOS-része",
   "hands.refused": "Ezt csak te teheted meg: egy MI-ügynök bevitele soha",
-  "install.diskTooManyParts": "Ezen a lemezen túl sok partíció van ahhoz, hogy a telepítő listázni tudja őket"
+  "install.diskTooManyParts": "Ezen a lemezen túl sok partíció van ahhoz, hogy a telepítő listázni tudja őket",
+  "cloud.parentDown": "Várakozás arra a fiókra, amelyben ez a titkosított mappa van.",
+  "cloud.cryptNotEmpty": "Ebben a mappában hagyományos fájlok vannak. Válasszon üres vagy új mappát.",
+  "cloud.cryptExisting": "Ez a mappa már titkosított mappa: a saját jelmondata kell hozzá.",
+  "cloud.cryptWeak": "A jelmondat túl rövid.",
+  "cloud.cryptCantLook": "A mappát nem sikerült beolvasni a fiókban. Próbálja újra, amikor a fiók csatlakozik.",
+  "cloud.cryptCantMake": "A mappát nem sikerült létrehozni a fiókban.",
+  "cloud.kitFirst": "Előbb mentse a helyreállítási csomagot.",
+  "cloud.kitFailed": "A helyreállítási csomagot nem sikerült menteni.",
+  "cloud.kitProtected": "A helyreállítási csomag nem menthető abba a mappába.",
+  "cloud.kitInCloud": "A helyreállítási csomagot a felhőmappáin kívül mentse.",
+  "cloud.draftGone": "Ez túl sokáig tartott. Kezdje újra.",
+  "cloud.linkEncrypted": "Titkosított mappából nem lehet hivatkozást létrehozni: aki megnyitná, csak összekevert adatot kapna."
 }

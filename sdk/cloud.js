@@ -17,6 +17,10 @@
 //   cloud.links(id) → [{ path, url, expires, made }]
 //   cloud.emptyTrash(id) → Promise   cloud.measure(id) → Promise<{ bytes, count }>   cloud.delete(paths) → Promise (17.2)
 //   cloud.pause(id|null) / resume(id|null) / setOptions({ … }) / restart() / showLog()
+//   Encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265): cloud.cryptDraft(parentId, folder, { names, encoding,
+//   passphrase?, salt? }) → Promise<{ ok, existing, made, names, encoding } | { error }> (without a passphrase lord-server
+//   makes the key); cloud.exportKit('draft' | id, path, labels) → Promise<{ ok } | { error }> (lord-server writes the file:
+//   the key never reaches JS); cloud.addCrypt(name, { confirmed }) → Promise<{ id } | { error }>; cloud.cryptDrop()
 //
 // lord-server's cloud thread is rclone's only client; JS never reaches it. The state is pushed (__lordCloud),
 // at most twice a second, never polled. The two calls that talk to the provider (link, unlink) answer later.
@@ -86,7 +90,18 @@ export const cloud = {
   // search inside a cloud folder, off the interface's thread (N2): { hits: [{ path, dir, size, mtime }], complete }
   search: (path, needle) => (has() ? later(lord.cloud.search(String(path), String(needle))) : Promise.resolve({ error: 'cloud.unavailable' })),
   delete: (p) => maybe('delete', paths(p)),
-  remove: (id, { discardPending = false } = {}) => (has() ? lord.cloud.remove(String(id), { discardPending: !!discardPending }) : { error: 'cloud.unavailable' }),
+  // withEncrypted: also the encrypted folders in it (without it an account that has some answers { error: 'hasEncrypted', names })
+  remove: (id, { discardPending = false, withEncrypted = false } = {}) => (has() ? lord.cloud.remove(String(id), { discardPending: !!discardPending, withEncrypted: !!withEncrypted }) : { error: 'cloud.unavailable' }),
+  cryptDraft: (parentId, folder, opts = {}) => maybe('cryptDraft', String(parentId), String(folder), {
+    names: ['standard', 'obfuscate', 'off'].includes(opts.names) ? opts.names : 'standard',
+    ...(opts.encoding ? { encoding: String(opts.encoding) } : {}),
+    ...(opts.passphrase ? { passphrase: String(opts.passphrase) } : {}),
+    ...(opts.salt ? { salt: String(opts.salt) } : {}),
+  }),
+  // labels: the kit's texts in the person's language (no secret); name: the folder's name in Files
+  exportKit: (target, path, labels = {}) => maybe('exportKit', String(target), String(path), { ...labels }),
+  addCrypt: (name, { confirmed = false } = {}) => maybe('addCrypt', String(name), { confirmed: !!confirmed }),
+  cryptDrop: () => { if (has() && typeof lord.cloud.cryptDrop === 'function') lord.cloud.cryptDrop(); },
   setEnabled: (id, on, { how = 'ask' } = {}) => (has() && typeof lord.cloud.setEnabled === 'function'
     ? lord.cloud.setEnabled(String(id), !!on, { how: ['ask', 'wait', 'force'].includes(how) ? how : 'ask' }) : { error: 'cloud.unavailable' }),
   rename: (id, name) => (has() ? lord.cloud.rename(String(id), String(name)) : { error: 'cloud.unavailable' }),

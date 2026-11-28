@@ -234,6 +234,11 @@ export function installCloudMock(home, scenario = '') {
       return new Promise((r) => { measureTimer = setTimeout(() => { if (a) { a.about = { ...(a.about || {}), used: 163.4 * GB, measuredAt: Date.now() }; push(); } r({ bytes: 163.4 * GB, count: 41213 }); }, 4000); });
     },
     cancelMeasure() { clearTimeout(measureTimer); },
+    // encrypted folders (#265): the mock has no key to make or kit to write, so it says so (the real sheet needs lord-server)
+    cryptDraft() { return { error: 'cloud.unavailable' }; },
+    exportKit() { return { error: 'cloud.unavailable' }; },
+    addCrypt() { return { error: 'cloud.unavailable' }; },
+    cryptDrop() {},
     delete(paths) {
       for (const p of paths) { try { lord.fs.copy(p, `${home}/.cache/lordos-cloudmock-deleted-${seq++}`, true); } catch (e) { /* gone */ } delete status[p]; }
       push();

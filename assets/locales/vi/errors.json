@@ -969,5 +969,17 @@
   "theme.notAllowed": "{call} không dùng được cho chủ đề cộng đồng",
   "theme.noHost": "Thiếu phần LordOS của kiểu màn hình nền",
   "hands.refused": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI",
-  "install.diskTooManyParts": "Ổ đĩa này có quá nhiều phân vùng để trình cài đặt liệt kê"
+  "install.diskTooManyParts": "Ổ đĩa này có quá nhiều phân vùng để trình cài đặt liệt kê",
+  "cloud.parentDown": "Đang chờ tài khoản chứa thư mục mã hóa này.",
+  "cloud.cryptNotEmpty": "Thư mục này có tệp thông thường. Hãy chọn một thư mục trống hoặc thư mục mới.",
+  "cloud.cryptExisting": "Thư mục này đã là thư mục mã hóa: nó cần cụm mật khẩu riêng.",
+  "cloud.cryptWeak": "Cụm mật khẩu quá ngắn.",
+  "cloud.cryptCantLook": "Không thể đọc thư mục trong tài khoản. Hãy thử lại khi tài khoản đã kết nối.",
+  "cloud.cryptCantMake": "Không thể tạo thư mục trong tài khoản.",
+  "cloud.kitFirst": "Hãy lưu bộ khôi phục trước.",
+  "cloud.kitFailed": "Không thể lưu bộ khôi phục.",
+  "cloud.kitProtected": "Không thể lưu bộ khôi phục vào thư mục đó.",
+  "cloud.kitInCloud": "Hãy lưu bộ khôi phục bên ngoài các thư mục đám mây của bạn.",
+  "cloud.draftGone": "Việc này mất quá lâu. Hãy bắt đầu lại.",
+  "cloud.linkEncrypted": "Không thể tạo liên kết từ thư mục mã hóa: ai mở liên kết sẽ chỉ nhận được dữ liệu bị xáo trộn."
 }

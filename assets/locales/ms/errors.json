@@ -969,5 +969,17 @@
   "theme.notAllowed": "{call} tidak tersedia untuk tema komuniti",
   "theme.noHost": "Bahagian LordOS gaya desktop tiada",
   "hands.refused": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI",
-  "install.diskTooManyParts": "Cakera ini mempunyai terlalu banyak partisyen untuk disenaraikan oleh pemasang"
+  "install.diskTooManyParts": "Cakera ini mempunyai terlalu banyak partisyen untuk disenaraikan oleh pemasang",
+  "cloud.parentDown": "Menunggu akaun tempat folder tersulit ini berada.",
+  "cloud.cryptNotEmpty": "Folder ini mengandungi fail biasa. Pilih folder kosong atau folder baharu.",
+  "cloud.cryptExisting": "Folder ini sudah pun folder tersulit: ia memerlukan frasa laluannya sendiri.",
+  "cloud.cryptWeak": "Frasa laluan terlalu pendek.",
+  "cloud.cryptCantLook": "Folder dalam akaun tidak dapat dibaca. Cuba lagi apabila akaun disambungkan.",
+  "cloud.cryptCantMake": "Folder tidak dapat dibuat dalam akaun.",
+  "cloud.kitFirst": "Simpan kit pemulihan dahulu.",
+  "cloud.kitFailed": "Kit pemulihan tidak dapat disimpan.",
+  "cloud.kitProtected": "Kit pemulihan tidak boleh disimpan dalam folder itu.",
+  "cloud.kitInCloud": "Simpan kit pemulihan di luar folder awan anda.",
+  "cloud.draftGone": "Ini mengambil masa terlalu lama. Mulakan semula.",
+  "cloud.linkEncrypted": "Pautan tidak boleh dibuat daripada folder tersulit: sesiapa yang membukanya akan mendapat data berselerak."
 }
