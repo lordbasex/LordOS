@@ -381,6 +381,12 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | A saved hidden network is rejoined by itself, is marked hidden and can be forgotten | Design (`scan_ssid=1` on every network loaded, `wifi.c`; the `.json`'s `hidden`) | Not yet on hardware |
 | 2.4 | WPA3-Personal requires management frame protection; WPA2 and WPA3 chosen by name are pinned at boot too | Design (`ieee80211w 2`, the `.key`'s `sec=`) | Untested: no WPA3 access point in the test bench |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): fixes from issues; the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.x | A Linux machine mounts its transfer folder at `/media/<person>/LordOS` (one mount per person, `nosuid,nodev`, only in a root-owned folder, never through a link), links `~/LordOS` there and moves an older guest's `/mnt/LordOS` over; a guest with no person keeps `/mnt/LordOS` (#292) | Test (`build/xferguest-test`, 24 checks: the script itself in a made-up guest); `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM, 16 of 16 on 2026-11-28 | Holds in tests and a real guest; not yet seen in a LordOS guest's Files |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in

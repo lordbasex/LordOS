@@ -72,6 +72,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: a LordOS guest can write its transfer folder** (#292). A Linux machine's agent mounted the transfer folder
+  at `/mnt/LordOS` and linked `~/LordOS` to it; inside a guest running LordOS, `lord.fs` resolves that link and writes
+  only in the home and the person's mounts, so Files showed the folder read-only ("outside the home folder"), made no
+  thumbnails, and Settings → Wallpaper refused its pictures. The agent's script (`XFER_MOUNT_SH`, now in
+  `server/src/vm/xferguest.h`) mounts it instead at `/media/<person>/LordOS`, one mount per person with a home (virtiofs
+  lets the same tag be mounted more than once, one file system), with `nosuid,nodev`, where the guest's Files already
+  writes and lists it among the volumes; `fsops_allowed` is not widened. `/media/<person>` must be a real folder owned by
+  root, never a link (made `0750` with an ACL for the person, as udisks does, or `0755` without `setfacl`), and a
+  `LordOS` there that is a link or another disk is left alone, so a person in the guest can't point root's mount
+  elsewhere. Older guests move over by themselves at the agent's next connection: their `/mnt/LordOS` is unmounted
+  (lazily when busy) and removed, and a `~/LordOS` that linked there now links to the new place; a person's own folder
+  called `LordOS` is never touched. A guest with no person (root only) keeps root's `/mnt/LordOS`, and the drop
+  scripts look for the person's mount first, then that one. Other Linux guests get the same. Tests:
+  `build/xferguest-test` (new, in `make test`: the script itself run by `/bin/sh` in a made-up guest, 24 checks: new
+  and older guests, idempotent, links, a link, a folder not root's or another disk at the place, no person, no mount)
+  and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
+  writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
+
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
   sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep

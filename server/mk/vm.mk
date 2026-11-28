@@ -373,3 +373,9 @@ build/vmlistcache-test: tests/vmlistcache_test.c src/vm/vmlistcache.c src/vm/vml
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
 	    -o $@ tests/vmlistcache_test.c src/vm/vmlistcache.c src/pkg/crypto.c
 	./$@ || { rm -f $@; exit 1; }
+# the transfer folder's script for Linux guests (src/vm/xferguest.h; #292) run by /bin/sh in a made-up guest
+test: build/xferguest-test
+build/xferguest-test: tests/xferguest_test.c src/vm/xferguest.h src/vm/machine.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -o $@ tests/xferguest_test.c
+	./$@ || { rm -f $@; exit 1; }
