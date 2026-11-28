@@ -207,5 +207,22 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('reachUp: a free control', up(sidebar, null).reach === '' && !up(sidebar, null).final && up(sidebar, 'settings').final);
 }
 
+// a MenuButton's destructive item (sdk/controls.jsx MenuRow: finalOf(it.final, it.danger || it.destructive) → 'auto') in a
+// menu tied to the lent window (handsWin) is final; the same menu of a window that isn't lent is not
+{
+  const src = readFileSync(new URL('../../sdk/controls.jsx', import.meta.url), 'utf8');
+  yes('MenuRow: a destructive item is auto-final', /handsFinal=\{finalOf\(it\.final, it\.danger \|\| it\.destructive\)\}/.test(src));
+  const ctx = readFileSync(new URL('../../sdk/contextmenu.jsx', import.meta.url), 'utf8');
+  yes('ContextMenu: a destructive item is auto-final', /it\.danger \|\| it\.destructive \? 'auto'/.test(ctx));
+  const item = node('view', { accessibilityRole: 'menuitem', onClick: noop, handsFinal: 'auto' }, [text('Remove account')], [300, 300, 160, 24]);
+  const keep = node('view', { accessibilityRole: 'menuitem', onClick: noop }, [text('Rename')], [300, 324, 160, 24]);
+  const pop = node('view', { handsWin: 'settings' }, [item, keep], [300, 300, 160, 48]);
+  const layer = node('view', {}, [pop], [0, 0, 1280, 800]);
+  const lentMenu = serializeTree([{ node: layer, z: 50 }], { box, lent: 'settings' }).text;
+  yes('lent: a destructive menu item says {final}', /menuitem "Remove account" \[ref_\d+\][^\n]*\{final\}/.test(lentMenu) && !/Rename[^\n]*\{final\}/.test(lentMenu));
+  const plainMenu = serializeTree([{ node: layer, z: 50 }], { box }).text;
+  yes('not lent: the same item is not final', /Remove account/.test(plainMenu) && !/Remove account[^\n]*\{final\}/.test(plainMenu));
+}
+
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

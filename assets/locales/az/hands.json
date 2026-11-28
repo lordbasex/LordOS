@@ -61,7 +61,7 @@
   "turn.grant": "{client} bu pəncərəni hazırlasın",
   "turn.grantNote": "{client} sizin üçün “{title}” pəncərəsini doldurmaq istəyir. O, parolları heç vaxt görmür və son düyməni basmır: bunu siz edirsiniz.",
   "turn.grantFail": "Bu pəncərəni agentə vermək olmaz.",
-  "turn.marked": "İşarələnmiş düyməni basın.",
+  "turn.markedBy": "{client} işarələnmiş düyməni basmağınızı xahiş edir.",
   "turn.picture": "İşarələnmiş düymənin yeri",
   "grant.preparing": "{client} “{title}” hazırlayır",
   "grant.left": "{minutes} dəq qalıb",

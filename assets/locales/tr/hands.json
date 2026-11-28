@@ -61,7 +61,7 @@
   "turn.grant": "{client} bu pencereyi hazırlasın",
   "turn.grantNote": "{client}, sizin için “{title}” penceresini doldurmak istiyor. Parolaları asla görmez ve son düğmeye asla basmaz: onu siz yaparsınız.",
   "turn.grantFail": "Bu pencere bir ajana ödünç verilemez.",
-  "turn.marked": "İşaretli düğmeye basın.",
+  "turn.markedBy": "{client} işaretli düğmeye basmanızı istiyor.",
   "turn.picture": "İşaretli düğmenin yeri",
   "grant.preparing": "{client} “{title}” hazırlıyor",
   "grant.left": "{minutes} dk kaldı",

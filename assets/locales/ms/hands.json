@@ -59,7 +59,7 @@
   "turn.grant": "Biar {client} sediakan tetingkap ini",
   "turn.grantNote": "{client} meminta untuk mengisi “{title}” untuk anda. Ia tidak pernah melihat kata laluan dan tidak pernah menekan butang terakhir: anda yang lakukan.",
   "turn.grantFail": "Tetingkap ini tidak boleh dipinjamkan kepada ejen.",
-  "turn.marked": "Tekan butang yang ditanda.",
+  "turn.markedBy": "{client} meminta anda menekan butang yang ditanda.",
   "turn.picture": "Tempat butang yang ditanda",
   "grant.preparing": "{client} sedang menyediakan “{title}”",
   "grant.left": "tinggal {minutes} min",

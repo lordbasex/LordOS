@@ -41,10 +41,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     claude grant begun 3`, `… grant ended revoked 3`); the lendable surfaces are listed in one place
     (`sdk/handsdeny.js` `LENDABLE_SETTINGS`, `LENDABLE_APPS`), and Passwords, the Store, the installer, Remote Desktop,
     Imager and Settings → Sharing, Flatpak, Updates and Session are never lent.
+- **Hands: the marker only where the agent could click, and final steps refused outside a lent window too** (security
+  review of the lent window, 2026-11-28). A marker (`point_ref` or `point_coordinate`) now passes the same gate as a
+  click (never the system band, a prompt, a protected or password field, a `handsDeny` or unlent person-only place, a
+  covered ref, outside the allowlist) and must be on the turn's own window (`Refused (outside-window)`), so the
+  trusted-looking ring can't be drawn over a permission prompt or the lock screen; the card says "<client> asks you to
+  press the marked button", the agent's request, in all 35 languages. A destructive `MenuButton` or context-menu item
+  is final like a danger one. Emptying the Trash and deleting from it for good refuse an agent's input natively
+  (`fs.emptyTrash`, `fs.removeFromTrash`, `clean.emptyTrash`: Files and its skin, the Dock, the Cleaner); Backups' folder
+  pick (`FilePicker` `finalPick`), Pause/Resume, the VPN sign-in's Cancel, Cloud's account colour and Web apps' profile
+  colour are final. Tests: `build/hands-test` 532 (each marker refusal, the outside-window word, the Trash natives),
+  `hands_model_test` 85 (a destructive menu item final in a lent window), `hands_deny_test` 67, `hands_e2e` (a marker
+  over the banner refused).
 - **Hands: the Your turn card marks the button to press, numbers the steps and shows a picture** (2026-11-28, the
   maintainer's requests after trying the first version live). `handoff` takes `point_ref` or `point_coordinate`: lord-server
-  draws a pulsing amber ring on that control above every window, taking no clicks, and the card says **Press the marked
-  button** (es: *Tocá el botón marcado*); it works in any window (Files → right click → Move to Trash, the menu stays
+  draws a pulsing amber ring on that control above every window, taking no clicks, and the card says the agent asks
+  the person to press the marked button; it works in any window (Files → right click → Move to Trash, the menu stays
   open: the turn sends no event and steals no focus). The message is now up to 6 short lines shown as numbered steps
   (160 bytes each, each cleaned in C). `picture: true` adds a small picture of the window taken by lord-server itself
   through the agent's own screenshot path (the same black areas) with the ring drawn on it; nothing the agent sends is

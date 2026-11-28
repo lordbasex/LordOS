@@ -143,8 +143,9 @@ to that step, hands the turn to the person, and goes on by itself afterwards.
   with the same message. One turn at a time.
 - **What the person sees**: the banner becomes an amber card (`HandsTurn` in `sdk/hands.jsx`, still in the `agent` layer
   of the system band, `handsDeny`): **Your turn**, "Message from <client>, in its own words:", the agent's steps as plain
-  text in a box of their own, numbered when there are several (each cut at 140 characters), the picture if asked, "Press
-  the marked button" (es: *Tocá el botón marcado*) when a control is marked, "Until you continue, the agent can't click,
+  text in a box of their own, numbered when there are several (each cut at 140 characters), the picture if asked,
+  "<client> asks you to press the marked button" (es: *<cliente> te pide que toques el botón marcado*: the agent's
+  request, never LordOS's instruction) when a control is marked, "Until you continue, the agent can't click,
   type or see your screen. Never tell it a password.", the lend button if asked, and **Done, continue** (es: *Listo,
   seguí*) next to **Stop**. A chime plays once when the turn becomes theirs. Nothing in the message can look like
   LordOS's own text: it is always under the line that names whose words they are, in its own box, never a title or a
@@ -154,8 +155,12 @@ to that step, hands the turn to the person, and goes on by itself afterwards.
   the bottom or a corner of the display (`cardPlace`); the person drags it by its title anywhere on that display and it
   stays there for the session.
 - **The marker**: a pulsing amber ring drawn by the shell in the `agent` layer, above every window and the theme's
-  layers, on the control's box (`point_ref`, resolved as the agent's reader sees it: its allowlist, its lent window) or
-  around a point; it takes no clicks (`pointerEvents: none`), so the person presses the control through it. It works in
+  layers, on the control's box (`point_ref`) or around a point; it takes no clicks. Because it looks like LordOS's own,
+  it goes only where the agent could click (security review of v2, 2026-11-28; `hands.c` `turn_marker`): the ref or
+  point passes the same gate as a click (never the system band, an authentication prompt, a protected or password
+  field, a `handsDeny` place, a person-only surface that isn't lent, a covered ref, outside the desktop or the
+  allowlist), and the node must belong to the turn's own window (its frame, or a menu, sheet or pop-up tied to it: the
+  shell's `owner`), else `Refused (outside-window)`. A final control may be marked; that is what it is for. It (`pointerEvents: none`), so the person presses the control through it. It works in
   any window: an agent can open Files' context menu, hover *Move to Trash* and hand off with it marked; beginning the
   turn sends no input and moves no focus, so the open menu stays open.
 - **The picture** (`picture`): lord-server's own capture of the step's window through the agent's screenshot path
@@ -224,6 +229,12 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   `set_value` and a key while it has the focus are refused (`Refused (final-action)`, `HANDS_NF_FINAL` checked natively on
   the ref's node and the node hit, `main.c` `hands_node_flags`); hovering and scrolling over it are not, and the agent
   points at it with `handoff(point_ref)`. The reader shows `{final}` on it.
+- **Final steps outside a lent window too**: emptying the Trash and deleting from it for good refuse an agent's input
+  natively (`fs.emptyTrash`, `fs.removeFromTrash`, `clean.emptyTrash` on `hands_native_guard`'s list: Files' Trash and
+  its skin's button, the Dock's Trash menu, the Cleaner), and Files ignores an agent's Delete in the Trash and Empty
+  Trash; a `FilePicker` with `finalPick` (Backups' destination and exclusions, which save at once) has a final Choose
+  and never picks on an agent's double click or Enter. Also final: Backups' Pause/Resume, the VPN sign-in's Cancel (it
+  disconnects), Cloud's account colour and Web apps' profile colour.
 - **Keys in a lent window**: typing, Tab, arrows, Backspace, Delete, Escape and select all, copy, cut, paste, undo and
   redo; never Enter (it submits a form) nor another shortcut (`Refused (grant-key)`, `hands_lent_chord_ok`); a line break
   in typed text is refused the same way; a dialog of the lent window that owns the keyboard takes only Escape and Tab

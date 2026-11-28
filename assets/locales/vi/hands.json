@@ -59,7 +59,7 @@
   "turn.grant": "Để {client} chuẩn bị cửa sổ này",
   "turn.grantNote": "{client} xin điền “{title}” giúp bạn. Nó không bao giờ thấy mật khẩu và không bao giờ bấm nút cuối cùng: việc đó là của bạn.",
   "turn.grantFail": "Không thể cho tác nhân mượn cửa sổ này.",
-  "turn.marked": "Bấm nút được đánh dấu.",
+  "turn.markedBy": "{client} nhờ bạn bấm nút được đánh dấu.",
   "turn.picture": "Vị trí nút được đánh dấu",
   "grant.preparing": "{client} đang chuẩn bị “{title}”",
   "grant.left": "còn {minutes} phút",

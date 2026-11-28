@@ -997,7 +997,7 @@ function ColorRow({ a, accounts }) {
     set({ cloudColors: next });
   };
   const swatch = (c, on, label) => (
-    <View key={c || 'auto'} aria-label={label} onClick={() => pick(c)} style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
+    <View key={c || 'auto'} aria-label={label} onClick={() => pick(c)} handsFinal style={{ width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center',
       backgroundColor: c || 'transparent', border: c ? 'none' : `1.5px dashed ${t.textDim}` }}>
       {on ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c ? '#fff' : t.text }} /> : null}
     </View>

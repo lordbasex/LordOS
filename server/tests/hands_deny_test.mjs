@@ -62,5 +62,18 @@ yes('Tab skips person-only controls for an agent', has('sdk/focus.js', /agentKey
 yes('a person-only control swallows an agent\'s key', has('sdk/focus.js', /if \(agentKey\(\) && deniedUp\(n\)\) return true;/));
 yes('a person-only app is never opened by an agent', has('sdk/hands.jsx', /if \(appDenied\(app\.id\)\) return \{ error: 'hidden-from-agent' \}/));
 yes('a person-only app in front takes no agent key', has('sdk/hands.jsx', /frontDenied = !!\(f && appDenied\(appOfId\(f\)\) && !lentFront\)/));
+// final steps outside a lent window (security review of handoff v2): Backups' pick saves at once, the Trash for good
+{
+  const rd = (f) => readFileSync(`${root}${f}`, 'utf8');
+  yes('Backups: its folder pick is final (finalPick)', /<FilePicker mode="folder" cloud=\{false\} finalPick /.test(rd('apps/backup/index.jsx')));
+  yes('FilePicker: an agent never picks with finalPick, its Choose is final', /finalPick && [^\n]*lord\.hands\.injecting\(\)\) return;/.test(rd('sdk/filepicker.jsx')) &&
+    /<Button primary final=\{finalPick \|\| undefined\}/.test(rd('sdk/filepicker.jsx')));
+  const files = rd('apps/files/index.jsx');
+  yes('Files: Delete in the Trash and Empty Trash never on an agent\'s input', (files.match(/lord\.hands\?\.injecting\?\.\(\)\) return;/g) || []).length >= 2);
+  yes('Backups: Pause/Resume final', /<Button final label=\{st\.userPause/.test(rd('apps/backup/index.jsx')));
+  yes('Network: VPN sign-in Cancel final', /<Button final label=\{tr\('network\.cancel'\)\} onClick=\{onCancel\}/.test(rd('apps/settings/Network.jsx')));
+  yes('Cloud and Web apps: the colour pickers final', /onClick=\{\(\) => pick\(c\)\} handsFinal/.test(rd('apps/settings/Cloud.jsx')) && /onClick=\{\(\) => onPick\(id\)\} handsFinal/.test(rd('apps/settings/WebApps.jsx')));
+}
+
 console.log(`hands-deny-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

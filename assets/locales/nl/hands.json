@@ -61,7 +61,7 @@
   "turn.grant": "{client} dit venster laten voorbereiden",
   "turn.grantNote": "{client} vraagt om „{title}” voor je in te vullen. Het ziet nooit wachtwoorden en drukt nooit op de laatste knop: dat doe jij.",
   "turn.grantFail": "Dit venster kan niet aan een agent worden uitgeleend.",
-  "turn.marked": "Druk op de gemarkeerde knop.",
+  "turn.markedBy": "{client} vraagt je op de gemarkeerde knop te drukken.",
   "turn.picture": "Waar de gemarkeerde knop is",
   "grant.preparing": "{client} bereidt „{title}” voor",
   "grant.left": "nog {minutes} min",

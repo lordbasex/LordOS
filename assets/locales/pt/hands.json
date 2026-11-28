@@ -61,7 +61,7 @@
   "turn.grant": "Deixar {client} preparar esta janela",
   "turn.grantNote": "{client} pede para preencher “{title}” por você. Ele nunca vê senhas nem aperta o botão final: isso é com você.",
   "turn.grantFail": "Esta janela não pode ser emprestada a um agente.",
-  "turn.marked": "Toque no botão marcado.",
+  "turn.markedBy": "{client} pede que você toque no botão marcado.",
   "turn.picture": "Onde está o botão marcado",
   "grant.preparing": "{client} está preparando “{title}”",
   "grant.left": "faltam {minutes} min",

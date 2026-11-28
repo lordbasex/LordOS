@@ -69,7 +69,7 @@
   "turn.grant": "اسمح لـ {client} بتجهيز هذه النافذة",
   "turn.grantNote": "يطلب {client} ملء «{title}» نيابةً عنك. لا يرى كلمات المرور أبدًا ولا يضغط الزر الأخير: أنت من يفعل ذلك.",
   "turn.grantFail": "لا يمكن إعارة هذه النافذة لوكيل.",
-  "turn.marked": "اضغط الزر المحدد.",
+  "turn.markedBy": "يطلب منك {client} الضغط على الزر المحدد.",
   "turn.picture": "مكان الزر المحدد",
   "grant.preparing": "يجهّز {client} «{title}»",
   "grant.left": "تبقّى {minutes} دقيقة",

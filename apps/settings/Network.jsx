@@ -588,7 +588,8 @@ function SsoWait({ sso, onCancel }) {
           {tr('network.vpn.ssoTimeLeft', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}</Text>
       </Section>
       <Actions>
-        <Button label={tr('network.cancel')} onClick={onCancel} />
+        {/* Cancel also disconnects the VPN: final (Hands) */}
+        <Button final label={tr('network.cancel')} onClick={onCancel} />
         <Button primary={!sso.opened} final={false} label={tr('network.vpn.ssoOpen')} onClick={() => { if (openUrl(sso.url)) sso.opened = true; else sso.noBrowser = true; setNow((x) => x + 1); }} />
       </Actions>
       {sso.noBrowser && !sso.opened && <Note tone="warn">{tr('network.vpn.ssoNoBrowser')}</Note>}

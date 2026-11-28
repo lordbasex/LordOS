@@ -53,7 +53,7 @@ function ColorDots({ value, onPick }) {
   const { t: tr } = useLocale();
   const t = useTheme();
   const dot = (id, hex) => (
-    <View key={id} onClick={() => onPick(id)} title={id === 'none' ? tr('webapps.settings.noColor') : tr(`files.tag.${id}`)}
+    <View key={id} onClick={() => onPick(id)} handsFinal title={id === 'none' ? tr('webapps.settings.noColor') : tr(`files.tag.${id}`)}
       style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', border: `2px solid ${value === id ? (hex || t.textDim) : 'transparent'}` }}>
       <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: hex || 'transparent', border: hex ? '0 solid transparent' : `1.5px solid ${t.textDim}` }} />
     </View>

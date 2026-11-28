@@ -61,7 +61,7 @@
   "turn.grant": "Hadd készítse elő {client} ezt az ablakot",
   "turn.grantNote": "{client} szeretné kitölteni helyetted ezt: „{title}”. Jelszavakat soha nem lát, és soha nem nyomja meg az utolsó gombot: azt te teszed.",
   "turn.grantFail": "Ez az ablak nem adható át ügynöknek.",
-  "turn.marked": "Nyomd meg a megjelölt gombot.",
+  "turn.markedBy": "{client} arra kér, hogy nyomd meg a megjelölt gombot.",
   "turn.picture": "Hol van a megjelölt gomb",
   "grant.preparing": "{client} előkészíti ezt: „{title}”",
   "grant.left": "{minutes} perc van hátra",

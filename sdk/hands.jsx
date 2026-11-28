@@ -368,6 +368,16 @@ const OPS = {
     for (const n of windowSurfaces(id)) walk(n, 0);
     return { window: id, gone: false, title: String(windowTitle(w) || '').slice(0, 256), personOnly, dialog, prompt };
   },
+  // the window a node belongs to (a marker must be on the turn's own window: hands.c turn_marker): its frame's (lordWin),
+  // or the window a menu, sheet or pop-up is tied to (handsWin)
+  owner(a) {
+    for (let n = a.node ? instanceOf(a.node) : null, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
+      const w = own(n.props, 'lordWin') || own(n.props, 'handsWin');
+      if (typeof w === 'string' && w) return { window: w };
+      if (n.isContainer) break;
+    }
+    return { window: '' };
+  },
   // A lent window (docs/HANDS.md "Preparing a window"): whether this window can be lent now (it shows a person-only surface
   // the person may lend: handsDeny 'person'; never a protected window or an app that is never lent), what those surfaces
   // are (key: when it changes, another page shows, and the grant ends), and its roots (frame, sheets, menus, pop-ups).
@@ -676,7 +686,8 @@ function HandsTurn({ turn, grant, client }) {
         steps.length > 1 ? `${i + 1}. ${l}` : l))),
     pic && ph ? h(Image, { pixels: pic, accessibilityLabel: t('hands.turn.picture'),
       style: { width: pw, height: ph, borderRadius: 6, alignSelf: 'center', border: '1px solid rgba(255,255,255,0.2)' } }) : null,
-    mark ? h(Text, { style: { fontSize: 13, fontWeight: 700, color: AMBER, textAlign: 'start' } }, t('hands.turn.marked')) : null,
+    // the agent's request, said as its own (the ring is drawn by LordOS, the ask is the agent's)
+    mark ? h(Text, { style: { fontSize: 13, fontWeight: 700, color: AMBER, textAlign: 'start' } }, t('hands.turn.markedBy', { client: cut(client, 40) })) : null,
     h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'start', lineHeight: 1.35 } }, t('hands.turn.paused')),
     turn.lend ? h(View, { style: { gap: 4, marginTop: 2 } },
       h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.75)', textAlign: 'start', lineHeight: 1.35 } },

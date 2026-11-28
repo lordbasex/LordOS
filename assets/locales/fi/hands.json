@@ -61,7 +61,7 @@
   "turn.grant": "Anna {client} valmistella tämä ikkuna",
   "turn.grantNote": "{client} pyytää saada täyttää ikkunan ”{title}” puolestasi. Se ei koskaan näe salasanoja eikä paina viimeistä painiketta: sen teet sinä.",
   "turn.grantFail": "Tätä ikkunaa ei voi lainata agentille.",
-  "turn.marked": "Paina merkittyä painiketta.",
+  "turn.markedBy": "{client} pyytää sinua painamaan merkittyä painiketta.",
   "turn.picture": "Missä merkitty painike on",
   "grant.preparing": "{client} valmistelee ikkunaa ”{title}”",
   "grant.left": "{minutes} min jäljellä",

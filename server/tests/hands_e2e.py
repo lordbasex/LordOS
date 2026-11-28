@@ -824,6 +824,9 @@ def mark_menu():
         check(mt is not None, 'its context menu, Move to Trash')
         if not mt:
             return
+        # the ring only where the agent could click, on the turn's window: never over the banner (the system band)
+        r = a.text('handoff', message='Press the marked button', point_coordinate=[640, 20], detect='none', timeout=10)
+        check(r.startswith('ERROR') and 'Refused' in r, f'a marker over the system band (the banner) refused ({r[:70]})')
         a.text('computer', action='hover', ref=mt.group(1))
         x, y, bw, bh = (int(mt.group(i)) for i in range(2, 6))
         a.send('handoff', message='Press the marked Move to Trash', point_ref=mt.group(1), detect='none', timeout=60)

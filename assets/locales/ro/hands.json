@@ -63,7 +63,7 @@
   "turn.grant": "Lasă {client} să pregătească această fereastră",
   "turn.grantNote": "{client} cere să completeze „{title}” pentru tine. Nu vede niciodată parole și nu apasă niciodată butonul final: asta faci tu.",
   "turn.grantFail": "Această fereastră nu poate fi împrumutată unui agent.",
-  "turn.marked": "Apasă butonul marcat.",
+  "turn.markedBy": "{client} îți cere să apeși butonul marcat.",
   "turn.picture": "Unde este butonul marcat",
   "grant.preparing": "{client} pregătește „{title}”",
   "grant.left": "au rămas {minutes} min",

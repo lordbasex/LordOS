@@ -132,7 +132,7 @@ const cl = cardRoot && cardRoot.style ? cardRoot.style.left : -1, ct = cardRoot 
 check('the card on the marked control\'s display', cl >= D2.x && cl < D2.x + D2.w, String(cl));
 check('the card never over the marker', !(cl < 2990 + 28 && cl + 520 > 2900 - 28 && ct < 68 + 28 && ct + 200 > 40 - 28), `${cl},${ct}`);
 check('steps numbered, as the agent\'s words', tx2.includes('1. Open Backups') && tx2.includes('2. Pick yesterday') && tx2.includes('3. Press the marked Restore'), JSON.stringify(tx2));
-check('"Press the marked button"', tx2.includes('hands.turn.marked'));
+check('the marked button asked for as the agent\'s own request', tx2.includes('hands.turn.markedBy') && !tx2.includes('hands.turn.marked'));
 const all = [];
 const walkAll = (n, d) => { if (!n || d > 400) return; all.push(n); for (let c = n.first; c; c = c.next) walkAll(c, d + 1); };
 for (const r of rt.hostRoots()) walkAll(r.node, 0);
