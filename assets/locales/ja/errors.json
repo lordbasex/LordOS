@@ -969,5 +969,17 @@
   "theme.notAllowed": "{call} はコミュニティテーマでは使用できません",
   "theme.noHost": "デスクトップスタイルの LordOS 部分がありません",
   "hands.refused": "これはあなただけが行えます。AI エージェントの入力では行えません",
-  "install.diskTooManyParts": "このディスクはパーティションが多すぎるため、インストーラーで一覧表示できません"
+  "install.diskTooManyParts": "このディスクはパーティションが多すぎるため、インストーラーで一覧表示できません",
+  "cloud.parentDown": "この暗号化フォルダが属するアカウントを待っています。",
+  "cloud.cryptNotEmpty": "このフォルダには通常のファイルがあります。空のフォルダか新しいフォルダを選んでください。",
+  "cloud.cryptExisting": "このフォルダはすでに暗号化フォルダです。そのフォルダ自身のパスフレーズが必要です。",
+  "cloud.cryptWeak": "パスフレーズが短すぎます。",
+  "cloud.cryptCantLook": "アカウント内のフォルダを読み取れませんでした。アカウントが接続されたらもう一度試してください。",
+  "cloud.cryptCantMake": "アカウント内にフォルダを作成できませんでした。",
+  "cloud.kitFirst": "先に復元キットを保存してください。",
+  "cloud.kitFailed": "復元キットを保存できませんでした。",
+  "cloud.kitProtected": "そのフォルダには復元キットを保存できません。",
+  "cloud.kitInCloud": "復元キットはクラウドのフォルダ以外に保存してください。",
+  "cloud.draftGone": "時間がかかりすぎました。最初からやり直してください。",
+  "cloud.linkEncrypted": "暗号化フォルダからはリンクを作成できません。開いた人には判読できないデータしか届きません。"
 }

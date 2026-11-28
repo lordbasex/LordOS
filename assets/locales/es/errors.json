@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} no está disponible para los temas de la comunidad",
   "theme.noHost": "Falta la parte de LordOS del estilo de escritorio",
   "hands.refused": "Solo vos podés hacer esto: nunca la entrada de un agente de IA",
-  "install.diskTooManyParts": "Este disco tiene demasiadas particiones para que el instalador pueda listarlas"
+  "install.diskTooManyParts": "Este disco tiene demasiadas particiones para que el instalador pueda listarlas",
+  "cloud.parentDown": "Esperando la cuenta en la que está esta carpeta cifrada.",
+  "cloud.cryptNotEmpty": "Esta carpeta tiene archivos comunes. Elegí una carpeta vacía o una nueva.",
+  "cloud.cryptExisting": "Esta carpeta ya es una carpeta cifrada: necesita su propia frase de contraseña.",
+  "cloud.cryptWeak": "La frase de contraseña es demasiado corta.",
+  "cloud.cryptCantLook": "No se pudo leer la carpeta en la cuenta. Probá de nuevo cuando la cuenta esté conectada.",
+  "cloud.cryptCantMake": "No se pudo crear la carpeta en la cuenta.",
+  "cloud.kitFirst": "Primero guardá el kit de recuperación.",
+  "cloud.kitFailed": "No se pudo guardar el kit de recuperación.",
+  "cloud.kitProtected": "El kit de recuperación no se puede guardar en esa carpeta.",
+  "cloud.kitInCloud": "Guardá el kit de recuperación fuera de tus carpetas en la nube.",
+  "cloud.draftGone": "Esto tardó demasiado. Empezá de nuevo.",
+  "cloud.linkEncrypted": "No se pueden crear enlaces desde una carpeta cifrada: quien abriera uno recibiría datos ilegibles."
 }

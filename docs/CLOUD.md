@@ -139,6 +139,7 @@ JavaScript has no way to reach the socket. `lord-server` (`server/src/cloud/`) i
 | `pause(id)`, `resume(id)`, `bwlimit(up, down)` | `core/bwlimit`, VFS flags | numbers in range |
 | `keep(id, path)`, `free(id, path)` | section 7 | path inside the account's mount |
 | `restart()` | systemctl restart of the unit | none |
+| `cryptDraft(id, folder, opts)`, `exportKit(target, path, labels)`, `addCrypt(name, { confirmed })`, `cryptDrop()` | `config/create` (crypt), through the parent's mount for the folder | section 20: the folder inside the account, the names options, a passphrase's length; the kit's path with `lord.fs`'s write rules, never a cloud folder |
 
 Files themselves are read and written through the mount, with `lord.fs` and its usual rules (`fsops_allowed`), not through rc.
 `core/command`, `config/dump`, `config/show`, `operations/*` outside the list, `rc/*` and `options/set` are never called; a test
@@ -194,7 +195,7 @@ first design, kept for the groups:
   Koofr, Storj, and Seafile.
 - **Object storage**: S3 and every S3-compatible service rclone lists (access key, secret, region, endpoint), Backblaze B2, Azure
   Blob, Google Cloud Storage, Swift.
-- **Encrypted folder** (rclone `crypt`) on top of any account: section 10.
+- **Encrypted folder** (rclone `crypt`) on top of any account: section 20 (Backups' own use of `crypt` is section 10).
 
 Providers rclone supports that need a command line or a local browser on another machine, or that rclone marks experimental, are
 not offered.
@@ -1238,3 +1239,47 @@ answer on GitHub and in Settings is the same.
   Google's change to the Photos Library API in 2025, an app such as rclone sees only the photos and albums it uploaded
   itself, so the person's existing library doesn't show. Not marked verified. Google Takeout or the provider's own site
   are the way to a whole library.
+
+## 20. Encrypted folders (in development for 0.8.9.6.3, #265)
+
+The design, approved by the maintainer on 2026-11-28 with every recommended answer, is
+[docs/design/CLOUD-ENCRYPTION.md](design/CLOUD-ENCRYPTION.md); this section is what phase 1 built.
+
+- **Where.** Settings → Cloud → an account → **New Encrypted Folder…** (the box "Encrypted Folder" on the account's page),
+  Add Account's **Encrypted folder** tile (with an account to choose), and Files' sidebar menu on an account, which only
+  opens that Settings sheet (`args: { section: 'cloud', page: id, sheet: 'encrypt' }`). The sheet is `EncryptSheet` in
+  `apps/settings/Cloud.jsx`, inside CloudSheets' handsDeny box.
+- **Three calls.** `cloud.cryptDraft(parentId, folder, { names, encoding?, passphrase?, salt? })` looks at the folder through
+  the parent's mount (`crypt_probe`: missing or empty → new; every file read starting with `RCLONE\0\0` → an encrypted folder
+  already, `cloud.cryptExisting` until its passphrase is given; anything else → `cloud.cryptNotEmpty`) and makes the key
+  (32 random bytes as Crockford base32 in groups of 4) and a salt (16 bytes) unless a passphrase was given (12 characters
+  at least for a new folder, `cloud.cryptWeak`). `cloud.exportKit('draft' | id, path, labels)` writes the recovery kit;
+  `cloud.addCrypt(name, { confirmed })` makes the folder in the account and the account, only after the kit
+  (`cloud.kitFirst`; with the person's own passphrase "I have it written down" is enough). One draft at a time, 30 minutes
+  (`cloud.draftGone`), wiped when used, dropped (`cryptDrop`) or replaced. `cloud.add` of kind `crypt` is refused
+  (`cloud.badKind`), so no new key can go over an existing folder's; an encrypted folder has no Sign In Again.
+- **The kit** is plain text, 0600, written by `lord-server` (`cloud_kit_text` in `cloud_pure.c`, `job_kit` in `cloud.c`) at a
+  path the person chose in the file dialog, with `lord.fs`'s write rules and never under `~/Cloud` or on a network mount
+  (`cloud.kitInCloud`). At creation it has the key and salt and rclone's `config create … --obscure` command; for an
+  existing folder (Save Recovery Kit… on its page) the rclone.conf section with the obscured values from its keyring item
+  and "rclone reveal". Its texts come from the catalogs (`kitLabels`); values that would break a line are left out.
+- **What changed for every account.** `show_mapping`, `no_data_encryption`, `pass_bad_blocks` and `strict_names` are refused
+  (`cloud_option_refused`). An encrypted folder never offers links (`linksSupported` false, `cloud.linkEncrypted`) or a
+  website; `token_check` skips it. `bring_up_all` brings the accounts up before their encrypted folders (`cloud.parentDown`
+  while the account isn't in rclone); turning an account off turns its encrypted folders off (`offReason: 'parentOff'`)
+  and on again with it; removing it answers `{ error: 'hasEncrypted', names }` until `withEncrypted`, then removes both
+  (nothing in the cloud is deleted). The state of an encrypted folder has `parent`, `cryptFolder`, `cryptNames` and
+  `cryptEncoding`, never its key.
+- **Two fixes found by its tests.** A wireless mouse's or keyboard's battery (`/sys/class/power_supply/*/scope` "Device")
+  made Cloud and Backups believe the computer ran on battery, so a desktop with a Logitech mouse paused every account
+  (`on_battery` in `cloud.c` and `backup.c`). And an upload into a folder made here was held for ever when the provider
+  answered `operations/stat` with "directory not found" (crypt does; WebDAV answered "no object"): that is now "nothing
+  there", not "can't tell" (`conflict_check`).
+- **Tests.** `cloud_test` `t_crypt` (key text, name lengths against the measured table, passphrase rule, probe rules, the
+  kit's text), `cloud_model_test.mjs` (the model's encrypted-folder helpers), and `tests/cloud_crypt_integration.sh` (in
+  `make test` when lordos-rclone and fuse3 are there): 50 checks against `rclone serve webdav`, among them that the server
+  only ever has encrypted names and contents, that no key is in rclone.conf, any file of `~/.config/lordos/cloud`, rclone's
+  command line or environment, and that a plain rclone opens the folder with nothing but the kit (both forms).
+- **Not in phase 1** (design 8): importing a kit file (phase 2; the passphrase and salt from a kit can be typed), the
+  wrong-key check, Files' name-length check before a copy (`cryptNameFits` is in the model), the "made without a salt"
+  line for folders made before, and the Raspberry Pi 5 throughput (to measure).

@@ -969,5 +969,17 @@
   "theme.notAllowed": "{call}은(는) 커뮤니티 테마에서 사용할 수 없습니다",
   "theme.noHost": "데스크톱 스타일의 LordOS 부분이 없습니다",
   "hands.refused": "이 작업은 본인만 할 수 있습니다. AI 에이전트의 입력으로는 할 수 없습니다",
-  "install.diskTooManyParts": "이 디스크는 파티션이 너무 많아 설치 프로그램이 표시할 수 없습니다"
+  "install.diskTooManyParts": "이 디스크는 파티션이 너무 많아 설치 프로그램이 표시할 수 없습니다",
+  "cloud.parentDown": "이 암호화된 폴더가 있는 계정을 기다리는 중입니다.",
+  "cloud.cryptNotEmpty": "이 폴더에는 일반 파일이 있습니다. 빈 폴더나 새 폴더를 선택하십시오.",
+  "cloud.cryptExisting": "이 폴더는 이미 암호화된 폴더입니다. 그 폴더의 암호 문구가 필요합니다.",
+  "cloud.cryptWeak": "암호 문구가 너무 짧습니다.",
+  "cloud.cryptCantLook": "계정에서 폴더를 읽을 수 없습니다. 계정이 연결되면 다시 시도하십시오.",
+  "cloud.cryptCantMake": "계정에 폴더를 만들 수 없습니다.",
+  "cloud.kitFirst": "먼저 복구 키트를 저장하십시오.",
+  "cloud.kitFailed": "복구 키트를 저장할 수 없습니다.",
+  "cloud.kitProtected": "그 폴더에는 복구 키트를 저장할 수 없습니다.",
+  "cloud.kitInCloud": "복구 키트는 클라우드 폴더 밖에 저장하십시오.",
+  "cloud.draftGone": "시간이 너무 오래 걸렸습니다. 다시 시작하십시오.",
+  "cloud.linkEncrypted": "암호화된 폴더에서는 링크를 만들 수 없습니다. 링크를 연 사람은 알아볼 수 없는 데이터만 받게 됩니다."
 }

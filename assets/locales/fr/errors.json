@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} n'est pas disponible pour les thèmes de la communauté",
   "theme.noHost": "La partie LordOS du style de bureau est manquante",
   "hands.refused": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA",
-  "install.diskTooManyParts": "Ce disque a trop de partitions pour que l’installateur puisse les lister"
+  "install.diskTooManyParts": "Ce disque a trop de partitions pour que l’installateur puisse les lister",
+  "cloud.parentDown": "En attente du compte qui contient ce dossier chiffré.",
+  "cloud.cryptNotEmpty": "Ce dossier contient des fichiers ordinaires. Choisissez un dossier vide ou un nouveau dossier.",
+  "cloud.cryptExisting": "Ce dossier est déjà un dossier chiffré : il faut sa propre phrase secrète.",
+  "cloud.cryptWeak": "La phrase secrète est trop courte.",
+  "cloud.cryptCantLook": "Impossible de lire le dossier dans le compte. Réessayez quand le compte sera connecté.",
+  "cloud.cryptCantMake": "Impossible de créer le dossier dans le compte.",
+  "cloud.kitFirst": "Enregistrez d’abord le kit de récupération.",
+  "cloud.kitFailed": "Impossible d’enregistrer le kit de récupération.",
+  "cloud.kitProtected": "Le kit de récupération ne peut pas être enregistré dans ce dossier.",
+  "cloud.kitInCloud": "Enregistrez le kit de récupération hors de vos dossiers en ligne.",
+  "cloud.draftGone": "Cela a pris trop de temps. Recommencez.",
+  "cloud.linkEncrypted": "Impossible de créer des liens depuis un dossier chiffré : qui en ouvrirait un recevrait des données illisibles."
 }

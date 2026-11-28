@@ -268,6 +268,8 @@ int  cloud_off_due(int waiting, int busy);
  * (starting): rclone asks for a new code after each restart (rclone issues 9966 and 9658), so it waits, off, for the
  * person instead of asking at every start. */
 #define CLOUD_OFF_SIGNIN "signinAtStart"
+/* an encrypted folder turned off with the account it is in (it comes back on with it) */
+#define CLOUD_OFF_PARENT "parentOff"
 const char *cloud_auto_off(const char *type, const char *err, int starting);
 /* a reason read back from accounts.json: one of ours, else "" */
 const char *cloud_off_reason(const char *saved);
@@ -289,5 +291,50 @@ int  cloud_bring_up_ok(int own_pause, int any_pause, int failed);
 int  cloud_cancel_due(int held, int uploading, long long last_ms, long long now_ms);
 /* the mount's change polling, as vfs/poll-interval's body: off for a paused account. 0, -1 doesn't fit */
 int  cloud_poll_body(const char *id, int off, char *out, size_t n);
+
+/* ---- Encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265) ----
+ * An encrypted folder is an account of kind "crypt" whose remote is "<parent id>:<folder>" (rclone's crypt backend over
+ * one of this person's accounts). LordOS makes its key, refuses the options that would weaken it (cloud_option_refused)
+ * and writes the recovery kit; rclone does the encryption, in the format plain rclone reads anywhere. */
+#define CLOUD_CRYPT_MAGIC "RCLONE\0\0"          /* the first 8 bytes of every file rclone crypt wrote */
+#define CLOUD_CRYPT_PASS_MIN 12                    /* characters of a person's own passphrase */
+#define CLOUD_CRYPT_PASS_MAX 256                   /* bytes */
+#define CLOUD_KIT_MAX 16384                        /* bytes of a recovery kit */
+/* bytes in Crockford base32 (0-9, A-Z without I L O U), in groups of 4 joined by '-': 32 bytes give 52 characters in 13
+ * groups. 0, or -1 when out (n bytes) doesn't fit */
+int  cloud_crypt_key_text(const unsigned char *bytes, size_t nb, char *out, size_t n);
+/* rclone crypt's name options: names standard | obfuscate | off; encoding base32 | base64 | base32768 */
+int  cloud_crypt_names_ok(const char *names);
+int  cloud_crypt_encoding_ok(const char *enc);
+/* the encoding LordOS suggests for a provider (rclone's backend type): base64 where names are case-sensitive (object
+ * storage, WebDAV, SFTP, FTP), base32768 where the limit counts UTF-16 characters (OneDrive, Box), else base32 */
+const char *cloud_crypt_encoding_for(const char *type);
+/* an encrypted name's length in bytes for a plain name of n bytes (PKCS#7 to 16-byte blocks, then the encoding; base32768
+ * counts 3 UTF-8 bytes per character), and the longest plain name that fits in limit bytes */
+size_t cloud_crypt_name_len(const char *enc, size_t n);
+size_t cloud_crypt_name_max(const char *enc, size_t limit);
+/* a person's own passphrase: CLOUD_CRYPT_PASS_MIN characters or more, at most CLOUD_CRYPT_PASS_MAX bytes, valid UTF-8,
+ * no control characters */
+int  cloud_crypt_pass_ok(const char *p);
+/* the first bytes of a file are rclone crypt's header */
+int  cloud_crypt_magic_ok(const unsigned char *b, size_t n);
+/* what a folder chosen for an encrypted folder holds, from a look at it: entries (0: empty or missing), regular files
+ * read, of them with rclone's header → CLOUD_CRYPT_NEW (nothing in it), CLOUD_CRYPT_EXISTING (every file read is rclone
+ * crypt's, at least one), CLOUD_CRYPT_PLAIN (anything else: ordinary files, or folders with no file to tell) */
+enum { CLOUD_CRYPT_NEW = 0, CLOUD_CRYPT_EXISTING = 1, CLOUD_CRYPT_PLAIN = 2 };
+int  cloud_crypt_classify(int entries, int files, int magic);
+/* "<id>:<folder>" → the id (an account id: "c" and 8 hex digits) and the folder (cloud_rel_ok, not empty). 0 ok */
+int  cloud_crypt_remote(const char *remote, char *id, size_t idn, char *folder, size_t fn);
+/* The recovery kit's text (docs/design/CLOUD-ENCRYPTION.md 4.4). labels: the person's language, JSON object of short
+ * texts (title, made, warning, stored, names, password, salt, plain, conf, reveal, keep; each at most 600 bytes, no control
+ * characters, else the English one); values from lord-server. pass/salt: the plain forms (only when LordOS has them),
+ * opass/osalt: rclone's obscured ones (an existing folder's keyring item), either may be NULL. Returns malloc'd text, or
+ * NULL. Only remote, filename_encryption, directory_name_encryption, filename_encoding and the passwords are ever
+ * written: never a refused option, never the parent account's secrets. */
+typedef struct {
+    const char *name, *parent, *folder, *provider, *names, *encoding, *made_on, *date;
+    const char *pass, *salt, *opass, *osalt;
+} CloudKit;
+char *cloud_kit_text(const CloudKit *k, const char *labels_json);
 
 #endif

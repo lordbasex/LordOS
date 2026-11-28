@@ -1147,7 +1147,9 @@ export default function Files() {
         <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
           onContext={(ev, it) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [
             { label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(it.path)) },
-            { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) }] }); }} />
+            { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
+            // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
+            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
         <SideTitle t={t}>{tr('files.locations')}</SideTitle>
         {side('home') && <DropSideItem dnd={dnd} t={t} label={tr('files.place.home')} icon={<PlaceGlyph ch="⌂" t={t} />} selected={sideSel(homeLoc())} onClick={() => navigate(homeLoc())}
           drop={{ dropPath: fs.home() }} />}

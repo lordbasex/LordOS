@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} ei ole yhteisön teemojen käytettävissä",
   "theme.noHost": "Työpöytätyylin LordOS-osa puuttuu",
   "hands.refused": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan",
-  "install.diskTooManyParts": "Levyllä on liian monta osiota, jotta asennusohjelma voisi luetella ne"
+  "install.diskTooManyParts": "Levyllä on liian monta osiota, jotta asennusohjelma voisi luetella ne",
+  "cloud.parentDown": "Odotetaan tiliä, jossa tämä salattu kansio on.",
+  "cloud.cryptNotEmpty": "Tässä kansiossa on tavallisia tiedostoja. Valitse tyhjä tai uusi kansio.",
+  "cloud.cryptExisting": "Tämä kansio on jo salattu kansio: se tarvitsee oman salalauseensa.",
+  "cloud.cryptWeak": "Salalause on liian lyhyt.",
+  "cloud.cryptCantLook": "Kansiota ei voitu lukea tililtä. Yritä uudelleen, kun tili on yhdistetty.",
+  "cloud.cryptCantMake": "Kansiota ei voitu luoda tilille.",
+  "cloud.kitFirst": "Tallenna ensin palautuspaketti.",
+  "cloud.kitFailed": "Palautuspakettia ei voitu tallentaa.",
+  "cloud.kitProtected": "Palautuspakettia ei voi tallentaa tähän kansioon.",
+  "cloud.kitInCloud": "Tallenna palautuspaketti pilvikansioidesi ulkopuolelle.",
+  "cloud.draftGone": "Tämä kesti liian kauan. Aloita alusta.",
+  "cloud.linkEncrypted": "Salatusta kansiosta ei voi luoda linkkejä: linkin avaaja saisi vain sekoitettua dataa."
 }

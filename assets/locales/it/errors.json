@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} non è disponibile per i temi della comunità",
   "theme.noHost": "Manca la parte di LordOS dello stile della scrivania",
   "hands.refused": "Solo tu puoi farlo: mai l'input di un agente IA",
-  "install.diskTooManyParts": "Questo disco ha troppe partizioni perché il programma di installazione possa elencarle"
+  "install.diskTooManyParts": "Questo disco ha troppe partizioni perché il programma di installazione possa elencarle",
+  "cloud.parentDown": "In attesa dell’account in cui si trova questa cartella cifrata.",
+  "cloud.cryptNotEmpty": "Questa cartella contiene file normali. Scegli una cartella vuota o una nuova.",
+  "cloud.cryptExisting": "Questa cartella è già una cartella cifrata: serve la sua passphrase.",
+  "cloud.cryptWeak": "La passphrase è troppo corta.",
+  "cloud.cryptCantLook": "Impossibile leggere la cartella nell’account. Riprova quando l’account è collegato.",
+  "cloud.cryptCantMake": "Impossibile creare la cartella nell’account.",
+  "cloud.kitFirst": "Prima salva il kit di recupero.",
+  "cloud.kitFailed": "Impossibile salvare il kit di recupero.",
+  "cloud.kitProtected": "Il kit di recupero non può essere salvato in quella cartella.",
+  "cloud.kitInCloud": "Salva il kit di recupero fuori dalle tue cartelle cloud.",
+  "cloud.draftGone": "Ci è voluto troppo tempo. Ricomincia.",
+  "cloud.linkEncrypted": "Non si possono creare link da una cartella cifrata: chi ne aprisse uno riceverebbe dati illeggibili."
 }

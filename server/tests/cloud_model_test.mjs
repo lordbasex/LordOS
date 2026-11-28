@@ -854,4 +854,38 @@ eq('known issue: others have none', [M.knownIssue('onedrive'), M.knownIssue(''),
   eq('chosen color: none, the order rule again', M.accountColor(accs, 'b'), M.ACCOUNT_COLORS[1]);
 }
 
+// encrypted folders (#265, docs/design/CLOUD-ENCRYPTION.md)
+{
+  const w = acc('cw', 'Work', { mounted: true });
+  const c = acc('cc', 'Private', { kind: 'crypt', parent: 'cw', cryptFolder: 'Encrypted', cryptNames: 'standard', cryptEncoding: 'base64', linksSupported: false, mounted: true });
+  const accs = [w, c];
+  eq('crypt: isCrypt', [M.isCrypt(c), M.isCrypt(w), M.isCrypt(null)], [true, false, false]);
+  eq('crypt: its parent', M.parentOf(c, accs).id, 'cw');
+  eq('crypt: a plain account has no parent', M.parentOf(w, accs), null);
+  eq('crypt: the encrypted folders in an account', M.cryptChildren(w, accs).map((a) => a.id), ['cc']);
+  eq('crypt: offered on a live account, not on an encrypted folder, off or paused', [M.encryptOffered(w), M.encryptOffered(c), M.encryptOffered({ ...w, disabled: true }), M.encryptOffered({ ...w, paused: true })], [true, false, false, false]);
+  const tr = (k, v) => (k === 'cloud.crypt.defaultName' ? `${v.name} (Encrypted)` : k);
+  eq('crypt: default name', M.cryptDefaultName(w, accs, tr), 'Work (Encrypted)');
+  eq('crypt: default name taken gets a number', M.cryptDefaultName(w, [...accs, acc('x', 'work (encrypted)')], tr), 'Work (Encrypted) 2');
+  eq('crypt: folder checks', ['Encrypted', 'A/B', '', '/x', 'x/', 'a//b', '../x', 'a/./b', 'a\u0001'].map(M.cryptFolderProblem), [null, null, 'empty', 'bad', 'bad', 'bad', 'bad', 'bad', 'bad']);
+  eq('crypt: passphrase checks', [M.passProblem('short'), M.passProblem('twelve chars', 'twelve chars'), M.passProblem('twelve chars', 'twelve charz'), M.passProblem('ññññññññññññ')], ['short', null, 'mismatch', null]);
+  eq('crypt: strength', ['abc', 'abcdefghijkl', 'abcdefghijK1', 'abcdefghijklmnop', 'correct horse battery staple'].map(M.passStrength), [0, 1, 3, 3, 4]);
+  // the lengths measured with rclone 1.75.2 (the same formula as cloud_pure.c, tested there too)
+  eq('crypt: name lengths', [M.cryptNameLen('base32', 100), M.cryptNameLen('base32', 143), M.cryptNameLen('base64', 175), M.cryptNameLen('base32768', 143)], [180, 231, 235, 231]);
+  eq('crypt: longest names', [M.cryptNameMax('base32'), M.cryptNameMax('base64'), M.cryptNameMax('base32768')], [143, 175, 143]);
+  eq('crypt: a name fits by its UTF-8 bytes', [M.cryptNameFits('a'.repeat(143)), M.cryptNameFits('a'.repeat(144)), M.cryptNameFits('日'.repeat(47)), M.cryptNameFits('日'.repeat(48))], [true, false, true, false]);
+  eq('crypt: off with its account', M.offLine({ ...c, disabled: true, offReason: 'parentOff' }).key, 'cloud.off.reasonParent');
+  const d = M.accountDetails(c, [], accs);
+  eq('crypt: Details say where and how names are kept, never a key', d.filter((r) => r.label.startsWith('cloud.crypt')).map((r) => [r.label, r.value || r.key]),
+    [['cloud.crypt.details.stored', 'Work › Encrypted'], ['cloud.crypt.details.names', 'cloud.crypt.names.standard']]);
+  eq('crypt: no link in the menu', M.cloudMenu([c.mount + '/a.txt'], { single: true, linksSupported: c.linksSupported }).some((x) => x.id === 'copyLink'), false);
+  const cat = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales/en/cloud.json'), 'utf8'));
+  const errs = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales/en/errors.json'), 'utf8'));
+  const keys = ['off.reasonParent', ...Object.values(M.CRYPT_NAMES).map((k) => k.slice(6)), 'crypt.details.names', 'crypt.details.stored', 'crypt.defaultName',
+    ...[0, 1, 2, 3, 4].map((i) => `crypt.strength.${i}`), ...Object.keys(M.CRYPT_NAMES).map((k) => `crypt.namesHelp.${k}`)];
+  eq('crypt: every text the model and the sheet name is in the catalog', keys.filter((k) => !(k in cat)), []);
+  eq('crypt: every error code lord-server answers is in errors.json', ['cloud.parentDown', 'cloud.cryptNotEmpty', 'cloud.cryptExisting', 'cloud.cryptWeak', 'cloud.cryptCantLook',
+    'cloud.cryptCantMake', 'cloud.kitFirst', 'cloud.kitFailed', 'cloud.kitProtected', 'cloud.kitInCloud', 'cloud.draftGone', 'cloud.linkEncrypted'].filter((k) => !(k in errs)), []);
+}
+
 console.log(`cloud model: ${ok} checks ${process.exitCode ? 'with failures' : 'passed'}`);

@@ -192,6 +192,7 @@ export const liveAccounts = (accounts) => (accounts || []).filter((a) => a && !i
 export function offLine(acc) {
   if (!isOff(acc)) return null;
   if (acc.offReason === 'signinAtStart') return { key: 'cloud.off.reasonSignin', vars: { provider: acc.provider || acc.kind || '' } };
+  if (acc.offReason === 'parentOff') return { key: 'cloud.off.reasonParent', vars: {} };
   return null;
 }
 // The answer of cloud.setEnabled(id, false) for a busy account → the sheet's words: { key, vars } (changes waiting to go
@@ -693,7 +694,7 @@ export function providerName(acc, list) {
 // for a server kind. The user or email isn't among them: rclone marks those options sensitive, so they live in the
 // keyring with the password and JavaScript never sees them (docs/CLOUD.md).
 const SIGN_IN = { oauth: 'cloud.group.oauth', server: 'cloud.group.server', object: 'cloud.group.object' };
-export function accountDetails(acc, list) {
+export function accountDetails(acc, list, accounts = []) {
   if (!acc) return [];
   const p = (list || []).find((x) => x.kind === acc.kind);
   const rows = [{ label: 'cloud.details.provider', value: providerName(acc, list) }];
@@ -702,8 +703,72 @@ export function accountDetails(acc, list) {
   if (SIGN_IN[group]) rows.push({ label: 'cloud.details.signIn', key: SIGN_IN[group] });
   if (acc.host) rows.push({ label: 'cloud.details.server', value: acc.port ? `${acc.host}:${acc.port}` : String(acc.host) });
   if (acc.ownClient) rows.push({ label: 'cloud.details.app', key: 'cloud.details.ownApp' });
+  if (isCrypt(acc)) {
+    const parent = parentOf(acc, accounts);
+    if (acc.cryptFolder) rows.push({ label: 'cloud.crypt.details.stored', value: parent ? `${parent.name} › ${acc.cryptFolder}` : String(acc.cryptFolder) });
+    rows.push({ label: 'cloud.crypt.details.names', key: CRYPT_NAMES[acc.cryptNames] || CRYPT_NAMES.standard });
+  }
   return rows;
 }
+
+// ---- Encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265) ----
+// An encrypted folder is an account of kind 'crypt' over a folder of another account (its `parent`). Its key never
+// reaches JS: lord-server makes it, keeps it in the keyring and writes the recovery kit itself.
+export const CRYPT_NAMES = Object.freeze({ standard: 'cloud.crypt.names.standard', obfuscate: 'cloud.crypt.names.obfuscate', off: 'cloud.crypt.names.off' });
+export const CRYPT_ENCODINGS = Object.freeze(['base32', 'base64', 'base32768']);
+export const CRYPT_PASS_MIN = 12;
+export const isCrypt = (acc) => !!acc && acc.kind === 'crypt';
+// the account an encrypted folder is in, or null
+export const parentOf = (acc, accounts) => (isCrypt(acc) && acc.parent ? (accounts || []).find((a) => a && a.id === acc.parent) || null : null);
+// the encrypted folders in an account
+export const cryptChildren = (acc, accounts) => (acc ? (accounts || []).filter((a) => isCrypt(a) && a.parent === acc.id) : []);
+// "New Encrypted Folder…" is offered on an account that is on, mounted and not an encrypted folder itself
+export const encryptOffered = (acc) => !!acc && !isCrypt(acc) && !isOff(acc) && acc.mounted !== false && !acc.paused;
+// the folder's default name in Files: "<Account> (Encrypted)", or with a number when taken (names compared as nameProblem does)
+export function cryptDefaultName(acc, accounts, tr) {
+  const base = tr('cloud.crypt.defaultName', { name: acc ? acc.name : '' }).slice(0, NAME_MAX);
+  const taken = (n) => (accounts || []).some((a) => a && String(a.name).toLowerCase() === n.toLowerCase());
+  if (!taken(base)) return base;
+  for (let i = 2; i < 100; i++) { const n = `${base.slice(0, NAME_MAX - 4)} ${i}`; if (!taken(n)) return n; }
+  return base;
+}
+// the folder in the account: one or more names without '..', '.', a leading or trailing slash or a control character
+export function cryptFolderProblem(folder) {
+  const f = String(folder || '').trim();
+  if (!f) return 'empty';
+  if (f.length > 512 || f.startsWith('/') || f.endsWith('/') || f.includes('//') || /[\u0000-\u001f\u007f]/.test(f)) return 'bad';
+  if (f.split('/').some((p) => p === '.' || p === '..')) return 'bad';
+  return null;
+}
+// a person's own passphrase: 'short' under 12 characters, 'mismatch' when the two don't match, else null
+export function passProblem(pass, again) {
+  if ([...String(pass || '')].length < CRYPT_PASS_MIN) return 'short';
+  if (again != null && pass !== again) return 'mismatch';
+  return null;
+}
+// a rough strength, 0..4, for the line under a passphrase (length and kinds of characters; the made key is always 4)
+export function passStrength(pass) {
+  const p = String(pass || '');
+  const n = [...p].length;
+  const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(p)).length;
+  if (n < CRYPT_PASS_MIN) return 0;
+  if (n >= 24 || (n >= 16 && kinds >= 3)) return 4;
+  if (n >= 16 || kinds >= 3) return 3;
+  return kinds >= 2 ? 2 : 1;
+}
+// An encrypted name's length in bytes (rclone crypt: PKCS#7 to 16-byte blocks, then the encoding; base32768 is 3 UTF-8
+// bytes a character), as server/src/cloud/cloud_pure.c cloud_crypt_name_len
+export function cryptNameLen(enc, bytes) {
+  const padded = (Math.floor(bytes / 16) + 1) * 16;
+  if (enc === 'base64') return Math.ceil((padded * 4) / 3);
+  if (enc === 'base32768') return Math.ceil((padded * 8) / 15) * 3;
+  return Math.ceil((padded * 8) / 5);
+}
+const utf8Len = (s) => { let n = 0; for (const ch of String(s)) { const c = ch.codePointAt(0); n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; } return n; };
+// a name fits in an encrypted folder whose provider takes limit bytes a name (255 for most)
+export const cryptNameFits = (name, enc = 'base32', limit = 255) => cryptNameLen(enc, utf8Len(name)) <= limit;
+// the longest name in bytes that fits
+export function cryptNameMax(enc = 'base32', limit = 255) { let n = 0; while (n < 4096 && cryptNameLen(enc, n + 1) <= limit) n++; return n; }
 // a trust question from add/answer: 'hostKey' | 'certificate' | null (an ordinary question of rclone's)
 export const trustKind = (q) => (q && ['hostKey', 'certificate', 'hostKeyChanged'].includes(q.kind) ? q.kind : null);
 // The fingerprints behind a changed key or certificate: the answer's old and new, else the account's message (the new one)

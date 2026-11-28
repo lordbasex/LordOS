@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} no està disponible per als temes de la comunitat",
   "theme.noHost": "Falta la part de LordOS de l'estil d'escriptori",
   "hands.refused": "Només tu pots fer això: mai l'entrada d'un agent d'IA",
-  "install.diskTooManyParts": "Aquest disc té massa particions perquè l’instal·lador les pugui llistar"
+  "install.diskTooManyParts": "Aquest disc té massa particions perquè l’instal·lador les pugui llistar",
+  "cloud.parentDown": "S’està esperant el compte on és aquesta carpeta xifrada.",
+  "cloud.cryptNotEmpty": "Aquesta carpeta té fitxers normals. Tria una carpeta buida o una de nova.",
+  "cloud.cryptExisting": "Aquesta carpeta ja és una carpeta xifrada: necessita la seva pròpia frase de pas.",
+  "cloud.cryptWeak": "La frase de pas és massa curta.",
+  "cloud.cryptCantLook": "No s’ha pogut llegir la carpeta del compte. Torna-ho a provar quan el compte estigui connectat.",
+  "cloud.cryptCantMake": "No s’ha pogut crear la carpeta al compte.",
+  "cloud.kitFirst": "Primer desa el kit de recuperació.",
+  "cloud.kitFailed": "No s’ha pogut desar el kit de recuperació.",
+  "cloud.kitProtected": "El kit de recuperació no es pot desar en aquesta carpeta.",
+  "cloud.kitInCloud": "Desa el kit de recuperació fora de les teves carpetes al núvol.",
+  "cloud.draftGone": "Ha trigat massa. Torna a començar.",
+  "cloud.linkEncrypted": "No es poden crear enllaços des d’una carpeta xifrada: qui n’obrís un rebria dades il·legibles."
 }

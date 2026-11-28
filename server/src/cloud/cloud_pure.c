@@ -1,6 +1,7 @@
 /* cloud_pure.c — see cloud_pure.h. */
 #include "cloud_pure.h"
 #include "../sec/json.h"
+#include "../doc/wire.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -343,7 +344,11 @@ int cloud_option_refused(const char *n, const char *type) {
     static const char *const no[] = {
         "ssh", "server_command", "key_use_agent", "ssh_agent", "unix_socket", "known_hosts_file", "socks_proxy", "http_proxy",
         "env_auth", "use_msi", "use_emulator", "use_az", "use_cli", "msi_object_id", "msi_client_id", "msi_mi_res_id",
-        "client_credentials", "auth_url", "token_url", "service_account_credentials", NULL };
+        "client_credentials", "auth_url", "token_url", "service_account_credentials",
+        /* crypt's (docs/design/CLOUD-ENCRYPTION.md 3.2), refused for every kind: show_mapping logs each plain name next to
+         * its encrypted one (cloud.log), no_data_encryption leaves contents plain in a folder that looks encrypted,
+         * pass_bad_blocks hides corrupted data, strict_names turns a name that doesn't decrypt into a failed listing */
+        "show_mapping", "no_data_encryption", "pass_bad_blocks", "strict_names", NULL };
     static const char *const suffix[] = { "_command", "_file", "_path", "_socket", "_dir", "_cmd", "_exec", "_agent", NULL };
     static const char *const types[] = { "string", "int", "bool", "SizeSuffix", "Duration", "Tristate", "float64", "CommaSepList",
                                          "Encoding", "Bits", "Time", NULL };
@@ -964,7 +969,7 @@ const char *cloud_auto_off(const char *type, const char *err, int starting) {
 }
 
 const char *cloud_off_reason(const char *saved) {
-    return saved && !strcmp(saved, CLOUD_OFF_SIGNIN) ? CLOUD_OFF_SIGNIN : "";
+    return saved && !strcmp(saved, CLOUD_OFF_SIGNIN) ? CLOUD_OFF_SIGNIN : saved && !strcmp(saved, CLOUD_OFF_PARENT) ? CLOUD_OFF_PARENT : "";
 }
 
 int cloud_cancel_due(int held, int uploading, long long last_ms, long long now_ms) {
@@ -978,4 +983,140 @@ int cloud_poll_body(const char *id, int off, char *out, size_t n) {
     for (const char *s = id; *s; s++) if (!isalnum((unsigned char)*s)) return -1;
     int r = snprintf(out, n, "{\"fs\":\"%s:\",\"interval\":\"%ds\"}", id, off ? 0 : CLOUD_POLL_S);
     return r < 0 || (size_t)r >= n ? -1 : 0;
+}
+
+/* ---- Encrypted folders (docs/design/CLOUD-ENCRYPTION.md) ---- */
+
+int cloud_crypt_key_text(const unsigned char *bytes, size_t nb, char *out, size_t n) {
+    static const char A[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    if (!bytes || !out || !n) return -1;
+    size_t chars = (nb * 8 + 4) / 5, need = chars + (chars ? (chars - 1) / 4 : 0) + 1, o = 0;
+    if (need > n) { out[0] = 0; return -1; }
+    unsigned acc = 0;
+    int bits = 0;
+    size_t c = 0, i = 0;
+    while (c < chars) {
+        if (bits < 5) { acc = (acc << 8) | (i < nb ? bytes[i] : 0); i++; bits += 8; }
+        unsigned v = (acc >> (bits - 5)) & 31;
+        bits -= 5;
+        if (c && c % 4 == 0) out[o++] = '-';
+        out[o++] = A[v];
+        c++;
+    }
+    out[o] = 0;
+    acc = 0;
+    return 0;
+}
+
+int cloud_crypt_names_ok(const char *v) { return v && (!strcmp(v, "standard") || !strcmp(v, "obfuscate") || !strcmp(v, "off")); }
+int cloud_crypt_encoding_ok(const char *v) { return v && (!strcmp(v, "base32") || !strcmp(v, "base64") || !strcmp(v, "base32768")); }
+
+const char *cloud_crypt_encoding_for(const char *type) {
+    static const char *const sensitive[] = { "s3", "b2", "swift", "azureblob", "azurefiles", "google cloud storage", "webdav", "sftp",
+                                             "ftp", "storj", "oracleobjectstorage", "qingstor", "sia", "seafile", "koofr", NULL };
+    static const char *const utf16[] = { "onedrive", "box", NULL };
+    for (int i = 0; type && utf16[i]; i++) if (!strcmp(type, utf16[i])) return "base32768";
+    for (int i = 0; type && sensitive[i]; i++) if (!strcmp(type, sensitive[i])) return "base64";
+    return "base32";
+}
+
+size_t cloud_crypt_name_len(const char *enc, size_t n) {
+    size_t padded = (n / 16 + 1) * 16;
+    if (enc && !strcmp(enc, "base64")) return (padded * 4 + 2) / 3;
+    if (enc && !strcmp(enc, "base32768")) return (padded * 8 + 14) / 15 * 3;
+    return (padded * 8 + 4) / 5;
+}
+
+size_t cloud_crypt_name_max(const char *enc, size_t limit) {
+    size_t best = 0;
+    for (size_t n = 1; n <= 4096; n++) {
+        if (cloud_crypt_name_len(enc, n) > limit) break;
+        best = n;
+    }
+    return best;
+}
+
+int cloud_crypt_pass_ok(const char *p) {
+    if (!p || !text_ok(p, CLOUD_CRYPT_PASS_MAX)) return 0;
+    size_t chars = 0;
+    for (const unsigned char *q = (const unsigned char *)p; *q; q++) if ((*q & 0xc0) != 0x80) chars++;
+    return chars >= CLOUD_CRYPT_PASS_MIN;
+}
+
+int cloud_crypt_magic_ok(const unsigned char *b, size_t n) { return b && n >= 8 && !memcmp(b, CLOUD_CRYPT_MAGIC, 8); }
+
+int cloud_crypt_classify(int entries, int files, int magic) {
+    if (entries <= 0) return CLOUD_CRYPT_NEW;
+    if (files > 0 && magic == files) return CLOUD_CRYPT_EXISTING;
+    return CLOUD_CRYPT_PLAIN;
+}
+
+int cloud_crypt_remote(const char *remote, char *id, size_t idn, char *folder, size_t fn) {
+    if (!remote || idn < 10) return -1;
+    const char *c = strchr(remote, ':');
+    if (!c || c - remote != 9 || remote[0] != 'c') return -1;
+    for (int i = 1; i < 9; i++) if (!((remote[i] >= '0' && remote[i] <= '9') || (remote[i] >= 'a' && remote[i] <= 'f'))) return -1;
+    if (!c[1] || !cloud_rel_ok(c + 1) || strlen(c + 1) >= fn) return -1;
+    memcpy(id, remote, 9);
+    id[9] = 0;
+    snprintf(folder, fn, "%s", c + 1);
+    return 0;
+}
+
+/* a label from JS: short, printable, else the English one */
+static const char *kit_label(const JVal *o, const char *k, const char *def) {
+    const char *v = o ? json_str(o, k) : NULL;
+    return v && v[0] && text_ok(v, 600) ? v : def;
+}
+
+/* a value lord-server gives: printable text or "" (nothing in the kit may break its lines) */
+static const char *kit_val(const char *v) { return v && text_ok(v, 1024) ? v : ""; }
+
+char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
+    if (!k) return NULL;
+    JDoc d;
+    int have = labels_json && !json_parse(labels_json, strlen(labels_json), &d, NULL, 0) && d.root && d.root->type == J_OBJ;
+    const JVal *L = have ? d.root : NULL;
+    const char *names = cloud_crypt_names_ok(k->names) ? k->names : "standard";
+    const char *enc = cloud_crypt_encoding_ok(k->encoding) ? k->encoding : "base32";
+    const char *dirs = strcmp(names, "off") ? "true" : "false";
+    const char *pass = k->pass && k->pass[0] && text_ok(k->pass, CLOUD_CRYPT_PASS_MAX) ? k->pass : NULL;
+    const char *salt = k->salt && text_ok(k->salt, CLOUD_CRYPT_PASS_MAX) ? k->salt : NULL;
+    const char *opass = k->opass && k->opass[0] && text_ok(k->opass, 1024) ? k->opass : NULL;
+    const char *osalt = k->osalt && k->osalt[0] && text_ok(k->osalt, 1024) ? k->osalt : NULL;
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "LordOS Cloud — %s: \"%s\"\n", kit_label(L, "title", "recovery kit for the encrypted folder"), kit_val(k->name));
+    jb_printf(&b, "%s %s · %s\n", kit_label(L, "made", "Made on"), kit_val(k->date), kit_val(k->made_on));
+    jb_printf(&b, "\n%s\n\n", kit_label(L, "warning", "Whoever has this file can read the folder. Keep it on paper or a USB stick, not in a cloud folder."));
+    jb_printf(&b, "%s: %s › %s   (%s)\n", kit_label(L, "stored", "Stored in"), kit_val(k->parent), kit_val(k->folder), kit_val(k->provider));
+    jb_printf(&b, "%s: filename_encryption=%s, directory_name_encryption=%s, filename_encoding=%s\n", kit_label(L, "names", "Names"), names, dirs, enc);
+    if (pass) {
+        jb_printf(&b, "%s: %s\n", kit_label(L, "password", "Password"), pass);
+        jb_printf(&b, "%s: %s\n", kit_label(L, "salt", "Salt"), salt && salt[0] ? salt : "-");
+        jb_printf(&b, "\n%s\n", kit_label(L, "plain", "With rclone on any computer, add the provider as a remote named \"provider\", then run:"));
+        jb_printf(&b, "  rclone config create lordos-crypt crypt remote=provider:%s filename_encryption=%s directory_name_encryption=%s filename_encoding=%s",
+                  kit_val(k->folder), names, dirs, enc);
+        /* shell quoting: the key LordOS makes is letters, digits and '-'; a person's passphrase goes in single quotes */
+        jb_raw(&b, " password='");
+        for (const char *q = pass; *q; q++) { if (*q == '\'') jb_raw(&b, "'\\''"); else jb_printf(&b, "%c", *q); }
+        jb_raw(&b, "'");
+        if (salt && salt[0]) {
+            jb_raw(&b, " password2='");
+            for (const char *q = salt; *q; q++) { if (*q == '\'') jb_raw(&b, "'\\''"); else jb_printf(&b, "%c", *q); }
+            jb_raw(&b, "'");
+        }
+        jb_raw(&b, " --obscure\n");
+    }
+    if (opass) {
+        jb_printf(&b, "\n%s\n", kit_label(L, "conf", "Or paste this section into rclone.conf (the passwords below are rclone's obscured form):"));
+        jb_printf(&b, "[lordos-crypt]\ntype = crypt\nremote = provider:%s\nfilename_encryption = %s\ndirectory_name_encryption = %s\nfilename_encoding = %s\npassword = %s\n",
+                  kit_val(k->folder), names, dirs, enc, opass);
+        if (osalt) jb_printf(&b, "password2 = %s\n", osalt);
+        if (!pass) jb_printf(&b, "\n%s\n", kit_label(L, "reveal", "\"rclone reveal <password>\" shows the password itself."));
+    }
+    jb_printf(&b, "\n%s\n", kit_label(L, "keep", "If this kit and the key are lost, the files in this folder are gone for good."));
+    if (have) json_free(&d);
+    if (b.oom || b.n > CLOUD_KIT_MAX) { if (b.p) explicit_bzero(b.p, b.n); jb_free(&b); return NULL; }
+    return b.p;
 }

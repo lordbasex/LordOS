@@ -970,5 +970,17 @@
   "theme.notAllowed": "{call} is niet beschikbaar voor communitythema's",
   "theme.noHost": "Het LordOS-deel van de bureaubladstijl ontbreekt",
   "hands.refused": "Alleen jij kunt dit doen: nooit de invoer van een AI-agent",
-  "install.diskTooManyParts": "Deze schijf heeft te veel partities om door het installatieprogramma te worden weergegeven"
+  "install.diskTooManyParts": "Deze schijf heeft te veel partities om door het installatieprogramma te worden weergegeven",
+  "cloud.parentDown": "Wacht op het account waarin deze versleutelde map staat.",
+  "cloud.cryptNotEmpty": "Deze map bevat gewone bestanden. Kies een lege of een nieuwe map.",
+  "cloud.cryptExisting": "Deze map is al een versleutelde map: hij heeft zijn eigen wachtzin nodig.",
+  "cloud.cryptWeak": "De wachtzin is te kort.",
+  "cloud.cryptCantLook": "De map in het account kon niet worden gelezen. Probeer het opnieuw als het account verbonden is.",
+  "cloud.cryptCantMake": "De map kon niet in het account worden gemaakt.",
+  "cloud.kitFirst": "Bewaar eerst de herstelkit.",
+  "cloud.kitFailed": "De herstelkit kon niet worden bewaard.",
+  "cloud.kitProtected": "De herstelkit kan niet in die map worden bewaard.",
+  "cloud.kitInCloud": "Bewaar de herstelkit buiten je cloudmappen.",
+  "cloud.draftGone": "Dit duurde te lang. Begin opnieuw.",
+  "cloud.linkEncrypted": "Vanuit een versleutelde map kunnen geen links worden gemaakt: wie er een opent, krijgt onleesbare gegevens."
 }

@@ -404,6 +404,17 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 3.2 | With NVIDIA's driver whose GPU surface couldn't be made (`no-context`), a GPU buffer refused on the CPU path tells the shell once a session and a notification says GPU apps may close (580 reported composing on the card, not offered by the Store yet, before 580); the import is unchanged; the report says "module loaded, setting not readable" for `nvidia-drm`'s 0400 parameters (#291) | Test (`gpu_report_test.mjs` `importNotice`, 9 checks; `build/gpureport-test` `test_nv_drm_unreadable`) | Holds in tests; **Untested** on NVIDIA hardware |
 | 3.2, 3.5, 10.2, 10.3 | (2026-11-28) 32 physical machines: the author's PC, 14 with a hardware report's data, 12 from other issues and 5 graphics card reports (#283 new: GeForce GT 730, GK208B, Kepler, on `nouveau`, composed on the GPU, smooth, 0.8.9.6.1, the first nouveau report; #284 the graphics card report of #272's Inspiron 15 3511, Iris Xe on Tiger Lake-LP, composed on the GPU, smooth, 0.8.9.6.1); GPUs 19 Intel, 5 AMD, 4 NVIDIA, 4 not given | `docs/HARDWARE-REPORT.md` | Reported by users; not repeated by a test |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): Cloud's encrypted folders (#265); the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1 | New Encrypted Folder… encrypts names and contents on this computer with rclone's `crypt` before they go up; the provider's copy has no plain name or content | Test (`tests/cloud_crypt_integration.sh` against `rclone serve webdav`: no plain name or marker on the server, every file with rclone crypt's header) | Holds in the test; not yet with a real provider |
+| 5.1 | By default `lord-server` makes a 256-bit key and a random salt; the key never reaches JavaScript; an own passphrase needs 12 characters | Test (`cloud_test` `t_crypt`: key text, passphrase rule; the integration run: the draft's answer has no key, a short passphrase refused) | Holds in the tests |
+| 5.1 | The recovery kit is required before the folder exists, is 0600, is never written in a cloud folder, and a plain rclone opens the folder with only the kit (its command, or the rclone.conf section of a later kit) | Test (integration: `cloud.kitFirst`, the kit's mode, `rclone cat` through a config built from the kit alone, both forms) | Holds in the test |
+| 5.1 | The key is in no file of LordOS's, on no command line and in no environment; rclone.conf keeps only the folder and the name options | Test (integration: rclone.conf, every file of `~/.config/lordos/cloud`, `/proc/<rclone>/cmdline` and `environ`) | Holds in the test |
+| 5.1 | `show_mapping`, `no_data_encryption`, `pass_bad_blocks` and `strict_names` are refused for every account; encrypted folders offer no links | Test (`cloud_test` `t_crypt`; integration: `linksSupported` false, `cloud.linkEncrypted`) | Holds in the tests |
+| 5.1 | About 620 MB/s per core to encrypt and 650 MB/s to decrypt on the development PC | Measured (i9-10900, rclone 1.75.2, a 512 MiB file on tmpfs, `taskset` one core, `--ignore-checksum`, 2026-11-28; docs/design/CLOUD-ENCRYPTION.md 6) | Measured on one PC; the Pi 5 to measure |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in

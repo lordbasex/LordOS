@@ -629,7 +629,8 @@ function ReadySheet({ st, sheet }) {
 function Details({ a }) {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const rows = M.accountDetails(a, providerCache.get());
+  const st = useCloud();
+  const rows = M.accountDetails(a, providerCache.get(), (st && st.accounts) || []);
   return (
     <View aria-label={tr('cloud.details.title')} style={box(t)}>
       <BoxRow t={t}>
@@ -1013,6 +1014,31 @@ function ColorRow({ a, accounts }) {
   );
 }
 
+// An account's encrypted folders and New Encrypted Folder…; an encrypted folder's own account and its recovery kit (#265)
+function CryptBox({ a, accounts }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  if (M.isCrypt(a)) {
+    const p = M.parentOf(a, accounts);
+    return (
+      <View style={[box(t), { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }]}>
+        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.boxTitle')}</Text>
+        <Dim t={t}>{tr('cloud.crypt.boxLine', { name: p ? p.name : '' })}</Dim>
+        <Dim t={t} style={{ fontSize: typeScale.caption }}>{tr('cloud.crypt.noLinks')}</Dim>
+        <Actions start><Button small label={tr('cloud.crypt.saveKit')} onClick={() => setView({ sheet: { kind: 'kit', id: a.id } })} /></Actions>
+      </View>
+    );
+  }
+  const kids = M.cryptChildren(a, accounts);
+  return (
+    <View style={[box(t), { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }]}>
+      <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.title')}</Text>
+      <Dim t={t}>{kids.length ? tr('cloud.crypt.inThis', { names: kids.map((k) => k.name).join(', ') }) : tr('cloud.crypt.offer')}</Dim>
+      <Actions start><Button small label={tr('cloud.crypt.new')} disabled={!M.encryptOffered(a)} onClick={() => setView({ sheet: { kind: 'encrypt', id: a.id } })} /></Actions>
+    </View>
+  );
+}
+
 function AccountPage({ a, st }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -1087,8 +1113,10 @@ function AccountPage({ a, st }) {
         <Dim t={t}>{tr('cloud.inKeyring')}</Dim>
       </View>
       <Details a={a} />
+      <CryptBox a={a} accounts={accs} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button final label={tr('cloud.signInAgain')} style={{ flex: 1 }} onClick={() => signInAgain(a)} />
+        {/* an encrypted folder has no sign-in: a new key over it would make its files unreadable (#265) */}
+        {M.isCrypt(a) ? null : <Button final label={tr('cloud.signInAgain')} style={{ flex: 1 }} onClick={() => signInAgain(a)} />}
         <View onClick={() => setView({ sheet: { kind: 'remove', id: a.id } })} style={{ flex: 1, height: 28, borderRadius: t.controlRadius, alignItems: 'center', justifyContent: 'center', backgroundColor: t.mode === 'dark' ? '#7a2230' : '#d6453d' }}>
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: '#fff' }}>{tr('cloud.remove')}</Text>
         </View>
@@ -1193,6 +1221,7 @@ function AddSheet({ st }) {
     const bad = M.nameProblem(name, st.accounts);
     if (bad) { setErr(tr(`cloud.name.${bad}`)); return; }
     if (offerOwn && own.own && !own.id) { setErr(tr('cloud.ownApp.needId')); return; }
+    if (p.group === 'crypt') { setView({ sheet: { kind: 'encrypt' } }); return; }   // New Encrypted Folder (#265)
     if (p.group === 'oauth') startSignIn(p.kind, name.trim(), offerOwn ? ownOpts(own) : {}, p);
     else setView({ sheet: { kind: 'cred', provider: p, name: name.trim() } });
   };
@@ -1680,8 +1709,10 @@ function RemoveSheet({ st, sheet }) {
   const [err, setErr] = useState('');
   const close = () => setView({ sheet: null });
   if (!a) return null;
+  const [kids, setKids] = useState(null);     // the encrypted folders in it, named before they go with it (#265)
   const go = (discardPending) => {
-    const r = cloud.remove(a.id, { discardPending });
+    const r = cloud.remove(a.id, { discardPending, withEncrypted: !!kids });
+    if (r && r.error === 'hasEncrypted') { setKids(Array.isArray(r.names) ? r.names : []); return; }
     if (r && r.error === 'pending') { setPending(r.files || 1); return; }
     if (r && r.error) { setErr(errorText(r.error)); return; }
     setView({ page: null, sheet: null });
@@ -1689,8 +1720,236 @@ function RemoveSheet({ st, sheet }) {
   // a destructive ConfirmDialog: handsDeny, the person's own answer (security scan 0.8.9.6.2, F4)
   return (
     <ConfirmDialog destructive title={tr('cloud.removeTitle', { name: a.name })}
-      detail={pending ? tr('cloud.removePending', { count: Number(pending) || 1 }) : tr('cloud.removeHint')}
+      detail={pending ? tr('cloud.removePending', { count: Number(pending) || 1 }) : kids ? tr('cloud.crypt.removeWith', { names: kids.join(', ') }) : tr('cloud.removeHint')}
       okLabel={tr(pending ? 'cloud.removeAnyway' : 'cloud.removeOk')} cancelLabel={tr('cloud.cancel')} onOk={() => go(!!pending)} onCancel={close}>
+      {err ? <Text style={{ fontSize: typeScale.callout, color: tint.error, textAlign: 'start' }}>{err}</Text> : null}
+    </ConfirmDialog>
+  );
+}
+
+// ---- Encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265) ----
+
+// the recovery kit's texts in the person's language (no secret: lord-server fills in the key and writes the file)
+const kitLabels = (tr, name) => ({
+  name, title: tr('cloud.crypt.kit.title'), made: tr('cloud.crypt.kit.made'), warning: tr('cloud.crypt.kit.warning'),
+  stored: tr('cloud.crypt.kit.stored'), names: tr('cloud.crypt.kit.names'), password: tr('cloud.crypt.kit.password'),
+  salt: tr('cloud.crypt.kit.salt'), plain: tr('cloud.crypt.kit.plain'), conf: tr('cloud.crypt.kit.conf'),
+  reveal: tr('cloud.crypt.kit.reveal'), keep: tr('cloud.crypt.kit.keep'),
+});
+const kitFileName = (tr, name) => `${tr('cloud.crypt.kit.fileName', { name: name || '' }).replace(/[\/\u0000-\u001f]/g, ' ').slice(0, 120)}.txt`;
+
+function WarnBox({ t, children }) {
+  return (
+    <View style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 4, borderRadius: 8, border: `1px solid ${tint.error}`, backgroundColor: t.mode === 'dark' ? 'rgba(255,69,58,0.08)' : 'rgba(215,0,21,0.05)' }}>
+      {children}
+    </View>
+  );
+}
+
+// New Encrypted Folder: the folder in the account, its name in Files, the key (made by LordOS, or the person's own), the
+// names, the warning; then the recovery kit before Create. The sheet sits in CloudSheets' handsDeny box (Settings → Cloud is
+// a person-only page): an AI agent never reads, clicks or types in it, and lord-server refuses its calls to an agent's input.
+function EncryptSheet({ st, sheet }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const accs = st.accounts || [];
+  const choices = accs.filter(M.encryptOffered);
+  const [pid, setPid] = useState(() => (sheet.id && choices.some((a) => a.id === sheet.id) ? sheet.id : (choices[0] || {}).id || ''));
+  const parent = accs.find((a) => a.id === pid);
+  const [folder, setFolder] = useState(() => tr('cloud.crypt.folderDefault'));
+  const [name, setName] = useState(() => M.cryptDefaultName(parent, accs, tr));
+  const [named, setNamed] = useState(false);
+  const [key, setKey] = useState('make');                 // 'make' | 'own'
+  const [pass, setPass] = useState('');
+  const [again, setAgain] = useState('');
+  const [salt, setSalt] = useState('');
+  const [existing, setExisting] = useState(false);       // the folder is an encrypted folder already: its own key
+  const [names, setNames] = useState('standard');
+  const [adv, setAdv] = useState(false);
+  const [step, setStep] = useState('form');               // 'form' | 'kit'
+  const [draft, setDraft] = useState(null);               // lord-server's answer: { made, existing, encoding }
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [picking, setPicking] = useState(null);           // 'folder' | 'kit'
+  const [saved, setSaved] = useState('');                 // where the kit went
+  const [wrote, setWrote] = useState(false);              // "I have it written down" (own passphrase)
+  const close = () => { cloud.cryptDrop(); setView({ sheet: null }); };
+  const pickParent = (id) => { setPid(id); setErr(''); setExisting(false); if (!named) setName(M.cryptDefaultName(accs.find((a) => a.id === id), accs, tr)); };
+  const own = key === 'own' || existing;
+  const next = () => {
+    const fp = M.cryptFolderProblem(folder);
+    if (!parent) { setErr(tr('cloud.crypt.noAccount')); return; }
+    if (fp) { setErr(tr('cloud.crypt.folderBad')); return; }
+    const bad = M.nameProblem(name, accs);
+    if (bad) { setErr(tr(`cloud.name.${bad}`)); return; }
+    if (own && !existing) { const pp = M.passProblem(pass, again); if (pp) { setErr(tr(pp === 'short' ? 'cloud.crypt.passShort' : 'cloud.crypt.passMismatch', { n: M.CRYPT_PASS_MIN })); return; } }
+    if (existing && !pass) { setErr(tr('cloud.crypt.passNeeded')); return; }
+    setBusy(true); setErr('');
+    cloud.cryptDraft(parent.id, folder.trim(), { names, ...(own ? { passphrase: pass } : {}), ...(existing && salt ? { salt } : {}) }).then((r) => {
+      setBusy(false);
+      if (r && r.error === 'cloud.cryptExisting') { setExisting(true); setKey('own'); setErr(tr('cloud.crypt.existingFound')); return; }
+      if (!r || r.error) { setErr(errorMessage(r)); return; }
+      setDraft(r); setStep('kit');
+    });
+  };
+  const saveKit = (path) => {
+    setPicking(null);
+    if (!path) return;
+    Promise.resolve(cloud.exportKit('draft', path, kitLabels(tr, name.trim()))).then((r) => {
+      if (!r || r.error) { setErr(errorMessage(r)); return; }
+      setSaved(path); setErr('');
+    });
+  };
+  const create = () => {
+    setBusy(true); setErr('');
+    cloud.addCrypt(name.trim(), { confirmed: wrote }).then((r) => {
+      setBusy(false);
+      if (!r || r.error) { setErr(errorMessage(r)); return; }
+      setPass(''); setAgain(''); setSalt('');
+      setView({ page: null, sheet: { kind: 'ready', id: r.id } });
+    });
+  };
+  const made = draft && draft.made;
+  const canCreate = !!saved || (!made && wrote);
+  const row = (label, input, help) => (
+    <View style={{ gap: 3 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Text style={{ width: 140, fontSize: typeScale.body, color: t.textDim, textAlign: 'end' }}>{label}</Text>
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>{input}</View>
+      </View>
+      {help ? <Text style={{ marginInlineStart: 150, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{help}</Text> : null}
+    </View>
+  );
+  const strength = M.passStrength(pass);
+  const form = (
+    <View style={{ paddingHorizontal: 20, paddingVertical: 12, gap: 10 }}>
+      {row(tr('cloud.crypt.account'), choices.length
+        ? <PopUp value={pid} width={260} options={choices.map((a) => [a.id, a.name])} onChange={pickParent} />
+        : <Dim t={t}>{tr('cloud.crypt.noAccount')}</Dim>)}
+      {row(tr('cloud.crypt.folder'), (
+        <>
+          <View style={{ flex: 1, minWidth: 0 }}><TextInput value={folder} onChange={(v) => { setFolder(v); setExisting(false); setErr(''); }} onSubmit={next} /></View>
+          <Button small label={tr('cloud.crypt.choose')} disabled={!parent} onClick={() => setPicking('folder')} />
+        </>
+      ), tr('cloud.crypt.folderHelp'))}
+      {row(tr('cloud.crypt.nameInFiles'), <View style={{ flex: 1, minWidth: 0 }}><TextInput value={name} onChange={(v) => { setName(v.slice(0, M.NAME_MAX)); setNamed(true); setErr(''); }} onSubmit={next} /></View>)}
+      {existing ? null : row(tr('cloud.crypt.key'), <Segmented small fill value={key} onChange={(x) => { setKey(x); setErr(''); }}
+        options={[['make', tr('cloud.crypt.keyMake')], ['own', tr('cloud.crypt.keyOwn')]]} />, tr(key === 'make' ? 'cloud.crypt.keyMakeHelp' : 'cloud.crypt.keyOwnHelp', { n: M.CRYPT_PASS_MIN }))}
+      {own ? (
+        <>
+          {row(tr('cloud.crypt.passphrase'), <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={pass} onChange={(v) => { setPass(v); setErr(''); }} onSubmit={next} /></View>,
+            existing ? null : tr(`cloud.crypt.strength.${strength}`))}
+          {existing
+            ? row(tr('cloud.crypt.salt'), <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={salt} onChange={(v) => { setSalt(v); setErr(''); }} onSubmit={next} /></View>, tr('cloud.crypt.saltHelp'))
+            : row(tr('cloud.crypt.passAgain'), <View style={{ flex: 1, minWidth: 0 }}><TextInput secure value={again} onChange={(v) => { setAgain(v); setErr(''); }} onSubmit={next} /></View>)}
+        </>
+      ) : null}
+      {existing ? null : (
+        <View style={{ gap: 8 }}>
+          <View onClick={() => setAdv(!adv)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 10, color: t.textDim }}>{adv ? '▼' : direction() === 'rtl' ? '◀' : '▶'}</Text>
+            <Text style={{ flex: 1, fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.advancedOptions')}</Text>
+          </View>
+          {adv ? (
+            <>
+              {row(tr('cloud.crypt.details.names'), <Segmented small fill value={names} onChange={setNames}
+                options={Object.keys(M.CRYPT_NAMES).map((k) => [k, tr(M.CRYPT_NAMES[k])])} />, tr(`cloud.crypt.namesHelp.${names}`, { n: M.cryptNameMax('base32') }))}
+            </>
+          ) : null}
+        </View>
+      )}
+      <WarnBox t={t}>
+        <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.warnTitle')}</Text>
+        <Dim t={t}>{tr('cloud.crypt.warn')}</Dim>
+      </WarnBox>
+      <Dim t={t} style={{ fontSize: typeScale.caption }}>{tr('cloud.crypt.hides')}</Dim>
+      <Dim t={t} style={{ fontSize: typeScale.caption }}>{tr('cloud.crypt.here')}</Dim>
+    </View>
+  );
+  const kit = (
+    <View style={{ paddingHorizontal: 20, paddingVertical: 14, gap: 12 }}>
+      <WarnBox t={t}>
+        <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.warnTitle')}</Text>
+        <Dim t={t}>{tr(made ? 'cloud.crypt.kitWhyMade' : 'cloud.crypt.kitWhyOwn')}</Dim>
+      </WarnBox>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Button primary={!saved} label={tr('cloud.crypt.saveKit')} onClick={() => setPicking('kit')} />
+        <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: saved ? tint.ok : t.textDim, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+          {saved ? tr('cloud.crypt.kitSaved', { name: saved.split('/').pop() }) : tr('cloud.crypt.kitNotYet')}</Text>
+      </View>
+      <Dim t={t} style={{ fontSize: typeScale.caption }}>{tr('cloud.crypt.kitWhere')}</Dim>
+      {made ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Toggle value={wrote} onChange={setWrote} />
+          <Text style={{ flex: 1, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.wroteDown')}</Text>
+        </View>
+      )}
+    </View>
+  );
+  return (
+    <>
+      <Sheet width={560} top={24} onClose={close} label={tr('cloud.crypt.title')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: t.separator }}>
+          <View style={{ width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: M.providerColor({ group: 'crypt', kind: 'crypt' }) }}>
+            <Text style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>◆</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.title')}</Text>
+            <Dim t={t}>{tr(step === 'kit' ? 'cloud.crypt.stepKit' : 'cloud.crypt.subtitle')}</Dim>
+          </View>
+        </View>
+        <ScrollView style={{ maxHeight: 520 }}>{step === 'kit' ? kit : form}</ScrollView>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: t.separator }}>
+          <Text style={{ flex: 1, fontSize: typeScale.callout, color: tint.error, textAlign: 'start' }}>{err}</Text>
+          <Button label={tr('cloud.cancel')} onClick={close} />
+          {step === 'kit'
+            ? <Button primary label={tr(busy ? 'cloud.connecting' : 'cloud.crypt.create')} disabled={busy || !canCreate} onClick={create} />
+            : <Button primary label={tr(busy ? 'cloud.connecting' : 'cloud.crypt.continue')} disabled={busy || !parent} onClick={next} />}
+        </View>
+      </Sheet>
+      {picking === 'folder' && parent ? (
+        <FilePicker mode="folder" start={parent.mount} title={tr('cloud.crypt.chooseTitle', { name: parent.name })} onClose={() => setPicking(null)}
+          onPick={(p2) => {
+            setPicking(null);
+            const path = [].concat(p2)[0] || '';
+            const pre = `${parent.mount}/`;
+            if (path.startsWith(pre) && path.length > pre.length) { setFolder(path.slice(pre.length)); setExisting(false); setErr(''); }
+            else setErr(tr('cloud.crypt.folderBad'));
+          }} />
+      ) : null}
+      {picking === 'kit' ? (
+        <FilePicker mode="save" cloud={false} name={kitFileName(tr, name.trim())} title={tr('cloud.crypt.saveKit')} onClose={() => setPicking(null)}
+          onPick={(p2) => saveKit([].concat(p2)[0])} />
+      ) : null}
+    </>
+  );
+}
+
+// Save Recovery Kit… of an existing encrypted folder: first what it means, then where (never a cloud folder)
+function KitSheet({ st, sheet }) {
+  const { t: tr } = useLocale();
+  const a = (st.accounts || []).find((x) => x.id === sheet.id);
+  const [picking, setPicking] = useState(false);
+  const [err, setErr] = useState('');
+  const close = () => setView({ sheet: null });
+  if (!a) return null;
+  if (picking) {
+    return (
+      <FilePicker mode="save" cloud={false} name={kitFileName(tr, a.name)} title={tr('cloud.crypt.saveKit')} onClose={close}
+        onPick={(p2) => {
+          const path = [].concat(p2)[0];
+          if (!path) { close(); return; }
+          Promise.resolve(cloud.exportKit(a.id, path, kitLabels(tr, a.name))).then((r) => {
+            if (!r || r.error) { setPicking(false); setErr(errorMessage(r)); return; }
+            toast(tr('cloud.crypt.kitSaved', { name: path.split('/').pop() }));
+            close();
+          });
+        }} />
+    );
+  }
+  return (
+    <ConfirmDialog title={tr('cloud.crypt.saveKitTitle', { name: a.name })} detail={tr('cloud.crypt.kitWhere')}
+      okLabel={tr('cloud.crypt.saveKit')} cancelLabel={tr('cloud.cancel')} onOk={() => setPicking(true)} onCancel={close}>
       {err ? <Text style={{ fontSize: typeScale.callout, color: tint.error, textAlign: 'start' }}>{err}</Text> : null}
     </ConfirmDialog>
   );
@@ -1706,13 +1965,14 @@ export function CloudHeaderAction() {
   return <Button primary small final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />;
 }
 
-export function CloudSettings({ page }) {
+export function CloudSettings({ page, sheet, nonce }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const st = useCloud();
   const v = useStore(cloudView);
   // another app opened an account's page (wm.open('settings', { args: { section: 'cloud', page: id } }))
-  useEffect(() => { if (page) setView({ page, sheet: null }); }, [page]);
+  // Files' "New Encrypted Folder…" on an account (#265): { page: id, sheet: 'encrypt' }
+  useEffect(() => { if (page) setView({ page, sheet: sheet === 'encrypt' ? { kind: 'encrypt', id: page } : null }); }, [page, sheet, nonce]);
   // the providers' short names for the account lines (asked once in the background)
   useEffect(() => { if (cloud.available() && !providerCache.get().length) loadProviders().catch(() => {}); }, []);
   if (!cloud.available() || !st) {
@@ -1747,6 +2007,8 @@ export function CloudSheets({ handsDeny = false }) {
       {sh.kind === 'question' ? <QuestionSheet sheet={sh} /> : null}
       {sh.kind === 'ready' ? <ReadySheet st={st} sheet={sh} /> : null}
       {sh.kind === 'emptyTrash' ? <EmptyTrashSheet st={st} sheet={sh} /> : null}
+      {sh.kind === 'encrypt' ? <EncryptSheet st={st} sheet={sh} /> : null}
+      {sh.kind === 'kit' ? <KitSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'pickFolder' && a ? (
         <FilePicker mode="folder" start={a.mount} title={tr('cloud.addFolderTitle', { name: a.name })} onClose={() => setView({ sheet: null })}
           onPick={(p2) => { setView({ sheet: null }); const path = [].concat(p2)[0]; if (path && M.accountOf(path, [a])) cloud.keep([path]); }} />

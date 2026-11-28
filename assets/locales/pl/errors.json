@@ -971,5 +971,17 @@
   "theme.notAllowed": "{call} nie jest dostępne dla motywów społeczności",
   "theme.noHost": "Brakuje części LordOS stylu pulpitu",
   "hands.refused": "Tylko Ty możesz to zrobić: nigdy wejście agenta AI",
-  "install.diskTooManyParts": "Ten dysk ma zbyt wiele partycji, by instalator mógł je wyświetlić"
+  "install.diskTooManyParts": "Ten dysk ma zbyt wiele partycji, by instalator mógł je wyświetlić",
+  "cloud.parentDown": "Oczekiwanie na konto, w którym jest ten zaszyfrowany folder.",
+  "cloud.cryptNotEmpty": "Ten folder zawiera zwykłe pliki. Wybierz pusty lub nowy folder.",
+  "cloud.cryptExisting": "Ten folder jest już zaszyfrowanym folderem: wymaga własnego hasła.",
+  "cloud.cryptWeak": "Hasło jest za krótkie.",
+  "cloud.cryptCantLook": "Nie udało się odczytać folderu na koncie. Spróbuj ponownie, gdy konto będzie połączone.",
+  "cloud.cryptCantMake": "Nie udało się utworzyć folderu na koncie.",
+  "cloud.kitFirst": "Najpierw zapisz zestaw odzyskiwania.",
+  "cloud.kitFailed": "Nie udało się zapisać zestawu odzyskiwania.",
+  "cloud.kitProtected": "Zestawu odzyskiwania nie można zapisać w tym folderze.",
+  "cloud.kitInCloud": "Zapisz zestaw odzyskiwania poza folderami w chmurze.",
+  "cloud.draftGone": "To trwało zbyt długo. Zacznij od nowa.",
+  "cloud.linkEncrypted": "Z zaszyfrowanego folderu nie można tworzyć linków: kto by go otworzył, dostałby zaszyfrowane dane."
 }

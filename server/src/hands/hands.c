@@ -376,6 +376,8 @@ int hands_native_guard(const char *name) {
          * deleting in a mount (cloud.delete unlinks on the server: not the Trash, nothing to put back) */
         "cloud.add", "cloud.answer", "cloud.beginSignIn", "cloud.openSignInPage", "cloud.remove", "cloud.setEnabled",
         "cloud.emptyTrash", "cloud.link", "cloud.delete",
+        /* (#265) an encrypted folder: its key made or typed, its recovery kit written, the folder made */
+        "cloud.cryptDraft", "cloud.exportKit", "cloud.addCrypt",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;

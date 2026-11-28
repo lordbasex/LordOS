@@ -16,7 +16,10 @@
  *   link(path, expire) / unlink(path) → { req } (the answer comes in __lordCloudReply(req, result)) | { error }
  *   links(id) → [{ path, url, expires, made }]
  *   pause(id|null) / resume(id|null)        setOptions({ bwUp, bwDown, pauseOnBattery, pauseOnMetered, autoFree, freeBelowGb })
- *   restart()                               logName() → the Logs app's file name of rclone's log */
+ *   restart()                               logName() → the Logs app's file name of rclone's log
+ *   Encrypted folders (docs/design/CLOUD-ENCRYPTION.md): cryptDraft(parentId, folder, { names, encoding, passphrase?, salt? })
+ *   → { req } → { ok, existing, made, names, encoding } | { error }; exportKit('draft' | id, path, labels) → { req } → { ok }
+ *   (lord-server writes the file: the key never reaches JS); addCrypt(name, { confirmed }) → { req } → { id }; cryptDrop() */
 #include "js_cloud.h"
 #include "js.h"
 #include "js_sys.h"
@@ -25,9 +28,14 @@
 #include "../cloud/cloud_kr.h"
 #include "../cloud/cloud_pure.h"
 
+#include "../fsops.h"
+
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define PATHS_MAX 4096
 
@@ -145,7 +153,14 @@ static JSValue f_remove(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     (void)t;
     const char *id = arg(c, argc, argv, 0);
     int discard = 0;
-    if (argc > 1 && JS_IsObject(argv[1])) { JSValue v = JS_GetPropertyStr(c, argv[1], "discardPending"); discard = JS_ToBool(c, v) > 0; JS_FreeValue(c, v); }
+    if (argc > 1 && JS_IsObject(argv[1])) {
+        JSValue v = JS_GetPropertyStr(c, argv[1], "discardPending");
+        if (JS_ToBool(c, v) > 0) discard |= CLOUD_RM_DISCARD;
+        JS_FreeValue(c, v);
+        v = JS_GetPropertyStr(c, argv[1], "withEncrypted");
+        if (JS_ToBool(c, v) > 0) discard |= CLOUD_RM_ENCRYPTED;
+        JS_FreeValue(c, v);
+    }
     JSValue r = id ? parsed(c, cloud_remove(id, discard)) : err(c, "cloud.badArgument");
     fr(c, id);
     return r;
@@ -343,6 +358,76 @@ static JSValue f_options(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return r;
 }
 
+/* ---- encrypted folders ---- */
+static JSValue json_arg(JSContext *c, int argc, JSValueConst *argv, int i, const char **out) {
+    *out = NULL;
+    JSValue s = i < argc && JS_IsObject(argv[i]) ? JS_JSONStringify(c, argv[i], JS_UNDEFINED, JS_UNDEFINED) : JS_UNDEFINED;
+    if (JS_IsString(s)) *out = JS_ToCString(c, s);
+    return s;
+}
+
+static JSValue f_crypt_draft(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = arg(c, argc, argv, 0), *folder = arg(c, argc, argv, 1), *o = NULL;
+    JSValue s = json_arg(c, argc, argv, 2, &o);
+    int req = 0;
+    char *res_ = id && folder ? cloud_crypt_draft(id, folder, o ? o : "{}", &req) : NULL;
+    JSValue r = id && folder ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    fr(c, id); fr(c, folder); fr(c, o);      /* not wiped: it may be the JS string's own memory */
+    JS_FreeValue(c, s);
+    return r;
+}
+
+/* The kit goes where the person chose in the file dialog, with lord.fs's own write rules (home or a mounted disk, never a
+ * protected folder), never into a cloud or network folder (CLOUD-ENCRYPTION.md 4.4); lord-server writes it, 0600. */
+static int kit_open(const char *path, const char **why) {
+    char target[PATH_MAX], dir[PATH_MAX], cloud_root[PATH_MAX];
+    int down = 0, r = fsops_resolve_target(path, target, sizeof target, dir, sizeof dir, &down);
+    if (r) { *why = r == -2 ? "cloud.kitProtected" : "cloud.kitFailed"; return -1; }
+    snprintf(cloud_root, sizeof cloud_root, "%s/Cloud", fsops_home());
+    size_t cl = strlen(cloud_root);
+    if ((!strncmp(dir, cloud_root, cl) && (!dir[cl] || dir[cl] == '/')) || fsops_remote_path(dir) || fsops_cloud_path(dir)) { *why = "cloud.kitInCloud"; return -1; }
+    int fd = open(target, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); *why = "cloud.kitFailed"; return -1; }
+    return fd;
+}
+
+static JSValue f_export_kit(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *target = arg(c, argc, argv, 0), *path = arg(c, argc, argv, 1), *labels = NULL;
+    JSValue s = json_arg(c, argc, argv, 2, &labels);
+    JSValue r;
+    if (!target || !path) r = err(c, "cloud.badArgument");
+    else {
+        const char *why = NULL;
+        int fd = kit_open(path, &why);
+        if (fd < 0) r = err(c, why);
+        else {
+            int req = 0;
+            char *res_ = cloud_export_kit(target, fd, labels, &req);
+            r = req_or(c, res_, req);
+        }
+    }
+    fr(c, target); fr(c, path); fr(c, labels);
+    JS_FreeValue(c, s);
+    return r;
+}
+
+static JSValue f_add_crypt(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *n = arg(c, argc, argv, 0);
+    int confirmed = 0;
+    if (argc > 1 && JS_IsObject(argv[1])) { JSValue v = JS_GetPropertyStr(c, argv[1], "confirmed"); confirmed = JS_ToBool(c, v) > 0; JS_FreeValue(c, v); }
+    int req = 0;
+    char *res_ = n ? cloud_add_crypt(n, confirmed, &req) : NULL;
+    JSValue r = n ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    fr(c, n);
+    return r;
+}
+
+static JSValue f_crypt_drop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; cloud_crypt_drop(); return JS_UNDEFINED; }
+
 static JSValue f_restart(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; cloud_restart(); return JS_UNDEFINED; }
 static JSValue f_logname(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; (void)argv; return JS_NewString(c, cloud_log_name()); }
 
@@ -354,6 +439,10 @@ static const JSCFunctionListEntry fns[] = {
     JS_CFUNC_DEF("openSignInPage", 1, f_open_signin),
     JS_CFUNC_DEF("cancelSignIn", 1, f_cancel_signin),
     JS_CFUNC_DEF("add", 3, f_add),
+    JS_CFUNC_DEF("cryptDraft", 3, f_crypt_draft),
+    JS_CFUNC_DEF("exportKit", 3, f_export_kit),
+    JS_CFUNC_DEF("addCrypt", 2, f_add_crypt),
+    JS_CFUNC_DEF("cryptDrop", 0, f_crypt_drop),
     JS_CFUNC_DEF("answer", 2, f_answer),
     JS_CFUNC_DEF("emptyTrash", 1, f_trash),
     JS_CFUNC_DEF("measure", 1, f_measure),
