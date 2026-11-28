@@ -101,14 +101,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `server/src/vm/xferguest.h`) mounts it instead at `/media/<person>/LordOS`, one mount per person with a home (virtiofs
   lets the same tag be mounted more than once, one file system), with `nosuid,nodev`, where the guest's Files already
   writes and lists it among the volumes; `fsops_allowed` is not widened. `/media/<person>` must be a real folder owned by
-  root, never a link (made `0750` with an ACL for the person, as udisks does, or `0755` without `setfacl`), and a
-  `LordOS` there that is a link or another disk is left alone, so a person in the guest can't point root's mount
-  elsewhere. Older guests move over by themselves at the agent's next connection: their `/mnt/LordOS` is unmounted
+  root, never a link (made `0750` with a read-only ACL for the person, as udisks does, or `0755` without `setfacl`),
+  with group and other write taken away each time and refused when a named ACL entry may write, so a person in the guest
+  can't swap anything in it between the checks and the mount; `LordOS` there is made with `mkdir` (no `-p`) or must be
+  an empty folder of root's, must resolve to exactly that path right before the mount (`--no-canonicalize`), and a
+  link or another disk there is left alone (hardened after a security review). Older guests move over by themselves at the agent's next connection: their `/mnt/LordOS` is unmounted
   (lazily when busy) and removed, and a `~/LordOS` that linked there now links to the new place; a person's own folder
   called `LordOS` is never touched. A guest with no person (root only) keeps root's `/mnt/LordOS`, and the drop
   scripts look for the person's mount first, then that one. Other Linux guests get the same. Tests:
-  `build/xferguest-test` (new, in `make test`: the script itself run by `/bin/sh` in a made-up guest, 24 checks: new
-  and older guests, idempotent, links, a link, a folder not root's or another disk at the place, no person, no mount)
+  `build/xferguest-test` (new, in `make test`: the script itself run by `/bin/sh` in a made-up guest, 29 checks: new
+  and older guests, idempotent, links, a link, a folder not root's or another disk at the place, a `LordOS` link or a
+  non-empty one in a folder of root's, a folder others could write, a write ACL, no person, no mount)
   and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
   writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
 

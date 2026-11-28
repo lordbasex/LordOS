@@ -3301,13 +3301,17 @@ person's own shares are.
   `/media/<person>` is where that person's disks are mounted, so a LordOS guest's Files writes there, shows thumbnails and
   lists the folder with the other volumes (#292; before 0.8.9.6.3 the one mount was `/mnt/LordOS`, outside what a LordOS
   guest's `lord.fs` writes, and the folder was read-only there). `/media/<person>` must be a real folder owned by root, never
-  a link (made `0750` with an ACL for the person, as udisks makes it, or `0755` without `setfacl`), and `LordOS` in it free
-  or already the transfer folder: a person can't point root's mount anywhere else, and a disk labelled LordOS is left alone.
+  a link (made `0750` with a read-only ACL for the person, as udisks makes it, or `0755` without `setfacl`), with no write
+  for group or others (taken away each time) and no named ACL entry that may write (refused), so the person can't swap
+  anything in it between the checks and the mount; `LordOS` in it must be the transfer folder already, or is made there
+  with `mkdir` (no `-p`), or is an empty folder of root's, must resolve to exactly `/media/<person>/LordOS` right before
+  the mount, and is mounted with `--no-canonicalize`: root's mount never lands anywhere else, and a disk labelled LordOS
+  is left alone.
   Then, as each person (`runuser`), `~/LordOS` becomes a link to their mount when that name is free, or is moved there when
   it is the old link to `/mnt/LordOS`. An older guest's `/mnt/LordOS` is then unmounted (lazily when busy) and removed. A
   guest with no person keeps root's own `/mnt/LordOS`. It prints "mounted": the agent's state gets `VAC_TRANSFER`.
-  `build/xferguest-test` runs this very script in a made-up guest (24 checks: new and older guests, links, taken places,
-  no person, no mount) and `tests/vm_share_boot.sh` in a real one.
+  `build/xferguest-test` runs this very script in a made-up guest (29 checks: new and older guests, links, taken places,
+  a `LordOS` link or a non-empty one, a folder others could write, a write ACL, no person, no mount) and `tests/vm_share_boot.sh` in a real one.
 - **Windows guests:** the virtio-win guest tools install the VirtIO-FS service (`VirtioFsSvc`, the virtiofs driver's user-mode
   half), which needs WinFsp. WinFsp is a pinned catalog download (`assets/machines/systems.json` "winfsp": 2.1, the project's own
   GitHub release, SHA-256 and size pinned, GPLv3 with a FLOSS exception) through `vm-image-get`, kept in the image store like the

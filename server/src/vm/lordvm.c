@@ -4917,7 +4917,7 @@ static void id_begin(void) {
 /* ---- the transfer folder in the guest (6.7.1) ----
  * At each connection of the agent (and on VAG_TRANSFER) one fixed script says whether the guest has it:
  *   Linux, as root: XFER_MOUNT_SH (xferguest.h) mounts the tag at /media/<person>/LordOS for each person with a home
- *     (with nosuid,nodev, a folder only root can change; /mnt/LordOS, root's own, in a guest with no person), moves an
+ *     (with nosuid,nodev, in a folder only root can change, never through a link; /mnt/LordOS, root's own, in a guest with no person), moves an
  *     older guest's /mnt/LordOS over, then, as each person (runuser), adds ~/LordOS, a link to it. Prints "mounted".
  *   Windows, as SYSTEM: the virtio-win guest tools' VirtIO-FS service (VirtioFsSvc) serves it as a drive once WinFsp is
  *     installed: "nosvc" without the service, "nowinfsp" without WinFsp (VAC_XFER_SETUP: VAG_TRANSFER installs it),

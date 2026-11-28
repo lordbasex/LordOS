@@ -76,8 +76,9 @@ static void guest(const char *passwd) {
     put("g/bin/mountpoint", b, 0755);
     snprintf(b, sizeof b,
              "#!/bin/sh\necho \"mount $*\" >>'%s/g/log'\n[ -n \"$MOUNT_FAIL\" ] && exit 32\n"
+             "[ \"$1\" = --no-canonicalize ] && shift\n"
              "[ \"$1 $2 $3 $4 $5\" = '-t virtiofs -o nosuid,nodev " VM_XFER_TAG "' ] || exit 33\n"
-             "[ -d \"$6\" ] || exit 34\necho \"$6 virtiofs nosuid,nodev\" >>'%s/g/mounts'\n", T, T);
+             "[ -d \"$6\" ] && [ ! -L \"$6\" ] || exit 34\necho \"$6 virtiofs nosuid,nodev\" >>'%s/g/mounts'\n", T, T);
     put("g/bin/mount", b, 0755);
     snprintf(b, sizeof b, "#!/bin/sh\n[ \"$1\" = -l ] && shift\necho \"umount $1\" >>'%s/g/log'\n"
              "awk -v p=\"$1\" '$1!=p' '%s/g/mounts' >'%s/g/mounts.n' && mv '%s/g/mounts.n' '%s/g/mounts'\n", T, T, T, T, T);
@@ -88,6 +89,10 @@ static void guest(const char *passwd) {
     put("g/bin/stat", b, 0755);
     snprintf(b, sizeof b, "#!/bin/sh\necho \"setfacl $*\" >>'%s/g/log'\n", T);
     put("g/bin/setfacl", b, 0755);
+    /* a named ACL entry that may write, for the folders listed in aclw */
+    put("g/aclw", "", 0);
+    snprintf(b, sizeof b, "#!/bin/sh\nfor p; do :; done\ngrep -qxF -- \"$p\" '%s/g/aclw' && echo 'user:someone:rwx'\nexit 0\n", T);
+    put("g/bin/getfacl", b, 0755);
     /* runuser -u <name> -- cmd...: the person's HOME from passwd */
     snprintf(b, sizeof b, "#!/bin/sh\n[ \"$1\" = -u ] || exit 1\nu=$2; shift 3\n"
              "h=$(awk -F: -v u=\"$u\" '$1==u {print $6}' '%s/g/passwd')\necho \"runuser $u\" >>'%s/g/log'\nHOME=$h exec \"$@\"\n", T, T);
@@ -172,6 +177,24 @@ int main(int argc, char **argv) {
     CHECK(!exists("media/dan/LordOS"), "taken places: never in a folder that isn't root's");
     CHECK(!mounted("media/frank/LordOS") && nmounts() == 2, "taken places: a disk called LordOS left alone (%d)", nmounts());
     CHECK(!exists("home/eve/LordOS") && !exists("home/dan/LordOS") && !exists("home/frank/LordOS"), "taken places: no link to them");
+
+    /* the person may have swapped things in /media/<name> (#292 review): LordOS a link to elsewhere in a folder of root's,
+     * LordOS a non-empty folder, a folder of root's others could write (fixed, then used), one with a write ACL */
+    guest("gina:1006:/bin/bash\nhank:1007:/bin/bash\nivy:1008:/bin/bash\njoe:1009:/bin/bash\n");
+    sh("mkdir -p '%s/g/etc' '%s/g/media/gina' '%s/g/media/hank/LordOS' '%s/g/media/ivy' '%s/g/media/joe' && ln -s '%s/g/etc' '%s/g/media/gina/LordOS' && touch '%s/g/media/hank/LordOS/x'",
+       T, T, T, T, T, T, T, T);
+    sh("chmod 0777 '%s/g/media/ivy' && for u in gina hank ivy joe; do echo '%s/g/media/'$u >>'%s/g/rootowned'; done && echo '%s/g/media/hank/LordOS' >>'%s/g/rootowned'", T, T, T, T, T);
+    sh("echo '%s/g/media/joe' >>'%s/g/aclw'", T, T);
+    r = run(NULL);
+    CHECK(r == 0 && !strcmp(out, "mounted"), "swapped places: exit %d, said '%s'", r, out);
+    CHECK(!mounted("media/gina/LordOS") && !mounted("etc") && nmounts() == 1, "swapped places: never through a LordOS link (%d)", nmounts());
+    CHECK(!mounted("media/hank/LordOS") && exists("media/hank/LordOS/x"), "swapped places: a LordOS with things in it left alone");
+    {
+        char p[PATH_MAX]; struct stat st;
+        snprintf(p, sizeof p, "%s/g/media/ivy", T);
+        CHECK(mounted("media/ivy/LordOS") && !stat(p, &st) && !(st.st_mode & 022), "swapped places: group and other write taken away, then mounted");
+    }
+    CHECK(!mounted("media/joe/LordOS") && !exists("media/joe/LordOS"), "swapped places: a folder a named ACL entry may write refused");
 
     /* a guest with no person: root's own /mnt/LordOS, as before */
     guest("root:0:/bin/bash\n");
