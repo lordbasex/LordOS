@@ -354,5 +354,16 @@
   "skin.address": "Adres",
   "skin.tasks": "Zadania plików i folderów",
   "skin.otherPlaces": "Inne miejsca",
-  "skin.details": "Szczegóły"
+  "skin.details": "Szczegóły",
+  "conflict.title": "Element o nazwie „{name}” już istnieje w „{folder}”",
+  "conflict.replaceDetail": "Zastąp przenosi do Kosza element, który jest tam teraz.",
+  "conflict.replaceFolderDetail": "Zastąp przenosi do Kosza folder, który jest tam teraz, razem z całą zawartością.",
+  "conflict.mergeDetail": "Scal umieszcza zawartość tego folderu w istniejącym i pyta o każdą nazwę, którą mają oba.",
+  "conflict.keepDetail": "Zachowaj oba nadaje nowemu elementowi numerowaną nazwę.",
+  "conflict.keepBoth": "Zachowaj oba",
+  "conflict.skip": "Pomiń",
+  "conflict.replace": "Zastąp",
+  "conflict.merge": "Scal",
+  "conflict.all": "Zrób to samo z pozostałymi konfliktami",
+  "conflict.trashFailed": "{name}: istniejący element nie mógł trafić do Kosza, więc został zachowany"
 }

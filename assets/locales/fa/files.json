@@ -346,5 +346,16 @@
   "skin.address": "نشانی",
   "skin.tasks": "کارهای پرونده و پوشه",
   "skin.otherPlaces": "جاهای دیگر",
-  "skin.details": "جزئیات"
+  "skin.details": "جزئیات",
+  "conflict.title": "موردی با نام «{name}» از قبل در «{folder}» هست",
+  "conflict.replaceDetail": "جایگزینی، موردی را که اکنون آنجاست به سطل زباله می‌برد.",
+  "conflict.replaceFolderDetail": "جایگزینی، پوشه‌ای را که اکنون آنجاست با همهٔ محتوایش به سطل زباله می‌برد.",
+  "conflict.mergeDetail": "ادغام، محتوای این پوشه را در پوشهٔ موجود می‌گذارد و دربارهٔ هر نامی که در هر دو هست می‌پرسد.",
+  "conflict.keepDetail": "نگه‌داشتن هر دو به مورد جدید نامی شماره‌دار می‌دهد.",
+  "conflict.keepBoth": "نگه‌داشتن هر دو",
+  "conflict.skip": "رد شدن",
+  "conflict.replace": "جایگزینی",
+  "conflict.merge": "ادغام",
+  "conflict.all": "برای بقیهٔ تداخل‌ها هم همین کار را بکن",
+  "conflict.trashFailed": "{name}: مورد موجود نتوانست به سطل زباله برود، پس نگه داشته شد"
 }

@@ -838,6 +838,9 @@ EOF
     # a paste of many items: the copies past lord-server's job slots wait their turn (apps/files/jobqueue.js, GitHub #104)
     if have node; then run "files-jobqueue-test (apps/files/jobqueue.js)" node tests/files_jobqueue_test.mjs
     else skip "files-jobqueue-test" "node"; fi
+    # a name already taken where items go: the answers offered and what each does (apps/files/conflicts.js, #263)
+    if have node; then run "files-conflicts-test (apps/files/conflicts.js, #263)" node tests/files_conflicts_test.mjs
+    else skip "files-conflicts-test" "node"; fi
     # the column view: what is picked in a deeper column is selected, Select All takes its column (apps/files/colview.js, GitHub #100, #170)
     if have node; then run "files-colview-test (apps/files/colview.js)" node tests/files_colview_test.mjs
     else skip "files-colview-test" "node"; fi
@@ -1249,6 +1252,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-drag-scene (apps/files/dnd.jsx)" node tests/menubar_test.mjs files_drag_scene.mjs
     else skip "files-drag-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#263) Files: a name already taken where an item is dragged asks; Replace trashes the one there first, Escape cancels
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
+    else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.6) Classic's taskbar on every display: three monitors, panels on the clicked bar's display, one timer
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-taskbar-test (themes/classic on every display, sdk/dock.js drop targets)" node tests/classic_taskbar_test.mjs

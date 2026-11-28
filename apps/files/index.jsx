@@ -17,13 +17,13 @@ import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
 import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
 import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs, LIST_CAP } from './locations.js';
 import {
-  fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
+  fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, transferAsking, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
   openersFor, openEntry,
 } from './ops.js';
 import { archiveVersion, archiveState, extractEntry, extractHere, compress, isArchiveFile } from './archive.js';
 import { NetGlyph, isShareFs, shareTitle, rememberHostName, ConnectSheet, RemoteSheet, useLan, hostEntries, lanStatus, netStatus, hostName, placeEntry } from './network.jsx';
 import { connectedEntries, netGroups } from './netplaces.js';
-import { GoToFolder, ConnectServer, FilesSettings } from './dialogs.jsx';
+import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
 import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide } from './prefs.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
@@ -342,6 +342,13 @@ export default function Files() {
   const cf = useCloudFiles(useMemo(() => flat.map((e) => e.path), [flat]));
   const curDir = baseLoc.type === 'dir' ? baseLoc.path : null;
   const curAcc = curDir ? cf.accountOf(curDir) : null;
+  // a name already taken where items are copied or moved (#263): the dialog asks, one conflict at a time (conflicts.js);
+  // stable functions, so the drag and drop listeners set up once use them too
+  const [conflict, setConflict] = useState(null);          // { c, resolve, all }
+  const conflictOpts = useRef(null);
+  conflictOpts.current = { canReplace: (p) => !cf.accountOf(p), t: tr };      // a cloud account's Trash deletes
+  const askConflict = useRef((c) => new Promise((resolve) => setConflict({ c, resolve, all: false }))).current;
+  const send = useRef((paths, dir, move, known) => transferAsking(paths, dir, move, known, askConflict, conflictOpts.current)).current;
   // outside the home folder and the user's disks a folder is only browsed (lord.fs reads there but
   // doesn't write): the actions that change it are left out
   // on a slow folder that is asked off the thread too, with the space left (rdirs' folders: fs.isRemote)
@@ -633,12 +640,12 @@ export default function Files() {
     if (!wDir) return;
     const c = pastePlan();
     const ask = pasteAsk(c);
-    if (!ask) { paste(wDir, knownNames(wDir), c); return; }
+    if (!ask) { paste(wDir, knownNames(wDir), c, askConflict, conflictOpts.current); return; }
     const dir = wDir;
     const app = shortAppName(linuxAppFor(ask.from)) || ask.from || tr('files.confirm.pasteAnotherApp');
     const lines = [...ask.names, ...(ask.more ? [tr('files.confirm.pasteMore', { count: formatNumber(ask.more) })] : [])];
     setConfirm({ text: tr('files.confirm.pasteFrom', { count: ask.count, app }), detail: lines.join('\n'), ok: tr('files.menu.paste'), cautious: true,
-      run: () => paste(dir, knownNames(dir), c) });
+      run: () => paste(dir, knownNames(dir), c, askConflict, conflictOpts.current) });
   };
   // a provider for a file no app here opens, or the person's choice that starts a machine first (ops.js openEntry):
   // asked, with "Always open .ext files with …" when offerAlways
@@ -776,7 +783,7 @@ export default function Files() {
         const into = dropOf(e.target);
         let mine = false;
         for (let n = e.target; n && !mine; n = n.parent) mine = n === root.current;
-        if (mine && into && into !== 'fav:' && into !== 'trash:') wayland.takeDrop((paths) => transfer(paths, into, false, knownNames(into)));
+        if (mine && into && into !== 'fav:' && into !== 'trash:') wayland.takeDrop((paths) => send(paths, into, false, knownNames(into)));
         return;
       }
       if (!p.moved) return;
@@ -789,7 +796,7 @@ export default function Files() {
       if (target === 'fav:') { p.paths.forEach(addFavorite); return; }
       if (p.favOnly || !target || p.paths.includes(target)) return;      // a mounted volume is never moved
       if (target === 'trash:') { trashRef.current(p.paths); return; }       // (cloud paths are asked about and deleted there)
-      transfer(p.paths, target, !e.alt, knownNames(target));
+      send(p.paths, target, !e.alt, knownNames(target));
     });
     return () => { mv(); up(); };
   }, []);
@@ -1407,6 +1414,10 @@ export default function Files() {
               label={tr('files.openWith.always', { ext: openExtOf(providerAsk.e.name), app: providerAsk.p.label })} />
           ) : null}
         </ConfirmDialog>
+      )}
+      {conflict && (
+        <ConflictDialog ask={conflict} onAll={(v) => setConflict((k) => (k ? { ...k, all: v } : k))}
+          onAnswer={(answer) => { const k = conflict; setConflict(null); k.resolve({ answer, all: k.all }); }} />
       )}
       {confirm && <Confirm text={confirm.text} detail={confirm.detail} okLabel={confirm.ok} destructive={!!confirm.destructive} cautious={!!confirm.cautious} onCancel={() => setConfirm(null)} onOk={() => { const c = confirm; setConfirm(null); c.run(); }} />}
       {sheet === 'goto' && <GoToFolder start={curDir ? `${curDir}/` : ''} onClose={() => setSheet(null)} onGo={(p) => { setSheet(null); navigate(dirLoc(p)); }} />}

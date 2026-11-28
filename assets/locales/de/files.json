@@ -346,5 +346,16 @@
   "skin.address": "Adresse",
   "skin.tasks": "Datei- und Ordneraufgaben",
   "skin.otherPlaces": "Andere Orte",
-  "skin.details": "Details"
+  "skin.details": "Details",
+  "conflict.title": "Ein Objekt namens „{name}“ ist in „{folder}“ bereits vorhanden",
+  "conflict.replaceDetail": "Ersetzen legt das Objekt, das jetzt dort ist, in den Papierkorb.",
+  "conflict.replaceFolderDetail": "Ersetzen legt den Ordner, der jetzt dort ist, mit allem darin in den Papierkorb.",
+  "conflict.mergeDetail": "Zusammenführen legt den Inhalt dieses Ordners in den vorhandenen und fragt bei jedem Namen nach, den beide haben.",
+  "conflict.keepDetail": "Beide behalten gibt dem neuen Objekt einen nummerierten Namen.",
+  "conflict.keepBoth": "Beide behalten",
+  "conflict.skip": "Überspringen",
+  "conflict.replace": "Ersetzen",
+  "conflict.merge": "Zusammenführen",
+  "conflict.all": "Bei den anderen Konflikten genauso verfahren",
+  "conflict.trashFailed": "{name}: Das vorhandene Objekt konnte nicht in den Papierkorb, daher wurde es behalten"
 }

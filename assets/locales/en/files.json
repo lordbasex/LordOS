@@ -346,5 +346,16 @@
   "skin.address": "Address",
   "skin.tasks": "File and Folder Tasks",
   "skin.otherPlaces": "Other Places",
-  "skin.details": "Details"
+  "skin.details": "Details",
+  "conflict.title": "An item named “{name}” already exists in “{folder}”",
+  "conflict.replaceDetail": "Replace moves the item that is there now to the Trash.",
+  "conflict.replaceFolderDetail": "Replace moves the folder that is there now, with everything in it, to the Trash.",
+  "conflict.mergeDetail": "Merge puts what this folder holds into the one there and asks about each name both have.",
+  "conflict.keepDetail": "Keep Both gives the new one a numbered name.",
+  "conflict.keepBoth": "Keep Both",
+  "conflict.skip": "Skip",
+  "conflict.replace": "Replace",
+  "conflict.merge": "Merge",
+  "conflict.all": "Do the same for the other conflicts",
+  "conflict.trashFailed": "{name}: the item there couldn’t go to the Trash, so it was kept"
 }

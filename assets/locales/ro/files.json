@@ -354,5 +354,16 @@
   "skin.address": "Adresă",
   "skin.tasks": "Activități pentru fișiere și foldere",
   "skin.otherPlaces": "Alte locuri",
-  "skin.details": "Detalii"
+  "skin.details": "Detalii",
+  "conflict.title": "Există deja un element numit „{name}” în „{folder}”",
+  "conflict.replaceDetail": "Înlocuiește mută în Coșul de gunoi elementul care este acolo acum.",
+  "conflict.replaceFolderDetail": "Înlocuiește mută în Coșul de gunoi dosarul care este acolo acum, cu tot conținutul lui.",
+  "conflict.mergeDetail": "Combină pune conținutul acestui dosar în cel existent și întreabă pentru fiecare nume pe care îl au amândouă.",
+  "conflict.keepDetail": "Păstrează-le pe amândouă dă elementului nou un nume numerotat.",
+  "conflict.keepBoth": "Păstrează-le pe amândouă",
+  "conflict.skip": "Omite",
+  "conflict.replace": "Înlocuiește",
+  "conflict.merge": "Combină",
+  "conflict.all": "Fă la fel pentru celelalte conflicte",
+  "conflict.trashFailed": "{name}: elementul existent nu a putut fi mutat în Coșul de gunoi, așa că a fost păstrat"
 }

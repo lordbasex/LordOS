@@ -346,5 +346,16 @@
   "skin.address": "Adresse",
   "skin.tasks": "Gestion des fichiers et dossiers",
   "skin.otherPlaces": "Autres emplacements",
-  "skin.details": "Détails"
+  "skin.details": "Détails",
+  "conflict.title": "Un élément nommé « {name} » existe déjà dans « {folder} »",
+  "conflict.replaceDetail": "Remplacer met à la Corbeille l’élément qui s’y trouve.",
+  "conflict.replaceFolderDetail": "Remplacer met à la Corbeille le dossier qui s’y trouve, avec tout son contenu.",
+  "conflict.mergeDetail": "Fusionner place le contenu de ce dossier dans celui qui s’y trouve et demande pour chaque nom présent dans les deux.",
+  "conflict.keepDetail": "Conserver les deux donne au nouvel élément un nom numéroté.",
+  "conflict.keepBoth": "Conserver les deux",
+  "conflict.skip": "Ignorer",
+  "conflict.replace": "Remplacer",
+  "conflict.merge": "Fusionner",
+  "conflict.all": "Faire de même pour les autres conflits",
+  "conflict.trashFailed": "{name} : l’élément qui s’y trouvait n’a pas pu aller à la Corbeille, il a donc été conservé"
 }

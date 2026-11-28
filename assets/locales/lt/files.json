@@ -354,5 +354,16 @@
   "skin.address": "Adresas",
   "skin.tasks": "Failų ir aplankų užduotys",
   "skin.otherPlaces": "Kitos vietos",
-  "skin.details": "Išsami informacija"
+  "skin.details": "Išsami informacija",
+  "conflict.title": "Elementas pavadinimu „{name}“ jau yra aplanke „{folder}“",
+  "conflict.replaceDetail": "Pakeisti perkelia ten dabar esantį elementą į šiukšlinę.",
+  "conflict.replaceFolderDetail": "Pakeisti perkelia ten dabar esantį aplanką su visu turiniu į šiukšlinę.",
+  "conflict.mergeDetail": "Sujungti perkelia šio aplanko turinį į esamą aplanką ir klausia apie kiekvieną pavadinimą, kurį turi abu.",
+  "conflict.keepDetail": "Palikti abu suteikia naujam elementui numeruotą pavadinimą.",
+  "conflict.keepBoth": "Palikti abu",
+  "conflict.skip": "Praleisti",
+  "conflict.replace": "Pakeisti",
+  "conflict.merge": "Sujungti",
+  "conflict.all": "Taip pat elgtis ir su kitais konfliktais",
+  "conflict.trashFailed": "{name}: ten buvusio elemento nepavyko perkelti į šiukšlinę, todėl jis paliktas"
 }

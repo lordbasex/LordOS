@@ -69,6 +69,28 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `net-test wifi-hidden` (33 checks, in `make test`) and `wifi_model_test.mjs` (45 checks, 26 new); not yet joined
   against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
 
+- **Files asks when a name is already taken** (#263). Copying, moving, pasting (Files' own copy or files copied in a
+  Linux app) or dropping (within Files, or from a Linux app) onto a name the folder already has used to give the new
+  item a free name ("notes 2.txt") without asking. Now a dialog says "An item named “notes.txt” already exists in
+  “Documents”" and offers **Cancel**, **Skip**, **Keep Both** (the free name, as before, and what Enter does),
+  **Replace** and, for a folder copied onto a folder, **Merge**; with more conflicts to come, **Do the same for the
+  other conflicts** answers the rest where that answer is offered. **Replace** sends the item there (a folder with
+  everything in it) to the Trash before the copy, never deletes it; it is not offered in a cloud account's folder,
+  whose Trash deletes, nor when the item there holds what is being moved; if the Trash refuses the item, it is kept
+  and that one copy left out ("…couldn’t go to the Trash, so it was kept"). **Merge** puts what the folder holds into
+  the one there and asks again for each name both have; it is offered for copies between local folders (a move would
+  leave the emptied folder behind, and a slow network folder isn't listed on the interface's thread). Every answer is
+  collected before anything starts, so **Cancel** (or Escape, or a click outside) leaves everything as it was and a
+  cut stays on the clipboard. Not conflicts, as before: Duplicate (a copy into its own folder), a move into its own
+  folder, and two items of one operation with one name. The rules are pure (`apps/files/conflicts.js`); the dialog is
+  `ConflictDialog` (`apps/files/dialogs.jsx`) on a new SDK `ChoiceDialog` (`sdk/controls.jsx`), a dialog of more than
+  two answers drawn and keyed like `ConfirmDialog` (`choiceKey` in `sdk/dialogkeys.js`: Escape cancels, Enter the safe
+  default, Tab and Shift+Tab round the buttons, Space the focused one; the buttons wrap for long translations). Texts
+  in all 35 interface languages. Tests: `tests/files_conflicts_test.mjs` (new, 45 checks: the answers each conflict
+  offers, Keep Both, Skip, Replace, Merge with conflicts inside, the same for all, Cancel, an answer not offered, what
+  is never a conflict, a slow folder's known names), `tests/files_conflict_scene.mjs` (new, 10 checks: a drag onto a
+  taken name in the real Files component asks, Replace trashes first and then moves, Escape moves nothing, Enter keeps
+  both, Skip) and `dialog_keys_test.mjs` (`choiceKey`, 12 more checks). docs/FILES.md.
 
 ### Fixed
 

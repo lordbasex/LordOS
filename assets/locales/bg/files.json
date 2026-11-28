@@ -346,5 +346,16 @@
   "skin.address": "Адрес",
   "skin.tasks": "Задачи за файлове и папки",
   "skin.otherPlaces": "Други места",
-  "skin.details": "Подробности"
+  "skin.details": "Подробности",
+  "conflict.title": "Вече има елемент с име „{name}“ в „{folder}“",
+  "conflict.replaceDetail": "„Замени“ премества в Кошчето елемента, който е там сега.",
+  "conflict.replaceFolderDetail": "„Замени“ премества в Кошчето папката, която е там сега, с всичко в нея.",
+  "conflict.mergeDetail": "„Обедини“ слага съдържанието на тази папка в онази и пита за всяко име, което имат и двете.",
+  "conflict.keepDetail": "„Запази и двете“ дава на новия елемент номерирано име.",
+  "conflict.keepBoth": "Запази и двете",
+  "conflict.skip": "Пропусни",
+  "conflict.replace": "Замени",
+  "conflict.merge": "Обедини",
+  "conflict.all": "Същото и за останалите конфликти",
+  "conflict.trashFailed": "{name}: елементът там не можа да отиде в Кошчето, затова е запазен"
 }

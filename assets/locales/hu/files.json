@@ -346,5 +346,16 @@
   "skin.address": "Cím",
   "skin.tasks": "Fájl- és mappafeladatok",
   "skin.otherPlaces": "Egyéb helyek",
-  "skin.details": "Részletek"
+  "skin.details": "Részletek",
+  "conflict.title": "Már van „{name}” nevű elem itt: „{folder}”",
+  "conflict.replaceDetail": "A Csere a Kukába helyezi az ott lévő elemet.",
+  "conflict.replaceFolderDetail": "A Csere a Kukába helyezi az ott lévő mappát, a teljes tartalmával együtt.",
+  "conflict.mergeDetail": "Az Egyesítés ennek a mappának a tartalmát az ott lévőbe teszi, és minden közös névnél rákérdez.",
+  "conflict.keepDetail": "A Mindkettő megtartása sorszámozott nevet ad az újnak.",
+  "conflict.keepBoth": "Mindkettő megtartása",
+  "conflict.skip": "Kihagyás",
+  "conflict.replace": "Csere",
+  "conflict.merge": "Egyesítés",
+  "conflict.all": "Ugyanígy a többi ütközésnél",
+  "conflict.trashFailed": "{name}: az ott lévő elem nem kerülhetett a Kukába, ezért megmaradt"
 }

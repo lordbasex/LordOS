@@ -338,5 +338,16 @@
   "skin.address": "주소",
   "skin.tasks": "파일 및 폴더 작업",
   "skin.otherPlaces": "기타 위치",
-  "skin.details": "자세히"
+  "skin.details": "자세히",
+  "conflict.title": "“{folder}”에 “{name}”(이)라는 이름의 항목이 이미 있습니다",
+  "conflict.replaceDetail": "대치는 지금 그곳에 있는 항목을 휴지통으로 옮깁니다.",
+  "conflict.replaceFolderDetail": "대치는 지금 그곳에 있는 폴더를 안의 모든 항목과 함께 휴지통으로 옮깁니다.",
+  "conflict.mergeDetail": "병합은 이 폴더의 내용을 기존 폴더에 넣고, 양쪽에 모두 있는 이름마다 묻습니다.",
+  "conflict.keepDetail": "모두 유지는 새 항목에 번호가 붙은 이름을 줍니다.",
+  "conflict.keepBoth": "모두 유지",
+  "conflict.skip": "건너뛰기",
+  "conflict.replace": "대치",
+  "conflict.merge": "병합",
+  "conflict.all": "다른 충돌에도 똑같이 적용",
+  "conflict.trashFailed": "{name}: 기존 항목을 휴지통으로 옮길 수 없어서 그대로 두었습니다"
 }

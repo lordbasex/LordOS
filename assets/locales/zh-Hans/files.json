@@ -338,5 +338,16 @@
   "skin.address": "地址",
   "skin.tasks": "文件和文件夹任务",
   "skin.otherPlaces": "其他位置",
-  "skin.details": "详细信息"
+  "skin.details": "详细信息",
+  "conflict.title": "“{folder}”中已有名为“{name}”的项目",
+  "conflict.replaceDetail": "“替换”会将现在那里的项目移到废纸篓。",
+  "conflict.replaceFolderDetail": "“替换”会将现在那里的文件夹连同其中的所有内容移到废纸篓。",
+  "conflict.mergeDetail": "“合并”会把这个文件夹中的内容放进已有的文件夹，并对两者都有的每个名称进行询问。",
+  "conflict.keepDetail": "“保留两者”会给新项目一个带编号的名称。",
+  "conflict.keepBoth": "保留两者",
+  "conflict.skip": "跳过",
+  "conflict.replace": "替换",
+  "conflict.merge": "合并",
+  "conflict.all": "对其他冲突执行相同操作",
+  "conflict.trashFailed": "{name}：无法将已有项目移到废纸篓，因此已保留"
 }

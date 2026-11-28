@@ -1,5 +1,5 @@
-// dialogs.jsx — Go to Folder, Connect to Server and Files → Settings: sheets inside the window.
-import { View, Text, Button, TextInput, ScrollView, Toggle, Segmented, useTheme, fs, addListener, spacing, typeScale, t as tr } from '@lordos/sdk';
+// dialogs.jsx — Go to Folder, Connect to Server and Files → Settings: sheets inside the window; the name conflict dialog.
+import { View, Text, Button, TextInput, ScrollView, Toggle, Segmented, useTheme, fs, addListener, spacing, typeScale, t as tr, ChoiceDialog, Checkbox } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS } from './glyphs.jsx';
 import { SIDEBAR_ITEMS, setPrefs, useFilesPrefs, toggleFavorite } from './prefs.js';
@@ -210,5 +210,25 @@ export function FilesSettings({ onClose }) {
       </ScrollView>
       <Actions><Button primary label={tr('files.close')} onClick={onClose} /></Actions>
     </Sheet>
+  );
+}
+
+// An item copied or moved has the name of one already in the folder (#263; conflicts.js): Cancel, Skip, Keep Both (the
+// default: Enter), Merge (a folder copied onto a folder) and Replace (the one there to the Trash), with "Do the same for
+// the other conflicts" while more may come. ask: { c: the conflict, all }
+const CHOICE_KEY = { skip: 'files.conflict.skip', keep: 'files.conflict.keepBoth', merge: 'files.conflict.merge', replace: 'files.conflict.replace' };
+export function ConflictDialog({ ask, onAnswer, onAll }) {
+  const c = ask.c;
+  const choices = c.choices.map((id) => ({ id, label: tr(CHOICE_KEY[id]), primary: id === 'keep' }));
+  const detail = [
+    c.choices.includes('replace') ? tr(c.dstDir ? 'files.conflict.replaceFolderDetail' : 'files.conflict.replaceDetail') : '',
+    c.choices.includes('merge') ? tr('files.conflict.mergeDetail') : '',
+    tr('files.conflict.keepDetail'),
+  ].filter(Boolean).join(' ');
+  return (
+    <ChoiceDialog title={tr('files.conflict.title', { name: c.name, folder: fs.basename(c.dir) })} detail={detail} choices={choices} dflt="keep"
+      cancelLabel={tr('files.cancel')} onChoose={onAnswer} onCancel={() => onAnswer('cancel')}>
+      {c.more ? <Checkbox checked={ask.all} onChange={(v) => onAll(!!v)} label={tr('files.conflict.all')} /> : null}
+    </ChoiceDialog>
   );
 }

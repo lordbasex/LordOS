@@ -1,5 +1,5 @@
 // dialog_keys_test.mjs — which confirmation dialog takes the keys, and what a key does in it (sdk/dialogkeys.js).
-import { defaultButton, dialogKey, keyOwner, blocksWindow, createDialogStack } from '../../sdk/dialogkeys.js';
+import { defaultButton, dialogKey, choiceKey, keyOwner, blocksWindow, createDialogStack } from '../../sdk/dialogkeys.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -28,6 +28,21 @@ eq('space: the focused action', dialogKey(key(' '), { destructive: true, focus: 
 eq('space: the focused cancel', dialogKey(key(' '), { destructive: true, focus: 'cancel' }), { press: 'cancel' });
 eq('space: no focus does the default', dialogKey(key(' '), { destructive: true }), { press: 'cancel' });
 eq('other keys: not ours', dialogKey(key('a'), { destructive: false, focus: 'ok' }), null);
+
+// a dialog of several answers (Files' name conflict, #263): Escape cancels, Enter the safe default, Tab round both ways
+const CH = { buttons: ['cancel', 'skip', 'keep', 'replace'], dflt: 'keep' };
+eq('choice: escape cancels', choiceKey(key('Escape'), { ...CH, focus: 'replace' }), { press: 'cancel' });
+eq('choice: enter presses the default, not the focused one', choiceKey(key('Enter'), { ...CH, focus: 'replace' }), { press: 'keep' });
+eq('choice: enter with Ctrl is not ours', choiceKey(key('Enter', { ctrl: true }), { ...CH, focus: 'keep' }), null);
+eq('choice: tab to the next', choiceKey(key('Tab'), { ...CH, focus: 'keep' }), { focus: 'replace' });
+eq('choice: tab round to the first', choiceKey(key('Tab'), { ...CH, focus: 'replace' }), { focus: 'cancel' });
+eq('choice: shift+tab back', choiceKey(key('Tab', { shift: true }), { ...CH, focus: 'skip' }), { focus: 'cancel' });
+eq('choice: shift+tab round to the last', choiceKey(key('Tab', { shift: true }), { ...CH, focus: 'cancel' }), { focus: 'replace' });
+eq('choice: tab from no focus starts at the default', choiceKey(key('Tab'), CH), { focus: 'replace' });
+eq('choice: space the focused one', choiceKey(key(' '), { ...CH, focus: 'replace' }), { press: 'replace' });
+eq('choice: space with no focus the default', choiceKey(key(' '), CH), { press: 'keep' });
+eq('choice: a focus not among the buttons is the default', choiceKey(key(' '), { ...CH, focus: 'merge' }), { press: 'keep' });
+eq('choice: other keys not ours', choiceKey(key('r'), CH), null);
 eq('arrow: not ours', dialogKey(key('ArrowLeft'), { destructive: false, focus: 'ok' }), null);
 
 // who has the keys: the newest dialog in front

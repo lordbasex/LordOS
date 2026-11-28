@@ -338,5 +338,16 @@
   "skin.address": "アドレス",
   "skin.tasks": "ファイルとフォルダーのタスク",
   "skin.otherPlaces": "その他の場所",
-  "skin.details": "詳細"
+  "skin.details": "詳細",
+  "conflict.title": "「{name}」という名前の項目は「{folder}」にすでにあります",
+  "conflict.replaceDetail": "「置き換える」を選ぶと、いまある項目はゴミ箱に移動します。",
+  "conflict.replaceFolderDetail": "「置き換える」を選ぶと、いまあるフォルダは中身ごとゴミ箱に移動します。",
+  "conflict.mergeDetail": "「結合」はこのフォルダの中身を既存のフォルダに入れ、両方にある名前ごとに確認します。",
+  "conflict.keepDetail": "「両方とも残す」を選ぶと、新しい項目に番号付きの名前が付きます。",
+  "conflict.keepBoth": "両方とも残す",
+  "conflict.skip": "スキップ",
+  "conflict.replace": "置き換える",
+  "conflict.merge": "結合",
+  "conflict.all": "ほかの競合にも同じ操作を適用",
+  "conflict.trashFailed": "{name}: 既存の項目をゴミ箱に移動できなかったため、残しました"
 }

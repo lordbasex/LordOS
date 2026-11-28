@@ -10,7 +10,7 @@ import { PackIcon } from './appskins.jsx';
 import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus } from './components.jsx';
 import { wm } from './windows.js';
 import { useStore } from './store.js';
-import { dialogStack, dialogKey, defaultButton, keyOwner } from './dialogkeys.js';
+import { dialogStack, dialogKey, choiceKey, defaultButton, keyOwner } from './dialogkeys.js';
 import { direction, t as tr } from './i18n.js';
 import { Lumo } from './mascot.js';
 import { optionIndex } from './handsmodel.js';
@@ -417,6 +417,59 @@ export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCan
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.m }}>
           <DialogButton t={t} label={cancelLabel || tr('shell.dialog.cancel')} onClick={onCancel} isDefault={dflt === 'cancel'} ring={owner && focus === 'cancel'} />
           <DialogButton t={t} label={okLabel} onClick={onOk} primary destructive={destructive} isDefault={dflt === 'ok'} ring={owner && focus === 'ok'} />
+        </View>
+      </View>
+    </View>
+  );
+}
+// A dialog of more than two answers, drawn and keyed like ConfirmDialog (sdk/dialogkeys.js choiceKey): Files' "already
+// exists" (Replace, Keep Both, Skip, Merge; #263). choices: [{ id, label, primary, destructive }] in the order drawn
+// after Cancel; dflt: the id Enter presses (a safe one); onChoose(id); onCancel (Escape, Cancel, a click outside).
+// The buttons wrap onto more lines when they don't fit (long translations).
+export function ChoiceDialog({ title, detail, choices, dflt, onChoose, onCancel, cancelLabel, area, children, handsDeny }) {
+  const t = useTheme();
+  const { id: win, focused } = useAppWindow();
+  const token = useRef({}).current;
+  const [focus, setFocus] = useState(dflt);
+  const owner = useStore(dialogStack, (list) => keyOwner(list) === token);
+  const latest = useRef(null);
+  latest.current = { onChoose, onCancel, buttons: ['cancel', ...choices.map((c) => c.id)], focus, dflt };
+  const root = useRef(null);
+  useEffect(() => {
+    dialogStack.open(token, win, focused);
+    dialogStack.setNode(token, root.current);
+    if (dialogStack.owner() === token) clearTextFocus();
+    return () => dialogStack.close(token);
+  }, []);
+  useEffect(() => { dialogStack.setFocused(token, focused); }, [focused]);
+  useEffect(() => { setFocus(dflt); }, [dflt, choices.map((c) => c.id).join(' ')]);
+  const personalRef = useRef(!!handsDeny);
+  personalRef.current = !!handsDeny;
+  useEffect(() => addListener('keydown', (e) => {
+    if (dialogStack.owner() !== token || hasTextFocus()) return;
+    if (personalRef.current && typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) return;
+    const p = latest.current;
+    const r = choiceKey(e, p);
+    if (r) dialogStack.take(e);
+    if (r?.focus) setFocus(r.focus);
+    else if (r?.press === 'cancel') p.onCancel();
+    else if (r?.press) p.onChoose(r.press);
+  }), []);
+  const a = area || { x: 0, y: 0, w: undefined, h: undefined };
+  return (
+    <View ref={root} handsDeny={!!handsDeny} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
+      backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
+      <View onClick={(e) => e.stopPropagation()} style={{ width: 440, maxWidth: '92%', padding: spacing.xl, gap: spacing.s, borderRadius: t.groupRadius + 2, backgroundColor: t.windowBg,
+        border: `1px solid ${t.separator}`, boxShadow: '0 14px 36px rgba(0,0,0,0.45)' }}>
+        <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
+        {detail ? <Text style={{ fontSize: typeScale.body, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{detail}</Text> : null}
+        {children || null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.m }}>
+          <DialogButton t={t} label={cancelLabel || tr('shell.dialog.cancel')} onClick={onCancel} isDefault={dflt === 'cancel'} ring={owner && focus === 'cancel'} />
+          {choices.map((c) => (
+            <DialogButton key={c.id} t={t} label={c.label} onClick={() => onChoose(c.id)} primary={!!c.primary} destructive={!!c.destructive}
+              isDefault={dflt === c.id} ring={owner && focus === c.id} />
+          ))}
         </View>
       </View>
     </View>

@@ -346,5 +346,16 @@
   "skin.address": "Ünvan",
   "skin.tasks": "Fayl və qovluq tapşırıqları",
   "skin.otherPlaces": "Digər yerlər",
-  "skin.details": "Təfərrüatlar"
+  "skin.details": "Təfərrüatlar",
+  "conflict.title": "“{folder}” qovluğunda artıq “{name}” adlı element var",
+  "conflict.replaceDetail": "Əvəz et hazırda orada olan elementi Zibil qutusuna köçürür.",
+  "conflict.replaceFolderDetail": "Əvəz et hazırda orada olan qovluğu, içindəki hər şeylə birlikdə, Zibil qutusuna köçürür.",
+  "conflict.mergeDetail": "Birləşdir bu qovluğun içindəkiləri oradakı qovluğa qoyur və hər ikisində olan hər ad barədə soruşur.",
+  "conflict.keepDetail": "Hər ikisini saxla yeni elementə nömrəli ad verir.",
+  "conflict.keepBoth": "Hər ikisini saxla",
+  "conflict.skip": "Keç",
+  "conflict.replace": "Əvəz et",
+  "conflict.merge": "Birləşdir",
+  "conflict.all": "Digər münaqişələr üçün də eyni şeyi et",
+  "conflict.trashFailed": "{name}: oradakı element Zibil qutusuna köçürülə bilmədi, ona görə saxlanıldı"
 }
