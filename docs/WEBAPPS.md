@@ -776,8 +776,8 @@ first time nothing waits or guesses. notifyd passes `suppress-sound` to the shel
 silently.
 
 **The notification log** (`webpage_notify_line`, `webbus.c`): each notification the page hands lord-web writes one
-line to the app's log (`/var/log/lordos/users/<user>/web/<app>-<profile>.log`), in the call log's budget of 60 lines a
-minute (`webcall_log_as`, shared with `webcall:`):
+line to the app's log (`/var/log/lordos/users/<user>/web/<app>-<profile>.log`), in the call log's state budget of 60 lines
+a minute (`webcall_log_as`, shared with `webcall:`'s state lines):
 
     notify: page tag 3 silent unknown renotify unknown shown
 
@@ -873,6 +873,29 @@ Voice and video calls in web apps (a messaging web app first, also video meeting
   element and requires frames shown there (`requestVideoFrameCallback`) as well as decoded, for VP8, VP9 and H.264: 59
   frames of 320×240 shown each in 4 s, H.264 through `vah264dec`; the same with `LIBGL_ALWAYS_SOFTWARE=1` (lord-web's
   shared-memory mode) and with `/dev/dri` hidden (H.264 through `openh264dec`, as in the build's test chroot).
+- **A call's videos: its own camera and the other side's (2026-11-28).** In the maintainer's video calls in a
+  messaging web app (`+4.2`) the other person saw our camera, but the call window's own tile and the other person's
+  video stayed empty or spinning; voice calls were fine. Reproduced without the app or its accounts
+  (`tests/webcalls_check.py --webrtc`, "preview"; `tests/webcalls_pair.py run`): WPE WebKit 2.54's GStreamer player
+  takes a MediaStream player for a file player while it creates its pipeline (`isMediaStreamPlayer()` reads `m_url`
+  and `m_source`, both set later), so `managePlayerSuspend()` suspends a muted `<video>` that isn't laid out yet (a
+  call page builds its tiles that way) and nothing resumes it, because MediaStream players skip the viewport checks:
+  readyState 0 and no frame at all, 0 of 0 shown in 3 s against 56 to 59 once fixed, for the camera with its
+  microphone, the camera alone and the camera an `RTCPeerConnection` sends. WebKit fixed it on 2026-11-17 (327013@main, after the GStreamer WebRTC backend was gone from
+  WebKit's main branch, but the player is shared); LordOS's build `+4.3` takes that fix
+  (`lordos-mediastream-player-suspend.patch`, [WPEWEBKIT.md](WPEWEBKIT.md)). Until every machine has it, lord-web
+  turns the suspension off with WebKit's own switch for its web processes (`WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS=1`,
+  `webcalls_engine_env`, set before the first web process starts; a muted video out of view then keeps playing, as one
+  in view does), which brings back the camera tiles on `+4.2`; with `+4.3` the engine passes the same checks without it
+  (`--bare-engine`). **Still open:** a received stream with audio and video together, in one muted `<video>` as a call
+  window may play it, shows 1 to 5 frames and then none when the sending tracks were live a few seconds before the call
+  was negotiated (the sender's video timestamps then jump by that delay); the same received video track alone, or the
+  stream when the call is negotiated at once, plays. GStreamer's log shows the received track's decoder in the WebRTC
+  pipeline stopping while that player exists and pushing its frames again once the player is torn down; not yet
+  understood, the same on `+4.2` and `+4.3`, and not known to be what the messaging web app does.
+  The `[OpenH264] ... cmInitParaError` line at every page load is OpenH264 refusing WebKit's first probe of the H.264
+  encoder (WebCodecs, before a size is known): `VideoEncoder` encodes H.264 at 640×480, 1280×720 and 1920×1080 right
+  after it on the same engine, so it is noise, not a failure.
 - **TURN URLs with `?transport=`.** WebKit 2.54's `RTCPeerConnection` refused every TURN server URL with a query (an
   inverted check), and sites hand out `turn:host:443?transport=tcp` (RFC 7065): a video meeting site's page threw
   `SyntaxError` when it created its connection. `lordos-turn-transport-query.patch` (`+4`) accepts exactly
@@ -897,11 +920,26 @@ Voice and video calls in web apps (a messaging web app first, also video meeting
     feature as required). Two headless Chromes through the same server, the same way, exchange 720p VP9 and Opus both ways.
   - So a call works today when the page offers with one transport; the answering side, several transports and the
     bridge's renegotiation are WebKit GStreamer WebRTC bugs still to fix (or to take from a newer WebKit) before a
-    messaging web app's calls can be expected to work. Not yet tried with the messaging app itself (it needs the
-    maintainer's account).
+    messaging web app's calls can be expected to work.
+  - **Again on 2026-11-28** with `+4.2` installed on the maintainer's PC (RX 580, not the chroot), Chrome 158 headless,
+    `tests/webcalls_pair.py run`, each side now also showing its camera and the received video in `<video>` elements:
+    **the engine offers, `balanced`**: connected, audio and video both ways (each side received about 750 Opus packets
+    and 700 H.264 frames of 640×480 in 15 s; the engine showed 302 frames of its camera, 290 of the received track and
+    291 of the received stream). **The engine offers, `max-bundle`**: the engine receives and shows everything, but
+    Chrome receives nothing: the engine's offer has no `a=ssrc` lines, so with one bundled transport Chrome sorts
+    packets by their MID header extension, and the engine sends that extension as id 9 on video and not at all on
+    audio while its own offer names id 2 (`a=extmap:2 ...sdes:mid`; seen in the RTP headers of a capture of the test's
+    own loopback traffic). **Chrome offers, the engine answers** (either policy): the answer still picks PCMU and keeps
+    one H.264 payload type, and no video flows either way. The messaging web app's own calls (2026-11-28, its call log)
+    always have the engine offering, to the app's own servers, and audio and our video reached the other person: what
+    was missing there was the two videos on our screen (above). Still open in WebKit's GStreamer backend, which WebKit
+    has since removed (LibWebRTC, `+5`, [WPEWEBKIT.md](WPEWEBKIT.md)).
 - **The call log** (`webcall.h`, `webcall.c`, `webcalls.c`, `webcall.js`): lines starting `webcall: ` in the app's log
   (`web/<app>-<profile>.log` in the user's log folder, docs/SYSTEM.md "Log files"; the Logs app and `lordos-issue` show
-  it), always on, at most 60 a minute. They say what the page has for calls, each peer connection, its ICE gathering,
+  it), always on, at most 60 a minute for the peer connections' states and 60 more for the lines that say whether
+  media flows (each direction's codec, size and frame rate, the candidate pair, errors, `getUserMedia`, the capture
+  state, the permission answers), so the states of the six or so connections a messaging web app makes at a time can't
+  crowd those out (since 2026-11-28; before, one budget, and those lines were the ones dropped). They say what the page has for calls, each peer connection, its ICE gathering,
   ICE connection, connection and signaling states, once connected (and every 5 minutes) the codec, size and frame rate
   of each direction and the kinds of ICE candidates in use, errors by name and the call that failed, `getUserMedia` and
   `getDisplayMedia` (what, the result, the error's name, each device as a closed word: `built-in`, `usb`,

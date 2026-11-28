@@ -10,6 +10,39 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+- **Web apps' video calls: our own camera tile and the other person's video stay empty** (the maintainer's video calls
+  in a messaging web app, 2026-11-28, `lordos-web` 0.8.9.6.1+ws175 on WPE WebKit `2.54.3-1~lordos13+4.2`: the other
+  person saw our camera and both heard each other, but the call window's own tile and the other person's video stayed
+  on an avatar or a spinner). Reproduced without the app or its accounts, with WebKit's mock camera: WPE WebKit 2.54's
+  GStreamer player took a MediaStream player for a file player while it built its pipeline (`isMediaStreamPlayer()`
+  reads two fields set later), so it suspended a muted `<video>` that wasn't laid out yet, the way a call page builds
+  its tiles, and nothing ever resumed it (readyState 0, no frame: 0 shown in 3 s, 53 to 59 once fixed). Fixed in WebKit on 2026-11-17 (327013@main); LordOS's WPE WebKit `+4.3` takes that fix
+  (`lordos-mediastream-player-suspend.patch`, `tools/pkg/wpewebkit-chroot.sh`; built and its test passed on amd64, not yet published), and until
+  every machine has it lord-web turns the suspension off for its web processes with WebKit's own switch
+  (`WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS=1`, `webcalls_engine_env`), which brings back the camera tiles on
+  `+4.2`. Still open: a received stream with audio and video in one muted `<video>` stops after a few frames when the
+  sending tracks were live a few seconds before the call was negotiated (the same on `+4.3`). docs/WEBAPPS.md "Calls"
+  and docs/WPEWEBKIT.md "A call's videos (since `+4.3`)".
+- **Web apps' call log keeps the lines that say whether media flows.** A messaging web app makes about six peer
+  connections at a time, and their state changes used up the 60 lines a minute, so each direction's codec, size and
+  frame rate were the lines dropped. Those lines (and the candidate pair, errors, `getUserMedia`, the capture state
+  and the permission answers) now have a budget of 60 a minute of their own (`webcall_rate_in`,
+  `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
+
+### Tests
+- `tests/webcalls_check.py --webrtc` checks a call window's videos: four muted `<video>` elements given their
+  `srcObject` before layout must show frames (`requestVideoFrameCallback`): the camera with its microphone, the camera
+  alone, the camera an `RTCPeerConnection` sends and a loopback call's received audio-and-video stream. `--bare-engine`
+  leaves lord-web's switch out (`WEBCALLS_BARE_ENGINE=1` in `build/webcalls-check`), so only the engine's own fix
+  passes; WPE WebKit's build test runs it that way. The received-stream case is printed as "open" until it is fixed.
+- `tests/webcalls_pair.py run <caller|callee> <bundle>`: the signaling server, lord-web's engine and headless Chrome at
+  once, each side showing its camera, the received video track and the received stream, with a verdict. On `+4.2`
+  (2026-11-28): the engine offering with `balanced` works both ways with every video shown; with `max-bundle` Chrome
+  receives nothing (the engine sends its MID header extension as id 9 on video and not at all on audio, while its offer
+  names id 2, and the offer has no `a=ssrc`); when Chrome offers, the engine's answer still picks PCMU and no video
+  flows (docs/WEBAPPS.md "Calls"). Both still open in WebKit's GStreamer WebRTC backend.
+
 ## [0.8.9.6.2-beta] - 2026-11-28
 
 An update of the package through the Store and `apt`, with no new images. **Hands**: an AI agent such as Claude Code

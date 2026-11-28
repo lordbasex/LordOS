@@ -480,9 +480,8 @@ PATCH
     #    A call's videos (+4.3, 2026-11-28): the GStreamer player took a MediaStream player for a file player while it
     #    created its pipeline (isMediaStreamPlayer() reads m_url and m_source, both set later), so a muted MediaStream
     #    <video> not laid out yet was suspended and never resumed (no frame at all: a call window's own camera tile and
-    #    the other side's video stayed empty), and its video sink got QoS and max-lateness, whose QoS events, in the
-    #    player's running time, reach the received track's decoder and drop its frames. WebKit's own fix, 327013@main
-    #    (docs/WPEWEBKIT.md, "A call's videos (since +4.3)")
+    #    the other side's video stayed empty), and its video sink got file playback's QoS and max-lateness. WebKit's
+    #    own fix, 327013@main (docs/WPEWEBKIT.md, "A call's videos (since +4.3)")
     cat > debian/patches/lordos-mediastream-player-suspend.patch <<'PATCH'
 Description: [GStreamer] MediaStream players are not detected as such while their pipeline is created
  isMediaStreamPlayer() relies on m_source or m_url, but both are set only after createGSTPlayBin(). During pipeline
