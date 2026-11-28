@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Đã kết nối",
   "wifi.connect": "Kết nối",
   "wifi.notInRange": "Ngoài vùng phủ sóng",
-  "wifi.knownFooter": "LordOS tự kết nối vào mạng đã lưu khi mạng đó trong vùng phủ sóng. Quên sẽ xóa mạng và mật khẩu của nó khỏi máy tính này."
+  "wifi.knownFooter": "LordOS tự kết nối vào mạng đã lưu khi mạng đó trong vùng phủ sóng. Quên sẽ xóa mạng và mật khẩu của nó khỏi máy tính này.",
+  "wifi.joinHidden": "Kết nối mạng ẩn…",
+  "wifi.hiddenTitle": "Kết nối với một mạng ẩn",
+  "wifi.hiddenHint": "Mạng ẩn không phát tên của nó. Hãy nhập tên chính xác như đã đặt trên bộ định tuyến, kể cả chữ hoa.",
+  "wifi.ssid": "Tên mạng",
+  "wifi.security": "Bảo mật",
+  "wifi.secNone": "Không",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "ẩn",
+  "wifi.errSsidEmpty": "Hãy nhập tên mạng.",
+  "wifi.errSsidChars": "Tên mạng có ký tự không thể dùng.",
+  "wifi.errSsidLong": "Tên mạng quá dài: tối đa 32 byte (chữ có dấu và emoji chiếm hơn một byte).",
+  "wifi.errSecurity": "Hãy chọn kiểu bảo mật của mạng.",
+  "wifi.errPassChars": "Mật khẩu có ký tự không thể dùng.",
+  "wifi.errPassShort": "Mật khẩu cần ít nhất 8 ký tự.",
+  "wifi.errPassLong": "Mật khẩu quá dài cho kiểu bảo mật này."
 }

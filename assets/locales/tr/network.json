@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Bağlı",
   "wifi.connect": "Bağlan",
   "wifi.notInRange": "Kapsama alanı dışında",
-  "wifi.knownFooter": "LordOS, kayıtlı bir ağ kapsama alanındayken ona kendiliğinden bağlanır. Unut, ağı ve parolasını bu bilgisayardan kaldırır."
+  "wifi.knownFooter": "LordOS, kayıtlı bir ağ kapsama alanındayken ona kendiliğinden bağlanır. Unut, ağı ve parolasını bu bilgisayardan kaldırır.",
+  "wifi.joinHidden": "Gizli ağa katıl…",
+  "wifi.hiddenTitle": "Gizli bir ağa katıl",
+  "wifi.hiddenHint": "Gizli bir ağ adını yayınlamaz. Adı yönlendiricide ayarlandığı gibi, büyük harfler dahil tam olarak yazın.",
+  "wifi.ssid": "Ağ adı",
+  "wifi.security": "Güvenlik",
+  "wifi.secNone": "Yok",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "gizli",
+  "wifi.errSsidEmpty": "Ağ adını yazın.",
+  "wifi.errSsidChars": "Ağ adında kullanılamayan karakterler var.",
+  "wifi.errSsidLong": "Ağ adı çok uzun: en fazla 32 bayt (aksanlı harfler ve emojiler birden fazla yer kaplar).",
+  "wifi.errSecurity": "Ağın güvenliğini seçin.",
+  "wifi.errPassChars": "Parolada kullanılamayan karakterler var.",
+  "wifi.errPassShort": "Parola en az 8 karakter olmalıdır.",
+  "wifi.errPassLong": "Parola bu güvenlik için çok uzun."
 }

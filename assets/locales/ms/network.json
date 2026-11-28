@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Disambungkan",
   "wifi.connect": "Sambung",
   "wifi.notInRange": "Di luar liputan",
-  "wifi.knownFooter": "LordOS menyertai rangkaian yang disimpan dengan sendiri apabila ia dalam liputan. Lupakan membuang rangkaian dan kata laluannya daripada komputer ini."
+  "wifi.knownFooter": "LordOS menyertai rangkaian yang disimpan dengan sendiri apabila ia dalam liputan. Lupakan membuang rangkaian dan kata laluannya daripada komputer ini.",
+  "wifi.joinHidden": "Sertai rangkaian tersembunyi…",
+  "wifi.hiddenTitle": "Sertai rangkaian tersembunyi",
+  "wifi.hiddenHint": "Rangkaian tersembunyi tidak menyiarkan namanya. Taip nama tepat seperti yang ditetapkan pada penghala, termasuk huruf besar.",
+  "wifi.ssid": "Nama rangkaian",
+  "wifi.security": "Keselamatan",
+  "wifi.secNone": "Tiada",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "tersembunyi",
+  "wifi.errSsidEmpty": "Taip nama rangkaian.",
+  "wifi.errSsidChars": "Nama rangkaian mengandungi aksara yang tidak boleh digunakan.",
+  "wifi.errSsidLong": "Nama rangkaian terlalu panjang: paling banyak 32 bait (huruf beraksen dan emoji mengambil lebih daripada satu).",
+  "wifi.errSecurity": "Pilih keselamatan rangkaian.",
+  "wifi.errPassChars": "Kata laluan mengandungi aksara yang tidak boleh digunakan.",
+  "wifi.errPassShort": "Kata laluan memerlukan sekurang-kurangnya 8 aksara.",
+  "wifi.errPassLong": "Kata laluan terlalu panjang untuk keselamatan ini."
 }

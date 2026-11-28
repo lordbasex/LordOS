@@ -373,6 +373,14 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 6.7 | It ends on what the shell knows of the window, never its content (closed, title changed, a person-only surface, dialog or prompt gone; held two looks after a 2 s settling time), on Stop (`stopped`) or at its timeout | Test (`build/hands-test`: detection per hint, settling, Stop, the timeout, the agent leaving; `tests/hands_e2e.py`: a 10 s timeout) | Holds in the tests |
 | 6.7 | `Handoff(sssu)` answers every 20 s with `waiting` and lordos-mcp asks again, so no D-Bus call waits for minutes | Test (`build/hands-test`: the poll's limit, an end between two calls answered to the next one) | Holds in the test |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): hidden Wi-Fi networks; the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 2.4 | Settings → Network → Wi-Fi → Join hidden network… goes through the existing `net-wifi-connect` with an optional line of closed words (`hidden`, `security=open\|wpa2\|wpa3\|wpa2-wpa3`) that root parses again; no new admin action | Test (`net-test wifi-hidden`: `wifi_parse_opts`, `wifi_key_mgmt`, `wifi_pass_ok`; `wifi_model_test.mjs`: `hiddenError`, `connectArg`, 45 checks) | Partly tested: not yet joined against a real hidden access point |
+| 2.4 | A saved hidden network is rejoined by itself, is marked hidden and can be forgotten | Design (`scan_ssid=1` on every network loaded, `wifi.c`; the `.json`'s `hidden`) | Not yet on hardware |
+| 2.4 | WPA3-Personal requires management frame protection; WPA2 and WPA3 chosen by name are pinned at boot too | Design (`ieee80211w 2`, the `.key`'s `sec=`) | Untested: no WPA3 access point in the test bench |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in

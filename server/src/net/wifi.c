@@ -11,7 +11,13 @@
  * <ssid in hex>.key (0600: the password, "pass=…"). A network saved by the LordOS Imager's first-run
  * file (lordos-firstrun, docs/IMAGER.md) has the already derived key instead ("psk=<64 hex>"), so
  * the password never reaches the card: it joins WPA2/WPA3-transition networks (not WPA3-only ones,
- * which need the password itself for SAE). */
+ * which need the password itself for SAE).
+ *
+ * Hidden networks (0.8.9.6.3): every network is loaded with scan_ssid=1, so wpa_supplicant probes for it by name
+ * and one that doesn't broadcast its SSID is found and rejoined like any other. Joining one by name
+ * (Settings → Network → Wi-Fi → "Join hidden network…") adds net-wifi-connect's fourth line (wifi_parse_opts):
+ * "hidden" marks it in the public .json, and "security=wpa2|wpa3" pins key_mgmt to that one (kept as "sec=" in the
+ * .key so the boot-time reload does the same), since there is no scan result to say what the network uses. */
 #include "netpriv.h"
 #include "../admin.h"
 
@@ -111,6 +117,54 @@ static int find_network(const char *ifname, const char *ssidhex) {
     return -1;
 }
 
+int wifi_parse_opts(const char *line, WifiOpts *o) {
+    o->hidden = 0;
+    o->sec = WIFI_SEC_AUTO;
+    if (!line) return 0;
+    size_t n = strlen(line);
+    if (n > 63) return -1;
+    int seen_sec = 0;
+    const char *p = line;
+    while (*p) {
+        const char *e = strchr(p, ' ');
+        size_t k = e ? (size_t)(e - p) : strlen(p);
+        if (k == 0) return -1;                       /* two spaces, or one at either end */
+        if (k == 6 && !strncmp(p, "hidden", 6)) {
+            if (o->hidden) return -1;
+            o->hidden = 1;
+        } else if (k > 9 && !strncmp(p, "security=", 9)) {
+            if (seen_sec++) return -1;
+            const char *v = p + 9;
+            size_t vl = k - 9;
+            if (vl == 4 && !strncmp(v, "open", 4)) o->sec = WIFI_SEC_OPEN;
+            else if (vl == 4 && !strncmp(v, "wpa2", 4)) o->sec = WIFI_SEC_WPA2;
+            else if (vl == 4 && !strncmp(v, "wpa3", 4)) o->sec = WIFI_SEC_WPA3;
+            else if (vl == 9 && !strncmp(v, "wpa2-wpa3", 9)) o->sec = WIFI_SEC_MIXED;
+            else return -1;
+        } else return -1;
+        if (!e) break;
+        p = e + 1;
+        if (!*p) return -1;                          /* a trailing space */
+    }
+    return 0;
+}
+
+const char *wifi_key_mgmt(int sec, size_t pl) {
+    switch (sec) {
+    case WIFI_SEC_OPEN:  return pl == 0 ? "NONE" : NULL;
+    case WIFI_SEC_WPA2:  return pl >= 8 && pl <= 63 ? "WPA-PSK WPA-PSK-SHA256" : NULL;
+    case WIFI_SEC_WPA3:  return pl >= 8 && pl <= 128 ? "SAE" : NULL;
+    case WIFI_SEC_MIXED: return pl >= 8 && pl <= 63 ? "WPA-PSK WPA-PSK-SHA256 SAE" : NULL;
+    case WIFI_SEC_AUTO:
+        if (pl == 0) return "NONE";
+        if (pl >= 8 && pl <= 63) return "WPA-PSK WPA-PSK-SHA256 SAE";
+        return pl >= 8 && pl <= 128 ? "SAE" : NULL;
+    default: return NULL;
+    }
+}
+
+int wifi_pass_ok(int sec, const char *pass) { return pass && valid_pass(pass) && wifi_key_mgmt(sec, strlen(pass)) != NULL; }
+
 static int is_psk_hex(const char *p) {
     if (strlen(p) != 64) return 0;
     for (const char *c = p; *c; c++) if (!((*c >= '0' && *c <= '9') || (*c >= 'a' && *c <= 'f'))) return 0;
@@ -118,8 +172,9 @@ static int is_psk_hex(const char *p) {
 }
 
 /* Loads (or replaces) a network in wpa_supplicant. Empty pass = open. psk (or NULL): a derived
- * WPA2 key in hex, used instead of the password (WPA2 only). Returns the id. */
-static int load_network_psk(const char *ifname, const char *ssid, const char *pass, const char *psk) {
+ * WPA2 key in hex, used instead of the password (WPA2 only). sec: WIFI_SEC_* (AUTO: what the password allows).
+ * Returns the id. */
+static int load_network_psk(const char *ifname, const char *ssid, const char *pass, const char *psk, int sec) {
     char sh[72], cmd[400], r[64];
     hex((const uint8_t *)ssid, strlen(ssid), sh);
     int old = find_network(ifname, sh);
@@ -139,14 +194,15 @@ static int load_network_psk(const char *ifname, const char *ssid, const char *pa
         ok = ok && ctrl_ok(ifname, cmd) == 0;
         snprintf(cmd, sizeof cmd, "SET_NETWORK %d ieee80211w 1", id);
         ctrl_ok(ifname, cmd);
-    } else if (!pass[0]) {
-        snprintf(cmd, sizeof cmd, "SET_NETWORK %d key_mgmt NONE", id);
-        ok = ok && ctrl_ok(ifname, cmd) == 0;
     } else {
         size_t pl = strlen(pass);
-        int wpa2 = pl >= 8 && pl <= 63;
-        snprintf(cmd, sizeof cmd, "SET_NETWORK %d key_mgmt %s", id, wpa2 ? "WPA-PSK WPA-PSK-SHA256 SAE" : "SAE");
-        ok = ok && ctrl_ok(ifname, cmd) == 0;
+        const char *km = wifi_key_mgmt(sec, pl);
+        if (!km) ok = 0;
+        else {
+            snprintf(cmd, sizeof cmd, "SET_NETWORK %d key_mgmt %s", id, km);
+            ok = ok && ctrl_ok(ifname, cmd) == 0;
+        }
+        int wpa2 = km && strstr(km, "WPA-PSK") != NULL, sae = km && strstr(km, "SAE") != NULL;
         if (wpa2) {
             uint8_t psk[32];
             char ph[65];
@@ -155,17 +211,30 @@ static int load_network_psk(const char *ifname, const char *ssid, const char *pa
             snprintf(cmd, sizeof cmd, "SET_NETWORK %d psk %s", id, ph);
             ok = ok && ctrl_ok(ifname, cmd) == 0;
         }
-        snprintf(cmd, sizeof cmd, "SET_NETWORK %d sae_password \"%s\"", id, pass);
-        if (ctrl_ok(ifname, cmd)) admin_event("net wifi %s no-sae", ifname);   /* wpa_supplicant without SAE: stays WPA2 */
-        snprintf(cmd, sizeof cmd, "SET_NETWORK %d ieee80211w 1", id);
-        ctrl_ok(ifname, cmd);
+        if (sae) {
+            snprintf(cmd, sizeof cmd, "SET_NETWORK %d sae_password \"%s\"", id, pass);
+            if (ctrl_ok(ifname, cmd)) admin_event("net wifi %s no-sae", ifname);   /* wpa_supplicant without SAE: stays WPA2 */
+        }
+        if (wpa2 || sae) {
+            /* WPA3-only requires management frame protection; the others offer it */
+            snprintf(cmd, sizeof cmd, "SET_NETWORK %d ieee80211w %d", id, sae && !wpa2 && sec == WIFI_SEC_WPA3 ? 2 : 1);
+            ctrl_ok(ifname, cmd);
+        }
+        memset(cmd, 0, sizeof cmd);
     }
     snprintf(cmd, sizeof cmd, "ENABLE_NETWORK %d", id);
     ok = ok && ctrl_ok(ifname, cmd) == 0;
     return ok ? id : -1;
 }
 
-static int load_network(const char *ifname, const char *ssid, const char *pass) { return load_network_psk(ifname, ssid, pass, NULL); }
+static int load_network(const char *ifname, const char *ssid, const char *pass, int sec) { return load_network_psk(ifname, ssid, pass, NULL, sec); }
+
+/* The security a saved .key pins ("sec=wpa2|wpa3", written for a network joined by name), else WIFI_SEC_AUTO. */
+static int saved_sec(const char *keytext) {
+    char v[16] = "";
+    if (keytext) kv_get(keytext, "sec", 0, v, sizeof v);
+    return !strcmp(v, "wpa2") ? WIFI_SEC_WPA2 : !strcmp(v, "wpa3") ? WIFI_SEC_WPA3 : WIFI_SEC_AUTO;
+}
 
 /* What a saved <ssid in hex>.key holds: WIFI_SAVED_PASS (a password), WIFI_SAVED_PSK (a derived
  * key) or WIFI_SAVED_OPEN (nothing usable: an open network, or a file that isn't valid). */
@@ -190,8 +259,9 @@ static int load_saved(const char *ifname, const char *ssid, const char *path) {
     kv_get(t, "pass", 0, pass, sizeof pass);
     kv_get(t, "psk", 0, psk, sizeof psk);
     int id = -1;
-    if (psk[0]) { if (is_psk_hex(psk)) id = load_network_psk(ifname, ssid, "", psk); }
-    else if (valid_pass(pass)) id = load_network(ifname, ssid, pass);
+    int sec = saved_sec(t);
+    if (psk[0]) { if (is_psk_hex(psk)) id = load_network_psk(ifname, ssid, "", psk, WIFI_SEC_AUTO); }
+    else if (valid_pass(pass)) id = load_network(ifname, ssid, pass, wifi_key_mgmt(sec, strlen(pass)) ? sec : WIFI_SEC_AUTO);
     memset(pass, 0, sizeof pass);
     memset(psk, 0, sizeof psk);
     memset(t, 0, strlen(t));
@@ -411,37 +481,58 @@ void wifi_act_scan(const char *ifname) {
     admin_say("OK", "%d", n); /* i18n-ok: a count (data) */
 }
 
-void wifi_act_connect(const char *ifname, const char *ssid, const char *pass) {
+/* The public part of a saved network: its name, open or not ("psk" covers every kind of key, as before), and for one
+ * joined by name "hidden": true and the pinned "auth" (wpa2 / wpa3). */
+static int save_meta(const char *sh, const char *ssid, int secured, int sec, int hidden) {
+    char path[160];
+    Buf meta = {0};
+    buf_printf(&meta, "{\"ssid\":");
+    buf_json_str(&meta, ssid);
+    buf_printf(&meta, ",\"security\":\"%s\"", secured ? "psk" : "open");
+    if (sec == WIFI_SEC_WPA2 || sec == WIFI_SEC_WPA3) buf_printf(&meta, ",\"auth\":\"%s\"", sec == WIFI_SEC_WPA2 ? "wpa2" : "wpa3");
+    if (hidden) buf_printf(&meta, ",\"hidden\":true");
+    buf_printf(&meta, "}\n");
+    snprintf(path, sizeof path, NET_WIFI_DIR "/%s.json", sh);
+    int ok = meta.p && !meta.oom && write_file_atomic(path, meta.p, meta.len, 0644) == 0;
+    buf_free(&meta);
+    return ok ? 0 : -1;
+}
+
+void wifi_act_connect(const char *ifname, const char *ssid, const char *pass, const WifiOpts *o) {
+    static const WifiOpts none = { 0, WIFI_SEC_AUTO };
+    if (!o) o = &none;
     if (!valid_ssid(ssid)) { admin_err("wifi.invalidSsid", NULL); return; }
-    if (!valid_pass(pass) || (pass[0] && strlen(pass) < 8)) { admin_err("wifi.invalidPassword", NULL); return; }
-    char sh[72], path[160], keyp[160];
+    if (!valid_pass(pass)) { admin_err("wifi.invalidPassword", NULL); return; }
+    char sh[72], keyp[160];
     hex((const uint8_t *)ssid, strlen(ssid), sh);
     snprintf(keyp, sizeof keyp, NET_WIFI_DIR "/%s.key", sh);
     /* No password for a network saved with one (a click on a saved network, GitHub #124): join it
-     * with what is saved. Saving it again would turn it into an open network and lose its key. */
-    char *saved = pass[0] ? NULL : read_file(keyp, 1024, NULL);
+     * with what is saved. Saving it again would turn it into an open network and lose its key. Choosing
+     * "None" for a network joined by name is the person saying it is open: that one is saved again. */
+    char *saved = pass[0] || o->sec == WIFI_SEC_OPEN ? NULL : read_file(keyp, 1024, NULL);
     int keep = saved && wifi_saved_kind(saved) != WIFI_SAVED_OPEN;
+    int keep_sec = keep ? saved_sec(saved) : WIFI_SEC_AUTO;
     if (saved) { memset(saved, 0, strlen(saved)); free(saved); }
+    if (!keep && !wifi_pass_ok(o->sec, pass)) { admin_err("wifi.invalidPassword", NULL); return; }
     if (!keep) {
-        /* it's saved: public part (ssid, security) and secret part (password) */
-        Buf meta = {0};
-        buf_printf(&meta, "{\"ssid\":");
-        buf_json_str(&meta, ssid);
-        buf_printf(&meta, ",\"security\":\"%s\"}\n", pass[0] ? "psk" : "open");
-        snprintf(path, sizeof path, NET_WIFI_DIR "/%s.json", sh);
-        int ok = meta.p && write_file_atomic(path, meta.p, meta.len, 0644) == 0;
-        buf_free(&meta);
-        char sec[200];
-        int sl = snprintf(sec, sizeof sec, "pass=%s\n", pass);
-        ok = ok && write_file_atomic(keyp, sec, (size_t)sl, 0600) == 0;
+        /* it's saved: public part (ssid, security) and secret part (password, and the security pinned by name) */
+        int pin = o->sec == WIFI_SEC_WPA2 || o->sec == WIFI_SEC_WPA3;
+        int ok = save_meta(sh, ssid, pass[0] != 0, o->sec, o->hidden) == 0;
+        char sec[220];
+        int sl = snprintf(sec, sizeof sec, "pass=%s\n%s", pass, pin ? (o->sec == WIFI_SEC_WPA2 ? "sec=wpa2\n" : "sec=wpa3\n") : "");
+        ok = ok && sl > 0 && (size_t)sl < sizeof sec && write_file_atomic(keyp, sec, (size_t)sl, 0600) == 0;
         memset(sec, 0, sizeof sec);
         if (!ok) { admin_err("wifi.saveFailed", NULL); return; }
+    } else if (o->hidden && save_meta(sh, ssid, 1, keep_sec, 1)) {
+        /* a saved network joined again by name: only its public part learns it is hidden */
+        admin_err("wifi.saveFailed", NULL);
+        return;
     }
     char wname[40];
     snprintf(wname, sizeof wname, "wpa:%s", ifname);
     int fresh = !admin_daemon_running(wname);
     if (wifi_start(ifname)) { admin_err("wifi.startFailed", "name", ifname, NULL); return; }
-    int id = fresh ? find_network(ifname, sh) : keep ? load_saved(ifname, ssid, keyp) : load_network(ifname, ssid, pass);
+    int id = fresh ? find_network(ifname, sh) : keep ? load_saved(ifname, ssid, keyp) : load_network(ifname, ssid, pass, o->sec);
     if (id < 0) { admin_err("wifi.rejected", NULL); return; }
     char cmd[48];
     snprintf(cmd, sizeof cmd, "SELECT_NETWORK %d", id);

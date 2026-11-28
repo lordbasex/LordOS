@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Connected",
   "wifi.connect": "Connect",
   "wifi.notInRange": "Not in range",
-  "wifi.knownFooter": "LordOS joins a saved network by itself when it is in range. Forget removes the network and its password from this computer."
+  "wifi.knownFooter": "LordOS joins a saved network by itself when it is in range. Forget removes the network and its password from this computer.",
+  "wifi.joinHidden": "Join hidden network…",
+  "wifi.hiddenTitle": "Join a hidden network",
+  "wifi.hiddenHint": "A hidden network doesn't broadcast its name. Type the name exactly as it is set on the router, capitals included.",
+  "wifi.ssid": "Network name",
+  "wifi.security": "Security",
+  "wifi.secNone": "None",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "hidden",
+  "wifi.errSsidEmpty": "Type the network name.",
+  "wifi.errSsidChars": "The network name has characters that can't be used.",
+  "wifi.errSsidLong": "The network name is too long: at most 32 bytes (accented letters and emoji take more than one).",
+  "wifi.errSecurity": "Choose the network's security.",
+  "wifi.errPassChars": "The password has characters that can't be used.",
+  "wifi.errPassShort": "The password needs at least 8 characters.",
+  "wifi.errPassLong": "The password is too long for this security."
 }

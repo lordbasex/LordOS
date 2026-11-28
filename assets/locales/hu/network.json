@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} – Csatlakozva",
   "wifi.connect": "Csatlakozás",
   "wifi.notInRange": "Hatótávon kívül",
-  "wifi.knownFooter": "A LordOS magától csatlakozik egy mentett hálózathoz, ha az hatótávon belül van. Az Elfelejtés törli a hálózatot és a jelszavát erről a számítógépről."
+  "wifi.knownFooter": "A LordOS magától csatlakozik egy mentett hálózathoz, ha az hatótávon belül van. Az Elfelejtés törli a hálózatot és a jelszavát erről a számítógépről.",
+  "wifi.joinHidden": "Csatlakozás rejtett hálózathoz…",
+  "wifi.hiddenTitle": "Csatlakozás rejtett hálózathoz",
+  "wifi.hiddenHint": "A rejtett hálózat nem sugározza a nevét. Írd be a nevet pontosan úgy, ahogy a routeren be van állítva, a nagybetűkkel együtt.",
+  "wifi.ssid": "Hálózat neve",
+  "wifi.security": "Biztonság",
+  "wifi.secNone": "Nincs",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "rejtett",
+  "wifi.errSsidEmpty": "Írd be a hálózat nevét.",
+  "wifi.errSsidChars": "A hálózat neve nem használható karaktereket tartalmaz.",
+  "wifi.errSsidLong": "A hálózat neve túl hosszú: legfeljebb 32 bájt (az ékezetes betűk és az emojik egynél többet foglalnak).",
+  "wifi.errSecurity": "Válaszd ki a hálózat biztonságát.",
+  "wifi.errPassChars": "A jelszó nem használható karaktereket tartalmaz.",
+  "wifi.errPassShort": "A jelszónak legalább 8 karakterből kell állnia.",
+  "wifi.errPassLong": "A jelszó túl hosszú ehhez a biztonsághoz."
 }

@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} – Verbunden",
   "wifi.connect": "Verbinden",
   "wifi.notInRange": "Nicht in Reichweite",
-  "wifi.knownFooter": "LordOS verbindet sich von selbst mit einem gespeicherten Netzwerk, wenn es in Reichweite ist. „Vergessen“ entfernt das Netzwerk und sein Passwort von diesem Computer."
+  "wifi.knownFooter": "LordOS verbindet sich von selbst mit einem gespeicherten Netzwerk, wenn es in Reichweite ist. „Vergessen“ entfernt das Netzwerk und sein Passwort von diesem Computer.",
+  "wifi.joinHidden": "Mit verborgenem Netzwerk verbinden…",
+  "wifi.hiddenTitle": "Mit einem verborgenen Netzwerk verbinden",
+  "wifi.hiddenHint": "Ein verborgenes Netzwerk sendet seinen Namen nicht. Gib den Namen genau so ein, wie er im Router eingestellt ist, einschließlich Groß- und Kleinschreibung.",
+  "wifi.ssid": "Netzwerkname",
+  "wifi.security": "Sicherheit",
+  "wifi.secNone": "Keine",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "verborgen",
+  "wifi.errSsidEmpty": "Gib den Netzwerknamen ein.",
+  "wifi.errSsidChars": "Der Netzwerkname enthält Zeichen, die nicht verwendet werden können.",
+  "wifi.errSsidLong": "Der Netzwerkname ist zu lang: höchstens 32 Bytes (Umlaute und Emojis belegen mehr als eines).",
+  "wifi.errSecurity": "Wähle die Sicherheit des Netzwerks.",
+  "wifi.errPassChars": "Das Passwort enthält Zeichen, die nicht verwendet werden können.",
+  "wifi.errPassShort": "Das Passwort braucht mindestens 8 Zeichen.",
+  "wifi.errPassLong": "Das Passwort ist für diese Sicherheit zu lang."
 }

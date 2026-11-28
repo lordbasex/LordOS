@@ -9,7 +9,8 @@
  *                               gateway=ip, dns=ip (several)
  *   net-manage / net-unmanage <if>   hand an interface from systemd-networkd to LordOS and back
  *   net-wifi-scan <if>          LOG per network (JSON) and OK <count>
- *   net-wifi-connect <if>\n<ssid>\n<password>
+ *   net-wifi-connect <if>\n<ssid>\n<password>[\n<options>]   options: "hidden" and/or
+ *                               "security=open|wpa2|wpa3|wpa2-wpa3" (wifi_parse_opts), for a network joined by name
  *   net-wifi-disconnect <if> / net-wifi-forget <ssid>
  *   net-vpn-import <type>\n<name>\n<config>   type wireguard | openvpn
  *   net-vpn-credentials <name>\n<user>\n<password>
@@ -581,13 +582,15 @@ void net_act_wifi_scan(const AdminReq *r, const char *arg, size_t len) {
 
 void net_act_wifi_connect(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)len;
-    char *copy = strdup(arg), *l[3] = { NULL, NULL, NULL };
+    char *copy = strdup(arg), *l[4] = { NULL, NULL, NULL, NULL };
     if (!copy) { admin_err("sys.outOfMemory", NULL); return; }
-    int k = split_lines(copy, l, 3);
-    if (k < 2) { admin_err("admin.invalidArgument", NULL); free(copy); return; }
+    /* a password never has a line break (wifi.c valid_pass), so the fourth line is always the options */
+    int k = split_lines(copy, l, 4);
+    WifiOpts o;
+    if (k < 2 || wifi_parse_opts(k > 3 ? l[3] : NULL, &o)) { admin_err("admin.invalidArgument", NULL); memset(copy, 0, len); free(copy); return; }
     if (!check_wifi(l[0])) {
         free(load_if_conf_on(l[0]));                /* joining a network is turning the radio on */
-        wifi_act_connect(l[0], l[1], k > 2 ? l[2] : "");
+        wifi_act_connect(l[0], l[1], k > 2 ? l[2] : "", &o);
     }
     memset(copy, 0, len);
     free(copy);
