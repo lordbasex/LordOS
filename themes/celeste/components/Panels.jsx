@@ -10,7 +10,7 @@
 import {
   Image, ScrollView, Text, TextInput, View, addListener, appName, clearNotifyHistory, clipboard, defaultSink,
   dndActive, formatBytes, formatTime, getApp, launchApp, locale, mediaFormatTime, memUsedKB, monthName, monthWeeks,
-  nightActive, notifyHistory, notifyPrefs, openCalendarApp, refreshApps, session, setBluetoothPower, setNightManual,
+  nightActive, notifyHistory, notifyPrefs, openNotification, openCalendarApp, refreshApps, session, setBluetoothPower, setNightManual,
   settings, sound, t as tr, useBacklight, useBattery, useBluetooth, useCpuUsage, useLauncherApps, useSound, useStore,
   useSystemInfo, weekStartFor, weekdayName, wifiTileView, wm, BluetoothGlyph, MoonGlyph, SignalGlyph, SunGlyph,
 } from '@lordos/sdk';
@@ -350,12 +350,13 @@ function Tile({ cx, label, detail, on, onClick, children }) {
 }
 
 // One notification of the history, with its buttons (they run the notification's own actions, as in Flow's
-// clock panel) and a ✕ that removes it from the history.
-function Note({ cx, n, onRemove }) {
+// clock panel) and a ✕ that removes it from the history; a click on it runs its default action (openNotification).
+function Note({ cx, n, onRemove, onOpened }) {
   const [hover, setHover] = useState(false);
   const app = n.app ? getApp(n.app) : null;
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onClick={() => { if (openNotification(n)) onOpened(); }}
       style={{ backgroundColor: cx.surface, borderRadius: 16, padding: 12, paddingEnd: 30, marginBottom: 8, gap: 2 }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 10, fontWeight: 700, color: cx.primary, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{app ? appName(app) : n.label || n.app || ''}</Text>
@@ -366,7 +367,7 @@ function Note({ cx, n, onRemove }) {
       {n.actions?.length ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
           {n.actions.map((a) => (
-            <View key={a.id} onClick={() => { onRemove(); try { a.run?.(); } catch (e) { console.error('notify:', e); } }}
+            <View key={a.id} onClick={(e) => { e.stopPropagation(); if (!openNotification(n, a)) onRemove(); else onOpened(); }}
               style={{ height: 26, paddingHorizontal: 12, borderRadius: 13, justifyContent: 'center', backgroundColor: cx.surfaceHi }}>
               <Text style={{ fontSize: 11.5, fontWeight: 600, color: cx.text }}>{a.label}</Text>
             </View>
@@ -374,7 +375,7 @@ function Note({ cx, n, onRemove }) {
         </View>
       ) : null}
       {hover ? (
-        <View title={tr('shell.celeste.side.remove')} onClick={onRemove}
+        <View title={tr('shell.celeste.side.remove')} onClick={(e) => { e.stopPropagation(); onRemove(); }}
           style={{ position: 'absolute', top: 10, insetInlineEnd: 8, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: cx.surfaceHi }}>
           <Text style={{ fontSize: 10, color: cx.sub }}>✕</Text>
         </View>
@@ -449,7 +450,7 @@ export function Sidebar({ cx, width, onClose }) {
           <View style={{ height: 120, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontSize: 12, color: cx.dim }}>{tr('shell.celeste.side.empty')}</Text>
           </View>
-        ) : hist.slice(0, 50).map((n) => <Note key={n.id} cx={cx} n={n} onRemove={() => remove(n.id)} />)}
+        ) : hist.slice(0, 50).map((n) => <Note key={n.id} cx={cx} n={n} onRemove={() => remove(n.id)} onOpened={onClose} />)}
       </ScrollView>
     </View>
   );

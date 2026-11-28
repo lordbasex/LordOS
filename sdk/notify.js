@@ -92,7 +92,7 @@ export function notify({ app = '', title = '', body = '', actions = [], defaultA
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
     sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose };
-  notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions }, ...l].slice(0, HISTORY));
+  notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
   if (dndActive() || ap.style === 'none') return id;
   notifications.set((l) => [n, ...l].slice(0, MAX_SHOWN));
@@ -119,6 +119,21 @@ export const useNotifications = () => useStore(notifications);
 let placement = 'top';
 export function setBannerPlacement(p) { placement = p === 'bottom' ? 'bottom' : 'top'; }
 export const clearNotifyHistory = () => notifyHistory.set([]);
+
+// A click on a notification in a theme's centre (the history): runs its `defaultAction` (a messaging web app opens that
+// chat, as a click on its banner does) or, with `a`, one of its buttons; it leaves the history and, when its banner is
+// still on screen, the banner goes too. Without a default action a click on the notification itself does nothing
+// (false), so the theme keeps its panel open. (QA of 0.8.9.6.2: a click on WhatsApp's message in Flow's clock panel
+// did nothing; the history didn't even keep the action.)
+export function openNotification(n, a = n?.defaultAction) {
+  if (!n || !a || typeof a.run !== 'function') return false;
+  notifyHistory.set((l) => l.filter((x) => x.id !== n.id));
+  // the action's id as the reason, as runAction does: never 'closed', which would tell a Linux app its notification
+  // was closed (and drop it there) before the click reaches it
+  if (notifications.get().some((x) => x.id === n.id)) dismissNotification(n.id, a.id || 'action');
+  try { a.run(); } catch (e) { console.error('notify:', e); }
+  return true;
+}
 
 function runAction(n, a) {
   dismissNotification(n.id, a.id || 'action');

@@ -761,7 +761,11 @@ started for that app and profile (`webmgr_owner` on the sender's PID); the shell
 its name and icon (before, the banner had no icon). A click on the notification itself is its `default` action: the
 shell sends it (it never shows it as a button), and lord-web calls `webkit_notification_clicked` first, so the page's
 own `onclick` runs (a messaging app opens that chat), and then brings the window forward with the activation token
-LordOS sent. WebKit 2.48 gives neither a notification's image (the sender's photo) nor its `silent` option.
+LordOS sent. The same click works from the notification centre after the banner has gone (`openNotification`,
+sdk/notify.js; a banner whose time is up never tells lord-web the notification closed). When the page has already
+withdrawn the notification (the chat was read, the call ended), WebKit has nothing to click: lord-web keeps the ids of
+the last 64 withdrawn notifications and only brings the window forward for a click on one of them. WebKit 2.48 gives
+neither a notification's image (the sender's photo) nor its `silent` option.
 
 **Autoplay** (`webback_policies`, webback.h): every web app's view allows autoplay with sound
 (`WEBKIT_AUTOPLAY_ALLOW`), as Chrome does for an installed app. A messaging app's ringtone and new-message sound start

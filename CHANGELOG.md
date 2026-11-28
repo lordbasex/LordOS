@@ -10,6 +10,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
+  a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
+  sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep
+  the notification's default action at all. Now `sdk/notify.js` keeps it, and `openNotification(n[, action])` runs it
+  (or one of its buttons) from the centre, removes the notification from the history and takes its banner away if it
+  is still showing, with the action's id as the reason (never `closed`, which would tell a Linux app its notification
+  was closed before the click reached it). The three centres call it on a click on the notification and close their
+  panel; a notification without a default action stays and nothing happens. Community themes still get the history
+  read-only, without actions. When a web app's page has already withdrawn the notification (the chat was read, the
+  call ended), lord-web has no WebKit object to click any more: it now remembers the ids of the last 64 withdrawn
+  notifications and brings the app's window forward for a click on one of them, with the click's activation token
+  (`server/src/web/webbus.c`). Tests: `tests/notify_expiry_scene.mjs` (the history keeps the action, a click runs it
+  and removes the notification, a banner still showing goes as the action, no default action does nothing, a button
+  from the centre).
+
 ## [0.8.9.6.2-beta] - 2026-11-28
 
 An update of the package through the Store and `apt`, with no new images. **Hands**: an AI agent such as Claude Code
