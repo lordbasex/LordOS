@@ -43,6 +43,12 @@ static const char TOOLS[] =
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"human\",\"machine\",\"default\"]}},\"required\":[\"mode\"]}},"
 "{\"name\":\"read_app_log\",\"description\":\"Read an app's own log lines (its log file, a web app's, or its lines of the shell's log), optionally only those holding a pattern.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"app\":{\"type\":\"string\"},\"pattern\":{\"type\":\"string\"},\"max_lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":400}},\"required\":[\"app\"]}},"
+"{\"name\":\"handoff\",\"description\":\"Pass the turn to the person for a step only they may do, then go on by yourself: a sign-in on a web page, typing a password, a person-only page or app (any Refused (hidden-from-agent), Refused (password) or Refused (protected-dialog)), a dialog only they may confirm. Do everything you can first, then call this instead of giving up or asking in the chat. LordOS shows your message on every display in an amber Your turn banner, under your name, with Done, continue and Stop, and plays a sound. While it is their turn you can't read, click, type or take screenshots. It blocks until the turn ends and says how: done (they pressed Done), detected (LordOS saw the step end by itself: the window closed, its title changed, or the person-only surface, dialog or prompt in it went away), stopped (they pressed Stop or the panic key: do not go on; ask them in the chat), timeout (no answer in time). After done or detected, look again (read_window or a screenshot) before going on: the step may not be over (a sign-in in two steps); hand the turn over again if it isn't. Never ask the person to tell you a password or a secret.\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+"\"message\":{\"type\":\"string\",\"description\":\"what the person should do and how to finish, short and plain, in the person's language (e.g. Sign in to pCloud, then press Done). One line, at most 240 bytes; shown as your words, never as LordOS's\"},"
+"\"window_id\":{\"type\":\"string\",\"description\":\"the window the step is in (windows_context's id); default the window in front\"},"
+"\"detect\":{\"type\":\"string\",\"enum\":[\"auto\",\"closed\",\"title\",\"surface\",\"none\"],\"description\":\"what else ends the turn besides the Done button: auto (default: the window closing, its title changing, or a person-only surface, dialog or prompt going away), closed (only the window closing), title (its title changing, e.g. a web page after a sign-in), surface (a person-only page, dialog or prompt going away), none (only Done)\"},"
+"\"timeout\":{\"type\":\"integer\",\"minimum\":10,\"maximum\":3600,\"description\":\"seconds before it ends as timeout (default 600)\"}},\"required\":[\"message\"]}},"
 "{\"name\":\"record\",\"description\":\"Record what you do as an animated GIF for a QA report: start, then every action adds a frame; stop; export returns the GIF, or with name (a bare file name ending in .gif, no folders) saves it as a new file in ~/Pictures/LordOS QA, the only place lordos-mcp writes.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"export\"]},\"name\":{\"type\":\"string\"}},\"required\":[\"action\"]}}"
 "]}";
@@ -64,6 +70,7 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
     else if (!strcmp(e, HANDS_ERR_NOTFOUND)) snprintf(buf, n, "Not found: the window or ref is gone. Read the window again for fresh refs.");
     else if (!strcmp(e, HANDS_ERR_ACCESS)) snprintf(buf, n, "Access denied: LordOS serves only programs of the person's own account.");
     else if (!strcmp(e, HANDS_ERR_ARGS)) snprintf(buf, n, "Invalid arguments.");
+    else if (!strcmp(e, HANDS_ERR_TURN)) snprintf(buf, n, "It is the person's turn (handoff): wait until it ends; nothing can be read or done meanwhile.");
     else if (!strcmp(e, HANDS_ERR_BUSY)) snprintf(buf, n, "Busy: another agent's action is in progress, or too many agents are connected. Try again in a moment.");
     else if (!strcmp(e, "org.freedesktop.DBus.Error.ServiceUnknown") || !strcmp(e, "org.freedesktop.DBus.Error.NameHasNoOwner") ||
              !strcmp(e, "org.freedesktop.DBus.Error.UnknownObject") || !strcmp(e, "org.freedesktop.DBus.Error.UnknownMethod"))
@@ -108,6 +115,30 @@ const char *mcp_empty_text(const char *tool, const char *arg, char *buf, size_t 
     else if (tool && !strcmp(tool, "read_app_log") && e[0]) snprintf(buf, n, "No log lines match \"%s\".", e);
     else if (tool && !strcmp(tool, "read_app_log")) snprintf(buf, n, "No log lines.");
     else snprintf(buf, n, "done");
+    return buf;
+}
+
+const char *mcp_handoff_text(const char *json, char *buf, size_t n) {
+    JDoc d;
+    const char *res = NULL, *why = NULL;
+    double secs = 0;
+    int parsed = json && !json_parse(json, strlen(json), &d, NULL, 0) && d.root && d.root->type == J_OBJ;
+    if (parsed) {
+        res = json_str(d.root, "result");
+        why = json_str(d.root, "reason");
+        secs = json_num(d.root, "seconds", 0);
+    }
+    if (secs < 0 || secs > 1e6) secs = 0;
+    if (!res) snprintf(buf, n, "The turn ended (unknown).");
+    else if (!strcmp(res, "done"))
+        snprintf(buf, n, "done: the person pressed Done after %.0f s. Look again (read_window or a screenshot) before going on; hand the turn over again if the step isn't over.", secs);
+    else if (!strcmp(res, "detected"))
+        snprintf(buf, n, "detected (%s): LordOS saw the step end after %.0f s. The person may still be at the keyboard: look again before going on, and hand the turn over again if the step isn't over.",
+                 why && hands_id_ok(why) ? why : "changed", secs);
+    else if (!strcmp(res, "stopped")) snprintf(buf, n, "stopped: the person stopped the agent. Do not go on; ask them in the chat what to do.");
+    else if (!strcmp(res, "timeout")) snprintf(buf, n, "timeout: the person did not finish in time (%.0f s). Ask them in the chat, or hand the turn over again.", secs);
+    else snprintf(buf, n, "The turn ended (unknown).");
+    if (parsed) json_free(&d);
     return buf;
 }
 

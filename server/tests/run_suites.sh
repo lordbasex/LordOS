@@ -1283,6 +1283,12 @@ EOF
             run "hands-names-scene-$th (accessible names over themes/$th)" node tests/workspaces_test.mjs hands_names_scene.mjs "$th"
         done
     else skip "hands-names-scene" "node and the repository's node_modules (npm install)"; fi
+    # Hands' "pass the turn" (Handoff): the banner's Your turn card, handsDeny, the agent's words cut, Done and Stop
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic; do
+            run "hands-turn-scene-$th (sdk/hands.jsx HandsBanner's turn over themes/$th)" node tests/workspaces_test.mjs hands_turn_scene.mjs "$th"
+        done
+    else skip "hands-turn-scene" "node and the repository's node_modules (npm install)"; fi
     # always on top in every theme: drawing order apart from the keyboard, the window menu's item, skip pager
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic workspaces celeste; do

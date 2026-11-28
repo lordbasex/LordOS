@@ -32,6 +32,8 @@ static const char introspect[] =
     "<method name='CloseWindow'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='AppLog'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetMode'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='Handoff'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
+    "<arg type='s' direction='out'/></method>"
     "</interface></node>";
 
 /* ---- the arguments ---- */
@@ -42,7 +44,7 @@ static const struct { const char *member, *sig; int call; } METHODS[] = {
     { "Scroll", "siisu", HANDS_C_SCROLL }, { "Key", "su", HANDS_C_KEY }, { "Type", "s", HANDS_C_TYPE },
     { "SetValue", "ss", HANDS_C_SETVALUE }, { "Screenshot", "siiiiu", HANDS_C_SHOT }, { "OpenApp", "s", HANDS_C_OPENAPP },
     { "OpenPath", "s", HANDS_C_OPENPATH }, { "CloseWindow", "s", HANDS_C_CLOSE }, { "AppLog", "ssu", HANDS_C_APPLOG },
-    { "SetMode", "s", HANDS_C_MODE },
+    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF },
 };
 
 #define COORD_MAX 65536
@@ -184,6 +186,23 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         s1 = dr_str(&d, NULL);
         if (d.err || (r->mode = hands_mode_of(s1)) < 0) return -1;
         return 0;
+    case HANDS_C_HANDOFF: {
+        /* the agent's message for the person (one line, plain text), the window it concerns ("" the one in front), the
+         * detection hint, the timeout in seconds (0 the default) */
+        s1 = dr_str(&d, &len);
+        s2 = dr_str(&d, NULL);
+        const char *s3 = dr_str(&d, NULL);
+        u = dr_u32(&d);
+        if (d.err || !len || !hands_text_ok(s1, len, HANDS_TURN_MSG_MAX, 0) || !win_ok(s2) || (r->hint = hands_hint_of(s3)) < 0 ||
+            u > HANDS_TURN_MAX_S) return -1;
+        char clean[HANDS_TURN_MSG_MAX + 1];
+        if (hands_clean_message(s1, clean, sizeof clean)) return -1;       /* only spaces */
+        r->text = (char *)s1;
+        r->text_len = len;
+        snprintf(r->window, sizeof r->window, "%s", s2);
+        r->amount = (int)u;
+        return 0;
+    }
     }
     return -1;
 }
@@ -215,6 +234,7 @@ static const char *err_name(int rc) {
     case HANDS_E_NOTFOUND: return HANDS_ERR_NOTFOUND;
     case HANDS_E_ARGS: return HANDS_ERR_ARGS;
     case HANDS_E_BUSY: return HANDS_ERR_BUSY;
+    case HANDS_E_TURN: return HANDS_ERR_TURN;
     default: return HANDS_ERR_FAILED;
     }
 }
@@ -222,6 +242,8 @@ static const char *err_name(int rc) {
 /* A human-mode action answers later (hands.h HANDS_E_PENDING): its call kept here until hands.c's done callback. One at a
  * time, as hands.c runs one. */
 static struct { int on; DConn *c; DMsg m; } pend;
+/* A Handoff waiting for the person's turn to end (or for its poll's limit): a slot of its own, one turn at a time */
+static struct { int on; DConn *c; DMsg m; } tpend;
 
 static void answer(DConn *c, const DMsg *m, int call, int rc, int why, const char *out, const uint8_t *png, size_t plen) {
     DBuf b;
@@ -245,7 +267,18 @@ static void pend_drop(void) {
     memset(&pend, 0, sizeof pend);
 }
 
+static void tpend_drop(void) {
+    if (tpend.on) dbus_msg_free(&tpend.m);
+    memset(&tpend, 0, sizeof tpend);
+}
+
 static void done(const char *bus, int call, int rc, int why, const char *out) {
+    if (call == HANDS_C_HANDOFF) {
+        if (!tpend.on || !tpend.m.sender || strcmp(tpend.m.sender, bus)) return;
+        answer(tpend.c, &tpend.m, call, rc, why, out, NULL, 0);
+        tpend_drop();
+        return;
+    }
     if (!pend.on || !pend.m.sender || strcmp(pend.m.sender, bus)) return;
     answer(pend.c, &pend.m, call, rc, why, out, NULL, 0);
     pend_drop();
@@ -279,7 +312,14 @@ static void serve(DConn *c, const DMsg *m) {
     int why = 0;
     hands_on_done(done);
     int rc = hands_call(m->sender, &r, &out, &png, &plen, &why);
-    if (rc == HANDS_E_PENDING) {
+    if (rc == HANDS_E_PENDING && r.call == HANDS_C_HANDOFF) {
+        /* answered when the person's turn ends or the poll's limit comes (done above) */
+        tpend_drop();
+        if (dbus_msg_parse(m->raw, m->raw_len, &tpend.m)) {
+            hands_stop("failed");               /* can't answer it later: the turn must not go on unanswered */
+            dbus_error(c, m, HANDS_ERR_FAILED, hands_call_word(r.call));
+        } else { tpend.on = 1; tpend.c = c; }
+    } else if (rc == HANDS_E_PENDING) {
         /* answered when the cursor arrives and the action is done (done above); hands.c copied what it needs */
         pend_drop();
         if (dbus_msg_parse(m->raw, m->raw_len, &pend.m)) {
@@ -462,11 +502,13 @@ void handsbus_gone(const char *name) {
     Caller *k = caller_of(name);
     if (k) caller_drop(k);
     if (pend.on && pend.m.sender && !strcmp(pend.m.sender, name)) pend_drop();
+    if (tpend.on && tpend.m.sender && !strcmp(tpend.m.sender, name)) tpend_drop();
     hands_gone(name);
 }
 
 void handsbus_lost(void) {
     for (int i = 0; i < HANDSBUS_CALLERS; i++) caller_drop(&callers[i]);
     pend_drop();
+    tpend_drop();
     hands_lost();
 }

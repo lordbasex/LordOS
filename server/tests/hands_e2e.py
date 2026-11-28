@@ -22,6 +22,9 @@
 #      nothing the new shell's start does is refused as the agent's (BUG-10 of the 0.8.9.6.2 QA).
 #   9. a window's screenshot holds its own open pop-up (Settings → AI → Voice → Language), grown past the window's edge
 #      for it (ws170 QA BUG-17), and set_value picks that pop-up's option by its label;
+#  10. passing the turn (handoff, docs/HANDS.md "Passing the turn"): the banner becomes the amber Your turn card, the
+#      person's click on its "Done, continue" (through the test hooks, as a real pointer) ends it as done and the agent
+#      goes on; a turn nobody answers ends at its timeout;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
@@ -75,6 +78,17 @@ class Agent:
 
     def text(self, tool, **args):
         r = self.call(tool, **args)
+        t = '\n'.join(c.get('text', '') for c in r['content'] if c['type'] == 'text')
+        return ('ERROR: ' if r.get('isError') else '') + t
+
+    def send(self, tool, **args):
+        """a tools/call whose answer is read later (handoff blocks until the person's turn ends)"""
+        self.id += 1
+        self.p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': self.id, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}}) + '\n')
+        self.p.stdin.flush()
+
+    def answer_text(self):
+        r = json.loads(self.p.stdout.readline())['result']
         t = '\n'.join(c.get('text', '') for c in r['content'] if c['type'] == 'text')
         return ('ERROR: ' if r.get('isError') else '') + t
 
@@ -638,6 +652,52 @@ def window_popup():
         a.close()
 
 
+def amber(p):
+    return p[0] > 220 and 140 < p[1] < 200 and p[2] < 90
+
+
+def handoff():
+    print('10. passing the turn (handoff)')
+    a = Agent('notes')
+    try:
+        check(not a.text('windows_context').startswith('ERROR'), 'the agent acts')
+        a.send('handoff', message='Sign in to pCloud, then press Done', detect='none', timeout=60)
+        time.sleep(1.5)
+        check(a.hook('frame output').startswith('ok'), 'the display\'s picture')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+        rows = [y for y in range(0, min(h, 320)) if sum(1 for x in range(w) if amber(at(x, y))) > 30]
+        check(len(rows) > 10, f'the Your turn card is on the display, amber ({len(rows)} rows)')
+        # "Done, continue": the amber button at the card's bottom right (amber there, not at the card's left side)
+        left = (w - 520) // 2 + 40
+        btn = [y for y in rows if not amber(at(left, y)) and sum(1 for x in range(w // 2, w) if amber(at(x, y))) > 40]
+        bx = by = None
+        if btn:
+            by = btn[len(btn) // 2]
+            xs = [x for x in range(w // 2, w) if amber(at(x, by))]
+            bx = (xs[0] + xs[-1]) // 2
+        check(by is not None, f'its Done, continue button ({bx},{by})')
+        # the person's click on it (a real pointer through the test hooks)
+        for cmd in (f'ptr {bx or w // 2} {by or 100}', 'btn 0 1', 'btn 0 0'):
+            a.hook(cmd)
+        t = a.answer_text()
+        check(t.startswith('done:'), f'the person\'s Done ends the turn as done ({t[:80]})')
+        time.sleep(0.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        rows = [y for y in range(0, min(h, 320)) if sum(1 for x in range(w) if amber(at(x, y))) > 30]
+        check(len(rows) < 3, f'the card is gone ({len(rows)} amber rows)')
+        t = a.text('windows_context')
+        check('"id":"notes"' in t, f'the agent goes on at once ({t[:60]})')
+        # nobody answers: the timeout
+        t0 = time.time()
+        t = a.text('handoff', message='Approve it on your phone', detect='none', timeout=10)
+        check(t.startswith('timeout:') and 9 <= time.time() - t0 <= 25, f'a turn nobody answers ends at its timeout ({t[:60]}, {time.time() - t0:.0f} s)')
+        check(a.text('handoff', message='line\nbreak').startswith('ERROR'), 'a message of two lines refused')
+    finally:
+        a.close()
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -653,6 +713,7 @@ def main():
     agent_cursor()
     theme_switch_cursor()
     window_popup()
+    handoff()
     print(f'hands-e2e: {passes} passed, {fails} failed')
     return 1 if fails else 0
 

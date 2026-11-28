@@ -739,7 +739,7 @@ function HandsPage() {
       <Note>{tr('hands.settings.session')}</Note>
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.can')}</Text>
-        {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4'].map(line)}
+        {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'].map(line)}
       </View>
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.never')}</Text>
