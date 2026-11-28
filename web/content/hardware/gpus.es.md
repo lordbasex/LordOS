@@ -25,6 +25,8 @@ verifica un modelo.
 | Intel UHD Graphics (Tiger Lake-H GT1) | `i915`, Mesa `iris` | Dibuja el escritorio, compuesto en la GPU, en una laptop con una segunda GPU NVIDIA; el informe dice que funciona con problemas que no nombra | ◐ Experimental | Un informe de la comunidad ([#274](https://github.com/lordbasex/LordOS/issues/274)) |
 | NVIDIA GeForce GTX 1070 (GP104) | `nvidia` 580.196.11 (el driver propietario) | El escritorio funciona, fluido, sin fallas, compuesto en la GPU con el OpenGL ES de NVIDIA; reproducción de video | ◐ Experimental | Un informe de la comunidad ([#276](https://github.com/lordbasex/LordOS/issues/276)) |
 | NVIDIA GeForce GTX 1650 Mobile / Max-Q (TU117M) | `nvidia` 550.163.01 (el driver propietario, de los paquetes de Debian) | La segunda GPU de una laptop híbrida, junto a la tarjeta Intel que dibuja el escritorio. Monitor → GPU no mostró sus números: todavía no encuentra NVML donde lo ponen los paquetes de Debian | ◐ Experimental | Un informe de la comunidad ([#274](https://github.com/lordbasex/LordOS/issues/274), [#273](https://github.com/lordbasex/LordOS/issues/273)) |
+| NVIDIA GeForce GT 730 (GK208B, Kepler) | `nouveau`, Mesa | El escritorio funciona, fluido, sin fallas, compuesto en la GPU (`NV106`); el primer informe con el driver libre | ◐ Experimental | Un informe de la comunidad ([#283](https://github.com/lordbasex/LordOS/issues/283)) |
+| Intel Iris Xe Graphics (Tiger Lake-LP GT2) | `i915`, Mesa `iris` | El escritorio funciona, fluido, sin fallas, compuesto en la GPU (una Dell Inspiron 15 3511, también en [#272](https://github.com/lordbasex/LordOS/issues/272)) | ◐ Experimental | Un informe de la comunidad ([#284](https://github.com/lordbasex/LordOS/issues/284)) |
 
 Más gráficos Intel y AMD corren LordOS en los
 [informes de hardware](https://github.com/lordbasex/LordOS/blob/main/docs/HARDWARE-REPORT.md) de la comunidad; esta
@@ -33,7 +35,8 @@ página lista las tarjetas comprobadas específicamente en gráficos.
 ## NVIDIA: qué funciona hoy
 
 - **El driver libre es el predeterminado.** Cualquier tarjeta NVIDIA muestra el escritorio con el driver `nouveau` de
-  Mesa. Ajustes → Tarjetas gráficas la marca *Experimental — todavía no verificada en el modelo de tu tarjeta*.
+  Mesa. Ajustes → Tarjetas gráficas la marca *Experimental — todavía no verificada en el modelo de tu tarjeta*. Un informe
+  de la comunidad la muestra componiendo el escritorio en la GPU, fluido (una GT 730, Kepler, [#283](https://github.com/lordbasex/LordOS/issues/283)).
 - **El driver propio de NVIDIA es opcional**: Tienda → Para tu equipo lo ofrece para una tarjeta NVIDIA mientras se usa
   el driver libre.
 - **El escritorio con el driver de NVIDIA es experimental.** Un informe de la comunidad lo muestra compuesto en la GPU,

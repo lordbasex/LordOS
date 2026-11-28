@@ -92,6 +92,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   taken name in the real Files component asks, Replace trashes first and then moves, Escape moves nothing, Enter keeps
   both, Skip) and `dialog_keys_test.mjs` (`choiceKey`, 12 more checks). docs/FILES.md.
 
+- **Hardware reports: the graphics card reports #283 and #284 (`docs/HARDWARE-REPORT.md`, updated 2026-11-28).** #283
+  is a GeForce GT 730 (GK208B, Kepler, `10de:1287`) on Mesa's free `nouveau` driver, 0.8.9.6.1-beta: the desktop
+  composed on the GPU (`NV106`), smooth, with no glitches; the first report on nouveau and the first Kepler card, so
+  "nouveau untested" becomes "nouveau on other cards untested" everywhere it was said. #284 is the Iris Xe (Tiger
+  Lake-LP GT2, `8086:9a49`) of #272's Dell Inspiron 15 3511, now on 0.8.9.6.1-beta, composed on the GPU, smooth (the
+  same machine, so not counted again). The rows of #274 and #276 now say why their reports read `nvidia-drm` as not
+  loaded (its setting is root's only; fixed in the report, #291). Counts now 32 physical machines, 5 graphics card
+  reports, 33 people, 19 Intel, 5 AMD and 4 NVIDIA GPUs; the comparison, what works, untested combinations and thanks
+  follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ, `GPU.md`,
+  `ARCHITECTURE.md`, `SESSIONS.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
+  (`web/content/hardware/gpus.*.md`).
+
 ### Fixed
 
 - **Machines: a LordOS guest can write its transfer folder** (#292). A Linux machine's agent mounted the transfer folder

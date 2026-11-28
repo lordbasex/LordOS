@@ -355,7 +355,7 @@ sandbox. Vendored = copied as source code into `third_party/`.
 
 | Architecture | Machines | Status | Image |
 |---|---|---|---|
-| x86-64 (amd64) | PC with UEFI or BIOS; Intel or AMD GPU, or no 3D GPU (CPU); Nvidia only through Mesa (nouveau, NVK), untested | primary: tested on VMs and on 22 physical machines (14 Intel GPUs, 4 AMD, none NVIDIA; `HARDWARE-REPORT.md`) | live ISO with installer (`ISO.md`) |
+| x86-64 (amd64) | PC with UEFI or BIOS; Intel or AMD GPU, or no 3D GPU (CPU); NVIDIA through Mesa (nouveau: one GT 730 composes on the GPU, #283; NVK untested) or NVIDIA's own driver (experimental, `NVIDIA-PLAN.md`) | primary: tested on VMs and on 22 physical machines (14 Intel GPUs, 4 AMD, none NVIDIA; `HARDWARE-REPORT.md`) | live ISO with installer (`ISO.md`) |
 | ARM64 (aarch64) | **Raspberry Pi 5** (the only supported board) | tested on the board (`RASPBERRY.md`, release tests in `ISO.md`) | SD/NVMe image, `tools/rpi/build-img.sh` (`RASPBERRY.md`) |
 | ARM64 (aarch64) | generic UEFI machines and virtual machines | new in 0.8.7: tested on emulated QEMU only (`ISO.md`, "The arm64 ISO") | live ISO with installer |
 
