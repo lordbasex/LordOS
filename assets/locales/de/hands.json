@@ -61,7 +61,7 @@
   "turn.grant": "{client} dieses Fenster vorbereiten lassen",
   "turn.grantNote": "{client} möchte „{title}“ für dich ausfüllen. Es sieht nie Passwörter und drückt nie die letzte Taste: das machst du.",
   "turn.grantFail": "Dieses Fenster kann keinem Agenten überlassen werden.",
-  "turn.marked": "Drücke die markierte Taste.",
+  "turn.markedBy": "{client} bittet dich, die markierte Taste zu drücken.",
   "turn.picture": "Wo die markierte Taste ist",
   "grant.preparing": "{client} bereitet „{title}“ vor",
   "grant.left": "noch {minutes} Min.",

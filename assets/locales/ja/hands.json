@@ -59,7 +59,7 @@
   "turn.grant": "{client} にこのウィンドウの準備を任せる",
   "turn.grantNote": "{client} が「{title}」の入力を代わりに行おうとしています。パスワードを見ることはなく、最後のボタンも押しません。それはあなたが押します。",
   "turn.grantFail": "このウィンドウはエージェントに任せられません。",
-  "turn.marked": "印の付いたボタンを押してください。",
+  "turn.markedBy": "{client} が印の付いたボタンを押すよう求めています。",
   "turn.picture": "印の付いたボタンの場所",
   "grant.preparing": "{client} が「{title}」を準備しています",
   "grant.left": "残り {minutes} 分",

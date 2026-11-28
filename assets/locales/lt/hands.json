@@ -63,7 +63,7 @@
   "turn.grant": "Leisti {client} paruošti šį langą",
   "turn.grantNote": "{client} prašo užpildyti „{title}“ už jus. Jis niekada nemato slaptažodžių ir niekada nespaudžia paskutinio mygtuko: tai darote jūs.",
   "turn.grantFail": "Šio lango negalima paskolinti agentui.",
-  "turn.marked": "Paspauskite pažymėtą mygtuką.",
+  "turn.markedBy": "{client} prašo paspausti pažymėtą mygtuką.",
   "turn.picture": "Kur yra pažymėtas mygtukas",
   "grant.preparing": "{client} ruošia „{title}“",
   "grant.left": "liko {minutes} min.",

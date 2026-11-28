@@ -61,7 +61,7 @@
   "turn.grant": "{client} کو یہ ونڈو تیار کرنے دیں",
   "turn.grantNote": "{client} آپ کے لیے “{title}” بھرنا چاہتا ہے۔ یہ کبھی پاس ورڈ نہیں دیکھتا اور آخری بٹن نہیں دباتا: وہ آپ کرتے ہیں۔",
   "turn.grantFail": "یہ ونڈو کسی ایجنٹ کو نہیں دی جا سکتی۔",
-  "turn.marked": "نشان زدہ بٹن دبائیں۔",
+  "turn.markedBy": "{client} آپ سے نشان زدہ بٹن دبانے کو کہتا ہے۔",
   "turn.picture": "نشان زدہ بٹن کہاں ہے",
   "grant.preparing": "{client} “{title}” تیار کر رہا ہے",
   "grant.left": "{minutes} منٹ باقی",

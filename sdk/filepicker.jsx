@@ -95,7 +95,13 @@ function Tile({ e, on, live, th, m, onDown, onOpen }) {
 // for the portal (a Linux app is lent only what is in the home folder and the disks).
 // cloud={false}: no Cloud accounts in the sidebar, and nothing in a Cloud account's folder may be chosen, with a note saying so
 // (Backups' destination, #200 and #208: lord-server refuses one anyway).
-export function FilePicker({ onPick, onClose, filter = null, title = '', multiple = false, start = '', mode = 'open', name = '', accept = '', modal = false, askReplace = true, computer = false, cloud = true }) {
+// finalPick (Hands, docs/HANDS.md "Preparing a window"): choosing applies at once (Backups' destination): its Choose is a
+// final control and an AI agent's input never picks (a double click, Enter), only the person's
+export function FilePicker({ onPick: onPickRaw, onClose, filter = null, title = '', multiple = false, start = '', mode = 'open', name = '', accept = '', modal = false, askReplace = true, computer = false, cloud = true, finalPick = false }) {
+  const onPick = (x) => {
+    if (finalPick && typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) return;
+    onPickRaw(x);
+  };
   const th = useTheme();
   const home = fs.home();
   const disks = useMemo(() => { try { return localDisks(fs.volumes(), home); } catch (e) { return []; } }, []);
@@ -382,7 +388,7 @@ export function FilePicker({ onPick, onClose, filter = null, title = '', multipl
             <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.caption, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{row && !row.dir ? row.name : t('files.items', { count: rows.length })}</Text>
           )}
           <Button label={t('shell.picker.cancel')} onClick={onClose} />
-          <Button primary label={label} disabled={!primary} onClick={() => act(primary)} />
+          <Button primary final={finalPick || undefined} label={label} disabled={!primary} onClick={() => act(primary)} />
         </View>
         {replacing || (mode === 'save' && !writable) || cloudRefused ? (
           <Text style={{ paddingHorizontal: spacing.m, paddingBottom: spacing.s, fontSize: typeScale.caption, color: th.textDim, textAlign: 'end', backgroundColor: th.mode === 'dark' ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.025)' }}>

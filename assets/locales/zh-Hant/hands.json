@@ -59,7 +59,7 @@
   "turn.grant": "讓 {client} 準備這個視窗",
   "turn.grantNote": "{client} 請求替你填寫「{title}」。它絕不會看到密碼，也絕不會按下最後的按鈕：那一步由你來做。",
   "turn.grantFail": "這個視窗不能借給代理。",
-  "turn.marked": "請按下標記的按鈕。",
+  "turn.markedBy": "{client} 請你按下標記的按鈕。",
   "turn.picture": "標記的按鈕在哪裡",
   "grant.preparing": "{client} 正在準備「{title}」",
   "grant.left": "還剩 {minutes} 分鐘",

@@ -14,7 +14,7 @@
 static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
-    "not-grantable",
+    "not-grantable", "outside-window",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 
@@ -363,6 +363,9 @@ int hands_native_guard(const char *name) {
         /* lending a window to the agent and giving it more time (docs/HANDS.md "Preparing a window"): the person's only;
          * taking it back (hands.revoke) is never refused */
         "hands.grant", "hands.renew",
+        /* (security review of handoff v2) emptying the Trash and deleting from it for good: the person's own, whatever
+         * path the agent's input took (Files' Trash and its skin, the Dock's Trash menu, the Cleaner) */
+        "fs.emptyTrash", "fs.removeFromTrash", "clean.emptyTrash",
         "session.power",
         /* (security scan 0.8.9.6.2, F1) a capture or a recording of the whole screen: Hands' own Screenshot is the agent's,
          * with the system band, handsDeny nodes and what is outside its allowlist painted black */
@@ -1956,25 +1959,44 @@ int hands_grant_renew(void) {
 
 void hands_grant_revoke(void) { if (G.on) grant_end("revoked"); }
 
-/* the marker: a ref's box (resolved as the agent's reader sees it: its own allowlist and lent window) or a point */
-static int turn_marker(const HandsReq *r, int *why) {
+/* the window a node belongs to (its frame's, or the window a menu, sheet or pop-up is tied to): the shell's "owner" */
+static int owner_window(int node, char *out, size_t n) {
+    out[0] = 0;
+    Jb a = { 0 };
+    char t[48];
+    snprintf(t, sizeof t, "{\"node\":%d,", node);
+    jb_s(&a, t);
+    allow_json(&a);
+    jb_s(&a, "}");
+    JDoc d;
+    int why = 0;
+    if (ask("owner", &a, &d, &why)) return -1;
+    const char *w = json_str(d.root, "window");
+    if (w && hands_id_ok(w)) snprintf(out, n, "%s", w);
+    json_free(&d);
+    return out[0] ? 0 : -1;
+}
+
+/* The marker (security review of handoff v2, 2026-11-28): the ring looks like LordOS's own, so it may only go where the
+ * agent could click: a ref or a point through the same gate as a click (not the system band, a prompt, a protected or
+ * password field, a handsDeny place, a covered ref, outside the allowlist; a person-only surface only in the lent
+ * window), and only on the turn's own window (its frame, or a menu, sheet or pop-up tied to it). A final control may be
+ * marked: that is what the marker is for. window: the turn's window ("" none: no marker then). */
+static int turn_marker(const HandsReq *r, const char *window, int *why) {
     T.mark = 0;
-    if (r->ref[0]) {
-        int node = 0, sec = 0;
-        double x, y, box[4];
-        int rc = resolve(r->ref, &node, &x, &y, box, &sec, why);
-        if (rc) return rc;
-        T.mx = box[0]; T.my = box[1]; T.mw = box[2]; T.mh = box[3];
-        T.mark = 1;
-        return HANDS_OK;
+    int has_ref = !!r->ref[0], has_pt = r->x >= 0 && r->y >= 0;
+    if (!has_ref && !has_pt) return HANDS_OK;
+    Gate g;
+    int rc = has_ref ? gate_ref(r->ref, 0, 0, &g, why) : gate_xy(r->x, r->y, 0, 0, &g, why);
+    if (rc) return rc;
+    char own[HANDS_ID_MAX + 1];
+    if (!window || !window[0] || owner_window(has_ref ? g.ref_node : g.node, own, sizeof own) || strcmp(own, window)) {
+        *why = HANDS_WHY_MARK_WINDOW;
+        return HANDS_E_REFUSED;
     }
-    if (r->x >= 0 && r->y >= 0) {
-        int W = 0, H = 0;
-        S.h->size(&W, &H);
-        if (!(r->x < W && r->y < H)) { *why = HANDS_WHY_OUTSIDE; return HANDS_E_REFUSED; }
-        T.mx = r->x - HANDS_MARK_R; T.my = r->y - HANDS_MARK_R; T.mw = T.mh = 2 * HANDS_MARK_R;
-        T.mark = 1;
-    }
+    if (has_ref) { T.mx = g.x - g.bw / 2; T.my = g.y - g.bh / 2; T.mw = g.bw; T.mh = g.bh; }
+    else { T.mx = r->x - HANDS_MARK_R; T.my = r->y - HANDS_MARK_R; T.mw = T.mh = 2 * HANDS_MARK_R; }
+    T.mark = 1;
     return HANDS_OK;
 }
 
@@ -2053,7 +2075,7 @@ static int turn_call(const char *bus, const HandsReq *r, char **out, int *why) {
     if (r->window[0] && l.gone) return HANDS_E_NOTFOUND;
     turn_free_extras();
     memset(&T, 0, sizeof T);
-    if (two && (rc = turn_marker(r, why))) return rc;
+    if (two && (rc = turn_marker(r, r->window[0] ? r->window : win, why))) return rc;
     T.on = 1;
     T.waiting = 1;
     T.call = r->call;

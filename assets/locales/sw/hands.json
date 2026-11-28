@@ -61,7 +61,7 @@
   "turn.grant": "Ruhusu {client} iandae dirisha hili",
   "turn.grantNote": "{client} inaomba kujaza “{title}” kwa niaba yako. Haioni manenosiri kamwe na haibonyezi kitufe cha mwisho: hilo ni lako.",
   "turn.grantFail": "Dirisha hili haliwezi kukabidhiwa wakala.",
-  "turn.marked": "Bonyeza kitufe kilichowekwa alama.",
+  "turn.markedBy": "{client} inakuomba ubonyeze kitufe kilichowekwa alama.",
   "turn.picture": "Kitufe kilichowekwa alama kiko wapi",
   "grant.preparing": "{client} inaandaa “{title}”",
   "grant.left": "zimebaki dak {minutes}",

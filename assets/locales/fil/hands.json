@@ -61,7 +61,7 @@
   "turn.grant": "Hayaang ihanda ng {client} ang window na ito",
   "turn.grantNote": "Hinihiling ng {client} na punan ang “{title}” para sa iyo. Hindi ito kailanman nakakakita ng password at hindi pumipindot ng huling button: ikaw ang gagawa noon.",
   "turn.grantFail": "Hindi maipapahiram sa agent ang window na ito.",
-  "turn.marked": "Pindutin ang may markang button.",
+  "turn.markedBy": "Hinihiling ng {client} na pindutin mo ang may markang button.",
   "turn.picture": "Kung nasaan ang may markang button",
   "grant.preparing": "Inihahanda ng {client} ang “{title}”",
   "grant.left": "{minutes} min na lang",

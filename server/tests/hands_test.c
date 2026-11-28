@@ -57,10 +57,12 @@ static char turn_title[64] = "pCloud - Sign in";
 /* a lent window (the shell's "grant"): what the fake window is now, and what the last calls' args said */
 static int grant_gone, grant_lendable = 1, grant_looks, grant_seen_arg, flags_of[1200], marks_n = -1, marks_first;
 static char grant_key[64] = "settings:network";
+static char owner_win[64] = "settings";          /* the shell's "owner": the window a node belongs to */
 static char *shell(const char *op, const char *json) {
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
     char b[256];
     if (json && strstr(json, "\"grant\":\"settings\"")) grant_seen_arg++;
+    if (!strcmp(op, "owner")) { snprintf(b, sizeof b, "{\"window\":\"%s\"}", owner_win); return strdup(b); }
     if (!strcmp(op, "grant")) {
         grant_looks++;
         snprintf(b, sizeof b, "{\"window\":\"settings\",\"gone\":%s,\"lendable\":%s,\"key\":\"%s\",\"nodes\":[9,31]}",
@@ -1658,6 +1660,73 @@ static void grants(void) {
     CHECK(turn2(":5.3", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: a new agent");
     hands_gone(":5.3");
     CHECK(!hands_grant_on(), "grant: its agent gone, ended");
+    /* the marker (security review of handoff v2): only where the agent could click, only on the turn's own window */
+    hands_hello(":5.4", "Claude Code", "");
+    hands_answer(":5.4", 1);
+    clock_ms += 10000;
+    same = 1;
+    node_why = place_why = 0;
+    int pending = 0;
+    #define MARK_TRY(ref, x, y) (turn2(":5.4", "Press the marked button", "settings", 0, ref, x, y))
+    #define MARK_END() do { if (hands_turn_on()) { hands_resume(); pending++; } clock_ms += 2000; } while (0)
+    CHECK(MARK_TRY("", 200, 10) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a point on the system band (a prompt, the banner) refused");
+    MARK_END();
+    place_why = HANDS_WHY_PROMPT;
+    CHECK(MARK_TRY("", 400, 400) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a point on an authentication prompt refused");
+    MARK_END();
+    place_why = HANDS_WHY_PROTECTED;
+    CHECK(MARK_TRY("", 400, 400) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a point on a protected place (the lock, a password) refused");
+    MARK_END();
+    place_why = HANDS_WHY_DENIED_NODE;
+    CHECK(MARK_TRY("", 400, 400) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a point on a handsDeny place refused");
+    MARK_END();
+    place_why = 0;
+    node_why = HANDS_WHY_DENIED_NODE;
+    CHECK(MARK_TRY("ref_3", -1, -1) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a ref in a hard-denied (or unlent person-only) place refused");
+    MARK_END();
+    node_why = HANDS_WHY_PROTECTED;
+    CHECK(MARK_TRY("ref_3", -1, -1) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a protected ref refused");
+    MARK_END();
+    node_why = 0;
+    ref_secure = 1;
+    CHECK(MARK_TRY("ref_3", -1, -1) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a password field refused");
+    MARK_END();
+    ref_secure = 0;
+    same = 0;
+    CHECK(MARK_TRY("ref_3", -1, -1) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a ref covered by something else refused");
+    MARK_END();
+    same = 1;
+    CHECK(MARK_TRY("", 70000 - 1, 400) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a point off the desktop refused");
+    MARK_END();
+    snprintf(owner_win, sizeof owner_win, "files");
+    int why2 = 0;
+    HandsReq mr = { .call = HANDS_C_HANDOFF2, .hint = HANDS_HINT_NONE, .text = "Press it", .text_len = 8, .x = -1, .y = -1 };
+    snprintf(mr.window, sizeof mr.window, "settings");
+    snprintf(mr.ref, sizeof mr.ref, "ref_3");
+    char *mo = NULL;
+    CHECK(hands_call(":5.4", &mr, &mo, NULL, NULL, &why2) == HANDS_E_REFUSED && why2 == HANDS_WHY_MARK_WINDOW && !hands_turn_on(),
+          "marker: a ref in another window than the turn's refused (outside-window)");
+    free(mo);
+    MARK_END();
+    CHECK(MARK_TRY("", 400, 400) == HANDS_E_REFUSED && !hands_turn_on(), "marker: a point on another window refused");
+    MARK_END();
+    snprintf(owner_win, sizeof owner_win, "settings");
+    flags_of[7] = HANDS_NF_FINAL;
+    CHECK(MARK_TRY("ref_3", -1, -1) == HANDS_E_PENDING && hands_turn_on(), "marker: a final control in the turn's window may be marked");
+    st = hands_status_json();
+    CHECK(st && strstr(st, "\"mark\":{\"x\":100,\"y\":100,\"w\":40,\"h\":20}"), "marker: its box (%s)", st ? st : "");
+    free(st);
+    MARK_END();
+    CHECK(MARK_TRY("", 400, 400) == HANDS_E_PENDING && hands_turn_on(), "marker: a point on the turn's window");
+    MARK_END();
+    flags_of[7] = 0;
+    #undef MARK_TRY
+    #undef MARK_END
+    CHECK(pending == 2, "marker: only the two allowed began a turn (%d)", pending);
+    CHECK(hands_native_guard("fs.emptyTrash") == HANDS_G_REFUSE && hands_native_guard("fs.removeFromTrash") == HANDS_G_REFUSE &&
+          hands_native_guard("clean.emptyTrash") == HANDS_G_REFUSE, "the Trash emptied or deleted from for good: refused to an agent's input");
+    CHECK(!strcmp(hands_why_word(HANDS_WHY_MARK_WINDOW), "outside-window"), "outside-window's word");
+    hands_gone(":5.4");
     hands_on_done(NULL);
     memset(flags_of, 0, sizeof flags_of);
     same = 0;

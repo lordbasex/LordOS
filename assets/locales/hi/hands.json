@@ -61,7 +61,7 @@
   "turn.grant": "{client} को यह विंडो तैयार करने दें",
   "turn.grantNote": "{client} आपके लिए “{title}” भरना चाहता है। यह कभी पासवर्ड नहीं देखता और अंतिम बटन नहीं दबाता: वह आप करते हैं।",
   "turn.grantFail": "यह विंडो किसी एजेंट को नहीं दी जा सकती।",
-  "turn.marked": "चिह्नित बटन दबाएँ।",
+  "turn.markedBy": "{client} आपसे चिह्नित बटन दबाने को कहता है।",
   "turn.picture": "चिह्नित बटन कहाँ है",
   "grant.preparing": "{client} “{title}” तैयार कर रहा है",
   "grant.left": "{minutes} मिनट बाकी",

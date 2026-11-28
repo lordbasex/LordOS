@@ -61,7 +61,7 @@
   "turn.grant": "Deixa que {client} prepari aquesta finestra",
   "turn.grantNote": "{client} demana omplir «{title}» per tu. Mai no veu contrasenyes ni prem el botó final: això ho fas tu.",
   "turn.grantFail": "Aquesta finestra no es pot deixar a un agent.",
-  "turn.marked": "Prem el botó marcat.",
+  "turn.markedBy": "{client} et demana que premis el botó marcat.",
   "turn.picture": "On és el botó marcat",
   "grant.preparing": "{client} està preparant «{title}»",
   "grant.left": "queden {minutes} min",

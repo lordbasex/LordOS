@@ -152,7 +152,7 @@ function Header({ st }) {
         </View>
         {running ? (
           <Row style={{ gap: spacing.s }}>
-            <Button label={st.userPause ? tr('backup.resume') : tr('backup.pause')} onClick={() => act(() => backup.pause(!st.userPause))} />
+            <Button final label={st.userPause ? tr('backup.resume') : tr('backup.pause')} onClick={() => act(() => backup.pause(!st.userPause))} />
             <Button label={tr('backup.stop')} final onClick={() => act(() => backup.cancel())} />
           </Row>
         ) : (
@@ -280,7 +280,8 @@ function Settings({ st }) {
       {/* the destination's dialog never offers a Cloud account's folder (#208); the exclusions' one starts in the home folder */}
       {picking ? (
         <View onMouseDown={(e) => e.stopPropagation?.()} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.2)' }}>
-          <FilePicker mode="folder" cloud={false} title={tr(picking === 'dest' ? 'backup.pickDest' : 'backup.pickExclude')}
+          {/* choosing saves at once (the destination, an exclusion): final, the person's own pick (Hands) */}
+          <FilePicker mode="folder" cloud={false} finalPick title={tr(picking === 'dest' ? 'backup.pickDest' : 'backup.pickExclude')}
             start={picking === 'dest' ? cfg.dest || '' : ''} onClose={() => setPicking(null)} onPick={picked} />
         </View>
       ) : null}

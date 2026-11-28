@@ -59,7 +59,7 @@
   "turn.grant": "Biarkan {client} menyiapkan jendela ini",
   "turn.grantNote": "{client} meminta untuk mengisi “{title}” untuk Anda. Ia tidak pernah melihat kata sandi dan tidak pernah menekan tombol terakhir: Anda yang melakukannya.",
   "turn.grantFail": "Jendela ini tidak dapat dipinjamkan ke agen.",
-  "turn.marked": "Tekan tombol yang ditandai.",
+  "turn.markedBy": "{client} meminta Anda menekan tombol yang ditandai.",
   "turn.picture": "Letak tombol yang ditandai",
   "grant.preparing": "{client} sedang menyiapkan “{title}”",
   "grant.left": "sisa {minutes} mnt",

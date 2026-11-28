@@ -61,7 +61,7 @@
   "turn.grant": "Let {client} prepare this window",
   "turn.grantNote": "{client} asks to fill in “{title}” for you. It never sees passwords and never presses the final button: you do.",
   "turn.grantFail": "This window can't be lent to an agent.",
-  "turn.marked": "Press the marked button.",
+  "turn.markedBy": "{client} asks you to press the marked button.",
   "turn.picture": "Where the marked button is",
   "grant.preparing": "{client} is preparing “{title}”",
   "grant.left": "{minutes} min left",
