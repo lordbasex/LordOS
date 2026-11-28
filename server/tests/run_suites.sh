@@ -281,6 +281,7 @@ EOF
     if have node; then run "vm-xfer-test (apps/machines/xfer.js, apps/files/quarantine.js: the file copy panel, files from a machine)" node tests/vm_xfer_test.mjs; fi
     if have node; then run "guest-apps-test (sdk/guestappsmodel.js, guest apps in the launcher)" node tests/guest_apps_test.mjs; fi
     if have node; then run "theme-gallery-test (sdk/themegallery.js, Settings → Appearance)" node tests/theme_gallery_test.mjs; fi
+    if have node; then run "themes-catalog-test (tools/themes-catalog.mjs: lordos.org/themes/catalog.json, its schema and checks)" node tests/themes_catalog_test.mjs; fi
     if have node; then run "themec-test (tools/themec/themec.js: the community theme compiler and its checks)" node tests/themec_test.mjs; fi
     if have node; then run "power-model-test (sdk/powermodel.js: a countdown a community theme started never confirms)" node tests/power_model_test.mjs; fi
     if have node; then run "theme-keys-model-test (sdk/themekeysmodel.js: a theme never hears keys LordOS takes)" node tests/theme_keys_model_test.mjs; fi

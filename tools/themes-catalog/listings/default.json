@@ -1,0 +1,15 @@
+{
+  "categories": ["familiar"],
+  "wallpaper": "lumo-celestial",
+  "sketch": ["menubar", "dock"],
+  "description": {
+    "en": "A menu bar on top and a Dock at the bottom, with soft glass and rounded corners. Open it and you already know how to use it.",
+    "es": "Una barra de menús arriba y un Dock abajo, con vidrio suave y esquinas redondeadas. Lo abrís y ya sabés usarlo.",
+    "pt": "Uma barra de menus em cima e um Dock embaixo, com vidro suave e cantos arredondados. Você abre e já sabe usar."
+  },
+  "points": {
+    "en": ["A Dock that magnifies, with each app's actions", "An app launcher and the Control Center", "Snap windows to the edges of the screen"],
+    "es": ["Un Dock con lupa y las acciones de cada app", "Un lanzador de apps y el Centro de control", "Ventanas que se acomodan en los bordes de la pantalla"],
+    "pt": ["Um Dock com ampliação e as ações de cada app", "Um lançador de apps e a Central de controle", "Janelas que se encaixam nas bordas da tela"]
+  }
+}
