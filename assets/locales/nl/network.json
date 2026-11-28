@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Verbonden",
   "wifi.connect": "Verbinden",
   "wifi.notInRange": "Niet binnen bereik",
-  "wifi.knownFooter": "LordOS maakt vanzelf verbinding met een opgeslagen netwerk als het binnen bereik is. Vergeet verwijdert het netwerk en het wachtwoord van deze computer."
+  "wifi.knownFooter": "LordOS maakt vanzelf verbinding met een opgeslagen netwerk als het binnen bereik is. Vergeet verwijdert het netwerk en het wachtwoord van deze computer.",
+  "wifi.joinHidden": "Verbinden met verborgen netwerk…",
+  "wifi.hiddenTitle": "Verbinden met een verborgen netwerk",
+  "wifi.hiddenHint": "Een verborgen netwerk zendt zijn naam niet uit. Typ de naam precies zoals die op de router is ingesteld, inclusief hoofdletters.",
+  "wifi.ssid": "Netwerknaam",
+  "wifi.security": "Beveiliging",
+  "wifi.secNone": "Geen",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "verborgen",
+  "wifi.errSsidEmpty": "Typ de netwerknaam.",
+  "wifi.errSsidChars": "De netwerknaam bevat tekens die niet gebruikt kunnen worden.",
+  "wifi.errSsidLong": "De netwerknaam is te lang: hooguit 32 bytes (letters met accenten en emoji nemen er meer dan één in).",
+  "wifi.errSecurity": "Kies de beveiliging van het netwerk.",
+  "wifi.errPassChars": "Het wachtwoord bevat tekens die niet gebruikt kunnen worden.",
+  "wifi.errPassShort": "Het wachtwoord moet minstens 8 tekens hebben.",
+  "wifi.errPassLong": "Het wachtwoord is te lang voor deze beveiliging."
 }

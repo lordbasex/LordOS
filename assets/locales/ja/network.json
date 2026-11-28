@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — 接続済み",
   "wifi.connect": "接続",
   "wifi.notInRange": "範囲外",
-  "wifi.knownFooter": "保存済みのネットワークが範囲内にあると、LordOS は自動で接続します。「このネットワークを削除」はネットワークとそのパスワードをこのコンピュータから消去します。"
+  "wifi.knownFooter": "保存済みのネットワークが範囲内にあると、LordOS は自動で接続します。「このネットワークを削除」はネットワークとそのパスワードをこのコンピュータから消去します。",
+  "wifi.joinHidden": "非公開ネットワークに接続…",
+  "wifi.hiddenTitle": "非公開ネットワークに接続",
+  "wifi.hiddenHint": "非公開ネットワークは名前を公開していません。ルーターに設定されているとおりに、大文字と小文字も含めて正確に名前を入力してください。",
+  "wifi.ssid": "ネットワーク名",
+  "wifi.security": "セキュリティ",
+  "wifi.secNone": "なし",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "非公開",
+  "wifi.errSsidEmpty": "ネットワーク名を入力してください。",
+  "wifi.errSsidChars": "ネットワーク名に使用できない文字が含まれています。",
+  "wifi.errSsidLong": "ネットワーク名が長すぎます。最大 32 バイトです(日本語の文字や絵文字は 1 文字で複数バイトになります)。",
+  "wifi.errSecurity": "ネットワークのセキュリティを選んでください。",
+  "wifi.errPassChars": "パスワードに使用できない文字が含まれています。",
+  "wifi.errPassShort": "パスワードは 8 文字以上必要です。",
+  "wifi.errPassLong": "このセキュリティにはパスワードが長すぎます。"
 }

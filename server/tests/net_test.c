@@ -10,6 +10,7 @@
  *   net-test wifi-saved              a saved network's key file: what a join without a password keeps
  *   net-test wireless                the Wi-Fi level in /proc/net/wireless (the Control Center's bars, #114)
  *   net-test wifi-status             the network an interface is joined to, from wpa_supplicant's STATUS (#167)
+ *   net-test wifi-hidden             net-wifi-connect's options line (hidden, security=…) and the key each security allows
  *   sudo net-test health <if>        the after-sleep check of one Wi-Fi interface (needs its wpa_supplicant)
  *   sudo net-test arp <if> <src> <ip> does ip answer an ARP request from src (the after-sleep gateway check)
  *   sudo net-test dhcp <if>          the DHCP client in the foreground (SIGUSR2: confirm the lease, as after sleep)
@@ -453,6 +454,52 @@ static int test_wifi_status(void) {
     return bad;
 }
 
+/* Hidden networks (0.8.9.6.3): Settings → Network → Wi-Fi → "Join hidden network…" sends a fourth line to
+ * net-wifi-connect. Only the closed words are accepted, each at most once; the password must fit the security chosen. */
+static int test_wifi_hidden(void) {
+    int bad = 0;
+    WifiOpts o;
+#define WH(x) do { if (!(x)) { printf("FAIL wifi-hidden:%d: %s\n", __LINE__, #x); bad++; } } while (0)
+    WH(wifi_parse_opts(NULL, &o) == 0 && !o.hidden && o.sec == WIFI_SEC_AUTO);      /* the three-line form, as before */
+    WH(wifi_parse_opts("", &o) == 0 && !o.hidden && o.sec == WIFI_SEC_AUTO);
+    WH(wifi_parse_opts("hidden", &o) == 0 && o.hidden && o.sec == WIFI_SEC_AUTO);
+    WH(wifi_parse_opts("hidden security=wpa2", &o) == 0 && o.hidden && o.sec == WIFI_SEC_WPA2);
+    WH(wifi_parse_opts("security=wpa3 hidden", &o) == 0 && o.hidden && o.sec == WIFI_SEC_WPA3);
+    WH(wifi_parse_opts("hidden security=wpa2-wpa3", &o) == 0 && o.sec == WIFI_SEC_MIXED);
+    WH(wifi_parse_opts("hidden security=open", &o) == 0 && o.sec == WIFI_SEC_OPEN);
+    /* anything else is refused: unknown words, repeats, odd spacing, other values, a line break, too long */
+    WH(wifi_parse_opts("hidden hidden", &o) == -1);
+    WH(wifi_parse_opts("security=wpa2 security=wpa3", &o) == -1);
+    WH(wifi_parse_opts("Hidden", &o) == -1);
+    WH(wifi_parse_opts("hidden ", &o) == -1);
+    WH(wifi_parse_opts(" hidden", &o) == -1);
+    WH(wifi_parse_opts("hidden  security=wpa2", &o) == -1);
+    WH(wifi_parse_opts("security=", &o) == -1);
+    WH(wifi_parse_opts("security=wep", &o) == -1);
+    WH(wifi_parse_opts("security=wpa2/wpa3", &o) == -1);
+    WH(wifi_parse_opts("security=wpa2x", &o) == -1);
+    WH(wifi_parse_opts("security=enterprise", &o) == -1);
+    WH(wifi_parse_opts("hidden\nsecurity=wpa2", &o) == -1);
+    WH(wifi_parse_opts("hidden\tsecurity=wpa2", &o) == -1);
+    WH(wifi_parse_opts("scan_ssid=1", &o) == -1);
+    WH(wifi_parse_opts("hidden security=wpa2 hidden security=wpa2 hidden security=wpa2 hidden xx", &o) == -1);   /* > 63 */
+    /* the key wpa_supplicant gets for each security */
+    WH(!strcmp(wifi_key_mgmt(WIFI_SEC_OPEN, 0), "NONE") && !wifi_key_mgmt(WIFI_SEC_OPEN, 8));
+    WH(!strcmp(wifi_key_mgmt(WIFI_SEC_WPA2, 8), "WPA-PSK WPA-PSK-SHA256") && !wifi_key_mgmt(WIFI_SEC_WPA2, 64) && !wifi_key_mgmt(WIFI_SEC_WPA2, 0));
+    WH(!strcmp(wifi_key_mgmt(WIFI_SEC_WPA3, 8), "SAE") && !strcmp(wifi_key_mgmt(WIFI_SEC_WPA3, 100), "SAE") && !wifi_key_mgmt(WIFI_SEC_WPA3, 7));
+    WH(!strcmp(wifi_key_mgmt(WIFI_SEC_MIXED, 63), "WPA-PSK WPA-PSK-SHA256 SAE") && !wifi_key_mgmt(WIFI_SEC_MIXED, 64));
+    WH(!strcmp(wifi_key_mgmt(WIFI_SEC_AUTO, 0), "NONE") && !strcmp(wifi_key_mgmt(WIFI_SEC_AUTO, 20), "WPA-PSK WPA-PSK-SHA256 SAE"));
+    WH(!strcmp(wifi_key_mgmt(WIFI_SEC_AUTO, 64), "SAE") && !wifi_key_mgmt(WIFI_SEC_AUTO, 5) && !wifi_key_mgmt(WIFI_SEC_AUTO, 129));
+    WH(!wifi_key_mgmt(99, 10));
+    WH(wifi_pass_ok(WIFI_SEC_WPA2, "hunter2222") && !wifi_pass_ok(WIFI_SEC_WPA2, "short") && !wifi_pass_ok(WIFI_SEC_WPA2, ""));
+    WH(wifi_pass_ok(WIFI_SEC_OPEN, "") && !wifi_pass_ok(WIFI_SEC_OPEN, "hunter2222"));
+    WH(!wifi_pass_ok(WIFI_SEC_WPA3, "bad\x01password") && !wifi_pass_ok(WIFI_SEC_WPA3, "bad\x7fpassword") && !wifi_pass_ok(WIFI_SEC_AUTO, NULL));
+    WH(wifi_pass_ok(WIFI_SEC_AUTO, "") && wifi_pass_ok(WIFI_SEC_AUTO, "a password with spaces"));
+#undef WH
+    printf("wifi-hidden: %s\n", bad ? "FAILED" : "ok");
+    return bad;
+}
+
 /* GitHub #114: the bars on the Control Center's Wi-Fi icon come from the level in /proc/net/wireless, which
  * lord.net.interfaces() passes on as "signal" (dBm). Only a real reading counts: a radio that is not associated
  * says 0 or -256, and a line that is cut short or names another interface gives nothing. */
@@ -519,6 +566,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "wifi-saved")) return test_wifi_saved() ? 1 : 0;
     if (!strcmp(argv[1], "wireless")) return test_wireless() ? 1 : 0;
     if (!strcmp(argv[1], "wifi-status")) return test_wifi_status() ? 1 : 0;
+    if (!strcmp(argv[1], "wifi-hidden")) return test_wifi_hidden() ? 1 : 0;
     if (!strcmp(argv[1], "dhcp") && argc > 2) { dhcp_run(argv[2], 0); return 0; }
     if (!strcmp(argv[1], "arp") && argc > 4) {
         int fam;

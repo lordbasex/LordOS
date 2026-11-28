@@ -206,6 +206,7 @@ EOF
     run "net-test wifi-saved" build/net-test wifi-saved
     run "net-test wireless" build/net-test wireless
     run "net-test wifi-status" build/net-test wifi-status
+    run "net-test wifi-hidden" build/net-test wifi-hidden
     run "pkg-test" build/pkg-test
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh

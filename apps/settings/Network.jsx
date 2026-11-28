@@ -8,7 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, FieldRow, Badge, Note, Message, Actions, StatusDot, tint } from './ui.jsx';
 import { pemBlock, PEM_CERT, PEM_KEY, formFromConfig, configLines, fingerprint } from './vpnform.js';
-import { wifiRows, markCurrent, savedRows } from './wifimodel.js';
+import { wifiRows, markCurrent, savedRows, hiddenError, connectArg, HIDDEN_SECURITY } from './wifimodel.js';
 
 // VPN interfaces (WireGuard, OpenVPN, IPsec, PPTP, OpenConnect, Fortinet): shown under VPN.
 const isVpnIf = (i) => ['wireguard', 'tun', 'xfrm', 'ppp'].includes(i.type) || /^(wg|ovpn|ips|ppp|oc|fvpn)-/.test(i.name);
@@ -166,6 +166,11 @@ function InterfacePage({ name, net }) {
 // "current" from wpa_supplicant's STATUS), named "Connected" and with its own Disconnect button; the signal is the
 // Control Center's bars (SignalGlyph, wifiBars). Saved networks say which is connected or in range, join one in range
 // and forget any. The order is wifimodel.js's.
+// "Join hidden network…" (0.8.9.6.3) joins a network that doesn't broadcast its name: the person types the name, picks
+// the security and types the password; net-wifi-connect gets a fourth line ("hidden security=…", wifimodel.js
+// connectArg) that lord-netd validates again (wifi_parse_opts). A saved hidden network is marked as such and always
+// offers Connect, since a scan never shows its name.
+const SEC_LABEL = { open: 'network.wifi.secNone', wpa2: 'network.wifi.secWpa2', wpa3: 'network.wifi.secWpa3', 'wpa2-wpa3': 'network.wifi.secMixed' };
 
 function WifiPage({ net }) {
   const t = useTheme();
@@ -179,6 +184,7 @@ function WifiPage({ net }) {
   const [pick, setPick] = useState(null);
   const [pass, setPass] = useState('');
   const [msg, setMsg] = useState(null);
+  const [hidden, setHidden] = useState(null);         // "Join hidden network…": { ssid, security, password } while open
   const known = has() ? lord.net.wifiKnown() : [];
   const scan = () => {
     if (!dev) return;
@@ -198,12 +204,19 @@ function WifiPage({ net }) {
     else if (m[2] === 'no-sae') setMsg({ ok: false, text: tr('network.wifi.noSae') });
   });
   if (!radios.length) return <Stack><Section title={tr('network.wifi.available')} footer={tr('network.wifi.none')} /></Stack>;
-  const connect = (n, password) => {
+  const connect = (n, password, opts) => {
     setPick(null);
     setPass('');
     // the password also goes to the session keyring (Passwords → Session keyring; docs/PASSWORDS.md)
     if (password && n.ssid) keyring.set('settings', { service: `wifi:${n.ssid}`, secret: password, label: `Wi-Fi ${n.ssid}` }).catch(() => {});
-    run(setMsg, 'net-wifi-connect', `${dev}\n${n.ssid}\n${password || ''}`, tr('network.wifi.connecting', { ssid: n.ssid }));
+    return run(setMsg, 'net-wifi-connect', connectArg(dev, n.ssid, password, opts), tr('network.wifi.connecting', { ssid: n.ssid }));
+  };
+  const joinHidden = () => {
+    const err = hiddenError(hidden);
+    if (err) { setMsg({ ok: false, text: tr(err) }); return; }
+    const { ssid, security, password } = hidden;
+    setHidden(null);
+    connect({ ssid }, security === 'open' ? '' : password, { hidden: true, security });
   };
   const disconnect = () => run(setMsg, 'net-wifi-disconnect', dev).then((r) => { if (r) setList((l) => markCurrent(l, null)); });
   const forget = (ssid) => run(setMsg, 'net-wifi-forget', ssid).then((r) => { if (r) setList((l) => l.map((n) => (n.ssid === ssid ? { ...n, known: false } : n))); });
@@ -247,16 +260,47 @@ function WifiPage({ net }) {
             )}
           </View>
         ))}
+        {admin.available() && !hidden ? (
+          <SettingRow onClick={() => { setPick(null); setHidden({ ssid: '', security: 'wpa2-wpa3', password: '' }); }}
+            icon={<View style={{ width: 30, alignItems: 'center' }}><Text style={{ fontSize: 16, color: t.textDim }}>+</Text></View>}
+            label={tr('network.wifi.joinHidden')} labelStyle={{ color: t.accent }} />
+        ) : null}
+        {hidden ? (
+          <View style={{ gap: spacing.s, paddingVertical: spacing.m }}>
+            <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('network.wifi.hiddenTitle')}</Text>
+            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('network.wifi.hiddenHint')}</Text>
+            <FieldRow label={tr('network.wifi.ssid')} width={300}>
+              <TextInput spellCheck={false} autoFocus value={hidden.ssid} onChange={(ssid) => setHidden({ ...hidden, ssid: ssid.replace(/[\r\n]/g, '') })}
+                onCancel={() => setHidden(null)} style={{ flex: 1 }} />
+            </FieldRow>
+            <FieldRow label={tr('network.wifi.security')} width={420}>
+              <Segmented small value={hidden.security} onChange={(security) => setHidden({ ...hidden, security })}
+                options={HIDDEN_SECURITY.map((k) => [k, tr(SEC_LABEL[k])])} />
+            </FieldRow>
+            {hidden.security !== 'open' ? (
+              <FieldRow label={tr('network.wifi.password')} width={300}>
+                <TextInput secure value={hidden.password} onChange={(password) => setHidden({ ...hidden, password: password.replace(/[\r\n]/g, '') })}
+                  onSubmit={joinHidden} onCancel={() => setHidden(null)} style={{ flex: 1 }} />
+              </FieldRow>
+            ) : null}
+            <Actions>
+              <Button label={tr('network.cancel')} onClick={() => setHidden(null)} />
+              <Button primary label={tr('network.wifi.join')} onClick={joinHidden} />
+            </Actions>
+          </View>
+        ) : null}
       </Section>
       <Message msg={msg} />
       {saved.length > 0 && (
         <Section title={tr('network.wifi.known')} footer={tr('network.wifi.knownFooter')}>
           {saved.map((k) => (
             <SettingRow key={k.ssid} label={k.current ? tr('network.wifi.currentLabel', { ssid: k.ssid }) : k.ssid}
-              hint={k.current || k.inRange ? undefined : tr('network.wifi.notInRange')}
+              hint={k.current || k.inRange || k.hidden ? undefined : tr('network.wifi.notInRange')}
               labelStyle={k.current ? { fontWeight: 600 } : undefined}>
+              {k.hidden ? <Text style={dim}>{tr('network.wifi.hiddenTag')}</Text> : null}
               {admin.available() && k.current ? <Button small label={tr('network.wifi.disconnect')} onClick={disconnect} /> : null}
-              {admin.available() && !k.current && k.inRange ? <Button small label={tr('network.wifi.connect')} onClick={() => join(list.find((n) => n.ssid === k.ssid))} /> : null}
+              {admin.available() && !k.current && k.inRange && !k.hidden ? <Button small label={tr('network.wifi.connect')} onClick={() => join(list.find((n) => n.ssid === k.ssid))} /> : null}
+              {admin.available() && !k.current && k.hidden ? <Button small label={tr('network.wifi.connect')} onClick={() => connect({ ssid: k.ssid }, '', { hidden: true })} /> : null}
               {admin.available() ? <Button small label={tr('network.wifi.forget')} onClick={() => forget(k.ssid)} /> : null}
             </SettingRow>
           ))}

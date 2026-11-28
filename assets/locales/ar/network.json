@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — متصلة",
   "wifi.connect": "اتصال",
   "wifi.notInRange": "خارج النطاق",
-  "wifi.knownFooter": "ينضم LordOS تلقائيًا إلى شبكة محفوظة عندما تكون في النطاق. «نسيان» يزيل الشبكة وكلمة مرورها من هذا الحاسوب."
+  "wifi.knownFooter": "ينضم LordOS تلقائيًا إلى شبكة محفوظة عندما تكون في النطاق. «نسيان» يزيل الشبكة وكلمة مرورها من هذا الحاسوب.",
+  "wifi.joinHidden": "الانضمام إلى شبكة مخفية…",
+  "wifi.hiddenTitle": "الانضمام إلى شبكة مخفية",
+  "wifi.hiddenHint": "الشبكة المخفية لا تعلن عن اسمها. اكتب الاسم تمامًا كما هو مضبوط في الموجّه، بما في ذلك الأحرف الكبيرة.",
+  "wifi.ssid": "اسم الشبكة",
+  "wifi.security": "الأمان",
+  "wifi.secNone": "بلا",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "مخفية",
+  "wifi.errSsidEmpty": "اكتب اسم الشبكة.",
+  "wifi.errSsidChars": "يحتوي اسم الشبكة على أحرف لا يمكن استخدامها.",
+  "wifi.errSsidLong": "اسم الشبكة طويل جدًا: 32 بايت كحد أقصى (الأحرف غير اللاتينية والرموز التعبيرية تشغل أكثر من بايت).",
+  "wifi.errSecurity": "اختر أمان الشبكة.",
+  "wifi.errPassChars": "تحتوي كلمة السر على أحرف لا يمكن استخدامها.",
+  "wifi.errPassShort": "تحتاج كلمة السر إلى 8 أحرف على الأقل.",
+  "wifi.errPassLong": "كلمة السر طويلة جدًا لهذا النوع من الأمان."
 }

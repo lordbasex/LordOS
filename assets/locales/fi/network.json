@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} – Yhdistetty",
   "wifi.connect": "Yhdistä",
   "wifi.notInRange": "Ei kantoalueella",
-  "wifi.knownFooter": "LordOS liittyy tallennettuun verkkoon itse, kun se on kantoalueella. Unohda poistaa verkon ja sen salasanan tältä tietokoneelta."
+  "wifi.knownFooter": "LordOS liittyy tallennettuun verkkoon itse, kun se on kantoalueella. Unohda poistaa verkon ja sen salasanan tältä tietokoneelta.",
+  "wifi.joinHidden": "Liity piilotettuun verkkoon…",
+  "wifi.hiddenTitle": "Liity piilotettuun verkkoon",
+  "wifi.hiddenHint": "Piilotettu verkko ei lähetä nimeään. Kirjoita nimi täsmälleen niin kuin se on asetettu reitittimeen, isot kirjaimet mukaan lukien.",
+  "wifi.ssid": "Verkon nimi",
+  "wifi.security": "Suojaus",
+  "wifi.secNone": "Ei mitään",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "piilotettu",
+  "wifi.errSsidEmpty": "Kirjoita verkon nimi.",
+  "wifi.errSsidChars": "Verkon nimessä on merkkejä, joita ei voi käyttää.",
+  "wifi.errSsidLong": "Verkon nimi on liian pitkä: enintään 32 tavua (ääkköset ja emojit vievät useamman).",
+  "wifi.errSecurity": "Valitse verkon suojaus.",
+  "wifi.errPassChars": "Salasanassa on merkkejä, joita ei voi käyttää.",
+  "wifi.errPassShort": "Salasanassa on oltava vähintään 8 merkkiä.",
+  "wifi.errPassLong": "Salasana on liian pitkä tälle suojaukselle."
 }

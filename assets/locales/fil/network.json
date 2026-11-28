@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Nakakonekta",
   "wifi.connect": "Kumonekta",
   "wifi.notInRange": "Wala sa saklaw",
-  "wifi.knownFooter": "Kusang kumokonekta ang LordOS sa naka-save na network kapag nasa saklaw ito. Inaalis ng Kalimutan ang network at ang password nito sa computer na ito."
+  "wifi.knownFooter": "Kusang kumokonekta ang LordOS sa naka-save na network kapag nasa saklaw ito. Inaalis ng Kalimutan ang network at ang password nito sa computer na ito.",
+  "wifi.joinHidden": "Sumali sa nakatagong network…",
+  "wifi.hiddenTitle": "Sumali sa isang nakatagong network",
+  "wifi.hiddenHint": "Hindi ipinapahayag ng nakatagong network ang pangalan nito. I-type ang pangalan nang eksakto gaya ng nakatakda sa router, kasama ang malalaking titik.",
+  "wifi.ssid": "Pangalan ng network",
+  "wifi.security": "Seguridad",
+  "wifi.secNone": "Wala",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "nakatago",
+  "wifi.errSsidEmpty": "I-type ang pangalan ng network.",
+  "wifi.errSsidChars": "May mga character sa pangalan ng network na hindi magagamit.",
+  "wifi.errSsidLong": "Masyadong mahaba ang pangalan ng network: hanggang 32 byte lang (mas marami ang kinukuha ng may tuldik na titik at emoji).",
+  "wifi.errSecurity": "Piliin ang seguridad ng network.",
+  "wifi.errPassChars": "May mga character sa password na hindi magagamit.",
+  "wifi.errPassShort": "Kailangan ng password ng hindi bababa sa 8 character.",
+  "wifi.errPassLong": "Masyadong mahaba ang password para sa seguridad na ito."
 }

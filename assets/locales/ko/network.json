@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — 연결됨",
   "wifi.connect": "연결",
   "wifi.notInRange": "범위 밖",
-  "wifi.knownFooter": "저장된 네트워크가 범위 안에 있으면 LordOS가 알아서 연결합니다. 삭제는 네트워크와 그 암호를 이 컴퓨터에서 삭제합니다."
+  "wifi.knownFooter": "저장된 네트워크가 범위 안에 있으면 LordOS가 알아서 연결합니다. 삭제는 네트워크와 그 암호를 이 컴퓨터에서 삭제합니다.",
+  "wifi.joinHidden": "숨겨진 네트워크에 연결…",
+  "wifi.hiddenTitle": "숨겨진 네트워크에 연결",
+  "wifi.hiddenHint": "숨겨진 네트워크는 이름을 알리지 않습니다. 라우터에 설정된 그대로, 대소문자까지 정확히 이름을 입력하세요.",
+  "wifi.ssid": "네트워크 이름",
+  "wifi.security": "보안",
+  "wifi.secNone": "없음",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "숨김",
+  "wifi.errSsidEmpty": "네트워크 이름을 입력하세요.",
+  "wifi.errSsidChars": "네트워크 이름에 사용할 수 없는 문자가 있습니다.",
+  "wifi.errSsidLong": "네트워크 이름이 너무 깁니다. 최대 32바이트입니다(한글과 이모지는 한 글자에 여러 바이트를 차지합니다).",
+  "wifi.errSecurity": "네트워크 보안을 선택하세요.",
+  "wifi.errPassChars": "암호에 사용할 수 없는 문자가 있습니다.",
+  "wifi.errPassShort": "암호는 8자 이상이어야 합니다.",
+  "wifi.errPassLong": "이 보안 방식에는 암호가 너무 깁니다."
 }

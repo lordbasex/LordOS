@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Connessa",
   "wifi.connect": "Connetti",
   "wifi.notInRange": "Fuori portata",
-  "wifi.knownFooter": "LordOS si collega da solo a una rete salvata quando è a portata. Dimentica rimuove la rete e la sua password da questo computer."
+  "wifi.knownFooter": "LordOS si collega da solo a una rete salvata quando è a portata. Dimentica rimuove la rete e la sua password da questo computer.",
+  "wifi.joinHidden": "Connetti a una rete nascosta…",
+  "wifi.hiddenTitle": "Connetti a una rete nascosta",
+  "wifi.hiddenHint": "Una rete nascosta non trasmette il suo nome. Scrivi il nome esattamente come è impostato sul router, maiuscole comprese.",
+  "wifi.ssid": "Nome della rete",
+  "wifi.security": "Sicurezza",
+  "wifi.secNone": "Nessuna",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "nascosta",
+  "wifi.errSsidEmpty": "Scrivi il nome della rete.",
+  "wifi.errSsidChars": "Il nome della rete contiene caratteri che non si possono usare.",
+  "wifi.errSsidLong": "Il nome della rete è troppo lungo: al massimo 32 byte (le lettere accentate e le emoji ne occupano più di uno).",
+  "wifi.errSecurity": "Scegli la sicurezza della rete.",
+  "wifi.errPassChars": "La password contiene caratteri che non si possono usare.",
+  "wifi.errPassShort": "La password deve avere almeno 8 caratteri.",
+  "wifi.errPassLong": "La password è troppo lunga per questa sicurezza."
 }

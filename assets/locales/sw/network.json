@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Imeunganishwa",
   "wifi.connect": "Unganisha",
   "wifi.notInRange": "Nje ya masafa",
-  "wifi.knownFooter": "LordOS hujiunga yenyewe na mtandao uliohifadhiwa ukiwa ndani ya masafa. Sahau huondoa mtandao na nenosiri lake kwenye kompyuta hii."
+  "wifi.knownFooter": "LordOS hujiunga yenyewe na mtandao uliohifadhiwa ukiwa ndani ya masafa. Sahau huondoa mtandao na nenosiri lake kwenye kompyuta hii.",
+  "wifi.joinHidden": "Jiunge na mtandao uliofichwa…",
+  "wifi.hiddenTitle": "Jiunge na mtandao uliofichwa",
+  "wifi.hiddenHint": "Mtandao uliofichwa hautangazi jina lake. Andika jina sawasawa kama lilivyowekwa kwenye ruta, pamoja na herufi kubwa.",
+  "wifi.ssid": "Jina la mtandao",
+  "wifi.security": "Usalama",
+  "wifi.secNone": "Hakuna",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "umefichwa",
+  "wifi.errSsidEmpty": "Andika jina la mtandao.",
+  "wifi.errSsidChars": "Jina la mtandao lina herufi zisizoweza kutumika.",
+  "wifi.errSsidLong": "Jina la mtandao ni refu mno: baiti 32 zaidi (herufi zenye alama na emoji huchukua zaidi ya moja).",
+  "wifi.errSecurity": "Chagua usalama wa mtandao.",
+  "wifi.errPassChars": "Nenosiri lina herufi zisizoweza kutumika.",
+  "wifi.errPassShort": "Nenosiri linahitaji angalau herufi 8.",
+  "wifi.errPassLong": "Nenosiri ni refu mno kwa usalama huu."
 }
