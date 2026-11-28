@@ -83,8 +83,8 @@
     },
     {
      "path": "components/NotificationCenter.jsx",
-     "size": 9384,
-     "sha256": "1d68cbe6df48a11ea9b538637f58312b273ee172db7aa313140928fd3bcffb87"
+     "size": 9709,
+     "sha256": "63b915536a19d6f903bdfc4a0d4d5479f16d8a53c41997889c05de8d49832edf"
     },
     {
      "path": "components/Window.jsx",
@@ -177,8 +177,8 @@
     },
     {
      "path": "components/NotificationCenter.jsx",
-     "size": 8923,
-     "sha256": "95da2ae34475ceeafc0b832b9c712da8d1511b68acea66be3ca2469bd6be3e7b"
+     "size": 9248,
+     "sha256": "3b17463c79fadd5b8f887d46bd929d1b0d92716511a38edd35fde1c64d40124e"
     },
     {
      "path": "components/QuickSettings.jsx",
@@ -525,8 +525,8 @@
     },
     {
      "path": "components/Panels.jsx",
-     "size": 25847,
-     "sha256": "165a7fe8982ab5dacf0ea8522b4c98467dfab5d1e2fdded338689e2760ca65ce"
+     "size": 26056,
+     "sha256": "b7bdac41e2d3ef69410e9857e0a2621dc26a45190a18f5c3d63c7408023326bc"
     },
     {
      "path": "components/Window.jsx",
