@@ -222,6 +222,7 @@
     "released": "Publicada"
   },
   "navExplore": "Explorar",
+  "navStyles": "Estilos",
   "navRaspberry": "Raspberry Pi",
   "explore": {
     "kicker": "Apps e capturas",
@@ -453,81 +454,126 @@
     "eyebrow": "Um sistema · muitas caras",
     "title1": "Não copiamos um desktop.",
     "title2": "Fizemos o motor para criar muitos.",
-    "lead": "O LordOS desenha o próprio desktop: servidor gráfico, compositor e motor de interface próprios, escritos para ele. Por isso não tem uma cara só. Escolha a que combina com o seu jeito de trabalhar e troque ao vivo, sem sair da sessão: suas janelas e seus apps ficam.",
-    "tabs": "As caras do LordOS",
-    "since": "Desde a {v}",
-    "newIn": "Novo na {v}",
-    "coming": "Em breve",
-    "who": "Para quem é:",
-    "prev": "Cara anterior",
-    "next": "Próxima cara",
-    "items": {
-      "flow": {
-        "name": "Flow",
-        "kicker": "Familiar desde o primeiro minuto",
-        "lead": "Uma barra de menus em cima e um Dock embaixo, com vidro suave e cantos arredondados. Você abre e já sabe usar.",
-        "points": [
-          "Um Dock que se amplia, com as ações de cada app",
-          "Lançador de apps e Central de controle",
-          "Janelas que se encaixam nas bordas da tela"
+    "lead": "Escolha o estilo de desktop que combina com o seu jeito de trabalhar e troque ao vivo, sem sair da sessão: suas janelas e seus apps continuam. Os oficiais vêm com o LordOS; os da comunidade se instalam em Configurações → Aparência.",
+    "label": "Estilos de desktop",
+    "slide": "{i} de {n}",
+    "prev": "Estilo anterior",
+    "next": "Próximo estilo",
+    "pause": "Pausar a apresentação",
+    "play": "Retomar a apresentação",
+    "official": "Oficial",
+    "community": "Comunidade",
+    "by": "por {a}",
+    "seeAll": "Ver todos os estilos",
+    "tryLive": "Experimente ao vivo"
+  },
+  "themes": {
+    "metaTitle": "Estilos de desktop — LordOS",
+    "metaDescription": "Todos os estilos de desktop do LordOS, oficiais e da comunidade: experimente cada um no navegador, no escuro e no claro, e veja como instalar.",
+    "kicker": "Estilos de desktop",
+    "title": "Escolha a cara do seu LordOS",
+    "lead": "Os oficiais vêm com o LordOS. Os da comunidade se instalam em Configurações → Aparência. Experimente aqui antes, no modo escuro e no claro.",
+    "tryLabel": "O estilo escolhido",
+    "simNote": "Simulação · abra os apps",
+    "mode": "Modo",
+    "dark": "Escuro",
+    "light": "Claro",
+    "closeWin": "Fechar a janela",
+    "apps": {
+      "files": {
+        "name": "Arquivos",
+        "side": [
+          "Início",
+          "Documentos",
+          "Imagens",
+          "Downloads"
         ],
-        "who": "quem quer começar a trabalhar sem aprender nada novo.",
-        "cta": "Conheça o Flow",
-        "alt": "Flow: a barra de menus em cima, o Dock embaixo e apps abertos"
+        "items": [
+          "Projeto",
+          "Fotos",
+          "Música",
+          "Notas.md",
+          "Vídeo",
+          "Backup",
+          "Designs",
+          "Faturas"
+        ]
       },
-      "classic": {
-        "name": "Classic",
-        "kicker": "Barra de tarefas e menu iniciar",
-        "lead": "Tudo numa barra embaixo: o menu iniciar com busca, suas janelas abertas e as configurações rápidas.",
-        "points": [
-          "Menu iniciar com busca",
-          "Configurações rápidas junto ao relógio",
-          "Uma barra de tarefas em cada tela"
+      "notes": {
+        "name": "Notas",
+        "side": [
+          "Todas",
+          "Trabalho",
+          "Ideias",
+          "Listas"
         ],
-        "who": "quem vem de um desktop com barra de tarefas e quer se sentir em casa.",
-        "cta": "Conheça o Classic",
-        "alt": "Classic: o menu iniciar aberto sobre a barra de tarefas"
+        "items": [
+          "Compras",
+          "Ideias",
+          "Viagem",
+          "Reunião"
+        ]
       },
-      "workspaces": {
-        "name": "Workspaces",
-        "kicker": "Organizado por atividades",
-        "lead": "Seu trabalho não é uma pilha de janelas: é um conjunto de coisas que você está fazendo. Cada atividade tem seus apps e seu layout.",
-        "points": [
-          "Até nove atividades, cada uma com seus apps",
-          "Seis layouts por tela, cada tela com o seu",
-          "Widgets que não leem nada enquanto você não os vê"
+      "music": {
+        "name": "Música",
+        "side": [
+          "Ouvir",
+          "Álbuns",
+          "Artistas",
+          "Playlists"
         ],
-        "who": "quem trabalha com muitas janelas, ou com dois ou três monitores.",
-        "cta": "Conheça o Workspaces",
-        "alt": "Workspaces: a Context Spine, a faixa de atividades e widgets sobre o panorama de Cyberpunk City HD"
+        "items": [
+          "Lo-fi",
+          "Rock",
+          "Jazz",
+          "Clássica"
+        ]
+      },
+      "settings": {
+        "name": "Configurações",
+        "side": [
+          "Geral",
+          "Aparência",
+          "Telas",
+          "Rede"
+        ],
+        "items": [
+          "Fundo",
+          "Som",
+          "Rede",
+          "Energia"
+        ]
       }
     },
-    "nextFace": {
-      "name": "Sua próxima cara",
-      "placeholder": "Aqui vai sua próxima cara",
-      "lead": "Cada desktop do LordOS é um tema sobre o mesmo motor. Virão mais, e um deles pode vir da sua ideia.",
-      "cta": "Proponha a sua"
-    },
-    "facts": [
-      [
-        "Um motor, todas as caras",
-        "O mesmo compositor, o mesmo motor de interface e os mesmos apps em cada desktop."
-      ],
-      [
-        "Troque ao vivo",
-        "Em Ajustes → Aparência, sem sair da sessão: suas janelas abertas voltam."
-      ],
-      [
-        "Sua escolha, sem empurrão",
-        "No primeiro início os três aparecem em ordem aleatória, e nenhum vem marcado como recomendado."
-      ],
-      [
-        "Feito para o LordOS",
-        "Um servidor gráfico e um motor próprios em C, sobre Debian e Wayland, sem X11, sem wlroots e sem o desktop de outro projeto por baixo."
-      ]
-    ],
-    "closeQ": "Como seria seu desktop ideal?",
-    "closeLink": "Conte para a gente no GitHub",
-    "closeEnd": ": é assim que começa a próxima cara."
+    "search": "Buscar estilos",
+    "searchPh": "Buscar: retrô, minimalista, barra lateral…",
+    "filters": "Filtro",
+    "all": "Todos",
+    "official": "Oficiais",
+    "community": "Comunidade",
+    "catsTitle": "Categorias",
+    "gridAll": "Todos os estilos",
+    "count1": "1 estilo",
+    "countN": "{n} estilos",
+    "none": "Nenhum estilo corresponde à sua busca.",
+    "by": "por {a}",
+    "comes": "Já vem com o LordOS",
+    "install": "Instalar no LordOS",
+    "installHow": "Baixe o .zip e, no LordOS, abra Configurações → Aparência → Instalar de um arquivo… e escolha o arquivo. O LordOS verifica o código, monta o tema e pergunta antes de usar. Instalar {name} direto da Aparência, sem baixar antes, está em desenvolvimento.",
+    "download": "Baixar o .zip",
+    "github": "Ver no GitHub",
+    "wallpaper": "Fundo",
+    "version": "Versão",
+    "needs": "LordOS {v} ou mais novo",
+    "license": "Licença",
+    "categories": "Categorias",
+    "communityNote": "Um estilo da comunidade: não foi feito pelo LordOS. O LordOS verifica o código e o monta quando você instala, e ele roda isolado, sem acesso aos seus arquivos, às suas senhas ou às ações de administrador.",
+    "officialNote": "Um estilo oficial, feito e assinado pelo LordOS.",
+    "peek": "Experimente",
+    "makeTitle": "Você faz seu próprio estilo?",
+    "makeText": "Use o kit de temas, teste no seu LordOS e envie com um pull request para LordOS-themes-community. Quando for aprovado, ele aparece aqui e em Configurações → Aparência de todo mundo.",
+    "makeCta": "Como publicar um estilo",
+    "shotAlt": "{name} no modo escuro e no claro, com uma janela aberta",
+    "shotNote": "Prévia desenhada"
   }
 }
