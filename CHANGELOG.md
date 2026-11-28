@@ -115,6 +115,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
   writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
 
+- **NVIDIA's driver 550: GPU apps that close now say why, and the report no longer says nvidia-drm isn't loaded**
+  (#291, a GTX 1060 3GB on Debian's `nvidia-driver` 550.163.01; the small part of the issue, not its fix). On that
+  driver lord-server can't create its GPU surface through NVIDIA's GBM (`gpu: could not create the context or the
+  surface`), composes with the CPU, and there accepts only linear buffers, so apps that draw with the GPU (Brave on
+  Wayland, Xwayland's glamor) send buffers it can't read and stop on `could not import`. The import is unchanged.
+  Now the first such refusal of a session is logged with the GPU start's reason, the card's driver and NVIDIA's
+  version (`wayland: a GPU buffer refused on the CPU path (no-context, driver nvidia 550.163.01): GPU apps may stop`)
+  and told to the shell once (`importrefused`, `import_refused_cpu` in `server/src/wl/wl.c`; `GpuInfo` gained the
+  card's `driver`); with NVIDIA's driver and `no-context` a notification says "Apps that draw with the graphics card
+  may close" and why, with a **Graphics cards** button that opens Settings → Graphics cards. Before 580 it adds that a
+  report shows NVIDIA's 580 driver composing on the card (#276) and that the Store doesn't offer it yet (its card
+  installs Debian 13's 550; NVIDIA's own repository is still a design in docs/NVIDIA-PLAN.md), so it doesn't send the
+  person to a driver LordOS can't give them; from 580 on it asks for a compatibility report instead. Translated into
+  all 35 languages (`settings.gpus.cpuImport.*`). The compatibility report said "nvidia-drm modeset: module not
+  loaded" while the module was loaded: `nvidia-drm`'s `modeset` and `fbdev` parameters are root's only (mode 0400),
+  so the person's read fails. It now says "module loaded, setting not readable" (and "fbdev: not readable") whenever
+  `/sys/module/nvidia_drm` exists (`-2` in the JSON), and "not loaded" only when it doesn't. Tests:
+  `tests/gpu_report_test.mjs` (`importNotice`: 550, 580, 620, no version, a bad version, `LORD_GPU=0`, nouveau, a VM;
+  9 checks) and `build/gpureport-test` (`test_nv_drm_unreadable`, 5 checks). docs/GPU.md, docs/NVIDIA-PLAN.md.
+
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
   sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep

@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Kísérleti",
   "gpus.composedGpu": "Ezen a kártyán komponálva — kísérleti",
   "gpus.composedCpu": "A processzor komponálja",
-  "gpus.desktopNvHint": "Asztal: az alapértelmezett továbbra is a szabad illesztőprogram (nouveau). Az NVIDIA saját, a Boltból választhatóan telepíthető illesztőprogramjával egy közösségi jelentés szerint az asztalt a kártya komponálja (egy GTX 1070 az 580-as illesztőprogrammal); egy korábbiban (egy RTX 3060 LordOS 0.8.8.9-en) a processzor komponálta, és egyes alkalmazások ablakai nem jelentek meg. Kísérleti."
+  "gpus.desktopNvHint": "Asztal: az alapértelmezett továbbra is a szabad illesztőprogram (nouveau). Az NVIDIA saját, a Boltból választhatóan telepíthető illesztőprogramjával egy közösségi jelentés szerint az asztalt a kártya komponálja (egy GTX 1070 az 580-as illesztőprogrammal); egy korábbiban (egy RTX 3060 LordOS 0.8.8.9-en) a processzor komponálta, és egyes alkalmazások ablakai nem jelentek meg. Kísérleti.",
+  "gpus.cpuImport.title": "A videokártyával rajzoló alkalmazások bezárulhatnak",
+  "gpus.cpuImport.bodyOld": "Az NVIDIA {version} illesztőprogramjával az asztal nem tudott elindulni a videokártyán, ezért a processzor állítja össze, és nem tudja megjeleníteni, amit ezek az alkalmazások a kártyán rajzolnak. Egy jelentés szerint az NVIDIA 580-as illesztőprogramja a kártyán állítja össze az asztalt; az Áruház még nem kínálja (a Debian 13-ban az 550 van).",
+  "gpus.cpuImport.bodyNew": "Az NVIDIA {version} illesztőprogramjával az asztal nem tudott elindulni a videokártyán, ezért a processzor állítja össze, és nem tudja megjeleníteni, amit ezek az alkalmazások a kártyán rajzolnak. Egy kompatibilitási jelentés a Videokártyák oldalról segít kijavítani.",
+  "gpus.cpuImport.bodyAny": "Az NVIDIA illesztőprogramjával az asztal nem tudott elindulni a videokártyán, ezért a processzor állítja össze, és nem tudja megjeleníteni, amit ezek az alkalmazások a kártyán rajzolnak."
 }

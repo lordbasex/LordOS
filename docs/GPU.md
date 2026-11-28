@@ -591,7 +591,7 @@ re-import of an EGL-imported buffer was checked by reading the code path, not on
 
 | Protocol | Version | What it does |
 |---|---|---|
-| `zwp_linux_dmabuf_v1` | 4 | The apps' GPU buffers, with feedback: format and modifier table, main render node. With GPU, whatever EGL imports; on the CPU path, only linear ARGB/XRGB8888, which is mapped (`DMA_BUF_IOCTL_SYNC`) and copied. If EGL can't import a linear dmabuf, it's mapped anyway |
+| `zwp_linux_dmabuf_v1` | 4 | The apps' GPU buffers, with feedback: format and modifier table, main render node. With GPU, whatever EGL imports; on the CPU path, only linear ARGB/XRGB8888, which is mapped (`DMA_BUF_IOCTL_SYNC`) and copied. If EGL can't import a linear dmabuf, it's mapped anyway. Any other buffer refused on the CPU path (`could not import`, which usually stops the app) tells the shell once a session (`importrefused`: the GPU start's reason, the card's driver, NVIDIA's version); with NVIDIA's driver whose GPU surface couldn't be made (`no-context`) a notification says GPU apps may close and why (#291, `sdk/gpureport.js` `importNotice`) |
 | `wp_presentation` | 1 | Time and vblank number of the flip that showed each frame (KMS's `flip_ns`/`flip_seq`) |
 | `wp_viewporter` | 1 | Cropping and scaling of a surface (GPU path; the CPU path scales with a bilinear blit since `DISPLAYS.md`) |
 | `zwp_relative_pointer_manager_v1` | 1 | Raw mouse motion, without edges (first-person games) |

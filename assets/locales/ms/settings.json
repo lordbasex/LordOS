@@ -1108,5 +1108,9 @@
   "gpus.experimental": "Eksperimen",
   "gpus.composedGpu": "Digubah pada kad ini — eksperimen",
   "gpus.composedCpu": "Digubah oleh pemproses",
-  "gpus.desktopNvHint": "Desktop: pemacu bebas (nouveau) kekal sebagai lalai. Dengan pemacu NVIDIA sendiri, pilihan dari Kedai, satu laporan komuniti menunjukkan desktop digubah pada kad (GTX 1070 dengan pemacu 580); laporan lebih awal (RTX 3060 pada LordOS 0.8.8.9) digubah oleh pemproses, dan tetingkap sesetengah aplikasi dilaporkan tidak muncul. Ia eksperimen."
+  "gpus.desktopNvHint": "Desktop: pemacu bebas (nouveau) kekal sebagai lalai. Dengan pemacu NVIDIA sendiri, pilihan dari Kedai, satu laporan komuniti menunjukkan desktop digubah pada kad (GTX 1070 dengan pemacu 580); laporan lebih awal (RTX 3060 pada LordOS 0.8.8.9) digubah oleh pemproses, dan tetingkap sesetengah aplikasi dilaporkan tidak muncul. Ia eksperimen.",
+  "gpus.cpuImport.title": "Apl yang melukis dengan kad grafik mungkin tertutup",
+  "gpus.cpuImport.bodyOld": "Dengan pemacu NVIDIA {version} desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad. Satu laporan menunjukkan pemacu NVIDIA 580 menyusun desktop pada kad; Kedai belum menawarkannya (Debian 13 ada 550).",
+  "gpus.cpuImport.bodyNew": "Dengan pemacu NVIDIA {version} desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad. Laporan keserasian daripada Kad grafik membantu kami membaikinya.",
+  "gpus.cpuImport.bodyAny": "Dengan pemacu NVIDIA desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad."
 }

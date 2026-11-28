@@ -1122,5 +1122,9 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Compus pe această placă — experimental",
   "gpus.composedCpu": "Compus de procesor",
-  "gpus.desktopNvHint": "Desktop: driverul liber (nouveau) rămâne cel implicit. Cu driverul propriu NVIDIA, opțional din Magazin, un raport al comunității arată desktopul compus pe placă (o GTX 1070 cu driverul 580); unul mai vechi (o RTX 3060 cu LordOS 0.8.8.9) era compus de procesor, iar ferestrele unor aplicații nu apăreau. Este experimental."
+  "gpus.desktopNvHint": "Desktop: driverul liber (nouveau) rămâne cel implicit. Cu driverul propriu NVIDIA, opțional din Magazin, un raport al comunității arată desktopul compus pe placă (o GTX 1070 cu driverul 580); unul mai vechi (o RTX 3060 cu LordOS 0.8.8.9) era compus de procesor, iar ferestrele unor aplicații nu apăreau. Este experimental.",
+  "gpus.cpuImport.title": "Aplicațiile care desenează cu placa grafică se pot închide",
+  "gpus.cpuImport.bodyOld": "Cu driverul NVIDIA {version}, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă. Un raport arată driverul NVIDIA 580 compunând desktopul pe placă; Magazinul nu îl oferă încă (Debian 13 are 550).",
+  "gpus.cpuImport.bodyNew": "Cu driverul NVIDIA {version}, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă. Un raport de compatibilitate din Plăci grafice ne ajută să reparăm asta.",
+  "gpus.cpuImport.bodyAny": "Cu driverul NVIDIA, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă."
 }

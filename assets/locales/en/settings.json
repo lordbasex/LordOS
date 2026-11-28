@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Composed on this card — experimental",
   "gpus.composedCpu": "Composed by the processor",
-  "gpus.desktopNvHint": "Desktop: the free driver (nouveau) stays the default. With NVIDIA's own driver, an opt-in from the Store, one community report shows the desktop composed on the card (a GTX 1070 with driver 580); an earlier one (an RTX 3060 on LordOS 0.8.8.9) was composed by the processor, and some apps' windows were reported not to show. It is experimental."
+  "gpus.desktopNvHint": "Desktop: the free driver (nouveau) stays the default. With NVIDIA's own driver, an opt-in from the Store, one community report shows the desktop composed on the card (a GTX 1070 with driver 580); an earlier one (an RTX 3060 on LordOS 0.8.8.9) was composed by the processor, and some apps' windows were reported not to show. It is experimental.",
+  "gpus.cpuImport.title": "Apps that draw with the graphics card may close",
+  "gpus.cpuImport.bodyOld": "With NVIDIA’s driver {version} the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card. A report shows NVIDIA’s 580 driver composing the desktop on the card; the Store doesn’t offer it yet (Debian 13 has 550).",
+  "gpus.cpuImport.bodyNew": "With NVIDIA’s driver {version} the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card. A compatibility report from Graphics cards helps us fix it.",
+  "gpus.cpuImport.bodyAny": "With NVIDIA’s driver the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card."
 }

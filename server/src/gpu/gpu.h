@@ -31,9 +31,10 @@ const char *gpu_renderer(void);         /* "llvmpipe (LLVM â€¦)", "AMD Radeon â€
  * (LORD_GPU=0), "no-3d", "no-gbm", "no-egl", "no-config", "no-context", "software" (llvmpipe and
  * the like), "shaders", or "" (never tried). The rest is the live context's, "" or 0 without one
  * (the renderer also names the software one that was turned down);
- * scanouts counts the frames shown directly since lord-server started. */
+ * scanouts counts the frames shown directly since lord-server started; driver: the kernel driver of the card the
+ * last gpu_init tried ("nvidia", "amdgpu", "i915"...; "" before any). */
 typedef struct {
-    const char *why, *renderer, *render_node;
+    const char *why, *renderer, *render_node, *driver;
     int dmabuf;
     unsigned long scanouts;
 } GpuInfo;

@@ -35,6 +35,19 @@ export function nvidiaRoleState(id, card, info) {
   return 'experimental';
 }
 
+// (#291) lord-server refused a GPU buffer because it composes on the CPU (server/src/wl/wl.c import_refused_cpu, once a
+// session): the app that made it usually stops. d: { why (gpu.h GpuInfo.why), driver (the card's kernel driver), nvidia
+// (NVIDIA's driver version, "" when its module isn't loaded) }. Said only for NVIDIA's driver whose GPU surface couldn't be
+// made ('no-context', #171, #291); before 580, with the report of 580 composing on the card (#276) and that the Store
+// doesn't offer it yet (it offers Debian 13's 550). → { title, body, vars } locale keys, or null
+export function importNotice(d) {
+  if (!d || d.driver !== 'nvidia' || d.why !== 'no-context') return null;
+  const version = /^\d+(\.\d+)*$/.test(String(d.nvidia || '')) ? String(d.nvidia) : '';
+  const major = version ? Number(version.split('.')[0]) : 0;
+  const body = !version ? 'settings.gpus.cpuImport.bodyAny' : major < 580 ? 'settings.gpus.cpuImport.bodyOld' : 'settings.gpus.cpuImport.bodyNew';
+  return { title: 'settings.gpus.cpuImport.title', body, vars: { version } };
+}
+
 export function readGpuReport() {
   try { return typeof lord.sysinfo?.gpuReport === 'function' ? lord.sysinfo.gpuReport() : null; } catch (e) { return null; }
 }

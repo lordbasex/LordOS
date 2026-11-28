@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Compuesto en esta placa — experimental",
   "gpus.composedCpu": "Compuesto por el procesador",
-  "gpus.desktopNvHint": "Escritorio: el driver libre (nouveau) sigue siendo el predeterminado. Con el driver propio de NVIDIA, opcional desde la Tienda, un informe de la comunidad muestra el escritorio compuesto en la placa (una GTX 1070 con el driver 580); uno anterior (una RTX 3060 con LordOS 0.8.8.9) lo componía el procesador, y se informó que las ventanas de algunas apps no se mostraban. Es experimental."
+  "gpus.desktopNvHint": "Escritorio: el driver libre (nouveau) sigue siendo el predeterminado. Con el driver propio de NVIDIA, opcional desde la Tienda, un informe de la comunidad muestra el escritorio compuesto en la placa (una GTX 1070 con el driver 580); uno anterior (una RTX 3060 con LordOS 0.8.8.9) lo componía el procesador, y se informó que las ventanas de algunas apps no se mostraban. Es experimental.",
+  "gpus.cpuImport.title": "Las apps que dibujan con la tarjeta gráfica pueden cerrarse",
+  "gpus.cpuImport.bodyOld": "Con el controlador {version} de NVIDIA el escritorio no pudo arrancar en la tarjeta gráfica, así que lo compone el procesador y no puede mostrar lo que esas apps dibujan en la tarjeta. Un reporte muestra el controlador 580 de NVIDIA componiendo el escritorio en la tarjeta; la Tienda todavía no lo ofrece (Debian 13 trae el 550).",
+  "gpus.cpuImport.bodyNew": "Con el controlador {version} de NVIDIA el escritorio no pudo arrancar en la tarjeta gráfica, así que lo compone el procesador y no puede mostrar lo que esas apps dibujan en la tarjeta. Un reporte de compatibilidad desde Tarjetas gráficas nos ayuda a arreglarlo.",
+  "gpus.cpuImport.bodyAny": "Con el controlador de NVIDIA el escritorio no pudo arrancar en la tarjeta gráfica, así que lo compone el procesador y no puede mostrar lo que esas apps dibujan en la tarjeta."
 }

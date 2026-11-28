@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Eksperimental",
   "gpus.composedGpu": "Bu kartda birləşdirilir — eksperimental",
   "gpus.composedCpu": "Prosessor tərəfindən birləşdirilir",
-  "gpus.desktopNvHint": "İş masası: standart olaraq azad sürücü (nouveau) qalır. Mağazadan istəyə görə qurulan NVIDIA-nın öz sürücüsü ilə bir icma hesabatı iş masasının kartda birləşdirildiyini göstərir (580 sürücülü GTX 1070); əvvəlki hesabatda (LordOS 0.8.8.9-da RTX 3060) prosessor birləşdirirdi və bəzi tətbiqlərin pəncərələrinin görünmədiyi bildirildi. Bu eksperimentaldır."
+  "gpus.desktopNvHint": "İş masası: standart olaraq azad sürücü (nouveau) qalır. Mağazadan istəyə görə qurulan NVIDIA-nın öz sürücüsü ilə bir icma hesabatı iş masasının kartda birləşdirildiyini göstərir (580 sürücülü GTX 1070); əvvəlki hesabatda (LordOS 0.8.8.9-da RTX 3060) prosessor birləşdirirdi və bəzi tətbiqlərin pəncərələrinin görünmədiyi bildirildi. Bu eksperimentaldır.",
+  "gpus.cpuImport.title": "Qrafik kartla çəkən tətbiqlər bağlana bilər",
+  "gpus.cpuImport.bodyOld": "NVIDIA-nın {version} drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir. Bir hesabat NVIDIA-nın 580 drayverinin iş masasını kartda qurduğunu göstərir; Mağaza onu hələ təklif etmir (Debian 13-də 550 var).",
+  "gpus.cpuImport.bodyNew": "NVIDIA-nın {version} drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir. Qrafik kartlar bölməsindən göndərilən uyğunluq hesabatı bunu düzəltməyə kömək edir.",
+  "gpus.cpuImport.bodyAny": "NVIDIA-nın drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir."
 }

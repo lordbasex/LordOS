@@ -1108,5 +1108,9 @@
   "gpus.experimental": "Eksperimental",
   "gpus.composedGpu": "Dikomposisi di kartu ini — eksperimental",
   "gpus.composedCpu": "Dikomposisi oleh prosesor",
-  "gpus.desktopNvHint": "Desktop: driver bebas (nouveau) tetap menjadi bawaan. Dengan driver milik NVIDIA, opsional dari Toko, satu laporan komunitas menunjukkan desktop dikomposisi di kartu (GTX 1070 dengan driver 580); laporan sebelumnya (RTX 3060 di LordOS 0.8.8.9) dikomposisi oleh prosesor, dan jendela beberapa aplikasi dilaporkan tidak muncul. Ini eksperimental."
+  "gpus.desktopNvHint": "Desktop: driver bebas (nouveau) tetap menjadi bawaan. Dengan driver milik NVIDIA, opsional dari Toko, satu laporan komunitas menunjukkan desktop dikomposisi di kartu (GTX 1070 dengan driver 580); laporan sebelumnya (RTX 3060 di LordOS 0.8.8.9) dikomposisi oleh prosesor, dan jendela beberapa aplikasi dilaporkan tidak muncul. Ini eksperimental.",
+  "gpus.cpuImport.title": "Aplikasi yang menggambar dengan kartu grafis mungkin tertutup",
+  "gpus.cpuImport.bodyOld": "Dengan driver NVIDIA {version} desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu. Sebuah laporan menunjukkan driver NVIDIA 580 menyusun desktop di kartu; Toko belum menawarkannya (Debian 13 memiliki 550).",
+  "gpus.cpuImport.bodyNew": "Dengan driver NVIDIA {version} desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu. Laporan kompatibilitas dari Kartu grafis membantu kami memperbaikinya.",
+  "gpus.cpuImport.bodyAny": "Dengan driver NVIDIA desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu."
 }

@@ -1115,5 +1115,9 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Compost en aquesta targeta — experimental",
   "gpus.composedCpu": "Compost pel processador",
-  "gpus.desktopNvHint": "Escriptori: el controlador lliure (nouveau) continua sent el predeterminat. Amb el controlador propi de NVIDIA, opcional des de la Botiga, un informe de la comunitat mostra l’escriptori compost a la targeta (una GTX 1070 amb el controlador 580); un d’anterior (una RTX 3060 amb LordOS 0.8.8.9) el componia el processador, i es va informar que les finestres d’algunes apps no es mostraven. És experimental."
+  "gpus.desktopNvHint": "Escriptori: el controlador lliure (nouveau) continua sent el predeterminat. Amb el controlador propi de NVIDIA, opcional des de la Botiga, un informe de la comunitat mostra l’escriptori compost a la targeta (una GTX 1070 amb el controlador 580); un d’anterior (una RTX 3060 amb LordOS 0.8.8.9) el componia el processador, i es va informar que les finestres d’algunes apps no es mostraven. És experimental.",
+  "gpus.cpuImport.title": "Les apps que dibuixen amb la targeta gràfica es poden tancar",
+  "gpus.cpuImport.bodyOld": "Amb el controlador {version} de NVIDIA l’escriptori no ha pogut arrencar a la targeta gràfica, així que el compon el processador i no pot mostrar el que aquestes apps dibuixen a la targeta. Un informe mostra el controlador 580 de NVIDIA component l’escriptori a la targeta; la Botiga encara no l’ofereix (Debian 13 porta el 550).",
+  "gpus.cpuImport.bodyNew": "Amb el controlador {version} de NVIDIA l’escriptori no ha pogut arrencar a la targeta gràfica, així que el compon el processador i no pot mostrar el que aquestes apps dibuixen a la targeta. Un informe de compatibilitat des de Targetes gràfiques ens ajuda a arreglar-ho.",
+  "gpus.cpuImport.bodyAny": "Amb el controlador de NVIDIA l’escriptori no ha pogut arrencar a la targeta gràfica, així que el compon el processador i no pot mostrar el que aquestes apps dibuixen a la targeta."
 }
