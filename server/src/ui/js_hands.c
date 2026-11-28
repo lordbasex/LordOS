@@ -4,6 +4,9 @@
  *   lord.hands.serve(on, allow)    Settings → AI → Hands: on for this session, the allowlist (app ids, at most 16)
  *   lord.hands.answer(bus, yes)    the system layer's prompt: "This session" (true) or "Deny" (false) for one connection
  *   lord.hands.stop()              the banner's Stop: every client stopped, every grant forgotten
+ *   lord.hands.resume()            the banner's "Done, continue" while it is the person's turn (Handoff): the turn ends
+ *                                  as done. Refused to an agent's input (hands_native_guard "hands.resume", js.c
+ *                                  prof_call) and here again while the agent's input is being delivered
  *   lord.hands.status()            {on, qa, allow, clients: [{bus, name, exe, kind, state, actions}], events}
  *   lord.hands.injecting()         the input being handled now is the agent's (it is counted in status().events)
  *   lord.hands.motion(mode, reduce) Settings → AI → Hands → Agent motion ('human' or 'machine') and reduce motion
@@ -55,6 +58,12 @@ static JSValue f_stop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return JS_UNDEFINED;
 }
 
+static JSValue f_resume(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    return JS_NewBool(c, hands_resume() == 0);
+}
+
 static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     char *j = hands_status_json();
@@ -93,6 +102,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("serve", 2, f_serve),
     JS_CFUNC_DEF("answer", 2, f_answer),
     JS_CFUNC_DEF("stop", 0, f_stop),
+    JS_CFUNC_DEF("resume", 0, f_resume),
     JS_CFUNC_DEF("status", 0, f_status),
     JS_CFUNC_DEF("injecting", 0, f_injecting),
 };

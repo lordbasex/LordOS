@@ -15,6 +15,10 @@ const char *mcp_tools_json(void);
 /* the agent-facing sentence for a D-Bus error name (and its closed word): never the person's data */
 const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n);
 
+/* handoff's answer for the agent from lord-server's {"result","reason","seconds"} (done, detected, stopped, timeout):
+ * closed words and numbers only */
+const char *mcp_handoff_text(const char *json, char *buf, size_t n);
+
 /* open_app's answer when no app answers to that name (the agent's text echoed as mcp_empty_text does) */
 const char *mcp_no_app_text(const char *app, char *buf, size_t n);
 

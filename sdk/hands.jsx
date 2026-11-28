@@ -13,6 +13,9 @@
 //   region {x, y, w, h}              whether a region shows some of an allowed window or a surface tied to one
 //   blackout                         the nodes an allowlisted screenshot paints black (other apps' windows, the Dock…)
 //   open {app}, openPath {path}, close {window}, log {app, pattern, max}
+//   turn {window, front}             Handoff (docs/HANDS.md "Passing the turn"): what lord-server watches while it is the
+//                                    person's turn: the window gone, its title, whether it shows a person-only surface,
+//                                    the dialog that owns the keyboard, a system prompt up. Never what is in them.
 // Each op gets the allowlist ("allow") from lord-server and applies it. The tree never holds the system band, a
 // handsDeny node or a password's value (handsmodel.js).
 //
@@ -21,7 +24,9 @@
 //                     and the program path it reports (not verified: same-user programs can't be told apart), This
 //                     session / Deny. One prompt per connection, answered only by the person's real input.
 //   <HandsBanner />   in the agent layer (105, above every layer a theme draws in), on every display while an agent is
-//                     connected: "<client> is using your computer" and Stop. Ctrl+Alt+Esc stops every agent too.
+//                     connected: "<client> is using your computer" and Stop. Ctrl+Alt+Esc stops every agent too. While
+//                     an agent has handed the turn to the person (Handoff): "Your turn", the agent's message as its own
+//                     words, "Done, continue" (lord.hands.resume, refused to an agent's input) and Stop.
 //   <HandsCursor />   the agent's own cursor (docs/HANDS.md "The agent's cursor"): a violet arrow labelled with the name
 //                     the client gave, "· reported", in a layer of its own below the system band (99.5), built once out
 //                     of React's sight; lord-server moves it from C (server/src/hands/handscur.h). It also tells
@@ -44,6 +49,7 @@ import {
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied } from './handsdeny.js';
+import { sound } from './sound.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -327,6 +333,36 @@ const OPS = {
   // close_window and open_app wait for it to happen (hands.c PH_WAIT): the window is gone; how many nodes its tree has
   // now (0 before its frame and content are laid out). Only for the window the agent itself just closed or opened.
   gone(a) { return { gone: !wm.get(String(a.window || '')) }; },
+  // Handoff: one look at what the person's turn waits on. Only what the shell knows of the window (there, its title, a
+  // person-only surface in it) and of the desktop (the dialog that owns the keyboard, a system prompt); no content, no
+  // tree. front: no window named, the one in front then (its id goes back).
+  turn(a) {
+    let dialog = 0;
+    if (dialogStack.owner() !== null) {
+      const dn = dialogStack.ownerNode();
+      dialog = dn && !dn.deleted && typeof dn.id === 'number' && dn.id > 0 ? dn.id : -1;
+    }
+    const prompt = hostRoots().some((r) => (r.z === 100 || r.z === 120) && r.node && !!r.node.first);
+    const id = String(a.window || (a.front ? frontWindow() || '' : ''));
+    if (!id) return { window: '', gone: false, title: '', personOnly: false, dialog, prompt };
+    const w = wm.get(id);
+    if (!w) return { window: id, gone: true, dialog, prompt };
+    if (!allowed(a.allow, appOfWindow(w))) return { error: 'allowlist' };
+    const fi = frameInst(id);
+    // a person-only app, a protected window, or a handsDeny / protected / secret node shown in it (a person-only Settings
+    // page, a password field, a destructive confirmation): counted, never read
+    let personOnly = !!appDenied(appOfWindow(w)) || !!w.protected || !!(fi && deniedOrProtected(fi));
+    let seen = 0;
+    const walk = (n, d) => {
+      if (!n || d > 64 || personOnly || ++seen > 5000) return;
+      const st = own(n.props, 'accessibilityState');
+      if (own(n.props, 'protected') || own(n.props, 'handsDeny') || (st && own(st, 'secure') === true)) { personOnly = true; return; }
+      for (let c = n.first; c; c = c.next) walk(c, d + 1);
+    };
+    if (fi) walk(fi, 0);
+    for (const n of windowSurfaces(id)) walk(n, 0);
+    return { window: id, gone: false, title: String(windowTitle(w) || '').slice(0, 256), personOnly, dialog, prompt };
+  },
   ready(a) {
     let id = String(a.window || '');
     const l = launches.get(id);
@@ -439,11 +475,19 @@ function PromptBtn({ label, primary, onClick }) {
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: '#fff' } }, label));
 }
 
-// one pill at the top of every display while an agent is connected and granted
+// one pill at the top of every display while an agent is connected and granted; a card of its own while the agent has
+// handed the turn to the person
 export function HandsBanner() {
   const st = useStore(handsStatus);
   const active = (st.clients || []).filter((c) => c.state === 'granted');
+  const turn = st.turn && typeof st.turn === 'object' && active.find((c) => c.bus === st.turn.bus) ? st.turn : null;
+  // the person's attention once, when the turn becomes theirs
+  const turnKey = turn ? `${turn.bus}|${turn.message}` : '';
+  useEffect(() => {
+    if (turnKey) { try { sound.play('chime'); } catch (e) { /* no sound */ } }
+  }, [turnKey]);
   if (!active.length) return null;
+  if (turn) return h(HandsTurn, { turn, client: clientName(active.find((c) => c.bus === turn.bus)) });
   const who = [...new Set(active.map(clientName))].join(', ');
   const ds = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height }];
   return h(Fragment, null, ds.map((d) => h(View, {
@@ -457,6 +501,38 @@ export function HandsBanner() {
   h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' } }, t('hands.banner.panic')),
   h(View, { onClick: stopHands, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
     h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop'))))));
+}
+
+// Handoff: the person's turn. Amber, not the working pill's violet, so it reads as a different state at a glance. The
+// agent's message is its own words, plain text, cut, under a line that says whose they are; nothing in it can look like
+// LordOS's own text. "Done, continue" hands the turn back (lord.hands.resume, refused natively to an agent's input; the
+// agent can't reach this layer anyway, and it can't click or type at all while the turn is the person's).
+const AMBER = '#ffb020';
+export function resumeHands() { const a = api(); if (a && typeof a.resume === 'function') { try { a.resume(); } catch (e) { /* refused or gone */ } } refreshHands(); }
+function HandsTurn({ turn, client }) {
+  const ds = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height }];
+  const msg = cut(String(turn.message || '').replace(/\s+/g, ' ').trim(), 200);
+  return h(Fragment, null, ds.map((d) => {
+    const width = Math.min(520, d.w - 24);
+    return h(View, {
+      key: d.id, handsDeny: true,
+      style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round((d.w - width) / 2), width, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
+        borderRadius: 14, backgroundColor: '#2b2110', border: `2px solid ${AMBER}`, boxShadow: '0 10px 30px rgba(0,0,0,0.5)' },
+    },
+    h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+      h(View, { style: { width: 10, height: 10, borderRadius: 5, backgroundColor: AMBER } }),
+      h(Text, { style: { flex: 1, fontSize: 14, fontWeight: 700, color: AMBER, textAlign: 'start' } }, t('hands.turn.title')),
+      h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap' } }, t('hands.banner.panic'))),
+    h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'start' } }, t('hands.turn.from', { client: cut(client, 48) })),
+    h(View, { style: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(255,255,255,0.08)' } },
+      h(Text, { style: { fontSize: 13, color: '#ffffff', textAlign: 'start', lineHeight: 1.35 } }, msg)),
+    h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'start', lineHeight: 1.35 } }, t('hands.turn.paused')),
+    h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 2 } },
+      h(View, { onClick: stopHands, style: { paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' } },
+        h(Text, { style: { fontSize: 12, fontWeight: 600, color: '#ffffff' } }, t('hands.banner.stop'))),
+      h(View, { onClick: resumeHands, style: { paddingHorizontal: 16, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: AMBER } },
+        h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#2b2110' } }, t('hands.turn.done')))));
+  }));
 }
 
 // The agent's cursor: built once, out of React's sight, then only lord-server moves it. Violet arrow (a rounded tip at the

@@ -51,10 +51,20 @@ static int moves, buttons, keys, typed, shots, setvalues, last_black;
 static char last_event[512];
 static int shell_delivering, move_delivering;
 static int close_at_once, gone_after, gone_looks, ready_looks, ready_seq[8], open_launches, launch_after;   /* hands_delivering() seen inside a shell call and an agent move */
+/* Handoff's look (the shell's "turn"): what the fake window is now */
+static int turn_gone, turn_person_only, turn_dialog, turn_prompt, turn_err, turn_looks, turn_front_seen;
+static char turn_title[64] = "pCloud - Sign in";
 static char *shell(const char *op, const char *json) {
-    (void)json;
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
     char b[256];
+    if (!strcmp(op, "turn")) {
+        turn_looks++;
+        if (json && strstr(json, "\"front\":true")) turn_front_seen++;
+        if (turn_err) snprintf(b, sizeof b, "{\"error\":\"allowlist\"}");
+        else snprintf(b, sizeof b, "{\"window\":\"web-pcloud\",\"gone\":%s,\"title\":\"%s\",\"personOnly\":%s,\"dialog\":%d,\"prompt\":%s}",
+                      turn_gone ? "true" : "false", turn_title, turn_person_only ? "true" : "false", turn_dialog, turn_prompt ? "true" : "false");
+        return strdup(b);
+    }
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
     else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d}",
@@ -382,8 +392,8 @@ static void policy(void) {
 /* random bodies for every method: nothing crashes, nothing parses that shouldn't */
 static void fuzz(void) {
     static const char *const members[] = { "Hello", "Status", "Windows", "ReadWindow", "Find", "Pointer", "Scroll", "Key", "Type",
-                                           "SetValue", "Screenshot", "OpenApp", "OpenPath", "CloseWindow", "AppLog", "Nope" };
-    static const char *const sigs[] = { "", "s", "ss", "ssu", "ssiiii", "siisu", "su", "siiiiu", "u", "i", "as", "ay", "sss", "v" };
+                                           "SetValue", "Screenshot", "OpenApp", "OpenPath", "CloseWindow", "AppLog", "Handoff", "Nope" };
+    static const char *const sigs[] = { "", "s", "ss", "ssu", "ssiiii", "siisu", "su", "siiiiu", "u", "i", "as", "ay", "sss", "v", "sssu" };
     static const char *const strs[] = { "", "ref_1", "left_click", "ctrl+s", "window:notes", "display", "/home/x", "all", "up",
                                         "notes", "\xff\xfe", "a\x01", "../..", "ref_99999999999", "interactive", "Return" };
     unsigned seed = 12345;
@@ -392,7 +402,7 @@ static void fuzz(void) {
     hands_serve(1, NULL, 0);
     hands_qa(1);
     hands_hello(":9.9", "Fuzz", "");
-    for (int it = 0; it < 20000; it++) {
+    for (int it = 0; it < 25000; it++) {
         seed = seed * 1103515245u + 12345u;
         const char *mem = members[(seed >> 8) % (sizeof members / sizeof members[0])];
         const char *sig = sigs[(seed >> 13) % (sizeof sigs / sizeof sigs[0])];
@@ -423,6 +433,7 @@ static void fuzz(void) {
                 uint8_t *png = NULL;
                 size_t n = 0;
                 if (r.call != HANDS_C_HELLO) hands_call(":9.9", &r, &out, &png, &n, &why);
+                if (r.call == HANDS_C_HANDOFF) hands_resume();      /* a turn begun: the person's Done, so the fuzz goes on */
                 free(out);
                 free(png);
                 clock_ms += 1000;
@@ -1118,12 +1129,266 @@ static void human_mode(void) {
     hands_on_done(NULL);
 }
 
+/* a Handoff call through handsbus_parse: 0 parsed (r filled), -1 refused */
+static int handoff_parse(const char *msg, const char *win, const char *hint, uint32_t secs, HandsReq *r) {
+    DBuf body;
+    dw_init(&body);
+    dw_str(&body, msg);
+    dw_str(&body, win);
+    dw_str(&body, hint);
+    dw_u32(&body, secs);
+    DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = "Handoff", .dest = HANDS_BUS_NAME,
+               .sig = "sssu", .serial = 9 };
+    DBuf raw;
+    dw_init(&raw);
+    int ok = -1;
+    DMsg m;
+    if (!dbus_build(&h, &body, &raw) && !dbus_msg_parse(raw.p, raw.n, &m)) {
+        ok = handsbus_parse(&m, r);
+        dbus_msg_free(&m);
+    }
+    dw_free(&raw);
+    dw_free(&body);
+    return ok;
+}
+
+static int turn_begin(const char *bus, const char *msg, const char *win, int hint, int secs) {
+    HandsReq r = { .call = HANDS_C_HANDOFF, .hint = hint, .amount = secs, .text = (char *)msg, .text_len = strlen(msg) };
+    snprintf(r.window, sizeof r.window, "%s", win);
+    int why = 0;
+    char *out = NULL;
+    int rc = hands_call(bus, &r, &out, NULL, NULL, &why);
+    if (rc == HANDS_OK) snprintf(done_out, sizeof done_out, "%s", out ? out : "");
+    free(out);
+    return rc;
+}
+static void run_ms(int ms) { for (int t = 0; t < ms; t += 50) { clock_ms += 50; hands_tick(); } }
+
+/* Handoff (docs/HANDS.md "Passing the turn"): the agent hands the turn to the person and waits */
+static void turns(void) {
+    /* pure: the hint's words, the reasons, the message cleaned, what counts as the end */
+    CHECK(hands_hint_of("") == HANDS_HINT_AUTO && hands_hint_of("auto") == HANDS_HINT_AUTO && hands_hint_of("closed") == HANDS_HINT_CLOSED &&
+          hands_hint_of("title") == HANDS_HINT_TITLE && hands_hint_of("surface") == HANDS_HINT_SURFACE && hands_hint_of("none") == HANDS_HINT_NONE &&
+          hands_hint_of("url") == -1 && hands_hint_of(NULL) == -1, "handoff: the hints' words");
+    CHECK(!strcmp(hands_td_word(HANDS_TD_TITLE), "title-changed") && !strcmp(hands_td_word(HANDS_TD_CLOSED), "window-closed") &&
+          !strcmp(hands_td_word(99), "none"), "handoff: the reasons' words");
+    char m[HANDS_TURN_MSG_MAX + 1];
+    CHECK(!hands_clean_message("  Sign in\xe2\x80\xae to  pCloud\x1b ", m, sizeof m) && !strcmp(m, "Sign in to pCloud"), "handoff: the message cleaned [%s]", m);
+    CHECK(hands_clean_message("   ", m, sizeof m) == -1, "handoff: a message of spaces is none");
+    char longm[600];
+    for (int i = 0; i < 299; i++) { longm[2 * i] = (char)0xc3; longm[2 * i + 1] = (char)0xa1; }
+    longm[598] = 0;
+    CHECK(!hands_clean_message(longm, m, sizeof m) && strlen(m) <= HANDS_TURN_MSG_MAX && strlen(m) % 2 == 0, "handoff: a long message cut on a character (%zu)", strlen(m));
+    HandsLook a = { .valid = 1 }, b2 = { .valid = 1 };
+    snprintf(a.title, sizeof a.title, "Sign in");
+    b2 = a;
+    CHECK(hands_turn_change(HANDS_HINT_AUTO, &a, &b2) == HANDS_TD_NONE, "handoff: nothing changed, nothing ends");
+    snprintf(b2.title, sizeof b2.title, "My files");
+    CHECK(hands_turn_change(HANDS_HINT_AUTO, &a, &b2) == HANDS_TD_TITLE && hands_turn_change(HANDS_HINT_TITLE, &a, &b2) == HANDS_TD_TITLE &&
+          hands_turn_change(HANDS_HINT_CLOSED, &a, &b2) == HANDS_TD_NONE && hands_turn_change(HANDS_HINT_SURFACE, &a, &b2) == HANDS_TD_NONE &&
+          hands_turn_change(HANDS_HINT_NONE, &a, &b2) == HANDS_TD_NONE, "handoff: a title change per hint");
+    b2 = a; b2.gone = 1;
+    CHECK(hands_turn_change(HANDS_HINT_CLOSED, &a, &b2) == HANDS_TD_CLOSED && hands_turn_change(HANDS_HINT_SURFACE, &a, &b2) == HANDS_TD_CLOSED &&
+          hands_turn_change(HANDS_HINT_NONE, &a, &b2) == HANDS_TD_NONE, "handoff: the window closing");
+    a.person_only = 1; b2 = a; b2.person_only = 0;
+    CHECK(hands_turn_change(HANDS_HINT_SURFACE, &a, &b2) == HANDS_TD_SURFACE && hands_turn_change(HANDS_HINT_AUTO, &a, &b2) == HANDS_TD_SURFACE &&
+          hands_turn_change(HANDS_HINT_TITLE, &a, &b2) == HANDS_TD_NONE, "handoff: a person-only surface going away");
+    a.person_only = 0; b2 = a; b2.person_only = 1;
+    CHECK(hands_turn_change(HANDS_HINT_AUTO, &a, &b2) == HANDS_TD_NONE, "handoff: a person-only surface coming is not the end");
+    a.dialog = 77; b2 = a; b2.dialog = 0;
+    CHECK(hands_turn_change(HANDS_HINT_AUTO, &a, &b2) == HANDS_TD_DIALOG, "handoff: the dialog going away");
+    a.dialog = 0; a.prompt = 1; b2 = a; b2.prompt = 0;
+    CHECK(hands_turn_change(HANDS_HINT_SURFACE, &a, &b2) == HANDS_TD_PROMPT, "handoff: the prompt going away");
+    b2.valid = 0;
+    CHECK(hands_turn_change(HANDS_HINT_AUTO, &a, &b2) == HANDS_TD_NONE, "handoff: a failed look ends nothing");
+
+    /* the bus's arguments */
+    HandsReq r;
+    CHECK(!handoff_parse("Sign in to pCloud, then press Done", "web-pcloud", "title", 300, &r) && r.call == HANDS_C_HANDOFF &&
+          r.hint == HANDS_HINT_TITLE && r.amount == 300 && !strcmp(r.window, "web-pcloud"), "Handoff: parsed");
+    CHECK(!handoff_parse("Go", "", "", 0, &r) && r.hint == HANDS_HINT_AUTO && !r.window[0] && !r.amount, "Handoff: the defaults");
+    CHECK(handoff_parse("", "", "", 0, &r) && handoff_parse("   ", "", "", 0, &r), "Handoff: no message refused");
+    CHECK(handoff_parse("line\nbreak", "", "", 0, &r) && handoff_parse("a\xe2\x80\xae" "b", "", "", 0, &r) && handoff_parse("\xff", "", "", 0, &r),
+          "Handoff: a line break, a bidi control, bad UTF-8 refused");
+    memset(longm, 'x', 241); longm[241] = 0;
+    CHECK(handoff_parse(longm, "", "", 0, &r), "Handoff: a message over 240 bytes refused");
+    longm[240] = 0;
+    CHECK(!handoff_parse(longm, "", "", 0, &r), "Handoff: 240 bytes taken");
+    CHECK(handoff_parse("Go", "a b", "", 0, &r) && handoff_parse("Go", "", "url", 0, &r) && handoff_parse("Go", "", "", 3601, &r),
+          "Handoff: a bad window, hint or timeout refused");
+
+    /* the policy, against the fake host */
+    hands_init(&host);
+    hands_on_done(on_done);
+    hands_serve(1, NULL, 0);
+    hands_hello(":4.1", "Claude Code", "/usr/bin/lordos-mcp");
+    hands_answer(":4.1", 1);
+    hands_hello(":4.2", "Lumo", "");
+    hands_answer(":4.2", 1);
+    clock_ms += 10000;
+    snprintf(turn_title, sizeof turn_title, "pCloud - Sign in");
+    turn_gone = turn_person_only = turn_dialog = turn_prompt = turn_err = 0;
+    done_n = 0; ncur = 0;
+    CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_PENDING && hands_turn_on(),
+          "handoff: the turn is the person's, the call waits");
+    CHECK(cur_last == HANDS_CUR_HIDE, "handoff: the agent's cursor rests");
+    char *st = hands_status_json();
+    CHECK(st && strstr(st, "\"turn\":{\"bus\":\":4.1\",\"name\":\"Claude Code\",\"message\":\"Sign in to pCloud, then press Done\",\"window\":\"web-pcloud\"}"),
+          "handoff: the shell is told the turn, the message and whose (%s)", st ? st : "");
+    free(st);
+    /* while it is the person's turn, every agent only waits: no input, no read, no picture */
+    int why = 0;
+    HandsReq p = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 400, .y = 400 };
+    HandsReq rd = { .call = HANDS_C_READ };
+    HandsReq sh = { .call = HANDS_C_SHOT, .shot = HANDS_SHOT_DISPLAY, .maxdim = 800 };
+    HandsReq ty = { .call = HANDS_C_TYPE, .text = "hunter2", .text_len = 7 };
+    HandsReq ws = { .call = HANDS_C_WINDOWS };
+    HandsReq ss = { .call = HANDS_C_STATUS };
+    int before = moves + buttons + typed;
+    CHECK(call(":4.1", &p, &why) == HANDS_E_TURN && call(":4.1", &ty, &why) == HANDS_E_TURN && call(":4.1", &rd, &why) == HANDS_E_TURN &&
+          call(":4.1", &sh, &why) == HANDS_E_TURN && call(":4.1", &ws, &why) == HANDS_E_TURN, "handoff: the agent can't click, type, read or see");
+    CHECK(call(":4.2", &p, &why) == HANDS_E_TURN && call(":4.2", &sh, &why) == HANDS_E_TURN, "handoff: nor another agent");
+    CHECK(moves + buttons + typed == before, "handoff: nothing injected");
+    CHECK(call(":4.1", &ss, &why) == HANDS_E_TURN, "handoff: not even Status");
+    CHECK(turn_begin(":4.2", "Me too", "", HANDS_HINT_AUTO, 0) == HANDS_E_BUSY, "handoff: one turn at a time");
+    CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_BUSY, "handoff: one waiting call");
+    CHECK(hands_native_guard("hands.resume") == HANDS_G_REFUSE, "handoff: lord.hands.resume refused to an agent's input");
+    CHECK(hands_resume() == 0 && done_n == 1 && !hands_turn_on(), "handoff: the person's Done");
+    /* the agent's last action settling (a page loading) is not the end */
+    clock_ms += 10000;
+    done_n = 0;
+    snprintf(turn_title, sizeof turn_title, "pCloud - Sign in");
+    CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_PENDING, "handoff: a sign-in");
+    run_ms(800);
+    snprintf(turn_title, sizeof turn_title, "pCloud - Loading");
+    run_ms(600);
+    snprintf(turn_title, sizeof turn_title, "pCloud - Sign in again");
+    run_ms(1000);
+    CHECK(!done_n && hands_turn_on(), "handoff: changes while it settles move the baseline");
+    /* a poll's limit: "waiting", then the call again */
+    run_ms(HANDS_TURN_POLL_MS);
+    CHECK(done_n == 1 && done_call == HANDS_C_HANDOFF && done_rc == HANDS_OK && !strcmp(done_out, "{\"result\":\"waiting\"}") && hands_turn_on(),
+          "handoff: waiting after the poll's limit (%s)", done_out);
+    done_n = 0;
+    CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_PENDING, "handoff: waiting again");
+    /* the sign-in done: the title changes and holds for two looks */
+    snprintf(turn_title, sizeof turn_title, "pCloud - My files");
+    run_ms(1200);
+    CHECK(done_n == 1 && strstr(done_out, "\"result\":\"detected\"") && strstr(done_out, "\"reason\":\"title-changed\"") && !hands_turn_on(),
+          "handoff: detected when the title changed (%s)", done_out);
+    st = hands_status_json();
+    CHECK(st && strstr(st, "\"turn\":null"), "handoff: the banner's turn gone");
+    free(st);
+    clock_ms += 10000;
+    CHECK(call(":4.1", &rd, &why) == HANDS_OK, "handoff: the agent goes on");
+
+    /* Done: the person's button; their own yield doesn't hold the agent back after it */
+    done_n = 0;
+    CHECK(turn_begin(":4.1", "Confirm on your phone", "", HANDS_HINT_NONE, 60) == HANDS_E_PENDING, "handoff: the window in front, only Done");
+    CHECK(turn_front_seen > 0, "handoff: no window named: the one in front is looked up");
+    snprintf(turn_title, sizeof turn_title, "Something else");
+    run_ms(3000);
+    CHECK(!done_n, "handoff: none: a change ends nothing");
+    hands_person_input();
+    CHECK(!done_n && hands_turn_on(), "handoff: the person's input doesn't end it");
+    CHECK(hands_resume() == 0 && done_n == 1 && strstr(done_out, "\"result\":\"done\"") && !hands_turn_on(), "handoff: Done (%s)", done_out);
+    CHECK(hands_resume() == -1, "handoff: Done again: no turn");
+    CHECK(call(":4.1", &rd, &why) == HANDS_OK && call(":4.1", &p, &why) != HANDS_E_ACTIVE, "handoff: after Done the agent goes on at once");
+    run_ms(3000);                                   /* its click, gliding in human mode, lands */
+    CHECK(!hands_acting(), "handoff: the click done");
+
+    /* the timeout */
+    clock_ms += 10000;
+    done_n = 0;
+    CHECK(turn_begin(":4.1", "Approve it", "", HANDS_HINT_NONE, 30) == HANDS_E_PENDING, "handoff: a short timeout");
+    run_ms(20100);
+    CHECK(done_n == 1 && strstr(done_out, "waiting"), "handoff: waiting at the poll's limit");
+    done_n = 0;
+    CHECK(turn_begin(":4.1", "Approve it", "", HANDS_HINT_NONE, 30) == HANDS_E_PENDING, "handoff: waiting");
+    run_ms(12000);
+    CHECK(done_n == 1 && strstr(done_out, "\"result\":\"timeout\"") && !hands_turn_on(), "handoff: timeout (%s)", done_out);
+
+    /* an end while no call waited: the next call with the same message gets it */
+    clock_ms += 10000;
+    done_n = 0;
+    CHECK(turn_begin(":4.1", "Close it", "web-pcloud", HANDS_HINT_CLOSED, 0) == HANDS_E_PENDING, "handoff: closed only");
+    run_ms(HANDS_TURN_POLL_MS + 100);
+    CHECK(done_n == 1 && strstr(done_out, "waiting"), "handoff: waiting");
+    hands_resume();
+    CHECK(done_n == 1 && !hands_turn_on(), "handoff: ended between two calls");
+    CHECK(turn_begin(":4.1", "Close it", "web-pcloud", HANDS_HINT_CLOSED, 0) == HANDS_OK && strstr(done_out, "\"result\":\"done\""),
+          "handoff: the next call gets how it ended (%s)", done_out);
+
+    /* closed: the window going (a person-only surface's window, a dialog's) */
+    clock_ms += 10000;
+    done_n = 0;
+    snprintf(turn_title, sizeof turn_title, "Settings");
+    turn_person_only = 1;
+    CHECK(turn_begin(":4.1", "Add the web app, then close Settings", "web-pcloud", HANDS_HINT_CLOSED, 0) == HANDS_E_PENDING, "handoff: a person-only page");
+    run_ms(2600);
+    turn_person_only = 0;
+    run_ms(1200);
+    CHECK(!done_n, "handoff: closed: the page leaving isn't the window closing");
+    turn_gone = 1;
+    run_ms(1200);
+    CHECK(done_n == 1 && strstr(done_out, "window-closed"), "handoff: the window closed (%s)", done_out);
+    turn_gone = 0;
+    /* surface: the person-only surface going away */
+    clock_ms += 10000;
+    done_n = 0;
+    turn_person_only = 1;
+    CHECK(turn_begin(":4.1", "Type the password", "web-pcloud", HANDS_HINT_SURFACE, 0) == HANDS_E_PENDING, "handoff: a password field");
+    run_ms(2600);
+    turn_person_only = 0;
+    run_ms(1200);
+    CHECK(done_n == 1 && strstr(done_out, "surface-closed"), "handoff: the person-only surface went away (%s)", done_out);
+    /* a window that isn't there, the allowlist */
+    clock_ms += 10000;
+    turn_gone = 1;
+    CHECK(turn_begin(":4.1", "Sign in", "web-gone", HANDS_HINT_AUTO, 0) == HANDS_E_NOTFOUND && !hands_turn_on(), "handoff: no such window");
+    turn_gone = 0;
+    turn_err = 1;
+    clock_ms += 1000;
+    CHECK(turn_begin(":4.1", "Sign in", "web-pcloud", HANDS_HINT_AUTO, 0) == HANDS_E_REFUSED && !hands_turn_on(), "handoff: a window outside the allowlist");
+    turn_err = 0;
+
+    /* Stop: the waiting call answered stopped, the agent stopped */
+    clock_ms += 10000;
+    done_n = 0;
+    CHECK(turn_begin(":4.1", "Sign in", "web-pcloud", HANDS_HINT_AUTO, 0) == HANDS_E_PENDING, "handoff: again");
+    hands_stop("stop");
+    CHECK(done_n == 1 && strstr(done_out, "\"result\":\"stopped\"") && !hands_turn_on(), "handoff: Stop (%s)", done_out);
+    CHECK(turn_begin(":4.1", "Sign in", "web-pcloud", HANDS_HINT_AUTO, 0) == HANDS_E_STOPPED, "handoff: a stopped agent can't begin one");
+    hands_gone(":4.1");
+    hands_gone(":4.2");
+    /* the agent leaving: its turn ends unanswered */
+    hands_hello(":4.3", "Claude Code", "");
+    hands_answer(":4.3", 1);
+    clock_ms += 10000;
+    done_n = 0;
+    CHECK(turn_begin(":4.3", "Sign in", "", HANDS_HINT_AUTO, 0) == HANDS_E_PENDING, "handoff: once more");
+    hands_gone(":4.3");
+    CHECK(!done_n && !hands_turn_on(), "handoff: its agent gone, the turn ends, nobody to answer");
+    hands_on_done(NULL);
+    /* lordos-mcp's sentences */
+    char t[512];
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"done\",\"seconds\":42}", t, sizeof t), "done: the person pressed Done after 42 s"), "mcp: done (%s)", t);
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"detected\",\"reason\":\"title-changed\",\"seconds\":9}", t, sizeof t), "detected (title-changed)"), "mcp: detected");
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"detected\",\"reason\":\"a b\\u0001\"}", t, sizeof t), "detected (changed)"), "mcp: a reason that isn't a word not echoed");
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"stopped\"}", t, sizeof t), "Do not go on"), "mcp: stopped");
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"timeout\",\"seconds\":600}", t, sizeof t), "timeout"), "mcp: timeout");
+    CHECK(strstr(mcp_handoff_text("nonsense", t, sizeof t), "unknown"), "mcp: nonsense");
+    CHECK(strstr(mcp_error_text(HANDS_ERR_TURN, NULL, t, sizeof t), "person's turn"), "mcp: the person's turn");
+    CHECK(strstr(mcp_tools_json(), "\"handoff\"") && strstr(mcp_tools_json(), "\"detect\""), "mcp: the handoff tool");
+}
+
 int main(void) {
     pure();
     motion();
     policy();
     human_mode();
     waits();
+    turns();
     fuzz();
     on_bus();
     pidfds();

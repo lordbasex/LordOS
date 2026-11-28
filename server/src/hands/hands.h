@@ -22,6 +22,10 @@
  *     node marked handsDeny (Settings → AI → Hands, the theme-trust sheet), the lock screen or the greeter (another
  *     process: Hands1 is never served there);
  *   - rate limits per kind of call; every call logged as a line of closed words (never text, names or values).
+ *   - Handoff (2026-11-28, docs/HANDS.md "Passing the turn"): an agent may hand the turn to the person for a step only
+ *     they may do; until the person's "Done, continue" (lord.hands.resume, person-only), the step's end seen in what the
+ *     shell knows of the window, Stop or the timeout, every call of every client but Handoff is refused
+ *     (HANDS_E_TURN): no input, no read, no picture.
  *
  * The input it injects goes through the normal path (hit test, focus, Wayland clients) tagged as the agent's: lord-server
  * counts it (hands_ai_events) and the shell can tell (lord.hands.injecting()). It is never /dev/uinput or evdev.
@@ -56,6 +60,14 @@
 #define HANDS_REPEAT_MAX  20
 #define HANDS_SCROLL_MAX  30
 #define HANDS_LOG_MAX     400       /* AppLog lines */
+/* Handoff (docs/HANDS.md "Passing the turn"): the agent's message to the person, how long the turn lasts at most and how
+ * long one Handoff call waits before it answers "waiting" (lordos-mcp calls it again until the turn ends) */
+#define HANDS_TURN_MSG_MAX    240       /* bytes of the agent's message, one line, plain text */
+#define HANDS_TURN_DEFAULT_S  600
+#define HANDS_TURN_MAX_S      3600
+#define HANDS_TURN_POLL_MS    20000
+#define HANDS_TURN_LOOK_MS    500       /* how often the window is looked at for the end of the person's step */
+#define HANDS_TURN_SETTLE_MS  2000      /* changes in the first moments are the agent's last action settling */
 
 /* D-Bus error names (handsbus.c); their message is one closed word */
 #define HANDS_ERR_OFF      "org.lordos.Hands1.Error.Off"         /* Settings → AI → Hands is off */
@@ -68,6 +80,7 @@
 #define HANDS_ERR_NOTFOUND "org.lordos.Hands1.Error.NotFound"    /* no such window or ref (any more) */
 #define HANDS_ERR_FAILED   "org.lordos.Hands1.Error.Failed"
 #define HANDS_ERR_BUSY     "org.lordos.Hands1.Error.Busy"        /* too many clients */
+#define HANDS_ERR_TURN     "org.lordos.Hands1.Error.PersonsTurn" /* an agent handed the turn to the person: only wait */
 #define HANDS_ERR_ACCESS   "org.freedesktop.DBus.Error.AccessDenied"
 #define HANDS_ERR_ARGS     "org.freedesktop.DBus.Error.InvalidArgs"
 
@@ -78,6 +91,7 @@ enum {
     HANDS_E_BUSY = -11,
     HANDS_E_PENDING = -12,      /* never sent: a human-mode action runs over the next frames, its answer comes through
                                  * the done callback (hands_on_done) */
+    HANDS_E_TURN = -13,         /* it is the person's turn (Handoff): no agent may read, click, type or take a picture */
 };
 
 /* why a place or a field was refused (HANDS_E_REFUSED's word) */
@@ -92,7 +106,7 @@ const char *hands_why_word(int why);       /* "system-layer", "protected", "pass
 enum {
     HANDS_C_HELLO = 0, HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_POINTER, HANDS_C_SCROLL,
     HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_SHOT, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE,
-    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_COUNT,
+    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_COUNT,
 };
 const char *hands_call_word(int call);
 
@@ -118,6 +132,28 @@ const char *hands_mode_word(int mode);
 
 /* the agent cursor's visual events (HandsHost.cursor) */
 enum { HANDS_CUR_MOVE = 1, HANDS_CUR_CLICK, HANDS_CUR_FLASH, HANDS_CUR_PULSE, HANDS_CUR_HIDE };
+
+/* Handoff's detection hint (docs/HANDS.md "Passing the turn"): what ends the person's turn besides their Done button.
+ * auto: the window closed, its title changed, a person-only surface in it or a dialog or system prompt that was up went
+ * away; closed: only the window closing; title: its title changing (or it closing); surface: a person-only surface, a
+ * dialog or a prompt going away (or it closing); none: only the button (or the timeout) */
+enum { HANDS_HINT_AUTO = 0, HANDS_HINT_CLOSED, HANDS_HINT_TITLE, HANDS_HINT_SURFACE, HANDS_HINT_NONE };
+int hands_hint_of(const char *s);           /* "", "auto", "closed", "title", "surface", "none"; -1 otherwise */
+/* why a turn was detected as over */
+enum { HANDS_TD_NONE = 0, HANDS_TD_CLOSED, HANDS_TD_TITLE, HANDS_TD_SURFACE, HANDS_TD_DIALOG, HANDS_TD_PROMPT, HANDS_TD_COUNT };
+const char *hands_td_word(int td);          /* "window-closed", "title-changed", "surface-closed", "dialog-closed", … */
+/* one look at what a turn waits on (the shell's "turn": only what the shell already knows of windows, never their
+ * content): the window gone, its title, whether it shows a person-only surface (handsDeny, protected, a person-only
+ * app), the dialog that owns the keyboard (its node, 0 none), a system prompt up */
+typedef struct {
+    int valid, gone, person_only, dialog, prompt;
+    char title[257];
+} HandsLook;
+/* what changed from base to now that ends the turn under hint: HANDS_TD_*, or HANDS_TD_NONE */
+int hands_turn_change(int hint, const HandsLook *base, const HandsLook *now);
+/* the agent's message for the person: hands_text_ok one line, spaces collapsed, at most HANDS_TURN_MSG_MAX bytes cut on a
+ * character; 0, or -1 nothing left */
+int hands_clean_message(const char *in, char *out, size_t n);
 
 /* the clients' kinds, the only thing of a client's name that reaches a log line */
 enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_LUMO };
@@ -223,6 +259,12 @@ void hands_panic(void);
 void hands_away(void);
 /* a physical key, click or move (on_input): the agent waits HANDS_YIELD_MS */
 void hands_person_input(void);
+/* Handoff: the person's "Done, continue" in the banner (lord.hands.resume, refused natively to an agent's input: hands.c
+ * hands_native_guard). Ends the turn as done; the person's own yield (HANDS_YIELD_MS) is cleared, since they handed the
+ * turn back themselves. 0, or -1 no turn. */
+int  hands_resume(void);
+int  hands_turn_on(void);                   /* a turn is the person's now */
+
 /* Settings → AI → Hands → Agent motion (HANDS_MODE_HUMAN or _MACHINE) and Settings' reduce motion: the live desktop's
  * default for a client that chose none. On the QA desktop the default stays machine. */
 void hands_motion(int mode, int reduce);
@@ -283,7 +325,8 @@ int  hands_admin_word(const char *action);            /* its index in that close
 size_t hands_admin_line(char *out, size_t n, int kind, const char *action, int ok, int origin);
 void hands_admin_log(const char *action, int ok, int origin);
 unsigned long hands_ai_events(void);
-/* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events"} for the shell */
+/* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","turn":null|{"bus","name",
+ * "message","window","since"}} for the shell */
 char *hands_status_json(void);
 
 /* ---- a bus client (handsbus.c) ---- */
@@ -303,11 +346,12 @@ typedef struct {
     char window[HANDS_ID_MAX + 1], ref[16], app[HANDS_ID_MAX + 1];
     int filter, depth, action, dir, amount, repeat;
     int mode;                                   /* SetMode: HANDS_MODE_* */
+    int hint;                                   /* Handoff: HANDS_HINT_*; amount its timeout in seconds, window its window */
     double x, y, x2, y2, w, h;
     int shot;
     uint32_t display;
     int maxdim;
-    char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath (borrowed) */
+    char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath, Handoff's message (borrowed) */
     size_t text_len;
 } HandsReq;
 /* HANDS_E_PENDING: a human-mode action began; its answer comes through hands_on_done's callback (r's text is copied) */

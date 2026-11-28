@@ -19,7 +19,7 @@ const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ?
 
 static const char *const CALL[HANDS_C_COUNT] = {
     "hello", "status", "windows", "read", "find", "pointer", "scroll", "key", "type", "set-value", "screenshot",
-    "open-app", "open-path", "close-window", "app-log", "mode",
+    "open-app", "open-path", "close-window", "app-log", "mode", "handoff",
 };
 const char *hands_call_word(int call) { return call >= 0 && call < HANDS_C_COUNT ? CALL[call] : "call"; }
 
@@ -46,6 +46,29 @@ int hands_mode_of(const char *s) {
     return -1;
 }
 const char *hands_mode_word(int mode) { return mode >= 0 && mode <= HANDS_MODE_MACHINE ? MODE[mode] : "default"; }
+
+static const char *const HINT[] = { "auto", "closed", "title", "surface", "none" };
+int hands_hint_of(const char *s) {
+    if (!s) return -1;
+    if (!s[0]) return HANDS_HINT_AUTO;
+    for (int i = 0; i <= HANDS_HINT_NONE; i++) if (!strcmp(s, HINT[i])) return i;
+    return -1;
+}
+static const char *const TD[HANDS_TD_COUNT] = { "none", "window-closed", "title-changed", "surface-closed", "dialog-closed", "prompt-closed" };
+const char *hands_td_word(int td) { return td > 0 && td < HANDS_TD_COUNT ? TD[td] : "none"; }
+
+int hands_turn_change(int hint, const HandsLook *base, const HandsLook *now) {
+    if (!base || !now || !base->valid || !now->valid || hint == HANDS_HINT_NONE) return HANDS_TD_NONE;
+    if (now->gone && !base->gone) return HANDS_TD_CLOSED;
+    if (hint == HANDS_HINT_CLOSED || now->gone) return HANDS_TD_NONE;
+    if ((hint == HANDS_HINT_AUTO || hint == HANDS_HINT_TITLE) && strcmp(base->title, now->title)) return HANDS_TD_TITLE;
+    if (hint == HANDS_HINT_TITLE) return HANDS_TD_NONE;
+    /* auto or surface: what only the person could answer went away */
+    if (base->person_only && !now->person_only) return HANDS_TD_SURFACE;
+    if (base->dialog && now->dialog != base->dialog) return HANDS_TD_DIALOG;
+    if (base->prompt && !now->prompt) return HANDS_TD_PROMPT;
+    return HANDS_TD_NONE;
+}
 
 static const char *const KIND[] = { "other", "claude", "lumo" };
 const char *hands_kind_word(int kind) { return kind >= 0 && kind <= HANDS_K_LUMO ? KIND[kind] : "other"; }
@@ -85,7 +108,8 @@ int hands_text_ok(const char *s, size_t n, size_t max, int allow_lines) {
     return 1;
 }
 
-int hands_clean_name(const char *in, char *out, size_t n) {
+/* printable UTF-8, control, bidi and format characters as spaces, spaces collapsed, at most max bytes cut on a character */
+static int clean_text(const char *in, char *out, size_t n, size_t max) {
     size_t o = 0;
     int space = 1;
     if (!out || n < 2) return -1;
@@ -97,11 +121,11 @@ int hands_clean_name(const char *in, char *out, size_t n) {
         long cp = utf8_at((const unsigned char *)in + i, len - i, &l);
         if (cp < 0) { i++; continue; }
         if (format_char(cp) || cp == ' ' || cp == 0xa0) {
-            if (!space && o + 1 < n && o < HANDS_NAME_MAX) { out[o++] = ' '; space = 1; }
+            if (!space && o + 1 < n && o < max) { out[o++] = ' '; space = 1; }
             i += (size_t)l;
             continue;
         }
-        if (o + (size_t)l >= n || o + (size_t)l > HANDS_NAME_MAX) break;
+        if (o + (size_t)l >= n || o + (size_t)l > max) break;
         memcpy(out + o, in + i, (size_t)l);
         o += (size_t)l;
         space = 0;
@@ -111,6 +135,8 @@ int hands_clean_name(const char *in, char *out, size_t n) {
     out[o] = 0;
     return o ? 0 : -1;
 }
+int hands_clean_name(const char *in, char *out, size_t n) { return clean_text(in, out, n, HANDS_NAME_MAX); }
+int hands_clean_message(const char *in, char *out, size_t n) { return clean_text(in, out, n, HANDS_TURN_MSG_MAX); }
 
 int hands_kind_of(const char *name) {
     if (!name) return HANDS_K_OTHER;
@@ -285,6 +311,8 @@ int hands_native_guard(const char *name) {
         "fw.setList", "fw.addList", "fw.removeList", "fw.setAppRule", "fw.setTrusted", "fw.setRestricted", "fw.setMode",
         "fw.addRule", "fw.removeRule", "fw.updateRule", "sentinela.block", "sentinela.unblock",
         "themes.trust", "themes.remove", "sign.share", "sign.restore", "share.answer", "hands.serve", "hands.answer",
+        /* Handoff's "Done, continue": the person hands the turn back, never the agent */
+        "hands.resume",
         "session.power",
         /* (security scan 0.8.9.6.2, F1) a capture or a recording of the whole screen: Hands' own Screenshot is the agent's,
          * with the system band, handsDeny nodes and what is outside its allowlist painted black */
@@ -451,6 +479,7 @@ static const char *result_word(int r) {
     case HANDS_E_NOTFOUND: return "not-found";
     case HANDS_E_ARGS: return "bad-arguments";
     case HANDS_E_BUSY: return "busy";
+    case HANDS_E_TURN: return "persons-turn";
     default: return "failed";
     }
 }
@@ -560,9 +589,26 @@ static struct {
     Plan P;
 } S;
 
+/* Handoff (docs/HANDS.md "Passing the turn"): the agent handed the turn to the person. One at a time. While it is on, no
+ * agent reads, clicks, types or takes a picture (hands_may: HANDS_E_TURN); the agent only waits, in Handoff calls that
+ * answer when the turn ends or after HANDS_TURN_POLL_MS ("waiting": lordos-mcp calls again). It ends on the person's
+ * "Done, continue" (hands_resume), on what lord-server sees of the window (hands_turn_change, a look every
+ * HANDS_TURN_LOOK_MS through the shell's "turn"), on Stop, the panic key, the lock or the switch (stopped), or at its
+ * timeout. The message is the agent's, cleaned here (hands_clean_message) and shown by the banner as its words. */
+static struct {
+    int on, hint, waiting, cand;
+    char bus[64], window[HANDS_ID_MAX + 1], msg[HANDS_TURN_MSG_MAX + 1];
+    double t0, until, next, poll_until;
+    HandsLook base;
+    /* an end no Handoff call was waiting for: answered to that client's next Handoff with the same message */
+    char left_bus[64], left_msg[HANDS_TURN_MSG_MAX + 1], left_out[128];
+    double left_at;
+} T;
+
 static void plan_end(int rc, int why, const char *out, int reply);
 static void wait_answer(int known);
 static void cur(int what, double x, double y, double w, double h);
+static void turn_end(const char *result, int td, int reply);
 
 void hands_init(const HandsHost *h) { S.h = h; }
 void hands_on_done(HandsDone fn) { S.done = fn; }
@@ -654,8 +700,24 @@ char *hands_status_json(void) {
         jb_s(&b, "}");
     }
     char e[96];
-    snprintf(e, sizeof e, "],\"motion\":\"%s\",\"events\":%lu}", hands_mode_word(hands_motion_default()), S.events);
+    snprintf(e, sizeof e, "],\"motion\":\"%s\",\"events\":%lu,\"turn\":", hands_mode_word(hands_motion_default()), S.events);
     jb_s(&b, e);
+    const Client *tc = NULL;
+    for (int i = 0; T.on && i < HANDS_CLIENTS; i++) if (S.c[i].st != CS_FREE && !strcmp(S.c[i].bus, T.bus)) tc = &S.c[i];
+    if (!tc) jb_s(&b, "null}");
+    else {
+        /* the agent's message, cleaned (one line, no control, bidi or format characters): the banner shows it as plain
+         * text, as the agent's words */
+        jb_s(&b, "{\"bus\":");
+        jb_q(&b, T.bus);
+        jb_s(&b, ",\"name\":");
+        jb_q(&b, tc->name);
+        jb_s(&b, ",\"message\":");
+        jb_q(&b, T.msg);
+        jb_s(&b, ",\"window\":");
+        jb_q(&b, T.window);
+        jb_s(&b, "}}");
+    }
     return jb_take(&b);
 }
 
@@ -715,6 +777,7 @@ void hands_answer(const char *bus, int allow) {
 void hands_stop(const char *why_word) {
     (void)why_word;
     if (S.P.on) plan_end(HANDS_E_STOPPED, 0, NULL, 1);
+    if (T.on) turn_end("stopped", 0, 1);
     cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
     for (int i = 0; i < HANDS_CLIENTS; i++) if (S.c[i].st != CS_FREE) S.c[i].st = CS_STOPPED;
     /* a stopped connection never acts again: the next one asks again */
@@ -776,6 +839,8 @@ void hands_gone(const char *bus) {
     Client *k = client_of(bus);
     if (!k) return;
     if (S.P.on && !strcmp(S.P.bus, bus)) plan_end(HANDS_E_STOPPED, 0, NULL, 0);     /* no one to answer */
+    if (T.on && !strcmp(T.bus, bus)) turn_end("stopped", 0, 0);
+    if (!strcmp(T.left_bus, bus)) T.left_bus[0] = 0;
     memset(k, 0, sizeof *k);
     if (!hands_active()) cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
     tell();
@@ -783,6 +848,8 @@ void hands_gone(const char *bus) {
 
 void hands_lost(void) {
     if (S.P.on) plan_end(HANDS_E_STOPPED, 0, NULL, 0);
+    if (T.on) turn_end("stopped", 0, 0);
+    T.left_bus[0] = 0;
     memset(S.c, 0, sizeof S.c);
     cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
     tell();
@@ -801,6 +868,8 @@ int hands_may(const char *bus, int call) {
     if (k->st == CS_ASKING) return HANDS_E_ASKING;
     if (k->st == CS_DENIED) return HANDS_E_DENIED;
     if (k->st == CS_STOPPED) return HANDS_E_STOPPED;
+    /* the person's turn: every agent only waits (reads, pictures and Status too: what the person does now is theirs) */
+    if (T.on && call != HANDS_C_HANDOFF) return HANDS_E_TURN;
     double t = now();
     if (is_input(call) && !S.qa && S.person_seen && t - S.person < HANDS_YIELD_MS) return HANDS_E_ACTIVE;
     int ok = 1;
@@ -1506,7 +1575,147 @@ static void wait_answer(int known) {
     plan_end(HANDS_OK, 0, out, 1);
 }
 
+/* ---- Handoff: the person's turn ---- */
+
+int hands_turn_on(void) { return T.on; }
+
+/* "hands: <kind> handoff <result>[ <reason>]": closed words only (never the message) */
+static void turn_log(const char *result, int td) {
+    if (!S.h || !S.h->event) return;
+    const Client *k = client_of(T.bus);
+    char j[160];
+    snprintf(j, sizeof j, "{\"t\":\"log\",\"line\":\"hands: %s handoff %s%s%s\"}", hands_kind_word(k ? k->kind : HANDS_K_OTHER), result,
+             td ? " " : "", td ? hands_td_word(td) : "");
+    S.h->event(j);
+}
+
+/* one look through the shell (only what it knows of windows: gone, title, person-only, the dialog, a system prompt);
+ * front: the window in front when none was named (its id into win). 0, or HANDS_E_* (why: the allowlist) */
+static int turn_look(const char *window, int front, HandsLook *l, char *win, size_t wn, int *why) {
+    memset(l, 0, sizeof *l);
+    Jb a = { 0 };
+    jb_s(&a, "{\"window\":");
+    jb_q(&a, window);
+    jb_s(&a, front ? ",\"front\":true," : ",\"front\":false,");
+    allow_json(&a);
+    jb_s(&a, "}");
+    JDoc d;
+    int w = 0;
+    int rc = ask("turn", &a, &d, why ? why : &w);
+    if (rc) return rc;
+    const char *t = json_str(d.root, "title");
+    const char *id = json_str(d.root, "window");
+    l->gone = json_bool(d.root, "gone", 0);
+    l->person_only = json_bool(d.root, "personOnly", 0);
+    double dn = json_num(d.root, "dialog", 0);
+    l->dialog = dn > 0 && dn < 2147483647.0 ? (int)dn : dn < 0 ? -1 : 0;
+    l->prompt = json_bool(d.root, "prompt", 0);
+    snprintf(l->title, sizeof l->title, "%s", t ? t : "");
+    if (win && wn) snprintf(win, wn, "%s", id && hands_id_ok(id) ? id : "");
+    l->valid = 1;
+    json_free(&d);
+    return HANDS_OK;
+}
+
+static void turn_end(const char *result, int td, int reply) {
+    if (!T.on) return;
+    char out[128];
+    double secs = (now() - T.t0) / 1000.0;
+    if (td) snprintf(out, sizeof out, "{\"result\":\"%s\",\"reason\":\"%s\",\"seconds\":%.0f}", result, hands_td_word(td), secs < 0 ? 0 : secs);
+    else snprintf(out, sizeof out, "{\"result\":\"%s\",\"seconds\":%.0f}", result, secs < 0 ? 0 : secs);
+    turn_log(result, td);
+    char bus[64];
+    snprintf(bus, sizeof bus, "%s", T.bus);
+    int waiting = T.waiting;
+    if (reply && !waiting) {
+        /* no call waits now (between two of lordos-mcp's): its next Handoff with the same message gets it */
+        snprintf(T.left_bus, sizeof T.left_bus, "%s", T.bus);
+        snprintf(T.left_msg, sizeof T.left_msg, "%s", T.msg);
+        snprintf(T.left_out, sizeof T.left_out, "%s", out);
+        T.left_at = now();
+    }
+    T.on = T.waiting = 0;
+    tell();
+    if (reply && waiting && S.done) S.done(bus, HANDS_C_HANDOFF, HANDS_OK, 0, out);
+}
+
+int hands_resume(void) {
+    if (!T.on || hands_delivering()) return -1;
+    /* the person handed the turn back themselves: their yield doesn't hold the agent back now (their next input does) */
+    S.person_seen = 0;
+    turn_end("done", 0, 1);
+    return 0;
+}
+
+/* Handoff: begin the person's turn, or wait on the one this client began. HANDS_E_PENDING: answered when it ends or
+ * after HANDS_TURN_POLL_MS */
+static int turn_call(const char *bus, const HandsReq *r, char **out, int *why) {
+    double t = now();
+    char msg[HANDS_TURN_MSG_MAX + 1];
+    if (!r->text || hands_clean_message(r->text, msg, sizeof msg)) return HANDS_E_ARGS;
+    if (T.on) {
+        if (strcmp(T.bus, bus) || T.waiting) return HANDS_E_BUSY;          /* one turn, one waiting call */
+        T.waiting = 1;
+        T.poll_until = t + HANDS_TURN_POLL_MS;
+        return HANDS_E_PENDING;
+    }
+    if (T.left_bus[0] && !strcmp(T.left_bus, bus) && !strcmp(T.left_msg, msg) && t - T.left_at < 60000) {
+        T.left_bus[0] = 0;
+        *out = strdup(T.left_out);
+        return *out ? HANDS_OK : HANDS_E_FAILED;
+    }
+    T.left_bus[0] = 0;
+    HandsLook l;
+    char win[HANDS_ID_MAX + 1] = "";
+    int rc = turn_look(r->window, !r->window[0], &l, win, sizeof win, why);
+    if (rc) return rc;
+    if (r->window[0] && l.gone) return HANDS_E_NOTFOUND;
+    memset(&T, 0, sizeof T);
+    T.on = 1;
+    T.waiting = 1;
+    T.hint = r->hint;
+    snprintf(T.bus, sizeof T.bus, "%s", bus);
+    snprintf(T.msg, sizeof T.msg, "%s", msg);
+    snprintf(T.window, sizeof T.window, "%s", r->window[0] ? r->window : win);
+    T.base = l;
+    T.t0 = t;
+    T.until = t + 1000.0 * (r->amount > 0 ? r->amount : HANDS_TURN_DEFAULT_S);
+    T.next = t + HANDS_TURN_LOOK_MS;
+    T.poll_until = t + HANDS_TURN_POLL_MS;
+    cur(HANDS_CUR_HIDE, 0, 0, 0, 0);            /* the agent's cursor rests: the screen is the person's */
+    turn_log("begun", 0);
+    tell();
+    return HANDS_E_PENDING;
+}
+
+static void turn_tick(void) {
+    if (!T.on) return;
+    Client *k = client_of(T.bus);
+    if (!S.on || !k || k->st != CS_GRANTED) { turn_end("stopped", 0, 1); return; }
+    double t = now();
+    if (t >= T.until) { turn_end("timeout", 0, 1); return; }
+    if (T.hint != HANDS_HINT_NONE && t >= T.next) {
+        T.next = t + HANDS_TURN_LOOK_MS;
+        HandsLook l;
+        if (!turn_look(T.window, 0, &l, NULL, 0, NULL)) {
+            if (t - T.t0 < HANDS_TURN_SETTLE_MS) { T.base = l; T.cand = 0; }     /* the agent's last action settling */
+            else {
+                /* the same change on two looks in a row (a title flickering while a page loads is not the end) */
+                int td = hands_turn_change(T.hint, &T.base, &l);
+                if (td && td == T.cand) { turn_end("detected", td, 1); return; }
+                T.cand = td;
+            }
+        }
+    }
+    if (T.waiting && t >= T.poll_until) {
+        /* still the person's: lordos-mcp asks again */
+        T.waiting = 0;
+        if (S.done) S.done(T.bus, HANDS_C_HANDOFF, HANDS_OK, 0, "{\"result\":\"waiting\"}");
+    }
+}
+
 void hands_tick(void) {
+    turn_tick();
     if (!S.P.on || !S.h) return;
     Client *k = client_of(S.P.bus);
     if (!S.on || !k || k->st != CS_GRANTED) { plan_end(HANDS_E_STOPPED, 0, NULL, 1); return; }
@@ -1614,10 +1823,19 @@ void hands_tick(void) {
 }
 
 double hands_timeout(void) {
-    if (!S.P.on) return -1;
+    double tt = -1;
+    if (T.on) {
+        double n = T.until;
+        if (T.hint != HANDS_HINT_NONE && T.next < n) n = T.next;
+        if (T.waiting && T.poll_until < n) n = T.poll_until;
+        tt = n - now();
+        if (tt < 0) tt = 0;
+    }
+    if (!S.P.on) return tt;
     if (S.P.phase == PH_GLIDE || S.P.phase == PH_DRAG) return 8;     /* a frame (the loop paints at the display's pace) */
     double d = S.P.next - now();
-    return d < 0 ? 0 : d;
+    if (d < 0) d = 0;
+    return tt >= 0 && tt < d ? tt : d;
 }
 
 int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why) {
@@ -1634,7 +1852,7 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
         return rc;
     }
     /* one action at a time: there is one agent cursor (another client's input waits for it) */
-    if (S.P.on && is_input(r->call)) { log_call(kind, r->call, r->action, HANDS_E_BUSY, 0); return HANDS_E_BUSY; }
+    if (S.P.on && (is_input(r->call) || r->call == HANDS_C_HANDOFF)) { log_call(kind, r->call, r->action, HANDS_E_BUSY, 0); return HANDS_E_BUSY; }
     if ((r->call == HANDS_C_POINTER || r->call == HANDS_C_SCROLL || r->call == HANDS_C_TYPE || r->call == HANDS_C_SETVALUE) &&
         mode_of(bus) == HANDS_MODE_HUMAN) {
         rc = plan_start(bus, r, why);
@@ -1735,6 +1953,10 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
         rc = shell_pass("log", &a, out, why);
         break;
     }
+    case HANDS_C_HANDOFF:
+        rc = turn_call(bus, r, out, why);
+        if (rc == HANDS_E_PENDING) { free(a.p); return rc; }
+        break;
     case HANDS_C_MODE: {
         /* the connection's own motion (lordos-mcp's hands_mode, a call's mode): default follows the desktop's */
         if (k) k->mode = r->mode;

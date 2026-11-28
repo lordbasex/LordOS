@@ -10,6 +10,39 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+- **Hands: an agent can pass the turn to the person and go on afterwards** (`handoff`, approved by the maintainer on
+  2026-11-28; docs/HANDS.md "Passing the turn"). Until now an agent doing QA with `lordos-mcp` had to stop at any step
+  that is the person's alone: a sign-in on a web page, a password, a person-only page or app (Settings → Network, Web
+  apps, Passwords…), a dialog only the person may confirm. Now it does everything it can, calls the new `handoff` tool
+  with a short message ("Sign in to pCloud, then press Done"), and the call blocks until the turn ends:
+  - LordOS's banner becomes an amber **Your turn** card on every display, still in the system band an agent never
+    reaches and `handsDeny`: "Message from <client>, in its own words:", the agent's message as plain text in a box of
+    its own (one line, at most 240 bytes, cleaned in C of control, bidi and format characters, cut at 200 characters
+    on screen), a reminder never to tell the agent a password, **Done, continue** (es: *Listo, seguí*) and **Stop**,
+    with a chime once. Translated into all 35 interface languages; Settings → AI → Hands lists it among what an agent
+    can do.
+  - While it is the person's turn **no agent can do anything but wait**: lord-server refuses every call of every client
+    but `Handoff` itself (`org.lordos.Hands1.Error.PersonsTurn`): no click, key, typing, `set_value`, opening or
+    closing, no reading a window and no screenshot. The agent's cursor hides.
+  - The turn ends on whichever comes first: the person's **Done, continue** (`lord.hands.resume`, on
+    `hands_native_guard`'s refused list and refused again while an agent's input is delivered, so only the person's own
+    click ends it; their 3-second yield is cleared then); **detection** from what the shell already knows of the window,
+    never its content: the window closed, its title changed, or a person-only surface, the dialog that owned the
+    keyboard or a system prompt went away (`detect`: `auto`, `closed`, `title`, `surface` or `none`; looked at every
+    500 ms, changes in the first 2 s only move the baseline and an end must hold for two looks); **Stop**, the panic
+    key, the lock or the switch (`stopped`); or the **timeout** (10 to 3,600 s, 600 by default). The agent gets
+    `done`, `detected` with its reason, `stopped` or `timeout`, and is told to look again before going on.
+  - On the bus it is `org.lordos.Hands1.Handoff(sssu) → s`, every argument checked in C (`handsbus_parse`, fuzzed);
+    it answers when the turn ends or every 20 s with `waiting`, and lordos-mcp asks again, so no D-Bus call waits for
+    minutes. One turn at a time; logged as closed words (`hands: claude handoff detected title-changed`), never the
+    message. lordos-mcp's instructions now tell agents to use `handoff` instead of giving up on a manual step.
+  - Tests: `build/hands-test` (pure parts, the arguments, the policy against the fake host: every call refused during
+    the turn and nothing injected, the poll, detection per hint, Done, the timeout, Stop, the agent leaving; lordos-mcp's
+    sentences), `tests/hands_turn_scene.mjs` over Flow and Classic (the card, `handsDeny` on every node, the message cut
+    under whose words they are, the chime once, Done and Stop) and `tests/hands_e2e.py` (the amber card on a headless
+    desktop, the person's click on Done answered as done and the agent going on, a timeout, a two-line message refused).
+
 ### Fixed
 
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):

@@ -363,6 +363,16 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.9.6.2: Hands passes the turn (`handoff`); the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.7 | `handoff` hands the turn to the person with the agent's message (one line, at most 240 bytes, cleaned in C); the banner becomes an amber Your turn card in the system band, `handsDeny`, the message as plain text under whose words they are, Done, continue and Stop, a chime | Test (`build/hands-test`: the message cleaned and cut, `Handoff`'s arguments refused when two lines, a bidi control, 241 bytes, a bad window, hint or timeout; `tests/hands_turn_scene.mjs`, 16 checks over Flow and Classic: the card, every node `handsDeny`, the message cut, the chime once; `tests/hands_e2e.py`: the amber card on a headless desktop) | Holds in the tests; **Untested** on a real display |
+| 6.7 | Until the turn ends lord-server refuses every call of every agent but `Handoff` itself: no input, no reading a window, no screenshot | Test (`build/hands-test`: pointer, typing, read, screenshot and windows refused for the agent and another client, nothing injected, not even Status) | Holds in the test |
+| 6.7 | Only the person ends it with Done: `lord.hands.resume` is on `hands_native_guard`'s refused list and refused again while the agent's input is delivered | Test (`build/hands-test`: `hands.resume` refused; `tests/hands_e2e.py`: the person's click through the test hooks answered as done); Design (the card in the system band) | Holds in the tests |
+| 6.7 | It ends on what the shell knows of the window, never its content (closed, title changed, a person-only surface, dialog or prompt gone; held two looks after a 2 s settling time), on Stop (`stopped`) or at its timeout | Test (`build/hands-test`: detection per hint, settling, Stop, the timeout, the agent leaving; `tests/hands_e2e.py`: a 10 s timeout) | Holds in the tests |
+| 6.7 | `Handoff(sssu)` answers every 20 s with `waiting` and lordos-mcp asks again, so no D-Bus call waits for minutes | Test (`build/hands-test`: the poll's limit, an end between two calls answered to the next one) | Holds in the test |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in
