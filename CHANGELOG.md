@@ -90,7 +90,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   offers, Keep Both, Skip, Replace, Merge with conflicts inside, the same for all, Cancel, an answer not offered, what
   is never a conflict, a slow folder's known names), `tests/files_conflict_scene.mjs` (new, 10 checks: a drag onto a
   taken name in the real Files component asks, Replace trashes first and then moves, Escape moves nothing, Enter keeps
-  both, Skip) and `dialog_keys_test.mjs` (`choiceKey`, 12 more checks). docs/FILES.md.
+  both, Skip), `dialog_keys_test.mjs` (`choiceKey`, 12 more checks) and, in a real headless lord-server,
+  `tests/app_scene_headless.sh files_conflict_headless_scene` (Ctrl+C in one folder, Ctrl+V in another: the folder's
+  dialog with Merge, Merge asking for the inner name, Replace, then the file; on disk the new ones, the old ones in the
+  Trash, no renamed copies; 9 of 9 in English and in Arabic, right to left). docs/FILES.md.
 
 - **Hardware reports: the graphics card reports #283 and #284 (`docs/HARDWARE-REPORT.md`, updated 2026-11-28).** #283
   is a GeForce GT 730 (GK208B, Kepler, `10de:1287`) on Mesa's free `nouveau` driver, 0.8.9.6.1-beta: the desktop
