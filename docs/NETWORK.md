@@ -176,6 +176,7 @@ enabled. `lordos.service` now has `DelegateSubgroup=supervisor`.
 | Coexistence with NetworkManager | Interfaces with `managed=true` in `/run/NetworkManager/devices/<ifindex>` (read without D-Bus) are system interfaces too: lord-netd doesn't start DHCP or wpa_supplicant on them. `net-manage` only knows how to take them from systemd-networkd. | ✅ code; found on a Raspberry Pi OS board (2026-10-18), where lord-netd had started a second DHCP client and wpa_supplicant |
 | Wi-Fi WPA2-Personal and open networks | wpa_supplicant (Debian) through its control socket. The PSK is computed with PBKDF2. | ✅ scan, wrong key, connection and DHCP, reconnection on restart, forget (with mac80211_hwsim + hostapd); on real laptops Broadcom BCM43602, Intel 3165 and Intel 8265 ([HARDWARE-REPORT.md](HARDWARE-REPORT.md)) |
 | Wi-Fi WPA3 (SAE) | `sae_password` and `key_mgmt WPA-PSK SAE` | ⚠️ untested: the test hostapd is WPA2 |
+| Hidden Wi-Fi networks (in development, 0.8.9.6.3) | `scan_ssid=1` on every network; Settings → Wi-Fi → Join hidden network… sends `net-wifi-connect` with `hidden security=…` | ⚠️ argument parsing and the key for each security tested (`net-test wifi-hidden`, `wifi_model_test.mjs`); not yet joined against a hidden access point |
 | WireGuard | Our own generic netlink (`WG_CMD_SET_DEVICE`/`GET_DEVICE`) and our own X25519 keys | ✅ against the official `wg`: split and full tunnel (0.0.0.0/0 with fwmark and rules like wg-quick), DNS, status |
 | OpenVPN | Debian's program, with the config filtered by a list of allowed options and the management interface | ✅ against an openvpn 2.6 server: inline certificates, username and password (including the wrong password), pushed routes and DNS |
 | IPsec/IKEv2 (included) | strongSwan: Debian's `charon`, one per VPN, driven over VICI with our own client (`vici.c`, without swanctl). XFRM interface `ips-<n>` with `if_id`. | ✅ against a charon 6.0.1 in a netns: EAP-MSCHAPv2 (correct and wrong password), PSK, virtual IP, pushed DNS, split tunnel (host) and full tunnel (netns) |
@@ -200,6 +201,24 @@ radio picker (with two or more) and **Scan**. "Saved networks" puts the connecte
 moves the mark without scanning again. The order is `apps/settings/wifimodel.js` (tested by
 `server/tests/wifi_model_test.mjs`); connecting, disconnecting and forgetting are the existing `net-wifi-*` actions.
 
+**Hidden networks (in development for 0.8.9.6.3; the latest release is 0.8.9.6.2 Beta).** A network that doesn't
+broadcast its SSID never shows in a scan with its name, so "Available Wi-Fi networks" ends with **Join hidden
+network…** (shown whenever the administration helper is there, like the other joins; `net-wifi-connect` stays open to
+anyone, as before). It asks for the network name (1–32 bytes in UTF-8, no control
+characters), the security (**None**, **WPA2-Personal**, **WPA3-Personal** or **WPA2/WPA3-Personal**, the default) and the
+password (the SDK's secure `TextInput`; 8–63 bytes for WPA2 and WPA2/WPA3, 8–128 for WPA3; none for None). Settings
+checks it first (`hiddenError` in `wifimodel.js`) and sends the existing `net-wifi-connect` with a fourth line,
+`hidden security=<open|wpa2|wpa3|wpa2-wpa3>` (`connectArg`); root checks everything again (below). The backend needed
+nothing new to find it: every network LordOS loads into wpa_supplicant has `scan_ssid=1`, so wpa_supplicant probes for it
+by name, and a saved hidden network is rejoined at boot and on wake like any other. WPA2 pins `key_mgmt WPA-PSK
+WPA-PSK-SHA256`, WPA3 pins `SAE` with `ieee80211w 2` (management frame protection required), WPA2/WPA3 is the mixed
+`WPA-PSK WPA-PSK-SHA256 SAE` a network picked from the scan already gets. The pinned security is kept in the `.key`
+(`sec=wpa2|wpa3`) so the reload at boot does the same, and the public `.json` gets `"hidden": true` and `"auth"`.
+"Saved networks" marks it **hidden**, always offers **Connect** for it (a scan can't say whether it is in range; Connect
+sends `hidden` with no password, which joins it with the saved key as for #124) and **Forget** as for any other. Enterprise
+(802.1X/EAP) networks are still not supported. The password is never logged: the admin log records only refused action
+names, never arguments.
+
 | | |
 |---|---|
 | ![network](settings-network.png) | ![vpn](vpn-wireguard.png) |
@@ -217,7 +236,7 @@ moves the mark without scanning again. The order is `apps/settings/wifimodel.js`
 | `lord.net.config(if)` | `{ method, addresses: [], gateway, dns: [] }` or `null` (what LordOS saved) |
 | `lord.net.vpnList()` | No secrets. `[{ name, type: 'wireguard', ifname, server, address, fullTunnel, publicKey, peers }` \| `{ name, type: 'openvpn', ifname, server, needsAuth, hasCredentials }` \| `{ name, type: 'ipsec', ifname, server, auth: 'eap'\|'psk'\|'cert', user, fullTunnel, insecure: false }` \| `{ name, type: 'pptp'\|'openconnect'\|'fortinet', ifname, server, user, fullTunnel, insecure }]` (`insecure: true` only for PPTP) |
 | `lord.net.vpnTypes()` | `[{ type, available, optional, package, insecure }]` for the six types: `wireguard`, `openvpn`, `ipsec`, `pptp` (included) and `openconnect`, `fortinet` (`optional: true`: if `available` is `false`, the UI shows "Enable" → `net-vpn-enable`). `package`: the Debian packages needed. |
-| `lord.net.wifiKnown()` | `[{ ssid, security: 'psk'\|'open' }]` |
+| `lord.net.wifiKnown()` | `[{ ssid, security: 'psk'\|'open', hidden?: true, auth?: 'wpa2'\|'wpa3' }]`; `hidden` and `auth` only for a network joined by name (0.8.9.6.3, in development) |
 | `lord.net.prepareOvpn(path)` | Text of the `.ovpn` with `ca`/`cert`/`key`/`tls-auth`/`tls-crypt`/`extra-certs` inlined from the same folder. Only accepts files inside `$HOME`; if a file is missing, it throws an error. |
 | `globalThis.__lordNet(what)` | Signals that `'link'`, `'addr'` or `'route'` changed. The app asks for the data again. |
 
@@ -243,7 +262,7 @@ replies carry only data (a count, a public key).
 | `net-config` | `if\nmethod=dhcp\|static\|off\naddress=ip/n\n…gateway=ip\ndns=ip…` | admin | Saves and applies. Rejects system interfaces. |
 | `net-manage` / `net-unmanage` | `if` | admin | Writes and deletes `/etc/systemd/network/00-lordos-<if>.network` (`Unmanaged=yes`) and runs `networkctl reload`. |
 | `net-wifi-scan` | `if` | anyone | One `LOG` per network with `{ ssid, bssid, freq, signal, security: open\|wep\|wpa\|wpa2\|wpa2/wpa3\|wpa3\|enterprise, known, current }`, then `OK <n>` (≈3–10 s). `current` (0.8.8.10, GitHub #167): the network the interface is joined to, from wpa_supplicant's `STATUS` (`wpa_state=COMPLETED` and its `ssid=`, `wifi_status_ssid`, tested by `net-test wifi-status`); one the scan missed is listed anyway with `SIGNAL_POLL`'s level. Read only: the same action, no new argument |
-| `net-wifi-connect` | `if\nssid\npassword` (empty if open) | anyone | `OK wifi.connecting ssid=<ssid>`. The result arrives as an EVENT. An empty password for a network saved with a password or a derived key joins it with the saved one and leaves its files as they are (a click on a saved network in Settings; GitHub #124, 0.8.8.8). A network an earlier version had already saved again as open can't be repaired that way, so Settings asks for the password when a network saved as open shows up as secured in the scan, and joining with it saves it again. |
+| `net-wifi-connect` | `if\nssid\npassword` (empty if open)`[\noptions]` | anyone | `OK wifi.connecting ssid=<ssid>`. The optional fourth line (0.8.9.6.3, in development; `wifi_parse_opts`, `net-test wifi-hidden`) is space-separated words from a closed list, each at most once and at most 63 bytes in all: `hidden` (saved with `"hidden": true`) and `security=open\|wpa2\|wpa3\|wpa2-wpa3` (the password must fit it, `wifi_key_mgmt`/`wifi_pass_ok`: none for open, 8–63 bytes for wpa2 and wpa2-wpa3, 8–128 for wpa3; wpa2 and wpa3 are pinned in the `.key` as `sec=`); anything else is `admin.invalidArgument`. `security=open` with no password saves the network again as open (the person chose None) instead of keeping a saved key. The result arrives as an EVENT. An empty password for a network saved with a password or a derived key joins it with the saved one and leaves its files as they are (a click on a saved network in Settings; GitHub #124, 0.8.8.8). A network an earlier version had already saved again as open can't be repaired that way, so Settings asks for the password when a network saved as open shows up as secured in the scan, and joining with it saves it again. |
 | `net-wifi-disconnect` | `if` | anyone | |
 | `net-wifi-forget` | `ssid` | admin | |
 | `net-vpn-import` | `type\nname\nconfig`, type `wireguard\|openvpn\|ipsec\|pptp\|openconnect\|fortinet` | admin | WireGuard: `OK <public key>`; with `PrivateKey = generate` it creates it. The others: `OK vpn.imported`. For OpenVPN, first `lord.net.prepareOvpn`. The formats are below. If the program is missing: `ERR vpn.missingProgram type=<type> package=<package>` |
@@ -458,6 +477,7 @@ make -C server build/net-test
 ./build/net-test crypto     # X25519 (RFC 7748), WPA PBKDF2 (IEEE 802.11i), base64
 ./build/net-test state      # what lord.net sees
 ./build/net-test wifi-saved # a saved network's key file: what a join without a password keeps (GitHub #124)
+./build/net-test wifi-hidden # net-wifi-connect's options line (hidden, security=…) and the key each security allows
 ```
 
 `sudo net-test act <action> '<arg with \n>'` runs an action like the helper does. `@file` adds a file. Resident processes leave their log in `/run/lordos/test/<process>.log`.

@@ -10,6 +10,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+In development for 0.8.9.6.3 (the latest release is 0.8.9.6.2-beta).
+
+### Added
+
+- **Hidden Wi-Fi networks** (requested by a user through the maintainer). Settings → Network → Wi-Fi ends the list of
+  available networks with **Join hidden network…**, for a network that doesn't broadcast its name and so never shows in a
+  scan. It asks for the network name (1–32 bytes in UTF-8, without control characters: an accented letter or an emoji
+  takes more than one byte), the security (**None**, **WPA2-Personal**, **WPA3-Personal** or **WPA2/WPA3-Personal**, the
+  default) and the password (the SDK's secure `TextInput`, so the eye, Caps Lock warning and no undo history apply; 8–63
+  bytes for WPA2 and WPA2/WPA3, 8–128 for WPA3, no field for None). Settings checks it first (`hiddenError` in
+  `apps/settings/wifimodel.js`, with a message for each case in every UI language) and sends the existing
+  `net-wifi-connect` action with an optional fourth line, `hidden security=<open|wpa2|wpa3|wpa2-wpa3>` (`connectArg`).
+  **No new admin action and no new root program:** lord-netd parses that line again as root (`wifi_parse_opts` in
+  `server/src/net/wifi.c`: only those words, each at most once, at most 63 bytes; anything else is
+  `admin.invalidArgument`) and checks the password against the security chosen (`wifi_key_mgmt`, `wifi_pass_ok`). The
+  three-line form a network picked from the scan sends is unchanged. Finding the network needed nothing new: every
+  network LordOS loads into wpa_supplicant already had `scan_ssid=1`, so wpa_supplicant probes for it by name, and a saved
+  hidden network is rejoined at boot, on wake and whenever it comes in range like any other. WPA2-Personal pins
+  `key_mgmt WPA-PSK WPA-PSK-SHA256`; WPA3-Personal pins `SAE` with `ieee80211w 2` (management frame protection
+  required); WPA2/WPA3 is the mixed key a network from the scan gets. The pinned security is kept in the root-only `.key`
+  as `sec=wpa2|wpa3`, so the reload at boot does the same, and the public `.json` (what `lord.net.wifiKnown()` returns)
+  gets `"hidden": true` and `"auth"`. Saved networks marks it **hidden**, always offers **Connect** (a scan can't tell
+  whether a hidden network is in range; Connect sends `hidden` with no password, which joins with the saved key as for
+  #124) and **Forget** as before. Choosing None for a network saved with a key saves it again as open, since the person
+  said so; leaving the password empty for a secured choice keeps the saved key. The password never reaches a log (the
+  admin log records refused action names only) and still goes to the session keyring, as for any Wi-Fi join. Themes need
+  no change: their Wi-Fi tiles open this page. Enterprise (802.1X) networks are still not supported. Tests:
+  `net-test wifi-hidden` (33 checks, in `make test`) and `wifi_model_test.mjs` (45 checks, 26 new); not yet joined
+  against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
+
 ## [0.8.9.6.2-beta] - 2026-11-28
 
 An update of the package through the Store and `apt`, with no new images. **Hands**: an AI agent such as Claude Code

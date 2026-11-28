@@ -995,6 +995,19 @@
           }
         },
         {
+          "id": "wifi-hidden",
+          "q": {
+            "en": "Can I join a hidden Wi-Fi network?",
+            "es": "¿Puedo conectarme a una red Wi-Fi oculta?",
+            "pt": "Posso me conectar a uma rede Wi-Fi oculta?"
+          },
+          "a": {
+            "en": "In development for the next version (the latest release is 0.8.9.6.2 Beta): Settings → Network → Wi-Fi → Join hidden network… takes the network's name, its security (none, WPA2, WPA3 or WPA2/WPA3 Personal) and its password. LordOS saves it, marks it as hidden among the saved networks, rejoins it by itself and can forget it. Enterprise (802.1X) networks are not supported yet.",
+            "es": "En desarrollo para la próxima versión (la última publicada es 0.8.9.6.2 Beta): Ajustes → Red → Wi-Fi → Conectar a una red oculta… pide el nombre de la red, su seguridad (ninguna, WPA2, WPA3 o WPA2/WPA3 Personal) y su contraseña. LordOS la guarda, la marca como oculta entre las redes guardadas, se vuelve a conectar solo y puede olvidarla. Las redes empresariales (802.1X) todavía no están soportadas.",
+            "pt": "Em desenvolvimento para a próxima versão (a última publicada é a 0.8.9.6.2 Beta): Ajustes → Rede → Wi-Fi → Conectar a uma rede oculta… pede o nome da rede, a segurança (nenhuma, WPA2, WPA3 ou WPA2/WPA3 Personal) e a senha. O LordOS a salva, marca como oculta entre as redes salvas, reconecta sozinho e pode esquecê-la. Redes corporativas (802.1X) ainda não são suportadas."
+          }
+        },
+        {
           "id": "bluetooth",
           "q": {
             "en": "Does Bluetooth work?",

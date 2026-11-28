@@ -363,6 +363,14 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): hidden Wi-Fi networks; the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 2.4 | Settings → Network → Wi-Fi → Join hidden network… goes through the existing `net-wifi-connect` with an optional line of closed words (`hidden`, `security=open\|wpa2\|wpa3\|wpa2-wpa3`) that root parses again; no new admin action | Test (`net-test wifi-hidden`: `wifi_parse_opts`, `wifi_key_mgmt`, `wifi_pass_ok`; `wifi_model_test.mjs`: `hiddenError`, `connectArg`, 45 checks) | Partly tested: not yet joined against a real hidden access point |
+| 2.4 | A saved hidden network is rejoined by itself, is marked hidden and can be forgotten | Design (`scan_ssid=1` on every network loaded, `wifi.c`; the `.json`'s `hidden`) | Not yet on hardware |
+| 2.4 | WPA3-Personal requires management frame protection; WPA2 and WPA3 chosen by name are pinned at boot too | Design (`ieee80211w 2`, the `.key`'s `sec=`) | Untested: no WPA3 access point in the test bench |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in
