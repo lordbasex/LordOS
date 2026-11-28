@@ -652,6 +652,8 @@ static void spelling(Web *w) {
 }
 
 int web_engine_start(Web *w) {
+    /* inherited by every web process, so before the first one starts (webcalls_engine_env: a call's videos) */
+    if (webcalls_engine_env(0) < 0) web_note("calls: cannot set the engine's environment");
     w->context = web_context_new();
     /* before any web process starts: the cameras' udev entries in WebKit's sandbox, so a page can list them (webcam.h);
      * whether a page may use one is still asked (on_permission) */

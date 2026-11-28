@@ -9,7 +9,8 @@
  *   - webcall_line checks every field against its closed list and writes the line, rate limited; while the window shows
  *     another site (a sign-in), nothing is written;
  *   - the permission answers for the camera, the microphone and the screen are written here too;
- *   - the cameras: their udev database entries in WebKit's web process sandbox (webcam.h), so the web process lists them. */
+ *   - the cameras: their udev database entries in WebKit's web process sandbox (webcam.h), so the web process lists them;
+ *   - the engine's environment for calls (webcalls_engine_env), before the first web process starts. */
 #include "web.h"
 #include "webcall.h"
 #include "webcam.h"
@@ -31,6 +32,19 @@ static void on_call_msg(WebKitUserContentManager *m, JSCValue *v, gpointer d) {
     size_t n = s ? strlen(s) : 0;
     if (s && n <= WEBCALL_MSG_MAX && webcall_line(s, n, line, sizeof line)) webcall_log(line);
     g_free(s);
+}
+
+int webcalls_engine_env(int bare) {
+    /* WPE WebKit 2.54's GStreamer player takes a MediaStream player for a file player while it creates its pipeline
+     * (isMediaStreamPlayer() reads m_url and m_source, both set later), so managePlayerSuspend() suspends a muted
+     * <video> that isn't laid out yet, and nothing resumes it: MediaStream players skip the viewport checks. A call's
+     * own camera preview and the other side's video (muted <video>, sound in an <audio>) then show no frame at all.
+     * Fixed in WebKit 327013@main (2026-11-17) and in LordOS's build +4.3 (lordos-mediastream-player-suspend.patch);
+     * until every machine has it, WebKit's own switch turns that suspension off (docs/WEBAPPS.md, "Calls"). The cost: a
+     * muted video out of view keeps playing, as one in view does. bare (tests only, never lord-web): leave it off, so
+     * tests/webcalls_check.py --bare-engine checks the engine's own fix. */
+    if (bare) return 0;
+    return setenv("WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS", "1", 1) ? -1 : 1;
 }
 
 int webcalls_sandbox_cameras(WebKitWebContext *c) {

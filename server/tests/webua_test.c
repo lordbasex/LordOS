@@ -241,6 +241,21 @@ static void test_call_log(void) {
     for (int i = 0; i < WEBCALL_RATE + 10; i++) ok += webcall_rate(1000.0, &dropped);
     CHECK(ok == WEBCALL_RATE, "at most %d a minute (%d)", WEBCALL_RATE, ok);
     CHECK(webcall_rate(1061.0, &dropped) && dropped == 10, "a minute later, and how many were dropped (%u)", dropped);
+    /* the media lines have a budget of their own: a burst of states doesn't crowd them out */
+    for (int i = 0; i < WEBCALL_RATE + 5; i++) webcall_rate(2000.0, &dropped);
+    ok = 0;
+    for (int i = 0; i < WEBCALL_RATE + 3; i++) ok += webcall_rate_in(WEBCALL_BUDGET_MEDIA, 2000.0, &dropped);
+    CHECK(ok == WEBCALL_RATE, "media lines: their own %d a minute after the states ran out (%d)", WEBCALL_RATE, ok);
+    CHECK(webcall_rate_in(WEBCALL_BUDGET_MEDIA, 2061.0, &dropped) && dropped == 3, "media: a minute later, 3 dropped (%u)", dropped);
+    CHECK(webcall_line_budget("peer connection 3: in video video/H264 640x480 30 fps") == WEBCALL_BUDGET_MEDIA, "in video: media");
+    CHECK(webcall_line_budget("peer connection 3: out audio audio/OPUS") == WEBCALL_BUDGET_MEDIA, "out audio: media");
+    CHECK(webcall_line_budget("peer connection 3: candidate pair host -> srflx over udp") == WEBCALL_BUDGET_MEDIA, "pair: media");
+    CHECK(webcall_line_budget("peer connection 3: setRemoteDescription failed: InvalidStateError") == WEBCALL_BUDGET_MEDIA, "error: media");
+    CHECK(webcall_line_budget("getUserMedia video: granted (video usb)") == WEBCALL_BUDGET_MEDIA, "getUserMedia: media");
+    CHECK(webcall_line_budget("capture: camera on") == WEBCALL_BUDGET_MEDIA, "capture: media");
+    CHECK(webcall_line_budget("peer connection 3: ice-gathering gathering") == WEBCALL_BUDGET_STATE, "a state: state");
+    CHECK(webcall_line_budget("peer connection 3 created") == WEBCALL_BUDGET_STATE, "created: state");
+    CHECK(webcall_line_budget("peer connection 3: signaling stable") == WEBCALL_BUDGET_STATE, "signaling: state");
 }
 
 static void put(const char *path, const char *text) {
