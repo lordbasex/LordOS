@@ -57,5 +57,14 @@
   "settings.motionHuman": "Mänsklig",
   "settings.motionMachine": "Maskin",
   "settings.motionHumanHint": "Agentens lila markör glider till varje mål, stannar ett ögonblick över det och klickar sedan, och den skriver i en människas takt så att du kan följa vad den gör. Med ”Minska rörelse” är förflyttningarna korta.",
-  "settings.motionMachineHint": "Varje åtgärd sker direkt; agentens markör blinkar bara till där den landar."
+  "settings.motionMachineHint": "Varje åtgärd sker direkt; agentens markör blinkar bara till där den landar.",
+  "turn.grant": "Låt {client} förbereda det här fönstret",
+  "turn.grantNote": "{client} ber om att fylla i ”{title}” åt dig. Den ser aldrig lösenord och trycker aldrig på den sista knappen: det gör du.",
+  "turn.grantFail": "Det här fönstret kan inte lånas ut till en agent.",
+  "turn.marked": "Tryck på den markerade knappen.",
+  "turn.picture": "Var den markerade knappen finns",
+  "grant.preparing": "{client} förbereder ”{title}”",
+  "grant.left": "{minutes} min kvar",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Ta tillbaka"
 }

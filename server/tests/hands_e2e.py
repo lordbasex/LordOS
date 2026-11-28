@@ -25,6 +25,12 @@
 #  10. passing the turn (handoff, docs/HANDS.md "Passing the turn"): the banner becomes the amber Your turn card, the
 #      person's click on its "Done, continue" (through the test hooks, as a real pointer) ends it as done and the agent
 #      goes on; a turn nobody answers ends at its timeout;
+#  11. lending a window (docs/HANDS.md "Preparing a window"): Settings → Network is hidden from the agent; handoff with
+#      grant shows "Let Claude prepare this window"; the person's click on it (test hooks, a real pointer) answers granted;
+#      the page is read now, its window's screenshot shows it, a {final} control is refused (final-action), Enter is
+#      refused (grant-key); Take back ends it and the page is hidden again;
+#  12. the marker in a normal window: Files, right click on a file, hover "Move to Trash", handoff with point_ref on it:
+#      the amber ring on the display at the item, one card off it, and the context menu still open after the person's Done;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
@@ -693,7 +699,165 @@ def handoff():
         t0 = time.time()
         t = a.text('handoff', message='Approve it on your phone', detect='none', timeout=10)
         check(t.startswith('timeout:') and 9 <= time.time() - t0 <= 25, f'a turn nobody answers ends at its timeout ({t[:60]}, {time.time() - t0:.0f} s)')
-        check(a.text('handoff', message='line\nbreak').startswith('ERROR'), 'a message of two lines refused')
+        check(a.text('handoff', message='1\n2\n3\n4\n5\n6\n7').startswith('ERROR'), 'a message of seven steps refused')
+    finally:
+        a.close()
+
+
+def card_rows(px, w, h):
+    at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+    return [y for y in range(h) if sum(1 for x in range(0, w, 2) if amber(at(x, y))) > 15]
+
+
+def card_box(px, w, h):
+    """the Your turn card: its amber border's rows and columns"""
+    at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+    rows = card_rows(px, w, h)
+    if not rows:
+        return None
+    # the card's own rows: from its top border down to its bottom border (its sides are amber on every row between)
+    y0 = rows[0]
+    # its left border: the first amber column a little below the rounded corner
+    firsts = [next((x for x in range(w) if amber(at(x, y))), None) for y in range(y0 + 20, min(h, y0 + 40))]
+    firsts = [x for x in firsts if x is not None]
+    if not firsts:
+        return None
+    left = min(firsts)
+    y1 = y0 + 20
+    while y1 + 1 < h and any(amber(at(x, y1 + 1)) for x in range(left, left + 3)):
+        y1 += 1
+    xs0 = [x for x in range(w) if amber(at(x, y0 + 30))]
+    return (left, y0, xs0[-1], y1 + 14) if xs0 else None
+
+
+def click(a, x, y):
+    for cmd in (f'ptr {x} {y}', 'btn 0 1', 'btn 0 0'):
+        a.hook(cmd)
+
+
+def lend_window():
+    print('11. lending a window (handoff grant)')
+    a = Agent('settings')
+    try:
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        r = ref(t, r'row "[^"]*Network"')
+        check(r is not None, 'Settings → Network in the sidebar')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.0)
+        before = a.text('read_window', window_id='settings', filter='interactive')
+        nb = before.count('\n')
+        a.send('handoff', message='Press Let Claude prepare this window', window_id='settings', grant=True, detect='none', timeout=60)
+        time.sleep(1.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+        box = card_box(px, w, h)
+        check(box is not None, f'the Your turn card ({box})')
+        # the lend button: an amber outline at the card's left (Done is at its right)
+        by = None
+        if box:
+            x0 = box[0] + 12
+            lines = [y for y in range(box[1] + 40, box[3] - 4) if sum(1 for x in range(x0, x0 + 180) if amber(at(x, y))) > 120]
+            if lines:
+                grp = [lines[0]]
+                for y in lines[1:]:
+                    if y - grp[-1] > 40:
+                        break
+                    grp.append(y)
+                by = (grp[0] + grp[-1]) // 2
+        check(by is not None, f'its Let Claude prepare this window button (y {by})')
+        click(a, (box[0] + 60) if box else w // 2, by or 200)
+        t = a.answer_text()
+        check(t.startswith('granted:') and 'settings' in t, f'the person\'s click lends it ({t[:90]})')
+        after = a.text('read_window', window_id='settings', filter='interactive')
+        check(after.count('\n') > nb, f'the Network page is read now ({nb} → {after.count(chr(10))} lines)')
+        no_leak(after, 'the lent page')
+        check('hunter' not in after and 'password"' not in after.lower() or 'protected' in after, 'no password value in it')
+        fm = re.search(r'\[(ref_\d+)\][^\n]*\{[^}]*final', after)
+        if fm:
+            c = a.text('computer', action='left_click', ref=fm.group(1))
+            check(c.startswith('ERROR') and 'final-action' in c, f'a final control refused ({c[:80]})')
+        else:
+            print('  skipped: no final control on this headless Network page')
+        tf = re.search(r'textfield [^\n]*\[(ref_\d+)\]', after.split('Search', 1)[-1])
+        if tf:
+            a.text('computer', action='left_click', ref=tf.group(1))
+            k = a.text('computer', action='key', text='Return')
+            check('grant-key' in k, f'Enter in a field of the lent window refused ({k[:60]})')
+        else:
+            print('  skipped: no text field on this headless Network page')
+        st = a.text('windows_context')
+        check(not st.startswith('ERROR'), 'the agent goes on in other windows')
+        # Take back: the pill's white button at its right (a pointer move first: the idle desktop paints a frame for it)
+        a.hook('ptr 640 700')
+        time.sleep(0.4)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        if os.environ.get('HANDS_E2E_DUMP'): shutil.copy(os.path.join(a.dir, 'lordos-test-frame-output.ppm'), os.environ['HANDS_E2E_DUMP'])
+        # the pill's second row (the lent window): Take back is its white button at the right
+        ys = [y for y in range(42, 95) if sum(1 for x in range(w // 2, w) if tuple(at(x, y)) == (255, 255, 255)) > 40]
+        check(bool(ys), 'the pill says the lent window, with Take back')
+        if ys:
+            y = (ys[0] + ys[-1]) // 2
+            xs = [x for x in range(w // 2, w) if tuple(at(x, y)) == (255, 255, 255)]
+            click(a, (xs[0] + xs[-1]) // 2 if xs else w // 2, y)
+            time.sleep(0.8)
+        gone = a.text('read_window', window_id='settings', filter='interactive')
+        check(gone.count('\n') <= nb + 1, f'taken back: the page is hidden again ({gone.count(chr(10))} lines)')
+    finally:
+        a.close()
+
+
+def mark_menu():
+    print('12. the marker over an open context menu')
+    a = Agent('files')
+    try:
+        t = a.text('read_window', window_id='', filter='interactive')
+        # the demo home's Downloads folder in the icon grid (not the sidebar's row: x past the sidebar)
+        m = next((mm for mm in re.finditer(r'clickable "(Downloads)" \[(ref_\d+)\] @(\d+),', t) if int(mm.group(3)) > 300), None)
+        check(m is not None, 'a folder in Files')
+        name = m.group(1) if m else ''
+        a.text('computer', action='right_click', ref=m.group(2) if m else 'ref_1')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='', filter='interactive')
+        mt = re.search(r'menuitem "Move to Trash[^"]*"[^\n]*\[(ref_\d+)\][^\n]*@(\d+),(\d+) (\d+)x(\d+)', t)
+        check(mt is not None, 'its context menu, Move to Trash')
+        if not mt:
+            return
+        a.text('computer', action='hover', ref=mt.group(1))
+        x, y, bw, bh = (int(mt.group(i)) for i in range(2, 6))
+        a.send('handoff', message='Press the marked Move to Trash', point_ref=mt.group(1), detect='none', timeout=60)
+        time.sleep(1.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        at = lambda x_, y_: px[(y_ * w + x_) * 3:(y_ * w + x_) * 3 + 3]
+        ring = sum(1 for yy in range(max(0, y - 16), min(h, y + bh + 16)) for xx in range(max(0, x - 16), min(w, x + bw + 16)) if amber(at(xx, yy)))
+        check(ring > 60, f'the amber ring at the item ({ring} px)')
+        box = card_box(px, w, h)
+        check(box is not None and not (box[0] < x + bw and box[2] > x and box[1] < y + bh and box[3] > y), f'one card, off the marker ({box})')
+        # the person presses the marked item: the menu stayed open when the turn began, so the file goes to the Trash
+        click(a, x + bw // 2, y + bh // 2)
+        time.sleep(1.0)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        box = card_box(px, w, h)
+        # Done: the card's amber button at its bottom right
+        bx = by = None
+        if box:
+            # a row of the Done button: amber at the right half, not at the card's left (its bottom border is amber all along)
+            for yy in range(box[3] - 6, box[1], -1):
+                if amber(at(box[0] + 40, yy)):
+                    continue
+                xs = [xx for xx in range((box[0] + box[2]) // 2, box[2] - 6) if amber(at(xx, yy))]
+                if len(xs) > 40:
+                    bx, by = (xs[0] + xs[-1]) // 2, yy - 8
+                    break
+        click(a, bx or w // 2, by or 100)
+        t = a.answer_text()
+        check(t.startswith('done:'), f'the person\'s Done ({t[:60]})')
+        t = a.text('read_window', window_id='', filter='all')
+        still = [mm for mm in re.finditer(r'clickable "Downloads" \[ref_\d+\] @(\d+),', t) if int(mm.group(1)) > 300]
+        check(bool(name) and not still, f'the menu stayed open at the turn: the person\'s click on the marked item moved {name} to the Trash')
     finally:
         a.close()
 
@@ -714,6 +878,8 @@ def main():
     theme_switch_cursor()
     window_popup()
     handoff()
+    lend_window()
+    mark_menu()
     print(f'hands-e2e: {passes} passed, {fails} failed')
     return 1 if fails else 0
 

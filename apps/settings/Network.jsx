@@ -136,7 +136,7 @@ function InterfacePage({ name, net }) {
       </Section>
       {sys ? (
         <Section title={tr('network.config')} footer={tr('network.systemManaged')}>
-          {isAdmin && <SettingRow label={tr('network.manage')}><Button small label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', name, tr('network.managedNow'))} /></SettingRow>}
+          {isAdmin && <SettingRow label={tr('network.manage')}><Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', name, tr('network.managedNow'))} /></SettingRow>}
         </Section>
       ) : i.type === 'wireguard' || i.type === 'tun' ? (
         <Section title={tr('network.config')} footer={tr('network.vpnInterface')} />
@@ -152,7 +152,7 @@ function InterfacePage({ name, net }) {
             {f.method === 'static' && <FieldRow label="DNS"><TextInput spellCheck={false} value={f.dns} onChange={(dns) => setForm({ ...f, dns })} placeholder="1.1.1.1 9.9.9.9" style={field} /></FieldRow>}
           </Section>
           <Actions>
-            {i.managed === 'lordos' && isAdmin && saved && <Button label={tr('network.unmanage')} onClick={() => run(setMsg, 'net-unmanage', name)} />}
+            {i.managed === 'lordos' && isAdmin && saved && <Button final label={tr('network.unmanage')} onClick={() => run(setMsg, 'net-unmanage', name)} />}
             <Button primary label={tr('network.apply')} disabled={!isAdmin} onClick={() => isAdmin && apply()} />
           </Actions>
         </View>
@@ -241,11 +241,11 @@ function WifiPage({ net }) {
         {list.length === 0 ? <SettingRow label={scanning ? tr('network.wifi.scanning') : tr('network.wifi.noNetworks')} labelStyle={{ color: t.textDim }} /> : null}
         {list.map((n, idx) => (
           <View key={`${n.bssid}${idx}`}>
-            <SettingRow onClick={() => join(n)}
+            <SettingRow onClick={() => join(n)} handsFinal={!n.current && (n.security === 'open' || (n.known && !savedOpen(n)))}
               icon={<View style={{ width: 30, alignItems: 'center' }}><SignalGlyph color={n.current ? t.accent : t.text} size={16} level={wifiBars(n.signal)} /></View>}
               label={n.current ? tr('network.wifi.currentLabel', { ssid: n.ssid }) : n.ssid || tr('network.wifi.hidden')}
               labelStyle={{ whiteSpace: 'nowrap', overflow: 'hidden', ...(n.current ? { fontWeight: 600 } : null) }}>
-              {n.current && admin.available() ? <Button small label={tr('network.wifi.disconnect')} onClick={disconnect} /> : null}
+              {n.current && admin.available() ? <Button small final label={tr('network.wifi.disconnect')} onClick={disconnect} /> : null}
               {n.known && !n.current ? <Text style={dim}>{tr('network.wifi.saved')}</Text> : null}
               <Text style={dim}>{n.security === 'open' ? tr('network.wifi.open') : n.security.toUpperCase()}</Text>
               <Text style={{ ...dim, width: 64, textAlign: 'end', direction: 'ltr' }}>{`${n.signal} dBm`}</Text>
@@ -298,10 +298,10 @@ function WifiPage({ net }) {
               hint={k.current || k.inRange || k.hidden ? undefined : tr('network.wifi.notInRange')}
               labelStyle={k.current ? { fontWeight: 600 } : undefined}>
               {k.hidden ? <Text style={dim}>{tr('network.wifi.hiddenTag')}</Text> : null}
-              {admin.available() && k.current ? <Button small label={tr('network.wifi.disconnect')} onClick={disconnect} /> : null}
-              {admin.available() && !k.current && k.inRange && !k.hidden ? <Button small label={tr('network.wifi.connect')} onClick={() => join(list.find((n) => n.ssid === k.ssid))} /> : null}
-              {admin.available() && !k.current && k.hidden ? <Button small label={tr('network.wifi.connect')} onClick={() => connect({ ssid: k.ssid }, '', { hidden: true })} /> : null}
-              {admin.available() ? <Button small label={tr('network.wifi.forget')} onClick={() => forget(k.ssid)} /> : null}
+              {admin.available() && k.current ? <Button small final label={tr('network.wifi.disconnect')} onClick={disconnect} /> : null}
+              {admin.available() && !k.current && k.inRange && !k.hidden ? <Button small final label={tr('network.wifi.connect')} onClick={() => join(list.find((n) => n.ssid === k.ssid))} /> : null}
+              {admin.available() && !k.current && k.hidden ? <Button small final label={tr('network.wifi.connect')} onClick={() => connect({ ssid: k.ssid }, '', { hidden: true })} /> : null}
+              {admin.available() ? <Button small final label={tr('network.wifi.forget')} onClick={() => forget(k.ssid)} /> : null}
             </SettingRow>
           ))}
         </Section>
@@ -589,7 +589,7 @@ function SsoWait({ sso, onCancel }) {
       </Section>
       <Actions>
         <Button label={tr('network.cancel')} onClick={onCancel} />
-        <Button primary={!sso.opened} label={tr('network.vpn.ssoOpen')} onClick={() => { if (openUrl(sso.url)) sso.opened = true; else sso.noBrowser = true; setNow((x) => x + 1); }} />
+        <Button primary={!sso.opened} final={false} label={tr('network.vpn.ssoOpen')} onClick={() => { if (openUrl(sso.url)) sso.opened = true; else sso.noBrowser = true; setNow((x) => x + 1); }} />
       </Actions>
       {sso.noBrowser && !sso.opened && <Note tone="warn">{tr('network.vpn.ssoNoBrowser')}</Note>}
     </View>
@@ -700,7 +700,7 @@ function VpnPage({ net }) {
                   items={[{ label: tr('network.vpn.edit'), disabled: busy, onClick: () => startEdit(v) }]} />
               )}
               {isAdmin && (
-                <ToolbarButton small title={tr('network.vpn.delete')} icon={<TrashGlyph color={tint.error} />}
+                <ToolbarButton small final title={tr('network.vpn.delete')} icon={<TrashGlyph color={tint.error} />}
                   onClick={() => run(setMsg, 'net-vpn-delete', v.name).then(() => setTick((x) => x + 1))} />
               )}
               <Toggle small pending on={busy} onChange={(x) => (x ? up(v) : down(v))} />

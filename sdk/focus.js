@@ -24,6 +24,7 @@ import { useEffect, useRef } from 'react';
 import { setKeyFocus, addListener, setFocusRing, keyboardLayer, onCommit, onShellKeyboard, modifiers } from '@lordos/runtime';
 import { NO_FOCUS, focusAfter, nextStop, tabKey, activates, within, canFocus, isHidden, pressFocus } from './focusmodel.js';
 import { dialogStack } from './dialogkeys.js';
+import { reachUp, lentWindow } from './handsmodel.js';
 import { windows, wm } from './windows.js';
 import { shellTokens } from './theme.js';
 
@@ -132,9 +133,11 @@ function press(n) {
 
 // Hands (docs/HANDS.md): the key is an AI agent's, and a node is out of its reach (handsDeny or protected, or inside one)
 const agentKey = () => typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && !!lord.hands.injecting();
+// (a person-only surface of the window the person lent to the agent is reachable; a final control never: Space or Enter
+// would press it; docs/HANDS.md "Preparing a window")
 function deniedUp(n) {
-  for (let p = n, d = 0; p && d < 4096; p = p.host || p.parent || null, d++) if (p.props?.handsDeny || p.props?.protected) return true;
-  return false;
+  const r = reachUp(n, lentWindow());
+  return r.reach === 'never' || r.final;
 }
 
 // Before the listeners: the focused node's keys. true takes the key.

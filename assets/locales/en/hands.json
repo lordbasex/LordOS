@@ -57,5 +57,14 @@
   "settings.motionHuman": "Human",
   "settings.motionMachine": "Machine",
   "settings.motionHumanHint": "The agent's violet cursor glides to each target, pauses over it, then clicks, and it types at a person's pace, so you can follow what it does. With Reduce motion its glides are short.",
-  "settings.motionMachineHint": "Each action happens at once; the agent's cursor only flashes where it lands."
+  "settings.motionMachineHint": "Each action happens at once; the agent's cursor only flashes where it lands.",
+  "turn.grant": "Let {client} prepare this window",
+  "turn.grantNote": "{client} asks to fill in “{title}” for you. It never sees passwords and never presses the final button: you do.",
+  "turn.grantFail": "This window can't be lent to an agent.",
+  "turn.marked": "Press the marked button.",
+  "turn.picture": "Where the marked button is",
+  "grant.preparing": "{client} is preparing “{title}”",
+  "grant.left": "{minutes} min left",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Take back"
 }

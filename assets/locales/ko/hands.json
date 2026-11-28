@@ -55,5 +55,14 @@
   "settings.motionHuman": "사람처럼",
   "settings.motionMachine": "기계처럼",
   "settings.motionHumanHint": "에이전트의 보라색 커서가 각 대상까지 미끄러지듯 이동해 잠시 멈춘 뒤 클릭하고, 사람의 속도로 입력하므로 무엇을 하는지 따라볼 수 있습니다. '동작 줄이기'를 켜면 이동이 짧아집니다.",
-  "settings.motionMachineHint": "각 동작이 즉시 일어나며, 에이전트의 커서는 동작한 곳에서 잠깐 반짝이기만 합니다."
+  "settings.motionMachineHint": "각 동작이 즉시 일어나며, 에이전트의 커서는 동작한 곳에서 잠깐 반짝이기만 합니다.",
+  "turn.grant": "{client}이(가) 이 창을 준비하게 하기",
+  "turn.grantNote": "{client}이(가) “{title}”을(를) 대신 채우려고 합니다. 암호는 절대 보지 않으며 마지막 버튼도 누르지 않습니다. 그것은 직접 누르세요.",
+  "turn.grantFail": "이 창은 에이전트에게 맡길 수 없습니다.",
+  "turn.marked": "표시된 버튼을 누르세요.",
+  "turn.picture": "표시된 버튼의 위치",
+  "grant.preparing": "{client}이(가) “{title}”을(를) 준비하는 중",
+  "grant.left": "{minutes}분 남음",
+  "grant.renew": "+15분",
+  "grant.revoke": "되찾기"
 }

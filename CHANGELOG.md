@@ -11,6 +11,60 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Hands: the person can lend one person-only window to the agent, the final button stays theirs** (approved by the
+  maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/HANDS.md "Preparing a window"). Until
+  now a person-only window or page (Backups, Settings → Network, Cloud, Web apps…) was closed to agents altogether, so the
+  agent couldn't prepare anything there and a person who doesn't know that screen was left alone with it. Now the agent's
+  `handoff` can ask for it (`grant: true`), and the **Your turn** card shows **Let Claude prepare this window** (es:
+  *Dejar que Claude prepare esta ventana*). Only the person's own tap lends it: the card is in the system band no agent
+  reaches, and `lord.hands.grant` (and `renew`) are on `hands_native_guard`'s refused list and refuse again while an
+  agent's input is being delivered. Then, for that one agent and that one window only:
+  - it reads the window's tree, sees it in its screenshots and clicks, types, selects, scrolls and sets values there;
+    every other window and person-only surface stays closed, and so does any other agent;
+  - **never** a password or passphrase field or its value, a permission or password prompt, the lock screen, a node
+    marked `handsDeny` true (destructive confirmations, Settings → AI → Hands), nor a control marked **final**: a new
+    `handsFinal` marker (`final` on `Button`, `Toggle`, `ConfirmDialog`, `Segmented`, `Dropdown`, `Checkbox`,
+    `ToolbarButton`, and `final` on menu items). By default a primary or destructive button, a switch, a confirmation's
+    OK and a danger menu item count as final inside a person-only surface or a lent window ("ambiguous is final");
+    Backups, Disks, Settings → Network, Cloud, Web apps, Users and Privacy, Machines' delete and remove actions and
+    Files' Empty Trash and Delete Immediately were audited and marked (`final={true}` for non-primary final actions,
+    `final={false}` for pure navigation such as Next or Continue). A click, a drag, `set_value` or a key on a final
+    control is refused (`Refused (final-action)`), hovering and scrolling over it are not; in a lent window Enter and
+    shortcuts (a form's submit) are refused too (`Refused (grant-key)`), and a dialog of it takes only Escape and Tab;
+  - the lent surfaces are marked by lord-server itself (the window's frame, sheets, menus and pop-ups, by node id and
+    serial, for that agent's calls only), and the gate, the reader, the key path and the screenshot marks all check
+    them natively;
+  - it ends after 15 minutes (the person's **+15 min** renews it), when the window closes or shows another person-only
+    page, on **Take back** (in the working pill and on the card), Stop, the panic key, the lock, the switch or the agent
+    leaving; the pill says "Claude is preparing “Settings” · 14 min left" the whole time;
+  - every action through it is logged with the grant's number (`hands: claude pointer left_click ok grant 3`, `hands:
+    claude grant begun 3`, `… grant ended revoked 3`); the lendable surfaces are listed in one place
+    (`sdk/handsdeny.js` `LENDABLE_SETTINGS`, `LENDABLE_APPS`), and Passwords, the Store, the installer, Remote Desktop,
+    Imager and Settings → Sharing, Flatpak, Updates and Session are never lent.
+- **Hands: the Your turn card marks the button to press, numbers the steps and shows a picture** (2026-11-28, the
+  maintainer's requests after trying the first version live). `handoff` takes `point_ref` or `point_coordinate`: lord-server
+  draws a pulsing amber ring on that control above every window, taking no clicks, and the card says **Press the marked
+  button** (es: *Tocá el botón marcado*); it works in any window (Files → right click → Move to Trash, the menu stays
+  open: the turn sends no event and steals no focus). The message is now up to 6 short lines shown as numbered steps
+  (160 bytes each, each cleaned in C). `picture: true` adds a small picture of the window taken by lord-server itself
+  through the agent's own screenshot path (the same black areas) with the ring drawn on it; nothing the agent sends is
+  shown as an image. The card shows on one display only (the marked control's, else the step's window's, else the main
+  one), never over the ring, and the person can drag it anywhere (kept for the session). New bus method
+  `org.lordos.Hands1.Handoff2(sssuusii) → s` (message, window, detect, timeout, flags, ref, x, y), every argument checked
+  in C and fuzzed; `Handoff` stays.
+  - lordos-mcp's `handoff` description and the server instructions tell agents to write steps, mark the final button,
+    ask for a grant to prepare a person-only window and never ask for a password or a secret; new answers for `granted`,
+    `final-action`, `grant-key` and `not-grantable`.
+  - Every new text in all 35 interface languages.
+  - Tests: `build/hands-test` 515 (the steps, the lent window's keys, the ring, Handoff2's arguments and fuzz, the grant
+    asked, refused for an unlendable window, lent only to its agent, final controls refused for click, double and right
+    click, a bare point, `set_value` and keys, hover and scroll allowed, Enter and shortcuts refused, a dialog's Space
+    refused, renew, Take back, expiry, another page, the window closing, Stop, the agent leaving, the screenshot marks);
+    `hands_model_test` 81 (the lent reader, `{final}`), `hands_deny_test` 61 (what may be lent), `hands_turn_scene` 33 on
+    Flow and Classic (one card, its display, off the marker, numbered steps, the ring, the picture, the lend button,
+    the pill's Take back and +15 min, where a dragged card stays); `hands_e2e` 11 and 12 (a real grant of Settings →
+    Network through the person's click, the page read, a final control refused, Take back; the ring over Files' open
+    context menu and the person's click on the marked item working).
 - **Hands: an agent can pass the turn to the person and go on afterwards** (`handoff`, approved by the maintainer on
   2026-11-28; docs/HANDS.md "Passing the turn"). Until now an agent doing QA with `lordos-mcp` had to stop at any step
   that is the person's alone: a sign-in on a web page, a password, a person-only page or app (Settings → Network, Web

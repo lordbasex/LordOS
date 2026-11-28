@@ -57,5 +57,14 @@
   "settings.motionHuman": "İnsan",
   "settings.motionMachine": "Maşın",
   "settings.motionHumanHint": "Agentin bənövşəyi kursoru hər hədəfə sürüşür, bir an üzərində dayanır, sonra klikləyir və insan sürətində yazır ki, nə etdiyini izləyə biləsiniz. «Hərəkəti azalt» açıq olanda sürüşmələr qısa olur.",
-  "settings.motionMachineHint": "Hər əməliyyat dərhal baş verir; agentin kursoru yalnız düşdüyü yerdə parıldayır."
+  "settings.motionMachineHint": "Hər əməliyyat dərhal baş verir; agentin kursoru yalnız düşdüyü yerdə parıldayır.",
+  "turn.grant": "{client} bu pəncərəni hazırlasın",
+  "turn.grantNote": "{client} sizin üçün “{title}” pəncərəsini doldurmaq istəyir. O, parolları heç vaxt görmür və son düyməni basmır: bunu siz edirsiniz.",
+  "turn.grantFail": "Bu pəncərəni agentə vermək olmaz.",
+  "turn.marked": "İşarələnmiş düyməni basın.",
+  "turn.picture": "İşarələnmiş düymənin yeri",
+  "grant.preparing": "{client} “{title}” hazırlayır",
+  "grant.left": "{minutes} dəq qalıb",
+  "grant.renew": "+15 dəq",
+  "grant.revoke": "Geri al"
 }

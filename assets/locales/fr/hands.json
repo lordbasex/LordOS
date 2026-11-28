@@ -57,5 +57,14 @@
   "settings.motionHuman": "Humain",
   "settings.motionMachine": "Machine",
   "settings.motionHumanHint": "Le curseur violet de l’agent glisse jusqu’à chaque cible, s’y arrête un instant puis clique, et il tape au rythme d’une personne, pour que vous puissiez suivre ce qu’il fait. Avec « Réduire les animations », ses glissements sont courts.",
-  "settings.motionMachineHint": "Chaque action a lieu aussitôt ; le curseur de l’agent ne fait que clignoter là où elle tombe."
+  "settings.motionMachineHint": "Chaque action a lieu aussitôt ; le curseur de l’agent ne fait que clignoter là où elle tombe.",
+  "turn.grant": "Laisser {client} préparer cette fenêtre",
+  "turn.grantNote": "{client} demande à remplir « {title} » pour vous. Il ne voit jamais les mots de passe et n'appuie jamais sur le bouton final : c'est vous qui le faites.",
+  "turn.grantFail": "Cette fenêtre ne peut pas être prêtée à un agent.",
+  "turn.marked": "Appuyez sur le bouton marqué.",
+  "turn.picture": "Où se trouve le bouton marqué",
+  "grant.preparing": "{client} prépare « {title} »",
+  "grant.left": "{minutes} min restantes",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Reprendre"
 }

@@ -65,5 +65,14 @@
   "settings.motionHuman": "بشرية",
   "settings.motionMachine": "آلية",
   "settings.motionHumanHint": "ينزلق مؤشر الوكيل البنفسجي إلى كل هدف ويتوقف فوقه لحظة ثم ينقر، ويكتب بسرعة إنسان، لتتمكن من متابعة ما يفعله. مع «تقليل الحركة» تكون الانزلاقات قصيرة.",
-  "settings.motionMachineHint": "يحدث كل إجراء فورًا؛ ويومض مؤشر الوكيل فقط حيث يقع."
+  "settings.motionMachineHint": "يحدث كل إجراء فورًا؛ ويومض مؤشر الوكيل فقط حيث يقع.",
+  "turn.grant": "اسمح لـ {client} بتجهيز هذه النافذة",
+  "turn.grantNote": "يطلب {client} ملء «{title}» نيابةً عنك. لا يرى كلمات المرور أبدًا ولا يضغط الزر الأخير: أنت من يفعل ذلك.",
+  "turn.grantFail": "لا يمكن إعارة هذه النافذة لوكيل.",
+  "turn.marked": "اضغط الزر المحدد.",
+  "turn.picture": "مكان الزر المحدد",
+  "grant.preparing": "يجهّز {client} «{title}»",
+  "grant.left": "تبقّى {minutes} دقيقة",
+  "grant.renew": "+15 دقيقة",
+  "grant.revoke": "استعادة"
 }

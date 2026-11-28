@@ -54,9 +54,19 @@ static int close_at_once, gone_after, gone_looks, ready_looks, ready_seq[8], ope
 /* Handoff's look (the shell's "turn"): what the fake window is now */
 static int turn_gone, turn_person_only, turn_dialog, turn_prompt, turn_err, turn_looks, turn_front_seen;
 static char turn_title[64] = "pCloud - Sign in";
+/* a lent window (the shell's "grant"): what the fake window is now, and what the last calls' args said */
+static int grant_gone, grant_lendable = 1, grant_looks, grant_seen_arg, flags_of[1200], marks_n = -1, marks_first;
+static char grant_key[64] = "settings:network";
 static char *shell(const char *op, const char *json) {
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
     char b[256];
+    if (json && strstr(json, "\"grant\":\"settings\"")) grant_seen_arg++;
+    if (!strcmp(op, "grant")) {
+        grant_looks++;
+        snprintf(b, sizeof b, "{\"window\":\"settings\",\"gone\":%s,\"lendable\":%s,\"key\":\"%s\",\"nodes\":[9,31]}",
+                 grant_gone ? "true" : "false", grant_lendable ? "true" : "false", grant_key);
+        return strdup(b);
+    }
     if (!strcmp(op, "turn")) {
         turn_looks++;
         if (json && strstr(json, "\"front\":true")) turn_front_seen++;
@@ -131,8 +141,19 @@ static void cursor(int what, double x, double y, double w, double h) {
     if (what != HANDS_CUR_PULSE && what != HANDS_CUR_HIDE) { cur_lx = x; cur_ly = y; }
 }
 static int pointer_at(double *x, double *y) { *x = 600; *y = 500; return 1; }
+static int node_flags(int node) { return node > 0 && node < 1200 ? flags_of[node] : 0; }
+static void grant_mark(const int *ids, int n) { marks_n = n; marks_first = n > 0 ? ids[0] : 0; }
+static int pics;
+static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
+                    const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
+    (void)node; (void)black; (void)nblack; (void)also; (void)nalso; (void)maxdim;
+    pics++;
+    *iw = 100; *ih = 50;
+    snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":100,\"height\":50}", x, y, w, h);
+    return calloc(100 * 50, 3);
+}
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at };
+                                cursor, pointer_at, node_flags, grant_mark, pic };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -392,8 +413,8 @@ static void policy(void) {
 /* random bodies for every method: nothing crashes, nothing parses that shouldn't */
 static void fuzz(void) {
     static const char *const members[] = { "Hello", "Status", "Windows", "ReadWindow", "Find", "Pointer", "Scroll", "Key", "Type",
-                                           "SetValue", "Screenshot", "OpenApp", "OpenPath", "CloseWindow", "AppLog", "Handoff", "Nope" };
-    static const char *const sigs[] = { "", "s", "ss", "ssu", "ssiiii", "siisu", "su", "siiiiu", "u", "i", "as", "ay", "sss", "v", "sssu" };
+                                           "SetValue", "Screenshot", "OpenApp", "OpenPath", "CloseWindow", "AppLog", "Handoff", "Handoff2", "Nope" };
+    static const char *const sigs[] = { "", "s", "ss", "ssu", "ssiiii", "siisu", "su", "siiiiu", "u", "i", "as", "ay", "sss", "v", "sssu", "sssuusii" };
     static const char *const strs[] = { "", "ref_1", "left_click", "ctrl+s", "window:notes", "display", "/home/x", "all", "up",
                                         "notes", "\xff\xfe", "a\x01", "../..", "ref_99999999999", "interactive", "Return" };
     unsigned seed = 12345;
@@ -649,6 +670,21 @@ static void marks(void) {
     for (int i = 20; i < 60; i++) { nodes[i].hands_deny = 0; nodes[i].parent = NULL; nodes[i].next = nodes[i].prev = NULL; }
     nodes[5].last = &nodes[6];
     nodes[6].next = NULL;
+    /* a lent window (docs/HANDS.md "Preparing a window"): its person-only surface ('person', 2) shows under its root, a
+     * handsDeny true inside it stays black; the same surface with no lent root is black */
+    add(base, &nodes[8]);                   /* the lent window's frame */
+    add(&nodes[8], &nodes[9]);
+    nodes[9].hands_deny = 2;                /* Settings → Network's page */
+    add(&nodes[9], &nodes[10]);
+    nodes[10].hands_deny = 1;               /* a destructive confirmation in it */
+    CHECK(!hands_mark_nodes(root, get, NULL, 0, marked, 16, &n) && nodes[9].hands_black && !nodes[10].hands_black, "a person-only page not lent: black");
+    hands_unmark_nodes(get, marked, n);
+    nodes[8].hands_grant = 1;
+    CHECK(!hands_mark_nodes(root, get, NULL, 0, marked, 16, &n) && !nodes[9].hands_black && nodes[10].hands_black && nodes[6].hands_black,
+          "lent: its page shows, its confirmation and the other denied node stay black");
+    hands_unmark_nodes(get, marked, n);
+    nodes[8].hands_grant = 0;
+    nodes[9].hands_deny = nodes[10].hands_deny = 0;
     int unknown[] = { 5000 };
     CHECK(hands_mark_nodes(root, get, unknown, 1, marked, 8, &n) == -1 && !nodes[4].hands_black, "a window that can't be found to black out: refused");
     /* more prompts than room: nothing stays marked, the capture is refused */
@@ -1233,7 +1269,7 @@ static void turns(void) {
           "handoff: the turn is the person's, the call waits");
     CHECK(cur_last == HANDS_CUR_HIDE, "handoff: the agent's cursor rests");
     char *st = hands_status_json();
-    CHECK(st && strstr(st, "\"turn\":{\"bus\":\":4.1\",\"name\":\"Claude Code\",\"message\":\"Sign in to pCloud, then press Done\",\"window\":\"web-pcloud\"}"),
+    CHECK(st && strstr(st, "\"turn\":{\"bus\":\":4.1\",\"name\":\"Claude Code\",\"message\":\"Sign in to pCloud, then press Done\",\"window\":\"web-pcloud\",\"lend\":false") && strstr(st, "\"mark\":null"),
           "handoff: the shell is told the turn, the message and whose (%s)", st ? st : "");
     free(st);
     /* while it is the person's turn, every agent only waits: no input, no read, no picture */
@@ -1382,6 +1418,259 @@ static void turns(void) {
     CHECK(strstr(mcp_tools_json(), "\"handoff\"") && strstr(mcp_tools_json(), "\"detect\""), "mcp: the handoff tool");
 }
 
+/* a Handoff2 call through handsbus_parse: 0 parsed (r filled), -1 refused */
+static int handoff2_parse(const char *msg, const char *win, uint32_t flags, const char *ref, int32_t x, int32_t y, HandsReq *r) {
+    DBuf body;
+    dw_init(&body);
+    dw_str(&body, msg);
+    dw_str(&body, win);
+    dw_str(&body, "");
+    dw_u32(&body, 0);
+    dw_u32(&body, flags);
+    dw_str(&body, ref);
+    dw_i32(&body, x);
+    dw_i32(&body, y);
+    DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = "Handoff2", .dest = HANDS_BUS_NAME,
+               .sig = "sssuusii", .serial = 9 };
+    DBuf raw;
+    dw_init(&raw);
+    int ok = -1;
+    DMsg m;
+    if (!dbus_build(&h, &body, &raw) && !dbus_msg_parse(raw.p, raw.n, &m)) {
+        ok = handsbus_parse(&m, r);
+        dbus_msg_free(&m);
+    }
+    dw_free(&raw);
+    dw_free(&body);
+    return ok;
+}
+
+static int turn2(const char *bus, const char *msg, const char *win, unsigned flags, const char *ref, double x, double y) {
+    HandsReq r = { .call = HANDS_C_HANDOFF2, .hint = HANDS_HINT_NONE, .text = (char *)msg, .text_len = strlen(msg), .flags = flags, .x = x, .y = y };
+    snprintf(r.window, sizeof r.window, "%s", win);
+    snprintf(r.ref, sizeof r.ref, "%s", ref);
+    int why = 0;
+    char *out = NULL;
+    int rc = hands_call(bus, &r, &out, NULL, NULL, &why);
+    free(out);
+    return rc;
+}
+
+/* Handoff2 and a lent window (docs/HANDS.md "Preparing a window", approved by the maintainer on 2026-11-28) */
+static void grants(void) {
+    /* pure: steps, the lent window's keys, the picture's ring, the words */
+    char m[HANDS_TURN_TEXT_MAX + 1];
+    CHECK(!hands_clean_steps("Open Backups\n  Pick\xe2\x80\xae  yesterday \n\nPress the marked Restore", m, sizeof m) &&
+          !strcmp(m, "Open Backups\nPick yesterday\nPress the marked Restore"), "steps: cleaned, empty lines dropped [%s]", m);
+    CHECK(hands_clean_steps("1\n2\n3\n4\n5\n6\n7", m, sizeof m) == -1 && !hands_clean_steps("1\n2\n3\n4\n5\n6", m, sizeof m),
+          "steps: at most 6 lines");
+    char longl[400];
+    memset(longl, 'a', 300); longl[300] = 0;
+    CHECK(!hands_clean_steps(longl, m, sizeof m) && strlen(m) == HANDS_TURN_LINE_MAX, "steps: a long line cut (%zu)", strlen(m));
+    CHECK(hands_clean_steps(" \n \t", m, sizeof m) == -1, "steps: only spaces is none");
+    HandsChord c;
+    hands_chord("Return", &c);
+    CHECK(!hands_lent_chord_ok(&c, 0), "lent: Enter refused (a form's submit)");
+    hands_chord("kp_enter", &c);
+    CHECK(!hands_lent_chord_ok(&c, 0), "lent: keypad Enter refused");
+    hands_chord("ctrl+s", &c);
+    CHECK(!hands_lent_chord_ok(&c, 0), "lent: a shortcut refused");
+    hands_chord("alt+F4", &c);
+    CHECK(!hands_lent_chord_ok(&c, 0), "lent: Alt+F4 refused");
+    hands_chord("ctrl+a", &c);
+    int ok = hands_lent_chord_ok(&c, 0);
+    hands_chord("ctrl+v", &c);
+    ok = ok && hands_lent_chord_ok(&c, 0);
+    hands_chord("ctrl+shift+z", &c);
+    ok = ok && hands_lent_chord_ok(&c, 0);
+    hands_chord("Tab", &c);
+    ok = ok && hands_lent_chord_ok(&c, 0) && hands_lent_chord_ok(&c, 1);
+    hands_chord("shift+Tab", &c);
+    ok = ok && hands_lent_chord_ok(&c, 1);
+    hands_chord("BackSpace", &c);
+    CHECK(ok, "lent: select all, paste, redo, Tab allowed");
+    hands_chord("space", &c);
+    CHECK(hands_lent_chord_ok(&c, 0) && !hands_lent_chord_ok(&c, 1), "lent: Space in a field, never to a dialog of it");
+    hands_chord("Escape", &c);
+    CHECK(hands_lent_chord_ok(&c, 1), "lent: Escape closes a dialog of it");
+    uint8_t rgb[40 * 40 * 3];
+    memset(rgb, 0, sizeof rgb);
+    hands_pic_ring(rgb, 40, 40, 20, 20, 10);
+    CHECK(rgb[(20 * 40 + 30) * 3] == 0xff && rgb[(20 * 40 + 20) * 3] == 0 && rgb[(0 * 40 + 0) * 3] == 0, "picture: the ring drawn around the point only");
+    hands_pic_ring(rgb, 40, 40, -500, 900, 10);
+    hands_pic_ring(NULL, 40, 40, 5, 5, 10);
+    CHECK(!strcmp(hands_why_word(HANDS_WHY_FINAL), "final-action") && !strcmp(hands_why_word(HANDS_WHY_GRANT_KEY), "grant-key") &&
+          !strcmp(hands_why_word(HANDS_WHY_NOT_GRANTABLE), "not-grantable"), "the new refusals' words");
+    CHECK(hands_native_guard("hands.grant") == HANDS_G_REFUSE && hands_native_guard("hands.renew") == HANDS_G_REFUSE &&
+          hands_native_guard("hands.revoke") == HANDS_G_NONE, "lord.hands.grant and renew refused to an agent's input, revoke never");
+
+    /* the bus */
+    HandsReq r;
+    CHECK(!handoff2_parse("Open Backups\nPress Restore", "backup", HANDS_TURN_F_LEND | HANDS_TURN_F_PICTURE, "ref_12", -1, -1, &r) &&
+          r.call == HANDS_C_HANDOFF2 && r.flags == 3 && !strcmp(r.ref, "ref_12") && r.x == -1 && !strcmp(r.window, "backup"), "Handoff2: parsed");
+    CHECK(!handoff2_parse("Press it", "", 0, "", 400, 300, &r) && r.x == 400 && r.y == 300, "Handoff2: a point");
+    CHECK(handoff2_parse("Go", "", 4, "", -1, -1, &r) && handoff2_parse("Go", "", 0, "nope", -1, -1, &r) && handoff2_parse("Go", "", 0, "", 5, -1, &r) &&
+          handoff2_parse("1\n2\n3\n4\n5\n6\n7", "", 0, "", -1, -1, &r) && handoff2_parse("a\xe2\x80\xae" "b", "", 0, "", -1, -1, &r) &&
+          handoff2_parse("Go", "", 0, "", 70000, 5, &r), "Handoff2: bad flags, ref, half a point, 7 lines, a bidi control, a far point refused");
+
+    /* the policy */
+    hands_init(&host);
+    hands_on_done(on_done);
+    hands_serve(1, NULL, 0);
+    hands_hello(":5.1", "Claude Code", "/usr/bin/lordos-mcp");
+    hands_answer(":5.1", 1);
+    hands_hello(":5.2", "Lumo", "");
+    hands_answer(":5.2", 1);
+    HandsReq md = { .call = HANDS_C_MODE, .mode = HANDS_MODE_MACHINE };
+    int why = 0;
+    call(":5.1", &md, &why);
+    call(":5.2", &md, &why);
+    clock_ms += 10000;
+    turn_gone = turn_err = 0;
+    node_why = place_why = keys_why = 0;
+    same = 1;
+    done_n = 0;
+    CHECK(hands_grant_accept() == -1, "grant: no turn, nothing to lend");
+    CHECK(turn2(":5.1", "Settings is open on Network\nLet me prepare it", "settings", 0, "", -1, -1) == HANDS_E_PENDING, "grant: a turn without lend");
+    CHECK(hands_grant_accept() == -1 && hands_turn_on(), "grant: a turn that didn't ask can't lend");
+    hands_resume();
+    clock_ms += 5000;
+    done_n = 0;
+    pics = 0;
+    CHECK(turn2(":5.1", "Press Let Claude prepare this window", "settings", HANDS_TURN_F_LEND | HANDS_TURN_F_PICTURE, "ref_3", -1, -1) == HANDS_E_PENDING,
+          "grant: a turn asking to lend, with a marker and a picture");
+    char *st = hands_status_json();
+    CHECK(st && strstr(st, "\"lend\":true") && strstr(st, "\"mark\":{\"x\":100,\"y\":100,\"w\":40,\"h\":20}") && strstr(st, "\"picture\":") &&
+          !strstr(st, "\"picture\":0") && strstr(st, "\"grant\":null"), "grant: the card is told the lend, the marker, the picture (%s)", st ? st : "");
+    free(st);
+    int pw = 0, ph = 0;
+    unsigned seq = 0;
+    const uint8_t *pp = hands_turn_picture(&pw, &ph, &seq);
+    /* the marker (100..140 × 100..120 on the desktop) on the window's picture (10,10 300×200 → 100×50): ring around (40, 17.5) */
+    int ringed = 0;
+    for (int y = 0; pp && y < ph; y++) for (int x = 0; x < pw; x++) if (pp[(y * pw + x) * 3] == 0xff) ringed++;
+    CHECK(pics == 1 && pp && pw == 100 && ph == 50 && ringed > 20, "grant: lord-server's own picture of the window, the marker drawn on it (%d)", ringed);
+    grant_lendable = 0;
+    CHECK(hands_grant_accept() == -2 && hands_turn_on() && !hands_grant_on(), "grant: a window that can't be lent stays closed");
+    grant_lendable = 1;
+    CHECK(hands_grant_accept() == 0 && !hands_turn_on() && hands_grant_on() && done_n == 1 && strstr(done_out, "\"result\":\"granted\"") &&
+          strstr(done_out, "\"window\":\"settings\"") && strstr(done_out, "\"minutes\":15"), "grant: the person's tap lends it (%s)", done_out);
+    CHECK(!hands_turn_picture(NULL, NULL, NULL), "grant: the picture gone with the turn");
+    st = hands_status_json();
+    CHECK(st && strstr(st, "\"grant\":{\"id\":") && strstr(st, "\"window\":\"settings\""), "grant: the banner is told (%s)", st ? st : "");
+    free(st);
+    /* its agent's calls: the lent window's roots marked, its id in the shell's arguments; another agent's: nothing */
+    HandsReq rd = { .call = HANDS_C_READ };
+    snprintf(rd.window, sizeof rd.window, "settings");
+    grant_seen_arg = 0;
+    CHECK(call(":5.1", &rd, &why) == HANDS_OK && marks_n == 2 && marks_first == 9 && grant_seen_arg > 0, "grant: its agent reads the lent window");
+    grant_seen_arg = 0;
+    CHECK(call(":5.2", &rd, &why) == HANDS_OK && marks_n == 0 && grant_seen_arg == 0, "grant: another agent gets nothing of it");
+    /* a final control: never clicked, never set, never under the keys; hovered and scrolled over, yes */
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_LENT;
+    HandsReq cl = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT };
+    snprintf(cl.ref, sizeof cl.ref, "ref_3");
+    int b0 = buttons;
+    CHECK(call(":5.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && buttons == b0, "final: a click on Restore refused");
+    cl.action = HANDS_P_DOUBLE;
+    CHECK(call(":5.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a double click too");
+    cl.action = HANDS_P_RIGHT;
+    CHECK(call(":5.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a right click too");
+    HandsReq bare = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 120, .y = 110 };
+    CHECK(call(":5.1", &bare, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "final: a bare point over it too");
+    cl.action = HANDS_P_HOVER;
+    CHECK(call(":5.1", &cl, &why) == HANDS_OK, "final: hovering it is fine (a menu item shown to the person)");
+    HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "x", .text_len = 1 };
+    snprintf(sv.ref, sizeof sv.ref, "ref_3");
+    int sv0 = setvalues;
+    CHECK(call(":5.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && setvalues == sv0, "final: set_value on it refused");
+    HandsReq sc = { .call = HANDS_C_SCROLL, .dir = HANDS_DIR_DOWN, .amount = 2 };
+    snprintf(sc.ref, sizeof sc.ref, "ref_3");
+    CHECK(call(":5.1", &sc, &why) == HANDS_OK, "final: scrolling over it is fine");
+    flags_of[55] = HANDS_NF_FINAL;
+    HandsReq ky = { .call = HANDS_C_KEY, .text = "space", .text_len = 5 };
+    int k0 = keys;
+    CHECK(call(":5.1", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && keys == k0, "final: a key while it has the focus refused");
+    /* a field of the lent window: typing yes, Enter and shortcuts no */
+    flags_of[7] = HANDS_NF_LENT;
+    flags_of[55] = HANDS_NF_LENT;
+    CHECK(call(":5.1", &cl, &why) == HANDS_OK, "lent: a field clicked");
+    HandsReq tp = { .call = HANDS_C_TYPE, .text = "Home Wi-Fi", .text_len = 10 };
+    int t0 = typed;
+    CHECK(call(":5.1", &tp, &why) == HANDS_OK && typed > t0, "lent: typed into");
+    HandsReq tn = { .call = HANDS_C_TYPE, .text = "x\ny", .text_len = 3 };
+    CHECK(call(":5.1", &tn, &why) == HANDS_E_REFUSED && why == HANDS_WHY_GRANT_KEY, "lent: a line break (Enter) refused");
+    HandsReq ke = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+    k0 = keys;
+    CHECK(call(":5.1", &ke, &why) == HANDS_E_REFUSED && why == HANDS_WHY_GRANT_KEY && keys == k0, "lent: Enter refused");
+    HandsReq ks = { .call = HANDS_C_KEY, .text = "ctrl+s", .text_len = 6 };
+    CHECK(call(":5.1", &ks, &why) == HANDS_E_REFUSED && why == HANDS_WHY_GRANT_KEY, "lent: Ctrl+S refused");
+    HandsReq kt = { .call = HANDS_C_KEY, .text = "Tab", .text_len = 3 };
+    CHECK(call(":5.1", &kt, &why) == HANDS_OK, "lent: Tab fine");
+    /* a lent window's own dialog with the keyboard: only Escape and Tab */
+    dialog_open = 2;
+    flags_of[77] = HANDS_NF_LENT;
+    HandsReq ksp = { .call = HANDS_C_KEY, .text = "space", .text_len = 5 };
+    CHECK(call(":5.1", &ksp, &why) == HANDS_E_REFUSED && why == HANDS_WHY_GRANT_KEY, "lent: Space to a dialog of it refused");
+    HandsReq kes = { .call = HANDS_C_KEY, .text = "Escape", .text_len = 6 };
+    CHECK(call(":5.1", &kes, &why) == HANDS_OK, "lent: Escape to a dialog of it fine");
+    dialog_open = 0;
+    flags_of[77] = 0;
+    /* outside the lent window nothing changes: Enter in another app is fine */
+    flags_of[7] = flags_of[55] = 0;
+    CHECK(call(":5.1", &ke, &why) == HANDS_OK, "outside it: Enter as always");
+    /* the person's +15 min, Take back */
+    clock_ms += 600000.0;
+    CHECK(hands_grant_renew() == 0, "grant: renewed");
+    clock_ms += 600000.0;
+    CHECK(call(":5.1", &rd, &why) == HANDS_OK && hands_grant_on(), "grant: renewed, still lent 20 min in");
+    hands_grant_revoke();
+    CHECK(!hands_grant_on() && call(":5.1", &rd, &why) == HANDS_OK && marks_n == 0 && hands_grant_renew() == -1, "grant: taken back, nothing marked");
+    /* a new one, then the time runs out */
+    clock_ms += 2000;
+    done_n = 0;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: again");
+    run_ms(HANDS_GRANT_S * 1000 + 600);
+    CHECK(!hands_grant_on(), "grant: ends at its time");
+    /* the window showing another person-only page */
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: once more");
+    snprintf(grant_key, sizeof grant_key, "settings:users");
+    run_ms(1200);
+    CHECK(!hands_grant_on(), "grant: another page: ended");
+    snprintf(grant_key, sizeof grant_key, "settings:network");
+    /* the window closing */
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: and again");
+    grant_gone = 1;
+    CHECK(call(":5.1", &rd, &why) == HANDS_OK && !hands_grant_on() && marks_n == 0, "grant: the window closed: ended");
+    grant_gone = 0;
+    /* Stop, and the agent leaving */
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: before Stop");
+    hands_stop("stop");
+    CHECK(!hands_grant_on(), "grant: Stop ends it");
+    hands_gone(":5.1");
+    hands_gone(":5.2");
+    hands_hello(":5.3", "Claude Code", "");
+    hands_answer(":5.3", 1);
+    clock_ms += 10000;
+    CHECK(turn2(":5.3", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: a new agent");
+    hands_gone(":5.3");
+    CHECK(!hands_grant_on(), "grant: its agent gone, ended");
+    hands_on_done(NULL);
+    memset(flags_of, 0, sizeof flags_of);
+    same = 0;
+    /* lordos-mcp's words */
+    char t[700];
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"granted\",\"grant\":4,\"minutes\":15,\"window\":\"settings\"}", t, sizeof t), "granted: the person lent you window settings (grant 4)"),
+          "mcp: granted (%s)", t);
+    CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "final-action", t, sizeof t), "point_ref"), "mcp: final-action says what to do");
+    CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "grant-key", t, sizeof t), "Enter"), "mcp: grant-key");
+    CHECK(strstr(mcp_tools_json(), "\"point_ref\"") && strstr(mcp_tools_json(), "\"grant\"") && strstr(mcp_tools_json(), "\"picture\"") &&
+          strstr(mcp_tools_json(), "Never ask the person"), "mcp: handoff's new arguments, and never a password");
+}
+
 int main(void) {
     pure();
     motion();
@@ -1389,6 +1678,7 @@ int main(void) {
     human_mode();
     waits();
     turns();
+    grants();
     fuzz();
     on_bus();
     pidfds();

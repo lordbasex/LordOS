@@ -57,5 +57,14 @@
   "settings.motionHuman": "Kama binadamu",
   "settings.motionMachine": "Kama mashine",
   "settings.motionHumanHint": "Kiashiria cha zambarau cha wakala huteleza hadi kila lengo, husimama juu yake kwa muda mfupi, kisha hubofya, na huandika kwa kasi ya binadamu ili uweze kufuatilia anachofanya. Ukiwasha Punguza mwendo, miteremko ni mifupi.",
-  "settings.motionMachineHint": "Kila kitendo hutokea mara moja; kiashiria cha wakala humulika tu pale kinapotua."
+  "settings.motionMachineHint": "Kila kitendo hutokea mara moja; kiashiria cha wakala humulika tu pale kinapotua.",
+  "turn.grant": "Ruhusu {client} iandae dirisha hili",
+  "turn.grantNote": "{client} inaomba kujaza “{title}” kwa niaba yako. Haioni manenosiri kamwe na haibonyezi kitufe cha mwisho: hilo ni lako.",
+  "turn.grantFail": "Dirisha hili haliwezi kukabidhiwa wakala.",
+  "turn.marked": "Bonyeza kitufe kilichowekwa alama.",
+  "turn.picture": "Kitufe kilichowekwa alama kiko wapi",
+  "grant.preparing": "{client} inaandaa “{title}”",
+  "grant.left": "zimebaki dak {minutes}",
+  "grant.renew": "+dak 15",
+  "grant.revoke": "Rudisha"
 }

@@ -152,7 +152,7 @@ function UnlockRow({ a, small }) {
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: tint.warn, textAlign: 'start' }}>{tr('cloud.state.locked')}</Text>
-        <Button small primary label={tr('cloud.unlock')} onClick={unlockKeyring} />
+        <Button small primary final={false} label={tr('cloud.unlock')} onClick={unlockKeyring} />
       </View>
       {small ? null : <Dim t={t} style={{ fontSize: typeScale.caption }}>{tr('cloud.unlockWhy')}</Dim>}
     </View>
@@ -218,7 +218,7 @@ function TurnOffSheet({ st, sheet }) {
         <Dim t={t}>{tr('cloud.off.busyHint')}</Dim>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: spacing.s, marginTop: spacing.m }}>
           <Button label={tr('cloud.cancel')} onClick={close} />
-          <Button label={tr('cloud.off.now')} onClick={() => go('force')} />
+          <Button final label={tr('cloud.off.now')} onClick={() => go('force')} />
           <Button primary label={tr('cloud.off.wait')} onClick={() => go('wait')} />
         </View>
       </View>
@@ -304,7 +304,7 @@ function HereCard({ a }) {
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.onThisComputer')}</Text>
           <Dim t={t}>{hereText(h, tr)}</Dim>
         </View>
-        <Button small label={tr('cloud.freeUp')} disabled={h.free <= 0 || !a.mount} onClick={free} />
+        <Button small final label={tr('cloud.freeUp')} disabled={h.free <= 0 || !a.mount} onClick={free} />
       </View>
       <Dim t={t} style={{ fontSize: typeScale.caption }}>{msg || tr('cloud.freeUpHint')}</Dim>
     </View>
@@ -333,7 +333,7 @@ function Overview({ st }) {
           <CloudGlyph kind="cloud" size={40} color={t.accent} />
           <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'center' }}>{tr('cloud.empty.title')}</Text>
           <Dim t={t} style={{ textAlign: 'center' }}>{tr('cloud.empty.body')}</Dim>
-          <Button primary label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />
+          <Button primary final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />
         </View>
       ) : null}
       {svc.running === false && M.liveAccounts(accs).length ? (
@@ -358,7 +358,7 @@ function Overview({ st }) {
             <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.onThisComputer')}</Text>
             <Dim t={t}>{hereText(here, tr)}</Dim>
           </View>
-          <Button small label={tr('cloud.freeUp')} disabled={!accs.length || here.free <= 0} onClick={freeAll} />
+          <Button small final label={tr('cloud.freeUp')} disabled={!accs.length || here.free <= 0} onClick={freeAll} />
         </BoxRow>
         {/* #184: what each account takes, adding up to the line above */}
         {here.rows.length > 1 ? here.rows.map((r) => (
@@ -373,7 +373,7 @@ function Overview({ st }) {
         </BoxRow>
         <BoxRow t={t}>
           <Text style={{ flex: 1, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.freeBelow')}</Text>
-          <PopUp width={130} value={o.autoFree === false ? 0 : (o.freeBelowGb || 10)} onChange={(v) => cloud.setOptions(v ? { autoFree: true, freeBelowGb: v } : { autoFree: false })}
+          <PopUp width={130} final value={o.autoFree === false ? 0 : (o.freeBelowGb || 10)} onChange={(v) => cloud.setOptions(v ? { autoFree: true, freeBelowGb: v } : { autoFree: false })}
             options={[...FREE_BELOW.map((g) => [g, tr('cloud.gbFree', { count: g })]), ['-', ''], [0, tr('cloud.never')]]} />
         </BoxRow>
         <BoxRow t={t} last>
@@ -382,16 +382,16 @@ function Overview({ st }) {
             <Dim t={t}>{svcLine}</Dim>
           </View>
           <Button small label={tr('cloud.service.log')} onClick={() => cloud.showLog()} />
-          <Button small label={tr('cloud.service.restart')} onClick={() => cloud.restart()} />
+          <Button small final label={tr('cloud.service.restart')} onClick={() => cloud.restart()} />
         </BoxRow>
       </View>
       {msg ? <Note tone={msg.ok ? 'ok' : 'error'}>{msg.text}</Note> : null}
       <Section title={tr('cloud.bandwidth')} footer={tr('cloud.bandwidthHint')}>
         <SettingRow label={tr('cloud.uploadLimit')}>
-          <PopUp width={130} value={Math.round((o.bwUp || 0) / MIB)} onChange={(v) => cloud.setOptions({ bwUp: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />
+          <PopUp width={130} final value={Math.round((o.bwUp || 0) / MIB)} onChange={(v) => cloud.setOptions({ bwUp: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />
         </SettingRow>
         <SettingRow label={tr('cloud.downloadLimit')}>
-          <PopUp width={130} value={Math.round((o.bwDown || 0) / MIB)} onChange={(v) => cloud.setOptions({ bwDown: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />
+          <PopUp width={130} final value={Math.round((o.bwDown || 0) / MIB)} onChange={(v) => cloud.setOptions({ bwDown: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />
         </SettingRow>
         <SettingRow label={tr('cloud.pauseOnBattery')}><Toggle small pending on={o.pauseOnBattery !== false} onChange={(v) => cloud.setOptions({ pauseOnBattery: v })} /></SettingRow>
         <SettingRow label={tr('cloud.pauseOnMetered')}><Toggle small pending on={o.pauseOnMetered !== false} onChange={(v) => cloud.setOptions({ pauseOnMetered: v })} /></SettingRow>
@@ -479,7 +479,7 @@ function KeptList({ a, onAdd }) {
           <CloudGlyph kind="kept" size={16} />
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.body, color: t.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{M.relPath(r.path, a) || a.name}</Text>
           {r.bytes != null ? <Dim t={t}>{formatBytes(r.bytes)}</Dim> : null}
-          <Button small plain label={tr('cloud.stopKeeping')} onClick={() => cloud.unkeep([r.path])} />
+          <Button small plain final label={tr('cloud.stopKeeping')} onClick={() => cloud.unkeep([r.path])} />
         </BoxRow>
       ))}
       {all ? (
@@ -517,7 +517,7 @@ function LinksList({ a }) {
               <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr(e.key, e.vars)}</Text>
             </View>
             <Text onClick={() => { clipboard.set(l.url); toast.set(tr('cloud.linkCopied')); }} style={{ fontSize: typeScale.body, color: t.accent }}>{tr('cloud.copy')}</Text>
-            <Text onClick={() => cloud.unlink(l.path).then((r) => { if (r && r.error) toast.set(errorMessage(r)); })} style={{ fontSize: typeScale.body, color: tint.error }}>{tr('cloud.stopSharing')}</Text>
+            <Text handsFinal onClick={() => cloud.unlink(l.path).then((r) => { if (r && r.error) toast.set(errorMessage(r)); })} style={{ fontSize: typeScale.body, color: tint.error }}>{tr('cloud.stopSharing')}</Text>
           </BoxRow>
         );
       })}
@@ -579,11 +579,12 @@ function NameField({ a, accounts }) {
 // How an account is used, said at the start and changeable on its page: only in the cloud (everything listed, a file
 // comes down when it is opened and what is copied in goes up; nothing kept here), or in sync with this computer (a whole
 // copy here and in the cloud: what is deleted on one side goes on the other, the provider's trash keeps it).
-function UseChoice({ value, onChange }) {
+// final: the choice applies at once (an account's page), not a field of a sheet with its own Done
+function UseChoice({ value, onChange, final }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const opt = (id, title, hint) => (
-    <View key={id} onClick={() => onChange(id)} style={{ flex: 1, minWidth: 0, padding: 12, gap: 4, borderRadius: 10,
+    <View key={id} onClick={() => onChange(id)} handsFinal={final || undefined} style={{ flex: 1, minWidth: 0, padding: 12, gap: 4, borderRadius: 10,
       border: `${value === id ? 2 : 1}px solid ${value === id ? t.accent : t.separator}`, backgroundColor: value === id ? (t.mode === 'dark' ? 'rgba(10,132,255,0.12)' : 'rgba(10,132,255,0.07)') : 'transparent' }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 16, height: 16, borderRadius: 8, border: `2px solid ${value === id ? t.accent : t.textDim}`, alignItems: 'center', justifyContent: 'center' }}>
@@ -666,18 +667,18 @@ function Options({ a, accounts }) {
       {row(tr('cloud.opt.folder'), `~/Cloud/${a.name}`, <NameField a={a} accounts={accounts} />)}
       <View style={{ paddingHorizontal: 14, paddingVertical: 11, gap: 8, borderBottomWidth: 1, borderBottomColor: t.separator }}>
         <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.use.title')}</Text>
-        <UseChoice value={onDemand ? 'cloud' : 'sync'} onChange={(v) => (v === 'cloud' ? cloud.unkeep([a.mount]) : cloud.keep([a.mount]))} />
+        <UseChoice final value={onDemand ? 'cloud' : 'sync'} onChange={(v) => (v === 'cloud' ? cloud.unkeep([a.mount]) : cloud.keep([a.mount]))} />
       </View>
       {/* this account's own pause; paused by Pause All (or the battery, a metered network) is said apart, with the way out,
           so the switch doesn't look on while the account itself isn't paused */}
       {row(tr('cloud.opt.pause'), a.state === 'paused' && !a.paused ? tr('cloud.opt.pausedOther') : tr('cloud.opt.pauseHint'),
         <Toggle small pending on={!!a.paused} onChange={(v) => (v ? cloud.pause(a.id) : cloud.resume(a.id))} />, !own)}
       {a.state === 'paused' && !a.paused && pauseAll
-        ? row(tr('cloud.opt.pausedAll'), '', <Button small label={tr('cloud.resumeAll')} onClick={() => cloud.resume(null)} />) : null}
+        ? row(tr('cloud.opt.pausedAll'), '', <Button small final label={tr('cloud.resumeAll')} onClick={() => cloud.resume(null)} />) : null}
       {/* an account's own options only where lord-server has them (not in 0.8.8.5: docs/CLOUD.md 17.1) */}
       {own ? row(tr('cloud.opt.unmetered'), '', <Toggle small pending on={!!ao.unmeteredOnly} onChange={(v) => cloud.setAccountOptions(a.id, { unmeteredOnly: v })} />) : null}
       {own ? row(tr('cloud.opt.uploadLimit'), tr('cloud.opt.thisAccount'),
-        <PopUp width={110} value={Math.round((ao.bwUp || 0) / MIB)} onChange={(v) => cloud.setAccountOptions(a.id, { bwUp: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />, true) : null}
+        <PopUp width={110} final value={Math.round((ao.bwUp || 0) / MIB)} onChange={(v) => cloud.setAccountOptions(a.id, { bwUp: v * MIB })} options={LIMITS.map((v) => [v, limitLabel(v, tr)])} />, true) : null}
     </View>
   );
 }
@@ -817,11 +818,12 @@ function CheckAccount({ a, st, p, verified }) {
       {why ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.callout, color: tint.warn, textAlign: 'start' }}>{tr(why[0])}</Text>
-          {why[1] ? <Button small label={tr(why[1])} onClick={why[2]} /> : null}
+          {why[1] ? <Button small final label={tr(why[1])} onClick={why[2]} /> : null}
         </View>
       ) : null}
       <Actions start>
-        <Button small primary={!verified} disabled={c.running || notReady} label={tr(c.running ? 'cloud.check.running' : c.steps ? 'cloud.check.again' : 'cloud.check.run')} onClick={start} />
+        {/* writes and removes a test file in the account */}
+        <Button small primary={!verified} final disabled={c.running || notReady} label={tr(c.running ? 'cloud.check.running' : c.steps ? 'cloud.check.again' : 'cloud.check.run')} onClick={start} />
         {c.steps && !c.running ? <Button small label={tr('cloud.check.close')} onClick={close} /> : null}
       </Actions>
       {c.steps ? (
@@ -884,7 +886,7 @@ function Advanced({ a, st, p, verified, wide }) {
           {a.ownClient ? <Dim t={t}>{tr('cloud.ownApp.inUse')}</Dim> : null}
           <OwnAppChoice p={p || { kind: a.kind }} value={own} onChange={setOwn} row={wide} />
           <Actions>
-            <Button small label={tr('cloud.signInAgain')} disabled={own.own && !own.id} onClick={() => beginAgain(a, p, ownOpts(own))} />
+            <Button small final label={tr('cloud.signInAgain')} disabled={own.own && !own.id} onClick={() => beginAgain(a, p, ownOpts(own))} />
           </Actions>
         </View>
       ) : null}
@@ -1086,7 +1088,7 @@ function AccountPage({ a, st }) {
       </View>
       <Details a={a} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button label={tr('cloud.signInAgain')} style={{ flex: 1 }} onClick={() => signInAgain(a)} />
+        <Button final label={tr('cloud.signInAgain')} style={{ flex: 1 }} onClick={() => signInAgain(a)} />
         <View onClick={() => setView({ sheet: { kind: 'remove', id: a.id } })} style={{ flex: 1, height: 28, borderRadius: t.controlRadius, alignItems: 'center', justifyContent: 'center', backgroundColor: t.mode === 'dark' ? '#7a2230' : '#d6453d' }}>
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: '#fff' }}>{tr('cloud.remove')}</Text>
         </View>
@@ -1204,7 +1206,7 @@ function AddSheet({ st }) {
         <View style={{ height: 220, alignItems: 'center', justifyContent: 'center', gap: 12, paddingHorizontal: 40 }}>
           {loading ? <Spinner /> : null}
           <Text style={{ fontSize: typeScale.body, color: loadErr ? tint.error : t.textDim, textAlign: 'center' }}>{loading ? tr('cloud.add.loading') : `${tr('cloud.add.loadFailed')} ${errorText(loadErr)}`}</Text>
-          {loadErr ? <Button primary label={tr('cloud.signin.tryAgain')} onClick={load} /> : null}
+          {loadErr ? <Button primary final={false} label={tr('cloud.signin.tryAgain')} onClick={load} /> : null}
         </View>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 22, paddingBottom: 18 }}>
           <Button label={tr('cloud.cancel')} onClick={close} />
@@ -1263,7 +1265,8 @@ function AddSheet({ st }) {
         <View style={{ width: 180 }}><TextInput value={name} onChange={(v) => { setName(v.slice(0, M.NAME_MAX)); setNamed(true); setErr(''); }} onSubmit={go} /></View>
         <Text style={{ flex: 1, fontSize: typeScale.caption, color: tint.error, textAlign: 'start' }}>{err}</Text>
         <Button label={tr('cloud.cancel')} onClick={close} />
-        <Button primary label={tr('cloud.continue')} disabled={!p} onClick={go} />
+        {/* a browser sign-in starts here; a server's or a bucket's form opens next, with its own Connect */}
+        <Button primary final={!!p && p.group === 'oauth'} label={tr('cloud.continue')} disabled={!p} onClick={go} />
       </View>
     </Sheet>
   );
@@ -1281,7 +1284,7 @@ function FieldControl({ f, value, onChange, onSubmit, kept }) {
   const how = M.fieldInput(f);
   if (how.input === 'bool') {
     const on = String(value || f.default || 'false') === 'true';
-    return <Toggle small on={on} onChange={(v) => onChange(v ? 'true' : 'false')} />;
+    return <Toggle small final={false} on={on} onChange={(v) => onChange(v ? 'true' : 'false')} />;
   }
   if (how.input === 'choice') {
     const opts = [...new Set([...how.options, ...(value ? [value] : [])])].map((x) => [x, x]);
@@ -1533,7 +1536,7 @@ function QuestionSheet({ sheet }) {
     );
   }
   const input = !q ? null : how.input === 'bool'
-    ? <Toggle on={value === 'true'} onChange={(v) => setValue(v ? 'true' : 'false')} />
+    ? <Toggle final={false} on={value === 'true'} onChange={(v) => setValue(v ? 'true' : 'false')} />
     : how.input === 'choice'
       ? <View style={{ gap: 4 }}>{how.options.map(([v, label]) => (
         <View key={v} onClick={() => setValue(v)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26, paddingHorizontal: 8, borderRadius: 6, backgroundColor: value === v ? t.accent : 'transparent' }}>
@@ -1629,11 +1632,11 @@ function SignInCard({ st, info }) {
           <Text style={{ flex: 1, fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.ready', { name: si.name })}</Text>
         </View>
         {a && a.about ? <Dim t={t} style={{ fontSize: typeScale.body }}>{`${fmtSpace(a.about, tr)}.`}</Dim> : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Toggle small on={showInFiles} onChange={setShowInFiles} /><Text style={{ fontSize: typeScale.body, color: t.text }}>{tr('cloud.showInFiles')}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Toggle small final={false} on={showInFiles} onChange={setShowInFiles} /><Text style={{ fontSize: typeScale.body, color: t.text }}>{tr('cloud.showInFiles')}</Text></View>
         <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('cloud.use.title')}</Text>
         <UseChoice value={keepAll ? 'sync' : 'cloud'} onChange={(v) => setKeepAll(v === 'sync')} />
         <Actions>
-          <Button label={tr('cloud.done')} onClick={() => { finish(); setView({ signin: null, page: a ? a.id : null }); }} />
+          <Button final label={tr('cloud.done')} onClick={() => { finish(); setView({ signin: null, page: a ? a.id : null }); }} />
           <Button primary label={tr('cloud.openInFiles')} onClick={() => { finish(); setView({ signin: null, page: a ? a.id : null }); if (a) wm.open('files', { new: true, args: { path: a.mount, nonce: Date.now() } }); }} />
         </Actions>
       </>, '#30d158');
@@ -1661,7 +1664,7 @@ function SignInCard({ st, info }) {
         <Button label={tr(failed ? 'cloud.close' : 'cloud.cancel')} onClick={cancel} />
         {failed
           ? <Button primary label={tr('cloud.signin.tryAgain')} onClick={() => startSignIn(info.kind || p.kind, info.name, info.own || {}, p)} />
-          : <Button primary label={tr('cloud.signin.again')} disabled={!si || info.starting} onClick={() => si && cloud.openSignInPage(si.id)} />}
+          : <Button primary final={false} label={tr('cloud.signin.again')} disabled={!si || info.starting} onClick={() => si && cloud.openSignInPage(si.id)} />}
       </Actions>
       <Dim t={t} style={{ fontSize: typeScale.caption, lineHeight: 1.5 }}>{tr('cloud.signin.rclone')}</Dim>
       <Dim t={t} style={{ fontSize: typeScale.caption, lineHeight: 1.5 }}>{tr('cloud.signin.local')}</Dim>
@@ -1700,7 +1703,7 @@ export function CloudHeaderAction() {
   const { t: tr } = useLocale();
   const v = useStore(cloudView);
   if (v.page || !cloud.available()) return null;
-  return <Button primary small label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />;
+  return <Button primary small final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />;
 }
 
 export function CloudSettings({ page }) {
@@ -1735,7 +1738,7 @@ export function CloudSheets({ handsDeny = false }) {
   if (!sh || !st) return null;
   const a = sh.id ? (st.accounts || []).find((x) => x.id === sh.id) : null;
   return (
-    <View handsDeny={handsDeny || undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
+    <View handsDeny={handsDeny || undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
       {sh.kind === 'add' ? <AddSheet st={st} /> : null}
       {sh.kind === 'cred' ? <CredSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'remove' ? <RemoveSheet st={st} sheet={sh} /> : null}

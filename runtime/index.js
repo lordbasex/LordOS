@@ -119,8 +119,14 @@ function applyProps(inst, prev, next) {
   if (next.wave && JSON.stringify(prev.wave) !== JSON.stringify(next.wave)) lord.setProp(inst.id, 'wave', next.wave);
   // protected: the node (and what's inside) comes out black in screenshots, recordings and remote desktop
   if (!!prev.protected !== !!next.protected) lord.setProp(inst.id, 'protected', !!next.protected);
-  // handsDeny: an AI agent never reads, clicks or sees it (Settings → AI → Hands, the theme-trust sheet; docs/HANDS.md)
-  if (!!prev.handsDeny !== !!next.handsDeny) lord.setProp(inst.id, 'handsDeny', !!next.handsDeny);
+  // handsDeny: an AI agent never reads, clicks or sees it (Settings → AI → Hands, the theme-trust sheet; docs/HANDS.md);
+  // 'person': a person-only surface the person may lend to an agent for one window (docs/HANDS.md "Preparing a window")
+  const hd = (v) => (v === 'person' ? 'person' : !!v);
+  if (hd(prev.handsDeny) !== hd(next.handsDeny)) lord.setProp(inst.id, 'handsDeny', hd(next.handsDeny));
+  // handsFinal: the control does the final step (Restore, Delete, Connect…): never an agent's, even in a lent window;
+  // 'auto' only inside a person-only surface
+  const hf = (v) => (v === 'auto' ? 'auto' : !!v);
+  if (hf(prev.handsFinal) !== hf(next.handsFinal)) lord.setProp(inst.id, 'handsFinal', hf(next.handsFinal));
   // <Image pixels={{ width, height, data }} />: RGBA canvas (a new object for each frame)
   if (prev.pixels !== next.pixels && next.pixels) lord.setProp(inst.id, 'pixels', next.pixels);
 }

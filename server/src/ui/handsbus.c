@@ -34,6 +34,8 @@ static const char introspect[] =
     "<method name='SetMode'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='Handoff'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
     "<arg type='s' direction='out'/></method>"
+    "<method name='Handoff2'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
+    "<arg type='u' direction='in'/><arg type='s' direction='in'/><arg type='i' direction='in'/><arg type='i' direction='in'/><arg type='s' direction='out'/></method>"
     "</interface></node>";
 
 /* ---- the arguments ---- */
@@ -45,6 +47,7 @@ static const struct { const char *member, *sig; int call; } METHODS[] = {
     { "SetValue", "ss", HANDS_C_SETVALUE }, { "Screenshot", "siiiiu", HANDS_C_SHOT }, { "OpenApp", "s", HANDS_C_OPENAPP },
     { "OpenPath", "s", HANDS_C_OPENPATH }, { "CloseWindow", "s", HANDS_C_CLOSE }, { "AppLog", "ssu", HANDS_C_APPLOG },
     { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF },
+    { "Handoff2", "sssuusii", HANDS_C_HANDOFF2 },
 };
 
 #define COORD_MAX 65536
@@ -203,6 +206,31 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         r->amount = (int)u;
         return 0;
     }
+    case HANDS_C_HANDOFF2: {
+        /* Handoff and: the message as up to HANDS_TURN_STEPS lines (steps), flags (lend the window, a picture of it), the
+         * marker: a ref, or a point (x, y; -1 -1 none) */
+        s1 = dr_str(&d, &len);
+        s2 = dr_str(&d, NULL);
+        const char *s3 = dr_str(&d, NULL);
+        u = dr_u32(&d);
+        uint32_t fl = dr_u32(&d);
+        const char *s4 = dr_str(&d, NULL);
+        x = dr_i32(&d); y = dr_i32(&d);
+        if (d.err || !len || !hands_text_ok(s1, len, HANDS_TURN_TEXT_MAX, 1) || !win_ok(s2) || (r->hint = hands_hint_of(s3)) < 0 ||
+            u > HANDS_TURN_MAX_S || (fl & ~HANDS_TURN_F_ALL) || !hands_ref_ok(s4) || !coord_ok(x) || !coord_ok(y) || ((x < 0) != (y < 0)))
+            return -1;
+        char clean[HANDS_TURN_TEXT_MAX + 1];
+        if (hands_clean_steps(s1, clean, sizeof clean)) return -1;         /* only spaces, or too many lines */
+        r->text = (char *)s1;
+        r->text_len = len;
+        snprintf(r->window, sizeof r->window, "%s", s2);
+        snprintf(r->ref, sizeof r->ref, "%s", s4);
+        r->amount = (int)u;
+        r->flags = fl;
+        r->x = x;
+        r->y = y;
+        return 0;
+    }
     }
     return -1;
 }
@@ -273,7 +301,7 @@ static void tpend_drop(void) {
 }
 
 static void done(const char *bus, int call, int rc, int why, const char *out) {
-    if (call == HANDS_C_HANDOFF) {
+    if (call == HANDS_C_HANDOFF || call == HANDS_C_HANDOFF2) {
         if (!tpend.on || !tpend.m.sender || strcmp(tpend.m.sender, bus)) return;
         answer(tpend.c, &tpend.m, call, rc, why, out, NULL, 0);
         tpend_drop();
@@ -312,7 +340,7 @@ static void serve(DConn *c, const DMsg *m) {
     int why = 0;
     hands_on_done(done);
     int rc = hands_call(m->sender, &r, &out, &png, &plen, &why);
-    if (rc == HANDS_E_PENDING && r.call == HANDS_C_HANDOFF) {
+    if (rc == HANDS_E_PENDING && (r.call == HANDS_C_HANDOFF || r.call == HANDS_C_HANDOFF2)) {
         /* answered when the person's turn ends or the poll's limit comes (done above) */
         tpend_drop();
         if (dbus_msg_parse(m->raw, m->raw_len, &tpend.m)) {

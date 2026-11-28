@@ -246,9 +246,9 @@ function SelfTests({ disk, m, isAdmin, onDone, onUpdate }) {
       {!allowed ? <Dim>{tr('disks.adminNote')}</Dim> : null}
       {!m.selfTest.supported ? <Dim>{tr('disks.smart.testUnsupported')}</Dim> : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s }}>
-          {running ? <Button small label={tr('disks.smart.testAbort')} disabled={busy || !allowed} onClick={abort} /> : [
-            <Button key="s" small label={p.short != null ? tr('disks.smart.testShortMin', { n: p.short }) : tr('disks.smart.testShort')} disabled={busy || !allowed} onClick={() => start('short')} />,
-            <Button key="l" small label={p.long != null ? tr('disks.smart.testLongMin', { n: p.long }) : tr('disks.smart.testLong')} disabled={busy || !allowed} onClick={() => start('long')} />,
+          {running ? <Button small final label={tr('disks.smart.testAbort')} disabled={busy || !allowed} onClick={abort} /> : [
+            <Button key="s" small final label={p.short != null ? tr('disks.smart.testShortMin', { n: p.short }) : tr('disks.smart.testShort')} disabled={busy || !allowed} onClick={() => start('short')} />,
+            <Button key="l" small final label={p.long != null ? tr('disks.smart.testLongMin', { n: p.long }) : tr('disks.smart.testLong')} disabled={busy || !allowed} onClick={() => start('long')} />,
           ]}
         </View>
       )}

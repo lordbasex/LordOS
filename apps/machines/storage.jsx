@@ -249,14 +249,14 @@ export function Storage() {
                     <Text style={{ flex: 1, fontSize: 13, color: lit ? '#fff' : p.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>
                       {x.partial ? tr('machines.storage.dlPartialRow', { name: imgName(x) }) : imgName(x)}</Text>
                     <Text style={{ fontSize: 13, color: lit ? '#fff' : p.dim, textAlign: 'end' }}>{bytes(x.size)}</Text>
-                    <Round size={26} title={tr('machines.storage.dlRemoveOk')} onClick={(e) => { e?.stopPropagation?.(); if (!removing && !x.running.length) setRm(x); }}>
+                    <Round size={26} final title={tr('machines.storage.dlRemoveOk')} onClick={(e) => { e?.stopPropagation?.(); if (!removing && !x.running.length) setRm(x); }}>
                       <Sym name="trash" size={14} color={lit ? '#ffffff' : p.dim} /></Round>
                   </View>
                 );
               })}
               <Text style={{ fontSize: 11, lineHeight: 1.45, color: p.dim, textAlign: 'start', paddingHorizontal: 4, paddingTop: 6 }}>{tr('machines.storage.dlShared')}</Text>
               {unused.length ? <View style={{ flexDirection: 'row', paddingHorizontal: 4, paddingTop: 8 }}>
-                <Pill icon="trash" label={removing ? tr('machines.storage.dlRemoving') : tr('machines.storage.unused', { size: bytes(unused.reduce((a, x) => a + (x.size || 0), 0)) })}
+                <Pill icon="trash" final label={removing ? tr('machines.storage.dlRemoving') : tr('machines.storage.unused', { size: bytes(unused.reduce((a, x) => a + (x.size || 0), 0)) })}
                   disabled={removing} onClick={() => setRmAll(unused)} /></View> : null}
             </> : null}
           </View>
@@ -297,10 +297,10 @@ export function Storage() {
             {on ? <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{tr('machines.storage.whenOff')}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {m.snapshotCount ? <Pill icon="snapshot" label={tr('machines.storage.snapshots', { n: m.snapshotCount })} onClick={() => openSnapshots(m)} /> : null}
-              {m.snapshotCount > 1 ? <Pill icon="trash" label={tr('machines.storage.old')} disabled={!!busy} onClick={() => askOld(m)} /> : null}
+              {m.snapshotCount > 1 ? <Pill icon="trash" final label={tr('machines.storage.old')} disabled={!!busy} onClick={() => askOld(m)} /> : null}
               <Pill label={busy ? tr('machines.storage.compacting') : tr('machines.storage.reclaim')} disabled={!!busy || !!est?.job || on}
                 onClick={() => { setMsg(null); const j = lord.vm.compact(m.dir, true); if (j) setEst({ job: j }); else setMsg({ ok: false, text: tr('machines.cfg.refused') }); }} />
-              <Pill danger icon="trash" label={tr('machines.storage.trash', { size: bytes(m.frees) })} disabled={on || !!busy} onClick={() => setDel(m)} />
+              <Pill danger final icon="trash" label={tr('machines.storage.trash', { size: bytes(m.frees) })} disabled={on || !!busy} onClick={() => setDel(m)} />
             </View>
           </> : cur && cur.base ? <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -314,7 +314,7 @@ export function Storage() {
             <Text style={{ fontSize: 12, lineHeight: 1.5, color: p.dim, textAlign: 'start' }}>{cur.users || cur.trash ? tr('machines.storage.baseUsed', { names: cur.names.join(', ') || '—', trash: cur.trash }) : tr('machines.storage.baseUnused')}</Text>
             <View style={{ flex: 1 }} />
             {msgLine}
-            {!cur.users && !cur.trash ? <View style={{ flexDirection: 'row' }}><Pill danger icon="trash" label={tr('machines.storage.removeBase', { size: bytes(cur.size) })}
+            {!cur.users && !cur.trash ? <View style={{ flexDirection: 'row' }}><Pill danger final icon="trash" label={tr('machines.storage.removeBase', { size: bytes(cur.size) })}
               onClick={() => { setMsg(lord.vm.removeBase(cur.path) ? null : { ok: false, text: tr('machines.cfg.refused') }); setSel(null); load(); }} /></View> : null}
           </> : img ? <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -335,7 +335,7 @@ export function Storage() {
             {msgLine}
             {img.running.length ? <Text style={{ fontSize: 12, color: p.dim, textAlign: 'start' }}>{tr('machines.storage.dlRunning', { names: img.running.join(', ') })}</Text> : null}
             <View style={{ flexDirection: 'row' }}>
-              <Pill danger icon="trash" label={removing ? tr('machines.storage.dlRemoving') : tr('machines.storage.dlRemove', { size: bytes(img.size) })} disabled={removing || img.running.length > 0} onClick={() => setRm(img)} />
+              <Pill danger final icon="trash" label={removing ? tr('machines.storage.dlRemoving') : tr('machines.storage.dlRemove', { size: bytes(img.size) })} disabled={removing || img.running.length > 0} onClick={() => setRm(img)} />
             </View>
           </> : <>
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>

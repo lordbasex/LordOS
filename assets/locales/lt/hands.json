@@ -59,5 +59,14 @@
   "settings.motionHuman": "Žmogiškas",
   "settings.motionMachine": "Mašininis",
   "settings.motionHumanHint": "Violetinis agento žymeklis nuslysta iki kiekvieno tikslo, akimirką sustoja virš jo ir tik tada spusteli, o rašo žmogaus tempu, kad galėtumėte sekti, ką jis daro. Įjungus „Mažinti judesį“, slinkimai trumpi.",
-  "settings.motionMachineHint": "Kiekvienas veiksmas įvyksta iškart; agento žymeklis tik sužiba ten, kur veiksmas atliekamas."
+  "settings.motionMachineHint": "Kiekvienas veiksmas įvyksta iškart; agento žymeklis tik sužiba ten, kur veiksmas atliekamas.",
+  "turn.grant": "Leisti {client} paruošti šį langą",
+  "turn.grantNote": "{client} prašo užpildyti „{title}“ už jus. Jis niekada nemato slaptažodžių ir niekada nespaudžia paskutinio mygtuko: tai darote jūs.",
+  "turn.grantFail": "Šio lango negalima paskolinti agentui.",
+  "turn.marked": "Paspauskite pažymėtą mygtuką.",
+  "turn.picture": "Kur yra pažymėtas mygtukas",
+  "grant.preparing": "{client} ruošia „{title}“",
+  "grant.left": "liko {minutes} min.",
+  "grant.renew": "+15 min.",
+  "grant.revoke": "Atsiimti"
 }

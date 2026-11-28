@@ -363,6 +363,20 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
 
+## In development after 0.8.9.6.2: Hands' marked button, steps, picture and a window the person lends; the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.7 | The message is up to 6 steps of 160 bytes, each cleaned in C; shown numbered under whose words they are | Test (`build/hands-test`: steps cleaned, 7 lines refused, a long line cut, `Handoff2`'s arguments and fuzz; `tests/hands_turn_scene.mjs`: numbered steps) | Holds in the tests |
+| 6.7 | One card, on the step's display, never over the marker, movable by the person | Test (`tests/hands_turn_scene.mjs` over Flow and Classic: one card on the marked control's display, off the ring, a dragged card kept; `tests/hands_e2e.py` 12: the card off the ring) | Holds in the tests; not on a real display |
+| 6.7 | The marker: a pulsing amber ring above every window that takes no clicks; an open context menu stays open | Test (`tests/hands_turn_scene.mjs`: the ring, `pointerEvents: none`; `tests/hands_e2e.py` 12: the ring's pixels at Files' Move to Trash and the person's click on it moving the folder to the Trash) | Holds in the tests |
+| 6.7 | The picture is lord-server's own capture through the agent's screenshot path with the ring drawn on it; nothing the agent sends is shown as an image | Test (`build/hands-test`: the host's capture called, the ring drawn around the marker); Design (`Handoff2` takes a window id and a ref or point, no image) | Holds in the test |
+| 6.7 | Only the person lends a window: the card is in the system band and `lord.hands.grant`/`renew` are refused to an agent's input | Test (`build/hands-test`: `hands.grant` and `hands.renew` on the refused list, `hands.revoke` not; a turn that didn't ask can't lend; `tests/hands_e2e.py` 11: the person's click through the test hooks answers granted) | Holds in the tests |
+| 6.7 | Only the audited surfaces are lendable (Settings → Network, Cloud, Web apps, Users, Privacy; Backups, Disks); Passwords, the Store and the rest never | Test (`tests/hands_deny_test.mjs`: the lists and each value) | Holds in the test |
+| 6.7 | A lent window is that agent's only, for 15 minutes; it ends on Take back, the window closing or showing another page, Stop, the agent leaving | Test (`build/hands-test`: marks for its agent's calls and none for another's, renew, Take back, the time running out, another page, the window closing, Stop, the agent leaving; `tests/hands_e2e.py` 11: Take back hides the page again) | Holds in the tests |
+| 6.7 | Even lent: no password field or value, no `handsDeny` true inside it, no final control (click, double or right click, a bare point, `set_value`, a key), no Enter or shortcut; hover and scroll over a final control allowed | Test (`build/hands-test`: each refusal, hover and scroll allowed, a lent page unmarked in a screenshot and its destructive confirmation black; `tests/hands_model_test.mjs`: the lent reader, no password value, `{final}`; `tests/hands_e2e.py` 11: a `{final}` control refused on the real Network page) | Holds in the tests |
+| 6.7 | Every action through a lent window is logged with the grant's number | Design (`hands.c` `log_call`, `grant_log`) | By design |
+
 ## In development after 0.8.9.6.2: Hands passes the turn (`handoff`); the paper's edition of 2026-11-28
 
 | § | Claim | How | State |

@@ -57,5 +57,14 @@
   "settings.motionHuman": "Menschlich",
   "settings.motionMachine": "Maschinell",
   "settings.motionHumanHint": "Der violette Zeiger des Agenten gleitet zu jedem Ziel, hält kurz darüber und klickt erst dann, und er tippt im Tempo eines Menschen, damit du verfolgen kannst, was er tut. Mit „Bewegung reduzieren“ sind die Wege kurz.",
-  "settings.motionMachineHint": "Jede Aktion geschieht sofort; der Zeiger des Agenten blitzt nur dort auf, wo sie landet."
+  "settings.motionMachineHint": "Jede Aktion geschieht sofort; der Zeiger des Agenten blitzt nur dort auf, wo sie landet.",
+  "turn.grant": "{client} dieses Fenster vorbereiten lassen",
+  "turn.grantNote": "{client} möchte „{title}“ für dich ausfüllen. Es sieht nie Passwörter und drückt nie die letzte Taste: das machst du.",
+  "turn.grantFail": "Dieses Fenster kann keinem Agenten überlassen werden.",
+  "turn.marked": "Drücke die markierte Taste.",
+  "turn.picture": "Wo die markierte Taste ist",
+  "grant.preparing": "{client} bereitet „{title}“ vor",
+  "grant.left": "noch {minutes} Min.",
+  "grant.renew": "+15 Min.",
+  "grant.revoke": "Zurücknehmen"
 }

@@ -23,10 +23,13 @@ const client = { bus: ':1.5', name: 'Claude Code', exe: '/usr/bin/lordos-mcp', k
 const st = { on: true, qa: false, allow: [], clients: [client], events: 0, motion: 'human', turn: null };
 let resumed = 0, stopped = 0;
 const plays = [];
+let granted = 0, revoked = 0, renewed = 0;
 lord.hands = {
   serve() {}, answer() {}, motion() {}, cursor: () => true, injecting: () => false, status: () => st,
   stop: () => { stopped++; },
   resume: () => { resumed++; st.turn = null; return true; },
+  grant: () => { granted++; return 0; }, revoke: () => { revoked++; }, renew: () => { renewed++; return true; },
+  turnPicture: () => ({ width: 100, height: 50, seq: 1, data: new ArrayBuffer(100 * 50 * 4) }),
 };
 lord.sound = { play: (n) => { plays.push(n); return true; } };
 
@@ -113,4 +116,64 @@ sdk.handsStatus.set({ ...st });
 await flush();
 a = agentLayer();
 check('a turn of no granted client is not shown', !texts(a.nodes).includes('hands.turn.title'));
+// ---- 2026-11-28: one card, on the marked control's display, steps, the marker, lending the window ----
+const D2 = { id: 2, name: 'Right', x: 1920, y: 0, w: 1920, h: 1080, scale: 100, main: false };
+lord.screen.displays = [D, D2]; lord.screen.width = 3840; globalThis.__lordScreen();
+st.turn = { bus: ':1.5', name: 'Claude Code', message: 'Open Backups\nPick yesterday\nPress the marked Restore', window: '', lend: false, lendFront: false,
+  picture: 1, mark: { x: 2900, y: 40, w: 90, h: 28 } };
+sdk.handsStatus.set({ ...st });
+await flush();
+a = agentLayer();
+let tx2 = texts(a.nodes);
+const cards = tx2.filter((x) => x === 'hands.turn.title').length;
+check('one card, not one per display', cards === 1, String(cards));
+const cardRoot = (() => { const r = a.nodes.find((x) => x.n.type === 'raw' && x.n.text === 'hands.turn.title'); let n = r && r.n; while (n && n.parent && !(n.props && n.props.handsDeny && n.style && n.style.position === 'absolute')) n = n.parent; return n; })();
+const cl = cardRoot && cardRoot.style ? cardRoot.style.left : -1, ct = cardRoot && cardRoot.style ? cardRoot.style.top : -1;
+check('the card on the marked control\'s display', cl >= D2.x && cl < D2.x + D2.w, String(cl));
+check('the card never over the marker', !(cl < 2990 + 28 && cl + 520 > 2900 - 28 && ct < 68 + 28 && ct + 200 > 40 - 28), `${cl},${ct}`);
+check('steps numbered, as the agent\'s words', tx2.includes('1. Open Backups') && tx2.includes('2. Pick yesterday') && tx2.includes('3. Press the marked Restore'), JSON.stringify(tx2));
+check('"Press the marked button"', tx2.includes('hands.turn.marked'));
+const all = [];
+const walkAll = (n, d) => { if (!n || d > 400) return; all.push(n); for (let c = n.first; c; c = c.next) walkAll(c, d + 1); };
+for (const r of rt.hostRoots()) walkAll(r.node, 0);
+const ring = all.find((n) => n.style && n.style.pointerEvents === 'none' && n.style.position === 'absolute' && n.props && n.props.handsDeny &&
+  n.style.left <= 2900 && n.style.left + n.style.width >= 2990 && n.style.top <= 40);
+check('the marker: a ring around the control, taking no clicks', !!ring);
+check('the picture: lord-server\'s, as an image', all.some((n) => n.type === 'image' && n.props && n.props.pixels && n.props.pixels.width === 100));
+check('no lend button when not asked', !tx2.includes('hands.turn.grant'));
+// lending
+st.turn = { ...st.turn, message: 'Open Settings, Network\nPress Let Claude prepare this window', lend: true, lendFront: true, mark: null, picture: 0 };
+sdk.handsStatus.set({ ...st });
+await flush();
+a = agentLayer();
+tx2 = texts(a.nodes);
+check('lend: the button, and what it means', tx2.includes('hands.turn.grant') && tx2.includes('hands.turn.grantNote'), JSON.stringify(tx2));
+const gb = button(a.nodes, 'hands.turn.grant');
+if (gb) gb.n.props.onClick({});
+await flush();
+check('lend: the person\'s tap calls lord.hands.grant', granted === 1, String(granted));
+check('lend: every node of the card is handsDeny', a.nodes.every((x) => x.deny));
+// the lent window in the pill
+st.turn = null;
+st.grant = { id: 1, left: 840, bus: ':1.5', name: 'Claude Code', window: 'settings' };
+sdk.handsStatus.set({ ...st });
+await flush();
+a = agentLayer();
+tx2 = texts(a.nodes);
+check('the pill says the lent window and its time', tx2.some((x) => x.startsWith('hands.grant.preparing')) && tx2.some((x) => x.includes('hands.grant.left')), JSON.stringify(tx2));
+const rv = button(a.nodes, 'hands.grant.revoke'), rn = button(a.nodes, 'hands.grant.renew');
+if (rv) rv.n.props.onClick({});
+if (rn) rn.n.props.onClick({});
+check('Take back and +15 min are the person\'s buttons', revoked === 1 && renewed === 1, `${revoked} ${renewed}`);
+// where the card goes: pure
+const { cardPlace, turnSteps } = await import('../../sdk/hands.jsx');
+const at = new Map([[2, { x: 2500, y: 600 }]]);
+const p1 = cardPlace([D, D2], { mark: { x: 2900, y: 40, w: 90, h: 28 }, h: 220, at });
+check('a card the person dragged stays where they put it', p1.x === 2500 && p1.y === 600, JSON.stringify(p1));
+const p2 = cardPlace([D, D2], { mark: null, win: { x: 100, y: 100, w: 400, h: 300 }, h: 220, at: new Map() });
+check('no marker: the window\'s display, top middle', p2.display.id === 1 && p2.y === 6, JSON.stringify(p2));
+const p3 = cardPlace([D, D2], { mark: { x: 900, y: 10, w: 100, h: 30 }, h: 220, at: new Map() });
+check('a marker at the top middle: the card moves off it', p3.y > 100, JSON.stringify(p3));
+check('steps: at most 6, cut, agent\'s own numbers dropped', JSON.stringify(turnSteps('1. a\n2) b\n\nc\nd\ne\nf\ng')) === JSON.stringify(['a', 'b', 'c', 'd', 'e', 'f']));
+
 process.exit(0);

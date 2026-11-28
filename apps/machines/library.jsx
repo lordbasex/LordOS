@@ -907,9 +907,9 @@ export function Library() {
       { label: tr('machines.cmd.showInFiles'), onClick: () => revealPath(m.dir) },
       ...(m.transfer ? [{ label: tr('machines.tb.transferOpen'), onClick: () => { const x = lord.vm.transferFolder(m.dir); if (x) openFolder(x); } }] : []),
       m.iso && a.remove && !m.suspended ? { label: tr('machines.eject'), onClick: () => { setError(lord.vm.eject(m.dir) ? '' : tr('machines.ejectFailed', { name: m.name })); refresh(); } } : null,
-      m.suspended && a.start ? { label: tr('machines.fail.discardState'), destructive: true, onClick: () => setDiscard(m) } : null,
+      m.suspended && a.start ? { label: tr('machines.fail.discardState'), destructive: true, final: true, onClick: () => setDiscard(m) } : null,
       '-',
-      { label: tr('machines.cmd.remove'), destructive: true, disabled: !a.remove, onClick: () => setDel(m) },
+      { label: tr('machines.cmd.remove'), destructive: true, final: true, disabled: !a.remove, onClick: () => setDel(m) },
     ];
   };
   // a group's card: Play starts the group (the gateway, then the workstation in its window), Open shows the workstation
@@ -919,7 +919,7 @@ export function Library() {
     startGroup(item, (ws) => openMachine(ws), host).then((why) => { if (why) setError(why); refresh(); });
   };
   const groupMenuFor = (item) => groupMenu(item).map((x) => (x === '-' ? x : {
-    label: tr(`machines.group.menu.${x.k}`), disabled: x.disabled, destructive: x.destructive, checked: x.k === 'disposable' ? x.checked : undefined,
+    label: tr(`machines.group.menu.${x.k}`), disabled: x.disabled, destructive: x.destructive, final: x.k === 'delete' || undefined, checked: x.k === 'disposable' ? x.checked : undefined,
     onClick: () => {
       if (x.k === 'start') goGroup(item);
       else if (x.k === 'showWorkstation') openMachine(item.ws);

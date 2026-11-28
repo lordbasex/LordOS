@@ -98,7 +98,8 @@ function ProfileRow({ entry, p, size, onMsg, onRemove, onAct, live, badge }) {
       {live ? <Button small label={tr('webapps.restart.ok')} onClick={() => onAct({ kind: 'restart', profile: p })} /> : null}
       {live ? <Button small label={tr('webapps.quit.ok')} onClick={() => onAct({ kind: 'quit', profile: p })} /> : null}
       <Button small label={tr('webapps.settings.rename')} onClick={() => setName(p.name)} />
-      {M.canRemoveProfile(entry) ? <Button small destructive label={tr('webapps.settings.remove')} onClick={() => onRemove(p)} /> : null}
+      {/* only opens the destructive confirm, which is the person's own answer */}
+      {M.canRemoveProfile(entry) ? <Button small destructive final={false} label={tr('webapps.settings.remove')} onClick={() => onRemove(p)} /> : null}
     </SettingRow>
   );
 }
@@ -169,7 +170,7 @@ function AppDetails({ entry }) {
       <Section title={tr('webapps.settings.permissions')} footer={tr('webapps.settings.permissionsFooter')}>
         {perms.map(({ kind, value }) => (
           <SettingRow key={kind} label={tr(`webapps.perm.${kind}`)}>
-            <Segmented small value={value} options={options} onChange={(v) => call('setPermission', entry.id, kind, v)} />
+            <Segmented small final value={value} options={options} onChange={(v) => call('setPermission', entry.id, kind, v)} />
           </SettingRow>
         ))}
       </Section>
@@ -191,7 +192,7 @@ function AppDetails({ entry }) {
           const v = M.userAgentOf(entry, p.id);
           return (
             <SettingRow key={p.id} label={one ? tr('webapps.identity.label') : p.name} hint={tr(`webapps.identity.${v}Hint`)}>
-              <PopUp value={v} options={identities} width={210} onChange={(x) => call('setUserAgent', entry.id, p.id, x)} />
+              <PopUp final value={v} options={identities} width={210} onChange={(x) => call('setUserAgent', entry.id, p.id, x)} />
             </SettingRow>
           );
         })}
@@ -223,7 +224,7 @@ function AppDetails({ entry }) {
           <Message msg={iconState.state === 'ok' ? { ok: true, text: tr('webapps.settings.iconUpdated') } : { ok: false, text: errorText({ code: iconState.error, message: iconState.error }) }} />
         ) : null}
         <Actions style={{ paddingVertical: spacing.s }}>
-          <Button small destructive label={tr('webapps.settings.uninstall')} onClick={() => { setWipe(true); setRemoving({ app: true }); }} />
+          <Button small destructive final={false} label={tr('webapps.settings.uninstall')} onClick={() => { setWipe(true); setRemoving({ app: true }); }} />
         </Actions>
       </Section>
       {msg ? <Message msg={msg} /> : null}
@@ -244,7 +245,7 @@ function AppDetails({ entry }) {
             okLabel={removing.app ? tr('webapps.settings.uninstall') : tr('webapps.settings.remove')} cancelLabel={tr('webapps.settings.cancel')}
             onOk={confirmRemove} onCancel={() => setRemoving(null)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, marginTop: spacing.xs }}>
-              <Toggle small on={wipe} onChange={setWipe} />
+              <Toggle small final={false} on={wipe} onChange={setWipe} />
               <Text style={{ flex: 1, fontSize: typeScale.body, color: th.text, textAlign: 'start' }}>{tr('webapps.settings.deleteData')}</Text>
             </View>
           </ConfirmDialog>
@@ -296,7 +297,7 @@ export function WebAppsSettings() {
       {entry ? <AppDetails key={entry.id} entry={entry} /> : null}
       <Section title={tr('webapps.search.title')} footer={tr('webapps.search.footer')}>
         <SettingRow label={tr('webapps.search.label')}>
-          <PopUp value={engine} options={engines} width={210} onChange={setEngine} />
+          <PopUp final value={engine} options={engines} width={210} onChange={setEngine} />
         </SettingRow>
       </Section>
       <Section title={tr('webapps.settings.engineTitle')} footer={tr('webapps.settings.engineFooter')}>

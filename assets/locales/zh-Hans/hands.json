@@ -55,5 +55,14 @@
   "settings.motionHuman": "像人一样",
   "settings.motionMachine": "像机器一样",
   "settings.motionHumanHint": "代理的紫色光标会滑到每个目标上，稍作停留后再点击，并以人的速度打字，方便你看清它在做什么。开启“减弱动态效果”时，滑动会很短。",
-  "settings.motionMachineHint": "每个操作都立即完成；代理的光标只会在操作落点处闪一下。"
+  "settings.motionMachineHint": "每个操作都立即完成；代理的光标只会在操作落点处闪一下。",
+  "turn.grant": "让 {client} 准备这个窗口",
+  "turn.grantNote": "{client} 请求替你填写“{title}”。它绝不会看到密码，也绝不会按下最后的按钮：那一步由你来做。",
+  "turn.grantFail": "这个窗口不能借给代理。",
+  "turn.marked": "请按下标记的按钮。",
+  "turn.picture": "标记的按钮在哪里",
+  "grant.preparing": "{client} 正在准备“{title}”",
+  "grant.left": "还剩 {minutes} 分钟",
+  "grant.renew": "+15 分钟",
+  "grant.revoke": "收回"
 }

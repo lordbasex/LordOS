@@ -57,5 +57,14 @@
   "settings.motionHuman": "İnsan gibi",
   "settings.motionMachine": "Makine gibi",
   "settings.motionHumanHint": "Ajanın mor imleci her hedefe kayar, bir an üzerinde durur ve ancak sonra tıklar; bir insan hızında yazar, böylece ne yaptığını izleyebilirsiniz. “Hareketi azalt” açıkken kaymalar kısadır.",
-  "settings.motionMachineHint": "Her eylem hemen gerçekleşir; ajanın imleci yalnızca indiği yerde parlar."
+  "settings.motionMachineHint": "Her eylem hemen gerçekleşir; ajanın imleci yalnızca indiği yerde parlar.",
+  "turn.grant": "{client} bu pencereyi hazırlasın",
+  "turn.grantNote": "{client}, sizin için “{title}” penceresini doldurmak istiyor. Parolaları asla görmez ve son düğmeye asla basmaz: onu siz yaparsınız.",
+  "turn.grantFail": "Bu pencere bir ajana ödünç verilemez.",
+  "turn.marked": "İşaretli düğmeye basın.",
+  "turn.picture": "İşaretli düğmenin yeri",
+  "grant.preparing": "{client} “{title}” hazırlıyor",
+  "grant.left": "{minutes} dk kaldı",
+  "grant.renew": "+15 dk",
+  "grant.revoke": "Geri al"
 }

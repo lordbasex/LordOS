@@ -57,5 +57,14 @@
   "settings.motionHuman": "Menselijk",
   "settings.motionMachine": "Machine",
   "settings.motionHumanHint": "De paarse cursor van de agent glijdt naar elk doel, blijft er even boven hangen en klikt dan pas, en typt in het tempo van een mens, zodat je kunt volgen wat hij doet. Met ‘Beperk beweging’ zijn de bewegingen kort.",
-  "settings.motionMachineHint": "Elke actie gebeurt meteen; de cursor van de agent licht alleen op waar ze terechtkomt."
+  "settings.motionMachineHint": "Elke actie gebeurt meteen; de cursor van de agent licht alleen op waar ze terechtkomt.",
+  "turn.grant": "{client} dit venster laten voorbereiden",
+  "turn.grantNote": "{client} vraagt om „{title}” voor je in te vullen. Het ziet nooit wachtwoorden en drukt nooit op de laatste knop: dat doe jij.",
+  "turn.grantFail": "Dit venster kan niet aan een agent worden uitgeleend.",
+  "turn.marked": "Druk op de gemarkeerde knop.",
+  "turn.picture": "Waar de gemarkeerde knop is",
+  "grant.preparing": "{client} bereidt „{title}” voor",
+  "grant.left": "nog {minutes} min",
+  "grant.renew": "+15 min",
+  "grant.revoke": "Terugnemen"
 }

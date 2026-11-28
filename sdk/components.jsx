@@ -17,7 +17,7 @@ import { revealAfter, eyeShown, maskedText, eyeLabel, capsAfter, capsHint, capsF
 import { Layer, Overlay, shellLayers } from './layers.js';
 import { ContextMenu } from './contextmenu.jsx';
 import { dialogStack } from './dialogkeys.js';
-import { appDenied } from './handsdeny.js';
+import { appDeny } from './handsdeny.js';
 import { optionIndex } from './handsmodel.js';
 import { stat as fsStat, isRemote as fsIsRemote } from './fs.js';
 import { dropSorter, dropCount } from './filedrop.js';
@@ -91,7 +91,11 @@ export function Spinner({ size = 14, color, thickness }) {
 // answered even when the action blocks.
 // The shared controls are Tab stops (sdk/focus.js) unless disabled or focusable={false}: Space and Enter press a
 // button or flip a Toggle, the arrows move a Slider, a Stepper or a Segmented control.
-export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon, focusable = true, busy = false, pending = false, handsDeny }) {
+// final (Hands, docs/HANDS.md "Preparing a window"): the button does the final step (Restore, Delete, Connect…), which an
+// AI agent never presses, even in a window the person lent it: true always, false never; by default a primary or
+// destructive button is final inside a person-only surface or a lent window ('auto'), any other one not.
+export const finalOf = (final, auto) => (final === true ? true : final === false ? undefined : auto ? 'auto' : undefined);
+export function Button({ label, onClick, primary, style, small, plain, disabled, destructive, icon, focusable = true, busy = false, pending = false, handsDeny, final }) {
   const t = useTheme();
   const [hover, setHover] = useState(false);
   const [run, running] = usePending((...a) => onClick?.(...a));
@@ -107,7 +111,7 @@ export function Button({ label, onClick, primary, style, small, plain, disabled,
   return (
     <View onClick={press} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       accessibilityRole="button" accessibilityState={{ disabled: !!disabled, busy: !!waiting }} handsDeny={handsDeny || undefined}
-      focusable={focusable && !disabled}
+      handsFinal={finalOf(final, primary || destructive)} focusable={focusable && !disabled}
       style={[{ height: small ? 22 : 28, paddingHorizontal: small ? 10 : 14, borderRadius: small ? t.controlRadiusSmall : t.controlRadius, flexDirection: 'row', gap: 6,
         justifyContent: 'center', alignItems: 'center', backgroundColor: bg, ...border, ...rich,
         opacity: disabled ? 0.4 : waiting ? 0.75 : hover && !plain ? 0.85 : 1 }, style]}>
@@ -126,7 +130,9 @@ export function Button({ label, onClick, primary, style, small, plain, disabled,
 // hasn't caught up: a state read back a moment after). If onChange throws or rejects, the switch flips back at
 // once and onError gets the error.
 const PENDING_HOLD_MS = 1500;
-export function Toggle({ on, onChange, small, focusable = true, busy = false, pending = false, onError }) {
+// final: an immediate-effect switch is the final step inside a person-only surface or a lent window by default ('auto');
+// false for a switch that is only a field of a form with its own Save, true everywhere (Hands, docs/HANDS.md)
+export function Toggle({ on, onChange, small, focusable = true, busy = false, pending = false, onError, final }) {
   const t = useTheme();
   const [want, setWant] = useState(null);
   const [run, running] = usePending(async (v) => { try { await onChange(v); return { ok: true }; } catch (e) { return { ok: false, e }; } });
@@ -151,7 +157,7 @@ export function Toggle({ on, onChange, small, focusable = true, busy = false, pe
   };
   const w = small ? 36 : 42, h = small ? 20 : 24, k = h - 4;
   return (
-    <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityState={{ checked: !!shown }}
+    <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityState={{ checked: !!shown }} handsFinal={finalOf(final, true)}
       handsSetValue={(v) => { const want = /^(1|true|on|yes)$/i.test(String(v)); if (want !== !!on) flip(); }}
       style={{ width: w, height: h, borderRadius: h / 2, direction: 'ltr',
       backgroundColor: shown ? t.accent : t.control, opacity: waiting ? 0.7 : 1 }}>
@@ -168,7 +174,7 @@ export function Toggle({ on, onChange, small, focusable = true, busy = false, pe
 // segments share the full width of the control.
 // One Tab stop: ← → (Home, End) choose the segment, in the row's order (swapped in right to left).
 // An option [value, label, true] is shown dimmed and can't be chosen (by click or key).
-export function Segmented({ options, value, onChange, appearance = 'accent', small, fill, style, focusable = true }) {
+export function Segmented({ options, value, onChange, appearance = 'accent', small, fill, style, focusable = true, final }) {
   const t = useTheme();
   const neutral = appearance === 'neutral';
   const raised = t.mode === 'dark' ? 'rgba(255,255,255,0.18)' : '#ffffff';
@@ -187,7 +193,7 @@ export function Segmented({ options, value, onChange, appearance = 'accent', sma
       {options.map(([v, label, disabled]) => {
         const on = value === v;
         return (
-          <View key={v} onClick={disabled ? undefined : () => onChange(v)} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: !!disabled }}
+          <View key={v} onClick={disabled ? undefined : () => onChange(v)} accessibilityRole="tab" accessibilityState={{ selected: on, disabled: !!disabled }} handsFinal={finalOf(final)}
             style={{ paddingHorizontal: small ? 10 : 14, height: small ? 18 : 24, borderRadius: Math.max(2, (small ? t.controlRadiusSmall : t.controlRadius) - 1),
             justifyContent: 'center', alignItems: 'center', flexGrow: fill ? 1 : 0, opacity: disabled ? 0.4 : 1,
             backgroundColor: on ? (neutral ? raised : t.accent) : 'transparent',
@@ -1472,7 +1478,7 @@ export const AppHost = memo(function AppHost({ id, focused: asked }) {
     <AppWindowContext.Provider value={value}>
       <AppFocusContext.Provider value={!!focused}>
         {/* handsDeny: an app whose every answer is the person's own (sdk/handsdeny.js, docs/HANDS.md) */}
-        <View ref={area} protected={prot} handsDeny={appDenied(app.id)} style={{ flex: 1, alignSelf: 'stretch' }}>
+        <View ref={area} protected={prot} handsDeny={appDeny(app.id)} handsSurface={appDeny(app.id) ? `app:${String(app.id).split('#')[0]}` : undefined} style={{ flex: 1, alignSelf: 'stretch' }}>
           {body}
           <View ref={setOverlayHost} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }} />
         </View>

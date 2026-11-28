@@ -57,5 +57,14 @@
   "settings.motionHuman": "Emberi",
   "settings.motionMachine": "Gépi",
   "settings.motionHumanHint": "Az ügynök lila mutatója minden célhoz odasiklik, egy pillanatra megáll fölötte, és csak utána kattint, és emberi tempóban gépel, így követheted, mit csinál. A „Mozgás csökkentése” mellett a siklások rövidek.",
-  "settings.motionMachineHint": "Minden művelet azonnal megtörténik; az ügynök mutatója csak felvillan ott, ahová érkezik."
+  "settings.motionMachineHint": "Minden művelet azonnal megtörténik; az ügynök mutatója csak felvillan ott, ahová érkezik.",
+  "turn.grant": "Hadd készítse elő {client} ezt az ablakot",
+  "turn.grantNote": "{client} szeretné kitölteni helyetted ezt: „{title}”. Jelszavakat soha nem lát, és soha nem nyomja meg az utolsó gombot: azt te teszed.",
+  "turn.grantFail": "Ez az ablak nem adható át ügynöknek.",
+  "turn.marked": "Nyomd meg a megjelölt gombot.",
+  "turn.picture": "Hol van a megjelölt gomb",
+  "grant.preparing": "{client} előkészíti ezt: „{title}”",
+  "grant.left": "{minutes} perc van hátra",
+  "grant.renew": "+15 perc",
+  "grant.revoke": "Visszavétel"
 }
