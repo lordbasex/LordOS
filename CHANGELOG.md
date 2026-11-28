@@ -11,6 +11,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **One catalog of desktop styles, and the website built from it** (approved by the maintainer on 2026-11-28; design:
+  docs/design/THEMES-CATALOG.md). The official styles (Flow, Classic, Workspaces, Luna) live in
+  `lordbasex/LordOS-themes-official` and the community's (Celeste by u/ExcuseOutside4981, Meridian by TarsiusDev) in the
+  new `lordbasex/LordOS-themes-community`; one catalog lists them all, to be published as `lordos.org/themes/catalog.json`
+  with a detached signature made with the LordOS release key (the same key as `SHA256SUMS.sig`; its `kind`,
+  `lordos-themes-catalog`, keeps one signature from passing as another).
+  - **The format**: `docs/design/themes-catalog.schema.json` (JSON Schema 2020-12): `format`, `kind`, a `sequence` that
+    only grows (rollback guard), `updated` and `expires` (freeze guard, 90 days), thematic `categories`, and per style
+    its id, name, author, organization, licence, version, `minLordOS`, categories, description and points in en, es and
+    pt at least (the 35 interface languages for a published catalog), the default `wallpaper` id, the `sketch` flags,
+    dark and light screenshots pinned to a commit with their size and SHA-256, the repository, and for community styles
+    only the zip (a release asset of the community repository, its size and SHA-256, at most 32 MB); an optional
+    `revoked` list. No other field is accepted anywhere, and URLs only point at the two repositories.
+  - **`tools/themes-catalog.mjs`** builds it from local clones of the two repositories (git and the files only; nothing
+    fetched or run), reads each style's texts from its `listing.json` (drafts for the six styles in
+    `tools/themes-catalog/listings/` until the repositories carry them), hashes the kit-made zips of a dist folder after
+    checking their `MANIFEST.json`, validates against the schema plus the checks a schema can't express, and is
+    deterministic (dates from the commits, the sequence kept when nothing changed). `--release` refuses uncommitted
+    files, missing zips and missing languages. It never signs: `tools/release/sign-themes-catalog.sh`, run only on the
+    maintainer's machine, checks, signs and verifies. Test: `server/tests/themes_catalog_test.mjs` (41 cases: the
+    validator, 30 refused catalogs, zips, determinism, the sequence rules).
+  - **The website** (in development; not published yet): the home's "One system · many faces" band is now the approved
+    carousel (option A): one style at a time in a monitor with its dark and light halves, the neighbours smaller at the
+    sides, previous/next, dots as tabs (arrows, Home, End), autoplay every 5 s that pauses on hover and focus, a pause
+    button, nothing moving with reduced motion, and "See all styles" / "Try it live". A new page **`/themes/`**
+    ("Styles" in the menu): a simulated desktop of the selected style (its wallpaper and bars, a Dock of four apps that
+    open and close a window, dark and light), each style's details (badge, author, categories, points, wallpaper,
+    "Comes with LordOS" for official ones; for community ones how to install the .zip from Settings → Appearance →
+    Install from a File…, the download and its size), search, Official/Community filters, category cards whose
+    pictures fan out, the grid with dark|light previews, and a call to publish your own style in
+    LordOS-themes-community. Both are generated from `web/content/themes/catalog.json` at build time (en, es, pt;
+    dark and light; phone width); a half with no real capture is drawn from the wallpaper and labelled "Drawn preview".
+    `web/build.mjs` verifies the catalog's signature and publishes the pair at `/themes/` only when it is signed;
+    `tools/web/deploy.sh` verifies it again and never deletes a published one. The header's links are a little tighter
+    up to 1500 px so the new item fits.
 - **Hands: an agent can pass the turn to the person and go on afterwards** (`handoff`, approved by the maintainer on
   2026-11-28; docs/HANDS.md "Passing the turn"). Until now an agent doing QA with `lordos-mcp` had to stop at any step
   that is the person's alone: a sign-in on a web page, a password, a person-only page or app (Settings → Network, Web
