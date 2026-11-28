@@ -182,15 +182,30 @@ done:
     return r;
 }
 
-int webcall_rate(double now_s, unsigned *dropped) {
-    static double start = -1;
-    static unsigned count, lost;
-    if (start < 0 || now_s - start >= 60 || now_s < start) { start = now_s; count = 0; }
-    if (count >= WEBCALL_RATE) { lost++; return 0; }
-    count++;
-    if (dropped) *dropped = lost;
-    lost = 0;
+int webcall_rate_in(int budget, double now_s, unsigned *dropped) {
+    static double start[2] = { -1, -1 };
+    static unsigned count[2], lost[2];
+    int b = budget == WEBCALL_BUDGET_MEDIA;
+    if (start[b] < 0 || now_s - start[b] >= 60 || now_s < start[b]) { start[b] = now_s; count[b] = 0; }
+    if (count[b] >= WEBCALL_RATE) { lost[b]++; return 0; }
+    count[b]++;
+    if (dropped) *dropped = lost[b];
+    lost[b] = 0;
     return 1;
+}
+
+int webcall_rate(double now_s, unsigned *dropped) { return webcall_rate_in(WEBCALL_BUDGET_STATE, now_s, dropped); }
+
+int webcall_line_budget(const char *line) {
+    if (!line) return WEBCALL_BUDGET_STATE;
+    static const char *const starts[] = { "getUserMedia ", "getDisplayMedia ", "capture: ", "permission ", NULL };
+    for (int i = 0; starts[i]; i++) if (!strncmp(line, starts[i], strlen(starts[i]))) return WEBCALL_BUDGET_MEDIA;
+    if (!strncmp(line, "peer connection ", 16)) {
+        const char *c = strstr(line, ": ");
+        if (c && (!strncmp(c, ": in ", 5) || !strncmp(c, ": out ", 6) || !strncmp(c, ": candidate pair ", 17) || strstr(c, " failed: ")))
+            return WEBCALL_BUDGET_MEDIA;
+    }
+    return WEBCALL_BUDGET_STATE;
 }
 
 size_t webcall_hints_line(unsigned mask, char *out, size_t n) {
@@ -218,8 +233,10 @@ void webcall_log_as(const char *kind, const char *line) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     unsigned dropped = 0;
-    if (!webcall_rate((double)t.tv_sec + t.tv_nsec / 1e9, &dropped)) return;
-    if (dropped) fprintf(stderr, "webcall: %u lines dropped (more than %d a minute)\n", dropped, WEBCALL_RATE);
+    int b = strcmp(kind, "webcall") ? WEBCALL_BUDGET_STATE : webcall_line_budget(line);
+    if (!webcall_rate_in(b, (double)t.tv_sec + t.tv_nsec / 1e9, &dropped)) return;
+    if (dropped) fprintf(stderr, "webcall: %u %s lines dropped (more than %d a minute)\n", dropped,
+                         b == WEBCALL_BUDGET_MEDIA ? "media" : "state", WEBCALL_RATE);
     fprintf(stderr, "%s: %s\n", kind, line);
 }
 
