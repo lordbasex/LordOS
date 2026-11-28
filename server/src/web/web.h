@@ -158,6 +158,9 @@ void webcalls_permission(Web *w, const int *kinds, int n, int allowed, const cha
 /* the cameras' udev database entries, read-only, in WebKit's web process sandbox (webcam.h); before any web process
  * of c starts (WebKit refuses a sandbox path after that): how many */
 int  webcalls_sandbox_cameras(WebKitWebContext *c);
+/* the web processes' environment for calls (a MediaStream <video> never suspended); before the first web process
+ * starts: 1 set, 0 left off (bare: tests of the engine alone, never lord-web), -1 error */
+int  webcalls_engine_env(int bare);
 
 /* webxfer.c */
 void webxfer_init(Web *w);                               /* the clipboard script and its message handler */

@@ -36,6 +36,20 @@ const get = async path => { for (;;) { const r = await fetch(path); if (r.status
   if (q.get('relay')) conf.iceTransportPolicy = 'relay';
   const pc = new RTCPeerConnection(conf);
   s.getTracks().forEach(t => pc.addTrack(t, s));
+  // what a call page shows: its own camera (a muted preview) and the other side's video, frames counted as shown
+  // (requestVideoFrameCallback), not only decoded: a received track can decode nothing until an element plays it
+  const shown = { local: 0, remote: 0, remoteW: 0, remoteH: 0 };
+  const show = (stream, key) => {
+    const v = document.createElement('video');
+    v.muted = true; v.autoplay = true; v.playsInline = true; v.width = 320; v.height = 240; v.srcObject = stream;
+    document.body.appendChild(v);
+    const tick = (now, m) => { shown[key]++; if (key === 'remote') { shown.remoteW = m.width; shown.remoteH = m.height; } v.requestVideoFrameCallback(tick); };
+    if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick);
+    v.play().catch(() => {});
+  };
+  show(new MediaStream(s.getVideoTracks()), 'local');
+  let remoteShown = false;
+  pc.ontrack = e => { if (e.track.kind === 'video' && !remoteShown) { remoteShown = true; show(new MediaStream([e.track]), 'remote'); } };
   pc.onicecandidate = e => { if (e.candidate) post('/cand/' + role, e.candidate.toJSON()); };
   let seen = 0;
   // the other side's candidates only once its description is set (before, addIceCandidate rejects them)
@@ -51,7 +65,7 @@ const get = async path => { for (;;) { const r = await fetch(path); if (r.status
   }
   const t0 = performance.now();
   while (pc.connectionState !== 'connected' && performance.now() - t0 < 20000) await new Promise(f => setTimeout(f, 100));
-  const r = { role, state: pc.connectionState, ice: pc.iceConnectionState, connectMs: Math.round(performance.now() - t0), in: {}, out: {} };
+  const r = { role, state: pc.connectionState, ice: pc.iceConnectionState, connectMs: Math.round(performance.now() - t0), in: {}, out: {}, shown };
   await new Promise(f => setTimeout(f, 15000));
   const st = await pc.getStats(), codecs = {}, cands = {};
   st.forEach(x => { if (x.type === 'codec') codecs[x.id] = x.mimeType; if (x.type.endsWith('candidate')) cands[x.id] = x.candidateType + '/' + x.protocol; });

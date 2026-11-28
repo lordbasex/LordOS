@@ -477,6 +477,38 @@ Last-Update: 2026-11-26
          webkitWebViewClosePage(m_webView);
 PATCH
     echo lordos-sw-notifications.patch >> debian/patches/series
+    #    A call's videos (+4.3, 2026-11-28): the GStreamer player took a MediaStream player for a file player while it
+    #    created its pipeline (isMediaStreamPlayer() reads m_url and m_source, both set later), so a muted MediaStream
+    #    <video> not laid out yet was suspended and never resumed (no frame at all: a call window's own camera tile and
+    #    the other side's video stayed empty), and its video sink got QoS and max-lateness, whose QoS events, in the
+    #    player's running time, reach the received track's decoder and drop its frames. WebKit's own fix, 327013@main
+    #    (docs/WPEWEBKIT.md, "A call's videos (since +4.3)")
+    cat > debian/patches/lordos-mediastream-player-suspend.patch <<'PATCH'
+Description: [GStreamer] MediaStream players are not detected as such while their pipeline is created
+ isMediaStreamPlayer() relies on m_source or m_url, but both are set only after createGSTPlayBin(). During pipeline
+ creation a MediaStream player was thus handled as a regular one: createVideoSink() enabled QoS on its video sink,
+ which halves the frame rate of capture tracks, and managePlayerSuspend() suspended a muted player not yet visible in
+ the viewport, which is never resumed. Check m_streamPrivate as well, load(MediaStreamPrivate&) sets it first.
+ In a web app's call this left the call window's own camera tile and the other side's video without a frame.
+Author: LordOS <lord.basex@gmail.com>
+Origin: upstream, https://commits.webkit.org/327013@main (149aa30da8b4, https://bugs.webkit.org/show_bug.cgi?id=331962)
+Forwarded: not-needed
+Last-Update: 2026-11-28
+
+--- a/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
++++ b/Source/WebCore/platform/graphics/gstreamer/MediaPlayerPrivateGStreamer.cpp
+@@ -1676,6 +1676,9 @@
+ bool MediaPlayerPrivateGStreamer::isMediaStreamPlayer() const
+ {
+ #if ENABLE(MEDIA_STREAM)
++    // Set by load(MediaStreamPrivate&) before the pipeline is created, unlike m_url and m_source.
++    if (m_streamPrivate)
++        return true;
+     if (m_source)
+         return WEBKIT_IS_MEDIA_STREAM_SRC(m_source.get());
+ #endif
+PATCH
+    echo lordos-mediastream-player-suspend.patch >> debian/patches/series
     #    The DRM backend's own API (WPEDisplayDRM, WPEScreenDRM, WPEToplevelDRM, WPEViewDRM: wpe_display_drm_* and the
     #    _get_type of the others) isn't in the library then, so it leaves Debian's symbols file too; WPEPlatform's core
     #    DRM device API (wpe_drm_device_*, used for dmabuf) stays
@@ -502,6 +534,7 @@ PATCH
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-sharedarraybuffer-coi.patch: SharedArrayBuffer in cross-origin-isolated web processes only, as on Cocoa."
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-document-isolation-policy.patch: Document-Isolation-Policy with COEP require-corp gives WebKit's cross-origin isolation (COOP same-origin + COEP)."
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-sw-notifications.patch: a service worker's notifications go to a web view's show-notification (same network session and origin), D-Bus otherwise; clients.focus() emits lordos-focus-from-service-worker."
+    DEBEMAIL=$DEBEMAIL_LORDOS dch --append "lordos-mediastream-player-suspend.patch (WebKit 327013@main): a MediaStream player is one while its pipeline is created, so a muted <video> of a call is never suspended and its video sink has no QoS."
     DEBEMAIL=$DEBEMAIL_LORDOS dch --append "Maintainer: LordOS (the packaging is the Debian WebKit Maintainers')."
     sed -i "0,/^ -- /s/^\( -- .*>  \).*$/\1$debdate/" debian/changelog
     [ "$(dpkg-parsechangelog -S Date)" = "$debdate" ] || die "could not date the changelog entry"
@@ -667,7 +700,7 @@ lordweb_check() {
         runuser -u tester -- make -C /build/src/server -j"$(nproc)" LORD_WEB_BACKEND=platform build/webcalls-check > "$out/webcalls-build.log" 2>&1 ||
             { tail -n 30 "$out/webcalls-build.log"; die "webcalls-check does not build"; }
         ! grep -E 'warning:' "$out/webcalls-build.log" || die "webcalls-check builds with warnings"
-        (cd /build/src/server && runuser -u tester -- env HOME=/home/tester XDG_RUNTIME_DIR=/tmp timeout 600 python3 -I tests/webcalls_check.py build/webcalls-check --webrtc --dip --swnotify) \
+        (cd /build/src/server && runuser -u tester -- env HOME=/home/tester XDG_RUNTIME_DIR=/tmp timeout 600 python3 -I tests/webcalls_check.py build/webcalls-check --webrtc --dip --swnotify --bare-engine) \
             > "$out/webcalls.txt" 2>&1 || { cat "$out/webcalls.txt"; die "webcalls_check failed"; }
         cat "$out/webcalls.txt" >> "$out/report.txt"
         echo "WebRTC: webcalls_check passes (identity, SharedArrayBuffer, Document-Isolation-Policy, service-worker notifications, loopback call)" | tee -a "$out/report.txt"

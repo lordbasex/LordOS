@@ -17,6 +17,8 @@
  * lord-web on a click), a closed one printed, the view's lordos-focus-from-service-worker printed; and a notification
  * server of its own on the session bus (org.freedesktop.Notifications, in a thread: WebKit's D-Bus path calls it
  * synchronously) that prints each Notify ("dbus Notify: ...") and clicks it a second later (ActionInvoked "default").
+ * The web processes' environment as lord-web sets it (webcalls_engine_env); WEBCALLS_BARE_ENGINE=1 leaves it out, so
+ * tests/webcalls_check.py --bare-engine checks the engine alone (a MediaStream <video> not suspended: +4.3).
  * It ends when the page's title becomes "done" (exit 0, the title printed) or after seconds (exit 1). */
 #include "../src/web/web.h"
 #include "../src/web/webcall.h"
@@ -204,6 +206,10 @@ int main(int argc, char **argv) {
     if (!uname(&u)) snprintf(machine, sizeof machine, "%s", u.machine);
     char dir[PATH_MAX];
     if (webhints_ext_dir(dir, sizeof dir)) { fprintf(stderr, "no lord-web-ext/lord-web-ext.so next to this program\n"); return 2; }
+    /* as lord-web, before any web process; WEBCALLS_BARE_ENGINE=1: without it (the engine's own fix, +4.3) */
+    int bare = getenv("WEBCALLS_BARE_ENGINE") && !strcmp(getenv("WEBCALLS_BARE_ENGINE"), "1");
+    if (webcalls_engine_env(bare) < 0) { fprintf(stderr, "webcalls_engine_env failed\n"); return 2; }
+    printf("engine env: %s\n", bare ? "bare" : "lord-web's");
     ctx = webkit_web_context_new();
     printf("cameras: %d in the web process's sandbox\n", webcalls_sandbox_cameras(ctx));   /* as lord-web, before any web process */
     webkit_web_context_set_web_process_extensions_directory(ctx, dir);
