@@ -982,5 +982,6 @@
   "cloud.kitProtected": "O kit de recuperação não pode ser salvo nessa pasta.",
   "cloud.kitInCloud": "Salve o kit de recuperação fora das suas pastas na nuvem.",
   "cloud.draftGone": "Isto demorou demais. Comece de novo.",
-  "cloud.linkEncrypted": "Não é possível criar links de uma pasta criptografada: quem abrisse um receberia dados embaralhados."
+  "cloud.linkEncrypted": "Não é possível criar links de uma pasta criptografada: quem abrisse um receberia dados embaralhados.",
+  "cloud.personOnly": "Só você pode fazer isto: nunca a entrada de um agente de IA"
 }

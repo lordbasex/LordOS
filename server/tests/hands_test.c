@@ -703,7 +703,8 @@ static void native_guard(void) {
                               "media.screenshot", "media.screenRecord",   /* F1 of the 0.8.9.6.2 scan: Screenshots' unredacted capture */
                               "mail.saveConfig",                           /* F3: Mail's trusted certificates and accounts */
                               "cloud.add", "cloud.answer", "cloud.remove", "cloud.emptyTrash",     /* F4: Settings → Cloud */
-                              "cloud.beginSignIn", "cloud.openSignInPage", "cloud.setEnabled", "cloud.link", "cloud.delete" };
+                              "cloud.beginSignIn", "cloud.openSignInPage", "cloud.setEnabled", "cloud.link", "cloud.delete",
+                              "cloud.cryptDraft", "cloud.exportKit", "cloud.addCrypt" };   /* #265: an encrypted folder's key and kit */
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",

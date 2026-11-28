@@ -982,5 +982,6 @@
   "cloud.kitProtected": "El kit de recuperació no es pot desar en aquesta carpeta.",
   "cloud.kitInCloud": "Desa el kit de recuperació fora de les teves carpetes al núvol.",
   "cloud.draftGone": "Ha trigat massa. Torna a començar.",
-  "cloud.linkEncrypted": "No es poden crear enllaços des d’una carpeta xifrada: qui n’obrís un rebria dades il·legibles."
+  "cloud.linkEncrypted": "No es poden crear enllaços des d’una carpeta xifrada: qui n’obrís un rebria dades il·legibles.",
+  "cloud.personOnly": "Només tu pots fer això: mai l'entrada d'un agent d'IA"
 }

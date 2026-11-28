@@ -531,5 +531,6 @@ Each with the recommended answer.
 - **"Made without a salt"** (7) isn't shown: it needs the keyring item read for the state.
 - **Opening an existing folder** works in phase 1 with its passphrase and salt typed (the kit shows both); importing the
   kit file is phase 2.
-- Found while testing it, fixed with it: a wireless mouse's battery made Cloud and Backups pause on a desktop, and uploads
-  into a new folder were held for ever by the conflict check when the provider answered "directory not found".
+- Found while testing it, fixed with it: a wireless mouse's battery made Cloud and Backups pause on a desktop.
+- After the security review: the kit's command quotes every value as one shell word and refuses folders that would add a
+  line; lord-server refuses the encrypted-folder calls while Hands is injecting (`cloud.personOnly`).

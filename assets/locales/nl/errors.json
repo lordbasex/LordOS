@@ -982,5 +982,6 @@
   "cloud.kitProtected": "De herstelkit kan niet in die map worden bewaard.",
   "cloud.kitInCloud": "Bewaar de herstelkit buiten je cloudmappen.",
   "cloud.draftGone": "Dit duurde te lang. Begin opnieuw.",
-  "cloud.linkEncrypted": "Vanuit een versleutelde map kunnen geen links worden gemaakt: wie er een opent, krijgt onleesbare gegevens."
+  "cloud.linkEncrypted": "Vanuit een versleutelde map kunnen geen links worden gemaakt: wie er een opent, krijgt onleesbare gegevens.",
+  "cloud.personOnly": "Alleen jij kunt dit doen: nooit de invoer van een AI-agent"
 }

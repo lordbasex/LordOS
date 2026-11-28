@@ -2467,14 +2467,6 @@ static int conflict_check(Acc *a, const char *rel, char *kept, size_t kn) {
         smsg[0] = 0;
         st = rcj(RCM_STAT, body, &d, smsg, sizeof smsg, 15000);
     }
-    if (st > 0 && st != 200 && strstr(smsg, "directory not found")) {
-        /* #265: the file's folder isn't in the cloud yet (a new folder made here), so neither is the file: no conflict.
-         * WebDAV answered "no object" there, but crypt (and other backends) answer rclone's ErrorDirNotFound, and the
-         * upload was held for ever (B18) */
-        if (d.root) json_free(&d);
-        kept[0] = 0;
-        return 0;
-    }
     if (st != 200) {
         /* B18: the cloud can't say what it has: held until it can (never "no conflict" by default) */
         if (d.root) json_free(&d);
@@ -3867,7 +3859,8 @@ static char *made_key(size_t bytes) {
 char *cloud_crypt_draft(const char *parent, const char *folder, const char *opts, int *req) {
     *req = 0;
     if (!cloud_available()) return err_json("cloud.unavailable");
-    if (!folder || !folder[0] || !cloud_rel_ok(folder) || strlen(folder) > 512) return err_json("cloud.badPath");
+    /* not ending in white space: rclone.conf would drop it, and the kit's section would name another folder */
+    if (!folder || !folder[0] || !cloud_rel_ok(folder) || strlen(folder) > 512 || isspace((unsigned char)folder[strlen(folder) - 1])) return err_json("cloud.badPath");
     JDoc d;
     if (!opts || json_parse(opts, strlen(opts), &d, NULL, 0) || d.root->type != J_OBJ) { if (opts && d.root) json_free(&d); return err_json("cloud.badArgument"); }
     const char *names = json_str(d.root, "names"), *enc = json_str(d.root, "encoding"), *pass = json_str(d.root, "passphrase"), *salt = json_str(d.root, "salt");

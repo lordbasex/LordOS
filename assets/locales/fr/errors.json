@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Le kit de récupération ne peut pas être enregistré dans ce dossier.",
   "cloud.kitInCloud": "Enregistrez le kit de récupération hors de vos dossiers en ligne.",
   "cloud.draftGone": "Cela a pris trop de temps. Recommencez.",
-  "cloud.linkEncrypted": "Impossible de créer des liens depuis un dossier chiffré : qui en ouvrirait un recevrait des données illisibles."
+  "cloud.linkEncrypted": "Impossible de créer des liens depuis un dossier chiffré : qui en ouvrirait un recevrait des données illisibles.",
+  "cloud.personOnly": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA"
 }

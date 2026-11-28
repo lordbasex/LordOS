@@ -981,5 +981,6 @@
   "cloud.kitProtected": "无法将恢复包保存在该文件夹中。",
   "cloud.kitInCloud": "请将恢复包保存在云端文件夹之外。",
   "cloud.draftGone": "用时太久。请重新开始。",
-  "cloud.linkEncrypted": "无法从加密文件夹创建链接：打开链接的人只会得到无法读懂的数据。"
+  "cloud.linkEncrypted": "无法从加密文件夹创建链接：打开链接的人只会得到无法读懂的数据。",
+  "cloud.personOnly": "只有你本人可以执行此操作：AI 代理的输入永远不行"
 }

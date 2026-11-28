@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Kifurushi cha urejeshaji hakiwezi kuhifadhiwa katika folda hiyo.",
   "cloud.kitInCloud": "Hifadhi kifurushi cha urejeshaji nje ya folda zako za wingu.",
   "cloud.draftGone": "Hili limechukua muda mrefu mno. Anza tena.",
-  "cloud.linkEncrypted": "Viungo haviwezi kuundwa kutoka kwenye folda iliyosimbwa: yeyote atakayefungua kimoja angepata data iliyochanganywa."
+  "cloud.linkEncrypted": "Viungo haviwezi kuundwa kutoka kwenye folda iliyosimbwa: yeyote atakayefungua kimoja angepata data iliyochanganywa.",
+  "cloud.personOnly": "Ni wewe tu unayeweza kufanya hivi: kamwe si ingizo la wakala wa AI"
 }

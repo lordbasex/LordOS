@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Palautuspakettia ei voi tallentaa tähän kansioon.",
   "cloud.kitInCloud": "Tallenna palautuspaketti pilvikansioidesi ulkopuolelle.",
   "cloud.draftGone": "Tämä kesti liian kauan. Aloita alusta.",
-  "cloud.linkEncrypted": "Salatusta kansiosta ei voi luoda linkkejä: linkin avaaja saisi vain sekoitettua dataa."
+  "cloud.linkEncrypted": "Salatusta kansiosta ei voi luoda linkkejä: linkin avaaja saisi vain sekoitettua dataa.",
+  "cloud.personOnly": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan"
 }

@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Återställningspaketet kan inte sparas i den mappen.",
   "cloud.kitInCloud": "Spara återställningspaketet utanför dina molnmappar.",
   "cloud.draftGone": "Det tog för lång tid. Börja om.",
-  "cloud.linkEncrypted": "Länkar kan inte skapas från en krypterad mapp: den som öppnade en skulle få oläsliga data."
+  "cloud.linkEncrypted": "Länkar kan inte skapas från en krypterad mapp: den som öppnade en skulle få oläsliga data.",
+  "cloud.personOnly": "Bara du kan göra detta: aldrig en AI-agents inmatning"
 }

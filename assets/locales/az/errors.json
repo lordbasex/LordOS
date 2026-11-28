@@ -982,5 +982,6 @@
   "cloud.kitProtected": "Bərpa dəsti o qovluqda saxlanıla bilməz.",
   "cloud.kitInCloud": "Bərpa dəstini bulud qovluqlarınızdan kənarda saxlayın.",
   "cloud.draftGone": "Bu çox uzun çəkdi. Yenidən başlayın.",
-  "cloud.linkEncrypted": "Şifrələnmiş qovluqdan keçid yaratmaq olmaz: keçidi açan qarışdırılmış məlumat alardı."
+  "cloud.linkEncrypted": "Şifrələnmiş qovluqdan keçid yaratmaq olmaz: keçidi açan qarışdırılmış məlumat alardı.",
+  "cloud.personOnly": "Bunu yalnız siz edə bilərsiniz: süni intellekt agentinin girişi heç vaxt"
 }
