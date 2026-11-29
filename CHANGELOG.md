@@ -340,6 +340,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Classic: the start menu shows the person's photo** instead of the initials placeholder, as Settings → Users does.
+  The account button at the bottom of Classic's start menu always drew the initials over the accent. The SDK now has
+  `selfAccount()` and `useSelfAccount()` (`sdk/system.js`: the entry `lord.users.list` marks `self`, with `name`, `full`,
+  `color` and `image`, the photo's path or `null`; for official themes, not in a community theme's facade), and the
+  start menu draws `image` cut round when there is one, else the initials over the account's colour (the accent without
+  one). Fixed in LordOS-themes-official (Classic 0.8.9.6.3, needs LordOS 0.8.9.6.3) and synced with
+  `tools/themes-sync.mjs`: `themes/upstream.json` now pins `728c315fdc83`. Checked headless with a screenshot of the
+  start menu on a real account with a photo; docs/THEMES-GUIDE.md names the hook.
+
 - **Flatpak apps: a notification button can carry its target, so GNOME Clocks' alarm "Stop" stops the alarm**
   (approved by the maintainer on 2026-11-28, recorded in AGENTS.md next to the Notification portal's limits; found in
   QA on a real PC). The Notification portal (`server/src/ui/portal.c`) read past every button's `target`, so
@@ -521,6 +530,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `classic_startmenu_photo_scene.mjs` (in `make test`, through `classic_startmenu_power_test.mjs`): 9 checks. The
+  person's photo is drawn, cut round and with no initials, and another account's photo is never the one shown; without a
+  photo the initials over the account's colour, without a colour the accent, and without `lord.users` the initials (4
+  of the 9 fail on the old start menu).
 - `tests/community_theme_headless.sh`'s probe fixture: `hands` has only `injecting`, false and frozen; `launchFlatpak`
   refuses an app not listed, a path, an id with arguments, an object, a number and no argument; the theme's own `lord`
   still has no `apps` or `hands`; `launchApp` of a Flatpak id runs; and neither `lord.apps.launchFlatpak` nor

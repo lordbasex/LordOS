@@ -157,8 +157,8 @@
    "email": "fpereira@iperfex.com",
    "organization": "IPERFEX",
    "license": "MIT",
-   "version": "0.8.9.6.2",
-   "minLordOS": "0.8.9.6.2",
+   "version": "0.8.9.6.3",
+   "minLordOS": "0.8.9.6.3",
    "verified": true,
    "official": true,
    "files": [
@@ -179,8 +179,8 @@
     },
     {
      "path": "components/StartMenu.jsx",
-     "size": 21787,
-     "sha256": "affd3bfd9db9a565dd5b3be015bcfa57beca077cb9373e07d410123741485363"
+     "size": 22116,
+     "sha256": "438f5b6dba2fb7e2704f7009fe289e139a8ecb4678da7a7b1ca7dbe94d6dba06"
     },
     {
      "path": "components/Taskbar.jsx",

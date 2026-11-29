@@ -386,6 +386,9 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
 - **App launcher / start menu:** `useLauncherApps()` (LordOS apps and installed Linux apps, sorted by
   name, with `name`, `Icon`, `kind`), `launchApp(id)`, `appCategory(app)`, `APP_CATEGORIES`;
   system-wide search results from `searchEverything` (Classic's start menu).
+- **The person's account:** `useSelfAccount()` (`selfAccount()` outside React) gives their own entry as Settings →
+  Users shows it: `name`, `full`, `color` and `image`, the photo's path or `null`; draw `<Image src={image}>` when there
+  is one, else initials (Classic's start menu). Official themes only for now.
 - **Control Center / quick settings:** `Toggle`, `Slider`, `Segmented`; `useSound`, `sound`,
   `defaultSink`; `useBluetooth`; `useBattery`, `BatteryGlyph`; `nightActive`, `setNightManual`;
   `notifyPrefs`, `dndActive` (Do Not Disturb); `NowPlayingTile`; `useCpuUsage`, `useSystemInfo`;

@@ -1104,6 +1104,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-startmenu-categories-scene (themes/classic StartMenu, sdk/appgroupsmodel.js)" node tests/classic_startmenu_power_test.mjs classic_startmenu_categories_scene.mjs
     else skip "classic-startmenu-categories-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.3) Classic's start menu shows the person's photo from Settings → Users (useSelfAccount), else initials
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "classic-startmenu-photo-scene (themes/classic StartMenu, sdk/system.js useSelfAccount)" node tests/classic_startmenu_power_test.mjs classic_startmenu_photo_scene.mjs
+    else skip "classic-startmenu-photo-scene" "node and the repository's node_modules (npm install)"; fi
     # (#159) a mouse's back and forward buttons go to the Linux app, never to the desktop's own press handlers
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "side-buttons-test (runtime/events.js)" node tests/side_buttons_test.mjs
