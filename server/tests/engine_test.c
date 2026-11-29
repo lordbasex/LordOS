@@ -4025,7 +4025,7 @@ static void test_image_wallpaper_thumb(void) {
 
 static void test_image_cache(void) {
     ui_reset();
-    const char *wall = "../assets/wallpapers/lumo/lordos-lumo-aurora.jpg";     /* 1672 x 941 */
+    const char *wall = "../assets/wallpapers/lumo/lordos-lumo-aurora.jpg";     /* 1920 x 1080 since f59b8a5d6 */
     char real[PATH_MAX];
     if (!realpath(wall, real)) { printf("image cache: skipped (no %s)\n", wall); return; }
     int tw, th;
@@ -4139,7 +4139,7 @@ static void test_image_cache(void) {
     keep->img = image_get(link[0]);
     for (int i = 1; i < made; i++) { Image *t = image_get(link[i]); image_release(t); }
     if (keep->img) image_size(keep->img, &w, &h);
-    CHECK(keep->img && w == 1672 && h == 941, "a picture still shown keeps its pixels: %dx%d", w, h);
+    CHECK(keep->img && w == 1920 && h == 1080, "a picture still shown keeps its pixels: %dx%d", w, h);
     node_destroy(keep);
     for (int i = 0; i < made; i++) unlink(link[i]);
     rmdir(dir);
