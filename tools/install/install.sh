@@ -83,7 +83,8 @@ Options:
   --deb FILE                install a local lordos_<version>_<arch>.deb instead of downloading;
                             a SHA256SUMS file next to it is verified when present, and the
                             lordos-hwdata_<date>_all.deb and lordos-rclone_<version>_<arch>.deb
-                            it needs are taken from the same folder
+                            it needs (and lordos-themes_<version>_all.deb, which it
+                            recommends) are taken from the same folder
   --user NAME               the user to set up (default: the user who ran sudo)
   --keep-display-manager    do not disable the current display manager (LordOS is not
                             enabled at boot then; see the final message)
@@ -421,6 +422,7 @@ get_package() {
     ok "package: lordos $DEB_VERSION ($ARCH)"
     get_hwdata
     get_rclone
+    get_themes
 }
 
 # (0.8.7) lordos depends on lordos-hwdata, the signed tested-hardware snapshot of System Information
@@ -522,6 +524,61 @@ get_rclone() {
     ok "package: lordos-rclone $(dpkg-deb -f "$RC_PATH" Version) (rclone for Cloud)"
 }
 
+# (0.8.9.6.3) Classic, Workspaces and Luna are lordos-themes, which lordos recommends: an Architecture: all package in
+# the same release, built for this exact lordos (it Depends on lordos (= <version>)), checked as above. Without it LordOS
+# still starts in Flow, so a release without one only warns.
+get_themes() {
+    TH_PATH=""
+    case "$(dpkg-deb -f "$DEB_PATH" Recommends 2>/dev/null || true)" in *lordos-themes*) ;; *) return 0 ;; esac
+    thsums=""; thbase=""; thdir=""; thsha=""
+    if [ -n "$LOCAL_DEB" ]; then
+        thdir=$(dirname "$LOCAL_DEB")
+        [ -f "$thdir/SHA256SUMS" ] && thsums="$thdir/SHA256SUMS"
+    else
+        thsums="$TMP/SHA256SUMS"
+    fi
+    # lordos-themes_<lordos version>[+t<N>]_all.deb: the newest built for this lordos
+    v=$(printf %s "$DEB_VERSION" | sed 's/[.+]/\\&/g')
+    if [ -n "$thsums" ]; then
+        thbase=$(awk '{ n = $2; sub(/^\*/, "", n); print n }' "$thsums" \
+            | grep -E "^lordos-themes_${v}(\\+t[0-9]+)?_all\\.deb\$" | sort -t _ -k 2,2 -V | tail -n 1 || true)
+    else
+        thbase=$(for f in "$thdir"/lordos-themes_*_all.deb; do [ -f "$f" ] && basename "$f"; done \
+            | grep -E "^lordos-themes_${v}(\\+t[0-9]+)?_all\\.deb\$" | sort -t _ -k 2,2 -V | tail -n 1 || true)
+    fi
+    if [ -z "$thbase" ]; then
+        apt-cache show lordos-themes >/dev/null 2>&1 ||
+            warn "no lordos-themes for LordOS $DEB_VERSION next to it: LordOS starts in Flow; Classic, Workspaces and Luna come with that package"
+        return 0
+    fi
+    if [ -n "$LOCAL_DEB" ]; then
+        [ -f "$thdir/$thbase" ] || return 0
+        cp "$thdir/$thbase" "$TMP/$thbase"
+    else
+        fetch "$base_url/$thbase" "$TMP/$thbase" || die "could not download $thbase"
+    fi
+    if [ -n "$thsums" ]; then
+        thsha=$(sum_for "$thsums" "$thbase")
+        [ "$(sha256_of "$TMP/$thbase")" = "$thsha" ] || die "SHA-256 mismatch for $thbase: the file is corrupted or not the released one. Nothing was installed."
+        ok "SHA-256 of $thbase matches SHA256SUMS"
+    else
+        warn "no SHA256SUMS next to $LOCAL_DEB: the checksum of $thbase was not verified (you provided this file)."
+    fi
+    chmod 644 "$TMP/$thbase"
+    TH_PATH="$TMP/$thbase"
+    if [ -n "$ROOT_TMP" ]; then
+        as_root install -m 644 "$TH_PATH" "$ROOT_TMP/$thbase" || die "could not copy $thbase for installation"
+        TH_PATH="$ROOT_TMP/$thbase"
+    fi
+    if [ -n "$thsha" ]; then
+        [ "$(sha256_of "$TH_PATH")" = "$thsha" ] || die "SHA-256 mismatch for $thbase after copying it: refusing to install"
+    fi
+    [ "$(dpkg-deb -f "$TH_PATH" Package 2>/dev/null || true)" = lordos-themes ] || die "$thbase is not the lordos-themes package"
+    [ "$(dpkg-deb -f "$TH_PATH" Architecture 2>/dev/null || true)" = all ] || die "$thbase is not an Architecture: all package"
+    [ "$(dpkg-deb -f "$TH_PATH" Depends 2>/dev/null || true)" = "lordos (= $DEB_VERSION)" ] || die "$thbase is not built for LordOS $DEB_VERSION"
+    ok "package: lordos-themes $(dpkg-deb -f "$TH_PATH" Version) (Classic, Workspaces and Luna)"
+}
+
 # ---------------------------------------------------------------- install
 
 apt_install() {
@@ -552,7 +609,7 @@ install_package() {
         die "this release's lordos needs lordos-rclone, which is neither next to it nor in a configured repository. Nothing was changed."
     fi
     # shellcheck disable=SC2086 # $extras is a list of package names; $HW_PATH is one path or empty
-    apt_install $HW_PATH $RC_PATH "$DEB_PATH" $extras || die "apt-get could not install LordOS (see the messages above). Nothing else was changed."
+    apt_install $HW_PATH $RC_PATH "$DEB_PATH" $TH_PATH $extras || die "apt-get could not install LordOS (see the messages above). Nothing else was changed."
     if [ -n "$was" ]; then changed "package lordos $was replaced by $DEB_VERSION"
     else changed "package lordos $DEB_VERSION installed (with its Debian dependencies)"; fi
     if [ -n "$extras" ]; then changed "extra packages ensured:$extras"; fi
@@ -969,6 +1026,7 @@ do_install() {
     HW_NEEDED=0
     RC_PATH=""
     RC_NEEDED=0
+    TH_PATH=""
     trap cleanup_tmp EXIT INT TERM
     step "Getting the package"
     get_package

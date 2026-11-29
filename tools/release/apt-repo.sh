@@ -73,6 +73,12 @@
 # lordos-web (0.8.8.8, docs/WEBAPPS.md): the LordOS Web Runtime, lord-web with WPE WebKit, from tools/iso/mkdeb-web.sh,
 # one package per architecture built with that release's lordos (it depends on that exact version), added like any .deb.
 #
+# lordos-themes (0.8.9.6.3, docs/SIGNING.md "Package manifests"): Classic, Workspaces and Luna, an Architecture: all
+# package (tools/iso/mkdeb-themes.sh) that lordos recommends and that depends on that exact lordos. It is added like any
+# .deb, with a release or alone between releases as <version>+t<N> (docs/RELEASING.md, "lordos-themes"), and only
+# after its code manifest's Ed25519 signature verifies with tools/release/lordos-release.pub.pem (LORDOS_THEMES_PUB
+# names a throwaway test key, for the staging target only) and the pool holds the lordos it depends on.
+#
 # --notes VERSION=SECTION takes the notes of lordos VERSION from CHANGELOG.md section SECTION (for
 # example 0.8.1~staging1=Unreleased). By default the section is "VERSION" or "VERSION-<suffix>".
 #
@@ -381,6 +387,31 @@ check_hwdata() {
     echo "  $1: snapshot signature verified"
 }
 
+# a lordos-themes package (in $TREE/incoming): Architecture all, its code manifest signed with the release key, and
+# Depends on one exact lordos
+check_themes() {
+    [ "$2" = all ] || die "$1: lordos-themes must be Architecture: all, not $2"
+    case "$(debtool dpkg-deb -f "$1" Depends)" in
+        "lordos (= "*")") ;;
+        *) die "$1: lordos-themes must depend on one exact lordos (tools/iso/mkdeb-themes.sh)" ;;
+    esac
+    pub=$ROOT/tools/release/lordos-release.pub.pem
+    if [ -n "${LORDOS_THEMES_PUB:-}" ]; then
+        [ "$target" = staging ] || die "LORDOS_THEMES_PUB (a test key) is only for the staging target"
+        pub=$LORDOS_THEMES_PUB
+    fi
+    command -v openssl >/dev/null 2>&1 || die "openssl is needed to check the code manifest of $1"
+    t=$(mktemp -d)
+    debtool dpkg-deb --fsys-tarfile "$1" | tar -x -C "$t" -f - || { rm -rf "$t"; die "cannot read $1"; }
+    h=$t/usr/lib/lordos/code-manifest.d
+    [ -f "$h/lordos-themes.json" ] && [ -f "$h/lordos-themes.sig" ] || { rm -rf "$t"; die "$1 has no signed code manifest (tools/release/sign-code.sh)"; }
+    { base64 -d < "$h/lordos-themes.sig" > "$t/sig.bin" || base64 -D < "$h/lordos-themes.sig" > "$t/sig.bin"; } 2>/dev/null
+    openssl pkeyutl -verify -pubin -inkey "$pub" -rawin -in "$h/lordos-themes.json" -sigfile "$t/sig.bin" >/dev/null 2>&1 ||
+        { rm -rf "$t"; die "$1: its code manifest's signature does not verify with $pub"; }
+    rm -rf "$t"
+    echo "  $1: code manifest signature verified"
+}
+
 # is this package one of the mirrored Raspberry Pi packages? (they go to pool/rpi, arm64 index only)
 is_rpi_pkg() { grep -v '^#' "$RPI_LIST" | awk -v n="$1" '$1 == n { f = 1 } END { exit !f }'; }
 
@@ -472,6 +503,7 @@ do_build() {
         is_rpi_pkg "$name" && comp=rpi
         case "$cats" in *" $deb "*) comp=catalog ;; esac
         [ "$name" = lordos-hwdata ] && check_hwdata "incoming/$b" "$arch"
+        [ "$name" = lordos-themes ] && check_themes "incoming/$b" "$arch"
         dest="pool/$comp/$dir/$name/${name}_${ver#*:}_$arch.deb"
         if [ -f "$TREE/$dest" ] && ! cmp -s "$TREE/incoming/$b" "$TREE/$dest"; then
             die "$dest is already published with different contents: a version is never replaced (bump it)"
@@ -499,6 +531,12 @@ do_build() {
             esac
         done
     fi
+    # (0.8.9.6.3) every lordos-themes needs the exact lordos it depends on in the pool, for each architecture it has
+    for d in $(find "$TREE/pool/main/l/lordos-themes" -name 'lordos-themes_*_all.deb' 2>/dev/null | sed "s#^$TREE/##"); do
+        lv=$(debtool dpkg-deb -f "$d" Depends | sed -n 's/^lordos (= \(.*\))$/\1/p')
+        [ -n "$(find "$TREE/pool/main/l/lordos" -name "lordos_${lv#*:}_*.deb" 2>/dev/null | head -n 1)" ] \
+            || die "$d depends on lordos $lv and the pool has none: add that release's lordos first"
+    done
     # (0.8.8.5) and on lordos-rclone of its own architecture (tools/iso/mkdeb-rclone.sh)
     for d in $(find "$TREE/pool/main/l/lordos" -name 'lordos_*.deb' 2>/dev/null | sed "s#^$TREE/##"); do
         case "$(debtool dpkg-deb -f "$d" Depends)" in

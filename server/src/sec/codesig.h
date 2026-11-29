@@ -25,7 +25,20 @@
  *                there is a manifest; About shows "Development build". A release build
  *                (make RELEASE=1, LORD_CODE_RELEASE) never accepts this state.
  *   INVALID      bad signature, broken manifest, or an unsigned/missing one in a release build:
- *                nothing loads and the session shows the recovery screen. */
+ *                nothing loads and the session shows the recovery screen.
+ *
+ * Package manifests (0.8.9.6.3, approved by the maintainer on 2026-11-28; docs/SIGNING.md "Package manifests"):
+ * a package that LordOS ships apart from lordos (only lordos-themes: Classic, Workspaces and Luna) lists its own
+ * code in <root>/code-manifest.d/<package>.json, signed with the same release key in <package>.sig. Which paths a
+ * package may list is a table compiled in here (codesig_pkg_owner): lordos-themes → themes/<id>/ for those three
+ * ids only. A path in a package's territory is checked against that package's manifest only, every other path
+ * against code-manifest.json only, so one path is never decided by two manifests. A package manifest is refused
+ * whole (logged, recorded as a refusal, the core state unchanged) when it lists a path outside its territory
+ * ("claims a core path"), names another package or none, has no "lordos" version, has a bad signature, or is
+ * unsigned in a release build or next to a signed code-manifest.json. Its files are checked only while its
+ * "lordos" equals the version of the code-manifest.json in use (a theme bundle embeds that release's SDK). The
+ * same reader, owner rules, "not older" rule and rate limit as the core pair apply to a reload of each package
+ * pair. The core manifest itself may never carry a "package" field. */
 #ifndef LORD_SEC_CODESIG_H
 #define LORD_SEC_CODESIG_H
 
@@ -39,6 +52,8 @@
 #define CODE_FILES_MAX    4096
 #define CODE_FILE_MAX     (64u << 20)       /* one bundle */
 #define CODE_PATH_MAX     200
+#define CODE_PKG_DIR      "code-manifest.d"   /* <root>/code-manifest.d/<package>.json + .sig */
+#define CODE_PKGS_MAX     4                   /* size of the compiled-in package table, at most */
 
 typedef enum { CODE_UNCHECKED, CODE_VERIFIED, CODE_DEVELOPMENT, CODE_INVALID } CodeState;
 
@@ -53,6 +68,8 @@ typedef struct {
     int nfiles;
     char version[32];
     int signed_ok;              /* 1 if the signature was checked and is good */
+    char package[32];           /* a package manifest: its package ("" for code-manifest.json) */
+    char lordos[32];            /* a package manifest: the lordos version it was built with */
 } CodeManifest;
 
 /* ---- pure functions (server/tests/codesig_test.c) ---- */
@@ -64,6 +81,16 @@ typedef struct {
  * hex digits, at most CODE_FILES_MAX files. */
 int  codesig_parse(const char *json, size_t len, const char *sig, size_t siglen, const uint8_t pub[32],
                    CodeManifest *out, char *err, size_t errlen);
+/* The same for package pkg's manifest (an index of the compiled-in table): also "package" must be its name,
+ * "lordos" a version, and every path inside its territory. codesig_parse refuses any manifest with "package". */
+int  codesig_parse_pkg(const char *json, size_t len, const char *sig, size_t siglen, const uint8_t pub[32], int pkg,
+                       CodeManifest *out, char *err, size_t errlen);
+/* The compiled-in package table. */
+int  codesig_pkg_count(void);
+const char *codesig_pkg_name(int pkg);
+int  codesig_pkg_find(const char *name);         /* its index, -1 when it isn't in the table */
+/* The package whose territory holds rel (a relative path), -1 when it is LordOS's core code. */
+int  codesig_pkg_owner(const char *rel);
 void codesig_free(CodeManifest *m);
 const CodeFile *codesig_find(const CodeManifest *m, const char *rel);
 /* 0 if buf is exactly the listed file rel; otherwise why ("not listed", "size", "hash"). */
@@ -83,6 +110,11 @@ const char *codesig_state_name(CodeState s);     /* "verified", "development", "
 const char *codesig_root(void);
 const char *codesig_reason(void);                /* why INVALID (or a DEVELOPMENT detail) */
 const CodeManifest *codesig_manifest(void);      /* the one in use, NULL without; stays valid until the next codesig_init_root */
+/* Package pkg's manifest in use (NULL: not installed or refused; codesig_pkg_reason says which), as above. */
+const CodeManifest *codesig_pkg_manifest(int pkg);
+const char *codesig_pkg_reason(int pkg);         /* "" when one is in use */
+int codesig_pkg_refused(int pkg);                /* 1 if its manifest was there but refused */
+int codesig_files_in_use(void);                  /* files listed by the core manifest and the packages' in use */
 int codesig_release_build(void);                 /* 1 if built with RELEASE=1 */
 /* Reads the manifest pair again if it is no longer the one in use (see above). 1: a newer (or the
  * same version's) signed manifest is now in use; 0: nothing changed, or not now (each pair on disk is

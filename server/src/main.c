@@ -3181,17 +3181,22 @@ static int check_apps(void) {
     return bad;
 }
 
-/* lord-server --check-code [root]: checks the signed manifest and every file it lists, the way a
- * session would load them (docs/SIGNING.md, "Verified system code"). Used by tools/iso/mkdeb.sh
- * and for troubleshooting. Exit 0 when everything matches; 1 otherwise; with --require-signed, a
- * development (unsigned) manifest also fails. */
+/* lord-server --check-code [root] [--require-signed] [--package <name>]: checks the signed manifest and every file it
+ * lists, the way a session would load them (docs/SIGNING.md, "Verified system code"), then each package manifest in
+ * code-manifest.d and its files ("Package manifests"). Used by tools/iso/mkdeb.sh and mkdeb-themes.sh, and for
+ * troubleshooting. Exit 0 when everything matches; 1 otherwise; with --require-signed, a development (unsigned)
+ * manifest also fails. --package <name>: only that package (it must be there and accepted), against the core
+ * manifest next to it (mkdeb-themes.sh stages the two together). */
 static int check_code(int argc, char **argv) {
-    const char *root = NULL;
+    const char *root = NULL, *only = NULL;
     int need_signed = codesig_release_build();
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--require-signed")) need_signed = 1;
+        else if (!strcmp(argv[i], "--package") && i + 1 < argc) only = argv[++i];
         else root = argv[i];
     }
+    int want = only ? codesig_pkg_find(only) : -1;
+    if (only && want < 0) { printf("no such package: %s\n", only); return 1; }
     char exe[PATH_MAX], def[PATH_MAX];
     if (!root) {                                    /* next to this binary: <root>/bin/lord-server */
         ssize_t k = readlink("/proc/self/exe", exe, sizeof exe - 1);
@@ -3205,17 +3210,45 @@ static int check_code(int argc, char **argv) {
     const CodeManifest *m = codesig_manifest();
     printf("root: %s\nstate: %s%s%s\nbuild: %s\n", codesig_root(), codesig_state_name(st), codesig_reason()[0] ? " — " : "",
            codesig_reason(), codesig_release_build() ? "release" : "development");
-    int bad = st == CODE_INVALID || !m;
-    for (int i = 0; m && i < m->nfiles; i++) {
+    int bad = st == CODE_INVALID || !m, nfiles = 0;
+    for (int i = 0; !only && m && i < m->nfiles; i++) {
         char path[PATH_MAX * 2], why[160];
+        /* an entry in a package's territory is never used: a stale code-manifest.json, which the package build refuses */
+        int owner = codesig_pkg_owner(m->files[i].path);
+        if (owner >= 0) { printf("FAILED   %s: listed by code-manifest.json but it belongs to %s\n", m->files[i].path, codesig_pkg_name(owner)); bad = 1; continue; }
         snprintf(path, sizeof path, "%s/%s", codesig_root(), m->files[i].path);
         size_t len;
         char *b = codesig_load(path, CODE_FILE_MAX, &len, why, sizeof why);
         printf("%-8s %s%s%s\n", b ? "ok" : "FAILED", m->files[i].path, b ? "" : ": ", b ? "" : why);
         if (!b) bad = 1;
+        nfiles++;
         free(b);
     }
-    printf("%s: %d file(s), %.1f ms\n", bad ? "FAILED" : "ok", m ? m->nfiles : 0, codesig_ms());
+    for (int p = 0; m && st != CODE_INVALID && p < codesig_pkg_count(); p++) {
+        if (only && p != want) continue;
+        const CodeManifest *pm = codesig_pkg_manifest(p);
+        if (!pm) {
+            int refused = codesig_pkg_refused(p);
+            printf("%s package %s: %s\n", refused || only ? "FAILED  " : "-       ", codesig_pkg_name(p), codesig_pkg_reason(p));
+            if (refused || only) bad = 1;
+            continue;
+        }
+        printf("package  %s %s (%s, built with LordOS %s): %d file(s)\n", pm->package, pm->version,
+               pm->signed_ok ? "signed" : "unsigned", pm->lordos, pm->nfiles);
+        if (need_signed && !pm->signed_ok) { printf("FAILED   %s: unsigned\n", pm->package); bad = 1; }
+        for (int i = 0; i < pm->nfiles; i++) {
+            char path[PATH_MAX * 2], why[160];
+            snprintf(path, sizeof path, "%s/%s", codesig_root(), pm->files[i].path);
+            size_t len;
+            char *b = codesig_load(path, CODE_FILE_MAX, &len, why, sizeof why);
+            printf("%-8s %s%s%s\n", b ? "ok" : "FAILED", pm->files[i].path, b ? "" : ": ", b ? "" : why);
+            if (!b) bad = 1;
+            nfiles++;
+            free(b);
+        }
+    }
+    if (need_signed && m && !m->signed_ok) bad = 1;
+    printf("%s: %d file(s), %.1f ms\n", bad ? "FAILED" : "ok", nfiles, codesig_ms());
     return bad ? 1 : 0;
 }
 
@@ -3702,7 +3735,19 @@ int main(int argc, char **argv) {
     }
     if (s.greeter) snprintf(first, sizeof first, "%s", theme);
     else chosen_theme(theme, first, sizeof first);
-    if (ok) ok = start_theme(first, s.greeter, current, sizeof current) == 0;
+    if (ok) {
+        int r = start_theme(first, s.greeter, current, sizeof current);
+        /* (0.8.9.6.3) the theme chosen in settings.json didn't start for a reason the code check doesn't cover: a
+         * theme of lordos-themes removed between chosen_theme's look and the read, or one that threw. The theme asked
+         * for (Flow, in lordos itself) instead, as if none had been chosen: a missing theme never ends a session */
+        if (r && strcmp(first, theme)) {
+            fprintf(stderr, "lord-server: the chosen theme %s did not start, starting %s\n", first, theme);
+            js_shutdown();
+            ui_reset();
+            r = start_theme(theme, s.greeter, current, sizeof current);
+        }
+        ok = r == 0;
+    }
     if (ok && !s.greeter) {                  /* the app host as bytecode for isolated apps (app/apphost_bc.c) */
         char host[1200];
         snprintf(host, sizeof host, "%s/app-host.bundle.js", js_sys_assets());

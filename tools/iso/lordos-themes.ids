@@ -1,0 +1,7 @@
+# The official themes that ship in the lordos-themes package instead of lordos (0.8.9.6.3; docs/SIGNING.md "Package
+# manifests"). One id per line. The same list as `pkgs` in server/src/sec/codesig.c (the one that decides) and PACKAGES
+# in tools/code-manifest.mjs; server/tests/codesig_pkgs_test.mjs checks the three agree. Flow (default) and the login
+# screen (greeter) always stay in lordos.
+classic
+luna
+workspaces

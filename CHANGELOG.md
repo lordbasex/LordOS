@@ -45,6 +45,40 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   texts in all 35 languages. Tests: `build/fplent-test` (65 checks with a fake scope and a fake Flatpak-like app that
   saves as LibreOffice does; an 8 MB lend and put-back on a disk slowed to 100 ms per MB return at once while the loop
   keeps turning; also clean under ThreadSanitizer) and new `build/fpak-test` cases. Not yet tried with LibreOffice itself on a VM.
+
+- **Classic, Workspaces and Luna ship in their own package, `lordos-themes`, with its own signed code manifest**
+  (approved by the maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/SIGNING.md "Package
+  manifests", docs/RELEASING.md "lordos-themes"). A newer official style can now reach installed systems between
+  LordOS releases, the way the tested-hardware snapshot does, as `lordos-themes <version>+t<N>`.
+  - **lord-server** (`server/src/sec/codesig.c`): besides `code-manifest.json`/`.sig`, it reads
+    `/usr/lib/lordos/code-manifest.d/lordos-themes.json`/`.sig`, signed with the same release key. A table compiled in
+    says the package may list only `themes/classic/`, `themes/luna/` and `themes/workspaces/`; nothing on disk can
+    add a package, an id or a key. Paths in that territory are checked only against the package's manifest, all
+    others only against `code-manifest.json`. A package manifest that lists anything outside its territory ("claims a
+    core path"), names no or another package, has no `lordos` version, a bad or foreign signature, is unsigned in a
+    release build or next to a signed core, is a link, not a regular file or too big, is **refused whole**, logged and
+    shown as a modified component; Flow, the login screen and the apps keep loading. Its files load only while its
+    `lordos` matches the `code-manifest.json` in use (each bundle embeds that release's SDK). Under a running session
+    a package update is read again with the core pair's rules (verified session, root-owned, same key, never older,
+    rate-limited), so an updated style can be switched to without logging in again. `code-manifest.json` itself may
+    never carry `package`. `lord-server --check-code` checks every package pair, and `--package lordos-themes` only that
+    one; `lord.code.status()` adds `packages` and counts their files.
+  - **Packaging:** `tools/iso/mkdeb-themes.sh` builds `lordos-themes_<version>_all.deb` (the three themes and the
+    pair; it refuses a manifest built for another version or listing other paths, and checks the staged package with
+    `lord-server --check-code --package lordos-themes` next to the tree's `code-manifest.json`). `lordos-themes`
+    Depends on `lordos (= <version>)` and Replaces/Breaks `lordos (<< <version>)`, so the upgrade from 0.8.9.6.2 moves
+    the files with no file owned twice; `lordos` Recommends `lordos-themes` (the Store's update installs it) and
+    Breaks older ones. `mkdeb.sh` no longer ships the three. The ISO and the Raspberry Pi image install it,
+    `install.sh` takes it from the release (and only warns without it), `sign-release.sh` wants it in a release
+    folder (`ALLOW_NO_THEMES=1`), `apt-repo.sh` checks its manifest's signature, its one exact `lordos` and that this
+    `lordos` is in the pool.
+  - **Signing** (maintainer only, never run by an agent with the release key): `tools/release/sign-code.sh` signs the
+    package's manifest with the core one; `THEMES_SERIAL=<N> tools/release/sign-themes.sh` signs only the package's, as
+    `+t<N>`, for a rebuild between releases, and stops if `code-manifest.json` would change.
+  - **Flow stays in `lordos`**, with the login screen, so a desktop always starts: without `lordos-themes` (a
+    Recommends can be left out or removed) the three styles just aren't offered; refused, or built for another
+    lordos, they fall back to Flow. Moving Flow too would leave a `lordos` without its recommends with only the
+    recovery screen.
 - **Hands: the person can lend one person-only window to the agent, the final button stays theirs** (approved by the
   maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/HANDS.md "Preparing a window"). Until
   now a person-only window or page (Backups, Settings → Network, Cloud, Web apps…) was closed to agents altogether, so the
@@ -327,6 +361,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **A theme chosen in Settings that can't start no longer ends the session** (`server/src/main.c`): when the chosen
+  style fails for a reason other than the verified-code check (removed with `lordos-themes` between the look and the
+  read, or it threw), the session starts in Flow, as if none had been chosen.
 - **Celeste is a community theme now, with its real author, and no longer ships in LordOS** (the maintainer's decision
   of 2026-11-28). Celeste was made by Reddit user u/ExcuseOutside4981 (as "LordOS-Caelestia", inspired by Caelestia
   Shell, caelestia-dots/shell), who handed its files to the LordOS team, and was adapted for LordOS by the team; since
@@ -693,6 +730,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   old target), that the shell's event never carries it, and that a second connection listening for every
   Notification signal never hears one.
 
+- `build/codesig-test`: every refusal of a package manifest (outside its territory, a core path, Flow, the login
+  screen, no/other package, no/bad `lordos` and `version`, bad and foreign signatures, unsigned in each policy, the
+  core and package manifests swapped, links, a non-folder `code-manifest.d`, over the size limit, a folder as the
+  manifest, unknown packages ignored, built for another lordos) and its reload (installed under the session, bad
+  signature, unsigned, writable by others, not root's, a core path, older, rate limited, `+t1` accepted, the core
+  updated first, removed, never in a development session): 184 checks. `build/codesig-fuzz` (new, ASan and UBSan):
+  60,000 mutated core and package manifests, none accepted outside the rules. `tests/codesig_pkgs_test.mjs` (the C,
+  JS and shell tables agree; the split has no overlap), `tests/themes_split_headless.sh` (a headless session with
+  `lordos-themes` installed, missing, refused, not installed, built for another lordos: Flow always runs),
+  `tests/mkdeb_themes_test.sh` (both `.deb`s from the tree, no file in both, the control fields, and dpkg in a scratch
+  root: the upgrade from a `lordos` that had the themes in one run and one package at a time, where `lordos-themes`
+  alone is refused by its Breaks; one owner per file; removal) and
+  `tests/sign_code_test.sh` (both signing scripts with a throwaway key).
 - `tests/celeste_model_test.mjs` is gone (Celeste's model went with the theme); the theme switch and idle re-render
   scenes (`tests/theme_switch_scene.mjs`, `tests/idle_rerender_scene.mjs`) use Luna in Celeste's place, and the
   per-theme scenes (`always_on_top`, `spotlight_keys`, `theme_cost`, `window_requests`, `workspaces_test.mjs`) and

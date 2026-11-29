@@ -272,6 +272,13 @@ EOF
     if have node; then run "browserframe-notes-test (sdk/browserframe.js, #222)" node tests/browserframe_notes_test.mjs; fi
     if have node; then run "menubar-model-test (sdk/menubarmodel.js, sdk/ticker.js)" node tests/menubar_model_test.mjs; fi
     if have node; then run "themes-sync-test (tools/themes-sync.mjs: themes/<id> is the pinned LordOS-themes commit)" node tests/themes_sync_test.mjs; fi
+    if have node; then run "codesig-pkgs-test (lordos-themes: codesig.c's package table = tools/code-manifest.mjs, no overlap)" node tests/codesig_pkgs_test.mjs; fi
+    sh tests/sign_code_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "sign-code-test (tools/release/sign-code.sh and sign-themes.sh with a throwaway key)" ;;
+        77) skip "sign-code-test" "openssl with Ed25519 and node" ;;
+        *) bad "sign-code-test (tools/release/sign-code.sh, sign-themes.sh)"; cat "$T/out" ;;
+    esac
     if have node; then run "editor-scrollbar-test (apps/editor/scrollbar.js)" node tests/editor_scrollbar_test.mjs; fi
     if have node; then run "editor-recent-test (apps/editor/recent.js, File → Open Recent, #113)" node tests/editor_recent_test.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
@@ -463,6 +470,20 @@ EOF
         0) ok "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)" ;;
         77) skip "theme-switch-fails" "build/lord-server (make)" ;;
         *) bad "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # (0.8.9.6.3) lordos-themes installed, missing, refused, not installed, built for another lordos: Flow always starts
+    sh tests/themes_split_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "themes-split (tests/themes_split_headless.sh, headless lord-server, the lordos-themes package)" ;;
+        77) skip "themes-split" "build/lord-server (make)" ;;
+        *) bad "themes-split (tests/themes_split_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # (0.8.9.6.3) lordos and lordos-themes built from this tree: no file in both, the control fields, dpkg's upgrade
+    sh tests/mkdeb_themes_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mkdeb-themes (tests/mkdeb_themes_test.sh: lordos and lordos-themes, no overlap, dpkg upgrade)" ;;
+        77) skip "mkdeb-themes" "dpkg-deb, build/lord-server and npm run build" ;;
+        *) bad "mkdeb-themes (tests/mkdeb_themes_test.sh)"; cat "$T/out" ;;
     esac
     # a quiet desktop stays quiet in every desktop and after five switches: a window's spinning title draws only that
     # window, never every window, widget, bar and Dock icon (BUG-9 of the 0.8.9.6.2 QA)

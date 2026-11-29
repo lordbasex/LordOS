@@ -800,6 +800,16 @@ not loaded" naming the file (`sdk/codesig.js`); choosing it again in that sessio
 regenerating the installed manifest: on a release build an unsigned or changed manifest invalidates
 all of LordOS's code and leaves only the recovery screen.
 
+**The official styles in their own package (0.8.9.6.3, in development).** Classic, Workspaces and Luna ship in
+`lordos-themes`, apart from `lordos`, and are listed by that package's own signed manifest,
+`/usr/lib/lordos/code-manifest.d/lordos-themes.json` (same release key, same rules; [SIGNING.md](SIGNING.md),
+"Package manifests"). lord-server takes that manifest only for `themes/classic/`, `themes/luna/` and
+`themes/workspaces/` (a table compiled in), only while it was built with the `lordos` in use, and refuses it whole on
+anything else. Flow and the login screen stay in `lordos`, so a desktop always starts: without `lordos-themes` the
+three are simply not in Desktop style, and a refused one falls back to Flow like any refused theme. In a development
+tree `npm run build` writes `code-manifest.d/lordos-themes.json` next to `code-manifest.json`; a new official theme goes
+to `lordos` unless its id is added to that table (a security review, AGENTS.md).
+
 A bundle outside the LordOS folder (for example `lord-server --theme /home/me/x/theme.bundle.js`)
 is run only when the state is "development" (a development build with no manifest or an unsigned
 one), logged as `code: … loaded unchecked (outside …, development build)`; otherwise it is refused

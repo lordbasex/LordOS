@@ -38,6 +38,15 @@ for d in $(echo "$files" | grep '^lordos_.*_[a-z0-9]*\.deb$' || true); do
         exit 1
     fi
 done
+# since 0.8.9.6.3 Classic, Workspaces and Luna are lordos-themes, which lordos recommends and install.sh takes from here:
+# one lordos-themes_<version>[+t<N>]_all.deb for the lordos debs of the release (docs/RELEASING.md, "lordos-themes")
+for d in $(echo "$files" | grep '^lordos_.*_[a-z0-9]*\.deb$' || true); do
+    v=${d#lordos_}; v=${v%_*}
+    if ! echo "$files" | grep -q "^lordos-themes_$v\(+t[0-9]*\)\{0,1\}_all\.deb\$" && [ "${ALLOW_NO_THEMES:-0}" != 1 ]; then
+        echo "no lordos-themes_${v}_all.deb in $dir for $d (tools/iso/mkdeb-themes.sh), or ALLOW_NO_THEMES=1 if that lordos still carries its themes" >&2
+        exit 1
+    fi
+done
 if command -v sha256sum >/dev/null; then sum() { sha256sum "$@"; }; else sum() { shasum -a 256 "$@"; }; fi
 # shellcheck disable=SC2086
 sum $files > SHA256SUMS

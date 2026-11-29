@@ -389,6 +389,17 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 6.7 | It ends on what the shell knows of the window, never its content (closed, title changed, a person-only surface, dialog or prompt gone; held two looks after a 2 s settling time), on Stop (`stopped`) or at its timeout | Test (`build/hands-test`: detection per hint, settling, Stop, the timeout, the agent leaving; `tests/hands_e2e.py`: a 10 s timeout) | Holds in the tests |
 | 6.7 | `Handoff(sssu)` answers every 20 s with `waiting` and lordos-mcp asks again, so no D-Bus call waits for minutes | Test (`build/hands-test`: the poll's limit, an end between two calls answered to the next one) | Holds in the test |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): the lordos-themes package; the paper's edition of 2026-11-29
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.9 | Classic, Workspaces and Luna are listed by `code-manifest.d/lordos-themes.json`, signed with the same release key; a table compiled into `lord-server` lets it list only `themes/classic/`, `themes/luna/`, `themes/workspaces/` | Test (`build/codesig-test` `test_pkg_parser`; `tests/codesig_pkgs_test.mjs`: the C, JS and shell tables agree) | Holds in the tests |
+| 6.9 | A package manifest that lists anything else, names another package, is badly signed, or is unsigned where the core is signed or in a release build is refused whole and reported, while Flow and the apps keep loading | Test (`build/codesig-test` `test_pkg_root`, every refusal; `build/codesig-fuzz`, 60,000 mutated manifests under ASan and UBSan; `tests/themes_split_headless.sh` cases 2, 3) | Holds in the tests; throwaway keys only |
+| 6.9 | Its files are used only while it was built with the `lordos` in use | Test (`codesig-test` "built for another lordos", the core updated first under a session; `themes_split_headless.sh` case 6) | Holds in the tests |
+| 6.9, 8 | Flow and the login screen stay in `lordos`, so a desktop always starts without the package | Test (`tests/mkdeb_themes_test.sh`: both `.deb`s, no file in both, removal leaves Flow; `themes_split_headless.sh` case 4) | Holds in the tests; not yet on an installed system |
+| 6.9 | Upgrading from a `lordos` that still had the themes leaves every file with one owner | Test (`mkdeb_themes_test.sh`: dpkg in a scratch root, one run and one package at a time) | Holds with dpkg in a scratch root; not yet through the Store on a real system |
+| 6.9 | A newer style can be published between releases (`+t<N>`) and is read under a running session | Test (`codesig-test` `test_pkg_reload`; `tests/sign_code_test.sh`, the signing scripts with a throwaway key) | Holds in the tests; never signed with the release key |
+
 ## In development after 0.8.9.6.2 (for 0.8.9.6.3): hidden Wi-Fi networks; the paper's edition of 2026-11-28
 
 | § | Claim | How | State |
