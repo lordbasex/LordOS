@@ -85,7 +85,10 @@ tried on native Wayland too: for WordCraft, `WORDCRAFT_WAYLAND=1 wordcraft`.
 Since 0.8.8, a Linux app that runs `pkexec` (for example a launcher updating itself) gets LordOS's own password prompt,
 which names the app and the command; before, it stopped with error 127 ([#4](https://github.com/lordbasex/LordOS/issues/4)).
 `/usr/bin/pkexec` is diverted to `lord-pkexec` ([PRIVACY.md](PRIVACY.md), "Authentication for Linux apps"). The prompt
-takes a physical keyboard only, and programs that ask polkit over D-Bus directly still find no agent. After going
+takes a physical keyboard only. Since 0.8.9.6.3 an app started from the launcher that asks polkit over D-Bus (udisks2,
+NetworkManager, PackageKit) gets the same prompt, and so does `pkexec --disable-internal-agent` in a terminal, which
+before stopped with "No authentication agent found" ([#293](https://github.com/lordbasex/LordOS/issues/293)); a
+program started from a terminal that asks polkit over D-Bus still finds no agent. After going
 back to a package older than 0.8.8, the diversion leaves a dangling link: remove it with `dpkg-divert --remove` by hand.
 
 ## An X11 app run as root doesn't open

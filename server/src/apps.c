@@ -32,6 +32,7 @@
  * (Google Chrome asks for one of its own) is granted once by that unused launch token (wl/xdgact.h
  * xact_take_launch, wl.c launch_was_for, apps_window_names below). */
 #include "apps.h"
+#include "hw/pkclient.h"
 #include "lordlog.h"
 #include "nofile.h"
 #include "iconfind.h"
@@ -1725,6 +1726,10 @@ static int launch(const char *id, const char *file, const char *action, const ch
             if (write(2, msg, sizeof msg - 1) < 0) {}
             _exit(126);
         }
+        /* the session's polkit agent answers for this process, the app it is about to become (hw/pkagent.c, approved
+         * 2026-11-29): an app asking polkit over D-Bus gets LordOS's prompt. Not for a restricted app (above: its view has
+         * no session sockets) nor a Flatpak one. Without an answer within a second the app starts anyway */
+        (void)pkclient_ask(getpid(), 1, 1000);
         execve(prog, argv, environ);
         _exit(127);
     }

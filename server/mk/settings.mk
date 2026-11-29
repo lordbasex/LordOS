@@ -2,7 +2,7 @@
 # Bluetooth (BlueZ over our own D-Bus client), battery and power, date and time, default apps.
 # Objects are added to lord-server as extra prerequisites ($^ in its link rule takes them).
 HW_SRC := src/hw/tabletpower.c src/hw/edid.c src/hw/modes.c src/hw/night.c src/hw/mimeapps.c src/hw/power.c src/hw/jbuf.c src/hw/display.c src/hw/accel.c \
-          src/hw/uevent.c src/hw/sysbus.c src/hw/bt.c src/hw/ppd.c src/hw/hw.c src/hw/hw_admin.c src/hw/battery_admin.c src/hw/batthist.c src/bench/boottest.c src/hw/defaults.c src/hw/notifyd.c src/hw/mpris.c src/hw/mprismeta.c src/hw/hwscan.c src/hw/brframe.c src/hw/pkagent.c src/hw/pkfield.c src/hw/sleeplock.c src/hw/lockstate.c src/hw/logindlock.c src/hw/lid.c src/hw/camuse.c src/ui/js_hw.c \
+          src/hw/uevent.c src/hw/sysbus.c src/hw/bt.c src/hw/ppd.c src/hw/hw.c src/hw/hw_admin.c src/hw/battery_admin.c src/hw/batthist.c src/bench/boottest.c src/hw/defaults.c src/hw/notifyd.c src/hw/mpris.c src/hw/mprismeta.c src/hw/hwscan.c src/hw/brframe.c src/hw/pkagent.c src/hw/pkfield.c src/hw/pkclient.c src/hw/sleeplock.c src/hw/lockstate.c src/hw/logindlock.c src/hw/lid.c src/hw/camuse.c src/ui/js_hw.c \
           src/sysreport/sysreport.c src/sysreport/sysreport_out.c src/sysreport/periph.c src/sysreport/ids.c src/sysreport/smbios.c src/sysreport/facts.c src/sysreport/hwsnap.c src/sysreport/gpureport.c src/hw/rpifw.c \
           src/ui/js_fan.c src/fan/fancurve.c
 HW_HDR := $(wildcard src/hw/*.h) src/apps.h $(wildcard src/sysreport/*.h) $(wildcard src/fan/*.h) src/ui/js_hw.h src/ui/js_fan.h src/kms.h src/vault/dbus.h
@@ -87,14 +87,24 @@ build/brframe-test: tests/brframe_test.c src/hw/brframe.c src/hw/jbuf.c src/sec/
 	./$@ || { rm -f $@; exit 1; }
 # the polkit agent (docs/PRIVACY.md, "Authentication for Linux apps"): its pure parts, and the pkexec front
 test: build/pkfield-test
-build/pkfield-test: tests/pkfield_test.c src/hw/pkfield.c src/hw/pkfield.h
+build/pkfield-test: tests/pkfield_test.c src/hw/pkfield.c src/hw/pkfield.h src/hw/pkexecargs.c src/hw/pkexecargs.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkfield_test.c src/hw/pkfield.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/pkfield_test.c src/hw/pkfield.c src/hw/pkexecargs.c
 	./$@ || { rm -f $@; exit 1; }
-all: build/lord-pkexec
-build/lord-pkexec: src/hw/lord_pkexec.c
+# and its whole flow on a private bus against a stand-in for polkitd (registering, refusals, the prompt, Esc and Cancel,
+# only polkitd may ask, only a registered process is answered); skipped without dbus-daemon or python3-gi
+PKFLOW_SRC := tests/pkagent_flow_test.c src/hw/pkagent.c src/hw/pkfield.c src/hw/pkclient.c src/hw/sysbus.c src/vault/dbus.c \
+              src/hw/jbuf.c src/sec/appid.c src/fw/rules.c src/fw/fwmap.c src/sec/json.c
+test: build/pkagent-flow-test
+build/pkagent-flow-test: $(PKFLOW_SRC) tests/pkagent_flow_test.sh tests/pkagent_mock_polkit.py $(HW_HDR) src/sec/appid.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ src/hw/lord_pkexec.c
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -DPKAGENT_TEST -fsanitize=address,undefined -fno-sanitize-recover=all \
+	    -fno-omit-frame-pointer -o $@ $(PKFLOW_SRC)
+	./tests/pkagent_flow_test.sh || { rm -f $@; exit 1; }
+all: build/lord-pkexec
+build/lord-pkexec: src/hw/lord_pkexec.c src/hw/pkclient.c src/hw/pkclient.h src/hw/pkexecargs.c src/hw/pkexecargs.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ src/hw/lord_pkexec.c src/hw/pkclient.c src/hw/pkexecargs.c
 	chmod g-w $@
 # automatic rotation (accel.c, issue #60): the mount matrix, the orientation with hysteresis, the
 # debounce, and finding the screen's accelerometer in a fake sysfs/udev tree; `build/accel-test --live`

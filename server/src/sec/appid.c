@@ -97,7 +97,7 @@ int appid_session_owner(const char *cg, char *out, size_t n) {
 }
 
 /* in the user's own service manager, but not the manager itself (its init.scope) */
-static int in_user_manager_tree(const char *cg) {
+int appid_in_user_manager(const char *cg) {
     char pre[128];
     unsigned u = (unsigned)getuid();
     int l = snprintf(pre, sizeof pre, "/user.slice/user-%u.slice/user@%u.service/", u, u);
@@ -131,7 +131,7 @@ int appid_lineage_in(const AppidView *v, unsigned pid, char *out, size_t n) {
     if (!v || !pid || v->cgroup(v->u, pid, cg, sizeof cg)) return -1;
     if (appid_session_owner(cg, app, sizeof app) >= 0) return put(out, n, app);
     for (int depth = 0; depth < 16; depth++) {
-        if (!in_user_manager_tree(cg) || !v->mine(v->u, pid)) return -1;
+        if (!appid_in_user_manager(cg) || !v->mine(v->u, pid)) return -1;
         /* a child it made while it was still in a scope */
         ChildScan s = { .v = v, .parent = pid };
         v->session_procs(v->u, child_each, &s);

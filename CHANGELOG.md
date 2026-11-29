@@ -424,6 +424,42 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **`pkexec --disable-internal-agent` from a terminal, and apps that ask polkit over D-Bus, get LordOS's password
+  prompt** (#293; approved by the maintainer on 2026-11-29, recorded in AGENTS.md; docs/PRIVACY.md "Authentication for
+  Linux apps"). From a terminal, lord-pkexec stepped aside so pkexec could use its own text prompt, and
+  `--disable-internal-agent` turns that prompt off, so nothing answered: "No authentication agent found". And a program
+  that asks polkit over D-Bus without pkexec (a disk mount through udisks2, NetworkManager, PackageKit, GNOME Software)
+  never found an agent, because polkit looks for one by the caller's logind session and LordOS's processes are in none
+  (the session logind shows is user@.service's manager session).
+  - lord-pkexec now also asks the session's agent when `--disable-internal-agent` is among pkexec's options, read the
+    way pkexec reads them (`hw/pkexecargs.c`: only before the program, `-u`/`--user` takes the next word, the program's
+    own arguments are never looked at). Without that option a terminal keeps pkexec's own text prompt, as before. Such a
+    registration ends 5 s after its request does (or after 2 minutes if none came), so a later plain `pkexec` in the
+    same shell gets the text prompt again.
+  - The launcher's child registers the app it is about to become (`keep <pid>` on the agent's socket, `hw/pkclient.c`,
+    at most 1 s of wait) right before its `execve`, so polkit finds LordOS's agent for that process for its whole life;
+    gone processes are unregistered (every 2 s at most), and the apps are registered again when polkitd restarts. Not
+    for a restricted app (its view has no session sockets) or a Flatpak app, and not for what an app starts in turn:
+    polkit matches the D-Bus caller's exact process.
+  - The limits are in C: a registration only from this user (`SO_PEERCRED`), for a process of this user that is the
+    asker itself (or lord-pkexec's parent), and of this desktop session (lord-server's cgroup tree or the user's service
+    manager; never an ssh or text-console login, whose commands are no business of the screen). A request is answered
+    only from polkitd's own bus name, only for a process registered here with the same start time, only with an action
+    id, and only when the prompt can say who asks; anything else gets `Cancelled`. The prompt is the same person-only
+    prompt as before (the app, polkit's message with the program and its arguments, the action id, the account; keys
+    only from this computer's keyboards; injected input and Hands refused; protected in every capture). The socket now
+    holds up to 8 waiting asks (it was one, so two launches at once could lose one) and 256 registered processes (64).
+    No root helper, admin action, D-Bus policy or polkit rule was added.
+
+- **The desktop no longer freezes while the Dock checks the Trash** (#291). The Dock asked whether the Trash was full
+  with `lord.fs.trashList()` every 30 s (and whenever the Trash folder changed), on the interface's thread, and that
+  list measures every trashed folder whole (`tree_size`, up to 20,000 entries per folder at every level) in the home's
+  Trash and every mounted disk's: one reporter's `compositor.log` shows the main loop waiting 13.7 s on disk reads
+  (`readdir` under `fs.trashList`, the watchdog's stack). The Dock now asks `lord.fs.trashFullAsync()` (`fstrash_any`:
+  the first name of each trash's `files/` folder, no sizes) on lord-server's file workers, one question at a time
+  (`sdk/fs.js` `trashFull`). Files' Trash view still lists with sizes on the interface's thread; moving it to the
+  workers is next.
+
 - **Text Editor: every long line scrolls sideways** (#296). With the horizontal bar of #264, lines longer than the
   window stayed where they were while shorter ones moved, and caught up only once their end came into view; the last
   line, the longest, never moved. The editor moves each line with its `left` style, which lord-server treats as a move
@@ -595,6 +631,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `build/pkfield-test` grows to 61 checks: pkexec's options as pkexec reads them (`--disable-internal-agent` before
+  and after the program, after `--user`, `--`, `argc` 0), what the agent's socket accepts (`pk_parse_ask`: digits only,
+  `keep`, the pid range), who may register what (`pk_ask_ok`: another user, another user's or root's process, an
+  unrelated process, `keep` for one's parent, a process of no LordOS session) and `pk_reg_find` (a reused pid, a gone
+  process). New `build/pkagent-flow-test` (31 checks, ASan and UBSan): the agent end to end on a private `dbus-daemon`
+  against `tests/pkagent_mock_polkit.py`, a stand-in for polkitd (Gio): registering as the launcher's child and as
+  lord-pkexec, the refusals, the prompt's action, message, program and account, keys counted and never shown, Esc and
+  Cancel answering `Cancelled`, a request for an unregistered process, from a connection that isn't polkitd's or
+  without an action id refused with nothing drawn, and a gone process unregistered; polkit's setuid helper is never
+  started. Skipped without dbus-daemon or python3-gi.
 - `tests/celeste_model_test.mjs` is gone (Celeste's model went with the theme); the theme switch and idle re-render
   scenes (`tests/theme_switch_scene.mjs`, `tests/idle_rerender_scene.mjs`) use Luna in Celeste's place, and the
   per-theme scenes (`always_on_top`, `spotlight_keys`, `theme_cost`, `window_requests`, `workspaces_test.mjs`) and

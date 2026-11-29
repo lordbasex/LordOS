@@ -1510,6 +1510,21 @@ static JSValue f_fs_trash_list(JSContext *c, JSValueConst this_val, int argc, JS
     return a.arr;
 }
 
+/* lord.fs.trashFullAsync() → req: whether any trash holds something, on an fsasync.c worker (the Dock's icon, #291);
+ * the answer comes as __lordFsReply(req, { full }) */
+static char *trash_full_job(const char *arg) {
+    (void)arg;
+    const char *j = fstrash_any() ? "{\"full\":true}" : "{\"full\":false}";
+    return strdup(j);
+}
+static JSValue f_fs_trash_full_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    char err[256] = "";
+    int req = fsasync_submit_fn(trash_full_job, "", err, sizeof err);
+    if (req < 0) return js_throw_line(c, err);
+    return JS_NewInt32(c, req);
+}
+
 static JSValue trash_id_op(JSContext *c, JSValueConst arg, int (*op)(const char *, char *, size_t)) {
     const char *id = JS_ToCString(c, arg);
     if (!id) return JS_EXCEPTION;
@@ -1877,6 +1892,7 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("jobForget", 1, f_fs_job_forget),
     JS_CFUNC_DEF("trash", 1, f_fs_trash),
     JS_CFUNC_DEF("trashList", 0, f_fs_trash_list),
+    JS_CFUNC_DEF("trashFullAsync", 0, f_fs_trash_full_async),
     JS_CFUNC_DEF("restore", 1, f_fs_restore),
     JS_CFUNC_DEF("removeFromTrash", 1, f_fs_trash_remove),
     JS_CFUNC_DEF("emptyTrash", 0, f_fs_trash_empty),
