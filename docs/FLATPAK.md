@@ -872,6 +872,12 @@ network exceptions:
   a number from a closed list of six paths on `flathub.org:443` only, through the `flathub` connector
   (`lordos-net-flathub.scope`, `lordos:flathub`), no redirect, 1 MB, once a day per list, only app ids back
   ("Rankings from Flathub's API" above).
+- **E11 (approved by the maintainer on 2026-11-29). Folders an app may change**: per app, folders outside the person's
+  own ones that its read-only home view binds writable at launch (and `--filesystem=<folder>`), asked the first time in
+  Files ("Open with", "Let a Flatpak App Save Here…") or added in Settings → Flatpak, kept in
+  `~/.config/lordos/flatpak-folders.json` (protected, written only by lord-server from the person's own answers, every
+  field checked again when read); never the home, a hidden, protected or sensitive folder or an ancestor of one, never a
+  link ("Folders an app may change" below).
 
 Not requested now: **E8**, lord-server serving `org.freedesktop.portal.*` interfaces to Flatpak apps
 (portal option B, identity by cgroup), which gets its own review in a later phase. OpenURI and Inhibit
@@ -1311,18 +1317,72 @@ loop keeps turning (81 turns, the longest 0.0 ms, the copy 0.8 s); the original'
 `build/fpak-test` (the copy's path is the only argument after the id, never with `--filesystem`, and only in that app's
 own lent folder). Not yet checked with LibreOffice itself on a VM.
 
-### Saving a new document outside the person's folders (open, 2026-11-29)
+### Folders an app may change (approved by the maintainer on 2026-11-29, for 0.8.9.6.3)
 
 Found by the ws185 QA on the maintainer's PC: a new LibreOffice (Flatpak) document saved from its Save dialog into a
-folder of the home outside `user-dirs.dirs` fails with "access denied". Not a portal problem: LibreOffice's GTK 3 plugin
+folder of the home outside `user-dirs.dirs` failed with "access denied". Not a portal problem: LibreOffice's GTK 3 plugin
 (`libvclplug_gtk3lo.so`, the only one in the Flathub build besides `gen`) uses an in-process `GtkFileChooserDialog`, never
 `GtkFileChooserNative` or `org.freedesktop.portal.FileChooser` (no reference to either in any of its libraries), so it
 browses its own view and writes there directly, and in the view the home is read-only (`home_ro`, E2) but for
 `~/.var/app/<id>`, the person's folders and an opened path: `touch` in such a folder inside the running app's mount
-namespace gives `EROFS`. LordOS sees no request it could answer with a lend. Saving into Documents, Desktop, Downloads
-and the other person's folders works, and so does Save of a file opened with "Open with" (the lent folder above). Making
-other folders writable needs a new decision (it changes `home_ro`): for example folders the person adds per app in
-Settings → Flatpak, bound writable in the view at the next launch, never a protected, sensitive or hidden one.
+namespace gave `EROFS`. LordOS sees no request it could answer with a lend.
+
+So the person may let **one app change one more folder**, asked where LordOS does see the intent, and kept in a list
+only the person edits (`server/src/fpfolders.c`, `sdk/flatpakfolders.jsx`):
+
+- **"Open with"** (Files, `openWithFlatpak`): a file whose folder is read-only in the app's view (the case that lends a
+  copy, `lord.flatpak.openFolder` → `ask`), the first time for that app and folder, opens a person-only sheet:
+  "Allow {App} to change the folder "{folder}"?" with **Only This File** (the lent copy, as before; the answer is kept,
+  so it isn't asked again), **Allow the Folder** (added to the list; the app is then launched with the folder bound
+  writable and opens the file in place, no copy) and Cancel. While the app is already running, a new launch hands the
+  file to the running instance, whose view was built without the folder: the file goes through the lent copy first,
+  the folder is added after, and a notification says it applies the next time the app starts. LordOS never restarts the
+  app itself: it can't tell whether a document in it is unsaved.
+- **Files → right click on a folder, or on the background of a folder's view → "Let a Flatpak App Save Here…"**: pick the
+  app (a person-only sheet with the installed Flatpak apps), then the same confirmation (`grantFolder`).
+- **Settings → Flatpak → Apps → the app's page**: "Folders this app may change", with **Add…** (LordOS's own folder
+  picker) and **Remove** (confirmed), each folder that is no longer usable marked "Not available … skipped", and the
+  folders answered with "Only this file", each with **Ask Again**. The whole Flatpak page is person-only and never lent
+  to an AI agent (`sdk/handsdeny.js`: `handsDeny` true).
+
+**Which folders.** `fpf_folder_ok` accepts only a canonical path (`path_canonical`) that is exactly what `realpath` gives
+(no link anywhere on its way), a real folder, inside the home or the user's mounts (`fsops_allowed`) but never the home
+itself nor `/media/<user>` or `/run/media/<user>` themselves, with no element starting with `.` (no hidden folder, and
+so nothing under `~/.config`, `~/.local`, `~/.var/app`, `~/.ssh`…), no `:` (Flatpak's own `--filesystem` syntax) and no
+control character, not protected (`fsops_protected_resolved`: a protected path, or a folder holding one, with every
+protected path resolved) and allowed by the launcher's grant rules (`apps_grant_ok`: the `sensitive` and
+`lend_sensitive` lists, which also refuse every ancestor of those). Why a folder was refused is told to the person
+(`flathub.folders.why.*`).
+
+**The list.** `~/.config/lordos/flatpak-folders.json`
+(`{"version":1,"apps":{"<id>":{"allow":[…],"only":[…]}}}`; at most 16 folders and 64 "Only this file" answers per app),
+in `fsops_protected` with its `.tmp` (no `lord.fs` write; `~/.config/lordos` is hidden from every Flatpak app and
+read-only in its view), written only by lord-server: a new file (`O_EXCL`, `O_NOFOLLOW`, 0600), fsync'd, renamed over
+the old one, in a folder opened with no link that is the person's and nobody else's to write. A file that is a link,
+another user's, group- or world-writable, too large or not JSON is not read and nothing is written over it. Every field
+is checked again when read: an id that isn't a Flatpak id, a path that isn't canonical, a number, a duplicate or an entry
+past the limits is left out. Only three natives change it, `lord.flatpak.allowFolder`, `revokeFolder` and
+`folderFileOnly`, and `hands_native_guard` refuses all three to an AI agent's input; `lord.flatpak` is in neither the
+broker (isolated apps) nor a community theme's realm. Every change logs one line in the compositor log ("fpfolders: <id>
+may now change <folder> (the person's answer)").
+
+**At launch** (`flatpak_folders` in `apps.c`, for an unrestricted or device-restricted app; never with `no-files`), each
+listed folder is checked again (`fpf_list` live: a folder that vanished, became a link or is now protected is skipped
+with a log line), bound writable over the read-only home as the person's folders are (one on a mount outside the home
+is writable in the view already) and given to Flatpak as `--filesystem=<folder>` (`FpakRun.folders`, at most 16, each
+checked again by `fpak_argv`). A Spawn of the same app (E9) gets the same `--filesystem` options. No new admin action and
+no root: everything runs with lord-server's own user rights.
+
+Tested by `build/fpfolders-test` (62 checks: which folders, with a link, a folder through a link, `//`, `/./`, `..`, a
+`/` at the end, a `:`, a newline, a file, a missing folder, outside the home, the home, a hidden folder, `~/.var/app`, a
+folder the grant rules refuse, a folder holding a protected file and its ancestor; the answers and the limit; the file
+read back with bad fields, as a link, group-writable, not JSON, in a list folder that is a link; a folder gone or turned
+into a link skipped at launch and marked unavailable), `build/fpak-test` (`--filesystem` per folder before the id, a
+wrong one or too many or with `no-files` refused), `build/hands-test`, `build/fsops-test`,
+`tests/flatpak_folders_model_test.mjs` (the steps of each answer, running or not) and the headless scene
+`tests/app_scene_headless.sh settings_flatpak_folders_scene` (the sheet in Files, Only This File remembered, the app
+picked and confirmed, Settings' apps and the app's page with a folder gone, Remove, the file on disk, `lord.fs` refused).
+Not yet checked with LibreOffice itself on a VM.
 
 ### Steam (decided 2026-11-22)
 
