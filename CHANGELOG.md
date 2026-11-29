@@ -11,6 +11,55 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Settings → Appearance is a gallery of desktop styles, and community styles install from LordOS's signed catalog**
+  (approved by the maintainer on 2026-11-28 as two security exceptions, recorded in AGENTS.md "The desktop styles
+  catalog and installs from it"; design: docs/design/THEMES-CATALOG.md; the approved mockup). In development for
+  0.8.9.6.3; the latest release is 0.8.9.6.2 Beta.
+  - **The catalog, checked in C.** lord-server fetches `https://lordos.org/themes/catalog.json` and `.sig` through
+    `lord-fetch`'s new job `FQ_THEMES` (a fixed address compiled into both; the Store's connector, so the firewall and
+    Monitor show it as `lordos:store`), only when Appearance's catalog part opens (at most every 6 hours; a failure isn't
+    retried sooner) or when the person presses Refresh / Try Again; never in the background or at login, no cookie, no
+    query string, `User-Agent: LordOS`. `server/src/ui/themecat.c` verifies the Ed25519 signature with the release key
+    (as the SHA256SUMS lists), then every limit of the schema (`additionalProperties` false, the id, text, version,
+    license, URL and hash patterns, the counts, `kind`, a zip only for a community style and exactly at its release URL
+    `…/releases/download/<id>-<version>/<id>-<version>.zip`, commit-pinned screenshots in the matching repository, the
+    order, a revoked archive not listed, `expires` after `updated`), then the rollback guard (a lower `sequence` than the
+    one accepted, or the same with other bytes, is refused). The last good pair and its state are kept in
+    `~/.local/share/lordos/themes-catalog/` (0700, now on `lord.fs`'s deny list) and checked again in full when read; an
+    expired catalog is still used with "This list may be out of date". JavaScript only gets a cleaned copy
+    (`lord.themes.catalog()`: no URL; screenshots as flags, the zip as its size and SHA-256).
+  - **Install and Update by id** (`lord.themes.installFromCatalog(id)`): the zip's address, size and SHA-256 are the
+    catalog's; `lord-fetch` downloads it from github.com, following one redirect and only to GitHub's file hosts, into a
+    sealed memfd; it is used only when the size and SHA-256 match, and then it goes through the existing install-from-file
+    path (lord-themec's checks and build, the trust sheet, the community realm). The archive must build the id the
+    catalog lists. An official id, an unknown id, a revoked archive or a style that needs a newer LordOS is refused.
+    `install.json` now records where a theme came from, its zip's SHA-256 (from a file too) and the catalog's sequence;
+    a revoked installed theme isn't started (lord-server goes back to Flow as for a failed one) and Appearance offers to
+    remove it. Real screenshots come the same way (`lord.themes.catalogShot`), kept by their SHA-256 (64 MB at most).
+    `HttpResp.location` grew to 4 KB for GitHub's signed redirects (Mail and DAV keep refusing redirects over 1 KB).
+  - **The new page** (`apps/settings/Appearance.jsx`, pure logic in `sdk/themecatalog.js`): a hero with the selected
+    style's large picture split dark | light (its real screenshots, else drawn from its wallpaper and frames), ★ Official
+    or Community, In use, author, categories, version, description, the Mode control for the picture (Dark | Light, Dark,
+    Light, Automatic), "Theme wallpaper: …", Apply / In use / Install / Update / Remove and Style Settings; search, the
+    filters with their counts and Install from a File… as a drop-or-choose panel that says what is checked before it
+    runs; categories as stacked cards that fan out under the pointer (Official, Community and the catalog's; a style in
+    several); a category's grid of cards (lift and "See How It Looks", a click selects into the hero); and each style's
+    page with the tabs General (Mode cards, accent, transparency, reduce motion, scroll bars, its wallpaper; they apply
+    to all of LordOS), Windows (the window options and browsers' frames), "<Style> Options" (its theme.json options and
+    parts) and About (author, organization, license, version, categories, repository, verified or isolated, where it
+    came from). Every setting that was on the old page is in those tabs; the settings search keys were regenerated.
+    Keyboard: Tab to the stacks and the grid, arrow keys, Enter; right to left (the pictures stay left to right). Hands:
+    Install, Update, Remove and Apply are `final`, `themes.installFromCatalog` is refused to an agent's input, and
+    installing from a file stays the person's own.
+  - **Mode → Automatic** (`settings.modeAuto`, a new key: no migration): dark from sunset to sunrise in the person's time
+    zone (19:00 to 07:00 without coordinates), applied when the hour crosses, so a change by hand stays until the next
+    one (`sdk/automode.js`).
+  - Every new text in all 35 languages.
+  - Tests: `build/themecat-test` (2,940 checks: the signature, every format refusal, sequence, expiry, revoked, the clean
+    copy, the cache read back, downloads refused for size, hash, a redirect elsewhere, revoked, official and newer, a
+    20,000-round fuzz of the parser, and the published catalog verified with the release key), `build/themes-fetch-test`
+    (55: the fixed address, the caps, redirects, lord-fetch's refusals), `theme_catalog_model_test.mjs` (50), and the
+    headless scene `settings_appearance_scene` in Flow, Classic and Arabic, with screenshots.
 - **Hands: the person can lend one person-only window to the agent, the final button stays theirs** (approved by the
   maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/HANDS.md "Preparing a window"). Until
   now a person-only window or page (Backups, Settings → Network, Cloud, Web apps…) was closed to agents altogether, so the

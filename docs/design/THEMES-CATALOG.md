@@ -1,7 +1,10 @@
 # The desktop styles catalog (design)
 
 Status: design approved in outline by the maintainer on 2026-11-28 (the mockups and the points below); the tool, the
-schema and the website are built on `feat/themes-catalog`. Everything marked **NEEDS MAINTAINER APPROVAL** is a new
+schema and the website are built on `feat/themes-catalog`. (2026-11-28) The two exceptions of §3.2 and §3.5 were
+approved and phases 3 and 4 are built on `feat/appearance-catalog` (`server/src/ui/themecat.c`, `server/src/fetch/tcsvc.c`,
+`apps/settings/Appearance.jsx`); the screenshots are kept in the protected `themes-catalog/shots/` folder rather than
+`~/.cache` (§9), and the Privacy switch of §10 is not built yet. Everything marked **NEEDS MAINTAINER APPROVAL** is a new
 security exception in the sense of AGENTS.md and must not be built until it is approved. Related: [THEMES-PLAN.md](../THEMES-PLAN.md)
 (stage 3, "a theme store"), [THEMES-GUIDE.md](../THEMES-GUIDE.md) §6 (community themes from a file), [SIGNING.md](../SIGNING.md),
 [WALLPAPERS.md](../WALLPAPERS.md).
