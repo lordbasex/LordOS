@@ -45,7 +45,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     runs; categories as stacked cards that fan out under the pointer (Official, Community and the catalog's; a style in
     several); a category's grid of cards (lift and "See How It Looks", a click selects into the hero); and each style's
     page with the tabs General (Mode cards, accent, transparency, reduce motion, scroll bars, its wallpaper; they apply
-    to all of LordOS), Windows (the window options and browsers' frames), "<Style> Options" (its theme.json options and
+    to all of LordOS), the window options tab (window buttons, move and resize, tiling, browsers' frames), "<Style> Options" (its theme.json options and
     parts) and About (author, organization, license, version, categories, repository, verified or isolated, where it
     came from). Every setting that was on the old page is in those tabs; the settings search keys were regenerated.
     Keyboard: Tab to the stacks and the grid, arrow keys, Enter; right to left (the pictures stay left to right). Hands:
