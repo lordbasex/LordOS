@@ -806,7 +806,9 @@ theme, language and RTL, and Monitor and the firewall all work as for any isolat
   *Open*, a Dock quick action, a link from another app) reaches the process as an `open` broker event
   (`lord.broker.openArgs`, `brokersrv_open_args`): now if it runs, or right after it starts. Args are a
   JSON object of at most 16 KiB; `BOP_SYS_OPEN` from an app only reaches Mail, Calendar, Contacts
-  and Reminders, with at most 1.5 KiB and never a `path`.
+  and Reminders, with at most 1.5 KiB and never a `path`. (0.8.9.6.3) A launch to Mail whose args carry `guidePage`
+  is Mail's app-password guide: the session opens that key's fixed address from its own table
+  (`sdk/mailguidemodel.js`) in the default browser, or nothing; the app never names an address (docs/MAIL.md).
 - **Time zone and text.** The app reads the local time zone before the sandbox (`tzset()`), so
   dates are local; `lord.measureText` is available in app processes (Mail's body editor).
 - **Process name.** The app process is named after its id (`PR_SET_NAME`), so `ps` and Monitor

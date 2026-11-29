@@ -698,6 +698,7 @@ EOF
     else skip "cloud-crypt-integration" "python3, fusermount3, build/cloud-harness and lordos-rclone"; fi
     if have node; then run "mail-foldertree-test (apps/mail)" node tests/mail_foldertree_test.mjs; fi
     if have node; then run "mail-auth-model-test (sdk/mailauthmodel.js)" node tests/mail_auth_model_test.mjs; fi
+    if have node; then run "mail-guide-model-test (sdk/mailguidemodel.js)" node tests/mail_guide_model_test.mjs; fi
     if have node; then run "balance-model-test (apps/settings/balance.js)" node tests/balance_model_test.mjs; fi
     # the lock around a system sleep (sdk/idlemodel.js, issue #36)
     if have node; then run "idle-model-test (sdk/idlemodel.js)" node tests/idle_model_test.mjs

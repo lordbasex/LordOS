@@ -289,7 +289,32 @@ table (`sdk/mail.js`, `PROVIDERS`, in the spirit of Mozilla's ISPDB; nothing is 
 | anything else | imap.&lt;domain&gt;:993 | smtp.&lt;domain&gt;:465 | a guess; *Set the servers by hand* shows every field |
 
 None of the four providers was tested here (no real accounts were used, by design); the settings
-are the providers' published ones. A CalDAV/CardDAV account (Nextcloud, Radicale, Fastmail…)
+are the providers' published ones.
+
+**App-password guide (0.8.9.6.3).** As soon as the address typed is one of these four, the sheet shows, above the
+password field, the numbered steps to make that provider's app password, with an **Open Page** button on each step that
+has a page (`sdk/mailguidemodel.js`, `apps/mail/Setup.jsx` `ProviderGuide`; the provider names are data passed as
+`{name}`, never words in the catalogs):
+
+| Provider | Steps | Pages opened |
+|---|---|---|
+| Gmail | 2-Step Verification on → App passwords → name it "LordOS Mail", Create → paste the 16 letters (spaces don't matter). Note: work or school accounts (Google Workspace) and Advanced Protection may have app passwords turned off by an administrator | `https://myaccount.google.com/signinoptions/two-step-verification`, `https://myaccount.google.com/apppasswords` |
+| Yahoo | Account security → Generate app password → name it, paste it | `https://login.yahoo.com/account/security/app-passwords` |
+| iCloud | two-factor authentication on → account.apple.com → Sign-In and Security → App-Specific Passwords → paste it | `https://account.apple.com` |
+| Outlook.com | two-step verification on → app password page → paste it. Note: the provider is retiring password sign-in for IMAP, so it may not work | `https://account.live.com/proofs/AppPassword` |
+
+The iCloud preset of *Calendars & Contacts* shows the same iCloud steps. Any other provider keeps the generic line.
+**Gmail's spaces:** Google shows the password in four groups of four; Mail removes every space from a Gmail password
+before keeping it (adding the account, and *Password…* later for an account at a Gmail address:
+`cleanAppPassword`). Other providers' passwords are kept exactly as typed. The password is never logged or shown.
+
+*Open Page* uses the normal default-browser path (`openUrl`). The isolated Mail process has no `lord.apps.launchUri`,
+so it sends the session a `BOP_SYS_OPEN` to `mail` whose only arg is `{ "guidePage": "<key>" }`; the session
+(`sdk/sysopen.js`) looks the key up in its own copy of the table and opens that fixed address, or drops the request.
+The app never sends an address, no Mail window opens, and no new permission or broker request exists for it. Tests:
+`tests/mail_guide_model_test.mjs` (the table, the pages, the spaces), and the headless scene
+`tests/app_scene_headless.sh mail_setup_scene OUT` (the Gmail steps under the address, the first button asking for the
+2-Step Verification page, the iCloud calendars preset). A CalDAV/CardDAV account (Nextcloud, Radicale, Fastmail…)
 is added with its URL; discovery follows `current-user-principal`, `calendar-home-set` /
 `addressbook-home-set` and `/.well-known/caldav` / `/.well-known/carddav`.
 

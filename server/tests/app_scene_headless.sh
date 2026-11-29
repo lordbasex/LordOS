@@ -14,7 +14,8 @@
 # files_conflict_headless_scene (Files asks on a taken name: Merge, then Replace; the Trash holds the old ones, #263), and
 # theme_tour_scene (any theme in themes/<id>, a community one too, the way a reviewer looks at it: the desktop, two
 # windows, a sidebar app; lordos-theme-kit's tour; run it in ar too), and theme_shots_scene (0.8.9.6.3: a theme's README
-# pictures, dark or light: its own wallpaper, Settings → Appearance and the Calculator; SCENE_SIZE=1920x1080).
+# pictures, dark or light: its own wallpaper, Settings → Appearance and the Calculator; SCENE_SIZE=1920x1080), and
+# mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
