@@ -374,5 +374,14 @@
   "updates.qemuTitle": "Machines in sluimerstand gaan na deze update misschien niet verder ({count})",
   "updates.qemuText": "Deze update verandert QEMU, en een sessie die één QEMU-versie bewaarde, laadt misschien niet in een andere. Sluit die machines eerst af, of kies bij het starten Toch hervatten of Bewaarde staat weggooien.",
   "native.aiImage.name": "LordOS AI-beeldhulpmiddelen",
-  "native.aiImage.summary": "Vergroot afbeeldingen vier keer met detail (Real-ESRGAN), gewoon op je eigen computer."
+  "native.aiImage.summary": "Vergroot afbeeldingen vier keer met detail (Real-ESRGAN), gewoon op je eigen computer.",
+  "native.machines.name": "Machines",
+  "native.machines.summary": "Andere besturingssystemen in vensters, elke machine in een eigen sandbox.",
+  "native.databases.name": "Databases",
+  "native.databases.summary": "Een client voor MySQL en MariaDB: favorieten, structuur, inhoud, query's en een console, elke verbinding in een eigen sandbox.",
+  "native.cat.system": "Systeem",
+  "native.cat.development": "Ontwikkeling",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Spraak",
+  "native.machinesRunning": "Er draait een virtuele machine. Zet die uit in Machines voordat je het verwijdert: verwijderen stopt nooit een draaiende machine."
 }

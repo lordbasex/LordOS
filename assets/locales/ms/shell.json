@@ -949,5 +949,9 @@
   "luna.start": "Mula",
   "picker.folderName": "Nama folder",
   "picker.createFolder": "Cipta",
-  "picker.folderExists": "Sudah ada sesuatu dengan nama ini di sini."
+  "picker.folderExists": "Sudah ada sesuatu dengan nama ini di sini.",
+  "optional.notice": "{name} tidak dipasang",
+  "optional.noticeBody": "Ini ialah apl pilihan LordOS. Pasangnya dari Kedai untuk menggunakannya.",
+  "optional.install": "Pasang",
+  "optional.searchHint": "Pasang dari Kedai"
 }

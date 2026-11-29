@@ -27,6 +27,7 @@ import { iconSrc } from './iconsrc.js';
 import { listApps, wm, windows, appRegistry, getApp as registryApp, openAllowed } from './windows.js';
 import { appsOff } from './appsoff.js';
 import { launchable } from './appsoffmodel.js';
+import { refreshOptionalApps } from './optionalapps.js';
 import { webApps, refreshWebApps, launchWebApp, webAppOfWindow } from './webapps.js';
 import { isGuestAppId } from './guestappsmodel.js';
 import { launcherItem, webAppOfKey, windowLabel, profileColor, profileHex, profileInitial, profileOf } from './webappsmodel.js';
@@ -143,6 +144,7 @@ function readLinux() {
 // Re-reads the .desktop files (after installing or removing packages; it's cheap: the server
 // only re-reads if the folders changed).
 export function refreshApps() {
+  refreshOptionalApps();            // an optional app's package installed or removed (Machines, Databases): in or out of the list
   const fp = readFlatpak(), fpNow = flatpak.get();
   if (fp.length !== fpNow.length || fp.some((a, i) => a.id !== fpNow[i].id || a.name !== fpNow[i].name || a.icon !== fpNow[i].icon)) flatpak.set(fp);
   const next = readLinux(), now = linux.get();

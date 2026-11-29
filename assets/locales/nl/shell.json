@@ -956,5 +956,9 @@
   "luna.start": "Start",
   "picker.folderName": "Mapnaam",
   "picker.createFolder": "Aanmaken",
-  "picker.folderExists": "Hier staat al iets met deze naam."
+  "picker.folderExists": "Hier staat al iets met deze naam.",
+  "optional.notice": "{name} is niet geïnstalleerd",
+  "optional.noticeBody": "Dit is een optionele app van LordOS. Installeer hem via de Store om hem te gebruiken.",
+  "optional.install": "Installeren",
+  "optional.searchHint": "Installeren via de Store"
 }

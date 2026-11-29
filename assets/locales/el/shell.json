@@ -956,5 +956,9 @@
   "luna.start": "Έναρξη",
   "picker.folderName": "Όνομα φακέλου",
   "picker.createFolder": "Δημιουργία",
-  "picker.folderExists": "Υπάρχει ήδη κάτι με αυτό το όνομα εδώ."
+  "picker.folderExists": "Υπάρχει ήδη κάτι με αυτό το όνομα εδώ.",
+  "optional.notice": "Η εφαρμογή {name} δεν είναι εγκατεστημένη",
+  "optional.noticeBody": "Είναι μια προαιρετική εφαρμογή του LordOS. Εγκαταστήστε την από το Κατάστημα για να τη χρησιμοποιήσετε.",
+  "optional.install": "Εγκατάσταση",
+  "optional.searchHint": "Εγκατάσταση από το Κατάστημα"
 }

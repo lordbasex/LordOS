@@ -9,11 +9,12 @@ import { createElement as h, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Image, addListener, screen, mainBox, displays } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { useTheme } from './theme.js';
-import { t, tOptional, formatNumber, formatDate, locale } from './i18n.js';
+import { t, tOptional, formatNumber, formatDate, locale, appName } from './i18n.js';
 import { settings } from './settings.js';
 import { wm, getApp, windows } from './windows.js';
 import { useLauncherApps, launchApp } from './apps.js';
 import { isAppOff } from './appsoff.js';
+import { installableApps, openStorePage } from './optionalapps.js';
 import { clipboard, clipboardHistory } from './clipboard.js';
 import { logOut } from './sessionrestore.jsx';
 import { dndActive, notifyPrefs } from './notify.js';
@@ -312,6 +313,12 @@ function buildResults(raw, apps) {
     .filter((x) => x.s > 0).map((x) => ({ ...x, s: x.s + usageBoost(`app:${x.a.id}`) })).sort((x, y) => y.s - x.s).slice(0, 6)
     .map(({ a, s }) => ({ key: `app:${a.id}`, score: s, title: a.name, subtitle: a.comment || a.genericName || t(`store.kind.${a.kind}`),
       Icon: a.Icon, preview: { kind: 'app', app: a }, run: () => launchApp(a.id) })));
+  // optional LordOS apps whose package isn't installed (Machines, Databases; sdk/optionalapps.js): their Store page, first
+  // among the Store's results
+  const install = installableApps().map((a) => ({ a, name: appName(a) })).map((x) => ({ ...x, s: best(q, x.name, tOptional(`shell.spotlight.keywords.${x.a.id}`), x.a.id) }))
+    .filter((x) => x.s > 0).sort((x, y) => y.s - x.s).slice(0, 2)
+    .map(({ a, name, s }) => ({ key: `install:${a.id}`, score: s * 0.9, title: name, subtitle: t('shell.optional.searchHint'),
+      Icon: a.Icon, run: () => openStorePage(a.id) }));
 
   // settings
   add('settings', SETTINGS.map((id) => ({ id, name: tOptional(`settings.section.${id}`), kw: tOptional(`settings.keywords.${id}`) }))
@@ -367,9 +374,10 @@ function buildResults(raw, apps) {
   if (q.length >= 3 && typeof lord.pkg !== 'undefined' && lord.pkg.available()) {
     let res = [];
     try { res = lord.pkg.search(query, { limit: 20, every: true, lang: locale.get().lang.split('-')[0] }).filter((r) => r.app && !r.installed).slice(0, 5); } catch (e) { res = []; }
-    add('store', res.map((r) => ({ key: `store:${r.name}`, score: 10, title: r.app.name, subtitle: r.app.summary || r.summary, image: r.app.icon,
+    install.push(...res.map((r) => ({ key: `store:${r.name}`, score: 10, title: r.app.name, subtitle: r.app.summary || r.summary, image: r.app.icon,
       preview: { kind: 'pkg', pkg: r }, run: () => wm.open('store', { args: { search: query, package: r.name } }) })));
   }
+  add('store', install);
   // sections are ordered by their best result (the calculator always on top)
   return sections.sort((a, b) => b.top - a.top);
 }

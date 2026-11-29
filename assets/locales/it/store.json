@@ -374,5 +374,14 @@
   "updates.qemuTitle": "Le macchine sospese potrebbero non riprendere dopo questo aggiornamento ({count})",
   "updates.qemuText": "Questo aggiornamento cambia QEMU, e una sessione salvata da una versione di QEMU potrebbe non caricarsi in un'altra. Spegni prima quelle macchine, oppure scegli Riprendi comunque o Scarta lo stato salvato quando partono.",
   "native.aiImage.name": "Strumenti immagine IA di LordOS",
-  "native.aiImage.summary": "Ingrandisci le immagini quattro volte con dettaglio (Real-ESRGAN), direttamente sul tuo computer."
+  "native.aiImage.summary": "Ingrandisci le immagini quattro volte con dettaglio (Real-ESRGAN), direttamente sul tuo computer.",
+  "native.machines.name": "Macchine",
+  "native.machines.summary": "Altri sistemi operativi in finestre, ogni macchina nella propria sandbox.",
+  "native.databases.name": "Database",
+  "native.databases.summary": "Un client per MySQL e MariaDB: preferiti, struttura, contenuto, query e una console, ogni connessione nella propria sandbox.",
+  "native.cat.system": "Sistema",
+  "native.cat.development": "Sviluppo",
+  "native.cat.media": "Multimedia",
+  "native.cat.voice": "Voce",
+  "native.machinesRunning": "Una macchina virtuale è in esecuzione. Spegnila in Macchine prima di rimuoverla: rimuovere non ferma mai una macchina in esecuzione."
 }

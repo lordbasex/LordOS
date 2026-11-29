@@ -956,5 +956,9 @@
   "luna.start": "Başlat",
   "picker.folderName": "Qovluğun adı",
   "picker.createFolder": "Yarat",
-  "picker.folderExists": "Burada bu adda artıq nəsə var."
+  "picker.folderExists": "Burada bu adda artıq nəsə var.",
+  "optional.notice": "{name} quraşdırılmayıb",
+  "optional.noticeBody": "Bu, LordOS-un isteğe bağlı tətbiqidir. İstifadə etmək üçün onu Mağaza bölməsindən quraşdırın.",
+  "optional.install": "Quraşdır",
+  "optional.searchHint": "Mağaza bölməsindən quraşdır"
 }

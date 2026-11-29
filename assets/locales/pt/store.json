@@ -374,5 +374,14 @@
   "updates.qemuTitle": "Máquinas suspensas podem não retomar após esta atualização ({count})",
   "updates.qemuText": "Esta atualização muda o QEMU, e uma sessão salva por uma versão do QEMU pode não carregar em outra. Desligue essas máquinas antes, ou escolha Retomar mesmo assim ou Descartar o estado salvo quando iniciarem.",
   "native.aiImage.name": "Ferramentas de imagem com IA do LordOS",
-  "native.aiImage.summary": "Amplie imagens quatro vezes com detalhes (Real-ESRGAN), no seu próprio computador."
+  "native.aiImage.summary": "Amplie imagens quatro vezes com detalhes (Real-ESRGAN), no seu próprio computador.",
+  "native.machines.name": "Máquinas",
+  "native.machines.summary": "Outros sistemas operacionais em janelas, cada máquina em seu próprio sandbox.",
+  "native.databases.name": "Bancos de dados",
+  "native.databases.summary": "Um cliente de MySQL e MariaDB: favoritos, estrutura, conteúdo, consultas e um console, cada conexão em seu próprio sandbox.",
+  "native.cat.system": "Sistema",
+  "native.cat.development": "Desenvolvimento",
+  "native.cat.media": "Mídia",
+  "native.cat.voice": "Voz",
+  "native.machinesRunning": "Há uma máquina virtual em execução. Desligue-a em Máquinas antes de removê-lo: remover nunca para uma máquina em execução."
 }

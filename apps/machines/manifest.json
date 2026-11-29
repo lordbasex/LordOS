@@ -8,5 +8,6 @@
   "dock": false,
   "singleWindow": true,
   "permissions": ["fs:home"],
-  "category": "System"
+  "category": "System",
+  "optional": { "package": "lordos-machines", "store": "machines" }
 }

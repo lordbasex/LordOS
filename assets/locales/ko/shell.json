@@ -949,5 +949,9 @@
   "luna.start": "시작",
   "picker.folderName": "폴더 이름",
   "picker.createFolder": "만들기",
-  "picker.folderExists": "이 이름을 가진 항목이 이미 여기에 있습니다."
+  "picker.folderExists": "이 이름을 가진 항목이 이미 여기에 있습니다.",
+  "optional.notice": "{name}이(가) 설치되어 있지 않습니다",
+  "optional.noticeBody": "LordOS의 선택 앱입니다. 사용하려면 스토어에서 설치하십시오.",
+  "optional.install": "설치",
+  "optional.searchHint": "스토어에서 설치"
 }

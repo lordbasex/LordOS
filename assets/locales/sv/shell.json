@@ -956,5 +956,9 @@
   "luna.start": "Start",
   "picker.folderName": "Mappnamn",
   "picker.createFolder": "Skapa",
-  "picker.folderExists": "Det finns redan något med det här namnet här."
+  "picker.folderExists": "Det finns redan något med det här namnet här.",
+  "optional.notice": "{name} är inte installerad",
+  "optional.noticeBody": "Det här är en valfri app i LordOS. Installera den från Butik för att använda den.",
+  "optional.install": "Installera",
+  "optional.searchHint": "Installera från Butik"
 }

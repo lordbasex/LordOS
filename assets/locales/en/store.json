@@ -374,5 +374,14 @@
   "updates.qemuTitle": "Suspended machines may not resume after this update ({count})",
   "updates.qemuText": "This update changes QEMU, and a session saved by one QEMU build may not load in another. Shut those machines down first, or choose Resume anyway or Discard saved state when they start.",
   "native.aiImage.name": "LordOS AI image tools",
-  "native.aiImage.summary": "Enlarge pictures four times with detail (Real-ESRGAN), right on your computer."
+  "native.aiImage.summary": "Enlarge pictures four times with detail (Real-ESRGAN), right on your computer.",
+  "native.machines.name": "Machines",
+  "native.machines.summary": "Other operating systems in windows, each machine in its own sandbox.",
+  "native.databases.name": "Databases",
+  "native.databases.summary": "A MySQL and MariaDB client: favorites, structure, content, queries and a console, each connection in its own sandbox.",
+  "native.cat.system": "System",
+  "native.cat.development": "Development",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Voice",
+  "native.machinesRunning": "A virtual machine is running. Shut it down in Machines before removing it: removing never stops a running machine."
 }

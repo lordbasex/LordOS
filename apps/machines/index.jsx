@@ -4,7 +4,7 @@
 // opened with args.machine is a machine's window, args.configure its Configure window, args.logs its logs, args.guestWin
 // one window of a guest in apps mode (appsmode.jsx), args.settings Machines settings (settingswin.jsx).
 import { useEffect } from 'react';
-import { useAppWindow, addListener, wm, t as tr, registerDockActions, registerDockActivate, registerWindowMenuItems, registerOpenProviders, registerBundle, SkinHeader, appName, getApp } from '@lordos/sdk';
+import { useAppWindow, addListener, wm, t as tr, registerDockActions, registerDockActivate, registerWindowMenuItems, registerOpenProviders, registerBundle, SkinHeader, appName, getApp, appInstalled, whenAppInstalled } from '@lordos/sdk';
 import { Library, AppMark, openInMachine, openMachine } from './library.jsx';
 import { startGuestLauncher } from './guestlaunch.js';
 import { openMachines, windowsNeedsTools } from './openwith.js';
@@ -27,6 +27,12 @@ import { RecoveryKeyWindow } from './vmkey.jsx';
 
 export function Icon({ size }) { return <AppMark size={size} />; }
 
+// (0.8.9.6.3) an optional app: lord-vm and lord-vmdisplay come in the lordos-machines package, which a new system doesn't
+// install (docs/PACKAGES.md, "Optional LordOS apps"; manifest "optional"). Without them Machines is out of the launcher and
+// the Dock, search offers its Store page, and opening it (a .lordvm folder in Files, Monitor's "Show in Machines") shows
+// a notice with Install. The machines in ~/Machines are the person's and stay where they are.
+export const available = () => (typeof lord === 'undefined' || !lord.vm || typeof lord.vm.available !== 'function' ? true : !!lord.vm.available());
+
 // The library (the window without arguments, id "machines") is always one step away: the first item of the Dock's
 // menu, the first of every Machines window's Window menu (❖0 in a machine's window), and a click on the Dock item when
 // only machines are open
@@ -44,7 +50,7 @@ registerWindowMenuItems('machines', () => [{ label: tr('machines.libraryMenu'), 
 // "‹name› (Windows)"; the natural handler of a program for another system (.exe, .msi…) when no app here opens it. An off
 // or suspended machine is started (a double click asks first: needsStart); the file is copied in and opened there.
 registerOpenProviders('machines', () => {
-  if (typeof lord === 'undefined' || !lord.vm || typeof lord.vm.list !== 'function') return [];
+  if (typeof lord === 'undefined' || !lord.vm || typeof lord.vm.list !== 'function' || !appInstalled('machines')) return [];
   let list = [];
   try { list = lord.vm.list() || []; } catch (e) { list = []; }
   const out = openMachines(list, readMeta).map((m) => ({
@@ -67,12 +73,13 @@ const machineAt = (path) => { try { return (lord.vm.list() || []).find((m) => m.
 registerBundle({ id: 'machines', suffix: '.lordvm', kind: () => tr('machines.bundle.machine'), open: (path) => { const m = machineAt(path); if (m) openMachine(m); else openLibrary(); } });
 registerBundle({ id: 'machines', suffix: '.lordgroup', kind: () => tr('machines.bundle.group'), open: () => openLibrary() });
 
-// the `machines` command's start and open go through this session (cli.js); a moment after the desktop is up
-setTimeout(startMachinesCli, 1000);
+// the `machines` command's start and open go through this session (cli.js); a moment after the desktop is up. Each one
+// only once lordos-machines is installed: at login, or when the Store installs it during the session
+setTimeout(() => whenAppInstalled('machines', startMachinesCli), 1000);
 // Search, start with the session, the battery notice and "Pause while I'm away" (ties.js)
-setTimeout(startMachinesTies, 1500);
+setTimeout(() => whenAppInstalled('machines', startMachinesTies), 1500);
 // the guests' apps of machines that are off, in the launcher and search (guestlaunch.js, 6.12)
-setTimeout(() => startGuestLauncher(openMachine), 1500);
+setTimeout(() => whenAppInstalled('machines', () => startGuestLauncher(openMachine)), 1500);
 // apps mode's item by the clock, one per machine in it (appsstatus.jsx)
 startAppsStatus();
 

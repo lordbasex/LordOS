@@ -963,5 +963,9 @@
   "luna.start": "Pradžia",
   "picker.folderName": "Aplanko pavadinimas",
   "picker.createFolder": "Sukurti",
-  "picker.folderExists": "Čia jau yra kažkas tokiu pavadinimu."
+  "picker.folderExists": "Čia jau yra kažkas tokiu pavadinimu.",
+  "optional.notice": "{name} neįdiegta",
+  "optional.noticeBody": "Tai pasirenkama LordOS programa. Norėdami ja naudotis, įdiekite ją iš programos Parduotuvė.",
+  "optional.install": "Įdiegti",
+  "optional.searchHint": "Įdiegti iš programos Parduotuvė"
 }

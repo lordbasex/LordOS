@@ -949,5 +949,9 @@
   "luna.start": "Mulai",
   "picker.folderName": "Nama folder",
   "picker.createFolder": "Buat",
-  "picker.folderExists": "Sudah ada sesuatu dengan nama ini di sini."
+  "picker.folderExists": "Sudah ada sesuatu dengan nama ini di sini.",
+  "optional.notice": "{name} belum terpasang",
+  "optional.noticeBody": "Ini adalah aplikasi opsional LordOS. Pasang dari Toko untuk menggunakannya.",
+  "optional.install": "Pasang",
+  "optional.searchHint": "Pasang dari Toko"
 }

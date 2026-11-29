@@ -956,5 +956,9 @@
   "luna.start": "Start",
   "picker.folderName": "Pangalan ng folder",
   "picker.createFolder": "Gumawa",
-  "picker.folderExists": "May bagay na sa pangalang ito rito."
+  "picker.folderExists": "May bagay na sa pangalang ito rito.",
+  "optional.notice": "Hindi naka-install ang {name}",
+  "optional.noticeBody": "Isa itong opsyonal na app ng LordOS. I-install ito mula sa Store para magamit.",
+  "optional.install": "I-install",
+  "optional.searchHint": "I-install mula sa Store"
 }

@@ -29,6 +29,8 @@ import { mailConfig } from './mail.js';
 import { backup, backupStatus } from './backup.js';
 import { arm as armClock, timerReset } from './alarms.js';
 import { vmAnyActive } from './vmlibrary.js';
+import { appInstalled, offerInstall } from './optionalapps.js';
+import { openDecision } from './optionalappsmodel.js';
 
 const hasLord = () => typeof lord !== 'undefined';
 const label = (id) => { const a = getApp(id); return a ? appName(a) : id; };
@@ -140,10 +142,14 @@ let started = false;
 export function startAppsOff() {
   if (started) return;
   started = true;
-  // wm.open and launchApp ask here first: a deactivated app opens nothing, it offers to activate it
+  // wm.open and launchApp ask here first: a deactivated app opens nothing, it offers to activate it; an optional app
+  // whose package isn't installed (Machines, Databases: sdk/optionalapps.js) offers its Store page instead
   setOpenGate((appId, opts) => {
-    if (!isAppOff(appId)) return true;
-    if (!opts?.quiet) offerActivate(appId, () => (opts?.args || opts?.new || opts?.instance ? wm.open(appId, opts) : launchApp(appId)));
+    const what = openDecision(getApp(appId), { present: appInstalled(appId), off: isAppOff(appId) });
+    if (what === 'open') return true;
+    if (opts?.quiet) return false;
+    if (what === 'install') offerInstall(appId);
+    else offerActivate(appId, () => (opts?.args || opts?.new || opts?.instance ? wm.open(appId, opts) : launchApp(appId)));
     return false;
   });
   // what an earlier session left (a mail config written by another version, a backup paused only

@@ -406,5 +406,14 @@
   "updates.qemuTitle": "قد لا تستأنف الآلات المعلّقة بعد هذا التحديث ({count})",
   "updates.qemuText": "يغيّر هذا التحديث QEMU، وقد لا تُحمَّل جلسة حفظها إصدار من QEMU في إصدار آخر. أوقف تلك الآلات أولًا، أو اختر «استئناف على أي حال» أو «تجاهل الحالة المحفوظة» عند تشغيلها.",
   "native.aiImage.name": "أدوات الصور بالذكاء الاصطناعي من LordOS",
-  "native.aiImage.summary": "كبّر الصور أربع مرات مع التفاصيل (Real-ESRGAN)، على حاسوبك مباشرة."
+  "native.aiImage.summary": "كبّر الصور أربع مرات مع التفاصيل (Real-ESRGAN)، على حاسوبك مباشرة.",
+  "native.machines.name": "الأجهزة الافتراضية",
+  "native.machines.summary": "أنظمة تشغيل أخرى في نوافذ، كل جهاز في بيئة معزولة خاصة به.",
+  "native.databases.name": "قواعد البيانات",
+  "native.databases.summary": "عميل لـ MySQL وMariaDB: المفضلة والبنية والمحتوى والاستعلامات ووحدة تحكم، كل اتصال في بيئة معزولة خاصة به.",
+  "native.cat.system": "النظام",
+  "native.cat.development": "التطوير",
+  "native.cat.media": "الوسائط",
+  "native.cat.voice": "الصوت",
+  "native.machinesRunning": "يعمل جهاز افتراضي. أوقفه في الأجهزة الافتراضية قبل الإزالة: الإزالة لا توقف أبدًا جهازًا قيد التشغيل."
 }

@@ -23,13 +23,25 @@ const eq = (name, got, want) => {
 // the shipped list
 const items = M.nativeItems(DATA);
 eq('every shipped entry is read', items.length, DATA.apps.length);
-eq('in the file\'s order', items.map((a) => a.id), ['studioCamera', 'diskFormats', 'webRuntime', 'voices', 'aiImage']);
-eq('Studio Camera first: its package, Open shows the LordOS Studio app', [items[0].kind, items[0].package, items[0].open], ['deb', 'lordos-studio-camera', { app: 'studio', args: null }]);
-eq('Disk Formats keeps its catalog page (licenses first)', [items[1].kind, items[1].package], ['catalog', 'lordos-disk-formats']);
-eq('the Web Runtime opens the Web apps section', items[2].open, { page: 'src:web' });
-eq('the voices: Settings → AI, installed when a model is there', [items[3].kind, items[3].package, items[3].installed, items[3].open],
+eq('in the file\'s order', items.map((a) => a.id), ['machines', 'databases', 'studioCamera', 'diskFormats', 'webRuntime', 'voices', 'aiImage']);
+const byId = (id) => items.find((a) => a.id === id);
+// (0.8.9.6.3) the optional apps first: their packages, their own icons, Open opens the app (docs/PACKAGES.md "Optional LordOS apps")
+eq('Machines: lordos-machines, its own icon, Open opens Machines', [byId('machines').kind, byId('machines').package, byId('machines').icon, byId('machines').open],
+  ['deb', 'lordos-machines', 'app:machines', { app: 'machines', args: null }]);
+eq('Databases: lordos-databases, its own icon, Open opens Databases', [byId('databases').kind, byId('databases').package, byId('databases').icon, byId('databases').open],
+  ['deb', 'lordos-databases', 'app:databases', { app: 'databases', args: null }]);
+eq('installed when their package is', [byId('machines').installed, byId('databases').installed], ['package', 'package']);
+// each optional app's manifest names this card and its package (sdk/optionalappsmodel.js optionalOf)
+for (const id of ['machines', 'databases']) {
+  const mf = JSON.parse(fs.readFileSync(path.join(root, 'apps', id, 'manifest.json'), 'utf8'));
+  eq(`apps/${id}/manifest.json "optional" is this card`, mf.optional, { package: byId(id).package, store: id });
+}
+eq('Studio Camera: its package, Open shows the LordOS Studio app', [byId('studioCamera').kind, byId('studioCamera').package, byId('studioCamera').open], ['deb', 'lordos-studio-camera', { app: 'studio', args: null }]);
+eq('Disk Formats keeps its catalog page (licenses first)', [byId('diskFormats').kind, byId('diskFormats').package], ['catalog', 'lordos-disk-formats']);
+eq('the Web Runtime opens the Web apps section', byId('webRuntime').open, { page: 'src:web' });
+eq('the voices: Settings → AI, installed when a model is there', [byId('voices').kind, byId('voices').package, byId('voices').installed, byId('voices').open],
   ['settings', null, 'voices', { app: 'settings', args: { section: 'ai' } }]);
-eq('the AI image tools: Settings → AI → Image, installed when a Real-ESRGAN model is there', [items[4].kind, items[4].package, items[4].installed, items[4].open],
+eq('the AI image tools: Settings → AI → Image, installed when a Real-ESRGAN model is there', [byId('aiImage').kind, byId('aiImage').package, byId('aiImage').installed, byId('aiImage').open],
   ['settings', null, 'upscale', { app: 'settings', args: { section: 'ai', page: 'img' } }]);
 // a Disk Formats entry must still be in the catalog, with the drivers' page
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'apt/catalog.json'), 'utf8'));
@@ -54,20 +66,22 @@ eq('a bad open target is dropped, not the entry', odd[2].open, null);
 eq('no data, no items', [M.nativeItems(null), M.nativeItems({}), M.nativeItems({ apps: 'x' })], [[], [], []]);
 
 // installed
-const probe = { pkg: (p) => p === 'lordos-studio-camera', voices: () => true, upscale: () => true };
-eq('installed: a package, the voices, the image models', M.installedItems(items, probe).map((a) => a.id), ['studioCamera', 'voices', 'aiImage']);
+const probe = { pkg: (p) => p === 'lordos-studio-camera' || p === 'lordos-databases', voices: () => true, upscale: () => true };
+eq('installed: a package, the voices, the image models', M.installedItems(items, probe).map((a) => a.id), ['databases', 'studioCamera', 'voices', 'aiImage']);
+eq('a new system: Machines and Databases are offered, not installed', ['machines', 'databases'].map((id) => M.isInstalled(byId(id), { pkg: () => false })), [false, false]);
 eq('nothing without the index', M.installedItems(items, { pkg: () => false, voices: () => false, upscale: () => false }), []);
-eq('an old probe without upscale: not installed', M.isInstalled(items[4], { pkg: () => true, voices: () => true }), false);
-eq('no probe, nothing', M.isInstalled(items[0], null), false);
+eq('an old probe without upscale: not installed', M.isInstalled(byId('aiImage'), { pkg: () => true, voices: () => true }), false);
+eq('no probe, nothing', M.isInstalled(byId('studioCamera'), null), false);
 
 // the card's action
-eq('actions', [M.actionOf(items[0], false), M.actionOf(items[0], true), M.actionOf({ open: null }, true)], ['get', 'open', 'view']);
+eq('actions', [M.actionOf(byId('machines'), false), M.actionOf(byId('machines'), true), M.actionOf({ open: null }, true)], ['get', 'open', 'view']);
 
 // the second column
-eq('five entries: no categories', M.nativeCats(items), { cats: [], counts: {} });
-const six = [...items, { id: 'b', category: 'games' }];
-eq('six or more: each category once, in order, with counts', M.nativeCats(six), { cats: ['media', 'system', 'voice', 'games'], counts: { media: 2, system: 2, voice: 1, games: 1 } });
-eq('a category keeps its entries', M.inCategory(six, 'system').map((a) => a.id), ['diskFormats', 'webRuntime']);
+const five = items.filter((a) => a.id !== 'machines' && a.id !== 'databases');
+eq('five entries: no categories', M.nativeCats(five), { cats: [], counts: {} });
+eq('the shipped seven: each category once, in order, with counts', M.nativeCats(items),
+  { cats: ['system', 'development', 'media', 'voice'], counts: { system: 3, development: 1, media: 2, voice: 1 } });
+eq('a category keeps its entries', M.inCategory(items, 'system').map((a) => a.id), ['machines', 'diskFormats', 'webRuntime']);
 eq('no category keeps all', M.inCategory(items, null).length, items.length);
 
 // the search, in the person's language
@@ -80,7 +94,7 @@ eq('every word', M.searchNative(items, 'voces lordos', text).map((a) => a.id), [
 eq('an empty query keeps all', M.searchNative(items, '  ', text).length, items.length);
 
 // the Installed rows
-eq('row ids', [M.rowId(items[0]), M.fromRowId('native:studioCamera'), M.fromRowId('files'), M.fromRowId(null)], ['native:studioCamera', 'studioCamera', null, null]);
+eq('row ids', [M.rowId(byId('studioCamera')), M.fromRowId('native:studioCamera'), M.fromRowId('files'), M.fromRowId(null)], ['native:studioCamera', 'studioCamera', null, null]);
 eq('the row kind', M.NATIVE_KIND, 'native');
 
 // the texts of every shipped entry, in every language
@@ -93,6 +107,15 @@ for (const l of fs.readdirSync(locales)) {
   for (const a of items) for (const k of [M.nameKey(a), M.summaryKey(a)]) if (!cat[k.replace(/^store\./, '')]) missing.push(`${l}:${k}`);
 }
 eq('every entry has its name and summary in every language', missing, []);
+// the second column's titles: each shipped category in every language (store.native.cat.<category>)
+const noCat = [];
+for (const l of fs.readdirSync(locales)) {
+  const f = path.join(locales, l, 'store.json');
+  if (!fs.existsSync(f)) continue;
+  const cat = JSON.parse(fs.readFileSync(f, 'utf8'));
+  for (const c of M.nativeCats(items).cats) if (!cat[`native.cat.${c}`]) noCat.push(`${l}:native.cat.${c}`);
+}
+eq('every category has its title in every language', noCat, []);
 
 console.log(`store-lordos-test: ${n} checks, ${bad} failures`);
 process.exit(bad ? 1 : 0);

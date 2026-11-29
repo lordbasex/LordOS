@@ -963,5 +963,9 @@
   "luna.start": "Пуск",
   "picker.folderName": "Назва теки",
   "picker.createFolder": "Створити",
-  "picker.folderExists": "Тут уже є щось із такою назвою."
+  "picker.folderExists": "Тут уже є щось із такою назвою.",
+  "optional.notice": "{name} не встановлено",
+  "optional.noticeBody": "Це необов’язкова програма LordOS. Щоб нею користуватися, встановіть її з «Крамниця».",
+  "optional.install": "Встановити",
+  "optional.searchHint": "Встановити з «Крамниця»"
 }

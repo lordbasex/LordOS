@@ -16,5 +16,6 @@
   "permissions": [
     "fs:home"
   ],
-  "category": "Development"
+  "category": "Development",
+  "optional": { "package": "lordos-databases", "store": "databases" }
 }

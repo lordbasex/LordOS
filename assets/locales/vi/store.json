@@ -366,5 +366,14 @@
   "updates.qemuTitle": "Các máy đang tạm ngưng có thể không tiếp tục được sau bản cập nhật này ({count})",
   "updates.qemuText": "Bản cập nhật này thay đổi QEMU, và phiên do một phiên bản QEMU lưu có thể không tải được trong phiên bản khác. Hãy tắt các máy đó trước, hoặc chọn Vẫn tiếp tục hay Bỏ trạng thái đã lưu khi chúng khởi động.",
   "native.aiImage.name": "Công cụ ảnh AI của LordOS",
-  "native.aiImage.summary": "Phóng to ảnh gấp bốn lần mà vẫn giữ chi tiết (Real-ESRGAN), ngay trên máy tính của bạn."
+  "native.aiImage.summary": "Phóng to ảnh gấp bốn lần mà vẫn giữ chi tiết (Real-ESRGAN), ngay trên máy tính của bạn.",
+  "native.machines.name": "Máy ảo",
+  "native.machines.summary": "Các hệ điều hành khác trong cửa sổ, mỗi máy trong hộp cát riêng.",
+  "native.databases.name": "Cơ sở dữ liệu",
+  "native.databases.summary": "Trình khách MySQL và MariaDB: mục yêu thích, cấu trúc, nội dung, truy vấn và bảng điều khiển, mỗi kết nối trong hộp cát riêng.",
+  "native.cat.system": "Hệ thống",
+  "native.cat.development": "Phát triển",
+  "native.cat.media": "Đa phương tiện",
+  "native.cat.voice": "Giọng nói",
+  "native.machinesRunning": "Một máy ảo đang chạy. Hãy tắt nó trong Máy ảo trước khi gỡ: gỡ bỏ không bao giờ dừng một máy đang chạy."
 }

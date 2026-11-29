@@ -949,5 +949,9 @@
   "luna.start": "เริ่ม",
   "picker.folderName": "ชื่อโฟลเดอร์",
   "picker.createFolder": "สร้าง",
-  "picker.folderExists": "มีรายการชื่อนี้อยู่ที่นี่แล้ว"
+  "picker.folderExists": "มีรายการชื่อนี้อยู่ที่นี่แล้ว",
+  "optional.notice": "ยังไม่ได้ติดตั้ง {name}",
+  "optional.noticeBody": "นี่คือแอปเสริมของ LordOS ติดตั้งจากสโตร์เพื่อใช้งาน",
+  "optional.install": "ติดตั้ง",
+  "optional.searchHint": "ติดตั้งจากสโตร์"
 }

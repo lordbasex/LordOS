@@ -6,7 +6,7 @@
 // Settings → AI, where the page sends the person.
 // The .lpk part of the section (installed packages, files in the home folder) stays in index.jsx.
 import { createElement as h, useState } from 'react';
-import { View, Text, Button, useTheme, useStore, launchApp, wm, scanVoices, upscaleModels, typeScale, spacing, t } from '@lordos/sdk';
+import { View, Text, Button, useTheme, useStore, launchApp, wm, scanVoices, upscaleModels, typeScale, spacing, t, getApp, vmAnyActive } from '@lordos/sdk';
 import DATA from '../../assets/store/lordos-apps.json';
 import { nativeItems, nameKey, summaryKey, isInstalled, actionOf, searchNative, inCategory, NATIVE_KIND, rowId } from './lordosmodel.js';
 import { debian } from './debian.js';
@@ -31,7 +31,16 @@ export function useNative() {
   return { items: NATIVE, installed };
 }
 
-export const NativeIcon = ({ a, size = 56 }) => h(Glyph, { kind: a.icon, size });
+// a glyph (suggested.js), or app:<id>: that LordOS app's own icon (Machines, Databases: the optional apps whose programs
+// are these packages, sdk/optionalappsmodel.js)
+export const NativeIcon = ({ a, size = 56 }) => {
+  const own = typeof a.icon === 'string' && a.icon.startsWith('app:') ? getApp(a.icon.slice(4))?.Icon : null;
+  return own ? h(own, { size }) : h(Glyph, { kind: a.icon, size });
+};
+
+// Remove refused, and why: Machines' programs while a machine runs (removing them never stops it; the same rule as
+// Deactivate, sdk/appsoffactions.js). The machines in ~/Machines and Databases' favorites are never removed with them.
+const removeBlocked = (a) => (a && a.package === 'lordos-machines' && vmAnyActive() ? t('store.native.machinesRunning') : '');
 
 // Open: an app (with its arguments: Settings on a section), or one of the Store's pages (go).
 export function openNative(a, go) {
@@ -107,7 +116,8 @@ export function NativeDetail({ id, go }) {
   if (!a) return h(Text, null, t('store.debian.notFound', { name: id }));
   const inst = installed.has(a.id);
   if (a.kind === 'settings') return h(SettingsItem, { a, inst });
-  const look = { icon: h(NativeIcon, { a, size: 96 }), title: t(nameKey(a)), summary: t(summaryKey(a)), open: a.open ? () => openNative(a, go) : null };
+  const look = { icon: h(NativeIcon, { a, size: 96 }), title: t(nameKey(a)), summary: t(summaryKey(a)), open: a.open ? () => openNative(a, go) : null,
+    removeBlocked: () => removeBlocked(a) };
   if (a.kind === 'catalog') return h(AiDetail, { pkg: a.package, look });
   // a package of LordOS's repository the lists don't have yet (fetched before it was published): fetch them again
   if (!pkgOffered(a.package)) return h(NotListed, { a: { name: look.title }, onDone: () => setTick((x) => x + 1) });

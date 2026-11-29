@@ -956,5 +956,9 @@
   "luna.start": "اسٹارٹ",
   "picker.folderName": "فولڈر کا نام",
   "picker.createFolder": "بنائیں",
-  "picker.folderExists": "اس نام کی کوئی چیز یہاں پہلے سے موجود ہے۔"
+  "picker.folderExists": "اس نام کی کوئی چیز یہاں پہلے سے موجود ہے۔",
+  "optional.notice": "{name} انسٹال نہیں ہے",
+  "optional.noticeBody": "یہ LordOS کی ایک اختیاری ایپ ہے۔ استعمال کرنے کے لیے اسے اسٹور سے انسٹال کریں۔",
+  "optional.install": "انسٹال کریں",
+  "optional.searchHint": "اسٹور سے انسٹال کریں"
 }

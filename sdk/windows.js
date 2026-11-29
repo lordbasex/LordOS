@@ -213,6 +213,8 @@ export function setPackageApps(list) {
 }
 export const windowChrome = () => (typeof chrome === 'function' ? chrome() : chrome);
 
+// Every app the registry holds (the theme's, the packages', the SDK's own), for sdk/optionalapps.js
+export const registeredApps = () => [...registry.values()];
 export const appIdOf = (id) => String(id ?? '').split('#')[0];
 export const getApp = (id) => registry.get(appIdOf(id));
 // A system app: built into LordOS (apps/), verified with it and not removable (docs/SIGNING.md,
@@ -225,8 +227,8 @@ export const isLiveSystem = () => {
   if (live === null) { try { const i = lord.system.info(); live = !!(i.live || i.firstAccount); } catch (e) { live = false; } }
   return live;
 };
-// An app may export available() (apps/studio: LordOS Studio installed): false keeps it out of the launcher and search on
-// this computer.
+// An app may export available() (apps/studio: LordOS Studio installed; an optional app such as Machines: its package
+// installed, sdk/optionalappsmodel.js): false keeps it out of the launcher and the Dock on this computer.
 const availableHere = (a) => { if (typeof a.available !== 'function') return true; try { return !!a.available(); } catch (e) { return false; } };
 export const listApps = () => [...registry.values()].filter((a) => !a.builtin && !a.hidden && (!a.live || isLiveSystem()) && availableHere(a));
 export const workArea = (d) => workAreaOf(d);

@@ -949,5 +949,9 @@
   "luna.start": "スタート",
   "picker.folderName": "フォルダ名",
   "picker.createFolder": "作成",
-  "picker.folderExists": "ここにはすでに同じ名前の項目があります。"
+  "picker.folderExists": "ここにはすでに同じ名前の項目があります。",
+  "optional.notice": "{name} はインストールされていません",
+  "optional.noticeBody": "LordOS のオプションのアプリです。使うにはストアからインストールしてください。",
+  "optional.install": "インストール",
+  "optional.searchHint": "ストアからインストール"
 }
