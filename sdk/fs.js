@@ -100,6 +100,16 @@ globalThis.__lordFsReply = (req, res) => {
   const done = waiting.get(req);
   if (done) { waiting.delete(req); done(res); }
 };
+// Whether any trash holds something, on the workers (#291: the whole list measured every trashed folder on the
+// interface's thread). A Promise of true or false; without lord.fs.trashFullAsync, from trashList().
+export function trashFull() {
+  if (typeof lord === 'undefined' || typeof lord.fs?.trashFullAsync !== 'function') {
+    return Promise.resolve().then(() => lord.fs.trashList().length > 0);
+  }
+  let req;
+  try { req = lord.fs.trashFullAsync(); } catch (e) { return Promise.reject(e); }
+  return new Promise((resolve) => waiting.set(req, (r) => resolve(!!(r && r.full))));
+}
 // the answer to a request another native call put on the same workers (lord.media.camerasAsync: sdk/cameras.js)
 export function workerReply(req) {
   return new Promise((resolve, reject) => waiting.set(req, (r) => (r && r.error ? reject(codeError(r.error)) : resolve(r || {}))));

@@ -355,6 +355,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     holds up to 8 waiting asks (it was one, so two launches at once could lose one) and 256 registered processes (64).
     No root helper, admin action, D-Bus policy or polkit rule was added.
 
+- **The desktop no longer freezes while the Dock checks the Trash** (#291). The Dock asked whether the Trash was full
+  with `lord.fs.trashList()` every 30 s (and whenever the Trash folder changed), on the interface's thread, and that
+  list measures every trashed folder whole (`tree_size`, up to 20,000 entries per folder at every level) in the home's
+  Trash and every mounted disk's: one reporter's `compositor.log` shows the main loop waiting 13.7 s on disk reads
+  (`readdir` under `fs.trashList`, the watchdog's stack). The Dock now asks `lord.fs.trashFullAsync()` (`fstrash_any`:
+  the first name of each trash's `files/` folder, no sizes) on lord-server's file workers, one question at a time
+  (`sdk/fs.js` `trashFull`). Files' Trash view still lists with sizes on the interface's thread; moving it to the
+  workers is next.
+
 - **Text Editor: every long line scrolls sideways** (#296). With the horizontal bar of #264, lines longer than the
   window stayed where they were while shorter ones moved, and caught up only once their end came into view; the last
   line, the longest, never moved. The editor moves each line with its `left` style, which lord-server treats as a move
