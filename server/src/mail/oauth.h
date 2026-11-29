@@ -73,4 +73,26 @@ char *oauth_form_refresh(const char *refresh, size_t *olen);
 /* percent-encodes s (RFC 3986 unreserved kept) at the end of out (cap bytes in all); -1 if it doesn't fit */
 int   oauth_pct(char *out, size_t cap, const char *s);
 
+/* ---- where the token may go (docs/MAIL.md "OAuth", "Where the token goes") ----
+ * A Microsoft access token is a bearer token: whoever receives it can read the mailbox. It only goes to Microsoft's
+ * own mail servers, the ones Mail's setup writes (sdk/mail.js, sdk/mailoauthmodel.js), over TLS with the system's
+ * certificate check (no certificate trusted by hand):
+ *   IMAP  outlook.office365.com:993, implicit TLS (personal and work or school accounts)
+ *   SMTP  smtp-mail.outlook.com:587 (personal) or smtp.office365.com:587 (work or school), STARTTLS
+ * lord-server refuses to save an accounts file that points a sign-in account anywhere else (mailc.c), lord-maild
+ * refuses to apply one (maild.c), and IMAP and SMTP check again right before XOAUTH2 (imap.c, smtp.c). */
+enum { OAUTH_TLS_NONE = 0, OAUTH_TLS_SSL, OAUTH_TLS_STARTTLS };
+/* smtp: 0 IMAP, 1 SMTP. tls: OAUTH_TLS_*. 1 the token may go there. */
+int   oauth_ms_server_ok(int smtp, const char *host, int port, int tls);
+/* "security" of an accounts-file server ("ssl" when absent, as lord-maild reads it) → OAUTH_TLS_* */
+int   oauth_tls_of(const char *security);
+struct JVal;
+/* One account of the accounts file: 1 when it does not sign in with OAuth (auth isn't "oauth2"), or when it is a
+ * Microsoft sign-in mail account (kind "mail", oauth "microsoft") whose IMAP and SMTP servers pass oauth_ms_server_ok
+ * and that trusts no certificate by hand ("trust"); 0 otherwise. */
+int   oauth_account_ok(const struct JVal *acct);
+/* What the refresh token is bound to: "<user>\n<imap host>:<port>:<tls>\n<smtp host>:<port>:<tls>" (the same defaults
+ * as lord-maild: 993/465, ssl). A change of any of these needs a new sign-in (mailc.c, mailoauth.c). -1 doesn't fit. */
+int   oauth_binding(const struct JVal *acct, char *out, size_t cap);
+
 #endif

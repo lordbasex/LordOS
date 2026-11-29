@@ -217,6 +217,13 @@ static int smtp_xoauth2(Conn *c, const char *user, const char *token, char *text
     return r;
 }
 
+/* Microsoft sign-in: the bearer token only goes to Microsoft's SMTP servers over STARTTLS (required) with the system's
+ * certificate check (oauth.h oauth_ms_server_ok; no certificate trusted by hand). Checked before the token is fetched
+ * and again right before AUTH XOAUTH2. */
+static int oauth_server_ok(const Server *s, const char *pin) {
+    return s->sec == SEC_STARTTLS && !pin[0] && oauth_ms_server_ok(1, s->host, s->port, OAUTH_TLS_STARTTLS);
+}
+
 int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, char *err, size_t ecap) {
     int oauth = !strcmp(a->auth, "oauth2");
     pthread_mutex_lock(&G);
@@ -226,6 +233,7 @@ int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const 
     snprintf(pin, sizeof pin, "%s", a->pin_smtp);
     pthread_mutex_unlock(&G);
     if (oauth) {
+        if (!oauth_server_ok(&s, pin)) { snprintf(err, ecap, "oauth-server"); return -2; }
         int t = oauth_access(a, NULL, &pw, err, ecap);
         if (t) return t == -1 ? -1 : -2;
     }
@@ -264,6 +272,8 @@ int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const 
         if (smtp_reply(c, text, sizeof text, caps, sizeof caps) != 250) { snprintf(err, ecap, "EHLO: %s", text); goto out; }
     }
     if (oauth) {
+        /* the connection went through STARTTLS above (SEC_STARTTLS is required here) */
+        if (!oauth_server_ok(&s, pin)) { snprintf(err, ecap, "oauth-server"); r = -2; goto out; }
         int x = smtp_xoauth2(c, a->user, pw, text, sizeof text);
         if (x == 1) {
             /* refused: once more with a fresh token, on the same connection */

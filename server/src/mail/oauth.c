@@ -276,3 +276,62 @@ char *oauth_form_refresh(const char *refresh, size_t *olen) {
     const char *kv[] = { "client_id", OAUTH_MS_CLIENT_ID, "grant_type", "refresh_token", "refresh_token", refresh, "scope", OAUTH_MS_SCOPES, NULL };
     return form(kv, olen);
 }
+
+/* ---- where the token may go (oauth.h) ---- */
+
+static const struct { int smtp; const char *host; int port, tls; } MS_SERVERS[] = {
+    { 0, "outlook.office365.com", 993, OAUTH_TLS_SSL },
+    { 1, "smtp-mail.outlook.com", 587, OAUTH_TLS_STARTTLS },
+    { 1, "smtp.office365.com", 587, OAUTH_TLS_STARTTLS },
+};
+
+int oauth_ms_server_ok(int smtp, const char *host, int port, int tls) {
+    if (!host) return 0;
+    for (size_t i = 0; i < sizeof MS_SERVERS / sizeof MS_SERVERS[0]; i++)
+        if (MS_SERVERS[i].smtp == !!smtp && MS_SERVERS[i].port == port && MS_SERVERS[i].tls == tls && !strcasecmp(MS_SERVERS[i].host, host))
+            return 1;
+    return 0;
+}
+
+int oauth_tls_of(const char *security) {
+    if (!security || !strcmp(security, "ssl")) return OAUTH_TLS_SSL;
+    if (!strcmp(security, "starttls")) return OAUTH_TLS_STARTTLS;
+    return !strcmp(security, "none") ? OAUTH_TLS_NONE : OAUTH_TLS_SSL;     /* lord-maild reads anything else as ssl */
+}
+
+/* host, port and TLS of one server object, with lord-maild's defaults (maild.c server_from) */
+static void server_of(const JVal *o, int defport, const char **host, int *port, int *tls) {
+    *host = o && o->type == J_OBJ ? json_str(o, "host") : NULL;
+    double p = o && o->type == J_OBJ ? json_num(o, "port", defport) : defport;
+    *port = p > 0 && p <= 65535 ? (int)p : defport;
+    *tls = oauth_tls_of(o && o->type == J_OBJ ? json_str(o, "security") : NULL);
+}
+
+int oauth_account_ok(const JVal *a) {
+    if (!a || a->type != J_OBJ) return 0;
+    const char *au = json_str(a, "auth");
+    if (!au || strcmp(au, "oauth2")) return 1;
+    const char *kind = json_str(a, "kind"), *op = json_str(a, "oauth");
+    if ((kind && strcmp(kind, "mail")) || !op || strcmp(op, "microsoft")) return 0;
+    const char *h;
+    int port, tls;
+    server_of(json_get(a, "imap"), 993, &h, &port, &tls);
+    if (!oauth_ms_server_ok(0, h, port, tls)) return 0;
+    server_of(json_get(a, "smtp"), 465, &h, &port, &tls);
+    if (!oauth_ms_server_ok(1, h, port, tls)) return 0;
+    /* a certificate trusted by hand would let another server pass the check */
+    const JVal *trust = json_get(a, "trust");
+    const char *ti = json_str(trust, "imap"), *ts = json_str(trust, "smtp");
+    if ((ti && *ti) || (ts && *ts)) return 0;
+    return 1;
+}
+
+int oauth_binding(const JVal *a, char *out, size_t cap) {
+    if (!a || a->type != J_OBJ || !cap) return -1;
+    const char *u = json_str(a, "user"), *ih, *sh;
+    int ip, it, sp, st;
+    server_of(json_get(a, "imap"), 993, &ih, &ip, &it);
+    server_of(json_get(a, "smtp"), 465, &sh, &sp, &st);
+    int n = snprintf(out, cap, "%s\n%s:%d:%d\n%s:%d:%d", u ? u : "", ih ? ih : "", ip, it, sh ? sh : "", sp, st);
+    return n < 0 || (size_t)n >= cap ? -1 : 0;
+}

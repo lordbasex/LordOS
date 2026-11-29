@@ -284,6 +284,41 @@ static void test_model(void) {
         vb_free(&b);
         vm_free(&md);
     }
+    /* sealed keyring items (vmodel.h vm_owner_sealed): flagged, never listed or searched, kept by the dump */
+    {
+        const char *kr = "{\"cat\":\"keyring\",\"title\":\"Mail sign-in: ana@outlook.com\",\"f\":[{\"k\":\"service\",\"t\":\"text\",\"v\":\"mail-oauth:a1\"},"
+                         "{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"rt-sellado\"}],\"x\":{\"kr\":{\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\",\"account\":\"b1:00\"}}}";
+        const char *mine = "{\"cat\":\"keyring\",\"title\":\"Mail: ana@outlook.com\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"pw\"}],"
+                           "\"x\":{\"kr\":{\"owner\":\"mail\",\"service\":\"mail:a1\",\"account\":\"ana\"}}}";
+        VModel mk;
+        vm_init(&mk);
+        VEntry *se = NULL, *pe = NULL;
+        vj_parse(&j, kr, strlen(kr));
+        check(vm_ui_sealed(&j, 0), "sealed: a UI entry naming the owner is recognised");
+        vm_upsert(&mk, &j, 0, &se, err, sizeof err);
+        vj_free(&j);
+        vj_parse(&j, mine, strlen(mine));
+        check(!vm_ui_sealed(&j, 0), "sealed: Mail's own owner is not sealed");
+        vm_upsert(&mk, &j, 0, &pe, err, sizeof err);
+        vj_free(&j);
+        check(se && se->sealed && pe && !pe->sealed, "sealed: the flag follows x.kr.owner");
+        check(vm_owner_sealed("mail-oauth") && !vm_owner_sealed("mail") && !vm_owner_sealed("mail-oauth2") && !vm_owner_sealed(NULL), "sealed owners");
+        vb_init(&b);
+        vm_list_json(&b, &mk);
+        check(b.p && !strstr(b.p, "sign-in") && strstr(b.p, "Mail: ana"), "sealed: not listed");
+        vb_free(&b);
+        vb_init(&b);
+        vm_search_json(&b, &mk, "ana outlook", 10);
+        check(b.p && se && !strstr(b.p, se->id) && pe && strstr(b.p, pe->id), "sealed: not searched");
+        vb_free(&b);
+        size_t kl;
+        char *kd = vm_dump(&mk, &kl);
+        VModel mk2;
+        check(kd && vm_load(&mk2, kd, kl) == 0 && mk2.n == 2 && (mk2.e[0]->sealed + mk2.e[1]->sealed) == 1, "sealed: kept and flagged again after a reload");
+        vm_free(&mk2);
+        sm_free(kd);
+        vm_free(&mk);
+    }
     /* content round trip */
     size_t dl;
     char *dump = vm_dump(&m, &dl);

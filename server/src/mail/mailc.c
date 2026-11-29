@@ -72,6 +72,7 @@ static Route routes[MAX_ROUTE];
 static int owner_wake = -1;
 static void (*hook_need_token)(const char *json, size_t len);
 static void (*hook_secret)(const char *json, size_t len);
+static void (*hook_forget)(const char *acct, int what);
 
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
@@ -177,6 +178,8 @@ static int build_allow(const char *json, size_t len, Allow *list) {
     if (json_parse(json, len, &d, NULL, 0)) return 0;
     const JVal *acc = json_get(d.root, "accounts");
     for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; a; a = a->next) {
+        /* a sign-in account pointed at servers other than Microsoft's gets nothing (lord-maild refuses it too) */
+        if (!oauth_account_ok(a)) continue;
         allow_server(list, &n, json_get(a, "imap"));
         allow_server(list, &n, json_get(a, "smtp"));
         allow_url(list, &n, json_str(a, "url"));          /* CalDAV/CardDAV accounts */
@@ -788,6 +791,46 @@ int mail_request_as(int owner, const char *json, size_t len, int *fds, int nfds)
     return id;
 }
 
+/* The account with this id in a parsed accounts file, or NULL */
+static const JVal *acct_by_id(const JVal *root, const char *id) {
+    const JVal *acc = json_get(root, "accounts");
+    for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; id && a; a = a->next) {
+        const char *i = json_str(a, "id");
+        if (i && !strcmp(i, id)) return a;
+    }
+    return NULL;
+}
+
+static int is_oauth(const JVal *a) {
+    const char *au = a ? json_str(a, "auth") : NULL;
+    return au && !strcmp(au, "oauth2");
+}
+
+/* Keyring items an accounts-file change makes stale (docs/MAIL.md "OAuth"): a sign-in account removed, switched to a
+ * password, or whose user or servers changed loses its refresh token (the person signs in again); an account that
+ * switched from a password to the sign-in loses its saved password. */
+static void forget_stale(const char *old, size_t olen, const char *nw, size_t nlen) {
+    if (!hook_forget || !old || !olen) return;
+    JDoc od, nd;
+    if (json_parse(old, olen, &od, NULL, 0)) return;
+    if (json_parse(nw, nlen, &nd, NULL, 0)) { json_free(&od); return; }
+    const JVal *acc = json_get(od.root, "accounts");
+    for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; a; a = a->next) {
+        const char *id = json_str(a, "id");
+        if (!id) continue;
+        const JVal *n = acct_by_id(nd.root, id);
+        if (is_oauth(a)) {
+            char ob[1200], nb[1200];
+            int gone = !n || !is_oauth(n) || oauth_binding(a, ob, sizeof ob) || oauth_binding(n, nb, sizeof nb) || strcmp(ob, nb);
+            const char *op = json_str(a, "oauth"), *np = n ? json_str(n, "oauth") : NULL;
+            if (!gone && (!op || !np || strcmp(op, np))) gone = 1;
+            if (gone) hook_forget(id, MAIL_FORGET_SIGNIN);
+        } else if (n && is_oauth(n)) hook_forget(id, MAIL_FORGET_PASSWORD);
+    }
+    json_free(&nd);
+    json_free(&od);
+}
+
 int mail_save_config(const char *j, size_t len) {
     JDoc d;
     int bad = len > MAIL_CONFIG_MAX || json_parse(j, len, &d, NULL, 0);
@@ -796,22 +839,28 @@ int mail_save_config(const char *j, size_t len) {
         bad = d.root->type != J_OBJ || (acc && (acc->type != J_ARR || acc->len > MAIL_MAX_ACCOUNTS));
         /* no secrets in this file */
         for (const JVal *a = acc ? acc->kid : NULL; !bad && a; a = a->next) if (json_get(a, "password") || json_get(a, "secret")) bad = 1;
+        /* a Microsoft sign-in account only points at Microsoft's mail servers, over TLS with the certificate check
+         * (oauth.h oauth_account_ok): the access token is a bearer token */
+        for (const JVal *a = acc ? acc->kid : NULL; !bad && a; a = a->next) if (!oauth_account_ok(a)) bad = 1;
         json_free(&d);
     }
     if (bad) return 1;
-    paths();
+    size_t olen = 0;
+    char *old = read_config(&olen);
     char dir[PATH_MAX], tmp[PATH_MAX + 16];
     snprintf(dir, sizeof dir, "%s", cfg_path);
     char *slash = strrchr(dir, '/');
     if (slash) *slash = 0;
-    if (mkdirs(dir, 0700)) return 2;
+    if (mkdirs(dir, 0700)) { free(old); return 2; }
     snprintf(tmp, sizeof tmp, "%s.tmp", cfg_path);
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOFOLLOW, 0600);
     int ok = fd >= 0 && write(fd, j, len) == (ssize_t)len && fsync(fd) == 0;
     if (fd >= 0) close(fd);
     ok = ok && rename(tmp, cfg_path) == 0;
-    if (!ok) { unlink(tmp); return 2; }
+    if (!ok) { unlink(tmp); free(old); return 2; }
     mail_reload_config();
+    forget_stale(old, olen, j, len);
+    free(old);
     return 0;
 }
 
@@ -836,9 +885,11 @@ void mail_reload_config(void) {
 
 /* ---- Microsoft sign-in (mail/mailoauth.c, docs/MAIL.md "OAuth") ---- */
 
-void mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void (*secret)(const char *json, size_t len)) {
+void mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void (*secret)(const char *json, size_t len),
+                          void (*forget)(const char *acct, int what)) {
     hook_need_token = need_token;
     hook_secret = secret;
+    hook_forget = forget;
 }
 
 int mail_send_private(uint32_t op, const char *json, size_t len) {
@@ -873,6 +924,8 @@ int mail_account_info(const char *id, MailAcctInfo *out) {
             snprintf(out->user, sizeof out->user, "%s", json_str(a, "user") ? json_str(a, "user") : "");
             snprintf(out->auth, sizeof out->auth, "%s", json_str(a, "auth") ? json_str(a, "auth") : "password");
             snprintf(out->oauth, sizeof out->oauth, "%s", json_str(a, "oauth") ? json_str(a, "oauth") : "");
+            out->servers_ok = oauth_account_ok(a);
+            if (oauth_binding(a, out->bind, sizeof out->bind)) out->servers_ok = 0;
             r = 0;
         }
         json_free(&d);

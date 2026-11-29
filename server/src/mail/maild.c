@@ -11,6 +11,7 @@
  *     capabilities. It cannot open a single socket: every connection comes from lord-server,
  *     which only connects to the servers of the configured accounts. */
 #include "maild.h"
+#include "oauth.h"
 #include "proto.h"
 #include "ical.h"
 #include "mime.h"
@@ -377,6 +378,22 @@ void accounts_apply_config(const JVal *cfg) {
             }
             continue;
         }
+        if (!oauth_account_ok(a)) {
+            /* a Microsoft sign-in account pointed at servers other than Microsoft's, or trusting a certificate by
+             * hand (oauth.h): the access token is a bearer token, so this account does not run at all. lord-server
+             * never saves such a file (mailc.c); like a paused account, nothing on disk is dropped. */
+            fprintf(stderr, "lord-maild: %s: a sign-in account on servers that are not Microsoft's: not started\n", id);
+            Account *cur = acct_get(id);
+            if (cur) {
+                pthread_mutex_lock(&G);
+                oauth_forget(cur);
+                pthread_mutex_unlock(&G);
+                cur->stop = 1;
+                uint64_t one = 1;
+                if (write(cur->wake, &one, sizeof one) < 0) { /* signalled */ }
+            }
+            continue;
+        }
         CPY(tmp.name, json_str(a, "name"));
         CPY(tmp.email, json_str(a, "email"));
         CPY(tmp.full_name, json_str(a, "fullName"));
@@ -398,6 +415,9 @@ void accounts_apply_config(const JVal *cfg) {
         int same = cur && !strcmp(cur->kind, tmp.kind) && !strcmp(cur->user, tmp.user) && !strcmp(cur->imap.host, tmp.imap.host) &&
                    cur->imap.port == tmp.imap.port && cur->imap.sec == tmp.imap.sec && !strcmp(cur->url, tmp.url) &&
                    !strcmp(cur->card_url, tmp.card_url) && !strcmp(cur->auth, tmp.auth) && !strcmp(cur->oauth, tmp.oauth) &&
+                   /* a sign-in account's SMTP server is part of what its token is bound to: a change is not light */
+                   (strcmp(tmp.auth, "oauth2") || (!strcmp(cur->smtp.host, tmp.smtp.host) && cur->smtp.port == tmp.smtp.port &&
+                                                   cur->smtp.sec == tmp.smtp.sec)) &&
                    !strcmp(cur->pin_imap, tmp.pin_imap) && !strcmp(cur->pin_dav, tmp.pin_dav);
         if (cur && same) {
             /* light changes (name, signature, SMTP): in place */
@@ -414,7 +434,14 @@ void accounts_apply_config(const JVal *cfg) {
             /* server settings changed: retire the old worker (it exits on its own) */
             if (cur->password && !strcmp(cur->user, tmp.user)) keep_pw = strdup(cur->password);
             pthread_mutex_lock(&G);
-            if (cur->refresh && !strcmp(cur->user, tmp.user) && !strcmp(cur->auth, tmp.auth)) keep_rt = strdup(cur->refresh);
+            /* a sign-in account's tokens never survive a change of its user or servers (the person signs in again;
+             * lord-server drops the keyring item too, mailc.c forget_stale). Only a change that leaves all of them
+             * alone (its certificate trust, which a sign-in account never has) keeps the refresh token. */
+            if (cur->refresh && !strcmp(cur->auth, "oauth2") && !strcmp(tmp.auth, "oauth2") && !strcmp(cur->oauth, tmp.oauth) &&
+                !strcmp(cur->user, tmp.user) && !strcmp(cur->imap.host, tmp.imap.host) && cur->imap.port == tmp.imap.port &&
+                cur->imap.sec == tmp.imap.sec && !strcmp(cur->smtp.host, tmp.smtp.host) && cur->smtp.port == tmp.smtp.port &&
+                cur->smtp.sec == tmp.smtp.sec)
+                keep_rt = strdup(cur->refresh);
             oauth_forget(cur);
             pthread_mutex_unlock(&G);
             cur->stop = 1;

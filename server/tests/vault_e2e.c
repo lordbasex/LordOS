@@ -255,6 +255,81 @@ int main(void) {
     check(ok(r), "share with the user's permission");
     r = req("{\"op\":\"kr-get\",\"owner\":\"settings\",\"service\":\"imap.example.com\",\"account\":\"ana\"}", NULL, 0);
     check(ok(r) && strstr(r, "secreto-imap"), "now it can see it");
+
+    /* sealed owner "mail-oauth" (vmodel.h vm_owner_sealed): only lord-server's own C code (vc_request_wait, VW_SREQ)
+     * reaches it; every request JS can write (vc_request, VW_REQ), admin requests, shares and the generic vault
+     * operations do not */
+    {
+        char *rep = NULL;
+        size_t rl = 0;
+        const char *set = "{\"op\":\"kr-set\",\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\",\"account\":\"b1:00\","
+                          "\"label\":\"Mail sign-in\",\"secret\":\"rt-sellado\"}";
+        check(vc_request_wait(set, strlen(set), &rep, &rl, 10000) == 0 && rep && ok(rep), "sealed: lord-server's own code keeps the item");
+        free(rep); rep = NULL;
+        const char *get = "{\"op\":\"kr-get\",\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\",\"account\":\"b1:00\"}";
+        check(vc_request_wait(get, strlen(get), &rep, &rl, 10000) == 0 && rep && ok(rep) && strstr(rep, "rt-sellado"), "sealed: and reads it back");
+        free(rep); rep = NULL;
+        const char *list = "{\"op\":\"kr-list\",\"owner\":\"mail-oauth\"}";
+        char sid[40] = "";
+        if (vc_request_wait(list, strlen(list), &rep, &rl, 10000) == 0 && rep) {
+            char *q = strstr(rep, "\"id\":\"");
+            if (q) { memcpy(sid, q + 6, 32); sid[32] = 0; }
+        }
+        free(rep); rep = NULL;
+        check(sid[0] != 0, "sealed: its own listing has it");
+        const char *admin_get = "{\"op\":\"kr-get\",\"admin\":true,\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\"}";
+        check(vc_request_wait(admin_get, strlen(admin_get), &rep, &rl, 10000) == 0 && rep && err(rep, "bad-owner"), "sealed: never as admin, even from lord-server");
+        free(rep); rep = NULL;
+        /* what JS can send */
+        r = req(get, NULL, 0);
+        check(err(r, "bad-owner") && !strstr(r, "rt-sellado"), "sealed: a JS request naming the owner is refused");
+        r = req(set, NULL, 0);
+        check(err(r, "bad-owner"), "sealed: a JS request can't write it");
+        r = req("{\"op\":\"kr-del\",\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\"}", NULL, 0);
+        check(err(r, "bad-owner"), "sealed: a JS request can't delete it");
+        r = req("{\"op\":\"kr-get\",\"owner\":\"mail\",\"service\":\"mail-oauth:a1\"}", NULL, 0);
+        check(err(r, "not-found") && !strstr(r, sid), "sealed: Mail's owner gets not-found (no not-shared, no item id)");
+        r = req("{\"op\":\"kr-get\",\"admin\":true,\"owner\":\"mail\",\"service\":\"mail-oauth:a1\"}", NULL, 0);
+        check(err(r, "not-found") && !strstr(r, "rt-sellado"), "sealed: an admin request does not see it");
+        r = req("{\"op\":\"kr-list\",\"admin\":true,\"owner\":\"mail\"}", NULL, 0);
+        check(ok(r) && !strstr(r, "mail-oauth"), "sealed: not in the admin listing");
+        snprintf(p, sizeof p, "{\"op\":\"kr-share\",\"admin\":true,\"id\":\"%s\",\"app\":\"mail\"}", sid);
+        r = req(p, NULL, 0);
+        check(err(r, "not-found"), "sealed: never shared");
+        snprintf(p, sizeof p, "{\"op\":\"kr-share\",\"admin\":true,\"id\":\"%s\",\"app\":\"mail-oauth\"}", kid);
+        r = req(p, NULL, 0);
+        check(err(r, "not-found"), "sealed: nothing is shared with a sealed owner");
+        r = req("{\"op\":\"list\",\"v\":\"login\"}", NULL, 0);
+        check(ok(r) && !strstr(r, sid) && !strstr(r, "mail-oauth"), "sealed: not in the vault's own listing");
+        r = req("{\"op\":\"search\",\"v\":\"login\",\"q\":\"mail sign-in\"}", NULL, 0);
+        check(ok(r) && !strstr(r, sid), "sealed: not found by search");
+        snprintf(p, sizeof p, "{\"op\":\"get\",\"v\":\"login\",\"id\":\"%s\",\"reveal\":true}", sid);
+        r = req(p, NULL, 0);
+        check(err(r, "not-found") && !strstr(r, "rt-sellado"), "sealed: get by id is refused");
+        snprintf(p, sizeof p, "{\"op\":\"reveal\",\"v\":\"login\",\"id\":\"%s\",\"k\":\"password\"}", sid);
+        r = req(p, NULL, 0);
+        check(err(r, "not-found") && !strstr(r, "rt-sellado"), "sealed: reveal by id is refused");
+        snprintf(p, sizeof p, "{\"op\":\"save\",\"v\":\"login\",\"entry\":{\"id\":\"%s\",\"cat\":\"keyring\",\"title\":\"x\",\"x\":{}}}", sid);
+        r = req(p, NULL, 0);
+        check(err(r, "not-found"), "sealed: can't be overwritten (or unsealed) by save");
+        r = req("{\"op\":\"save\",\"v\":\"login\",\"entry\":{\"cat\":\"keyring\",\"title\":\"x\",\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"planted\"}],"
+                "\"x\":{\"kr\":{\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\",\"account\":\"b1:00\"}}}}", NULL, 0);
+        check(err(r, "not-found"), "sealed: can't be planted by save");
+        snprintf(p, sizeof p, "{\"op\":\"purge\",\"v\":\"login\",\"id\":\"%s\"}", sid);
+        r = req(p, NULL, 0);
+        check(err(r, "not-found"), "sealed: can't be purged by id");
+        check(vc_request_wait(get, strlen(get), &rep, &rl, 10000) == 0 && rep && ok(rep) && strstr(rep, "rt-sellado"), "sealed: still there, unchanged");
+        free(rep); rep = NULL;
+        /* a different binding (account) is not found: the sign-in is bound to the user and the servers */
+        const char *other = "{\"op\":\"kr-get\",\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\",\"account\":\"b1:ff\"}";
+        check(vc_request_wait(other, strlen(other), &rep, &rl, 10000) == 0 && rep && err(rep, "not-found"), "sealed: another binding is not found");
+        free(rep); rep = NULL;
+        const char *del = "{\"op\":\"kr-del\",\"owner\":\"mail-oauth\",\"service\":\"mail-oauth:a1\",\"account\":\"\"}";
+        check(vc_request_wait(del, strlen(del), &rep, &rl, 10000) == 0 && rep && ok(rep), "sealed: lord-server's own code deletes it");
+        free(rep); rep = NULL;
+        check(vc_request_wait(get, strlen(get), &rep, &rl, 10000) == 0 && rep && err(rep, "not-found"), "sealed: gone");
+        free(rep); rep = NULL;
+    }
     vc_lock_all("screen");
     usleep(300000);
     r = req("{\"op\":\"status\"}", NULL, 0);
