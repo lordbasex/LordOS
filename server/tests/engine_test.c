@@ -3983,7 +3983,7 @@ static void test_image_wallpaper_thumb(void) {
 
 static void test_image_cache(void) {
     ui_reset();
-    const char *wall = "../assets/wallpapers/lumo/lordos-lumo-aurora.jpg";     /* 1672 x 941 */
+    const char *wall = "../assets/wallpapers/lumo/lordos-lumo-aurora.jpg";     /* 1920 x 1080 since 0.8.9.6.3 (was 1672 x 941) */
     char real[PATH_MAX];
     if (!realpath(wall, real)) { printf("image cache: skipped (no %s)\n", wall); return; }
     int tw, th;
@@ -4090,14 +4090,14 @@ static void test_image_cache(void) {
         image_cache_stats(&n, &idle, &b);
         if (b > peak) peak = b;
     }
-    CHECK(made == 24 && peak <= b0 + IMG_IDLE_BYTES + 128 * 72 * 4, "24 full pictures of 6 MB shown and closed: at most %u MB idle (peak %zu MB)",
+    CHECK(made == 24 && peak <= b0 + IMG_IDLE_BYTES + 128 * 72 * 4, "24 full pictures of 8 MB shown and closed: at most %u MB idle (peak %zu MB)",
           IMG_IDLE_BYTES >> 20, peak >> 20);
     /* one still shown is never dropped */
     Node *keep = node_new(NODE_IMAGE);
     keep->img = image_get(link[0]);
     for (int i = 1; i < made; i++) { Image *t = image_get(link[i]); image_release(t); }
     if (keep->img) image_size(keep->img, &w, &h);
-    CHECK(keep->img && w == 1672 && h == 941, "a picture still shown keeps its pixels: %dx%d", w, h);
+    CHECK(keep->img && w == 1920 && h == 1080, "a picture still shown keeps its pixels: %dx%d", w, h);
     node_destroy(keep);
     for (int i = 0; i < made; i++) unlink(link[i]);
     rmdir(dir);
