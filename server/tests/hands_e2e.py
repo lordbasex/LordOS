@@ -349,7 +349,16 @@ def trust_dialog():
         # the person's own click (the test hooks) opens the trust dialog
         t, r = scroll_find(a, 'Test Minimal', r'(?:clickable|button) "Test Minimal', 'down')
         check(r is not None, 'its card')
-        a.text('computer', action='left_click', ref=r)
+        # the gallery's length depends on the catalog (the published one adds cards): a card at the page's bottom edge
+        # can be covered, which Hands refuses ("obscured"); scroll it up into the open and look again
+        for _ in range(4):
+            c = a.text('computer', action='left_click', ref=r)
+            if 'obscured' not in c:
+                break
+            a.text('computer', action='scroll', coordinate=[690, 420], scroll_direction='down', scroll_amount=3)
+            time.sleep(0.4)
+            t, r = scroll_find(a, 'Test Minimal', r'(?:clickable|button) "Test Minimal', 'down')
+        check('obscured' not in c, f'its card selected ({c[:60]})')
         time.sleep(1.0)
         t, r = scroll_find(a, 'Apply', r'button "Apply', 'up')
         check(r is not None, 'its Apply in the hero')
