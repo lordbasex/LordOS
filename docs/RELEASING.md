@@ -92,6 +92,7 @@ The releases page is the project's public changelog: every release is documented
      the Raspberry Pi 5 image (`sudo RELEASE=1 REQUIRE_SIGNED_CODE=1 tools/rpi/build-img.sh`,
      [RASPBERRY.md](RASPBERRY.md)) and the `.deb` for amd64 and arm64
      (`REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb.sh`), plus (0.8.7) `lordos-disk-formats_<version>_<arch>.deb` on each architecture (`tools/iso/mkdeb-diskformats.sh <folder>`, the Store's Disk Formats item, published with `lordos` and never inside the images), plus `lordos-studio-camera_<version>_<arch>.deb` on each architecture (`tools/iso/mkdeb-studiocamera.sh <folder> <arch>`, the Store's LordOS Studio Camera card, [CAMERA-STUDIO-PLAN.md](CAMERA-STUDIO-PLAN.md) 11.2; never inside the images),
+     plus (0.8.9.6.3) `lordos-machines_<version>_<arch>.deb` and `lordos-databases_<version>_<arch>.deb` on each architecture (`tools/iso/mkdeb-machines.sh <folder>`, `tools/iso/mkdeb-databases.sh <folder>`: the optional apps' programs, which `lordos` recommends; never inside the images; below, "Optional LordOS apps"),
      and (0.8.9.6.3) the one `lordos-themes_<version>_all.deb` for both
      (`REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb-themes.sh <folder>`; the ISO and image builds make it too and install it
      with `lordos`, which recommends it; below, "lordos-themes"),
@@ -134,7 +135,7 @@ The releases page is the project's public changelog: every release is documented
 
    ```sh
    # staging first: the same .debs, the notes from this version's CHANGELOG section
-   tools/release/apt-repo.sh build staging <release-dir>/lordos-hwdata_<date>_all.deb <release-dir>/lordos-themes_<file-version>_all.deb <release-dir>/lordos-disk-formats_<file-version>_amd64.deb <release-dir>/lordos-disk-formats_<file-version>_arm64.deb <release-dir>/lordos-studio-camera_<file-version>_amd64.deb <release-dir>/lordos-studio-camera_<file-version>_arm64.deb <release-dir>/lordos-rclone_<rclone-version>_amd64.deb <release-dir>/lordos-rclone_<rclone-version>_arm64.deb <release-dir>/lordos_<file-version>_amd64.deb <release-dir>/lordos_<file-version>_arm64.deb <release-dir>/lordos-web_<file-version>_amd64.deb <release-dir>/lordos-web_<file-version>_arm64.deb
+   tools/release/apt-repo.sh build staging <release-dir>/lordos-hwdata_<date>_all.deb <release-dir>/lordos-themes_<file-version>_all.deb <release-dir>/lordos-disk-formats_<file-version>_amd64.deb <release-dir>/lordos-disk-formats_<file-version>_arm64.deb <release-dir>/lordos-studio-camera_<file-version>_amd64.deb <release-dir>/lordos-studio-camera_<file-version>_arm64.deb <release-dir>/lordos-rclone_<rclone-version>_amd64.deb <release-dir>/lordos-rclone_<rclone-version>_arm64.deb <release-dir>/lordos_<file-version>_amd64.deb <release-dir>/lordos_<file-version>_arm64.deb <release-dir>/lordos-web_<file-version>_amd64.deb <release-dir>/lordos-web_<file-version>_arm64.deb <release-dir>/lordos-machines_<file-version>_amd64.deb <release-dir>/lordos-machines_<file-version>_arm64.deb <release-dir>/lordos-databases_<file-version>_amd64.deb <release-dir>/lordos-databases_<file-version>_arm64.deb
    tools/release/apt-repo.sh publish staging
    tools/release/apt-repo.sh verify staging        # https and http, signature, every index hash
    ```
@@ -149,7 +150,7 @@ The releases page is the project's public changelog: every release is documented
    Then the same for the live repository:
 
    ```sh
-   tools/release/apt-repo.sh build live <release-dir>/lordos-hwdata_<date>_all.deb <release-dir>/lordos-themes_<file-version>_all.deb <release-dir>/lordos-disk-formats_<file-version>_amd64.deb <release-dir>/lordos-disk-formats_<file-version>_arm64.deb <release-dir>/lordos-studio-camera_<file-version>_amd64.deb <release-dir>/lordos-studio-camera_<file-version>_arm64.deb <release-dir>/lordos-rclone_<rclone-version>_amd64.deb <release-dir>/lordos-rclone_<rclone-version>_arm64.deb <release-dir>/lordos_<file-version>_amd64.deb <release-dir>/lordos_<file-version>_arm64.deb <release-dir>/lordos-web_<file-version>_amd64.deb <release-dir>/lordos-web_<file-version>_arm64.deb
+   tools/release/apt-repo.sh build live <release-dir>/lordos-hwdata_<date>_all.deb <release-dir>/lordos-themes_<file-version>_all.deb <release-dir>/lordos-disk-formats_<file-version>_amd64.deb <release-dir>/lordos-disk-formats_<file-version>_arm64.deb <release-dir>/lordos-studio-camera_<file-version>_amd64.deb <release-dir>/lordos-studio-camera_<file-version>_arm64.deb <release-dir>/lordos-rclone_<rclone-version>_amd64.deb <release-dir>/lordos-rclone_<rclone-version>_arm64.deb <release-dir>/lordos_<file-version>_amd64.deb <release-dir>/lordos_<file-version>_arm64.deb <release-dir>/lordos-web_<file-version>_amd64.deb <release-dir>/lordos-web_<file-version>_arm64.deb <release-dir>/lordos-machines_<file-version>_amd64.deb <release-dir>/lordos-machines_<file-version>_arm64.deb <release-dir>/lordos-databases_<file-version>_amd64.deb <release-dir>/lordos-databases_<file-version>_arm64.deb
    tools/release/apt-repo.sh publish live
    tools/release/apt-repo.sh verify live
    ```
@@ -415,6 +416,24 @@ LordOS machine, from the **release's tree** (the tag):
 
 The signing scripts were tested only with a throwaway key (`server/tests/sign_code_test.sh`); the first signing with
 the release key is the maintainer's, at 0.8.9.6.3.
+
+## Optional LordOS apps
+
+(0.8.9.6.3, approved by the maintainer on 2026-11-29; [PACKAGES.md](PACKAGES.md), "Optional LordOS apps".) Machines'
+and Databases' programs are `lordos-machines_<version>_<arch>.deb` and `lordos-databases_<version>_<arch>.deb`, one of
+each per architecture, built after `make -C server` by `tools/iso/mkdeb-machines.sh <folder>` and
+`tools/iso/mkdeb-databases.sh <folder>` (`tools/iso/build.sh`, `build-arm64.sh` and `tools/rpi/build-img.sh` build them
+into their `out/` too, for arm64 in the build chroot, and never install them in the image). They have no code manifest
+and nothing to sign beyond the APT repository's own signature.
+
+- **Every release publishes both, for amd64 and arm64, with the `lordos` they depend on** (`Depends: lordos (=
+  <version>)`): they go into the release folder and both `apt-repo.sh build` lines, next to `lordos`. A `lordos` whose
+  Recommends can't be found still installs, so a release without them would leave every updated system without
+  Machines and Databases: check `apt-cache policy lordos-machines lordos-databases` on the staging VM before live.
+- On the staging VM with the previous release (Machines and Databases in `lordos`): Store → Updates installs `lordos`,
+  `lordos-machines` and `lordos-databases` in one plan; afterwards both apps open and an existing machine starts. On a
+  VM installed from the new ISO: neither is in the launcher, search offers both from the Store, and Install, Open and
+  Remove work from Store → LordOS apps (Remove refused while a machine runs).
 
 ## A newer hardware snapshot between releases
 

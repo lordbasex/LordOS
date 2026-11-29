@@ -197,6 +197,7 @@
       "webapps": "Apps web"
     },
     "upcoming": "Llega en {v} (en desarrollo)",
+    "optional": "Opcional desde la {v}: se instala desde la Tienda (en desarrollo)",
     "thirdpartyNote": "Apps y suites de código abierto de otros proyectos que creemos que vale la pena tener. No las hace LordOS: la Store instala cada una desde su autor, desde el repositorio firmado del autor con la clave que LordOS fija o desde el paquete del propio autor guardado con un checksum fijo, y reciben el mismo firewall y los mismos permisos que cualquier otra app de Linux.",
     "by": "De {v}",
     "website": "Sitio web",
