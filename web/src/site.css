@@ -134,7 +134,7 @@ body:has(.nav-cb:checked){overflow:hidden}
 .dfoot .lang-dd summary{width:100%;justify-content:center;border-color:#2F2C55;color:#C9C6E6}
 .dfoot .lang-dd ul{left:0;right:0;background:#1D1C3A;border-color:#2F2C55}
 .dfoot .lang-dd a{color:#E3E0FF}.dfoot .lang-dd a:hover{background:#2a2850;color:#fff}
-@media (max-width:1180px){.nav{gap:8px 16px}.nav-links{gap:4px 14px;font-size:14.5px}}
+@media (max-width:1500px){.nav{gap:8px 16px}.nav-links{gap:4px 14px;font-size:14.5px}}
 @media (max-width:900px){.nav-links,.top .tools>.lang-dd{display:none}.burger{display:inline-flex}.nav-home{flex:1 1 auto}}
 @media (min-width:901px){.drawer,.nav-cb{display:none}}
 /* tested hardware (0.8.7) */

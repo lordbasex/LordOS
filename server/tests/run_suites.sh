@@ -289,6 +289,7 @@ EOF
         77) skip "upscale-test" "build/lord-upscale (sh tools/upscale/fetch-ncnn.sh; make) and python3-numpy" ;;
         *) bad "upscale-test (lord-upscale: Real-ESRGAN on ncnn, refusals, confinement)" ;;
     esac
+    if have node; then run "themes-catalog-test (tools/themes-catalog.mjs: lordos.org/themes/catalog.json, its schema and checks)" node tests/themes_catalog_test.mjs; fi
     if have node; then run "themec-test (tools/themec/themec.js: the community theme compiler and its checks)" node tests/themec_test.mjs; fi
     if have node; then run "power-model-test (sdk/powermodel.js: a countdown a community theme started never confirms)" node tests/power_model_test.mjs; fi
     if have node; then run "theme-keys-model-test (sdk/themekeysmodel.js: a theme never hears keys LordOS takes)" node tests/theme_keys_model_test.mjs; fi

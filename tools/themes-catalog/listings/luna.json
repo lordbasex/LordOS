@@ -1,0 +1,14 @@
+{
+  "categories": ["retro", "familiar"],
+  "wallpaper": "abstract-07-paper-hills",
+  "description": {
+    "en": "A tribute to the desktops of 2001, with original art: blue title bars with rounded tops, a green start button on a blue taskbar, and Files with a task pane.",
+    "es": "Un homenaje a los escritorios de 2001, con arte original: barras de título azules con la parte de arriba redondeada, un botón de inicio verde en una barra de tareas azul y Archivos con un panel de tareas.",
+    "pt": "Uma homenagem aos desktops de 2001, com arte original: barras de título azuis com o topo arredondado, um botão iniciar verde numa barra de tarefas azul e o Arquivos com um painel de tarefas."
+  },
+  "points": {
+    "en": ["Blue title bars with rounded tops", "A green start button on a blue taskbar", "Files with a task pane"],
+    "es": ["Barras de título azules con la parte de arriba redondeada", "Un botón de inicio verde en una barra de tareas azul", "Archivos con un panel de tareas"],
+    "pt": ["Barras de título azuis com o topo arredondado", "Um botão iniciar verde numa barra de tarefas azul", "O Arquivos com um painel de tarefas"]
+  }
+}
