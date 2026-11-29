@@ -1,0 +1,136 @@
+/* LordOS's GTK 3 theme (LordOS-Classic-dark): Adwaita with LordOS's colors, title bar and Classic's
+ * flat rectangular window buttons on the right (:minimize,maximize,close). */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color lordos_title_bg #2a2a2e;
+@define-color lordos_separator rgba(255, 255, 255, 0.08);
+@define-color theme_selected_bg_color #0a84ff;
+@define-color theme_selected_fg_color #ffffff;
+@define-color theme_bg_color #1f1f23;
+@define-color theme_base_color #26262b;
+@define-color theme_fg_color #f5f5f7;
+
+/* Flat rectangular window buttons matching LordOS's Classic frame */
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 16px 16px;
+  color: transparent;
+  -gtk-icon-shadow: none;
+  -gtk-icon-transform: none;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+headerbar button.titlebutton.minimize,
+.titlebar button.titlebutton.minimize {
+  background-image: url("icons/minimize.svg");
+}
+
+headerbar button.titlebutton.maximize,
+.titlebar button.titlebutton.maximize {
+  background-image: url("icons/maximize.svg");
+}
+
+.maximized headerbar button.titlebutton.maximize,
+.maximized .titlebar button.titlebutton.maximize,
+headerbar button.titlebutton.maximize:checked,
+.titlebar button.titlebutton.maximize:checked {
+  background-image: url("icons/restore.svg");
+}
+
+headerbar button.titlebutton.close,
+.titlebar button.titlebutton.close {
+  background-image: url("icons/close.svg");
+}
+
+headerbar button.titlebutton:hover,
+.titlebar button.titlebutton:hover {
+  background-color: alpha(@theme_fg_color, 0.08);
+  color: transparent;
+}
+
+headerbar button.titlebutton:active,
+.titlebar button.titlebutton:active {
+  background-color: alpha(@theme_fg_color, 0.14);
+}
+
+headerbar button.titlebutton.close:hover,
+.titlebar button.titlebutton.close:hover {
+  background-color: #d9382e;
+  background-image: url("icons/close-hover.svg");
+  color: transparent;
+}
+
+headerbar button.titlebutton.close:active,
+.titlebar button.titlebutton.close:active {
+  background-color: #b82b24;
+  background-image: url("icons/close-hover.svg");
+  color: transparent;
+}
+
+headerbar button.titlebutton.close:last-child,
+.titlebar button.titlebutton.close:last-child {
+  border-top-right-radius: 10px;
+}
+
+.maximized headerbar button.titlebutton.close:last-child,
+.maximized .titlebar button.titlebutton.close:last-child {
+  border-top-right-radius: 0;
+}
+
+headerbar button.titlebutton:backdrop,
+.titlebar button.titlebutton:backdrop {
+  background-color: transparent;
+  color: transparent;
+  opacity: 0.5;
+}
+
+headerbar button.titlebutton.minimize:backdrop,
+.titlebar button.titlebutton.minimize:backdrop {
+  background-image: url("icons/minimize.svg");
+}
+
+headerbar button.titlebutton.maximize:backdrop,
+.titlebar button.titlebutton.maximize:backdrop {
+  background-image: url("icons/maximize.svg");
+}
+
+.maximized headerbar button.titlebutton.maximize:backdrop,
+.maximized .titlebar button.titlebutton.maximize:backdrop {
+  background-image: url("icons/restore.svg");
+}
+
+headerbar button.titlebutton.close:backdrop,
+.titlebar button.titlebutton.close:backdrop {
+  background-image: url("icons/close.svg");
+}
+
+headerbar button.titlebutton:backdrop:hover,
+.titlebar button.titlebutton:backdrop:hover {
+  background-color: alpha(@theme_fg_color, 0.08);
+  color: transparent;
+  opacity: 1;
+}
+
+headerbar button.titlebutton.close:backdrop:hover,
+.titlebar button.titlebutton.close:backdrop:hover {
+  background-color: #d9382e;
+  background-image: url("icons/close-hover.svg");
+  color: transparent;
+  opacity: 1;
+}
+
+/* The bar like LordOS windows */
+decoration { border-radius: 12px 12px 0 0; }
+headerbar, .titlebar { background-image: none; background-color: @lordos_title_bg; border-bottom: 1px solid @lordos_separator;
+  box-shadow: none; min-height: 40px; }
+headerbar:backdrop, .titlebar:backdrop { background-color: @lordos_title_bg; }
+headerbar .title { font-weight: 600; }

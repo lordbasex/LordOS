@@ -530,9 +530,9 @@ install -m 644 tools/boot/plymouth/lordos/lordos.plymouth tools/boot/plymouth/lo
 install -d "$PKG/usr/share/grub/themes/lordos"
 install -m 644 tools/iso/grub/lordos/theme.txt tools/iso/grub/lordos/*.png tools/iso/grub/lordos/*.pf2 \
     "$PKG/usr/share/grub/themes/lordos/"
-# LordOS GTK3 themes (the settings portal picks them by light/dark)
+# LordOS GTK themes (the settings portal picks them by light/dark and button side)
 install -d "$PKG/usr/share/themes"
-cp -r assets/gtk/LordOS assets/gtk/LordOS-dark "$PKG/usr/share/themes/"
+cp -r assets/gtk/LordOS assets/gtk/LordOS-dark assets/gtk/LordOS-Classic assets/gtk/LordOS-Classic-dark "$PKG/usr/share/themes/"
 find "$PKG/usr/share/themes" -type d -exec chmod 755 {} +; find "$PKG/usr/share/themes" -type f -exec chmod 644 {} +
 # GTK's defaults where the session can't give its own: the window buttons of apps that draw their
 # title bar (#52; docs/WAYLAND.md). GLib's dpkg trigger compiles the schema override.

@@ -2629,9 +2629,12 @@ void portal_set(int is_dark, const double rgb[3], const char *accent_name, const
     for (int i = 0; i < 3; i++) acc[i] = rgb[i] < 0 ? 0 : rgb[i] > 1 ? 1 : rgb[i];
     if (accent_name) snprintf(acc_name, sizeof acc_name, "%s", accent_name);
     if (button_layout) snprintf(buttons, sizeof buttons, "%s", button_layout);
-    /* GTK 3: our own theme if installed (assets/gtk), otherwise Adwaita */
-    const char *t = dark ? "LordOS-dark" : "LordOS";
-    snprintf(gtk_theme, sizeof gtk_theme, "%s", theme_installed(t) ? t : dark ? "Adwaita-dark" : "Adwaita");
+    /* GTK 3: our own theme if installed (assets/gtk), otherwise Adwaita.
+     * Right-aligned button layouts (:minimize,maximize,close) use the Classic flat-button variant. */
+    const char *base = dark ? "LordOS-dark" : "LordOS";
+    const char *t = buttons[0] == ':' ? (dark ? "LordOS-Classic-dark" : "LordOS-Classic") : base;
+    if (!theme_installed(t)) t = theme_installed(base) ? base : (dark ? "Adwaita-dark" : "Adwaita");
+    snprintf(gtk_theme, sizeof gtk_theme, "%s", t);
     if (old_dark != dark) { changed(0); changed(3); }
     if (memcmp(old, acc, sizeof old)) changed(1);
     if (strcmp(old_name, acc_name)) changed(4);
