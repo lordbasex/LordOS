@@ -599,7 +599,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   that draws its own frame: `args.csd`) was square, in Flow, Classic, Luna, Celeste and Meridian alike: those styles
   drew such a window with only their shadow, no radius and no clip (Workspaces already rounded it). Flow and Classic now
   give it the corners of their own frames (12 and 8 px, square when maximized or snapped), Luna its two rounded top
-  corners. For every style, community ones included, `<WindowShell>` decides the radius with the new pure
+  corners (LordOS-themes-official d0d439c, Flow 0.8.9.6.3, synced with `tools/themes-sync.mjs`). For every style, community ones included, `<WindowShell>` decides the radius with the new pure
   `sdk/cornermodel.js`: a Linux window with its own frame and no `borderRadius` from the style gets the radius the
   style's own frames were last drawn with (12 before any was; `borderRadius: 0` keeps it square), and a maximized or
   snapped window the style draws square keeps its own radius when the style's work area leaves a gap to every edge of

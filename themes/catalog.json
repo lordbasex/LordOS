@@ -11,7 +11,7 @@
    "email": "fpereira@iperfex.com",
    "organization": "IPERFEX",
    "license": "MIT",
-   "version": "0.8.9.6.2",
+   "version": "0.8.9.6.3",
    "minLordOS": "0.8.9.6.2",
    "verified": true,
    "official": true,
@@ -88,8 +88,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 9026,
-     "sha256": "a80a805eef20b5f118040fb16f88eaf315f324e800ba4f74cf2f148c3909b89d"
+     "size": 9175,
+     "sha256": "4ea9ce7d6051b8831b15d945b1375a648b851792d1987976bde17e79f5cf9d08"
     },
     {
      "path": "index.jsx",
@@ -258,8 +258,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 17128,
-     "sha256": "d0c76a2c88c32c71e735e687489671b3eba48c76a421c38a9f06edddbe7991e6"
+     "size": 17255,
+     "sha256": "c71d44fb63be1db512f25700eb2705eb06acbbc0ac86a510e0ed939f0d62066a"
     },
     {
      "path": "glyphs.jsx",
@@ -693,8 +693,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 8111,
-     "sha256": "3a99278067b6f5669a2777064cbd5314cdbe1b5f13a68e39de65bea2d7e5be06"
+     "size": 8312,
+     "sha256": "eedc485892834089d628f765945b88dbbc33ef90c9097bc7aed1b0fbe086acdb"
     },
     {
      "path": "glyphs.jsx",
