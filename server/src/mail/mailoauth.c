@@ -5,6 +5,7 @@
 #include "oauthpkce.h"
 #include "proto.h"
 #include "../apps.h"
+#include "../pkg/crypto.h"
 #include "../sec/json.h"
 #include "../vault/vclient.h"
 
@@ -209,7 +210,8 @@ void mail_oauth_cancel(const char *acct) {
 int mail_oauth_start(const char *acct, const char *text, char *err, size_t ecap) {
     mail_oauth_init();
     MailAcctInfo ai;
-    if (mail_account_info(acct, &ai) || strcmp(ai.kind, "mail") || strcmp(ai.auth, "oauth2") || strcmp(ai.oauth, "microsoft") || !strchr(ai.email, '@')) {
+    if (mail_account_info(acct, &ai) || strcmp(ai.kind, "mail") || strcmp(ai.auth, "oauth2") || strcmp(ai.oauth, "microsoft") || !ai.servers_ok ||
+        !strchr(ai.email, '@')) {
         snprintf(err, ecap, "account");
         return -1;
     }
@@ -294,21 +296,36 @@ int mail_oauth_start(const char *acct, const char *text, char *err, size_t ecap)
     return 0;
 }
 
-/* ---- the refresh token in the keyring (Mail's item "mail:<id>", owner mail; lord-vault's private channel) ---- */
+/* ---- the refresh token in the keyring (docs/MAIL.md "OAuth", AGENTS.md lord-vault) ----
+ * Its own item, owner "mail-oauth", service "mail-oauth:<id>", asked with vc_request_wait (wire kind VW_SREQ, which
+ * no request JS writes can be). lord-vault keeps the "mail-oauth" owner sealed (vault/vmodel.h vm_owner_sealed): no
+ * app's keyring request (Mail's included: its owner is "mail"), no request from JS, no admin or shared access, no
+ * listing and no generic vault operation reaches it; lord-server's broker also refuses a "mail-oauth:" service from
+ * any isolated app (sec/brokerkr.c). The item's account is a hash of what the token is bound to (the user and
+ * the servers, oauth.h oauth_binding): after a change the old item no longer matches and the person signs in again. */
+#define KR_OWNER  "mail-oauth"
 
-/* 0 ok (the secret into *out when asked: malloc'd, wipe it), 1 not found, -2 locked, -3 no keyring, -1 anything else */
-static int kr(const char *op, const MailAcctInfo *ai, const char *secret, char **out) {
-    char service[64];
-    snprintf(service, sizeof service, "mail:%s", ai->id);
-    const char *account = ai->user[0] ? ai->user : ai->email;
-    char label[300];
-    snprintf(label, sizeof label, "Mail: %s", ai->email[0] ? ai->email : ai->id);
+/* "b1:" + SHA-256 hex of the binding */
+static void bind_account(const MailAcctInfo *ai, char out[72]) {
+    uint8_t h[32];
+    sha256(ai->bind, strlen(ai->bind), h);
+    static const char X[] = "0123456789abcdef";
+    memcpy(out, "b1:", 3);
+    for (int i = 0; i < 32; i++) { out[3 + 2 * i] = X[h[i] >> 4]; out[4 + 2 * i] = X[h[i] & 15]; }
+    out[67] = 0;
+}
+
+/* 0 ok (the secret into *out when asked: malloc'd, wipe it), 1 not found, -2 locked, -3 no keyring, -1 anything else.
+ * owner/service: KR_OWNER and "mail-oauth:<id>", or (only to delete it) Mail's password item, "mail" and "mail:<id>".
+ * account NULL: any (kr-del). */
+static int kr(const char *op, const char *owner, const char *service, const char *account, const char *label, const char *secret, char **out) {
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"op\":"); jb_str(&b, op);
-    jb_raw(&b, ",\"owner\":\"mail\",\"service\":"); jb_str(&b, service);
-    jb_raw(&b, ",\"account\":"); jb_str(&b, account);
-    if (secret) { jb_raw(&b, ",\"label\":"); jb_str(&b, label); jb_raw(&b, ",\"secret\":"); jb_str(&b, secret); }
+    jb_raw(&b, ",\"owner\":"); jb_str(&b, owner);
+    jb_raw(&b, ",\"service\":"); jb_str(&b, service);
+    jb_raw(&b, ",\"account\":"); jb_str(&b, account ? account : "");
+    if (secret) { jb_raw(&b, ",\"label\":"); jb_str(&b, label ? label : service); jb_raw(&b, ",\"secret\":"); jb_str(&b, secret); }
     jb_raw(&b, "}");
     char *rep = NULL;
     size_t rl = 0;
@@ -335,6 +352,23 @@ static int kr(const char *op, const MailAcctInfo *ai, const char *secret, char *
     return r;
 }
 
+static void signin_service(const char *id, char out[64]) { snprintf(out, 64, KR_OWNER ":%s", id); }
+
+/* every item of this service (one per binding at most, but an old one may be left): 0 none left, else kr's code */
+static int kr_del_all(const char *owner, const char *service) {
+    for (int i = 0; i < 16; i++) {
+        int r = kr("kr-del", owner, service, NULL, NULL, NULL, NULL);
+        if (r) return r == 1 ? 0 : r;
+    }
+    return -1;
+}
+
+/* a Microsoft sign-in account lord-server may keep or hand a token for (servers checked: oauth.h oauth_account_ok) */
+static int signin_account(const char *id, MailAcctInfo *ai) {
+    return !mail_account_info(id, ai) && !strcmp(ai->kind, "mail") && !strcmp(ai->auth, "oauth2") && !strcmp(ai->oauth, "microsoft") &&
+           ai->servers_ok;
+}
+
 typedef struct { char acct[40]; char *secret; } KrJob;
 
 static void *load_job(void *arg) {
@@ -343,10 +377,12 @@ static void *load_job(void *arg) {
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"acct\":"); jb_str(&b, k->acct);
-    if (mail_account_info(k->acct, &ai) || strcmp(ai.auth, "oauth2")) jb_raw(&b, ",\"keyring\":\"none\"}");
+    if (!signin_account(k->acct, &ai)) jb_raw(&b, ",\"keyring\":\"none\"}");
     else {
-        char *tok = NULL;
-        int r = kr("kr-get", &ai, NULL, &tok);
+        char *tok = NULL, service[64], account[72];
+        signin_service(ai.id, service);
+        bind_account(&ai, account);
+        int r = kr("kr-get", KR_OWNER, service, account, NULL, NULL, &tok);
         if (!r && tok) { jb_raw(&b, ",\"refresh\":"); jb_str(&b, tok); jb_raw(&b, "}"); explicit_bzero(tok, strlen(tok)); free(tok); }
         else jb_printf(&b, ",\"keyring\":\"%s\"}", r == 1 ? "none" : r == -2 ? "locked" : r == -3 ? "missing" : "error");
     }
@@ -361,12 +397,35 @@ static void *save_job(void *arg) {
     KrJob *k = arg;
     MailAcctInfo ai;
     int r = -1;
-    if (!mail_account_info(k->acct, &ai) && !strcmp(ai.auth, "oauth2")) r = kr("kr-set", &ai, k->secret, NULL);
+    if (signin_account(k->acct, &ai)) {
+        char service[64], account[72], label[300];
+        signin_service(ai.id, service);
+        bind_account(&ai, account);
+        snprintf(label, sizeof label, "Mail sign-in: %s", ai.email[0] ? ai.email : ai.id);
+        /* one item per account: an older one (another binding) goes first */
+        r = kr_del_all(KR_OWNER, service);
+        if (!r) r = kr("kr-set", KR_OWNER, service, account, label, k->secret, NULL);
+    }
     /* never the token itself in the log */
     if (r) fprintf(stderr, "lord-server: mail %s: the keyring did not keep the Microsoft sign-in (%d); it lasts this session only\n", k->acct, r);
     explicit_bzero(k->secret, strlen(k->secret));
     free(k->secret);
     free(k);
+    return NULL;
+}
+
+/* mail_save_config made an item stale (mailc.h MAIL_FORGET_*): what = 1 the sign-in's item, 2 Mail's password item */
+typedef struct { char acct[40]; int what; } ForgetJob;
+
+static void *forget_job(void *arg) {
+    ForgetJob *f = arg;
+    char service[64];
+    int r;
+    if (f->what == MAIL_FORGET_SIGNIN) { signin_service(f->acct, service); r = kr_del_all(KR_OWNER, service); }
+    else { snprintf(service, sizeof service, "mail:%s", f->acct); r = kr_del_all("mail", service); }
+    /* locked or no keyring: the sign-in's item no longer matches the account (its binding), so it is never used */
+    if (r && r != -2 && r != -3) fprintf(stderr, "lord-server: mail %s: could not remove a stale keyring item (%d)\n", f->acct, r);
+    free(f);
     return NULL;
 }
 
@@ -401,6 +460,20 @@ static void on_need_token(const char *json, size_t len) {
     json_free(&d);
 }
 
+static void on_forget(const char *acct, int what) {
+    if (!valid_acct(acct) || (what != MAIL_FORGET_SIGNIN && what != MAIL_FORGET_PASSWORD)) return;
+    ForgetJob *f = calloc(1, sizeof *f);
+    if (!f) return;
+    snprintf(f->acct, sizeof f->acct, "%s", acct);
+    f->what = what;
+    pthread_t t;
+    pthread_attr_t pa;
+    pthread_attr_init(&pa);
+    pthread_attr_setdetachstate(&pa, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &pa, forget_job, f)) free(f);
+    pthread_attr_destroy(&pa);
+}
+
 static void on_secret(const char *json, size_t len) {
     JDoc d;
     if (json_parse(json, len, &d, NULL, 0)) return;
@@ -421,5 +494,5 @@ static void on_secret(const char *json, size_t len) {
 void mail_oauth_init(void) {
     if (inited) return;
     inited = 1;
-    mail_set_oauth_hooks(on_need_token, on_secret);
+    mail_set_oauth_hooks(on_need_token, on_secret, on_forget);
 }

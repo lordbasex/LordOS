@@ -14,9 +14,12 @@
  *   mail_oauth_cancel(acct)        stops a sign-in in progress (NULL: any)
  *   mail_oauth_reload(acct)        reads the account's refresh token from the keyring again and hands it to lord-maild
  *                                  (after the keyring was unlocked); nothing comes back to JS
- * The verifier, the code and the tokens never reach JS and are never logged; the refresh token lives in Mail's
- * keyring item ("mail:<id>", owner mail) and in lord-maild's memory. Every caller refuses an AI agent's input
- * (Hands) first. */
+ * The verifier, the code and the tokens never reach JS and are never logged; the refresh token lives in lord-maild's
+ * memory and in its own keyring item (owner "mail-oauth", service "mail-oauth:<id>", account a hash of the user and
+ * the servers it is bound to), which lord-vault seals from every app and from JS (vault/keyring.c) and which goes when
+ * the account is removed, switches to a password or changes its user or servers (mailc.h MAIL_FORGET_*). An account
+ * whose servers are not Microsoft's (oauth.h oauth_account_ok) never gets a sign-in or a token. Every caller refuses
+ * an AI agent's input (Hands) first. */
 #ifndef LORD_MAIL_MAILOAUTH_H
 #define LORD_MAIL_MAILOAUTH_H
 

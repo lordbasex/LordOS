@@ -405,12 +405,12 @@ Mail** first (admin consent); until then Microsoft answers `AADSTS65001`/`consen
    *Use an app password instead* (the app-password guide above stays the fallback). Any other address offers
    "A Microsoft 365 work or school account? Sign in with Microsoft" (the account then uses outlook.office365.com:993
    and smtp.office365.com:587). The account is saved first (`auth: "oauth2"`, `oauth: "microsoft"`, `user` = the
-   address; no password, no token in the file).
+   address; no password, no token in the file), and only on Microsoft's own servers (see *Where the token goes*).
 2. Mail asks for one closed action, "start Microsoft sign-in for account X": `lord.mail.oauthStart(id, pageText)`,
    over the broker for the isolated Mail (`BOP_MAIL` verb `oauth`, Mail only, refused while an AI agent owns the input:
    Hands), or `lord.mail.oauthStart` in the session. Mail never sends a URL, a host, a port or a path.
 3. `lord-server` (`server/src/mail/mailoauth.c`) checks that the account is in the accounts file with
-   `auth: "oauth2"` and `oauth: "microsoft"`, makes a fresh 32-byte **state** and **PKCE verifier** (S256 challenge,
+   `auth: "oauth2"` and `oauth: "microsoft"` and on Microsoft's servers, makes a fresh 32-byte **state** and **PKCE verifier** (S256 challenge,
    `server/src/mail/oauthpkce.c`), and starts **`lord-oauthcb`** from its fixed path next to it. The helper binds one
    TCP socket on **127.0.0.1** on a port the kernel picks and reports it. lord-server builds the authorize address from
    fixed constants (`server/src/mail/oauth.h`): client id, `response_type=code`,
@@ -437,14 +437,40 @@ Mail** first (admin consent); until then Microsoft answers `AADSTS65001`/`consen
    HTTPS (certificate and host name verified as for every server) through a connection lord-server makes:
    `login.microsoftonline.com:443` is allowed **only while an account in the file uses Microsoft sign-in**
    (`mail_endpoint_allowed`). The **access token** stays in lord-maild's memory; the **refresh token** too, and
-   lord-maild hands it to lord-server (`MR_SECRET`), which keeps it in **Mail's own keyring item** (`mail:<id>`, owner
-   `mail`, the item a password would use) through lord-vault's private channel. After a restart lord-maild asks for it
-   (`MR_NEED_TOKEN`) and lord-server reads it back (`MQ_TOKEN`). The verifier, the code and the tokens **never reach
-   JS** and are never written to a log; buffers that held one are wiped.
+   lord-maild hands it to lord-server (`MR_SECRET`), which keeps it in **its own sealed keyring item** (see *Where the
+   refresh token is kept*). After a restart lord-maild asks for it (`MR_NEED_TOKEN`) and lord-server reads it back
+   (`MQ_TOKEN`). The verifier, the code and the tokens **never reach JS** and are never written to a log; buffers that
+   held one are wiped.
 7. IMAP authenticates with `AUTHENTICATE XOAUTH2` (with SASL-IR when the server offers it, otherwise the
    continuation) and SMTP with `AUTH XOAUTH2`; the `user=<address>^Aauth=Bearer <token>^A^A` string is built in one
    place (`xoauth2_blob`). The server's error continuation (base64 JSON) is answered with an empty line and the failure
    is read.
+
+**Where the token goes.** The access token is a bearer token: whoever receives it can read the mailbox. So a
+Microsoft sign-in account may only point at the servers Mail's setup writes, fixed in C (`oauth_ms_server_ok`,
+`server/src/mail/oauth.h`): IMAP `outlook.office365.com:993` with implicit TLS (personal and work or school
+accounts), SMTP `smtp-mail.outlook.com:587` (personal) or `smtp.office365.com:587` (work or school) with STARTTLS,
+always with the system's certificate check and never a certificate trusted by hand (`trust`). It is enforced three
+times: lord-server refuses to save an accounts file that points a sign-in account anywhere else
+(`lord.mail.saveConfig` and the broker's `config` verb both go through `mail_save_config`, which answers "refused"),
+and gives such an account no connection, not even to the token endpoint; lord-maild does not start such an account if
+the file was changed by other means (`accounts_apply_config`); and IMAP (`imap_open`) and SMTP (`smtp_send`) check the
+server again before they fetch a token and right before `XOAUTH2`, connecting without any pinned certificate. A change
+of the account's user or of its IMAP or SMTP server drops the refresh token: lord-maild forgets it, lord-server
+deletes the keyring item, and the person signs in again.
+
+**Where the refresh token is kept.** In its own keyring item, owner `mail-oauth`, service `mail-oauth:<id>`, whose
+account is a hash of what the token is bound to (the user and both servers, `oauth_binding`): after any of them
+changes, the old item no longer matches even if deleting it failed. `mail-oauth` is a **sealed owner** in lord-vault
+(`vm_owner_sealed`, `server/src/vault/vmodel.h`; docs/PASSWORDS.md): only a request of lord-server's own C code
+(`vc_request_wait`, wire kind `VW_SREQ`, which no request JS writes can be) naming that exact owner reaches it. Mail's
+own keyring access (owner `mail`, `lord.keyring` through the broker or the session's `lord.vault`) does not: lord-vault
+answers `bad-owner` to any other request naming the owner, and `not-found` (never `not-shared`, never the item's id) to
+any other owner asking for the service; an admin request (the Passwords app) does not see it, it is never shared, never
+listed, never found by search, and the generic vault operations (`get`, `reveal`, `save`, `purge`, exports, the
+security report, Secret Service) skip it. Hands can't reach it either (no AI agent's input reaches `lord.vault`, and
+the item isn't in any window). When an account is removed or switches back to a password, lord-server deletes the
+sign-in's item; when a password account switches to the sign-in, it deletes Mail's password item (`mail:<id>`).
 
 **Refresh and errors.** The access token is refreshed before it expires and, once, when IMAP or SMTP refuses it.
 `invalid_grant` (revoked, expired, a password change at Microsoft) drops the refresh token and the account shows
@@ -458,9 +484,11 @@ keyring can't take it, it lasts the session.
 
 **Not tested.** No real Microsoft account was used here (by design): the flow is covered by `build/mail-test`
 (XOAUTH2 string, IMAP and SMTP exchanges with error continuations, token JSON, PKCE vector of RFC 7636 appendix B,
-the authorize address), `build/mailnet-test` (a fake token server), `build/oauthcb-test` (the parser, a 200,000-case
-mutation fuzzer, and the real helper end to end over loopback), `build/mailc-test` (the token endpoint allowed only for
-such an account), `build/brokermail-test` (Mail only, Hands refused) and `tests/mail_oauth_model_test.mjs`. The live
+the authorize address, which servers an account may use and what its token is bound to), `build/mailnet-test` (a fake
+token server), `build/oauthcb-test` (the parser, a 200,000-case mutation fuzzer, and the real helper end to end over
+loopback), `build/mailc-test` (the token endpoint allowed only for such an account, saving refused for another server,
+no TLS or a trusted certificate, and the keyring items a change makes stale), `build/vault-test` and `build/vault-e2e`
+(the sealed owner; the e2e not run yet), `build/brokermail-test` (Mail only, Hands refused) and `tests/mail_oauth_model_test.mjs`. The live
 sign-in is checked by the maintainer before this is marked done.
 
 **Gmail** keeps app passwords: `OAUTH_PROVIDERS.google` stays `enabled: false` until there is a registered Google

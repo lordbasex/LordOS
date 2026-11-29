@@ -1434,6 +1434,111 @@ static void test_oauth(void) {
     CHECK(oauth_authorize_url(url, sizeof url, 53123, r1, "short", NULL) == -1);
     CHECK(oauth_authorize_url(url, 100, 53123, r1, ch, NULL) == -1);
     CHECK(oauth_ct_equal(r1, r1) && !oauth_ct_equal(r1, r2) && !oauth_ct_equal("abc", "abcd") && !oauth_ct_equal(NULL, "a"));
+
+    /* where the bearer token may go (oauth.h oauth_ms_server_ok): Microsoft's servers, their ports, TLS */
+    CHECK(oauth_ms_server_ok(0, "outlook.office365.com", 993, OAUTH_TLS_SSL));
+    CHECK(oauth_ms_server_ok(0, "Outlook.Office365.COM", 993, OAUTH_TLS_SSL));
+    CHECK(oauth_ms_server_ok(1, "smtp-mail.outlook.com", 587, OAUTH_TLS_STARTTLS));
+    CHECK(oauth_ms_server_ok(1, "smtp.office365.com", 587, OAUTH_TLS_STARTTLS));
+    CHECK(!oauth_ms_server_ok(0, "imap.evil.example", 993, OAUTH_TLS_SSL));               /* another host */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com.evil.example", 993, OAUTH_TLS_SSL));
+    CHECK(!oauth_ms_server_ok(0, "evil-outlook.office365.com", 993, OAUTH_TLS_SSL));
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com.", 993, OAUTH_TLS_SSL));          /* not the same name */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com", 143, OAUTH_TLS_STARTTLS));      /* IMAP: implicit TLS only */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com", 993, OAUTH_TLS_NONE));          /* no TLS */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com", 4993, OAUTH_TLS_SSL));          /* another port */
+    CHECK(!oauth_ms_server_ok(1, "smtp.office365.com", 587, OAUTH_TLS_NONE));
+    CHECK(!oauth_ms_server_ok(1, "smtp.office365.com", 25, OAUTH_TLS_STARTTLS));
+    CHECK(!oauth_ms_server_ok(1, "outlook.office365.com", 993, OAUTH_TLS_SSL));          /* IMAP's server is not SMTP's */
+    CHECK(!oauth_ms_server_ok(0, "smtp.office365.com", 587, OAUTH_TLS_STARTTLS));
+    CHECK(!oauth_ms_server_ok(0, NULL, 993, OAUTH_TLS_SSL) && !oauth_ms_server_ok(0, "", 993, OAUTH_TLS_SSL));
+    CHECK(oauth_tls_of(NULL) == OAUTH_TLS_SSL && oauth_tls_of("ssl") == OAUTH_TLS_SSL && oauth_tls_of("starttls") == OAUTH_TLS_STARTTLS &&
+          oauth_tls_of("none") == OAUTH_TLS_NONE && oauth_tls_of("weird") == OAUTH_TLS_SSL);
+
+    /* accounts-file entries (lord-server refuses to save, lord-maild refuses to apply: oauth_account_ok) */
+    {
+        static const char *good[] = {
+            "{\"id\":\"a1\",\"kind\":\"mail\",\"user\":\"ana@outlook.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+            "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993,\"security\":\"ssl\"},"
+            "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}",
+            "{\"id\":\"a2\",\"user\":\"ana@contoso.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+            "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"},\"trust\":{}}",
+            /* a password account is not this check's business */
+            "{\"id\":\"p1\",\"auth\":\"password\",\"imap\":{\"host\":\"imap.example.org\",\"port\":143,\"security\":\"none\"}}",
+            "{\"id\":\"p2\",\"imap\":{\"host\":\"imap.example.org\"},\"trust\":{\"imap\":\"AB:CD\"}}",
+        };
+        static const char *bad[] = {
+            /* the IMAP host is an attacker's */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"imap.evil.example\",\"port\":993,\"security\":\"ssl\"},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            /* the SMTP host is an attacker's */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.evil.example\",\"port\":587,\"security\":\"starttls\"}}",
+            /* no TLS for SMTP */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"none\"}}",
+            /* IMAP without TLS, on 143 */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":143,\"security\":\"none\"},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            /* the SMTP server missing (lord-maild's default 465/ssl is not one of Microsoft's) */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993}}",
+            /* a certificate trusted by hand would let another server pass */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"},\"trust\":{\"imap\":\"AB:CD\"}}",
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"},\"trust\":{\"smtp\":\"AB:CD\"}}",
+            /* another provider, none, or a DAV account with a sign-in */
+            "{\"auth\":\"oauth2\",\"oauth\":\"google\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            "{\"auth\":\"oauth2\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            "{\"kind\":\"dav\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"url\":\"https://evil.example/\","
+            "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            /* the port as text reads as lord-maild's default, 993 for IMAP, but SMTP's default (465) is not Microsoft's */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":\"993\"},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":\"587\",\"security\":\"starttls\"}}",
+            "[]",
+        };
+        for (size_t i = 0; i < sizeof good / sizeof good[0]; i++) {
+            JDoc d;
+            CHECK(!json_parse(good[i], strlen(good[i]), &d, NULL, 0));
+            if (!d.root) continue;
+            if (!oauth_account_ok(d.root)) { fails++; fprintf(stderr, "FAIL: oauth_account_ok refused good[%zu]\n", i); }
+            checks++;
+            json_free(&d);
+        }
+        for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            JDoc d;
+            CHECK(!json_parse(bad[i], strlen(bad[i]), &d, NULL, 0));
+            if (!d.root) continue;
+            if (oauth_account_ok(d.root)) { fails++; fprintf(stderr, "FAIL: oauth_account_ok allowed bad[%zu]\n", i); }
+            checks++;
+            json_free(&d);
+        }
+        CHECK(!oauth_account_ok(NULL));
+        /* the binding: a change of the user or a server changes it, a name or a signature does not */
+        const char *b1 = "{\"name\":\"A\",\"user\":\"ana@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *b2 = "{\"name\":\"B\",\"signature\":\"x\",\"user\":\"ana@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993,\"security\":\"ssl\"},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *b3 = "{\"user\":\"ana@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *b4 = "{\"user\":\"beto@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *bs[] = { b1, b2, b3, b4 };
+        char out[4][1200];
+        for (int i = 0; i < 4; i++) {
+            JDoc d;
+            out[i][0] = 0;
+            if (!json_parse(bs[i], strlen(bs[i]), &d, NULL, 0)) { CHECK(oauth_binding(d.root, out[i], sizeof out[i]) == 0); json_free(&d); }
+        }
+        CHECKS(out[0], "ana@outlook.com\noutlook.office365.com:993:1\nsmtp-mail.outlook.com:587:2");
+        CHECKS(out[0], out[1]);
+        CHECK(strcmp(out[0], out[2]) && strcmp(out[0], out[3]));
+        JDoc d;
+        if (!json_parse(b1, strlen(b1), &d, NULL, 0)) { char small[8]; CHECK(oauth_binding(d.root, small, sizeof small) == -1); json_free(&d); }
+    }
 }
 
 int main(void) {

@@ -160,12 +160,20 @@ static int imap_xoauth2(Imap *im, const char *token) {
     return r;
 }
 
+/* Microsoft sign-in: the bearer token only goes to Microsoft's IMAP server over implicit TLS with the system's
+ * certificate check (oauth.h oauth_ms_server_ok; no certificate trusted by hand). lord-server and accounts_apply_config
+ * already refuse anything else; this is checked again before the token is fetched and right before XOAUTH2. */
+static int oauth_server_ok(const Account *a) {
+    return a->imap.sec == SEC_SSL && !a->pin_imap[0] && oauth_ms_server_ok(0, a->imap.host, a->imap.port, OAUTH_TLS_SSL);
+}
+
 static int imap_open(Imap *im, char *err, size_t ecap) {
     Account *a = im->a;
     memset((char *)im + sizeof(Account *), 0, sizeof *im - sizeof(Account *));
     int oauth = !strcmp(a->auth, "oauth2");
     char *pw = NULL;
     if (oauth) {
+        if (!oauth_server_ok(a)) { snprintf(err, ecap, "oauth-server"); return -2; }
         /* Microsoft sign-in: an access token instead of a password (-2 sign in, -4 waiting for the keyring) */
         int t = oauth_access(a, NULL, &pw, err, ecap);
         if (t) return t;
@@ -177,7 +185,7 @@ static int imap_open(Imap *im, char *err, size_t ecap) {
     }
     TlsInfo ti;
     char why[64];
-    im->c = open_conn(a->id, 0, a->imap.host, a->imap.port, a->imap.sec == SEC_SSL, a->pin_imap, &ti, why, sizeof why);
+    im->c = open_conn(a->id, 0, a->imap.host, a->imap.port, a->imap.sec == SEC_SSL, oauth ? NULL : a->pin_imap, &ti, why, sizeof why);
     if (!im->c) { free(pw); snprintf(err, ecap, "%s", why); return !strcmp(why, "cert") ? -3 : -1; }
     size_t len;
     char *greet = read_raw(im, &len);
@@ -187,7 +195,7 @@ static int imap_open(Imap *im, char *err, size_t ecap) {
     if (a->imap.sec == SEC_STARTTLS) {
         if (!im->caps[0]) cmd(im, NULL, NULL, "CAPABILITY");
         if (!has_cap(im, "STARTTLS") || cmd(im, NULL, NULL, "STARTTLS")) { free(pw); snprintf(err, ecap, "no-starttls"); imap_close(im); return -1; }
-        if (conn_tls(im->c, a->pin_imap, &ti)) {
+        if (conn_tls(im->c, oauth ? NULL : a->pin_imap, &ti)) {
             JBuf b;
             jb_init(&b);
             jb_raw(&b, "{\"ev\":\"cert\",\"acct\":"); jb_str(&b, a->id);
@@ -215,6 +223,13 @@ static int imap_open(Imap *im, char *err, size_t ecap) {
     if (!im->caps[0] || !strcasestr(im->caps, "AUTH")) cmd(im, NULL, NULL, "CAPABILITY");
     int r;
     if (oauth) {
+        if (!oauth_server_ok(a) || !im->c) {
+            explicit_bzero(pw, strlen(pw));
+            free(pw);
+            snprintf(err, ecap, "oauth-server");
+            imap_close(im);
+            return -2;
+        }
         r = imap_xoauth2(im, pw);
         if (r == 1) {
             /* refused: once more with a fresh token (it may have been revoked or expired early) */

@@ -23,9 +23,9 @@ build/lord-server: $(MAILC_OBJ)
 $(MAILC_OBJ): $(wildcard src/mail/*.h) src/ui/js_mail.h
 # the connector's policy: allowed endpoints and the public-address check for remote images
 test: build/mailc-test
-build/mailc-test: tests/mailc_test.c src/mail/mailc.c src/mail/mailc.h src/doc/wire.c src/sec/json.c $(NETCONN_SRC)
+build/mailc-test: tests/mailc_test.c src/mail/mailc.c src/mail/mailc.h src/mail/oauth.c src/mail/oauth.h src/doc/wire.c src/sec/json.c $(NETCONN_SRC)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/mailc_test.c src/mail/mailc.c src/doc/wire.c src/sec/json.c $(NETCONN_SRC) -lpthread -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/mailc_test.c src/mail/mailc.c src/mail/oauth.c src/doc/wire.c src/sec/json.c $(NETCONN_SRC) -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 # hostile servers: HTTP chunk sizes / Content-Length / header limits and IMAP literal sizes,
 # over a socketpair (no network). Needs the OpenSSL headers (net.c), like lord-maild.
@@ -60,9 +60,9 @@ build/lord-maild: $(LMD_SRC) build/obj/mail/mimg.o $(MAIL_HDR) src/sec/sandbox.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ $(LMD_SRC) build/obj/mail/mimg.o $(shell pkg-config --libs openssl) -lpthread -lm
 	chmod g-w $@
 # manual driver for lord-maild (not in `make test`): build/maild-cli '{"op":"status"}' --wait 5
-build/maild-cli: tests/maild_cli.c src/mail/mailc.c src/doc/wire.c src/sec/json.c src/mail/mailc.h $(NETCONN_SRC)
+build/maild-cli: tests/maild_cli.c src/mail/mailc.c src/mail/oauth.c src/doc/wire.c src/sec/json.c src/mail/mailc.h $(NETCONN_SRC)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/maild_cli.c src/mail/mailc.c src/doc/wire.c src/sec/json.c $(NETCONN_SRC) -lpthread -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/maild_cli.c src/mail/mailc.c src/mail/oauth.c src/doc/wire.c src/sec/json.c $(NETCONN_SRC) -lpthread -lm
 
 # lord-oauthcb (Microsoft sign-in, docs/MAIL.md "OAuth"; approved by the maintainer on 2026-11-29): the loopback
 # redirect listener lord-server starts for one sign-in. One TCP socket on 127.0.0.1, its own seccomp allowlist

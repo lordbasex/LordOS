@@ -11,7 +11,9 @@
  *   VW_REP  lord-vault → client: {"ok":true,…} | {"error":"code"}   (same id)
  *   VW_EVT  lord-vault → client: {"ev":"locked"|"changed"|"touch"|"keyring"…}  (id 0)
  *   VW_CTL  lord-server → lord-vault, only over the control channel (fd 3): init, attach, lock-all,
- *           session-password, fido-device, bus. The app can never send them. */
+ *           session-password, fido-device, bus. The app can never send them.
+ *   VW_SREQ lord-server → lord-vault, system channel only: a request of lord-server's own C code (vc_request_wait),
+ *           never one JS wrote (those are VW_REQ). Only it may name a sealed keyring owner (vmodel.h). */
 #ifndef LORD_VAULT_VWIRE_H
 #define LORD_VAULT_VWIRE_H
 
@@ -22,7 +24,7 @@
 #define VW_MAX     (64u << 20)         /* largest message accepted */
 #define VW_MAX_FDS 4
 
-enum { VW_REQ = 1, VW_REP = 2, VW_EVT = 3, VW_CTL = 4 };
+enum { VW_REQ = 1, VW_REP = 2, VW_EVT = 3, VW_CTL = 4, VW_SREQ = 5 };
 enum { VWF_MORE = 1 };
 
 typedef struct { uint32_t kind, id, len, flags; } VHdr;

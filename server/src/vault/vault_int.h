@@ -47,7 +47,9 @@ int  vault_unlock_with(Vault *v, int type, const VFactors *f, char *err, size_t 
 int  vault_create(Vault *v, int type, const VFactors *f, const VKdf *kdf, const char *label, const char *meta_json, char *recovery_out);
 
 /* keyring (keyring.c) */
-int  keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j);   /* 1 if it handled the op */
+/* 1 if it handled the op. own: lord-server's own C code (VW_SREQ on the system channel), the only one that may name a
+ * sealed owner (vmodel.h vm_owner_sealed) */
+int  keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own);
 void keyring_session_password(const char *pass);      /* on login: open or create login.lvault */
 void keyring_start_bus(int busfd);
 int  keyring_bus_fd(void);

@@ -311,7 +311,8 @@ int vc_request_wait(const char *json, size_t len, char **rep, size_t *rlen, int 
     int s = sock;
     inflight++;
     pthread_mutex_unlock(&mu);
-    if (vw_send(s, VW_REQ, id, json, len, NULL, 0)) {
+    /* lord-server's own code (never a JS request): VW_SREQ, the only kind that may name a sealed keyring owner */
+    if (vw_send(s, VW_SREQ, id, json, len, NULL, 0)) {
         pthread_mutex_lock(&mu);
         waiters[slot].used = 0;
         if (inflight) inflight--;

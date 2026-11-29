@@ -32,8 +32,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     lord-server compares the state in constant time and hands the code and the verifier to lord-maild.
   - **lord-maild exchanges and refreshes the tokens** at the fixed token endpoint over HTTPS
     (`login.microsoftonline.com:443`, allowed only while such an account exists). The access token stays in memory;
-    the refresh token is kept by lord-server in Mail's own keyring item (`mail:<id>`) and handed back after a restart.
-    The verifier, the code and the tokens never reach JS and are never logged.
+    the refresh token is kept by lord-server in a **sealed keyring item** and handed back after a restart. The
+    verifier, the code and the tokens never reach JS and are never logged.
+  - **The token only goes to Microsoft's mail servers**, fixed in C: IMAP `outlook.office365.com:993` with implicit
+    TLS, SMTP `smtp-mail.outlook.com:587` or `smtp.office365.com:587` with STARTTLS, always with the system's
+    certificate check and never a certificate trusted by hand. lord-server refuses to save an accounts file that
+    points a sign-in account anywhere else (and gives such an account no connection at all), lord-maild doesn't start
+    one, and IMAP and SMTP check the server again before fetching a token and right before XOAUTH2. Changing the
+    account's user or its IMAP or SMTP server drops the refresh token: the person signs in again.
+  - **The refresh token lives in its own sealed keyring item** (owner `mail-oauth`, service `mail-oauth:<id>`, bound
+    by a hash to the user and both servers), not in Mail's item: lord-vault lets only lord-server's own C code reach
+    it (the new wire kind `VW_SREQ`, which no request written by JS can be). Mail's keyring access, the session's
+    `lord.vault`, an admin request (the Passwords app), a share, the listings, search and every generic vault
+    operation (get, reveal, save, purge, exports, the security report, Secret Service) never see it; Hands can't reach
+    it either. Removing the account or switching it back to a password deletes the item; switching a password account
+    to the sign-in deletes its saved password. docs/PASSWORDS.md "Sealed items".
   - **IMAP `AUTHENTICATE XOAUTH2`** (SASL-IR or the continuation) and **SMTP `AUTH XOAUTH2`**, with the server's
     error continuation answered and read; a refused token is refreshed once.
   - **Clear errors, in every language:** "Your organization's administrator must approve LordOS Mail"
@@ -45,7 +58,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Not yet tried with a real Microsoft account: covered by `build/mail-test` (part "oauth": the XOAUTH2 string, IMAP
     and SMTP exchanges with error continuations, the token JSON, RFC 7636's PKCE vector, the authorize address),
     `build/mailnet-test` (a fake token server), `build/oauthcb-test` (the parser, a 200,000-case fuzzer and the helper
-    end to end over loopback), `build/mailc-test`, `build/brokermail-test` and `tests/mail_oauth_model_test.mjs`.
+    end to end over loopback), `build/mail-test` part "oauth" also for which servers a sign-in account may use
+    (another host or port, no TLS, STARTTLS on IMAP, a trusted certificate, another provider, a DAV account) and what
+    the token is bound to, `build/mailc-test` (every refused save and the keyring items a change makes stale),
+    `build/vault-test` and `build/vault-e2e` (the sealed owner; the e2e not run yet), `build/brokermail-test` and `tests/mail_oauth_model_test.mjs`.
 - **Folders a Flatpak app may change: asked the first time, kept in a list in Settings → Flatpak** (approved by the
   maintainer on 2026-11-29 as a security exception, recorded in AGENTS.md; docs/FLATPAK.md "Folders an app may
   change", E11). A Flatpak app's home is read-only in its view but for its own data, the person's folders and the

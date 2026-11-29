@@ -30,7 +30,7 @@ enum {
     MR_IMG,             /* request finished with an image: {"w","h"} + sealed memfd of w*h ARGB32 */
     /* consumed by lord-server's C code, never forwarded to JS: */
     MR_NEED_TOKEN,      /* {"acct"}: read this OAuth account's refresh token from the keyring (answer: MQ_TOKEN) */
-    MR_SECRET,          /* {"acct","refresh"}: keep this (new) refresh token in the keyring (Mail's item "mail:<id>") */
+    MR_SECRET,          /* {"acct","refresh"}: keep this (new) refresh token in the keyring (lord-server's sealed item "mail-oauth:<id>", mailoauth.c) */
 };
 
 #define MAIL_MAX_ACCOUNTS 32

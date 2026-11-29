@@ -1,8 +1,9 @@
 /* oauthm.c — lord-maild's Microsoft sign-in (docs/MAIL.md "OAuth"): the code exchange and the refreshes against the
  * fixed token endpoint (oauth.h), over HTTPS through a connection lord-server makes (MR_CONNECT; lord-server allows
  * login.microsoftonline.com:443 only while an account uses it). The access token lives in memory only; the refresh
- * token too, and lord-server keeps it in Mail's keyring item (MR_SECRET) and hands it back after a restart
- * (MR_NEED_TOKEN → MQ_TOKEN). Neither ever goes to JS; nothing here logs a token, a code or a verifier. */
+ * token too, and lord-server keeps it in its own sealed keyring item (MR_SECRET; mailoauth.c) and hands it back after
+ * a restart (MR_NEED_TOKEN → MQ_TOKEN). Tokens only go to Microsoft's servers (oauth.h oauth_ms_server_ok). Neither
+ * ever goes to JS; nothing here logs a token, a code or a verifier. */
 #include "maild.h"
 #include "oauth.h"
 #include "oauthnet.h"
