@@ -189,7 +189,8 @@ function WindowFrame({ win, t, focused, app }) {
   if (win.args?.csd || app.ownFrame) {
     const wmenu = win.windowMenu;
     return (
-      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ ...(app.ownFrame ? { borderRadius: win.maximized ? 0 : 12, overflow: 'hidden' } : null), boxShadow: shadow }}>
+      // (a Linux app's own frame gets the corners of the theme's frames: Chrome with its tabs in the title bar was square)
+      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderRadius: app.ownFrame ? (win.maximized ? 0 : 12) : (flat ? 0 : 8), overflow: 'hidden', boxShadow: shadow }}>
         <AppHost id={win.id} focused={focused} />
         {app.ownFrame ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: bar, flexDirection: 'row', pointerEvents: 'box-none' }}>

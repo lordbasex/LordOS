@@ -325,7 +325,12 @@ Inside it:
 **Linux windows** enter as windows of the internal app `linux` (`sdk/wayland.js`). When
 **`w.args.csd`** is true the app draws its own title bar: render only `<WindowShell>` +
 `<AppHost>` (with your shadow) and no frame. `args.csd` can change while the window is open (the
-browsers' "tabs in the title bar" switch), so decide on every render. When such an app asks for the
+browsers' "tabs in the title bar" switch), so decide on every render. Give that shell your frames'
+corners (`borderRadius` with `overflow: 'hidden'`; the content is cut to the window's geometry, its shadow is outside
+it). A shell with no `borderRadius` of its own gets the radius your own frames were last drawn with (12 before any
+was), so it is never square beside them; pass `borderRadius: 0` to keep it square (`sdk/cornermodel.js`). Likewise a
+maximized or snapped window you draw with radius 0 keeps its corners when your work area leaves a gap to every edge of
+the screen: square corners are for where a window meets the screen's edge. When such an app asks for the
 window menu (a right click on its own bar), `w.windowMenu` is `{ x, y }`: draw your window menu there
 and call `wm.closeWindowMenu(w.id)` when it closes ([WAYLAND.md](WAYLAND.md)). With `chrome`
 declared in `configureWindows`, server-side-decorated windows open at the size they requested.

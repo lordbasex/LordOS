@@ -23,6 +23,11 @@
 #     → OUT_DIR/<scene>-<theme>-<language>-<mode>-1.png …
 #   SCENE_TIMEOUT (seconds, default 170): how long the server runs, for a longer scene.
 #   SCENE_SIZE (WxH, default 1280x800): the headless screen's size.
+#   SCENE_GPU (default 0): LORD_GPU for the server.
+#   SCENE_COMMUNITY (an installed community style's folder, e.g. ~/.local/share/lordos/themes/celeste): copied into the
+#   private home and chosen (its crash count and watchdog stop cleared in the copy), run from the theme given.
+#   window_corners_scene (0.8.9.6.3: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
+#   maximize and restore; its client.sh starts the client: a scene's client.sh runs once the Wayland socket is there).
 #   restart: the server is started a second time on the same home (the scene's driver is told RESTART=1), to check what
 #   persists across a new session.
 cd "$(dirname "$0")/.." || exit 1
@@ -42,6 +47,7 @@ D=$(mktemp -d "${TMPDIR:-/var/tmp}/lscene.XXXXXX") || exit 1
 P=
 cleanup() {
     [ -n "$P" ] && { kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null; }
+    [ -f "$D/theme-host.bundle.js" ] && cp "$D/theme-host.bundle.js" "$ROOT/assets/theme-host.bundle.js"
     rm -rf "$D" "$ROOT/themes/zscene"
     node "$ROOT/tools/code-manifest.mjs" >/dev/null
 }
@@ -54,22 +60,46 @@ bundle() {
     { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"
       for ns in notes files shell; do printf 'globalThis.L_%s = ' "$ns"; cat "$ROOT/assets/locales/$LANGID/$ns.json"; printf ';\n'; done
       cat "tests/$SCENE/pre.js" "$ROOT/themes/$THEME/theme.bundle.js" "tests/$SCENE/driver.js"; } >"$T/theme.bundle.js"
+    # a community theme runs in the theme host (a new realm, assets/theme-host.bundle.js): the driver goes after it too,
+    # and the host's own copy comes back when the scene ends
+    if [ -n "$SCENE_COMMUNITY" ]; then
+        { printf 'globalThis.SCENE_RESTART = %s;\n' "$1"; cat "$D/theme-host.bundle.js" "tests/$SCENE/driver.js"; } >"$ROOT/assets/theme-host.bundle.js"
+    fi
     node tests/perf/manifest.mjs "$ROOT" "themes/zscene/$THEME/theme.bundle.js" || exit 1
 }
 chmod 700 "$D"
-printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "%s", "mode": "%s"}\n' "$LANGID" "$MODE" >"$D/home/.config/lordos/settings.json"
+CHOSEN=
+# SCENE_COMMUNITY=<folder>: an installed community theme (its theme.js, theme.json and install.json, as lord-server's
+# install leaves them) copied into the private home and chosen, so the scene runs it from the theme given above
+if [ -n "$SCENE_COMMUNITY" ]; then
+    CID=$(basename "$SCENE_COMMUNITY")
+    mkdir -p "$D/home/.local/share/lordos/themes" && cp -r "$SCENE_COMMUNITY" "$D/home/.local/share/lordos/themes/$CID" || exit 1
+    # (the copy only) a crash count or a watchdog stop of the person's own sessions doesn't keep it off this one
+    sed -i 's/"crashes":[0-9]*/"crashes":0/; s/"failed":"[^"]*"/"failed":""/' "$D/home/.local/share/lordos/themes/$CID/install.json"
+    CHOSEN=", \"theme\": \"$CID\""
+    cp "$ROOT/assets/theme-host.bundle.js" "$D/theme-host.bundle.js" || exit 1
+fi
+printf '{"schema": 9, "desktopChosen": true, "welcomeShown": true, "language": "%s", "mode": "%s"%s}\n' "$LANGID" "$MODE" "$CHOSEN" >"$D/home/.config/lordos/settings.json"
 printf '{ "version": 1, "apps": { "screenshots": { "screen": { "state": "allow", "when": 1 } } } }\n' >"$D/home/.config/lordos/permisos.json"
 run() {
     rm -f "$D/home/.cache/lordos/shell.log"
     env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
-        XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU=0 LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
+        XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU="${SCENE_GPU:-0}" LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
         ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" >"$D/server.log" 2>&1 &
     P=$!
+    # the scene's client.sh, when there is one, starts its own Wayland clients once the socket is there (`client.sh RUNTIME`)
+    C=
+    if [ -x "tests/$SCENE/client.sh" ]; then
+        for i in $(seq 1 100); do [ -S "$D/wayland-0" ] && break; sleep 0.2; done
+        XDG_RUNTIME_DIR="$D" WAYLAND_DISPLAY=wayland-0 "tests/$SCENE/client.sh" "$D" >"$D/client.log" 2>&1 &
+        C=$!
+    fi
     for i in $(seq 1 320); do grep -aq 'APP-SCENE done' "$D/home/.cache/lordos/shell.log" 2>/dev/null && break; sleep 0.5; done
     sleep 2
     grep -ah 'APP-SCENE' "$D/home/.cache/lordos/shell.log" 2>/dev/null | sed 's/.*APP-SCENE/ /'
     grep -ai 'TypeError\|ReferenceError\|exception' "$D/home/.cache/lordos/shell.log" "$D/server.log" 2>/dev/null | tail -8
     cat "$D/home/.cache/lordos/shell.log" >>"$D/all.log" 2>/dev/null
+    [ -n "$C" ] && kill "$C" 2>/dev/null
     kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null; P=
     for k in $(seq 1 40); do [ -f "$D/home/shot-$k.png" ] && mv "$D/home/shot-$k.png" "$OUT/$SCENE-$THEME-$LANGID-$MODE-$2$k.png"; done
 }

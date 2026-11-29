@@ -580,6 +580,28 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Window corners: a Linux app that draws its own title bar is rounded like every other window, and a maximized
+  window in a style with gaps keeps its corners** (0.8.9.6.3~ws185 QA, seen in Celeste and Meridian). Google Chrome's
+  profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window
+  that draws its own frame: `args.csd`) was square, in Flow, Classic, Luna, Celeste and Meridian alike: those styles
+  drew such a window with only their shadow, no radius and no clip (Workspaces already rounded it). Flow and Classic now
+  give it the corners of their own frames (12 and 8 px, square when maximized or snapped), Luna its two rounded top
+  corners. For every style, community ones included, `<WindowShell>` decides the radius with the new pure
+  `sdk/cornermodel.js`: a Linux window with its own frame and no `borderRadius` from the style gets the radius the
+  style's own frames were last drawn with (12 before any was; `borderRadius: 0` keeps it square), and a maximized or
+  snapped window the style draws square keeps its own radius when the style's work area leaves a gap to every edge of
+  the screen (Celeste's frame: the Terminal maximized with its green button floated 8 px inside the frame with square
+  corners, and went back to round only when restored). A window that meets an edge of the screen stays square when
+  maximized (Flow, Classic, Luna, Meridian), and a style that rounds only some corners (Luna) is left as it is. The
+  radius is decided when the window's state changes (a style change), nothing per frame; `wm.cornerRadius` (Screenshots'
+  window captures) reports the radius drawn. Tests: `server/tests/window_corners_test.mjs` (45 checks, in
+  `run_suites.sh`: the rule, and maximize/restore cycles of the Terminal and of a client-side-decorated window in Flow,
+  Celeste and Meridian geometry) and the headless scene `window_corners_scene` (`tests/app_scene_headless.sh`; the
+  Terminal and a Wayland window with its own frame, `build/deco-client csd`, placed, maximized and restored twice, with a
+  screenshot of each step; checked in Flow, Classic, Luna, Workspaces, Celeste and Meridian).
+  `tests/app_scene_headless.sh` also takes `SCENE_COMMUNITY=<installed style folder>` (the style copied into the private
+  home and chosen; the driver goes after LordOS's theme host too), `SCENE_GPU=1`, and a scene's own `client.sh` started
+  once the server's Wayland socket is there.
 - Settings → Artificial intelligence → Image: the "Before and after" picture is a real comparison now, made with LordOS's own lord-upscale: a detail of the Aurora wallpaper shrunk to 240 × 135, then enlarged 4× with plain bicubic scaling (left) and with Real-ESRGAN x4plus (right). The old picture was so small that both halves looked the same.
 
 - **Installing a community style from the catalog downloads it: Celeste and Meridian no longer fail with "couldn't

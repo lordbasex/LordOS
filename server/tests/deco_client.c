@@ -8,7 +8,8 @@
  *
  *   WAYLAND_DISPLAY=wayland-0 build/deco-client            (prints ok/FAIL per check, exit 1 on a failure)
  *   WAYLAND_DISPLAY=wayland-0 build/deco-client hold 6     (then keeps a mapped window and switches
- *                                                           its mode every 1.5 s, to watch the theme) */
+ *                                                           its mode every 1.5 s, to watch the theme)
+ *   WAYLAND_DISPLAY=wayland-0 build/deco-client csd 30     (one window with its own frame for 30 s: its corners) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -150,6 +151,24 @@ int main(int argc, char **argv) {
     if (kdem) { wl_proxy_add_listener(kdem, (void (**)(void))kde_mgr_listener, NULL); wl_display_roundtrip(dpy); }
     check("KDE default mode is server", kde_default, KDE_SERVER);
     if (!decm) return 1;
+
+    /* csd SECS: one window that draws its own frame (square, opaque, a blue bar), kept for SECS and drawn again at
+     * each new size: what the theme makes of its corners (tests/window_corners_scene) */
+    if (argc >= 3 && !strcmp(argv[1], "csd")) {
+        Win *c = new_window(dpy, "deco-client CSD");
+        zxdg_toplevel_decoration_v1_set_mode(c->deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+        wl_display_roundtrip(dpy);
+        draw(c, 1);
+        wl_display_roundtrip(dpy);
+        int w = c->w, h = c->h;
+        for (int i = 0; i < atoi(argv[2]) * 10 && !c->closed; i++) {
+            sleep_ms(100);
+            wl_display_roundtrip(dpy);
+            if (c->w != w || c->h != h) { w = c->w; h = c->h; draw(c, 1); wl_display_roundtrip(dpy); }
+        }
+        wl_display_disconnect(dpy);
+        return 0;
+    }
 
     /* before mapping */
     Win *a = new_window(dpy, "deco-client A");
