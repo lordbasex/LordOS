@@ -856,6 +856,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   still go to PID 1, so the `getppid() == 1` checks in `admin.c`, `doc/helper.c` and `monitor/nvgpu_main.c` are
   unchanged. With `KillMode=process` it outlives a restart of lord-sessiond, as the sessions do. The wording comes
   from `sigwho_status` (tested in `server/tests/sigwho_test.c`, including a real child killed by SIGTERM).
+- **The three previous sessions' logs are kept.** At login `compositor.log` and `shell.log` become `.prev`, the
+  `.prev` before them becomes `.prev2`, and `.prev2` becomes `.prev3`. Only one generation was kept before, so the
+  2026-11-29 crashes, which ended a session every 5 minutes, had already erased the first session's log by the time
+  anyone looked. An empty file still doesn't push the others. A symlink in place of an older generation is moved as a
+  name, never followed. `server/tests/lordlog_test.c` checks four sessions in a row, the empty one and the link. The
+  Logs app still lists only `.prev` (docs/SYSTEM.md, "Log files"). A user's folder holds at most about 100 MB.
 - **Backups no longer end the whole session; a destination in the home folder is refused** (found on the maintainer's
   computer on 2026-11-29). The folder picker had saved the home folder itself as the destination. The first backup
   started at once, and after that one began 5 minutes after every login. Each time it ended lord-server, and with it

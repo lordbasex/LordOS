@@ -148,8 +148,10 @@ int lordlog_path(const char *sub, const char *name, char *out, size_t n) {
 
 /* ---- opening, the cap, rotation ---- */
 
-/* "<path><ext>" without stdio (used after fork). Two names, never ".1" (logrotate's):
- *   .prev  the previous session's file, only from lordlog_rotate at a session's start;
+/* "<path><ext>" without stdio (used after fork). These names, never ".1" (logrotate's):
+ *   .prev  the previous session's file, only from lordlog_rotate at a session's start; the two before it
+ *          as .prev2 and .prev3 (0.8.9.6.3: a session that ends at once, again and again, no longer leaves
+ *          only its own file, with the first one's evidence gone);
  *   .old   the older part a cap moved aside during this session, so a long or noisy session
  *          never overwrites the previous one's (the crash evidence). */
 static int with_ext(const char *path, const char *ext, char *out, size_t n) {
@@ -159,7 +161,6 @@ static int with_ext(const char *path, const char *ext, char *out, size_t n) {
     memcpy(out + l, ext, e + 1);
     return 0;
 }
-#define PREV(p, o, n) with_ext(p, ".prev", o, n)
 #define OLD(p, o, n)  with_ext(p, ".old", o, n)
 
 int lordlog_cap(const char *path, off_t cap) {
@@ -214,8 +215,16 @@ int lordlog_open(const char *path) {
 
 void lordlog_rotate(const char *path) {
     struct stat st;
-    char old[PATH_MAX];
-    if (!lstat(path, &st) && S_ISREG(st.st_mode) && st.st_size > 0 && !PREV(path, old, sizeof old)) rename(path, old);
+    if (lstat(path, &st) || !S_ISREG(st.st_mode) || st.st_size <= 0) return;
+    /* .prev2 → .prev3, .prev → .prev2, then the file → .prev. rename() never follows a link, and a name that
+     * isn't there is simply skipped */
+    static const char *const gen[] = { "", ".prev", ".prev2", ".prev3" };
+    for (int i = LORDLOG_GENERATIONS; i > 0; i--) {
+        char from[PATH_MAX], to[PATH_MAX];
+        if (with_ext(path, gen[i - 1], from, sizeof from) || with_ext(path, gen[i], to, sizeof to)) return;
+        if (i > 1 && lstat(from, &st)) continue;
+        rename(from, to);
+    }
 }
 
 /* ---- the line format ---- */
