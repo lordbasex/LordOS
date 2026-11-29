@@ -55,7 +55,13 @@ static int exchange(int what, const char *host, const char *path, size_t max, co
     return rc;
 }
 
-static const char *ZIP_HOST = "github.com", *ZIP_PATH = "/lordbasex/LordOS-themes-community/releases/download/celeste-1.0.0/celeste-1.0.0.zip";
+static int count(const char *s, const char *needle) {
+    int n = 0;
+    for (const char *p = s; (p = strstr(p, needle)); p += strlen(needle)) n++;
+    return n;
+}
+
+static const char *ZIP_HOST ="github.com", *ZIP_PATH = "/lordbasex/LordOS-themes-community/releases/download/celeste-1.0.0/celeste-1.0.0.zip";
 
 static void test_exchange(void) {
     static Srv s;
@@ -78,7 +84,18 @@ static void test_exchange(void) {
     rc = exchange(TF_CATALOG, NULL, NULL, 0, "HTTP/1.1 302 Found\r\nLocation: https://evil.example/catalog.json\r\nContent-Length: 0\r\n\r\n", &r, err, &s);
     CHECK(rc == -1 && !strcmp(err, "redirect"));                              /* the catalog is never redirected */
     rc = exchange(TF_CATALOG, NULL, NULL, 0, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n", &r, err, &s);
-    CHECK(rc == -1 && !strcmp(err, "status"));
+    CHECK(rc == -1 && !strcmp(err, "status") && r.status == 404);           /* the code stays for lord-server's log */
+    /* 0.8.9.6.3 regression: release-assets.githubusercontent.com answers 400 "Invalid Header" to a request with two
+     * User-Agent lines (http_request's default and ours); every header once */
+    rc = exchange(TF_ASSET, "release-assets.githubusercontent.com", "/github-production-release-asset/1/a?sp=r&sig=x", 1000,
+                  "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nPK", &r, err, &s);
+    CHECK(rc == 0 && r.blen == 2);
+    CHECK(count(s.request, "\r\nUser-Agent:") == 1 && strstr(s.request, "\r\nUser-Agent: LordOS\r\n"));
+    CHECK(count(s.request, "\r\nAccept-Encoding:") == 1 && count(s.request, "\r\nHost:") == 1 && count(s.request, "\r\nAccept:") == 1);
+    CHECK(strstr(s.request, "GET /github-production-release-asset/1/a?sp=r&sig=x HTTP/1.1\r\n"));
+    http_resp_free(&r);
+    CHECK(http_has_header("Accept: */*\r\nuser-agent: x\r\n", "User-Agent") && !http_has_header("X-User-Agent: x\r\n", "User-Agent") &&
+          !http_has_header("Accept: User-Agent: x\r\n", "User-Agent") && !http_has_header(NULL, "User-Agent"));
     rc = exchange(TF_ASSET, ZIP_HOST, ZIP_PATH, 1000, "HTTP/1.1 302 Found\r\nLocation: https://release-assets.githubusercontent.com/a?b=c\r\nContent-Length: 0\r\n\r\n", &r, err, &s);
     CHECK(rc == 1 && !strcmp(r.location, "https://release-assets.githubusercontent.com/a?b=c"));     /* lord-server checks it */
     CHECK(strstr(s.request, "GET /lordbasex/LordOS-themes-community/releases/download/celeste-1.0.0/celeste-1.0.0.zip HTTP/1.1\r\n") && strstr(s.request, "Host: github.com\r\n"));

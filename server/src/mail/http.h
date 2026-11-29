@@ -19,12 +19,15 @@ typedef struct {
 
 /* URL pieces: https only unless http is allowed. 0 ok. */
 int  http_split_url(const char *url, int *tls, char *host, size_t hcap, int *port, char *path, size_t pcap);
-/* One request on an open connection. extra_headers: "Name: value\r\n…" or NULL. 0 ok (any status). */
+/* One request on an open connection. extra_headers: "Name: value\r\n…" or NULL; a User-Agent or Accept-Encoding there
+ * replaces the default one (never sent twice). 0 ok (any status). */
 int  http_request(Conn *c, const char *method, const char *host, const char *path, const char *extra_headers,
                   const char *body, size_t blen, size_t max_body, int deadline_ms, HttpResp *out);
 void http_resp_free(HttpResp *r);
 /* strict parsers (exposed for tests): 0 ok, -1 invalid */
 int  http_chunk_size(const char *line, unsigned long long *out);
 int  http_content_length(const char *v, unsigned long long *out);
+/* 1 if headers ("Name: value\r\n…") has a line named name (case-insensitive) */
+int  http_has_header(const char *headers, const char *name);
 
 #endif

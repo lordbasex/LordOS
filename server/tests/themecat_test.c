@@ -491,7 +491,29 @@ static struct {
     size_t shot_n;
     const char *redirect;               /* where github.com sends the zip */
     int catalog_calls, asset_calls, fail_network;
+    int asset_status;                   /* not 0: GitHub's file host answers this status (lord-fetch's FR_ERR "status") */
 } srv;
+
+/* stderr (where lord-server's log goes) into a memfd between log_begin and log_end */
+static int log_fd = -1, log_saved = -1;
+static void log_begin(void) {
+    fflush(stderr);
+    log_fd = memfd_create("log", MFD_CLOEXEC);
+    log_saved = dup(2);
+    if (log_fd >= 0) dup2(log_fd, 2);
+}
+static char *log_end(void) {
+    fflush(stderr);
+    if (log_saved >= 0) { dup2(log_saved, 2); close(log_saved); log_saved = -1; }
+    if (log_fd < 0) return NULL;
+    off_t n = lseek(log_fd, 0, SEEK_END);
+    char *b = n >= 0 ? malloc((size_t)n + 1) : NULL;
+    if (b && pread(log_fd, b, (size_t)n, 0) == (ssize_t)n) b[n] = 0;
+    else { free(b); b = NULL; }
+    close(log_fd);
+    log_fd = -1;
+    return b;
+}
 
 static int memfd_of(const void *data, size_t n) {
     int fd = memfd_create("t", MFD_CLOEXEC);
@@ -500,14 +522,15 @@ static int memfd_of(const void *data, size_t n) {
     return fd;
 }
 
-static int stand_in(int what, const char *host, const char *path, size_t max, int *fd, char *loc, size_t ln) {
-    if (srv.fail_network) return -1;
+static int stand_in(int what, const char *host, const char *path, size_t max, int *fd, char *loc, size_t ln, char *step, size_t sn) {
+    if (srv.fail_network) { snprintf(step, sn, "connect"); return -1; }
     if (what == TF_CATALOG) { srv.catalog_calls++; *fd = memfd_of(srv.catalog, strlen(srv.catalog)); return strlen(srv.catalog) <= max ? 1 : -1; }
     if (what == TF_SIG) { *fd = memfd_of(srv.sig, strlen(srv.sig)); return 1; }
     srv.asset_calls++;
     if (!tf_asset_ok(host, path)) return -1;
     if (!strcmp(host, "github.com")) { snprintf(loc, ln, "%s", srv.redirect); return 2; }
     if (!strcmp(host, "raw.githubusercontent.com")) { if (srv.shot_n > max) return -1; *fd = memfd_of(srv.shot, srv.shot_n); return 1; }
+    if (srv.asset_status) { snprintf(step, sn, "status %d", srv.asset_status); return -1; }
     if (srv.zip_n > max) return -1;
     *fd = memfd_of(srv.zip, srv.zip_n);
     return 1;
@@ -697,15 +720,39 @@ static void test_service(const char *cat) {
     tcs_wait(3000);
     CHECK(tcs_zip_poll(job, &fd, zs, &seq, err, sizeof err) == -1 && !strcmp(err, "hash"), "other bytes refused (%s)", err);
     zip[100] ^= 1;
-    srv.zip_n = sizeof zip - 10;
-    job = tcs_zip_start("celeste", err, sizeof err);
-    tcs_wait(3000);
-    CHECK(tcs_zip_poll(job, &fd, zs, &seq, err, sizeof err) == -1 && !strcmp(err, "size"), "another size refused (%s)", err);
-    srv.zip_n = sizeof zip;
     srv.redirect = "https://evil.example/zip";
+    log_begin();
     job = tcs_zip_start("celeste", err, sizeof err);
     tcs_wait(3000);
+    char *log = log_end();
     CHECK(tcs_zip_poll(job, &fd, zs, &seq, err, sizeof err) == -1 && !strcmp(err, "network"), "a redirect elsewhere refused (%s)", err);
+    CHECK(log && strstr(log, "celeste's archive was not used: it couldn't be downloaded: redirect refused (github.com)"), "the log says the redirect was refused (%s)", log ? log : "");
+    free(log);
+    /* 0.8.9.6.3 regression: GitHub's release-asset host answered 400 (lord-fetch sent User-Agent twice); the log named no
+     * step. Now it says the step, the code and the host, and never the signed address. */
+    srv.redirect = "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc?sp=r&sv=2018-11-09&sig=SECRETSIG";
+    srv.asset_status = 400;
+    log_begin();
+    job = tcs_zip_start("celeste", err, sizeof err);
+    tcs_wait(3000);
+    log = log_end();
+    CHECK(tcs_zip_poll(job, &fd, zs, &seq, err, sizeof err) == -1 && !strcmp(err, "network"), "a 400 from the file host fails the zip (%s)", err);
+    CHECK(log && strstr(log, "celeste's archive was not used: it couldn't be downloaded: status 400 (release-assets.githubusercontent.com)"),
+          "the log says the step, the status and the host (%s)", log ? log : "");
+    CHECK(log && !strstr(log, "SECRETSIG") && !strstr(log, "github-production-release-asset") && !strchr(log, '?'), "no signed address in the log");
+    free(log);
+    srv.asset_status = 0;
+    srv.zip_n = sizeof zip - 10;
+    log_begin();
+    job = tcs_zip_start("celeste", err, sizeof err);
+    tcs_wait(3000);
+    log = log_end();
+    CHECK(tcs_zip_poll(job, &fd, zs, &seq, err, sizeof err) == -1 && !strcmp(err, "size"), "another size refused (%s)", err);
+    char sizes[64];
+    snprintf(sizes, sizeof sizes, "%zu bytes, the catalog says %zu", sizeof zip - 10, sizeof zip);
+    CHECK(log && strstr(log, sizes), "the log says both sizes (%s)", log ? log : "");
+    free(log);
+    srv.zip_n = sizeof zip;
     srv.redirect = "https://release-assets.githubusercontent.com/x";
     CHECK(!tcs_zip_start("default", err, sizeof err) && !strcmp(err, "official"), "an official style has no zip (%s)", err);
     CHECK(!tcs_zip_start("nope", err, sizeof err) && !strcmp(err, "unknown"), "an unknown id");

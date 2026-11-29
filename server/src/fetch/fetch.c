@@ -229,7 +229,7 @@ static void themes(uint32_t id, const char *json, size_t len, int fd) {
     TlsInfo info;
     memset(&info, 0, sizeof info);
     if (conn_tls(c, NULL, &info)) {
-        fail(id, info.code ? "cert" : "tls", "");
+        fail(id, info.code ? "cert" : "tls", info.code ? info.reason : conn_error(c));
         conn_close(c);
         return;
     }
@@ -237,7 +237,12 @@ static void themes(uint32_t id, const char *json, size_t len, int fd) {
     char err[24] = "";
     int rc = tf_exchange(c, what, h, p, max, &r, err, sizeof err);
     conn_close(c);
-    if (rc < 0) { fail(id, err, ""); return; }
+    if (rc < 0) {
+        char s[16] = "";
+        if (!strcmp(err, "status")) snprintf(s, sizeof s, "%d", r.status);   /* the code, for lord-server's log */
+        fail(id, err, s);
+        return;
+    }
     if (rc == 1) {
         JBuf b;
         jb_init(&b);

@@ -66,8 +66,9 @@ int tcs_zip_start(const char *id, char *err, size_t errlen);
 int tcs_zip_poll(int job, int *fd, char sha[65], uint32_t *seq, char *err, size_t errlen);
 
 /* ---- tests (tests/tcsvc_test.c): no network ---- */
-/* Instead of lord-fetch: answers one request (what, host, path, max) with a memfd (1), a redirect location (2) or -1. */
-typedef int (*TcsFetchFn)(int what, const char *host, const char *path, size_t max, int *fd, char *location, size_t ln);
+/* Instead of lord-fetch: answers one request (what, host, path, max) with a memfd (1), a redirect location (2) or -1
+ * with step set (lord-fetch's error code, e.g. "status 400"; the log then says "<step> (<host>)"). */
+typedef int (*TcsFetchFn)(int what, const char *host, const char *path, size_t max, int *fd, char *location, size_t ln, char *step, size_t sn);
 void tcs_set_fetch(TcsFetchFn fn);
 void tcs_set_clock(long long (*now)(void));
 /* waits (at most ms) for the worker to finish; 0 when it did */
