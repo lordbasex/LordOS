@@ -46,8 +46,9 @@ typedef struct {
     int fd, pid, used, resync; char id[48]; MAudio *mic; int mic_ringfd; int vault, sys;
     int packaged, comp_pid, comp_starts, status_on, comp_link;
     double status_at;
-    uint32_t hs_sent, hs_acked;         /* Hands: the last sync sent and the last the app acked (BOP_HANDS_MARKS "ack N") */
+    uint32_t hs_sent, hs_acked, hs_busy; /* Hands: the last sync sent, the last the app acked (BOP_HANDS_MARKS "ack N"), the last it said busy */
     int hs_touched;                     /* Hands gave it input since its last ack */
+    int hs_late;                        /* its last sync timed out (or it said busy): refused at once until it acks */
 } AppConn;
 static AppConn apps[MAX_APPS];
 /* each app's handsDeny and protected boxes, window by window (BOP_HANDS_MARKS, brokerhands.c); cleared with its slot */
@@ -709,7 +710,12 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         uint32_t seq = 0;
         int ack = brokerhands_ack(payload, h->len, &seq);
         if (ack == 1) {                     /* only the sync it was sent: an early or made-up number settles nothing */
-            if (seq == a->hs_sent) a->hs_acked = seq;
+            if (seq == a->hs_sent) { a->hs_acked = seq; a->hs_late = 0; }
+            send_reply(fd, h->reqid, BST_OK, NULL, 0);
+            break;
+        }
+        if (ack == 2) {                     /* "busy N": input or work still pending, the boxes may be stale */
+            if (seq == a->hs_sent) a->hs_busy = seq;
             send_reply(fd, h->reqid, BST_OK, NULL, 0);
             break;
         }
@@ -844,7 +850,8 @@ int brokersrv_pollfds(struct pollfd *pfd, int max) {
     return n;
 }
 
-/* one message of app a, handled; -1 when the app was dropped (or no memory) */
+/* one message of app a, handled; 1 nothing to read (never blocks: a poll's revents may be stale after a Hands settle read
+ * the socket), -1 when the app was dropped (or no memory) */
 static int read_one(AppConn *a) {
         BrokerHdr h;
         char *buf = malloc(BROKER_MAX_MSG + 1);
@@ -853,7 +860,8 @@ static int read_one(AppConn *a) {
         /* up to 16 fds (files for lord-maild, BOP_MAIL only; closed for anything else) */
         char cbuf[CMSG_SPACE(16 * sizeof(int))];
         struct msghdr m = { .msg_iov = iov, .msg_iovlen = 2, .msg_control = cbuf, .msg_controllen = sizeof cbuf };
-        ssize_t r = recvmsg(a->fd, &m, MSG_CMSG_CLOEXEC);
+        ssize_t r = recvmsg(a->fd, &m, MSG_CMSG_CLOEXEC | MSG_DONTWAIT);
+        if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) { free(buf); return 1; }
         int fds[16], nfds = 0;
         for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c))
             if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) {
@@ -892,25 +900,35 @@ int brokersrv_hands_settle(int pid, int timeout_ms) {
     int i = slot_of_pid(pid);
     if (i < 0) return 0;
     AppConn *a = &apps[i];
-    if (!a->hs_touched && a->hs_acked == a->hs_sent) return 0;
+    if (!a->hs_touched && a->hs_acked == a->hs_sent && !a->hs_late) return 0;
+    /* its last sync timed out (or it was busy): no new wait, only what it already sent; refused until it acks (an app that
+     * never answers costs the compositor one timeout, not one per action) */
+    if (a->hs_late) {
+        for (int k = 0; k < 64 && a->used && a->pid == pid && a->hs_acked != a->hs_sent; k++) if (read_one(a)) break;
+        if (!(a->used && a->pid == pid && a->hs_acked == a->hs_sent)) return -1;
+        a->hs_late = 0;
+        if (!a->hs_touched) return 0;
+    }
     a->hs_touched = 0;
     a->hs_sent = a->hs_sent >= 999999 ? 1 : a->hs_sent + 1;
     char j[32];
     int n = snprintf(j, sizeof j, "{\"seq\":%u}", a->hs_sent);
     if (send_event(a, "hands-sync", j, (size_t)n)) { a->hs_touched = 1; return -1; }
     double until = mono_s() + timeout_ms / 1000.0;
-    while (a->used && a->pid == pid && a->hs_acked != a->hs_sent) {
+    while (a->used && a->pid == pid && a->hs_acked != a->hs_sent && a->hs_busy != a->hs_sent) {
         int left = (int)((until - mono_s()) * 1000);
         if (left <= 0) break;
         struct pollfd p = { .fd = a->fd, .events = POLLIN };
         int r = poll(&p, 1, left);
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) break;
-        if (read_one(a)) break;
+        if (read_one(a) < 0) break;
     }
     if (a->used && a->pid == pid && a->hs_acked == a->hs_sent) return 0;
-    if (a->used && a->pid == pid) a->hs_touched = 1;      /* still owed: asked again next time */
-    fprintf(stderr, "broker: %s: Hands input not settled in %d ms: refused\n", a->used ? a->id : "app", timeout_ms);
+    /* no answer in time: refused until it acks that sync; busy: asked again (a new sync) at the next action */
+    if (a->used && a->pid == pid) { if (a->hs_busy == a->hs_sent) a->hs_touched = 1; else a->hs_late = 1; }
+    fprintf(stderr, "broker: %s: Hands input not settled (%s): refused\n", a->used ? a->id : "app",
+            a->used && a->hs_busy == a->hs_sent ? "busy" : "no answer in time");
     return -1;
 }
 

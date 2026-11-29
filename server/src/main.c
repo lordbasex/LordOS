@@ -1141,6 +1141,7 @@ static int hands_key(const HandsChord *c) {
  * as share_text_pump does, all at once; a Linux app's field with text input gets it as one input method's commit */
 static int hands_type(const char *t, size_t n) {
     if (!n) return 0;
+    brokersrv_hands_touch();                /* an input method's commit too: isolated apps say their boxes again */
     if (js_text_input_app()) {
         char *z = strndup(t, n);
         if (!z) return HANDS_WHY_NOT_EDITABLE;

@@ -898,6 +898,7 @@ static void native_guard(void) {
         uint32_t seq = 0;
         CHECK(brokerhands_ack("ack 7", 5, &seq) == 1 && seq == 7, "security review 1: the app's ack of sync 7");
         CHECK(brokerhands_ack("0 900 600 0", 11, &seq) == 0, "boxes are not an ack");
+        CHECK(brokerhands_ack("busy 8", 6, &seq) == 2 && seq == 8 && brokerhands_ack("busy x", 6, &seq) == -1, "security review: \"busy N\" (not idle) is its own answer");
         CHECK(brokerhands_ack("ack 0", 5, &seq) == -1 && brokerhands_ack("ack 7x", 6, &seq) == -1 && brokerhands_ack("ack 1234567", 11, &seq) == -1 &&
               brokerhands_ack("ack ", 4, &seq) == -1, "a malformed ack is refused");
         BrokerHandsWin full[BH_WINS];

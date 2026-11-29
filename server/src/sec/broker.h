@@ -132,7 +132,8 @@ int  brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y);
 /* an agent's key to the app: 1 refused while a handsDeny surface is open in any of its windows, 2 while a protected
  * node shows in one (a password field may hold the keys), 0 else */
 int  brokerhands_keys(const BrokerHandsWin *wins, int max);
-/* "ack N": the app has taken every input sent before sync N and said its boxes (1); 0 when it isn't an ack; -1 bad */
+/* "ack N": the app has taken every input sent before sync N and said its boxes (1); "busy N": it couldn't get idle (input
+ * or work still pending), its boxes may be stale (2: not settled, refused); 0 neither; -1 malformed */
 int  brokerhands_ack(const char *p, size_t len, uint32_t *seq);
 /* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
 int  brokersrv_hands_point(int pid, double x, double y);

@@ -895,15 +895,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
-- **Mail: two Microsoft accounts no longer both read "Outlook.com" in the sidebar** (0.8.9.6.3~ws187 QA). An account's
-  name defaulted to its provider's preset name (Outlook.com, Gmail, Yahoo, iCloud), so two Outlook.com addresses were
-  two identical sections. Now an account reads as its own label, else its address: a new account is saved with its
-  address as its name, and one saved before with just the preset's name reads as its address too (a display rule,
-  `sdk/mailnamemodel.js` `accountTitles`, nothing stored changes, so no migration). When two accounts would still read
-  the same (two labels alike), each gets its address added. Used by the sidebar, the accounts panel and its remove
-  question. Calendar and Contacts show calendar and contacts accounts by their own names (never a bare preset name:
-  "iCloud — Calendars & Contacts" or the person's), which a rename in Mail's panel changes there too. Test:
-  `tests/mail_name_model_test.mjs` (in `run_suites.sh`).
+- **Mail: two accounts of the same provider no longer read the same in the sidebar** (0.8.9.6.3~ws187 QA). An account's
+  name defaulted to its provider's preset name (the name the built-in provider table gives), so two addresses at the
+  same webmail provider, added with its sign-in, were two identical sections. Now an account reads as its own label,
+  else its address: a new account is saved with its address as its name, and one saved before with just the preset's
+  name reads as its address too (a display rule, `sdk/mailnamemodel.js` `accountTitles`, nothing stored changes, so no
+  migration). When two accounts would still read the same (two labels alike), each gets its address added. Used by the
+  sidebar, the accounts panel and its remove question. Calendar and Contacts show calendar and contacts accounts by
+  their own names (never a bare preset name: "<provider> — Calendars & Contacts" or the person's), which a rename in
+  Mail's panel changes there too. Test: `tests/mail_name_model_test.mjs` (in `run_suites.sh`).
 - **Mail: messages built like MJML's (a Mercado Pago receipt) showed an empty white box instead of their body**
   (0.8.9.6.3~ws187 QA). E-mail builders put `font-size:0px` on every layout cell and column to drop the gaps between
   inline blocks, and the text inside sets its own size again. lord-maild's sanitizer (`server/src/mail/html.c`) took a
@@ -1436,15 +1436,24 @@ scroll bar in Text Editor (#264), "Close the window when the machine stops" in M
   (`password`: a password field may hold the keys) (`hands_keys_place` → `wl_hands_isolated_keys`). **No stale boxes**:
   after any agent input reaches isolated apps, the next gated action into one first flushes its Wayland input, sends it
   a `hands-sync` event and handles its broker messages until it acks that sync (`BOP_HANDS_MARKS "ack N"`, only the
-  number sent counts); the app reads and runs that input, says its boxes again, then acks (`appclient.c` `hands_sync`).
-  Not in 250 ms: `Refused (app-settling)` (fail closed). So a click that opens the sheet, and the typing right after it,
+  number sent counts); the app reads and runs that input, says its boxes again, and acks only once it is idle (no
+  Wayland input waiting, no broker event queued, no timer or job due), else it answers `busy N` (`appclient.c`
+  `hands_sync`). Busy, or no answer in 250 ms: `Refused (app-settling)` (fail closed); an app that never answers costs
+  the compositor that one wait, then is refused at once until it acks that sync. Before the sync, the app's Wayland input
+  is flushed twice and its socket must still have room (else part of the input could still be in lord-server's buffer:
+  refused). Every agent injection (pointer, wheel, keys, typed text and an input method's commit) asks for a new sync.
+  The broker's reads never block now (`MSG_DONTWAIT`): after a settle read the socket, the main loop's poll result may
+  be stale. So a click that opens the sheet, and the typing right after it,
   are refused even with no wait; this runs before every typed character too. The message can only take an agent's
   input away from the app's own windows, never give anything; one that doesn't parse or doesn't fit makes the whole app
   the person's (fail closed); more than 32 boxes in a window send the whole window. Left as is: a timer of the app that
   opens a surface after the sync's ack and before the agent's next input is delivered (the app's own later change, not
   the agent's input). Tests: `build/hands-test` (parsing, a click in the sheet, every window's boxes, keys refused for a
   protected node, acks, malformed messages, the whole-app fallback) and `tests/hands_e2e.py` case 14 (the real isolated
-  Mail on the QA desktop: its search field takes a click and typing; Add Account opens the sheet and typing right after
+  Mail on the QA desktop; and `build/broker-restrict-test`, the real broker against a fake app: an ack settles, `busy`
+  refuses and the next action asks again, an app that never acks is refused after the timeout and then at once, a wrong
+  number settles nothing, its late ack does, and a stale POLLIN on an empty socket neither blocks nor drops the app.
+  In case 14 Mail's search field takes a click and typing; Add Account opens the sheet and typing right after
   that click, with no wait, is refused; then a click on the sheet, typing, Return and a click on Add Account under its
   backdrop are all refused as hidden-from-agent; without the sync the immediate typing reached the sheet).
 - **Hands: an AI agent's input no longer takes a screen capture or recording through Screenshots** (security scan of

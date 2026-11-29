@@ -6094,7 +6094,15 @@ int wl_text_caret(float *x, float *y, float *w, float *h) {
 static int hands_settle(struct wl_client *c) {
     int pid = (int)client_pid(c);
     if (!brokersrv_is_app_pid(pid)) return 0;
-    wl_client_flush(c);                 /* its input first: the sync after it finds it waiting */
+    /* its input first: the sync after it finds it waiting. A socket that can't take more (the app isn't reading) may
+     * leave some of it in libwayland's buffer: then it can't be settled (fail closed). Flushed twice, so what a read
+     * between the two made room for goes too, and the socket must still have room after. */
+    int fd = wl_client_get_fd(c);
+    for (int i = 0; i < 2; i++) {
+        wl_client_flush(c);
+        struct pollfd p = { .fd = fd, .events = POLLOUT };
+        if (poll(&p, 1, 0) != 1 || !(p.revents & POLLOUT) || (p.revents & (POLLERR | POLLHUP))) return -1;
+    }
     return brokersrv_hands_settle(pid, HANDS_SETTLE_MS) ? -1 : pid;
 }
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {

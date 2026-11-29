@@ -88,10 +88,11 @@ int brokerhands_keys(const BrokerHandsWin *wins, int max) {
     return why;
 }
 int brokerhands_ack(const char *p, size_t len, uint32_t *seq) {
-    if (!p || len < 4 || memcmp(p, "ack ", 4)) return 0;
-    const char *s = p + 4, *end = p + len;
+    int kind = p && len >= 4 && !memcmp(p, "ack ", 4) ? 1 : p && len >= 5 && !memcmp(p, "busy ", 5) ? 2 : 0;
+    if (!kind) return 0;
+    const char *s = p + (kind == 1 ? 4 : 5), *end = p + len;
     long v;
     if (num(&s, end, 1, 999999, &v) || s != end) return -1;
     *seq = (uint32_t)v;
-    return 1;
+    return kind;
 }
