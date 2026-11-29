@@ -7,7 +7,9 @@
 #
 # Result: <work>/out/lordos-<version>-rpi5-arm64.img.xz (+ .sha256), lordos_<version>_arm64.deb,
 # lordos-hwdata_<snapshot date>_all.deb (the signed tested-hardware snapshot, which lordos depends on),
-# lordos-themes_<version>_all.deb (Classic, Workspaces and Luna, which lordos recommends; 0.8.9.6.3) and
+# lordos-themes_<version>_all.deb (Classic, Workspaces and Luna, which lordos recommends; 0.8.9.6.3),
+# lordos-machines_<version>_arm64.deb and lordos-databases_<version>_arm64.deb (the optional apps' programs, for the
+# release and the repository, never installed in the image; 0.8.9.6.3) and
 # lordos-<version>-rpi5-arm64.sources.tsv (the image's source packages, tools/release/image-sources.sh)
 #
 # - On an arm64 host (the Pi 5 itself, an ARM server) everything is native. If server/build/lord-server
@@ -194,6 +196,8 @@ if is_aarch64 server/build/lord-server && is_aarch64 server/build/lord-sessiond;
     DEB_ARCH=$ARCH sh tools/iso/mkdeb.sh "$DEB"
     # (0.8.9.6.3) Architecture: all, checked with the same lord-server (CODE_CHECK_SERVER on another host)
     THDEB=$(sh tools/iso/mkdeb-themes.sh "$OUT")
+    # (0.8.9.6.3) the optional apps' programs, for the release and the repository; never installed in the image
+    for s in machines databases; do DEB_ARCH=$ARCH sh "tools/iso/mkdeb-$s.sh" "$OUT" > /dev/null; done
 else
     echo "== lord-server: building in an arm64 chroot ($BR)"
     # (re)install the build packages when the chroot is new or lacks some (an older chroot without clang or RDP's headers)
@@ -232,6 +236,13 @@ else
         tail -20 "$WORK/build.log"; exit 1; }
     THDEB="$OUT/$(basename "$(cat "$WORK/themes-deb.path")")"
     cp "$BR$(cat "$WORK/themes-deb.path")" "$THDEB"
+    # (0.8.9.6.3) the optional apps' programs, built there for arm64, for the release and the repository (never installed
+    # in the image: docs/PACKAGES.md "Optional LordOS apps")
+    for s in machines databases; do
+        in_root "$BR" sh -c "cd /src/LordOS && DEB_ARCH=$ARCH sh tools/iso/mkdeb-$s.sh /tmp" > "$WORK/$s-deb.path" 2>> "$WORK/build.log" || {
+            tail -20 "$WORK/build.log"; exit 1; }
+        cp "$BR$(cat "$WORK/$s-deb.path")" "$OUT/"
+    done
     # the package must be complete: the documents and media helpers and the firewall's BPF programs
     for f in lord-doc lord-media lord-ocr lord-tts lord-upscale; do
         dpkg-deb -c "$DEB" | grep -q "/usr/lib/lordos/bin/$f\$" || { echo "build-img.sh: $f missing from the package (build packages, see $WORK/build.log)" >&2; exit 1; }
