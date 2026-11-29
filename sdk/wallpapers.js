@@ -90,8 +90,12 @@ export const stillThumb = (it) => `asset:wallpapers/motion/${it.id}.thumb.jpg`;
 // The store's listing, read again at most every 10 s (a theme asks on each render), or at once after a change here.
 export const stillStore = createStore(0);           // bumped when the listing changes: downloads, removals
 let storeList = null, storeAt = 0;
+// In a community theme's session (lord.themeCall exists only there) the theme's own calls (findWallpaper, a built-in
+// picture's catalog twin) never read the listing: lord.fs is refused under its policy, and each attempt was logged as a
+// refusal. LordOS's own timer, started here in LordOS's code, reads it every 10 s instead (0.8.9.6.3).
+const communitySession = typeof lord !== 'undefined' && typeof lord.themeCall === 'function';
 export function stillFiles(fresh = false) {
-  if (fresh || !storeList || Date.now() - storeAt > 10000) {
+  if (fresh || !storeList || (!communitySession && Date.now() - storeAt > 10000)) {
     // a listing that can't be read (refused: a community theme's call) keeps the last one LordOS read
     let list = null;
     try { list = lord.fs.list(STILL_STORE) || []; } catch (e) { list = storeList ? null : []; }
@@ -100,6 +104,7 @@ export function stillFiles(fresh = false) {
   return storeList;
 }
 export function refreshStillFiles() { stillFiles(true); stillStore.set((n) => n + 1); }
+if (communitySession) { try { stillFiles(true); setInterval(() => stillFiles(true), 10000); } catch (e) { /* no timers (tests) */ } }
 const quality = () => { try { return settings.get().wallpaperQuality; } catch (e) { return 'auto'; } };
 function catalogWallpaper(id) {
   const cid = stillOf(id);

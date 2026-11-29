@@ -381,6 +381,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   battery" on, every cloud account showed paused and scheduled backups waited. Device batteries are now left out
   (`on_battery` in `server/src/cloud/cloud.c` and `server/src/backup/backup.c`).
 
+- **A community theme's wallpaper call logged a refused `lord.fs.list`** (found merging Celeste's port with the Full HD
+  built-in wallpapers and their 4K catalog twins): drawing a built-in picture with a twin made the theme's own
+  `findWallpaper` read the catalog's listing again after 10 s, which its policy refuses. In a community theme's session
+  `sdk/wallpapers.js` now reads that listing only from LordOS's own code, every 10 s, and the theme's calls use what it
+  read. `tests/community_theme_headless.sh`: 78 ok.
+
 - **A community theme could change LordOS's own stores** (found porting Celeste; closed with the maintainer's approval
   of 2026-11-28): `desktopList`, `activeDesktop`, `statusItems`, `widgetPicker` and `guestAppsMode` reached a community
   theme as LordOS's raw stores, so its code could call `set` on them (`guestAppsMode.set(true)` switched LordOS's guest
