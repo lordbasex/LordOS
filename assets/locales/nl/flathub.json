@@ -219,5 +219,7 @@
   "lent.discardFailed": "De kopie van ‘{name}’ kon niet naar de Prullenbak worden verplaatst.",
   "lent.readOnlyTitle": "‘{name}’ wordt alleen-lezen geopend in {app}",
   "lent.remoteBody": "Het staat in een netwerk- of cloudmap, waar LordOS een opgeslagen versie niet veilig kan terugzetten. Kopieer het naar je map Documenten om het te bewerken.",
-  "lent.bigBody": "Het is groter dan 256 MB, te groot om {app} een bewerkbare kopie te lenen. Kopieer het naar je map Documenten om het te bewerken."
+  "lent.bigBody": "Het is groter dan 256 MB, te groot om {app} een bewerkbare kopie te lenen. Kopieer het naar je map Documenten om het te bewerken.",
+  "lent.trashedTitle": "Bestanden die {app} naast ‘{name}’ heeft opgeslagen, staan in de Prullenbak",
+  "lent.trashedBody": "{app} heeft ze in de map van zijn kopie opgeslagen, die LordOS verwijdert wanneer de app sluit. Zet ze terug vanuit de Prullenbak en sla nieuwe bestanden op in Documenten of een andere map van je."
 }

@@ -219,5 +219,7 @@
   "lent.discardFailed": "Không chuyển được bản sao của “{name}” vào Thùng rác.",
   "lent.readOnlyTitle": "“{name}” mở ở chế độ chỉ đọc trong {app}",
   "lent.remoteBody": "Tệp nằm trong thư mục mạng hoặc đám mây, nơi LordOS không thể đưa lại phiên bản đã lưu một cách an toàn. Hãy sao chép vào thư mục Tài liệu để chỉnh sửa.",
-  "lent.bigBody": "Tệp lớn hơn 256 MB, quá lớn để LordOS cho {app} mượn một bản sao có thể chỉnh sửa. Hãy sao chép vào thư mục Tài liệu để chỉnh sửa."
+  "lent.bigBody": "Tệp lớn hơn 256 MB, quá lớn để LordOS cho {app} mượn một bản sao có thể chỉnh sửa. Hãy sao chép vào thư mục Tài liệu để chỉnh sửa.",
+  "lent.trashedTitle": "Các tệp {app} đã lưu cạnh “{name}” đang ở trong Thùng rác",
+  "lent.trashedBody": "{app} đã lưu chúng trong thư mục bản sao của nó, thư mục mà LordOS xóa khi ứng dụng đóng. Hãy khôi phục chúng từ Thùng rác và lưu tệp mới vào Tài liệu hoặc một thư mục khác của bạn."
 }

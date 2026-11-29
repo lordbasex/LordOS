@@ -219,5 +219,7 @@
   "lent.discardFailed": "“{name}” kopyası Çöp Kutusu’na taşınamadı.",
   "lent.readOnlyTitle": "“{name}”, {app} uygulamasında salt okunur açılır",
   "lent.remoteBody": "Bir ağ ya da bulut klasöründe; LordOS kaydedilen sürümü oraya güvenle geri koyamaz. Düzenlemek için Belgeler klasörünüze kopyalayın.",
-  "lent.bigBody": "256 MB’tan büyük; LordOS’un {app} uygulamasına düzenlenebilir bir kopya ödünç vermesi için fazla büyük. Düzenlemek için Belgeler klasörünüze kopyalayın."
+  "lent.bigBody": "256 MB’tan büyük; LordOS’un {app} uygulamasına düzenlenebilir bir kopya ödünç vermesi için fazla büyük. Düzenlemek için Belgeler klasörünüze kopyalayın.",
+  "lent.trashedTitle": "{app} uygulamasının “{name}” yanına kaydettiği dosyalar Çöp Kutusu’nda",
+  "lent.trashedBody": "{app} bunları kendi kopyasının klasörüne kaydetti; LordOS bu klasörü uygulama kapanınca kaldırır. Onları Çöp Kutusu’ndan geri yükleyin ve yeni dosyaları Belgeler’e veya başka bir klasörünüze kaydedin."
 }

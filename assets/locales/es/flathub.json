@@ -219,5 +219,7 @@
   "lent.discardFailed": "No se pudo mover a la Papelera la copia de «{name}».",
   "lent.readOnlyTitle": "«{name}» se abre como solo lectura en {app}",
   "lent.remoteBody": "Está en una carpeta de red o de la nube, donde LordOS no puede devolver una versión guardada de forma segura. Copialo a tu carpeta Documentos para editarlo.",
-  "lent.bigBody": "Pesa más de 256 MB, demasiado para que LordOS preste a {app} una copia editable. Copialo a tu carpeta Documentos para editarlo."
+  "lent.bigBody": "Pesa más de 256 MB, demasiado para que LordOS preste a {app} una copia editable. Copialo a tu carpeta Documentos para editarlo.",
+  "lent.trashedTitle": "Los archivos que {app} guardó junto a «{name}» están en la Papelera",
+  "lent.trashedBody": "{app} los guardó en la carpeta de su copia, que LordOS borra cuando la app se cierra. Restauralos desde la Papelera y guardá los archivos nuevos en Documentos o en otra de tus carpetas."
 }

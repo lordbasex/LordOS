@@ -219,5 +219,7 @@
   "lent.discardFailed": "Nakala ya “{name}” haikuweza kuhamishiwa kwenye Tupio.",
   "lent.readOnlyTitle": "“{name}” inafunguka kwa kusoma tu katika {app}",
   "lent.remoteBody": "Iko kwenye folda ya mtandao au wingu, ambapo LordOS haiwezi kurudisha toleo lililohifadhiwa kwa usalama. Inakili kwenye folda yako ya Nyaraka ili kuihariri.",
-  "lent.bigBody": "Ina zaidi ya MB 256, kubwa mno kwa LordOS kuikopesha {app} nakala inayoweza kuhaririwa. Inakili kwenye folda yako ya Nyaraka ili kuihariri."
+  "lent.bigBody": "Ina zaidi ya MB 256, kubwa mno kwa LordOS kuikopesha {app} nakala inayoweza kuhaririwa. Inakili kwenye folda yako ya Nyaraka ili kuihariri.",
+  "lent.trashedTitle": "Faili ambazo {app} ilihifadhi karibu na “{name}” ziko kwenye Tupio",
+  "lent.trashedBody": "{app} ilizihifadhi kwenye folda ya nakala yake, ambayo LordOS huiondoa programu inapofungwa. Zirejeshe kutoka kwenye Tupio, na uhifadhi faili mpya kwenye Hati au folda yako nyingine."
 }

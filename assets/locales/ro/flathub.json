@@ -219,5 +219,7 @@
   "lent.discardFailed": "Copia lui „{name}” nu a putut fi mutată în Coșul de gunoi.",
   "lent.readOnlyTitle": "„{name}” se deschide doar pentru citire în {app}",
   "lent.remoteBody": "Se află într-un dosar de rețea sau din cloud, unde LordOS nu poate pune înapoi în siguranță o versiune salvată. Copiază-l în dosarul Documente pentru a-l edita.",
-  "lent.bigBody": "Are peste 256 MB, prea mult pentru ca LordOS să împrumute aplicației {app} o copie editabilă. Copiază-l în dosarul Documente pentru a-l edita."
+  "lent.bigBody": "Are peste 256 MB, prea mult pentru ca LordOS să împrumute aplicației {app} o copie editabilă. Copiază-l în dosarul Documente pentru a-l edita.",
+  "lent.trashedTitle": "Fișierele salvate de {app} lângă „{name}” sunt în Coșul de gunoi",
+  "lent.trashedBody": "{app} le-a salvat în dosarul copiei sale, pe care LordOS îl elimină când aplicația se închide. Restaurează-le din Coșul de gunoi și salvează fișierele noi în Documente sau în alt dosar al tău."
 }

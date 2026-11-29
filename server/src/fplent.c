@@ -428,6 +428,8 @@ typedef struct Job {
     char label[FPLENT_LABEL_MAX + 1];
     int result, conflicted;                     /* J_PUT: 0 put back (or nothing to), 1 still changing, -1 failed */
     char why[128];
+    int trashed;                                /* w_clean: other files the app saved in the lent folder, to the Trash */
+    char trashed_path[PATH_MAX];                /* the last one's place in the Trash */
 } Job;
 
 static pthread_t worker;
@@ -490,8 +492,40 @@ static void w_copy_xattrs(int from, int to) {
     }
 }
 
+/* Anything else the app saved in the lent folder goes to the Trash, never deleted with the folder: the app's file
+ * dialog starts in the copy's folder, so a "Save As" with another name (or another format) lands there. Nothing but the
+ * copy's name is ever written in the original's folder (AGENTS.md), so the Trash keeps it, and the person is told.
+ * Not moved: the copy itself (put back, or kept for recovery), hidden names (the app's lock file ".~lock.<name>#",
+ * LordOS's and GLib's temporary files), empty files, links and files with a second name. 0, or -1 when one couldn't
+ * go (then nothing is removed). */
+static int trash_extras(Job *j) {
+    int d = openat(j->dirfd, ".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);   /* its own offset: remove_tree reads it next */
+    DIR *dir = d >= 0 ? fdopendir(d) : NULL;
+    if (!dir) { if (d >= 0) close(d); return 0; }
+    struct dirent *e;
+    int count = 0, bad = 0;
+    while ((e = readdir(dir)) && count++ < 4096) {
+        if (e->d_name[0] == '.' || !strcmp(e->d_name, j->l.name)) continue;
+        struct stat st;
+        if (fstatat(j->dirfd, e->d_name, &st, AT_SYMLINK_NOFOLLOW) || st.st_uid != getuid()) continue;
+        if (S_ISREG(st.st_mode) ? (st.st_size == 0 || st.st_nlink != 1) : !S_ISDIR(st.st_mode)) continue;
+        char path[PATH_MAX * 2], dest[PATH_MAX], err[128];
+        snprintf(path, sizeof path, "%s/.var/app/%s/" FPLENT_DIR "/%s/%s", home, j->l.id, j->l.token, e->d_name);
+        if (fstrash_put_at(j->dirfd, e->d_name, path, dest, sizeof dest, err, sizeof err)) {
+            fprintf(stderr, "fplent: %s: a file the app saved in its lent folder could not go to the Trash (%s): the folder is kept\n", j->l.id, err);
+            bad = 1;
+            continue;
+        }
+        j->trashed++;
+        snprintf(j->trashed_path, sizeof j->trashed_path, "%s", dest);
+    }
+    closedir(dir);
+    return bad ? -1 : 0;
+}
+
 /* the copy, lock and temporary files, the folder and the record */
 static void w_clean(Job *j) {
+    if (j->dirfd >= 0 && trash_extras(j)) { drop_record(&j->l); return; }
     if (j->dirfd >= 0) remove_tree(j->dirfd, 0);
     int area = open_area(j->l.id, "");
     if (area >= 0) { unlinkat(area, j->l.token, AT_REMOVEDIR); close(area); }
@@ -1075,6 +1109,10 @@ void fplent_abort(int h) {
 int fplent_fd(void) { return ready ? epfd : -1; }
 
 static void apply(Job *j) {
+    if (j->trashed) {                           /* the slot may be gone already (J_CLEAN): the job's own copy of it */
+        fprintf(stderr, "fplent: %s: %d file(s) the app saved in its lent folder moved to the Trash\n", j->l.id, j->trashed);
+        tell("trashed", &j->l, j->trashed_path);
+    }
     Lent *l = &lents[j->slot];
     if (!l->state || l->gen != j->gen) return;  /* a job of a slot that went (fplent_reset) */
     double now = mono_ms();

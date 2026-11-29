@@ -219,5 +219,7 @@
   "lent.discardFailed": "Die Kopie von „{name}“ konnte nicht in den Papierkorb verschoben werden.",
   "lent.readOnlyTitle": "„{name}“ wird in {app} schreibgeschützt geöffnet",
   "lent.remoteBody": "Die Datei liegt in einem Netzwerk- oder Cloud-Ordner, in den LordOS eine gespeicherte Version nicht sicher zurücklegen kann. Kopiere sie zum Bearbeiten in deinen Ordner Dokumente.",
-  "lent.bigBody": "Die Datei ist größer als 256 MB, zu groß, um {app} eine bearbeitbare Kopie zu leihen. Kopiere sie zum Bearbeiten in deinen Ordner Dokumente."
+  "lent.bigBody": "Die Datei ist größer als 256 MB, zu groß, um {app} eine bearbeitbare Kopie zu leihen. Kopiere sie zum Bearbeiten in deinen Ordner Dokumente.",
+  "lent.trashedTitle": "Dateien, die {app} neben „{name}“ gespeichert hat, liegen im Papierkorb",
+  "lent.trashedBody": "{app} hat sie im Ordner seiner Kopie gespeichert, den LordOS beim Schließen der App entfernt. Stelle sie aus dem Papierkorb wieder her und speichere neue Dateien in Dokumente oder einem anderen deiner Ordner."
 }

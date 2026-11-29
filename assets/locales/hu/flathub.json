@@ -219,5 +219,7 @@
   "lent.discardFailed": "A(z) „{name}” másolatát nem sikerült a Kukába helyezni.",
   "lent.readOnlyTitle": "A(z) „{name}” csak olvasható módon nyílik meg itt: {app}",
   "lent.remoteBody": "Hálózati vagy felhőmappában van, ahová a LordOS nem tud biztonságosan visszatenni egy mentett változatot. Másolja a Dokumentumok mappába a szerkesztéshez.",
-  "lent.bigBody": "256 MB-nál nagyobb, túl nagy ahhoz, hogy a LordOS szerkeszthető másolatot adjon a(z) {app} számára. Másolja a Dokumentumok mappába a szerkesztéshez."
+  "lent.bigBody": "256 MB-nál nagyobb, túl nagy ahhoz, hogy a LordOS szerkeszthető másolatot adjon a(z) {app} számára. Másolja a Dokumentumok mappába a szerkesztéshez.",
+  "lent.trashedTitle": "A(z) {app} által a(z) „{name}” mellé mentett fájlok a Kukában vannak",
+  "lent.trashedBody": "A(z) {app} a másolata mappájába mentette őket, amelyet a LordOS az alkalmazás bezárásakor eltávolít. Állítsa vissza őket a Kukából, az új fájlokat pedig a Dokumentumok vagy egy másik mappája alá mentse."
 }

@@ -219,5 +219,7 @@
   "lent.discardFailed": "Não foi possível mover para a Lixeira a cópia de “{name}”.",
   "lent.readOnlyTitle": "“{name}” abre somente leitura no {app}",
   "lent.remoteBody": "Está numa pasta de rede ou da nuvem, onde o LordOS não consegue devolver uma versão salva com segurança. Copie-o para a sua pasta Documentos para editá-lo.",
-  "lent.bigBody": "Tem mais de 256 MB, grande demais para o LordOS emprestar ao {app} uma cópia editável. Copie-o para a sua pasta Documentos para editá-lo."
+  "lent.bigBody": "Tem mais de 256 MB, grande demais para o LordOS emprestar ao {app} uma cópia editável. Copie-o para a sua pasta Documentos para editá-lo.",
+  "lent.trashedTitle": "Os arquivos que {app} salvou junto de “{name}” estão na Lixeira",
+  "lent.trashedBody": "{app} os salvou na pasta da sua cópia, que o LordOS remove quando o app fecha. Restaure-os da Lixeira e salve os arquivos novos em Documentos ou em outra das suas pastas."
 }

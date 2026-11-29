@@ -219,5 +219,7 @@
   "lent.discardFailed": "無法將「{name}」的副本移到垃圾桶。",
   "lent.readOnlyTitle": "「{name}」在 {app} 中以唯讀方式開啟",
   "lent.remoteBody": "它位於網路或雲端資料夾中，LordOS 無法在那裡安全地放回已儲存的版本。若要編輯，請將它拷貝到「文件」資料夾。",
-  "lent.bigBody": "它超過 256 MB，太大，LordOS 無法借給 {app} 可編輯的副本。若要編輯，請將它拷貝到「文件」資料夾。"
+  "lent.bigBody": "它超過 256 MB，太大，LordOS 無法借給 {app} 可編輯的副本。若要編輯，請將它拷貝到「文件」資料夾。",
+  "lent.trashedTitle": "{app} 儲存在「{name}」旁邊的檔案已移到垃圾桶",
+  "lent.trashedBody": "{app} 把它們儲存在其副本所在的資料夾中，應用程式關閉時 LordOS 會刪除該資料夾。請從垃圾桶還原它們，並將新檔案儲存到「文件」或你的其他資料夾。"
 }

@@ -219,5 +219,7 @@
   "lent.discardFailed": "Nepavyko perkelti „{name}“ kopijos į šiukšlinę.",
   "lent.readOnlyTitle": "„{name}“ programoje {app} atveriamas tik skaitymui",
   "lent.remoteBody": "Jis yra tinklo ar debesies aplanke, į kurį LordOS negali saugiai grąžinti įrašytos versijos. Nukopijuokite jį į aplanką Dokumentai, kad galėtumėte redaguoti.",
-  "lent.bigBody": "Jis didesnis nei 256 MB – per didelis, kad LordOS paskolintų {app} redaguojamą kopiją. Nukopijuokite jį į aplanką Dokumentai, kad galėtumėte redaguoti."
+  "lent.bigBody": "Jis didesnis nei 256 MB – per didelis, kad LordOS paskolintų {app} redaguojamą kopiją. Nukopijuokite jį į aplanką Dokumentai, kad galėtumėte redaguoti.",
+  "lent.trashedTitle": "Failai, kuriuos {app} įrašė šalia „{name}“, yra šiukšlinėje",
+  "lent.trashedBody": "{app} juos įrašė savo kopijos aplanke, kurį LordOS pašalina užvėrus programą. Atkurkite juos iš šiukšlinės, o naujus failus įrašykite į Dokumentus ar kitą savo aplanką."
 }

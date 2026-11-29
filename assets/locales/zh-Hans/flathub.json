@@ -219,5 +219,7 @@
   "lent.discardFailed": "无法将“{name}”的副本移到废纸篓。",
   "lent.readOnlyTitle": "“{name}”在 {app} 中以只读方式打开",
   "lent.remoteBody": "它位于网络或云文件夹中，LordOS 无法在那里安全地放回已保存的版本。要编辑，请将它复制到“文档”文件夹。",
-  "lent.bigBody": "它超过 256 MB，太大，LordOS 无法借给 {app} 可编辑的副本。要编辑，请将它复制到“文档”文件夹。"
+  "lent.bigBody": "它超过 256 MB，太大，LordOS 无法借给 {app} 可编辑的副本。要编辑，请将它复制到“文档”文件夹。",
+  "lent.trashedTitle": "{app} 保存在“{name}”旁边的文件已移到废纸篓",
+  "lent.trashedBody": "{app} 把它们保存在其副本所在的文件夹中，应用关闭时 LordOS 会删除该文件夹。请从废纸篓中恢复它们，并将新文件保存到“文档”或你的其他文件夹。"
 }

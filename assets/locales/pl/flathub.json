@@ -219,5 +219,7 @@
   "lent.discardFailed": "Nie udało się przenieść do Kosza kopii „{name}”.",
   "lent.readOnlyTitle": "„{name}” otwiera się w {app} tylko do odczytu",
   "lent.remoteBody": "Jest w folderze sieciowym lub w chmurze, gdzie LordOS nie może bezpiecznie przywrócić zapisanej wersji. Skopiuj go do folderu Dokumenty, aby go edytować.",
-  "lent.bigBody": "Ma ponad 256 MB, za dużo, by LordOS pożyczył {app} edytowalną kopię. Skopiuj go do folderu Dokumenty, aby go edytować."
+  "lent.bigBody": "Ma ponad 256 MB, za dużo, by LordOS pożyczył {app} edytowalną kopię. Skopiuj go do folderu Dokumenty, aby go edytować.",
+  "lent.trashedTitle": "Pliki zapisane przez {app} obok „{name}” są w Koszu",
+  "lent.trashedBody": "{app} zapisał je w folderze swojej kopii, który LordOS usuwa po zamknięciu aplikacji. Przywróć je z Kosza, a nowe pliki zapisuj w Dokumentach lub innym swoim folderze."
 }
