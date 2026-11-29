@@ -19,6 +19,7 @@ import * as SDK from './index.js';
 import { apps as hostApps } from '@lordos/apps';
 import { addListener as rtAddListener, keyboardLayer, setHostGuard, setRootErrorHandler, onCommit, THEME_OWNED } from '@lordos/runtime';
 import { LAYERS } from './layers.js';
+import { themeChild } from './themechildmodel.js';
 import { themeHearsKeys } from './themekeysmodel.js';
 import { createThemeFocus, themeFocusBlocked } from './themefocusmodel.js';
 import { dialogStack } from './dialogkeys.js';
@@ -257,7 +258,7 @@ function themePropsRaw(p, host, depth = 0) {
     try { v = p[k]; } catch (e) { continue; }
     if (k === 'ref') o.ref = wrapRef(v);
     else if (k === 'src' && host) { if (srcOk(v)) o.src = v; }
-    else if (k === 'children') o.children = cleanNodeRaw(v, depth);
+    else if (k === 'children') o.children = themeChild(v, { host, clean: (x) => cleanNodeRaw(x, depth), wrap: wrapCallback });
     else o[k] = sanitizeRaw(v, depth);
   }
   if (host) o.lordThemeOwned = THEME_OWNED;     // a prop React copies (it drops symbol keys); its value can't be forged
@@ -295,8 +296,11 @@ function typeFor(type) {
 // facade's (an app's) gets sanitized props
 function themeCreateElement(type, props, ...children) {
   if (typeof type === 'string') throw new TypeError('a community theme draws with View, Text and Image from @lordos/sdk');
-  const kids = children.map((c) => cleanChildren(c));
-  if (typeof type === 'function' && (facadeTypes.has(type) || realmOf(type) === 2)) return h(type, props, ...kids);
+  // a function child is a render prop (themechildmodel.js): the theme's own component or the facade's gets it as it is,
+  // any other component wrapped like every other function prop
+  const own = typeof type === 'function' && (facadeTypes.has(type) || realmOf(type) === 2);
+  const kids = children.map((c) => themeChild(c, { own, clean: cleanChildren, wrap: wrapCallback }));
+  if (own) return h(type, props, ...kids);
   // LordOS's own components (an app's), untrusted functions, and object or symbol types (a context's Provider,
   // memo, forwardRef, Fragment, Suspense): sanitized props
   return h(typeof type === 'function' ? typeFor(type) : type, themeProps(props, false), ...kids);

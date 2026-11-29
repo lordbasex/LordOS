@@ -7,16 +7,35 @@
 import { startShell, View, configureWindows, useLauncherApps, useShortcuts, useWindows, windowIcon, wm, Image,
   findWallpaper, wallpaperSrc, useSettings } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { BG } from './parts/colors.js';
 import Row from './parts/Row.jsx';
 
 configureWindows({ apps, workArea: (d) => ({ x: d.x, y: d.y, w: d.w, h: d.h }), chrome: { w: 0, h: 0 } });
 
+// a function as children (a render prop, Celeste's Sidebar tiles: the theme was taken off with "not a function" at
+// the first click that mounted one), to its own component and to a memo of its own
+function Tile({ on, children }) {
+  return <View style={{ height: 20 }}>{children(on ? 'on' : 'off')}</View>;
+}
+const MemoTile = memo(function MemoTile({ children }) {
+  return <View style={{ height: 20 }}>{children('memo')}</View>;
+});
+function Said({ what }) {
+  useEffect(() => { console.log(`CT clicker render prop ${what}`); }, []);
+  return <View style={{ height: 4 }} />;
+}
+
 function Opened({ n }) {
   const list = useLauncherApps();
   useEffect(() => { console.log(`CT clicker opened ${n} with ${list.length > 0 ? 'apps' : 'no apps'}`); }, []);
-  return <View style={{ padding: 4 }}>{list.slice(0, 6).map((a) => <Row key={a.id} app={a} />)}</View>;
+  return (
+    <View style={{ padding: 4 }}>
+      {list.slice(0, 6).map((a) => <Row key={a.id} app={a} />)}
+      <Tile on>{(s) => <Said what={`own ${s}`} />}</Tile>
+      <MemoTile>{(s) => <Said what={s} />}</MemoTile>
+    </View>
+  );
 }
 
 function Shell() {

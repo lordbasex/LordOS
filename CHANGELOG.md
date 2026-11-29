@@ -562,6 +562,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A community theme's render props work: Celeste no longer goes off at a click on its quick block** (2026-11-29).
+  Clicking the Bluetooth/volume block of Celeste's rail took the theme off with "not a function" in its `Tile`
+  (`components/Panels.jsx`, `children(color)`: a function as children, the render-prop pattern). The cause was in
+  LordOS, not in the theme: the community theme facade (`sdk/themeapi.js` `themeCreateElement`) cleaned every child an
+  element was given as a node, and its node cleaner keeps only text, numbers, elements and arrays, so a function child
+  became `null` before the theme's own component ever saw it. Official themes, which use React directly, were never
+  affected. Now a function child (`sdk/themechildmodel.js` `themeChild`, pure) reaches the theme's own function
+  component (or a facade component, which sanitizes its props again) as it is: theme code calling theme code, still
+  under the theme's policy; any other component that takes children (a `memo` or `forwardRef` of the theme's, LordOS's
+  own) gets it wrapped like every other function prop (called tainted, its arguments copied for the theme, what it
+  returns cleaned as a node); a host node never gets one (the facade's `themeProps` drops it, as before). So
+  `WindowSheet`'s `{(area) => …}` children work for a community theme too. Tests: `theme-child-model-test` (new, 26
+  checks, in `run_suites.sh`); the `clicker` fixture of `community_theme_headless.sh` now mounts a render prop to its
+  own component and to a `memo` of its own on its timer and each click (before the fix: "community theme clicker marked
+  failed: not a function"; after: both render, never taken off). Reproduced and checked with
+  `theme_gallery_headless.sh` on Celeste's folder with a click on the quick block: taken off before, the Sidebar opens
+  after.
 - **`pkexec --disable-internal-agent` from a terminal, and apps that ask polkit over D-Bus, get LordOS's password
   prompt** (#293; approved by the maintainer on 2026-11-29, recorded in AGENTS.md; docs/PRIVACY.md "Authentication for
   Linux apps"). From a terminal, lord-pkexec stepped aside so pkexec could use its own text prompt, and

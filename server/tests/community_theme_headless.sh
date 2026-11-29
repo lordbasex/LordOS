@@ -27,7 +27,8 @@
 #   clicker    (build/lord-server-test with its hooks) a click on its own View, and a timer, mount new nodes: React's
 #              render after the theme's setState is LordOS's (lord.hostMicrotask), never refused; the new rows draw each
 #              app's Icon from useLauncherApps; a component imports '../tokens.js'; its shortcut table in the SDK's own
-#              form (keys: [...]) runs, and an entry on a key every theme shares (❖Space) is dropped
+#              form (keys: [...]) runs, and an entry on a key every theme shares (❖Space) is dropped; a function as
+#              children (a render prop, Celeste's Sidebar tiles) reaches its own component and a memo of its own
 # Exit 77 when something it needs is missing, 1 on a failure. Slow (each session loads two desktops on the CPU path):
 # `make -C server test-full` runs it.
 cd "$(dirname "$0")/.." || exit 1
@@ -187,6 +188,8 @@ PY
         has "clicker: a window's icon from windowIcon draws" "CT clicker window icons"
         has "clicker: a click mounts new nodes" "CT clicker opened click1 with apps"
         has "clicker: a second click too" "CT clicker opened click2 with apps"
+        has "clicker: a render prop (a function as children) reaches its own component" "CT clicker render prop own on"
+        has "clicker: … and a memo of its own, wrapped" "CT clicker render prop memo"
         hasnt "clicker: React's render after its setState is never refused" "community theme: lord\.\(createNode\|removeChild\|appendChild\|insertBefore\|destroy\|setStyle\|setProp\|setText\) refused"
         hasnt "clicker: the launcher's icons don't take it off" "View, Text and Image"
         hasnt "clicker: never taken off" "taken off\|marked failed"
