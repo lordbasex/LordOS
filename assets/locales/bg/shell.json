@@ -956,5 +956,9 @@
   "luna.start": "Старт",
   "picker.folderName": "Име на папката",
   "picker.createFolder": "Създай",
-  "picker.folderExists": "Тук вече има нещо с това име."
+  "picker.folderExists": "Тук вече има нещо с това име.",
+  "optional.notice": "{name} не е инсталирано",
+  "optional.noticeBody": "Това е незадължително приложение на LordOS. Инсталирайте го от Магазин, за да го използвате.",
+  "optional.install": "Инсталиране",
+  "optional.searchHint": "Инсталиране от Магазин"
 }

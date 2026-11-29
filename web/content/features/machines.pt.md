@@ -2,6 +2,8 @@
 
 O **Máquinas** (Machines) roda outros sistemas em janelas do seu desktop LordOS, em velocidade nativa com KVM onde o hardware permite. Ele saiu na **0.8.8.5** (alfa): cartões de download para Debian, Ubuntu, Fedora e Kali que conferem as assinaturas dos fabricantes e podem instalar sem perguntas, snapshots, clones, migração de outros apps de virtualização e, desde a 0.8.8.7, pastas compartilhadas.
 
+**Opcional a partir da 0.8.9.6.3 (em desenvolvimento; a última versão publicada é a 0.8.9.6.2 Beta).** Máquinas passa a ser um app opcional: um sistema novo o instala pela Loja → Apps do LordOS, o pacote lordos-machines com seus programas, enquanto um atualizado a partir da 0.8.9.6.2 o mantém. Até ser instalado, a busca o oferece como "Instalar pela Loja" e a pasta de uma máquina no Arquivos pede para instalá-lo. Removê-lo é recusado enquanto uma máquina estiver rodando e nunca toca nas suas máquinas da pasta Machines.
+
 **Novo na 0.8.9.5 e na 0.8.9.6.** Quase tudo o que vem a seguir chegou na **0.8.9.5**; a **0.8.9.6** traz máquinas criptografadas, os dispositivos USB e a câmera deste computador, o grupo Whonix (Tor) e um isolamento mais rígido (abaixo). Traz máquinas com Windows 11, as ferramentas do LordOS para Windows, uma área de transferência que só se move quando você cola, transferências de arquivos rápidas nos dois sentidos, o modo apps, som e microfone, redes de verdade, 3D para máquinas Linux e a imagem na velocidade total do convidado.
 
 [[shot:0]]

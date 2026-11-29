@@ -956,5 +956,9 @@
   "luna.start": "Démarrer",
   "picker.folderName": "Nom du dossier",
   "picker.createFolder": "Créer",
-  "picker.folderExists": "Un élément portant ce nom existe déjà ici."
+  "picker.folderExists": "Un élément portant ce nom existe déjà ici.",
+  "optional.notice": "{name} n'est pas installée",
+  "optional.noticeBody": "C'est une app facultative de LordOS. Installez-la depuis la Boutique pour l'utiliser.",
+  "optional.install": "Installer",
+  "optional.searchHint": "Installer depuis la Boutique"
 }

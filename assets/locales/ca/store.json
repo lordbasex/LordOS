@@ -374,5 +374,14 @@
   "updates.qemuTitle": "Les màquines suspeses podrien no reprendre's després d'aquesta actualització ({count})",
   "updates.qemuText": "Aquesta actualització canvia QEMU, i una sessió desada per una versió de QEMU pot no carregar-se en una altra. Apaga abans aquestes màquines, o tria Reprèn igualment o Descarta l'estat desat quan s'iniciïn.",
   "native.aiImage.name": "Eines d’imatge amb IA de LordOS",
-  "native.aiImage.summary": "Amplieu imatges quatre vegades amb detall (Real-ESRGAN), al vostre propi ordinador."
+  "native.aiImage.summary": "Amplieu imatges quatre vegades amb detall (Real-ESRGAN), al vostre propi ordinador.",
+  "native.machines.name": "Màquines",
+  "native.machines.summary": "Altres sistemes operatius en finestres, cada màquina al seu propi entorn aïllat.",
+  "native.databases.name": "Bases de dades",
+  "native.databases.summary": "Un client de MySQL i MariaDB: preferits, estructura, contingut, consultes i una consola, cada connexió al seu propi entorn aïllat.",
+  "native.cat.system": "Sistema",
+  "native.cat.development": "Desenvolupament",
+  "native.cat.media": "Multimèdia",
+  "native.cat.voice": "Veu",
+  "native.machinesRunning": "S’està executant una màquina virtual. Apaga-la a Màquines abans de suprimir-la: suprimir no atura mai una màquina en execució."
 }

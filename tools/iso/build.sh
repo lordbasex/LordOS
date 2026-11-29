@@ -10,7 +10,9 @@
 #
 # Result: <work>/out/lordos-live-<version>-<arch>.iso, lordos_<version>_<arch>.deb,
 # lordos-hwdata_<snapshot date>_all.deb (the signed tested-hardware snapshot, which lordos depends on),
-# lordos-themes_<version>_all.deb (Classic, Workspaces and Luna, which lordos recommends; 0.8.9.6.3) and
+# lordos-themes_<version>_all.deb (Classic, Workspaces and Luna, which lordos recommends; 0.8.9.6.3),
+# lordos-machines_<version>_<arch>.deb and lordos-databases_<version>_<arch>.deb (the optional apps' programs, for the
+# release and the repository, never installed in the image; 0.8.9.6.3, docs/PACKAGES.md "Optional LordOS apps") and
 # lordos-live-<version>-<arch>.sources.tsv (the image's source packages, tools/release/image-sources.sh)
 set -eu
 
@@ -108,6 +110,12 @@ echo "   $(basename "$HWDEB")"
 # manifests"), a Recommends of lordos; installed here by name, since the image installs no Recommends
 THDEB=$(sh tools/iso/mkdeb-themes.sh "$OUT")
 echo "   $(basename "$THDEB")"
+# (0.8.9.6.3) Machines' and Databases' programs: optional apps a new system doesn't have (the Store installs them; an
+# upgrade from a lordos that still had them installs them as lordos's new Recommends). Built for the release, not installed
+for s in machines databases; do
+    OPTDEB=$(sh "tools/iso/mkdeb-$s.sh" "$OUT") || exit 1
+    echo "   $(basename "$OPTDEB")"
+done
 # rclone for Cloud (docs/CLOUD.md 3.1): rclone's signed release binary, repackaged by tools/iso/mkdeb-rclone.sh <folder> <arch>; RCLONE_DEB names it,
 # else the newest lordos-rclone_*_<arch>.deb in the output folder
 RCDEB=${RCLONE_DEB:-$(ls "$OUT"/lordos-rclone_*_"$ARCH".deb 2>/dev/null | sort -V | tail -n 1)}

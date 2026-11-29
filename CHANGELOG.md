@@ -556,6 +556,58 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   it when it changes, and only switches which screenshot the hero, the category stacks and the style cards show (the
   cards showed the split before; they now show the same half as the hero). It never writes a setting: the system's
   mode stays in Style settings → General (Dark, Light, Automatic). The unused "Dark | Light" text was removed.
+- **Machines and Databases are optional LordOS apps, installed from Store → LordOS apps** (2026-11-29, the maintainer's
+  request and approval; docs/PACKAGES.md "Optional LordOS apps", docs/RELEASING.md "Optional LordOS apps"). A new system
+  (the ISO, the Raspberry Pi image, `install.sh` on Debian) no longer has them; whoever needs one installs it from the
+  Store, and a system updated from 0.8.9.6.2 keeps both.
+  - **Two new packages, the same files at the same paths.** `lordos-machines` (`tools/iso/mkdeb-machines.sh`, amd64 and
+    arm64): `lord-vm`, `lord-vmdisplay`, `lord-vmunpack`, `lord-pgpv`, the `machines`/`lordvm` command and its bash
+    completion, `lord-vm-usb.so`, `lordos-venus-shim.so`, the Guest Tools disc, the Windows guest tools and the GVT-g ROM
+    (amd64), `assets/machines` with the makers' pinned keys, and Machines' logind (shutdown delay) and tmpfiles (shared
+    memory pages) settings; its postinst applies both at once. `lordos-databases` (`tools/iso/mkdeb-databases.sh`):
+    `lord-sql`. `tools/iso/mkdeb.sh` no longer installs any of them (its check that every built program is packaged
+    reads the two new scripts too); `lordos-guest` and its units stay in `lordos`, which LordOS as a Machines guest
+    needs. Each `Depends: lordos (= <version>)` and `Replaces`/`Breaks: lordos (<< <version>)`; `lordos`
+    `Recommends: lordos-machines, lordos-databases` and `Breaks` their older versions. The Store's update installs the
+    Recommends a new version adds, so an upgrade from a `lordos` that still had them installs both in the same plan,
+    and someone who removes one later keeps it removed; the images install no Recommends and don't name them. No
+    migration: the files only change owner. The ISO and Pi builders also build both packages into their `out/` (arm64
+    in the build chroot) for the release and the repository, never into the image.
+  - **No security rule changed and no exception was added.** The apps stay in every desktop's bundle, verified with
+    `code-manifest.json`; the packages carry no JavaScript, so they have no code manifest and `codesig.c`'s package
+    table is unchanged. The helpers, their sandboxes and paths, lord-sessiond's machine scopes, the admin helper's closed
+    `vm-*`/`gpu-*` actions and the firewall's `lordos:machines` are exactly as before (an action that reads the download
+    catalog refuses without the package).
+  - **Not installed:** the manifest's new `"optional": { "package", "store" }` and the app's `available()`
+    (`lord.vm.available()`, new: lord-vm and lord-vmdisplay next to lord-server with `bin_path`'s checks; Databases:
+    the existing `lord.sql.available()`) keep it out of the launcher, the Dock, Hands' `open_app` and session restore.
+    Search lists it under Store as "Install from the Store". Anything that opens it (a `.lordvm`/`.lordgroup` folder in
+    Files, Monitor's "Show in Machines", Cleaner, Sentinela, `launchApp`) makes no window and shows "‹App› is not
+    installed" with Install, which opens its Store page; an app that is also deactivated asks to install first
+    (`sdk/optionalapps.js`, `sdk/optionalappsmodel.js`, the open gate in `sdk/appsoffactions.js`). Machines' background
+    work (the `machines` command's channel, starting machines with the session, searching them, the guests' apps in the
+    launcher, Files' "Open with" a machine) starts only once it is installed, also when the Store installs it during
+    the session (the job's `refreshApps()` probes again, and the launcher and Dock follow). Settings → Graphics cards
+    suggests a spare integrated card for Machines only while Machines is installed (a card already given to it can
+    still be set back to Not used).
+  - **Store → LordOS apps** lists Machines and Databases first, with the apps' own icons (`assets/store/lordos-apps.json`
+    `"icon": "app:<id>"`), the package page's size, version and description, and Install, Open and Remove. Remove is
+    refused while a machine runs (the page says why; `lordos-machines`' prerm refuses too, for apt). Its postrm deletes
+    root's cache of downloaded installer images and checksum lists (`/var/lib/lordos/machines`) and the kvm udev rule
+    only while it says what LordOS writes; it never touches a home folder, so `~/Machines` and Machines' settings stay
+    and come back with the package. Removing `lordos-databases` keeps the favorites and their passwords. With seven
+    cards the section's second column now has its categories (System, Development, Media, Voice).
+  - **Texts** in all 35 languages: the two cards, the four categories, the running-machine refusal, the notice, its
+    Install button and search's hint.
+  - **Tests:** `server/tests/mkdeb_optional_test.sh` (93 checks: `lordos`, `lordos-machines` and `lordos-databases` built
+    from the tree into a scratch folder, no file in two packages, the control fields, dpkg's upgrade from a `lordos`
+    that had them in one run and in order in a scratch root, removal leaving `lordos` whole, `lord-server --check-code`
+    over `lordos` with both unpacked, and the maintainer scripts run on a fake root with stub commands);
+    `optional_apps_test.mjs` (46 checks: the manifest field, presence, what search offers, what opening does, and that
+    the manifests, the `available()` exports, the Store cards, the build scripts and `lordos`'s Recommends agree);
+    `optional_apps_scene.mjs` over Flow, Classic and Workspaces (24 checks each: missing, installed during the session,
+    removed again); `store_lordos_test.mjs` (35 checks, with the new cards and every category's title in every language);
+    `mkdeb_themes_test.sh` still passes. Not yet installed, upgraded or removed on a real system.
 - **Hands: the agent's cursor stays on the screen for the whole session** (2026-11-29, the maintainer's request: it
   faded out 4 s after each action, which made the agent hard to follow). Like Claude in Chrome's, the violet cursor now
   stays where the agent last acted until the session ends. `server/src/hands/handscur.c` gives it states: *active*

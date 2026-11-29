@@ -273,6 +273,9 @@ export { registerOpenProvider, registerOpenProviders, openProvidersFor, openHint
 export { appsOff, isAppOff, useAppsOff } from './appsoff.js';
 export { DEACTIVATABLE, CORE_APPS, canDeactivate, isCoreApp, openersAvailable } from './appsoffmodel.js';
 export { deactivateApp, activateApp, offerActivate } from './appsoffactions.js';
+// optional LordOS apps (Machines, Databases): their programs are packages of their own (docs/PACKAGES.md, "Optional LordOS apps")
+export { appInstalled, whenAppInstalled, refreshOptionalApps, installableApps, offerInstall, openStorePage, optionalPresence } from './optionalapps.js';
+export { optionalOf } from './optionalappsmodel.js';
 import { startAppsOff } from './appsoffactions.js';
 // apps mode's guest side: inside a Machines guest, this desktop's windows go to the host one by one (guestwin.js)
 export { guestAppsMode } from './guestwin.js';

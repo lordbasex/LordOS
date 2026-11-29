@@ -14,6 +14,12 @@ import { Workspace, openConsole } from './workspace.jsx';
 import { ConsoleWindow } from './console.jsx';
 import { errText } from './texts.js';
 
+// (0.8.9.6.3) an optional app: lord-sql comes in the lordos-databases package, which a new system doesn't install
+// (docs/PACKAGES.md, "Optional LordOS apps"; manifest "optional"). Without it Databases is out of the launcher and the Dock,
+// search offers its Store page, and opening it shows a notice with Install. The favorites in ~/.config/lordos/databases and
+// their passwords in the keyring stay.
+export const available = () => (typeof lord === 'undefined' || !lord.sql || typeof lord.sql.available !== 'function' ? true : !!lord.sql.available());
+
 export function Icon({ size: s }) {
   const ring = (top, opacity) => (
     <View style={{ position: 'absolute', left: s * 0.22, top: s * top, width: s * 0.56, height: s * 0.18, borderRadius: s * 0.09, backgroundColor: '#ffffff', opacity }} />

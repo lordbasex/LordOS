@@ -366,5 +366,14 @@
   "updates.qemuTitle": "サスペンド中のマシンはこの更新後に再開できない場合があります({count})",
   "updates.qemuText": "この更新は QEMU を変更します。ある QEMU ビルドで保存したセッションは、別のビルドでは読み込めないことがあります。先にそれらのマシンをシャットダウンするか、起動時に「それでも再開」か「保存状態を破棄」を選んでください。",
   "native.aiImage.name": "LordOS AI 画像ツール",
-  "native.aiImage.summary": "画像をディテールを保ったまま 4 倍に拡大（Real-ESRGAN）。お使いのコンピュータ上で動作します。"
+  "native.aiImage.summary": "画像をディテールを保ったまま 4 倍に拡大（Real-ESRGAN）。お使いのコンピュータ上で動作します。",
+  "native.machines.name": "仮想マシン",
+  "native.machines.summary": "ほかのオペレーティングシステムをウインドウで実行します。マシンごとに専用のサンドボックスで動作します。",
+  "native.databases.name": "データベース",
+  "native.databases.summary": "MySQL と MariaDB のクライアント。お気に入り、構造、内容、クエリ、コンソールを備え、接続ごとに専用のサンドボックスで動作します。",
+  "native.cat.system": "システム",
+  "native.cat.development": "開発",
+  "native.cat.media": "メディア",
+  "native.cat.voice": "音声",
+  "native.machinesRunning": "仮想マシンが実行中です。削除する前に「仮想マシン」でシステム終了してください。削除しても実行中のマシンは停止しません。"
 }

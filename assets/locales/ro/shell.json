@@ -963,5 +963,9 @@
   "luna.start": "Start",
   "picker.folderName": "Numele dosarului",
   "picker.createFolder": "Creează",
-  "picker.folderExists": "Aici există deja ceva cu acest nume."
+  "picker.folderExists": "Aici există deja ceva cu acest nume.",
+  "optional.notice": "{name} nu este instalată",
+  "optional.noticeBody": "Este o aplicație opțională LordOS. Instalați-o din Magazin pentru a o folosi.",
+  "optional.install": "Instalează",
+  "optional.searchHint": "Instalează din Magazin"
 }

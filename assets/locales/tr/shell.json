@@ -956,5 +956,9 @@
   "luna.start": "Başlat",
   "picker.folderName": "Klasör adı",
   "picker.createFolder": "Oluştur",
-  "picker.folderExists": "Burada bu adda bir öğe zaten var."
+  "picker.folderExists": "Burada bu adda bir öğe zaten var.",
+  "optional.notice": "{name} yüklü değil",
+  "optional.noticeBody": "Bu, LordOS’un isteğe bağlı bir uygulamasıdır. Kullanmak için Mağaza üzerinden yükleyin.",
+  "optional.install": "Yükle",
+  "optional.searchHint": "Mağaza üzerinden yükle"
 }

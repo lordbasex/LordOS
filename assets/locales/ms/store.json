@@ -366,5 +366,14 @@
   "updates.qemuTitle": "Mesin yang digantung mungkin tidak dapat disambung selepas kemas kini ini ({count})",
   "updates.qemuText": "Kemas kini ini mengubah QEMU, dan sesi yang disimpan oleh satu versi QEMU mungkin tidak dapat dimuatkan dalam versi lain. Matikan mesin itu dahulu, atau pilih Sambung juga atau Buang keadaan tersimpan apabila ia bermula.",
   "native.aiImage.name": "Alat imej AI LordOS",
-  "native.aiImage.summary": "Besarkan gambar empat kali dengan perincian (Real-ESRGAN), terus pada komputer anda."
+  "native.aiImage.summary": "Besarkan gambar empat kali dengan perincian (Real-ESRGAN), terus pada komputer anda.",
+  "native.machines.name": "Mesin Maya",
+  "native.machines.summary": "Sistem pengendalian lain dalam tetingkap, setiap mesin dalam kotak pasirnya sendiri.",
+  "native.databases.name": "Pangkalan Data",
+  "native.databases.summary": "Klien MySQL dan MariaDB: kegemaran, struktur, kandungan, pertanyaan dan konsol, setiap sambungan dalam kotak pasirnya sendiri.",
+  "native.cat.system": "Sistem",
+  "native.cat.development": "Pembangunan",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Suara",
+  "native.machinesRunning": "Mesin maya sedang berjalan. Matikannya dalam Mesin Maya sebelum membuangnya: membuang tidak pernah menghentikan mesin yang sedang berjalan."
 }

@@ -956,5 +956,9 @@
   "luna.start": "Start",
   "picker.folderName": "Mappa neve",
   "picker.createFolder": "Létrehozás",
-  "picker.folderExists": "Itt már van valami ezzel a névvel."
+  "picker.folderExists": "Itt már van valami ezzel a névvel.",
+  "optional.notice": "A(z) {name} nincs telepítve",
+  "optional.noticeBody": "Ez a LordOS egyik választható alkalmazása. A használatához telepítse az Áruház alkalmazásból.",
+  "optional.install": "Telepítés",
+  "optional.searchHint": "Telepítés az Áruház alkalmazásból"
 }

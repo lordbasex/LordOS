@@ -490,6 +490,14 @@ EOF
         77) skip "mkdeb-themes" "dpkg-deb, build/lord-server and npm run build" ;;
         *) bad "mkdeb-themes (tests/mkdeb_themes_test.sh)"; cat "$T/out" ;;
     esac
+    # (0.8.9.6.3) the optional apps' packages, lordos-machines and lordos-databases, built from this tree with lordos: no file
+    # in two packages, the control fields, dpkg's upgrade from a lordos that had them, --check-code, the maintainer scripts
+    sh tests/mkdeb_optional_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mkdeb-optional (tests/mkdeb_optional_test.sh: lordos, lordos-machines, lordos-databases, no overlap, dpkg upgrade)" ;;
+        77) skip "mkdeb-optional" "dpkg-deb, build/lord-server, the Machines helpers and npm run build" ;;
+        *) bad "mkdeb-optional (tests/mkdeb_optional_test.sh)"; cat "$T/out" ;;
+    esac
     # a quiet desktop stays quiet in every desktop and after five switches: a window's spinning title draws only that
     # window, never every window, widget, bar and Dock icon (BUG-9 of the 0.8.9.6.2 QA)
     sh tests/idle_rerender_headless.sh >"$T/out" 2>&1
@@ -974,6 +982,8 @@ EOF
     if have node; then run "store-installed-test (apps/store/installedmodel.js)" node tests/store_installed_test.mjs
     else skip "store-installed-test" "node"; fi
     # (after 0.8.9.5) Store → Apps LordOS, LordOS's own store (apps/store/lordosmodel.js, assets/store/lordos-apps.json)
+    if have node; then run "optional-apps-test (sdk/optionalappsmodel.js, the optional apps' manifests, cards and packages)" node tests/optional_apps_test.mjs
+    else skip "optional-apps-test" "node"; fi
     if have node; then run "store-lordos-test (apps/store/lordosmodel.js)" node tests/store_lordos_test.mjs
     else skip "store-lordos-test" "node"; fi
     # (0.8.7) what the live ISO opens by itself, the "Check this computer" boot entry and the menu's height
@@ -1325,6 +1335,13 @@ EOF
             run "shortcuts-list-scene-$th (sdk/shortcuts.js shortcutList over themes/$th)" node tests/workspaces_test.mjs shortcuts_list_scene.mjs "$th"
         done
     else skip "shortcuts-list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.3) Machines and Databases as optional apps: missing, out of the launcher and offered from the Store; installed
+    # during the session, back (sdk/optionalapps.js)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "optional-apps-scene-$th (sdk/optionalapps.js over themes/$th)" node tests/workspaces_test.mjs optional_apps_scene.mjs "$th"
+        done
+    else skip "optional-apps-scene" "node and the repository's node_modules (npm install)"; fi
     # (ws170 QA BUG-28) the menu bar's search gets every key typed in it, and lists the recent files with nothing typed
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic; do

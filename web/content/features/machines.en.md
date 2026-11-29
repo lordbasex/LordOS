@@ -2,6 +2,8 @@
 
 **Machines** runs other systems in windows of your LordOS desktop, at native speed with KVM where the hardware allows it. It shipped in **0.8.8.5** (alpha): download cards for Debian, Ubuntu, Fedora and Kali that check their makers' signatures and can install with no questions, snapshots, clones, a migration from other virtualization apps, and since 0.8.8.7 shared folders.
 
+**Optional from 0.8.9.6.3 (in development; the latest release is 0.8.9.6.2 Beta).** Machines becomes an optional app: a new system installs it from Store → LordOS apps, the lordos-machines package with its programs, while a system updated from 0.8.9.6.2 keeps it. Until it is installed, search offers it as "Install from the Store" and a machine's folder in Files asks to install it. Removing it is refused while a machine runs and never touches your machines in the Machines folder.
+
 **New in 0.8.9.5 and 0.8.9.6.** Most of what follows arrived in **0.8.9.5**; **0.8.9.6** adds encrypted machines, this computer's USB devices and camera, the Whonix (Tor) group and a tighter sandbox (below). It brings Windows 11 machines, the LordOS tools for Windows, a clipboard that only moves when you paste, fast file transfers both ways, apps mode, sound and microphone, real networks, 3D for Linux machines and a picture at the guest's full rate.
 
 [[shot:0]]

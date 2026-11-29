@@ -389,6 +389,17 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 6.7 | It ends on what the shell knows of the window, never its content (closed, title changed, a person-only surface, dialog or prompt gone; held two looks after a 2 s settling time), on Stop (`stopped`) or at its timeout | Test (`build/hands-test`: detection per hint, settling, Stop, the timeout, the agent leaving; `tests/hands_e2e.py`: a 10 s timeout) | Holds in the tests |
 | 6.7 | `Handoff(sssu)` answers every 20 s with `waiting` and lordos-mcp asks again, so no D-Bus call waits for minutes | Test (`build/hands-test`: the poll's limit, an end between two calls answered to the next one) | Holds in the test |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): optional apps, lordos-machines and lordos-databases; the paper's edition of 2026-11-29
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.3 | Machines' programs (`lord-vm`, `lord-vmdisplay`, `lord-vmunpack`, `lord-pgpv`, `machines`, the guest tools discs, the GVT-g ROM, `assets/machines`) are `lordos-machines` and `lord-sql` is `lordos-databases`; `lordos` has none of them and keeps `lordos-guest`; no file is in two packages | Test (`tests/mkdeb_optional_test.sh`: the three `.deb`s built from the tree, their file lists) | Holds in the test |
+| 5.3 | Each depends on the exact `lordos`; `lordos` Recommends and Breaks the older ones; upgrading from a `lordos` that still had them leaves every moved file with one owner, in one run and in order | Test (`mkdeb_optional_test.sh`: control fields; dpkg in a scratch root) | Holds with dpkg in a scratch root; not yet through the Store on a real system |
+| 5.3 | A system updated from 0.8.9.6.2 keeps both (the Store's update installs the Recommends a new version adds); a new system has neither | Design (`server/src/pkg/resolve.c` `enqueue_new_recommends`; the images install no Recommends and name their packages: `optional_apps_test.mjs`) | Not yet on a real upgrade |
+| 5.3 | Without its package an app is out of the launcher and the Dock, search offers it as "Install from the Store", opening it shows a notice with Install that opens its Store page, its background work starts only once it is installed | Test (`tests/optional_apps_scene.mjs` over Flow, Classic and Workspaces, 24 checks each; `optional_apps_test.mjs`, 46 checks) | Holds headless; not yet on a real session |
+| 5.3 | Removing `lordos-machines` is refused while a machine runs, deletes root's download cache and the kvm rule only while it is LordOS's, never touches `~/Machines` | Test (`mkdeb_optional_test.sh`: prerm and postrm on a fake root with stub commands) | Holds in the test |
+| 5.3, 6.9 | The packages carry no JavaScript and no code manifest; `lord-server --check-code` accepts lordos's tree with both unpacked; no security rule changed | Test (`mkdeb_optional_test.sh`); Design (`AGENTS.md`: the same root actions, helpers and paths) | Holds in the test |
+
 ## In development after 0.8.9.6.2 (for 0.8.9.6.3): the lordos-themes package; the paper's edition of 2026-11-29
 
 | § | Claim | How | State |

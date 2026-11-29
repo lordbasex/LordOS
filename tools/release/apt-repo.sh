@@ -73,6 +73,11 @@
 # lordos-web (0.8.8.8, docs/WEBAPPS.md): the LordOS Web Runtime, lord-web with WPE WebKit, from tools/iso/mkdeb-web.sh,
 # one package per architecture built with that release's lordos (it depends on that exact version), added like any .deb.
 #
+# lordos-machines and lordos-databases (0.8.9.6.3, docs/PACKAGES.md "Optional LordOS apps"): the optional apps' programs,
+# one package per architecture from tools/iso/mkdeb-machines.sh and mkdeb-databases.sh, added like any .deb with the
+# release. Each depends on the exact lordos, and a lordos that recommends them is refused while the pool has none of its
+# version and architecture: without them, every system updated from 0.8.9.6.2 would lose Machines and Databases.
+#
 # lordos-themes (0.8.9.6.3, docs/SIGNING.md "Package manifests"): Classic, Workspaces and Luna, an Architecture: all
 # package (tools/iso/mkdeb-themes.sh) that lordos recommends and that depends on that exact lordos. It is added like any
 # .deb, with a release or alone between releases as <version>+t<N> (docs/RELEASING.md, "lordos-themes"), and only
@@ -536,6 +541,24 @@ do_build() {
         lv=$(debtool dpkg-deb -f "$d" Depends | sed -n 's/^lordos (= \(.*\))$/\1/p')
         [ -n "$(find "$TREE/pool/main/l/lordos" -name "lordos_${lv#*:}_*.deb" 2>/dev/null | head -n 1)" ] \
             || die "$d depends on lordos $lv and the pool has none: add that release's lordos first"
+    done
+    # (0.8.9.6.3) the optional apps' packages: each needs its exact lordos in the pool, and a lordos that recommends them needs
+    # them of its own version and architecture (an update installs them as new Recommends; docs/RELEASING.md)
+    for p in lordos-machines lordos-databases; do
+        for d in $(find "$TREE/pool/main/l/$p" -name "${p}_*.deb" 2>/dev/null | sed "s#^$TREE/##"); do
+            lv=$(debtool dpkg-deb -f "$d" Depends | sed -n 's/^lordos (= \([^)]*\)).*/\1/p')
+            a=$(debtool dpkg-deb -f "$d" Architecture)
+            [ -n "$lv" ] || die "$d must depend on one exact lordos (tools/iso/mkdeb-${p#lordos-}.sh)"
+            [ -n "$(find "$TREE/pool/main/l/lordos" -name "lordos_${lv#*:}_$a.deb" 2>/dev/null | head -n 1)" ] \
+                || die "$d depends on lordos $lv and the pool has none for $a: add that release's lordos first"
+        done
+        for d in $(find "$TREE/pool/main/l/lordos" -name 'lordos_*.deb' 2>/dev/null | sed "s#^$TREE/##"); do
+            case ", $(debtool dpkg-deb -f "$d" Recommends), " in *", $p, "*) ;; *) continue ;; esac
+            v=$(debtool dpkg-deb -f "$d" Version)
+            a=$(debtool dpkg-deb -f "$d" Architecture)
+            [ -f "$TREE/pool/main/l/$p/${p}_${v#*:}_$a.deb" ] \
+                || die "$d recommends $p and the pool has no ${p}_${v#*:}_$a.deb: add tools/iso/mkdeb-${p#lordos-}.sh's package"
+        done
     done
     # (0.8.8.5) and on lordos-rclone of its own architecture (tools/iso/mkdeb-rclone.sh)
     for d in $(find "$TREE/pool/main/l/lordos" -name 'lordos_*.deb' 2>/dev/null | sed "s#^$TREE/##"); do

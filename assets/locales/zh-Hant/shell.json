@@ -949,5 +949,9 @@
   "luna.start": "開始",
   "picker.folderName": "資料夾名稱",
   "picker.createFolder": "建立",
-  "picker.folderExists": "此處已有同名項目。"
+  "picker.folderExists": "此處已有同名項目。",
+  "optional.notice": "未安裝{name}",
+  "optional.noticeBody": "這是 LordOS 的選用 App。請從「商店」安裝後使用。",
+  "optional.install": "安裝",
+  "optional.searchHint": "從「商店」安裝"
 }

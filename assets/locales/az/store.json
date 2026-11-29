@@ -374,5 +374,14 @@
   "updates.qemuTitle": "Dayandırılmış maşınlar bu yeniləmədən sonra davam etməyə bilər ({count})",
   "updates.qemuText": "Bu yeniləmə QEMU-nu dəyişir və bir QEMU versiyasının saxladığı seans digərində yüklənməyə bilər. Əvvəlcə o maşınları söndürün və ya başlayanda Yenə də davam et və ya Saxlanmış vəziyyəti at seçin.",
   "native.aiImage.name": "LordOS süni intellekt şəkil alətləri",
-  "native.aiImage.summary": "Şəkilləri detallarla dörd dəfə böyüdün (Real-ESRGAN), birbaşa kompüterinizdə."
+  "native.aiImage.summary": "Şəkilləri detallarla dörd dəfə böyüdün (Real-ESRGAN), birbaşa kompüterinizdə.",
+  "native.machines.name": "Virtual maşınlar",
+  "native.machines.summary": "Pəncərələrdə digər əməliyyat sistemləri, hər maşın öz qum qutusunda.",
+  "native.databases.name": "Verilənlər bazaları",
+  "native.databases.summary": "MySQL və MariaDB müştərisi: sevimlilər, struktur, məzmun, sorğular və konsol, hər bağlantı öz qum qutusunda.",
+  "native.cat.system": "Sistem",
+  "native.cat.development": "Proqramlaşdırma",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Səs",
+  "native.machinesRunning": "Virtual maşın işləyir. Silməzdən əvvəl onu Virtual maşınlar tətbiqində söndürün: silmək heç vaxt işləyən maşını dayandırmır."
 }

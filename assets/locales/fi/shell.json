@@ -956,5 +956,9 @@
   "luna.start": "Aloita",
   "picker.folderName": "Kansion nimi",
   "picker.createFolder": "Luo",
-  "picker.folderExists": "Täällä on jo jotain tällä nimellä."
+  "picker.folderExists": "Täällä on jo jotain tällä nimellä.",
+  "optional.notice": "{name} ei ole asennettu",
+  "optional.noticeBody": "Tämä on LordOSin valinnainen sovellus. Asenna se sovelluksesta Kauppa, jotta voit käyttää sitä.",
+  "optional.install": "Asenna",
+  "optional.searchHint": "Asenna sovelluksesta Kauppa"
 }

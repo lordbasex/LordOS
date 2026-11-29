@@ -128,7 +128,7 @@ function PlanView({ plan }) {
 // removed with it, when installed. When the app is installed and some extras are not (a catalog entry that gained
 // "with" packages after it was installed: Steam's 32-bit Vulkan drivers), Update installs the missing ones.
 // A few Debian packages bring others with them (syspkg.js companionsOf: OBS Studio's plugins and Qt's Wayland plugin).
-// look (Apps LordOS's own items, lordospages.js): { icon, title, summary, open } in place of the package's icon, name
+// look (Apps LordOS's own items, lordospages.js): { icon, title, summary, open, removeBlocked } in place of the package's icon, name
 // and summary, and open() for Open once it is installed (a component with no desktop entry of its own).
 function Details({ name, look = null, onBack, onRemoved, extras: given = [], withRemove = [] }) {
   const th = useTheme();
@@ -159,6 +159,8 @@ function Details({ name, look = null, onBack, onRemoved, extras: given = [], wit
   };
   const desc = (info.appDescription || info.description || '').trim();
   const busy = !!job;
+  // look.removeBlocked(): why Remove is refused now ('' when it isn't: lordospages.js, Machines while a machine runs)
+  const blocked = look && typeof look.removeBlocked === 'function' ? look.removeBlocked() : '';
   const primary = !info.installed
     ? h(Button, { primary: true, label: t('store.install'), disabled: !isAdmin, busy, pending: true, onClick: () => isAdmin && !job && doInstall() })
     : desk ? h(Button, { primary: true, label: t('store.open'), onClick: () => launchApp(desk.id) })
@@ -175,9 +177,10 @@ function Details({ name, look = null, onBack, onRemoved, extras: given = [], wit
         h(View, { style: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: spacing.s } },
           primary,
           (info.upgradable || missing.length > 0) && h(Button, { label: t('store.upgrade'), disabled: !isAdmin, busy, pending: true, onClick: () => isAdmin && !job && doInstall() }),
-          info.installed && !info.essential && h(Button, { label: t('store.remove'), disabled: !isAdmin, busy, pending: true, onClick: () => isAdmin && !job && doRemove() }),
+          info.installed && !info.essential && h(Button, { label: t('store.remove'), disabled: !isAdmin || !!blocked, busy, pending: true, onClick: () => isAdmin && !job && !blocked && doRemove() }),
           info.installed ? h(Text, { style: { fontSize: typeScale.caption, fontWeight: 500, color: '#30d158', marginLeft: spacing.xs } }, t('store.installedBadge')) : null))),
     !isAdmin && h(Text, { style: { fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' } }, t('store.debian.needAdmin')),
+    info.installed && blocked ? h(Text, { style: { fontSize: typeScale.caption, color: '#ff9f0a', textAlign: 'start' } }, blocked) : null,
     h(Facts, { items: [
       [t('store.info.version'), info.version],
       [t('store.info.size'), formatBytes(info.installedSize)],

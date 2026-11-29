@@ -1259,6 +1259,7 @@
   "machines": {
     "category": "system",
     "isolated": false,
+    "optional": "0.8.9.6.3",
     "icon": "apps/machines/index.jsx",
     "screenshot": "docs/screenshots/machines.png",
     "name": {
@@ -1310,6 +1311,7 @@
   "databases": {
     "category": "productivity",
     "isolated": false,
+    "optional": "0.8.9.6.3",
     "icon": "apps/databases/index.jsx",
     "screenshot": "docs/screenshots/databases.png",
     "name": {

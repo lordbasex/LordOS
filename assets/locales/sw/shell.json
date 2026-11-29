@@ -956,5 +956,9 @@
   "luna.start": "Anza",
   "picker.folderName": "Jina la folda",
   "picker.createFolder": "Unda",
-  "picker.folderExists": "Tayari kuna kitu chenye jina hili hapa."
+  "picker.folderExists": "Tayari kuna kitu chenye jina hili hapa.",
+  "optional.notice": "{name} haijasakinishwa",
+  "optional.noticeBody": "Hii ni programu ya hiari ya LordOS. Isakinishe kutoka Duka ili kuitumia.",
+  "optional.install": "Sakinisha",
+  "optional.searchHint": "Sakinisha kutoka Duka"
 }

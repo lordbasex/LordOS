@@ -390,5 +390,14 @@
   "updates.qemuTitle": "Wstrzymane maszyny mogą nie wznowić się po tej aktualizacji ({count})",
   "updates.qemuText": "Ta aktualizacja zmienia QEMU, a sesja zapisana przez jedną wersję QEMU może nie wczytać się w innej. Najpierw wyłącz te maszyny albo przy starcie wybierz Wznów mimo to lub Odrzuć zapisany stan.",
   "native.aiImage.name": "Narzędzia obrazów AI LordOS",
-  "native.aiImage.summary": "Powiększaj obrazy czterokrotnie ze szczegółami (Real-ESRGAN), bezpośrednio na swoim komputerze."
+  "native.aiImage.summary": "Powiększaj obrazy czterokrotnie ze szczegółami (Real-ESRGAN), bezpośrednio na swoim komputerze.",
+  "native.machines.name": "Maszyny",
+  "native.machines.summary": "Inne systemy operacyjne w oknach, każda maszyna we własnej piaskownicy.",
+  "native.databases.name": "Bazy danych",
+  "native.databases.summary": "Klient MySQL i MariaDB: ulubione, struktura, zawartość, zapytania i konsola, każde połączenie we własnej piaskownicy.",
+  "native.cat.system": "System",
+  "native.cat.development": "Programowanie",
+  "native.cat.media": "Multimedia",
+  "native.cat.voice": "Głos",
+  "native.machinesRunning": "Działa maszyna wirtualna. Wyłącz ją w aplikacji Maszyny przed usunięciem: usunięcie nigdy nie zatrzymuje działającej maszyny."
 }

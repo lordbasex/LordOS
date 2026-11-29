@@ -25,6 +25,7 @@ import { cleanIndex } from './desktopmodel.js';
 import { dockIdOfWindow, launchDockItem } from './dock.js';
 import { parseDockId } from './dockmodel.js';
 import { isAppOff } from './appsoff.js';
+import { appInstalled } from './optionalapps.js';
 import { useLauncherApps, shortAppName } from './apps.js';
 import { admin } from './admin.js';
 import { syncStep, syncDone, SYNC_START, agentInput } from './adminsyncmodel.js';
@@ -215,8 +216,9 @@ function restore(list, active = 0) {
       // Dock click, and its window takes its saved place, activity and state when it arrives (setLinuxPlacement above)
       const outside = p.kind === 'desktop' || p.kind === 'web' || p.kind === 'flatpak';
       const a = outside ? null : getApp(p.key);
-      if (a && !a.package && isAppOff(p.key)) {
-        // deactivated in Store → Installed (appsoffactions.js): it stays closed, without a notice
+      if (a && !a.package && (isAppOff(p.key) || !appInstalled(p.key))) {
+        // deactivated in Store → Installed (appsoffactions.js), or an optional app whose package was removed
+        // (optionalapps.js): it stays closed, without a notice
       } else if (a && !a.isolated && !a.package) {
         if (!a.builtin && !a.hidden && !a.live) {
           const first = !windows.get().some((w) => w.app === p.key);

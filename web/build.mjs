@@ -861,6 +861,7 @@ ${featureList[i] ? `<a class="more" href="${pageUrl(l, 'features/' + featureList
 <div class="app-head">${a.iconImg ? `<img src="${a.iconImg.url}" width="56" height="56" alt="" loading="lazy">` : `<span class="app-letter" aria-hidden="true">${esc(name.slice(0, 1))}</span>`}<div><h3>${esc(name)}</h3>${tag ? `<p class="app-tag">${esc(tag)}</p>` : ''}</div></div>
 ${a.vendor ? `<p class="app-by">${esc(t.apps.by.replace('{v}', a.vendor))}${a.homepage ? ` · <a href="${esc(a.homepage)}" rel="noopener">${esc(t.apps.website)}</a>` : ''}</p>` : ''}
 ${a.upcoming ? `<span class="iso soon">${esc(t.apps.upcoming.replace('{v}', a.upcoming))}</span>` : ''}
+${a.optional ? `<span class="iso soon">${esc(t.apps.optional.replace('{v}', a.optional))}</span>` : ''}
 ${a.isolated ? `<span class="iso" title="${esc(t.apps.isolatedTitle)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>${esc(t.apps.isolated)}</span>` : ''}
 ${feats.length ? `<ul>\n${feats.slice(0, cardCut(feats.length)).map((f) => `<li>${esc(f)}</li>`).join('\n')}\n</ul>` : ''}
 ${feats.length > cardCut(feats.length) ? `<details class="app-more"><summary>${esc(t.apps.more.replace('{n}', feats.length - CARD_FEATURES))}</summary>
