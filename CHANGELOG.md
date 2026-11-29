@@ -888,7 +888,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   number in them: `hands: claude grant begun 1` and `… ok grant 1` reach the log as docs/HANDS.md says. Tested by
   `tests/hands_e2e.py` 11b (set_value and a click in the lent Backups window work, its `{final}` button is refused as
   final-action).
-- **Settings → Appearance → a style's settings → Windows: the two button rows have their own names**
+- **Settings → Appearance → a style's settings → the window options tab: the two button rows have their own names**
   (0.8.9.6.3~ws186 QA). The row that puts the window buttons on the left or the right and the row that picks their
   size were both called "Window buttons" ("Botones de ventana"). They are now "Button side" and "Button size" ("Lado de
   los botones", "Tamaño de los botones"; "Lado dos botões", "Tamanho dos botões"), in every UI language.
