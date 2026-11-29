@@ -91,13 +91,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     only the zip (a release asset of the community repository, its size and SHA-256, at most 32 MB); an optional
     `revoked` list. No other field is accepted anywhere, and URLs only point at the two repositories.
   - **`tools/themes-catalog.mjs`** builds it from local clones of the two repositories (git and the files only; nothing
-    fetched or run), reads each style's texts from its `listing.json` (drafts for the six styles in
-    `tools/themes-catalog/listings/` until the repositories carry them), hashes the kit-made zips of a dist folder after
+    fetched or run), reads each style's texts from the `listing.json` in its folder of the theme repository (a draft
+    under review with `--listings <dir>`), hashes the kit-made zips of a dist folder after
     checking their `MANIFEST.json`, validates against the schema plus the checks a schema can't express, and is
     deterministic (dates from the commits, the sequence kept when nothing changed). `--release` refuses uncommitted
-    files, missing zips and missing languages. It never signs: `tools/release/sign-themes-catalog.sh`, run only on the
-    maintainer's machine, checks, signs and verifies. Test: `server/tests/themes_catalog_test.mjs` (41 cases: the
-    validator, 30 refused catalogs, zips, determinism, the sequence rules).
+    files, missing zips, missing languages and a clone whose commit is on no remote-tracking branch (its URLs wouldn't
+    resolve); `--pin-official`/`--pin-community <commit>` pin the URLs to an older published commit when HEAD only adds
+    texts not pushed yet (an ancestor of HEAD, every screenshot the same blob at both). It never signs:
+    `tools/release/sign-themes-catalog.sh`, run only on the maintainer's machine, checks, signs and verifies. Test:
+    `server/tests/themes_catalog_test.mjs` (44 cases: the validator, 30 refused catalogs, zips, determinism, the
+    sequence rules, the published-commit check and the pins).
+  - **The first real catalog** (sequence 1, signed with the release key; `web/content/themes/catalog.json` and `.sig`):
+    Flow, Classic, Workspaces and Luna from LordOS-themes-official at `7e899f8` (each with its own wallpaper and real
+    dark and light screenshots), Celeste and Meridian from LordOS-themes-community at `df80879`, with the zips of its
+    GitHub releases `celeste-1.0.0` and `meridian-1.1.1`. Every text (name of each category, each style's description
+    and points) is in all 35 interface languages, in a `listing.json` per style folder of the two repositories. The zip
+    URL follows the published tags, `releases/download/<id>-<version>/<id>-<version>.zip` (no `v`; the schema, the
+    tool and the design say so now). All 20 URLs answer 200 and every size and SHA-256 matches the downloaded bytes.
+    The site's copies of the captures (`web/content/themes/shots/<id>-{dark,light}.webp`) are those screenshots, so
+    every style shows real dark and light halves and no "Drawn preview".
   - **The website** (in development; not published yet): the home's "One system · many faces" band is now the approved
     carousel (option A): one style at a time in a monitor with its dark and light halves, the neighbours smaller at the
     sides, previous/next, dots as tabs (arrows, Home, End), autoplay every 5 s that pauses on hover and focus, a pause

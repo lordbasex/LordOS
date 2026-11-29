@@ -5,18 +5,22 @@
 //
 //   node tools/themes-catalog.mjs build [--official <clone>] [--community <clone>] [--extra <theme folder>]…
 //        [--listings <dir>] [--categories <file>] [--dist <zips folder>] [--previous <catalog.json>]
-//        [--out <file>] [--site-shots <dir>] [--release]
+//        [--out <file>] [--site-shots <dir>] [--pin-official <commit>] [--pin-community <commit>] [--release]
 //   node tools/themes-catalog.mjs check <catalog.json> [--release]
 //
 // build reads the two theme repositories' local clones (only git and the files; nothing is fetched or run from them):
 //   official   LordOS-themes-official: themes.json (id, folder, version, minLordOS, official) and <folder>/theme.json
 //   community  LordOS-themes-community: every top folder whose theme.json says "community": true
 //   --extra    a theme folder not in a clone yet (a fixture or a review); its URLs point where it will live
-// and per theme a listing: <folder>/listing.json in the repository, else <listings>/<id>.json (default
-// tools/themes-catalog/listings, the drafts until the repositories carry them): categories, description and points in
+// and per theme a listing: <folder>/listing.json in the repository, else <listings>/<id>.json (--listings, for a draft
+// under review; every published style carries its own since 2026-11-29): categories, description and points in
 // en/es/pt (more languages allowed), and the wallpaper and sketch when theme.json doesn't give them.
 // Screenshots are <folder>/screenshots/dark.png and light.png (or .jpg); a theme with neither falls back to
-// windows.png as its dark shot (what the repositories have today, all dark). URLs are pinned to the clone's HEAD commit.
+// windows.png as its dark shot (what the repositories have today, all dark). URLs are pinned to the clone's HEAD commit,
+// or with --pin-<official|community> to an older commit of it that is already published (HEAD's texts are newer but
+// not pushed yet): the pin must be an ancestor of HEAD and every pinned picture the same blob at both, so the hash in
+// the catalog is the bytes GitHub serves. --release also refuses a pin that no remote-tracking branch contains (its
+// URLs would not resolve).
 // Community zips are lordos-theme-kit's `package` output, <dist>/<id>-<version>.zip: their size and SHA-256 go in
 // the catalog, after checking that the archive's MANIFEST.json names the same id and version.
 //
@@ -108,7 +112,7 @@ export function checkCatalog(cat, { release = false, bytes = null } = {}) {
     for (const m of ['dark', 'light']) if (t.shots[m] && !t.shots[m].url.startsWith(`https://raw.githubusercontent.com/${repo}/`)) bad.push(`${at}: ${m} shot must be in ${repo}`);
     if (t.official && t.zip) bad.push(`${at}: an official theme comes with LordOS and has no zip`);
     if (!t.official && !t.zip) bad.push(`${at}: a community theme needs its zip`);
-    if (t.zip && !t.zip.url.endsWith(`/${t.id}-v${t.version}/${t.id}-${t.version}.zip`)) bad.push(`${at}: zip URL must be …/${t.id}-v${t.version}/${t.id}-${t.version}.zip`);
+    if (t.zip && !t.zip.url.endsWith(`/${t.id}-${t.version}/${t.id}-${t.version}.zip`)) bad.push(`${at}: zip URL must be …/${t.id}-${t.version}/${t.id}-${t.version}.zip`);
     const n = t.points.en.length;
     for (const [l, p] of Object.entries(t.points)) if (p.length !== n) bad.push(`${at}: points.${l} has ${p.length} lines, en has ${n}`);
     if (release) {
@@ -168,8 +172,27 @@ export function zipManifest(buf) {
 
 // ---------- the clones ----------
 const git = (dir, args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-function repoInfo(dir) {
-  try { return { dir, commit: git(dir, ['rev-parse', 'HEAD']), time: Number(git(dir, ['log', '-1', '--format=%ct'])) }; } catch { return { dir, commit: null, time: 0 }; }
+function repoInfo(dir, pinAt = null, release = false) {
+  let info;
+  try { info = { dir, commit: git(dir, ['rev-parse', 'HEAD']), time: Number(git(dir, ['log', '-1', '--format=%ct'])) }; } catch { return { dir, commit: null, time: 0 }; }
+  info.pin = info.commit;
+  if (pinAt) {
+    let full;
+    try { full = git(dir, ['rev-parse', '--verify', `${pinAt}^{commit}`]); } catch { throw new Error(`${dir}: no commit ${pinAt} to pin to`); }
+    try { git(dir, ['merge-base', '--is-ancestor', full, 'HEAD']); } catch { throw new Error(`${dir}: ${pinAt} is not an ancestor of HEAD`); }
+    info.pin = full;
+  }
+  if (release) {
+    let remote = '';
+    try { remote = git(dir, ['branch', '-r', '--contains', info.pin]); } catch { /* none */ }
+    if (!remote) throw new Error(`${dir}: ${info.pin.slice(0, 12)} is on no remote-tracking branch: push it (or --pin-… a published commit) so its URLs resolve`);
+  }
+  return info;
+}
+// the blob of rel at the pin is the one at HEAD (a pinned URL then serves the bytes hashed from the working tree)
+function samePinned(info, rel) {
+  if (info.pin === info.commit) return true;
+  try { return git(info.dir, ['rev-parse', `${info.pin}:${rel}`]) === git(info.dir, ['rev-parse', `HEAD:${rel}`]); } catch { return false; }
 }
 function committed(info, rel) {
   if (!info.commit) return false;
@@ -186,7 +209,7 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
   const lf = exists(own) ? own : path.join(listingsDir, `${id}.json`);
   if (!exists(lf)) throw new Error(`${id}: no listing (${src.rel}/listing.json or ${path.relative(ROOT, lf)})`);
   const L = readJson(lf);
-  const pin = src.info.commit || '0'.repeat(40);
+  const pin = src.info.pin || '0'.repeat(40);
   const need = (rel) => {
     if (!committed(src.info, rel)) {
       if (release) throw new Error(`${id}: ${rel} is not committed at HEAD of ${src.repo}`);
@@ -201,7 +224,10 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
     const buf = fs.readFileSync(path.join(src.dir, f));
     const pub = `screenshots/${mode}${path.extname(f)}`;
     if (f !== pub) warn(`${id}: using ${f} as its ${mode} shot until ${pub} exists`);
-    else need(`${src.rel}/${f}`);
+    else {
+      need(`${src.rel}/${f}`);
+      if (src.info.commit && !samePinned(src.info, `${src.rel}/${f}`)) throw new Error(`${id}: ${src.rel}/${f} at the pinned ${src.info.pin.slice(0, 12)} is not the file at HEAD of ${src.repo}`);
+    }
     shots[mode] = { url: `https://raw.githubusercontent.com/${src.repo}/${pin}/${src.rel}/${pub}`, size: buf.length, sha256: sha(buf), file: path.join(src.dir, f) };
   }
   if (!shots.dark && !shots.light) warn(`${id}: no screenshot yet (${src.rel}/screenshots/dark.png and light.png)`);
@@ -224,11 +250,11 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
       const buf = fs.readFileSync(file);
       const { folder, manifest } = zipManifest(buf);
       if (folder !== id || manifest.id !== id || manifest.version !== version) throw new Error(`${id}: ${path.basename(file)} holds ${manifest.id}@${manifest.version} in ${folder}/`);
-      e.zip = { url: `https://github.com/${COMMUNITY_REPO}/releases/download/${id}-v${version}/${id}-${version}.zip`, size: buf.length, sha256: sha(buf) };
+      e.zip = { url: `https://github.com/${COMMUNITY_REPO}/releases/download/${id}-${version}/${id}-${version}.zip`, size: buf.length, sha256: sha(buf) };
     } else if (release) throw new Error(`${id}: no ${id}-${version}.zip in ${dist || '(no --dist)'}`);
     else {
       warn(`${id}: no ${id}-${version}.zip in ${dist || '(no --dist)'}: a placeholder zip entry (size 22, hash of nothing) stands in`);
-      e.zip = { url: `https://github.com/${COMMUNITY_REPO}/releases/download/${id}-v${version}/${id}-${version}.zip`, size: 22, sha256: sha(Buffer.alloc(0)) };
+      e.zip = { url: `https://github.com/${COMMUNITY_REPO}/releases/download/${id}-${version}/${id}-${version}.zip`, size: 22, sha256: sha(Buffer.alloc(0)) };
     }
   }
   return { entry: e, shots };
@@ -236,14 +262,15 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
 
 // The catalog from the clones. Returns { catalog, bytes, shots: { id: { dark: file, light: file } }, warnings }.
 export function buildCatalog({ official, community, extra = [], listingsDir = path.join(ROOT, 'tools/themes-catalog/listings'),
-  categoriesFile = path.join(ROOT, 'tools/themes-catalog/categories.json'), dist = null, previous = null, release = false, now = null } = {}) {
+  categoriesFile = path.join(ROOT, 'tools/themes-catalog/categories.json'), dist = null, previous = null, release = false, now = null,
+  pinOfficial = null, pinCommunity = null } = {}) {
   const warnings = [];
   const warn = (m) => warnings.push(m);
   if (release && extra.length) throw new Error('--extra is for fixtures and reviews, never a published catalog');
   const srcs = [];
   const times = [];
   if (official) {
-    const info = repoInfo(official);
+    const info = repoInfo(official, pinOfficial, release);
     times.push(info.time);
     const idx = readJson(path.join(official, 'themes.json'));
     for (const t of idx.themes) {
@@ -253,7 +280,7 @@ export function buildCatalog({ official, community, extra = [], listingsDir = pa
   }
   const comm = [];
   if (community) {
-    const info = repoInfo(community);
+    const info = repoInfo(community, pinCommunity, release);
     times.push(info.time);
     for (const d of fs.readdirSync(community, { withFileTypes: true }).filter((x) => x.isDirectory() && !x.name.startsWith('.')).map((x) => x.name).sort()) {
       const tj = path.join(community, d, 'theme.json');
@@ -321,6 +348,7 @@ function main(argv) {
   const prevFile = o.previous || (exists(out) ? out : null);
   const previous = prevFile ? readJson(prevFile) : null;
   const r = buildCatalog({ official, community, extra: o.extra, dist: o.dist ? path.resolve(o.dist) : null, previous, release: !!o.release,
+    pinOfficial: o['pin-official'] || null, pinCommunity: o['pin-community'] || null,
     ...(o.listings ? { listingsDir: path.resolve(o.listings) } : {}), ...(o.categories ? { categoriesFile: path.resolve(o.categories) } : {}) });
   for (const w of r.warnings) console.warn(`themes-catalog: warning: ${w}`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
