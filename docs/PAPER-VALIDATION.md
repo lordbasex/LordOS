@@ -395,6 +395,18 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | A saved hidden network is rejoined by itself, is marked hidden and can be forgotten | Design (`scan_ssid=1` on every network loaded, `wifi.c`; the `.json`'s `hidden`) | Not yet on hardware |
 | 2.4 | WPA3-Personal requires management frame protection; WPA2 and WPA3 chosen by name are pinned at boot too | Design (`ieee80211w 2`, the `.key`'s `sec=`) | Untested: no WPA3 access point in the test bench |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): image enhancement with Real-ESRGAN; the paper's edition of 2026-11-28
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 6.7 | `lord-upscale` is the only binary that links ncnn, the release LordOS pins by SHA-256, statically | Design (`server/mk/upscale.mk`, `tools/upscale/fetch-ncnn.sh` refuses another zip; AGENTS.md) | By design |
+| 6.7 | It gets the pixels in a sealed memory file and the models folder as a read-only descriptor, never a path; no network, sockets, exec or writable file; on the GPU only the render nodes | Test (`tests/upscale_test.sh`: an unsealed memfd refused; on the processor and on the GPU after a real job: no `~/.ssh`, home, `/etc/shadow`, `/tmp`, AF_INET, sockets, fork, exec, `card0`, `nvidiactl`, input device, `/proc/1`, writing the models; the render node opens only on the GPU) | Holds in the test |
+| 6.7 | The request is parsed strictly on both sides; input at most Full HD's area and 4096 a side, the result 4× brought to at most 3840 × 2160's area | Test (`build/upscale-proto-test`: 64 checks, every size of a sweep within the caps, 300,000 fuzzed requests none out of range; `tests/upscale_test.sh`: 11 refusals through the real helper) | Holds in the tests |
+| 6.7 | lord-server takes the answer only at exactly the size it asked for | Test (`build/upscale-proto-test`: `ups_check_reply` refuses a wrong size, a backend off the list, fractional or text numbers) | Holds in the test |
+| 6.7 | The models are converted without PyTorch (no code from the `.pth` runs) and match a NumPy forward pass of the original weights | Test (`server/tests/upscale_model_check.py`: mean 0.02 of an 8-bit level, max 1, for both models; a random model in `tests/upscale_test.sh`: 0) | Holds in the test (the real models on the maintainer's machine; the test's random one in `make test`) |
+| 6.7 | A 1920 × 1080 picture becomes 4K in 32 s on an RX 580 with the general model (10.6 s anime), 9 min 10 s on 16 processor threads | Measured (`build/upscale-run`, i9-10900 and RX 580, 2026-11-28; docs/AI.md "Image") | Measured once |
+| 6.7 | The result is saved next to the original as a new PNG, never over it | Test (`server/tests/upscale_model_test.mjs`: `enhancedName`); Design (lord-media's output: `O_EXCL`, `RENAME_NOREPLACE`) | Holds in the test; **Untested** on an installed system (the model packages are not published yet) |
+
 ## 0.8.9.6.2 (released 2026-11-28; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.2 Beta as the latest release (an update of 0.8.9.6.1, package only) and turns "in

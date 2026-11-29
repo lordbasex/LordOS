@@ -124,6 +124,58 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
 
 
+- **✨ Lumo ▸ Enhance image (×4): Real-ESRGAN inside LordOS, in a sandboxed helper of its own** (approved by the
+  maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md "lord-upscale"; docs/AI.md "Image"). Until now
+  Settings → AI → Image only described Real-ESRGAN as "coming soon": the 4K wallpapers had been made with it off LordOS.
+  Now Files' right-click menu on a picture has **✨ Lumo ▸ Enhance image (×4)** (Real-ESRGAN x4plus, photos and general
+  pictures) and **Enhance image (×4, anime)** (x4plus-anime, drawings), each shown only when its model is installed;
+  with none installed it offers **Get AI image tools…**, which opens Settings → AI → Image. The result is saved next to
+  the original as `<name> (×4).png` (then `(×4) 2`, …), never over it, with the progress and Cancel in a notification
+  whose action opens the new file. The same menu has non-AI **Quick actions ▸ Set as desktop wallpaper · Rotate left ·
+  Rotate right** on pictures. Settings → AI → Image's two cards are real: Install and Remove through the package engine
+  (an administrator, as the other model packages), and *Try it: Enhance a picture…*.
+  - **`lord-upscale`** (`server/src/doc/h_upscale.c` on lord-doc's helper loop) is the only binary that links **ncnn**
+    (BSD-3-Clause), statically, at the release `tools/upscale/fetch-ncnn.sh` pins and checks by SHA-256 (20261020; Debian
+    13 has no ncnn): Vulkan compute through ncnn's own loader (`libvulkan.so.1` dlopen'd: the processor works without
+    it), ncnn's own OpenMP runtime, the CPU kernels of every x86-64 generation picked when it runs. lord-server never
+    links it, and the prebuilt realesrgan-ncnn-vulkan program is never used.
+  - **What it gets:** the pixels lord-media decoded, in a sealed memfd lord-server wrote, and the models folder
+    (`/usr/share/lordos/ai/esrgan`) as a read-only directory fd; never a path. One process per job (at most two),
+    Cancel kills it. Its sandbox (`sandbox_apply_helper`, scope `lordos-upscale`): no network, no sockets, no exec,
+    threads only, Landlock read-only `/usr` and the models, nothing writable, 3 GB, nice 10. On the GPU it adds only the
+    render nodes (`renderD128`–`191`, DRM's major checked, never `card*`), DRM ioctls, `/dev/dri`'s names and the parts of
+    `/sys` and `/etc/vulkan` Mesa reads, exactly as lord-tts and lord-llm: a Vulkan driver opens the render node by
+    path itself, so it can't take an fd the way lord-media's VA-API does. llvmpipe is never chosen; a card that fails
+    sends the job to the processor once.
+  - **Limits** (`server/src/upscale/upsproto.c`, shared by both sides and parsed strictly: known fields only, whole
+    numbers, a sealed memfd large enough): the input at most 4096 a side and Full HD's area; the network always
+    enlarges 4×, and the result is brought down with an exact area filter to at most 3840 × 2160's area for both models
+    (960 × 540 and 1920 × 1080 → 3840 × 2160; 640 × 480 → 2560 × 1920). Not 8K for the anime model: the result passes
+    through lord-server and lord-media as 133 MB at 8K against 33 MB at 4K, and 4K is the largest screen it is for.
+    lord-server takes the answer only at exactly the size it asked for. ncnn reads the processor's facts from `/proc`
+    before the lockdown, or it would see one core.
+  - **The models are LordOS packages**, `lordos-ai-esrgan-x4` (33.5 MB) and `lordos-ai-esrgan-x4-anime` (9.0 MB),
+    `Architecture: all`, built by `tools/upscale/build-model-debs.sh` from upstream's own release files (SHA-256 pinned)
+    with `tools/upscale/esrgan2ncnn.py`: the same RRDBNet graph upstream's PyTorch → ONNX → ncnn path makes, written
+    without PyTorch and reading the `.pth` (a pickle) with an unpickler that runs no code from it; each model is checked
+    against a NumPy forward pass of the original weights (mean 0.02 of an 8-bit level). Not published yet:
+    docs/RELEASING.md "AI image models" says how. `lord-upscale` ships in `lordos` (it adds `libstdc++6` and
+    `libvulkan1`, which lord-tts already needs; ncnn's and glslang's licenses in `/usr/share/doc/lordos/ncnn/`).
+  - **Measured** on the development PC (i9-10900, RX 580 through RADV): a 1920 × 1080 picture to 3840 × 2160 in
+    32 s with the general model and 10.6 s with the anime one on the card, 9 min 10 s and 2 min 26 s on 16
+    processor threads.
+
+
+### Changed
+- **Signature, Lumo and Cosmos wallpapers in Full HD and 4K.** The eleven pictures were 1672 × 941, stretched on a
+  1080p screen and soft on 4K. Each was enlarged ×4 with LordOS's own `lord-upscale` (Real-ESRGAN x4plus on the RX 580,
+  in four overlapping pieces so nothing is scaled down inside the helper) and brought to exactly 3840 × 2160 with
+  Lanczos (`tools/upscale/upscale-wallpapers.py`). The package now carries a 1920 × 1080 base of each (quality 90,
+  4:4:4); the 4K file is each one's catalog twin of the same id, downloaded from Settings → Wallpaper when wanted or
+  picked by the Quality setting (Auto, HD, 4K) like Cyberpunk City HD's, so the package doesn't grow by 30 MB
+  (`tools/gen-wallpapers.mjs` `ENCODE.twin`, `CATALOG_OUT`; `assets/wallpapers/README.md`). Lumo Celestial stays the
+  desktop of new users.
+
 ### Fixed
 
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
@@ -161,6 +213,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `build/upscale-proto-test` (in `make test`): the upscaling request's parser and limits, 64 checks and 300,000 fuzzed
+  requests under ASan and UBSan, every size of a sweep within the caps, lord-server's check of the answer, the area
+  filter. `tests/upscale_test.sh` (in `make test` when ncnn's source is there): a small random RRDBNet converted by
+  `esrgan2ncnn.py` and run through the real `lord-upscale` on the processor against NumPy, 11 refusals, the
+  confinement on the processor and on the GPU after a real job (41 checks); with the models installed, a picture
+  through each. `server/tests/upscale_model_check.py` checks a real converted model against the original weights.
 - `tests/webcalls_check.py --webrtc` checks a call window's videos: four muted `<video>` elements given their
   `srcObject` before layout must show frames (`requestVideoFrameCallback`): the camera with its microphone, the camera
   alone, the camera an `RTCPeerConnection` sends and a loopback call's received audio-and-video stream. `--bare-engine`

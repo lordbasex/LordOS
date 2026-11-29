@@ -305,6 +305,32 @@ node tools/voice/mkdeb-voice.mjs <dir> <out> <YYYY.MM.DD>
 tools/release/apt-repo.sh build staging <out>/*.deb      # then live, as for any package
 ```
 
+## AI image models (Real-ESRGAN)
+
+(In development, approved 2026-11-28; [AI.md](AI.md), "Image".) `lord-upscale` itself ships inside `lordos`; its two
+models are their own `Architecture: all` packages, published once and again only when upstream's weights or the
+converter change, not with every release:
+
+| Package | Installs | Size installed |
+|---|---|---|
+| `lordos-ai-esrgan-x4` | `/usr/share/lordos/ai/esrgan/realesrgan-x4plus.{param,bin}` (photos, general pictures) | 33.5 MB |
+| `lordos-ai-esrgan-x4-anime` | `/usr/share/lordos/ai/esrgan/realesrgan-x4plus-anime.{param,bin}` (drawings, anime) | 9.0 MB |
+
+```sh
+sh tools/upscale/fetch-ncnn.sh && make -C server build/lord-upscale build/upscale-run   # the check needs the helper
+sh tools/upscale/build-model-debs.sh <work> <out> <YYYY.MM.DD>   # upstream's .pth (SHA-256 pinned), converted, checked
+tools/release/apt-repo.sh build staging <out>/lordos-ai-esrgan-x4_<YYYY.MM.DD>_all.deb <out>/lordos-ai-esrgan-x4-anime_<YYYY.MM.DD>_all.deb
+tools/release/apt-repo.sh publish staging && tools/release/apt-repo.sh verify staging
+# on the VM: Settings → AI → Image → Install for each (an administrator), Files → right-click a picture → ✨ Lumo →
+# Enhance image (×4); then the same three commands with live
+```
+
+`build-model-debs.sh` refuses a download whose SHA-256 isn't the pinned one and a converted model that doesn't match a
+NumPy forward pass of the original weights (`server/tests/upscale_model_check.py`), and builds reproducibly (the
+version's date is `SOURCE_DATE_EPOCH`). It needs `curl`, `python3-numpy` and `dpkg-deb`; no PyTorch. The packages are
+signed only by the repository's index, like every LordOS package, on the maintainer's LordOS. Until they are in the
+live repository, Settings → AI → Image's Install says the package isn't available.
+
 ## WPE WebKit (LordOS's backport)
 
 (In development; [WPEWEBKIT.md](WPEWEBKIT.md).) LordOS's own build of Debian's `wpewebkit` for trixie, with
