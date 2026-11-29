@@ -39,6 +39,10 @@ build/obj/lu/%.o: src/%.c $(UPS_HDR) build/ncnn-sdk/lib/libncnn.a
 build/obj/lu/upscale/upsgpu.o: src/upscale/upsgpu.cpp build/ncnn-sdk/lib/libncnn.a
 	@mkdir -p $(dir $@)
 	$(CXX) -O2 -g $(WARN) -std=c++11 -fno-exceptions -fno-rtti -isystem build/ncnn-sdk/include/ncnn -c -o $@ $<
+# glslang's archives come out of the same ncnn install as libncnn.a: they wait for it (a parallel make otherwise
+# looked for a rule to make them and stopped)
+build/ncnn-sdk/lib/libglslang.a build/ncnn-sdk/lib/libglslang-default-resource-limits.a: build/ncnn-sdk/lib/libncnn.a
+	@test -f $@ || { echo "$@: not installed by the ncnn build"; exit 1; }; touch $@
 build/lord-upscale: $(LU_OBJ) $(NCNN_LIBS)
 	$(CXX) $(CFLAGS) -o $@ $(LU_OBJ) $(NCNN_LIBS) -lpthread -ldl -lm
 	chmod g-w $@
