@@ -8,9 +8,11 @@
 //                  settings.themeOptions[<theme id>][key] (one key for every theme: a theme's id can't reach another
 //                  setting)
 //   desktopArrows  true: the theme follows Settings → Keyboard's ⌃ arrows for desktops (as Flow does)
-//   wallpaper      { default: <id>, slideshow: true }: the picture of a user who never chose one (settings.wallpaper
-//                  null; the theme's tokens.defaultWallpaper says the same to the SDK), and Settings → Wallpaper's
-//                  slideshow (sdk/slideshowmodel.js). Read as wallpaperDefault and wallpaperSlideshow.
+//   wallpaper      { id: <id>, slideshow: true }: (0.8.9.6.3) the picture of a user who never chose one (settings.wallpaper
+//                  null): a built-in picture's id or a catalog picture's (Settings → Wallpaper's collections; the SDK
+//                  makes it cat:<id>, sdk/wallpapers.js themeWallpaperRef), and Settings → Wallpaper's slideshow
+//                  (sdk/slideshowmodel.js). "default" is the same as "id" (0.8.9 to 0.8.9.6.2). Read as wallpaperId
+//                  (and wallpaperDefault, its old name) and wallpaperSlideshow.
 //   displayApps    true: the theme offers the apps used on each display (sdk/displayapps.js); Settings shows, with its
 //                  options, the switch that records them and "Clear"
 //   community      true: a theme LordOS didn't make; Settings → Appearance marks it "Community · unofficial"
@@ -116,8 +118,9 @@ export function cleanThemeMeta(meta, id = '') {
   const sketch = s ? Object.fromEntries(SKETCH.filter((k) => s[k] === true).map((k) => [k, true])) : null;
   const options = Array.isArray(m.options) ? m.options.slice(0, 8).map((o) => cleanOption(o, ns)).filter(Boolean) : [];
   const wp = m.wallpaper && typeof m.wallpaper === 'object' && !Array.isArray(m.wallpaper) ? m.wallpaper : {};
+  const wpId = [wp.id, wp.default].find((x) => typeof x === 'string' && WALLPAPER.test(x)) || null;
   return { sketch: sketch && Object.keys(sketch).length ? sketch : null, options, desktopArrows: m.desktopArrows === true, displayApps: m.displayApps === true,
-    wallpaperDefault: typeof wp.default === 'string' && WALLPAPER.test(wp.default) ? wp.default : null, wallpaperSlideshow: wp.slideshow === true,
+    wallpaperId: wpId, wallpaperDefault: wpId, wallpaperSlideshow: wp.slideshow === true,
     community: m.community === true, author: themeAuthor(m.author), email: themeEmail(m.email), organization: themeOrganization(m.organization),
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',

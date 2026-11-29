@@ -2,9 +2,9 @@
 
 **Workspaces is new in 0.8.9, released on 18 November 2026.**
 
-LordOS doesn't have one desktop: it has three, and you choose. **Flow** has a menu bar on top and a Dock at the bottom. **Classic** puts everything in one taskbar with a start menu. **Workspaces** organizes your work by activities, with a layout for each screen and widgets on the desktop.
+LordOS doesn't have one desktop: it has four, and you choose. **Flow** has a menu bar on top and a Dock at the bottom. **Classic** puts everything in one taskbar with a start menu. **Workspaces** organizes your work by activities, with a layout for each screen and widgets on the desktop. **Luna** is a tribute to the desktops of 2001.
 
-The three run on the same display server, the same interface engine and the same apps. Files, Settings, Mail, the Terminal and your Linux apps are the same in all of them. What changes is the way you get to them, and you can change it at any time, live, without logging out.
+The four run on the same display server, the same interface engine and the same apps. Files, Settings, Mail, the Terminal and your Linux apps are the same in all of them. What changes is the way you get to them, and you can change it at any time, live, without logging out.
 
 ## Flow
 
@@ -57,21 +57,23 @@ Since 0.8.9.6.2: a tribute to the desktops of 2001, with art drawn by us in that
 
 It is also the first desktop that brings a **style pack** and **app skins**: its own icons, white pointers, a few short sounds and its own font, and Files' toolbar, sidebar, items and status bar drawn its way. Files still does every action itself, with its usual checks. In **Settings → Appearance → From this style** you can turn each part off, for example to keep its frames and use LordOS's own icons.
 
-## Celeste
+## Celeste (a community style since 0.8.9.6.3)
 
-A frame around each display with a bar on its thick side and drawers that slide out of its edges: the dashboard, the launcher, the session menu and a sidebar with your notifications. It has five colour schemes and four surfaces, from clear to opaque. It shipped in 0.8.9.5 as a community theme; since 0.8.9.6.2 it is an official one. It is in Settings → Appearance, not in the first-start chooser.
+*In development for 0.8.9.6.3 (the latest release is 0.8.9.6.2 Beta).* Celeste was made by Reddit user u/ExcuseOutside4981, inspired by Caelestia Shell, and adapted for LordOS by our team; it shipped with LordOS from 0.8.9.5 to 0.8.9.6.2, and was credited to us by mistake. It now lives in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community) with its author's name, and you install it from its .zip with **Settings → Appearance → Install from a File…** As a community style it runs with a restricted API: it shows Bluetooth, sound, brightness, battery, what is playing and your notifications, and its tiles open Settings to change them; it has no Wi-Fi icon. If you used Celeste, the update gives you Flow with your wallpaper and other settings kept, and a notification tells you where Celeste went.
+
+It draws a frame around each display with a bar on its thick side and drawers that slide out of its edges: the dashboard, the launcher, the session menu and a sidebar with your notifications, in five colour schemes and four surfaces.
 
 ## Names of their own, and their own repository (since 0.8.9.6.2)
 
 Since 0.8.9.6.2, the desktops dropped "Lord" from their names: Lord Flow, Lord Classic, Lord Workspaces and Lord Celeste are now **Flow**, **Classic**, **Workspaces** and **Celeste**, in every language. Nothing changes for you: LordOS keeps your choice, because it was always stored by an id that didn't change. Each desktop now names its author in Settings → Appearance (ours: Federico Pereira, IPERFEX).
 
-The official desktops are now developed in their own repository, **LordOS-themes**, like the wallpapers: one folder per desktop with its source, screenshots, a README, its license and where it came from, and a catalog with the SHA-256 of every file. LordOS builds from a checked copy of one pinned version of it, so building LordOS still needs no network, and every file must match the catalog before it's copied in. To make your own, start with [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
+The official desktops (Flow, Classic, Workspaces and Luna) are now developed in their own repository, **LordOS-themes-official** (LordOS-themes until 28 November 2026), like the wallpapers: one folder per desktop with its source, screenshots, a README, its license and where it came from, and a catalog with the SHA-256 of every file. LordOS builds from a checked copy of one pinned version of it, so building LordOS still needs no network, and every file must match the catalog before it's copied in. To make your own, start with [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
 
 ## Switching
 
 Go to **Settings → Appearance → Desktop style** and pick another one. The change happens right away, without logging out: your open windows come back, each on its own desktop, and your settings stay.
 
-A few things belong to each desktop. Workspaces starts with a pink accent and its own wallpaper, while Flow and Classic keep blue and Lumo Celestial; once you pick an accent or a wallpaper yourself, it stays yours in every desktop. Desktop widgets work in all three since 0.8.9.
+A few things belong to each desktop. Workspaces starts with a pink accent; Flow and Classic keep blue. In development for 0.8.9.6.3, each desktop also has its own wallpaper while you haven't chosen one: Lumo Celestial in Flow, Royal Waves in Classic, the Cyberpunk City HD panorama in Workspaces and Paper hills in Luna (a catalog picture; Luna brings a 1080p copy until Settings → Wallpaper downloads the catalog's). Once you pick an accent or a wallpaper yourself, it stays yours in every desktop. Desktop widgets work in all of them since 0.8.9.
 
 ## First start
 

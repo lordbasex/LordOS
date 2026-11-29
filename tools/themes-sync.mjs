@@ -1,4 +1,5 @@
-// themes-sync.mjs — the official themes come from their own repository, LordOS-themes (github.com/lordbasex/LordOS-themes),
+// themes-sync.mjs — the official themes come from their own repository, LordOS-themes-official
+// (github.com/lordbasex/LordOS-themes-official; called LordOS-themes until 2026-11-28, and GitHub still sends that address there),
 // the way the wallpapers come from LordOS-wallpapers. LordOS keeps a vendored snapshot of it in themes/<id>/, so
 // `npm run build`, the .deb, the ISO and the Raspberry Pi image build offline from this tree, exactly as before:
 //
@@ -15,11 +16,13 @@
 //                                                   file is the catalog's, by size and SHA-256, with nothing extra.
 //                                                   Exit 1 otherwise. Run by server/tests/run_suites.sh.
 //   node tools/themes-sync.mjs --from <clone> [--ref <commit|tag>]
-//                                                   copy LordOS-themes@<ref> (default: the pinned commit) from a local
+//                                                   copy LordOS-themes-official@<ref> (default: the pinned commit) from a local
 //                                                   clone into themes/<id>/, checking every file's size and SHA-256
 //                                                   against that commit's catalog.json first (nothing is written if
 //                                                   one differs, or the commit has a file the catalog doesn't list);
 //                                                   then writes themes/catalog.json and moves the pin to that commit.
+//                                                   A theme the pinned catalog had and the new one doesn't (Celeste,
+//                                                   which became a community theme in 0.8.9.6.3) loses its themes/<id>/.
 //   node tools/themes-sync.mjs --export <clone>     the other way, while developing a theme in this tree: copy each
 //                                                   themes/<id>/ source (git's tracked files) into <clone>/<folder>/
 //                                                   for a commit there (run its `node tools/catalog.mjs` next).
@@ -96,11 +99,11 @@ export function checkTree() {
   for (const t of cat.themes) {
     const dir = path.join(THEMES, t.id);
     const want = new Map(t.files.map((f) => [f.path, f]));
-    for (const rel of walk(dir)) if (!want.has(rel)) problems.push(`themes/${t.id}/${rel}: not in the catalog (change it in LordOS-themes, then sync)`);
+    for (const rel of walk(dir)) if (!want.has(rel)) problems.push(`themes/${t.id}/${rel}: not in the catalog (change it in LordOS-themes-official, then sync)`);
     for (const f of t.files) {
       let b;
       try { b = fs.readFileSync(path.join(dir, f.path)); } catch { problems.push(`themes/${t.id}/${f.path}: missing`); continue; }
-      if (b.length !== f.size || sha(b) !== f.sha256) problems.push(`themes/${t.id}/${f.path}: differs from LordOS-themes@${pin.commit.slice(0, 12)}`);
+      if (b.length !== f.size || sha(b) !== f.sha256) problems.push(`themes/${t.id}/${f.path}: differs from LordOS-themes-official@${pin.commit.slice(0, 12)}`);
     }
   }
   return problems;
@@ -131,6 +134,14 @@ function syncFrom(clone, ref) {
     }
     staged.push({ t, files: t.files.map((f) => [f.path, blob(`${t.folder}/${f.path}`)]) });
   }
+  // a theme the pinned catalog listed that this one doesn't: its folder goes (only ids the old catalog named, never
+  // greeter or another folder of LordOS's own)
+  const old = fs.existsSync(CATALOG) ? readJson(CATALOG) : { themes: [] };
+  const gone = (old.themes || []).map((x) => x.id).filter((id) => /^[a-z0-9_-]{1,26}$/.test(id) && !cat.themes.some((x) => x.id === id));
+  for (const id of gone) {
+    fs.rmSync(path.join(THEMES, id), { recursive: true, force: true });
+    console.log(`themes/${id} removed (not in the catalog any more)`);
+  }
   for (const { t, files } of staged) {
     const dir = path.join(THEMES, t.id);
     for (const rel of walk(dir)) fs.rmSync(path.join(dir, rel));
@@ -145,10 +156,10 @@ function syncFrom(clone, ref) {
   let tag = '';
   try { tag = git(clone, ['describe', '--tags', '--exact-match', commit]).trim(); } catch { /* no tag */ }
   fs.writeFileSync(CATALOG, catText);
-  const out = { format: 1, repository: cat.repository || 'lordbasex/LordOS-themes', url: `https://github.com/${cat.repository || 'lordbasex/LordOS-themes'}`,
+  const out = { format: 1, repository: cat.repository || 'lordbasex/LordOS-themes-official', url: `https://github.com/${cat.repository || 'lordbasex/LordOS-themes-official'}`,
     commit, tag, catalogSha256: sha(catText) };
   fs.writeFileSync(PIN, `${JSON.stringify(out, null, 2)}\n`);
-  console.log(`pinned LordOS-themes@${commit.slice(0, 12)}${tag ? ` (${tag})` : ''}; run npm run build`);
+  console.log(`pinned LordOS-themes-official@${commit.slice(0, 12)}${tag ? ` (${tag})` : ''}; run npm run build`);
 }
 
 function exportTo(clone) {
@@ -177,7 +188,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const problems = checkTree();
     for (const p of problems) console.log(`✗ ${p}`);
     const pin = readJson(PIN);
-    console.log(`themes-sync: ${problems.length ? `${problems.length} problem(s)` : `ok (LordOS-themes@${String(pin.commit).slice(0, 12)}${pin.tag ? ` ${pin.tag}` : ''})`}`);
+    console.log(`themes-sync: ${problems.length ? `${problems.length} problem(s)` : `ok (LordOS-themes-official@${String(pin.commit).slice(0, 12)}${pin.tag ? ` ${pin.tag}` : ''})`}`);
     process.exit(problems.length ? 1 : 0);
   }
 }

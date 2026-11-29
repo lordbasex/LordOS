@@ -70,11 +70,79 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
 
 
+### Changed
+- **Celeste is a community theme now, with its real author, and no longer ships in LordOS** (the maintainer's decision
+  of 2026-11-28). Celeste was made by Reddit user u/ExcuseOutside4981 (as "LordOS-Caelestia", inspired by Caelestia
+  Shell, caelestia-dots/shell), who handed its files to the LordOS team, and was adapted for LordOS by the team; since
+  0.8.9.6.2 it shipped as an official, signed theme with Federico Pereira wrongly named as its author. Now:
+  - `themes/celeste/` is gone, and with it Celeste's bundle in the code manifest and the packages (the build lists
+    `themes/*`, so nothing else names it). The official themes are **Flow, Classic, Workspaces and Luna**.
+  - Celeste lives in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community) (folder
+    `celeste/`, MIT, version 1.0.0, `minLordOS` 0.8.9.6.3, author u/ExcuseOutside4981, "Adapted for LordOS by the
+    LordOS team; inspired by Caelestia Shell (caelestia-dots/shell)"), and installs from its source `.zip` with
+    Settings → Appearance → Install from a File…, like any community theme. It runs in the community-theme realm
+    (`sdk/themeapi.js`), so it reads Bluetooth, sound, brightness, battery, what is playing and the notifications
+    (its `capabilities`) and changes none of them: its tiles and levels open Settings, at its first page (a community
+    theme's `wm.open` takes no arguments). It shows no Wi-Fi icon (the facade gives the Wi-Fi tile's functions but not
+    the network's state), its notifications are plain text (a click opens the app that sent them; no buttons,
+    removing or clearing), the launcher's calculator shows its result without copying it (no clipboard), the media
+    controls are LordOS's own `NowPlayingTile`, and its menus are its own (Classic's `Menu`, copied into the theme).
+    Its default wallpaper is the catalog picture Anime · Shooting stars (`cat:anime-15-shooting-stars`) once Settings
+    → Wallpaper has downloaded it, LordOS's default until then. Its texts (35 languages) are its own, namespace
+    `theme-celeste`; the `shell.celeste.*` and `shell.theme.celeste.*` keys left LordOS's catalogs, except
+    `shell.celeste.media.none` ("Nothing playing"), which the community theme Meridian 1.1.1 reuses.
+  - **Migration** (`sdk/settings.js` `MIGRATIONS`, schema 10, per user, once): a person whose desktop style was
+    Celeste gets Flow (`theme: "default"`); the wallpaper, `themeOptions` (Celeste's own, kept for when they install it
+    again) and every other setting stay. One notification, in all 35 languages, says: "Celeste is now a community
+    style by u/ExcuseOutside4981. You can install it from Settings → Appearance." A theme id with no bundle never
+    breaks a session anyway: lord-server's `chosen_theme` keeps the theme asked for when the chosen one's bundle is
+    missing, and `startShell` keeps the running theme when `lord.themes.use` refuses the chosen one.
+- **The official themes' repository is LordOS-themes-official** (renamed from LordOS-themes on 2026-11-28; GitHub
+  sends the old address there). `themes/upstream.json` pins LordOS-themes-official at 7e899f8 (Celeste removed, each
+  theme's wallpaper, new screenshots), and `tools/themes-sync.mjs` names the new repository. `--from` now also removes `themes/<id>/` of a theme
+  the pinned catalog listed and the new catalog doesn't (only ids the old catalog named, never `greeter` or another
+  folder of LordOS's own). Docs, `themes/README.md`, `THIRD_PARTY.md`, the paper and the site name the new
+  repository.
+- **Each official theme has its own wallpaper**, shown while the person hasn't chosen one (`settings.wallpaper` null,
+  as since 0.8.9; a picture they chose, for every display or one, always wins): `theme.json` `"wallpaper": { "id" }`
+  names it (Flow: Lumo Celestial, `lumo-celestial`; Classic: Royal Waves, `royal-waves`; Workspaces: Cyberpunk City
+  HD's panorama, `cyberpunk-panorama`, its old `"default"` field renamed; Luna: Paper hills, `abstract-07-paper-hills`;
+  a community theme too, Celeste's Shooting stars). `sdk/thememeta.js` reads `id` (and the old `default`) as
+  `wallpaperId`; `sdk/wallpapers.js` `themeWallpaperRef` makes it a built-in id or, for a picture of the wallpaper
+  catalog, `cat:<id>`, and `themeDefaultWallpaper()` (the running theme's, read once from `lord.themes.list` by
+  LordOS's code when the SDK loads) is the default of `findWallpaper` and `wallpaperIdFor`, so every theme, Settings →
+  Wallpaper and the overview follow it without code of their own. A catalog picture shows once it is on the computer
+  (Settings → Wallpaper downloads it; nothing is downloaded by itself); until then a picture of the theme's own list with
+  the catalog id shows, a bundled copy (Luna ships Paper hills' 1080p file, 100 KB; Celeste its Shooting stars), else
+  LordOS's default. No
+  migration: the setting's shape and meaning don't change (null was already "the theme's picture"); someone who never
+  chose one sees the new theme's picture in Classic and Luna. Test: `tests/theme_wallpaper_test.mjs` (in
+  `run_suites.sh`).
+- **New screenshots of the official themes**, dark and light, each with its own wallpaper and Settings → Appearance
+  and the Calculator open, taken headless by the new `tests/theme_shots_scene` (`tests/app_scene_headless.sh
+  theme_shots_scene <out> <id> en dark|light`; a demo identity, and the account list too, never the real account's
+  picture). They replace LordOS-themes-official's old ones (one wallpaper, nothing open); the site's desktops page has
+  Luna's (`docs/screenshots/desktop-luna.png`) and says four desktops.
+- **A theme that left the tree leaves nothing behind**: `tools/build-theme.mjs` removes a git-ignored
+  `themes/<id>/theme.bundle.js` left in a checkout by a theme whose source is gone (Celeste), and
+  `tools/code-manifest.mjs` lists only a theme folder with its `theme.json`, so an old bundle is never signed or
+  packaged.
+- **lordos-theme-kit** accepts the id `celeste` only for a theme whose `minLordOS` is 0.8.9.6.3 or later
+  (`FORMERLY_OFFICIAL`): an older LordOS still has the official Celeste and refuses the id (`officialId`).
+
 ### Fixed
 
+- **A community theme that reads the notification history or the desktops list was taken off at its first frame**
+  (found porting Celeste to the community realm): `useStore(notifyHistory)` and `useStore(desktopList)` (or any of
+  LordOS's stores the facade lists: `activeDesktop`, `statusItems`, `widgetPicker`, `guestAppsMode`) made React re-render
+  forever (minified error #185), so the watchdog marked the theme failed. `sdk/themeapi.js` handed `useSyncExternalStore`
+  a new copy on every read: the history's plain-data copy (`notesData`) is now made once per history array, the empty
+  history of a theme without the capability is one frozen array, and LordOS's own stores in the facade's list are read
+  as LordOS's (their state copied once by `snapshot`) instead of as a theme's store (a fresh sanitized copy per read).
+  What a theme can reach is unchanged. Checked with Celeste installed as a community theme in a headless session.
+
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
-  a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel, Celeste's
-  sidebar), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep
+  a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep
   the notification's default action at all. Now `sdk/notify.js` keeps it, and `openNotification(n[, action])` runs it
   (or one of its buttons) from the centre, removes the notification from the history and takes its banner away if it
   is still showing, with the action's id as the reason (never `closed`, which would tell a Linux app its notification
@@ -107,6 +175,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `tests/celeste_model_test.mjs` is gone (Celeste's model went with the theme); the theme switch and idle re-render
+  scenes (`tests/theme_switch_scene.mjs`, `tests/idle_rerender_scene.mjs`) use Luna in Celeste's place, and the
+  per-theme scenes (`always_on_top`, `spotlight_keys`, `theme_cost`, `window_requests`, `workspaces_test.mjs`) and
+  `run_suites.sh` no longer list it.
 - `tests/webcalls_check.py --webrtc` checks a call window's videos: four muted `<video>` elements given their
   `srcObject` before layout must show frames (`requestVideoFrameCallback`): the camera with its microphone, the camera
   alone, the camera an `RTCPeerConnection` sends and a loopback call's received audio-and-video stream. `--bare-engine`

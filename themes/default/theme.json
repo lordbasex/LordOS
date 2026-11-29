@@ -4,5 +4,6 @@
   "author": "Federico Pereira",
   "email": "fpereira@iperfex.com",
   "organization": "IPERFEX",
-  "license": "MIT"
+  "license": "MIT",
+  "wallpaper": { "id": "lumo-celestial" }
 }

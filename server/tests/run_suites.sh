@@ -305,7 +305,8 @@ EOF
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi
     if have node; then run "moddrag-model-test (sdk/moddragmodel.js, sdk/windowbuttons.js size and tiling, #151, #219)" node tests/moddrag_model_test.mjs; fi
-    if have node; then run "celeste-model-test (themes/celeste/model.js)" node tests/celeste_model_test.mjs; fi
+    if have node; then run "themes-moved-test (sdk/themesmovedmodel.js: Celeste left LordOS in 0.8.9.6.3)" node tests/themes_moved_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
@@ -1292,13 +1293,13 @@ EOF
     else skip "hands-turn-scene" "node and the repository's node_modules (npm install)"; fi
     # always on top in every theme: drawing order apart from the keyboard, the window menu's item, skip pager
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
-        for th in default classic workspaces celeste; do
+        for th in default classic workspaces; do
             run "always-on-top-scene-$th (sdk/desktopmodel.js stackOrder over themes/$th)" node tests/workspaces_test.mjs always_on_top_scene.mjs "$th"
         done
     else skip "always-on-top-scene" "node and the repository's node_modules (npm install)"; fi
     # (#151, #219) title bar sizes, ❖ + drag anywhere in a window, the Window menu's tiling switch, in every theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
-        for th in default classic workspaces celeste; do
+        for th in default classic workspaces; do
             run "window-requests-scene-$th (sdk/moddrag.js, sdk/windowbuttons.js over themes/$th)" node tests/workspaces_test.mjs window_requests_scene.mjs "$th"
         done
     else skip "window-requests-scene" "node and the repository's node_modules (npm install)"; fi
@@ -1438,7 +1439,7 @@ EOF
     else skip "hb_compare.py" "python3 with uharfbuzz (pip install uharfbuzz) and fonts-noto-core/fonts-noto-cjk"; fi
     # Files' slow second click that renames in place (sdk/slowclick.js), driven as a mouse in a headless lord-server, in
     # every desktop: the icon, list and column views, and the clicks that must not rename (about a minute each)
-    for th in default classic workspaces celeste; do
+    for th in default classic workspaces; do
         SCENE_TIMEOUT=300 sh tests/app_scene_headless.sh files_slowrename_scene "$T/scene" "$th" >"$T/out" 2>&1
         case $? in
             0) ok "files-slowrename-scene $th (tests/files_slowrename_scene, headless lord-server)" ;;
@@ -1447,7 +1448,7 @@ EOF
         esac
     done
     # (0.8.9.6.1) Files' rename field takes the name's place without moving the icon grid, in every desktop and view
-    for th in default classic workspaces celeste; do
+    for th in default classic workspaces; do
         SCENE_TIMEOUT=100 sh tests/app_scene_headless.sh files_renamelayout_scene "$T/scene" "$th" >"$T/out" 2>&1
         case $? in
             0) ok "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;

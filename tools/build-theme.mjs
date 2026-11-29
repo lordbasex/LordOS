@@ -161,6 +161,15 @@ async function buildSysApps() {
 
 const all = fs.readdirSync(path.join(root, 'themes'))
   .filter((d) => fs.existsSync(path.join(root, 'themes', d, 'index.jsx')));
+// a theme that left the tree (0.8.9.6.3: Celeste, a community theme now) leaves its git-ignored bundle behind in a
+// checkout: removed, with the folder when nothing else is in it, so neither the code manifest nor the .deb sees it
+for (const d of fs.readdirSync(path.join(root, 'themes'))) {
+  const dir = path.join(root, 'themes', d);
+  if (!fs.statSync(dir).isDirectory() || fs.existsSync(path.join(dir, 'index.jsx')) || fs.existsSync(path.join(dir, 'theme.json'))) continue;
+  for (const f of ['theme.bundle.js', 'theme.bundle.js.map']) fs.rmSync(path.join(dir, f), { force: true });
+  try { if (!fs.readdirSync(dir).length) fs.rmdirSync(dir); } catch { /* not empty */ }
+  console.log(`themes/${d}: not a theme any more; its old bundle was removed`);
+}
 for (const name of (names.length ? names : all).filter((n) => n !== 'app-host' && n !== 'sysapps' && n !== 'theme-host')) await buildTheme(name);
 if (!names.length || names.includes('app-host')) await buildAppHost();
 if (!names.length || names.includes('theme-host')) await buildThemeHost();

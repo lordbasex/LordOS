@@ -68,15 +68,15 @@ eq('a chosen list is kept', s.keyboard.active(), { layout: 'latam', variant: '' 
 s = await session(JSON.stringify({ schema: 4, keyboard: 'br' }), { layouts: 'us', variants: '' });
 eq('a pre-M5 choice other than the default is kept', s.keyboard.active(), { layout: 'br', variant: '' });
 
-eq('migration 4: latam without a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: null }), { schema: 9, keyboard: null, keyboards: null });
+eq('migration 4: latam without a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: null }), { schema: 10, keyboard: null, keyboards: null });
 eq('migration 4: latam with a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: [{ layout: 'latam' }] }).keyboard, 'latam');
 eq('migration 4: runs once', migrateSettings({ schema: 4, keyboard: 'latam', keyboards: null }).keyboard, 'latam');
 
 // migration 5 (0.8.9): the saved Lumo Celestial default becomes the theme's default (null; Workspaces shows its own)
-eq('migration 5: the saved default', migrateSettings({ schema: 4, wallpaper: 'lumo-celestial' }), { schema: 9, wallpaper: null });
+eq('migration 5: the saved default', migrateSettings({ schema: 4, wallpaper: 'lumo-celestial' }), { schema: 10, wallpaper: null });
 eq('migration 5: another picture stays', migrateSettings({ schema: 4, wallpaper: 'crystal-crown' }).wallpaper, 'crystal-crown');
 eq('migration 5: a picture of the user\'s own stays', migrateSettings({ schema: 4, wallpaper: 'image:0123456789abcdef' }).wallpaper, 'image:0123456789abcdef');
-eq('migration 7: the saved default accent', migrateSettings({ schema: 6, accent: 'azul' }), { schema: 9, accent: null });
+eq('migration 7: the saved default accent', migrateSettings({ schema: 6, accent: 'azul' }), { schema: 10, accent: null });
 eq('migration 7: a chosen accent stays', migrateSettings({ schema: 6, accent: 'verde' }).accent, 'verde');
 // migration 9 (0.8.9.1, #193): each weather widget keeps the city it showed (the shared one) as its own
 eq('migration 9: the shared city becomes each widget\'s own', migrateSettings({ schema: 8, weather: { on: true, city: { id: 3002280, name: 'Le Rouret', cc: 'FR' } },
@@ -87,7 +87,7 @@ s = await session('', { layouts: 'us', variants: '' });
 eq('new user: no wallpaper chosen (the theme\'s default)', s.settings.get().wallpaper, null);
 
 // migration 8 (0.8.9.1, #201): Flow's ⌃ arrows are off by default, so apps get ⌃← ⌃→ for moving by word
-eq('migration 8: the saved default (on) turns off', migrateSettings({ schema: 7, desktopArrows: true }), { schema: 9, desktopArrows: false });
+eq('migration 8: the saved default (on) turns off', migrateSettings({ schema: 7, desktopArrows: true }), { schema: 10, desktopArrows: false });
 eq('migration 8: turned off stays off', migrateSettings({ schema: 7, desktopArrows: false }).desktopArrows, false);
 eq('migration 8: runs once (turned on again later)', migrateSettings({ schema: 8, desktopArrows: true }).desktopArrows, true);
 eq('new user: ⌃ arrows off', s.settings.get().desktopArrows, false);
@@ -97,6 +97,14 @@ s = await session(JSON.stringify({ schema: 8, desktopArrows: true }), { layouts:
 eq('a user who turned them on after the update keeps them', s.settings.get().desktopArrows, true);
 s = await session(JSON.stringify({ schema: 6 }), { layouts: 'us', variants: '' });
 eq('a file without the key gets the new default', s.settings.get().desktopArrows, false);
+
+// migration 10 (0.8.9.6.3): Celeste left LordOS (a community theme now): its users get Flow, with every other setting
+eq('migration 10: Celeste becomes Flow', migrateSettings({ schema: 9, theme: 'celeste', wallpaper: 'image:0123456789abcdef', accent: 'rosa', themeOptions: { celeste: { scheme: 'mint' } } }),
+  { schema: 10, theme: 'default', wallpaper: 'image:0123456789abcdef', accent: 'rosa', themeOptions: { celeste: { scheme: 'mint' } }, themeMoved: 'celeste' });
+eq('migration 10: another theme stays', migrateSettings({ schema: 9, theme: 'luna' }), { schema: 10, theme: 'luna' });
+eq('migration 10: runs once (a community Celeste chosen later stays)', migrateSettings({ schema: 10, theme: 'celeste' }).theme, 'celeste');
+s = await session(JSON.stringify({ schema: 9, theme: 'celeste', mode: 'light' }), { layouts: 'us', variants: '' });
+eq('a Celeste user after the update: Flow, the mode kept', [s.settings.get().theme, s.settings.get().mode, s.settings.get().themeMoved], ['default', 'light', 'celeste']);
 
 console.log(bad ? `keyboard-default: ${bad} of ${n} failed` : `keyboard-default: ${n}/${n} ok`);
 process.exit(bad ? 1 : 0);

@@ -5,5 +5,6 @@
   "email": "fpereira@iperfex.com",
   "organization": "IPERFEX",
   "license": "MIT",
+  "wallpaper": { "id": "abstract-07-paper-hills" },
   "sketch": { "taskbar": true, "frame": true }
 }

@@ -509,7 +509,8 @@ its own section (see connections per app, locate them on the map) through
 (Since 0.8.9.5, 2026-11-22; before it, a green dot for the camera, an orange one for the microphone and a red pill per screen
 share.) While anything captures the screen, the camera or the microphone, a **green pill** stays by the clock in every
 theme (where `<PrivacyIndicators />` is: Flow's menu bar, the Classic taskbar — also on the side, where the
-other status items are left out — Workspaces' status cluster and Celeste's bar). Its glyph says what, system-wide:
+other status items are left out — Workspaces' status cluster and Luna's taskbar). A community theme can't hide it: with one, the pill is always in
+each display's corner. Its glyph says what, system-wide:
 
 | Captured now | Glyph |
 |---|---|

@@ -5,10 +5,10 @@
 # window, every desktop widget, every bar item and Dock icon). A headless lord-server on the CPU path runs the desktops
 # built by tests/idle_rerender_scene.mjs (a probe in the React host and a driver): five apps and five desktop widgets,
 # a quiet phase, a phase with one window's title changing four times a second, then the next desktop, round
-# Flow → Classic → Celeste → Luna → Workspaces → Flow. For each desktop:
+# Flow → Classic → Luna → Workspaces → Flow. For each desktop:
 #   - one title change draws at most SPIN_MAX nodes again beyond what the quiet phase drew (the widgets' own clocks and
 #     graphs): ~700 before the fix on this one display, now the window itself, its title and the Dock's list;
-# and after the five switches, Flow's quiet phase changes no more nodes than at the start (nothing left running by the
+# and after the four switches, Flow's quiet phase changes no more nodes than at the start (nothing left running by the
 # desktops before it). Run from server/ (tests/run_suites.sh does). Exit 77 without build/lord-server or node and
 # esbuild (npm install), 1 on a failure.
 cd "$(dirname "$0")/.." || exit 1
@@ -47,7 +47,7 @@ grep -h "PROBE" "$LOG" | sed 's/.*PROBE /  /'
 # one line per desktop: step theme idle spun titles
 grep -h "PROBE idle" "$LOG" | sed 's/.*step=\([0-9]*\) theme=\([a-z]*\) idle=\([0-9]*\) spun=\([0-9]*\) titles=\([0-9]*\) windows=\([0-9-]*\).*/\1 \2 \3 \4 \5 \6/' >"$D/steps"
 n=$(grep -c . "$D/steps")
-[ "$n" -eq 6 ] && echo "ok   six desktops, one per JS context" || { echo "FAIL $n desktops instead of 6"; R=1; }
+[ "$n" -eq 5 ] && echo "ok   five desktops, one per JS context" || { echo "FAIL $n desktops instead of 5"; R=1; }
 while read -r step th idle spun titles wins; do
     [ "$titles" -gt 0 ] || { echo "FAIL $th: the title never changed"; R=1; continue; }
     per=$(( (spun - idle) / titles ))
@@ -56,7 +56,7 @@ while read -r step th idle spun titles wins; do
 done <"$D/steps"
 first=$(sed -n 1p "$D/steps" | cut -d' ' -f3)
 last=$(sed -n '$p' "$D/steps" | cut -d' ' -f3)
-if [ "$last" -le $(( first * 3 / 2 + 60 )) ]; then echo "ok   Flow after five switches is as quiet as at the start ($first then $last nodes in the quiet phase)"
-else echo "FAIL Flow after five switches changes $last nodes in the quiet phase, $first at the start"; R=1; fi
+if [ "$last" -le $(( first * 3 / 2 + 60 )) ]; then echo "ok   Flow after four switches is as quiet as at the start ($first then $last nodes in the quiet phase)"
+else echo "FAIL Flow after four switches changes $last nodes in the quiet phase, $first at the start"; R=1; fi
 if grep -q -e "crashed:" -e "recovery screen" "$LOG" "$D/home/.cache/lordos/compositor.log" "$D/server.log" 2>/dev/null; then echo "FAIL a crash or the recovery screen"; R=1; fi
 exit $R

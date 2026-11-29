@@ -462,7 +462,7 @@ Window and Help menus (its in-window menu strip, since it has no menu bar).
 
 ## Always on top (since 0.8.9.5)
 
-A window can be kept over every normal window, in every theme (Flow, Classic, Workspaces, Celeste),
+A window can be kept over every normal window, in every theme (Flow, Classic, Workspaces, Luna),
 because the rule is in the SDK (`sdk/desktopmodel.js`, `stackOrder`):
 
 - **Stacking and focus are apart.** The window list (`windows` in `sdk/windows.js`) is the order the windows were
@@ -482,7 +482,7 @@ because the rule is in the SDK (`sdk/desktopmodel.js`, `stackOrder`):
   always-on-top window is over every normal window, never over a fullscreen one or the shell. Their behaviour didn't
   change.
 - **The person** turns it on and off with **Always on Top** (`shell.window.alwaysOnTop`, `alwaysOnTopItem`,
-  `wm.toggleAbove`): in the Window menu (`windowMenuItems`: Flow's menu bar, Classic's and Celeste's
+  `wm.toggleAbove`): in the Window menu (`windowMenuItems`: Flow's menu bar, Classic's and Luna's
   in-window menus, Workspaces' window strip) and in every theme's title-bar menu (the right click on the bar, or on
   an app's own bar, `w.windowMenu`), checked while it is on. Turning it on also brings the window forward.
 - **Apps**: `wm.setLayer(id, 'above' | 'below' | null)`, `wm.layer(id)`, `wm.isAbove(id)`.
@@ -514,7 +514,7 @@ per user in `settings.json` (new keys with defaults, no migration) and apply at 
 (`sdk/windowshell.jsx`), which now also returns `size` and `px(n)`. Every theme's `Window.jsx` draws its title bar's
 height, its buttons, their glyphs and their hit areas through `px`: Flow's bar 40 → 50 → 60 px and lights 13 → 16 →
 20 px, Classic's bar 34 → 43 → 51 px and buttons 44 × 34 → 55 × 43 → 66 × 51 px, Workspaces' bar 36 → 45 → 54
-px and buttons 28 → 35 → 42 px, Celeste's bar 38 → 48 → 57 px and lights 13 → 16 → 20 px. Normal returns each
+px and buttons 28 → 35 → 42 px. Normal returns each
 length exactly as the theme wrote it, so nothing is redrawn differently: `tests/window_requests_scene.mjs` compares a
 fingerprint of every title bar node's style, with nothing saved, against the one taken from the frames before the
 setting existed, in each theme. The window manager learns the new frame through `configureWindows({ chrome })`, which
@@ -555,7 +555,7 @@ resizes it from the corner nearest the pointer, in LordOS's windows and in Linux
 ### Show tiling options in the window menu (`windowMenuTiling`)
 
 On by default. Off, the Window menu (`sdk/windowmenu.js`: Flow's menu bar, the in-window menus of Classic,
-Workspaces and Celeste) leaves out **Move & Resize** (halves, quarters, thirds, arrangements, previous size),
+Workspaces and Luna) leaves out **Move & Resize** (halves, quarters, thirds, arrangements, previous size),
 Classic's title bar menu leaves out Snap Left, Snap Right and Snap Layouts, and Workspaces' leaves out its
 layout flyout. Dragging a window to an edge is still Desktop & Dock → Windows' own switch, and Classic's maximize
 button still opens its layouts on hover.

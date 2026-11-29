@@ -98,8 +98,9 @@ social posts. Files: `brand/svg/social-card.svg`, `brand/png/social-card-1200x63
 
 The desktop styles have names of their own, never "Lord …" (rule of 2026-11-26): **Flow** (menu bar and Dock;
 Lord Default until 0.8.5, Lord Flow until 0.8.9.6.1), **Classic** (taskbar and start menu; Lord Classic from 0.8.5 to
-0.8.9.6.1), **Workspaces**, **Celeste** and **Luna**, the same in every language. Each names its author in
-`theme.json` (ours: Federico Pereira, IPERFEX). In a
+0.8.9.6.1), **Workspaces** and **Luna**, the same in every language. Each names its author in
+`theme.json` (ours: Federico Pereira, IPERFEX). Celeste, by u/ExcuseOutside4981, is a community theme since 0.8.9.6.3
+(LordOS-themes-community), not one of ours. In a
 terminal, `lordos-fetch` (0.8.5) draws the crown in the brand colours beside a summary of the computer
 (true colour when the terminal says so, plain ASCII without colour).
 

@@ -10,12 +10,29 @@ import { createStore, useStore } from './store.js';
 import { t } from './i18n.js';
 import { notify } from './notify.js';
 import { Spinner } from './components.jsx';
+import { settings } from './settings.js';
+import { movedThemeNotice, MOVED_TO } from './themesmovedmodel.js';
 
 const switching = createStore(null);       // { name } while a switch is on its way
 export const themeSwitching = () => switching.get();
 
 export function showThemeSwitch(name) { switching.set({ name: String(name || '') }); }
 export function hideThemeSwitch() { switching.set(null); }
+
+// (0.8.9.6.3) Once, after the update that took an official theme out of LordOS (themesmovedmodel.js: Celeste): the
+// migration made this person's desktop Flow, and this says where their style went. Shown in the session's first
+// seconds, from LordOS's own code (startShell), whatever theme runs; the key is dropped as it is shown.
+export function noticeMovedTheme() {
+  const moved = movedThemeNotice(settings.get());
+  if (!moved && !settings.get().themeMoved) return false;
+  settings.set({ themeMoved: undefined });
+  if (!moved) return false;
+  let flow = 'Flow';
+  try { flow = t(`shell.theme.${MOVED_TO}.name`); } catch (e) { /* the English name */ }
+  notify({ app: 'settings', title: t('shell.themeSwitch.movedTitle', { name: flow }),
+    body: t('shell.themeSwitch.movedBody', { name: moved.name, author: moved.author }) });
+  return true;
+}
 
 // The notification of a switch that didn't happen. entry: the lord.themes.list entry of the theme asked for.
 export function notifyThemeNotApplied(entry) {

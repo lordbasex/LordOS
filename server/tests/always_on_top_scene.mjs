@@ -1,5 +1,5 @@
 // always_on_top_scene.mjs — always on top in every theme (docs/WINDOWS.md "Always on top"), run by
-// tests/workspaces_test.mjs: node tests/workspaces_test.mjs always_on_top_scene.mjs <default|classic|workspaces|celeste>.
+// tests/workspaces_test.mjs: node tests/workspaces_test.mjs always_on_top_scene.mjs <default|classic|workspaces>.
 // One 1920×1080 display, three windows. It checks, in the theme's real tree (the stub keeps each node's children in
 // order): the window set always on top is drawn over the others while a normal window under it has the keyboard; a
 // click on a normal window raises it within the normal layer only; the theme's own window menu (a right click on an app's
@@ -12,7 +12,6 @@ const sdk = await import('@lordos/sdk');
 const theme = globalThis.__themeUnderTest;
 if (theme === 'default') await import('../../themes/default/index.jsx');
 else if (theme === 'classic') await import('../../themes/classic/index.jsx');
-else if (theme === 'celeste') await import('../../themes/celeste/index.jsx');
 else await import('../../themes/workspaces/index.jsx');
 const { texts, parents, removed, kids } = globalThis.__lordTest;
 const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 5)); for (let i = 0; i < 10; i++) await new Promise((res) => setImmediate(res)); };
@@ -69,7 +68,7 @@ await flush();
 check('a click on another normal window raises it within the normal layer only', drawn(all), [b, c, a]);
 check('...with the keyboard', sdk.wm.focused(), c);
 
-// the menu shows it checked; the Window menu (menu bar, Classic's and Celeste's in-window menus) has the same item
+// the menu shows it checked; the Window menu (menu bar, Classic's in-window menus) has the same item
 sdk.wm.showWindowMenu(a, 300, 200);
 await flush();
 const again = shown(LABEL);

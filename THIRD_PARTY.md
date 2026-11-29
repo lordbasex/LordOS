@@ -112,9 +112,10 @@ recordings' origin isn't documented).
 
 ## Community themes
 
-| Theme | Credit | License |
-|---|---|---|
-| Celeste (`themes/celeste`) | Layout inspired by Caelestia (caelestia-dots/shell, GPL-3.0); no code or assets from it. Author: Federico Pereira (IPERFEX); kept in LordOS-themes since 0.8.9.6.2 | MIT |
+LordOS ships no community theme. Celeste (by u/ExcuseOutside4981, adapted for LordOS by the LordOS team, inspired by
+Caelestia Shell, caelestia-dots/shell, GPL-3.0, with no code or assets from it) shipped as `themes/celeste` until
+0.8.9.6.2 and is now in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community), where its
+`PROVENANCE.md` carries the credit (MIT).
 
 ## npm packages (bundled into the theme JavaScript at build time)
 
