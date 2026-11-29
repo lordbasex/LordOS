@@ -11,6 +11,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Folders a Flatpak app may change: asked the first time, kept in a list in Settings → Flatpak** (approved by the
+  maintainer on 2026-11-29 as a security exception, recorded in AGENTS.md; docs/FLATPAK.md "Folders an app may
+  change", E11). A Flatpak app's home is read-only in its view but for its own data, the person's folders and the
+  opened file, so LibreOffice (whose Save dialog never asks LordOS) couldn't save a new document into, say,
+  `~/a-validar/qa-flatpak`. Now:
+  - **Files → Open with** a Flatpak app, for a file whose folder the app can't change, asks once per app and folder:
+    "Allow LibreOffice to change the folder “qa-flatpak”?" (es: *¿Permitir que LibreOffice cambie la carpeta
+    «qa-flatpak»?*) with **Only This File** (the lent copy, as before, and not asked again), **Allow the Folder** (the
+    app then opens the file in place, with the folder writable) and Cancel. If the app is already running, the file
+    opens through the lent copy and a notification says the folder applies the next time the app starts (LordOS never
+    restarts it: it can't tell whether something is unsaved).
+  - **Files → right click on a folder or on a folder's background → Let a Flatpak App Save Here…**: pick the app, then
+    confirm.
+  - **Settings → Flatpak → Apps → the app**: "Folders this app may change" with Add… (LordOS's folder picker) and
+    Remove (confirmed), a folder that is gone or now a link marked "Not available … skipped", and the folders answered
+    "Only this file", each with Ask Again. The page is person-only and never lent to an AI agent.
+  - Only real folders: canonical paths with no link on their way, inside the home or the person's mounts, never the
+    home itself or a mounts root, never a hidden folder (so nothing under `~/.config`, `~/.var/app`, `~/.ssh`…), a
+    protected folder (`fsops_protected`, resolved) or one holding it, or anything the launcher's grant rules refuse
+    (keys, startup files, credential stores and their ancestors); the reason is shown when one is refused.
+  - The list is `~/.config/lordos/flatpak-folders.json` (new in `fsops_protected`, with its `.tmp`), written only by
+    lord-server (`server/src/fpfolders.c`: a new 0600 file, fsync'd and renamed; never through a link, never over a
+    file it can't trust) from three natives, `lord.flatpak.allowFolder`, `revokeFolder` and `folderFileOnly`, that
+    `hands_native_guard` refuses to an AI agent's input; isolated apps and community themes can't reach them. Every
+    field is checked again when read, and every change logs one line in the compositor log.
+  - At launch (`flatpak_folders`, `apps.c`) each listed folder is checked again (one that vanished or became a link is
+    skipped with a log line), bound writable in the app's view like the person's folders and passed to Flatpak as
+    `--filesystem=<folder>` (at most 16 per app; never with the no-files restriction). No admin action, no root.
+  - New texts `flathub.folders.*` (42) in all 35 languages. Tests: `build/fpfolders-test` (62 checks), new cases in
+    `build/fpak-test`, `build/hands-test` and `build/fsops-test`, `tests/flatpak_folders_model_test.mjs` (28) and the
+    headless scene `settings_flatpak_folders_scene` (the sheet, the app picker, Settings' list; screenshots).
 - **Hands: pressing the marked control is acknowledged; the ring moves to Done** (2026-11-29, the maintainer's
   request). In a Your turn card with a marker (`point_ref`/`point_coordinate`) the ring kept pulsing after the person
   pressed the control, so it looked like nothing had registered. Now, as soon as the person's own primary press lands in
@@ -120,10 +151,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     the copy's name is ever written in the original's folder. Tests: `build/fplent-test` 71 checks (new: a Save As
     with another name and a folder made there go to the Trash with their text, an empty file and the lock file don't,
     the copy put back isn't trashed, one notice, nothing new in the original's folder).
-  - Not fixed, needs a decision (docs/FLATPAK.md, "Saving a new document outside the person's folders"): saving a
-    *new* document from a Flatpak app's own file dialog into a folder of the home outside `user-dirs.dirs` (for
-    example `~/Projects/…`) still fails ("access denied"), because the home is read-only in the app's view
-    (`home_ro`) and an in-app dialog asks LordOS nothing.
+  - Saving a *new* document from a Flatpak app's own file dialog into a folder of the home outside `user-dirs.dirs`
+    (for example `~/Projects/…`) failed ("access denied"), because the home is read-only in the app's view (`home_ro`)
+    and an in-app dialog asks LordOS nothing: now the person can let the app change that folder (next entry).
 
 - **Classic, Workspaces and Luna ship in their own package, `lordos-themes`, with its own signed code manifest**
   (approved by the maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/SIGNING.md "Package

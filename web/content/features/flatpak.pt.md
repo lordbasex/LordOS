@@ -46,6 +46,8 @@ Os apps do Flathub aparecem na busca, no lançador e no **Abrir com** do Arquivo
 
 *Em desenvolvimento para 0.8.9.6.3:* um documento aberto com **Abrir com** a partir de uma pasta somente leitura para o app (qualquer uma fora das suas pastas pessoais) é emprestado a ele como uma cópia na pasta do próprio app, para que apps como o LibreOffice consigam salvá-lo. O LordOS devolve a versão do app ao seu lugar, com segurança e de uma só vez, cada vez que ele salva e quando fecha; se o original mudou nesse meio-tempo, você fica com as duas, com a do app salva ao lado. O app nunca vê o resto daquela pasta. Arquivos em pastas de rede ou da nuvem continuam abrindo somente leitura, e o LordOS diz por quê.
 
+*Em desenvolvimento para 0.8.9.6.3:* você também pode deixar um app **alterar uma pasta** sua fora das suas pastas pessoais, para que ele salve ali documentos novos pelo próprio diálogo de Salvar. O LordOS pergunta na primeira vez que você abre um arquivo dessa pasta com o app (**Só este arquivo** ou **Permitir a pasta**), ou você escolhe em Arquivos (**Deixar um app Flatpak salvar aqui…**) ou em **Ajustes → Flatpak**, onde cada app lista as pastas que pode alterar e você pode removê-las. Pastas ocultas, as do LordOS, chaves e a sua pasta pessoal inteira nunca são oferecidas, e links são recusados.
+
 [[shot:5]]
 
 [[shot:6]]
@@ -80,7 +82,7 @@ Os downloads do próprio Flathub (o catálogo, as instalações e as atualizaç�
 
 Declare o que declarar um app, ou o que um arquivo de override pedir depois:
 
-- **A sua pasta pessoal é somente leitura** para ele, exceto a pasta do próprio app (`~/.var/app/<id>`) e as suas pastas pessoais (Documentos, Downloads, Imagens…). Nenhum arquivo de inicialização, chave ou entrada de início automático pode ser escrito, criado ou colocado no lugar renomeando.
+- **A sua pasta pessoal é somente leitura** para ele, exceto a pasta do próprio app (`~/.var/app/<id>`), as suas pastas pessoais (Documentos, Downloads, Imagens…) e as pastas que você deixar ele alterar em Ajustes → Flatpak. Nenhum arquivo de inicialização, chave ou entrada de início automático pode ser escrito, criado ou colocado no lugar renomeando.
 - **As pastas próprias do LordOS ficam ocultas**: as suas configurações, as regras do Firewall, as permissões, os lançadores e o início automático.
 - **O barramento de sessão só pelo proxy de filtragem do Flatpak**, e nunca os nomes que rodam comandos fora do sandbox (`org.freedesktop.Flatpak`, systemd) ou guardam as suas senhas (o Secret Service), nem qualquer curinga que os cubra.
 - **Sem barramento do sistema**, e nunca os serviços próprios do LordOS para se passar por eles.

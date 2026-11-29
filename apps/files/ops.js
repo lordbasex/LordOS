@@ -1,7 +1,7 @@
 // ops.js — what the Files windows share: the file clipboard, copy jobs in progress, color tags
 // and opening files with the right app.
 import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, errorText, clipboard, appsOff, openersAvailable, offerActivate,
-  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor } from '@lordos/sdk';
+  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak } from '@lordos/sdk';
 import { kindOf, mimesOf, appOpens, isTextual, isImage, isProgram, isForeignProgram } from './kinds.js';
 import { quarantineBlocks } from './quarantine.js';
 import { pasteFrom, offerable } from './clipfiles.js';
@@ -188,9 +188,10 @@ function openersOf(e, linuxApps, t) {
   const mimes = mimesOf(e, typeof lord.mime !== 'undefined' && lord.mime.guess ? (n) => lord.mime.guess(n) : null);
   for (const a of linuxApps) {
     if (a.kind === 'linux' && mimes.some((m) => appOpens(a.mimeTypes, m))) all.push({ id: a.id, desktopId: a.desktopId, label: a.name, run: () => lord.apps.launchWith(a.desktopId, e.path) });
-    // a Flatpak app sees only that file (lord.apps.launchFlatpakWith lends it with --filesystem, docs/FLATPAK.md)
+    // a Flatpak app sees only that file (lord.apps.launchFlatpakWith lends it with --filesystem, docs/FLATPAK.md); a file
+    // whose folder is read-only in the app's view asks first whether the app may change that folder (openWithFlatpak)
     if (a.kind === 'flatpak' && typeof lord.apps.launchFlatpakWith === 'function' && mimes.some((m) => appOpens(a.mimeTypes, m)))
-      all.push({ id: a.id, label: a.name, run: () => lord.apps.launchFlatpakWith(a.flatpakId, e.path) });
+      all.push({ id: a.id, label: a.name, run: () => { openWithFlatpak({ id: a.flatpakId, name: a.name }, e.path); } });
   }
   const { list: out, off } = openersAvailable(all, appsOff());
   // the default app for this type (Settings → Default Apps, ~/.config/mimeapps.list) goes first,

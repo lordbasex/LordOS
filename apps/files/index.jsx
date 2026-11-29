@@ -9,6 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
+  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderGlyph, TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon } from './glyphs.jsx';
@@ -808,6 +809,12 @@ export default function Files() {
   }, []);
 
   // ---- context menus ----
+  // "Let a Flatpak app save here…" (docs/FLATPAK.md, "Folders an app may change"): a local folder, with Flatpak apps
+  // installed; the app is picked and the answer confirmed in a person-only sheet (sdk/flatpakfolders.jsx), lord-server
+  // checks the folder again
+  const fpApps = flatpakFoldersModel.flatpakApps(launcherApps, compareNames);
+  const flatpakFolderItem = (dir) => (fpApps.length && dir && dir.startsWith('/') && !fs.isRemote(dir) && loc.type !== 'trash' && loc.type !== 'archive'
+    ? [{ label: tr('flathub.folders.menu'), onClick: () => { grantFolder(dir, fpApps); } }] : []);
   const tagSwatches = (paths) => ({ swatches: Object.entries(TAG_COLORS).map(([color, hex]) => ({ color, hex, on: paths.every((p) => (tags[p] || []).includes(color)), onClick: () => toggleTag(paths, color) })) });
   function itemMenu(e) {
     const paths = selected.has(e.path) ? selPaths : [e.path];
@@ -851,7 +858,7 @@ export default function Files() {
     const here = wDir && (colItems || listItems) ? fs.parent(e.path) || wDir : wDir;
     return [
       { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list) },
-      ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }] : []),
+      ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }, ...flatpakFolderItem(e.path)] : []),
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
       // pictures: ✨ Lumo (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
       ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
@@ -894,7 +901,7 @@ export default function Files() {
       { label: tr('files.menu.groupBy'), submenu: groupItems },
       '-',
       { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) },
-      ...(curDir ? [{ label: tr('files.menu.getInfo'), onClick: () => { setSelected(new Set()); setInfo(true); } }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal() }] : []),
+      ...(curDir ? [{ label: tr('files.menu.getInfo'), onClick: () => { setSelected(new Set()); setInfo(true); } }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal() }, ...flatpakFolderItem(curDir)] : []),
     ];
   }
   const onContext = (e, ev) => {
@@ -1429,6 +1436,7 @@ export default function Files() {
         <ConflictDialog ask={conflict} onAll={(v) => setConflict((k) => (k ? { ...k, all: v } : k))}
           onAnswer={(answer) => { const k = conflict; setConflict(null); k.resolve({ answer, all: k.all }); }} />
       )}
+      <FlatpakFolderSheets />
       {confirm && <Confirm text={confirm.text} detail={confirm.detail} okLabel={confirm.ok} destructive={!!confirm.destructive} cautious={!!confirm.cautious} onCancel={() => setConfirm(null)} onOk={() => { const c = confirm; setConfirm(null); c.run(); }} />}
       {sheet === 'goto' && <GoToFolder start={curDir ? `${curDir}/` : ''} onClose={() => setSheet(null)} onGo={(p) => { setSheet(null); navigate(dirLoc(p)); }} />}
       {sheet === 'connect' && <ConnectServer onClose={() => setSheet(null)} onConnect={connectTo} onBrowse={() => { setSheet(null); navigate({ type: 'network' }); }} />}

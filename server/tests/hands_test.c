@@ -1336,6 +1336,9 @@ static void turns(void) {
     CHECK(turn_begin(":4.2", "Me too", "", HANDS_HINT_AUTO, 0) == HANDS_E_BUSY, "handoff: one turn at a time");
     CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_BUSY, "handoff: one waiting call");
     CHECK(hands_native_guard("hands.resume") == HANDS_G_REFUSE, "handoff: lord.hands.resume refused to an agent's input");
+    CHECK(hands_native_guard("flatpak.allowFolder") == HANDS_G_REFUSE && hands_native_guard("flatpak.revokeFolder") == HANDS_G_REFUSE &&
+          hands_native_guard("flatpak.folderFileOnly") == HANDS_G_REFUSE && hands_native_guard("flatpak.folders") == HANDS_G_NONE &&
+          hands_native_guard("flatpak.openFolder") == HANDS_G_NONE, "a Flatpak app's folders: changed only by the person's input");
     ncur = 0;
     CHECK(hands_resume() == 0 && done_n == 1 && !hands_turn_on(), "handoff: the person's Done");
     CHECK(ncur == 1 && cur_last == HANDS_CUR_MOVE && cur_lx == 300 && cur_ly == 300, "handoff: after Done the agent's cursor is back where it was");

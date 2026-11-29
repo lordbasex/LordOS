@@ -49,6 +49,7 @@
 #include "fpak.h"
 #include "fpspawner.h"
 #include "fplend.h"
+#include "fpfolders.h"
 #include "sec/pathcanon.h"
 #include "sec/json.h"
 
@@ -528,6 +529,9 @@ typedef struct {
     SandboxFilesCfg cfg;
     char home[PATH_MAX], runtime[PATH_MAX], wayland[64], opened[PATH_MAX], cwd[PATH_MAX], x11[32], xauth[64];
     char share[2][PATH_MAX], share_dst[2][FPAK_ID_MAX + 16], lend_dir[FPAK_ID_MAX + 16];   /* a Flatpak app's (flatpak_share) */
+    /* a Flatpak app's folders the person let it change (flatpak_folders): --filesystem each, NULL-terminated */
+    char folder[FPAK_FOLDERS_MAX][PATH_MAX];
+    const char *folders[FPAK_FOLDERS_MAX + 1];
     char buf[2 * SANDBOX_FILES_MAX][PATH_MAX];
     int nbuf, nrw, nro;
 } FilesPlan;
@@ -1045,6 +1049,27 @@ static void flatpak_writable(FilesPlan *p, const char *id, const char *opened) {
     }
 }
 
+/* The folders the person let this app change (fpfolders.h; approved by the maintainer 2026-11-29): each checked again now
+ * (fpf_list live: canonical, no link on its way, a real folder, not hidden, not protected, apps_grant_ok; a folder that
+ * vanished or became a link is skipped with a log line), bound writable over the read-only home as the person's folders
+ * are (one on a mount outside the home is writable in the view already), and given to Flatpak (--filesystem). */
+static void flatpak_folders(FilesPlan *p, const char *id) {
+    int n = fpf_list(id, p->folder, FPAK_FOLDERS_MAX, 1), k = 0;
+    for (int i = 0; i < n; i++) {
+        const char *f = p->folder[i];
+        if (!apps_grant_ok(f) || fsops_protected_resolved(f)) continue;
+        if (path_under(f, p->home)) {
+            int before = p->nrw;
+            plan_add(p, 1, "%s%s", f, "");
+            int listed = p->nrw > before;
+            for (int j = 0; !listed && j < p->nrw; j++) listed = !strcmp(p->cfg.rw[j], f);
+            if (!listed) { fprintf(stderr, "apps: %s: no room for another writable folder: one the person allowed is left out\n", id); continue; }
+        }
+        p->folders[k++] = f;
+    }
+    p->folders[k] = NULL;
+}
+
 /* The view of a Flatpak app. Unrestricted: the home as it is (Flatpak exposes only what its arguments allow) and the
  * session bus, which the app reaches only through Flatpak's filtering proxy (--nosocket=session-bus). Device-restricted:
  * no bus, as for Linux apps. No access to files: an empty home with only its ~/.var/app/<id> (rw), the installation
@@ -1123,6 +1148,7 @@ static FilesPlan *flatpak_plan(const char *id, uint32_t restricted, const char *
          * created or renamed into place (decided by the maintainer on 2026-11-19, after a security review). */
         p->cfg.home_ro = 1;
         flatpak_writable(p, id, opened);
+        flatpak_folders(p, id);
     }
     if (restricted & FW_R_NO_FILES) {
         p->cfg.keep_home = 0;
@@ -1208,11 +1234,12 @@ static int launch_flatpak(const char *id, const char *opened, const char *lent, 
     /* with a lent copy the app gets that copy in its own ~/.var/app/<id>, never the original's folder */
     FilesPlan *plan = flatpak_plan(id, restricted, opened);
     char *argv[FPAK_ARGV_MAX];
-    char *buf = malloc(8192);
+    size_t bufn = 8192 + FPAK_FOLDERS_MAX * (PATH_MAX + 16);
+    char *buf = malloc(bufn);
     FpakRun r = { .id = id, .arch = arch, .branch = branch, .restricted = restricted, .opened_ro = opened && !grant_ok(opened),
                   .home = plan ? plan->home : NULL, .opened = opened, .x11 = plan && plan->cfg.x11,   /* flatpak_x11 */
-                  .lent = lh >= 0 ? lent : NULL };
-    if (!plan || !buf || fpak_argv(&r, argv, buf, 8192) < 0) {
+                  .lent = lh >= 0 ? lent : NULL, .folders = plan && plan->folders[0] ? plan->folders : NULL };
+    if (!plan || !buf || fpak_argv(&r, argv, buf, bufn) < 0) {
         fprintf(stderr, "apps: %s: the Flatpak app's view or command line can't be built: not launched\n", id);
         if (lh >= 0) lent_hooks->abort(lh);
         free(plan);
@@ -1449,6 +1476,31 @@ int apps_launch_flatpak_with(const char *id, const char *path) {
     }
 #endif
     return launch_flatpak(id, real, NULL, -1);
+}
+
+/* fpfolders.h, for Files' "Open with" sheet: would apps_launch_flatpak_with(id, path) lend a copy (the file's folder is
+ * read-only in the app's view), and may that folder be allowed instead? folder gets the file's folder (canonical). → 0
+ * no copy (it opens as is: nothing to ask), 1 a copy and the folder may be allowed (fpf_state says whether to ask), 2 a
+ * copy and the folder can't be allowed (hidden, protected…: lent as before, nothing asked), -1 refused. */
+int apps_flatpak_open_folder(const char *id, const char *path, char *folder, size_t n) {
+    char real[PATH_MAX];
+    struct stat st;
+    if (!id || !fpak_id_ok(id) || !path || !realpath(path, real) || !fsops_allowed(real) || stat(real, &st)) return -1;
+    if (folder && n) folder[0] = 0;
+#if defined(__x86_64__)
+    if (!S_ISREG(st.st_mode)) return 0;
+    FilesPlan *p = flatpak_plan(id, flatpak_restrictions(id), real);
+    int need = p && flatpak_needs_lend(p, real);
+    free(p);
+    if (!need) return 0;
+    char *slash = strrchr(real, '/');
+    if (!slash || slash == real) return 2;
+    *slash = 0;
+    if (folder && n) snprintf(folder, n, "%s", real);
+    return fpf_folder_ok(real) == FPF_OK ? 1 : 2;
+#else
+    return 0;
+#endif
 }
 
 /* A remote desktop or web address for the app that declares that scheme: vnc:// or rdp:// and a strict set of characters.

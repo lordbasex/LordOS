@@ -20,6 +20,7 @@
  * lord-server sends that as SpawnExited to the caller alone. */
 #include "fpspawn.h"
 #include "fpak.h"
+#include "fpfolders.h"
 #include "fpspawner.h"
 #include "lordlog.h"
 #include "sec/appid.h"
@@ -606,7 +607,14 @@ static void do_spawn(DMsg *m, uint32_t caller) {
     struct stat st;
     int x11 = !dev && d && d[0] == ':' && snprintf(xs, sizeof xs, "/proc/%d/root/tmp/.X11-unix/X%s", (int)root, d + 1) < (int)sizeof xs &&
               !lstat(xs, &st) && S_ISSOCK(st.st_mode);
-    FpakRun run = { .id = id, .arch = arch, .branch = branch, .restricted = restricted, .home = home, .x11 = x11 };
+    /* the folders the person let the app change (fpfolders.h), as its first instance got them (none without files) */
+    static char fold[FPAK_FOLDERS_MAX][PATH_MAX];
+    static const char *folders[FPAK_FOLDERS_MAX + 1];
+    int nfo = rr || found || (restricted & FW_R_NO_FILES) ? 0 : fpf_list(id, fold, FPAK_FOLDERS_MAX, 1);
+    for (int i = 0; i < nfo; i++) folders[i] = fold[i];
+    folders[nfo] = NULL;
+    FpakRun run = { .id = id, .arch = arch, .branch = branch, .restricted = restricted, .home = home, .x11 = x11,
+                    .folders = nfo ? folders : NULL };
     static char *argv[FPAK_SPAWN_ARGV_MAX], *envp[512];
     char *abuf = malloc(256 * 1024);
     int argc = rr || found || !abuf ? -1 : fpak_spawn_argv(&run, &sp, argv, abuf, 256 * 1024);

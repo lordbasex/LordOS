@@ -112,6 +112,46 @@ int main(void) {
     r.opened = "relative/x";
     CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
     r.opened = NULL;
+    /* the folders the person let the app change (fpfolders.h): writable --filesystem each, before the id; a wrong one,
+     * too many, or with the no-files restriction: no command line at all */
+    {
+        static const char *const two[] = { "/home/a/a-validar/qa-flatpak", "/media/a/Disk/Work", NULL };
+        r.folders = two;
+        r.opened = "/home/a/a-validar/qa-flatpak/x.odt";
+        n = fpak_argv(&r, argv, buf, sizeof buf);
+        int id_at = idx(argv, "org.gnome.Calculator");
+        CHECK(n > 0 && idx(argv, "--filesystem=/home/a/a-validar/qa-flatpak") > 0 && idx(argv, "--filesystem=/home/a/a-validar/qa-flatpak") < id_at);
+        CHECK(idx(argv, "--filesystem=/media/a/Disk/Work") > 0 && idx(argv, "--filesystem=/media/a/Disk/Work") < id_at);
+        CHECK(!has(argv, "--filesystem=/home/a/a-validar/qa-flatpak:ro") && !strcmp(argv[n - 1], "/home/a/a-validar/qa-flatpak/x.odt"));
+        r.opened = NULL;
+        static const char *const bad[][2] = { { "/home/a/x:ro", NULL }, { "/home/a/x:create", NULL }, { "relative", NULL },
+                                              { "/", NULL }, { "/home/a//x", NULL }, { "/home/a/./x", NULL }, { "/home/a/../x", NULL },
+                                              { "/home/a/x/", NULL }, { "/home/a/x\ny", NULL }, { "/home/a/\x01", NULL } };
+        for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            const char *one[2] = { bad[i][0], NULL };
+            r.folders = one;
+            CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
+        }
+        const char *many[FPAK_FOLDERS_MAX + 2];
+        char names[FPAK_FOLDERS_MAX + 1][32];
+        for (int i = 0; i <= FPAK_FOLDERS_MAX; i++) { snprintf(names[i], sizeof names[i], "/home/a/f%d", i); many[i] = names[i]; }
+        many[FPAK_FOLDERS_MAX] = NULL;
+        r.folders = many;
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) > 0);              /* FPAK_FOLDERS_MAX fit */
+        r.restricted = FW_R_NO_NETWORK | FW_R_NO_USB | FW_R_NO_BLUETOOTH | FW_R_NO_MIC | FW_R_NO_CAMERA;
+        r.opened = "/home/a/f0/x.odt";
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) > 0);              /* with every other option too */
+        r.restricted = 0;
+        r.opened = NULL;
+        many[FPAK_FOLDERS_MAX] = names[FPAK_FOLDERS_MAX];
+        many[FPAK_FOLDERS_MAX + 1] = NULL;
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);              /* one more doesn't */
+        r.folders = two;
+        r.restricted = FW_R_NO_FILES;
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);              /* no files: never a folder */
+        r.restricted = 0;
+        r.folders = NULL;
+    }
     /* "Open with" through a lent copy (fplent.h): only a copy in the app's own lent folder, after the id, no --filesystem */
     {
         char lent[1024], other[1024];

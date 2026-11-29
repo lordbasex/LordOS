@@ -6,10 +6,12 @@
 // lets a person who tried it leave nothing behind.
 import {
   View, Text, useLocale, useTheme, useStore, Button, Toggle, ConfirmDialog, WindowSheet, formatBytes, errorText, wm,
-  spacing, typeScale, flathub as F, admin, useSettings, fs,
+  spacing, typeScale, flathub as F, admin, useSettings, fs, useLauncherApps, useKeyboard, direction, FilePicker, compareNames,
+  flatpakFoldersModel as FM, allowFolderFor,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Stack, Section, SettingRow, ValueRow, Note, Actions, Message } from './ui.jsx';
+import { subPage } from './subpage.js';
 
 // the libraries installing flatpak brought (docs/FLATPAK.md, test plan step 1): removed with it when nothing else needs them
 const WITH = ['libostree-1-1', 'libappstream5', 'libmalcontent-0-0'];
@@ -51,7 +53,108 @@ function removalPlan() {
   return tryPlan(['flatpak', ...WITH.filter(installed)]) || tryPlan(['flatpak']);
 }
 
+// ---- each app's page: "Folders this app may change" (docs/FLATPAK.md, "Folders an app may change"; sdk/flatpakfolders.jsx)
+// The whole Flatpak page is person-only and never lent to an AI agent (sdk/handsdeny.js); lord-server refuses the list's
+// changes to an agent's input too and checks every folder again.
+const readFolders = () => { try { return typeof lord !== 'undefined' && lord.flatpak?.folders ? lord.flatpak.folders() : { apps: {} }; } catch (e) { return { apps: {} }; } };
+
+// a path reads left to right in every language ("~/a-validar/qa-flatpak", never "a-validar/qa-flatpak/~"), at the row's start
+const pathStyle = () => ({ direction: 'ltr', textAlign: direction() === 'rtl' ? 'right' : 'left' });
+
+function Crumb({ here, onBack }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View focusable onClick={onBack} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') onBack(); }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, marginInlineStart: -8, borderRadius: 6 }}>
+        <Text style={{ fontSize: 17, color: t.accent, transform: direction() === 'rtl' ? 'scaleX(-1)' : undefined }}>‹</Text>
+        <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.accent }}>{tr('flathub.settings.title')}</Text>
+      </View>
+      <Text style={{ fontSize: typeScale.callout, color: t.textDim }}>›</Text>
+      <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text }}>{here}</Text>
+    </View>
+  );
+}
+
+function AppFolders({ app, onBack }) {
+  const { t: tr } = useLocale();
+  const [gen, setGen] = useState(0);
+  const [pick, setPick] = useState(false);
+  const [ask, setAsk] = useState(null);            // the folder to remove, while the confirmation shows
+  const [msg, setMsg] = useState(null);
+  const [home] = useState(homeDir);
+  const list = FM.listFor(readFolders(), app.id);
+  void gen;
+  useKeyboard((ev) => { if (ev.key === 'Escape' && !pick && !ask) onBack(); });
+  const add = (paths) => {
+    setPick(false);
+    const path = [].concat(paths)[0];
+    if (!path) return;
+    const why = allowFolderFor(app, path);
+    setMsg(why ? { ok: false, text: `${tr('flathub.folders.failedTitle', { app: app.name, folder: FM.folderName(path) })} ${tr(FM.whyKey(why))}` }
+      : { ok: true, text: tr('flathub.folders.allowedTitle', { app: app.name, folder: FM.folderName(path) }) });
+    setGen((g) => g + 1);
+  };
+  const remove = () => {
+    const path = ask;
+    setAsk(null);
+    let ok = false;
+    try { ok = lord.flatpak.revokeFolder(app.id, path) === true; } catch (e) { ok = false; }
+    setMsg(ok ? { ok: true, text: tr('flathub.folders.removed', { folder: FM.folderName(path) }) } : { ok: false, text: tr('flathub.folders.why.write') });
+    setGen((g) => g + 1);
+  };
+  const forget = (path) => {
+    try { lord.flatpak.folderFileOnly(app.id, path, false); } catch (e) { /* stays */ }
+    setGen((g) => g + 1);
+  };
+  return (
+    <Stack>
+      <Crumb here={app.name} onBack={onBack} />
+      <Section title={tr('flathub.folders.listTitle')} footer={tr('flathub.folders.listFooter', { app: app.name })}>
+        {list.allow.length ? list.allow.map((f) => (
+          <SettingRow key={f.path} label={FM.shownPath(f.path, home)} labelStyle={pathStyle()} hint={f.ok ? null : tr('flathub.folders.unavailable')}>
+            <Button small label={tr('flathub.folders.remove')} onClick={() => setAsk(f.path)} />
+          </SettingRow>
+        )) : <SettingRow label={tr('flathub.folders.none')} />}
+        <Actions style={{ paddingVertical: spacing.s }}>
+          <Button small label={tr('flathub.folders.add')} onClick={() => { setMsg(null); setPick(true); }} />
+        </Actions>
+      </Section>
+      {list.only.length ? (
+        <Section title={tr('flathub.folders.onlyTitle')} footer={tr('flathub.folders.onlyFooter', { app: app.name })}>
+          {list.only.map((p) => (
+            <SettingRow key={p} label={FM.shownPath(p, home)} labelStyle={pathStyle()}>
+              <Button small label={tr('flathub.folders.askAgain')} onClick={() => forget(p)} />
+            </SettingRow>
+          ))}
+        </Section>
+      ) : null}
+      {msg ? <Message msg={msg} /> : null}
+      {pick ? (
+        <FilePicker mode="folder" start={home} title={tr('flathub.folders.pickerTitle', { app: app.name })} onClose={() => setPick(false)} onPick={add} />
+      ) : null}
+      {ask ? (
+        <Over>{(area) => (
+          <ConfirmDialog area={area} handsDeny title={tr('flathub.folders.removeTitle', { app: app.name, folder: FM.folderName(ask) })}
+            detail={tr('flathub.folders.removeDetail', { app: app.name })} okLabel={tr('flathub.folders.remove')}
+            cancelLabel={tr('flathub.folders.cancel')} onOk={remove} onCancel={() => setAsk(null)} />
+        )}</Over>
+      ) : null}
+    </Stack>
+  );
+}
+
 export function FlatpakSettings() {
+  const view = useStore(subPage);
+  const launcher = useLauncherApps();
+  const apps = FM.flatpakApps(launcher, compareNames);
+  const app = view ? apps.find((a) => a.id === view) : null;
+  if (app) return <AppFolders app={app} onBack={() => subPage.set(null)} />;
+  return <FlatpakMain apps={apps} />;
+}
+
+function FlatpakMain({ apps }) {
   const { t: tr } = useLocale();
   const th = useTheme();
   useSettings((s) => s.flathub);
@@ -84,6 +187,7 @@ export function FlatpakSettings() {
   }, [has, gen]);
   // an app installed or removed elsewhere (a terminal, a .flatpakref) changes the count while this page shows
   useEffect(() => (has ? F.watchInstalled() : undefined), [has]);
+  const [folders] = useState(readFolders);
   const size = (r) => (r === undefined ? tr('files.info.calculating') : r ? `${formatBytes(r.size)}${r.complete === false ? '+' : ''}` : '—');
 
   const start = () => {
@@ -127,6 +231,19 @@ export function FlatpakSettings() {
           {has ? <Button small destructive label={tr('flathub.settings.removeAll')} disabled={busy || !!s.job || !admin.available()} onClick={start} /> : null}
         </Actions>
       </Section>
+      {apps.length ? (
+        <Section title={tr('flathub.folders.appsTitle')} footer={tr('flathub.folders.appsFooter')}>
+          {apps.map((a) => {
+            const n = FM.listFor(folders, a.id).allow.length;
+            return (
+              <SettingRow key={a.id} label={a.name} hint={n ? tr('flathub.folders.count', { count: n }) : tr('flathub.folders.countNone')}
+                icon={a.Icon ? <a.Icon size={22} /> : null} onClick={() => subPage.set(a.id)}>
+                <Text style={{ fontSize: 15, color: th.textDim, transform: direction() === 'rtl' ? 'scaleX(-1)' : undefined }}>›</Text>
+              </SettingRow>
+            );
+          })}
+        </Section>
+      ) : null}
       {busy || s.job ? <Note>{s.job ? tr(`flathub.job.${s.job.kind}`, { name: s.job.name }) : tr('flathub.settings.removing')}</Note> : null}
       {msg ? <Message msg={msg} /> : null}
       {ask ? (
