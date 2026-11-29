@@ -626,7 +626,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Store, and a system updated from 0.8.9.6.2 keeps both.
   - **Two new packages, the same files at the same paths.** `lordos-machines` (`tools/iso/mkdeb-machines.sh`, amd64 and
     arm64): `lord-vm`, `lord-vmdisplay`, `lord-vmunpack`, `lord-pgpv`, the `machines`/`lordvm` command and its bash
-    completion, `lord-vm-usb.so`, `lordos-venus-shim.so`, the Guest Tools disc, the Windows guest tools and the GVT-g ROM
+    completion, `lord-vm-usb.so`, `lordos-venus-shim.so`, the Guest Tools disc, the guest tools `.exe` and the GVT-g ROM
     (amd64), `assets/machines` with the makers' pinned keys, and Machines' logind (shutdown delay) and tmpfiles (shared
     memory pages) settings; its postinst applies both at once. `lordos-databases` (`tools/iso/mkdeb-databases.sh`):
     `lord-sql`. `tools/iso/mkdeb.sh` no longer installs any of them (its check that every built program is packaged
