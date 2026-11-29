@@ -147,7 +147,12 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
     person's always wins. `"default"` is its old name (0.8.9 to 0.8.9.6.2). Every official theme names one (Flow
     `lumo-celestial`, Classic `royal-waves`, Workspaces `cyberpunk-panorama`, Luna `abstract-07-paper-hills`).
 
-  Workspaces' `theme.json` uses all three.
+  - `"mode": "light"` or `"dark"`: (0.8.9.6.3) the mode the theme starts in. When the person switches to it,
+    `themes.use` brings back the mode they last used in that theme, and only when they never used it uses this one;
+    the theme they leave keeps its mode for next time (`themeModePatch` in `sdk/thememeta.js`, `settings.themeModes`).
+    With Settings → Appearance → Mode → Automatic nothing changes. Luna declares `"light"`.
+
+  Workspaces' `theme.json` uses the first three.
 - Five optional fields that Settings → Appearance shows on the theme's card and page (checked by
   `cleanThemeMeta` in `sdk/thememeta.js`; an invalid value is dropped):
 
@@ -395,7 +400,9 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
   `keyboard.label(keyboard.active())`, `keyboard.next()`. See
   `themes/default/components/ControlCenter.jsx` and `themes/classic/components/QuickSettings.jsx`.
 - **Status area:** `<StatusItems color={…} />` (items apps register with `registerStatusItem`, such
-  as the network item) and `<PrivacyIndicators />` (camera, microphone, screen in use).
+  as the network item) and `<PrivacyIndicators />` (camera, microphone, screen in use). A bar on the side of the
+  display passes `vertical` (0.8.9.6.3): the items one under the other, each `height` tall, instead of a row that
+  would be wider than the bar (Celeste's rail puts that column in a rounded group).
 - **Notifications:** banners are drawn by the SDK (`NotificationBanner`, placed by `startShell`);
   `setBannerPlacement('bottom')` puts them above a bottom taskbar. A notification centre reads
   `notifyHistory` (and `useNotifications()` for what is on screen), with `dismissNotification(id)`

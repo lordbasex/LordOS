@@ -13,6 +13,9 @@
 //                  makes it cat:<id>, sdk/wallpapers.js themeWallpaperRef), and Settings → Wallpaper's slideshow
 //                  (sdk/slideshowmodel.js). "default" is the same as "id" (0.8.9 to 0.8.9.6.2). Read as wallpaperId
 //                  (and wallpaperDefault, its old name) and wallpaperSlideshow.
+//   mode           "light" | "dark": (0.8.9.6.3) the mode the theme starts in when the person switches to it and never
+//                  used it in another mode (Luna: light). Read as defaultMode; applied by themes.use through
+//                  themeModePatch, never while Settings → Appearance → Mode is Automatic.
 //   displayApps    true: the theme offers the apps used on each display (sdk/displayapps.js); Settings shows, with its
 //                  options, the switch that records them and "Clear"
 //   community      true: a theme LordOS didn't make; Settings → Appearance marks it "Community · unofficial"
@@ -121,6 +124,7 @@ export function cleanThemeMeta(meta, id = '') {
   const wpId = [wp.id, wp.default].find((x) => typeof x === 'string' && WALLPAPER.test(x)) || null;
   return { sketch: sketch && Object.keys(sketch).length ? sketch : null, options, desktopArrows: m.desktopArrows === true, displayApps: m.displayApps === true,
     wallpaperId: wpId, wallpaperDefault: wpId, wallpaperSlideshow: wp.slideshow === true,
+    defaultMode: m.mode === 'light' || m.mode === 'dark' ? m.mode : '',
     community: m.community === true, author: themeAuthor(m.author), email: themeEmail(m.email), organization: themeOrganization(m.organization),
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
@@ -143,6 +147,23 @@ export function lordosAtLeast(current, min) {
 export function themeNeedsNewer(theme, current) {
   const min = theme && typeof theme.minLordOS === 'string' ? theme.minLordOS : '';
   return min && !lordosAtLeast(current, min) ? min : '';
+}
+
+// (0.8.9.6.3) The settings patch for a switch from theme `from` to the theme `to` (its themes.list entry): the mode
+// follows the theme. The one being left keeps the mode it had (settings.themeModes[<id>]), so coming back to it brings
+// that mode back; the new one gets its own remembered mode, else its theme.json "mode" (defaultMode), else the mode
+// stays as it is. With Settings → Appearance → Mode → Automatic the mode is the sun's in every theme: nothing changes.
+export function themeModePatch(settings, from, to) {
+  const s = settings && typeof settings === 'object' ? settings : {};
+  if (s.modeAuto) return {};
+  const raw = s.themeModes && typeof s.themeModes === 'object' && !Array.isArray(s.themeModes) ? s.themeModes : {};
+  const memo = {};
+  for (const [k, v] of Object.entries(raw)) if (/^[a-z][a-z0-9-]{0,31}$/.test(k) && (v === 'light' || v === 'dark')) memo[k] = v;
+  const now = s.mode === 'light' ? 'light' : 'dark';
+  if (typeof from === 'string' && from) memo[from] = now;
+  const id = to && typeof to.id === 'string' ? to.id : '';
+  const want = (Object.prototype.hasOwnProperty.call(memo, id) && memo[id]) || (to && (to.defaultMode === 'light' || to.defaultMode === 'dark') ? to.defaultMode : '');
+  return want && want !== now ? { themeModes: memo, mode: want } : { themeModes: memo };
 }
 
 // The value of a theme option in the settings (its default when unset or not one of its choices).

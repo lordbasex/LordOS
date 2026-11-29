@@ -446,6 +446,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **Luna starts in Light mode; the mode follows the desktop style** (2026-11-29, the maintainer's QA on 0.8.9.6.3~ws185).
+  A theme's `theme.json` may say `"mode": "light"` or `"dark"` (`sdk/thememeta.js`, read as `defaultMode`; lord-themec
+  refuses any other value). `themes.use` now remembers the mode each style was last used in (`settings.themeModes`, a
+  new key, no migration) and, when switching, brings back the new style's own mode, else its `theme.json` mode, else
+  keeps the current one (`themeModePatch`). Someone in dark Flow who picks Luna gets Luna in Light; back in Flow it is
+  dark again; a person who switches Luna to Dark keeps Dark there. With Settings → Appearance → Mode → Automatic
+  nothing changes. Luna 0.8.9.6.3 (LordOS-themes-official 9d6d74c) declares `"light"`; the other official styles none.
+  Documented in docs/THEMES-GUIDE.md; tested by `server/tests/theme_mode_test.mjs` (in `make test`).
+- **`<StatusItems vertical>`: the apps' status items one under the other, for a bar on the side of the display**
+  (2026-11-29). In Celeste's 48 px rail the row of items (Cleaner, Cloud, the on-screen keyboard) was wider than the
+  bar and cut: tiny pieces of icons and a cloud's "!" badge alone. With `vertical` each item is `height` tall in a
+  column that is only as tall as the items that draw something. Celeste 1.0.1 (LordOS-themes-community, local branch
+  fix/status-icons) uses it in a rounded group like its Bluetooth and sound pill, tinted like those icons.
 - **Hands: the agent's cursor stays on the screen for the whole session** (2026-11-29, the maintainer's request: it
   faded out 4 s after each action, which made the agent hard to follow). Like Claude in Chrome's, the violet cursor now
   stays where the agent last acted until the session ends. `server/src/hands/handscur.c` gives it states: *active*
@@ -580,6 +593,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Luna: the close button's X is centred in its red button** (2026-11-29, the maintainer's QA on 0.8.9.6.3~ws185). The
+  two crossed bars were `position: absolute` inside a box with `alignItems: center`, which lord-server's layout (as
+  CSS) doesn't apply to absolute children: they sat at the box's top. Each bar now gets its own left and top, centred at
+  the normal, large and very large button sizes and at every scale (themes/luna/glyphs.jsx, synced from
+  LordOS-themes-official 9d6d74c).
 - Settings → Artificial intelligence → Image: the "Before and after" picture is a real comparison now, made with LordOS's own lord-upscale: a detail of the Aurora wallpaper shrunk to 240 × 135, then enlarged 4× with plain bicubic scaling (left) and with Real-ESRGAN x4plus (right). The old picture was so small that both halves looked the same.
 
 - **Installing a community style from the catalog downloads it: Celeste and Meridian no longer fail with "couldn't

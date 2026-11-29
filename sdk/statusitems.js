@@ -39,10 +39,13 @@ export function lightColor(color) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b >= 140;
 }
 
-export function StatusItems({ color, height = 22 }) {
+// vertical (0.8.9.6.3): one item under the other, each `height` tall, for a bar on the side of the display (Celeste's
+// rail); a row of them there was wider than the bar and cut (a cloud's "!" badge left alone). The column is only as
+// tall as the items that draw something, so a theme's group around it with no padding of its own vanishes when none do.
+export function StatusItems({ color, height = 22, vertical = false }) {
   const list = useStore(statusItems);
   if (!list.length) return null;
-  return h(View, { style: { flexDirection: 'row', alignItems: 'center', height } },
+  return h(View, { style: vertical ? { flexDirection: 'column', alignItems: 'center' } : { flexDirection: 'row', alignItems: 'center', height } },
     ...list.map(({ id, Component }) => h(Component, { key: id, color, height })));
 }
 

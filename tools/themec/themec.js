@@ -679,6 +679,7 @@
       else for (const c of m.capabilities) if (!CAPABILITIES.includes(c)) err('capabilities', `"capabilities": "${String(c).slice(0, 40)}" is not one of ${CAPABILITIES.join(', ')}`);
     }
     if (m.minLordOS !== undefined && (typeof m.minLordOS !== 'string' || !/^[0-9]{1,5}(\.[0-9]{1,5}){1,5}$/.test(m.minLordOS))) err('minLordOS', '"minLordOS": a LordOS version such as "0.8.9.6.2"');
+    if (m.mode !== undefined && m.mode !== 'light' && m.mode !== 'dark') err('mode', '"mode": "light" or "dark", the mode the theme starts in');
     void id;
     return m;
   }
