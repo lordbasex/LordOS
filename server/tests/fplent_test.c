@@ -8,7 +8,8 @@
  *      temporary file left);
  *   4. the original changed meanwhile: both kept, "<name> (from <App>)<.ext>", the person told; later saves go there;
  *   5. a put-back that fails (the folder not writable): told, the copy kept, retried at the next save;
- *   6. the app exits (the scope empties): the lent folder (lock files too) and the record go;
+ *   6. the app exits (the scope empties): the lent folder (lock files too) and the record go; what else the app saved
+ *      there (a Save As with another name, a folder) goes to the Trash, never deleted, and the person is told;
  *   7. it exits and the put-back fails: kept and offered (pending), recovered;
  *   8. lord-server stopped before the app (crash): at the next start a copy with changes is offered and recovered, one
  *      already put back is removed silently, a discarded one goes to the Trash; an invalid record is removed;
@@ -272,11 +273,34 @@ int main(void) {
     snprintf(q, sizeof q, "%s", copy);
     *strrchr(q, '/') = 0;
     CHECK(entries(q) >= 2, "6: the app's lock file is in the lent folder");
+    {   /* the app's Save As starts in the copy's folder: another name, a folder made there, an empty file */
+        char f[2400];
+        snprintf(f, sizeof f, "%s/report v2.docx", q); put(f, "saved as");
+        snprintf(f, sizeof f, "%s/Drafts", q); mkdir(f, 0700);
+        snprintf(f, sizeof f, "%s/Drafts/d.odt", q); put(f, "draft");
+        snprintf(f, sizeof f, "%s/empty.odt", q); put(f, "");
+    }
+    int ev6 = events;
     scope(ID, 0);
     settle();
     CHECK(fplent_state(h) == FPLENT_S_FREE, "6: the app exited: done");
     CHECK(!exists(q), "6: the lent folder (copy and lock file) is gone");
     CHECK(entries(rec) == 0, "6: the record is gone");
+    {
+        char f[2400];
+        snprintf(f, sizeof f, "%s/.local/share/Trash/files/report v2.docx", home);
+        CHECK(is(f, "saved as"), "6: a Save As with another name in the lent folder goes to the Trash, not deleted");
+        snprintf(f, sizeof f, "%s/.local/share/Trash/files/Drafts/d.odt", home);
+        CHECK(is(f, "draft"), "6: a folder the app made there goes to the Trash with what it holds");
+        snprintf(f, sizeof f, "%s/.local/share/Trash/files/empty.odt", home);
+        CHECK(!exists(f), "6: an empty file is just removed");
+        snprintf(f, sizeof f, "%s/.local/share/Trash/files/report.odt", home);
+        CHECK(!exists(f), "6: the copy put back and the lock file aren't sent to the Trash");
+        CHECK(events == ev6 + 1 && !strcmp(last_state, "trashed") && last_saved[0],
+              "6: the person is told once, with the file's place");
+        snprintf(f, sizeof f, "%s/Projects", home);
+        CHECK(!exists(strcat(f, "/report v2.docx")), "6: nothing else is written in the original's folder");
+    }
 
     /* 7 */
     if (geteuid() != 0) {

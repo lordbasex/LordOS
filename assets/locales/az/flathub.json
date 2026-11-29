@@ -219,5 +219,7 @@
   "lent.discardFailed": "“{name}” nüsxəsi Səbətə köçürülə bilmədi.",
   "lent.readOnlyTitle": "“{name}” {app} tətbiqində yalnız oxumaq üçün açılır",
   "lent.remoteBody": "O, şəbəkə və ya bulud qovluğundadır; LordOS saxlanılmış versiyanı ora təhlükəsiz qaytara bilməz. Redaktə etmək üçün onu Sənədlər qovluğunuza köçürün.",
-  "lent.bigBody": "256 MB-dan böyükdür; LordOS-un {app} tətbiqinə redaktə edilə bilən nüsxə verməsi üçün çox böyükdür. Redaktə etmək üçün onu Sənədlər qovluğunuza köçürün."
+  "lent.bigBody": "256 MB-dan böyükdür; LordOS-un {app} tətbiqinə redaktə edilə bilən nüsxə verməsi üçün çox böyükdür. Redaktə etmək üçün onu Sənədlər qovluğunuza köçürün.",
+  "lent.trashedTitle": "{app} tətbiqinin “{name}” yanında saxladığı fayllar Zibil qutusundadır",
+  "lent.trashedBody": "{app} onları öz nüsxəsinin qovluğunda saxladı; LordOS tətbiq bağlananda həmin qovluğu silir. Onları Zibil qutusundan bərpa edin, yeni faylları isə Sənədlər və ya digər qovluqlarınızda saxlayın."
 }

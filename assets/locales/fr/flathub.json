@@ -219,5 +219,7 @@
   "lent.discardFailed": "Impossible de mettre à la corbeille la copie de « {name} ».",
   "lent.readOnlyTitle": "« {name} » s'ouvre en lecture seule dans {app}",
   "lent.remoteBody": "Il se trouve dans un dossier réseau ou cloud, où LordOS ne peut pas remettre une version enregistrée en toute sécurité. Copiez-le dans votre dossier Documents pour le modifier.",
-  "lent.bigBody": "Il dépasse 256 Mo, trop pour que LordOS prête à {app} une copie modifiable. Copiez-le dans votre dossier Documents pour le modifier."
+  "lent.bigBody": "Il dépasse 256 Mo, trop pour que LordOS prête à {app} une copie modifiable. Copiez-le dans votre dossier Documents pour le modifier.",
+  "lent.trashedTitle": "Les fichiers que {app} a enregistrés à côté de « {name} » sont dans la Corbeille",
+  "lent.trashedBody": "{app} les a enregistrés dans le dossier de sa copie, que LordOS supprime à la fermeture de l’app. Restaurez-les depuis la Corbeille, et enregistrez les nouveaux fichiers dans Documents ou un autre de vos dossiers."
 }

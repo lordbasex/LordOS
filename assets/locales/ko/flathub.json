@@ -219,5 +219,7 @@
   "lent.discardFailed": "'{name}'의 사본을 휴지통으로 옮기지 못했습니다.",
   "lent.readOnlyTitle": "'{name}'은(는) {app}에서 읽기 전용으로 열립니다",
   "lent.remoteBody": "네트워크 또는 클라우드 폴더에 있어 LordOS가 저장된 버전을 안전하게 되돌려 놓을 수 없습니다. 편집하려면 문서 폴더로 복사하세요.",
-  "lent.bigBody": "256MB를 넘어 LordOS가 {app}에 편집 가능한 사본을 빌려주기에는 너무 큽니다. 편집하려면 문서 폴더로 복사하세요."
+  "lent.bigBody": "256MB를 넘어 LordOS가 {app}에 편집 가능한 사본을 빌려주기에는 너무 큽니다. 편집하려면 문서 폴더로 복사하세요.",
+  "lent.trashedTitle": "{app}이(가) “{name}” 옆에 저장한 파일은 휴지통에 있습니다",
+  "lent.trashedBody": "{app}이(가) 사본의 폴더에 저장했으며, 이 폴더는 앱이 닫힐 때 LordOS가 제거합니다. 휴지통에서 복원하고, 새 파일은 문서나 다른 내 폴더에 저장하세요."
 }

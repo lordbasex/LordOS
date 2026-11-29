@@ -219,5 +219,7 @@
   "lent.discardFailed": "No s'ha pogut moure a la Paperera la còpia de «{name}».",
   "lent.readOnlyTitle": "«{name}» s'obre només de lectura a {app}",
   "lent.remoteBody": "És en una carpeta de xarxa o del núvol, on LordOS no pot retornar una versió desada de manera segura. Copia'l a la carpeta Documents per editar-lo.",
-  "lent.bigBody": "Fa més de 256 MB, massa perquè LordOS presti a {app} una còpia editable. Copia'l a la carpeta Documents per editar-lo."
+  "lent.bigBody": "Fa més de 256 MB, massa perquè LordOS presti a {app} una còpia editable. Copia'l a la carpeta Documents per editar-lo.",
+  "lent.trashedTitle": "Els fitxers que {app} ha desat al costat de «{name}» són a la Paperera",
+  "lent.trashedBody": "{app} els ha desat a la carpeta de la seva còpia, que LordOS elimina quan l’app es tanca. Restaura’ls des de la Paperera i desa els fitxers nous a Documents o a una altra de les teves carpetes."
 }

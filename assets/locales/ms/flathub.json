@@ -219,5 +219,7 @@
   "lent.discardFailed": "Salinan “{name}” tidak dapat dialihkan ke Tong Sampah.",
   "lent.readOnlyTitle": "“{name}” dibuka baca sahaja dalam {app}",
   "lent.remoteBody": "Fail ini berada dalam folder rangkaian atau awan, tempat LordOS tidak dapat mengembalikan versi yang disimpan dengan selamat. Salin ke folder Dokumen untuk mengeditnya.",
-  "lent.bigBody": "Saiznya melebihi 256 MB, terlalu besar untuk LordOS meminjamkan salinan boleh edit kepada {app}. Salin ke folder Dokumen untuk mengeditnya."
+  "lent.bigBody": "Saiznya melebihi 256 MB, terlalu besar untuk LordOS meminjamkan salinan boleh edit kepada {app}. Salin ke folder Dokumen untuk mengeditnya.",
+  "lent.trashedTitle": "Fail yang disimpan oleh {app} di sebelah “{name}” berada dalam Tong Sampah",
+  "lent.trashedBody": "{app} menyimpannya dalam folder salinannya, yang dibuang oleh LordOS apabila apl ditutup. Pulihkannya daripada Tong Sampah, dan simpan fail baharu dalam Dokumen atau folder anda yang lain."
 }

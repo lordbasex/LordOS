@@ -219,5 +219,7 @@
   "lent.discardFailed": "The copy of “{name}” couldn't be moved to the Trash.",
   "lent.readOnlyTitle": "“{name}” opens read-only in {app}",
   "lent.remoteBody": "It's on a network or cloud folder, where LordOS can't put a saved version back safely. Copy it to your Documents folder to edit it.",
-  "lent.bigBody": "It's over 256 MB, too large for LordOS to lend {app} an editable copy. Copy it to your Documents folder to edit it."
+  "lent.bigBody": "It's over 256 MB, too large for LordOS to lend {app} an editable copy. Copy it to your Documents folder to edit it.",
+  "lent.trashedTitle": "Files {app} saved next to “{name}” are in the Trash",
+  "lent.trashedBody": "{app} saved them in the folder of its copy, which LordOS removes when the app closes. Restore them from the Trash, and save new files into Documents or another of your folders."
 }

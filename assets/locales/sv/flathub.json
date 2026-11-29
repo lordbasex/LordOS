@@ -219,5 +219,7 @@
   "lent.discardFailed": "Kopian av ”{name}” kunde inte flyttas till papperskorgen.",
   "lent.readOnlyTitle": "”{name}” öppnas skrivskyddad i {app}",
   "lent.remoteBody": "Den ligger i en nätverks- eller molnmapp där LordOS inte kan lägga tillbaka en sparad version på ett säkert sätt. Kopiera den till mappen Dokument för att redigera den.",
-  "lent.bigBody": "Den är större än 256 MB, för stor för att LordOS ska låna ut en redigerbar kopia till {app}. Kopiera den till mappen Dokument för att redigera den."
+  "lent.bigBody": "Den är större än 256 MB, för stor för att LordOS ska låna ut en redigerbar kopia till {app}. Kopiera den till mappen Dokument för att redigera den.",
+  "lent.trashedTitle": "Filer som {app} sparade bredvid ”{name}” ligger i Papperskorgen",
+  "lent.trashedBody": "{app} sparade dem i mappen för sin kopia, som LordOS tar bort när appen stängs. Återställ dem från Papperskorgen och spara nya filer i Dokument eller en annan av dina mappar."
 }

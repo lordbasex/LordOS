@@ -73,6 +73,15 @@ export function flatpakLentEvent(d) {
     case 'failed':
       notify({ app: 'files', title: t('flathub.lent.failedTitle', { name: d.name, app: d.app }), body: t('flathub.lent.failedBody') });
       break;
+    case 'trashed':
+      // a "Save As" into the copy's folder: when the app exited those files went to the Trash, never deleted
+      notify({
+        app: 'files',
+        title: t('flathub.lent.trashedTitle', { name: d.name, app: d.app }),
+        body: t('flathub.lent.trashedBody', { app: d.app }),
+        actions: d.path ? [{ id: 'show', label: t('flathub.lent.show'), run: () => revealPath(d.path) }] : [],
+      });
+      break;
     case 'pending': offerPending(); break;
     // Recover and Move to Trash are queued (lord-server copies off its main thread): only a failure comes back
     case 'recover-failed': notify({ app: 'files', title: t('flathub.lent.recoverFailed', { name: d.name }) }); offerPending(); break;

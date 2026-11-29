@@ -80,6 +80,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   texts in all 35 languages. Tests: `build/fplent-test` (65 checks with a fake scope and a fake Flatpak-like app that
   saves as LibreOffice does; an 8 MB lend and put-back on a disk slowed to 100 ms per MB return at once while the loop
   keeps turning; also clean under ThreadSanitizer) and new `build/fpak-test` cases. Not yet tried with LibreOffice itself on a VM.
+  - **Fixed before release: a "Save As" into the lent folder was deleted when the app exited.** Found by the ws185 QA:
+    LibreOffice's own file dialog (it never uses the FileChooser portal: its GTK 3 plugin has no
+    `GtkFileChooserNative`) starts in the folder of the document, which for a lent copy is
+    `~/.var/app/<id>/lordos-lent/<token>/`, and that folder is writable, so a Save As with another name or format
+    landed there and was removed with the folder at exit. Now, when the folder is cleaned (the app exited, a copy
+    discarded, an old record), every other regular file or folder the app left there (not hidden, not empty, the
+    person's, one name) goes to the person's Trash first (`trash_extras`, `fstrash_put_at`, in the worker); if one
+    can't, nothing of the folder is removed. The person gets a notification ("Files {app} saved next to “{name}” are
+    in the Trash", with **Show**; event `trashed`, `sdk/flatpaklent.js`, two texts in all 35 languages). Still only
+    the copy's name is ever written in the original's folder. Tests: `build/fplent-test` 71 checks (new: a Save As
+    with another name and a folder made there go to the Trash with their text, an empty file and the lock file don't,
+    the copy put back isn't trashed, one notice, nothing new in the original's folder).
+  - Not fixed, needs a decision (docs/FLATPAK.md, "Saving a new document outside the person's folders"): saving a
+    *new* document from a Flatpak app's own file dialog into a folder of the home outside `user-dirs.dirs` (for
+    example `~/Projects/…`) still fails ("access denied"), because the home is read-only in the app's view
+    (`home_ro`) and an in-app dialog asks LordOS nothing.
 
 - **Classic, Workspaces and Luna ship in their own package, `lordos-themes`, with its own signed code manifest**
   (approved by the maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/SIGNING.md "Package

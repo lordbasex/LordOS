@@ -1271,6 +1271,13 @@ line in `fpak.c` (`FpakRun.lent`):
   exited when that cgroup's `cgroup.events` says `populated 0` (watched with inotify; never process names). A scope that
   never had a process 60 s after the launch counts as exited. Then the copy, the app's lock and temporary files and the
   folder are removed (no link followed), and the record.
+- **What else the app saved there goes to the Trash** (found by the ws185 QA, 2026-11-29). An app's own file dialog
+  starts in the document's folder, here the lent folder, which is writable: a "Save As" with another name or format
+  lands next to the copy. Before the folder is removed, every other regular file or folder in it that isn't hidden (the
+  lock file, temporary files), empty, a link or a file with a second name, and is the person's, goes to the person's
+  Trash (`trash_extras`), and the person is told once (event `trashed`, "Files {app} saved next to “{name}” are in the
+  Trash", with **Show**). If one can't go, nothing of the folder is removed. They are never written in the original's
+  folder: only the copy's name is.
 - **When it can't be put back** (the folder became read-only, the disk is full…): the person is told once per failing
   streak, the copy stays, and the next save tries again. At exit such a copy is kept and offered in a sticky
   notification: **Recover** (put it back with the same rules, a kept version when the original changed) or **Move to
@@ -1295,14 +1302,27 @@ line in `fpak.c` (`FpakRun.lent`):
   is ready (`lent_ready` in `apps.c`), not when the person picks it; Recover and Move to Trash are queued too and only a
   failure comes back (`recover-failed`, `discard-failed`).
 
-Tested by `build/fplent-test` (65 checks: the refusals, the copy alone in its folder, a save put back as a new inode with
+Tested by `build/fplent-test` (71 checks: the refusals, the copy alone in its folder, a save put back as a new inode with
 the mode kept and the siblings untouched, the original changed, a put-back that fails and is retried, the app's exit
-with its lock file, a failed put-back at exit recovered, a crash with three copies (offered, removed silently, sent to
+with its lock file, a Save As with another name and a folder made in the lent folder sent to the Trash at exit, a failed put-back at exit recovered, a crash with three copies (offered, removed silently, sent to
 the Trash), an invalid record, the reused copy, the name template, a link or a second name swapped in for the copy, a
 launch that never started; with a disk slowed to 100 ms per MB, an 8 MB lend and put-back that return at once while the
 loop keeps turning (81 turns, the longest 0.0 ms, the copy 0.8 s); the original's `user.*` attribute kept), with a fake scope and a fake Flatpak-like app that saves as LibreOffice does, and by
 `build/fpak-test` (the copy's path is the only argument after the id, never with `--filesystem`, and only in that app's
 own lent folder). Not yet checked with LibreOffice itself on a VM.
+
+### Saving a new document outside the person's folders (open, 2026-11-29)
+
+Found by the ws185 QA on the maintainer's PC: a new LibreOffice (Flatpak) document saved from its Save dialog into a
+folder of the home outside `user-dirs.dirs` fails with "access denied". Not a portal problem: LibreOffice's GTK 3 plugin
+(`libvclplug_gtk3lo.so`, the only one in the Flathub build besides `gen`) uses an in-process `GtkFileChooserDialog`, never
+`GtkFileChooserNative` or `org.freedesktop.portal.FileChooser` (no reference to either in any of its libraries), so it
+browses its own view and writes there directly, and in the view the home is read-only (`home_ro`, E2) but for
+`~/.var/app/<id>`, the person's folders and an opened path: `touch` in such a folder inside the running app's mount
+namespace gives `EROFS`. LordOS sees no request it could answer with a lend. Saving into Documents, Desktop, Downloads
+and the other person's folders works, and so does Save of a file opened with "Open with" (the lent folder above). Making
+other folders writable needs a new decision (it changes `home_ro`): for example folders the person adds per app in
+Settings → Flatpak, bound writable in the view at the next launch, never a protected, sensitive or hidden one.
 
 ### Steam (decided 2026-11-22)
 

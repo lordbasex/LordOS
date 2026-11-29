@@ -219,5 +219,7 @@
   "lent.discardFailed": "Impossibile spostare nel Cestino la copia di «{name}».",
   "lent.readOnlyTitle": "«{name}» si apre in sola lettura in {app}",
   "lent.remoteBody": "Si trova in una cartella di rete o cloud, dove LordOS non può rimettere in sicurezza una versione salvata. Copialo nella cartella Documenti per modificarlo.",
-  "lent.bigBody": "Supera i 256 MB, troppo perché LordOS presti a {app} una copia modificabile. Copialo nella cartella Documenti per modificarlo."
+  "lent.bigBody": "Supera i 256 MB, troppo perché LordOS presti a {app} una copia modificabile. Copialo nella cartella Documenti per modificarlo.",
+  "lent.trashedTitle": "I file che {app} ha salvato accanto a «{name}» sono nel Cestino",
+  "lent.trashedBody": "{app} li ha salvati nella cartella della sua copia, che LordOS rimuove quando l’app si chiude. Ripristinali dal Cestino e salva i nuovi file in Documenti o in un’altra delle tue cartelle."
 }
