@@ -23,6 +23,7 @@ import { themeHearsKeys } from './themekeysmodel.js';
 import { createThemeFocus, themeFocusBlocked } from './themefocusmodel.js';
 import { dialogStack } from './dialogkeys.js';
 import { captureCornerAlways } from './capturestatus.jsx';
+import { flatpakListed } from './apps.js';
 
 const { createElement: h } = React;
 
@@ -594,6 +595,7 @@ function exportValue(name, v) {
   if (v && typeof v === 'object' && !isStore(v)) return hasFunction(v) ? frozenCopy(v) : snapshot(v);
   return v;
 }
+const FLATPAK_ID = /^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)+$/;   // apps.c fpak_id_ok checks it again
 const isStore = (v) => !!v && typeof v === 'object' && typeof v.get === 'function' && typeof v.subscribe === 'function';
 // a shortcut table (flowDesktopKeys): plain arrays and objects copied and frozen, its functions LordOS's as before (the
 // shortcut dispatcher takes them back through sanitizeIn and runs them tainted); never LordOS's own array
@@ -620,6 +622,17 @@ export function makeThemeSdk({ id, caps }) {
   // (0.8.9.6.3, approved on 2026-11-28) the theme's "Add widget": one closed action, no arguments: LordOS's own picker
   // opens on the display under the pointer, as a theme's desktop menu opens it (widgetPicker.set({ display }))
   sdk.openWidgetPicker = () => { SDK.widgetPicker.set({ display: SDK.pointerDisplay() || SDK.mainDisplay() }); };
+  // (0.8.9.6.3, approved by the maintainer on 2026-11-28; Meridian, #275) Hands, read-only: whether the input being
+  // handled now is an AI agent's (lord.hands.injecting), so a theme can leave an agent's click alone as LordOS's own
+  // surfaces do. Nothing else of lord.hands (status, stop, grants, the turn) reaches a theme
+  sdk.hands = Object.freeze({ injecting: () => { try { return lord.hands.injecting() === true; } catch (e) { return false; } } });
+  // (0.8.9.6.3, approved on 2026-11-28) launchFlatpak(appId): at parity with launchPackage, an installed Flatpak app
+  // the shell lists, by its id only: no arguments, files or URIs (never launchFlatpakWith). lord-server checks again
+  // (apps.c launch_flatpak: the id, the installation, the app's restrictions); true when it started
+  sdk.launchFlatpak = (appId) => {
+    if (typeof appId !== 'string' || appId.length > 255 || !FLATPAK_ID.test(appId) || !flatpakListed(appId)) return false;
+    try { return lord.apps.launchFlatpak(appId) === true; } catch (e) { return false; }
+  };
   for (const [cap, names] of Object.entries(CAPABILITY)) {
     for (const n of names) {
       if (SDK[n] === undefined) continue;

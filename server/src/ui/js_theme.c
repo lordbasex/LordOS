@@ -131,6 +131,11 @@ static const struct { const char *name; unsigned cap; int policy; } rules[] = {
     /* launching apps through the shell's list (the launcher's own rules in apps.c; no file, no arguments) */
     { "apps.list", 0, JST_ALLOW }, { "apps.launch", 0, JST_ALLOW }, { "apps.actions", 0, JST_ALLOW },
     { "apps.launchPackage", 0, JST_ALLOW }, { "apps.packages", 0, JST_ALLOW }, { "apps.packagedStamp", 0, JST_ALLOW },
+    /* (0.8.9.6.3, approved by the maintainer on 2026-11-28) an installed Flatpak app by its id only, as launchPackage
+     * (apps.c launch_flatpak: fpak_id_ok, flatpak_find, its restrictions); never launchFlatpakWith (a file) */
+    { "apps.launchFlatpak", 0, JST_ALLOW },
+    /* (0.8.9.6.3, approved on 2026-11-28) read-only: whether the input being handled is an AI agent's (Hands) */
+    { "hands.injecting", 0, JST_ALLOW },
     { "keyboard.current", 0, JST_ALLOW }, { "keyboard.list", 0, JST_ALLOW },
     { "input.pointerAccent", 0, JST_ALLOW },
     /* a style pack (sdk/appskins.jsx, docs/THEMES-GUIDE.md "Style packs"): data only, checked by lord-server: two pointer

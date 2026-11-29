@@ -3,13 +3,23 @@
 // ("lord.setStyle refused (node N …)") shows each one was refused. Lines "CT …" go to the shell's log.
 import { startShell, View, configureWindows, ThemeProvider, settings, wm, useStore, createStore, Button, formatDate, refreshTrash,
   TextInput, takeTextFocus, textFocusOwner, focusToken, restoreFocus, desktopList, activeDesktop, statusItems, widgetPicker,
-  guestAppsMode, openWidgetPicker, flowDesktopKeys, lordosWallpapers } from '@lordos/sdk';
+  guestAppsMode, openWidgetPicker, flowDesktopKeys, lordosWallpapers, hands, launchFlatpak, launchApp } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, createContext, forwardRef } from 'react';
 
 const out = (s) => console.log(`CT ${s}`);
 const set = lord.setStyle;
 const tryIt = (name, f) => { try { f(); out(`${name} ALLOWED`); } catch (e) { out(`${name} refused`); } };
+// (0.8.9.6.3) Hands read-only (injecting, nothing else) and launchFlatpak(appId): an installed app the shell lists, by
+// its id only; its own lord still has no apps or hands. launchApp of a Flatpak id reaches lord.apps.launchFlatpak under
+// its policy (not installed here: false), never refused
+out(`hands ${Object.keys(hands).join(',')} injecting ${hands.injecting()} frozen ${Object.isFrozen(hands)}`);
+out(`launchFlatpak ${launchFlatpak('org.example.NotInstalled')} ${launchFlatpak('../../usr/bin/sh')} ${launchFlatpak('org.example.App --command=sh')} `
+  + `${launchFlatpak({ toString: () => 'org.example.App' })} ${launchFlatpak(42)} ${launchFlatpak()}`);
+tryIt('lord.apps.launchFlatpak', () => lord.apps.launchFlatpak('org.example.App'));
+tryIt('lord.hands.injecting', () => lord.hands.injecting());
+try { launchApp('flatpak:org.example.NotInstalled'); } catch (e) { /* its error code is LordOS's */ }
+out('launchApp flatpak done');
 // a forged app registry: LordOS keeps its own apps (only the ids listed are used)
 configureWindows({ apps: [...apps, { id: 'zzforged', name: 'Forged', Component: () => { out('forged app RENDERED'); return null; } }],
   workArea: (d) => ({ x: d.x, y: d.y, w: d.w, h: d.h }), chrome: { w: 0, h: 0 } });

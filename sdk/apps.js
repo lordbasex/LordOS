@@ -169,6 +169,10 @@ export function useLauncherApps({ all = false } = {}) {
   return launcherList(lin, fps, web, all);
 }
 
+// An installed Flatpak app the shell lists (its id, without "flatpak:"), from the list already read: no native call
+// (a community theme's launchFlatpak asks it under the theme's policy, sdk/themeapi.js)
+export const flatpakListed = (fid) => flatpak.get().some((a) => a.flatpakId === fid);
+
 // The same list outside React (Hands' open_app): the .desktop files read again if their folders changed.
 export function launcherAppsNow() {
   refreshApps();

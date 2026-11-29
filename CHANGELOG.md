@@ -214,6 +214,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     read back by a plain rclone with only the kit). Not yet: importing a kit file, a wrong-key check, Files' check of
     name lengths before a copy.
 
+- **Community themes: `hands.injecting()` and `launchFlatpak(appId)`** (approved by the maintainer on 2026-11-28,
+  recorded in AGENTS.md under the community-theme realm; needed by Meridian, #275). The facade (`sdk/themeapi.js`) gives
+  a community theme two more entries from `@lordos/sdk`: `hands`, a frozen object with only `injecting()`, `true` while
+  the input being handled is an AI agent's (Hands), so a theme can leave an agent's click alone as LordOS's own surfaces
+  do (nothing else of Hands reaches it); and `launchFlatpak(appId)`, at parity with `launchPackage`: a string id of an
+  installed Flatpak app the shell lists (`flatpakListed` in `sdk/apps.js`, from the list already read), no arguments,
+  files or URIs, with lord-server checking the id, the installation and the app's restrictions again. `jst_policy`
+  (`server/src/ui/js_theme.c`) now allows exactly `apps.launchFlatpak` and `hands.injecting` under a theme's policy, so
+  `launchApp('flatpak:<id>')` from a community launcher and the SDK's own agent checks no longer throw
+  `theme.notAllowed`; `apps.launchFlatpakWith` and every other `hands.*` stay refused. docs/THEMES-GUIDE.md §6 lists
+  them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
+
 ### Changed
 - **Celeste is a community theme now, with its real author, and no longer ships in LordOS** (the maintainer's decision
   of 2026-11-28). Celeste was made by Reddit user u/ExcuseOutside4981 (as "LordOS-Caelestia", inspired by Caelestia
@@ -509,6 +521,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `tests/community_theme_headless.sh`'s probe fixture: `hands` has only `injecting`, false and frozen; `launchFlatpak`
+  refuses an app not listed, a path, an id with arguments, an object, a number and no argument; the theme's own `lord`
+  still has no `apps` or `hands`; `launchApp` of a Flatpak id runs; and neither `lord.apps.launchFlatpak` nor
+  `lord.hands.injecting` is refused under its policy.
 - `build/portal-cast-test` (in `make test`, under `dbus-run-session`): 62 → 86 checks. `test_notification_target`
   checks the target validator (256 bytes yes, 257 no; C0, DEL and C1 controls, a stray byte, overlong forms, a
   surrogate and past U+10FFFF refused), the limits over a private bus (too long, a control character, a uint32 target

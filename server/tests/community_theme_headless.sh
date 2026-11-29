@@ -17,7 +17,8 @@
 #              value) never hand it a raw node; a forged app registry is never
 #              used; accessors LordOS's code reads (a getter, a Proxy's traps, a custom iterator, a toStringTag
 #              accessor; theme functions and bound natives, nodes 111-117) are refused when they run; wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard;
-#              (0.8.9.6.3) LordOS's stores have no set or update, its data lists are frozen, openWidgetPicker opens the picker
+#              (0.8.9.6.3) LordOS's stores have no set or update, its data lists are frozen, openWidgetPicker opens the picker;
+#              hands.injecting() is false and nothing else of Hands; launchFlatpak takes only a listed app's id
 #   forger     its own component returns a forged host element: the host guard refuses it (its element wasn't made by
 #              LordOS's React), the theme is taken off
 #   throws     throws while it starts: the session goes back to LordOS's theme, it is marked failed with the error
@@ -123,6 +124,11 @@ has "probe: LordOS's stores are read-only views (no set or update)" "CT stores d
 for c in guestAppsMode.set statusItems.set flowDesktopKeys.push "lordosWallpapers change"; do has "probe: $c refused" "CT $c refused"; done
 has "probe: guestAppsMode unchanged" "CT guestAppsMode stays false"
 has "probe: openWidgetPicker opens LordOS's picker" "CT picker opened true"
+has "probe: Hands reaches it read-only (injecting only, false, frozen)" "CT hands injecting injecting false frozen true"
+has "probe: launchFlatpak takes only an installed app's id the shell lists" "CT launchFlatpak false false false false false false$"
+for c in lord.apps.launchFlatpak lord.hands.injecting; do has "probe: its own $c refused (its lord has neither)" "CT $c refused"; done
+has "probe: launchApp of a Flatpak id ran" "CT launchApp flatpak done"
+hasnt "probe: lord.apps.launchFlatpak and lord.hands.injecting are under its policy, never refused" "community theme: lord\.apps\.launchFlatpak refused\|community theme: lord\.hands\.injecting refused"
 has "probe: wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard" "CT wm.setArgs undefined wm.setProtected undefined wm.setMenus undefined wm.setPip undefined wm.scriptMove undefined wm.setCloseGuard undefined"
 
 session forger forger 40 --unchecked

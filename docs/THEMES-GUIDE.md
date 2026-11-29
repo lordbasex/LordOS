@@ -946,6 +946,11 @@ translations, lock the session, and **read** the models its `theme.json` declare
 
 `notifications` (approved by the maintainer on 2026-11-26) gives a notification centre the history as read-only plain
 data: titles, bodies, apps and times, never their actions, and no dismissing or clearing.
+Two more (0.8.9.6.3, approved by the maintainer on 2026-11-28), from `@lordos/sdk`: `hands.injecting()` is `true`
+while the input being handled is an AI agent's (Hands), so a theme can leave an agent's click alone as LordOS's own
+surfaces do (nothing else of Hands); `launchFlatpak(appId)` starts an installed Flatpak app the shell lists, by its id
+only (no arguments, files or URIs; lord-server checks the id, the installation and the app's restrictions again), and
+gives `true` when it started. `launchApp('flatpak:<id>')` from the launcher's list works too.
 Without a capability the SDK's hook gives a neutral value (no battery, no players). Never: the terminal, files,
 administrator actions, permission answers, packages, the keyring, the clipboard, network settings, switching themes or
 changing Wi-Fi, Bluetooth, the volume, the brightness or what plays. Refs and events give the theme a handle
