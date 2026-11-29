@@ -55,7 +55,8 @@ function barPrint() {
   const walk = (n) => [styleOf(n), ...(kids.get(n) || []).filter(attached).map(walk)].join('|');
   return fnv(walk(bar));
 }
-const BEFORE = { default: '256f8f7c', classic: '368f48b4', workspaces: '838a758d' }[theme];
+// (0.8.9.6.3) Classic and Workspaces: the app's icon is a button that opens the window menu ("Linux apps: one menu bar")
+const BEFORE = { default: '256f8f7c', classic: '8d347b5', workspaces: 'e44494a9' }[theme];
 const print0 = barPrint();
 if (process.env.VERBOSE || BEFORE === 'TBD') console.log(`ok bar fingerprint ${theme} ${print0}`);
 check('nothing saved: the title bar is drawn exactly as before the setting existed', print0, BEFORE);
@@ -135,7 +136,8 @@ await flush();
 
 // the Window menu's tiling layouts, and each theme's own snap items in its title bar's menu
 const MOVE = sdk.t('shell.window.moveResize');
-const own = { classic: sdk.t('shell.classic.snapLeft'), workspaces: sdk.t('shell.ws.snapfly.open') }[theme];
+// (0.8.9.6.3) Classic's window menu has the SDK's Snap › (sdk/windowmenu.js systemMenuItems)
+const own = { classic: sdk.t('shell.window.snap'), workspaces: sdk.t('shell.ws.snapfly.open') }[theme];
 const c = sdk.wm.open('files', { frame: { x: 300, y: 200, w: 600, h: 400 }, args: { csd: true } });
 await flush();
 check('tiling on: Move & Resize in the Window menu', sdk.windowMenuItems(c).some((x) => x && x.label === MOVE), true);
