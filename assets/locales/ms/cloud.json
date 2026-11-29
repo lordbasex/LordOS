@@ -62,6 +62,10 @@
   "state.pausedWaiting": {
     "other": "Dijeda · {count} perubahan menunggu"
   },
+  "state.pausedBattery": "Dijeda semasa menggunakan bateri",
+  "state.pausedBatteryWaiting": {
+    "other": "Dijeda semasa menggunakan bateri · {count} perubahan menunggu"
+  },
   "state.signin": "Log masuk semula untuk terus menyegerak",
   "state.offline": "Luar talian",
   "state.offlineWaiting": {

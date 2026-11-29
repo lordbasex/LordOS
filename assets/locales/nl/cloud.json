@@ -67,6 +67,11 @@
     "one": "Gepauzeerd · {count} wijziging wacht",
     "other": "Gepauzeerd · {count} wijzigingen wachten"
   },
+  "state.pausedBattery": "Gepauzeerd op batterij",
+  "state.pausedBatteryWaiting": {
+    "one": "Gepauzeerd op batterij · {count} wijziging wacht",
+    "other": "Gepauzeerd op batterij · {count} wijzigingen wachten"
+  },
   "state.signin": "Meld je opnieuw aan om te blijven synchroniseren",
   "state.offline": "Offline",
   "state.offlineWaiting": {

@@ -247,36 +247,7 @@ int cl_paused(const Acc *a) { return a->paused || opt.pause_all || (opt.pause_ba
 
 /* ---- battery (same rule as Backups) ---- */
 
-static int small_read(const char *p, char *out, size_t n) {
-    int fd = open(p, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return -1;
-    ssize_t k = read(fd, out, n - 1);
-    close(fd);
-    if (k < 0) return -1;
-    out[k] = 0;
-    out[strcspn(out, "\n")] = 0;
-    return 0;
-}
-static int on_battery(void) {
-    DIR *d = opendir("/sys/class/power_supply");
-    if (!d) return 0;
-    int dis = 0, mains = 0;
-    for (struct dirent *e; (e = readdir(d)); ) {
-        if (e->d_name[0] == '.') continue;
-        char p[320], v[64];
-        cl_pf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name);
-        if (small_read(p, v, sizeof v)) continue;
-        /* a wireless mouse's or keyboard's battery (hidpp_battery_*, scope Device) is not the computer's: on a desktop
-         * with one, Cloud believed it ran on battery and paused every account (found while testing #265) */
-        char sc[32];
-        cl_pf(p, sizeof p, "/sys/class/power_supply/%s/scope", e->d_name);
-        if (!small_read(p, sc, sizeof sc) && !strcmp(sc, "Device")) continue;
-        if (!strcmp(v, "Battery")) { cl_pf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name); if (!small_read(p, v, sizeof v) && !strcmp(v, "Discharging")) dis = 1; }
-        else if (!strcmp(v, "Mains") || !strcmp(v, "USB") || !strcmp(v, "USB_C")) { cl_pf(p, sizeof p, "/sys/class/power_supply/%s/online", e->d_name); if (!small_read(p, v, sizeof v) && !strcmp(v, "1")) mains = 1; }
-    }
-    closedir(d);
-    return dis && !mains;
-}
+static int on_battery(void) { return cloud_power_on_battery("/sys/class/power_supply"); }
 
 /* ---- the files in ~/.config/lordos/cloud ---- */
 
@@ -2809,9 +2780,13 @@ static char *state_json(int light) {
             jb_raw(&b, ",\"cryptEncoding\":");
             jb_str(&b, en && cloud_crypt_encoding_ok(en) ? en : "base32");
         }
-        jb_printf(&b, ",\"linksSupported\":%s,\"trashSupported\":%s,\"measuring\":%s,\"emptyingTrash\":%s,\"configuring\":%s,\"paused\":%s,\"ownClient\":%s}",
+        jb_printf(&b, ",\"linksSupported\":%s,\"trashSupported\":%s,\"measuring\":%s,\"emptyingTrash\":%s,\"configuring\":%s,\"paused\":%s,\"ownClient\":%s",
                   a->links_supported > 0 ? "true" : "false", a->trash_supported > 0 ? "true" : "false", a->rcjob_kind == 'm' ? "true" : "false",
                   a->rcjob_kind == 't' ? "true" : "false", a->pending_req || a->new_acc ? "true" : "false", a->paused ? "true" : "false", a->own_client ? "true" : "false");
+        /* #297: why it's paused, so the menu and Settings can say "Paused on battery" */
+        jb_raw(&b, ",\"pausedBy\":");
+        jb_str(&b, cloud_pause_reason(a->paused, opt.pause_all, opt.pause_batt, on_batt));
+        jb_raw(&b, "}");
     }
     jb_raw(&b, "],\"signin\":");
     if (si.on) {
@@ -3133,6 +3108,8 @@ static void *worker(void *arg) {
                 int b = on_battery();
                 if (b != on_batt) {
                     on_batt = b;
+                    /* #297: in the log, so a report says why every account showed Paused */
+                    if (opt.pause_batt) fprintf(stderr, "cloud: %s\n", b ? "on battery: syncing paused (Settings > Cloud > Pause on battery)" : "on power again: syncing resumed");
                     /* back on power: as a resume, each account is listed once before the keeper walks it (#85) */
                     pthread_mutex_lock(&cl_mu);
                     for (int i = 0; !b && opt.pause_batt && i < ACC_MAX; i++) if (cl_acc[i].used && cl_acc[i].mounted) { cl_acc[i].check_at = 0; cl_acc[i].keeper_wait = 1; }

@@ -67,6 +67,11 @@
     "one": "Szüneteltetve · {count} módosítás vár",
     "other": "Szüneteltetve · {count} módosítás vár"
   },
+  "state.pausedBattery": "Szüneteltetve akkumulátoron",
+  "state.pausedBatteryWaiting": {
+    "one": "Szüneteltetve akkumulátoron · {count} módosítás vár",
+    "other": "Szüneteltetve akkumulátoron · {count} módosítás vár"
+  },
   "state.signin": "Jelentkezzen be újra a szinkronizálás folytatásához",
   "state.offline": "Offline",
   "state.offlineWaiting": {

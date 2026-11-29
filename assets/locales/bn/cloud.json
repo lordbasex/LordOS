@@ -67,6 +67,11 @@
     "one": "থামানো · {count}টি পরিবর্তন অপেক্ষায়",
     "other": "থামানো · {count}টি পরিবর্তন অপেক্ষায়"
   },
+  "state.pausedBattery": "ব্যাটারিতে থামানো",
+  "state.pausedBatteryWaiting": {
+    "one": "ব্যাটারিতে থামানো · {count}টি পরিবর্তন অপেক্ষায়",
+    "other": "ব্যাটারিতে থামানো · {count}টি পরিবর্তন অপেক্ষায়"
+  },
   "state.signin": "সিঙ্ক চালিয়ে যেতে আবার সাইন ইন করুন",
   "state.offline": "অফলাইন",
   "state.offlineWaiting": {

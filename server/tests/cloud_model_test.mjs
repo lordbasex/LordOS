@@ -76,6 +76,10 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   eq('uploading', M.stateLine(acc('1', 'A', { state: 'syncing', up: { files: 1, bytes: 100, done: 40, name: 'Budget 2027.ods' } })), { key: 'cloud.state.uploading', vars: { name: 'Budget 2027.ods', pct: 40 }, tone: 'busy' });
   eq('syncing count', M.stateLine(acc('1', 'A', { state: 'syncing', up: { files: 2 }, down: { files: 1 } })).vars.count, 3);
   eq('waiting', [M.stateLine(acc('1', 'A', { state: 'offline', up: { files: 4 } })).key, M.stateLine(acc('1', 'A', { state: 'paused' })).key], ['cloud.state.offlineWaiting', 'cloud.state.paused']);
+  // #297: paused by the battery says so, with or without changes waiting; Pause and Pause All stay "Paused"
+  eq('paused on battery', [M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'battery' })).key, M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'battery', up: { files: 2 } })).key],
+    ['cloud.state.pausedBattery', 'cloud.state.pausedBatteryWaiting']);
+  eq('paused by the person', [M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'all' })).key, M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'self' })).key], ['cloud.state.paused', 'cloud.state.paused']);
   eq('signin warns', M.stateLine(acc('1', 'A', { state: 'signin' })).tone, 'warn');
   const accs = [acc('1', 'A', { up: { files: 1 }, down: { files: 2 } }), acc('2', 'B', { up: { files: 3 } })];
   eq('transfers', [M.transfers(accs), M.transfers(accs, '2'), M.transfers([])], [{ down: 2, up: 4 }, { down: 0, up: 3 }, { down: 0, up: 0 }]);

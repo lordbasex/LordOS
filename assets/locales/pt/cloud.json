@@ -67,6 +67,11 @@
     "one": "Em pausa · {count} alteração esperando",
     "other": "Em pausa · {count} alterações esperando"
   },
+  "state.pausedBattery": "Em pausa na bateria",
+  "state.pausedBatteryWaiting": {
+    "one": "Em pausa na bateria · {count} alteração esperando",
+    "other": "Em pausa na bateria · {count} alterações esperando"
+  },
   "state.signin": "Entre de novo para continuar sincronizando",
   "state.offline": "Sem conexão",
   "state.offlineWaiting": {

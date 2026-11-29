@@ -341,4 +341,13 @@ char *cloud_kit_text(const CloudKit *k, const char *labels_json);
  * handsDeny and hands_native_guard (security review of #265). The error code, or NULL to go on. */
 const char *cloud_person_gate(int hands_injecting);
 
+/* On battery (#297), read from a power_supply folder (/sys/class/power_supply, or a test tree): a battery of the
+ * computer discharges and nothing powers it. A wireless mouse's or keyboard's battery (scope Device) is not the
+ * computer's. A computer battery that charges or is full says power is there, even when the charger's own "online" is
+ * stale (some firmware reports the AC adapter late after a resume from sleep). 1: on battery. */
+int cloud_power_on_battery(const char *dir);
+/* Why an account is paused (#297), for the state the menu and Settings show: "self" (its own Pause), "all" (Pause
+ * All), "battery" (Pause on battery, while on battery), or "" (not paused). */
+const char *cloud_pause_reason(int own, int all, int batt_opt, int on_batt);
+
 #endif

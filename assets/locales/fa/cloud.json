@@ -67,6 +67,11 @@
     "one": "متوقف · {count} تغییر در انتظار",
     "other": "متوقف · {count} تغییر در انتظار"
   },
+  "state.pausedBattery": "متوقف روی باتری",
+  "state.pausedBatteryWaiting": {
+    "one": "متوقف روی باتری · {count} تغییر در انتظار",
+    "other": "متوقف روی باتری · {count} تغییر در انتظار"
+  },
   "state.signin": "برای ادامهٔ همگام‌سازی دوباره وارد شوید",
   "state.offline": "آفلاین",
   "state.offlineWaiting": {

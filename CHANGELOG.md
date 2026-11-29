@@ -328,6 +328,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Cloud says "Paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause on
+  battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and Settings
+  said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached every
+  mount. lord-server now sends each account's `pausedBy` (`self`, `all`, `battery`), the menu and Settings say "Paused on
+  battery" (with the changes waiting, if any; 35 languages), and the compositor log notes when syncing pauses for the
+  battery and when it resumes. The battery test moved to `cloud_power_on_battery()` (cloud_pure.c), which also counts a
+  computer battery that charges or is full as power, for firmware that reports the charger late after a resume; a
+  wireless mouse's battery (scope Device) still doesn't count. `build/cloud-test` builds a fake
+  `/sys/class/power_supply` (charger, USB-C, stale charger, Logitech mouse) and checks both new functions;
+  `tests/cloud_model_test.mjs` checks the new state lines.
+
 - **Machines: "Close the window when the machine stops" and "Pause while I'm away" stay on** (GitHub #267, reported again
   by its author after 0.8.9.6.2): both switches in Configure → Startup and shutdown wrote their choice to the machine's
   `app.json`, but `readMeta` (apps/machines/meta.js) keeps only the keys it checks and didn't check these two, so each

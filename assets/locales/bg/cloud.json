@@ -67,6 +67,11 @@
     "one": "На пауза · {count} чакаща промяна",
     "other": "На пауза · {count} чакащи промени"
   },
+  "state.pausedBattery": "На пауза при работа на батерия",
+  "state.pausedBatteryWaiting": {
+    "one": "На пауза при работа на батерия · {count} чакаща промяна",
+    "other": "На пауза при работа на батерия · {count} чакащи промени"
+  },
   "state.signin": "Влезте отново, за да продължи синхронизирането",
   "state.offline": "Без връзка",
   "state.offlineWaiting": {

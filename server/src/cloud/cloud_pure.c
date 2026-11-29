@@ -4,6 +4,7 @@
 #include "../doc/wire.h"
 
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <strings.h>
 #include <stdio.h>
@@ -1152,3 +1153,42 @@ char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
 }
 
 const char *cloud_person_gate(int hands_injecting) { return hands_injecting ? "cloud.personOnly" : NULL; }
+
+/* ---- #297: on battery, and why an account is paused ---- */
+
+static int pw_read(const char *dir, const char *dev, const char *attr, char *out, size_t n) {
+    char p[512];
+    if ((size_t)snprintf(p, sizeof p, "%s/%s/%s", dir, dev, attr) >= sizeof p) return -1;
+    FILE *f = fopen(p, "re");
+    if (!f) return -1;
+    size_t k = fread(out, 1, n - 1, f);
+    fclose(f);
+    out[k] = 0;
+    out[strcspn(out, "\n")] = 0;
+    return 0;
+}
+
+int cloud_power_on_battery(const char *dir) {
+    DIR *d = dir ? opendir(dir) : NULL;
+    if (!d) return 0;
+    int dis = 0, power = 0;
+    for (struct dirent *e; (e = readdir(d)); ) {
+        if (e->d_name[0] == '.') continue;
+        char type[32], v[32];
+        if (pw_read(dir, e->d_name, "type", type, sizeof type)) continue;
+        if (!pw_read(dir, e->d_name, "scope", v, sizeof v) && !strcmp(v, "Device")) continue;
+        if (!strcmp(type, "Battery")) {
+            if (pw_read(dir, e->d_name, "status", v, sizeof v)) continue;
+            if (!strcmp(v, "Discharging")) dis = 1;
+            else if (!strcmp(v, "Charging") || !strcmp(v, "Full")) power = 1;
+        } else if (!strcmp(type, "Mains") || !strcmp(type, "USB") || !strcmp(type, "USB_C")) {
+            if (!pw_read(dir, e->d_name, "online", v, sizeof v) && !strcmp(v, "1")) power = 1;
+        }
+    }
+    closedir(d);
+    return dis && !power;
+}
+
+const char *cloud_pause_reason(int own, int all, int batt_opt, int on_batt) {
+    return own ? "self" : all ? "all" : batt_opt && on_batt ? "battery" : "";
+}

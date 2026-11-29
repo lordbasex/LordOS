@@ -77,6 +77,13 @@
     "many": "Wstrzymane · {count} zmian czeka",
     "other": "Wstrzymane · {count} zmiany czeka"
   },
+  "state.pausedBattery": "Wstrzymane na baterii",
+  "state.pausedBatteryWaiting": {
+    "one": "Wstrzymane na baterii · {count} zmiana czeka",
+    "few": "Wstrzymane na baterii · {count} zmiany czekają",
+    "many": "Wstrzymane na baterii · {count} zmian czeka",
+    "other": "Wstrzymane na baterii · {count} zmiany czeka"
+  },
   "state.signin": "Zaloguj się ponownie, aby kontynuować synchronizację",
   "state.offline": "Offline",
   "state.offlineWaiting": {
