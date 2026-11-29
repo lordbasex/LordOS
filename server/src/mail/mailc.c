@@ -6,6 +6,7 @@
 #include "../doc/wire.h"
 #include "../sec/json.h"
 #include "html.h"
+#include "oauth.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -69,6 +70,8 @@ static double last_crash;
 static Owner owners[MAIL_OWNERS + 1];          /* index 1..MAIL_OWNERS; 0 is the session (events) */
 static Route routes[MAX_ROUTE];
 static int owner_wake = -1;
+static void (*hook_need_token)(const char *json, size_t len);
+static void (*hook_secret)(const char *json, size_t len);
 
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
@@ -179,6 +182,9 @@ static int build_allow(const char *json, size_t len, Allow *list) {
         allow_url(list, &n, json_str(a, "url"));          /* CalDAV/CardDAV accounts */
         allow_url(list, &n, json_str(a, "caldav"));
         allow_url(list, &n, json_str(a, "carddav"));
+        /* Microsoft sign-in (docs/MAIL.md "OAuth"): the token endpoint, a fixed host, only for an account that uses it */
+        const char *au = json_str(a, "auth"), *op = json_str(a, "oauth");
+        if (au && op && !strcmp(au, "oauth2") && !strcmp(op, "microsoft")) add_allow(list, &n, OAUTH_MS_HOST, 443, 0);
     }
     json_free(&d);
     return n;
@@ -641,6 +647,12 @@ static void *loop(void *arg) {
         case MR_ERR: ev_push((int)m.h.id, "err", m.json, m.len); break;
         case MR_EVT: ev_push(0, "evt", m.json, m.len); break;
         case MR_CONNECT: on_connect(m.h.id, m.json, m.len); break;
+        /* OAuth (mail/mailoauth.c): never forwarded to JS; the secret is wiped here */
+        case MR_NEED_TOKEN: if (hook_need_token && m.json) hook_need_token(m.json, m.len); break;
+        case MR_SECRET:
+            if (hook_secret && m.json) hook_secret(m.json, m.len);
+            if (m.json) explicit_bzero(m.json, m.len);
+            break;
         case MR_IMG: {
             JDoc d;
             int w = 0, h = 0;
@@ -820,4 +832,51 @@ void mail_reload_config(void) {
         jb_free(&b);
     }
     free(cfg);
+}
+
+/* ---- Microsoft sign-in (mail/mailoauth.c, docs/MAIL.md "OAuth") ---- */
+
+void mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void (*secret)(const char *json, size_t len)) {
+    hook_need_token = need_token;
+    hook_secret = secret;
+}
+
+int mail_send_private(uint32_t op, const char *json, size_t len) {
+    if ((op != MQ_OAUTH && op != MQ_TOKEN) || !json) return -1;
+    if (mail_start()) return -1;
+    pthread_mutex_lock(&send_mu);
+    int r = sock >= 0 ? doc_send(sock, op, 0, json, len, NULL, 0) : -1;
+    pthread_mutex_unlock(&send_mu);
+    return r;
+}
+
+void mail_emit_event(const char *json) {
+    if (json) ev_push_to(-1, 0, "evt", json, strlen(json));
+}
+
+int mail_account_info(const char *id, MailAcctInfo *out) {
+    memset(out, 0, sizeof *out);
+    if (!id || !*id || strlen(id) > 32) return -1;
+    size_t len;
+    char *cfg = read_config(&len);
+    if (!cfg) return -1;
+    JDoc d;
+    int r = -1;
+    if (!json_parse(cfg, len, &d, NULL, 0)) {
+        const JVal *acc = json_get(d.root, "accounts");
+        for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; a && r; a = a->next) {
+            const char *i = json_str(a, "id");
+            if (!i || strcmp(i, id)) continue;
+            snprintf(out->id, sizeof out->id, "%s", i);
+            snprintf(out->kind, sizeof out->kind, "%s", json_str(a, "kind") ? json_str(a, "kind") : "mail");
+            snprintf(out->email, sizeof out->email, "%s", json_str(a, "email") ? json_str(a, "email") : "");
+            snprintf(out->user, sizeof out->user, "%s", json_str(a, "user") ? json_str(a, "user") : "");
+            snprintf(out->auth, sizeof out->auth, "%s", json_str(a, "auth") ? json_str(a, "auth") : "password");
+            snprintf(out->oauth, sizeof out->oauth, "%s", json_str(a, "oauth") ? json_str(a, "oauth") : "");
+            r = 0;
+        }
+        json_free(&d);
+    }
+    free(cfg);
+    return r;
 }

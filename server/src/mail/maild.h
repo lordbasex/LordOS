@@ -35,6 +35,7 @@ extern int cache_fd;
 void reply_done(uint32_t id, JBuf *b);              /* frees b */
 void reply_err(uint32_t id, const char *code, const char *detail);
 void send_event(JBuf *b);                           /* frees b */
+void channel_send(uint32_t op, const char *json, size_t len);   /* MR_NEED_TOKEN / MR_SECRET (oauthm.c) */
 void reply_image(uint32_t id, const uint32_t *argb, int w, int h);
 /* Asks lord-server for a TCP connection; returns a connected fd or -1 (why: denied/dns/connect). */
 int  net_connect(const char *host, int port, char *why, size_t wcap);
@@ -68,7 +69,8 @@ struct Account {
     char id[40];
     char kind[8];                   /* "mail" | "dav" */
     char name[128], email[256], full_name[160], user[256];
-    char auth[16];                  /* "password" | "oauth2" (prepared, disabled) */
+    char auth[16];                  /* "password" | "oauth2" (Microsoft sign-in, oauthm.c) */
+    char oauth[16];                 /* the provider of an "oauth2" account: "microsoft" */
     Server imap, smtp;
     int sent_saved;                 /* the server files sent mail itself (some large providers) */
     char pin_imap[96], pin_smtp[96], pin_dav[96];
@@ -76,6 +78,10 @@ struct Account {
     char card_url[512];             /* DAV: contacts URL when the provider has its own ("carddav") */
     int cal, card;                  /* DAV: sync calendars / contacts */
     char *password;                 /* in memory only (from the keyring); never written */
+    /* "oauth2" (G held): in memory only; the refresh token also in the keyring through lord-server (MR_SECRET) */
+    char *refresh, *access;
+    int64_t access_exp;             /* CLOCK_REALTIME seconds */
+    int token_state;                /* OT_* */
     int need_auth_sent;
     /* worker */
     pthread_t thread;
@@ -96,6 +102,18 @@ Account *acct_get(const char *id);
 void accounts_apply_config(const JVal *cfg);        /* (re)creates workers */
 void acct_set_password(Account *a, const char *pw);
 void acct_status(Account *a, const char *status, const char *err);   /* + event */
+
+/* ---- Microsoft sign-in (oauthm.c, docs/MAIL.md "OAuth") ---- */
+enum { OT_NONE = 0, OT_ASKED, OT_MISSING };      /* no refresh token yet / asked lord-server for it / none: sign in */
+/* An access token for IMAP or SMTP (*tok malloc'd: wipe and free it). failed: the token the server just refused (a
+ * fresh one is fetched unless another thread already did). 0 ok; -2 the person must sign in (err "oauth-signin",
+ * "oauth-admin"…); -4 waiting for the keyring (lord-server answers with MQ_TOKEN); -1 the network. */
+int  oauth_access(Account *a, const char *failed, char **tok, char *err, size_t ecap);
+void oauth_on_token(const JVal *args);           /* MQ_TOKEN */
+void oauth_on_code(const JVal *args);            /* MQ_OAUTH: the exchange runs on its own thread */
+void oauth_forget(Account *a);                   /* wipes the tokens (G held) */
+/* the server refused a valid token: the organization turned IMAP or SMTP off for the mailbox (an "auth-failed" event) */
+void oauth_mailbox_refused(Account *a, const char *what, const char *text);
 
 /* ---- jobs ---- */
 typedef struct Job {

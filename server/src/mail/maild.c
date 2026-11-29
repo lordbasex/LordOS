@@ -80,6 +80,8 @@ void reply_err(uint32_t id, const char *code, const char *detail) {
     jb_free(&b);
 }
 
+void channel_send(uint32_t op, const char *json, size_t len) { send_raw(op, 0, json, len, NULL, 0); }
+
 void send_event(JBuf *b) {
     if (!b->oom && b->p) send_raw(MR_EVT, 0, b->p, b->n, NULL, 0);
     jb_free(b);
@@ -380,6 +382,7 @@ void accounts_apply_config(const JVal *cfg) {
         CPY(tmp.full_name, json_str(a, "fullName"));
         CPY(tmp.user, json_str(a, "user"));
         CPY(tmp.auth, json_str(a, "auth") ? json_str(a, "auth") : "password");
+        CPY(tmp.oauth, !strcmp(tmp.auth, "oauth2") ? json_str(a, "oauth") : NULL);
         server_from(json_get(a, "imap"), &tmp.imap, 993);
         server_from(json_get(a, "smtp"), &tmp.smtp, 465);
         tmp.sent_saved = json_bool(a, "sentSaved", 0);
@@ -394,7 +397,7 @@ void accounts_apply_config(const JVal *cfg) {
         Account *cur = acct_get(id);
         int same = cur && !strcmp(cur->kind, tmp.kind) && !strcmp(cur->user, tmp.user) && !strcmp(cur->imap.host, tmp.imap.host) &&
                    cur->imap.port == tmp.imap.port && cur->imap.sec == tmp.imap.sec && !strcmp(cur->url, tmp.url) &&
-                   !strcmp(cur->card_url, tmp.card_url) &&
+                   !strcmp(cur->card_url, tmp.card_url) && !strcmp(cur->auth, tmp.auth) && !strcmp(cur->oauth, tmp.oauth) &&
                    !strcmp(cur->pin_imap, tmp.pin_imap) && !strcmp(cur->pin_dav, tmp.pin_dav);
         if (cur && same) {
             /* light changes (name, signature, SMTP): in place */
@@ -406,19 +409,24 @@ void accounts_apply_config(const JVal *cfg) {
             for (int i = 0; i < naccounts; i++) if (accounts[i] == cur) seen[i] = 1;
             continue;
         }
-        char *keep_pw = NULL;
+        char *keep_pw = NULL, *keep_rt = NULL;
         if (cur) {
             /* server settings changed: retire the old worker (it exits on its own) */
             if (cur->password && !strcmp(cur->user, tmp.user)) keep_pw = strdup(cur->password);
+            pthread_mutex_lock(&G);
+            if (cur->refresh && !strcmp(cur->user, tmp.user) && !strcmp(cur->auth, tmp.auth)) keep_rt = strdup(cur->refresh);
+            oauth_forget(cur);
+            pthread_mutex_unlock(&G);
             cur->stop = 1;
             uint64_t one = 1;
             if (write(cur->wake, &one, sizeof one) < 0) { /* signalled */ }
         }
-        if (naccounts >= (int)(sizeof accounts / sizeof accounts[0])) { free(keep_pw); continue; }
+        if (naccounts >= (int)(sizeof accounts / sizeof accounts[0])) { free(keep_pw); if (keep_rt) { explicit_bzero(keep_rt, strlen(keep_rt)); free(keep_rt); } continue; }
         Account *n = calloc(1, sizeof *n);
-        if (!n) { free(keep_pw); continue; }
+        if (!n) { free(keep_pw); if (keep_rt) { explicit_bzero(keep_rt, strlen(keep_rt)); free(keep_rt); } continue; }
         *n = tmp;
         n->password = keep_pw;
+        n->refresh = keep_rt;
         n->wake = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
         pthread_mutex_init(&n->qmu, NULL);
         snprintf(n->status, sizeof n->status, "idle");
@@ -439,6 +447,7 @@ void accounts_apply_config(const JVal *cfg) {
         if (write(a->wake, &one, sizeof one) < 0) { /* signalled */ }
         pthread_mutex_lock(&G);
         if (a->password) { explicit_bzero(a->password, strlen(a->password)); free(a->password); a->password = NULL; }
+        oauth_forget(a);
         pthread_mutex_unlock(&G);
         store_drop_account(a->id);
         pim_account_removed(a->id);
@@ -458,7 +467,7 @@ static void status_json(JBuf *b) {
         jb_raw(b, ",\"kind\":"); jb_str(b, a->kind);
         jb_raw(b, ",\"status\":"); jb_str(b, a->status);
         jb_raw(b, ",\"error\":"); jb_str(b, a->last_error);
-        jb_printf(b, ",\"hasPassword\":%s,\"lastSync\":%lld}", a->password ? "true" : "false", (long long)a->last_sync * 1000);
+        jb_printf(b, ",\"hasPassword\":%s,\"lastSync\":%lld}", a->password || a->refresh ? "true" : "false", (long long)a->last_sync * 1000);
     }
     pthread_mutex_unlock(&G);
     jb_raw(b, "]}");
@@ -509,7 +518,9 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
     else if (!strcmp(op, "auth")) {
         Account *a = req_acct(id, args);
         const char *pw = json_str(args, "password");
-        if (a) { acct_set_password(a, pw); jb_raw(&b, "{\"ok\":true}"); reply_done(id, &b); }
+        /* a Microsoft sign-in account takes no password (its refresh token comes from lord-server only, MQ_TOKEN) */
+        if (a && !strcmp(a->auth, "oauth2")) { reply_err(id, "oauth", ""); a = NULL; }
+        else if (a) { acct_set_password(a, pw); jb_raw(&b, "{\"ok\":true}"); reply_done(id, &b); }
     } else if (!strcmp(op, "folders")) { pthread_mutex_lock(&G); store_folders_json(&b); pthread_mutex_unlock(&G); reply_done(id, &b); }
     else if (!strcmp(op, "counts")) { pthread_mutex_lock(&G); store_counts_json(&b); pthread_mutex_unlock(&G); reply_done(id, &b); }
     else if (!strcmp(op, "list")) { pthread_mutex_lock(&G); store_list_json(&b, args); pthread_mutex_unlock(&G); reply_done(id, &b); }
@@ -688,6 +699,16 @@ int main(void) {
         switch (q.h.op) {
         case MQ_REQ: handle_request(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_SOCK: on_sock(&q); break;
+        case MQ_OAUTH: case MQ_TOKEN: {
+            /* from lord-server's own code only (mail/mailoauth.c); a JS request is always MQ_REQ */
+            JDoc d;
+            if (q.json && !json_parse(q.json, q.len, &d, NULL, 0)) {
+                if (q.h.op == MQ_OAUTH) oauth_on_code(d.root); else oauth_on_token(d.root);
+                json_free(&d);
+            }
+            if (q.json) explicit_bzero(q.json, q.len);
+            break;
+        }
         case MQ_CONFIG: {
             JDoc d;
             if (q.json && !json_parse(q.json, q.len, &d, NULL, 0)) {

@@ -15,6 +15,11 @@
  *   allowImages([urls])            lets lord-maild reach these image hosts for 10 minutes
  *   bind(node, image) / release(image)
  *   cacheDir()                     ~/.local/share/lordos/mail (attachments saved for opening)
+ *   oauthStart(acct, text)         Microsoft sign-in for one account (mail/mailoauth.h): "" or a short code; refused
+ *                                  ("hands") while an AI agent owns the input
+ *   oauthCancel(acct)              stops it
+ *   oauthReload(acct)              lord-server reads the account's refresh token from the keyring again (after it
+ *                                  was unlocked) and hands it to lord-maild; nothing comes back
  */
 #include "js_mail.h"
 #include "js_sys.h"
@@ -22,6 +27,8 @@
 #include "ui.h"
 #include "../mail/mailc.h"
 #include "../mail/proto.h"
+#include "../mail/mailoauth.h"
+#include "../hands/hands.h"
 #include "../sec/json.h"
 #include "../fsops.h"
 
@@ -212,6 +219,34 @@ static JSValue f_cache_dir(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewString(c, mail_cache_path());
 }
 
+static JSValue f_oauth_start(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_agent_owns_input()) return JS_NewString(c, "hands");
+    size_t al = 0, tl = 0;
+    const char *a = arg_str(c, argc, argv, 0, &al), *tx = arg_str(c, argc, argv, 1, &tl);
+    char err[32] = "";
+    int r = a && al <= 32 ? mail_oauth_start(a, tx ? tx : "", err, sizeof err) : -1;
+    if (a) JS_FreeCString(c, a);
+    if (tx) JS_FreeCString(c, tx);
+    return JS_NewString(c, r ? (err[0] ? err : "account") : "");
+}
+
+static JSValue f_oauth_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t al = 0;
+    const char *a = arg_str(c, argc, argv, 0, &al);
+    if (a) { mail_oauth_cancel(a); JS_FreeCString(c, a); }
+    return JS_UNDEFINED;
+}
+
+static JSValue f_oauth_reload(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t al = 0;
+    const char *a = arg_str(c, argc, argv, 0, &al);
+    if (a) { mail_oauth_reload(a); JS_FreeCString(c, a); }
+    return JS_UNDEFINED;
+}
+
 static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("start", 0, f_start),
@@ -224,9 +259,13 @@ static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("bind", 2, f_bind),
     JS_CFUNC_DEF("release", 1, f_release),
     JS_CFUNC_DEF("cacheDir", 0, f_cache_dir),
+    JS_CFUNC_DEF("oauthStart", 2, f_oauth_start),
+    JS_CFUNC_DEF("oauthCancel", 1, f_oauth_cancel),
+    JS_CFUNC_DEF("oauthReload", 1, f_oauth_reload),
 };
 
 void js_mail_register(JSContext *c, JSValue lord) {
+    mail_oauth_init();                 /* the token hooks, before lord-maild starts */
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, mail_funcs, sizeof mail_funcs / sizeof mail_funcs[0]);
     JS_SetPropertyStr(c, lord, "mail", o);

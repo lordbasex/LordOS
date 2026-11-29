@@ -120,6 +120,19 @@ int main(void) {
     CHECK(!mail_endpoint_allowed(cfg, n, "example.com", 993));
     CHECK(mail_endpoint_allowed(cfg, n, "caldav.icloud.com", 443));
     CHECK(mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 443));     /* discovery redirect */
+    /* Microsoft sign-in: the fixed token endpoint, only while an account uses it, only on 443 */
+    CHECK(!mail_endpoint_allowed(cfg, n, "login.microsoftonline.com", 443));
+    {
+        const char *ms = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+                         "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993}}]}";
+        CHECK(mail_endpoint_allowed(ms, strlen(ms), "login.microsoftonline.com", 443));
+        CHECK(!mail_endpoint_allowed(ms, strlen(ms), "login.microsoftonline.com", 80));
+        CHECK(!mail_endpoint_allowed(ms, strlen(ms), "evil.microsoftonline.com", 443));
+        const char *pw = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"password\",\"oauth\":\"microsoft\"}]}";
+        CHECK(!mail_endpoint_allowed(pw, strlen(pw), "login.microsoftonline.com", 443));
+        const char *other = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"evil.example.com\"}]}";
+        CHECK(!mail_endpoint_allowed(other, strlen(other), "evil.example.com", 443) && !mail_endpoint_allowed(other, strlen(other), "login.microsoftonline.com", 443));
+    }
     CHECK(!mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 80));
     CHECK(!mail_endpoint_allowed(cfg, n, "icloud.com.evil.net", 443));
     CHECK(!mail_endpoint_allowed(cfg, n, "evilicloud.com", 443));
