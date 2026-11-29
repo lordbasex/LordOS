@@ -130,6 +130,8 @@ typedef struct Node {
     unsigned gen;               /* bumped with paint_dirty and never cleared: a transformed subtree's
                                  * cached raster compares it (paint.c tf_check) */
     Box prev_box;               /* what it occupied on screen in the last frame */
+    Box prev_full;              /* the same before the clip: content that scrolled inside a clip that hides both of
+                                 * its ends (a long line scrolled sideways, GitHub #296) keeps prev_box but not this */
     uint32_t walk_ix;           /* its place among its parent's children at the last damage walk (paint.c, the blur cache) */
     NodeTf *tf;
 } Node;

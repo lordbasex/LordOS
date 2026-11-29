@@ -328,6 +328,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Text Editor: every long line scrolls sideways** (#296). With the horizontal bar of #264, lines longer than the
+  window stayed where they were while shorter ones moved, and caught up only once their end came into view; the last
+  line, the longest, never moved. The editor moves each line with its `left` style, which lord-server treats as a move
+  without a repaint (node_restyled), and the paint pass damaged a node only when its box *clipped to its parent*
+  changed: a line wider than the text area on both sides keeps the same clipped box, so nothing was repainted. The
+  paint pass (`server/src/ui/paint.c`) now also keeps each node's unclipped box (`prev_full`) and repaints a visible
+  node whose unclipped box moved. New `test_clip_shift_damage` in `build/engine-test` (alone:
+  `./build/engine-test clip-shift`): a 400-character line of text in a 120-px clip moved five times through
+  `node_restyled`, each frame compared with a full repaint; it fails on the old paint pass.
+
 - **Control Center no longer shows a web app's notification sound as Now Playing** (#295). WhatsApp's web app plays
   its notification sound through a media element; WPE WebKit's media session then offers it as an MPRIS player (named
   after the page, "(31) WhatsApp") and leaves it there, paused, after the sound ends, so Flow's Control Center showed

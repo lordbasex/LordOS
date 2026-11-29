@@ -2936,6 +2936,48 @@ static void js_set(Node *n, const char *k, double v) {
     node_restyled(n, &before, before.ext ? &xb : NULL);
 }
 
+/* GitHub #296: a line of text wider than its clip, moved sideways inside it (the editor's long lines under the horizontal bar):
+ * its clipped box stays the same, but what it shows moved, so it must be repainted */
+static void test_clip_shift_damage(void) {
+    enum { W = 200, H = 80 };
+    paint_multi_damage = 1;
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "backgroundColor", 0xff1c1c1e);
+    Node *clipv = view(root);
+    ss(clipv, "position", "absolute");
+    sn(clipv, "left", 20); sn(clipv, "top", 10); sn(clipv, "width", 120); sn(clipv, "height", 50);
+    ss(clipv, "overflow", "hidden");
+    Node *row = view(clipv);
+    ss(row, "position", "absolute");
+    sn(row, "left", 0); sn(row, "top", 5); sn(row, "height", 20);
+    ss(row, "flexDirection", "row");
+    /* one text as wide as the whole row, as the editor's plain-text lines are: its clipped box never changes */
+    Node *txt = node_new(NODE_TEXT);
+    node_append(row, txt);
+    sn(txt, "fontSize", 16);
+    sn(txt, "color", 0xffffffff);
+    ss(txt, "whiteSpace", "nowrap");
+    Node *raw = node_new(NODE_RAW);
+    char long_line[401];
+    for (int i = 0; i < 400; i++) long_line[i] = "abcdefghij0123456789 KLMNOPQRS:/\"-.,"[i % 36];
+    long_line[400] = 0;
+    node_set_text(raw, long_line);
+    node_append(txt, raw);
+    render(root, W, H);
+    static const double lefts[] = { -7, -30, -301, -880, -13 };
+    for (int step = 0; step < 5; step++) {
+        js_set(row, "left", lefts[step]);
+        layout_root(root, W, H);
+        int n = 0, where = 0;
+        float area = 0;
+        CHECK(paint_partial(root, W, H, &n, &area) >= 0, "step %d: the damage is not one box or more", step);
+        int worst = full_differs(root, W, H, &where);
+        CHECK(worst <= 1, "step %d: a row moved inside its clip isn't repainted (differs by %d at %d,%d)", step, worst, where % W, where / W);
+    }
+}
+
 static void copy_rect(uint32_t *dst, int dstride, const uint32_t *src, int sstride, Rect r) {
     for (int y = r.y0; y < r.y1; y++)
         memcpy(dst + (size_t)y * dstride + r.x0, src + (size_t)y * sstride + r.x0, (size_t)(r.x1 - r.x0) * 4);
@@ -4827,6 +4869,7 @@ int main(int argc, char **argv) {
     return 0;
 #else
     if (argc > 1 && !strcmp(argv[1], "drag-golden")) { test_drag_exact(1); return fails ? 1 : 0; }
+    if (argc > 1 && !strcmp(argv[1], "clip-shift")) { test_clip_shift_damage(); return fails ? 1 : 0; }   /* #296 alone */
     test_drag_exact(0);                     /* first: the transform cache is keyed by node id */
     CHECK(!gc_all.bad, "scissor over the GPU drag runs: %d frames differ", gc_all.bad);
     printf("scissor over the GPU drag runs: %d frames, %d partial, %.1f %% of the pixels composed, %d differ\n", gc_all.frames, gc_all.partial, gc_all.px * 100.0 / (gc_all.px_all ? gc_all.px_all : 1), gc_all.bad);
@@ -4856,6 +4899,7 @@ int main(int argc, char **argv) {
     test_multi_damage();
     test_media_views();
     test_text_child_damage();
+    test_clip_shift_damage();
     test_minimize_damage();
     test_hidden_blur_damage();
     test_gpu_cover();
