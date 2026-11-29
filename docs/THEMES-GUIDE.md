@@ -183,6 +183,21 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   Desktop & Dock pages (by id) and declare what those pages offer. What each official theme declares (checked in its
   code; `theme_supports_test.mjs` holds the lists):
 
+  **Window buttons Left / Right (`windowButtonSide`, `"windowButtonsDefault"`).** With `windowButtonSide`, the person
+  picks the side of the close, minimize and maximize buttons **per style** in Style settings → Windows (and in Desktop &
+  Dock → Title bars for the style in use): `settings.windowButtonsByTheme[<theme id>]`, `"left"` or `"right"`, the
+  screen's sides in every language (`sdk/windowbuttons.js` `windowButtonsFor`, `windowButtonsSidePatch`). A style the
+  person never chose for keeps 0.8.8.7's one choice for every style (`settings.windowButtons`), else its own place:
+  `theme.json` `"windowButtonsDefault": "left"` or `"right"` (lord-themec refuses another value), mirrored in a
+  right-to-left language as the frames always were, else the side the theme's code passes to `useWindowButtons()`.
+  `useWindowButtons()` gives the frame `atStart` (first in the title bar's row; the engine mirrors the row right to left)
+  and `order`; every official frame already lays its title out from them (Flow centres it; Classic, Workspaces and Luna
+  put icon and title on the other side). The same side goes to Linux apps that draw their own title bar and to
+  Chromium, Brave and Firefox with their tabs in it, through the settings portal's GTK `button-layout`
+  (`sdk/theme.js`). A theme that doesn't declare `windowButtonSide` always gets its own place, and Settings offers no
+  choice (`sdk/runningtheme.js`). Defaults: Flow `left`; Classic, Workspaces and Luna `right`; Celeste `left`,
+  Meridian `right`.
+
   | Theme | `supports` |
   |---|---|
   | Flow | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, dock, menuBar, controlCenter |

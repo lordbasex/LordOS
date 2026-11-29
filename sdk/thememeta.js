@@ -27,6 +27,9 @@
 //                  themes.use refuses it (lordosAtLeast, themeNeedsNewer)
 //   email          (0.8.9.6.2) the author's contact address: one address, at most 120 characters, checked by its shape
 //   organization   (0.8.9.6.2) who the author works for or publishes as: plain text, one line, at most 60 characters
+//   windowButtonsDefault  (0.8.9.6.3) "left" or "right": where the theme puts its window buttons when the person
+//                  didn't choose (left-to-right; mirrored right to left); with "windowButtonSide" in "supports",
+//                  Settings → Appearance → Windows lets the person move them, per style (sdk/windowbuttons.js)
 //   supports       (0.8.9.6.3) which of LordOS's own appearance settings the theme follows (SUPPORTS, below): Settings
 //                  shows a style's General and Windows tabs and Desktop & Dock with only those, plus the ones every theme
 //                  follows (lord-server or the SDK applies them: UNIVERSAL_SETTINGS). Read as `supports`: the list,
@@ -156,7 +159,8 @@ export function cleanThemeMeta(meta, id = '') {
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
     minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
-    supports: cleanSupports(m.supports) };
+    supports: cleanSupports(m.supports),
+    windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '' };
 }
 
 // (0.8.9.6.3) theme.json "supports": the names of SUPPORTS it lists (in SUPPORTS' order, each once; anything else
@@ -181,7 +185,7 @@ export function themeSupports(theme, key) {
 export const themeHides = (theme, keys) => keys.filter((k) => !themeSupports(theme, k));
 // Which of the rows a style's General and Windows tabs can lose (Appearance.jsx), in their order.
 export const GENERAL_SUPPORTS = ['accent', 'transparency'];
-export const WINDOWS_SUPPORTS = ['windowButtonSize', 'windowMenuTiling', 'browserTabs'];
+export const WINDOWS_SUPPORTS = ['windowButtonSide', 'windowButtonSize', 'windowMenuTiling', 'browserTabs'];
 
 // (0.8.9.6.2) Does LordOS `current` (package.json's version: "0.8.9.6.2", "0.9.0-beta", "0.8.9.6.1+ws155") run a
 // theme that needs `min`? Numbers are compared one by one, a missing one is 0 and the suffix is ignored; true when

@@ -11,13 +11,14 @@
 // snapping and title bar sections when it lists dock, menuBar, controlCenter, snap and windowButtonSide.
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
-  spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay, WINDOW_BUTTON_SIDES, windowButtonsPref,
+  spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay,
   themeSupports, themeHides,
 } from '@lordos/sdk';
 import { useState } from 'react';
 import { Stack, Section, SettingRow, Actions, Note } from './ui.jsx';
 import { DesktopsSection } from './Desktops.jsx';
 import { ThemeOptions } from './ThemeExtras.jsx';
+import { WindowSideRow } from './WindowPrefs.jsx';
 
 // A small picture of the screen with the Dock (or the taskbar) on the chosen side.
 function Preview({ side, t }) {
@@ -142,18 +143,16 @@ function ControlCenterSection() {
   );
 }
 
-// Where the close, minimize and maximize buttons go: the theme's own side, the left or the right, in Flow and
-// Classic alike (and for Linux apps that draw their own title bar).
-// plain: a theme other than Flow and Classic (the footers name theirs)
-function WindowsSection({ classic, plain }) {
+// Where the close, minimize and maximize buttons go in the style in use: left or right, remembered per style (0.8.9.6.3:
+// the same row as Appearance → Style settings → Windows, WindowSideRow; Linux apps that draw their own title bar and
+// browsers with their tabs in it follow it too). Nothing when the style doesn't let the person move them.
+function WindowsSection() {
   const { t: tr } = useLocale();
-  const [s, set] = useSettings();
+  const info = themes.info();
+  if (!info || !themeSupports(info, 'windowButtonSide')) return null;
   return (
-    <Section title={tr('settings.dock.windows.title')} footer={plain ? undefined : tr(classic ? 'settings.dock.windows.footerClassic' : 'settings.dock.windows.footer')}>
-      <SettingRow label={tr('settings.dock.windows.buttons')}>
-        <Segmented small appearance="neutral" value={windowButtonsPref(s)} onChange={(windowButtons) => set({ windowButtons })}
-          options={WINDOW_BUTTON_SIDES.map((v) => [v, tr(`settings.dock.windows.${v}`)])} />
-      </SettingRow>
+    <Section title={tr('settings.dock.windows.title')} footer={tr('settings.dock.windows.sideHint')}>
+      <WindowSideRow theme={info} />
     </Section>
   );
 }
@@ -229,7 +228,7 @@ export function DockSettings() {
         {has('menuBar') ? <MenuBarSection /> : null}
         {has('controlCenter') ? <ControlCenterSection /> : null}
         {has('snap') ? <SnapSection /> : null}
-        {has('windowButtonSide') ? <WindowsSection plain /> : null}
+        {has('windowButtonSide') ? <WindowsSection /> : null}
         {has('dock') ? <ResetDock /> : null}
         {themeHides(info, PAGE_SUPPORTS).length
           ? <Note>{tr(Array.isArray(info.supports) ? 'settings.appearance.hiddenSome' : 'settings.appearance.hiddenUndeclared', { name: info.name })}</Note> : null}
@@ -252,7 +251,7 @@ export function DockSettings() {
         ) : null}
         <MenuBarSection classic />
         <SnapSection />
-        <WindowsSection classic />
+        <WindowsSection />
         <ResetDock classic />
       </Stack>
     );

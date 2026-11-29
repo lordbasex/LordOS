@@ -122,8 +122,8 @@
     await shot('meridian-general');
     const win2 = lastTextId(t('appearance.tab.windows'));
     if (win2) { click(win2); await sleep(900); }
-    step('installed Meridian: Windows has tiling and browsers, no button size', !has(t('dock.windows.size')) && has(t('dock.tiling.label'))
-      && has(t('browserTabs.label')) && has(t('dock.drag.label')) && has(some));
+    step('installed Meridian: Windows has the side, tiling and browsers, no button size', !has(t('dock.windows.sizes.large')) && has(t('dock.tiling.label'))
+      && has(t('browserTabs.label')) && has(t('dock.drag.label')) && has(t('dock.windows.buttons')) && has(t('dock.windows.right')) && has(some));
     await shot('meridian-windows');
     // back, and the page of the style in use
     const back = textId(t('appearance.back'));
@@ -131,6 +131,22 @@
     if (cur) {
       sdk.wm.open('settings', { args: { section: 'appearance', nonce: 2 } });
       await sleep(900);
+    }
+    // (0.8.9.6.3) Window buttons Left / Right for the style in use, remembered per style: Desktop & Dock → Title bars
+    // (the same row as Style settings → Windows); the Settings window's own title bar moves with it
+    if (cur) {
+      sdk.wm.open('settings', { args: { section: 'dock', nonce: 3 } });
+      await sleep(1500);
+      const theirs = sdk.themes.info();
+      const own = theirs && theirs.windowButtonsDefault;
+      step(`Title bars: ${cur.name}'s own side is ${own}`, has(t('dock.windows.buttons')) && (own === 'left' || own === 'right'));
+      await shot(`side-${own}`);
+      const other = own === 'left' ? 'right' : 'left';
+      const btn = lastTextId(t(`dock.windows.${other}`));
+      if (btn) { click(btn); await sleep(1200); }
+      const saved = (sdk.settings.get().windowButtonsByTheme || {})[cur.id];
+      step(`Title bars: ${other} is kept for ${cur.name} only`, saved === other && Object.keys(sdk.settings.get().windowButtonsByTheme || {}).length === 1, String(saved));
+      await shot(`side-${other}`);
     }
     log('done');
   })();

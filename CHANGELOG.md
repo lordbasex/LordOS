@@ -460,12 +460,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   column that is only as tall as the items that draw something. Celeste 1.0.1 (LordOS-themes-community, local branch
   fix/status-icons) uses it in a rounded group like its Bluetooth and sound pill, tinted like those icons.
 - **Settings → Appearance shows only the settings a style follows: theme.json `"supports"`** (2026-11-29, the
-  maintainer's QA on 0.8.9.6.3~ws185: in Meridian's Style settings → Windows, "Window buttons: Normal / Large / Extra
+  maintainer's QA on 0.8.9.6.3~ws185: in Meridian's Style settings → window options, "Window buttons: Normal / Large / Extra
   large" did nothing, because Meridian's title bar has one height). A theme now lists in `theme.json` which of LordOS's
   generic settings its code follows: `accent`, `transparency`, `windowButtonSize`, `windowButtonSide`,
   `windowMenuTiling`, `snap`, `browserTabs`, `dock`, `taskbar`, `menuBar`, `controlCenter` (`SUPPORTS` in
   `sdk/thememeta.js`; `cleanThemeMeta` keeps the known names, `themeSupports` decides). A style's General tab shows
-  Accent color and Transparency, its Windows tab the buttons' size (with its preview), the Window menu's tiling switch
+  Accent color and Transparency, its window options tab the buttons' size (with its preview), the Window menu's tiling switch
   and Browsers: tabs in the title bar, and Desktop & Dock (for any style but Flow and Classic, whose pages are their
   own) the Dock, Menu Bar, Control Center, snapping and title bar sections, each only when declared; a tab that left
   something out says why ("‹Style› doesn't use some of LordOS's settings, so they aren't shown here"). Always shown:
@@ -483,6 +483,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   names, a warning for an unknown one, so a theme for a newer LordOS still installs), and lordos-theme-kit's check,
   template and docs know it. Two new texts in all 35 languages. `docs/THEMES-GUIDE.md` and
   `docs/design/THEMES-CATALOG.md` §2.5 describe it.
+- **Window buttons Left / Right, per style, in Style settings → window options** (2026-11-29, the maintainer's request after the
+  same QA: the side existed only in Desktop & Dock → Title bars, as one choice for every style, and looked lost). The
+  window options tab of a style that declares `windowButtonSide` shows **Window buttons: Left / Right** above the size, with the
+  preview strip drawing the buttons on that side; Desktop & Dock → Title bars shows the same two choices for the style
+  in use. The choice is remembered for each style like the mode (`settings.windowButtonsByTheme`, a new key, no
+  migration); a style never chosen for keeps 0.8.8.7's choice for every style (`settings.windowButtons`, reused, so
+  nobody's side moves), else its own place, now said in `theme.json` `"windowButtonsDefault"`: Flow left; Classic,
+  Workspaces and Luna right (LordOS-themes-official 941aa85; Celeste left and Meridian right in LordOS-themes-community).
+  Left and right are the screen's sides in every language; a style's own place mirrors right to left as before. The
+  side goes to each official frame (already laid out by `useWindowButtons`' `atStart` and `order`), to Linux apps that
+  draw their own title bar and to browsers with their tabs in the title bar (the portal's GTK `button-layout`, now the
+  running style's side). A community theme that doesn't declare `windowButtonSide` keeps its own side and gets no choice
+  (`sdk/runningtheme.js`). "Automatic" is gone from Title bars (its two footers with it); one new text, in all 35
+  languages. lord-themec and lordos-theme-kit check `windowButtonsDefault`.
 - **Appearance's hero: "Preview: Dark / Light" instead of "Mode"** (the same QA): the hero's control read "Mode: Dark |
   Light, Dark, Light, Automatic", which looked like the system's mode. It is now **Preview** with **Dark** and **Light**
   (es "Vista: Oscura / Clara", pt "Visualização: Escura / Clara", all 35 languages), opens on the mode in use, follows
@@ -910,7 +924,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
-- `tests/theme_supports_test.mjs` (in `run_suites.sh`, 41 checks): theme.json `supports` parsing (unknown, repeated,
+- `tests/windowbuttons_test.mjs` grows to 53 checks: the side per style (its own choice, then the old one for every
+  style, then its own place; a style that can't move them), what Settings shows left to right and right to left, the
+  patch keeping the other styles, and Flow right / Classic left through the frame's order and GTK's layout.
+  `settings_appearance_scene` moves the buttons of the style in use from Desktop & Dock → Title bars and checks the
+  choice is kept for that style only (Flow left → right, Classic right → left, with screenshots).
+- `tests/theme_supports_test.mjs` (in `run_suites.sh`, 52 checks; also `windowButtonsDefault` and `sdk/runningtheme.js`): theme.json `supports` parsing (unknown, repeated,
   universal and non-string names dropped; no field is null), `themeSupports`/`themeHides` (declared shown, undeclared
   hidden, universal always, a theme without the field gets only the universal ones), the gallery and catalog merge
   keeping it, lord-themec's list equal to the SDK's and its errors and warnings, every official theme's declaration,

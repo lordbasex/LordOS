@@ -78,6 +78,18 @@ const WANT = {
   // Luna's surfaces are always opaque (tokens.js effects: false): no Transparency
   luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs'],
 };
+const SIDE = { default: 'left', classic: 'right', workspaces: 'right', luna: 'right' };
+for (const [id, side] of Object.entries(SIDE)) {
+  eq(`${id}: windowButtonsDefault`, cleanThemeMeta(JSON.parse(fs.readFileSync(path.join(root, 'themes', id, 'theme.json'), 'utf8')), id).windowButtonsDefault, side);
+}
+eq('windowButtonsDefault: only left or right', ['left', 'right', 'start', 1, undefined].map((v) => cleanThemeMeta({ windowButtonsDefault: v }).windowButtonsDefault),
+  ['left', 'right', '', '', '']);
+eq('galleryEntry keeps it', galleryEntry({ id: 'x', name: 'X', ...cleanThemeMeta({ windowButtonsDefault: 'left' }) }).windowButtonsDefault, 'left');
+{
+  const side = (v) => C.compile({ id: 'tt', files: Object.entries({ 'theme.json': JSON.stringify({ ...base, windowButtonsDefault: v }), 'index.jsx': 'export default 1;\n' })
+    .map(([name, text]) => ({ name, size: text.length, text })) }).report.findings.filter((f) => f.rule === 'manifest.windowButtonsDefault').length;
+  eq('themec: windowButtonsDefault left/right only', [side('left'), side('right'), side('start'), side(true)], [0, 0, 1, 1]);
+}
 for (const [id, want] of Object.entries(WANT)) {
   const raw = JSON.parse(fs.readFileSync(path.join(root, 'themes', id, 'theme.json'), 'utf8'));
   eq(`${id}: theme.json supports`, cleanThemeMeta(raw, id).supports, want);
@@ -96,6 +108,21 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
   const hero = src.slice(src.indexOf('function Hero('), src.indexOf('// ---- install from a file'));
   eq('the hero never writes a setting', [/useSettings|modePatch|\bset\(/.test(hero), /onChange=\{onView\}/.test(hero), /settings\.appearance\.viewLabel/.test(hero)], [false, true, true]);
   eq('the Mode cards are still in the General tab', /function GeneralTab[\s\S]*?<ModeCards e=\{e\} \/>/.test(src), true);
+}
+
+// ---- the running theme (sdk/runningtheme.js): its id, its own side, whether the person may move its buttons ----
+{
+  globalThis.lord = { themes: { list: () => [{ id: 'meridian', current: true, meta: JSON.stringify({ community: true, supports: ['windowButtonSide'], windowButtonsDefault: 'right' }) }] } };
+  const { runningTheme } = await import('../../sdk/runningtheme.js');
+  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true });
+  globalThis.lord = { themes: { list: () => [{ id: 'other', current: true, meta: '{}' }] } };
+  eq('read once per session', runningTheme().id, 'meridian');
+  const fresh = await import(`../../sdk/runningtheme.js?again`);
+  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false });
+  globalThis.lord = undefined;
+  const none = await import(`../../sdk/runningtheme.js?none`);
+  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true });
+  delete globalThis.lord;
 }
 
 console.log(`theme-supports-test: ${ok} ok${bad ? `, ${bad} FAILED` : ''}`);

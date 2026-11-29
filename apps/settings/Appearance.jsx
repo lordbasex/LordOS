@@ -644,7 +644,7 @@ function HiddenNote({ e, keys }) {
 function WindowsTab({ e }) {
   return (
     <Stack gap={16}>
-      <WindowPrefs size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} />
+      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} />
       {themeSupports(e, 'browserTabs') ? <BrowserFrameSettings /> : null}
       <HiddenNote e={e} keys={WINDOWS_SUPPORTS} />
     </Stack>

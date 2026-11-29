@@ -685,6 +685,9 @@
     }
     if (m.minLordOS !== undefined && (typeof m.minLordOS !== 'string' || !/^[0-9]{1,5}(\.[0-9]{1,5}){1,5}$/.test(m.minLordOS))) err('minLordOS', '"minLordOS": a LordOS version such as "0.8.9.6.2"');
     if (m.mode !== undefined && m.mode !== 'light' && m.mode !== 'dark') err('mode', '"mode": "light" or "dark", the mode the theme starts in');
+    if (m.windowButtonsDefault !== undefined && m.windowButtonsDefault !== 'left' && m.windowButtonsDefault !== 'right') {
+      err('windowButtonsDefault', '"windowButtonsDefault": "left" or "right", where its window buttons go when the person didn\'t choose');
+    }
     if (m.supports !== undefined) {
       if (!Array.isArray(m.supports) || m.supports.length > 32 || m.supports.some((x) => typeof x !== 'string' || !/^[A-Za-z]{1,32}$/.test(x))) {
         err('supports', `"supports": a list of names such as ${SUPPORTS.slice(0, 3).join(', ')}`);

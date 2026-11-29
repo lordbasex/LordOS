@@ -6,6 +6,8 @@
   "organization": "IPERFEX",
   "license": "MIT",
   "mode": "light",
+  "supports": ["accent", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs"],
+  "windowButtonsDefault": "right",
   "wallpaper": { "id": "abstract-07-paper-hills" },
   "sketch": { "taskbar": true, "frame": true }
 }
