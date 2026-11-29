@@ -89,6 +89,17 @@ bad('an id with capitals', (c) => { c.themes[2].id = 'Zen'; });
 bad('a community theme before an official one', (c) => { c.themes.reverse(); }, /official themes go first|by id/);
 bad('community themes out of order', (c) => { [c.themes[1], c.themes[2]] = [c.themes[2], c.themes[1]]; }, /by id/);
 bad('a revoked archive still listed', (c) => { c.revoked = [{ id: 'aurora', sha256: c.themes[1].zip.sha256, reason: 'security' }]; }, /still listed/);
+const gpic = (repo, id, m, n) => ({ url: `https://raw.githubusercontent.com/lordbasex/${repo}/${H}/${id}/screenshots/${m}-${n}.png`, size: 10, sha256: sha('g') });
+test('the gallery (0.8.9.6.3, additive): up to 8 pictures per mode, in order', () => {
+  const c = base();
+  c.themes[0].gallery = { dark: [1, 2, 3].map((n) => gpic('LordOS-themes-official', 'flow', 'dark', n)), light: [gpic('LordOS-themes-official', 'flow', 'light', 1)] };
+  assert.deepEqual(checkCatalog(c), []);
+});
+bad('a gallery picture out of order', (c) => { c.themes[0].gallery = { dark: [gpic('LordOS-themes-official', 'flow', 'dark', 2)] }; }, /dark-1/);
+bad('a light gallery picture in the dark list', (c) => { c.themes[0].gallery = { dark: [gpic('LordOS-themes-official', 'flow', 'light', 1)] }; }, /dark-1/);
+bad('a gallery picture in the other repository', (c) => { c.themes[0].gallery = { dark: [gpic('LordOS-themes-community', 'flow', 'dark', 1)] }; }, /must be in/);
+bad('nine gallery pictures', (c) => { c.themes[0].gallery = { dark: [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => gpic('LordOS-themes-official', 'flow', 'dark', n)) }; }, /more than 8/);
+bad('a gallery mode that does not exist', (c) => { c.themes[0].gallery = { dusk: [] }; }, /unexpected/);
 bad('an unknown field (no tracking fields can slip in)', (c) => { c.themes[0].analytics = 'https://x'; }, /unexpected/);
 test('refused: more than 256 KB', () => assert.ok(checkCatalog(base(), { bytes: 256 * 1024 + 1 }).some((e) => /bytes/.test(e))));
 test('release: every one of the 35 languages, and a screenshot', () => {
@@ -141,6 +152,10 @@ else {
   put(path.join(off, 'flow/listing.json'), listing);
   put(path.join(off, 'flow/screenshots/dark.png'), 'dark');
   put(path.join(off, 'flow/screenshots/light.png'), 'light');
+  put(path.join(off, 'flow/screenshots/dark-1.png'), 'g-dark-1');
+  put(path.join(off, 'flow/screenshots/dark-2.png'), 'g-dark-2');
+  put(path.join(off, 'flow/screenshots/dark-4.png'), 'g-dark-4, after a gap: not in the gallery');
+  put(path.join(off, 'flow/screenshots/light-1.jpg'), 'g-light-1');
   put(path.join(com, 'aurora/theme.json'), JSON.stringify({ id: 'aurora', name: 'Aurora', community: true, author: 'Ana', license: 'MIT', version: '1.2.0', minLordOS: '0.8.9.6.2', sketch: { dock: true } }));
   put(path.join(com, 'aurora/screenshots/dark.png'), 'adark');
   put(path.join(com, 'notatheme/README.md'), 'x');
@@ -170,6 +185,14 @@ else {
     assert.equal(aurora.official, false); assert.deepEqual(aurora.sketch, ['dock']);
     assert.equal(aurora.zip.sha256, sha(fs.readFileSync(path.join(dist, 'aurora-1.2.0.zip'))));
     assert.equal(catalog.themes.length, 2, 'a folder without theme.json is not a theme');
+    assert.deepEqual(flow.gallery.dark.map((g) => g.sha256), [sha('g-dark-1'), sha('g-dark-2')], 'the gallery in order, up to the first gap');
+    assert.match(flow.gallery.light[0].url, /\/[0-9a-f]{40}\/flow\/screenshots\/light-1\.jpg$/);
+    assert.equal(aurora.gallery, undefined, 'no gallery pictures, no field');
+  });
+  test('build: --site-shots material: the gallery files by id, mode and number', () => {
+    const r = buildCatalog(opts);
+    assert.deepEqual(r.gallery.default.dark.map((f) => path.basename(f)), ['dark-1.png', 'dark-2.png']);
+    assert.deepEqual(r.gallery.aurora, {});
   });
   test('build: nothing changed keeps the sequence and dates; a change is one more', () => {
     const first = buildCatalog(opts).catalog;

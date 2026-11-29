@@ -199,6 +199,47 @@ static void test_format(const char *cat) {
         CHECK(m && !parses(m), "a community style without a zip refused (or the fixture changed: %d)", !!m);
         free(m);
     }
+    /* (0.8.9.6.3) the gallery, an additive field: accepted and left out of the cleaned copy; its pictures in order, in
+     * the style's own repository, pinned, at most TC_GALLERY_MAX per mode */
+    {
+#define G_REPO "\"repo\": \"https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow\""
+#define G_BASE "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow/screenshots/"
+#define G_PIC(f) "{ \"url\": \"" G_BASE f "\", \"size\": 1234, \"sha256\": \"0b8f2efd00000000000000000000000000000000000000000000000000000000\" }"
+        static const struct { const char *gallery; int ok; const char *what; } cases[] = {
+            { "{ \"dark\": [ " G_PIC("dark-1.png") ", " G_PIC("dark-2.png") " ], \"light\": [ " G_PIC("light-1.jpg") " ] }", 1, "a gallery of three" },
+            { "{ \"dark\": [] }", 1, "an empty gallery" },
+            { "{ \"dark\": [ " G_PIC("dark-2.png") " ] }", 0, "a gallery not counting from 1" },
+            { "{ \"dark\": [ " G_PIC("light-1.png") " ] }", 0, "a light picture in the dark list" },
+            { "{ \"dark\": [ " G_PIC("dark.png") " ] }", 0, "the cover in the gallery" },
+            { "{ \"dark\": [ " G_PIC("dark-1.gif") " ] }", 0, "a gallery picture that isn't png or jpg" },
+            { "{ \"dusk\": [] }", 0, "a mode that doesn't exist" },
+            { "{ \"dark\": " G_PIC("dark-1.png") " }", 0, "a picture instead of a list" },
+            { "[]", 0, "a gallery that isn't an object" },
+            { "{ \"dark\": [ { \"url\": \"https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/main/flow/screenshots/dark-1.png\", \"size\": 1, \"sha256\": \"0b8f2efd00000000000000000000000000000000000000000000000000000000\" } ] }", 0, "a gallery picture not pinned" },
+            { "{ \"dark\": [ { \"url\": \"https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow/screenshots/dark-1.png\", \"size\": 1, \"sha256\": \"0b8f2efd00000000000000000000000000000000000000000000000000000000\" } ] }", 0, "an official gallery picture from the community repository" },
+            { "{ \"dark\": [ { \"url\": \"" G_BASE "dark-1.png\", \"size\": 99999999, \"sha256\": \"0b8f2efd00000000000000000000000000000000000000000000000000000000\" } ] }", 0, "a gallery picture over 4 MB" },
+            { "{ \"dark\": [ " G_PIC("dark-1.png") ", " G_PIC("dark-2.png") ", " G_PIC("dark-3.png") ", " G_PIC("dark-4.png") ", " G_PIC("dark-5.png") ", "
+              G_PIC("dark-6.png") ", " G_PIC("dark-7.png") ", " G_PIC("dark-8.png") ", " G_PIC("dark-9.png") " ] }", 0, "nine gallery pictures" },
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            char to[8192];
+            snprintf(to, sizeof to, "\"gallery\": %s, " G_REPO, cases[i].gallery);
+            char *m = repl(cat, G_REPO, to);
+            static TcCatalog gc;
+            char w[160] = "";
+            int r = m ? tc_parse(m, strlen(m), &gc, w, sizeof w) : -2;
+            CHECK(m && (cases[i].ok ? r == 0 : r == -1), "%s: %s (%s)", cases[i].what, cases[i].ok ? "refused" : "accepted", w);
+            if (m && cases[i].ok && r == 0) {
+                char *clean = tc_clean_json(m, strlen(m), &gc, tc_time("2026-12-01T00:00:00Z"), "0.8.9.6.3");
+                CHECK(clean && !strstr(clean, "gallery") && !strstr(clean, "raw.githubusercontent"), "%s: the cleaned copy leaves the gallery out", cases[i].what);
+                free(clean);
+            }
+            free(m);
+        }
+#undef G_PIC
+#undef G_BASE
+#undef G_REPO
+    }
     /* order: an official after a community one; community styles not by id */
     {
         char *m = repl(cat, "\"id\": \"celeste\"", "\"id\": \"zeta\"");

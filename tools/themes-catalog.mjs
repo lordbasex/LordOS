@@ -16,7 +16,10 @@
 // under review; every published style carries its own since 2026-11-29): categories, description and points in
 // en/es/pt (more languages allowed), and the wallpaper and sketch when theme.json doesn't give them.
 // Screenshots are <folder>/screenshots/dark.png and light.png (or .jpg); a theme with neither falls back to
-// windows.png as its dark shot (what the repositories have today, all dark). URLs are pinned to the clone's HEAD commit,
+// windows.png as its dark shot (what the repositories have today, all dark). The gallery (0.8.9.6.3, an additive field
+// lordos.org/themes/ shows; lord-server checks it and leaves it out of Appearance's copy) is screenshots/dark-1.png …
+// dark-8.png and light-1.png … light-8.png (or .jpg), taken with server/tests/theme_gallery_headless.sh; --site-shots
+// copies them too, as <id>-<mode>-<n>.<ext>. URLs are pinned to the clone's HEAD commit,
 // or with --pin-<official|community> to an older commit of it that is already published (HEAD's texts are newer but
 // not pushed yet): the pin must be an ancestor of HEAD and every pinned picture the same blob at both, so the hash in
 // the catalog is the bytes GitHub serves. --release also refuses a pin that no remote-tracking branch contains (its
@@ -42,6 +45,7 @@ export const LANGS = SCHEMA.$defs.langs.enum;
 export const OFFICIAL_REPO = 'lordbasex/LordOS-themes-official';
 export const COMMUNITY_REPO = 'lordbasex/LordOS-themes-community';
 export const MAX_BYTES = 256 * 1024;          // the whole catalog; lord-server reads no more
+export const GALLERY_MAX = 8;                 // gallery pictures per mode (lord-server's TC_GALLERY_MAX)
 const DAY = 86400;
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
@@ -110,6 +114,12 @@ export function checkCatalog(cat, { release = false, bytes = null } = {}) {
     const repo = t.official ? OFFICIAL_REPO : COMMUNITY_REPO;
     if (!t.repo.startsWith(`https://github.com/${repo}/`)) bad.push(`${at}: repo must be in ${repo}`);
     for (const m of ['dark', 'light']) if (t.shots[m] && !t.shots[m].url.startsWith(`https://raw.githubusercontent.com/${repo}/`)) bad.push(`${at}: ${m} shot must be in ${repo}`);
+    for (const m of ['dark', 'light']) {
+      ((t.gallery && t.gallery[m]) || []).forEach((g, k) => {
+        if (!g.url.startsWith(`https://raw.githubusercontent.com/${repo}/`)) bad.push(`${at}: ${m} gallery picture ${k + 1} must be in ${repo}`);
+        if (!new RegExp(`/screenshots/${m}-${k + 1}\\.(png|jpg)$`).test(g.url)) bad.push(`${at}: ${m} gallery picture ${k + 1} must be screenshots/${m}-${k + 1}.png or .jpg`);
+      });
+    }
     if (t.official && t.zip) bad.push(`${at}: an official theme comes with LordOS and has no zip`);
     if (!t.official && !t.zip) bad.push(`${at}: a community theme needs its zip`);
     if (t.zip && !t.zip.url.endsWith(`/${t.id}-${t.version}/${t.id}-${t.version}.zip`)) bad.push(`${at}: zip URL must be …/${t.id}-${t.version}/${t.id}-${t.version}.zip`);
@@ -231,6 +241,21 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
     shots[mode] = { url: `https://raw.githubusercontent.com/${src.repo}/${pin}/${src.rel}/${pub}`, size: buf.length, sha256: sha(buf), file: path.join(src.dir, f) };
   }
   if (!shots.dark && !shots.light) warn(`${id}: no screenshot yet (${src.rel}/screenshots/dark.png and light.png)`);
+  // the gallery (0.8.9.6.3, additive): screenshots/<mode>-1.png (or .jpg), -2, … in order, at most GALLERY_MAX per mode
+  const gallery = {};
+  for (const mode of ['dark', 'light']) {
+    const list = [];
+    for (let n = 1; n <= GALLERY_MAX + 1; n++) {
+      const f = ['png', 'jpg'].map((x) => `screenshots/${mode}-${n}.${x}`).find((r) => exists(path.join(src.dir, r)));
+      if (!f) break;
+      if (n > GALLERY_MAX) throw new Error(`${id}: more than ${GALLERY_MAX} ${mode} gallery pictures`);
+      need(`${src.rel}/${f}`);
+      if (src.info.commit && !samePinned(src.info, `${src.rel}/${f}`)) throw new Error(`${id}: ${src.rel}/${f} at the pinned ${src.info.pin.slice(0, 12)} is not the file at HEAD of ${src.repo}`);
+      const buf = fs.readFileSync(path.join(src.dir, f));
+      list.push({ url: `https://raw.githubusercontent.com/${src.repo}/${pin}/${src.rel}/${f}`, size: buf.length, sha256: sha(buf), file: path.join(src.dir, f) });
+    }
+    if (list.length) gallery[mode] = list;
+  }
   const wp = meta.wallpaper && typeof meta.wallpaper === 'object' ? (meta.wallpaper.id || meta.wallpaper.default) : null;
   const sk = meta.sketch && typeof meta.sketch === 'object' ? Object.keys(meta.sketch).filter((k) => meta.sketch[k] === true) : null;
   const version = String(src.version || meta.version || '');
@@ -242,6 +267,7 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
     ...(wp || L.wallpaper ? { wallpaper: wp || L.wallpaper } : {}),
     ...((sk && sk.length) || L.sketch ? { sketch: sk && sk.length ? sk : L.sketch } : {}),
     shots: Object.fromEntries(Object.entries(shots).map(([k, v]) => [k, { url: v.url, size: v.size, sha256: v.sha256 }])),
+    ...(Object.keys(gallery).length ? { gallery: Object.fromEntries(Object.entries(gallery).map(([k, l]) => [k, l.map((v) => ({ url: v.url, size: v.size, sha256: v.sha256 }))])) } : {}),
     repo: `https://github.com/${src.repo}/tree/${pin}/${src.rel}`,
   };
   if (!src.official) {
@@ -257,7 +283,7 @@ function themeEntry(src, { listingsDir, dist, release, warn }) {
       e.zip = { url: `https://github.com/${COMMUNITY_REPO}/releases/download/${id}-${version}/${id}-${version}.zip`, size: 22, sha256: sha(Buffer.alloc(0)) };
     }
   }
-  return { entry: e, shots };
+  return { entry: e, shots, gallery };
 }
 
 // The catalog from the clones. Returns { catalog, bytes, shots: { id: { dark: file, light: file } }, warnings }.
@@ -310,7 +336,8 @@ export function buildCatalog({ official, community, extra = [], listingsDir = pa
   const bad = checkCatalog(catalog, { release, bytes: Buffer.byteLength(bytes) });
   if (bad.length) throw new Error(`the catalog doesn't validate:\n  ${bad.join('\n  ')}`);
   const shots = Object.fromEntries(themes.map((b) => [b.entry.id, Object.fromEntries(Object.entries(b.shots).map(([k, v]) => [k, v.file]))]));
-  return { catalog, bytes, shots, warnings };
+  const gallery = Object.fromEntries(themes.map((b) => [b.entry.id, Object.fromEntries(Object.entries(b.gallery).map(([k, l]) => [k, l.map((v) => v.file)]))]));
+  return { catalog, bytes, shots, gallery, warnings };
 }
 
 // ---------- command line ----------
@@ -358,6 +385,7 @@ function main(argv) {
     const dir = path.resolve(o['site-shots']);
     fs.mkdirSync(dir, { recursive: true });
     for (const [id, m] of Object.entries(r.shots)) for (const [mode, f] of Object.entries(m)) fs.copyFileSync(f, path.join(dir, `${id}-${mode}${path.extname(f)}`));
+    for (const [id, m] of Object.entries(r.gallery)) for (const [mode, l] of Object.entries(m)) l.forEach((f, i) => fs.copyFileSync(f, path.join(dir, `${id}-${mode}-${i + 1}${path.extname(f)}`)));
   }
   const c = r.catalog;
   console.log(`themes-catalog: ${path.relative(process.cwd(), out)}${changed ? '' : ' (unchanged)'}: sequence ${c.sequence}, ${c.themes.length} themes (${c.themes.filter((t) => t.official).length} official), ${Buffer.byteLength(r.bytes)} bytes, sha256 ${sha(r.bytes)}`);

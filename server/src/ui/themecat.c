@@ -291,7 +291,7 @@ static const char *const SKETCH[] = { "menubar", "dock", "taskbar", "rail", "pil
 
 static int theme_ok(const JVal *t, const JVal *cats, TcTheme *out, char *why, size_t why_n, int idx) {
     static const char *const keys[] = { "id", "name", "official", "author", "organization", "license", "version", "minLordOS",
-        "categories", "description", "points", "wallpaper", "sketch", "shots", "repo", "zip", NULL };
+        "categories", "description", "points", "wallpaper", "sketch", "shots", "gallery", "repo", "zip", NULL };
     char where[48];
     snprintf(where, sizeof where, "themes[%d]", idx);
     if (!t || t->type != J_OBJ) { WHY("%s: must be an object", where); return 0; }
@@ -351,6 +351,28 @@ static int theme_ok(const JVal *t, const JVal *cats, TcTheme *out, char *why, si
         snprintf(w2, sizeof w2, "%s.shots.%s", where, shot_keys[k]);
         if (!file_ok(s, &out->shot[k], 1, TC_SHOT_MAX, why, why_n, w2)) return 0;
         if (!shot_url_ok(out->shot[k].url, official, shot_keys[k])) { WHY("%s.url: not a pinned screenshot in its repository", w2); return 0; }
+    }
+    /* (0.8.9.6.3, additive) the gallery: up to TC_GALLERY_MAX more pictures per mode for lordos.org/themes/, each
+     * screenshots/<mode>-<n>.(png|jpg) with n counting from 1 in order, checked like a shot. Not kept: Appearance shows
+     * the two shots, and the cleaned copy for JavaScript leaves the gallery out. */
+    const JVal *gal = json_get(t, "gallery");
+    if (gal) {
+        if (gal->type != J_OBJ) { WHY("%s.gallery: must be an object", where); return 0; }
+        if (!only_keys(gal, shot_keys, why, why_n, where)) return 0;
+        for (int k = 0; k < 2; k++) {
+            const JVal *list = json_get(gal, shot_keys[k]);
+            if (!list) continue;
+            if (list->type != J_ARR || list->len > TC_GALLERY_MAX) { WHY("%s.gallery.%s: must be a list of at most %d", where, shot_keys[k], TC_GALLERY_MAX); return 0; }
+            int i = 0;
+            for (const JVal *s = list->kid; s; s = s->next, i++) {
+                TcFile f;
+                char w2[96], which[24];
+                snprintf(w2, sizeof w2, "%s.gallery.%s[%d]", where, shot_keys[k], i);
+                snprintf(which, sizeof which, "%s-%d", shot_keys[k], i + 1);
+                if (!file_ok(s, &f, 1, TC_SHOT_MAX, why, why_n, w2)) return 0;
+                if (!shot_url_ok(f.url, official, which)) { WHY("%s.url: not its pinned screenshots/%s picture", w2, which); return 0; }
+            }
+        }
     }
     const JVal *zip = json_get(t, "zip");
     if (official && zip) { WHY("%s.zip: an official style comes with LordOS", where); return 0; }
@@ -516,7 +538,7 @@ char *tc_clean_json(const char *text, size_t n, const TcCatalog *c, long long no
         jb_raw(&b, "{");
         int first = 1;
         for (const JVal *x = t->kid; x; x = x->next) {
-            if (!strcmp(x->key, "shots") || !strcmp(x->key, "zip")) continue;
+            if (!strcmp(x->key, "shots") || !strcmp(x->key, "zip") || !strcmp(x->key, "gallery")) continue;
             if (!first) jb_raw(&b, ",");
             first = 0;
             jb_str(&b, x->key);

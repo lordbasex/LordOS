@@ -27,6 +27,7 @@
 #define TC_REVOKED_MAX 256
 #define TC_URL_MAX 300
 #define TC_SHOT_MAX (4u << 20)              /* one screenshot */
+#define TC_GALLERY_MAX 8                    /* a style's gallery pictures per mode (lordos.org/themes/) */
 #define TC_ZIP_MAX (32u << 20)              /* a community style's source zip (lord-themec's limit) */
 #define TC_ZIP_MIN 22
 #define TC_ID_MAX 26

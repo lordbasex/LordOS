@@ -76,6 +76,14 @@
         "sha256": { "$ref": "#/$defs/sha256" }
       }
     },
+    "galleryImage": {
+      "type": "object", "additionalProperties": false, "required": ["url", "size", "sha256"],
+      "properties": {
+        "url": { "type": "string", "maxLength": 300, "pattern": "^https://raw\\.githubusercontent\\.com/lordbasex/LordOS-themes-(official|community)/[0-9a-f]{40}/[a-z0-9_-]+/screenshots/(dark|light)-[1-8]\\.(png|jpg)$", "description": "Pinned to a commit, so the bytes never change under the hash." },
+        "size": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
     "theme": {
       "type": "object",
       "additionalProperties": false,
@@ -97,6 +105,14 @@
         "shots": {
           "type": "object", "additionalProperties": false,
           "properties": { "dark": { "$ref": "#/$defs/image" }, "light": { "$ref": "#/$defs/image" } }
+        },
+        "gallery": {
+          "type": "object", "additionalProperties": false,
+          "description": "(0.8.9.6.3, additive) More real screenshots per mode for lordos.org/themes/: screenshots/<mode>-<n>.(png|jpg), n counting from 1 in order. lord-server checks them and leaves them out of Appearance's copy; shots stays the cover.",
+          "properties": {
+            "dark": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/galleryImage" } },
+            "light": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/galleryImage" } }
+          }
         },
         "repo": { "$ref": "#/$defs/githubUrl" },
         "zip": {

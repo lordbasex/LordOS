@@ -136,12 +136,76 @@
    ],
    "screenshots": [
     {
+     "path": "screenshots/dark-1.png",
+     "size": 1072768,
+     "sha256": "782a2571707fa6418b059890202c6abd7f3dac290bd5db2e7d742bbfb0b87c50",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-2.png",
+     "size": 499613,
+     "sha256": "8ed36c73e66e4a8629cd776122d28d3cd12f3b771bf85bd908f648f0712db9c3",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-3.png",
+     "size": 1021475,
+     "sha256": "54742473dfc233f157951d774d00edc6bd6e4ae28b7648dfb23dab867541cc11",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-4.png",
+     "size": 491951,
+     "sha256": "a863f225edf3d3d05c7d629ea4b8b22a2e210d21edf7cb97526e73cdfaae94e9",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
      "path": "screenshots/dark.png",
      "size": 758951,
      "sha256": "ce1c4ef2ab80ada1d1e0b35cbddb03927e863cb8520d5dd9ecde6692635e2570",
      "w": 1280,
      "h": 720,
      "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
+    },
+    {
+     "path": "screenshots/light-1.png",
+     "size": 1064291,
+     "sha256": "30f5f109c93439604198c7c374bb4456f981dfed6c98afbe9e49dec2b7a57179",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-2.png",
+     "size": 505217,
+     "sha256": "a6af58257f8b86914c663a1e194cb26e3affd7c28d8e025f28e8aa691ba20d3e",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-3.png",
+     "size": 1002102,
+     "sha256": "3c0f8fdc59c883bbc4b68e24fba6a712f180ab6ae3bd8374d089bac46dd4f424",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-4.png",
+     "size": 479822,
+     "sha256": "70c8c5c1e20a7611b2c11a0cb2100d0961a84c7bb8623beb0604f69f7376ff02",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
     },
     {
      "path": "screenshots/light.png",
@@ -252,12 +316,76 @@
    ],
    "screenshots": [
     {
+     "path": "screenshots/dark-1.png",
+     "size": 682197,
+     "sha256": "b4e91ad5a711e810edc137d48a932f3abb541ec4b90051d0d89ddb32c1ae5353",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-2.png",
+     "size": 544154,
+     "sha256": "00844b93a8e0f5f66fb3a6d3565b309274e54fc46c5394d67c7c242904e2f80e",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-3.png",
+     "size": 668668,
+     "sha256": "98a118cf4fd5cc030b4a400fd4504d7c2b09b31e645d2f5d79972c999fba1db1",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-4.png",
+     "size": 262210,
+     "sha256": "2837f421a52aa55ebf380f23012c810be8da71bca77ee9f3825f6b12498e7318",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
      "path": "screenshots/dark.png",
      "size": 470338,
      "sha256": "f71c127b0f970fde2a57400801705468df19e3fbd428e59c284a0faa8b6624bb",
      "w": 1280,
      "h": 720,
      "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
+    },
+    {
+     "path": "screenshots/light-1.png",
+     "size": 678968,
+     "sha256": "e0b61410e6ee03b0f4f159f348c910afd858461d42228321173f960b7bf58e0e",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-2.png",
+     "size": 550217,
+     "sha256": "e22a71cb87009236894205cd0dacf3f2e3b821ea5dd278bb9edabe9d9b638c3a",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-3.png",
+     "size": 666732,
+     "sha256": "c025cd5047a5748d41e48ae378e84858e6f337823eb7752697ceb44e5b885684",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-4.png",
+     "size": 260431,
+     "sha256": "1f7a01f626628405c70c7244802a3898b406b28f12d2b88ab18f7dcf3ac8f878",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
     },
     {
      "path": "screenshots/light.png",
@@ -448,12 +576,76 @@
    ],
    "screenshots": [
     {
+     "path": "screenshots/dark-1.png",
+     "size": 828467,
+     "sha256": "f6be851424cb2343d9c3084230c556b746b52bbfd0822edf53ebd25d2038d2fc",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-2.png",
+     "size": 759207,
+     "sha256": "1242f8256334bc37c891fa3a08039cf4e4c2463b3ac16357b2d5777251b70d51",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-3.png",
+     "size": 759147,
+     "sha256": "9fe22b371e82da0155a509c8aae9e57d54ebd9767a2449268dacae5db1f76385",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-4.png",
+     "size": 372771,
+     "sha256": "7a6188363ea4630bc3ccf587064db04499d9a5153e1f20786b28e34a148815dc",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
      "path": "screenshots/dark.png",
      "size": 685659,
      "sha256": "7b65ca4485ee0c14198b42feaca0bbb4cb96aa8194f0534392cd81388ba498cf",
      "w": 1280,
      "h": 720,
      "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
+    },
+    {
+     "path": "screenshots/light-1.png",
+     "size": 805070,
+     "sha256": "93376cb2887f67a4dbdcaed8e8f8b47b45af3dd009c26dee9ec9175a432ef315",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-2.png",
+     "size": 737971,
+     "sha256": "b80feddb0ee54d7d651bbdd9381529197c625f280ffc742ba239059904d26886",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-3.png",
+     "size": 730570,
+     "sha256": "46839bc3167750c09612ee8e633b7afdba88b935aa389bd7d322decd24704935",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-4.png",
+     "size": 362978,
+     "sha256": "6bee068a017ff5d064844044195b1c20320c57d8b5a93b5df6d1f867897a3dde",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
     },
     {
      "path": "screenshots/light.png",
@@ -584,12 +776,76 @@
    ],
    "screenshots": [
     {
+     "path": "screenshots/dark-1.png",
+     "size": 279433,
+     "sha256": "f5563cfe309fa11d8e56e180ae1328c1ce23d3184f255d3d080a88c7be341e89",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-2.png",
+     "size": 260247,
+     "sha256": "0b3c0a6aabd3902ed0af2c8507541d3fd3dfecb510b5a55dff95683e90c2409d",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-3.png",
+     "size": 265698,
+     "sha256": "0fa4e52ed732da23b0dce6cea2b9291b33c09e3d31d0bb267c3d6ac73d692a7a",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/dark-4.png",
+     "size": 257320,
+     "sha256": "2ea1e074a333a5e4692821739963155aa67ce89393b69a915a6fe95584fa1fee",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
      "path": "screenshots/dark.png",
      "size": 230595,
      "sha256": "cff63d0abb2e4179ca1175e0b3b9d0a733194db09142ca5a019b42380739ae90",
      "w": 1280,
      "h": 720,
      "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
+    },
+    {
+     "path": "screenshots/light-1.png",
+     "size": 274643,
+     "sha256": "c042ba0b1893c30f9118234277f8a681adb658ffbb59327c1e28dd2b9ed51c4e",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-2.png",
+     "size": 266781,
+     "sha256": "6f4cbb6c03c04f177d74485942059984a96f3a095369977d2b008624a9427928",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-3.png",
+     "size": 269217,
+     "sha256": "adaf1fd43ba541161b96711e100968f363055df51d6327641dc4a5ad260d23da",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
+    },
+    {
+     "path": "screenshots/light-4.png",
+     "size": 267832,
+     "sha256": "e8c0d6bfd4cc71cf9406f81a5a094fbf889c8abb444d048e687518c52808e9cf",
+     "w": 1920,
+     "h": 1080,
+     "caption": ""
     },
     {
      "path": "screenshots/light.png",

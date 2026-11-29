@@ -65,6 +65,7 @@ validates every catalog it writes or checks against that file, plus the checks a
 | `wallpaper` | ✓ | optional | the id in LordOS's wallpaper catalog the style shows until the person chooses one (§7) |
 | `sketch` | optional | optional | `theme.json`'s sketch flags (`menubar`, `dock`, `taskbar`, `rail`, `pills`, `frame`), for drawn previews |
 | `shots` | `{ dark?, light? }` | same | each `{ url, size, sha256 }`; the URL is `raw.githubusercontent.com/<repo>/<40-hex commit>/<folder>/screenshots/{dark,light}.{png,jpg}`, pinned to a commit so the bytes never change under the hash; ≤ 4 MB |
+| `gallery` | optional `{ dark?: [..], light?: [..] }` | same | (0.8.9.6.3, additive) up to 8 more real screenshots per mode for lordos.org/themes/, each `{ url, size, sha256 }` like a shot, the URL ending `/screenshots/<mode>-<n>.{png,jpg}` with `n` counting from 1 in order (no gap); ≤ 4 MB each. lord-server checks them (`TC_GALLERY_MAX`) and leaves them out of Appearance's copy; `shots` stays the cover |
 | `repo` | ✓ | ✓ | `https://github.com/<repo>/tree/<commit>/<folder>` in the right repository |
 | `zip` | — (refused) | required | `{ url, size, sha256 }`; the URL is exactly `https://github.com/lordbasex/LordOS-themes-community/releases/download/<id>-<version>/<id>-<version>.zip`; ≤ 32 MB (lord-themec's limit) |
 
@@ -74,7 +75,8 @@ No field can carry anything else: `additionalProperties: false` everywhere, so n
 ### 2.3 Checks beyond the schema (`checkCatalog`)
 
 Unique theme and category ids; categories that exist; an official style has no zip and a community one must have one;
-the zip URL names the same id and version; `repo` and `shots` in the repository that matches `official`; `points` the
+the zip URL names the same id and version; `repo`, `shots` and `gallery` in the repository that matches `official`
+(each gallery picture `screenshots/<mode>-<n>` in its place in the list); `points` the
 same length in every language; the order (official first, then community by id); a revoked archive is not listed;
 `expires` after `updated`; at most 256 KB. `--release` adds: every text in all 35 languages, at least one screenshot,
 every file committed at the clone's HEAD, every zip present, no `--extra` folders.
@@ -185,7 +187,14 @@ decoder arbitrary bytes.
    in that repository; a maintainer action, not CI with a token, so a PR can never publish).
 5. **Regenerate**: `node tools/themes-catalog.mjs build --official <clone> --community <clone> --dist <zips> --release`
    in LordOS, which writes `web/content/themes/catalog.json` with `sequence` + 1 and prints its SHA-256 and what to sign.
-   `--site-shots <dir>` copies the captures for the site (`web/content/themes/shots/<id>-{dark,light}`, kept as WebP).
+   `--site-shots <dir>` copies the captures for the site (`web/content/themes/shots/<id>-{dark,light}` and the gallery's
+   `<id>-<mode>-<n>`, kept as WebP: convert the copied PNGs with `cwebp -q 88` and remove them). The gallery pictures
+   are taken with `server/tests/theme_gallery_headless.sh <id or community folder> <out> en dark|light`
+   (`SCENE_SIZE` 1920x1080 by default): the real lord-server-test, headless on the CPU path, runs the real theme (a
+   community one installed as LordOS installs its zip, in its restricted realm) with a demo identity (no real account,
+   host name, disks, network addresses, Linux apps or downloaded wallpapers), and `theme_gallery_scene/conduct.py`
+   opens the launcher and the quick settings with a real pointer and keyboard through the test hooks (per-theme steps
+   in `theme_gallery_scene/plans.json`). Every picture is looked at before it is committed.
    URLs are pinned to each clone's HEAD, which `--release` requires to be on a remote-tracking branch (pushed), or with
    `--pin-official <commit>` / `--pin-community <commit>` to an older published commit when HEAD only adds texts that
    aren't pushed yet: the pin must be an ancestor of HEAD and every screenshot the same blob at both (the first catalog,
@@ -294,5 +303,6 @@ theme repositories and in LordOS. Notes for that work:
 | `<theme folder>/listing.json` (in the theme repositories), `tools/themes-catalog/categories.json` | each style's texts; the category names |
 | `tools/release/sign-themes-catalog.sh` | signs on the maintainer's machine |
 | `web/content/themes/catalog.json` (+ `.sig` when signed) | the catalog the site builds from and publishes |
-| `web/content/themes/shots/` | the site's copies of the captures (`--site-shots`) |
+| `web/content/themes/shots/` | the site's copies of the captures and the gallery (`--site-shots`, as WebP) |
+| `server/tests/theme_gallery_headless.sh`, `server/tests/theme_gallery_scene/` | the gallery pictures, taken headless |
 | `web/lib/themes.mjs`, `web/src/themes.{html,css,js}` | the carousel and `/themes/` |

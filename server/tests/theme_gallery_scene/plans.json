@@ -1,0 +1,28 @@
+{
+  "*": {
+    "park": [["ptr", 1200, 640]],
+    "launcher": [["key", 125]],
+    "dismiss": [["key", 1], ["wait", 0.4], ["ptr", 1200, 640]],
+    "panel": []
+  },
+  "default": {
+    "panel": [["click", 1711, 14]]
+  },
+  "classic": {
+    "panel": [["key", 125, 30]]
+  },
+  "workspaces": {
+    "settings": { "workspaces": { "v": 1, "activities": [{ "icon": "spark", "color": "#7C5CFF", "pins": [], "layouts": {}, "setup": true }] } },
+    "panel": [["click", 52, 993]]
+  },
+  "luna": {
+    "settings": { "wallpaper": "abstract-07-paper-hills" },
+    "panel": [["click", 1882, 1062]]
+  },
+  "celeste": {
+    "panel": [["click", 28, 993]]
+  },
+  "meridian": {
+    "panel": [["click", 1063, 28]]
+  }
+}
