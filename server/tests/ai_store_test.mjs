@@ -3,7 +3,7 @@
 // cards, Tesseract's languages and packages, and the space the models take. node server/tests/ai_store_test.mjs
 import {
   CAPS, PIECES, FUNCTIONS, LEVELS, EAR_MODELS, IMAGE_MODELS, OCR_LANGS, OCR_BASE, AI_FILTERS, ocrPackageOk, tessCodes, ocrLangs, brainEntries,
-  voiceEntries, voicePage, eyeEntries, earEntries, imageEntries, pieceReady, lumoState, matchesQuery, filterEntries, filterCounts, groupByCap,
+  voiceEntries, voicePage, eyeEntries, earEntries, imageEntries, imagePackageOk, pieceReady, lumoState, matchesQuery, filterEntries, filterCounts, groupByCap,
   capCard, modelBytes, sortForPage, CAP_COLOR, CAP_ICON, matchFunctions, llmFunctions, llmTryReady, BRAIN_BACKENDS, brainBackend, brainWhere, brainThreads, brainThreadsAuto, brainCores,
 } from '../../sdk/aistore.js';
 import { LLM_MODELS } from '../../sdk/llmcatalog.js';
@@ -35,7 +35,11 @@ eq('System needs an administrator', LEVELS[FUNCTIONS.find((f) => f.id === 'syste
 eq('Sentinela only reads', LEVELS[FUNCTIONS.find((f) => f.id === 'sentinela').level], 'read');
 eq('three Whisper models', EAR_MODELS.map((m) => m.id), ['whisper-base', 'whisper-small', 'whisper-turbo']);
 eq('ggml-base is 148 MB', Math.round(EAR_MODELS[0].bytes / 1e6), 148);
-eq('Real-ESRGAN x4 ~64 MB, anime ~17 MB', IMAGE_MODELS.map((m) => Math.round(m.bytes / 1048576)), [64, 17]);
+eq('Real-ESRGAN x4 33.5 MB, anime 9.0 MB installed (the package files)', IMAGE_MODELS.map((m) => Math.round(m.bytes / 1e5) / 10), [33.5, 9]);
+eq('Real-ESRGAN: lord-upscale\'s model ids', IMAGE_MODELS.map((m) => m.model), ['x4plus', 'x4plus-anime']);
+eq('Real-ESRGAN: their packages', IMAGE_MODELS.map((m) => m.package), ['lordos-ai-esrgan-x4', 'lordos-ai-esrgan-x4-anime']);
+yes('an image package is accepted', imagePackageOk('lordos-ai-esrgan-x4') && imagePackageOk('lordos-ai-esrgan-x4-anime'));
+yes('another package is refused there', !imagePackageOk('lordos-ai-esrgan') && !imagePackageOk('tesseract-ocr-spa') && !imagePackageOk('lordos-ai-esrgan-x4 bash'));
 eq('35 OCR languages: one per interface language', OCR_LANGS.length, 35);
 const locales = readdirSync(`${root}assets/locales`).filter((d) => existsSync(`${root}assets/locales/${d}/meta.json`));
 eq('OCR languages cover the interface languages', OCR_LANGS.map((l) => l.locale).sort(), locales.sort());
@@ -87,7 +91,12 @@ eq('eye: English is Tesseract itself, not a card', eyes.filter((e) => e.code ===
 eq('eye: Spanish and Chinese installed', eyes.filter((e) => e.state === 'installed' && e.kind === 'ocrLang').map((e) => e.code), ['spa', 'chi_sim']);
 eq('eye: no Tesseract', eyeEntries(false, [])[0].state, 'cloud');
 eq('ear: coming soon', earEntries().map((e) => e.state), ['soon', 'soon', 'soon']);
-eq('img: coming soon, with a comparison', imageEntries().map((e) => [e.state, e.compare]), [['soon', true], ['soon', true]]);
+eq('img: none installed, downloadable, with a comparison', imageEntries().map((e) => [e.id, e.kind, e.state, e.compare]), [['img:esrgan-x4', 'upscale', 'cloud', true], ['img:esrgan-x4-anime', 'upscale', 'cloud', true]]);
+eq('img: the anime model installed', imageEntries(['x4plus-anime']).map((e) => e.state), ['cloud', 'installed']);
+eq('img: both installed', imageEntries(['x4plus', 'x4plus-anime']).map((e) => e.state), ['installed', 'installed']);
+eq('img: an unknown id changes nothing', imageEntries(['x8', null]).map((e) => e.state), ['cloud', 'cloud']);
+eq('img: x4 recommended', imageEntries().filter((e) => e.recommended).map((e) => e.id), ['img:esrgan-x4']);
+eq('img: its package on the entry', imageEntries()[1].package, 'lordos-ai-esrgan-x4-anime');
 
 // ---- Lumo ----
 const all = (b = brainNone, v = voiceEntries(VOICE_LANGS, emptyScan()), e = eyeEntries(false, [])) => [...b, ...earEntries(), ...v, ...e, ...imageEntries()];
@@ -129,7 +138,10 @@ eq('grouped in capability order', groupByCap(filterEntries(list, { query: 'real'
 eq('groups: every capability', groupByCap(list).map(([c]) => c), CAPS);
 eq('card: brain', capCard('brain', list), { cap: 'brain', count: 3, installed: 2, soon: false });
 eq('card: ear is coming soon', capCard('ear', list).soon, true);
-eq('card: img is coming soon', capCard('img', list).soon, true);
+eq('card: img is no longer coming soon', capCard('img', list).soon, false);
+eq('card: img counts what is installed', capCard('img', [...list.filter((e) => e.cap !== 'img'), ...imageEntries(['x4plus'])]), { cap: 'img', count: 2, installed: 1, soon: false });
+yes('Image never counts for Lumo\'s pieces', JSON.stringify(lumoState(all(brainOne, voices, eyes), { handsOn: true }))
+  === JSON.stringify(lumoState([...all(brainOne, voices, eyes).filter((e) => e.cap !== 'img'), ...imageEntries(['x4plus', 'x4plus-anime'])], { handsOn: true })));
 eq('sort: in use, recommended, installed, the rest', sortForPage([
   { id: 'a', state: 'cloud' }, { id: 'b', state: 'installed' }, { id: 'c', recommended: true, state: 'cloud' }, { id: 'd', inUse: true, state: 'installed' },
 ]).map((e) => e.id), ['d', 'c', 'b', 'a']);

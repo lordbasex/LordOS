@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, sanelu",
   "aiStore.used.voice": "Lue ääneen (❖Esc)",
   "aiStore.used.eye": "Kuvakaappaukset (kopioi teksti)",
-  "aiStore.used.img": "Valokuvat, taustakuvat",
+  "aiStore.used.img": "Tiedostot (✨ Lumo → Paranna kuvaa)",
   "aiStore.state.installed": "Asennettu",
   "aiStore.state.cloud": "Ei asennettu",
   "aiStore.state.soon": "Tulossa",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Näytönohjaimella piirtävät sovellukset voivat sulkeutua",
   "gpus.cpuImport.bodyOld": "NVIDIAn ajurilla {version} työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille. Raportin mukaan NVIDIAn ajuri 580 koostaa työpöydän kortilla; Kauppa ei vielä tarjoa sitä (Debian 13:ssa on 550).",
   "gpus.cpuImport.bodyNew": "NVIDIAn ajurilla {version} työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille. Yhteensopivuusraportti Näytönohjaimet-osiosta auttaa meitä korjaamaan sen.",
-  "gpus.cpuImport.bodyAny": "NVIDIAn ajurilla työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille."
+  "gpus.cpuImport.bodyAny": "NVIDIAn ajurilla työpöytä ei voinut käynnistyä näytönohjaimella, joten suoritin koostaa sen eikä voi näyttää, mitä nuo sovellukset piirtävät kortille.",
+  "aiStore.try.enhance": "Paranna kuvaa…",
+  "aiStore.try.enhancing": "Parannetaan… {pct} %",
+  "aiStore.try.enhanceOut": "Suurennettu kuva tallennetaan alkuperäisen viereen uutena PNG-tiedostona.",
+  "aiStore.try.enhanceNeeds": "Asenna tämä malli kokeillaksesi sitä.",
+  "aiStore.try.enhanced": "Tallennettu nimellä {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "näytönohjaimella",
+  "aiStore.try.enhancedCpu": "suorittimella",
+  "aiStore.try.enhanceCancelled": "Peruttu.",
+  "aiStore.try.cancel": "Peruuta",
+  "aiStore.try.open": "Avaa"
 }

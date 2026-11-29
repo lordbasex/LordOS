@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, dikte",
   "aiStore.used.voice": "Bacakan (❖Esc)",
   "aiStore.used.eye": "Tangkapan Layar (salin teks)",
-  "aiStore.used.img": "Foto, wallpaper",
+  "aiStore.used.img": "Berkas (✨ Lumo → Tingkatkan gambar)",
   "aiStore.state.installed": "Terinstal",
   "aiStore.state.cloud": "Belum terinstal",
   "aiStore.state.soon": "Segera hadir",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "Aplikasi yang menggambar dengan kartu grafis mungkin tertutup",
   "gpus.cpuImport.bodyOld": "Dengan driver NVIDIA {version} desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu. Sebuah laporan menunjukkan driver NVIDIA 580 menyusun desktop di kartu; Toko belum menawarkannya (Debian 13 memiliki 550).",
   "gpus.cpuImport.bodyNew": "Dengan driver NVIDIA {version} desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu. Laporan kompatibilitas dari Kartu grafis membantu kami memperbaikinya.",
-  "gpus.cpuImport.bodyAny": "Dengan driver NVIDIA desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu."
+  "gpus.cpuImport.bodyAny": "Dengan driver NVIDIA desktop tidak bisa dimulai di kartu grafis, jadi prosesor yang menyusunnya dan tidak bisa menampilkan apa yang digambar aplikasi itu di kartu.",
+  "aiStore.try.enhance": "Tingkatkan gambar…",
+  "aiStore.try.enhancing": "Meningkatkan… {pct}%",
+  "aiStore.try.enhanceOut": "Gambar yang diperbesar disimpan di samping aslinya, sebagai berkas PNG baru.",
+  "aiStore.try.enhanceNeeds": "Pasang model ini untuk mencobanya.",
+  "aiStore.try.enhanced": "Disimpan sebagai {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "di kartu grafis",
+  "aiStore.try.enhancedCpu": "di prosesor",
+  "aiStore.try.enhanceCancelled": "Dibatalkan.",
+  "aiStore.try.cancel": "Batal",
+  "aiStore.try.open": "Buka"
 }

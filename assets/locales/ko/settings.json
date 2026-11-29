@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, 받아쓰기",
   "aiStore.used.voice": "소리 내어 읽기(❖Esc)",
   "aiStore.used.eye": "스크린샷(텍스트 복사)",
-  "aiStore.used.img": "사진, 배경화면",
+  "aiStore.used.img": "파일(✨ Lumo → 이미지 향상)",
   "aiStore.state.installed": "설치됨",
   "aiStore.state.cloud": "설치되지 않음",
   "aiStore.state.soon": "곧 제공",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "그래픽 카드로 그리는 앱이 종료될 수 있습니다",
   "gpus.cpuImport.bodyOld": "NVIDIA 드라이버 {version}에서는 데스크톱을 그래픽 카드에서 시작할 수 없어 프로세서가 합성하고 있으며, 그 앱들이 카드에 그린 내용을 보여 줄 수 없습니다. NVIDIA 580 드라이버가 카드에서 데스크톱을 합성한다는 보고가 있습니다. 스토어에서는 아직 제공하지 않습니다(Debian 13은 550).",
   "gpus.cpuImport.bodyNew": "NVIDIA 드라이버 {version}에서는 데스크톱을 그래픽 카드에서 시작할 수 없어 프로세서가 합성하고 있으며, 그 앱들이 카드에 그린 내용을 보여 줄 수 없습니다. 그래픽 카드에서 호환성 보고서를 보내 주시면 고치는 데 도움이 됩니다.",
-  "gpus.cpuImport.bodyAny": "NVIDIA 드라이버에서는 데스크톱을 그래픽 카드에서 시작할 수 없어 프로세서가 합성하고 있으며, 그 앱들이 카드에 그린 내용을 보여 줄 수 없습니다."
+  "gpus.cpuImport.bodyAny": "NVIDIA 드라이버에서는 데스크톱을 그래픽 카드에서 시작할 수 없어 프로세서가 합성하고 있으며, 그 앱들이 카드에 그린 내용을 보여 줄 수 없습니다.",
+  "aiStore.try.enhance": "이미지 향상…",
+  "aiStore.try.enhancing": "향상 중… {pct}%",
+  "aiStore.try.enhanceOut": "확대한 이미지는 원본 옆에 새 PNG 파일로 저장됩니다.",
+  "aiStore.try.enhanceNeeds": "이 모델을 설치하면 사용해 볼 수 있습니다.",
+  "aiStore.try.enhanced": "{path}(으)로 저장됨 · {size}, {where}",
+  "aiStore.try.enhancedGpu": "그래픽 카드에서",
+  "aiStore.try.enhancedCpu": "프로세서에서",
+  "aiStore.try.enhanceCancelled": "취소되었습니다.",
+  "aiStore.try.cancel": "취소",
+  "aiStore.try.open": "열기"
 }

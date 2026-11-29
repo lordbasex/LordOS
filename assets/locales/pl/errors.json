@@ -984,5 +984,11 @@
   "cloud.kitInCloud": "Zapisz zestaw odzyskiwania poza folderami w chmurze.",
   "cloud.draftGone": "To trwało zbyt długo. Zacznij od nowa.",
   "cloud.linkEncrypted": "Z zaszyfrowanego folderu nie można tworzyć linków: kto by go otworzył, dostałby zaszyfrowane dane.",
-  "cloud.personOnly": "Tylko Ty możesz to zrobić: nigdy wejście agenta AI"
+  "cloud.personOnly": "Tylko Ty możesz to zrobić: nigdy wejście agenta AI",
+  "media.upscaleNoModel": "Model obrazów AI nie jest zainstalowany (Ustawienia → AI → Obraz)",
+  "media.upscaleTooLarge": "Obraz jest za duży do ulepszenia (najwyżej rozmiaru 1920 × 1080 pikseli i 4096 na bok)",
+  "media.upscaleBusy": "Trwa już ulepszanie innego obrazu. Spróbuj ponownie, gdy się skończy",
+  "media.upscaleUnavailable": "Ulepszanie obrazów jest niedostępne (brak programu pomocniczego lord-upscale)",
+  "media.upscaleFailed": "Nie udało się ulepszyć obrazu",
+  "media.upscaleSaveFailed": "Nie udało się zapisać ulepszonego obrazu"
 }

@@ -372,5 +372,7 @@
   "settings.webManage": "Hər veb tətbiqin profilləri, icazələri və tutduğu yer",
   "settings.flathubOff": "Mağazada Flathub-ı söndür. Ondan quraşdırdığınız tətbiqlər qalır.",
   "updates.qemuTitle": "Dayandırılmış maşınlar bu yeniləmədən sonra davam etməyə bilər ({count})",
-  "updates.qemuText": "Bu yeniləmə QEMU-nu dəyişir və bir QEMU versiyasının saxladığı seans digərində yüklənməyə bilər. Əvvəlcə o maşınları söndürün və ya başlayanda Yenə də davam et və ya Saxlanmış vəziyyəti at seçin."
+  "updates.qemuText": "Bu yeniləmə QEMU-nu dəyişir və bir QEMU versiyasının saxladığı seans digərində yüklənməyə bilər. Əvvəlcə o maşınları söndürün və ya başlayanda Yenə də davam et və ya Saxlanmış vəziyyəti at seçin.",
+  "native.aiImage.name": "LordOS süni intellekt şəkil alətləri",
+  "native.aiImage.summary": "Şəkilləri detallarla dörd dəfə böyüdün (Real-ESRGAN), birbaşa kompüterinizdə."
 }

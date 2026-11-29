@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dettatura",
   "aiStore.used.voice": "Lettura ad alta voce (❖Esc)",
   "aiStore.used.eye": "Istantanee (copia il testo)",
-  "aiStore.used.img": "Foto, sfondi",
+  "aiStore.used.img": "File (✨ Lumo → Migliora immagine)",
   "aiStore.state.installed": "Installato",
   "aiStore.state.cloud": "Non installato",
   "aiStore.state.soon": "Prossimamente",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Le app che disegnano con la scheda grafica possono chiudersi",
   "gpus.cpuImport.bodyOld": "Con il driver NVIDIA {version} la scrivania non è riuscita ad avviarsi sulla scheda grafica, quindi la compone il processore e non può mostrare ciò che quelle app disegnano sulla scheda. Un rapporto mostra il driver NVIDIA 580 che compone la scrivania sulla scheda; lo Store non lo offre ancora (Debian 13 ha il 550).",
   "gpus.cpuImport.bodyNew": "Con il driver NVIDIA {version} la scrivania non è riuscita ad avviarsi sulla scheda grafica, quindi la compone il processore e non può mostrare ciò che quelle app disegnano sulla scheda. Un rapporto di compatibilità da Schede grafiche ci aiuta a correggerlo.",
-  "gpus.cpuImport.bodyAny": "Con il driver NVIDIA la scrivania non è riuscita ad avviarsi sulla scheda grafica, quindi la compone il processore e non può mostrare ciò che quelle app disegnano sulla scheda."
+  "gpus.cpuImport.bodyAny": "Con il driver NVIDIA la scrivania non è riuscita ad avviarsi sulla scheda grafica, quindi la compone il processore e non può mostrare ciò che quelle app disegnano sulla scheda.",
+  "aiStore.try.enhance": "Migliora un’immagine…",
+  "aiStore.try.enhancing": "Miglioramento… {pct}%",
+  "aiStore.try.enhanceOut": "L’immagine ingrandita viene salvata accanto all’originale, come nuovo file PNG.",
+  "aiStore.try.enhanceNeeds": "Installa questo modello per provarlo.",
+  "aiStore.try.enhanced": "Salvata come {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "sulla scheda grafica",
+  "aiStore.try.enhancedCpu": "sul processore",
+  "aiStore.try.enhanceCancelled": "Annullato.",
+  "aiStore.try.cancel": "Annulla",
+  "aiStore.try.open": "Apri"
 }

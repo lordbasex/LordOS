@@ -35,6 +35,10 @@ int font_handle(const DocMsg *m, const JVal *args);
 int make_handle(const DocMsg *m, const JVal *args);
 int ocr_handle(const DocMsg *m, const JVal *args);     /* lord-ocr only (h_ocr.c) */
 int tts_handle(const DocMsg *m, const JVal *args);     /* lord-tts only (h_tts.c) */
+int upscale_handle(const DocMsg *m, const JVal *args); /* lord-upscale only (h_upscale.c) */
+void upscale_prepare(void);                            /* lord-upscale: ncnn's processor facts, before the lockdown */
+void upscale_exit(void);                               /* lord-upscale: ncnn's GPU instance down before exit */
+extern int upscale_gpu_allowed;                        /* lord-upscale: {"gpu":true} in DQ_INIT_GO */
 void pdf_thumb(const DocMsg *m, const JVal *args);     /* util session: thumbnail of a PDF */
 void pdf_warm(uint32_t id);
 

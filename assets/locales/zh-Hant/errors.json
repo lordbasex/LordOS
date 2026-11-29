@@ -982,5 +982,11 @@
   "cloud.kitInCloud": "請將復原套件儲存在雲端資料夾之外。",
   "cloud.draftGone": "花費時間太久。請重新開始。",
   "cloud.linkEncrypted": "無法從加密資料夾建立連結：開啟連結的人只會得到無法讀懂的資料。",
-  "cloud.personOnly": "只有你本人可以執行此操作：AI 代理的輸入永遠不行"
+  "cloud.personOnly": "只有你本人可以執行此操作：AI 代理的輸入永遠不行",
+  "media.upscaleNoModel": "尚未安裝 AI 影像模型（設定 → AI → 影像）",
+  "media.upscaleTooLarge": "圖片太大，無法增強（最多相當於 1920 × 1080 像素，每邊最多 4096）",
+  "media.upscaleBusy": "正在增強另一張圖片。完成後請再試一次",
+  "media.upscaleUnavailable": "無法使用影像增強（缺少 lord-upscale 輔助程式）",
+  "media.upscaleFailed": "無法增強圖片",
+  "media.upscaleSaveFailed": "無法儲存增強後的圖片"
 }

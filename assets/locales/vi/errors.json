@@ -982,5 +982,11 @@
   "cloud.kitInCloud": "Hãy lưu bộ khôi phục bên ngoài các thư mục đám mây của bạn.",
   "cloud.draftGone": "Việc này mất quá lâu. Hãy bắt đầu lại.",
   "cloud.linkEncrypted": "Không thể tạo liên kết từ thư mục mã hóa: ai mở liên kết sẽ chỉ nhận được dữ liệu bị xáo trộn.",
-  "cloud.personOnly": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI"
+  "cloud.personOnly": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI",
+  "media.upscaleNoModel": "Chưa cài mô hình ảnh AI (Cài đặt → AI → Hình ảnh)",
+  "media.upscaleTooLarge": "Ảnh quá lớn để nâng cấp (tối đa bằng kích thước 1920 × 1080 điểm ảnh, và 4096 mỗi cạnh)",
+  "media.upscaleBusy": "Đang nâng cấp một ảnh khác. Hãy thử lại khi xong",
+  "media.upscaleUnavailable": "Không có tính năng nâng cấp ảnh (thiếu trình trợ giúp lord-upscale)",
+  "media.upscaleFailed": "Không thể nâng cấp ảnh",
+  "media.upscaleSaveFailed": "Không thể lưu ảnh đã nâng cấp"
 }

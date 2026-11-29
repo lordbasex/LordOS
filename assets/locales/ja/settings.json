@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo、音声入力",
   "aiStore.used.voice": "読み上げ（❖Esc）",
   "aiStore.used.eye": "スクリーンショット（テキストをコピー）",
-  "aiStore.used.img": "写真、壁紙",
+  "aiStore.used.img": "ファイル（✨ Lumo → 画像を高画質化）",
   "aiStore.state.installed": "インストール済み",
   "aiStore.state.cloud": "未インストール",
   "aiStore.state.soon": "近日公開",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "グラフィックカードで描画するアプリが終了することがあります",
   "gpus.cpuImport.bodyOld": "NVIDIA のドライバ {version} ではデスクトップをグラフィックカードで開始できなかったため、プロセッサが合成しており、それらのアプリがカード上で描いたものを表示できません。NVIDIA のドライバ 580 がカード上でデスクトップを合成したという報告があります。ストアではまだ提供していません（Debian 13 は 550）。",
   "gpus.cpuImport.bodyNew": "NVIDIA のドライバ {version} ではデスクトップをグラフィックカードで開始できなかったため、プロセッサが合成しており、それらのアプリがカード上で描いたものを表示できません。「グラフィックカード」から互換性レポートを送っていただくと修正の助けになります。",
-  "gpus.cpuImport.bodyAny": "NVIDIA のドライバではデスクトップをグラフィックカードで開始できなかったため、プロセッサが合成しており、それらのアプリがカード上で描いたものを表示できません。"
+  "gpus.cpuImport.bodyAny": "NVIDIA のドライバではデスクトップをグラフィックカードで開始できなかったため、プロセッサが合成しており、それらのアプリがカード上で描いたものを表示できません。",
+  "aiStore.try.enhance": "画像を高画質化…",
+  "aiStore.try.enhancing": "高画質化中… {pct}%",
+  "aiStore.try.enhanceOut": "拡大した画像は元の画像の隣に新しい PNG ファイルとして保存されます。",
+  "aiStore.try.enhanceNeeds": "試すにはこのモデルをインストールしてください。",
+  "aiStore.try.enhanced": "{path} として保存しました · {size}、{where}",
+  "aiStore.try.enhancedGpu": "グラフィックカードで処理",
+  "aiStore.try.enhancedCpu": "プロセッサで処理",
+  "aiStore.try.enhanceCancelled": "キャンセルしました。",
+  "aiStore.try.cancel": "キャンセル",
+  "aiStore.try.open": "開く"
 }

@@ -29,6 +29,7 @@
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/un.h>
 #include <sys/wait.h>
 #include <sys/syscall.h>
@@ -131,6 +132,27 @@ static void lockdown(void) {
     static const char *ro[20];
     int n = 0;
     ro[n++] = "/usr";                      /* libraries, poppler-data, fonts, locales; lord-ocr: the tessdata */
+#ifdef LORD_HELPER_UPSCALE
+    /* lord-upscale on the GPU (AGENTS.md "lord-upscale"): as lord-tts and lord-llm, the Vulkan loader and Mesa find the
+     * card in /sys and open its render node themselves (a Vulkan driver can't be handed an fd); only render nodes of
+     * DRM's major 226, never card*, and /dev/dri's names without opening anything else in it */
+    static char renders[8][32];
+    static const char *devs[9];
+    int nd = 0;
+    if (upscale_gpu_allowed) {
+        ro[n++] = "/sys/dev/char";
+        ro[n++] = "/sys/devices";
+        ro[n++] = "/sys/bus/pci";
+        ro[n++] = "/sys/class/drm";
+        ro[n++] = "/etc/vulkan";
+        for (int i = 128; i < 192 && nd < 8; i++) {
+            struct stat ds;
+            snprintf(renders[nd], sizeof renders[nd], "/dev/dri/renderD%d", i);
+            if (!stat(renders[nd], &ds) && S_ISCHR(ds.st_mode) && major(ds.st_rdev) == 226) { devs[nd] = renders[nd]; nd++; }
+        }
+    }
+    devs[nd] = NULL;
+#endif
 #ifdef LORD_HELPER_TTS
     /* lord-tts on the GPU: the Vulkan loader and Mesa find the card in /sys and open its render node themselves */
     static char renders[4][32];
@@ -167,7 +189,7 @@ static void lockdown(void) {
         }
     }
 #endif
-#if !defined(LORD_HELPER_OCR) && !defined(LORD_HELPER_TTS)
+#if !defined(LORD_HELPER_OCR) && !defined(LORD_HELPER_TTS) && !defined(LORD_HELPER_UPSCALE)
     static char extra[3][1024];
     ro[n++] = "/etc/fonts";
     ro[n++] = "/var/cache/fontconfig";
@@ -183,6 +205,10 @@ static void lockdown(void) {
     static const int sys[] = {
         SYS_mkdirat, SYS_symlinkat, SYS_linkat, SYS_unlinkat, SYS_fchmod, SYS_utimensat, SYS_fstatfs, SYS_eventfd2,
         SYS_pipe2, SYS_getcwd, SYS_umask, SYS_fadvise64, SYS_memfd_create, SYS_ftruncate, SYS_readlinkat,
+#ifdef LORD_HELPER_UPSCALE
+        /* ncnn's thread pool and Mesa's Vulkan driver */
+        SYS_sched_getaffinity,
+#endif
 #ifdef LORD_HELPER_TTS
         /* audio.cpp unpacks a model's files with std::filesystem (in its own cache folder, the only one it can write) */
         SYS_renameat, SYS_renameat2, SYS_sched_getaffinity,
@@ -203,6 +229,11 @@ static void lockdown(void) {
     rofd[nro] = rwfd[nrw] = -1;
 #ifdef LORD_HELPER_OCR
     SandboxHelperCfg cfg = { .name = "lordos-ocr", .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 1024,
+#elif defined(LORD_HELPER_UPSCALE)
+    /* the 4× picture (at most 133 MB), ncnn's blobs of a tile and, on the GPU, the driver's own memory */
+    SandboxHelperCfg cfg = { .name = "lordos-upscale", .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 3072,
+                             .allow_ioctl_classes = upscale_gpu_allowed ? SANDBOX_IOCTL_DRM : 0, .dev_files = devs,
+                             .list_dirs = upscale_gpu_allowed ? (const char *const[]){ "/dev/dri", NULL } : NULL,
 #elif defined(LORD_HELPER_TTS)
     SandboxHelperCfg cfg = { .name = "lordos-tts", .ro_paths = ro, .extra_syscalls = sys, .mem_max_mb = 4096,
                              .allow_ioctl_classes = tts_gpu ? SANDBOX_IOCTL_DRM : 0, .dev_files = devs,
@@ -257,7 +288,7 @@ static void selftest(uint32_t id) {
     fd = open("/usr/share/fonts", O_RDONLY | O_DIRECTORY);
     jb_printf(&b, ",\"fonts_ok\":%d", fd >= 0 ? 0 : errno);
     if (fd >= 0) close(fd);
-#ifdef LORD_HELPER_TTS
+#if defined(LORD_HELPER_TTS) || defined(LORD_HELPER_UPSCALE)
     /* on the GPU: the render node opens, the display's node (lord-server's) doesn't, nor writing the models */
     fd = open("/dev/dri/card0", O_RDWR | O_CLOEXEC);
     jb_printf(&b, ",\"card0\":%d", fd >= 0 ? 0 : errno);
@@ -271,6 +302,24 @@ static void selftest(uint32_t id) {
         if (w >= 0) { close(w); unlinkat(hslots[i].fd, "lord-tts-selftest", 0); }
         break;
     }
+#endif
+#ifdef LORD_HELPER_UPSCALE
+    /* lord-upscale: no exec, no /dev but the render nodes, no other GPU class (NVIDIA's nodes), no /proc of others */
+    fd = open("/dev/nvidiactl", O_RDWR | O_CLOEXEC);
+    jb_printf(&b, ",\"nvidiactl\":%d", fd >= 0 ? 0 : errno);
+    if (fd >= 0) close(fd);
+    fd = open("/dev/input/event0", O_RDONLY | O_CLOEXEC);
+    jb_printf(&b, ",\"input\":%d", fd >= 0 ? 0 : errno);
+    if (fd >= 0) close(fd);
+    fd = open("/proc/1/environ", O_RDONLY | O_CLOEXEC);
+    jb_printf(&b, ",\"proc1\":%d", fd >= 0 ? 0 : errno);
+    if (fd >= 0) close(fd);
+    {
+        char *av[] = { "/bin/true", NULL }, *ev[] = { NULL };
+        int r = (int)syscall(SYS_execve, "/bin/true", av, ev);
+        jb_printf(&b, ",\"exec\":%d", r == 0 ? 0 : errno);
+    }
+    jb_printf(&b, ",\"gpu\":%d", upscale_gpu_allowed);
 #endif
     jb_raw(&b, "}");
     reply_json(DR_DONE, id, &b);
@@ -294,6 +343,9 @@ static int handle(const DocMsg *m) {
 #elif defined(LORD_HELPER_TTS)
     /* lord-tts: the same loop and lockdown with Pocket TTS only (h_tts.c) */
     if (!strcmp(mode, "tts")) done = tts_handle(m, args);
+#elif defined(LORD_HELPER_UPSCALE)
+    /* lord-upscale: the same loop and lockdown with ncnn and Real-ESRGAN only (h_upscale.c) */
+    if (!strcmp(mode, "upscale")) done = upscale_handle(m, args);
 #else
     if (!strcmp(mode, "pdf")) done = pdf_handle(m, args);
     else if (!strcmp(mode, "util")) done = font_handle(m, args);
@@ -314,7 +366,7 @@ int main(int argc, char **argv) {
     prctl(PR_SET_DUMPABLE, 0);
     struct rlimit core = { 0, 0 };
     setrlimit(RLIMIT_CORE, &core);
-#ifdef LORD_HELPER_TTS
+#if defined(LORD_HELPER_TTS) || defined(LORD_HELPER_UPSCALE)
     /* address space, not memory: the model, ggml's thread pool and the Vulkan driver reserve far more than they use
      * (the memory itself is capped by the cgroup, mem_max_mb) */
     struct rlimit as = { (rlim_t)16384 << 20, (rlim_t)16384 << 20 };
@@ -358,6 +410,10 @@ int main(int argc, char **argv) {
                 const JVal *g = json_get(d.root, "gpu");
                 tts_gpu = g && g->type == J_BOOL && g->num != 0;
 #endif
+#ifdef LORD_HELPER_UPSCALE
+                const JVal *g = json_get(d.root, "gpu");
+                upscale_gpu_allowed = g && g->type == J_BOOL && g->num != 0;
+#endif
             }
             mode = mbuf;
             json_free(&d);
@@ -367,11 +423,19 @@ int main(int argc, char **argv) {
         doc_msg_free(&m);
         return 1;
     }
+#ifdef LORD_HELPER_UPSCALE
+    /* a user's job, not the desktop: below it in the processor's queue */
+    if (nice(10) < 0) { /* keeps its priority */ }
+    upscale_prepare();
+#endif
     lockdown();
     doc_send(SOCK, DR_DONE, 0, "{\"ready\":true}", 14, NULL, 0);
     for (int bad = 0; bad < 3;) {
         DocMsg m;
         int r = doc_recv(SOCK, &m);
+#ifdef LORD_HELPER_UPSCALE
+        if (r > 0) { upscale_exit(); return 0; }
+#endif
         if (r > 0) return 0;
         if (r < 0) { bad++; continue; }
         bad = 0;

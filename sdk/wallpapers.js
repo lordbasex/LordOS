@@ -40,8 +40,8 @@ export const lordosWallpapers = index.map((e) => ({
 
 // The image to draw a wallpaper with on an area of `width`×`height` device pixels (objectFit
 // 'cover'): the smallest variant that covers the area, or the largest one there is. With only the
-// original (1672×941 today) that is always the original; a later @3840x2160 file is used by itself
-// on screens bigger than the original.
+// 1920×1080 base that is always the base; an @3840x2160 file (or a catalog twin's 4K, withTwin) is used by itself
+// on screens bigger than the base.
 export function wallpaperSrc(w, width, height) {
   const list = (w && w.variants) || [];
   if (!list.length) return w ? w.src : null;

@@ -35,6 +35,7 @@ import { pasteAsk } from './clipfiles.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
 import { createRemoteDirs } from './remotedirs.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
+import { imageMenuItems } from './imageactions.js';
 
 export function Icon({ size: s }) {
   return (
@@ -852,6 +853,8 @@ export default function Files() {
       { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list) },
       ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }] : []),
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
+      // pictures: ✨ Lumo (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
+      ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
       ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg }); return ci.length ? ['-', ...ci] : []; })(),
       '-',
       { label: tr('files.menu.trash'), hint: '❖⌫', onClick: () => toTrash(paths), disabled: readOnly && !roWhy },

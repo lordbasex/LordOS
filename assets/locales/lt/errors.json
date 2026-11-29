@@ -984,5 +984,11 @@
   "cloud.kitInCloud": "Įrašykite atkūrimo rinkinį ne debesies aplankuose.",
   "cloud.draftGone": "Tai užtruko per ilgai. Pradėkite iš naujo.",
   "cloud.linkEncrypted": "Iš šifruoto aplanko negalima kurti nuorodų: kas ją atidarytų, gautų sumaišytus duomenis.",
-  "cloud.personOnly": "Tai galite padaryti tik jūs: niekada DI agento įvestis"
+  "cloud.personOnly": "Tai galite padaryti tik jūs: niekada DI agento įvestis",
+  "media.upscaleNoModel": "DI vaizdo modelis neįdiegtas (Nustatymai → DI → Vaizdas)",
+  "media.upscaleTooLarge": "Paveikslėlis per didelis pagerinti (daugiausia 1920 × 1080 pikselių dydžio ir 4096 vienai kraštinei)",
+  "media.upscaleBusy": "Šiuo metu gerinamas kitas paveikslėlis. Bandykite dar kartą, kai baigsis",
+  "media.upscaleUnavailable": "Paveikslėlių gerinimas nepasiekiamas (trūksta pagalbinės programos lord-upscale)",
+  "media.upscaleFailed": "Nepavyko pagerinti paveikslėlio",
+  "media.upscaleSaveFailed": "Nepavyko įrašyti pagerinto paveikslėlio"
 }

@@ -984,5 +984,11 @@
   "cloud.kitInCloud": "Salvați kitul de recuperare în afara dosarelor din cloud.",
   "cloud.draftGone": "A durat prea mult. Începeți din nou.",
   "cloud.linkEncrypted": "Nu se pot crea linkuri dintr-un dosar criptat: cine ar deschide unul ar primi date amestecate.",
-  "cloud.personOnly": "Doar dumneavoastră puteți face asta: niciodată intrarea unui agent IA"
+  "cloud.personOnly": "Doar dumneavoastră puteți face asta: niciodată intrarea unui agent IA",
+  "media.upscaleNoModel": "Modelul de imagine AI nu este instalat (Setări → AI → Imagine)",
+  "media.upscaleTooLarge": "Imaginea este prea mare pentru a fi îmbunătățită (cel mult de mărimea 1920 × 1080 pixeli și 4096 pe latură)",
+  "media.upscaleBusy": "Se îmbunătățește deja altă imagine. Încercați din nou după ce se termină",
+  "media.upscaleUnavailable": "Îmbunătățirea imaginilor nu este disponibilă (lipsește asistentul lord-upscale)",
+  "media.upscaleFailed": "Imaginea nu a putut fi îmbunătățită",
+  "media.upscaleSaveFailed": "Imaginea îmbunătățită nu a putut fi salvată"
 }

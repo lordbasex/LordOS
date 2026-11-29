@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, đọc chính tả",
   "aiStore.used.voice": "Đọc to (❖Esc)",
   "aiStore.used.eye": "Ảnh chụp màn hình (sao chép văn bản)",
-  "aiStore.used.img": "Ảnh, hình nền",
+  "aiStore.used.img": "Tệp (✨ Lumo → Nâng cấp ảnh)",
   "aiStore.state.installed": "Đã cài",
   "aiStore.state.cloud": "Chưa cài",
   "aiStore.state.soon": "Sắp ra mắt",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "Các ứng dụng vẽ bằng card đồ họa có thể bị đóng",
   "gpus.cpuImport.bodyOld": "Với trình điều khiển NVIDIA {version}, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card. Một báo cáo cho thấy trình điều khiển NVIDIA 580 ghép màn hình nền trên card; Cửa hàng chưa cung cấp nó (Debian 13 có bản 550).",
   "gpus.cpuImport.bodyNew": "Với trình điều khiển NVIDIA {version}, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card. Một báo cáo tương thích từ mục Card đồ họa giúp chúng tôi sửa lỗi này.",
-  "gpus.cpuImport.bodyAny": "Với trình điều khiển NVIDIA, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card."
+  "gpus.cpuImport.bodyAny": "Với trình điều khiển NVIDIA, màn hình nền không thể khởi động trên card đồ họa, nên bộ xử lý phải ghép hình và không thể hiển thị những gì các ứng dụng đó vẽ trên card.",
+  "aiStore.try.enhance": "Nâng cấp một ảnh…",
+  "aiStore.try.enhancing": "Đang nâng cấp… {pct}%",
+  "aiStore.try.enhanceOut": "Ảnh phóng to được lưu cạnh ảnh gốc, dưới dạng tệp PNG mới.",
+  "aiStore.try.enhanceNeeds": "Cài mô hình này để dùng thử.",
+  "aiStore.try.enhanced": "Đã lưu thành {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "trên card đồ họa",
+  "aiStore.try.enhancedCpu": "trên bộ xử lý",
+  "aiStore.try.enhanceCancelled": "Đã hủy.",
+  "aiStore.try.cancel": "Hủy",
+  "aiStore.try.open": "Mở"
 }

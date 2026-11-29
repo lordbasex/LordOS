@@ -982,5 +982,11 @@
   "cloud.kitInCloud": "Simpan kit pemulihan di luar folder awan anda.",
   "cloud.draftGone": "Ini mengambil masa terlalu lama. Mulakan semula.",
   "cloud.linkEncrypted": "Pautan tidak boleh dibuat daripada folder tersulit: sesiapa yang membukanya akan mendapat data berselerak.",
-  "cloud.personOnly": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI"
+  "cloud.personOnly": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI",
+  "media.upscaleNoModel": "Model imej AI tidak dipasang (Tetapan → AI → Imej)",
+  "media.upscaleTooLarge": "Gambar terlalu besar untuk dipertingkat (paling besar sebesar 1920 × 1080 piksel, dan 4096 setiap sisi)",
+  "media.upscaleBusy": "Gambar lain sedang dipertingkat. Cuba lagi apabila ia selesai",
+  "media.upscaleUnavailable": "Peningkatan imej tidak tersedia (pembantu lord-upscale tiada)",
+  "media.upscaleFailed": "Tidak dapat mempertingkat gambar",
+  "media.upscaleSaveFailed": "Tidak dapat menyimpan gambar yang dipertingkat"
 }

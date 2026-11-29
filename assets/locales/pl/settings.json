@@ -896,7 +896,7 @@
   "aiStore.used.ear": "Lumo, dyktowanie",
   "aiStore.used.voice": "Czytanie na głos (❖Esc)",
   "aiStore.used.eye": "Zrzuty ekranu (kopiuj tekst)",
-  "aiStore.used.img": "Zdjęcia, tapety",
+  "aiStore.used.img": "Pliki (✨ Lumo → Ulepsz obraz)",
   "aiStore.state.installed": "Zainstalowany",
   "aiStore.state.cloud": "Niezainstalowany",
   "aiStore.state.soon": "Wkrótce",
@@ -1126,5 +1126,15 @@
   "gpus.cpuImport.title": "Aplikacje rysujące kartą graficzną mogą się zamykać",
   "gpus.cpuImport.bodyOld": "Ze sterownikiem NVIDIA {version} pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie. Jeden raport pokazuje sterownik NVIDIA 580 składający pulpit na karcie; Sklep jeszcze go nie oferuje (Debian 13 ma 550).",
   "gpus.cpuImport.bodyNew": "Ze sterownikiem NVIDIA {version} pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie. Raport zgodności z sekcji Karty graficzne pomaga nam to naprawić.",
-  "gpus.cpuImport.bodyAny": "Ze sterownikiem NVIDIA pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie."
+  "gpus.cpuImport.bodyAny": "Ze sterownikiem NVIDIA pulpit nie mógł się uruchomić na karcie graficznej, więc składa go procesor i nie może pokazać tego, co te aplikacje rysują na karcie.",
+  "aiStore.try.enhance": "Ulepsz obraz…",
+  "aiStore.try.enhancing": "Ulepszanie… {pct}%",
+  "aiStore.try.enhanceOut": "Powiększony obraz zostaje zapisany obok oryginału, jako nowy plik PNG.",
+  "aiStore.try.enhanceNeeds": "Zainstaluj ten model, aby go wypróbować.",
+  "aiStore.try.enhanced": "Zapisano jako {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "na karcie graficznej",
+  "aiStore.try.enhancedCpu": "na procesorze",
+  "aiStore.try.enhanceCancelled": "Anulowano.",
+  "aiStore.try.cancel": "Anuluj",
+  "aiStore.try.open": "Otwórz"
 }

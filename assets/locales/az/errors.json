@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Bərpa dəstini bulud qovluqlarınızdan kənarda saxlayın.",
   "cloud.draftGone": "Bu çox uzun çəkdi. Yenidən başlayın.",
   "cloud.linkEncrypted": "Şifrələnmiş qovluqdan keçid yaratmaq olmaz: keçidi açan qarışdırılmış məlumat alardı.",
-  "cloud.personOnly": "Bunu yalnız siz edə bilərsiniz: süni intellekt agentinin girişi heç vaxt"
+  "cloud.personOnly": "Bunu yalnız siz edə bilərsiniz: süni intellekt agentinin girişi heç vaxt",
+  "media.upscaleNoModel": "Süni intellekt şəkil modeli quraşdırılmayıb (Parametrlər → Süni intellekt → Şəkil)",
+  "media.upscaleTooLarge": "Şəkil yaxşılaşdırmaq üçün çox böyükdür (ən çox 1920 × 1080 piksel ölçüsündə və bir tərəfi 4096)",
+  "media.upscaleBusy": "Başqa bir şəkil artıq yaxşılaşdırılır. Bitəndə yenidən cəhd edin",
+  "media.upscaleUnavailable": "Şəkil yaxşılaşdırma əlçatan deyil (lord-upscale köməkçisi yoxdur)",
+  "media.upscaleFailed": "Şəkli yaxşılaşdırmaq mümkün olmadı",
+  "media.upscaleSaveFailed": "Yaxşılaşdırılmış şəkli saxlamaq mümkün olmadı"
 }

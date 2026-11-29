@@ -164,7 +164,7 @@ export { restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers } from
 export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightConvert } from './spotlight.js';
 export { registerSpotlightSource, searchEverything } from './spotlight.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
-export { notify, dismissNotification, openNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
+export { notify, dismissNotification, updateNotification, openNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
 export { registerStatusItem, StatusItems, statusItems, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph } from './quickglyphs.jsx';   // quick settings' glyphs (issue #114)
 export { setBacklight, useBacklight } from './hwkeys.js';   // the Control Center's brightness slider (issue #114)
@@ -213,6 +213,7 @@ export { List, Table, TABLE_HEAD, tableWindow } from './lists.jsx';
 export { media, useMedia, usePlayer, nowPlaying, useNowPlaying, linuxPlayers, useLinuxPlayers, NowPlayingTile, mediaFormatTime, thumbFor, useThumb, userDirs, openMarkup } from './media.js';
 export { useCameras, refreshCameras } from './cameras.js';   // the camera list, made on a worker, again on hotplug
 export * as imageEdit from './imageeditmodel.js';   // the image editor's math (crop presets, resize, redaction; issue #30)
+export { upscaleModels, upscaleSize, enhanceImage, UPSCALE_MODELS, UPSCALE_PACKAGES, enhancedName, imageMenu } from './upscale.js';   // Real-ESRGAN (lord-upscale; docs/AI.md "Image")
 export { disks, useDisks, needsDiskFormats, openDiskFormats } from './disks.js';
 export { unmountedDisks, diskRelease, partMountable, partUnmountable } from './diskplaces.js';
 export { lan } from './lan.js';                                  // Files → Network (docs/FILES.md)

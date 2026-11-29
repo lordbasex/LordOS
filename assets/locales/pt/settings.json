@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, ditado",
   "aiStore.used.voice": "Leitura em voz alta (❖Esc)",
   "aiStore.used.eye": "Capturas (copiar o texto)",
-  "aiStore.used.img": "Fotos, papéis de parede",
+  "aiStore.used.img": "Arquivos (✨ Lumo → Melhorar imagem)",
   "aiStore.state.installed": "Instalado",
   "aiStore.state.cloud": "Não instalado",
   "aiStore.state.soon": "Em breve",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Os apps que desenham com a placa de vídeo podem fechar",
   "gpus.cpuImport.bodyOld": "Com o driver {version} da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa. Um relatório mostra o driver 580 da NVIDIA compondo a área de trabalho na placa; a Loja ainda não o oferece (o Debian 13 traz o 550).",
   "gpus.cpuImport.bodyNew": "Com o driver {version} da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa. Um relatório de compatibilidade em Placas de vídeo nos ajuda a corrigir isso.",
-  "gpus.cpuImport.bodyAny": "Com o driver da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa."
+  "gpus.cpuImport.bodyAny": "Com o driver da NVIDIA a área de trabalho não pôde iniciar na placa de vídeo, então o processador a compõe e não consegue mostrar o que esses apps desenham na placa.",
+  "aiStore.try.enhance": "Melhorar uma imagem…",
+  "aiStore.try.enhancing": "Melhorando… {pct} %",
+  "aiStore.try.enhanceOut": "A imagem ampliada é salva ao lado da original, como um novo arquivo PNG.",
+  "aiStore.try.enhanceNeeds": "Instale este modelo para experimentá-lo.",
+  "aiStore.try.enhanced": "Salva como {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "na placa de vídeo",
+  "aiStore.try.enhancedCpu": "no processador",
+  "aiStore.try.enhanceCancelled": "Cancelado.",
+  "aiStore.try.cancel": "Cancelar",
+  "aiStore.try.open": "Abrir"
 }

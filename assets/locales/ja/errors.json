@@ -982,5 +982,11 @@
   "cloud.kitInCloud": "復元キットはクラウドのフォルダ以外に保存してください。",
   "cloud.draftGone": "時間がかかりすぎました。最初からやり直してください。",
   "cloud.linkEncrypted": "暗号化フォルダからはリンクを作成できません。開いた人には判読できないデータしか届きません。",
-  "cloud.personOnly": "これはあなただけが行えます。AI エージェントの入力では行えません"
+  "cloud.personOnly": "これはあなただけが行えます。AI エージェントの入力では行えません",
+  "media.upscaleNoModel": "AI 画像モデルがインストールされていません（設定 → AI → 画像）",
+  "media.upscaleTooLarge": "画像が大きすぎて高画質化できません（最大 1920 × 1080 ピクセル相当、一辺 4096 まで）",
+  "media.upscaleBusy": "別の画像を高画質化しています。終わってからもう一度お試しください",
+  "media.upscaleUnavailable": "画像の高画質化は利用できません（lord-upscale ヘルパーがありません）",
+  "media.upscaleFailed": "画像を高画質化できませんでした",
+  "media.upscaleSaveFailed": "高画質化した画像を保存できませんでした"
 }

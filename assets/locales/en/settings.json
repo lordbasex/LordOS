@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dictation",
   "aiStore.used.voice": "Reading aloud (❖Esc)",
   "aiStore.used.eye": "Screenshots (copy the text)",
-  "aiStore.used.img": "Photos, wallpapers",
+  "aiStore.used.img": "Files (✨ Lumo → Enhance image)",
   "aiStore.state.installed": "Installed",
   "aiStore.state.cloud": "Not installed",
   "aiStore.state.soon": "Coming soon",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Apps that draw with the graphics card may close",
   "gpus.cpuImport.bodyOld": "With NVIDIA’s driver {version} the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card. A report shows NVIDIA’s 580 driver composing the desktop on the card; the Store doesn’t offer it yet (Debian 13 has 550).",
   "gpus.cpuImport.bodyNew": "With NVIDIA’s driver {version} the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card. A compatibility report from Graphics cards helps us fix it.",
-  "gpus.cpuImport.bodyAny": "With NVIDIA’s driver the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card."
+  "gpus.cpuImport.bodyAny": "With NVIDIA’s driver the desktop couldn’t start on the graphics card, so the processor composes it and can’t show what those apps draw on the card.",
+  "aiStore.try.enhance": "Enhance a picture…",
+  "aiStore.try.enhancing": "Enhancing… {pct}%",
+  "aiStore.try.enhanceOut": "The enlarged picture is saved next to the original, as a new PNG file.",
+  "aiStore.try.enhanceNeeds": "Install this model to try it.",
+  "aiStore.try.enhanced": "Saved as {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "on the graphics card",
+  "aiStore.try.enhancedCpu": "on the processor",
+  "aiStore.try.enhanceCancelled": "Cancelled.",
+  "aiStore.try.cancel": "Cancel",
+  "aiStore.try.open": "Open"
 }

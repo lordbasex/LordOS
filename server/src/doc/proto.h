@@ -69,6 +69,8 @@ enum {
     DQ_IMG_CONVERT,     /* input fd + output fd + {"format":"png"|"jpeg"|"pdf","quality"} → DR_DONE */
 
     DQ_TTS = 82,        /* (lord-tts) {"slot","file","text","backend","threads","voice_id","seed"} + voice WAV fd? → DR_BLOB WAV (h_tts.c) */
+    DQ_UPSCALE = 84,    /* (lord-upscale) fd (w*h premultiplied ARGB32) + {"w","h","model","tile","threads"} → DR_PROG…, DR_IMG
+                           {"w","h","backend","device","ms"} (h_upscale.c, src/upscale/upsproto.h) */
     DQ_OCR = 80,        /* (lord-ocr) fd (w*h premultiplied ARGB32) + {"w","h","langs"} → {text} (h_ocr.c) */
 
     DQ_SELFTEST = 90,   /* lockdown test: tries the forbidden and says what happened (tests/doc_test.c) */

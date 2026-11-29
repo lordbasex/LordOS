@@ -896,7 +896,7 @@
   "aiStore.used.ear": "Lumo, dictare",
   "aiStore.used.voice": "Citire cu voce tare (❖Esc)",
   "aiStore.used.eye": "Capturi de ecran (copiază textul)",
-  "aiStore.used.img": "Fotografii, imagini de fundal",
+  "aiStore.used.img": "Fișiere (✨ Lumo → Îmbunătățește imaginea)",
   "aiStore.state.installed": "Instalat",
   "aiStore.state.cloud": "Neinstalat",
   "aiStore.state.soon": "În curând",
@@ -1126,5 +1126,15 @@
   "gpus.cpuImport.title": "Aplicațiile care desenează cu placa grafică se pot închide",
   "gpus.cpuImport.bodyOld": "Cu driverul NVIDIA {version}, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă. Un raport arată driverul NVIDIA 580 compunând desktopul pe placă; Magazinul nu îl oferă încă (Debian 13 are 550).",
   "gpus.cpuImport.bodyNew": "Cu driverul NVIDIA {version}, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă. Un raport de compatibilitate din Plăci grafice ne ajută să reparăm asta.",
-  "gpus.cpuImport.bodyAny": "Cu driverul NVIDIA, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă."
+  "gpus.cpuImport.bodyAny": "Cu driverul NVIDIA, desktopul nu a putut porni pe placa grafică, așa că îl compune procesorul și nu poate arăta ce desenează acele aplicații pe placă.",
+  "aiStore.try.enhance": "Îmbunătățește o imagine…",
+  "aiStore.try.enhancing": "Se îmbunătățește… {pct}%",
+  "aiStore.try.enhanceOut": "Imaginea mărită se salvează lângă cea originală, ca fișier PNG nou.",
+  "aiStore.try.enhanceNeeds": "Instalați acest model pentru a-l încerca.",
+  "aiStore.try.enhanced": "Salvată ca {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "pe placa grafică",
+  "aiStore.try.enhancedCpu": "pe procesor",
+  "aiStore.try.enhanceCancelled": "Anulat.",
+  "aiStore.try.cancel": "Anulează",
+  "aiStore.try.open": "Deschide"
 }

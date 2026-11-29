@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, diktering",
   "aiStore.used.voice": "Läs upp (❖Esc)",
   "aiStore.used.eye": "Skärmdumpar (kopiera texten)",
-  "aiStore.used.img": "Foton, bakgrundsbilder",
+  "aiStore.used.img": "Filer (✨ Lumo → Förbättra bild)",
   "aiStore.state.installed": "Installerad",
   "aiStore.state.cloud": "Inte installerad",
   "aiStore.state.soon": "Kommer snart",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Appar som ritar med grafikkortet kan stängas",
   "gpus.cpuImport.bodyOld": "Med NVIDIAs drivrutin {version} kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet. En rapport visar NVIDIAs drivrutin 580 som sätter ihop skrivbordet på kortet; Butiken erbjuder den inte än (Debian 13 har 550).",
   "gpus.cpuImport.bodyNew": "Med NVIDIAs drivrutin {version} kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet. En kompatibilitetsrapport från Grafikkort hjälper oss att rätta det.",
-  "gpus.cpuImport.bodyAny": "Med NVIDIAs drivrutin kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet."
+  "gpus.cpuImport.bodyAny": "Med NVIDIAs drivrutin kunde skrivbordet inte starta på grafikkortet, så processorn sätter ihop det och kan inte visa vad de apparna ritar på kortet.",
+  "aiStore.try.enhance": "Förbättra en bild…",
+  "aiStore.try.enhancing": "Förbättrar… {pct} %",
+  "aiStore.try.enhanceOut": "Den förstorade bilden sparas bredvid originalet, som en ny PNG-fil.",
+  "aiStore.try.enhanceNeeds": "Installera den här modellen för att prova den.",
+  "aiStore.try.enhanced": "Sparad som {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "på grafikkortet",
+  "aiStore.try.enhancedCpu": "på processorn",
+  "aiStore.try.enhanceCancelled": "Avbrutet.",
+  "aiStore.try.cancel": "Avbryt",
+  "aiStore.try.open": "Öppna"
 }

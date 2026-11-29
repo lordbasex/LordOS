@@ -982,5 +982,11 @@
   "cloud.kitInCloud": "请将恢复包保存在云端文件夹之外。",
   "cloud.draftGone": "用时太久。请重新开始。",
   "cloud.linkEncrypted": "无法从加密文件夹创建链接：打开链接的人只会得到无法读懂的数据。",
-  "cloud.personOnly": "只有你本人可以执行此操作：AI 代理的输入永远不行"
+  "cloud.personOnly": "只有你本人可以执行此操作：AI 代理的输入永远不行",
+  "media.upscaleNoModel": "未安装 AI 图像模型（设置 → AI → 图像）",
+  "media.upscaleTooLarge": "图片太大，无法增强（最多相当于 1920 × 1080 像素，每边最多 4096）",
+  "media.upscaleBusy": "正在增强另一张图片。完成后请重试",
+  "media.upscaleUnavailable": "图像增强不可用（缺少 lord-upscale 辅助程序）",
+  "media.upscaleFailed": "无法增强图片",
+  "media.upscaleSaveFailed": "无法保存增强后的图片"
 }

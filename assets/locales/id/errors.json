@@ -982,5 +982,11 @@
   "cloud.kitInCloud": "Simpan kit pemulihan di luar folder cloud Anda.",
   "cloud.draftGone": "Ini terlalu lama. Mulai lagi.",
   "cloud.linkEncrypted": "Tautan tidak dapat dibuat dari folder terenkripsi: siapa pun yang membukanya akan mendapat data acak.",
-  "cloud.personOnly": "Hanya Anda yang dapat melakukan ini: tidak pernah masukan agen AI"
+  "cloud.personOnly": "Hanya Anda yang dapat melakukan ini: tidak pernah masukan agen AI",
+  "media.upscaleNoModel": "Model gambar AI belum terpasang (Pengaturan → AI → Gambar)",
+  "media.upscaleTooLarge": "Gambar terlalu besar untuk ditingkatkan (paling besar seukuran 1920 × 1080 piksel, dan 4096 per sisi)",
+  "media.upscaleBusy": "Gambar lain sedang ditingkatkan. Coba lagi setelah selesai",
+  "media.upscaleUnavailable": "Peningkatan gambar tidak tersedia (pembantu lord-upscale tidak ada)",
+  "media.upscaleFailed": "Tidak dapat meningkatkan gambar",
+  "media.upscaleSaveFailed": "Tidak dapat menyimpan gambar yang ditingkatkan"
 }

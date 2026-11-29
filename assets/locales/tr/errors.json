@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Kurtarma setini bulut klasörlerinizin dışına kaydedin.",
   "cloud.draftGone": "Bu çok uzun sürdü. Baştan başlayın.",
   "cloud.linkEncrypted": "Şifreli bir klasörden bağlantı oluşturulamaz: bağlantıyı açan kişi karıştırılmış veri alırdı.",
-  "cloud.personOnly": "Bunu yalnızca siz yapabilirsiniz: bir yapay zekâ ajanının girdisi asla"
+  "cloud.personOnly": "Bunu yalnızca siz yapabilirsiniz: bir yapay zekâ ajanının girdisi asla",
+  "media.upscaleNoModel": "Yapay zekâ görüntü modeli yüklü değil (Ayarlar → Yapay zekâ → Görüntü)",
+  "media.upscaleTooLarge": "Resim iyileştirmek için fazla büyük (en fazla 1920 × 1080 piksel boyutunda ve bir kenarı 4096)",
+  "media.upscaleBusy": "Şu anda başka bir resim iyileştiriliyor. Bittiğinde yeniden deneyin",
+  "media.upscaleUnavailable": "Resim iyileştirme kullanılamıyor (lord-upscale yardımcısı eksik)",
+  "media.upscaleFailed": "Resim iyileştirilemedi",
+  "media.upscaleSaveFailed": "İyileştirilen resim kaydedilemedi"
 }

@@ -896,7 +896,7 @@
   "aiStore.used.ear": "Lumo, diktavimas",
   "aiStore.used.voice": "Skaitymas balsu (❖Esc)",
   "aiStore.used.eye": "Ekrano kopijos (kopijuoti tekstą)",
-  "aiStore.used.img": "Nuotraukos, darbalaukio fonai",
+  "aiStore.used.img": "Failai (✨ Lumo → Pagerinti paveikslėlį)",
   "aiStore.state.installed": "Įdiegta",
   "aiStore.state.cloud": "Neįdiegta",
   "aiStore.state.soon": "Jau greitai",
@@ -1126,5 +1126,15 @@
   "gpus.cpuImport.title": "Programos, piešiančios vaizdo plokšte, gali užsidaryti",
   "gpus.cpuImport.bodyOld": "Su NVIDIA tvarkykle {version} darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje. Viena ataskaita rodo, kad NVIDIA tvarkyklė 580 sudaro darbalaukį plokštėje; Parduotuvė jos dar nesiūlo („Debian 13“ turi 550).",
   "gpus.cpuImport.bodyNew": "Su NVIDIA tvarkykle {version} darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje. Suderinamumo ataskaita iš skilties Vaizdo plokštės padeda mums tai sutaisyti.",
-  "gpus.cpuImport.bodyAny": "Su NVIDIA tvarkykle darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje."
+  "gpus.cpuImport.bodyAny": "Su NVIDIA tvarkykle darbalaukis negalėjo pasileisti vaizdo plokštėje, todėl jį sudaro procesorius ir negali parodyti, ką tos programos piešia plokštėje.",
+  "aiStore.try.enhance": "Pagerinti paveikslėlį…",
+  "aiStore.try.enhancing": "Gerinama… {pct} %",
+  "aiStore.try.enhanceOut": "Padidintas paveikslėlis įrašomas šalia originalo, kaip naujas PNG failas.",
+  "aiStore.try.enhanceNeeds": "Įdiekite šį modelį, kad išbandytumėte.",
+  "aiStore.try.enhanced": "Įrašyta kaip {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "vaizdo plokštėje",
+  "aiStore.try.enhancedCpu": "procesoriuje",
+  "aiStore.try.enhanceCancelled": "Atšaukta.",
+  "aiStore.try.cancel": "Atšaukti",
+  "aiStore.try.open": "Atverti"
 }

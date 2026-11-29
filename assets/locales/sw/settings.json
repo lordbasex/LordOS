@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, kuandikisha kwa sauti",
   "aiStore.used.voice": "Kusoma kwa sauti (❖Esc)",
   "aiStore.used.eye": "Picha za Skrini (nakili maandishi)",
-  "aiStore.used.img": "Picha, mandhari",
+  "aiStore.used.img": "Faili (✨ Lumo → Boresha picha)",
   "aiStore.state.installed": "Imesakinishwa",
   "aiStore.state.cloud": "Haijasakinishwa",
   "aiStore.state.soon": "Inakuja hivi karibuni",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Programu zinazochora kwa kadi ya michoro zinaweza kufungwa",
   "gpus.cpuImport.bodyOld": "Kwa kiendeshi cha NVIDIA {version} eneo-kazi halikuweza kuanza kwenye kadi ya michoro, kwa hiyo prosesa ndiyo inayoliunda na haiwezi kuonyesha kile ambacho programu hizo zinachora kwenye kadi. Ripoti moja inaonyesha kiendeshi cha NVIDIA 580 kikiunda eneo-kazi kwenye kadi; Duka bado halikitoi (Debian 13 ina 550).",
   "gpus.cpuImport.bodyNew": "Kwa kiendeshi cha NVIDIA {version} eneo-kazi halikuweza kuanza kwenye kadi ya michoro, kwa hiyo prosesa ndiyo inayoliunda na haiwezi kuonyesha kile ambacho programu hizo zinachora kwenye kadi. Ripoti ya utangamano kutoka Kadi za michoro hutusaidia kulirekebisha.",
-  "gpus.cpuImport.bodyAny": "Kwa kiendeshi cha NVIDIA eneo-kazi halikuweza kuanza kwenye kadi ya michoro, kwa hiyo prosesa ndiyo inayoliunda na haiwezi kuonyesha kile ambacho programu hizo zinachora kwenye kadi."
+  "gpus.cpuImport.bodyAny": "Kwa kiendeshi cha NVIDIA eneo-kazi halikuweza kuanza kwenye kadi ya michoro, kwa hiyo prosesa ndiyo inayoliunda na haiwezi kuonyesha kile ambacho programu hizo zinachora kwenye kadi.",
+  "aiStore.try.enhance": "Boresha picha…",
+  "aiStore.try.enhancing": "Inaboresha… {pct}%",
+  "aiStore.try.enhanceOut": "Picha iliyokuzwa huhifadhiwa kando ya asili, kama faili mpya ya PNG.",
+  "aiStore.try.enhanceNeeds": "Sakinisha muundo huu ili kuujaribu.",
+  "aiStore.try.enhanced": "Imehifadhiwa kama {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "kwenye kadi ya michoro",
+  "aiStore.try.enhancedCpu": "kwenye prosesa",
+  "aiStore.try.enhanceCancelled": "Imeghairiwa.",
+  "aiStore.try.cancel": "Ghairi",
+  "aiStore.try.open": "Fungua"
 }

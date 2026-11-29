@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, imlak",
   "aiStore.used.voice": "Baca dengan kuat (❖Esc)",
   "aiStore.used.eye": "Tangkapan Skrin (salin teks)",
-  "aiStore.used.img": "Foto, kertas dinding",
+  "aiStore.used.img": "Fail (✨ Lumo → Pertingkat imej)",
   "aiStore.state.installed": "Dipasang",
   "aiStore.state.cloud": "Tidak dipasang",
   "aiStore.state.soon": "Akan datang",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "Apl yang melukis dengan kad grafik mungkin tertutup",
   "gpus.cpuImport.bodyOld": "Dengan pemacu NVIDIA {version} desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad. Satu laporan menunjukkan pemacu NVIDIA 580 menyusun desktop pada kad; Kedai belum menawarkannya (Debian 13 ada 550).",
   "gpus.cpuImport.bodyNew": "Dengan pemacu NVIDIA {version} desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad. Laporan keserasian daripada Kad grafik membantu kami membaikinya.",
-  "gpus.cpuImport.bodyAny": "Dengan pemacu NVIDIA desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad."
+  "gpus.cpuImport.bodyAny": "Dengan pemacu NVIDIA desktop tidak dapat dimulakan pada kad grafik, jadi pemproses yang menyusunnya dan tidak dapat menunjukkan apa yang dilukis apl itu pada kad.",
+  "aiStore.try.enhance": "Pertingkat gambar…",
+  "aiStore.try.enhancing": "Mempertingkat… {pct}%",
+  "aiStore.try.enhanceOut": "Gambar yang dibesarkan disimpan di sebelah yang asal, sebagai fail PNG baharu.",
+  "aiStore.try.enhanceNeeds": "Pasang model ini untuk mencubanya.",
+  "aiStore.try.enhanced": "Disimpan sebagai {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "pada kad grafik",
+  "aiStore.try.enhancedCpu": "pada pemproses",
+  "aiStore.try.enhanceCancelled": "Dibatalkan.",
+  "aiStore.try.cancel": "Batal",
+  "aiStore.try.open": "Buka"
 }

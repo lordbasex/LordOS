@@ -6381,6 +6381,369 @@
      "sha256": "8c101e43feba649a352c09481712211a4758d58f70d09cf5ad98f08e0aecb051"
     }
    ]
+  },
+  {
+   "id": "crystal-crown",
+   "section": "signature",
+   "name": "Crystal Crown",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/crystal-crown/1080.jpg",
+     "size": 464007,
+     "sha256": "06499c7480ca47bd871fcf7f19eb637c993f1088aa4063c13f3c784469ab70eb"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/crystal-crown/2160.jpg",
+     "size": 1334874,
+     "sha256": "68304382e5a29f73743cf7737c8980acaad73ab903bda7b09acdf49b76d8a53a"
+    }
+   ]
+  },
+  {
+   "id": "eternal-dawn",
+   "section": "signature",
+   "name": "Eternal Dawn",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/eternal-dawn/1080.jpg",
+     "size": 356843,
+     "sha256": "6f6e5389cb64b4c7cb9dcd10548191739bddbe1544eab154957deefda2532c01"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/eternal-dawn/2160.jpg",
+     "size": 1138634,
+     "sha256": "1546d94a222e72b364d95b9d78b6eb41766caef1492522f68c1fe2cf1870768f"
+    }
+   ]
+  },
+  {
+   "id": "royal-flow",
+   "section": "signature",
+   "name": "Royal Flow",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/royal-flow/1080.jpg",
+     "size": 228546,
+     "sha256": "3ae2ccbb58dd853c09f264b2f9ca7d306468cc54ac8996646b2551ca1b3c47f7"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/royal-flow/2160.jpg",
+     "size": 756170,
+     "sha256": "2e500cd95a82b01e2a2f5280ff2d8232c4ffee56098be90b92f50c7bc94c9204"
+    }
+   ]
+  },
+  {
+   "id": "royal-waves",
+   "section": "signature",
+   "name": "Royal Waves",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/royal-waves/1080.jpg",
+     "size": 385134,
+     "sha256": "97d6c297416109ade78f0ec9c4de2a42450ff666a223e4f5ef66b942b6d181a7"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/royal-waves/2160.jpg",
+     "size": 1108267,
+     "sha256": "d5c159c179fc7d1c6c8392343da7918e03e042818c142c1ab72f0af5a4dc2cda"
+    }
+   ]
+  },
+  {
+   "id": "violet-horizon",
+   "section": "signature",
+   "name": "Violet Horizon",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/violet-horizon/1080.jpg",
+     "size": 195664,
+     "sha256": "37fdfaff482b0625e95efe816689704a2e58ea30416cd20a6b6aab338e2e63fa"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/signature/violet-horizon/2160.jpg",
+     "size": 670707,
+     "sha256": "5cb458111107c9951276763643d4b6c0bde026da4545e6f5145fcfb66f704d38"
+    }
+   ]
+  },
+  {
+   "id": "lumo-aurora",
+   "section": "lumo",
+   "name": "Aurora",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/lumo/lumo-aurora/1080.jpg",
+     "size": 520748,
+     "sha256": "5d219ac8d2a6a169309db3887fe0624fcdef9413def98d7a7e12240819741342"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/lumo/lumo-aurora/2160.jpg",
+     "size": 1625612,
+     "sha256": "6c42f567dc8d9df11811434f7126aaa74018042536cce206b8844811ad612ab7"
+    }
+   ]
+  },
+  {
+   "id": "lumo-celestial",
+   "section": "lumo",
+   "name": "Celestial",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/lumo/lumo-celestial/1080.jpg",
+     "size": 679047,
+     "sha256": "745da4cfaf0a7b65e9f0fae8c2d9a75cb8f96c9ac6061f34dfe55c9360ad1ff3"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/lumo/lumo-celestial/2160.jpg",
+     "size": 1900861,
+     "sha256": "f71bf8899af78f26f1b833228ee6b272e3781dc3b6ec7c5dce990ab0bf90a9b3"
+    }
+   ]
+  },
+  {
+   "id": "event-horizon",
+   "section": "cosmos",
+   "name": "Event Horizon",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/event-horizon/1080.jpg",
+     "size": 628496,
+     "sha256": "6f3a61ff56984576da12f028730b8f6552b0e9953140430e1ff1f205da70d75b"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/event-horizon/2160.jpg",
+     "size": 1741852,
+     "sha256": "a2178ba26a2d5048c99213cdec97cddc80b58326602d6f589a6d8448db71210e"
+    }
+   ]
+  },
+  {
+   "id": "infinite-galaxy",
+   "section": "cosmos",
+   "name": "Infinite Galaxy",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/infinite-galaxy/1080.jpg",
+     "size": 552599,
+     "sha256": "5fc70b1c10c72a63f85ac9b6ef3e0eb91542611e6cd0986b52cc6156d2a34db0"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/infinite-galaxy/2160.jpg",
+     "size": 1480239,
+     "sha256": "d1db4e8b383cb0e5d7052486201310bd9344732762f37f78e63607a7cacada51"
+    }
+   ]
+  },
+  {
+   "id": "solar-odyssey",
+   "section": "cosmos",
+   "name": "Solar Odyssey",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/solar-odyssey/1080.jpg",
+     "size": 631333,
+     "sha256": "839a4a922e9c7424f2e6756f04d8c4855847b4ef01286feaa71a12737d0e5eb3"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/solar-odyssey/2160.jpg",
+     "size": 1739913,
+     "sha256": "0ac250d9671ba187ecc70a559952f0b1c81d07809a771e777964fbc7f93d333c"
+    }
+   ]
+  },
+  {
+   "id": "stellar-voyage",
+   "section": "cosmos",
+   "name": "Stellar Voyage",
+   "author": "iPERFEX, LordOS (AI-generated)",
+   "license": "MIT",
+   "licenseUrl": "https://opensource.org/license/mit",
+   "source": "https://lordos.org",
+   "variants": [
+    {
+     "name": "1080.jpeg",
+     "codec": "jpeg",
+     "w": 1920,
+     "h": 1080,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/stellar-voyage/1080.jpg",
+     "size": 557181,
+     "sha256": "a440180532cf564025a6d623ff61c7eedc7c1a8fa9e99f6b2217bb42ddac5169"
+    },
+    {
+     "name": "2160.jpeg",
+     "codec": "jpeg",
+     "w": 3840,
+     "h": 2160,
+     "fps": 0.0,
+     "seconds": 0.0,
+     "file": "stills/cosmos/stellar-voyage/2160.jpg",
+     "size": 1580183,
+     "sha256": "094dbd63e526950bf09a61d70e7692d9949e3babccd474010dff6f36ce8c14b0"
+    }
+   ]
   }
  ]
 }

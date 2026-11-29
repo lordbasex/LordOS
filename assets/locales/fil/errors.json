@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "I-save ang recovery kit sa labas ng iyong mga cloud folder.",
   "cloud.draftGone": "Masyadong natagalan ito. Magsimula ulit.",
   "cloud.linkEncrypted": "Hindi makakagawa ng link mula sa naka-encrypt na folder: gulong data ang makukuha ng sinumang magbukas nito.",
-  "cloud.personOnly": "Ikaw lang ang makagagawa nito: hindi kailanman ang input ng isang AI agent"
+  "cloud.personOnly": "Ikaw lang ang makagagawa nito: hindi kailanman ang input ng isang AI agent",
+  "media.upscaleNoModel": "Hindi naka-install ang AI na modelo ng larawan (Mga Setting → AI → Larawan)",
+  "media.upscaleTooLarge": "Masyadong malaki ang larawan para pagandahin (hanggang sa laki ng 1920 × 1080 pixel, at 4096 bawat gilid)",
+  "media.upscaleBusy": "May ibang larawang pinapaganda pa. Subukang muli kapag tapos na ito",
+  "media.upscaleUnavailable": "Hindi available ang pagpapaganda ng larawan (nawawala ang helper na lord-upscale)",
+  "media.upscaleFailed": "Hindi mapaganda ang larawan",
+  "media.upscaleSaveFailed": "Hindi ma-save ang pinagandang larawan"
 }

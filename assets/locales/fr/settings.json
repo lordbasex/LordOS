@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dictée",
   "aiStore.used.voice": "Lecture à voix haute (❖Esc)",
   "aiStore.used.eye": "Captures d’écran (copier le texte)",
-  "aiStore.used.img": "Photos, fonds d’écran",
+  "aiStore.used.img": "Fichiers (✨ Lumo → Améliorer l’image)",
   "aiStore.state.installed": "Installé",
   "aiStore.state.cloud": "Non installé",
   "aiStore.state.soon": "Bientôt disponible",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Les apps qui dessinent avec la carte graphique peuvent se fermer",
   "gpus.cpuImport.bodyOld": "Avec le pilote NVIDIA {version}, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte. Un rapport montre le pilote NVIDIA 580 composant le bureau sur la carte ; la Boutique ne le propose pas encore (Debian 13 fournit le 550).",
   "gpus.cpuImport.bodyNew": "Avec le pilote NVIDIA {version}, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte. Un rapport de compatibilité depuis Cartes graphiques nous aide à le corriger.",
-  "gpus.cpuImport.bodyAny": "Avec le pilote NVIDIA, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte."
+  "gpus.cpuImport.bodyAny": "Avec le pilote NVIDIA, le bureau n’a pas pu démarrer sur la carte graphique : le processeur le compose et ne peut pas afficher ce que ces apps dessinent sur la carte.",
+  "aiStore.try.enhance": "Améliorer une image…",
+  "aiStore.try.enhancing": "Amélioration… {pct} %",
+  "aiStore.try.enhanceOut": "L’image agrandie est enregistrée à côté de l’originale, dans un nouveau fichier PNG.",
+  "aiStore.try.enhanceNeeds": "Installez ce modèle pour l’essayer.",
+  "aiStore.try.enhanced": "Enregistrée sous {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "sur la carte graphique",
+  "aiStore.try.enhancedCpu": "sur le processeur",
+  "aiStore.try.enhanceCancelled": "Annulé.",
+  "aiStore.try.cancel": "Annuler",
+  "aiStore.try.open": "Ouvrir"
 }

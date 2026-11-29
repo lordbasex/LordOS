@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dicteren",
   "aiStore.used.voice": "Voorlezen (❖Esc)",
   "aiStore.used.eye": "Schermafbeeldingen (de tekst kopiëren)",
-  "aiStore.used.img": "Foto’s, achtergronden",
+  "aiStore.used.img": "Bestanden (✨ Lumo → Afbeelding verbeteren)",
   "aiStore.state.installed": "Geïnstalleerd",
   "aiStore.state.cloud": "Niet geïnstalleerd",
   "aiStore.state.soon": "Binnenkort",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Apps die met de videokaart tekenen kunnen sluiten",
   "gpus.cpuImport.bodyOld": "Met NVIDIA’s stuurprogramma {version} kon het bureaublad niet op de videokaart starten, dus stelt de processor het samen en kan die niet tonen wat die apps op de kaart tekenen. Een rapport toont NVIDIA’s stuurprogramma 580 dat het bureaublad op de kaart samenstelt; de Store biedt het nog niet aan (Debian 13 heeft 550).",
   "gpus.cpuImport.bodyNew": "Met NVIDIA’s stuurprogramma {version} kon het bureaublad niet op de videokaart starten, dus stelt de processor het samen en kan die niet tonen wat die apps op de kaart tekenen. Een compatibiliteitsrapport uit Videokaarten helpt ons het op te lossen.",
-  "gpus.cpuImport.bodyAny": "Met NVIDIA’s stuurprogramma kon het bureaublad niet op de videokaart starten, dus stelt de processor het samen en kan die niet tonen wat die apps op de kaart tekenen."
+  "gpus.cpuImport.bodyAny": "Met NVIDIA’s stuurprogramma kon het bureaublad niet op de videokaart starten, dus stelt de processor het samen en kan die niet tonen wat die apps op de kaart tekenen.",
+  "aiStore.try.enhance": "Een afbeelding verbeteren…",
+  "aiStore.try.enhancing": "Bezig met verbeteren… {pct}%",
+  "aiStore.try.enhanceOut": "De vergrote afbeelding wordt naast het origineel opgeslagen, als nieuw PNG-bestand.",
+  "aiStore.try.enhanceNeeds": "Installeer dit model om het te proberen.",
+  "aiStore.try.enhanced": "Opgeslagen als {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "op de videokaart",
+  "aiStore.try.enhancedCpu": "op de processor",
+  "aiStore.try.enhanceCancelled": "Geannuleerd.",
+  "aiStore.try.cancel": "Annuleren",
+  "aiStore.try.open": "Openen"
 }

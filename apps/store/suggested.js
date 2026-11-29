@@ -15,10 +15,10 @@ const TINT = {
   vm: ['#5e8cff', '#3757d8'], gpu: ['#6fcf5b', '#2f9a3b'], board: ['#e2557a', '#b12c55'], printer: ['#8e8e93', '#5f5f66'],
   scanner: ['#8e8e93', '#5f5f66'], wifi: ['#36a3ff', '#1463d6'], bluetooth: ['#4f7dff', '#2448c9'], network: ['#2fb5a5', '#16867a'],
   graphics: ['#6fcf5b', '#2f9a3b'], camera: ['#ff9f43', '#e0662a'], other: ['#a07cff', '#6a45d6'], package: ['#a07cff', '#6a45d6'],
-  disk: ['#8e9bb0', '#55627a'], web: ['#5e5ce6', '#3a38b8'], voice: ['#bf5af2', '#8a2fc0'],
+  disk: ['#8e9bb0', '#55627a'], web: ['#5e5ce6', '#3a38b8'], voice: ['#bf5af2', '#8a2fc0'], image: ['#3ccf8e', '#1f9a62'],
 };
 
-// (also Apps LordOS's cards, apps/store/lordospages.js: camera, disk, web, voice)
+// (also Apps LordOS's cards, apps/store/lordospages.js: camera, disk, web, voice, image)
 export function Glyph({ kind, size: s = 40 }) {
   const [a, b] = TINT[kind] || TINT.package;
   const w = '#fff';
@@ -62,6 +62,12 @@ export function Glyph({ kind, size: s = 40 }) {
     case 'web':                         // a globe: the circle, its equator and a meridian
       parts = [box({ left: 9, top: 9, width: 22, height: 22, borderRadius: 11, border: `2px solid ${w}` }),
         box({ left: 10, top: 19, width: 20, height: 2, backgroundColor: w }), box({ left: 15, top: 10, width: 10, height: 20, borderRadius: 5, border: `2px solid ${w}` })];
+      break;
+    case 'image':                       // a picture: its frame, a mountain and the sun
+      parts = [box({ left: 8, top: 10, width: 24, height: 20, borderRadius: 3, border: `2px solid ${w}` }),
+        box({ left: 13, top: 20, width: 9, height: 7, borderTopLeftRadius: 5, borderTopRightRadius: 5, backgroundColor: w }),
+        box({ left: 20, top: 22, width: 8, height: 5, borderTopLeftRadius: 4, borderTopRightRadius: 4, backgroundColor: w }),
+        box({ left: 23, top: 14, width: 4, height: 4, borderRadius: 2, backgroundColor: w })];
       break;
     case 'voice':                       // a sound wave: five bars
       parts = [[9, 6], [14, 12], [19, 18], [24, 12], [29, 6]].map(([x, hh]) => box({ left: x, top: 20 - hh / 2, width: 3, height: hh, borderRadius: 1.5, backgroundColor: w }));

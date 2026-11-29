@@ -372,5 +372,7 @@
   "settings.webManage": "Perfils, permisos i espai de cada aplicació web",
   "settings.flathubOff": "Desactiva Flathub a la Botiga. Les aplicacions que n'has instal·lat s'hi queden.",
   "updates.qemuTitle": "Les màquines suspeses podrien no reprendre's després d'aquesta actualització ({count})",
-  "updates.qemuText": "Aquesta actualització canvia QEMU, i una sessió desada per una versió de QEMU pot no carregar-se en una altra. Apaga abans aquestes màquines, o tria Reprèn igualment o Descarta l'estat desat quan s'iniciïn."
+  "updates.qemuText": "Aquesta actualització canvia QEMU, i una sessió desada per una versió de QEMU pot no carregar-se en una altra. Apaga abans aquestes màquines, o tria Reprèn igualment o Descarta l'estat desat quan s'iniciïn.",
+  "native.aiImage.name": "Eines d’imatge amb IA de LordOS",
+  "native.aiImage.summary": "Amplieu imatges quatre vegades amb detall (Real-ESRGAN), al vostre propi ordinador."
 }

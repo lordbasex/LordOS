@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Sichere das Wiederherstellungspaket außerhalb deiner Cloud-Ordner.",
   "cloud.draftGone": "Das hat zu lange gedauert. Fang neu an.",
   "cloud.linkEncrypted": "Aus einem verschlüsselten Ordner lassen sich keine Links erstellen: Wer einen öffnet, bekäme unlesbare Daten.",
-  "cloud.personOnly": "Nur du kannst das tun: nie die Eingabe eines KI-Agenten"
+  "cloud.personOnly": "Nur du kannst das tun: nie die Eingabe eines KI-Agenten",
+  "media.upscaleNoModel": "Das KI-Bildmodell ist nicht installiert (Einstellungen → KI → Bild)",
+  "media.upscaleTooLarge": "Das Bild ist zu groß zum Verbessern (höchstens so groß wie 1920 × 1080 Pixel und 4096 pro Seite)",
+  "media.upscaleBusy": "Gerade wird ein anderes Bild verbessert. Versuche es erneut, wenn es fertig ist",
+  "media.upscaleUnavailable": "Die Bildverbesserung ist nicht verfügbar (das Hilfsprogramm lord-upscale fehlt)",
+  "media.upscaleFailed": "Das Bild konnte nicht verbessert werden",
+  "media.upscaleSaveFailed": "Das verbesserte Bild konnte nicht gespeichert werden"
 }

@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Salve o kit de recuperação fora das suas pastas na nuvem.",
   "cloud.draftGone": "Isto demorou demais. Comece de novo.",
   "cloud.linkEncrypted": "Não é possível criar links de uma pasta criptografada: quem abrisse um receberia dados embaralhados.",
-  "cloud.personOnly": "Só você pode fazer isto: nunca a entrada de um agente de IA"
+  "cloud.personOnly": "Só você pode fazer isto: nunca a entrada de um agente de IA",
+  "media.upscaleNoModel": "O modelo de imagem de IA não está instalado (Configurações → IA → Imagem)",
+  "media.upscaleTooLarge": "A imagem é grande demais para melhorar (no máximo o tamanho de 1920 × 1080 pixels e 4096 de lado)",
+  "media.upscaleBusy": "Outra imagem já está sendo melhorada. Tente de novo quando terminar",
+  "media.upscaleUnavailable": "A melhoria de imagens não está disponível (falta o auxiliar lord-upscale)",
+  "media.upscaleFailed": "Não foi possível melhorar a imagem",
+  "media.upscaleSaveFailed": "Não foi possível salvar a imagem melhorada"
 }

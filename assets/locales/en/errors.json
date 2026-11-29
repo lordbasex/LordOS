@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Save the recovery kit outside your cloud folders.",
   "cloud.draftGone": "This took too long. Start again.",
   "cloud.linkEncrypted": "Links can't be made from an encrypted folder: whoever opened one would get scrambled data.",
-  "cloud.personOnly": "Only you can do this: an AI agent's input never can"
+  "cloud.personOnly": "Only you can do this: an AI agent's input never can",
+  "media.upscaleNoModel": "The AI image model isn't installed (Settings → AI → Image)",
+  "media.upscaleTooLarge": "The picture is too large to enhance (at most the size of 1920 × 1080 pixels, and 4096 on a side)",
+  "media.upscaleBusy": "Another picture is being enhanced. Try again when it finishes",
+  "media.upscaleUnavailable": "Image enhancement isn't available (the lord-upscale helper is missing)",
+  "media.upscaleFailed": "Could not enhance the picture",
+  "media.upscaleSaveFailed": "Could not save the enhanced picture"
 }

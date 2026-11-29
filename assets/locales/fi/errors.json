@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Tallenna palautuspaketti pilvikansioidesi ulkopuolelle.",
   "cloud.draftGone": "Tämä kesti liian kauan. Aloita alusta.",
   "cloud.linkEncrypted": "Salatusta kansiosta ei voi luoda linkkejä: linkin avaaja saisi vain sekoitettua dataa.",
-  "cloud.personOnly": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan"
+  "cloud.personOnly": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan",
+  "media.upscaleNoModel": "Tekoälyn kuvamallia ei ole asennettu (Asetukset → Tekoäly → Kuva)",
+  "media.upscaleTooLarge": "Kuva on liian suuri parannettavaksi (enintään 1920 × 1080 pikselin kokoinen ja 4096 sivua kohden)",
+  "media.upscaleBusy": "Toista kuvaa parannetaan jo. Yritä uudelleen, kun se on valmis",
+  "media.upscaleUnavailable": "Kuvan parannus ei ole käytettävissä (lord-upscale-apuohjelma puuttuu)",
+  "media.upscaleFailed": "Kuvaa ei voitu parantaa",
+  "media.upscaleSaveFailed": "Parannettua kuvaa ei voitu tallentaa"
 }

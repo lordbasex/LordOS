@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, diktə",
   "aiStore.used.voice": "Səsli oxuma (❖Esc)",
   "aiStore.used.eye": "Skrinşotlar (mətni kopyala)",
-  "aiStore.used.img": "Fotolar, divar kağızları",
+  "aiStore.used.img": "Fayllar (✨ Lumo → Şəkli yaxşılaşdır)",
   "aiStore.state.installed": "Quraşdırılıb",
   "aiStore.state.cloud": "Quraşdırılmayıb",
   "aiStore.state.soon": "Tezliklə",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Qrafik kartla çəkən tətbiqlər bağlana bilər",
   "gpus.cpuImport.bodyOld": "NVIDIA-nın {version} drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir. Bir hesabat NVIDIA-nın 580 drayverinin iş masasını kartda qurduğunu göstərir; Mağaza onu hələ təklif etmir (Debian 13-də 550 var).",
   "gpus.cpuImport.bodyNew": "NVIDIA-nın {version} drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir. Qrafik kartlar bölməsindən göndərilən uyğunluq hesabatı bunu düzəltməyə kömək edir.",
-  "gpus.cpuImport.bodyAny": "NVIDIA-nın drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir."
+  "gpus.cpuImport.bodyAny": "NVIDIA-nın drayveri ilə iş masası qrafik kartda başlaya bilmədi, ona görə onu prosessor qurur və həmin tətbiqlərin kartda çəkdiyini göstərə bilmir.",
+  "aiStore.try.enhance": "Şəkli yaxşılaşdır…",
+  "aiStore.try.enhancing": "Yaxşılaşdırılır… {pct}%",
+  "aiStore.try.enhanceOut": "Böyüdülmüş şəkil orijinalın yanında yeni PNG faylı kimi saxlanılır.",
+  "aiStore.try.enhanceNeeds": "Sınamaq üçün bu modeli quraşdırın.",
+  "aiStore.try.enhanced": "{path} kimi saxlanıldı · {size}, {where}",
+  "aiStore.try.enhancedGpu": "qrafik kartda",
+  "aiStore.try.enhancedCpu": "prosessorda",
+  "aiStore.try.enhanceCancelled": "Ləğv edildi.",
+  "aiStore.try.cancel": "Ləğv et",
+  "aiStore.try.open": "Aç"
 }

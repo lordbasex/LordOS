@@ -21,6 +21,12 @@
 // 1920×1080 (Lanczos) and is kept itself as the @<W>x<H> variant, so a 1080p screen never decodes the 4K file. Such a
 // category can set its own quality in ENCODE.
 //
+// A category with ENCODE.twin set (Signature, Lumo, Cosmos since 0.8.9.6.3: 4K pictures enlarged from the 1672×941
+// originals with Real-ESRGAN by tools/upscale/upscale-wallpapers.py) bundles only the 1920×1080 base, so the package
+// stays small; the 4K file is the catalog twin of the same id (sdk/wallpapergallery.js "twins", downloaded from
+// Settings → Wallpaper when wanted). With CATALOG_OUT=<folder> the catalog's files are written there too, in the
+// LordOS-wallpapers layout: stills/<category>/<id>/{thumb,1080,2160}.jpg (quality 90, 4:4:4; the thumbnail 85).
+//
 // A category with ENCODE.fill set brings a smaller original (Cyberpunk City HD's 1672×941 scenes) up to 1920×1080 with
 // Lanczos here, once, so the screen never stretches it with the renderer's bilinear filter; no larger variant is made,
 // as it would add bytes and no detail. An optional <source dir>/<category>/order.txt (one id per line) sets the order
@@ -45,7 +51,11 @@ const ENCODE = {
   // neon art: 4:2:0 and quality 80 visibly softened the magenta and red edges against the originals (0.8.9), so both
   // files keep full colour; the 4K one at 95 is as close to the original as JPEG gets
   cyberpunk: { base: [92, '1x1'], large: [95, '1x1'], fill: true },
+  signature: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
+  lumo: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
+  cosmos: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
 };
+const catalogOut = process.env.CATALOG_OUT ? path.resolve(process.env.CATALOG_OUT) : null;
 const out = path.join(root, 'assets', 'wallpapers');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lordos-wp-'));
 
@@ -91,6 +101,17 @@ for (const cat of CATEGORIES) {
         // too big for a base: a 1920×1080 one, and the original as its own variant
         const s = Math.min(BASE[0] / w, BASE[1] / h), bw = Math.round(w * s / 2) * 2, bh = Math.round(h * s / 2) * 2;
         add(path.join(dir, v), `${cat}/${base}.jpg`, `scale=${bw}:${bh}:flags=lanczos`, bw, bh, enc.base);
+        if (enc.twin) {
+          // only the base ships; the catalog twin carries the large file (and the base again, as the catalog lists both)
+          if (catalogOut) {
+            const at = path.join(catalogOut, 'stills', cat, id);
+            jpeg(path.join(dir, v), path.join(at, '1080.jpg'), `scale=${bw}:${bh}:flags=lanczos`, enc.base[0], enc.base[1]);
+            jpeg(path.join(dir, v), path.join(at, `${h}.jpg`), null, enc.large[0], enc.large[1]);
+            jpeg(path.join(dir, v), path.join(at, 'thumb.jpg'), `scale=${THUMB[0]}:${THUMB[1]}:force_original_aspect_ratio=increase:flags=lanczos,crop=${THUMB[0]}:${THUMB[1]}`, 85, '2x2');
+            console.log(`catalog: stills/${cat}/${id}/{1080,${h},thumb}.jpg`);
+          }
+          continue;
+        }
         add(path.join(dir, v), `${cat}/${base}@${w}x${h}.jpg`, null, w, h, enc.large);
         continue;
       }

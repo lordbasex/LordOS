@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, การบอกให้พิมพ์",
   "aiStore.used.voice": "อ่านออกเสียง (❖Esc)",
   "aiStore.used.eye": "ภาพหน้าจอ (คัดลอกข้อความ)",
-  "aiStore.used.img": "รูปถ่าย, วอลเปเปอร์",
+  "aiStore.used.img": "ไฟล์ (✨ Lumo → ปรับปรุงภาพ)",
   "aiStore.state.installed": "ติดตั้งแล้ว",
   "aiStore.state.cloud": "ยังไม่ได้ติดตั้ง",
   "aiStore.state.soon": "เร็ว ๆ นี้",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "แอปที่วาดด้วยการ์ดจออาจปิดไป",
   "gpus.cpuImport.bodyOld": "ด้วยไดรเวอร์ NVIDIA {version} เดสก์ท็อปเริ่มบนการ์ดจอไม่ได้ จึงให้โปรเซสเซอร์ประกอบภาพแทน และแสดงสิ่งที่แอปเหล่านั้นวาดบนการ์ดไม่ได้ มีรายงานว่าไดรเวอร์ NVIDIA 580 ประกอบเดสก์ท็อปบนการ์ดได้ สโตร์ยังไม่มีให้ (Debian 13 มีรุ่น 550)",
   "gpus.cpuImport.bodyNew": "ด้วยไดรเวอร์ NVIDIA {version} เดสก์ท็อปเริ่มบนการ์ดจอไม่ได้ จึงให้โปรเซสเซอร์ประกอบภาพแทน และแสดงสิ่งที่แอปเหล่านั้นวาดบนการ์ดไม่ได้ รายงานความเข้ากันได้จากการ์ดจอช่วยให้เราแก้ไขได้",
-  "gpus.cpuImport.bodyAny": "ด้วยไดรเวอร์ NVIDIA เดสก์ท็อปเริ่มบนการ์ดจอไม่ได้ จึงให้โปรเซสเซอร์ประกอบภาพแทน และแสดงสิ่งที่แอปเหล่านั้นวาดบนการ์ดไม่ได้"
+  "gpus.cpuImport.bodyAny": "ด้วยไดรเวอร์ NVIDIA เดสก์ท็อปเริ่มบนการ์ดจอไม่ได้ จึงให้โปรเซสเซอร์ประกอบภาพแทน และแสดงสิ่งที่แอปเหล่านั้นวาดบนการ์ดไม่ได้",
+  "aiStore.try.enhance": "ปรับปรุงภาพ…",
+  "aiStore.try.enhancing": "กำลังปรับปรุง… {pct}%",
+  "aiStore.try.enhanceOut": "ภาพที่ขยายจะถูกบันทึกไว้ข้างภาพต้นฉบับ เป็นไฟล์ PNG ใหม่",
+  "aiStore.try.enhanceNeeds": "ติดตั้งโมเดลนี้เพื่อทดลองใช้",
+  "aiStore.try.enhanced": "บันทึกเป็น {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "บนการ์ดจอ",
+  "aiStore.try.enhancedCpu": "บนหน่วยประมวลผล",
+  "aiStore.try.enhanceCancelled": "ยกเลิกแล้ว",
+  "aiStore.try.cancel": "ยกเลิก",
+  "aiStore.try.open": "เปิด"
 }

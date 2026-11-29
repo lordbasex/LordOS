@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo、聽寫",
   "aiStore.used.voice": "朗讀（❖Esc）",
   "aiStore.used.eye": "截圖（拷貝文字）",
-  "aiStore.used.img": "相片、桌布",
+  "aiStore.used.img": "檔案（✨ Lumo → 增強影像）",
   "aiStore.state.installed": "已安裝",
   "aiStore.state.cloud": "未安裝",
   "aiStore.state.soon": "即將推出",
@@ -1112,5 +1112,15 @@
   "gpus.cpuImport.title": "使用顯示卡繪製的 App 可能會關閉",
   "gpus.cpuImport.bodyOld": "在 NVIDIA 驅動程式 {version} 下，桌面無法在顯示卡上啟動，因此由處理器合成，無法顯示這些 App 在顯示卡上繪製的內容。有報告顯示 NVIDIA 580 驅動程式能在顯示卡上合成桌面；商店尚未提供（Debian 13 提供的是 550）。",
   "gpus.cpuImport.bodyNew": "在 NVIDIA 驅動程式 {version} 下，桌面無法在顯示卡上啟動，因此由處理器合成，無法顯示這些 App 在顯示卡上繪製的內容。從「顯示卡」傳送相容性報告能幫助我們修正。",
-  "gpus.cpuImport.bodyAny": "在 NVIDIA 驅動程式下，桌面無法在顯示卡上啟動，因此由處理器合成，無法顯示這些 App 在顯示卡上繪製的內容。"
+  "gpus.cpuImport.bodyAny": "在 NVIDIA 驅動程式下，桌面無法在顯示卡上啟動，因此由處理器合成，無法顯示這些 App 在顯示卡上繪製的內容。",
+  "aiStore.try.enhance": "增強一張圖片…",
+  "aiStore.try.enhancing": "正在增強… {pct}%",
+  "aiStore.try.enhanceOut": "放大後的圖片會以新的 PNG 檔案儲存在原圖旁邊。",
+  "aiStore.try.enhanceNeeds": "安裝此模型即可試用。",
+  "aiStore.try.enhanced": "已儲存為 {path} · {size}，{where}",
+  "aiStore.try.enhancedGpu": "在顯示卡上",
+  "aiStore.try.enhancedCpu": "在處理器上",
+  "aiStore.try.enhanceCancelled": "已取消。",
+  "aiStore.try.cancel": "取消",
+  "aiStore.try.open": "開啟"
 }

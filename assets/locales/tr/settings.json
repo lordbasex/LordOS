@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dikte",
   "aiStore.used.voice": "Sesli okuma (❖Esc)",
   "aiStore.used.eye": "Ekran Görüntüleri (metni kopyala)",
-  "aiStore.used.img": "Fotoğraflar, duvar kâğıtları",
+  "aiStore.used.img": "Dosyalar (✨ Lumo → Resmi iyileştir)",
   "aiStore.state.installed": "Yüklü",
   "aiStore.state.cloud": "Yüklü değil",
   "aiStore.state.soon": "Yakında",
@@ -1119,5 +1119,15 @@
   "gpus.cpuImport.title": "Ekran kartıyla çizen uygulamalar kapanabilir",
   "gpus.cpuImport.bodyOld": "NVIDIA’nın {version} sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor. Bir rapor NVIDIA’nın 580 sürücüsünün masaüstünü kartta oluşturduğunu gösteriyor; Mağaza onu henüz sunmuyor (Debian 13’te 550 var).",
   "gpus.cpuImport.bodyNew": "NVIDIA’nın {version} sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor. Ekran kartları bölümünden gönderilen bir uyumluluk raporu bunu düzeltmemize yardım eder.",
-  "gpus.cpuImport.bodyAny": "NVIDIA’nın sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor."
+  "gpus.cpuImport.bodyAny": "NVIDIA’nın sürücüsüyle masaüstü ekran kartında başlayamadı; bu yüzden onu işlemci oluşturuyor ve bu uygulamaların kartta çizdiklerini gösteremiyor.",
+  "aiStore.try.enhance": "Bir resmi iyileştir…",
+  "aiStore.try.enhancing": "İyileştiriliyor… %{pct}",
+  "aiStore.try.enhanceOut": "Büyütülen resim, özgün resmin yanına yeni bir PNG dosyası olarak kaydedilir.",
+  "aiStore.try.enhanceNeeds": "Denemek için bu modeli yükleyin.",
+  "aiStore.try.enhanced": "{path} olarak kaydedildi · {size}, {where}",
+  "aiStore.try.enhancedGpu": "ekran kartında",
+  "aiStore.try.enhancedCpu": "işlemcide",
+  "aiStore.try.enhanceCancelled": "İptal edildi.",
+  "aiStore.try.cancel": "İptal",
+  "aiStore.try.open": "Aç"
 }

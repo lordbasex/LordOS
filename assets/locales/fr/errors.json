@@ -983,5 +983,11 @@
   "cloud.kitInCloud": "Enregistrez le kit de récupération hors de vos dossiers en ligne.",
   "cloud.draftGone": "Cela a pris trop de temps. Recommencez.",
   "cloud.linkEncrypted": "Impossible de créer des liens depuis un dossier chiffré : qui en ouvrirait un recevrait des données illisibles.",
-  "cloud.personOnly": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA"
+  "cloud.personOnly": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA",
+  "media.upscaleNoModel": "Le modèle d’image IA n’est pas installé (Réglages → IA → Image)",
+  "media.upscaleTooLarge": "L’image est trop grande pour être améliorée (au plus la taille de 1920 × 1080 pixels, et 4096 de côté)",
+  "media.upscaleBusy": "Une autre image est en cours d’amélioration. Réessayez quand elle sera terminée",
+  "media.upscaleUnavailable": "L’amélioration d’images n’est pas disponible (l’assistant lord-upscale est absent)",
+  "media.upscaleFailed": "Impossible d’améliorer l’image",
+  "media.upscaleSaveFailed": "Impossible d’enregistrer l’image améliorée"
 }
