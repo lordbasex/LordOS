@@ -179,7 +179,16 @@ Besides `lord-server`, these programs and helpers run (root services, then sandb
   It speaks IMAP, SMTP, HTTP/WebDAV and TLS (OpenSSL) but **cannot create sockets**: it asks
   `lord-server` (`mail/mailc.c`) for a connection, and `lord-server` connects only to the servers
   of the accounts file (or, after *Load Images*, to public addresses for remote images) and passes
-  the connected fd. Its only writable folder is its cache. See `MAIL.md`.
+  the connected fd. Its only writable folder is its cache. See `MAIL.md`. (In development after 0.8.9.6.2-beta) For a
+  Microsoft sign-in account it also talks to the fixed token endpoint (`login.microsoftonline.com:443`, allowed only
+  while such an account exists); the refresh token lives in Mail's keyring item, the access token in its memory.
+
+- **`lord-oauthcb`** (in development after 0.8.9.6.2-beta, approved 2026-11-29): the loopback redirect listener of
+  Mail's Microsoft sign-in, started by `lord-server` (`mail/mailoauth.c`) for one sign-in from a fixed path. libc
+  only. One TCP socket on 127.0.0.1 (kernel-chosen port), then Landlock with no file access and its own seccomp
+  allowlist (read, write, close, poll, accept, exit); at most 8 connections, 5 minutes, 8 KiB per request; it hands
+  the code and state to `lord-server`, which checks the state and passes the code to `lord-maild`. See
+  `MAIL.md`, "Sign in with Microsoft".
 
 - **`lord-fetch`** (0.8.5): the blocklist downloader. Same rules as `lord-maild` (fixed path, no
   arguments, minimal environment, `sandbox_apply_helper` after loading the CA bundle, no sockets of

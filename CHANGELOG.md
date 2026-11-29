@@ -11,6 +11,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Sign in with Microsoft in Mail (OAuth 2.0, XOAUTH2 for IMAP and SMTP), in development** (security design approved
+  by the maintainer on 2026-11-29, recorded in AGENTS.md; docs/MAIL.md "Sign in with Microsoft"). Outlook.com, Hotmail
+  and Live accounts, and Microsoft 365 work or school accounts whose organization's administrator approved
+  "LordOS Mail", sign in with Microsoft instead of an app password:
+  - **Add Account** with an Outlook.com/Hotmail/Live address offers **Sign in with Microsoft** first, with
+    *Use an app password instead* (the app-password guide stays the fallback); any other address offers "A Microsoft
+    365 work or school account? Sign in with Microsoft" (outlook.office365.com:993, smtp.office365.com:587). The sheet
+    waits for the browser (up to 5 minutes, with Cancel) and shows the result.
+  - **The person's own default browser** (RFC 8252), never a web view: lord-server builds the authorize address from
+    fixed constants (the registered public client `c90dd6e7-89e0-4a7d-b87b-f9dd2cd7c157`, the `common` endpoints,
+    the scopes `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access`), a fresh state and a PKCE S256 challenge, with
+    the redirect `http://localhost:<port>` (no path: it matches the registered `http://localhost`, whose port Entra
+    ignores). Mail only names the account ("start Microsoft sign-in for account X": `lord.mail.oauthStart`, the
+    `BOP_MAIL` verb `oauth`, Mail only, refused while an AI agent owns the input); it never passes a URL, host or port.
+  - **`lord-oauthcb`**, a new helper (libc only): one TCP socket on 127.0.0.1 on a kernel-chosen port, then Landlock
+    with no file access and a seccomp allowlist of read, write, close, poll, accept, clock_gettime and exit; at most 8
+    connections in 5 minutes, 8 KiB and 10 s per request, only `GET /?code=…&state=…` or `?error=…&state=…`, a static
+    page with nothing of the request in it ("You can close this tab and go back to Mail", in the person's language).
+    lord-server compares the state in constant time and hands the code and the verifier to lord-maild.
+  - **lord-maild exchanges and refreshes the tokens** at the fixed token endpoint over HTTPS
+    (`login.microsoftonline.com:443`, allowed only while such an account exists). The access token stays in memory;
+    the refresh token is kept by lord-server in Mail's own keyring item (`mail:<id>`) and handed back after a restart.
+    The verifier, the code and the tokens never reach JS and are never logged.
+  - **IMAP `AUTHENTICATE XOAUTH2`** (SASL-IR or the continuation) and **SMTP `AUTH XOAUTH2`**, with the server's
+    error continuation answered and read; a refused token is refreshed once.
+  - **Clear errors, in every language:** "Your organization's administrator must approve LordOS Mail"
+    (AADSTS65001, 90094, `consent_required`), "Your organization has turned off IMAP/SMTP for this mailbox" (a fresh
+    token refused by IMAP or SMTP, common in Exchange Online), "sign in again" after `invalid_grant` (the ⚠ next to
+    the account and *Sign In Again…* in Accounts, which shows "Signed in with Microsoft as …"), timeouts, a locked
+    keyring (waits for the unlock, as passwords do). Password accounts are unchanged; no migration (the accounts file
+    gains `auth: "oauth2"` and `oauth: "microsoft"` only for new accounts).
+  - Not yet tried with a real Microsoft account: covered by `build/mail-test` (part "oauth": the XOAUTH2 string, IMAP
+    and SMTP exchanges with error continuations, the token JSON, RFC 7636's PKCE vector, the authorize address),
+    `build/mailnet-test` (a fake token server), `build/oauthcb-test` (the parser, a 200,000-case fuzzer and the helper
+    end to end over loopback), `build/mailc-test`, `build/brokermail-test` and `tests/mail_oauth_model_test.mjs`.
 - **Folders a Flatpak app may change: asked the first time, kept in a list in Settings → Flatpak** (approved by the
   maintainer on 2026-11-29 as a security exception, recorded in AGENTS.md; docs/FLATPAK.md "Folders an app may
   change", E11). A Flatpak app's home is read-only in its view but for its own data, the person's folders and the

@@ -455,6 +455,19 @@
           }
         },
         {
+          "id": "mail-microsoft-signin",
+          "q": {
+            "en": "Can I sign in to Outlook.com, Hotmail or Microsoft 365 with my Microsoft account?",
+            "es": "¿Puedo iniciar sesión en Outlook.com, Hotmail o Microsoft 365 con mi cuenta de Microsoft?",
+            "pt": "Posso entrar no Outlook.com, Hotmail ou Microsoft 365 com minha conta Microsoft?"
+          },
+          "a": {
+            "en": "Yes, in development (the latest release is 0.8.9.6.2 Beta). In Mail's Add Account, type your Outlook.com, Hotmail or Live address and press **Sign in with Microsoft**: your default browser opens Microsoft's page, you sign in there, and Mail never sees your password. For a Microsoft 365 work or school address, use \"A Microsoft 365 work or school account? Sign in with Microsoft\". Work or school accounts need their organization's administrator to approve \"LordOS Mail\" first; if not, Mail says \"Your organization's administrator must approve LordOS Mail\". Some organizations turn off IMAP or SMTP for mailboxes: Mail tells you so. An app password still works as the other way in. Not yet tried with a real Microsoft account.",
+            "es": "Sí, en desarrollo (la última versión publicada es la 0.8.9.6.2 Beta). En Agregar cuenta de Mail, escribí tu dirección de Outlook.com, Hotmail o Live y tocá **Iniciar sesión con Microsoft**: tu navegador predeterminado abre la página de Microsoft, iniciás sesión ahí y Mail nunca ve tu contraseña. Para una dirección de trabajo o de estudios de Microsoft 365, usá \"¿Una cuenta de trabajo o de estudios de Microsoft 365? Iniciar sesión con Microsoft\". Las cuentas de trabajo o de estudios necesitan que el administrador de su organización apruebe antes \"LordOS Mail\"; si no, Mail dice \"El administrador de tu organización tiene que aprobar LordOS Mail\". Algunas organizaciones desactivan IMAP o SMTP en los buzones: Mail te lo avisa. Una contraseña de aplicación sigue sirviendo como la otra forma de entrar. Todavía no se probó con una cuenta real de Microsoft.",
+            "pt": "Sim, em desenvolvimento (a última versão publicada é a 0.8.9.6.2 Beta). No Adicionar conta do Mail, digite seu endereço Outlook.com, Hotmail ou Live e toque em **Entrar com Microsoft**: seu navegador padrão abre a página da Microsoft, você entra lá e o Mail nunca vê sua senha. Para um endereço de trabalho ou escola do Microsoft 365, use \"Uma conta de trabalho ou escola do Microsoft 365? Entrar com Microsoft\". Contas de trabalho ou escola precisam que o administrador da organização aprove antes o \"LordOS Mail\"; senão, o Mail diz \"O administrador da sua organização precisa aprovar o LordOS Mail\". Algumas organizações desativam IMAP ou SMTP nas caixas: o Mail avisa. Uma senha de app continua valendo como a outra forma de entrar. Ainda não testado com uma conta real da Microsoft."
+          }
+        },
+        {
           "id": "databases",
           "q": {
             "en": "Is there a database client?",
