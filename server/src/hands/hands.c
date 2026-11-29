@@ -387,6 +387,8 @@ int hands_native_guard(const char *name) {
         "cloud.cryptDraft", "cloud.exportKit", "cloud.addCrypt",
         /* (#265 phase 2) a recovery kit read back, the folder it opens, the kit file deleted */
         "cloud.kitRead", "cloud.importCrypt", "cloud.deleteKit",
+        /* (0.8.9.6.3) the folders a Flatpak app may change (fpfolders.h): the person's own answers, never an agent's */
+        "flatpak.allowFolder", "flatpak.revokeFolder", "flatpak.folderFileOnly",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;

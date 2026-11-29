@@ -19,12 +19,28 @@
  *                                   flathub.org only, each list at most once a day, through the flathub connector)
  *   lord.flatpak.ranks()          → { busy, popular, trending, added, updated, day, week }: app ids only, the lists
  *                                   that have a copy; names, icons and texts still come from catalog() only
+ * The folders an app may change (fpfolders.h; approved by the maintainer 2026-11-29). The three that change the list are
+ * the person's own (hands_native_guard refuses them to an AI agent's input; neither the broker nor a community theme's
+ * realm has lord.flatpak):
+ *   lord.flatpak.folders()        → { apps: { <id>: { allow: [{ path, ok }], only: [path] } } }
+ *   lord.flatpak.folderOk(path)   → "" when that folder may be allowed, else why ("path", "notdir", "outside", "root",
+ *                                   "hidden", "protected")
+ *   lord.flatpak.openFolder(id, path) → { kind, folder } for Files' "Open with": "none" (it opens as is), "ask",
+ *                                   "allowed", "only" (the person's earlier answer), "fixed" (a lent copy; its folder can't
+ *                                   be allowed)
+ *   lord.flatpak.allowFolder(id, path)   → "" done, or why (as folderOk, "app": not installed, "full", "write")
+ *   lord.flatpak.revokeFolder(id, path)  → true when done
+ *   lord.flatpak.folderFileOnly(id, path, on) → true when done: "Only this file" remembered (on) or forgotten
+ *   lord.flatpak.running(id)      → the app's scope has a process (a change applies the next time it starts)
  * Lines are the command's output, cut to printable UTF-8; nothing in them is acted on here. */
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
 #include "js_flatpak.h"
 #include "../fpak.h"
+#include "../fpfolders.h"
+#include "../apps.h"
+#include "../sec/json.h"
 #include "../fpakrun.h"
 #include "../fpakas.h"
 #include "../fetch/fhsvc.h"
@@ -469,6 +485,109 @@ static JSValue f_ranks(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     return o;
 }
 
+/* ---- the folders an app may change (fpfolders.h) ---- */
+
+static JSValue f_folders(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    size_t cap = 1u << 20;
+    char *out = malloc(cap);
+    int n = out ? fpf_json(out, cap) : -1;
+    JSValue v = n > 0 ? JS_ParseJSON(c, out, (size_t)n, "<flatpak-folders>") : JS_UNDEFINED;
+    free(out);
+    if (JS_IsException(v) || JS_IsUndefined(v)) {
+        JS_FreeValue(c, JS_GetException(c));
+        v = JS_NewObject(c);
+        JS_SetPropertyStr(c, v, "apps", JS_NewObject(c));
+    }
+    return v;
+}
+
+static const char *str_arg(JSContext *c, int argc, JSValueConst *argv, int i) {
+    return argc > i && JS_IsString(argv[i]) ? JS_ToCString(c, argv[i]) : NULL;
+}
+
+static JSValue f_folder_ok(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *p = str_arg(c, argc, argv, 0);
+    JSValue r = JS_NewString(c, fpf_reason(p ? fpf_folder_ok(p) : FPF_E_PATH));
+    if (p) JS_FreeCString(c, p);
+    return r;
+}
+
+static JSValue f_open_folder(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = str_arg(c, argc, argv, 0), *p = str_arg(c, argc, argv, 1);
+    char folder[PATH_MAX] = "";
+    int k = id && p ? apps_flatpak_open_folder(id, p, folder, sizeof folder) : -1;
+    const char *kind = "none";
+    if (k == 1) {
+        int s = fpf_state(id, folder);
+        kind = s == FPF_S_ALLOWED ? "allowed" : s == FPF_S_ONLY ? "only" : "ask";
+    } else if (k == 2) kind = "fixed";
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "kind", JS_NewString(c, kind));
+    JS_SetPropertyStr(c, o, "folder", JS_NewString(c, folder));
+    if (id) JS_FreeCString(c, id);
+    if (p) JS_FreeCString(c, p);
+    return o;
+}
+
+static JSValue f_allow_folder(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = str_arg(c, argc, argv, 0), *p = str_arg(c, argc, argv, 1);
+    const char *why = "path";
+    if (id && !apps_flatpak_installed(id)) why = "app";
+    else if (id && p) {
+        int r = fpf_allow(id, p);
+        why = r > 0 ? fpf_reason(r) : r == 0 ? "" : "write";
+        if (r < 0) {
+            static char got[FPF_ALLOW_MAX][PATH_MAX];
+            if (fpf_list(id, got, FPF_ALLOW_MAX, 0) >= FPF_ALLOW_MAX) why = "full";
+        }
+    }
+    if (id) JS_FreeCString(c, id);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewString(c, why);
+}
+
+static JSValue f_revoke_folder(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = str_arg(c, argc, argv, 0), *p = str_arg(c, argc, argv, 1);
+    int ok = id && p && fpf_revoke(id, p) == 0;
+    if (id) JS_FreeCString(c, id);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewBool(c, ok);
+}
+
+static JSValue f_folder_file_only(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = str_arg(c, argc, argv, 0), *p = str_arg(c, argc, argv, 1);
+    int on = argc > 2 && JS_ToBool(c, argv[2]) > 0;
+    int ok = id && p && apps_flatpak_installed(id) && fpf_only(id, p, on) == 0;
+    if (id) JS_FreeCString(c, id);
+    if (p) JS_FreeCString(c, p);
+    return JS_NewBool(c, ok);
+}
+
+/* the app's root-owned scope (app-lordos-fp-<id>.scope, beside lord-server's own leaf) has a process */
+static JSValue f_running(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = str_arg(c, argc, argv, 0);
+    int up = 0;
+    const char *self = cgroup_self();
+    const char *sl = self ? strrchr(self, '/') : NULL;
+    char p[PATH_MAX], buf[256];
+    if (id && fpak_id_ok(id) && sl && !strcmp(sl, "/server") && strstr(self, "/lordos-session-") &&
+        snprintf(p, sizeof p, "/sys/fs/cgroup%.*s/app-lordos-fp-%s.scope/cgroup.events", (int)(sl - self), self, id) < (int)sizeof p) {
+        int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        ssize_t n = fd >= 0 ? read(fd, buf, sizeof buf - 1) : -1;
+        if (fd >= 0) close(fd);
+        if (n > 0) { buf[n] = 0; const char *q = strstr(buf, "populated "); up = q && q[10] == '1'; }
+    }
+    if (id) JS_FreeCString(c, id);
+    return JS_NewBool(c, up);
+}
+
 static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("rankRequest", 0, f_rank_request),
     JS_CFUNC_DEF("ranks", 0, f_ranks),
@@ -481,6 +600,13 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("loadCatalog", 1, f_load_catalog),
     JS_CFUNC_DEF("catalog", 0, f_catalog),
     JS_CFUNC_DEF("description", 1, f_description),
+    JS_CFUNC_DEF("folders", 0, f_folders),
+    JS_CFUNC_DEF("folderOk", 1, f_folder_ok),
+    JS_CFUNC_DEF("openFolder", 2, f_open_folder),
+    JS_CFUNC_DEF("allowFolder", 2, f_allow_folder),
+    JS_CFUNC_DEF("revokeFolder", 2, f_revoke_folder),
+    JS_CFUNC_DEF("folderFileOnly", 3, f_folder_file_only),
+    JS_CFUNC_DEF("running", 1, f_running),
 };
 
 void js_flatpak_register(JSContext *c, JSValue lord) {

@@ -4,6 +4,7 @@
 #endif
 #include "fpak.h"
 #include "fw/rules.h"
+#include "sec/pathcanon.h"
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -252,6 +253,12 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
             return -1;
     }
     if (sp && !fpak_spawn_ok(sp)) return -1;
+    int nf = 0;
+    for (; r->folders && r->folders[nf]; nf++) {
+        const char *f = r->folders[nf];
+        if (nf >= FPAK_FOLDERS_MAX || f[0] != '/' || !f[1] || !path_canonical(f) || (r->restricted & FW_R_NO_FILES)) return -1;
+        for (const unsigned char *q = (const unsigned char *)f; *q; q++) if (*q < 0x20 || *q == 0x7f || *q == ':') return -1;
+    }
     int argc = 0;
     size_t used = 0;
     int bad = 0;
@@ -336,6 +343,7 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
         ARG("--nosocket=fallback-x11");
     }
     if (r->opened) ARG("--filesystem=%s%s", r->opened, r->opened_ro ? ":ro" : "");
+    for (int i = 0; i < nf; i++) ARG("--filesystem=%s", r->folders[i]);
     ARG("%s", r->id);
     if (r->opened) ARG("%s", r->opened);
     if (r->lent) ARG("%s", r->lent);

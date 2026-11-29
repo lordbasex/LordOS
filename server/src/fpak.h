@@ -14,6 +14,7 @@
 #define FPAK_BRANCH_MAX 64
 #define FPAK_FLATPAK "/usr/bin/flatpak"
 #define FPAK_ARGV_MAX 80
+#define FPAK_FOLDERS_MAX 16         /* folders the person let the app change (fpfolders.h FPF_ALLOW_MAX) */
 
 /* A Flatpak app id the launcher accepts: Flatpak's own rules (at least three dot-separated elements of [A-Za-z0-9_-],
  * none empty, none starting with a digit, '-' only in the last one) and at most FPAK_ID_MAX bytes. */
@@ -39,6 +40,10 @@ typedef struct {
     const char *lent;               /* "Open with" through a lent copy (fplent.h): the copy's path under
                                      * <home>/.var/app/<id>/lordos-lent/, passed after the id with no --filesystem (Flatpak
                                      * always gives the app its own ~/.var/app/<id>); never together with opened */
+    /* the folders the person let this app change (fpfolders.h, checked again by the launcher), NULL-terminated or NULL:
+     * --filesystem=<folder> each (writable; the launcher's view binds them writable too). Each canonical, absolute, not
+     * "/", no ':' and no control character; at most FPAK_FOLDERS_MAX. Never with LordOS's no-files restriction. */
+    const char *const *folders;
 } FpakRun;
 
 /* argv for execve(FPAK_FLATPAK, argv, env): run, --arch, --branch, the never-granted options, LordOS's restrictions,

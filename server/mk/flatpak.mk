@@ -83,3 +83,11 @@ build/fplent-test: tests/fplent_test.c src/fplent.c src/fplent.h src/fpak.c src/
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/fplent_test.c src/fplent.c src/fpak.c src/fsops.c src/hw/jbuf.c src/sec/json.c src/sec/cgroup.c -lpthread
 	./$@ || (rm -f $@; exit 1)
+
+# folders a Flatpak app may change (src/fpfolders.c; docs/FLATPAK.md, "Folders an app may change"): which folders,
+# the person's answers, the list read back with every field checked again, a folder gone or now a link skipped
+test: build/fpfolders-test
+build/fpfolders-test: tests/fpfolders_test.c src/fpfolders.c src/fpfolders.h src/fpak.c src/fpak.h src/fsops.c src/fsops.h src/sec/json.c src/sec/pathcanon.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/fpfolders_test.c src/fpfolders.c src/fpak.c src/fsops.c src/sec/json.c -lpthread
+	./$@ || (rm -f $@; exit 1)

@@ -296,6 +296,10 @@ int main(void) {
     CHECK(fsops_protected(a));
     path(a, ".config/lordos/sentinela/blocked.json.new");
     CHECK(fsops_protected(a));
+    path(a, ".config/lordos/flatpak-folders.json");      /* (0.8.9.6.3) the folders each Flatpak app may change: only the person */
+    CHECK(fsops_protected(a));
+    path(a, ".config/lordos/flatpak-folders.json.tmp");
+    CHECK(fsops_protected(a));
 
     /* a parent of a protected path can't be trashed, renamed, moved or restored over: that would take
      * the protected path with it, or bring a crafted one in */
