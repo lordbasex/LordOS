@@ -11,6 +11,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Mail: a name and a color for each account** (0.8.9.6.3~ws187 QA, the maintainer's request). The accounts panel
+  (the gear at the bottom of the sidebar) has a Name field (empty: the account reads as its address) with Save Name,
+  and a row of colors (or none). The sidebar shows the name, and the color as a dot before it (calendar and contacts
+  accounts: their calendar glyph in that color); the panel's list shows them too. Both are kept in Mail's accounts file
+  (`name`, `color`: display fields an agent's input may change, `sec/brokermail.c`; only `#rrggbb` is taken). New text
+  in all 35 languages (`mail.accounts.label`, `saveLabel`, `color`, `noColor`).
 - **Sign in with Microsoft in Mail (OAuth 2.0, XOAUTH2 for IMAP and SMTP), in development** (security design approved
   by the maintainer on 2026-11-29, recorded in AGENTS.md; docs/MAIL.md "Sign in with Microsoft"). Outlook.com, Hotmail
   and Live accounts, and Microsoft 365 work or school accounts whose organization's administrator approved
@@ -889,6 +895,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Mail: two Microsoft accounts no longer both read "Outlook.com" in the sidebar** (0.8.9.6.3~ws187 QA). An account's
+  name defaulted to its provider's preset name (Outlook.com, Gmail, Yahoo, iCloud), so two Outlook.com addresses were
+  two identical sections. Now an account reads as its own label, else its address: a new account is saved with its
+  address as its name, and one saved before with just the preset's name reads as its address too (a display rule,
+  `sdk/mailnamemodel.js` `accountTitles`, nothing stored changes, so no migration). When two accounts would still read
+  the same (two labels alike), each gets its address added. Used by the sidebar, the accounts panel and its remove
+  question. Calendar and Contacts show calendar and contacts accounts by their own names (never a bare preset name:
+  "iCloud — Calendars & Contacts" or the person's), which a rename in Mail's panel changes there too. Test:
+  `tests/mail_name_model_test.mjs` (in `run_suites.sh`).
 - **Mail: messages built like MJML's (a Mercado Pago receipt) showed an empty white box instead of their body**
   (0.8.9.6.3~ws187 QA). E-mail builders put `font-size:0px` on every layout cell and column to drop the gaps between
   inline blocks, and the text inside sets its own size again. lord-maild's sanitizer (`server/src/mail/html.c`) took a

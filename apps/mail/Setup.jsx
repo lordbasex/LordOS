@@ -3,8 +3,9 @@
 // "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
 import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
-  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS } from '@lordos/sdk';
+  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
+import { CATEGORY_COLORS } from './util.js';
 
 // handsDeny: every sheet of this file (adding an account, its servers and password, trusting a certificate, the
 // accounts panel) is the person's own, never an AI agent's (docs/HANDS.md; security scan 0.8.9.6.2, F3). Isolated,
@@ -246,7 +247,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         return;
       }
       const acct = {
-        kind: 'mail', name: cfg.known ? `${cfg.name}` : email.trim(), email: email.trim(), fullName: name.trim(), user: cfg.user.trim(),
+        kind: 'mail', name: email.trim(), email: email.trim(), fullName: name.trim(), user: cfg.user.trim(),
         imap: cfg.imap, smtp: cfg.smtp, sentSaved: !!cfg.sentSaved, auth: 'password',
       };
       const pass = cleanAppPassword(cfg.known ? cfg.guide : null, pw);     // Gmail's 16 letters, without the spaces
@@ -272,7 +273,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
     const c = autoconfig(addr);
     const personal = c && c.known && c.oauth === 'microsoft';
     try {
-      const id = await mailAccounts.add(microsoftAccount({ name: personal ? c.name : addr, email: addr, fullName: name.trim(),
+      const id = await mailAccounts.add(microsoftAccount({ name: addr, email: addr, fullName: name.trim(),
         ...(personal ? { imap: c.imap, smtp: c.smtp } : {}) }), null);
       setCreated(id);
       setCreatedAll([id]);
@@ -493,10 +494,17 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   const [sel, setSel] = useState(list.some((x) => x.id === initial) ? initial : list[0]?.id || null);
   const a = list.find((x) => x.id === sel);
   const [sig, setSig] = useState(a?.signature || '');
+  const [label, setLabel] = useState('');
   const [confirm, setConfirm] = useState(confirm0 && !!a);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setSig(a?.signature || ''); }, [sel]);
+  const names = accountNames(list);
+  // the label field shows the person's own name for it, empty while it is only the address or a preset's name
+  const ownLabel = (x) => (x && x.name && names.get(x.id) === String(x.name).trim() && x.name.trim() !== (x.email || x.user || '').trim() ? x.name.trim() : '');
+  useEffect(() => { setSig(a?.signature || ''); setLabel(ownLabel(a)); }, [sel]);
   const refresh = () => setList(mailAccounts.list());
+  // the name in the sidebar (empty: its address) and the color of its dot; display fields only (brokermail.c)
+  const saveLabel = () => { if (!a) return; mailAccounts.update(a.id, { name: label.trim() || (a.kind === 'dav' ? a.name : a.email || a.user || a.name) }); refresh(); };
+  const setColor = (c) => { if (!a) return; mailAccounts.update(a.id, { color: c }); refresh(); };
   const cfg = mailConfig.get();
   // Removing: the account leaves the file, its password leaves the keyring, and lord-maild deletes
   // what it had downloaded (mail, calendars, contacts). Nothing is deleted on the server.
@@ -509,7 +517,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   if (confirm && a) {
     return (
       <Sheet width={420} handsDeny>
-        <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.accounts.removeTitle', { name: a.name || a.email || a.user })}</Text>
+        <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.accounts.removeTitle', { name: names.get(a.id) || a.name || a.email || a.user })}</Text>
         <Text style={{ fontSize: 13, color: th.textDim }}>{t(a.kind === 'dav' ? 'mail.accounts.removeBodyDav' : 'mail.accounts.removeBody')}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
           <Button label={t('mail.cancel')} onClick={() => (confirm0 ? onClose() : setConfirm(false))} />
@@ -521,12 +529,15 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   return (
     <Sheet width={620} handsDeny>
       <Text style={{ fontSize: 17, fontWeight: 700, color: th.text }}>{t('mail.accounts.title')}</Text>
-      <View style={{ flexDirection: 'row', gap: 12, height: 300 }}>
+      <View style={{ flexDirection: 'row', gap: 12, height: 380 }}>
         <View style={{ width: 200, gap: 2, backgroundColor: th.sidebarBg, borderRadius: 8, padding: 6 }}>
           <ScrollView style={{ flex: 1 }}>
             {list.map((x) => (
               <View key={x.id} onClick={() => setSel(x.id)} style={{ padding: 6, borderRadius: 6, backgroundColor: x.id === sel ? th.accent : 'transparent' }}>
-                <Text style={{ fontSize: 13, color: x.id === sel ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{x.name || x.email}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  {accountColor(x) ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: accountColor(x) }} /> : null}
+                  <Text style={{ flex: 1, fontSize: 13, color: x.id === sel ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{names.get(x.id) || x.email}</Text>
+                </View>
                 <Text style={{ fontSize: 11, color: x.id === sel ? '#ffffffcc' : th.textDim }}>{x.kind === 'dav' ? t('mail.setup.kindDav') : x.email}</Text>
               </View>
             ))}
@@ -536,7 +547,23 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
         <View style={{ flex: 1, gap: 8 }}>
           {a ? (
             <>
-              <Text style={{ fontSize: 14, fontWeight: 600, color: th.text }}>{a.name || a.email}</Text>
+              <Text style={{ fontSize: 14, fontWeight: 600, color: th.text }}>{names.get(a.id) || a.email}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.accounts.label')}</Text>
+                <View style={{ flex: 1 }}><TextInput value={label} onChange={setLabel} onSubmit={saveLabel} placeholder={a.kind === 'dav' ? a.name : a.email || a.user} /></View>
+                <Button small label={t('mail.accounts.saveLabel')} onClick={saveLabel} />
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.accounts.color')}</Text>
+                <View onClick={() => setColor('')} accessibilityRole="radio" accessibilityLabel={t('mail.accounts.noColor')} accessibilityState={{ checked: !accountColor(a) }}
+                  style={{ width: 16, height: 16, borderRadius: 8, borderWidth: accountColor(a) ? 1 : 2, borderColor: accountColor(a) ? th.separator : th.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 10, color: th.textDim }}>✕</Text>
+                </View>
+                {CATEGORY_COLORS.map((c) => (
+                  <View key={c} onClick={() => setColor(c)} accessibilityRole="radio" accessibilityLabel={c} accessibilityState={{ checked: accountColor(a) === c }}
+                    style={{ width: 16, height: 16, borderRadius: 8, backgroundColor: c, borderWidth: 2, borderColor: accountColor(a) === c ? th.text : 'transparent' }} />
+                ))}
+              </View>
               {isOauthAccount(a) ? (
                 <>
                   <Text style={{ fontSize: 12, color: th.textDim }}>{`${t('mail.accounts.status')}: ${st.accounts[a.id]?.status === 'auth' ? tm('status') : t(`mail.status.${st.accounts[a.id]?.status || 'idle'}`)}`}</Text>

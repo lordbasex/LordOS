@@ -33,6 +33,7 @@ import { t } from './i18n.js';
 import { wm, getApp } from './windows.js';
 import { isAppOff } from './appsoff.js';
 import { isOauthAccount, oauthAfterEvent, oauthIssueAfterEvent } from './mailoauthmodel.js';
+import { accountTitles, accountColor } from './mailnamemodel.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.mail !== 'undefined';
 export const mailAvailable = () => has() && lord.mail.available();
@@ -253,6 +254,11 @@ const PROVIDERS = [
     smtp: { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }, sentSaved: false, guide: 'icloud',
     caldav: 'https://caldav.icloud.com/', carddav: 'https://contacts.icloud.com/' },
 ];
+
+// what each account is called (sdk/mailnamemodel.js): its label, else its address (never just "Outlook.com"), and two
+// alike get their addresses. id → title
+export const accountNames = (accounts) => accountTitles(accounts, PROVIDERS.map((p) => p.name));
+export { accountColor };
 
 export function autoconfig(email) {
   const domain = String(email || '').split('@')[1]?.toLowerCase().trim();
