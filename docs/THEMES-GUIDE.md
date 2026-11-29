@@ -386,6 +386,9 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
 - **App launcher / start menu:** `useLauncherApps()` (LordOS apps and installed Linux apps, sorted by
   name, with `name`, `Icon`, `kind`), `launchApp(id)`, `appCategory(app)`, `APP_CATEGORIES`;
   system-wide search results from `searchEverything` (Classic's start menu).
+- **The person's account:** `useSelfAccount()` (`selfAccount()` outside React) gives their own entry as Settings →
+  Users shows it: `name`, `full`, `color` and `image`, the photo's path or `null`; draw `<Image src={image}>` when there
+  is one, else initials (Classic's start menu). Official themes only for now.
 - **Control Center / quick settings:** `Toggle`, `Slider`, `Segmented`; `useSound`, `sound`,
   `defaultSink`; `useBluetooth`; `useBattery`, `BatteryGlyph`; `nightActive`, `setNightManual`;
   `notifyPrefs`, `dndActive` (Do Not Disturb); `NowPlayingTile`; `useCpuUsage`, `useSystemInfo`;
@@ -946,6 +949,11 @@ translations, lock the session, and **read** the models its `theme.json` declare
 
 `notifications` (approved by the maintainer on 2026-11-26) gives a notification centre the history as read-only plain
 data: titles, bodies, apps and times, never their actions, and no dismissing or clearing.
+Two more (0.8.9.6.3, approved by the maintainer on 2026-11-28), from `@lordos/sdk`: `hands.injecting()` is `true`
+while the input being handled is an AI agent's (Hands), so a theme can leave an agent's click alone as LordOS's own
+surfaces do (nothing else of Hands); `launchFlatpak(appId)` starts an installed Flatpak app the shell lists, by its id
+only (no arguments, files or URIs; lord-server checks the id, the installation and the app's restrictions again), and
+gives `true` when it started. `launchApp('flatpak:<id>')` from the launcher's list works too.
 Without a capability the SDK's hook gives a neutral value (no battery, no players). Never: the terminal, files,
 administrator actions, permission answers, packages, the keyring, the clipboard, network settings, switching themes or
 changing Wi-Fi, Bluetooth, the volume, the brightness or what plays. Refs and events give the theme a handle

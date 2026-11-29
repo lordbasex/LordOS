@@ -280,6 +280,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     and a wrong typed key save nothing, `$( )` in a kit runs nothing, a 20 KB file and a kit of another provider are
     refused. All 35 languages.
 
+- **Community themes: `hands.injecting()` and `launchFlatpak(appId)`** (approved by the maintainer on 2026-11-28,
+  recorded in AGENTS.md under the community-theme realm; needed by Meridian, #275). The facade (`sdk/themeapi.js`) gives
+  a community theme two more entries from `@lordos/sdk`: `hands`, a frozen object with only `injecting()`, `true` while
+  the input being handled is an AI agent's (Hands), so a theme can leave an agent's click alone as LordOS's own surfaces
+  do (nothing else of Hands reaches it); and `launchFlatpak(appId)`, at parity with `launchPackage`: a string id of an
+  installed Flatpak app the shell lists (`flatpakListed` in `sdk/apps.js`, from the list already read), no arguments,
+  files or URIs, with lord-server checking the id, the installation and the app's restrictions again. `jst_policy`
+  (`server/src/ui/js_theme.c`) now allows exactly `apps.launchFlatpak` and `hands.injecting` under a theme's policy, so
+  `launchApp('flatpak:<id>')` from a community launcher and the SDK's own agent checks no longer throw
+  `theme.notAllowed`; `apps.launchFlatpakWith` and every other `hands.*` stay refused. docs/THEMES-GUIDE.md §6 lists
+  them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
+
 ### Changed
 - **Celeste is a community theme now, with its real author, and no longer ships in LordOS** (the maintainer's decision
   of 2026-11-28). Celeste was made by Reddit user u/ExcuseOutside4981 (as "LordOS-Caelestia", inspired by Caelestia
@@ -430,6 +442,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   (`sdk/fs.js` `trashFull`). Files' Trash view still lists with sizes on the interface's thread; moving it to the
   workers is next.
 
+- **Classic: the start menu shows the person's photo** instead of the initials placeholder, as Settings → Users does.
+  The account button at the bottom of Classic's start menu always drew the initials over the accent. The SDK now has
+  `selfAccount()` and `useSelfAccount()` (`sdk/system.js`: the entry `lord.users.list` marks `self`, with `name`, `full`,
+  `color` and `image`, the photo's path or `null`; for official themes, not in a community theme's facade), and the
+  start menu draws `image` cut round when there is one, else the initials over the account's colour (the accent without
+  one). Fixed in LordOS-themes-official (Classic 0.8.9.6.3, needs LordOS 0.8.9.6.3) and synced with
+  `tools/themes-sync.mjs`: `themes/upstream.json` now pins `728c315fdc83`. Checked headless with a screenshot of the
+  start menu on a real account with a photo; docs/THEMES-GUIDE.md names the hook.
+
+- **Flatpak apps: a notification button can carry its target, so GNOME Clocks' alarm "Stop" stops the alarm**
+  (approved by the maintainer on 2026-11-28, recorded in AGENTS.md next to the Notification portal's limits; found in
+  QA on a real PC). The Notification portal (`server/src/ui/portal.c`) read past every button's `target`, so
+  `ActionInvoked` reached the app with an empty parameter and an action that needs one (Clocks' `app.stop-alarm` takes
+  the alarm's id) did nothing. Now each button may carry **one** string target of at most 256 bytes, well-formed
+  UTF-8 with no control character (C0, DEL or C1), checked in C (`portal_note_target_ok`); a button whose target is
+  longer, malformed, not a string or given twice is dropped, and the others keep their places. The target stays in
+  lord-server: it is never shown, never put in the shell's `notify` event, and goes back only as `ActionInvoked`'s one
+  parameter to the same connection that added the notification, for the button the person pressed. The default
+  action still takes no target.
 - **Text Editor: every long line scrolls sideways** (#296). With the horizontal bar of #264, lines longer than the
   window stayed where they were while shorter ones moved, and caught up only once their end came into view; the last
   line, the longest, never moved. The editor moves each line with its `left` style, which lord-server treats as a move
@@ -611,6 +642,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   Cancel answering `Cancelled`, a request for an unregistered process, from a connection that isn't polkitd's or
   without an action id refused with nothing drawn, and a gone process unregistered; polkit's setuid helper is never
   started. Skipped without dbus-daemon or python3-gi.
+
+- `classic_startmenu_photo_scene.mjs` (in `make test`, through `classic_startmenu_power_test.mjs`): 9 checks. The
+  person's photo is drawn, cut round and with no initials, and another account's photo is never the one shown; without a
+  photo the initials over the account's colour, without a colour the accent, and without `lord.users` the initials (4
+  of the 9 fail on the old start menu).
+- `tests/community_theme_headless.sh`'s probe fixture: `hands` has only `injecting`, false and frozen; `launchFlatpak`
+  refuses an app not listed, a path, an id with arguments, an object, a number and no argument; the theme's own `lord`
+  still has no `apps` or `hands`; `launchApp` of a Flatpak id runs; and neither `lord.apps.launchFlatpak` nor
+  `lord.hands.injecting` is refused under its policy.
+- `build/portal-cast-test` (in `make test`, under `dbus-run-session`): 62 → 86 checks. `test_notification_target`
+  checks the target validator (256 bytes yes, 257 no; C0, DEL and C1 controls, a stray byte, overlong forms, a
+  surrogate and past U+10FFFF refused), the limits over a private bus (too long, a control character, a uint32 target
+  and two targets each drop only their button), the round trip of a GNOME Clocks–style alarm (Stop's and Snooze's
+  targets come back in `ActionInvoked`, a button without one sends an empty parameter, a replacement never keeps the
+  old target), that the shell's event never carries it, and that a second connection listening for every
+  Notification signal never hears one.
+
 - `tests/celeste_model_test.mjs` is gone (Celeste's model went with the theme); the theme switch and idle re-render
   scenes (`tests/theme_switch_scene.mjs`, `tests/idle_rerender_scene.mjs`) use Luna in Celeste's place, and the
   per-theme scenes (`always_on_top`, `spotlight_keys`, `theme_cost`, `window_requests`, `workspaces_test.mjs`) and

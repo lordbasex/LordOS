@@ -295,11 +295,11 @@ static void shot_call(const char *member) {
 
 /* ---- org.freedesktop.portal.Notification (approved 2026-11-27 with limits) ---- */
 static void note_opt_s(DBuf *b, const char *k, const char *v) { dw_struct(b); dw_str(b, k); dw_variant(b, "s"); dw_str(b, v); }
-static void note_button(DBuf *b, const char *label, const char *action, int target) {
+static void note_button(DBuf *b, const char *label, const char *action, const char *target) {
     size_t a = dw_arr_begin(b, 8);
     if (label) note_opt_s(b, "label", label);
     if (action) note_opt_s(b, "action", action);
-    if (target) { dw_struct(b); dw_str(b, "target"); dw_variant(b, "s"); dw_str(b, "evil"); }
+    if (target) note_opt_s(b, "target", target);
     dw_arr_end(b, a);
 }
 /* AddNotification(id, { title, body, priority, default-action, icon, buttons }) */
@@ -316,12 +316,12 @@ static void note_add(const char *id, const char *title, int buttons, char *err) 
     if (buttons) {
         dw_struct(&b); dw_str(&b, "buttons"); dw_variant(&b, "aa{sv}");
         size_t ba = dw_arr_begin(&b, 4);
-        note_button(&b, "Reply", "app.reply", 1);
-        note_button(&b, "Mark\x01 read", "app.read", 0);
-        note_button(&b, "Run", "bad action!", 0);          /* not an action name: dropped */
-        note_button(&b, NULL, "app.nolabel", 0);           /* no label: dropped */
-        note_button(&b, "Four", "app.four", 0);
-        note_button(&b, "Five", "app.five", 0);            /* past three: dropped */
+        note_button(&b, "Reply", "app.reply", "evil");
+        note_button(&b, "Mark\x01 read", "app.read", NULL);
+        note_button(&b, "Run", "bad action!", NULL);       /* not an action name: dropped */
+        note_button(&b, NULL, "app.nolabel", NULL);        /* no label: dropped */
+        note_button(&b, "Four", "app.four", NULL);
+        note_button(&b, "Five", "app.five", NULL);         /* past three: dropped */
         dw_arr_end(&b, ba);
     }
     dw_arr_end(&b, a);
@@ -401,6 +401,153 @@ static void test_notification(void) {
     CHECK(emits_note == 0);
     screen_blocked = 0;
     portal_note_closed((uint32_t)nid);
+}
+
+/* ---- a button's target (approved 2026-11-28): one short string, back only in that app's ActionInvoked ---- */
+static DConn other;                         /* another program on the bus, listening for every Notification signal */
+static void other_match(void) {
+    DBuf b; dw_init(&b);
+    dw_str(&b, "type='signal',interface='org.freedesktop.portal.Notification'");
+    DHdr h = { .type = DBUS_CALL, .path = "/org/freedesktop/DBus", .iface = "org.freedesktop.DBus", .member = "AddMatch", .dest = "org.freedesktop.DBus", .sig = "s" };
+    dbus_send(&other, &h, &b); dw_free(&b);
+    dbus_flush(&other);
+}
+/* AddNotification(id, { title, buttons }) with up to 4 buttons given as label/action/target triples; a target of
+ * "#u" sends a uint32 instead and "#2" sends two string targets */
+static void note_add_btns(const char *id, int n, const char *const (*btn)[3], char *err) {
+    DBuf b; dw_init(&b);
+    dw_str(&b, id);
+    size_t a = dw_arr_begin(&b, 8);
+    note_opt_s(&b, "title", "Alarm");
+    dw_struct(&b); dw_str(&b, "buttons"); dw_variant(&b, "aa{sv}");
+    size_t ba = dw_arr_begin(&b, 4);
+    for (int i = 0; i < n; i++) {
+        const char *t = btn[i][2];
+        if (t && !strcmp(t, "#u")) {
+            size_t d = dw_arr_begin(&b, 8);
+            note_opt_s(&b, "label", btn[i][0]); note_opt_s(&b, "action", btn[i][1]);
+            dw_struct(&b); dw_str(&b, "target"); dw_variant(&b, "u"); dw_u32(&b, 7);
+            dw_arr_end(&b, d);
+        } else if (t && !strcmp(t, "#2")) {
+            size_t d = dw_arr_begin(&b, 8);
+            note_opt_s(&b, "label", btn[i][0]); note_opt_s(&b, "action", btn[i][1]);
+            note_opt_s(&b, "target", "one"); note_opt_s(&b, "target", "two");
+            dw_arr_end(&b, d);
+        } else note_button(&b, btn[i][0], btn[i][1], t);
+    }
+    dw_arr_end(&b, ba);
+    dw_arr_end(&b, a);
+    call("org.freedesktop.portal.Notification", "AddNotification", "sa{sv}", &b, NULL, err);
+    dw_free(&b);
+    pump(150);
+}
+/* waits for ActionInvoked on the app's connection: 1 with its action and parameter (ntgt: how many; tgt: the first
+ * one's string, "#" when it isn't a string), 0 when none came; *leaked counts any Notification signal `other` got */
+static int note_invoked(char *act, char *tgt, int *ntgt, int *leaked) {
+    int seen = 0;
+    act[0] = tgt[0] = 0; *ntgt = 0;
+    for (int left = 800; left > 0; left -= 10) {
+        struct pollfd p[3] = { { portal_fd(), POLLIN | (portal_wants_write() ? POLLOUT : 0), 0 }, { app.fd, POLLIN, 0 }, { other.fd, POLLIN, 0 } };
+        poll(p, 3, 10);
+        portal_dispatch();
+        DMsg m;
+        while (dbus_next(&app, &m) == 1) {
+            if (m.type == DBUS_SIGNAL && m.member && !strcmp(m.member, "ActionInvoked") && m.sig && !strcmp(m.sig, "sssav")) {
+                DRd r; dr_init(&r, &m);
+                dr_str(&r, NULL); dr_str(&r, NULL);
+                const char *a = dr_str(&r, NULL);
+                snprintf(act, 64, "%s", a ? a : "");
+                size_t end = dr_arr(&r, 1);
+                while (!r.err && dr_more(&r, end)) {
+                    const char *vs = dr_variant(&r);
+                    if (vs && !strcmp(vs, "s")) { const char *v = dr_str(&r, NULL); if (!*ntgt) snprintf(tgt, 300, "%s", v ? v : ""); }
+                    else { if (!*ntgt) snprintf(tgt, 300, "#"); if (vs) dr_skip(&r, vs); }
+                    (*ntgt)++;
+                }
+                seen = r.err ? -1 : 1;
+            }
+            dbus_msg_free(&m);
+        }
+        while (dbus_next(&other, &m) == 1) {
+            if (m.type == DBUS_SIGNAL && m.iface && !strcmp(m.iface, "org.freedesktop.portal.Notification")) (*leaked)++;
+            dbus_msg_free(&m);
+        }
+        if (seen) break;
+    }
+    return seen;
+}
+
+static void test_notification_target(void) {
+    /* the validator: length, UTF-8, control characters */
+    char big[400];
+    memset(big, 'x', sizeof big); big[256] = 0;
+    CHECK(portal_note_target_ok("alarm-0", 7) && portal_note_target_ok("", 0) && portal_note_target_ok(big, 256));
+    CHECK(portal_note_target_ok("caf\xc3\xa9 \xe2\x8f\xb0 \xf0\x9f\x94\x94", 14));
+    big[257] = 0; big[256] = 'x';
+    CHECK(!portal_note_target_ok(big, 257));
+    CHECK(!portal_note_target_ok("a\x01" "b", 3) && !portal_note_target_ok("a\nb", 3) && !portal_note_target_ok("a\x7f", 2));
+    CHECK(!portal_note_target_ok("\xc2\x85", 2) && !portal_note_target_ok("\xc2\x9b", 2));       /* C1 controls */
+    CHECK(!portal_note_target_ok("\xff", 1) && !portal_note_target_ok("\xc3", 1) && !portal_note_target_ok("\xc0\xaf", 2));
+    CHECK(!portal_note_target_ok("\xe0\x80\xaf", 3) && !portal_note_target_ok("\xed\xa0\x80", 3) && !portal_note_target_ok("\xf4\x90\x80\x80", 4));
+    CHECK(!portal_note_target_ok("ab", 3) && !portal_note_target_ok(NULL, 0));           /* a length that isn't the string's */
+
+    int fd = dbus_connect_session();
+    CHECK(fd >= 0 && dbus_open(&other, fd, 2000) == 0);
+    other_match();
+    fake_app = "flatpak:org.gnome.clocks";
+    screen_blocked = 0;
+    char err[128], act[64], tgt[300], b256[257], b257[258];
+    memset(b256, 'k', 256); b256[256] = 0;
+    memset(b257, 'k', 257); b257[257] = 0;
+    /* GNOME Clocks' alarm: "Stop" carries the alarm's id; "Snooze" too; the shell's event never has a target */
+    const char *const alarm[][3] = { { "Stop", "app.stop-alarm", "alarm-7f3a" }, { "Snooze", "app.snooze-alarm", b256 }, { "Open", "app.open", NULL } };
+    emits_note = 0;
+    note_add_btns("alarm-7f3a", 3, alarm, err);
+    CHECK(!err[0] && emits_note == 1);
+    CHECK(strstr(last_json, "[[\"0\",\"Stop\"],[\"1\",\"Snooze\"],[\"2\",\"Open\"]]") && !strstr(last_json, "alarm-7f3a\"") && !strstr(last_json, "kkkk"));
+    CHECK(!strstr(last_json, "target"));
+    int nid = note_id(), n = 0, leaked = 0;
+    portal_note_action((uint32_t)nid, "0");
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 1 && !strcmp(act, "app.stop-alarm") && n == 1 && !strcmp(tgt, "alarm-7f3a"));
+    CHECK(leaked == 0);                                       /* another program never hears it */
+    note_add_btns("alarm-7f3a", 3, alarm, err);
+    nid = note_id();
+    portal_note_action((uint32_t)nid, "1");
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 1 && !strcmp(act, "app.snooze-alarm") && n == 1 && strlen(tgt) == 256);
+    note_add_btns("alarm-7f3a", 3, alarm, err);
+    nid = note_id();
+    portal_note_action((uint32_t)nid, "2");                  /* a button without a target: an empty parameter */
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 1 && !strcmp(act, "app.open") && n == 0);
+    note_add_btns("alarm-7f3a", 3, alarm, err);
+    nid = note_id();
+    portal_note_action((uint32_t)nid, "default");            /* no default action here: nothing */
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 0);
+    CHECK(leaked == 0);
+    /* the limits: a button whose target is too long, has a control character, isn't a string or is given twice
+     * is dropped; the others keep their indexes */
+    const char *const bad[][3] = { { "Long", "app.long", b257 }, { "Ctl", "app.ctl", "a\x1b[2Jb" }, { "C1", "app.c1", "x\xc2\x85y" },
+                                   { "Uint", "app.uint", "#u" } };
+    note_add_btns("bad-1", 4, bad, err);
+    CHECK(!err[0] && strstr(last_json, "\"actions\":[]") != NULL);
+    const char *const bad2[][3] = { { "Two", "app.two", "#2" }, { "Del", "app.del", "a\x7f" }, { "Good", "app.good", "\xe2\x8f\xb0 ok" } };
+    note_add_btns("bad-2", 3, bad2, err);
+    CHECK(!err[0] && strstr(last_json, "\"actions\":[[\"0\",\"Good\"]]") != NULL);
+    nid = note_id();
+    portal_note_action((uint32_t)nid, "0");
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 1 && !strcmp(act, "app.good") && n == 1 && !strcmp(tgt, "\xe2\x8f\xb0 ok"));
+    portal_note_action((uint32_t)nid, "1");                  /* past its buttons: nothing */
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 0);
+    /* a replacement takes the new buttons' targets, never the old ones' */
+    const char *const r1[][3] = { { "Stop", "app.stop-alarm", "old" } };
+    const char *const r2[][3] = { { "Stop", "app.stop-alarm", NULL } };
+    note_add_btns("alarm-r", 1, r1, err);
+    note_add_btns("alarm-r", 1, r2, err);
+    nid = note_id();
+    portal_note_action((uint32_t)nid, "0");
+    CHECK(note_invoked(act, tgt, &n, &leaked) == 1 && n == 0);
+    CHECK(leaked == 0);
+    dbus_close(&other);
+    fake_app = "flatpak:org.example.Notes";
 }
 
 int main(void) {
@@ -675,6 +822,7 @@ int main(void) {
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", home);
     if (system(cmd)) {}
     test_notification();
+    test_notification_target();
     printf("portal-cast-test: %s (%d checks)\n", fails ? "FAILED" : "ok", passes + fails);
     return fails != 0;
 }

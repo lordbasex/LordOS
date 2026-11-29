@@ -1,14 +1,14 @@
 // The Classic start menu: a search field, the pinned apps (a grid the user arranges), recently used
 // apps, every app A–Z or by category (#210; the groups and keys are sdk/appgroupsmodel.js, the view chosen last is
-// settings.startMenuView), and at the bottom the user and the power button (Lock, Switch User, Log Out,
+// settings.startMenuView), and at the bottom the user (their photo from Settings → Users, else initials) and the power button (Lock, Switch User, Log Out,
 // Restart…, Shut Down…: the session's own power sheet, sdk/power.jsx). Typing searches like the
 // system search (apps, settings, files, notes, calculator, Help…; sdk/spotlight.js searchEverything).
 // Right click on an app: pin or unpin it in the start menu or the taskbar; drag it onto the taskbar to
 // pin it there. Keyboard: type to search, ↑/↓ and Enter, Escape closes; on All apps, ↑/↓, Home/End and Enter walk
 // the list, and in Categories → opens a group and ← closes it (mirrored right to left). Search stays global.
 import {
-  View, Text, ScrollView, SearchField, addListener, t as tr, tOptional, useSettings, settings, useStore,
-  useLauncherApps, launchApp, dockIdOf, dock, beginDockDrag, dockDragJustEnded, session, wm, useSystemInfo, searchEverything,
+  View, Text, Image, ScrollView, SearchField, addListener, t as tr, tOptional, useSettings, settings, useStore,
+  useLauncherApps, launchApp, dockIdOf, dock, beginDockDrag, dockDragJustEnded, session, wm, useSystemInfo, useSelfAccount, searchEverything,
   mainDisplay, direction, compareNames, formatNumber, Segmented, groupApps, startView, groupRows, groupKey, keepSelection,
   focusToken, restoreFocus,
 } from '@lordos/sdk';
@@ -116,6 +116,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
   const list = useLauncherApps();
   const [s] = useSettings();
   const info = useSystemInfo(60000);
+  const me = useSelfAccount(60000);                   // the photo Settings → Users keeps (null without one)
   const [query, setQuery] = useState('');
   const [view, setView] = useState('home');           // 'home' | 'all'
   const [ctx, setCtx] = useState(null);                // { app, x, y }
@@ -324,8 +325,9 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
       <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 28, gap: 10, backgroundColor: t.panelFoot,
         borderTopWidth: 1, borderColor: t.separator }}>
         <View onClick={() => { onClose(); wm.open('settings', { args: { section: 'users' } }); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, height: 40, borderRadius: 6 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: t.accent }}>
-            <Text style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{initials}</Text>
+          <View style={{ width: 32, height: 32, borderRadius: 16, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: me?.color || t.accent }}>
+            {me?.image ? <Image src={me.image} style={{ width: 32, height: 32, objectFit: 'cover' }} />
+              : <Text style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{initials}</Text>}
           </View>
           <Text style={{ fontSize: 13, color: t.text, whiteSpace: 'nowrap' }}>{name}</Text>
         </View>
