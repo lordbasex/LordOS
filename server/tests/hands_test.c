@@ -1266,12 +1266,24 @@ static void turns(void) {
     hands_hello(":4.2", "Lumo", "");
     hands_answer(":4.2", 1);
     clock_ms += 10000;
+    {   /* the agent's cursor on the screen first (a machine-mode hover: at once) */
+        HandsReq md4 = { .call = HANDS_C_MODE, .mode = HANDS_MODE_MACHINE };
+        HandsReq hv4 = { .call = HANDS_C_POINTER, .action = HANDS_P_HOVER, .x = 300, .y = 300 };
+        int w4 = 0;
+        CHECK(call(":4.1", &md4, &w4) == HANDS_OK && call(":4.1", &hv4, &w4) == HANDS_OK && cur_last == HANDS_CUR_FLASH && cur_lx == 300,
+              "handoff: the agent's cursor on the screen before the turn");
+        clock_ms += 10000;
+    }
     snprintf(turn_title, sizeof turn_title, "pCloud - Sign in");
     turn_gone = turn_person_only = turn_dialog = turn_prompt = turn_err = 0;
     done_n = 0; ncur = 0;
     CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_PENDING && hands_turn_on(),
           "handoff: the turn is the person's, the call waits");
-    CHECK(cur_last == HANDS_CUR_HIDE, "handoff: the agent's cursor rests");
+    {
+        int hid = 0;
+        for (int i = 0; i < ncur; i++) hid |= cur_events[i] == HANDS_CUR_HIDE;
+        CHECK(cur_last == HANDS_CUR_REST && !hid, "handoff: the agent's cursor rests, dimmed at its spot, not hidden");
+    }
     char *st = hands_status_json();
     CHECK(st && strstr(st, "\"turn\":{\"bus\":\":4.1\",\"name\":\"Claude Code\",\"message\":\"Sign in to pCloud, then press Done\",\"window\":\"web-pcloud\",\"lend\":false") && strstr(st, "\"mark\":null"),
           "handoff: the shell is told the turn, the message and whose (%s)", st ? st : "");
@@ -1293,7 +1305,9 @@ static void turns(void) {
     CHECK(turn_begin(":4.2", "Me too", "", HANDS_HINT_AUTO, 0) == HANDS_E_BUSY, "handoff: one turn at a time");
     CHECK(turn_begin(":4.1", "Sign in to pCloud, then press Done", "web-pcloud", HANDS_HINT_TITLE, 0) == HANDS_E_BUSY, "handoff: one waiting call");
     CHECK(hands_native_guard("hands.resume") == HANDS_G_REFUSE, "handoff: lord.hands.resume refused to an agent's input");
+    ncur = 0;
     CHECK(hands_resume() == 0 && done_n == 1 && !hands_turn_on(), "handoff: the person's Done");
+    CHECK(ncur == 1 && cur_last == HANDS_CUR_MOVE && cur_lx == 300 && cur_ly == 300, "handoff: after Done the agent's cursor is back where it was");
     /* the agent's last action settling (a page loading) is not the end */
     clock_ms += 10000;
     done_n = 0;

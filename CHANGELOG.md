@@ -446,6 +446,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **Hands: the agent's cursor stays on the screen for the whole session** (2026-11-29, the maintainer's request: it
+  faded out 4 s after each action, which made the agent hard to follow). Like Claude in Chrome's, the violet cursor now
+  stays where the agent last acted until the session ends. `server/src/hands/handscur.c` gives it states: *active*
+  (opaque, while acting and for 4 s after), *idle* (dimmed to 0.75 in a 400 ms fade, then static at its last spot, so it
+  is only on the display where the agent last acted), *resting* (the person's turn, `handoff`: dimmed to 0.4 at its spot
+  instead of hidden; it comes back opaque at the same spot when the turn ends as done, detected, granted or at its
+  timeout, `hands.c` `turn_end_with`) and *leaving* (Stop, the panic key, the screen locking, Hands turned off or the
+  last agent gone: a 400 ms fade, then `display: none`). Before, `handscur_tick` hid it on its own after
+  `HANDSCUR_IDLE_MS` + `HANDSCUR_FADE_MS`, and a handoff sent `HANDS_CUR_HIDE`; now only the session's end does
+  (`HANDS_CUR_REST` is new for the turn). A cursor at rest costs nothing: `handscur_timeout` answers -1 when idle or
+  resting (no timer, no frame, no damage) and a fade is at most a few opacity steps over its own box. A new shell (a
+  theme switch) that registers its nodes again gets the cursor back where it was and as it was, and a session that
+  ended while no shell was up stays ended. Its layer, zIndex 99.5 below the system band, `pointerEvents: none`, the
+  checks on its nodes, its absence from the agent's screenshots and tree, the banner, the markers and the person-only
+  surfaces are unchanged. Tests: `build/engine-test` `test_hands_cursor_persist` (still drawn and damage-free over ten
+  idle minutes, every partial frame equal to a full repaint, never hit, rest, a new shell, the fade out after the end),
+  `build/hands-test` (a handoff dims it instead of hiding it, the person's Done brings it back where it was) and
+  `tests/hands_e2e.py` step 7 (on the headless desktop: still drawn where it clicked 6 s after its last action, gone
+  after the person's Stop).
 - **A theme chosen in Settings that can't start no longer ends the session** (`server/src/main.c`): when the chosen
   style fails for a reason other than the verified-code check (removed with `lordos-themes` between the look and the
   read, or it threw), the session starts in Flow, as if none had been chosen.

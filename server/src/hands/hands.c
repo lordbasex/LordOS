@@ -1115,12 +1115,16 @@ static int activates(const HandsReq *r) {
     return r->call == HANDS_C_SETVALUE || (r->call == HANDS_C_POINTER && r->action != HANDS_P_HOVER);
 }
 
-/* the agent cursor: where it is, and what the person sees of an action (HANDS_CUR_*) */
+/* the agent cursor: where it is, and what the person sees of an action (HANDS_CUR_*). It stays on the screen while the
+ * session does (handscur.h): only the session's end hides it (Stop, the panic key, the lock, Hands off, the last agent
+ * gone); the person's turn only dims it (REST), and an action or the turn coming back brings it back. */
 static void cur(int what, double x, double y, double w, double h) {
     if (!S.h || !S.h->cursor) return;
     if (what == HANDS_CUR_HIDE) {
         if (!S.cur_shown) return;
         S.cur_shown = 0;
+    } else if (what == HANDS_CUR_REST) {
+        if (!S.cur_shown) return;
     } else {
         if (what != HANDS_CUR_PULSE) { S.cx = x; S.cy = y; }
         S.cur_shown = 1;
@@ -1818,6 +1822,8 @@ static void turn_end_with(const char *result, int td, const char *extra, int rep
     }
     T.on = T.waiting = 0;
     turn_free_extras();
+    /* the turn is the agent's again: its cursor back from rest where it was (a stop hides it right after instead) */
+    if (strcmp(result, "stopped") && S.cur_shown) cur(HANDS_CUR_MOVE, S.cx, S.cy, 0, 0);
     tell();
     if (reply && waiting && S.done) S.done(bus, call, HANDS_OK, 0, out);
 }
@@ -2096,7 +2102,7 @@ static int turn_call(const char *bus, const HandsReq *r, char **out, int *why) {
     T.until = t + 1000.0 * (r->amount > 0 ? r->amount : HANDS_TURN_DEFAULT_S);
     T.next = t + HANDS_TURN_LOOK_MS;
     T.poll_until = t + HANDS_TURN_POLL_MS;
-    cur(HANDS_CUR_HIDE, 0, 0, 0, 0);            /* the agent's cursor rests: the screen is the person's */
+    cur(HANDS_CUR_REST, 0, 0, 0, 0);            /* the agent's cursor rests, dimmed at its spot: the screen is the person's */
     turn_log("begun", 0);
     tell();
     return HANDS_E_PENDING;

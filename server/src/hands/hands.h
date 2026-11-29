@@ -157,7 +157,8 @@ int hands_mode_of(const char *s);           /* "human", "machine", "default" or 
 const char *hands_mode_word(int mode);
 
 /* the agent cursor's visual events (HandsHost.cursor) */
-enum { HANDS_CUR_MOVE = 1, HANDS_CUR_CLICK, HANDS_CUR_FLASH, HANDS_CUR_PULSE, HANDS_CUR_HIDE };
+/* (REST: the person's turn, it stays dimmed at its spot; HIDE: the session ended, it fades out) */
+enum { HANDS_CUR_MOVE = 1, HANDS_CUR_CLICK, HANDS_CUR_FLASH, HANDS_CUR_PULSE, HANDS_CUR_HIDE, HANDS_CUR_REST };
 
 /* Handoff's detection hint (docs/HANDS.md "Passing the turn"): what ends the person's turn besides their Done button.
  * auto: the window closed, its title changed, a person-only surface in it or a dialog or system prompt that was up went
@@ -273,7 +274,8 @@ typedef struct {
     double (*now)(void);                            /* ms, monotonic */
     int  (*clip_sensitive)(void);                   /* the clipboard holds a secret (Passwords' copy): no agent paste */
     /* the agent's cursor (HANDS_CUR_*): where it is now (MOVE), a ripple where it clicks, a flash where a machine-mode
-     * action lands, a pulse at a field it types into (x, y, w, h: its box, 0 0 0 0 unknown), gone (HIDE). May be NULL. */
+     * action lands, a pulse at a field it types into (x, y, w, h: its box, 0 0 0 0 unknown), dimmed at its spot for the
+     * person's turn (REST), gone at the session's end (HIDE). It stays while the session does. May be NULL. */
     void (*cursor)(int what, double x, double y, double w, double h);
     /* where the person's pointer is (the first glide starts there): 1, or 0 unknown. May be NULL. */
     int  (*pointer_at)(double *x, double *y);

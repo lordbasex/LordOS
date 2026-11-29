@@ -16,7 +16,8 @@
 #   6. a window that runs off the screen: its screenshot says the part on the desktop, and a zoom at its edge works;
 #      a wallpaper's sheet (Settings → Wallpaper) is in the window's screenshot and a zoom over it works;
 #   7. the agent's cursor in human mode: it shows on the display while it glides and where it clicks, never in the agent's
-#      own screenshot, and the click lands;
+#      own screenshot, and the click lands; it is still drawn where it last acted seconds later (it stays for the whole
+#      session, only dimmed when idle), and is gone after the person's Stop;
 #   8. the agent clicks a theme switch (Settings → Appearance → Classic → Apply): the new shell registers the cursor again
 #      under the agent's input (QA ws168: lord.hands.cursor was refused then), and it shows on the agent's next action;
 #      nothing the new shell's start does is refused as the agent's (BUG-10 of the 0.8.9.6.2 QA).
@@ -531,6 +532,16 @@ def agent_cursor():
                         n += 1
             return n
         base_all, base_near = violet(0, 60, w, h), violet(tx - 10, ty - 10, tx + 140, ty + 60)
+        # its idle look is dimmer (opacity 0.75): violet-ish over whatever is under it, not the opaque colour
+        def violetish(d, x0, y0, x1, y1):
+            n = 0
+            for y in range(max(0, y0), min(h, y1)):
+                for x in range(max(0, x0), min(w, x1)):
+                    p = d[(y * w + x) * 3:(y * w + x) * 3 + 3]
+                    if p[2] > p[0] + 40 and p[2] > p[1] + 80 and p[0] > p[1] + 15:
+                        n += 1
+            return n
+        loose_near = violetish(d, tx - 10, ty - 10, tx + 140, ty + 60)
         res = {}
         th = threading.Thread(target=lambda: res.setdefault('c', a.text('computer', action='left_click', ref=m.group(1))))
         t0 = time.time()
@@ -566,6 +577,31 @@ def agent_cursor():
         check(a.hook('where') == 'ok 900 650', 'nor for a machine-mode click')
         a.hook('ptr 905 650')                                # the person moves: their pointer from where they left it
         check(a.hook('where') == 'ok 905 650', 'the person\'s next move takes it from where they left it')
+        # it stays: seconds after its last action (past its 4 s idle time and the dimming), still where it clicked
+        time.sleep(6.0)
+        a.hook('ptr 900 650')                                # (a frame for the idle desktop to paint)
+        time.sleep(0.3)
+        a.hook('frame output')
+        w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        idle = violetish(d, tx - 10, ty - 10, tx + 140, ty + 60) - loose_near
+        check(idle > 40, f'6 s after its last action the cursor is still drawn where it acted ({idle} violet pixels)')
+        # the person's Stop on the banner ends the session: the cursor fades out and is gone
+        y = 23
+        row = [d[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
+        purple = [x for x, p in enumerate(row) if p[0] > 150 and p[1] < 130 and p[2] > 190]
+        white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
+        check(bool(white), 'the banner\'s Stop')
+        sx = (white[-1] + max(x for x in white if x > white[-1] - 50)) // 2 if white else w // 2
+        for cmd in (f'ptr {sx} {y}', 'btn 0 1', 'btn 0 0'):
+            a.hook(cmd)
+        time.sleep(1.0)
+        check('stopped the agent' in a.text('windows_context'), 'Stop (the person\'s click) stops the agent')
+        a.hook('ptr 900 650')
+        time.sleep(0.3)
+        a.hook('frame output')
+        w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        gone = violetish(d, tx - 10, ty - 10, tx + 140, ty + 60) - loose_near
+        check(gone < 10, f'after Stop the cursor is gone ({gone})')
     finally:
         a.close()
 

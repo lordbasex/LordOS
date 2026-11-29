@@ -79,8 +79,15 @@ The person sees the agent work, as Claude in Chrome shows its own cursor moving 
   "· reported" (`hands.cursor.label`): what the program calls itself, not verified, as the prompt says. The name was
   cleaned in C when the client said Hello (printable UTF-8, no control, bidi or format characters, 40 bytes at most) and
   is cut again in the shell; it is plain text. A ripple when it clicks, a short pulse at the field while it types or
-  presses keys, a quick ring where a machine-mode action lands. It fades out 4 s after the last action and goes at once
-  with Stop, the panic key or the last agent leaving.
+  presses keys, a quick ring where a machine-mode action lands.
+- **It stays for the whole session**, as Claude in Chrome's does (the maintainer's request, 2026-11-29; before, it faded
+  out 4 s after each action and the person lost track of the agent). 4 s after the last action it dims a little
+  (opacity 0.75, a 400 ms fade) and then sits still where the agent last acted, so it is on the display where the agent
+  last acted and nowhere else. While it is the person's turn (`handoff`) it stays at its spot dimmer still (0.4), and
+  comes back opaque when the turn ends or the agent acts. Only the session's end takes it away: Stop, the panic key, the
+  screen locking, Hands turned off or the last agent leaving; it then fades out (400 ms) where it is. A cursor at rest
+  costs nothing: no timer, no frame and no damage until its next event (`handscur_timeout` answers -1), and each fade is a
+  few opacity steps over its own box (`build/engine-test`, `test_hands_cursor_persist`).
 - **Where it is drawn**: lord-server draws it from C (`server/src/hands/handscur.c`) in a layer of its own at zIndex
   99.5, built once by the shell out of React's sight (`sdk/hands.jsx` `HandsCursor`, `runtime` `overlayTree`): above
   every layer a theme draws in (notification, 95) and below the system band (100), so a permission or password prompt
@@ -169,7 +176,8 @@ to that step, hands the turn to the person, and goes on by itself afterwards.
   with `lord.hands.turnPicture()`. The agent sends no image: only which window and which control.
 - **While it is the person's turn, no agent can do anything but wait**: `hands_may` answers every call but `Handoff` itself
   with `org.lordos.Hands1.Error.PersonsTurn` (`HANDS_E_TURN`), for every client: no click, key, scroll, typing,
-  `set_value`, opening or closing, no `read_window`, `find`, `windows_context` or screenshot. The agent's cursor hides.
+  `set_value`, opening or closing, no `read_window`, `find`, `windows_context` or screenshot. The agent's cursor stays
+  at its spot, dimmed, and comes back when the turn ends.
 - **Done** is the person's alone: the card is in the system band (no agent click or read reaches it), and
   `lord.hands.resume` is on `hands_native_guard`'s refused list (refused while the agent owns the input, by origin) and
   refuses again while the agent's input is being delivered (`js_hands.c`). After the person's Done their 3-second yield
@@ -473,7 +481,8 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   human mode (Fitts's law, the curve, typing's pace and budget, a scroll's steps; a click pending until the cursor
   arrives with nothing injected during the glide, the person's input stopping it, a target protected meanwhile refused on
   arrival, a drag's button released when interrupted, typing stopped when the focus moves to a password field, one
-  action at a time, SetMode, the QA default, Stop hiding the cursor), a fuzz of every method's arguments, the bus's uid
+  action at a time, SetMode, the QA default, Stop hiding the cursor, a handoff only dimming it and Done bringing it back
+  where it was), a fuzz of every method's arguments, the bus's uid
   check on a private `dbus-daemon`, the pidfd, the screenshot's marks (black, not `protect`; forty denied rows; failing
   closed), lordos-mcp's pure parts, the catalog-wallpaper admin allowlist (the allowed actions with valid arguments;
   a person's own picture, other actions, a name with a prefix or a suffix, extra spaces, paths, URLs, a NUL refused) and
@@ -511,7 +520,8 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   captured as a window (it used to fail) and as the display with its firewall switches black in both; a window dragged
   off the screen's edge, its screenshot and a zoom at the edge; a wallpaper's sheet in Settings' window screenshot and a
   zoom over it; the agent's cursor on the display while it glides and where it clicks, never in the agent's screenshot,
-  the click landing after the glide, the person's pointer not moving (`where`, a test hook); a screenshot and a zoom
+  the click landing after the glide, the person's pointer not moving (`where`, a test hook), the cursor still drawn
+  where it acted 6 s after its last action and gone after the person's Stop; a screenshot and a zoom
   saved with `save` (full resolution, the firewall switches black in the file too, never over an existing file, never
   a path); the agent clicking a theme switch (Settings → Appearance → Classic → Apply) and its cursor on the display
   again on its next action; passing the turn: the amber card on the display, the person's click on *Done, continue*
