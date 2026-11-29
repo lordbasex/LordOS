@@ -36,6 +36,7 @@
 #      the ring off the item and puts the same pulsing ring on the card's Done, and the turn waits for their Done;
 #  11 also (0.8.9.6.3): open_app on a person-only app is refused; handoff with app: Backups and grant shows "Open Backups
 #      and let … prepare it"; the person's click opens it and lends that window (granted names it), the agent reads it;
+#      in it (ws186 QA) a text field takes set_value and a click, and a {final} button is refused as final-action;
 #  10 also: the violet pill stays during the turn (waiting), above the card;
 #  13. the banner's eye: the person's press hides the agent's idle cursor; the agent's next action shows it again;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
@@ -941,6 +942,23 @@ def lend_app():
             rd = a.text('read_window', window_id=m.group(1), filter='interactive')
             check(not rd.startswith('ERROR') and rd.count('\n') > 3, f'the lent Backups window is read ({rd.count(chr(10))} lines)')
             no_leak(rd, 'the lent Backups window')
+            if os.environ.get('HANDS_E2E_SHOW'): print(rd)
+            # (ws186 QA) inside the lent window its non-final controls are the agent's: a plain text field takes
+            # set_value and a click; a {final} control stays the person's (final-action, never hidden-from-agent)
+            tf = re.search(r'textfield [^\n]*\[(ref_\d+)\](?![^\n]*\{[^}\n]*final)', rd)
+            check(tf is not None, 'a text field in the lent Backups window')
+            if tf:
+                sv = a.text('set_value', ref=tf.group(1), value='e2e-backup')
+                check(not sv.startswith('ERROR'), f'set_value on it works ({sv[:80]})')
+                again = a.text('read_window', window_id=m.group(1), filter='interactive')
+                check('value="e2e-backup"' in again, 'the field holds the value now')
+                c = a.text('computer', action='left_click', ref=tf.group(1))
+                check(not c.startswith('ERROR'), f'a click on it works ({c[:80]})')
+            fm = re.search(r'\[(ref_\d+)\][^\n]*\{[^}\n]*final', rd)
+            check(fm is not None, 'a {final} control in the lent Backups window')
+            if fm:
+                c = a.text('computer', action='left_click', ref=fm.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'a final control refused as final-action ({c[:80]})')
     finally:
         a.close()
 

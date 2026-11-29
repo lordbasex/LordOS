@@ -95,7 +95,7 @@ globalThis.__lordHandsEvent = (json) => {
   try { e = JSON.parse(json); } catch (err) { return; }
   if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window); handsStatus.set(e.status); }
   else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
-  else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z_ -]+$/.test(e.line)) console.log(e.line);
+  else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z0-9_ -]+$/.test(e.line)) console.log(e.line);   // closed words and numbers (a grant's)
 };
 
 // ---- the tree ----
@@ -388,8 +388,10 @@ const OPS = {
     if (!w) return { window: id, gone: true, lendable: false };
     const app = appOfWindow(w);
     if (!allowed(a.allow, app) || w.minimized) return { window: id, gone: false, lendable: false };
-    const frame = wm.frameNode(id);
-    const fi = frameInst(id);
+    // the outer frame (lordWin, where a person-only app's handsDeny is), never the inner node below it: lord-server lends
+    // what is under the roots it marks, so a root under that handsDeny lent nothing (ws186 QA, a lent Backups window)
+    const frame = (wm.shellNode && wm.shellNode(id)) || wm.frameNode(id);
+    const fi = frame ? instanceOf(frame) : null;
     const surfaces = windowSurfaces(id);
     const keys = new Set();
     let seen = 0;

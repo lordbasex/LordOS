@@ -826,6 +826,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Hands: a person-only app lent from the Your turn card (handoff with `app`) can be prepared** (0.8.9.6.3~ws186 QA).
+  After the person pressed "Open Backups and let Claude prepare it", the agent could read the lent Backups window but
+  every action in it (`set_value` on a plain text field, a click, even a `{final}` button) was refused as
+  `hidden-from-agent` instead of acting, or `final-action` for the final button. The lent window's root that
+  `sdk/hands.jsx` `grant` hands to lord-server was the window's inner node (`wm.frameNode`, which the screenshots' entry
+  of the same name had replaced), while a person-only app's `handsDeny: 'person'` is on the outer frame above it, so
+  `hands_node_place` found that mark above the root and refused (a lent Settings page worked: its mark is inside the
+  frame). The grant now marks the outer frame (`wm.shellNode`). The shell's log also drops no more Hands lines with a
+  number in them: `hands: claude grant begun 1` and `… ok grant 1` reach the log as docs/HANDS.md says. Tested by
+  `tests/hands_e2e.py` 11b (set_value and a click in the lent Backups window work, its `{final}` button is refused as
+  final-action).
 - **Window corners: a Linux app that draws its own title bar is rounded like every other window, and a maximized
   window in a style with gaps keeps its corners** (0.8.9.6.3~ws185 QA, seen in Celeste and Meridian). Google Chrome's
   profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window
