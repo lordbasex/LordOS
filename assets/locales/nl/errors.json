@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Er wordt al een andere afbeelding verbeterd. Probeer het opnieuw als die klaar is",
   "media.upscaleUnavailable": "Afbeeldingsverbetering is niet beschikbaar (het hulpprogramma lord-upscale ontbreekt)",
   "media.upscaleFailed": "Kan de afbeelding niet verbeteren",
-  "media.upscaleSaveFailed": "Kan de verbeterde afbeelding niet opslaan"
+  "media.upscaleSaveFailed": "Kan de verbeterde afbeelding niet opslaan",
+  "cloud.kitBad": "Dit is geen herstelkit van LordOS, of hij is gewijzigd. Er is niets geïmporteerd.",
+  "cloud.kitTooBig": "Dit bestand is te groot om een herstelkit te zijn.",
+  "cloud.kitNoAccount": "Voeg eerst het account toe waarin deze versleutelde map staat.",
+  "cloud.kitWrongKey": "Deze sleutel opent de map niet. Er is niets bewaard.",
+  "cloud.kitCantVerify": "De sleutel kon niet worden gecontroleerd: de map kon niet worden gelezen. Probeer het opnieuw als het account verbonden is.",
+  "cloud.kitFolderMissing": "Dit account heeft geen versleutelde map op de plek uit de kit. Kies het account waarin de map staat.",
+  "cloud.kitWrongProvider": "De map van de kit staat in een ander soort account.",
+  "cloud.kitGone": "Het kitbestand is er niet meer, of het is gewijzigd."
 }

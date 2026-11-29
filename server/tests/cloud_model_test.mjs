@@ -888,7 +888,7 @@ eq('known issue: others have none', [M.knownIssue('onedrive'), M.knownIssue(''),
   const keys = ['off.reasonParent', ...Object.values(M.CRYPT_NAMES).map((k) => k.slice(6)), 'crypt.details.names', 'crypt.details.stored', 'crypt.defaultName',
     ...[0, 1, 2, 3, 4].map((i) => `crypt.strength.${i}`), ...Object.keys(M.CRYPT_NAMES).map((k) => `crypt.namesHelp.${k}`)];
   eq('crypt: every text the model and the sheet name is in the catalog', keys.filter((k) => !(k in cat)), []);
-  eq('crypt: every error code lord-server answers is in errors.json', ['cloud.parentDown', 'cloud.cryptNotEmpty', 'cloud.cryptExisting', 'cloud.cryptWeak', 'cloud.cryptCantLook',
+  eq('crypt: every error code lord-server answers is in errors.json', ['cloud.kitBad', 'cloud.kitTooBig', 'cloud.kitNoAccount', 'cloud.kitWrongKey', 'cloud.kitCantVerify', 'cloud.kitFolderMissing', 'cloud.kitWrongProvider', 'cloud.kitGone', 'cloud.personOnly', 'cloud.parentDown', 'cloud.cryptNotEmpty', 'cloud.cryptExisting', 'cloud.cryptWeak', 'cloud.cryptCantLook',
     'cloud.cryptCantMake', 'cloud.kitFirst', 'cloud.kitFailed', 'cloud.kitProtected', 'cloud.kitInCloud', 'cloud.draftGone', 'cloud.linkEncrypted'].filter((k) => !(k in errs)), []);
 }
 

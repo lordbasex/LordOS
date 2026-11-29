@@ -569,5 +569,18 @@
   "crypt.kit.conf": "Albo wklej tę sekcję do rclone.conf (poniższe hasła są w zamaskowanej postaci rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" pokazuje samo hasło.",
   "crypt.kit.keep": "Jeśli ten zestaw i klucz zginą, pliki w tym folderze przepadną na zawsze.",
-  "crypt.kit.fileName": "{name} – zestaw odzyskiwania"
+  "crypt.kit.fileName": "{name} – zestaw odzyskiwania",
+  "crypt.import": "Importuj zaszyfrowany folder…",
+  "crypt.importTitle": "Importuj zaszyfrowany folder",
+  "crypt.importSubtitle": "Otwórz zaszyfrowany folder utworzony na innym komputerze, korzystając z jego zestawu odzyskiwania.",
+  "crypt.importPick": "Wybierz zestaw odzyskiwania…",
+  "crypt.importNoAccount": "Najpierw dodaj konto, na którym jest ten folder, a potem ponownie zaimportuj zestaw.",
+  "crypt.importCheck": "Zanim cokolwiek zostanie zapisane, LordOS sprawdza, czy klucz z zestawu naprawdę otwiera folder.",
+  "crypt.importGo": "Importuj",
+  "crypt.checking": "Sprawdzanie klucza…",
+  "crypt.importDone": "„{name}” jest gotowy. Usunąć plik zestawu z tego komputera?",
+  "crypt.deleteKitHint": "Klucz jest teraz w pęku kluczy tego komputera. Przechowuj inną kopię zestawu w bezpiecznym miejscu, na papierze lub na pendrivie: bez niej plików nie da się otworzyć, jeśli ten komputer zginie.",
+  "crypt.deleteKit": "Usuń plik zestawu",
+  "crypt.keepKit": "Zachowaj",
+  "crypt.kitDeleted": "Plik zestawu został usunięty"
 }

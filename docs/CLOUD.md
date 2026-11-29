@@ -1283,6 +1283,25 @@ The design, approved by the maintainer on 2026-11-28 with every recommended answ
   `make test` when lordos-rclone and fuse3 are there): 50 checks against `rclone serve webdav`, among them that the server
   only ever has encrypted names and contents, that no key is in rclone.conf, any file of `~/.config/lordos/cloud`, rclone's
   command line or environment, and that a plain rclone opens the folder with nothing but the kit (both forms).
-- **Not in phase 1** (design 8): importing a kit file (phase 2; the passphrase and salt from a kit can be typed), the
-  wrong-key check, Files' name-length check before a copy (`cryptNameFits` is in the model), the "made without a salt"
-  line for folders made before, and the Raspberry Pi 5 throughput (to measure).
+- **Phase 2: Import Encrypted Folder…** (approved 2026-11-29). `lord.cloud.kitRead(path)` reads the kit the person chose
+  (`fsops_resolve_readable`, `O_NOFOLLOW`, a regular file of at most `CLOUD_KIT_MAX` bytes) and `cloud_kit_parse`
+  (`cloud_pure.c`) reads it strictly, never running it: the first line "LordOS Cloud — …", LF or CRLF (a lone CR
+  refused), no NUL or control character; the one `  rclone config create lordos-crypt crypt` line, made of single-quoted
+  words, `\'` and bare words of `[A-Za-z0-9_=:./-]`, ending in `--obscure`, with only `remote=provider:<folder>`, the three
+  name options, `password` and `password2`, each once; the one `[lordos-crypt]` section with only `type = crypt`, those
+  options and base64url obscured passwords; the `LordOS-Kit: 1; provider: <kind>` line (written since phase 2); the
+  two forms must agree, every other line is prose and ignored, and any other `[section]` or `  rclone` line refuses the
+  kit (`cloud.kitBad`, `cloud.kitTooBig`). Its answer names the folder, the options, the kind, the name in Files and
+  the accounts of that kind (`cloud.kitNoAccount` without one: nothing kept); the key waits in the draft.
+  `importCrypt(parentId, name)` checks the kind (`cloud.kitWrongProvider`), that the folder there is an encrypted folder
+  (`cloud.kitFolderMissing`), and the key (`crypt_verify`): a crypt remote of its own in rclone's memory, deleted after,
+  must list names when the plain folder has entries (with names encrypted), and the smallest file of up to four
+  listings (at most 64 MB) must decrypt through `operations/hashsumfile` with `download` (a new entry of the closed rc
+  table, reads only); `cloud.kitWrongKey` otherwise, `cloud.kitCantVerify` when it can't be told. The same check runs
+  for a folder opened with a typed passphrase. An obscured key goes to `config/create` with `noObscure`
+  (`sec_obscured`). `deleteKit()` deletes only the file `kitRead` read, if it is still that inode, a regular file and a
+  kit, overwriting it first (`cloud.kitGone`). All three are on `hands_native_guard`'s list and behind
+  `cloud_person_gate`. Tests: `t_kit_parse` in `cloud_test` (round trips, CRLF, 35 bad kits, a 20,000-round fuzz) and
+  `cloud_crypt_integration.sh`'s machine B (70 checks in all).
+- **Still not done** (design 8): Files' name-length check before a copy (`cryptNameFits` is in the model), the "made
+  without a salt" line for folders made before, and the Raspberry Pi 5 throughput (to measure).

@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Au bandika sehemu hii kwenye rclone.conf (manenosiri hapa chini yako katika umbo lililofichwa la rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" huonyesha nenosiri lenyewe.",
   "crypt.kit.keep": "Kifurushi hiki na ufunguo vikipotea, faili katika folda hii zimepotea milele.",
-  "crypt.kit.fileName": "Kifurushi cha urejeshaji cha {name}"
+  "crypt.kit.fileName": "Kifurushi cha urejeshaji cha {name}",
+  "crypt.import": "Ingiza Folda Iliyosimbwa…",
+  "crypt.importTitle": "Ingiza Folda Iliyosimbwa",
+  "crypt.importSubtitle": "Fungua folda iliyosimbwa iliyoundwa kwenye kompyuta nyingine, kwa kifurushi chake cha urejeshaji.",
+  "crypt.importPick": "Chagua Kifurushi cha Urejeshaji…",
+  "crypt.importNoAccount": "Ongeza kwanza akaunti ambamo folda hii iko, kisha ingiza kifurushi tena.",
+  "crypt.importCheck": "Kabla ya kuhifadhi chochote, LordOS hukagua kwamba ufunguo wa kifurushi kweli unafungua folda.",
+  "crypt.importGo": "Ingiza",
+  "crypt.checking": "Inakagua ufunguo…",
+  "crypt.importDone": "\"{name}\" iko tayari. Futa faili ya kifurushi kwenye kompyuta hii?",
+  "crypt.deleteKitHint": "Ufunguo sasa uko katika mnyororo wa funguo wa kompyuta hii. Weka nakala nyingine ya kifurushi mahali salama, kwenye karatasi au kwenye USB: bila nakala hiyo, faili haziwezi kufunguliwa kompyuta hii ikipotea.",
+  "crypt.deleteKit": "Futa Faili ya Kifurushi",
+  "crypt.keepKit": "Iache",
+  "crypt.kitDeleted": "Faili ya kifurushi imefutwa"
 }

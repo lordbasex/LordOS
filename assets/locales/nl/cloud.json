@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Of plak deze sectie in rclone.conf (de wachtwoorden hieronder staan in de verhulde vorm van rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" toont het wachtwoord zelf.",
   "crypt.kit.keep": "Als deze kit en de sleutel verloren gaan, zijn de bestanden in deze map voorgoed weg.",
-  "crypt.kit.fileName": "Herstelkit {name}"
+  "crypt.kit.fileName": "Herstelkit {name}",
+  "crypt.import": "Importeer versleutelde map…",
+  "crypt.importTitle": "Versleutelde map importeren",
+  "crypt.importSubtitle": "Open een versleutelde map die op een andere computer is gemaakt, met de herstelkit ervan.",
+  "crypt.importPick": "Kies de herstelkit…",
+  "crypt.importNoAccount": "Voeg eerst het account toe waarin deze map staat en importeer de kit daarna opnieuw.",
+  "crypt.importCheck": "Voordat er iets wordt bewaard, controleert LordOS of de sleutel uit de kit de map echt opent.",
+  "crypt.importGo": "Importeer",
+  "crypt.checking": "Sleutel controleren…",
+  "crypt.importDone": "„{name}” is klaar. Het kitbestand van deze computer verwijderen?",
+  "crypt.deleteKitHint": "De sleutel staat nu in de sleutelhanger van deze computer. Bewaar nog een kopie van de kit op een veilige plek, op papier of een USB-stick: zonder die kopie kunnen de bestanden niet worden geopend als deze computer verloren raakt.",
+  "crypt.deleteKit": "Verwijder kitbestand",
+  "crypt.keepKit": "Behouden",
+  "crypt.kitDeleted": "Het kitbestand is verwijderd"
 }

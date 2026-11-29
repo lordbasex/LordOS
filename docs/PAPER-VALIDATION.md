@@ -416,6 +416,8 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.1 | The key is in no file of LordOS's, on no command line and in no environment; rclone.conf keeps only the folder and the name options | Test (integration: rclone.conf, every file of `~/.config/lordos/cloud`, `/proc/<rclone>/cmdline` and `environ`) | Holds in the test |
 | 5.1 | `show_mapping`, `no_data_encryption`, `pass_bad_blocks` and `strict_names` are refused for every account; encrypted folders offer no links | Test (`cloud_test` `t_crypt`; integration: `linksSupported` false, `cloud.linkEncrypted`) | Holds in the tests |
 | 5.1 | About 620 MB/s per core to encrypt and 650 MB/s to decrypt on the development PC | Measured (i9-10900, rclone 1.75.2, a 512 MiB file on tmpfs, `taskset` one core, `--ignore-checksum`, 2026-11-28; docs/design/CLOUD-ENCRYPTION.md 6) | Measured on one PC; the Pi 5 to measure |
+| 5.1 | Import Encrypted Folder… parses the kit strictly in C and never runs a line of it | Test (`cloud_test` `t_kit_parse`: round trips, CRLF, 35 hostile or malformed kits, 20,000 fuzzed mutations; integration: `$( )` in a kit runs nothing) | Holds in the tests |
+| 5.1 | The key is checked through rclone (names and one whole file decrypted) before anything is saved; a wrong key saves nothing | Test (`cloud_crypt_integration.sh` machine B: both kit forms imported into a fresh configuration and A's files read; a wrong key in a kit and a typed wrong key leave no account, keyring item or folder) | Holds in the test; not yet with a real provider |
 
 ## In development after 0.8.9.6.2 (for 0.8.9.6.3): image enhancement with Real-ESRGAN; the paper's edition of 2026-11-28
 

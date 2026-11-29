@@ -988,5 +988,13 @@
   "media.upscaleBusy": "Gambar lain sedang ditingkatkan. Coba lagi setelah selesai",
   "media.upscaleUnavailable": "Peningkatan gambar tidak tersedia (pembantu lord-upscale tidak ada)",
   "media.upscaleFailed": "Tidak dapat meningkatkan gambar",
-  "media.upscaleSaveFailed": "Tidak dapat menyimpan gambar yang ditingkatkan"
+  "media.upscaleSaveFailed": "Tidak dapat menyimpan gambar yang ditingkatkan",
+  "cloud.kitBad": "Ini bukan kit pemulihan LordOS, atau sudah diubah. Tidak ada yang diimpor.",
+  "cloud.kitTooBig": "File ini terlalu besar untuk menjadi kit pemulihan.",
+  "cloud.kitNoAccount": "Tambahkan terlebih dahulu akun tempat folder terenkripsi ini berada.",
+  "cloud.kitWrongKey": "Kunci ini tidak membuka folder. Tidak ada yang disimpan.",
+  "cloud.kitCantVerify": "Kunci tidak dapat diperiksa: folder tidak dapat dibaca. Coba lagi saat akun terhubung.",
+  "cloud.kitFolderMissing": "Akun ini tidak memiliki folder terenkripsi di lokasi yang disebut kit. Pilih akun tempat folder berada.",
+  "cloud.kitWrongProvider": "Folder kit berada di jenis akun yang lain.",
+  "cloud.kitGone": "File kit sudah tidak ada, atau sudah diubah."
 }

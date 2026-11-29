@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Ya da bu bölümü rclone.conf dosyasına yapıştırın (aşağıdaki parolalar rclone’un gizlenmiş biçimindedir):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" parolanın kendisini gösterir.",
   "crypt.kit.keep": "Bu set ve anahtar kaybolursa bu klasördeki dosyalar sonsuza dek kaybolur.",
-  "crypt.kit.fileName": "{name} kurtarma seti"
+  "crypt.kit.fileName": "{name} kurtarma seti",
+  "crypt.import": "Şifreli Klasörü İçe Aktar…",
+  "crypt.importTitle": "Şifreli Klasörü İçe Aktar",
+  "crypt.importSubtitle": "Başka bir bilgisayarda oluşturulmuş şifreli bir klasörü kurtarma setiyle açın.",
+  "crypt.importPick": "Kurtarma Setini Seç…",
+  "crypt.importNoAccount": "Önce bu klasörün bulunduğu hesabı ekleyin, ardından seti yeniden içe aktarın.",
+  "crypt.importCheck": "Herhangi bir şey kaydedilmeden önce LordOS, setteki anahtarın klasörü gerçekten açıp açmadığını denetler.",
+  "crypt.importGo": "İçe Aktar",
+  "crypt.checking": "Anahtar denetleniyor…",
+  "crypt.importDone": "“{name}” hazır. Set dosyası bu bilgisayardan silinsin mi?",
+  "crypt.deleteKitHint": "Anahtar artık bu bilgisayarın anahtarlığında. Setin başka bir kopyasını güvenli bir yerde, kâğıtta veya bir USB bellekte saklayın: o olmadan, bu bilgisayar kaybolursa dosyalar açılamaz.",
+  "crypt.deleteKit": "Set Dosyasını Sil",
+  "crypt.keepKit": "Sakla",
+  "crypt.kitDeleted": "Set dosyası silindi"
 }

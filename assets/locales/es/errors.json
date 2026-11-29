@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Ya se está mejorando otra imagen. Probá de nuevo cuando termine",
   "media.upscaleUnavailable": "La mejora de imágenes no está disponible (falta el ayudante lord-upscale)",
   "media.upscaleFailed": "No se pudo mejorar la imagen",
-  "media.upscaleSaveFailed": "No se pudo guardar la imagen mejorada"
+  "media.upscaleSaveFailed": "No se pudo guardar la imagen mejorada",
+  "cloud.kitBad": "Esto no es un kit de recuperación de LordOS, o fue modificado. No se importó nada.",
+  "cloud.kitTooBig": "Este archivo es demasiado grande para ser un kit de recuperación.",
+  "cloud.kitNoAccount": "Primero agregá la cuenta donde está esta carpeta cifrada.",
+  "cloud.kitWrongKey": "Esta clave no abre la carpeta. No se guardó nada.",
+  "cloud.kitCantVerify": "No se pudo comprobar la clave: no se pudo leer la carpeta. Probá de nuevo cuando la cuenta esté conectada.",
+  "cloud.kitFolderMissing": "Esta cuenta no tiene una carpeta cifrada en el lugar del kit. Elegí la cuenta donde está la carpeta.",
+  "cloud.kitWrongProvider": "La carpeta del kit está en otro tipo de cuenta.",
+  "cloud.kitGone": "El archivo del kit ya no está, o fue modificado."
 }

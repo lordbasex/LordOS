@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Şu anda başka bir resim iyileştiriliyor. Bittiğinde yeniden deneyin",
   "media.upscaleUnavailable": "Resim iyileştirme kullanılamıyor (lord-upscale yardımcısı eksik)",
   "media.upscaleFailed": "Resim iyileştirilemedi",
-  "media.upscaleSaveFailed": "İyileştirilen resim kaydedilemedi"
+  "media.upscaleSaveFailed": "İyileştirilen resim kaydedilemedi",
+  "cloud.kitBad": "Bu bir LordOS kurtarma seti değil ya da değiştirilmiş. Hiçbir şey içe aktarılmadı.",
+  "cloud.kitTooBig": "Bu dosya kurtarma seti olamayacak kadar büyük.",
+  "cloud.kitNoAccount": "Önce bu şifreli klasörün bulunduğu hesabı ekleyin.",
+  "cloud.kitWrongKey": "Bu anahtar klasörü açmıyor. Hiçbir şey kaydedilmedi.",
+  "cloud.kitCantVerify": "Anahtar denetlenemedi: klasör okunamadı. Hesap bağlandığında yeniden deneyin.",
+  "cloud.kitFolderMissing": "Bu hesapta setin gösterdiği yerde şifreli klasör yok. Klasörün bulunduğu hesabı seçin.",
+  "cloud.kitWrongProvider": "Setin klasörü başka türde bir hesapta.",
+  "cloud.kitGone": "Set dosyası artık orada değil ya da değiştirilmiş."
 }

@@ -503,5 +503,18 @@
   "crypt.kit.conf": "或者將這一節貼到 rclone.conf 中（下面的密碼是 rclone 的混淆形式）：",
   "crypt.kit.reveal": "\"rclone reveal <password>\" 會顯示密碼本身。",
   "crypt.kit.keep": "如果復原套件和金鑰都遺失，這個資料夾中的檔案將永遠無法找回。",
-  "crypt.kit.fileName": "{name} 復原套件"
+  "crypt.kit.fileName": "{name} 復原套件",
+  "crypt.import": "匯入加密資料夾…",
+  "crypt.importTitle": "匯入加密資料夾",
+  "crypt.importSubtitle": "用復原套件開啟在另一台電腦上建立的加密資料夾。",
+  "crypt.importPick": "選擇復原套件…",
+  "crypt.importNoAccount": "請先加入此資料夾所在的帳號，然後再次匯入復原套件。",
+  "crypt.importCheck": "在儲存任何內容之前，LordOS 會檢查復原套件中的金鑰是否真的能開啟資料夾。",
+  "crypt.importGo": "匯入",
+  "crypt.checking": "正在檢查金鑰…",
+  "crypt.importDone": "「{name}」已準備就緒。要從這台電腦刪除復原套件檔案嗎？",
+  "crypt.deleteKitHint": "金鑰現在已在這台電腦的鑰匙圈中。請將復原套件的另一份副本保存在安全的地方，例如紙上或 USB 隨身碟中：沒有它，一旦這台電腦遺失，就無法開啟這些檔案。",
+  "crypt.deleteKit": "刪除復原套件檔案",
+  "crypt.keepKit": "保留",
+  "crypt.kitDeleted": "已刪除復原套件檔案"
 }

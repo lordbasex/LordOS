@@ -520,7 +520,14 @@ Each with the recommended answer.
    crypt's; refusing them everywhere is simpler and costs nothing).
 10. **Record the three AGENTS.md lines of 5.4?** — *Recommended: yes*, they are the only new ways a Cloud secret moves.
 
-## 10. As built (phase 1), where it differs
+## 10. As built (phases 1 and 2), where it differs
+
+- **Phase 2** (approved by the maintainer on 2026-11-29) is built: Import Encrypted Folder… (4.4 "Import", 3.6) and the
+  wrong-key check, for imports and for a typed passphrase. Where it differs from 4.4: the kit file is picked in Settings'
+  own file dialog and read by lord-server with `lord.fs`'s read rules; the key is checked by decrypting names and one
+  whole file through a crypt remote in rclone's memory (`operations/hashsumfile`, a new read-only entry of the rc table)
+  rather than one header; new kits carry `LordOS-Kit: 1; provider: <kind>` so the account can be matched; and the sheet
+  offers to delete the kit file it read. docs/CLOUD.md section 20 has the rules.
 
 - **The kit's file** is chosen in Settings' own file dialog (`FilePicker` in save mode, Settings is an in-process app) and
   `lord-server` opens the path itself with `lord.fs`'s write rules (`fsops_resolve_target`), `O_NOFOLLOW`, 0600, instead of

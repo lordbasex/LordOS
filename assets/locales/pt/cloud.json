@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Ou cole esta seção no rclone.conf (as senhas abaixo estão na forma ofuscada do rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" mostra a própria senha.",
   "crypt.kit.keep": "Se este kit e a chave se perderem, os arquivos desta pasta se perdem para sempre.",
-  "crypt.kit.fileName": "Kit de recuperação de {name}"
+  "crypt.kit.fileName": "Kit de recuperação de {name}",
+  "crypt.import": "Importar pasta criptografada…",
+  "crypt.importTitle": "Importar pasta criptografada",
+  "crypt.importSubtitle": "Abra uma pasta criptografada criada em outro computador, com o kit de recuperação dela.",
+  "crypt.importPick": "Escolher o kit de recuperação…",
+  "crypt.importNoAccount": "Primeiro adicione a conta em que esta pasta está e depois importe o kit de novo.",
+  "crypt.importCheck": "Antes de salvar qualquer coisa, o LordOS verifica se a chave do kit realmente abre a pasta.",
+  "crypt.importGo": "Importar",
+  "crypt.checking": "Verificando a chave…",
+  "crypt.importDone": "A pasta “{name}” está pronta. Apagar o arquivo do kit deste computador?",
+  "crypt.deleteKitHint": "A chave agora está no chaveiro deste computador. Guarde outra cópia do kit em um lugar seguro, em papel ou num pendrive: sem ela, os arquivos não podem ser abertos se este computador for perdido.",
+  "crypt.deleteKit": "Apagar arquivo do kit",
+  "crypt.keepKit": "Manter o kit",
+  "crypt.kitDeleted": "O arquivo do kit foi apagado"
 }

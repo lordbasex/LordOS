@@ -160,7 +160,18 @@ int main(void) {
             int req = 0;
             char *r = cloud_add_crypt(a1, rest && !strcmp(rest, "confirmed"), &req);
             later(r, req);
-        } else if (!strcmp(cmd, "cryptdrop")) { cloud_crypt_drop(); out(strdup("{\"ok\":true}")); }
+        } else if (!strcmp(cmd, "kitload") && a1) {      /* kitload PATH: what lord.cloud.kitRead does with the file */
+            int fd = open(a1, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+            struct stat st;
+            static char kb[CLOUD_KIT_MAX + 2];
+            ssize_t n = fd >= 0 && !fstat(fd, &st) ? read(fd, kb, sizeof kb) : -1;
+            if (fd >= 0) close(fd);
+            if (n < 0) out(strdup("{\"error\":\"usage\"}"));
+            else if (n > CLOUD_KIT_MAX) out(strdup("{\"error\":\"cloud.kitTooBig\"}"));
+            else { char real[4096]; out(cloud_kit_load(kb, (size_t)n, realpath(a1, real) ? real : a1, st.st_dev, st.st_ino)); }
+        } else if (!strcmp(cmd, "import") && a1 && rest) { int req = 0; char *r = cloud_import_crypt(a1, rest, &req); later(r, req); }
+        else if (!strcmp(cmd, "kitdelete")) out(cloud_kit_delete());
+        else if (!strcmp(cmd, "cryptdrop")) { cloud_crypt_drop(); out(strdup("{\"ok\":true}")); }
         else if (!strcmp(cmd, "removeall") && a1) out(cloud_remove(a1, CLOUD_RM_ENCRYPTED | CLOUD_RM_DISCARD));
         else if (!strcmp(cmd, "secret") && a1) { char *s = NULL; out(k_get(a1, &s) ? strdup("null") : s); }
         else if (!strcmp(cmd, "wait") && a1) {

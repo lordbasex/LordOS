@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Tai liitä tämä osio tiedostoon rclone.conf (alla olevat salasanat ovat rclonen hämärrettyä muotoa):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" näyttää itse salasanan.",
   "crypt.kit.keep": "Jos tämä paketti ja avain katoavat, tämän kansion tiedostot menetetään lopullisesti.",
-  "crypt.kit.fileName": "{name} palautuspaketti"
+  "crypt.kit.fileName": "{name} palautuspaketti",
+  "crypt.import": "Tuo salattu kansio…",
+  "crypt.importTitle": "Tuo salattu kansio",
+  "crypt.importSubtitle": "Avaa toisella tietokoneella tehty salattu kansio sen palautuspaketin avulla.",
+  "crypt.importPick": "Valitse palautuspaketti…",
+  "crypt.importNoAccount": "Lisää ensin tili, jossa tämä kansio on, ja tuo sitten paketti uudelleen.",
+  "crypt.importCheck": "Ennen kuin mitään tallennetaan, LordOS tarkistaa, että paketin avain todella avaa kansion.",
+  "crypt.importGo": "Tuo",
+  "crypt.checking": "Tarkistetaan avainta…",
+  "crypt.importDone": "”{name}” on valmis. Poistetaanko pakettitiedosto tältä tietokoneelta?",
+  "crypt.deleteKitHint": "Avain on nyt tämän tietokoneen avainnipussa. Säilytä paketista toinen kopio turvallisessa paikassa, paperilla tai USB-tikulla: ilman sitä tiedostoja ei voi avata, jos tämä tietokone katoaa.",
+  "crypt.deleteKit": "Poista pakettitiedosto",
+  "crypt.keepKit": "Säilytä",
+  "crypt.kitDeleted": "Pakettitiedosto poistettiin"
 }

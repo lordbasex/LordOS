@@ -46,6 +46,8 @@ typedef enum {
     RCM_COPYFILE,       /* operations/copyfile, inside one account only: the cloud's version kept before ours replaces it */
     RCM_FSCACHE_CLEAR,  /* fscache/clear: FTP and SMB keep a dead connection after the server restarts (B18) */
     RCM_VFS_POLL,       /* vfs/poll-interval: a paused mount stops asking the provider for its changes (#194) */
+    RCM_HASHSUMFILE,    /* operations/hashsumfile with download, of one file of an encrypted folder being opened: its key
+                         * decrypts it, or the folder isn't added (#265 phase 2); reads only */
     RCM_COUNT
 } RcMethod;
 
@@ -334,12 +336,32 @@ int  cloud_crypt_remote(const char *remote, char *id, size_t idn, char *folder, 
 typedef struct {
     const char *name, *parent, *folder, *provider, *names, *encoding, *made_on, *date;
     const char *pass, *salt, *opass, *osalt;
+    const char *kind;           /* the parent account's kind (ours), for the import's "LordOS-Kit: 1; provider: <kind>" line */
 } CloudKit;
 char *cloud_kit_text(const CloudKit *k, const char *labels_json);
 /* lord.cloud's encrypted-folder calls (cryptDraft, exportKit, addCrypt, remove with its encrypted folders) are the
  * person's own: while Hands is injecting an agent's input lord-server refuses them itself, besides the React tree's
  * handsDeny and hands_native_guard (security review of #265). The error code, or NULL to go on. */
 const char *cloud_person_gate(int hands_injecting);
+
+/* Phase 2: a recovery kit read back (Import Encrypted Folder…). The exact format cloud_kit_text writes, read strictly
+ * and never run: at most CLOUD_KIT_MAX bytes of UTF-8 text without NUL or control characters, lines ending in LF or
+ * CRLF (a lone CR is refused), the first line "LordOS Cloud — …". Only three kinds of line mean something: the one
+ * "  rclone config create lordos-crypt crypt <words> --obscure" command (single-quoted words or bare words of
+ * [A-Za-z0-9_=:./-] only; anything a shell would read as more than a word is refused, never interpreted), the one
+ * "[lordos-crypt]" section up to a blank line (only type, remote, filename_encryption, directory_name_encryption,
+ * filename_encoding, password and password2, each once) and "LordOS-Kit: 1; provider: <kind>". Every other line is
+ * prose in some language and ignored, except that any other "[section]" or "  rclone" line refuses the kit. remote is
+ * "provider:<folder>" with a folder cloud_rel_ok, not ending in white space; the options are crypt's closed values and
+ * agree with each other and between the two forms. 0 and *o filled, or -1 and *err a cloud.* code. */
+typedef struct {
+    char name[CLOUD_NAME_MAX + 1];             /* the folder's name in Files, from the first line, or "" */
+    char folder[CLOUD_REL_MAX + 1], names[12], enc[12], kind[24];
+    char pass[CLOUD_CRYPT_PASS_MAX + 1], salt[CLOUD_CRYPT_PASS_MAX + 1];   /* plain, from the command (pass "" if none) */
+    char opass[1025], osalt[1025];             /* obscured, from the section ("" if none) */
+} CloudKitParsed;
+int  cloud_kit_parse(const char *text, size_t n, CloudKitParsed *o, const char **err);
+void cloud_kit_wipe(CloudKitParsed *o);
 
 /* On battery (#297), read from a power_supply folder (/sys/class/power_supply, or a test tree): a battery of the
  * computer discharges and nothing powers it. A wireless mouse's or keyboard's battery (scope Device) is not the

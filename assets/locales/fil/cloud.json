@@ -525,5 +525,18 @@
   "crypt.kit.conf": "O i-paste ang seksyong ito sa rclone.conf (nasa obscured na anyo ng rclone ang mga password sa ibaba):",
   "crypt.kit.reveal": "Ipinapakita ng \"rclone reveal <password>\" ang mismong password.",
   "crypt.kit.keep": "Kapag nawala ang kit na ito at ang key, mawawala na nang tuluyan ang mga file sa folder na ito.",
-  "crypt.kit.fileName": "Recovery kit ng {name}"
+  "crypt.kit.fileName": "Recovery kit ng {name}",
+  "crypt.import": "I-import ang Naka-encrypt na Folder…",
+  "crypt.importTitle": "I-import ang Naka-encrypt na Folder",
+  "crypt.importSubtitle": "Magbukas ng naka-encrypt na folder na ginawa sa ibang computer, gamit ang recovery kit nito.",
+  "crypt.importPick": "Piliin ang Recovery Kit…",
+  "crypt.importNoAccount": "Idagdag muna ang account kung nasaan ang folder na ito, saka i-import ulit ang kit.",
+  "crypt.importCheck": "Bago mag-save ng kahit ano, sinusuri ng LordOS kung talagang nabubuksan ng key ng kit ang folder.",
+  "crypt.importGo": "I-import",
+  "crypt.checking": "Sinusuri ang key…",
+  "crypt.importDone": "Handa na ang “{name}”. Burahin ang kit file sa computer na ito?",
+  "crypt.deleteKitHint": "Nasa keyring na ng computer na ito ang key. Magtabi ng isa pang kopya ng kit sa ligtas na lugar, sa papel o sa USB stick: kung wala ito, hindi mabubuksan ang mga file kapag nawala ang computer na ito.",
+  "crypt.deleteKit": "Burahin ang Kit File",
+  "crypt.keepKit": "Itabi Ito",
+  "crypt.kitDeleted": "Nabura ang kit file"
 }

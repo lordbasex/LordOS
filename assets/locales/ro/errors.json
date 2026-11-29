@@ -990,5 +990,13 @@
   "media.upscaleBusy": "Se îmbunătățește deja altă imagine. Încercați din nou după ce se termină",
   "media.upscaleUnavailable": "Îmbunătățirea imaginilor nu este disponibilă (lipsește asistentul lord-upscale)",
   "media.upscaleFailed": "Imaginea nu a putut fi îmbunătățită",
-  "media.upscaleSaveFailed": "Imaginea îmbunătățită nu a putut fi salvată"
+  "media.upscaleSaveFailed": "Imaginea îmbunătățită nu a putut fi salvată",
+  "cloud.kitBad": "Acesta nu este un kit de recuperare LordOS sau a fost modificat. Nu s-a importat nimic.",
+  "cloud.kitTooBig": "Acest fișier este prea mare pentru a fi un kit de recuperare.",
+  "cloud.kitNoAccount": "Adăugați mai întâi contul în care se află acest dosar criptat.",
+  "cloud.kitWrongKey": "Această cheie nu deschide dosarul. Nu s-a salvat nimic.",
+  "cloud.kitCantVerify": "Cheia nu a putut fi verificată: dosarul nu a putut fi citit. Încercați din nou când contul este conectat.",
+  "cloud.kitFolderMissing": "Acest cont nu are un dosar criptat în locul indicat de kit. Alegeți contul în care se află dosarul.",
+  "cloud.kitWrongProvider": "Dosarul kitului se află într-un alt tip de cont.",
+  "cloud.kitGone": "Fișierul kitului nu mai este acolo sau a fost modificat."
 }

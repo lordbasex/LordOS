@@ -258,8 +258,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Translated into all 35 interface languages. Tests: `cloud_test` (`t_crypt`), `cloud_model_test.mjs` and the new
     `tests/cloud_crypt_integration.sh` (50 checks against rclone's own WebDAV server, in `make test` when lordos-rclone
     and fuse3 are present: nothing plain on the server, no key in any file, command line or environment, and the folder
-    read back by a plain rclone with only the kit). Not yet: importing a kit file, a wrong-key check, Files' check of
-    name lengths before a copy.
+    read back by a plain rclone with only the kit). Not yet: Files' check of name lengths before a copy.
+  - **Import Encrypted Folder…** (phase 2, approved by the maintainer on 2026-11-29): on another computer, Settings →
+    Cloud (beside Add Account, and on an account's page) opens an encrypted folder from its recovery kit. The person
+    picks the kit's `.txt`; lord-server reads it with `lord.fs`'s read rules (a regular file, no link, at most 16 KB)
+    and parses it in C, never running a line of it (`cloud_kit_parse`): the exact kit format, LF or CRLF, the one
+    `rclone config create` line made only of single-quoted or plain words (any `$`, backtick, `;`, `|`, `&`, double
+    quote or unclosed quote refuses the whole kit), the one `[lordos-crypt]` section with only crypt's seven keys, and a
+    new `LordOS-Kit: 1; provider: <kind>` line that new kits carry. It lists the accounts of that kind, or says to add
+    the account first. Before anything is saved, **the key is checked through rclone**: a crypt remote in rclone's
+    memory only, over the folder, must decrypt its names, and one file (the smallest found, at most 64 MB) must decrypt
+    through `operations/hashsumfile` (every block authenticates only with the right key); a wrong key answers "This
+    key doesn't open the folder" and nothing is kept. The same check now runs when an existing folder is opened with a
+    typed passphrase. Then the key goes to the keyring as in phase 1 (an obscured key from the section is given to
+    rclone as such, never obscured twice), and the sheet offers **Delete Kit File** (only the file it read, still the
+    same inode, overwritten first) with a reminder to keep another copy safe. Hands: `cloud.kitRead`,
+    `cloud.importCrypt` and `cloud.deleteKit` are refused in lord-server (`hands_native_guard` and the injecting gate),
+    and the sheet is in Settings → Cloud's handsDeny box. Tests: `cloud_test` (round trips of both forms and CRLF, 35
+    hostile or malformed kits, 20,000 fuzzed mutations), and `cloud_crypt_integration.sh` now 70 checks: machine A
+    exports, a fresh machine B with only the kit files imports both forms and reads A's files, a wrong key in a kit
+    and a wrong typed key save nothing, `$( )` in a kit runs nothing, a 20 KB file and a kit of another provider are
+    refused. All 35 languages.
 
 ### Changed
 - **Celeste is a community theme now, with its real author, and no longer ships in LordOS** (the maintainer's decision

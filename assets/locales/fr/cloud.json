@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Ou collez cette section dans rclone.conf (les mots de passe ci-dessous sont sous la forme masquée de rclone) :",
   "crypt.kit.reveal": "\"rclone reveal <password>\" affiche le mot de passe lui-même.",
   "crypt.kit.keep": "Si ce kit et la clé sont perdus, les fichiers de ce dossier sont perdus pour de bon.",
-  "crypt.kit.fileName": "Kit de récupération de {name}"
+  "crypt.kit.fileName": "Kit de récupération de {name}",
+  "crypt.import": "Importer un dossier chiffré…",
+  "crypt.importTitle": "Importer un dossier chiffré",
+  "crypt.importSubtitle": "Ouvrez un dossier chiffré créé sur un autre ordinateur, avec son kit de récupération.",
+  "crypt.importPick": "Choisir le kit de récupération…",
+  "crypt.importNoAccount": "Ajoutez d’abord le compte où se trouve ce dossier, puis importez de nouveau le kit.",
+  "crypt.importCheck": "Avant tout enregistrement, LordOS vérifie que la clé du kit ouvre bien le dossier.",
+  "crypt.importGo": "Importer",
+  "crypt.checking": "Vérification de la clé…",
+  "crypt.importDone": "« {name} » est prêt. Supprimer le fichier du kit de cet ordinateur ?",
+  "crypt.deleteKitHint": "La clé est désormais dans le trousseau de cet ordinateur. Gardez une autre copie du kit en lieu sûr, sur papier ou sur une clé USB : sans elle, les fichiers ne pourront pas être ouverts si cet ordinateur est perdu.",
+  "crypt.deleteKit": "Supprimer le fichier du kit",
+  "crypt.keepKit": "Le garder",
+  "crypt.kitDeleted": "Le fichier du kit a été supprimé"
 }

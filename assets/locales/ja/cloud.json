@@ -503,5 +503,18 @@
   "crypt.kit.conf": "または、このセクションを rclone.conf に貼り付けます（下のパスワードは rclone の難読化された形式です）：",
   "crypt.kit.reveal": "\"rclone reveal <password>\" でパスワードそのものを表示できます。",
   "crypt.kit.keep": "このキットとキーを両方失うと、このフォルダのファイルは永久に失われます。",
-  "crypt.kit.fileName": "{name} 復元キット"
+  "crypt.kit.fileName": "{name} 復元キット",
+  "crypt.import": "暗号化フォルダをインポート…",
+  "crypt.importTitle": "暗号化フォルダのインポート",
+  "crypt.importSubtitle": "別のコンピュータで作成した暗号化フォルダを、その復元キットを使って開きます。",
+  "crypt.importPick": "復元キットを選択…",
+  "crypt.importNoAccount": "先にこのフォルダがあるアカウントを追加してから、もう一度キットをインポートしてください。",
+  "crypt.importCheck": "何かを保存する前に、LordOS はキットのキーで本当にフォルダが開けるかを確認します。",
+  "crypt.importGo": "インポート",
+  "crypt.checking": "キーを確認しています…",
+  "crypt.importDone": "「{name}」の準備ができました。このコンピュータからキットのファイルを削除しますか？",
+  "crypt.deleteKitHint": "キーはこのコンピュータのキーリングに入りました。キットの控えをもう一つ、紙か USB メモリに入れて安全な場所に保管してください。控えがないと、このコンピュータをなくしたときにファイルを開けなくなります。",
+  "crypt.deleteKit": "キットのファイルを削除",
+  "crypt.keepKit": "残す",
+  "crypt.kitDeleted": "キットのファイルを削除しました"
 }

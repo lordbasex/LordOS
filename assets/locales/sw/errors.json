@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Picha nyingine inaboreshwa sasa. Jaribu tena itakapomalizika",
   "media.upscaleUnavailable": "Uboreshaji wa picha haupatikani (msaidizi lord-upscale haupo)",
   "media.upscaleFailed": "Imeshindwa kuboresha picha",
-  "media.upscaleSaveFailed": "Imeshindwa kuhifadhi picha iliyoboreshwa"
+  "media.upscaleSaveFailed": "Imeshindwa kuhifadhi picha iliyoboreshwa",
+  "cloud.kitBad": "Hiki si kifurushi cha urejeshaji cha LordOS, au kimebadilishwa. Hakuna kilichoingizwa.",
+  "cloud.kitTooBig": "Faili hii ni kubwa mno kuwa kifurushi cha urejeshaji.",
+  "cloud.kitNoAccount": "Ongeza kwanza akaunti ambamo folda hii iliyosimbwa iko.",
+  "cloud.kitWrongKey": "Ufunguo huu haufungui folda. Hakuna kilichohifadhiwa.",
+  "cloud.kitCantVerify": "Ufunguo haukuweza kukaguliwa: folda haikuweza kusomwa. Jaribu tena akaunti ikiwa imeunganishwa.",
+  "cloud.kitFolderMissing": "Akaunti hii haina folda iliyosimbwa mahali palipoonyeshwa na kifurushi. Chagua akaunti ambamo folda iko.",
+  "cloud.kitWrongProvider": "Folda ya kifurushi iko katika aina nyingine ya akaunti.",
+  "cloud.kitGone": "Faili ya kifurushi haipo tena, au imebadilishwa."
 }

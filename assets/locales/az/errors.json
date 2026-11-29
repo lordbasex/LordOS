@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Başqa bir şəkil artıq yaxşılaşdırılır. Bitəndə yenidən cəhd edin",
   "media.upscaleUnavailable": "Şəkil yaxşılaşdırma əlçatan deyil (lord-upscale köməkçisi yoxdur)",
   "media.upscaleFailed": "Şəkli yaxşılaşdırmaq mümkün olmadı",
-  "media.upscaleSaveFailed": "Yaxşılaşdırılmış şəkli saxlamaq mümkün olmadı"
+  "media.upscaleSaveFailed": "Yaxşılaşdırılmış şəkli saxlamaq mümkün olmadı",
+  "cloud.kitBad": "Bu, LordOS bərpa dəsti deyil və ya dəyişdirilib. Heç nə idxal edilmədi.",
+  "cloud.kitTooBig": "Bu fayl bərpa dəsti olmaq üçün çox böyükdür.",
+  "cloud.kitNoAccount": "Əvvəlcə bu şifrələnmiş qovluğun olduğu hesabı əlavə edin.",
+  "cloud.kitWrongKey": "Bu açar qovluğu açmır. Heç nə saxlanılmadı.",
+  "cloud.kitCantVerify": "Açar yoxlanıla bilmədi: qovluq oxuna bilmədi. Hesab qoşulanda yenidən cəhd edin.",
+  "cloud.kitFolderMissing": "Bu hesabda dəstin göstərdiyi yerdə şifrələnmiş qovluq yoxdur. Qovluğun olduğu hesabı seçin.",
+  "cloud.kitWrongProvider": "Dəstin qovluğu başqa növ hesabdadır.",
+  "cloud.kitGone": "Dəst faylı artıq orada deyil və ya dəyişdirilib."
 }

@@ -80,6 +80,14 @@ char *cloud_export_kit(const char *target, int fd, const char *labels_json, int 
 char *cloud_add_crypt(const char *name, int confirmed, int *req);
 void  cloud_crypt_drop(void);
 void  cloud_crypt_unbusy(void);
+/* Phase 2 (Import Encrypted Folder…): a recovery kit's text (read by lord.cloud from the file the person chose; real, dev
+ * and ino name that file for cloud_kit_delete) → { ok, accounts, folder, names, encoding, kind, name } | { error }, its key
+ * kept in the draft; the folder opened in account parent after its key was checked → { req } → { id } | { error };
+ * the kit file deleted (only that one) → { ok } | { error } */
+#include <sys/types.h>
+char *cloud_kit_load(const char *text, size_t n, const char *real, dev_t dev, ino_t ino);
+char *cloud_import_crypt(const char *parent, const char *name, int *req);
+char *cloud_kit_delete(void);
 const char *cloud_log_name(void);                               /* ~/.cache/lordos/<this>, shown by Logs */
 
 #endif

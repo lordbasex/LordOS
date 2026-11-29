@@ -503,5 +503,18 @@
   "crypt.kit.conf": "Hoặc dán phần này vào rclone.conf (các mật khẩu bên dưới ở dạng đã làm rối của rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" hiển thị chính mật khẩu đó.",
   "crypt.kit.keep": "Nếu mất cả bộ này và khóa, các tệp trong thư mục này sẽ mất vĩnh viễn.",
-  "crypt.kit.fileName": "Bộ khôi phục {name}"
+  "crypt.kit.fileName": "Bộ khôi phục {name}",
+  "crypt.import": "Nhập thư mục mã hóa…",
+  "crypt.importTitle": "Nhập thư mục mã hóa",
+  "crypt.importSubtitle": "Mở một thư mục mã hóa được tạo trên máy tính khác, bằng bộ khôi phục của nó.",
+  "crypt.importPick": "Chọn bộ khôi phục…",
+  "crypt.importNoAccount": "Hãy thêm tài khoản chứa thư mục này trước, rồi nhập lại bộ khôi phục.",
+  "crypt.importCheck": "Trước khi lưu bất cứ thứ gì, LordOS kiểm tra xem khóa trong bộ khôi phục có thật sự mở được thư mục không.",
+  "crypt.importGo": "Nhập",
+  "crypt.checking": "Đang kiểm tra khóa…",
+  "crypt.importDone": "“{name}” đã sẵn sàng. Xóa tệp bộ khôi phục khỏi máy tính này?",
+  "crypt.deleteKitHint": "Khóa giờ đã nằm trong chuỗi khóa của máy tính này. Hãy giữ một bản sao khác của bộ khôi phục ở nơi an toàn, trên giấy hoặc trên USB: không có nó, các tệp không thể mở được nếu máy tính này bị mất.",
+  "crypt.deleteKit": "Xóa tệp bộ khôi phục",
+  "crypt.keepKit": "Giữ lại",
+  "crypt.kitDeleted": "Đã xóa tệp bộ khôi phục"
 }

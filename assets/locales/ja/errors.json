@@ -988,5 +988,13 @@
   "media.upscaleBusy": "別の画像を高画質化しています。終わってからもう一度お試しください",
   "media.upscaleUnavailable": "画像の高画質化は利用できません（lord-upscale ヘルパーがありません）",
   "media.upscaleFailed": "画像を高画質化できませんでした",
-  "media.upscaleSaveFailed": "高画質化した画像を保存できませんでした"
+  "media.upscaleSaveFailed": "高画質化した画像を保存できませんでした",
+  "cloud.kitBad": "これは LordOS の復元キットではないか、変更されています。何もインポートされていません。",
+  "cloud.kitTooBig": "このファイルは復元キットにしては大きすぎます。",
+  "cloud.kitNoAccount": "先にこの暗号化フォルダがあるアカウントを追加してください。",
+  "cloud.kitWrongKey": "このキーではフォルダを開けません。何も保存されていません。",
+  "cloud.kitCantVerify": "キーを確認できませんでした。フォルダを読み取れませんでした。アカウントが接続されたらもう一度試してください。",
+  "cloud.kitFolderMissing": "このアカウントには、キットが示す場所に暗号化フォルダがありません。フォルダがあるアカウントを選んでください。",
+  "cloud.kitWrongProvider": "キットのフォルダは別の種類のアカウントにあります。",
+  "cloud.kitGone": "キットのファイルがもう存在しないか、変更されています。"
 }

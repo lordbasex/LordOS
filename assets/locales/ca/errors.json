@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Ja s’està millorant una altra imatge. Torneu-ho a provar quan acabi",
   "media.upscaleUnavailable": "La millora d’imatges no està disponible (falta l’ajudant lord-upscale)",
   "media.upscaleFailed": "No s’ha pogut millorar la imatge",
-  "media.upscaleSaveFailed": "No s’ha pogut desar la imatge millorada"
+  "media.upscaleSaveFailed": "No s’ha pogut desar la imatge millorada",
+  "cloud.kitBad": "Això no és un kit de recuperació de LordOS, o s’ha modificat. No s’ha importat res.",
+  "cloud.kitTooBig": "Aquest fitxer és massa gran per ser un kit de recuperació.",
+  "cloud.kitNoAccount": "Primer afegeix el compte on és aquesta carpeta xifrada.",
+  "cloud.kitWrongKey": "Aquesta clau no obre la carpeta. No s’ha desat res.",
+  "cloud.kitCantVerify": "No s’ha pogut comprovar la clau: no s’ha pogut llegir la carpeta. Torna-ho a provar quan el compte estigui connectat.",
+  "cloud.kitFolderMissing": "Aquest compte no té cap carpeta xifrada al lloc del kit. Tria el compte on és la carpeta.",
+  "cloud.kitWrongProvider": "La carpeta del kit és en un altre tipus de compte.",
+  "cloud.kitGone": "El fitxer del kit ja no hi és, o s’ha modificat."
 }

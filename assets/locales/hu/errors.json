@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Éppen egy másik kép javítása folyik. Próbálja újra, ha végzett",
   "media.upscaleUnavailable": "A képjavítás nem érhető el (hiányzik a lord-upscale segédprogram)",
   "media.upscaleFailed": "Nem sikerült javítani a képet",
-  "media.upscaleSaveFailed": "Nem sikerült menteni a javított képet"
+  "media.upscaleSaveFailed": "Nem sikerült menteni a javított képet",
+  "cloud.kitBad": "Ez nem LordOS helyreállítási csomag, vagy módosították. Semmi sem lett importálva.",
+  "cloud.kitTooBig": "Ez a fájl túl nagy ahhoz, hogy helyreállítási csomag legyen.",
+  "cloud.kitNoAccount": "Előbb adja hozzá a fiókot, amelyben ez a titkosított mappa van.",
+  "cloud.kitWrongKey": "Ez a kulcs nem nyitja meg a mappát. Semmi sem lett mentve.",
+  "cloud.kitCantVerify": "A kulcsot nem sikerült ellenőrizni: a mappát nem sikerült beolvasni. Próbálja újra, amikor a fiók csatlakozik.",
+  "cloud.kitFolderMissing": "Ebben a fiókban nincs titkosított mappa a csomagban megadott helyen. Válassza ki a fiókot, amelyben a mappa van.",
+  "cloud.kitWrongProvider": "A csomag mappája egy másik fajta fiókban van.",
+  "cloud.kitGone": "A csomagfájl már nincs ott, vagy módosították."
 }
