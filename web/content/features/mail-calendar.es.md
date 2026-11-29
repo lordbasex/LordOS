@@ -49,7 +49,7 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 
 **¿Se congela el escritorio mientras se sincroniza el correo?** No. Los pedidos son asíncronos; dentro del ayudante, el trabajo de red corre en un hilo por cuenta. Medido en una VM de prueba: una carpeta de 10.000 mensajes se sincroniza en unos 2 s y se abre desde la caché local en unos 20 ms.
 
-**¿Se puede ingresar con OAuth?** Está preparado pero desactivado. Los proveedores grandes solo dan tokens de ingreso a aplicaciones registradas con ellos, así que hace falta un ID de cliente registrado. Hasta entonces, esas cuentas usan contraseñas de aplicación. Un proveedor grande permite sus calendarios y contactos solo con OAuth: Agregar cuenta lo muestra como "todavía no disponible" en lugar de pedir una contraseña.
+**¿Se puede ingresar con OAuth?** Está preparado pero desactivado. Los proveedores grandes solo dan tokens de ingreso a aplicaciones registradas con ellos, así que hace falta un ID de cliente registrado. Hasta entonces, esas cuentas usan contraseñas de aplicación. En desarrollo para la 0.8.9.6.3 (la última versión publicada es la 0.8.9.6.2 Beta), Agregar cuenta muestra los pasos para crearla en Gmail, Yahoo y los otros proveedores incluidos apenas escribís la dirección, con un botón **Abrir página** a cada página, y saca los espacios de una contraseña de aplicación de Gmail pegada. Un proveedor grande permite sus calendarios y contactos solo con OAuth: Agregar cuenta lo muestra como "todavía no disponible" en lugar de pedir una contraseña.
 
 [[shot:3]]
 

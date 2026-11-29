@@ -442,6 +442,19 @@
           }
         },
         {
+          "id": "mail-app-password",
+          "q": {
+            "en": "Why does Mail ask for an app password for Gmail?",
+            "es": "¿Por qué Mail pide una contraseña de aplicación para Gmail?",
+            "pt": "Por que o Mail pede uma senha de app para o Gmail?"
+          },
+          "a": {
+            "en": "Gmail, Yahoo and other big providers don't let mail apps sign in to IMAP with your usual password: they ask for an app password, a separate one you create on your account page and can revoke at any time. In development for 0.8.9.6.3 (the latest release is 0.8.9.6.2 Beta), Mail's Add Account shows the steps for your provider as soon as you type the address, with an **Open Page** button that opens the right page in your browser. For Gmail: turn on 2-Step Verification, open App passwords, name it \"LordOS Mail\", press Create and paste the 16 letters (the spaces don't matter, Mail removes them). Work or school accounts (Google Workspace) and accounts with Advanced Protection may have app passwords turned off by an administrator. The password is kept in the system keyring (Passwords), never in a file.",
+            "es": "Gmail, Yahoo y otros proveedores grandes no dejan que las apps de correo entren por IMAP con tu contraseña de siempre: piden una contraseña de aplicación, una aparte que creás en la página de tu cuenta y que podés revocar cuando quieras. En desarrollo para la 0.8.9.6.3 (la última versión publicada es la 0.8.9.6.2 Beta), Agregar cuenta de Mail muestra los pasos de tu proveedor apenas escribís la dirección, con un botón **Abrir página** que abre la página justa en tu navegador. Para Gmail: activá la verificación en dos pasos, abrí Contraseñas de aplicaciones, ponele el nombre \"LordOS Mail\", tocá Crear y pegá las 16 letras (los espacios no importan, Mail los saca). Las cuentas de trabajo o de estudio (Google Workspace) y las que tienen la Protección avanzada pueden tener las contraseñas de aplicación desactivadas por un administrador. La contraseña se guarda en el llavero del sistema (Contraseñas), nunca en un archivo.",
+            "pt": "Gmail, Yahoo e outros grandes provedores não deixam apps de e-mail entrarem por IMAP com sua senha habitual: pedem uma senha de app, uma senha separada que você cria na página da sua conta e pode revogar quando quiser. Em desenvolvimento para a 0.8.9.6.3 (a última versão publicada é a 0.8.9.6.2 Beta), Adicionar conta do Mail mostra os passos do seu provedor assim que você digita o endereço, com um botão **Abrir página** que abre a página certa no seu navegador. Para o Gmail: ative a verificação em duas etapas, abra Senhas de app, dê o nome \"LordOS Mail\", clique em Criar e cole as 16 letras (os espaços não importam, o Mail os remove). Contas de trabalho ou escola (Google Workspace) e contas com a Proteção Avançada podem ter as senhas de app desativadas por um administrador. A senha fica no chaveiro do sistema (Senhas), nunca num arquivo."
+          }
+        },
+        {
           "id": "databases",
           "q": {
             "en": "Is there a database client?",
