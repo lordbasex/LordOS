@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Une autre image est en cours d’amélioration. Réessayez quand elle sera terminée",
   "media.upscaleUnavailable": "L’amélioration d’images n’est pas disponible (l’assistant lord-upscale est absent)",
   "media.upscaleFailed": "Impossible d’améliorer l’image",
-  "media.upscaleSaveFailed": "Impossible d’enregistrer l’image améliorée"
+  "media.upscaleSaveFailed": "Impossible d’enregistrer l’image améliorée",
+  "cloud.kitBad": "Ce n’est pas un kit de récupération LordOS, ou il a été modifié. Rien n’a été importé.",
+  "cloud.kitTooBig": "Ce fichier est trop volumineux pour être un kit de récupération.",
+  "cloud.kitNoAccount": "Ajoutez d’abord le compte où se trouve ce dossier chiffré.",
+  "cloud.kitWrongKey": "Cette clé n’ouvre pas le dossier. Rien n’a été enregistré.",
+  "cloud.kitCantVerify": "Impossible de vérifier la clé : le dossier n’a pas pu être lu. Réessayez quand le compte sera connecté.",
+  "cloud.kitFolderMissing": "Ce compte n’a pas de dossier chiffré à l’emplacement indiqué par le kit. Choisissez le compte où se trouve le dossier.",
+  "cloud.kitWrongProvider": "Le dossier du kit se trouve dans un autre type de compte.",
+  "cloud.kitGone": "Le fichier du kit n’est plus là, ou il a été modifié."
 }

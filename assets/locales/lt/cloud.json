@@ -547,5 +547,18 @@
   "crypt.kit.conf": "Arba įklijuokite šį skyrių į rclone.conf (toliau esantys slaptažodžiai yra rclone užmaskuotos formos):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" parodo patį slaptažodį.",
   "crypt.kit.keep": "Jei šis rinkinys ir raktas bus prarasti, šio aplanko failai dings visam laikui.",
-  "crypt.kit.fileName": "{name} atkūrimo rinkinys"
+  "crypt.kit.fileName": "{name} atkūrimo rinkinys",
+  "crypt.import": "Importuoti šifruotą aplanką…",
+  "crypt.importTitle": "Importuoti šifruotą aplanką",
+  "crypt.importSubtitle": "Atidarykite kitame kompiuteryje sukurtą šifruotą aplanką su jo atkūrimo rinkiniu.",
+  "crypt.importPick": "Pasirinkti atkūrimo rinkinį…",
+  "crypt.importNoAccount": "Pirmiausia pridėkite paskyrą, kurioje yra šis aplankas, tada vėl importuokite rinkinį.",
+  "crypt.importCheck": "Prieš įrašant ką nors, LordOS patikrina, ar rinkinio raktas tikrai atidaro aplanką.",
+  "crypt.importGo": "Importuoti",
+  "crypt.checking": "Tikrinamas raktas…",
+  "crypt.importDone": "„{name}“ paruoštas. Ištrinti rinkinio failą iš šio kompiuterio?",
+  "crypt.deleteKitHint": "Raktas dabar yra šio kompiuterio raktinėje. Laikykite kitą rinkinio kopiją saugioje vietoje, popieriuje arba USB atmintinėje: be jos failų nepavyks atidaryti, jei šis kompiuteris bus prarastas.",
+  "crypt.deleteKit": "Ištrinti rinkinio failą",
+  "crypt.keepKit": "Palikti",
+  "crypt.kitDeleted": "Rinkinio failas ištrintas"
 }

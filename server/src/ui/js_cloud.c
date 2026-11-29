@@ -19,7 +19,9 @@
  *   restart()                               logName() → the Logs app's file name of rclone's log
  *   Encrypted folders (docs/design/CLOUD-ENCRYPTION.md): cryptDraft(parentId, folder, { names, encoding, passphrase?, salt? })
  *   → { req } → { ok, existing, made, names, encoding } | { error }; exportKit('draft' | id, path, labels) → { req } → { ok }
- *   (lord-server writes the file: the key never reaches JS); addCrypt(name, { confirmed }) → { req } → { id }; cryptDrop() */
+ *   (lord-server writes the file: the key never reaches JS); addCrypt(name, { confirmed }) → { req } → { id }; cryptDrop()
+ *   Phase 2: kitRead(path) → { ok, accounts, folder, names, encoding, kind, name } | { error }; importCrypt(parentId, name)
+ *   → { req } → { id } | { error: 'cloud.kitWrongKey' … }; deleteKit() → { ok } (only the kit kitRead read) */
 #include "js_cloud.h"
 #include "js.h"
 #include "js_sys.h"
@@ -438,6 +440,58 @@ static JSValue f_add_crypt(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return r;
 }
 
+/* phase 2: Import Encrypted Folder…. The kit the person chose in the file dialog, read with lord.fs's read rules (a
+ * regular file, not a link, at most CLOUD_KIT_MAX bytes); lord-server parses it (cloud_kit_parse: never run) and keeps
+ * its key; JS gets the folder, the options and the accounts it can go in, never the key. */
+static JSValue f_kit_read(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *gate = cloud_person_gate(hands_injecting());
+    if (gate) return err(c, gate);
+    const char *path = arg(c, argc, argv, 0);
+    if (!path) return err(c, "cloud.badArgument");
+    char real[PATH_MAX];
+    int down = 0, r = fsops_resolve_readable(path, real, &down);
+    fr(c, path);
+    if (r) return err(c, "cloud.kitBad");
+    int fd = open(real, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) { if (fd >= 0) close(fd); return err(c, "cloud.kitBad"); }
+    if (st.st_size > CLOUD_KIT_MAX) { close(fd); return err(c, "cloud.kitTooBig"); }
+    char *buf = malloc(CLOUD_KIT_MAX + 1);
+    if (!buf) { close(fd); return err(c, "cloud.failed"); }
+    size_t n = 0;
+    for (;;) {
+        ssize_t got = read(fd, buf + n, CLOUD_KIT_MAX + 1 - n);
+        if (got <= 0) break;
+        n += (size_t)got;
+        if (n > CLOUD_KIT_MAX) break;
+    }
+    close(fd);
+    JSValue res = n > CLOUD_KIT_MAX ? err(c, "cloud.kitTooBig") : parsed(c, cloud_kit_load(buf, n, real, st.st_dev, st.st_ino));
+    explicit_bzero(buf, CLOUD_KIT_MAX + 1);
+    free(buf);
+    return res;
+}
+
+static JSValue f_import_crypt(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *gate = cloud_person_gate(hands_injecting());
+    if (gate) return err(c, gate);
+    const char *id = arg(c, argc, argv, 0), *n = arg(c, argc, argv, 1);
+    int req = 0;
+    char *res_ = id && n ? cloud_import_crypt(id, n, &req) : NULL;
+    JSValue r = id && n ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    fr(c, id); fr(c, n);
+    return r;
+}
+
+static JSValue f_kit_delete(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    const char *gate = cloud_person_gate(hands_injecting());
+    if (gate) return err(c, gate);
+    return parsed(c, cloud_kit_delete());
+}
+
 static JSValue f_crypt_drop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; cloud_crypt_drop(); return JS_UNDEFINED; }
 
 static JSValue f_restart(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)c; (void)t; (void)argc; (void)argv; cloud_restart(); return JS_UNDEFINED; }
@@ -455,6 +509,9 @@ static const JSCFunctionListEntry fns[] = {
     JS_CFUNC_DEF("exportKit", 3, f_export_kit),
     JS_CFUNC_DEF("addCrypt", 2, f_add_crypt),
     JS_CFUNC_DEF("cryptDrop", 0, f_crypt_drop),
+    JS_CFUNC_DEF("kitRead", 1, f_kit_read),
+    JS_CFUNC_DEF("importCrypt", 2, f_import_crypt),
+    JS_CFUNC_DEF("deleteKit", 0, f_kit_delete),
     JS_CFUNC_DEF("answer", 2, f_answer),
     JS_CFUNC_DEF("emptyTrash", 1, f_trash),
     JS_CFUNC_DEF("measure", 1, f_measure),

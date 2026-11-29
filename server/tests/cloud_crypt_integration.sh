@@ -35,7 +35,7 @@ cleanup() {
     [ -n "${HP:-}" ] && kill "$HP" 2>/dev/null          # rclone rcd ends with it (PR_SET_PDEATHSIG)
     [ -n "${DAV:-}" ] && kill "$DAV" 2>/dev/null
     sleep 0.5
-    for m in "$H"/Cloud/*; do [ -d "$m" ] && fusermount3 -u -z "$m" 2>/dev/null; done
+    for m in "$H"/Cloud/* "$T"/homeB/Cloud/*; do [ -d "$m" ] && fusermount3 -u -z "$m" 2>/dev/null; done
     [ -n "${KEEP:-}" ] && echo "kept $T" || rm -rf "$T"
 }
 trap cleanup EXIT INT TERM
@@ -181,6 +181,77 @@ AID=$(idof "$r")
 check "opened again: $AID" test -n "$AID"
 sleep 3
 check "its files read back" grep -q TOPSECRET "$H/Cloud/Again/Taxes 2026/secret-note.txt"
+
+# a typed passphrase that is wrong: checked through rclone before anything is saved (phase 2)
+r=$(cmd cryptdraft "$ID2" Encrypted '{"passphrase":"not the right passphrase at all"}')
+r=$(cmd addcrypt Wrong confirmed)
+check "a wrong typed key for an existing folder: cloud.kitWrongKey" has "$r" 'cloud.kitWrongKey'
+r=$(cmd state)
+check "and no account for it" sh -c 'case "$1" in *"\"name\":\"Wrong\""*) exit 1;; esac; exit 0' x "$r"
+r=$(cmd cryptdrop)
+r=$(cmd quit)
+sleep 1
+
+# ---- machine B: a fresh home and rclone, only the kit files (Import Encrypted Folder…, #265 phase 2) ----
+HB=$T/homeB RB=$T/runB
+mkdir -p "$HB" "$RB"; chmod 700 "$RB"
+mkfifo "$T/inB" "$T/outB"
+env -i HOME="$HB" XDG_RUNTIME_DIR="$RB" PATH=/usr/bin:/bin LORDOS_CLOUD_RCLONE="$RC" LORDOS_ASSETS="$ASSETS" "$B/cloud-harness" <"$T/inB" >"$T/outB" 2>>"$T/harnessB.log" &
+HP=$!
+exec 3>"$T/inB" 4<"$T/outB"
+H=$HB
+r=$(cmd providers)
+cp "$T/kit.txt" "$HB/kit.txt"
+r=$(cmd kitload "$HB/kit.txt")
+check "B: a kit with no account of its kind yet: cloud.kitNoAccount" has "$r" 'cloud.kitNoAccount'
+r=$(cmd add webdav Home "{\"url\":\"http://127.0.0.1:$PORT\",\"user\":\"dav\",\"pass\":\"davpass\"}")
+BID=$(idof "$r")
+r=$(cmd wait '"mounted":true' 30)
+check "B: its own account $BID" test -n "$BID"
+r=$(cmd kitload "$HB/kit.txt")
+check "B: the kit read: its folder, options and the account it can go in, never the key" sh -c 'case "$1" in *"\"ok\":true"*"\"accounts\":[\"$2\"]"*"\"folder\":\"Encrypted\""*"\"kind\":\"webdav\""*"\"name\":\"Private\""*) case "$1" in *assword*|*"$3"*) exit 1;; esac; exit 0;; esac; exit 1' x "$r" "$BID" "$KEY"
+r=$(cmd import "$BID" Private)
+KID=$(idof "$r")
+check "B: imported: $KID" test -n "$KID"
+sleep 3
+check "B: machine A's files read back" grep -q TOPSECRET "$HB/Cloud/Private/Taxes 2026/secret-note.txt"
+check "B: the key only in the keyring item, no file of ~/.config/lordos/cloud has it" sh -c "! grep -rq -- '$KEY' '$HB/.config/lordos/cloud'"
+r=$(cmd secret "$KID")
+check "B: the keyring item has the key, obscured by rclone" sh -c 'case "$1" in *"\"password\":"*) case "$1" in *"$2"*) exit 1;; esac; exit 0;; esac; exit 1' x "$r" "$KEY"
+r=$(cmd kitdelete)
+check "B: the kit file deleted on request" sh -c "[ ! -e '$HB/kit.txt' ]"
+r=$(cmd kitdelete)
+check "B: a second delete names nothing" has "$r" 'cloud.kitGone'
+
+# the later kit's rclone.conf section (obscured key only) opens it too
+cp "$T/kit2.txt" "$HB/kit2.txt"
+r=$(cmd kitload "$HB/kit2.txt")
+check "B: a kit with only rclone.conf's section read" has "$r" '"ok":true'
+r=$(cmd import "$BID" FromSection)
+check "B: imported from the obscured section" sh -c 'case "$1" in *"\"id\":"*) exit 0;; esac; exit 1' x "$r"
+sleep 3
+check "B: its files read back" grep -q TOPSECRET "$HB/Cloud/FromSection/Taxes 2026/secret-note.txt"
+
+# a wrong key in a kit: refused through rclone, nothing saved
+NEWKEY=$(printf '%s' "$KEY" | sed 's/^./Z/; s/-\(.\)/-Q/')
+sed "s/password='[^']*'/password='$NEWKEY'/" "$T/kit.txt" >"$HB/wrong.txt"
+r=$(cmd kitload "$HB/wrong.txt")
+r=$(cmd import "$BID" WrongKey)
+check "B: a kit with a wrong key: cloud.kitWrongKey" has "$r" 'cloud.kitWrongKey'
+r=$(cmd state)
+check "B: no account and no keyring item for it" sh -c 'case "$1" in *"\"name\":\"WrongKey\""*) exit 1;; esac; exit 0' x "$r"
+check "B: no folder for it" test ! -e "$HB/Cloud/WrongKey"
+
+# hostile kits are refused, never run
+printf 'LordOS Cloud \342\200\224 x: "X"\n  rclone config create lordos-crypt crypt remote=provider:E$(touch %s/pwned) filename_encryption=standard password=x --obscure\n' "$T" >"$HB/evil.txt"
+r=$(cmd kitload "$HB/evil.txt")
+check "B: a kit with \$( ) outside quotes: cloud.kitBad, nothing run" sh -c "case \"\$1\" in *cloud.kitBad*) [ ! -e '$T/pwned' ];; *) exit 1;; esac" x "$r"
+head -c 20000 /dev/zero | tr '\0' 'a' >"$HB/huge.txt"
+r=$(cmd kitload "$HB/huge.txt")
+check "B: a kit over 16 KB: cloud.kitTooBig" has "$r" 'cloud.kitTooBig'
+sed 's/provider: webdav/provider: s3/' "$T/kit.txt" >"$HB/other.txt"
+r=$(cmd kitload "$HB/other.txt")
+check "B: a kit of another kind of account: cloud.kitNoAccount" has "$r" 'cloud.kitNoAccount'
 
 r=$(cmd quit)
 echo "== cloud crypt integration: $pass passed, $fail failed"

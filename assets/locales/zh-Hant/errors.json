@@ -988,5 +988,13 @@
   "media.upscaleBusy": "正在增強另一張圖片。完成後請再試一次",
   "media.upscaleUnavailable": "無法使用影像增強（缺少 lord-upscale 輔助程式）",
   "media.upscaleFailed": "無法增強圖片",
-  "media.upscaleSaveFailed": "無法儲存增強後的圖片"
+  "media.upscaleSaveFailed": "無法儲存增強後的圖片",
+  "cloud.kitBad": "這不是 LordOS 復原套件，或它已被修改。沒有匯入任何內容。",
+  "cloud.kitTooBig": "此檔案太大，不可能是復原套件。",
+  "cloud.kitNoAccount": "請先加入此加密資料夾所在的帳號。",
+  "cloud.kitWrongKey": "此金鑰無法開啟該資料夾。沒有儲存任何內容。",
+  "cloud.kitCantVerify": "無法檢查金鑰：無法讀取資料夾。請在帳號連線後再試一次。",
+  "cloud.kitFolderMissing": "此帳號中，復原套件所指的位置沒有加密資料夾。請選擇資料夾所在的帳號。",
+  "cloud.kitWrongProvider": "復原套件的資料夾位於另一種類型的帳號中。",
+  "cloud.kitGone": "復原套件檔案已不在原處，或已被修改。"
 }

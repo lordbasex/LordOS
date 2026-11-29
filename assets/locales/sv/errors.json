@@ -989,5 +989,13 @@
   "media.upscaleBusy": "En annan bild håller på att förbättras. Försök igen när den är klar",
   "media.upscaleUnavailable": "Bildförbättring är inte tillgänglig (hjälpprogrammet lord-upscale saknas)",
   "media.upscaleFailed": "Det gick inte att förbättra bilden",
-  "media.upscaleSaveFailed": "Det gick inte att spara den förbättrade bilden"
+  "media.upscaleSaveFailed": "Det gick inte att spara den förbättrade bilden",
+  "cloud.kitBad": "Det här är inget återställningspaket från LordOS, eller så har det ändrats. Inget importerades.",
+  "cloud.kitTooBig": "Filen är för stor för att vara ett återställningspaket.",
+  "cloud.kitNoAccount": "Lägg först till kontot som den krypterade mappen finns i.",
+  "cloud.kitWrongKey": "Nyckeln öppnar inte mappen. Inget sparades.",
+  "cloud.kitCantVerify": "Nyckeln kunde inte kontrolleras: mappen kunde inte läsas. Försök igen när kontot är anslutet.",
+  "cloud.kitFolderMissing": "Det här kontot har ingen krypterad mapp på paketets plats. Välj kontot som mappen finns i.",
+  "cloud.kitWrongProvider": "Paketets mapp finns i en annan sorts konto.",
+  "cloud.kitGone": "Paketfilen finns inte längre, eller så har den ändrats."
 }

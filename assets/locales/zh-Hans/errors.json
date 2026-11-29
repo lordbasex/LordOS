@@ -988,5 +988,13 @@
   "media.upscaleBusy": "正在增强另一张图片。完成后请重试",
   "media.upscaleUnavailable": "图像增强不可用（缺少 lord-upscale 辅助程序）",
   "media.upscaleFailed": "无法增强图片",
-  "media.upscaleSaveFailed": "无法保存增强后的图片"
+  "media.upscaleSaveFailed": "无法保存增强后的图片",
+  "cloud.kitBad": "这不是 LordOS 恢复包，或者它已被修改。没有导入任何内容。",
+  "cloud.kitTooBig": "此文件太大，不可能是恢复包。",
+  "cloud.kitNoAccount": "请先添加此加密文件夹所在的账户。",
+  "cloud.kitWrongKey": "此密钥无法打开该文件夹。没有保存任何内容。",
+  "cloud.kitCantVerify": "无法检查密钥：无法读取文件夹。请在账户连接后重试。",
+  "cloud.kitFolderMissing": "此账户中，恢复包所指的位置没有加密文件夹。请选择文件夹所在的账户。",
+  "cloud.kitWrongProvider": "恢复包的文件夹位于另一种类型的账户中。",
+  "cloud.kitGone": "恢复包文件已不在原处，或已被修改。"
 }

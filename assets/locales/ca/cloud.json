@@ -525,5 +525,18 @@
   "crypt.kit.conf": "O enganxa aquesta secció a rclone.conf (les contrasenyes de sota són en la forma ofuscada de rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" mostra la contrasenya en si.",
   "crypt.kit.keep": "Si es perden aquest kit i la clau, els fitxers d’aquesta carpeta es perden per sempre.",
-  "crypt.kit.fileName": "Kit de recuperació de {name}"
+  "crypt.kit.fileName": "Kit de recuperació de {name}",
+  "crypt.import": "Importa una carpeta xifrada…",
+  "crypt.importTitle": "Importa una carpeta xifrada",
+  "crypt.importSubtitle": "Obre una carpeta xifrada creada en un altre ordinador, amb el seu kit de recuperació.",
+  "crypt.importPick": "Tria el kit de recuperació…",
+  "crypt.importNoAccount": "Primer afegeix el compte on és aquesta carpeta i després torna a importar el kit.",
+  "crypt.importCheck": "Abans de desar res, LordOS comprova que la clau del kit obre de debò la carpeta.",
+  "crypt.importGo": "Importa",
+  "crypt.checking": "S’està comprovant la clau…",
+  "crypt.importDone": "«{name}» ja és a punt. Vols suprimir el fitxer del kit d’aquest ordinador?",
+  "crypt.deleteKitHint": "La clau ja és al clauer d’aquest ordinador. Guarda una altra còpia del kit en un lloc segur, en paper o en una memòria USB: sense ella, els fitxers no es podran obrir si es perd aquest ordinador.",
+  "crypt.deleteKit": "Suprimeix el fitxer del kit",
+  "crypt.keepKit": "Conserva’l",
+  "crypt.kitDeleted": "S’ha suprimit el fitxer del kit"
 }

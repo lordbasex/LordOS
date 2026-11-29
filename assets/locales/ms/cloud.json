@@ -503,5 +503,18 @@
   "crypt.kit.conf": "Atau tampal bahagian ini ke dalam rclone.conf (kata laluan di bawah dalam bentuk kabur rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" menunjukkan kata laluan itu sendiri.",
   "crypt.kit.keep": "Jika kit ini dan kuncinya hilang, fail dalam folder ini hilang buat selama-lamanya.",
-  "crypt.kit.fileName": "Kit pemulihan {name}"
+  "crypt.kit.fileName": "Kit pemulihan {name}",
+  "crypt.import": "Import Folder Tersulit…",
+  "crypt.importTitle": "Import Folder Tersulit",
+  "crypt.importSubtitle": "Buka folder tersulit yang dibuat pada komputer lain, dengan kit pemulihannya.",
+  "crypt.importPick": "Pilih Kit Pemulihan…",
+  "crypt.importNoAccount": "Tambah akaun tempat folder ini berada dahulu, kemudian import kit sekali lagi.",
+  "crypt.importCheck": "Sebelum apa-apa disimpan, LordOS menyemak bahawa kunci kit benar-benar membuka folder.",
+  "crypt.importGo": "Import",
+  "crypt.checking": "Menyemak kunci…",
+  "crypt.importDone": "“{name}” sudah sedia. Padam fail kit daripada komputer ini?",
+  "crypt.deleteKitHint": "Kunci kini berada dalam gelang kunci komputer ini. Simpan satu lagi salinan kit di tempat yang selamat, di atas kertas atau pada pemacu USB: tanpanya, fail tidak dapat dibuka jika komputer ini hilang.",
+  "crypt.deleteKit": "Padam Fail Kit",
+  "crypt.keepKit": "Kekalkan",
+  "crypt.kitDeleted": "Fail kit telah dipadam"
 }

@@ -1034,7 +1034,10 @@ function CryptBox({ a, accounts }) {
     <View style={[box(t), { paddingHorizontal: 14, paddingVertical: 12, gap: 8 }]}>
       <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.title')}</Text>
       <Dim t={t}>{kids.length ? tr('cloud.crypt.inThis', { names: kids.map((k) => k.name).join(', ') }) : tr('cloud.crypt.offer')}</Dim>
-      <Actions start><Button small label={tr('cloud.crypt.new')} disabled={!M.encryptOffered(a)} onClick={() => setView({ sheet: { kind: 'encrypt', id: a.id } })} /></Actions>
+      <Actions start>
+        <Button small label={tr('cloud.crypt.new')} disabled={!M.encryptOffered(a)} onClick={() => setView({ sheet: { kind: 'encrypt', id: a.id } })} />
+        <Button small final={false} label={tr('cloud.crypt.import')} disabled={!M.encryptOffered(a)} onClick={() => setView({ sheet: { kind: 'import', id: a.id } })} />
+      </Actions>
     </View>
   );
 }
@@ -1955,6 +1958,91 @@ function KitSheet({ st, sheet }) {
   );
 }
 
+// Import Encrypted Folder… (#265 phase 2): the recovery kit of a folder made on another computer. The person picks the
+// kit file; lord-server reads it strictly (never runs a line of it), keeps its key and answers only the folder, its options
+// and the accounts it can go in; Import checks through rclone that the key opens the folder before anything is saved. In
+// CloudSheets' handsDeny box, and every call refuses an agent's input in lord-server too.
+function ImportSheet({ st, sheet }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const accs = st.accounts || [];
+  const [step, setStep] = useState('pick');               // 'pick' | 'form' | 'done'
+  const [kit, setKit] = useState(null);                   // lord-server's answer: { folder, names, encoding, kind, name, accounts }
+  const [pid, setPid] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [newId, setNewId] = useState('');
+  const close = () => { cloud.cryptDrop(); setView({ sheet: null }); };
+  const choices = kit ? accs.filter((a) => (kit.accounts || []).includes(a.id) && M.encryptOffered(a)) : [];
+  const read = (path) => {
+    if (!path) { close(); return; }
+    const r = cloud.kitRead(path);
+    if (!r || r.error) { setErr(r && r.error === 'cloud.kitNoAccount' ? tr('cloud.crypt.importNoAccount') : errorMessage(r)); setStep('form'); setKit(null); return; }
+    setKit(r);
+    const first = (r.accounts || []).find((id) => id === sheet.id) || (r.accounts || [])[0] || '';
+    setPid(first);
+    setName(r.name && !M.nameProblem(r.name, accs) ? r.name : M.cryptDefaultName(accs.find((a) => a.id === first), accs, tr));
+    setErr(''); setStep('form');
+  };
+  const go = () => {
+    const bad = M.nameProblem(name, accs);
+    if (bad) { setErr(tr(`cloud.name.${bad}`)); return; }
+    setBusy(true); setErr('');
+    cloud.importCrypt(pid, name.trim()).then((r) => {
+      setBusy(false);
+      if (!r || r.error) { setErr(errorMessage(r)); return; }
+      setNewId(r.id); setStep('done');
+    });
+  };
+  if (step === 'pick') {
+    return <FilePicker mode="open" title={tr('cloud.crypt.importPick')} onClose={close} onPick={(p2) => read([].concat(p2)[0])} />;
+  }
+  if (step === 'done') {
+    const finish = (del) => {
+      if (del) { const r = cloud.deleteKit(); if (r && r.error) toast(errorMessage(r)); else toast(tr('cloud.crypt.kitDeleted')); }
+      setView({ page: null, sheet: { kind: 'ready', id: newId } });
+    };
+    // deleting the kit is the person's own answer: a destructive ConfirmDialog (handsDeny by default)
+    return (
+      <ConfirmDialog destructive title={tr('cloud.crypt.importDone', { name: name.trim() })} detail={tr('cloud.crypt.deleteKitHint')}
+        okLabel={tr('cloud.crypt.deleteKit')} cancelLabel={tr('cloud.crypt.keepKit')} onOk={() => finish(true)} onCancel={() => finish(false)} />
+    );
+  }
+  const row = (label, input) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Text style={{ width: 140, fontSize: typeScale.body, color: t.textDim, textAlign: 'end' }}>{label}</Text>
+      <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 }}>{input}</View>
+    </View>
+  );
+  return (
+    <Sheet width={540} top={24} onClose={close} label={tr('cloud.crypt.importTitle')}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: t.separator, gap: 2 }}>
+        <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('cloud.crypt.importTitle')}</Text>
+        <Dim t={t}>{tr('cloud.crypt.importSubtitle')}</Dim>
+      </View>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 14, gap: 10 }}>
+        {kit ? (
+          <>
+            {row(tr('cloud.crypt.account'), choices.length
+              ? <PopUp value={pid} width={260} options={choices.map((a) => [a.id, a.name])} onChange={(v) => { setPid(v); setErr(''); }} />
+              : <Dim t={t}>{tr('cloud.crypt.importNoAccount')}</Dim>)}
+            {row(tr('cloud.crypt.folder'), <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.body, color: t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{kit.folder}</Text>)}
+            {row(tr('cloud.crypt.details.names'), <Dim t={t}>{tr(M.CRYPT_NAMES[kit.names] || M.CRYPT_NAMES.standard)}</Dim>)}
+            {row(tr('cloud.crypt.nameInFiles'), <View style={{ flex: 1, minWidth: 0 }}><TextInput value={name} onChange={(v) => { setName(v.slice(0, M.NAME_MAX)); setErr(''); }} onSubmit={go} /></View>)}
+            <Dim t={t} style={{ fontSize: typeScale.caption }}>{tr('cloud.crypt.importCheck')}</Dim>
+          </>
+        ) : <Button label={tr('cloud.crypt.importPick')} onClick={() => setStep('pick')} />}
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16, borderTopWidth: 1, borderTopColor: t.separator }}>
+        <Text style={{ flex: 1, fontSize: typeScale.callout, color: tint.error, textAlign: 'start' }}>{err}</Text>
+        <Button label={tr('cloud.cancel')} onClick={close} />
+        <Button primary label={tr(busy ? 'cloud.crypt.checking' : 'cloud.crypt.importGo')} disabled={busy || !kit || !pid} onClick={go} />
+      </View>
+    </Sheet>
+  );
+}
+
 // ---- the page ----
 
 // The title bar's button (Settings' header, beside "Cloud"), on the overview only.
@@ -1962,7 +2050,12 @@ export function CloudHeaderAction() {
   const { t: tr } = useLocale();
   const v = useStore(cloudView);
   if (v.page || !cloud.available()) return null;
-  return <Button primary small final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />;
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Button small final={false} label={tr('cloud.crypt.import')} onClick={() => setView({ sheet: { kind: 'import' } })} />
+      <Button primary small final={false} label={tr('cloud.addAccount')} onClick={() => setView({ sheet: { kind: 'add' } })} />
+    </View>
+  );
 }
 
 export function CloudSettings({ page, sheet, nonce }) {
@@ -2009,6 +2102,7 @@ export function CloudSheets({ handsDeny = false }) {
       {sh.kind === 'emptyTrash' ? <EmptyTrashSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'encrypt' ? <EncryptSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'kit' ? <KitSheet st={st} sheet={sh} /> : null}
+      {sh.kind === 'import' ? <ImportSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'pickFolder' && a ? (
         <FilePicker mode="folder" start={a.mount} title={tr('cloud.addFolderTitle', { name: a.name })} onClose={() => setView({ sheet: null })}
           onPick={(p2) => { setView({ sheet: null }); const path = [].concat(p2)[0]; if (path && M.accountOf(path, [a])) cloud.keep([path]); }} />

@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Vagy illessze be ezt a szakaszt az rclone.conf fájlba (az alábbi jelszavak az rclone által elrejtett formában vannak):",
   "crypt.kit.reveal": "Az \"rclone reveal <password>\" megmutatja magát a jelszót.",
   "crypt.kit.keep": "Ha ez a csomag és a kulcs elvész, a mappában lévő fájlok végleg elvesznek.",
-  "crypt.kit.fileName": "{name} helyreállítási csomag"
+  "crypt.kit.fileName": "{name} helyreállítási csomag",
+  "crypt.import": "Titkosított mappa importálása…",
+  "crypt.importTitle": "Titkosított mappa importálása",
+  "crypt.importSubtitle": "Nyisson meg egy másik számítógépen létrehozott titkosított mappát a helyreállítási csomagjával.",
+  "crypt.importPick": "Helyreállítási csomag kiválasztása…",
+  "crypt.importNoAccount": "Előbb adja hozzá a fiókot, amelyben ez a mappa van, majd importálja újra a csomagot.",
+  "crypt.importCheck": "Mielőtt bármi mentésre kerülne, a LordOS ellenőrzi, hogy a csomag kulcsa valóban megnyitja-e a mappát.",
+  "crypt.importGo": "Importálás",
+  "crypt.checking": "A kulcs ellenőrzése…",
+  "crypt.importDone": "„{name}” készen áll. Törli a csomagfájlt erről a számítógépről?",
+  "crypt.deleteKitHint": "A kulcs most már a számítógép kulcstartójában van. Tartson egy másik példányt a csomagról biztonságos helyen, papíron vagy USB-kulcson: nélküle a fájlok nem nyithatók meg, ha ez a számítógép elvész.",
+  "crypt.deleteKit": "Csomagfájl törlése",
+  "crypt.keepKit": "Megtartás",
+  "crypt.kitDeleted": "A csomagfájl törölve"
 }

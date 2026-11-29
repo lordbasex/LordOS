@@ -547,5 +547,18 @@
   "crypt.kit.conf": "Sau lipiți această secțiune în rclone.conf (parolele de mai jos sunt în forma mascată a rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" afișează parola propriu-zisă.",
   "crypt.kit.keep": "Dacă acest kit și cheia se pierd, fișierele din acest dosar sunt pierdute definitiv.",
-  "crypt.kit.fileName": "Kit de recuperare {name}"
+  "crypt.kit.fileName": "Kit de recuperare {name}",
+  "crypt.import": "Importă dosar criptat…",
+  "crypt.importTitle": "Importă dosar criptat",
+  "crypt.importSubtitle": "Deschideți un dosar criptat creat pe alt computer, cu kitul său de recuperare.",
+  "crypt.importPick": "Alege kitul de recuperare…",
+  "crypt.importNoAccount": "Adăugați mai întâi contul în care se află acest dosar, apoi importați din nou kitul.",
+  "crypt.importCheck": "Înainte de a salva ceva, LordOS verifică dacă cheia din kit deschide cu adevărat dosarul.",
+  "crypt.importGo": "Importă",
+  "crypt.checking": "Se verifică cheia…",
+  "crypt.importDone": "„{name}” este gata. Ștergeți fișierul kitului de pe acest computer?",
+  "crypt.deleteKitHint": "Cheia este acum în portcheiul acestui computer. Păstrați o altă copie a kitului într-un loc sigur, pe hârtie sau pe un stick USB: fără ea, fișierele nu pot fi deschise dacă acest computer se pierde.",
+  "crypt.deleteKit": "Șterge fișierul kitului",
+  "crypt.keepKit": "Păstrează-l",
+  "crypt.kitDeleted": "Fișierul kitului a fost șters"
 }

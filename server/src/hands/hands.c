@@ -381,6 +381,8 @@ int hands_native_guard(const char *name) {
         "cloud.emptyTrash", "cloud.link", "cloud.delete",
         /* (#265) an encrypted folder: its key made or typed, its recovery kit written, the folder made */
         "cloud.cryptDraft", "cloud.exportKit", "cloud.addCrypt",
+        /* (#265 phase 2) a recovery kit read back, the folder it opens, the kit file deleted */
+        "cloud.kitRead", "cloud.importCrypt", "cloud.deleteKit",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;

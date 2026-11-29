@@ -21,6 +21,8 @@
 //   passphrase?, salt? }) → Promise<{ ok, existing, made, names, encoding } | { error }> (without a passphrase lord-server
 //   makes the key); cloud.exportKit('draft' | id, path, labels) → Promise<{ ok } | { error }> (lord-server writes the file:
 //   the key never reaches JS); cloud.addCrypt(name, { confirmed }) → Promise<{ id } | { error }>; cloud.cryptDrop()
+//   Phase 2: cloud.kitRead(path) → { ok, accounts, folder, names, encoding, kind, name } | { error };
+//   cloud.importCrypt(parentId, name) → Promise<{ id } | { error: 'cloud.kitWrongKey' … }>; cloud.deleteKit() → { ok }
 //
 // lord-server's cloud thread is rclone's only client; JS never reaches it. The state is pushed (__lordCloud),
 // at most twice a second, never polled. The two calls that talk to the provider (link, unlink) answer later.
@@ -102,6 +104,11 @@ export const cloud = {
   exportKit: (target, path, labels = {}) => maybe('exportKit', String(target), String(path), { ...labels }),
   addCrypt: (name, { confirmed = false } = {}) => maybe('addCrypt', String(name), { confirmed: !!confirmed }),
   cryptDrop: () => { if (has() && typeof lord.cloud.cryptDrop === 'function') lord.cloud.cryptDrop(); },
+  // phase 2 (Import Encrypted Folder…): the kit file read by lord-server (never its key back), the folder opened after its
+  // key was checked through rclone, and that kit file deleted
+  kitRead: (path) => (has() && typeof lord.cloud.kitRead === 'function' ? lord.cloud.kitRead(String(path)) : { error: 'cloud.unavailable' }),
+  importCrypt: (parentId, name) => maybe('importCrypt', String(parentId), String(name)),
+  deleteKit: () => (has() && typeof lord.cloud.deleteKit === 'function' ? lord.cloud.deleteKit() : { error: 'cloud.unavailable' }),
   setEnabled: (id, on, { how = 'ask' } = {}) => (has() && typeof lord.cloud.setEnabled === 'function'
     ? lord.cloud.setEnabled(String(id), !!on, { how: ['ask', 'wait', 'force'].includes(how) ? how : 'ask' }) : { error: 'cloud.unavailable' }),
   rename: (id, name) => (has() ? lord.cloud.rename(String(id), String(name)) : { error: 'cloud.unavailable' }),

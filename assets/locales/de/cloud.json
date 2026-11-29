@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Oder diesen Abschnitt in rclone.conf einfügen (die Passwörter unten sind in rclones verschleierter Form):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" zeigt das Passwort selbst.",
   "crypt.kit.keep": "Wenn dieses Paket und der Schlüssel verloren gehen, sind die Dateien in diesem Ordner für immer weg.",
-  "crypt.kit.fileName": "Wiederherstellungspaket {name}"
+  "crypt.kit.fileName": "Wiederherstellungspaket {name}",
+  "crypt.import": "Verschlüsselten Ordner importieren …",
+  "crypt.importTitle": "Verschlüsselten Ordner importieren",
+  "crypt.importSubtitle": "Öffne einen verschlüsselten Ordner, der auf einem anderen Computer erstellt wurde, mit seinem Wiederherstellungspaket.",
+  "crypt.importPick": "Wiederherstellungspaket auswählen …",
+  "crypt.importNoAccount": "Füge zuerst das Konto hinzu, in dem dieser Ordner liegt, und importiere das Paket dann erneut.",
+  "crypt.importCheck": "Bevor etwas gespeichert wird, prüft LordOS, ob der Schlüssel des Pakets den Ordner wirklich öffnet.",
+  "crypt.importGo": "Importieren",
+  "crypt.checking": "Schlüssel wird geprüft …",
+  "crypt.importDone": "„{name}“ ist bereit. Paketdatei von diesem Computer löschen?",
+  "crypt.deleteKitHint": "Der Schlüssel ist jetzt im Schlüsselbund dieses Computers. Bewahre eine weitere Kopie des Pakets an einem sicheren Ort auf, auf Papier oder einem USB-Stick: Ohne sie lassen sich die Dateien nicht öffnen, wenn dieser Computer verloren geht.",
+  "crypt.deleteKit": "Paketdatei löschen",
+  "crypt.keepKit": "Behalten",
+  "crypt.kitDeleted": "Die Paketdatei wurde gelöscht"
 }

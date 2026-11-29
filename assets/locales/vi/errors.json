@@ -988,5 +988,13 @@
   "media.upscaleBusy": "Đang nâng cấp một ảnh khác. Hãy thử lại khi xong",
   "media.upscaleUnavailable": "Không có tính năng nâng cấp ảnh (thiếu trình trợ giúp lord-upscale)",
   "media.upscaleFailed": "Không thể nâng cấp ảnh",
-  "media.upscaleSaveFailed": "Không thể lưu ảnh đã nâng cấp"
+  "media.upscaleSaveFailed": "Không thể lưu ảnh đã nâng cấp",
+  "cloud.kitBad": "Đây không phải bộ khôi phục của LordOS, hoặc nó đã bị thay đổi. Không có gì được nhập.",
+  "cloud.kitTooBig": "Tệp này quá lớn để là một bộ khôi phục.",
+  "cloud.kitNoAccount": "Hãy thêm tài khoản chứa thư mục mã hóa này trước.",
+  "cloud.kitWrongKey": "Khóa này không mở được thư mục. Không có gì được lưu.",
+  "cloud.kitCantVerify": "Không thể kiểm tra khóa: không đọc được thư mục. Hãy thử lại khi tài khoản đã kết nối.",
+  "cloud.kitFolderMissing": "Tài khoản này không có thư mục mã hóa ở vị trí ghi trong bộ khôi phục. Hãy chọn tài khoản chứa thư mục.",
+  "cloud.kitWrongProvider": "Thư mục của bộ khôi phục nằm trong một loại tài khoản khác.",
+  "cloud.kitGone": "Tệp bộ khôi phục không còn ở đó, hoặc đã bị thay đổi."
 }

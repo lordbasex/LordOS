@@ -990,5 +990,13 @@
   "media.upscaleBusy": "Šiuo metu gerinamas kitas paveikslėlis. Bandykite dar kartą, kai baigsis",
   "media.upscaleUnavailable": "Paveikslėlių gerinimas nepasiekiamas (trūksta pagalbinės programos lord-upscale)",
   "media.upscaleFailed": "Nepavyko pagerinti paveikslėlio",
-  "media.upscaleSaveFailed": "Nepavyko įrašyti pagerinto paveikslėlio"
+  "media.upscaleSaveFailed": "Nepavyko įrašyti pagerinto paveikslėlio",
+  "cloud.kitBad": "Tai ne LordOS atkūrimo rinkinys arba jis buvo pakeistas. Nieko neimportuota.",
+  "cloud.kitTooBig": "Šis failas per didelis, kad būtų atkūrimo rinkinys.",
+  "cloud.kitNoAccount": "Pirmiausia pridėkite paskyrą, kurioje yra šis šifruotas aplankas.",
+  "cloud.kitWrongKey": "Šis raktas neatidaro aplanko. Nieko neįrašyta.",
+  "cloud.kitCantVerify": "Nepavyko patikrinti rakto: nepavyko perskaityti aplanko. Bandykite dar kartą, kai paskyra bus prijungta.",
+  "cloud.kitFolderMissing": "Šioje paskyroje nėra šifruoto aplanko rinkinyje nurodytoje vietoje. Pasirinkite paskyrą, kurioje yra aplankas.",
+  "cloud.kitWrongProvider": "Rinkinio aplankas yra kitos rūšies paskyroje.",
+  "cloud.kitGone": "Rinkinio failo ten nebėra arba jis buvo pakeistas."
 }

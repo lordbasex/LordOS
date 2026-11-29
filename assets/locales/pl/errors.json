@@ -990,5 +990,13 @@
   "media.upscaleBusy": "Trwa już ulepszanie innego obrazu. Spróbuj ponownie, gdy się skończy",
   "media.upscaleUnavailable": "Ulepszanie obrazów jest niedostępne (brak programu pomocniczego lord-upscale)",
   "media.upscaleFailed": "Nie udało się ulepszyć obrazu",
-  "media.upscaleSaveFailed": "Nie udało się zapisać ulepszonego obrazu"
+  "media.upscaleSaveFailed": "Nie udało się zapisać ulepszonego obrazu",
+  "cloud.kitBad": "To nie jest zestaw odzyskiwania LordOS albo został zmieniony. Nic nie zaimportowano.",
+  "cloud.kitTooBig": "Ten plik jest za duży, aby był zestawem odzyskiwania.",
+  "cloud.kitNoAccount": "Najpierw dodaj konto, na którym jest ten zaszyfrowany folder.",
+  "cloud.kitWrongKey": "Ten klucz nie otwiera folderu. Nic nie zapisano.",
+  "cloud.kitCantVerify": "Nie udało się sprawdzić klucza: nie udało się odczytać folderu. Spróbuj ponownie, gdy konto będzie połączone.",
+  "cloud.kitFolderMissing": "To konto nie ma zaszyfrowanego folderu w miejscu wskazanym w zestawie. Wybierz konto, na którym jest folder.",
+  "cloud.kitWrongProvider": "Folder z zestawu jest na koncie innego rodzaju.",
+  "cloud.kitGone": "Pliku zestawu już tam nie ma albo został zmieniony."
 }

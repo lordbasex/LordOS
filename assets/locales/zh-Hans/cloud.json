@@ -503,5 +503,18 @@
   "crypt.kit.conf": "或者将这一节粘贴到 rclone.conf 中（下面的密码是 rclone 的混淆形式）：",
   "crypt.kit.reveal": "\"rclone reveal <password>\" 会显示密码本身。",
   "crypt.kit.keep": "如果恢复包和密钥都丢失，此文件夹中的文件将永远无法找回。",
-  "crypt.kit.fileName": "{name} 恢复包"
+  "crypt.kit.fileName": "{name} 恢复包",
+  "crypt.import": "导入加密文件夹…",
+  "crypt.importTitle": "导入加密文件夹",
+  "crypt.importSubtitle": "用恢复包打开在另一台电脑上创建的加密文件夹。",
+  "crypt.importPick": "选择恢复包…",
+  "crypt.importNoAccount": "请先添加此文件夹所在的账户，然后再次导入恢复包。",
+  "crypt.importCheck": "在保存任何内容之前，LordOS 会检查恢复包中的密钥是否真的能打开文件夹。",
+  "crypt.importGo": "导入",
+  "crypt.checking": "正在检查密钥…",
+  "crypt.importDone": "“{name}”已准备就绪。要从这台电脑上删除恢复包文件吗？",
+  "crypt.deleteKitHint": "密钥现在已在这台电脑的钥匙串中。请将恢复包的另一份副本保存在安全的地方，比如纸上或 U 盘中：没有它，一旦这台电脑丢失，就无法打开这些文件。",
+  "crypt.deleteKit": "删除恢复包文件",
+  "crypt.keepKit": "保留",
+  "crypt.kitDeleted": "恢复包文件已删除"
 }

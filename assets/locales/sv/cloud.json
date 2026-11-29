@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Eller klistra in det här avsnittet i rclone.conf (lösenorden nedan är i rclones maskerade form):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" visar själva lösenordet.",
   "crypt.kit.keep": "Om det här paketet och nyckeln går förlorade är filerna i den här mappen borta för gott.",
-  "crypt.kit.fileName": "Återställningspaket för {name}"
+  "crypt.kit.fileName": "Återställningspaket för {name}",
+  "crypt.import": "Importera krypterad mapp…",
+  "crypt.importTitle": "Importera krypterad mapp",
+  "crypt.importSubtitle": "Öppna en krypterad mapp som skapats på en annan dator, med dess återställningspaket.",
+  "crypt.importPick": "Välj återställningspaketet…",
+  "crypt.importNoAccount": "Lägg först till kontot som mappen finns i och importera sedan paketet igen.",
+  "crypt.importCheck": "Innan något sparas kontrollerar LordOS att paketets nyckel verkligen öppnar mappen.",
+  "crypt.importGo": "Importera",
+  "crypt.checking": "Kontrollerar nyckeln…",
+  "crypt.importDone": "”{name}” är klar. Ta bort paketfilen från den här datorn?",
+  "crypt.deleteKitHint": "Nyckeln finns nu i den här datorns nyckelring. Förvara en annan kopia av paketet på ett säkert ställe, på papper eller ett USB-minne: utan den går filerna inte att öppna om den här datorn försvinner.",
+  "crypt.deleteKit": "Ta bort paketfilen",
+  "crypt.keepKit": "Behåll den",
+  "crypt.kitDeleted": "Paketfilen togs bort"
 }

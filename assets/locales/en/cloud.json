@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Or paste this section into rclone.conf (the passwords below are rclone's obscured form):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" shows the password itself.",
   "crypt.kit.keep": "If this kit and the key are lost, the files in this folder are gone for good.",
-  "crypt.kit.fileName": "{name} recovery kit"
+  "crypt.kit.fileName": "{name} recovery kit",
+  "crypt.import": "Import Encrypted Folder…",
+  "crypt.importTitle": "Import Encrypted Folder",
+  "crypt.importSubtitle": "Open an encrypted folder made on another computer, with its recovery kit.",
+  "crypt.importPick": "Choose the Recovery Kit…",
+  "crypt.importNoAccount": "Add the account this folder is in first, then import the kit again.",
+  "crypt.importCheck": "Before anything is saved, LordOS checks that the kit's key really opens the folder.",
+  "crypt.importGo": "Import",
+  "crypt.checking": "Checking the key…",
+  "crypt.importDone": "“{name}” is ready. Delete the kit file from this computer?",
+  "crypt.deleteKitHint": "The key is now in this computer's keyring. Keep another copy of the kit somewhere safe, on paper or a USB stick: without it the files can't be opened if this computer is lost.",
+  "crypt.deleteKit": "Delete Kit File",
+  "crypt.keepKit": "Keep It",
+  "crypt.kitDeleted": "The kit file was deleted"
 }

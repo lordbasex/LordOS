@@ -503,5 +503,18 @@
   "crypt.kit.conf": "Atau tempel bagian ini ke rclone.conf (kata sandi di bawah dalam bentuk tersamar rclone):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" menampilkan kata sandi aslinya.",
   "crypt.kit.keep": "Jika kit ini dan kuncinya hilang, file di folder ini hilang selamanya.",
-  "crypt.kit.fileName": "Kit pemulihan {name}"
+  "crypt.kit.fileName": "Kit pemulihan {name}",
+  "crypt.import": "Impor Folder Terenkripsi…",
+  "crypt.importTitle": "Impor Folder Terenkripsi",
+  "crypt.importSubtitle": "Buka folder terenkripsi yang dibuat di komputer lain, dengan kit pemulihannya.",
+  "crypt.importPick": "Pilih Kit Pemulihan…",
+  "crypt.importNoAccount": "Tambahkan terlebih dahulu akun tempat folder ini berada, lalu impor kit lagi.",
+  "crypt.importCheck": "Sebelum apa pun disimpan, LordOS memeriksa bahwa kunci dari kit benar-benar membuka folder.",
+  "crypt.importGo": "Impor",
+  "crypt.checking": "Memeriksa kunci…",
+  "crypt.importDone": "“{name}” sudah siap. Hapus file kit dari komputer ini?",
+  "crypt.deleteKitHint": "Kunci kini ada di gantungan kunci komputer ini. Simpan salinan lain kit di tempat yang aman, di kertas atau USB stick: tanpanya, file tidak dapat dibuka jika komputer ini hilang.",
+  "crypt.deleteKit": "Hapus File Kit",
+  "crypt.keepKit": "Biarkan Saja",
+  "crypt.kitDeleted": "File kit telah dihapus"
 }

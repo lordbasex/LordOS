@@ -525,5 +525,18 @@
   "crypt.kit.conf": "Və ya bu bölməni rclone.conf faylına yapışdırın (aşağıdakı parollar rclone-un gizlədilmiş formasındadır):",
   "crypt.kit.reveal": "\"rclone reveal <password>\" parolun özünü göstərir.",
   "crypt.kit.keep": "Bu dəst və açar itsə, bu qovluqdakı fayllar həmişəlik itir.",
-  "crypt.kit.fileName": "{name} bərpa dəsti"
+  "crypt.kit.fileName": "{name} bərpa dəsti",
+  "crypt.import": "Şifrələnmiş qovluğu idxal et…",
+  "crypt.importTitle": "Şifrələnmiş qovluğu idxal et",
+  "crypt.importSubtitle": "Başqa kompüterdə yaradılmış şifrələnmiş qovluğu onun bərpa dəsti ilə açın.",
+  "crypt.importPick": "Bərpa dəstini seç…",
+  "crypt.importNoAccount": "Əvvəlcə bu qovluğun olduğu hesabı əlavə edin, sonra dəsti yenidən idxal edin.",
+  "crypt.importCheck": "Nəsə saxlanılmazdan əvvəl LordOS dəstdəki açarın qovluğu həqiqətən açdığını yoxlayır.",
+  "crypt.importGo": "İdxal et",
+  "crypt.checking": "Açar yoxlanılır…",
+  "crypt.importDone": "“{name}” hazırdır. Dəst faylı bu kompüterdən silinsin?",
+  "crypt.deleteKitHint": "Açar indi bu kompüterin açar dəstindədir. Bərpa dəstinin başqa bir nüsxəsini təhlükəsiz yerdə, kağızda və ya USB yaddaşda saxlayın: o olmadan bu kompüter itsə, fayllar açıla bilməz.",
+  "crypt.deleteKit": "Dəst faylını sil",
+  "crypt.keepKit": "Saxla",
+  "crypt.kitDeleted": "Dəst faylı silindi"
 }

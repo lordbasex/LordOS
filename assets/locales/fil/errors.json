@@ -989,5 +989,13 @@
   "media.upscaleBusy": "May ibang larawang pinapaganda pa. Subukang muli kapag tapos na ito",
   "media.upscaleUnavailable": "Hindi available ang pagpapaganda ng larawan (nawawala ang helper na lord-upscale)",
   "media.upscaleFailed": "Hindi mapaganda ang larawan",
-  "media.upscaleSaveFailed": "Hindi ma-save ang pinagandang larawan"
+  "media.upscaleSaveFailed": "Hindi ma-save ang pinagandang larawan",
+  "cloud.kitBad": "Hindi ito recovery kit ng LordOS, o binago ito. Walang na-import.",
+  "cloud.kitTooBig": "Masyadong malaki ang file na ito para maging recovery kit.",
+  "cloud.kitNoAccount": "Idagdag muna ang account kung nasaan ang naka-encrypt na folder na ito.",
+  "cloud.kitWrongKey": "Hindi nabubuksan ng key na ito ang folder. Walang na-save.",
+  "cloud.kitCantVerify": "Hindi masuri ang key: hindi mabasa ang folder. Subukan ulit kapag nakakonekta ang account.",
+  "cloud.kitFolderMissing": "Walang naka-encrypt na folder ang account na ito sa lugar na nakasaad sa kit. Piliin ang account kung nasaan ang folder.",
+  "cloud.kitWrongProvider": "Nasa ibang uri ng account ang folder ng kit.",
+  "cloud.kitGone": "Wala na roon ang kit file, o binago ito."
 }

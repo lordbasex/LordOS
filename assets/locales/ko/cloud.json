@@ -503,5 +503,18 @@
   "crypt.kit.conf": "또는 이 섹션을 rclone.conf에 붙여 넣으십시오(아래 암호는 rclone의 난독화된 형식입니다):",
   "crypt.kit.reveal": "\"rclone reveal <password>\"는 암호 자체를 보여 줍니다.",
   "crypt.kit.keep": "이 키트와 키를 모두 잃어버리면 이 폴더의 파일은 영원히 사라집니다.",
-  "crypt.kit.fileName": "{name} 복구 키트"
+  "crypt.kit.fileName": "{name} 복구 키트",
+  "crypt.import": "암호화된 폴더 가져오기…",
+  "crypt.importTitle": "암호화된 폴더 가져오기",
+  "crypt.importSubtitle": "다른 컴퓨터에서 만든 암호화된 폴더를 복구 키트로 엽니다.",
+  "crypt.importPick": "복구 키트 선택…",
+  "crypt.importNoAccount": "먼저 이 폴더가 있는 계정을 추가한 다음, 키트를 다시 가져오십시오.",
+  "crypt.importCheck": "무엇이든 저장하기 전에 LordOS는 키트의 키로 폴더가 실제로 열리는지 확인합니다.",
+  "crypt.importGo": "가져오기",
+  "crypt.checking": "키 확인 중…",
+  "crypt.importDone": "“{name}”이(가) 준비되었습니다. 이 컴퓨터에서 키트 파일을 삭제하시겠습니까?",
+  "crypt.deleteKitHint": "이제 키가 이 컴퓨터의 키링에 있습니다. 키트의 사본을 하나 더 종이나 USB 메모리에 담아 안전한 곳에 보관하십시오. 사본이 없으면 이 컴퓨터를 잃어버렸을 때 파일을 열 수 없습니다.",
+  "crypt.deleteKit": "키트 파일 삭제",
+  "crypt.keepKit": "유지",
+  "crypt.kitDeleted": "키트 파일을 삭제했습니다"
 }

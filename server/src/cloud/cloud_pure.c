@@ -45,6 +45,7 @@ static const char *const methods[RCM_COUNT] = {
     [RCM_COPYFILE] = "operations/copyfile",
     [RCM_FSCACHE_CLEAR] = "fscache/clear",
     [RCM_VFS_POLL] = "vfs/poll-interval",
+    [RCM_HASHSUMFILE] = "operations/hashsumfile",
 };
 
 const char *rc_method_path(int m) { return m >= 0 && m < RCM_COUNT ? methods[m] : NULL; }
@@ -1147,6 +1148,8 @@ char *cloud_kit_text(const CloudKit *k, const char *labels_json) {
         if (!pass) jb_printf(&b, "\n%s\n", kit_label(L, "reveal", "\"rclone reveal <password>\" shows the password itself."));
     }
     jb_printf(&b, "\n%s\n", kit_label(L, "keep", "If this kit and the key are lost, the files in this folder are gone for good."));
+    /* for Import Encrypted Folder… on another computer: which kind of account the folder is in (one of ours, plain) */
+    if (k->kind && k->kind[0] && strlen(k->kind) < 24 && text_ok(k->kind, 23)) jb_printf(&b, "\nLordOS-Kit: 1; provider: %s\n", k->kind);
     if (have) json_free(&d);
     if (b.oom || b.n > CLOUD_KIT_MAX) { if (b.p) explicit_bzero(b.p, b.n); jb_free(&b); return NULL; }
     return b.p;
@@ -1191,4 +1194,193 @@ int cloud_power_on_battery(const char *dir) {
 
 const char *cloud_pause_reason(int own, int all, int batt_opt, int on_batt) {
     return own ? "self" : all ? "all" : batt_opt && on_batt ? "battery" : "";
+}
+
+/* ---- reading a recovery kit back (phase 2) ---- */
+
+void cloud_kit_wipe(CloudKitParsed *o) { if (o) explicit_bzero(o, sizeof *o); }
+
+static int kit_bare(unsigned char c) { return isalnum(c) || c == '_' || c == '=' || c == ':' || c == '.' || c == '/' || c == '-'; }
+
+/* one shell word as cloud_kit_text writes them: bare characters, '…' and \' only. *p advances past it and one space.
+ * -1: anything else (a $, `, ;, |, &, (, ), ", a tab, an unclosed quote…): never guessed at */
+static int kit_word(const char **p, const char *end, char *out, size_t on) {
+    size_t o = 0;
+    const char *q = *p;
+    if (q >= end || *q == ' ') return -1;
+    while (q < end && *q != ' ') {
+        if (*q == '\'') {
+            q++;
+            while (q < end && *q != '\'') { if (o + 1 >= on) return -1; out[o++] = *q++; }
+            if (q >= end) return -1;
+            q++;
+        } else if (*q == '\\' && q + 1 < end && q[1] == '\'') {
+            if (o + 1 >= on) return -1;
+            out[o++] = '\'';
+            q += 2;
+        } else if (kit_bare((unsigned char)*q)) {
+            if (o + 1 >= on) return -1;
+            out[o++] = *q++;
+        } else return -1;
+    }
+    out[o] = 0;
+    if (q < end) q++;                         /* the one space between words */
+    if (q < end && *q == ' ') return -1;      /* never two */
+    *p = q;
+    return 0;
+}
+
+static int kit_folder_of(const char *remote, char *folder, size_t fn) {
+    if (strncmp(remote, "provider:", 9)) return -1;
+    const char *f = remote + 9;
+    size_t l = strlen(f);
+    if (!l || l >= fn || !cloud_rel_ok(f) || isspace((unsigned char)f[l - 1])) return -1;
+    memcpy(folder, f, l + 1);
+    return 0;
+}
+
+typedef struct { char folder[CLOUD_REL_MAX + 1], names[12], enc[12], dirs[8]; int have; } KitOpts;
+
+/* one option of either form; 0 taken, 1 not an option key, -1 bad or twice */
+static int kit_opt(KitOpts *k, const char *key, const char *v, unsigned *seen) {
+    static const char *const keys[] = { "remote", "filename_encryption", "directory_name_encryption", "filename_encoding" };
+    for (unsigned i = 0; i < 4; i++) {
+        if (strcmp(key, keys[i])) continue;
+        if (*seen & (1u << i)) return -1;
+        *seen |= 1u << i;
+        if (i == 0) return kit_folder_of(v, k->folder, sizeof k->folder);
+        if (i == 1) { if (!cloud_crypt_names_ok(v)) return -1; snprintf(k->names, sizeof k->names, "%s", v); return 0; }
+        if (i == 2) { if (strcmp(v, "true") && strcmp(v, "false")) return -1; snprintf(k->dirs, sizeof k->dirs, "%s", v); return 0; }
+        if (!cloud_crypt_encoding_ok(v)) return -1;
+        snprintf(k->enc, sizeof k->enc, "%s", v);
+        return 0;
+    }
+    return 1;
+}
+
+/* the options of one form are complete and agree: remote and filename_encryption given, the rest defaulted as rclone does */
+static int kit_opts_done(KitOpts *k, unsigned seen) {
+    if (!(seen & 1) || !(seen & 2)) return -1;
+    if (!(seen & 8)) snprintf(k->enc, sizeof k->enc, "base32");
+    const char *want = strcmp(k->names, "off") ? "true" : "false";
+    if (!(seen & 4)) snprintf(k->dirs, sizeof k->dirs, "%s", want);
+    if (strcmp(k->dirs, want)) return -1;     /* LordOS writes directory names as the file names: anything else isn't ours */
+    k->have = 1;
+    return 0;
+}
+
+int cloud_kit_parse(const char *text, size_t n, CloudKitParsed *o, const char **err) {
+    static const char CMD[] = "  rclone config create lordos-crypt crypt ";
+    static const char FIRST[] = "LordOS Cloud \xe2\x80\x94 ";
+    const char *e_bad = "cloud.kitBad";
+    *err = e_bad;
+    memset(o, 0, sizeof *o);
+    if (!text) return -1;
+    if (n > CLOUD_KIT_MAX) { *err = "cloud.kitTooBig"; return -1; }
+    if (memchr(text, 0, n)) return -1;
+    KitOpts c = { 0 }, f = { 0 };
+    unsigned cseen = 0, fseen = 0;
+    int in_sec = 0, cmd_lines = 0, sec_lines = 0, sec_type = 0, sec_pw = 0, sec_pw2 = 0, line_no = 0, have_kind = 0;
+    char *line = malloc(n + 1), *word = malloc(CLOUD_REL_MAX + 64);
+    if (!line || !word) { free(line); free(word); *err = "cloud.failed"; return -1; }
+    int bad = 0;
+    for (const char *p = text, *end = text + n; p < end && !bad; ) {
+        const char *nl = memchr(p, '\n', (size_t)(end - p));
+        const char *le = nl ? nl : end;
+        size_t l = (size_t)(le - p);
+        if (l && p[l - 1] == '\r') l--;                       /* CRLF */
+        memcpy(line, p, l);
+        line[l] = 0;
+        p = nl ? nl + 1 : end;
+        line_no++;
+        if (memchr(line, '\r', l) || !text_ok(line, CLOUD_KIT_MAX)) { bad = 1; break; }   /* a lone CR, a control character */
+        if (line_no == 1) {
+            if (strncmp(line, FIRST, sizeof FIRST - 1)) { bad = 1; break; }
+            /* the name in Files: the last "…" of the first line, if it is a name */
+            size_t ll = strlen(line);
+            if (ll >= 2 && line[ll - 1] == '"') {
+                const char *q = line + ll - 2;
+                while (q > line && *q != '"') q--;
+                if (*q == '"' && (size_t)(line + ll - 1 - (q + 1)) <= CLOUD_NAME_MAX) {
+                    char nm[CLOUD_NAME_MAX + 1];
+                    size_t nl2 = (size_t)(line + ll - 1 - (q + 1));
+                    memcpy(nm, q + 1, nl2);
+                    nm[nl2] = 0;
+                    if (cloud_name_ok(nm)) snprintf(o->name, sizeof o->name, "%s", nm);
+                }
+            }
+            continue;
+        }
+        if (in_sec) {
+            if (!line[0]) { in_sec = 0; continue; }
+            char *eq = strstr(line, " = ");
+            if (!eq || eq == line) { bad = 1; break; }
+            *eq = 0;
+            const char *key = line, *v = eq + 3;
+            if (!v[0]) { bad = 1; break; }
+            if (!strcmp(key, "type")) { if (sec_type++ || strcmp(v, "crypt")) bad = 1; continue; }
+            if (!strcmp(key, "password") || !strcmp(key, "password2")) {
+                int two = key[8] == '2';
+                if ((two ? sec_pw2++ : sec_pw++) || strlen(v) >= sizeof o->opass) { bad = 1; break; }
+                for (const char *q = v; *q; q++) if (!isalnum((unsigned char)*q) && *q != '-' && *q != '_' && *q != '=') bad = 1;
+                if (!bad) snprintf(two ? o->osalt : o->opass, sizeof o->opass, "%s", v);
+                continue;
+            }
+            if (kit_opt(&f, key, v, &fseen)) { bad = 1; break; }   /* 1: a key that isn't ours, -1: a bad value */
+            continue;
+        }
+        if (line[0] == '[') {
+            if (strcmp(line, "[lordos-crypt]") || sec_lines++) { bad = 1; break; }
+            in_sec = 1;
+            continue;
+        }
+        if (!strncmp(line, "LordOS-Kit:", 11)) {
+            static const char K[] = "LordOS-Kit: 1; provider: ";
+            const char *v = line + sizeof K - 1;
+            if (have_kind++ || strncmp(line, K, sizeof K - 1) || !v[0] || strlen(v) >= sizeof o->kind) { bad = 1; break; }
+            for (const char *q = v; *q; q++) if (!(islower((unsigned char)*q) || isdigit((unsigned char)*q) || *q == ' ' || *q == '-' || *q == '_')) bad = 1;
+            if (!bad) snprintf(o->kind, sizeof o->kind, "%s", v);
+            continue;
+        }
+        if (!strncmp(line, "  rclone", 8) || !strncmp(line, "rclone config", 13)) {
+            if (strncmp(line, CMD, sizeof CMD - 1) || cmd_lines++) { bad = 1; break; }
+            const char *q = line + sizeof CMD - 1, *qe = line + strlen(line);
+            int obscure_seen = 0, pw = 0, pw2 = 0;
+            while (q < qe && !bad) {
+                if (obscure_seen) { bad = 1; break; }            /* --obscure is the last word */
+                if (kit_word(&q, qe, word, CLOUD_REL_MAX + 64)) { bad = 1; break; }
+                if (!strcmp(word, "--obscure")) { obscure_seen = 1; continue; }
+                char *eq = strchr(word, '=');
+                if (!eq) { bad = 1; break; }
+                *eq = 0;
+                const char *v = eq + 1;
+                if (!strcmp(word, "password") || !strcmp(word, "password2")) {
+                    int two = word[8] == '2';
+                    if ((two ? pw2++ : pw++) || !v[0] || strlen(v) > CLOUD_CRYPT_PASS_MAX || !text_ok(v, CLOUD_CRYPT_PASS_MAX)) { bad = 1; break; }
+                    snprintf(two ? o->salt : o->pass, sizeof o->pass, "%s", v);
+                    continue;
+                }
+                if (kit_opt(&c, word, v, &cseen)) bad = 1;
+            }
+            if (!bad && (!obscure_seen || !pw)) bad = 1;
+            explicit_bzero(word, CLOUD_REL_MAX + 64);
+            continue;
+        }
+        /* prose in the person's language: ignored */
+    }
+    explicit_bzero(line, n + 1);
+    free(line);
+    free(word);
+    if (!bad && cmd_lines && kit_opts_done(&c, cseen)) bad = 1;
+    if (!bad && sec_lines && (kit_opts_done(&f, fseen) || !sec_type || !sec_pw)) bad = 1;
+    if (!bad && !c.have && !f.have) bad = 1;
+    if (!bad && c.have && f.have && (strcmp(c.folder, f.folder) || strcmp(c.names, f.names) || strcmp(c.enc, f.enc))) bad = 1;
+    if (bad) { cloud_kit_wipe(o); *err = e_bad; return -1; }
+    const KitOpts *k = c.have ? &c : &f;
+    snprintf(o->folder, sizeof o->folder, "%s", k->folder);
+    snprintf(o->names, sizeof o->names, "%s", k->names);
+    snprintf(o->enc, sizeof o->enc, "%s", k->enc);
+    if (!c.have) { o->pass[0] = o->salt[0] = 0; }               /* the plain key only from the command */
+    *err = NULL;
+    return 0;
 }

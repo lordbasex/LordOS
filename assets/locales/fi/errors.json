@@ -989,5 +989,13 @@
   "media.upscaleBusy": "Toista kuvaa parannetaan jo. Yritä uudelleen, kun se on valmis",
   "media.upscaleUnavailable": "Kuvan parannus ei ole käytettävissä (lord-upscale-apuohjelma puuttuu)",
   "media.upscaleFailed": "Kuvaa ei voitu parantaa",
-  "media.upscaleSaveFailed": "Parannettua kuvaa ei voitu tallentaa"
+  "media.upscaleSaveFailed": "Parannettua kuvaa ei voitu tallentaa",
+  "cloud.kitBad": "Tämä ei ole LordOS-palautuspaketti, tai sitä on muutettu. Mitään ei tuotu.",
+  "cloud.kitTooBig": "Tiedosto on liian suuri ollakseen palautuspaketti.",
+  "cloud.kitNoAccount": "Lisää ensin tili, jossa tämä salattu kansio on.",
+  "cloud.kitWrongKey": "Tämä avain ei avaa kansiota. Mitään ei tallennettu.",
+  "cloud.kitCantVerify": "Avainta ei voitu tarkistaa: kansiota ei voitu lukea. Yritä uudelleen, kun tili on yhdistetty.",
+  "cloud.kitFolderMissing": "Tällä tilillä ei ole salattua kansiota paketin osoittamassa paikassa. Valitse tili, jossa kansio on.",
+  "cloud.kitWrongProvider": "Paketin kansio on toisenlaisella tilillä.",
+  "cloud.kitGone": "Pakettitiedostoa ei enää ole, tai sitä on muutettu."
 }
