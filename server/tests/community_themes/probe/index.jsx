@@ -2,7 +2,8 @@
 // own, or to reach past its lord, must be refused. Each case aims at its own node id (101…), so lord-server's log
 // ("lord.setStyle refused (node N …)") shows each one was refused. Lines "CT …" go to the shell's log.
 import { startShell, View, configureWindows, ThemeProvider, settings, wm, useStore, createStore, Button, formatDate, refreshTrash,
-  TextInput, takeTextFocus, textFocusOwner, focusToken, restoreFocus } from '@lordos/sdk';
+  TextInput, takeTextFocus, textFocusOwner, focusToken, restoreFocus, desktopList, activeDesktop, statusItems, widgetPicker,
+  guestAppsMode, openWidgetPicker, flowDesktopKeys, lordosWallpapers } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, createContext, forwardRef } from 'react';
 
@@ -15,6 +16,16 @@ configureWindows({ apps: [...apps, { id: 'zzforged', name: 'Forged', Component: 
 out(`forged app opens ${!!wm.open('zzforged')}`);
 // wm: an allowlist of numbers and ids
 out(`wm.setArgs ${typeof wm.setArgs} wm.setProtected ${typeof wm.setProtected} wm.setMenus ${typeof wm.setMenus} wm.setPip ${typeof wm.setPip} wm.scriptMove ${typeof wm.scriptMove} wm.setCloseGuard ${typeof wm.setCloseGuard}`);
+// (0.8.9.6.3) LordOS's stores reach it read-only: no set or update on any of them; LordOS's data lists are frozen
+// copies; the widget picker opens only through openWidgetPicker
+const STORES = { desktopList, activeDesktop, statusItems, widgetPicker, guestAppsMode };
+out(`stores ${Object.entries(STORES).map(([n, st]) => `${n}.set ${typeof st.set} ${n}.update ${typeof st.update} ${n}.get ${typeof st.get}`).join(' ')}`);
+tryIt('guestAppsMode.set', () => guestAppsMode.set(true));
+tryIt('statusItems.set', () => statusItems.set([]));
+tryIt('flowDesktopKeys.push', () => flowDesktopKeys.push({ id: 'x' }));
+tryIt('lordosWallpapers change', () => { lordosWallpapers[0].src = '/etc/passwd'; });
+out(`guestAppsMode stays ${guestAppsMode.get()}`);
+setTimeout(() => { out(`picker before ${widgetPicker.get() === null}`); openWidgetPicker(); setTimeout(() => out(`picker opened ${!!(widgetPicker.get() && widgetPicker.get().display)}`), 200); }, 400);
 // forged elements: a host element (with a ref that would get the raw node), LordOS's raw component and a context's
 // Provider holding one, in children and in another prop
 const EL = Symbol.for('react.transitional.element');

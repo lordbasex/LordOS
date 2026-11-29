@@ -587,7 +587,23 @@ function exportValue(name, v) {
     return (...a) => { const r = v(...a.map((x) => sanitizeIn(x))); return typeof r === 'function' ? componentForTheme(r, 'Icon') : toTheme(r); };
   }
   if (typeof v === 'function') return (...a) => toTheme(v(...a.map((x) => sanitizeIn(x))));
+  // (0.8.9.6.3) LordOS's data in the list (flowDesktopKeys, classicDesktopKeys, lordosWallpapers): a frozen copy, never
+  // LordOS's own array, which the theme could change for the rest of the session (Settings → Wallpaper reads
+  // lordosWallpapers). Plain data as snapshot makes it; a shortcut table keeps its functions as they were (frozenCopy:
+  // snapshot's wrappers of them made React's host guard take the theme off). A store goes through readOnly in makeThemeSdk
+  if (v && typeof v === 'object' && !isStore(v)) return hasFunction(v) ? frozenCopy(v) : snapshot(v);
   return v;
+}
+const isStore = (v) => !!v && typeof v === 'object' && typeof v.get === 'function' && typeof v.subscribe === 'function';
+// a shortcut table (flowDesktopKeys): plain arrays and objects copied and frozen, its functions LordOS's as before (the
+// shortcut dispatcher takes them back through sanitizeIn and runs them tainted); never LordOS's own array
+const hasFunction = (v, d = 0) => d < 4 && (typeof v === 'function' || (!!v && typeof v === 'object' && Object.values(v).some((x) => hasFunction(x, d + 1))));
+function frozenCopy(v, d = 0) {
+  if (v === null || typeof v !== 'object' || d > 4) return v;
+  const proto = Object.getPrototypeOf(v);
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return v;
+  const c = Array.isArray(v) ? v.map((x) => frozenCopy(x, d + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, frozenCopy(x, d + 1)]));
+  return Object.freeze(c);
 }
 
 export function makeThemeSdk({ id, caps }) {
@@ -595,11 +611,15 @@ export function makeThemeSdk({ id, caps }) {
   const sdk = {};
   for (const n of COMPONENTS) if (SDK[n] !== undefined) sdk[n] = exportValue(n, SDK[n]);
   for (const n of FUNCTIONS) if (SDK[n] !== undefined) sdk[n] = exportValue(n, SDK[n]);
-  // LordOS's own stores in that list (desktopList, activeDesktop, statusItems, widgetPicker, guestAppsMode): useStore reads
-  // them as LordOS's (their state's own identity, copied once by snapshot), never as a theme's store, whose every read is
-  // a fresh sanitized copy: useSyncExternalStore then never saw the same snapshot twice and React re-rendered forever
-  // (minified error #185, 0.8.9.6.3). What the theme can reach doesn't change.
-  for (const n of FUNCTIONS) { const v = SDK[n]; if (v && typeof v === 'object' && typeof v.get === 'function' && typeof v.subscribe === 'function') sdkStores.add(v); }
+  // (0.8.9.6.3, approved by the maintainer on 2026-11-28) LordOS's own stores in that list (desktopList, activeDesktop,
+  // statusItems, widgetPicker, guestAppsMode) reach the theme only as read-only views (get and subscribe, as every other
+  // store here): never the store itself, whose set changed LordOS's state from the theme's code (guestAppsMode.set(true),
+  // statusItems.set([...])). Read through readOnly, useStore sees one frozen copy per state (snapshot), so React never
+  // re-renders forever either (minified error #185). The widget picker opens with openWidgetPicker below.
+  for (const n of FUNCTIONS) if (isStore(SDK[n])) sdk[n] = readOnly(SDK[n]);
+  // (0.8.9.6.3, approved on 2026-11-28) the theme's "Add widget": one closed action, no arguments: LordOS's own picker
+  // opens on the display under the pointer, as a theme's desktop menu opens it (widgetPicker.set({ display }))
+  sdk.openWidgetPicker = () => { SDK.widgetPicker.set({ display: SDK.pointerDisplay() || SDK.mainDisplay() }); };
   for (const [cap, names] of Object.entries(CAPABILITY)) {
     for (const n of names) {
       if (SDK[n] === undefined) continue;
