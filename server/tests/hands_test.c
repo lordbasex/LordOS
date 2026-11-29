@@ -864,35 +864,42 @@ static void native_guard(void) {
           "the clipboard's secret to an app: never while an agent is connected; its ordinary text: yes");
     /* an isolated app's own handsDeny and protected boxes (BOP_HANDS_MARKS, ws187 QA: an agent typed into Mail's
      * account sheet, which lord-server couldn't see): a point in a handsDeny box refuses, a protected one too, keys refuse
-     * while a handsDeny surface is open in that window, a bad message is refused whole */
+     * while any box shows, every window's boxes count, a bad message is refused whole */
     {
         BrokerHandsWin wins[BH_WINS], w;
         memset(wins, 0, sizeof wins);
+        CHECK(brokerhands_keys(wins, BH_WINS) == 0 && brokerhands_point(wins, BH_WINS, 10, 10) == 0, "no boxes: the app is the agent's");
         const char *sheet = "0 900 600 2 1 0 0 900 600 2 300 200 200 30";
         CHECK(!brokerhands_parse(sheet, strlen(sheet), &w) && w.n == 2 && w.k[0] == 1 && w.k[1] == 2 && w.b[1][2] == 200,
               "marks parse: Mail's sheet (its backdrop) and its password field");
         CHECK(!brokerhands_store(wins, BH_WINS, &w), "marks kept");
-        CHECK(brokerhands_point(wins, BH_WINS, 900, 600, 450, 120) == 1, "a click on the sheet's email field: handsDeny");
-        CHECK(brokerhands_point(wins, BH_WINS, 900, 600, 899, 599) == 1 && brokerhands_point(wins, BH_WINS, 900, 600, 900, 600) == 0,
+        CHECK(brokerhands_point(wins, BH_WINS, 450, 120) == 1, "a click on the sheet's email field: handsDeny");
+        CHECK(brokerhands_point(wins, BH_WINS, 899, 599) == 1 && brokerhands_point(wins, BH_WINS, 900, 600) == 0,
               "the sheet's backdrop covers the window, and only it");
-        CHECK(brokerhands_keys(wins, BH_WINS, 900, 600), "typing into the window with the sheet open: refused");
+        CHECK(brokerhands_keys(wins, BH_WINS) == 1, "typing into the window with the sheet open: refused (handsDeny)");
         const char *compose = "3 700 500 1 2 10 10 100 20";
         CHECK(!brokerhands_parse(compose, strlen(compose), &w) && !brokerhands_store(wins, BH_WINS, &w), "a second window's marks");
-        CHECK(brokerhands_point(wins, BH_WINS, 700, 500, 20, 15) == 2 && brokerhands_point(wins, BH_WINS, 700, 500, 300, 300) == 0,
-              "the second window (its size): its protected field only, not the first window's sheet");
-        CHECK(!brokerhands_keys(wins, BH_WINS, 700, 500), "keys to the second window: no handsDeny there");
-        CHECK(brokerhands_keys(wins, BH_WINS, 640, 480) && brokerhands_point(wins, BH_WINS, 640, 480, 300, 300) == 1,
-              "a window of no size it said (a resize on the way): every window's boxes (fail closed)");
+        CHECK(brokerhands_point(wins, BH_WINS, 20, 15) == 1 && brokerhands_point(wins, BH_WINS, 950, 15) == 0,
+              "security review 2: which window a box is in isn't known, so every window's boxes count (the sheet's too)");
         const char *closed = "0 900 600 0";
         CHECK(!brokerhands_parse(closed, strlen(closed), &w) && !brokerhands_store(wins, BH_WINS, &w) &&
-              !brokerhands_keys(wins, BH_WINS, 900, 600) && brokerhands_point(wins, BH_WINS, 900, 600, 450, 120) == 0,
-              "the sheet closed: the window is the agent's again");
+              brokerhands_point(wins, BH_WINS, 450, 120) == 0 && brokerhands_point(wins, BH_WINS, 20, 15) == 2,
+              "the sheet closed: only the other window's protected field is left");
+        CHECK(brokerhands_keys(wins, BH_WINS) == 2, "security review 3: keys refused while a protected node shows (it may hold the keys)");
+        const char *gone = "3 700 500 0";
+        CHECK(!brokerhands_parse(gone, strlen(gone), &w) && !brokerhands_store(wins, BH_WINS, &w) && brokerhands_keys(wins, BH_WINS) == 0,
+              "nothing left: keys go again");
         const char *bad[] = { "", "0 900 600", "0 900 600 1 3 0 0 10 10", "0 900 600 2 1 0 0 10 10", "0 900 600 1 1 0 0 0 10",
                               "-1 900 600 0", "0 900 600 1 1 0 0 10 10 junk", "0 900 600 33", "0 0 600 0", "0 900 600 1 1 -5 0 10 10",
                               "0 9999999 600 0", "0 900 600 1 1 0 0 10 10x" };
         int refused = 1;
         for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) refused &= brokerhands_parse(bad[i], strlen(bad[i]), &w) == -1;
         CHECK(refused, "malformed marks are refused");
+        uint32_t seq = 0;
+        CHECK(brokerhands_ack("ack 7", 5, &seq) == 1 && seq == 7, "security review 1: the app's ack of sync 7");
+        CHECK(brokerhands_ack("0 900 600 0", 11, &seq) == 0, "boxes are not an ack");
+        CHECK(brokerhands_ack("ack 0", 5, &seq) == -1 && brokerhands_ack("ack 7x", 6, &seq) == -1 && brokerhands_ack("ack 1234567", 11, &seq) == -1 &&
+              brokerhands_ack("ack ", 4, &seq) == -1, "a malformed ack is refused");
         BrokerHandsWin full[BH_WINS];
         memset(full, 0, sizeof full);
         for (int i = 0; i < BH_WINS; i++) { BrokerHandsWin x = { .used = 1, .key = i + 1, .w = 10, .h = 10, .n = 1, .k = { 2 }, .b = { { 0, 0, 1, 1 } } }; brokerhands_store(full, BH_WINS, &x); }
@@ -900,8 +907,7 @@ static void native_guard(void) {
         CHECK(brokerhands_store(full, BH_WINS, &x) == -1, "no room for a 17th window: said (brokersrv makes the app the person's)");
         BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 1 } };
         full[BH_WINS - 1] = all;
-        CHECK(brokerhands_keys(full, BH_WINS, 10, 10) && brokerhands_point(full, BH_WINS, 10, 10, 5, 5) == 1,
-              "a refused message's whole-app mark applies to every window, whatever its size");
+        CHECK(brokerhands_keys(full, BH_WINS) == 1 && brokerhands_point(full, BH_WINS, 5, 5) == 1, "a refused message's whole-app mark applies everywhere");
     }
     CHECK(handsbus_sandboxed(-1) && handsbus_sandboxed(0), "an unknown caller is taken as sandboxed");
     CHECK(!handsbus_sandboxed(getpid()), "this test is not sandboxed");

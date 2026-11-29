@@ -14,7 +14,7 @@
 static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
-    "not-grantable", "outside-window",
+    "not-grantable", "outside-window", "app-settling",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 

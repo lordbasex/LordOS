@@ -161,6 +161,24 @@ static void marks_update(AppWin *w) {
     marks_send(w, msg);
 }
 
+/* The session asks (brokersrv_hands_settle) after an AI agent's input: it flushed that input to us before asking, so it is
+ * in the Wayland socket now. It is read and run (and what it set off at once: React's commit, a sheet opening), every
+ * window says its boxes again, then the sync is acked: the session's next gated action sees what that input opened. */
+static void hands_sync(uint32_t seq, int wfd) {
+    while (wl_display_prepare_read(dpy) != 0) wl_display_dispatch_pending(dpy);
+    struct pollfd p = { .fd = wfd, .events = POLLIN };
+    if (poll(&p, 1, 0) > 0 && (p.revents & POLLIN)) wl_display_read_events(dpy); else wl_display_cancel_read(dpy);
+    wl_display_dispatch_pending(dpy);
+    for (int i = 0; i < 64; i++) if (js_tick(now_ms()) != 0) break;
+    if (js_wants_frame()) js_frame(now_ms());
+    for (int i = 0; i < MAX_WINS; i++) if (wins[i].used) { if (ui.dirty) wins[i].need_render = 1; marks_update(&wins[i]); }
+    ui.dirty = 0;
+    char msg[24];
+    snprintf(msg, sizeof msg, "ack %u", (unsigned)seq);
+    int st = BST_ERROR;
+    js_broker_rpc(BOP_HANDS_MARKS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
+}
+
 /* tell the app host (JS): "close" (the compositor asked), "focus" */
 static void win_event(const AppWin *w, const char *type) {
     char j[96];
@@ -700,6 +718,8 @@ int app_main(const char *id, const char *theme_bundle, const char *fonts) {
         if (pfd[0].revents & (POLLHUP | POLLERR)) break;
         int rk = keyrepeat_due(&krep, now_ms());
         if (rk >= 0) js_key(rk, 2);
+        uint32_t hs = js_broker_hands_sync_take();
+        if (hs) hands_sync(hs, wfd);
     }
     js_shutdown();
     wl_display_disconnect(dpy);

@@ -46,6 +46,8 @@ typedef struct {
     int fd, pid, used, resync; char id[48]; MAudio *mic; int mic_ringfd; int vault, sys;
     int packaged, comp_pid, comp_starts, status_on, comp_link;
     double status_at;
+    uint32_t hs_sent, hs_acked;         /* Hands: the last sync sent and the last the app acked (BOP_HANDS_MARKS "ack N") */
+    int hs_touched;                     /* Hands gave it input since its last ack */
 } AppConn;
 static AppConn apps[MAX_APPS];
 /* each app's handsDeny and protected boxes, window by window (BOP_HANDS_MARKS, brokerhands.c); cleared with its slot */
@@ -309,14 +311,16 @@ static int slot_of_pid(int pid) {
     for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].pid == pid) return i;
     return -1;
 }
-int brokersrv_hands_point(int pid, int lw, int lh, double x, double y) {
+int brokersrv_hands_point(int pid, double x, double y) {
     int i = slot_of_pid(pid);
-    return i < 0 ? 0 : brokerhands_point(hmarks[i], BH_WINS, lw, lh, x, y);
+    return i < 0 ? 0 : brokerhands_point(hmarks[i], BH_WINS, x, y);
 }
-int brokersrv_hands_keys(int pid, int lw, int lh) {
+int brokersrv_hands_keys(int pid) {
     int i = slot_of_pid(pid);
-    return i < 0 ? 0 : brokerhands_keys(hmarks[i], BH_WINS, lw, lh);
+    return i < 0 ? 0 : brokerhands_keys(hmarks[i], BH_WINS);
 }
+int brokersrv_is_app_pid(int pid) { return slot_of_pid(pid) >= 0; }
+void brokersrv_hands_touch(void) { for (int i = 0; i < MAX_APPS; i++) if (apps[i].used) apps[i].hs_touched = 1; }
 
 const char *brokersrv_app_of_pid(int pid) {
     if (pid <= 0) return NULL;
@@ -702,7 +706,14 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
          * doesn't parse, or doesn't fit, makes the whole window the person's (fail closed) */
         BrokerHandsWin w;
         int slot = (int)(a - apps);
-        if (brokerhands_parse(payload, h->len, &w) || brokerhands_store(hmarks[slot], BH_WINS, &w)) {
+        uint32_t seq = 0;
+        int ack = brokerhands_ack(payload, h->len, &seq);
+        if (ack == 1) {                     /* only the sync it was sent: an early or made-up number settles nothing */
+            if (seq == a->hs_sent) a->hs_acked = seq;
+            send_reply(fd, h->reqid, BST_OK, NULL, 0);
+            break;
+        }
+        if (ack < 0 || brokerhands_parse(payload, h->len, &w) || brokerhands_store(hmarks[slot], BH_WINS, &w)) {
             BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 1 } };
             for (int i = 0; i < BH_WINS; i++) if (!hmarks[slot][i].used || i == BH_WINS - 1) { hmarks[slot][i] = all; break; }
             fprintf(stderr, "broker: %s: a Hands marks message refused, the whole app is the person's now\n", a->id);
@@ -833,20 +844,16 @@ int brokersrv_pollfds(struct pollfd *pfd, int max) {
     return n;
 }
 
-void brokersrv_dispatch(struct pollfd *pfd, int n) {
-    int k = 0;
-    for (int i = 0; i < MAX_APPS && k < n; i++) {
-        if (!apps[i].used) continue;
-        struct pollfd *p = &pfd[k++];
-        if (!(p->revents & (POLLIN | POLLHUP | POLLERR))) continue;
+/* one message of app a, handled; -1 when the app was dropped (or no memory) */
+static int read_one(AppConn *a) {
         BrokerHdr h;
         char *buf = malloc(BROKER_MAX_MSG + 1);
-        if (!buf) continue;
+        if (!buf) return -1;
         struct iovec iov[2] = { { &h, sizeof h }, { buf, BROKER_MAX_MSG } };
         /* up to 16 fds (files for lord-maild, BOP_MAIL only; closed for anything else) */
         char cbuf[CMSG_SPACE(16 * sizeof(int))];
         struct msghdr m = { .msg_iov = iov, .msg_iovlen = 2, .msg_control = cbuf, .msg_controllen = sizeof cbuf };
-        ssize_t r = recvmsg(apps[i].fd, &m, MSG_CMSG_CLOEXEC);
+        ssize_t r = recvmsg(a->fd, &m, MSG_CMSG_CLOEXEC);
         int fds[16], nfds = 0;
         for (struct cmsghdr *c = CMSG_FIRSTHDR(&m); c; c = CMSG_NXTHDR(&m, c))
             if (c->cmsg_level == SOL_SOCKET && c->cmsg_type == SCM_RIGHTS) {
@@ -857,14 +864,54 @@ void brokersrv_dispatch(struct pollfd *pfd, int n) {
                     if (nfds < 16) fds[nfds++] = f; else close(f);
                 }
             }
-        if (r < (ssize_t)sizeof h || (m.msg_flags & MSG_CTRUNC)) { for (int j = 0; j < nfds; j++) close(fds[j]); free(buf); drop(&apps[i]); continue; }
+        if (r < (ssize_t)sizeof h || (m.msg_flags & MSG_CTRUNC)) { for (int j = 0; j < nfds; j++) close(fds[j]); free(buf); drop(a); return -1; }
         uint32_t len = (uint32_t)r - sizeof h;
-        if (h.len != len || len > BROKER_MAX_MSG) { for (int j = 0; j < nfds; j++) close(fds[j]); free(buf); drop(&apps[i]); continue; }
+        if (h.len != len || len > BROKER_MAX_MSG) { for (int j = 0; j < nfds; j++) close(fds[j]); free(buf); drop(a); return -1; }
         buf[len] = 0;
-        handle(&apps[i], &h, buf, fds, nfds);
+        handle(a, &h, buf, fds, nfds);
         for (int j = 0; j < nfds; j++) if (fds[j] >= 0) close(fds[j]);
         free(buf);
+        return 0;
+}
+
+void brokersrv_dispatch(struct pollfd *pfd, int n) {
+    int k = 0;
+    for (int i = 0; i < MAX_APPS && k < n; i++) {
+        if (!apps[i].used) continue;
+        struct pollfd *p = &pfd[k++];
+        if (!(p->revents & (POLLIN | POLLHUP | POLLERR))) continue;
+        read_one(&apps[i]);
     }
+}
+
+/* Hands (BOP_HANDS_MARKS): the agent's last input to this app must be in the boxes it said before the next gated action.
+ * Its Wayland input was flushed by the caller before the sync is sent, so the app finds it waiting when the sync comes
+ * (app/appclient.c hands_sync: it reads it, runs it, says its boxes, then acks). Its other messages are answered as usual
+ * meanwhile: one of them may be what it waits on. */
+int brokersrv_hands_settle(int pid, int timeout_ms) {
+    int i = slot_of_pid(pid);
+    if (i < 0) return 0;
+    AppConn *a = &apps[i];
+    if (!a->hs_touched && a->hs_acked == a->hs_sent) return 0;
+    a->hs_touched = 0;
+    a->hs_sent = a->hs_sent >= 999999 ? 1 : a->hs_sent + 1;
+    char j[32];
+    int n = snprintf(j, sizeof j, "{\"seq\":%u}", a->hs_sent);
+    if (send_event(a, "hands-sync", j, (size_t)n)) { a->hs_touched = 1; return -1; }
+    double until = mono_s() + timeout_ms / 1000.0;
+    while (a->used && a->pid == pid && a->hs_acked != a->hs_sent) {
+        int left = (int)((until - mono_s()) * 1000);
+        if (left <= 0) break;
+        struct pollfd p = { .fd = a->fd, .events = POLLIN };
+        int r = poll(&p, 1, left);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        if (read_one(a)) break;
+    }
+    if (a->used && a->pid == pid && a->hs_acked == a->hs_sent) return 0;
+    if (a->used && a->pid == pid) a->hs_touched = 1;      /* still owed: asked again next time */
+    fprintf(stderr, "broker: %s: Hands input not settled in %d ms: refused\n", a->used ? a->id : "app", timeout_ms);
+    return -1;
 }
 
 int brokersrv_audio_pollfds(struct pollfd *pfd, int max) {

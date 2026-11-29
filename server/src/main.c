@@ -1030,7 +1030,7 @@ static int hands_place(double x, double y, int *node) {
     if (w) return w;
     /* an isolated app's window: its own handsDeny and protected boxes (BOP_HANDS_MARKS), refused as in the shell's */
     int iso = wl_hands_isolated_point((float)x, (float)y, t);
-    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : 0;
+    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : iso < 0 ? HANDS_WHY_SETTLING : 0;
 }
 static int hands_node_place_id(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
@@ -1061,7 +1061,9 @@ static int hands_keys_place(void) {
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;
-        if (wl_hands_isolated_keys()) return HANDS_WHY_DENIED_NODE;   /* a handsDeny surface open in an isolated app */
+        /* an isolated app: a handsDeny surface open in it, a protected node (a password field may hold the keys) */
+        int iso = wl_hands_isolated_keys();
+        if (iso) return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PASSWORD : HANDS_WHY_SETTLING;
     }
     return 0;
 }
@@ -1080,15 +1082,18 @@ static void hands_move(double x, double y) {
         s->rdx = s->rdy = 0;
     }
     s->moved = 1;                           /* a hover over the same place still tells what is under it */
+    brokersrv_hands_touch();
     remote_settle(s);
 }
 static void hands_button(int button, int down) {
     Server *s = remote_server;
+    brokersrv_hands_touch();                /* isolated apps say their boxes again before the next action (hands_place) */
     if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
     Server *s = remote_server;
+    brokersrv_hands_touch();
     if (dy) { s->wheel += dy; remote_settle(s); }
     if (dx) { tp_route_wheel120(0, dx * 120); tp_route_wheel_flush(); }
 }
@@ -1096,6 +1101,7 @@ static void hands_wheel(int dx, int dy) {
 static void hands_keyev(int code, int value) {
     Server *s = remote_server;
     if (pkagent_blocks_injected(value)) return;
+    brokersrv_hands_touch();
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) s->alt = value != 0;
     if (code == KEY_LEFTMETA || code == KEY_RIGHTMETA) s->meta = value != 0;

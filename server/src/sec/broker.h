@@ -125,14 +125,26 @@ typedef struct { int used, key, w, h, n; int16_t b[BH_BOXES][4]; uint8_t k[BH_BO
 int  brokerhands_parse(const char *p, size_t len, BrokerHandsWin *out);
 /* keeps w in wins[max] (replacing the window of the same key; n 0 forgets it); -1 when there is no room */
 int  brokerhands_store(BrokerHandsWin *wins, int max, const BrokerHandsWin *w);
-/* a point (window coordinates) of a window of size lw x lh: 0 free, 1 handsDeny, 2 protected. The windows of that size
- * are asked; when none has it (a resize on the way), every one of the app's (fail closed) */
-int  brokerhands_point(const BrokerHandsWin *wins, int max, int lw, int lh, double x, double y);
-/* 1 when an agent's key to that window is refused: a handsDeny surface is open in it (the same choice of windows) */
-int  brokerhands_keys(const BrokerHandsWin *wins, int max, int lw, int lh);
+/* a point (window coordinates) of one of the app's windows: 0 free, 1 handsDeny, 2 protected. lord-server can't tell which
+ * of the app's windows a box belongs to (its Wayland toplevel and the app's window key aren't tied), so every window's
+ * boxes count (fail closed: a sheet open in one window keeps the same area of the others) */
+int  brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y);
+/* an agent's key to the app: 1 refused while a handsDeny surface is open in any of its windows, 2 while a protected
+ * node shows in one (a password field may hold the keys), 0 else */
+int  brokerhands_keys(const BrokerHandsWin *wins, int max);
+/* "ack N": the app has taken every input sent before sync N and said its boxes (1); 0 when it isn't an ack; -1 bad */
+int  brokerhands_ack(const char *p, size_t len, uint32_t *seq);
 /* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
-int  brokersrv_hands_point(int pid, int lw, int lh, double x, double y);
-int  brokersrv_hands_keys(int pid, int lw, int lh);
+int  brokersrv_hands_point(int pid, double x, double y);
+int  brokersrv_hands_keys(int pid);
+/* Hands gave input to isolated apps: every one must say its boxes again before the next gated action into it */
+void brokersrv_hands_touch(void);
+/* before a gated action into the app of `pid`: when it has had agent input since its last ack, a sync event is sent (the
+ * caller flushed its Wayland input first) and its broker messages are handled until it acks, at most timeout_ms.
+ * 0 settled (or not an isolated app), -1 not in time (the action is refused: fail closed) */
+int  brokersrv_hands_settle(int pid, int timeout_ms);
+/* 1 when `pid` is an isolated app's process */
+int  brokersrv_is_app_pid(int pid);
 /* The theme publishes its state (type "theme" or "locale", JSON) and it's forwarded live to every
  * isolated app; it's also kept for the ones that start later (BOP_STATE). */
 int  brokersrv_publish(const char *kind, const char *json, size_t len);

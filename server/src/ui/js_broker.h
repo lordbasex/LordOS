@@ -25,6 +25,8 @@ void app_windows_register(JSContext *c, JSValue lord);
 int  js_broker_rpc(int op, const void *payload, uint32_t len, int *status, char **out, uint32_t *outlen);
 int  js_broker_rpc_fd(int op, const void *payload, uint32_t len, char *info, size_t n);
 int  js_broker_send(int op, const void *payload, uint32_t len);
+/* Hands: the sync number the session asked for ("hands-sync"), 0 none; taken once */
+uint32_t js_broker_hands_sync_take(void);
 /* the same RPC passing fds (SCM_RIGHTS, at most 16) with the request: files for lord-maild */
 int  js_broker_rpc_fds(int op, const void *payload, uint32_t len, const int *fds, int nfds, int *status, char **out, uint32_t *outlen);
 /* lord.mail of the isolated system Mail, Calendar, Contacts and Reminders (js_brokermail.c) */

@@ -1,6 +1,8 @@
 /* brokerhands.c — Hands' rule for the broker's requests (broker.h brokersrv_hands_refuses, docs/HANDS.md) */
 #include "broker.h"
 
+#include <string.h>
+
 /* Hands (hands.h): what an isolated app asks that changes or reads a secret never runs on an AI agent's input: the
  * keyring, the vault's FIDO key, a secret to the clipboard; and the clipboard holding a secret is nobody's while an agent
  * is connected. 1 refused. */
@@ -58,18 +60,12 @@ int brokerhands_store(BrokerHandsWin *wins, int max, const BrokerHandsWin *w) {
     wins[at].used = 1;
     return 0;
 }
-/* the windows a window of that size may be: those of its size, else all of them; key -1 (a message refused: the whole
- * app is the person's) always */
-static int sized(const BrokerHandsWin *wins, int max, int lw, int lh) {
-    for (int i = 0; i < max; i++) if (wins[i].used && wins[i].w == lw && wins[i].h == lh) return 1;
-    return 0;
-}
-int brokerhands_point(const BrokerHandsWin *wins, int max, int lw, int lh, double x, double y) {
+int brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y) {
     if (!wins) return 0;
-    int only = sized(wins, max, lw, lh), why = 0;
+    int why = 0;
     for (int i = 0; i < max; i++) {
         const BrokerHandsWin *w = &wins[i];
-        if (!w->used || (only && w->key >= 0 && (w->w != lw || w->h != lh))) continue;
+        if (!w->used) continue;
         for (int j = 0; j < w->n; j++)
             if (x >= w->b[j][0] && y >= w->b[j][1] && x < w->b[j][0] + w->b[j][2] && y < w->b[j][1] + w->b[j][3]) {
                 if (w->k[j] == 1) return 1;
@@ -78,13 +74,24 @@ int brokerhands_point(const BrokerHandsWin *wins, int max, int lw, int lh, doubl
     }
     return why;
 }
-int brokerhands_keys(const BrokerHandsWin *wins, int max, int lw, int lh) {
+int brokerhands_keys(const BrokerHandsWin *wins, int max) {
     if (!wins) return 0;
-    int only = sized(wins, max, lw, lh);
+    int why = 0;
     for (int i = 0; i < max; i++) {
         const BrokerHandsWin *w = &wins[i];
-        if (!w->used || (only && w->key >= 0 && (w->w != lw || w->h != lh))) continue;
-        for (int j = 0; j < w->n; j++) if (w->k[j] == 1) return 1;
+        if (!w->used) continue;
+        for (int j = 0; j < w->n; j++) {
+            if (w->k[j] == 1) return 1;
+            why = 2;
+        }
     }
-    return 0;
+    return why;
+}
+int brokerhands_ack(const char *p, size_t len, uint32_t *seq) {
+    if (!p || len < 4 || memcmp(p, "ack ", 4)) return 0;
+    const char *s = p + 4, *end = p + len;
+    long v;
+    if (num(&s, end, 1, 999999, &v) || s != end) return -1;
+    *seq = (uint32_t)v;
+    return 1;
 }

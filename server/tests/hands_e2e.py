@@ -42,7 +42,8 @@
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
 #  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail, a "linux" window to the agent) takes
 #      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
-#      typing (hidden-from-agent), as a session window's would.
+#      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
+#      too (the app says its boxes again after the agent's input, before the next action).
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1151,7 +1152,9 @@ def isolated_deny():
         check(not t.startswith('ERROR'), f'typing there goes ({t[:80]})')
         c = a.text('computer', action='left_click', coordinate=[ax, ay])
         check(not c.startswith('ERROR'), f'a click on Add Account goes ({c[:80]})')
-        time.sleep(1.5)
+        # at once, no wait (security review 1): the app must say what the click opened before the next action is gated
+        t = a.text('computer', action='type', text='first@example.com')
+        check(t.startswith('ERROR') and 'hidden-from-agent' in t, f'typing right after the click that opened the sheet is refused ({t[:90]})')
         c = a.text('computer', action='left_click', coordinate=[x + w // 2, y + h // 2])
         check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'a click on the Add Account sheet is refused ({c[:90]})')
         t = a.text('computer', action='type', text='someone@example.com')

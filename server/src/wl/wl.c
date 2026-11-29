@@ -6087,18 +6087,37 @@ int wl_text_caret(float *x, float *y, float *w, float *h) {
     return 1;
 }
 /* Hands (docs/HANDS.md): an isolated LordOS app's window has no node tree here; its own engine tells the broker where its
- * handsDeny and protected nodes are (BOP_HANDS_MARKS). 0 free, 1 handsDeny, 2 protected at the desktop point (x, y). */
+ * handsDeny and protected nodes are (BOP_HANDS_MARKS). Before they are asked, the agent's input the app hasn't taken yet
+ * is sent to it and it says its boxes again (brokersrv_hands_settle): what the agent's last click or key opened counts.
+ * 0 free, 1 handsDeny, 2 protected, -1 not settled in time. */
+#define HANDS_SETTLE_MS 250
+static int hands_settle(struct wl_client *c) {
+    int pid = (int)client_pid(c);
+    if (!brokersrv_is_app_pid(pid)) return 0;
+    wl_client_flush(c);                 /* its input first: the sync after it finds it waiting */
+    return brokersrv_hands_settle(pid, HANDS_SETTLE_MS) ? -1 : pid;
+}
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;
     float lx = 0, ly = 0, ox, oy;
     Surf *t = surface_under(x, y, hit, &lx, &ly), *top = toplevel_of(t);
-    if (!top || !top->client || !origin(top, &ox, &oy)) return 0;
-    return brokersrv_hands_point((int)client_pid(top->client), top->lw, top->lh, x - ox, y - oy);
+    if (!top || !top->client) return 0;
+    int pid = hands_settle(top->client);
+    if (pid <= 0) return pid;
+    /* after the settle (its handling may have moved or closed the window): where the point is in it now */
+    t = surface_under(x, y, hit, &lx, &ly);
+    top = toplevel_of(t);
+    if (!top || !top->client || (int)client_pid(top->client) != pid || !origin(top, &ox, &oy)) return 1;
+    return brokersrv_hands_point(pid, x - ox, y - oy);
 }
-/* 1 when the window with the keyboard is an isolated app's with a handsDeny surface open */
+/* the window with the keyboard is an isolated app's: 1 a handsDeny surface is open in it, 2 a protected node shows, -1 not
+ * settled in time */
 int wl_hands_isolated_keys(void) {
     Surf *top = dpy ? toplevel_of(key_focus) : NULL;
-    return top && top->client ? brokersrv_hands_keys((int)client_pid(top->client), top->lw, top->lh) : 0;
+    if (!top || !top->client) return 0;
+    int pid = hands_settle(top->client);
+    if (pid <= 0) return pid;
+    return brokersrv_hands_keys(pid);
 }
 int wl_focus_protected(void) {
     Surf *top = dpy ? toplevel_of(key_focus) : NULL;

@@ -1404,17 +1404,25 @@ scroll bar in Text Editor (#264), "Close the window when the machine stops" in M
   engine tells lord-server, over a new broker message `BOP_HANDS_MARKS` (`server/src/app/appclient.c` →
   `sec/brokersrv.c`, pure rules in `sec/brokerhands.c`), the boxes of each of its windows that are `handsDeny` or
   protected: laid out and sent whenever they change, before the frame that shows them and before the next input is
-  read. lord-server keeps them per app process and per window (matched by the window's size; when none matches, every
-  window of that app counts) and the Hands gate checks them: a pointer action (click, hover, scroll, a drag's start and
-  drop) on a `handsDeny` box is refused `Refused (hidden-from-agent)`, on a protected one `protected`
-  (`main.c` `hands_place` → `wl_hands_isolated_point`), and every agent key and typed character goes nowhere while a
-  `handsDeny` surface is open in the window with the keyboard (`hands_keys_place` → `wl_hands_isolated_keys`). The
-  message can only take an agent's input away from the app's own window, never give anything; one that doesn't parse
-  or doesn't fit makes the whole app the person's (fail closed); more than 32 boxes in a window send the whole window.
-  Tests: `build/hands-test` (parsing, a click in the sheet, the second window, a resize, malformed messages, the
-  whole-app fallback) and `tests/hands_e2e.py` case 14 (the real isolated Mail on the QA desktop: its search field takes
-  a click and typing, Add Account opens the sheet, then a click on it, typing, Return and a click on Add Account under
-  its backdrop are all refused as hidden-from-agent).
+  read. lord-server keeps them per app process; it can't tell which of the app's windows a box is in, so every
+  window's boxes count (fail closed). The Hands gate checks them: a pointer action (click, hover, scroll, a drag's start
+  and drop) on a `handsDeny` box is refused `Refused (hidden-from-agent)`, on a protected one `protected`
+  (`main.c` `hands_place` → `wl_hands_isolated_point`); every agent key and typed character is refused while a
+  `handsDeny` surface is open in the app with the keyboard (`hidden-from-agent`), or a protected node shows in it
+  (`password`: a password field may hold the keys) (`hands_keys_place` → `wl_hands_isolated_keys`). **No stale boxes**:
+  after any agent input reaches isolated apps, the next gated action into one first flushes its Wayland input, sends it
+  a `hands-sync` event and handles its broker messages until it acks that sync (`BOP_HANDS_MARKS "ack N"`, only the
+  number sent counts); the app reads and runs that input, says its boxes again, then acks (`appclient.c` `hands_sync`).
+  Not in 250 ms: `Refused (app-settling)` (fail closed). So a click that opens the sheet, and the typing right after it,
+  are refused even with no wait; this runs before every typed character too. The message can only take an agent's
+  input away from the app's own windows, never give anything; one that doesn't parse or doesn't fit makes the whole app
+  the person's (fail closed); more than 32 boxes in a window send the whole window. Left as is: a timer of the app that
+  opens a surface after the sync's ack and before the agent's next input is delivered (the app's own later change, not
+  the agent's input). Tests: `build/hands-test` (parsing, a click in the sheet, every window's boxes, keys refused for a
+  protected node, acks, malformed messages, the whole-app fallback) and `tests/hands_e2e.py` case 14 (the real isolated
+  Mail on the QA desktop: its search field takes a click and typing; Add Account opens the sheet and typing right after
+  that click, with no wait, is refused; then a click on the sheet, typing, Return and a click on Add Account under its
+  backdrop are all refused as hidden-from-agent; without the sync the immediate typing reached the sheet).
 - **Hands: an AI agent's input no longer takes a screen capture or recording through Screenshots** (security scan of
   0.8.9.6.2, F1). An agent could press ❖⇧3 (or ❖⇧4, Print Screen, a toolbar button) and get a full, unredacted PNG
   of every display in `~/Pictures/Screenshots` and on the clipboard, including the handsDeny pages and the windows

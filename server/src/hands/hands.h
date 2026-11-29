@@ -124,6 +124,8 @@ enum {
     HANDS_WHY_GRANT_KEY,        /* "grant-key": Enter or a shortcut in a lent window (a form's submit is the person's) */
     HANDS_WHY_NOT_GRANTABLE,    /* "not-grantable": the window can't be lent (not a person-only surface the person may lend) */
     HANDS_WHY_MARK_WINDOW,      /* "outside-window": a marker on something that isn't the turn's window */
+    HANDS_WHY_SETTLING,         /* "app-settling": an isolated app hasn't said yet where its person-only surfaces are after
+                                 * the agent's last input (BOP_HANDS_MARKS's ack, brokersrv_hands_settle): fail closed */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
