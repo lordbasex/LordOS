@@ -53,6 +53,7 @@ int  fstrash_put_at(int dirfd, const char *name, const char *real, char *dest, s
 /* List: calls fn for each item (id = real path inside .../files). */
 typedef void (*FsTrashFn)(void *ud, const char *id, const char *name, const char *orig, const char *date, int dir, double size);
 void fstrash_list(FsTrashFn fn, void *ud);
+int  fstrash_any(void);                  /* 1: some trash holds something (no sizes; thread-safe) */
 int  fstrash_restore(const char *id, char *err, size_t errlen);
 int  fstrash_remove(const char *id, char *err, size_t errlen);          /* delete permanently */
 int  fstrash_empty(void);

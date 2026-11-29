@@ -634,6 +634,28 @@ void fstrash_list(FsTrashFn fn, void *ud) {
     }
 }
 
+/* Whether any trash holds something: the first name of each one's files/ folder, no sizes and no walk (the Dock's full
+ * or empty icon, issue #291: fstrash_list's sizes walked every trashed folder whole, 13.7 s on the interface's thread on
+ * one computer). Thread-safe (its own list of trashes), so it runs on an fsasync.c worker. */
+int fstrash_any(void) {
+    TrashDirs *t = malloc(sizeof *t);
+    if (!t) return 0;
+    t->n = 0;
+    pathf(t->dirs[t->n++], PATH_MAX, "%s/.local/share/Trash", home);
+    fs_volumes(vol_dir_cb, t);
+    int any = 0;
+    for (int i = 0; i < t->n && !any; i++) {
+        char files[PATH_MAX + 8];
+        pathf(files, sizeof files, "%s/files", t->dirs[i]);
+        DIR *d = opendir(files);
+        struct dirent *e;
+        while (d && !any && (e = readdir(d))) any = strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
+        if (d) closedir(d);
+    }
+    free(t);
+    return any;
+}
+
 /* valid id: a direct child of <trash>/files. Returns the trash and the name. */
 static int trash_id(const char *id, char *dir, size_t dn, char *name, size_t nn) {
     TrashDirs *t = trash_dirs();
