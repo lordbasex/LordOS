@@ -837,6 +837,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   number in them: `hands: claude grant begun 1` and `… ok grant 1` reach the log as docs/HANDS.md says. Tested by
   `tests/hands_e2e.py` 11b (set_value and a click in the lent Backups window work, its `{final}` button is refused as
   final-action).
+- **Settings → Appearance → a style's settings → Windows: the two button rows have their own names**
+  (0.8.9.6.3~ws186 QA). The row that puts the window buttons on the left or the right and the row that picks their
+  size were both called "Window buttons" ("Botones de ventana"). They are now "Button side" and "Button size" ("Lado de
+  los botones", "Tamaño de los botones"; "Lado dos botões", "Tamanho dos botões"), in every UI language.
 - **Window corners: a Linux app that draws its own title bar is rounded like every other window, and a maximized
   window in a style with gaps keeps its corners** (0.8.9.6.3~ws185 QA, seen in Celeste and Meridian). Google Chrome's
   profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window
