@@ -2,15 +2,47 @@
   "format": 1,
   "kind": "lordos-themes-catalog",
   "sequence": 1,
-  "updated": "2026-11-28T16:41:59Z",
-  "expires": "2027-02-26T16:41:59Z",
+  "updated": "2026-11-29T05:05:18Z",
+  "expires": "2027-02-27T05:05:18Z",
   "categories": [
     {
       "id": "familiar",
       "name": {
         "en": "Familiar",
         "es": "Conocidos",
-        "pt": "Conhecidos"
+        "pt": "Conhecidos",
+        "fr": "Familiers",
+        "it": "Familiari",
+        "lt": "Pažįstami",
+        "id": "Akrab",
+        "ja": "おなじみ",
+        "de": "Vertraut",
+        "hi": "जाने-पहचाने",
+        "ms": "Biasa",
+        "bn": "পরিচিত",
+        "zh-Hans": "熟悉",
+        "zh-Hant": "熟悉",
+        "uk": "Звичні",
+        "pl": "Znajome",
+        "ar": "مألوفة",
+        "vi": "Quen thuộc",
+        "sv": "Bekanta",
+        "el": "Γνώριμα",
+        "nl": "Vertrouwd",
+        "tr": "Tanıdık",
+        "hu": "Ismerős",
+        "fa": "آشنا",
+        "ru": "Привычные",
+        "ro": "Familiare",
+        "fi": "Tutut",
+        "ur": "جانے پہچانے",
+        "bg": "Познати",
+        "ko": "익숙한",
+        "th": "คุ้นเคย",
+        "az": "Tanış",
+        "ca": "Coneguts",
+        "fil": "Pamilyar",
+        "sw": "Zinazojulikana"
       }
     },
     {
@@ -18,7 +50,39 @@
       "name": {
         "en": "Productivity",
         "es": "Productividad",
-        "pt": "Produtividade"
+        "pt": "Produtividade",
+        "fr": "Productivité",
+        "it": "Produttività",
+        "lt": "Produktyvumas",
+        "id": "Produktivitas",
+        "ja": "生産性",
+        "de": "Produktivität",
+        "hi": "उत्पादकता",
+        "ms": "Produktiviti",
+        "bn": "উৎপাদনশীলতা",
+        "zh-Hans": "效率",
+        "zh-Hant": "生產力",
+        "uk": "Продуктивність",
+        "pl": "Produktywność",
+        "ar": "الإنتاجية",
+        "vi": "Năng suất",
+        "sv": "Produktivitet",
+        "el": "Παραγωγικότητα",
+        "nl": "Productiviteit",
+        "tr": "Verimlilik",
+        "hu": "Termelékenység",
+        "fa": "بهره‌وری",
+        "ru": "Продуктивность",
+        "ro": "Productivitate",
+        "fi": "Tuottavuus",
+        "ur": "پیداواریت",
+        "bg": "Продуктивност",
+        "ko": "생산성",
+        "th": "การทำงาน",
+        "az": "Məhsuldarlıq",
+        "ca": "Productivitat",
+        "fil": "Pagiging Produktibo",
+        "sw": "Tija"
       }
     },
     {
@@ -26,7 +90,39 @@
       "name": {
         "en": "Minimal",
         "es": "Minimalistas",
-        "pt": "Minimalistas"
+        "pt": "Minimalistas",
+        "fr": "Minimalistes",
+        "it": "Minimalisti",
+        "lt": "Minimalistiniai",
+        "id": "Minimalis",
+        "ja": "ミニマル",
+        "de": "Minimalistisch",
+        "hi": "मिनिमल",
+        "ms": "Minimalis",
+        "bn": "মিনিমাল",
+        "zh-Hans": "极简",
+        "zh-Hant": "極簡",
+        "uk": "Мінімалістичні",
+        "pl": "Minimalistyczne",
+        "ar": "بسيطة",
+        "vi": "Tối giản",
+        "sv": "Minimalistiska",
+        "el": "Μινιμαλιστικά",
+        "nl": "Minimalistisch",
+        "tr": "Sade",
+        "hu": "Minimalista",
+        "fa": "مینیمال",
+        "ru": "Минималистичные",
+        "ro": "Minimaliste",
+        "fi": "Minimalistiset",
+        "ur": "سادہ",
+        "bg": "Минималистични",
+        "ko": "미니멀",
+        "th": "มินิมอล",
+        "az": "Minimal",
+        "ca": "Minimalistes",
+        "fil": "Minimal",
+        "sw": "Rahisi"
       }
     },
     {
@@ -34,7 +130,39 @@
       "name": {
         "en": "Retro",
         "es": "Retro",
-        "pt": "Retrô"
+        "pt": "Retrô",
+        "fr": "Rétro",
+        "it": "Retrò",
+        "lt": "Retro",
+        "id": "Retro",
+        "ja": "レトロ",
+        "de": "Retro",
+        "hi": "रेट्रो",
+        "ms": "Retro",
+        "bn": "রেট্রো",
+        "zh-Hans": "复古",
+        "zh-Hant": "復古",
+        "uk": "Ретро",
+        "pl": "Retro",
+        "ar": "كلاسيكية",
+        "vi": "Hoài cổ",
+        "sv": "Retro",
+        "el": "Ρετρό",
+        "nl": "Retro",
+        "tr": "Retro",
+        "hu": "Retró",
+        "fa": "رترو",
+        "ru": "Ретро",
+        "ro": "Retro",
+        "fi": "Retro",
+        "ur": "ریٹرو",
+        "bg": "Ретро",
+        "ko": "레트로",
+        "th": "ย้อนยุค",
+        "az": "Retro",
+        "ca": "Retro",
+        "fil": "Retro",
+        "sw": "Za Zamani"
       }
     },
     {
@@ -42,7 +170,39 @@
       "name": {
         "en": "Anime",
         "es": "Anime",
-        "pt": "Anime"
+        "pt": "Anime",
+        "fr": "Anime",
+        "it": "Anime",
+        "lt": "Anime",
+        "id": "Anime",
+        "ja": "アニメ",
+        "de": "Anime",
+        "hi": "एनीमे",
+        "ms": "Anime",
+        "bn": "অ্যানিমে",
+        "zh-Hans": "动漫",
+        "zh-Hant": "動漫",
+        "uk": "Аніме",
+        "pl": "Anime",
+        "ar": "أنمي",
+        "vi": "Anime",
+        "sv": "Anime",
+        "el": "Anime",
+        "nl": "Anime",
+        "tr": "Anime",
+        "hu": "Anime",
+        "fa": "انیمه",
+        "ru": "Аниме",
+        "ro": "Anime",
+        "fi": "Anime",
+        "ur": "اینیمے",
+        "bg": "Аниме",
+        "ko": "애니메이션",
+        "th": "อนิเมะ",
+        "az": "Anime",
+        "ca": "Anime",
+        "fil": "Anime",
+        "sw": "Anime"
       }
     }
   ],
@@ -62,7 +222,39 @@
       "description": {
         "en": "A menu bar on top and a Dock at the bottom, with soft glass and rounded corners. Open it and you already know how to use it.",
         "es": "Una barra de menús arriba y un Dock abajo, con vidrio suave y esquinas redondeadas. Lo abrís y ya sabés usarlo.",
-        "pt": "Uma barra de menus em cima e um Dock embaixo, com vidro suave e cantos arredondados. Você abre e já sabe usar."
+        "pt": "Uma barra de menus em cima e um Dock embaixo, com vidro suave e cantos arredondados. Você abre e já sabe usar.",
+        "fr": "Une barre de menus en haut et un Dock en bas, avec un verre doux et des coins arrondis. Vous l'ouvrez et vous savez déjà vous en servir.",
+        "it": "Una barra dei menu in alto e un Dock in basso, con vetro morbido e angoli arrotondati. Lo apri e sai già come usarlo.",
+        "lt": "Meniu juosta viršuje ir Dock apačioje, su švelniu stiklu ir apvaliais kampais. Atidarote ir jau mokate naudotis.",
+        "id": "Bilah menu di atas dan Dock di bawah, dengan kaca lembut dan sudut membulat. Buka saja dan Anda sudah tahu cara memakainya.",
+        "ja": "上にメニューバー、下に Dock。やわらかなガラスと丸い角。開けばすぐに使い方がわかります。",
+        "de": "Oben eine Menüleiste, unten ein Dock, mit weichem Glas und runden Ecken. Sie öffnen es und wissen schon, wie es geht.",
+        "hi": "ऊपर मेनू बार और नीचे Dock, नरम काँच और गोल कोनों के साथ। खोलते ही आप जान जाते हैं कि इसे कैसे चलाना है।",
+        "ms": "Bar menu di atas dan Dock di bawah, dengan kaca lembut dan bucu bulat. Buka sahaja dan anda sudah tahu cara menggunakannya.",
+        "bn": "উপরে মেনু বার আর নিচে Dock, নরম কাচ আর গোল কোণ সহ। খুললেই আপনি জানেন কীভাবে ব্যবহার করতে হয়।",
+        "zh-Hans": "顶部是菜单栏，底部是 Dock，柔和的玻璃质感和圆角。打开就会用。",
+        "zh-Hant": "頂部是選單列，底部是 Dock，柔和的玻璃質感和圓角。打開就會用。",
+        "uk": "Рядок меню вгорі й Dock унизу, з м'яким склом і заокругленими кутами. Відкриваєте — і вже вмієте користуватися.",
+        "pl": "Pasek menu u góry i Dock na dole, z miękkim szkłem i zaokrąglonymi rogami. Otwierasz i już wiesz, jak z niego korzystać.",
+        "ar": "شريط قوائم في الأعلى وDock في الأسفل، بزجاج ناعم وزوايا مستديرة. تفتحه فتعرف كيف تستخدمه.",
+        "vi": "Thanh menu ở trên và Dock ở dưới, với kính mềm và góc bo tròn. Mở ra là bạn đã biết cách dùng.",
+        "sv": "En menyrad överst och en Dock nederst, med mjukt glas och rundade hörn. Du öppnar den och vet redan hur den fungerar.",
+        "el": "Μια γραμμή μενού επάνω και ένα Dock κάτω, με απαλό γυαλί και στρογγυλές γωνίες. Το ανοίγετε και ξέρετε ήδη πώς να το χρησιμοποιήσετε.",
+        "nl": "Een menubalk bovenaan en een Dock onderaan, met zacht glas en ronde hoeken. Je opent het en weet al hoe het werkt.",
+        "tr": "Üstte bir menü çubuğu, altta bir Dock; yumuşak cam ve yuvarlak köşelerle. Açtığınızda nasıl kullanılacağını zaten bilirsiniz.",
+        "hu": "Fent menüsor, lent Dock, lágy üveggel és lekerekített sarkokkal. Megnyitja, és már tudja is használni.",
+        "fa": "نوار منو در بالا و Dock در پایین، با شیشهٔ نرم و گوشه‌های گرد. بازش می‌کنید و از قبل می‌دانید چطور کار می‌کند.",
+        "ru": "Строка меню сверху и Dock снизу, с мягким стеклом и скруглёнными углами. Открываете — и уже знаете, как пользоваться.",
+        "ro": "O bară de meniu sus și un Dock jos, cu sticlă moale și colțuri rotunjite. Îl deschideți și știți deja să-l folosiți.",
+        "fi": "Valikkopalkki ylhäällä ja Dock alhaalla, pehmeää lasia ja pyöristetyt kulmat. Avaat sen ja osaat jo käyttää sitä.",
+        "ur": "اوپر مینو بار اور نیچے Dock، نرم شیشے اور گول کونوں کے ساتھ۔ کھولتے ہی آپ جانتے ہیں کہ اسے کیسے استعمال کرنا ہے۔",
+        "bg": "Лента с менюта горе и Dock долу, с меко стъкло и заоблени ъгли. Отваряте го и вече знаете как се ползва.",
+        "ko": "위쪽에 메뉴 막대, 아래쪽에 Dock, 부드러운 유리와 둥근 모서리. 열자마자 쓰는 법을 압니다.",
+        "th": "แถบเมนูด้านบนและ Dock ด้านล่าง พร้อมกระจกนุ่มและมุมโค้งมน เปิดมาก็รู้วิธีใช้ทันที",
+        "az": "Yuxarıda menyu zolağı, aşağıda Dock, yumşaq şüşə və yuvarlaq künclərlə. Açırsınız və artıq necə istifadə edəcəyinizi bilirsiniz.",
+        "ca": "Una barra de menús a dalt i un Dock a baix, amb vidre suau i cantonades arrodonides. L'obres i ja saps com fer-lo servir.",
+        "fil": "Isang menu bar sa itaas at isang Dock sa ibaba, na may malambot na salamin at bilugang sulok. Buksan mo at alam mo na kung paano gamitin.",
+        "sw": "Upau wa menyu juu na Dock chini, kwa kioo laini na pembe za mviringo. Ukiifungua tayari unajua kuitumia."
       },
       "points": {
         "en": [
@@ -79,6 +271,166 @@
           "Um Dock com ampliação e as ações de cada app",
           "Um lançador de apps e a Central de controle",
           "Janelas que se encaixam nas bordas da tela"
+        ],
+        "fr": [
+          "Un Dock qui grossit, avec les actions de chaque app",
+          "Un lanceur d'apps et le Centre de contrôle",
+          "Des fenêtres qui s'ancrent aux bords de l'écran"
+        ],
+        "it": [
+          "Un Dock che ingrandisce, con le azioni di ogni app",
+          "Un avvio app e il Centro di controllo",
+          "Finestre che si agganciano ai bordi dello schermo"
+        ],
+        "lt": [
+          "Didinantis Dock su kiekvienos programos veiksmais",
+          "Programų paleidiklis ir Valdymo centras",
+          "Langai, prisiglaudžiantys prie ekrano kraštų"
+        ],
+        "id": [
+          "Dock yang membesar, dengan tindakan setiap aplikasi",
+          "Peluncur aplikasi dan Pusat Kontrol",
+          "Jendela yang menempel ke tepi layar"
+        ],
+        "ja": [
+          "拡大表示する Dock とアプリごとの操作",
+          "アプリランチャーとコントロールセンター",
+          "画面の端にスナップするウインドウ"
+        ],
+        "de": [
+          "Ein vergrößerndes Dock mit den Aktionen jeder App",
+          "Ein App-Starter und das Kontrollzentrum",
+          "Fenster, die an den Bildschirmrändern einrasten"
+        ],
+        "hi": [
+          "बड़ा होने वाला Dock, हर ऐप के कामों के साथ",
+          "ऐप लॉन्चर और कंट्रोल सेंटर",
+          "स्क्रीन के किनारों पर टिकने वाली विंडो"
+        ],
+        "ms": [
+          "Dock yang membesar, dengan tindakan setiap aplikasi",
+          "Pelancar aplikasi dan Pusat Kawalan",
+          "Tetingkap yang melekat pada tepi skrin"
+        ],
+        "bn": [
+          "বড় হয়ে ওঠা Dock, প্রতিটি অ্যাপের কাজ সহ",
+          "অ্যাপ লঞ্চার আর কন্ট্রোল সেন্টার",
+          "স্ক্রিনের কিনারায় বসে যাওয়া উইন্ডো"
+        ],
+        "zh-Hans": [
+          "会放大的 Dock，带有每个应用的操作",
+          "应用启动器和控制中心",
+          "窗口可吸附到屏幕边缘"
+        ],
+        "zh-Hant": [
+          "會放大的 Dock，附有每個 App 的動作",
+          "App 啟動器和控制中心",
+          "視窗可貼齊螢幕邊緣"
+        ],
+        "uk": [
+          "Dock, що збільшується, з діями кожної програми",
+          "Запускач програм і Центр керування",
+          "Вікна, що прилипають до країв екрана"
+        ],
+        "pl": [
+          "Powiększający się Dock z akcjami każdej aplikacji",
+          "Program uruchamiający i Centrum sterowania",
+          "Okna przyciągane do krawędzi ekranu"
+        ],
+        "ar": [
+          "Dock يكبّر الأيقونات مع إجراءات كل تطبيق",
+          "مشغّل تطبيقات ومركز التحكم",
+          "نوافذ تلتصق بحواف الشاشة"
+        ],
+        "vi": [
+          "Dock phóng to, kèm thao tác của từng ứng dụng",
+          "Trình khởi chạy ứng dụng và Trung tâm điều khiển",
+          "Cửa sổ bám vào các cạnh màn hình"
+        ],
+        "sv": [
+          "En Dock som förstorar, med varje apps åtgärder",
+          "En appstartare och Kontrollcenter",
+          "Fönster som fäster mot skärmens kanter"
+        ],
+        "el": [
+          "Ένα Dock που μεγεθύνει, με τις ενέργειες κάθε εφαρμογής",
+          "Ένας εκκινητής εφαρμογών και το Κέντρο ελέγχου",
+          "Παράθυρα που κουμπώνουν στις άκρες της οθόνης"
+        ],
+        "nl": [
+          "Een Dock die vergroot, met de acties van elke app",
+          "Een appstarter en het Bedieningspaneel",
+          "Vensters die aan de schermranden vastklikken"
+        ],
+        "tr": [
+          "Büyüten bir Dock ve her uygulamanın eylemleri",
+          "Bir uygulama başlatıcı ve Denetim Merkezi",
+          "Ekran kenarlarına yapışan pencereler"
+        ],
+        "hu": [
+          "Nagyító Dock az egyes alkalmazások műveleteivel",
+          "Alkalmazásindító és Vezérlőközpont",
+          "A képernyő széleihez illeszkedő ablakok"
+        ],
+        "fa": [
+          "Dockی که بزرگ‌نمایی می‌کند، با کارهای هر برنامه",
+          "اجراگر برنامه‌ها و مرکز کنترل",
+          "پنجره‌هایی که به لبه‌های صفحه می‌چسبند"
+        ],
+        "ru": [
+          "Увеличивающийся Dock с действиями каждого приложения",
+          "Запуск приложений и Пункт управления",
+          "Окна, прилипающие к краям экрана"
+        ],
+        "ro": [
+          "Un Dock care mărește, cu acțiunile fiecărei aplicații",
+          "Un lansator de aplicații și Centrul de control",
+          "Ferestre care se fixează pe marginile ecranului"
+        ],
+        "fi": [
+          "Suurentava Dock ja kunkin sovelluksen toiminnot",
+          "Sovellusten käynnistin ja Ohjauskeskus",
+          "Ikkunat, jotka kiinnittyvät näytön reunoihin"
+        ],
+        "ur": [
+          "بڑا ہونے والا Dock، ہر ایپ کے کاموں کے ساتھ",
+          "ایپ لانچر اور کنٹرول سینٹر",
+          "اسکرین کے کناروں سے جڑنے والی ونڈوز"
+        ],
+        "bg": [
+          "Уголемяващ се Dock с действията на всяко приложение",
+          "Стартер на приложения и Контролен център",
+          "Прозорци, които прилепват към краищата на екрана"
+        ],
+        "ko": [
+          "확대되는 Dock과 앱별 동작",
+          "앱 실행기와 제어 센터",
+          "화면 가장자리에 맞춰지는 창"
+        ],
+        "th": [
+          "Dock ที่ขยายได้ พร้อมคำสั่งของแต่ละแอป",
+          "ตัวเปิดแอปและศูนย์ควบคุม",
+          "หน้าต่างที่ยึดติดกับขอบหน้าจอ"
+        ],
+        "az": [
+          "Böyüdən Dock və hər tətbiqin əməliyyatları",
+          "Tətbiq başladıcısı və İdarəetmə mərkəzi",
+          "Ekranın kənarlarına yapışan pəncərələr"
+        ],
+        "ca": [
+          "Un Dock que s'amplia, amb les accions de cada app",
+          "Un llançador d'apps i el Centre de control",
+          "Finestres que s'ajusten a les vores de la pantalla"
+        ],
+        "fil": [
+          "Isang Dock na lumalaki, kasama ang mga aksyon ng bawat app",
+          "Isang app launcher at ang Control Center",
+          "Mga window na kumakapit sa mga gilid ng screen"
+        ],
+        "sw": [
+          "Dock inayokuza, pamoja na vitendo vya kila programu",
+          "Kizindua programu na Kituo cha Udhibiti",
+          "Madirisha yanayoshikamana na kingo za skrini"
         ]
       },
       "wallpaper": "lumo-celestial",
@@ -88,12 +440,17 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow/screenshots/dark.png",
-          "size": 1106278,
-          "sha256": "0b8f2efd94e1fa72a93a1d77bf956106b2db740bf4e33cf20e1aa15e01fce8b0"
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/flow/screenshots/dark.png",
+          "size": 758951,
+          "sha256": "ce1c4ef2ab80ada1d1e0b35cbddb03927e863cb8520d5dd9ecde6692635e2570"
+        },
+        "light": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/flow/screenshots/light.png",
+          "size": 755210,
+          "sha256": "4c0555362ea887a90471300f9eacb91cde3f632c21bcd1356131ebafa0abb664"
         }
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7e899f8d861c99235de2250f0a5381fd9201d3a3/flow"
     },
     {
       "id": "classic",
@@ -110,7 +467,39 @@
       "description": {
         "en": "Everything in one bar at the bottom: the start menu with search, your open windows and quick settings.",
         "es": "Todo en una barra abajo: el menú de inicio con búsqueda, tus ventanas abiertas y los ajustes rápidos.",
-        "pt": "Tudo numa barra embaixo: o menu iniciar com busca, suas janelas abertas e as configurações rápidas."
+        "pt": "Tudo numa barra embaixo: o menu iniciar com busca, suas janelas abertas e as configurações rápidas.",
+        "fr": "Tout dans une barre en bas : le menu Démarrer avec recherche, vos fenêtres ouvertes et les réglages rapides.",
+        "it": "Tutto in una barra in basso: il menu Start con la ricerca, le finestre aperte e le impostazioni rapide.",
+        "lt": "Viskas vienoje juostoje apačioje: pradžios meniu su paieška, atverti langai ir greitieji nustatymai.",
+        "id": "Semua dalam satu bilah di bawah: menu mulai dengan pencarian, jendela yang terbuka, dan pengaturan cepat.",
+        "ja": "下のバーひとつにすべて:検索付きのスタートメニュー、開いているウインドウ、クイック設定。",
+        "de": "Alles in einer Leiste unten: das Startmenü mit Suche, Ihre offenen Fenster und die Schnelleinstellungen.",
+        "hi": "सब कुछ नीचे एक बार में: खोज वाला स्टार्ट मेनू, आपकी खुली विंडो और त्वरित सेटिंग्स।",
+        "ms": "Semuanya dalam satu bar di bawah: menu mula dengan carian, tetingkap yang terbuka dan tetapan pantas.",
+        "bn": "সব কিছু নিচের এক বারে: সার্চ সহ স্টার্ট মেনু, আপনার খোলা উইন্ডো আর দ্রুত সেটিংস।",
+        "zh-Hans": "一切都在底部的一条栏里：带搜索的开始菜单、打开的窗口和快速设置。",
+        "zh-Hant": "一切都在底部的一條列中：附搜尋的開始選單、開啟的視窗和快速設定。",
+        "uk": "Усе в одній панелі внизу: меню «Пуск» з пошуком, ваші відкриті вікна й швидкі налаштування.",
+        "pl": "Wszystko na jednym pasku na dole: menu Start z wyszukiwaniem, otwarte okna i szybkie ustawienia.",
+        "ar": "كل شيء في شريط واحد في الأسفل: قائمة البدء مع البحث، ونوافذك المفتوحة، والإعدادات السريعة.",
+        "vi": "Mọi thứ trong một thanh ở dưới: menu bắt đầu có tìm kiếm, các cửa sổ đang mở và cài đặt nhanh.",
+        "sv": "Allt i ett fält nederst: startmenyn med sökning, dina öppna fönster och snabbinställningar.",
+        "el": "Όλα σε μια γραμμή κάτω: το μενού Έναρξης με αναζήτηση, τα ανοιχτά σας παράθυρα και οι γρήγορες ρυθμίσεις.",
+        "nl": "Alles in één balk onderaan: het startmenu met zoeken, je open vensters en snelle instellingen.",
+        "tr": "Her şey alttaki tek bir çubukta: aramalı başlat menüsü, açık pencereleriniz ve hızlı ayarlar.",
+        "hu": "Minden egy sávban lent: a Start menü kereséssel, a megnyitott ablakok és a gyorsbeállítások.",
+        "fa": "همه‌چیز در یک نوار پایین: منوی شروع با جست‌وجو، پنجره‌های باز شما و تنظیمات سریع.",
+        "ru": "Всё в одной панели внизу: меню «Пуск» с поиском, ваши открытые окна и быстрые настройки.",
+        "ro": "Totul într-o bară jos: meniul Start cu căutare, ferestrele deschise și setările rapide.",
+        "fi": "Kaikki yhdessä palkissa alhaalla: Käynnistä-valikko hakuineen, avoimet ikkunat ja pika-asetukset.",
+        "ur": "سب کچھ نیچے ایک بار میں: تلاش والا اسٹارٹ مینو، آپ کی کھلی ونڈوز اور فوری ترتیبات۔",
+        "bg": "Всичко в една лента долу: менюто „Старт“ с търсене, отворените ви прозорци и бързите настройки.",
+        "ko": "아래쪽 막대 하나에 모두: 검색이 있는 시작 메뉴, 열린 창, 빠른 설정.",
+        "th": "ทุกอย่างอยู่ในแถบเดียวด้านล่าง: เมนูเริ่มพร้อมการค้นหา หน้าต่างที่เปิดอยู่ และการตั้งค่าด่วน",
+        "az": "Hər şey aşağıda bir zolaqda: axtarışlı başlat menyusu, açıq pəncərələriniz və sürətli ayarlar.",
+        "ca": "Tot en una barra a baix: el menú d'inici amb cerca, les finestres obertes i la configuració ràpida.",
+        "fil": "Lahat sa isang bar sa ibaba: ang start menu na may paghahanap, ang mga bukas mong window at mabilisang setting.",
+        "sw": "Kila kitu kwenye upau mmoja chini: menyu ya kuanza yenye utafutaji, madirisha yako yaliyo wazi na mipangilio ya haraka."
       },
       "points": {
         "en": [
@@ -127,6 +516,166 @@
           "Um menu iniciar com busca",
           "Configurações rápidas ao lado do relógio",
           "Uma barra de tarefas em cada tela"
+        ],
+        "fr": [
+          "Un menu Démarrer avec recherche",
+          "Les réglages rapides près de l'horloge",
+          "Une barre des tâches sur chaque écran"
+        ],
+        "it": [
+          "Un menu Start con la ricerca",
+          "Impostazioni rapide vicino all'orologio",
+          "Una barra delle applicazioni su ogni schermo"
+        ],
+        "lt": [
+          "Pradžios meniu su paieška",
+          "Greitieji nustatymai šalia laikrodžio",
+          "Užduočių juosta kiekviename ekrane"
+        ],
+        "id": [
+          "Menu mulai dengan pencarian",
+          "Pengaturan cepat di samping jam",
+          "Bilah tugas di setiap layar"
+        ],
+        "ja": [
+          "検索付きのスタートメニュー",
+          "時計の横のクイック設定",
+          "すべてのディスプレイにタスクバー"
+        ],
+        "de": [
+          "Ein Startmenü mit Suche",
+          "Schnelleinstellungen neben der Uhr",
+          "Eine Taskleiste auf jedem Bildschirm"
+        ],
+        "hi": [
+          "खोज वाला स्टार्ट मेनू",
+          "घड़ी के पास त्वरित सेटिंग्स",
+          "हर डिस्प्ले पर एक टास्कबार"
+        ],
+        "ms": [
+          "Menu mula dengan carian",
+          "Tetapan pantas di sebelah jam",
+          "Bar tugas pada setiap paparan"
+        ],
+        "bn": [
+          "সার্চ সহ স্টার্ট মেনু",
+          "ঘড়ির পাশে দ্রুত সেটিংস",
+          "প্রতিটি ডিসপ্লেতে একটি টাস্কবার"
+        ],
+        "zh-Hans": [
+          "带搜索的开始菜单",
+          "时钟旁的快速设置",
+          "每个显示器都有任务栏"
+        ],
+        "zh-Hant": [
+          "附搜尋的開始選單",
+          "時鐘旁的快速設定",
+          "每個顯示器都有工作列"
+        ],
+        "uk": [
+          "Меню «Пуск» з пошуком",
+          "Швидкі налаштування біля годинника",
+          "Панель завдань на кожному екрані"
+        ],
+        "pl": [
+          "Menu Start z wyszukiwaniem",
+          "Szybkie ustawienia obok zegara",
+          "Pasek zadań na każdym ekranie"
+        ],
+        "ar": [
+          "قائمة بدء مع البحث",
+          "إعدادات سريعة بجانب الساعة",
+          "شريط مهام على كل شاشة"
+        ],
+        "vi": [
+          "Menu bắt đầu có tìm kiếm",
+          "Cài đặt nhanh cạnh đồng hồ",
+          "Thanh tác vụ trên mỗi màn hình"
+        ],
+        "sv": [
+          "En startmeny med sökning",
+          "Snabbinställningar vid klockan",
+          "Ett aktivitetsfält på varje skärm"
+        ],
+        "el": [
+          "Ένα μενού Έναρξης με αναζήτηση",
+          "Γρήγορες ρυθμίσεις δίπλα στο ρολόι",
+          "Μια γραμμή εργασιών σε κάθε οθόνη"
+        ],
+        "nl": [
+          "Een startmenu met zoeken",
+          "Snelle instellingen bij de klok",
+          "Een taakbalk op elk scherm"
+        ],
+        "tr": [
+          "Aramalı bir başlat menüsü",
+          "Saatin yanında hızlı ayarlar",
+          "Her ekranda bir görev çubuğu"
+        ],
+        "hu": [
+          "Start menü kereséssel",
+          "Gyorsbeállítások az óra mellett",
+          "Tálca minden kijelzőn"
+        ],
+        "fa": [
+          "منوی شروع با جست‌وجو",
+          "تنظیمات سریع کنار ساعت",
+          "یک نوار وظیفه در هر نمایشگر"
+        ],
+        "ru": [
+          "Меню «Пуск» с поиском",
+          "Быстрые настройки у часов",
+          "Панель задач на каждом экране"
+        ],
+        "ro": [
+          "Un meniu Start cu căutare",
+          "Setări rapide lângă ceas",
+          "O bară de activități pe fiecare ecran"
+        ],
+        "fi": [
+          "Käynnistä-valikko hakuineen",
+          "Pika-asetukset kellon vieressä",
+          "Tehtäväpalkki jokaisessa näytössä"
+        ],
+        "ur": [
+          "تلاش والا اسٹارٹ مینو",
+          "گھڑی کے ساتھ فوری ترتیبات",
+          "ہر ڈسپلے پر ایک ٹاسک بار"
+        ],
+        "bg": [
+          "Меню „Старт“ с търсене",
+          "Бързи настройки до часовника",
+          "Лента на задачите на всеки екран"
+        ],
+        "ko": [
+          "검색이 있는 시작 메뉴",
+          "시계 옆의 빠른 설정",
+          "모든 디스플레이에 작업 표시줄"
+        ],
+        "th": [
+          "เมนูเริ่มพร้อมการค้นหา",
+          "การตั้งค่าด่วนข้างนาฬิกา",
+          "แถบงานบนทุกจอแสดงผล"
+        ],
+        "az": [
+          "Axtarışlı başlat menyusu",
+          "Saatın yanında sürətli ayarlar",
+          "Hər ekranda bir tapşırıq zolağı"
+        ],
+        "ca": [
+          "Un menú d'inici amb cerca",
+          "Configuració ràpida al costat del rellotge",
+          "Una barra de tasques a cada pantalla"
+        ],
+        "fil": [
+          "Isang start menu na may paghahanap",
+          "Mabilisang setting sa tabi ng orasan",
+          "Isang taskbar sa bawat display"
+        ],
+        "sw": [
+          "Menyu ya kuanza yenye utafutaji",
+          "Mipangilio ya haraka kando ya saa",
+          "Upau wa kazi kwenye kila skrini"
         ]
       },
       "wallpaper": "royal-waves",
@@ -135,12 +684,17 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/classic/screenshots/dark.png",
-          "size": 1162378,
-          "sha256": "127c49e258b23271416b262aa6f1f37a168ebdb53ce46361650dba731256297b"
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/classic/screenshots/dark.png",
+          "size": 470338,
+          "sha256": "f71c127b0f970fde2a57400801705468df19e3fbd428e59c284a0faa8b6624bb"
+        },
+        "light": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/classic/screenshots/light.png",
+          "size": 470081,
+          "sha256": "8ee88dea1be2a45cee0416b4874da0f9392c2b8eeddb3a8cbdd899d3b6a159bd"
         }
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/classic"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7e899f8d861c99235de2250f0a5381fd9201d3a3/classic"
     },
     {
       "id": "workspaces",
@@ -157,7 +711,39 @@
       "description": {
         "en": "Your work is not a pile of windows: it's a set of things you're doing. Each activity has its own apps and layout.",
         "es": "Tu trabajo no es una pila de ventanas: es un conjunto de cosas que estás haciendo. Cada actividad tiene sus apps y su disposición.",
-        "pt": "Seu trabalho não é uma pilha de janelas: é um conjunto de coisas que você está fazendo. Cada atividade tem seus apps e seu layout."
+        "pt": "Seu trabalho não é uma pilha de janelas: é um conjunto de coisas que você está fazendo. Cada atividade tem seus apps e seu layout.",
+        "fr": "Votre travail n'est pas une pile de fenêtres : c'est un ensemble de choses que vous faites. Chaque activité a ses apps et sa disposition.",
+        "it": "Il tuo lavoro non è una pila di finestre: è un insieme di cose che stai facendo. Ogni attività ha le sue app e la sua disposizione.",
+        "lt": "Jūsų darbas nėra langų krūva: tai visuma dalykų, kuriuos darote. Kiekviena veikla turi savo programas ir išdėstymą.",
+        "id": "Pekerjaan Anda bukan tumpukan jendela: itu sekumpulan hal yang sedang Anda kerjakan. Setiap aktivitas punya aplikasi dan tata letaknya sendiri.",
+        "ja": "仕事はウインドウの山ではなく、取り組んでいることの集まりです。アクティビティごとにアプリとレイアウトがあります。",
+        "de": "Ihre Arbeit ist kein Fensterstapel, sondern eine Reihe von Dingen, die Sie tun. Jede Aktivität hat ihre eigenen Apps und ihr Layout.",
+        "hi": "आपका काम विंडो का ढेर नहीं है: यह उन कामों का समूह है जो आप कर रहे हैं। हर गतिविधि के अपने ऐप और लेआउट हैं।",
+        "ms": "Kerja anda bukan timbunan tetingkap: ia set perkara yang sedang anda lakukan. Setiap aktiviti ada aplikasi dan susun aturnya sendiri.",
+        "bn": "আপনার কাজ উইন্ডোর স্তূপ নয়: এটি আপনি যা করছেন তার একটি সমষ্টি। প্রতিটি কার্যকলাপের নিজস্ব অ্যাপ আর বিন্যাস আছে।",
+        "zh-Hans": "你的工作不是一堆窗口，而是你正在做的一组事情。每个活动都有自己的应用和布局。",
+        "zh-Hant": "你的工作不是一堆視窗，而是你正在做的一組事情。每個活動都有自己的 App 和版面。",
+        "uk": "Ваша робота — не купа вікон, а набір справ, які ви робите. Кожна діяльність має свої програми й розташування.",
+        "pl": "Twoja praca to nie stos okien, tylko zbiór rzeczy, które robisz. Każda aktywność ma swoje aplikacje i układ.",
+        "ar": "عملك ليس كومة نوافذ: إنه مجموعة أشياء تقوم بها. لكل نشاط تطبيقاته وتخطيطه.",
+        "vi": "Công việc của bạn không phải là một chồng cửa sổ: đó là những việc bạn đang làm. Mỗi hoạt động có ứng dụng và bố cục riêng.",
+        "sv": "Ditt arbete är inte en hög fönster utan en samling saker du gör. Varje aktivitet har sina egna appar och sin layout.",
+        "el": "Η δουλειά σας δεν είναι ένας σωρός παράθυρα: είναι ένα σύνολο πραγμάτων που κάνετε. Κάθε δραστηριότητα έχει τις εφαρμογές και τη διάταξή της.",
+        "nl": "Je werk is geen stapel vensters, maar een reeks dingen die je doet. Elke activiteit heeft eigen apps en een eigen indeling.",
+        "tr": "İşiniz bir pencere yığını değil, yaptığınız şeylerin bir kümesidir. Her etkinliğin kendi uygulamaları ve düzeni vardır.",
+        "hu": "A munkája nem ablakok halma, hanem dolgok sora, amelyeken dolgozik. Minden tevékenységnek saját alkalmazásai és elrendezése van.",
+        "fa": "کار شما انبوهی از پنجره‌ها نیست: مجموعه‌ای از کارهایی است که انجام می‌دهید. هر فعالیت برنامه‌ها و چیدمان خودش را دارد.",
+        "ru": "Ваша работа — не груда окон, а набор дел, которыми вы заняты. У каждого занятия свои приложения и раскладка.",
+        "ro": "Munca dvs. nu e o grămadă de ferestre: e un set de lucruri pe care le faceți. Fiecare activitate are aplicațiile și aranjamentul ei.",
+        "fi": "Työsi ei ole ikkunakasa vaan joukko asioita, joita teet. Jokaisella toiminnolla on omat sovelluksensa ja asettelunsa.",
+        "ur": "آپ کا کام ونڈوز کا ڈھیر نہیں: یہ ان کاموں کا مجموعہ ہے جو آپ کر رہے ہیں۔ ہر سرگرمی کی اپنی ایپس اور ترتیب ہے۔",
+        "bg": "Работата ви не е купчина прозорци, а набор от неща, които правите. Всяка дейност има свои приложения и подредба.",
+        "ko": "작업은 창 더미가 아니라 하고 있는 일들의 모음입니다. 활동마다 자체 앱과 배치가 있습니다.",
+        "th": "งานของคุณไม่ใช่กองหน้าต่าง แต่เป็นชุดของสิ่งที่คุณกำลังทำ แต่ละกิจกรรมมีแอปและเลย์เอาต์ของตัวเอง",
+        "az": "İşiniz pəncərə yığını deyil: gördüyünüz işlərin toplusudur. Hər fəaliyyətin öz tətbiqləri və düzümü var.",
+        "ca": "La teva feina no és una pila de finestres: és un conjunt de coses que estàs fent. Cada activitat té les seves apps i la seva disposició.",
+        "fil": "Ang trabaho mo ay hindi tambak ng mga window: ito ay hanay ng mga bagay na ginagawa mo. May sariling app at layout ang bawat aktibidad.",
+        "sw": "Kazi yako si rundo la madirisha: ni mkusanyiko wa mambo unayofanya. Kila shughuli ina programu na mpangilio wake."
       },
       "points": {
         "en": [
@@ -174,6 +760,166 @@
           "Até nove atividades, cada uma com seus apps",
           "Seis layouts por tela, cada tela com o seu",
           "Widgets que não leem nada enquanto você não os vê"
+        ],
+        "fr": [
+          "Jusqu'à neuf activités, chacune avec ses apps",
+          "Six dispositions par écran, chaque écran la sienne",
+          "Des widgets qui ne lisent rien tant que vous ne les voyez pas"
+        ],
+        "it": [
+          "Fino a nove attività, ognuna con le sue app",
+          "Sei disposizioni per schermo, ognuno la sua",
+          "Widget che non leggono nulla finché non li vedi"
+        ],
+        "lt": [
+          "Iki devynių veiklų, kiekviena su savo programomis",
+          "Šeši išdėstymai ekranui, kiekvienam ekranui savas",
+          "Valdikliai, kurie nieko neskaito, kol jų nematote"
+        ],
+        "id": [
+          "Hingga sembilan aktivitas, masing-masing dengan aplikasinya",
+          "Enam tata letak per layar, tiap layar punya sendiri",
+          "Widget yang tidak membaca apa pun saat tidak terlihat"
+        ],
+        "ja": [
+          "最大9つのアクティビティ、それぞれにアプリ",
+          "ディスプレイごとに6つのレイアウト",
+          "見えていない間は何も読まないウィジェット"
+        ],
+        "de": [
+          "Bis zu neun Aktivitäten, jede mit eigenen Apps",
+          "Sechs Layouts pro Bildschirm, jeder mit seinem",
+          "Widgets, die nichts lesen, solange Sie sie nicht sehen"
+        ],
+        "hi": [
+          "नौ तक गतिविधियाँ, हर एक के अपने ऐप",
+          "हर डिस्प्ले के लिए छह लेआउट, हर स्क्रीन का अपना",
+          "विजेट जो दिखाई न देने पर कुछ नहीं पढ़ते"
+        ],
+        "ms": [
+          "Sehingga sembilan aktiviti, setiap satu dengan aplikasinya",
+          "Enam susun atur bagi setiap paparan, setiap skrin sendiri",
+          "Widget yang tidak membaca apa-apa semasa tidak kelihatan"
+        ],
+        "bn": [
+          "নয়টি পর্যন্ত কার্যকলাপ, প্রতিটির নিজস্ব অ্যাপ",
+          "প্রতি ডিসপ্লেতে ছয়টি বিন্যাস, প্রতিটি স্ক্রিনের নিজের",
+          "উইজেট যা আপনি না দেখলে কিছুই পড়ে না"
+        ],
+        "zh-Hans": [
+          "最多九个活动，各有自己的应用",
+          "每个显示器六种布局，各屏独立",
+          "看不见时什么都不读取的小组件"
+        ],
+        "zh-Hant": [
+          "最多九個活動，各有自己的 App",
+          "每個顯示器六種版面，各螢幕獨立",
+          "看不見時什麼都不讀取的小工具"
+        ],
+        "uk": [
+          "До дев'яти діяльностей, кожна зі своїми програмами",
+          "Шість розташувань на екран, у кожного своє",
+          "Віджети, що нічого не читають, поки ви їх не бачите"
+        ],
+        "pl": [
+          "Do dziewięciu aktywności, każda z własnymi aplikacjami",
+          "Sześć układów na ekran, każdy ekran ma swój",
+          "Widżety, które nic nie czytają, gdy ich nie widzisz"
+        ],
+        "ar": [
+          "حتى تسعة أنشطة، لكل منها تطبيقاته",
+          "ستة تخطيطات لكل شاشة، ولكل شاشة تخطيطها",
+          "أدوات لا تقرأ شيئًا ما دمت لا تراها"
+        ],
+        "vi": [
+          "Tối đa chín hoạt động, mỗi cái có ứng dụng riêng",
+          "Sáu bố cục cho mỗi màn hình, màn hình nào cũng riêng",
+          "Tiện ích không đọc gì khi bạn không nhìn thấy chúng"
+        ],
+        "sv": [
+          "Upp till nio aktiviteter, var och en med egna appar",
+          "Sex layouter per skärm, varje skärm sin egen",
+          "Widgetar som inte läser något medan du inte ser dem"
+        ],
+        "el": [
+          "Έως εννέα δραστηριότητες, η καθεμία με τις εφαρμογές της",
+          "Έξι διατάξεις ανά οθόνη, η καθεμία τη δική της",
+          "Widget που δεν διαβάζουν τίποτα όσο δεν τα βλέπετε"
+        ],
+        "nl": [
+          "Tot negen activiteiten, elk met eigen apps",
+          "Zes indelingen per scherm, elk scherm de zijne",
+          "Widgets die niets lezen zolang je ze niet ziet"
+        ],
+        "tr": [
+          "Her biri kendi uygulamalarıyla dokuz etkinliğe kadar",
+          "Ekran başına altı düzen, her ekranın kendisi",
+          "Siz görmezken hiçbir şey okumayan pencere öğeleri"
+        ],
+        "hu": [
+          "Legfeljebb kilenc tevékenység, mind saját alkalmazásokkal",
+          "Hat elrendezés kijelzőnként, mindegyiknek a sajátja",
+          "Modulok, amelyek semmit sem olvasnak, amíg nem látja őket"
+        ],
+        "fa": [
+          "تا نُه فعالیت، هرکدام با برنامه‌های خودش",
+          "شش چیدمان برای هر نمایشگر، هر صفحه چیدمان خودش",
+          "ابزارک‌هایی که وقتی آن‌ها را نمی‌بینید چیزی نمی‌خوانند"
+        ],
+        "ru": [
+          "До девяти занятий, у каждого свои приложения",
+          "Шесть раскладок на экран, у каждого своя",
+          "Виджеты, которые ничего не читают, пока вы их не видите"
+        ],
+        "ro": [
+          "Până la nouă activități, fiecare cu aplicațiile ei",
+          "Șase aranjamente pe ecran, fiecare ecran cu al lui",
+          "Widgeturi care nu citesc nimic cât timp nu le vedeți"
+        ],
+        "fi": [
+          "Enintään yhdeksän toimintoa, kullakin omat sovelluksensa",
+          "Kuusi asettelua näyttöä kohden, kullakin omansa",
+          "Pienoisohjelmat, jotka eivät lue mitään, kun et näe niitä"
+        ],
+        "ur": [
+          "نو تک سرگرمیاں، ہر ایک کی اپنی ایپس",
+          "ہر ڈسپلے کے لیے چھ ترتیبیں، ہر اسکرین کی اپنی",
+          "ویجیٹس جو نظر نہ آنے پر کچھ نہیں پڑھتے"
+        ],
+        "bg": [
+          "До девет дейности, всяка със свои приложения",
+          "Шест подредби на екран, за всеки своя",
+          "Джаджи, които не четат нищо, докато не ги виждате"
+        ],
+        "ko": [
+          "최대 아홉 개 활동, 각각 자체 앱",
+          "디스플레이마다 여섯 가지 배치, 화면마다 따로",
+          "보이지 않는 동안 아무것도 읽지 않는 위젯"
+        ],
+        "th": [
+          "สูงสุดเก้ากิจกรรม แต่ละอันมีแอปของตัวเอง",
+          "หกเลย์เอาต์ต่อจอ แต่ละจอเป็นของตัวเอง",
+          "วิดเจ็ตที่ไม่อ่านอะไรเลยขณะที่คุณมองไม่เห็น"
+        ],
+        "az": [
+          "Doqquza qədər fəaliyyət, hər biri öz tətbiqləri ilə",
+          "Hər ekran üçün altı düzüm, hər ekranın özününkü",
+          "Görmədiyiniz müddətdə heç nə oxumayan vidjetlər"
+        ],
+        "ca": [
+          "Fins a nou activitats, cadascuna amb les seves apps",
+          "Sis disposicions per pantalla, cadascuna la seva",
+          "Ginys que no llegeixen res mentre no els veus"
+        ],
+        "fil": [
+          "Hanggang siyam na aktibidad, bawat isa may sariling app",
+          "Anim na layout bawat display, may sarili ang bawat screen",
+          "Mga widget na walang binabasa habang hindi mo nakikita"
+        ],
+        "sw": [
+          "Hadi shughuli tisa, kila moja na programu zake",
+          "Mipangilio sita kwa kila skrini, kila skrini yake",
+          "Wijeti zisizosoma chochote usipoziona"
         ]
       },
       "wallpaper": "cyberpunk-panorama",
@@ -184,12 +930,17 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/workspaces/screenshots/dark.png",
-          "size": 999003,
-          "sha256": "4ed325bb036d030bc7827c0b54128a7082ebd9d944124b36ec8cbd4d013b1a31"
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/workspaces/screenshots/dark.png",
+          "size": 685659,
+          "sha256": "7b65ca4485ee0c14198b42feaca0bbb4cb96aa8194f0534392cd81388ba498cf"
+        },
+        "light": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/workspaces/screenshots/light.png",
+          "size": 686688,
+          "sha256": "8f844c158f5bda27ce795c3294429ade85a3b9725400152e72d15a1a022d7a83"
         }
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/workspaces"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7e899f8d861c99235de2250f0a5381fd9201d3a3/workspaces"
     },
     {
       "id": "luna",
@@ -207,7 +958,39 @@
       "description": {
         "en": "A tribute to the desktops of 2001, with original art: blue title bars with rounded tops, a green start button on a blue taskbar, and Files with a task pane.",
         "es": "Un homenaje a los escritorios de 2001, con arte original: barras de título azules con la parte de arriba redondeada, un botón de inicio verde en una barra de tareas azul y Archivos con un panel de tareas.",
-        "pt": "Uma homenagem aos desktops de 2001, com arte original: barras de título azuis com o topo arredondado, um botão iniciar verde numa barra de tarefas azul e o Arquivos com um painel de tarefas."
+        "pt": "Uma homenagem aos desktops de 2001, com arte original: barras de título azuis com o topo arredondado, um botão iniciar verde numa barra de tarefas azul e o Arquivos com um painel de tarefas.",
+        "fr": "Un hommage aux bureaux de 2001, avec des créations originales : barres de titre bleues au sommet arrondi, un bouton Démarrer vert sur une barre des tâches bleue et Fichiers avec un volet de tâches.",
+        "it": "Un omaggio ai desktop del 2001, con grafica originale: barre del titolo blu con la parte alta arrotondata, un pulsante Start verde su una barra delle applicazioni blu e File con un riquadro attività.",
+        "lt": "Duoklė 2001 m. darbalaukiams, su originalia grafika: mėlynos pavadinimo juostos apvaliu viršumi, žalias pradžios mygtukas mėlynoje užduočių juostoje ir Failai su užduočių sritimi.",
+        "id": "Penghormatan untuk desktop tahun 2001, dengan karya seni asli: bilah judul biru dengan bagian atas membulat, tombol mulai hijau di bilah tugas biru, dan Berkas dengan panel tugas.",
+        "ja": "2001年のデスクトップへのオマージュ。オリジナルのアートで、上が丸い青いタイトルバー、青いタスクバーの緑のスタートボタン、タスクペイン付きのファイルを備えます。",
+        "de": "Eine Hommage an die Desktops von 2001, mit eigener Grafik: blaue Titelleisten mit runder Oberkante, ein grüner Startknopf auf einer blauen Taskleiste und Dateien mit Aufgabenbereich.",
+        "hi": "2001 के डेस्कटॉप को श्रद्धांजलि, मौलिक कला के साथ: गोल ऊपरी हिस्से वाली नीली टाइटल बार, नीले टास्कबार पर हरा स्टार्ट बटन, और टास्क पैन वाला फ़ाइलें।",
+        "ms": "Penghormatan kepada desktop tahun 2001, dengan seni asli: bar tajuk biru dengan bahagian atas bulat, butang mula hijau pada bar tugas biru, dan Fail dengan anak tetingkap tugas.",
+        "bn": "২০০১ সালের ডেস্কটপের প্রতি শ্রদ্ধা, মৌলিক শিল্পকর্মে: গোল মাথার নীল টাইটেল বার, নীল টাস্কবারে সবুজ স্টার্ট বোতাম, আর টাস্ক প্যান সহ ফাইল।",
+        "zh-Hans": "向 2001 年的桌面致敬，采用原创美术：顶部圆角的蓝色标题栏、蓝色任务栏上的绿色开始按钮，以及带任务窗格的文件。",
+        "zh-Hant": "向 2001 年的桌面致敬，採用原創美術：頂部圓角的藍色標題列、藍色工作列上的綠色開始按鈕，以及附工作窗格的檔案。",
+        "uk": "Данина робочим столам 2001 року, з оригінальною графікою: сині заголовки вікон із заокругленим верхом, зелена кнопка «Пуск» на синій панелі завдань і Файли з панеллю завдань.",
+        "pl": "Hołd dla pulpitów z 2001 roku, z oryginalną grafiką: niebieskie paski tytułu z zaokrągloną górą, zielony przycisk Start na niebieskim pasku zadań i Pliki z okienkiem zadań.",
+        "ar": "تحية لأسطح المكتب في 2001، برسوم أصلية: أشرطة عنوان زرقاء بأعلى مستدير، وزر بدء أخضر على شريط مهام أزرق، والملفات مع جزء المهام.",
+        "vi": "Lời tri ân các màn hình nền năm 2001, với hình ảnh nguyên bản: thanh tiêu đề xanh dương bo tròn phía trên, nút bắt đầu xanh lá trên thanh tác vụ xanh dương và Tệp có ngăn tác vụ.",
+        "sv": "En hyllning till skrivborden från 2001, med originalgrafik: blå namnlister med rundad överkant, en grön startknapp på ett blått aktivitetsfält och Filer med en uppgiftspanel.",
+        "el": "Φόρος τιμής στις επιφάνειες εργασίας του 2001, με πρωτότυπα γραφικά: μπλε γραμμές τίτλου με στρογγυλή κορυφή, πράσινο κουμπί Έναρξης σε μπλε γραμμή εργασιών και Αρχεία με παράθυρο εργασιών.",
+        "nl": "Een eerbetoon aan de bureaubladen van 2001, met eigen ontwerpen: blauwe titelbalken met een ronde bovenkant, een groene startknop op een blauwe taakbalk en Bestanden met een takenvenster.",
+        "tr": "2001 masaüstlerine bir saygı duruşu, özgün çizimlerle: üstü yuvarlak mavi başlık çubukları, mavi görev çubuğunda yeşil bir başlat düğmesi ve görev bölmeli Dosyalar.",
+        "hu": "Tisztelgés a 2001-es asztalok előtt, eredeti grafikával: kék címsorok lekerekített tetővel, zöld Start gomb kék tálcán és Fájlok feladatpanellel.",
+        "fa": "ادای احترامی به میزکارهای سال ۲۰۰۱، با طراحی اصیل: نوارهای عنوان آبی با بالای گرد، دکمهٔ شروع سبز روی نوار وظیفهٔ آبی و فایل‌ها با قاب وظایف.",
+        "ru": "Дань рабочим столам 2001 года, с оригинальной графикой: синие заголовки окон со скруглённым верхом, зелёная кнопка «Пуск» на синей панели задач и Файлы с панелью задач.",
+        "ro": "Un omagiu adus desktopurilor din 2001, cu grafică originală: bare de titlu albastre cu partea de sus rotunjită, un buton Start verde pe o bară de activități albastră și Fișiere cu un panou de activități.",
+        "fi": "Kunnianosoitus vuoden 2001 työpöydille, omalla grafiikalla: siniset otsikkopalkit pyöreällä yläreunalla, vihreä Käynnistä-painike sinisessä tehtäväpalkissa ja Tiedostot tehtäväruudulla.",
+        "ur": "2001 کے ڈیسک ٹاپس کو خراجِ تحسین، اصل فن کے ساتھ: گول اوپری حصے والی نیلی ٹائٹل بارز، نیلی ٹاسک بار پر سبز اسٹارٹ بٹن، اور ٹاسک پین والی فائلیں۔",
+        "bg": "Почит към работните плотове от 2001 г., с оригинална графика: сини заглавни ленти със заоблен горен край, зелен бутон „Старт“ на синя лента на задачите и Файлове с панел със задачи.",
+        "ko": "2001년 데스크톱에 바치는 오마주, 독창적인 그림으로: 위가 둥근 파란 제목 표시줄, 파란 작업 표시줄의 초록 시작 버튼, 작업 창이 있는 파일.",
+        "th": "คารวะเดสก์ท็อปยุคปี 2001 ด้วยงานศิลป์ต้นฉบับ: แถบชื่อสีน้ำเงินขอบบนโค้ง ปุ่มเริ่มสีเขียวบนแถบงานสีน้ำเงิน และไฟล์ที่มีบานหน้าต่างงาน",
+        "az": "2001-ci ilin iş masalarına ehtiram, orijinal təsvirlərlə: yuxarısı yuvarlaq mavi başlıq zolaqları, mavi tapşırıq zolağında yaşıl başlat düyməsi və tapşırıq paneli olan Fayllar.",
+        "ca": "Un homenatge als escriptoris del 2001, amb art original: barres de títol blaves amb la part de dalt arrodonida, un botó d'inici verd en una barra de tasques blava i Fitxers amb un plafó de tasques.",
+        "fil": "Isang pagpupugay sa mga desktop ng 2001, na may orihinal na sining: asul na title bar na bilugan ang itaas, berdeng start button sa asul na taskbar, at Mga File na may task pane.",
+        "sw": "Heshima kwa eneo-kazi za mwaka 2001, kwa sanaa asili: pau za kichwa za buluu zenye juu ya mviringo, kitufe cha kuanza cha kijani kwenye upau wa kazi wa buluu, na Faili zenye kidirisha cha kazi."
       },
       "points": {
         "en": [
@@ -224,6 +1007,166 @@
           "Barras de título azuis com o topo arredondado",
           "Um botão iniciar verde numa barra de tarefas azul",
           "O Arquivos com um painel de tarefas"
+        ],
+        "fr": [
+          "Des barres de titre bleues au sommet arrondi",
+          "Un bouton Démarrer vert sur une barre des tâches bleue",
+          "Fichiers avec un volet de tâches"
+        ],
+        "it": [
+          "Barre del titolo blu con la parte alta arrotondata",
+          "Un pulsante Start verde su una barra delle applicazioni blu",
+          "File con un riquadro attività"
+        ],
+        "lt": [
+          "Mėlynos pavadinimo juostos apvaliu viršumi",
+          "Žalias pradžios mygtukas mėlynoje užduočių juostoje",
+          "Failai su užduočių sritimi"
+        ],
+        "id": [
+          "Bilah judul biru dengan bagian atas membulat",
+          "Tombol mulai hijau di bilah tugas biru",
+          "Berkas dengan panel tugas"
+        ],
+        "ja": [
+          "上が丸い青いタイトルバー",
+          "青いタスクバーの緑のスタートボタン",
+          "タスクペイン付きのファイル"
+        ],
+        "de": [
+          "Blaue Titelleisten mit runder Oberkante",
+          "Ein grüner Startknopf auf einer blauen Taskleiste",
+          "Dateien mit Aufgabenbereich"
+        ],
+        "hi": [
+          "गोल ऊपरी हिस्से वाली नीली टाइटल बार",
+          "नीले टास्कबार पर हरा स्टार्ट बटन",
+          "टास्क पैन वाला फ़ाइलें"
+        ],
+        "ms": [
+          "Bar tajuk biru dengan bahagian atas bulat",
+          "Butang mula hijau pada bar tugas biru",
+          "Fail dengan anak tetingkap tugas"
+        ],
+        "bn": [
+          "গোল মাথার নীল টাইটেল বার",
+          "নীল টাস্কবারে সবুজ স্টার্ট বোতাম",
+          "টাস্ক প্যান সহ ফাইল"
+        ],
+        "zh-Hans": [
+          "顶部圆角的蓝色标题栏",
+          "蓝色任务栏上的绿色开始按钮",
+          "带任务窗格的文件"
+        ],
+        "zh-Hant": [
+          "頂部圓角的藍色標題列",
+          "藍色工作列上的綠色開始按鈕",
+          "附工作窗格的檔案"
+        ],
+        "uk": [
+          "Сині заголовки вікон із заокругленим верхом",
+          "Зелена кнопка «Пуск» на синій панелі завдань",
+          "Файли з панеллю завдань"
+        ],
+        "pl": [
+          "Niebieskie paski tytułu z zaokrągloną górą",
+          "Zielony przycisk Start na niebieskim pasku zadań",
+          "Pliki z okienkiem zadań"
+        ],
+        "ar": [
+          "أشرطة عنوان زرقاء بأعلى مستدير",
+          "زر بدء أخضر على شريط مهام أزرق",
+          "الملفات مع جزء المهام"
+        ],
+        "vi": [
+          "Thanh tiêu đề xanh dương bo tròn phía trên",
+          "Nút bắt đầu xanh lá trên thanh tác vụ xanh dương",
+          "Tệp có ngăn tác vụ"
+        ],
+        "sv": [
+          "Blå namnlister med rundad överkant",
+          "En grön startknapp på ett blått aktivitetsfält",
+          "Filer med en uppgiftspanel"
+        ],
+        "el": [
+          "Μπλε γραμμές τίτλου με στρογγυλή κορυφή",
+          "Πράσινο κουμπί Έναρξης σε μπλε γραμμή εργασιών",
+          "Αρχεία με παράθυρο εργασιών"
+        ],
+        "nl": [
+          "Blauwe titelbalken met een ronde bovenkant",
+          "Een groene startknop op een blauwe taakbalk",
+          "Bestanden met een takenvenster"
+        ],
+        "tr": [
+          "Üstü yuvarlak mavi başlık çubukları",
+          "Mavi görev çubuğunda yeşil bir başlat düğmesi",
+          "Görev bölmeli Dosyalar"
+        ],
+        "hu": [
+          "Kék címsorok lekerekített tetővel",
+          "Zöld Start gomb kék tálcán",
+          "Fájlok feladatpanellel"
+        ],
+        "fa": [
+          "نوارهای عنوان آبی با بالای گرد",
+          "دکمهٔ شروع سبز روی نوار وظیفهٔ آبی",
+          "فایل‌ها با قاب وظایف"
+        ],
+        "ru": [
+          "Синие заголовки окон со скруглённым верхом",
+          "Зелёная кнопка «Пуск» на синей панели задач",
+          "Файлы с панелью задач"
+        ],
+        "ro": [
+          "Bare de titlu albastre cu partea de sus rotunjită",
+          "Un buton Start verde pe o bară de activități albastră",
+          "Fișiere cu un panou de activități"
+        ],
+        "fi": [
+          "Siniset otsikkopalkit pyöreällä yläreunalla",
+          "Vihreä Käynnistä-painike sinisessä tehtäväpalkissa",
+          "Tiedostot tehtäväruudulla"
+        ],
+        "ur": [
+          "گول اوپری حصے والی نیلی ٹائٹل بارز",
+          "نیلی ٹاسک بار پر سبز اسٹارٹ بٹن",
+          "ٹاسک پین والی فائلیں"
+        ],
+        "bg": [
+          "Сини заглавни ленти със заоблен горен край",
+          "Зелен бутон „Старт“ на синя лента на задачите",
+          "Файлове с панел със задачи"
+        ],
+        "ko": [
+          "위가 둥근 파란 제목 표시줄",
+          "파란 작업 표시줄의 초록 시작 버튼",
+          "작업 창이 있는 파일"
+        ],
+        "th": [
+          "แถบชื่อสีน้ำเงินขอบบนโค้ง",
+          "ปุ่มเริ่มสีเขียวบนแถบงานสีน้ำเงิน",
+          "ไฟล์ที่มีบานหน้าต่างงาน"
+        ],
+        "az": [
+          "Yuxarısı yuvarlaq mavi başlıq zolaqları",
+          "Mavi tapşırıq zolağında yaşıl başlat düyməsi",
+          "Tapşırıq paneli olan Fayllar"
+        ],
+        "ca": [
+          "Barres de títol blaves amb la part de dalt arrodonida",
+          "Un botó d'inici verd en una barra de tasques blava",
+          "Fitxers amb un plafó de tasques"
+        ],
+        "fil": [
+          "Asul na title bar na bilugan ang itaas",
+          "Berdeng start button sa asul na taskbar",
+          "Mga File na may task pane"
+        ],
+        "sw": [
+          "Pau za kichwa za buluu zenye juu ya mviringo",
+          "Kitufe cha kuanza cha kijani kwenye upau wa kazi wa buluu",
+          "Faili zenye kidirisha cha kazi"
         ]
       },
       "wallpaper": "abstract-07-paper-hills",
@@ -233,12 +1176,17 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/luna/screenshots/dark.png",
-          "size": 68888,
-          "sha256": "d49f973b1f061c688086d61abc254e7ad2a343392e6a4789774267e0e9e5dfb1"
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/luna/screenshots/dark.png",
+          "size": 230595,
+          "sha256": "cff63d0abb2e4179ca1175e0b3b9d0a733194db09142ca5a019b42380739ae90"
+        },
+        "light": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7e899f8d861c99235de2250f0a5381fd9201d3a3/luna/screenshots/light.png",
+          "size": 228041,
+          "sha256": "09391021db0a1316de20670f4e2d2c590d1dcb95da1fb18bed35250be175c581"
         }
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/luna"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7e899f8d861c99235de2250f0a5381fd9201d3a3/luna"
     },
     {
       "id": "celeste",
@@ -255,7 +1203,39 @@
       "description": {
         "en": "A frame around the screen with a side bar and drawers that slide out of its edges. Inspired by Caelestia Shell.",
         "es": "Un marco alrededor de la pantalla con una barra lateral y cajones que salen de sus bordes. Inspirado en Caelestia Shell.",
-        "pt": "Uma moldura em volta da tela com uma barra lateral e gavetas que deslizam das bordas. Inspirado no Caelestia Shell."
+        "pt": "Uma moldura em volta da tela com uma barra lateral e gavetas que deslizam das bordas. Inspirado no Caelestia Shell.",
+        "fr": "Un cadre autour de l'écran avec une barre latérale et des tiroirs qui sortent de ses bords. Inspiré de Caelestia Shell.",
+        "it": "Una cornice intorno allo schermo con una barra laterale e cassetti che escono dai bordi. Ispirato a Caelestia Shell.",
+        "lt": "Rėmelis aplink ekraną su šonine juosta ir stalčiais, išslystančiais iš jo kraštų. Įkvėpta Caelestia Shell.",
+        "id": "Bingkai di sekeliling layar dengan bilah samping dan laci yang meluncur dari tepinya. Terinspirasi oleh Caelestia Shell.",
+        "ja": "画面を囲むフレームに、サイドバーと端から滑り出すドロワー。Caelestia Shell にインスパイアされました。",
+        "de": "Ein Rahmen um den Bildschirm mit einer Seitenleiste und Schubladen, die aus seinen Rändern gleiten. Inspiriert von Caelestia Shell.",
+        "hi": "स्क्रीन के चारों ओर एक फ़्रेम, साइड बार और किनारों से निकलने वाले ड्रॉअर के साथ। Caelestia Shell से प्रेरित।",
+        "ms": "Bingkai di sekeliling skrin dengan bar sisi dan laci yang meluncur keluar dari tepinya. Diilhamkan oleh Caelestia Shell.",
+        "bn": "স্ক্রিনের চারপাশে একটি ফ্রেম, সাইড বার আর কিনারা থেকে বেরিয়ে আসা ড্রয়ার সহ। Caelestia Shell থেকে অনুপ্রাণিত।",
+        "zh-Hans": "环绕屏幕的边框，带侧边栏和从边缘滑出的抽屉。灵感来自 Caelestia Shell。",
+        "zh-Hant": "環繞螢幕的邊框，附側邊欄和從邊緣滑出的抽屜。靈感來自 Caelestia Shell。",
+        "uk": "Рамка навколо екрана з бічною панеллю й шухлядами, що висуваються з його країв. Натхненно Caelestia Shell.",
+        "pl": "Ramka wokół ekranu z paskiem bocznym i szufladami, które wysuwają się z jego krawędzi. Inspirowane Caelestia Shell.",
+        "ar": "إطار حول الشاشة مع شريط جانبي وأدراج تنزلق من حوافها. مستوحى من Caelestia Shell.",
+        "vi": "Một khung quanh màn hình với thanh bên và các ngăn kéo trượt ra từ cạnh. Lấy cảm hứng từ Caelestia Shell.",
+        "sv": "En ram runt skärmen med ett sidofält och lådor som glider ut från kanterna. Inspirerad av Caelestia Shell.",
+        "el": "Ένα πλαίσιο γύρω από την οθόνη με πλευρική γραμμή και συρτάρια που γλιστρούν από τις άκρες της. Εμπνευσμένο από το Caelestia Shell.",
+        "nl": "Een kader rond het scherm met een zijbalk en laden die uit de randen schuiven. Geïnspireerd door Caelestia Shell.",
+        "tr": "Ekranın çevresinde, yan çubuğu ve kenarlarından kayan çekmeceleri olan bir çerçeve. Caelestia Shell'den esinlenildi.",
+        "hu": "Keret a képernyő körül oldalsávval és a széleiből kicsúszó fiókokkal. A Caelestia Shell ihlette.",
+        "fa": "قابی دور صفحه با یک نوار کناری و کشوهایی که از لبه‌هایش بیرون می‌لغزند. الهام‌گرفته از Caelestia Shell.",
+        "ru": "Рамка вокруг экрана с боковой панелью и ящиками, выезжающими из его краёв. Вдохновлено Caelestia Shell.",
+        "ro": "Un cadru în jurul ecranului, cu o bară laterală și sertare care alunecă din margini. Inspirat de Caelestia Shell.",
+        "fi": "Kehys näytön ympärillä, sivupalkki ja reunoista liukuvat laatikot. Caelestia Shellin innoittama.",
+        "ur": "اسکرین کے گرد ایک فریم، سائیڈ بار اور کناروں سے نکلنے والی درازوں کے ساتھ۔ Caelestia Shell سے متاثر۔",
+        "bg": "Рамка около екрана със странична лента и чекмеджета, които се плъзгат от краищата му. Вдъхновено от Caelestia Shell.",
+        "ko": "화면을 두르는 프레임에 사이드바와 가장자리에서 미끄러져 나오는 서랍. Caelestia Shell에서 영감을 받았습니다.",
+        "th": "กรอบรอบหน้าจอพร้อมแถบด้านข้างและลิ้นชักที่เลื่อนออกจากขอบ ได้แรงบันดาลใจจาก Caelestia Shell",
+        "az": "Ekranın ətrafında yan zolaq və kənarlarından sürüşüb çıxan çekməcələri olan çərçivə. Caelestia Shell-dən ilhamlanıb.",
+        "ca": "Un marc al voltant de la pantalla amb una barra lateral i calaixos que surten de les vores. Inspirat en Caelestia Shell.",
+        "fil": "Isang frame sa paligid ng screen na may side bar at mga drawer na lumalabas mula sa mga gilid. Hango sa Caelestia Shell.",
+        "sw": "Fremu kuzunguka skrini yenye upau wa pembeni na droo zinazoteleza kutoka kingo zake. Imehamasishwa na Caelestia Shell."
       },
       "points": {
         "en": [
@@ -272,6 +1252,166 @@
           "Uma barra lateral com seus apps abertos e o relógio",
           "Gavetas nas bordas: painel, lançador e notificações",
           "Cinco esquemas de cores e quatro superfícies"
+        ],
+        "fr": [
+          "Une barre latérale avec vos apps ouvertes et l'horloge",
+          "Des tiroirs sur les bords : tableau de bord, lanceur et notifications",
+          "Cinq palettes de couleurs et quatre surfaces"
+        ],
+        "it": [
+          "Una barra laterale con le app aperte e l'orologio",
+          "Cassetti sui bordi: pannello, avvio app e notifiche",
+          "Cinque schemi di colore e quattro superfici"
+        ],
+        "lt": [
+          "Šoninė juosta su veikiančiomis programomis ir laikrodžiu",
+          "Stalčiai kraštuose: skydelis, paleidiklis ir pranešimai",
+          "Penkios spalvų schemos ir keturi paviršiai"
+        ],
+        "id": [
+          "Bilah samping dengan aplikasi yang berjalan dan jam",
+          "Laci di tepi: dasbor, peluncur, dan notifikasi",
+          "Lima skema warna dan empat permukaan"
+        ],
+        "ja": [
+          "起動中のアプリと時計のサイドバー",
+          "端のドロワー:ダッシュボード、ランチャー、通知",
+          "5つの配色と4つの質感"
+        ],
+        "de": [
+          "Eine Seitenleiste mit laufenden Apps und der Uhr",
+          "Schubladen an den Rändern: Übersicht, Starter und Mitteilungen",
+          "Fünf Farbschemata und vier Oberflächen"
+        ],
+        "hi": [
+          "चल रहे ऐप और घड़ी वाली साइड बार",
+          "किनारों पर ड्रॉअर: डैशबोर्ड, लॉन्चर और सूचनाएँ",
+          "पाँच रंग योजनाएँ और चार सतहें"
+        ],
+        "ms": [
+          "Bar sisi dengan aplikasi yang berjalan dan jam",
+          "Laci di tepi: papan pemuka, pelancar dan pemberitahuan",
+          "Lima skema warna dan empat permukaan"
+        ],
+        "bn": [
+          "চলমান অ্যাপ আর ঘড়ি সহ সাইড বার",
+          "কিনারায় ড্রয়ার: ড্যাশবোর্ড, লঞ্চার আর বিজ্ঞপ্তি",
+          "পাঁচটি রঙের স্কিম আর চারটি সারফেস"
+        ],
+        "zh-Hans": [
+          "显示运行中应用和时钟的侧边栏",
+          "边缘的抽屉：仪表板、启动器和通知",
+          "五种配色方案和四种表面"
+        ],
+        "zh-Hant": [
+          "顯示執行中 App 和時鐘的側邊欄",
+          "邊緣的抽屜：儀表板、啟動器和通知",
+          "五種配色和四種表面"
+        ],
+        "uk": [
+          "Бічна панель із запущеними програмами й годинником",
+          "Шухляди на краях: панель, запускач і сповіщення",
+          "П'ять колірних схем і чотири поверхні"
+        ],
+        "pl": [
+          "Pasek boczny z uruchomionymi aplikacjami i zegarem",
+          "Szuflady na krawędziach: pulpit, program uruchamiający i powiadomienia",
+          "Pięć schematów kolorów i cztery powierzchnie"
+        ],
+        "ar": [
+          "شريط جانبي بتطبيقاتك العاملة والساعة",
+          "أدراج على الحواف: لوحة المعلومات والمشغّل والإشعارات",
+          "خمسة أنظمة ألوان وأربعة أسطح"
+        ],
+        "vi": [
+          "Thanh bên với ứng dụng đang chạy và đồng hồ",
+          "Ngăn kéo ở các cạnh: bảng điều khiển, trình khởi chạy và thông báo",
+          "Năm bảng màu và bốn bề mặt"
+        ],
+        "sv": [
+          "Ett sidofält med dina öppna appar och klockan",
+          "Lådor vid kanterna: översikt, startare och aviseringar",
+          "Fem färgscheman och fyra ytor"
+        ],
+        "el": [
+          "Πλευρική γραμμή με τις ανοιχτές εφαρμογές και το ρολόι",
+          "Συρτάρια στις άκρες: πίνακας, εκκινητής και ειδοποιήσεις",
+          "Πέντε χρωματικοί συνδυασμοί και τέσσερις επιφάνειες"
+        ],
+        "nl": [
+          "Een zijbalk met je actieve apps en de klok",
+          "Laden aan de randen: overzicht, starter en meldingen",
+          "Vijf kleurenschema's en vier oppervlakken"
+        ],
+        "tr": [
+          "Çalışan uygulamalarınız ve saatle bir yan çubuk",
+          "Kenarlarda çekmeceler: pano, başlatıcı ve bildirimler",
+          "Beş renk şeması ve dört yüzey"
+        ],
+        "hu": [
+          "Oldalsáv a futó alkalmazásokkal és az órával",
+          "Fiókok a széleken: irányítópult, indító és értesítések",
+          "Öt színséma és négy felület"
+        ],
+        "fa": [
+          "نوار کناری با برنامه‌های در حال اجرا و ساعت",
+          "کشوهایی در لبه‌ها: داشبورد، اجراگر و اعلان‌ها",
+          "پنج طرح رنگ و چهار سطح"
+        ],
+        "ru": [
+          "Боковая панель с запущенными приложениями и часами",
+          "Ящики по краям: сводка, запуск и уведомления",
+          "Пять цветовых схем и четыре поверхности"
+        ],
+        "ro": [
+          "O bară laterală cu aplicațiile pornite și ceasul",
+          "Sertare pe margini: panou, lansator și notificări",
+          "Cinci scheme de culori și patru suprafețe"
+        ],
+        "fi": [
+          "Sivupalkki käynnissä olevilla sovelluksilla ja kellolla",
+          "Laatikot reunoilla: kojelauta, käynnistin ja ilmoitukset",
+          "Viisi värimaailmaa ja neljä pintaa"
+        ],
+        "ur": [
+          "چلتی ایپس اور گھڑی والی سائیڈ بار",
+          "کناروں پر درازیں: ڈیش بورڈ، لانچر اور اطلاعات",
+          "پانچ رنگ اسکیمیں اور چار سطحیں"
+        ],
+        "bg": [
+          "Странична лента с работещите приложения и часовника",
+          "Чекмеджета по краищата: табло, стартер и известия",
+          "Пет цветови схеми и четири повърхности"
+        ],
+        "ko": [
+          "실행 중인 앱과 시계가 있는 사이드바",
+          "가장자리의 서랍: 대시보드, 실행기, 알림",
+          "다섯 가지 색 구성과 네 가지 표면"
+        ],
+        "th": [
+          "แถบด้านข้างพร้อมแอปที่เปิดอยู่และนาฬิกา",
+          "ลิ้นชักที่ขอบ: แดชบอร์ด ตัวเปิดแอป และการแจ้งเตือน",
+          "ชุดสีห้าแบบและพื้นผิวสี่แบบ"
+        ],
+        "az": [
+          "İşləyən tətbiqlər və saatla yan zolaq",
+          "Kənarlarda çekməcələr: panel, başladıcı və bildirişlər",
+          "Beş rəng sxemi və dörd səth"
+        ],
+        "ca": [
+          "Una barra lateral amb les apps obertes i el rellotge",
+          "Calaixos a les vores: tauler, llançador i notificacions",
+          "Cinc esquemes de color i quatre superfícies"
+        ],
+        "fil": [
+          "Isang side bar na may mga tumatakbong app at orasan",
+          "Mga drawer sa gilid: dashboard, launcher at notification",
+          "Limang color scheme at apat na surface"
+        ],
+        "sw": [
+          "Upau wa pembeni wenye programu zinazoendeshwa na saa",
+          "Droo kwenye kingo: dashibodi, kizindua na arifa",
+          "Mipango mitano ya rangi na nyuso nne"
         ]
       },
       "wallpaper": "anime-15-shooting-stars",
@@ -279,12 +1419,23 @@
         "rail",
         "frame"
       ],
-      "shots": {},
-      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/a27853a64e34b0955b73e174ebed198444908e44/celeste",
+      "shots": {
+        "dark": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/df80879ee832f32e0165fb51235552d83d7a9aba/celeste/screenshots/dark.png",
+          "size": 980472,
+          "sha256": "7b0b0a72533bb4207e319f6da32102dea7e81dfe6adf0062827eec1422aabc00"
+        },
+        "light": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/df80879ee832f32e0165fb51235552d83d7a9aba/celeste/screenshots/light.png",
+          "size": 984391,
+          "sha256": "cd2191671a8fc52a9fa024aab852b208da3a9a3decf5f2423e6fbb34c4049e6a"
+        }
+      },
+      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/df80879ee832f32e0165fb51235552d83d7a9aba/celeste",
       "zip": {
-        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/celeste-v1.0.0/celeste-1.0.0.zip",
-        "size": 86037,
-        "sha256": "5a15b7e608e370f8bc6a10591de4106c8fa9fd659484be4eb64abeb29184cff1"
+        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/celeste-1.0.0/celeste-1.0.0.zip",
+        "size": 1155758,
+        "sha256": "5375b44e136a8cd55cb4f8dbbd7d71f025e111e899fae4b3aed3129f130a7705"
       }
     },
     {
@@ -302,7 +1453,39 @@
       "description": {
         "en": "A dock-free desktop: one floating island at the top with the launcher, minimized windows, now playing and quick settings.",
         "es": "Un escritorio sin Dock: una isla flotante arriba con el lanzador, las ventanas minimizadas, lo que suena y los ajustes rápidos.",
-        "pt": "Um desktop sem Dock: uma ilha flutuante no topo com o lançador, as janelas minimizadas, o que está tocando e as configurações rápidas."
+        "pt": "Um desktop sem Dock: uma ilha flutuante no topo com o lançador, as janelas minimizadas, o que está tocando e as configurações rápidas.",
+        "fr": "Un bureau sans Dock : une île flottante en haut avec le lanceur, les fenêtres réduites, la lecture en cours et les réglages rapides.",
+        "it": "Un desktop senza Dock: un'isola fluttuante in alto con l'avvio app, le finestre ridotte a icona, la riproduzione in corso e le impostazioni rapide.",
+        "lt": "Darbalaukis be Dock: viena plaukiojanti sala viršuje su paleidikliu, sumažintais langais, grojamu kūriniu ir greitaisiais nustatymais.",
+        "id": "Desktop tanpa Dock: satu pulau mengambang di atas dengan peluncur, jendela yang diminimalkan, yang sedang diputar, dan pengaturan cepat.",
+        "ja": "Dock のないデスクトップ。上部に浮かぶアイランドひとつに、ランチャー、最小化したウインドウ、再生中の曲、クイック設定。",
+        "de": "Ein Desktop ohne Dock: eine schwebende Insel oben mit dem Starter, minimierten Fenstern, der laufenden Wiedergabe und den Schnelleinstellungen.",
+        "hi": "बिना Dock का डेस्कटॉप: ऊपर एक तैरता द्वीप, जिसमें लॉन्चर, छोटी की गई विंडो, अभी चल रहा संगीत और त्वरित सेटिंग्स हैं।",
+        "ms": "Desktop tanpa Dock: satu pulau terapung di atas dengan pelancar, tetingkap yang diminimumkan, yang sedang dimainkan dan tetapan pantas.",
+        "bn": "Dock ছাড়া একটি ডেস্কটপ: উপরে একটি ভাসমান দ্বীপ, তাতে লঞ্চার, ছোট করা উইন্ডো, এখন যা বাজছে আর দ্রুত সেটিংস।",
+        "zh-Hans": "没有 Dock 的桌面：顶部一座浮动岛，包含启动器、最小化的窗口、正在播放和快速设置。",
+        "zh-Hant": "沒有 Dock 的桌面：頂部一座浮動島，包含啟動器、最小化的視窗、正在播放和快速設定。",
+        "uk": "Робочий стіл без Dock: один плавучий острів угорі із запускачем, згорнутими вікнами, тим, що грає, і швидкими налаштуваннями.",
+        "pl": "Pulpit bez Docka: jedna pływająca wyspa u góry z programem uruchamiającym, zminimalizowanymi oknami, odtwarzanym utworem i szybkimi ustawieniami.",
+        "ar": "سطح مكتب بلا Dock: جزيرة عائمة واحدة في الأعلى فيها المشغّل والنوافذ المصغّرة وما يُشغَّل الآن والإعدادات السريعة.",
+        "vi": "Màn hình nền không có Dock: một hòn đảo nổi ở trên với trình khởi chạy, cửa sổ thu nhỏ, bài đang phát và cài đặt nhanh.",
+        "sv": "Ett skrivbord utan Dock: en flytande ö överst med startaren, minimerade fönster, det som spelas och snabbinställningar.",
+        "el": "Μια επιφάνεια εργασίας χωρίς Dock: ένα αιωρούμενο νησί επάνω με τον εκκινητή, τα ελαχιστοποιημένα παράθυρα, ό,τι παίζει τώρα και τις γρήγορες ρυθμίσεις.",
+        "nl": "Een bureaublad zonder Dock: één zwevend eiland bovenaan met de starter, geminimaliseerde vensters, wat er speelt en snelle instellingen.",
+        "tr": "Dock'suz bir masaüstü: üstte başlatıcı, simge durumundaki pencereler, şu an çalan ve hızlı ayarlarla yüzen tek bir ada.",
+        "hu": "Asztal Dock nélkül: egyetlen lebegő sziget fent az indítóval, a kis méretű ablakokkal, az éppen szóló zenével és a gyorsbeállításokkal.",
+        "fa": "میزکاری بدون Dock: یک جزیرهٔ شناور در بالا با اجراگر، پنجره‌های کوچک‌شده، آنچه در حال پخش است و تنظیمات سریع.",
+        "ru": "Рабочий стол без Dock: один парящий остров сверху с запуском приложений, свёрнутыми окнами, тем, что играет, и быстрыми настройками.",
+        "ro": "Un desktop fără Dock: o singură insulă plutitoare sus, cu lansatorul, ferestrele minimizate, ce se redă acum și setările rapide.",
+        "fi": "Työpöytä ilman Dockia: yksi kelluva saari ylhäällä, jossa ovat käynnistin, pienennetyt ikkunat, nyt soiva ja pika-asetukset.",
+        "ur": "بغیر Dock کا ڈیسک ٹاپ: اوپر ایک تیرتا جزیرہ جس میں لانچر، چھوٹی کی گئی ونڈوز، ابھی چلنے والا اور فوری ترتیبات ہیں۔",
+        "bg": "Работен плот без Dock: един плаващ остров горе със стартера, минимизираните прозорци, това, което свири, и бързите настройки.",
+        "ko": "Dock 없는 데스크톱: 위쪽에 떠 있는 섬 하나에 실행기, 최소화한 창, 지금 재생 중인 항목, 빠른 설정.",
+        "th": "เดสก์ท็อปที่ไม่มี Dock: เกาะลอยหนึ่งเกาะด้านบนพร้อมตัวเปิดแอป หน้าต่างที่ย่อไว้ เพลงที่กำลังเล่น และการตั้งค่าด่วน",
+        "az": "Dock-suz iş masası: yuxarıda başladıcı, kiçildilmiş pəncərələr, indi çalınan və sürətli ayarlarla bir üzən ada.",
+        "ca": "Un escriptori sense Dock: una illa flotant a dalt amb el llançador, les finestres minimitzades, el que sona i la configuració ràpida.",
+        "fil": "Isang desktop na walang Dock: isang lumulutang na isla sa itaas na may launcher, mga naka-minimize na window, ang tumutugtog at mabilisang setting.",
+        "sw": "Eneo-kazi lisilo na Dock: kisiwa kimoja kinachoelea juu chenye kizindua, madirisha yaliyopunguzwa, kinachocheza sasa na mipangilio ya haraka."
       },
       "points": {
         "en": [
@@ -319,6 +1502,166 @@
           "Uma ilha em cada tela, sem Dock",
           "Um lançador que funciona com o teclado e da direita para a esquerda",
           "Uma paleta calma verde-azulado sobre ardósia, no escuro e no claro"
+        ],
+        "fr": [
+          "Une île sur chaque écran, sans Dock",
+          "Un lanceur au clavier qui gère la droite à gauche",
+          "Une palette calme bleu-vert sur ardoise, en sombre et en clair"
+        ],
+        "it": [
+          "Un'isola su ogni schermo, senza Dock",
+          "Un avvio app da tastiera, anche da destra a sinistra",
+          "Una tavolozza calma verde acqua su ardesia, scura e chiara"
+        ],
+        "lt": [
+          "Viena sala kiekviename ekrane, be Dock",
+          "Paleidiklis klaviatūrai, palaikantis rašymą iš dešinės į kairę",
+          "Rami žalsvai mėlyna ant šiferio paletė, tamsi ir šviesi"
+        ],
+        "id": [
+          "Satu pulau di setiap layar, tanpa Dock",
+          "Peluncur dengan keyboard dan dukungan kanan ke kiri",
+          "Palet tenang hijau kebiruan di atas batu tulis, gelap dan terang"
+        ],
+        "ja": [
+          "各ディスプレイにアイランドひとつ、Dock なし",
+          "キーボード操作と右から左の言語に対応したランチャー",
+          "落ち着いたスレートにティールの配色、ダークとライト"
+        ],
+        "de": [
+          "Eine Insel auf jedem Bildschirm, kein Dock",
+          "Ein Starter für die Tastatur, auch von rechts nach links",
+          "Eine ruhige Palette aus Petrol auf Schiefer, dunkel und hell"
+        ],
+        "hi": [
+          "हर डिस्प्ले पर एक द्वीप, कोई Dock नहीं",
+          "कीबोर्ड और दाएँ से बाएँ समर्थन वाला लॉन्चर",
+          "स्लेट पर शांत टील रंग, डार्क और लाइट में"
+        ],
+        "ms": [
+          "Satu pulau pada setiap paparan, tanpa Dock",
+          "Pelancar dengan papan kekunci dan sokongan kanan ke kiri",
+          "Palet tenang hijau kebiruan di atas batu loh, gelap dan terang"
+        ],
+        "bn": [
+          "প্রতিটি ডিসপ্লেতে একটি দ্বীপ, কোনো Dock নেই",
+          "কীবোর্ড আর ডান থেকে বাম সমর্থন সহ লঞ্চার",
+          "স্লেটের ওপর শান্ত টিল রঙ, ডার্ক আর লাইটে"
+        ],
+        "zh-Hans": [
+          "每个显示器一座岛，没有 Dock",
+          "支持键盘和从右到左的启动器",
+          "石板底色上的沉静青绿配色，深色和浅色"
+        ],
+        "zh-Hant": [
+          "每個顯示器一座島，沒有 Dock",
+          "支援鍵盤和由右至左的啟動器",
+          "石板底色上的沉靜青綠配色，深色和淺色"
+        ],
+        "uk": [
+          "Один острів на кожному екрані, без Dock",
+          "Запускач для клавіатури з підтримкою письма справа наліво",
+          "Спокійна палітра бірюзи на сланці, темна й світла"
+        ],
+        "pl": [
+          "Jedna wyspa na każdym ekranie, bez Docka",
+          "Program uruchamiający z klawiatury, także od prawej do lewej",
+          "Spokojna paleta morskiej zieleni na łupku, ciemna i jasna"
+        ],
+        "ar": [
+          "جزيرة واحدة على كل شاشة، بلا Dock",
+          "مشغّل بلوحة المفاتيح يدعم الكتابة من اليمين إلى اليسار",
+          "لوحة ألوان هادئة من الأخضر المزرق على الأردوازي، داكنة وفاتحة"
+        ],
+        "vi": [
+          "Một hòn đảo trên mỗi màn hình, không có Dock",
+          "Trình khởi chạy dùng bàn phím, hỗ trợ viết từ phải sang trái",
+          "Bảng màu xanh mòng két dịu trên nền đá phiến, tối và sáng"
+        ],
+        "sv": [
+          "En ö på varje skärm, ingen Dock",
+          "En startare för tangentbordet, även höger till vänster",
+          "En lugn palett av blågrönt på skiffer, mörk och ljus"
+        ],
+        "el": [
+          "Ένα νησί σε κάθε οθόνη, χωρίς Dock",
+          "Εκκινητής με πληκτρολόγιο και γραφή από δεξιά προς αριστερά",
+          "Μια ήρεμη παλέτα πετρόλ σε σχιστόλιθο, σκούρα και ανοιχτή"
+        ],
+        "nl": [
+          "Eén eiland op elk scherm, geen Dock",
+          "Een starter voor het toetsenbord, ook van rechts naar links",
+          "Een rustig palet van petrol op leisteen, donker en licht"
+        ],
+        "tr": [
+          "Her ekranda bir ada, Dock yok",
+          "Klavyeyle ve sağdan sola desteğiyle bir başlatıcı",
+          "Arduvaz üzerinde sakin bir camgöbeği paleti, koyu ve açık"
+        ],
+        "hu": [
+          "Egy sziget minden kijelzőn, Dock nélkül",
+          "Billentyűzettel kezelhető indító, jobbról balra írással is",
+          "Nyugodt kékeszöld paletta palaszürkén, sötét és világos"
+        ],
+        "fa": [
+          "یک جزیره در هر نمایشگر، بدون Dock",
+          "اجراگری با صفحه‌کلید و پشتیبانی از راست به چپ",
+          "رنگ‌مایه‌ای آرام از سبزآبی روی سنگ لوح، تیره و روشن"
+        ],
+        "ru": [
+          "Один остров на каждом экране, без Dock",
+          "Запуск с клавиатуры, с поддержкой письма справа налево",
+          "Спокойная палитра бирюзы на сланце, тёмная и светлая"
+        ],
+        "ro": [
+          "O insulă pe fiecare ecran, fără Dock",
+          "Un lansator pentru tastatură, și de la dreapta la stânga",
+          "O paletă calmă turcoaz pe ardezie, întunecată și luminoasă"
+        ],
+        "fi": [
+          "Yksi saari jokaisessa näytössä, ei Dockia",
+          "Näppäimistöllä toimiva käynnistin, myös oikealta vasemmalle",
+          "Rauhallinen sinivihreä paletti liuskekivellä, tumma ja vaalea"
+        ],
+        "ur": [
+          "ہر ڈسپلے پر ایک جزیرہ، کوئی Dock نہیں",
+          "کی بورڈ اور دائیں سے بائیں کی سہولت والا لانچر",
+          "سلیٹ پر پُرسکون ٹیل رنگ، ڈارک اور لائٹ میں"
+        ],
+        "bg": [
+          "Един остров на всеки екран, без Dock",
+          "Стартер с клавиатура и поддръжка отдясно наляво",
+          "Спокойна палитра от синьозелено върху шисти, тъмна и светла"
+        ],
+        "ko": [
+          "디스플레이마다 섬 하나, Dock 없음",
+          "키보드와 오른쪽에서 왼쪽 쓰기를 지원하는 실행기",
+          "슬레이트 위의 차분한 청록 팔레트, 다크와 라이트"
+        ],
+        "th": [
+          "หนึ่งเกาะบนทุกจอ ไม่มี Dock",
+          "ตัวเปิดแอปที่ใช้แป้นพิมพ์และรองรับขวาไปซ้าย",
+          "โทนสีเขียวอมฟ้าสงบบนพื้นสีหินชนวน ทั้งมืดและสว่าง"
+        ],
+        "az": [
+          "Hər ekranda bir ada, Dock yoxdur",
+          "Klaviatura ilə və sağdan sola dəstəyi olan başladıcı",
+          "Şifer üzərində sakit firuzəyi palitra, tünd və açıq"
+        ],
+        "ca": [
+          "Una illa a cada pantalla, sense Dock",
+          "Un llançador amb teclat i suport de dreta a esquerra",
+          "Una paleta tranquil·la verd blavós sobre pissarra, fosca i clara"
+        ],
+        "fil": [
+          "Isang isla sa bawat display, walang Dock",
+          "Isang launcher na gamit ang keyboard at sumusuporta sa kanan-pakaliwa",
+          "Isang kalmadong teal sa slate na palette, madilim at maliwanag"
+        ],
+        "sw": [
+          "Kisiwa kimoja kwenye kila skrini, bila Dock",
+          "Kizindua cha kibodi chenye uwezo wa kulia kwenda kushoto",
+          "Rangi tulivu za samawati-kijani juu ya jiwe, giza na mwanga"
         ]
       },
       "sketch": [
@@ -326,21 +1669,21 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/0000000000000000000000000000000000000000/meridian/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/df80879ee832f32e0165fb51235552d83d7a9aba/meridian/screenshots/dark.png",
           "size": 569156,
           "sha256": "4725561c6b84619e0608d74dc1719488089406a378ba0678f4e39884ded19e2c"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/0000000000000000000000000000000000000000/meridian/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/df80879ee832f32e0165fb51235552d83d7a9aba/meridian/screenshots/light.png",
           "size": 738342,
           "sha256": "84b3d46c23e309925052fa9d8ec9620160349fd13eb486c0d7a0bf21ffe11662"
         }
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/0000000000000000000000000000000000000000/meridian",
+      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/df80879ee832f32e0165fb51235552d83d7a9aba/meridian",
       "zip": {
-        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/meridian-v1.1.1/meridian-1.1.1.zip",
-        "size": 1093204,
-        "sha256": "483a129d07ed971f4eb442f19d1700174c0b301ec88ba3edf49ea0dc12de22e0"
+        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/meridian-1.1.1/meridian-1.1.1.zip",
+        "size": 1093322,
+        "sha256": "cac446d8f4da1819abf26a9cc107ca5b83e3675a24841ff6386e8840b50998aa"
       }
     }
   ]

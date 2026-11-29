@@ -25,7 +25,7 @@ function theme(id, official, extra = {}) {
     categories: ['minimal'], description: T3('A theme.'), points: { en: ['One', 'Two'], es: ['Uno', 'Dos'], pt: ['Um', 'Dois'] },
     shots: { dark: { url: `https://raw.githubusercontent.com/lordbasex/${repo}/${H}/${id}/screenshots/dark.png`, size: 10, sha256: sha('x') } },
     repo: `https://github.com/lordbasex/${repo}/tree/${H}/${id}`,
-    ...(official ? {} : { zip: { url: `https://github.com/lordbasex/LordOS-themes-community/releases/download/${id}-v1.0.0/${id}-1.0.0.zip`, size: 100, sha256: sha('z') } }),
+    ...(official ? {} : { zip: { url: `https://github.com/lordbasex/LordOS-themes-community/releases/download/${id}-1.0.0/${id}-1.0.0.zip`, size: 100, sha256: sha('z') } }),
     ...extra,
   };
 }
@@ -70,7 +70,7 @@ bad('a date that is not UTC', (c) => { c.updated = '2026-11-28T12:00:00-03:00'; 
 bad('expires before updated', (c) => { c.expires = '2026-01-01T00:00:00Z'; }, /expires/);
 bad('an official theme with a zip', (c) => { c.themes[0].zip = c.themes[1].zip; }, /no zip/);
 bad('a community theme without a zip', (c) => { delete c.themes[1].zip; }, /needs its zip/);
-bad('a zip URL that is not the release asset', (c) => { c.themes[1].zip.url = 'https://github.com/lordbasex/LordOS-themes-community/releases/download/aurora-v1.0.0/other-1.0.0.zip'; }, /zip URL/);
+bad('a zip URL that is not the release asset', (c) => { c.themes[1].zip.url = 'https://github.com/lordbasex/LordOS-themes-community/releases/download/aurora-1.0.0/other-1.0.0.zip'; }, /zip URL/);
 bad('a zip from anywhere else', (c) => { c.themes[1].zip.url = 'https://example.com/aurora-1.0.0.zip'; });
 bad('a zip over 32 MB', (c) => { c.themes[1].zip.size = 33554433; });
 bad('a short hash', (c) => { c.themes[1].zip.sha256 = 'abc'; });
@@ -145,7 +145,11 @@ else {
   put(path.join(com, 'aurora/screenshots/dark.png'), 'adark');
   put(path.join(com, 'notatheme/README.md'), 'x');
   put(path.join(lst, 'aurora.json'), listing);
-  for (const d of [off, com]) { gitc(d, 'init', '-q'); gitc(d, 'add', '-A'); gitc(d, 'commit', '-q', '-m', 'x'); }
+  // each clone has a published copy (a bare "origin"), so --release finds its HEAD on a remote-tracking branch
+  for (const d of [off, com]) {
+    gitc(d, 'init', '-q'); gitc(d, 'add', '-A'); gitc(d, 'commit', '-q', '-m', 'x');
+    gitc(tmp, 'init', '-q', '--bare', `${d}.git`); gitc(d, 'remote', 'add', 'origin', `${d}.git`); gitc(d, 'push', '-q', 'origin', 'HEAD:refs/heads/main'); gitc(d, 'fetch', '-q', 'origin');
+  }
   fs.mkdirSync(dist);
   fs.writeFileSync(path.join(dist, 'aurora-1.2.0.zip'), storedZip([['aurora/MANIFEST.json', JSON.stringify({ id: 'aurora', version: '1.2.0' })]]));
   const opts = { official: off, community: com, listingsDir: lst, dist };
@@ -197,6 +201,28 @@ else {
     const r = buildCatalog(opts);
     assert.ok(r.warnings.some((w) => /light\.png is not committed/.test(w)));
     assert.throws(() => buildCatalog({ ...opts, release: true }), /not committed/);
+  });
+  // a new commit that isn't pushed yet (the listing's texts): --release refuses it, --pin-official names the published one
+  const published = execFileSync('git', ['-C', off, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  put(path.join(off, 'flow/listing.json'), JSON.stringify({ categories: ['minimal'], description: T3('A newer text.'), points: T3(['One']) }));
+  gitc(off, 'commit', '-q', '-am', 'listing');
+  test('build --release: a HEAD on no remote-tracking branch is refused (its URLs would not resolve)', () => {
+    assert.throws(() => buildCatalog({ ...opts, release: true }), /on no remote-tracking branch/);
+    assert.throws(() => buildCatalog({ ...opts, release: true, pinOfficial: published }), /aurora\/screenshots\/light\.png is not committed/, 'the published pin passes that check (and the next one fails)');
+  });
+  test('build --pin-official: URLs at the published commit, the texts from HEAD', () => {
+    const { catalog } = buildCatalog({ ...opts, pinOfficial: published });
+    const flow = catalog.themes[0];
+    assert.ok(flow.shots.dark.url.includes(`/${published}/flow/screenshots/dark.png`));
+    assert.equal(flow.repo, `https://github.com/lordbasex/LordOS-themes-official/tree/${published}/flow`);
+    assert.equal(flow.description.en, 'A newer text.');
+  });
+  test('build --pin-official: refused when a picture differs at the pin, or the pin is not an ancestor', () => {
+    put(path.join(off, 'flow/screenshots/dark.png'), 'dark, retaken');
+    gitc(off, 'commit', '-q', '-am', 'shot');
+    assert.throws(() => buildCatalog({ ...opts, pinOfficial: published }), /dark\.png at the pinned [0-9a-f]{12} is not the file at HEAD/);
+    const other = execFileSync('git', ['-C', com, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    assert.throws(() => buildCatalog({ ...opts, pinOfficial: other }), /no commit|not an ancestor/);
   });
   fs.rmSync(tmp, { recursive: true, force: true });
 }

@@ -102,7 +102,7 @@
         "zip": {
           "type": "object", "additionalProperties": false, "required": ["url", "size", "sha256"],
           "properties": {
-            "url": { "type": "string", "maxLength": 300, "pattern": "^https://github\\.com/lordbasex/LordOS-themes-community/releases/download/[a-z0-9_-]+-v[0-9A-Za-z.+-]+/[a-z0-9_-]+-[0-9A-Za-z.+-]+\\.zip$" },
+            "url": { "type": "string", "maxLength": 300, "pattern": "^https://github\\.com/lordbasex/LordOS-themes-community/releases/download/[a-z0-9_-]+-[0-9A-Za-z.+-]+/[a-z0-9_-]+-[0-9A-Za-z.+-]+\\.zip$" },
             "size": { "type": "integer", "minimum": 22, "maximum": 33554432, "description": "lord-themec takes at most 32 MB." },
             "sha256": { "$ref": "#/$defs/sha256" }
           }

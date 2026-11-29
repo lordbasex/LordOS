@@ -63,7 +63,7 @@ validates every catalog it writes or checks against that file, plus the checks a
 | `sketch` | optional | optional | `theme.json`'s sketch flags (`menubar`, `dock`, `taskbar`, `rail`, `pills`, `frame`), for drawn previews |
 | `shots` | `{ dark?, light? }` | same | each `{ url, size, sha256 }`; the URL is `raw.githubusercontent.com/<repo>/<40-hex commit>/<folder>/screenshots/{dark,light}.{png,jpg}`, pinned to a commit so the bytes never change under the hash; ≤ 4 MB |
 | `repo` | ✓ | ✓ | `https://github.com/<repo>/tree/<commit>/<folder>` in the right repository |
-| `zip` | — (refused) | required | `{ url, size, sha256 }`; the URL is exactly `https://github.com/lordbasex/LordOS-themes-community/releases/download/<id>-v<version>/<id>-<version>.zip`; ≤ 32 MB (lord-themec's limit) |
+| `zip` | — (refused) | required | `{ url, size, sha256 }`; the URL is exactly `https://github.com/lordbasex/LordOS-themes-community/releases/download/<id>-<version>/<id>-<version>.zip`; ≤ 32 MB (lord-themec's limit) |
 
 No field can carry anything else: `additionalProperties: false` everywhere, so no tracking parameter, remote script, or
 "install hook" can be smuggled in. URLs are only ever to the two repositories, by pattern.
@@ -82,8 +82,10 @@ The business rule (2026-11-12, docs/TRANSLATING.md) is that every interface lang
 are interface text in Appearance, so:
 
 - Each style's texts live **with the style**, in its folder: `listing.json` (`categories`, `description`, `points`, and
-  `wallpaper`/`sketch` when `theme.json` doesn't say them). Until the repositories carry them, the drafts are in
-  `tools/themes-catalog/listings/<id>.json` here; the category names in `tools/themes-catalog/categories.json`.
+  `wallpaper`/`sketch` when `theme.json` doesn't say them), in all 35 languages; it is repository data, never packaged
+  (lordos-theme-kit ignores it) nor copied into LordOS (`tools/catalog.mjs` in LordOS-themes-official lists it as a doc).
+  A draft under review can be passed with `--listings <dir>` (`<dir>/<id>.json`). The category names are in
+  `tools/themes-catalog/categories.json` here.
 - **en, es and pt are required** for any catalog (the website's languages; the author writes en, the review adds es/pt).
 - **A published catalog (`--release`) needs all 35.** For an official style that is LordOS's own translation work, in
   the same piece of work as any text change. For a community style the author writes English (and any language they
@@ -176,11 +178,15 @@ decoder arbitrary bytes.
 3. **Review and approval** by the maintainer (the human review THEMES-PLAN stage 3 requires: provenance, licence,
    what it draws, what it reads). Maintainers add the missing languages.
 4. **Release asset**: after merge, a maintainer runs the kit's `package.mjs` on the merged commit (reproducible: sorted
-   entries, fixed timestamps) and creates the release `<id>-v<version>` with `<id>-<version>.zip` (`gh release create`
+   entries, fixed timestamps) and creates the release `<id>-<version>` with `<id>-<version>.zip` (`gh release create`
    in that repository; a maintainer action, not CI with a token, so a PR can never publish).
 5. **Regenerate**: `node tools/themes-catalog.mjs build --official <clone> --community <clone> --dist <zips> --release`
    in LordOS, which writes `web/content/themes/catalog.json` with `sequence` + 1 and prints its SHA-256 and what to sign.
-   Commit it.
+   `--site-shots <dir>` copies the captures for the site (`web/content/themes/shots/<id>-{dark,light}`, kept as WebP).
+   URLs are pinned to each clone's HEAD, which `--release` requires to be on a remote-tracking branch (pushed), or with
+   `--pin-official <commit>` / `--pin-community <commit>` to an older published commit when HEAD only adds texts that
+   aren't pushed yet: the pin must be an ancestor of HEAD and every screenshot the same blob at both (the first catalog,
+   sequence 1, was built that way: listings at local commits, URLs at the published `7e899f8` and `df80879`). Commit it.
 6. **Sign** on the maintainer's LordOS: `tools/release/sign-themes-catalog.sh` → `catalog.json.sig`. Commit the
    signature (it is public).
 7. **Deploy**: `node web/build.mjs` verifies the signature with Node's Ed25519 and copies the pair into
@@ -282,7 +288,7 @@ theme repositories and in LordOS. Notes for that work:
 |---|---|
 | `docs/design/themes-catalog.schema.json` | the format |
 | `tools/themes-catalog.mjs` | build and check (`server/tests/themes_catalog_test.mjs`) |
-| `tools/themes-catalog/listings/<id>.json`, `categories.json` | listing drafts until the repositories carry them |
+| `<theme folder>/listing.json` (in the theme repositories), `tools/themes-catalog/categories.json` | each style's texts; the category names |
 | `tools/release/sign-themes-catalog.sh` | signs on the maintainer's machine |
 | `web/content/themes/catalog.json` (+ `.sig` when signed) | the catalog the site builds from and publishes |
 | `web/content/themes/shots/` | the site's copies of the captures (`--site-shots`) |
