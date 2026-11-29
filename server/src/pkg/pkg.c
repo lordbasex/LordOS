@@ -24,6 +24,7 @@
 #include "idx.h"
 #include "pgp.h"
 #include "resolve.h"
+#include "runlines.h"
 #include "status.h"
 #include "xz.h"
 
@@ -880,7 +881,18 @@ void pkg_act_update(const AdminReq *r, const char *arg, size_t len) {
 
 typedef struct { int unpack, configure, remove, total; } DpkgProgress;
 
-/* Runs dpkg (fixed path) with the frontend lock held by us; forwards its output. */
+/* One line of dpkg's output: to the interface, and counted for the progress bar. */
+static void dpkg_line(const char *line, void *ud) {
+    DpkgProgress *pr = ud;
+    admin_say("LOG", "%s", line);
+    if (!pr) return;
+    if (!strncmp(line, "Unpacking ", 10)) progress("unpack", (uint64_t)++pr->unpack, (uint64_t)pr->total);
+    else if (!strncmp(line, "Setting up ", 11)) progress("configure", (uint64_t)++pr->configure, (uint64_t)pr->total);
+    else if (!strncmp(line, "Removing ", 9) || !strncmp(line, "Purging ", 8)) progress("remove", (uint64_t)++pr->remove, (uint64_t)pr->total);
+}
+
+/* Runs dpkg (fixed path) with the frontend lock held by us; forwards its output. Until dpkg exits, not until
+ * the pipe closes: a process a maintainer script left behind keeps the pipe open (#287, runlines.h). */
 static int run_dpkg(const char *const argv[], DpkgProgress *pr) {
     int p[2];
     if (pipe2(p, O_CLOEXEC)) return -1;
@@ -899,22 +911,10 @@ static int run_dpkg(const char *const argv[], DpkgProgress *pr) {
     }
     close(p[1]);
     if (pid < 0) { close(p[0]); return -1; }
-    FILE *f = fdopen(p[0], "r");
-    char line[600];
-    while (f && fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\n")] = 0;
-        if (!line[0]) continue;
-        admin_say("LOG", "%s", line);
-        if (pr) {
-            if (!strncmp(line, "Unpacking ", 10)) progress("unpack", (uint64_t)++pr->unpack, (uint64_t)pr->total);
-            else if (!strncmp(line, "Setting up ", 11)) progress("configure", (uint64_t)++pr->configure, (uint64_t)pr->total);
-            else if (!strncmp(line, "Removing ", 9) || !strncmp(line, "Purging ", 8)) progress("remove", (uint64_t)++pr->remove, (uint64_t)pr->total);
-        }
-    }
-    if (f) fclose(f); else close(p[0]);
-    int st = 0;
-    while (waitpid(pid, &st, 0) < 0 && errno == EINTR) {}
-    return WIFEXITED(st) ? WEXITSTATUS(st) : 128;
+    int lingered = 0;
+    int rc = runlines_wait(pid, p[0], dpkg_line, pr, 2000, &lingered);
+    if (lingered) fprintf(stderr, "pkg: dpkg exited (code %d) while a process it left behind still holds its output; not waiting for it\n", rc);
+    return rc;
 }
 
 static int lock_dpkg(void) {

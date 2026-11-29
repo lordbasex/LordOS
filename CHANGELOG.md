@@ -342,6 +342,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `tests/menubar_model_test.mjs` and Flow's Control Center scene (`tests/menubar_scene.mjs`: a song shown, the
   notification sound not, the switch hides the tile) cover it.
 
+- **Store: an update no longer waits for a process a package left behind** (#287). The package engine read dpkg's
+  output until its pipe closed, not until dpkg exited; a maintainer script that leaves a process running (a daemon
+  started by hand, a `( … ) &`) hands it that pipe, so dpkg could finish, `dpkg.log` show every package "installed",
+  and the Store's progress still never end until a restart. `run_dpkg` (server/src/pkg/pkg.c) now waits for dpkg
+  itself (`pidfd_open`), reads what is left in the pipe for 2 more seconds and stops; the admin log says when something
+  still held the output. The reporter's `dpkg.log` shows the 0.8.9.6.1 → 0.8.9.6.2 update (60 packages, 37 s) and its
+  triggers finishing cleanly, so the freeze was after dpkg or before it; this closes the after-dpkg way, and the
+  issue stays open for the admin log of a frozen run. `build/runlines-test` (new, in `make test`, under ASan and
+  UBSan): a background `sleep` holding the pipe ends the read within the grace, lines written just before the exit are
+  kept, long lines arrive in pieces, exit codes and signals as before.
+
 - **Cloud says "Paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause on
   battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and Settings
   said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached every
