@@ -36,10 +36,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `fsops_protected`); one already put back is removed silently;
   - refused, with a notification saying why: files on network or cloud mounts (NFS, SMB, FUSE such as rclone…, where the
     put-back couldn't be atomic) and files over 256 MB, which open read-only as before.
+  - nothing of it blocks the compositor: the copy, every put-back (temporary file, `fsync`, `RENAME_EXCHANGE`), the scan
+    of old records and the removals run in a worker thread of `lord-server` (a job queue, results back through an
+    eventfd); the app starts once its copy is ready. The original's `user.*` extended attributes are kept on the
+    put-back where the filesystem has them (ACLs are not).
   No new privilege: `lord-server` writes with the person's own rights, and only that one name (or its kept version).
   New `lord.apps.lentPending/lentRecover/lentDiscard/lentLabel` (tokens only, never paths) and `sdk/flatpaklent.js`;
-  texts in all 35 languages. Tests: `build/fplent-test` (59 checks with a fake scope and a fake Flatpak-like app that
-  saves as LibreOffice does) and new `build/fpak-test` cases. Not yet tried with LibreOffice itself on a VM.
+  texts in all 35 languages. Tests: `build/fplent-test` (65 checks with a fake scope and a fake Flatpak-like app that
+  saves as LibreOffice does; an 8 MB lend and put-back on a disk slowed to 100 ms per MB return at once while the loop
+  keeps turning; also clean under ThreadSanitizer) and new `build/fpak-test` cases. Not yet tried with LibreOffice itself on a VM.
 - **Hands: the person can lend one person-only window to the agent, the final button stays theirs** (approved by the
   maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/HANDS.md "Preparing a window"). Until
   now a person-only window or page (Backups, Settings → Network, Cloud, Web apps…) was closed to agents altogether, so the

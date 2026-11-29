@@ -2676,8 +2676,8 @@ static JSValue f_apps_launch_flatpak_with(JSContext *c, JSValueConst this_val, i
 }
 
 /* "Open with" through a lent copy (fplent.h): lord.apps.lentPending() → [{ token, app, name, folder }] (copies that
- * couldn't be put back, also those of an earlier run); lentRecover(token) puts one back (a kept version when the original
- * changed), lentDiscard(token) sends the copy to the Trash; lentLabel(template) the kept version's name, "{name}" and
+ * couldn't be put back, also those of an earlier run); lentRecover(token) queues putting one back (a kept version when the
+ * original changed), lentDiscard(token) sending the copy to the Trash (true queued; a failure comes as the event); lentLabel(template) the kept version's name, "{name}" and
  * "{app}" once each (sdk/flatpaklent.js, from t()). Nothing here names a path: only tokens lord-server made. */
 static JSValue f_apps_lent_pending(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc; (void)argv;

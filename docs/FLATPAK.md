@@ -1262,7 +1262,8 @@ line in `fpak.c` (`FpakRun.lent`):
   original in one `renameat2(RENAME_EXCHANGE)`, and the old file is unlinked only if it is the very one lent (device,
   inode, size, modification time); otherwise they are exchanged back. Where the exchange isn't supported (vfat) the
   original is checked once more and replaced by a plain rename. The folder is `fsync`'d. A copy that changes while it is
-  read is read again after the quiet time. Extended attributes and ACLs of the original aren't kept.
+  read is read again after the quiet time. The original's `user.*` extended attributes are copied onto the new file where
+  the filesystem has them; ACLs and other namespaces are not.
 - **The original changed meanwhile, or is gone:** both are kept. The app's version is saved next to it as
   `<name> (from <App>)<.ext>` (`flathub.lent.keptName`, in the person's language; numbered when taken, never over a
   file: `RENAME_NOREPLACE`), the person gets a notification with **Show**, and the app's later saves go to that file.
@@ -1285,11 +1286,21 @@ line in `fpak.c` (`FpakRun.lent`):
 - **Limits.** Never anything but that one name (or its kept version) is written in the original's folder; never a path
   the app names; nothing runs with more than `lord-server`'s own user rights (no new privilege, no admin action).
 
-Tested by `build/fplent-test` (59 checks: the refusals, the copy alone in its folder, a save put back as a new inode with
+- **Never on the compositor's thread.** The copy for the app, every put-back (the temporary file, `fsync`, the exchange),
+  the scan of old records (which may compare a copy with its original) and the removals run in one worker thread of
+  `lord-server` with a job queue; the main thread only opens, stats and decides (the policy checks that read
+  `lord-server`'s state run there, before a job is queued), and the inotify and cgroup watches stay on it. Results come
+  back through an eventfd in `fplent_fd()` (an epoll fd with the inotify one) and are applied by `fplent_dispatch`. One
+  job per copy at a time: a save noted meanwhile is put back after it. "Open with" therefore starts the app when its copy
+  is ready (`lent_ready` in `apps.c`), not when the person picks it; Recover and Move to Trash are queued too and only a
+  failure comes back (`recover-failed`, `discard-failed`).
+
+Tested by `build/fplent-test` (65 checks: the refusals, the copy alone in its folder, a save put back as a new inode with
 the mode kept and the siblings untouched, the original changed, a put-back that fails and is retried, the app's exit
 with its lock file, a failed put-back at exit recovered, a crash with three copies (offered, removed silently, sent to
 the Trash), an invalid record, the reused copy, the name template, a link or a second name swapped in for the copy, a
-launch that never started), with a fake scope and a fake Flatpak-like app that saves as LibreOffice does, and by
+launch that never started; with a disk slowed to 100 ms per MB, an 8 MB lend and put-back that return at once while the
+loop keeps turning (81 turns, the longest 0.0 ms, the copy 0.8 s); the original's `user.*` attribute kept), with a fake scope and a fake Flatpak-like app that saves as LibreOffice does, and by
 `build/fpak-test` (the copy's path is the only argument after the id, never with `--filesystem`, and only in that app's
 own lent folder). Not yet checked with LibreOffice itself on a VM.
 

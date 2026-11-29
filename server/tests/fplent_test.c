@@ -13,18 +13,23 @@
  *   8. lord-server stopped before the app (crash): at the next start a copy with changes is offered and recovered, one
  *      already put back is removed silently, a discarded one goes to the Trash; an invalid record is removed;
  *   9. a second "Open with" of the same file reuses the copy; the kept version's name template; a launch that never
- *      starts; the app swapping its copy for a link or a second name of another file. */
+ *      starts; the app swapping its copy for a link or a second name of another file;
+ *  10. nothing blocks the main loop: with a slow disk (the worker sleeps per MB), the lend and the put-back of an 8 MB
+ *      file return at once and the loop keeps turning while the worker copies; the original's user.* attributes are
+ *      kept on the put-back. */
 #include "../src/fplent.h"
 #include "../src/fsops.h"
 
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <sys/xattr.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -134,19 +139,43 @@ static void app_save(const char *copy, const char *text, int keep_lock) {
 static void settle(void) {
     fplent_dispatch();
     fplent_tick(now_ms() + FPLENT_SETTLE_MS + 500);
+    fplent_idle(30000);                         /* the worker's jobs, and what their results start */
+    fplent_tick(now_ms() + FPLENT_SETTLE_MS + 500);
+    fplent_idle(30000);
+}
+
+/* fplent_prepare's callback: the launcher's part (apps.c lent_ready) */
+static char ready_copy[2048];
+static int ready_h = -9, ready_calls;
+static void ready(int h, const char *copy, void *ud) {
+    (void)ud;
+    ready_h = h;
+    ready_calls++;
+    snprintf(ready_copy, sizeof ready_copy, "%s", copy ? copy : "");
+}
+
+/* a lend as the launcher asks for it, waiting for the worker's copy */
+static int lend_as(const char *id, const char *app, const char *path, char *copy, size_t n) {
+    ready_h = -9;
+    ready_copy[0] = 0;
+    int h = fplent_prepare(id, app, path, ready, NULL);
+    if (h < 0) return h;
+    fplent_idle(30000);
+    snprintf(copy, n, "%s", ready_copy);
+    return ready_h == h ? h : -1;
 }
 
 static int lend(const char *rel, char *copy, size_t n) {
     char p[1400];
     snprintf(p, sizeof p, "%s%s", home, rel);
-    return fplent_prepare(ID, "Example App", p, copy, n);
+    return lend_as(ID, "Example App", p, copy, n);
 }
 
 int main(void) {
     char tmpl[] = "/tmp/fplent-test.XXXXXX";
     if (!mkdtemp(tmpl) || !realpath(tmpl, home)) { perror("mkdtemp"); return 1; }
     fsops_init(home, "tester");
-    char p[1600], q[1600], copy[2048], copy2[2048];
+    char p[1600], q[2100], copy[2048], copy2[2048];
     const char *dirs[] = { "/.ssh", "/.var", "/.var/app", "/.var/app/org.example.App", "/.var/app/org.example.Other", "/.local",
                            "/.local/share", "/.local/share/lordos", "/Projects", "/cg", NULL };
     for (int i = 0; dirs[i]; i++) { snprintf(p, sizeof p, "%s%s", home, dirs[i]); mkdir(p, 0700); }
@@ -172,7 +201,7 @@ int main(void) {
     CHECK(lend("/Projects", copy, sizeof copy) < 0, "1: a folder isn't lent as a copy");
     CHECK(lend("/Projects/./report.odt", copy, sizeof copy) < 0 && lend("//Projects/report.odt", copy, sizeof copy) < 0,
           "1: a path not written the plain way isn't lent");
-    CHECK(fplent_prepare("bad id", "X", p, copy, sizeof copy) < 0, "1: a bad app id");
+    CHECK(lend_as("bad id", "X", p, copy, sizeof copy) < 0, "1: a bad app id");
 
     /* 2 */
     int h = lend("/Projects/report.odt", copy, sizeof copy);
@@ -268,7 +297,7 @@ int main(void) {
         char j[4096];
         CHECK(fplent_pending_json(j, sizeof j) == 1 && strstr(j, "\"name\":\"b.txt\"") && strstr(j, last_token), "7: pending lists it");
         chmod(q, 0700);
-        CHECK(fplent_recover(last_token) == 0 && is(p, "b2"), "7: recovered");
+        CHECK(fplent_recover(last_token) == 0 && fplent_idle(30000) == 0 && is(p, "b2"), "7: recovered");
         CHECK(fplent_state(h) == FPLENT_S_FREE && entries(rec) == 0, "7: then everything goes");
     } else printf("skipped 7: running as root\n");
 
@@ -294,7 +323,7 @@ int main(void) {
     put(bad, "lordos-lent 1\nid=org.example.App\napp=X\nsrc=/etc/passwd\norig=/etc/passwd\nname=passwd\n");
     fplent_reset();
     events = 0;
-    CHECK(fplent_init(home, rec, cg) == 0, "8: the next start");
+    CHECK(fplent_init(home, rec, cg) == 0 && fplent_idle(30000) == 0, "8: the next start");
     char j[4096];
     int np = fplent_pending_json(j, sizeof j);
     CHECK(np == 2 && strstr(j, "\"name\":\"c.txt\"") && strstr(j, "\"name\":\"e.txt\"") && !strstr(j, "d.txt"),
@@ -311,11 +340,11 @@ int main(void) {
         tk = next;
     }
     snprintf(tok, sizeof tok, "%.32s", tk ? tk + 9 : "");
-    CHECK(fplent_recover(tok) == 0 && is(p, "c2"), "8: recovered after the crash");
+    CHECK(fplent_recover(tok) == 0 && fplent_idle(30000) == 0 && is(p, "c2"), "8: recovered after the crash");
     np = fplent_pending_json(j, sizeof j);
     tk = strstr(j, "\"token\":\"");
     snprintf(tok, sizeof tok, "%.32s", tk ? tk + 9 : "");
-    CHECK(np == 1 && fplent_discard(tok) == 0, "8: the other one discarded");
+    CHECK(np == 1 && fplent_discard(tok) == 0 && fplent_idle(30000) == 0, "8: the other one discarded");
     snprintf(q, sizeof q, "%s/.local/share/Trash/files/e.txt", home);
     CHECK(is(q, "e2") && is(pe, "e1"), "8: a discarded copy goes to the Trash, the original stays");
     CHECK(fplent_pending_json(j, sizeof j) == 0 && entries(rec) == 0, "8: nothing left");
@@ -360,16 +389,87 @@ int main(void) {
     CHECK(fplent_state(h) == FPLENT_S_FREE, "9: done");
     /* a launch whose app never started: its scope stays empty */
     snprintf(p, sizeof p, "%s/Projects/f.txt", home); put(p, "f");
-    h = fplent_prepare("org.example.Other", "Other", p, copy, sizeof copy);
+    h = lend_as("org.example.Other", "Other", p, copy, sizeof copy);
     fplent_started(h);
     fplent_tick(now_ms() + 1000);
     CHECK(fplent_state(h) == FPLENT_S_ACTIVE, "9: waiting for the app's scope");
     fplent_tick(now_ms() + FPLENT_WAIT_MS + 2000);
+    fplent_idle(30000);
     CHECK(fplent_state(h) == FPLENT_S_FREE && !exists(copy) && is(p, "f"), "9: never started: removed, the original kept");
     /* a launch that failed */
-    h = fplent_prepare("org.example.Other", "Other", p, copy, sizeof copy);
+    h = lend_as("org.example.Other", "Other", p, copy, sizeof copy);
     fplent_abort(h);
+    fplent_idle(30000);
     CHECK(fplent_state(h) == FPLENT_S_FREE && !exists(copy) && entries(rec) == 0, "9: a launch that failed leaves nothing");
+
+    /* 10 */
+    {
+        snprintf(p, sizeof p, "%s/Projects/big.bin", home);
+        int fd = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        char *mb = malloc(1 << 20);
+        for (int i = 0; i < (1 << 20); i++) mb[i] = (char)(i * 7);
+        for (int i = 0; fd >= 0 && i < 8; i++) if (write(fd, mb, 1 << 20) < 0) {}
+        if (fd >= 0) close(fd);
+        int xa = !setxattr(p, "user.lordos.test", "tag", 3, 0);
+        fplent_test_delay_ms = 100;             /* 8 MB: at least 0.8 s in the worker */
+        ready_h = -9;
+        double t0 = now_ms();
+        h = fplent_prepare(ID, "Example App", p, ready, NULL);
+        double took = now_ms() - t0;
+        CHECK(h >= 0 && took < 100 && fplent_state(h) == FPLENT_S_COPYING && ready_h == -9,
+              "10: the lend returns at once, the copy is the worker's");
+        int turns = 0;
+        double worst = 0;
+        while (ready_h == -9 && now_ms() - t0 < 30000) {
+            struct pollfd pf = { fplent_fd(), POLLIN, 0 };
+            poll(&pf, 1, 10);
+            double a0 = now_ms();
+            fplent_dispatch();
+            fplent_tick(now_ms());
+            if (now_ms() - a0 > worst) worst = now_ms() - a0;
+            turns++;
+        }
+        double all = now_ms() - t0;
+        printf("10: lend of 8 MB: prepare %.1f ms, the copy %.0f ms, %d turns of the loop meanwhile, the longest %.1f ms\n", took, all, turns, worst);
+        CHECK(ready_h == h && all >= 700 && turns >= 20 && worst < 50, "10: the loop kept turning while the worker copied");
+        snprintf(copy, sizeof copy, "%s", ready_copy);
+        fplent_started(h);
+        scope(ID, 1);
+        fplent_dispatch();
+        /* the app's save of 8 MB */
+        pid_t pid = fork();
+        if (pid == 0) {
+            char tmp[2100];
+            snprintf(tmp, sizeof tmp, "%s.tmp", copy);
+            int f = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+            for (int i = 0; i < (1 << 20); i++) mb[i] = (char)(i * 13);
+            for (int i = 0; f >= 0 && i < 8; i++) if (write(f, mb, 1 << 20) < 0) {}
+            if (f >= 0) close(f);
+            _exit(rename(tmp, copy) ? 1 : 0);
+        }
+        waitpid(pid, NULL, 0);
+        fplent_dispatch();
+        ino_t old = inode(p);
+        t0 = now_ms();
+        fplent_tick(now_ms() + FPLENT_SETTLE_MS + 500);
+        took = now_ms() - t0;
+        CHECK(took < 50 && inode(p) == old, "10: the put-back is queued, the tick returns at once");
+        fplent_idle(30000);
+        all = now_ms() - t0;
+        printf("10: put-back of 8 MB: tick %.1f ms, done after %.0f ms\n", took, all);
+        char got[16] = "";
+        fd = open(p, O_RDONLY);
+        if (fd >= 0) { if (read(fd, got, 3) < 0) {} close(fd); }
+        CHECK(inode(p) != old && got[1] == (char)13 && got[2] == (char)26, "10: then put back");
+        char v[16] = "";
+        if (xa) CHECK(getxattr(p, "user.lordos.test", v, sizeof v) == 3 && !memcmp(v, "tag", 3), "10: the original's user.* attribute kept");
+        else printf("skipped: user.* attributes on this filesystem\n");
+        fplent_test_delay_ms = 0;
+        scope(ID, 0);
+        settle();
+        CHECK(fplent_state(h) == FPLENT_S_FREE && !exists(copy), "10: done");
+        free(mb);
+    }
 
     fplent_reset();
     char cmd[1200];

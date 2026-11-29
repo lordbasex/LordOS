@@ -32,7 +32,10 @@
  *     network or cloud mount (NFS, SMB, FUSE such as rclone, 9p…: the put-back couldn't be atomic there), one larger than
  *     FPLENT_COPY_MAX, one the person doesn't own or with more than one name.
  *
- * Everything here runs with lord-server's own user rights; no new privilege. */
+ * Everything here runs with lord-server's own user rights; no new privilege. No file is copied, written, fsync'd,
+ * renamed or removed on lord-server's main (compositor) thread: that is one worker thread's (a job queue; results come
+ * back through an eventfd in fplent_fd and are applied by fplent_dispatch). The main thread only opens, stats and
+ * decides; the inotify and cgroup watches stay on it. */
 #ifndef LORD_FPLENT_H
 #define LORD_FPLENT_H
 
@@ -61,29 +64,34 @@ int fplent_start(void);
 int fplent_set_label(const char *tmpl);
 
 /* The launcher (apps.c): lend a copy of orig (canonical, real, a regular file under the home) to app id (app: its name,
- * for the kept version's name). copy gets the path the app must be given. Returns a handle >= 0; FPLENT_REFUSED when it
- * may not be lent and the app must open the file as before (the person was told why); -1 on any other failure (the same
- * fallback, logged). An active lend of the same file to the same app is reused (same copy). */
+ * for the kept version's name). The copy is made in the worker; done(h, copy, ud) is called on the main thread once it
+ * is ready (copy: the path the app must be given), or done(-1, NULL, ud) when it couldn't be made (open the file as
+ * before). Returns a handle >= 0 (done is called exactly once, maybe already); FPLENT_REFUSED when it may not be lent and
+ * the app must open the file as before (the person was told why); -1 on any other refusal (the same fallback, logged);
+ * done is never called then. An active lend of the same file to the same app is reused (same copy, done at once). */
 #define FPLENT_REFUSED (-2)
-int fplent_prepare(const char *id, const char *app, const char *orig, char *copy, size_t n);
+int fplent_prepare(const char *id, const char *app, const char *orig, void (*done)(int h, const char *copy, void *ud), void *ud);
 void fplent_started(int h);                     /* the app was launched: watch the copy and the scope */
 void fplent_abort(int h);                       /* it wasn't: the copy and its record go */
 
 /* the main loop (hw.c) */
-int fplent_fd(void);                            /* the inotify fd, or -1 */
+int fplent_fd(void);                            /* an epoll fd (the inotify watches and the worker's results), or -1 */
 void fplent_dispatch(void);
 double fplent_timeout(double now_ms);           /* ms until fplent_tick has work, or -1 */
 void fplent_tick(double now_ms);
 
 /* the copies that couldn't be put back (and those of an earlier run): [{ token, app, name, folder }] */
 int fplent_pending_json(char *out, size_t n);
-int fplent_recover(const char *token);          /* put it back now (same rules, a kept version when it changed); 0 or -1 */
-int fplent_discard(const char *token);          /* the copy to the Trash, the record gone; 0 or -1 */
+/* both queued (0) or refused (-1); a failure comes later as the event's "recover-failed" or "discard-failed" */
+int fplent_recover(const char *token);          /* put it back (same rules, a kept version when it changed) */
+int fplent_discard(const char *token);          /* the copy to the Trash, the record gone */
 
 /* tests */
-int fplent_flush(void);                         /* everything due put back now; the number put back */
+int fplent_flush(void);                         /* everything noted put back now, waiting for it; the number put back */
+int fplent_idle(int timeout_ms);                /* until the worker has nothing left (results applied); 0, or -1 */
 int fplent_state(int h);                        /* FPLENT_S_* */
-enum { FPLENT_S_FREE, FPLENT_S_ACTIVE, FPLENT_S_KEPT };
+enum { FPLENT_S_FREE, FPLENT_S_ACTIVE, FPLENT_S_KEPT, FPLENT_S_COPYING };
+extern unsigned fplent_test_delay_ms;           /* the worker sleeps this long per MB it copies (a slow disk) */
 void fplent_reset(void);                        /* forget everything in memory (as a stopped lord-server) */
 
 /* Policy hook, apps.c's (lord-server); tests replace it. */

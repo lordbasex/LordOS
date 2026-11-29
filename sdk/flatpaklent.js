@@ -74,6 +74,9 @@ export function flatpakLentEvent(d) {
       notify({ app: 'files', title: t('flathub.lent.failedTitle', { name: d.name, app: d.app }), body: t('flathub.lent.failedBody') });
       break;
     case 'pending': offerPending(); break;
+    // Recover and Move to Trash are queued (lord-server copies off its main thread): only a failure comes back
+    case 'recover-failed': notify({ app: 'files', title: t('flathub.lent.recoverFailed', { name: d.name }) }); offerPending(); break;
+    case 'discard-failed': notify({ app: 'files', title: t('flathub.lent.discardFailed', { name: d.name }) }); offerPending(); break;
     case 'remote':
       notify({ app: 'files', title: t('flathub.lent.readOnlyTitle', { name: d.name, app: d.app }), body: t('flathub.lent.remoteBody') });
       break;
