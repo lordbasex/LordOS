@@ -392,6 +392,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
   writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
 
+- **NVIDIA's driver 550: the GPU surface is tried with the screen's own modifiers, and the log says which step
+  failed** (#291, follow-up; untested on the card). The reporter's compositor log confirms the GPU start stops after
+  EGL and its XRGB8888 config are found, at `could not create the context or the surface`, with the primary plane
+  offering NVIDIA's six block-linear layouts and linear. When `gbm_surface_create` (the implicit layout, what Mesa's
+  drivers take) gives no surface, `out_setup` (server/src/gpu/gpu.c) now asks GBM for one with the plane's XRGB8888
+  modifiers, then with linear alone (`src/gpu/gsurfmods.h`); when `eglCreateWindowSurface` refuses the GBM surface it
+  tries `eglCreatePlatformWindowSurfaceEXT`, EGL 1.5's way for a platform display. Only the paths that failed before
+  change: a card that started on the GPU starts the same way. Each step that fails now logs its own line with the
+  errno or EGL error (`eglCreateContext`, GBM implicit/modifiers, window surface, `eglMakeCurrent`), so the next log
+  says which one NVIDIA refuses. `build/gsurfmods-test` (new, in `make test`): the GTX 1060's plane from the log,
+  repeats, the cap, linear alone, implicit, tiled only, a plane that doesn't say.
+
 - **NVIDIA's driver 550: GPU apps that close now say why, and the report no longer says nvidia-drm isn't loaded**
   (#291, a GTX 1060 3GB on Debian's `nvidia-driver` 550.163.01; the small part of the issue, not its fix). On that
   driver lord-server can't create its GPU surface through NVIDIA's GBM (`gpu: could not create the context or the

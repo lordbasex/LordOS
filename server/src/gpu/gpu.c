@@ -15,6 +15,7 @@
  * turns it off, LORD_GPU_DEBUG=1 reports what it does. Built without Mesa (no -DLORD_GPU) these are stubs. */
 #include "gpu.h"
 #include "gscissor.h"
+#include "gsurfmods.h"
 #include "../outputs.h"
 #include "../media/nv12.h"
 
@@ -443,11 +444,45 @@ static int out_setup(GOut *o, Kms *k) {
     o->k = k;
     o->W = (int)k->width;
     o->H = (int)k->height;
+    /* (#291) the implicit layout first (every Mesa driver); where the driver refuses it (NVIDIA's GBM), the
+     * modifiers the primary plane shows, then linear alone (gsurfmods.h). The flip path already reads each
+     * buffer's modifier (bo_fb), so a surface made either way reaches the screen the same. */
     o->gs = gbm_surface_create(G.gbm, (uint32_t)o->W, (uint32_t)o->H, GBM_FORMAT_XRGB8888, GBM_BO_USE_SCANOUT | GBM_BO_USE_RENDERING);
-    if (!o->gs) return -1;
+    const char *how = "implicit";
+    if (!o->gs) {
+        int e = errno;
+        uint64_t mods[GSURF_MODS_MAX];
+        int nm = gsurf_plane_mods(k, mods, GSURF_MODS_MAX);
+        fprintf(stderr, "gpu: GBM gave no %dx%d XRGB8888 surface with the implicit layout (%s); trying %d modifier(s) of the plane%s\n",
+                o->W, o->H, strerror(e), nm, gsurf_try_linear(k, mods, nm) ? ", then linear" : "");
+        if (nm) {
+            o->gs = gbm_surface_create_with_modifiers(G.gbm, (uint32_t)o->W, (uint32_t)o->H, GBM_FORMAT_XRGB8888, mods, (unsigned)nm);
+            how = "the plane's modifiers";
+        }
+        if (!o->gs && gsurf_try_linear(k, mods, nm)) {
+            static const uint64_t linear = DRM_FORMAT_MOD_LINEAR;
+            o->gs = gbm_surface_create_with_modifiers(G.gbm, (uint32_t)o->W, (uint32_t)o->H, GBM_FORMAT_XRGB8888, &linear, 1);
+            how = "linear";
+        }
+        if (!o->gs) { fprintf(stderr, "gpu: GBM gave no surface with modifiers either (%s)\n", strerror(errno)); memset(o, 0, sizeof *o); return -1; }
+        fprintf(stderr, "gpu: GBM surface made with %s\n", how);
+    }
     o->surf = eglCreateWindowSurface(G.dpy, G.cfg, (EGLNativeWindowType)o->gs, NULL);
+    if (o->surf == EGL_NO_SURFACE) {
+        /* EGL 1.5's way for a platform display (EGL_KHR_platform_gbm: the native window is the gbm_surface itself);
+         * Mesa takes both, other GBM platforms may take only this one */
+        EGLint e = eglGetError();
+        PFNEGLCREATEPLATFORMWINDOWSURFACEEXTPROC create_platform =
+            (PFNEGLCREATEPLATFORMWINDOWSURFACEEXTPROC)eglGetProcAddress("eglCreatePlatformWindowSurfaceEXT");
+        fprintf(stderr, "gpu: eglCreateWindowSurface failed (0x%x)%s\n", (unsigned)e, create_platform ? "; trying eglCreatePlatformWindowSurfaceEXT" : "");
+        if (create_platform) o->surf = create_platform(G.dpy, G.cfg, o->gs, NULL);
+        if (o->surf == EGL_NO_SURFACE && create_platform) fprintf(stderr, "gpu: eglCreatePlatformWindowSurfaceEXT failed (0x%x)\n", (unsigned)eglGetError());
+    }
     if (o->surf == EGL_NO_SURFACE || !eglMakeCurrent(G.dpy, o->surf, o->surf, G.ctx)) {
-        if (o->surf != EGL_NO_SURFACE) eglDestroySurface(G.dpy, o->surf);
+        if (o->surf != EGL_NO_SURFACE) {
+            fprintf(stderr, "gpu: eglMakeCurrent on the display's surface failed (0x%x)\n", (unsigned)eglGetError());
+            eglDestroySurface(G.dpy, o->surf);
+        }
         gbm_surface_destroy(o->gs);
         memset(o, 0, sizeof *o);
         return -1;
@@ -551,6 +586,7 @@ int gpu_init(Kms *k) {
     G.cfg = cfg;
     G.gen = ++last_gen;
     if (last_gen == 0) G.gen = last_gen = 1;    /* 0 means "no context" */
+    if (G.ctx == EGL_NO_CONTEXT) fprintf(stderr, "gpu: eglCreateContext (OpenGL ES 2) failed (0x%x)\n", (unsigned)eglGetError());
     if (G.ctx == EGL_NO_CONTEXT || out_setup(&G.out[0], k)) { fprintf(stderr, "gpu: could not create the context or the surface, CPU composition\n"); last_why = "no-context"; goto fail; }
 
     const char *rend = (const char *)glGetString(GL_RENDERER), *gl_exts = (const char *)glGetString(GL_EXTENSIONS);

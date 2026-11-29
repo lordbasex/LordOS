@@ -181,6 +181,12 @@ build/runlines-test: tests/runlines_test.c src/pkg/runlines.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/runlines_test.c
 	./$@ || { rm -f $@; exit 1; }
+# (#291) the modifiers a display's GBM surface is asked for when the implicit layout is refused (src/gpu/gsurfmods.h)
+test: build/gsurfmods-test
+build/gsurfmods-test: tests/gsurfmods_test.c src/gpu/gsurfmods.h src/kms.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/gsurfmods_test.c
+	./$@ || { rm -f $@; exit 1; }
 # moving wallpapers measured on the GPU with no screen (tests/motion_bench.c; docs/MOVING-WALLPAPERS.md): not in make test
 build/motion-bench: tests/motion_bench.c src/gpu/gpu.c src/gpu/gscissor.c src/kms.c src/canvas.c src/par.c src/media/nv12.c src/media/proto.c src/media/mloop.c src/gpu/gpu.h
 	@mkdir -p build
