@@ -11,6 +11,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Hands: pressing the marked control is acknowledged; the ring moves to Done** (2026-11-29, the maintainer's
+  request). In a Your turn card with a marker (`point_ref`/`point_coordinate`) the ring kept pulsing after the person
+  pressed the control, so it looked like nothing had registered. Now, as soon as the person's own primary press lands in
+  the marker's box, the ring there flashes once and fades, the same pulsing amber ring moves to the card's **Done,
+  continue**, and the card's line says "Got it, you pressed it. Press “Done, continue” when you are ready." (es: *Listo,
+  lo apretaste. Tocá “Listo, seguí” para que siga.*; all 35 languages). The turn never ends by itself on that press
+  (it may open a dialog or need more steps): Done, Stop, the timeout and the detect rules end it as before. Only the
+  person's input counts: `dispatch_pointer` (main.c) hands every pressed button to `hands_person_click` unless it was
+  delivered for an agent (a new `ButtonEvent.agent`, set by `hands_button`), and `hands.c` also ignores anything while
+  the agent's input or a shell call made for it is being delivered. The agent learns only that it happened: the turn's
+  answer has `"pressed":true` and lordos-mcp adds "The person pressed the marked control first." Logged as
+  `hands: claude handoff pressed`.
+- **Hands: an eye in the banner hides the agent's idle cursor until its next action** (2026-11-29, the maintainer's
+  request). Left of Stop in the violet pill: open while the cursor shows, crossed out while hidden, named "Hide Claude
+  Code's cursor until its next action" (tooltip and accessible name; all 35 languages). The person's press fades the
+  cursor out (`lord.hands.hideCursor` → `hands_cursor_hide`); the agent's next action that shows it brings it back by
+  itself and the eye opens again (status `cursor`: shown, hidden or none). Person-only: the pill is in the system band,
+  `hands.hideCursor` is on the refused list for the agent's input and refused while its input is delivered. No cost per
+  frame.
+- **Hands: handoff can ask LordOS to open a person-only app and lend it** (2026-11-29, the maintainer's request after
+  the ws185 QA, where the person had to open Backups because `open_app` is refused). `handoff(..., grant: true,
+  app: "Backups")` (an id or a shown name: `backup`, `disks`, `settings:network`, `Settings > Network`, *Configuración ›
+  Red*; only the lendable apps and pages) shows **Open Backups and let Claude prepare it** (es: *Abrir Copias y dejar
+  que Claude la prepare*). Only the person's press opens it: the shell opens the app or Settings page itself and lends
+  exactly that window (`lord.hands.grant(windowId)` → `hands_grant_accept_window`, which checks it is that app's window,
+  or shows exactly that Settings page, and lends nothing else). The agent still never opens a person-only surface by
+  itself; `open_app`'s refusal now says to call handoff with `app` and `grant`. On the bus it is `Handoff3(sssuusiis)`
+  (Handoff2 and the app); lordos-mcp uses it only when `app` is passed. Same 15-minute grant and final-control rules.
 - **lordos.org/themes/ shows real screenshots: a gallery per style instead of the simulated desktop** (2026-11-29;
   the maintainer found the HTML simulation didn't look real). Each style now has four dark and four light pictures,
   real renders of the real engine: `server/tests/theme_gallery_headless.sh <id | community folder> <out> en dark|light`
@@ -446,6 +474,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **Hands: the violet banner stays during the person's turn** (2026-11-29, the maintainer's decision after the ws185
+  QA). The Your turn card used to replace it, which looked like Hands had stopped. The pill now stays on every display,
+  waiting ("Claude Code is waiting for your turn", es: *Claude Code espera tu turno*; all 35 languages), with Stop and
+  the cursor's eye; the card sits below it.
+- **Hands: the Your turn card can be dragged to any display** (2026-11-29, the maintainer's QA on three displays). It
+  could only move within the display it started on. The display under the card's top middle now takes it (the nearest
+  one when that point is in no display), clamped inside it, in the desktop's logical coordinates whatever each
+  display's scale; the place is kept per display for the session, and a new turn starts again on the marked control's
+  display (`cardDragTo`, `displayAt` in `sdk/hands.jsx`).
 - **Luna starts in Light mode; the mode follows the desktop style** (2026-11-29, the maintainer's QA on 0.8.9.6.3~ws185).
   A theme's `theme.json` may say `"mode": "light"` or `"dark"` (`sdk/thememeta.js`, read as `defaultMode`; lord-themec
   refuses any other value). `themes.use` now remembers the mode each style was last used in (`settings.themeModes`, a
@@ -593,6 +630,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Hands: a lend without a window named no longer names the agent's own terminal, nor ends on its spinner** (ws185 QA,
+  2026-11-29). `handoff(grant: true)` with no `window_id` showed "Claude Code asks to fill in «◑ LordOS — claude» for
+  you": the window in front when the card appeared, the terminal running the agent. The card now names no window
+  ("bring it to the front, then press the button below"; all 35 languages); the one in front is resolved only when the
+  person presses. And with `detect: auto` that terminal's animated title (Claude Code's ◐/◑ spinner) ended the turn as
+  `detected (title-changed)` after 3 s: with no window named, a title is never a sign of the step's end now, whatever
+  the hint.
 - **Luna: the close button's X is centred in its red button** (2026-11-29, the maintainer's QA on 0.8.9.6.3~ws185). The
   two crossed bars were `position: absolute` inside a box with `alignItems: center`, which lord-server's layout (as
   CSS) doesn't apply to absolute children: they sat at the box's top. Each bar now gets its own left and top, centred at
@@ -880,6 +924,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `build/hands-test`: the marked press (beside the box nothing, in it pressed without ending the turn, Done's answer and
+  lordos-mcp's sentence, a press inside a shell call made for the agent never counting), the banner's eye (hide, status,
+  the next action shows it, refused to the agent), no window named (a title changing never ends the turn), `app` (only
+  with grant, never with a marker or window, unknown or never-lent not found, a page by name, only the window opened for
+  it lent), `Handoff3` parsing, lordos-mcp's schema and refusal. `tests/hands_model_test.mjs`: `lendTarget`.
+  `tests/hands_turn_scene.mjs` (Flow, Classic): the ring on Done after the press, the pill waiting during the turn, the
+  eye, the app button, the window in front never named, the card dragged across three displays. `tests/hands_e2e.py`:
+  the ring leaving the item for Done and the answer saying pressed, the pill staying during the turn, the app opened and
+  lent at the person's click, the eye hiding the idle cursor and the agent's next action showing it again;
+  `HANDS_E2E_ONLY` runs a subset and `HANDS_E2E_DUMPDIR` keeps pictures.
 - `build/themes-fetch-test` checks that an FQ_THEMES request to the release-asset host sends each header once (one
   `User-Agent`, one `Accept-Encoding`; fails with the old client), `http_has_header`, and that a bad status keeps its
   code. `build/themecat-test` reads lord-server's log for a zip download: a 400 from the file host says

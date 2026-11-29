@@ -148,7 +148,7 @@ extern int paint_profile;
 #define MAX_BUTTONS 16
 #define LOGOUT_CLOSE_MS 3000             /* how long the apps get to close at the end of a session */
 
-typedef struct { int down, button; } ButtonEvent;
+typedef struct { int down, button, agent; } ButtonEvent;   /* agent: delivered for a Hands agent (hands_button) */
 
 /* Drag measurement (docs/WINDOWS.md): with a button held and the pointer moving, the frames
  * and the work of each one are counted (pointer JS + layout + paint + present). On
@@ -587,6 +587,8 @@ static void dispatch_pointer(Server *s) {
     for (int i = 0; i < s->nbuttons; i++) {
         if (s->buttons[i].down) s->held |= 1 << s->buttons[i].button;
         else s->held &= ~(1 << s->buttons[i].button);
+        /* Handoff's marker: the person's own primary press on it (never one delivered for an agent; hands.h) */
+        if (s->buttons[i].down && s->buttons[i].button == 0 && !s->buttons[i].agent) hands_person_click(x, y);
     }
     grab_note_pointer(x, y, s->held);           /* antes del "down" en JS: ahí puede empezar un arrastre */
     int gnode = 0, gedges = 0;
@@ -749,7 +751,7 @@ static void remote_button(int button, int down) {
     hands_reclaim(s);
     if (down) hands_person_press();
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
     remote_settle(s);
 }
 
@@ -1075,7 +1077,7 @@ static void hands_move(double x, double y) {
 }
 static void hands_button(int button, int down) {
     Server *s = remote_server;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
@@ -1766,7 +1768,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* a pointer lock with a button sink takes them straight, with no hit test (pointerlock.h) */
         if (button >= 0 && ev->value != 2 && ptrlock_button(button, ev->value == 1)) break;
         if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
-            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button };
+            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
         else if (ev->code < BTN_MISC) {
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
             if (keylag_enabled) keylag_rx(ev->value, &ev->time);
@@ -1829,7 +1831,7 @@ static void tablet_mouse_button(Server *s, int button, int down) {
     if (button < 0 || ((tab_emul >> button) & 1) == (unsigned)(down != 0)) return;
     if (down) tab_emul |= 1u << button; else tab_emul &= ~(1u << button);
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
 static void tablet_pen(Server *s, const InputDevice *d, const TabFrame *f) {
     static const InputDevice none = { .fd = -1 };
@@ -2041,7 +2043,7 @@ static void tp_warp(double x, double y) {
 static void tp_button(int button, int down) {
     Server *s = remote_server;
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
 static void tp_position(double *x, double *y, int *w, int *h) {
     Server *s = remote_server;

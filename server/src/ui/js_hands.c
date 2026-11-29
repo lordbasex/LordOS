@@ -9,8 +9,12 @@
  *                                  prof_call) and here again while the agent's input is being delivered
  *   lord.hands.grant()             the Your turn card's "Let Claude prepare this window" (Handoff2 asking to lend it): the
  *                                  window lent to that agent and the turn ended as granted; 0 ok, -1 no such turn, -2 the
- *                                  window can't be lent. Refused like resume (hands_native_guard "hands.grant")
+ *                                  window can't be lent. Refused like resume (hands_native_guard "hands.grant").
+ *                                  grant(windowId): a turn with app, the window the card opened for it at the person's
+ *                                  press (only that app's, or that Settings page's)
  *   lord.hands.renew()             the lent window's "+15 min" (person-only, refused like resume)
+ *   lord.hands.hideCursor()        the banner's eye: the agent's idle cursor fades out until its next action shows it
+ *                                  again (person-only, refused like resume: hands_native_guard "hands.hideCursor")
  *   lord.hands.revoke()            the lent window's "Take back" (ending it is never refused)
  *   lord.hands.turnPicture()       the turn's picture {width, height, data: RGBA ArrayBuffer, seq} or null: lord-server's own
  *                                  capture of the window (the agent's view of it) with the marker drawn on it
@@ -71,10 +75,22 @@ static JSValue f_resume(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return JS_NewBool(c, hands_resume() == 0);
 }
 
-static JSValue f_grant(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+static JSValue f_hide_cursor(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
-    return JS_NewInt32(c, hands_grant_accept());
+    return JS_NewBool(c, hands_cursor_hide() == 0);
+}
+
+static JSValue f_grant(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 1 || JS_IsUndefined(argv[0])) return JS_NewInt32(c, hands_grant_accept());
+    /* grant(windowId): the window the card opened for a turn with app (hands_grant_accept_window checks it is that one) */
+    const char *w = JS_ToCString(c, argv[0]);
+    if (!w) return JS_EXCEPTION;
+    int r = hands_grant_accept_window(w);
+    JS_FreeCString(c, w);
+    return JS_NewInt32(c, r);
 }
 
 static JSValue f_renew(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -149,6 +165,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("resume", 0, f_resume),
     JS_CFUNC_DEF("grant", 0, f_grant),
     JS_CFUNC_DEF("renew", 0, f_renew),
+    JS_CFUNC_DEF("hideCursor", 0, f_hide_cursor),
     JS_CFUNC_DEF("revoke", 0, f_revoke),
     JS_CFUNC_DEF("turnPicture", 0, f_turn_picture),
     JS_CFUNC_DEF("status", 0, f_status),

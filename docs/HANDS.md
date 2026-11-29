@@ -126,6 +126,15 @@ arrival, and if refused the button is let go where the drag began. The person's 
 once ("user is active"; a held button released) and still pauses the agent 3 s; Stop, the panic key, the lock and the
 switch end it. One action runs at a time (another client's input gets Busy).
 
+- **The banner's eye** (0.8.9.6.3, the maintainer's request): an eye button in the violet pill, left of Stop (open while
+  the cursor shows, crossed out while hidden; its name and tooltip *Hide Claude Code's cursor until its next action*,
+  `hands.banner.hideCursor`). The person's press fades the agent's idle or resting cursor out now
+  (`lord.hands.hideCursor` → `hands_cursor_hide`, the same fade as the session's end); the agent's next action that shows
+  the cursor (a move, a click, typing) brings it back by itself and the eye returns to open (status `cursor`:
+  `shown`, `hidden` or `none`). Hiding is the person's alone: the pill is in the system band, `hands.hideCursor` is on
+  `hands_native_guard`'s refused list and refuses again while the agent's input is delivered; the agent has no way to
+  hide or show it. No cost per frame: a state change and one fade.
+
 ## Passing the turn
 
 Some steps are the person's alone: a sign-in on a web page, typing a password, a person-only page or app (Settings →
@@ -133,22 +142,27 @@ Network, Web apps, Passwords…: `Refused (hidden-from-agent)`), a dialog only t
 this, QA stopped there. With **`handoff`** (approved by the maintainer on 2026-11-28) the agent does everything it can up
 to that step, hands the turn to the person, and goes on by itself afterwards.
 
-- **The call**: `handoff(message, window_id, detect, timeout, point_ref, point_coordinate, picture, grant)`. `message`:
+- **The call**: `handoff(message, window_id, detect, timeout, point_ref, point_coordinate, picture, grant, app)`. `message`:
   what the person should do, as short steps one per line (at most 6 lines of 160 bytes; each line cleaned in C,
   `hands_clean_steps`: no control, bidi or format characters, spaces collapsed, empty lines dropped). `window_id`: the
   window the step is in (default the one in front). `detect`: `auto` (default), `closed`, `title`, `surface` or `none`.
   `timeout`: 10 to 3,600 s (default 600). `point_ref` (a ref the agent read) or `point_coordinate` (a point of its last
   screenshot): the control the person must press. `picture`: a small picture of the window with that mark on it.
-  `grant`: ask the person to lend the window (below, "Preparing a window"). It blocks and answers how the turn ended:
-  **done** (the person pressed *Done, continue*), **granted** (the person lent the window: the grant's number, the window,
+  `grant`: ask the person to lend the window (below, "Preparing a window"). `app` (with `grant`, 0.8.9.6.3): a
+  person-only app or Settings page LordOS opens at the person's press and lends (below). It blocks and answers how the
+  turn ended: **done** (the person pressed *Done, continue*), **granted** (the person lent the window: the grant's number, the window,
   15 minutes), **detected** (with a reason: `window-closed`, `title-changed`, `surface-closed`, `dialog-closed`,
   `prompt-closed`), **stopped** (Stop, the panic key, the lock, the switch: the agent must not go on), **timeout**. On the
   bus it is `Handoff2(sssuusii) → s` (message, window, detect, timeout, flags: 1 lend, 2 picture; ref; x, y or -1 -1;
   the first version's `Handoff(sssu)`, one line of 240 bytes, stays), which answers when the turn ends or after 20 s
   with `{"result":"waiting"}` (`HANDS_TURN_POLL_MS`), and lordos-mcp calls it again (a long-blocking D-Bus call would
   meet the bus's and the client's reply timeouts); an end that comes between two calls is answered to the next call
-  with the same message. One turn at a time.
-- **What the person sees**: the banner becomes an amber card (`HandsTurn` in `sdk/hands.jsx`, still in the `agent` layer
+  with the same message. One turn at a time. `Handoff3(sssuusiis) → s` (0.8.9.6.3) is `Handoff2` and the app (64 bytes
+  at most, cleaned like a name); lordos-mcp calls it only when the agent passes `app`.
+- **What the person sees**: the violet pill stays at the top of every display, waiting (*<client> is waiting for your
+  turn*, es: *<cliente> espera tu turno*, with **Stop** and the cursor's eye): it is what says Hands is on, and the
+  maintainer wants it seen for the whole session (ws185 QA, 2026-11-29; until 0.8.9.6.2 the card replaced it). Below it,
+  an amber card (`HandsTurn` in `sdk/hands.jsx`, still in the `agent` layer
   of the system band, `handsDeny`): **Your turn**, "Message from <client>, in its own words:", the agent's steps as plain
   text in a box of their own, numbered when there are several (each cut at 140 characters), the picture if asked,
   "<client> asks you to press the marked button" (es: *<cliente> te pide que toques el botón marcado*: the agent's
@@ -158,18 +172,35 @@ to that step, hands the turn to the person, and goes on by itself afterwards.
   LordOS's own text: it is always under the line that names whose words they are, in its own box, never a title or a
   button.
 - **One card, where the step is, movable**: on the display of the marked control, else of the step's window, else the
-  main display (it was on every display in the first version); at the top middle unless that covers the marker, then at
-  the bottom or a corner of the display (`cardPlace`); the person drags it by its title anywhere on that display and it
-  stays there for the session.
+  main display (it was on every display in the first version); at the top middle below the pill unless that covers the
+  marker, then at the bottom or a corner of the display (`cardPlace`). The person drags it by its title to any display
+  (0.8.9.6.3: it used to stay on its own): the display under the card's top middle takes it (the nearest one when that
+  point is in no display, as in the gap beside a shorter display), clamped inside it (`cardDragTo`, `displayAt`, in the
+  desktop's logical coordinates, whatever each display's scale). The place is kept per display for the session; the
+  display it was dragged to holds it for the rest of that turn, and a new turn starts again on the marked control's
+  display, at the place kept there.
 - **The marker**: a pulsing amber ring drawn by the shell in the `agent` layer, above every window and the theme's
   layers, on the control's box (`point_ref`) or around a point; it takes no clicks. Because it looks like LordOS's own,
   it goes only where the agent could click (security review of v2, 2026-11-28; `hands.c` `turn_marker`): the ref or
   point passes the same gate as a click (never the system band, an authentication prompt, a protected or password
   field, a `handsDeny` place, a person-only surface that isn't lent, a covered ref, outside the desktop or the
   allowlist), and the node must belong to the turn's own window (its frame, or a menu, sheet or pop-up tied to it: the
-  shell's `owner`), else `Refused (outside-window)`. A final control may be marked; that is what it is for. It (`pointerEvents: none`), so the person presses the control through it. It works in
+  shell's `owner`), else `Refused (outside-window)`. A final control may be marked; that is what it is for. It takes no
+  clicks (`pointerEvents: none`), so the person presses the control through it. It works in
   any window: an agent can open Files' context menu, hover *Move to Trash* and hand off with it marked; beginning the
   turn sends no input and moves no focus, so the open menu stays open.
+- **The marked press, acknowledged** (0.8.9.6.3, the maintainer's request): when the person's own primary press lands
+  inside the marker's box, the ring there flashes once and fades (about half a second), the same pulsing ring moves to
+  the card's **Done, continue**, and the card's line becomes "Got it, you pressed it. Press “Done, continue” when you
+  are ready." (es: *Listo, lo apretaste. Tocá “Listo, seguí” para que siga.*). The turn does not end by itself (the press
+  may open a dialog or need more steps): only Done, Stop, the timeout or a detection end it, as before. Only the
+  person's input counts: `main.c`'s `dispatch_pointer` passes each pressed button to `hands_person_click` unless it was
+  delivered for an agent (`ButtonEvent.agent`, set by `hands_button`), and `hands_person_click` ignores anything while
+  the agent's input or a shell call made for it is being delivered (`hands_delivering`); mouse, touchpad, touch screen,
+  tablet, a remote viewer and the test hooks all pass through it. The agent learns only that it happened: the turn's
+  answer carries `"pressed":true` and lordos-mcp adds "The person pressed the marked control first." (never where,
+  when or anything else). Logged as `hands: claude handoff pressed`. If the marked control moves or goes away the marker
+  stays where it was, as before.
 - **The picture** (`picture`): lord-server's own capture of the step's window through the agent's screenshot path
   (`hands_capture`: the system band, `handsDeny` nodes, protected fields and what is outside the allowlist black), at
   most 360 px, with the ring drawn on it in C (`hands_pic_ring`); the shell shows it as an `Image` of pixels it reads
@@ -190,7 +221,10 @@ to that step, hands the turn to the person, and goes on by itself afterwards.
   that the same change must be seen on two looks in a row. `auto`: the window closed, its title changed, or the
   person-only surface, the dialog or the prompt that was up went away; `closed`: only the window closing; `title`: its
   title changing (a web page after a sign-in) or it closing; `surface`: a person-only surface, dialog or prompt going
-  away, or the window closing; `none`: only Done (or the timeout). A detected end may come while the person is still at
+  away, or the window closing; `none`: only Done (or the timeout). With no `window_id` the turn looks at the window in
+  front when it began, which is often the agent's own terminal, whose title changes by itself (Claude Code's spinner):
+  its title is then never a sign, whatever the hint (ws185 QA, 2026-11-29: a turn ended as `title-changed` after 3 s).
+  A detected end may come while the person is still at
   the keyboard (a sign-in in two steps): the tool's answer tells the agent to look again and hand the turn over again if
   the step isn't over; the person's input still pauses it 3 s.
 - **Logged** as closed words: `hands: claude handoff begun`, `hands: claude handoff detected title-changed`,
@@ -205,8 +239,19 @@ such window to **one** agent; the agent fills it in, the person presses its fina
 
 - **Asking**: `handoff(..., grant: true, window_id)`. The card adds "<client> asks to fill in “<title>” for you. It never
   sees passwords and never presses the final button: you do." and **Let Claude prepare this window** (es: *Dejar que
-  Claude prepare esta ventana*). With no `window_id` the window in front when the person taps is lent (the agent may
-  ask them to open it first: an agent can't open a person-only app). The answer is `granted` with the window and the
+  Claude prepare esta ventana*). With no `window_id` the window in front when the person taps is lent, and the card
+  names none (0.8.9.6.3; it used to name the window in front when the card appeared, often the agent's own terminal):
+  "<client> asks to fill in a window for you: bring it to the front, then press the button below."
+- **An app the agent can't open** (0.8.9.6.3, the maintainer's request): `handoff(..., grant: true, app: "Backups")`
+  (an id or the name the person sees: `backup`, `disks`, `settings:network`, `Settings > Network`, *Configuración ›
+  Red*…; `sdk/handsmodel.js` `lendTarget`, only `LENDABLE_APPS` and `LENDABLE_SETTINGS`, the shell's `lendApp` op; never
+  with `window_id` or a marker). The card's button becomes **Open Backups and let Claude prepare it** (es: *Abrir Copias
+  y dejar que Claude la prepare*). Only the person's press opens it: the shell opens the app or the Settings page
+  itself (`openLendTarget`) and lends exactly the window it opened (`lord.hands.grant(windowId)`, person-only like the
+  rest; `hands_grant_accept_window` checks the window is that app's, or for a Settings page that it shows exactly that
+  page's `handsSurface`, and lends nothing else, not even the window in front). The agent still never opens a
+  person-only app or page by itself: `open_app` stays `Refused (hidden-from-agent)`, and its sentence now says to call
+  handoff with `app` and `grant`. The same 15-minute rules and final controls apply. The answer is `granted` with the window and the
   grant's number, or the turn ends as usual if the person presses Done or Stop instead.
 - **Only the person lends it**: the card is in the system band an agent never reaches; `lord.hands.grant` (and
   `lord.hands.renew`) are on `hands_native_guard`'s refused list and refuse again while an agent's input is being
@@ -503,12 +548,23 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   Enter and Ctrl+S refused, a lent dialog's Space refused and Escape allowed, Enter outside it as always, +15 min, Take
   back, the time running out, another page, the window closing, Stop, the agent leaving, and a lent page unmarked in a
   screenshot while its destructive confirmation stays black.
+- `build/hands-test` also covers (0.8.9.6.3) the marked press: a press beside the marker's box changing nothing, one in
+  it marking the turn pressed without ending it, Done's answer and lordos-mcp's sentence saying so, a press inside a
+  shell call made for the agent never counting; the banner's eye: the person's press hiding the cursor, the status
+  saying hidden, the agent's next action showing it again, `hands.hideCursor` refused to the agent's input and inside its
+  delivered input; no window named: a title changing never ending the turn; `app`: only with grant, never with a marker
+  or a window, an app never lent not found, a Settings page by its name, the window in front never lent for it, another
+  window or another page refused, the window opened for it lent; `Handoff3`'s parsing.
 - `tests/hands_turn_scene.mjs` (Flow and Classic, `tests/workspaces_test.mjs`): the pill while the agent works, the Your
-  turn card when the turn is the person's, every node of it `handsDeny`, the agent's message cut under the line that
+  turn card when the turn is the person's (with the pill staying, waiting, with Stop), every node of it `handsDeny`, the agent's message cut under the line that
   says whose words they are, a chime once, Done calling `lord.hands.resume` and Stop `lord.hands.stop`, the pill again
   after, and a turn of no granted client never shown; one card on the marked control's display and never over the
   marker, numbered steps, the ring taking no clicks, the picture, the lend button calling `lord.hands.grant`, the lent
-  window's line with +15 min and Take back, a dragged card staying where the person put it.
+  window's line with +15 min and Take back, a dragged card staying where the person put it; (0.8.9.6.3) the marked
+  press moving the ring to Done and the card's line changing, the turn still the person's; the window in front never
+  named for a lend; an app's button opening it and lending exactly that window; the eye in the pill (hide, crossed out
+  while hidden, gone with no cursor); a card dragged across three displays and clamped there, a new turn back on the
+  marker's display.
 - `tests/hands_model_test.mjs`: refs stay stable, password values and the system band never appear, `handsDeny` nodes
   are left out, a person-only page read only when lent (never its password's value or a `handsDeny` true inside it, never
   another person-only window), `{final}`, `reachUp`, the allowlisted blackout per layer, the prompt claims nothing is verified.
@@ -528,4 +584,9 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   ending it as done and the agent going on at once, a turn nobody answers ending at its timeout, a message of seven steps
   refused; lending Settings → Network: the card's *Let Claude prepare this window*, the person's click answering
   granted, the page read, a `{final}` control refused, the pill's Take back hiding it again; the marker over Files' open
-  context menu, the card off it, and the person's click on the marked *Move to Trash* working (the menu stayed open).
+  context menu, the card off it, and the person's click on the marked *Move to Trash* working (the menu stayed open),
+  the ring leaving the item for Done and the answer saying the marked control was pressed; (0.8.9.6.3) the pill staying
+  during the turn above the card; `open_app` on Backups refused, then handoff with `app` and the person's click opening
+  and lending it; the banner's eye hiding the idle cursor and the agent's next action showing it again.
+  `HANDS_E2E_ONLY=mark_menu,cursor_eye` runs only those; `HANDS_E2E_DUMPDIR` keeps the display's pictures of a few
+  steps.

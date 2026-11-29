@@ -58,14 +58,21 @@ static char turn_title[64] = "pCloud - Sign in";
 static int grant_gone, grant_lendable = 1, grant_looks, grant_seen_arg, flags_of[1200], marks_n = -1, marks_first;
 static char grant_key[64] = "settings:network";
 static char owner_win[64] = "settings";          /* the shell's "owner": the window a node belongs to */
+static int shell_click;                          /* a press "on the marker" from inside a shell call made for the agent */
 static char *shell(const char *op, const char *json) {
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
+    if (shell_click) hands_person_click(120, 110);
     char b[256];
     if (json && strstr(json, "\"grant\":\"settings\"")) grant_seen_arg++;
     if (!strcmp(op, "owner")) { snprintf(b, sizeof b, "{\"window\":\"%s\"}", owner_win); return strdup(b); }
+    if (!strcmp(op, "lendApp")) {
+        if (json && (strstr(json, "\"Settings > Network\"") || strstr(json, "\"settings:network\""))) return strdup("{\"app\":\"settings:network\"}");
+        if (json && strstr(json, "\"backup\"")) return strdup("{\"app\":\"backup\"}");
+        return strdup("{\"error\":\"not-found\"}");
+    }
     if (!strcmp(op, "grant")) {
         grant_looks++;
-        snprintf(b, sizeof b, "{\"window\":\"settings\",\"gone\":%s,\"lendable\":%s,\"key\":\"%s\",\"nodes\":[9,31]}",
+        snprintf(b, sizeof b, "{\"window\":\"settings\",\"app\":\"settings\",\"gone\":%s,\"lendable\":%s,\"key\":\"%s\",\"nodes\":[9,31]}",
                  grant_gone ? "true" : "false", grant_lendable ? "true" : "false", grant_key);
         return strdup(b);
     }
@@ -109,7 +116,11 @@ static int place(double x, double y, int *node) { (void)x; *node = y < 30 ? 99 :
 static int same_target(int hit, int ref) { return same && hit == ref; }
 static int node_place(int node) { return node == 77 ? dialog_node_why : node_why; }
 static int keys_place(void) { return keys_why; }
-static void move(double x, double y) { (void)x; (void)y; moves++; move_delivering |= hands_delivering(); }
+static int move_hide, move_hide_rc = 99;           /* the eye "pressed" from inside an agent's delivered move */
+static void move(double x, double y) {
+    (void)x; (void)y; moves++; move_delivering |= hands_delivering();
+    if (move_hide) move_hide_rc = hands_cursor_hide();
+}
 static void button(int b, int d) { (void)b; (void)d; buttons++; }
 static void wheel(int dx, int dy) { (void)dx; (void)dy; }
 static int key_refuse;
@@ -1148,6 +1159,26 @@ static void human_mode(void) {
           "machine mode: at once, a flash where it landed");
     free(out);
     out = NULL;
+    /* the banner's eye (0.8.9.6.3): the person hides the idle cursor; the agent's next action shows it again by itself */
+    char *cs = hands_status_json();
+    CHECK(cs && strstr(cs, "\"cursor\":\"shown\""), "eye: the cursor shown");
+    free(cs);
+    CHECK(hands_cursor_hide() == 0 && cur_last == HANDS_CUR_HIDE, "eye: the person's press hides it (fades out)");
+    cs = hands_status_json();
+    CHECK(cs && strstr(cs, "\"cursor\":\"hidden\""), "eye: status says hidden (%s)", cs ? cs : "");
+    free(cs);
+    CHECK(hands_cursor_hide() == -1, "eye: nothing to hide twice");
+    clock_ms += 10000;
+    move_hide = 1;
+    CHECK(hands_call(":2.1", &p, &out, NULL, NULL, &why) == HANDS_OK && cur_last == HANDS_CUR_FLASH, "eye: the agent's next action shows it again");
+    move_hide = 0;
+    free(out);
+    out = NULL;
+    cs = hands_status_json();
+    CHECK(cs && strstr(cs, "\"cursor\":\"shown\""), "eye: back to shown (%s)", cs ? cs : "");
+    free(cs);
+    CHECK(move_hide_rc == -1 && hands_native_guard("hands.hideCursor") == HANDS_G_REFUSE,
+          "eye: never the agent's (refused inside its delivered input, and natively to its input: %d)", move_hide_rc);
     /* the QA desktop's default is machine */
     HandsReq dd = { .call = HANDS_C_MODE, .mode = HANDS_MODE_DEFAULT };
     clock_ms += 10000;
@@ -1332,6 +1363,20 @@ static void turns(void) {
           "handoff: detected when the title changed (%s)", done_out);
     st = hands_status_json();
     CHECK(st && strstr(st, "\"turn\":null"), "handoff: the banner's turn gone");
+    /* (ws185 QA) no window named: the one in front is often the agent's own terminal, whose title changes by itself (a
+     * spinner): a title is never the sign then, whatever the hint */
+    clock_ms += 10000;
+    done_n = 0;
+    snprintf(turn_title, sizeof turn_title, "\xe2\x97\x90 LordOS - claude");
+    CHECK(turn_begin(":4.1", "Sign in, then press Done", "", HANDS_HINT_AUTO, 0) == HANDS_E_PENDING, "handoff: no window named");
+    run_ms(2500);
+    snprintf(turn_title, sizeof turn_title, "\xe2\x97\x91 LordOS - claude");
+    run_ms(1500);
+    snprintf(turn_title, sizeof turn_title, "Something else");
+    run_ms(1500);
+    CHECK(!done_n && hands_turn_on(), "handoff: no window named: its title changing never ends the turn");
+    hands_resume();
+    snprintf(turn_title, sizeof turn_title, "pCloud - Sign in");
     free(st);
     clock_ms += 10000;
     CHECK(call(":4.1", &rd, &why) == HANDS_OK, "handoff: the agent goes on");
@@ -1436,8 +1481,12 @@ static void turns(void) {
     CHECK(strstr(mcp_tools_json(), "\"handoff\"") && strstr(mcp_tools_json(), "\"detect\""), "mcp: the handoff tool");
 }
 
-/* a Handoff2 call through handsbus_parse: 0 parsed (r filled), -1 refused */
+/* a Handoff2 call through handsbus_parse (app non-NULL: Handoff3 with it): 0 parsed (r filled), -1 refused */
+static int handoff3_parse(const char *msg, const char *win, uint32_t flags, const char *ref, int32_t x, int32_t y, const char *app, HandsReq *r);
 static int handoff2_parse(const char *msg, const char *win, uint32_t flags, const char *ref, int32_t x, int32_t y, HandsReq *r) {
+    return handoff3_parse(msg, win, flags, ref, x, y, NULL, r);
+}
+static int handoff3_parse(const char *msg, const char *win, uint32_t flags, const char *ref, int32_t x, int32_t y, const char *app, HandsReq *r) {
     DBuf body;
     dw_init(&body);
     dw_str(&body, msg);
@@ -1448,8 +1497,9 @@ static int handoff2_parse(const char *msg, const char *win, uint32_t flags, cons
     dw_str(&body, ref);
     dw_i32(&body, x);
     dw_i32(&body, y);
-    DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = "Handoff2", .dest = HANDS_BUS_NAME,
-               .sig = "sssuusii", .serial = 9 };
+    if (app) dw_str(&body, app);
+    DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = app ? "Handoff3" : "Handoff2", .dest = HANDS_BUS_NAME,
+               .sig = app ? "sssuusiis" : "sssuusii", .serial = 9 };
     DBuf raw;
     dw_init(&raw);
     int ok = -1;
@@ -1530,6 +1580,15 @@ static void grants(void) {
     CHECK(handoff2_parse("Go", "", 4, "", -1, -1, &r) && handoff2_parse("Go", "", 0, "nope", -1, -1, &r) && handoff2_parse("Go", "", 0, "", 5, -1, &r) &&
           handoff2_parse("1\n2\n3\n4\n5\n6\n7", "", 0, "", -1, -1, &r) && handoff2_parse("a\xe2\x80\xae" "b", "", 0, "", -1, -1, &r) &&
           handoff2_parse("Go", "", 0, "", 70000, 5, &r), "Handoff2: bad flags, ref, half a point, 7 lines, a bidi control, a far point refused");
+    CHECK(!handoff3_parse("Prepare it", "", HANDS_TURN_F_LEND, "", -1, -1, "Settings > Network", &r) && r.call == HANDS_C_HANDOFF2 &&
+          !strcmp(r.app, "Settings > Network") && !handoff2_parse("Go", "", 0, "", -1, -1, &r) && !r.app[0], "Handoff3: the app parsed; Handoff2 has none");
+    CHECK(handoff3_parse("Go", "", HANDS_TURN_F_LEND, "", -1, -1, "a\xe2\x80\xae" "b", &r) && handoff3_parse("Go", "", HANDS_TURN_F_LEND, "", -1, -1,
+          "0123456789012345678901234567890123456789012345678901234567890123456789", &r), "Handoff3: a bidi control or a long app refused");
+    {
+        char tt[2600];
+        CHECK(strstr(mcp_tools_json(), "\"app\":{") && strstr(mcp_error_text(HANDS_ERR_REFUSED, "hidden-from-agent", tt, sizeof tt), "app:"),
+              "mcp: handoff's app, and the refusal says to use it");
+    }
 
     /* the policy */
     hands_init(&host);
@@ -1730,15 +1789,95 @@ static void grants(void) {
     flags_of[7] = HANDS_NF_FINAL;
     CHECK(MARK_TRY("ref_3", -1, -1) == HANDS_E_PENDING && hands_turn_on(), "marker: a final control in the turn's window may be marked");
     st = hands_status_json();
-    CHECK(st && strstr(st, "\"mark\":{\"x\":100,\"y\":100,\"w\":40,\"h\":20}"), "marker: its box (%s)", st ? st : "");
+    CHECK(st && strstr(st, "\"mark\":{\"x\":100,\"y\":100,\"w\":40,\"h\":20}") && strstr(st, "\"pressed\":false"), "marker: its box (%s)", st ? st : "");
     free(st);
-    MARK_END();
+    /* the person's own press on the marker (hands_person_click, 0.8.9.6.3): outside its box nothing, inside it the turn is
+     * "pressed" (the card moves the ring to Done) and goes on; only their Done ends it, its answer saying pressed */
+    hands_person_click(99, 110);
+    hands_person_click(140, 110);
+    hands_person_click(120, 120);
+    st = hands_status_json();
+    CHECK(st && strstr(st, "\"pressed\":false") && hands_turn_on(), "marker: a press beside its box changes nothing");
+    free(st);
+    hands_person_click(120, 110);
+    st = hands_status_json();
+    CHECK(st && strstr(st, "\"pressed\":true") && hands_turn_on(), "marker: the person's press on it: pressed, the turn goes on (%s)", st ? st : "");
+    free(st);
+    for (int i = 0; i < 20; i++) { clock_ms += 100; hands_tick(); }
+    CHECK(hands_turn_on(), "marker: pressed never ends the turn by itself");
+    done_n = 0;
+    hands_resume();
+    CHECK(done_n == 1 && strstr(done_out, "\"result\":\"done\"") && strstr(done_out, "\"pressed\":true") && !hands_turn_on(),
+          "marker: the person's Done after it says pressed (%s)", done_out);
+    char pt[700];
+    CHECK(strstr(mcp_handoff_text(done_out, pt, sizeof pt), "done: the person pressed Done") && strstr(pt, "pressed the marked control first"),
+          "mcp: done, the marked control pressed first (%s)", pt);
+    pending++;
+    clock_ms += 2000;
+    /* a press while something is delivered for the agent (here: inside the shell's look made for the turn) never counts */
+    HandsReq lr = { .call = HANDS_C_HANDOFF2, .hint = HANDS_HINT_AUTO, .text = "Press it", .text_len = 8, .x = -1, .y = -1 };
+    snprintf(lr.window, sizeof lr.window, "settings");
+    snprintf(lr.ref, sizeof lr.ref, "ref_3");
+    char *lo = NULL;
+    int lwhy = 0;
+    CHECK(hands_call(":5.4", &lr, &lo, NULL, NULL, &lwhy) == HANDS_E_PENDING && hands_turn_on(), "marker: a turn that looks at its window");
+    free(lo);
+    int looks0 = turn_looks;
+    shell_click = 1;
+    for (int i = 0; i < 15; i++) { clock_ms += 100; hands_tick(); }
+    shell_click = 0;
+    st = hands_status_json();
+    CHECK(turn_looks > looks0 && st && strstr(st, "\"pressed\":false"), "marker: a press inside a call made for the agent is not the person's (%d looks)",
+          turn_looks - looks0);
+    free(st);
+    done_n = 0;
+    hands_resume();
+    CHECK(done_n == 1 && !strstr(done_out, "pressed"), "marker: Done without a press says nothing of it (%s)", done_out);
+    pending++;
+    clock_ms += 2000;
+    CHECK(strstr(mcp_handoff_text("{\"result\":\"stopped\",\"seconds\":3,\"pressed\":true}", pt, sizeof pt), "stopped:") &&
+          !strstr(pt, "marked control"), "mcp: stopped says nothing of a press");
     CHECK(MARK_TRY("", 400, 400) == HANDS_E_PENDING && hands_turn_on(), "marker: a point on the turn's window");
     MARK_END();
     flags_of[7] = 0;
     #undef MARK_TRY
     #undef MARK_END
-    CHECK(pending == 2, "marker: only the two allowed began a turn (%d)", pending);
+    CHECK(pending == 3, "marker: only the three allowed began a turn (%d)", pending);
+    /* (0.8.9.6.3) handoff's app: LordOS opens a person-only app or page at the person's press and lends that window */
+    HandsReq ar = { .call = HANDS_C_HANDOFF2, .hint = HANDS_HINT_NONE, .text = "Prepare the backup", .text_len = 18, .x = -1, .y = -1 };
+    snprintf(ar.app, sizeof ar.app, "Settings > Network");
+    char *ao = NULL;
+    int awhy = 0;
+    CHECK(hands_call(":5.4", &ar, &ao, NULL, NULL, &awhy) == HANDS_E_ARGS && !hands_turn_on(), "app: only with grant");
+    ar.flags = HANDS_TURN_F_LEND;
+    snprintf(ar.ref, sizeof ar.ref, "ref_3");
+    CHECK(hands_call(":5.4", &ar, &ao, NULL, NULL, &awhy) == HANDS_E_ARGS && !hands_turn_on(), "app: never with a marker (its window isn't open)");
+    ar.ref[0] = 0;
+    snprintf(ar.window, sizeof ar.window, "settings");
+    CHECK(hands_call(":5.4", &ar, &ao, NULL, NULL, &awhy) == HANDS_E_ARGS && !hands_turn_on(), "app: never with a window named");
+    ar.window[0] = 0;
+    snprintf(ar.app, sizeof ar.app, "Passwords");
+    CHECK(hands_call(":5.4", &ar, &ao, NULL, NULL, &awhy) == HANDS_E_NOTFOUND && !hands_turn_on(), "app: one that is never lent: not found");
+    snprintf(ar.app, sizeof ar.app, "Settings > Network");
+    clock_ms += 2000;
+    CHECK(hands_call(":5.4", &ar, &ao, NULL, NULL, &awhy) == HANDS_E_PENDING && hands_turn_on(), "app: a lendable Settings page, by its name");
+    st = hands_status_json();
+    CHECK(st && strstr(st, "\"app\":\"settings:network\"") && strstr(st, "\"lendFront\":false"), "app: the card is told which (%s)", st ? st : "");
+    free(st);
+    CHECK(hands_grant_accept() == -1 && hands_turn_on(), "app: the window in front is never lent for it");
+    snprintf(grant_key, sizeof grant_key, "settings:cloud");
+    CHECK(hands_grant_accept_window("settings") == -2 && hands_turn_on(), "app: a window showing another page is not lent");
+    snprintf(grant_key, sizeof grant_key, "settings:network");
+    CHECK(hands_grant_accept_window("files") == -2 && hands_turn_on(), "app: another window is not lent");
+    CHECK(hands_grant_accept_window("bad id!") == -1 && hands_turn_on(), "app: a bad id refused");
+    done_n = 0;
+    CHECK(hands_grant_accept_window("settings") == 0 && !hands_turn_on() && hands_grant_on() && done_n == 1 && strstr(done_out, "\"result\":\"granted\""),
+          "app: the window opened for it at the person's press: lent (%s)", done_out);
+    hands_grant_revoke();
+    pending++;
+    clock_ms += 2000;
+    CHECK(hands_grant_accept_window("settings") == -1, "grant by window: no turn asking for an app");
+    free(ao);
     CHECK(hands_native_guard("fs.emptyTrash") == HANDS_G_REFUSE && hands_native_guard("fs.removeFromTrash") == HANDS_G_REFUSE &&
           hands_native_guard("clean.emptyTrash") == HANDS_G_REFUSE, "the Trash emptied or deleted from for good: refused to an agent's input");
     CHECK(!strcmp(hands_why_word(HANDS_WHY_MARK_WINDOW), "outside-window"), "outside-window's word");
