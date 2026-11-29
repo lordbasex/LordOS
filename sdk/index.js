@@ -4,7 +4,7 @@ import { render, onScreenChange } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { locale, tOptional } from './i18n.js';
-import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, THEME_TEXT_MAX } from './thememeta.js';
+import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX } from './thememeta.js';
 import { lordosVersion as lordosVersionOf } from './system.js';
 
 export { View, Text, Image, Terminal, Surface, MediaView, screen, addListener, useClock, system, layouts, getLayout, modifiers } from '@lordos/runtime';
@@ -375,13 +375,17 @@ export const themes = {
     const needs = themeNeedsNewer(entry, release);
     if (needs) { notifyThemeNotApplied({ ...entry, needsLordOS: needs }); return false; }
     markThemeSwitch();
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch() });
+    // (0.8.9.6.3) the mode follows the theme: the one it had there before, else the theme's own (Luna: light)
+    let modes = {};
+    try { modes = themeModePatch(before, themes.current() || before.theme || 'default', entry || { id }); } catch (e) { modes = {}; }
+    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     showThemeSwitch(entry?.name || id);
     if (lord.themes.use(id)) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
     hideThemeSwitch();
-    settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null });
+    settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null,
+      mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }

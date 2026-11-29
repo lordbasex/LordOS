@@ -119,6 +119,7 @@ ok(`${refused.length} refusals (eval, Function, globalThis, __ names, constructo
   const bad = [
     [{ 'index.jsx': 'x', 'theme.json': '{"name":"T"}' }, 'manifest.community'],
     [{ 'index.jsx': 'x', 'theme.json': JSON.stringify({ ...JSON.parse(manifest), capabilities: ['terminal'] }) }, 'manifest.capabilities'],
+    [{ 'index.jsx': 'x', 'theme.json': JSON.stringify({ ...JSON.parse(manifest), mode: 'auto' }) }, 'manifest.mode'],
     [{ 'index.jsx': 'x', 'evil.sh': 'rm -rf ~' }, 'files.type'],
     [{ 'index.jsx': 'x', 'a/../../b.js': 'x' }, 'files.name'],
   ];

@@ -666,7 +666,7 @@
    "email": "fpereira@iperfex.com",
    "organization": "IPERFEX",
    "license": "MIT",
-   "version": "0.8.9.6.2",
+   "version": "0.8.9.6.3",
    "minLordOS": "0.8.9.6.2",
    "verified": true,
    "official": true,
@@ -698,8 +698,8 @@
     },
     {
      "path": "glyphs.jsx",
-     "size": 10627,
-     "sha256": "1fc7bedbac151b8496b4db7b8d27d5c10010b36453e118ca9f7865e1880dc4f3"
+     "size": 10836,
+     "sha256": "8bdd070c0f018693079980eab26e432b7bc3b9d2728a01cfb1fb16cfd5577266"
     },
     {
      "path": "index.jsx",
@@ -743,8 +743,8 @@
     },
     {
      "path": "theme.json",
-     "size": 395,
-     "sha256": "bb46babb88024e6ae0ecff479f76dc7907c7f5daf904b161834c1962cb204a83"
+     "size": 414,
+     "sha256": "8b27c23a906291053cdd29ad473ac4adcfb9ddf088b25d702397589b6af954a1"
     },
     {
      "path": "tokens.js",
