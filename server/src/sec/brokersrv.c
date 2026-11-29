@@ -48,6 +48,8 @@ typedef struct {
     double status_at;
 } AppConn;
 static AppConn apps[MAX_APPS];
+/* each app's handsDeny and protected boxes, window by window (BOP_HANDS_MARKS, brokerhands.c); cleared with its slot */
+static BrokerHandsWin hmarks[MAX_APPS][BH_WINS];
 
 #define COMP_STARTS 5                   /* a companion that keeps dying isn't started forever */
 #define STATUS_GAP 0.1                  /* seconds between updates of a status item */
@@ -263,6 +265,7 @@ int brokersrv_open_args(const char *id, const char *json, size_t len, int new_wi
 int brokersrv_add(int fd, const char *id, int pid) {
     for (int i = 0; i < MAX_APPS; i++) if (!apps[i].used) {
         apps[i] = (AppConn){ .fd = fd, .pid = pid, .used = 1 };
+        memset(hmarks[i], 0, sizeof hmarks[i]);
         snprintf(apps[i].id, sizeof apps[i].id, "%s", id);
         for (int k = 0; k < 8; k++) if (open_wait[k].json && !strcmp(open_wait[k].id, id)) {
             if (mono_s() - open_wait[k].at < 10)
@@ -299,6 +302,21 @@ int brokersrv_quit(const char *id) {
 
 /* an AI agent's key or click is never a paste gesture of the person's (Hands, hands.h) */
 void brokersrv_paste_gesture(const char *app) { if (hands_agent_owns_input()) return; bclip_paste_gesture(app, mono_s()); }
+
+/* Hands: an agent's point or key into the window of the isolated app whose process is `pid` (brokerhands.c) */
+static int slot_of_pid(int pid) {
+    if (pid <= 0) return -1;
+    for (int i = 0; i < MAX_APPS; i++) if (apps[i].used && apps[i].pid == pid) return i;
+    return -1;
+}
+int brokersrv_hands_point(int pid, int lw, int lh, double x, double y) {
+    int i = slot_of_pid(pid);
+    return i < 0 ? 0 : brokerhands_point(hmarks[i], BH_WINS, lw, lh, x, y);
+}
+int brokersrv_hands_keys(int pid, int lw, int lh) {
+    int i = slot_of_pid(pid);
+    return i < 0 ? 0 : brokerhands_keys(hmarks[i], BH_WINS, lw, lh);
+}
 
 const char *brokersrv_app_of_pid(int pid) {
     if (pid <= 0) return NULL;
@@ -679,6 +697,19 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         }
         send_reply(fd, h->reqid, BST_OK, NULL, 0);
         break;
+    case BOP_HANDS_MARKS: {
+        /* the app's own handsDeny and protected boxes: they only take an agent's input away from its window. One that
+         * doesn't parse, or doesn't fit, makes the whole window the person's (fail closed) */
+        BrokerHandsWin w;
+        int slot = (int)(a - apps);
+        if (brokerhands_parse(payload, h->len, &w) || brokerhands_store(hmarks[slot], BH_WINS, &w)) {
+            BrokerHandsWin all = { .used = 1, .key = -1, .w = 1, .h = 1, .n = 1, .b = { { 0, 0, 32767, 32767 } }, .k = { 1 } };
+            for (int i = 0; i < BH_WINS; i++) if (!hmarks[slot][i].used || i == BH_WINS - 1) { hmarks[slot][i] = all; break; }
+            fprintf(stderr, "broker: %s: a Hands marks message refused, the whole app is the person's now\n", a->id);
+        }
+        send_reply(fd, h->reqid, BST_OK, NULL, 0);
+        break;
+    }
     case BOP_TEXT_FOCUS: {
         int on = 0, y = 0, fh = 0;
         if (sscanf(payload, "%d %d %d", &on, &y, &fh) == 3 && y >= -1 && y <= 32767 && fh >= 0 && fh <= 32767)

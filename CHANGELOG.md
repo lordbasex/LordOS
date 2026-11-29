@@ -1397,6 +1397,24 @@ scroll bar in Text Editor (#264), "Close the window when the machine stops" in M
 (#271) and Files' "Properties" (#279).
 
 ### Security
+- **Hands: an isolated app's person-only surfaces refuse an AI agent's click and keys** (0.8.9.6.3~ws187 QA). Mail runs
+  isolated (`lord-server --app mail`), so lord-server saw only its window (a `linux#N` window to the agent), never its
+  nodes: an agent clicked the email field of Mail's Add Account sheet (`<Sheet handsDeny>`) and typed an address into
+  it, and later clicks on that sheet were dropped by Mail without telling the agent they were refused. Now the app's own
+  engine tells lord-server, over a new broker message `BOP_HANDS_MARKS` (`server/src/app/appclient.c` →
+  `sec/brokersrv.c`, pure rules in `sec/brokerhands.c`), the boxes of each of its windows that are `handsDeny` or
+  protected: laid out and sent whenever they change, before the frame that shows them and before the next input is
+  read. lord-server keeps them per app process and per window (matched by the window's size; when none matches, every
+  window of that app counts) and the Hands gate checks them: a pointer action (click, hover, scroll, a drag's start and
+  drop) on a `handsDeny` box is refused `Refused (hidden-from-agent)`, on a protected one `protected`
+  (`main.c` `hands_place` → `wl_hands_isolated_point`), and every agent key and typed character goes nowhere while a
+  `handsDeny` surface is open in the window with the keyboard (`hands_keys_place` → `wl_hands_isolated_keys`). The
+  message can only take an agent's input away from the app's own window, never give anything; one that doesn't parse
+  or doesn't fit makes the whole app the person's (fail closed); more than 32 boxes in a window send the whole window.
+  Tests: `build/hands-test` (parsing, a click in the sheet, the second window, a resize, malformed messages, the
+  whole-app fallback) and `tests/hands_e2e.py` case 14 (the real isolated Mail on the QA desktop: its search field takes
+  a click and typing, Add Account opens the sheet, then a click on it, typing, Return and a click on Add Account under
+  its backdrop are all refused as hidden-from-agent).
 - **Hands: an AI agent's input no longer takes a screen capture or recording through Screenshots** (security scan of
   0.8.9.6.2, F1). An agent could press ❖⇧3 (or ❖⇧4, Print Screen, a toolbar button) and get a full, unredacted PNG
   of every display in `~/Pictures/Screenshots` and on the clipboard, including the handsDeny pages and the windows

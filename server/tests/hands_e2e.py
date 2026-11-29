@@ -40,6 +40,9 @@
 #  10 also: the violet pill stays during the turn (waiting), above the card;
 #  13. the banner's eye: the person's press hides the agent's idle cursor; the agent's next action shows it again;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
+#  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail, a "linux" window to the agent) takes
+#      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
+#      typing (hidden-from-agent), as a session window's would.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1115,6 +1118,54 @@ def cursor_eye():
         a.close()
 
 
+def isolated_deny():
+    print('14. an isolated app\'s handsDeny sheet (Mail\'s Add Account) refuses the agent\'s click and keys')
+    # the isolated app finds its assets from lord-server's folder (build/../assets, as installed): in a source tree they
+    # are one level up, so a link for the run (taken away after) when there is none
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    if not os.path.exists(link):
+        os.symlink('../assets', link)
+        made = True
+    a = Agent('notes')
+    try:
+        a.text('open_app', app='mail')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"linux","title":"Mail"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            if m:
+                win = m
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Mail runs isolated and shows as a linux window')
+        if not win:
+            return
+        time.sleep(1.5)
+        x, y, w, h = (int(win.group(i)) for i in range(2, 6))
+        # its search field (top of the message list) and Add Account (bottom of the sidebar), from the window's corner
+        sx, sy = x + 386, y + 161
+        ax, ay = x + 69, y + 640
+        c = a.text('computer', action='left_click', coordinate=[sx, sy])
+        check(not c.startswith('ERROR'), f'a click in Mail\'s search field goes ({c[:80]})')
+        t = a.text('computer', action='type', text='abc')
+        check(not t.startswith('ERROR'), f'typing there goes ({t[:80]})')
+        c = a.text('computer', action='left_click', coordinate=[ax, ay])
+        check(not c.startswith('ERROR'), f'a click on Add Account goes ({c[:80]})')
+        time.sleep(1.5)
+        c = a.text('computer', action='left_click', coordinate=[x + w // 2, y + h // 2])
+        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'a click on the Add Account sheet is refused ({c[:90]})')
+        t = a.text('computer', action='type', text='someone@example.com')
+        check(t.startswith('ERROR') and 'hidden-from-agent' in t, f'typing into the sheet is refused ({t[:90]})')
+        k = a.text('computer', action='key', text='Return')
+        check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'a key into the sheet is refused ({k[:90]})')
+        c = a.text('computer', action='left_click', coordinate=[ax, ay])
+        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'Add Account under the sheet\'s backdrop: refused, not a silent no-op ({c[:90]})')
+    finally:
+        a.close()
+        if made:
+            os.unlink(link)
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -1124,7 +1175,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')

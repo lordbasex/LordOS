@@ -6086,6 +6086,20 @@ int wl_text_caret(float *x, float *y, float *w, float *h) {
     *h = (float)in[3];
     return 1;
 }
+/* Hands (docs/HANDS.md): an isolated LordOS app's window has no node tree here; its own engine tells the broker where its
+ * handsDeny and protected nodes are (BOP_HANDS_MARKS). 0 free, 1 handsDeny, 2 protected at the desktop point (x, y). */
+int wl_hands_isolated_point(float x, float y, struct Node *hit) {
+    if (!dpy) return 0;
+    float lx = 0, ly = 0, ox, oy;
+    Surf *t = surface_under(x, y, hit, &lx, &ly), *top = toplevel_of(t);
+    if (!top || !top->client || !origin(top, &ox, &oy)) return 0;
+    return brokersrv_hands_point((int)client_pid(top->client), top->lw, top->lh, x - ox, y - oy);
+}
+/* 1 when the window with the keyboard is an isolated app's with a handsDeny surface open */
+int wl_hands_isolated_keys(void) {
+    Surf *top = dpy ? toplevel_of(key_focus) : NULL;
+    return top && top->client ? brokersrv_hands_keys((int)client_pid(top->client), top->lw, top->lh) : 0;
+}
 int wl_focus_protected(void) {
     Surf *top = dpy ? toplevel_of(key_focus) : NULL;
     return top && node_protected(top->node);

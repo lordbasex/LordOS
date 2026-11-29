@@ -324,7 +324,11 @@ selected, expanded, busy, focused), a **value** for fields that aren't secret, a
 Roles come from the SDK's controls (`accessibilityRole`, `accessibilityState`, `accessibilityValue`, set on Button,
 Toggle, Checkbox, RadioGroup, Tabs, Segmented, Dropdown, TextInput, TextArea, Slider, SidebarItem, the menus), else from
 what a node does (a click handler or `focusable`: `clickable`). A Linux app's window is one `app` line: it has no tree in
-LordOS; take a screenshot of it. An isolated `.lpk` app runs in its own process: the same.
+LordOS; take a screenshot of it. An isolated `.lpk` app runs in its own process: the same. Its `handsDeny` and
+protected nodes are still out of reach: the app's engine tells lord-server their boxes, window by window, before the frame
+that shows them (`BOP_HANDS_MARKS`, `app/appclient.c`, `sec/brokerhands.c`), and a click, scroll or drag there is refused
+(`hidden-from-agent`, `protected`), as is every key while a `handsDeny` surface (Mail's account sheets) is open in the
+window with the keyboard.
 
 ## Security model
 

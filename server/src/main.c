@@ -1026,7 +1026,11 @@ static int hands_place(double x, double y, int *node) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
     *node = t ? t->id : 0;
     if (!t) return pkagent_blocks_injected(1) ? HANDS_WHY_PROMPT : 0;
-    return hands_node_place(t);
+    int w = hands_node_place(t);
+    if (w) return w;
+    /* an isolated app's window: its own handsDeny and protected boxes (BOP_HANDS_MARKS), refused as in the shell's */
+    int iso = wl_hands_isolated_point((float)x, (float)y, t);
+    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : 0;
 }
 static int hands_node_place_id(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
@@ -1057,6 +1061,7 @@ static int hands_keys_place(void) {
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;
+        if (wl_hands_isolated_keys()) return HANDS_WHY_DENIED_NODE;   /* a handsDeny surface open in an isolated app */
     }
     return 0;
 }
