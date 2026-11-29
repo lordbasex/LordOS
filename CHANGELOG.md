@@ -580,6 +580,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- Settings → Artificial intelligence → Image: the "Before and after" picture is a real comparison now, made with LordOS's own lord-upscale: a detail of the Aurora wallpaper shrunk to 240 × 135, then enlarged 4× with plain bicubic scaling (left) and with Real-ESRGAN x4plus (right). The old picture was so small that both halves looked the same.
 
 - **A community theme's render props work: Celeste no longer goes off at a click on its quick block** (2026-11-29).
   Clicking the Bluetooth/volume block of Celeste's rail took the theme off with "not a function" in its `Tile`
