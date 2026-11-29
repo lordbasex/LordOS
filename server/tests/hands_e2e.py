@@ -482,8 +482,13 @@ def zoom_edges():
             check(not z.get('isError'), 'a zoom at its right edge works: ' + next((c['text'] for c in z['content'] if c['type'] == 'text'), '')[:60])
             z = a.call('computer', action='zoom', region=[iw - 100, 40, iw + 300, 240])
             check(not z.get('isError'), 'a zoom running past the edge: the part on the desktop')
-        a.text('computer', action='left_click_drag', start_coordinate=[w['x'] + 200, w['y'] + 16], coordinate=[w['x'] - 220, w['y'] + 16])
+        # the window's screenshot made its image the coordinate space ("Coordinates you give now are pixels of this
+        # image"): a screenshot of the display gives the desktop's back before the drag that brings the window in
+        a.png()
+        d = a.text('computer', action='left_click_drag', start_coordinate=[w['x'] + 200, w['y'] + 16], coordinate=[w['x'] - 220, w['y'] + 16])
         time.sleep(0.8)
+        w = json.loads(a.text('windows_context'))['windows'][0]
+        check(w['x'] + w['w'] <= 1280, f'the window back on the screen ({d}; x {w["x"]} w {w["w"]})')
         t = a.text('find', window_id='settings', query='Wallpaper')
         a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Wallpaper"'))
         time.sleep(1.2)
@@ -502,11 +507,16 @@ def zoom_edges():
         meta = next((c['text'] for c in r['content'] if c['type'] == 'text'), '')
         mm = re.search(r'area at \((\d+), (\d+)\)', meta)
         m2 = re.search(r'button "Download and use[^"]*" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
-        if img and mm and m2:
+        if img and mm and m2 and a.hook('frame output').startswith('ok'):
             w2, h2, rows = png_rgb(img)
-            bx, by = int(m2.group(1)) + 8 - int(mm.group(1)), int(m2.group(2)) + int(m2.group(4)) // 2 - int(mm.group(2))
-            p = px(rows, bx, by)
-            check(p[2] > 200 and p[0] < 80, f'the sheet is in the window\'s screenshot (its blue button {p})')
+            dw, dh, frame = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            gx, gy = int(m2.group(1)) + 8, int(m2.group(2)) + int(m2.group(4)) // 2
+            bx, by = gx - int(mm.group(1)), gy - int(mm.group(2))
+            p, q = px(rows, bx, by), tuple(frame[(gy * dw + gx) * 3:(gy * dw + gx) * 3 + 3])
+            # the button is the theme's accent (a strong colour, not the sheet's grey or the dimmed page behind it), and the
+            # window's screenshot shows it as the display does
+            check(max(p) - min(p) > 80 and all(abs(p[i] - q[i]) < 24 for i in range(3)),
+                  f'the sheet is in the window\'s screenshot (its accent button {p}, on the display {q})')
             ox, oy = int(m2.group(1)) - int(mm.group(1)), int(m2.group(2)) - int(mm.group(2))
             z = a.call('computer', action='zoom', region=[max(0, ox - 100), max(0, oy - 80), ox + 200, oy + 80])
             check(not z.get('isError'), 'a zoom over the sheet works')
