@@ -181,8 +181,18 @@ export function heroHalves(mode) {
   return mode === 'dark' ? ['dark'] : mode === 'light' ? ['light'] : ['dark', 'light'];
 }
 
-// The Preview a page opens with: the system's mode now (settings.mode; Automatic has already set it to the one for now).
-export const previewView = (s) => (s && s.mode === 'light' ? 'light' : 'dark');
+// The Preview a page opens with for style e: the mode it would show in once applied, as themeModePatch (sdk/thememeta.js)
+// decides it. The style in use, or Automatic: the system's mode now (settings.mode; Automatic has already set it to the
+// one for now). Another style: the mode it was left in (settings.themeModes[id]), else its theme.json "mode"
+// (defaultMode: Luna is light), else the mode now (ws186 QA: Luna's preview opened dark).
+export function previewView(s, e) {
+  const now = s && s.mode === 'light' ? 'light' : 'dark';
+  if (!e || typeof e !== 'object' || e.current || (s && s.modeAuto)) return now;
+  const memo = s && s.themeModes && typeof s.themeModes === 'object' && !Array.isArray(s.themeModes) ? s.themeModes : {};
+  const kept = typeof e.id === 'string' && Object.prototype.hasOwnProperty.call(memo, e.id) ? memo[e.id] : '';
+  if (kept === 'light' || kept === 'dark') return kept;
+  return e.defaultMode === 'light' || e.defaultMode === 'dark' ? e.defaultMode : now;
+}
 // A Preview choice as the picture's mode (heroHalves): 'dark' or 'light', never the split or Automatic.
 export const previewMode = (v) => (v === 'light' ? 'light' : 'dark');
 

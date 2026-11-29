@@ -743,16 +743,18 @@ export function Appearance() {
   const [selected, setSelected] = useState(null);
   const [panel, setPanel] = useState(false);
   const [asking, setAsking] = useState(null);       // { e, what: 'trust' | 'remove' }
-  // the hero's Preview (and the cards'): opens on the mode in use and follows it when it changes, never changes it
+  // the hero's Preview (and the cards'): opens on the mode the hero's style would show in (the one in use: the mode now;
+  // another: its remembered or declared mode, Luna light) and again when the hero or the mode changes, never changes it
   const [settingsNow] = useSettings();
   const [preview, setPreview] = useState(() => previewView(settingsNow));
-  useEffect(() => { setPreview(previewView(settingsNow)); }, [settingsNow.mode]);
   const page = useRef(null);
   const width = useWidth(page, 900);
   const catList = catalog && Array.isArray(catalog.categories) ? catalog.categories : KNOWN_CATEGORIES.map((id) => ({ id }));
   const catName = (id) => categoryName(catList.find((c) => c.id === id) || { id }, lang, tOptional);
   const current = all.find((e) => e.current) || null;
   const hero = all.find((e) => e.id === selected) || current || all[0] || null;
+  const heroKey = hero ? `${hero.id}\u0000${hero.current ? 1 : 0}\u0000${hero.defaultMode || ''}` : '';
+  useEffect(() => { setPreview(previewView(settingsNow, hero)); }, [settingsNow.mode, settingsNow.modeAuto, heroKey]);
   const category = typeof view === 'string' && view.startsWith('cat:') ? view.slice(4) : null;
   const styleId = typeof view === 'string' && view.startsWith('style:') ? view.slice(6) : null;
   const ficha = styleId ? all.find((e) => e.id === styleId) : null;

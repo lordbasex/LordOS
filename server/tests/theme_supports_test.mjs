@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanThemeMeta, cleanSupports, themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS, GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
+import { cleanThemeMeta, themeModePatch, cleanSupports, themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS, GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
 import { galleryEntry } from '../../sdk/themegallery.js';
 import { mergeStyles, PREVIEW_VIEWS, previewView, previewMode, heroHalves } from '../../sdk/themecatalog.js';
 import { loadThemec } from './community_theme_install.mjs';
@@ -110,6 +110,19 @@ for (const [id, want] of Object.entries(WANT)) {
 eq('views', PREVIEW_VIEWS, ['dark', 'light']);
 eq('opens on the mode in use', [previewView({ mode: 'light' }), previewView({ mode: 'dark' }), previewView({ mode: 'light', modeAuto: true }), previewView({}), previewView(null)],
   ['light', 'dark', 'light', 'dark', 'dark']);
+// (ws186 QA) a style not in use opens on the mode it would show in once applied (themeModePatch): the one it was left in,
+// else its theme.json "mode" (Luna: light), else the mode now; the style in use and Automatic: the mode now
+{
+  const luna = { id: 'luna', current: false, defaultMode: 'light' }, plain = { id: 'meridian', current: false, defaultMode: '' };
+  eq('another style opens on its declared mode', [previewView({ mode: 'dark' }, luna), previewView({ mode: 'light' }, { ...luna, defaultMode: 'dark' })], ['light', 'dark']);
+  eq('no declared mode: the mode now', [previewView({ mode: 'dark' }, plain), previewView({ mode: 'light' }, plain), previewView({ mode: 'light' }, {})], ['dark', 'light', 'light']);
+  eq('the mode it was left in wins', [previewView({ mode: 'dark', themeModes: { luna: 'dark' } }, luna), previewView({ mode: 'dark', themeModes: { meridian: 'light' } }, plain),
+    previewView({ mode: 'dark', themeModes: { luna: 'bogus' } }, luna), previewView({ mode: 'dark', themeModes: ['light'] }, luna)], ['dark', 'light', 'light', 'light']);
+  eq('the style in use and Automatic: the mode now', [previewView({ mode: 'dark' }, { ...luna, current: true }), previewView({ mode: 'dark', modeAuto: true }, luna)], ['dark', 'dark']);
+  // and it agrees with what applying it does
+  const s = { mode: 'dark', themeModes: {} };
+  eq('the same mode applying it gives', themeModePatch(s, 'default', luna).mode || s.mode, previewView(s, luna));
+}
 eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', undefined].map((v) => heroHalves(previewMode(v))),
   [['dark'], ['light'], ['dark'], ['dark'], ['dark']]);
 // Appearance.jsx: the Preview control only sets the page's state (no useSettings set, no modePatch in the hero)

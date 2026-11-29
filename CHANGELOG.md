@@ -841,6 +841,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   (0.8.9.6.3~ws186 QA). The row that puts the window buttons on the left or the right and the row that picks their
   size were both called "Window buttons" ("Botones de ventana"). They are now "Button side" and "Button size" ("Lado de
   los botones", "Tamaño de los botones"; "Lado dos botões", "Tamanho dos botões"), in every UI language.
+- **Settings → Appearance: a style's Preview opens on the mode it would show in** (0.8.9.6.3~ws186 QA). Selecting a
+  style that isn't in use (Luna, whose `theme.json` says `"mode": "light"`) left the "View: Dark | Light" selector on
+  Dark, the mode in use, although applying Luna turns the desktop light. The Preview now opens on what applying the
+  style gives (`previewView` in `sdk/themecatalog.js`, the same rule as `themeModePatch`): the mode that style was left
+  in, else its declared mode, else the mode now; the style in use, and Mode → Automatic, still open on the mode now. It
+  is chosen again whenever another style is selected. Tested by `tests/theme_supports_test.mjs`.
 - **Window corners: a Linux app that draws its own title bar is rounded like every other window, and a maximized
   window in a style with gaps keeps its corners** (0.8.9.6.3~ws185 QA, seen in Celeste and Meridian). Google Chrome's
   profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window
