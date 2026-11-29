@@ -1,8 +1,8 @@
 /* imap.c — IMAP4rev1 client and the per-account worker of lord-maild (see maild.h).
  *
  * Per account: connect (implicit TLS on 993, or STARTTLS on 143), authenticate (AUTHENTICATE
- * PLAIN or LOGIN with an app password; XOAUTH2 is prepared but disabled until the user registers
- * a client ID, see docs/MAIL.md), list folders (SPECIAL-USE), sync each folder into the cache
+ * PLAIN or LOGIN with an app password, or AUTHENTICATE XOAUTH2 for a Microsoft sign-in account: oauth.h,
+ * oauthm.c, docs/MAIL.md "OAuth"), list folders (SPECIAL-USE), sync each folder into the cache
  * (UIDVALIDITY, UID SEARCH, header + preview fetch in chunks, newest first; CONDSTORE for cheap
  * flag updates), then wait in IDLE on the inbox for new mail. Jobs from the UI (open a message,
  * flags, move, delete, drafts) interrupt the IDLE through an eventfd. */
@@ -11,6 +11,7 @@
 #include "imapio.h"
 #include "mime.h"
 #include "folderrole.h"
+#include "oauth.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -139,14 +140,41 @@ static void need_auth(Account *a) {
     send_event(&b);
 }
 
+/* XOAUTH2 over this connection (oauth.h xo_imap): 0 OK, 1 refused, -1 I/O */
+static int xo_send(void *u, const char *s, size_t n) { return conn_write(((Imap *)u)->c, s, n); }
+static char *xo_line(void *u, size_t *n) { return read_raw((Imap *)u, n); }
+static int imap_xoauth2(Imap *im, const char *token) {
+    size_t bl;
+    char *blob = xoauth2_blob(im->a->user, token, &bl);
+    if (!blob) { snprintf(im->text, sizeof im->text, "bad token"); return 1; }
+    char tag[16], text[512], ej[256];
+    snprintf(tag, sizeof tag, "A%04d", ++im->tag);
+    dbg("%s> %s AUTHENTICATE XOAUTH2", im->a->id, tag);
+    XoIo io = { im, xo_send, xo_line };
+    int r = xo_imap(&io, tag, im->sasl_ir, blob, text, sizeof text, ej, sizeof ej);
+    explicit_bzero(blob, bl);
+    free(blob);
+    snprintf(im->text, sizeof im->text, "%s", text);
+    if (strcasestr(text, "[CAPABILITY")) parse_caps(im, text);
+    else if (!r) im->caps[0] = 0;                       /* capabilities change after login: read them again */
+    return r;
+}
+
 static int imap_open(Imap *im, char *err, size_t ecap) {
     Account *a = im->a;
     memset((char *)im + sizeof(Account *), 0, sizeof *im - sizeof(Account *));
-    pthread_mutex_lock(&G);
-    char *pw = a->password ? strdup(a->password) : NULL;
-    pthread_mutex_unlock(&G);
-    if (!strcmp(a->auth, "oauth2")) { free(pw); snprintf(err, ecap, "oauth-disabled"); return -2; }
-    if (!pw) { need_auth(a); snprintf(err, ecap, "no-password"); return -2; }
+    int oauth = !strcmp(a->auth, "oauth2");
+    char *pw = NULL;
+    if (oauth) {
+        /* Microsoft sign-in: an access token instead of a password (-2 sign in, -4 waiting for the keyring) */
+        int t = oauth_access(a, NULL, &pw, err, ecap);
+        if (t) return t;
+    } else {
+        pthread_mutex_lock(&G);
+        pw = a->password ? strdup(a->password) : NULL;
+        pthread_mutex_unlock(&G);
+        if (!pw) { need_auth(a); snprintf(err, ecap, "no-password"); return -2; }
+    }
     TlsInfo ti;
     char why[64];
     im->c = open_conn(a->id, 0, a->imap.host, a->imap.port, a->imap.sec == SEC_SSL, a->pin_imap, &ti, why, sizeof why);
@@ -186,6 +214,32 @@ static int imap_open(Imap *im, char *err, size_t ecap) {
     }
     if (!im->caps[0] || !strcasestr(im->caps, "AUTH")) cmd(im, NULL, NULL, "CAPABILITY");
     int r;
+    if (oauth) {
+        r = imap_xoauth2(im, pw);
+        if (r == 1) {
+            /* refused: once more with a fresh token (it may have been revoked or expired early) */
+            char *t2 = NULL;
+            int t = oauth_access(a, pw, &t2, err, ecap);
+            if (t) { explicit_bzero(pw, strlen(pw)); free(pw); imap_close(im); return t; }
+            explicit_bzero(pw, strlen(pw));
+            free(pw);
+            pw = t2;
+            r = imap_xoauth2(im, pw);
+        }
+        explicit_bzero(pw, strlen(pw));
+        free(pw);
+        if (r) {
+            SNPF(err, ecap, r < 0 ? "io" : "oauth-mailbox: %s", im->text);
+            /* a fresh token refused: the organization turned IMAP off for this mailbox (Exchange Online), or the
+             * account has no IMAP; the sign-in itself stays */
+            if (r > 0) oauth_mailbox_refused(a, "imap", im->text);
+            imap_close(im);
+            return r > 0 ? -2 : -1;
+        }
+        if (!im->caps[0] || !strcasestr(im->caps, "IMAP4")) cmd(im, NULL, NULL, "CAPABILITY");
+        if (im->condstore && has_cap(im, "ENABLE")) cmd(im, NULL, NULL, "ENABLE CONDSTORE");
+        return 0;
+    }
     if (im->auth_plain) {
         size_t ul = strlen(a->user), pl = strlen(pw);
         unsigned char *raw = malloc(ul + pl + 3);
@@ -976,12 +1030,12 @@ void *mail_worker(void *arg) {
             acct_status(a, "connecting", "");
             int r = imap_open(&im, err, sizeof err);
             if (r) {
-                acct_status(a, r == -2 ? "auth" : r == -3 ? "cert" : "offline", err);
+                acct_status(a, r == -2 ? "auth" : r == -3 ? "cert" : r == -4 ? "connecting" : "offline", err);
                 /* fail the queued requests that need the server, keep the rest */
                 Job *j;
                 while ((j = job_pop(a))) { if (j->req) { if (j->kind == J_FETCH_BODY) reply_err(j->req, "offline", err); else reply_err(j->req, r == -2 ? "auth" : "offline", err); } job_free(j); }
                 struct pollfd p = { a->wake, POLLIN, 0 };
-                poll(&p, 1, r == -2 || r == -3 ? -1 : backoff * 1000);   /* auth/cert: until something changes */
+                poll(&p, 1, r == -2 || r == -3 || r == -4 ? -1 : backoff * 1000);   /* auth/cert/keyring: until something changes */
                 uint64_t v;
                 if (read(a->wake, &v, sizeof v) < 0) { /* timeout */ }
                 if (r == -1 && backoff < 300) backoff *= 2;

@@ -48,6 +48,14 @@ static int owners_open, owner_mask[MAIL_OWNERS + 1];
 static int req_count, req_owner, req_nfds;
 static char req_json[4096], saved[4096];
 static int images_n;
+static int oauth_started, oauth_cancelled;
+static char oauth_acct[64], oauth_text[600];
+int mail_oauth_start(const char *acct, const char *text, char *err, size_t ecap) {
+    oauth_started++; snprintf(oauth_acct, sizeof oauth_acct, "%s", acct); snprintf(oauth_text, sizeof oauth_text, "%s", text);
+    if (!strcmp(acct, "nope")) { snprintf(err, ecap, "account"); return -1; }
+    return 0;
+}
+void mail_oauth_cancel(const char *acct) { (void)acct; oauth_cancelled++; }
 int mail_available(void) { return 0; }
 int mail_start(void) { return 0; }
 const char *mail_config_path(void) { return cfg; }
@@ -226,6 +234,20 @@ int main(void) {
     check(call(2, "images", "https://a.example/x.png\0", 24, NULL, 0) == BST_DENIED, "Reminders cannot open image hosts");
     images_n = 0;
     check(call(0, "images", "https://a.example/x.png\0https://b.example/y.png\0", 48, NULL, 0) == BST_OK && images_n == 2, "Mail: remote images of one message");
+
+    /* Microsoft sign-in: Mail only, one account id, never while an AI agent owns the input */
+    check(call(1, "oauth", "start\0work\0x", 12, NULL, 0) == BST_DENIED && !oauth_started, "Calendar cannot start a Microsoft sign-in");
+    check(call(3, "oauth", "start\0work\0x", 12, NULL, 0) == BST_DENIED && !oauth_started, "Contacts cannot start a Microsoft sign-in");
+    check(call(0, "oauth", "start\0work\0Close this tab", 25, NULL, 0) == BST_OK && oauth_started == 1 && !strcmp(oauth_acct, "work") && !strcmp(oauth_text, "Close this tab"),
+          "Mail: start the sign-in for one account (the id and the page text only)");
+    check(call(0, "oauth", "start\0nope\0x", 12, NULL, 0) == BST_ERROR && !strcmp(last_reply, "account"), "not a Microsoft sign-in account → refused by mailoauth");
+    check(call(0, "oauth", "start\0\0x", 8, NULL, 0) == BST_ERROR && oauth_started == 2, "no account id → refused before starting anything");
+    check(call(0, "oauth", "start\0aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\0x", 49, NULL, 0) == BST_ERROR && oauth_started == 2, "an id longer than 32 → refused");
+    agent_owns = 1;
+    check(call(0, "oauth", "start\0work\0x", 12, NULL, 0) == BST_ERROR && !strcmp(last_reply, "hands") && oauth_started == 2, "an agent's input never starts a sign-in (Hands)");
+    check(call(0, "oauth", "cancel\0work", 11, NULL, 0) == BST_OK && oauth_cancelled == 1, "…but Cancel still works");
+    agent_owns = 0;
+    check(call(0, "oauth", "open\0work", 9, NULL, 0) == BST_ERROR && oauth_started == 2, "no other oauth verb");
 
     /* attachments */
     check(call(0, "att", "att/acct/7-1/report.pdf", 23, NULL, 0) == BST_OK && last_fd >= 0, "Mail: a read-only fd of a cached attachment");

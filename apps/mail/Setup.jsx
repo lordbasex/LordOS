@@ -1,7 +1,9 @@
 // Setup.jsx — adding and managing accounts: the setup sheet (our provider table, app
-// passwords, manual servers, CalDAV/CardDAV), the certificate warning, the password prompt and
-// the accounts panel. Passwords go to the system keyring (Passwords), never to a file.
-import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage } from '@lordos/sdk';
+// passwords, manual servers, CalDAV/CardDAV, Microsoft sign-in), the certificate warning, the password prompt, the
+// "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
+// Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
+import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
+  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 
 // handsDeny: every sheet of this file (adding an account, its servers and password, trusting a certificate, the
@@ -62,6 +64,55 @@ export function ProviderGuide({ id, lead }) {
         </View>
       )) : null}
       {g ? g.notes.map((n) => <Text key={n} style={{ fontSize: 11, color: th.textDim }}>{t(`mail.guide.${n}`, g.vars)}</Text>) : null}
+    </View>
+  );
+}
+
+const validEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || '').trim());
+const microsoftOn = () => !!OAUTH_PROVIDERS.microsoft?.enabled;
+// Mail's sign-in text: the provider's names are data ({name}, {suite}), like PROVIDERS' names
+const MS = () => ({ name: OAUTH_PROVIDERS.microsoft?.name || '', suite: OAUTH_PROVIDERS.microsoft?.suite || '' });
+const tm = (k, v = {}) => t(`mail.oauth.${k}`, { ...MS(), ...v });
+
+// A Microsoft sign-in error or an account's issue, for the person (sdk/mailoauthmodel.js oauthErrorKey)
+function OauthError({ error, code }) {
+  const th = useTheme();
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={{ fontSize: 12, color: '#ff453a' }}>{t(oauthErrorKey(error), MS())}</Text>
+      {code ? <Text style={{ fontSize: 11, color: th.textDim }}>{tm('code', { code })}</Text> : null}
+    </View>
+  );
+}
+
+// The Microsoft sign-in in progress for one account: lord-server opened the person's default browser; this waits for
+// lord-maild's answer (the "oauth" events in mailStatus) for at most SIGNIN_TIMEOUT_MS. Nothing is typed here.
+export function SignInProgress({ acct, onDone, onUsePassword }) {
+  const th = useTheme();
+  const st = useStore(mailStatus);
+  const o = st.oauth[acct] || { phase: 'browser', error: '', code: '' };
+  const [late, setLate] = useState(false);
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    setLate(false);
+    if (o.phase !== 'browser') return undefined;
+    const tm = setTimeout(() => setLate(true), SIGNIN_TIMEOUT_MS);
+    return () => clearTimeout(tm);
+  }, [o.phase, acct, tries]);
+  useEffect(() => { if (o.phase === 'done' && onDone) onDone(); }, [o.phase]);
+  const err = o.phase === 'error' ? o.error : late ? 'timeout' : o.phase === 'cancelled' ? 'denied' : '';
+  const again = () => { setTries((n) => n + 1); mailAccounts.signIn(acct, tm('page')); };
+  return (
+    <View style={{ gap: 8, paddingVertical: 4 }}>
+      {!err && <Text style={{ fontSize: 13, color: th.text }}>{tm(o.phase === 'exchanging' || o.phase === 'done' ? 'exchanging' : 'waiting')}</Text>}
+      {err ? <OauthError error={err} code={o.code} /> : null}
+      {err === 'admin' || err === 'mailbox' ? <Text style={{ fontSize: 11, color: th.textDim }}>{tm('work')}</Text> : null}
+      {err ? (
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Button handsDeny label={tm('tryAgain')} onClick={again} />
+          {onUsePassword ? <Button plain label={tm('usePassword')} onClick={onUsePassword} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -143,7 +194,9 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const [created, setCreated] = useState(null);
   const [createdAll, setCreatedAll] = useState([]);    // the account, and its calendars and contacts when added along
   const [err, setErr] = useState('');
+  const [mode, setMode] = useState('oauth');           // 'oauth' (Microsoft sign-in) or 'password', where both work
   const result = useAccountResult(created);
+  const oauthIssue = useStore(mailStatus).oauthIssue[created];
   const resultError = useStore(mailStatus).accounts[created]?.error || '';
   const keyringError = useStore(mailStatus).keyringError;
 
@@ -209,8 +262,35 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
     } catch (e) { setErr(`${t('mail.setup.failed')} ${e.message || ''}`); }
   };
 
+  // Microsoft sign-in (docs/MAIL.md "OAuth"): the account is saved first (lord-server only signs in an account of the
+  // accounts file), then lord-server opens the browser. A personal address keeps its preset's servers; any other one is
+  // a Microsoft 365 work or school mailbox.
+  const signInMs = async () => {
+    setErr('');
+    if (!validEmail(email)) { setErr(t('mail.setup.badEmail')); return; }
+    const addr = email.trim();
+    const c = autoconfig(addr);
+    const personal = c && c.known && c.oauth === 'microsoft';
+    try {
+      const id = await mailAccounts.add(microsoftAccount({ name: personal ? c.name : addr, email: addr, fullName: name.trim(),
+        ...(personal ? { imap: c.imap, smtp: c.smtp } : {}) }), null);
+      setCreated(id);
+      setCreatedAll([id]);
+      setStep('signin');
+      mailAccounts.signIn(id, tm('page'));
+    } catch (e) { setErr(`${t('mail.setup.failed')} ${e.message || ''}`); }
+  };
+  const leaveSignIn = async (toPassword) => {
+    if (created) mailAccounts.cancelSignIn(created);
+    await discard();
+    if (toPassword) setMode('password');
+    setStep('who');
+  };
+
   // the address typed so far, when it is a built-in provider with a guide: its steps show before the password
-  const typed = kind === 'mail' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? autoconfig(email.trim()) : null;
+  const typed = kind === 'mail' && validEmail(email) ? autoconfig(email.trim()) : null;
+  const msOffered = kind === 'mail' && typed?.oauth === 'microsoft' && microsoftOn();
+  const msFirst = msOffered && mode === 'oauth';
   const title = kind === 'dav' ? t('mail.setup.titleDav') : t('mail.setup.title');
   const failed = step === 'result' && !!created && (result === 'auth' || result === 'offline' || result === 'cert');
   return (
@@ -228,9 +308,25 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
           {kind === 'mail' ? (
             <Field label={t('mail.setup.email')}><TextInput spellCheck={false} value={email} onChange={setEmail} placeholder={t('mail.setup.emailPh')} onSubmit={next} /></Field>
           ) : <DavFields dav={dav} setDav={setDav} preset={preset} />}
-          {kind === 'mail' && typed?.guide ? <ProviderGuide id={typed.guide} lead={t('mail.guide.lead', { name: typed.name })} /> : null}
-          {!davBlocked && <Field label={kind === 'dav' && pre.id !== 'other' ? t('mail.setup.appSpecificPassword') : t('mail.setup.password')}><TextInput value={pw} onChange={setPw} secure onSubmit={next} /></Field>}
-          {!davBlocked && <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.setup.keyringNote')}</Text>}
+          {msFirst ? (
+            <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 6 }}>
+              <Text style={{ fontSize: 12, color: th.text }}>{tm('lead', { provider: typed.name })}</Text>
+              <Text style={{ fontSize: 11, color: th.textDim }}>{tm('work')}</Text>
+              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                <Button plain label={tm('usePassword')} onClick={() => setMode('password')} />
+              </View>
+            </View>
+          ) : null}
+          {kind === 'mail' && typed?.guide && !msFirst ? <ProviderGuide id={typed.guide} lead={t('mail.guide.lead', { name: typed.name })} /> : null}
+          {msOffered && !msFirst ? <Button plain label={tm('useSignIn')} onClick={() => setMode('oauth')} /> : null}
+          {kind === 'mail' && typed && !typed.known && microsoftOn() ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={{ flex: 1, fontSize: 11, color: th.textDim }}>{tm('m365')}</Text>
+              <Button small handsDeny label={tm('signIn')} onClick={signInMs} />
+            </View>
+          ) : null}
+          {!davBlocked && !msFirst && <Field label={kind === 'dav' && pre.id !== 'other' ? t('mail.setup.appSpecificPassword') : t('mail.setup.password')}><TextInput value={pw} onChange={setPw} secure onSubmit={next} /></Field>}
+          {!davBlocked && !msFirst && <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.setup.keyringNote')}</Text>}
         </View>
       )}
       {step === 'servers' && cfg && (
@@ -242,10 +338,10 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
                 <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.appPassword', { name: cfg.name })}</Text>
               </View>
             )}
-            {cfg.oauth && (
+            {cfg.oauth && !OAUTH_PROVIDERS[cfg.oauth]?.enabled && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Button label={t('mail.setup.oauth', { name: cfg.name })} disabled onClick={() => {}} />
-                <Text style={{ flex: 1, fontSize: 11, color: th.textDim }}>{OAUTH_PROVIDERS[cfg.oauth]?.enabled ? '' : t('mail.setup.oauthNeedsId')}</Text>
+                <Text style={{ flex: 1, fontSize: 11, color: th.textDim }}>{t('mail.setup.oauthNeedsId')}</Text>
               </View>
             )}
             {(cfg.caldav || cfg.carddav) && (
@@ -270,12 +366,16 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
           </View>
         </ScrollView>
       )}
+      {step === 'signin' && created && (
+        <SignInProgress acct={created} onDone={() => setStep('result')} onUsePassword={() => leaveSignIn(true)} />
+      )}
       {step === 'result' && (
         <View style={{ gap: 8, paddingVertical: 6 }}>
           <Text style={{ fontSize: 14, color: result === 'ok' ? '#30d158' : result === 'working' ? th.text : '#ff453a' }}>
             {t(`mail.setup.result.${result === 'ok' && kind === 'dav' ? 'okDav' : result || 'working'}`)}
           </Text>
-          {result === 'auth' && <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.authHelp')}</Text>}
+          {result === 'auth' && !isOauthAccount(mailAccounts.get(created)) && <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.authHelp')}</Text>}
+          {result === 'auth' && isOauthAccount(mailAccounts.get(created)) && <OauthError error={oauthIssue || 'signin'} />}
           {(result === 'offline' || result === 'cert') && resultError ? <Text style={{ fontSize: 12, color: th.textDim }}>{resultError}</Text> : null}
           {failed && <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.editHelp')}</Text>}
           {created && keyringError ? <Text style={{ fontSize: 12, color: '#ff9f0a' }}>{keyringNote(keyringError)}</Text> : null}
@@ -284,9 +384,12 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
       {err ? <Text style={{ fontSize: 12, color: '#ff453a' }}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
         {step === 'result' && created && result !== 'ok' ? <Button label={t('mail.setup.removeAccount')} onClick={async () => { await discard(); onClose(); }} /> : null}
-        <Button label={step === 'result' ? t('mail.close') : t('mail.cancel')} onClick={onClose} />
+        {step === 'signin'
+          ? <Button label={t('mail.cancel')} onClick={() => leaveSignIn(false)} />
+          : <Button label={step === 'result' ? t('mail.close') : t('mail.cancel')} onClick={onClose} />}
         {failed ? <Button primary label={t('mail.setup.edit')} onClick={edit} /> : null}
-        {step === 'who' && <Button primary disabled={davBlocked} label={kind === 'dav' ? t('mail.setup.add') : t('mail.setup.next')} onClick={next} />}
+        {step === 'who' && msFirst && <Button primary handsDeny label={tm('signIn')} onClick={signInMs} />}
+        {step === 'who' && !msFirst && <Button primary disabled={davBlocked} label={kind === 'dav' ? t('mail.setup.add') : t('mail.setup.next')} onClick={next} />}
         {step === 'servers' && <Button primary label={t('mail.setup.add')} onClick={save} />}
       </View>
     </Sheet>
@@ -361,7 +464,29 @@ export function PasswordPrompt({ acct, onClose }) {
 
 // The accounts: mail, and calendars and contacts (CalDAV/CardDAV). Calendar and Contacts open it on
 // one of theirs (openMailAccounts), `confirm` straight on the question to remove it.
-export function AccountsPanel({ onClose, onAdd, onPassword, initial = null, confirm: confirm0 = false }) {
+// A Microsoft sign-in account asks the person to sign in again (revoked, expired, a password change at Microsoft):
+// one button, the browser does the rest.
+export function SignInAgain({ acct, onClose }) {
+  const th = useTheme();
+  const a = mailAccounts.get(acct);
+  const [started, setStarted] = useState(false);
+  const [done, setDone] = useState(false);
+  const go = () => { setStarted(true); mailAccounts.signIn(acct, tm('page')); };
+  return (
+    <Sheet handsDeny>
+      <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{tm('againTitle', { email: a?.email || acct })}</Text>
+      {!started && <Text style={{ fontSize: 13, color: th.textDim }}>{tm('againBody')}</Text>}
+      {started && !done && <SignInProgress acct={acct} onDone={() => setDone(true)} />}
+      {done && <Text style={{ fontSize: 13, color: '#30d158' }}>{tm('signedInNow')}</Text>}
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <Button label={done ? t('mail.close') : t('mail.cancel')} onClick={() => { if (started && !done) mailAccounts.cancelSignIn(acct); onClose(); }} />
+        {!started && <Button primary handsDeny label={tm('signIn')} onClick={go} />}
+      </View>
+    </Sheet>
+  );
+}
+
+export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = null, confirm: confirm0 = false }) {
   const th = useTheme();
   const st = useStore(mailStatus);
   const [list, setList] = useState(mailAccounts.list());
@@ -412,7 +537,13 @@ export function AccountsPanel({ onClose, onAdd, onPassword, initial = null, conf
           {a ? (
             <>
               <Text style={{ fontSize: 14, fontWeight: 600, color: th.text }}>{a.name || a.email}</Text>
-              <Text style={{ fontSize: 12, color: th.textDim }}>{`${t('mail.accounts.status')}: ${t(`mail.status.${st.accounts[a.id]?.status || 'idle'}`)} ${st.accounts[a.id]?.error ? `· ${st.accounts[a.id].error}` : ''}`}</Text>
+              {isOauthAccount(a) ? (
+                <>
+                  <Text style={{ fontSize: 12, color: th.textDim }}>{`${t('mail.accounts.status')}: ${st.accounts[a.id]?.status === 'auth' ? tm('status') : t(`mail.status.${st.accounts[a.id]?.status || 'idle'}`)}`}</Text>
+                  <Text style={{ fontSize: 12, color: th.text }}>{tm('signedIn', { email: a.email || a.user })}</Text>
+                  {st.accounts[a.id]?.status === 'auth' || st.oauthIssue[a.id] ? <OauthError error={st.oauthIssue[a.id] || 'signin'} /> : null}
+                </>
+              ) : <Text style={{ fontSize: 12, color: th.textDim }}>{`${t('mail.accounts.status')}: ${t(`mail.status.${st.accounts[a.id]?.status || 'idle'}`)} ${st.accounts[a.id]?.error ? `· ${st.accounts[a.id].error}` : ''}`}</Text>}
               {a.kind === 'dav' && (
                 <>
                   <Text style={{ fontSize: 12, color: th.textDim }}>{`${a.user} · ${a.url}`}</Text>
@@ -430,7 +561,9 @@ export function AccountsPanel({ onClose, onAdd, onPassword, initial = null, conf
               )}
               <View style={{ flex: 1 }} />
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                <Button label={t('mail.accounts.password')} onClick={() => onPassword(a.id)} />
+                {isOauthAccount(a)
+                  ? <Button handsDeny label={tm('signInAgain')} onClick={() => (onSignIn ? onSignIn(a.id) : null)} />
+                  : <Button label={t('mail.accounts.password')} onClick={() => onPassword(a.id)} />}
                 <Button label={t('mail.accounts.remove')} onClick={() => setConfirm(true)} />
               </View>
             </>

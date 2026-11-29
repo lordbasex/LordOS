@@ -68,4 +68,15 @@ int   mail_endpoint_allowed(const char *config_json, size_t len, const char *hos
 struct sockaddr;
 int   mail_addr_public(const struct sockaddr *sa);
 
+/* ---- Microsoft sign-in (mail/mailoauth.c, docs/MAIL.md "OAuth") ----
+ * lord-maild's MR_NEED_TOKEN / MR_SECRET go to these hooks (on mailc's reader thread; never to JS). */
+void  mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void (*secret)(const char *json, size_t len));
+/* MQ_OAUTH or MQ_TOKEN to lord-maild (starts it if needed); any other op is refused. 0 sent. */
+int   mail_send_private(uint32_t op, const char *json, size_t len);
+/* a broadcast event ({"ev":…}) to the session and to Mail, as if lord-maild had sent it; never a secret */
+void  mail_emit_event(const char *json);
+/* One account of the accounts file, by id. 0 found. */
+typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; } MailAcctInfo;
+int   mail_account_info(const char *id, MailAcctInfo *out);
+
 #endif

@@ -24,7 +24,8 @@ run in one sandboxed helper process, **`lord-maild`**.
 | Contacts: local and CardDAV, groups, photo, the usual vCard fields; Mail autocompletes from it | **done** |
 | Alarms of events and to-dos fire as notifications with the apps closed | **done** (seen in the VM with every app closed) |
 | Accounts: any IMAP/SMTP; built-in settings for popular providers (Gmail, Yahoo and others); app passwords | **done** (built-in providers not tested: no real accounts were used) |
-| OAuth2 (XOAUTH2) for Gmail and other large providers | **prepared, disabled**: needs your client ID (see [OAuth](#oauth-needs-your-client-id)) |
+| Sign in with Microsoft (OAuth 2.0 + PKCE in the default browser, XOAUTH2 for IMAP and SMTP): Outlook.com, Hotmail, Live, and Microsoft 365 work or school accounts their administrator approved (in development, after 0.8.9.6.2-beta) | **done**, tested with unit tests, a fake token server and the loopback helper end to end; **not yet tried with a real Microsoft account** (see [Sign in with Microsoft](#sign-in-with-microsoft-oauth)) |
+| OAuth2 for Gmail | **prepared, disabled**: needs a registered Google client (see [OAuth](#sign-in-with-microsoft-oauth)) |
 
 ![Mail: conversation](mail-threads.png)
 
@@ -283,7 +284,8 @@ table (`sdk/mail.js`, `PROVIDERS`, in the spirit of Mozilla's ISPDB; nothing is 
 | Provider | IMAP | SMTP | Notes |
 |---|---|---|---|
 | Gmail | imap.gmail.com:993 SSL | smtp.gmail.com:465 SSL | needs an **app password** (2-Step Verification on); server files sent mail; CalDAV needs OAuth |
-| Outlook.com / Hotmail / Live | outlook.office365.com:993 SSL | smtp-mail.outlook.com:587 STARTTLS | app password; the provider has been retiring password sign-in for IMAP: OAuth may be required |
+| Outlook.com / Hotmail / Live | outlook.office365.com:993 SSL | smtp-mail.outlook.com:587 STARTTLS | **Sign in with Microsoft** (in development); an app password still works where the account allows one |
+| Microsoft 365 (work or school) | outlook.office365.com:993 SSL | smtp.office365.com:587 STARTTLS | *Sign in with Microsoft* from the sheet's "work or school account?" row, once the organization's administrator approved LordOS Mail |
 | Yahoo | imap.mail.yahoo.com:993 SSL | smtp.mail.yahoo.com:465 SSL | app password |
 | iCloud | imap.mail.me.com:993 SSL | smtp.mail.me.com:587 STARTTLS | app-specific password; also offers iCloud calendars and contacts (caldav.icloud.com, contacts.icloud.com) |
 | anything else | imap.&lt;domain&gt;:993 | smtp.&lt;domain&gt;:465 | a guess; *Set the servers by hand* shows every field |
@@ -384,23 +386,87 @@ Basic only) with a refresh-and-retry on `401`, and the endpoints: CalDAV
 no VTODO), CardDAV `https://www.googleapis.com/.well-known/carddav`
 (→ `/carddav/v1/principals/<email>/lists/default/`).
 
-### OAuth (needs your client ID)
+### Sign in with Microsoft (OAuth)
 
-Gmail and other large providers prefer OAuth2 (XOAUTH2). They only hand out tokens to
-applications registered in their consoles, so this is **prepared but disabled**:
+(In development after 0.8.9.6.2-beta; security design approved by the maintainer on 2026-11-29.) Outlook.com, Hotmail
+and Live accounts, and Microsoft 365 work or school accounts, sign in with Microsoft in the person's **own default
+browser** (RFC 8252), never in a web view of ours, and Mail never sees the password. The registered app is
+"LordOS Mail", a **public client** (no secret) with the client ID `c90dd6e7-89e0-4a7d-b87b-f9dd2cd7c157`, the
+redirect URI `http://localhost`, and the delegated permissions `https://outlook.office.com/IMAP.AccessAsUser.All`,
+`https://outlook.office.com/SMTP.Send` and `offline_access`. It uses the **common** endpoints
+(`https://login.microsoftonline.com/common/oauth2/v2.0/authorize` and `/token`), so personal and work accounts take
+the same path. The publisher is not verified yet, so in most organizations **the administrator must approve LordOS
+Mail** first (admin consent); until then Microsoft answers `AADSTS65001`/`consent_required` (or `90094`), and Mail says
+"Your organization's administrator must approve LordOS Mail".
 
-- `sdk/mail.js` → `OAUTH_PROVIDERS.google` / `.microsoft`: endpoints and scopes are filled in;
-  `enabled: false`, `clientId: ''`. The setup sheet shows *Sign in with Gmail* greyed out with
-  "Needs your client ID".
-- `lord-maild` accepts `"auth": "oauth2"` in an account and answers `oauth-disabled`.
+**The flow.**
 
-To enable it: register an OAuth client (Google Cloud Console → APIs & Services → Credentials,
-type "Desktop app", scopes `https://mail.google.com/` and the calendar/contacts ones; or Azure →
-App registrations, "Mobile and desktop applications", redirect `http://localhost`, delegated
-permissions `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access`), put the client ID in
-`OAUTH_PROVIDERS`, and implement the remaining pieces: the authorization-code flow with PKCE
-(a loopback redirect served by `lord-server`), storing the refresh token in the keyring, and
-`AUTHENTICATE XOAUTH2` in `imap.c`/`smtp.c` (the place is marked `oauth-disabled`).
+1. *Add Account*, an Outlook.com/Hotmail/Live address: the sheet offers **Sign in with Microsoft** first, with
+   *Use an app password instead* (the app-password guide above stays the fallback). Any other address offers
+   "A Microsoft 365 work or school account? Sign in with Microsoft" (the account then uses outlook.office365.com:993
+   and smtp.office365.com:587). The account is saved first (`auth: "oauth2"`, `oauth: "microsoft"`, `user` = the
+   address; no password, no token in the file).
+2. Mail asks for one closed action, "start Microsoft sign-in for account X": `lord.mail.oauthStart(id, pageText)`,
+   over the broker for the isolated Mail (`BOP_MAIL` verb `oauth`, Mail only, refused while an AI agent owns the input:
+   Hands), or `lord.mail.oauthStart` in the session. Mail never sends a URL, a host, a port or a path.
+3. `lord-server` (`server/src/mail/mailoauth.c`) checks that the account is in the accounts file with
+   `auth: "oauth2"` and `oauth: "microsoft"`, makes a fresh 32-byte **state** and **PKCE verifier** (S256 challenge,
+   `server/src/mail/oauthpkce.c`), and starts **`lord-oauthcb`** from its fixed path next to it. The helper binds one
+   TCP socket on **127.0.0.1** on a port the kernel picks and reports it. lord-server builds the authorize address from
+   fixed constants (`server/src/mail/oauth.h`): client id, `response_type=code`,
+   `redirect_uri=http://localhost:<port>` (no path: Entra ignores the port of a localhost redirect and matches the rest,
+   so it matches the registered `http://localhost`; Microsoft sends the browser to `http://localhost:<port>/?code=…`),
+   `response_mode=query`, the scopes, `state`, `code_challenge` + `S256`, `prompt=select_account` and the address as
+   `login_hint`. It opens it in the default browser through the launcher's own rules (`apps_launch_uri`), the same way
+   Cloud opens its sign-in pages.
+4. **`lord-oauthcb`** (`server/src/mail/oauthcb.c`, parser `oauthcbp.c`): one socket on 127.0.0.1 (never any address,
+   never IPv6), then no new privileges, Landlock with no file access and a seccomp allowlist of `read`, `write`,
+   `close`, `poll`/`ppoll`, `accept`/`accept4`, `clock_gettime` and `exit` (anything else kills it: no socket, connect,
+   bind, open, exec or clone). It accepts at most 8 connections for at most 5 minutes; each request is read up to
+   8 KiB within 10 s and must be `GET /?…` with `code` + `state` (or `error` + `state`); a parameter we read twice, a
+   bad escape, a NUL, a character a code can't hold, too many headers or parameters, or any other method is a 400;
+   another path (the browser's `/favicon.ico`) a 404. The answer is a static page ("You can close this tab and go back
+   to Mail", translated by Mail and HTML-escaped by the helper; nothing of the request goes into it, `Referrer-Policy:
+   no-referrer`, `Content-Security-Policy: default-src 'none'`). It writes `CODE <state> <code>` or
+   `ERROR <state> <error> <AADSTS…>` to lord-server and exits; it also exits when lord-server closes its channel
+   (Cancel, a new sign-in) or dies.
+5. lord-server compares the state **in constant time** and drops anything else, then hands the code, the verifier and
+   the redirect to `lord-maild` (`MQ_OAUTH`, a message only lord-server's C code sends; a JS request is always
+   `MQ_REQ`).
+6. `lord-maild` (`server/src/mail/oauthm.c`, `oauthnet.c`) **exchanges the code** at the fixed token endpoint over
+   HTTPS (certificate and host name verified as for every server) through a connection lord-server makes:
+   `login.microsoftonline.com:443` is allowed **only while an account in the file uses Microsoft sign-in**
+   (`mail_endpoint_allowed`). The **access token** stays in lord-maild's memory; the **refresh token** too, and
+   lord-maild hands it to lord-server (`MR_SECRET`), which keeps it in **Mail's own keyring item** (`mail:<id>`, owner
+   `mail`, the item a password would use) through lord-vault's private channel. After a restart lord-maild asks for it
+   (`MR_NEED_TOKEN`) and lord-server reads it back (`MQ_TOKEN`). The verifier, the code and the tokens **never reach
+   JS** and are never written to a log; buffers that held one are wiped.
+7. IMAP authenticates with `AUTHENTICATE XOAUTH2` (with SASL-IR when the server offers it, otherwise the
+   continuation) and SMTP with `AUTH XOAUTH2`; the `user=<address>^Aauth=Bearer <token>^A^A` string is built in one
+   place (`xoauth2_blob`). The server's error continuation (base64 JSON) is answered with an empty line and the failure
+   is read.
+
+**Refresh and errors.** The access token is refreshed before it expires and, once, when IMAP or SMTP refuses it.
+`invalid_grant` (revoked, expired, a password change at Microsoft) drops the refresh token and the account shows
+**Sign in again** (the ⚠ next to it, and *Sign In Again…* in Accounts, which shows "Signed in with Microsoft as …").
+An admin-consent error says the organization's administrator must approve LordOS Mail. A fresh token that IMAP or
+SMTP still refuses means the organization turned IMAP or SMTP AUTH off for that mailbox (common in Exchange Online):
+Mail says "Your organization has turned off IMAP/SMTP for this mailbox" and keeps the sign-in. A locked keyring at
+login waits for the unlock, as passwords do (issue #63), then lord-server reads the item again
+(`lord.mail.oauthReload`). Microsoft rotates refresh tokens: each new one replaces the old in the keyring; if the
+keyring can't take it, it lasts the session.
+
+**Not tested.** No real Microsoft account was used here (by design): the flow is covered by `build/mail-test`
+(XOAUTH2 string, IMAP and SMTP exchanges with error continuations, token JSON, PKCE vector of RFC 7636 appendix B,
+the authorize address), `build/mailnet-test` (a fake token server), `build/oauthcb-test` (the parser, a 200,000-case
+mutation fuzzer, and the real helper end to end over loopback), `build/mailc-test` (the token endpoint allowed only for
+such an account), `build/brokermail-test` (Mail only, Hands refused) and `tests/mail_oauth_model_test.mjs`. The live
+sign-in is checked by the maintainer before this is marked done.
+
+**Gmail** keeps app passwords: `OAUTH_PROVIDERS.google` stays `enabled: false` until there is a registered Google
+client (Google Cloud Console → APIs & Services → Credentials, "Desktop app", scope `https://mail.google.com/`, a
+"restricted" scope with a yearly security assessment); the same pieces would serve it with its own constants in
+`oauth.h`.
 
 ## Calendar, Reminders and Contacts
 
@@ -462,13 +528,15 @@ Calendar is deactivated, nor a to-do's while Reminders is (Store → Installed; 
 
 `lord.mail` (`server/src/ui/js_mail.c`): `available()`, `start()`, `request(json, [paths])` → id,
 `poll()`, `pending()`, `config()`, `saveConfig(json)`, `allowImages(urls)`, `bind(node, image)`,
-`release(image)`, `cacheDir()`. Every request is a JSON object with an `op`; files are picked by the
+`release(image)`, `cacheDir()`, and for Microsoft sign-in `oauthStart(acct, pageText)` / `oauthCancel(acct)` /
+`oauthReload(acct)` (no URL, token or code ever passes). Every request is a JSON object with an `op`; files are picked by the
 user and opened by `lord-server`.
 
 SDK (`@lordos/sdk`):
 
 - `sdk/mail.js`: `mailRequest(op, args, { files })`, `onMailEvent(fn)`, `mailConfig`,
-  `mailAccounts.add/update/remove/setPassword/trustCertificate`, `mailStatus` (store),
+  `mailAccounts.add/update/remove/setPassword/trustCertificate/signIn/cancelSignIn`, `mailStatus` (store, with
+  `oauth` and `oauthIssue` per account), `sdk/mailoauthmodel.js` (the sign-in's pure part),
   `autoconfig(email)`, `OAUTH_PROVIDERS`, `startMail()`.
 - `sdk/calendar.js`: `calendars.list/create/update/remove`, `calendarEvents.range/save/remove/importFile`,
   `reminders.lists/items/save/remove/toggle`, `usePim()`, `usePimQuery()`, `startReminders()`.
@@ -561,7 +629,8 @@ SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests
 
 - The four built-in providers and the iCloud calendars and contacts preset: settings from the
   providers' documentation, not tried with real accounts. Google calendars and contacts: not
-  available until there is a registered OAuth client (see above). OAuth: prepared, disabled.
+  available until there is a registered OAuth client (see above). Sign in with Microsoft: not yet tried with a real
+  account (personal or Microsoft 365).
 - Sync asks for the ETag list of a collection whose CTag changed (one `PROPFIND`), not
   `sync-collection` (RFC 6578) deltas; fine for personal calendars, slower for very large ones.
 - Editing **one occurrence** of a repeating event (changes apply to the series; deleting one
