@@ -3,6 +3,7 @@
 
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 const char *sigwho_name(int sig) {
@@ -101,6 +102,24 @@ size_t sigwho_format(char *out, size_t n, int self, int sig, int pid, unsigned u
     o = put(out, m, o, ": ");
     o = put(out, m, o, what);
     out[o++] = '\n';
+    out[o] = 0;
+    return o;
+}
+
+size_t sigwho_status(int st, char *out, size_t n) {
+    if (!n) return 0;
+    size_t m = n, o = 0;
+    if (WIFEXITED(st)) {
+        o = put(out, m, 0, "exit status ");
+        o = put_u(out, m, o, (unsigned long)WEXITSTATUS(st));
+    } else if (WIFSIGNALED(st)) {
+        o = put(out, m, 0, "killed by ");
+        o = put(out, m, o, sigwho_name(WTERMSIG(st)));
+        o = put(out, m, o, " (signal ");
+        o = put_u(out, m, o, (unsigned long)WTERMSIG(st));
+        if (WCOREDUMP(st)) o = put(out, m, o, ", core dumped");
+        o = put(out, m, o, ")");
+    } else o = put(out, m, 0, "an unknown status");
     out[o] = 0;
     return o;
 }

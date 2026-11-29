@@ -25,4 +25,8 @@ void sigwho_clean(const char *in, size_t len, char *out, size_t n);
 size_t sigwho_format(char *out, size_t n, int self, int sig, int pid, unsigned uid, const char *comm, const char *cmd,
                      const char *what);
 
+/* How a process ended, from waitpid's status: "exit status 0", "killed by SIGKILL (signal 9)", "killed by SIGSEGV
+ * (signal 11, core dumped)" (lord-sessiond's line for a session, remote/sess.c). Its length. */
+size_t sigwho_status(int wstatus, char *out, size_t n);
+
 #endif

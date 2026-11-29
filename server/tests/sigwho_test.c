@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/prctl.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 static int fails, checks;
@@ -39,6 +40,24 @@ int main(int argc, char **argv) {
     n = sigwho_format(small, sizeof small, 77, SIGHUP, 123, 1000, "pkill", "pkill -HUP lord", "ending the session");
     CHECK(n == sizeof small - 1 && small[n - 1] == '\n' && small[n] == 0, "cut, and still one line (%s)", small);
     CHECK(sigwho_format(small, 1, 1, SIGHUP, 1, 1, "", "", "") == 0 && small[0] == 0, "a buffer of 1");
+
+    char ws[64];
+    sigwho_status(0, ws, sizeof ws);
+    CHECK(!strcmp(ws, "exit status 0"), "status: exit 0 (%s)", ws);
+    sigwho_status(3 << 8, ws, sizeof ws);
+    CHECK(!strcmp(ws, "exit status 3"), "status: exit 3 (%s)", ws);
+    sigwho_status(SIGKILL, ws, sizeof ws);
+    CHECK(!strcmp(ws, "killed by SIGKILL (signal 9)"), "status: SIGKILL (%s)", ws);
+    sigwho_status(SIGSEGV | 0x80, ws, sizeof ws);
+    CHECK(!strcmp(ws, "killed by SIGSEGV (signal 11, core dumped)"), "status: a core (%s)", ws);
+    CHECK(sigwho_status(SIGKILL, ws, 8) == 7 && !strcmp(ws, "killed "), "status: cut (%s)", ws);
+    /* a real child, for the status the kernel gives */
+    pid_t c = fork();
+    if (c == 0) { raise(SIGTERM); _exit(9); }
+    int st = 0;
+    while (waitpid(c, &st, 0) < 0) {}
+    sigwho_status(st, ws, sizeof ws);
+    CHECK(!strcmp(ws, "killed by SIGTERM (signal 15)"), "status: a real child (%s)", ws);
 
     prctl(PR_SET_NAME, "sigwho-probe");
     char comm[SIGWHO_COMM], cmd[SIGWHO_CMD];

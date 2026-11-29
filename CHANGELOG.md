@@ -846,6 +846,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     log out, Ctrl+Alt+Backspace, or poll() failing.
   - `server/src/sigwho.c` holds the async-signal-safe pieces; `server/tests/sigwho_test.c` tests the names, the
     cleaning of `/proc` bytes, the line and its cut, and a real read of its own `/proc`.
+- **lord-sessiond logs how each session's lord-server ended**: `lordbasex's session (lord-server pid 63635) ended:
+  killed by SIGSEGV (signal 11)`, or `exit status 0`, and the same for the login screen. Until now the session was
+  started with a double fork and reparented to PID 1, so its exit status was lost and lord-sessiond only saw the
+  monitor connection close. Now the middle process forks once more and stays as the session's parent
+  (`lord-sessreap`, in `server/src/remote/sess.c`). It closes every descriptor but its log, ignores SIGHUP and SIGTERM
+  (lord-sessiond's reload and stop are not meant for it), waits for the session, logs the status and exits. If that
+  extra fork fails, the session starts as before. It is a plain parent, not a subreaper: lord-server's own children
+  still go to PID 1, so the `getppid() == 1` checks in `admin.c`, `doc/helper.c` and `monitor/nvgpu_main.c` are
+  unchanged. With `KillMode=process` it outlives a restart of lord-sessiond, as the sessions do. The wording comes
+  from `sigwho_status` (tested in `server/tests/sigwho_test.c`, including a real child killed by SIGTERM).
 - **Backups no longer end the whole session; a destination in the home folder is refused** (found on the maintainer's
   computer on 2026-11-29). The folder picker had saved the home folder itself as the destination. The first backup
   started at once, and after that one began 5 minutes after every login. Each time it ended lord-server, and with it
