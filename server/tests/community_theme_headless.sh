@@ -16,7 +16,8 @@
 #              host element; in children, another prop, a nested object, an iterable, a lazy element, a thenable or a store's
 #              value) never hand it a raw node; a forged app registry is never
 #              used; accessors LordOS's code reads (a getter, a Proxy's traps, a custom iterator, a toStringTag
-#              accessor; theme functions and bound natives, nodes 111-117) are refused when they run; wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard
+#              accessor; theme functions and bound natives, nodes 111-117) are refused when they run; wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard;
+#              (0.8.9.6.3) LordOS's stores have no set or update, its data lists are frozen, openWidgetPicker opens the picker
 #   forger     its own component returns a forged host element: the host guard refuses it (its element wasn't made by
 #              LordOS's React), the theme is taken off
 #   throws     throws while it starts: the session goes back to LordOS's theme, it is marked failed with the error
@@ -118,6 +119,10 @@ has "probe: … its second line too, cleaned" "js: theme probe: lord-server: com
 has "probe: console's lines too" "js: theme probe: hands: FORGED console line"
 hasnt "probe: no forged line starts a line of its own" "^\(lord-server: community theme probe FORGED\|hands: FORGED\|broker: FORGED\)"
 has "probe: an exception's second line is prefixed too" "js: \(theme probe: \)\?broker: FORGED exception line"
+has "probe: LordOS's stores are read-only views (no set or update)" "CT stores desktopList.set undefined desktopList.update undefined desktopList.get function activeDesktop.set undefined activeDesktop.update undefined activeDesktop.get function statusItems.set undefined statusItems.update undefined statusItems.get function widgetPicker.set undefined widgetPicker.update undefined widgetPicker.get function guestAppsMode.set undefined guestAppsMode.update undefined guestAppsMode.get function"
+for c in guestAppsMode.set statusItems.set flowDesktopKeys.push "lordosWallpapers change"; do has "probe: $c refused" "CT $c refused"; done
+has "probe: guestAppsMode unchanged" "CT guestAppsMode stays false"
+has "probe: openWidgetPicker opens LordOS's picker" "CT picker opened true"
 has "probe: wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard" "CT wm.setArgs undefined wm.setProtected undefined wm.setMenus undefined wm.setPip undefined wm.scriptMove undefined wm.setCloseGuard undefined"
 
 session forger forger 40 --unchecked

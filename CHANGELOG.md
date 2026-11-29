@@ -381,6 +381,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   battery" on, every cloud account showed paused and scheduled backups waited. Device batteries are now left out
   (`on_battery` in `server/src/cloud/cloud.c` and `server/src/backup/backup.c`).
 
+- **A community theme could change LordOS's own stores** (found porting Celeste; closed with the maintainer's approval
+  of 2026-11-28): `desktopList`, `activeDesktop`, `statusItems`, `widgetPicker` and `guestAppsMode` reached a community
+  theme as LordOS's raw stores, so its code could call `set` on them (`guestAppsMode.set(true)` switched LordOS's guest
+  apps mode; `statusItems.set` replaced the status items). `sdk/themeapi.js` now hands them through `readOnly` like every
+  other store (`get` and `subscribe` only), and LordOS's data lists in the facade (`flowDesktopKeys`,
+  `classicDesktopKeys`, `lordosWallpapers`) as frozen copies. A theme opens the widget picker with one new closed action,
+  `openWidgetPicker()` (no arguments: LordOS's picker on the display under the pointer), which Celeste's "Add widget"
+  uses. Every other writable entry of the facade was reviewed and is a deliberate, closed one (AGENTS.md, community
+  themes). Test: the probe fixture of `tests/community_theme_headless.sh` (no `set` or `update` on any store, pushes
+  and changes to the data lists refused, `openWidgetPicker` opens the picker).
+
 - **A community theme that reads the notification history or the desktops list was taken off at its first frame**
   (found porting Celeste to the community realm): `useStore(notifyHistory)` and `useStore(desktopList)` (or any of
   LordOS's stores the facade lists: `activeDesktop`, `statusItems`, `widgetPicker`, `guestAppsMode`) made React re-render
