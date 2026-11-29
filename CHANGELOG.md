@@ -493,7 +493,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     from the tree into a scratch folder, no file in two packages, the control fields, dpkg's upgrade from a `lordos`
     that had them in one run and in order in a scratch root, removal leaving `lordos` whole, `lord-server --check-code`
     over `lordos` with both unpacked, and the maintainer scripts run on a fake root with stub commands);
-    `optional_apps_test.mjs` (45 checks: the manifest field, presence, what search offers, what opening does, and that
+    `optional_apps_test.mjs` (46 checks: the manifest field, presence, what search offers, what opening does, and that
     the manifests, the `available()` exports, the Store cards, the build scripts and `lordos`'s Recommends agree);
     `optional_apps_scene.mjs` over Flow, Classic and Workspaces (24 checks each: missing, installed during the session,
     removed again); `store_lordos_test.mjs` (35 checks, with the new cards and every category's title in every language);

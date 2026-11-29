@@ -7,7 +7,7 @@
 //                               the launcher, the Dock and search follow
 //   whenAppInstalled(id, fn)    fn() now if the app is installed, else once it is (its background work starts then)
 //   installableApps()           the optional apps not installed: search's "Install from the Store"
-//   offerInstall(id, quiet?)    the notice "<App> is not installed" with Install, which opens its Store page
+//   offerInstall(id)            the notice "<App> is not installed" with Install, which opens its Store page
 //   openStorePage(id)           that page
 import { createStore } from './store.js';
 import { t, appName } from './i18n.js';

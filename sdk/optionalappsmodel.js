@@ -17,9 +17,11 @@ const PKG = /^lordos-[a-z0-9][a-z0-9-]{0,40}$/;
 const STORE = /^[a-zA-Z][a-zA-Z0-9]{1,40}$/;
 
 // An app's "optional" field, checked: { package, store } or null (not an optional app, or a malformed field, which
-// leaves the app an ordinary one: a hand-edited manifest never hides an app it can't offer again).
+// leaves the app an ordinary one: a hand-edited manifest never hides an app it can't offer again). Only LordOS's own
+// apps (apps/, built into the desktop) can be optional: an .lpk's manifest saying so is ignored.
 export function optionalOf(app) {
-  const o = app && app.optional;
+  if (!app || app.package) return null;        // an installed .lpk is never one of LordOS's optional apps
+  const o = app.optional;
   if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
   if (typeof o.package !== 'string' || !PKG.test(o.package) || typeof o.store !== 'string' || !STORE.test(o.store)) return null;
   return { package: o.package, store: o.store };

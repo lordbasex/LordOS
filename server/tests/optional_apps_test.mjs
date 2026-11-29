@@ -30,6 +30,7 @@ for (const [what, o] of [
   ['no store', { package: 'lordos-x' }], ['a store id the texts can\'t use', { package: 'lordos-x', store: 'a b' }],
 ]) eq(`not optional: ${what}`, M.optionalOf({ optional: o }), null);
 eq('no app', M.optionalOf(null), null);
+eq('an installed .lpk saying so is not optional', M.optionalOf({ package: true, optional: { package: 'lordos-machines', store: 'machines' } }), null);
 
 // present
 const machines = { id: 'machines', optional: { package: 'lordos-machines', store: 'machines' }, available: () => false };
