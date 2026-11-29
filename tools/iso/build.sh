@@ -112,7 +112,10 @@ THDEB=$(sh tools/iso/mkdeb-themes.sh "$OUT")
 echo "   $(basename "$THDEB")"
 # (0.8.9.6.3) Machines' and Databases' programs: optional apps a new system doesn't have (the Store installs them; an
 # upgrade from a lordos that still had them installs them as lordos's new Recommends). Built for the release, not installed
-for s in machines databases; do echo "   $(basename "$(sh "tools/iso/mkdeb-$s.sh" "$OUT")")"; done
+for s in machines databases; do
+    OPTDEB=$(sh "tools/iso/mkdeb-$s.sh" "$OUT") || exit 1
+    echo "   $(basename "$OPTDEB")"
+done
 # rclone for Cloud (docs/CLOUD.md 3.1): rclone's signed release binary, repackaged by tools/iso/mkdeb-rclone.sh <folder> <arch>; RCLONE_DEB names it,
 # else the newest lordos-rclone_*_<arch>.deb in the output folder
 RCDEB=${RCLONE_DEB:-$(ls "$OUT"/lordos-rclone_*_"$ARCH".deb 2>/dev/null | sort -V | tail -n 1)}
