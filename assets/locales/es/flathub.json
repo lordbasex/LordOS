@@ -204,5 +204,20 @@
   "sub.FileTools": "Herramientas de archivos",
   "sub.Calculator": "Calculadoras",
   "sub.Archiving": "Archivado",
-  "sub.Clock": "Relojes"
+  "sub.Clock": "Relojes",
+  "lent.keptName": "{name} (de {app})",
+  "lent.conflictTitle": "«{name}» cambió mientras {app} lo tenía abierto",
+  "lent.conflictBody": "Se conservan las dos versiones: la de {app} se guardó al lado como «{saved}».",
+  "lent.show": "Mostrar",
+  "lent.failedTitle": "Los cambios de {app} en «{name}» no se pudieron guardar en su carpeta",
+  "lent.failedBody": "LordOS los conserva en la copia de la app y vuelve a intentarlo al próximo guardado.",
+  "lent.pendingTitle": "Cambios sin guardar en «{name}»",
+  "lent.pendingBody": "La última versión de {app} no se devolvió a {folder}. Recuperala ahí o movela a la Papelera.",
+  "lent.recover": "Recuperar",
+  "lent.discard": "Mover a la Papelera",
+  "lent.recoverFailed": "No se pudo recuperar «{name}». Se conserva la copia de la app.",
+  "lent.discardFailed": "No se pudo mover a la Papelera la copia de «{name}».",
+  "lent.readOnlyTitle": "«{name}» se abre como solo lectura en {app}",
+  "lent.remoteBody": "Está en una carpeta de red o de la nube, donde LordOS no puede devolver una versión guardada de forma segura. Copialo a tu carpeta Documentos para editarlo.",
+  "lent.bigBody": "Pesa más de 256 MB, demasiado para que LordOS preste a {app} una copia editable. Copialo a tu carpeta Documentos para editarlo."
 }

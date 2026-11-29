@@ -204,5 +204,20 @@
   "sub.FileTools": "Mga tool sa file",
   "sub.Calculator": "Mga calculator",
   "sub.Archiving": "Pag-archive",
-  "sub.Clock": "Mga orasan"
+  "sub.Clock": "Mga orasan",
+  "lent.keptName": "{name} (mula sa {app})",
+  "lent.conflictTitle": "Nagbago ang “{name}” habang bukas ito sa {app}",
+  "lent.conflictBody": "Parehong bersyon ang itinago: ang sa {app} ay naka-save sa tabi nito bilang “{saved}”.",
+  "lent.show": "Ipakita",
+  "lent.failedTitle": "Hindi ma-save sa folder nito ang mga pagbabago ng {app} sa “{name}”",
+  "lent.failedBody": "Itinatago ito ng LordOS sa kopya ng app at susubukan ulit sa susunod na pag-save.",
+  "lent.pendingTitle": "Mga hindi na-save na pagbabago sa “{name}”",
+  "lent.pendingBody": "Hindi naibalik sa {folder} ang huling bersyon ng {app}. I-recover ito roon o ilipat sa Basurahan.",
+  "lent.recover": "I-recover",
+  "lent.discard": "Ilipat sa Basurahan",
+  "lent.recoverFailed": "Hindi ma-recover ang “{name}”. Itinatago ang kopya ng app.",
+  "lent.discardFailed": "Hindi mailipat sa Basurahan ang kopya ng “{name}”.",
+  "lent.readOnlyTitle": "Bubuksan ang “{name}” na read-only sa {app}",
+  "lent.remoteBody": "Nasa folder ito ng network o cloud, kung saan hindi ligtas na maibabalik ng LordOS ang na-save na bersyon. Kopyahin ito sa iyong Documents folder para i-edit.",
+  "lent.bigBody": "Lampas ito sa 256 MB, masyadong malaki para pahiramin ng LordOS ang {app} ng kopyang mae-edit. Kopyahin ito sa iyong Documents folder para i-edit."
 }

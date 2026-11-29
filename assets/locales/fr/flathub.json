@@ -204,5 +204,20 @@
   "sub.FileTools": "Outils de fichiers",
   "sub.Calculator": "Calculatrices",
   "sub.Archiving": "Archivage",
-  "sub.Clock": "Horloges"
+  "sub.Clock": "Horloges",
+  "lent.keptName": "{name} (de {app})",
+  "lent.conflictTitle": "« {name} » a changé pendant que {app} l'avait ouvert",
+  "lent.conflictBody": "Les deux versions sont gardées : celle de {app} est enregistrée à côté sous « {saved} ».",
+  "lent.show": "Afficher",
+  "lent.failedTitle": "Les modifications de {app} sur « {name} » n'ont pas pu être enregistrées dans son dossier",
+  "lent.failedBody": "LordOS les garde dans la copie de l'app et réessaie au prochain enregistrement.",
+  "lent.pendingTitle": "Modifications non enregistrées de « {name} »",
+  "lent.pendingBody": "La dernière version de {app} n'a pas été remise dans {folder}. Récupérez-la à cet endroit ou mettez-la à la corbeille.",
+  "lent.recover": "Récupérer",
+  "lent.discard": "Mettre à la corbeille",
+  "lent.recoverFailed": "Impossible de récupérer « {name} ». La copie de l'app est gardée.",
+  "lent.discardFailed": "Impossible de mettre à la corbeille la copie de « {name} ».",
+  "lent.readOnlyTitle": "« {name} » s'ouvre en lecture seule dans {app}",
+  "lent.remoteBody": "Il se trouve dans un dossier réseau ou cloud, où LordOS ne peut pas remettre une version enregistrée en toute sécurité. Copiez-le dans votre dossier Documents pour le modifier.",
+  "lent.bigBody": "Il dépasse 256 Mo, trop pour que LordOS prête à {app} une copie modifiable. Copiez-le dans votre dossier Documents pour le modifier."
 }

@@ -204,5 +204,20 @@
   "sub.FileTools": "Dateiwerkzeuge",
   "sub.Calculator": "Rechner",
   "sub.Archiving": "Archivierung",
-  "sub.Clock": "Uhren"
+  "sub.Clock": "Uhren",
+  "lent.keptName": "{name} (von {app})",
+  "lent.conflictTitle": "„{name}“ wurde geändert, während {app} es geöffnet hatte",
+  "lent.conflictBody": "Beide Versionen bleiben erhalten: Die von {app} ist daneben als „{saved}“ gespeichert.",
+  "lent.show": "Anzeigen",
+  "lent.failedTitle": "Die Änderungen von {app} an „{name}“ konnten nicht in seinem Ordner gespeichert werden",
+  "lent.failedBody": "LordOS behält sie in der Kopie der App und versucht es beim nächsten Speichern erneut.",
+  "lent.pendingTitle": "Nicht gespeicherte Änderungen an „{name}“",
+  "lent.pendingBody": "Die letzte Version von {app} wurde nicht nach {folder} zurückgelegt. Stelle sie dort wieder her oder verschiebe sie in den Papierkorb.",
+  "lent.recover": "Wiederherstellen",
+  "lent.discard": "In den Papierkorb",
+  "lent.recoverFailed": "„{name}“ konnte nicht wiederhergestellt werden. Die Kopie der App bleibt erhalten.",
+  "lent.discardFailed": "Die Kopie von „{name}“ konnte nicht in den Papierkorb verschoben werden.",
+  "lent.readOnlyTitle": "„{name}“ wird in {app} schreibgeschützt geöffnet",
+  "lent.remoteBody": "Die Datei liegt in einem Netzwerk- oder Cloud-Ordner, in den LordOS eine gespeicherte Version nicht sicher zurücklegen kann. Kopiere sie zum Bearbeiten in deinen Ordner Dokumente.",
+  "lent.bigBody": "Die Datei ist größer als 256 MB, zu groß, um {app} eine bearbeitbare Kopie zu leihen. Kopiere sie zum Bearbeiten in deinen Ordner Dokumente."
 }

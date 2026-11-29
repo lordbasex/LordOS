@@ -204,5 +204,20 @@
   "sub.FileTools": "Công cụ tệp",
   "sub.Calculator": "Máy tính",
   "sub.Archiving": "Lưu trữ",
-  "sub.Clock": "Đồng hồ"
+  "sub.Clock": "Đồng hồ",
+  "lent.keptName": "{name} (từ {app})",
+  "lent.conflictTitle": "“{name}” đã thay đổi trong lúc {app} đang mở nó",
+  "lent.conflictBody": "Cả hai phiên bản đều được giữ: bản của {app} được lưu bên cạnh với tên “{saved}”.",
+  "lent.show": "Hiển thị",
+  "lent.failedTitle": "Không lưu được các thay đổi của {app} cho “{name}” vào thư mục của nó",
+  "lent.failedBody": "LordOS giữ chúng trong bản sao của ứng dụng và thử lại ở lần lưu tiếp theo.",
+  "lent.pendingTitle": "Thay đổi chưa lưu ở “{name}”",
+  "lent.pendingBody": "Phiên bản cuối của {app} chưa được đưa lại vào {folder}. Khôi phục nó ở đó hoặc chuyển vào Thùng rác.",
+  "lent.recover": "Khôi phục",
+  "lent.discard": "Chuyển vào Thùng rác",
+  "lent.recoverFailed": "Không khôi phục được “{name}”. Bản sao của ứng dụng vẫn được giữ.",
+  "lent.discardFailed": "Không chuyển được bản sao của “{name}” vào Thùng rác.",
+  "lent.readOnlyTitle": "“{name}” mở ở chế độ chỉ đọc trong {app}",
+  "lent.remoteBody": "Tệp nằm trong thư mục mạng hoặc đám mây, nơi LordOS không thể đưa lại phiên bản đã lưu một cách an toàn. Hãy sao chép vào thư mục Tài liệu để chỉnh sửa.",
+  "lent.bigBody": "Tệp lớn hơn 256 MB, quá lớn để LordOS cho {app} mượn một bản sao có thể chỉnh sửa. Hãy sao chép vào thư mục Tài liệu để chỉnh sửa."
 }

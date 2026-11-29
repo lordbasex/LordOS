@@ -204,5 +204,20 @@
   "sub.FileTools": "Alat berkas",
   "sub.Calculator": "Kalkulator",
   "sub.Archiving": "Pengarsipan",
-  "sub.Clock": "Jam"
+  "sub.Clock": "Jam",
+  "lent.keptName": "{name} (dari {app})",
+  "lent.conflictTitle": "“{name}” berubah saat sedang dibuka di {app}",
+  "lent.conflictBody": "Kedua versi disimpan: versi dari {app} disimpan di sebelahnya sebagai “{saved}”.",
+  "lent.show": "Tampilkan",
+  "lent.failedTitle": "Perubahan {app} pada “{name}” tidak dapat disimpan di foldernya",
+  "lent.failedBody": "LordOS menyimpannya di salinan aplikasi dan mencoba lagi saat penyimpanan berikutnya.",
+  "lent.pendingTitle": "Perubahan belum disimpan pada “{name}”",
+  "lent.pendingBody": "Versi terakhir dari {app} tidak dikembalikan ke {folder}. Pulihkan di sana atau pindahkan ke Tempat Sampah.",
+  "lent.recover": "Pulihkan",
+  "lent.discard": "Pindahkan ke Tempat Sampah",
+  "lent.recoverFailed": "“{name}” tidak dapat dipulihkan. Salinan aplikasi tetap disimpan.",
+  "lent.discardFailed": "Salinan “{name}” tidak dapat dipindahkan ke Tempat Sampah.",
+  "lent.readOnlyTitle": "“{name}” dibuka hanya-baca di {app}",
+  "lent.remoteBody": "Berkas ini ada di folder jaringan atau cloud, tempat LordOS tidak dapat mengembalikan versi yang disimpan dengan aman. Salin ke folder Dokumen untuk mengeditnya.",
+  "lent.bigBody": "Ukurannya lebih dari 256 MB, terlalu besar bagi LordOS untuk meminjamkan salinan yang dapat diedit ke {app}. Salin ke folder Dokumen untuk mengeditnya."
 }

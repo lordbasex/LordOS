@@ -1153,11 +1153,38 @@ static void (*spawn_hook)(int fd, const char *id);
 void apps_set_spawn_hook(void (*hook)(int fd, const char *id)) { spawn_hook = hook; }
 static void (*lend_hook)(int fd, const char *id);
 void apps_set_lend_hook(void (*hook)(int fd, const char *id)) { lend_hook = hook; }
+static const AppsLentHooks *lent_hooks;
+void apps_set_lent_hooks(const AppsLentHooks *h) { lent_hooks = h; }
 
-static int launch_flatpak(const char *id, const char *opened) {
+/* "Open with" lends a copy instead (fplent.h) when the opened file is a regular file under the home whose folder isn't
+ * writable in the app's view (home_ro: only ~/.var/app/<id>, the person's folders and the file itself are), and the
+ * launcher would lend it writable: apps that save by renaming a temporary file over it (LibreOffice) open it read-only
+ * otherwise. A file in a writable folder, outside the home, or lent read-only opens as before. */
+__attribute__((unused))   /* unused off x86-64: phase 1 launches Flatpak apps only there */
+static int flatpak_needs_lend(const FilesPlan *p, const char *opened) {
+    struct stat st;
+    if (!opened || lstat(opened, &st) || !S_ISREG(st.st_mode) || !path_under(opened, p->home) || !apps_grant_ok(opened)) return 0;
+    for (int i = 0; i < SANDBOX_FILES_MAX && p->cfg.rw[i]; i++)
+        if (strcmp(p->cfg.rw[i], opened) && path_under(opened, p->cfg.rw[i])) return 0;   /* its folder is writable */
+    return 1;
+}
+
+/* the firewall's restrictions of flatpak:<id> (FW_R_*) */
+__attribute__((unused))   /* unused off x86-64 */
+static uint32_t flatpak_restrictions(const char *id) {
+    char fwid[FW_APP_MAX];
+    snprintf(fwid, sizeof fwid, "flatpak:%s", id);
+    static const uint32_t flags[] = { FW_R_NO_NETWORK, FW_R_NO_USB, FW_R_NO_BLUETOOTH, FW_R_NO_FILES, FW_R_NO_MIC, FW_R_NO_CAMERA };
+    uint32_t restricted = 0;
+    for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) if (restrict_blocks(fwid, flags[i])) restricted |= flags[i];
+    return restricted;
+}
+
+/* lent: the copy's path ("Open with" through a lent copy, fplent.h; opened is NULL then) and lh its handle, or NULL/-1 */
+static int launch_flatpak(const char *id, const char *opened, const char *lent, int lh) {
     last_error[0] = 0;
 #if !defined(__x86_64__)
-    (void)id; (void)opened;
+    (void)id; (void)opened; (void)lent; (void)lh;
     return -1;                                  /* phase 1: x86-64 PCs only (apps_flatpak_list lists none elsewhere) */
 #else
     char arch[32], branch[FPAK_BRANCH_MAX];
@@ -1168,25 +1195,26 @@ static int launch_flatpak(const char *id, const char *opened) {
         return -1;
     }
     free(md);
-    char fwid[FW_APP_MAX], scope[96];
-    snprintf(fwid, sizeof fwid, "flatpak:%s", id);
+    char scope[96];
     snprintf(scope, sizeof scope, "fp-%s", id);
-    static const uint32_t flags[] = { FW_R_NO_NETWORK, FW_R_NO_USB, FW_R_NO_BLUETOOTH, FW_R_NO_FILES, FW_R_NO_MIC, FW_R_NO_CAMERA };
-    uint32_t restricted = 0;
-    for (size_t i = 0; i < sizeof flags / sizeof flags[0]; i++) if (restrict_blocks(fwid, flags[i])) restricted |= flags[i];
+    uint32_t restricted = flatpak_restrictions(id);
     /* every Flatpak app runs in the view, whose abstract sockets only Landlock's scoping (ABI 6) keeps apart */
     if (sandbox_landlock_abi() < 6) {
         fprintf(stderr, "apps: %s: this kernel's Landlock is too old (ABI < 6) for a Flatpak app: not launched\n", id);
         snprintf(last_error, sizeof last_error, "apps.restrictKernel");
+        if (lh >= 0) lent_hooks->abort(lh);
         return -1;
     }
+    /* with a lent copy the app gets that copy in its own ~/.var/app/<id>, never the original's folder */
     FilesPlan *plan = flatpak_plan(id, restricted, opened);
     char *argv[FPAK_ARGV_MAX];
     char *buf = malloc(8192);
     FpakRun r = { .id = id, .arch = arch, .branch = branch, .restricted = restricted, .opened_ro = opened && !grant_ok(opened),
-                  .home = plan ? plan->home : NULL, .opened = opened, .x11 = plan && plan->cfg.x11 };   /* flatpak_x11 */
+                  .home = plan ? plan->home : NULL, .opened = opened, .x11 = plan && plan->cfg.x11,   /* flatpak_x11 */
+                  .lent = lh >= 0 ? lent : NULL };
     if (!plan || !buf || fpak_argv(&r, argv, buf, 8192) < 0) {
         fprintf(stderr, "apps: %s: the Flatpak app's view or command line can't be built: not launched\n", id);
+        if (lh >= 0) lent_hooks->abort(lh);
         free(plan);
         free(buf);
         return -1;
@@ -1254,7 +1282,13 @@ static int launch_flatpak(const char *id, const char *opened) {
     free(buf);
     if (sw[1] >= 0) close(sw[1]);
     if (ln[1] >= 0) close(ln[1]);
-    if (pid < 0) { if (sw[0] >= 0) close(sw[0]); if (ln[0] >= 0) close(ln[0]); return -1; }
+    if (pid < 0) {
+        if (sw[0] >= 0) close(sw[0]);
+        if (ln[0] >= 0) close(ln[0]);
+        if (lh >= 0) lent_hooks->abort(lh);
+        return -1;
+    }
+    if (lh >= 0) lent_hooks->started(lh);          /* fplent watches the copy and the app's scope now */
     if (sw[0] >= 0) spawn_hook(sw[0], id);          /* it owns the fd now */
     if (ln[0] >= 0) lend_hook(ln[0], id);           /* fplend owns it now */
     waitpid(pid, NULL, 0);
@@ -1262,7 +1296,18 @@ static int launch_flatpak(const char *id, const char *opened) {
 #endif
 }
 
-int apps_launch_flatpak(const char *id) { return launch_flatpak(id, NULL); }
+int apps_launch_flatpak(const char *id) { return launch_flatpak(id, NULL, NULL, -1); }
+
+/* the lent copy is ready (fplent.h, on the main thread): the app starts on it, or on the file itself when it couldn't
+ * be made */
+typedef struct { char id[FPAK_ID_MAX + 1], orig[PATH_MAX]; } LentLaunch;
+__attribute__((unused))   /* unused off x86-64 */
+static void lent_ready(int h, const char *copy, void *ud) {
+    LentLaunch *ll = ud;
+    if (copy && h >= 0) launch_flatpak(ll->id, NULL, copy, h);
+    else launch_flatpak(ll->id, ll->orig, NULL, -1);
+    free(ll);
+}
 
 /* ---- the installed Flatpak apps, for the launcher, the Dock, Privacy and the Monitor (docs/FLATPAK.md) ----
  * From the exported .desktop files, whose name must be an installed app's id (fpak_id_ok, flatpak_find): only the
@@ -1379,14 +1424,31 @@ int apps_launch_flatpak_with(const char *id, const char *path) {
     struct stat st;
     const DesktopApp *l;
     int n = apps_flatpak_list(cached_lang[0] ? cached_lang : "en", &l), opens = 0;
-    for (int i = 0; i < n && id; i++) if (!strcmp(l[i].id, id)) opens = l[i].mime[0] != 0;
+    char name[sizeof l[0].name] = "";
+    for (int i = 0; i < n && id; i++) if (!strcmp(l[i].id, id)) { opens = l[i].mime[0] != 0; snprintf(name, sizeof name, "%s", l[i].name); }
     if (!opens) return -1;
     if (!path || !realpath(path, real) || !fsops_allowed(real) || stat(real, &st) || !(S_ISREG(st.st_mode) || S_ISDIR(st.st_mode))) return -1;
     /* never the home folder itself, nor a folder holding a protected one: the grant would reach it whole */
     const char *h = getenv("HOME");
     char home[PATH_MAX];
     if (fsops_protected(real) || fsops_protected_below(real) || (h && realpath(h, home) && !strcmp(real, home))) return -1;
-    return launch_flatpak(id, real);
+#if defined(__x86_64__)
+    /* a file whose folder is read-only in the app's view: a lent copy, made off the main thread; the app starts when it
+     * is ready (lent_ready) */
+    if (lent_hooks && fpak_id_ok(id) && S_ISREG(st.st_mode)) {
+        FilesPlan *p = flatpak_plan(id, flatpak_restrictions(id), real);
+        int need = p && flatpak_needs_lend(p, real);
+        free(p);
+        LentLaunch *ll = need ? malloc(sizeof *ll) : NULL;
+        if (ll) {
+            snprintf(ll->id, sizeof ll->id, "%s", id);
+            snprintf(ll->orig, sizeof ll->orig, "%s", real);
+            if (lent_hooks->prepare(id, name, real, lent_ready, ll) >= 0) return 0;
+            free(ll);
+        }
+    }
+#endif
+    return launch_flatpak(id, real, NULL, -1);
 }
 
 /* A remote desktop or web address for the app that declares that scheme: vnc:// or rdp:// and a strict set of characters.

@@ -60,6 +60,17 @@ int apps_launch_flatpak(const char *id);
 void apps_set_spawn_hook(void (*hook)(int fd, const char *id));
 /* each Flatpak view's lending socket (fplend.h): lord-server's end and the app id; the hook owns the fd */
 void apps_set_lend_hook(void (*hook)(int fd, const char *id));
+/* "Open with" through a lent copy (fplent.h): a file under the home whose folder is read-only in the app's view goes to
+ * the app as a copy in ~/.var/app/<id>/lordos-lent/<token>/, put back atomically by lord-server; the app starts once
+ * the copy is made (off the main thread). Without hooks (tests,
+ * launch-cli) the file is opened as before. */
+typedef struct {
+    /* handle >= 0 (done is called once, on the main thread, when the copy is ready or not), or < 0 */
+    int (*prepare)(const char *id, const char *app, const char *orig, void (*done)(int h, const char *copy, void *ud), void *ud);
+    void (*started)(int h);
+    void (*abort)(int h);
+} AppsLentHooks;
+void apps_set_lent_hooks(const AppsLentHooks *h);
 int apps_launch_flatpak_with(const char *id, const char *path);
 int apps_flatpak_installed(const char *id);
 /* The installed Flatpak apps (id = the Flatpak id) from their exported .desktop files: name, comment, categories,

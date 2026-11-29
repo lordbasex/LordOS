@@ -44,6 +44,8 @@ Settings has a **Flatpak** page of its own: whether Flatpak is installed, Flathu
 
 Flathub apps show in search, in the launcher and in Files' **Open With**, and you can keep them in the **Dock**. They get LordOS's window frame, its menu bar and its notifications with the app's own name and icon.
 
+*In development for 0.8.9.6.3:* a document opened with **Open With** from a folder that is read-only for the app (anywhere outside your personal folders) is lent to it as a copy in the app's own folder, so apps like LibreOffice can save it. LordOS puts the app's version back in place, safely and all at once, each time it saves and when it closes; if the original changed in the meantime you keep both, with the app's one saved next to it. The app never sees the rest of that folder. Files on network or cloud folders still open read-only, and LordOS tells you why.
+
 [[shot:5]]
 
 [[shot:6]]

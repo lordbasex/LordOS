@@ -204,5 +204,20 @@
   "sub.FileTools": "Dosya araçları",
   "sub.Calculator": "Hesap makineleri",
   "sub.Archiving": "Arşivleme",
-  "sub.Clock": "Saatler"
+  "sub.Clock": "Saatler",
+  "lent.keptName": "{name} ({app} sürümü)",
+  "lent.conflictTitle": "“{name}”, {app} uygulamasında açıkken değişti",
+  "lent.conflictBody": "İki sürüm de korundu: {app} sürümü yanına “{saved}” adıyla kaydedildi.",
+  "lent.show": "Göster",
+  "lent.failedTitle": "{app} uygulamasının “{name}” üzerindeki değişiklikleri klasörüne kaydedilemedi",
+  "lent.failedBody": "LordOS bunları uygulamanın kopyasında tutar ve bir sonraki kaydetmede yeniden dener.",
+  "lent.pendingTitle": "“{name}” için kaydedilmemiş değişiklikler",
+  "lent.pendingBody": "{app} uygulamasının son sürümü {folder} klasörüne geri konmadı. Oraya kurtarın ya da Çöp Kutusu’na taşıyın.",
+  "lent.recover": "Kurtar",
+  "lent.discard": "Çöp Kutusu’na taşı",
+  "lent.recoverFailed": "“{name}” kurtarılamadı. Uygulamanın kopyası korunuyor.",
+  "lent.discardFailed": "“{name}” kopyası Çöp Kutusu’na taşınamadı.",
+  "lent.readOnlyTitle": "“{name}”, {app} uygulamasında salt okunur açılır",
+  "lent.remoteBody": "Bir ağ ya da bulut klasöründe; LordOS kaydedilen sürümü oraya güvenle geri koyamaz. Düzenlemek için Belgeler klasörünüze kopyalayın.",
+  "lent.bigBody": "256 MB’tan büyük; LordOS’un {app} uygulamasına düzenlenebilir bir kopya ödünç vermesi için fazla büyük. Düzenlemek için Belgeler klasörünüze kopyalayın."
 }

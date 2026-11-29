@@ -204,5 +204,20 @@
   "sub.FileTools": "Alat fail",
   "sub.Calculator": "Kalkulator",
   "sub.Archiving": "Pengarkiban",
-  "sub.Clock": "Jam"
+  "sub.Clock": "Jam",
+  "lent.keptName": "{name} (daripada {app})",
+  "lent.conflictTitle": "“{name}” berubah semasa dibuka dalam {app}",
+  "lent.conflictBody": "Kedua-dua versi disimpan: versi {app} disimpan di sebelahnya sebagai “{saved}”.",
+  "lent.show": "Tunjukkan",
+  "lent.failedTitle": "Perubahan {app} pada “{name}” tidak dapat disimpan dalam foldernya",
+  "lent.failedBody": "LordOS menyimpannya dalam salinan aplikasi dan cuba lagi semasa simpanan seterusnya.",
+  "lent.pendingTitle": "Perubahan belum disimpan pada “{name}”",
+  "lent.pendingBody": "Versi terakhir {app} tidak dikembalikan ke {folder}. Pulihkan di sana atau alihkan ke Tong Sampah.",
+  "lent.recover": "Pulihkan",
+  "lent.discard": "Alih ke Tong Sampah",
+  "lent.recoverFailed": "“{name}” tidak dapat dipulihkan. Salinan aplikasi dikekalkan.",
+  "lent.discardFailed": "Salinan “{name}” tidak dapat dialihkan ke Tong Sampah.",
+  "lent.readOnlyTitle": "“{name}” dibuka baca sahaja dalam {app}",
+  "lent.remoteBody": "Fail ini berada dalam folder rangkaian atau awan, tempat LordOS tidak dapat mengembalikan versi yang disimpan dengan selamat. Salin ke folder Dokumen untuk mengeditnya.",
+  "lent.bigBody": "Saiznya melebihi 256 MB, terlalu besar untuk LordOS meminjamkan salinan boleh edit kepada {app}. Salin ke folder Dokumen untuk mengeditnya."
 }

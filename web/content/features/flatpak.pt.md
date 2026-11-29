@@ -44,6 +44,8 @@ As Configurações têm uma página **Flatpak** própria: se o Flatpak está ins
 
 Os apps do Flathub aparecem na busca, no lançador e no **Abrir com** do Arquivos, e você pode fixá-los no **Dock**. Eles têm a moldura de janela do LordOS, a barra de menu e as notificações com o nome e o ícone do próprio app.
 
+*Em desenvolvimento para 0.8.9.6.3:* um documento aberto com **Abrir com** a partir de uma pasta somente leitura para o app (qualquer uma fora das suas pastas pessoais) é emprestado a ele como uma cópia na pasta do próprio app, para que apps como o LibreOffice consigam salvá-lo. O LordOS devolve a versão do app ao seu lugar, com segurança e de uma só vez, cada vez que ele salva e quando fecha; se o original mudou nesse meio-tempo, você fica com as duas, com a do app salva ao lado. O app nunca vê o resto daquela pasta. Arquivos em pastas de rede ou da nuvem continuam abrindo somente leitura, e o LordOS diz por quê.
+
 [[shot:5]]
 
 [[shot:6]]

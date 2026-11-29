@@ -362,7 +362,9 @@ after its id plus a suffix (LibreOffice's `org.libreoffice.LibreOffice.writer.de
 nothing else: they are no apps of their own, and the file opens in the app by its id (ws170 QA BUG-22). Not done in phase 1: Settings →
 Default Apps doesn't offer Flatpak apps (`apps_default_for` reads only Linux apps), and MIME aliases aren't resolved
 for them either (an app that declares `audio/wav` isn't offered for a `.wav`, which the system calls
-`audio/vnd.wave`; the same holds for Linux apps).
+`audio/vnd.wave`; the same holds for Linux apps). Since 0.8.9.6.3 (in development) a file whose folder is read-only in the app's view goes
+to the app as a copy in its own `~/.var/app/<id>`, with no `--filesystem` grant, and is put back atomically ("The lent
+folder for Open with", Problem 3's follow-ups).
 
 ## Problem 3: permissions
 
@@ -1224,9 +1226,83 @@ in every instance), and exactly that is mounted in its running view:
   over it fails with `EBUSY`). "Write limited to that name" is the decision. An app that writes the file in place (most
   GTK and Qt apps through the portal's answer, `fpportal-probe`) saves normally. Not yet measured with a real app that
   renames.
+  For "Open with" such apps get a lent copy instead (below, "The lent folder for Open with").
 
 Tested by `build/sandbox-lend-test` (a fake app, also inside bubblewrap with the grant made after it started) and
 `build/portal-cast-test`; end to end with `build/fpportal-probe` inside a real Flatpak sandbox (below).
+
+### The lent folder for "Open with" (decided 2026-11-28, for 0.8.9.6.3)
+
+Found by the QA of ws174 on the maintainer's PC: a document opened with LibreOffice (Flatpak) from Files' "Open with" in
+a folder outside the person's folders opened read-only. The home is read-only in the app's view but for
+`~/.var/app/<id>`, the person's folders of `user-dirs.dirs` and the opened file itself, and LibreOffice saves by writing
+a temporary file next to the document and renaming it over it, after creating its `.~lock.<name>#` there: neither is
+possible in a read-only folder. Lending the file alone as a bind mount (as the FileChooser does) breaks the rename too
+(`EBUSY` on a mount point). The maintainer chose to lend the document through a folder of the app's own, as Flatpak's
+document portal does, over making the original's folder writable: its other files stay out of the app's reach.
+
+Built in `server/src/fplent.c` (`fplent.h`), with the launcher's side in `apps.c` (`flatpak_needs_lend`) and the command
+line in `fpak.c` (`FpakRun.lent`):
+
+- **When.** "Open with" of a regular file under the home whose folder isn't writable in the app's view (not under
+  `~/.var/app/<id>` or one of the person's folders), that the launcher would lend writable (`apps_grant_ok`: canonical,
+  not protected, not sensitive, no hidden segment), owned by the person, with one name and at most 256 MB. Anything
+  else opens as before: a file in a writable folder in place, outside the home as Flatpak grants, one lent read-only
+  read-only.
+- **The copy.** `lord-server` makes `~/.var/app/<id>/lordos-lent/<token>/<name>` (the token 128 random bits; each step
+  opened with `openat2` and no link on the way, owned by the person; the copy `O_EXCL`, 0600, the original's times) and
+  starts `flatpak run … <id> <that path>` with no `--filesystem` grant at all: Flatpak always gives the app its own
+  `~/.var/app/<id>`. The app never sees the original's folder or a sibling. A second "Open with" of the same file to the
+  same app reuses the copy. LibreOffice's second launch hands the path to the first instance, which sees the same copy
+  (the same real folder in every view of the app).
+- **Putting it back.** The copy's folder is watched with inotify (`IN_CLOSE_WRITE`, `IN_MOVED_TO` on the copy's name).
+  1.5 s after the app's last write, and once more when it exits, the copy is put back: the original's folder is opened
+  again with no link on the way and the policy checked again on its canonical path; a new file `.lordos-lent-<random>.tmp`
+  is written there (`copy_file_range`), given the original's mode and group and `fsync`'d, then exchanged with the
+  original in one `renameat2(RENAME_EXCHANGE)`, and the old file is unlinked only if it is the very one lent (device,
+  inode, size, modification time); otherwise they are exchanged back. Where the exchange isn't supported (vfat) the
+  original is checked once more and replaced by a plain rename. The folder is `fsync`'d. A copy that changes while it is
+  read is read again after the quiet time. The original's `user.*` extended attributes are copied onto the new file where
+  the filesystem has them; ACLs and other namespaces are not.
+- **The original changed meanwhile, or is gone:** both are kept. The app's version is saved next to it as
+  `<name> (from <App>)<.ext>` (`flathub.lent.keptName`, in the person's language; numbered when taken, never over a
+  file: `RENAME_NOREPLACE`), the person gets a notification with **Show**, and the app's later saves go to that file.
+- **When the app exits.** Every instance of a Flatpak app runs in its root-owned `app-lordos-fp-<id>.scope`; the app has
+  exited when that cgroup's `cgroup.events` says `populated 0` (watched with inotify; never process names). A scope that
+  never had a process 60 s after the launch counts as exited. Then the copy, the app's lock and temporary files and the
+  folder are removed (no link followed), and the record.
+- **When it can't be put back** (the folder became read-only, the disk is full…): the person is told once per failing
+  streak, the copy stays, and the next save tries again. At exit such a copy is kept and offered in a sticky
+  notification: **Recover** (put it back with the same rules, a kept version when the original changed) or **Move to
+  Trash** (the copy, never deleted outright).
+- **Records and crashes.** Each lent copy has a record in `~/.local/share/lordos/lent/<token>` (in `fsops_protected`:
+  no app writes it; Flatpak apps never see `~/.local/share/lordos`): the app, the original's path and what it was, the
+  copy as last put back. At the next start a record whose copy has nothing new (or the same text as the original) is
+  removed silently; the others are offered for recovery as above. A record is checked like anything from outside: the
+  app id, canonical paths under the home, the kept version always in the original's own folder.
+- **Refused, and why it is said:** a file on a network or cloud mount (NFS, SMB, FUSE such as rclone or sshfs, 9p…;
+  only local filesystems whose rename is atomic are accepted) and one over 256 MB open as before, read-only for such
+  apps, with a notification saying why and to copy it to Documents to edit it.
+- **Limits.** Never anything but that one name (or its kept version) is written in the original's folder; never a path
+  the app names; nothing runs with more than `lord-server`'s own user rights (no new privilege, no admin action).
+
+- **Never on the compositor's thread.** The copy for the app, every put-back (the temporary file, `fsync`, the exchange),
+  the scan of old records (which may compare a copy with its original) and the removals run in one worker thread of
+  `lord-server` with a job queue; the main thread only opens, stats and decides (the policy checks that read
+  `lord-server`'s state run there, before a job is queued), and the inotify and cgroup watches stay on it. Results come
+  back through an eventfd in `fplent_fd()` (an epoll fd with the inotify one) and are applied by `fplent_dispatch`. One
+  job per copy at a time: a save noted meanwhile is put back after it. "Open with" therefore starts the app when its copy
+  is ready (`lent_ready` in `apps.c`), not when the person picks it; Recover and Move to Trash are queued too and only a
+  failure comes back (`recover-failed`, `discard-failed`).
+
+Tested by `build/fplent-test` (65 checks: the refusals, the copy alone in its folder, a save put back as a new inode with
+the mode kept and the siblings untouched, the original changed, a put-back that fails and is retried, the app's exit
+with its lock file, a failed put-back at exit recovered, a crash with three copies (offered, removed silently, sent to
+the Trash), an invalid record, the reused copy, the name template, a link or a second name swapped in for the copy, a
+launch that never started; with a disk slowed to 100 ms per MB, an 8 MB lend and put-back that return at once while the
+loop keeps turning (81 turns, the longest 0.0 ms, the copy 0.8 s); the original's `user.*` attribute kept), with a fake scope and a fake Flatpak-like app that saves as LibreOffice does, and by
+`build/fpak-test` (the copy's path is the only argument after the id, never with `--filesystem`, and only in that app's
+own lent folder). Not yet checked with LibreOffice itself on a VM.
 
 ### Steam (decided 2026-11-22)
 
