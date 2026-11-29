@@ -631,6 +631,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **Mail: rich text compose is drawn in place, and From is one pop-up** (0.8.9.6.3~ws187 QA: the composer "felt
+  weird"). In Rich Text the body was the monospace markdown source on the left with a rendered preview on the right.
+  Now it is one area in the proportional font with the formatting drawn where you type: bold in bold, italic tinted,
+  strikethrough struck, `code` in the code font and color, a link's text in the link color and underlined, headings
+  bold, quotes dimmed; the markdown marks themselves (`**`, `*`, `~~`, backticks, `[…](…)`, `#`, `>`) stay, faint, so
+  the caret and the B/I/S/list/quote/link buttons work as before and what is sent is unchanged (`apps/mail/richmodel.js`
+  says each character's formatting; `BodyEditor` measures each character in its own weight and draws runs of one
+  formatting). The side preview (and Show/Hide Preview) is Markdown's only; Plain Text is unchanged. From, with more
+  than one account, is a single pop-up showing the chosen account's name and address (`Name <address>`, or the address)
+  instead of a chip per account. Test: `tests/mail_rich_model_test.mjs` (in `run_suites.sh`).
 - **Backups: the Destination box says what was chosen** (2026-11-29, the maintainer's QA). After choosing a folder
   the box still showed an empty "Folder, for example ~/Backups" field with Use Folder and Choose…, which read as if
   nothing had been chosen, and a disk's row showed its ✓ only when the destination was the disk's root. Now, with a

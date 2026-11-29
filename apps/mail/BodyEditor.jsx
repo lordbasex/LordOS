@@ -3,22 +3,25 @@
 // the editor of the Notes app (apps/notes/NoteEditor.jsx), kept as a copy because apps cannot
 // import each other; the font is monospaced so every width is measured once per character.
 import { View, Text, ime, clipboard, takeTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { richStyles, richWeight, B, I, S, C, M, L, H, Q } from './richmodel.js';
 
 const MONO = 1400;
 const charW = new Map();
 // lord.measureText rounds a width up to a whole pixel: one 8.4 px character alone reads 9, and the
 // caret drifted 0.6 px to the right of the text with every character. REP copies make that < 0.02 px.
 const REP = 64;
-const cw = (ch, size) => {
-  const k = `${size}:${ch}`;
-  if (!charW.has(k)) charW.set(k, lord.measureText((ch === '\t' ? '    ' : ch).repeat(REP), size, MONO) / REP || size * 0.6);
+// font: the measuring weight (MONO, the monospace face; 400 and 700 the proportional one, for rich text: richmodel.js)
+const cw = (ch, size, font = MONO) => {
+  const k = `${size}:${font}:${ch}`;
+  if (!charW.has(k)) charW.set(k, lord.measureText((ch === '\t' ? '    ' : ch).repeat(REP), size, font) / REP || size * 0.6);
   return charW.get(k);
 };
 const WORD = /[\p{L}\p{N}_]/u;
 
-// Visual rows: [{ start, end, line }] (end excludes the line break).
-function wrapRows(text, width, size) {
+// Visual rows: [{ start, end, line }] (end excludes the line break). advAt(offset, ch): a character's width there (rich
+// text: its own weight), else the monospace one.
+function wrapRows(text, width, size, advAt = null) {
   const rows = [];
   let off = 0;
   const lines = text.split('\n');
@@ -29,12 +32,12 @@ function wrapRows(text, width, size) {
       const cp = ln.codePointAt(i);
       const n = cp > 0xffff ? 2 : 1;
       const ch = ln.slice(i, i + n);
-      const adv = cw(ch, size);
+      const adv = advAt ? advAt(off + i, ch) : cw(ch, size);
       if (w + adv > width && i > rs) {
         const cut = lastSpace >= rs ? lastSpace + 1 : i;
         rows.push({ start: off + rs, end: off + cut, line: li });
         w = 0;
-        for (let j = cut; j < i;) { const c2 = ln.codePointAt(j); const n2 = c2 > 0xffff ? 2 : 1; w += cw(ln.slice(j, j + n2), size); j += n2; }
+        for (let j = cut; j < i;) { const c2 = ln.codePointAt(j); const n2 = c2 > 0xffff ? 2 : 1; const c3 = ln.slice(j, j + n2); w += advAt ? advAt(off + j, c3) : cw(c3, size); j += n2; }
         rs = cut;
         lastSpace = -1;
       }
@@ -61,7 +64,9 @@ function lineStyle(s, inCode) {
   return 'text';
 }
 
-export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, caret = null }) {
+// rich: one proportional-font area with the formatting drawn in place (bold, italic, strike, code, links, headings,
+// quotes) and the markdown marks faint (richmodel.js); else the monospace markdown editor.
+export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, emojiSearch, onEscape, autoFocus, padding = 10, apiRef, onBlur, onCommand, onContextMenu, spellCheck = true, caret = null, rich = false }) {
   const area = useRef(null);
   const token = useRef({}).current;
   const st = useRef({ undo: [], redo: [], last: 0, w: 300, h: 200 });
@@ -81,7 +86,16 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
   };
   useEffect(() => { readSize(); const id = setInterval(readSize, 400); return () => clearInterval(id); }, []);
 
-  const rows = wrapRows(text, Math.max(40, dims.w - padding * 2 - 6), size);
+  const styles = useMemo(() => (rich ? richStyles(text) : null), [rich, text]);
+  const advAt = styles ? (i, ch) => cw(ch, size, richWeight(styles[i])) : null;
+  // the width of text[a, b) as drawn
+  const span = (a, b) => {
+    if (!styles) return widthOf(text.slice(a, b), size);
+    let w = 0;
+    for (let i = a; i < b;) { const cp = text.codePointAt(i); const n = cp > 0xffff ? 2 : 1; w += advAt(i, text.slice(i, i + n)); i += n; }
+    return w;
+  };
+  const rows = wrapRows(text, Math.max(40, dims.w - padding * 2 - 6), size, advAt);
   const rowOf = (off) => {
     for (let r = 0; r < rows.length; r++) {
       const row = rows[r];
@@ -91,7 +105,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
     }
     return rows.length - 1;
   };
-  const xOf = (off) => { const r = rows[rowOf(off)]; return widthOf(text.slice(r.start, off), size); };
+  const xOf = (off) => { const r = rows[rowOf(off)]; return span(r.start, off); };
   const offAt = (x, y) => {
     const r = Math.max(0, Math.min(rows.length - 1, Math.floor(y / LH)));
     const row = rows[r];
@@ -100,7 +114,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
     for (let i = 0; i < s.length;) {
       const cp = s.codePointAt(i);
       const n = cp > 0xffff ? 2 : 1;
-      const adv = cw(s.slice(i, i + n), size);
+      const adv = advAt ? advAt(row.start + i, s.slice(i, i + n)) : cw(s.slice(i, i + n), size);
       if (x < w + adv / 2) return row.start + i;
       w += adv;
       i += n;
@@ -393,9 +407,31 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
     const y = padding + r * LH - scroll;
     if (hi > lo && row.end >= lo && row.start <= hi) {
       const a = Math.max(lo, row.start), b2 = Math.min(hi, row.end);
-      const x0 = widthOf(text.slice(row.start, a), size);
-      const x1 = widthOf(text.slice(row.start, b2), size) + (hi > row.end ? size * 0.4 : 0);
+      const x0 = span(row.start, a);
+      const x1 = span(row.start, b2) + (hi > row.end ? size * 0.4 : 0);
       if (x1 > x0) selRects.push(<View key={`s${r}`} style={{ position: 'absolute', left: padding + x0, top: y, width: x1 - x0, height: LH, backgroundColor: colors.selection }} />);
+    }
+    if (styles) {
+      // rich text: runs of one formatting, each where the measured widths put it
+      const top = y + (LH - size * 1.3) / 2;
+      for (let a = row.start; a < row.end;) {
+        const f = styles[a];
+        let b = a + 1;
+        while (b < row.end && styles[b] === f) b++;
+        const x = span(row.start, a);
+        const color = f & M ? colors.dim : f & L ? colors.accent : f & C ? colors.code : f & Q ? colors.dim : f & I ? (colors.italic || colors.accent) : f & H ? colors.heading : colors.text;
+        const st = { position: 'absolute', left: padding + x, top, fontSize: size, whiteSpace: 'nowrap', color, opacity: f & M ? 0.55 : 1 };
+        if (f & C) st.fontFamily = 'monospace';
+        else if (f & (B | H)) st.fontWeight = 700;
+        out.push(<Text key={`${r}.${a}`} style={st}>{text.slice(a, b)}</Text>);
+        if (f & (S | L) && !(f & M)) {
+          const w = span(a, b);
+          out.push(<View key={`${r}.${a}u`} style={{ position: 'absolute', left: padding + x, width: w, height: 1, backgroundColor: color, opacity: f & L ? 0.6 : 1,
+            top: f & S ? top + (size * 1.3) / 2 : top + size * 1.25 }} />);
+        }
+        a = b;
+      }
+      continue;
     }
     // headings are drawn a little larger but on the same grid (the caret follows the base font)
     out.push(<Text key={r} style={{ position: 'absolute', left: padding, top: y + (LH - size * 1.3) / 2, fontFamily: 'monospace', fontSize: size, whiteSpace: 'nowrap', ...kindStyle(kind) }}>{text.slice(row.start, row.end)}</Text>);
@@ -406,7 +442,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
       {selRects}
       {out}
       <EditorSquiggles ranges={spellR} rows={rows} first={first} last={last} left={padding} color={squiggleColorFor(theme.mode)}
-        xOf={(row, off) => widthOf(text.slice(row.start, off), size)} top={(r) => Math.round(padding + r * LH - scroll + (LH + size * 1.3) / 2) - 2} />
+        xOf={(row, off) => span(row.start, off)} top={(r) => Math.round(padding + r * LH - scroll + (LH + size * 1.3) / 2) - 2} />
       {focus && blink && caretRow >= first && caretRow <= last && (
         <View style={{ position: 'absolute', left: padding + xOf(sel.b) - 1, top: padding + caretRow * LH - scroll + 2, width: 2, height: LH - 4, backgroundColor: colors.caret }} />
       )}
