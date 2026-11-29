@@ -1,12 +1,15 @@
 // themes.mjs — the desktop styles on lordos.org, built from the one catalog (docs/design/THEMES-CATALOG.md): the home's
-// carousel (option A of the approved mockups) and the /themes/ page (hero, the simulated desktop, search, filters,
-// category cards, the grid and each style's details). Everything is pre-rendered per language; web/src/themes.js adds
-// the carousel's motion and the page's filters and simulation, and every part works without it.
+// carousel (option A of the approved mockups) and the /themes/ page (hero, each style's gallery of real screenshots
+// with its details, search, filters, category cards and the grid). Everything is pre-rendered per language;
+// web/src/themes.js adds the carousel's motion, the gallery's Dark/Light switch, arrows and lightbox, and the page's
+// filters, and every part works without it.
 //
 // Pictures, for each style id (the catalog's own shots are URLs in the theme repositories; the site never fetches them
 // at build time):
 //   web/content/themes/shots/<id>-dark.*, <id>-light.*   real captures (tools/themes-catalog.mjs --site-shots copies
 //                                                       them from the clones), else SHOTS below for older site images
+//   web/content/themes/shots/<id>-<mode>-<n>.*           the gallery (the catalog's "gallery": screenshots/<mode>-<n>.png
+//                                                       of each style's repository, 1920x1080; --site-shots copies them)
 //   web/content/themes/shots/<id>-wall.*                 the background of drawn previews, else the catalog wallpaper
 // A half with no capture is drawn: the wallpaper with the style's bars (its `sketch`) and a window, in that mode.
 import fs from 'node:fs';
@@ -16,9 +19,9 @@ import { createHash, createPublicKey, verify } from 'node:crypto';
 // captures that already exist in the repository for the styles that had them before the catalog
 const SHOTS = { default: { dark: 'docs/screenshots/desktop-overview-dark.png', light: 'docs/screenshots/desktop-overview-light.png' } };
 const EXT = ['webp', 'png', 'jpg'];
-const APPS = [['files', '#4C8DFF'], ['notes', '#FFB020'], ['music', '#FF3B6B'], ['settings', '#6B6B78']];
-const ITEM_COLORS = ['#4C8DFF', '#FFB020', '#FF3B6B', '#8A8A96', '#8E5BFF', '#2BC48A', '#4C8DFF', '#8A8A96'];
+const GALLERY_MAX = 8;
 const fill = (s, o) => String(s).replace(/\{(\w+)\}/g, (_, k) => (o[k] != null ? o[k] : `{${k}}`));
+const ico = (d0) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d0}"/></svg>`;
 
 // The catalog, its signature checked when there is one (the copy published at lordos.org/themes/ must verify with the
 // release key; an unsigned fixture builds the pages but isn't published).
@@ -49,9 +52,18 @@ export function prepareThemes(cat, h) {
   return cat.themes.map((t) => {
     const dark = local(t.id, 'dark'), light = local(t.id, 'light');
     const wall = local(t.id, 'wall') || (t.wallpaper && h.wallFile(t.wallpaper)) || dark || light;
-    const pic = (f, w) => (f ? h.webp(f, w, 80, `style-${t.id}-${path.basename(f).replace(/\.[^.]+$/, '')}`) : null);
+    const pic = (f, w, q = 80) => (f ? h.webp(f, w, q, `style-${t.id}-${path.basename(f).replace(/\.[^.]+$/, '')}`) : null);
+    // the gallery: <id>-<mode>-1 … in order; a style without one shows its cover (shots) as a gallery of one
+    const gallery = {};
+    for (const mode of ['dark', 'light']) {
+      const files = [];
+      for (let n = 1; n <= GALLERY_MAX; n++) { const f = local(t.id, `${mode}-${n}`); if (!f) break; files.push(f); }
+      if (!files.length && (mode === 'dark' ? dark : light)) files.push(mode === 'dark' ? dark : light);
+      gallery[mode] = files.map((f) => ({ th: pic(f, 320, 75), s: pic(f, 800, 82), l: pic(f, 1600, 82) }));
+    }
     return {
       ...t,
+      gallery,
       img: { dark: dark && { s: pic(dark, 720), l: pic(dark, 1440) }, light: light && { s: pic(light, 720), l: pic(light, 1440) }, wall: wall && { s: pic(wall, 720), l: pic(wall, 1600) } },
       sk: (t.sketch && t.sketch.length ? t.sketch : ['menubar', 'dock']).join(' '),
     };
@@ -77,7 +89,6 @@ const byline = (th, t) => fill(t.faces.by, { a: th.author + (th.organization && 
 // ---------- home: the carousel ----------
 export function carousel(themes, t, { esc, pageUrl }) {
   const F = t.faces, l = t.lang, n = themes.length;
-  const ico = (d0) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d0}"/></svg>`;
   const slides = themes.map((th, i) => `<div class="cr-slide" id="cr-s-${esc(th.id)}" role="tabpanel" aria-roledescription="slide" aria-label="${esc(fill(F.slide, { i: i + 1, n }))}: ${esc(th.name)}" data-i="${i}">
 <div class="cr-mon">${shot(th, t, esc, '(max-width: 700px) 92vw, 720px')}</div><div class="cr-stand" aria-hidden="true"></div>
 <div class="cr-txt"><h3>${esc(th.name)} ${badge(th, t, esc)}</h3><p class="cr-lead">${esc(L(th.description, l))}</p><p class="cr-by">${esc(byline(th, t))}</p></div>
@@ -112,7 +123,25 @@ export function themesPageVars(themes, cat, t, { esc, wallName }) {
   const GH = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
   const mb = (b) => (b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
-  // the details of each style (one shows at a time with the script; without it, all of them, stacked)
+  // each style's gallery of real screenshots (the catalog's "gallery", else its cover): a big picture with the Dark/Light
+  // switch and the arrows, a caption and the thumbnails. Every link opens the full picture; web/src/themes.js makes the
+  // thumbnails pick the big one, the arrows (keys and buttons) step through them and the big one open the lightbox.
+  const modeName = (m) => (m === 'dark' ? T.dark : T.light);
+  const gallery = (th, eager) => {
+    const modes = ['dark', 'light'].filter((m) => th.gallery[m].length);
+    if (!modes.length) return '';
+    const m0 = modes[0], g0 = th.gallery[m0][0], n0 = th.gallery[m0].length;
+    const cap = (m, i, n) => fill(T.shotN, { name: th.name, mode: modeName(m), i: i + 1, n });
+    const lists = modes.map((m) => `<ul class="tg-thumbs" data-mode="${m}" aria-label="${esc(fill(T.shotsOf, { mode: modeName(m) }))}">${th.gallery[m].map((g, i, all) => `<li><a class="tg-th" href="${g.l.url}" data-w="${g.l.w}" data-h="${g.l.h}" data-s="${g.s.url}" data-sw="${g.s.w}" data-cap="${esc(fill(T.shotMode, { name: th.name, mode: modeName(m) }))}"${m === m0 && !i ? ' aria-current="true"' : ''}><img src="${g.th.url}" width="${g.th.w}" height="${g.th.h}" alt="${esc(cap(m, i, all.length))}" loading="lazy" decoding="async"></a></li>`).join('')}</ul>`).join('\n');
+    const sw = modes.length > 1 ? `<div class="tg-mode" role="group" aria-label="${esc(T.mode)}">${modes.map((m, k) => `<button type="button" data-mode="${m}" aria-pressed="${!k}">${esc(modeName(m))}</button>`).join('')}</div>` : '';
+    return `<div class="tgal" data-mode="${m0}" role="group" aria-roledescription="${esc(T.gallery)}" aria-label="${esc(fill(T.galleryOf, { name: th.name }))}">
+<div class="tg-stage"><a class="tg-big" href="${g0.l.url}"><img src="${g0.l.url}" srcset="${g0.s.url} ${g0.s.w}w, ${g0.l.url} ${g0.l.w}w" sizes="(max-width: 900px) 92vw, 680px" width="${g0.l.w}" height="${g0.l.h}" alt="${esc(cap(m0, 0, n0))}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async"><span class="vh">${esc(T.openFull)}</span></a>${sw}<button type="button" class="tg-nav tg-prev" aria-label="${esc(T.prevShot)}">${ico('M15 5l-7 7 7 7')}</button><button type="button" class="tg-nav tg-next" aria-label="${esc(T.nextShot)}">${ico('M9 5l7 7-7 7')}</button></div>
+<p class="tg-cap" aria-live="polite">${esc(cap(m0, 0, n0))}</p>
+${lists}
+</div>`;
+  };
+
+  // each style: its gallery and its details (one shows at a time with the script; without it, all of them, stacked)
   const details = themes.map((th, i) => {
     const wp = th.wallpaper ? wallName(th.wallpaper, l) : '';
     const rows = [
@@ -121,7 +150,9 @@ export function themesPageVars(themes, cat, t, { esc, wallName }) {
     const acts = th.official
       ? `<span class="tcomes">${esc(T.comes)}</span>`
       : `<details class="tinst"><summary class="btn btn-violet">${esc(T.install)}</summary><p>${esc(fill(T.installHow, { name: th.name }))}</p></details><a class="btn btn-ghost" href="${esc(th.zip.url)}" rel="noopener">${esc(T.download)} <span class="tsize">${mb(th.zip.size)}</span></a>`;
-    return `<article class="tdet" id="theme-${esc(th.id)}" data-id="${esc(th.id)}" data-sk="${esc(th.sk)}"${th.img.wall ? ` data-wall="${th.img.wall.l.url}"` : ''} aria-labelledby="td-h-${esc(th.id)}"${i ? ' data-rest' : ''}>
+    return `<article class="tdet" id="theme-${esc(th.id)}" data-id="${esc(th.id)}" aria-labelledby="td-h-${esc(th.id)}"${i ? ' data-rest' : ''}>
+<div class="td-gal">${gallery(th, i === 0)}</div>
+<div class="td-body">
 <div class="td-top"><h2 id="td-h-${esc(th.id)}">${esc(th.name)}</h2>${badge(th, t, esc)}</div>
 <p class="td-by">${esc(byline(th, t))} · ${th.categories.map((c) => esc(catName(c))).join(' · ')}</p>
 <p class="td-desc">${esc(L(th.description, l))}</p>
@@ -129,26 +160,10 @@ export function themesPageVars(themes, cat, t, { esc, wallName }) {
 <dl class="td-meta">${rows}</dl>
 <div class="td-acts">${acts}<a class="btn btn-ghost" href="${esc(th.repo)}" rel="noopener">${GH} ${esc(T.github)}</a></div>
 <p class="td-note">${esc(th.official ? T.officialNote : T.communityNote)}</p>
+</div>
 </article>`;
   }).join('\n');
 
-  // the simulated desktop: the first style's look; the script follows the selected one
-  const first = themes[0];
-  const apps = APPS.map(([id, color]) => {
-    const a = T.apps[id];
-    return `<button type="button" class="dk-app" data-app="${id}" aria-pressed="false" style="--ac:${color}" aria-label="${esc(a.name)}"><span aria-hidden="true">${esc(a.name[0])}</span></button>`;
-  }).join('');
-  const wins = APPS.map(([id]) => {
-    const a = T.apps[id];
-    return `<div class="dk-win" data-win="${id}" role="dialog" aria-label="${esc(a.name)}" hidden><div class="dk-tb"><button type="button" class="dk-close" aria-label="${esc(T.closeWin)}"></button><i></i><i></i><span>${esc(a.name)}</span></div><div class="dk-body"><ul class="dk-side">${a.side.map((s, k) => `<li${k ? '' : ' class="on"'}>${esc(s)}</li>`).join('')}</ul><ul class="dk-grid">${a.items.map((s, k) => `<li><i style="--ic:${ITEM_COLORS[k % ITEM_COLORS.length]}"></i>${esc(s)}</li>`).join('')}</ul></div></div>`;
-  }).join('');
-  const desk = `<div class="desk" id="desk" data-sk="${esc(first.sk)}" data-mode="dark"${first.img.wall ? ` style="--wall:url('${first.img.wall.l.url}')"` : ''}>
-<span class="sk" aria-hidden="true"><i class="sk-bar"></i><i class="sk-task"></i><i class="sk-rail"></i></span>
-${wins}
-<div class="dk-apps" role="toolbar" aria-label="${esc(T.simNote)}">${apps}</div>
-<div class="dk-mode" role="group" aria-label="${esc(T.mode)}"><button type="button" data-mode="dark" aria-pressed="true">${esc(T.dark)}</button><button type="button" data-mode="light" aria-pressed="false">${esc(T.light)}</button></div>
-<span class="dk-note">${esc(T.simNote)}</span>
-</div>`;
 
   const offN = themes.filter((th) => th.official).length;
   const filters = [['all', T.all, themes.length], ['official', T.official, offN], ['community', T.community, themes.length - offN]]
@@ -162,7 +177,7 @@ ${wins}
     return `<button type="button" class="tcat" data-cat="${esc(c.id)}" aria-pressed="false"><span class="stack" aria-hidden="true">${stack}</span><span class="tcat-n">${esc(L(c.name, l))}</span><span class="tcat-c">${esc(count(list.length))}</span></button>`;
   }).join('');
   const cards = themes.map((th) => `<li class="tcard-li" data-id="${esc(th.id)}" data-kind="${th.official ? 'official' : 'community'}" data-cats="${esc(th.categories.join(' '))}" data-q="${esc(q(th))}"><a class="tcard" href="#theme-${esc(th.id)}" data-id="${esc(th.id)}">${shot(th, t, esc)}<span class="tc-peek" aria-hidden="true">${esc(T.peek)}</span><span class="tc-txt"><span class="tc-n">${esc(th.name)}</span>${badge(th, t, esc, 'tbadge tbadge-s')}<span class="tc-by">${esc(byline(th, t))}</span></span></a></li>`).join('\n');
-  return { details, desk, filters, cats, cards, gridTitle: `${T.gridAll}`, count: count(themes.length), countData: esc(JSON.stringify({ one: T.count1, many: T.countN, all: T.gridAll })) };
+  return { details, filters, cats, cards, gridTitle: `${T.gridAll}`, count: count(themes.length), countData: esc(JSON.stringify({ one: T.count1, many: T.countN, all: T.gridAll })) };
 }
 
 // The catalog's wallpaper id → a picture file: a built-in one (assets/wallpapers/index.json) or a catalog still,

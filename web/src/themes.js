@@ -58,36 +58,61 @@
     setPaused(paused);
   }
 
-  // /themes/: the selected style's details and simulated desktop, search, filters and categories over the grid.
-  var desk = $('#desk');
-  if (!desk) return;
-  var dets = $$('.tdet'), cards = $$('.tcard'), items = $$('.tcard-li'), apps = $$('.dk-app', desk), wins = $$('.dk-win', desk);
-  var open = function (id) {
-    wins.forEach(function (w) { w.hidden = w.getAttribute('data-win') !== id; });
-    apps.forEach(function (a) { a.setAttribute('aria-pressed', String(a.getAttribute('data-app') === id)); });
-  };
+  // /themes/: each style's gallery of real screenshots, the selected style's details, search, filters and categories.
+  var tdets = $('#tdets');
+  if (!tdets) return;
+  var dets = $$('.tdet'), cards = $$('.tcard'), items = $$('.tcard-li');
+
+  // A gallery: the Dark/Light switch shows that mode's thumbnails; a thumbnail (or ←/→, Home/End, the arrow buttons)
+  // puts its picture in the big frame; the big picture opens the site's lightbox on that mode's pictures (site.js
+  // lordLightbox). In right-to-left text, ← is "next", as the thumbnails run that way.
+  $$('.tgal').forEach(function (g) {
+    var big = $('.tg-big', g), img = $('img', big), cap = $('.tg-cap', g), lists = $$('.tg-thumbs', g), mode = g.getAttribute('data-mode'), idx = 0;
+    var thumbs = function () { var l = lists.filter(function (x) { return x.getAttribute('data-mode') === mode; })[0]; return l ? $$('.tg-th', l) : []; };
+    var show = function (i, focus) {
+      var th = thumbs(), n = th.length;
+      if (!n) return;
+      idx = (i + n) % n;
+      var a = th[idx];
+      big.href = a.href;
+      img.srcset = a.getAttribute('data-s') + ' ' + a.getAttribute('data-sw') + 'w, ' + a.href + ' ' + a.getAttribute('data-w') + 'w';
+      img.src = a.href;
+      img.alt = cap.textContent = $('img', a).alt;
+      th.forEach(function (x, k) { if (k === idx) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+      if (focus) a.focus();
+    };
+    var setMode = function (m) {
+      mode = m;
+      g.setAttribute('data-mode', m);
+      lists.forEach(function (l) { l.hidden = l.getAttribute('data-mode') !== m; });
+      $$('.tg-mode button', g).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mode') === m)); });
+      show(0);
+    };
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('button, a');
+      if (!b || !g.contains(b) || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      if (b.classList.contains('tg-th')) { e.preventDefault(); show(thumbs().indexOf(b)); }
+      else if (b === big) { if (window.lordLightbox) { e.preventDefault(); window.lordLightbox(thumbs(), idx); } }
+      else if (b.hasAttribute('data-mode')) setMode(b.getAttribute('data-mode'));
+      else if (b.classList.contains('tg-prev')) show(idx - 1);
+      else if (b.classList.contains('tg-next')) show(idx + 1);
+    });
+    g.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      var rtl = getComputedStyle(g).direction === 'rtl', on = e.target.classList.contains('tg-th');
+      var j = { ArrowRight: rtl ? idx - 1 : idx + 1, ArrowLeft: rtl ? idx + 1 : idx - 1, Home: on ? 0 : undefined, End: on ? thumbs().length - 1 : undefined }[e.key];
+      if (j !== undefined) { e.preventDefault(); show(j, on); }
+    });
+    setMode(mode);
+  });
+
   var select = function (id, scroll) {
     var det = null;
     dets.forEach(function (x) { var on = x.getAttribute('data-id') === id; x.hidden = !on; if (on) det = x; });
     if (!det) return;
     cards.forEach(function (c) { if (c.getAttribute('data-id') === id) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current'); });
-    desk.setAttribute('data-sk', det.getAttribute('data-sk'));
-    var w = det.getAttribute('data-wall');
-    if (w) desk.style.setProperty('--wall', 'url("' + w + '")');
     if (scroll) $('#try').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   };
-  apps.forEach(function (a) {
-    a.addEventListener('click', function () { var id = a.getAttribute('data-app'); open(a.getAttribute('aria-pressed') === 'true' ? '' : id); });
-  });
-  $$('.dk-close', desk).forEach(function (b) {
-    b.addEventListener('click', function () { var id = b.closest('.dk-win').getAttribute('data-win'); open(''); var a = $('[data-app="' + id + '"]', desk); if (a) a.focus(); });
-  });
-  $$('.dk-mode button', desk).forEach(function (b, k, all) {
-    b.addEventListener('click', function () {
-      desk.setAttribute('data-mode', b.getAttribute('data-mode'));
-      all.forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-    });
-  });
   cards.forEach(function (c) {
     c.addEventListener('click', function (e) { e.preventDefault(); select(c.getAttribute('data-id'), true); });
   });
@@ -121,5 +146,4 @@
   });
   var h = location.hash.match(/^#theme-([a-z0-9_-]+)$/);
   select(h && $('#theme-' + h[1]) ? h[1] : dets[0].getAttribute('data-id'), !!h);
-  open('files');
 })();

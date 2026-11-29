@@ -11,6 +11,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **lordos.org/themes/ shows real screenshots: a gallery per style instead of the simulated desktop** (2026-11-29;
+  the maintainer found the HTML simulation didn't look real). Each style now has four dark and four light pictures,
+  real renders of the real engine: `server/tests/theme_gallery_headless.sh <id | community folder> <out> en dark|light`
+  runs `build/lord-server-test` headless at 1920x1080 on the CPU path with the real theme bundle (a community style is
+  installed the way LordOS installs its `.zip`, with `tests/community_theme_install.mjs`, and runs in its restricted
+  realm from LordOS's theme host), in a demo home (`theme_gallery_scene/setup.sh`: demo folders, a document, LordOS's own
+  wallpapers as photos, three notes). `theme_gallery_scene/pre.js` keeps the machine out of the picture: the demo
+  account and computer (Alex Demo, demo-pc, 8 cores, 16 GB), no Linux apps or Flatpaks from the machine in the launcher,
+  no disks or partitions in Files, network interfaces renamed with a documentation address (192.0.2.20), and none of the
+  wallpaper catalog's downloads. `theme_gallery_scene/conduct.py` opens the launcher with ❖ and the quick settings
+  with a click or keys through the server's test hooks, a real pointer and keyboard as a person's (per-theme steps in
+  `plans.json`: Flow's Control Center, Classic's ❖A, Workspaces' Controls, Luna's tray, Celeste's dashboard, Meridian's
+  quick settings), and stops if a community style is taken off. The pictures: the clean desktop with the style's own
+  wallpaper, its launcher or start menu, its quick settings, and apps (Files on Pictures with the Text Editor; Photos,
+  Notes and the Calculator for Luna, whose Files skin shows the temporary home's path). Every picture was looked at.
+  They live in the theme repositories as `screenshots/<mode>-<n>.png` (256-colour PNGs, 31 MB for the 48; `dark.png`
+  and `light.png` stay the cover): LordOS-themes-official at 7744c39 (its `catalog.json` lists them; LordOS's pin moves
+  there with `tools/themes-sync.mjs`, only `themes/catalog.json` and `themes/upstream.json` change) and
+  LordOS-themes-community at 74e0eef.
+  - **The catalog gains an additive `gallery` field** (`{ dark: [..], light: [..] }`, up to 8 `{ url, size, sha256 }`
+    per mode, the URL pinned to a commit and ending `/screenshots/<mode>-<n>.png|jpg` with `n` from 1 and no gap;
+    `docs/design/themes-catalog.schema.json`, `docs/design/THEMES-CATALOG.md`). `shots` is unchanged. lord-server's C
+    parser (`ui/themecat.c`, `TC_GALLERY_MAX`) accepts and checks it like a shot and leaves it out of the copy
+    Settings → Appearance gets (no released LordOS reads the catalog yet: the parser is new in 0.8.9.6.3).
+    `tools/themes-catalog.mjs` writes it from the clones and `--site-shots` copies the pictures too. Tests:
+    `themecat-test` 2,952 checks, 2,955 with the signed catalog (13 gallery cases: accepted, out of order, the other mode, the cover, another
+    repository, unpinned, over 4 MB, nine pictures…), `themes_catalog_test.mjs` 51 (7 new). The catalog is rebuilt
+    (sequence 2, 114,504 bytes) and waits for the release key's signature, so the site builds it unsigned until then.
+  - **The page**: each style's details sit beside its gallery: a big picture (WebP at 800 and 1600 px, lazy but for the
+    first style's), a Dark/Light switch, arrow buttons, the caption ("Flow · Dark · 2 of 4") and the thumbnails (320 px);
+    a thumbnail, ←/→ (reversed right to left), Home and End pick the picture and the big one opens the site's lightbox
+    on that mode's pictures (`site.js` gained `lordLightbox` for it). Without JavaScript every link opens the full
+    picture. One column under 900 px, no horizontal scroll at phone width. The home's carousel and the grid keep the
+    covers; its "Try it live" is "See screenshots" now. The simulated desktop's code (`.desk`, `.dk-*`) and its texts
+    (`simNote`, `closeWin`, the four mock apps) are gone in en, es and pt; eight new texts in each.
 - **Flatpak apps can save a document opened with "Open with" from any folder: the lent folder** (approved by the
   maintainer on 2026-11-28 for 0.8.9.6.3, recorded in AGENTS.md under the Flatpak exceptions; docs/FLATPAK.md "The lent
   folder for Open with"). Found by the ws174 QA on the maintainer's PC: a document outside the person's folders opened
@@ -232,8 +267,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     carousel (option A): one style at a time in a monitor with its dark and light halves, the neighbours smaller at the
     sides, previous/next, dots as tabs (arrows, Home, End), autoplay every 5 s that pauses on hover and focus, a pause
     button, nothing moving with reduced motion, and "See all styles" / "Try it live". A new page **`/themes/`**
-    ("Styles" in the menu): a simulated desktop of the selected style (its wallpaper and bars, a Dock of four apps that
-    open and close a window, dark and light), each style's details (badge, author, categories, points, wallpaper,
+    ("Styles" in the menu): each style's gallery of real screenshots (below; it replaced the first draft's simulated
+    desktop), each style's details (badge, author, categories, points, wallpaper,
     "Comes with LordOS" for official ones; for community ones how to install the .zip from Settings → Appearance →
     Install from a File…, the download and its size), search, Official/Community filters, category cards whose
     pictures fan out, the grid with dark|light previews, and a call to publish your own style in

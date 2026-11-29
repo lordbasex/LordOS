@@ -331,6 +331,14 @@
     pos.textContent = (idx + 1) + ' / ' + n;
     lb.setAttribute('aria-label', cap.textContent);
   };
+  // another script's set of links (the /themes/ gallery, web/src/themes.js): each with href, data-w, data-h, data-cap
+  window.lordLightbox = function (links, i) {
+    if (!links || !links.length) return;
+    list = links;
+    opener = links[i] || links[0];
+    show(i || 0);
+    lb.showModal();
+  };
   d.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a.g-card');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;

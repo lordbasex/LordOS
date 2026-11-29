@@ -465,86 +465,26 @@
     "community": "Comunidade",
     "by": "por {a}",
     "seeAll": "Ver todos os estilos",
-    "tryLive": "Experimente ao vivo"
+    "tryLive": "Ver capturas"
   },
   "themes": {
     "metaTitle": "Estilos de desktop — LordOS",
-    "metaDescription": "Todos os estilos de desktop do LordOS, oficiais e da comunidade: experimente cada um no navegador, no escuro e no claro, e veja como instalar.",
+    "metaDescription": "Todos os estilos de desktop do LordOS, oficiais e da comunidade: capturas reais de cada um no escuro e no claro, e como instalar.",
     "kicker": "Estilos de desktop",
     "title": "Escolha a cara do seu LordOS",
-    "lead": "Os oficiais vêm com o LordOS. Os da comunidade se instalam em Configurações → Aparência. Experimente aqui antes, no modo escuro e no claro.",
+    "lead": "Os oficiais vêm com o LordOS. Os da comunidade se instalam em Configurações → Aparência. Veja cada um aqui antes, em capturas reais, no modo escuro e no claro.",
     "tryLabel": "O estilo escolhido",
-    "simNote": "Simulação · abra os apps",
     "mode": "Modo",
     "dark": "Escuro",
     "light": "Claro",
-    "closeWin": "Fechar a janela",
-    "apps": {
-      "files": {
-        "name": "Arquivos",
-        "side": [
-          "Início",
-          "Documentos",
-          "Imagens",
-          "Downloads"
-        ],
-        "items": [
-          "Projeto",
-          "Fotos",
-          "Música",
-          "Notas.md",
-          "Vídeo",
-          "Backup",
-          "Designs",
-          "Faturas"
-        ]
-      },
-      "notes": {
-        "name": "Notas",
-        "side": [
-          "Todas",
-          "Trabalho",
-          "Ideias",
-          "Listas"
-        ],
-        "items": [
-          "Compras",
-          "Ideias",
-          "Viagem",
-          "Reunião"
-        ]
-      },
-      "music": {
-        "name": "Música",
-        "side": [
-          "Ouvir",
-          "Álbuns",
-          "Artistas",
-          "Playlists"
-        ],
-        "items": [
-          "Lo-fi",
-          "Rock",
-          "Jazz",
-          "Clássica"
-        ]
-      },
-      "settings": {
-        "name": "Configurações",
-        "side": [
-          "Geral",
-          "Aparência",
-          "Telas",
-          "Rede"
-        ],
-        "items": [
-          "Fundo",
-          "Som",
-          "Rede",
-          "Energia"
-        ]
-      }
-    },
+    "gallery": "galeria",
+    "galleryOf": "{name}: capturas",
+    "shotsOf": "Capturas · {mode}",
+    "shotN": "{name} · {mode} · {i} de {n}",
+    "shotMode": "{name} · {mode}",
+    "openFull": "Abrir em tamanho real",
+    "prevShot": "Captura anterior",
+    "nextShot": "Próxima captura",
     "search": "Buscar estilos",
     "searchPh": "Buscar: retrô, minimalista, barra lateral…",
     "filters": "Filtro",
@@ -569,7 +509,7 @@
     "categories": "Categorias",
     "communityNote": "Um estilo da comunidade: não foi feito pelo LordOS. O LordOS verifica o código e o monta quando você instala, e ele roda isolado, sem acesso aos seus arquivos, às suas senhas ou às ações de administrador.",
     "officialNote": "Um estilo oficial, feito e assinado pelo LordOS.",
-    "peek": "Experimente",
+    "peek": "Ver",
     "makeTitle": "Você faz seu próprio estilo?",
     "makeText": "Use o kit de temas, teste no seu LordOS e envie com um pull request para LordOS-themes-community. Quando for aprovado, ele aparece aqui e em Configurações → Aparência de todo mundo.",
     "makeCta": "Como publicar um estilo",
