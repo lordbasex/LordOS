@@ -328,6 +328,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Flatpak apps: a notification button can carry its target, so GNOME Clocks' alarm "Stop" stops the alarm**
+  (approved by the maintainer on 2026-11-28, recorded in AGENTS.md next to the Notification portal's limits; found in
+  QA on a real PC). The Notification portal (`server/src/ui/portal.c`) read past every button's `target`, so
+  `ActionInvoked` reached the app with an empty parameter and an action that needs one (Clocks' `app.stop-alarm` takes
+  the alarm's id) did nothing. Now each button may carry **one** string target of at most 256 bytes, well-formed
+  UTF-8 with no control character (C0, DEL or C1), checked in C (`portal_note_target_ok`); a button whose target is
+  longer, malformed, not a string or given twice is dropped, and the others keep their places. The target stays in
+  lord-server: it is never shown, never put in the shell's `notify` event, and goes back only as `ActionInvoked`'s one
+  parameter to the same connection that added the notification, for the button the person pressed. The default
+  action still takes no target.
 - **Text Editor: every long line scrolls sideways** (#296). With the horizontal bar of #264, lines longer than the
   window stayed where they were while shorter ones moved, and caught up only once their end came into view; the last
   line, the longest, never moved. The editor moves each line with its `left` style, which lord-server treats as a move
@@ -499,6 +509,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `build/portal-cast-test` (in `make test`, under `dbus-run-session`): 62 → 86 checks. `test_notification_target`
+  checks the target validator (256 bytes yes, 257 no; C0, DEL and C1 controls, a stray byte, overlong forms, a
+  surrogate and past U+10FFFF refused), the limits over a private bus (too long, a control character, a uint32 target
+  and two targets each drop only their button), the round trip of a GNOME Clocks–style alarm (Stop's and Snooze's
+  targets come back in `ActionInvoked`, a button without one sends an empty parameter, a replacement never keeps the
+  old target), that the shell's event never carries it, and that a second connection listening for every
+  Notification signal never hears one.
+
 - `tests/celeste_model_test.mjs` is gone (Celeste's model went with the theme); the theme switch and idle re-render
   scenes (`tests/theme_switch_scene.mjs`, `tests/idle_rerender_scene.mjs`) use Luna in Celeste's place, and the
   per-theme scenes (`always_on_top`, `spotlight_keys`, `theme_cost`, `window_requests`, `workspaces_test.mjs`) and
