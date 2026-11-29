@@ -48,7 +48,7 @@ int tf_split(const char *url, char *host, size_t hn, char *path, size_t pn);
 #include "../mail/http.h"
 /* (themesxchg.c, lord-fetch only) One GET on c (TLS already up): what, host and path checked again here. 0 with *r (status 200, body ≤ max), 1 with
  * location set (a 3xx from github.com: the caller sends FR_REDIRECT), or -1 with err one of "bad-request", "big",
- * "http", "status", "redirect". */
+ * "http", "status" (r->status still set), "redirect". */
 int tf_exchange(Conn *c, int what, const char *host, const char *path, size_t max, HttpResp *r, char *err, size_t errlen);
 
 #endif

@@ -18,7 +18,7 @@ int tf_exchange(Conn *c, int what, const char *host, const char *path, size_t ma
         if (!ok) { snprintf(err, errlen, "redirect"); http_resp_free(r); return -1; }
         return 1;
     }
-    if (r->status != 200) { snprintf(err, errlen, "status"); http_resp_free(r); return -1; }
+    if (r->status != 200) { int st = r->status; snprintf(err, errlen, "status"); http_resp_free(r); r->status = st; return -1; }   /* kept for the log */
     if (r->blen > max) { snprintf(err, errlen, "big"); http_resp_free(r); return -1; }
     return 0;
 }

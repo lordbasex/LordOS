@@ -189,13 +189,30 @@ void tcs_reset(void) {
 
 /* ---- fetching: lord-fetch over the Store's connector (or the tests' stand-in) ---- */
 
-/* One FQ_THEMES request: 1 with *fd (a sealed memfd), 2 with location (a redirect), -1 failed. */
-static int fetch_once(FetchHelper *h, int what, const char *host, const char *path, size_t max, int *fd, char *loc, size_t ln) {
+/* why: "<step or lord-fetch's code>[ <detail>] (<host>)" for the log; never a path or a query string (a release asset's
+ * redirect is a signed address) */
+static void set_why(char *why, size_t wn, const char *step, const char *detail, const char *host) {
+    char d[48];
+    size_t k = 0;
+    for (const char *p = detail ? detail : ""; *p && k < sizeof d - 1; p++) d[k++] = (unsigned char)*p >= 0x20 && (unsigned char)*p < 0x7f ? *p : '?';
+    d[k] = 0;
+    snprintf(why, wn, "%s%s%s (%s)", step, d[0] ? " " : "", d, host && host[0] ? host : TF_HOST);
+}
+
+/* One FQ_THEMES request: 1 with *fd (a sealed memfd), 2 with location (a redirect), -1 failed with why (set_why). */
+static int fetch_once(FetchHelper *h, int what, const char *host, const char *path, size_t max, int *fd, char *loc, size_t ln, char *why, size_t wn) {
     *fd = -1;
-    if (test_fetch) return test_fetch(what, host, path, max, fd, loc, ln);
-    if (h->fd < 0 && fetch_helper_start(fetch_bin, h)) return -1;
-    int s = fetch_connect(NC_STORE, what == TF_ASSET ? host : TF_HOST);
-    if (s < 0) return -1;
+    why[0] = 0;
+    const char *at = what == TF_ASSET ? host : TF_HOST;
+    if (test_fetch) {
+        char step[48] = "";
+        int rc = test_fetch(what, host, path, max, fd, loc, ln, step, sizeof step);
+        if (rc != 1 && rc != 2) set_why(why, wn, step[0] ? step : "failed", NULL, at);
+        return rc;
+    }
+    if (h->fd < 0 && fetch_helper_start(fetch_bin, h)) { set_why(why, wn, "helper", "didn't start", at); return -1; }
+    int s = fetch_connect(NC_STORE, at);
+    if (s < 0) { set_why(why, wn, s == -2 ? "dns" : "connect", NULL, at); return -1; }
     JBuf b;
     jb_init(&b);
     if (what == TF_ASSET) {
@@ -212,7 +229,9 @@ static int fetch_once(FetchHelper *h, int what, const char *host, const char *pa
     close(s);
     struct pollfd p = { h->fd, POLLIN, 0 };
     DocMsg m;
-    if (!sent || poll(&p, 1, TF_TIMEOUT_MS + 30000) != 1 || doc_recv(h->fd, &m)) { fetch_helper_stop(h); return -1; }
+    if (!sent) { set_why(why, wn, "helper", "send", at); fetch_helper_stop(h); return -1; }
+    if (poll(&p, 1, TF_TIMEOUT_MS + 30000) != 1) { set_why(why, wn, "timeout", NULL, at); fetch_helper_stop(h); return -1; }
+    if (doc_recv(h->fd, &m)) { set_why(why, wn, "helper", "no answer", at); fetch_helper_stop(h); return -1; }
     int rc = -1;
     if (m.h.id == id && m.h.op == FR_THEMES && m.nfds == 1 && m.json) {
         JDoc d;
@@ -220,6 +239,7 @@ static int fetch_once(FetchHelper *h, int what, const char *host, const char *pa
         if (!json_parse(m.json, m.len, &d, NULL, 0)) {
             double bytes = json_num(d.root, "bytes", -1);
             if (sz >= 0 && bytes == (double)sz && (size_t)sz <= max) { *fd = m.fds[0]; m.fds[0] = -1; m.nfds = 0; rc = 1; }
+            else set_why(why, wn, "answer", sz < 0 ? "not sealed" : (size_t)sz > max ? "over the size" : "bytes", at);
             json_free(&d);
         }
     } else if (m.h.id == id && m.h.op == FR_REDIRECT && !m.nfds && m.json) {
@@ -227,23 +247,40 @@ static int fetch_once(FetchHelper *h, int what, const char *host, const char *pa
         if (!json_parse(m.json, m.len, &d, NULL, 0)) {
             const char *l = json_str(d.root, "location");
             if (l && strlen(l) < ln) { snprintf(loc, ln, "%s", l); rc = 2; }
+            else set_why(why, wn, "redirect", l ? "too long" : "no location", at);
+            json_free(&d);
+        }
+    } else if (m.h.id == id && m.h.op == FR_ERR && m.json) {
+        JDoc d;
+        if (!json_parse(m.json, m.len, &d, NULL, 0)) {          /* lord-fetch's code: tls, cert, http, status NNN, big, redirect, … */
+            const char *e = json_str(d.root, "error");
+            set_why(why, wn, e && e[0] ? e : "error", json_str(d.root, "detail"), at);
             json_free(&d);
         }
     }
+    if (rc < 0 && !why[0]) set_why(why, wn, "answer", "unexpected", at);
     doc_msg_free(&m);
     return rc;
 }
 
-/* an asset of the catalog by its URL (one redirect from github.com to GitHub's file host allowed): 0 with *fd */
-static int fetch_asset(FetchHelper *h, const char *url, size_t max, int *fd) {
+/* an asset of the catalog by its URL (one redirect from github.com to GitHub's file host allowed): 0 with *fd, -1 with
+ * why (the step that failed and its host, never the signed address) */
+static int fetch_asset(FetchHelper *h, const char *url, size_t max, int *fd, char *why, size_t wn) {
     char host[256], path[TF_PATH_MAX + 1], loc[4096];
-    if (!tf_split(url, host, sizeof host, path, sizeof path)) return -1;
-    int rc = fetch_once(h, TF_ASSET, host, path, max, fd, loc, sizeof loc);
+    *fd = -1;
+    if (!tf_split(url, host, sizeof host, path, sizeof path)) { set_why(why, wn, "address", NULL, "catalog"); return -1; }
+    int rc = fetch_once(h, TF_ASSET, host, path, max, fd, loc, sizeof loc, why, wn);
     if (rc == 2) {
-        if (strcmp(host, "github.com") || !tf_redirect_ok(loc, host, sizeof host, path, sizeof path)) return -1;
-        rc = fetch_once(h, TF_ASSET, host, path, max, fd, loc, sizeof loc);
+        char from[256];
+        snprintf(from, sizeof from, "%s", host);
+        if (strcmp(host, "github.com") || !tf_redirect_ok(loc, host, sizeof host, path, sizeof path)) {
+            set_why(why, wn, "redirect", "refused", from);
+            return -1;
+        }
+        rc = fetch_once(h, TF_ASSET, host, path, max, fd, loc, sizeof loc, why, wn);
+        if (rc == 2) set_why(why, wn, "redirect", "a second one", host);
     }
-    if (rc != 1) { if (*fd >= 0) close(*fd); *fd = -1; return -1; }
+    if (rc != 1) { if (*fd >= 0) close(*fd); *fd = -1; if (!why[0]) set_why(why, wn, "failed", NULL, host); return -1; }
     return 0;
 }
 
@@ -285,25 +322,28 @@ static int memfd_sha(int fd, size_t *size, char out[65]) {
     return 0;
 }
 
-static void set_error(const char *e) {
+/* detail: why a fetch failed (set_why), for "network" */
+static void set_error(const char *e, const char *detail) {
     pthread_mutex_lock(&mu);
     snprintf(last_error, sizeof last_error, "%s", e);
     pthread_mutex_unlock(&mu);
-    if (e[0]) fprintf(stderr, "themes-catalog: %s\n", !strcmp(e, "signature") ? "signature doesn't verify" : !strcmp(e, "older") ? "an older catalog was refused"
+    if (e[0]) fprintf(stderr, "themes-catalog: %s%s%s\n", !strcmp(e, "signature") ? "signature doesn't verify" : !strcmp(e, "older") ? "an older catalog was refused"
             : !strcmp(e, "replay") ? "a catalog with the same sequence and other bytes was refused" : !strcmp(e, "format") ? "the catalog doesn't pass the format check"
-            : "couldn't fetch the catalog");
+            : "couldn't fetch the catalog", detail && detail[0] ? ": " : "", detail ? detail : "");
 }
 
 static void check_catalog(FetchHelper *h) {
     int fd = -1, sfd = -1;
-    char loc[16];
+    char loc[16], fwhy[128] = "";
     size_t n = 0, sn = 0;
     char *text = NULL, *sig = NULL;
-    if (fetch_once(h, TF_CATALOG, NULL, NULL, TC_CATALOG_MAX, &fd, loc, sizeof loc) == 1) text = memfd_bytes(fd, TC_CATALOG_MAX, &n);
-    if (text && fetch_once(h, TF_SIG, NULL, NULL, TC_SIG_MAX, &sfd, loc, sizeof loc) == 1) sig = memfd_bytes(sfd, TC_SIG_MAX, &sn);
+    if (fetch_once(h, TF_CATALOG, NULL, NULL, TC_CATALOG_MAX, &fd, loc, sizeof loc, fwhy, sizeof fwhy) == 1) {
+        text = memfd_bytes(fd, TC_CATALOG_MAX, &n);
+        if (text && fetch_once(h, TF_SIG, NULL, NULL, TC_SIG_MAX, &sfd, loc, sizeof loc, fwhy, sizeof fwhy) == 1) sig = memfd_bytes(sfd, TC_SIG_MAX, &sn);
+    }
     if (fd >= 0) close(fd);
     if (sfd >= 0) close(sfd);
-    if (!text || !sig) { set_error("network"); free(text); free(sig); return; }
+    if (!text || !sig) { set_error("network", fwhy); free(text); free(sig); return; }
     TcCatalog *c = malloc(sizeof *c);
     char why[160] = "", sha[65];
     pthread_mutex_lock(&mu);
@@ -311,16 +351,16 @@ static void check_catalog(FetchHelper *h) {
     memcpy(k, key, 32);
     TcState prev = st;
     pthread_mutex_unlock(&mu);
-    if (!c || tc_sig_verify((const uint8_t *)text, n, sig, sn, k)) { set_error("signature"); free(c); free(text); free(sig); return; }
+    if (!c || tc_sig_verify((const uint8_t *)text, n, sig, sn, k)) { set_error("signature", NULL); free(c); free(text); free(sig); return; }
     if (tc_parse(text, n, c, why, sizeof why)) {
         fprintf(stderr, "themes-catalog: %s\n", why);
-        set_error("format");
+        set_error("format", NULL);
         free(c); free(text); free(sig);
         return;
     }
     hexsha((const uint8_t *)text, n, sha);
     int acc = tc_accept(c, sha, &prev);
-    if (acc) { set_error(acc == -1 ? "older" : "replay"); free(c); free(text); free(sig); return; }
+    if (acc) { set_error(acc == -1 ? "older" : "replay", NULL); free(c); free(text); free(sig); return; }
     long long now = clock_fn();
     if (c->updated > now + 86400) fprintf(stderr, "themes-catalog: the catalog says it was made in the future (the clock?)\n");
     char dir[PATH_MAX];
@@ -390,7 +430,8 @@ static void get_shot(FetchHelper *h, const ShotReq *q) {
     pthread_mutex_unlock(&mu);
     if (!have) return;
     int fd = -1;
-    if (fetch_asset(h, f.url, f.size, &fd)) { fprintf(stderr, "themes-catalog: a screenshot of %s couldn't be fetched\n", q->id); return; }
+    char why[128] = "";
+    if (fetch_asset(h, f.url, f.size, &fd, why, sizeof why)) { fprintf(stderr, "themes-catalog: a screenshot of %s couldn't be fetched: %s\n", q->id, why); return; }
     size_t size = 0;
     char sha[65];
     char *b = !memfd_sha(fd, &size, sha) && size == f.size && !strcmp(sha, f.sha256) ? memfd_bytes(fd, f.size, &size) : NULL;
@@ -412,14 +453,16 @@ static void get_shot(FetchHelper *h, const ShotReq *q) {
 
 static void get_zip(FetchHelper *h, ZipJob *j) {
     int fd = -1;
-    char err[16] = "", sha[65] = "";
+    char err[16] = "", sha[65] = "", why[128] = "";
     size_t size = 0;
-    if (fetch_asset(h, j->zip.url, j->zip.size, &fd)) snprintf(err, sizeof err, "network");
+    if (fetch_asset(h, j->zip.url, j->zip.size, &fd, why, sizeof why)) snprintf(err, sizeof err, "network");
     else if (memfd_sha(fd, &size, sha) || size != j->zip.size) snprintf(err, sizeof err, "size");
     else if (strcmp(sha, j->zip.sha256)) snprintf(err, sizeof err, "hash");
     if (err[0] && fd >= 0) { close(fd); fd = -1; }
-    if (err[0]) fprintf(stderr, "themes-catalog: %s's archive was not used: %s\n", j->id, !strcmp(err, "hash") ? "its SHA-256 isn't the catalog's"
-                        : !strcmp(err, "size") ? "its size isn't the catalog's" : "it couldn't be downloaded");
+    if (!strcmp(err, "size")) snprintf(why, sizeof why, "%zu bytes, the catalog says %zu", size, (size_t)j->zip.size);
+    if (!strcmp(err, "hash")) why[0] = 0;
+    if (err[0]) fprintf(stderr, "themes-catalog: %s's archive was not used: %s%s%s\n", j->id, !strcmp(err, "hash") ? "its SHA-256 isn't the catalog's"
+                        : !strcmp(err, "size") ? "its size isn't the catalog's" : "it couldn't be downloaded", why[0] ? ": " : "", why);
     pthread_mutex_lock(&mu);
     j->fd = fd;
     j->state = err[0] ? -1 : 1;

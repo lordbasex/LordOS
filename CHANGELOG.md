@@ -562,6 +562,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Installing a community style from the catalog downloads it: Celeste and Meridian no longer fail with "couldn't
+  download the style"** (2026-11-29). Settings → Appearance → Celeste (or Meridian) → Install failed about 0.4 s
+  after lord-fetch started, and the log only said `it couldn't be downloaded`. Reproduced against the network with
+  lord-server's exact sequence (FQ_THEMES to build/lord-fetch over plain sockets): github.com answered 302 to the
+  signed `release-assets.githubusercontent.com` address, and that host answered **400 "Bad Request - Invalid Header"**.
+  The request carried `User-Agent` twice: the HTTP client shared with lord-maild (`src/mail/http.c` `http_request`)
+  always sent its own `User-Agent: LordOS-Mail/1.0` and `Accept-Encoding: identity`, and lord-fetch's FQ_THEMES job
+  added `User-Agent: LordOS`. GitHub's CDN serves an asset it has cached whatever the headers, but on a miss it hands
+  the request to the storage origin, which refuses a repeated header; a newly published release (Meridian 1.1.1) failed
+  every time until someone else's download filled the cache, so it looked random. `http_request` now sends its default
+  `User-Agent` and `Accept-Encoding` only when the caller doesn't give its own (`http_has_header`), so every header
+  goes out once. The blocklists and the weather forecast, which also set their own `User-Agent`, stop sending two as
+  well. No new host, syscall or permission: the same two addresses through the same Store connector.
+  The log now says why: `themes-catalog: celeste's archive was not used: it couldn't be downloaded: status 400
+  (release-assets.githubusercontent.com)`. The step and code come from lord-fetch's answer (`dns`, `connect`, `tls`
+  or `cert` with OpenSSL's reason, `http`, `status NNN`, `big`, `redirect`, `bad-request`) or lord-server's checks
+  (`helper`, `timeout`, `answer`, `redirect refused`). Only the host is named, never a path or the signed query string.
+  A size mismatch names both sizes, and a screenshot or catalog fetch that fails says why in the same way
+  (`src/fetch/tcsvc.c`, `src/fetch/fetch.c`, `src/fetch/themesxchg.c`).
 - **A community theme's render props work: Celeste no longer goes off at a click on its quick block** (2026-11-29).
   Clicking the Bluetooth/volume block of Celeste's rail took the theme off with "not a function" in its `Tile`
   (`components/Panels.jsx`, `children(color)`: a function as children, the render-prop pattern). The cause was in
@@ -823,6 +842,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `build/themes-fetch-test` checks that an FQ_THEMES request to the release-asset host sends each header once (one
+  `User-Agent`, one `Accept-Encoding`; fails with the old client), `http_has_header`, and that a bad status keeps its
+  code. `build/themecat-test` reads lord-server's log for a zip download: a 400 from the file host says
+  `status 400 (release-assets.githubusercontent.com)` and has no signed address in it, a refused redirect says so, and a size
+  mismatch names both sizes.
 - `build/pkfield-test` grows to 61 checks: pkexec's options as pkexec reads them (`--disable-internal-agent` before
   and after the program, after `--user`, `--`, `argc` 0), what the agent's socket accepts (`pk_parse_ask`: digits only,
   `keep`, the pid range), who may register what (`pk_ask_ok`: another user, another user's or root's process, an
