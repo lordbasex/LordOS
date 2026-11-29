@@ -574,11 +574,9 @@
   "dock.cc.footer": "ڈارک موڈ، شفافیت، آواز، نمایاں رنگ اور وال پیپر ہمیشہ رہتے ہیں۔",
   "dock.windows.title": "ٹائٹل بارز",
   "dock.windows.buttons": "ونڈو بٹن",
-  "dock.windows.auto": "خودکار",
   "dock.windows.left": "بائیں",
   "dock.windows.right": "دائیں",
-  "dock.windows.footer": "ٹائٹل بارز میں بند کرنے، چھوٹا کرنے اور بڑا کرنے کے بٹن کہاں ہوں۔ خودکار Flow کے بٹن بائیں رکھتا ہے؛ دائیں طرف ان کی ترتیب چھوٹا کریں، بڑا کریں، بند کریں ہے۔ اپنی ٹائٹل بار خود بنانے والی ایپس بھی اس کی پیروی کرتی ہیں۔",
-  "dock.windows.footerClassic": "ٹائٹل بارز میں بند کرنے، چھوٹا کرنے اور بڑا کرنے کے بٹن کہاں ہوں۔ خودکار Classic کے بٹن دائیں رکھتا ہے؛ بائیں طرف ان کی ترتیب بند کریں، چھوٹا کریں، بڑا کریں ہے۔ اپنی ٹائٹل بار خود بنانے والی ایپس بھی اس کی پیروی کرتی ہیں۔",
+  "dock.windows.sideHint": "ہر انداز کے لیے یاد رکھا جاتا ہے۔ جو ایپس اپنا ٹائٹل بار خود بناتی ہیں، اور جن براؤزرز کے ٹیب اسی بار میں ہوتے ہیں، وہ بھی اسی پر چلتی ہیں۔",
   "dock.windows.size": "ونڈو بٹن",
   "dock.windows.sizes.normal": "عام",
   "dock.windows.sizes.large": "بڑا",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "کمیونٹی",
   "appearance.byline": "{author} · {categories} · ورژن {version}",
   "appearance.bylineShort": "{author} · ورژن {version}",
-  "appearance.mode.split": "ڈارک | لائٹ",
   "appearance.mode.auto": "خودکار",
   "appearance.mode.autoHint": "آپ کے ٹائم زون میں غروبِ آفتاب سے طلوعِ آفتاب تک ڈارک۔",
   "appearance.previewMode": "پیش نظارہ",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "ایک فائل",
   "appearance.preview": "{name} کا پیش نظارہ",
   "appearance.previewDark": "ڈارک",
-  "appearance.previewLight": "لائٹ"
+  "appearance.previewLight": "لائٹ",
+  "appearance.viewLabel": "پیش منظر",
+  "appearance.viewDark": "گہرا",
+  "appearance.viewLight": "ہلکا",
+  "appearance.hiddenSome": "{name} LordOS کی کچھ ترتیبات استعمال نہیں کرتا، اس لیے وہ یہاں نہیں دکھائی جاتیں۔",
+  "appearance.hiddenUndeclared": "{name} یہ نہیں بتاتا کہ وہ LordOS کی کون سی ترتیبات مانتا ہے، اس لیے یہاں صرف وہی دکھائی جاتی ہیں جنہیں ہر انداز مانتا ہے۔"
 }

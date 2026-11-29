@@ -574,11 +574,9 @@
   "dock.cc.footer": "La modalità scura, la trasparenza, l’audio, il colore principale e lo sfondo restano sempre.",
   "dock.windows.title": "Barre del titolo",
   "dock.windows.buttons": "Pulsanti delle finestre",
-  "dock.windows.auto": "Automatico",
   "dock.windows.left": "Sinistra",
   "dock.windows.right": "Destra",
-  "dock.windows.footer": "Dove vanno i pulsanti chiudi, riduci e ingrandisci nelle barre del titolo. Automatico li lascia a sinistra, come in Flow; a destra sono nell’ordine riduci, ingrandisci, chiudi. Anche le app che disegnano la propria barra del titolo lo seguono.",
-  "dock.windows.footerClassic": "Dove vanno i pulsanti chiudi, riduci e ingrandisci nelle barre del titolo. Automatico li lascia a destra, come in Classic; a sinistra sono nell’ordine chiudi, riduci, ingrandisci. Anche le app che disegnano la propria barra del titolo lo seguono.",
+  "dock.windows.sideHint": "Viene ricordato per ogni stile. Lo seguono anche le app che disegnano la propria barra del titolo e i browser con le schede al suo interno.",
   "dock.windows.size": "Pulsanti delle finestre",
   "dock.windows.sizes.normal": "Normale",
   "dock.windows.sizes.large": "Grande",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Comunità",
   "appearance.byline": "{author} · {categories} · Versione {version}",
   "appearance.bylineShort": "{author} · Versione {version}",
-  "appearance.mode.split": "Scuro | Chiaro",
   "appearance.mode.auto": "Automatico",
   "appearance.mode.autoHint": "Scuro dal tramonto all’alba nel tuo fuso orario.",
   "appearance.previewMode": "Anteprima",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Un file",
   "appearance.preview": "Anteprima di {name}",
   "appearance.previewDark": "scuro",
-  "appearance.previewLight": "chiaro"
+  "appearance.previewLight": "chiaro",
+  "appearance.viewLabel": "Anteprima",
+  "appearance.viewDark": "Scura",
+  "appearance.viewLight": "Chiara",
+  "appearance.hiddenSome": "{name} non usa alcune impostazioni di LordOS, quindi qui non vengono mostrate.",
+  "appearance.hiddenUndeclared": "{name} non dice quali impostazioni di LordOS segue, quindi qui vengono mostrate solo quelle che seguono tutti gli stili."
 }

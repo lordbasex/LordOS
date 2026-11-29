@@ -567,11 +567,9 @@
   "dock.cc.footer": "โหมดมืด ความโปร่งใส เสียง สีเน้น และภาพพื้นหลังจะอยู่เสมอ",
   "dock.windows.title": "แถบชื่อเรื่อง",
   "dock.windows.buttons": "ปุ่มหน้าต่าง",
-  "dock.windows.auto": "อัตโนมัติ",
   "dock.windows.left": "ซ้าย",
   "dock.windows.right": "ขวา",
-  "dock.windows.footer": "ตำแหน่งของปุ่มปิด ย่อ และขยายในแถบชื่อเรื่อง อัตโนมัติจะคงไว้ด้านซ้ายตาม Flow ด้านขวาจะเรียงเป็น ย่อ ขยาย ปิด แอปที่วาดแถบชื่อเรื่องเองก็ทำตามนี้ด้วย",
-  "dock.windows.footerClassic": "ตำแหน่งของปุ่มปิด ย่อ และขยายในแถบชื่อเรื่อง อัตโนมัติจะคงไว้ด้านขวาตาม Classic ด้านซ้ายจะเรียงเป็น ปิด ย่อ ขยาย แอปที่วาดแถบชื่อเรื่องเองก็ทำตามนี้ด้วย",
+  "dock.windows.sideHint": "จำไว้แยกตามแต่ละสไตล์ แอปที่วาดแถบชื่อเอง และเบราว์เซอร์ที่วางแท็บไว้ในแถบชื่อก็ทำตามด้วย",
   "dock.windows.size": "ปุ่มหน้าต่าง",
   "dock.windows.sizes.normal": "ปกติ",
   "dock.windows.sizes.large": "ใหญ่",
@@ -1129,7 +1127,6 @@
   "appearance.communityBadge": "ชุมชน",
   "appearance.byline": "{author} · {categories} · เวอร์ชัน {version}",
   "appearance.bylineShort": "{author} · เวอร์ชัน {version}",
-  "appearance.mode.split": "มืด | สว่าง",
   "appearance.mode.auto": "อัตโนมัติ",
   "appearance.mode.autoHint": "มืดตั้งแต่พระอาทิตย์ตกจนถึงพระอาทิตย์ขึ้นในเขตเวลาของคุณ",
   "appearance.previewMode": "ดูตัวอย่าง",
@@ -1227,5 +1224,10 @@
   "appearance.about.sourceFile": "ไฟล์",
   "appearance.preview": "ตัวอย่างของ {name}",
   "appearance.previewDark": "มืด",
-  "appearance.previewLight": "สว่าง"
+  "appearance.previewLight": "สว่าง",
+  "appearance.viewLabel": "ตัวอย่าง",
+  "appearance.viewDark": "มืด",
+  "appearance.viewLight": "สว่าง",
+  "appearance.hiddenSome": "{name} ไม่ได้ใช้การตั้งค่าบางอย่างของ LordOS จึงไม่แสดงไว้ที่นี่",
+  "appearance.hiddenUndeclared": "{name} ไม่ได้ระบุว่าทำตามการตั้งค่าใดของ LordOS จึงแสดงที่นี่เฉพาะการตั้งค่าที่ทุกสไตล์ทำตาม"
 }

@@ -574,11 +574,9 @@
   "dock.cc.footer": "O modo escuro, a transparência, o som, a cor de destaque e o papel de parede ficam sempre.",
   "dock.windows.title": "Barras de título",
   "dock.windows.buttons": "Botões da janela",
-  "dock.windows.auto": "Automático",
   "dock.windows.left": "Esquerda",
   "dock.windows.right": "Direita",
-  "dock.windows.footer": "Onde ficam os botões de fechar, minimizar e maximizar nas barras de título. Automático os mantém à esquerda, como no Flow; à direita ficam na ordem minimizar, maximizar, fechar. Os apps que desenham a própria barra de título também seguem isto.",
-  "dock.windows.footerClassic": "Onde ficam os botões de fechar, minimizar e maximizar nas barras de título. Automático os mantém à direita, como no Classic; à esquerda ficam na ordem fechar, minimizar, maximizar. Os apps que desenham a própria barra de título também seguem isto.",
+  "dock.windows.sideHint": "Fica guardado para cada estilo. Os apps que desenham a própria barra de título, e os navegadores com as abas nela, também o seguem.",
   "dock.windows.size": "Botões da janela",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Grande",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Comunidade",
   "appearance.byline": "{author} · {categories} · Versão {version}",
   "appearance.bylineShort": "{author} · Versão {version}",
-  "appearance.mode.split": "Escuro | Claro",
   "appearance.mode.auto": "Automático",
   "appearance.mode.autoHint": "Escuro do pôr do sol ao nascer do sol no seu fuso horário.",
   "appearance.previewMode": "Pré-visualização",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Um arquivo",
   "appearance.preview": "Pré-visualização de {name}",
   "appearance.previewDark": "escuro",
-  "appearance.previewLight": "claro"
+  "appearance.previewLight": "claro",
+  "appearance.viewLabel": "Visualização",
+  "appearance.viewDark": "Escura",
+  "appearance.viewLight": "Clara",
+  "appearance.hiddenSome": "{name} não usa alguns ajustes do LordOS, por isso eles não aparecem aqui.",
+  "appearance.hiddenUndeclared": "{name} não diz quais ajustes do LordOS segue, por isso aqui aparecem só os que todos os estilos seguem."
 }

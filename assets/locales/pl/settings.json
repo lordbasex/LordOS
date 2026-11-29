@@ -581,11 +581,9 @@
   "dock.cc.footer": "Tryb ciemny, przezroczystość, dźwięk, kolor akcentu i tapeta zawsze zostają.",
   "dock.windows.title": "Paski tytułu",
   "dock.windows.buttons": "Przyciski okna",
-  "dock.windows.auto": "Automatycznie",
   "dock.windows.left": "Po lewej",
   "dock.windows.right": "Po prawej",
-  "dock.windows.footer": "Gdzie na paskach tytułu są przyciski zamykania, minimalizacji i maksymalizacji. Automatycznie zostawia je po lewej, jak w Flow; po prawej są w kolejności minimalizuj, maksymalizuj, zamknij. Aplikacje rysujące własny pasek tytułu też się do tego stosują.",
-  "dock.windows.footerClassic": "Gdzie na paskach tytułu są przyciski zamykania, minimalizacji i maksymalizacji. Automatycznie zostawia je po prawej, jak w Classic; po lewej są w kolejności zamknij, minimalizuj, maksymalizuj. Aplikacje rysujące własny pasek tytułu też się do tego stosują.",
+  "dock.windows.sideHint": "Zapamiętywane dla każdego stylu. Stosują się do tego także aplikacje rysujące własny pasek tytułu oraz przeglądarki z kartami na tym pasku.",
   "dock.windows.size": "Przyciski okna",
   "dock.windows.sizes.normal": "Normalny",
   "dock.windows.sizes.large": "Duży",
@@ -1143,7 +1141,6 @@
   "appearance.communityBadge": "Społeczność",
   "appearance.byline": "{author} · {categories} · Wersja {version}",
   "appearance.bylineShort": "{author} · Wersja {version}",
-  "appearance.mode.split": "Ciemny | Jasny",
   "appearance.mode.auto": "Automatycznie",
   "appearance.mode.autoHint": "Ciemny od zachodu do wschodu słońca w twojej strefie czasowej.",
   "appearance.previewMode": "Podgląd",
@@ -1245,5 +1242,10 @@
   "appearance.about.sourceFile": "Pliku",
   "appearance.preview": "Podgląd: {name}",
   "appearance.previewDark": "ciemny",
-  "appearance.previewLight": "jasny"
+  "appearance.previewLight": "jasny",
+  "appearance.viewLabel": "Podgląd",
+  "appearance.viewDark": "Ciemny",
+  "appearance.viewLight": "Jasny",
+  "appearance.hiddenSome": "{name} nie używa niektórych ustawień LordOS, więc nie są tu pokazywane.",
+  "appearance.hiddenUndeclared": "{name} nie podaje, których ustawień LordOS przestrzega, więc pokazywane są tu tylko te, których przestrzega każdy styl."
 }

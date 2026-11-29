@@ -5,5 +5,7 @@
   "email": "fpereira@iperfex.com",
   "organization": "IPERFEX",
   "license": "MIT",
+  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "dock", "menuBar", "controlCenter"],
+  "windowButtonsDefault": "left",
   "wallpaper": { "id": "lumo-celestial" }
 }

@@ -21,6 +21,34 @@ export function buttonsAtStart(pref, themeStart, rtl = false) {
 // at the end minimize, maximize, close (the orders each side's users know).
 export const buttonOrder = (atStart) => (atStart ? ['close', 'minimize', 'maximize'] : ['minimize', 'maximize', 'close']);
 
+// ---- (0.8.9.6.3) The side per desktop style: Settings → Appearance → Style settings → Windows ----
+// "Window buttons: Left / Right", remembered for each style (settings.windowButtonsByTheme[<theme id>], a new key, no
+// migration) like the mode. A style the person never chose a side for keeps the old choice of every style
+// (settings.windowButtons, 0.8.8.7's Title bars: 'left' or 'right'), else its own place ('auto': theme.json
+// "windowButtonsDefault", else the side its code asks for). Left and right are the screen's sides in every language; a
+// style's own place follows the reading direction (Flow's circles go right in Arabic), as before. A style that doesn't
+// declare "windowButtonSide" in theme.json "supports" keeps its own place whatever was chosen (windowButtonsFor's
+// `follows`), and Settings offers it no choice.
+export const WINDOW_BUTTON_SCREEN_SIDES = ['left', 'right'];
+const screenSide = (v) => (v === 'left' || v === 'right' ? v : '');
+const byTheme = (s) => (s && s.windowButtonsByTheme && typeof s.windowButtonsByTheme === 'object' && !Array.isArray(s.windowButtonsByTheme) ? s.windowButtonsByTheme : {});
+// The pref for that style: 'left', 'right' or 'auto' (its own place).
+export function windowButtonsFor(s, themeId, follows = true) {
+  if (!follows) return 'auto';
+  const own = Object.prototype.hasOwnProperty.call(byTheme(s), themeId) ? screenSide(byTheme(s)[themeId]) : '';
+  return own || screenSide(s && s.windowButtons) || 'auto';
+}
+// The side the buttons are on now, as Settings shows it: 'left' or 'right' of the screen. themeLeft: the style's own
+// place is the start (theme.json "windowButtonsDefault": "left"; in a right-to-left language that start is the right).
+export function windowButtonsShown(pref, themeLeft, rtl = false) {
+  const atStart = buttonsAtStart(pref, themeLeft, rtl);
+  return atStart !== !!rtl ? 'left' : 'right';
+}
+// The settings patch for a choice in Settings (that style only; the others keep theirs).
+export function windowButtonsSidePatch(s, themeId, side) {
+  return { windowButtonsByTheme: { ...byTheme(s), [themeId]: screenSide(side) || 'left' } };
+}
+
 // The order Linux apps that draw their own title bar are given (org.gnome.desktop.wm.preferences button-layout,
 // served by lord-server's settings portal): the same side as the theme's frames. themeLayout: the theme's own.
 export function gtkButtonLayout(pref, themeLayout) {

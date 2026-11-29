@@ -574,11 +574,9 @@
   "dock.cc.footer": "Dark mode, transparency, sound, the accent color and the wallpaper always stay.",
   "dock.windows.title": "Title bars",
   "dock.windows.buttons": "Window buttons",
-  "dock.windows.auto": "Automatic",
   "dock.windows.left": "Left",
   "dock.windows.right": "Right",
-  "dock.windows.footer": "Where the close, minimize and maximize buttons go in title bars. Automatic keeps Flow's on the left; on the right they are in the order minimize, maximize, close. Apps that draw their own title bar follow this too.",
-  "dock.windows.footerClassic": "Where the close, minimize and maximize buttons go in title bars. Automatic keeps Classic's on the right; on the left they are in the order close, minimize, maximize. Apps that draw their own title bar follow this too.",
+  "dock.windows.sideHint": "Remembered for each style. Apps that draw their own title bar, and browsers with their tabs in it, follow it too.",
   "dock.windows.size": "Window buttons",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Large",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Community",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Dark | Light",
   "appearance.mode.auto": "Automatic",
   "appearance.mode.autoHint": "Dark from sunset to sunrise in your time zone.",
   "appearance.previewMode": "Preview",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "A file",
   "appearance.preview": "Preview of {name}",
   "appearance.previewDark": "dark",
-  "appearance.previewLight": "light"
+  "appearance.previewLight": "light",
+  "appearance.viewLabel": "Preview",
+  "appearance.viewDark": "Dark",
+  "appearance.viewLight": "Light",
+  "appearance.hiddenSome": "{name} doesn't use some of LordOS's settings, so they aren't shown here.",
+  "appearance.hiddenUndeclared": "{name} doesn't say which of LordOS's settings it follows, so only the ones every style follows are shown here."
 }

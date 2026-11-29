@@ -27,6 +27,14 @@
 //                  themes.use refuses it (lordosAtLeast, themeNeedsNewer)
 //   email          (0.8.9.6.2) the author's contact address: one address, at most 120 characters, checked by its shape
 //   organization   (0.8.9.6.2) who the author works for or publishes as: plain text, one line, at most 60 characters
+//   windowButtonsDefault  (0.8.9.6.3) "left" or "right": where the theme puts its window buttons when the person
+//                  didn't choose (left-to-right; mirrored right to left); with "windowButtonSide" in "supports",
+//                  Settings → Appearance → Windows lets the person move them, per style (sdk/windowbuttons.js)
+//   supports       (0.8.9.6.3) which of LordOS's own appearance settings the theme follows (SUPPORTS, below): Settings
+//                  shows a style's General and Windows tabs and Desktop & Dock with only those, plus the ones every theme
+//                  follows (lord-server or the SDK applies them: UNIVERSAL_SETTINGS). Read as `supports`: the list,
+//                  without unknown or repeated names, or null when theme.json has no such field (then only the
+//                  universal ones are shown: themeSupports)
 //
 // theme.json is data (at most 4 KB, read by lord-server), never code: every field is checked here, labels must be
 // locale keys of the shell catalog or (0.8.9.6.2) of the theme's own namespace "theme-<id>" (themeNamespace: a
@@ -37,6 +45,28 @@ const KEY = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const LABEL = /^shell\.[A-Za-z0-9_.-]{1,80}$/;
 const VALUE = /^[a-z][a-z0-9-]{0,23}$/;
 const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
+// (0.8.9.6.3) theme.json "supports": the LordOS settings a theme may say it follows, each one a row (or a group of rows)
+// in Settings that does nothing in a theme that ignores it. docs/THEMES-GUIDE.md "supports" says what each one asks of
+// the theme's code.
+//   accent            its colours follow Appearance → Accent color (settings.accent)
+//   transparency      its surfaces follow Appearance → Transparency (settings.effects: false is opaque)
+//   windowButtonSize  its title bar follows Window buttons Normal / Large / Extra large (useWindowButtons().px, titleBarPx)
+//   windowButtonSide  its window buttons follow Desktop & Dock → Title bars (useWindowButtons().order / atStart)
+//   windowMenuTiling  its window menu is the SDK's (windowMenuItems), with the tiling options Windows can hide
+//   snap              dragging a window to an edge snaps it (configureWindows({ snap: true })), with its switch
+//   browserTabs       it gives a window that draws its own title bar (win.args.csd) only its content, so Chromium,
+//                     Brave and Firefox can put their tabs in the title bar
+//   dock              it has Flow's Dock and follows its position, size, magnification, hiding and recent apps (dockPrefs)
+//   taskbar           it has Classic's taskbar and follows its position and alignment (taskbarPosition, taskbarAlign)
+//   menuBar           its bar follows Desktop & Dock → Menu Bar's items (menuBarPrefs)
+//   controlCenter     its Control Center follows the items chosen for it (menuBarPrefs cc*)
+export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
+  'dock', 'taskbar', 'menuBar', 'controlCenter'];
+// What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
+// cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
+// wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops
+// (sdk/desktops.js).
+export const UNIVERSAL_SETTINGS = ['mode', 'reduceMotion', 'scrollBars', 'wallpaper', 'windowDrag', 'desktops'];
 const WALLPAPER = /^[a-z][a-z0-9-]{0,47}$/;
 const LICENSE = /^[A-Za-z0-9.+-]{1,40}( (OR|AND|WITH) [A-Za-z0-9.+-]{1,40}){0,3}$/;
 const VERSION = /^[0-9]{1,5}(\.[0-9]{1,5}){0,3}([-+][0-9A-Za-z.-]{1,20})?$/;
@@ -128,8 +158,34 @@ export function cleanThemeMeta(meta, id = '') {
     community: m.community === true, author: themeAuthor(m.author), email: themeEmail(m.email), organization: themeOrganization(m.organization),
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
-    minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '' };
+    minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
+    supports: cleanSupports(m.supports),
+    windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '' };
 }
+
+// (0.8.9.6.3) theme.json "supports": the names of SUPPORTS it lists (in SUPPORTS' order, each once; anything else
+// dropped), or null when it isn't a list (a theme made before 0.8.9.6.3 says nothing).
+export function cleanSupports(v) {
+  if (!Array.isArray(v)) return null;
+  const seen = new Set(v.slice(0, 64).filter((x) => typeof x === 'string'));
+  return SUPPORTS.filter((k) => seen.has(k));
+}
+
+// Does Settings show `key` (one of SUPPORTS or UNIVERSAL_SETTINGS) for this theme (a themes.list entry, or anything
+// with its cleaned `supports`)? The universal ones always; the others when the theme lists them. A theme that says
+// nothing (supports null: every community theme made before 0.8.9.6.3, a style of the catalog not installed here) gets
+// only the universal ones: showing a switch that might do nothing is worse than leaving it out.
+export function themeSupports(theme, key) {
+  if (UNIVERSAL_SETTINGS.includes(key)) return true;
+  if (!SUPPORTS.includes(key)) return false;
+  const list = theme && Array.isArray(theme.supports) ? theme.supports : null;
+  return !!list && list.includes(key);
+}
+// Of `keys`, the ones Settings leaves out for this theme (for the note under a tab that lost rows).
+export const themeHides = (theme, keys) => keys.filter((k) => !themeSupports(theme, k));
+// Which of the rows a style's General and Windows tabs can lose (Appearance.jsx), in their order.
+export const GENERAL_SUPPORTS = ['accent', 'transparency'];
+export const WINDOWS_SUPPORTS = ['windowButtonSide', 'windowButtonSize', 'windowMenuTiling', 'browserTabs'];
 
 // (0.8.9.6.2) Does LordOS `current` (package.json's version: "0.8.9.6.2", "0.9.0-beta", "0.8.9.6.1+ws155") run a
 // theme that needs `min`? Numbers are compared one by one, a missing one is 0 and the suffix is ignored; true when

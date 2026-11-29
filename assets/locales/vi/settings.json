@@ -567,11 +567,9 @@
   "dock.cc.footer": "Chế độ tối, trong suốt, âm thanh, màu nhấn và hình nền luôn được giữ.",
   "dock.windows.title": "Thanh tiêu đề",
   "dock.windows.buttons": "Nút cửa sổ",
-  "dock.windows.auto": "Tự động",
   "dock.windows.left": "Trái",
   "dock.windows.right": "Phải",
-  "dock.windows.footer": "Vị trí các nút đóng, thu nhỏ và phóng to trên thanh tiêu đề. Tự động giữ các nút của Flow ở bên trái; ở bên phải chúng theo thứ tự thu nhỏ, phóng to, đóng. Các ứng dụng tự vẽ thanh tiêu đề cũng tuân theo cài đặt này.",
-  "dock.windows.footerClassic": "Vị trí các nút đóng, thu nhỏ và phóng to trên thanh tiêu đề. Tự động giữ các nút của Classic ở bên phải; ở bên trái chúng theo thứ tự đóng, thu nhỏ, phóng to. Các ứng dụng tự vẽ thanh tiêu đề cũng tuân theo cài đặt này.",
+  "dock.windows.sideHint": "Được ghi nhớ cho từng kiểu. Các ứng dụng tự vẽ thanh tiêu đề, và trình duyệt đặt thẻ trên thanh đó, cũng làm theo.",
   "dock.windows.size": "Nút cửa sổ",
   "dock.windows.sizes.normal": "Bình thường",
   "dock.windows.sizes.large": "Lớn",
@@ -1129,7 +1127,6 @@
   "appearance.communityBadge": "Cộng đồng",
   "appearance.byline": "{author} · {categories} · Phiên bản {version}",
   "appearance.bylineShort": "{author} · Phiên bản {version}",
-  "appearance.mode.split": "Tối | Sáng",
   "appearance.mode.auto": "Tự động",
   "appearance.mode.autoHint": "Tối từ lúc mặt trời lặn đến lúc mặt trời mọc theo múi giờ của bạn.",
   "appearance.previewMode": "Xem trước",
@@ -1227,5 +1224,10 @@
   "appearance.about.sourceFile": "Một tệp",
   "appearance.preview": "Xem trước {name}",
   "appearance.previewDark": "tối",
-  "appearance.previewLight": "sáng"
+  "appearance.previewLight": "sáng",
+  "appearance.viewLabel": "Xem trước",
+  "appearance.viewDark": "Tối",
+  "appearance.viewLight": "Sáng",
+  "appearance.hiddenSome": "{name} không dùng một số cài đặt của LordOS, nên chúng không được hiển thị ở đây.",
+  "appearance.hiddenUndeclared": "{name} không cho biết nó tuân theo những cài đặt nào của LordOS, nên ở đây chỉ hiển thị những cài đặt mà mọi kiểu đều tuân theo."
 }

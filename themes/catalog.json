@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 260,
-     "sha256": "c16c5186bf8e3a19a353e676026fa74e94f3d30f4ac139dd47f36e966702181e"
+     "size": 455,
+     "sha256": "cb48ff63892676aac3b492184583a6c78ee5b745c2808c8ee365ce8a0d0238ce"
     },
     {
      "path": "tokens.js",
@@ -283,8 +283,8 @@
     },
     {
      "path": "theme.json",
-     "size": 309,
-     "sha256": "dcc78268f85a4da0d6068934f63c6e0089046dc6293cb4b3f7c223c05c9fe635"
+     "size": 491,
+     "sha256": "e656d4670af51877a4ceb366214bc755a5f1c01485f13b9e989a11d4f43812af"
     },
     {
      "path": "tokens.js",
@@ -406,7 +406,7 @@
    "email": "fpereira@iperfex.com",
    "organization": "IPERFEX",
    "license": "MIT",
-   "version": "0.8.9.6.2",
+   "version": "0.8.9.6.3",
    "minLordOS": "0.8.9.6.2",
    "verified": true,
    "official": true,
@@ -538,8 +538,8 @@
     },
     {
      "path": "theme.json",
-     "size": 1218,
-     "sha256": "08856a611dc02ae59e900bd1ed52eee36ed9efea8c58553e9edff029c42f977b"
+     "size": 1378,
+     "sha256": "f43938fb4691ab919a23e92e406886d39b44214702c0e6d64cdabfdaaff64911"
     },
     {
      "path": "tiler.js",
@@ -743,8 +743,8 @@
     },
     {
      "path": "theme.json",
-     "size": 414,
-     "sha256": "8b27c23a906291053cdd29ad473ac4adcfb9ddf088b25d702397589b6af954a1"
+     "size": 558,
+     "sha256": "a00d73b7ca151b733776ae680a42aa103b78c53f8c0e3e9d559ef85fe173d07d"
     },
     {
      "path": "tokens.js",

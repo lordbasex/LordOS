@@ -1,13 +1,16 @@
 // themecatalog.js — Settings → Appearance's gallery as plain data (0.8.9.6.3; docs/design/THEMES-CATALOG.md): the styles
 // installed here merged with the verified desktop styles catalog (lord.themes.catalog(): checked in C, a cleaned copy
 // without any URL), the categories as stacks, the search and filters, what each style's card and hero offer (Apply,
-// In use, Install, Update, Remove, withdrawn), the hero's Dark | Light preview and the Automatic mode's choice. Pure:
+// In use, Install, Update, Remove, withdrawn), the hero's Preview (Dark / Light: only the pictures) and the Automatic
+// mode's choice. Pure:
 // tested by server/tests/theme_catalog_model_test.mjs.
 import { compareNames } from './collate.js';
 import { lordosAtLeast } from './thememeta.js';
 
 export const STYLE_FILTERS = ['all', 'official', 'community', 'installed'];
-export const HERO_MODES = ['split', 'dark', 'light', 'auto'];
+// (0.8.9.6.3) the hero's Preview control: which picture the hero and the cards show. Only the pictures: the system's
+// mode is chosen in a style's settings, General tab (the Mode cards, modePatch).
+export const PREVIEW_VIEWS = ['dark', 'light'];
 export const FICHA_TABS = ['general', 'windows', 'own', 'about'];
 // the categories LordOS names in every language (assets/locales/*/settings.json appearance.category.<id>); any other
 // catalog category is named by the catalog (the person's language, else English)
@@ -101,7 +104,7 @@ export function mergeStyles(installed, catalog, { lang = 'en', lordosVersion = '
         id: c.id, name: String(c.name || c.id), description: desc, current: false, installed: false,
         official: c.official === true, community: c.official !== true, author: String(c.author || ''), organization: String(c.organization || ''),
         email: '', license: String(c.license || ''), version: String(c.version || ''), minLordOS: String(c.minLordOS || ''), needsLordOS: needs,
-        failed: false, failedWhy: '', options: [], sketch: sketchOf(c.sketch), user: false, trusted: true, caps: [],
+        failed: false, failedWhy: '', options: [], sketch: sketchOf(c.sketch), user: false, trusted: true, caps: [], supports: null,
         wallpaperId: typeof c.wallpaper === 'string' ? c.wallpaper : '', ...base, revoked: rev ? { reason: rev.reason } : null, update: false,
       });
     }
@@ -172,11 +175,16 @@ export function categoryName(cat, lang, tOptional) {
   return own || localText(cat && cat.name, lang) || String(id || '');
 }
 
-// The hero's picture for its Mode control: which halves to draw, left to right (the interface's direction doesn't
-// change it: the picture is a picture). 'split' and 'auto' show both.
+// A style's picture: which halves to draw, left to right (the interface's direction doesn't change it: the picture is
+// a picture). 'dark' and 'light' (the Preview, previewMode) show one; 'split' and 'auto' (the Mode cards) both.
 export function heroHalves(mode) {
   return mode === 'dark' ? ['dark'] : mode === 'light' ? ['light'] : ['dark', 'light'];
 }
+
+// The Preview a page opens with: the system's mode now (settings.mode; Automatic has already set it to the one for now).
+export const previewView = (s) => (s && s.mode === 'light' ? 'light' : 'dark');
+// A Preview choice as the picture's mode (heroHalves): 'dark' or 'light', never the split or Automatic.
+export const previewMode = (v) => (v === 'light' ? 'light' : 'dark');
 
 // The picture of one half: the style's real screenshot when the catalog has one and it is here ('shot'), else a
 // picture drawn from its wallpaper and chrome ('drawn').

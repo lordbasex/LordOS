@@ -581,11 +581,9 @@
   "dock.cc.footer": "Modul întunecat, transparența, sunetul, culoarea de accent și imaginea de fundal rămân mereu.",
   "dock.windows.title": "Bare de titlu",
   "dock.windows.buttons": "Butoanele ferestrei",
-  "dock.windows.auto": "Automat",
   "dock.windows.left": "Stânga",
   "dock.windows.right": "Dreapta",
-  "dock.windows.footer": "Unde se află butoanele de închidere, minimizare și maximizare în barele de titlu. Automat le păstrează pe ale Flow în stânga; în dreapta sunt în ordinea minimizare, maximizare, închidere. Aplicațiile care își desenează propria bară de titlu respectă și ele această setare.",
-  "dock.windows.footerClassic": "Unde se află butoanele de închidere, minimizare și maximizare în barele de titlu. Automat le păstrează pe ale Classic în dreapta; în stânga sunt în ordinea închidere, minimizare, maximizare. Aplicațiile care își desenează propria bară de titlu respectă și ele această setare.",
+  "dock.windows.sideHint": "Se reține pentru fiecare stil. Îl urmează și aplicațiile care își desenează propria bară de titlu, și browserele cu filele în ea.",
   "dock.windows.size": "Butoanele ferestrei",
   "dock.windows.sizes.normal": "Normală",
   "dock.windows.sizes.large": "Mare",
@@ -1143,7 +1141,6 @@
   "appearance.communityBadge": "Comunitate",
   "appearance.byline": "{author} · {categories} · Versiunea {version}",
   "appearance.bylineShort": "{author} · Versiunea {version}",
-  "appearance.mode.split": "Întunecat | Luminos",
   "appearance.mode.auto": "Automat",
   "appearance.mode.autoHint": "Întunecat de la apus la răsărit în fusul dumneavoastră orar.",
   "appearance.previewMode": "Previzualizare",
@@ -1245,5 +1242,10 @@
   "appearance.about.sourceFile": "Un fișier",
   "appearance.preview": "Previzualizare {name}",
   "appearance.previewDark": "întunecat",
-  "appearance.previewLight": "luminos"
+  "appearance.previewLight": "luminos",
+  "appearance.viewLabel": "Previzualizare",
+  "appearance.viewDark": "Întunecată",
+  "appearance.viewLight": "Luminoasă",
+  "appearance.hiddenSome": "{name} nu folosește unele setări LordOS, așa că ele nu sunt afișate aici.",
+  "appearance.hiddenUndeclared": "{name} nu spune ce setări LordOS urmează, așa că aici sunt afișate doar cele pe care le urmează toate stilurile."
 }

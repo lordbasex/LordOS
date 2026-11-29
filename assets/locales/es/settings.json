@@ -574,11 +574,9 @@
   "dock.cc.footer": "El modo oscuro, la transparencia, el sonido, el color de acento y el fondo de pantalla quedan siempre.",
   "dock.windows.title": "Barras de título",
   "dock.windows.buttons": "Botones de ventana",
-  "dock.windows.auto": "Automático",
   "dock.windows.left": "Izquierda",
   "dock.windows.right": "Derecha",
-  "dock.windows.footer": "Dónde van los botones de cerrar, minimizar y maximizar en las barras de título. Automático los deja a la izquierda, como en Flow; a la derecha van en el orden minimizar, maximizar, cerrar. Las apps que dibujan su propia barra de título también lo siguen.",
-  "dock.windows.footerClassic": "Dónde van los botones de cerrar, minimizar y maximizar en las barras de título. Automático los deja a la derecha, como en Classic; a la izquierda van en el orden cerrar, minimizar, maximizar. Las apps que dibujan su propia barra de título también lo siguen.",
+  "dock.windows.sideHint": "Se recuerda para cada estilo. Las apps que dibujan su propia barra de título, y los navegadores con sus pestañas en ella, también lo siguen.",
   "dock.windows.size": "Botones de ventana",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Grande",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Comunidad",
   "appearance.byline": "{author} · {categories} · Versión {version}",
   "appearance.bylineShort": "{author} · Versión {version}",
-  "appearance.mode.split": "Oscuro | Claro",
   "appearance.mode.auto": "Automático",
   "appearance.mode.autoHint": "Oscuro desde la puesta del sol hasta el amanecer en tu zona horaria.",
   "appearance.previewMode": "Vista previa",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Un archivo",
   "appearance.preview": "Vista previa de {name}",
   "appearance.previewDark": "oscuro",
-  "appearance.previewLight": "claro"
+  "appearance.previewLight": "claro",
+  "appearance.viewLabel": "Vista",
+  "appearance.viewDark": "Oscura",
+  "appearance.viewLight": "Clara",
+  "appearance.hiddenSome": "{name} no usa algunos ajustes de LordOS, así que no se muestran aquí.",
+  "appearance.hiddenUndeclared": "{name} no dice qué ajustes de LordOS sigue, así que aquí solo se muestran los que siguen todos los estilos."
 }

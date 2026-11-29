@@ -1,0 +1,25 @@
+// runningtheme.js — (0.8.9.6.3) what the window frames need to know about the theme running in this session, read once
+// from its theme.json (lord.themes.list, checked by sdk/thememeta.js): its id (the per-style window button side,
+// settings.windowButtonsByTheme), its own side for the buttons ("windowButtonsDefault") and whether it lets the person
+// move them ("windowButtonSide" in "supports"). A theme switch starts a new session of the theme's code, so it is
+// never stale. Without lord.themes (a test, the login screen) the theme's code decides, as before 0.8.9.6.3.
+import { cleanThemeMeta } from './thememeta.js';
+
+let cached = null;
+export function runningTheme() {
+  if (cached) return cached;
+  const none = { id: '', buttonsDefault: '', followsSide: true };
+  try {
+    const t = typeof lord !== 'undefined' && lord.themes && typeof lord.themes.list === 'function' ? lord.themes.list().find((x) => x.current) : null;
+    if (!t) return none;                  // not known yet: asked again next time
+    let meta = {};
+    try { meta = t.meta ? JSON.parse(t.meta) : {}; } catch (e) { meta = {}; }
+    const m = cleanThemeMeta(meta, t.id);
+    cached = { id: String(t.id), buttonsDefault: m.windowButtonsDefault,
+      // a theme that says nothing about its settings (supports null) keeps its own side, as Settings offers no choice
+      followsSide: Array.isArray(m.supports) && m.supports.includes('windowButtonSide') };
+    return cached;
+  } catch (e) {
+    return none;
+  }
+}

@@ -2,14 +2,16 @@
 // a gallery of desktop styles, official and community, installed or listed in LordOS's verified styles catalog.
 //   - the hero: the selected style's large picture split dark | light (its real screenshots when the catalog has them,
 //     else drawn from its wallpaper and chrome), its name, ★ Official or Community, In use, author, categories, version,
-//     description, the Mode control (Dark | Light, Dark, Light, Automatic: only the picture), its own wallpaper, Apply
-//     (or In use, Install, Update, Remove) and Style Settings;
+//     description, the Preview control (Dark / Light: only the pictures of the hero and the cards, never the system's
+//     mode; it opens on the mode in use), its own wallpaper, Apply (or In use, Install, Update, Remove) and Style Settings;
 //   - search, the filters with their counts and Install from a File… (a panel: drop the .zip or choose it, and what is
 //     checked before it runs);
 //   - the categories as stacked cards that fan out under the pointer (a style can be in several), and a category's
 //     grid of style cards (lift and "See How It Looks" under the pointer; a click selects it into the hero);
 //   - each style's page ("ficha") with tabs: General (Mode, accent, transparency, scroll bars, its wallpaper: they apply
 //     to all of LordOS), Windows (the window options), "<Style> Options" (its theme.json options and parts) and About.
+//     General and Windows show only what the style follows (theme.json "supports", sdk/thememeta.js themeSupports) and
+//     say so when they leave something out.
 // Install, Update, Remove and Apply are final buttons for Hands (an agent never presses them); installing from a file
 // stays the person's own (the file dialog), as before. The catalog is fetched only when this page opens (at most every
 // 6 hours) or on Refresh, by lord-server, which verifies it in C; this page gets only the clean copy. The pure parts are
@@ -18,12 +20,14 @@ import {
   View, Text, Image, useTheme, useLocale, useSettings, themes, wm, spacing, typeScale, SearchField, Segmented, Button, Toggle,
   direction, openUrl, lordosVersion, useKeyboard, FilePicker, WindowSheet, ConfirmDialog, createStore, useStore, tOptional,
   lordosWallpapers, wallpaperThumb, themeWallpaperRef, stillItems, stillThumb, useFilesDrop, FilesDropHint, sunTimes, useStyleParts,
+  themeSupports, themeHides,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
+import { GENERAL_SUPPORTS, WINDOWS_SUPPORTS } from '../../sdk/thememeta.js';
 import { galleryEntry, themeIssueUrl } from '../../sdk/themegallery.js';
 import {
-  mergeStyles, styleCategories, stylesIn, styleCounts, categoryName, heroHalves, STYLE_FILTERS, HERO_MODES, FICHA_TABS,
-  chosenMode, modePatch, catalogNotice, installErrorKey, repoName, gridMove, KNOWN_CATEGORIES,
+  mergeStyles, styleCategories, stylesIn, styleCounts, categoryName, heroHalves, STYLE_FILTERS, PREVIEW_VIEWS, FICHA_TABS,
+  chosenMode, modePatch, previewView, previewMode, catalogNotice, installErrorKey, repoName, gridMove, KNOWN_CATEGORIES,
 } from '../../sdk/themecatalog.js';
 import { Stack, Section, SettingRow, ValueRow, Note, PopUp, shade, tint } from './ui.jsx';
 import { ThemeOptions, ThemeParts } from './ThemeExtras.jsx';
@@ -355,10 +359,10 @@ function byline(tr, e, catName) {
 
 // ---- the hero ----
 
-function Hero({ e, current, catName, onSettings, onAsk }) {
+// view: the Preview ('dark' | 'light'), the page's (the cards show the same picture)
+function Hero({ e, current, catName, view, onView, onSettings, onAsk }) {
   const t = useTheme();
   const { t: tr } = useLocale();
-  const [mode, setMode] = useState('split');
   const box = useRef(null);
   const width = useWidth(box, 900);
   const wide = width >= 760;
@@ -366,7 +370,7 @@ function Hero({ e, current, catName, onSettings, onAsk }) {
   const wall = styleWallpaper(e);
   return (
     <View ref={box} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 24, padding: 16, borderRadius: 14, backgroundColor: t.control, border: `1px solid ${t.separator}` }}>
-      <StylePicture e={e} mode={mode} w={pw} h={ph} ring={RING} />
+      <StylePicture e={e} mode={previewMode(view)} w={pw} h={ph} ring={RING} />
       <View style={{ flex: 1, minWidth: 280, gap: 12 }}>
         <View style={{ gap: 4 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -382,9 +386,10 @@ function Hero({ e, current, catName, onSettings, onAsk }) {
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <Text style={{ fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{tr('settings.mode')}</Text>
-          <Segmented small final={false} appearance="neutral" value={mode} onChange={setMode}
-            options={HERO_MODES.map((m) => [m, m === 'split' ? tr('settings.appearance.mode.split') : m === 'auto' ? tr('settings.appearance.mode.auto') : tr(`settings.${m}`)])} />
+          {/* only the pictures: the system's mode is in Style Settings → General (ModeCards) */}
+          <Text style={{ fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{tr('settings.appearance.viewLabel')}</Text>
+          <Segmented small final={false} appearance="neutral" value={previewMode(view)} onChange={onView}
+            options={PREVIEW_VIEWS.map((v) => [v, tr(v === 'light' ? 'settings.appearance.viewLight' : 'settings.appearance.viewDark')])} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: 10, backgroundColor: t.hover }}>
           {wall && wall.thumb ? <Image src={wall.thumb} style={{ width: 72, height: 40, borderRadius: 6, objectFit: 'cover' }} /> : null}
@@ -467,7 +472,7 @@ function InstallPanel({ onClose, onInstalled }) {
 
 // ---- categories and cards ----
 
-function CategoryStack({ cat, name, all, selected, lit, w, onOpen }) {
+function CategoryStack({ cat, name, all, selected, lit, w, view, onOpen }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const [hover, setHover] = useState(false);
@@ -487,7 +492,7 @@ function CategoryStack({ cat, name, all, selected, lit, w, onOpen }) {
       <View style={{ height: sh + 26, direction: 'ltr' }}>
         {previews.slice(0, 3).reverse().map((e, i) => (
           <View key={i} style={{ position: 'absolute', left: layers[i].x, top: layers[i].y, opacity: layers[i].o, transform: `rotate(${layers[i].r}deg)` }}>
-            <StylePicture e={e} mode={i === 2 ? 'split' : 'dark'} w={sw} h={sh} radius={7} />
+            <StylePicture e={e} mode={previewMode(view)} w={sw} h={sh} radius={7} />
           </View>
         ))}
       </View>
@@ -500,7 +505,7 @@ function CategoryStack({ cat, name, all, selected, lit, w, onOpen }) {
   );
 }
 
-function StyleCard({ e, w, selected, lit, onPick, onAsk }) {
+function StyleCard({ e, w, selected, lit, view, onPick, onAsk }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const [hover, setHover] = useState(false);
@@ -513,7 +518,7 @@ function StyleCard({ e, w, selected, lit, onPick, onAsk }) {
         border: `2px solid ${selected || lit ? RING : t.separator}`, boxShadow: f ? `0 ${Math.round(16 * f)}px ${Math.round(36 * f)}px rgba(0,0,0,${0.45 * f})` : undefined }}>
       <View focusable onClick={onPick} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { onPick(); return true; } return false; }}
         accessibilityRole="button" accessibilityLabel={e.name} style={{ width: w - 4, height: ph }}>
-        <StylePicture e={e} w={w - 4} h={ph} radius={0} />
+        <StylePicture e={e} mode={previewMode(view)} w={w - 4} h={ph} radius={0} />
         {f > 0.05 ? (
           <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: `rgba(10,10,14,${0.45 * f})` }}>
             <View style={{ paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: `rgba(255,255,255,${0.92 * f})` }}>
@@ -588,21 +593,25 @@ function GeneralTab({ e }) {
     <Stack gap={16}>
       <ModeCards e={e} />
       <Section>
-        <SettingRow label={tr('shell.cc.accent')}>
-          <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
-            {Object.entries(t.accents || {}).map(([name, c]) => (
-              <View key={name} focusable onClick={() => set({ accent: name })} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { set({ accent: name }); return true; } return false; }}
-                accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: (s.accent || t.accentName) === name }}
-                style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-                  background: `linear-gradient(180deg, ${shade(c, 1.15)}, ${c})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }}>
-                {(s.accent || t.accentName) === name ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
-              </View>
-            ))}
-          </View>
-        </SettingRow>
-        <SettingRow label={tr('settings.effects')} hint={tr('settings.effectsHint')}>
-          <Toggle small on={s.effects} onChange={(effects) => set({ effects })} />
-        </SettingRow>
+        {themeSupports(e, 'accent') ? (
+          <SettingRow label={tr('shell.cc.accent')}>
+            <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
+              {Object.entries(t.accents || {}).map(([name, c]) => (
+                <View key={name} focusable onClick={() => set({ accent: name })} onKeyDown={(ev) => { if (ev.key === 'Enter' || ev.key === ' ') { set({ accent: name }); return true; } return false; }}
+                  accessibilityRole="radio" accessibilityLabel={name} accessibilityState={{ checked: (s.accent || t.accentName) === name }}
+                  style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                    background: `linear-gradient(180deg, ${shade(c, 1.15)}, ${c})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }}>
+                  {(s.accent || t.accentName) === name ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
+                </View>
+              ))}
+            </View>
+          </SettingRow>
+        ) : null}
+        {themeSupports(e, 'transparency') ? (
+          <SettingRow label={tr('settings.effects')} hint={tr('settings.effectsHint')}>
+            <Toggle small on={s.effects} onChange={(effects) => set({ effects })} />
+          </SettingRow>
+        ) : null}
         <SettingRow label={tr('settings.reduceMotion')} hint={tr('settings.reduceMotionHint')}>
           <Toggle small on={!!s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
         </SettingRow>
@@ -618,16 +627,26 @@ function GeneralTab({ e }) {
             options={[['auto', tr('settings.scrollBarsAuto')], ['scrolling', tr('settings.scrollBarsScrolling')], ['always', tr('settings.scrollBarsAlways')]]} />
         </SettingRow>
       </Section>
+      <HiddenNote e={e} keys={GENERAL_SUPPORTS} />
       <Note>{tr('settings.appearance.systemWide')}</Note>
     </Stack>
   );
 }
 
-function WindowsTab() {
+// Under a tab that left rows out because the style doesn't follow them (theme.json "supports"): says why, so a missing
+// switch isn't taken for a bug. A style that says nothing (a community one made before 0.8.9.6.3) gets the other text.
+function HiddenNote({ e, keys }) {
+  const { t: tr } = useLocale();
+  if (!themeHides(e, keys).length) return null;
+  return <Note>{tr(Array.isArray(e.supports) ? 'settings.appearance.hiddenSome' : 'settings.appearance.hiddenUndeclared', { name: e.name })}</Note>;
+}
+
+function WindowsTab({ e }) {
   return (
     <Stack gap={16}>
-      <WindowPrefs />
-      <BrowserFrameSettings />
+      <WindowPrefs theme={e} size={themeSupports(e, 'windowButtonSize')} tiling={themeSupports(e, 'windowMenuTiling')} />
+      {themeSupports(e, 'browserTabs') ? <BrowserFrameSettings /> : null}
+      <HiddenNote e={e} keys={WINDOWS_SUPPORTS} />
     </Stack>
   );
 }
@@ -705,7 +724,7 @@ function Ficha({ e, current, catName, onBack, onAsk }) {
         <Segmented final={false} appearance="neutral" value={tab} onChange={setTab}
           options={FICHA_TABS.map((k) => [k, tr(`settings.appearance.tab.${k}`, { name: e.name })])} />
       </View>
-      {tab === 'general' ? <GeneralTab e={e} /> : tab === 'windows' ? <WindowsTab /> : tab === 'own' ? <OwnTab e={e} /> : <AboutTab e={e} catName={catName} />}
+      {tab === 'general' ? <GeneralTab e={e} /> : tab === 'windows' ? <WindowsTab e={e} /> : tab === 'own' ? <OwnTab e={e} /> : <AboutTab e={e} catName={catName} />}
     </View>
   );
 }
@@ -724,6 +743,10 @@ export function Appearance() {
   const [selected, setSelected] = useState(null);
   const [panel, setPanel] = useState(false);
   const [asking, setAsking] = useState(null);       // { e, what: 'trust' | 'remove' }
+  // the hero's Preview (and the cards'): opens on the mode in use and follows it when it changes, never changes it
+  const [settingsNow] = useSettings();
+  const [preview, setPreview] = useState(() => previewView(settingsNow));
+  useEffect(() => { setPreview(previewView(settingsNow)); }, [settingsNow.mode]);
   const page = useRef(null);
   const width = useWidth(page, 900);
   const catList = catalog && Array.isArray(catalog.categories) ? catalog.categories : KNOWN_CATEGORIES.map((id) => ({ id }));
@@ -765,7 +788,7 @@ export function Appearance() {
   return (
     <Stack gap={22}>
       <View ref={page}>
-        <Hero e={hero} current={current} catName={catName} onSettings={() => subPage.set(`style:${hero.id}`)} onAsk={(what) => ask(hero, what)} />
+        <Hero e={hero} current={current} catName={catName} view={preview} onView={setPreview} onSettings={() => subPage.set(`style:${hero.id}`)} onAsk={(what) => ask(hero, what)} />
       </View>
       {/* a category's page: the hero stays on top (a click on a card selects into it), then the category and its grid */}
       {category ? null : (
@@ -793,7 +816,7 @@ export function Appearance() {
         <View focusable={cats.length > 0} focusRing={false} onKeyDown={catKeys.keys} onBlur={catKeys.clear}
           style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP, padding: 14, borderRadius: 14, backgroundColor: t.hover, border: `1px solid ${t.separator}` }}>
           {cats.map((c, i) => (
-            <CategoryStack key={c.id} cat={c} all={all} w={stackW} selected={category === c.id} lit={catKeys.lit === i}
+            <CategoryStack key={c.id} cat={c} all={all} w={stackW} view={preview} selected={category === c.id} lit={catKeys.lit === i}
               name={c.kind === 'flag' ? tr(`settings.appearance.category.${c.id}`) : catName(c.id)} onOpen={() => subPage.set(`cat:${c.id}`)} />
           ))}
         </View>
@@ -823,7 +846,7 @@ export function Appearance() {
         <View focusable={shown.length > 0} focusRing={false} onKeyDown={grid.keys} onBlur={grid.clear}
           style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18, paddingTop: 6 }}>
           {shown.map((e, i) => (
-            <StyleCard key={e.id} e={e} w={cardW} selected={hero.id === e.id} lit={grid.lit === i} onPick={() => setSelected(e.id)} onAsk={ask} />
+            <StyleCard key={e.id} e={e} w={cardW} view={preview} selected={hero.id === e.id} lit={grid.lit === i} onPick={() => setSelected(e.id)} onAsk={ask} />
           ))}
           {empty ? <Text style={{ flex: 1, paddingVertical: spacing.l, fontSize: typeScale.callout, color: t.textDim, textAlign: 'center' }}>{empty}</Text> : null}
         </View>

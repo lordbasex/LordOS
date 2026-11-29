@@ -581,11 +581,9 @@
   "dock.cc.footer": "Тёмный режим, прозрачность, звук, цвет акцента и обои остаются всегда.",
   "dock.windows.title": "Заголовки окон",
   "dock.windows.buttons": "Кнопки окна",
-  "dock.windows.auto": "Автоматически",
   "dock.windows.left": "Слева",
   "dock.windows.right": "Справа",
-  "dock.windows.footer": "Где в заголовках окон находятся кнопки закрытия, сворачивания и разворачивания. «Автоматически» оставляет их слева, как в Flow; справа они идут в порядке: свернуть, развернуть, закрыть. Приложения, рисующие свой заголовок, тоже следуют этому.",
-  "dock.windows.footerClassic": "Где в заголовках окон находятся кнопки закрытия, сворачивания и разворачивания. «Автоматически» оставляет их справа, как в Classic; слева они идут в порядке: закрыть, свернуть, развернуть. Приложения, рисующие свой заголовок, тоже следуют этому.",
+  "dock.windows.sideHint": "Запоминается для каждого стиля. Ему следуют и приложения, которые рисуют свою строку заголовка, и браузеры с вкладками в ней.",
   "dock.windows.size": "Кнопки окна",
   "dock.windows.sizes.normal": "Обычный",
   "dock.windows.sizes.large": "Крупный",
@@ -1143,7 +1141,6 @@
   "appearance.communityBadge": "Сообщество",
   "appearance.byline": "{author} · {categories} · Версия {version}",
   "appearance.bylineShort": "{author} · Версия {version}",
-  "appearance.mode.split": "Тёмный | Светлый",
   "appearance.mode.auto": "Автоматически",
   "appearance.mode.autoHint": "Тёмный от заката до рассвета в вашем часовом поясе.",
   "appearance.previewMode": "Предпросмотр",
@@ -1245,5 +1242,10 @@
   "appearance.about.sourceFile": "Файл",
   "appearance.preview": "Предпросмотр {name}",
   "appearance.previewDark": "тёмный",
-  "appearance.previewLight": "светлый"
+  "appearance.previewLight": "светлый",
+  "appearance.viewLabel": "Предпросмотр",
+  "appearance.viewDark": "Тёмный",
+  "appearance.viewLight": "Светлый",
+  "appearance.hiddenSome": "{name} не использует некоторые настройки LordOS, поэтому они здесь не показаны.",
+  "appearance.hiddenUndeclared": "{name} не сообщает, каким настройкам LordOS он следует, поэтому здесь показаны только те, которым следуют все стили."
 }

@@ -28,6 +28,10 @@ export function galleryEntry(t, { lordosVersion = '' } = {}) {
     minLordOS: typeof t.minLordOS === 'string' ? t.minLordOS : '', needsLordOS: themeNeedsNewer(t, lordosVersion),
     // (0.8.9.6.2) installed from a file: confirmed by the person or not yet, and what it may read
     user: t.user === true, trusted: t.user === true ? t.trusted === true : true, caps: Array.isArray(t.caps) ? t.caps : [],
+    // (0.8.9.6.3) the LordOS settings it follows (theme.json "supports", sdk/thememeta.js themeSupports); null: it doesn't say
+    supports: Array.isArray(t.supports) ? t.supports : null,
+    // (0.8.9.6.3) its own side for the window buttons, theme.json "windowButtonsDefault" ('' when it doesn't say)
+    windowButtonsDefault: t.windowButtonsDefault === 'left' || t.windowButtonsDefault === 'right' ? t.windowButtonsDefault : '',
   };
 }
 

@@ -27,6 +27,11 @@
   const LANGUAGES = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
     'lt', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'sw', 'th', 'tr', 'uk', 'ur', 'vi', 'zh-Hans', 'zh-Hant'];
   const CAPABILITIES = ['wifi', 'bluetooth', 'sound', 'battery', 'brightness', 'media', 'notifications'];
+  // (0.8.9.6.3) theme.json "supports": the LordOS settings a theme follows (sdk/thememeta.js SUPPORTS, the same list:
+  // server/tests/theme_supports_test.mjs compares them). A name this LordOS doesn't know is only a warning: a theme made
+  // for a newer one still installs, and Settings drops the name.
+  const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
+    'dock', 'taskbar', 'menuBar', 'controlCenter'];
   const THEME_ID = /^[A-Za-z0-9_-]{1,26}$/;
   const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
   const CODE_EXT = ['.js', '.jsx'];
@@ -680,6 +685,16 @@
     }
     if (m.minLordOS !== undefined && (typeof m.minLordOS !== 'string' || !/^[0-9]{1,5}(\.[0-9]{1,5}){1,5}$/.test(m.minLordOS))) err('minLordOS', '"minLordOS": a LordOS version such as "0.8.9.6.2"');
     if (m.mode !== undefined && m.mode !== 'light' && m.mode !== 'dark') err('mode', '"mode": "light" or "dark", the mode the theme starts in');
+    if (m.windowButtonsDefault !== undefined && m.windowButtonsDefault !== 'left' && m.windowButtonsDefault !== 'right') {
+      err('windowButtonsDefault', '"windowButtonsDefault": "left" or "right", where its window buttons go when the person didn\'t choose');
+    }
+    if (m.supports !== undefined) {
+      if (!Array.isArray(m.supports) || m.supports.length > 32 || m.supports.some((x) => typeof x !== 'string' || !/^[A-Za-z]{1,32}$/.test(x))) {
+        err('supports', `"supports": a list of names such as ${SUPPORTS.slice(0, 3).join(', ')}`);
+      } else {
+        for (const x of m.supports) if (!SUPPORTS.includes(x)) add('warning', 'manifest.supports', 'theme.json', null, `"supports": "${x}" is not one of ${SUPPORTS.join(', ')}; Settings ignores it`);
+      }
+    }
     void id;
     return m;
   }
@@ -880,5 +895,5 @@
     };
   }
 
-  G.LordThemec = Object.freeze({ compile, transform: (src, file, names) => transform(src, file, resolver(new Set(names || []))), scan, VERSION, CAPABILITIES, LIMITS });
+  G.LordThemec = Object.freeze({ compile, transform: (src, file, names) => transform(src, file, resolver(new Set(names || []))), scan, VERSION, CAPABILITIES, SUPPORTS, LIMITS });
 })(globalThis);

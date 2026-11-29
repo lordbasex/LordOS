@@ -567,11 +567,9 @@
   "dock.cc.footer": "深色模式、透明效果、聲音、強調色和背景圖片會一直保留。",
   "dock.windows.title": "標題列",
   "dock.windows.buttons": "視窗按鈕",
-  "dock.windows.auto": "自動",
   "dock.windows.left": "左側",
   "dock.windows.right": "右側",
-  "dock.windows.footer": "標題列中關閉、最小化和最大化按鈕的位置。「自動」會保持 Flow 的左側位置；在右側時，順序為最小化、最大化、關閉。自行繪製標題列的 App 也會遵循此設定。",
-  "dock.windows.footerClassic": "標題列中關閉、最小化和最大化按鈕的位置。「自動」會保持 Classic 的右側位置；在左側時，順序為關閉、最小化、最大化。自行繪製標題列的 App 也會遵循此設定。",
+  "dock.windows.sideHint": "每種風格分別記住。自行繪製標題列的 App，以及把分頁放在標題列中的瀏覽器，也會遵循此設定。",
   "dock.windows.size": "視窗按鈕",
   "dock.windows.sizes.normal": "標準",
   "dock.windows.sizes.large": "大",
@@ -1129,7 +1127,6 @@
   "appearance.communityBadge": "社群",
   "appearance.byline": "{author} · {categories} · 版本 {version}",
   "appearance.bylineShort": "{author} · 版本 {version}",
-  "appearance.mode.split": "深色 | 淺色",
   "appearance.mode.auto": "自動",
   "appearance.mode.autoHint": "在你所在時區從日落到日出使用深色。",
   "appearance.previewMode": "預覽",
@@ -1227,5 +1224,10 @@
   "appearance.about.sourceFile": "檔案",
   "appearance.preview": "{name} 預覽",
   "appearance.previewDark": "深色",
-  "appearance.previewLight": "淺色"
+  "appearance.previewLight": "淺色",
+  "appearance.viewLabel": "預覽",
+  "appearance.viewDark": "深色",
+  "appearance.viewLight": "淺色",
+  "appearance.hiddenSome": "{name} 不使用 LordOS 的部分設定，因此這裡不顯示它們。",
+  "appearance.hiddenUndeclared": "{name} 沒有說明它遵循 LordOS 的哪些設定，因此這裡只顯示所有風格都遵循的設定。"
 }

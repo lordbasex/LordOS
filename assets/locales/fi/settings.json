@@ -574,11 +574,9 @@
   "dock.cc.footer": "Tumma tila, läpinäkyvyys, ääni, korostusväri ja taustakuva pysyvät aina.",
   "dock.windows.title": "Otsikkopalkit",
   "dock.windows.buttons": "Ikkunapainikkeet",
-  "dock.windows.auto": "Automaattinen",
   "dock.windows.left": "Vasemmalla",
   "dock.windows.right": "Oikealla",
-  "dock.windows.footer": "Mihin sulje-, pienennä- ja suurenna-painikkeet sijoitetaan otsikkopalkeissa. Automaattinen pitää Flow’n painikkeet vasemmalla; oikealla ne ovat järjestyksessä pienennä, suurenna, sulje. Myös omat otsikkopalkkinsa piirtävät sovellukset noudattavat tätä.",
-  "dock.windows.footerClassic": "Mihin sulje-, pienennä- ja suurenna-painikkeet sijoitetaan otsikkopalkeissa. Automaattinen pitää Lord Classicin painikkeet oikealla; vasemmalla ne ovat järjestyksessä sulje, pienennä, suurenna. Myös omat otsikkopalkkinsa piirtävät sovellukset noudattavat tätä.",
+  "dock.windows.sideHint": "Muistetaan jokaiselle tyylille. Myös sovellukset, jotka piirtävät oman otsikkopalkkinsa, ja selaimet, joiden välilehdet ovat siinä, noudattavat sitä.",
   "dock.windows.size": "Ikkunapainikkeet",
   "dock.windows.sizes.normal": "Normaali",
   "dock.windows.sizes.large": "Suuri",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Yhteisö",
   "appearance.byline": "{author} · {categories} · Versio {version}",
   "appearance.bylineShort": "{author} · Versio {version}",
-  "appearance.mode.split": "Tumma | Vaalea",
   "appearance.mode.auto": "Automaattinen",
   "appearance.mode.autoHint": "Tumma auringonlaskusta auringonnousuun aikavyöhykkeelläsi.",
   "appearance.previewMode": "Esikatselu",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Tiedosto",
   "appearance.preview": "Esikatselu: {name}",
   "appearance.previewDark": "tumma",
-  "appearance.previewLight": "vaalea"
+  "appearance.previewLight": "vaalea",
+  "appearance.viewLabel": "Esikatselu",
+  "appearance.viewDark": "Tumma",
+  "appearance.viewLight": "Vaalea",
+  "appearance.hiddenSome": "{name} ei käytä joitakin LordOSin asetuksia, joten niitä ei näytetä tässä.",
+  "appearance.hiddenUndeclared": "{name} ei kerro, mitä LordOSin asetuksia se noudattaa, joten tässä näytetään vain ne, joita kaikki tyylit noudattavat."
 }

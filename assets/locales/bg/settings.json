@@ -574,11 +574,9 @@
   "dock.cc.footer": "Тъмният режим, прозрачността, звукът, акцентният цвят и тапетът винаги остават.",
   "dock.windows.title": "Заглавни ленти",
   "dock.windows.buttons": "Бутони на прозорците",
-  "dock.windows.auto": "Автоматично",
   "dock.windows.left": "Вляво",
   "dock.windows.right": "Вдясно",
-  "dock.windows.footer": "Къде отиват бутоните за затваряне, минимизиране и максимизиране в заглавните ленти. Автоматично запазва тези на Flow вляво; вдясно са в реда минимизиране, максимизиране, затваряне. Приложенията, които рисуват собствена заглавна лента, също следват тази настройка.",
-  "dock.windows.footerClassic": "Къде отиват бутоните за затваряне, минимизиране и максимизиране в заглавните ленти. Автоматично запазва тези на Classic вдясно; вляво са в реда затваряне, минимизиране, максимизиране. Приложенията, които рисуват собствена заглавна лента, също следват тази настройка.",
+  "dock.windows.sideHint": "Запомня се за всеки стил. Приложенията, които рисуват своя заглавна лента, и браузърите с разделите си в нея, също го следват.",
   "dock.windows.size": "Бутони на прозорците",
   "dock.windows.sizes.normal": "Нормален",
   "dock.windows.sizes.large": "Голям",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Общност",
   "appearance.byline": "{author} · {categories} · Версия {version}",
   "appearance.bylineShort": "{author} · Версия {version}",
-  "appearance.mode.split": "Тъмен | Светъл",
   "appearance.mode.auto": "Автоматично",
   "appearance.mode.autoHint": "Тъмен от залез до изгрев във вашата часова зона.",
   "appearance.previewMode": "Преглед",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Файл",
   "appearance.preview": "Преглед на {name}",
   "appearance.previewDark": "тъмен",
-  "appearance.previewLight": "светъл"
+  "appearance.previewLight": "светъл",
+  "appearance.viewLabel": "Преглед",
+  "appearance.viewDark": "Тъмен",
+  "appearance.viewLight": "Светъл",
+  "appearance.hiddenSome": "{name} не използва някои настройки на LordOS, затова те не се показват тук.",
+  "appearance.hiddenUndeclared": "{name} не посочва кои настройки на LordOS следва, затова тук се показват само тези, които следват всички стилове."
 }

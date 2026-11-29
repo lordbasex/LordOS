@@ -567,11 +567,9 @@
   "dock.cc.footer": "ダークモード、透明度、サウンド、アクセントカラー、壁紙は常に表示されます。",
   "dock.windows.title": "タイトルバー",
   "dock.windows.buttons": "ウインドウボタン",
-  "dock.windows.auto": "自動",
   "dock.windows.left": "左",
   "dock.windows.right": "右",
-  "dock.windows.footer": "タイトルバーの閉じる、最小化、最大化ボタンの位置。自動では Flow のボタンは左のままです。右の場合は最小化、最大化、閉じるの順になります。独自のタイトルバーを描くアプリもこれに従います。",
-  "dock.windows.footerClassic": "タイトルバーの閉じる、最小化、最大化ボタンの位置。自動では Classic のボタンは右のままです。左の場合は閉じる、最小化、最大化の順になります。独自のタイトルバーを描くアプリもこれに従います。",
+  "dock.windows.sideHint": "スタイルごとに記憶されます。独自のタイトルバーを描くアプリや、タイトルバーにタブを置くブラウザもこれに従います。",
   "dock.windows.size": "ウインドウボタン",
   "dock.windows.sizes.normal": "標準",
   "dock.windows.sizes.large": "大",
@@ -1129,7 +1127,6 @@
   "appearance.communityBadge": "コミュニティ",
   "appearance.byline": "{author} · {categories} · バージョン {version}",
   "appearance.bylineShort": "{author} · バージョン {version}",
-  "appearance.mode.split": "ダーク | ライト",
   "appearance.mode.auto": "自動",
   "appearance.mode.autoHint": "お住まいのタイムゾーンで日の入りから日の出までダークになります。",
   "appearance.previewMode": "プレビュー",
@@ -1227,5 +1224,10 @@
   "appearance.about.sourceFile": "ファイル",
   "appearance.preview": "{name} のプレビュー",
   "appearance.previewDark": "ダーク",
-  "appearance.previewLight": "ライト"
+  "appearance.previewLight": "ライト",
+  "appearance.viewLabel": "プレビュー",
+  "appearance.viewDark": "ダーク",
+  "appearance.viewLight": "ライト",
+  "appearance.hiddenSome": "{name} は LordOS の一部の設定を使わないため、ここには表示されません。",
+  "appearance.hiddenUndeclared": "{name} はどの LordOS の設定に従うかを示していないため、ここにはすべてのスタイルが従う設定だけが表示されます。"
 }

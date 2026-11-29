@@ -153,6 +153,59 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
     With Settings → Appearance → Mode → Automatic nothing changes. Luna declares `"light"`.
 
   Workspaces' `theme.json` uses the first three.
+- (0.8.9.6.3) `"supports"`: which of LordOS's own appearance settings the theme follows. A style's General and Windows
+  tabs (Settings → Appearance → Style settings) and Desktop & Dock show only these, so a switch never sits there doing
+  nothing (Meridian's title bar has one height: "Window buttons: Normal / Large / Extra large" isn't offered for it).
+  `cleanThemeMeta` keeps the known names in this order and drops the rest (`themeSupports`, `sdk/thememeta.js`;
+  `server/tests/theme_supports_test.mjs`); lord-themec refuses anything but a list of names and warns about a name it
+  doesn't know (a theme made for a newer LordOS still installs). List only what the code does:
+
+  | Name | Settings shows | The theme's code |
+  |---|---|---|
+  | `accent` | Accent color (General) | its colours come from `settings.accent` (the shared names `azul`, `violeta`, …) |
+  | `transparency` | Transparency (General) | `settings.effects === false` makes its surfaces opaque |
+  | `windowButtonSize` | Window buttons Normal / Large / Extra large (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)` |
+  | `windowButtonSide` | Title bars → Window buttons (Desktop & Dock) | its buttons use `useWindowButtons().order` and `atStart` |
+  | `windowMenuTiling` | Show tiling options in the window menu (Windows) | its window menu is `windowMenuItems(id)` |
+  | `snap` | Snap windows to the edges (Desktop & Dock) | `configureWindows({ …, snap: true })` and a `snapPreview` |
+  | `browserTabs` | Browsers: tabs in the title bar (Windows) | a window with `win.args.csd` gets only its `<AppHost>` |
+  | `dock` | Dock position, size, magnification, hiding, recent apps, Reset (Desktop & Dock) | Flow's Dock, following `dockPrefs` |
+  | `taskbar` | Taskbar position and alignment (Desktop & Dock) | Classic's taskbar, following `taskbarPosition`, `taskbarAlign` |
+  | `menuBar` | Menu Bar items (Desktop & Dock) | its bar follows `menuBarPrefs` |
+  | `controlCenter` | Control Center items (Desktop & Dock) | its Control Center follows `menuBarPrefs`' `cc*` |
+
+  Always shown, whatever the theme says (`UNIVERSAL_SETTINGS`): the mode (every app gets it; its cards stay in the
+  General tab), Reduce motion and the scroll bars (the SDK's controls), the wallpaper, ❖ + drag (lord-server moves the
+  window) and the desktops. **A theme without the field** (every community theme made before 0.8.9.6.3, and a style of
+  the catalog that isn't installed here) gets only those, and the tab says "‹Style› doesn't say which of LordOS's
+  settings it follows"; one that leaves names out gets "‹Style› doesn't use some of LordOS's settings". An older
+  LordOS ignores the field and shows everything, so no `minLordOS` is needed for it. Flow and Classic keep their own
+  Desktop & Dock pages (by id) and declare what those pages offer. What each official theme declares (checked in its
+  code; `theme_supports_test.mjs` holds the lists):
+
+  **Window buttons Left / Right (`windowButtonSide`, `"windowButtonsDefault"`).** With `windowButtonSide`, the person
+  picks the side of the close, minimize and maximize buttons **per style** in Style settings → Windows (and in Desktop &
+  Dock → Title bars for the style in use): `settings.windowButtonsByTheme[<theme id>]`, `"left"` or `"right"`, the
+  screen's sides in every language (`sdk/windowbuttons.js` `windowButtonsFor`, `windowButtonsSidePatch`). A style the
+  person never chose for keeps 0.8.8.7's one choice for every style (`settings.windowButtons`), else its own place:
+  `theme.json` `"windowButtonsDefault": "left"` or `"right"` (lord-themec refuses another value), mirrored in a
+  right-to-left language as the frames always were, else the side the theme's code passes to `useWindowButtons()`.
+  `useWindowButtons()` gives the frame `atStart` (first in the title bar's row; the engine mirrors the row right to left)
+  and `order`; every official frame already lays its title out from them (Flow centres it; Classic, Workspaces and Luna
+  put icon and title on the other side). The same side goes to Linux apps that draw their own title bar and to
+  Chromium, Brave and Firefox with their tabs in it, through the settings portal's GTK `button-layout`
+  (`sdk/theme.js`). A theme that doesn't declare `windowButtonSide` always gets its own place, and Settings offers no
+  choice (`sdk/runningtheme.js`). Defaults: Flow `left`; Classic, Workspaces and Luna `right`; Celeste `left`,
+  Meridian `right`.
+
+  | Theme | `supports` |
+  |---|---|
+  | Flow | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, dock, menuBar, controlCenter |
+  | Classic | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, taskbar, menuBar |
+  | Workspaces | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs |
+  | Luna | accent, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs (always opaque: `effects: false`) |
+  | Celeste (community 1.0.1) | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs |
+  | Meridian (community 1.1.2) | transparency, windowButtonSide, windowMenuTiling, browserTabs (its accent is its own option) |
 - Five optional fields that Settings → Appearance shows on the theme's card and page (checked by
   `cleanThemeMeta` in `sdk/thememeta.js`; an invalid value is dropped):
 
@@ -173,7 +226,8 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   ```json
   { "name": "Aurora", "description": "Soft colors and a floating dock.",
     "community": true, "author": "Ana Pérez", "license": "MIT", "version": "1.0.0", "minLordOS": "0.8.9.6.2",
-    "sketch": { "dock": true, "menubar": true } }
+    "sketch": { "dock": true, "menubar": true },
+    "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs"] }
   ```
 
   `community` is the author's own statement for now: an installed community theme still needs its bundle in the
@@ -1044,8 +1098,10 @@ the maintainer regenerates and signs the catalog (§5 of the design).
   runs, the restricted realm. The zip must build the id it is listed under; `minLordOS` gates it as in `theme.json`.
 - **Revoked:** an archive the maintainers withdraw (`security`, `broken`, `license`, `author-request`) can't be
   installed, and an installed copy (matched by its zip's SHA-256) isn't started; Appearance says why and offers Remove.
-- **Your screenshots** are what the gallery's hero and cards show, split dark | light; without them LordOS draws a
-  preview from your style's wallpaper and its `sketch`. Take them with an app window open (§5 of the design).
+- **Your screenshots** are what the gallery's hero and cards show: the dark one or the light one, as the hero's
+  **Preview: Dark / Light** control says (0.8.9.6.3; it opens on the mode in use and changes only the pictures, never
+  the system's mode, which is in the style's settings → General); without them LordOS draws a preview from your
+  style's wallpaper and its `sketch`. Take them with an app window open (§5 of the design).
 - **Categories** come from the catalog (`familiar`, `productivity`, `minimal`, `retro`, `anime`, …; a style may list up to
   six). LordOS names the known ones in every language; others show the catalog's name.
 

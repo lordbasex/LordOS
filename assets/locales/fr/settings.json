@@ -574,11 +574,9 @@
   "dock.cc.footer": "Le mode sombre, la transparence, le son, la couleur d’accentuation et le fond d’écran restent toujours.",
   "dock.windows.title": "Barres de titre",
   "dock.windows.buttons": "Boutons des fenêtres",
-  "dock.windows.auto": "Automatique",
   "dock.windows.left": "Gauche",
   "dock.windows.right": "Droite",
-  "dock.windows.footer": "L’emplacement des boutons fermer, réduire et agrandir dans les barres de titre. Automatique les garde à gauche, comme dans Flow ; à droite, ils sont dans l’ordre réduire, agrandir, fermer. Les apps qui dessinent leur propre barre de titre le suivent aussi.",
-  "dock.windows.footerClassic": "L’emplacement des boutons fermer, réduire et agrandir dans les barres de titre. Automatique les garde à droite, comme dans Classic ; à gauche, ils sont dans l’ordre fermer, réduire, agrandir. Les apps qui dessinent leur propre barre de titre le suivent aussi.",
+  "dock.windows.sideHint": "Mémorisé pour chaque style. Les apps qui dessinent leur propre barre de titre, et les navigateurs qui y placent leurs onglets, le suivent aussi.",
   "dock.windows.size": "Boutons des fenêtres",
   "dock.windows.sizes.normal": "Normale",
   "dock.windows.sizes.large": "Grande",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Communauté",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Sombre | Clair",
   "appearance.mode.auto": "Automatique",
   "appearance.mode.autoHint": "Sombre du coucher au lever du soleil dans votre fuseau horaire.",
   "appearance.previewMode": "Aperçu",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Un fichier",
   "appearance.preview": "Aperçu de {name}",
   "appearance.previewDark": "sombre",
-  "appearance.previewLight": "clair"
+  "appearance.previewLight": "clair",
+  "appearance.viewLabel": "Aperçu",
+  "appearance.viewDark": "Sombre",
+  "appearance.viewLight": "Clair",
+  "appearance.hiddenSome": "{name} n’utilise pas certains réglages de LordOS ; ils ne sont donc pas affichés ici.",
+  "appearance.hiddenUndeclared": "{name} n’indique pas quels réglages de LordOS il suit ; seuls ceux que tous les styles suivent sont donc affichés ici."
 }

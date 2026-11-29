@@ -574,11 +574,9 @@
   "dock.cc.footer": "Η σκούρα λειτουργία, η διαφάνεια, ο ήχος, το χρώμα έμφασης και η ταπετσαρία μένουν πάντα.",
   "dock.windows.title": "Γραμμές τίτλου",
   "dock.windows.buttons": "Κουμπιά παραθύρου",
-  "dock.windows.auto": "Αυτόματα",
   "dock.windows.left": "Αριστερά",
   "dock.windows.right": "Δεξιά",
-  "dock.windows.footer": "Πού μπαίνουν τα κουμπιά κλεισίματος, ελαχιστοποίησης και μεγιστοποίησης στις γραμμές τίτλου. Το Αυτόματα κρατά αριστερά αυτά του Flow· δεξιά έχουν τη σειρά ελαχιστοποίηση, μεγιστοποίηση, κλείσιμο. Οι εφαρμογές που σχεδιάζουν δική τους γραμμή τίτλου το ακολουθούν επίσης.",
-  "dock.windows.footerClassic": "Πού μπαίνουν τα κουμπιά κλεισίματος, ελαχιστοποίησης και μεγιστοποίησης στις γραμμές τίτλου. Το Αυτόματα κρατά δεξιά αυτά του Classic· αριστερά έχουν τη σειρά κλείσιμο, ελαχιστοποίηση, μεγιστοποίηση. Οι εφαρμογές που σχεδιάζουν δική τους γραμμή τίτλου το ακολουθούν επίσης.",
+  "dock.windows.sideHint": "Απομνημονεύεται για κάθε στιλ. Το ακολουθούν και οι εφαρμογές που σχεδιάζουν δική τους γραμμή τίτλου, καθώς και τα προγράμματα περιήγησης με τις καρτέλες τους σε αυτήν.",
   "dock.windows.size": "Κουμπιά παραθύρου",
   "dock.windows.sizes.normal": "Κανονικό",
   "dock.windows.sizes.large": "Μεγάλο",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Κοινότητα",
   "appearance.byline": "{author} · {categories} · Έκδοση {version}",
   "appearance.bylineShort": "{author} · Έκδοση {version}",
-  "appearance.mode.split": "Σκούρο | Ανοιχτό",
   "appearance.mode.auto": "Αυτόματα",
   "appearance.mode.autoHint": "Σκούρο από τη δύση ως την ανατολή του ηλίου στη ζώνη ώρας σας.",
   "appearance.previewMode": "Προεπισκόπηση",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Ένα αρχείο",
   "appearance.preview": "Προεπισκόπηση του {name}",
   "appearance.previewDark": "σκούρο",
-  "appearance.previewLight": "ανοιχτό"
+  "appearance.previewLight": "ανοιχτό",
+  "appearance.viewLabel": "Προεπισκόπηση",
+  "appearance.viewDark": "Σκούρα",
+  "appearance.viewLight": "Φωτεινή",
+  "appearance.hiddenSome": "Το {name} δεν χρησιμοποιεί ορισμένες ρυθμίσεις του LordOS, γι’ αυτό δεν εμφανίζονται εδώ.",
+  "appearance.hiddenUndeclared": "Το {name} δεν δηλώνει ποιες ρυθμίσεις του LordOS ακολουθεί, γι’ αυτό εδώ εμφανίζονται μόνο όσες ακολουθούν όλα τα στιλ."
 }

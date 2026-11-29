@@ -574,11 +574,9 @@
   "dock.cc.footer": "Koyu mod, saydamlık, ses, vurgu rengi ve duvar kâğıdı her zaman kalır.",
   "dock.windows.title": "Başlık çubukları",
   "dock.windows.buttons": "Pencere düğmeleri",
-  "dock.windows.auto": "Otomatik",
   "dock.windows.left": "Sol",
   "dock.windows.right": "Sağ",
-  "dock.windows.footer": "Kapat, küçült ve büyüt düğmelerinin başlık çubuklarındaki yeri. Otomatik, Flow’unkileri solda tutar; sağda sıraları küçült, büyüt, kapat olur. Kendi başlık çubuğunu çizen uygulamalar da buna uyar.",
-  "dock.windows.footerClassic": "Kapat, küçült ve büyüt düğmelerinin başlık çubuklarındaki yeri. Otomatik, Classic’inkileri sağda tutar; solda sıraları kapat, küçült, büyüt olur. Kendi başlık çubuğunu çizen uygulamalar da buna uyar.",
+  "dock.windows.sideHint": "Her stil için ayrı hatırlanır. Kendi başlık çubuğunu çizen uygulamalar ve sekmelerini bu çubukta gösteren tarayıcılar da buna uyar.",
   "dock.windows.size": "Pencere düğmeleri",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Büyük",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Topluluk",
   "appearance.byline": "{author} · {categories} · Sürüm {version}",
   "appearance.bylineShort": "{author} · Sürüm {version}",
-  "appearance.mode.split": "Koyu | Açık",
   "appearance.mode.auto": "Otomatik",
   "appearance.mode.autoHint": "Saat diliminizde gün batımından gün doğumuna kadar koyu.",
   "appearance.previewMode": "Önizleme",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Bir dosya",
   "appearance.preview": "{name} önizlemesi",
   "appearance.previewDark": "koyu",
-  "appearance.previewLight": "açık"
+  "appearance.previewLight": "açık",
+  "appearance.viewLabel": "Önizleme",
+  "appearance.viewDark": "Koyu",
+  "appearance.viewLight": "Açık",
+  "appearance.hiddenSome": "{name}, LordOS'un bazı ayarlarını kullanmıyor; bu yüzden burada gösterilmiyorlar.",
+  "appearance.hiddenUndeclared": "{name}, LordOS'un hangi ayarlarını izlediğini belirtmiyor; bu yüzden burada yalnızca her stilin izlediği ayarlar gösteriliyor."
 }

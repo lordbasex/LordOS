@@ -574,11 +574,9 @@
   "dock.cc.footer": "Mörkt läge, transparens, ljud, accentfärgen och bakgrundsbilden finns alltid kvar.",
   "dock.windows.title": "Namnlister",
   "dock.windows.buttons": "Fönsterknappar",
-  "dock.windows.auto": "Automatiskt",
   "dock.windows.left": "Vänster",
   "dock.windows.right": "Höger",
-  "dock.windows.footer": "Var knapparna för stäng, minimera och maximera hamnar i namnlisterna. Automatiskt behåller Lord Flows till vänster; till höger är de i ordningen minimera, maximera, stäng. Appar som ritar sin egen namnlist följer också detta.",
-  "dock.windows.footerClassic": "Var knapparna för stäng, minimera och maximera hamnar i namnlisterna. Automatiskt behåller Lord Classics till höger; till vänster är de i ordningen stäng, minimera, maximera. Appar som ritar sin egen namnlist följer också detta.",
+  "dock.windows.sideHint": "Sparas för varje stil. Appar som ritar sin egen namnlist, och webbläsare med flikarna i den, följer det också.",
   "dock.windows.size": "Fönsterknappar",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Stor",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Gemenskap",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Mörkt | Ljust",
   "appearance.mode.auto": "Automatiskt",
   "appearance.mode.autoHint": "Mörkt från solnedgång till soluppgång i din tidszon.",
   "appearance.previewMode": "Förhandsvisning",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "En fil",
   "appearance.preview": "Förhandsvisning av {name}",
   "appearance.previewDark": "mörkt",
-  "appearance.previewLight": "ljust"
+  "appearance.previewLight": "ljust",
+  "appearance.viewLabel": "Förhandsvisning",
+  "appearance.viewDark": "Mörk",
+  "appearance.viewLight": "Ljus",
+  "appearance.hiddenSome": "{name} använder inte vissa av LordOS inställningar, så de visas inte här.",
+  "appearance.hiddenUndeclared": "{name} anger inte vilka av LordOS inställningar den följer, så här visas bara de som alla stilar följer."
 }

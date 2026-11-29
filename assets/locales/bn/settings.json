@@ -574,11 +574,9 @@
   "dock.cc.footer": "ডার্ক মোড, স্বচ্ছতা, শব্দ, অ্যাকসেন্ট রং ও ওয়ালপেপার সবসময় থাকে।",
   "dock.windows.title": "টাইটেল বার",
   "dock.windows.buttons": "উইন্ডো বোতাম",
-  "dock.windows.auto": "স্বয়ংক্রিয়",
   "dock.windows.left": "বাঁয়ে",
   "dock.windows.right": "ডানে",
-  "dock.windows.footer": "টাইটেল বারে বন্ধ, ছোট করা ও বড় করার বোতাম কোথায় থাকবে। স্বয়ংক্রিয় Flow-এর বোতাম বাঁয়ে রাখে; ডানে এগুলোর ক্রম ছোট করা, বড় করা, বন্ধ। যেসব অ্যাপ নিজের টাইটেল বার আঁকে সেগুলোও এটি মেনে চলে।",
-  "dock.windows.footerClassic": "টাইটেল বারে বন্ধ, ছোট করা ও বড় করার বোতাম কোথায় থাকবে। স্বয়ংক্রিয় Classic-এর বোতাম ডানে রাখে; বাঁয়ে এগুলোর ক্রম বন্ধ, ছোট করা, বড় করা। যেসব অ্যাপ নিজের টাইটেল বার আঁকে সেগুলোও এটি মেনে চলে।",
+  "dock.windows.sideHint": "প্রতিটি স্টাইলের জন্য মনে রাখা হয়। যে অ্যাপগুলো নিজের টাইটেল বার আঁকে, আর যে ব্রাউজারের ট্যাব সেই বারে থাকে, সেগুলোও এটি মানে।",
   "dock.windows.size": "উইন্ডো বোতাম",
   "dock.windows.sizes.normal": "সাধারণ",
   "dock.windows.sizes.large": "বড়",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "কমিউনিটি",
   "appearance.byline": "{author} · {categories} · সংস্করণ {version}",
   "appearance.bylineShort": "{author} · সংস্করণ {version}",
-  "appearance.mode.split": "ডার্ক | লাইট",
   "appearance.mode.auto": "স্বয়ংক্রিয়",
   "appearance.mode.autoHint": "আপনার সময় অঞ্চলে সূর্যাস্ত থেকে সূর্যোদয় পর্যন্ত ডার্ক।",
   "appearance.previewMode": "প্রিভিউ",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "একটি ফাইল",
   "appearance.preview": "{name}-এর প্রিভিউ",
   "appearance.previewDark": "ডার্ক",
-  "appearance.previewLight": "লাইট"
+  "appearance.previewLight": "লাইট",
+  "appearance.viewLabel": "প্রিভিউ",
+  "appearance.viewDark": "গাঢ়",
+  "appearance.viewLight": "হালকা",
+  "appearance.hiddenSome": "{name} LordOS-এর কিছু সেটিং ব্যবহার করে না, তাই সেগুলো এখানে দেখানো হয় না।",
+  "appearance.hiddenUndeclared": "{name} জানায় না যে এটি LordOS-এর কোন সেটিংগুলো মানে, তাই এখানে শুধু সেগুলোই দেখানো হয় যেগুলো সব স্টাইল মানে।"
 }

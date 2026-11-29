@@ -22,17 +22,23 @@ import { OverviewCover, OverviewPlaceholder, useOverviewPlace } from './overview
 import { settings } from './settings.js';
 import { direction } from './i18n.js';
 import { appDeny } from './handsdeny.js';
-import { windowButtonsPref, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar } from './windowbuttons.js';
+import { windowButtonsFor, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar } from './windowbuttons.js';
+import { runningTheme } from './runningtheme.js';
 
-// Where a title bar's buttons go (Settings → Desktop & Dock → Title bars, issue #58; sdk/windowbuttons.js).
-// themeStart: the theme's own place (Flow true, Classic false). atStart: first in the title bar's row;
+// Where a title bar's buttons go (issue #58; since 0.8.9.6.3 Settings → Appearance → Style settings → Windows, per
+// style: sdk/windowbuttons.js windowButtonsFor). themeStart: the theme's own place (Flow true, Classic false), unless
+// its theme.json says "windowButtonsDefault" (sdk/runningtheme.js); a theme that doesn't declare "windowButtonSide" in
+// "supports" always gets its own place. atStart: first in the title bar's row;
 // order: the buttons in the row's order ('close', 'minimize', 'maximize').
 // size: Settings → Appearance → Window options → Window buttons ('normal', 'large', 'xlarge'; GitHub #151, #219), and px(n) a
 // length of the theme's bar at that size (its height, a button, a glyph, a gap): the hit areas grow with what is drawn.
 export function useWindowButtons(themeStart) {
-  const pref = useStore(settings, windowButtonsPref);      // every window's frame: only these settings, not all of them
+  const me = runningTheme();
+  // every window's frame: only these settings, not all of them
+  const pref = useStore(settings, (s) => windowButtonsFor(s, me.id, me.followsSide));
   const size = useStore(settings, windowButtonSizePref);
-  const atStart = buttonsAtStart(pref, themeStart, direction() === 'rtl');
+  const own = me.buttonsDefault ? me.buttonsDefault === 'left' : themeStart;
+  const atStart = buttonsAtStart(pref, own, direction() === 'rtl');
   return { atStart, order: buttonOrder(atStart), size, px: (n) => scaledBar(n, size) };
 }
 // The same outside React: a theme's chrome for configureWindows (sdk/windows.js), read when a window opens or the app

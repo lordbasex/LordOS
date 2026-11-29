@@ -574,11 +574,9 @@
   "dock.cc.footer": "El mode fosc, la transparència, el so, el color d’èmfasi i el fons de pantalla sempre hi són.",
   "dock.windows.title": "Barres de títol",
   "dock.windows.buttons": "Botons de finestra",
-  "dock.windows.auto": "Automàtic",
   "dock.windows.left": "Esquerra",
   "dock.windows.right": "Dreta",
-  "dock.windows.footer": "On van els botons de tancar, minimitzar i maximitzar a les barres de títol. Automàtic manté els de Flow a l’esquerra; a la dreta van en l’ordre minimitzar, maximitzar, tancar. Les apps que dibuixen la seva pròpia barra de títol també ho segueixen.",
-  "dock.windows.footerClassic": "On van els botons de tancar, minimitzar i maximitzar a les barres de títol. Automàtic manté els de Classic a la dreta; a l’esquerra van en l’ordre tancar, minimitzar, maximitzar. Les apps que dibuixen la seva pròpia barra de títol també ho segueixen.",
+  "dock.windows.sideHint": "Es recorda per a cada estil. Les apps que dibuixen la seva pròpia barra de títol, i els navegadors amb les pestanyes a dins, també el segueixen.",
   "dock.windows.size": "Botons de finestra",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Gran",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Comunitat",
   "appearance.byline": "{author} · {categories} · Versió {version}",
   "appearance.bylineShort": "{author} · Versió {version}",
-  "appearance.mode.split": "Fosc | Clar",
   "appearance.mode.auto": "Automàtic",
   "appearance.mode.autoHint": "Fosc des de la posta fins a la sortida del sol a la teva zona horària.",
   "appearance.previewMode": "Previsualització",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Un fitxer",
   "appearance.preview": "Previsualització de {name}",
   "appearance.previewDark": "fosc",
-  "appearance.previewLight": "clar"
+  "appearance.previewLight": "clar",
+  "appearance.viewLabel": "Vista",
+  "appearance.viewDark": "Fosca",
+  "appearance.viewLight": "Clara",
+  "appearance.hiddenSome": "{name} no fa servir alguns ajustos de LordOS, així que no es mostren aquí.",
+  "appearance.hiddenUndeclared": "{name} no diu quins ajustos de LordOS segueix, així que aquí només es mostren els que segueixen tots els estils."
 }

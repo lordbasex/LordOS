@@ -1,8 +1,9 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_appearance_scene (0.8.9.6.3): Settings →
-// Appearance's gallery with the styles catalog. The hero (★ Official, In use, the Mode control, the theme's wallpaper,
+// Appearance's gallery with the styles catalog. The hero (★ Official, In use, the Preview control, the theme's wallpaper,
 // Style Settings), the filters with counts, Install from a File's panel, the categories as stacks and a category's
-// grid, a community style selected into the hero (Install), and its page with the four tabs. Screenshots of each; run
-// it in Flow and Classic, and in Arabic for right to left. Lines start with "APP-SCENE".
+// grid, a community style selected into the hero (Install), and its page with the four tabs; then (0.8.9.6.3) the same
+// style installed, whose General and Windows tabs show only what its theme.json "supports" lists. Screenshots of each;
+// run it in Flow and Classic, and in Arabic for right to left. Lines start with "APP-SCENE".
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
   const P = globalThis.__appScene;
@@ -12,6 +13,9 @@
   const ev = (type, id, x, y, b = 0) => globalThis.__lordEvent(type, id, x, y, b);
   const textId = (label) => { for (const [raw, s] of P.texts) if (s === label) { const id = P.parent.get(raw); if (id && box(id)) return id; } return null; };
   const startsId = (pre) => { for (const [raw, s] of P.texts) if (s.startsWith(pre)) { const id = P.parent.get(raw); if (id && box(id)) return id; } return null; };
+  // the newest node with that start (a page shown again has new nodes; the old ones may keep their last layout)
+  const lastTextId = (label) => { let out = null; for (const [raw, s] of P.texts) if (s === label) { const id = P.parent.get(raw); if (id && box(id)) out = id; } return out; };
+  const lastStartsId = (pre) => { let out = null; for (const [raw, s] of P.texts) if (s.startsWith(pre)) { const id = P.parent.get(raw); if (id && box(id)) out = id; } return out; };
   const shownTexts = () => { const out = []; for (const [raw, s] of P.texts) { const id = P.parent.get(raw); if (id && box(id)) out.push(s); } return out; };
   const has = (s) => shownTexts().includes(s);
   const step = (what, ok, extra) => log(`${what} ${ok ? 'done' : 'missing'}${extra ? ` (${extra})` : ''}`);
@@ -37,19 +41,22 @@
     const cur = sdk.themes.info();
     step('the hero: the style in use', !!cur && has(cur.name) && has(t('style.inUse')), cur && cur.name);
     step('the hero: ★ Official', has(t('appearance.official')));
-    step('the hero: the Mode control', has(t('appearance.mode.split')) && has(t('appearance.mode.auto')));
+    step('the hero: the Preview control (Dark / Light), not the Mode', has(t('appearance.viewLabel')) && has(t('appearance.viewDark')) && has(t('appearance.viewLight'))
+      && !has(t('appearance.mode.auto')));
+    const modeBefore = sdk.settings.get().mode;
     step('the hero: the theme\'s wallpaper', shownTexts().some((s) => s.startsWith(t('appearance.themeWallpaper', { name: '' }).trim().split(' ')[0])));
     step('the hero: Style Settings', shownTexts().some((s) => s.includes(t('appearance.styleSettings'))));
     step('the filters with counts', has(t('appearance.filterCount', { label: t('style.filter.all'), count: 6 })) && has(t('appearance.filterCount', { label: t('style.filter.community'), count: 2 })));
     step('the categories', has(t('appearance.categories')) && has(t('appearance.category.official')) && has(t('appearance.category.anime')));
     step('the catalog was asked for when the page opened', P.refreshes >= 1, String(P.refreshes));
     await shot('home');
-    // the hero's preview in Light only
-    const light = textId(t('light'));
+    // the hero's preview in Light: only the pictures, never the system's mode
+    const light = textId(t('appearance.viewLight'));
     if (light) { click(light); await sleep(600); }
+    step('Preview: Light keeps the mode', !!light && sdk.settings.get().mode === modeBefore, String(sdk.settings.get().mode));
     await shot('hero-light');
-    const split = textId(t('appearance.mode.split'));
-    if (split) click(split);
+    const dark = textId(t('appearance.viewDark'));
+    if (dark) { click(dark); await sleep(400); }
     // Install from a File… opens the drop/choose panel
     const inst = startsId('⇪');
     step('Install from a File…', !!inst);
@@ -86,11 +93,14 @@
     // Style Settings: the style's page and its tabs
     const settingsBtn = startsId('⚙');
     if (settingsBtn) { click(settingsBtn); await sleep(1200); }
-    step('the page: General with Mode, accent, transparency', has(t('appearance.tab.general')) && has(sdk.t('shell.cc.accent')) && has(t('effects')) && has(t('appearance.systemWide')));
+    // not installed: its theme.json isn't here, so only the settings every style follows (sdk/thememeta.js themeSupports)
+    const undeclared = t('appearance.hiddenUndeclared', { name: 'Meridian' });
+    step('the page: General with Mode only, and why', has(t('appearance.tab.general')) && has(t('appearance.mode.auto')) && !has(sdk.t('shell.cc.accent'))
+      && !has(t('effects')) && has(undeclared) && has(t('appearance.systemWide')));
     await shot('ficha-general');
     const winTab = textId(t('appearance.tab.windows'));
     if (winTab) { click(winTab); await sleep(900); }
-    step('the page: Windows', has(t('windows.title')));
+    step('the page: Windows without the generic rows, and why', has(t('windows.title')) && !has(t('dock.windows.size')) && has(t('dock.drag.label')) && has(undeclared));
     await shot('ficha-windows');
     const own = textId(t('appearance.tab.own', { name: 'Meridian' }));
     if (own) { click(own); await sleep(900); }
@@ -99,12 +109,44 @@
     if (about) { click(about); await sleep(900); }
     step('the page: About with the repository and isolated', has(t('appearance.about.repo')) && has('LordOS-themes-community') && has(t('appearance.about.isolated')));
     await shot('ficha-about');
+    // installed: its theme.json "supports" (transparency, windowButtonSide, windowMenuTiling, browserTabs)
+    // (the page re-reads the list when it renders: back to the hero, then Style Settings again)
+    P.meridianInstalled = true;
+    const back1 = textId(t('appearance.back'));
+    if (back1) { click(back1); await sleep(1500); }
+    const again = lastStartsId('⚙');
+    if (again) { click(again); await sleep(1500); }
+    // (the page opens on General; the sidebar has a "General" too, so no click)
+    const some = t('appearance.hiddenSome', { name: 'Meridian' });
+    step('installed Meridian: General has Transparency, no accent, and why', has(t('effects')) && !has(sdk.t('shell.cc.accent')) && has(some));
+    await shot('meridian-general');
+    const win2 = lastTextId(t('appearance.tab.windows'));
+    if (win2) { click(win2); await sleep(900); }
+    step('installed Meridian: Windows has the side, tiling and browsers, no button size', !has(t('dock.windows.sizes.large')) && has(t('dock.tiling.label'))
+      && has(t('browserTabs.label')) && has(t('dock.drag.label')) && has(t('dock.windows.buttons')) && has(t('dock.windows.right')) && has(some));
+    await shot('meridian-windows');
     // back, and the page of the style in use
     const back = textId(t('appearance.back'));
     if (back) { click(back); await sleep(900); }
     if (cur) {
       sdk.wm.open('settings', { args: { section: 'appearance', nonce: 2 } });
       await sleep(900);
+    }
+    // (0.8.9.6.3) Window buttons Left / Right for the style in use, remembered per style: Desktop & Dock → Title bars
+    // (the same row as Style settings → Windows); the Settings window's own title bar moves with it
+    if (cur) {
+      sdk.wm.open('settings', { args: { section: 'dock', nonce: 3 } });
+      await sleep(1500);
+      const theirs = sdk.themes.info();
+      const own = theirs && theirs.windowButtonsDefault;
+      step(`Title bars: ${cur.name}'s own side is ${own}`, has(t('dock.windows.buttons')) && (own === 'left' || own === 'right'));
+      await shot(`side-${own}`);
+      const other = own === 'left' ? 'right' : 'left';
+      const btn = lastTextId(t(`dock.windows.${other}`));
+      if (btn) { click(btn); await sleep(1200); }
+      const saved = (sdk.settings.get().windowButtonsByTheme || {})[cur.id];
+      step(`Title bars: ${other} is kept for ${cur.name} only`, saved === other && Object.keys(sdk.settings.get().windowButtonsByTheme || {}).length === 1, String(saved));
+      await shot(`side-${other}`);
     }
     log('done');
   })();

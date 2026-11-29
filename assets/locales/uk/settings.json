@@ -581,11 +581,9 @@
   "dock.cc.footer": "Темний режим, прозорість, звук, колір акценту й шпалери залишаються завжди.",
   "dock.windows.title": "Заголовки вікон",
   "dock.windows.buttons": "Кнопки вікна",
-  "dock.windows.auto": "Автоматично",
   "dock.windows.left": "Ліворуч",
   "dock.windows.right": "Праворуч",
-  "dock.windows.footer": "Де в заголовках розташовані кнопки закриття, згортання й розгортання. «Автоматично» залишає їх ліворуч, як у Flow; праворуч вони йдуть у порядку: згорнути, розгорнути, закрити. Програми, що малюють власний заголовок, теж цього дотримуються.",
-  "dock.windows.footerClassic": "Де в заголовках розташовані кнопки закриття, згортання й розгортання. «Автоматично» залишає їх праворуч, як у Classic; ліворуч вони йдуть у порядку: закрити, згорнути, розгорнути. Програми, що малюють власний заголовок, теж цього дотримуються.",
+  "dock.windows.sideHint": "Запам’ятовується для кожного стилю. Його дотримуються й застосунки, що малюють власний рядок заголовка, і браузери з вкладками в ньому.",
   "dock.windows.size": "Кнопки вікна",
   "dock.windows.sizes.normal": "Звичайний",
   "dock.windows.sizes.large": "Великий",
@@ -1143,7 +1141,6 @@
   "appearance.communityBadge": "Спільнота",
   "appearance.byline": "{author} · {categories} · Версія {version}",
   "appearance.bylineShort": "{author} · Версія {version}",
-  "appearance.mode.split": "Темний | Світлий",
   "appearance.mode.auto": "Автоматично",
   "appearance.mode.autoHint": "Темний від заходу до сходу сонця у вашому часовому поясі.",
   "appearance.previewMode": "Попередній перегляд",
@@ -1245,5 +1242,10 @@
   "appearance.about.sourceFile": "Файл",
   "appearance.preview": "Попередній перегляд {name}",
   "appearance.previewDark": "темний",
-  "appearance.previewLight": "світлий"
+  "appearance.previewLight": "світлий",
+  "appearance.viewLabel": "Попередній перегляд",
+  "appearance.viewDark": "Темний",
+  "appearance.viewLight": "Світлий",
+  "appearance.hiddenSome": "{name} не використовує деякі налаштування LordOS, тому їх тут не показано.",
+  "appearance.hiddenUndeclared": "{name} не вказує, яким налаштуванням LordOS він слідує, тому тут показано лише ті, яким слідують усі стилі."
 }

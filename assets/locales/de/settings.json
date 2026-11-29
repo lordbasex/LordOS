@@ -574,11 +574,9 @@
   "dock.cc.footer": "Dunkelmodus, Transparenz, Ton, Akzentfarbe und Hintergrundbild bleiben immer.",
   "dock.windows.title": "Titelleisten",
   "dock.windows.buttons": "Fenstertasten",
-  "dock.windows.auto": "Automatisch",
   "dock.windows.left": "Links",
   "dock.windows.right": "Rechts",
-  "dock.windows.footer": "Wo die Tasten zum Schließen, Minimieren und Maximieren in Titelleisten sitzen. Automatisch behält die von Flow links; rechts stehen sie in der Reihenfolge Minimieren, Maximieren, Schließen. Apps, die ihre eigene Titelleiste zeichnen, folgen dem ebenfalls.",
-  "dock.windows.footerClassic": "Wo die Tasten zum Schließen, Minimieren und Maximieren in Titelleisten sitzen. Automatisch behält die von Classic rechts; links stehen sie in der Reihenfolge Schließen, Minimieren, Maximieren. Apps, die ihre eigene Titelleiste zeichnen, folgen dem ebenfalls.",
+  "dock.windows.sideHint": "Wird für jeden Stil gemerkt. Apps, die ihre eigene Titelleiste zeichnen, und Browser mit ihren Tabs darin folgen dem ebenfalls.",
   "dock.windows.size": "Fenstertasten",
   "dock.windows.sizes.normal": "Normal",
   "dock.windows.sizes.large": "Groß",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Community",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Dunkel | Hell",
   "appearance.mode.auto": "Automatisch",
   "appearance.mode.autoHint": "Dunkel von Sonnenuntergang bis Sonnenaufgang in deiner Zeitzone.",
   "appearance.previewMode": "Vorschau",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Datei",
   "appearance.preview": "Vorschau von {name}",
   "appearance.previewDark": "dunkel",
-  "appearance.previewLight": "hell"
+  "appearance.previewLight": "hell",
+  "appearance.viewLabel": "Vorschau",
+  "appearance.viewDark": "Dunkel",
+  "appearance.viewLight": "Hell",
+  "appearance.hiddenSome": "{name} verwendet einige Einstellungen von LordOS nicht, daher werden sie hier nicht angezeigt.",
+  "appearance.hiddenUndeclared": "{name} gibt nicht an, welchen Einstellungen von LordOS es folgt, daher werden hier nur die angezeigt, denen jeder Stil folgt."
 }

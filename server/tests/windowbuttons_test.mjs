@@ -1,5 +1,5 @@
 // The side of the title bar buttons (sdk/windowbuttons.js, issue #58). node server/tests/windowbuttons_test.mjs
-import { WINDOW_BUTTON_SIDES, windowButtonsPref, buttonsAtStart, buttonOrder, gtkButtonLayout } from '../../sdk/windowbuttons.js';
+import { WINDOW_BUTTON_SIDES, windowButtonsPref, buttonsAtStart, buttonOrder, gtkButtonLayout, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch } from '../../sdk/windowbuttons.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -34,5 +34,38 @@ eq('GTK left', gtkButtonLayout('left', ':minimize,maximize,close'), 'close,minim
 eq('GTK right', gtkButtonLayout('right', 'close,minimize,maximize:'), ':minimize,maximize,close');
 eq('GTK auto: the theme\'s', gtkButtonLayout('auto', ':minimize,maximize,close'), ':minimize,maximize,close');
 eq('GTK auto without one', gtkButtonLayout('auto'), 'close,minimize,maximize:');
+
+// ---- (0.8.9.6.3) per style: Style settings → Windows → Window buttons Left / Right ----
+eq('screen sides', WINDOW_BUTTON_SCREEN_SIDES, ['left', 'right']);
+eq('nothing chosen: the style\'s own place', windowButtonsFor({}, 'default'), 'auto');
+eq('the old choice for every style (0.8.8.7) still counts', [windowButtonsFor({ windowButtons: 'right' }, 'default'), windowButtonsFor({ windowButtons: 'auto' }, 'classic')], ['right', 'auto']);
+const per = { windowButtons: 'left', windowButtonsByTheme: { classic: 'right', luna: 'top', default: 'left' } };
+eq('a style\'s own choice wins over the old one', [windowButtonsFor(per, 'classic'), windowButtonsFor(per, 'default')], ['right', 'left']);
+eq('an invalid own choice falls back', windowButtonsFor(per, 'luna'), 'left');
+eq('another style keeps the old one', windowButtonsFor(per, 'workspaces'), 'left');
+eq('a style that doesn\'t let the person move them: its own place', windowButtonsFor(per, 'classic', false), 'auto');
+eq('a bad store is ignored', [windowButtonsFor({ windowButtonsByTheme: ['left'] }, '0'), windowButtonsFor({ windowButtonsByTheme: null }, 'x')], ['auto', 'auto']);
+eq('not from the prototype', windowButtonsFor({ windowButtonsByTheme: {} }, 'constructor'), 'auto');
+// what Settings shows: the screen's side, whatever the reading direction
+eq('Flow untouched: left; right to left: right', [windowButtonsShown('auto', true), windowButtonsShown('auto', true, true)], ['left', 'right']);
+eq('Classic untouched: right; right to left: left', [windowButtonsShown('auto', false), windowButtonsShown('auto', false, true)], ['right', 'left']);
+for (const own of [true, false]) for (const rtl of [false, true]) {
+  eq(`chosen left (${own}, ${rtl})`, windowButtonsShown('left', own, rtl), 'left');
+  eq(`chosen right (${own}, ${rtl})`, windowButtonsShown('right', own, rtl), 'right');
+}
+eq('the patch keeps the other styles', windowButtonsSidePatch(per, 'default', 'right'),
+  { windowButtonsByTheme: { classic: 'right', luna: 'top', default: 'right' } });
+eq('the patch from nothing', windowButtonsSidePatch({}, 'classic', 'left'), { windowButtonsByTheme: { classic: 'left' } });
+eq('the patch takes only a side', windowButtonsSidePatch({}, 'classic', 'top'), { windowButtonsByTheme: { classic: 'left' } });
+// the chain a frame uses: Flow chosen right → buttons at the end, minimize, maximize, close; GTK on the right
+{
+  const s = windowButtonsSidePatch({}, 'default', 'right');
+  const pref = windowButtonsFor(s, 'default');
+  eq('Flow right: the frame', [buttonsAtStart(pref, true), buttonOrder(buttonsAtStart(pref, true))], [false, ['minimize', 'maximize', 'close']]);
+  eq('Flow right: GTK and browsers', gtkButtonLayout(pref), ':minimize,maximize,close');
+  const c = windowButtonsFor(windowButtonsSidePatch(s, 'classic', 'left'), 'classic');
+  eq('Classic left: the frame and GTK', [buttonsAtStart(c, false), gtkButtonLayout(c, ':minimize,maximize,close')], [true, 'close,minimize,maximize:']);
+  eq('Flow keeps right after Classic moved', windowButtonsFor(windowButtonsSidePatch(s, 'classic', 'left'), 'default'), 'right');
+}
 
 console.log(`${ok} window button checks passed`);

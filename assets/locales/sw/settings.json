@@ -574,11 +574,9 @@
   "dock.cc.footer": "Hali ya giza, uwazi, sauti, rangi kuu na mandharinyuma hubaki kila wakati.",
   "dock.windows.title": "Pau za kichwa",
   "dock.windows.buttons": "Vitufe vya dirisha",
-  "dock.windows.auto": "Kiotomatiki",
   "dock.windows.left": "Kushoto",
   "dock.windows.right": "Kulia",
-  "dock.windows.footer": "Mahali vitufe vya kufunga, kupunguza na kupanua vinapokaa kwenye pau za kichwa. Kiotomatiki huacha vile vya Flow upande wa kushoto; upande wa kulia viko kwa mpangilio punguza, panua, funga. Programu zinazochora upau wao wa kichwa hufuata hili pia.",
-  "dock.windows.footerClassic": "Mahali vitufe vya kufunga, kupunguza na kupanua vinapokaa kwenye pau za kichwa. Kiotomatiki huacha vile vya Classic upande wa kulia; upande wa kushoto viko kwa mpangilio funga, punguza, panua. Programu zinazochora upau wao wa kichwa hufuata hili pia.",
+  "dock.windows.sideHint": "Hukumbukwa kwa kila mtindo. Programu zinazochora upau wao wa kichwa, na vivinjari vyenye vichupo kwenye upau huo, pia hufuata hili.",
   "dock.windows.size": "Vitufe vya dirisha",
   "dock.windows.sizes.normal": "Kawaida",
   "dock.windows.sizes.large": "Kubwa",
@@ -1136,7 +1134,6 @@
   "appearance.communityBadge": "Jumuiya",
   "appearance.byline": "{author} · {categories} · Toleo {version}",
   "appearance.bylineShort": "{author} · Toleo {version}",
-  "appearance.mode.split": "Giza | Mwanga",
   "appearance.mode.auto": "Kiotomatiki",
   "appearance.mode.autoHint": "Giza kuanzia machweo hadi macheo katika saa za eneo lako.",
   "appearance.previewMode": "Onyesho la kukagua",
@@ -1236,5 +1233,10 @@
   "appearance.about.sourceFile": "Faili",
   "appearance.preview": "Onyesho la {name}",
   "appearance.previewDark": "giza",
-  "appearance.previewLight": "mwanga"
+  "appearance.previewLight": "mwanga",
+  "appearance.viewLabel": "Onyesho la awali",
+  "appearance.viewDark": "Giza",
+  "appearance.viewLight": "Mwanga",
+  "appearance.hiddenSome": "{name} haitumii baadhi ya mipangilio ya LordOS, kwa hiyo haionyeshwi hapa.",
+  "appearance.hiddenUndeclared": "{name} haisemi inafuata mipangilio ipi ya LordOS, kwa hiyo hapa inaonyeshwa tu ile ambayo kila mtindo unaifuata."
 }
