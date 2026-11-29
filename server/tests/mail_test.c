@@ -863,6 +863,45 @@ static void test_view(void) {
     CHECK(view_ok(latin1, sizeof latin1 - 1, text, sizeof text));
     CHECK(strstr(text, "Olá señor, ¿cómo estás?") != NULL);
 
+    /* (0.8.9.6.3~ws187 QA) a payment receipt built like MJML's (Mercado Pago's): every layout cell has font-size:0px to
+     * drop the gaps between inline blocks and the text inside sets its own size. font-size 0 used to hide the whole
+     * cell, so the message showed an empty white box. multipart/alternative, the HTML quoted-printable, UTF-8. */
+    {
+        static const char mj[] =
+            "From: Mercado Pago <no-reply@mercadopago.com.ar>\r\nSubject: =?UTF-8?Q?Tu_pago_fue_aprobado?=\r\nMIME-Version: 1.0\r\n"
+            "Content-Type: multipart/alternative; boundary=\"b1\"\r\n\r\n"
+            "--b1\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+            "=C2=A1Listo! Tu pago fue aprobado\r\n"
+            "--b1\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+            "<!doctype html><html lang=3D\"es\" dir=3D\"auto\"><head><title></title><!--[if !mso]><!--><meta http-equiv=3D\"X-=\r\n"
+            "UA-Compatible\" content=3D\"IE=3Dedge\"><!--<![endif]--><style type=3D\"text/css\">#outlook a { padding:0; }</style>=\r\n"
+            "</head><body style=3D\"word-spacing:normal;background-color:#F5F5F5;\"><div style=3D\"display:none;font-size:1px;=\r\n"
+            "line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;\">Preheader</div><div style=3D\"backgrou=\r\n"
+            "nd-color:#F5F5F5;\"><div style=3D\"margin:0px auto;max-width:600px;\"><table align=3D\"center\" role=3D\"presentat=\r\n"
+            "ion\" style=3D\"width:100%;\"><tbody><tr><td style=3D\"direction:ltr;font-size:0px;padding:20px 0;text-align:cen=\r\n"
+            "ter;\"><div class=3D\"mj-column-per-100\" style=3D\"font-size:0px;text-align:left;display:inline-block;width:100%;\">=\r\n"
+            "<table role=3D\"presentation\" width=3D\"100%\"><tbody><tr><td align=3D\"left\" style=3D\"font-size:0px;padding:10p=\r\n"
+            "x 25px;\"><div style=3D\"font-family:Arial;font-size:16px;line-height:1;color:#000000;\">=C2=A1Listo! Tu pago fue =\r\n"
+            "aprobado</div></td></tr><tr><td style=3D\"font-size:0px\"><font size=3D\"3\">Ver detalle</font> gap</td></tr>=\r\n"
+            "</tbody></table></div></td></tr></tbody></table></div></div></body></html>\r\n"
+            "--b1--\r\n";
+        size_t vn;
+        char *vj = view_json(mj, sizeof mj - 1, &vn);
+        CHECK(vj && strstr(vj, "\"html\":") != NULL);
+        const char *hv = vj ? strstr(vj, "\"html\":") : NULL;
+        CHECK(hv && strstr(hv, "Tu pago fue aprobado") != NULL);            /* the cell's own sized text shows */
+        CHECK(hv && strstr(hv, "Ver detalle") != NULL);                     /* <font size> inside a 0px cell too */
+        CHECK(hv && strstr(hv, "gap") == NULL && strstr(hv, "Preheader") == NULL);   /* 0px text and the preheader don't */
+        free(vj);
+        CHECK(view_ok(mj, sizeof mj - 1, text, sizeof text));
+        size_t hn;
+        static const char z[] = "<div style=\"font-size:0\">x<span style=\"font-size:150%\">still hidden</span>"
+                                "<span style=\"font-size:12px\">shown</span><span style=\"font-size:small\">small</span></div>";
+        char *hz = html_sanitize(z, sizeof z - 1, &hn, &(HtmlStats){ 0 }, NULL, NULL);
+        CHECK(hz && !strstr(hz, "still hidden") && strstr(hz, "shown") && strstr(hz, "small") && !strstr(hz, "\"x\":\"x"));
+        free(hz);
+    }
+
     /* windows-1252 quoted-printable: curly quotes and the euro sign live in 0x80..0x9f */
     static const char cp1252[] = "Subject: =?windows-1252?Q?=93Oferta=94_=80?=\r\nContent-Type: text/plain; charset=\"windows-1252\"\r\n"
                                  "Content-Transfer-Encoding: quoted-printable\r\n\r\n=93quoted=94 =80 10 caf=E9=\r\n end\r\n";

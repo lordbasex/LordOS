@@ -217,6 +217,7 @@ typedef struct {
     unsigned has_color : 1, has_bg : 1;
     double fs;          /* 0 = the app's default */
     int link;           /* -1 = no link */
+    unsigned zero : 1;  /* font-size 0: its own text is invisible, but a child that sets a size shows (MJML's columns) */
 } IStyle;
 
 typedef struct {
@@ -282,16 +283,23 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             if (strcasestr(val, "line-through")) is->st = 1;
         } else if (!strcmp(prop, "font-family")) is->mono = strcasestr(val, "mono") || strcasestr(val, "courier") || strcasestr(val, "consolas");
         else if (!strcmp(prop, "font-size")) {
-            if (parse_len(val, base, &px, &pct)) { double v = pct ? base * px / 100 : px; if (v <= 0.5) bs->hidden = 1; else is->fs = v < 8 ? 8 : v > 48 ? 48 : v; }
-            else if (!strcasecmp(val, "small")) is->fs = 12; else if (!strcasecmp(val, "x-small")) is->fs = 10;
-            else if (!strcasecmp(val, "large")) is->fs = 18; else if (!strcasecmp(val, "x-large")) is->fs = 24; else if (!strcasecmp(val, "xx-large")) is->fs = 32;
-            else if (!strcasecmp(val, "medium")) is->fs = 15;
+            /* font-size 0 hides only the element's own text, as in a browser: e-mail builders (MJML, Mercado Pago's)
+             * set it on every layout cell to drop the gaps between inline blocks, and the text inside sets its own
+             * size again. It used to hide the whole element: the message showed nothing (0.8.9.6.3~ws187 QA) */
+            if (parse_len(val, base, &px, &pct)) {
+                double v = pct ? (is->zero ? 0 : base) * px / 100 : px;
+                if (v <= 0.5) is->zero = 1; else { is->zero = 0; is->fs = v < 8 ? 8 : v > 48 ? 48 : v; }
+            }
+            else if (!strcasecmp(val, "small")) { is->fs = 12; is->zero = 0; } else if (!strcasecmp(val, "x-small")) { is->fs = 10; is->zero = 0; }
+            else if (!strcasecmp(val, "large")) { is->fs = 18; is->zero = 0; } else if (!strcasecmp(val, "x-large")) { is->fs = 24; is->zero = 0; }
+            else if (!strcasecmp(val, "xx-large")) { is->fs = 32; is->zero = 0; }
+            else if (!strcasecmp(val, "medium")) { is->fs = 15; is->zero = 0; }
         } else if (!strcmp(prop, "font")) {
             /* shorthand: only weight and size */
             if (strcasestr(val, "bold")) is->b = 1;
             if (strcasestr(val, "italic")) is->i = 1;
             const char *p = val;
-            while (*p) { if (isdigit((unsigned char)*p) && parse_len(p, base, &px, &pct) && !pct && px >= 6) { is->fs = px > 48 ? 48 : px; break; } while (*p && *p != ' ') p++; while (*p == ' ') p++; }
+            while (*p) { if (isdigit((unsigned char)*p) && parse_len(p, base, &px, &pct) && !pct && px >= 6) { is->fs = px > 48 ? 48 : px; is->zero = 0; break; } while (*p && *p != ' ') p++; while (*p == ' ') p++; }
         } else if (!strcmp(prop, "text-align")) {
             bs->align = sw(val, "center") ? 'c' : (sw(val, "right") || sw(val, "end")) ? 'e' : sw(val, "justify") ? 'j' : 's';
         } else if (!strcmp(prop, "white-space")) is->pre = sw(val, "pre");
@@ -467,6 +475,7 @@ static void add_text(H *h, const char *s, size_t n) {
     for (size_t i = 0; i < n;) {
         uint32_t cp = next_cp(s, n, &i);
         if (invisible(cp)) continue;
+        if (h->cur.zero) continue;          /* font-size 0: not shown (and no space either) */
         if (!h->cur.pre && (cp == ' ' || cp == '\t' || cp == '\n' || cp == '\r' || cp == '\f')) { if (!h->line_start) h->space = 1; continue; }
         if (h->cur.pre && cp == '\r') continue;
         if (h->cur.pre && cp == '\n') {
@@ -771,6 +780,7 @@ static void legacy_attrs(Attr *a, int na, IStyle *is, BStyle *bs, const char *ta
             if (k < 1) k = 1;
             if (k > 7) k = 7;
             is->fs = fsz[k];
+            is->zero = 0;
         }
         if ((v = attr(a, na, "face"))) is->mono = strcasestr(v, "mono") || strcasestr(v, "courier");
     }

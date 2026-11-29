@@ -889,6 +889,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Mail: messages built like MJML's (a Mercado Pago receipt) showed an empty white box instead of their body**
+  (0.8.9.6.3~ws187 QA). E-mail builders put `font-size:0px` on every layout cell and column to drop the gaps between
+  inline blocks, and the text inside sets its own size again. lord-maild's sanitizer (`server/src/mail/html.c`) took a
+  font size of 0 as "hidden" for the whole element, so every cell, and with it the whole message, was dropped: the
+  header showed, then the HTML view's empty paper (about 28 px). Now a size of 0 hides only the element's own text, as a
+  browser does; a child that sets a size (`font-size:16px`, `small`, `<font size>`, the `font` shorthand) shows again,
+  and a percentage of 0 stays 0. Text at size 0 (and its spaces) is still never shown, so hidden-text tricks stay
+  hidden. Test: `build/mail-test` (a whole multipart/alternative receipt in quoted-printable UTF-8 through the message
+  view: its sized text and a `<font size>` inside 0 px cells show, the 0 px text and the preheader don't; nested sizes).
 - **Hands: a person-only app lent from the Your turn card (handoff with `app`) can be prepared** (0.8.9.6.3~ws186 QA).
   After the person pressed "Open Backups and let Claude prepare it", the agent could read the lent Backups window but
   every action in it (`set_value` on a plain text field, a click, even a `{final}` button) was refused as
