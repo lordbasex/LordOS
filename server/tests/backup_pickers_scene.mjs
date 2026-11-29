@@ -63,13 +63,14 @@ const press = async (s, k = 0) => { const all = nodes(s); const n = all[k < 0 ? 
 const chainOf = (n) => { while (n && !globalThis.__lordTest.styles.get(n)?.color) n = parents.get(n); return n; };
 const openRow = async (s, done) => { let n = nodes(s)[0]; for (let i = 0; n && i < 5 && !done(); i++, n = parents.get(n)) await dbl(n); };
 
-check('Settings shown (no destination yet)', shown(backupEn.useFolder));
-check('two Choose… buttons', nodes(backupEn.choose).length === 2, String(nodes(backupEn.choose).length));
+check('Settings shown (no destination yet)', shown(backupEn.chooseFolder));
+check('Choose Folder… for the destination, Choose… for the exclusions', nodes(backupEn.chooseFolder).length === 1 && nodes(backupEn.choose).length === 1, String(nodes(backupEn.choose).length));
+check('the typed-path field is hidden until Type a Path…', !shown(backupEn.folderPlaceholder) && shown(backupEn.typePath));
 check('the Cloud mount is not a destination row', !shown('Drive'));
 
 // ---- the destination ----
-await clickText(backupEn.choose, () => shown(backupEn.pickDest), 0);
-check('Choose… opens the destination dialog', shown(backupEn.pickDest));
+await clickText(backupEn.chooseFolder, () => shown(backupEn.pickDest), 0);
+check('Choose Folder… opens the destination dialog', shown(backupEn.pickDest));
 check('the dialog lists the disk', shown('USB'));
 check('the dialog has no Cloud section or account', !shown('Drive'));
 // into ~/Cloud, then select the account's folder: the button is off, with the note
@@ -86,9 +87,11 @@ await press('Saved');
 await clickText('Choose this folder', () => configured.length > 0);
 check('a disk\'s folder becomes the destination', cfg.dest === `${DISK}/Saved`, JSON.stringify(cfg));
 check('the dialog closed', !shown(backupEn.pickDest));
+check('one row says where: the disk and the folder in it', shown(backupEn.goesTo.replace('{disk}', 'USB').replace('{path}', 'Saved')));
+check('…with Change… and no Choose Folder…', shown(backupEn.change) && !shown(backupEn.chooseFolder));
 
 // ---- the exclusions ----
-await clickText(backupEn.choose, () => shown(backupEn.pickExclude), 1);
+await clickText(backupEn.choose, () => shown(backupEn.pickExclude), 0);
 check('Choose… opens the exclusion dialog', shown(backupEn.pickExclude));
 await openRow('Videos', () => shown('Large'));
 await press('Large');
@@ -123,7 +126,7 @@ check('…and the error is gone', !shown(backupEn.excludeHome) && !shown(backupE
 // the dialog opens on the destination (the disk's Saved); this harness has only the shell catalog, so the proposed name
 // is its key, files.newFolder
 const NEW = `${DISK}/Saved/files.newFolder`;
-await clickText(backupEn.choose, () => shown(backupEn.pickDest), 0);
+await clickText(backupEn.change, () => shown(backupEn.pickDest), 0);
 check('New Folder\'s button in a folder dialog', nodes('+').length > 0);
 await clickText('+', () => shown('Create'), -1);
 check('New Folder asks for a name', shown('Create') && shown('files.newFolder'));

@@ -625,6 +625,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **Backups: the Destination box says what was chosen** (2026-11-29, the maintainer's QA). After choosing a folder
+  the box still showed an empty "Folder, for example ~/Backups" field with Use Folder and Choose…, which read as if
+  nothing had been chosen, and a disk's row showed its ✓ only when the destination was the disk's root. Now, with a
+  destination, one row says where the backups go: the disk and the folder inside it ("Backups go to HD08TB › backups",
+  es: *Copias en HD08TB › backups*), or the short path off every listed disk, with the free space, Change… (opens the
+  folder dialog) and Stop Using. Without one, a primary Choose Folder… opens the dialog. The typed-path field with Use
+  Folder is hidden behind a small Type a Path… button, in both cases. A disk's ✓ shows for its root or any folder
+  inside it (a `/` boundary, the deepest mount for a disk inside another; `within`, `destPlace` in
+  `apps/backup/model.js`). A destination lord-server refuses (`backup.destInHome`, `backup.destCloud`, …) is shown in
+  the box, also for a saved one the engine won't use. Four new strings (`backup.chooseFolder`, `backup.typePath`,
+  `backup.change`, `backup.goesTo`) in all 35 languages. Hands marks unchanged: the disk rows, Use Folder and Stop
+  Using stay final; Change… and Type a Path… only open something.
 - **Hands: the violet banner stays during the person's turn** (2026-11-29, the maintainer's decision after the ws185
   QA). The Your turn card used to replace it, which looked like Hands had stopped. The pill now stays on every display,
   waiting ("Claude Code is waiting for your turn", es: *Claude Code espera tu turno*; all 35 languages), with Stop and
@@ -1271,6 +1283,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `tests/backup_model_test.mjs`: `within` (root, inside, trailing slashes, a look-alike prefix) and `destPlace` (the
+  folder inside a disk, the deepest mount, off every disk, no destination). `backup_pickers_scene` (31 checks): Choose
+  Folder… without a destination, the typed field hidden until Type a Path…, the "disk › folder" row after a pick, and
+  New Folder reached through Change….
 - `tests/windowbuttons_test.mjs` grows to 53 checks: the side per style (its own choice, then the old one for every
   style, then its own place; a style that can't move them), what Settings shows left to right and right to left, the
   patch keeping the other styles, and Flow right / Classic left through the frame's order and GTK's layout.

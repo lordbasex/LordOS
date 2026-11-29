@@ -46,3 +46,27 @@ export function restoreTarget(rel, picked) {
 
 // The last element of a path, for "Restoring 2 of 5: name" and a failed item's line.
 export const baseName = (rel) => String(rel || '').split('/').filter(Boolean).pop() || '';
+
+// The Destination box (Settings): is path the folder root or inside it? A '/' boundary, so /media/u/Disk2 is not on
+// /media/u/Disk; trailing slashes don't count.
+const trim = (p) => { const s = String(p ?? ''); const t = s.replace(/\/+$/, ''); return t || (s ? '/' : ''); };
+export function within(path, root) {
+  const p = trim(path), r = trim(root);
+  if (!p || !r) return false;
+  return p === r || p.startsWith(r === '/' ? '/' : `${r}/`);
+}
+
+// Where the destination is: on which listed disk (the deepest mount that holds it, for a disk mounted inside another)
+// and the path inside it ('' at the disk's root) → { vol, rel } | { vol: null } off every disk | null with no destination.
+export function destPlace(dest, vols) {
+  const d = trim(dest);
+  if (!d) return null;
+  let best = null;
+  for (const v of Array.isArray(vols) ? vols : []) {
+    if (!v || typeof v.path !== 'string' || !within(d, v.path)) continue;
+    if (!best || trim(v.path).length > trim(best.path).length) best = v;
+  }
+  if (!best) return { vol: null, rel: '' };
+  const r = trim(best.path);
+  return { vol: best, rel: d === r ? '' : d.slice(r === '/' ? 1 : r.length + 1) };
+}
