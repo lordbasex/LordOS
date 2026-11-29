@@ -48,6 +48,21 @@ eq('Celeste\'s wallpaper from the catalog', by('celeste').wallpaperId, 'anime-15
 eq('Celeste\'s points in Spanish', localList(raw.themes.find((t) => t.id === 'celeste').points, 'es').length > 0, true);
 eq('a style in several categories', by('luna').categories, ['retro', 'familiar']);
 
+// forward compatibility: a newer catalog's fields this LordOS doesn't know (at the top, in a style, in a category, a
+// language it doesn't have) change nothing and never reach an entry (lord-server leaves them out of the clean copy too)
+{
+  const newer = {
+    ...catalog, newTop: { x: 1 }, categories: catalog.categories.map((c) => ({ ...c, icon: 'FWDX', name: { ...c.name, xx: 'FWDX' } })),
+    themes: catalog.themes.map((t) => ({ ...t, badge: { url: 'FWDX' }, description: { ...t.description, xx: 'FWDX' }, futureFlag: true })),
+  };
+  const a = mergeStyles(installed, catalog, { lang: 'es', lordosVersion: '0.8.9.6.3' });
+  const b = mergeStyles(installed, newer, { lang: 'es', lordosVersion: '0.8.9.6.3' });
+  eq('unknown fields: the same styles and actions', b.map((e) => [e.id, e.action]), a.map((e) => [e.id, e.action]));
+  eq('unknown fields: never copied into an entry', JSON.stringify(b).includes('FWDX') || b.some((e) => 'badge' in e || 'futureFlag' in e), false);
+  eq('unknown fields: the categories still group', styleCategories(b, newer).map((c) => [c.id, c.count]), styleCategories(a, catalog).map((c) => [c.id, c.count]));
+  eq('a language it does not know: the person\'s own still shown', by('celeste', b).description, by('celeste', a).description);
+}
+
 // a community style installed from a file at an older version: Update; at the same version: Apply
 const cel = (version, extra = {}) => ({ id: 'celeste', name: 'Celeste', description: '', current: false, community: true, official: false, installed: true,
   author: 'u/ExcuseOutside4981', version, installedVersion: version, user: true, trusted: true, caps: [], source: 'file', zipSha256: '', revoked: false, options: [], ...extra });

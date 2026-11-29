@@ -5,8 +5,10 @@
  *   - the signature: catalog.json.sig is base64 of the Ed25519 signature over the catalog's exact bytes, made with the
  *     LordOS release key (the same key and form as SHA256SUMS.sig; the catalog's "kind" keeps one from passing as the
  *     other);
- *   - the format: every limit of docs/design/themes-catalog.schema.json (additionalProperties false everywhere, the id,
- *     URL, hash and text patterns, sizes, counts) and the checks a schema can't say (tools/themes-catalog.mjs
+ *   - the format: every limit of docs/design/themes-catalog.schema.json for the fields it knows (the id, URL, hash and
+ *     text patterns, sizes, counts; a field or a language it doesn't know is ignored, never handed on, so a newer
+ *     additive field doesn't make an older LordOS refuse the catalog; "format" other than 1 is the hard break, refused)
+ *     and the checks a schema can't say (tools/themes-catalog.mjs
  *     checkCatalog: unique ids, known categories, a zip only for a community style and exactly at its release URL, repo
  *     and screenshots in the repository that matches "official", the same number of points in every language, the
  *     order, a revoked archive not listed, expires after updated), at most TC_CATALOG_MAX bytes;

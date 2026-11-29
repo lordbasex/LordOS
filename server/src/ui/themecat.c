@@ -173,33 +173,34 @@ static int int_ok(const JVal *v, double lo, double hi) {
     return v && v->type == J_NUM && v->num >= lo && v->num <= hi && v->num == (double)(long long)v->num;
 }
 
-/* every key of obj is one of keys (NULL-terminated) */
-static int only_keys(const JVal *obj, const char *const *keys, char *why, size_t why_n, const char *where) {
-    for (const JVal *k = obj->kid; k; k = k->next) {
-        int known = 0;
-        for (int i = 0; keys[i] && !known; i++) known = !strcmp(k->key, keys[i]);
-        if (!known) { WHY("%s: unknown field \"%.40s\"", where, k->key); return 0; }
-    }
-    return 1;
+/* key is one of keys (NULL-terminated). Forward compatibility (0.8.9.6.3): a reader ignores a field it doesn't know
+ * in any object of the catalog (and a language it doesn't know in a text), so a catalog published with a newer
+ * additive field still verifies on an older LordOS; an incompatible change bumps "format", which stays a hard break.
+ * Ignored means neither checked nor kept: tc_clean_json hands JavaScript known fields and languages only. The catalog
+ * is Ed25519-signed with the release key and its sequence and expiry are checked, and every limit (its size, the
+ * parser's depth and counts) still holds for what is ignored. */
+static int known_key(const char *k, const char *const *keys) {
+    for (int i = 0; keys[i]; i++) if (!strcmp(k, keys[i])) return 1;
+    return 0;
 }
 
-/* {lang: text} with en, es and pt */
+/* {lang: text} with en, es and pt; a language this LordOS doesn't know is ignored */
 static int texts_ok(const JVal *v, size_t max, char *why, size_t why_n, const char *where) {
     if (!v || v->type != J_OBJ) { WHY("%s: must be an object", where); return 0; }
     for (const JVal *k = v->kid; k; k = k->next) {
-        if (!lang_ok(k->key)) { WHY("%s: unknown language \"%.20s\"", where, k->key); return 0; }
+        if (!lang_ok(k->key)) continue;
         if (k->type != J_STR || !text_ok(k->str, max)) { WHY("%s.%s: bad text", where, k->key); return 0; }
     }
     if (!json_get(v, "en") || !json_get(v, "es") || !json_get(v, "pt")) { WHY("%s: needs en, es and pt", where); return 0; }
     return 1;
 }
 
-/* {lang: [1..5 texts of ≤90]} with en, es and pt, the same count in every language */
+/* {lang: [1..5 texts of ≤90]} with en, es and pt, the same count in every language it knows */
 static int points_ok(const JVal *v, char *why, size_t why_n, const char *where) {
     if (!v || v->type != J_OBJ) { WHY("%s: must be an object", where); return 0; }
     long count = -1;
     for (const JVal *k = v->kid; k; k = k->next) {
-        if (!lang_ok(k->key)) { WHY("%s: unknown language \"%.20s\"", where, k->key); return 0; }
+        if (!lang_ok(k->key)) continue;
         if (k->type != J_ARR || k->len < 1 || k->len > 5) { WHY("%s.%s: 1 to 5 lines", where, k->key); return 0; }
         for (const JVal *x = k->kid; x; x = x->next)
             if (x->type != J_STR || !text_ok(x->str, 90)) { WHY("%s.%s: bad line", where, k->key); return 0; }
@@ -272,9 +273,7 @@ static int zip_url_ok(const char *u, const char *id, const char *version) {
 
 /* {url, size, sha256} */
 static int file_ok(const JVal *v, TcFile *f, uint32_t min, uint32_t max, char *why, size_t why_n, const char *where) {
-    static const char *const keys[] = { "url", "size", "sha256", NULL };
     if (!v || v->type != J_OBJ) { WHY("%s: must be an object", where); return 0; }
-    if (!only_keys(v, keys, why, why_n, where)) return 0;
     const char *url = json_str(v, "url"), *sha = json_str(v, "sha256");
     const JVal *size = json_get(v, "size");
     if (!url || strlen(url) > TC_URL_MAX) { WHY("%s.url: missing or too long", where); return 0; }
@@ -289,13 +288,15 @@ static int file_ok(const JVal *v, TcFile *f, uint32_t min, uint32_t max, char *w
 
 static const char *const SKETCH[] = { "menubar", "dock", "taskbar", "rail", "pills", "frame", NULL };
 
+/* a style's fields JavaScript gets as they are (all checked by theme_ok); shots and zip are reduced, gallery left out,
+ * any other field ignored */
+static const char *const THEME_PLAIN[] = { "id", "name", "official", "author", "organization", "license", "version",
+    "minLordOS", "categories", "description", "points", "wallpaper", "sketch", "repo", NULL };
+
 static int theme_ok(const JVal *t, const JVal *cats, TcTheme *out, char *why, size_t why_n, int idx) {
-    static const char *const keys[] = { "id", "name", "official", "author", "organization", "license", "version", "minLordOS",
-        "categories", "description", "points", "wallpaper", "sketch", "shots", "gallery", "repo", "zip", NULL };
     char where[48];
     snprintf(where, sizeof where, "themes[%d]", idx);
     if (!t || t->type != J_OBJ) { WHY("%s: must be an object", where); return 0; }
-    if (!only_keys(t, keys, why, why_n, where)) return 0;
     const char *id = json_str(t, "id");
     if (!tc_id_ok(id)) { WHY("%s.id: bad id", where); return 0; }
     snprintf(where, sizeof where, "theme %s", id);
@@ -343,7 +344,6 @@ static int theme_ok(const JVal *t, const JVal *cats, TcTheme *out, char *why, si
     const JVal *shots = json_get(t, "shots");
     static const char *const shot_keys[] = { "dark", "light", NULL };
     if (!shots || shots->type != J_OBJ) { WHY("%s.shots: must be an object", where); return 0; }
-    if (!only_keys(shots, shot_keys, why, why_n, where)) return 0;
     for (int k = 0; k < 2; k++) {
         const JVal *s = json_get(shots, shot_keys[k]);
         if (!s) continue;
@@ -358,7 +358,6 @@ static int theme_ok(const JVal *t, const JVal *cats, TcTheme *out, char *why, si
     const JVal *gal = json_get(t, "gallery");
     if (gal) {
         if (gal->type != J_OBJ) { WHY("%s.gallery: must be an object", where); return 0; }
-        if (!only_keys(gal, shot_keys, why, why_n, where)) return 0;
         for (int k = 0; k < 2; k++) {
             const JVal *list = json_get(gal, shot_keys[k]);
             if (!list) continue;
@@ -395,11 +394,10 @@ int tc_parse(const char *text, size_t n, TcCatalog *out, char *why, size_t why_n
     if (json_parse(text, n, &d, err, sizeof err)) { WHY("not JSON: %s", err); return -1; }
     int ok = 0;
     const JVal *r = d.root;
-    static const char *const keys[] = { "format", "kind", "sequence", "updated", "expires", "categories", "themes", "revoked", NULL };
     const JVal *cats, *themes, *rev, *seq;
     long long up, ex;
     if (!r || r->type != J_OBJ) { WHY("not an object"); goto done; }
-    if (!only_keys(r, keys, why, why_n, "catalog")) goto done;
+    /* the hard break: a catalog of another format (an incompatible change) is refused whole */
     if (!int_ok(json_get(r, "format"), 1, 1)) { WHY("format: must be 1"); goto done; }
     if (!json_str(r, "kind") || strcmp(json_str(r, "kind"), "lordos-themes-catalog")) { WHY("kind: not a desktop styles catalog"); goto done; }
     seq = json_get(r, "sequence");
@@ -411,8 +409,7 @@ int tc_parse(const char *text, size_t n, TcCatalog *out, char *why, size_t why_n
     cats = json_get(r, "categories");
     if (!cats || cats->type != J_ARR || cats->len < 1 || cats->len > TC_CATS_MAX) { WHY("categories: 1 to %d", TC_CATS_MAX); goto done; }
     for (const JVal *c = cats->kid; c; c = c->next) {
-        static const char *const ckeys[] = { "id", "name", NULL };
-        if (c->type != J_OBJ || !only_keys(c, ckeys, why, why_n, "categories")) { if (c->type != J_OBJ) WHY("categories: must be objects"); goto done; }
+        if (c->type != J_OBJ) { WHY("categories: must be objects"); goto done; }
         const char *id = json_str(c, "id");
         if (!slug_ok(id, 32)) { WHY("categories: bad id"); goto done; }
         for (const JVal *e = cats->kid; e != c; e = e->next) if (!strcmp(json_str(e, "id"), id)) { WHY("categories: %s twice", id); goto done; }
@@ -439,9 +436,8 @@ int tc_parse(const char *text, size_t n, TcCatalog *out, char *why, size_t why_n
         if (rev->type != J_ARR || rev->len > TC_REVOKED_MAX) { WHY("revoked: at most %d", TC_REVOKED_MAX); goto done; }
         int i = 0;
         for (const JVal *v = rev->kid; v; v = v->next, i++) {
-            static const char *const rkeys[] = { "id", "sha256", "reason", NULL };
             static const char *const reasons[] = { "security", "broken", "license", "author-request", NULL };
-            if (v->type != J_OBJ || !only_keys(v, rkeys, why, why_n, "revoked")) { if (v->type != J_OBJ) WHY("revoked: must be objects"); goto done; }
+            if (v->type != J_OBJ) { WHY("revoked: must be objects"); goto done; }
             const char *id = json_str(v, "id"), *sha = json_str(v, "sha256"), *why_r = json_str(v, "reason");
             int known = 0;
             for (int k = 0; why_r && reasons[k] && !known; k++) known = !strcmp(why_r, reasons[k]);
@@ -519,6 +515,22 @@ static void emit(JBuf *b, const JVal *v) {
     }
 }
 
+/* {lang: ...} with the languages this LordOS knows only (texts_ok/points_ok checked those; the reader refuses a key
+ * twice, so each is the value checked) */
+static void emit_langs(JBuf *b, const JVal *v) {
+    jb_raw(b, "{");
+    int first = 1;
+    for (const JVal *x = v->kid; x; x = x->next) {
+        if (!lang_ok(x->key)) continue;
+        if (!first) jb_raw(b, ",");
+        first = 0;
+        jb_str(b, x->key);
+        jb_raw(b, ":");
+        emit(b, x);
+    }
+    jb_raw(b, "}");
+}
+
 char *tc_clean_json(const char *text, size_t n, const TcCatalog *c, long long now, const char *lordos) {
     JDoc d;
     if (!text || !c || json_parse(text, n, &d, NULL, 0)) return NULL;
@@ -528,8 +540,16 @@ char *tc_clean_json(const char *text, size_t n, const TcCatalog *c, long long no
     jb_str(&b, json_str(d.root, "updated"));
     jb_raw(&b, ",\"expires\":");
     jb_str(&b, json_str(d.root, "expires"));
-    jb_printf(&b, ",\"expired\":%s,\"categories\":", now > c->expires ? "true" : "false");
-    emit(&b, json_get(d.root, "categories"));
+    jb_printf(&b, ",\"expired\":%s,\"categories\":[", now > c->expires ? "true" : "false");
+    for (const JVal *k = json_get(d.root, "categories")->kid; k; k = k->next) {
+        if (k != json_get(d.root, "categories")->kid) jb_raw(&b, ",");
+        jb_raw(&b, "{\"id\":");
+        jb_str(&b, json_str(k, "id"));
+        jb_raw(&b, ",\"name\":");
+        emit_langs(&b, json_get(k, "name"));
+        jb_raw(&b, "}");
+    }
+    jb_raw(&b, "]");
     jb_raw(&b, ",\"themes\":[");
     int i = 0;
     for (const JVal *t = json_get(d.root, "themes")->kid; t; t = t->next, i++) {
@@ -538,12 +558,13 @@ char *tc_clean_json(const char *text, size_t n, const TcCatalog *c, long long no
         jb_raw(&b, "{");
         int first = 1;
         for (const JVal *x = t->kid; x; x = x->next) {
-            if (!strcmp(x->key, "shots") || !strcmp(x->key, "zip") || !strcmp(x->key, "gallery")) continue;
+            if (!known_key(x->key, THEME_PLAIN)) continue;     /* shots, zip and gallery below; unknown ones never */
             if (!first) jb_raw(&b, ",");
             first = 0;
             jb_str(&b, x->key);
             jb_raw(&b, ":");
-            emit(&b, x);
+            if (!strcmp(x->key, "description") || !strcmp(x->key, "points")) emit_langs(&b, x);
+            else emit(&b, x);
         }
         jb_printf(&b, ",\"shots\":{\"dark\":%s,\"light\":%s}", th->shot[0].have ? "true" : "false", th->shot[1].have ? "true" : "false");
         if (th->zip.have) jb_printf(&b, ",\"zip\":{\"size\":%u,\"sha256\":\"%s\"}", th->zip.size, th->zip.sha256);

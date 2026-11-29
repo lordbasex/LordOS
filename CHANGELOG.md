@@ -579,6 +579,24 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   failed: not a function"; after: both render, never taken off). Reproduced and checked with
   `theme_gallery_headless.sh` on Celeste's folder with a click on the quick block: taken off before, the Sidebar opens
   after.
+- **The signed themes catalog is forward compatible: an older LordOS no longer refuses a catalog with a new field**
+  (2026-11-29; docs/design/THEMES-CATALOG.md §2.2 "Compatibility"). lord-server's catalog parser
+  (`server/src/ui/themecat.c`) refused any field it didn't know, so every LordOS already installed would have refused
+  the whole published catalog the day it gained an additive field (as the new `gallery`), and Appearance's community
+  section would have stayed on its old copy or empty. Readers now ignore a field they don't know in any object of the
+  catalog (top level, category, style, `shots`, `gallery`, a `{ url, size, sha256 }`, a `revoked` entry) and a
+  language they don't know in a text or `points`; ignored means neither checked nor kept: `tc_clean_json` builds
+  Appearance's copy from an allowlist of known style fields and known languages, so an unknown field never reaches
+  JavaScript. Every known field keeps its strict check, all limits still cover what is ignored (256 KB, the reader's
+  depth, a key twice refused), and `format` stays the hard break: any other `format` is refused whole (an incompatible
+  change bumps it). Safe because the catalog is Ed25519-signed with the release key and its sequence and expiry are
+  checked. The writer (`tools/themes-catalog.mjs`, the schema's `additionalProperties: false`) stays strict.
+  Appearance's model (`sdk/themecatalog.js` `mergeStyles`) already read only the fields it knows. Tests: `themecat-test`
+  3,145 checks (new: 10 unknown fields or languages ignored and not handed on, an unknown field doesn't relax a known
+  one, an unknown language never stands in for en, format 0/2/1.5/text/missing refused, format 2 with a new field
+  refused, an unknown field over 256 KB or nested too deeply refused; a gallery mode it doesn't know is now ignored; the
+  service refuses a signed catalog of another format); `theme_catalog_model_test` (unknown fields change no style,
+  action or category and are never copied into an entry).
 - **`pkexec --disable-internal-agent` from a terminal, and apps that ask polkit over D-Bus, get LordOS's password
   prompt** (#293; approved by the maintainer on 2026-11-29, recorded in AGENTS.md; docs/PRIVACY.md "Authentication for
   Linux apps"). From a terminal, lord-pkexec stepped aside so pkexec could use its own text prompt, and

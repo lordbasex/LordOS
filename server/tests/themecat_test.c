@@ -129,6 +129,89 @@ static void test_signature(const char *cat) {
     CHECK(!tc_sig_verify((const uint8_t *)sums, strlen(sums), sig, strlen(sig), pub) && !parses(sums), "a signed SHA256SUMS isn't a catalog");
 }
 
+/* forward compatibility (0.8.9.6.3): a field (or a language) this LordOS doesn't know, in any object of the catalog, is
+ * ignored, so a catalog with a newer additive field (as `gallery` was) still verifies on an older LordOS; it is never
+ * handed to JavaScript; the known fields stay checked as strictly; "format" is the hard break */
+static void test_forward(const char *cat) {
+    static const struct { const char *from, *to, *what, *marker; } cases[] = {
+        { "\"format\": 1,", "\"format\": 1, \"tracking\": \"FWDX\",", "an unknown top field", "FWDX" },
+        { "\"format\": 1,", "\"format\": 1, \"mirrors\": [ { \"url\": \"https://FWDX.example/\" } ],", "an unknown top field holding an object", "FWDX" },
+        { "\"id\": \"default\",", "\"id\": \"default\", \"install\": \"FWDX hook\",", "an unknown style field", "FWDX" },
+        { "\"id\": \"default\",", "\"id\": \"default\", \"badge\": { \"url\": \"https://FWDX.example/b.png\", \"n\": [1, 2] },", "an unknown style field holding an object", "FWDX" },
+        { "\"id\": \"familiar\",", "\"id\": \"familiar\", \"icon\": \"FWDX\",", "an unknown category field", "FWDX" },
+        { "\"en\": \"Familiar\",", "\"en\": \"Familiar\", \"xx\": \"FWDX\",", "a language this LordOS doesn't know", "FWDX" },
+        { "\"Snap windows to the edges of the screen\"\n        ],", "\"Snap windows to the edges of the screen\"\n        ], \"xx\": [ \"FWDX\" ],",
+          "points in a language this LordOS doesn't know (any count)", "FWDX" },
+        { "\"size\": 1106278,", "\"size\": 1106278, \"width\": \"FWDX\",", "an unknown field in a screenshot", "FWDX" },
+        { "\"dark\": {\n          \"url\": \"https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe",
+          "\"dusk\": { \"url\": \"https://FWDX.example/\" }, \"dark\": {\n          \"url\": \"https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe",
+          "a screenshot mode this LordOS doesn't know", "FWDX" },
+        { "\"size\": 86037,", "\"size\": 86037, \"mirror\": \"https://FWDX.example/z.zip\",", "an unknown field in a zip", "FWDX" },
+    };
+    for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+        char *m = repl(cat, cases[i].from, cases[i].to);
+        CHECK(m, "%s: the fixture has no \"%.60s\"", cases[i].what, cases[i].from);
+        if (!m) continue;
+        static TcCatalog fc;
+        char w[160] = "";
+        int r = tc_parse(m, strlen(m), &fc, w, sizeof w);
+        CHECK(r == 0 && fc.nthemes == 6 && fc.ncats == 5, "%s: ignored (%s)", cases[i].what, w);
+        if (!r) {
+            char *clean = tc_clean_json(m, strlen(m), &fc, tc_time("2026-12-01T00:00:00Z"), "0.8.9.6.3");
+            JDoc d;
+            CHECK(clean && !strstr(clean, cases[i].marker), "%s: not handed to JavaScript", cases[i].what);
+            CHECK(clean && !json_parse(clean, strlen(clean), &d, NULL, 0), "%s: the cleaned copy is JSON", cases[i].what);
+            if (clean) json_free(&d);
+            CHECK(clean && strstr(clean, "\"name\":\"Flow\"") && strstr(clean, "\"en\":\"Familiar\""), "%s: the known fields still there", cases[i].what);
+            free(clean);
+        }
+        free(m);
+    }
+    /* the known fields beside an unknown one are still checked as strictly */
+    {
+        char *m = repl(cat, "\"id\": \"default\",", "\"id\": \"default\", \"future\": 1,");
+        char *m2 = m ? repl(m, "\"name\": \"Flow\"", "\"name\": \"Flo\\u202ew\"") : NULL;
+        CHECK(m2 && !parses(m2), "an unknown field doesn't relax the known ones");
+        free(m);
+        free(m2);
+        m = repl(cat, "\"en\": \"Familiar\",", "\"xx\": \"Familiar\",");
+        CHECK(m && !parses(m), "a language it doesn't know never stands in for en");
+        free(m);
+    }
+    /* a key twice is still refused by the reader (sec/json.c), so no second, unchecked value can be handed on */
+    refused(cat, "\"name\": \"Flow\",", "\"name\": \"Flow\", \"name\": \"Flo\\u202ew\",", "a style field twice");
+    refused(cat, "\"format\": 1,", "\"format\": 1, \"format\": 2,", "format twice");
+    /* the hard break: another format is refused whole, with or without new fields */
+    refused(cat, "\"format\": 1", "\"format\": 2", "format 2 (an incompatible change)");
+    refused(cat, "\"format\": 1,", "\"format\": 2, \"newThing\": true,", "format 2 with a new field");
+    refused(cat, "\"format\": 1", "\"format\": 1.5", "a fractional format");
+    /* every limit still holds for what is ignored: the size of the whole catalog, the parser's depth */
+    {
+        size_t n = strlen(cat), pad = TC_CATALOG_MAX;
+        char *big = malloc(n + pad + 64);
+        char *at = strstr(cat, "\"format\": 1,");
+        size_t head = (size_t)(at - cat) + strlen("\"format\": 1,");
+        memcpy(big, cat, head);
+        size_t o = head;
+        o += (size_t)sprintf(big + o, " \"pad\": \"");
+        memset(big + o, 'a', pad);
+        o += pad;
+        o += (size_t)sprintf(big + o, "\",");
+        memcpy(big + o, cat + head, n - head + 1);
+        static TcCatalog bc;
+        char w[160];
+        CHECK(tc_parse(big, strlen(big), &bc, w, sizeof w) == -1, "an unknown field that takes the catalog over 256 KB refused");
+        free(big);
+        char deep[600] = "\"format\": 1, \"deep\": ";
+        for (int k = 0; k < 40; k++) strcat(deep, "[");
+        for (int k = 0; k < 40; k++) strcat(deep, "]");
+        strcat(deep, ",");
+        char *m = repl(cat, "\"format\": 1,", deep);
+        CHECK(m && !parses(m), "an unknown field nested too deeply refused");
+        free(m);
+    }
+}
+
 static void test_format(const char *cat) {
     static TcCatalog c;
     char why[160] = "";
@@ -146,8 +229,10 @@ static void test_format(const char *cat) {
     refused(cat, "\"sequence\": 1", "\"sequence\": 1.5", "a fractional sequence");
     refused(cat, "\"sequence\": 1", "\"sequence\": 4294967296", "a sequence over 32 bits");
     refused(cat, "\"sequence\": 1", "\"sequence\": \"1\"", "a sequence as text");
-    refused(cat, "\"format\": 1,", "\"format\": 1, \"tracking\": \"x\",", "an unknown top field");
-    refused(cat, "\"id\": \"default\",", "\"id\": \"default\", \"install\": \"hook\",", "an unknown style field");
+    refused(cat, "\"format\": 1", "\"format\": 0", "format 0");
+    refused(cat, "\"format\": 1", "\"format\": \"1\"", "a format as text");
+    refused(cat, "\"format\": 1,", "", "no format");
+    test_forward(cat);
     refused(cat, "\"id\": \"default\"", "\"id\": \"Default\"", "an uppercase id");
     refused(cat, "\"id\": \"default\"", "\"id\": \"../x\"", "a path as id");
     refused(cat, "\"id\": \"classic\"", "\"id\": \"default\"", "an id twice");
@@ -163,7 +248,7 @@ static void test_format(const char *cat) {
     refused(cat, "\"wallpaper\": \"lumo-celestial\"", "\"wallpaper\": \"../../etc\"", "a bad wallpaper id");
     refused(cat, "\"menubar\",", "\"menubar\", \"menubar\",", "a sketch part twice");
     refused(cat, "\"menubar\",", "\"rootkit\",", "an unknown sketch part");
-    refused(cat, "\"en\": \"Familiar\",", "\"xx\": \"Familiar\",", "an unknown language");
+    refused(cat, "\"en\": \"Familiar\",", "\"xx\": \"Familiar\",", "a category without en (its text under a language this LordOS doesn't know)");
     refused(cat, "\"es\": \"Conocidos\",", "", "a category without es");
     refused(cat, "\"Snap windows to the edges of the screen\"", "\"Snap windows to the edges of the screen\", \"One more\"", "points not the same count");
     /* addresses */
@@ -212,7 +297,7 @@ static void test_format(const char *cat) {
             { "{ \"dark\": [ " G_PIC("light-1.png") " ] }", 0, "a light picture in the dark list" },
             { "{ \"dark\": [ " G_PIC("dark.png") " ] }", 0, "the cover in the gallery" },
             { "{ \"dark\": [ " G_PIC("dark-1.gif") " ] }", 0, "a gallery picture that isn't png or jpg" },
-            { "{ \"dusk\": [] }", 0, "a mode that doesn't exist" },
+            { "{ \"dusk\": [ " G_PIC("dusk-1.png") " ] }", 1, "a mode this LordOS doesn't know (ignored)" },
             { "{ \"dark\": " G_PIC("dark-1.png") " }", 0, "a picture instead of a list" },
             { "[]", 0, "a gallery that isn't an object" },
             { "{ \"dark\": [ { \"url\": \"https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/main/flow/screenshots/dark-1.png\", \"size\": 1, \"sha256\": \"0b8f2efd00000000000000000000000000000000000000000000000000000000\" } ] }", 0, "a gallery picture not pinned" },
@@ -530,14 +615,16 @@ static void test_service(const char *cat) {
     tcs_status(&st);
     CHECK(st.sequence == 2 && !strcmp(st.error, "replay"), "the same sequence with other bytes refused");
     /* a format failure, validly signed */
-    char *badfmt = repl(v2, "\"sequence\": 2", "\"sequence\": 3, \"tracking\": 1"), sigf[100];
+    char *badfmt0 = repl(v2, "\"sequence\": 2", "\"sequence\": 3"), sigf[100];
+    char *badfmt = badfmt0 ? repl(badfmt0, "\"format\": 1", "\"format\": 2") : NULL;
+    free(badfmt0);
     sign(badfmt, seed, sigf);
     srv.catalog = badfmt;
     srv.sig = sigf;
     tcs_refresh(1);
     tcs_wait(3000);
     tcs_status(&st);
-    CHECK(st.sequence == 2 && !strcmp(st.error, "format"), "a signed catalog with an unknown field refused");
+    CHECK(st.sequence == 2 && !strcmp(st.error, "format"), "a signed catalog of another format refused");
     srv.fail_network = 1;
     tcs_refresh(1);
     tcs_wait(3000);

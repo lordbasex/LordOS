@@ -69,8 +69,23 @@ validates every catalog it writes or checks against that file, plus the checks a
 | `repo` | ✓ | ✓ | `https://github.com/<repo>/tree/<commit>/<folder>` in the right repository |
 | `zip` | — (refused) | required | `{ url, size, sha256 }`; the URL is exactly `https://github.com/lordbasex/LordOS-themes-community/releases/download/<id>-<version>/<id>-<version>.zip`; ≤ 32 MB (lord-themec's limit) |
 
-No field can carry anything else: `additionalProperties: false` everywhere, so no tracking parameter, remote script, or
-"install hook" can be smuggled in. URLs are only ever to the two repositories, by pattern.
+No field can carry anything else: the schema says `additionalProperties: false` everywhere, so the writer
+(`tools/themes-catalog.mjs`) never publishes a tracking parameter, remote script, or "install hook". URLs are only ever
+to the two repositories, by pattern.
+
+**Compatibility: readers ignore unknown fields; incompatible changes bump `format`.** The writer is strict, the readers
+are tolerant (0.8.9.6.3). lord-server (`server/src/ui/themecat.c`) ignores a field it doesn't know in any object of the
+catalog (the top level, a category, a style, `shots`, `gallery`, a `{ url, size, sha256 }`, a `revoked` entry) and a
+language it doesn't know in a text or `points`, so a catalog published with a new additive field (as `gallery` was)
+still verifies on every LordOS already installed instead of being refused whole. Ignored means neither checked nor
+kept: the copy for Appearance (`tc_clean_json`) has the known fields and languages only, never an unknown one. Every
+known field keeps its strict check, a known field never gets looser because an unknown one is beside it, and every
+limit still covers what is ignored (256 KB for the whole catalog, the reader's nesting depth, a key given twice
+refused). This is safe because the catalog is Ed25519-signed with the release key and its `sequence` and `expires` are
+checked (§3): only the maintainer can add a field. A change that older readers must not accept (a field whose meaning
+they would get wrong if they skipped it, a new required check) bumps `format`, which stays the hard break: a catalog
+of any other `format` is refused whole. Appearance's model (`sdk/themecatalog.js` `mergeStyles`) reads only the fields
+it knows too.
 
 ### 2.3 Checks beyond the schema (`checkCatalog`)
 
@@ -125,8 +140,9 @@ one more compiled-in key and nothing else changes.
 - It verifies the Ed25519 signature over the exact bytes with the compiled-in key (`server/src/pkg/crypto.c`, as
   `codesig.c` does), then parses with the strict reader (`server/src/sec/json.c`) and re-checks in C the limits of
   §2: kind, format, sizes, the id, URL and hash patterns, `official` against the repository, a zip only for community.
-- JS receives a **cleaned copy** (plain values, no URLs it can use to make LordOS fetch anything; the screenshot and zip
-  fields are reduced to an opaque index). JS never sees a catalog that didn't verify.
+  A field or language it doesn't know is ignored (§2.2); another `format` is refused.
+- JS receives a **cleaned copy** (plain values, known fields only, no URLs it can use to make LordOS fetch anything; the
+  screenshot and zip fields are reduced to an opaque index). JS never sees a catalog that didn't verify.
 
 ### 3.3 Rollback and freeze
 
@@ -275,7 +291,8 @@ theme repositories and in LordOS. Notes for that work:
 ## 10. Privacy
 
 - No account, no identifier, no cookie, no query string, a fixed `User-Agent: LordOS` (as other `lord-fetch` uses).
-  The site and the catalog have no analytics fields (the schema forbids unknown fields).
+  The site and the catalog have no analytics fields (the schema the writer checks forbids unknown fields; a reader
+  ignores one and never hands it on, §2.2).
 - Nothing is fetched until the person opens the community part of Appearance; a zip is downloaded **only** when they
   press Install. GitHub sees the download as any download (its own privacy terms); lordos.org's CloudFront logs see
   the catalog request like a page view (docs/legal "Cookies and statistics").
