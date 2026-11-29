@@ -204,5 +204,20 @@
   "sub.FileTools": "檔案工具",
   "sub.Calculator": "計算機",
   "sub.Archiving": "封存",
-  "sub.Clock": "時鐘"
+  "sub.Clock": "時鐘",
+  "lent.keptName": "{name}（來自 {app}）",
+  "lent.conflictTitle": "「{name}」在 {app} 開啟期間被變更了",
+  "lent.conflictBody": "兩個版本都已保留：{app} 的版本已另存在旁邊，名為「{saved}」。",
+  "lent.show": "顯示",
+  "lent.failedTitle": "無法將 {app} 對「{name}」的變更儲存到其所在資料夾",
+  "lent.failedBody": "LordOS 會將變更保留在 App 的副本中，並在下次儲存時重試。",
+  "lent.pendingTitle": "「{name}」有未儲存的變更",
+  "lent.pendingBody": "{app} 的最新版本未放回 {folder}。請在那裡復原，或將其移到垃圾桶。",
+  "lent.recover": "復原",
+  "lent.discard": "移到垃圾桶",
+  "lent.recoverFailed": "無法復原「{name}」。App 的副本仍保留。",
+  "lent.discardFailed": "無法將「{name}」的副本移到垃圾桶。",
+  "lent.readOnlyTitle": "「{name}」在 {app} 中以唯讀方式開啟",
+  "lent.remoteBody": "它位於網路或雲端資料夾中，LordOS 無法在那裡安全地放回已儲存的版本。若要編輯，請將它拷貝到「文件」資料夾。",
+  "lent.bigBody": "它超過 256 MB，太大，LordOS 無法借給 {app} 可編輯的副本。若要編輯，請將它拷貝到「文件」資料夾。"
 }

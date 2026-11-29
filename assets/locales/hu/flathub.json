@@ -204,5 +204,20 @@
   "sub.FileTools": "Fájleszközök",
   "sub.Calculator": "Számológépek",
   "sub.Archiving": "Archiválás",
-  "sub.Clock": "Órák"
+  "sub.Clock": "Órák",
+  "lent.keptName": "{name} ({app})",
+  "lent.conflictTitle": "A(z) „{name}” megváltozott, amíg a(z) {app} nyitva tartotta",
+  "lent.conflictBody": "Mindkét változat megmarad: a(z) {app} változata mellette van „{saved}” néven.",
+  "lent.show": "Megjelenítés",
+  "lent.failedTitle": "A(z) {app} módosításait a(z) „{name}” fájlban nem sikerült a mappájába menteni",
+  "lent.failedBody": "A LordOS megtartja őket az alkalmazás másolatában, és a következő mentéskor újra próbálja.",
+  "lent.pendingTitle": "Nem mentett módosítások: „{name}”",
+  "lent.pendingBody": "A(z) {app} utolsó változata nem került vissza ide: {folder}. Állítsa vissza oda, vagy helyezze a Kukába.",
+  "lent.recover": "Visszaállítás",
+  "lent.discard": "Áthelyezés a Kukába",
+  "lent.recoverFailed": "A(z) „{name}” nem állítható vissza. Az alkalmazás másolata megmarad.",
+  "lent.discardFailed": "A(z) „{name}” másolatát nem sikerült a Kukába helyezni.",
+  "lent.readOnlyTitle": "A(z) „{name}” csak olvasható módon nyílik meg itt: {app}",
+  "lent.remoteBody": "Hálózati vagy felhőmappában van, ahová a LordOS nem tud biztonságosan visszatenni egy mentett változatot. Másolja a Dokumentumok mappába a szerkesztéshez.",
+  "lent.bigBody": "256 MB-nál nagyobb, túl nagy ahhoz, hogy a LordOS szerkeszthető másolatot adjon a(z) {app} számára. Másolja a Dokumentumok mappába a szerkesztéshez."
 }

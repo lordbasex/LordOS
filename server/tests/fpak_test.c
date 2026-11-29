@@ -112,6 +112,32 @@ int main(void) {
     r.opened = "relative/x";
     CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
     r.opened = NULL;
+    /* "Open with" through a lent copy (fplent.h): only a copy in the app's own lent folder, after the id, no --filesystem */
+    {
+        char lent[1024], other[1024];
+        snprintf(lent, sizeof lent, "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/a b.odt", root);
+        r.lent = lent;
+        n = fpak_argv(&r, argv, buf, sizeof buf);
+        CHECK(n > 2 && !strcmp(argv[n - 1], lent) && !strcmp(argv[n - 2], "org.gnome.Calculator"));
+        int fs = 0;
+        for (int i = 0; i < n; i++) if (!strncmp(argv[i], "--filesystem=", 13)) fs = 1;
+        CHECK(!fs);
+        r.opened = "/home/a/x";                                   /* never both */
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
+        r.opened = NULL;
+        static const char *const bad[] = { "%s/.var/app/org.other.App/lordos-lent/0123456789abcdef0123456789abcdef/x",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef/x",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/a/b",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/..",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/",
+                                           "%s/.var/app/org.gnome.Calculator/0123456789abcdef0123456789abcdef/x", "/etc/passwd", NULL };
+        for (int i = 0; bad[i]; i++) {
+            snprintf(other, sizeof other, bad[i], root);
+            r.lent = other;
+            CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
+        }
+        r.lent = NULL;
+    }
     r.id = "org.gnome";
     CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
     r.id = "org.gnome.Calculator";

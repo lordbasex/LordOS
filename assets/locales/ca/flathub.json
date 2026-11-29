@@ -204,5 +204,20 @@
   "sub.FileTools": "Eines de fitxers",
   "sub.Calculator": "Calculadores",
   "sub.Archiving": "Arxivament",
-  "sub.Clock": "Rellotges"
+  "sub.Clock": "Rellotges",
+  "lent.keptName": "{name} (de {app})",
+  "lent.conflictTitle": "«{name}» ha canviat mentre {app} el tenia obert",
+  "lent.conflictBody": "Es conserven les dues versions: la de {app} s'ha desat al costat com a «{saved}».",
+  "lent.show": "Mostra",
+  "lent.failedTitle": "Els canvis de {app} a «{name}» no s'han pogut desar a la seva carpeta",
+  "lent.failedBody": "LordOS els conserva a la còpia de l'app i ho torna a provar al proper desament.",
+  "lent.pendingTitle": "Canvis sense desar a «{name}»",
+  "lent.pendingBody": "La darrera versió de {app} no s'ha retornat a {folder}. Recupera-la allà o mou-la a la Paperera.",
+  "lent.recover": "Recupera",
+  "lent.discard": "Mou a la Paperera",
+  "lent.recoverFailed": "No s'ha pogut recuperar «{name}». Es conserva la còpia de l'app.",
+  "lent.discardFailed": "No s'ha pogut moure a la Paperera la còpia de «{name}».",
+  "lent.readOnlyTitle": "«{name}» s'obre només de lectura a {app}",
+  "lent.remoteBody": "És en una carpeta de xarxa o del núvol, on LordOS no pot retornar una versió desada de manera segura. Copia'l a la carpeta Documents per editar-lo.",
+  "lent.bigBody": "Fa més de 256 MB, massa perquè LordOS presti a {app} una còpia editable. Copia'l a la carpeta Documents per editar-lo."
 }

@@ -204,5 +204,20 @@
   "sub.FileTools": "أدوات الملفات",
   "sub.Calculator": "الآلات الحاسبة",
   "sub.Archiving": "الأرشفة",
-  "sub.Clock": "الساعات"
+  "sub.Clock": "الساعات",
+  "lent.keptName": "{name} (من {app})",
+  "lent.conflictTitle": "تغيّر «{name}» بينما كان مفتوحًا في {app}",
+  "lent.conflictBody": "احتُفظ بالنسختين: حُفظت نسخة {app} بجانبه باسم «{saved}».",
+  "lent.show": "إظهار",
+  "lent.failedTitle": "تعذّر حفظ تغييرات {app} على «{name}» في مجلده",
+  "lent.failedBody": "يحتفظ LordOS بها في نسخة التطبيق ويعيد المحاولة عند الحفظ التالي.",
+  "lent.pendingTitle": "تغييرات غير محفوظة في «{name}»",
+  "lent.pendingBody": "لم تُعَد آخر نسخة من {app} إلى {folder}. استعدها هناك أو انقلها إلى المهملات.",
+  "lent.recover": "استعادة",
+  "lent.discard": "نقل إلى المهملات",
+  "lent.recoverFailed": "تعذّرت استعادة «{name}». نسخة التطبيق محفوظة.",
+  "lent.discardFailed": "تعذّر نقل نسخة «{name}» إلى المهملات.",
+  "lent.readOnlyTitle": "يُفتح «{name}» للقراءة فقط في {app}",
+  "lent.remoteBody": "إنه في مجلد شبكة أو سحابة، حيث لا يستطيع LordOS إعادة نسخة محفوظة بأمان. انسخه إلى مجلد المستندات لتحريره.",
+  "lent.bigBody": "حجمه أكبر من 256 ميغابايت، وهو كبير جدًا ليعير LordOS تطبيق {app} نسخة قابلة للتحرير. انسخه إلى مجلد المستندات لتحريره."
 }

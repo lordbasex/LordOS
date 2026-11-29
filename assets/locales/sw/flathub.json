@@ -204,5 +204,20 @@
   "sub.FileTools": "Zana za faili",
   "sub.Calculator": "Vikokotoo",
   "sub.Archiving": "Uhifadhi wa kumbukumbu",
-  "sub.Clock": "Saa"
+  "sub.Clock": "Saa",
+  "lent.keptName": "{name} (kutoka {app})",
+  "lent.conflictTitle": "“{name}” ilibadilika wakati {app} ilikuwa imeifungua",
+  "lent.conflictBody": "Matoleo yote mawili yamehifadhiwa: la {app} limehifadhiwa kando yake kama “{saved}”.",
+  "lent.show": "Onyesha",
+  "lent.failedTitle": "Mabadiliko ya {app} kwenye “{name}” hayakuweza kuhifadhiwa kwenye folda yake",
+  "lent.failedBody": "LordOS inayahifadhi kwenye nakala ya programu na itajaribu tena wakati wa kuhifadhi kunakofuata.",
+  "lent.pendingTitle": "Mabadiliko ambayo hayajahifadhiwa kwenye “{name}”",
+  "lent.pendingBody": "Toleo la mwisho la {app} halikurudishwa kwenye {folder}. Lirejeshe huko au lihamishie kwenye Tupio.",
+  "lent.recover": "Rejesha",
+  "lent.discard": "Hamishia kwenye Tupio",
+  "lent.recoverFailed": "“{name}” haikuweza kurejeshwa. Nakala ya programu imehifadhiwa.",
+  "lent.discardFailed": "Nakala ya “{name}” haikuweza kuhamishiwa kwenye Tupio.",
+  "lent.readOnlyTitle": "“{name}” inafunguka kwa kusoma tu katika {app}",
+  "lent.remoteBody": "Iko kwenye folda ya mtandao au wingu, ambapo LordOS haiwezi kurudisha toleo lililohifadhiwa kwa usalama. Inakili kwenye folda yako ya Nyaraka ili kuihariri.",
+  "lent.bigBody": "Ina zaidi ya MB 256, kubwa mno kwa LordOS kuikopesha {app} nakala inayoweza kuhaririwa. Inakili kwenye folda yako ya Nyaraka ili kuihariri."
 }

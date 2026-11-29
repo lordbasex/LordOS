@@ -50,6 +50,7 @@
 #include "../wl/drmlease.h"
 #include "../keyboard.h"
 #include "../fsops.h"
+#include "../fplent.h"
 #include "../fsasync.h"
 #include "../uilangenv.h"
 #include "../doc/wire.h"
@@ -2674,6 +2675,37 @@ static JSValue f_apps_launch_flatpak_with(JSContext *c, JSValueConst this_val, i
     return JS_NewBool(c, ok);
 }
 
+/* "Open with" through a lent copy (fplent.h): lord.apps.lentPending() → [{ token, app, name, folder }] (copies that
+ * couldn't be put back, also those of an earlier run); lentRecover(token) puts one back (a kept version when the original
+ * changed), lentDiscard(token) sends the copy to the Trash; lentLabel(template) the kept version's name, "{name}" and
+ * "{app}" once each (sdk/flatpaklent.js, from t()). Nothing here names a path: only tokens lord-server made. */
+static JSValue f_apps_lent_pending(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    char *j = malloc(64 * 1024);
+    if (!j || fplent_pending_json(j, 64 * 1024) < 0) { free(j); return JS_NewArray(c); }
+    JSValue v = JS_ParseJSON(c, j, strlen(j), "<lent>");
+    free(j);
+    return v;
+}
+static JSValue lent_token_call(JSContext *c, int argc, JSValueConst *argv, int (*fn)(const char *)) {
+    const char *t = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int ok = t && fn(t) == 0;
+    if (t) JS_FreeCString(c, t);
+    return JS_NewBool(c, ok);
+}
+static JSValue f_apps_lent_recover(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    return lent_token_call(c, argc, argv, fplent_recover);
+}
+static JSValue f_apps_lent_discard(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    return lent_token_call(c, argc, argv, fplent_discard);
+}
+static JSValue f_apps_lent_label(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    return lent_token_call(c, argc, argv, fplent_set_label);
+}
+
 /* lord.apps.launchUri(id, uri): a vnc:// or rdp:// address for a Linux app that declares the scheme. */
 static JSValue f_apps_launch_uri(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
@@ -2986,6 +3018,10 @@ static const JSCFunctionListEntry apps_funcs[] = {
     JS_CFUNC_DEF("flatpak", 1, f_apps_flatpak),
     JS_CFUNC_DEF("launchFlatpak", 1, f_apps_launch_flatpak),
     JS_CFUNC_DEF("launchFlatpakWith", 2, f_apps_launch_flatpak_with),
+    JS_CFUNC_DEF("lentPending", 0, f_apps_lent_pending),
+    JS_CFUNC_DEF("lentRecover", 1, f_apps_lent_recover),
+    JS_CFUNC_DEF("lentDiscard", 1, f_apps_lent_discard),
+    JS_CFUNC_DEF("lentLabel", 1, f_apps_lent_label),
     JS_CFUNC_DEF("launchUri", 2, f_apps_launch_uri),
     JS_CFUNC_DEF("actions", 2, f_apps_actions),
     JS_CFUNC_DEF("launchAction", 2, f_apps_launch_action),

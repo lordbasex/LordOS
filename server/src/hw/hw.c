@@ -26,6 +26,7 @@
 #include "../fpak.h"
 #include "../fpspawn.h"
 #include "../fplend.h"
+#include "../fplent.h"
 #include "../apps.h"
 
 static const DisplayHost *host;
@@ -60,8 +61,9 @@ static void power_changed(void) {
 }
 
 double hw_timeout(double now) {
-    double best = sleeplock_timeout(now), c = camuse_timeout(now);
+    double best = sleeplock_timeout(now), c = camuse_timeout(now), lt = fplent_timeout(now);
     if (c >= 0 && (best < 0 || c < best)) best = c;
+    if (lt >= 0 && (best < 0 || lt < best)) best = lt;
     if (power_next <= 0) return best;
     double p = power_next > now ? power_next - now : 0;
     return best < 0 || p < best ? p : best;
@@ -95,6 +97,12 @@ void hw_start(const DisplayHost *h, int with_bus) {
     fpspawn_bus = with_bus;
     apps_set_spawn_hook(fpspawn_add_view);         /* each Flatpak app's Spawn helper (fpspawner.h) */
     apps_set_lend_hook(fplend_add_view);           /* each Flatpak view's lending socket (fplend.h) */
+    /* "Open with" through a lent copy, put back atomically (fplend.h); also the copies an earlier run left */
+    static const AppsLentHooks lent = { fplent_prepare, fplent_started, fplent_abort };
+    fplent_on_event(hw_emit);
+    if (!with_bus) {}                              /* not on the login screen */
+    else if (fplent_start()) fprintf(stderr, "hw: no lent copies for Flatpak apps' \"Open with\" (files open as before)\n");
+    else apps_set_lent_hooks(&lent);
     fpspawn_try();
     pwguard_on_use(hw_emit);                       /* the capture indicator: what Linux apps capture (sdk/capturestatus.jsx) */
     mstudio_on_use(hw_emit);                       /* the same, for the apps reading LordOS Studio's camera (media/mstudio.c) */
@@ -123,6 +131,7 @@ int hw_pollfds(struct pollfd *p, int max) {
     if (n < max && sysbus_fd() >= 0) p[n++] = (struct pollfd){ sysbus_fd(), (short)(POLLIN | (sysbus_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && fpspawn_fd() >= 0) p[n++] = (struct pollfd){ fpspawn_fd(), (short)(POLLIN | (fpspawn_wants_write() ? POLLOUT : 0)), 0 };
     if (n < max && camuse_fd() >= 0) p[n++] = (struct pollfd){ camuse_fd(), POLLIN, 0 };
+    if (n < max && fplent_fd() >= 0) p[n++] = (struct pollfd){ fplent_fd(), POLLIN, 0 };
     /* the security-critical fds first: pwguard enforces each app's microphone, camera and screen restrictions and the
      * polkit agent answers admin prompts, so a growing list (one Spawn helper per running Flatpak app) must never push
      * them out of the poll set (a restriction would fail open). The helpers come last; those that don't fit are
@@ -148,6 +157,7 @@ void hw_dispatch(const struct pollfd *p, int n) {
         else if (p[i].fd == pwguard_fd()) pwguard_dispatch();
         else if (p[i].fd == fpspawn_fd()) fpspawn_dispatch();
         else if (p[i].fd == camuse_fd()) camuse_dispatch();
+        else if (p[i].fd == fplent_fd()) fplent_dispatch();
     }
     pkagent_dispatch(p, n);
     fpspawn_dispatch_views();
@@ -161,6 +171,7 @@ void hw_events(void) {
     mpris_tick();
     pwguard_tick();
     camuse_tick(hw_now_ms());
+    fplent_tick(hw_now_ms());
     fpspawn_try();
     fpspawn_tick();
     pkagent_tick();

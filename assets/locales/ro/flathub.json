@@ -204,5 +204,20 @@
   "sub.FileTools": "Unelte pentru fișiere",
   "sub.Calculator": "Calculatoare",
   "sub.Archiving": "Arhivare",
-  "sub.Clock": "Ceasuri"
+  "sub.Clock": "Ceasuri",
+  "lent.keptName": "{name} (din {app})",
+  "lent.conflictTitle": "„{name}” s-a schimbat cât timp {app} îl avea deschis",
+  "lent.conflictBody": "Ambele versiuni sunt păstrate: cea din {app} este salvată alături ca „{saved}”.",
+  "lent.show": "Arată",
+  "lent.failedTitle": "Modificările făcute de {app} în „{name}” nu au putut fi salvate în dosarul său",
+  "lent.failedBody": "LordOS le păstrează în copia aplicației și încearcă din nou la următoarea salvare.",
+  "lent.pendingTitle": "Modificări nesalvate în „{name}”",
+  "lent.pendingBody": "Ultima versiune din {app} nu a fost pusă înapoi în {folder}. Recupereaz-o acolo sau mut-o în Coșul de gunoi.",
+  "lent.recover": "Recuperează",
+  "lent.discard": "Mută în Coșul de gunoi",
+  "lent.recoverFailed": "„{name}” nu a putut fi recuperat. Copia aplicației este păstrată.",
+  "lent.discardFailed": "Copia lui „{name}” nu a putut fi mutată în Coșul de gunoi.",
+  "lent.readOnlyTitle": "„{name}” se deschide doar pentru citire în {app}",
+  "lent.remoteBody": "Se află într-un dosar de rețea sau din cloud, unde LordOS nu poate pune înapoi în siguranță o versiune salvată. Copiază-l în dosarul Documente pentru a-l edita.",
+  "lent.bigBody": "Are peste 256 MB, prea mult pentru ca LordOS să împrumute aplicației {app} o copie editabilă. Copiază-l în dosarul Documente pentru a-l edita."
 }

@@ -36,6 +36,9 @@ typedef struct {
     const char *opened;             /* "Open with": one real path, or NULL */
     int opened_ro;                  /* grant it read-only (the launcher's grant_ok said no to writing it) */
     int x11;                        /* the X display may be kept (unrestricted only) */
+    const char *lent;               /* "Open with" through a lent copy (fplent.h): the copy's path under
+                                     * <home>/.var/app/<id>/lordos-lent/, passed after the id with no --filesystem (Flatpak
+                                     * always gives the app its own ~/.var/app/<id>); never together with opened */
 } FpakRun;
 
 /* argv for execve(FPAK_FLATPAK, argv, env): run, --arch, --branch, the never-granted options, LordOS's restrictions,

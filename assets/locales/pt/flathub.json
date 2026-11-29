@@ -204,5 +204,20 @@
   "sub.FileTools": "Ferramentas de arquivos",
   "sub.Calculator": "Calculadoras",
   "sub.Archiving": "Arquivamento",
-  "sub.Clock": "Relógios"
+  "sub.Clock": "Relógios",
+  "lent.keptName": "{name} (de {app})",
+  "lent.conflictTitle": "“{name}” mudou enquanto o {app} o tinha aberto",
+  "lent.conflictBody": "As duas versões foram mantidas: a do {app} foi salva ao lado como “{saved}”.",
+  "lent.show": "Mostrar",
+  "lent.failedTitle": "As alterações do {app} em “{name}” não puderam ser salvas na pasta dele",
+  "lent.failedBody": "O LordOS as mantém na cópia do app e tenta de novo no próximo salvamento.",
+  "lent.pendingTitle": "Alterações não salvas em “{name}”",
+  "lent.pendingBody": "A última versão do {app} não voltou para {folder}. Recupere-a lá ou mova-a para a Lixeira.",
+  "lent.recover": "Recuperar",
+  "lent.discard": "Mover para a Lixeira",
+  "lent.recoverFailed": "Não foi possível recuperar “{name}”. A cópia do app foi mantida.",
+  "lent.discardFailed": "Não foi possível mover para a Lixeira a cópia de “{name}”.",
+  "lent.readOnlyTitle": "“{name}” abre somente leitura no {app}",
+  "lent.remoteBody": "Está numa pasta de rede ou da nuvem, onde o LordOS não consegue devolver uma versão salva com segurança. Copie-o para a sua pasta Documentos para editá-lo.",
+  "lent.bigBody": "Tem mais de 256 MB, grande demais para o LordOS emprestar ao {app} uma cópia editável. Copie-o para a sua pasta Documentos para editá-lo."
 }

@@ -204,5 +204,20 @@
   "sub.FileTools": "Tiedostotyökalut",
   "sub.Calculator": "Laskimet",
   "sub.Archiving": "Arkistointi",
-  "sub.Clock": "Kellot"
+  "sub.Clock": "Kellot",
+  "lent.keptName": "{name} ({app})",
+  "lent.conflictTitle": "”{name}” muuttui, kun se oli auki sovelluksessa {app}",
+  "lent.conflictBody": "Molemmat versiot säilytetään: sovelluksen {app} versio on tallennettu viereen nimellä ”{saved}”.",
+  "lent.show": "Näytä",
+  "lent.failedTitle": "Sovelluksen {app} muutoksia tiedostoon ”{name}” ei voitu tallentaa sen kansioon",
+  "lent.failedBody": "LordOS säilyttää ne sovelluksen kopiossa ja yrittää uudelleen seuraavalla tallennuksella.",
+  "lent.pendingTitle": "Tallentamattomia muutoksia tiedostossa ”{name}”",
+  "lent.pendingBody": "Sovelluksen {app} viimeisintä versiota ei palautettu kansioon {folder}. Palauta se sinne tai siirrä se roskakoriin.",
+  "lent.recover": "Palauta",
+  "lent.discard": "Siirrä roskakoriin",
+  "lent.recoverFailed": "Tiedostoa ”{name}” ei voitu palauttaa. Sovelluksen kopio säilytetään.",
+  "lent.discardFailed": "Tiedoston ”{name}” kopiota ei voitu siirtää roskakoriin.",
+  "lent.readOnlyTitle": "”{name}” avautuu vain luku -tilassa sovelluksessa {app}",
+  "lent.remoteBody": "Se on verkko- tai pilvikansiossa, johon LordOS ei voi palauttaa tallennettua versiota turvallisesti. Kopioi se Asiakirjat-kansioon muokataksesi sitä.",
+  "lent.bigBody": "Se on yli 256 Mt, liian suuri, jotta LordOS voisi lainata sovellukselle {app} muokattavan kopion. Kopioi se Asiakirjat-kansioon muokataksesi sitä."
 }

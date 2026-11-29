@@ -75,3 +75,11 @@ build/fplend-test: tests/fplend_test.c src/fplend.c src/fplend.h src/fpak.c src/
 build/fpportal-probe: tests/fpportal_probe.c src/vault/dbus.c src/vault/dbus.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -static -o $@ tests/fpportal_probe.c src/vault/dbus.c
+
+# "Open with" through a lent copy (src/fplent.c; docs/FLATPAK.md, "The lent folder for Open with"): the copy-back state
+# machine with a fake app scope and a fake Flatpak-like app that saves as LibreOffice does (tests/fplent_test.c)
+test: build/fplent-test
+build/fplent-test: tests/fplent_test.c src/fplent.c src/fplent.h src/fpak.c src/fpak.h src/fsops.c src/fsops.h src/hw/jbuf.c src/sec/json.c src/sec/cgroup.c src/sec/pathcanon.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/fplent_test.c src/fplent.c src/fpak.c src/fsops.c src/hw/jbuf.c src/sec/json.c src/sec/cgroup.c -lpthread
+	./$@ || (rm -f $@; exit 1)

@@ -204,5 +204,20 @@
   "sub.FileTools": "Bestandshulpmiddelen",
   "sub.Calculator": "Rekenmachines",
   "sub.Archiving": "Archiveren",
-  "sub.Clock": "Klokken"
+  "sub.Clock": "Klokken",
+  "lent.keptName": "{name} (van {app})",
+  "lent.conflictTitle": "‘{name}’ is gewijzigd terwijl {app} het open had",
+  "lent.conflictBody": "Beide versies blijven bewaard: die van {app} staat ernaast als ‘{saved}’.",
+  "lent.show": "Tonen",
+  "lent.failedTitle": "De wijzigingen van {app} in ‘{name}’ konden niet in de map worden bewaard",
+  "lent.failedBody": "LordOS houdt ze in de kopie van de app en probeert het opnieuw bij de volgende keer opslaan.",
+  "lent.pendingTitle": "Niet-opgeslagen wijzigingen in ‘{name}’",
+  "lent.pendingBody": "De laatste versie van {app} is niet teruggezet in {folder}. Herstel hem daar of verplaats hem naar de Prullenbak.",
+  "lent.recover": "Herstellen",
+  "lent.discard": "Naar Prullenbak",
+  "lent.recoverFailed": "‘{name}’ kon niet worden hersteld. De kopie van de app blijft bewaard.",
+  "lent.discardFailed": "De kopie van ‘{name}’ kon niet naar de Prullenbak worden verplaatst.",
+  "lent.readOnlyTitle": "‘{name}’ wordt alleen-lezen geopend in {app}",
+  "lent.remoteBody": "Het staat in een netwerk- of cloudmap, waar LordOS een opgeslagen versie niet veilig kan terugzetten. Kopieer het naar je map Documenten om het te bewerken.",
+  "lent.bigBody": "Het is groter dan 256 MB, te groot om {app} een bewerkbare kopie te lenen. Kopieer het naar je map Documenten om het te bewerken."
 }

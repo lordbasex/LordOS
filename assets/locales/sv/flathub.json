@@ -204,5 +204,20 @@
   "sub.FileTools": "Filverktyg",
   "sub.Calculator": "Miniräknare",
   "sub.Archiving": "Arkivering",
-  "sub.Clock": "Klockor"
+  "sub.Clock": "Klockor",
+  "lent.keptName": "{name} (från {app})",
+  "lent.conflictTitle": "”{name}” ändrades medan {app} hade den öppen",
+  "lent.conflictBody": "Båda versionerna sparas: den från {app} ligger bredvid som ”{saved}”.",
+  "lent.show": "Visa",
+  "lent.failedTitle": "Ändringarna som {app} gjorde i ”{name}” kunde inte sparas i dess mapp",
+  "lent.failedBody": "LordOS behåller dem i appens kopia och försöker igen vid nästa sparning.",
+  "lent.pendingTitle": "Osparade ändringar i ”{name}”",
+  "lent.pendingBody": "Den senaste versionen från {app} lades inte tillbaka i {folder}. Återställ den där eller flytta den till papperskorgen.",
+  "lent.recover": "Återställ",
+  "lent.discard": "Flytta till papperskorgen",
+  "lent.recoverFailed": "”{name}” kunde inte återställas. Appens kopia behålls.",
+  "lent.discardFailed": "Kopian av ”{name}” kunde inte flyttas till papperskorgen.",
+  "lent.readOnlyTitle": "”{name}” öppnas skrivskyddad i {app}",
+  "lent.remoteBody": "Den ligger i en nätverks- eller molnmapp där LordOS inte kan lägga tillbaka en sparad version på ett säkert sätt. Kopiera den till mappen Dokument för att redigera den.",
+  "lent.bigBody": "Den är större än 256 MB, för stor för att LordOS ska låna ut en redigerbar kopia till {app}. Kopiera den till mappen Dokument för att redigera den."
 }

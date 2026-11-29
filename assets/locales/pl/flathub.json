@@ -204,5 +204,20 @@
   "sub.FileTools": "Narzędzia do plików",
   "sub.Calculator": "Kalkulatory",
   "sub.Archiving": "Archiwizacja",
-  "sub.Clock": "Zegary"
+  "sub.Clock": "Zegary",
+  "lent.keptName": "{name} (z {app})",
+  "lent.conflictTitle": "„{name}” zmienił się, gdy {app} miał go otwartego",
+  "lent.conflictBody": "Obie wersje są zachowane: wersja z {app} jest zapisana obok jako „{saved}”.",
+  "lent.show": "Pokaż",
+  "lent.failedTitle": "Zmian {app} w „{name}” nie udało się zapisać w jego folderze",
+  "lent.failedBody": "LordOS zachowuje je w kopii aplikacji i spróbuje ponownie przy następnym zapisie.",
+  "lent.pendingTitle": "Niezapisane zmiany w „{name}”",
+  "lent.pendingBody": "Ostatnia wersja z {app} nie wróciła do {folder}. Odzyskaj ją tam albo przenieś do Kosza.",
+  "lent.recover": "Odzyskaj",
+  "lent.discard": "Przenieś do Kosza",
+  "lent.recoverFailed": "Nie udało się odzyskać „{name}”. Kopia aplikacji jest zachowana.",
+  "lent.discardFailed": "Nie udało się przenieść do Kosza kopii „{name}”.",
+  "lent.readOnlyTitle": "„{name}” otwiera się w {app} tylko do odczytu",
+  "lent.remoteBody": "Jest w folderze sieciowym lub w chmurze, gdzie LordOS nie może bezpiecznie przywrócić zapisanej wersji. Skopiuj go do folderu Dokumenty, aby go edytować.",
+  "lent.bigBody": "Ma ponad 256 MB, za dużo, by LordOS pożyczył {app} edytowalną kopię. Skopiuj go do folderu Dokumenty, aby go edytować."
 }

@@ -204,5 +204,20 @@
   "sub.FileTools": "Fayl alətləri",
   "sub.Calculator": "Kalkulyatorlar",
   "sub.Archiving": "Arxivləşdirmə",
-  "sub.Clock": "Saatlar"
+  "sub.Clock": "Saatlar",
+  "lent.keptName": "{name} ({app} versiyası)",
+  "lent.conflictTitle": "“{name}” {app} onu açıq saxlayarkən dəyişdi",
+  "lent.conflictBody": "Hər iki versiya saxlanıldı: {app} versiyası yanında “{saved}” adı ilə saxlanıldı.",
+  "lent.show": "Göstər",
+  "lent.failedTitle": "{app} tətbiqinin “{name}” faylındakı dəyişiklikləri onun qovluğunda saxlanıla bilmədi",
+  "lent.failedBody": "LordOS onları tətbiqin nüsxəsində saxlayır və növbəti saxlamada yenidən cəhd edir.",
+  "lent.pendingTitle": "“{name}” faylında saxlanılmamış dəyişikliklər",
+  "lent.pendingBody": "{app} tətbiqinin son versiyası {folder} qovluğuna qaytarılmadı. Onu orada bərpa edin və ya Səbətə köçürün.",
+  "lent.recover": "Bərpa et",
+  "lent.discard": "Səbətə köçür",
+  "lent.recoverFailed": "“{name}” bərpa edilə bilmədi. Tətbiqin nüsxəsi saxlanılır.",
+  "lent.discardFailed": "“{name}” nüsxəsi Səbətə köçürülə bilmədi.",
+  "lent.readOnlyTitle": "“{name}” {app} tətbiqində yalnız oxumaq üçün açılır",
+  "lent.remoteBody": "O, şəbəkə və ya bulud qovluğundadır; LordOS saxlanılmış versiyanı ora təhlükəsiz qaytara bilməz. Redaktə etmək üçün onu Sənədlər qovluğunuza köçürün.",
+  "lent.bigBody": "256 MB-dan böyükdür; LordOS-un {app} tətbiqinə redaktə edilə bilən nüsxə verməsi üçün çox böyükdür. Redaktə etmək üçün onu Sənədlər qovluğunuza köçürün."
 }

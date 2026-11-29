@@ -242,6 +242,15 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
         r->home[0] != '/')
         return -1;
     if (r->opened && (sp || r->opened[0] != '/' || strchr(r->opened, ':') || strchr(r->opened, '\n'))) return -1;
+    if (r->lent) {
+        /* only a copy in the app's own lent folder: <home>/.var/app/<id>/lordos-lent/<32 hex>/<name> */
+        char pre[PATH_MAX];
+        int pl = snprintf(pre, sizeof pre, "%s/.var/app/%s/lordos-lent/", r->home, r->id);
+        const char *t = r->lent + (pl > 0 ? pl : 0), *slash = pl > 0 && (size_t)pl < sizeof pre && !strncmp(r->lent, pre, (size_t)pl) ? strchr(t, '/') : NULL;
+        if (sp || r->opened || !slash || slash - t != 32 || strspn(t, "0123456789abcdef") != 32 || !slash[1] || strchr(slash + 1, '/') ||
+            !strcmp(slash + 1, ".") || !strcmp(slash + 1, "..") || strchr(r->lent, '\n'))
+            return -1;
+    }
     if (sp && !fpak_spawn_ok(sp)) return -1;
     int argc = 0;
     size_t used = 0;
@@ -329,6 +338,7 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
     if (r->opened) ARG("--filesystem=%s%s", r->opened, r->opened_ro ? ":ro" : "");
     ARG("%s", r->id);
     if (r->opened) ARG("%s", r->opened);
+    if (r->lent) ARG("%s", r->lent);
     for (int i = 1; sp && sp->args[i]; i++) ARG("%s", sp->args[i]);
 #undef ARG
     if (bad) return -1;

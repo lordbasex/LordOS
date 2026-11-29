@@ -204,5 +204,20 @@
   "sub.FileTools": "ファイルツール",
   "sub.Calculator": "電卓",
   "sub.Archiving": "アーカイブ",
-  "sub.Clock": "時計"
+  "sub.Clock": "時計",
+  "lent.keptName": "{name}（{app} から）",
+  "lent.conflictTitle": "「{name}」は {app} で開いている間に変更されました",
+  "lent.conflictBody": "両方のバージョンを残しました。{app} のものは隣に「{saved}」として保存されています。",
+  "lent.show": "表示",
+  "lent.failedTitle": "{app} による「{name}」の変更を元のフォルダーに保存できませんでした",
+  "lent.failedBody": "LordOS はアプリのコピーに変更を残し、次の保存時にもう一度試します。",
+  "lent.pendingTitle": "「{name}」に未保存の変更があります",
+  "lent.pendingBody": "{app} の最新バージョンは {folder} に戻されていません。そこに復元するか、ゴミ箱に移動してください。",
+  "lent.recover": "復元",
+  "lent.discard": "ゴミ箱に移動",
+  "lent.recoverFailed": "「{name}」を復元できませんでした。アプリのコピーは残っています。",
+  "lent.discardFailed": "「{name}」のコピーをゴミ箱に移動できませんでした。",
+  "lent.readOnlyTitle": "「{name}」は {app} で読み取り専用で開きます",
+  "lent.remoteBody": "ネットワークまたはクラウドのフォルダーにあり、LordOS は保存されたバージョンを安全に戻せません。編集するには書類フォルダーにコピーしてください。",
+  "lent.bigBody": "256 MB を超えているため、LordOS が {app} に編集可能なコピーを貸すには大きすぎます。編集するには書類フォルダーにコピーしてください。"
 }

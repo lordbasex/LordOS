@@ -11,6 +11,35 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Flatpak apps can save a document opened with "Open with" from any folder: the lent folder** (approved by the
+  maintainer on 2026-11-28 for 0.8.9.6.3, recorded in AGENTS.md under the Flatpak exceptions; docs/FLATPAK.md "The lent
+  folder for Open with"). Found by the ws174 QA on the maintainer's PC: a document outside the person's folders opened
+  with LibreOffice (Flatpak) from Files' "Open with" opened read-only, because the home is read-only in a Flatpak app's
+  view but for its own folder, the person's folders and the opened file, and LibreOffice saves by creating a lock file
+  next to the document and renaming a temporary file over it (a bind mount of the file alone fails the same rename with
+  `EBUSY`). Now, when the opened file's folder isn't writable in the app's view, the app gets a copy instead, as
+  Flatpak's document portal does, and never the original's folder or its other files:
+  - `lord-server` (`server/src/fplent.c`) copies the file to `~/.var/app/<id>/lordos-lent/<random>/<name>`, every step
+    opened with no link on the way, and starts `flatpak run` with that path and no `--filesystem` grant
+    (`FpakRun.lent`, checked in `fpak.c`: only a copy in that app's own lent folder);
+  - when the app saves (inotify on the copy's folder, 1.5 s after its last write) and when it exits, the app's version
+    is put back atomically: a new file in the original's folder (policy checked again on its canonical path), `fsync`,
+    the original's mode and group, one `renameat2(RENAME_EXCHANGE)` with the original, and the old file unlinked only if
+    it is the very one lent;
+  - if the original changed meanwhile (or is gone), both are kept: the app's version goes next to it as
+    `<name> (from <App>)<.ext>` (in the person's language, never over a file) and a notification says so, with
+    **Show**; later saves go to that file;
+  - the app has exited when its root-owned `app-lordos-fp-<id>.scope` is empty (`cgroup.events`, watched with inotify;
+    never process names); then the copy, LibreOffice's lock file and the folder are removed;
+  - a copy that can't be put back is kept and offered in a notification (**Recover** / **Move to Trash**), also at the
+    next login when LordOS stopped before the app did (records in `~/.local/share/lordos/lent`, a new protected folder in
+    `fsops_protected`); one already put back is removed silently;
+  - refused, with a notification saying why: files on network or cloud mounts (NFS, SMB, FUSE such as rclone…, where the
+    put-back couldn't be atomic) and files over 256 MB, which open read-only as before.
+  No new privilege: `lord-server` writes with the person's own rights, and only that one name (or its kept version).
+  New `lord.apps.lentPending/lentRecover/lentDiscard/lentLabel` (tokens only, never paths) and `sdk/flatpaklent.js`;
+  texts in all 35 languages. Tests: `build/fplent-test` (59 checks with a fake scope and a fake Flatpak-like app that
+  saves as LibreOffice does) and new `build/fpak-test` cases. Not yet tried with LibreOffice itself on a VM.
 - **Hands: the person can lend one person-only window to the agent, the final button stays theirs** (approved by the
   maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/HANDS.md "Preparing a window"). Until
   now a person-only window or page (Backups, Settings → Network, Cloud, Web apps…) was closed to agents altogether, so the

@@ -204,5 +204,20 @@
   "sub.FileTools": "Failų įrankiai",
   "sub.Calculator": "Skaičiuotuvai",
   "sub.Archiving": "Archyvavimas",
-  "sub.Clock": "Laikrodžiai"
+  "sub.Clock": "Laikrodžiai",
+  "lent.keptName": "{name} (iš {app})",
+  "lent.conflictTitle": "„{name}“ pasikeitė, kol {app} jį laikė atvertą",
+  "lent.conflictBody": "Abi versijos išsaugotos: {app} versija įrašyta šalia kaip „{saved}“.",
+  "lent.show": "Rodyti",
+  "lent.failedTitle": "{app} pakeitimų faile „{name}“ nepavyko įrašyti į jo aplanką",
+  "lent.failedBody": "LordOS juos laiko programos kopijoje ir bandys dar kartą kito įrašymo metu.",
+  "lent.pendingTitle": "Neįrašyti „{name}“ pakeitimai",
+  "lent.pendingBody": "Paskutinė {app} versija nebuvo grąžinta į {folder}. Atkurkite ją ten arba perkelkite į šiukšlinę.",
+  "lent.recover": "Atkurti",
+  "lent.discard": "Perkelti į šiukšlinę",
+  "lent.recoverFailed": "Nepavyko atkurti „{name}“. Programos kopija išsaugota.",
+  "lent.discardFailed": "Nepavyko perkelti „{name}“ kopijos į šiukšlinę.",
+  "lent.readOnlyTitle": "„{name}“ programoje {app} atveriamas tik skaitymui",
+  "lent.remoteBody": "Jis yra tinklo ar debesies aplanke, į kurį LordOS negali saugiai grąžinti įrašytos versijos. Nukopijuokite jį į aplanką Dokumentai, kad galėtumėte redaguoti.",
+  "lent.bigBody": "Jis didesnis nei 256 MB – per didelis, kad LordOS paskolintų {app} redaguojamą kopiją. Nukopijuokite jį į aplanką Dokumentai, kad galėtumėte redaguoti."
 }
