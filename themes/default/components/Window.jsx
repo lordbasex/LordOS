@@ -94,14 +94,13 @@ function WindowFrame({ win, app, t, focused, fx }) {
   }, [win.id, win.w, geo.y, bar]);
 
   // Linux app that draws its own frame (GTK, Chromium and Firefox with their own bar): only the
-  // content, with the theme's shadow and the same 12 px corners as the theme's own frames (Chrome with its tabs in the
-  // title bar was square; the content is cut to the window's geometry, its shadow is outside it). A right click on its
-  // bar asks for the window menu (w.windowMenu): the same items as the menu bar's Window menu.
+  // content, with the theme's shadow. A right click on its bar asks for the window menu
+  // (w.windowMenu): the same items as the menu bar's Window menu.
   if (win.args?.csd || app.ownFrame) {
     const wmenu = win.windowMenu;
     return (
       <WindowShell win={win} leaving={!!fx} onMouseDown={() => wm.focus(win.id)}
-        style={{ borderRadius: win.maximized ? 0 : 12, overflow: 'hidden', boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.5)' : '0 10px 28px rgba(0,0,0,0.3)', ...fxs }}>
+        style={{ ...(app.ownFrame ? { borderRadius: win.maximized ? 0 : 12, overflow: 'hidden' } : null), boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.5)' : '0 10px 28px rgba(0,0,0,0.3)', ...fxs }}>
         <AppHost id={win.id} focused={focused} />
         {/* an app that draws its own frame (Cleaner) draws its lights at the start; at the end they are the theme's */}
         {app.ownFrame && !atStart ? (

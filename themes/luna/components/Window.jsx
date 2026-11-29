@@ -89,13 +89,11 @@ function WindowFrame({ win, t, focused, app, font }) {
     { label: tr('shell.classic.close'), hint: 'Alt+F4', onClick: () => wm.close(win.id) },
   ];
 
-  // a Linux app with its own frame: only its content, with the shadow and the top corners of the theme's frames (Chrome
-  // with its tabs in the title bar was square)
+  // a Linux app with its own frame: only its content, with the shadow
   if (win.args?.csd || app.ownFrame) {
     const wmenu = win.windowMenu;
-    const top = flat ? 0 : 8;
     return (
-      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderTopLeftRadius: top, borderTopRightRadius: top, overflow: 'hidden', boxShadow: shadow }}>
+      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ boxShadow: shadow }}>
         <AppHost id={win.id} focused={focused} />
         {wmenu && <Menu t={t} x={wmenu.x} y={wmenu.y} onClose={() => wm.closeWindowMenu(win.id)} items={items} />}
       </WindowShell>
