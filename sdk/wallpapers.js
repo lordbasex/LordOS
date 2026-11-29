@@ -10,6 +10,8 @@ import { DEFAULT_WALLPAPER } from './wallpapermodel.js';
 import { catalogOnly, twinMap, stillOf, stillWallpaper, storeIndex, withTwin } from './wallpapergallery.js';
 import { settings } from './settings.js';
 import { createStore } from './store.js';
+import { cleanThemeMeta } from './thememeta.js';
+import { wallpaperIdFor as wallpaperIdForModel } from './wallpapermodel.js';
 
 // The desktop of a user who never chose one (settings.wallpaper null, sdk/settings.js) and the fallback for an
 // unknown id, unless the theme names its own (theme.json "wallpaper": { "default" }, tokens.defaultWallpaper: Lord
@@ -112,14 +114,50 @@ export const downloadedStills = () => stillItems.map((it) => stillWallpaper(it, 
 // A built-in picture with a catalog twin comes with the twin's 4K file once it is on disk (withTwin), per quality.
 export const withTwinFile = (w) => (w && twinItems.has(w.id) ? withTwin(w, twinItems.get(w.id), stillFiles(), { quality: quality(), store: STILL_STORE }) : w);
 const builtinFind = (list, id) => withTwinFile((list || []).find((w) => w.id === id) || null);
-export const findWallpaper = (list, id, def = DEFAULT_WALLPAPER) => builtinFind(list, id || def) || userWallpaper(id) || catalogWallpaper(id)
+// def may be a catalog picture (a theme's own, cat:<id>): it stands for a person who never chose one (no id). Until the
+// catalog's file is on this computer (that picture asked for: no id, or the default itself as wallpaperIdFor gives it), a
+// picture of the theme's own list with the catalog id (a bundled copy: Luna's
+// Paper hills, Celeste's Shooting stars) shows instead, else LordOS's default. A choice that is gone falls back to the
+// built-in pictures, as before.
+export const findWallpaper = (list, id, def = themeDefaultWallpaper()) => builtinFind(list, id || def) || userWallpaper(id) || catalogWallpaper(id || def)
+  || ((id || def) === def && stillOf(def) ? builtinFind(list, stillOf(def)) : null)
   || builtinFind(list, def) || builtinFind(list, DEFAULT_WALLPAPER) || withTwinFile((list || [])[0] || null);
 
 // The small image for a picker (falls back to the full one for theme wallpapers without a thumb).
 export const wallpaperThumb = (w) => (w && (w.thumb || w.src)) || null;
 
-// One wallpaper per display (every theme): the rules are in wallpapermodel.js, tested with node.
-export { displayWallpaperKey, wallpaperIdFor, wallpaperPatch, displayLabel } from './wallpapermodel.js';
+// (0.8.9.6.3) Each theme's own picture for someone who never chose one: theme.json "wallpaper": { "id" } (Flow's Lumo
+// Celestial, Classic's Royal Waves, Workspaces' Cyberpunk City HD panorama, Luna's Paper hills; a community theme's
+// too). A built-in picture by its id; a picture of the catalog (Settings → Wallpaper's collections) as cat:<id>, which
+// shows once it is on this computer (findWallpaper falls back to LordOS's default until then); anything else: none.
+const BUILTIN_IDS = new Set(index.map((e) => e.id));
+export function themeWallpaperRef(id) {
+  if (typeof id !== 'string' || !id) return null;
+  if (BUILTIN_IDS.has(id)) return id;
+  return stillItems.some((it) => it.id === id) ? `cat:${id}` : null;
+}
+// the picture for a theme's entry (themes.list) or theme.json, or null
+export const themeWallpaperFor = (entry) => themeWallpaperRef(entry && (entry.wallpaperId || entry.wallpaperDefault));
+// The running theme's picture (each theme runs in a JS context of its own, so it is read once), else LordOS's default.
+// Read from lord.themes.list by LordOS's code when the SDK loads (below), before any theme's code runs.
+let runningDefault;
+export function themeDefaultWallpaper() {
+  if (runningDefault === undefined) {
+    runningDefault = null;
+    try {
+      const cur = (typeof lord !== 'undefined' && lord.themes && typeof lord.themes.list === 'function' ? lord.themes.list() : []).find((t) => t && t.current);
+      let meta = {};
+      try { meta = cur && cur.meta ? JSON.parse(cur.meta) : {}; } catch (e) { meta = {}; }
+      runningDefault = cur ? themeWallpaperFor(cleanThemeMeta(meta, cur.id)) : null;
+    } catch (e) { runningDefault = null; }
+  }
+  return runningDefault || DEFAULT_WALLPAPER;
+}
+
+// One wallpaper per display (every theme): the rules are in wallpapermodel.js, tested with node. Without `def`, the
+// running theme's own picture is the default (themeDefaultWallpaper).
+export { displayWallpaperKey, wallpaperPatch, displayLabel } from './wallpapermodel.js';
+export const wallpaperIdFor = (s, d, def) => wallpaperIdForModel(s, d, def || themeDefaultWallpaper());
 
 // LordOS's own code checks the person's pictures and the catalog's files ahead of any theme's call: when the SDK loads
 // and whenever the settings change (a new picture, another display's). Called from LordOS's code only.
@@ -136,3 +174,4 @@ export function warmWallpapers() {
   stillFiles(true);
 }
 try { warmWallpapers(); settings.subscribe(warmWallpapers); } catch (e) { /* no settings yet (tests) */ }
+try { themeDefaultWallpaper(); } catch (e) { /* no lord.themes (tests) */ }

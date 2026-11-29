@@ -185,7 +185,7 @@ as they were: no migration.
 `findWallpaper` (sdk/wallpapers.js) resolves `cat:<id>` after the theme's own list and your pictures: it lists
 `/var/lib/lordos/wallpapers` (at most every 10 s, or at once after a download or a removal in this session) and offers
 the variants whose `<sha256>.jpg` is there at the catalog's size. Every theme (Flow, Classic, Workspaces,
-Celeste), the greeter and the slideshow already go through `findWallpaper` and `wallpaperSrc`, so each display draws the
+Luna), the greeter and the slideshow already go through `findWallpaper` and `wallpaperSrc`, so each display draws the
 smallest file that covers it. A picture whose files are gone (removed, or settings brought from another computer)
 gives `null`, and the theme's default shows (the login screen: its own).
 

@@ -29,7 +29,9 @@ export function codeFiles(dir) {
   const out = [];
   const add = (rel) => { try { if (fs.lstatSync(path.join(dir, rel)).isFile()) out.push(rel); } catch { /* not built */ } };
   const list = (rel) => { try { return fs.readdirSync(path.join(dir, rel)).sort(); } catch { return []; } };
-  for (const t of list('themes')) add(`themes/${t}/theme.bundle.js`);
+  // a theme is a folder with its theme.json: a bundle left behind by a theme that left the tree (0.8.9.6.3: themes/celeste
+  // in a checkout, git-ignored) is never listed, so it is never signed or shipped
+  for (const t of list('themes')) if (fs.existsSync(path.join(dir, 'themes', t, 'theme.json'))) add(`themes/${t}/theme.bundle.js`);
   add('assets/app-host.bundle.js');
   add('assets/theme-host.bundle.js');   // (0.8.9.6.2) the host of a community theme (runtime/theme-host.js)
   for (const a of list('assets/sysapps')) add(`assets/sysapps/${a}/app.js`);

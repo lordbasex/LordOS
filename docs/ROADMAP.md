@@ -966,7 +966,7 @@ An update through the Store and `apt` (`CHANGELOG.md`, "0.8.8.9-beta"); no new I
   the snapshot's `toolkits` field once no supported release reads it with the old 5-field check.
 - [ ] **Desktop icons in every theme** (approved by the maintainer on 2026-11-25; design `docs/drafts/DESKTOP-ICONS.md`,
   being built on branch `feat/desktop-icons`). The Desktop folder's files, optional places and app launchers on the
-  desktop of Flow, Classic, Workspaces and Celeste, with Files' selection, rename, menus and Trash, drag and drop with
+  desktop of Flow, Classic, Workspaces and Luna, with Files' selection, rename, menus and Trash, drag and drop with
   Files and Linux apps (a Thunderbird message dropped on the desktop is saved as `.eml`: the last case of #188), and the
   read-only `lord.fs.watch`. No new exception.
 - [ ] **Remote desktop (5673): improvements 2 to 5** (`docs/drafts/REMOTE-5673-OPTIMIZATION.md`; improvement 1, VA-API on the

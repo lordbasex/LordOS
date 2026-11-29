@@ -2,9 +2,9 @@
 
 **O Workspaces é novo na 0.8.9, publicada em 18 de novembro de 2026.**
 
-O LordOS não tem um desktop: tem três, e você escolhe. O **Flow** tem uma barra de menus em cima e um Dock embaixo. O **Classic** põe tudo numa barra de tarefas com menu iniciar. O **Workspaces** organiza seu trabalho por atividades, com um layout para cada tela e widgets na área de trabalho.
+O LordOS não tem um desktop: tem quatro, e você escolhe. O **Flow** tem uma barra de menus em cima e um Dock embaixo. O **Classic** põe tudo numa barra de tarefas com menu iniciar. O **Workspaces** organiza seu trabalho por atividades, com um layout para cada tela e widgets na área de trabalho. O **Luna** é uma homenagem aos desktops de 2001.
 
-Os três rodam sobre o mesmo servidor gráfico, o mesmo motor de interface e os mesmos apps. Arquivos, Ajustes, Mail, o Terminal e seus apps Linux são iguais em todos. O que muda é o caminho até eles, e você pode mudar quando quiser, ao vivo, sem sair da sessão.
+Os quatro rodam sobre o mesmo servidor gráfico, o mesmo motor de interface e os mesmos apps. Arquivos, Ajustes, Mail, o Terminal e seus apps Linux são iguais em todos. O que muda é o caminho até eles, e você pode mudar quando quiser, ao vivo, sem sair da sessão.
 
 ## Flow
 
@@ -57,21 +57,23 @@ Desde a 0.8.9.6.2: uma homenagem aos desktops de 2001, com arte desenhada por n�
 
 Também é o primeiro desktop que traz um **pacote de estilo** e **aparências de apps**: os próprios ícones, ponteiros brancos, alguns sons curtos e a própria fonte, e a barra de ferramentas, a barra lateral, os itens e a barra de status do Arquivos desenhados do seu jeito. O Arquivos continua fazendo cada ação ele mesmo, com as verificações de sempre. Em **Ajustes → Aparência → Deste estilo** você pode desligar cada parte, por exemplo para ficar com as molduras dele e usar os ícones do próprio LordOS.
 
-## Celeste
+## Celeste (um estilo da comunidade desde a 0.8.9.6.3)
 
-Uma moldura em volta de cada tela com uma barra no seu lado grosso e gavetas que saem das suas bordas: o painel, o lançador, o menu de sessão e uma barra lateral com as suas notificações. Tem cinco esquemas de cor e quatro superfícies, de transparente a opaca. Chegou na 0.8.9.5 como tema da comunidade; desde a 0.8.9.6.2 é um oficial. Está em Configurações → Aparência, não no seletor do primeiro início.
+*Em desenvolvimento para a 0.8.9.6.3 (a última publicada é a 0.8.9.6.2 Beta).* O Celeste foi feito pelo usuário do Reddit u/ExcuseOutside4981, inspirado no Caelestia Shell, e adaptado pela nossa equipe para o LordOS; veio com o LordOS da 0.8.9.5 à 0.8.9.6.2, e por engano aparecia como nosso. Agora está no [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community) com o nome do seu autor, e você o instala a partir do seu .zip com **Configurações → Aparência → Instalar de um arquivo…** Como estilo da comunidade ele roda com uma API restrita: mostra Bluetooth, som, brilho, bateria, o que está tocando e as suas notificações, e os seus botões abrem as Configurações para mudá-los; não tem ícone de Wi-Fi. Se você usava o Celeste, a atualização deixa você no Flow com o seu papel de parede e as demais configurações, e uma notificação diz onde o Celeste está.
+
+Desenha uma moldura em volta de cada tela com uma barra no seu lado grosso e gavetas que saem das suas bordas: o painel, o lançador, o menu de sessão e uma barra lateral com as suas notificações, em cinco esquemas de cor e quatro superfícies.
 
 ## Nomes próprios, e o seu próprio repositório (desde a 0.8.9.6.2)
 
 Desde a 0.8.9.6.2, os desktops tiraram "Lord" dos nomes: Lord Flow, Lord Classic, Lord Workspaces e Lord Celeste agora são **Flow**, **Classic**, **Workspaces** e **Celeste**, em todos os idiomas. Para você nada muda: o LordOS mantém a sua escolha, porque ela sempre foi guardada por um id que não mudou. Cada desktop agora nomeia o seu autor em Configurações → Aparência (os nossos: Federico Pereira, IPERFEX).
 
-Os desktops oficiais agora são desenvolvidos no seu próprio repositório, o **LordOS-themes**, como os papéis de parede: uma pasta por desktop com o seu código, capturas, um README, a sua licença e a sua procedência, e um catálogo com o SHA-256 de cada arquivo. O LordOS é construído a partir de uma cópia verificada de uma versão fixada, então compilar o LordOS continua sem precisar de rede, e cada arquivo tem de conferir com o catálogo antes de ser copiado. Para fazer o seu, comece pelo [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
+Os desktops oficiais (Flow, Classic, Workspaces e Luna) agora são desenvolvidos no seu próprio repositório, o **LordOS-themes-official** (LordOS-themes até 28 de novembro de 2026), como os papéis de parede: uma pasta por desktop com o seu código, capturas, um README, a sua licença e a sua procedência, e um catálogo com o SHA-256 de cada arquivo. O LordOS é construído a partir de uma cópia verificada de uma versão fixada, então compilar o LordOS continua sem precisar de rede, e cada arquivo tem de conferir com o catálogo antes de ser copiado. Para fazer o seu, comece pelo [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
 
 ## Como trocar
 
 Vá em **Ajustes → Aparência → Estilo da área de trabalho** e escolha outro. A troca é imediata, sem sair da sessão: suas janelas abertas voltam, cada uma no seu desktop, e seus ajustes ficam.
 
-Algumas coisas são de cada desktop. O Workspaces começa com um destaque rosa e um fundo próprio, enquanto o Flow e o Classic mantêm o azul e o Lumo Celestial; quando você mesmo escolhe um destaque ou um fundo, ele fica seu em todos os desktops. Os widgets da área de trabalho funcionam nos três desde a 0.8.9.
+Algumas coisas são de cada desktop. O Workspaces começa com um destaque rosa; o Flow e o Classic mantêm o azul. Em desenvolvimento para a 0.8.9.6.3, cada desktop também tem seu próprio papel de parede enquanto você não escolhe um: Lumo Celestial no Flow, Royal Waves no Classic, o panorama de Cyberpunk City HD no Workspaces e Paper hills no Luna (uma imagem do catálogo; o Luna traz uma cópia em 1080p até Ajustes → Papel de parede baixar a do catálogo). Quando você mesmo escolhe um destaque ou um fundo, ele fica seu em todos os desktops. Os widgets da área de trabalho funcionam em todos desde a 0.8.9.
 
 ## O primeiro início
 

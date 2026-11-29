@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "repository": "lordbasex/LordOS-themes",
-  "url": "https://github.com/lordbasex/LordOS-themes",
-  "commit": "7a73ae6bc963489c8353955b343ec4e6a852beb7",
+  "repository": "lordbasex/LordOS-themes-official",
+  "url": "https://github.com/lordbasex/LordOS-themes-official",
+  "commit": "7e899f8d861c99235de2250f0a5381fd9201d3a3",
   "tag": "",
-  "catalogSha256": "92eb781cfe3e564f08726882a94fc78207b9a018d71e2240a0c2109effb2035c"
+  "catalogSha256": "f725fc062ebe29d90c1cb79181dc638dd0b15db846d6cbdee570ba1df7a577b6"
 }

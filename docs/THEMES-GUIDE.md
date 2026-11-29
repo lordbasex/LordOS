@@ -55,7 +55,11 @@ its own layout (for example what the Super key alone does).
 | Classic | `themes/classic` | taskbar (bottom, top or a side), start menu with search, quick settings, notification panel, menus in each window, snapping and the SDK's Overview |
 | Workspaces (since 0.8.9) | `themes/workspaces` | activities (desktops with an icon, a colour, pinned apps and a layout per display), a Context Spine, group frames with static tiling, its own Search panel and Control Center, menus in each window, three effects styles ([WORKSPACES.md](WORKSPACES.md)) |
 | Luna (in development after 0.8.9.6.1) | `themes/luna` | a tribute to the desktops of 2001: glossy blue title bars with rounded tops, a green start button on a blue taskbar with quick launch and a button per window; the demo of [style packs and app skins](#style-packs-and-app-skins): its own icons, pointers, sounds and font, and Files as that era's explorer |
-| Celeste (since 0.8.9.5; a community theme until 0.8.9.6.1, official since) | `themes/celeste` | a frame around each display with rounded inner corners, a bar on its thick side (running apps, status items, privacy indicators, clock), drawers that slide out of the frame's edges (dashboard, launcher, session, sidebar with the notifications), menus in each window, mirrored right to left; the theme options of `theme.json` and a node-tested geometry (`model.js`). Layout inspired by Caelestia (caelestia-dots/shell); no code from it |
+
+Celeste (since 0.8.9.5; official in 0.8.9.6.2) left LordOS in 0.8.9.6.3: it is a community theme by u/ExcuseOutside4981,
+adapted for LordOS by the LordOS team, in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community),
+installed from a file like any other ("Community themes" below); a person who used it gets Flow after the update and
+one notification saying so.
 
 `themes/greeter` is the login and lock screen: it is a separate program, not a desktop theme (see
 [The login and lock screen](#the-login-and-lock-screen-are-not-your-theme)).
@@ -123,7 +127,8 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
 - The name is the theme's own, never "Lord …" (`tools/brand-check.mjs` refuses one, in `theme.json` and in every
   language's `shell.theme.<id>.name`), and `author` names a real person or project (with `email` and `organization`
   when there is one: the official themes say Federico Pereira, fpereira@iperfex.com, IPERFEX). The official themes
-  are developed in LordOS-themes and synced into `themes/` (`themes/README.md`).
+  are developed in LordOS-themes-official (called LordOS-themes until 2026-11-28) and synced into `themes/`
+  (`themes/README.md`).
 - It is read as text of at most 4 KB. It is data, not code, so it is not in the code manifest.
 - (0.8.9) Three optional fields for Settings, which knows only Flow and Classic by id. `sdk/thememeta.js`
   checks them and drops anything else (labels must be `shell.*` locale keys or, from 0.8.9.6.2, keys of the theme's
@@ -135,6 +140,12 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
     `settings.themeOptions[<theme id>][key]`; read them with `themeOptionValue` (`@lordos/sdk`).
   - `"desktopArrows": true`: the Desktops section offers Settings → Keyboard's ⌃-arrows switch, as for Flow
     (the theme then uses `flowDesktopKeys` and `flowGrabs()`).
+  - `"wallpaper": { "id": "<wallpaper id>", "slideshow": true }`: (0.8.9.6.3) the theme's own picture, shown while the
+    person hasn't chosen one: a built-in picture's id (`lumo-celestial`) or a picture of the wallpaper catalog
+    (`abstract-07-paper-hills`, which shows once Settings → Wallpaper has downloaded it). The SDK makes it the default of
+    `findWallpaper` and `wallpaperIdFor` (`themeDefaultWallpaper`), so the theme needs no code for it; a choice of the
+    person's always wins. `"default"` is its old name (0.8.9 to 0.8.9.6.2). Every official theme names one (Flow
+    `lumo-celestial`, Classic `royal-waves`, Workspaces `cyberpunk-panorama`, Luna `abstract-07-paper-hills`).
 
   Workspaces' `theme.json` uses all three.
 - Five optional fields that Settings → Appearance shows on the theme's card and page (checked by
@@ -163,7 +174,8 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   `community` is the author's own statement for now: an installed community theme still needs its bundle in the
   code manifest to run (below). From stage 2 of the themes plan, a theme installed from a file is a community
   theme whatever it says.
-  Credit any work a community theme was inspired by in `THIRD_PARTY.md` (Celeste is an example).
+  Credit any work a community theme was inspired by in its own `PROVENANCE.md` (Celeste's, in LordOS-themes-community,
+  is an example).
 
 ### `tokens.js`: the contract with the apps
 

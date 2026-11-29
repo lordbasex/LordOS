@@ -1,5 +1,5 @@
 // spotlight_keys_scene.mjs — the menu bar's search (sdk/spotlight.js) over a whole theme, run by tests/workspaces_test.mjs:
-// node tests/workspaces_test.mjs spotlight_keys_scene.mjs <default|classic|workspaces|celeste>. Every key typed in its
+// node tests/workspaces_test.mjs spotlight_keys_scene.mjs <default|classic|workspaces>. Every key typed in its
 // field lands in it, as lord-server sends them (code, key, text): "documento-qa" and "c t ca to" (ws170 QA BUG-28: c,
 // t and Space were lost in Flow), and with nothing typed it lists the recent files. Screenshots' selection that kept c, t
 // and Space after its overlays were closed is tests/screenshots_overlay_close_scene.mjs. Prints "ok <name>" or "FAIL <name> <detail>".
@@ -11,7 +11,6 @@ const { Layer } = await import('../../sdk/layers.js');
 const theme = globalThis.__themeUnderTest;
 if (theme === 'default') await import('../../themes/default/index.jsx');
 else if (theme === 'classic') await import('../../themes/classic/index.jsx');
-else if (theme === 'celeste') await import('../../themes/celeste/index.jsx');
 else await import('../../themes/workspaces/index.jsx');
 const { texts, parents, removed } = globalThis.__lordTest;
 const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 5)); for (let i = 0; i < 10; i++) await new Promise((res) => setImmediate(res)); };

@@ -13,7 +13,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const outDir = path.resolve(process.argv[2] || '');
 if (!process.argv[2]) { console.error('usage: theme_switch_scene.mjs OUT_DIR'); process.exit(2); }
-export const ORDER = ['default', 'classic', 'workspaces', 'celeste'];
+export const ORDER = ['default', 'classic', 'workspaces', 'luna'];
 
 // the same virtual '@lordos/apps' module as tools/build-theme.mjs
 const appsPlugin = {

@@ -2,7 +2,7 @@
 // theme is built) together with the whole theme (themes/workspaces/index.jsx, its startShell caught by a shim so the
 // scene renders the shell itself) over a stub `lord` whose screen has three monitors, run, and its checks read. The
 // same runner measures what a change costs in any theme: node tests/workspaces_test.mjs theme_cost_scene.mjs <theme>
-// (default, classic, workspaces or celeste). Needs node and the repository's node_modules (esbuild, react, react-reconciler).
+// (default, classic or workspaces). Needs node and the repository's node_modules (esbuild, react, react-reconciler).
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, readdirSync, readFileSync } from 'node:fs';
@@ -22,7 +22,7 @@ if (!esbuild) { console.log('needs node_modules (esbuild)'); process.exit(1); }
 const NS = new Set();
 const scene = process.argv[2] || 'workspaces_scene.mjs';
 const theme = process.argv[3] || 'workspaces';
-const themeDirs = ['default', 'classic', 'workspaces', 'celeste'].flatMap((t) => [`themes/${t}`, `themes/${t}/components`, ...(t === 'workspaces' ? ['themes/workspaces/model'] : [])]);
+const themeDirs = ['default', 'classic', 'workspaces'].flatMap((t) => [`themes/${t}`, `themes/${t}/components`, ...(t === 'workspaces' ? ['themes/workspaces/model'] : [])]);
 for (const d of ['sdk', 'runtime', ...themeDirs]) {
   for (const f of readdirSync(path.join(root, d))) {
     if (!/\.(m?js|jsx)$/.test(f)) continue;

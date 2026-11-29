@@ -3,6 +3,7 @@ import { useRef, useSyncExternalStore } from 'react';
 import { createStore, useStore } from './store.js';
 import { markExistingUser } from './firststartmodel.js';
 import { withWidgetCities } from './weathermodel.js';
+import { moveRetiredTheme } from './themesmovedmodel.js';
 
 const DEFAULTS = {
   mode: 'dark',          // 'dark' | 'light'
@@ -78,7 +79,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 9;
+export const SETTINGS_SCHEMA = 10;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -134,7 +135,14 @@ const MIGRATIONS = [
   }],
   [9, withWidgetCities],  // 0.8.9.1 (#193): each weather widget keeps its own city (opts.city); the one it showed, the
                           // shared settings.weather.city, becomes its own, so choosing one on another widget never moves it
+  [10, (s) => moveRetiredTheme(s, userThemeInstalled)], // 0.8.9.6.3: Celeste left LordOS (a community theme now): its
+                          // users get Flow, everything else kept, and one notification (themesmovedmodel.js,
+                          // themeswitch.jsx noticeMovedTheme); not someone who installed the community Celeste already
 ];
+// a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
+function userThemeInstalled(id) {
+  try { return typeof lord !== 'undefined' && !!lord.themes && lord.themes.list().some((t) => t && t.id === id && t.user === true); } catch (e) { return false; }
+}
 export function migrateSettings(s) {
   let out = s;
   for (const [to, fn] of MIGRATIONS) if ((out.schema || 0) < to) out = { ...fn(out), schema: to };

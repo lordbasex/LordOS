@@ -1,6 +1,6 @@
 {
  "format": 1,
- "repository": "lordbasex/LordOS-themes",
+ "repository": "lordbasex/LordOS-themes-official",
  "themes": [
   {
    "id": "default",
@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 217,
-     "sha256": "4197bfaee83146aea11cad4cda8354ee3de56cfad9f31d52726296108d0f17b7"
+     "size": 260,
+     "sha256": "c16c5186bf8e3a19a353e676026fa74e94f3d30f4ac139dd47f36e966702181e"
     },
     {
      "path": "tokens.js",
@@ -120,39 +120,31 @@
     },
     {
      "path": "PROVENANCE.md",
-     "size": 1082,
-     "sha256": "7179025825032d6a17d335780cd8ad4357ac64b86e5cb7d0534c679bb49bd5af"
+     "size": 1112,
+     "sha256": "a22ba70c2adb8b87d0faa560f984109a675bd32cbc9e7e9ddb9b4abdb0b64aae"
     },
     {
      "path": "README.md",
-     "size": 1480,
-     "sha256": "9bddbe43358d1cd11f1964e8356aed9ee81e9465fe11f2ff5a0b531f15709ad7"
+     "size": 1622,
+     "sha256": "1073a0e4e5260b0ca06b2ea031a03e427770b6faf0b059b71bba48c55e6d64b8"
     }
    ],
    "screenshots": [
     {
-     "path": "screenshots/desktop.png",
-     "size": 2395891,
-     "sha256": "4bf8e25243402833ba3cdfcfc08f05625b8884cbf254e9d2cc3cf4fa58569101",
+     "path": "screenshots/dark.png",
+     "size": 758951,
+     "sha256": "ce1c4ef2ab80ada1d1e0b35cbddb03927e863cb8520d5dd9ecde6692635e2570",
      "w": 1280,
-     "h": 800,
-     "caption": "The desktop: menu bar, Dock and wallpaper"
+     "h": 720,
+     "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
     },
     {
-     "path": "screenshots/sidebar.png",
-     "size": 1122046,
-     "sha256": "3f67c82f9d881ab40585b07c83a3a7794bdbe60dd8f478ffff23a4f0cfb39a2b",
+     "path": "screenshots/light.png",
+     "size": 755210,
+     "sha256": "4c0555362ea887a90471300f9eacb91cde3f632c21bcd1356131ebafa0abb664",
      "w": 1280,
-     "h": 800,
-     "caption": "Characters: a sidebar, a search field and a selection"
-    },
-    {
-     "path": "screenshots/windows.png",
-     "size": 1106278,
-     "sha256": "0b8f2efd94e1fa72a93a1d77bf956106b2db740bf4e33cf20e1aa15e01fce8b0",
-     "w": 1280,
-     "h": 800,
-     "caption": "Text Editor in front, Calculator behind"
+     "h": 720,
+     "caption": "Light mode: its own wallpaper, Settings → Appearance and the Calculator"
     }
    ]
   },
@@ -222,8 +214,8 @@
     },
     {
      "path": "theme.json",
-     "size": 269,
-     "sha256": "d0620e0fe48b15d63fd70de11bf815080e228b2032470b44e786722c13a8d025"
+     "size": 309,
+     "sha256": "dcc78268f85a4da0d6068934f63c6e0089046dc6293cb4b3f7c223c05c9fe635"
     },
     {
      "path": "tokens.js",
@@ -239,39 +231,31 @@
     },
     {
      "path": "PROVENANCE.md",
-     "size": 1127,
-     "sha256": "041d194d7e0dc0a6fc613451b86c3f26601310efb1562bcde9f93a0f3e12078a"
+     "size": 1148,
+     "sha256": "989a5c19dac8c1ea6f061a4aa16f3eb03dc56881f0070bad17433ae506102014"
     },
     {
      "path": "README.md",
-     "size": 1644,
-     "sha256": "2a9c6ebe261721e046f9615790bb3ab84095da50fd4d3f20d1d9be72b070ca18"
+     "size": 1791,
+     "sha256": "f29d5fbced5c1e5f7bdd2c17f9c16e12da89cc6c5af79afc597afebf9953fcd0"
     }
    ],
    "screenshots": [
     {
-     "path": "screenshots/desktop.png",
-     "size": 2443120,
-     "sha256": "fe8c5c48e90daacf4942f65b7cf5b8530b0d7c3e09d54f749c389bd8a5a0fbe5",
+     "path": "screenshots/dark.png",
+     "size": 470338,
+     "sha256": "f71c127b0f970fde2a57400801705468df19e3fbd428e59c284a0faa8b6624bb",
      "w": 1280,
-     "h": 800,
-     "caption": "The desktop: a centered taskbar"
+     "h": 720,
+     "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
     },
     {
-     "path": "screenshots/sidebar.png",
-     "size": 1171414,
-     "sha256": "7ad0fca0ab0a1d72fb313d6433d672d35273d1b0682907b824475711c3011d55",
+     "path": "screenshots/light.png",
+     "size": 470081,
+     "sha256": "8ee88dea1be2a45cee0416b4874da0f9392c2b8eeddb3a8cbdd899d3b6a159bd",
      "w": 1280,
-     "h": 800,
-     "caption": "Characters: a sidebar, a search field and a selection"
-    },
-    {
-     "path": "screenshots/windows.png",
-     "size": 1162378,
-     "sha256": "127c49e258b23271416b262aa6f1f37a168ebdb53ce46361650dba731256297b",
-     "w": 1280,
-     "h": 800,
-     "caption": "Text Editor in front, Calculator behind"
+     "h": 720,
+     "caption": "Light mode: its own wallpaper, Settings → Appearance and the Calculator"
     }
    ]
   },
@@ -416,8 +400,8 @@
     },
     {
      "path": "theme.json",
-     "size": 1223,
-     "sha256": "d9db463ae1ce71da9b6d8e87ed6361d9e5e09585ab1a9da2cb08ab02675c73f1"
+     "size": 1218,
+     "sha256": "08856a611dc02ae59e900bd1ed52eee36ed9efea8c58553e9edff029c42f977b"
     },
     {
      "path": "tiler.js",
@@ -438,173 +422,31 @@
     },
     {
      "path": "PROVENANCE.md",
-     "size": 1165,
-     "sha256": "8311848feab526623c7af5fa00a2c78082de9bdd564b6fd8378a21a8a5889220"
+     "size": 1195,
+     "sha256": "542270177b58cdf3725dfd01a4a8b941670e0b9e273548638cd757565273f9a6"
     },
     {
      "path": "README.md",
-     "size": 1799,
-     "sha256": "f7ae93e408f3abeaa9e29af4bb938a8f2a06bd7a2f8cb0fe638c196f2d095d77"
+     "size": 1937,
+     "sha256": "3d6e500f130bb1b4f749657222430bf507bc5dac71eb1a4b475321bdce59a72d"
     }
    ],
    "screenshots": [
     {
-     "path": "screenshots/desktop.png",
-     "size": 1695370,
-     "sha256": "8c7e4d89261e0642af56bf22e7e3932799f8eb6543167ffff51364b1b67699c2",
+     "path": "screenshots/dark.png",
+     "size": 685659,
+     "sha256": "7b65ca4485ee0c14198b42feaca0bbb4cb96aa8194f0534392cd81388ba498cf",
      "w": 1280,
-     "h": 800,
-     "caption": "The desktop: the activity band and the Context Spine"
+     "h": 720,
+     "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
     },
     {
-     "path": "screenshots/sidebar.png",
-     "size": 1011364,
-     "sha256": "3d3788b732fde5d351ffcb82324c0e07c5c88e397b4cb4c794fd022e6dd12191",
+     "path": "screenshots/light.png",
+     "size": 686688,
+     "sha256": "8f844c158f5bda27ce795c3294429ade85a3b9725400152e72d15a1a022d7a83",
      "w": 1280,
-     "h": 800,
-     "caption": "Characters: a sidebar, a search field and a selection"
-    },
-    {
-     "path": "screenshots/windows.png",
-     "size": 999003,
-     "sha256": "4ed325bb036d030bc7827c0b54128a7082ebd9d944124b36ec8cbd4d013b1a31",
-     "w": 1280,
-     "h": 800,
-     "caption": "Text Editor in front, Calculator behind"
-    }
-   ]
-  },
-  {
-   "id": "celeste",
-   "folder": "celeste",
-   "name": "Celeste",
-   "description": "A screen frame with a side bar and drawers that slide out of its edges. Inspired by Caelestia (caelestia-dots/shell).",
-   "author": "Federico Pereira",
-   "email": "fpereira@iperfex.com",
-   "organization": "IPERFEX",
-   "license": "MIT",
-   "version": "0.8.9.6.2",
-   "minLordOS": "0.8.9.6.2",
-   "verified": true,
-   "official": true,
-   "files": [
-    {
-     "path": "cae.js",
-     "size": 4697,
-     "sha256": "57eb997fc8af3e0fedb21ad36b8e93c611d9885207236689123ce3bca4ebb1c5"
-    },
-    {
-     "path": "components/Backdrop.jsx",
-     "size": 3472,
-     "sha256": "011c43b3ec6befaac0a611f2fc0fd3c9520c4b2408f331f440553b3d69f916f1"
-    },
-    {
-     "path": "components/Bar.jsx",
-     "size": 9160,
-     "sha256": "a3faf392c9aebd77d7a3e1c5fe878daa0e9b71974cc3ada4e90c002c0988d050"
-    },
-    {
-     "path": "components/Drawer.jsx",
-     "size": 3578,
-     "sha256": "f215441372138b49c447512ab5bd7574afc8f1523da8a6a62dfb0e2ab9ed84cb"
-    },
-    {
-     "path": "components/Frame.jsx",
-     "size": 2333,
-     "sha256": "ab0c5191637108f03e7e34b3478f22b39b592b1b77e766f1710f4eedb92af668"
-    },
-    {
-     "path": "components/Glyph.jsx",
-     "size": 6934,
-     "sha256": "483ab211df72d263a4eea2b3f8294b306c3eb78b4fbde28d8edfbcff5c92d38e"
-    },
-    {
-     "path": "components/Guard.jsx",
-     "size": 623,
-     "sha256": "e75086d05d876e30dba22574a3ca92e7213d35feb9dff07a4fa4cfd0fdd832f7"
-    },
-    {
-     "path": "components/Panels.jsx",
-     "size": 26056,
-     "sha256": "b7bdac41e2d3ef69410e9857e0a2621dc26a45190a18f5c3d63c7408023326bc"
-    },
-    {
-     "path": "components/Window.jsx",
-     "size": 11209,
-     "sha256": "457dbd72d42ec17dacded82c1a95a395ec8a5880decd02e0409620fa20e9e74b"
-    },
-    {
-     "path": "index.jsx",
-     "size": 16929,
-     "sha256": "601739e251e9d936fae15a904ea484c8947909610d67a8f0562b2b68d2b8574c"
-    },
-    {
-     "path": "mediaHook.js",
-     "size": 2015,
-     "sha256": "31f933741e5126ded2a341809af838e1ae53c15785a7f9cd1dd7f815d69f8822"
-    },
-    {
-     "path": "minimize.js",
-     "size": 465,
-     "sha256": "370a27f57b341128015c123183dc0fc08e3a67f1dd200bbc2d10a50e77031253"
-    },
-    {
-     "path": "model.js",
-     "size": 5643,
-     "sha256": "656618e02d57999699897fe4851ca71cbceaf8d6d78f52cc4c1f41ecce38d3b9"
-    },
-    {
-     "path": "theme.json",
-     "size": 1488,
-     "sha256": "b9c02c5377ebd0e5a38eac6560b6761e7d0af3ab29ea639a3b7079511921d044"
-    },
-    {
-     "path": "tokens.js",
-     "size": 2350,
-     "sha256": "8bd6e350a444a6dd4595341f1e5552f7a7f690bcfb00ffcd2bf080b825c656c0"
-    }
-   ],
-   "docs": [
-    {
-     "path": "LICENSE",
-     "size": 1082,
-     "sha256": "cacaa7d9ddccc070415bf3ddb81c2f5931876b35e7aa2e8a02a6db848cb420c4"
-    },
-    {
-     "path": "PROVENANCE.md",
-     "size": 1182,
-     "sha256": "f890324dd105956becb710b5e804f9fe712368eb0cd11c3afb17dfaa93f9c11e"
-    },
-    {
-     "path": "README.md",
-     "size": 1651,
-     "sha256": "a4d726b573ad3030ac15fddcde30ac3b0438001bd2e9c7f3811288cd55685ea3"
-    }
-   ],
-   "screenshots": [
-    {
-     "path": "screenshots/desktop.png",
-     "size": 2429824,
-     "sha256": "1b080aeda649fef95bcb1ad513bb59a38f1f405d1bac6941fcd8ad1f4d037f4f",
-     "w": 1280,
-     "h": 800,
-     "caption": "The desktop: a frame around the display and its side bar"
-    },
-    {
-     "path": "screenshots/sidebar.png",
-     "size": 1151037,
-     "sha256": "77eb9c7413204c9c8d5b6eea5e91614105ca242a5c60e4421fff9d5e2e0f105e",
-     "w": 1280,
-     "h": 800,
-     "caption": "Characters: a sidebar, a search field and a selection"
-    },
-    {
-     "path": "screenshots/windows.png",
-     "size": 1140436,
-     "sha256": "836c8213be7241780bfd56cf8bdc4c4d7160b040363fbccc0686751dca0728cd",
-     "w": 1280,
-     "h": 800,
-     "caption": "Text Editor in front, Calculator behind"
+     "h": 720,
+     "caption": "Light mode: its own wallpaper, Settings → Appearance and the Calculator"
     }
    ]
   },
@@ -622,6 +464,16 @@
    "verified": true,
    "official": true,
    "files": [
+    {
+     "path": "assets/paper-hills.jpg",
+     "size": 99712,
+     "sha256": "c478ce0ff3ef811cda9cc0b9c611a97a72895989629ae9feff1fc5a37d300a7e"
+    },
+    {
+     "path": "assets/thumbs/paper-hills.jpg",
+     "size": 6681,
+     "sha256": "8af8fb659846c60e74f83653930bc7bc1befbc74fdae42f07e4742312c5068d6"
+    },
     {
      "path": "components/StartMenu.jsx",
      "size": 9548,
@@ -684,13 +536,13 @@
     },
     {
      "path": "theme.json",
-     "size": 343,
-     "sha256": "6eee3d4fe164e4226f687dbff7e2498efc76c9df02b25f6bf83c55abecd0b57e"
+     "size": 395,
+     "sha256": "bb46babb88024e6ae0ecff479f76dc7907c7f5daf904b161834c1962cb204a83"
     },
     {
      "path": "tokens.js",
-     "size": 5711,
-     "sha256": "94364c23aed8f81ac884c055773adbaed9293b0954e77b06353c0c9d49bc8cf3"
+     "size": 6179,
+     "sha256": "ca13e2d9d2aaadc661a5b85b94db4b0147c501ea4f3e79dda176a1921ca5c0d6"
     }
    ],
    "docs": [
@@ -701,39 +553,31 @@
     },
     {
      "path": "PROVENANCE.md",
-     "size": 1177,
-     "sha256": "4983105eb63208a6e7e85dd8fb40ad76923e2456ba6ecf9a38b91e9e41054c26"
+     "size": 1466,
+     "sha256": "408b4ee64fa6c1523b35412abb671a4b4f6f3bdeb927a9054e74354121277110"
     },
     {
      "path": "README.md",
-     "size": 1669,
-     "sha256": "bc0002aaa5a13ac54ca803a2517e7917af0c20869babc083fd3c1d3e13857057"
+     "size": 1914,
+     "sha256": "dd645857ef795bdad997feb85fea9a907decfa5bb8b21e5354026e8a83d3f3c9"
     }
    ],
    "screenshots": [
     {
-     "path": "screenshots/desktop.png",
-     "size": 30830,
-     "sha256": "85290c9443778e732d97110bb4d1a8452a0a091895753188a20b9c45e545029e",
+     "path": "screenshots/dark.png",
+     "size": 230595,
+     "sha256": "cff63d0abb2e4179ca1175e0b3b9d0a733194db09142ca5a019b42380739ae90",
      "w": 1280,
-     "h": 800,
-     "caption": "The desktop: a blue taskbar with a green start button"
+     "h": 720,
+     "caption": "Dark mode: its own wallpaper, Settings → Appearance and the Calculator"
     },
     {
-     "path": "screenshots/sidebar.png",
-     "size": 202847,
-     "sha256": "9edd280bcee682b49d83522621367eba9d80aa8146c84ed2d9d40f73a0661b73",
+     "path": "screenshots/light.png",
+     "size": 228041,
+     "sha256": "09391021db0a1316de20670f4e2d2c590d1dcb95da1fb18bed35250be175c581",
      "w": 1280,
-     "h": 800,
-     "caption": "Characters: a sidebar, a search field and a selection"
-    },
-    {
-     "path": "screenshots/windows.png",
-     "size": 68888,
-     "sha256": "d49f973b1f061c688086d61abc254e7ad2a343392e6a4789774267e0e9e5dfb1",
-     "w": 1280,
-     "h": 800,
-     "caption": "Text Editor in front, Calculator behind"
+     "h": 720,
+     "caption": "Light mode: its own wallpaper, Settings → Appearance and the Calculator"
     }
    ]
   }

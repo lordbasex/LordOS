@@ -379,7 +379,17 @@ const noteData = (n) => (n && typeof n === 'object' ? Object.freeze({
   id: n.id, app: n.app, title: n.title, body: n.body, time: n.time, icon: typeof n.icon === 'string' ? n.icon : undefined,
   urgency: n.urgency, sticky: !!n.sticky, read: !!n.read,
 }) : n);
-const notesData = (l) => (Array.isArray(l) ? Object.freeze(l.map(noteData)) : []);
+// one frozen copy per history array (the store replaces the array on every change): useStore(notifyHistory) reads it with
+// useSyncExternalStore, whose snapshot must be the same object until the store changes, or React re-renders forever
+// (minified error #185: a community theme with a notification centre was taken off at its first frame; 0.8.9.6.3)
+const NO_NOTES = Object.freeze([]);
+const notesCopies = new WeakMap();
+const notesData = (l) => {
+  if (!Array.isArray(l)) return NO_NOTES;
+  let c = notesCopies.get(l);
+  if (!c) { c = Object.freeze(l.map(noteData)); notesCopies.set(l, c); }
+  return c;
+};
 
 // ---- settings: read everything, write only the theme's own options and a few appearance keys ----
 const WRITABLE = /^(mode|accent|effects|reduceTransparency|dock[A-Z][A-Za-z]*|menuBar[A-Za-z]*|taskbar[A-Za-z]*)$/;
@@ -585,6 +595,11 @@ export function makeThemeSdk({ id, caps }) {
   const sdk = {};
   for (const n of COMPONENTS) if (SDK[n] !== undefined) sdk[n] = exportValue(n, SDK[n]);
   for (const n of FUNCTIONS) if (SDK[n] !== undefined) sdk[n] = exportValue(n, SDK[n]);
+  // LordOS's own stores in that list (desktopList, activeDesktop, statusItems, widgetPicker, guestAppsMode): useStore reads
+  // them as LordOS's (their state's own identity, copied once by snapshot), never as a theme's store, whose every read is
+  // a fresh sanitized copy: useSyncExternalStore then never saw the same snapshot twice and React re-rendered forever
+  // (minified error #185, 0.8.9.6.3). What the theme can reach doesn't change.
+  for (const n of FUNCTIONS) { const v = SDK[n]; if (v && typeof v === 'object' && typeof v.get === 'function' && typeof v.subscribe === 'function') sdkStores.add(v); }
   for (const [cap, names] of Object.entries(CAPABILITY)) {
     for (const n of names) {
       if (SDK[n] === undefined) continue;
@@ -652,8 +667,9 @@ export function makeThemeSdk({ id, caps }) {
     sdk.useNotifications = () => notesData(SDK.useNotifications());
     sdk.clearNotifyHistory = () => {};          // read-only: the history is the person's (Settings, LordOS's own centre)
   } else {
-    sdk.notifyHistory = Object.freeze({ get: () => [], subscribe: () => () => {} });
-    sdk.useNotifications = () => [];
+    sdk.notifyHistory = Object.freeze({ get: () => NO_NOTES, subscribe: () => () => {} });
+    sdkStores.add(sdk.notifyHistory);
+    sdk.useNotifications = () => NO_NOTES;
     sdk.clearNotifyHistory = () => {};
   }
   sdk.startShell = (el) => startThemeShell(el);

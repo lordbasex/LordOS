@@ -12,7 +12,7 @@
 import {
   View, Text, Image, useTheme, useSettings, useLocale, tOptional, useStore, direction, useAppWindow, useKeyboard, Button, Slider, SearchField, Segmented,
   RadioGroup, WindowSheet, useWindowSheetArea, Overlay, FilePicker, wm, spacing, typeScale, settings, findWallpaper, wallpaperThumb, wallpaperIdFor, wallpaperPatch, slideshowStop,
-  slideshowPatch, slideshowPrefs, themes, displayLabel, displayFor, WALLPAPER_CATEGORIES, GREETER_WALLPAPER, DEFAULT_WALLPAPER, setLoginStill, setLoginImage,
+  slideshowPatch, slideshowPrefs, themes, displayLabel, displayFor, WALLPAPER_CATEGORIES, GREETER_WALLPAPER, themeDefaultWallpaper, setLoginStill, setLoginImage,
   addWallpaperImage, removeWallpaperImage, userWallpaperName, MOTION_RATES, motionBusy, motionItems, motionThumb, motionPoster, motionDownloads, useCodecs,
   downloadMotion, removeMotion, setLoginMotion, variantFor as motionVariantFor, userVideoProblem, media, screenDisplays, errorText,
   stillItems, twinItems, stillThumb, stillStore, stillFiles, fetchCatalogFile, removeCatalogFile, formatBytes,
@@ -600,7 +600,7 @@ export function WallpaperGallery() {
   const nowEntry = (motionNow && entries.find((e) => e.id === motionNow)) || entries.find((e) => e.id === stillNow?.id)
     || (stillNow ? builtinEntry(stillNow, wallpaperName(stillNow), twinItems.get(stillNow.id) || null, index) : null);
   const current = nowEntry ? nowEntry.id : null;
-  const inUse = idsInUse(s, allCatalog(), [t.defaultWallpaper || DEFAULT_WALLPAPER, GREETER_WALLPAPER]);
+  const inUse = idsInUse(s, allCatalog(), [t.defaultWallpaper || themeDefaultWallpaper(), GREETER_WALLPAPER]);
   for (const id of [s.wallpaper, ...Object.values(s.wallpapers || {}), s.loginWallpaper]) if (id) inUse.add(id);
 
   const slideshow = !!themes.info()?.wallpaperSlideshow;

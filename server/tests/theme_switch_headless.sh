@@ -15,8 +15,8 @@
 #    accepted, bad signature, truncated, link, writable by others, not root's, older version all refused). Theme b
 #    must be refused when lord.themes.use asks for it (js_theme_prepare), before anything is discarded: the running
 #    theme is never stopped, and no switch starts.
-# 3. Live, the four desktops (needs node with esbuild, npm install, and build/wlperf-client): the real Flow, Lord
-#    Classic, Workspaces and Celeste with a small driver (tests/theme_switch_scene.mjs) that opens Settings
+# 3. Live, the four desktops (needs node with esbuild, npm install, and build/wlperf-client): the real Flow,
+#    Classic, Workspaces and Luna with a small driver (tests/theme_switch_scene.mjs) that opens Settings
 #    and Files and switches to the next one through the SDK's themes.use, round all four and back, while a Wayland
 #    client draws on every frame callback. The process must stay up, each step must run the desktop asked for with the
 #    two apps back, the "changing the desktop style" overlay must be up while it switches, the Wayland client must stay
@@ -151,7 +151,7 @@ else echo "FAIL lord-server is gone"; R3=1; fi
 seen=$(printf '%s\n' "$L" | sed -n 's/.*SCENE \([0-9]\) current=\([a-z]*\) apps=\(.*\)$/\2 \3/p')
 n=$(printf '%s\n' "$seen" | grep -c .)
 if [ "$n" -eq 5 ]; then echo "ok   five steps, one per JS context"; else echo "FAIL $n steps instead of 5"; R3=1; fi
-for th in default classic workspaces celeste; do
+for th in default classic workspaces luna; do
     if printf '%s\n' "$seen" | grep -q "^$th "; then echo "ok   $th ran live"; else echo "FAIL $th never ran"; R3=1; fi
 done
 if [ "$(printf '%s\n' "$seen" | grep -c 'files.*settings')" -eq 5 ]; then echo "ok   Settings and Files came back in every desktop"

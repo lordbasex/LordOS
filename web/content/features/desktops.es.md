@@ -2,9 +2,9 @@
 
 **Workspaces es nuevo en la 0.8.9, publicada el 18 de noviembre de 2026.**
 
-LordOS no tiene un escritorio: tiene tres, y elegís vos. **Flow** tiene una barra de menús arriba y un Dock abajo. **Classic** pone todo en una barra de tareas con menú de inicio. **Workspaces** organiza tu trabajo por actividades, con una disposición para cada pantalla y widgets en el escritorio.
+LordOS no tiene un escritorio: tiene cuatro, y elegís vos. **Flow** tiene una barra de menús arriba y un Dock abajo. **Classic** pone todo en una barra de tareas con menú de inicio. **Workspaces** organiza tu trabajo por actividades, con una disposición para cada pantalla y widgets en el escritorio. **Luna** es un homenaje a los escritorios de 2001.
 
-Los tres corren sobre el mismo servidor gráfico, el mismo motor de interfaz y las mismas apps. Archivos, Ajustes, Correo, la Terminal y tus apps de Linux son iguales en todos. Lo que cambia es cómo llegás a ellas, y lo podés cambiar cuando quieras, en vivo, sin cerrar sesión.
+Los cuatro corren sobre el mismo servidor gráfico, el mismo motor de interfaz y las mismas apps. Archivos, Ajustes, Correo, la Terminal y tus apps de Linux son iguales en todos. Lo que cambia es cómo llegás a ellas, y lo podés cambiar cuando quieras, en vivo, sin cerrar sesión.
 
 ## Flow
 
@@ -57,21 +57,23 @@ Desde la 0.8.9.6.2: un homenaje a los escritorios de 2001, con arte dibujado por
 
 También es el primer escritorio que trae un **paquete de estilo** y **apariencias de apps**: sus propios iconos, punteros blancos, unos sonidos cortos y su propio tipo de letra, y la barra de herramientas, la barra lateral, los elementos y la barra de estado de Archivos dibujados a su manera. Archivos sigue haciendo cada acción él mismo, con sus comprobaciones de siempre. En **Ajustes → Apariencia → De este estilo** podés apagar cada parte, por ejemplo para quedarte con sus marcos y usar los iconos propios de LordOS.
 
-## Celeste
+## Celeste (un estilo de la comunidad desde la 0.8.9.6.3)
 
-Un marco alrededor de cada pantalla con una barra en su lado grueso y cajones que salen de sus bordes: el panel, el lanzador, el menú de sesión y una barra lateral con tus notificaciones. Tiene cinco esquemas de color y cuatro superficies, de transparente a opaca. Llegó en la 0.8.9.5 como tema de la comunidad; desde la 0.8.9.6.2 es uno oficial. Está en Ajustes → Apariencia, no en el selector del primer inicio.
+*En desarrollo para 0.8.9.6.3 (la última publicada es 0.8.9.6.2 Beta).* Celeste lo hizo el usuario de Reddit u/ExcuseOutside4981, inspirado en Caelestia Shell, y lo adaptó nuestro equipo para LordOS; vino con LordOS de la 0.8.9.5 a la 0.8.9.6.2, y por error figuraba como nuestro. Ahora está en [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community) con el nombre de su autor, y se instala desde su .zip con **Ajustes → Apariencia → Instalar desde un archivo…** Como estilo de la comunidad corre con una API restringida: muestra Bluetooth, sonido, brillo, batería, lo que suena y tus notificaciones, y sus botones abren Ajustes para cambiarlos; no tiene ícono de Wi-Fi. Si usabas Celeste, la actualización te deja en Flow con tu fondo y el resto de tus ajustes, y una notificación te dice dónde está Celeste.
+
+Dibuja un marco alrededor de cada pantalla con una barra en su lado grueso y cajones que salen de sus bordes: el panel, el lanzador, el menú de sesión y una barra lateral con tus notificaciones, en cinco esquemas de color y cuatro superficies.
 
 ## Nombres propios, y su propio repositorio (desde la 0.8.9.6.2)
 
 Desde la 0.8.9.6.2, los escritorios sacaron "Lord" de sus nombres: Lord Flow, Lord Classic, Lord Workspaces y Lord Celeste ahora son **Flow**, **Classic**, **Workspaces** y **Celeste**, en todos los idiomas. Para vos no cambia nada: LordOS conserva tu elección, porque siempre se guardó con un id que no cambió. Cada escritorio ahora nombra a su autor en Ajustes → Apariencia (los nuestros: Federico Pereira, IPERFEX).
 
-Los escritorios oficiales ahora se desarrollan en su propio repositorio, **LordOS-themes**, como los fondos de pantalla: una carpeta por escritorio con su código, capturas, un README, su licencia y su procedencia, y un catálogo con el SHA-256 de cada archivo. LordOS se construye desde una copia verificada de una versión fijada, así que compilar LordOS sigue sin necesitar red, y cada archivo tiene que coincidir con el catálogo antes de copiarse. Para hacer el tuyo, empezá con [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
+Los escritorios oficiales (Flow, Classic, Workspaces y Luna) ahora se desarrollan en su propio repositorio, **LordOS-themes-official** (LordOS-themes hasta el 28 de noviembre de 2026), como los fondos de pantalla: una carpeta por escritorio con su código, capturas, un README, su licencia y su procedencia, y un catálogo con el SHA-256 de cada archivo. LordOS se construye desde una copia verificada de una versión fijada, así que compilar LordOS sigue sin necesitar red, y cada archivo tiene que coincidir con el catálogo antes de copiarse. Para hacer el tuyo, empezá con [lordos-theme-kit](https://github.com/lordbasex/lordos-theme-kit).
 
 ## Cómo cambiar
 
 Andá a **Ajustes → Apariencia → Estilo del escritorio** y elegí otro. El cambio es inmediato, sin cerrar sesión: tus ventanas abiertas vuelven, cada una en su escritorio, y tus ajustes se quedan.
 
-Algunas cosas son de cada escritorio. Workspaces arranca con un acento rosa y su propio fondo, mientras que Flow y Classic mantienen el azul y Lumo Celestial; cuando elegís vos un acento o un fondo, queda tuyo en todos los escritorios. Los widgets de escritorio funcionan en los tres desde la 0.8.9.
+Algunas cosas son de cada escritorio. Workspaces arranca con un acento rosa; Flow y Classic mantienen el azul. En desarrollo para 0.8.9.6.3, cada escritorio tiene además su propio fondo mientras no elijas uno: Lumo Celestial en Flow, Royal Waves en Classic, el panorama de Cyberpunk City HD en Workspaces y Paper hills en Luna (una imagen del catálogo; Luna trae una copia en 1080p hasta que Ajustes → Fondo de pantalla descarga la del catálogo). Cuando elegís vos un acento o un fondo, queda tuyo en todos los escritorios. Los widgets de escritorio funcionan en todos desde la 0.8.9.
 
 ## El primer inicio
 

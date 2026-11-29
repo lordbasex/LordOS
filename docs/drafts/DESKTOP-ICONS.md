@@ -3,7 +3,13 @@
 **Status: draft, design only.** Nothing here is built. It designs the roadmap item "Icons and files on the desktop"
 (`docs/ROADMAP.md`, maintainer, 2026-11-24) for the release after 0.8.9.6.1: the files and folders of the XDG Desktop
 folder, plus optional places and app launchers, shown as icons on the desktop of every desktop style (Flow,
-Classic, Workspaces, Celeste), and handled the way Files handles them.
+Classic, Workspaces, Luna), and handled the way Files handles them.
+
+**Note (2026-11-28).** This draft was written while Celeste was one of LordOS's themes. Since 0.8.9.6.3 it is a
+community theme (LordOS-themes-community), outside this tree: the rows and phases that name Celeste below are kept as
+design history and don't apply to LordOS; a community theme would get desktop icons only through what the theme facade
+(`sdk/themeapi.js`) gives it, a separate decision. Luna's defaults and look are still to be decided (as Classic's, by
+default).
 
 How to read it:
 
