@@ -11,6 +11,9 @@
  *   FQ_FLATHUB {"list":N} + 1 fd: a TCP socket lord-server already connected (the flathub connector,
  *            lordos-net-flathub.scope) to flathub.org:443 (E10, the Store's rankings; fetch/flathub.h). N picks one
  *            of a closed list of paths; the helper builds the path (and the picks' date, from its clock) itself.
+ *   FQ_THEMES {"what":0|1} or {"what":2,"host":…,"path":…,"max":N} + 1 fd: a TCP socket lord-server already connected (the
+ *            Store's connector, lordos-net-store.scope) to lordos.org:443 or the theme repositories' GitHub host (0.8.9.6.3,
+ *            the desktop styles catalog; fetch/themesget.h). The helper checks the host and the path itself.
  *   FQ_END   {}: the helper exits
  *
  *   FR_DONE      {"domains":N,"nets":N,"skipped":N,"bad":N,"dups":N,"truncated":0|1,"bytes":N,
@@ -19,6 +22,8 @@
  *   FR_WEATHER   the forecast in weather.h's compact JSON (numbers only); no redirects followed
  *   FR_FLATHUB   {"ids":["org.example.App",…]}: Flatpak app ids only (fpak_id_ok, at most 250, Flathub's order);
  *                no redirects followed, nothing else of the answer
+ *   FR_THEMES    {"bytes":N} + 1 sealed memfd with the body as it came (the catalog, its signature, a zip, a screenshot);
+ *                lord-server checks the signature or the catalog's size and SHA-256 before anything reads it
  *   FR_ERR       {"error":"tls|cert|http|status|big|nul|line|format|empty|oom|redirect|bad-request","detail":"…"}
  *
  * lord-fetch never opens a socket or a file: it loads the CA bundle, locks itself in with
@@ -29,7 +34,7 @@
 #ifndef LORD_FETCH_PROTO_H
 #define LORD_FETCH_PROTO_H
 
-enum { FQ_GET = 1, FQ_END = 2, FQ_WEATHER = 3, FQ_FLATHUB = 4 };
-enum { FR_DONE = 101, FR_REDIRECT = 102, FR_ERR = 103, FR_WEATHER = 104, FR_FLATHUB = 105 };
+enum { FQ_GET = 1, FQ_END = 2, FQ_WEATHER = 3, FQ_FLATHUB = 4, FQ_THEMES = 5 };
+enum { FR_DONE = 101, FR_REDIRECT = 102, FR_ERR = 103, FR_WEATHER = 104, FR_FLATHUB = 105, FR_THEMES = 106 };
 
 #endif

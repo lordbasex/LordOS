@@ -357,7 +357,9 @@ int hands_native_guard(const char *name) {
         "vault.request", "vault.fidoAttach", "vault.promptDone", "keyring.request", "admin.request", "term.fill", "term.saveSecret", "term.dropSecret", "perms.set",
         "fw.setList", "fw.addList", "fw.removeList", "fw.setAppRule", "fw.setTrusted", "fw.setRestricted", "fw.setMode",
         "fw.addRule", "fw.removeRule", "fw.updateRule", "sentinela.block", "sentinela.unblock",
-        "themes.trust", "themes.remove", "sign.share", "sign.restore", "share.answer", "hands.serve", "hands.answer",
+        "themes.trust", "themes.remove",
+        /* (0.8.9.6.3) installing a community style from the catalog: the person's own press of Install or Update */
+        "themes.installFromCatalog", "sign.share", "sign.restore", "share.answer", "hands.serve", "hands.answer",
         /* Handoff's "Done, continue": the person hands the turn back, never the agent */
         "hands.resume",
         /* lending a window to the agent and giving it more time (docs/HANDS.md "Preparing a window"): the person's only;

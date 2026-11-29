@@ -21,9 +21,11 @@
 
 #include <sys/socket.h>
 
-typedef enum { NC_MAIL = 0, NC_PRINT = 1, NC_LISTS = 2, NC_LAN = 3, NC_SQL = 4, NC_WEATHER = 5, NC_FLATHUB = 6, NC_COUNT } NcComponent;
+typedef enum { NC_MAIL = 0, NC_PRINT = 1, NC_LISTS = 2, NC_LAN = 3, NC_SQL = 4, NC_WEATHER = 5, NC_FLATHUB = 6, NC_STORE = 7, NC_COUNT } NcComponent;
 
-/* The connector's name ("mail", "print", "lists", "lan", "sql", "weather", "flathub"), the same as its firewall id after "lordos:". */
+/* The connector's name ("mail", "print", "lists", "lan", "sql", "weather", "flathub", "store"), the same as its firewall id
+ * after "lordos:". (0.8.9.6.3) "store": the desktop styles catalog and a community style's files (fetch/tcsvc.c), the same
+ * firewall app as the Store's package downloads (lordos:store), as docs/design/THEMES-CATALOG.md §10 says. */
 const char *netconn_name(NcComponent c);
 
 /* A new non-blocking, close-on-exec socket of family fam (AF_INET / AF_INET6) and type

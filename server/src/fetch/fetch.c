@@ -1,9 +1,11 @@
 /* fetch.c — lord-fetch: downloads the subscribed blocklists over HTTPS for lord-server, sandboxed
  * (see fetchproto.h), since 0.8.8.10 the weather widget's forecast from one fixed host
- * (weather.h), and (E10, approved 2026-11-22) the Store's rankings from flathub.org (flathub.h, E10). With lord-sessiond and lord-maild, the only binaries that link OpenSSL. */
+ * (weather.h), and (E10, approved 2026-11-22) the Store's rankings from flathub.org (flathub.h, E10), and (0.8.9.6.3,
+ * approved 2026-11-28) the desktop styles catalog and a community style's files (themesget.h). With lord-sessiond and lord-maild, the only binaries that link OpenSSL. */
 #include "fetchproto.h"
 #include "weather.h"
 #include "fhget.h"
+#include "themesget.h"
 #include "../doc/wire.h"
 #include "../fw/fwlists.h"
 #include "../mail/http.h"
@@ -201,6 +203,64 @@ static void flathub(uint32_t id, const char *json, size_t len, int fd) {
     jb_free(&b);
 }
 
+/* The desktop styles catalog (0.8.9.6.3, themesget.h): {"what":0|1} for the catalog or its signature from the fixed
+ * address, {"what":2,"host":H,"path":P,"max":N} for a style's file in the theme repositories (checked here again with
+ * tf_asset_ok); the body goes back untouched in a sealed memfd, a github.com release asset's redirect as FR_REDIRECT. */
+static void themes(uint32_t id, const char *json, size_t len, int fd) {
+    JDoc d;
+    if (json_parse(json, len, &d, NULL, 0)) { close(fd); fail(id, "bad-request", ""); return; }
+    const JVal *w = json_get(d.root, "what"), *mx = json_get(d.root, "max");
+    const char *host = json_str(d.root, "host"), *path = json_str(d.root, "path");
+    int what = w && w->type == J_NUM && w->num == (int)w->num ? (int)w->num : -1;
+    size_t max = 0;
+    int ok = d.root && d.root->type == J_OBJ;
+    if (ok && (what == TF_CATALOG || what == TF_SIG)) ok = d.root->len == 1;
+    else if (ok && what == TF_ASSET) {
+        ok = d.root->len == 4 && mx && mx->type == J_NUM && mx->num >= 1 && mx->num <= TF_ASSET_MAX && tf_asset_ok(host, path);
+        if (ok) max = (size_t)mx->num;
+    } else ok = 0;
+    char h[256] = "", p[TF_PATH_MAX + 1] = "";
+    if (ok && what == TF_ASSET) { snprintf(h, sizeof h, "%s", host); snprintf(p, sizeof p, "%s", path); }
+    json_free(&d);
+    if (!ok) { close(fd); fail(id, "bad-request", ""); return; }
+    const char *sni = what == TF_ASSET ? h : TF_HOST;
+    Conn *c = conn_new(fd, sni, 20000);
+    if (!c) { close(fd); fail(id, "oom", ""); return; }
+    TlsInfo info;
+    memset(&info, 0, sizeof info);
+    if (conn_tls(c, NULL, &info)) {
+        fail(id, info.code ? "cert" : "tls", "");
+        conn_close(c);
+        return;
+    }
+    HttpResp r;
+    char err[24] = "";
+    int rc = tf_exchange(c, what, h, p, max, &r, err, sizeof err);
+    conn_close(c);
+    if (rc < 0) { fail(id, err, ""); return; }
+    if (rc == 1) {
+        JBuf b;
+        jb_init(&b);
+        jb_raw(&b, "{\"location\":");
+        jb_str(&b, r.location);
+        jb_raw(&b, "}");
+        reply(FR_REDIRECT, id, &b, -1);
+        jb_free(&b);
+        http_resp_free(&r);
+        return;
+    }
+    int mfd = doc_memfd("lord-fetch-themes", r.body ? r.body : "", r.blen);
+    size_t bytes = r.blen;
+    http_resp_free(&r);
+    if (mfd < 0) { fail(id, "oom", ""); return; }
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "{\"bytes\":%zu}", bytes);
+    reply(FR_THEMES, id, &b, mfd);
+    jb_free(&b);
+    close(mfd);
+}
+
 int main(void) {
     prctl(PR_SET_PDEATHSIG, SIGKILL);
     prctl(PR_SET_DUMPABLE, 0);
@@ -241,6 +301,11 @@ int main(void) {
             m.fds[0] = -1;
             m.nfds = 0;
             flathub(m.h.id, m.json, m.len, fd);
+        } else if (m.h.op == FQ_THEMES && m.nfds == 1 && m.json) {
+            int fd = m.fds[0];
+            m.fds[0] = -1;
+            m.nfds = 0;
+            themes(m.h.id, m.json, m.len, fd);
         } else fail(m.h.id, "bad-request", "");
         doc_msg_free(&m);
     }

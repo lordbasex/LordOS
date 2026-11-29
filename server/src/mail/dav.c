@@ -83,7 +83,9 @@ int dav_req(Dav *d, const char *method, const char *target, int depth, const cha
         if (out->status == 401) d->auth_failed = 1;
         if ((out->status == 301 || out->status == 302 || out->status == 307 || out->status == 308) && out->location[0]) {
             char loc[1100];
-            snprintf(loc, sizeof loc, "%s", out->location);
+            /* (0.8.9.6.3) HttpResp.location grew to 4 KB for lord-fetch; a redirect here stays at most 1 KB, as before */
+            if (strlen(out->location) > 1023) { http_resp_free(out); snprintf(d->err, sizeof d->err, "redirect too long"); return -1; }
+            snprintf(loc, sizeof loc, "%.1023s", out->location);
             http_resp_free(out);
             if (loc[0] == '/') { char base[1200]; Dav tmp = *d; snprintf(tmp.host, sizeof tmp.host, "%s", host); tmp.port = port; dav_abs(&tmp, loc, base, sizeof base); snprintf(cur, sizeof cur, "%s", base); }
             else snprintf(cur, sizeof cur, "%s", loc);

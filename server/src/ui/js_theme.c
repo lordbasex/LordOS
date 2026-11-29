@@ -2,9 +2,14 @@
 #include "js_theme.h"
 #include "js_err.h"
 #include "themestore.h"
+#include "themecat.h"
 #include "ui.h"
+#include "../fetch/tcsvc.h"
 #include "../fsops.h"
+#include "../pkg/crypto.h"
+#include "../sec/codesig.h"
 #include "../sec/json.h"
+#include "lord_version.h"           /* build/gen: LordOS's version (minLordOS) */
 
 #include <ctype.h>
 #include <dirent.h>
@@ -74,6 +79,23 @@ static int root_fd(int make) {
     struct stat st;
     if (fstat(fd, &st) || st.st_uid != geteuid() || (st.st_mode & 022)) { close(fd); return -1; }
     return fd;
+}
+
+/* ---- the desktop styles catalog (0.8.9.6.3, fetch/tcsvc.h): started on first use, with the release key ---- */
+
+static int catalog_ready(void) {
+    static int ready;
+    if (ready) return 1;
+    char self[PATH_MAX];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    const char *home = getenv("HOME");
+    if (n <= 0 || !home || home[0] != '/') return 0;
+    self[n] = 0;
+    char *sl = strrchr(self, '/');
+    if (!sl) return 0;
+    *sl = 0;
+    if (!tcs_init(self, home, codesig_release_key, LORD_VERSION)) ready = 1;
+    return ready;
 }
 
 /* ---- the mode ---- */
@@ -398,6 +420,11 @@ void jst_list(JSContext *c, JSValue arr, uint32_t *i, const char *current_bundle
         JS_SetPropertyStr(c, o, "trusted", JS_NewBool(c, r.trusted));
         JS_SetPropertyStr(c, o, "installedAuthor", JS_NewString(c, r.author));
         JS_SetPropertyStr(c, o, "caps", caps_array(c, r.caps));
+        /* (0.8.9.6.3) where it came from, its archive's SHA-256, and whether the verified catalog withdrew it */
+        JS_SetPropertyStr(c, o, "source", JS_NewString(c, r.source[0] ? r.source : "file"));
+        JS_SetPropertyStr(c, o, "zipSha256", JS_NewString(c, r.zip_sha256));
+        JS_SetPropertyStr(c, o, "installedVersion", JS_NewString(c, r.version));
+        if (catalog_ready() && tcs_revoked(e->d_name, r.zip_sha256)) JS_SetPropertyStr(c, o, "revoked", JS_TRUE);
         int session_failed = !strcmp(ui.theme_failed, bundle);
         if (r.failed[0] || session_failed) {
             JS_SetPropertyStr(c, o, "failed", JS_TRUE);
@@ -417,6 +444,9 @@ char *jst_load_code(const char *id, size_t *len, unsigned *caps, char *why, size
     if (rfd < 0 || ts_record_read(rfd, id, &r)) snprintf(why, why_n, "not installed");
     else if (!r.trusted) snprintf(why, why_n, "not confirmed by the person");
     else if (r.failed[0]) snprintf(why, why_n, "%s", r.failed);
+    /* (0.8.9.6.3) withdrawn after review: the verified catalog's revoked list (by its archive's SHA-256; by id for a
+     * theme installed before LordOS recorded it) */
+    else if (catalog_ready() && tcs_revoked(id, r.zip_sha256)) snprintf(why, why_n, "withdrawn by LordOS after review (the styles catalog's revoked list)");
     else if (!(code = ts_code_read(rfd, &r, len))) snprintf(why, why_n, "its code does not match what LordOS built");
     else *caps = r.caps;
     if (rfd >= 0) close(rfd);
@@ -484,6 +514,11 @@ static struct Job {
     uint8_t *out;
     size_t n, cap;
     char result[16384];                 /* the JSON lord.themes.installJob answers when done */
+    /* (0.8.9.6.3) the archive's SHA-256 and where it came from; from the catalog: the download's job (until the archive
+     * is here and checked), the id the catalog lists it under (the archive must build that id) and the sequence */
+    char zip_sha[65], source[12], want_id[TS_ID_MAX + 1];
+    int cat_job;
+    uint32_t seq;
 } jobs[JOBS];
 
 static int helper_path(char *out, size_t n) {
@@ -509,17 +544,31 @@ static int open_zip(const char *path) {
     return fd;
 }
 
-static JSValue f_install(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
-    (void)t;
-    int slot = -1;
-    for (int k = 0; k < JOBS; k++) if (!jobs[k].used) { slot = k; break; }
+/* the SHA-256 of the archive (read with pread: the descriptor's offset stays at 0 for lord-themec) */
+static int fd_sha(int fd, char out[65]) {
+    Sha256 h;
+    sha256_init(&h);
+    static uint8_t buf[1 << 16];
+    off_t off = 0;
+    for (;;) {
+        ssize_t r = pread(fd, buf, sizeof buf, off);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0) return -1;
+        if (!r) break;
+        sha256_update(&h, buf, (size_t)r);
+        off += r;
+    }
+    uint8_t d[32];
+    sha256_final(&h, d);
+    hex_encode(d, 32, out);
+    return 0;
+}
+
+/* lord-themec on the archive zfd (closed here); 0 with the job running, -1 */
+static int start_build(struct Job *j, int zfd) {
     char bin[PATH_MAX];
-    const char *path = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
-    int zfd = slot >= 0 && !helper_path(bin, sizeof bin) ? open_zip(path) : -1;
-    if (path) JS_FreeCString(c, path);
-    if (zfd < 0) return JS_NewInt32(c, 0);
     int out[2];
-    if (pipe2(out, O_CLOEXEC)) { close(zfd); return JS_NewInt32(c, 0); }
+    if (helper_path(bin, sizeof bin) || pipe2(out, O_CLOEXEC)) { close(zfd); return -1; }
     pid_t pid = fork();
     if (!pid) {
         int a = fcntl(zfd, F_DUPFD, 10), b = fcntl(out[1], F_DUPFD, 10), null = open("/dev/null", O_WRONLY);
@@ -534,9 +583,64 @@ static JSValue f_install(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     }
     close(zfd);
     close(out[1]);
-    if (pid < 0) { close(out[0]); return JS_NewInt32(c, 0); }
+    if (pid < 0) { close(out[0]); return -1; }
     fcntl(out[0], F_SETFL, O_NONBLOCK);
-    jobs[slot] = (struct Job){ .used = 1, .fd = out[0], .pid = pid };
+    j->fd = out[0];
+    j->pid = pid;
+    return 0;
+}
+
+static int free_slot(void) {
+    for (int k = 0; k < JOBS; k++) if (!jobs[k].used) return k;
+    return -1;
+}
+
+static JSValue f_install(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int slot = free_slot();
+    char bin[PATH_MAX];
+    const char *path = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    int zfd = slot >= 0 && !helper_path(bin, sizeof bin) ? open_zip(path) : -1;
+    if (path) JS_FreeCString(c, path);
+    if (zfd < 0) return JS_NewInt32(c, 0);
+    struct Job *j = &jobs[slot];
+    *j = (struct Job){ .used = 1, .fd = -1 };
+    snprintf(j->source, sizeof j->source, "file");
+    if (fd_sha(zfd, j->zip_sha)) j->zip_sha[0] = 0;
+    if (start_build(j, zfd)) { j->used = 0; return JS_NewInt32(c, 0); }
+    return JS_NewInt32(c, slot + 1);
+}
+
+/* lord.themes.installFromCatalog(id) (0.8.9.6.3, approved by the maintainer on 2026-11-28): only an id. The archive's
+ * address, size and SHA-256 are the verified catalog's (fetch/tcsvc.c); lord-fetch downloads it into a sealed memfd, it
+ * is used only when its size and SHA-256 match, and then it takes exactly the install-from-file path: lord-themec's
+ * checks and build, the person's confirmation before it first runs, the restricted realm. An official id, a revoked
+ * archive, a style that needs a newer LordOS or an id the catalog doesn't list is refused (answered by installJob).
+ * A job number, or 0 when every slot is busy. */
+static JSValue f_install_catalog(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int slot = free_slot();
+    const char *id = argc > 0 ? JS_ToCString(c, argv[0]) : NULL;
+    if (slot < 0) { if (id) JS_FreeCString(c, id); return JS_NewInt32(c, 0); }
+    struct Job *j = &jobs[slot];
+    *j = (struct Job){ .used = 1, .fd = -1 };
+    snprintf(j->source, sizeof j->source, "catalog");
+    char err[24] = "";
+    if (!id || !tc_id_ok(id) || !catalog_ready()) snprintf(err, sizeof err, "unknown");
+    else {
+        snprintf(j->want_id, sizeof j->want_id, "%s", id);
+        j->cat_job = tcs_zip_start(id, err, sizeof err);
+    }
+    if (!j->cat_job) {
+        if (!err[0]) snprintf(err, sizeof err, "unknown");
+        char wid[TS_ID_MAX + 1];
+        memcpy(wid, j->want_id, sizeof wid);
+        snprintf(j->result, sizeof j->result, "{\"done\":true,\"ok\":false,\"id\":\"%s\",\"error\":\"%s\",\"why\":\"\",\"report\":null}",
+                 wid, err);
+        j->done = 1;
+        fprintf(stderr, "lord-server: a style from the catalog was not installed: %s\n", err);
+    }
+    if (id) JS_FreeCString(c, id);
     return JS_NewInt32(c, slot + 1);
 }
 
@@ -577,6 +681,8 @@ static void finish(struct Job *j) {
         if (rok) json_free(&rd);
         if (!id[0]) err = "helperAnswer";
         else if (system_theme(id)) err = "officialId";
+        /* (0.8.9.6.3) from the catalog: the archive must build the style the catalog lists it as */
+        else if (j->want_id[0] && strcmp(id, j->want_id)) err = "mismatch";
         else if (json_parse((const char *)pk.meta, pk.meta_n, &md, NULL, 0)) err = "checks";
         else {
             const char *a = json_str(md.root, "author"), *v = json_str(md.root, "version");
@@ -587,6 +693,9 @@ static void finish(struct Job *j) {
             if (caps && caps->type == J_ARR)
                 for (const JVal *x = caps->kid; x; x = x->next) if (x->type == J_STR) rec.caps |= ts_cap_bit(x->str);
             json_free(&md);
+            snprintf(rec.source, sizeof rec.source, "%s", j->source[0] ? j->source : "file");
+            memcpy(rec.zip_sha256, j->zip_sha, sizeof rec.zip_sha256);
+            rec.catalog_seq = j->seq;
             char back[1024];
             TsRecord chk = rec;
             snprintf(chk.sha256, sizeof chk.sha256, "%064d", 0);
@@ -608,7 +717,7 @@ static void finish(struct Job *j) {
     if (rep_ok) json_free(&chk);
     snprintf(j->result, sizeof j->result, "{\"done\":true,\"ok\":%s,\"id\":\"%s\",\"error\":%s%s%s,\"why\":%s,\"report\":%s}",
              err ? "false" : "true", id, err ? "\"" : "null", err ? err : "", err ? "\"" : "", qwhy, rep_ok ? report : "null");
-    if (!err) fprintf(stderr, "lord-server: community theme %s installed (author \"%s\")\n", id, rec.author);
+    if (!err) fprintf(stderr, "lord-server: community theme %s installed (author \"%s\", from %s)\n", id, rec.author, rec.source);
     else fprintf(stderr, "lord-server: a community theme was not installed: %s %s\n", err, why);
 }
 
@@ -617,6 +726,21 @@ static JSValue f_install_job(JSContext *c, JSValueConst t, int argc, JSValueCons
     int32_t i = 0;
     if (argc < 1 || JS_ToInt32(c, &i, argv[0]) || i < 1 || i > JOBS || !jobs[i - 1].used) return JS_NULL;
     struct Job *j = &jobs[i - 1];
+    if (!j->done && j->cat_job) {
+        /* from the catalog: the archive first (fetch/tcsvc.c), then the same build as a file */
+        int zfd = -1;
+        char err[24] = "";
+        int r = tcs_zip_poll(j->cat_job, &zfd, j->zip_sha, &j->seq, err, sizeof err);
+        if (!r) return JS_ParseJSON(c, "{\"done\":false,\"phase\":\"download\"}", 33, "<themes>");
+        j->cat_job = 0;
+        if (r < 0 || start_build(j, zfd)) {
+            char wid[TS_ID_MAX + 1];
+            memcpy(wid, j->want_id, sizeof wid);
+            snprintf(j->result, sizeof j->result, "{\"done\":true,\"ok\":false,\"id\":\"%s\",\"error\":\"%s\",\"why\":\"\",\"report\":null}",
+                     wid, r < 0 && err[0] ? err : "start");
+            j->done = 1;
+        } else return JS_ParseJSON(c, "{\"done\":false,\"phase\":\"build\"}", 30, "<themes>");
+    }
     if (!j->done) {
         for (;;) {
             if (j->cap - j->n < 65536) {
@@ -696,9 +820,55 @@ static JSValue f_remove(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return JS_NewBool(c, ok);
 }
 
+/* ---- the desktop styles catalog for Settings → Appearance (0.8.9.6.3, fetch/tcsvc.h) ----
+ * Only the desktop session's own context has these (jst_register_themes, never the greeter, never the broker), and a
+ * community theme's code can't reach them (jst_policy has no rule for them: refused). */
+
+/* lord.themes.catalog() → { catalog: the verified, cleaned copy or null, busy, error, checked, sequence } */
+static JSValue f_catalog(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    JSValue o = JS_NewObject(c);
+    TcsStatus st;
+    memset(&st, 0, sizeof st);
+    if (catalog_ready()) tcs_status(&st);
+    char *clean = st.have ? tcs_clean() : NULL;
+    JS_SetPropertyStr(c, o, "catalog", clean ? JS_ParseJSON(c, clean, strlen(clean), "<catalog>") : JS_NULL);
+    free(clean);
+    JS_SetPropertyStr(c, o, "busy", JS_NewBool(c, st.busy));
+    JS_SetPropertyStr(c, o, "error", st.error[0] ? JS_NewString(c, st.error) : JS_NULL);
+    JS_SetPropertyStr(c, o, "checked", JS_NewFloat64(c, (double)st.checked));
+    JS_SetPropertyStr(c, o, "sequence", JS_NewUint32(c, st.sequence));
+    return o;
+}
+
+/* lord.themes.catalogRefresh(force) → true while a check runs. Called when Appearance's catalog part opens (at most one
+ * check every 6 hours) and with force on the person's Refresh / Try Again. Nothing else fetches the catalog. */
+static JSValue f_catalog_refresh(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int force = argc > 0 && JS_ToBool(c, argv[0]) > 0;
+    return JS_NewBool(c, catalog_ready() && tcs_refresh(force) == 1);
+}
+
+/* lord.themes.catalogShot(id, "dark" | "light") → the path of the style's screenshot once it is here and checked, null
+ * meanwhile (it is fetched now) or when the catalog has none: only from the verified catalog, by its SHA-256 */
+static JSValue f_catalog_shot(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *id = argc > 0 ? JS_ToCString(c, argv[0]) : NULL, *w = argc > 1 ? JS_ToCString(c, argv[1]) : NULL;
+    int which = w && !strcmp(w, "dark") ? 0 : w && !strcmp(w, "light") ? 1 : -1;
+    char path[PATH_MAX];
+    int r = id && which >= 0 && tc_id_ok(id) && catalog_ready() ? tcs_shot(id, which, path, sizeof path) : -1;
+    if (id) JS_FreeCString(c, id);
+    if (w) JS_FreeCString(c, w);
+    return r == 1 ? JS_NewString(c, path) : JS_NULL;
+}
+
 static const JSCFunctionListEntry user_funcs[] = {
     JS_CFUNC_DEF("install", 1, f_install),
     JS_CFUNC_DEF("installJob", 1, f_install_job),
+    JS_CFUNC_DEF("installFromCatalog", 1, f_install_catalog),
+    JS_CFUNC_DEF("catalog", 0, f_catalog),
+    JS_CFUNC_DEF("catalogRefresh", 1, f_catalog_refresh),
+    JS_CFUNC_DEF("catalogShot", 2, f_catalog_shot),
     JS_CFUNC_DEF("trust", 1, f_trust),
     JS_CFUNC_DEF("retry", 1, f_retry),
     JS_CFUNC_DEF("fellBack", 0, f_fell_back),
