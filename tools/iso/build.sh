@@ -9,7 +9,8 @@
 #   sudo tools/iso/build.sh [work folder]   # default /var/tmp/lordos-iso
 #
 # Result: <work>/out/lordos-live-<version>-<arch>.iso, lordos_<version>_<arch>.deb,
-# lordos-hwdata_<snapshot date>_all.deb (the signed tested-hardware snapshot, which lordos depends on) and
+# lordos-hwdata_<snapshot date>_all.deb (the signed tested-hardware snapshot, which lordos depends on),
+# lordos-themes_<version>_all.deb (Classic, Workspaces and Luna, which lordos recommends; 0.8.9.6.3) and
 # lordos-live-<version>-<arch>.sources.tsv (the image's source packages, tools/release/image-sources.sh)
 set -eu
 
@@ -103,6 +104,10 @@ mkdir -p "$CH" "$IMG/live" "$IMG/boot/grub" "$OUT"
 sh tools/iso/mkdeb.sh "$DEB"
 HWDEB=$(sh tools/iso/mkdeb-hwdata.sh "$OUT")
 echo "   $(basename "$HWDEB")"
+# (0.8.9.6.3) Classic, Workspaces and Luna: their own package with its own signed manifest (docs/SIGNING.md "Package
+# manifests"), a Recommends of lordos; installed here by name, since the image installs no Recommends
+THDEB=$(sh tools/iso/mkdeb-themes.sh "$OUT")
+echo "   $(basename "$THDEB")"
 # rclone for Cloud (docs/CLOUD.md 3.1): rclone's signed release binary, repackaged by tools/iso/mkdeb-rclone.sh <folder> <arch>; RCLONE_DEB names it,
 # else the newest lordos-rclone_*_<arch>.deb in the output folder
 RCDEB=${RCLONE_DEB:-$(ls "$OUT"/lordos-rclone_*_"$ARCH".deb 2>/dev/null | sort -V | tail -n 1)}
@@ -141,7 +146,8 @@ in_ch apt-get install -y -q --no-install-recommends $PKGS_BASE $PKGS_TOOLS $PKGS
 cp "$DEB" "$CH/tmp/lordos.deb"
 cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"
 cp "$RCDEB" "$CH/tmp/lordos-rclone.deb"
-in_ch apt-get install -y -q --no-install-recommends /tmp/lordos-hwdata.deb /tmp/lordos-rclone.deb /tmp/lordos.deb >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+cp "$THDEB" "$CH/tmp/lordos-themes.deb"
+in_ch apt-get install -y -q --no-install-recommends /tmp/lordos-hwdata.deb /tmp/lordos-rclone.deb /tmp/lordos.deb /tmp/lordos-themes.deb >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
 # the browsers' defaults (their own bar with LordOS's window buttons), shared with the Pi image
 sh tools/iso/browser-defaults.sh "$CH"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf "$CH/etc/wireplumber/wireplumber.conf.d/lordos-bluez.conf"
@@ -149,7 +155,7 @@ install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-blu
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-bluez-profiles.conf "$CH/etc/wireplumber/wireplumber.conf.d/lordos-bluez-profiles.conf"
 install -D -m 644 tools/iso/rootfs/etc/wireplumber/wireplumber.conf.d/lordos-volume.conf "$CH/etc/wireplumber/wireplumber.conf.d/lordos-volume.conf"
 install -D -m 644 tools/iso/rootfs/etc/pipewire/pipewire-pulse.conf.d/lordos-no-modules.conf "$CH/etc/pipewire/pipewire-pulse.conf.d/lordos-no-modules.conf"
-rm -f "$CH/tmp/lordos.deb" "$CH/tmp/lordos-hwdata.deb" "$CH/tmp/lordos-rclone.deb"
+rm -f "$CH/tmp/lordos.deb" "$CH/tmp/lordos-hwdata.deb" "$CH/tmp/lordos-rclone.deb" "$CH/tmp/lordos-themes.deb"
 # SSH off, and no host keys in the image: every computer installed from this ISO would share them
 # (Remote login makes its own with ssh-keygen -A when turned on)
 rm -f "$CH/etc/ssh/ssh_host_"*

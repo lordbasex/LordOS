@@ -38,8 +38,10 @@
 #   /usr/lib/lordos/toolkit-audit/        the harnesses of `lordos-testbench --toolkits` (tools/toolkit-audit/*.py, not
 #                                         the *_test.py: small Python 3 windows per toolkit; each runs only if that
 #                                         toolkit's bindings are already installed, so no GTK, Qt or binding is a dependency)
-#   /usr/lib/lordos/themes/<theme>/       theme.json, theme.bundle.js and their resources (greeter: the
-#                                         login screen)
+#   /usr/lib/lordos/themes/<theme>/       theme.json, theme.bundle.js and their resources: Flow (default) and the
+#                                         login screen (greeter). Since 0.8.9.6.3 Classic, Workspaces and Luna (the ids
+#                                         in tools/iso/lordos-themes.ids) are the lordos-themes package
+#                                         (tools/iso/mkdeb-themes.sh), which this one Recommends
 #   /usr/lib/lordos/firmware/lordos-gvt-gop.rom  the GVT-g GOP option ROM Machines gives a vGPU (amd64; firmware/gvt-gop)
 #   /usr/lib/lordos/assets/               fonts, texts (locales), icons, shell integration, cloud/providers.json (the
 #                                         Cloud providers verified on LordOS: without it every one read "not verified", #195)
@@ -414,9 +416,13 @@ for k in apt/keys/*.asc; do install -m 644 "$k" "$L/apt/keys/"; done
 install -d "$PKG/usr/lib/udev/rules.d"
 install -m 644 packaging/udev/71-lordos-fido.rules "$PKG/usr/lib/udev/rules.d/71-lordos-fido.rules"
 install -m 644 packaging/udev/72-lordos-hidpp.rules "$PKG/usr/lib/udev/rules.d/72-lordos-hidpp.rules"
+# (0.8.9.6.3) the themes of lordos-themes (tools/iso/mkdeb-themes.sh, its own signed manifest in code-manifest.d) are
+# never in this package: the two file sets don't overlap (server/tests/mkdeb_themes_test.sh)
+THEMES_PKG_IDS=" $(grep -v '^#' tools/iso/lordos-themes.ids | tr -s ' \n' ' ') "
 for d in themes/*/; do
     n=$(basename "$d")
     [ -f "$d/theme.bundle.js" ] || continue
+    case "$THEMES_PKG_IDS" in *" $n "*) continue ;; esac
     install -d "$L/themes/$n"
     install -m 644 "$d/theme.json" "$d/theme.bundle.js" "$L/themes/$n/"
     [ -d "$d/assets" ] && cp -r "$d/assets" "$L/themes/$n/"
@@ -720,8 +726,8 @@ Architecture: ${DEB_ARCH:-$(dpkg --print-architecture)}
 Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
 Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
-Breaks: lordos-web (<< $VERSION)
-Recommends: qemu-guest-agent, pipewire-pulse, wireplumber, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS
+Breaks: lordos-web (<< $VERSION), lordos-themes (<< $VERSION)
+Recommends: lordos-themes, qemu-guest-agent, pipewire-pulse, wireplumber, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS
 Section: x11
 Priority: optional
 Protected: yes
@@ -730,7 +736,7 @@ Description: desktop environment for Debian GNU/Linux, built from scratch
  LordOS is a desktop environment for Debian GNU/Linux with its own display
  server and Wayland compositor written in C (DRM/KMS, evdev) and the
  interface in React on its own engine.
- It includes the native apps, the themes, the login screen and the
+ It includes the native apps, the Flow desktop, the login screen and the
  lordos.service service (lord-sessiond) that starts it on tty1. Remote desktop
  (browser, port 5673) ships turned off.
 C

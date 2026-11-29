@@ -177,4 +177,5 @@ if (!names.length || names.includes('sysapps')) await buildSysApps();
 // the verified-code manifest of what was just built (unsigned: a development build until
 // tools/release/sign-code.sh signs it on the maintainer's machine)
 const cm = writeManifest(root);
-console.log(`code-manifest.json: ${cm.files} files${cm.changed ? '' : ' (unchanged)'}`);
+const cmPkgs = Object.entries(cm.packages || {}).map(([p, v]) => `, code-manifest.d/${p}.json: ${v.files} files`).join('');
+console.log(`code-manifest.json: ${cm.files} files${cmPkgs}${cm.changed ? '' : ' (unchanged)'}`);

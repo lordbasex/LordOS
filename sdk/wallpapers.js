@@ -104,7 +104,8 @@ export function stillFiles(fresh = false) {
   return storeList;
 }
 export function refreshStillFiles() { stillFiles(true); stillStore.set((n) => n + 1); }
-if (communitySession) { try { stillFiles(true); setInterval(() => stillFiles(true), 10000); } catch (e) { /* no timers (tests) */ } }
+// unref: under node (the scenes stub lord.themeCall) a plain interval kept the process alive and the scene never ended
+if (communitySession) { try { stillFiles(true); const t = setInterval(() => stillFiles(true), 10000); t?.unref?.(); } catch (e) { /* no timers (tests) */ } }
 const quality = () => { try { return settings.get().wallpaperQuality; } catch (e) { return 'auto'; } };
 function catalogWallpaper(id) {
   const cid = stillOf(id);

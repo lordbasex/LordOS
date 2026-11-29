@@ -16,6 +16,7 @@ a server or VPS, and `apt` sees the same repository.
 | The Store's side | `apps/store/debian.js` (`Updates`), `sdk/updates.js`, `lord.pkg.releaseNotes` and `lord.pkg.rebootRequired` (`server/src/ui/js_pkg.c`) |
 | Version-to-version changes | `packaging/migrations/` (system, as root) and `MIGRATIONS` in `sdk/settings.js` (each user's settings) |
 | The tested-hardware snapshot (0.8.7) | the `lordos-hwdata` package (`tools/iso/mkdeb-hwdata.sh`), which `lordos` depends on; published with a release or alone between releases (below) |
+| Classic, Workspaces and Luna (0.8.9.6.3) | the `lordos-themes` package (`tools/iso/mkdeb-themes.sh`, its own signed code manifest, [SIGNING.md](SIGNING.md) "Package manifests"), which `lordos` recommends; published with a release or alone between releases as `<version>+t<N>` ([RELEASING.md](RELEASING.md), "lordos-themes") |
 | The Store's Disk Formats item (0.8.7) | the `lordos-disk-formats` package (`tools/iso/mkdeb-diskformats.sh`, `FILES.md`, "Disks' file systems") |
 
 ## The repository
@@ -30,6 +31,7 @@ https://lordos.org/apt/
   pool/main/l/lordos/lordos_<version>_<arch>.deb
   pool/main/l/lordos-hwdata/lordos-hwdata_<YYYY.MM.DD[.N]>_all.deb   (0.8.7) the signed tested-hardware snapshot
   pool/main/l/lordos-disk-formats/lordos-disk-formats_<version>_<arch>.deb   (0.8.7) the Store's Disk Formats item
+  pool/main/l/lordos-themes/lordos-themes_<version>[+t<N>]_all.deb   (0.8.9.6.3) Classic, Workspaces and Luna
   lordos.sources                       the same file the package installs
 https://lordos.org/keys/lordos-archive-keyring.gpg (.asc)   the public key
 https://lordos.org/apt-staging/        the same layout, for tests before anything goes live
@@ -177,6 +179,13 @@ Signed-By: /usr/share/keyrings/lordos-archive-keyring.gpg
   migration: `lord.sysinfo.community()` reads the files again whenever System Information's Compatibility panel
   asks, and verifies the snapshot's Ed25519 signature before using it. Updating `lordos` from 0.8.5 or 0.8.6
   brings `lordos-hwdata` in as a new dependency (the plan shows it). See "The tested-hardware snapshot" below.
+- **Classic, Workspaces and Luna** (0.8.9.6.3, `lordos-themes`): updating `lordos` from 0.8.9.6.2 or older brings
+  `lordos-themes` in as a new recommendation (below), and dpkg moves the three themes' files to it (`Replaces`/`Breaks`);
+  a later `lordos` takes its `lordos-themes` along (`Breaks: lordos-themes (<< <version>)`). A newer one between
+  releases is an ordinary update of that package; a session reads its new signed manifest under the running session
+  (`codesig_reload`). A session that is still the old `lord-server` (the one running during the update to
+  0.8.9.6.3) doesn't know that manifest: switching to Classic, Workspaces or Luna in it needs a new log in, while
+  the style already running keeps running.
 - **New recommendations come with the update.** Updating `lordos` also installs the Recommends the new version adds
   (never one the installed version already recommended: a recommended package the user removed stays removed), and
   one the system's sources don't carry is left out without stopping the update (`server/src/pkg/resolve.c`
