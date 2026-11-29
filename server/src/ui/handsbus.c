@@ -36,6 +36,9 @@ static const char introspect[] =
     "<arg type='s' direction='out'/></method>"
     "<method name='Handoff2'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
     "<arg type='u' direction='in'/><arg type='s' direction='in'/><arg type='i' direction='in'/><arg type='i' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='Handoff3'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
+    "<arg type='u' direction='in'/><arg type='s' direction='in'/><arg type='i' direction='in'/><arg type='i' direction='in'/><arg type='s' direction='in'/>"
+    "<arg type='s' direction='out'/></method>"
     "</interface></node>";
 
 /* ---- the arguments ---- */
@@ -48,6 +51,8 @@ static const struct { const char *member, *sig; int call; } METHODS[] = {
     { "OpenPath", "s", HANDS_C_OPENPATH }, { "CloseWindow", "s", HANDS_C_CLOSE }, { "AppLog", "ssu", HANDS_C_APPLOG },
     { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF },
     { "Handoff2", "sssuusii", HANDS_C_HANDOFF2 },
+    /* (0.8.9.6.3) Handoff2 and the app to open and lend at the person's press (handoff's app) */
+    { "Handoff3", "sssuusiis", HANDS_C_HANDOFF2 },
 };
 
 #define COORD_MAX 65536
@@ -216,6 +221,10 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         uint32_t fl = dr_u32(&d);
         const char *s4 = dr_str(&d, NULL);
         x = dr_i32(&d); y = dr_i32(&d);
+        uint32_t alen = 0;
+        const char *s5 = !strcmp(m->member, "Handoff3") ? dr_str(&d, &alen) : "";
+        if (!s5 || alen > 64 || !hands_text_ok(s5, strlen(s5), 64, 0)) return -1;      /* an app or page by name: 64 bytes */
+        snprintf(r->app, sizeof r->app, "%s", s5);
         if (d.err || !len || !hands_text_ok(s1, len, HANDS_TURN_TEXT_MAX, 1) || !win_ok(s2) || (r->hint = hands_hint_of(s3)) < 0 ||
             u > HANDS_TURN_MAX_S || (fl & ~HANDS_TURN_F_ALL) || !hands_ref_ok(s4) || !coord_ok(x) || !coord_ok(y) || ((x < 0) != (y < 0)))
             return -1;

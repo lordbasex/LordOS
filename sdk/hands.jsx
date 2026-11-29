@@ -45,11 +45,11 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget,
 } from './handsmodel.js';
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
-import { appDenied, appLendable } from './handsdeny.js';
+import { appDenied, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
 import { sound } from './sound.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
@@ -404,7 +404,15 @@ const OPS = {
     const hard = !!w.protected || (appDenied(app) && !appLendable(app)) || !fi || reachUp(fi, id).reach === 'never';
     const sheets = (wm.sheetNodes ? wm.sheetNodes(id) : []).filter((n) => typeof n === 'number' && n > 0);
     const nodes = [frame, ...sheets, ...surfaces.map((n) => n.id)].filter((n) => typeof n === 'number' && n > 0).slice(0, 12);
-    return { window: id, gone: false, lendable: !hard && keys.size > 0 && nodes.length > 0, key: [...keys].sort().join(' ').slice(0, 256), nodes };
+    return { window: id, app, gone: false, lendable: !hard && keys.size > 0 && nodes.length > 0, key: [...keys].sort().join(' ').slice(0, 256), nodes };
+  },
+  // (0.8.9.6.3) handoff's app: which lendable person-only app or Settings page the agent named (its id), never opened
+  // here: the card opens it at the person's press (openLendTarget). Nothing else of it goes back.
+  lendApp(a) {
+    const id = lendTarget(lendTargets(), a.app, settingsNames());
+    if (!id) return { error: 'not-found' };
+    if (!allowed(a.allow, id.split(':')[0])) return { error: 'allowlist' };
+    return { app: id };
   },
   ready(a) {
     let id = String(a.window || '');
@@ -518,8 +526,32 @@ function PromptBtn({ label, primary, onClick }) {
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: '#fff' } }, label));
 }
 
+// the banner's eye (0.8.9.6.3): the person hides the agent's idle cursor (lord.hands.hideCursor, refused to an agent's
+// input); lord-server shows it again by itself at the agent's next action and says so (status cursor 'shown')
+export function hideHandsCursor() { const a = api(); if (a && typeof a.hideCursor === 'function') { try { a.hideCursor(); } catch (e) { /* refused */ } } refreshHands(); }
+// an eye drawn with views: open while the cursor shows, crossed out while the person hid it
+function EyeGlyph({ off, color }) {
+  return h(View, { style: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' } },
+    h(View, { style: { width: 15, height: 9, borderRadius: 5, border: `1.5px solid ${color}`, alignItems: 'center', justifyContent: 'center' } },
+      h(View, { style: { width: 4, height: 4, borderRadius: 2, backgroundColor: color } })),
+    off ? h(View, { style: { position: 'absolute', width: 17, height: 1.5, backgroundColor: color, transform: 'rotate(-40deg)' } }) : null);
+}
+function CursorEye({ hidden, who }) {
+  const [hover, setHover] = useState(false);
+  const label = hidden ? t('hands.banner.cursorHidden', { client: who }) : t('hands.banner.hideCursor', { client: who });
+  return h(View, { onClick: hidden ? undefined : hideHandsCursor, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    accessibilityRole: 'button', accessibilityLabel: label,
+    style: { width: 28, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: hover && !hidden ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.18)' } },
+  h(EyeGlyph, { off: hidden, color: '#ffffff' }),
+  hover ? h(View, { style: { position: 'absolute', top: 30, end: 0, width: 260, paddingVertical: 5, paddingHorizontal: 9, borderRadius: 7,
+    backgroundColor: 'rgba(30,20,40,0.95)', pointerEvents: 'none' } },
+  h(Text, { style: { fontSize: 11, color: '#ffffff', textAlign: 'start', lineHeight: 1.3 } }, label)) : null);
+}
+
 // one pill at the top of every display while an agent is connected and granted (with the lent window, if any: whose,
-// how long, Take back and +15 min); a card of its own while the agent has handed the turn to the person
+// how long, Take back and +15 min); a card of its own while the agent has handed the turn to the person. Its eye hides
+// the agent's idle cursor until its next action (the person's only).
 export function HandsBanner() {
   const st = useStore(handsStatus);
   useStore(windows);
@@ -539,23 +571,27 @@ export function HandsBanner() {
     return () => clearInterval(id);
   }, [grant ? grant.id : 0]);
   if (!active.length) return null;
-  if (turn) return h(HandsTurn, { turn, grant, client: clientName(active.find((c) => c.bus === turn.bus)) });
   const who = [...new Set(active.map(clientName))].join(', ');
   const ds = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height }];
-  const lentTitle = grant ? cut(String(windowTitle(wm.get(grant.window)) || grant.window), 40) : '';
-  return h(Fragment, null, ds.map((d) => h(View, {
+  // (0.8.9.6.3) the person's turn: the pill stays (it is what says Hands is on), waiting, with Stop; the card below it
+  // carries the turn and the lent window's line
+  const waiting = turn ? clientName(active.find((c) => c.bus === turn.bus)) : '';
+  const pillGrant = turn ? null : grant;
+  const lentTitle = pillGrant ? cut(String(windowTitle(wm.get(pillGrant.window)) || pillGrant.window), 40) : '';
+  return h(Fragment, null, turn ? h(HandsTurn, { turn, grant, client: waiting }) : null, ds.map((d) => h(View, {
     key: d.id, handsDeny: true,
-    style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - (grant ? 300 : 210), width: grant ? 600 : 420, gap: 4,
-      paddingVertical: grant ? 6 : 0, borderRadius: 17, backgroundColor: 'rgba(191,90,242,0.95)', boxShadow: '0 6px 18px rgba(0,0,0,0.35)' },
+    style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - (pillGrant ? 300 : 230), width: pillGrant ? 600 : 460, gap: 4,
+      paddingVertical: pillGrant ? 6 : 0, borderRadius: 17, backgroundColor: 'rgba(191,90,242,0.95)', boxShadow: '0 6px 18px rgba(0,0,0,0.35)' },
   },
   h(View, { style: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 } },
     h(View, { style: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' } }),
     h(Text, { style: { flex: 1, fontSize: 12, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' } },
-      t('hands.banner.using', { client: who })),
+      turn ? t('hands.banner.waiting', { client: cut(waiting, 40) }) : t('hands.banner.using', { client: who })),
     h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' } }, t('hands.banner.panic')),
+    st.cursor === 'shown' || st.cursor === 'hidden' ? h(CursorEye, { hidden: st.cursor === 'hidden', who }) : null,
     h(View, { onClick: stopHands, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
       h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop')))),
-  grant ? h(GrantLine, { grant, title: lentTitle, client: clientName(active.find((c) => c.bus === grant.bus)), dark: false }) : null)));
+  pillGrant ? h(GrantLine, { grant: pillGrant, title: lentTitle, client: clientName(active.find((c) => c.bus === pillGrant.bus)), dark: false }) : null)));
 }
 
 // the lent window, said plainly, with the person's Take back and +15 min (lord.hands.revoke, lord.hands.renew)
@@ -579,18 +615,53 @@ function GrantLine({ grant, title, client, dark }) {
 // agent's input; the agent can't reach this layer anyway, and it can't click or type at all while the turn is the
 // person's). One card, on the display of the marked control or of the step's window (else the main one), never over the
 // marker; the person can drag it anywhere (kept for the session). The marker: a pulsing amber ring above everything on
-// the control to press, taking no clicks. "Let Claude prepare this window" (Handoff2 asking to lend it): the person's
-// own tap (lord.hands.grant, refused to an agent's input).
+// the control to press, taking no clicks. When the person's own press lands on it (lord-server's word, turn.pressed: their
+// input only, never an agent's), the ring there flashes once and fades, the same pulsing ring moves to the card's Done and
+// the card says so: the turn still ends only on their Done (or a detection), never by itself. "Let Claude prepare this
+// window" (Handoff2 asking to lend it): the person's own tap (lord.hands.grant, refused to an agent's input).
 const AMBER = '#ffb020';
 const CARD_W = 520;
-const cardAt = new Map();                 // display id → {x, y} where the person dragged the card (this session)
+// where the person dragged the card (this session): display id → {x, y} on that display, and 'cur' → the display they
+// dragged it to during this turn (a new turn starts on the marked control's display again, at its remembered place)
+const cardAt = new Map();
+const PILL_H = 40;                        // the pill's height from the display's top: the card starts below it
 export function resumeHands() { const a = api(); if (a && typeof a.resume === 'function') { try { a.resume(); } catch (e) { /* refused or gone */ } } refreshHands(); }
-export function grantHands() {
+export function grantHands(win) {
   const a = api();
   let r = -1;
-  if (a && typeof a.grant === 'function') { try { r = a.grant(); } catch (e) { r = -1; } }
+  if (a && typeof a.grant === 'function') { try { r = win ? a.grant(win) : a.grant(); } catch (e) { r = -1; } }
   refreshHands();
   return r;
+}
+// (0.8.9.6.3) handoff's app: the lendable person-only apps and Settings pages, with the names the person sees
+const settingsNames = () => { const x = getApp('settings'); return ['Settings', x ? appName(x) : ''].filter(Boolean); };
+function lendTargets() {
+  const out = LENDABLE_APPS.map((id) => { const x = getApp(id); return { id, names: [x ? appName(x) : '', x && x.name].filter(Boolean) }; });
+  for (const p of LENDABLE_SETTINGS) out.push({ id: `settings:${p}`, names: [t(`settings.section.${p}`)].filter((n) => n && n !== `settings.section.${p}`) });
+  return out;
+}
+// what the card calls it: "Backups", "Settings › Network"
+export function lendTargetName(id) {
+  const s = String(id || '');
+  if (s.startsWith('settings:')) { const x = getApp('settings'); return `${x ? appName(x) : 'Settings'} › ${t(`settings.section.${s.slice(9)}`)}`; }
+  const x = getApp(s);
+  return x ? appName(x) : s;
+}
+// the person's press on "Open <app> and let <agent> prepare it": LordOS opens it (never the agent), then lends that
+// window as soon as it is laid out (lord.hands.grant with its id: lord-server checks it is that app's, or that page's)
+export function openLendTarget(id, done) {
+  const s = String(id || '');
+  if (!LENDABLE_APPS.includes(s) && !(s.startsWith('settings:') && LENDABLE_SETTINGS.includes(s.slice(9)))) { done(-1); return; }
+  let win = null;
+  try { win = s.startsWith('settings:') ? wm.open('settings', { args: { section: s.slice(9), nonce: Date.now() } }) : wm.open(s); } catch (e) { win = null; }
+  if (!win) { done(-2); return; }
+  let tries = 0;
+  const step = () => {
+    const r = grantHands(win);
+    if (r === -2 && ++tries < 25) { setTimeout(step, 160); return; }      // not laid out yet: a few frames more (4 s at most)
+    done(r);
+  };
+  setTimeout(step, 60);
 }
 // the agent's steps: its lines, at most 6, each cut; a number of its own before each when there are several
 export function turnSteps(message) {
@@ -598,6 +669,21 @@ export function turnSteps(message) {
   return lines.map((l) => cut(lines.length > 1 ? l.replace(/^\(?\d{1,2}[.)]\s+/, '') : l, 140));
 }
 const inside = (d, x, y) => x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h;
+// the display a point is on, else the nearest one (a point in the gap beside a shorter display)
+export function displayAt(ds, x, y) {
+  const list = ds.length ? ds : [{ id: 0, x: 0, y: 0, w: 1280, h: 800 }];
+  const hit = list.find((d) => inside(d, x, y));
+  if (hit) return hit;
+  const dist = (d) => Math.hypot(Math.max(d.x - x, 0, x - (d.x + d.w)), Math.max(d.y - y, 0, y - (d.y + d.h)));
+  return list.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+}
+// a drag of the card to (x, y): kept for the display under the card's top middle, wherever that is
+export function cardDragTo(ds, at, x, y, w) {
+  const d = displayAt(ds, x + Math.round((w || CARD_W) / 2), y + 10);
+  at.set(d.id, { x, y });
+  at.set('cur', d.id);
+  return d;
+}
 const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 // where the card goes: its display, the person's place for it there or the top middle, moved off the marker
 export function cardPlace(ds, { mark, win, h: ch, at }) {
@@ -605,12 +691,13 @@ export function cardPlace(ds, { mark, win, h: ch, at }) {
   const main = list.find((d) => d.main) || list[0];
   const mc = mark ? [mark.x + mark.w / 2, mark.y + mark.h / 2] : null;
   const wc = win ? [win.x + win.w / 2, win.y + win.h / 2] : null;
-  const d = (mc && list.find((x) => inside(x, mc[0], mc[1]))) || (wc && list.find((x) => inside(x, wc[0], wc[1]))) || main;
+  const cur = at && at.get ? list.find((x) => x.id === at.get('cur')) : null;
+  const d = cur || (mc && list.find((x) => inside(x, mc[0], mc[1]))) || (wc && list.find((x) => inside(x, wc[0], wc[1]))) || main;
   const w = Math.min(CARD_W, d.w - 24);
   const clamp = (p) => ({ x: Math.max(d.x, Math.min(d.x + d.w - w, p.x)), y: Math.max(d.y, Math.min(d.y + d.h - Math.min(ch, d.h), p.y)) });
   const kept = at && at.get ? at.get(d.id) : null;
   if (kept) return { display: d, w, ...clamp(kept) };
-  let p = { x: d.x + Math.round((d.w - w) / 2), y: d.y + 6 };
+  let p = { x: d.x + Math.round((d.w - w) / 2), y: d.y + PILL_H + 8 };
   if (mark) {
     const m = { x: mark.x - 28, y: mark.y - 28, w: mark.w + 56, h: mark.h + 56 };
     const tries = [p, { x: p.x, y: d.y + d.h - ch - 12 }, { x: d.x + 12, y: p.y }, { x: d.x + d.w - w - 12, y: p.y },
@@ -619,12 +706,37 @@ export function cardPlace(ds, { mark, win, h: ch, at }) {
   }
   return { display: d, w, ...clamp(p) };
 }
-function TurnMarker({ mark }) {
+// the pulse: on and off every 650 ms (the marker, and the ring on Done once the marked control was pressed)
+function usePulse() {
   const [on, setOn] = useState(true);
   useEffect(() => {
     const id = setInterval(() => setOn((v) => !v), 650);
     return () => clearInterval(id);
   }, []);
+  return on;
+}
+// the "taken" flash where the marker was: a filled ring that fades out in about half a second, then nothing
+function TurnTaken({ mark }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setStep((n) => n + 1), 90);
+    return () => clearInterval(id);
+  }, []);
+  if (step >= 6) return null;
+  const pad = 8, a = 1 - step / 6;
+  const bw = Math.max(mark.w, 20) + 2 * pad, bh = Math.max(mark.h, 20) + 2 * pad;
+  return h(View, { handsDeny: true, style: { position: 'absolute', left: mark.x + mark.w / 2 - bw / 2, top: mark.y + mark.h / 2 - bh / 2,
+    width: bw, height: bh, borderRadius: Math.min(bw, bh) / 2, opacity: a, pointerEvents: 'none',
+    border: `4px solid ${AMBER}`, backgroundColor: 'rgba(255,176,32,0.35)' } });
+}
+// the ring on the card's Done after the marked control was pressed: the same pulsing amber ring, around the button
+function DoneRing() {
+  const on = usePulse();
+  return h(View, { style: { position: 'absolute', left: -7, top: -7, right: -7, bottom: -7, borderRadius: 21, pointerEvents: 'none',
+    border: `${on ? 4 : 3}px solid ${AMBER}`, boxShadow: `0 0 12px rgba(255,176,32,${on ? 0.8 : 0.45})` } });
+}
+function TurnMarker({ mark }) {
+  const on = usePulse();
   const pad = 8, ring = on ? 4 : 3;
   const bw = Math.max(mark.w, 20) + 2 * pad, bh = Math.max(mark.h, 20) + 2 * pad;
   const x = mark.x + mark.w / 2 - bw / 2, y = mark.y + mark.h / 2 - bh / 2;
@@ -648,34 +760,44 @@ function HandsTurn({ turn, grant, client }) {
     try { setPic(a.turnPicture()); } catch (e) { setPic(null); }
   }, [turn.picture]);
   // the window to lend: the step's, or (none named) the one in front when the person taps
-  const lendId = turn.lend ? (turn.lendFront ? frontWindow() : turn.window) : null;
+  const lendId = turn.lend && !turn.lendFront && !turn.app ? turn.window : null;
   const lendWin = lendId ? wm.get(lendId) : null;
   const win = turn.window ? wm.get(turn.window) : null;
   const pw = pic ? Math.min(pic.width, CARD_W - 40) : 0, ph = pic ? Math.round(pic.height * (pw / Math.max(1, pic.width))) : 0;
-  const ch = 132 + steps.length * 19 + (mark ? 20 : 0) + (ph ? ph + 8 : 0) + (turn.lend ? 64 : 0) + (grant ? 30 : 0);
+  const ch = 132 + steps.length * 19 + (mark ? 26 : 0) + (ph ? ph + 8 : 0) + (turn.lend ? 64 : 0) + (grant ? 30 : 0);
   const place = cardPlace(ds, { mark, win: win ? shownFrame(win) : null, h: ch, at: cardAt });
   useEffect(() => {
     const offMove = addListener('pointermove', (e) => {
       const g = drag.current;
       if (!g) return;
-      cardAt.set(g.display, { x: g.x + e.x - g.px, y: g.y + e.y - g.py });
+      // to any display: the one under the card's top middle takes it (clamped there)
+      const sd = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height, main: true }];
+      cardDragTo(sd, cardAt, g.x + e.x - g.px, g.y + e.y - g.py, g.w);
       moved((n) => n + 1);
     });
     const offUp = addListener('pointerup', () => { drag.current = null; });
     return () => { offMove(); offUp(); };
   }, []);
+  // a new turn: on the marked control's (or the window's) display again, not where the last one was dragged to
+  useEffect(() => { cardAt.delete('cur'); }, [`${turn.bus}|${turn.message}`]);
   const [failed, setFailed] = useState(false);
   const onGrant = () => { if (grantHands() === -2) setFailed(true); };
+  const [opening, setOpening] = useState(false);
+  const appId = typeof turn.app === 'string' && turn.app ? turn.app : '';
+  const appLabel = appId ? cut(lendTargetName(appId), 40) : '';
+  const onOpenApp = () => { if (opening) return; setOpening(true); openLendTarget(appId, (r) => { setOpening(false); if (r !== 0) setFailed(true); }); };
   const lentTitle = grant ? cut(String(windowTitle(wm.get(grant.window)) || grant.window), 40) : '';
+  const pressed = !!(mark && turn.pressed === true);
   return h(Fragment, null,
-    mark ? h(TurnMarker, { mark }) : null,
+    mark && !pressed ? h(TurnMarker, { mark }) : null,
+    mark && pressed ? h(TurnTaken, { mark }) : null,
     h(View, {
       handsDeny: true,
       style: { position: 'absolute', top: place.y, left: place.x, width: place.w, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
         borderRadius: 14, backgroundColor: '#2b2110', border: `2px solid ${AMBER}`, boxShadow: '0 10px 30px rgba(0,0,0,0.5)' },
     },
     // the header: the handle the person drags the card by
-    h(View, { onMouseDown: (e) => { drag.current = { display: place.display.id, x: place.x, y: place.y, px: e.x, py: e.y }; },
+    h(View, { onMouseDown: (e) => { drag.current = { x: place.x, y: place.y, w: place.w, px: e.x, py: e.y }; },
       style: { flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'move' } },
       h(View, { style: { width: 10, height: 10, borderRadius: 5, backgroundColor: AMBER } }),
       h(Text, { style: { flex: 1, fontSize: 14, fontWeight: 700, color: AMBER, textAlign: 'start' } }, t('hands.turn.title')),
@@ -687,20 +809,27 @@ function HandsTurn({ turn, grant, client }) {
     pic && ph ? h(Image, { pixels: pic, accessibilityLabel: t('hands.turn.picture'),
       style: { width: pw, height: ph, borderRadius: 6, alignSelf: 'center', border: '1px solid rgba(255,255,255,0.2)' } }) : null,
     // the agent's request, said as its own (the ring is drawn by LordOS, the ask is the agent's)
-    mark ? h(Text, { style: { fontSize: 13, fontWeight: 700, color: AMBER, textAlign: 'start' } }, t('hands.turn.markedBy', { client: cut(client, 40) })) : null,
+    mark ? h(Text, { style: { fontSize: 13, fontWeight: 700, color: AMBER, textAlign: 'start' } },
+      pressed ? t('hands.turn.pressed') : t('hands.turn.markedBy', { client: cut(client, 40) })) : null,
     h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'start', lineHeight: 1.35 } }, t('hands.turn.paused')),
+    // lending: a named window by its title; none named, the one the person brings to the front (named only when they
+    // press, never the one in front now: often the agent's own terminal); an app, LordOS opens it at their press
     turn.lend ? h(View, { style: { gap: 4, marginTop: 2 } },
       h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.75)', textAlign: 'start', lineHeight: 1.35 } },
-        failed ? t('hands.turn.grantFail') : t('hands.turn.grantNote', { client: cut(client, 40),
-          title: cut(String(lendWin ? windowTitle(lendWin) : '') || '—', 40) })),
-      h(View, { onClick: onGrant, style: { alignSelf: 'flex-start', paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center',
-        border: `1px solid ${AMBER}`, backgroundColor: 'rgba(255,176,32,0.15)' } },
-        h(Text, { style: { fontSize: 12, fontWeight: 700, color: AMBER } }, t('hands.turn.grant', { client: cut(client, 32) })))) : null,
+        failed ? (appId ? t('hands.turn.openAppFail', { app: appLabel }) : t('hands.turn.grantFail'))
+          : appId ? t('hands.turn.openAppNote', { client: cut(client, 40), app: appLabel })
+            : turn.lendFront ? t('hands.turn.grantNoteFront', { client: cut(client, 40) })
+              : t('hands.turn.grantNote', { client: cut(client, 40), title: cut(String(lendWin ? windowTitle(lendWin) : '') || '—', 40) })),
+      h(View, { onClick: appId ? onOpenApp : onGrant, style: { alignSelf: 'flex-start', paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center',
+        border: `1px solid ${AMBER}`, backgroundColor: 'rgba(255,176,32,0.15)', opacity: opening ? 0.6 : 1 } },
+        h(Text, { style: { fontSize: 12, fontWeight: 700, color: AMBER } },
+          appId ? t('hands.turn.openApp', { client: cut(client, 32), app: appLabel }) : t('hands.turn.grant', { client: cut(client, 32) })))) : null,
     grant ? h(GrantLine, { grant, title: lentTitle, client, dark: true }) : null,
-    h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 2 } },
+    h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: pressed ? 8 : 2, marginEnd: pressed ? 6 : 0 } },
       h(View, { onClick: stopHands, style: { paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' } },
         h(Text, { style: { fontSize: 12, fontWeight: 600, color: '#ffffff' } }, t('hands.banner.stop'))),
       h(View, { onClick: resumeHands, style: { paddingHorizontal: 16, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: AMBER } },
+        pressed ? h(DoneRing, null) : null,
         h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#2b2110' } }, t('hands.turn.done'))))));
 }
 

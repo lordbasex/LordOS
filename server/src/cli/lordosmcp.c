@@ -492,6 +492,9 @@ static char *record(const JVal *a) {
 /* handoff: blocks until the person's turn ends (lord-server answers "waiting" every HANDS_TURN_POLL_MS: asked again) */
 static char *handoff(const JVal *a) {
     const char *msg = str_arg(a, "message"), *w = str_arg(a, "window_id"), *det = str_arg(a, "detect"), *pref = str_arg(a, "point_ref");
+    const char *app = str_arg(a, "app");
+    if (app && app[0] && (!hands_text_ok(app, strlen(app), 64, 0) || !json_bool(a, "grant", 0) || (w && w[0])))
+        return text_result("app goes with grant: true and no window_id: a person-only app or Settings page (backup, disks, settings:network…), at most 64 bytes.", 1);
     char clean[HANDS_TURN_TEXT_MAX + 1];
     if (!msg || !hands_text_ok(msg, strlen(msg), HANDS_TURN_TEXT_MAX, 1) || hands_clean_steps(msg, clean, sizeof clean))
         return text_result("message is required: plain text, short steps one per line, at most 6 lines of 160 bytes.", 1);
@@ -531,9 +534,11 @@ static char *handoff(const JVal *a) {
         dw_str(&b, pref ? pref : "");
         dw_i32(&b, px);
         dw_i32(&b, py);
+        int three = app && app[0];
+        if (three) dw_str(&b, app);
         char *out = NULL;
         last_error[0] = 0;
-        int ok = call_s("Handoff2", "sssuusii", &b, &out, why, sizeof why);
+        int ok = three ? call_s("Handoff3", "sssuusiis", &b, &out, why, sizeof why) : call_s("Handoff2", "sssuusii", &b, &out, why, sizeof why);
         dw_free(&b);
         if (!ok) {
             free(out);

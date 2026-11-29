@@ -312,11 +312,25 @@ void hands_person_input(void);
  * hands_native_guard). Ends the turn as done; the person's own yield (HANDS_YIELD_MS) is cleared, since they handed the
  * turn back themselves. 0, or -1 no turn. */
 int  hands_resume(void);
+/* Handoff2 with a marker: the person's own primary press at (x, y), logical desktop pixels (main.c's dispatch_pointer,
+ * for presses from their mouse, touchpad, touch screen, tablet, a remote viewer or the test hooks; never one delivered
+ * for an agent). Inside the marker's box it marks the turn "pressed": the ring goes, the card says so, and the turn's
+ * answer carries "pressed":true. It never ends the turn (a press may open a dialog or need more steps). */
+void hands_person_click(double x, double y);
+/* the banner's eye (lord.hands.hideCursor, person-only like resume): the agent's cursor fades out now (it was idle or at
+ * rest) and shows again by itself at the agent's next action (status "cursor": "shown" | "hidden" | "none"). 0, or -1
+ * (refused while the agent's input is delivered, or no cursor shown) */
+int  hands_cursor_hide(void);
 int  hands_turn_on(void);                   /* a turn is the person's now */
 /* the person's tap on "Let Claude prepare this window" in the Your turn card (lord.hands.grant, refused natively to an
  * agent's input like resume): lends the window the turn names (or, when it named none, the one in front now) to the
  * agent whose turn it is, and ends the turn as granted. 0, -1 no turn asking for it, -2 that window can't be lent. */
 int  hands_grant_accept(void);
+/* (0.8.9.6.3) a turn with app (handoff's app, docs/HANDS.md "Preparing a window"): the card's "Open <app> and let <agent>
+ * prepare it" opened that app or Settings page at the person's press (the shell, sdk/hands.jsx); this lends the window it
+ * opened, only when it is that app's (or shows exactly that page). Person-only like hands_grant_accept (lord.hands.grant
+ * with the window's id). 0, -1 no such turn, -2 that window can't be lent (not yet laid out: the shell tries again) */
+int  hands_grant_accept_window(const char *opened);
 int  hands_grant_renew(void);               /* the person's "+15 min" (lord.hands.renew, person-only): 0, or -1 none */
 void hands_grant_revoke(void);              /* the person's "Take back" (lord.hands.revoke) */
 int  hands_grant_on(void);                  /* a window is lent now */
@@ -383,8 +397,8 @@ int  hands_admin_word(const char *action);            /* its index in that close
 size_t hands_admin_line(char *out, size_t n, int kind, const char *action, int ok, int origin);
 void hands_admin_log(const char *action, int ok, int origin);
 unsigned long hands_ai_events(void);
-/* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","turn":null|{"bus","name",
- * "message","window","lend","lendFront","mark":null|{x,y,w,h},"picture"},"grant":null|{"id","bus","name","window","left"}}
+/* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","cursor":"shown"|"hidden"|"none","turn":null|{"bus","name",
+ * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"}}
  * for the shell */
 char *hands_status_json(void);
 

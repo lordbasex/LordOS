@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -123,6 +123,15 @@ eq('… by its .desktop Name in English', matchApp(LA, 'Toolkit Audit')?.id, 'de
 eq('… by desktop:<id> and by <id>', [matchApp(LA, 'desktop:lordos-toolkit-audit')?.id, matchApp(LA, 'lordos-toolkit-audit')?.id], ['desktop:lordos-toolkit-audit', 'desktop:lordos-toolkit-audit']);
 eq('… by a word of its name', matchApp(LA, 'toolkits')?.id, 'desktop:lordos-toolkit-audit');
 eq('no app of that name: null', matchApp(LA, 'Calculadora científica'), null);
+// (0.8.9.6.3) handoff's app: only the lendable person-only apps and Settings pages, by id or shown name
+const LT = [{ id: 'backup', names: ['Copias', 'Backups'] }, { id: 'disks', names: ['Discos'] },
+  { id: 'settings:network', names: ['Red', 'Network'] }, { id: 'settings:privacy', names: ['Privacidad'] }];
+eq('lend: an app by id and by name', [lendTarget(LT, 'backup'), lendTarget(LT, 'Copias'), lendTarget(LT, 'copias ')], ['backup', 'backup', 'backup']);
+eq('lend: a Settings page every way', [lendTarget(LT, 'settings:network'), lendTarget(LT, 'Settings > Network'), lendTarget(LT, 'Configuración › Red', ['Configuración']),
+  lendTarget(LT, 'network'), lendTarget(LT, 'Red')], ['settings:network', 'settings:network', 'settings:network', 'settings:network', 'settings:network']);
+eq('lend: nothing else (a page not lendable, another app, an unknown head)', [lendTarget(LT, 'Settings > Session'), lendTarget(LT, 'passwords'),
+  lendTarget(LT, 'Files > Copias'), lendTarget(LT, ''), lendTarget(LT, 'x'.repeat(80))], [null, null, null, null, null]);
+eq('lend: "Settings > Copias" is not the Backups app', lendTarget(LT, 'Settings > Copias'), null);
 eq('an exact id wins over a name', matchApp([{ id: 'x', name: 'notes' }, { id: 'notes', name: 'Notas' }], 'notes')?.id, 'notes');
 eq('log lines that hold the pattern', filterLog('a error 1\nb ok\nc ERROR 2', 'error', 1), 'c ERROR 2');
 

@@ -23,12 +23,14 @@ const client = { bus: ':1.5', name: 'Claude Code', exe: '/usr/bin/lordos-mcp', k
 const st = { on: true, qa: false, allow: [], clients: [client], events: 0, motion: 'human', turn: null };
 let resumed = 0, stopped = 0;
 const plays = [];
-let granted = 0, revoked = 0, renewed = 0;
+let granted = 0, revoked = 0, renewed = 0, hidCursor = 0;
+const grantArgs = [];
 lord.hands = {
   serve() {}, answer() {}, motion() {}, cursor: () => true, injecting: () => false, status: () => st,
   stop: () => { stopped++; },
   resume: () => { resumed++; st.turn = null; return true; },
-  grant: () => { granted++; return 0; }, revoke: () => { revoked++; }, renew: () => { renewed++; return true; },
+  grant: (w) => { granted++; grantArgs.push(w); return 0; }, revoke: () => { revoked++; }, renew: () => { renewed++; return true; },
+  hideCursor: () => { hidCursor++; return true; },
   turnPicture: () => ({ width: 100, height: 50, seq: 1, data: new ArrayBuffer(100 * 50 * 4) }),
 };
 lord.sound = { play: (n) => { plays.push(n); return true; } };
@@ -89,6 +91,8 @@ a = agentLayer();
 const tx = texts(a.nodes);
 check('the turn: "Your turn"', tx.includes('hands.turn.title'), JSON.stringify(tx));
 check('the turn: not the working pill', !tx.includes('hands.banner.using'));
+// (0.8.9.6.3) the pill stays (it says Hands is on), waiting, with Stop: the maintainer's call
+check('the turn: the pill stays, waiting, with its Stop', tx.includes('hands.banner.waiting') && tx.filter((x) => x === 'hands.banner.stop').length >= 2, JSON.stringify(tx));
 check('the turn: whose words they are', tx.includes('hands.turn.from'));
 const shown = tx.find((x) => x.startsWith('Sign in to pCloud'));
 check('the turn: the agent\'s message as plain text, cut', !!shown && shown.length <= 200 && shown.endsWith('…'), String(shown && shown.length));
@@ -141,17 +145,61 @@ const ring = all.find((n) => n.style && n.style.pointerEvents === 'none' && n.st
 check('the marker: a ring around the control, taking no clicks', !!ring);
 check('the picture: lord-server\'s, as an image', all.some((n) => n.type === 'image' && n.props && n.props.pixels && n.props.pixels.width === 100));
 check('no lend button when not asked', !tx2.includes('hands.turn.grant'));
+check('the ring on the control, not on Done yet', !doneRing(), '');
+// (0.8.9.6.3) the person's own press landed on the marker (lord-server's turn.pressed): the ring there flashes and goes,
+// the same pulsing ring marks Done, the card says so; the turn stays the person's until they press Done
+st.turn = { ...st.turn, pressed: true };
+sdk.handsStatus.set({ ...st });
+await flush();
+await new Promise((res) => setTimeout(res, 800));
+await flush();
+a = agentLayer();
+tx2 = texts(a.nodes);
+check('pressed: the card says it was pressed, Done to go on', tx2.includes('hands.turn.pressed') && !tx2.includes('hands.turn.markedBy'), JSON.stringify(tx2));
+const all2 = [];
+for (const r of rt.hostRoots()) { const w = (n, d) => { if (!n || d > 400) return; all2.push(n); for (let c = n.first; c; c = c.next) w(c, d + 1); }; w(r.node, 0); }
+check('pressed: no ring left on the control', !all2.some((n) => n.style && n.style.pointerEvents === 'none' && n.style.position === 'absolute' &&
+  n.style.left <= 2900 && n.style.left + n.style.width >= 2990 && n.style.top <= 40 && n.style.top >= -40));
+check('pressed: the pulsing ring on Done', !!doneRing());
+check('pressed: the turn is still the person\'s (only Done ends it)', tx2.includes('hands.turn.title') && resumed === 1, String(resumed));
+st.turn = { ...st.turn, pressed: false };
+function doneRing() {
+  const b = button(agentLayer().nodes, 'hands.turn.done');
+  if (!b) return null;
+  for (let c = b.n.first; c; c = c.next) if (c.style && c.style.position === 'absolute' && c.style.pointerEvents === 'none' && c.style.left < 0) return c;
+  return null;
+}
 // lending
 st.turn = { ...st.turn, message: 'Open Settings, Network\nPress Let Claude prepare this window', lend: true, lendFront: true, mark: null, picture: 0 };
 sdk.handsStatus.set({ ...st });
 await flush();
 a = agentLayer();
 tx2 = texts(a.nodes);
-check('lend: the button, and what it means', tx2.includes('hands.turn.grant') && tx2.includes('hands.turn.grantNote'), JSON.stringify(tx2));
+check('lend: the button, and what it means', tx2.includes('hands.turn.grant') && tx2.includes('hands.turn.grantNoteFront'), JSON.stringify(tx2));
 const gb = button(a.nodes, 'hands.turn.grant');
 if (gb) gb.n.props.onClick({});
 await flush();
-check('lend: the person\'s tap calls lord.hands.grant', granted === 1, String(granted));
+check('lend: the person\'s tap calls lord.hands.grant', granted === 1 && grantArgs[0] === undefined, String(granted));
+// (ws185 QA) no window named: the card never names the window in front now (the agent's own terminal), only says to
+// bring one to the front
+check('lend, no window named: the window in front is not named', tx2.includes('hands.turn.grantNoteFront') && !tx2.includes('hands.turn.grantNote'), JSON.stringify(tx2));
+// (0.8.9.6.3) app: LordOS opens the person-only app at the person's press and lends that window (grant with its id)
+st.turn = { ...st.turn, message: 'Prepare the backup', lend: true, lendFront: false, app: 'backup' };
+sdk.handsStatus.set({ ...st });
+await flush();
+a = agentLayer();
+tx2 = texts(a.nodes);
+check('app: the card says LordOS opens it, its button opens and lends it', tx2.includes('hands.turn.openAppNote') && tx2.includes('hands.turn.openApp') && !tx2.includes('hands.turn.grant'), JSON.stringify(tx2));
+const opened = [];
+const wmOpen = sdk.wm.open;
+sdk.wm.open = (id, o) => { opened.push(id); return 'backup#7'; };
+const ob = button(a.nodes, 'hands.turn.openApp');
+if (ob) ob.n.props.onClick({});
+await new Promise((res) => setTimeout(res, 150));
+await flush();
+sdk.wm.open = wmOpen;
+check('app: the person\'s press opens it and lends exactly that window', opened[0] === 'backup' && grantArgs[grantArgs.length - 1] === 'backup#7', `${JSON.stringify(opened)} ${JSON.stringify(grantArgs)}`);
+st.turn = { ...st.turn, app: '' };
 check('lend: every node of the card is handsDeny', a.nodes.every((x) => x.deny));
 // the lent window in the pill
 st.turn = null;
@@ -165,13 +213,46 @@ const rv = button(a.nodes, 'hands.grant.revoke'), rn = button(a.nodes, 'hands.gr
 if (rv) rv.n.props.onClick({});
 if (rn) rn.n.props.onClick({});
 check('Take back and +15 min are the person\'s buttons', revoked === 1 && renewed === 1, `${revoked} ${renewed}`);
+// (0.8.9.6.3) the pill's eye: the person hides the agent's idle cursor; crossed out while hidden, not pressable then
+st.grant = null;
+st.cursor = 'shown';
+sdk.handsStatus.set({ ...st });
+await flush();
+const eyeOf = () => agentLayer().nodes.find((x) => x.n.props && /^hands\.banner\.(hideCursor|cursorHidden)/.test(String(x.n.props.accessibilityLabel || '')));
+let eye = eyeOf();
+check('eye: in the pill while a cursor shows', !!eye && eye.deny && eye.n.props.accessibilityLabel === 'hands.banner.hideCursor', eye ? eye.n.props.accessibilityLabel : 'none');
+if (eye && eye.n.props.onClick) eye.n.props.onClick({});
+check('eye: the person\'s press calls lord.hands.hideCursor', hidCursor === 1, String(hidCursor));
+st.cursor = 'hidden';
+sdk.handsStatus.set({ ...st });
+await flush();
+eye = eyeOf();
+check('eye: crossed out while hidden', !!eye && eye.n.props.accessibilityLabel === 'hands.banner.cursorHidden' && !eye.n.props.onClick);
+st.cursor = 'none';
+sdk.handsStatus.set({ ...st });
+await flush();
+check('eye: none while there is no cursor', !eyeOf());
 // where the card goes: pure
 const { cardPlace, turnSteps } = await import('../../sdk/hands.jsx');
 const at = new Map([[2, { x: 2500, y: 600 }]]);
 const p1 = cardPlace([D, D2], { mark: { x: 2900, y: 40, w: 90, h: 28 }, h: 220, at });
 check('a card the person dragged stays where they put it', p1.x === 2500 && p1.y === 600, JSON.stringify(p1));
 const p2 = cardPlace([D, D2], { mark: null, win: { x: 100, y: 100, w: 400, h: 300 }, h: 220, at: new Map() });
-check('no marker: the window\'s display, top middle', p2.display.id === 1 && p2.y === 6, JSON.stringify(p2));
+check('no marker: the window\'s display, top middle, below the pill', p2.display.id === 1 && p2.y === 48, JSON.stringify(p2));
+// (0.8.9.6.3) dragged to any display: three side by side (5760 × 1080), the card goes with the drag and stays on it
+const { cardDragTo, displayAt } = await import('../../sdk/hands.jsx');
+const T1 = { id: 11, x: 0, y: 0, w: 1920, h: 1080, main: true }, T2 = { id: 12, x: 1920, y: 0, w: 1920, h: 1080 }, T3 = { id: 13, x: 3840, y: 0, w: 1920, h: 1080 };
+const drag = new Map();
+check('drag: onto the third display', cardDragTo([T1, T2, T3], drag, 4300, 300, 520).id === 13);
+const p4 = cardPlace([T1, T2, T3], { mark: { x: 200, y: 400, w: 90, h: 28 }, h: 220, at: drag });
+check('drag: the card is placed on the display it was dragged to, not the marker\'s', p4.display.id === 13 && p4.x === 4300 && p4.y === 300, JSON.stringify(p4));
+cardDragTo([T1, T2, T3], drag, 5600, 1000, 520);
+const p5 = cardPlace([T1, T2, T3], { mark: null, h: 220, at: drag });
+check('drag: kept on that display, clamped inside it', p5.display.id === 13 && p5.x + p5.w <= 5760 && p5.y + 220 <= 1080, JSON.stringify(p5));
+check('drag: a point in no display goes to the nearest', displayAt([T1, { id: 14, x: 1920, y: 0, w: 1280, h: 720 }], 2500, 900).id === 14);
+drag.delete('cur');
+const p6 = cardPlace([T1, T2, T3], { mark: { x: 200, y: 400, w: 90, h: 28 }, h: 220, at: drag });
+check('drag: a new turn starts on the marker\'s display again', p6.display.id === 11, JSON.stringify(p6));
 const p3 = cardPlace([D, D2], { mark: { x: 900, y: 10, w: 100, h: 30 }, h: 220, at: new Map() });
 check('a marker at the top middle: the card moves off it', p3.y > 100, JSON.stringify(p3));
 check('steps: at most 6, cut, agent\'s own numbers dropped', JSON.stringify(turnSteps('1. a\n2) b\n\nc\nd\ne\nf\ng')) === JSON.stringify(['a', 'b', 'c', 'd', 'e', 'f']));

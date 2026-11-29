@@ -365,6 +365,8 @@ int hands_native_guard(const char *name) {
         /* lending a window to the agent and giving it more time (docs/HANDS.md "Preparing a window"): the person's only;
          * taking it back (hands.revoke) is never refused */
         "hands.grant", "hands.renew",
+        /* (0.8.9.6.3) the banner's eye: hiding the agent's idle cursor is the person's choice, never the agent's */
+        "hands.hideCursor",
         /* (security review of handoff v2) emptying the Trash and deleting from it for good: the person's own, whatever
          * path the agent's input took (Files' Trash and its skin, the Dock's Trash menu, the Cleaner) */
         "fs.emptyTrash", "fs.removeFromTrash", "clean.emptyTrash",
@@ -642,6 +644,7 @@ static struct {
     int motion, reduce;                 /* Settings → AI → Hands → Agent motion; reduce motion */
     double cx, cy;                      /* the agent cursor */
     int cur_shown;
+    int cur_hush;                       /* the person hid it (the banner's eye) until the agent's next action shows it */
     double fbox[4];                     /* the field the keys go to (the shell's focus), w 0 unknown */
     HandsDone done;
     uint32_t seed;
@@ -666,6 +669,14 @@ static struct {
      * marker on the control they must press; the picture of the window with the marker on it */
     int lend, lend_front, mark;
     double mx, my, mw, mh;
+    /* the person's own press landed on the marker's box (hands_person_click): the ring goes, the card says so; the turn
+     * goes on until their Done or a detection, and its answer says "pressed" (nothing more) */
+    int pressed;
+    /* (0.8.9.6.3) handoff with app: the person-only app or Settings page LordOS opens and lends at the person's press
+     * ("backup", "settings:network"; the shell's own id for it); front: no window was named, the turn looks at the one
+     * in front when it began (often the agent's own terminal: its title is never a sign the step ended) */
+    char app[HANDS_ID_MAX + 1];
+    int front;
     uint8_t *pic;
     int picw, pich;
     unsigned picseq;
@@ -786,8 +797,9 @@ char *hands_status_json(void) {
         jb_s(&b, a);
         jb_s(&b, "}");
     }
-    char e[96];
-    snprintf(e, sizeof e, "],\"motion\":\"%s\",\"events\":%lu,\"turn\":", hands_mode_word(hands_motion_default()), S.events);
+    char e[128];
+    snprintf(e, sizeof e, "],\"motion\":\"%s\",\"events\":%lu,\"cursor\":\"%s\",\"turn\":", hands_mode_word(hands_motion_default()), S.events,
+             S.cur_shown ? "shown" : S.cur_hush ? "hidden" : "none");
     jb_s(&b, e);
     const Client *tc = NULL;
     for (int i = 0; T.on && i < HANDS_CLIENTS; i++) if (S.c[i].st != CS_FREE && !strcmp(S.c[i].bus, T.bus)) tc = &S.c[i];
@@ -811,6 +823,10 @@ char *hands_status_json(void) {
             snprintf(t, sizeof t, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f}", T.mx, T.my, T.mw, T.mh);
             jb_s(&b, t);
         } else jb_s(&b, "null");
+        /* the person's own press landed on the marker: the card drops the ring and says so */
+        jb_s(&b, T.mark && T.pressed ? ",\"pressed\":true" : ",\"pressed\":false");
+        jb_s(&b, ",\"app\":");
+        jb_q(&b, T.app);
         jb_s(&b, "}");
     }
     /* the lent window: whose, which, how long it has left (the banner shows it, with Take back and +15 min) */
@@ -1120,7 +1136,9 @@ static int activates(const HandsReq *r) {
  * gone); the person's turn only dims it (REST), and an action or the turn coming back brings it back. */
 static void cur(int what, double x, double y, double w, double h) {
     if (!S.h || !S.h->cursor) return;
+    int unhush = 0;
     if (what == HANDS_CUR_HIDE) {
+        S.cur_hush = 0;                 /* the session's end (or the eye, which sets it again right after) */
         if (!S.cur_shown) return;
         S.cur_shown = 0;
     } else if (what == HANDS_CUR_REST) {
@@ -1128,8 +1146,21 @@ static void cur(int what, double x, double y, double w, double h) {
     } else {
         if (what != HANDS_CUR_PULSE) { S.cx = x; S.cy = y; }
         S.cur_shown = 1;
+        unhush = S.cur_hush;            /* the agent acts again: the cursor the person hid shows by itself */
+        S.cur_hush = 0;
     }
     S.h->cursor(what, x, y, w, h);
+    if (unhush) tell();                 /* the banner's eye back to "shown" */
+}
+
+/* the banner's eye (person-only: hands_native_guard "hands.hideCursor"): the agent's idle cursor fades out now and shows
+ * again at its next action. Never while something is delivered for the agent. 0, or -1 (refused, or no cursor shown) */
+int hands_cursor_hide(void) {
+    if (hands_delivering() || !S.cur_shown) return -1;
+    cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
+    S.cur_hush = 1;
+    tell();
+    return 0;
 }
 /* where the cursor rests while it types: inside the field's end (its box from the shell's focus), else where it is */
 static void type_spot(double *x, double *y) {
@@ -1799,7 +1830,8 @@ static void turn_free_extras(void) {
     free(T.pic);
     T.pic = NULL;
     T.picw = T.pich = 0;
-    T.mark = T.lend = T.lend_front = 0;
+    T.mark = T.lend = T.lend_front = T.pressed = 0;
+    T.app[0] = 0;
 }
 
 /* extra: more members for the answer ("\"grant\":3,…"), or NULL */
@@ -1807,8 +1839,10 @@ static void turn_end_with(const char *result, int td, const char *extra, int rep
     if (!T.on) return;
     char out[256];
     double secs = (now() - T.t0) / 1000.0;
-    if (td) snprintf(out, sizeof out, "{\"result\":\"%s\",\"reason\":\"%s\",\"seconds\":%.0f}", result, hands_td_word(td), secs < 0 ? 0 : secs);
-    else snprintf(out, sizeof out, "{\"result\":\"%s\",\"seconds\":%.0f%s%s}", result, secs < 0 ? 0 : secs, extra ? "," : "", extra ? extra : "");
+    /* "pressed": the person's own press landed on the marker first (only a yes; never where, when or what else) */
+    const char *pr = T.mark && T.pressed ? ",\"pressed\":true" : "";
+    if (td) snprintf(out, sizeof out, "{\"result\":\"%s\",\"reason\":\"%s\",\"seconds\":%.0f%s}", result, hands_td_word(td), secs < 0 ? 0 : secs, pr);
+    else snprintf(out, sizeof out, "{\"result\":\"%s\",\"seconds\":%.0f%s%s%s}", result, secs < 0 ? 0 : secs, pr, extra ? "," : "", extra ? extra : "");
     turn_log(result, td);
     char bus[64];
     snprintf(bus, sizeof bus, "%s", T.bus);
@@ -1828,6 +1862,15 @@ static void turn_end_with(const char *result, int td, const char *extra, int rep
     if (reply && waiting && S.done) S.done(bus, call, HANDS_OK, 0, out);
 }
 static void turn_end(const char *result, int td, int reply) { turn_end_with(result, td, NULL, reply); }
+
+void hands_person_click(double x, double y) {
+    /* the person's own press only: main.c passes no press delivered for an agent, and hands_delivering() is checked too */
+    if (!T.on || !T.mark || T.pressed || hands_delivering()) return;
+    if (!(x >= T.mx && x < T.mx + T.mw && y >= T.my && y < T.my + T.mh)) return;
+    T.pressed = 1;
+    turn_log("pressed", 0);
+    tell();
+}
 
 int hands_resume(void) {
     if (!T.on || hands_delivering()) return -1;
@@ -1867,7 +1910,7 @@ static void grant_unmark(void) {
 /* the shell's word on a window: whether it can be lent now, its roots, what person-only surfaces it shows (key), its id
  * (front: the one in front). 0, or HANDS_E_* */
 static int grant_look(const char *window, int front, int *roots, int *nroots, char *key, size_t kn, char *win, size_t wn,
-                      int *lendable, int *gone, int person) {
+                      int *lendable, int *gone, int person, char *app, size_t an) {
     Jb a = { 0 };
     jb_s(&a, "{\"window\":");
     jb_q(&a, window);
@@ -1889,6 +1932,8 @@ static int grant_look(const char *window, int front, int *roots, int *nroots, ch
     const char *k = json_str(d.root, "key"), *id = json_str(d.root, "window");
     if (key && kn) snprintf(key, kn, "%s", k && strlen(k) <= HANDS_GRANT_KEY_MAX ? k : "");
     if (win && wn) snprintf(win, wn, "%s", id && hands_id_ok(id) ? id : "");
+    const char *ap = json_str(d.root, "app");
+    if (app && an) snprintf(app, an, "%s", ap && hands_id_ok(ap) ? ap : "");
     *nroots = 0;
     const JVal *l = json_get(d.root, "nodes");
     for (const JVal *v = l && l->type == J_ARR ? l->kid : NULL; v && *nroots < HANDS_GRANT_ROOTS; v = v->next)
@@ -1915,7 +1960,7 @@ static void grant_apply(const char *bus, int refresh) {
         int roots[HANDS_GRANT_ROOTS], n = 0, lendable = 0, gone = 0;
         char key[HANDS_GRANT_KEY_MAX + 1];
         G.live = 0;
-        if (grant_look(G.window, 0, roots, &n, key, sizeof key, NULL, 0, &lendable, &gone, 0)) { grant_unmark(); return; }  /* unknown: not lent now */
+        if (grant_look(G.window, 0, roots, &n, key, sizeof key, NULL, 0, &lendable, &gone, 0, NULL, 0)) { grant_unmark(); return; }  /* unknown: not lent now */
         if (gone) { grant_end("window-closed"); return; }
         if (!lendable || strcmp(key, G.key) || !n) { grant_end("surface-changed"); return; }
         memcpy(G.roots, roots, sizeof roots);
@@ -1927,15 +1972,37 @@ static void grant_apply(const char *bus, int refresh) {
     G.live = 1;
 }
 
-int hands_grant_accept(void) {
+/* the window the shell opened for T.app is that app's (or, for a Settings page, shows exactly that page) */
+static int app_matches(const char *want, const char *app, const char *key) {
+    const char *colon = strchr(want, ':');
+    if (!colon) return !strcmp(app, want);
+    size_t al = (size_t)(colon - want), wl = strlen(want);
+    if (strlen(app) != al || strncmp(app, want, al)) return 0;
+    for (const char *p = key; *p; ) {                   /* key: the surfaces it shows, sorted, one space between */
+        const char *e = strchr(p, ' ');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (l == wl && !strncmp(p, want, wl)) return 1;
+        p = e ? e + 1 : p + l;
+    }
+    return 0;
+}
+
+int hands_grant_accept(void) { return hands_grant_accept_window(NULL); }
+
+int hands_grant_accept_window(const char *opened) {
     if (!T.on || !T.lend || hands_delivering()) return -1;
+    /* a turn with app lends only the window LordOS opened for it at the person's press, and only that one */
+    if (!!T.app[0] != !!(opened && opened[0])) return -1;
+    if (opened && !hands_id_ok(opened)) return -1;
     const Client *k = client_of(T.bus);
     if (!k || k->st != CS_GRANTED) return -1;
     int roots[HANDS_GRANT_ROOTS], n = 0, lendable = 0, gone = 0;
-    char key[HANDS_GRANT_KEY_MAX + 1], win[HANDS_ID_MAX + 1];
+    char key[HANDS_GRANT_KEY_MAX + 1], win[HANDS_ID_MAX + 1], app[HANDS_ID_MAX + 1];
     if (G.on) grant_end("replaced");
-    if (grant_look(T.lend_front ? "" : T.window, T.lend_front, roots, &n, key, sizeof key, win, sizeof win, &lendable, &gone, 1) ||
+    const char *which = opened ? opened : T.lend_front ? "" : T.window;
+    if (grant_look(which, !opened && T.lend_front, roots, &n, key, sizeof key, win, sizeof win, &lendable, &gone, 1, app, sizeof app) ||
         gone || !lendable || !n || !key[0] || !win[0]) return -2;
+    if (opened && (strcmp(win, opened) || !app_matches(T.app, app, key))) return -2;
     memset(&G, 0, sizeof G);
     G.on = 1;
     G.id = ++grant_seq;
@@ -2085,9 +2152,29 @@ static int turn_call(const char *bus, const HandsReq *r, char **out, int *why) {
     int rc = turn_look(r->window, !r->window[0], &l, win, sizeof win, why);
     if (rc) return rc;
     if (r->window[0] && l.gone) return HANDS_E_NOTFOUND;
+    /* (0.8.9.6.3) app: a person-only app or Settings page for LordOS to open at the person's press and lend; only with
+     * grant, never with a marker (its window doesn't exist yet) nor a window named. The shell says which one it is. */
+    char lapp[HANDS_ID_MAX + 1] = "";
+    if (two && r->app[0]) {
+        if (!(r->flags & HANDS_TURN_F_LEND) || r->ref[0] || r->x >= 0 || r->window[0]) return HANDS_E_ARGS;
+        Jb la = { 0 };
+        jb_s(&la, "{\"app\":");
+        jb_q(&la, r->app);
+        jb_s(&la, ",");
+        allow_json(&la);
+        jb_s(&la, "}");
+        JDoc ld;
+        if ((rc = ask("lendApp", &la, &ld, why))) return rc;
+        const char *id = json_str(ld.root, "app");
+        if (id && hands_id_ok(id)) snprintf(lapp, sizeof lapp, "%s", id);
+        json_free(&ld);
+        if (!lapp[0]) { *why = HANDS_WHY_NOT_GRANTABLE; return HANDS_E_REFUSED; }
+    }
     turn_free_extras();
     memset(&T, 0, sizeof T);
     if (two && (rc = turn_marker(r, r->window[0] ? r->window : win, why))) return rc;
+    snprintf(T.app, sizeof T.app, "%s", lapp);
+    T.front = !r->window[0];
     T.on = 1;
     T.waiting = 1;
     T.call = r->call;
@@ -2095,7 +2182,7 @@ static int turn_call(const char *bus, const HandsReq *r, char **out, int *why) {
     snprintf(T.bus, sizeof T.bus, "%s", bus);
     snprintf(T.msg, sizeof T.msg, "%s", msg);
     snprintf(T.window, sizeof T.window, "%s", r->window[0] ? r->window : win);
-    if (two && (r->flags & HANDS_TURN_F_LEND)) { T.lend = 1; T.lend_front = !r->window[0]; }
+    if (two && (r->flags & HANDS_TURN_F_LEND)) { T.lend = 1; T.lend_front = !r->window[0] && !T.app[0]; }
     if (two && (r->flags & HANDS_TURN_F_PICTURE)) turn_picture();
     T.base = l;
     T.t0 = t;
@@ -2120,6 +2207,9 @@ static void turn_tick(void) {
         if (!turn_look(T.window, 0, &l, NULL, 0, NULL)) {
             if (t - T.t0 < HANDS_TURN_SETTLE_MS) { T.base = l; T.cand = 0; }     /* the agent's last action settling */
             else {
+                /* the window in front when no window was named is often the agent's own terminal, whose title
+                 * changes by itself (a spinner): its title is never the sign (ws185 QA) */
+                if (T.front) snprintf(l.title, sizeof l.title, "%s", T.base.title);
                 /* the same change on two looks in a row (a title flickering while a page loads is not the end) */
                 int td = hands_turn_change(T.hint, &T.base, &l);
                 if (td && td == T.cand) { turn_end("detected", td, 1); return; }
@@ -2148,7 +2238,7 @@ static void grant_tick(void) {
     char key[HANDS_GRANT_KEY_MAX + 1];
     int live = G.live;
     G.live = 1;                         /* the look names the lent window, as for its agent */
-    int rc = grant_look(G.window, 0, roots, &n, key, sizeof key, NULL, 0, &lendable, &gone, 1);
+    int rc = grant_look(G.window, 0, roots, &n, key, sizeof key, NULL, 0, &lendable, &gone, 1, NULL, 0);
     G.live = live;
     if (rc) return;
     if (gone) grant_end("window-closed");

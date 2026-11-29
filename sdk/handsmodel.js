@@ -372,6 +372,28 @@ export function matchApp(apps, wanted) {
     (q.length >= 3 ? list.find((a) => names(a).some((n) => n.split(/[^\p{L}\p{N}]+/u).includes(q) || n.includes(` ${q}`))) : null) || null;
 }
 
+// (0.8.9.6.3) handoff's app: the person-only app or Settings page the agent asks LordOS to open and lend at the person's
+// press, by what the agent called it. targets: [{ id: 'backup' | 'settings:network', names: [...] }] (the lendable ones
+// only, with their shown names); settings: Settings' own names. "Settings > Network", "Settings › Red", "network" and
+// "settings:network" are the same page. The target's id, or null.
+export function lendTarget(targets, wanted, settings = []) {
+  const list = Array.isArray(targets) ? targets : [];
+  let q = fold(wanted).trim().replace(/\s+/g, ' ');
+  if (!q || q.length > 64) return null;
+  const sep = q.search(/\s*(›|>|»|\/)\s*/);
+  let pagesOnly = false;
+  if (sep > 0) {
+    const head = q.slice(0, sep).trim();
+    if (!['settings', ...settings.map(fold)].includes(head)) return null;
+    q = q.slice(sep).replace(/^\s*(›|>|»|\/)\s*/, '').trim();
+    pagesOnly = true;
+  }
+  const cand = pagesOnly ? list.filter((x) => x.id.startsWith('settings:')) : list;
+  const hit = cand.find((x) => fold(x.id) === q || (x.id.startsWith('settings:') && fold(x.id.slice(9)) === q)) ||
+    cand.find((x) => (x.names || []).some((n) => fold(n).trim() === q));
+  return hit ? hit.id : null;
+}
+
 // AppLog: the lines of an app's log that hold the pattern (plain text, case ignored), the newest last, at most max
 export function filterLog(text, pattern, max = 100) {
   const p = fold(pattern || '');
