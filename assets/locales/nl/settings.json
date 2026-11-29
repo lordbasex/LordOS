@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Alleen op een scherm waarvan LordOS de helderheid kan regelen, zoals dat van een laptop.",
   "dock.cc.logout": "Log uit",
   "dock.cc.logoutHint": "Uitloggen staat ook in het logomenu.",
+  "dock.cc.media": "Speelt nu",
+  "dock.cc.mediaHint": "Wat een app afspeelt: muziek, een video, een spraakbericht. Meldingsgeluiden tellen niet mee.",
   "wallpaperCategory.dynamic": "Dynamisch",
   "wallpaperCategory.landscape": "Landschap",
   "wallpaperCategory.urban": "Stad",

@@ -67,6 +67,11 @@
     "one": "Σε παύση · {count} αλλαγή σε αναμονή",
     "other": "Σε παύση · {count} αλλαγές σε αναμονή"
   },
+  "state.pausedBattery": "Σε παύση με μπαταρία",
+  "state.pausedBatteryWaiting": {
+    "one": "Σε παύση με μπαταρία · {count} αλλαγή σε αναμονή",
+    "other": "Σε παύση με μπαταρία · {count} αλλαγές σε αναμονή"
+  },
   "state.signin": "Συνδεθείτε ξανά για να συνεχιστεί ο συγχρονισμός",
   "state.offline": "Εκτός σύνδεσης",
   "state.offlineWaiting": {

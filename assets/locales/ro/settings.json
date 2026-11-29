@@ -603,6 +603,8 @@
   "dock.cc.brightnessHint": "Doar pe un ecran a cărui luminozitate o poate regla LordOS, cum e cel al unui laptop.",
   "dock.cc.logout": "Deconectare",
   "dock.cc.logoutHint": "Deconectarea se află și în meniul siglei.",
+  "dock.cc.media": "Se redă acum",
+  "dock.cc.mediaHint": "Ce redă o aplicație: muzică, un videoclip, un mesaj vocal. Sunetele notificărilor nu contează.",
   "wallpaperCategory.dynamic": "Dinamice",
   "wallpaperCategory.landscape": "Peisaje",
   "wallpaperCategory.urban": "Urban",

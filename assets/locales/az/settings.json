@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Yalnız parlaqlığını LordOS-un tənzimləyə bildiyi ekranda, məsələn, noutbukun ekranında.",
   "dock.cc.logout": "Çıxış",
   "dock.cc.logoutHint": "Çıxış loqo menyusunda da var.",
+  "dock.cc.media": "İndi oxunur",
+  "dock.cc.mediaHint": "Tətbiqin oxutduğu: musiqi, video, səsli mesaj. Bildiriş səsləri sayılmır.",
   "wallpaperCategory.dynamic": "Dinamik",
   "wallpaperCategory.landscape": "Mənzərə",
   "wallpaperCategory.urban": "Şəhər",

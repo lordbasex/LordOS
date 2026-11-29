@@ -603,6 +603,8 @@
   "dock.cc.brightnessHint": "Tylko na ekranie, którego jasność LordOS może zmieniać, np. w laptopie.",
   "dock.cc.logout": "Wyloguj",
   "dock.cc.logoutHint": "Wylogowanie jest też w menu logo.",
+  "dock.cc.media": "Teraz odtwarzane",
+  "dock.cc.mediaHint": "To, co odtwarza aplikacja: muzyka, wideo, wiadomość głosowa. Dźwięki powiadomień się nie liczą.",
   "wallpaperCategory.dynamic": "Dynamiczne",
   "wallpaperCategory.landscape": "Krajobrazy",
   "wallpaperCategory.urban": "Miasto",

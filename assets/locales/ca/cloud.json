@@ -67,6 +67,11 @@
     "one": "En pausa · {count} canvi en espera",
     "other": "En pausa · {count} canvis en espera"
   },
+  "state.pausedBattery": "En pausa amb bateria",
+  "state.pausedBatteryWaiting": {
+    "one": "En pausa amb bateria · {count} canvi en espera",
+    "other": "En pausa amb bateria · {count} canvis en espera"
+  },
   "state.signin": "Torna a iniciar la sessió per continuar sincronitzant",
   "state.offline": "Sense connexió",
   "state.offlineWaiting": {

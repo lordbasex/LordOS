@@ -67,6 +67,11 @@
     "one": "Duraklatıldı · {count} değişiklik bekliyor",
     "other": "Duraklatıldı · {count} değişiklik bekliyor"
   },
+  "state.pausedBattery": "Pilde duraklatıldı",
+  "state.pausedBatteryWaiting": {
+    "one": "Pilde duraklatıldı · {count} değişiklik bekliyor",
+    "other": "Pilde duraklatıldı · {count} değişiklik bekliyor"
+  },
   "state.signin": "Eşitlemeye devam etmek için yeniden oturum açın",
   "state.offline": "Çevrimdışı",
   "state.offlineWaiting": {

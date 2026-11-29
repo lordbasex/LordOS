@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Només en una pantalla de la qual LordOS pot ajustar la brillantor, com la d’un portàtil.",
   "dock.cc.logout": "Tanca la sessió",
   "dock.cc.logoutHint": "Tancar la sessió també és al menú del logotip.",
+  "dock.cc.media": "Ara sona",
+  "dock.cc.mediaHint": "El que reprodueix una app: música, un vídeo, un missatge de veu. Els sons de les notificacions no compten.",
   "wallpaperCategory.dynamic": "Dinàmics",
   "wallpaperCategory.landscape": "Paisatges",
   "wallpaperCategory.urban": "Urbans",

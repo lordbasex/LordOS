@@ -67,6 +67,11 @@
     "one": "Paused · {count} change waiting",
     "other": "Paused · {count} changes waiting"
   },
+  "state.pausedBattery": "Paused on battery",
+  "state.pausedBatteryWaiting": {
+    "one": "Paused on battery · {count} change waiting",
+    "other": "Paused on battery · {count} changes waiting"
+  },
   "state.signin": "Sign in again to keep syncing",
   "state.offline": "Offline",
   "state.offlineWaiting": {

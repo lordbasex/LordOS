@@ -603,6 +603,8 @@
   "dock.cc.brightnessHint": "Только на экране, яркость которого LordOS может менять, например на ноутбуке.",
   "dock.cc.logout": "Выйти",
   "dock.cc.logoutHint": "Выход есть и в меню логотипа.",
+  "dock.cc.media": "Сейчас играет",
+  "dock.cc.mediaHint": "То, что воспроизводит приложение: музыка, видео, голосовое сообщение. Звуки уведомлений не в счёт.",
   "wallpaperCategory.dynamic": "Динамические",
   "wallpaperCategory.landscape": "Пейзажи",
   "wallpaperCategory.urban": "Город",

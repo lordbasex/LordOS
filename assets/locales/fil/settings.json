@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Sa screen lang na kayang ayusin ng LordOS ang liwanag, gaya ng sa laptop.",
   "dock.cc.logout": "Mag-log Out",
   "dock.cc.logoutHint": "Nasa logo menu rin ang Mag-log Out.",
+  "dock.cc.media": "Pinapatugtog ngayon",
+  "dock.cc.mediaHint": "Ang pinapatugtog ng isang app: musika, video, voice message. Hindi kasama ang tunog ng mga notification.",
   "wallpaperCategory.dynamic": "Dynamic",
   "wallpaperCategory.landscape": "Tanawin",
   "wallpaperCategory.urban": "Lungsod",

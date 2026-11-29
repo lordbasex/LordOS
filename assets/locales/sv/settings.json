@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Bara på en skärm vars ljusstyrka LordOS kan ändra, till exempel en bärbar dators.",
   "dock.cc.logout": "Logga ut",
   "dock.cc.logoutHint": "Logga ut finns även i logotypmenyn.",
+  "dock.cc.media": "Spelas nu",
+  "dock.cc.mediaHint": "Det en app spelar: musik, en video, ett röstmeddelande. Aviseringsljud räknas inte.",
   "wallpaperCategory.dynamic": "Dynamiska",
   "wallpaperCategory.landscape": "Landskap",
   "wallpaperCategory.urban": "Stad",

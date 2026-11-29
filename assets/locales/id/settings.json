@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "Hanya pada layar yang kecerahannya dapat diatur LordOS, seperti layar laptop.",
   "dock.cc.logout": "Keluar",
   "dock.cc.logoutHint": "Keluar juga ada di menu logo.",
+  "dock.cc.media": "Sedang diputar",
+  "dock.cc.mediaHint": "Yang diputar aplikasi: musik, video, pesan suara. Suara notifikasi tidak dihitung.",
   "wallpaperCategory.dynamic": "Dinamis",
   "wallpaperCategory.landscape": "Lanskap",
   "wallpaperCategory.urban": "Perkotaan",

@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "Chỉ trên màn hình mà LordOS có thể chỉnh độ sáng, như màn hình máy tính xách tay.",
   "dock.cc.logout": "Đăng xuất",
   "dock.cc.logoutHint": "Đăng xuất cũng có trong menu logo.",
+  "dock.cc.media": "Đang phát",
+  "dock.cc.mediaHint": "Những gì một ứng dụng phát: nhạc, video, tin nhắn thoại. Âm thanh thông báo không tính.",
   "wallpaperCategory.dynamic": "Động",
   "wallpaperCategory.landscape": "Phong cảnh",
   "wallpaperCategory.urban": "Đô thị",

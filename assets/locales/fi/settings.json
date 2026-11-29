@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Vain näytössä, jonka kirkkautta LordOS voi säätää, kuten kannettavan näytössä.",
   "dock.cc.logout": "Kirjaudu ulos",
   "dock.cc.logoutHint": "Uloskirjautuminen löytyy myös logovalikosta.",
+  "dock.cc.media": "Nyt toistetaan",
+  "dock.cc.mediaHint": "Mitä sovellus toistaa: musiikkia, videon, ääniviestin. Ilmoitusäänet eivät lasketa.",
   "wallpaperCategory.dynamic": "Dynaamiset",
   "wallpaperCategory.landscape": "Maisemat",
   "wallpaperCategory.urban": "Kaupunki",

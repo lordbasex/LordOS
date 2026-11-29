@@ -67,6 +67,11 @@
     "one": "رکا ہوا · {count} تبدیلی منتظر",
     "other": "رکا ہوا · {count} تبدیلیاں منتظر"
   },
+  "state.pausedBattery": "بیٹری پر رکا ہوا",
+  "state.pausedBatteryWaiting": {
+    "one": "بیٹری پر رکا ہوا · {count} تبدیلی منتظر",
+    "other": "بیٹری پر رکا ہوا · {count} تبدیلیاں منتظر"
+  },
   "state.signin": "ہم آہنگی جاری رکھنے کے لیے دوبارہ سائن اِن کریں",
   "state.offline": "آف لائن",
   "state.offlineWaiting": {

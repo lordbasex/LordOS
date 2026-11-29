@@ -1130,7 +1130,54 @@ static void t_crypt(void) {
     free(txt);
 }
 
+/* #297: on battery, from a fake /sys/class/power_supply */
+static void pw_put(const char *root, const char *dev, const char *attr, const char *v) {
+    char p[512];
+    snprintf(p, sizeof p, "%s/%s", root, dev);
+    mkdir(p, 0700);
+    snprintf(p, sizeof p, "%s/%s/%s", root, dev, attr);
+    FILE *f = fopen(p, "w");
+    if (f) { fprintf(f, "%s\n", v); fclose(f); }
+}
+static void t_battery(void) {
+    char root[] = "/tmp/cloud-pw-XXXXXX";
+    if (!mkdtemp(root)) { CHECK(0); return; }
+    CHECK(!cloud_power_on_battery(root) && !cloud_power_on_battery(NULL) && !cloud_power_on_battery("/nonexistent-pw"));
+    /* a laptop on its charger: not on battery */
+    pw_put(root, "BAT0", "type", "Battery"); pw_put(root, "BAT0", "status", "Discharging");
+    pw_put(root, "AC", "type", "Mains"); pw_put(root, "AC", "online", "1");
+    CHECK(!cloud_power_on_battery(root));
+    /* unplugged: on battery */
+    pw_put(root, "AC", "online", "0");
+    CHECK(cloud_power_on_battery(root));
+    /* a USB-C charger counts as power */
+    pw_put(root, "ucsi-source-psy-USBC000:001", "type", "USB"); pw_put(root, "ucsi-source-psy-USBC000:001", "online", "1");
+    CHECK(!cloud_power_on_battery(root));
+    pw_put(root, "ucsi-source-psy-USBC000:001", "online", "0");
+    CHECK(cloud_power_on_battery(root));
+    /* the charger's online stale after a resume, but the battery charges: on power */
+    pw_put(root, "BAT0", "status", "Charging");
+    CHECK(!cloud_power_on_battery(root));
+    pw_put(root, "BAT0", "status", "Full");
+    CHECK(!cloud_power_on_battery(root));
+    /* a wireless mouse's battery (scope Device) discharging on a desktop: not the computer's */
+    pw_put(root, "BAT0", "status", "Charging");
+    pw_put(root, "hidpp_battery_0", "type", "Battery"); pw_put(root, "hidpp_battery_0", "scope", "Device");
+    pw_put(root, "hidpp_battery_0", "status", "Discharging");
+    CHECK(!cloud_power_on_battery(root));
+    pw_put(root, "BAT0", "status", "Discharging");
+    CHECK(cloud_power_on_battery(root));
+    char cmd[600];
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    CHECK(system(cmd) == 0);
+    /* why it's paused */
+    CHECK(!strcmp(cloud_pause_reason(1, 1, 1, 1), "self") && !strcmp(cloud_pause_reason(0, 1, 1, 1), "all"));
+    CHECK(!strcmp(cloud_pause_reason(0, 0, 1, 1), "battery") && !strcmp(cloud_pause_reason(0, 0, 0, 1), ""));
+    CHECK(!strcmp(cloud_pause_reason(0, 0, 1, 0), ""));
+}
+
 int main(void) {
+    t_battery();
     t_crypt();
     t_onoff();
     t_pause();

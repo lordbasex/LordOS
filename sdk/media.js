@@ -25,6 +25,8 @@ import { canMarkup } from './imageeditmodel.js';
 import { waitFor } from './doc.js';
 import { createThumbCache } from './thumbcache.js';
 import { mergePlayers, touch, positionAt, seekTo, keyTarget, tileOrder } from './mprismodel.js';
+import { useSettings } from './settings.js';
+import { menuBarPrefs } from './menubarmodel.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.media) || null;
 const listeners = new Map();          // id → Set(fn(type, data))
@@ -374,7 +376,10 @@ function NowPlayingRow({ np, compact }) {
 
 // Tile for a theme's Control Center: cover art, title, artist and controls, for our Player and the
 // Linux players, the one the media keys reach first (at most TILE_MAX, sdk/mprismodel.js).
+// Settings → Desktop & Dock → Control Center → Now Playing (menuBar.ccMedia, #295) hides it in every theme.
 export function NowPlayingTile({ style }) {
+  const [settingsNow] = useSettings();
+  const shown = menuBarPrefs(settingsNow).ccMedia;
   const own = useNowPlaying();
   const players = useLinuxPlayers();
   const th = useTheme();
@@ -388,7 +393,7 @@ export function NowPlayingTile({ style }) {
     const iv = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(iv);
   }, [anyPlaying]);
-  const rows = tileOrder(own, ownActive, players).map(entryOf).filter(Boolean);
+  const rows = shown ? tileOrder(own, ownActive, players).map(entryOf).filter(Boolean) : [];
   if (!rows.length) return null;
   return h(View, { style: [{ padding: 12, borderRadius: 12, backgroundColor: th.hover, border: `1px solid ${th.separator}`, gap: 12 }, style] },
     rows.map((np, i) => h(NowPlayingRow, { key: np.key || 'own', np, compact: i > 0 })));

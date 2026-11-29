@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "노트북 화면처럼 LordOS가 밝기를 조절할 수 있는 화면에서만.",
   "dock.cc.logout": "로그아웃",
   "dock.cc.logoutHint": "로그아웃은 로고 메뉴에도 있습니다.",
+  "dock.cc.media": "지금 재생 중",
+  "dock.cc.mediaHint": "앱이 재생하는 것: 음악, 동영상, 음성 메시지. 알림음은 포함되지 않습니다.",
   "wallpaperCategory.dynamic": "다이내믹",
   "wallpaperCategory.landscape": "풍경",
   "wallpaperCategory.urban": "도시",

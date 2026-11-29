@@ -38,7 +38,9 @@ export function mergePlayers(prev, list, now) {
     if (!p || out.some((x) => x.name === p.name)) continue;
     const was = old.get(p.name);
     const started = p.status === 'playing' && (!was || was.status !== 'playing');
-    out.push({ ...p, at: now, active: started ? now : was ? was.active : 0 });
+    // heard: how long it has played since the desktop started following it (#295)
+    const heard = was ? (was.heard || 0) + (was.status === 'playing' && typeof was.at === 'number' ? Math.max(0, now - was.at) : 0) : 0;
+    out.push({ ...p, at: now, active: started ? now : was ? was.active : 0, heard });
     if (out.length >= MAX_PLAYERS) break;
   }
   return out;
@@ -60,7 +62,18 @@ export function seekTo(p, to) {
   return Math.max(0, Math.min(p.length, Math.round(to)));
 }
 
-const controllable = (p) => p.canPlay || p.canPause || p.canNext || p.canPrev;
+// GitHub #295: a web app's notification sound (WhatsApp's, through WebKit's media session) is a player too, paused
+// once the sound ends, and Control Center showed it with music controls. Now Playing and the media keys
+// take only media the person plays: a track shorter than SHORT_MS is never one, and a player that isn't playing
+// counts only once it has played SHORT_MS, or holds a track at least that long (a music app paused where it was).
+export const SHORT_MS = 5000;
+export function transient(p) {
+  if (!p) return true;
+  if (p.length > 0 && p.length < SHORT_MS) return true;
+  return p.status !== 'playing' && !(p.length >= SHORT_MS) && (p.heard || 0) < SHORT_MS;
+}
+
+const controllable = (p) => !transient(p) && (p.canPlay || p.canPause || p.canNext || p.canPrev);
 const newest = (a, b) => b.active - a.active;
 
 // Where the media keys go: { kind: 'own' } (LordOS's Player), { kind: 'linux', name } or null.
@@ -79,7 +92,7 @@ export function keyTarget(own, ownActive, players) {
 // state (playing before paused, the newest first), at most `max`.
 export function tileOrder(own, ownActive, players, max = TILE_MAX) {
   const target = keyTarget(own, ownActive, players);
-  const shown = (players || []).filter((p) => p.title || p.status !== 'stopped');
+  const shown = (players || []).filter((p) => !transient(p) && (p.title || p.status !== 'stopped'));
   const rank = (p) => (p.status === 'playing' ? 0 : 1);
   const rest = shown.filter((p) => !(target && target.kind === 'linux' && target.name === p.name))
     .sort((a, b) => rank(a) - rank(b) || newest(a, b)).map((p) => ({ kind: 'linux', name: p.name }));

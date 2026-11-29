@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "僅限 LordOS 能調整亮度的螢幕，例如筆記型電腦的螢幕。",
   "dock.cc.logout": "登出",
   "dock.cc.logoutHint": "標誌選單中也有登出。",
+  "dock.cc.media": "正在播放",
+  "dock.cc.mediaHint": "App 播放的內容：音樂、影片、語音訊息。通知提示音不算。",
   "wallpaperCategory.dynamic": "動態",
   "wallpaperCategory.landscape": "風景",
   "wallpaperCategory.urban": "城市",

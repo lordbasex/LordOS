@@ -328,6 +328,52 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Text Editor: every long line scrolls sideways** (#296). With the horizontal bar of #264, lines longer than the
+  window stayed where they were while shorter ones moved, and caught up only once their end came into view; the last
+  line, the longest, never moved. The editor moves each line with its `left` style, which lord-server treats as a move
+  without a repaint (node_restyled), and the paint pass damaged a node only when its box *clipped to its parent*
+  changed: a line wider than the text area on both sides keeps the same clipped box, so nothing was repainted. The
+  paint pass (`server/src/ui/paint.c`) now also keeps each node's unclipped box (`prev_full`) and repaints a visible
+  node whose unclipped box moved. New `test_clip_shift_damage` in `build/engine-test` (alone:
+  `./build/engine-test clip-shift`): a 400-character line of text in a 120-px clip moved five times through
+  `node_restyled`, each frame compared with a full repaint; it fails on the old paint pass.
+
+- **Control Center no longer shows a web app's notification sound as Now Playing** (#295). WhatsApp's web app plays
+  its notification sound through a media element; WPE WebKit's media session then offers it as an MPRIS player (named
+  after the page, "(31) WhatsApp") and leaves it there, paused, after the sound ends, so Flow's Control Center showed
+  WhatsApp with music controls and the media keys could replay the sound. Now Playing and the media keys
+  now take only media the person plays: `sdk/mprismodel.js` adds up how long each player has played (`heard`), and
+  `transient()` leaves out a track shorter than 5 seconds, and a player that isn't playing unless it has played 5
+  seconds or holds a track at least that long (a music app paused where it was, a voice message or a video a web app
+  played, still show). Settings → Desktop & Dock → Control Center gains a "Now Playing" switch (`menuBar.ccMedia`, on
+  by default, 35 languages), so the tile can go like the others there; `NowPlayingTile` (sdk/media.js) reads it, so
+  it holds in every theme's panel without a change to the pinned theme snapshot. `tests/mpris_model_test.mjs` (9 new
+  checks: a one-second sound, a short track while playing, a paused video after 6 s, `heard` across merges),
+  `tests/menubar_model_test.mjs` and Flow's Control Center scene (`tests/menubar_scene.mjs`: a song shown, the
+  notification sound not, the switch hides the tile) cover it.
+
+- **Store: an update no longer waits for a process a package left behind** (#287). The package engine read dpkg's
+  output until its pipe closed, not until dpkg exited; a maintainer script that leaves a process running (a daemon
+  started by hand, a `( … ) &`) hands it that pipe, so dpkg could finish, `dpkg.log` show every package "installed",
+  and the Store's progress still never end until a restart. `run_dpkg` (server/src/pkg/pkg.c) now waits for dpkg
+  itself (`pidfd_open`), reads what is left in the pipe for 2 more seconds and stops; the admin log says when something
+  still held the output. The reporter's `dpkg.log` shows the 0.8.9.6.1 → 0.8.9.6.2 update (60 packages, 37 s) and its
+  triggers finishing cleanly, so the freeze was after dpkg or before it; this closes the after-dpkg way, and the
+  issue stays open for the admin log of a frozen run. `build/runlines-test` (new, in `make test`, under ASan and
+  UBSan): a background `sleep` holding the pipe ends the read within the grace, lines written just before the exit are
+  kept, long lines arrive in pieces, exit codes and signals as before.
+
+- **Cloud says "Paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause on
+  battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and Settings
+  said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached every
+  mount. lord-server now sends each account's `pausedBy` (`self`, `all`, `battery`), the menu and Settings say "Paused on
+  battery" (with the changes waiting, if any; 35 languages), and the compositor log notes when syncing pauses for the
+  battery and when it resumes. The battery test moved to `cloud_power_on_battery()` (cloud_pure.c), which also counts a
+  computer battery that charges or is full as power, for firmware that reports the charger late after a resume; a
+  wireless mouse's battery (scope Device) still doesn't count. `build/cloud-test` builds a fake
+  `/sys/class/power_supply` (charger, USB-C, stale charger, Logitech mouse) and checks both new functions;
+  `tests/cloud_model_test.mjs` checks the new state lines.
+
 - **Machines: "Close the window when the machine stops" and "Pause while I'm away" stay on** (GitHub #267, reported again
   by its author after 0.8.9.6.2): both switches in Configure → Startup and shutdown wrote their choice to the machine's
   `app.json`, but `readMeta` (apps/machines/meta.js) keeps only the keys it checks and didn't check these two, so each
@@ -355,6 +401,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   non-empty one in a folder of root's, a folder others could write, a write ACL, no person, no mount)
   and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
   writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
+
+- **NVIDIA's driver 550: the GPU surface is tried with the screen's own modifiers, and the log says which step
+  failed** (#291, follow-up; untested on the card). The reporter's compositor log confirms the GPU start stops after
+  EGL and its XRGB8888 config are found, at `could not create the context or the surface`, with the primary plane
+  offering NVIDIA's six block-linear layouts and linear. When `gbm_surface_create` (the implicit layout, what Mesa's
+  drivers take) gives no surface, `out_setup` (server/src/gpu/gpu.c) now asks GBM for one with the plane's XRGB8888
+  modifiers, then with linear alone (`src/gpu/gsurfmods.h`); when `eglCreateWindowSurface` refuses the GBM surface it
+  tries `eglCreatePlatformWindowSurfaceEXT`, EGL 1.5's way for a platform display. Only the paths that failed before
+  change: a card that started on the GPU starts the same way. Each step that fails now logs its own line with the
+  errno or EGL error (`eglCreateContext`, GBM implicit/modifiers, window surface, `eglMakeCurrent`), so the next log
+  says which one NVIDIA refuses. `build/gsurfmods-test` (new, in `make test`): the GTX 1060's plane from the log,
+  repeats, the cap, linear alone, implicit, tiled only, a plane that doesn't say.
 
 - **NVIDIA's driver 550: GPU apps that close now say why, and the report no longer says nvidia-drm isn't loaded**
   (#291, a GTX 1060 3GB on Debian's `nvidia-driver` 550.163.01; the small part of the issue, not its fix). On that

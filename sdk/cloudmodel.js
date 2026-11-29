@@ -218,7 +218,10 @@ export function stateLine(acc, service) {
       if (up.files > 0 && up.name) return { key: 'cloud.state.uploading', vars: { name: up.name, pct: pctOf(up) ?? 0 }, tone: 'busy' };
       if (down.files > 0 && down.name) return { key: 'cloud.state.downloading', vars: { name: down.name, pct: pctOf(down) ?? 0 }, tone: 'busy' };
       return { key: 'cloud.state.syncing', vars: { count: (up.files || 0) + (down.files || 0) }, tone: 'busy' };
-    case 'paused': return { key: up.files > 0 ? 'cloud.state.pausedWaiting' : 'cloud.state.paused', vars: { count: up.files || 0 }, tone: 'dim' };
+    // #297: paused by Pause on battery says so; plain "Paused" after a sleep read as a fault
+    case 'paused':
+      if (acc.pausedBy === 'battery') return { key: up.files > 0 ? 'cloud.state.pausedBatteryWaiting' : 'cloud.state.pausedBattery', vars: { count: up.files || 0 }, tone: 'dim' };
+      return { key: up.files > 0 ? 'cloud.state.pausedWaiting' : 'cloud.state.paused', vars: { count: up.files || 0 }, tone: 'dim' };
     case 'signin': return { key: 'cloud.state.signin', vars: {}, tone: 'warn' };
     case 'offline': return { key: up.files > 0 ? 'cloud.state.offlineWaiting' : 'cloud.state.offline', vars: { count: up.files || 0 }, tone: 'warn' };
     case 'error': return { key: 'cloud.state.error', vars: {}, tone: 'warn' };

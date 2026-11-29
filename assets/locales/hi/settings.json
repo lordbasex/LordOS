@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "केवल उस स्क्रीन पर जिसकी चमक LordOS बदल सकता है, जैसे लैपटॉप की।",
   "dock.cc.logout": "लॉग आउट करें",
   "dock.cc.logoutHint": "लॉग आउट लोगो मेनू में भी है।",
+  "dock.cc.media": "अभी चल रहा है",
+  "dock.cc.mediaHint": "कोई ऐप जो चलाता है: संगीत, वीडियो, वॉइस मैसेज। सूचनाओं की आवाज़ें नहीं गिनी जातीं।",
   "wallpaperCategory.dynamic": "डायनामिक",
   "wallpaperCategory.landscape": "प्राकृतिक दृश्य",
   "wallpaperCategory.urban": "शहरी",

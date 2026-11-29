@@ -62,6 +62,10 @@
   "state.pausedWaiting": {
     "other": "已暂停 · {count} 项更改等待中"
   },
+  "state.pausedBattery": "使用电池时已暂停",
+  "state.pausedBatteryWaiting": {
+    "other": "使用电池时已暂停 · {count} 项更改等待中"
+  },
   "state.signin": "请重新登录以继续同步",
   "state.offline": "离线",
   "state.offlineWaiting": {
