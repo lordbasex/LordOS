@@ -349,7 +349,7 @@ function byline(tr, e, catName) {
   const cats = (e.official ? [tr('settings.appearance.category.official')] : [tr('settings.appearance.category.community')])
     .concat((e.categories || []).map(catName));
   const version = e.installed ? (e.installedVersion || e.version) : (e.catalogVersion || e.version);
-  const author = [e.author || tr('settings.style.unknownAuthor'), e.organization].filter(Boolean).join(', ');
+  const author = [e.author || tr('settings.style.unknownAuthor'), e.organization && e.organization !== e.author ? e.organization : ''].filter(Boolean).join(', ');
   return tr('settings.appearance.byline', { author, categories: cats.join(' · '), version: version || '—' });
 }
 
@@ -767,6 +767,9 @@ export function Appearance() {
       <View ref={page}>
         <Hero e={hero} current={current} catName={catName} onSettings={() => subPage.set(`style:${hero.id}`)} onAsk={(what) => ask(hero, what)} />
       </View>
+      {/* a category's page: the hero stays on top (a click on a card selects into it), then the category and its grid */}
+      {category ? null : (
+        <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
         <SearchField value={query} onChange={(q) => { setQuery(q); grid.clear(); }} placeholder={tr('settings.appearance.search')} style={{ flex: 1, minWidth: 260 }} />
         <Segmented small final={false} appearance="neutral" value={filter} onChange={(f) => { setFilter(f); grid.clear(); }}
@@ -795,6 +798,8 @@ export function Appearance() {
           ))}
         </View>
       </View>
+        </>
+      )}
       <View style={{ gap: 14 }}>
         {category ? (
           <View style={{ gap: 10 }}>
