@@ -896,7 +896,7 @@
   "aiStore.used.ear": "Lumo, dyktowanie",
   "aiStore.used.voice": "Czytanie na głos (❖Esc)",
   "aiStore.used.eye": "Zrzuty ekranu (kopiuj tekst)",
-  "aiStore.used.img": "Zdjęcia, tapety",
+  "aiStore.used.img": "Pliki (✨ Lumo → Ulepsz obraz)",
   "aiStore.state.installed": "Zainstalowany",
   "aiStore.state.cloud": "Niezainstalowany",
   "aiStore.state.soon": "Wkrótce",
@@ -1122,5 +1122,15 @@
   "gpus.experimental": "Eksperymentalne",
   "gpus.composedGpu": "Składany na tej karcie — eksperymentalnie",
   "gpus.composedCpu": "Składany przez procesor",
-  "gpus.desktopNvHint": "Pulpit: domyślny pozostaje wolny sterownik (nouveau). Z własnym sterownikiem NVIDIA, instalowanym z wyboru ze Sklepu, jeden raport społeczności pokazuje pulpit składany na karcie (GTX 1070 ze sterownikiem 580); wcześniejszy (RTX 3060 na LordOS 0.8.8.9) składał procesor, a okna niektórych aplikacji się nie pokazywały. To funkcja eksperymentalna."
+  "gpus.desktopNvHint": "Pulpit: domyślny pozostaje wolny sterownik (nouveau). Z własnym sterownikiem NVIDIA, instalowanym z wyboru ze Sklepu, jeden raport społeczności pokazuje pulpit składany na karcie (GTX 1070 ze sterownikiem 580); wcześniejszy (RTX 3060 na LordOS 0.8.8.9) składał procesor, a okna niektórych aplikacji się nie pokazywały. To funkcja eksperymentalna.",
+  "aiStore.try.enhance": "Ulepsz obraz…",
+  "aiStore.try.enhancing": "Ulepszanie… {pct}%",
+  "aiStore.try.enhanceOut": "Powiększony obraz zostaje zapisany obok oryginału, jako nowy plik PNG.",
+  "aiStore.try.enhanceNeeds": "Zainstaluj ten model, aby go wypróbować.",
+  "aiStore.try.enhanced": "Zapisano jako {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "na karcie graficznej",
+  "aiStore.try.enhancedCpu": "na procesorze",
+  "aiStore.try.enhanceCancelled": "Anulowano.",
+  "aiStore.try.cancel": "Anuluj",
+  "aiStore.try.open": "Otwórz"
 }

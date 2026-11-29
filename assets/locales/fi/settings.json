@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, sanelu",
   "aiStore.used.voice": "Lue ääneen (❖Esc)",
   "aiStore.used.eye": "Kuvakaappaukset (kopioi teksti)",
-  "aiStore.used.img": "Valokuvat, taustakuvat",
+  "aiStore.used.img": "Tiedostot (✨ Lumo → Paranna kuvaa)",
   "aiStore.state.installed": "Asennettu",
   "aiStore.state.cloud": "Ei asennettu",
   "aiStore.state.soon": "Tulossa",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Kokeellinen",
   "gpus.composedGpu": "Koostetaan tällä kortilla — kokeellinen",
   "gpus.composedCpu": "Suoritin koostaa",
-  "gpus.desktopNvHint": "Työpöytä: oletuksena pysyy vapaa ajuri (nouveau). NVIDIAn omalla ajurilla, joka on valinnainen Kaupasta, yksi yhteisön raportti näyttää työpöydän koostettuna kortilla (GTX 1070 ja ajuri 580); aiemmassa (RTX 3060 LordOS 0.8.8.9:llä) suoritin koosti sen, ja joidenkin sovellusten ikkunoiden kerrottiin jäävän näkymättä. Se on kokeellinen."
+  "gpus.desktopNvHint": "Työpöytä: oletuksena pysyy vapaa ajuri (nouveau). NVIDIAn omalla ajurilla, joka on valinnainen Kaupasta, yksi yhteisön raportti näyttää työpöydän koostettuna kortilla (GTX 1070 ja ajuri 580); aiemmassa (RTX 3060 LordOS 0.8.8.9:llä) suoritin koosti sen, ja joidenkin sovellusten ikkunoiden kerrottiin jäävän näkymättä. Se on kokeellinen.",
+  "aiStore.try.enhance": "Paranna kuvaa…",
+  "aiStore.try.enhancing": "Parannetaan… {pct} %",
+  "aiStore.try.enhanceOut": "Suurennettu kuva tallennetaan alkuperäisen viereen uutena PNG-tiedostona.",
+  "aiStore.try.enhanceNeeds": "Asenna tämä malli kokeillaksesi sitä.",
+  "aiStore.try.enhanced": "Tallennettu nimellä {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "näytönohjaimella",
+  "aiStore.try.enhancedCpu": "suorittimella",
+  "aiStore.try.enhanceCancelled": "Peruttu.",
+  "aiStore.try.cancel": "Peruuta",
+  "aiStore.try.open": "Avaa"
 }

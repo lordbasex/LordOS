@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} no està disponible per als temes de la comunitat",
   "theme.noHost": "Falta la part de LordOS de l'estil d'escriptori",
   "hands.refused": "Només tu pots fer això: mai l'entrada d'un agent d'IA",
-  "install.diskTooManyParts": "Aquest disc té massa particions perquè l’instal·lador les pugui llistar"
+  "install.diskTooManyParts": "Aquest disc té massa particions perquè l’instal·lador les pugui llistar",
+  "media.upscaleNoModel": "El model d’imatge d’IA no està instal·lat (Configuració → IA → Imatge)",
+  "media.upscaleTooLarge": "La imatge és massa gran per millorar-la (com a màxim la mida de 1920 × 1080 píxels i 4096 de costat)",
+  "media.upscaleBusy": "Ja s’està millorant una altra imatge. Torneu-ho a provar quan acabi",
+  "media.upscaleUnavailable": "La millora d’imatges no està disponible (falta l’ajudant lord-upscale)",
+  "media.upscaleFailed": "No s’ha pogut millorar la imatge",
+  "media.upscaleSaveFailed": "No s’ha pogut desar la imatge millorada"
 }

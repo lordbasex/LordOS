@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} is niet beschikbaar voor communitythema's",
   "theme.noHost": "Het LordOS-deel van de bureaubladstijl ontbreekt",
   "hands.refused": "Alleen jij kunt dit doen: nooit de invoer van een AI-agent",
-  "install.diskTooManyParts": "Deze schijf heeft te veel partities om door het installatieprogramma te worden weergegeven"
+  "install.diskTooManyParts": "Deze schijf heeft te veel partities om door het installatieprogramma te worden weergegeven",
+  "media.upscaleNoModel": "Het AI-beeldmodel is niet geïnstalleerd (Instellingen → AI → Beeld)",
+  "media.upscaleTooLarge": "De afbeelding is te groot om te verbeteren (hoogstens zo groot als 1920 × 1080 pixels, en 4096 per zijde)",
+  "media.upscaleBusy": "Er wordt al een andere afbeelding verbeterd. Probeer het opnieuw als die klaar is",
+  "media.upscaleUnavailable": "Afbeeldingsverbetering is niet beschikbaar (het hulpprogramma lord-upscale ontbreekt)",
+  "media.upscaleFailed": "Kan de afbeelding niet verbeteren",
+  "media.upscaleSaveFailed": "Kan de verbeterde afbeelding niet opslaan"
 }

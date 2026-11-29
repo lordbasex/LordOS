@@ -23,12 +23,14 @@ const eq = (name, got, want) => {
 // the shipped list
 const items = M.nativeItems(DATA);
 eq('every shipped entry is read', items.length, DATA.apps.length);
-eq('in the file\'s order', items.map((a) => a.id), ['studioCamera', 'diskFormats', 'webRuntime', 'voices']);
+eq('in the file\'s order', items.map((a) => a.id), ['studioCamera', 'diskFormats', 'webRuntime', 'voices', 'aiImage']);
 eq('Studio Camera first: its package, Open shows the LordOS Studio app', [items[0].kind, items[0].package, items[0].open], ['deb', 'lordos-studio-camera', { app: 'studio', args: null }]);
 eq('Disk Formats keeps its catalog page (licenses first)', [items[1].kind, items[1].package], ['catalog', 'lordos-disk-formats']);
 eq('the Web Runtime opens the Web apps section', items[2].open, { page: 'src:web' });
 eq('the voices: Settings → AI, installed when a model is there', [items[3].kind, items[3].package, items[3].installed, items[3].open],
   ['settings', null, 'voices', { app: 'settings', args: { section: 'ai' } }]);
+eq('the AI image tools: Settings → AI → Image, installed when a Real-ESRGAN model is there', [items[4].kind, items[4].package, items[4].installed, items[4].open],
+  ['settings', null, 'upscale', { app: 'settings', args: { section: 'ai', page: 'img' } }]);
 // a Disk Formats entry must still be in the catalog, with the drivers' page
 const catalog = JSON.parse(fs.readFileSync(path.join(root, 'apt/catalog.json'), 'utf8'));
 eq('every catalog entry is in apt/catalog.json', items.filter((a) => a.kind === 'catalog').every((a) => catalog.apps.some((c) => c.package === a.package)), true);
@@ -52,17 +54,18 @@ eq('a bad open target is dropped, not the entry', odd[2].open, null);
 eq('no data, no items', [M.nativeItems(null), M.nativeItems({}), M.nativeItems({ apps: 'x' })], [[], [], []]);
 
 // installed
-const probe = { pkg: (p) => p === 'lordos-studio-camera', voices: () => true };
-eq('installed: a package, the voices', M.installedItems(items, probe).map((a) => a.id), ['studioCamera', 'voices']);
-eq('nothing without the index', M.installedItems(items, { pkg: () => false, voices: () => false }), []);
+const probe = { pkg: (p) => p === 'lordos-studio-camera', voices: () => true, upscale: () => true };
+eq('installed: a package, the voices, the image models', M.installedItems(items, probe).map((a) => a.id), ['studioCamera', 'voices', 'aiImage']);
+eq('nothing without the index', M.installedItems(items, { pkg: () => false, voices: () => false, upscale: () => false }), []);
+eq('an old probe without upscale: not installed', M.isInstalled(items[4], { pkg: () => true, voices: () => true }), false);
 eq('no probe, nothing', M.isInstalled(items[0], null), false);
 
 // the card's action
 eq('actions', [M.actionOf(items[0], false), M.actionOf(items[0], true), M.actionOf({ open: null }, true)], ['get', 'open', 'view']);
 
 // the second column
-eq('four entries: no categories', M.nativeCats(items), { cats: [], counts: {} });
-const six = [...items, { id: 'a', category: 'media' }, { id: 'b', category: 'games' }];
+eq('five entries: no categories', M.nativeCats(items), { cats: [], counts: {} });
+const six = [...items, { id: 'b', category: 'games' }];
 eq('six or more: each category once, in order, with counts', M.nativeCats(six), { cats: ['media', 'system', 'voice', 'games'], counts: { media: 2, system: 2, voice: 1, games: 1 } });
 eq('a category keeps its entries', M.inCategory(six, 'system').map((a) => a.id), ['diskFormats', 'webRuntime']);
 eq('no category keeps all', M.inCategory(items, null).length, items.length);

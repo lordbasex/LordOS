@@ -2,10 +2,11 @@
 // and components (assets/store/lordos-apps.json, read by lordosmodel.js), an item's page and the rows the Installed
 // pages show. Nothing installs differently from before: a package of LordOS's repository opens the usual package page
 // (debian.Details: its plan, then pkg-install through the package engine), Disk Formats its catalog page with the
-// drivers' licenses first (ai.js AiDetail), and the voices are chosen in Settings → AI, where the page sends the person.
+// drivers' licenses first (ai.js AiDetail), and the voices and the AI image tools (Real-ESRGAN) are installed in
+// Settings → AI, where the page sends the person.
 // The .lpk part of the section (installed packages, files in the home folder) stays in index.jsx.
 import { createElement as h, useState } from 'react';
-import { View, Text, Button, useTheme, useStore, launchApp, wm, scanVoices, typeScale, spacing, t } from '@lordos/sdk';
+import { View, Text, Button, useTheme, useStore, launchApp, wm, scanVoices, upscaleModels, typeScale, spacing, t } from '@lordos/sdk';
 import DATA from '../../assets/store/lordos-apps.json';
 import { nativeItems, nameKey, summaryKey, isInstalled, actionOf, searchNative, inCategory, NATIVE_KIND, rowId } from './lordosmodel.js';
 import { debian } from './debian.js';
@@ -21,7 +22,7 @@ const pkgOffered = (p) => { try { return !!lord.pkg.info(p, {}); } catch (e) { r
 const voicesInstalled = () => {
   try { const v = scanVoices(); return Object.entries(v).some(([k, r]) => k !== 'own' && r && (r.standard || r.hd)); } catch (e) { return false; }
 };
-export const PROBE = { pkg: pkgInstalled, voices: voicesInstalled };
+export const PROBE = { pkg: pkgInstalled, voices: voicesInstalled, upscale: () => upscaleModels().length > 0 };
 
 // The items and which are installed, again after every install or removal (debian.js's state).
 export function useNative() {

@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} är inte tillgängligt för gemenskapsteman",
   "theme.noHost": "Skrivbordsstilens LordOS-del saknas",
   "hands.refused": "Bara du kan göra detta: aldrig en AI-agents inmatning",
-  "install.diskTooManyParts": "Den här disken har för många partitioner för att installationsprogrammet ska kunna lista dem"
+  "install.diskTooManyParts": "Den här disken har för många partitioner för att installationsprogrammet ska kunna lista dem",
+  "media.upscaleNoModel": "AI-bildmodellen är inte installerad (Inställningar → AI → Bild)",
+  "media.upscaleTooLarge": "Bilden är för stor för att förbättras (högst lika stor som 1920 × 1080 pixlar, och 4096 per sida)",
+  "media.upscaleBusy": "En annan bild håller på att förbättras. Försök igen när den är klar",
+  "media.upscaleUnavailable": "Bildförbättring är inte tillgänglig (hjälpprogrammet lord-upscale saknas)",
+  "media.upscaleFailed": "Det gick inte att förbättra bilden",
+  "media.upscaleSaveFailed": "Det gick inte att spara den förbättrade bilden"
 }

@@ -970,5 +970,11 @@
   "theme.notAllowed": "Hindi available ang {call} sa mga tema ng komunidad",
   "theme.noHost": "Nawawala ang bahagi ng LordOS ng desktop style",
   "hands.refused": "Ikaw lang ang makagagawa nito: hindi kailanman ang input ng isang AI agent",
-  "install.diskTooManyParts": "Masyadong maraming partition ang disk na ito para mailista ng installer"
+  "install.diskTooManyParts": "Masyadong maraming partition ang disk na ito para mailista ng installer",
+  "media.upscaleNoModel": "Hindi naka-install ang AI na modelo ng larawan (Mga Setting → AI → Larawan)",
+  "media.upscaleTooLarge": "Masyadong malaki ang larawan para pagandahin (hanggang sa laki ng 1920 × 1080 pixel, at 4096 bawat gilid)",
+  "media.upscaleBusy": "May ibang larawang pinapaganda pa. Subukang muli kapag tapos na ito",
+  "media.upscaleUnavailable": "Hindi available ang pagpapaganda ng larawan (nawawala ang helper na lord-upscale)",
+  "media.upscaleFailed": "Hindi mapaganda ang larawan",
+  "media.upscaleSaveFailed": "Hindi ma-save ang pinagandang larawan"
 }

@@ -969,5 +969,11 @@
   "theme.notAllowed": "{call} không dùng được cho chủ đề cộng đồng",
   "theme.noHost": "Thiếu phần LordOS của kiểu màn hình nền",
   "hands.refused": "Chỉ bạn mới làm được việc này: không bao giờ là thao tác của tác tử AI",
-  "install.diskTooManyParts": "Ổ đĩa này có quá nhiều phân vùng để trình cài đặt liệt kê"
+  "install.diskTooManyParts": "Ổ đĩa này có quá nhiều phân vùng để trình cài đặt liệt kê",
+  "media.upscaleNoModel": "Chưa cài mô hình ảnh AI (Cài đặt → AI → Hình ảnh)",
+  "media.upscaleTooLarge": "Ảnh quá lớn để nâng cấp (tối đa bằng kích thước 1920 × 1080 điểm ảnh, và 4096 mỗi cạnh)",
+  "media.upscaleBusy": "Đang nâng cấp một ảnh khác. Hãy thử lại khi xong",
+  "media.upscaleUnavailable": "Không có tính năng nâng cấp ảnh (thiếu trình trợ giúp lord-upscale)",
+  "media.upscaleFailed": "Không thể nâng cấp ảnh",
+  "media.upscaleSaveFailed": "Không thể lưu ảnh đã nâng cấp"
 }

@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo، دیکته",
   "aiStore.used.voice": "بلندخوانی (❖Esc)",
   "aiStore.used.eye": "عکس‌های صفحه (کپی متن)",
-  "aiStore.used.img": "عکس‌ها، تصاویر پس‌زمینه",
+  "aiStore.used.img": "پرونده‌ها (✨ Lumo ← بهبود تصویر)",
   "aiStore.state.installed": "نصب‌شده",
   "aiStore.state.cloud": "نصب‌نشده",
   "aiStore.state.soon": "به‌زودی",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "آزمایشی",
   "gpus.composedGpu": "روی همین کارت ترکیب می‌شود — آزمایشی",
   "gpus.composedCpu": "پردازنده ترکیب می‌کند",
-  "gpus.desktopNvHint": "میزکار: درایور آزاد (nouveau) همچنان پیش‌فرض است. با درایور خود NVIDIA که از فروشگاه به انتخاب نصب می‌شود، یک گزارش جامعه میزکار را ترکیب‌شده روی کارت نشان می‌دهد (یک GTX 1070 با درایور 580)؛ در گزارشی قدیمی‌تر (یک RTX 3060 روی LordOS 0.8.8.9) پردازنده آن را ترکیب می‌کرد و گزارش شد پنجره‌های برخی برنامه‌ها نمایش داده نمی‌شوند. آزمایشی است."
+  "gpus.desktopNvHint": "میزکار: درایور آزاد (nouveau) همچنان پیش‌فرض است. با درایور خود NVIDIA که از فروشگاه به انتخاب نصب می‌شود، یک گزارش جامعه میزکار را ترکیب‌شده روی کارت نشان می‌دهد (یک GTX 1070 با درایور 580)؛ در گزارشی قدیمی‌تر (یک RTX 3060 روی LordOS 0.8.8.9) پردازنده آن را ترکیب می‌کرد و گزارش شد پنجره‌های برخی برنامه‌ها نمایش داده نمی‌شوند. آزمایشی است.",
+  "aiStore.try.enhance": "بهبود یک تصویر…",
+  "aiStore.try.enhancing": "در حال بهبود… {pct}٪",
+  "aiStore.try.enhanceOut": "تصویر بزرگ‌شده در کنار تصویر اصلی، به‌صورت یک پروندهٔ PNG جدید ذخیره می‌شود.",
+  "aiStore.try.enhanceNeeds": "برای امتحان، این مدل را نصب کنید.",
+  "aiStore.try.enhanced": "ذخیره شد با نام {path} · {size}، {where}",
+  "aiStore.try.enhancedGpu": "روی کارت گرافیک",
+  "aiStore.try.enhancedCpu": "روی پردازنده",
+  "aiStore.try.enhanceCancelled": "لغو شد.",
+  "aiStore.try.cancel": "لغو",
+  "aiStore.try.open": "باز کردن"
 }

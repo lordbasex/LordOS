@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, dikte",
   "aiStore.used.voice": "Bacakan (❖Esc)",
   "aiStore.used.eye": "Tangkapan Layar (salin teks)",
-  "aiStore.used.img": "Foto, wallpaper",
+  "aiStore.used.img": "Berkas (✨ Lumo → Tingkatkan gambar)",
   "aiStore.state.installed": "Terinstal",
   "aiStore.state.cloud": "Belum terinstal",
   "aiStore.state.soon": "Segera hadir",
@@ -1108,5 +1108,15 @@
   "gpus.experimental": "Eksperimental",
   "gpus.composedGpu": "Dikomposisi di kartu ini — eksperimental",
   "gpus.composedCpu": "Dikomposisi oleh prosesor",
-  "gpus.desktopNvHint": "Desktop: driver bebas (nouveau) tetap menjadi bawaan. Dengan driver milik NVIDIA, opsional dari Toko, satu laporan komunitas menunjukkan desktop dikomposisi di kartu (GTX 1070 dengan driver 580); laporan sebelumnya (RTX 3060 di LordOS 0.8.8.9) dikomposisi oleh prosesor, dan jendela beberapa aplikasi dilaporkan tidak muncul. Ini eksperimental."
+  "gpus.desktopNvHint": "Desktop: driver bebas (nouveau) tetap menjadi bawaan. Dengan driver milik NVIDIA, opsional dari Toko, satu laporan komunitas menunjukkan desktop dikomposisi di kartu (GTX 1070 dengan driver 580); laporan sebelumnya (RTX 3060 di LordOS 0.8.8.9) dikomposisi oleh prosesor, dan jendela beberapa aplikasi dilaporkan tidak muncul. Ini eksperimental.",
+  "aiStore.try.enhance": "Tingkatkan gambar…",
+  "aiStore.try.enhancing": "Meningkatkan… {pct}%",
+  "aiStore.try.enhanceOut": "Gambar yang diperbesar disimpan di samping aslinya, sebagai berkas PNG baru.",
+  "aiStore.try.enhanceNeeds": "Pasang model ini untuk mencobanya.",
+  "aiStore.try.enhanced": "Disimpan sebagai {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "di kartu grafis",
+  "aiStore.try.enhancedCpu": "di prosesor",
+  "aiStore.try.enhanceCancelled": "Dibatalkan.",
+  "aiStore.try.cancel": "Batal",
+  "aiStore.try.open": "Buka"
 }

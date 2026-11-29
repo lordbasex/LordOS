@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dictado",
   "aiStore.used.voice": "Lectura en voz alta (❖Esc)",
   "aiStore.used.eye": "Capturas (copiar el texto)",
-  "aiStore.used.img": "Fotos, fondos de pantalla",
+  "aiStore.used.img": "Archivos (✨ Lumo → Mejorar imagen)",
   "aiStore.state.installed": "Instalado",
   "aiStore.state.cloud": "No instalado",
   "aiStore.state.soon": "Próximamente",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Compuesto en esta placa — experimental",
   "gpus.composedCpu": "Compuesto por el procesador",
-  "gpus.desktopNvHint": "Escritorio: el driver libre (nouveau) sigue siendo el predeterminado. Con el driver propio de NVIDIA, opcional desde la Tienda, un informe de la comunidad muestra el escritorio compuesto en la placa (una GTX 1070 con el driver 580); uno anterior (una RTX 3060 con LordOS 0.8.8.9) lo componía el procesador, y se informó que las ventanas de algunas apps no se mostraban. Es experimental."
+  "gpus.desktopNvHint": "Escritorio: el driver libre (nouveau) sigue siendo el predeterminado. Con el driver propio de NVIDIA, opcional desde la Tienda, un informe de la comunidad muestra el escritorio compuesto en la placa (una GTX 1070 con el driver 580); uno anterior (una RTX 3060 con LordOS 0.8.8.9) lo componía el procesador, y se informó que las ventanas de algunas apps no se mostraban. Es experimental.",
+  "aiStore.try.enhance": "Mejorar una imagen…",
+  "aiStore.try.enhancing": "Mejorando… {pct} %",
+  "aiStore.try.enhanceOut": "La imagen agrandada se guarda junto a la original, como un archivo PNG nuevo.",
+  "aiStore.try.enhanceNeeds": "Instalá este modelo para probarlo.",
+  "aiStore.try.enhanced": "Guardada como {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "en la tarjeta gráfica",
+  "aiStore.try.enhancedCpu": "en el procesador",
+  "aiStore.try.enhanceCancelled": "Cancelado.",
+  "aiStore.try.cancel": "Cancelar",
+  "aiStore.try.open": "Abrir"
 }

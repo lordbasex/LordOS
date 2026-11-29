@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, diktálás",
   "aiStore.used.voice": "Felolvasás (❖Esc)",
   "aiStore.used.eye": "Képernyőképek (szöveg másolása)",
-  "aiStore.used.img": "Fényképek, háttérképek",
+  "aiStore.used.img": "Fájlok (✨ Lumo → Kép javítása)",
   "aiStore.state.installed": "Telepítve",
   "aiStore.state.cloud": "Nincs telepítve",
   "aiStore.state.soon": "Hamarosan",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Kísérleti",
   "gpus.composedGpu": "Ezen a kártyán komponálva — kísérleti",
   "gpus.composedCpu": "A processzor komponálja",
-  "gpus.desktopNvHint": "Asztal: az alapértelmezett továbbra is a szabad illesztőprogram (nouveau). Az NVIDIA saját, a Boltból választhatóan telepíthető illesztőprogramjával egy közösségi jelentés szerint az asztalt a kártya komponálja (egy GTX 1070 az 580-as illesztőprogrammal); egy korábbiban (egy RTX 3060 LordOS 0.8.8.9-en) a processzor komponálta, és egyes alkalmazások ablakai nem jelentek meg. Kísérleti."
+  "gpus.desktopNvHint": "Asztal: az alapértelmezett továbbra is a szabad illesztőprogram (nouveau). Az NVIDIA saját, a Boltból választhatóan telepíthető illesztőprogramjával egy közösségi jelentés szerint az asztalt a kártya komponálja (egy GTX 1070 az 580-as illesztőprogrammal); egy korábbiban (egy RTX 3060 LordOS 0.8.8.9-en) a processzor komponálta, és egyes alkalmazások ablakai nem jelentek meg. Kísérleti.",
+  "aiStore.try.enhance": "Kép javítása…",
+  "aiStore.try.enhancing": "Javítás… {pct}%",
+  "aiStore.try.enhanceOut": "A nagyított kép az eredeti mellé kerül, új PNG-fájlként.",
+  "aiStore.try.enhanceNeeds": "Telepítse ezt a modellt a kipróbáláshoz.",
+  "aiStore.try.enhanced": "Mentve ezen a néven: {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "a videokártyán",
+  "aiStore.try.enhancedCpu": "a processzoron",
+  "aiStore.try.enhanceCancelled": "Megszakítva.",
+  "aiStore.try.cancel": "Mégse",
+  "aiStore.try.open": "Megnyitás"
 }

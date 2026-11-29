@@ -372,5 +372,7 @@
   "settings.webManage": "Her web uygulamasının profilleri, izinleri ve kapladığı alan",
   "settings.flathubOff": "Mağaza’da Flathub’ı kapat. Ondan yüklediğiniz uygulamalar kalır.",
   "updates.qemuTitle": "Askıya alınmış makineler bu güncellemeden sonra devam etmeyebilir ({count})",
-  "updates.qemuText": "Bu güncelleme QEMU'yu değiştiriyor ve bir QEMU sürümünün kaydettiği oturum başka bir sürümde yüklenmeyebilir. Önce o makineleri kapatın ya da başlarken Yine de devam et veya Kayıtlı durumu at seçeneğini seçin."
+  "updates.qemuText": "Bu güncelleme QEMU'yu değiştiriyor ve bir QEMU sürümünün kaydettiği oturum başka bir sürümde yüklenmeyebilir. Önce o makineleri kapatın ya da başlarken Yine de devam et veya Kayıtlı durumu at seçeneğini seçin.",
+  "native.aiImage.name": "LordOS yapay zekâ görüntü araçları",
+  "native.aiImage.summary": "Resimleri ayrıntılarıyla dört kat büyütün (Real-ESRGAN), doğrudan kendi bilgisayarınızda."
 }

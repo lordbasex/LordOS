@@ -969,5 +969,11 @@
   "theme.notAllowed": "{call} tidak tersedia untuk tema komunitas",
   "theme.noHost": "Bagian LordOS dari gaya desktop tidak ada",
   "hands.refused": "Hanya Anda yang dapat melakukan ini: tidak pernah masukan agen AI",
-  "install.diskTooManyParts": "Disk ini memiliki terlalu banyak partisi untuk dicantumkan oleh penginstal"
+  "install.diskTooManyParts": "Disk ini memiliki terlalu banyak partisi untuk dicantumkan oleh penginstal",
+  "media.upscaleNoModel": "Model gambar AI belum terpasang (Pengaturan → AI → Gambar)",
+  "media.upscaleTooLarge": "Gambar terlalu besar untuk ditingkatkan (paling besar seukuran 1920 × 1080 piksel, dan 4096 per sisi)",
+  "media.upscaleBusy": "Gambar lain sedang ditingkatkan. Coba lagi setelah selesai",
+  "media.upscaleUnavailable": "Peningkatan gambar tidak tersedia (pembantu lord-upscale tidak ada)",
+  "media.upscaleFailed": "Tidak dapat meningkatkan gambar",
+  "media.upscaleSaveFailed": "Tidak dapat menyimpan gambar yang ditingkatkan"
 }

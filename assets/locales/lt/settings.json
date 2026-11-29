@@ -896,7 +896,7 @@
   "aiStore.used.ear": "Lumo, diktavimas",
   "aiStore.used.voice": "Skaitymas balsu (❖Esc)",
   "aiStore.used.eye": "Ekrano kopijos (kopijuoti tekstą)",
-  "aiStore.used.img": "Nuotraukos, darbalaukio fonai",
+  "aiStore.used.img": "Failai (✨ Lumo → Pagerinti paveikslėlį)",
   "aiStore.state.installed": "Įdiegta",
   "aiStore.state.cloud": "Neįdiegta",
   "aiStore.state.soon": "Jau greitai",
@@ -1122,5 +1122,15 @@
   "gpus.experimental": "Eksperimentinis",
   "gpus.composedGpu": "Komponuojama šioje plokštėje — eksperimentinis",
   "gpus.composedCpu": "Komponuoja procesorius",
-  "gpus.desktopNvHint": "Darbalaukis: numatytoji lieka laisvoji tvarkyklė (nouveau). Su NVIDIA tvarkykle, kurią galima pasirinktinai įdiegti iš Parduotuvės, viena bendruomenės ataskaita rodo darbalaukį komponuojamą plokštėje (GTX 1070 su 580 tvarkykle); ankstesnėje (RTX 3060 su LordOS 0.8.8.9) komponavo procesorius, ir buvo pranešta, kad kai kurių programų langai nepasirodė. Tai eksperimentinė funkcija."
+  "gpus.desktopNvHint": "Darbalaukis: numatytoji lieka laisvoji tvarkyklė (nouveau). Su NVIDIA tvarkykle, kurią galima pasirinktinai įdiegti iš Parduotuvės, viena bendruomenės ataskaita rodo darbalaukį komponuojamą plokštėje (GTX 1070 su 580 tvarkykle); ankstesnėje (RTX 3060 su LordOS 0.8.8.9) komponavo procesorius, ir buvo pranešta, kad kai kurių programų langai nepasirodė. Tai eksperimentinė funkcija.",
+  "aiStore.try.enhance": "Pagerinti paveikslėlį…",
+  "aiStore.try.enhancing": "Gerinama… {pct} %",
+  "aiStore.try.enhanceOut": "Padidintas paveikslėlis įrašomas šalia originalo, kaip naujas PNG failas.",
+  "aiStore.try.enhanceNeeds": "Įdiekite šį modelį, kad išbandytumėte.",
+  "aiStore.try.enhanced": "Įrašyta kaip {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "vaizdo plokštėje",
+  "aiStore.try.enhancedCpu": "procesoriuje",
+  "aiStore.try.enhanceCancelled": "Atšaukta.",
+  "aiStore.try.cancel": "Atšaukti",
+  "aiStore.try.open": "Atverti"
 }

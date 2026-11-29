@@ -969,5 +969,11 @@
   "theme.notAllowed": "社区主题无法使用 {call}",
   "theme.noHost": "缺少桌面风格的 LordOS 部分",
   "hands.refused": "只有你本人可以执行此操作：AI 代理的输入永远不行",
-  "install.diskTooManyParts": "此磁盘的分区过多，安装程序无法列出"
+  "install.diskTooManyParts": "此磁盘的分区过多，安装程序无法列出",
+  "media.upscaleNoModel": "未安装 AI 图像模型（设置 → AI → 图像）",
+  "media.upscaleTooLarge": "图片太大，无法增强（最多相当于 1920 × 1080 像素，每边最多 4096）",
+  "media.upscaleBusy": "正在增强另一张图片。完成后请重试",
+  "media.upscaleUnavailable": "图像增强不可用（缺少 lord-upscale 辅助程序）",
+  "media.upscaleFailed": "无法增强图片",
+  "media.upscaleSaveFailed": "无法保存增强后的图片"
 }

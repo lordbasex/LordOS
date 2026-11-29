@@ -969,5 +969,11 @@
   "theme.notAllowed": "{call} tidak tersedia untuk tema komuniti",
   "theme.noHost": "Bahagian LordOS gaya desktop tiada",
   "hands.refused": "Hanya anda boleh melakukan ini: tidak sekali-kali input ejen AI",
-  "install.diskTooManyParts": "Cakera ini mempunyai terlalu banyak partisyen untuk disenaraikan oleh pemasang"
+  "install.diskTooManyParts": "Cakera ini mempunyai terlalu banyak partisyen untuk disenaraikan oleh pemasang",
+  "media.upscaleNoModel": "Model imej AI tidak dipasang (Tetapan → AI → Imej)",
+  "media.upscaleTooLarge": "Gambar terlalu besar untuk dipertingkat (paling besar sebesar 1920 × 1080 piksel, dan 4096 setiap sisi)",
+  "media.upscaleBusy": "Gambar lain sedang dipertingkat. Cuba lagi apabila ia selesai",
+  "media.upscaleUnavailable": "Peningkatan imej tidak tersedia (pembantu lord-upscale tiada)",
+  "media.upscaleFailed": "Tidak dapat mempertingkat gambar",
+  "media.upscaleSaveFailed": "Tidak dapat menyimpan gambar yang dipertingkat"
 }

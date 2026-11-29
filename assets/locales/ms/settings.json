@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, imlak",
   "aiStore.used.voice": "Baca dengan kuat (❖Esc)",
   "aiStore.used.eye": "Tangkapan Skrin (salin teks)",
-  "aiStore.used.img": "Foto, kertas dinding",
+  "aiStore.used.img": "Fail (✨ Lumo → Pertingkat imej)",
   "aiStore.state.installed": "Dipasang",
   "aiStore.state.cloud": "Tidak dipasang",
   "aiStore.state.soon": "Akan datang",
@@ -1108,5 +1108,15 @@
   "gpus.experimental": "Eksperimen",
   "gpus.composedGpu": "Digubah pada kad ini — eksperimen",
   "gpus.composedCpu": "Digubah oleh pemproses",
-  "gpus.desktopNvHint": "Desktop: pemacu bebas (nouveau) kekal sebagai lalai. Dengan pemacu NVIDIA sendiri, pilihan dari Kedai, satu laporan komuniti menunjukkan desktop digubah pada kad (GTX 1070 dengan pemacu 580); laporan lebih awal (RTX 3060 pada LordOS 0.8.8.9) digubah oleh pemproses, dan tetingkap sesetengah aplikasi dilaporkan tidak muncul. Ia eksperimen."
+  "gpus.desktopNvHint": "Desktop: pemacu bebas (nouveau) kekal sebagai lalai. Dengan pemacu NVIDIA sendiri, pilihan dari Kedai, satu laporan komuniti menunjukkan desktop digubah pada kad (GTX 1070 dengan pemacu 580); laporan lebih awal (RTX 3060 pada LordOS 0.8.8.9) digubah oleh pemproses, dan tetingkap sesetengah aplikasi dilaporkan tidak muncul. Ia eksperimen.",
+  "aiStore.try.enhance": "Pertingkat gambar…",
+  "aiStore.try.enhancing": "Mempertingkat… {pct}%",
+  "aiStore.try.enhanceOut": "Gambar yang dibesarkan disimpan di sebelah yang asal, sebagai fail PNG baharu.",
+  "aiStore.try.enhanceNeeds": "Pasang model ini untuk mencubanya.",
+  "aiStore.try.enhanced": "Disimpan sebagai {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "pada kad grafik",
+  "aiStore.try.enhancedCpu": "pada pemproses",
+  "aiStore.try.enhanceCancelled": "Dibatalkan.",
+  "aiStore.try.cancel": "Batal",
+  "aiStore.try.open": "Buka"
 }

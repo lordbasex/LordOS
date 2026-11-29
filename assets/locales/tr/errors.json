@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} topluluk temaları için kullanılamaz",
   "theme.noHost": "Masaüstü stilinin LordOS bölümü eksik",
   "hands.refused": "Bunu yalnızca siz yapabilirsiniz: bir yapay zekâ ajanının girdisi asla",
-  "install.diskTooManyParts": "Bu diskte, yükleyicinin listeleyemeyeceği kadar çok bölüm var"
+  "install.diskTooManyParts": "Bu diskte, yükleyicinin listeleyemeyeceği kadar çok bölüm var",
+  "media.upscaleNoModel": "Yapay zekâ görüntü modeli yüklü değil (Ayarlar → Yapay zekâ → Görüntü)",
+  "media.upscaleTooLarge": "Resim iyileştirmek için fazla büyük (en fazla 1920 × 1080 piksel boyutunda ve bir kenarı 4096)",
+  "media.upscaleBusy": "Şu anda başka bir resim iyileştiriliyor. Bittiğinde yeniden deneyin",
+  "media.upscaleUnavailable": "Resim iyileştirme kullanılamıyor (lord-upscale yardımcısı eksik)",
+  "media.upscaleFailed": "Resim iyileştirilemedi",
+  "media.upscaleSaveFailed": "İyileştirilen resim kaydedilemedi"
 }

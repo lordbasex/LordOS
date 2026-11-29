@@ -372,5 +372,7 @@
   "settings.webManage": "Profiles, permissions and space of each web app",
   "settings.flathubOff": "Turn off Flathub in the Store. The apps you installed from it stay.",
   "updates.qemuTitle": "Suspended machines may not resume after this update ({count})",
-  "updates.qemuText": "This update changes QEMU, and a session saved by one QEMU build may not load in another. Shut those machines down first, or choose Resume anyway or Discard saved state when they start."
+  "updates.qemuText": "This update changes QEMU, and a session saved by one QEMU build may not load in another. Shut those machines down first, or choose Resume anyway or Discard saved state when they start.",
+  "native.aiImage.name": "LordOS AI image tools",
+  "native.aiImage.summary": "Enlarge pictures four times with detail (Real-ESRGAN), right on your computer."
 }

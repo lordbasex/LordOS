@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dikte",
   "aiStore.used.voice": "Sesli okuma (❖Esc)",
   "aiStore.used.eye": "Ekran Görüntüleri (metni kopyala)",
-  "aiStore.used.img": "Fotoğraflar, duvar kâğıtları",
+  "aiStore.used.img": "Dosyalar (✨ Lumo → Resmi iyileştir)",
   "aiStore.state.installed": "Yüklü",
   "aiStore.state.cloud": "Yüklü değil",
   "aiStore.state.soon": "Yakında",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Deneysel",
   "gpus.composedGpu": "Bu kartta birleştiriliyor — deneysel",
   "gpus.composedCpu": "İşlemci tarafından birleştiriliyor",
-  "gpus.desktopNvHint": "Masaüstü: varsayılan olarak özgür sürücü (nouveau) kalır. Mağaza'dan isteğe bağlı kurulan NVIDIA'nın kendi sürücüsüyle bir topluluk raporu masaüstünün kartta birleştirildiğini gösteriyor (580 sürücülü bir GTX 1070); daha eski bir rapor (LordOS 0.8.8.9'da bir RTX 3060) işlemciyle birleştiriliyordu ve bazı uygulamaların pencerelerinin görünmediği bildirildi. Deneyseldir."
+  "gpus.desktopNvHint": "Masaüstü: varsayılan olarak özgür sürücü (nouveau) kalır. Mağaza'dan isteğe bağlı kurulan NVIDIA'nın kendi sürücüsüyle bir topluluk raporu masaüstünün kartta birleştirildiğini gösteriyor (580 sürücülü bir GTX 1070); daha eski bir rapor (LordOS 0.8.8.9'da bir RTX 3060) işlemciyle birleştiriliyordu ve bazı uygulamaların pencerelerinin görünmediği bildirildi. Deneyseldir.",
+  "aiStore.try.enhance": "Bir resmi iyileştir…",
+  "aiStore.try.enhancing": "İyileştiriliyor… %{pct}",
+  "aiStore.try.enhanceOut": "Büyütülen resim, özgün resmin yanına yeni bir PNG dosyası olarak kaydedilir.",
+  "aiStore.try.enhanceNeeds": "Denemek için bu modeli yükleyin.",
+  "aiStore.try.enhanced": "{path} olarak kaydedildi · {size}, {where}",
+  "aiStore.try.enhancedGpu": "ekran kartında",
+  "aiStore.try.enhancedCpu": "işlemcide",
+  "aiStore.try.enhanceCancelled": "İptal edildi.",
+  "aiStore.try.cancel": "İptal",
+  "aiStore.try.open": "Aç"
 }

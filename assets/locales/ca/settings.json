@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dictat",
   "aiStore.used.voice": "Lectura en veu alta (❖Esc)",
   "aiStore.used.eye": "Captures de pantalla (copia el text)",
-  "aiStore.used.img": "Fotos, fons de pantalla",
+  "aiStore.used.img": "Fitxers (✨ Lumo → Millora la imatge)",
   "aiStore.state.installed": "Instal·lat",
   "aiStore.state.cloud": "No instal·lat",
   "aiStore.state.soon": "Aviat",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Compost en aquesta targeta — experimental",
   "gpus.composedCpu": "Compost pel processador",
-  "gpus.desktopNvHint": "Escriptori: el controlador lliure (nouveau) continua sent el predeterminat. Amb el controlador propi de NVIDIA, opcional des de la Botiga, un informe de la comunitat mostra l’escriptori compost a la targeta (una GTX 1070 amb el controlador 580); un d’anterior (una RTX 3060 amb LordOS 0.8.8.9) el componia el processador, i es va informar que les finestres d’algunes apps no es mostraven. És experimental."
+  "gpus.desktopNvHint": "Escriptori: el controlador lliure (nouveau) continua sent el predeterminat. Amb el controlador propi de NVIDIA, opcional des de la Botiga, un informe de la comunitat mostra l’escriptori compost a la targeta (una GTX 1070 amb el controlador 580); un d’anterior (una RTX 3060 amb LordOS 0.8.8.9) el componia el processador, i es va informar que les finestres d’algunes apps no es mostraven. És experimental.",
+  "aiStore.try.enhance": "Millora una imatge…",
+  "aiStore.try.enhancing": "S’està millorant… {pct} %",
+  "aiStore.try.enhanceOut": "La imatge ampliada es desa al costat de l’original, com un fitxer PNG nou.",
+  "aiStore.try.enhanceNeeds": "Instal·leu aquest model per provar-lo.",
+  "aiStore.try.enhanced": "Desada com a {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "a la targeta gràfica",
+  "aiStore.try.enhancedCpu": "al processador",
+  "aiStore.try.enhanceCancelled": "Cancel·lat.",
+  "aiStore.try.cancel": "Cancel·la",
+  "aiStore.try.open": "Obre"
 }

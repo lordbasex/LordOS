@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} n'est pas disponible pour les thèmes de la communauté",
   "theme.noHost": "La partie LordOS du style de bureau est manquante",
   "hands.refused": "Vous seul pouvez faire cela : jamais la saisie d'un agent d'IA",
-  "install.diskTooManyParts": "Ce disque a trop de partitions pour que l’installateur puisse les lister"
+  "install.diskTooManyParts": "Ce disque a trop de partitions pour que l’installateur puisse les lister",
+  "media.upscaleNoModel": "Le modèle d’image IA n’est pas installé (Réglages → IA → Image)",
+  "media.upscaleTooLarge": "L’image est trop grande pour être améliorée (au plus la taille de 1920 × 1080 pixels, et 4096 de côté)",
+  "media.upscaleBusy": "Une autre image est en cours d’amélioration. Réessayez quand elle sera terminée",
+  "media.upscaleUnavailable": "L’amélioration d’images n’est pas disponible (l’assistant lord-upscale est absent)",
+  "media.upscaleFailed": "Impossible d’améliorer l’image",
+  "media.upscaleSaveFailed": "Impossible d’enregistrer l’image améliorée"
 }

@@ -971,5 +971,11 @@
   "theme.notAllowed": "{call} nie jest dostępne dla motywów społeczności",
   "theme.noHost": "Brakuje części LordOS stylu pulpitu",
   "hands.refused": "Tylko Ty możesz to zrobić: nigdy wejście agenta AI",
-  "install.diskTooManyParts": "Ten dysk ma zbyt wiele partycji, by instalator mógł je wyświetlić"
+  "install.diskTooManyParts": "Ten dysk ma zbyt wiele partycji, by instalator mógł je wyświetlić",
+  "media.upscaleNoModel": "Model obrazów AI nie jest zainstalowany (Ustawienia → AI → Obraz)",
+  "media.upscaleTooLarge": "Obraz jest za duży do ulepszenia (najwyżej rozmiaru 1920 × 1080 pikseli i 4096 na bok)",
+  "media.upscaleBusy": "Trwa już ulepszanie innego obrazu. Spróbuj ponownie, gdy się skończy",
+  "media.upscaleUnavailable": "Ulepszanie obrazów jest niedostępne (brak programu pomocniczego lord-upscale)",
+  "media.upscaleFailed": "Nie udało się ulepszyć obrazu",
+  "media.upscaleSaveFailed": "Nie udało się zapisać ulepszonego obrazu"
 }

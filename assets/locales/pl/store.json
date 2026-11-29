@@ -388,5 +388,7 @@
   "settings.webManage": "Profile, uprawnienia i zajmowane miejsce każdej aplikacji webowej",
   "settings.flathubOff": "Wyłącz Flathub w Sklepie. Zainstalowane z niego aplikacje zostają.",
   "updates.qemuTitle": "Wstrzymane maszyny mogą nie wznowić się po tej aktualizacji ({count})",
-  "updates.qemuText": "Ta aktualizacja zmienia QEMU, a sesja zapisana przez jedną wersję QEMU może nie wczytać się w innej. Najpierw wyłącz te maszyny albo przy starcie wybierz Wznów mimo to lub Odrzuć zapisany stan."
+  "updates.qemuText": "Ta aktualizacja zmienia QEMU, a sesja zapisana przez jedną wersję QEMU może nie wczytać się w innej. Najpierw wyłącz te maszyny albo przy starcie wybierz Wznów mimo to lub Odrzuć zapisany stan.",
+  "native.aiImage.name": "Narzędzia obrazów AI LordOS",
+  "native.aiImage.summary": "Powiększaj obrazy czterokrotnie ze szczegółami (Real-ESRGAN), bezpośrednio na swoim komputerze."
 }

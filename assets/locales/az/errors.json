@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} icma mövzuları üçün əlçatan deyil",
   "theme.noHost": "Masaüstü üslubunun LordOS hissəsi yoxdur",
   "hands.refused": "Bunu yalnız siz edə bilərsiniz: süni intellekt agentinin girişi heç vaxt",
-  "install.diskTooManyParts": "Bu diskdə quraşdırıcının sadalaya biləcəyindən çox bölmə var"
+  "install.diskTooManyParts": "Bu diskdə quraşdırıcının sadalaya biləcəyindən çox bölmə var",
+  "media.upscaleNoModel": "Süni intellekt şəkil modeli quraşdırılmayıb (Parametrlər → Süni intellekt → Şəkil)",
+  "media.upscaleTooLarge": "Şəkil yaxşılaşdırmaq üçün çox böyükdür (ən çox 1920 × 1080 piksel ölçüsündə və bir tərəfi 4096)",
+  "media.upscaleBusy": "Başqa bir şəkil artıq yaxşılaşdırılır. Bitəndə yenidən cəhd edin",
+  "media.upscaleUnavailable": "Şəkil yaxşılaşdırma əlçatan deyil (lord-upscale köməkçisi yoxdur)",
+  "media.upscaleFailed": "Şəkli yaxşılaşdırmaq mümkün olmadı",
+  "media.upscaleSaveFailed": "Yaxşılaşdırılmış şəkli saxlamaq mümkün olmadı"
 }

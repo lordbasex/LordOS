@@ -917,7 +917,7 @@
   "aiStore.used.ear": "Lumo، الإملاء",
   "aiStore.used.voice": "القراءة بصوت عالٍ (❖Esc)",
   "aiStore.used.eye": "لقطات الشاشة (نسخ النص)",
-  "aiStore.used.img": "الصور، خلفيات الشاشة",
+  "aiStore.used.img": "الملفات (✨ Lumo ← تحسين الصورة)",
   "aiStore.state.installed": "مثبّت",
   "aiStore.state.cloud": "غير مثبّت",
   "aiStore.state.soon": "قريبًا",
@@ -1143,5 +1143,15 @@
   "gpus.experimental": "تجريبي",
   "gpus.composedGpu": "يُركَّب على هذه البطاقة — تجريبي",
   "gpus.composedCpu": "يُركَّب بواسطة المعالج",
-  "gpus.desktopNvHint": "سطح المكتب: يبقى التعريف الحر (nouveau) هو الافتراضي. مع تعريف NVIDIA الخاص، وهو اختياري من المتجر، يُظهر تقرير واحد من المجتمع سطح المكتب مركَّبًا على البطاقة (GTX 1070 مع التعريف 580)؛ وفي تقرير أقدم (RTX 3060 على LordOS 0.8.8.9) كان المعالج هو من يركّبه، وأُبلغ عن نوافذ لبعض التطبيقات لا تظهر. إنه تجريبي."
+  "gpus.desktopNvHint": "سطح المكتب: يبقى التعريف الحر (nouveau) هو الافتراضي. مع تعريف NVIDIA الخاص، وهو اختياري من المتجر، يُظهر تقرير واحد من المجتمع سطح المكتب مركَّبًا على البطاقة (GTX 1070 مع التعريف 580)؛ وفي تقرير أقدم (RTX 3060 على LordOS 0.8.8.9) كان المعالج هو من يركّبه، وأُبلغ عن نوافذ لبعض التطبيقات لا تظهر. إنه تجريبي.",
+  "aiStore.try.enhance": "تحسين صورة…",
+  "aiStore.try.enhancing": "جارٍ التحسين… {pct}%",
+  "aiStore.try.enhanceOut": "تُحفظ الصورة المكبّرة بجانب الأصلية، كملف PNG جديد.",
+  "aiStore.try.enhanceNeeds": "ثبّت هذا النموذج لتجربته.",
+  "aiStore.try.enhanced": "حُفظت باسم {path} · {size}، {where}",
+  "aiStore.try.enhancedGpu": "على بطاقة الرسوميات",
+  "aiStore.try.enhancedCpu": "على المعالج",
+  "aiStore.try.enhanceCancelled": "أُلغي.",
+  "aiStore.try.cancel": "إلغاء",
+  "aiStore.try.open": "فتح"
 }

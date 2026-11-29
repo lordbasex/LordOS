@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, diktering",
   "aiStore.used.voice": "Läs upp (❖Esc)",
   "aiStore.used.eye": "Skärmdumpar (kopiera texten)",
-  "aiStore.used.img": "Foton, bakgrundsbilder",
+  "aiStore.used.img": "Filer (✨ Lumo → Förbättra bild)",
   "aiStore.state.installed": "Installerad",
   "aiStore.state.cloud": "Inte installerad",
   "aiStore.state.soon": "Kommer snart",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Experimentellt",
   "gpus.composedGpu": "Sammansätts på det här kortet — experimentellt",
   "gpus.composedCpu": "Sammansätts av processorn",
-  "gpus.desktopNvHint": "Skrivbord: den fria drivrutinen (nouveau) är fortfarande standard. Med NVIDIAs egen drivrutin, ett val i Butiken, visar en rapport från gemenskapen skrivbordet sammansatt på kortet (ett GTX 1070 med drivrutin 580); en tidigare (ett RTX 3060 på LordOS 0.8.8.9) sammansattes av processorn, och fönster för vissa appar rapporterades inte visas. Det är experimentellt."
+  "gpus.desktopNvHint": "Skrivbord: den fria drivrutinen (nouveau) är fortfarande standard. Med NVIDIAs egen drivrutin, ett val i Butiken, visar en rapport från gemenskapen skrivbordet sammansatt på kortet (ett GTX 1070 med drivrutin 580); en tidigare (ett RTX 3060 på LordOS 0.8.8.9) sammansattes av processorn, och fönster för vissa appar rapporterades inte visas. Det är experimentellt.",
+  "aiStore.try.enhance": "Förbättra en bild…",
+  "aiStore.try.enhancing": "Förbättrar… {pct} %",
+  "aiStore.try.enhanceOut": "Den förstorade bilden sparas bredvid originalet, som en ny PNG-fil.",
+  "aiStore.try.enhanceNeeds": "Installera den här modellen för att prova den.",
+  "aiStore.try.enhanced": "Sparad som {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "på grafikkortet",
+  "aiStore.try.enhancedCpu": "på processorn",
+  "aiStore.try.enhanceCancelled": "Avbrutet.",
+  "aiStore.try.cancel": "Avbryt",
+  "aiStore.try.open": "Öppna"
 }

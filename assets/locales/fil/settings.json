@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, pagdidikta",
   "aiStore.used.voice": "Pagbasa nang malakas (❖Esc)",
   "aiStore.used.eye": "Mga Screenshot (kopyahin ang text)",
-  "aiStore.used.img": "Mga larawan, wallpaper",
+  "aiStore.used.img": "Mga File (✨ Lumo → Pagandahin ang larawan)",
   "aiStore.state.installed": "Naka-install",
   "aiStore.state.cloud": "Hindi naka-install",
   "aiStore.state.soon": "Malapit na",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Eksperimental",
   "gpus.composedGpu": "Binubuo sa card na ito — eksperimental",
   "gpus.composedCpu": "Binubuo ng processor",
-  "gpus.desktopNvHint": "Desktop: nananatiling default ang libreng driver (nouveau). Sa sariling driver ng NVIDIA, na opsyonal mula sa Store, may isang ulat ng komunidad na binubuo ang desktop sa card (isang GTX 1070 na may driver 580); sa mas naunang ulat (isang RTX 3060 sa LordOS 0.8.8.9) ang processor ang bumuo nito, at iniulat na hindi lumalabas ang mga window ng ilang app. Eksperimental ito."
+  "gpus.desktopNvHint": "Desktop: nananatiling default ang libreng driver (nouveau). Sa sariling driver ng NVIDIA, na opsyonal mula sa Store, may isang ulat ng komunidad na binubuo ang desktop sa card (isang GTX 1070 na may driver 580); sa mas naunang ulat (isang RTX 3060 sa LordOS 0.8.8.9) ang processor ang bumuo nito, at iniulat na hindi lumalabas ang mga window ng ilang app. Eksperimental ito.",
+  "aiStore.try.enhance": "Pagandahin ang isang larawan…",
+  "aiStore.try.enhancing": "Pinapaganda… {pct}%",
+  "aiStore.try.enhanceOut": "Ise-save ang pinalaking larawan sa tabi ng orihinal, bilang bagong PNG na file.",
+  "aiStore.try.enhanceNeeds": "I-install ang modelong ito para subukan.",
+  "aiStore.try.enhanced": "Na-save bilang {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "sa graphics card",
+  "aiStore.try.enhancedCpu": "sa processor",
+  "aiStore.try.enhanceCancelled": "Kinansela.",
+  "aiStore.try.cancel": "Kanselahin",
+  "aiStore.try.open": "Buksan"
 }

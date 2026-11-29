@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo、听写",
   "aiStore.used.voice": "朗读（❖Esc）",
   "aiStore.used.eye": "截屏（复制文字）",
-  "aiStore.used.img": "照片、壁纸",
+  "aiStore.used.img": "文件（✨ Lumo → 增强图像）",
   "aiStore.state.installed": "已安装",
   "aiStore.state.cloud": "未安装",
   "aiStore.state.soon": "即将推出",
@@ -1108,5 +1108,15 @@
   "gpus.experimental": "实验性",
   "gpus.composedGpu": "在此显卡上合成 — 实验性",
   "gpus.composedCpu": "由处理器合成",
-  "gpus.desktopNvHint": "桌面：默认仍是自由驱动（nouveau）。使用可在商店中选择安装的 NVIDIA 自家驱动时，一份社区报告显示桌面在显卡上合成（GTX 1070，驱动 580）；更早的一份报告（LordOS 0.8.8.9 上的 RTX 3060）由处理器合成，另有报告称部分应用的窗口无法显示。这是实验性的。"
+  "gpus.desktopNvHint": "桌面：默认仍是自由驱动（nouveau）。使用可在商店中选择安装的 NVIDIA 自家驱动时，一份社区报告显示桌面在显卡上合成（GTX 1070，驱动 580）；更早的一份报告（LordOS 0.8.8.9 上的 RTX 3060）由处理器合成，另有报告称部分应用的窗口无法显示。这是实验性的。",
+  "aiStore.try.enhance": "增强一张图片…",
+  "aiStore.try.enhancing": "正在增强… {pct}%",
+  "aiStore.try.enhanceOut": "放大后的图片会作为新的 PNG 文件保存在原图旁边。",
+  "aiStore.try.enhanceNeeds": "安装此模型即可试用。",
+  "aiStore.try.enhanced": "已保存为 {path} · {size}，{where}",
+  "aiStore.try.enhancedGpu": "在显卡上",
+  "aiStore.try.enhancedCpu": "在处理器上",
+  "aiStore.try.enhanceCancelled": "已取消。",
+  "aiStore.try.cancel": "取消",
+  "aiStore.try.open": "打开"
 }

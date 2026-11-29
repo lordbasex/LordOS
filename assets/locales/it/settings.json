@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, dettatura",
   "aiStore.used.voice": "Lettura ad alta voce (❖Esc)",
   "aiStore.used.eye": "Istantanee (copia il testo)",
-  "aiStore.used.img": "Foto, sfondi",
+  "aiStore.used.img": "File (✨ Lumo → Migliora immagine)",
   "aiStore.state.installed": "Installato",
   "aiStore.state.cloud": "Non installato",
   "aiStore.state.soon": "Prossimamente",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Sperimentale",
   "gpus.composedGpu": "Composto su questa scheda — sperimentale",
   "gpus.composedCpu": "Composto dal processore",
-  "gpus.desktopNvHint": "Scrivania: il driver libero (nouveau) resta quello predefinito. Con il driver di NVIDIA, facoltativo dallo Store, una segnalazione della comunità mostra la scrivania composta sulla scheda (una GTX 1070 con il driver 580); una precedente (una RTX 3060 con LordOS 0.8.8.9) era composta dal processore, e sono state segnalate finestre di alcune app che non comparivano. È sperimentale."
+  "gpus.desktopNvHint": "Scrivania: il driver libero (nouveau) resta quello predefinito. Con il driver di NVIDIA, facoltativo dallo Store, una segnalazione della comunità mostra la scrivania composta sulla scheda (una GTX 1070 con il driver 580); una precedente (una RTX 3060 con LordOS 0.8.8.9) era composta dal processore, e sono state segnalate finestre di alcune app che non comparivano. È sperimentale.",
+  "aiStore.try.enhance": "Migliora un’immagine…",
+  "aiStore.try.enhancing": "Miglioramento… {pct}%",
+  "aiStore.try.enhanceOut": "L’immagine ingrandita viene salvata accanto all’originale, come nuovo file PNG.",
+  "aiStore.try.enhanceNeeds": "Installa questo modello per provarlo.",
+  "aiStore.try.enhanced": "Salvata come {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "sulla scheda grafica",
+  "aiStore.try.enhancedCpu": "sul processore",
+  "aiStore.try.enhanceCancelled": "Annullato.",
+  "aiStore.try.cancel": "Annulla",
+  "aiStore.try.open": "Apri"
 }

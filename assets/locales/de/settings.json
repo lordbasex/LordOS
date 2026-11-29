@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, Diktat",
   "aiStore.used.voice": "Vorlesen (❖Esc)",
   "aiStore.used.eye": "Bildschirmfotos (Text kopieren)",
-  "aiStore.used.img": "Fotos, Hintergrundbilder",
+  "aiStore.used.img": "Dateien (✨ Lumo → Bild verbessern)",
   "aiStore.state.installed": "Installiert",
   "aiStore.state.cloud": "Nicht installiert",
   "aiStore.state.soon": "Demnächst",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Experimentell",
   "gpus.composedGpu": "Auf dieser Karte zusammengesetzt — experimentell",
   "gpus.composedCpu": "Vom Prozessor zusammengesetzt",
-  "gpus.desktopNvHint": "Desktop: Der freie Treiber (nouveau) bleibt der Standard. Mit NVIDIAs eigenem Treiber, wahlweise aus dem Store, zeigt ein Community-Bericht den Desktop auf der Karte zusammengesetzt (eine GTX 1070 mit Treiber 580); ein früherer (eine RTX 3060 mit LordOS 0.8.8.9) wurde vom Prozessor zusammengesetzt, und es wurde gemeldet, dass Fenster mancher Apps nicht erschienen. Das ist experimentell."
+  "gpus.desktopNvHint": "Desktop: Der freie Treiber (nouveau) bleibt der Standard. Mit NVIDIAs eigenem Treiber, wahlweise aus dem Store, zeigt ein Community-Bericht den Desktop auf der Karte zusammengesetzt (eine GTX 1070 mit Treiber 580); ein früherer (eine RTX 3060 mit LordOS 0.8.8.9) wurde vom Prozessor zusammengesetzt, und es wurde gemeldet, dass Fenster mancher Apps nicht erschienen. Das ist experimentell.",
+  "aiStore.try.enhance": "Ein Bild verbessern…",
+  "aiStore.try.enhancing": "Wird verbessert… {pct} %",
+  "aiStore.try.enhanceOut": "Das vergrößerte Bild wird neben dem Original als neue PNG-Datei gespeichert.",
+  "aiStore.try.enhanceNeeds": "Installiere dieses Modell, um es auszuprobieren.",
+  "aiStore.try.enhanced": "Gespeichert als {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "auf der Grafikkarte",
+  "aiStore.try.enhancedCpu": "auf dem Prozessor",
+  "aiStore.try.enhanceCancelled": "Abgebrochen.",
+  "aiStore.try.cancel": "Abbrechen",
+  "aiStore.try.open": "Öffnen"
 }

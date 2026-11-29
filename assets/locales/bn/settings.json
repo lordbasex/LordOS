@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, ডিক্টেশন",
   "aiStore.used.voice": "জোরে পড়া (❖Esc)",
   "aiStore.used.eye": "স্ক্রিনশট (টেক্সট কপি করুন)",
-  "aiStore.used.img": "ছবি, ওয়ালপেপার",
+  "aiStore.used.img": "ফাইল (✨ Lumo → ছবি উন্নত করুন)",
   "aiStore.state.installed": "ইনস্টল করা আছে",
   "aiStore.state.cloud": "ইনস্টল করা নেই",
   "aiStore.state.soon": "শীঘ্রই আসছে",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "পরীক্ষামূলক",
   "gpus.composedGpu": "এই কার্ডেই কম্পোজ হয় — পরীক্ষামূলক",
   "gpus.composedCpu": "প্রসেসর কম্পোজ করে",
-  "gpus.desktopNvHint": "ডেস্কটপ: মুক্ত ড্রাইভার (nouveau) ডিফল্ট থাকে। NVIDIA-র নিজস্ব ড্রাইভারে, যা স্টোর থেকে ঐচ্ছিক, সম্প্রদায়ের একটি রিপোর্টে ডেস্কটপ কার্ডে কম্পোজ হয়েছে (ড্রাইভার 580 সহ একটি GTX 1070); আগের একটি রিপোর্টে (LordOS 0.8.8.9-এ একটি RTX 3060) প্রসেসর কম্পোজ করেছিল, এবং কিছু অ্যাপের উইন্ডো না দেখানোর কথা জানানো হয়েছে। এটি পরীক্ষামূলক।"
+  "gpus.desktopNvHint": "ডেস্কটপ: মুক্ত ড্রাইভার (nouveau) ডিফল্ট থাকে। NVIDIA-র নিজস্ব ড্রাইভারে, যা স্টোর থেকে ঐচ্ছিক, সম্প্রদায়ের একটি রিপোর্টে ডেস্কটপ কার্ডে কম্পোজ হয়েছে (ড্রাইভার 580 সহ একটি GTX 1070); আগের একটি রিপোর্টে (LordOS 0.8.8.9-এ একটি RTX 3060) প্রসেসর কম্পোজ করেছিল, এবং কিছু অ্যাপের উইন্ডো না দেখানোর কথা জানানো হয়েছে। এটি পরীক্ষামূলক।",
+  "aiStore.try.enhance": "একটি ছবি উন্নত করুন…",
+  "aiStore.try.enhancing": "উন্নত করা হচ্ছে… {pct}%",
+  "aiStore.try.enhanceOut": "বড় করা ছবিটি মূলটির পাশে একটি নতুন PNG ফাইল হিসেবে সংরক্ষিত হয়।",
+  "aiStore.try.enhanceNeeds": "চেষ্টা করতে এই মডেলটি ইনস্টল করুন।",
+  "aiStore.try.enhanced": "{path} হিসেবে সংরক্ষিত · {size}, {where}",
+  "aiStore.try.enhancedGpu": "গ্রাফিক্স কার্ডে",
+  "aiStore.try.enhancedCpu": "প্রসেসরে",
+  "aiStore.try.enhanceCancelled": "বাতিল হয়েছে।",
+  "aiStore.try.cancel": "বাতিল",
+  "aiStore.try.open": "খুলুন"
 }

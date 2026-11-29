@@ -971,5 +971,11 @@
   "theme.notAllowed": "{call} nepasiekiamas bendruomenės temoms",
   "theme.noHost": "Trūksta darbalaukio stiliaus LordOS dalies",
   "hands.refused": "Tai galite padaryti tik jūs: niekada DI agento įvestis",
-  "install.diskTooManyParts": "Šiame diske per daug skaidinių, kad diegimo programa galėtų juos išvardyti"
+  "install.diskTooManyParts": "Šiame diske per daug skaidinių, kad diegimo programa galėtų juos išvardyti",
+  "media.upscaleNoModel": "DI vaizdo modelis neįdiegtas (Nustatymai → DI → Vaizdas)",
+  "media.upscaleTooLarge": "Paveikslėlis per didelis pagerinti (daugiausia 1920 × 1080 pikselių dydžio ir 4096 vienai kraštinei)",
+  "media.upscaleBusy": "Šiuo metu gerinamas kitas paveikslėlis. Bandykite dar kartą, kai baigsis",
+  "media.upscaleUnavailable": "Paveikslėlių gerinimas nepasiekiamas (trūksta pagalbinės programos lord-upscale)",
+  "media.upscaleFailed": "Nepavyko pagerinti paveikslėlio",
+  "media.upscaleSaveFailed": "Nepavyko įrašyti pagerinto paveikslėlio"
 }

@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo, ditado",
   "aiStore.used.voice": "Leitura em voz alta (❖Esc)",
   "aiStore.used.eye": "Capturas (copiar o texto)",
-  "aiStore.used.img": "Fotos, papéis de parede",
+  "aiStore.used.img": "Arquivos (✨ Lumo → Melhorar imagem)",
   "aiStore.state.installed": "Instalado",
   "aiStore.state.cloud": "Não instalado",
   "aiStore.state.soon": "Em breve",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "Experimental",
   "gpus.composedGpu": "Composta nesta placa — experimental",
   "gpus.composedCpu": "Composta pelo processador",
-  "gpus.desktopNvHint": "Área de trabalho: o driver livre (nouveau) continua sendo o padrão. Com o driver da própria NVIDIA, opcional pela Loja, um relato da comunidade mostra a área de trabalho composta na placa (uma GTX 1070 com o driver 580); um anterior (uma RTX 3060 no LordOS 0.8.8.9) era composto pelo processador, e foi relatado que as janelas de alguns apps não apareciam. É experimental."
+  "gpus.desktopNvHint": "Área de trabalho: o driver livre (nouveau) continua sendo o padrão. Com o driver da própria NVIDIA, opcional pela Loja, um relato da comunidade mostra a área de trabalho composta na placa (uma GTX 1070 com o driver 580); um anterior (uma RTX 3060 no LordOS 0.8.8.9) era composto pelo processador, e foi relatado que as janelas de alguns apps não apareciam. É experimental.",
+  "aiStore.try.enhance": "Melhorar uma imagem…",
+  "aiStore.try.enhancing": "Melhorando… {pct} %",
+  "aiStore.try.enhanceOut": "A imagem ampliada é salva ao lado da original, como um novo arquivo PNG.",
+  "aiStore.try.enhanceNeeds": "Instale este modelo para experimentá-lo.",
+  "aiStore.try.enhanced": "Salva como {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "na placa de vídeo",
+  "aiStore.try.enhancedCpu": "no processador",
+  "aiStore.try.enhanceCancelled": "Cancelado.",
+  "aiStore.try.cancel": "Cancelar",
+  "aiStore.try.open": "Abrir"
 }

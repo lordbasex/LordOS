@@ -970,5 +970,11 @@
   "theme.notAllowed": "A(z) {call} nem érhető el a közösségi témák számára",
   "theme.noHost": "Hiányzik az asztali stílus LordOS-része",
   "hands.refused": "Ezt csak te teheted meg: egy MI-ügynök bevitele soha",
-  "install.diskTooManyParts": "Ezen a lemezen túl sok partíció van ahhoz, hogy a telepítő listázni tudja őket"
+  "install.diskTooManyParts": "Ezen a lemezen túl sok partíció van ahhoz, hogy a telepítő listázni tudja őket",
+  "media.upscaleNoModel": "Az MI-képmodell nincs telepítve (Beállítások → MI → Kép)",
+  "media.upscaleTooLarge": "A kép túl nagy a javításhoz (legfeljebb 1920 × 1080 képpont méretű, és oldalanként 4096)",
+  "media.upscaleBusy": "Éppen egy másik kép javítása folyik. Próbálja újra, ha végzett",
+  "media.upscaleUnavailable": "A képjavítás nem érhető el (hiányzik a lord-upscale segédprogram)",
+  "media.upscaleFailed": "Nem sikerült javítani a képet",
+  "media.upscaleSaveFailed": "Nem sikerült menteni a javított képet"
 }

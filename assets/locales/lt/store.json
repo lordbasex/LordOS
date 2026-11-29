@@ -380,5 +380,7 @@
   "settings.webManage": "Kiekvienos žiniatinklio programos profiliai, leidimai ir užimama vieta",
   "settings.flathubOff": "Išjungti Flathub Parduotuvėje. Iš jo įdiegtos programos lieka.",
   "updates.qemuTitle": "Pristabdytos mašinos po šio atnaujinimo gali nebetęsti ({count})",
-  "updates.qemuText": "Šis atnaujinimas keičia QEMU, o vienos QEMU versijos įrašyta sesija gali neįsikelti kitoje. Pirma išjunkite tas mašinas arba paleisdami pasirinkite Vis tiek tęsti arba Atmesti įrašytą būseną."
+  "updates.qemuText": "Šis atnaujinimas keičia QEMU, o vienos QEMU versijos įrašyta sesija gali neįsikelti kitoje. Pirma išjunkite tas mašinas arba paleisdami pasirinkite Vis tiek tęsti arba Atmesti įrašytą būseną.",
+  "native.aiImage.name": "LordOS DI vaizdo įrankiai",
+  "native.aiImage.summary": "Padidinkite paveikslėlius keturis kartus su detalėmis (Real-ESRGAN), tiesiog savo kompiuteryje."
 }

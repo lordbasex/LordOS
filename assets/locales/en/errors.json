@@ -970,5 +970,11 @@
   "theme.notAllowed": "{call} is not available to community themes",
   "theme.noHost": "The desktop style's LordOS part is missing",
   "hands.refused": "Only you can do this: an AI agent's input never can",
-  "install.diskTooManyParts": "This disk has too many partitions for the installer to list them"
+  "install.diskTooManyParts": "This disk has too many partitions for the installer to list them",
+  "media.upscaleNoModel": "The AI image model isn't installed (Settings → AI → Image)",
+  "media.upscaleTooLarge": "The picture is too large to enhance (at most the size of 1920 × 1080 pixels, and 4096 on a side)",
+  "media.upscaleBusy": "Another picture is being enhanced. Try again when it finishes",
+  "media.upscaleUnavailable": "Image enhancement isn't available (the lord-upscale helper is missing)",
+  "media.upscaleFailed": "Could not enhance the picture",
+  "media.upscaleSaveFailed": "Could not save the enhanced picture"
 }

@@ -882,7 +882,7 @@
   "aiStore.used.ear": "Lumo, đọc chính tả",
   "aiStore.used.voice": "Đọc to (❖Esc)",
   "aiStore.used.eye": "Ảnh chụp màn hình (sao chép văn bản)",
-  "aiStore.used.img": "Ảnh, hình nền",
+  "aiStore.used.img": "Tệp (✨ Lumo → Nâng cấp ảnh)",
   "aiStore.state.installed": "Đã cài",
   "aiStore.state.cloud": "Chưa cài",
   "aiStore.state.soon": "Sắp ra mắt",
@@ -1108,5 +1108,15 @@
   "gpus.experimental": "Thử nghiệm",
   "gpus.composedGpu": "Được kết hợp trên card này — thử nghiệm",
   "gpus.composedCpu": "Được bộ xử lý kết hợp",
-  "gpus.desktopNvHint": "Màn hình nền: trình điều khiển tự do (nouveau) vẫn là mặc định. Với trình điều khiển riêng của NVIDIA, tùy chọn từ Cửa hàng, một báo cáo cộng đồng cho thấy màn hình nền được kết hợp trên card (một GTX 1070 với trình điều khiển 580); một báo cáo trước (một RTX 3060 trên LordOS 0.8.8.9) do bộ xử lý kết hợp, và có báo cáo cửa sổ của một số ứng dụng không hiện. Đây là thử nghiệm."
+  "gpus.desktopNvHint": "Màn hình nền: trình điều khiển tự do (nouveau) vẫn là mặc định. Với trình điều khiển riêng của NVIDIA, tùy chọn từ Cửa hàng, một báo cáo cộng đồng cho thấy màn hình nền được kết hợp trên card (một GTX 1070 với trình điều khiển 580); một báo cáo trước (một RTX 3060 trên LordOS 0.8.8.9) do bộ xử lý kết hợp, và có báo cáo cửa sổ của một số ứng dụng không hiện. Đây là thử nghiệm.",
+  "aiStore.try.enhance": "Nâng cấp một ảnh…",
+  "aiStore.try.enhancing": "Đang nâng cấp… {pct}%",
+  "aiStore.try.enhanceOut": "Ảnh phóng to được lưu cạnh ảnh gốc, dưới dạng tệp PNG mới.",
+  "aiStore.try.enhanceNeeds": "Cài mô hình này để dùng thử.",
+  "aiStore.try.enhanced": "Đã lưu thành {path} · {size}, {where}",
+  "aiStore.try.enhancedGpu": "trên card đồ họa",
+  "aiStore.try.enhancedCpu": "trên bộ xử lý",
+  "aiStore.try.enhanceCancelled": "Đã hủy.",
+  "aiStore.try.cancel": "Hủy",
+  "aiStore.try.open": "Mở"
 }

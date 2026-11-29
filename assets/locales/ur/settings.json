@@ -889,7 +889,7 @@
   "aiStore.used.ear": "Lumo، ڈکٹیشن",
   "aiStore.used.voice": "بلند آواز میں پڑھنا (❖Esc)",
   "aiStore.used.eye": "اسکرین شاٹس (متن کاپی کریں)",
-  "aiStore.used.img": "تصاویر، وال پیپرز",
+  "aiStore.used.img": "فائلیں (✨ Lumo ← تصویر بہتر کریں)",
   "aiStore.state.installed": "انسٹال شدہ",
   "aiStore.state.cloud": "انسٹال نہیں",
   "aiStore.state.soon": "جلد آ رہا ہے",
@@ -1115,5 +1115,15 @@
   "gpus.experimental": "تجرباتی",
   "gpus.composedGpu": "اسی کارڈ پر ترتیب دیا جاتا ہے — تجرباتی",
   "gpus.composedCpu": "پروسیسر ترتیب دیتا ہے",
-  "gpus.desktopNvHint": "ڈیسک ٹاپ: مفت ڈرائیور (nouveau) بدستور طے شدہ رہتا ہے۔ NVIDIA کے اپنے ڈرائیور کے ساتھ، جو اسٹور سے اختیاری ہے، کمیونٹی کی ایک رپورٹ میں ڈیسک ٹاپ کارڈ پر ترتیب دیا گیا (ڈرائیور 580 کے ساتھ ایک GTX 1070)؛ ایک پرانی رپورٹ (LordOS 0.8.8.9 پر ایک RTX 3060) میں پروسیسر نے ترتیب دیا، اور کچھ ایپس کی ونڈوز نظر نہ آنے کی اطلاع ملی۔ یہ تجرباتی ہے۔"
+  "gpus.desktopNvHint": "ڈیسک ٹاپ: مفت ڈرائیور (nouveau) بدستور طے شدہ رہتا ہے۔ NVIDIA کے اپنے ڈرائیور کے ساتھ، جو اسٹور سے اختیاری ہے، کمیونٹی کی ایک رپورٹ میں ڈیسک ٹاپ کارڈ پر ترتیب دیا گیا (ڈرائیور 580 کے ساتھ ایک GTX 1070)؛ ایک پرانی رپورٹ (LordOS 0.8.8.9 پر ایک RTX 3060) میں پروسیسر نے ترتیب دیا، اور کچھ ایپس کی ونڈوز نظر نہ آنے کی اطلاع ملی۔ یہ تجرباتی ہے۔",
+  "aiStore.try.enhance": "ایک تصویر بہتر کریں…",
+  "aiStore.try.enhancing": "بہتر کی جا رہی ہے… {pct}%",
+  "aiStore.try.enhanceOut": "بڑی کی گئی تصویر اصل کے ساتھ ایک نئی PNG فائل کے طور پر محفوظ ہوتی ہے۔",
+  "aiStore.try.enhanceNeeds": "آزمانے کے لیے یہ ماڈل انسٹال کریں۔",
+  "aiStore.try.enhanced": "{path} کے طور پر محفوظ · {size}، {where}",
+  "aiStore.try.enhancedGpu": "گرافکس کارڈ پر",
+  "aiStore.try.enhancedCpu": "پروسیسر پر",
+  "aiStore.try.enhanceCancelled": "منسوخ کر دیا گیا۔",
+  "aiStore.try.cancel": "منسوخ کریں",
+  "aiStore.try.open": "کھولیں"
 }
