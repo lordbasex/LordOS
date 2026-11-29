@@ -826,6 +826,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Backups no longer end the whole session; a destination in the home folder is refused** (found on the maintainer's
+  computer on 2026-11-29). The folder picker had saved the home folder itself as the destination. The first backup
+  started at once, and after that one began 5 minutes after every login. Each time it ended lord-server, and with it
+  the session, without a word in any log: four times in 16 minutes. The cause was the folder walk in
+  `server/src/backup/engine.c`. It recursed once per folder level with three to five `PATH_MAX` buffers in each frame,
+  about 21 KB per level (`-fstack-usage`), on a thread with a 512 KB stack. A home with folders 22 levels deep (common
+  under `~/.local/share`) overflowed it. The watchdog's crash handler couldn't run either, because only the main thread
+  had an alternate signal stack (fixed below). Now:
+  - the walk, the copy of a running machine's disks and the restore keep their path buffers on the heap, one block
+    per level. A level takes about 1.3 KB, so `MAX_DEPTH` (128) fits in about 170 KB. The backup thread's stack is
+    1 MB as a margin;
+  - Backups refuses a destination that is the home folder or a folder inside it on the home's disk. The message is
+    `backup.destInHome` (en: "The home folder, or a folder inside it, can't be the backup destination: that is what
+    gets backed up, so the copy would sit on the same disk as the files it protects. Choose another disk"; es: *La
+    carpeta personal, o una carpeta dentro de ella, no puede ser el destino de la copia…*; pt: *A pasta pessoal, ou uma
+    pasta dentro dela, não pode ser o destino do backup…*; in all 35 languages). A disk mounted inside the home is
+    still allowed: it is another filesystem, which the walk never enters. A destination saved like this before is not
+    run. The app shows the same reason, as for a Cloud folder (#208);
+  - `server/tests/backup_test.c` backs up and restores a 120-level tree on a thread with a 256 KB stack (the old code
+    crashed on it) and checks the destination test (`bk_dest_in_source`): the home itself, a folder inside it, a
+    sibling whose name starts the same, another filesystem.
 - **Window corners: a Linux app that draws its own title bar is rounded like every other window, and a maximized
   window in a style with gaps keeps its corners** (0.8.9.6.3~ws185 QA, seen in Celeste and Meridian). Google Chrome's
   profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window

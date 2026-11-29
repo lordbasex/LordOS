@@ -47,6 +47,7 @@
   "backup.destNotAllowed": "Esse destino não é permitido",
   "backup.destOutside": "O destino precisa estar na sua pasta pessoal ou em um dos seus discos",
   "backup.destCloud": "Uma pasta da nuvem não pode ser o destino do backup: os instantâneos precisam de links físicos, que uma conta na nuvem não tem, e os arquivos dela continuam sendo enviados mesmo depois que o backup é parado. Escolha um disco ou uma pasta deste computador",
+  "backup.destInHome": "A pasta pessoal, ou uma pasta dentro dela, não pode ser o destino do backup: é ela que é copiada, então a cópia ficaria no mesmo disco que os arquivos que protege. Escolha outro disco",
   "backup.destUnwritable": "Não é possível gravar no destino",
   "backup.interrupted": "Foi interrompida",
   "backup.locked": "As cópias estão criptografadas: desbloqueie-as primeiro",

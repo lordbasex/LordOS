@@ -98,6 +98,11 @@ int  bk_restore(const char *machine, const char *id, const char *rel, const char
 /* Safe rel: relative, no "..", ".", "//" or control characters. "" is valid. */
 int  bk_rel_valid(const char *rel);
 
+/* 1 when a destination (a real path) is the home folder itself or a folder inside it on the home's own filesystem:
+ * what is backed up, so the copy would sit on the disk it protects (backup.destInHome). A disk mounted inside the
+ * home is another filesystem, which the walk never enters: 0. Paths that can't be checked count as inside. */
+int  bk_dest_in_source(const char *dest_real, const char *home_real);
+
 /* Several files and folders at once (GitHub #231): each item is restored by bk_restore, one after the other, with every
  * check it does for one (the same validation, nothing outside the snapshot, nothing where lord.fs may not write). The
  * list is checked whole before anything is restored: 1 to BK_RESTORE_MAX items, each a bk_rel_valid path; "" (the

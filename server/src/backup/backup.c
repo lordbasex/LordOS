@@ -150,6 +150,8 @@ static int valid_dest(const char *in, char *real, size_t n, char *err, size_t en
      * file would be copied again each time), and what was written keeps going up from rclone's queue after the backup
      * is stopped or its destination dropped: thousands of small files for hours, with the provider's rate limits */
     if (fsops_cloud_path(r)) { lerr_set(err, en, "backup.destCloud", NULL); return -1; }
+    /* the home folder (or a folder of it, on its disk) is what is copied: the folder picker saved ~ itself once */
+    if (bk_dest_in_source(r, home)) { lerr_set(err, en, "backup.destInHome", NULL); return -1; }
     if (access(r, W_OK)) { lerr_set(err, en, "backup.destUnwritable", NULL); return -1; }
     snprintf(real, n, "%s", r);
     return 0;
@@ -346,6 +348,14 @@ static void do_snapshot(void) {
         last.ok = 0;
         last.when = last_try = time(NULL);
         snprintf(last_error, sizeof last_error, "backup.destCloud");
+        emit();
+        return;
+    }
+    if (bk_dest_in_source(dreal, home)) {
+        /* a destination saved before 0.8.9.6.3 in the home folder itself: no run, and the reason in the app */
+        last.ok = 0;
+        last.when = last_try = time(NULL);
+        snprintf(last_error, sizeof last_error, "backup.destInHome");
         emit();
         return;
     }
@@ -626,7 +636,7 @@ int backup_start(const char *h, const char *u) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    pthread_attr_setstacksize(&a, 512 << 10);
+    pthread_attr_setstacksize(&a, 1 << 20);           /* the walk takes about 1.3 KB per folder level (engine.c) */
     if (pthread_create(&t, &a, thread_main, NULL)) { close(efd); efd = -1; return -1; }
     started = 1;
     return 0;

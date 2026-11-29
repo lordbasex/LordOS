@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,6 +241,79 @@ static void test_crypt(void) {
 /* the caller's hold: only the machine's disks folder */
 static int holds;
 static int hold_cb(BkRun *r, const char *rel) { (void)r; if (strcmp(rel, "Machines/a.lordvm/disks")) return 0; holds++; return 1; }
+
+/* 0.8.9.6.3: a home 22 levels deep overflowed the backup thread's 512 KB stack (about 21 KB of path buffers per
+ * level), which ended the whole session silently. Now a tree MAX_DEPTH-deep is backed up and restored on a thread
+ * with half of that stack. */
+#define DEEP_LEVELS 120
+#ifdef __SANITIZE_ADDRESS__
+#define DEEP_STACK (4 << 20)            /* AddressSanitizer's red zones make every frame several times larger */
+#else
+#define DEEP_STACK (256 << 10)
+#endif
+static char deep_machine[PATH_MAX], deep_rel[PATH_MAX];
+static BkRun deep_run;
+static BkRestore deep_rest;
+static int deep_snap_rc = -9, deep_rest_rc = -9;
+static void *deep_snap(void *arg) { (void)arg; deep_snap_rc = bk_snapshot(&deep_run, time(NULL) - 60); return NULL; }
+static void *deep_restore(void *arg) {
+    (void)arg;
+    deep_rest_rc = bk_restore(deep_machine, deep_run.id, "Deep", H, 0, " (restored)", &deep_rest);
+    return NULL;
+}
+static void on_small_stack(void *(*fn)(void *)) {
+    pthread_t t;
+    pthread_attr_t a;
+    pthread_attr_init(&a);
+    pthread_attr_setstacksize(&a, DEEP_STACK);
+    if (pthread_create(&t, &a, fn, NULL)) { perror("pthread_create"); exit(2); }
+    pthread_join(t, NULL);
+    pthread_attr_destroy(&a);
+}
+/* the destination check (backup.c valid_dest, do_snapshot): the home itself or a folder of it on its disk is refused */
+static void test_dest_in_source(void) {
+    char p[PATH_MAX], other[PATH_MAX];
+    CHECK(bk_dest_in_source(H, H) == 1, "the home folder itself");
+    snprintf(p, sizeof p, "%s/sub", H);
+    CHECK(bk_dest_in_source(p, H) == 1, "a folder inside the home");
+    snprintf(p, sizeof p, "%s/sub-not-there", H);
+    CHECK(bk_dest_in_source(p, H) == 1, "inside, but it can't be checked: refused");
+    snprintf(other, sizeof other, "%s-sibling", H);
+    CHECK(bk_dest_in_source(other, H) == 0, "a sibling whose name starts like the home's");
+    CHECK(bk_dest_in_source(T, H) == 0, "the folder above the home");
+    CHECK(bk_dest_in_source("/", H) == 0 && bk_dest_in_source(H, "") == 0 && bk_dest_in_source(NULL, H) == 0, "edge cases");
+    /* a disk mounted inside the home (another st_dev): /proc stands in, as "home" */
+    struct stat a, b;
+    if (!stat("/proc/self", &a) && !stat("/", &b) && a.st_dev != b.st_dev)
+        CHECK(bk_dest_in_source("/proc/self", "/") == 0, "another filesystem inside it is allowed");
+}
+
+static void test_deep(void) {
+    char p[PATH_MAX];
+    size_t o = (size_t)snprintf(deep_rel, sizeof deep_rel, "Deep");
+    mk("Deep");
+    for (int i = 1; i < DEEP_LEVELS; i++) {
+        o += (size_t)snprintf(deep_rel + o, sizeof deep_rel - o, "/d");
+        mk(deep_rel);
+    }
+    snprintf(p, sizeof p, "%s/leaf.txt", deep_rel);
+    put(p, "leaf\n");
+    snprintf(deep_machine, sizeof deep_machine, "%s/deepdest/host-user", T);
+    memset(&deep_run, 0, sizeof deep_run);
+    deep_run.home = H; deep_run.machine = deep_machine; deep_run.min_free = 1;
+    on_small_stack(deep_snap);
+    CHECK(deep_snap_rc == 0, "a %d-level tree backed up on a 256 KB stack (%d: %s)", DEEP_LEVELS, deep_snap_rc, deep_run.error);
+    char q[PATH_MAX], buf[64];
+    snprintf(q, sizeof q, "%s/%s/%s/leaf.txt", deep_machine, deep_run.id, deep_rel);
+    CHECK(!slurp(q, buf, sizeof buf) && !strcmp(buf, "leaf\n"), "the deepest file is in the snapshot");
+    snprintf(q, sizeof q, "%s/Deep", H);
+    char cmd[PATH_MAX + 32];
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", q);
+    if (system(cmd)) { /* checked below */ }
+    on_small_stack(deep_restore);
+    snprintf(q, sizeof q, "%s/%s/leaf.txt", H, deep_rel);
+    CHECK(deep_rest_rc == 0 && !slurp(q, buf, sizeof buf) && !strcmp(buf, "leaf\n"), "and restored on a 256 KB stack (%d: %s)", deep_rest_rc, deep_rest.error);
+}
 
 static void count_step(void *ud, int i) { (void)i; (*(int *)ud)++; }
 
@@ -500,6 +574,8 @@ int main(void) {
     CHECK(bk_delete(M, "../../x") != 0, "delete with an invalid name");
 
     test_crypt();
+    test_dest_in_source();
+    test_deep();
 
     char cmd[PATH_MAX + 32];
     snprintf(cmd, sizeof cmd, "chmod -R u+w '%s' && rm -rf '%s'", T, T);
