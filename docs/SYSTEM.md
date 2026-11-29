@@ -657,7 +657,10 @@ user's ones:
   how to use them is in `docs/perf/MEMORY-HEAPTRACK.md`. One report is a trim and a few reads of `/proc`.
 - **The previous session.** At login `compositor.log` and `shell.log` become `.prev` (they used to be
   truncated, losing the crash that ended the session). Only this does: `.prev` always means "the
-  previous session", never the overflow of the current one (that is `.old`, below).
+  previous session", never the overflow of the current one (that is `.old`, below). Since 0.8.9.6.3 the two
+  sessions before it are kept too, as `.prev2` and `.prev3` (newest first), so a session that ends at once again
+  and again (the 2026-11-29 backup crash) no longer erases the first one's evidence. The Logs app still shows only
+  `.prev`; the older two are read from the folder. At most about 100 MB per user (3 × 2 files × the 16 MB cap).
 - **Rotation.** `/etc/logrotate.d/lordos` (`packaging/logrotate/lordos`; logrotate is a Recommends)
   rotates only the root daemons' files directly in `/var/log/lordos`: daily, 7 copies, compressed,
   `copytruncate` (the writer is the daemon's `lord-log` child holding the file with `O_APPEND`). Root's

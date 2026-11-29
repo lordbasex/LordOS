@@ -47,6 +47,7 @@
   "backup.destNotAllowed": "Destinasi itu tidak dibenarkan",
   "backup.destOutside": "Destinasi mesti berada dalam folder rumah anda atau pada salah satu cakera anda",
   "backup.destCloud": "Folder Awan tidak boleh menjadi destinasi sandaran: petikan memerlukan pautan keras, yang tiada pada akaun awan, dan failnya terus dimuat naik walaupun selepas sandaran dihentikan. Pilih cakera atau folder pada komputer ini",
+  "backup.destInHome": "Folder rumah, atau folder di dalamnya, tidak boleh menjadi destinasi sandaran: itulah yang disandarkan, jadi salinan akan berada pada cakera yang sama dengan fail yang dilindunginya. Pilih cakera lain",
   "backup.destUnwritable": "Tidak dapat menulis ke destinasi",
   "backup.interrupted": "Ia telah terganggu",
   "backup.locked": "Sandaran disulitkan: buka kuncinya dahulu",

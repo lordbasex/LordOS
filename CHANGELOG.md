@@ -898,6 +898,63 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   style gives (`previewView` in `sdk/themecatalog.js`, the same rule as `themeModePatch`): the mode that style was left
   in, else its declared mode, else the mode now; the style in use, and Mode → Automatic, still open on the mode now. It
   is chosen again whenever another style is selected. Tested by `tests/theme_supports_test.mjs`.
+- **A session never ends without a line in the log** (the 2026-11-29 backup crash left none). lord-server now says
+  why it ends, whatever the reason:
+  - **Crashes on any thread.** Every thread lord-server starts gets an alternate signal stack of its own
+    (`server/src/thrstack.c`; lord-server is linked with `-Wl,--wrap=pthread_create`), so the crash report runs even
+    when a worker thread overflows its stack. Until now only the main thread had one, and an overflow on a worker
+    ended the process with no report and no kernel "segfault at" line. The report also names the thread (tid and
+    name). `server/tests/thrstack_test.c` checks that a worker that overflows its stack reaches an `SA_ONSTACK`
+    handler; it fails without the wrapper.
+  - **Who sent the signal.** SIGTERM, SIGINT and now SIGHUP (which used to kill the process silently) end the session
+    cleanly. The line names the sender's pid and uid, and its `/proc` comm and cmdline, read as soon as the signal
+    arrives: `lord-server[1234]: SIGTERM from pid 567 (uid 1000, "pkill", "pkill lord-server"): ending the session`.
+    A signal that reached a worker thread used to be passed on with `pthread_kill`, which showed lord-server itself as
+    the sender. Now the real sender is kept.
+  - **Signals nothing handled.** SIGQUIT, SIGUSR1 and SIGUSR2 off a text console, SIGALRM, SIGVTALRM, SIGPROF, SIGIO,
+    SIGPWR, SIGSTKFLT, SIGXFSZ, SIGSYS, and SIGXCPU when not at real time. Each still ends the process, as before,
+    but first writes the same kind of line.
+  - **Every way out of the main loop** writes `lord-server: the session ends: …`: a signal, the end of `--timeout`, a
+    log out, Ctrl+Alt+Backspace, or poll() failing.
+  - `server/src/sigwho.c` holds the async-signal-safe pieces; `server/tests/sigwho_test.c` tests the names, the
+    cleaning of `/proc` bytes, the line and its cut, and a real read of its own `/proc`.
+- **lord-sessiond logs how each session's lord-server ended**: `lordbasex's session (lord-server pid 63635) ended:
+  killed by SIGSEGV (signal 11)`, or `exit status 0`, and the same for the login screen. Until now the session was
+  started with a double fork and reparented to PID 1, so its exit status was lost and lord-sessiond only saw the
+  monitor connection close. Now the middle process forks once more and stays as the session's parent
+  (`lord-sessreap`, in `server/src/remote/sess.c`). It closes every descriptor but its log, ignores SIGHUP and SIGTERM
+  (lord-sessiond's reload and stop are not meant for it), waits for the session, logs the status and exits. If that
+  extra fork fails, the session starts as before. It is a plain parent, not a subreaper: lord-server's own children
+  still go to PID 1, so the `getppid() == 1` checks in `admin.c`, `doc/helper.c` and `monitor/nvgpu_main.c` are
+  unchanged. With `KillMode=process` it outlives a restart of lord-sessiond, as the sessions do. The wording comes
+  from `sigwho_status` (tested in `server/tests/sigwho_test.c`, including a real child killed by SIGTERM).
+- **The three previous sessions' logs are kept.** At login `compositor.log` and `shell.log` become `.prev`, the
+  `.prev` before them becomes `.prev2`, and `.prev2` becomes `.prev3`. Only one generation was kept before, so the
+  2026-11-29 crashes, which ended a session every 5 minutes, had already erased the first session's log by the time
+  anyone looked. An empty file still doesn't push the others. A symlink in place of an older generation is moved as a
+  name, never followed. `server/tests/lordlog_test.c` checks four sessions in a row, the empty one and the link. The
+  Logs app still lists only `.prev` (docs/SYSTEM.md, "Log files"). A user's folder holds at most about 100 MB.
+- **Backups no longer end the whole session; a destination in the home folder is refused** (found on the maintainer's
+  computer on 2026-11-29). The folder picker had saved the home folder itself as the destination. The first backup
+  started at once, and after that one began 5 minutes after every login. Each time it ended lord-server, and with it
+  the session, without a word in any log: four times in 16 minutes. The cause was the folder walk in
+  `server/src/backup/engine.c`. It recursed once per folder level with three to five `PATH_MAX` buffers in each frame,
+  about 21 KB per level (`-fstack-usage`), on a thread with a 512 KB stack. A home with folders 22 levels deep (common
+  under `~/.local/share`) overflowed it. The watchdog's crash handler couldn't run either, because only the main thread
+  had an alternate signal stack (fixed below). Now:
+  - the walk, the copy of a running machine's disks and the restore keep their path buffers on the heap, one block
+    per level. A level takes about 1.3 KB, so `MAX_DEPTH` (128) fits in about 170 KB. The backup thread's stack is
+    1 MB as a margin;
+  - Backups refuses a destination that is the home folder or a folder inside it on the home's disk. The message is
+    `backup.destInHome` (en: "The home folder, or a folder inside it, can't be the backup destination: that is what
+    gets backed up, so the copy would sit on the same disk as the files it protects. Choose another disk"; es: *La
+    carpeta personal, o una carpeta dentro de ella, no puede ser el destino de la copia…*; pt: *A pasta pessoal, ou uma
+    pasta dentro dela, não pode ser o destino do backup…*; in all 35 languages). A disk mounted inside the home is
+    still allowed: it is another filesystem, which the walk never enters. A destination saved like this before is not
+    run. The app shows the same reason, as for a Cloud folder (#208);
+  - `server/tests/backup_test.c` backs up and restores a 120-level tree on a thread with a 256 KB stack (the old code
+    crashed on it) and checks the destination test (`bk_dest_in_source`): the home itself, a folder inside it, a
+    sibling whose name starts the same, another filesystem.
 - **Window corners: a Linux app that draws its own title bar is rounded like every other window, and a maximized
   window in a style with gaps keeps its corners** (0.8.9.6.3~ws185 QA, seen in Celeste and Meridian). Google Chrome's
   profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window

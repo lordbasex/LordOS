@@ -6,7 +6,8 @@
  *       users/                                root-owned, 0711: nobody can list the user names
  *           <user>/                           the user's own, 0700, made by lord-sessiond at login
  *               compositor.log  shell.log     lord-server's own lines and the shell's (React/QuickJS) ones;
- *                                             the previous session's are kept as <name>.log.prev,
+ *                                             the previous three sessions' as <name>.log.prev,
+ *                                             .prev2 and .prev3 (newest first),
  *                                             what a cap moved aside this session as <name>.log.old
  *               xwayland.log  cloud.log
  *               apps/<app>.log                each isolated native app and each Linux app
@@ -76,7 +77,9 @@ int lordlog_open(const char *path);
  * .prev, which is the previous session's) and the file is emptied in place, so writers holding it with O_APPEND go on at its start. 1 if it did, 0 if it
  * didn't need to, -1 on error. */
 int lordlog_cap(const char *path, off_t cap);
-/* At a session's start: <path> becomes <path>.prev if it has anything (the previous session). */
+/* At a session's start: <path> becomes <path>.prev if it has anything (the previous session); the .prev before it
+ * becomes .prev2, and .prev2 becomes .prev3 (the oldest one kept is replaced). */
+#define LORDLOG_GENERATIONS 3
 void lordlog_rotate(const char *path);
 
 /* ---- the line format ---- */

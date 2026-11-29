@@ -109,6 +109,10 @@ SRC += src/wl/wlcolor.c src/wl/colorconv.c
 # ext-background-effect, one file each
 SRC += src/wl/wlshell.c src/wl/tldrag.c src/wl/tltag.c src/wl/sysbell.c src/wl/xsession.c src/wl/xsstore.c src/wl/bgeffect.c
 SRC += src/wl/xwshell.c
+# (0.8.9.6.3) a session never ends without a word: every thread gets an alternate signal stack for the crash report
+# (thrstack.c, through --wrap=pthread_create), and a signal's sender is logged (sigwho.c)
+SRC += src/thrstack.c src/sigwho.c
+build/lord-server build/lord-server-test: LDFLAGS += -Wl,--wrap=pthread_create
 OBJ := $(SRC:src/%.c=build/obj/%.o)
 HDR := $(wildcard src/*.h src/gpu/*.h src/ui/*.h src/term/*.h src/wl/*.h src/wasm/*.h src/sound/*.h src/pkg/*.h src/net/*.h src/install/*.h src/remote/*.h src/users/*.h src/sec/*.h src/monitor/*.h src/media/*.h src/app/*.h src/doc/*.h src/print/*.h src/fetch/*.h) $(WL_GEN) $(APP_CLIENT_HDR)
 HDR += $(wildcard src/fw/*.h)
@@ -692,6 +696,18 @@ build/kms-recover-test: tests/kms_recover_test.c src/kms.c src/kms.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
 	    -DKMS_TEST -o $@ tests/kms_recover_test.c src/kms.c -lpthread
+	./$@ || { rm -f $@; exit 1; }
+# tests/sigwho_test.c: the sender of a signal, for the log (src/sigwho.c): names, cleaning, the line, a real /proc read
+test: build/sigwho-test
+build/sigwho-test: tests/sigwho_test.c src/sigwho.c src/sigwho.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/sigwho_test.c src/sigwho.c
+	./$@ || { rm -f $@; exit 1; }
+# tests/thrstack_test.c: a worker thread that overflows its stack still runs the SA_ONSTACK crash handler (src/thrstack.c)
+test: build/thrstack-test
+build/thrstack-test: tests/thrstack_test.c src/thrstack.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -Wl,--wrap=pthread_create -o $@ tests/thrstack_test.c src/thrstack.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # tests/wdog_test.c: the compositor's watchdog (src/wdog.c): stalls seen, priority dropped, endless JS stopped
 test: build/wdog-test
@@ -1427,7 +1443,7 @@ SESSIOND_OBJ := build/obj/remote/sessiond.o build/obj/remote/sess.o build/obj/re
                 build/obj/remote/enc.o build/obj/remote/pages.o build/obj/sec/cgroup.o build/obj/remote/netsup.o build/obj/remote/cgsup.o \
                 build/obj/remote/rsec.o build/obj/remote/ipnet.o build/obj/remote/lockout.o build/obj/remote/rtcwire.o build/obj/remote/rtc.o \
                 build/obj/bench/boottest.o build/obj/lordlog.o build/obj/users/admingroups.o \
-                build/obj/remote/greeterscale.o build/obj/outputs.o
+                build/obj/remote/greeterscale.o build/obj/outputs.o build/obj/sigwho.o
 # The remote desktop shows the screen only over WebRTC (docs/REMOTE.md, "Video (WebRTC)"): our own peer in
 # the bridge, on Debian's libsrtp2 and usrsctp (and OpenSSL's DTLS). lord-sessiond can't be built without
 # them (libsrtp2-dev, libusrsctp-dev).

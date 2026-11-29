@@ -47,6 +47,7 @@
   "backup.destNotAllowed": "Destinația nu este permisă",
   "backup.destOutside": "Destinația trebuie să fie în dosarul personal sau pe unul dintre discurile dvs.",
   "backup.destCloud": "Un dosar din cloud nu poate fi destinația copiei de rezervă: instantaneele au nevoie de legături fizice, pe care un cont cloud nu le are, iar fișierele lui continuă să se încarce chiar după oprirea copiei. Alegeți un disc sau un dosar de pe acest computer",
+  "backup.destInHome": "Dosarul personal, sau un dosar din el, nu poate fi destinația copiei de rezervă: el este cel copiat, așa că copia ar sta pe același disc cu fișierele pe care le protejează. Alegeți alt disc",
   "backup.destUnwritable": "Nu se poate scrie în destinație",
   "backup.interrupted": "A fost întreruptă",
   "backup.locked": "Copiile de rezervă sunt criptate: deblocați-le mai întâi",

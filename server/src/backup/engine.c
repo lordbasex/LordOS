@@ -34,6 +34,11 @@
 #define CHUNK (8u << 20)
 #define MAX_DEPTH 128
 
+/* The folder walks below recurse once per level, up to MAX_DEPTH. Their path buffers live on the heap, one block per
+ * level, never in the frame: with PATH_MAX arrays on the stack a level took about 21 KB, and a home 22 levels deep
+ * overflowed the worker thread's 512 KB stack, which ended the whole session without a word (0.8.9.6.3). */
+#define LEVEL_BUF(name, n) char *name = malloc((size_t)(n) * PATH_MAX)
+
 __attribute__((format(printf, 3, 4)))
 static int pathf(char *out, size_t n, const char *fmt, ...) {
     va_list ap;
@@ -47,6 +52,13 @@ static int pathf(char *out, size_t n, const char *fmt, ...) {
 static int under(const char *p, const char *root) {
     size_t n = strlen(root);
     return n > 0 && !strncmp(p, root, n) && (p[n] == 0 || p[n] == '/' || root[n - 1] == '/');
+}
+
+int bk_dest_in_source(const char *dest_real, const char *home_real) {
+    if (!dest_real || !home_real || !home_real[0] || !under(dest_real, home_real)) return 0;
+    struct stat d, h;
+    if (stat(dest_real, &d) || stat(home_real, &h)) return 1;
+    return d.st_dev == h.st_dev;
 }
 
 static int mkdir_p(const char *path, mode_t mode) {
@@ -513,8 +525,15 @@ static int vm_is_disks(const Walk *w, const char *rel) {
 /* A running machine's disks: the previous snapshot's copy (sfd: that disks/ folder) is linked into
  * dst. A link is never followed and temporary names are skipped; where hard links are not possible
  * (FAT) the stored file is copied as it is (already encrypted, if the destination is). */
+static void vm_carry_at(Walk *w, int sfd, const char *dst, const char *rel, int depth, char *buf);
 static void vm_carry(Walk *w, int sfd, const char *dst, const char *rel, int depth) {
     if (depth >= MAX_DEPTH) { w->r->errors++; return; }
+    LEVEL_BUF(buf, 4);
+    if (!buf) { w->r->errors++; return; }
+    vm_carry_at(w, sfd, dst, rel, depth, buf);
+    free(buf);
+}
+static void vm_carry_at(Walk *w, int sfd, const char *dst, const char *rel, int depth, char *buf) {
     int dupfd = dup(sfd);
     DIR *d = dupfd >= 0 ? fdopendir(dupfd) : NULL;
     if (!d) { if (dupfd >= 0) close(dupfd); w->r->errors++; return; }
@@ -536,9 +555,9 @@ static void vm_carry(Walk *w, int sfd, const char *dst, const char *rel, int dep
     }
     closedir(d);
     for (size_t i = 0; i < n; i++) {
-        char dp[PATH_MAX], rp[PATH_MAX];
+        char *dp = buf, *rp = buf + PATH_MAX, *tmp = buf + 2 * PATH_MAX, *target = buf + 3 * PATH_MAX;
         struct stat st;
-        if (check(w) || w->fatal || pathf(dp, sizeof dp, "%s/%s", dst, names[i]) || pathf(rp, sizeof rp, "%s/%s", rel, names[i]) ||
+        if (check(w) || w->fatal || pathf(dp, PATH_MAX, "%s/%s", dst, names[i]) || pathf(rp, PATH_MAX, "%s/%s", rel, names[i]) ||
             fstatat(sfd, names[i], &st, AT_SYMLINK_NOFOLLOW)) {
             free(names[i]);
             continue;
@@ -564,10 +583,9 @@ static void vm_carry(Walk *w, int sfd, const char *dst, const char *rel, int dep
                 w->r->linked++;
                 w->r->bytes += (uint64_t)st.st_size;
             } else {
-                char tmp[PATH_MAX];
                 int in = openat(sfd, names[i], O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY | O_CLOEXEC), out = -1, r = -1;
                 struct stat a;
-                if (in >= 0 && !fstat(in, &a) && S_ISREG(a.st_mode) && !pathf(tmp, sizeof tmp, "%s.bkpart~", dp) &&
+                if (in >= 0 && !fstat(in, &a) && S_ISREG(a.st_mode) && !pathf(tmp, PATH_MAX, "%s.bkpart~", dp) &&
                     (out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600)) >= 0) {
                     r = copy_data(w, in, out);
                     if (!r) {
@@ -585,8 +603,7 @@ static void vm_carry(Walk *w, int sfd, const char *dst, const char *rel, int dep
                 else if (r < 0) w->r->errors++;
             }
         } else if (S_ISLNK(st.st_mode)) {
-            char target[PATH_MAX];
-            ssize_t k = readlinkat(sfd, names[i], target, sizeof target - 1);
+            ssize_t k = readlinkat(sfd, names[i], target, PATH_MAX - 1);
             w->r->files++;
             if (k < 0) w->r->errors++;
             else {
@@ -622,10 +639,17 @@ static int vm_prev_disks(const Walk *w, const char *rel) {
 
 static void walk(Walk *w, const char *rel, int depth);
 
+static void entry_at(Walk *w, const char *rel, int depth, char *buf);
 static void entry(Walk *w, const char *rel, int depth) {
     if (check(w) || w->fatal) return;
-    char src[PATH_MAX], dst[PATH_MAX];
-    if (pathf(src, sizeof src, "%s/%s", w->src, rel) || pathf(dst, sizeof dst, "%s/%s", w->dst, rel)) { w->r->errors++; return; }
+    LEVEL_BUF(buf, 3);
+    if (!buf) { w->r->errors++; return; }
+    entry_at(w, rel, depth, buf);
+    free(buf);
+}
+static void entry_at(Walk *w, const char *rel, int depth, char *buf) {
+    char *src = buf, *dst = buf + PATH_MAX, *target = buf + 2 * PATH_MAX;
+    if (pathf(src, PATH_MAX, "%s/%s", w->src, rel) || pathf(dst, PATH_MAX, "%s/%s", w->dst, rel)) { w->r->errors++; return; }
     struct stat st;
     if (lstat(src, &st)) { if (errno != ENOENT) w->r->errors++; return; }
     if (w->vm.on && vm_temp(w, rel)) return;
@@ -672,8 +696,7 @@ static void entry(Walk *w, const char *rel, int depth) {
     if (S_ISLNK(st.st_mode)) {
         if (w->counting) { w->r->total_files++; return; }
         w->r->files++;
-        char target[PATH_MAX];
-        ssize_t k = readlink(src, target, sizeof target - 1);
+        ssize_t k = readlink(src, target, PATH_MAX - 1);
         if (k < 0) { w->r->errors++; return; }
         target[k] = 0;
         unlink(dst);
@@ -687,9 +710,16 @@ static void entry(Walk *w, const char *rel, int depth) {
 
 static int cmp_str(const void *a, const void *b) { return strcmp(*(char *const *)a, *(char *const *)b); }
 
+static void walk_at(Walk *w, const char *rel, int depth, char *buf);
 static void walk(Walk *w, const char *rel, int depth) {
-    char dir[PATH_MAX];
-    if (pathf(dir, sizeof dir, "%s%s%s", w->src, rel[0] ? "/" : "", rel)) { w->r->errors++; return; }
+    LEVEL_BUF(buf, 2);
+    if (!buf) { w->r->errors++; return; }
+    walk_at(w, rel, depth, buf);
+    free(buf);
+}
+static void walk_at(Walk *w, const char *rel, int depth, char *buf) {
+    char *dir = buf, *r = buf + PATH_MAX;
+    if (pathf(dir, PATH_MAX, "%s%s%s", w->src, rel[0] ? "/" : "", rel)) { w->r->errors++; return; }
     int fd = open(dir, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     DIR *d = fd >= 0 ? fdopendir(fd) : NULL;
     if (!d) { if (fd >= 0) close(fd); w->r->errors++; return; }
@@ -712,10 +742,9 @@ static void walk(Walk *w, const char *rel, int depth) {
     closedir(d);
     if (n) qsort(names, n, sizeof *names, cmp_str);
     for (size_t i = 0; i < n; i++) {
-        char r[PATH_MAX];
         size_t len = strlen(names[i]);
         int skip = len > 8 && !strcmp(names[i] + len - 8, ".bkpart~");
-        if (!skip && !pathf(r, sizeof r, "%s%s%s", rel, rel[0] ? "/" : "", names[i]) && !excluded(w, r)) {
+        if (!skip && !pathf(r, PATH_MAX, "%s%s%s", rel, rel[0] ? "/" : "", names[i]) && !excluded(w, r)) {
             if (w->r->hold && w->r->hold(w->r, r)) { if (!w->counting) w->r->skipped++; }
             else entry(w, r, depth);
         }
@@ -907,19 +936,26 @@ static int restore_file(Rest *x, const char *src, const char *dst, const struct 
     return 0;
 }
 
+static void restore_entry_at(Rest *x, const char *src, const char *dst, int depth, char *buf);
 static void restore_entry(Rest *x, const char *src, const char *dst, int depth) {
     if (rcancel(x) || depth > MAX_DEPTH) return;
+    LEVEL_BUF(buf, 5);
+    if (!buf) { x->o->errors++; return; }
+    restore_entry_at(x, src, dst, depth, buf);
+    free(buf);
+}
+static void restore_entry_at(Rest *x, const char *src, const char *dst, int depth, char *buf) {
+    char *target = buf, *s2 = buf + PATH_MAX, *d2 = buf + 2 * PATH_MAX, *l = buf + 3 * PATH_MAX, *tmp = buf + 4 * PATH_MAX;
     struct stat st, cur;
     if (lstat(src, &st)) { x->o->errors++; return; }
     if (!writable_target(dst)) { x->o->skipped++; return; }
     int exists = lstat(dst, &cur) == 0;
-    char target[PATH_MAX];
-    snprintf(target, sizeof target, "%s", dst);
+    snprintf(target, PATH_MAX, "%s", dst);
 
     if (S_ISDIR(st.st_mode)) {
         if (exists && !S_ISDIR(cur.st_mode)) {
             if (x->replace) { if (unlink(dst)) { x->o->errors++; return; } x->o->replaced++; exists = 0; }
-            else if (alt_name(dst, x->suffix, target, sizeof target)) { x->o->errors++; return; }
+            else if (alt_name(dst, x->suffix, target, PATH_MAX)) { x->o->errors++; return; }
             else { x->o->kept_both++; exists = 0; }
         }
         if (!exists && mkdir(target, 0700)) { x->o->errors++; return; }
@@ -936,8 +972,7 @@ static void restore_entry(Rest *x, const char *src, const char *dst, int depth) 
         }
         closedir(d);
         for (size_t i = 0; i < n; i++) {
-            char s2[PATH_MAX], d2[PATH_MAX];
-            if (!pathf(s2, sizeof s2, "%s/%s", src, names[i]) && !pathf(d2, sizeof d2, "%s/%s", target, names[i]))
+            if (!pathf(s2, PATH_MAX, "%s/%s", src, names[i]) && !pathf(d2, PATH_MAX, "%s/%s", target, names[i]))
                 restore_entry(x, s2, d2, depth + 1);
             free(names[i]);
         }
@@ -958,17 +993,16 @@ static void restore_entry(Rest *x, const char *src, const char *dst, int depth) 
             return;
         }
         if (S_ISDIR(cur.st_mode) || !x->replace) {
-            if (alt_name(dst, x->suffix, target, sizeof target)) { x->o->errors++; return; }
+            if (alt_name(dst, x->suffix, target, PATH_MAX)) { x->o->errors++; return; }
             x->o->kept_both++;
         } else x->o->replaced++;
     }
     int r;
     if (S_ISREG(st.st_mode)) r = restore_file(x, src, target, &st);
     else {
-        char l[PATH_MAX], tmp[PATH_MAX];
-        ssize_t k = readlink(src, l, sizeof l - 1);
+        ssize_t k = readlink(src, l, PATH_MAX - 1);
         r = -1;
-        if (k >= 0 && !pathf(tmp, sizeof tmp, "%s.bkpart~", target)) {
+        if (k >= 0 && !pathf(tmp, PATH_MAX, "%s.bkpart~", target)) {
             l[k] = 0;
             unlink(tmp);
             r = symlink(l, tmp) || rename(tmp, target) ? -1 : 0;   /* rename replaces the link, it does not follow it */

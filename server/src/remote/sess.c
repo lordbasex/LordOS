@@ -11,6 +11,7 @@
 #include "rsec.h"
 #include "../par.h"
 #include "../lordlog.h"
+#include "../sigwho.h"
 
 #include <crypt.h>
 #include <ctype.h>
@@ -24,6 +25,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/file.h>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
 #include <sys/resource.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -290,8 +293,32 @@ static int binary_ok(void) {
     return 1;
 }
 
+/* The parent of a session's lord-server, and only that (0.8.9.6.3): it waits for it and logs how it ended, its exit
+ * status or the signal that killed it, which nobody could tell before (the session was reparented to PID 1). Nothing of
+ * lord-sessiond's stays open in it but its log (stderr); it never talks to anyone and leaves with the session. It is not
+ * a subreaper: lord-server's own children still go to PID 1 when it ends, so their "getppid() == 1" checks (admin.c,
+ * doc/helper.c, monitor/nvgpu_main.c) keep working. */
+static void session_reaper(pid_t pid, const char *user, int greeter) {
+    syscall(SYS_close_range, 3, ~0u, 0);
+    prctl(PR_SET_NAME, "lord-sessreap");
+    signal(SIGHUP, SIG_IGN);                /* lord-sessiond's reload and stop are not for it */
+    signal(SIGTERM, SIG_IGN);
+    signal(SIGPIPE, SIG_IGN);
+    int st = 0;
+    pid_t r;
+    while ((r = waitpid(pid, &st, 0)) < 0 && errno == EINTR) {}
+    if (r == pid) {
+        char how[64];
+        sigwho_status(st, how, sizeof how);
+        if (greeter) sd_log("the login screen (lord-server pid %d, as %s) ended: %s", (int)pid, user, how);
+        else sd_log("%s's session (lord-server pid %d) ended: %s", user, (int)pid, how);
+    }
+    _exit(0);
+}
+
 /* lord-server --headless as that user (starts as root and drops privileges with --user,
- * same as the monitor's). The grandchild records itself in the shared list before exec. */
+ * same as the monitor's). The great-grandchild records itself in the shared list before exec; its parent is
+ * session_reaper. */
 static void spawn(const struct passwd *pw, const char *rt, const char *lang, int w, int h, int greeter) {
     char size[32], xdg[128], user[40], home[600];
     snprintf(size, sizeof size, "%dx%d", w & ~1, h & ~1);
@@ -303,6 +330,9 @@ static void spawn(const struct passwd *pw, const char *rt, const char *lang, int
     if (pid == 0) {
         setsid();
         if (fork() != 0) _exit(0);         /* grandchild: not left as anyone's child here */
+        /* the reaper above the session; if that fork fails the session starts without one, as before */
+        pid_t sp = fork();
+        if (sp > 0) session_reaper(sp, user, greeter);
         signal(SIGTERM, SIG_DFL);
         signal(SIGHUP, SIG_DFL);
         if (!greeter) {

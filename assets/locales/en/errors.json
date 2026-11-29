@@ -47,6 +47,7 @@
   "backup.destNotAllowed": "That destination is not allowed",
   "backup.destOutside": "The destination must be in your home folder or on one of your disks",
   "backup.destCloud": "A Cloud folder can’t be a backup destination: snapshots need hard links, which a cloud account doesn’t have, and its files keep uploading even after the backup is stopped. Choose a disk or a folder on this computer",
+  "backup.destInHome": "The home folder, or a folder inside it, can’t be the backup destination: that is what gets backed up, so the copy would sit on the same disk as the files it protects. Choose another disk",
   "backup.destUnwritable": "Cannot write to the destination",
   "backup.interrupted": "It was interrupted",
   "backup.locked": "Backups are encrypted: unlock them first",

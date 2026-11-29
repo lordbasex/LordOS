@@ -47,6 +47,7 @@
   "backup.destNotAllowed": "Ez a cél nem engedélyezett",
   "backup.destOutside": "A célnak a saját mappájában vagy az egyik lemezén kell lennie",
   "backup.destCloud": "Felhőmappa nem lehet a mentés célja: a pillanatképekhez rögzített hivatkozások kellenek, amelyek egy felhőfiókban nincsenek, és a fájljai a mentés leállítása után is tovább töltődnek fel. Válasszon lemezt vagy mappát ezen a számítógépen",
+  "backup.destInHome": "A saját mappa vagy egy benne lévő mappa nem lehet a mentés célja: éppen azt menti a rendszer, így a másolat ugyanazon a lemezen lenne, mint a fájlok, amelyeket véd. Válasszon másik lemezt",
   "backup.destUnwritable": "A cél nem írható",
   "backup.interrupted": "Megszakadt",
   "backup.locked": "A biztonsági mentések titkosítottak: előbb oldja fel őket",

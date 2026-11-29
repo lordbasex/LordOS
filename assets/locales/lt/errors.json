@@ -47,6 +47,7 @@
   "backup.destNotAllowed": "Ši paskirties vieta neleidžiama",
   "backup.destOutside": "Paskirties vieta turi būti jūsų namų aplanke arba viename iš jūsų diskų",
   "backup.destCloud": "Debesies aplankas negali būti atsarginės kopijos paskirtis: momentinėms kopijoms reikia kietųjų nuorodų, kurių debesies paskyra neturi, o jos failai toliau įkeliami net sustabdžius atsarginį kopijavimą. Pasirinkite diską ar aplanką šiame kompiuteryje",
+  "backup.destInHome": "Namų aplankas ar aplankas jame negali būti atsarginės kopijos paskirtis: būtent jis kopijuojamas, todėl kopija liktų tame pačiame diske kaip ir failai, kuriuos ji saugo. Pasirinkite kitą diską",
   "backup.destUnwritable": "Į paskirties vietą rašyti negalima",
   "backup.interrupted": "Darbas buvo nutrauktas",
   "backup.locked": "Atsarginės kopijos užšifruotos: pirmiausia jas atrakinkite",

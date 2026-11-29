@@ -45,6 +45,8 @@
 #include "canvas.h"
 #include "par.h"
 #include "wdog.h"
+#include "sigwho.h"
+#include <stdatomic.h>
 #include "lord_version.h"
 #include "input.h"
 #include "inputkind.h"
@@ -3412,9 +3414,55 @@ static void usage(const char *argv0) {
                     "          " USAGE_HEADLESS " [--timeout s] [--debug] [--profile]\n", argv0);
 }
 
-/* SIGINT or SIGTERM that reached a worker thread: to the main loop's signalfd */
+/* SIGINT, SIGTERM or SIGHUP that reached a worker thread (or SIGHUP, which no thread blocks): who sent it is kept,
+ * with its /proc comm and cmdline read right now (before it can exit), and it goes on to the main loop's signalfd,
+ * SIGHUP as SIGTERM, where it ends the session with a line naming the sender. pthread_kill alone would show
+ * lord-server itself as the sender. Also SIGUSR1/SIGUSR2 on a text console (vt_signal), passed on as they are. */
 static pthread_t loop_thread;
-static void forward_stop(int sig) { pthread_kill(loop_thread, sig); }
+static pid_t loop_pid;                          /* a child forked without exec inherits the handler: not ours there */
+static atomic_int stop_fwd;                     /* the signal kept below, 0 none */
+static int stop_pid;
+static unsigned stop_uid;
+static char stop_comm[SIGWHO_COMM], stop_cmd[SIGWHO_CMD];
+static void forward_stop(int sig, siginfo_t *si, void *uc) {
+    (void)uc;
+    int saved = errno;
+    if (getpid() != loop_pid) { signal(sig, SIG_DFL); raise(sig); errno = saved; return; }
+    if ((sig == SIGINT || sig == SIGTERM || sig == SIGHUP) && !atomic_load(&stop_fwd)) {
+        stop_pid = si && si->si_code <= 0 ? si->si_pid : 0;     /* > 0: the kernel sent it, si_pid means nothing */
+        stop_uid = si ? si->si_uid : 0;
+        sigwho_read(stop_pid, stop_comm, stop_cmd);
+        atomic_store(&stop_fwd, sig);
+    }
+    pthread_kill(loop_thread, sig == SIGHUP ? SIGTERM : sig);
+    errno = saved;
+}
+
+/* A signal whose default action ends the process and that nothing here handles (SIGQUIT, SIGALRM, SIGUSR1/2 off a
+ * text console…): until 0.8.9.6.3 any of them ended the session without a word. Now one line says which and from
+ * whom, then the default action happens as before (SA_RESETHAND, raised again). */
+static void fatal_signal(int sig, siginfo_t *si, void *uc) {
+    (void)uc;
+    int pid = si && si->si_code <= 0 ? si->si_pid : 0;
+    char comm[SIGWHO_COMM], cmd[SIGWHO_CMD], line[512];
+    sigwho_read(pid, comm, cmd);
+    size_t n = sigwho_format(line, sizeof line, (int)getpid(), sig, pid, si ? si->si_uid : 0, comm, cmd,
+                             "its default action ends lord-server, and the session, now");
+    if (write(2, line, n) < 0) {}
+    raise(sig);                                 /* the default action again (SA_RESETHAND), once this returns */
+}
+
+static void fatal_signals_logged(void) {
+    static const int sigs[] = { SIGQUIT, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGIO, SIGPWR, SIGSTKFLT,
+                                SIGXFSZ, SIGXCPU, SIGSYS };
+    struct sigaction sa = { .sa_sigaction = fatal_signal, .sa_flags = SA_SIGINFO | SA_RESETHAND | SA_ONSTACK };
+    sigemptyset(&sa.sa_mask);
+    for (size_t i = 0; i < sizeof sigs / sizeof *sigs; i++) {
+        struct sigaction cur;
+        /* only where nothing handles it yet: SIGXCPU is par.c's at real time */
+        if (!sigaction(sigs[i], NULL, &cur) && !(cur.sa_flags & SA_SIGINFO) && cur.sa_handler == SIG_DFL) sigaction(sigs[i], &sa, NULL);
+    }
+}
 
 /* (0.8.9.1) one memory report: the process (status, huge pages), glibc's heap (mallinfo2: in use against free
  * but kept), the QuickJS runtime, the image cache, the per-display scenes. Measured right after a malloc_trim. */
@@ -3770,10 +3818,13 @@ int main(int argc, char **argv) {
     /* the worker threads started before this don't block them, and the default action there would
      * end the process without leaving the loop: the end of a session must always run */
     loop_thread = pthread_self();
-    struct sigaction stop_sa = { .sa_handler = forward_stop, .sa_flags = SA_RESTART };
+    loop_pid = getpid();
+    struct sigaction stop_sa = { .sa_sigaction = forward_stop, .sa_flags = SA_RESTART | SA_SIGINFO };
     sigemptyset(&stop_sa.sa_mask);
     sigaction(SIGINT, &stop_sa, NULL);
     sigaction(SIGTERM, &stop_sa, NULL);
+    sigaction(SIGHUP, &stop_sa, NULL);      /* not blocked: children started without a mask of their own keep getting it */
+    fatal_signals_logged();                 /* before the text-console code below takes SIGUSR1/SIGUSR2 */
     keylag_init(s.greeter);                 /* key latency trace, only with LORD_INPUT_DEBUG=1 (keylag.h) */
     fpipe_init(&fpipe, getenv("LORD_PIPELINE"));
     fprintf(stderr, "lord-server: frame pipeline %s (LORD_PIPELINE: unset or 0 off, 1 while frames are heavy, 2 always)\n",
@@ -3786,7 +3837,7 @@ int main(int argc, char **argv) {
         sigaddset(&vm, SIGUSR1);
         sigaddset(&vm, SIGUSR2);
         sigprocmask(SIG_BLOCK, &vm, NULL);
-        struct sigaction fw = { .sa_handler = forward_stop, .sa_flags = SA_RESTART };   /* a worker thread passes it on */
+        struct sigaction fw = { .sa_sigaction = forward_stop, .sa_flags = SA_RESTART | SA_SIGINFO };   /* a worker thread passes it on */
         sigemptyset(&fw.sa_mask);
         sigaction(SIGUSR1, &fw, NULL);
         sigaction(SIGUSR2, &fw, NULL);
@@ -3797,6 +3848,7 @@ int main(int argc, char **argv) {
     }
 
     double start = now_ms();
+    const char *end_why = NULL;            /* why the loop below ended, for the log */
     /* the watchdog (wdog.h): a stall of this loop never leaves the desktop frozen at real time */
     wdog_start();
     wdog_busy(mono_ns());
@@ -4033,7 +4085,7 @@ int main(int argc, char **argv) {
         for (int i = 0; i < OUT_MAX; i++) if (s.out[i].kms.recover && (wait < 0 || wait > 50)) wait = 50;
         if (timeout_ms > 0) {
             double left = start + timeout_ms - now_ms();
-            if (left <= 0) break;
+            if (left <= 0) { end_why = "the end of --timeout"; break; }
             if (wait < 0 || wait > left) wait = (int)left + 1;
         }
 
@@ -4100,7 +4152,7 @@ int main(int argc, char **argv) {
         n += nvm;
         wdog_idle();
         int ready = poll(pfd, n, wait);
-        if (ready < 0 && errno != EINTR) { perror("poll"); break; }
+        if (ready < 0 && errno != EINTR) { perror("poll"); end_why = "poll() failed"; break; }
         loop_wake = mono_ns();                  /* LordBench's frame phases: the next frame starts from here */
         wdog_busy(loop_wake);
         loop_wake_flip = 0;
@@ -4140,11 +4192,24 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        if (pfd[1].revents & POLLIN) {                 /* SIGINT or SIGTERM: who sent it, for the log */
+        if (pfd[1].revents & POLLIN) {                 /* SIGINT, SIGTERM (or SIGHUP, as SIGTERM): who sent it, for the log */
             struct signalfd_siginfo si;
-            if (read(pfd[1].fd, &si, sizeof si) == (ssize_t)sizeof si)
-                fprintf(stderr, "lord-server: %s from pid %u (uid %u): ending the session\n",
-                        si.ssi_signo == SIGTERM ? "SIGTERM" : "SIGINT", si.ssi_pid, si.ssi_uid);
+            if (read(pfd[1].fd, &si, sizeof si) == (ssize_t)sizeof si) {
+                int sig = (int)si.ssi_signo, pid = si.ssi_code <= 0 ? (int)si.ssi_pid : 0;
+                unsigned uid = si.ssi_uid;
+                char comm[SIGWHO_COMM], cmd[SIGWHO_CMD], line[512];
+                int fwd = atomic_exchange(&stop_fwd, 0);
+                if (fwd && pid == (int)getpid()) {     /* passed on by forward_stop: the sender it kept */
+                    sig = fwd;
+                    pid = stop_pid;
+                    uid = stop_uid;
+                    memcpy(comm, stop_comm, sizeof comm);
+                    memcpy(cmd, stop_cmd, sizeof cmd);
+                } else sigwho_read(pid, comm, cmd);
+                sigwho_format(line, sizeof line, (int)getpid(), sig, pid, uid, comm, cmd, "ending the session");
+                fputs(line, stderr);
+            }
+            end_why = "a signal";
             break;
         }
         int vt_moved = vt_sfd >= 0 && (pfd[vt_i].revents & POLLIN);
@@ -4268,6 +4333,9 @@ int main(int argc, char **argv) {
      * so closing the apps and unmounting the cloud folders below happens off the screen instead of behind a frozen
      * desktop for seconds */
     wdog_stop();                          /* closing the apps below may take seconds by design */
+    /* every way out of the loop says which it was (0.8.9.6.3): a session never ends without a line */
+    fprintf(stderr, "lord-server: the session ends: %s\n", end_why ? end_why : ui.quit_requested ? "a log out was asked (the theme or LordOS)"
+                    : s.quit ? "Ctrl+Alt+Backspace" : "the loop ended");
     if (ui.quit_requested) fprintf(stderr, "lord-server: the theme asked to log out\n");
     {   /* the session ended as the person asked, from outside a community theme's reach: lord-sessiond's SIGTERM (log
          * out, shut down, restart, switch user), the physical Ctrl+Alt+Backspace, the end of a --timeout, or LordOS's own

@@ -267,6 +267,36 @@ static void test_cap_rotate(void) {
     CHECK(!symlink(target, r), "rot link");
     lordlog_rotate(r);
     CHECK(size_of(target) == 41 && !strcmp(slurp(r1) ? slurp(r1) : "", "previous session\n"), "a symlink is not rotated");
+    unlink(r);
+    /* three generations: .prev, .prev2, .prev3, newest first; a fourth session pushes the oldest out */
+    char g[PATH_MAX];
+    snprintf(g, sizeof g, "%s/gen.log", T);
+    const char *ext[] = { ".prev", ".prev2", ".prev3", ".prev4" };
+    char gp[4][PATH_MAX + 8];
+    for (int i = 0; i < 4; i++) snprintf(gp[i], sizeof gp[i], "%s%s", g, ext[i]);
+    put(g, "session 1\n");
+    lordlog_rotate(g);
+    CHECK(!strcmp(slurp(gp[0]) ? slurp(gp[0]) : "", "session 1\n") && access(gp[1], F_OK), "one generation");
+    for (int k = 2; k <= 4; k++) {
+        char t[32];
+        snprintf(t, sizeof t, "session %d\n", k);
+        put(g, t);
+        lordlog_rotate(g);
+    }
+    CHECK(!strcmp(slurp(gp[0]) ? slurp(gp[0]) : "", "session 4\n") && !strcmp(slurp(gp[1]) ? slurp(gp[1]) : "", "session 3\n") &&
+          !strcmp(slurp(gp[2]) ? slurp(gp[2]) : "", "session 2\n") && access(gp[3], F_OK) && access(g, F_OK),
+          "three generations, newest first, the oldest dropped");
+    put(g, "");
+    lordlog_rotate(g);
+    CHECK(!strcmp(slurp(gp[0]) ? slurp(gp[0]) : "", "session 4\n"), "an empty session doesn't push the others");
+    /* a link where .prev2 was: renamed as a name (never followed), its target untouched */
+    unlink(gp[1]);
+    CHECK(!symlink(target, gp[1]), "gen link");
+    put(g, "session 5\n");
+    lordlog_rotate(g);
+    struct stat ls;
+    CHECK(size_of(target) == 41 && !lstat(gp[2], &ls) && S_ISLNK(ls.st_mode) && !strcmp(slurp(gp[1]) ? slurp(gp[1]) : "", "session 4\n"),
+          "a link is moved as a name, not followed");
 }
 
 static void test_format(void) {
