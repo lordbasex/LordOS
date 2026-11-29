@@ -6,12 +6,12 @@ import {
   View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, Button, TextInput, ScrollView, t, wm, fs, monthName, formatDate, formatTime,
   Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, direction, textDirection, Disclosure as SdkDisclosure,
   mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, addListener, clipboard, registerDockActions,
-  trackMailStatus, isolatedPim, saveFile, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  trackMailStatus, isolatedPim, saveFile, useSidebar, useNarrow, SidebarToggle, SidebarOverlay, isOauthAccount,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { HtmlView, TextView } from './HtmlView.jsx';
 import { Compose } from './Compose.jsx';
-import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, Sheet } from './Setup.jsx';
+import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, SignInAgain, Sheet } from './Setup.jsx';
 import { folderTree, toggleCollapsed, accountUnread } from './foldertree.js';
 import { CATEGORY_COLORS, categoryName, listDate, fullDate, folderName, addrShort, formatSize, openPath, revealPath } from './util.js';
 import { quote } from './md.js';
@@ -699,7 +699,7 @@ function MailMain() {
                   <Disclosure state={folded ? 'closed' : 'open'} color={dimC} onClick={() => toggleAccount(a)} />
                   <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, color: onHere ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{a.name}</Text>
                   {status === 'sync' || status === 'connecting' ? <Text style={{ fontSize: 10, color: dimC }}>⟳</Text> : null}
-                  {bad ? <Text onClick={(e) => { e.stopPropagation?.(); setSheet(st.authFailed[a.id] || status === 'auth' ? { password: a.id } : st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : 'accounts'); }}
+                  {bad ? <Text onClick={(e) => { e.stopPropagation?.(); setSheet(st.authFailed[a.id] || status === 'auth' ? (isOauthAccount(a) ? { signin: a.id } : { password: a.id }) : st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : 'accounts'); }}
                     style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
                   {unread ? <Text style={{ fontSize: 11, fontWeight: 500, color: dimC }}>{String(unread)}</Text> : null}
                 </View>
@@ -721,7 +721,7 @@ function MailMain() {
                 <Glyph kind="calendar" size={12} color={th.textDim} />
                 <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{a.name}</Text>
                 {s2 === 'sync' ? <Text style={{ fontSize: 10, color: th.textDim }}>⟳</Text> : null}
-                {bad ? <Text onClick={() => setSheet(st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : { password: a.id })} style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
+                {bad ? <Text onClick={() => setSheet(st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : isOauthAccount(a) ? { signin: a.id } : { password: a.id })} style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
               </View>
             );
           })}
@@ -826,11 +826,12 @@ function MailMain() {
       {sheet && sheet.setup === 'dav' && <AccountSetup kind="dav" preset={sheet.preset} onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} />}
       {(sheet === 'accounts' || (sheet && typeof sheet.accounts === 'string')) && (
         <AccountsPanel key={sheet.accounts ? `${sheet.accounts}|${sheet.confirm}` : 'all'} initial={sheet.accounts || null} confirm={!!sheet.confirm}
-          onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} onAdd={() => setSheet('setup')} onPassword={(id) => setSheet({ password: id })} />
+          onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} onAdd={() => setSheet('setup')} onPassword={(id) => setSheet({ password: id })} onSignIn={(id) => setSheet({ signin: id })} />
       )}
       {typeof sheet === 'object' && sheet?.cert && <CertDialog cert={sheet.cert} onClose={() => setSheet(null)} />}
       {!sheet && st.certs[0] && <CertDialog cert={st.certs[0]} onClose={() => mailStatus.set((s) => ({ ...s, certs: s.certs.slice(1) }))} />}
       {typeof sheet === 'object' && sheet?.password && <PasswordPrompt acct={sheet.password} onClose={() => setSheet(null)} />}
+      {typeof sheet === 'object' && sheet?.signin && <SignInAgain acct={sheet.signin} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.menu === 'labels' && (
         <Sheet width={280}>
