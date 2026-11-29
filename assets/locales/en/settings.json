@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Community",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Dark | Light",
   "appearance.mode.auto": "Automatic",
   "appearance.mode.autoHint": "Dark from sunset to sunrise in your time zone.",
   "appearance.previewMode": "Preview",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "A file",
   "appearance.preview": "Preview of {name}",
   "appearance.previewDark": "dark",
-  "appearance.previewLight": "light"
+  "appearance.previewLight": "light",
+  "appearance.viewLabel": "Preview",
+  "appearance.viewDark": "Dark",
+  "appearance.viewLight": "Light",
+  "appearance.hiddenSome": "{name} doesn't use some of LordOS's settings, so they aren't shown here.",
+  "appearance.hiddenUndeclared": "{name} doesn't say which of LordOS's settings it follows, so only the ones every style follows are shown here."
 }

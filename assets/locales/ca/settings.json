@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Comunitat",
   "appearance.byline": "{author} · {categories} · Versió {version}",
   "appearance.bylineShort": "{author} · Versió {version}",
-  "appearance.mode.split": "Fosc | Clar",
   "appearance.mode.auto": "Automàtic",
   "appearance.mode.autoHint": "Fosc des de la posta fins a la sortida del sol a la teva zona horària.",
   "appearance.previewMode": "Previsualització",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Un fitxer",
   "appearance.preview": "Previsualització de {name}",
   "appearance.previewDark": "fosc",
-  "appearance.previewLight": "clar"
+  "appearance.previewLight": "clar",
+  "appearance.viewLabel": "Vista",
+  "appearance.viewDark": "Fosca",
+  "appearance.viewLight": "Clara",
+  "appearance.hiddenSome": "{name} no fa servir alguns ajustos de LordOS, així que no es mostren aquí.",
+  "appearance.hiddenUndeclared": "{name} no diu quins ajustos de LordOS segueix, així que aquí només es mostren els que segueixen tots els estils."
 }

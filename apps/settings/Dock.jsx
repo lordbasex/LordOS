@@ -6,12 +6,16 @@
 // sdk/menubarmodel.js); everything is on until the user turns it off. Title bars: the side of the window buttons in
 // both themes (sdk/windowbuttons.js, issue #58). Their size, ❖ + drag and the Window menu's tiling options are in
 // Appearance → Window options (WindowPrefs.jsx, #151, #219).
+// (0.8.9.6.3) A style other than Flow and Classic gets only the sections it follows (theme.json "supports",
+// sdk/thememeta.js themeSupports): its own options, the desktops (every style), and the Dock, Menu Bar, Control Center,
+// snapping and title bar sections when it lists dock, menuBar, controlCenter, snap and windowButtonSide.
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
   spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay, WINDOW_BUTTON_SIDES, windowButtonsPref,
+  themeSupports, themeHides,
 } from '@lordos/sdk';
 import { useState } from 'react';
-import { Stack, Section, SettingRow, Actions } from './ui.jsx';
+import { Stack, Section, SettingRow, Actions, Note } from './ui.jsx';
 import { DesktopsSection } from './Desktops.jsx';
 import { ThemeOptions } from './ThemeExtras.jsx';
 
@@ -168,22 +172,67 @@ function SnapSection() {
   );
 }
 
+// Flow's Dock: its side, size, magnification, hiding and recent apps.
+function DockSections() {
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const p = dockPrefs(s);
+  return (
+    <>
+      <Section title={tr('settings.dock.position')} footer={tr('settings.dock.sidesHint')}>
+        <SidePicker value={p.dockPosition} sides={['left', 'bottom', 'right']} onChange={(v) => set({ dockPosition: v })} />
+      </Section>
+      <Section>
+        <SettingRow label={tr('settings.dock.size')}>
+          <SizeSlider value={p.dockSize} min={DOCK_SIZE_MIN} max={DOCK_SIZE_MAX} onChange={(dockSize) => set({ dockSize })} />
+        </SettingRow>
+        <SettingRow label={tr('settings.dock.magnify')} hint={tr('settings.dock.magnifyHint')}>
+          <Toggle small on={p.dockMagnify} onChange={(dockMagnify) => set({ dockMagnify })} />
+        </SettingRow>
+        {p.dockMagnify && (
+          <SettingRow label={tr('settings.dock.magnifySize')}>
+            <SizeSlider value={p.dockMagnifySize} min={p.dockSize} max={DOCK_MAGNIFY_MAX} onChange={(dockMagnifySize) => set({ dockMagnifySize })} />
+          </SettingRow>
+        )}
+      </Section>
+      <Section>
+        <SettingRow label={tr('settings.dock.autohide')} hint={tr(`settings.dock.hideHint.${p.dockHide}`)}>
+          <Segmented small appearance="neutral" value={p.dockHide} onChange={(mode) => set(dockHideSettings(mode))}
+            options={DOCK_HIDE_MODES.map((m) => [m, tr(`settings.dock.hide.${m}`)])} />
+        </SettingRow>
+        <SettingRow label={tr('settings.dock.recents')} hint={tr('settings.dock.recentsHint')}>
+          <Toggle small on={p.dockRecents} onChange={(dockRecents) => set({ dockRecents })} />
+        </SettingRow>
+      </Section>
+    </>
+  );
+}
+
+const PAGE_SUPPORTS = ['dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide'];
+
 export function DockSettings() {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const p = dockPrefs(s);
   const current = themes.current();
   const classic = current === 'classic';
-  // (0.8.9) a theme Settings doesn't know by id that brings its own choices (theme.json "options", Workspaces): it
-  // has no Dock or taskbar here; its desktops and the title bars' buttons are the same as everywhere
+  // a style Settings doesn't know by id (Workspaces, Luna, a community one): its own choices (theme.json "options"),
+  // the desktops, and only the sections it follows (theme.json "supports", 0.8.9.6.3)
   const info = classic || current === 'default' ? null : themes.info();
-  if (info && info.options.length) {
+  if (info) {
+    const has = (k) => themeSupports(info, k);
     return (
       <Stack>
         <DesktopsSection tr={tr} />
         <ThemeOptions theme={info} />
-        <SnapSection />
-        <WindowsSection plain />
+        {has('dock') ? <DockSections /> : null}
+        {has('menuBar') ? <MenuBarSection /> : null}
+        {has('controlCenter') ? <ControlCenterSection /> : null}
+        {has('snap') ? <SnapSection /> : null}
+        {has('windowButtonSide') ? <WindowsSection plain /> : null}
+        {has('dock') ? <ResetDock /> : null}
+        {themeHides(info, PAGE_SUPPORTS).length
+          ? <Note>{tr(Array.isArray(info.supports) ? 'settings.appearance.hiddenSome' : 'settings.appearance.hiddenUndeclared', { name: info.name })}</Note> : null}
       </Stack>
     );
   }
@@ -211,31 +260,7 @@ export function DockSettings() {
   return (
     <Stack>
       <DesktopsSection tr={tr} />
-      <Section title={tr('settings.dock.position')} footer={tr('settings.dock.sidesHint')}>
-        <SidePicker value={p.dockPosition} sides={['left', 'bottom', 'right']} onChange={(v) => set({ dockPosition: v })} />
-      </Section>
-      <Section>
-        <SettingRow label={tr('settings.dock.size')}>
-          <SizeSlider value={p.dockSize} min={DOCK_SIZE_MIN} max={DOCK_SIZE_MAX} onChange={(dockSize) => set({ dockSize })} />
-        </SettingRow>
-        <SettingRow label={tr('settings.dock.magnify')} hint={tr('settings.dock.magnifyHint')}>
-          <Toggle small on={p.dockMagnify} onChange={(dockMagnify) => set({ dockMagnify })} />
-        </SettingRow>
-        {p.dockMagnify && (
-          <SettingRow label={tr('settings.dock.magnifySize')}>
-            <SizeSlider value={p.dockMagnifySize} min={p.dockSize} max={DOCK_MAGNIFY_MAX} onChange={(dockMagnifySize) => set({ dockMagnifySize })} />
-          </SettingRow>
-        )}
-      </Section>
-      <Section>
-        <SettingRow label={tr('settings.dock.autohide')} hint={tr(`settings.dock.hideHint.${p.dockHide}`)}>
-          <Segmented small appearance="neutral" value={p.dockHide} onChange={(mode) => set(dockHideSettings(mode))}
-            options={DOCK_HIDE_MODES.map((m) => [m, tr(`settings.dock.hide.${m}`)])} />
-        </SettingRow>
-        <SettingRow label={tr('settings.dock.recents')} hint={tr('settings.dock.recentsHint')}>
-          <Toggle small on={p.dockRecents} onChange={(dockRecents) => set({ dockRecents })} />
-        </SettingRow>
-      </Section>
+      <DockSections />
       <MenuBarSection />
       <ControlCenterSection />
       <SnapSection />

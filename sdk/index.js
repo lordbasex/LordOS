@@ -11,6 +11,7 @@ export { View, Text, Image, Terminal, Surface, MediaView, screen, addListener, u
 export { displays as screenDisplays, mainDisplay, displayAt, displayFor, mainBox, holdKeyboard } from '@lordos/runtime';
 export { createStore, useStore } from './store.js';
 export { cleanThemeMeta, themeOptions, themeOptionValue, themeOptionPatch, themeAuthor } from './thememeta.js';   // theme.json's sketch and options (0.8.9)
+export { themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS } from './thememeta.js';   // (0.8.9.6.3) theme.json "supports"
 // (0.8.9.6.2) a community theme's own texts (theme-<id>) and the release it needs (minLordOS)
 export { themeNamespace, themeText, themeLabel, lordosAtLeast, themeNeedsNewer, THEME_TEXT_MAX } from './thememeta.js';
 export { settings, useSettings, useTrackedSettings } from './settings.js';

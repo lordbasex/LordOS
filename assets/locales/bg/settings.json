@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Общност",
   "appearance.byline": "{author} · {categories} · Версия {version}",
   "appearance.bylineShort": "{author} · Версия {version}",
-  "appearance.mode.split": "Тъмен | Светъл",
   "appearance.mode.auto": "Автоматично",
   "appearance.mode.autoHint": "Тъмен от залез до изгрев във вашата часова зона.",
   "appearance.previewMode": "Преглед",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Файл",
   "appearance.preview": "Преглед на {name}",
   "appearance.previewDark": "тъмен",
-  "appearance.previewLight": "светъл"
+  "appearance.previewLight": "светъл",
+  "appearance.viewLabel": "Преглед",
+  "appearance.viewDark": "Тъмен",
+  "appearance.viewLight": "Светъл",
+  "appearance.hiddenSome": "{name} не използва някои настройки на LordOS, затова те не се показват тук.",
+  "appearance.hiddenUndeclared": "{name} не посочва кои настройки на LordOS следва, затова тук се показват само тези, които следват всички стилове."
 }

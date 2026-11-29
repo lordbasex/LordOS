@@ -5,6 +5,8 @@
 //                       their glyphs and their hit areas (sdk/windowbuttons.js), with a small live preview
 //   Move and resize with  Off (the default) / ❖ + drag / Alt + drag anywhere in a window (sdk/moddrag.js)
 //   Show tiling options in the window menu   on by default (sdk/windowmenu.js, each theme's title bar menu)
+// (0.8.9.6.3) size and tiling: false leaves that row out, for a style that doesn't follow it (theme.json "supports",
+// Appearance.jsx's Windows tab); ❖ + drag is lord-server's and works in every style.
 import {
   View, Text, useTheme, useLocale, useSettings, Toggle, Segmented, spacing,
   WINDOW_BUTTON_SIZES, windowButtonSizePref, scaledBar, DRAG_MODIFIERS, dragModifierPref, windowMenuTiling,
@@ -30,24 +32,28 @@ function ButtonsPreview({ size }) {
   );
 }
 
-export function WindowPrefs() {
+export function WindowPrefs({ size: showSize = true, tiling: showTiling = true }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const size = windowButtonSizePref(s);
   return (
     <Section title={tr('settings.windows.title')} footer={tr('settings.dock.drag.footer')}>
-      <SettingRow label={tr('settings.dock.windows.size')}>
-        <Segmented small appearance="neutral" value={size} onChange={(windowButtonSize) => set({ windowButtonSize })}
-          options={WINDOW_BUTTON_SIZES.map((v) => [v, tr(`settings.dock.windows.sizes.${v}`)])} />
-      </SettingRow>
-      <ButtonsPreview size={size} />
+      {showSize ? (
+        <SettingRow label={tr('settings.dock.windows.size')}>
+          <Segmented small appearance="neutral" value={size} onChange={(windowButtonSize) => set({ windowButtonSize })}
+            options={WINDOW_BUTTON_SIZES.map((v) => [v, tr(`settings.dock.windows.sizes.${v}`)])} />
+        </SettingRow>
+      ) : null}
+      {showSize ? <ButtonsPreview size={size} /> : null}
       <SettingRow label={tr('settings.dock.drag.label')}>
         <Segmented small appearance="neutral" value={dragModifierPref(s)} onChange={(windowDragModifier) => set({ windowDragModifier })}
           options={DRAG_MODIFIERS.map((v) => [v, tr(`settings.dock.drag.${v}`)])} />
       </SettingRow>
-      <SettingRow label={tr('settings.dock.tiling.label')} hint={tr('settings.dock.tiling.footer')}>
-        <Toggle small on={windowMenuTiling(s)} onChange={(windowMenuTiling) => set({ windowMenuTiling })} />
-      </SettingRow>
+      {showTiling ? (
+        <SettingRow label={tr('settings.dock.tiling.label')} hint={tr('settings.dock.tiling.footer')}>
+          <Toggle small on={windowMenuTiling(s)} onChange={(windowMenuTiling) => set({ windowMenuTiling })} />
+        </SettingRow>
+      ) : null}
     </Section>
   );
 }

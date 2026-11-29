@@ -1129,7 +1129,6 @@
   "appearance.communityBadge": "Komunitas",
   "appearance.byline": "{author} · {categories} · Versi {version}",
   "appearance.bylineShort": "{author} · Versi {version}",
-  "appearance.mode.split": "Gelap | Terang",
   "appearance.mode.auto": "Otomatis",
   "appearance.mode.autoHint": "Gelap dari matahari terbenam hingga terbit di zona waktu Anda.",
   "appearance.previewMode": "Pratinjau",
@@ -1227,5 +1226,10 @@
   "appearance.about.sourceFile": "Sebuah file",
   "appearance.preview": "Pratinjau {name}",
   "appearance.previewDark": "gelap",
-  "appearance.previewLight": "terang"
+  "appearance.previewLight": "terang",
+  "appearance.viewLabel": "Pratinjau",
+  "appearance.viewDark": "Gelap",
+  "appearance.viewLight": "Terang",
+  "appearance.hiddenSome": "{name} tidak memakai beberapa pengaturan LordOS, jadi pengaturan itu tidak ditampilkan di sini.",
+  "appearance.hiddenUndeclared": "{name} tidak menyebutkan pengaturan LordOS mana yang diikutinya, jadi di sini hanya ditampilkan pengaturan yang diikuti semua gaya."
 }

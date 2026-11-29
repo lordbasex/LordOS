@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "İcma",
   "appearance.byline": "{author} · {categories} · Versiya {version}",
   "appearance.bylineShort": "{author} · Versiya {version}",
-  "appearance.mode.split": "Qaranlıq | İşıqlı",
   "appearance.mode.auto": "Avtomatik",
   "appearance.mode.autoHint": "Saat qurşağınızda gün batandan gün çıxana qədər qaranlıq.",
   "appearance.previewMode": "Önbaxış",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Fayl",
   "appearance.preview": "{name} önbaxışı",
   "appearance.previewDark": "qaranlıq",
-  "appearance.previewLight": "işıqlı"
+  "appearance.previewLight": "işıqlı",
+  "appearance.viewLabel": "Önizləmə",
+  "appearance.viewDark": "Tünd",
+  "appearance.viewLight": "Açıq",
+  "appearance.hiddenSome": "{name} LordOS-un bəzi ayarlarından istifadə etmir, ona görə onlar burada göstərilmir.",
+  "appearance.hiddenUndeclared": "{name} LordOS-un hansı ayarlarına əməl etdiyini bildirmir, ona görə burada yalnız bütün üslubların əməl etdiyi ayarlar göstərilir."
 }

@@ -143,8 +143,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `HttpResp.location` grew to 4 KB for GitHub's signed redirects (Mail and DAV keep refusing redirects over 1 KB).
   - **The new page** (`apps/settings/Appearance.jsx`, pure logic in `sdk/themecatalog.js`): a hero with the selected
     style's large picture split dark | light (its real screenshots, else drawn from its wallpaper and frames), ★ Official
-    or Community, In use, author, categories, version, description, the Mode control for the picture (Dark | Light, Dark,
-    Light, Automatic), "Theme wallpaper: …", Apply / In use / Install / Update / Remove and Style Settings; search, the
+    or Community, In use, author, categories, version, description, the Preview control (Dark / Light: only the pictures
+    of the hero and the cards; see Changed), "Theme wallpaper: …", Apply / In use / Install / Update / Remove and Style Settings; search, the
     filters with their counts and Install from a File… as a drop-or-choose panel that says what is checked before it
     runs; categories as stacked cards that fan out under the pointer (Official, Community and the catalog's; a style in
     several); a category's grid of cards (lift and "See How It Looks", a click selects into the hero); and each style's
@@ -459,6 +459,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   bar and cut: tiny pieces of icons and a cloud's "!" badge alone. With `vertical` each item is `height` tall in a
   column that is only as tall as the items that draw something. Celeste 1.0.1 (LordOS-themes-community, local branch
   fix/status-icons) uses it in a rounded group like its Bluetooth and sound pill, tinted like those icons.
+- **Settings → Appearance shows only the settings a style follows: theme.json `"supports"`** (2026-11-29, the
+  maintainer's QA on 0.8.9.6.3~ws185: in Meridian's Style settings → Windows, "Window buttons: Normal / Large / Extra
+  large" did nothing, because Meridian's title bar has one height). A theme now lists in `theme.json` which of LordOS's
+  generic settings its code follows: `accent`, `transparency`, `windowButtonSize`, `windowButtonSide`,
+  `windowMenuTiling`, `snap`, `browserTabs`, `dock`, `taskbar`, `menuBar`, `controlCenter` (`SUPPORTS` in
+  `sdk/thememeta.js`; `cleanThemeMeta` keeps the known names, `themeSupports` decides). A style's General tab shows
+  Accent color and Transparency, its Windows tab the buttons' size (with its preview), the Window menu's tiling switch
+  and Browsers: tabs in the title bar, and Desktop & Dock (for any style but Flow and Classic, whose pages are their
+  own) the Dock, Menu Bar, Control Center, snapping and title bar sections, each only when declared; a tab that left
+  something out says why ("‹Style› doesn't use some of LordOS's settings, so they aren't shown here"). Always shown:
+  the mode (its cards stay in General), Reduce motion, the scroll bars, the wallpaper, ❖ + drag and the desktops
+  (`UNIVERSAL_SETTINGS`: LordOS applies them whatever the theme draws). **Back-compat:** a theme without the field (a
+  community theme made before 0.8.9.6.3, or a catalog style not installed here) gets only those, with "‹Style› doesn't
+  say which of LordOS's settings it follows…"; an older LordOS ignores the field. Before, a style other than Flow,
+  Classic and Workspaces got Flow's whole Desktop & Dock page (Luna and Meridian showed Dock settings they have no
+  Dock for). Each official theme declares what its code does (checked in it; LordOS-themes-official, synced with
+  `tools/themes-sync.mjs`; Flow, Workspaces and Luna move to version 0.8.9.6.3): Flow all but `taskbar`; Classic all
+  but `dock` and `controlCenter`; Workspaces the window ones, accent, transparency and snap; Luna the same without
+  transparency (always opaque). In LordOS-themes-community, Celeste 1.0.1 declares accent, transparency, the window
+  ones, snap and browserTabs, and Meridian 1.1.2 transparency, windowButtonSide, windowMenuTiling and browserTabs (its
+  accent is its own option and it doesn't snap). lord-themec checks the field (an error for anything but a list of
+  names, a warning for an unknown one, so a theme for a newer LordOS still installs), and lordos-theme-kit's check,
+  template and docs know it. Two new texts in all 35 languages. `docs/THEMES-GUIDE.md` and
+  `docs/design/THEMES-CATALOG.md` §2.5 describe it.
+- **Appearance's hero: "Preview: Dark / Light" instead of "Mode"** (the same QA): the hero's control read "Mode: Dark |
+  Light, Dark, Light, Automatic", which looked like the system's mode. It is now **Preview** with **Dark** and **Light**
+  (es "Vista: Oscura / Clara", pt "Visualização: Escura / Clara", all 35 languages), opens on the mode in use, follows
+  it when it changes, and only switches which screenshot the hero, the category stacks and the style cards show (the
+  cards showed the split before; they now show the same half as the hero). It never writes a setting: the system's
+  mode stays in Style settings → General (Dark, Light, Automatic). The unused "Dark | Light" text was removed.
 - **Hands: the agent's cursor stays on the screen for the whole session** (2026-11-29, the maintainer's request: it
   faded out 4 s after each action, which made the agent hard to follow). Like Claude in Chrome's, the violet cursor now
   stays where the agent last acted until the session ends. `server/src/hands/handscur.c` gives it states: *active*
@@ -880,6 +910,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `tests/theme_supports_test.mjs` (in `run_suites.sh`, 41 checks): theme.json `supports` parsing (unknown, repeated,
+  universal and non-string names dropped; no field is null), `themeSupports`/`themeHides` (declared shown, undeclared
+  hidden, universal always, a theme without the field gets only the universal ones), the gallery and catalog merge
+  keeping it, lord-themec's list equal to the SDK's and its errors and warnings, every official theme's declaration,
+  and the hero's Preview (two views, opens on the mode in use, one picture, and the hero writes no setting).
 - `build/themes-fetch-test` checks that an FQ_THEMES request to the release-asset host sends each header once (one
   `User-Agent`, one `Accept-Encoding`; fails with the old client), `http_has_header`, and that a bad status keeps its
   code. `build/themecat-test` reads lord-server's log for a zip download: a 400 from the file host says

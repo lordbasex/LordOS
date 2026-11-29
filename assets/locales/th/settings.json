@@ -1129,7 +1129,6 @@
   "appearance.communityBadge": "ชุมชน",
   "appearance.byline": "{author} · {categories} · เวอร์ชัน {version}",
   "appearance.bylineShort": "{author} · เวอร์ชัน {version}",
-  "appearance.mode.split": "มืด | สว่าง",
   "appearance.mode.auto": "อัตโนมัติ",
   "appearance.mode.autoHint": "มืดตั้งแต่พระอาทิตย์ตกจนถึงพระอาทิตย์ขึ้นในเขตเวลาของคุณ",
   "appearance.previewMode": "ดูตัวอย่าง",
@@ -1227,5 +1226,10 @@
   "appearance.about.sourceFile": "ไฟล์",
   "appearance.preview": "ตัวอย่างของ {name}",
   "appearance.previewDark": "มืด",
-  "appearance.previewLight": "สว่าง"
+  "appearance.previewLight": "สว่าง",
+  "appearance.viewLabel": "ตัวอย่าง",
+  "appearance.viewDark": "มืด",
+  "appearance.viewLight": "สว่าง",
+  "appearance.hiddenSome": "{name} ไม่ได้ใช้การตั้งค่าบางอย่างของ LordOS จึงไม่แสดงไว้ที่นี่",
+  "appearance.hiddenUndeclared": "{name} ไม่ได้ระบุว่าทำตามการตั้งค่าใดของ LordOS จึงแสดงที่นี่เฉพาะการตั้งค่าที่ทุกสไตล์ทำตาม"
 }

@@ -114,6 +114,16 @@ are interface text in Appearance, so:
 - Appearance shows the person's language, else English: a fallback for safety only, never a planned state.
 - The website uses en, es and pt only, like every site page.
 
+### 2.5 What a style's settings show (`supports`, 0.8.9.6.3)
+
+A style's page in Appearance (General, Windows, "‹Style› Options", About) and Desktop & Dock offer LordOS's generic
+settings only when the style's `theme.json` `"supports"` lists them (the vocabulary and what each name asks of the code:
+`THEMES-GUIDE.md`, "theme.json"). The catalog doesn't carry the field: it is the installed theme's word, read from its
+own `theme.json`, so a style listed here but not installed shows only the settings every style follows (mode, Reduce
+motion, scroll bars, wallpaper, ❖ + drag, desktops), as does a community style made before 0.8.9.6.3. The hero's
+**Preview: Dark / Light** control (it replaced the "Mode" control of the first mockup, which looked like the system's
+mode) switches only the pictures of the hero and the cards; the system's mode stays in General.
+
 ## 3. Signing and verification
 
 ### 3.1 The key

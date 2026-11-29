@@ -1129,7 +1129,6 @@
   "appearance.communityBadge": "Cộng đồng",
   "appearance.byline": "{author} · {categories} · Phiên bản {version}",
   "appearance.bylineShort": "{author} · Phiên bản {version}",
-  "appearance.mode.split": "Tối | Sáng",
   "appearance.mode.auto": "Tự động",
   "appearance.mode.autoHint": "Tối từ lúc mặt trời lặn đến lúc mặt trời mọc theo múi giờ của bạn.",
   "appearance.previewMode": "Xem trước",
@@ -1227,5 +1226,10 @@
   "appearance.about.sourceFile": "Một tệp",
   "appearance.preview": "Xem trước {name}",
   "appearance.previewDark": "tối",
-  "appearance.previewLight": "sáng"
+  "appearance.previewLight": "sáng",
+  "appearance.viewLabel": "Xem trước",
+  "appearance.viewDark": "Tối",
+  "appearance.viewLight": "Sáng",
+  "appearance.hiddenSome": "{name} không dùng một số cài đặt của LordOS, nên chúng không được hiển thị ở đây.",
+  "appearance.hiddenUndeclared": "{name} không cho biết nó tuân theo những cài đặt nào của LordOS, nên ở đây chỉ hiển thị những cài đặt mà mọi kiểu đều tuân theo."
 }

@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "جامعه",
   "appearance.byline": "{author} · {categories} · نسخهٔ {version}",
   "appearance.bylineShort": "{author} · نسخهٔ {version}",
-  "appearance.mode.split": "تیره | روشن",
   "appearance.mode.auto": "خودکار",
   "appearance.mode.autoHint": "تیره از غروب تا طلوع آفتاب در منطقهٔ زمانی شما.",
   "appearance.previewMode": "پیش‌نمایش",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "یک پرونده",
   "appearance.preview": "پیش‌نمایش {name}",
   "appearance.previewDark": "تیره",
-  "appearance.previewLight": "روشن"
+  "appearance.previewLight": "روشن",
+  "appearance.viewLabel": "پیش‌نمایش",
+  "appearance.viewDark": "تیره",
+  "appearance.viewLight": "روشن",
+  "appearance.hiddenSome": "{name} از برخی تنظیمات LordOS استفاده نمی‌کند، برای همین اینجا نشان داده نمی‌شوند.",
+  "appearance.hiddenUndeclared": "{name} نمی‌گوید از کدام تنظیمات LordOS پیروی می‌کند، برای همین اینجا فقط تنظیماتی نشان داده می‌شوند که همهٔ سبک‌ها از آن‌ها پیروی می‌کنند."
 }

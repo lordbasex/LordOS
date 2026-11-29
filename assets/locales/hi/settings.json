@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "समुदाय",
   "appearance.byline": "{author} · {categories} · संस्करण {version}",
   "appearance.bylineShort": "{author} · संस्करण {version}",
-  "appearance.mode.split": "डार्क | लाइट",
   "appearance.mode.auto": "स्वचालित",
   "appearance.mode.autoHint": "आपके समय क्षेत्र में सूर्यास्त से सूर्योदय तक डार्क।",
   "appearance.previewMode": "पूर्वावलोकन",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "एक फ़ाइल",
   "appearance.preview": "{name} का पूर्वावलोकन",
   "appearance.previewDark": "डार्क",
-  "appearance.previewLight": "लाइट"
+  "appearance.previewLight": "लाइट",
+  "appearance.viewLabel": "पूर्वावलोकन",
+  "appearance.viewDark": "गहरा",
+  "appearance.viewLight": "हल्का",
+  "appearance.hiddenSome": "{name} LordOS की कुछ सेटिंग्स का उपयोग नहीं करता, इसलिए वे यहाँ नहीं दिखतीं।",
+  "appearance.hiddenUndeclared": "{name} यह नहीं बताता कि वह LordOS की कौन-सी सेटिंग्स मानता है, इसलिए यहाँ केवल वही दिखती हैं जिन्हें हर स्टाइल मानती है।"
 }

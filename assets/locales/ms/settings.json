@@ -1129,7 +1129,6 @@
   "appearance.communityBadge": "Komuniti",
   "appearance.byline": "{author} · {categories} · Versi {version}",
   "appearance.bylineShort": "{author} · Versi {version}",
-  "appearance.mode.split": "Gelap | Cerah",
   "appearance.mode.auto": "Automatik",
   "appearance.mode.autoHint": "Gelap dari matahari terbenam hingga matahari terbit dalam zon waktu anda.",
   "appearance.previewMode": "Pratonton",
@@ -1227,5 +1226,10 @@
   "appearance.about.sourceFile": "Sebuah fail",
   "appearance.preview": "Pratonton {name}",
   "appearance.previewDark": "gelap",
-  "appearance.previewLight": "cerah"
+  "appearance.previewLight": "cerah",
+  "appearance.viewLabel": "Pratonton",
+  "appearance.viewDark": "Gelap",
+  "appearance.viewLight": "Cerah",
+  "appearance.hiddenSome": "{name} tidak menggunakan sesetengah tetapan LordOS, jadi tetapan itu tidak ditunjukkan di sini.",
+  "appearance.hiddenUndeclared": "{name} tidak menyatakan tetapan LordOS yang diikutinya, jadi di sini hanya ditunjukkan tetapan yang diikuti oleh semua gaya."
 }

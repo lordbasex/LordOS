@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Gemenskap",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Mörkt | Ljust",
   "appearance.mode.auto": "Automatiskt",
   "appearance.mode.autoHint": "Mörkt från solnedgång till soluppgång i din tidszon.",
   "appearance.previewMode": "Förhandsvisning",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "En fil",
   "appearance.preview": "Förhandsvisning av {name}",
   "appearance.previewDark": "mörkt",
-  "appearance.previewLight": "ljust"
+  "appearance.previewLight": "ljust",
+  "appearance.viewLabel": "Förhandsvisning",
+  "appearance.viewDark": "Mörk",
+  "appearance.viewLight": "Ljus",
+  "appearance.hiddenSome": "{name} använder inte vissa av LordOS inställningar, så de visas inte här.",
+  "appearance.hiddenUndeclared": "{name} anger inte vilka av LordOS inställningar den följer, så här visas bara de som alla stilar följer."
 }

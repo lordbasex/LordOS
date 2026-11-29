@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Jumuiya",
   "appearance.byline": "{author} · {categories} · Toleo {version}",
   "appearance.bylineShort": "{author} · Toleo {version}",
-  "appearance.mode.split": "Giza | Mwanga",
   "appearance.mode.auto": "Kiotomatiki",
   "appearance.mode.autoHint": "Giza kuanzia machweo hadi macheo katika saa za eneo lako.",
   "appearance.previewMode": "Onyesho la kukagua",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Faili",
   "appearance.preview": "Onyesho la {name}",
   "appearance.previewDark": "giza",
-  "appearance.previewLight": "mwanga"
+  "appearance.previewLight": "mwanga",
+  "appearance.viewLabel": "Onyesho la awali",
+  "appearance.viewDark": "Giza",
+  "appearance.viewLight": "Mwanga",
+  "appearance.hiddenSome": "{name} haitumii baadhi ya mipangilio ya LordOS, kwa hiyo haionyeshwi hapa.",
+  "appearance.hiddenUndeclared": "{name} haisemi inafuata mipangilio ipi ya LordOS, kwa hiyo hapa inaonyeshwa tu ile ambayo kila mtindo unaifuata."
 }

@@ -1143,7 +1143,6 @@
   "appearance.communityBadge": "Bendruomenės",
   "appearance.byline": "{author} · {categories} · Versija {version}",
   "appearance.bylineShort": "{author} · Versija {version}",
-  "appearance.mode.split": "Tamsus | Šviesus",
   "appearance.mode.auto": "Automatiškai",
   "appearance.mode.autoHint": "Tamsus nuo saulėlydžio iki saulėtekio jūsų laiko juostoje.",
   "appearance.previewMode": "Peržiūra",
@@ -1245,5 +1244,10 @@
   "appearance.about.sourceFile": "Failo",
   "appearance.preview": "{name} peržiūra",
   "appearance.previewDark": "tamsus",
-  "appearance.previewLight": "šviesus"
+  "appearance.previewLight": "šviesus",
+  "appearance.viewLabel": "Peržiūra",
+  "appearance.viewDark": "Tamsi",
+  "appearance.viewLight": "Šviesi",
+  "appearance.hiddenSome": "{name} nenaudoja kai kurių LordOS nustatymų, todėl jie čia nerodomi.",
+  "appearance.hiddenUndeclared": "{name} nenurodo, kurių LordOS nustatymų laikosi, todėl čia rodomi tik tie, kurių laikosi visi stiliai."
 }

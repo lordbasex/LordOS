@@ -1143,7 +1143,6 @@
   "appearance.communityBadge": "Comunitate",
   "appearance.byline": "{author} · {categories} · Versiunea {version}",
   "appearance.bylineShort": "{author} · Versiunea {version}",
-  "appearance.mode.split": "Întunecat | Luminos",
   "appearance.mode.auto": "Automat",
   "appearance.mode.autoHint": "Întunecat de la apus la răsărit în fusul dumneavoastră orar.",
   "appearance.previewMode": "Previzualizare",
@@ -1245,5 +1244,10 @@
   "appearance.about.sourceFile": "Un fișier",
   "appearance.preview": "Previzualizare {name}",
   "appearance.previewDark": "întunecat",
-  "appearance.previewLight": "luminos"
+  "appearance.previewLight": "luminos",
+  "appearance.viewLabel": "Previzualizare",
+  "appearance.viewDark": "Întunecată",
+  "appearance.viewLight": "Luminoasă",
+  "appearance.hiddenSome": "{name} nu folosește unele setări LordOS, așa că ele nu sunt afișate aici.",
+  "appearance.hiddenUndeclared": "{name} nu spune ce setări LordOS urmează, așa că aici sunt afișate doar cele pe care le urmează toate stilurile."
 }

@@ -1143,7 +1143,6 @@
   "appearance.communityBadge": "Społeczność",
   "appearance.byline": "{author} · {categories} · Wersja {version}",
   "appearance.bylineShort": "{author} · Wersja {version}",
-  "appearance.mode.split": "Ciemny | Jasny",
   "appearance.mode.auto": "Automatycznie",
   "appearance.mode.autoHint": "Ciemny od zachodu do wschodu słońca w twojej strefie czasowej.",
   "appearance.previewMode": "Podgląd",
@@ -1245,5 +1244,10 @@
   "appearance.about.sourceFile": "Pliku",
   "appearance.preview": "Podgląd: {name}",
   "appearance.previewDark": "ciemny",
-  "appearance.previewLight": "jasny"
+  "appearance.previewLight": "jasny",
+  "appearance.viewLabel": "Podgląd",
+  "appearance.viewDark": "Ciemny",
+  "appearance.viewLight": "Jasny",
+  "appearance.hiddenSome": "{name} nie używa niektórych ustawień LordOS, więc nie są tu pokazywane.",
+  "appearance.hiddenUndeclared": "{name} nie podaje, których ustawień LordOS przestrzega, więc pokazywane są tu tylko te, których przestrzega każdy styl."
 }

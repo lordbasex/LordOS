@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Comunidad",
   "appearance.byline": "{author} · {categories} · Versión {version}",
   "appearance.bylineShort": "{author} · Versión {version}",
-  "appearance.mode.split": "Oscuro | Claro",
   "appearance.mode.auto": "Automático",
   "appearance.mode.autoHint": "Oscuro desde la puesta del sol hasta el amanecer en tu zona horaria.",
   "appearance.previewMode": "Vista previa",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Un archivo",
   "appearance.preview": "Vista previa de {name}",
   "appearance.previewDark": "oscuro",
-  "appearance.previewLight": "claro"
+  "appearance.previewLight": "claro",
+  "appearance.viewLabel": "Vista",
+  "appearance.viewDark": "Oscura",
+  "appearance.viewLight": "Clara",
+  "appearance.hiddenSome": "{name} no usa algunos ajustes de LordOS, así que no se muestran aquí.",
+  "appearance.hiddenUndeclared": "{name} no dice qué ajustes de LordOS sigue, así que aquí solo se muestran los que siguen todos los estilos."
 }

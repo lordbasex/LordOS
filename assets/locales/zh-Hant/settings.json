@@ -1129,7 +1129,6 @@
   "appearance.communityBadge": "社群",
   "appearance.byline": "{author} · {categories} · 版本 {version}",
   "appearance.bylineShort": "{author} · 版本 {version}",
-  "appearance.mode.split": "深色 | 淺色",
   "appearance.mode.auto": "自動",
   "appearance.mode.autoHint": "在你所在時區從日落到日出使用深色。",
   "appearance.previewMode": "預覽",
@@ -1227,5 +1226,10 @@
   "appearance.about.sourceFile": "檔案",
   "appearance.preview": "{name} 預覽",
   "appearance.previewDark": "深色",
-  "appearance.previewLight": "淺色"
+  "appearance.previewLight": "淺色",
+  "appearance.viewLabel": "預覽",
+  "appearance.viewDark": "深色",
+  "appearance.viewLight": "淺色",
+  "appearance.hiddenSome": "{name} 不使用 LordOS 的部分設定，因此這裡不顯示它們。",
+  "appearance.hiddenUndeclared": "{name} 沒有說明它遵循 LordOS 的哪些設定，因此這裡只顯示所有風格都遵循的設定。"
 }

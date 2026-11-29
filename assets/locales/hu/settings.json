@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Közösségi",
   "appearance.byline": "{author} · {categories} · Verzió: {version}",
   "appearance.bylineShort": "{author} · Verzió: {version}",
-  "appearance.mode.split": "Sötét | Világos",
   "appearance.mode.auto": "Automatikus",
   "appearance.mode.autoHint": "Sötét napnyugtától napkeltéig a saját időzónádban.",
   "appearance.previewMode": "Előnézet",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Egy fájl",
   "appearance.preview": "{name} előnézete",
   "appearance.previewDark": "sötét",
-  "appearance.previewLight": "világos"
+  "appearance.previewLight": "világos",
+  "appearance.viewLabel": "Előnézet",
+  "appearance.viewDark": "Sötét",
+  "appearance.viewLight": "Világos",
+  "appearance.hiddenSome": "A(z) {name} nem használja a LordOS néhány beállítását, ezért azok itt nem jelennek meg.",
+  "appearance.hiddenUndeclared": "A(z) {name} nem adja meg, mely LordOS-beállításokat követi, ezért itt csak azok jelennek meg, amelyeket minden stílus követ."
 }

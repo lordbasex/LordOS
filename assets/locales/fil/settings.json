@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Komunidad",
   "appearance.byline": "{author} · {categories} · Bersyon {version}",
   "appearance.bylineShort": "{author} · Bersyon {version}",
-  "appearance.mode.split": "Madilim | Maliwanag",
   "appearance.mode.auto": "Awtomatiko",
   "appearance.mode.autoHint": "Madilim mula paglubog hanggang pagsikat ng araw sa iyong time zone.",
   "appearance.previewMode": "Preview",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Isang file",
   "appearance.preview": "Preview ng {name}",
   "appearance.previewDark": "madilim",
-  "appearance.previewLight": "maliwanag"
+  "appearance.previewLight": "maliwanag",
+  "appearance.viewLabel": "Preview",
+  "appearance.viewDark": "Madilim",
+  "appearance.viewLight": "Maliwanag",
+  "appearance.hiddenSome": "Hindi ginagamit ng {name} ang ilang setting ng LordOS, kaya hindi ipinapakita ang mga ito rito.",
+  "appearance.hiddenUndeclared": "Hindi sinasabi ng {name} kung aling mga setting ng LordOS ang sinusunod nito, kaya ang ipinapakita lang dito ay ang mga sinusunod ng lahat ng istilo."
 }

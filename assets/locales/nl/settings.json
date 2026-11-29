@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Community",
   "appearance.byline": "{author} · {categories} · Versie {version}",
   "appearance.bylineShort": "{author} · Versie {version}",
-  "appearance.mode.split": "Donker | Licht",
   "appearance.mode.auto": "Automatisch",
   "appearance.mode.autoHint": "Donker van zonsondergang tot zonsopkomst in je tijdzone.",
   "appearance.previewMode": "Voorbeeld",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Een bestand",
   "appearance.preview": "Voorbeeld van {name}",
   "appearance.previewDark": "donker",
-  "appearance.previewLight": "licht"
+  "appearance.previewLight": "licht",
+  "appearance.viewLabel": "Voorbeeld",
+  "appearance.viewDark": "Donker",
+  "appearance.viewLight": "Licht",
+  "appearance.hiddenSome": "{name} gebruikt sommige instellingen van LordOS niet, dus die worden hier niet getoond.",
+  "appearance.hiddenUndeclared": "{name} geeft niet aan welke instellingen van LordOS het volgt, dus hier worden alleen de instellingen getoond die elke stijl volgt."
 }

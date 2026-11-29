@@ -1129,7 +1129,6 @@
   "appearance.communityBadge": "커뮤니티",
   "appearance.byline": "{author} · {categories} · 버전 {version}",
   "appearance.bylineShort": "{author} · 버전 {version}",
-  "appearance.mode.split": "다크 | 라이트",
   "appearance.mode.auto": "자동",
   "appearance.mode.autoHint": "사용자의 시간대에서 해 질 녘부터 해 뜰 녘까지 다크 모드를 사용합니다.",
   "appearance.previewMode": "미리 보기",
@@ -1227,5 +1226,10 @@
   "appearance.about.sourceFile": "파일",
   "appearance.preview": "{name} 미리 보기",
   "appearance.previewDark": "다크",
-  "appearance.previewLight": "라이트"
+  "appearance.previewLight": "라이트",
+  "appearance.viewLabel": "미리 보기",
+  "appearance.viewDark": "다크",
+  "appearance.viewLight": "라이트",
+  "appearance.hiddenSome": "{name}은(는) LordOS의 일부 설정을 사용하지 않으므로 여기에 표시되지 않습니다.",
+  "appearance.hiddenUndeclared": "{name}은(는) 어떤 LordOS 설정을 따르는지 밝히지 않으므로, 여기에는 모든 스타일이 따르는 설정만 표시됩니다."
 }

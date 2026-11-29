@@ -1143,7 +1143,6 @@
   "appearance.communityBadge": "Сообщество",
   "appearance.byline": "{author} · {categories} · Версия {version}",
   "appearance.bylineShort": "{author} · Версия {version}",
-  "appearance.mode.split": "Тёмный | Светлый",
   "appearance.mode.auto": "Автоматически",
   "appearance.mode.autoHint": "Тёмный от заката до рассвета в вашем часовом поясе.",
   "appearance.previewMode": "Предпросмотр",
@@ -1245,5 +1244,10 @@
   "appearance.about.sourceFile": "Файл",
   "appearance.preview": "Предпросмотр {name}",
   "appearance.previewDark": "тёмный",
-  "appearance.previewLight": "светлый"
+  "appearance.previewLight": "светлый",
+  "appearance.viewLabel": "Предпросмотр",
+  "appearance.viewDark": "Тёмный",
+  "appearance.viewLight": "Светлый",
+  "appearance.hiddenSome": "{name} не использует некоторые настройки LordOS, поэтому они здесь не показаны.",
+  "appearance.hiddenUndeclared": "{name} не сообщает, каким настройкам LordOS он следует, поэтому здесь показаны только те, которым следуют все стили."
 }

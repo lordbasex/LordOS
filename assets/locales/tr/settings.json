@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Topluluk",
   "appearance.byline": "{author} · {categories} · Sürüm {version}",
   "appearance.bylineShort": "{author} · Sürüm {version}",
-  "appearance.mode.split": "Koyu | Açık",
   "appearance.mode.auto": "Otomatik",
   "appearance.mode.autoHint": "Saat diliminizde gün batımından gün doğumuna kadar koyu.",
   "appearance.previewMode": "Önizleme",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Bir dosya",
   "appearance.preview": "{name} önizlemesi",
   "appearance.previewDark": "koyu",
-  "appearance.previewLight": "açık"
+  "appearance.previewLight": "açık",
+  "appearance.viewLabel": "Önizleme",
+  "appearance.viewDark": "Koyu",
+  "appearance.viewLight": "Açık",
+  "appearance.hiddenSome": "{name}, LordOS'un bazı ayarlarını kullanmıyor; bu yüzden burada gösterilmiyorlar.",
+  "appearance.hiddenUndeclared": "{name}, LordOS'un hangi ayarlarını izlediğini belirtmiyor; bu yüzden burada yalnızca her stilin izlediği ayarlar gösteriliyor."
 }

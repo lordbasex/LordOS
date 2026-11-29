@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Communauté",
   "appearance.byline": "{author} · {categories} · Version {version}",
   "appearance.bylineShort": "{author} · Version {version}",
-  "appearance.mode.split": "Sombre | Clair",
   "appearance.mode.auto": "Automatique",
   "appearance.mode.autoHint": "Sombre du coucher au lever du soleil dans votre fuseau horaire.",
   "appearance.previewMode": "Aperçu",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Un fichier",
   "appearance.preview": "Aperçu de {name}",
   "appearance.previewDark": "sombre",
-  "appearance.previewLight": "clair"
+  "appearance.previewLight": "clair",
+  "appearance.viewLabel": "Aperçu",
+  "appearance.viewDark": "Sombre",
+  "appearance.viewLight": "Clair",
+  "appearance.hiddenSome": "{name} n’utilise pas certains réglages de LordOS ; ils ne sont donc pas affichés ici.",
+  "appearance.hiddenUndeclared": "{name} n’indique pas quels réglages de LordOS il suit ; seuls ceux que tous les styles suivent sont donc affichés ici."
 }

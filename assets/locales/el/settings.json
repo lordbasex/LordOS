@@ -1136,7 +1136,6 @@
   "appearance.communityBadge": "Κοινότητα",
   "appearance.byline": "{author} · {categories} · Έκδοση {version}",
   "appearance.bylineShort": "{author} · Έκδοση {version}",
-  "appearance.mode.split": "Σκούρο | Ανοιχτό",
   "appearance.mode.auto": "Αυτόματα",
   "appearance.mode.autoHint": "Σκούρο από τη δύση ως την ανατολή του ηλίου στη ζώνη ώρας σας.",
   "appearance.previewMode": "Προεπισκόπηση",
@@ -1236,5 +1235,10 @@
   "appearance.about.sourceFile": "Ένα αρχείο",
   "appearance.preview": "Προεπισκόπηση του {name}",
   "appearance.previewDark": "σκούρο",
-  "appearance.previewLight": "ανοιχτό"
+  "appearance.previewLight": "ανοιχτό",
+  "appearance.viewLabel": "Προεπισκόπηση",
+  "appearance.viewDark": "Σκούρα",
+  "appearance.viewLight": "Φωτεινή",
+  "appearance.hiddenSome": "Το {name} δεν χρησιμοποιεί ορισμένες ρυθμίσεις του LordOS, γι’ αυτό δεν εμφανίζονται εδώ.",
+  "appearance.hiddenUndeclared": "Το {name} δεν δηλώνει ποιες ρυθμίσεις του LordOS ακολουθεί, γι’ αυτό εδώ εμφανίζονται μόνο όσες ακολουθούν όλα τα στιλ."
 }
