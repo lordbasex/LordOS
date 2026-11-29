@@ -78,8 +78,8 @@
     },
     {
      "path": "components/MenuBar.jsx",
-     "size": 14824,
-     "sha256": "cb6c7a2a90096333af5cb45b36a20616d1302deefb8a26b864d4ef4ec0d4182d"
+     "size": 15473,
+     "sha256": "11fcddb4fac0e5a2dc3f2a420ccb23bf7078a899273c93fe3a5d44b15453a15f"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -88,8 +88,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 9175,
-     "sha256": "4ea9ce7d6051b8831b15d945b1375a648b851792d1987976bde17e79f5cf9d08"
+     "size": 9171,
+     "sha256": "d9299e527a08da027d3dfac6601ef421bb28ed03b92d04503d2a9a804e3b1ac7"
     },
     {
      "path": "index.jsx",
@@ -103,8 +103,8 @@
     },
     {
      "path": "theme.json",
-     "size": 455,
-     "sha256": "cb48ff63892676aac3b492184583a6c78ee5b745c2808c8ee365ce8a0d0238ce"
+     "size": 569,
+     "sha256": "c8e066f4c817ba5050e3ddec1cc20beaee4d852f590d0de98a5bcb593fbfbc24"
     },
     {
      "path": "tokens.js",
@@ -233,8 +233,8 @@
    "files": [
     {
      "path": "components/Menu.jsx",
-     "size": 6276,
-     "sha256": "5f31326178d90df3e84b0211e5fd58038921682cd8458f5b00f3999c7e67d429"
+     "size": 9894,
+     "sha256": "7a7ec608fbd7b0f1c7ecf404d171dd98a340f2ab7317a0f5990bf757aef0f4a1"
     },
     {
      "path": "components/NotificationCenter.jsx",
@@ -258,8 +258,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 17255,
-     "sha256": "c71d44fb63be1db512f25700eb2705eb06acbbc0ac86a510e0ed939f0d62066a"
+     "size": 18679,
+     "sha256": "e8e3a0463091c2b8cc51812bb67b082e04d069f71b139359e9463874aca58df5"
     },
     {
      "path": "glyphs.jsx",
@@ -283,8 +283,8 @@
     },
     {
      "path": "theme.json",
-     "size": 491,
-     "sha256": "e656d4670af51877a4ceb366214bc755a5f1c01485f13b9e989a11d4f43812af"
+     "size": 602,
+     "sha256": "504bfb3ae5f420879626397ce3a934704a0b224e509c3718c01d0b079d82ec8f"
     },
     {
      "path": "tokens.js",
@@ -478,8 +478,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 16355,
-     "sha256": "7d5963e59199548c38d516b436fdba49fbde4a704cd00921bbf211ca483a638c"
+     "size": 20278,
+     "sha256": "cfb3d586334f8572ea158f75ce8c637f73d4207f62145de94290bbfdc96e7961"
     },
     {
      "path": "glyphs.jsx",
@@ -538,8 +538,8 @@
     },
     {
      "path": "theme.json",
-     "size": 1378,
-     "sha256": "f43938fb4691ab919a23e92e406886d39b44214702c0e6d64cdabfdaaff64911"
+     "size": 1499,
+     "sha256": "ffda074628821c5b0c8177dbbdd8794f51f4f591f71ca1d6aa0c12ecdbd5bfaa"
     },
     {
      "path": "tiler.js",
@@ -693,8 +693,8 @@
     },
     {
      "path": "components/Window.jsx",
-     "size": 8312,
-     "sha256": "eedc485892834089d628f765945b88dbbc33ef90c9097bc7aed1b0fbe086acdb"
+     "size": 9233,
+     "sha256": "1162f812b26dd69150db43717a55fd8f49c0f68555fef3a153467091cf553bc7"
     },
     {
      "path": "glyphs.jsx",
@@ -743,8 +743,8 @@
     },
     {
      "path": "theme.json",
-     "size": 558,
-     "sha256": "a00d73b7ca151b733776ae680a42aa103b78c53f8c0e3e9d559ef85fe173d07d"
+     "size": 669,
+     "sha256": "e651b6a9ad042e17becb3975d00cad1ecb3de3272bdae687ccac75c0ff0c39d9"
     },
     {
      "path": "tokens.js",

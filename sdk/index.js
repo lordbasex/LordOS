@@ -259,6 +259,7 @@ export {
   CLOCK_DEFAULTS, applyIdle,
 } from './hardware.jsx';
 import { startAutoMode } from './automode.js';
+import { WindowMenuFallback, KeyMoveOverlay } from './windowmenuui.jsx';
 import { DisplayConfirm, BluetoothPrompt, PolkitPrompt, PortalOpenPrompt, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, WebAppMenu, startHardware } from './hardware.jsx';
 import { GlobalShortcutsPrompt } from './globalshortcuts.jsx';
 export { KeyComboField, useGlobalShortcuts, checkGlobalShortcut, setGlobalShortcut, forgetGlobalShortcuts } from './globalshortcuts.jsx';
@@ -529,7 +530,7 @@ function LocaleRoot({ children }) {
   return createElement(Fragment, { key: `${lang}|${region}` }, rev ? cloneElement(children, { screenRev: rev }) : children,
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
-    at('popover', ClipboardPanel, EmojiPanel),
+    at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay),
     at('modal', PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, PermissionPrompt, SharePrompt, Powerbox, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
@@ -542,7 +543,11 @@ export { setLoginStill, setLoginImage, addWallpaperImage, removeWallpaperImage, 
 export { userVideoProblem, motionCodecs, MAX_SECONDS } from './motionmodel.js';
 export { lordosWallpapers, userWallpaperName, USER_WALLPAPER_DIR, warmWallpapers, wallpaperSrc, wallpaperThumb, findWallpaper, wallpaperIdFor, themeDefaultWallpaper, themeWallpaperRef, themeWallpaperFor, wallpaperPatch, displayWallpaperKey, displayLabel, DEFAULT_WALLPAPER, GREETER_WALLPAPER, WALLPAPER_CATEGORIES, STILL_STORE, stillItems, twinItems, withTwinFile, stillThumb, stillStore, stillFiles, refreshStillFiles, downloadedStills } from './wallpapers.js';
 export { appGroup, appMenuItems, runningApps, forceQuit, recentItems, storeUpdates, storeUpdatesCount, storeUpdatesChanged, hideApp, hideOthers, toggleShowDesktop, appSettingsItem, webHelpItems, webAppearanceItem, webUserAgentItem } from './appcontrol.js';
-export { windowMenuItems, moveResizeItems, registerWindowMenuItems, alwaysOnTopItem } from './windowmenu.js';
+export { windowMenuItems, moveResizeItems, registerWindowMenuItems, alwaysOnTopItem, systemMenuItems, openWindowMenu, openFocusedWindowMenu, startKeyMove } from './windowmenu.js';
+// (0.8.9.6.3) "Linux apps: one menu bar": LordOS's menu row in a Linux app's window, and the rule behind it
+export { linuxMenuRowShown, useLinuxMenuRow, offersRowToggle, setLinuxMenuRow, linuxMenuKey } from './linuxmenurow.js';
+export { runningTheme } from './runningtheme.js';
+export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, windowMenuAnchor, OPENERS as WINDOW_MENU_OPENERS } from './windowmenumodel.js';
 export { setDesktopCount } from './desktops.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';

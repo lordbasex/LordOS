@@ -960,5 +960,16 @@
   "optional.notice": "{name} نصب نیست",
   "optional.noticeBody": "این یک برنامهٔ اختیاری LordOS است. برای استفاده، آن را از فروشگاه نصب کنید.",
   "optional.install": "نصب",
-  "optional.searchHint": "نصب از فروشگاه"
+  "optional.searchHint": "نصب از فروشگاه",
+  "window.move": "جابه‌جایی",
+  "window.size": "اندازه",
+  "window.snap": "چسباندن",
+  "window.tiling": "کاشی‌کاری",
+  "window.otherDisplay": "انتقال به نمایشگری دیگر",
+  "window.showMenuRow": "نمایش ردیف منوی LordOS در این برنامه",
+  "window.menuButton": "منوی پنجره",
+  "window.keyMove": "با کلیدهای جهت جابه‌جا کنید (Shift: گام‌های کوچک). Enter برای پایان، Esc برای لغو",
+  "window.keySize": "با کلیدهای جهت اندازه را تغییر دهید (Shift: گام‌های کوچک). Enter برای پایان، Esc برای لغو",
+  "shortcuts.windowMenu": "باز کردن منوی پنجره",
+  "ws.window.pin": "سنجاق به این فعالیت"
 }

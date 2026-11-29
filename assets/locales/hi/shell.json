@@ -960,5 +960,16 @@
   "optional.notice": "{name} इंस्टॉल नहीं है",
   "optional.noticeBody": "यह LordOS का एक वैकल्पिक ऐप है। इसे इस्तेमाल करने के लिए स्टोर से इंस्टॉल करें।",
   "optional.install": "इंस्टॉल करें",
-  "optional.searchHint": "स्टोर से इंस्टॉल करें"
+  "optional.searchHint": "स्टोर से इंस्टॉल करें",
+  "window.move": "ले जाएँ",
+  "window.size": "आकार",
+  "window.snap": "स्नैप",
+  "window.tiling": "टाइलिंग",
+  "window.otherDisplay": "दूसरे डिस्प्ले पर ले जाएँ",
+  "window.showMenuRow": "इस ऐप में LordOS की मेनू पंक्ति दिखाएँ",
+  "window.menuButton": "विंडो मेनू",
+  "window.keyMove": "तीर कुंजियों से ले जाएँ (Shift: छोटे कदम)। पूरा करने के लिए Enter, रद्द करने के लिए Esc",
+  "window.keySize": "तीर कुंजियों से आकार बदलें (Shift: छोटे कदम)। पूरा करने के लिए Enter, रद्द करने के लिए Esc",
+  "shortcuts.windowMenu": "विंडो मेनू खोलें",
+  "ws.window.pin": "इस गतिविधि में पिन करें"
 }

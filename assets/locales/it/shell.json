@@ -960,5 +960,16 @@
   "optional.notice": "{name} non è installata",
   "optional.noticeBody": "È un'app facoltativa di LordOS. Installala dallo Store per usarla.",
   "optional.install": "Installa",
-  "optional.searchHint": "Installa dallo Store"
+  "optional.searchHint": "Installa dallo Store",
+  "window.move": "Sposta",
+  "window.size": "Dimensione",
+  "window.snap": "Aggancia",
+  "window.tiling": "Affiancamento",
+  "window.otherDisplay": "Sposta su un altro schermo",
+  "window.showMenuRow": "Mostra la riga dei menu di LordOS in questa app",
+  "window.menuButton": "Menu della finestra",
+  "window.keyMove": "Sposta con le frecce (Maiusc: passi piccoli). Invio per finire, Esc per annullare",
+  "window.keySize": "Ridimensiona con le frecce (Maiusc: passi piccoli). Invio per finire, Esc per annullare",
+  "shortcuts.windowMenu": "Apri il menu della finestra",
+  "ws.window.pin": "Fissa in questa attività"
 }

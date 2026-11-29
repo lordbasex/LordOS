@@ -953,5 +953,16 @@
   "optional.notice": "{name} chưa được cài đặt",
   "optional.noticeBody": "Đây là ứng dụng tùy chọn của LordOS. Hãy cài đặt từ Cửa hàng để sử dụng.",
   "optional.install": "Cài đặt",
-  "optional.searchHint": "Cài đặt từ Cửa hàng"
+  "optional.searchHint": "Cài đặt từ Cửa hàng",
+  "window.move": "Di chuyển",
+  "window.size": "Kích thước",
+  "window.snap": "Gắn cạnh",
+  "window.tiling": "Xếp lớp",
+  "window.otherDisplay": "Chuyển sang màn hình khác",
+  "window.showMenuRow": "Hiện hàng menu của LordOS trong ứng dụng này",
+  "window.menuButton": "Menu cửa sổ",
+  "window.keyMove": "Di chuyển bằng phím mũi tên (Shift: bước nhỏ). Enter để xong, Esc để hủy",
+  "window.keySize": "Đổi kích thước bằng phím mũi tên (Shift: bước nhỏ). Enter để xong, Esc để hủy",
+  "shortcuts.windowMenu": "Mở menu cửa sổ",
+  "ws.window.pin": "Ghim vào hoạt động này"
 }

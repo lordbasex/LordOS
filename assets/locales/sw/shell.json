@@ -960,5 +960,16 @@
   "optional.notice": "{name} haijasakinishwa",
   "optional.noticeBody": "Hii ni programu ya hiari ya LordOS. Isakinishe kutoka Duka ili kuitumia.",
   "optional.install": "Sakinisha",
-  "optional.searchHint": "Sakinisha kutoka Duka"
+  "optional.searchHint": "Sakinisha kutoka Duka",
+  "window.move": "Hamisha",
+  "window.size": "Ukubwa",
+  "window.snap": "Bandika ukingoni",
+  "window.tiling": "Vigae",
+  "window.otherDisplay": "Hamisha kwenye skrini nyingine",
+  "window.showMenuRow": "Onyesha safu ya menyu ya LordOS katika programu hii",
+  "window.menuButton": "Menyu ya dirisha",
+  "window.keyMove": "Hamisha kwa vitufe vya mishale (Shift: hatua ndogo). Enter kumaliza, Esc kughairi",
+  "window.keySize": "Badilisha ukubwa kwa vitufe vya mishale (Shift: hatua ndogo). Enter kumaliza, Esc kughairi",
+  "shortcuts.windowMenu": "Fungua menyu ya dirisha",
+  "ws.window.pin": "Bandika kwenye shughuli hii"
 }

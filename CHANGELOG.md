@@ -42,6 +42,40 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - New texts `flathub.folders.*` (42) in all 35 languages. Tests: `build/fpfolders-test` (62 checks), new cases in
     `build/fpak-test`, `build/hands-test` and `build/fsops-test`, `tests/flatpak_folders_model_test.mjs` (28) and the
     headless scene `settings_flatpak_folders_scene` (the sheet, the app picker, Settings' list; screenshots).
+- **Linux apps: one menu bar** (approved by the maintainer on 2026-11-29). A Linux app (GTK/GNOME, Qt/KDE, Electron,
+  XWayland, Flatpak or .deb) has its own menus, and LordOS added its own row under the title bar too (Edit with Speech,
+  Window, Help): LibreOffice showed two rows of menus. In a theme that declares the new `supports` name `windowMenu`
+  (Flow, Classic, Workspaces, Luna; Celeste 1.1.0 and Meridian 1.2.0 in LordOS-themes-community) a Linux app's window
+  gets no LordOS row (`sdk/linuxmenurow.js`; `useMenusWithSpeech` leaves the Edit menu out, so the strips and the
+  window's frame size follow); LordOS's own apps and web apps keep their menus. The row's options move to the **window
+  menu** (`systemMenuItems`, `sdk/windowmenu.js`; the model is `sdk/windowmenumodel.js`): Restore, **Move** and
+  **Size** (from the keyboard: the arrows, Shift for small steps, Enter keeps, Escape puts it back), Minimize,
+  Maximize, Snap/Tiling › (the halves, quarters, thirds and arrangements of Move & Resize), Move to another display ›,
+  Move to Desktop › (Workspaces: Move to another activity ›, Move to group ›, Snap window…, Pin to this activity),
+  Always on Top, Speech › (the app's selection read aloud, which the row had), Close, and a per-app checkbox **Show
+  LordOS's menu row in this app** (`settings.linuxMenuRow`, by the app's launcher key; a new key, no migration) that
+  brings the row back for an app that needs it. Openers, per theme: Flow's menu bar shows the app's name and one Window
+  menu (no Help) for a Linux app; Classic's title-bar icon opens a classic system menu; Workspaces' icon and a ⋯ button
+  beside the window buttons; Luna's icon (a double click on it closes the window, as in 2001); Celeste's icon (with ▾,
+  for a Linux app); Meridian's island ≡; a right click on the title bar in every theme; a small ▾ beside a Linux app's
+  icon. **Alt+Space** opens the focused window's menu in every theme: lord-server keeps it from a Linux app in every
+  key table and with none (`server/src/wl/keygrab.c`), the Terminal keeps it for its programs, and in a theme that
+  doesn't declare `windowMenu` the SDK draws its own menu over a framed window (`sdk/windowmenuui.jsx`). A client-side
+  title bar's `xdg_toplevel.show_window_menu` (a GNOME header bar, Chrome's tab strip), already answered by lord-server,
+  now opens this same menu at the point it asks. Classic's menu (shared by Workspaces and Luna) and Celeste's open real
+  submenus beside their row for it (`nested`), as wide as their longest row, keyboard navigable and mirrored right to
+  left. theme.json `"windowMenu": { "opener": ["icon" | "titlebarRightClick" | "altSpace" | "button" | "menuBar"],
+  "linuxMenuRow": false }` (`cleanWindowMenu`, `sdk/runningtheme.js`); lord-themec checks it (an error for a bad shape,
+  a warning for an unknown opener or key, or for the field without the `supports` name) and lordos-theme-kit's
+  `check` does the same; a theme that doesn't declare it keeps the row as before. The community-theme API gains
+  `systemMenuItems`, `openWindowMenu`, `useLinuxMenuRow`, `linuxMenuRowShown` and `ownMenusWindow`. New texts in all
+  35 languages. Official themes synced from LordOS-themes-official. Tests: `server/tests/window_menu_model_test.mjs`
+  (74 checks: the rule, the entries in both flavors, the checkbox, show_window_menu and Alt+Space routing, the anchor,
+  keyboard Move and Size, each official theme), `theme_supports_test.mjs` (the name, themec), `build/keygrab-test`
+  (Alt+Space), and the headless scene `linux_window_menu_scene` with a new `build/deco-client office` mode (an office
+  window that draws its own menu bar, then a header bar asking for the window menu), screenshots read in all four
+  official themes. docs/WINDOWS.md "The window menu", docs/THEMES-GUIDE.md, docs/SHORTCUTS.md, docs/WAYLAND.md,
+  docs/VOICE.md, the paper and the site.
 - **Hands: pressing the marked control is acknowledged; the ring moves to Done** (2026-11-29, the maintainer's
   request). In a Your turn card with a marker (`point_ref`/`point_coordinate`) the ring kept pulsing after the person
   pressed the control, so it looked like nothing had registered. Now, as soon as the person's own primary press lands in

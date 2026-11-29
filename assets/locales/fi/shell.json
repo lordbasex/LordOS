@@ -960,5 +960,16 @@
   "optional.notice": "{name} ei ole asennettu",
   "optional.noticeBody": "Tämä on LordOSin valinnainen sovellus. Asenna se sovelluksesta Kauppa, jotta voit käyttää sitä.",
   "optional.install": "Asenna",
-  "optional.searchHint": "Asenna sovelluksesta Kauppa"
+  "optional.searchHint": "Asenna sovelluksesta Kauppa",
+  "window.move": "Siirrä",
+  "window.size": "Koko",
+  "window.snap": "Kiinnitä reunaan",
+  "window.tiling": "Ruudutus",
+  "window.otherDisplay": "Siirrä toiselle näytölle",
+  "window.showMenuRow": "Näytä LordOSin valikkorivi tässä sovelluksessa",
+  "window.menuButton": "Ikkunavalikko",
+  "window.keyMove": "Siirrä nuolinäppäimillä (Vaihto: pienet askeleet). Enter lopettaa, Esc peruu",
+  "window.keySize": "Muuta kokoa nuolinäppäimillä (Vaihto: pienet askeleet). Enter lopettaa, Esc peruu",
+  "shortcuts.windowMenu": "Avaa ikkunavalikko",
+  "ws.window.pin": "Kiinnitä tähän toimintaan"
 }

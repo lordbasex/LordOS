@@ -960,5 +960,16 @@
   "optional.notice": "{name} yüklü değil",
   "optional.noticeBody": "Bu, LordOS’un isteğe bağlı bir uygulamasıdır. Kullanmak için Mağaza üzerinden yükleyin.",
   "optional.install": "Yükle",
-  "optional.searchHint": "Mağaza üzerinden yükle"
+  "optional.searchHint": "Mağaza üzerinden yükle",
+  "window.move": "Taşı",
+  "window.size": "Boyut",
+  "window.snap": "Yasla",
+  "window.tiling": "Döşeme",
+  "window.otherDisplay": "Başka bir ekrana taşı",
+  "window.showMenuRow": "Bu uygulamada LordOS menü satırını göster",
+  "window.menuButton": "Pencere menüsü",
+  "window.keyMove": "Ok tuşlarıyla taşıyın (Shift: küçük adımlar). Bitirmek için Enter, iptal için Esc",
+  "window.keySize": "Ok tuşlarıyla boyutlandırın (Shift: küçük adımlar). Bitirmek için Enter, iptal için Esc",
+  "shortcuts.windowMenu": "Pencere menüsünü aç",
+  "ws.window.pin": "Bu etkinliğe sabitle"
 }

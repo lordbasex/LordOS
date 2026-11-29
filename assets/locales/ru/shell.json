@@ -967,5 +967,16 @@
   "optional.notice": "{name} не установлено",
   "optional.noticeBody": "Это дополнительное приложение LordOS. Чтобы им пользоваться, установите его из «Магазин».",
   "optional.install": "Установить",
-  "optional.searchHint": "Установить из «Магазин»"
+  "optional.searchHint": "Установить из «Магазин»",
+  "window.move": "Переместить",
+  "window.size": "Размер",
+  "window.snap": "Прикрепить",
+  "window.tiling": "Мозаика",
+  "window.otherDisplay": "Переместить на другой экран",
+  "window.showMenuRow": "Показывать строку меню LordOS в этом приложении",
+  "window.menuButton": "Меню окна",
+  "window.keyMove": "Перемещайте стрелками (Shift: мелкие шаги). Enter — готово, Esc — отмена",
+  "window.keySize": "Меняйте размер стрелками (Shift: мелкие шаги). Enter — готово, Esc — отмена",
+  "shortcuts.windowMenu": "Открыть меню окна",
+  "ws.window.pin": "Закрепить в этой активности"
 }

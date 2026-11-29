@@ -967,5 +967,16 @@
   "optional.notice": "{name} neįdiegta",
   "optional.noticeBody": "Tai pasirenkama LordOS programa. Norėdami ja naudotis, įdiekite ją iš programos Parduotuvė.",
   "optional.install": "Įdiegti",
-  "optional.searchHint": "Įdiegti iš programos Parduotuvė"
+  "optional.searchHint": "Įdiegti iš programos Parduotuvė",
+  "window.move": "Perkelti",
+  "window.size": "Dydis",
+  "window.snap": "Prikabinti",
+  "window.tiling": "Išdėstymas plytelėmis",
+  "window.otherDisplay": "Perkelti į kitą ekraną",
+  "window.showMenuRow": "Rodyti LordOS meniu eilutę šioje programoje",
+  "window.menuButton": "Lango meniu",
+  "window.keyMove": "Perkelkite rodyklių klavišais (Shift: maži žingsniai). Enter – baigti, Esc – atšaukti",
+  "window.keySize": "Keiskite dydį rodyklių klavišais (Shift: maži žingsniai). Enter – baigti, Esc – atšaukti",
+  "shortcuts.windowMenu": "Atverti lango meniu",
+  "ws.window.pin": "Prisegti prie šios veiklos"
 }

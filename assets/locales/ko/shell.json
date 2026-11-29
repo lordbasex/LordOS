@@ -953,5 +953,16 @@
   "optional.notice": "{name}이(가) 설치되어 있지 않습니다",
   "optional.noticeBody": "LordOS의 선택 앱입니다. 사용하려면 스토어에서 설치하십시오.",
   "optional.install": "설치",
-  "optional.searchHint": "스토어에서 설치"
+  "optional.searchHint": "스토어에서 설치",
+  "window.move": "이동",
+  "window.size": "크기 조정",
+  "window.snap": "스냅",
+  "window.tiling": "타일",
+  "window.otherDisplay": "다른 디스플레이로 이동",
+  "window.showMenuRow": "이 앱에서 LordOS 메뉴 줄 보기",
+  "window.menuButton": "창 메뉴",
+  "window.keyMove": "화살표 키로 이동(Shift: 작은 단계). Enter로 완료, Esc로 취소",
+  "window.keySize": "화살표 키로 크기 조정(Shift: 작은 단계). Enter로 완료, Esc로 취소",
+  "shortcuts.windowMenu": "창 메뉴 열기",
+  "ws.window.pin": "이 활동에 고정"
 }

@@ -960,5 +960,16 @@
   "optional.notice": "Η εφαρμογή {name} δεν είναι εγκατεστημένη",
   "optional.noticeBody": "Είναι μια προαιρετική εφαρμογή του LordOS. Εγκαταστήστε την από το Κατάστημα για να τη χρησιμοποιήσετε.",
   "optional.install": "Εγκατάσταση",
-  "optional.searchHint": "Εγκατάσταση από το Κατάστημα"
+  "optional.searchHint": "Εγκατάσταση από το Κατάστημα",
+  "window.move": "Μετακίνηση",
+  "window.size": "Μέγεθος",
+  "window.snap": "Προσκόλληση",
+  "window.tiling": "Παράθεση",
+  "window.otherDisplay": "Μετακίνηση σε άλλη οθόνη",
+  "window.showMenuRow": "Εμφάνιση της γραμμής μενού του LordOS σε αυτή την εφαρμογή",
+  "window.menuButton": "Μενού παραθύρου",
+  "window.keyMove": "Μετακινήστε με τα βέλη (Shift: μικρά βήματα). Enter για τέλος, Esc για ακύρωση",
+  "window.keySize": "Αλλάξτε μέγεθος με τα βέλη (Shift: μικρά βήματα). Enter για τέλος, Esc για ακύρωση",
+  "shortcuts.windowMenu": "Άνοιγμα του μενού παραθύρου",
+  "ws.window.pin": "Καρφίτσωμα σε αυτή τη δραστηριότητα"
 }

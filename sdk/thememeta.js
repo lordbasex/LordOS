@@ -30,6 +30,10 @@
 //   windowButtonsDefault  (0.8.9.6.3) "left" or "right": where the theme puts its window buttons when the person
 //                  didn't choose (left-to-right; mirrored right to left); with "windowButtonSide" in "supports",
 //                  Settings → Appearance → Windows lets the person move them, per style (sdk/windowbuttons.js)
+//   windowMenu     (0.8.9.6.3) { opener: ["icon", "titlebarRightClick", "altSpace", "button", "menuBar"], linuxMenuRow }:
+//                  with "windowMenu" in "supports", where the theme opens the window menu and whether a Linux app keeps
+//                  LordOS's menu row anyway (false when not said: the app's own menus are the only row). Read as
+//                  windowMenu (cleanWindowMenu, sdk/windowmenumodel.js), null when absent or not an object
 //   supports       (0.8.9.6.3) which of LordOS's own appearance settings the theme follows (SUPPORTS, below): Settings
 //                  shows a style's General and Windows tabs and Desktop & Dock with only those, plus the ones every theme
 //                  follows (lord-server or the SDK applies them: UNIVERSAL_SETTINGS). Read as `supports`: the list,
@@ -41,6 +45,8 @@
 // community theme's locales/<lang>.json, never another theme's), values short plain strings, and anything else is
 // dropped. The texts behind a theme's own keys are the theme's, so they are shown through themeText (one line, no
 // control or bidi-override characters, cut at a fixed length).
+import { cleanWindowMenu } from './windowmenumodel.js';
+
 const KEY = /^[A-Za-z][A-Za-z0-9]{0,31}$/;
 const LABEL = /^shell\.[A-Za-z0-9_.-]{1,80}$/;
 const VALUE = /^[a-z][a-z0-9-]{0,23}$/;
@@ -60,8 +66,11 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   taskbar           it has Classic's taskbar and follows its position and alignment (taskbarPosition, taskbarAlign)
 //   menuBar           its bar follows Desktop & Dock → Menu Bar's items (menuBarPrefs)
 //   controlCenter     its Control Center follows the items chosen for it (menuBarPrefs cc*)
+//   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
+//                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
+//                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-  'dock', 'taskbar', 'menuBar', 'controlCenter'];
+  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu'];
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops
@@ -159,7 +168,7 @@ export function cleanThemeMeta(meta, id = '') {
     license: typeof m.license === 'string' && LICENSE.test(m.license) ? m.license : '',
     version: typeof m.version === 'string' && VERSION.test(m.version) ? m.version : '',
     minLordOS: typeof m.minLordOS === 'string' && LORDOS_VERSION.test(m.minLordOS) ? m.minLordOS : '',
-    supports: cleanSupports(m.supports),
+    supports: cleanSupports(m.supports), windowMenu: cleanWindowMenu(m.windowMenu),
     windowButtonsDefault: m.windowButtonsDefault === 'left' || m.windowButtonsDefault === 'right' ? m.windowButtonsDefault : '' };
 }
 

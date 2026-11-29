@@ -960,5 +960,16 @@
   "optional.notice": "{name} is not installed",
   "optional.noticeBody": "It is an optional LordOS app. Install it from the Store to use it.",
   "optional.install": "Install",
-  "optional.searchHint": "Install from the Store"
+  "optional.searchHint": "Install from the Store",
+  "window.move": "Move",
+  "window.size": "Size",
+  "window.snap": "Snap",
+  "window.tiling": "Tiling",
+  "window.otherDisplay": "Move to Another Display",
+  "window.showMenuRow": "Show LordOS’s Menu Row in This App",
+  "window.menuButton": "Window menu",
+  "window.keyMove": "Move with the arrow keys (Shift: small steps). Enter to finish, Esc to cancel",
+  "window.keySize": "Resize with the arrow keys (Shift: small steps). Enter to finish, Esc to cancel",
+  "shortcuts.windowMenu": "Open the window menu",
+  "ws.window.pin": "Pin to this activity"
 }

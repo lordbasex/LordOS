@@ -953,5 +953,16 @@
   "optional.notice": "{name} tidak dipasang",
   "optional.noticeBody": "Ini ialah apl pilihan LordOS. Pasangnya dari Kedai untuk menggunakannya.",
   "optional.install": "Pasang",
-  "optional.searchHint": "Pasang dari Kedai"
+  "optional.searchHint": "Pasang dari Kedai",
+  "window.move": "Alih",
+  "window.size": "Saiz",
+  "window.snap": "Lekap",
+  "window.tiling": "Jubin",
+  "window.otherDisplay": "Alih ke paparan lain",
+  "window.showMenuRow": "Tunjukkan baris menu LordOS dalam apl ini",
+  "window.menuButton": "Menu tetingkap",
+  "window.keyMove": "Alih dengan kekunci anak panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
+  "window.keySize": "Ubah saiz dengan kekunci anak panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
+  "shortcuts.windowMenu": "Buka menu tetingkap",
+  "ws.window.pin": "Semat pada aktiviti ini"
 }

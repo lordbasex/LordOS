@@ -960,5 +960,16 @@
   "optional.notice": "{name} انسٹال نہیں ہے",
   "optional.noticeBody": "یہ LordOS کی ایک اختیاری ایپ ہے۔ استعمال کرنے کے لیے اسے اسٹور سے انسٹال کریں۔",
   "optional.install": "انسٹال کریں",
-  "optional.searchHint": "اسٹور سے انسٹال کریں"
+  "optional.searchHint": "اسٹور سے انسٹال کریں",
+  "window.move": "منتقل کریں",
+  "window.size": "سائز",
+  "window.snap": "اسنیپ",
+  "window.tiling": "ٹائلنگ",
+  "window.otherDisplay": "دوسرے ڈسپلے پر منتقل کریں",
+  "window.showMenuRow": "اس ایپ میں LordOS کی مینو قطار دکھائیں",
+  "window.menuButton": "ونڈو مینو",
+  "window.keyMove": "تیر کیز سے منتقل کریں (Shift: چھوٹے قدم)۔ ختم کرنے کے لیے Enter، منسوخ کرنے کے لیے Esc",
+  "window.keySize": "تیر کیز سے سائز بدلیں (Shift: چھوٹے قدم)۔ ختم کرنے کے لیے Enter، منسوخ کرنے کے لیے Esc",
+  "shortcuts.windowMenu": "ونڈو مینو کھولیں",
+  "ws.window.pin": "اس سرگرمی میں پن کریں"
 }

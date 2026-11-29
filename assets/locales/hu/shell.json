@@ -960,5 +960,16 @@
   "optional.notice": "A(z) {name} nincs telepítve",
   "optional.noticeBody": "Ez a LordOS egyik választható alkalmazása. A használatához telepítse az Áruház alkalmazásból.",
   "optional.install": "Telepítés",
-  "optional.searchHint": "Telepítés az Áruház alkalmazásból"
+  "optional.searchHint": "Telepítés az Áruház alkalmazásból",
+  "window.move": "Áthelyezés",
+  "window.size": "Méret",
+  "window.snap": "Illesztés",
+  "window.tiling": "Csempézés",
+  "window.otherDisplay": "Áthelyezés másik kijelzőre",
+  "window.showMenuRow": "A LordOS menüsorának megjelenítése ebben az alkalmazásban",
+  "window.menuButton": "Ablakmenü",
+  "window.keyMove": "Mozgassa a nyílbillentyűkkel (Shift: kis lépések). Enter a befejezéshez, Esc a megszakításhoz",
+  "window.keySize": "Méretezze a nyílbillentyűkkel (Shift: kis lépések). Enter a befejezéshez, Esc a megszakításhoz",
+  "shortcuts.windowMenu": "Az ablakmenü megnyitása",
+  "ws.window.pin": "Rögzítés ehhez a tevékenységhez"
 }

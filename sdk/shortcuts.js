@@ -39,6 +39,7 @@ import { switcherOpen, switcherKey } from './appswitcher.jsx';
 import { shortcutsKey } from './kbinhibit.js';
 import { speakSelection } from './voice.js';
 import { liveSpeech } from './livespeech.jsx';
+import { openFocusedWindowMenu, canOpenFocusedWindowMenu } from './windowmenu.js';
 
 const MOD_BITS = { Shift: 1, Alt: 2, Ctrl: 4, Meta: 8 };
 const NAMED = {
@@ -115,6 +116,9 @@ export const BASE = [
   { id: 'lock', keys: ['Meta+L', 'Meta+Ctrl+Q'], run: lockScreen, when: canLock, label: 'shell.shortcuts.lock', group: 'system' },
   { id: 'quit', keys: ['Meta+Q'], run: quitFrontApp, label: 'shell.shortcuts.quit', group: 'apps' },
   { id: 'menuBar', keys: ['F10'], show: ['F10', '⌥'], run: openMenuBar, when: frontBar, label: 'shell.shortcuts.menuBar', group: 'apps' },
+  // (0.8.9.6.3) the window menu of the window in front, in every theme (sdk/windowmenu.js): lord-server keeps Alt+Space
+  // from a Linux app (server/src/wl/keygrab.c); the Terminal keeps it for the programs in it, as it keeps Ctrl+Space
+  { id: 'windowMenu', keys: ['Alt+Space'], run: openFocusedWindowMenu, when: () => notInTerminal() && canOpenFocusedWindowMenu(), label: 'shell.shortcuts.windowMenu', group: 'apps' },
   // ❖Esc reads the selection aloud, or stops reading (⌥Esc on a Mac); a full-screen app or a locked pointer keeps it (wl.c)
   { id: 'speakSelection', keys: ['Meta+Escape'], run: speakSelection, label: 'shell.shortcuts.speakSelection', group: 'system' },
   { id: 'liveSpeech', keys: ['Meta+Shift+Escape'], run: liveSpeech.toggle, label: 'shell.shortcuts.liveSpeech', group: 'system' },

@@ -460,6 +460,47 @@ Window and Help menus (its in-window menu strip, since it has no menu bar).
   never lord-server itself; an X11 window is only asked to close (every X11 app shares Xwayland); a
   built-in app that runs in the session closes without its close guard.
 
+## The window menu: Linux apps, one menu bar (0.8.9.6.3)
+
+A Linux app (GTK/GNOME, Qt/KDE, Electron, XWayland, Flatpak or .deb: every window LordOS frames that isn't one of its
+own, `ownMenusWindow` in `sdk/windowmenumodel.js`) has its own menus. Until 0.8.9.6.3 every theme with menus in its
+windows added LordOS's own row under its title bar (Edit with Speech, Window, Help), so LibreOffice showed two rows of
+menus. In a theme that declares `windowMenu` (theme.json `supports`; every official theme, Celeste and Meridian) that
+row is gone for Linux apps, and what it offered is in one **window menu** (`systemMenuItems`, `sdk/windowmenu.js`):
+
+- Classic, Luna, Workspaces, Celeste, Meridian (`flavor: 'windows'`, Windows' system menu): Restore, Move, Size,
+  Minimize, Maximize; Snap › (the zones and arrangements of the Window menu's Move & Resize, while Settings →
+  Appearance → Window options shows tiling options); Move to another display › (with several); Move to Desktop ›
+  (Workspaces: Move to another activity ›, Move to group ›, Snap window…, Pin to this activity, Tile or Float); Always
+  on Top; Speech › (a Linux app's selection, while reading aloud is on and the row is hidden); **Show LordOS's menu row
+  in this app**; Close Alt+F4.
+- Flow (`flavor: 'mac'`): its menu bar shows the app's name and one **Window** menu, without Help: Minimize, Zoom,
+  Move, Size, Tiling ›, Move to ‹display›, Move to Desktop ›, Always on Top, Speech ›, the row checkbox, Close Window.
+
+**Move** and **Size** work from the keyboard, as a system menu's do: the arrows move the window, or its end and bottom
+edges, 24 px a press (4 with Shift), inside the work area and never under the app's minimum; Enter or a click keeps it
+and Escape puts it back (`startKeyMove`, `sdk/windowmenuui.jsx` `KeyMoveOverlay`, `keyStep`). The checkbox is
+remembered per app (`settings.linuxMenuRow`, by the app's launcher key, `linuxRowPatch`; a new key, no migration): an
+app that needs LordOS's row gets it back, and only that app.
+
+**Openers.** The app's icon in the title bar (Classic, Luna, Workspaces and Celeste; a Linux app's shows a small ▾, and a
+double click on Luna's closes the window), a right click on the title bar, Workspaces' ⋯ beside the window buttons (a
+Linux app's window), Meridian's ≡, Flow's menu bar, **Alt+Space** in every theme (`sdk/shortcuts.js`; lord-server keeps
+it from a Linux app in every key table, `server/src/wl/keygrab.c`; the Terminal keeps it, as it keeps Ctrl+Space), and
+a client-side title bar's `xdg_toplevel.show_window_menu` (a GNOME header bar, Chrome's tab strip: `wl.c` `top_menu`
+→ `sdk/wayland.js` `'menu'` → `wm.showWindowMenu`), at the point it asks. Every opener sets `w.windowMenu` (`{ x, y,
+keys }`, `openWindowMenu`); the theme draws it with its own menu (Classic's, Workspaces' and Luna's open real
+submenus beside their row, `nested`), keyboard navigable (`sdk/menunav.js`), opened from the keyboard with its first
+row lit, and mirrored in right-to-left languages. A theme that doesn't declare `windowMenu` keeps LordOS's row as
+before; Alt+Space on one of its framed windows opens the SDK's own menu (`WindowMenuFallback`, `windowMenuRoute`).
+LordOS's own apps (and web apps, whose only menus are LordOS's) keep their menus unchanged.
+
+Tests: `server/tests/window_menu_model_test.mjs` (the rule, the entries, the checkbox, the routing, the anchor, the
+keyboard Move and Size, each official theme.json and frame), `build/keygrab-test` (Alt+Space), and the headless scene
+`tests/app_scene_headless.sh linux_window_menu_scene OUT <theme>` (an office window drawing its own menu bar,
+`build/deco-client office`: one row of menus, Alt+Space, Snap's submenu from the keyboard, the checkbox, and a header
+bar's `show_window_menu`).
+
 ## Always on top (since 0.8.9.5)
 
 A window can be kept over every normal window, in every theme (Flow, Classic, Workspaces, Luna),

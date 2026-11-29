@@ -5,7 +5,8 @@
   "email": "fpereira@iperfex.com",
   "organization": "IPERFEX",
   "license": "MIT",
-  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "taskbar", "menuBar"],
+  "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "taskbar", "menuBar", "windowMenu"],
+  "windowMenu": { "opener": ["icon", "titlebarRightClick", "altSpace"], "linuxMenuRow": false },
   "windowButtonsDefault": "right",
   "wallpaper": { "id": "royal-waves" }
 }

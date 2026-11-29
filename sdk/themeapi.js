@@ -559,6 +559,7 @@ const COMPONENTS = ['View', 'Text', 'Image', 'ScrollView', 'TextInput', 'SearchF
 const FUNCTIONS = ['t', 'tOptional', 'appName', 'formatDate', 'formatTime', 'formatNumber', 'formatBytes', 'weekdayName', 'monthName',
   'monthWeeks', 'weekStartFor', 'direction', 'textDirection', 'useLocale', 'useWindows', 'getApp', 'windowTitle',
   'windowIcon', 'windowAccent', 'windowMenuItems', 'windowMenuTiling', 'alwaysOnTopItem', 'moveToDesktopItems', 'appMenuItems',
+  'systemMenuItems', 'openWindowMenu', 'useLinuxMenuRow', 'linuxMenuRowShown', 'ownMenusWindow',
   'useAppMenus', 'useMenusWithSpeech', 'appGroup', 'appSettingsItem', 'hideApp', 'hideOthers', 'cycleAppWindows', 'launchApp',
   'useLauncherApps', 'refreshApps', 'appCategory', 'compareNames', 'groupApps', 'groupKey', 'groupRows', 'useDockEntries',
   'dockActivate', 'dockMenu', 'dockPrefs', 'dockIdOf', 'beginDockDrag', 'registerDockTarget', 'trashMenu', 'useTrash', 'openTrash',

@@ -734,7 +734,9 @@ What a window with its own bar still gets from LordOS (both themes, `WINDOWS.md`
   maximize, restore and minimize from its own buttons, double click on its bar (the app asks to
   maximize);
 - **the window menu**: a right click on a GTK headerbar asks `xdg_toplevel.show_window_menu`, and
-  the theme shows its menu at that point (`w.windowMenu`, `wm.showWindowMenu`): Flow the
+  the theme shows its menu at that point (`w.windowMenu`, `wm.showWindowMenu`; since 0.8.9.6.3 the SDK's
+  `systemMenuItems` in every official theme, the same menu the title bar's icon and Alt+Space open:
+  docs/WINDOWS.md, "The window menu"). Before 0.8.9.6.3: Flow the
   menu bar's Window items (Minimize, Zoom, Close Window), Classic its title bar menu plus **Snap
   layouts**, which opens the same flyout its maximize button shows on hover (an app's own maximize
   button can't). Chromium shows its own menu on its tab strip instead (with «Use system title bar

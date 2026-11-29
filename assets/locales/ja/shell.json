@@ -953,5 +953,16 @@
   "optional.notice": "{name} はインストールされていません",
   "optional.noticeBody": "LordOS のオプションのアプリです。使うにはストアからインストールしてください。",
   "optional.install": "インストール",
-  "optional.searchHint": "ストアからインストール"
+  "optional.searchHint": "ストアからインストール",
+  "window.move": "移動",
+  "window.size": "サイズ変更",
+  "window.snap": "スナップ",
+  "window.tiling": "タイル",
+  "window.otherDisplay": "別のディスプレイに移動",
+  "window.showMenuRow": "このアプリで LordOS のメニュー行を表示",
+  "window.menuButton": "ウインドウメニュー",
+  "window.keyMove": "矢印キーで移動（Shift: 小さく）。Enter で完了、Esc で取り消し",
+  "window.keySize": "矢印キーでサイズ変更（Shift: 小さく）。Enter で完了、Esc で取り消し",
+  "shortcuts.windowMenu": "ウインドウメニューを開く",
+  "ws.window.pin": "このアクティビティに固定"
 }

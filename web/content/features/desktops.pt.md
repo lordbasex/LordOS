@@ -14,6 +14,7 @@ Os quatro rodam sobre o mesmo servidor gráfico, o mesmo motor de interface e os
 - **A barra de menus** tem os menus do app, os itens de status e o relógio; a **Central de controle** reúne rede, som, brilho, Não perturbe e o resto.
 - **O lançador de apps** mostra todos os apps, e a Busca encontra apps, ajustes e arquivos.
 - **Encaixe janelas** arrastando-as para as bordas: meia tela, um quarto ou a tela inteira (no Flow desde a 0.8.9).
+- **Apps Linux: uma só barra de menus** (desde a 0.8.9.6.3, em desenvolvimento, em todos os desktops do LordOS). LibreOffice, GIMP ou qualquer outro app Linux mantém só os seus próprios menus: não há mais uma segunda linha do LordOS embaixo da barra de título. As opções da janela ficam no **menu da janela**, que abre pelo ícone do app na barra de título, com clique direito na barra de título, com **Alt+Espaço** ou pela barra de título do próprio app (uma barra de cabeçalho do GNOME, as abas do Chrome); no Flow, o nome do app e um só menu Janela na barra de cima. *Mostrar a linha de menus do LordOS neste app* traz a linha de volta para um app que precise dela.
 - **Sempre no topo** no menu da janela deixa uma janela por cima das outras enquanto você digita em outra (desde a 0.8.9.5, em todos os desktops do LordOS; os apps X11 também podem pedir isso).
 - **Desktops** com uma Visão geral, desde a 0.8.7, e um seletor de apps no ❖Tab.
 

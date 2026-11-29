@@ -960,5 +960,16 @@
   "optional.notice": "{name} är inte installerad",
   "optional.noticeBody": "Det här är en valfri app i LordOS. Installera den från Butik för att använda den.",
   "optional.install": "Installera",
-  "optional.searchHint": "Installera från Butik"
+  "optional.searchHint": "Installera från Butik",
+  "window.move": "Flytta",
+  "window.size": "Storlek",
+  "window.snap": "Fäst",
+  "window.tiling": "Sida vid sida",
+  "window.otherDisplay": "Flytta till en annan skärm",
+  "window.showMenuRow": "Visa LordOS menyrad i den här appen",
+  "window.menuButton": "Fönstermeny",
+  "window.keyMove": "Flytta med piltangenterna (Skift: små steg). Retur för att avsluta, Esc för att avbryta",
+  "window.keySize": "Ändra storlek med piltangenterna (Skift: små steg). Retur för att avsluta, Esc för att avbryta",
+  "shortcuts.windowMenu": "Öppna fönstermenyn",
+  "ws.window.pin": "Fäst i den här aktiviteten"
 }

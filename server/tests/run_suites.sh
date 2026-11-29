@@ -257,6 +257,7 @@ EOF
     if have node; then run "monitor-denied-test (Monitor → Network: Recently denied, every direction)" node tests/monitor_denied_test.mjs; fi
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi
     if have node; then run "window-corners-test (sdk/cornermodel.js, a frame's corners)" node tests/window_corners_test.mjs; fi
+    if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
     if have node; then run "hands-deny-test (sdk/handsdeny.js, the surfaces an agent never reaches)" node tests/hands_deny_test.mjs; fi
     # Hands end to end: lordos-mcp --headless against a private desktop (Notes import, a permission prompt, the banner's Stop)

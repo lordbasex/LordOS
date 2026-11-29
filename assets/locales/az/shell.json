@@ -960,5 +960,16 @@
   "optional.notice": "{name} quraşdırılmayıb",
   "optional.noticeBody": "Bu, LordOS-un isteğe bağlı tətbiqidir. İstifadə etmək üçün onu Mağaza bölməsindən quraşdırın.",
   "optional.install": "Quraşdır",
-  "optional.searchHint": "Mağaza bölməsindən quraşdır"
+  "optional.searchHint": "Mağaza bölməsindən quraşdır",
+  "window.move": "Köçür",
+  "window.size": "Ölçü",
+  "window.snap": "Yapışdır",
+  "window.tiling": "Kafel",
+  "window.otherDisplay": "Başqa ekrana köçür",
+  "window.showMenuRow": "Bu tətbiqdə LordOS menyu sətrini göstər",
+  "window.menuButton": "Pəncərə menyusu",
+  "window.keyMove": "Ox düymələri ilə köçürün (Shift: kiçik addımlar). Bitirmək üçün Enter, ləğv etmək üçün Esc",
+  "window.keySize": "Ox düymələri ilə ölçünü dəyişin (Shift: kiçik addımlar). Bitirmək üçün Enter, ləğv etmək üçün Esc",
+  "shortcuts.windowMenu": "Pəncərə menyusunu aç",
+  "ws.window.pin": "Bu fəaliyyətə bərkid"
 }

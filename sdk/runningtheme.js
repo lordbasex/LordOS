@@ -4,11 +4,14 @@
 // move them ("windowButtonSide" in "supports"). A theme switch starts a new session of the theme's code, so it is
 // never stale. Without lord.themes (a test, the login screen) the theme's code decides, as before 0.8.9.6.3.
 import { cleanThemeMeta } from './thememeta.js';
+import { themeWindowMenu } from './windowmenumodel.js';
 
 let cached = null;
 export function runningTheme() {
   if (cached) return cached;
-  const none = { id: '', buttonsDefault: '', followsSide: true };
+  // windowMenu (sdk/windowmenumodel.js themeWindowMenu): whether the theme opens the SDK's window menu, from where, and
+  // whether a Linux app keeps LordOS's menu row; unknown: LordOS's row stays, as before 0.8.9.6.3
+  const none = { id: '', buttonsDefault: '', followsSide: true, windowMenu: themeWindowMenu(null) };
   try {
     const t = typeof lord !== 'undefined' && lord.themes && typeof lord.themes.list === 'function' ? lord.themes.list().find((x) => x.current) : null;
     if (!t) return none;                  // not known yet: asked again next time
@@ -17,7 +20,7 @@ export function runningTheme() {
     const m = cleanThemeMeta(meta, t.id);
     cached = { id: String(t.id), buttonsDefault: m.windowButtonsDefault,
       // a theme that says nothing about its settings (supports null) keeps its own side, as Settings offers no choice
-      followsSide: Array.isArray(m.supports) && m.supports.includes('windowButtonSide') };
+      followsSide: Array.isArray(m.supports) && m.supports.includes('windowButtonSide'), windowMenu: themeWindowMenu(m) };
     return cached;
   } catch (e) {
     return none;

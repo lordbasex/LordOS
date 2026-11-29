@@ -960,5 +960,16 @@
   "optional.notice": "{name} no està instal·lada",
   "optional.noticeBody": "És una app opcional de LordOS. Instal·la-la des de la Botiga per fer-la servir.",
   "optional.install": "Instal·la",
-  "optional.searchHint": "Instal·la des de la Botiga"
+  "optional.searchHint": "Instal·la des de la Botiga",
+  "window.move": "Mou",
+  "window.size": "Mida",
+  "window.snap": "Encaixa",
+  "window.tiling": "Mosaic",
+  "window.otherDisplay": "Mou a una altra pantalla",
+  "window.showMenuRow": "Mostra la fila de menús del LordOS en aquesta app",
+  "window.menuButton": "Menú de la finestra",
+  "window.keyMove": "Mou amb les fletxes (Maj: passos curts). Retorn per acabar, Esc per cancel·lar",
+  "window.keySize": "Canvia la mida amb les fletxes (Maj: passos curts). Retorn per acabar, Esc per cancel·lar",
+  "shortcuts.windowMenu": "Obre el menú de la finestra",
+  "ws.window.pin": "Fixa en aquesta activitat"
 }

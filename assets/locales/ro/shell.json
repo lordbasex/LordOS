@@ -967,5 +967,16 @@
   "optional.notice": "{name} nu este instalată",
   "optional.noticeBody": "Este o aplicație opțională LordOS. Instalați-o din Magazin pentru a o folosi.",
   "optional.install": "Instalează",
-  "optional.searchHint": "Instalează din Magazin"
+  "optional.searchHint": "Instalează din Magazin",
+  "window.move": "Mută",
+  "window.size": "Dimensiune",
+  "window.snap": "Aliniază",
+  "window.tiling": "Mozaic",
+  "window.otherDisplay": "Mută pe alt ecran",
+  "window.showMenuRow": "Arată rândul de meniuri LordOS în această aplicație",
+  "window.menuButton": "Meniul ferestrei",
+  "window.keyMove": "Mută cu tastele săgeți (Shift: pași mici). Enter pentru a termina, Esc pentru a anula",
+  "window.keySize": "Redimensionează cu tastele săgeți (Shift: pași mici). Enter pentru a termina, Esc pentru a anula",
+  "shortcuts.windowMenu": "Deschide meniul ferestrei",
+  "ws.window.pin": "Fixează în această activitate"
 }

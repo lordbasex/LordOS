@@ -953,5 +953,16 @@
   "optional.notice": "ยังไม่ได้ติดตั้ง {name}",
   "optional.noticeBody": "นี่คือแอปเสริมของ LordOS ติดตั้งจากสโตร์เพื่อใช้งาน",
   "optional.install": "ติดตั้ง",
-  "optional.searchHint": "ติดตั้งจากสโตร์"
+  "optional.searchHint": "ติดตั้งจากสโตร์",
+  "window.move": "ย้าย",
+  "window.size": "ขนาด",
+  "window.snap": "สแนป",
+  "window.tiling": "จัดเรียงแบบไทล์",
+  "window.otherDisplay": "ย้ายไปจอแสดงผลอื่น",
+  "window.showMenuRow": "แสดงแถวเมนูของ LordOS ในแอปนี้",
+  "window.menuButton": "เมนูหน้าต่าง",
+  "window.keyMove": "ย้ายด้วยปุ่มลูกศร (Shift: ทีละน้อย) Enter เพื่อเสร็จ, Esc เพื่อยกเลิก",
+  "window.keySize": "ปรับขนาดด้วยปุ่มลูกศร (Shift: ทีละน้อย) Enter เพื่อเสร็จ, Esc เพื่อยกเลิก",
+  "shortcuts.windowMenu": "เปิดเมนูหน้าต่าง",
+  "ws.window.pin": "ปักหมุดในกิจกรรมนี้"
 }

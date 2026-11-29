@@ -197,7 +197,9 @@ Every place with text has **Speech** (`sdk/voice.js`, `speechMenu`):
   *Start Speaking*, *Stop Speaking*, *Save as Audio…* Start Speaking reads the selection, or the whole text when
   nothing is selected (Text Editor, Notes). The right-click menu is the SDK's (`sdk/contextmenu.jsx`, with submenus).
 - **A Linux app** (Firefox, foot…) gets an **Edit** menu with Speech in the menu bar (Classic: in its window's
-  menu strip), as its own menus aren't the desktop's (`useMenusWithSpeech`). It reads the app's **primary selection**.
+  menu strip), as its own menus aren't the desktop's (`useMenusWithSpeech`). Since 0.8.9.6.3, in a theme that declares
+  `windowMenu` (every official one), Speech is in the Linux app's window menu instead and LordOS adds no row of its own
+  (docs/WINDOWS.md, "The window menu"); the menu's "Show LordOS's menu row in this app" brings the Edit menu back. It reads the app's **primary selection**.
 - **A web app** (`lord-web`, in development) is such a Linux app: it makes the page's selection the primary selection
   (never a password field's), so Edit → Speech, ❖Esc and its right-click menu's Speech ▸ read it the same way
   (`docs/WEBAPPS.md`, "Editing"). With nothing selected there is nothing to read: the page's whole text is not read.

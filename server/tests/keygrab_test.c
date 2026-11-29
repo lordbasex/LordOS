@@ -15,9 +15,17 @@ int main(void) {
     CHECK(!keygrab_system_key(KEY_F11));
     CHECK(!keygrab_system_key(KEY_A));
 
-    /* no table: nothing is taken */
+    /* no table: nothing is taken but ⌥Space, the window menu of every theme (0.8.9.6.3) */
     CHECK(keygrab_match(KEY_TAB, 0, KG_ALT) == KG_PASS);
     CHECK(!keygrab_is_remap('c', KG_META));
+    CHECK(keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
+    CHECK(keygrab_match(KEY_SPACE, 0, KG_ALT | KG_SHIFT) == KG_PASS);
+    CHECK(keygrab_match(KEY_SPACE, 0, KG_CTRL) == KG_PASS);
+    CHECK(keygrab_match(KEY_SPACE, 0, 0) == KG_PASS);
+    CHECK(keygrab_set("flow") && keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
+    CHECK(keygrab_set("classic") && keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
+    CHECK(keygrab_set("workspaces") && keygrab_match(KEY_SPACE, 0, KG_ALT) == KG_TAKE);
+    CHECK(keygrab_set(""));
 
     /* only the fixed names, and a refused name keeps the table */
     /* Desktops: ⌃ arrows are kept only with the option on, and never with another modifier */

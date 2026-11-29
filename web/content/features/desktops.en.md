@@ -14,6 +14,7 @@ The four run on the same display server, the same interface engine and the same 
 - **The menu bar** holds the app's menus, the status items and the clock; the **Control Center** gathers network, sound, brightness, Do Not Disturb and the rest.
 - **The app launcher** shows every app, and Search finds apps, settings and files.
 - **Snap windows** by dragging them to the edges: a half, a quarter or the whole screen (in Flow since 0.8.9).
+- **Linux apps: one menu bar** (since 0.8.9.6.3, in development, in every LordOS desktop). LibreOffice, GIMP or any other Linux app keeps only its own menus: no second row of LordOS's under the title bar. The window's options are in its **window menu**, opened from the app's icon in the title bar, a right click on the title bar, **Alt+Space**, or the app's own title bar (a GNOME header bar, Chrome's tabs); in Flow, the app's name and one Window menu in the menu bar. *Show LordOS's menu row in this app* brings the row back for an app that needs it.
 - **Always on Top** in the window menu keeps a window over the others while you type in another one (since 0.8.9.5, in every LordOS desktop; X11 apps can ask for it too).
 - **Desktops** with an Overview, since 0.8.7, and an app switcher on ❖Tab.
 

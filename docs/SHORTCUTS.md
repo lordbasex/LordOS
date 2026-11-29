@@ -38,6 +38,10 @@ replaces its keys there; an entry with no `label` is not listed. A held key runs
 
 ❖ pressed and released alone calls the theme's `onSuperTap`: Flow's launcher, Classic's start menu.
 
+Alt+Space (0.8.9.6.3, every theme) opens the window menu of the window in front under the start of its title bar,
+its first row lit (`openFocusedWindowMenu`, docs/WINDOWS.md "The window menu"). lord-server keeps it from a Linux app
+in every key table and with none (`keygrab_match`), as other desktops do; the Terminal keeps it for its programs.
+
 F10, or the left ⌥ pressed and released alone, opens the menu bar from the keyboard: Flow's bar on the
 focused window's display, Classic's menu strip under the focused window's title bar. Each bar registers with
 `addMenuBarKeys({ can, run })` and the first whose `can()` says yes opens its first menu with the first row

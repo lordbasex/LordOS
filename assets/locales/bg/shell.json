@@ -960,5 +960,16 @@
   "optional.notice": "{name} не е инсталирано",
   "optional.noticeBody": "Това е незадължително приложение на LordOS. Инсталирайте го от Магазин, за да го използвате.",
   "optional.install": "Инсталиране",
-  "optional.searchHint": "Инсталиране от Магазин"
+  "optional.searchHint": "Инсталиране от Магазин",
+  "window.move": "Преместване",
+  "window.size": "Размер",
+  "window.snap": "Прилепване",
+  "window.tiling": "Плочки",
+  "window.otherDisplay": "Преместване на друг екран",
+  "window.showMenuRow": "Показване на реда с менюта на LordOS в това приложение",
+  "window.menuButton": "Меню на прозореца",
+  "window.keyMove": "Преместете със стрелките (Shift: малки стъпки). Enter за край, Esc за отказ",
+  "window.keySize": "Преоразмерете със стрелките (Shift: малки стъпки). Enter за край, Esc за отказ",
+  "shortcuts.windowMenu": "Отваряне на менюто на прозореца",
+  "ws.window.pin": "Закачане към тази дейност"
 }

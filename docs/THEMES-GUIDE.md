@@ -173,6 +173,7 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   | `taskbar` | Taskbar position and alignment (Desktop & Dock) | Classic's taskbar, following `taskbarPosition`, `taskbarAlign` |
   | `menuBar` | Menu Bar items (Desktop & Dock) | its bar follows `menuBarPrefs` |
   | `controlCenter` | Control Center items (Desktop & Dock) | its Control Center follows `menuBarPrefs`' `cc*` |
+  | `windowMenu` | (no row: a behaviour, 0.8.9.6.3) | it opens the SDK's window menu for every window, so a Linux app gets no LordOS menu row (below) |
 
   Always shown, whatever the theme says (`UNIVERSAL_SETTINGS`): the mode (every app gets it; its cards stay in the
   General tab), Reduce motion and the scroll bars (the SDK's controls), the wallpaper, ❖ + drag (lord-server moves the
@@ -198,14 +199,56 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   choice (`sdk/runningtheme.js`). Defaults: Flow `left`; Classic, Workspaces and Luna `right`; Celeste `left`,
   Meridian `right`.
 
+  **Linux apps: one menu bar (`windowMenu`, `"windowMenu"`; 0.8.9.6.3).** A Linux app (GTK, Qt, Electron, XWayland,
+  Flatpak or .deb: every window of the Wayland server that isn't LordOS's own, `ownMenusWindow`) has its own menus. A
+  theme that declares `windowMenu` gets no LordOS menu row under such a window's title bar: `useMenusWithSpeech` leaves
+  LordOS's Edit menu (Speech, a web app's editing) out for it, so a strip built from it is empty, and
+  `useLinuxMenuRow(win)` says whether the row shows (sdk/linuxmenurow.js). What the row offered moves to the **window
+  menu**, `systemMenuItems(id, { flavor, extra, desktops })` (sdk/windowmenu.js; its order is
+  `sdk/windowmenumodel.js` `windowMenuModel`, tested by `server/tests/window_menu_model_test.mjs`):
+
+  - `flavor: 'windows'`: Restore, Move, Size, Minimize, Maximize │ Snap ›, Move to another display ›, Move to Desktop ›,
+    the theme's `extra` rows, Always on Top │ Speech ›, Show LordOS's menu row in this app │ Close Alt+F4.
+  - `flavor: 'mac'` (Flow's menu-bar Window menu): Minimize, Zoom, Move, Size │ Tiling ›, Move to ‹display› (or ›),
+    Move to Desktop ›, extra, Always on Top │ Speech ›, the row checkbox │ Close Window.
+
+  Move and Size work from the keyboard (the arrows, Shift for small steps, Enter keeps, Escape puts it back:
+  `startKeyMove`). The checkbox is per app (`settings.linuxMenuRow[<launcher key>]`). The theme draws
+  `win.windowMenu` (`{ x, y, keys }`) for **every** window with `systemMenuItems` and opens it with
+  `openWindowMenu(win.id, { x, y })` from its openers; `"windowMenu"` in `theme.json` names them:
+
+  ```json
+  "supports": [..., "windowMenu"],
+  "windowMenu": { "opener": ["icon", "titlebarRightClick", "altSpace"], "linuxMenuRow": false }
+  ```
+
+  `opener`: `icon` (the app's icon in the title bar; a Linux app's shows a small ▾), `titlebarRightClick`, `altSpace`,
+  `button` (a button of the theme's own: Workspaces' ⋯, Meridian's ≡) and `menuBar` (a global bar's Window menu).
+  Without `opener`, `icon`, `titlebarRightClick` and `altSpace`. `"linuxMenuRow": true` keeps the row for Linux apps
+  anyway. **Alt+Space** opens the focused window's menu in every theme (lord-server keeps it from a Linux app in every
+  key table, `server/src/wl/keygrab.c`; the Terminal keeps it for its programs), and a window with its own title bar
+  asks for it at a point (`xdg_toplevel.show_window_menu`, `w.windowMenu`). A theme that doesn't declare `windowMenu`
+  keeps the row as before; Alt+Space on one of its framed windows opens the SDK's own menu over it
+  (`sdk/windowmenuui.jsx` `WindowMenuFallback`, `windowMenuRoute`). LordOS's own apps and web apps keep their menus.
+  lord-themec warns about an unknown opener or key, and about `"windowMenu"` without the `supports` name.
+
+  | Theme | Openers |
+  |---|---|
+  | Flow | `menuBar` (the app's name and one Window menu, no Help, in the menu bar), `titlebarRightClick`, `altSpace` |
+  | Classic | `icon` (Windows' system menu, as a click on the title bar's icon), `titlebarRightClick`, `altSpace` |
+  | Workspaces | `icon` and `button` (⋯ beside the window buttons, for a Linux app), `titlebarRightClick`, `altSpace`; extra rows: Tile or Float, Move to another activity ›, Move to group ›, Snap window…, Pin to this activity |
+  | Luna | `icon` (a double click on it closes the window, as in 2001), `titlebarRightClick`, `altSpace` |
+  | Celeste (community 1.1.0) | `icon` (a Linux app's, with ▾, away from the lights), `titlebarRightClick`, `altSpace` |
+  | Meridian (community 1.2.0) | `button` (the island's ≡ shows the window menu for a Linux app), `titlebarRightClick`, `altSpace` |
+
   | Theme | `supports` |
   |---|---|
-  | Flow | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, dock, menuBar, controlCenter |
-  | Classic | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, taskbar, menuBar |
-  | Workspaces | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs |
-  | Luna | accent, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs (always opaque: `effects: false`) |
-  | Celeste (community 1.0.1) | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs |
-  | Meridian (community 1.1.2) | transparency, windowButtonSide, windowMenuTiling, browserTabs (its accent is its own option) |
+  | Flow | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, dock, menuBar, controlCenter, windowMenu |
+  | Classic | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, taskbar, menuBar, windowMenu |
+  | Workspaces | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, windowMenu |
+  | Luna | accent, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, windowMenu (always opaque: `effects: false`) |
+  | Celeste (community 1.1.0) | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, windowMenu |
+  | Meridian (community 1.2.0) | transparency, windowButtonSide, windowMenuTiling, browserTabs, windowMenu (its accent is its own option) |
 - Five optional fields that Settings → Appearance shows on the theme's card and page (checked by
   `cleanThemeMeta` in `sdk/thememeta.js`; an invalid value is dropped):
 

@@ -967,5 +967,16 @@
   "optional.notice": "{name} не встановлено",
   "optional.noticeBody": "Це необов’язкова програма LordOS. Щоб нею користуватися, встановіть її з «Крамниця».",
   "optional.install": "Встановити",
-  "optional.searchHint": "Встановити з «Крамниця»"
+  "optional.searchHint": "Встановити з «Крамниця»",
+  "window.move": "Перемістити",
+  "window.size": "Розмір",
+  "window.snap": "Прикріпити",
+  "window.tiling": "Мозаїка",
+  "window.otherDisplay": "Перемістити на інший екран",
+  "window.showMenuRow": "Показувати рядок меню LordOS у цьому застосунку",
+  "window.menuButton": "Меню вікна",
+  "window.keyMove": "Переміщуйте стрілками (Shift: малі кроки). Enter — готово, Esc — скасувати",
+  "window.keySize": "Змінюйте розмір стрілками (Shift: малі кроки). Enter — готово, Esc — скасувати",
+  "shortcuts.windowMenu": "Відкрити меню вікна",
+  "ws.window.pin": "Закріпити в цій активності"
 }

@@ -5,7 +5,10 @@
 // The lights go at the start of the bar (close, minimize, maximize), or at the end (minimize, maximize, close) when
 // Settings → Desktop & Dock → Title bars puts the buttons on that side (useWindowButtons, issue #58). Its Size makes the
 // bar, the lights, their glyphs and their hit areas larger (px, GitHub #151 and #219); index.jsx's chrome follows it.
-import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, moveToDesktopItems, alwaysOnTopItem, t as tr, solidOver, useWindowButtons, SeamCover } from '@lordos/sdk';
+// (0.8.9.6.3, "Linux apps: one menu bar") A right click on the title bar, Alt+Space and a Linux app's own bar open the
+// window menu here (w.windowMenu): the same items as the menu bar's Window menu for a Linux app (sdk/windowmenu.js
+// systemMenuItems, flavor 'mac').
+import { View, Text, addListener, wm, snapZoneAt, AppHost, windowTitle, windowAccent, WindowShell, solidOver, useWindowButtons, SeamCover, systemMenuItems, openWindowMenu } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -67,6 +70,10 @@ function WindowFrame({ win, app, t, focused, fx }) {
   const bar = px(TITLE_H);
   const geo = wm.frame(win);
   const fxs = fxStyle(fx, geo);
+  const wmenu = win.windowMenu;
+  const windowMenu = wmenu ? (
+    <Menu x={wmenu.x} y={wmenu.y} keys={!!wmenu.keys} width={250} onClose={() => wm.closeWindowMenu(win.id)} items={systemMenuItems(win.id, { flavor: 'mac' })} />
+  ) : null;
 
   // A maximized window is dragged out of its place by JS, but only once the pointer really moved: a
   // click on its bar (to bring it forward) jitters a pixel or two on a trackpad, or half a pixel at
@@ -98,7 +105,6 @@ function WindowFrame({ win, app, t, focused, fx }) {
   // title bar was square; the content is cut to the window's geometry, its shadow is outside it). A right click on its
   // bar asks for the window menu (w.windowMenu): the same items as the menu bar's Window menu.
   if (win.args?.csd || app.ownFrame) {
-    const wmenu = win.windowMenu;
     return (
       <WindowShell win={win} leaving={!!fx} onMouseDown={() => wm.focus(win.id)}
         style={{ borderRadius: win.maximized ? 0 : 12, overflow: 'hidden', boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.5)' : '0 10px 28px rgba(0,0,0,0.3)', ...fxs }}>
@@ -110,16 +116,7 @@ function WindowFrame({ win, app, t, focused, fx }) {
             <Lights win={win} t={t} focused={focused} order={order} px={px} />
           </View>
         ) : null}
-        {wmenu && (
-          <Menu x={wmenu.x} y={wmenu.y} onClose={() => wm.closeWindowMenu(win.id)} items={[
-            { label: tr('shell.window.minimize'), onClick: () => wm.minimize(win.id) },
-            { label: tr('shell.window.maximize'), checked: !!win.maximized, onClick: () => wm.toggleMaximize(win.id) },
-            alwaysOnTopItem(win.id),
-            { label: tr('shell.desktops.moveTo'), submenu: moveToDesktopItems(win.id) },
-            '-',
-            { label: tr('shell.window.close'), onClick: () => wm.close(win.id) },
-          ]} />
-        )}
+        {windowMenu}
       </WindowShell>
     );
   }
@@ -133,7 +130,7 @@ function WindowFrame({ win, app, t, focused, fx }) {
       ...fxs,
     }}>
       <View onMouseDown={(e) => { if (!wm.beginMove(win.id)) drag.current = { x0: e.x, y0: e.y, rel: geo.w ? (e.x - geo.x) / geo.w : 0.5, moving: false }; }}
-        onDoubleClick={() => wm.toggleMaximize(win.id)}
+        onDoubleClick={() => wm.toggleMaximize(win.id)} onContextMenu={(e) => openWindowMenu(win.id, { x: e.x, y: e.y })}
         style={{ height: bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, backgroundColor: t.titleBg }}>
         {/* a transparent app: under the bar, the separator and the app's first row, so their edges let nothing through
             at 125 % or 150 % (GitHub #162) */}
@@ -148,6 +145,7 @@ function WindowFrame({ win, app, t, focused, fx }) {
       <View style={{ flex: 1 }}><AppHost id={win.id} focused={focused} /></View>
       {/* a web app's profile: a thin strip in its color on top of the frame */}
       {windowAccent(win) ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: windowAccent(win), pointerEvents: 'none' }} /> : null}
+      {windowMenu}
     </WindowShell>
   );
 }

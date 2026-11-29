@@ -11,7 +11,12 @@
 // icon and title follow them), and the snap layouts then open from there (useWindowButtons, issue #58). Its Size makes
 // the bar, the buttons, their glyphs and their hit areas larger (px, GitHub #151 and #219); index.jsx's chrome follows.
 // Settings → Appearance → Window options can leave the snap items out of the title bar's menu (windowMenuTiling, #151).
-import { View, Text, Layer, addListener, wm, AppHost, windowTitle, windowAccent, WindowShell, windowIcon, snapZoneAt, screen, useMenusWithSpeech, getApp, appGroup, windowMenuItems, moveToDesktopItems, alwaysOnTopItem, solidOver, useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, SeamCover, t as tr, buttonSizeScale, windowMenuTiling, settings } from '@lordos/sdk';
+// (0.8.9.6.3, "Linux apps: one menu bar") The window menu is Windows' system menu (sdk/windowmenu.js systemMenuItems:
+// Restore, Move, Size, Minimize, Maximize, Snap ›, Move to another display ›, Always on Top, Close): the app's icon at
+// the start of the title bar opens it, and so do a right click on the bar, Alt+Space and a Linux app's own bar
+// (w.windowMenu). A Linux app's window gets no strip of LordOS's menus (its own menus are the only row) and its icon
+// shows a small ▾; the window menu's "Show LordOS's menu row in this app" brings the strip back for that app.
+import { View, Text, Layer, addListener, wm, AppHost, windowTitle, windowAccent, WindowShell, windowIcon, snapZoneAt, screen, useMenusWithSpeech, getApp, appGroup, windowMenuItems, solidOver, useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, SeamCover, t as tr, buttonSizeScale, windowMenuTiling, settings, systemMenuItems, openWindowMenu, useLinuxMenuRow, ownMenusWindow, direction } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MinimizeGlyph, MaximizeGlyph, RestoreGlyph, CloseGlyph, LayoutGlyph } from '../glyphs.jsx';
 import { Menu } from './Menu.jsx';
@@ -131,12 +136,31 @@ function AppMenuStrip({ t, win, focused, transparent }) {
   return menus.length ? <MenuStrip t={t} win={win} focused={focused} menus={menus} transparent={transparent} /> : null;
 }
 
+const rtl = () => direction() === 'rtl';
+
+// The app's icon at the start of the title bar: a click opens the window menu (Windows' system menu). A Linux app's
+// window without LordOS's menu strip shows a small ▾ beside it, so the menu is found.
+function TitleIcon({ t, Icon, win, anchor, onOpen, open }) {
+  const [hover, setHover] = useState(false);
+  const row = useLinuxMenuRow(win);
+  const mark = ownMenusWindow(win) && !row;
+  return (
+    <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 22, paddingHorizontal: mark ? 4 : 2, borderRadius: 4,
+        backgroundColor: hover || open ? t.hover : 'transparent' }}>
+      {Icon ? <Icon size={16} /> : <View style={{ width: 16, height: 16 }} />}
+      {mark ? <Text style={{ fontSize: 9, color: t.textDim }}>▾</Text> : null}
+    </View>
+  );
+}
+
 function WindowFrame({ win, t, focused, app }) {
   const drag = useRef(null);
   const geo = wm.frame(win);
   const maxRef = useRef(null);
   const [layouts, setLayouts] = useState(null);       // where the snap layouts open
-  const [menu, setMenu] = useState(null);
+  const iconRef = useRef(null);
   const hoverTimer = useRef(0), leaveTimer = useRef(0);
   const flat = win.maximized || !!win.snapped;
   const { atStart, order, size, px } = useWindowButtons(false);
@@ -166,28 +190,18 @@ function WindowFrame({ win, t, focused, app }) {
 
   // closes the snap layouts a moment after the pointer leaves (or `ms` after opening them from a menu)
   const leaveMax = (ms = 300) => { clearTimeout(hoverTimer.current); clearTimeout(leaveTimer.current); leaveTimer.current = setTimeout(() => setLayouts(null), ms); };
-  // The title bar's menu; for an app that draws its own bar it also offers the snap layouts (its
-  // maximize button is the app's, so there is no hover flyout).
-  const windowMenuItems = (extra) => [
-    { label: tr('shell.classic.restore'), disabled: !win.maximized && !win.snapped, onClick: () => wm.snap(win.id, 'restore') },
-    { label: tr('shell.classic.minimize'), onClick: () => wm.minimize(win.id) },
-    { label: tr('shell.classic.maximize'), disabled: win.maximized, onClick: () => wm.snap(win.id, 'max') },
-    alwaysOnTopItem(win.id),
-    { label: tr('shell.desktops.moveTo'), submenu: moveToDesktopItems(win.id) },
-    '-',
-    ...(windowMenuTiling(settings.get()) ? [
-      ...(extra || []),
-      { label: tr('shell.classic.snapLeft'), onClick: () => wm.snap(win.id, 'left') },
-      { label: tr('shell.classic.snapRight'), onClick: () => wm.snap(win.id, 'right') },
-      '-',
-    ] : []),
-    { label: tr('shell.classic.close'), hint: 'Alt+F4', onClick: () => wm.close(win.id) },
-  ];
+  // The window menu (w.windowMenu: the icon, a right click on the bar, Alt+Space, a Linux app's own bar): Windows'
+  // system menu from the SDK; for an app that draws its own bar it also offers the snap layouts (its maximize button
+  // is the app's, so there is no hover flyout).
+  const wmenu = win.windowMenu;
+  const systemMenu = (extra) => (
+    <Menu t={t} x={wmenu.x} y={wmenu.y} nested keys={!!wmenu.keys} width={260} onClose={() => wm.closeWindowMenu(win.id)}
+      items={systemMenuItems(win.id, { flavor: 'windows', extra })} />
+  );
 
   // Linux app with its own frame (GTK, Chromium and Firefox with their own bar): only the content,
   // with the theme's shadow. A right click on its bar asks for the window menu (w.windowMenu).
   if (win.args?.csd || app.ownFrame) {
-    const wmenu = win.windowMenu;
     return (
       // (a Linux app's own frame gets the corners of the theme's frames: Chrome with its tabs in the title bar was square)
       <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderRadius: app.ownFrame ? (win.maximized ? 0 : 12) : (flat ? 0 : 8), overflow: 'hidden', boxShadow: shadow }}>
@@ -201,11 +215,9 @@ function WindowFrame({ win, t, focused, app }) {
             {atStart ? <View style={{ flex: 1, pointerEvents: 'none' }} /> : null}
           </View>
         ) : null}
-        {wmenu && (
-          <Menu t={t} x={wmenu.x} y={wmenu.y} onClose={() => wm.closeWindowMenu(win.id)} items={windowMenuItems([
-            { label: tr('shell.classic.snapLayouts'), onClick: () => { setLayouts({ left: wmenu.x, y: wmenu.y }); leaveMax(3000); } },
-          ])} />
-        )}
+        {wmenu && systemMenu(windowMenuTiling(settings.get()) ? [
+          { label: tr('shell.classic.snapLayouts'), onClick: () => { setLayouts({ left: wmenu.x, y: wmenu.y }); leaveMax(3000); } },
+        ] : [])}
         {layouts && <SnapLayouts t={t} win={win} at={layouts} bw={bw} onEnter={() => clearTimeout(leaveTimer.current)} onLeave={() => leaveMax()} onDone={() => setLayouts(null)} />}
       </WindowShell>
     );
@@ -219,7 +231,14 @@ function WindowFrame({ win, t, focused, app }) {
     setLayouts(x + w / 2 < geo.x + geo.w / 2 ? { left: x, y: y + h + 4 } : { x: x + w / 2 - bw / 2, y: y + h + 4 });
   };
   const enterMax = () => { clearTimeout(leaveTimer.current); clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(openLayouts, 550); };
-  const titleMenu = (e) => setMenu({ x: e.x, y: e.y });
+  const titleMenu = (e) => openWindowMenu(win.id, { x: e.x, y: e.y });
+  // the icon: the window menu under it, at its start (its end in right-to-left)
+  const iconMenu = () => {
+    const n = iconRef.current;
+    if (!n) { openWindowMenu(win.id); return; }
+    const [x, y, w, h] = lord.getLayout(n.id);
+    openWindowMenu(win.id, { x: rtl() ? x + w : x, y: y + h + 4 });
+  };
   const button = (k) => (k === 'close' ? <FrameButton key={k} t={t} focused={focused} size={size} danger onClick={() => wm.close(win.id)}>{(c) => <CloseGlyph color={c} />}</FrameButton>
     : k === 'minimize' ? <FrameButton key={k} t={t} focused={focused} size={size} onClick={() => wm.minimize(win.id)}>{(c) => <MinimizeGlyph color={c} />}</FrameButton>
       : (
@@ -244,7 +263,7 @@ function WindowFrame({ win, t, focused, app }) {
         {/* a transparent app: under the bar and the next one's first row, so their edges let nothing through (GitHub #162) */}
         {app.transparent ? <SeamCover color={focused ? t.titleBg : t.titleBgBlur} /> : null}
         {atStart ? buttons : null}
-        {Icon ? <Icon size={16} /> : null}
+        <TitleIcon t={t} Icon={Icon} win={win} anchor={iconRef} onOpen={iconMenu} open={!!wmenu} />
         <Text style={{ flex: 1, fontSize: 12, color: focused ? t.text : t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{windowTitle(win)}</Text>
         {atStart ? null : buttons}
       </View>
@@ -253,9 +272,7 @@ function WindowFrame({ win, t, focused, app }) {
       {/* a web app's profile: a thin strip in its color on top of the frame */}
       {windowAccent(win) ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: windowAccent(win), pointerEvents: 'none' }} /> : null}
       {layouts && <SnapLayouts t={t} win={win} at={layouts} bw={bw} onEnter={() => clearTimeout(leaveTimer.current)} onLeave={() => leaveMax()} onDone={() => setLayouts(null)} />}
-      {menu && (
-        <Menu t={t} x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={windowMenuItems()} />
-      )}
+      {wmenu && systemMenu()}
     </WindowShell>
   );
 }

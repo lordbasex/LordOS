@@ -988,5 +988,16 @@
   "optional.notice": "{name} غير مثبّت",
   "optional.noticeBody": "إنه تطبيق اختياري من LordOS. ثبّته من المتجر لاستخدامه.",
   "optional.install": "تثبيت",
-  "optional.searchHint": "التثبيت من المتجر"
+  "optional.searchHint": "التثبيت من المتجر",
+  "window.move": "نقل",
+  "window.size": "الحجم",
+  "window.snap": "محاذاة",
+  "window.tiling": "التجانب",
+  "window.otherDisplay": "النقل إلى شاشة أخرى",
+  "window.showMenuRow": "إظهار صف قوائم LordOS في هذا التطبيق",
+  "window.menuButton": "قائمة النافذة",
+  "window.keyMove": "انقل بمفاتيح الأسهم (Shift: خطوات صغيرة). Enter للإنهاء، Esc للإلغاء",
+  "window.keySize": "غيّر الحجم بمفاتيح الأسهم (Shift: خطوات صغيرة). Enter للإنهاء، Esc للإلغاء",
+  "shortcuts.windowMenu": "فتح قائمة النافذة",
+  "ws.window.pin": "التثبيت في هذا النشاط"
 }

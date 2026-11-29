@@ -960,5 +960,16 @@
   "optional.notice": "Hindi naka-install ang {name}",
   "optional.noticeBody": "Isa itong opsyonal na app ng LordOS. I-install ito mula sa Store para magamit.",
   "optional.install": "I-install",
-  "optional.searchHint": "I-install mula sa Store"
+  "optional.searchHint": "I-install mula sa Store",
+  "window.move": "Ilipat",
+  "window.size": "Laki",
+  "window.snap": "I-snap",
+  "window.tiling": "Tiling",
+  "window.otherDisplay": "Ilipat sa ibang display",
+  "window.showMenuRow": "Ipakita ang menu row ng LordOS sa app na ito",
+  "window.menuButton": "Menu ng window",
+  "window.keyMove": "Ilipat gamit ang arrow keys (Shift: maliliit na hakbang). Enter para tapusin, Esc para kanselahin",
+  "window.keySize": "Baguhin ang laki gamit ang arrow keys (Shift: maliliit na hakbang). Enter para tapusin, Esc para kanselahin",
+  "shortcuts.windowMenu": "Buksan ang menu ng window",
+  "ws.window.pin": "I-pin sa activity na ito"
 }

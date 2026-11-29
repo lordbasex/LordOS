@@ -68,15 +68,25 @@ const rules = (r, level) => r.findings.filter((f) => f.level === level && f.rule
     eq(`themec: ${JSON.stringify(v).slice(0, 30)} is an error`, rules(compile({ supports: v }), 'error'), 1);
   }
   eq('themec: no field is fine', rules(compile({}), 'error') + rules(compile({}), 'warning'), 0);
+  // (0.8.9.6.3) "windowMenu": an object with known openers; an unknown opener or key is a warning, a bad shape an error
+  const wr = (r, level) => r.findings.filter((f) => f.level === level && f.rule === 'manifest.windowMenu').length;
+  const decl = (v) => compile({ supports: ['windowMenu'], windowMenu: v });
+  eq('themec: knows the openers', [...C.OPENERS], ['icon', 'titlebarRightClick', 'altSpace', 'button', 'menuBar']);
+  eq('themec: a good windowMenu passes', [wr(decl({ opener: ['icon', 'altSpace'], linuxMenuRow: false }), 'error'), wr(decl({ opener: ['icon'] }), 'warning')], [0, 0]);
+  eq('themec: an unknown opener or key is a warning', [wr(decl({ opener: ['wobbly'] }), 'warning'), wr(decl({ other: 1 }), 'warning'), wr(decl({ opener: ['wobbly'] }), 'error')], [1, 1, 0]);
+  for (const v of ['icon', ['icon'], { opener: 'icon' }, { opener: [1] }, { linuxMenuRow: 'no' }]) {
+    eq(`themec: windowMenu ${JSON.stringify(v).slice(0, 30)} is an error`, wr(decl(v), 'error'), 1);
+  }
+  eq('themec: windowMenu without the supports name is a warning', wr(compile({ windowMenu: { opener: ['icon'] } }), 'warning'), 1);
 }
 
 // ---- every official theme declares what it follows (checked by hand in its code; docs/THEMES-GUIDE.md) ----
 const WANT = {
-  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter'],
-  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar'],
-  workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs'],
+  default: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'dock', 'menuBar', 'controlCenter', 'windowMenu'],
+  classic: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'taskbar', 'menuBar', 'windowMenu'],
+  workspaces: ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu'],
   // Luna's surfaces are always opaque (tokens.js effects: false): no Transparency
-  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs'],
+  luna: ['accent', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs', 'windowMenu'],
 };
 const SIDE = { default: 'left', classic: 'right', workspaces: 'right', luna: 'right' };
 for (const [id, side] of Object.entries(SIDE)) {
@@ -114,14 +124,18 @@ eq('a view is one picture, never the split', ['dark', 'light', 'split', 'auto', 
 {
   globalThis.lord = { themes: { list: () => [{ id: 'meridian', current: true, meta: JSON.stringify({ community: true, supports: ['windowButtonSide'], windowButtonsDefault: 'right' }) }] } };
   const { runningTheme } = await import('../../sdk/runningtheme.js');
-  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true });
+  const said = { declared: false, openers: ['altSpace'], linuxMenuRow: true };
+  eq('running: Meridian, right, movable', runningTheme(), { id: 'meridian', buttonsDefault: 'right', followsSide: true, windowMenu: said });
   globalThis.lord = { themes: { list: () => [{ id: 'other', current: true, meta: '{}' }] } };
   eq('read once per session', runningTheme().id, 'meridian');
   const fresh = await import(`../../sdk/runningtheme.js?again`);
-  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false });
+  eq('a theme that says nothing keeps its own side', fresh.runningTheme(), { id: 'other', buttonsDefault: '', followsSide: false, windowMenu: said });
+  globalThis.lord = { themes: { list: () => [{ id: 'menu', current: true, meta: JSON.stringify({ supports: ['windowMenu'], windowMenu: { opener: ['button'] } }) }] } };
+  const wm = await import(`../../sdk/runningtheme.js?menu`);
+  eq('(0.8.9.6.3) a theme that declares windowMenu', wm.runningTheme().windowMenu, { declared: true, openers: ['altSpace', 'button'], linuxMenuRow: false });
   globalThis.lord = undefined;
   const none = await import(`../../sdk/runningtheme.js?none`);
-  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true });
+  eq('no lord.themes: the theme\'s code decides, the old choice counts', none.runningTheme(), { id: '', buttonsDefault: '', followsSide: true, windowMenu: said });
   delete globalThis.lord;
 }
 

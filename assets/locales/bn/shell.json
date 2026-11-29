@@ -960,5 +960,16 @@
   "optional.notice": "{name} ইনস্টল করা নেই",
   "optional.noticeBody": "এটি LordOS-এর একটি ঐচ্ছিক অ্যাপ। ব্যবহার করতে স্টোর থেকে এটি ইনস্টল করুন।",
   "optional.install": "ইনস্টল করুন",
-  "optional.searchHint": "স্টোর থেকে ইনস্টল করুন"
+  "optional.searchHint": "স্টোর থেকে ইনস্টল করুন",
+  "window.move": "সরান",
+  "window.size": "আকার",
+  "window.snap": "স্ন্যাপ",
+  "window.tiling": "টাইলিং",
+  "window.otherDisplay": "অন্য ডিসপ্লেতে সরান",
+  "window.showMenuRow": "এই অ্যাপে LordOS-এর মেনু সারি দেখান",
+  "window.menuButton": "উইন্ডো মেনু",
+  "window.keyMove": "তীর কী দিয়ে সরান (Shift: ছোট ধাপ)। শেষ করতে Enter, বাতিল করতে Esc",
+  "window.keySize": "তীর কী দিয়ে আকার বদলান (Shift: ছোট ধাপ)। শেষ করতে Enter, বাতিল করতে Esc",
+  "shortcuts.windowMenu": "উইন্ডো মেনু খুলুন",
+  "ws.window.pin": "এই কার্যকলাপে পিন করুন"
 }

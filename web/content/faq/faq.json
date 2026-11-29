@@ -572,6 +572,19 @@
           }
         },
         {
+          "id": "linux-menu-row",
+          "q": {
+            "en": "Why don't Linux apps get LordOS's Edit · Window · Help row anymore?",
+            "es": "¿Por qué las apps de Linux ya no tienen la fila Edición · Ventana · Ayuda de LordOS?",
+            "pt": "Por que os apps Linux não têm mais a linha Editar · Janela · Ajuda do LordOS?"
+          },
+          "a": {
+            "en": "Since 0.8.9.6.3 (in development): a Linux app such as LibreOffice has its own menus, and LordOS's row under its title bar made two rows of menus. In every official desktop the window's options (Restore, Move, Size, Minimize, Maximize, tiling, another display, another desktop, Always on Top, Speech, Close) are now in its window menu: click the app's icon in the title bar, right-click the title bar or press Alt+Space; in Flow, use the Window menu in the menu bar. If an app needs the old row, choose Show LordOS's menu row in this app in that menu: it is remembered for that app. LordOS's own apps keep their menus as before.",
+            "es": "Desde la 0.8.9.6.3 (en desarrollo): una app de Linux como LibreOffice tiene sus propios menús, y la fila de LordOS debajo de su barra de título dejaba dos filas de menús. En todos los escritorios oficiales las opciones de la ventana (Restaurar, Mover, Tamaño, Minimizar, Maximizar, mosaico, otra pantalla, otro escritorio, Siempre encima, Habla, Cerrar) están ahora en el menú de la ventana: hacé clic en el ícono de la app en la barra de título, clic derecho en la barra de título o apretá Alt+Espacio; en Flow, usá el menú Ventana de la barra de arriba. Si una app necesita la fila de antes, elegí Mostrar la fila de menús de LordOS en esta app en ese menú: queda recordado para esa app. Las apps de LordOS conservan sus menús como siempre.",
+            "pt": "Desde a 0.8.9.6.3 (em desenvolvimento): um app Linux como o LibreOffice tem os seus próprios menus, e a linha do LordOS embaixo da barra de título deixava duas linhas de menus. Em todos os desktops oficiais as opções da janela (Restaurar, Mover, Tamanho, Minimizar, Maximizar, mosaico, outra tela, outra área de trabalho, Sempre no topo, Fala, Fechar) agora ficam no menu da janela: clique no ícone do app na barra de título, clique com o botão direito na barra de título ou pressione Alt+Espaço; no Flow, use o menu Janela da barra de cima. Se um app precisar da linha de antes, escolha Mostrar a linha de menus do LordOS neste app nesse menu: fica lembrado para esse app. Os apps do LordOS mantêm os seus menus como sempre."
+          }
+        },
+        {
           "id": "themes",
           "q": {
             "en": "Which desktop styles does LordOS have?",

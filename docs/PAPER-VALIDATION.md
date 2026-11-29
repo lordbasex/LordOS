@@ -400,6 +400,15 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 5.3 | Removing `lordos-machines` is refused while a machine runs, deletes root's download cache and the kvm rule only while it is LordOS's, never touches `~/Machines` | Test (`mkdeb_optional_test.sh`: prerm and postrm on a fake root with stub commands) | Holds in the test |
 | 5.3, 6.9 | The packages carry no JavaScript and no code manifest; `lord-server --check-code` accepts lordos's tree with both unpacked; no security rule changed | Test (`mkdeb_optional_test.sh`); Design (`AGENTS.md`: the same root actions, helpers and paths) | Holds in the test |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): Linux apps, one menu bar; the paper's edition of 2026-11-29
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 3 | A Linux app's window gets no LordOS menu row in a theme that declares `windowMenu` (the four official themes, Celeste, Meridian); LordOS's own apps and web apps keep theirs; a theme that doesn't declare it keeps the row | Test (`tests/window_menu_model_test.mjs`: `ownMenusWindow`, `linuxRowShown`, each official theme.json); headless scene `tests/linux_window_menu_scene` in Flow, Classic, Workspaces and Luna with an office window that draws its own menu bar (`build/deco-client office`): one row of menus, screenshots read | Holds in the tests and headless; not yet with a real LibreOffice on a session |
+| 3 | The window menu has Restore, Move, Size, Minimize, Maximize, the tiling layouts, Move to another display, Move to desktop or activity, Always on Top, Speech and Close, and a per-app "Show LordOS's menu row in this app" that brings the row back for that app only | Test (`window_menu_model_test.mjs` `windowMenuModel`, `linuxRowPatch`); headless scene: the checkbox brings the row back and takes it away | Holds in the tests and headless |
+| 3 | Alt+Space opens it in every theme, kept from the app by `lord-server` | Test (`build/keygrab-test`: every table and none); headless scene (`openFocusedWindowMenu`, the menu lit from the keyboard, → opens Snap's submenu, Escape closes) | Holds in the tests and headless; the key itself not yet pressed on a session |
+| 3 | A client-side title bar's `xdg_toplevel.show_window_menu` opens the same menu at the point it asks | Headless scene: a header-bar window (`deco-client office`) asks at 60,18 of its surface and the menu opens there, in all four themes | Holds headless; not yet with GNOME apps on a session |
+
 ## In development after 0.8.9.6.2 (for 0.8.9.6.3): the lordos-themes package; the paper's edition of 2026-11-29
 
 | § | Claim | How | State |

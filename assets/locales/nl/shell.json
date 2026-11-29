@@ -960,5 +960,16 @@
   "optional.notice": "{name} is niet geïnstalleerd",
   "optional.noticeBody": "Dit is een optionele app van LordOS. Installeer hem via de Store om hem te gebruiken.",
   "optional.install": "Installeren",
-  "optional.searchHint": "Installeren via de Store"
+  "optional.searchHint": "Installeren via de Store",
+  "window.move": "Verplaatsen",
+  "window.size": "Grootte",
+  "window.snap": "Vastklikken",
+  "window.tiling": "Tegels",
+  "window.otherDisplay": "Naar een ander scherm verplaatsen",
+  "window.showMenuRow": "De menurij van LordOS in deze app tonen",
+  "window.menuButton": "Venstermenu",
+  "window.keyMove": "Verplaats met de pijltjestoetsen (Shift: kleine stappen). Enter om te stoppen, Esc om te annuleren",
+  "window.keySize": "Wijzig de grootte met de pijltjestoetsen (Shift: kleine stappen). Enter om te stoppen, Esc om te annuleren",
+  "shortcuts.windowMenu": "Het venstermenu openen",
+  "ws.window.pin": "Aan deze activiteit vastmaken"
 }

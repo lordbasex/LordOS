@@ -563,9 +563,10 @@ export const wm = {
   setAttention: (id, on = true) => patch(id, { attention: !!on }),
   // Merges into a window's args (a Linux app switching between the theme's frame and its own, args.csd).
   setArgs: (id, a) => windows.set((ws) => ws.map((w) => (w.id === id ? { ...w, args: { ...(w.args || {}), ...a } } : w))),
-  // The window menu at a screen point (a Linux app with its own bar asked for it,
-  // xdg_toplevel.show_window_menu): the theme draws it from w.windowMenu; null closes it.
-  showWindowMenu: (id, x, y) => patch(id, { windowMenu: { x: Math.round(x), y: Math.round(y) } }),
+  // The window menu at a screen point (a Linux app with its own bar asked for it, xdg_toplevel.show_window_menu; the
+  // title bar's icon, a right click or Alt+Space: sdk/windowmenu.js openWindowMenu): the theme draws it from
+  // w.windowMenu; null closes it. keys: opened from the keyboard, its first row highlighted.
+  showWindowMenu: (id, x, y, keys = false) => patch(id, { windowMenu: { x: Math.round(x), y: Math.round(y), ...(keys ? { keys: true } : null) } }),
   closeWindowMenu: (id) => patch(id, { windowMenu: null }),
   // Fullscreen for a LordOS app (Player, Photos): the SDK draws it above everything,
   // without the theme's frame. Esc or wm.setFullscreen(id, false) goes back.

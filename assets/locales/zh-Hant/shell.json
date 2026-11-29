@@ -953,5 +953,16 @@
   "optional.notice": "未安裝{name}",
   "optional.noticeBody": "這是 LordOS 的選用 App。請從「商店」安裝後使用。",
   "optional.install": "安裝",
-  "optional.searchHint": "從「商店」安裝"
+  "optional.searchHint": "從「商店」安裝",
+  "window.move": "移動",
+  "window.size": "大小",
+  "window.snap": "貼齊",
+  "window.tiling": "並排",
+  "window.otherDisplay": "移到另一個顯示器",
+  "window.showMenuRow": "在此 App 中顯示 LordOS 選單列",
+  "window.menuButton": "視窗選單",
+  "window.keyMove": "用方向鍵移動（Shift：小步）。按 Enter 完成，Esc 取消",
+  "window.keySize": "用方向鍵調整大小（Shift：小步）。按 Enter 完成，Esc 取消",
+  "shortcuts.windowMenu": "打開視窗選單",
+  "ws.window.pin": "釘選到此活動"
 }

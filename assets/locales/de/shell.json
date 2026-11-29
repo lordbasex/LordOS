@@ -960,5 +960,16 @@
   "optional.notice": "{name} ist nicht installiert",
   "optional.noticeBody": "Das ist eine optionale App von LordOS. Installiere sie aus dem Store, um sie zu verwenden.",
   "optional.install": "Installieren",
-  "optional.searchHint": "Aus dem Store installieren"
+  "optional.searchHint": "Aus dem Store installieren",
+  "window.move": "Verschieben",
+  "window.size": "Größe ändern",
+  "window.snap": "Andocken",
+  "window.tiling": "Kacheln",
+  "window.otherDisplay": "Auf anderen Bildschirm verschieben",
+  "window.showMenuRow": "LordOS-Menüzeile in dieser App zeigen",
+  "window.menuButton": "Fenstermenü",
+  "window.keyMove": "Mit den Pfeiltasten verschieben (Umschalt: kleine Schritte). Eingabe zum Beenden, Esc zum Abbrechen",
+  "window.keySize": "Mit den Pfeiltasten die Größe ändern (Umschalt: kleine Schritte). Eingabe zum Beenden, Esc zum Abbrechen",
+  "shortcuts.windowMenu": "Fenstermenü öffnen",
+  "ws.window.pin": "An diese Aktivität anheften"
 }

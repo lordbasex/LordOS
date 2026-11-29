@@ -967,5 +967,16 @@
   "optional.notice": "Aplikacja {name} nie jest zainstalowana",
   "optional.noticeBody": "To opcjonalna aplikacja LordOS. Zainstaluj ją ze Sklep, aby z niej korzystać.",
   "optional.install": "Zainstaluj",
-  "optional.searchHint": "Zainstaluj ze Sklep"
+  "optional.searchHint": "Zainstaluj ze Sklep",
+  "window.move": "Przenieś",
+  "window.size": "Rozmiar",
+  "window.snap": "Przyciągnij",
+  "window.tiling": "Kafelki",
+  "window.otherDisplay": "Przenieś na inny ekran",
+  "window.showMenuRow": "Pokazuj wiersz menu LordOS w tej aplikacji",
+  "window.menuButton": "Menu okna",
+  "window.keyMove": "Przesuwaj strzałkami (Shift: małe kroki). Enter, aby zakończyć, Esc, aby anulować",
+  "window.keySize": "Zmieniaj rozmiar strzałkami (Shift: małe kroki). Enter, aby zakończyć, Esc, aby anulować",
+  "shortcuts.windowMenu": "Otwórz menu okna",
+  "ws.window.pin": "Przypnij do tej aktywności"
 }

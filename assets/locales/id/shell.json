@@ -953,5 +953,16 @@
   "optional.notice": "{name} belum terpasang",
   "optional.noticeBody": "Ini adalah aplikasi opsional LordOS. Pasang dari Toko untuk menggunakannya.",
   "optional.install": "Pasang",
-  "optional.searchHint": "Pasang dari Toko"
+  "optional.searchHint": "Pasang dari Toko",
+  "window.move": "Pindahkan",
+  "window.size": "Ukuran",
+  "window.snap": "Tempelkan",
+  "window.tiling": "Ubin",
+  "window.otherDisplay": "Pindahkan ke layar lain",
+  "window.showMenuRow": "Tampilkan baris menu LordOS di aplikasi ini",
+  "window.menuButton": "Menu jendela",
+  "window.keyMove": "Pindahkan dengan tombol panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
+  "window.keySize": "Ubah ukuran dengan tombol panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
+  "shortcuts.windowMenu": "Buka menu jendela",
+  "ws.window.pin": "Sematkan ke aktivitas ini"
 }
