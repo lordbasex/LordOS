@@ -826,6 +826,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **A session never ends without a line in the log** (the 2026-11-29 backup crash left none). lord-server now says
+  why it ends, whatever the reason:
+  - **Crashes on any thread.** Every thread lord-server starts gets an alternate signal stack of its own
+    (`server/src/thrstack.c`; lord-server is linked with `-Wl,--wrap=pthread_create`), so the crash report runs even
+    when a worker thread overflows its stack. Until now only the main thread had one, and an overflow on a worker
+    ended the process with no report and no kernel "segfault at" line. The report also names the thread (tid and
+    name). `server/tests/thrstack_test.c` checks that a worker that overflows its stack reaches an `SA_ONSTACK`
+    handler; it fails without the wrapper.
+  - **Who sent the signal.** SIGTERM, SIGINT and now SIGHUP (which used to kill the process silently) end the session
+    cleanly. The line names the sender's pid and uid, and its `/proc` comm and cmdline, read as soon as the signal
+    arrives: `lord-server[1234]: SIGTERM from pid 567 (uid 1000, "pkill", "pkill lord-server"): ending the session`.
+    A signal that reached a worker thread used to be passed on with `pthread_kill`, which showed lord-server itself as
+    the sender. Now the real sender is kept.
+  - **Signals nothing handled.** SIGQUIT, SIGUSR1 and SIGUSR2 off a text console, SIGALRM, SIGVTALRM, SIGPROF, SIGIO,
+    SIGPWR, SIGSTKFLT, SIGXFSZ, SIGSYS, and SIGXCPU when not at real time. Each still ends the process, as before,
+    but first writes the same kind of line.
+  - **Every way out of the main loop** writes `lord-server: the session ends: …`: a signal, the end of `--timeout`, a
+    log out, Ctrl+Alt+Backspace, or poll() failing.
+  - `server/src/sigwho.c` holds the async-signal-safe pieces; `server/tests/sigwho_test.c` tests the names, the
+    cleaning of `/proc` bytes, the line and its cut, and a real read of its own `/proc`.
 - **Backups no longer end the whole session; a destination in the home folder is refused** (found on the maintainer's
   computer on 2026-11-29). The folder picker had saved the home folder itself as the destination. The first backup
   started at once, and after that one began 5 minutes after every login. Each time it ended lord-server, and with it
