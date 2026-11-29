@@ -49,7 +49,7 @@ Mail is the most common way to attack a computer. A message is a stranger's docu
 
 **Does the desktop freeze while mail syncs?** No. Requests are asynchronous; inside the helper, network work runs on one thread per account. Measured on a test VM: a 10,000-message folder syncs in about 2 s and opens from the local cache in about 20 ms.
 
-**Is OAuth sign-in supported?** It is prepared but disabled. Large providers only issue sign-in tokens to applications registered with them, so it needs a registered client ID. Until then, those accounts use app passwords. One large provider allows its calendars and contacts only over OAuth: Add Account shows it as "not available yet" instead of asking for a password.
+**Is OAuth sign-in supported?** It is prepared but disabled. Large providers only issue sign-in tokens to applications registered with them, so it needs a registered client ID. Until then, those accounts use app passwords. In development for 0.8.9.6.3 (the latest release is 0.8.9.6.2 Beta), Add Account shows the steps to make one for Gmail, Yahoo and the other built-in providers as soon as you type the address, with an **Open Page** button to each page, and removes the spaces from a pasted Gmail app password. One large provider allows its calendars and contacts only over OAuth: Add Account shows it as "not available yet" instead of asking for a password.
 
 [[shot:3]]
 

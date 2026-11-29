@@ -1,7 +1,7 @@
 // Setup.jsx — adding and managing accounts: the setup sheet (our provider table, app
 // passwords, manual servers, CalDAV/CardDAV), the certificate warning, the password prompt and
 // the accounts panel. Passwords go to the system keyring (Passwords), never to a file.
-import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset } from '@lordos/sdk';
+import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 
 // handsDeny: every sheet of this file (adding an account, its servers and password, trusting a certificate, the
@@ -41,6 +41,27 @@ function ServerFields({ value, onChange, label }) {
       <Field label={t('mail.setup.security')}>
         <Segmented options={opts} value={value.security} onChange={(security) => onChange({ ...value, security, port: value.port === 993 || value.port === 143 ? (security === 'ssl' ? 993 : 143) : value.port === 465 || value.port === 587 ? (security === 'ssl' ? 465 : 587) : value.port })} />
       </Field>
+    </View>
+  );
+}
+
+// How to make the provider's app password (sdk/mailguidemodel.js): numbered steps, a button for each step
+// that has a page (the default browser opens it; the isolated Mail asks the session), and the provider's notes.
+// `lead` is the line above them. A provider without a guide shows only `lead`.
+export function ProviderGuide({ id, lead }) {
+  const th = useTheme();
+  const g = guideFor(id);
+  return (
+    <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 6 }}>
+      {lead ? <Text style={{ fontSize: 12, color: th.text }}>{lead}</Text> : null}
+      {g ? g.steps.map((st, i) => (
+        <View key={st.text} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={{ width: 18, fontSize: 12, fontWeight: 600, color: th.accent, textAlign: 'end' }}>{`${i + 1}.`}</Text>
+          <Text style={{ flex: 1, fontSize: 12, color: th.text }}>{t(`mail.guide.${st.text}`, g.vars)}</Text>
+          {st.page ? <Button small label={t('mail.guide.openPage')} onClick={() => openGuidePage(st.page)} /> : null}
+        </View>
+      )) : null}
+      {g ? g.notes.map((n) => <Text key={n} style={{ fontSize: 11, color: th.textDim }}>{t(`mail.guide.${n}`, g.vars)}</Text>) : null}
     </View>
   );
 }
@@ -88,10 +109,7 @@ function DavFields({ dav, setDav, preset }) {
   if (p.id !== 'other') {
     return (
       <View style={{ gap: 8 }}>
-        <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 4 }}>
-          <Text style={{ fontSize: 12, color: th.text }}>{t('mail.setup.davAppPassword', { name: p.name })}</Text>
-          {p.appPassword ? <Text style={{ fontSize: 11, color: th.accent }}>{p.appPassword}</Text> : null}
-        </View>
+        <ProviderGuide id={p.guide} lead={t(p.guide ? 'mail.setup.davAppPasswordGuide' : 'mail.setup.davAppPassword', { name: p.name })} />
         <Field label={t('mail.setup.davAccountEmail')}><TextInput spellCheck={false} value={dav.user} onChange={(user) => setDav({ ...dav, user })} placeholder={t('mail.setup.emailPh')} /></Field>
         {toggles}
       </View>
@@ -168,7 +186,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         const acct = { kind: 'dav', name: name.trim() || (pre.id === 'other' ? url.replace(/^https:\/\//i, '').split(/[/:]/)[0] : `${pre.name} — ${t('mail.setup.calContacts')}`),
           url, user, cal: !!dav.cal, card: !!dav.card };
         if (carddav && carddav !== url) acct.carddav = carddav;
-        const id = await mailAccounts.add(acct, pw);
+        const id = await mailAccounts.add(acct, cleanAppPassword(pre.guide, pw));
         setCreated(id);
         setCreatedAll([id]);
         setStep('result');
@@ -178,11 +196,12 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         kind: 'mail', name: cfg.known ? `${cfg.name}` : email.trim(), email: email.trim(), fullName: name.trim(), user: cfg.user.trim(),
         imap: cfg.imap, smtp: cfg.smtp, sentSaved: !!cfg.sentSaved, auth: 'password',
       };
-      const id = await mailAccounts.add(acct, pw);
+      const pass = cleanAppPassword(cfg.known ? cfg.guide : null, pw);     // Gmail's 16 letters, without the spaces
+      const id = await mailAccounts.add(acct, pass);
       const ids = [id];
       if (withDav && (cfg.caldav || cfg.carddav) && cfg.davNote !== 'oauth') {
         ids.push(await mailAccounts.add({ kind: 'dav', name: `${cfg.name} — ${t('mail.setup.calContacts')}`, url: cfg.caldav || cfg.carddav, user: cfg.user.trim(), cal: !!cfg.caldav, card: true,
-          ...(cfg.caldav && cfg.carddav ? { carddav: cfg.carddav } : {}) }, pw));
+          ...(cfg.caldav && cfg.carddav ? { carddav: cfg.carddav } : {}) }, pass));
       }
       setCreated(id);
       setCreatedAll(ids);
@@ -190,6 +209,8 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
     } catch (e) { setErr(`${t('mail.setup.failed')} ${e.message || ''}`); }
   };
 
+  // the address typed so far, when it is a built-in provider with a guide: its steps show before the password
+  const typed = kind === 'mail' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? autoconfig(email.trim()) : null;
   const title = kind === 'dav' ? t('mail.setup.titleDav') : t('mail.setup.title');
   const failed = step === 'result' && !!created && (result === 'auth' || result === 'offline' || result === 'cert');
   return (
@@ -207,6 +228,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
           {kind === 'mail' ? (
             <Field label={t('mail.setup.email')}><TextInput spellCheck={false} value={email} onChange={setEmail} placeholder={t('mail.setup.emailPh')} onSubmit={next} /></Field>
           ) : <DavFields dav={dav} setDav={setDav} preset={preset} />}
+          {kind === 'mail' && typed?.guide ? <ProviderGuide id={typed.guide} lead={t('mail.guide.lead', { name: typed.name })} /> : null}
           {!davBlocked && <Field label={kind === 'dav' && pre.id !== 'other' ? t('mail.setup.appSpecificPassword') : t('mail.setup.password')}><TextInput value={pw} onChange={setPw} secure onSubmit={next} /></Field>}
           {!davBlocked && <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.setup.keyringNote')}</Text>}
         </View>
@@ -218,7 +240,6 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
               <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 4 }}>
                 <Text style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{t('mail.setup.found', { name: cfg.name })}</Text>
                 <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.appPassword', { name: cfg.name })}</Text>
-                {cfg.appPassword ? <Text style={{ fontSize: 11, color: th.accent }}>{cfg.appPassword}</Text> : null}
               </View>
             )}
             {cfg.oauth && (
@@ -309,7 +330,9 @@ export function PasswordPrompt({ acct, onClose }) {
   const a = mailAccounts.get(acct);
   const go = async () => {
     setBusy(true);
-    try { const trouble = await mailAccounts.setPassword(acct, pw); if (trouble) { setBusy(false); setNotSaved(trouble); } else onClose(); }
+    // the account's provider by its address (Gmail: the pasted spaces go away, as when it was added)
+    const known = a?.kind === 'mail' ? autoconfig(a.email || '') : null;
+    try { const trouble = await mailAccounts.setPassword(acct, cleanAppPassword(known?.known ? known.guide : null, pw)); if (trouble) { setBusy(false); setNotSaved(trouble); } else onClose(); }
     catch (e) { setBusy(false); }
   };
   if (notSaved) {

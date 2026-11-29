@@ -201,19 +201,20 @@ export const mailAccounts = {
 };
 
 // ---- autoconfig: our own provider table (Mozilla ISPDB style, built in, no lookups) ----
+// `guide`: the steps to make its app password (sdk/mailguidemodel.js), shown in the setup sheet.
 
 const PROVIDERS = [
   { domains: ['gmail.com', 'googlemail.com'], name: 'Gmail', imap: { host: 'imap.gmail.com', port: 993, security: 'ssl' },
-    smtp: { host: 'smtp.gmail.com', port: 465, security: 'ssl' }, sentSaved: true, appPassword: 'https://myaccount.google.com/apppasswords', oauth: 'google',
+    smtp: { host: 'smtp.gmail.com', port: 465, security: 'ssl' }, sentSaved: true, guide: 'gmail', oauth: 'google',
     caldav: 'https://apidata.googleusercontent.com/caldav/v2/', davNote: 'oauth' },
   { domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'outlook.es', 'hotmail.es'], name: 'Outlook.com',
     imap: { host: 'outlook.office365.com', port: 993, security: 'ssl' }, smtp: { host: 'smtp-mail.outlook.com', port: 587, security: 'starttls' },
-    sentSaved: true, appPassword: 'https://account.live.com/proofs/AppPassword', oauth: 'microsoft' },
+    sentSaved: true, guide: 'outlook', oauth: 'microsoft' },
   { domains: ['yahoo.com', 'ymail.com', 'yahoo.es', 'yahoo.com.ar', 'yahoo.com.br', 'rocketmail.com'], name: 'Yahoo',
     imap: { host: 'imap.mail.yahoo.com', port: 993, security: 'ssl' }, smtp: { host: 'smtp.mail.yahoo.com', port: 465, security: 'ssl' },
-    sentSaved: false, appPassword: 'https://login.yahoo.com/account/security' },
+    sentSaved: false, guide: 'yahoo' },
   { domains: ['icloud.com', 'me.com', 'mac.com'], name: 'iCloud', imap: { host: 'imap.mail.me.com', port: 993, security: 'ssl' },
-    smtp: { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }, sentSaved: false, appPassword: 'https://appleid.apple.com/account/manage',
+    smtp: { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }, sentSaved: false, guide: 'icloud',
     caldav: 'https://caldav.icloud.com/', carddav: 'https://contacts.icloud.com/' },
 ];
 
@@ -234,7 +235,7 @@ export function autoconfig(email) {
 export const DAV_PRESETS = [
   { id: 'other' },
   { id: 'icloud', name: 'iCloud', caldav: 'https://caldav.icloud.com/', carddav: 'https://contacts.icloud.com/',
-    appPassword: 'https://appleid.apple.com/account/manage', userIsEmail: true },
+    guide: 'icloud', userIsEmail: true },
   { id: 'google', name: 'Google', oauth: 'google', caldav: 'https://apidata.googleusercontent.com/caldav/v2/',
     carddav: 'https://www.googleapis.com/carddav/v1/principals/' },
 ];

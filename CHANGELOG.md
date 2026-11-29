@@ -76,6 +76,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   window that draws its own menu bar, then a header bar asking for the window menu), screenshots read in all four
   official themes. docs/WINDOWS.md "The window menu", docs/THEMES-GUIDE.md, docs/SHORTCUTS.md, docs/WAYLAND.md,
   docs/VOICE.md, the paper and the site.
+- **Mail: step-by-step app-password guide with buttons to the provider's page** (2026-11-29, approved by the
+  maintainer). Adding an account only said "{name} needs an app password (create it in your account's security page)"
+  with a bare web address. Now, as soon as the address typed is at Gmail, Yahoo or one of the two other built-in
+  providers that need an app password, the sheet shows numbered steps above the password field, each step with a page
+  having an **Open Page** button that opens it in the default browser. Gmail: turn on 2-Step Verification (button),
+  open App passwords (button), name it "LordOS Mail" and Create, paste the 16 letters (spaces don't matter), plus a
+  note that work or school accounts (Google Workspace) and Advanced Protection may have app passwords turned off by an
+  administrator. Yahoo: Account security → Generate app password (button). The other two: two-factor or two-step
+  verification on, their account or app-password page (button), and for one of them a note that password sign-in for
+  IMAP is being retired there, so it may not work. The Calendars & Contacts preset that needs an app-specific password
+  shows the same steps. Any other provider keeps the generic line. Mail now removes the spaces from a pasted Gmail
+  app password (Google shows it in four groups of four) when adding the account and in *Password…*; other passwords
+  are kept exactly as typed, and none is logged or shown. The isolated Mail cannot open a web address itself: it asks
+  the session with a launch to Mail whose only arg is `guidePage: <key>`, and the session opens that key's fixed
+  address from its own table (`sdk/mailguidemodel.js`) or nothing, so the app never names an address and gets no new
+  permission or broker request (`sdk/sysopen.js`, docs/PRIVACY.md). All texts in the 35 languages (es: *Activá la
+  verificación en dos pasos…*, *Abrir página*). Tests: `server/tests/mail_guide_model_test.mjs` (in `make test`: the
+  guides, the five fixed pages, every text's variables, the spaces), and the headless scene
+  `tests/app_scene_headless.sh mail_setup_scene` (the Gmail steps under the address, the first button asking the
+  browser for the 2-Step Verification page, the calendars preset). docs/MAIL.md "Accounts and settings by provider".
 - **Hands: pressing the marked control is acknowledged; the ring moves to Done** (2026-11-29, the maintainer's
   request). In a Your turn card with a marker (`point_ref`/`point_coordinate`) the ring kept pulsing after the person
   pressed the control, so it looked like nothing had registered. Now, as soon as the person's own primary press lands in

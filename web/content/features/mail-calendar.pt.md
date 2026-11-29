@@ -49,7 +49,7 @@ O e-mail é o caminho mais comum para atacar um computador. Uma mensagem é um d
 
 **O desktop trava enquanto o e-mail sincroniza?** Não. Os pedidos são assíncronos; dentro do ajudante, o trabalho de rede roda numa thread por conta. Medido numa VM de teste: uma pasta com 10.000 mensagens sincroniza em cerca de 2 s e abre a partir do cache local em cerca de 20 ms.
 
-**O login por OAuth é suportado?** Está preparado, mas desativado. Os grandes provedores só emitem tokens de login para aplicativos registrados com eles, então é preciso um client ID registrado. Até lá, essas contas usam senhas de app. Um grande provedor só permite seus calendários e contatos com OAuth: Adicionar conta mostra esse caso como "ainda não disponível" em vez de pedir uma senha.
+**O login por OAuth é suportado?** Está preparado, mas desativado. Os grandes provedores só emitem tokens de login para aplicativos registrados com eles, então é preciso um client ID registrado. Até lá, essas contas usam senhas de app. Em desenvolvimento para a 0.8.9.6.3 (a última versão publicada é a 0.8.9.6.2 Beta), Adicionar conta mostra os passos para criá-la no Gmail, no Yahoo e nos outros provedores incluídos assim que você digita o endereço, com um botão **Abrir página** para cada página, e remove os espaços de uma senha de app do Gmail colada. Um grande provedor só permite seus calendários e contatos com OAuth: Adicionar conta mostra esse caso como "ainda não disponível" em vez de pedir uma senha.
 
 [[shot:3]]
 
