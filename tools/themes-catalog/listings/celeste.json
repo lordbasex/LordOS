@@ -1,0 +1,14 @@
+{
+  "categories": ["anime", "minimal"],
+  "wallpaper": "anime-15-shooting-stars",
+  "description": {
+    "en": "A frame around the screen with a side bar and drawers that slide out of its edges. Inspired by Caelestia Shell.",
+    "es": "Un marco alrededor de la pantalla con una barra lateral y cajones que salen de sus bordes. Inspirado en Caelestia Shell.",
+    "pt": "Uma moldura em volta da tela com uma barra lateral e gavetas que deslizam das bordas. Inspirado no Caelestia Shell."
+  },
+  "points": {
+    "en": ["A side bar with your running apps and the clock", "Drawers on the edges: dashboard, launcher and notifications", "Five colour schemes and four surfaces"],
+    "es": ["Una barra lateral con tus apps abiertas y el reloj", "Cajones en los bordes: panel, lanzador y notificaciones", "Cinco esquemas de color y cuatro superficies"],
+    "pt": ["Uma barra lateral com seus apps abertos e o relógio", "Gavetas nas bordas: painel, lançador e notificações", "Cinco esquemas de cores e quatro superfícies"]
+  }
+}

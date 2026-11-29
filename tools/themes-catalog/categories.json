@@ -1,0 +1,9 @@
+{
+  "categories": [
+    { "id": "familiar", "name": { "en": "Familiar", "es": "Conocidos", "pt": "Conhecidos" } },
+    { "id": "productivity", "name": { "en": "Productivity", "es": "Productividad", "pt": "Produtividade" } },
+    { "id": "minimal", "name": { "en": "Minimal", "es": "Minimalistas", "pt": "Minimalistas" } },
+    { "id": "retro", "name": { "en": "Retro", "es": "Retro", "pt": "Retrô" } },
+    { "id": "anime", "name": { "en": "Anime", "es": "Anime", "pt": "Anime" } }
+  ]
+}
