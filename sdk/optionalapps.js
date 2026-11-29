@@ -32,9 +32,10 @@ export function appInstalled(id) {
   const a = getApp(id);
   if (!a) return false;
   if (!optionalOf(a)) return true;
-  if (!probed) refreshOptionalApps();
+  // before the first probe (refreshApps, at the shell's first list) the app is asked directly: no store changes here,
+  // since this may run while something renders (search's results)
   const p = optionalPresence.get();
-  return id in p ? !!p[id] : isPresent(a);
+  return probed && id in p ? !!p[id] : isPresent(a);
 }
 
 export function whenAppInstalled(id, fn) {
