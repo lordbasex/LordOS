@@ -281,6 +281,14 @@ EOF
     if have node; then run "vm-xfer-test (apps/machines/xfer.js, apps/files/quarantine.js: the file copy panel, files from a machine)" node tests/vm_xfer_test.mjs; fi
     if have node; then run "guest-apps-test (sdk/guestappsmodel.js, guest apps in the launcher)" node tests/guest_apps_test.mjs; fi
     if have node; then run "theme-gallery-test (sdk/themegallery.js, Settings → Appearance)" node tests/theme_gallery_test.mjs; fi
+    # lord-upscale end to end on the processor (a converted random model against NumPy), its refusals and its sandbox
+    # (also on the GPU when there is a render node); skipped without the ncnn source (tools/upscale/fetch-ncnn.sh)
+    sh tests/upscale_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "upscale-test (lord-upscale: Real-ESRGAN on ncnn, refusals, confinement)" ;;
+        77) skip "upscale-test" "build/lord-upscale (sh tools/upscale/fetch-ncnn.sh; make) and python3-numpy" ;;
+        *) bad "upscale-test (lord-upscale: Real-ESRGAN on ncnn, refusals, confinement)" ;;
+    esac
     if have node; then run "themec-test (tools/themec/themec.js: the community theme compiler and its checks)" node tests/themec_test.mjs; fi
     if have node; then run "power-model-test (sdk/powermodel.js: a countdown a community theme started never confirms)" node tests/power_model_test.mjs; fi
     if have node; then run "theme-keys-model-test (sdk/themekeysmodel.js: a theme never hears keys LordOS takes)" node tests/theme_keys_model_test.mjs; fi
@@ -692,6 +700,7 @@ EOF
     run "wallpaper-admin-test (wallpaper-get keeps a picture as .jpg and a video as .mp4, wallpaper-remove, still cat:<id>, the shipped catalog)" build/wallpaper-admin-test
     if have node; then run "wallpaper-gallery-test (sdk/wallpapergallery.js, Settings → Wallpaper)" node tests/wallpaper_gallery_test.mjs; else skip "wallpaper-gallery-test" node; fi
     if have node; then run "ai-store-test (sdk/aistore.js, Settings → Artificial intelligence)" node tests/ai_store_test.mjs; else skip "ai-store-test" node; fi
+    if have node; then run "upscale-model-test (sdk/upscalemodel.js, Files' ✨ Lumo and Quick actions menu)" node tests/upscale_model_test.mjs; else skip "upscale-model-test" node; fi
     if have node; then run "settings-search-test (apps/settings/searchmodel.js: AI by its functions, every page by its row labels, in every language)" node tests/settings_search_test.mjs; else skip "settings-search-test" node; fi
     if have node; then run "locale-dates-test (no toLocaleString() without a locale in apps, sdk, themes)" node tests/locale_dates_test.mjs; else skip "locale-dates-test" node; fi
     if have node; then run "admin-sync-test (sdk/adminsyncmodel.js: a mirrored setting's admin action once per choice, no retry storm)" node tests/admin_sync_test.mjs; else skip "admin-sync-test" node; fi

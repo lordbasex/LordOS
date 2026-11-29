@@ -128,6 +128,7 @@ missing=""
 for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libva-dev" \
          lord-stream:"libavcodec-dev libavformat-dev" lord-studio:"libavcodec-dev libavformat-dev" \
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
+         lord-upscale:"tools/upscale/fetch-ncnn.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
          lord-vmdisplay:"libsystemd-dev" lord-vault:"" lord-maild:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
          lord-tls:"" lord-sql:"" lord-sftp:"" lord-vm:"" lord-vmunpack:"" lord-pgpv:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
@@ -141,7 +142,7 @@ done
 # development tools, lord-web in its own package): 0.8.9.6.2's ws171 left lord-themec out, and Settings → Appearance →
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
- lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido vm-link-tool
+ lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido upscale-run vm-link-tool
  vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
@@ -244,6 +245,11 @@ fi
 install -m 755 server/build/lord-llm "$L/bin/lord-llm"
 # isolated text recognition helper, Screenshots' "copy the text" (optional: make skips it without libtesseract-dev)
 [ -x server/build/lord-ocr ] && install -m 755 server/build/lord-ocr "$L/bin/lord-ocr"
+# lord-upscale (approved 2026-11-28; docs/AI.md "Image"): Real-ESRGAN in its sandbox, the only binary that links ncnn
+# (statically, tools/upscale/fetch-ncnn.sh's pinned release). No model ships here: lordos-ai-esrgan-x4 and
+# lordos-ai-esrgan-x4-anime install them (Settings -> AI -> Image, the Store; tools/upscale/build-model-debs.sh)
+[ -x server/build/lord-upscale ] && install -m 755 server/build/lord-upscale "$L/bin/lord-upscale"
+[ -x "$L/bin/lord-upscale" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-upscale" 2>/dev/null || true; }
 # DEBUG_SYMBOLS=1 (test packages): the symbols of lord-server and lord-sessiond, kept next to the package as
 # <output>.debug/<name>.debug (objcopy --only-keep-debug; never inside the .deb). A crash report's
 # "lord-server(+0x2c45e7)" (src/wdog.h) or the kernel's "segfault ... in lord-server[2c45e7,...]" then resolves with
@@ -635,8 +641,19 @@ Files: usr/lib/lordos/assets/geo/cities.tsv
 Copyright: GeoNames (https://www.geonames.org)
 License: CC-BY-4.0
  The weather widget's offline list of cities, reduced from GeoNames' cities15000 by tools/geo/fetch-cities.sh.
+
+Files: usr/lib/lordos/bin/lord-upscale
+Copyright: 2017 Tencent (ncnn); The Khronos Group Inc. and others (glslang)
+License: BSD-3-Clause and others
+ ncnn (https://github.com/Tencent/ncnn, the release tools/upscale/fetch-ncnn.sh pins) and the glslang it carries
+ are linked statically into lord-upscale, unmodified. Their full license texts: usr/share/doc/lordos/ncnn/LICENSE.txt
+ (BSD-3-Clause, with the notices of the code ncnn includes) and usr/share/doc/lordos/ncnn/glslang-LICENSE.txt.
 C
 chmod 644 "$D/copyright"
+if [ -x "$L/bin/lord-upscale" ]; then
+    install -D -m 644 third_party/ncnn/LICENSE.txt "$D/ncnn/LICENSE.txt"
+    install -m 644 third_party/ncnn/glslang/LICENSE.txt "$D/ncnn/glslang-LICENSE.txt"
+fi
 install -m 644 server/src/bench/fonts/OFL.txt "$D/OFL-Noto.txt"
 printf 'lordos (%s) trixie; urgency=medium\n\n  * Package built by tools/iso/mkdeb.sh.\n\n -- LordOS <lord.basex@gmail.com>  %s\n' \
     "$VERSION" "$(date -R)" | gzip -9n > "$D/changelog.gz"
@@ -662,6 +679,9 @@ if [ -x "$L/bin/lord-ocr" ]; then OCRDEPS=", libtesseract5, tesseract-ocr-eng"; 
 # lord-tts: Vulkan's loader (the GPU is optional, the CPU always works), OpenMP and the C++ runtime
 TTSDEPS=""
 if [ -x "$L/bin/lord-tts" ]; then TTSDEPS=", libvulkan1, libgomp1, libstdc++6"; fi
+# lord-upscale: the C++ runtime (ncnn is linked in, with its own OpenMP); Vulkan's loader is dlopen'd (the processor
+# works without it), so it is the same libvulkan1 as lord-tts's
+if [ -x "$L/bin/lord-upscale" ]; then case "$TTSDEPS" in *libstdc++6*) ;; *) TTSDEPS="$TTSDEPS, libstdc++6, libvulkan1" ;; esac; fi
 CASTDEPS=""
 if [ -x "$L/bin/lord-screencast" ]; then CASTDEPS=", libpipewire-0.3-0t64"; fi
 MEDIADEPS=""

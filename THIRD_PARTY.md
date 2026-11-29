@@ -29,6 +29,25 @@ its Pocket TTS family only, and the `lordos` package installs the libraries in `
 | SentencePiece 0.2.1, with its Abseil, protobuf-lite and darts-clone (`external/sentencepiece`) | the model's tokenizer, linked into `libaudiocpp` | Apache-2.0 (SentencePiece, Abseil), BSD-3-Clause (protobuf-lite, darts-clone) |
 | cJSON 1.7.19, libyaml 0.2.5 (`external/cJSON`, `external/libyaml`) | reading audio.cpp's model descriptions, linked into `libaudiocpp` | MIT |
 
+## Fetched at build time (`third_party/ncnn`, ignored by git)
+
+`tools/upscale/fetch-ncnn.sh` puts ncnn's release `20261020` (its "full source" zip, SHA-256
+`699d9acc67489eee0993a551ca1ebc247bbf0f4e33babe1dec810e6a9a52b988`, checked) in `third_party/ncnn`; `server/mk/upscale.mk`
+builds it as a static library (Vulkan compute, ncnn's own Vulkan loader and OpenMP runtime, the CPU kernels of every
+x86-64 generation picked at run time). **lord-upscale** (2026-11-28, docs/AI.md "Image") is the only binary that links
+it; `lord-server` never does. Unmodified. The `lordos` package carries both license texts in
+`/usr/share/doc/lordos/ncnn/`.
+
+| Component (version) | Used for | License |
+|---|---|---|
+| ncnn 20261020 (https://github.com/Tencent/ncnn) | the neural network runtime that runs Real-ESRGAN on the GPU (Vulkan) or the processor | BSD-3-Clause (`third_party/ncnn/LICENSE.txt`, with the notices of the code it includes) |
+| glslang, as carried in ncnn's full source (`third_party/ncnn/glslang`) | compiling ncnn's compute shaders to SPIR-V when it starts on a GPU | BSD-3-Clause, MIT, Apache-2.0 and others (`third_party/ncnn/glslang/LICENSE.txt`) |
+
+The Real-ESRGAN models (BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN) are not in this repository or the `lordos`
+package: `tools/upscale/build-model-debs.sh` downloads upstream's release files (SHA-256 pinned), converts them with
+`tools/upscale/esrgan2ncnn.py` and packages them as `lordos-ai-esrgan-x4` and `lordos-ai-esrgan-x4-anime`, each with
+upstream's license (`tools/upscale/LICENSE-Real-ESRGAN.txt`) in its `copyright` file.
+
 ## Fetched at build time for the GVT-g option ROM (in development)
 
 `tools/firmware/build-gvt-gop.sh` downloads EDK2 at one pinned tag (tarball SHA-256 and embedded commit checked) into

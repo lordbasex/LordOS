@@ -662,6 +662,15 @@ sh tools/tts/fetch-audiocpp.sh
 | `cmake` | 3.31 | building audio.cpp's Pocket TTS family |
 | `glslc`, `libvulkan-dev`, `spirv-headers` | 1.4.309 | ggml's Vulkan backend (the GPU) |
 
+**To build `lord-upscale`** (Real-ESRGAN, "Enhance image (×4)"; docs/AI.md "Image"; 2026-11-28): no new package. ncnn's
+release source (it carries glslang and its own Vulkan header) is fetched and checked by SHA-256, and built with the
+`cmake` and `g++` already installed; `unzip` unpacks it.
+
+```sh
+sh tools/upscale/fetch-ncnn.sh
+make -C server build/lord-upscale
+```
+
 Without them, or without `third_party/audiocpp`, `make -C server` skips `build/lord-tts` (`TTSHELPER=0`). The tests
 need a voice model in `~/.local/share/lordos/voice/models/<es|en|pt>/standard.gguf`.
 
