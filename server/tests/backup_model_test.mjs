@@ -1,6 +1,6 @@
 // Backups' exclusions from the file dialog or typed (#200), from server/: node tests/backup_model_test.mjs
 import assert from 'node:assert/strict';
-import { exclusionFor, addExclusion, restoreTarget, baseName, MAX_RESTORE } from '../../apps/backup/model.js';
+import { exclusionFor, addExclusion, restoreTarget, baseName, MAX_RESTORE, within, destPlace } from '../../apps/backup/model.js';
 import { refuseCloud } from '../../sdk/filepickermodel.js';
 
 const H = '/home/u';
@@ -52,5 +52,28 @@ assert.equal(restoreTarget('D', ['..']), 'D');
 assert.equal(restoreTarget('', Array.from({ length: 100 }, (_, i) => `f${i}`)).length, MAX_RESTORE);
 assert.equal(baseName('Docs/Sub/a.txt'), 'a.txt');
 assert.equal(baseName(''), '');
+
+
+// the Destination box: a disk's ✓ for its root and any folder inside it, and where the destination sits
+{
+  const D = '/media/u/HD08TB';
+  assert.equal(within(D, D), true);
+  assert.equal(within(`${D}/`, D), true);
+  assert.equal(within(`${D}/backups`, D), true);
+  assert.equal(within(`${D}/backups/a/`, `${D}/`), true);
+  assert.equal(within('/media/u/HD08TB2', D), false);
+  assert.equal(within('/media/u', D), false);
+  assert.equal(within('', D), false);
+  assert.equal(within(D, ''), false);
+  const vols = [{ path: '/media/u/HD08TB', name: 'HD08TB' }, { path: '/media/u/HD08TB/inner', name: 'Inner' }, { path: '/media/u/USB', name: 'USB' }, null, { name: 'x' }];
+  assert.equal(destPlace('', vols), null);
+  assert.equal(destPlace(undefined, vols), null);
+  assert.deepEqual(destPlace(`${D}/backups`, vols), { vol: vols[0], rel: 'backups' });
+  assert.deepEqual(destPlace(`${D}/backups/x/`, vols), { vol: vols[0], rel: 'backups/x' });
+  assert.deepEqual(destPlace(D, vols), { vol: vols[0], rel: '' });
+  assert.deepEqual(destPlace(`${D}/inner/b`, vols), { vol: vols[1], rel: 'b' });
+  assert.deepEqual(destPlace('/media/u/USB2/b', vols), { vol: null, rel: '' });
+  assert.deepEqual(destPlace('/srv/b', undefined), { vol: null, rel: '' });
+}
 
 console.log('backup-model-test: ok');

@@ -10,7 +10,7 @@ import {
   useSidebar, SidebarToggle, SidebarOverlay, cloudModel, FilePicker, NO_SELECTION, clickSelect, SkinRegion, useSkinned, commandBar, pickCommand,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { exclusionFor, addExclusion, restoreTarget, baseName } from './model.js';
+import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace } from './model.js';
 
 // ---- icon: a clock with a returning arrow (drawn with View) ----
 export function Icon({ size }) {
@@ -180,13 +180,17 @@ function Settings({ st }) {
   const [folder, setFolder] = useState('');
   const [ex, setEx] = useState('');
   const [err, setErr] = useState('');
+  const [destErr, setDestErr] = useState('');      // a destination lord-server refused (backup.destInHome, destCloud, …)
+  const [typing, setTyping] = useState(false);     // the typed-path row, hidden until "Type a Path…"
   const [exErr, setExErr] = useState('');
   const [picking, setPicking] = useState(null);   // 'dest' | 'exclude': the system file dialog, in folder mode (#200)
   const home = useMemo(() => { try { return fs.home(); } catch (e) { return ''; } }, []);
-  const save = (c) => {
-    setErr('');
-    try { backup.configure(c); setCfg(backup.config() || c); } catch (e) { setErr(String(e.message || e)); }
+  const save = (c, onErr = setErr) => {
+    setErr(''); setDestErr('');
+    try { backup.configure(c); setCfg(backup.config() || c); return true; } catch (e) { onErr(String(e.message || e)); return false; }
   };
+  // a new destination: its refusal shows in the Destination box, next to what was chosen
+  const setDest = (dest) => save({ ...cfg, dest }, setDestErr);
   const expand = (p) => (p.startsWith('~') ? home + p.slice(1) : p);
   const short = (p) => (home && p.startsWith(home) ? `~${p.slice(home.length)}` : p);
   useEffect(() => { const id = setInterval(() => { try { setVols(fs.volumes()); } catch (e) { /* no disks */ } }, 5000); return () => clearInterval(id); }, []);
@@ -202,13 +206,13 @@ function Settings({ st }) {
     return true;
   };
   const addExclude = () => { if (exclude(ex)) setEx(''); };
-  const useFolder = () => folder && save({ ...cfg, dest: expand(folder.trim()) });
+  const useFolder = () => { if (folder.trim() && setDest(expand(folder.trim()))) { setFolder(''); setTyping(false); } };
   const picked = (p) => {
     const path = Array.isArray(p) ? p[0] : p;
     const what = picking;
     setPicking(null);
     if (typeof path !== 'string' || !path) return;
-    if (what === 'dest') { setFolder(''); save({ ...cfg, dest: path }); } else exclude(path);
+    if (what === 'dest') { if (setDest(path)) { setFolder(''); setTyping(false); } } else exclude(path);
   };
   return (
     <View style={{ flex: 1 }}>
@@ -216,10 +220,29 @@ function Settings({ st }) {
         <View style={{ alignItems: 'center', paddingHorizontal: spacing.xl, paddingTop: spacing.l, paddingBottom: spacing.xxl }}>
           <View style={{ width: '100%', maxWidth: 640, gap: spacing.xxl }}>
             <GroupBox title={tr('backup.dest')} footer={tr('backup.destHelp')}>
-              {removable.map((v) => {
-                const on = cfg.dest === v.path;
+              {cfg.dest ? (() => {
+                // what was chosen, in one row: the disk and the folder inside it, or the short path off every disk
+                const at = destPlace(cfg.dest, removable);
+                const line = at && at.vol
+                  ? (at.rel ? tr('backup.goesTo', { disk: at.vol.name || at.vol.path, path: at.rel }) : tr('backup.current', { path: at.vol.name || at.vol.path }))
+                  : tr('backup.current', { path: short(cfg.dest) });
                 return (
-                  <View key={v.path} handsFinal onClick={() => save({ ...cfg, dest: v.path })}
+                  <Row style={{ minHeight: 52, gap: spacing.m, paddingVertical: spacing.s }}>
+                    {at && at.vol ? <DriveGlyph color={th.accent} /> : <FolderGlyph color={th.accent} />}
+                    <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                      <Label weight={500} style={{ whiteSpace: 'nowrap', overflow: 'hidden' }}>{line}</Label>
+                      {st && st.destTotal > 0 ? <Label dim size={typeScale.caption}>{tr('backup.free', { free: formatBytes(st.destFree), total: formatBytes(st.destTotal) })}</Label> : null}
+                    </View>
+                    {/* Change… only opens the dialog; the pick in it is the final step */}
+                    <Button small label={tr('backup.change')} onClick={() => { setDestErr(''); setPicking('dest'); }} />
+                    <Button small final label={tr('backup.stopUsing')} onClick={() => save({ ...cfg, dest: '' }, setDestErr)} />
+                  </Row>
+                );
+              })() : null}
+              {removable.map((v) => {
+                const on = within(cfg.dest, v.path);
+                return (
+                  <View key={v.path} handsFinal onClick={() => setDest(v.path)}
                     style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.m, paddingVertical: spacing.s }}>
                     <DriveGlyph color={th.mode === 'dark' ? '#8e8e93' : '#aeaeb2'} />
                     <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
@@ -232,17 +255,27 @@ function Settings({ st }) {
                 );
               })}
               {!removable.length ? <View style={{ minHeight: 36, justifyContent: 'center' }}><Label dim size={typeScale.callout}>{tr('backup.noDisks')}</Label></View> : null}
-              <Row style={{ minHeight: 44, gap: spacing.s }}>
-                <TextInput value={folder} onChange={setFolder} placeholder={tr('backup.folderPlaceholder')} style={{ flex: 1 }} onSubmit={useFolder} />
-                <Button label={tr('backup.useFolder')} final onClick={useFolder} />
-                <Button label={tr('backup.choose')} onClick={() => setPicking('dest')} />
-              </Row>
-              {cfg.dest ? (
+              {!typing ? (
                 <Row style={{ minHeight: 44, gap: spacing.s }}>
-                  <Label size={typeScale.callout} style={{ flex: 1, minWidth: 0 }}>{tr('backup.current', { path: short(cfg.dest) })}{st && st.destTotal > 0 ? ` · ${tr('backup.free', { free: formatBytes(st.destFree), total: formatBytes(st.destTotal) })}` : ''}</Label>
-                  <Button small final label={tr('backup.stopUsing')} onClick={() => save({ ...cfg, dest: '' })} />
+                  {!cfg.dest ? <Button primary label={tr('backup.chooseFolder')} onClick={() => { setDestErr(''); setPicking('dest'); }} /> : null}
+                  <View style={{ flex: 1 }} />
+                  {/* only shows the typed-path row */}
+                  <Button small plain label={tr('backup.typePath')} onClick={() => setTyping(true)} />
                 </Row>
               ) : null}
+              {typing ? (
+                <Row style={{ minHeight: 44, gap: spacing.s }}>
+                  <TextInput value={folder} onChange={(v) => { setFolder(v); setDestErr(''); }} placeholder={tr('backup.folderPlaceholder')} style={{ flex: 1 }} onSubmit={useFolder} />
+                  <Button label={tr('backup.useFolder')} final onClick={useFolder} />
+                  <Button plain label={tr('backup.cancel')} onClick={() => { setTyping(false); setFolder(''); }} />
+                </Row>
+              ) : null}
+              {/* a refused choice, or a saved destination the engine won't use (backup.destInHome, destCloud, …) */}
+              {(() => {
+                const le = st && st.last && st.last.ok === 0 && typeof st.last.error === 'string' && st.last.error.startsWith('backup.dest') ? errText(st.last.error) : '';
+                const msg = destErr || (cfg.dest ? le : '');
+                return msg ? <View style={{ minHeight: 32, justifyContent: 'center' }}><Label size={typeScale.callout} style={{ color: '#e5534b', lineHeight: 1.35 }}>{msg}</Label></View> : null;
+              })()}
             </GroupBox>
             <GroupBox title={tr('backup.schedule')} footer={tr('backup.retention')}>
               <Row style={{ minHeight: 44 }}>
