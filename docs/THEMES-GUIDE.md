@@ -1012,3 +1012,30 @@ restores Flow.
 
 **Tests:** `build/realm-taint-test`, `build/themestore-test`, `tests/themec_test.mjs` and
 `tests/community_theme_headless.sh` (`make -C server test-full`), whose probe fixture tries every way past the policy.
+
+## 7. Community styles from LordOS's catalog
+
+(0.8.9.6.3, in development; approved by the maintainer on 2026-11-28; design: [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md);
+AGENTS.md "The desktop styles catalog and installs from it".) Settings → Appearance lists the styles installed here and
+every style in the signed catalog `lordos.org/themes/catalog.json`. A community style published in
+`lordbasex/LordOS-themes-community` (its folder with `theme.json`, `listing.json` in English at least, `screenshots/dark.png`
+and `light.png`, and a release `<id>-<version>` with `<id>-<version>.zip` made by the kit's `package.mjs`) gets there when
+the maintainer regenerates and signs the catalog (§5 of the design).
+
+- **What LordOS checks:** lord-server fetches the catalog and its signature only when Appearance opens (at most every
+  6 hours) or on Refresh, verifies the release key's signature, the schema, `kind`, a `sequence` that never goes back,
+  `expires` and `revoked`, all in C (`server/src/ui/themecat.c`), and keeps the last good copy in
+  `~/.local/share/lordos/themes-catalog/`. Settings sees only a copy without any address.
+- **Install and Update:** the person presses Install (or Update when the catalog lists a newer `version` than the one
+  installed). Only the id goes to lord-server, which downloads the zip from the catalog's own URL, checks its size and
+  SHA-256 and then installs it exactly as a file (§6): the static checks, the build, the trust sheet before it first
+  runs, the restricted realm. The zip must build the id it is listed under; `minLordOS` gates it as in `theme.json`.
+- **Revoked:** an archive the maintainers withdraw (`security`, `broken`, `license`, `author-request`) can't be
+  installed, and an installed copy (matched by its zip's SHA-256) isn't started; Appearance says why and offers Remove.
+- **Your screenshots** are what the gallery's hero and cards show, split dark | light; without them LordOS draws a
+  preview from your style's wallpaper and its `sketch`. Take them with an app window open (§5 of the design).
+- **Categories** come from the catalog (`familiar`, `productivity`, `minimal`, `retro`, `anime`, …; a style may list up to
+  six). LordOS names the known ones in every language; others show the catalog's name.
+
+**Tests:** `build/themecat-test`, `build/themes-fetch-test`, `tests/theme_catalog_model_test.mjs` and
+`tests/app_scene_headless.sh settings_appearance_scene`.

@@ -443,8 +443,10 @@ int https_get(const char *url, char **body, size_t *blen, size_t max, char *err,
         conn_close(c);
         if (rc) { snprintf(err, ecap, rc == -2 ? "too-big" : "http"); return -1; }
         if (r.status >= 300 && r.status < 400 && r.location[0]) {
-            if (!strncasecmp(r.location, "http://", 7) || !strncasecmp(r.location, "https://", 8)) snprintf(cur, sizeof cur, "%s", r.location);
-            else if (r.location[0] == '/') snprintf(cur, sizeof cur, "%s://%s%s", tls ? "https" : "http", host, r.location);
+            /* (0.8.9.6.3) HttpResp.location grew to 4 KB for lord-fetch; a redirect here stays at most 1 KB, as before */
+            if (strlen(r.location) > 1023) { http_resp_free(&r); snprintf(err, ecap, "redirect"); return -1; }
+            if (!strncasecmp(r.location, "http://", 7) || !strncasecmp(r.location, "https://", 8)) snprintf(cur, sizeof cur, "%.1023s", r.location);
+            else if (r.location[0] == '/') snprintf(cur, sizeof cur, "%s://%s%.1023s", tls ? "https" : "http", host, r.location);
             else { http_resp_free(&r); snprintf(err, ecap, "redirect"); return -1; }
             http_resp_free(&r);
             continue;

@@ -14,6 +14,7 @@ pairing, Sound with a Bluetooth headset, a Linux app's notification and Files' "
 
 | Page | Sidebar group | Code |
 |---|---|---|
+| Appearance (0.8.9.6.3) | with Wallpaper, Desktop & Dock | `apps/settings/Appearance.jsx` (the gallery: the hero, search and filters, Install from a File's panel, categories as stacks, a category's grid, each style's page with General, Windows, "<Style> Options" and About; every former Appearance setting is in those tabs), `sdk/themecatalog.js` (merge with the verified catalog, actions, categories, Automatic mode), `sdk/automode.js` (`settings.modeAuto`), `server/src/ui/themecat.c` and `server/src/fetch/tcsvc.c` (the catalog checked in C); see `THEMES-GUIDE.md` §7 and `design/THEMES-CATALOG.md` |
 | Displays | with Appearance, Wallpaper, Desktop & Dock | `apps/settings/Displays.jsx`, `hw/display.c`, `hw/edid.c`, `hw/modes.c`, `hw/night.c`, `kms.c` |
 | Bluetooth | with Network and Sound | `apps/settings/Bluetooth.jsx`, `hw/bt.c`, `hw/sysbus.c` |
 | Notifications | with Sound | `apps/settings/Notifications.jsx`, `sdk/notify.js`, `hw/notifyd.c` |

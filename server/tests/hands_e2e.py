@@ -139,6 +139,30 @@ def ref(text, pattern):
     return m.group(1) if m else None
 
 
+def scroll_find(a, query, pattern, direction, tries=14, **kw):
+    """(0.8.9.6.3) Appearance is a long gallery: scroll its page until a node matching pattern shows; (find's text, ref)"""
+    t = ''
+    for _ in range(tries):
+        t = a.text('find', window_id='settings', query=query)
+        r = ref(t, pattern)
+        if r:
+            return t, r
+        a.text('computer', action='scroll', coordinate=[690, 420], scroll_direction=direction, scroll_amount=5, **kw)
+        time.sleep(0.4)
+    return t, None
+
+
+def person_click(a, text, pattern):
+    """the person's own click (the test hooks, a real pointer) on the first node whose line matches pattern; True if found"""
+    m = re.search(pattern + r'[^\n]*?\[ref_\d+\][^\n]*? @(\d+),(\d+) (\d+)x(\d+)', text)
+    if not m:
+        return False
+    cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
+    for cmd in (f'ptr {cx} {cy}', 'btn 0 1', 'btn 0 0'):
+        a.hook(cmd)
+    return True
+
+
 def png_rgb(data):
     """the RGB rows of an 8-bit RGB PNG (what lord-server writes)"""
     assert data[:8] == b'\x89PNG\r\n\x1a\n'
@@ -321,15 +345,17 @@ def trust_dialog():
         t = a.text('find', window_id='settings', query='Appearance')
         a.text('computer', action='left_click', ref=ref(t, r'row "◐ Appearance"'))
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Test Minimal')
-        r = ref(t, r'clickable "Test Minimal')
+        # (0.8.9.6.3) a card selects the style into Appearance's hero; its Apply is final: the agent's click is refused,
+        # the person's own click (the test hooks) opens the trust dialog
+        t, r = scroll_find(a, 'Test Minimal', r'(?:clickable|button) "Test Minimal', 'down')
         check(r is not None, 'its card')
         a.text('computer', action='left_click', ref=r)
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Apply button')
-        r = ref(t, r'button "Apply')
-        check(r is not None, 'its page with Apply')
-        a.text('computer', action='left_click', ref=r)
+        t, r = scroll_find(a, 'Apply', r'button "Apply', 'up')
+        check(r is not None, 'its Apply in the hero')
+        c = a.text('computer', action='left_click', ref=r)
+        check('Refused (final-action)' in c, f'the agent\'s click on Apply refused ({c[:80]})')
+        check(person_click(a, t, r'button "Apply'), 'the person presses Apply')
         time.sleep(1.0)
         t = a.text('read_window', window_id='settings')
         cat = json.load(open(os.path.join(ROOT, 'assets/locales/en/settings.json')))
@@ -536,22 +562,24 @@ def agent_cursor():
 
 
 def theme_switch_cursor():
-    print('8. a theme switch the agent clicked: its cursor comes back')
+    print('8. a theme switch while the agent is connected: its cursor comes back')
     a = Agent('settings')
     try:
         check('"effective":"human"' in a.text('hands_mode', mode='human'), 'hands_mode human')
         t = a.text('find', window_id='settings', query='Appearance')
         a.text('computer', action='left_click', ref=ref(t, r'row "◐ Appearance"'), mode='machine')
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Classic')
-        r = ref(t, r'clickable "Classic')
+        t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
         check(r is not None, 'the Classic card')
         a.text('computer', action='left_click', ref=r, mode='machine')
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Apply button')
-        r = ref(t, r'button "Apply')
+        t, r = scroll_find(a, 'Apply', r'button "Apply', 'up', mode='machine')
         check(r is not None, 'its Apply')
-        a.text('computer', action='left_click', ref=r, mode='machine')    # the agent's own click switches the desktop
+        # (0.8.9.6.3) Apply is final: the agent's click is refused, the person's switches the desktop while the agent is
+        # connected (its cursor must come back in the new shell)
+        c = a.text('computer', action='left_click', ref=r, mode='machine')
+        check('Refused (final-action)' in c, f'the agent\'s click on Apply refused ({c[:80]})')
+        check(person_click(a, t, r'button "Apply'), 'the person presses Apply')
         ok = False
         for _ in range(40):
             time.sleep(0.5)

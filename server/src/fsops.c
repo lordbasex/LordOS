@@ -108,6 +108,7 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/sentinela",     /* (0.8.9.6) Sentinela's blocklist (programs ended whenever they start): only lord.sentinela.block/unblock (src/llm/blockwatch.h) */
                                            "/.local/share/lordos/themes",   /* (0.8.9.6.2) community themes: the code LordOS built and the person's confirmation, only lord-server (ui/themestore.c) */
                                            "/.local/share/lordos/lent",     /* (0.8.9.6.3) where a Flatpak app's lent copy is put back: only lord-server (src/fplent.c) */
+                                           "/.local/share/lordos/themes-catalog", /* (0.8.9.6.3) the verified styles catalog, its rollback state and screenshots: only lord-server (fetch/tcsvc.c) */
                                            NULL };
 
 void fsops_protect_file(int slot, const char *real) {

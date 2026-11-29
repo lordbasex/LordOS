@@ -47,7 +47,7 @@ yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{den
 yes('Mail\'s setup sheets are handsDeny', (readFileSync(`${root}apps/mail/Setup.jsx`, 'utf8').match(/<Sheet( width=\{\d+\})? handsDeny>/g) || []).length === 6);
 yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
 yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
-yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny/.test(readFileSync(`${root}apps/settings/ThemeGallery.jsx`, 'utf8')));
+yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
 yes('the power dialog is handsDeny', /handsDeny: true/.test(readFileSync(`${root}sdk/power.jsx`, 'utf8')));
 yes('Settings → AI → Hands is handsDeny', /<View handsDeny style/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
 // the person-only controls outside the denied pages and apps (security scan F1, F5)

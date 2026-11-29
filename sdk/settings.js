@@ -7,6 +7,7 @@ import { moveRetiredTheme } from './themesmovedmodel.js';
 
 const DEFAULTS = {
   mode: 'dark',          // 'dark' | 'light'
+  modeAuto: false,       // 0.8.9.6.3, Settings → Appearance → Mode → Automatic: dark from sunset to sunrise (sdk/automode.js); new key, no migration
   accent: null,          // 0.8.9: null = the theme's default (azul; Workspaces: rosa, to go with its wallpaper), migration 7
   effects: true,         // transparency with blur
   reduceMotion: false,   // decorative animations off (Settings → Appearance)

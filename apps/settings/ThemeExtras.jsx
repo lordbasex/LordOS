@@ -6,7 +6,7 @@ import { useLocale, useSettings, Toggle, Segmented, Button, themeOptionValue, th
 import { Section, SettingRow } from './ui.jsx';
 
 // A theme's own choices, named by itself (its name is the section's title, unless `title` is given: the theme's page in
-// the gallery, ThemeGallery.jsx). A community theme's own keys (theme-<id>.…) are its texts: themeLabel shows them on one
+// a style's page in Appearance.jsx, its "<Style> Options" tab). A community theme's own keys (theme-<id>.…) are its texts: themeLabel shows them on one
 // line and cut at a fixed length (sdk/thememeta.js).
 export function ThemeOptions({ theme, title }) {
   const { t: tr } = useLocale();

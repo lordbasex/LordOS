@@ -9,7 +9,7 @@
 
 typedef struct {
     int status;
-    char location[1024];
+    char location[4096];        /* (0.8.9.6.3) a GitHub release asset's signed redirect is longer than 1 KB */
     char etag[256];
     char content_type[128];
     char *body;                 /* malloc, NUL-terminated */

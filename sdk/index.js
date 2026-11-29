@@ -254,6 +254,7 @@ export {
   powerProfiles, usePowerProfiles, onPowerProfileResult, bluetooth, useBluetooth, onBluetoothResult, setBluetoothPower, timedate, useTimedate, menuClock, clockPrefs,
   CLOCK_DEFAULTS, applyIdle,
 } from './hardware.jsx';
+import { startAutoMode } from './automode.js';
 import { DisplayConfirm, BluetoothPrompt, PolkitPrompt, PortalOpenPrompt, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, WebAppMenu, startHardware } from './hardware.jsx';
 import { GlobalShortcutsPrompt } from './globalshortcuts.jsx';
 export { KeyComboField, useGlobalShortcuts, checkGlobalShortcut, setGlobalShortcut, forgetGlobalShortcuts } from './globalshortcuts.jsx';
@@ -300,7 +301,11 @@ export const themes = {
       // (0.8.9.6.2) installed from a file by the person (docs/THEMES-GUIDE.md "Community themes"): a community theme
       // whatever its theme.json says, confirmed or not, and the capabilities it declared
       ...(t.user === true ? { user: true, community: true, trusted: t.trusted === true, caps: Array.isArray(t.caps) ? t.caps.map(String) : [],
-        author: cleanThemeMeta(meta).author || (typeof t.installedAuthor === 'string' ? t.installedAuthor.slice(0, 80) : '') } : null) };
+        author: cleanThemeMeta(meta).author || (typeof t.installedAuthor === 'string' ? t.installedAuthor.slice(0, 80) : ''),
+        // (0.8.9.6.3) where it came from (a file or the verified styles catalog), its archive's SHA-256, the version
+        // installed, and whether LordOS withdrew it (the catalog's revoked list: lord-server won't start it)
+        source: t.source === 'catalog' ? 'catalog' : 'file', zipSha256: /^[0-9a-f]{64}$/.test(t.zipSha256 || '') ? t.zipSha256 : '',
+        installedVersion: typeof t.installedVersion === 'string' ? t.installedVersion.slice(0, 40) : '', revoked: t.revoked === true } : null) };
   }).filter((t) => !t.hidden),         // the login screen (themes/greeter) can't be chosen
   // (0.8.9.6.2) Install from a file: lord-themec checks and builds the .zip in its sandbox, lord-server installs what it
   // built into the person's themes folder. Resolves with { ok, id, error, why, report } (report: the checks' findings).
@@ -317,6 +322,29 @@ export const themes = {
       setTimeout(poll, 100);
     });
   },
+  // (0.8.9.6.3) Install or Update a community style from the verified desktop styles catalog (docs/design/THEMES-CATALOG.md):
+  // only the id goes to lord-server, which takes the archive's address, size and SHA-256 from the catalog it checked,
+  // downloads it and then does exactly what install(path) does. Resolves like install, with error "network", "hash",
+  // "revoked", "newer", "unknown", "mismatch" or "busy" too; onPhase('download' | 'build') while it runs.
+  installFromCatalog(id, onPhase) {
+    const job = typeof lord.themes.installFromCatalog === 'function' ? lord.themes.installFromCatalog(String(id)) : 0;
+    if (!job) return Promise.resolve({ ok: false, error: 'busy', report: null });
+    return new Promise((resolve) => {
+      const poll = () => {
+        let r = null;
+        try { r = lord.themes.installJob(job); } catch (e) { r = { done: true, ok: false, error: 'start' }; }
+        if (!r || r.done) resolve(r || { ok: false, error: 'start' });
+        else { if (onPhase && r.phase) onPhase(r.phase); setTimeout(poll, 200); }
+      };
+      setTimeout(poll, 100);
+    });
+  },
+  // (0.8.9.6.3) the verified catalog: { catalog (the cleaned copy, or null), busy, error, checked, sequence }
+  catalog: () => { try { return lord.themes.catalog ? lord.themes.catalog() : null; } catch (e) { return null; } },
+  // a check of the catalog: when Appearance's catalog part opens (at most every 6 hours), and forced by Refresh
+  catalogRefresh: (force = false) => { try { return !!lord.themes.catalogRefresh?.(!!force); } catch (e) { return false; } },
+  // a style's screenshot ('dark' | 'light') once it is here and checked against the catalog, else null (fetched now)
+  catalogShot: (id, which) => { try { return lord.themes.catalogShot?.(String(id), which === 'light' ? 'light' : 'dark') || null; } catch (e) { return null; } },
   // the person confirmed "This theme isn't from LordOS…" (only Settings asks; a theme's code can't: js_theme.c)
   trust: (id) => !!lord.themes.trust?.(id),
   // a community theme the watchdog took off may be tried again, or removed
@@ -422,6 +450,7 @@ export function startShell(element) {
   // (0.8.9) a new account's first session: choose the desktop (firststart.jsx); "Welcome to LordOS" waits for it
   if (!startFirstStart({ list: themes.list, current: themes.current, use: (id) => themes.use(id), onDone: maybeStartTour })) maybeStartTour();
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
+  startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
