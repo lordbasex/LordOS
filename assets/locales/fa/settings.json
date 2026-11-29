@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "فقط روی صفحه‌ای که LordOS می‌تواند روشنایی‌اش را تنظیم کند، مثل صفحهٔ لپ‌تاپ.",
   "dock.cc.logout": "خروج از حساب",
   "dock.cc.logoutHint": "خروج از حساب در منوی لوگو هم هست.",
+  "dock.cc.media": "در حال پخش",
+  "dock.cc.mediaHint": "آنچه یک برنامه پخش می‌کند: موسیقی، ویدیو، پیام صوتی. صدای اعلان‌ها حساب نمی‌شود.",
   "wallpaperCategory.dynamic": "پویا",
   "wallpaperCategory.landscape": "منظره",
   "wallpaperCategory.urban": "شهری",

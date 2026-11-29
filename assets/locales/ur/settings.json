@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "صرف اس اسکرین پر جس کی چمک LordOS بدل سکتا ہے، جیسے لیپ ٹاپ کی۔",
   "dock.cc.logout": "لاگ آؤٹ کریں",
   "dock.cc.logoutHint": "لاگ آؤٹ لوگو مینو میں بھی ہے۔",
+  "dock.cc.media": "ابھی چل رہا ہے",
+  "dock.cc.mediaHint": "جو کوئی ایپ چلاتی ہے: موسیقی، ویڈیو، صوتی پیغام۔ اطلاعات کی آوازیں شمار نہیں ہوتیں۔",
   "wallpaperCategory.dynamic": "متحرک",
   "wallpaperCategory.landscape": "مناظر",
   "wallpaperCategory.urban": "شہری",

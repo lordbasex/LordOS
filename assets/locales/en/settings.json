@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Only on a screen whose brightness LordOS can set, such as a laptop's.",
   "dock.cc.logout": "Log Out",
   "dock.cc.logoutHint": "Log Out is also in the logo menu.",
+  "dock.cc.media": "Now Playing",
+  "dock.cc.mediaHint": "What an app plays: music, a video, a voice message. Notification sounds don’t count.",
   "wallpaperCategory.dynamic": "Dynamic",
   "wallpaperCategory.landscape": "Landscape",
   "wallpaperCategory.urban": "Urban",

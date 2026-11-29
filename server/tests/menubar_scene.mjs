@@ -8,6 +8,7 @@ import * as rt from '@lordos/runtime';
 import { enableShellLayers } from '../../sdk/layers.js';
 import { settings } from '../../sdk/settings.js';
 import { SoundOutputList } from '../../sdk/soundoutputs.js';
+import { linuxPlayersChanged } from '../../sdk/media.js';
 import { ControlCenter } from '../../themes/default/components/ControlCenter.jsx';
 import { NotificationCenter } from '../../themes/default/components/NotificationCenter.jsx';
 import { makeTheme } from '../../themes/default/tokens.js';
@@ -76,6 +77,18 @@ calls.length = 0;
 setBacklight('intel_backlight', 300); setBacklight('intel_backlight', 500); setBacklight('intel_backlight', 650);
 await new Promise((res) => setTimeout(res, 200)); await flush();
 check('cc: brightness sends its last position once', calls.filter((c) => c.startsWith('admin:')).join(','), 'admin:display-brightness:intel_backlight 650');
+// #295: Now Playing shows a song, never a web app's notification sound, and goes with its switch
+const mp = (name, title, status, length) => ({ name: `org.mpris.MediaPlayer2.${name}`, identity: name, status, title, length, pos: 0, canPlay: true, canPause: true });
+linuxPlayersChanged([mp('music', 'Long Song', 'playing', 200000), mp('webkit.wa', '(31) WhatsApp', 'paused', 1200)]);
+await flush();
+check('cc: now playing shows a song', shown('Long Song'), true);
+check('cc: not a notification sound (#295)', shown('(31) WhatsApp'), false);
+settings.set({ menuBar: { ccMedia: false } });
+await flush();
+check('cc: now playing hidden by its switch', shown('Long Song'), false);
+settings.set({ menuBar: {} });
+linuxPlayersChanged([]);
+await flush();
 // Log Out and the new tiles can be hidden like the metrics; Settings stays
 settings.set({ menuBar: { ccLogout: false, ccDnd: false, ccNight: false, ccBrightness: false } });
 await flush();

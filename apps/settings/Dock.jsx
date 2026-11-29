@@ -133,6 +133,7 @@ function ControlCenterSection() {
       {row('ccNight')}
       {row('ccBrightness', true)}
       {row('ccLogout', true)}
+      {row('ccMedia', true)}
     </Section>
   );
 }

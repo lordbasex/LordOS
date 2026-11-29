@@ -624,6 +624,8 @@
   "dock.cc.brightnessHint": "فقط على شاشة يستطيع LordOS ضبط سطوعها، مثل شاشة الحاسوب المحمول.",
   "dock.cc.logout": "تسجيل الخروج",
   "dock.cc.logoutHint": "تسجيل الخروج موجود أيضًا في قائمة الشعار.",
+  "dock.cc.media": "قيد التشغيل الآن",
+  "dock.cc.mediaHint": "ما يشغّله تطبيق: موسيقى أو فيديو أو رسالة صوتية. أصوات الإشعارات لا تُحتسب.",
   "wallpaperCategory.dynamic": "ديناميكية",
   "wallpaperCategory.landscape": "مناظر طبيعية",
   "wallpaperCategory.urban": "حضرية",

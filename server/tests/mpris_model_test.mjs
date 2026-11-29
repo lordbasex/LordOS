@@ -1,6 +1,6 @@
 // mpris_model_test.mjs — where the media keys go and what Now Playing lists, with LordOS's Player and the
 // Linux players (MPRIS) side by side (sdk/mprismodel.js).
-import { normalize, mergePlayers, touch, positionAt, seekTo, keyTarget, tileOrder, MAX_PLAYERS } from '../../sdk/mprismodel.js';
+import { normalize, mergePlayers, touch, positionAt, seekTo, keyTarget, tileOrder, transient, SHORT_MS, MAX_PLAYERS } from '../../sdk/mprismodel.js';
 
 let ok = 0, bad = 0;
 const eq = (label, got, want) => {
@@ -77,6 +77,30 @@ eq('tile: the key target first, then ours, then the others', tileOrder(own(false
 eq('tile: a stopped player with no track is not listed', tileOrder(null, 0, three, 9).map((x) => x.name), [N('b'), N('a'), N('d')]);
 eq('tile: our playing Player first', tileOrder(own(true), 0, three, 2), [{ kind: 'own' }, { kind: 'linux', name: N('b') }]);
 eq('tile: nothing', tileOrder(null, 0, []), []);
+
+// ---- #295: a web app's notification sound is not Now Playing ----
+const WA = (status, extra = {}) => P('webkit.whatsapp', status, { title: '(31) WhatsApp', length: 0, pos: 0, ...extra });
+// a one-second sound: playing at 1000, paused at 2000 (WebKit keeps the player, paused)
+const ding = mergePlayers(mergePlayers([], [WA('playing')], 1000), [WA('paused')], 2000);
+eq('#295: heard while it played', ding[0].heard, 1000);
+eq('#295: a short sound, paused: transient', transient(ding[0]), true);
+eq('#295: not in Control Center', tileOrder(null, 0, ding, 9), []);
+eq('#295: the media keys skip it', keyTarget(null, 0, ding), null);
+eq('#295: a track shorter than SHORT_MS, even playing', transient(lp([WA('playing', { length: 1200 })])[0]), true);
+eq('#295: a web app\'s video that played 6 s and was paused stays', (() => {
+  const v = mergePlayers(mergePlayers([], [WA('playing')], 0), [WA('paused')], SHORT_MS + 1000);
+  return [transient(v[0]), tileOrder(null, 0, v).map((x) => x.name)];
+})(), [false, [N('webkit.whatsapp')]]);
+eq('#295: playing, length unknown: shown', tileOrder(null, 0, lp([WA('playing')])).map((x) => x.name), [N('webkit.whatsapp')]);
+eq('#295: a music app paused on a whole track stays', transient(lp([P('music', 'paused', { length: 200000 })])[0]), false);
+eq('#295: heard keeps adding up across merges', (() => {
+  let l = mergePlayers([], [WA('playing')], 0);
+  l = mergePlayers(l, [WA('playing', { pos: 2000 })], 2000);
+  l = mergePlayers(l, [WA('paused')], 4000);
+  l = mergePlayers(l, [WA('playing')], 9000);
+  l = mergePlayers(l, [WA('paused')], 10500);
+  return l[0].heard;
+})(), 5500);
 
 console.log(`mpris-model: ${ok} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);

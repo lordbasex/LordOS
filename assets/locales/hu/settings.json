@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Csak olyan kijelzőn, amelynek fényerejét a LordOS állítani tudja, például laptopon.",
   "dock.cc.logout": "Kijelentkezés",
   "dock.cc.logoutHint": "A kijelentkezés a logó menüjében is megtalálható.",
+  "dock.cc.media": "Most szól",
+  "dock.cc.mediaHint": "Amit egy app lejátszik: zene, videó, hangüzenet. Az értesítések hangjai nem számítanak.",
   "wallpaperCategory.dynamic": "Dinamikus",
   "wallpaperCategory.landscape": "Táj",
   "wallpaperCategory.urban": "Városi",

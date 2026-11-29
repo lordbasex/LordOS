@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Kwenye skrini ambayo LordOS inaweza kubadilisha mwangaza wake pekee, kama ya kompyuta mpakato.",
   "dock.cc.logout": "Ondoka",
   "dock.cc.logoutHint": "Kuondoka kunapatikana pia kwenye menyu ya nembo.",
+  "dock.cc.media": "Kinachocheza sasa",
+  "dock.cc.mediaHint": "Kinachochezwa na programu: muziki, video, ujumbe wa sauti. Sauti za arifa hazihesabiwi.",
   "wallpaperCategory.dynamic": "Inayobadilika",
   "wallpaperCategory.landscape": "Mandhari asilia",
   "wallpaperCategory.urban": "Mjini",

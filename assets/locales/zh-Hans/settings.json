@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "仅限 LordOS 能调节亮度的屏幕，例如笔记本电脑的屏幕。",
   "dock.cc.logout": "退出登录",
   "dock.cc.logoutHint": "徽标菜单中也有退出登录。",
+  "dock.cc.media": "正在播放",
+  "dock.cc.mediaHint": "应用播放的内容：音乐、视频、语音消息。通知提示音不算。",
   "wallpaperCategory.dynamic": "动态",
   "wallpaperCategory.landscape": "风景",
   "wallpaperCategory.urban": "城市",

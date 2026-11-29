@@ -3,7 +3,7 @@
 // server/tests/menubar_model_test.mjs.
 //
 //   menuBarPrefs(settings)        { keyboard, osk, bell, calendar, ccSystem, ccNetwork, ccWifi, ccBluetooth, ccDnd, ccNight,
-//                                   ccBrightness, ccLogout }
+//                                   ccBrightness, ccLogout, ccMedia }
 //   menuBarPatch(settings, k, v)  the settings change that turns one of them on or off
 //   outputChoices(soundState)     the outputs a sound panel offers, the default one marked
 //   monthCells(year, month, first) the days of a month calendar, padded to whole weeks
@@ -39,6 +39,8 @@ export const MENUBAR_DEFAULTS = {
   ccNight: true,        //   the Night Light tile
   ccBrightness: true,   //   the brightness slider (only with a screen whose backlight LordOS can set)
   ccLogout: true,       //   the Log Out button (the L menu has it too)
+  ccMedia: true,        //   (issue #295) Now Playing: what an app plays (sdk/mprismodel.js leaves out short sounds);
+                        //   NowPlayingTile (sdk/media.js) reads it, so it holds in every theme's panel
 };
 
 export function menuBarPrefs(s) {

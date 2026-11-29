@@ -328,6 +328,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Control Center no longer shows a web app's notification sound as Now Playing** (#295). WhatsApp's web app plays
+  its notification sound through a media element; WPE WebKit's media session then offers it as an MPRIS player (named
+  after the page, "(31) WhatsApp") and leaves it there, paused, after the sound ends, so Flow's Control Center showed
+  WhatsApp with music controls and the media keys could replay the sound. Now Playing and the media keys
+  now take only media the person plays: `sdk/mprismodel.js` adds up how long each player has played (`heard`), and
+  `transient()` leaves out a track shorter than 5 seconds, and a player that isn't playing unless it has played 5
+  seconds or holds a track at least that long (a music app paused where it was, a voice message or a video a web app
+  played, still show). Settings → Desktop & Dock → Control Center gains a "Now Playing" switch (`menuBar.ccMedia`, on
+  by default, 35 languages), so the tile can go like the others there; `NowPlayingTile` (sdk/media.js) reads it, so
+  it holds in every theme's panel without a change to the pinned theme snapshot. `tests/mpris_model_test.mjs` (9 new
+  checks: a one-second sound, a short track while playing, a paused video after 6 s, `heard` across merges),
+  `tests/menubar_model_test.mjs` and Flow's Control Center scene (`tests/menubar_scene.mjs`: a song shown, the
+  notification sound not, the switch hides the tile) cover it.
+
 - **Cloud says "Paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause on
   battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and Settings
   said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached every

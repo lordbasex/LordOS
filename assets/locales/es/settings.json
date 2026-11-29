@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Solo en una pantalla cuyo brillo LordOS puede ajustar, como la de una portátil.",
   "dock.cc.logout": "Cerrar sesión",
   "dock.cc.logoutHint": "Cerrar sesión también está en el menú del logo.",
+  "dock.cc.media": "En reproducción",
+  "dock.cc.mediaHint": "Lo que reproduce una app: música, un video, un mensaje de voz. Los sonidos de las notificaciones no cuentan.",
   "wallpaperCategory.dynamic": "Dinámicos",
   "wallpaperCategory.landscape": "Paisaje",
   "wallpaperCategory.urban": "Urbano",

@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Solo su uno schermo di cui LordOS può regolare la luminosità, come quello di un portatile.",
   "dock.cc.logout": "Esci",
   "dock.cc.logoutHint": "Esci si trova anche nel menu del logo.",
+  "dock.cc.media": "In riproduzione",
+  "dock.cc.mediaHint": "Ciò che un’app riproduce: musica, un video, un messaggio vocale. I suoni delle notifiche non contano.",
   "wallpaperCategory.dynamic": "Dinamici",
   "wallpaperCategory.landscape": "Paesaggi",
   "wallpaperCategory.urban": "Città",

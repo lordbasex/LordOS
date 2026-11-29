@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Yalnızca LordOS’un parlaklığını ayarlayabildiği bir ekranda, örneğin dizüstü bilgisayarda.",
   "dock.cc.logout": "Oturumu Kapat",
   "dock.cc.logoutHint": "Oturumu Kapat logo menüsünde de var.",
+  "dock.cc.media": "Şimdi çalıyor",
+  "dock.cc.mediaHint": "Bir uygulamanın çaldığı: müzik, video, sesli mesaj. Bildirim sesleri sayılmaz.",
   "wallpaperCategory.dynamic": "Dinamik",
   "wallpaperCategory.landscape": "Manzara",
   "wallpaperCategory.urban": "Kent",

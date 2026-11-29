@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Nur auf einem Bildschirm, dessen Helligkeit LordOS einstellen kann, etwa dem eines Laptops.",
   "dock.cc.logout": "Abmelden",
   "dock.cc.logoutHint": "Abmelden gibt es auch im Logo-Menü.",
+  "dock.cc.media": "Aktuelle Wiedergabe",
+  "dock.cc.mediaHint": "Was eine App abspielt: Musik, ein Video, eine Sprachnachricht. Mitteilungstöne zählen nicht.",
   "wallpaperCategory.dynamic": "Dynamisch",
   "wallpaperCategory.landscape": "Landschaft",
   "wallpaperCategory.urban": "Stadt",

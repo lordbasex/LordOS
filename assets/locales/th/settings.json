@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "เฉพาะหน้าจอที่ LordOS ปรับความสว่างได้ เช่น จอโน้ตบุ๊ก",
   "dock.cc.logout": "ออกจากระบบ",
   "dock.cc.logoutHint": "ออกจากระบบมีในเมนูโลโก้ด้วย",
+  "dock.cc.media": "กำลังเล่น",
+  "dock.cc.mediaHint": "สิ่งที่แอปเล่น: เพลง วิดีโอ ข้อความเสียง ไม่นับเสียงแจ้งเตือน",
   "wallpaperCategory.dynamic": "ไดนามิก",
   "wallpaperCategory.landscape": "ทิวทัศน์",
   "wallpaperCategory.urban": "เมือง",

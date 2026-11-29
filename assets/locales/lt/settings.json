@@ -603,6 +603,8 @@
   "dock.cc.brightnessHint": "Tik ekrane, kurio ryškumą LordOS gali keisti, pavyzdžiui, nešiojamojo kompiuterio.",
   "dock.cc.logout": "Atsijungti",
   "dock.cc.logoutHint": "Atsijungti galima ir logotipo meniu.",
+  "dock.cc.media": "Dabar groja",
+  "dock.cc.mediaHint": "Ką groja programa: muziką, vaizdo įrašą, balso žinutę. Pranešimų garsai neskaičiuojami.",
   "wallpaperCategory.dynamic": "Dinaminiai",
   "wallpaperCategory.landscape": "Peizažai",
   "wallpaperCategory.urban": "Miestas",

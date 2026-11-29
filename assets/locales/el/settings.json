@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "Μόνο σε οθόνη της οποίας τη φωτεινότητα μπορεί να ρυθμίσει το LordOS, όπως ενός φορητού.",
   "dock.cc.logout": "Αποσύνδεση",
   "dock.cc.logoutHint": "Η αποσύνδεση υπάρχει και στο μενού του λογότυπου.",
+  "dock.cc.media": "Παίζει τώρα",
+  "dock.cc.mediaHint": "Ό,τι παίζει μια εφαρμογή: μουσική, βίντεο, φωνητικό μήνυμα. Οι ήχοι ειδοποιήσεων δεν μετρούν.",
   "wallpaperCategory.dynamic": "Δυναμικές",
   "wallpaperCategory.landscape": "Τοπία",
   "wallpaperCategory.urban": "Αστικές",

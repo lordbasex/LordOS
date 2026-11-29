@@ -596,6 +596,8 @@
   "dock.cc.brightnessHint": "কেবল এমন স্ক্রিনে যার উজ্জ্বলতা LordOS বদলাতে পারে, যেমন ল্যাপটপের।",
   "dock.cc.logout": "লগ আউট",
   "dock.cc.logoutHint": "লগ আউট লোগো মেনুতেও আছে।",
+  "dock.cc.media": "এখন চলছে",
+  "dock.cc.mediaHint": "কোনো অ্যাপ যা চালায়: গান, ভিডিও, ভয়েস মেসেজ। বিজ্ঞপ্তির শব্দ গোনা হয় না।",
   "wallpaperCategory.dynamic": "ডায়নামিক",
   "wallpaperCategory.landscape": "প্রাকৃতিক দৃশ্য",
   "wallpaperCategory.urban": "শহুরে",

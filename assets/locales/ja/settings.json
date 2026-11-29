@@ -589,6 +589,8 @@
   "dock.cc.brightnessHint": "ノートパソコンの画面など、LordOS が明るさを変えられる画面のみ。",
   "dock.cc.logout": "ログアウト",
   "dock.cc.logoutHint": "ログアウトはロゴメニューにもあります。",
+  "dock.cc.media": "再生中",
+  "dock.cc.mediaHint": "アプリが再生しているもの: 音楽、動画、ボイスメッセージ。通知音は含みません。",
   "wallpaperCategory.dynamic": "ダイナミック",
   "wallpaperCategory.landscape": "風景",
   "wallpaperCategory.urban": "都市",
