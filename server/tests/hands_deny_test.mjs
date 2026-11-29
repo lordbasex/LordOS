@@ -44,7 +44,11 @@ yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{den
   }
 }
 // (F3) Mail's account setup, certificate and password sheets
-yes('Mail\'s setup sheets are handsDeny', (readFileSync(`${root}apps/mail/Setup.jsx`, 'utf8').match(/<Sheet( width=\{\d+\})? handsDeny>/g) || []).length === 6);
+{   // every sheet in Mail's setup (account, certificate, password, Microsoft sign-in…) is handsDeny, and there are at least 7
+  const src = readFileSync(`${root}apps/mail/Setup.jsx`, 'utf8');
+  const all = (src.match(/<Sheet\b/g) || []).length, denied = (src.match(/<Sheet( width=\{\d+\})? handsDeny>/g) || []).length;
+  yes('Mail\'s setup sheets are handsDeny', all >= 7 && denied === all);
+}
 yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
 yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));
