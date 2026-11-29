@@ -429,7 +429,9 @@ and nothing to sign beyond the APT repository's own signature.
 - **Every release publishes both, for amd64 and arm64, with the `lordos` they depend on** (`Depends: lordos (=
   <version>)`): they go into the release folder and both `apt-repo.sh build` lines, next to `lordos`. A `lordos` whose
   Recommends can't be found still installs, so a release without them would leave every updated system without
-  Machines and Databases: check `apt-cache policy lordos-machines lordos-databases` on the staging VM before live.
+  Machines and Databases. `apt-repo.sh build` refuses that: a `lordos` that recommends them while the pool has no
+  `lordos-machines`/`lordos-databases` of its version and architecture, and either package whose exact `lordos` isn't in
+  the pool. Check `apt-cache policy lordos-machines lordos-databases` on the staging VM before live too.
 - On the staging VM with the previous release (Machines and Databases in `lordos`): Store → Updates installs `lordos`,
   `lordos-machines` and `lordos-databases` in one plan; afterwards both apps open and an existing machine starts. On a
   VM installed from the new ISO: neither is in the launcher, search offers both from the Store, and Install, Open and
