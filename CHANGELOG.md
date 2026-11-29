@@ -477,7 +477,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     (`sdk/optionalapps.js`, `sdk/optionalappsmodel.js`, the open gate in `sdk/appsoffactions.js`). Machines' background
     work (the `machines` command's channel, starting machines with the session, searching them, the guests' apps in the
     launcher, Files' "Open with" a machine) starts only once it is installed, also when the Store installs it during
-    the session (the job's `refreshApps()` probes again, and the launcher and Dock follow).
+    the session (the job's `refreshApps()` probes again, and the launcher and Dock follow). Settings → Graphics cards
+    suggests a spare integrated card for Machines only while Machines is installed (a card already given to it can
+    still be set back to Not used).
   - **Store → LordOS apps** lists Machines and Databases first, with the apps' own icons (`assets/store/lordos-apps.json`
     `"icon": "app:<id>"`), the package page's size, version and description, and Install, Open and Remove. Remove is
     refused while a machine runs (the page says why; `lordos-machines`' prerm refuses too, for apt). Its postrm deletes
