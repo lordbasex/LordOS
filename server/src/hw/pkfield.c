@@ -112,3 +112,31 @@ unsigned long long pk_stat_start(const char *stat) {
     }
     return strtoull(p + 1, NULL, 10);
 }
+
+int pk_parse_ask(const char *msg, unsigned *pid, int *keep) {
+    if (!msg || !pid || !keep) return -1;
+    *keep = 0;
+    if (!strncmp(msg, "keep ", 5)) { *keep = 1; msg += 5; }
+    unsigned long long v = 0;
+    const char *p = msg;
+    for (; *p >= '0' && *p <= '9'; p++) {
+        v = v * 10 + (unsigned)(*p - '0');
+        if (v > 0x7fffffffULL) return -1;       /* above any pid_t */
+    }
+    if (p == msg || *p || !v) return -1;
+    *pid = (unsigned)v;
+    return 0;
+}
+
+int pk_ask_ok(unsigned me, unsigned peer_uid, unsigned proc_uid, unsigned pid, unsigned peer_pid, unsigned peer_ppid,
+              int keep, int in_session) {
+    if (peer_uid != me || proc_uid != me || !pid || !in_session) return 0;
+    if (pid == peer_pid) return 1;
+    return !keep && peer_ppid && pid == peer_ppid;
+}
+
+int pk_reg_find(const PkReg *r, int n, unsigned pid, unsigned long long start) {
+    if (!r || !pid || !start) return -1;
+    for (int i = 0; i < n; i++) if (r[i].pid == pid && r[i].start == start) return i;
+    return -1;
+}
