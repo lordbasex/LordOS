@@ -117,6 +117,8 @@
   "compose.failed": "Senden fehlgeschlagen:",
   "setup.title": "Mail-Account hinzufügen",
   "setup.titleDav": "Kalender und Kontakte hinzufügen",
+  "setup.titleCals": "Kalender hinzufügen",
+  "setup.titleContacts": "Kontakte hinzufügen",
   "setup.kindMail": "Mail",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Name",

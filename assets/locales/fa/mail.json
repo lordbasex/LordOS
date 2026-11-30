@@ -117,6 +117,8 @@
   "compose.failed": "ارسال نشد:",
   "setup.title": "افزودن حساب ایمیل",
   "setup.titleDav": "افزودن تقویم‌ها و مخاطبان",
+  "setup.titleCals": "افزودن تقویم‌ها",
+  "setup.titleContacts": "افزودن مخاطبان",
   "setup.kindMail": "ایمیل",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "نام",

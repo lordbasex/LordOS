@@ -309,7 +309,15 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const typed = kind === 'mail' && validEmail(email) ? autoconfig(email.trim()) : null;
   const msOffered = kind === 'mail' && typed?.oauth === 'microsoft' && microsoftOn();
   const msFirst = msOffered && mode === 'oauth';
-  const title = kind === 'dav' ? t('mail.setup.titleDav') : t('mail.setup.title');
+  // #241: with Mail switched off for a provider that also keeps calendars and contacts, the sheet adds only those, and
+  // its title says which (both, or none yet: "Add Calendars and Contacts")
+  const davOnly = kind === 'mail' && !svc.mail && !!cfg && !!(cfg.caldav || cfg.carddav) && cfg.davNote !== 'oauth';
+  const davCal = davOnly && svc.cal && !!cfg.caldav, davCard = davOnly && svc.card && !!cfg.carddav;
+  const title = kind === 'dav' ? t('mail.setup.titleDav')
+    : !davOnly ? t('mail.setup.title')
+    : davCal && !davCard ? t('mail.setup.titleCals')
+    : davCard && !davCal ? t('mail.setup.titleContacts')
+    : t('mail.setup.titleDav');
   const failed = step === 'result' && !!created && (result === 'auth' || result === 'offline' || result === 'cert');
   const davResult = useAccountResult(createdDav);
   const close = () => { if (step === 'result' && pickSave.current) pickSave.current(); onClose(); };

@@ -117,6 +117,8 @@
   "compose.failed": "Kon niet versturen:",
   "setup.title": "Voeg een mailaccount toe",
   "setup.titleDav": "Voeg agenda's en contacten toe",
+  "setup.titleCals": "Voeg agenda's toe",
+  "setup.titleContacts": "Voeg contacten toe",
   "setup.kindMail": "Mail",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Naam",

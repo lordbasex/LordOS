@@ -117,6 +117,8 @@
   "compose.failed": "Hindi maipadala:",
   "setup.title": "Magdagdag ng Mail Account",
   "setup.titleDav": "Magdagdag ng Mga Kalendaryo at Contact",
+  "setup.titleCals": "Magdagdag ng Mga Kalendaryo",
+  "setup.titleContacts": "Magdagdag ng Mga Contact",
   "setup.kindMail": "Mail",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Pangalan",

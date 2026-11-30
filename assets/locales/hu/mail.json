@@ -117,6 +117,8 @@
   "compose.failed": "Nem sikerült elküldeni:",
   "setup.title": "Levelezőfiók hozzáadása",
   "setup.titleDav": "Naptárak és névjegyek hozzáadása",
+  "setup.titleCals": "Naptárak hozzáadása",
+  "setup.titleContacts": "Névjegyek hozzáadása",
   "setup.kindMail": "Levelezés",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Név",

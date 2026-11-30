@@ -117,6 +117,8 @@
   "compose.failed": "भेजा नहीं जा सका:",
   "setup.title": "मेल खाता जोड़ें",
   "setup.titleDav": "कैलेंडर और संपर्क जोड़ें",
+  "setup.titleCals": "कैलेंडर जोड़ें",
+  "setup.titleContacts": "संपर्क जोड़ें",
   "setup.kindMail": "मेल",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "नाम",

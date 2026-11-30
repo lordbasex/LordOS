@@ -117,6 +117,8 @@
   "compose.failed": "بھیجا نہیں جا سکا:",
   "setup.title": "میل اکاؤنٹ شامل کریں",
   "setup.titleDav": "کیلنڈر اور رابطے شامل کریں",
+  "setup.titleCals": "کیلنڈر شامل کریں",
+  "setup.titleContacts": "رابطے شامل کریں",
   "setup.kindMail": "میل",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "نام",

@@ -113,6 +113,8 @@
   "compose.failed": "Tidak dapat mengirim:",
   "setup.title": "Tambah Akun Surel",
   "setup.titleDav": "Tambah Kalender dan Kontak",
+  "setup.titleCals": "Tambah Kalender",
+  "setup.titleContacts": "Tambah Kontak",
   "setup.kindMail": "Surel",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Nama",

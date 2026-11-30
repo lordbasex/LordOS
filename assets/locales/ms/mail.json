@@ -113,6 +113,8 @@
   "compose.failed": "Tidak dapat menghantar:",
   "setup.title": "Tambah Akaun Mel",
   "setup.titleDav": "Tambah Kalendar dan Kenalan",
+  "setup.titleCals": "Tambah Kalendar",
+  "setup.titleContacts": "Tambah Kenalan",
   "setup.kindMail": "Mel",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Nama",

@@ -121,6 +121,8 @@
   "compose.failed": "Не удалось отправить:",
   "setup.title": "Добавить почтовую учётную запись",
   "setup.titleDav": "Добавить календари и контакты",
+  "setup.titleCals": "Добавить календари",
+  "setup.titleContacts": "Добавить контакты",
   "setup.kindMail": "Почта",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Имя",

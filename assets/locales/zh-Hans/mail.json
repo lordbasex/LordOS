@@ -113,6 +113,8 @@
   "compose.failed": "无法发送：",
   "setup.title": "添加邮件账户",
   "setup.titleDav": "添加日历和通讯录",
+  "setup.titleCals": "添加日历",
+  "setup.titleContacts": "添加通讯录",
   "setup.kindMail": "邮件",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "名称",

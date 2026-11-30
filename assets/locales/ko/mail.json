@@ -113,6 +113,8 @@
   "compose.failed": "보낼 수 없음:",
   "setup.title": "메일 계정 추가",
   "setup.titleDav": "캘린더 및 연락처 추가",
+  "setup.titleCals": "캘린더 추가",
+  "setup.titleContacts": "연락처 추가",
   "setup.kindMail": "메일",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "이름",

@@ -113,6 +113,8 @@
   "compose.failed": "無法傳送：",
   "setup.title": "加入郵件帳號",
   "setup.titleDav": "加入行事曆和聯絡人",
+  "setup.titleCals": "加入行事曆",
+  "setup.titleContacts": "加入聯絡人",
   "setup.kindMail": "郵件",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "名稱",

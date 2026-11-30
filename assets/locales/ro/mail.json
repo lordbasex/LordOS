@@ -121,6 +121,8 @@
   "compose.failed": "Nu s-a putut trimite:",
   "setup.title": "Adaugă un cont de e-mail",
   "setup.titleDav": "Adaugă calendare și contacte",
+  "setup.titleCals": "Adaugă calendare",
+  "setup.titleContacts": "Adaugă contacte",
   "setup.kindMail": "E-mail",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Nume",

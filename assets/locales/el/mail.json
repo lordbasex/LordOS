@@ -117,6 +117,8 @@
   "compose.failed": "Δεν ήταν δυνατή η αποστολή:",
   "setup.title": "Προσθήκη λογαριασμού αλληλογραφίας",
   "setup.titleDav": "Προσθήκη ημερολογίων και επαφών",
+  "setup.titleCals": "Προσθήκη ημερολογίων",
+  "setup.titleContacts": "Προσθήκη επαφών",
   "setup.kindMail": "Αλληλογραφία",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Όνομα",

@@ -113,6 +113,8 @@
   "compose.failed": "Không thể gửi:",
   "setup.title": "Thêm tài khoản thư",
   "setup.titleDav": "Thêm lịch và danh bạ",
+  "setup.titleCals": "Thêm lịch",
+  "setup.titleContacts": "Thêm danh bạ",
   "setup.kindMail": "Thư",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Tên",

@@ -113,6 +113,8 @@
   "compose.failed": "送信できませんでした：",
   "setup.title": "メールアカウントを追加",
   "setup.titleDav": "カレンダーと連絡先を追加",
+  "setup.titleCals": "カレンダーを追加",
+  "setup.titleContacts": "連絡先を追加",
   "setup.kindMail": "メール",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "名前",

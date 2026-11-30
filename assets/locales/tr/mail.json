@@ -117,6 +117,8 @@
   "compose.failed": "Gönderilemedi:",
   "setup.title": "Posta Hesabı Ekle",
   "setup.titleDav": "Takvimler ve Kişiler Ekle",
+  "setup.titleCals": "Takvim Ekle",
+  "setup.titleContacts": "Kişi Ekle",
   "setup.kindMail": "Posta",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Ad",

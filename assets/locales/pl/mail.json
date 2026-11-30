@@ -125,6 +125,8 @@
   "compose.failed": "Nie udało się wysłać:",
   "setup.title": "Dodaj konto pocztowe",
   "setup.titleDav": "Dodaj kalendarze i kontakty",
+  "setup.titleCals": "Dodaj kalendarze",
+  "setup.titleContacts": "Dodaj kontakty",
   "setup.kindMail": "Poczta",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Nazwa",

@@ -121,6 +121,8 @@
   "compose.failed": "Nepavyko išsiųsti:",
   "setup.title": "Pridėti pašto paskyrą",
   "setup.titleDav": "Pridėti kalendorius ir kontaktus",
+  "setup.titleCals": "Pridėti kalendorius",
+  "setup.titleContacts": "Pridėti kontaktus",
   "setup.kindMail": "Paštas",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Vardas",

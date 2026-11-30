@@ -117,6 +117,8 @@
   "compose.failed": "পাঠানো যায়নি:",
   "setup.title": "একটি মেইল অ্যাকাউন্ট যোগ করুন",
   "setup.titleDav": "ক্যালেন্ডার ও পরিচিতি যোগ করুন",
+  "setup.titleCals": "ক্যালেন্ডার যোগ করুন",
+  "setup.titleContacts": "পরিচিতি যোগ করুন",
   "setup.kindMail": "মেইল",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "নাম",

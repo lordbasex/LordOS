@@ -117,6 +117,8 @@
   "compose.failed": "Kunde inte skicka:",
   "setup.title": "Lägg till ett e-postkonto",
   "setup.titleDav": "Lägg till kalendrar och kontakter",
+  "setup.titleCals": "Lägg till kalendrar",
+  "setup.titleContacts": "Lägg till kontakter",
   "setup.kindMail": "E-post",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Namn",

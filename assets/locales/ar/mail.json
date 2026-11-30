@@ -133,6 +133,8 @@
   "compose.failed": "تعذّر الإرسال:",
   "setup.title": "إضافة حساب بريد",
   "setup.titleDav": "إضافة التقويمات وجهات الاتصال",
+  "setup.titleCals": "إضافة التقويمات",
+  "setup.titleContacts": "إضافة جهات الاتصال",
   "setup.kindMail": "البريد",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "الاسم",

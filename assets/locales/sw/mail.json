@@ -117,6 +117,8 @@
   "compose.failed": "Imeshindwa kutuma:",
   "setup.title": "Ongeza Akaunti ya Barua",
   "setup.titleDav": "Ongeza Kalenda na Anwani",
+  "setup.titleCals": "Ongeza Kalenda",
+  "setup.titleContacts": "Ongeza Anwani",
   "setup.kindMail": "Barua",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Jina",

@@ -117,6 +117,8 @@
   "compose.failed": "Неуспешно изпращане:",
   "setup.title": "Добавяне на пощенски акаунт",
   "setup.titleDav": "Добавяне на календари и контакти",
+  "setup.titleCals": "Добавяне на календари",
+  "setup.titleContacts": "Добавяне на контакти",
   "setup.kindMail": "Поща",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Име",

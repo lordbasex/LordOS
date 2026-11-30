@@ -117,6 +117,8 @@
   "compose.failed": "Impossibile inviare:",
   "setup.title": "Aggiungi un account di posta",
   "setup.titleDav": "Aggiungi calendari e contatti",
+  "setup.titleCals": "Aggiungi calendari",
+  "setup.titleContacts": "Aggiungi contatti",
   "setup.kindMail": "Posta",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Nome",

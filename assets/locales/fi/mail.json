@@ -117,6 +117,8 @@
   "compose.failed": "Lähetys epäonnistui:",
   "setup.title": "Lisää sähköpostitili",
   "setup.titleDav": "Lisää kalenterit ja yhteystiedot",
+  "setup.titleCals": "Lisää kalenterit",
+  "setup.titleContacts": "Lisää yhteystiedot",
   "setup.kindMail": "Sähköposti",
   "setup.kindDav": "CalDAV / CardDAV",
   "setup.name": "Nimi",
