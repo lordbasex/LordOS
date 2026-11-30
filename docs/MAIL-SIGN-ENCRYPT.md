@@ -1,10 +1,10 @@
 # Signing and encrypting mail: design (Mail roadmap stage 3, part 3)
 
-**Status: design only, waiting for the maintainer's approval.** No code in this document exists yet. It builds on
-the verification of received signatures (`lord-mailsig`, docs/MAIL.md "Signatures"), which is built. The UX follows
-the mockup the maintainer approved on 2026-11-30 (https://claude.ai/artifact/FrKZ7aFzjoaEmS9Brq7vjx, private to the
-maintainer). Every security exception it needs is listed under [Exceptions to approve](#exceptions-to-approve); none of
-them is approved by approving the Mail roadmap.
+**Status: approved by the maintainer on 2026-11-30, with all six exceptions below (#3 changed at approval: key files
+are parsed in `lord-mailpriv`, not in `lord-vault`). Not built yet.** It builds on the verification of received
+signatures (`lord-mailsig`, docs/MAIL.md "Signatures"), which is built. The UX follows the mockup the maintainer approved
+on 2026-11-30 (https://claude.ai/artifact/FrKZ7aFzjoaEmS9Brq7vjx, private to the maintainer). The exceptions are listed
+under [Approved exceptions](#approved-exceptions); each goes into AGENTS.md as it is built.
 
 ## Goals and limits
 
@@ -34,9 +34,10 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
 | Private key | secret blob | **never**: no reveal, no copy, no export as text |
 
 - **Only Mail creates these entries** (through the new vault verbs below). Passwords lists them and offers only:
-  Copy Public Key; **Export Encrypted Backup** (the private key encrypted under a passphrase the person types at
-  export, inside `lord-vault`: an OpenPGP secret-key packet with S2K Argon2 for OpenPGP keys, a PKCS #12 with AES-256 and
-  PBKDF2 for S/MIME); **Revoke** (OpenPGP: makes a revocation signature first, offered to copy or attach; then the
+  Copy Public Key; **Export Encrypted Backup** (the person types a passphrase in the vault's own person-only window;
+  `lord-vault` hands the key bytes and that passphrase, each by fd, to `lord-mailpriv` for this one job, which writes
+  the backup: an OpenPGP secret-key packet with S2K Argon2 for OpenPGP keys, a PKCS #12 with AES-256 and PBKDF2 for
+  S/MIME; the vault itself never builds or parses these formats); **Revoke** (OpenPGP: makes a revocation signature first, offered to copy or attach; then the
   entry goes to the vault's Trash like any item). Editing the private key field is refused by `lord-vault`.
 - The private key is stored the way the vault stores every secret (encrypted in the vault file, in `smem` memory while
   unlocked). It is never written anywhere else, never in Mail's cache, never in the accounts file.
@@ -75,9 +76,11 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
 - **What `lord-maild` sees:** the MIME it built and the signed/encrypted MIME that comes back (it sends it with SMTP and
   files it in Sent), and the decrypted plaintext of a message being read. Never a key, a passphrase or a session key.
 - **The passphrase.** Keys made in LordOS have no separate passphrase: the vault's master password (or FIDO2 key) is
-  what protects them, and unlocking is the vault's own person-only window. An imported key with a passphrase is
-  re-protected by the vault at import: the import dialog is a `lord-vault` window (person-only, like unlock), so the
-  passphrase is typed into `lord-vault` and never reaches Mail, lord-server's JS or an agent. Hands' `handoff` marks it
+  what protects them, and unlocking is the vault's own person-only window. An imported key with a passphrase: the
+  passphrase is typed in a `lord-vault` window (person-only, like unlock), and `lord-vault` passes it by fd to
+  `lord-mailpriv` for that one import job, which parses the file, decrypts the key and returns the bare key bytes by fd
+  for the vault to store (protected like every vault secret from then on). The passphrase never reaches Mail,
+  lord-server's JS or an agent, and is wiped in both processes after the job. Hands' `handoff` marks the window
   person-only.
 
 ## Settings → Security (Mail)
@@ -85,9 +88,10 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
 - **Create an OpenPGP Key…** for an account: Ed25519 + Curve25519, expiry in 2 years (changeable), made inside
   `lord-mailpriv`, the secret part written straight into the vault through the same pipe in the other direction
   (lord-mailpriv → lord-vault), the public part shown with its fingerprint.
-- **Import…**: `.asc` (OpenPGP secret key) or `.p12` / `.pfx` (S/MIME), through the system file picker; the file's fd
-  goes to `lord-vault`, which parses it (it gains parsers for these two formats, the only new hostile-input surface in
-  the vault: fuzzed like `kdbx.c`).
+- **Import…**: `.asc` (OpenPGP secret key) or `.p12` / `.pfx` (S/MIME), through the system file picker. The file's fd
+  goes to `lord-mailpriv` (an import job), never to `lord-vault`: the helper parses the hostile file in its sandbox
+  (fuzzed), takes the passphrase by fd from `lord-vault` when the key has one, and returns only the key bytes, the
+  public part and the fingerprint; `lord-vault` stores the bytes through `mailkey-put`. The vault gains no parser.
 - Switches, per account: **Sign every message**; **Encrypt when every recipient has a public key**; **Attach my public
   key** (OpenPGP: as an attachment and an Autocrypt header); **Add the LordOS line to encrypted mail** (on by default,
   below).
@@ -138,16 +142,20 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
   (`/proc/<pid>/mem` scan in the VM e2e).
 - e2e on the VM: create a key, sign, encrypt to a second local account, decrypt, revoke; vault locked and unlocked.
 
-## Exceptions to approve
+## Approved exceptions
 
 1. **`lord-mailpriv`**, a new sandboxed helper (`sandbox_apply_helper`, scope `lordos-mailpriv`, memory limit 128 MB,
-   no extra syscalls), linking **OpenSSL** (libcrypto only), spawned by lord-server per job with three fds (key, input,
-   output). Not `lord-maild`, not `lord-server`.
-2. **New closed `lord-vault` verbs**: `mailkey-put` (store a key made or imported, from the helper's or the import
-   dialog's fd), `mailkey-take` (write one `mailkeys` entry's private key into a pipe lord-server gives it, for one
-   job), `mailkey-backup` (the encrypted export, with a passphrase typed in the vault's window), `mailkey-revoke`; and
-   the vault refusing every other way to read that field (reveal, copy, Secret Service, `lord.keyring`, Hands).
-3. **New parsers in `lord-vault`**: OpenPGP secret keys (`.asc`) and PKCS #12 (`.p12`), only at import.
+   no extra syscalls), linking **OpenSSL** (libcrypto only), spawned by lord-server per job with fds only (key,
+   input, output, and for import/export the passphrase from `lord-vault`). Its jobs: create, sign, encrypt, decrypt,
+   import (parse `.asc` / `.p12`) and export (build the encrypted backup). Not `lord-maild`, not `lord-server`.
+2. **New closed `lord-vault` verbs**: `mailkey-put` (store key bytes `lord-mailpriv` made or imported, from its fd),
+   `mailkey-take` (write one `mailkeys` entry's private key into a pipe lord-server gives it, for one job),
+   `mailkey-backup` (hand the key bytes and the passphrase typed in the vault's window to `lord-mailpriv`'s export job,
+   each by fd), `mailkey-revoke`; and the vault refusing every other way to read that field (reveal, copy, Secret
+   Service, `lord.keyring`, Hands). `lord-vault` only stores and hands out key bytes.
+3. **Key files are parsed in `lord-mailpriv`, not in `lord-vault`** (changed at approval): OpenPGP secret keys (`.asc`)
+   and PKCS #12 (`.p12` / `.pfx`) at import, and the encrypted-backup formats at export; the passphrase typed in the
+   vault's person-only window reaches the helper by fd for that one job only.
 4. **A system category in Passwords** that the app shows but cannot edit (`mailkeys`).
 5. **lord-server's mail path** gaining sign / encrypt / decrypt requests from the Mail app (closed broker verbs
    `BOP_MAIL_SIGN`, `BOP_MAIL_DECRYPT`, system Mail only), each tied to a person action (Send pressed, a message
@@ -155,4 +163,4 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
 6. **An agent never triggers a signature or a decryption.** Hands' and Lumo's tool paths get a fixed deny for these
    verbs (`handsDeny`), recorded in AGENTS.md with the rest.
 
-Each of these goes into AGENTS.md when, and only when, the maintainer approves it.
+Approved by the maintainer on 2026-11-30. Each goes into AGENTS.md as it is built.
