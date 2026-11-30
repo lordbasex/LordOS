@@ -11,6 +11,30 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **`lordos-backup`: Backups from the terminal** (approved by the maintainer on 2026-11-29). `status`, `list`,
+  `ls BACKUP [PATH]`, `now [--wait]`, `stop`, `pause`, `resume`, `restore BACKUP PATH... [--to DIR] [--replace]
+  [--wait]` (1 to 64 files and folders, the app's own multi-item restore), `delete BACKUP [--yes]`, `dest PATH|--clear`,
+  `interval hourly|daily|weekly|manual`, `exclude add|remove|list`, `battery on|off`, `unlock [--create]
+  [--passphrase-stdin]` and `lock`, each with `--json`. BACKUP is a name, `latest` or the unique start of a name; PATH
+  is relative to the home folder, `~/…` or an absolute path inside it. `--wait` follows the backup or restore with a
+  progress line and ends with its result (exit 0 done, 1 failed, 3 stopped, 4 encrypted and locked, 5 no session). The
+  command never runs a backup engine of its own: it asks the running session's lord-server over
+  `$XDG_RUNTIME_DIR/lordos-backup.sock` (new, `server/src/backup/bkclisrv.c`): 0600, only in a session whose backups
+  run, a peer with lord-server's uid that is not sandboxed (no Flatpak app, nothing in another root or mount, pid or
+  user namespace, checked by its pidfd), at most 4, one line within 5 s, a closed set of verbs whose fields are checked
+  as `lord.backup` checks them (`server/src/backup/bkcli.c`), then handled by the same `backup_*` calls on the main
+  thread with all their rules (the destination's, including the refusal of the home folder itself, and the restore
+  target's). A passphrase is read from the terminal with echo off or one line of stdin, never from argv or the
+  environment, mlock'd and wiped on both sides. Without a session, `status`, `list`, `ls` and `exclude list` read the
+  destination read-only and the rest say no session is running. Texts in every language
+  (`assets/locales/*/backupcli.json`, with the app's `backup.json` and `errors.json`). The Backups window now shows
+  settings changed from the terminal instead of keeping the ones it opened with. An AI agent in a Terminal can use the
+  command and so reach what the person-only Backups window keeps for the person; the maintainer accepted this (AGENTS.md).
+  Installed as `/usr/lib/lordos/bin/lordos-backup` with `/usr/bin/lordos-backup` a link to it. `build/bkcli-test` (new,
+  ASan and UBSan): every verb and field limit, format against parse, answers, the id and path rules against the engine's
+  on 200,000 random strings, and 300,000 random and mutated lines; `make -C server e2e-backup-cli` (new): a headless
+  `lord-server-test` in private namespaces driven only by the command, 70 checks (docs/SYSTEM.md "Backups from the
+  terminal").
 - **Linux apps' window buttons take the look of the running style** (#300). GTK apps that draw their own title bar,
   and Chromium and Firefox with their tabs in it, had Flow's traffic lights in every style; Classic and Workspaces
   draw flat buttons on their own frames. Each style's tokens now declare `gtkButtonStyle`: `round` (Flow, and Luna,
