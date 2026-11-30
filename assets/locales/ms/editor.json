@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Pergi ke baris…",
   "cmd.indent": "Inden",
   "cmd.language": "Bahasa…",
+  "cmd.wrap": "Balut baris panjang",
   "cmd.moveDown": "Alih baris ke bawah",
   "cmd.moveUp": "Alih baris ke atas",
   "cmd.new": "Baharu",

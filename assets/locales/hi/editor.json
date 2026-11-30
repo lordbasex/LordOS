@@ -13,6 +13,7 @@
   "cmd.gotoLine": "पंक्ति पर जाएँ…",
   "cmd.indent": "इंडेंट बढ़ाएँ",
   "cmd.language": "भाषा…",
+  "cmd.wrap": "लंबी पंक्तियाँ लपेटें",
   "cmd.moveDown": "पंक्ति नीचे ले जाएँ",
   "cmd.moveUp": "पंक्ति ऊपर ले जाएँ",
   "cmd.new": "नया",

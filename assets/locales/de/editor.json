@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Gehe zu Zeile …",
   "cmd.indent": "Einrücken",
   "cmd.language": "Sprache …",
+  "cmd.wrap": "Lange Zeilen umbrechen",
   "cmd.moveDown": "Zeile nach unten",
   "cmd.moveUp": "Zeile nach oben",
   "cmd.new": "Neu",

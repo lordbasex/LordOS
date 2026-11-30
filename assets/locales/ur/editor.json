@@ -13,6 +13,7 @@
   "cmd.gotoLine": "سطر پر جائیں…",
   "cmd.indent": "حاشیہ بڑھائیں",
   "cmd.language": "زبان…",
+  "cmd.wrap": "لمبی سطریں لپیٹیں",
   "cmd.moveDown": "سطر نیچے لے جائیں",
   "cmd.moveUp": "سطر اوپر لے جائیں",
   "cmd.new": "نیا",

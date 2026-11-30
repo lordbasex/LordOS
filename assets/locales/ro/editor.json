@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Salt la linie…",
   "cmd.indent": "Mărește indentarea",
   "cmd.language": "Limbaj…",
+  "cmd.wrap": "Încadrează liniile lungi",
   "cmd.moveDown": "Mută linia în jos",
   "cmd.moveUp": "Mută linia în sus",
   "cmd.new": "Nou",
