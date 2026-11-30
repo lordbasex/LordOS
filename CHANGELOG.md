@@ -11,6 +11,45 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Mail: the new window, stage 1 of the Mail roadmap, in development** (plan approved by the maintainer on
+  2026-11-29, `docs/MAIL-ROADMAP.md`; `docs/MAIL.md` "Layout" and the sections after it). The layout and behaviour of a
+  classic desktop mail client with LordOS's own look, theme-aware in every desktop, dark and light, and right to left:
+  - **A title band** in the color of the account in view (the theme's accent otherwise) with the search field in the
+    middle, and **a command bar**: New Message, Delete, Archive, Move To, Flag with a due date (today, tomorrow, next
+    week), Read / Unread, Sync, More (Reply, Reply All, Forward, Pin, Category, Move to Junk, Settings), Summarize Inbox
+    (shown switched off, only where Lumo can write, until Stage 4) and a My Day toggle.
+  - **The folder pane:** a profile switcher, Favorites, **All Accounts** (Inbox, Sent and Drafts over every account of
+    the active profile), each account under its label and color dot, the categories, and **a rail** at the bottom:
+    Mail, Calendar, Contacts, Tasks and More. **Calendar, Contacts and Tasks open inside Mail's window**, drawn by the
+    standalone apps' own components over the lord-maild requests Mail could already make (no new broker verb or
+    capability); the standalone apps stay.
+  - **The message list:** **Focused / Other** on the inboxes, pinned conversations first, **date sections** (Today,
+    Yesterday, Earlier This Week, Earlier This Month, Older), conversations, and on each row the sender's initials, the
+    account's color, importance, pin, flag and its due date, categories; a right-click menu. Still a virtual list:
+    10,000 conversations ask lord-maild for at most 60 rows at a time.
+  - **The reading pane** on the side, at the bottom or off (View menu, Settings → Reading), with Reply, Reply All and
+    Forward beside the subject.
+  - **My Day:** this month's grid and today's and tomorrow's events and to-dos of every account, read-only.
+  - **Profiles:** named groups of accounts ("Work", "Home") with their own notification switch; while one is active
+    Mail shows and notifies only its accounts. Each account has its own notifications switch too; the session's
+    new-mail notifications follow Mail's switch, the account's and the profile's (`sdk/mailprofilesmodel.js`).
+  - **A Settings window** (❖,): General, Accounts (label, sending name, color, an icon of its initials,
+    notifications, profiles), Reading (pane, conversations, mark as read after a moment / right away / never),
+    Composing (the format of new messages), Signatures, Notifications, Privacy & Security (the senders whose remote
+    images load, removable) and Keyboard Shortcuts; only sections with something to set today. Accounts and Privacy &
+    Security are the person's own (`handsDeny`, `hands_deny_test.mjs`).
+  - **lord-maild:** the Focused / Other rules (`src/mail/focus.c`: bulk headers from a sender who isn't in Contacts, in
+    the Sent folders or among the answered ones go to Other), importance from X-Priority / Importance / Priority, both
+    read when the headers arrive and kept as local flag bits a FLAGS update never clears; the `$Pinned` keyword;
+    `list` takes unified roles (`*sent`, `*drafts`), a profile's `accts` and date `bounds`, and answers `pinned` and
+    `cuts`. Mail cached before this version reads as Focused until it is fetched again.
+  - Mail's view choices are in its own versioned file (`appdata/mail/prefs.json`, `apps/mail/prefsmodel.js`;
+    `settings.mailView` only when Mail runs in the theme's process, a new key with no migration); profiles and the
+    per-account switch are display fields of Mail's accounts file (an agent's input can't change them, `brokermail.c`).
+  - 89 new strings in all 35 languages. Tests: `mail-test` (`test_focus`, 49,559 checks), `mail_profiles_model_test`,
+    `mail_pane_model_test`, `mail_list_model_test`, `mail_prefs_model_test`, `mail_name_model_test` (the icon), the
+    node scenes `mail_window_scene` (26 checks) and `mail_list10k_scene`, and the headless scene `mail_window_scene`
+    (Flow dark, Classic light, Arabic). Not yet tried with a real account on the dev VM.
 - **Mail: a name and a color for each account** (0.8.9.6.3~ws187 QA, the maintainer's request). The accounts panel
   (the gear at the bottom of the sidebar) has a Name field (empty: the account reads as its address) with Save Name,
   and a row of colors (or none). The sidebar shows the name, and the color as a dot before it (calendar and contacts

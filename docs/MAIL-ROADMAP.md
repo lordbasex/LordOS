@@ -26,6 +26,17 @@ Ground rules for every stage:
 
 ## Stage 1: the shell and the look (10–14 agent-hours)
 
+**Progress (branch `feat/mail-stage1`, in development; docs/MAIL.md "Layout" and the sections after it):** built and
+tested headless (node models, two node scenes, `mail-test`, `app_scene_headless.sh mail_window_scene` in Flow, Classic
+and Arabic): the title band and its search, the command bar, the folder pane with Favorites, All Accounts, labels,
+color dots, the profile switcher and the rail; Focused / Other (fixed rules in lord-maild), date sections,
+conversations, pin, flag with a due date, categories, importance and the account's color on each row; the reading
+pane on the side, at the bottom or off; My Day; Calendar, Contacts and Tasks inside the window (no new broker
+capability); accounts' label, sending name, color, icon and notifications; profiles with their own notifications;
+the Settings window with the sections that have content today. Still to do in this stage: switching profiles by
+activity or by time; the Lumo summary card (Stage 4 brings its content); a check on the dev VM with a real account
+and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Scheduled folder comes with Stage 2.
+
 - **Unified title bar** in the account's accent, with the search field in the middle; it also takes questions for
   Lumo.
 - **Command bar:** New message, Delete, Archive, Move to, Flag, Mark unread, Sync, More, Summarize inbox, and a

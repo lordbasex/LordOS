@@ -75,6 +75,14 @@
         "es": "Contactos, locales o sincronizados, con grupos y fotos.",
         "pt": "Contatos, locais ou sincronizados, com grupos e fotos."
       }
+    },
+    {
+      "file": "docs/mail-window-myday.png",
+      "caption": {
+        "en": "In development: Mail's new window with Focused and Other, date sections and My Day (made-up messages).",
+        "es": "En desarrollo: la nueva ventana de Correo con Prioritarios y Otros, secciones por fecha y Mi día (mensajes de ejemplo).",
+        "pt": "Em desenvolvimento: a nova janela do E-mail com Destaques e Outros, seções por data e Meu dia (mensagens de exemplo)."
+      }
     }
   ],
   "diagrams": [

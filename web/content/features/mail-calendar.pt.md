@@ -11,6 +11,7 @@ O e-mail é o caminho mais comum para atacar um computador. Uma mensagem é um d
 ## O que você ganha
 
 - **E-mail:** três painéis, caixa de entrada unificada, conversas, sinalizadores e seis categorias coloridas que outros clientes também enxergam, assinaturas, rascunhos salvos no servidor, "enviar mais tarde", anexos abertos com seus apps padrão e notificações de e-mails novos. Escreva em texto formatado, markdown ou texto simples.
+- **Uma nova janela do E-mail, em desenvolvimento** (etapa 1 do roteiro do E-mail): um layout de desktop clássico com a aparência própria do LordOS. Busca na faixa de título, barra de comandos, pastas de Todas as contas, cada conta com seu nome e sua cor, Destaques e Outros na caixa de entrada, seções por data, conversas fixadas, sinalizações com data de vencimento, o painel de leitura ao lado, embaixo ou desligado, **Meu dia** com os eventos e tarefas de hoje e de amanhã, Calendário, Contatos e Tarefas dentro da janela do E-mail, **perfis** de contas com seus próprios avisos e uma janela de Ajustes. A última versão publicada, 0.8.9.6.2 Beta, ainda tem a janela de três painéis.
 - **Calendário:** visões de dia, semana e mês, vários calendários coloridos, locais ou sincronizados por CalDAV, eventos que se repetem e alarmes.
 - **Convites** que chegam por e-mail: Aceitar, Talvez ou Recusar. O evento entra no Calendário e a resposta vai para o organizador.
 - **Lembretes:** listas, prazos, prioridades, sinalizadores e as visões Hoje / Agendados / Todos / Sinalizados / Concluídos, sincronizados por CalDAV.
@@ -18,6 +19,8 @@ O e-mail é o caminho mais comum para atacar um computador. Uma mensagem é um d
 - **Contas de calendários e contatos pelos próprios apps** (desde a 0.8.8.4): *Adicionar conta…* no Calendário e nos Contatos adiciona qualquer servidor CalDAV/CardDAV (os contatos podem ter endereço próprio), ou usa um ajuste embutido para um grande provedor cujos calendários e contatos pedem uma senha específica de app. Se o mesmo evento ou contato também mudou em outro dispositivo, a versão do servidor vence e a sua fica guardada neste computador, com uma notificação dizendo onde.
 - **Os alarmes tocam com os apps fechados,** porque o ajudante continua rodando durante a sessão.
 - **Qualquer conta IMAP e SMTP** funciona. Para alguns provedores muito usados, as configurações do servidor são preenchidas a partir de uma tabela embutida, sem consultar nada online.
+
+[[shot:7]]
 
 [[shot:5]]
 

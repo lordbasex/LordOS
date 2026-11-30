@@ -124,13 +124,88 @@ other certificate still fails.
 
 ### Layout
 
-Three panes: favorites (unified inbox, unread, flagged), accounts with their folders (special
-folders named in your language and ordered: Inbox, Drafts, Sent, Archive, Junk, Trash), and the
-color categories | the message list with sender, subject, two lines of preview, date, unread dot,
-thread count, attachment and flag marks | the reading pane, with the whole conversation (also the
-replies you sent, from Sent) — earlier messages collapsed, the selected one open. The toolbar has
-New, Reply, Reply All, Forward, Archive, Delete, Flag and Category; search sits above the list.
-Keyboard: ❖N new, ❖R reply, ❖⇧R reply all, ❖J forward, ❖E archive, ⌦ delete, ↑/↓ next message.
+*In development (Mail roadmap stage 1, [MAIL-ROADMAP.md](MAIL-ROADMAP.md)):* the layout and the behaviour of a classic
+desktop client, with LordOS's own look (`apps/mail/Main.jsx`). The window buttons are the theme's; under them:
+
+- **The title band**, in the color of the account in view (the theme's accent otherwise), with the search field in the
+  middle. It searches mail; asking Lumo from it comes with Stage 4.
+- **The command bar:** New Message, Delete, Archive, Move To (the account's folders), Flag (with a due date: today,
+  tomorrow, next week, clear), Read / Unread, Sync, More (Reply, Reply All, Forward, Pin, Category, Move to Junk,
+  Settings), Summarize Inbox (shown switched off, and only where Lumo can write, until Stage 4) and the My Day toggle.
+  Labels show from 1,180 px; narrower, icons with tooltips.
+- **The folder pane** (`Pane.jsx`, `panemodel.js`): the profile switcher (when profiles exist), Favorites (Unread,
+  Flagged), **All Accounts** (Inbox, Sent, Drafts over every account of the active profile; a role no account has is
+  left out; the Scheduled row comes with Stage 2), each account under its label and color dot with its folder tree,
+  the calendar and contacts accounts, the categories, and **the rail** at the bottom: Mail, Calendar, Contacts, Tasks
+  and More (Settings, Add Account, Accounts, and opening the standalone apps).
+- **The message list** (`List.jsx`): Focused / Other on an inbox (below), the pinned conversations first, then date
+  sections (Today, Yesterday, Earlier This Week, Earlier This Month, Older), conversations (Settings → Reading), and on
+  each row the sender's initials, the account's color on its edge (when more than one account shows), unread,
+  the conversation's size, attachment, pin, flag and its due date, importance (! high, ↓ low, from X-Priority,
+  Importance or Priority) and the categories. A right click opens the row's menu. Still a virtual list (below).
+- **The reading pane** on the side, at the bottom, or off (a message then opens in place of the list, with a back
+  button), from View or Settings → Reading. Reply, Reply All and Forward sit beside the subject. Under 640 px the list
+  and the message take turns, as before.
+- **My Day** (`MyDay.jsx`), at the end of the window from 1,080 px: this month's grid and today's and tomorrow's
+  events and to-dos of every calendar and list (overdue to-dos count as today's), read-only; a click opens the
+  Calendar or Tasks view. Calendars hidden in Calendar stay hidden.
+- **Calendar, Contacts and Tasks inside Mail's window** through the rail: the Calendar, Contacts and Reminders apps'
+  own components, drawn in Mail's process over the same lord-maild requests Mail could already make (`BOP_MAIL`'s
+  allow list gives Mail every request; no broker verb or capability was added). The standalone apps stay.
+
+Keyboard: ❖N new, ❖R reply, ❖⇧R reply all, ❖J forward, ❖E archive, ❖, Settings, ⌦ delete, ↑/↓ next message.
+
+### Lists
+
+`list` takes one folder (`acct`, `folder`) or a unified role (`folder: "*inbox"`, `"*sent"`, `"*drafts"`, …: that role's
+folder of every mail account), and `accts` (a profile's accounts; an empty list shows nothing). Pinned messages (the
+`$Pinned` keyword, set like the categories' `$label1…6`) sort first. With `bounds` (the start of today, of yesterday, of
+this week and of this month, newest first) the answer carries `pinned` (how many conversations are pinned) and `cuts`
+(for each bound, how many of the others are as new or newer), so the app knows where each date section starts without
+loading a row it doesn't show (`apps/mail/listmodel.js`). The list still asks for at most 60 rows around the ones in
+view; 10,000 conversations scroll like 10 (`mail_list10k_scene.mjs`). A search loads whole (at most 1,000) and gets its
+sections in the app; it covers every account and the list keeps the profile's.
+
+### Focused and Other
+
+The fixed rules (`server/src/mail/focus.c`, in `mail-test`), applied by lord-maild with `filter: "focused"` or
+`"other"`: a message whose headers say a program sent it to many people (List-Unsubscribe, List-Id, Precedence bulk,
+list or junk, Auto-Submitted other than "no") goes to **Other**, unless its sender is someone the person knows: an
+address in Contacts, a recipient of their Sent folders, or a sender whose mail they answered. Everything else, and every
+pinned message, is **Focused**. The hints are read from the headers when a message arrives and kept as local flag bits
+(`F_BULK`, `F_PRIO_HIGH`, `F_PRIO_LOW`) that a FLAGS update never clears; mail cached before this version has no hints
+and reads as Focused until it is fetched again. The split is on by default and applies to inboxes only (Settings →
+General). Stage 4 puts Lumo's judgement on top; these rules stay as the fallback with the model off.
+
+### Profiles
+
+Named groups of accounts ("Work", "Home"), at most 12, each with its own notification switch
+(`sdk/mailprofilesmodel.js`, `mail_profiles_model_test.mjs`). They live in Mail's accounts file (`profiles`, and the
+active one in `profile`): display fields with no secret and no security meaning. While a profile is active the folder
+pane, All Accounts and the lists show only its accounts, and only they notify, when its switch is on. Each account also
+has its own switch (`notify: false`), under Mail's global one. The session's new-mail notifications follow all three
+(`notifyAllowed` in `sdk/mail.js`). An AI agent's input can't change them: lord-server's broker lets an agent change
+only the display fields named in `sec/brokermail.c` (`CFG_TOP_OK`, `CFG_ACCT_OK`), and these aren't among them (fail
+closed). Switching by activity or by time is not built yet.
+
+### Mail's view file
+
+Display choices with no security meaning, versioned (`v`, `apps/mail/prefsmodel.js` with its migrations list;
+`mail_prefs_model_test.mjs`): the reading pane, Focused / Other and the tab shown, My Day, conversations, when a message
+is marked as read (after a moment, right away, never), the format of a new message (rich, markdown, plain), and the due
+dates of flagged messages (a flag is on the server; its due date is this computer's, by account, folder and UID, at
+most 2,000). Isolated, Mail keeps it in its own data folder (`~/.local/share/lordos/appdata/mail/prefs.json`, through
+`lord.fs`, the only folder it may write); run in the theme's process (a test scene) it lives in `settings.mailView`.
+
+### Settings window
+
+❖, or File → Settings opens a Mail window with one section per subject (`apps/mail/Settings.jsx`): General (Focused and
+Other, My Day), Accounts (label, sending name, color, the icon made of its initials, new-mail notifications; profiles;
+the password, the sign-in and removing stay in the accounts panel), Reading, Composing, Signatures, Notifications (Mail's,
+each account's, each profile's), Privacy & Security (the senders whose remote images load, each removable) and Keyboard
+Shortcuts. Only the sections with something to set today are listed; Rules, Automatic replies, Spelling & languages,
+Lumo and Calendar join with the stages that bring them. Accounts and Privacy & Security are the person's own
+(`handsDeny`, checked by `hands_deny_test.mjs`), like the accounts panel.
 
 ### Folders: roles and tree
 
@@ -582,7 +657,7 @@ Operations of `lord-maild` (`server/src/mail/maild.c`): `status`, `auth`, `folde
 
 `make -C server test` runs, among the rest:
 
-- `build/mail-test` (47,467 checks): the IMAP response parser (literals, bracketed sections,
+- `build/mail-test` (49,559 checks; Focused / Other and importance since Mail stage 1, `test_focus`): the IMAP response parser (literals, bracketed sections,
   modified UTF-7, UID sets), MIME (nested multipart, base64 / quoted-printable, RFC 2047 words,
   RFC 2231 continuations, address lists with groups and comments, dates, 25 charsets including
   KOI8-R, ISO-8859-15 and UTF-16), the HTML sanitizer against hostile input (script, event
@@ -600,6 +675,10 @@ Operations of `lord-maild` (`server/src/mail/maild.c`): `status`, `auth`, `folde
   every literal size around the buffer-growth boundaries, endless lines — over a socketpair.
 - `build/mailc-test` (77 checks): the connector's endpoint policy and the public-address check.
 - `make -C server mail-asan`: the same suites under AddressSanitizer and UBSan.
+- Mail stage 1's models and scenes (node): `mail_profiles_model_test.mjs`, `mail_pane_model_test.mjs`,
+  `mail_list_model_test.mjs`, `mail_prefs_model_test.mjs`, `mail_name_model_test.mjs` (the account icon), and over a
+  made-up lord-maild `textfield_menu_test.mjs mail_window_scene.mjs` (26 checks) and `mail_list10k_scene.mjs`; the
+  headless screenshots: `tests/app_scene_headless.sh mail_window_scene OUT [theme] [language] [dark|light]`.
 - `build/maild-cli '{"op":"status"}' --wait 5` (not part of `test`) drives `lord-maild` from a
   terminal like `lord-server` does; with another `HOME` it uses another cache.
 

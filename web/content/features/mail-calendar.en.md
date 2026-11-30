@@ -11,6 +11,7 @@ Mail is the most common way to attack a computer. A message is a stranger's docu
 ## What you get
 
 - **Mail:** three panes, a unified inbox, conversations, flags and six colour categories that other clients see too, signatures, drafts saved to the server, "send later", attachments opened with your default apps, and notifications for new mail. Compose in rich text, markdown or plain text.
+- **A new Mail window, in development** (Mail roadmap stage 1): a classic desktop layout with LordOS's own look. Search in the title band, a command bar, All Accounts folders, each account by its label and color, Focused and Other on the inbox, date sections, pinned conversations, flags with due dates, the reading pane on the side, at the bottom or off, **My Day** with today's and tomorrow's events and to-dos, Calendar, Contacts and Tasks inside Mail's window, **profiles** of accounts with their own notifications, and a Settings window. The latest release, 0.8.9.6.2 Beta, still has the three-pane window.
 - **Calendar:** day, week and month views, several calendars with colours, local or synced over CalDAV, repeating events, and alarms.
 - **Invitations** that arrive by mail: Accept, Maybe or Decline. The event goes into Calendar and the reply goes to the organizer.
 - **Reminders:** lists, due dates, priorities, flags, and Today / Scheduled / All / Flagged / Completed views, synced over CalDAV.
@@ -18,6 +19,8 @@ Mail is the most common way to attack a computer. A message is a stranger's docu
 - **Calendar and contacts accounts from the apps themselves** (since 0.8.8.4): *Add Account…* in Calendar and Contacts adds any CalDAV/CardDAV server (contacts may live on their own address), or uses a built-in preset for a large provider whose calendars and contacts take an app-specific password. If the same event or contact also changed on another device, the server's version wins and yours is kept on this computer, with a notification saying where.
 - **Alarms ring with the apps closed,** because the helper keeps running for the session.
 - **Any IMAP and SMTP account** works. For a few widely used providers the server settings are filled in from a built-in table, with nothing looked up online.
+
+[[shot:7]]
 
 [[shot:5]]
 

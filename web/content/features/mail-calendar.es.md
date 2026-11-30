@@ -11,6 +11,7 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 ## Qué tenés
 
 - **Mail:** tres paneles, bandeja de entrada unificada, conversaciones, marcas y seis categorías de color que también ven otros clientes, firmas, borradores guardados en el servidor, "enviar más tarde", adjuntos que se abren con tus apps predeterminadas y notificaciones de correo nuevo. Escribís en texto enriquecido, markdown o texto plano.
+- **Una nueva ventana de Correo, en desarrollo** (etapa 1 de la hoja de ruta de Correo): una disposición de escritorio clásica con la apariencia propia de LordOS. Buscador en la franja de título, barra de comandos, carpetas de Todas las cuentas, cada cuenta con su nombre y su color, Prioritarios y Otros en la bandeja, secciones por fecha, conversaciones fijadas, marcas con fecha de vencimiento, el panel de lectura al costado, abajo o apagado, **Mi día** con los eventos y tareas de hoy y de mañana, Calendario, Contactos y Tareas dentro de la ventana de Correo, **perfiles** de cuentas con sus propios avisos y una ventana de Ajustes. La última versión publicada, 0.8.9.6.2 Beta, todavía tiene la ventana de tres paneles.
 - **Calendario:** vistas de día, semana y mes, varios calendarios con colores, locales o sincronizados por CalDAV, eventos que se repiten y alarmas.
 - **Invitaciones** que llegan por correo: Aceptar, Quizás o Rechazar. El evento va al Calendario y la respuesta le llega al organizador.
 - **Recordatorios:** listas, fechas de vencimiento, prioridades, banderas y las vistas Hoy / Programados / Todos / Con bandera / Completados, sincronizados por CalDAV.
@@ -18,6 +19,8 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 - **Cuentas de calendarios y contactos desde las mismas apps** (desde la 0.8.8.4): *Agregar cuenta…* en Calendario y Contactos agrega cualquier servidor CalDAV/CardDAV (los contactos pueden estar en su propia dirección), o usa un ajuste incluido para un proveedor grande cuyos calendarios y contactos piden una contraseña específica de app. Si el mismo evento o contacto también cambió en otro dispositivo, gana la versión del servidor y la tuya se guarda en esta computadora, con una notificación que dice dónde.
 - **Las alarmas suenan con las apps cerradas,** porque el ayudante sigue corriendo durante toda la sesión.
 - **Cualquier cuenta IMAP y SMTP** funciona. Para algunos proveedores muy usados, la configuración de servidores se completa desde una tabla incluida, sin consultar nada en línea.
+
+[[shot:7]]
 
 [[shot:5]]
 
