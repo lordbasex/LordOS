@@ -963,6 +963,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **A finished backup or restore is logged as information, not as an error** (QA ws188). The log line after each
+  backup and restore always listed "0 errors" and "0 item(s) failed", and the log reader takes those words as an error,
+  so a restore that worked showed as ERROR in the session log. The error counts are now written only when there were
+  errors.
 - **Backups list a one-letter folder or file by its name** (QA ws188). Inside a backup, a folder called `r` showed as a
   row with no name and could not be opened: `json_quote` (`server/src/sec/json.c`) wrote a character only while 8 bytes
   of slack were left, and `backup_ls_json` sizes each name's buffer `strlen * 6 + 3` (9 bytes for one letter), so the

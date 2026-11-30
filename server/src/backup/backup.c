@@ -410,9 +410,12 @@ static void do_snapshot(void) {
     last.vm_nnames = run.vm_nnames;
     memcpy(last.vm_names, run.vm_busy_names, sizeof last.vm_names);
     snprintf(last.id, sizeof last.id, "%s", r == 0 ? run.id : "");
-    fprintf(stderr, "backup: %s in %.1f s: %llu files, %llu copied (%llu MB), %llu linked, %llu errors%s%s\n",
+    /* the log's level comes from its words (lordlog_level): "errors" only when there were some */
+    char errs[48] = "";
+    if (run.errors) snprintf(errs, sizeof errs, ", %llu errors", (unsigned long long)run.errors);
+    fprintf(stderr, "backup: %s in %.1f s: %llu files, %llu copied (%llu MB), %llu linked%s%s%s\n",
             r == 0 ? "done" : r > 0 ? "interrupted" : "failed", secs, (unsigned long long)run.files, (unsigned long long)run.copied,
-            (unsigned long long)(run.copied_bytes >> 20), (unsigned long long)run.linked, (unsigned long long)run.errors,
+            (unsigned long long)(run.copied_bytes >> 20), (unsigned long long)run.linked, errs,
             r < 0 ? ": " : "", r < 0 ? last_error : "");
     emit();
 }
@@ -486,9 +489,11 @@ static void do_restore(void) {
         rres.nfailed++;
     }
     snprintf(rres.error, sizeof rres.error, "%s", r > 0 ? "backup.interrupted" : o.error);
-    fprintf(stderr, "backup: restored %d item(s) of %s: %llu files, %llu kept alongside, %llu replaced, %llu errors, %d item(s) failed\n",
-            n, id, (unsigned long long)o.files, (unsigned long long)o.kept_both, (unsigned long long)o.replaced,
-            (unsigned long long)o.errors, rres.nfailed);
+    char rerrs[80] = "";
+    if (o.errors || rres.nfailed)
+        snprintf(rerrs, sizeof rerrs, ", %llu errors, %d item(s) failed", (unsigned long long)o.errors, rres.nfailed);
+    fprintf(stderr, "backup: restored %d item(s) of %s: %llu files, %llu kept alongside, %llu replaced%s\n",
+            n, id, (unsigned long long)o.files, (unsigned long long)o.kept_both, (unsigned long long)o.replaced, rerrs);
     free(items);
     for (int i = 0; i < n; i++) free(rels[i]);
     emit();
