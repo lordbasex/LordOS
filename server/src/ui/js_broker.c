@@ -872,4 +872,5 @@ void js_broker_register(JSContext *c, JSValue lord, const char *id) {
     app_windows_register(c, lord);           /* several windows per isolated app */
     js_brokercam_register(c, lord);          /* lord.media: the camera through lord-server (js_brokercam.c) */
     js_brokermail_register(c, lord, id);     /* lord.mail: system Mail, Calendar, Contacts, Reminders (js_brokermail.c) */
+    js_brokerspell_register(c, lord, pkg_system);   /* lord.spell, lord.writing: system apps only (js_brokerspell.c) */
 }

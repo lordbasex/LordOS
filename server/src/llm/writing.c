@@ -13,6 +13,7 @@ int wr_action(const char *name) {
     if (!strcmp(name, "improve")) return WR_IMPROVE;
     if (!strcmp(name, "shorter")) return WR_SHORTER;
     if (!strcmp(name, "translate")) return WR_TRANSLATE;
+    if (!strcmp(name, "signature")) return WR_SIGNATURE;
     return 0;
 }
 
@@ -33,6 +34,10 @@ static const char *const TASK[] = {
                    "in the language of the text, keeping its meaning, facts, names and tone.",
     [WR_SHORTER] = "Rewrite this text much shorter, keeping its key points, facts and names. Answer in the language of the "
                    "text.",
+    /* Mail's "Create with Lumo" (Settings → Signatures, 0.8.9.6.4): the text is the details the person typed */
+    [WR_SIGNATURE] = "Write a short, professional email signature from these details. Use only the details given, never invent "
+                     "a phone number, address, title or link. Put the name on the first line, then the role and company, then "
+                     "the contact details, at most five lines. Answer in the language of the details.",
 };
 
 /* worked examples: { text, answer }, up to three per action */
@@ -53,6 +58,12 @@ static const Shot IMPROVE_SHOTS[] = {
       "Quería contarte que lo de ayer no salió como esperábamos, así que tenemos que revisarlo de nuevo." },
     { "so basically the meeting got moved and nobody told me so i missed it",
       "The meeting was moved and nobody told me, so I missed it." },
+};
+static const Shot SIGNATURE_SHOTS[] = {
+    { "Ana López, jefa de ventas en Mendoza Vinos, tel +54 261 555 0101, ana@mendozavinos.example",
+      "Ana López\nJefa de Ventas · Mendoza Vinos\n+54 261 555 0101\nana@mendozavinos.example" },
+    { "john smith - lead engineer @ Northwind Labs - northwind.example",
+      "John Smith\nLead Engineer · Northwind Labs\nnorthwind.example" },
 };
 static const Shot SHORTER_SHOTS[] = {
     { "Hi Ana, I wanted to let you know that unfortunately I won't be able to make it to the dinner on Saturday night "
@@ -192,6 +203,7 @@ char *wr_request(int action, const char *target, const char *text, const char *n
     case WR_FIX: shots = FIX_SHOTS; nshots = sizeof FIX_SHOTS / sizeof FIX_SHOTS[0]; break;
     case WR_IMPROVE: shots = IMPROVE_SHOTS; nshots = sizeof IMPROVE_SHOTS / sizeof IMPROVE_SHOTS[0]; break;
     case WR_SHORTER: shots = SHORTER_SHOTS; nshots = sizeof SHORTER_SHOTS / sizeof SHORTER_SHOTS[0]; break;
+    case WR_SIGNATURE: shots = SIGNATURE_SHOTS; nshots = sizeof SIGNATURE_SHOTS / sizeof SIGNATURE_SHOTS[0]; break;
     case WR_TRANSLATE: {
         int li = lang_index(target);
         if (li < 0) return NULL;
@@ -229,7 +241,7 @@ char *wr_request(int action, const char *target, const char *text, const char *n
     /* sampling: Qwen3's non-thinking settings (top_k 20, top_p 0.8), cooler for the actions that must keep the text */
     snprintf(b + n, cap - n, "],\"max_tokens\":%d,\"temperature\":%s,\"top_k\":20,\"top_p\":0.8,\"min_p\":0,"
                              "\"cache_prompt\":false,\"stream\":true,\"chat_template_kwargs\":{\"enable_thinking\":false}}",
-             LLM_WRITE_TOKENS, action == WR_IMPROVE ? "0.4" : "0.2");
+             LLM_WRITE_TOKENS, action == WR_IMPROVE || action == WR_SIGNATURE ? "0.4" : "0.2");
     return b;
 }
 

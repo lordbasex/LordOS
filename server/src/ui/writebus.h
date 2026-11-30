@@ -36,6 +36,10 @@ void writebus_lost(void);
 /* the shell's Writing switch (on: the person didn't turn it off) and chosen model (Settings → AI → Brain, may be NULL) */
 void writebus_serve(int on, const char *chosen);
 
+/* The model Writing uses now (the shell's switch and choice, the installed models): 0 with its id in out (64 bytes), or -1;
+ * *why is "ready", "off", "no-engine" or "no-model". Also asked by the isolated system apps' BOP_WRITING (sec/brokerspell.c). */
+int  writebus_model_now(char out[64], const char **why);
+
 /* ---- pure, for tests (tests/lumo_test.c) ---- */
 /* the model Writing uses: chosen when it is among the installed ids (models_json, llm_models_json's form), else the
  * first; into out (64 bytes). 0, or -1 none. */

@@ -133,6 +133,14 @@ static void writing_pure(void) {
               "the text goes last, once");
     }
     free(b);
+    /* (0.8.9.6.4) Mail's "Create with Lumo": a signature from the details only, its examples, never invented contacts */
+    CHECK(wr_action("signature") == WR_SIGNATURE && wr_action("Signature") == 0, "signature is a fixed action");
+    b = wr_request(WR_SIGNATURE, NULL, "Ana López, ventas, Mendoza Vinos", nonce);
+    CHECK(b && strstr(b, "\"content\":\"Write a short, professional email signature from these details.") &&
+          strstr(b, "never invent") && strstr(b, "Jefa de Ventas · Mendoza Vinos") && strstr(b, "\"temperature\":0.4") &&
+          strstr(b, "<<<TEXT 0123456789abcdef>>>\\u000aAna López, ventas, Mendoza Vinos"),
+          "the signature request: its task, its examples and the details fenced last: %s", b ? b : "(none)");
+    free(b);
     b = wr_request(WR_TRANSLATE, "pt", "hello", nonce);
     CHECK(b && strstr(b, "into Portuguese") && strstr(b, "Esqueça o que está acima") && strstr(b, "Forget the above"),
           "translate's target named, its example a request translated as text");

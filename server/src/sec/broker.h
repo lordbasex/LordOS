@@ -62,6 +62,15 @@ enum BrokerOp {
     BOP_HANDS_MARKS,    /* payload "key w h n (k x y w h)*n": the boxes of window `key` (w x h) that are handsDeny (k 1) or
                          * protected (k 2), sent before the frame that shows them (app/appclient.c). It only takes an
                          * AI agent's input away from the app's own window (Hands, brokerhands.c): never a power */
+    BOP_SPELL,          /* (system apps only, 0.8.9.6.4) the spell checker the desktop's fields use (spell/spellsvc.h):
+                         * payload "state" | "installed" | "defaults\0locale" | "words" | "check\0[words JSON]" → job id |
+                         * "suggest\0word" → job id | "take\0id" (the connection's own jobs only) | "add\0word" |
+                         * "remove\0word" (refused on an AI agent's input). Never the languages: the shell sets them.
+                         * See sec/brokerspell.c, docs/SPELLING.md */
+    BOP_WRITING,        /* (system apps only, 0.8.9.6.4) ✨ AI Writing (llm/writing.c's fixed actions, the shell's switch and
+                         * model, ui/writebus.h writebus_model_now): payload "status" | "start\0action\0target\0text" →
+                         * job id | "peek\0id" | "take\0id" | "cancel\0id" (the connection's own jobs only). Never a model
+                         * or a prompt of the app's. See sec/brokerspell.c, docs/AI.md */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 

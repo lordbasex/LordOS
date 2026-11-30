@@ -90,7 +90,9 @@ const char *writebus_state(const char *take_json, const char *peek_json, char **
 
 /* ---- the bus ---- */
 
-static int model_now(char out[64], const char **why) {
+/* the model Writing uses now, or why none (see writebus.h writebus_model_now): also the isolated system apps' (BOP_WRITING,
+ * sec/brokerspell.c) */
+int writebus_model_now(char out[64], const char **why) {
     if (!serve_known || !serve_on) { *why = "off"; return -1; }
     if (!llm_available()) { *why = "no-engine"; return -1; }
     char *mj = llm_models_json();
@@ -104,7 +106,7 @@ static int model_now(char out[64], const char **why) {
 static void status(DConn *c, const DMsg *m) {
     char model[64] = "";
     const char *why;
-    model_now(model, &why);
+    writebus_model_now(model, &why);
     char *sj = llm_state_json();
     JDoc d;
     char engine[16] = "off";
@@ -142,7 +144,7 @@ static void start(DConn *c, const DMsg *m) {
     }
     char model[64];
     const char *why;
-    if (model_now(model, &why)) {
+    if (writebus_model_now(model, &why)) {
         dbus_error(c, m, !strcmp(why, "off") ? LUMO_ERR_OFF : !strcmp(why, "no-engine") ? LUMO_ERR_NO_ENGINE : LUMO_ERR_NO_MODEL, why);
         return;
     }

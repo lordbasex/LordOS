@@ -51,6 +51,12 @@ void brokermail_tick(void);
 int  brokermail_pollfd(void);                                  /* lord-maild replies waiting, or -1 */
 int  brokermail_wants_write(int conn);                         /* output queued for that app */
 
+/* ---- brokerspell.c: the spell checker and ✨ AI Writing for the isolated system apps (BOP_SPELL, BOP_WRITING) ---- */
+#define BS_SPELL_JOBS 16            /* a connection's spell jobs not taken yet */
+#define BS_WRITE_JOBS 4             /* its writing jobs (writebus.h WRITEBUS_JOBS) */
+void brokerspell_handle(int conn, int fd, uint32_t reqid, int op, char *payload, uint32_t len);
+void brokerspell_conn_closed(int conn);
+
 /* ---- brokercam.c: the camera of isolated apps ---- */
 void brokercam_handle(int conn, int fd, uint32_t reqid, const char *payload, uint32_t len);
 int  brokercam_pick_result(uint32_t reqid, const char *path);   /* 1 if it was a camera save */

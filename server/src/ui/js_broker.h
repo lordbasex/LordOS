@@ -32,6 +32,8 @@ int  js_broker_rpc_fds(int op, const void *payload, uint32_t len, const int *fds
 /* lord.mail of the isolated system Mail, Calendar, Contacts and Reminders (js_brokermail.c) */
 void js_brokermail_register(JSContext *c, JSValue lord, const char *app_id);
 void js_brokermail_chunk(const char *data, size_t len);
+/* lord.spell and lord.writing of an isolated system app (js_brokerspell.c; nothing for a third-party one) */
+void js_brokerspell_register(JSContext *c, JSValue lord, int system);
 /* lord.media of an isolated app: the camera (js_brokercam.c) */
 void js_brokercam_register(JSContext *c, JSValue lord);
 void js_brokercam_event(const char *data, size_t len);

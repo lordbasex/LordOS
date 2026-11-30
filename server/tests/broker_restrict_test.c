@@ -69,6 +69,8 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
 }
 void brokermail_sys_open(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len) { (void)conn; (void)app; (void)payload; (void)len; brokersrv_reply(fd, reqid, BST_DENIED, NULL, 0, -1); }
 void brokermail_conn_closed(int conn) { (void)conn; }
+void brokerspell_handle(int conn, int fd, uint32_t reqid, int op, char *payload, uint32_t len) { (void)conn; (void)fd; (void)reqid; (void)op; (void)payload; (void)len; }
+void brokerspell_conn_closed(int conn) { (void)conn; }
 void brokermail_tick(void) {}
 int brokermail_pollfd(void) { return -1; }
 int brokermail_wants_write(int conn) { (void)conn; return 0; }
