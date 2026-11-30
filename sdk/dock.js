@@ -40,6 +40,8 @@ import { errorText } from './errors.js';
 import { notify } from './notify.js';
 import { restoredIds } from './sessionrestore.jsx';
 import * as fs from './fs.js';
+import { formatBytes } from './system.js';
+import { trashMenuItems } from './trashmenumodel.js';
 import {
   parseDockId, toTypedId, normalizePinned, ensureItems, moveItem, pinItem, unpinItem, isLocked, isMovable, cleanActions,
   LAUNCHER, LOCKED, FIRST, dockHideMode, dockHideSettings, dockCovered, DOCK_HIDE_MODES, dockSizes, dockBadgeMetrics,
@@ -427,7 +429,7 @@ function trashCheck(force) {
   trashAsking = true;
   const settle = (full) => {
     trashAsking = false;
-    if (full !== trashState.get().full) trashState.set({ full });
+    if (full !== trashState.get().full) { trashCounted = 0; trashState.set({ ...trashState.get(), full }); }
     if (trashAgain) { trashAgain = false; trashCheck(true); }
   };
   fs.trashFull().then((full) => settle(!!full), () => settle(false));
@@ -441,14 +443,35 @@ export function useTrash() {
 }
 export const refreshTrash = () => trashCheck(true);
 export const openTrash = () => wm.open('files', { args: { place: 'trash' } });
-export function emptyTrash() { try { fs.emptyTrash(); } finally { trashCheck(true); } }
-// Right-click on the Trash. onEmpty: the theme asks first (an in-app confirmation), then calls emptyTrash().
+export function emptyTrash() { try { fs.emptyTrash(); } finally { trashCheck(true); trashCounted = 0; } }
+// How much the home folder's Trash holds, for the Trash's menu (#303): { count, size }, counted on lord-server's
+// workers (a listing and a du of ~/.local/share/Trash/files, never trashList(), which measured every folder on the
+// interface's thread, #291). The disks' trashes aren't in it; trashFull() still says whether they hold something.
+export function countTrash() {
+  const dir = `${fs.home()}/.local/share/Trash/files`;
+  return Promise.all([fs.listAsync(dir).catch(() => []), fs.duAsync(dir, 3000).catch(() => null)])
+    .then(([list, du]) => ({ count: list.length, size: du && typeof du.size === 'number' ? du.size : null }));
+}
+// asked again when the menu opens, at most every 3 s; the answer goes into trashState (the menu draws again)
+let trashCounted = 0;
+function recountTrash() {
+  const now = Date.now();
+  if (now - trashCounted < 3000) return;
+  trashCounted = now;
+  countTrash().then((info) => { trashState.set({ ...trashState.get(), info }); }, () => {});
+}
+// Right-click on the Trash. onEmpty: the theme asks first (an in-app confirmation), then calls emptyTrash(). Put Back
+// All and Trash Settings open Files, which asks and shows them (its own confirmation and settings).
 export function trashMenu({ onEmpty }) {
-  return [
-    { label: t('shell.dock.open'), onClick: openTrash },
-    '-',
-    { label: t('shell.trash.empty'), disabled: !trashState.get().full, onClick: onEmpty },
-  ];
+  recountTrash();
+  const st = trashState.get();
+  const files = (args) => () => wm.open('files', { args: { place: 'trash', ...args, nonce: Date.now() } });
+  return trashMenuItems({
+    t, full: st.full, info: st.info || null, formatBytes,
+    open: openTrash,
+    openNew: () => wm.open('files', { new: true, args: { place: 'trash' } }), openNewLabel: t('shell.dock.newWindow'),
+    empty: onEmpty, restoreAll: files({ ask: 'restoreAll' }), settings: files({ sheet: 'trashSettings' }),
+  });
 }
 
 // ---- dragging (shared by the Dock and the taskbar) ----

@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "gedraaid",
   "quick.rotated": "Gedraaide afbeeldingen: {count}",
   "quick.rotatedCopy": "Gedraaide kopieën opgeslagen: {count}",
-  "quick.rotateFailed": "Kan {name} niet draaien"
+  "quick.rotateFailed": "Kan {name} niet draaien",
+  "side.remove": "Verwijder uit navigatiekolom",
+  "settings.sidebarOrderHint": "Sleep de favorieten in de navigatiekolom om hun volgorde te wijzigen.",
+  "settings.sidebarReset": "Herstel de gebruikelijke volgorde",
+  "trash.restoreAll": "Zet alles terug…",
+  "trash.isEmpty": "De prullenmand is leeg",
+  "trash.settings": "Instellingen prullenmand…",
+  "confirm.restoreAll": "Alles in de prullenmand terugzetten?",
+  "confirm.restoreAllDetail": "Elk onderdeel gaat terug naar de map waarin het stond.",
+  "trash.emptyAsk": "Leeg prullenmand…"
 }

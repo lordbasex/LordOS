@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "käännetty",
   "quick.rotated": "Käännettyjä kuvia: {count}",
   "quick.rotatedCopy": "Tallennettuja käännettyjä kopioita: {count}",
-  "quick.rotateFailed": "Kuvaa {name} ei voitu kääntää"
+  "quick.rotateFailed": "Kuvaa {name} ei voitu kääntää",
+  "side.remove": "Poista sivupalkista",
+  "settings.sidebarOrderHint": "Vedä sivupalkin suosikkeja muuttaaksesi niiden järjestystä.",
+  "settings.sidebarReset": "Palauta tavallinen järjestys",
+  "trash.restoreAll": "Palauta kaikki…",
+  "trash.isEmpty": "Roskakori on tyhjä",
+  "trash.settings": "Roskakorin asetukset…",
+  "confirm.restoreAll": "Palautetaanko kaikki roskakorissa oleva?",
+  "confirm.restoreAllDetail": "Jokainen kohde palaa kansioon, jossa se oli.",
+  "trash.emptyAsk": "Tyhjennä roskakori…"
 }

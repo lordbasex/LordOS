@@ -28,6 +28,8 @@
 # editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
 # backup_item_scene (0.8.9.6.4: Backups' item by the clock: off by default, idle and still, its menu with Back Up Now final for
 # Hands, the arrow turning while a backup runs and nothing else repainted, the error badge, Reduce motion's pulse; every theme).
+# files_sidebar_headless_scene (#303: Files' sidebar and folder glyphs: the home folder in three views, a Favorite's and the
+# Trash's right-click menus, Settings → Sidebar; run it with every official theme, dark and light, and in ar).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
 # launcher_terminal_scene (0.8.9.6.4: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →

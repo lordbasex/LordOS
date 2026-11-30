@@ -385,5 +385,14 @@
   "quick.rotatedSuffix": "повернуто",
   "quick.rotated": "Повернуто зображень: {count}",
   "quick.rotatedCopy": "Збережено повернутих копій: {count}",
-  "quick.rotateFailed": "Не вдалося повернути {name}"
+  "quick.rotateFailed": "Не вдалося повернути {name}",
+  "side.remove": "Вилучити з бічної панелі",
+  "settings.sidebarOrderHint": "Перетягуйте елементи Обраного на бічній панелі, щоб змінити їхній порядок.",
+  "settings.sidebarReset": "Повернути звичний порядок",
+  "trash.restoreAll": "Відновити все…",
+  "trash.isEmpty": "Кошик порожній",
+  "trash.settings": "Налаштування Кошика…",
+  "confirm.restoreAll": "Відновити весь вміст Кошика?",
+  "confirm.restoreAllDetail": "Кожен елемент повернеться до теки, де він був.",
+  "trash.emptyAsk": "Очистити Кошик…"
 }

@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "girada",
   "quick.rotated": "Imagens giradas: {count}",
   "quick.rotatedCopy": "Cópias giradas salvas: {count}",
-  "quick.rotateFailed": "Não foi possível girar {name}"
+  "quick.rotateFailed": "Não foi possível girar {name}",
+  "side.remove": "Remover da barra lateral",
+  "settings.sidebarOrderHint": "Arraste os Favoritos na barra lateral para mudar a ordem.",
+  "settings.sidebarReset": "Voltar à ordem habitual",
+  "trash.restoreAll": "Restaurar tudo…",
+  "trash.isEmpty": "O Lixo está vazio",
+  "trash.settings": "Configurações do Lixo…",
+  "confirm.restoreAll": "Restaurar tudo o que está no Lixo?",
+  "confirm.restoreAllDetail": "Cada item volta para a pasta onde estava.",
+  "trash.emptyAsk": "Esvaziar Lixo…"
 }

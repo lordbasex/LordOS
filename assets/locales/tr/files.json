@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "döndürülmüş",
   "quick.rotated": "Döndürülen resimler: {count}",
   "quick.rotatedCopy": "Kaydedilen döndürülmüş kopyalar: {count}",
-  "quick.rotateFailed": "{name} döndürülemedi"
+  "quick.rotateFailed": "{name} döndürülemedi",
+  "side.remove": "Kenar Çubuğundan Kaldır",
+  "settings.sidebarOrderHint": "Sıralarını değiştirmek için kenar çubuğundaki Sık Kullanılanları sürükleyin.",
+  "settings.sidebarReset": "Olağan Sırayı Geri Yükle",
+  "trash.restoreAll": "Tümünü Geri Koy…",
+  "trash.isEmpty": "Çöp Kutusu boş",
+  "trash.settings": "Çöp Kutusu Ayarları…",
+  "confirm.restoreAll": "Çöp Kutusundaki her şey geri konsun mu?",
+  "confirm.restoreAllDetail": "Her öğe bulunduğu klasöre geri döner.",
+  "trash.emptyAsk": "Çöp Kutusunu Boşalt…"
 }

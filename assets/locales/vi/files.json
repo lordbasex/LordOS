@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "đã xoay",
   "quick.rotated": "Ảnh đã xoay: {count}",
   "quick.rotatedCopy": "Bản sao đã xoay được lưu: {count}",
-  "quick.rotateFailed": "Không thể xoay {name}"
+  "quick.rotateFailed": "Không thể xoay {name}",
+  "side.remove": "Xóa khỏi thanh bên",
+  "settings.sidebarOrderHint": "Kéo các Mục ưa thích trong thanh bên để đổi thứ tự.",
+  "settings.sidebarReset": "Khôi phục thứ tự thông thường",
+  "trash.restoreAll": "Khôi phục tất cả…",
+  "trash.isEmpty": "Thùng rác trống",
+  "trash.settings": "Cài đặt Thùng rác…",
+  "confirm.restoreAll": "Khôi phục mọi thứ trong Thùng rác?",
+  "confirm.restoreAllDetail": "Mỗi mục sẽ trở về thư mục nơi nó đã ở.",
+  "trash.emptyAsk": "Dọn sạch Thùng rác…"
 }

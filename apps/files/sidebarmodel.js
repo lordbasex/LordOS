@@ -1,0 +1,75 @@
+// sidebarmodel.js — the order of Files' sidebar (GitHub #303, docs/FILES.md "Sidebar"). Favorites: Recents, Home,
+// Applications and the user folders, then the folders the person dragged there, in the order the person dragged them
+// to (prefs.sideOrder); a built-in item can be taken out (prefs.hiddenSide) and brought back from Files → Settings →
+// Sidebar. Locations: This Computer, Network, the disks and servers, the Trash last. Then the cloud accounts, then
+// Tags. Pure: node-tested by server/tests/files_sidebar_model_test.mjs.
+
+// the built-in Favorites, in their usual order
+export const FAV_BUILTIN = ['recent', 'home', 'apps', 'desktop', 'documents', 'downloads', 'pictures', 'music', 'videos'];
+export const LOCATION_ITEMS = ['computer', 'network', 'volumes', 'trash'];
+// what Files → Settings → Sidebar switches on and off
+export const SIDEBAR_ITEMS = [...FAV_BUILTIN, ...LOCATION_ITEMS, 'tags'];
+// the sections, top to bottom
+export const SECTIONS = ['favorites', 'locations', 'cloud', 'tags'];
+
+// a person's folder in the order: "fav:" and its path (a built-in id never has a colon)
+export const favKey = (path) => `fav:${path}`;
+export const isFavKey = (k) => typeof k === 'string' && k.startsWith('fav:');
+export const favPath = (k) => (isFavKey(k) ? k.slice(4) : null);
+
+// Every Favorites key in the person's order (the hidden ones too, so that one brought back is where it was).
+// saved: prefs.sideOrder (null: the usual order); builtins: the built-in ids there are here (a user folder that
+// doesn't exist isn't one), in FAV_BUILTIN's order; favPaths: the person's folders, oldest first.
+// A built-in missing from saved goes after the one before it in the usual order; a new folder of the person's, last.
+export function favoritesOrder(saved, builtins, favPaths) {
+  const all = [...builtins, ...(favPaths || []).map(favKey)];
+  if (!Array.isArray(saved) || !saved.length) return all;
+  const known = new Set(all);
+  const out = [];
+  for (const k of saved) if (known.has(k) && !out.includes(k)) out.push(k);
+  for (let i = 0; i < all.length; i++) {
+    const k = all[i];
+    if (out.includes(k)) continue;
+    if (isFavKey(k)) { out.push(k); continue; }
+    let at = 0;
+    for (let j = i - 1; j >= 0; j--) { const p = out.indexOf(all[j]); if (p >= 0) { at = p + 1; break; } }
+    out.splice(at, 0, k);
+  }
+  return out;
+}
+
+// What the sidebar shows of that order: without the built-ins the person took out.
+export const visibleFavorites = (order, hidden) => order.filter((k) => isFavKey(k) || !(hidden || []).includes(k));
+
+// Where a dragged item lands when dropped on another: before it when dragged up, after it when dragged down.
+export function dropSide(order, from, to) {
+  const a = order.indexOf(from), b = order.indexOf(to);
+  if (a < 0 || b < 0 || a === b) return null;
+  return a < b ? 'after' : 'before';
+}
+
+// The order after dragging `from` onto `to` (dropSide says which side); unchanged when either isn't in it.
+export function moveFavorite(order, from, to) {
+  const side = dropSide(order, from, to);
+  if (!side) return order;
+  const out = order.filter((k) => k !== from);
+  const at = out.indexOf(to) + (side === 'after' ? 1 : 0);
+  out.splice(at, 0, from);
+  return out;
+}
+
+// hiddenSide after taking an item out of the sidebar, or bringing it back
+export const hideItem = (hidden, id) => ((hidden || []).includes(id) ? hidden : [...(hidden || []), id]);
+export const showItem = (hidden, id) => (hidden || []).filter((x) => x !== id);
+
+// What prefs.sideOrder keeps: only what can be in it (a built-in id or a person's folder), at most 64.
+export function cleanOrder(order) {
+  if (!Array.isArray(order)) return null;
+  const out = [];
+  for (const k of order) {
+    if (typeof k !== 'string' || k.length > 4100 || out.includes(k)) continue;
+    if (FAV_BUILTIN.includes(k) || (isFavKey(k) && k.length > 5)) out.push(k);
+    if (out.length >= 64) break;
+  }
+  return out.length ? out : null;
+}

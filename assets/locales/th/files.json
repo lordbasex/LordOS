@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "หมุนแล้ว",
   "quick.rotated": "ภาพที่หมุน: {count}",
   "quick.rotatedCopy": "สำเนาที่หมุนซึ่งบันทึกไว้: {count}",
-  "quick.rotateFailed": "ไม่สามารถหมุน {name} ได้"
+  "quick.rotateFailed": "ไม่สามารถหมุน {name} ได้",
+  "side.remove": "ลบออกจากแถบด้านข้าง",
+  "settings.sidebarOrderHint": "ลากรายการโปรดในแถบด้านข้างเพื่อเปลี่ยนลำดับ",
+  "settings.sidebarReset": "คืนค่าลำดับปกติ",
+  "trash.restoreAll": "นำกลับทั้งหมด…",
+  "trash.isEmpty": "ถังขยะว่างเปล่า",
+  "trash.settings": "การตั้งค่าถังขยะ…",
+  "confirm.restoreAll": "นำทุกอย่างในถังขยะกลับหรือไม่",
+  "confirm.restoreAllDetail": "แต่ละรายการจะกลับไปยังโฟลเดอร์เดิม",
+  "trash.emptyAsk": "เทถังขยะ…"
 }

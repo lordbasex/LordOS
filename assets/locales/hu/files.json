@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "elforgatva",
   "quick.rotated": "Elforgatott képek: {count}",
   "quick.rotatedCopy": "Mentett elforgatott másolatok: {count}",
-  "quick.rotateFailed": "Nem sikerült elforgatni: {name}"
+  "quick.rotateFailed": "Nem sikerült elforgatni: {name}",
+  "side.remove": "Eltávolítás az oldalsávról",
+  "settings.sidebarOrderHint": "Húzd az oldalsáv Kedvenceit a sorrendjük módosításához.",
+  "settings.sidebarReset": "A szokásos sorrend visszaállítása",
+  "trash.restoreAll": "Összes visszahelyezése…",
+  "trash.isEmpty": "A Kuka üres",
+  "trash.settings": "Kuka beállításai…",
+  "confirm.restoreAll": "Visszahelyezed a Kuka teljes tartalmát?",
+  "confirm.restoreAllDetail": "Minden elem visszakerül abba a mappába, ahol volt.",
+  "trash.emptyAsk": "Kuka ürítése…"
 }

@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "回転",
   "quick.rotated": "回転した画像: {count}",
   "quick.rotatedCopy": "保存した回転コピー: {count}",
-  "quick.rotateFailed": "{name} を回転できませんでした"
+  "quick.rotateFailed": "{name} を回転できませんでした",
+  "side.remove": "サイドバーから削除",
+  "settings.sidebarOrderHint": "サイドバーのよく使う項目をドラッグして順番を変更できます。",
+  "settings.sidebarReset": "通常の順番に戻す",
+  "trash.restoreAll": "すべて戻す…",
+  "trash.isEmpty": "ゴミ箱は空です",
+  "trash.settings": "ゴミ箱の設定…",
+  "confirm.restoreAll": "ゴミ箱の中身をすべて戻しますか？",
+  "confirm.restoreAllDetail": "各項目は元のフォルダに戻ります。",
+  "trash.emptyAsk": "ゴミ箱を空にする…"
 }

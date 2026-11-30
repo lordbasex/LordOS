@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "rotated",
   "quick.rotated": "Pictures rotated: {count}",
   "quick.rotatedCopy": "Rotated copies saved: {count}",
-  "quick.rotateFailed": "Couldn't rotate {name}"
+  "quick.rotateFailed": "Couldn't rotate {name}",
+  "side.remove": "Remove from Sidebar",
+  "settings.sidebarOrderHint": "Drag the Favorites in the sidebar to change their order.",
+  "settings.sidebarReset": "Restore the Usual Order",
+  "trash.restoreAll": "Put Back All…",
+  "trash.isEmpty": "The Trash is empty",
+  "trash.settings": "Trash Settings…",
+  "confirm.restoreAll": "Put back everything in the Trash?",
+  "confirm.restoreAllDetail": "Each item goes back to the folder it was in.",
+  "trash.emptyAsk": "Empty Trash…"
 }

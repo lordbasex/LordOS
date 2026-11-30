@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "घुमाई गई",
   "quick.rotated": "घुमाई गई तस्वीरें: {count}",
   "quick.rotatedCopy": "सहेजी गई घुमाई प्रतियाँ: {count}",
-  "quick.rotateFailed": "{name} घुमाई नहीं जा सकी"
+  "quick.rotateFailed": "{name} घुमाई नहीं जा सकी",
+  "side.remove": "साइडबार से हटाएँ",
+  "settings.sidebarOrderHint": "क्रम बदलने के लिए साइडबार में पसंदीदा को खींचें।",
+  "settings.sidebarReset": "सामान्य क्रम वापस लाएँ",
+  "trash.restoreAll": "सब वापस रखें…",
+  "trash.isEmpty": "ट्रैश खाली है",
+  "trash.settings": "ट्रैश सेटिंग्स…",
+  "confirm.restoreAll": "ट्रैश में सब कुछ वापस रखें?",
+  "confirm.restoreAllDetail": "हर आइटम उसी फ़ोल्डर में लौटता है जहाँ वह था।",
+  "trash.emptyAsk": "ट्रैश खाली करें…"
 }

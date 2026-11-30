@@ -1,27 +1,72 @@
 // fileglyphs.jsx — file icons, for Files and the system file dialog: folder, document by kind (with
-// the extension) and image thumbnails. Drawn with nodes (no images), except the thumbnails.
+// the extension) and image thumbnails. Drawn with nodes (no images), except the thumbnails and the special folders'
+// glyphs (#303, sdk/folderglyphs.js: pixels).
 import { View, Text, Image } from '@lordos/runtime';
 import { useThumb } from './media.js';
 import { kindOf, extOf, isImage, thumbSrc, KIND_COLOR } from './filekinds.js';
 import { PackIcon } from './appskins.jsx';
+import { folderKindMap, folderKindOf } from './folderkinds.js';
+import { folderGlyphPixels } from './folderglyphs.js';
+import * as fs from './fs.js';
+
+// The special folders (GitHub #303, sdk/folderkinds.js): the home folder's user-dirs.dirs and folders, read again at
+// most every 5 s (a folder renamed in Settings or by xdg-user-dirs-update shows its glyph on the next look).
+let kinds = null, kindsAt = 0;
+export function specialFolders() {
+  const now = Date.now();
+  if (kinds && now - kindsAt < 5000) return kinds;
+  kindsAt = now;
+  try {
+    const home = fs.home();
+    let conf = '';
+    try { conf = fs.read('.config/user-dirs.dirs'); } catch (e) { /* no xdg-user-dirs */ }
+    let existing;
+    try { existing = new Set(lord.fs.list(home).filter((e) => e.dir).map((e) => e.name)); } catch (e) { existing = new Set(); }
+    kinds = folderKindMap(home, conf, existing);
+  } catch (e) { kinds = new Map(); }
+  return kinds;
+}
+export const folderKindAt = (path) => folderKindOf(path, specialFolders());
+
+// a special folder's glyph alone (the sidebar's, 16 px), in color (the theme's accent)
+export function PlaceIcon({ kind, size = 16, color }) {
+  const px = folderGlyphPixels(kind, size, color || '#0a84ff');
+  return px ? <Image pixels={px} style={{ width: size, height: size }} /> : null;
+}
 
 // tint: a tag's color (#rrggbb): the folder is drawn in it instead of blue
 const mix = (hex, to, k) => {
   const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (to - v) * k));
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 };
-export function FolderGlyph({ size: s, special, tint }) {
+const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+// kind: a special folder's (folderkinds.js): its glyph on the folder's front, in a darker shade of the folder
+export function FolderGlyph({ size: s, special, tint, kind }) {
   const t = /^#[0-9a-f]{6}$/i.test(tint || '') ? tint : null;
   const tab = t ? mix(t, 0, 0.12) : '#2f8cf0', top = t ? mix(t, 255, 0.45) : '#8fd0ff', bottom = t || '#3c9cff';
+  const g = kind && !special ? Math.round(s * 0.44) : 0;
+  const px = g >= 7 ? folderGlyphPixels(kind, g, t ? rgba(mix(t, 0, 0.55), 0.6) : 'rgba(12,74,156,0.55)') : null;
   return (
     <View style={{ width: s, height: s, justifyContent: 'center' }}>
       <View style={{ width: s, height: s * 0.8 }}>
         <View style={{ position: 'absolute', left: 0, top: 0, width: s * 0.42, height: s * 0.24, borderRadius: s * 0.07, backgroundColor: tab }} />
         <View style={{ position: 'absolute', left: 0, top: s * 0.11, width: s, height: s * 0.69, borderRadius: s * 0.09,
           background: `linear-gradient(180deg, ${top}, ${bottom})` }} />
+        {px ? <Image pixels={px} style={{ position: 'absolute', left: (s - g) / 2, top: s * 0.11 + (s * 0.69 - g) / 2 + s * 0.02, width: g, height: g }} /> : null}
         {special ? <Text style={{ position: 'absolute', left: 0, right: 0, top: s * 0.28, textAlign: 'center', fontSize: s * 0.3,
           fontWeight: 700, color: 'rgba(16,80,160,0.55)' }}>{special}</Text> : null}
       </View>
+    </View>
+  );
+}
+
+// New Folder's button (Files' toolbar and the file dialog's): a folder with a plus on it, as large as the toolbar's
+// other glyphs (#303: the 18 px one looked smaller than Back and Forward next to it)
+export function NewFolderGlyph({ size = 22 }) {
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'center' }}>
+      <FolderGlyph size={size} />
+      <Text style={{ position: 'absolute', left: 0, right: 0, top: size * 0.16, fontSize: Math.round(size * 0.68), lineHeight: Math.round(size * 0.68), fontWeight: 700, color: '#ffffff', textAlign: 'center' }}>+</Text>
     </View>
   );
 }
@@ -61,17 +106,22 @@ export function EntryIcon({ e, size, dark, thumb = true, tint }) {
   if (e.netHost || e.netWay) return <ComputerGlyph size={size} way={!!e.netWay} />;
   if (e.Icon) return <e.Icon size={size} />;
   const kind = kindOf(e);
+  const fk = kind === 'folder' ? (e.folderKind !== undefined ? e.folderKind : folderKindAt(e.path)) : null;
   if (kind === 'folder' && e.locked) {
     // a folder the user can't open (This computer): the system's permissions say no
     return (
       <View style={{ width: size, height: size }}>
-        <FolderGlyph size={size} special={e.special} tint={tint} />
+        <FolderGlyph size={size} special={e.special} tint={tint} kind={fk} />
         <Text style={{ position: 'absolute', right: 0, bottom: 0, fontSize: Math.max(9, Math.round(size * 0.32)) }}>🔒</Text>
       </View>
     );
   }
-  // a style pack's file-type icons (appskins.jsx): 'folder' and each kind (text, code, pdf, image…), else ours
-  if (kind === 'folder') return <PackIcon group="files" name="folder" size={size} fallback={<FolderGlyph size={size} special={e.special} tint={tint} />} />;
+  // a style pack's file-type icons (appskins.jsx): 'folder' and each kind (text, code, pdf, image…), else ours; a
+  // special folder: the pack's 'folder-<kind>' (folder-documents…), else its 'folder' (told the kind), else ours
+  if (kind === 'folder') {
+    const own = <PackIcon group="files" name="folder" size={size} props={{ folderKind: fk }} fallback={<FolderGlyph size={size} special={e.special} tint={tint} kind={fk} />} />;
+    return fk ? <PackIcon group="files" name={`folder-${fk}`} size={size} fallback={own} /> : own;
+  }
   if (thumb && isImage(e) && size >= 32 && e.size < 24 * 1024 * 1024) {
     return (
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>

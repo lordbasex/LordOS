@@ -97,14 +97,16 @@ const entries = [
 const vm = F.filesViewModel({
   loc: { type: 'dir', path: '/h' }, title: 'Home', crumbs: [{ label: 'Home', folder: true }], readOnly: false, writable: true,
   canBack: true, canForward: false, canUp: false, view: 'icons', views: ['icons', 'list'], sort: { by: 'name', desc: false }, zoom: 0, query: '',
-  items: entries, selected: new Set(['/h/a.txt']), cut: new Set(), renaming: null, places: [{ id: 'home', label: 'Home', kind: 'folder', selected: true, extra: 1 }],
-  statusText: '1 of 2 selected', canPaste: false, FileIcon: fn,
+  items: entries, selected: new Set(['/h/a.txt']), cut: new Set(), renaming: null, places: [{ id: 'home', label: 'Home', kind: 'folder', folder: 'home', selected: true, extra: 1 }],
+  statusText: '1 of 2 selected', canPaste: false, FileIcon: fn, folderKindOf: (p) => (p === '/h/Docs' ? 'documents' : null),
 }, { open: fn });
-eq('items are copies with only what a skin needs', Object.keys(vm.items[1]), ['key', 'name', 'label', 'dir', 'size', 'mtime', 'kind', 'ext', 'selected', 'cut', 'renaming']);
+eq('items are copies with only what a skin needs', Object.keys(vm.items[1]), ['key', 'name', 'label', 'dir', 'size', 'mtime', 'kind', 'folder', 'ext', 'selected', 'cut', 'renaming']);
 eq('kinds', vm.items.map((x) => x.kind), ['folder', 'text']);
+eq('a special folder says its kind (#303), a file and an ordinary folder null', vm.items.map((x) => x.folder), ['documents', null]);
 eq('selection', [vm.selection.count, vm.selection.keys], [1, ['/h/a.txt']]);
 eq('details of the selected item', vm.details.name, 'a.txt');
-eq('places keep their own fields only', Object.keys(vm.places[0]), ['id', 'label', 'kind', 'selected']);
+eq('places keep their own fields only', Object.keys(vm.places[0]), ['id', 'label', 'kind', 'folder', 'selected']);
+eq('a place says its folder kind (#303)', vm.places[0].folder, 'home');
 eq('history', vm.history, { back: true, forward: false, up: false });
 ok('the actions are Files\'', vm.actions.open === fn);
 

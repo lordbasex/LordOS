@@ -385,5 +385,14 @@
   "quick.rotatedSuffix": "повёрнуто",
   "quick.rotated": "Повёрнуто изображений: {count}",
   "quick.rotatedCopy": "Сохранено повёрнутых копий: {count}",
-  "quick.rotateFailed": "Не удалось повернуть {name}"
+  "quick.rotateFailed": "Не удалось повернуть {name}",
+  "side.remove": "Убрать из боковой панели",
+  "settings.sidebarOrderHint": "Перетаскивайте элементы Избранного в боковой панели, чтобы изменить их порядок.",
+  "settings.sidebarReset": "Вернуть обычный порядок",
+  "trash.restoreAll": "Восстановить всё…",
+  "trash.isEmpty": "Корзина пуста",
+  "trash.settings": "Настройки Корзины…",
+  "confirm.restoreAll": "Восстановить всё содержимое Корзины?",
+  "confirm.restoreAllDetail": "Каждый объект вернётся в папку, где он был.",
+  "trash.emptyAsk": "Очистить Корзину…"
 }
