@@ -665,6 +665,7 @@
   "sys.unknown": "Eroare necunoscută",
   "sys.writeFailed": "{path} nu a putut fi scris",
   "term.createFailed": "Terminalul nu a putut fi creat",
+  "term.dupFailed": "Această conexiune nu mai poate fi duplicată",
   "tz.unknown": "Fus orar necunoscut: {zone}",
   "users.avatarFailed": "Imaginea nu a putut fi salvată",
   "users.avatarNotAllowed": "Doar un administrator poate schimba imaginea altui utilizator",

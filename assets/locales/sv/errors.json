@@ -664,6 +664,7 @@
   "sys.unknown": "Okänt fel",
   "sys.writeFailed": "Kunde inte skriva {path}",
   "term.createFailed": "Kunde inte skapa terminalen",
+  "term.dupFailed": "Den här anslutningen kan inte längre dupliceras",
   "tz.unknown": "Okänd tidszon: {zone}",
   "users.avatarFailed": "Kunde inte spara bilden",
   "users.avatarNotAllowed": "Bara en administratör kan ändra en annan användares bild",

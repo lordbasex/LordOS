@@ -664,6 +664,7 @@
   "sys.unknown": "Error desconocido",
   "sys.writeFailed": "No se pudo escribir {path}",
   "term.createFailed": "No se pudo crear la terminal",
+  "term.dupFailed": "Esta conexión ya no se puede duplicar",
   "tz.unknown": "Zona horaria desconocida: {zone}",
   "users.avatarFailed": "No se pudo guardar la imagen",
   "users.avatarNotAllowed": "Solo un administrador cambia la imagen de otro usuario",

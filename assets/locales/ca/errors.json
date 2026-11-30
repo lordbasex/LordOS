@@ -664,6 +664,7 @@
   "sys.unknown": "Error desconegut",
   "sys.writeFailed": "No s’ha pogut escriure {path}",
   "term.createFailed": "No s’ha pogut crear el terminal",
+  "term.dupFailed": "Aquesta connexió ja no es pot duplicar",
   "tz.unknown": "Fus horari desconegut: {zone}",
   "users.avatarFailed": "No s’ha pogut desar la imatge",
   "users.avatarNotAllowed": "Només un administrador pot canviar la imatge d’un altre usuari",

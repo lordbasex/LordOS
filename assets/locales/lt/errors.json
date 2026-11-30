@@ -665,6 +665,7 @@
   "sys.unknown": "Nežinoma klaida",
   "sys.writeFailed": "Nepavyko įrašyti {path}",
   "term.createFailed": "Nepavyko sukurti terminalo",
+  "term.dupFailed": "Šio ryšio nebegalima dubliuoti",
   "tz.unknown": "Nežinoma laiko juosta: {zone}",
   "users.avatarFailed": "Nepavyko įrašyti paveikslėlio",
   "users.avatarNotAllowed": "Kito naudotojo paveikslėlį keisti gali tik administratorius",

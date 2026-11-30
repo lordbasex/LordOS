@@ -664,6 +664,7 @@
   "sys.unknown": "Erreur inconnue",
   "sys.writeFailed": "Impossible d’écrire {path}",
   "term.createFailed": "Impossible de créer le terminal",
+  "term.dupFailed": "Cette connexion ne peut plus être dupliquée",
   "tz.unknown": "Fuseau horaire inconnu : {zone}",
   "users.avatarFailed": "Impossible d’enregistrer l’image",
   "users.avatarNotAllowed": "Seul un administrateur peut modifier l’image d’un autre utilisateur",

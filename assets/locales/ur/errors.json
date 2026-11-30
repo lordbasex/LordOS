@@ -664,6 +664,7 @@
   "sys.unknown": "نامعلوم خرابی",
   "sys.writeFailed": "{path} لکھا نہیں جا سکا",
   "term.createFailed": "ٹرمینل نہیں بن سکا",
+  "term.dupFailed": "اس کنکشن کی اب نقل نہیں بنائی جا سکتی",
   "tz.unknown": "نامعلوم ٹائم زون: {zone}",
   "users.avatarFailed": "تصویر محفوظ نہیں ہو سکی",
   "users.avatarNotAllowed": "صرف ایڈمنسٹریٹر ہی کسی دوسرے صارف کی تصویر بدل سکتا ہے",

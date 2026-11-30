@@ -664,6 +664,7 @@
   "sys.unknown": "Tuntematon virhe",
   "sys.writeFailed": "Kohdetta {path} ei voitu kirjoittaa",
   "term.createFailed": "Päätettä ei voitu luoda",
+  "term.dupFailed": "Tätä yhteyttä ei voi enää monistaa",
   "tz.unknown": "Tuntematon aikavyöhyke: {zone}",
   "users.avatarFailed": "Kuvaa ei voitu tallentaa",
   "users.avatarNotAllowed": "Vain järjestelmänvalvoja voi vaihtaa toisen käyttäjän kuvan",

@@ -663,6 +663,7 @@
   "sys.unknown": "未知的錯誤",
   "sys.writeFailed": "無法寫入 {path}",
   "term.createFailed": "無法建立終端機",
+  "term.dupFailed": "此連線已無法複製",
   "tz.unknown": "未知的時區：{zone}",
   "users.avatarFailed": "無法儲存圖片",
   "users.avatarNotAllowed": "只有管理者可以變更其他使用者的圖片",

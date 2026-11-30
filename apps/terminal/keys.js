@@ -35,6 +35,7 @@ export function comboOf(e) {
 export const DEFAULT_BINDINGS = {
   newTab: ['Super+t', 'Ctrl+Shift+t'],
   newWindow: ['Super+n', 'Ctrl+Shift+n'],
+  duplicate: ['Super+Shift+t'],
   closePane: ['Super+w', 'Ctrl+Shift+w'],
   closeTab: ['Super+Shift+w'],
   splitRight: ['Super+d', 'Ctrl+Shift+d'],

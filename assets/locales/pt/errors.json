@@ -664,6 +664,7 @@
   "sys.unknown": "Erro desconhecido",
   "sys.writeFailed": "Não foi possível gravar {path}",
   "term.createFailed": "Não foi possível criar o terminal",
+  "term.dupFailed": "Esta conexão não pode mais ser duplicada",
   "tz.unknown": "Fuso horário desconhecido: {zone}",
   "users.avatarFailed": "Não foi possível salvar a imagem",
   "users.avatarNotAllowed": "Só um administrador pode alterar a imagem de outro usuário",

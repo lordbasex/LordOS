@@ -59,6 +59,14 @@ async function open(sid, it, tries = 0) {
 
 // a new connection: the profile's forwards, one notice for those that opened and one for local ports already taken
 async function connected(sid, pid) {
+  // a Duplicate Connection riding another tab's master (state.js duplicate): that tab's ssh holds the profile's forwards;
+  // a later ssh of this session (another pid) gets them as usual
+  const ride = meta.get()[sid]?.dupRide;
+  if (ride === true || ride === pid) {
+    if (ride === true) patchMeta(Number(sid), { dupRide: pid });
+    forwards.set((all) => ({ ...all, [sid]: { pid, items: [] } }));
+    return;
+  }
   const list = applyFree((getProfile(meta.get()[sid]?.profile).forwards || []).filter((f) => f && f.enabled !== false).map(cleanForward).filter(Boolean), freed.get(Number(sid)));
   const items = list.map((f) => ({ ...f, key: ++seq, local: 0, state: 'wait', error: '', own: false }));
   forwards.set((all) => ({ ...all, [sid]: { pid, items } }));

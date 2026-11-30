@@ -663,6 +663,7 @@
   "sys.unknown": "알 수 없는 오류",
   "sys.writeFailed": "{path}에 쓸 수 없습니다",
   "term.createFailed": "터미널을 만들 수 없습니다",
+  "term.dupFailed": "이 연결은 더 이상 복제할 수 없습니다",
   "tz.unknown": "알 수 없는 시간대: {zone}",
   "users.avatarFailed": "사진을 저장할 수 없습니다",
   "users.avatarNotAllowed": "관리자만 다른 사용자의 사진을 바꿀 수 있습니다",

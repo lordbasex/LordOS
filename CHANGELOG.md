@@ -10,6 +10,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **Terminal: Duplicate Connection** (requested by the maintainer; [docs/TERMINAL.md](docs/TERMINAL.md) "Duplicate
+  Connection"). A tab's right click now has **Duplicate Connection** on a tab that runs `ssh` and **Duplicate Tab** on
+  a local one, also in Shell (❖⇧T, a new shortcut in Preferences → Keys), plus **Duplicate in Split Pane › Right /
+  Below**. The copy opens next to the tab with its title and the next free number ("KAMAILIO – 54.233.249.31 (2)"),
+  its color and its profile. An ssh copy rides the tab's own connection through the master the shell integration
+  already makes for Files mode (`ssh -S <socket> -o ControlMaster=no`): no password, code or host key again, and it
+  opens at once; a copy of a copy rides the same master. With no live master the item says "new sign-in" and the
+  copy signs in again, through the tab's profile when that profile opens that server, else the same `[-p port]
+  [-l user] -- host`. A local copy opens in the same directory. Nothing is offered for a Machines guest's shell, a tmux
+  -CC tab or an ssh whose host or user name has unusual characters. A copy riding another tab's master doesn't open
+  the profile's port forwards again, and Files mode stays with the first tab.
+  - **How:** `lord.term.create({ duplicate: sid })` takes only a session id; the same login shell starts and
+    lord-server types one line into it, as for a terminal app (`term_set_app_line`). The line is built in C
+    (`server/src/term/termdup.c`) from what lord-server knows about that tab: its pty's foreground process must be a
+    root-owned `ssh` executable (`/proc/<pid>/exe`); user, host and port come from its `/proc/<pid>/cmdline`
+    (`tcap_target`, as Passwords in the Terminal reads it); its master is a socket in the integration's 0700 folder
+    named by a shell of that tab's own process tree and answering `MUX_C_ALIVE_CHECK` with that ssh's pid, or the
+    socket a copy's ssh was given with `-S`. Every word is checked against a closed set of characters, so the line
+    needs no quoting in bash, zsh or fish; anything else throws `term.dupFailed` and nothing starts.
+    `lord.term.dupTarget(sid)` (read-only) tells the menu what would open. lord-server runs no program and opens no
+    channel for it.
+  - **Tests:** `build/termdup-test` (the words, the line, a process whose argv[0] says ssh but isn't) and
+    `tests/termdup_e2e.sh` (real OpenSSH as the user: a private sshd, a master as the integration makes it, the built
+    line run with `BatchMode` and no key, so only the master lets it in; a copy of a copy; another tab's master not
+    taken; no master; a dead master), both in `make test`; `tests/terminal_dup_test.mjs` (40 checks: the menu for
+    ssh, local and dead-master tabs, the tabs nothing is offered for, the profile fallback, the titles). Checked on a
+    headless QA desktop (`lordos-mcp --headless terminal`) against a private sshd.
+  - Strings in all 35 languages (`terminal.action.duplicate`, `terminal.dup.*`, `term.dupFailed`).
+
 ### Fixed
 
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer

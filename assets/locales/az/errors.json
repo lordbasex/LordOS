@@ -664,6 +664,7 @@
   "sys.unknown": "Naməlum xəta",
   "sys.writeFailed": "{path} yazılmadı",
   "term.createFailed": "Terminalı yaratmaq mümkün olmadı",
+  "term.dupFailed": "Bu bağlantı artıq təkrarlana bilməz",
   "tz.unknown": "Naməlum saat qurşağı: {zone}",
   "users.avatarFailed": "Şəkli saxlamaq mümkün olmadı",
   "users.avatarNotAllowed": "Başqa istifadəçinin şəklini yalnız administrator dəyişə bilər",

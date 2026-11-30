@@ -664,6 +664,7 @@
   "sys.unknown": "অজানা ত্রুটি",
   "sys.writeFailed": "{path} লেখা যায়নি",
   "term.createFailed": "টার্মিনাল তৈরি করা যায়নি",
+  "term.dupFailed": "এই সংযোগটি আর ডুপ্লিকেট করা যাবে না",
   "tz.unknown": "অজানা সময় অঞ্চল: {zone}",
   "users.avatarFailed": "ছবিটি সংরক্ষণ করা যায়নি",
   "users.avatarNotAllowed": "শুধু একজন প্রশাসক অন্য ব্যবহারকারীর ছবি বদলাতে পারেন",
