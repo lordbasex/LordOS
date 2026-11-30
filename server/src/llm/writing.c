@@ -184,7 +184,7 @@ static size_t message(char *o, size_t cap, const char *role, const char *task, c
 char *wr_request(int action, const char *target, const char *text, const char *nonce) {
     if (!text || !nonce || strlen(nonce) != 16 || !text_ok(text, strlen(text))) return NULL;
     for (int i = 0; i < 16; i++) if (!strchr("0123456789abcdef", nonce[i])) return NULL;
-    char task[256];
+    char task[512];          /* the fix task alone is 312 bytes: 256 cut its last sentence */
     Shot tr[2];
     const Shot *shots;
     size_t nshots;

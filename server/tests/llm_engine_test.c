@@ -119,6 +119,8 @@ static void writing_pure(void) {
     CHECK(b && strstr(b, "\"content\":\"Proofread this text.") && strstr(b, "Hola, ¿qué haces?") &&
           strstr(b, "\"role\":\"assistant\"") && strstr(b, "\"top_k\":20") && strstr(b, "\"enable_thinking\":false"),
           "the fix request: its task, its examples and its sampling");
+    /* the whole task, its last sentence too (task[] was 256 bytes and cut the 312-byte fix task) */
+    CHECK(b && strstr(b, "Answer in the language of the text, keeping its words and meaning.\\u000a<<<TEXT"), "the fix task is kept whole");
     /* (BUG-1 of the 0.8.9.6.2 QA) Spanish's joined and split words: named in the task, and a short worked example last */
     CHECK(b && strstr(b, "nose → no sé") && strstr(b, "No sé si mañana puedo ir, a ver qué pasa") &&
           strstr(b, "No sé si llego a tiempo. A ver qué dice el jefe.") &&
