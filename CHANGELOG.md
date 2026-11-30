@@ -1147,6 +1147,9 @@ the release:
 
 
 ### Fixed
+- **✨ AI Writing: Correct got its whole task** (`server/src/llm/writing.c`). The fixed task was copied into a 256-byte
+  buffer, and Correct's is 312 bytes: its last sentence ("Answer in the language of the text, keeping its words and
+  meaning.") never reached the model. The buffer is 512 bytes; `llm-engine-test` checks the task is kept whole.
 - **A finished backup or restore is logged as information, not as an error** (QA ws188). The log line after each
   backup and restore always listed "0 errors" and "0 item(s) failed", and the log reader takes those words as an error,
   so a restore that worked showed as ERROR in the session log. The error counts are now written only when there were
