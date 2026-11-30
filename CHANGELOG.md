@@ -10,6 +10,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
+  version 2; it replaced the `install.sh` of the 0.8.9.6.3-beta release on 2026-11-30, with `SHA256SUMS` re-signed and
+  the tag unchanged). `lordos` 0.8.9.6.3 recommends `lordos-themes`, `lordos-machines` and `lordos-databases`, but on a
+  fresh Debian 13 the LordOS repository is only added by the package's `postinst`, so apt had nowhere to take the two
+  optional apps' packages from and skipped them silently; the Store's update never brings them later either, since it
+  only adds the Recommends a new version adds (`server/src/pkg/resolve.c` `enqueue_new_recommends`). The installer
+  fetched only `lordos-themes` from the release. Now one function (`get_recommends`, which replaces `get_themes`) takes
+  every package `lordos` recommends from the same release, `<package>_<lordos version>_<arch>.deb` (or `_all.deb`
+  for `lordos-themes`), only when `lordos`'s `Recommends` names it, with the same checks as the others: the SHA-256
+  from the Ed25519-signed `SHA256SUMS`, a root-owned copy checked again, and `dpkg-deb` fields (`Package`,
+  `Architecture`, and `Depends` starting with `lordos (= <this version>)`). `--deb FILE` takes them from the folder
+  of `FILE`. On an upgrade it never brings back a package the person removed: one is added on a first install, when
+  it is installed (it moves with `lordos`, which it depends on exactly), or when the installed `lordos` didn't
+  recommend it yet, the rule apt and the Store's update follow. `APT::Install-Recommends "false"` leaves all three
+  out; `--no-extras` still only concerns the ISO's sound and font packages. The summary lists the recommended
+  packages it installed. Usage text, [docs/INSTALL-DEBIAN.md](docs/INSTALL-DEBIAN.md) and
+  [docs/PACKAGES.md](docs/PACKAGES.md) ("Optional LordOS apps") updated; the rule for `lordos.org/install.sh` is now
+  that it matches the latest release's `install.sh` asset, and [docs/RELEASING.md](docs/RELEASING.md) says how to
+  replace that asset in a published release.
+- **Raspberry Pi image build: `libsystemd-dev` in the build packages** (`tools/rpi/build-img.sh`): without it `make`
+  leaves `lord-vmdisplay` out (it links libsystemd for logind, `server/mk/vm.mk`), and `mkdeb-machines.sh` then
+  refuses to build the arm64 `lordos-machines` there.
+- **docs/RELEASING.md: `tools/upscale/fetch-ncnn.sh` before `make -C server RELEASE=1`** on each build VM: without its
+  pinned ncnn `lord-upscale` is not built and `mkdeb.sh` refuses the package.
+
 ## [0.8.9.6.3-beta] - 2026-11-30
 
 An update of the package through the Store and `apt`, with no new images. **Desktop styles**: Settings → Appearance is a

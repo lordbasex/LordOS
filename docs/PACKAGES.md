@@ -285,8 +285,8 @@ the LordOS apps filter. Links open an item's page with `{ page: 'lordos', native
 ### Optional LordOS apps
 
 (Since 0.8.9.6.3. Approved by the maintainer on 2026-11-29.) **Machines** and
-**Databases** are optional: a new system (the ISO, the Raspberry Pi image, `install.sh` on Debian) doesn't have them,
-and Store → LordOS apps offers each as a card (its own icon, Install, Open, Remove) at the top of the shop.
+**Databases** are optional: a new system from the ISO or the Raspberry Pi image doesn't have them, and Store → LordOS
+apps offers each as a card (its own icon, Install, Open, Remove) at the top of the shop.
 
 - **What is optional is the programs, not the app.** `apps/machines` and `apps/databases` stay in every desktop's
   bundle, verified with `code-manifest.json` like every native app. Their programs are two packages of LordOS's
@@ -315,7 +315,10 @@ and Store → LordOS apps offers each as a card (its own icon, Install, Open, Re
   unpack order. The Store's update installs the Recommends a new version adds (`server/src/pkg/resolve.c`
   `enqueue_new_recommends`), as apt does: every system updated from 0.8.9.6.2 or older gets both, a person who removes
   one keeps it removed (the next `lordos` recommends it already), and a new system never gets them by an update. The
-  images install no Recommends and don't name them. No migration: no file changes meaning, only owner.
+  images install no Recommends and don't name them. `install.sh` on Debian (installer version 2, 2026-11-30) installs
+  both with `lordos` on a first install, from the same release and checked against its signed `SHA256SUMS`, and on an
+  upgrade follows the same rule as the Store (installed ones move with `lordos`, a removed one stays out;
+  [INSTALL-DEBIAN.md](INSTALL-DEBIAN.md)). No migration: no file changes meaning, only owner.
 - **Removing** (the item's page, Remove): refused while a machine runs (the page says why; `prerm` refuses too, for
   apt). `lordos-machines`' `postrm` deletes root's cache of downloaded installer images and checksum lists
   (`/var/lib/lordos/machines`) and the kvm udev rule only while it says what LordOS writes, and reloads logind. It never
