@@ -1127,6 +1127,57 @@ def cursor_eye():
         a.close()
 
 
+def mail_add_account(a, x, y, w, h):
+    """Mail's primary Add Account button in its empty message list, on the display's picture: below the title band, the
+    widest block of rows where one run of a saturated (accent) colour, with its white label, starts and ends at the same
+    columns (the sidebar's selected row is narrower, the search band spans the window, New Message is smaller); its
+    centre in desktop coordinates, or None. Waits up to 6 s for it to be drawn."""
+    t0 = time.time()
+    while True:
+        if a.hook('frame output').startswith('ok'):
+            fw, fh, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            x0, x1 = max(0, x), min(fw, x + w)
+            boxes, open_ = [], []                        # open_: [left, width, top, bottom] still growing
+            for yy in range(max(0, y + 90), min(fh, y + h - 4)):
+                # a run: accent pixels, and inside it the label's white and its anti-aliased edges (light), with gaps
+                # of at most 3 columns
+                runs, run, start, gap = [], 0, 0, 0
+                for xx in range(x0, x1 + 1):
+                    hit = False
+                    if xx < x1:
+                        o = (yy * fw + xx) * 3
+                        r, g, b = px[o], px[o + 1], px[o + 2]
+                        hit = max(r, g, b) - min(r, g, b) > 80 or (run > 0 and min(r, g, b) > 150)
+                    if hit:
+                        if not run:
+                            start = xx
+                        run, gap = xx - start + 1, 0
+                    elif run:
+                        gap += 1
+                        if gap > 3 or xx == x1:
+                            if 60 <= run <= w // 2:
+                                runs.append((start, run))
+                            run, gap = 0, 0
+                grown = []
+                for bx in open_:
+                    m = next((r for r in runs if abs(r[0] - bx[0]) <= 3 and abs(r[1] - bx[1]) <= 6), None)
+                    if m:
+                        runs.remove(m)
+                        bx[3] = yy
+                        grown.append(bx)
+                    else:
+                        boxes.append(bx)
+                open_ = grown + [[r[0], r[1], yy, yy] for r in runs]
+            boxes += open_
+            boxes = [bx for bx in boxes if 18 <= bx[3] - bx[2] + 1 <= 60]
+            if boxes:
+                bx = max(boxes, key=lambda b: b[1])
+                return (bx[0] + bx[1] // 2, (bx[2] + bx[3]) // 2)
+        if time.time() - t0 > 6:
+            return None
+        time.sleep(0.5)
+
+
 def isolated_deny():
     print('14. an isolated app\'s handsDeny sheet (Mail\'s Add Account) refuses the agent\'s click and keys')
     # the isolated app finds its assets from lord-server's folder (build/../assets, as installed): in a source tree they
@@ -1157,9 +1208,13 @@ def isolated_deny():
                 with open(os.path.join(os.environ['HANDS_E2E_DUMPDIR'], 'mail-isolated.png'), 'wb') as f:
                     f.write(a.png() or b'')
         # Mail's window since roadmap stage 1 (apps/mail/Main.jsx): the search field in the middle of the title band, and with
-        # no account the message list's Add Account button (the sidebar's foot is now the rail), from the window's corner
+        # no account the message list's Add Account button (the sidebar's foot is now the rail). The button is found on the
+        # display's own picture, not at an offset from the window's corner (the window's rows above it, such as the menu
+        # row an isolated app gained, move it)
         sx, sy = x + w // 2, y + 62
-        ax, ay = x + 386, y + 259
+        found = mail_add_account(a, x, y, w, h)
+        check(found is not None, f'Mail\'s Add Account button on the display ({found})')
+        ax, ay = found or (x + 386, y + 280)
         c = a.text('computer', action='left_click', coordinate=[sx, sy])
         check(not c.startswith('ERROR'), f'a click in Mail\'s search field goes ({c[:80]})')
         t = a.text('computer', action='type', text='abc')
