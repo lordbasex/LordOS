@@ -29,8 +29,8 @@
 #   SCENE_GPU (default 0): LORD_GPU for the server.
 #   SCENE_COMMUNITY (an installed community style's folder, e.g. ~/.local/share/lordos/themes/celeste): copied into the
 #   private home and chosen (its crash count and watchdog stop cleared in the copy), run from the theme given.
-#   window_corners_scene (0.8.9.6.3: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
-#   maximize and restore; its client.sh starts the client: a scene's client.sh runs once the Wayland socket is there).
+#   window_corners_scene (0.8.9.6.3, 2026-11-29: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
+#   maximize and restore, rounded in both; its client.sh starts the client: a scene's client.sh runs once the Wayland socket is there).
 #   restart: the server is started a second time on the same home (the scene's driver is told RESTART=1), to check what
 #   persists across a new session.
 cd "$(dirname "$0")/.." || exit 1

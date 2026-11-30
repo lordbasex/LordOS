@@ -95,7 +95,7 @@ function TitleIcon({ Icon, win, anchor }) {
 function WindowFrame({ win, t, focused, app, font }) {
   const geo = wm.frame(win);
   const iconRef = useRef(null);
-  const flat = win.maximized || !!win.snapped;
+  const flat = win.maximized || !!win.snapped;       // no side and bottom edges then; the top corners stay round (fullscreen: square)
   const { atStart, order, size, px } = useWindowButtons(false);
   const bar = px(TITLE_H);
   const edge = focused ? t.frameEdge : t.frameEdgeBlur;
@@ -110,7 +110,7 @@ function WindowFrame({ win, t, focused, app, font }) {
   // a Linux app with its own frame: only its content, with the shadow and the top corners of the theme's frames (Chrome
   // with its tabs in the title bar was square)
   if (win.args?.csd || app.ownFrame) {
-    const top = flat ? 0 : 8;
+    const top = win.fullscreen ? 0 : 8;
     return (
       <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderTopLeftRadius: top, borderTopRightRadius: top, overflow: 'hidden', boxShadow: shadow }}>
         <AppHost id={win.id} focused={focused} />
@@ -124,7 +124,7 @@ function WindowFrame({ win, t, focused, app, font }) {
     : k === 'minimize' ? <FrameButton key={k} t={t} kind="minimize" size={size} focused={focused} onClick={() => wm.minimize(win.id)} />
       : <FrameButton key={k} t={t} kind={win.maximized || win.snapped ? 'restore' : 'maximize'} size={size} focused={focused} onClick={() => wm.toggleMaximize(win.id)} />);
   const buttons = <View style={{ flexDirection: 'row', gap: 2 }}>{order.map(button)}</View>;
-  const round = flat ? 0 : 8;
+  const round = win.fullscreen ? 0 : 8;
   const border = app.transparent ? solidOver(edge, '#000000') : edge;
   return (
     <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{

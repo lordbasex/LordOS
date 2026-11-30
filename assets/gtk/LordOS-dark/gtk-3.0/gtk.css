@@ -40,3 +40,12 @@ headerbar, .titlebar { background-image: none; background-color: @lordos_title_b
   box-shadow: none; min-height: 40px; }
 headerbar:backdrop, .titlebar:backdrop { background-color: @lordos_title_bg; }
 headerbar .title { font-weight: 600; }
+
+/* Maximized and tiled windows keep their corners, as LordOS's own frames do in every style but fullscreen (Adwaita
+ * squares them); LordOS also clips the window to the running style's radius. Fullscreen stays square. */
+.maximized decoration, .tiled decoration, .tiled-top decoration, .tiled-right decoration, .tiled-bottom decoration,
+.tiled-left decoration { border-radius: 12px 12px 0 0; }
+window.maximized headerbar.titlebar, window.tiled headerbar.titlebar, window.tiled-top headerbar.titlebar,
+window.tiled-right headerbar.titlebar, window.tiled-bottom headerbar.titlebar, window.tiled-left headerbar.titlebar,
+window.maximized headerbar.titlebar:backdrop, window.tiled headerbar.titlebar:backdrop,
+.maximized .titlebar:not(headerbar), .tiled .titlebar:not(headerbar) { border-top-left-radius: 8px; border-top-right-radius: 8px; }

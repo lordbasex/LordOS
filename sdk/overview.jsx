@@ -147,7 +147,7 @@ export function OverviewPlaceholder({ win, scale }) {
   if (!overviewPlaceholder(win, true)) return null;
   const Icon = windowIcon(win, getApp);
   return h(View, { style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: Math.round(10 / scale),
-    padding: Math.round(12 / scale), backgroundColor: th.windowBg, borderRadius: win.maximized ? 0 : 8, overflow: 'hidden', pointerEvents: 'none' } },
+    padding: Math.round(12 / scale), backgroundColor: th.windowBg, borderRadius: win.fullscreen ? 0 : 8, overflow: 'hidden', pointerEvents: 'none' } },
   Icon ? h(Icon, { size: Math.round(48 / scale) }) : null,
   h(Text, { style: { maxWidth: '100%', fontSize: Math.round(13 / scale), color: th.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, windowTitle(win)));
 }
