@@ -898,7 +898,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const noticeText = !st?.notice ? '' : st.notice === 'recovered' ? tr('machines.win.recovered')
     : st.notice === 'network-back' ? tr('machines.win.netBack', { s: (Math.max(0, st.noticeCode || 0) / 1000).toFixed(1) })
     : st.notice === 'identity' ? tr(st.noticeCode === 1 ? 'machines.win.identityName' : 'machines.win.identityDone')
-    : st.notice === 'share-lost' ? (st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
+    : st.notice === 'share-lost' ? (st.noticeCode === 2 ? tr('machines.win.transferNoMarks') : st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
     : /reconnecting/.test(st.noticeText || '') ? tr('machines.win.netReconnecting') : tr('machines.win.netLost');
   const v = startPhase(sid, st, starting) === 'starting' && st ? stateView('starting') : stateView(st?.state, st?.reason);
   const a0 = actionsFor(sid ? st?.state : 'stopped');

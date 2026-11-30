@@ -3,8 +3,9 @@
  *
  * When the person let a machine write into its transfer folder (xferwrite.h), lord-vm runs one child process for as long
  * as the machine runs (xq_watch, forked after lord-vm's own Landlock, so it has exactly lord-vm's rights there). It
- * watches the folder and each folder in it with inotify and, a moment after anything changed, walks the folder again
- * and puts every regular file in quarantine:
+ * watches the folder and each folder in it with inotify and puts each file in quarantine as soon as its event comes
+ * (made, written, its mode changed, moved in; a folder made or moved in is walked at once), and walks the whole folder
+ * again a moment after changes as a safety net. Every regular file:
  *
  *   - no exec bit: the mode loses 0111 and set-user-ID, set-group-ID and sticky (07111), so nothing in it runs here as a
  *     program and a desktop entry in it is never a trusted launcher;
@@ -20,23 +21,27 @@
  * The walk never follows a link and never leaves the folder: every step is openat() from the folder's descriptor with
  * O_NOFOLLOW, links, FIFOs, sockets and devices are left alone, a file's mode and marks are changed through an O_PATH
  * descriptor of exactly the file that was checked (/proc/self/fd/N), never through its name. At most XQ_DEPTH levels and
- * XQ_ENTRIES entries per walk, XQ_WATCHES folders watched (past that, a walk every XQ_RESCAN_MS while anything is left
- * unwatched). Nothing is deleted, moved or read. */
+ * XQ_ENTRIES entries per walk and XQ_WATCHES folders watched: past any of them the child fails closed (lord-vm takes the
+ * folder from the machine). Nothing is deleted, moved or read. */
 #ifndef LORD_VM_XFERQUAR_H
 #define LORD_VM_XFERQUAR_H
 
 #define XQ_DEPTH 64
+#ifndef XQ_ENTRIES                /* (tests build with smaller limits) */
 #define XQ_ENTRIES 200000
+#endif
+#ifndef XQ_WATCHES
 #define XQ_WATCHES 4096
+#endif
 #define XQ_SETTLE_MS 250          /* a walk this long after the last change… */
 #define XQ_LATEST_MS 2000         /* …and at most this long after the first one */
-#define XQ_RESCAN_MS 10000
 
 typedef struct {
     int files;          /* regular files seen */
     int changed;        /* files whose mode or marks were changed */
     int unmarked;       /* files that couldn't be marked (a file system without user xattrs) */
-    int skipped;        /* entries left alone: links, FIFOs, sockets, devices, folders past XQ_DEPTH */
+    int skipped;        /* entries left alone: links, FIFOs, sockets, devices */
+    int toodeep;        /* folders past XQ_DEPTH (not walked: a limit reached) */
     int truncated;      /* the walk stopped at XQ_ENTRIES */
     int watched;        /* folders the inotify descriptor watches after the walk */
     int unwatched;      /* folders left unwatched (XQ_WATCHES reached, or inotify refused one) */
@@ -52,9 +57,21 @@ int xq_mark_at(int dfd, const char *name, const char *machine_name, const char *
 int xq_sweep(int root, const char *machine_name, const char *machine_id, int ino, XqStats *st);
 void xq_forget(int wd);
 
-/* The child's loop: walks once, then again after each change, until SIGTERM (one last walk, then it returns 0). Logs one
- * line on stderr for each walk that changed something. → 0, or -1 when inotify can't be used (a walk every XQ_RESCAN_MS
- * instead, until SIGTERM) */
+/* A walk that reached a limit (XQ_ENTRIES, XQ_DEPTH) or left a folder unwatched (XQ_WATCHES, inotify's own limit, out of
+ * descriptors): what's past it can't be quarantined, so the folder must be taken from the machine (fail closed) */
+int xq_failed(const XqStats *st);
+
+/* Whether the folder's file system keeps user xattrs (a probe file made and removed through root): without them the
+ * marks can't be kept, and lord-vm keeps the folder read-only (the exec bits alone aren't enough). 1 or 0 */
+int xq_xattrs_ok(int root);
+
+#define XQ_FAIL 3
+
+/* The child's loop: walks once, then for each inotify event puts that very file in quarantine at once (a folder made or
+ * moved in is walked and watched at once), and walks the whole folder again a moment after changes (XQ_SETTLE_MS, at
+ * most XQ_LATEST_MS: the safety net) and after an inotify overflow, until SIGTERM (one last walk, then 0). → XQ_FAIL as
+ * soon as a limit is reached (xq_failed) or inotify can't be used: lord-vm then stops the folder's virtiofsd. Logs one
+ * line on stderr for each walk that changed something and for the reason it fails */
 int xq_watch(int root, const char *machine_name, const char *machine_id);
 
 #endif

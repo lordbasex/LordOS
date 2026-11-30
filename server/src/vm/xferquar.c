@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/inotify.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <time.h>
@@ -79,51 +80,65 @@ int xq_mark_at(int dfd, const char *name, const char *machine_name, const char *
     return changed;
 }
 
-/* ---- the watches this process holds (inotify gives the same wd for the same folder again) ---- */
-static int wds[XQ_WATCHES], nwds;
+int xq_xattrs_ok(int root) {
+    char name[64];
+    snprintf(name, sizeof name, ".lordos-xattr-probe-%d", (int)getpid());
+    unlinkat(root, name, 0);
+    int fd = openat(root, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return 0;
+    int ok = !fsetxattr(fd, "user.lordos.probe", "1", 1, 0);
+    close(fd);
+    unlinkat(root, name, 0);
+    return ok;
+}
+
+/* ---- the watches this process holds: wd → an O_PATH descriptor of that folder and its depth, so an event's file is
+ * put in quarantine at once, through its own folder (inotify gives the same wd for the same folder again) ---- */
+typedef struct { int wd, fd, depth; } XqWatch;
+static XqWatch W[XQ_WATCHES];
+static int nwds;
 
 static int wd_find(int wd, int *at) {
     int lo = 0, hi = nwds;
     while (lo < hi) {
         int mid = (lo + hi) / 2;
-        if (wds[mid] < wd) lo = mid + 1; else hi = mid;
+        if (W[mid].wd < wd) lo = mid + 1; else hi = mid;
     }
     *at = lo;
-    return lo < nwds && wds[lo] == wd;
-}
-static void wd_keep(int wd) {
-    int at;
-    if (wd < 0 || wd_find(wd, &at) || nwds >= XQ_WATCHES) return;
-    memmove(&wds[at + 1], &wds[at], (size_t)(nwds - at) * sizeof wds[0]);
-    wds[at] = wd;
-    nwds++;
+    return lo < nwds && W[lo].wd == wd;
 }
 void xq_forget(int wd) {
     int at;
     if (!wd_find(wd, &at)) return;
-    memmove(&wds[at], &wds[at + 1], (size_t)(nwds - at - 1) * sizeof wds[0]);
+    close(W[at].fd);
+    memmove(&W[at], &W[at + 1], (size_t)(nwds - at - 1) * sizeof W[0]);
     nwds--;
 }
 
-static void watch(int ino, int dfd, XqStats *st) {
+static void watch(int ino, int dfd, int depth, XqStats *st) {
     if (ino < 0) return;
     char self[40];
     snprintf(self, sizeof self, "/proc/self/fd/%d", dfd);
+    int wd = inotify_add_watch(ino, self, XQ_MASK);
+    if (wd < 0) { st->unwatched++; return; }
     int at;
-    if (nwds >= XQ_WATCHES) {
-        /* full: a folder already watched still answers with its wd, a new one isn't added */
+    if (wd_find(wd, &at)) return;
+    int fd = nwds < XQ_WATCHES ? openat(dfd, ".", O_PATH | O_DIRECTORY | O_CLOEXEC) : -1;
+    if (fd < 0) {
+        /* full (or out of descriptors): a folder whose events can't be acted on at once isn't watched at all */
+        inotify_rm_watch(ino, wd);
         st->unwatched++;
         return;
     }
-    int wd = inotify_add_watch(ino, self, XQ_MASK);
-    if (wd < 0) { st->unwatched++; return; }
-    if (!wd_find(wd, &at)) wd_keep(wd);
+    memmove(&W[at + 1], &W[at], (size_t)(nwds - at) * sizeof W[0]);
+    W[at] = (XqWatch){ wd, fd, depth };
+    nwds++;
 }
 
 static int budget;
 
 static void walk(int dfd, int depth, const char *mname, const char *mid, int ino, XqStats *st) {
-    watch(ino, dfd, st);
+    watch(ino, dfd, depth, st);
     /* a description of its own (lord-vm's descriptor of the transfer folder is O_PATH, and a dup would share the offset) */
     int own = openat(dfd, ".", O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     DIR *d = own >= 0 ? fdopendir(own) : NULL;
@@ -137,7 +152,8 @@ static void walk(int dfd, int depth, const char *mname, const char *mid, int ino
         if (S_ISREG(s.st_mode)) {
             st->files++;
             if (xq_mark_at(dfd, e->d_name, mname, mid, &st->unmarked) > 0) st->changed++;
-        } else if (S_ISDIR(s.st_mode) && depth < XQ_DEPTH) {
+        } else if (S_ISDIR(s.st_mode)) {
+            if (depth >= XQ_DEPTH) { st->toodeep++; continue; }
             int sub = openat(dfd, e->d_name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
             if (sub < 0) { st->skipped++; continue; }
             walk(sub, depth + 1, mname, mid, ino, st);
@@ -158,6 +174,8 @@ int xq_sweep(int root, const char *machine_name, const char *machine_id, int ino
     return 0;
 }
 
+int xq_failed(const XqStats *st) { return st->truncated || st->toodeep || st->unwatched; }
+
 /* ---- the child's loop ---- */
 static volatile sig_atomic_t stop;
 static void on_term(int sig) { (void)sig; stop = 1; }
@@ -168,15 +186,46 @@ static long long now_ms(void) {
     return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
 
-/* → how many folders were left unwatched, -1 when the folder can't be walked */
-static int sweep_log(int root, const char *mname, const char *mid, int ino, int first) {
+/* a walk's limits reached: what's past them couldn't be quarantined, so the folder must go (lord-vm stops its virtiofsd
+ * when this child ends) */
+static int limits(const XqStats *st) {
+    if (!xq_failed(st)) return 0;
+    fprintf(stderr, "transfer: quarantine: %s: the folder is taken from the machine (fail closed)\n",
+            st->truncated ? "more than 200,000 entries" : st->toodeep ? "folders deeper than 64 levels"
+            : "a folder that can't be watched (more than 4,096 folders, or inotify's limit)");
+    return 1;
+}
+
+static int sweep_log(int root, const char *mname, const char *mid, int ino, XqStats *out) {
     XqStats st;
-    if (xq_sweep(root, mname, mid, ino, &st)) return -1;
-    if (st.changed || st.truncated || (first && (st.unmarked || st.unwatched)))
-        fprintf(stderr, "transfer: quarantine: %d of %d files marked or made not executable%s%s%s\n", st.changed, st.files,
-                st.unmarked ? " (this file system keeps no marks: only the exec bits)" : "",
-                st.truncated ? " (stopped at the walk's limit)" : "", st.unwatched ? " (some folders aren't watched: walked again every 10 s)" : "");
-    return st.unwatched;
+    if (xq_sweep(root, mname, mid, ino, &st)) { memset(out, 0, sizeof *out); out->truncated = 1; return -1; }
+    if (st.changed || st.unmarked)
+        fprintf(stderr, "transfer: quarantine: %d of %d files marked or made not executable%s\n", st.changed, st.files,
+                st.unmarked ? " (some files couldn't be marked)" : "");
+    *out = st;
+    return 0;
+}
+
+/* one event, at once: a file made, written, changed or moved in is put in quarantine through its own folder; a folder
+ * made or moved in is walked (and watched). → 1 when a limit was reached */
+static int on_event(const struct inotify_event *ev, const char *mname, const char *mid, int ino) {
+    int at;
+    if (!ev->len || !wd_find(ev->wd, &at)) return 0;
+    int dfd = W[at].fd, depth = W[at].depth;
+    if (ev->mask & IN_ISDIR) {
+        if (!(ev->mask & (IN_CREATE | IN_MOVED_TO))) return 0;
+        XqStats st;
+        memset(&st, 0, sizeof st);
+        if (depth >= XQ_DEPTH) { st.toodeep = 1; return limits(&st); }
+        int sub = openat(dfd, ev->name, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (sub < 0) return 0;
+        budget = XQ_ENTRIES;
+        walk(sub, depth + 1, mname, mid, ino, &st);
+        close(sub);
+        return limits(&st);
+    }
+    if (ev->mask & (IN_CREATE | IN_CLOSE_WRITE | IN_ATTRIB | IN_MOVED_TO)) xq_mark_at(dfd, ev->name, mname, mid, NULL);
+    return 0;
 }
 
 int xq_watch(int root, const char *machine_name, const char *machine_id) {
@@ -184,28 +233,46 @@ int xq_watch(int root, const char *machine_name, const char *machine_id) {
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_term;                     /* no SA_RESTART: poll returns at once */
     sigaction(SIGTERM, &sa, NULL);
+    /* one descriptor per watched folder */
+    struct rlimit rl;
+    if (!getrlimit(RLIMIT_NOFILE, &rl) && rl.rlim_cur < (rlim_t)XQ_WATCHES + 64) {
+        rl.rlim_cur = rl.rlim_max < (rlim_t)XQ_WATCHES + 64 ? rl.rlim_max : (rlim_t)XQ_WATCHES + 64;
+        setrlimit(RLIMIT_NOFILE, &rl);
+    }
     int ino = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
-    int unwatched_left = sweep_log(root, machine_name, machine_id, ino, 1) != 0 || ino < 0;
+    if (ino < 0) { fprintf(stderr, "transfer: quarantine: no inotify (%s): the folder is taken from the machine (fail closed)\n", strerror(errno)); return XQ_FAIL; }
+    XqStats st;
+    sweep_log(root, machine_name, machine_id, ino, &st);
+    if (limits(&st)) { close(ino); return XQ_FAIL; }
     long long first = 0, last = 0;
-    while (!stop) {
+    int failed = 0;
+    while (!stop && !failed) {
         int timeout = -1;
         long long t = now_ms();
         if (first) {
             long long due = last + XQ_SETTLE_MS < first + XQ_LATEST_MS ? last + XQ_SETTLE_MS : first + XQ_LATEST_MS;
             timeout = due > t ? (int)(due - t) : 0;
-        } else if (unwatched_left) timeout = XQ_RESCAN_MS;
+        }
         struct pollfd p = { ino, POLLIN, 0 };
-        int r = poll(&p, ino >= 0 ? 1 : 0, timeout);
-        if (r < 0 && errno != EINTR) break;
+        int r = poll(&p, 1, timeout);
+        if (r < 0 && errno != EINTR) { failed = 1; break; }
         if (r > 0 && (p.revents & POLLIN)) {
             char buf[16384] __attribute__((aligned(__alignof__(struct inotify_event))));
             ssize_t n;
-            while ((n = read(ino, buf, sizeof buf)) > 0) {
+            int overflow = 0;
+            while (!failed && (n = read(ino, buf, sizeof buf)) > 0) {
                 for (char *q = buf; q < buf + n;) {
                     struct inotify_event *ev = (struct inotify_event *)q;
-                    if (ev->mask & IN_IGNORED) xq_forget(ev->wd);
+                    if (ev->mask & IN_Q_OVERFLOW) overflow = 1;
+                    else if (ev->mask & IN_IGNORED) xq_forget(ev->wd);
+                    else if (on_event(ev, machine_name, machine_id, ino)) failed = 1;
                     q += sizeof *ev + ev->len;
                 }
+            }
+            if (overflow && !failed) {
+                /* events were lost: everything is walked again now */
+                sweep_log(root, machine_name, machine_id, ino, &st);
+                failed = limits(&st);
             }
             t = now_ms();
             if (!first) first = t;
@@ -213,13 +280,15 @@ int xq_watch(int root, const char *machine_name, const char *machine_id) {
             continue;
         }
         t = now_ms();
-        if (first ? (t >= last + XQ_SETTLE_MS || t >= first + XQ_LATEST_MS) : (unwatched_left && r == 0)) {
+        if (first && (t >= last + XQ_SETTLE_MS || t >= first + XQ_LATEST_MS)) {
+            /* the safety net: the whole folder again, a moment after the changes */
             first = last = 0;
-            unwatched_left = sweep_log(root, machine_name, machine_id, ino, 0) != 0 || ino < 0;
+            sweep_log(root, machine_name, machine_id, ino, &st);
+            failed = limits(&st);
         }
     }
-    /* stopping (the machine is off: virtiofsd is gone or going): one last walk for what came in at the very end */
-    sweep_log(root, machine_name, machine_id, -1, 0);
-    if (ino >= 0) close(ino);
-    return ino < 0 ? -1 : 0;
+    /* stopping (the machine is off), or failing closed: one last walk for what came in at the very end */
+    sweep_log(root, machine_name, machine_id, -1, &st);
+    close(ino);
+    return failed ? XQ_FAIL : 0;
 }

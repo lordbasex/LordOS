@@ -53,9 +53,12 @@ t "set: a read-only share, a writable share, the transfer folder" 'grep -q "\"tr
 
 # the person's answer, as lord.vm.setTransferWrite writes it: this machine may write into its transfer folder
 MID=$(sed -n 's/.*"id": *"\([0-9a-f-]\{36\}\)".*/\1/p' "$D/machine.json" | head -n1)
-xw() { mkdir -p -m 700 "$HOME/.config/lordos" && (umask 077; printf '{"version":1,"machines":{"%s":"%s"}}\n' "$MID" "$1" >"$HOME/.config/lordos/machines-transfer.json"); }
+# keyed on the id and the machine's own folder (device, inode, birth time, path: src/vm/xferwrite.h)
+xw() { B=$(LC_ALL=C stat --printf='%.9W' "$D"); case "$B" in 0|0.000000000) B=0;; esac
+       mkdir -p -m 700 "$HOME/.config/lordos" && (umask 077; printf '{"version":2,"machines":[{"id":"%s","dir":"%s","dev":"%s","ino":"%s","born":"%s","state":"%s"}]}\n' \
+         "$MID" "$(realpath "$D")" "$(stat -c %d "$D")" "$(stat -c %i "$D")" "$B" "$1" >"$HOME/.config/lordos/machines-transfer.json"); }
 xw write
-t "the answer: this machine may write into its transfer folder" '[ -n "$MID" ] && grep -q "\"$MID\":\"write\"" "$HOME/.config/lordos/machines-transfer.json"'
+t "the answer: this machine may write into its transfer folder" '[ -n "$MID" ] && grep -q "\"id\":\"$MID\"" "$HOME/.config/lordos/machines-transfer.json"'
 mark() { python3 -c 'import os,sys
 try: print(os.getxattr(sys.argv[1],"user.lordos.quarantine").decode(), os.getxattr(sys.argv[1],"user.lordos.from").decode())
 except OSError as e: print("none", e.errno)' "$1"; }

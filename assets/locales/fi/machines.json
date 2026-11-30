@@ -444,6 +444,7 @@
   "win.netLost": "Tämän koneen verkko pysähtyi, eikä sitä saatu palautettua. Se palaa, kun kone käynnistyy uudelleen; koneen loki kertoo syyn.",
   "win.shareLost": "Jaettu kansio ”{folder}” lakkasi toimimasta tässä koneessa. Se palaa, kun kone käynnistyy uudelleen; koneen loki kertoo syyn.",
   "win.transferLost": "Siirtokansio lakkasi toimimasta tässä koneessa. Se palaa, kun kone käynnistyy uudelleen; koneen loki kertoo syyn.",
+  "win.transferNoMarks": "Siirtokansio on tässä koneessa vain luku -tilassa, vaikka sallit kirjoittamisen: levy, jolla se on, ei pysty säilyttämään merkintöjä, jotka pitävät koneen kirjoittamat tiedostot karanteenissa.",
   "win.netReconnecting": "Tämän koneen verkko pysähtyi. Yhdistetään uudelleen…",
   "win.netBack": "Verkko palasi ({s} s ilman sitä).",
   "cmd.suspend": "Lepotila",

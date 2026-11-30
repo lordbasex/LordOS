@@ -444,6 +444,7 @@
   "win.netLost": "Maskinens nätverk stoppade och kunde inte återställas. Det kommer tillbaka när maskinen startas igen; maskinloggen förklarar varför.",
   "win.shareLost": "Den delade mappen ”{folder}” slutade fungera i den här maskinen. Den kommer tillbaka när maskinen startar igen; maskinens logg säger varför.",
   "win.transferLost": "Överföringsmappen slutade fungera i den här maskinen. Den kommer tillbaka när maskinen startar igen; maskinens logg säger varför.",
+  "win.transferNoMarks": "Överföringsmappen är skrivskyddad i den här maskinen fast du tillät skrivning: disken den ligger på kan inte spara de märken som håller det maskinen skriver i karantän.",
   "win.netReconnecting": "Maskinens nätverk stoppade. Återansluter…",
   "win.netBack": "Nätverket är tillbaka ({s} s utan det).",
   "cmd.suspend": "Vila",

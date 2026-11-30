@@ -444,6 +444,7 @@
   "win.netLost": "Mạng của máy ảo này đã dừng và không thể khôi phục. Nó sẽ hoạt động lại khi máy ảo khởi động lại; nhật ký máy ảo cho biết lý do.",
   "win.shareLost": "Thư mục dùng chung “{folder}” đã ngừng hoạt động trong máy này. Nó sẽ trở lại khi máy khởi động lại; nhật ký của máy cho biết lý do.",
   "win.transferLost": "Thư mục chuyển tệp đã ngừng hoạt động trong máy này. Nó sẽ trở lại khi máy khởi động lại; nhật ký của máy cho biết lý do.",
+  "win.transferNoMarks": "Thư mục chuyển tệp chỉ đọc trong máy ảo này dù bạn đã cho phép ghi: ổ đĩa chứa nó không lưu được các dấu dùng để cách ly những gì máy ảo ghi.",
   "win.netReconnecting": "Mạng của máy ảo này đã dừng. Đang kết nối lại…",
   "win.netBack": "Mạng đã trở lại (mất {s} giây).",
   "cmd.suspend": "Tạm ngưng",

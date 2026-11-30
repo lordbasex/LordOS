@@ -444,6 +444,7 @@
   "win.netLost": "Bu makinenin ağı durdu ve geri getirilemedi. Makine yeniden başladığında geri gelir; nedenini makine günlüğü söylüyor.",
   "win.shareLost": "“{folder}” paylaşılan klasörü bu makinede çalışmayı durdurdu. Makine yeniden başladığında geri gelir; nedenini makinenin günlüğü söyler.",
   "win.transferLost": "Aktarım klasörü bu makinede çalışmayı durdurdu. Makine yeniden başladığında geri gelir; nedenini makinenin günlüğü söyler.",
+  "win.transferNoMarks": "Yazmaya izin vermiş olsanız da aktarım klasörü bu makinede salt okunur: bulunduğu disk, makinenin yazdıklarını karantinada tutan işaretleri saklayamıyor.",
   "win.netReconnecting": "Bu makinenin ağı durdu. Yeniden bağlanılıyor…",
   "win.netBack": "Ağ geri geldi ({s} sn kesintiden sonra).",
   "cmd.suspend": "Askıya Al",

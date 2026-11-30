@@ -379,7 +379,7 @@ build/vmlistcache-test: tests/vmlistcache_test.c src/vm/vmlistcache.c src/vm/vml
 test: build/xferwrite-test
 build/xferwrite-test: tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferwrite.h src/vm/xferquar.c src/vm/xferquar.h src/vm/vmsandbox.c src/vm/vmsandbox.h src/vm/vmseccomp.c build/gen/vmsysnames.h src/sec/json.c src/sec/json.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferquar.c src/vm/vmsandbox.c src/vm/vmseccomp.c src/sec/json.c
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -DXQ_ENTRIES=300 -DXQ_WATCHES=16 -o $@ tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferquar.c src/vm/vmsandbox.c src/vm/vmseccomp.c src/sec/json.c
 
 # the transfer folder's script for Linux guests (src/vm/xferguest.h; #292) run by /bin/sh in a made-up guest
 test: build/xferguest-test

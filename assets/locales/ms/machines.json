@@ -444,6 +444,7 @@
   "win.netLost": "Rangkaian mesin ini berhenti dan tidak dapat dipulihkan. Ia kembali apabila mesin dimulakan semula; log mesin menyatakan sebabnya.",
   "win.shareLost": "Folder kongsi “{folder}” berhenti berfungsi dalam mesin ini. Ia kembali apabila mesin dimulakan semula; log mesin menyatakan sebabnya.",
   "win.transferLost": "Folder pemindahan berhenti berfungsi dalam mesin ini. Ia kembali apabila mesin dimulakan semula; log mesin menyatakan sebabnya.",
+  "win.transferNoMarks": "Folder pemindahan adalah baca sahaja dalam mesin ini walaupun anda membenarkan menulis: cakera tempat ia berada tidak dapat menyimpan tanda yang mengekalkan apa yang ditulis mesin dalam kuarantin.",
   "win.netReconnecting": "Rangkaian mesin ini berhenti. Menyambung semula…",
   "win.netBack": "Rangkaian telah kembali ({s} s tanpanya).",
   "cmd.suspend": "Gantung",

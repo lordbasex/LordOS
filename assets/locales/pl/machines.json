@@ -444,6 +444,7 @@
   "win.netLost": "Sieć tej maszyny zatrzymała się i nie udało się jej przywrócić. Wróci przy następnym uruchomieniu maszyny; dziennik maszyny mówi dlaczego.",
   "win.shareLost": "Folder udostępniony „{folder}” przestał działać w tej maszynie. Wróci, gdy maszyna uruchomi się ponownie; dziennik maszyny mówi dlaczego.",
   "win.transferLost": "Folder transferu przestał działać w tej maszynie. Wróci, gdy maszyna uruchomi się ponownie; dziennik maszyny mówi dlaczego.",
+  "win.transferNoMarks": "Folder przesyłania jest w tej maszynie tylko do odczytu, choć zezwolono na zapis: dysk, na którym się znajduje, nie może przechowywać oznaczeń, które trzymają w kwarantannie to, co zapisuje maszyna.",
   "win.netReconnecting": "Sieć tej maszyny się zatrzymała. Ponowne łączenie…",
   "win.netBack": "Sieć wróciła ({s} s bez niej).",
   "cmd.suspend": "Uśpij",

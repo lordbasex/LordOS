@@ -444,6 +444,7 @@
   "win.netLost": "This machine's network stopped and couldn't be brought back. It comes back when the machine starts again; the machine log says why.",
   "win.shareLost": "The shared folder “{folder}” stopped working in this machine. It comes back when the machine starts again; the machine log says why.",
   "win.transferLost": "The transfer folder stopped working in this machine. It comes back when the machine starts again; the machine log says why.",
+  "win.transferNoMarks": "The transfer folder is read-only in this machine although you allowed writing: the disk it's on can't keep the marks that hold what the machine writes in quarantine.",
   "win.netReconnecting": "This machine's network stopped. Reconnecting…",
   "win.netBack": "The network is back ({s} s without it).",
   "cmd.suspend": "Suspend",

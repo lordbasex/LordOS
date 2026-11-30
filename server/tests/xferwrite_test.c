@@ -24,6 +24,8 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <sys/xattr.h>
+#include <sys/inotify.h>
+#include <dirent.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -71,78 +73,127 @@ static void sleep_ms(int ms) { struct timespec t = { ms / 1000, (ms % 1000) * 10
 
 static const char *ID1 = "0b7f3c1e-4d2a-4b8e-9f10-1234567890ab", *ID2 = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 
+/* a machine folder: <base>/lib/<name>.lordvm, canonical */
+static const char *mdir(const char *name) {
+    static char p[4][PATH_MAX + 64];
+    static int k;
+    k = (k + 1) % 4;
+    snprintf(p[k], sizeof p[k], "%s/lib/%s.lordvm", base, name);
+    return p[k];
+}
+static int has_btime(const char *path) {
+    struct statx sx;
+    return !statx(AT_FDCWD, path, 0, STATX_BTIME, &sx) && (sx.stx_mask & STATX_BTIME);
+}
+
 static void test_list(void) {
     char cfg[PATH_MAX + 64];
     snprintf(cfg, sizeof cfg, "%s/cfg", base);
     mkdir(cfg, 0700);
+    mkdir(at("lib"), 0700);
+    mkdir(mdir("A"), 0700);
+    mkdir(mdir("B"), 0700);
+    char A[PATH_MAX + 64], B[PATH_MAX + 64];         /* copies: mdir's buffers turn over */
+    snprintf(A, sizeof A, "%s", mdir("A"));
+    snprintf(B, sizeof B, "%s", mdir("B"));
+    int bt = has_btime(A);
+    if (!bt) printf("note: this file system keeps no birth times: the answer is tied to device, inode and path\n");
     CHECK(!xw_init(cfg), "init");
     CHECK(xw_init("relative") == -1, "a relative folder refused");
     xw_init(cfg);
-    CHECK(xw_state(ID1) == XW_ASK, "not listed: ask");
-    CHECK(!xw_set(ID1, XW_WRITE) && xw_state(ID1) == XW_WRITE, "write");
-    CHECK(!xw_set(ID2, XW_READ) && xw_state(ID2) == XW_READ && xw_state(ID1) == XW_WRITE, "read, the other kept");
+    CHECK(xw_state(ID1, A) == XW_ASK, "not listed: ask");
+    CHECK(!xw_set(ID1, A, XW_WRITE) && xw_state(ID1, A) == XW_WRITE, "write");
+    CHECK(!xw_set(ID2, B, XW_READ) && xw_state(ID2, B) == XW_READ && xw_state(ID1, A) == XW_WRITE, "read, the other kept");
     CHECK(mode_of(at("cfg/" XW_FILE)) == 0600, "the list is 0600 (%o)", mode_of(at("cfg/" XW_FILE)));
     CHECK(access(at("cfg/" XW_FILE ".tmp"), F_OK) != 0, "no .tmp left");
-    CHECK(!xw_set(ID1, XW_WRITE), "the same answer again");
-    CHECK(!xw_set(ID1, XW_ASK) && xw_state(ID1) == XW_ASK && xw_state(ID2) == XW_READ, "forget");
-    CHECK(strstr(slurp(at("cfg/" XW_FILE)), ID1) == NULL, "a forgotten machine isn't in the file");
+    CHECK(!xw_set(ID1, A, XW_WRITE), "the same answer again");
+    /* the security review of 06c607c48: an id is importable, the folder isn't */
+    mkdir(mdir("Imported"), 0700);
+    CHECK(xw_state(ID1, mdir("Imported")) == XW_ASK, "an import carrying an allowed id (another folder): ask, so read-only");
+    mkdir(mdir("A-dup"), 0700);
+    CHECK(xw_state(ID1, mdir("A-dup")) == XW_ASK, "a Duplicate (same id, its own folder): asked again");
+    CHECK(!xw_set(ID1, mdir("A-dup"), XW_READ) && xw_state(ID1, mdir("A-dup")) == XW_READ && xw_state(ID1, A) == XW_WRITE,
+          "the Duplicate's answer is its own; the original keeps write");
+    CHECK(xw_state(ID2, A) == XW_ASK, "another id in an allowed folder: ask");
+    /* renamed with the machine off (the same folder): kept where birth times are kept */
+    rename(A, mdir("A-renamed"));
+    CHECK(xw_state(ID1, mdir("A-renamed")) == (bt ? XW_WRITE : XW_ASK), "a renamed machine: %s", bt ? "kept" : "asked again");
+    rename(mdir("A-renamed"), A);
+    /* deleted and made again at the same path (an import into the same name; the inode may even be reused) */
+    rmdir(mdir("A-dup"));
+    mkdir(mdir("A-dup"), 0700);
+    if (bt) CHECK(xw_state(ID1, mdir("A-dup")) == XW_ASK, "a folder made again at the same path: ask");
+    /* folders that aren't one */
+    char lnk[PATH_MAX + 64];
+    snprintf(lnk, sizeof lnk, "%s/lib/link.lordvm", base);
+    CHECK(!symlink(A, lnk), "symlink");
+    CHECK(xw_state(ID1, lnk) == XW_ASK && xw_set(ID1, lnk, XW_WRITE) == -1, "a folder reached through a link: refused");
+    CHECK(xw_state(ID1, NULL) == XW_ASK && xw_set(ID1, "relative.lordvm", XW_WRITE) == -1 && xw_set(ID1, at("missing"), XW_WRITE) == -1, "no folder, relative, missing");
+    char dots[PATH_MAX + 64];
+    snprintf(dots, sizeof dots, "%s/lib/../lib/A.lordvm", base);
+    CHECK(xw_state(ID1, dots) == XW_ASK && xw_set(ID1, dots, XW_WRITE) == -1, "a path with '..': refused");
+    put(at("lib/file.lordvm"), "x", 0600);
+    CHECK(xw_set(ID1, at("lib/file.lordvm"), XW_WRITE) == -1, "a file, not a folder: refused");
+    CHECK(!xw_set(ID1, A, XW_ASK) && xw_state(ID1, A) == XW_ASK && xw_state(ID2, B) == XW_READ, "forget");
     /* ids and states that aren't one */
     static const char *const bad_ids[] = { "", "../../etc/passwd", "0B7F3C1E-4D2A-4B8E-9F10-1234567890AB",
                                            "0b7f3c1e-4d2a-4b8e-9f10-1234567890a", "0b7f3c1e-4d2a-4b8e-9f10-1234567890abc",
                                            "0b7f3c1e_4d2a-4b8e-9f10-1234567890ab", "0b7f3c1e-4d2a-4b8e-9f10-1234567890a\"", NULL };
-    for (int i = 0; bad_ids[i]; i++) CHECK(xw_set(bad_ids[i], XW_WRITE) == -1 && xw_state(bad_ids[i]) == XW_ASK, "bad id %d refused", i);
-    CHECK(xw_set(NULL, XW_WRITE) == -1 && xw_state(NULL) == XW_ASK, "no id");
-    CHECK(xw_set(ID1, 7) == -1 && xw_set(ID1, -1) == -1, "a state that isn't one");
+    for (int i = 0; bad_ids[i]; i++) CHECK(xw_set(bad_ids[i], A, XW_WRITE) == -1 && xw_state(bad_ids[i], A) == XW_ASK, "bad id %d refused", i);
+    CHECK(xw_set(NULL, A, XW_WRITE) == -1 && xw_state(NULL, A) == XW_ASK, "no id");
+    CHECK(xw_set(ID1, A, 7) == -1 && xw_set(ID1, A, -1) == -1, "a state that isn't one");
     CHECK(xw_parse("write") == XW_WRITE && xw_parse("read") == XW_READ && xw_parse("ask") == XW_ASK && xw_parse("yes") == -1 && xw_parse(NULL) == -1, "parse");
-    /* entries that aren't one are left out; another version isn't read */
-    put(at("cfg/" XW_FILE), "{\"version\":1,\"machines\":{\"0b7f3c1e-4d2a-4b8e-9f10-1234567890ab\":\"yes\",\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\":\"write\",\"BAD\":\"write\",\"bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee\":1}}", 0600);
-    CHECK(xw_state(ID1) == XW_ASK && xw_state(ID2) == XW_WRITE && xw_state("bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee") == XW_ASK, "wrong entries left out");
-    put(at("cfg/" XW_FILE), "{\"version\":2,\"machines\":{\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\":\"write\"}}", 0600);
-    CHECK(xw_state(ID2) == XW_ASK && xw_set(ID1, XW_WRITE) == -1, "another version: not read, not written over");
-    CHECK(strstr(slurp(at("cfg/" XW_FILE)), "\"version\":2") != NULL, "the other version is still there");
-    /* not JSON */
+    /* a hand-made entry: only a whole, well-formed one counts; the version 1 shape (id → state) isn't read */
+    CHECK(!xw_set(ID1, A, XW_WRITE), "write again");
+    char good[8192];
+    snprintf(good, sizeof good, "%s", slurp(at("cfg/" XW_FILE)));
+    char want[PATH_MAX + 80];
+    snprintf(want, sizeof want, "\"dir\":\"%s\"", A);
+    char *dev = strstr(good, want);
+    if (dev) dev = strstr(dev, "\"dev\":\"");
+    if (dev) { dev[7] = 'x'; put(at("cfg/" XW_FILE), good, 0600); }
+    CHECK(dev && xw_state(ID1, A) == XW_ASK, "a device that isn't digits: left out");
+    put(at("cfg/" XW_FILE), "{\"version\":1,\"machines\":{\"0b7f3c1e-4d2a-4b8e-9f10-1234567890ab\":\"write\"}}", 0600);
+    CHECK(xw_state(ID1, A) == XW_ASK && xw_set(ID1, A, XW_WRITE) == -1, "version 1 (keyed on the id alone): not read, not written over");
     put(at("cfg/" XW_FILE), "{nope", 0600);
-    CHECK(xw_state(ID2) == XW_ASK && xw_set(ID1, XW_WRITE) == -1 && !strcmp(slurp(at("cfg/" XW_FILE)), "{nope"), "not JSON: not read, not written over");
-    /* group-writable */
-    put(at("cfg/" XW_FILE), "{\"version\":1,\"machines\":{\"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee\":\"write\"}}", 0620);
-    CHECK(xw_state(ID2) == XW_ASK && xw_set(ID1, XW_WRITE) == -1, "group-writable: not read, not written over");
+    CHECK(xw_state(ID1, A) == XW_ASK && xw_set(ID1, A, XW_WRITE) == -1 && !strcmp(slurp(at("cfg/" XW_FILE)), "{nope"), "not JSON: not read, not written over");
+    unlink(at("cfg/" XW_FILE));
+    CHECK(!xw_set(ID2, B, XW_WRITE), "a fresh list");
+    chmod(at("cfg/" XW_FILE), 0620);
+    CHECK(xw_state(ID2, B) == XW_ASK && xw_set(ID1, A, XW_WRITE) == -1, "group-writable: not read, not written over");
     chmod(at("cfg/" XW_FILE), 0600);
-    CHECK(xw_state(ID2) == XW_WRITE, "0600 again: read");
-    /* a folder others may write */
+    CHECK(xw_state(ID2, B) == XW_WRITE, "0600 again: read");
     chmod(cfg, 0777);
-    CHECK(xw_state(ID2) == XW_ASK && xw_set(ID1, XW_WRITE) == -1, "a folder others may write: not read, not written");
+    CHECK(xw_state(ID2, B) == XW_ASK && xw_set(ID1, A, XW_WRITE) == -1, "a folder others may write: not read, not written");
     chmod(cfg, 0700);
-    /* the list is a link: to a list that says write, and to a file outside */
-    put(at("elsewhere.json"), "{\"version\":1,\"machines\":{\"0b7f3c1e-4d2a-4b8e-9f10-1234567890ab\":\"write\"}}", 0600);
-    unlink(at("cfg/" XW_FILE));
+    /* the list is a link */
+    rename(at("cfg/" XW_FILE), at("elsewhere.json"));
     CHECK(!symlink(at("elsewhere.json"), at("cfg/" XW_FILE)), "symlink");
-    CHECK(xw_state(ID1) == XW_ASK, "a list that is a link is not read");
-    CHECK(xw_set(ID2, XW_WRITE) == -1, "nor written over");
-    CHECK(strstr(slurp(at("elsewhere.json")), ID2) == NULL, "the link's target unchanged");
+    CHECK(xw_state(ID2, B) == XW_ASK, "a list that is a link is not read");
+    CHECK(xw_set(ID1, A, XW_WRITE) == -1, "nor written over");
+    CHECK(strstr(slurp(at("elsewhere.json")), ID1) == NULL, "the link's target unchanged");
     unlink(at("cfg/" XW_FILE));
-    /* a .tmp that is a link (left by someone): removed as a name, never written through */
+    /* a .tmp that is a link: removed as a name, never written through */
     put(at("victim"), "keep", 0600);
     CHECK(!symlink(at("victim"), at("cfg/" XW_FILE ".tmp")), "tmp symlink");
-    CHECK(!xw_set(ID1, XW_WRITE) && xw_state(ID1) == XW_WRITE, "written past a .tmp link");
+    CHECK(!xw_set(ID1, A, XW_WRITE) && xw_state(ID1, A) == XW_WRITE, "written past a .tmp link");
     CHECK(!strcmp(slurp(at("victim")), "keep"), "the .tmp link's target untouched");
     /* the list's folder is a link */
-    char lnk[PATH_MAX + 64];
     snprintf(lnk, sizeof lnk, "%s/cfglink", base);
     CHECK(!symlink(cfg, lnk), "folder symlink");
     xw_init(lnk);
-    CHECK(xw_state(ID1) == XW_ASK && xw_set(ID2, XW_READ) == -1, "a list folder that is a link is refused");
+    CHECK(xw_state(ID1, A) == XW_ASK && xw_set(ID2, B, XW_READ) == -1, "a list folder that is a link is refused");
     xw_init(cfg);
-    /* XW_MAX */
-    put(at("cfg/" XW_FILE), "{\"version\":1,\"machines\":{}}", 0600);
+    /* XW_MAX: the oldest answer is forgotten, never refused */
     int ok = 1;
     for (int i = 0; i < XW_MAX && ok; i++) {
         char id[40];
         snprintf(id, sizeof id, "%08x-0000-4000-8000-000000000000", i);
-        ok = !xw_set(id, XW_READ);
+        ok = !xw_set(id, B, XW_READ);
     }
-    CHECK(ok, "XW_MAX machines");
-    CHECK(xw_set(ID1, XW_WRITE) == -1, "one more refused");
-    CHECK(!xw_set("00000000-0000-4000-8000-000000000000", XW_WRITE), "a listed one may still change");
+    CHECK(ok, "XW_MAX answers");
+    CHECK(xw_state(ID1, A) == XW_ASK, "past XW_MAX the oldest (A's write) is forgotten: asked again, read-only");
+    CHECK(!xw_set(ID1, A, XW_WRITE) && xw_state(ID1, A) == XW_WRITE, "and can be given again");
     unlink(at("cfg/" XW_FILE));
 }
 
@@ -243,7 +294,7 @@ static void test_sweep(void) {
     int fd = openat(cur, "deepest", O_WRONLY | O_CREAT, 0755);
     fchmod(fd, 0755);
     close(fd);
-    CHECK(!xq_sweep(d, "Box", ID1, -1, &st) && st.files == 0 && st.skipped >= 1, "past XQ_DEPTH left alone (%d %d)", st.files, st.skipped);
+    CHECK(!xq_sweep(d, "Box", ID1, -1, &st) && st.files == 0 && st.toodeep >= 1 && xq_failed(&st), "past XQ_DEPTH: a limit reached, fail closed (%d %d)", st.files, st.toodeep);
     struct stat s;
     CHECK(!fstatat(cur, "deepest", &s, AT_SYMLINK_NOFOLLOW) && (s.st_mode & 0111), "the file past the limit wasn't touched");
     close(cur);
@@ -270,6 +321,10 @@ static void test_watch(void) {
     sleep_ms(400);
     CHECK(mode_of(at("x4/before")) == 0644, "the first walk: a file there before (%o)", mode_of(at("x4/before")));
     put(at("x4/new"), "x", 0755);
+    sleep_ms(150);
+    /* at once (the security review of 06c607c48): well before the debounced walk (XQ_SETTLE_MS) */
+    CHECK(mode_of(at("x4/new")) == 0644, "a new file: not executable at once, before the walk (%o)", mode_of(at("x4/new")));
+    if (xattrs_ok) CHECK(marked(at("x4/new"), "Watch Box"), "a new file: marked at once");
     put(at("x4/sub/deep"), "x", 0700);
     mkdir(at("x4/newdir"), 0755);
     sleep_ms(150);
@@ -282,6 +337,8 @@ static void test_watch(void) {
           mode_of(at("x4/newdir/in-new")), mode_of(at("x4/moved-in")));
     if (xattrs_ok) CHECK(marked(at("x4/new"), "Watch Box") && marked(at("x4/newdir/in-new"), "Watch Box") && marked(at("x4/moved-in"), "Watch Box"), "marked as Watch Box's");
     chmod(at("x4/new"), 0777);
+    sleep_ms(150);
+    CHECK(mode_of(at("x4/new")) == 0666, "made executable again: taken at once (%o)", mode_of(at("x4/new")));
     sleep_ms(1200);
     CHECK(mode_of(at("x4/new")) == 0666, "made executable again: taken again (%o)", mode_of(at("x4/new")));
     /* the last write right before SIGTERM: the last walk takes it */
@@ -291,6 +348,71 @@ static void test_watch(void) {
     waitpid(p, &status, 0);
     CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0, "the child ends with 0 on SIGTERM (%d)", status);
     CHECK(mode_of(at("x4/last")) == 0644, "the last walk (%o)", mode_of(at("x4/last")));
+}
+
+/* the limits fail closed (the security review of 06c607c48): built here with XQ_ENTRIES 300, XQ_WATCHES 16 */
+static void test_limits(void) {
+    XqStats st;
+    /* more entries than one walk takes */
+    mkdir(at("x5"), 0700);
+    for (int i = 0; i < XQ_ENTRIES + 20; i++) { char n[64]; snprintf(n, sizeof n, "x5/f%d", i); put(at(n), "x", 0755); }
+    int root = open(at("x5"), O_PATH | O_DIRECTORY);
+    CHECK(!xq_sweep(root, "Box", ID1, -1, &st) && st.truncated && xq_failed(&st), "more than XQ_ENTRIES: truncated, fail closed");
+    close(root);
+    /* more folders than can be watched: in a child (the watch table is the process's) */
+    mkdir(at("x6"), 0700);
+    for (int i = 0; i < XQ_WATCHES + 4; i++) { char n[64]; snprintf(n, sizeof n, "x6/d%d", i); mkdir(at(n), 0700); }
+    fflush(stdout);
+    pid_t p = fork();
+    if (!p) {
+        int ino = inotify_init1(IN_CLOEXEC);
+        int r = open(at("x6"), O_PATH | O_DIRECTORY);
+        XqStats s2;
+        _exit(!xq_sweep(r, "Box", ID1, ino, &s2) && s2.unwatched > 0 && xq_failed(&s2) ? 0 : 1);
+    }
+    int status = 0;
+    waitpid(p, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0, "more than XQ_WATCHES folders: unwatched, fail closed");
+    /* the watcher: there at start, it ends with XQ_FAIL at once */
+    fflush(stdout);
+    p = fork();
+    if (!p) { int r = open(at("x6"), O_PATH | O_DIRECTORY); _exit(xq_watch(r, "Box", ID1)); }
+    waitpid(p, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "the watcher with too many folders: XQ_FAIL (%d)", status);
+    /* the watcher: the guest makes too many folders while it runs */
+    mkdir(at("x7"), 0700);
+    fflush(stdout);
+    p = fork();
+    if (!p) { int r = open(at("x7"), O_PATH | O_DIRECTORY); _exit(xq_watch(r, "Box", ID1)); }
+    sleep_ms(300);
+    for (int i = 0; i < XQ_WATCHES + 4; i++) { char n[64]; snprintf(n, sizeof n, "x7/d%d", i); mkdir(at(n), 0700); }
+    int done = 0;
+    for (int k = 0; k < 60 && !done; k++) { sleep_ms(50); done = waitpid(p, &status, WNOHANG) == p; }
+    if (!done) { kill(p, SIGKILL); waitpid(p, &status, 0); }
+    CHECK(done && WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "too many folders made while it runs: XQ_FAIL within 3 s");
+    /* the guest nests folders past XQ_DEPTH while it runs */
+    mkdir(at("x8"), 0700);
+    fflush(stdout);
+    p = fork();
+    if (!p) { int r = open(at("x8"), O_PATH | O_DIRECTORY); _exit(xq_watch(r, "Box", ID1)); }
+    sleep_ms(300);
+    char path[PATH_MAX + 64];
+    snprintf(path, sizeof path, "%s", at("x8"));
+    for (int i = 0; i < XQ_DEPTH + 2 && strlen(path) + 3 < sizeof path; i++) { strcat(path, "/d"); mkdir(path, 0700); sleep_ms(5); }
+    done = 0;
+    for (int k = 0; k < 60 && !done; k++) { sleep_ms(50); done = waitpid(p, &status, WNOHANG) == p; }
+    if (!done) { kill(p, SIGKILL); waitpid(p, &status, 0); }
+    CHECK(done && WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "folders nested past XQ_DEPTH while it runs: XQ_FAIL");
+    /* the file system check lord-vm makes before a writable start */
+    int x = open(at("x7"), O_PATH | O_DIRECTORY);
+    CHECK(xq_xattrs_ok(x) == xattrs_ok, "the xattr probe says what the file system does");
+    close(x);
+    DIR *d = opendir(at("x7"));
+    int left = 0;
+    struct dirent *e;
+    while (d && (e = readdir(d))) if (!strncmp(e->d_name, ".lordos-xattr-probe", 19)) left = 1;
+    if (d) closedir(d);
+    CHECK(!left, "the probe file is gone");
 }
 
 int main(void) {
@@ -304,6 +426,7 @@ int main(void) {
     test_mark();
     test_sweep();
     test_watch();
+    test_limits();
     char cmd[2 * PATH_MAX + 64];
     snprintf(cmd, sizeof cmd, "chmod -R u+rwx '%s' 2>/dev/null; rm -rf '%s'", base, base);
     if (system(cmd)) {}

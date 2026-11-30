@@ -4693,7 +4693,7 @@ static JSValue f_transfer_write(JSContext *c, JSValueConst t, int argc, JSValueC
     (void)t;
     char dir[PATH_MAX], id[37];
     if (argc < 1 || machine_dir(c, argv[0], dir, sizeof dir) || machine_id_of(dir, id)) return JS_NULL;
-    return JS_NewString(c, xw_name(xw_state(id)));
+    return JS_NewString(c, xw_name(xw_state(id, dir)));
 }
 static JSValue f_set_transfer_write(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -4703,7 +4703,7 @@ static JSValue f_set_transfer_write(JSContext *c, JSValueConst t, int argc, JSVa
     int st = v ? xw_parse(v) : -1;
     if (v) JS_FreeCString(c, v);
     if (st < 0) return JS_FALSE;
-    return JS_NewBool(c, xw_set(id, st) == 0);
+    return JS_NewBool(c, xw_set(id, dir, st) == 0);
 }
 
 /* renamePlan(dir, name) → { problem, moves, folder, other }: what renaming the machine to name does (6.26; vm_rename_plan,

@@ -2404,6 +2404,8 @@ static int xfer_prepare(const char *lib, char *err, size_t errlen) {
     return 0;
 }
 
+static void notice_all(int kind, int code, const char *text);
+
 /* every share's folder, checked again now (it may have become a link or moved since it was chosen), then its virtiofsd */
 static int start_shares(void) {
     if (!file_exists(VIRTIOFSD)) { fail_start("virtiofsd isn't installed (shared folders)"); return -1; }
@@ -2420,8 +2422,16 @@ static int start_shares(void) {
             /* the transfer folder: made here when it isn't there, checked as the machine's own (xfer_prepare) */
             if (xfer_prepare(lib, err, sizeof err)) { fail_start("the transfer folder: %s", err); return -1; }
             /* writable only when the person said so for this machine (#292): never asked, or "Read Only", is read-only */
-            int xw = xw_state(S.m.id);
+            int xw = xw_state(S.m.id, S.dir);
             S.xfer_rw = xw == XW_WRITE;
+            /* the quarantine needs the marks: a file system without user xattrs keeps the folder read-only (the exec bits
+             * alone aren't enough), and the window says why (VMN_SHARE_LOST, code 2). virtiofsd (1.13) has no option that
+             * masks the guest's mode bits (--translate-uid/-gid only map ids), so the quarantine does it */
+            if (S.xfer_rw && !xq_xattrs_ok(S.xfer_dfd)) {
+                S.xfer_rw = 0;
+                vlog("transfer: the folder's file system keeps no user xattrs: read-only for the machine although the person allowed writing (the quarantine can't mark files there)");
+                notice_all(VMN_SHARE_LOST, 2, sh_tag(VM_SHARES));
+            }
             vlog("transfer: %s", xw == XW_WRITE ? "the machine may write into it (the person's answer): what it writes is quarantined"
                                  : xw == XW_READ ? "read-only for the machine (the person's answer)"
                                  : "read-only for the machine (not asked yet: asked at a start from the machine's window)");
@@ -8420,7 +8430,8 @@ static void reap(void) {
             }
         } else if (p > 0 && p == S.xq_pid) {
             S.xq_pid = 0;
-            vlog("transfer: the quarantine child ended (%s %d)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status));
+            vlog("transfer: the quarantine child ended (%s %d%s)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status),
+                 WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL ? ": a limit reached, see above" : "");
             /* never writable without it: the folder goes from the machine until it starts again (VMN_SHARE_LOST follows) */
             if (!S.qemu_done && S.vfs[VM_SHARES] > 0) { vlog("transfer: the folder is taken from the machine until it starts again"); kill(S.vfs[VM_SHARES], SIGKILL); }
         } else if (p == S.tpm) {

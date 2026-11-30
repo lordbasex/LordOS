@@ -444,6 +444,7 @@
   "win.netLost": "A gép hálózata leállt, és nem sikerült visszaállítani. A gép következő indításakor visszatér; a gépnapló megmondja, miért.",
   "win.shareLost": "A(z) „{folder}” megosztott mappa leállt ebben a gépben. A gép következő indításakor visszatér; a gép naplója megmondja, miért.",
   "win.transferLost": "Az átviteli mappa leállt ebben a gépben. A gép következő indításakor visszatér; a gép naplója megmondja, miért.",
+  "win.transferNoMarks": "Az átviteli mappa ebben a gépben csak olvasható, pedig engedélyezte az írást: a lemez, amelyen van, nem tudja megőrizni azokat a jelöléseket, amelyek karanténban tartják, amit a gép ír.",
   "win.netReconnecting": "A gép hálózata leállt. Újracsatlakozás…",
   "win.netBack": "A hálózat visszatért ({s} mp kiesés után).",
   "cmd.suspend": "Felfüggesztés",

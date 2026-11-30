@@ -444,6 +444,7 @@
   "win.netLost": "La xarxa d’aquesta màquina s’ha aturat i no s’ha pogut recuperar. Tornarà quan la màquina es torni a iniciar; el registre de la màquina diu per què.",
   "win.shareLost": "La carpeta compartida «{folder}» ha deixat de funcionar en aquesta màquina. Torna quan la màquina s'engegui de nou; el registre de la màquina diu per què.",
   "win.transferLost": "La carpeta de transferència ha deixat de funcionar en aquesta màquina. Torna quan la màquina s'engegui de nou; el registre de la màquina diu per què.",
+  "win.transferNoMarks": "La carpeta de transferència és només de lectura en aquesta màquina tot i que has permès escriure: el disc on és no pot desar les marques que mantenen en quarantena el que la màquina hi escriu.",
   "win.netReconnecting": "La xarxa d’aquesta màquina s’ha aturat. S’està tornant a connectar…",
   "win.netBack": "La xarxa ha tornat ({s} s sense xarxa).",
   "cmd.suspend": "Suspèn",

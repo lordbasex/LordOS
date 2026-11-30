@@ -444,6 +444,7 @@
   "win.netLost": "La rete di questa macchina si è fermata e non è stato possibile ripristinarla. Torna al prossimo avvio; il registro della macchina dice perché.",
   "win.shareLost": "La cartella condivisa «{folder}» ha smesso di funzionare in questa macchina. Torna al prossimo avvio della macchina; il registro della macchina dice perché.",
   "win.transferLost": "La cartella di trasferimento ha smesso di funzionare in questa macchina. Torna al prossimo avvio della macchina; il registro della macchina dice perché.",
+  "win.transferNoMarks": "La cartella di trasferimento è in sola lettura in questa macchina anche se hai consentito la scrittura: il disco su cui si trova non può conservare i segni che tengono in quarantena ciò che la macchina scrive.",
   "win.netReconnecting": "La rete di questa macchina si è fermata. Riconnessione…",
   "win.netBack": "La rete è tornata ({s} s senza).",
   "cmd.suspend": "Sospendi",

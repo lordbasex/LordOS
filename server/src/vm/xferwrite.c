@@ -13,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <unistd.h>
 
 static char cfg[PATH_MAX];
@@ -52,8 +53,43 @@ static int id_ok(const char *s) {
     return 1;
 }
 
-typedef struct { char id[37]; int state; } XwEntry;
+/* a machine folder on this computer: what no import can bring along (xferwrite.h) */
+typedef struct { char dir[PATH_MAX]; char dev[24], ino[24], born[32]; } XwFolder;
+typedef struct { char id[37]; XwFolder f; int state; } XwEntry;
 typedef struct { int n; XwEntry e[XW_MAX]; } XwList;
+
+/* dir: absolute, canonical (realpath gives it back unchanged: no link on its way), a real folder of this account.
+ * born: the birth time "sec.nsec" where the file system keeps one, else "0" */
+static int folder_of(const char *dir, XwFolder *f) {
+    memset(f, 0, sizeof *f);
+    char real[PATH_MAX];
+    if (!dir || dir[0] != '/' || strlen(dir) >= PATH_MAX || !realpath(dir, real) || strcmp(real, dir)) return -1;
+    struct statx sx;
+    if (statx(AT_FDCWD, dir, AT_SYMLINK_NOFOLLOW, STATX_BASIC_STATS | STATX_BTIME, &sx) || !S_ISDIR(sx.stx_mode) || sx.stx_uid != geteuid()) return -1;
+    snprintf(f->dir, sizeof f->dir, "%s", dir);
+    snprintf(f->dev, sizeof f->dev, "%llu", (unsigned long long)makedev(sx.stx_dev_major, sx.stx_dev_minor));
+    snprintf(f->ino, sizeof f->ino, "%llu", (unsigned long long)sx.stx_ino);
+    if (sx.stx_mask & STATX_BTIME) snprintf(f->born, sizeof f->born, "%lld.%09u", (long long)sx.stx_btime.tv_sec, sx.stx_btime.tv_nsec);
+    else snprintf(f->born, sizeof f->born, "0");
+    return 0;
+}
+
+/* the same folder: device, inode and birth time; without a birth time, also the same path */
+static int same_folder(const XwFolder *a, const XwFolder *b) {
+    if (strcmp(a->dev, b->dev) || strcmp(a->ino, b->ino) || strcmp(a->born, b->born)) return 0;
+    return strcmp(a->born, "0") || !strcmp(a->dir, b->dir);
+}
+
+static int digits(const char *s, size_t max, int dot) {
+    size_t n = s ? strlen(s) : 0;
+    if (!n || n >= max) return 0;
+    int dots = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (s[i] == '.' && dot && !dots && i && i + 1 < n) { dots++; continue; }
+        if (s[i] < '0' || s[i] > '9') return 0;
+    }
+    return 1;
+}
 
 /* the folder of the list, opened with no link: a real folder of this user's, nobody else may write it */
 static int cfg_fd(void) {
@@ -92,16 +128,26 @@ static int load(XwList *L) {
     free(text);
     if (bad) return -1;
     const JVal *v = json_get(d.root, "version"), *ms = json_get(d.root, "machines");
-    if (!v || v->type != J_NUM || v->num != 1 || !ms || ms->type != J_OBJ) { json_free(&d); return -1; }
+    if (!v || v->type != J_NUM || v->num != 2 || !ms || ms->type != J_ARR) { json_free(&d); return -1; }
     for (const JVal *m = ms->kid; m && L->n < XW_MAX; m = m->next) {
-        if (!m->key || !id_ok(m->key) || m->type != J_STR || strlen(m->str) != m->len) continue;
-        int s = xw_parse(m->str);
-        if (s != XW_READ && s != XW_WRITE) continue;
+        if (m->type != J_OBJ) continue;
+        const char *id = json_str(m, "id"), *dir = json_str(m, "dir"), *dev = json_str(m, "dev"), *ino = json_str(m, "ino"),
+                   *born = json_str(m, "born"), *st = json_str(m, "state");
+        int s = xw_parse(st);
+        if (!id_ok(id) || !dir || dir[0] != '/' || strlen(dir) >= PATH_MAX || !digits(dev, 24, 0) || !digits(ino, 24, 0) ||
+            !digits(born, 32, 1) || (s != XW_READ && s != XW_WRITE)) continue;
+        XwEntry *e = &L->e[L->n];
+        memset(e, 0, sizeof *e);
+        memcpy(e->id, id, 37);
+        snprintf(e->f.dir, sizeof e->f.dir, "%s", dir);
+        snprintf(e->f.dev, sizeof e->f.dev, "%s", dev);
+        snprintf(e->f.ino, sizeof e->f.ino, "%s", ino);
+        snprintf(e->f.born, sizeof e->f.born, "%s", born);
+        e->state = s;
+        /* the same machine and folder twice: the safer answer */
         int dup = 0;
-        for (int i = 0; i < L->n; i++) if (!strcmp(L->e[i].id, m->key)) { L->e[i].state = XW_READ; dup = 1; }   /* twice: the safer */
-        if (dup) continue;
-        memcpy(L->e[L->n].id, m->key, 37);
-        L->e[L->n++].state = s;
+        for (int i = 0; i < L->n; i++) if (!strcmp(L->e[i].id, id) && same_folder(&L->e[i].f, &e->f)) { L->e[i].state = XW_READ; dup = 1; }
+        if (!dup) L->n++;
     }
     json_free(&d);
     return 0;
@@ -109,15 +155,25 @@ static int load(XwList *L) {
 
 /* the whole file again: a new file next to it (O_EXCL: a leftover or a link in its place is removed first, as a name),
  * written, fsync'd, renamed over the old one, the folder fsync'd */
-static int save(const XwList *L) {
-    size_t cap = 64 + (size_t)L->n * 56;
-    char *b = malloc(cap);
-    if (!b) return -1;
-    size_t n = (size_t)snprintf(b, cap, "{\"version\":1,\"machines\":{");
-    for (int i = 0; i < L->n; i++)
-        n += (size_t)snprintf(b + n, cap - n, "%s\"%s\":\"%s\"", i ? "," : "", L->e[i].id, xw_name(L->e[i].state));
-    n += (size_t)snprintf(b + n, cap - n, "}}\n");
-    if (n >= cap) { free(b); return -1; }
+static int save(XwList *L) {
+    size_t cap = 64, qcap = PATH_MAX * 6 + 3;
+    for (int i = 0; i < L->n; i++) cap += strlen(L->e[i].f.dir) * 6 + 256;
+    char *b = malloc(cap), *q = malloc(qcap);
+    if (!b || !q) { free(b); free(q); return -1; }
+    size_t n;
+again:
+    n = (size_t)snprintf(b, cap, "{\"version\":2,\"machines\":[");
+    for (int i = 0; i < L->n && n < cap; i++) {
+        const XwEntry *e = &L->e[i];
+        json_quote(q, PATH_MAX * 6 + 3, e->f.dir);
+        n += (size_t)snprintf(b + n, cap - n, "%s{\"id\":\"%s\",\"dir\":%s,\"dev\":\"%s\",\"ino\":\"%s\",\"born\":\"%s\",\"state\":\"%s\"}",
+                              i ? "," : "", e->id, q, e->f.dev, e->f.ino, e->f.born, xw_name(e->state));
+    }
+    if (n < cap) n += (size_t)snprintf(b + n, cap - n, "]}\n");
+    if (n >= cap) { free(b); free(q); return -1; }
+    /* never a list too large to be read back: the oldest answers are forgotten first */
+    if (n > XW_TEXT_MAX && L->n > 0) { memmove(&L->e[0], &L->e[1], (size_t)(L->n - 1) * sizeof L->e[0]); L->n--; goto again; }
+    free(q);
     if (!cfg[0]) cfg_default();
     if (cfg[0]) mkdir(cfg, 0700);
     int dfd = cfg_fd();
@@ -139,35 +195,42 @@ static int save(const XwList *L) {
     return bad ? -1 : 0;
 }
 
-int xw_state(const char *id) {
-    if (!id_ok(id)) return XW_ASK;
+int xw_state(const char *id, const char *dir) {
+    XwFolder f;
+    if (!id_ok(id) || folder_of(dir, &f)) return XW_ASK;
     XwList *L = malloc(sizeof *L);
     if (!L || load(L)) { free(L); return XW_ASK; }
     int s = XW_ASK;
-    for (int i = 0; i < L->n; i++) if (!strcmp(L->e[i].id, id)) s = L->e[i].state;
+    for (int i = 0; i < L->n; i++) if (!strcmp(L->e[i].id, id) && same_folder(&L->e[i].f, &f)) s = L->e[i].state;
     free(L);
     return s;
 }
 
-int xw_set(const char *id, int state) {
-    if (!id_ok(id) || (state != XW_ASK && state != XW_READ && state != XW_WRITE)) return -1;
+int xw_set(const char *id, const char *dir, int state) {
+    XwFolder f;
+    if (!id_ok(id) || folder_of(dir, &f) || (state != XW_ASK && state != XW_READ && state != XW_WRITE)) return -1;
     XwList *L = malloc(sizeof *L);
     if (!L || load(L)) { free(L); return -1; }
     int at = -1;
-    for (int i = 0; i < L->n; i++) if (!strcmp(L->e[i].id, id)) at = i;
+    for (int i = 0; i < L->n; i++) if (!strcmp(L->e[i].id, id) && same_folder(&L->e[i].f, &f)) at = i;
     int was = at >= 0 ? L->e[at].state : XW_ASK;
     if (was == state) { free(L); return 0; }
-    if (state == XW_ASK) {
+    if (at >= 0) {
+        /* taken out; put back at the end (the newest) unless forgotten */
         memmove(&L->e[at], &L->e[at + 1], (size_t)(L->n - at - 1) * sizeof L->e[0]);
         L->n--;
-    } else if (at >= 0) L->e[at].state = state;
-    else {
-        if (L->n >= XW_MAX) { free(L); return -1; }
-        memcpy(L->e[L->n].id, id, 37);
-        L->e[L->n++].state = state;
+    }
+    if (state != XW_ASK) {
+        /* full: the oldest answer is forgotten (that machine is asked again), never a write kept by mistake */
+        if (L->n >= XW_MAX) { memmove(&L->e[0], &L->e[1], (size_t)(L->n - 1) * sizeof L->e[0]); L->n--; }
+        XwEntry *e = &L->e[L->n++];
+        memset(e, 0, sizeof *e);
+        memcpy(e->id, id, 37);
+        e->f = f;
+        e->state = state;
     }
     int r = save(L);
     free(L);
-    if (!r) fprintf(stderr, "vm: transfer folder of machine %s: %s (was %s; the person's answer)\n", id, xw_name(state), xw_name(was));
+    if (!r) fprintf(stderr, "vm: transfer folder of machine %s (%s): %s (was %s; the person's answer)\n", id, f.dir, xw_name(state), xw_name(was));
     return r;
 }
