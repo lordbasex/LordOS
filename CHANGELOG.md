@@ -11,6 +11,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **The clipboard history's icon in the bar, optional** (#288). Settings → Clipboard has a new switch, **Show the
+  clipboard in the menu bar**, also in Settings → Desktop & Dock → Menu Bar (Taskbar) → Clipboard; both write
+  `settings.menuBar.clipboard`. It is **off by default** (the one bar item that is), so every bar looks as it did and no
+  migration is needed. It is an SDK status item (`sdk/clipstatus.jsx`, `registerStatusItem('clipboard', …)`), so Flow's
+  menu bar, the Classic and Luna taskbars, Workspaces' top band and any community theme that draws `<StatusItems />` get
+  it with no code of their own. A click opens the quick history panel (❖V) next to the icon: under a top bar, above a
+  bottom taskbar, centred on the icon and kept inside its display (`openClipboardPanel('quick', { near })`,
+  `quickPanelSpot` in `sdk/clipboardpanelmodel.js`); ❖V and Settings still open it where they did. A right click shows
+  **Open Full History** (❖⇧V), **Clear History…** (it asks first, and pinned entries stay, like the full panel's "Clear
+  all") and **Clipboard Settings…**. An orange dot on the icon says the history is not being saved (Save history off:
+  memory only); the clipboard has no pause, so there is no Pause entry. The icon is a still glyph drawn in the bar's
+  colour, with no timer, and its click does not reach the bar under it (Luna's tray opened its quick settings too).
+  Strings in all 35 languages. Docs: `docs/SPOTLIGHT.md`, `docs/SETTINGS.md`, `docs/THEMES-GUIDE.md`.
+- **Text Editor: soft wrap** (#264). View → **Wrap Long Lines**, off by default (one row per line and the horizontal
+  scroll bar, as before), remembered per user (`settings.json` `editor.wrap`). With it on, long lines wrap at the
+  window's width at the last space or tab that fits (a longer word is cut between characters, never inside a surrogate
+  pair or before a combining mark), the horizontal bar goes, ↑ ↓ and Page Up/Down move by visual row keeping the caret's
+  x, Home and End go to the row's start or end and a second press to the logical line's, and clicks, drags, the
+  selection, the find bar's matches, the current-line band, the caret and the input method's caret follow the rows. Line
+  numbers are drawn once per line; Go to Line scrolls to the line's first row. Tabs keep the logical line's tab stops on
+  every row; right-to-left text breaks in logical order and each row is still laid out by the text engine. No caret
+  affinity: End on a row that has another after it stops before the row's last character (usually the space it broke
+  at). The rows come from `apps/editor/wrapmodel.js` (pure): each line's breaks are kept with its text and a prefix sum of
+  rows, so an edit wraps again only the lines that changed (also after lines are inserted above), a new width or tab size
+  wraps them all, a visual row is found by binary search, and only the rows in sight are drawn. In Node a 10,000-line
+  file (14,288 rows) is indexed in 4.7 ms and re-indexed after an edit in 0.7 ms. Docs: `docs/EDITOR.md`.
 - **Linux apps' window buttons take the look of the running style** (#300). GTK apps that draw their own title bar,
   and Chromium and Firefox with their tabs in it, had Flow's traffic lights in every style; Classic and Workspaces
   draw flat buttons on their own frames. Each style's tokens now declare `gtkButtonStyle`: `round` (Flow, and Luna,
@@ -1402,6 +1428,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `server/tests/editor_wrap_test.mjs` (#264, in `run_suites.sh`): 41 checks of `apps/editor/wrapmodel.js`: breaks at
+  a space, hanging spaces, long words, the slow path agreeing with the ASCII one at five widths, wide characters,
+  surrogate pairs, combining marks, tabs, right-to-left text, rows of an offset, the last caret place, a row's tokens, the
+  index across an edit and an inserted line, a new width, and a 10,000-line file under the time limits.
+- `server/tests/clipboard_panel_model_test.mjs` (#288): 14 more checks (40): the icon is off without settings and only
+  `true` turns it on, the dot when the history is not saved, and the quick panel's place under a top bar, above a
+  bottom taskbar, near either edge and on a second display.
+- Headless scenes (`tests/app_scene_headless.sh`, the real engine on the CPU path): `clipboard_item_scene` (#288) in
+  default, classic, workspaces and luna (en, dark) and default in Arabic (light): 10 of 10 steps in each; and
+  `editor_wrap_scene` (#264) in en dark and ar light: wrapped rows with one number per line, ↓ by visual row, End to the
+  row then the line, and Go to Line 9001 over a 10,000-line file.
 - **Restoring several rows at once, end to end** (QA ws188: a folder and two files picked together in a subfolder,
   reported as only the folder coming back). `backup_test`: `bk_restore_list` with `qa/r/carpeta`,
   `qa/r/archivo-1.txt` and `qa/r/archivo-2.txt` (archivo-3.txt already in the home) restores all three, 3 files, each
