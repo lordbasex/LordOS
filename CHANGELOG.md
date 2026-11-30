@@ -10,6 +10,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Changed
+
+- **Store → LordOS apps no longer lists `.lpk` files** found in the home folder, Downloads and Desktop, nor explains
+  `.lpk` packages under its cards: third-party native apps aren't offered for now. Already installed `.lpk` apps still
+  appear under LordOS apps → Installed (to open or remove them), and that list is hidden while there are none. The four
+  strings only those parts used are gone from every language.
+
 ### Fixed
 
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
