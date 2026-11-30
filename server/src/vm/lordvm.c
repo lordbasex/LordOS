@@ -8357,8 +8357,21 @@ static void unattended_done(void) {
  * can do exactly what lord-vm may do there, and nothing else) watches the folder and puts what comes in in quarantine:
  * no exec bits, marked as the machine's. It holds only the folder's descriptor (3), the log (2) and /dev/null; it dies
  * with lord-vm (PR_SET_PDEATHSIG) and on SIGTERM walks the folder one last time. */
-static void xq_start(void) {
-    if (!S.xfer_on || !S.xfer_rw || S.xfer_dfd < 0 || S.xq_pid > 0) return;
+/* the guest's write is taken away first, at once: the transfer folder's virtiofsd killed and reaped (so nothing the
+ * machine writes can land after the walk that follows). notice: say so in the machine's window (VMN_SHARE_LOST) */
+static void xfer_revoke(int notice) {
+    pid_t v = S.vfs[VM_SHARES];
+    if (v <= 0) return;
+    kill(v, SIGKILL);
+    waitpid(v, NULL, 0);
+    S.vfs[VM_SHARES] = 0;
+    vlog("transfer: the folder's virtiofsd %d is stopped: the machine can't write there any more", (int)v);
+    if (notice) notice_all(VMN_SHARE_LOST, 1, sh_tag(VM_SHARES));
+}
+
+/* the quarantine's child: final 0 the watcher (xq_watch, for as long as the machine runs), 1 one last walk after the
+ * watcher failed and the folder's virtiofsd was stopped. Same rights and descriptors either way */
+static pid_t xq_spawn(int final) {
     pid_t parent = getpid();
     pid_t p = fork();
     if (p == 0) {
@@ -8374,20 +8387,29 @@ static void xq_start(void) {
         if (log_fd >= 0) dup2(log_fd, 2);
         if (dup2(S.xfer_dfd, 3) != 3) _exit(1);
         syscall(SYS_close_range, 4, ~0u, 0);
-        _exit(xq_watch(3, S.m.name, S.m.id) ? 1 : 0);
+        if (final) { XqStats st; _exit(xq_sweep(3, S.m.name, S.m.id, -1, &st) ? 1 : 0); }
+        _exit(xq_watch(3, S.m.name, S.m.id));
     }
+    return p;
+}
+
+static void xq_start(void) {
+    if (!S.xfer_on || !S.xfer_rw || S.xfer_dfd < 0 || S.xq_pid > 0) return;
+    pid_t p = xq_spawn(0);
     if (p < 0) {
         /* never writable without the quarantine: the folder goes from the machine until its next start */
         vlog("transfer: no quarantine child (%s): the folder is taken from the machine until it starts again", strerror(errno));
-        if (S.vfs[VM_SHARES] > 0) kill(S.vfs[VM_SHARES], SIGKILL);
+        xfer_revoke(1);
         return;
     }
     S.xq_pid = p;
     vlog("transfer: quarantine child %d watches the folder (no exec bits, marked as this machine's)", (int)p);
 }
-/* the machine is off (virtiofsd gone): its last walk, up to 5 s */
+/* the machine is off: the guest's write taken away first (its virtiofsd killed and reaped), then the child's last walk,
+ * up to 5 s */
 static void xq_stop(void) {
     if (S.xq_pid <= 0) return;
+    xfer_revoke(0);
     kill(S.xq_pid, SIGTERM);
     for (int k = 0; k < 100; k++) {
         if (waitpid(S.xq_pid, NULL, WNOHANG) == S.xq_pid) { S.xq_pid = 0; return; }
@@ -8432,8 +8454,13 @@ static void reap(void) {
             S.xq_pid = 0;
             vlog("transfer: the quarantine child ended (%s %d%s)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status),
                  WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL ? ": a limit reached, see above" : "");
-            /* never writable without it: the folder goes from the machine until it starts again (VMN_SHARE_LOST follows) */
-            if (!S.qemu_done && S.vfs[VM_SHARES] > 0) { vlog("transfer: the folder is taken from the machine until it starts again"); kill(S.vfs[VM_SHARES], SIGKILL); }
+            /* never writable without it: the write is taken away first (killed and reaped), then one last walk of what
+             * came in until then, by a child of the same rights */
+            if (!S.qemu_done && S.vfs[VM_SHARES] > 0) {
+                xfer_revoke(1);
+                pid_t f = xq_spawn(1);
+                vlog("transfer: %s", f > 0 ? "a last quarantine walk of the folder" : "no last quarantine walk (it is done at the next start)");
+            }
         } else if (p == S.tpm) {
             S.tpm = 0;
             vlog("tpm: swtpm exited (%s %d)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status));

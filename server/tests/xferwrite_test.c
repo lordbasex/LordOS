@@ -25,10 +25,12 @@
 #include <sys/wait.h>
 #include <sys/xattr.h>
 #include <sys/inotify.h>
+#include <sys/resource.h>
 #include <dirent.h>
 #include <time.h>
 #include <unistd.h>
 
+int vmx_path_ok(const char *rel);
 int vm_jail_self(const char *machine_dir, const char *runtime_dir, const char *xfer_dir);
 
 static int fails, checks;
@@ -81,10 +83,6 @@ static const char *mdir(const char *name) {
     snprintf(p[k], sizeof p[k], "%s/lib/%s.lordvm", base, name);
     return p[k];
 }
-static int has_btime(const char *path) {
-    struct statx sx;
-    return !statx(AT_FDCWD, path, 0, STATX_BTIME, &sx) && (sx.stx_mask & STATX_BTIME);
-}
 
 static void test_list(void) {
     char cfg[PATH_MAX + 64];
@@ -96,8 +94,6 @@ static void test_list(void) {
     char A[PATH_MAX + 64], B[PATH_MAX + 64];         /* copies: mdir's buffers turn over */
     snprintf(A, sizeof A, "%s", mdir("A"));
     snprintf(B, sizeof B, "%s", mdir("B"));
-    int bt = has_btime(A);
-    if (!bt) printf("note: this file system keeps no birth times: the answer is tied to device, inode and path\n");
     CHECK(!xw_init(cfg), "init");
     CHECK(xw_init("relative") == -1, "a relative folder refused");
     xw_init(cfg);
@@ -107,22 +103,47 @@ static void test_list(void) {
     CHECK(mode_of(at("cfg/" XW_FILE)) == 0600, "the list is 0600 (%o)", mode_of(at("cfg/" XW_FILE)));
     CHECK(access(at("cfg/" XW_FILE ".tmp"), F_OK) != 0, "no .tmp left");
     CHECK(!xw_set(ID1, A, XW_WRITE), "the same answer again");
+    char nf[PATH_MAX + 80];
+    snprintf(nf, sizeof nf, "%s/" XW_NONCE_FILE, A);
+    CHECK(mode_of(nf) == 0600 && strlen(slurp(nf)) == 64, "the folder's nonce: 0600, 64 hex digits");
+    CHECK(vmx_path_ok(XW_NONCE_FILE) == 0, "an import never carries the nonce (not one of vmx_path_ok's names)");
     /* the security review of 06c607c48: an id is importable, the folder isn't */
     mkdir(mdir("Imported"), 0700);
     CHECK(xw_state(ID1, mdir("Imported")) == XW_ASK, "an import carrying an allowed id (another folder): ask, so read-only");
+    /* even with the allowed folder's very nonce copied in (a copy by hand, a crafted bundle that knew it) */
+    char inf[PATH_MAX + 80];
+    snprintf(inf, sizeof inf, "%s/" XW_NONCE_FILE, mdir("Imported"));
+    put(inf, slurp(nf), 0600);
+    CHECK(xw_state(ID1, mdir("Imported")) == XW_ASK, "an import with the allowed nonce copied in: ask (another inode)");
     mkdir(mdir("A-dup"), 0700);
     CHECK(xw_state(ID1, mdir("A-dup")) == XW_ASK, "a Duplicate (same id, its own folder): asked again");
     CHECK(!xw_set(ID1, mdir("A-dup"), XW_READ) && xw_state(ID1, mdir("A-dup")) == XW_READ && xw_state(ID1, A) == XW_WRITE,
           "the Duplicate's answer is its own; the original keeps write");
     CHECK(xw_state(ID2, A) == XW_ASK, "another id in an allowed folder: ask");
-    /* renamed with the machine off (the same folder): kept where birth times are kept */
+    /* renamed with the machine off (the same folder, its nonce inside): kept, with or without birth times */
     rename(A, mdir("A-renamed"));
-    CHECK(xw_state(ID1, mdir("A-renamed")) == (bt ? XW_WRITE : XW_ASK), "a renamed machine: %s", bt ? "kept" : "asked again");
+    CHECK(xw_state(ID1, mdir("A-renamed")) == XW_WRITE, "a renamed machine keeps its answer");
     rename(mdir("A-renamed"), A);
-    /* deleted and made again at the same path (an import into the same name; the inode may even be reused) */
-    rmdir(mdir("A-dup"));
+    /* deleted and made again at the same path (an import into the same name; the inode may even be reused): no nonce */
+    char cmdl[PATH_MAX * 2];
+    snprintf(cmdl, sizeof cmdl, "rm -rf '%s'", mdir("A-dup"));
+    if (system(cmdl)) {}
     mkdir(mdir("A-dup"), 0700);
-    if (bt) CHECK(xw_state(ID1, mdir("A-dup")) == XW_ASK, "a folder made again at the same path: ask");
+    CHECK(xw_state(ID1, mdir("A-dup")) == XW_ASK, "a folder made again at the same path: ask");
+    /* the nonce changed, removed, a link, writable by others: the answer counts no more (never more machines may write) */
+    char keep[80];
+    snprintf(keep, sizeof keep, "%s", slurp(nf));
+    put(nf, "0000000000000000000000000000000000000000000000000000000000000000", 0600);
+    CHECK(xw_state(ID1, A) == XW_ASK, "another nonce: ask");
+    unlink(nf);
+    CHECK(xw_state(ID1, A) == XW_ASK, "no nonce: ask");
+    put(at("nonce-elsewhere"), keep, 0600);
+    CHECK(!symlink(at("nonce-elsewhere"), nf) && xw_state(ID1, A) == XW_ASK, "a nonce that is a link: ask");
+    unlink(nf);
+    put(nf, keep, 0620);
+    CHECK(xw_state(ID1, A) == XW_ASK, "a nonce others may write: ask");
+    chmod(nf, 0600);
+    CHECK(xw_state(ID1, A) == XW_WRITE, "the nonce back: write");
     /* folders that aren't one */
     char lnk[PATH_MAX + 64];
     snprintf(lnk, sizeof lnk, "%s/lib/link.lordvm", base);
@@ -403,6 +424,61 @@ static void test_limits(void) {
     for (int k = 0; k < 60 && !done; k++) { sleep_ms(50); done = waitpid(p, &status, WNOHANG) == p; }
     if (!done) { kill(p, SIGKILL); waitpid(p, &status, 0); }
     CHECK(done && WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "folders nested past XQ_DEPTH while it runs: XQ_FAIL");
+    /* a folder the guest made unreadable (000, 0300): u+rx back, its files quarantined, no failure */
+    mkdir(at("x10"), 0700);
+    mkdir(at("x10/locked"), 0700);
+    put(at("x10/locked/run"), "x", 0755);
+    chmod(at("x10/locked"), 0);
+    mkdir(at("x10/wonly"), 0700);
+    put(at("x10/wonly/run"), "x", 0755);
+    chmod(at("x10/wonly"), 0300);
+    root = open(at("x10"), O_PATH | O_DIRECTORY);
+    CHECK(!xq_sweep(root, "Box", ID1, -1, &st) && !xq_failed(&st) && st.files == 2, "folders of mode 000 and 0300 read after u+rx (%d files, %d unreadable)", st.files, st.unreadable);
+    CHECK(mode_of(at("x10/locked/run")) == 0644 && mode_of(at("x10/wonly/run")) == 0644, "their files quarantined");
+    CHECK((mode_of(at("x10/locked")) & 0500) == 0500 && (mode_of(at("x10/wonly")) & 0500) == 0500, "the folders u+rx");
+    close(root);
+    { XqStats u; memset(&u, 0, sizeof u); u.unreadable = 1; CHECK(xq_failed(&u), "an unreadable folder is a limit reached (fail closed)"); }
+    /* made unreadable while the watcher runs, then written into (as virtiofsd may): u+rx back at once, the file quarantined */
+    mkdir(at("x11"), 0700);
+    mkdir(at("x11/d"), 0700);
+    fflush(stdout);
+    p = fork();
+    if (!p) { int r = open(at("x11"), O_PATH | O_DIRECTORY); _exit(xq_watch(r, "Box", ID1)); }
+    sleep_ms(300);
+    put(at("x11/d/inside"), "x", 0755);
+    chmod(at("x11/d"), 0);
+    sleep_ms(150);
+    CHECK((mode_of(at("x11/d")) & 0500) == 0500 && mode_of(at("x11/d/inside")) == 0644, "made 000 while watched: u+rx back, the file quarantined (%o %o)", mode_of(at("x11/d")), mode_of(at("x11/d/inside")));
+    kill(p, SIGTERM);
+    waitpid(p, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0, "and the watcher went on (%d)", status);
+    /* a watched folder moved deeper (security review of abad153d4): its depth is the new one, past XQ_DEPTH fails */
+    mkdir(at("x12"), 0700);
+    snprintf(path, sizeof path, "%s", at("x12"));
+    for (int i = 0; i < XQ_DEPTH - 2; i++) { strcat(path, "/c"); mkdir(path, 0700); }
+    mkdir(at("x12/m"), 0700); mkdir(at("x12/m/a"), 0700); mkdir(at("x12/m/a/b"), 0700); mkdir(at("x12/m/a/b/c"), 0700);
+    fflush(stdout);
+    p = fork();
+    if (!p) { int r = open(at("x12"), O_PATH | O_DIRECTORY); _exit(xq_watch(r, "Box", ID1)); }
+    sleep_ms(300);
+    char to[PATH_MAX + 64];
+    snprintf(to, sizeof to, "%.*s/m", (int)(sizeof to - 3), path);
+    rename(at("x12/m"), to);
+    done = 0;
+    for (int k = 0; k < 60 && !done; k++) { sleep_ms(50); done = waitpid(p, &status, WNOHANG) == p; }
+    if (!done) { kill(p, SIGKILL); waitpid(p, &status, 0); }
+    CHECK(done && WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "a watched folder moved past XQ_DEPTH: XQ_FAIL");
+    /* not enough descriptors for every watch: fail closed at once */
+    fflush(stdout);
+    p = fork();
+    if (!p) {
+        struct rlimit rl = { 20, 20 };
+        setrlimit(RLIMIT_NOFILE, &rl);
+        int r = open(at("x11"), O_PATH | O_DIRECTORY);
+        _exit(xq_watch(r, "Box", ID1));
+    }
+    waitpid(p, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "RLIMIT_NOFILE too low: XQ_FAIL (%d)", status);
     /* the file system check lord-vm makes before a writable start */
     int x = open(at("x7"), O_PATH | O_DIRECTORY);
     CHECK(xq_xattrs_ok(x) == xattrs_ok, "the xattr probe says what the file system does");

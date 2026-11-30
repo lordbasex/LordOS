@@ -26,7 +26,9 @@
 #ifndef LORD_VM_XFERQUAR_H
 #define LORD_VM_XFERQUAR_H
 
+#ifndef XQ_DEPTH
 #define XQ_DEPTH 64
+#endif
 #ifndef XQ_ENTRIES                /* (tests build with smaller limits) */
 #define XQ_ENTRIES 200000
 #endif
@@ -42,6 +44,7 @@ typedef struct {
     int unmarked;       /* files that couldn't be marked (a file system without user xattrs) */
     int skipped;        /* entries left alone: links, FIFOs, sockets, devices */
     int toodeep;        /* folders past XQ_DEPTH (not walked: a limit reached) */
+    int unreadable;     /* folders that couldn't be read even after u+rx was given back (a limit reached) */
     int truncated;      /* the walk stopped at XQ_ENTRIES */
     int watched;        /* folders the inotify descriptor watches after the walk */
     int unwatched;      /* folders left unwatched (XQ_WATCHES reached, or inotify refused one) */
@@ -57,7 +60,8 @@ int xq_mark_at(int dfd, const char *name, const char *machine_name, const char *
 int xq_sweep(int root, const char *machine_name, const char *machine_id, int ino, XqStats *st);
 void xq_forget(int wd);
 
-/* A walk that reached a limit (XQ_ENTRIES, XQ_DEPTH) or left a folder unwatched (XQ_WATCHES, inotify's own limit, out of
+/* A walk that reached a limit (XQ_ENTRIES, XQ_DEPTH), found a folder it couldn't read (a guest's folder of mode 000 or
+ * 0300 gets u+rx back through an O_PATH descriptor first) or left a folder unwatched (XQ_WATCHES, inotify's own limit, out of
  * descriptors): what's past it can't be quarantined, so the folder must be taken from the machine (fail closed) */
 int xq_failed(const XqStats *st);
 

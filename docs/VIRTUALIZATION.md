@@ -3311,22 +3311,26 @@ person's own shares are.
     through Hands can't press it, it hands the turn to the person) and `lord.vm.setTransferWrite`, the only writer of the
     answer, is in `hands_native_guard` (refused while an agent's input set it off). Configure → Sharing → "The machine may
     write in it" (Ask, Read only, Read and write; also `handsDeny`) changes it later; it applies from the next start.
-  - **The list:** `~/.config/lordos/machines-transfer.json` (`src/vm/xferwrite.c`), version 2: an array of
-    `{ "id", "dir", "dev", "ino", "born", "state": "write" | "read" }`. In `fsops_protected` with its `.tmp`, written only
-    by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a descriptor of its folder, fsync, rename; one audit line per
-    answer in the compositor log). A list that is a link, another user's, group- or world-writable, larger than 1 MB, not
-    JSON or of another version is never read (every machine is "ask", so read-only) nor overwritten; a malformed entry is
-    left out; past 1,024 answers the oldest is forgotten (that machine is asked again). lord-vm reads it at each start,
-    before its own Landlock: only `"write"` starts the folder writable; a machine that isn't listed, or a start that
-    doesn't come from the window (the CLI, a group's Gateway, autostart), is read-only until the person answers.
-  - **Whose answer it is** (security review of 06c607c48): a machine's id is in its `machine.json`, so an imported
-    machine or a crafted export can carry the id of a machine the person allowed. An answer therefore counts only for the
-    same id *in the same machine folder on this computer*: its device and inode, and its birth time (`statx`) where the
-    file system keeps one, else also its canonical path (a folder reached through a link is refused). An import is a
-    new folder, so it is never answered and starts read-only; a Duplicate (same id, its own new folder) is asked again
-    and its answer is its own; a machine renamed with the machine off (6.26, the same folder) keeps its answer where the
-    file system keeps birth times (ext4, btrfs, XFS) and is asked again where it doesn't; a folder deleted and made again
-    at the same path, even with the same inode number, has another birth time and is asked again.
+  - **The list:** `~/.config/lordos/machines-transfer.json` (`src/vm/xferwrite.c`), version 3: an array of
+    `{ "id", "dir", "dev", "ino", "nonce", "state": "write" | "read" }` (`dir` only for the log). In `fsops_protected`
+    with its `.tmp`, written only by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a descriptor of its folder, fsync,
+    rename; one audit line per answer in the compositor log). A list that is a link, another user's, group- or
+    world-writable, larger than 1 MB, not JSON or of another version is never read (every machine is "ask", so read-only)
+    nor overwritten; a malformed entry is left out; past 1,024 answers the oldest is forgotten (that machine is asked
+    again). lord-vm reads it at each start, before its own Landlock: only `"write"` starts the folder writable; a machine
+    that isn't listed, or a start that doesn't come from the window (the CLI, a group's Gateway, autostart), is
+    read-only until the person answers.
+  - **Whose answer it is** (security reviews of 06c607c48 and abad153d4): a machine's id is in its `machine.json`, so
+    an imported machine or a crafted export can carry the id of a machine the person allowed. An answer therefore counts
+    only for the same id in the same machine folder on this computer: its device and inode, and a random nonce
+    lord-server writes into the folder when the person answers (`transfer-grant`, 32 random bytes as 64 hex digits,
+    0600, read without following a link and only when it is this account's and nobody else may write it). The nonce is
+    what a reused inode number can't bring back, on file systems with or without birth times; and no import carries it:
+    Export copies only the machine's own files, and an import refuses any file its manifest doesn't list from
+    `vmx_path_ok`'s names, which `transfer-grant` isn't. A folder without a valid nonce matches nothing. So an import
+    is never answered and starts read-only (even with an allowed folder's nonce copied in: another inode); a Duplicate
+    (same id, its own folder) is asked again and its answer is its own; a machine renamed with the machine off (6.26,
+    the same folder with its nonce) keeps its answer; a folder deleted and made again at the same path is asked again.
   - **The quarantine** (`src/vm/xferquar.c`): while an allowed machine runs, one child of lord-vm, forked after
     lord-vm's own Landlock (so it has exactly lord-vm's rights in the folder and nothing more), watches the folder and
     each folder in it with inotify, keeping an `O_PATH` descriptor of each watched folder. **Each event is acted on at
@@ -3347,22 +3351,32 @@ person's own shares are.
     never follows a link and never leaves the folder: `openat` from the folder's descriptor with `O_NOFOLLOW` at each
     step; links, FIFOs, sockets and devices are left alone; a file's mode and marks change through an `O_PATH`
     descriptor of exactly the file that was checked (`/proc/self/fd/N`), never through its name. Nothing is deleted,
-    moved or read. On SIGTERM (the machine is off) it walks once more.
-  - **Fail closed** (security review of 06c607c48): the folder is never writable without its quarantine. Before a
-    writable start lord-vm makes and removes a probe file to check that the folder's file system keeps user xattrs;
-    where it doesn't, the folder stays read-only for that start (logged) and the machine's window says why
-    ("The transfer folder is read-only in this machine although you allowed writing…", `VMN_SHARE_LOST` code 2), since
-    taking the exec bits alone isn't enough. While it runs, the child ends with status 3 (`XQ_FAIL`) as soon as a walk
-    reaches a limit (more than 200,000 entries, folders deeper than 64 levels) or a folder can't be watched (more than
-    4,096 folders, inotify's own limit, out of descriptors), and also when inotify can't be used at all; it logs why.
-    lord-vm then stops the folder's virtiofsd, as when the child can't start or ends for any other reason while the
-    machine runs: the folder is gone from the guest until the machine starts again, and the window says so ("The transfer
-    folder stopped working in this machine…", `VMN_SHARE_LOST` code 1; the log says why).
-  - **Tests:** `build/xferwrite-test` (108 checks, built with smaller limits: the list and its refusals, an import
-    carrying an allowed id and a folder made again at the same path read-only, a Duplicate asked again, a rename kept;
-    the quarantine of one file, links in and out, `..` and names with `/` refused; a new file and an exec bit set again
-    quarantined within 150 ms, before the safety-net walk; each limit failing closed, at start and while running; the
-    xattr probe; the watcher under lord-vm's own Landlock ruleset with lord-vm's `O_PATH` descriptor), `build/hands-test`
+    moved or read. A folder the guest made unreadable (mode 000, 0300…) gets u+rx back through an `O_PATH` descriptor of
+    exactly that folder and is walked at once (also on each attribute change of a folder), so what it holds can't hide
+    from the quarantine. A watched folder moved elsewhere in the tree is walked again where it lands, and each folder's
+    depth is the one that walk finds (security review of abad153d4: a known folder kept its old depth).
+  - **Fail closed** (security reviews of 06c607c48 and abad153d4): the folder is never writable without its
+    quarantine. Before a writable start lord-vm makes and removes a probe file to check that the folder's file system
+    keeps user xattrs; where it doesn't, the folder stays read-only for that start (logged) and the machine's window says
+    why ("The transfer folder is read-only in this machine although you allowed writing…", `VMN_SHARE_LOST` code 2),
+    since taking the exec bits alone isn't enough. While it runs, the child ends with status 3 (`XQ_FAIL`) as soon as a
+    walk reaches a limit (more than 200,000 entries, folders deeper than 64 levels, a folder that can't be read even
+    after u+rx was given back) or a folder can't be watched (more than 4,096 folders, inotify's own limit, out of
+    descriptors), also when inotify can't be used or it can't have `RLIMIT_NOFILE` for 4,096 watches, two descriptors
+    per level and some more; it logs why. **The guest's write is always taken away before the last walk:** when the
+    child ends while the machine runs (a limit, a crash, a fork that failed), lord-vm kills *and reaps* the folder's
+    virtiofsd first, says so in the window ("The transfer folder stopped working in this machine…", `VMN_SHARE_LOST`
+    code 1; the log says why), and only then runs one last walk in a new child of the same rights; when the machine
+    stops, lord-vm likewise kills and reaps that virtiofsd before it asks the child (SIGTERM) for its last walk. The
+    folder comes back at the next start.
+  - **Tests:** `build/xferwrite-test` (124 checks, built with smaller limits: the list and its refusals; an import
+    carrying an allowed id read-only, also with the allowed nonce copied in; a folder made again at the same path asked
+    again; a Duplicate asked again; a rename kept; the nonce changed, removed, a link or writable by others no longer
+    counting; `transfer-grant` not one of `vmx_path_ok`'s names; the quarantine of one file, links in and out, `..` and
+    names with `/` refused; a new file and an exec bit set again quarantined within 150 ms, before the safety-net walk;
+    folders of mode 000 and 0300 read after u+rx, and one shut while watched; each limit failing closed, at start and
+    while running, a watched folder moved past the depth limit, `RLIMIT_NOFILE` too low; the xattr probe; the watcher
+    under lord-vm's own Landlock ruleset with lord-vm's `O_PATH` descriptor), `build/hands-test`
     (`vm.setTransferWrite` refused to an agent), `build/fsops-test` (the list protected), and `tests/vm_share_boot.sh`
     with a real Debian 13 guest (2026-11-30, amd64, KVM, in the harness's namespaces: allowed, a set-user-ID script and a
     desktop entry the guest made executable were here 0644 and marked as the machine's; with the answer "read", the

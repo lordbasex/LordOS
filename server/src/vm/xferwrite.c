@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/sysmacros.h>
+#include <sys/random.h>
 #include <unistd.h>
 
 static char cfg[PATH_MAX];
@@ -53,31 +53,74 @@ static int id_ok(const char *s) {
     return 1;
 }
 
-/* a machine folder on this computer: what no import can bring along (xferwrite.h) */
-typedef struct { char dir[PATH_MAX]; char dev[24], ino[24], born[32]; } XwFolder;
+/* a machine folder on this computer: what no import can bring along (xferwrite.h). nonce: XW_NONCE_FILE's 64 hex
+ * digits, "" when it isn't there (or isn't one) */
+typedef struct { char dir[PATH_MAX]; char dev[24], ino[24], nonce[65]; } XwFolder;
 typedef struct { char id[37]; XwFolder f; int state; } XwEntry;
 typedef struct { int n; XwEntry e[XW_MAX]; } XwList;
 
-/* dir: absolute, canonical (realpath gives it back unchanged: no link on its way), a real folder of this account.
- * born: the birth time "sec.nsec" where the file system keeps one, else "0" */
-static int folder_of(const char *dir, XwFolder *f) {
-    memset(f, 0, sizeof *f);
-    char real[PATH_MAX];
-    if (!dir || dir[0] != '/' || strlen(dir) >= PATH_MAX || !realpath(dir, real) || strcmp(real, dir)) return -1;
-    struct statx sx;
-    if (statx(AT_FDCWD, dir, AT_SYMLINK_NOFOLLOW, STATX_BASIC_STATS | STATX_BTIME, &sx) || !S_ISDIR(sx.stx_mode) || sx.stx_uid != geteuid()) return -1;
-    snprintf(f->dir, sizeof f->dir, "%s", dir);
-    snprintf(f->dev, sizeof f->dev, "%llu", (unsigned long long)makedev(sx.stx_dev_major, sx.stx_dev_minor));
-    snprintf(f->ino, sizeof f->ino, "%llu", (unsigned long long)sx.stx_ino);
-    if (sx.stx_mask & STATX_BTIME) snprintf(f->born, sizeof f->born, "%lld.%09u", (long long)sx.stx_btime.tv_sec, sx.stx_btime.tv_nsec);
-    else snprintf(f->born, sizeof f->born, "0");
+static int hex64(const char *s) {
+    if (!s || strlen(s) != 64) return 0;
+    for (int i = 0; i < 64; i++) if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f'))) return 0;
+    return 1;
+}
+
+/* the folder's nonce file, read through the folder's descriptor without following a link: a regular file of this
+ * account, nobody else may write it, exactly 64 hex digits */
+static void nonce_read(int dfd, char out[65]) {
+    out[0] = 0;
+    int fd = openat(dfd, XW_NONCE_FILE, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return;
+    struct stat st;
+    char b[65];
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == geteuid() && !(st.st_mode & 022) && st.st_size == 64 &&
+        read(fd, b, 64) == 64) {
+        b[64] = 0;
+        if (hex64(b)) memcpy(out, b, 65);
+    }
+    close(fd);
+}
+
+/* a new random nonce in the folder (a new 0600 file, O_EXCL|O_NOFOLLOW, fsync, rename over the old one) */
+static int nonce_make(int dfd, char out[65]) {
+    unsigned char r[32];
+    if (getrandom(r, sizeof r, 0) != (ssize_t)sizeof r) return -1;
+    for (int i = 0; i < 32; i++) snprintf(out + 2 * i, 3, "%02x", r[i]);
+    static const char tmp[] = XW_NONCE_FILE ".tmp";
+    unlinkat(dfd, tmp, 0);
+    int fd = openat(dfd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int bad = write(fd, out, 64) != 64;
+    bad |= fsync(fd) != 0;
+    bad |= close(fd) != 0;
+    if (!bad) bad = renameat(dfd, tmp, dfd, XW_NONCE_FILE) != 0;
+    if (bad) { unlinkat(dfd, tmp, 0); out[0] = 0; return -1; }
     return 0;
 }
 
-/* the same folder: device, inode and birth time; without a birth time, also the same path */
+/* dir: absolute, canonical (realpath gives it back unchanged: no link on its way), a real folder of this account.
+ * make: give it a nonce when it has none (the person's answer) */
+static int folder_of(const char *dir, XwFolder *f, int make) {
+    memset(f, 0, sizeof *f);
+    char real[PATH_MAX];
+    if (!dir || dir[0] != '/' || strlen(dir) >= PATH_MAX || !realpath(dir, real) || strcmp(real, dir)) return -1;
+    int dfd = open(dir, O_PATH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    if (dfd < 0) return -1;
+    if (fstat(dfd, &st) || !S_ISDIR(st.st_mode) || st.st_uid != geteuid()) { close(dfd); return -1; }
+    snprintf(f->dir, sizeof f->dir, "%s", dir);
+    snprintf(f->dev, sizeof f->dev, "%llu", (unsigned long long)st.st_dev);
+    snprintf(f->ino, sizeof f->ino, "%llu", (unsigned long long)st.st_ino);
+    nonce_read(dfd, f->nonce);
+    int r = 0;
+    if (!f->nonce[0] && make) r = nonce_make(dfd, f->nonce);
+    close(dfd);
+    return r;
+}
+
+/* the same folder: device, inode and the nonce it holds (a folder without one is never anyone's) */
 static int same_folder(const XwFolder *a, const XwFolder *b) {
-    if (strcmp(a->dev, b->dev) || strcmp(a->ino, b->ino) || strcmp(a->born, b->born)) return 0;
-    return strcmp(a->born, "0") || !strcmp(a->dir, b->dir);
+    return a->nonce[0] && b->nonce[0] && !strcmp(a->dev, b->dev) && !strcmp(a->ino, b->ino) && !strcmp(a->nonce, b->nonce);
 }
 
 static int digits(const char *s, size_t max, int dot) {
@@ -128,21 +171,21 @@ static int load(XwList *L) {
     free(text);
     if (bad) return -1;
     const JVal *v = json_get(d.root, "version"), *ms = json_get(d.root, "machines");
-    if (!v || v->type != J_NUM || v->num != 2 || !ms || ms->type != J_ARR) { json_free(&d); return -1; }
+    if (!v || v->type != J_NUM || v->num != 3 || !ms || ms->type != J_ARR) { json_free(&d); return -1; }
     for (const JVal *m = ms->kid; m && L->n < XW_MAX; m = m->next) {
         if (m->type != J_OBJ) continue;
         const char *id = json_str(m, "id"), *dir = json_str(m, "dir"), *dev = json_str(m, "dev"), *ino = json_str(m, "ino"),
-                   *born = json_str(m, "born"), *st = json_str(m, "state");
+                   *nonce = json_str(m, "nonce"), *st = json_str(m, "state");
         int s = xw_parse(st);
         if (!id_ok(id) || !dir || dir[0] != '/' || strlen(dir) >= PATH_MAX || !digits(dev, 24, 0) || !digits(ino, 24, 0) ||
-            !digits(born, 32, 1) || (s != XW_READ && s != XW_WRITE)) continue;
+            !hex64(nonce) || (s != XW_READ && s != XW_WRITE)) continue;
         XwEntry *e = &L->e[L->n];
         memset(e, 0, sizeof *e);
         memcpy(e->id, id, 37);
         snprintf(e->f.dir, sizeof e->f.dir, "%s", dir);
         snprintf(e->f.dev, sizeof e->f.dev, "%s", dev);
         snprintf(e->f.ino, sizeof e->f.ino, "%s", ino);
-        snprintf(e->f.born, sizeof e->f.born, "%s", born);
+        memcpy(e->f.nonce, nonce, 65);
         e->state = s;
         /* the same machine and folder twice: the safer answer */
         int dup = 0;
@@ -162,12 +205,12 @@ static int save(XwList *L) {
     if (!b || !q) { free(b); free(q); return -1; }
     size_t n;
 again:
-    n = (size_t)snprintf(b, cap, "{\"version\":2,\"machines\":[");
+    n = (size_t)snprintf(b, cap, "{\"version\":3,\"machines\":[");
     for (int i = 0; i < L->n && n < cap; i++) {
         const XwEntry *e = &L->e[i];
         json_quote(q, PATH_MAX * 6 + 3, e->f.dir);
-        n += (size_t)snprintf(b + n, cap - n, "%s{\"id\":\"%s\",\"dir\":%s,\"dev\":\"%s\",\"ino\":\"%s\",\"born\":\"%s\",\"state\":\"%s\"}",
-                              i ? "," : "", e->id, q, e->f.dev, e->f.ino, e->f.born, xw_name(e->state));
+        n += (size_t)snprintf(b + n, cap - n, "%s{\"id\":\"%s\",\"dir\":%s,\"dev\":\"%s\",\"ino\":\"%s\",\"nonce\":\"%s\",\"state\":\"%s\"}",
+                              i ? "," : "", e->id, q, e->f.dev, e->f.ino, e->f.nonce, xw_name(e->state));
     }
     if (n < cap) n += (size_t)snprintf(b + n, cap - n, "]}\n");
     if (n >= cap) { free(b); free(q); return -1; }
@@ -197,7 +240,7 @@ again:
 
 int xw_state(const char *id, const char *dir) {
     XwFolder f;
-    if (!id_ok(id) || folder_of(dir, &f)) return XW_ASK;
+    if (!id_ok(id) || folder_of(dir, &f, 0)) return XW_ASK;
     XwList *L = malloc(sizeof *L);
     if (!L || load(L)) { free(L); return XW_ASK; }
     int s = XW_ASK;
@@ -208,7 +251,7 @@ int xw_state(const char *id, const char *dir) {
 
 int xw_set(const char *id, const char *dir, int state) {
     XwFolder f;
-    if (!id_ok(id) || folder_of(dir, &f) || (state != XW_ASK && state != XW_READ && state != XW_WRITE)) return -1;
+    if (!id_ok(id) || (state != XW_ASK && state != XW_READ && state != XW_WRITE) || folder_of(dir, &f, state != XW_ASK) || (state != XW_ASK && state != XW_READ && state != XW_WRITE)) return -1;
     XwList *L = malloc(sizeof *L);
     if (!L || load(L)) { free(L); return -1; }
     int at = -1;

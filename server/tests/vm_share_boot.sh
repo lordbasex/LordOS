@@ -53,10 +53,12 @@ t "set: a read-only share, a writable share, the transfer folder" 'grep -q "\"tr
 
 # the person's answer, as lord.vm.setTransferWrite writes it: this machine may write into its transfer folder
 MID=$(sed -n 's/.*"id": *"\([0-9a-f-]\{36\}\)".*/\1/p' "$D/machine.json" | head -n1)
-# keyed on the id and the machine's own folder (device, inode, birth time, path: src/vm/xferwrite.h)
-xw() { B=$(LC_ALL=C stat --printf='%.9W' "$D"); case "$B" in 0|0.000000000) B=0;; esac
-       mkdir -p -m 700 "$HOME/.config/lordos" && (umask 077; printf '{"version":2,"machines":[{"id":"%s","dir":"%s","dev":"%s","ino":"%s","born":"%s","state":"%s"}]}\n' \
-         "$MID" "$(realpath "$D")" "$(stat -c %d "$D")" "$(stat -c %i "$D")" "$B" "$1" >"$HOME/.config/lordos/machines-transfer.json"); }
+# keyed on the id and the machine's own folder: device, inode and the nonce lord-server writes into it
+# (src/vm/xferwrite.h, XW_NONCE_FILE)
+xw() { N=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+       (umask 077; printf '%s' "$N" >"$D/transfer-grant")
+       mkdir -p -m 700 "$HOME/.config/lordos" && (umask 077; printf '{"version":3,"machines":[{"id":"%s","dir":"%s","dev":"%s","ino":"%s","nonce":"%s","state":"%s"}]}\n' \
+         "$MID" "$(realpath "$D")" "$(stat -c %d "$D")" "$(stat -c %i "$D")" "$N" "$1" >"$HOME/.config/lordos/machines-transfer.json"); }
 xw write
 t "the answer: this machine may write into its transfer folder" '[ -n "$MID" ] && grep -q "\"id\":\"$MID\"" "$HOME/.config/lordos/machines-transfer.json"'
 mark() { python3 -c 'import os,sys

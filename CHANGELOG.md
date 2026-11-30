@@ -22,10 +22,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   (`hands_native_guard`). Configure → Sharing has a new row, "The machine may write in it" (Ask, Read only, Read and
   write), for changing it later; it applies from the next start. The answers are kept in
   `~/.config/lordos/machines-transfer.json` (`server/src/vm/xferwrite.c`), each for one machine id *in one machine
-  folder on this computer* (its device and inode, and its birth time where the file system keeps one, else its
-  canonical path), since an id can be imported: an imported machine, or a crafted export carrying the id of a machine
-  you allowed, is a new folder and starts read-only; a Duplicate is asked again; a machine renamed with the machine off
-  keeps its answer where the file system keeps birth times. The list is in `fsops_protected` with its `.tmp` and written only by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a
+  folder on this computer*: its device, its inode and a random nonce lord-server writes into the folder when you answer
+  (`transfer-grant`, 64 hex digits, 0600), since an id can be imported. An export never includes the nonce and an
+  import refuses the file, so an imported machine, or a crafted export carrying the id of a machine you allowed, starts
+  read-only (even with an allowed folder's nonce copied in: another inode); a folder made again at the same path is
+  asked again; a Duplicate is asked again; a machine renamed with the machine off keeps its answer. The list is in `fsops_protected` with its `.tmp` and written only by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a
   descriptor of its folder, fsync, rename, one audit line per answer); a list that is a link, another user's, group- or
   world-writable, too large, not JSON or of another version is never read (every machine stays read-only) nor written
   over. lord-vm reads it at each start; a start that isn't from the window (the `machines` command, a group's Gateway,
@@ -40,20 +41,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   remove the marks (the folder's `virtiofsd` has no `--xattr`). Anything in a writable transfer folder counts as the
   machine's, a file you put there too. The walk never follows a link and never leaves the folder (`openat` with
   `O_NOFOLLOW` from the folder's descriptor, changes through an `O_PATH` descriptor of the very file checked; links,
-  FIFOs, sockets and devices left alone). It fails closed: a walk past 200,000 entries or 64 levels, a folder that
-  can't be watched (past 4,096, or inotify's own limit) or no inotify ends the child, and whenever the child can't
-  start or ends while the machine runs, the folder's `virtiofsd` is stopped and the machine's window says the transfer
-  folder stopped working (the log says why). Before a writable start, a probe checks that the folder's file system
+  FIFOs, sockets and devices left alone). A folder the guest made unreadable (mode 000, 0300) gets u+rx back through an
+  `O_PATH` descriptor and is walked at once, and a watched folder moved deeper gets its new depth. It fails closed: a
+  walk past 200,000 entries or 64 levels, a folder that can't be read even then, a folder that can't be watched (past
+  4,096, or inotify's own limit), no inotify, or not enough file descriptors ends the child, and whenever the child
+  can't start or ends while the machine runs, lord-vm kills and reaps the folder's `virtiofsd` first, the machine's
+  window says the transfer folder stopped working (the log says why), and only then one last walk runs; at a stop, too,
+  the `virtiofsd` is gone before the last walk. Before a writable start, a probe checks that the folder's file system
   keeps user xattrs; where it doesn't, the folder stays read-only and the window says why (one new string). The
   installed `virtiofsd` (1.13) has no option that masks the guest's mode bits, so the quarantine takes them. The list
-  keying, the immediate quarantine and the fail-closed limits come from a security review of the first version of this
-  change. Existing
+  keying, the immediate quarantine, the fail-closed limits, unreadable folders, the order of the last walk and the
+  nonce come from two security reviews of earlier versions of this change. Existing
   machines are read-only for the guest after the update until you answer at their next start from the window. No new
   helper, no root action, no change to any sandbox. New strings in all 35 languages, and the transfer folder's note in
-  Configure now says the machine writes only if you allow it. Tests: `build/xferwrite-test` (108 checks, in
-  `tests/run_suites.sh`: the list and its refusals, an import carrying an allowed id read-only, a Duplicate asked again,
-  the quarantine within 150 ms of an event, links in and out, `..` and names with `/` refused, each limit failing
-  closed, the xattr probe, the watcher under lord-vm's Landlock), `build/hands-test`, `build/fsops-test`, and
+  Configure now says the machine writes only if you allow it. Tests: `build/xferwrite-test` (124 checks, in
+  `tests/run_suites.sh`: the list and its refusals, an import carrying an allowed id read-only even with the nonce
+  copied in, a Duplicate asked again, the nonce tampered with no longer counting, the quarantine within 150 ms of an
+  event, folders of mode 000 and 0300, links in and out, `..` and names with `/` refused, each limit failing closed
+  including a watched folder moved too deep and too few descriptors, the xattr probe, the watcher under lord-vm's
+  Landlock), `build/hands-test`, `build/fsops-test`, and
   `tests/vm_share_boot.sh` (24 checks with a Debian 13 guest under KVM: allowed, then read-only).
 
 ### Fixed
