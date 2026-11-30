@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "döndərilmiş",
   "quick.rotated": "Döndərilmiş şəkillər: {count}",
   "quick.rotatedCopy": "Saxlanmış döndərilmiş nüsxələr: {count}",
-  "quick.rotateFailed": "{name} döndərilə bilmədi"
+  "quick.rotateFailed": "{name} döndərilə bilmədi",
+  "side.remove": "Yan paneldən sil",
+  "settings.sidebarOrderHint": "Sıranı dəyişmək üçün yan paneldəki Seçilmişləri sürüşdürün.",
+  "settings.sidebarReset": "Adi sıranı bərpa et",
+  "trash.restoreAll": "Hamısını geri qoy…",
+  "trash.isEmpty": "Zibil qutusu boşdur",
+  "trash.settings": "Zibil qutusu parametrləri…",
+  "confirm.restoreAll": "Zibil qutusundakı hər şey geri qoyulsun?",
+  "confirm.restoreAllDetail": "Hər element olduğu qovluğa qayıdır.",
+  "trash.emptyAsk": "Zibil qutusunu boşalt…"
 }

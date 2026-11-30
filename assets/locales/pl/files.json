@@ -385,5 +385,14 @@
   "quick.rotatedSuffix": "obrócony",
   "quick.rotated": "Obrócone obrazy: {count}",
   "quick.rotatedCopy": "Zapisane obrócone kopie: {count}",
-  "quick.rotateFailed": "Nie udało się obrócić {name}"
+  "quick.rotateFailed": "Nie udało się obrócić {name}",
+  "side.remove": "Usuń z paska bocznego",
+  "settings.sidebarOrderHint": "Przeciągnij Ulubione na pasku bocznym, aby zmienić ich kolejność.",
+  "settings.sidebarReset": "Przywróć zwykłą kolejność",
+  "trash.restoreAll": "Przywróć wszystko…",
+  "trash.isEmpty": "Kosz jest pusty",
+  "trash.settings": "Ustawienia Kosza…",
+  "confirm.restoreAll": "Przywrócić całą zawartość Kosza?",
+  "confirm.restoreAllDetail": "Każdy element wraca do folderu, w którym był.",
+  "trash.emptyAsk": "Opróżnij Kosz…"
 }

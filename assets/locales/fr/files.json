@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "pivotée",
   "quick.rotated": "Images pivotées : {count}",
   "quick.rotatedCopy": "Copies pivotées enregistrées : {count}",
-  "quick.rotateFailed": "Impossible de faire pivoter {name}"
+  "quick.rotateFailed": "Impossible de faire pivoter {name}",
+  "side.remove": "Retirer de la barre latérale",
+  "settings.sidebarOrderHint": "Faites glisser les favoris dans la barre latérale pour changer leur ordre.",
+  "settings.sidebarReset": "Rétablir l'ordre habituel",
+  "trash.restoreAll": "Tout remettre en place…",
+  "trash.isEmpty": "La Corbeille est vide",
+  "trash.settings": "Réglages de la Corbeille…",
+  "confirm.restoreAll": "Remettre en place tout le contenu de la Corbeille ?",
+  "confirm.restoreAllDetail": "Chaque élément retourne dans le dossier où il se trouvait.",
+  "trash.emptyAsk": "Vider la Corbeille…"
 }

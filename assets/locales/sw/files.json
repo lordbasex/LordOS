@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "imezungushwa",
   "quick.rotated": "Picha zilizozungushwa: {count}",
   "quick.rotatedCopy": "Nakala zilizozungushwa zilizohifadhiwa: {count}",
-  "quick.rotateFailed": "Imeshindwa kuzungusha {name}"
+  "quick.rotateFailed": "Imeshindwa kuzungusha {name}",
+  "side.remove": "Ondoa kwenye Upau wa Kando",
+  "settings.sidebarOrderHint": "Buruta Vipendwa kwenye upau wa kando ili kubadilisha mpangilio wake.",
+  "settings.sidebarReset": "Rejesha Mpangilio wa Kawaida",
+  "trash.restoreAll": "Rudisha Vyote…",
+  "trash.isEmpty": "Tupio ni tupu",
+  "trash.settings": "Mipangilio ya Tupio…",
+  "confirm.restoreAll": "Rudisha kila kitu kilicho kwenye Tupio?",
+  "confirm.restoreAllDetail": "Kila kipengee kinarudi kwenye folda kilimokuwa.",
+  "trash.emptyAsk": "Safisha Tupio…"
 }

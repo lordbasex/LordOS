@@ -2,7 +2,8 @@
 import { View, Text, Button, TextInput, ScrollView, Toggle, Segmented, useTheme, fs, addListener, spacing, typeScale, t as tr, ChoiceDialog, Checkbox } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TAG_COLORS } from './glyphs.jsx';
-import { SIDEBAR_ITEMS, setPrefs, useFilesPrefs, toggleFavorite } from './prefs.js';
+import { setPrefs, useFilesPrefs, toggleFavorite } from './prefs.js';
+import { FAV_BUILTIN, LOCATION_ITEMS, favoritesOrder, isFavKey } from './sidebarmodel.js';
 import { SCHEMES, SUGGESTIONS } from './connect.js';
 import { userDirs } from './locations.js';
 
@@ -151,13 +152,15 @@ function Line({ t, label, on, onChange, hint }) {
   );
 }
 
-export function FilesSettings({ onClose }) {
+// start: the tab it opens at (the Trash's menu: 'advanced', where emptying it after 30 days is)
+export function FilesSettings({ onClose, start }) {
   const t = useTheme();
   const p = useFilesPrefs();
-  const [tab, setTab] = useState('general');
+  const [tab, setTab] = useState(['general', 'tags', 'sidebar', 'advanced'].includes(start) ? start : 'general');
   const dirs = useMemo(() => userDirs(), []);
   useEffect(() => addListener('keydown', (e) => { if (e.key === 'Escape') onClose(); }), []);
   const flip = (key, id) => setPrefs({ [key]: p[key].includes(id) ? p[key].filter((x) => x !== id) : [...p[key], id] });
+  const sideFavs = favoritesOrder(p.sideOrder, FAV_BUILTIN.filter((id) => id === 'recent' || id === 'home' || id === 'apps' || dirs.some((d) => d.label === id)), []).filter((k) => !isFavKey(k));
   const placeName = (id) => tr(id === 'volumes' ? 'files.settings.volumes' : id === 'tags' ? 'files.tags' : `files.place.${id}`);
   const starts = [['home', tr('files.place.home')], ['recent', tr('files.place.recent')], ['computer', tr('files.place.computer')], ...dirs.map((d) => [d.label, tr(`files.place.${d.label}`)])];
   return (
@@ -193,7 +196,15 @@ export function FilesSettings({ onClose }) {
         {tab === 'sidebar' && (
           <View style={{ paddingVertical: spacing.s }}>
             <Dim t={t}>{tr('files.settings.sidebarHint')}</Dim>
-            {SIDEBAR_ITEMS.map((id) => <Line key={id} t={t} label={placeName(id)} on={!p.hiddenSide.includes(id)} onChange={() => flip('hiddenSide', id)} />)}
+            {/* #303: in the sidebar's order; a switch brings back an item taken out with "Remove from Sidebar" */}
+            <View style={{ paddingTop: spacing.m }}><Dim t={t}>{tr('files.favorites')}</Dim></View>
+            {sideFavs.map((id) => <Line key={id} t={t} label={placeName(id)} on={!p.hiddenSide.includes(id)} onChange={() => flip('hiddenSide', id)} />)}
+            <View style={{ paddingTop: spacing.m }}><Dim t={t}>{tr('files.locations')}</Dim></View>
+            {[...LOCATION_ITEMS, 'tags'].map((id) => <Line key={id} t={t} label={placeName(id)} on={!p.hiddenSide.includes(id)} onChange={() => flip('hiddenSide', id)} />)}
+            <View style={{ paddingTop: spacing.m }}><Dim t={t}>{tr('files.settings.sidebarOrderHint')}</Dim></View>
+            <View style={{ flexDirection: 'row', paddingTop: spacing.xs }}>
+              <Button small label={tr('files.settings.sidebarReset')} disabled={!p.sideOrder} onClick={() => setPrefs({ sideOrder: null })} />
+            </View>
           </View>
         )}
         {tab === 'advanced' && (

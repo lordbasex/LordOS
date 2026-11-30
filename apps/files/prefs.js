@@ -3,14 +3,16 @@
 import { settings, useSettings } from '@lordos/sdk';
 import { normalColumns } from './columns.js';
 import { SIDE_DEFAULT } from './viewprefs.js';
+import { hideItem, cleanOrder } from './sidebarmodel.js';
 
 export { clampSide, viewFor, viewKey, folderViewsWith } from './viewprefs.js';
 
-export const SIDEBAR_ITEMS = ['recent', 'apps', 'desktop', 'documents', 'downloads', 'pictures', 'music', 'videos', 'home', 'computer', 'network', 'volumes', 'trash', 'tags'];
+export { SIDEBAR_ITEMS } from './sidebarmodel.js';
 const DEFAULTS = {
   newWindow: 'home',          // 'home' | 'recent' | 'computer' | a user folder's name
   foldersInTabs: false,       // a double click opens a folder in a new tab
   hiddenSide: [],             // sidebar items turned off
+  sideOrder: null,            // the Favorites' order, as the person dragged them (sidebarmodel.js); null: the usual one
   hiddenTags: [],             // tag colors left out of the sidebar
   tagNames: {},               // color → the person's name for it
   showExtensions: true,
@@ -66,6 +68,9 @@ export function addFavoriteFolder(fav) {
   const list = filesPrefs().favoriteFolders;
   if (!list.some((x) => x.path === fav.path)) setPrefs({ favoriteFolders: [...list, fav] });
 }
+// the sidebar (#303): a built-in item taken out (Settings → Sidebar brings it back) and the Favorites' order
+export const hideSideItem = (id) => setPrefs({ hiddenSide: hideItem(filesPrefs().hiddenSide, id) });
+export const setSideOrder = (order) => setPrefs({ sideOrder: cleanOrder(order) });
 export const removeFavoriteFolder = (path) => setPrefs({ favoriteFolders: filesPrefs().favoriteFolders.filter((x) => x.path !== path) });
 export function toggleFavorite(address) {
   const { servers } = filesPrefs();

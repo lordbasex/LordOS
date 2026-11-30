@@ -661,7 +661,7 @@ registerStylePack({
 | Part | What it is | Where it shows |
 |---|---|---|
 | `icons.apps` | a component `({ size }) => …` or an image the theme carries (`"assets/….png"` or `.svg`, never `..`, an absolute path or a URL), by app id | every native app's icon (`getApp(id).Icon`: the Dock, the taskbar, the launcher, the title bars) |
-| `icons.files` | the same, for `folder` and each kind: `text`, `code`, `pdf`, `archive`, `audio`, `video`, `image`, `doc`, `deb`, `lpk`, `other` | Files and the file dialog (`EntryIcon` in `sdk/fileglyphs.jsx`); thumbnails of pictures and videos stay |
+| `icons.files` | the same, for `folder` and each kind: `text`, `code`, `pdf`, `archive`, `audio`, `video`, `image`, `doc`, `deb`, `lpk`, `other`; and (#303) a special folder's own, `folder-<kind>` for the kinds of `sdk/folderkinds.js` (`folder-home`, `folder-desktop`, `folder-documents`, `folder-downloads`, `folder-music`, `folder-pictures`, `folder-videos`, `folder-templates`, `folder-public`, `folder-cloud`, `folder-machines`, `folder-notes`). Without one, a component `folder` gets `{ size, color, folderKind }` (`folderKind` null for an ordinary folder) and may draw the kind itself | Files and the file dialog (`EntryIcon` in `sdk/fileglyphs.jsx`); thumbnails of pictures and videos stay |
 | `icons.toolbar` | the same, for our names: `back`, `forward`, `up`, `newFolder`, `search`, `views`, `icons`, `list`, `columns`, `gallery`, `sort`, `tags`, `refresh`, `terminal`, `more`, `go`, `copy`, `cut`, `paste`, `trash`, `info`, `sidebar` | a `ToolbarButton` with that `iconName` (Files' toolbar names all of its buttons) |
 | `cursors` | `fill` and `outline`, two `#rrggbb` colours | every pointer shape lord-server draws (`lord.input.pointerScheme`, `cursor_set_scheme` in `server/src/cursor.c`); the shapes and the shadow stay ours |
 | `sounds` | for `startup`, `notify`, `error`, `emptyTrash`: up to 8 notes `[Hz, ms]` (60–5000 Hz, or 0 for a rest; 10–1000 ms; 2.5 s in all) | synthesized by lord-server like LordOS's own sounds (`lord.sound.scheme`, `snd_set_scheme` in `server/src/sound/snd.c`): the default notification sound, errors, emptying the Trash, and the startup tune once per session (not again after a theme switch). A notification sound chosen per app in Settings stays that sound |
@@ -713,12 +713,13 @@ The view model (`apps/files/skinmodel.js`, `filesViewModel`):
   `dir`, `recent`, `trash`, `network`, `apps`, `tag`, `search` or `archive`; `path` only for a folder);
 - `history`: `{ back, forward, up }`, booleans;
 - `view` (`icons`, `list`, `columns`, `gallery`), `views`, `sort: { by, desc }`, `zoom`, `query`;
-- `items`: `[{ key, name, label, dir, size, mtime, kind, ext, selected, cut, renaming }]`, fresh copies (`key` is what
+- `items`: `[{ key, name, label, dir, size, mtime, kind, folder, ext, selected, cut, renaming }]`, fresh copies (`folder`:
+  a special folder's kind, `home`, `desktop`, `documents`… as in `sdk/folderkinds.js`, else null; #303) (`key` is what
   the actions take; `mtime` in milliseconds, as `new Date(mtime)` takes it, 0 when unknown: Files' own list shows
   `formatDate(d, 'numeric')` and `formatTime(d)`);
 - `selection`: `{ count, keys, first }`; `renaming`: `{ key, value }` or null; `details`: the first selected item or the
   folder shown (`{ name, kind, dir, size, mtime, count }`), for a "Details" box;
-- `places`: `[{ id, label, kind, selected }]` for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
+- `places`: `[{ id, label, kind, folder, selected }]` (`folder` as in `items`) for `home`, `desktop`, `documents`, `downloads`, `pictures`, `music`,
   `videos`, `computer`, `network`, `recent`, `trash` (those that exist here);
 - `status`: `{ text, message, job: { label, fraction } | null }`; `empty` (the text for an empty folder), `loading`,
   `canPaste`;

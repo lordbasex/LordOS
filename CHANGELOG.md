@@ -10,6 +10,49 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Changed
+
+- **Files: the sidebar is the person's, and the special folders show what they hold** (GitHub #303, asked by pct06).
+  - **Favorites can be edited.** A right click on a built-in item (Recents, Home, Applications, Desktop, Documents,
+    Downloads, Pictures, Music, Videos) offers **Remove from Sidebar**; **Files → Settings → Sidebar** lists every item
+    in the sidebar's order with a switch, so one taken out comes back where it was. **Any Favorite moves by dragging
+    it** onto another, built-in or a folder the person added: a line shows where it lands, and the order is kept in
+    `files.sideOrder` (`apps/files/sidebarmodel.js`: built-in ids and `fav:<path>`, 64 at most; a user folder made later
+    goes after the one before it in the usual order, a newly added folder last; Settings → Sidebar → Restore the Usual
+    Order forgets it). No migration: without `sideOrder` the usual order applies and `hiddenSide` keeps its ids.
+  - **Home is a Favorite**, right after Recents, no longer in Locations, and its icon is as large as the others (it was
+    a smaller character).
+  - **The sections go Favorites, Locations, the cloud accounts, Tags**: Locations are the local places (This Computer,
+    Network, the disks and servers) and the Trash stays the last of them, where people look for it; the cloud accounts
+    come after, as their own section. The system file dialog has the same order.
+  - **Folder glyphs.** Home, Desktop, Documents, Downloads, Music, Pictures, Videos, Templates and Public, and LordOS's
+    own Cloud, Machines and Notes, show a glyph on the folder (a house, a screen, a page, an arrow into a tray, notes, a
+    picture, a film, a layout, two people, a cloud, a cube, a notepad): LordOS's own line drawings, drawn as pixels
+    from distance functions like Cloud's glyphs and cached (`sdk/folderglyphs.js`), with a heavier line at small
+    sizes. Which folder is which comes from `~/.config/user-dirs.dirs` in any language (a French system's Bureau,
+    Téléchargements…), or the usual English, Spanish and Portuguese names without it; a key set to `$HOME` turns that
+    folder off (`sdk/folderkinds.js`). Every view (icons, list, columns, gallery, at every size), Get Info, Quick
+    Preview, the system file dialog and a theme skin's `FileIcon` draw them; a tagged folder's glyph takes the tag's
+    colour. The sidebar draws each glyph alone, 16 px in the accent colour, with a clock for Recents, four tiles for
+    Applications and a folder for the person's own, all the same size. Theme skins get the kind (`items[].folder`,
+    `places[].folder`); a style pack may bring `folder-<kind>` icons, and its `folder` component is told `folderKind`
+    (docs/THEMES-GUIDE.md).
+  - **The toolbar's New Folder button** is 22 px, as large as Back and Forward next to it (it was 18 px).
+- **The Trash's quick menu** (the same addition): a right click on the sidebar's Trash in Files, or on the Dock's
+  (Flow) or the taskbar's (Classic) Trash, offers Open, Open in New Tab (the Dock: New Window), **Empty Trash…** (the
+  usual confirmation first; marked final, so an AI agent through Hands never presses it), **Put Back All…** (asks
+  first; every item goes back to the folder it was in), a dim line with how much the Trash holds ("12 items · 3.4
+  MB") and **Trash Settings…** (Files → Settings → Advanced, where emptying after 30 days is). The count runs on
+  lord-server's workers (`fs.listAsync` and `fs.duAsync` of `~/.local/share/Trash/files`, never `trashList()`, #291)
+  and fills in when it comes back (`sdk/trashmenumodel.js`, `countTrash` in `sdk/dock.js`). From the Dock, Put Back
+  All and Trash Settings open Files, which asks there. The item is marked `final`; Flow's and Classic's own menus
+  (`themes/default/components/Menu.jsx`, `themes/classic/components/Menu.jsx`, pinned to LordOS-themes-official) pass
+  it on as `handsFinal` once that change lands upstream; until then the desktop's confirmation and `fs.emptyTrash`'s
+  own refusal of an agent's input keep it the person's. Luna and Workspaces have no Trash icon of their own. No new native call, broker verb or admin action.
+- New text in all 35 languages; tests: `folder_kinds_test.mjs`, `files_sidebar_model_test.mjs`,
+  `trash_menu_model_test.mjs` and `files_sidebar_scene.mjs` in `make test`, `appskin_test.mjs` updated, and the
+  headless `files_sidebar_headless_scene` for screenshots in every desktop, dark, light and Arabic.
+
 ### Fixed
 
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer

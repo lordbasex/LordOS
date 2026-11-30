@@ -45,9 +45,11 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   What is selected inside an unfolded folder of the list is part of the selection (Copy, Rename, Move to Trash).
 - **Tabs** inside the window and **new windows** (`wm.open('files', { new: true, args:
   { path } })`). A file can be dropped onto a folder's tab.
-- **Sidebar:**
-  - Favorites: Recents, Applications and the user's folders (xdg-user-dirs);
-  - Locations: Home, **This Computer** (0.8.5: `/`, read-only, named after the machine; folders
+- **Sidebar** (0.8.9.6.4, GitHub #303: the sections go Favorites, Locations, the cloud accounts, Tags; see
+  "The sidebar's order and the folder glyphs" below):
+  - Favorites: Recents, Home, Applications, the user's folders (xdg-user-dirs) and the folders the person dragged there,
+    in the person's order;
+  - Locations: **This Computer** (0.8.5: `/`, read-only, named after the machine; folders
     the user can't open, and `/proc`, `/sys`, `/dev` and `/run`, show a lock; opening one says
     "Permission denied", or that Files doesn't show the system's internal folders), the disks and USB sticks mounted in `/media/$USER` or
     `/run/media/$USER` (checked every 4 s; ⏏ on hover ejects a removable disk with `disk-eject` and
@@ -55,7 +57,8 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
     in an optical drive among them (dimmed; a click mounts it with `disk-mount` and opens it, a disc read-only; an internal one asks for an
     administrator, as in Disks; of the disk the system runs from, only a free partition, such as another operating system's NTFS in a dual
     boot, is listed, and only an administrator can mount it: never one that is mounted, held by LUKS, LVM or RAID, a swap, or an EFI, boot,
-    reserved or recovery partition, #122; ⏏ unmounts it) and the Trash;
+    reserved or recovery partition, #122; ⏏ unmounts it) and the Trash, always last: it is where people look for it;
+  - the Cloud accounts (below);
   - Color tags (they filter).
 
   A disc put in an optical drive during the session (a VirtualBox Guest Additions image, an install
@@ -172,7 +175,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
 
 ## Settings (0.8.7)
 
-**Files → Settings** (❖,), kept in `settings.json` under `files` (`apps/files/prefs.js`). General: what a new window shows, and a double click opening a folder in a new tab. Tags: a name for each color and which show in the sidebar. Sidebar: each item. Advanced: show extensions (the name shown only; renaming still works on the real one), warn before changing an extension or emptying the Trash, remove items over 30 days old from the Trash when Files opens (there is no background job), folders first, and where a search looks. What the reference has and LordOS doesn't (desktop icons, cloud sync) isn't offered.
+**Files → Settings** (❖,), kept in `settings.json` under `files` (`apps/files/prefs.js`). General: what a new window shows, and a double click opening a folder in a new tab. Tags: a name for each color and which show in the sidebar. Sidebar: each item, in the sidebar's order, and Restore the Usual Order. Advanced: show extensions (the name shown only; renaming still works on the real one), warn before changing an extension or emptying the Trash, remove items over 30 days old from the Trash when Files opens (there is no background job), folders first, and where a search looks. What the reference has and LordOS doesn't (desktop icons, cloud sync) isn't offered.
 
 **List columns** are data in `apps/files/columns.js`, tested without a screen. Extra columns read `lord.fs.stat`, once per file until something changes. Date Changed is the inode's. Comments live in `~/.local/share/lordos/comments.json`, like tags. There is no Version column, and no "date added", because Linux keeps neither.
 
@@ -264,6 +267,46 @@ Each folder keeps its view and sort in `settings.files.folderViews` (400 at most
 The icon and list views have a **zoom** ([#33](https://github.com/lordbasex/LordOS/issues/33)): the icon (or thumbnail) and the name grow or shrink together, in seven steps from −2 to +4, with 0 the usual size. Icons go from 32 to 160 px, with cards from 76 to 196 px wide and names from 10 to 16 px; list rows go from 20 to 48 px, with icons from 12 to 40 px (thumbnails from 32 px up, as in the icon view) and names from 11 to 19 px, the other columns one size smaller. Ways to change it: the slider between a small and a large square at the end of the status bar (the squares step; a double click on the slider goes back to 0; narrow windows keep only the squares), View → Zoom In / Zoom Out / Actual Size, Ctrl and + (or =), Ctrl and −, Ctrl and 0, and Ctrl with the mouse wheel or a two-finger touchpad scroll over the files. The columns and gallery views don't zoom, and the control isn't shown there.
 
 The step is kept **per place and per view** with the place's view and sort (`folderViews[path].zoom`, e.g. `{ "icons": 2, "list": -1 }`), so a picture folder can keep big icons and a small list while every other folder stays at the usual size; a step of 0 isn't stored. It lives in `settings.json`, like the rest of the view settings: nothing is written into the folder itself (no hidden file), so read-only folders, disks of other systems and servers keep it too and their contents don't change. The sizes and the stored value are checked by `server/tests/files_model_test.mjs` (`iconMetrics`, `listMetrics`, `zoomWith`).
+
+## The sidebar's order and the folder glyphs (0.8.9.6.4, GitHub #303)
+
+**Favorites are the person's.** Home moved there from Locations, right after Recents (it is a folder, not a disk).
+A right click on a built-in item (Recents, Home, Applications, Desktop, Documents, Downloads, Pictures, Music, Videos)
+offers Open in New Tab and **Remove from Sidebar**, which adds it to `files.hiddenSide`; **Files → Settings →
+Sidebar** lists every item in the sidebar's order with a switch, so one taken out comes back where it was. A folder
+the person dragged to Favorites keeps Remove from Favorites. **Any Favorite moves by dragging it** onto another: a
+line shows where it goes (above when dragged up, below when dragged down), and the order is kept in
+`files.sideOrder`: built-in ids and `fav:<path>` for the person's folders, 64 at most (`apps/files/sidebarmodel.js`).
+A built-in that appears later (a user folder made afterwards) goes after the one before it in the usual order, a new
+folder of the person's goes last, and Settings → Sidebar → Restore the Usual Order forgets the order. Without
+`sideOrder` the usual order applies, so there is no migration: `hiddenSide` keeps its ids (`home` included).
+
+**Locations are the local places**: This Computer, Network, the disks and servers, the Trash last. **The cloud
+accounts follow** as their own section (they are further away), then Tags. The file dialog has the same order.
+
+**The Trash's quick menu** (right click on the sidebar's Trash, or on the Dock's or taskbar's Trash in Flow and
+Classic, `sdk/trashmenumodel.js`): Open, Open in New Tab (the Dock: New Window), **Empty Trash…** (Files' or the
+desktop's confirmation first; marked `final`, so Files' menu keeps Hands' agents off it; Flow's and Classic's own
+menus pass `final` on once the themes repository takes that one-line change, and meanwhile the confirmation and
+`fs.emptyTrash`'s native refusal of an agent's input keep it the person's), **Put Back All…** (asks first; every item goes back where it was), a dim line with how much the
+home folder's Trash holds ("12 items · 3.4 MB") and **Trash Settings…** (Files → Settings → Advanced, where the
+30-day emptying is). The line is counted on lord-server's workers with `fs.listAsync` and `fs.duAsync` of
+`~/.local/share/Trash/files`, never with `trashList()` (#291); it fills in when the count comes back. From the Dock,
+Put Back All and Trash Settings open Files with `args: { place: 'trash', ask: 'restoreAll' | sheet: 'trashSettings' }`
+and Files asks there. Luna and Workspaces have no Trash icon of their own.
+
+**Special folders have a glyph** on the folder, LordOS's own line drawings (`sdk/folderglyphs.js`, pixels from
+distance functions as Cloud's glyphs, cached): Home (a house), Desktop (a screen), Documents (a page), Downloads (an
+arrow into a tray), Music (notes), Pictures (a picture), Videos (a film), Templates (a layout), Public (two people),
+and LordOS's own Cloud (a cloud), Machines (a cube) and Notes (a notepad). Which folder is which comes from
+`~/.config/user-dirs.dirs` (any language: a French system's Bureau and Téléchargements), or the usual English,
+Spanish and Portuguese names when that file is missing; a key set to `$HOME` turns that folder off
+(`sdk/folderkinds.js`, read again at most every 5 s). The icon, list, column and gallery views, Get Info, Quick
+Preview, the file dialog and a skin's `FileIcon` all draw them (`EntryIcon`); a tagged folder's glyph takes the tag's
+colour. The sidebar draws the glyph alone in the accent colour at 16 px, Recents (a clock), Applications (four tiles)
+and the person's folders (a folder) too, all the same size (Home was a smaller character before). A style pack can
+give its own per kind (`folder-documents`, …), and its `folder` icon gets the kind as `folderKind`
+([THEMES-GUIDE.md](THEMES-GUIDE.md)). The toolbar's New Folder button is 22 px, as large as Back and Forward.
 
 ## Disks' file systems (0.8.7)
 
@@ -420,7 +463,7 @@ isn't built, so treat signing in to a real SMB server as untested.
 Cloud's accounts (docs/CLOUD.md) are a section of the sidebar and their files carry a status. Built from the approved
 mocks (Files, FilesMenu, ShareLink, GetInfo, States); the code is `apps/files/cloud.jsx`, the rules `sdk/cloudmodel.js`.
 
-- **Sidebar**: a **Cloud** section between Favorites and Locations, one row per account in the order they were added,
+- **Sidebar**: a **Cloud** section after Locations (between Favorites and Locations until 0.8.9.6.4, #303), one row per account in the order they were added,
   with the account's color and a small usage ring (used of the quota; none without a quota). An account that needs a
   new sign-in or has an error shows "!" on orange and is dimmed, as is one that is offline or whose keyring is locked.
   A click opens `~/Cloud/<name>`; a right click offers Open in New Tab and Cloud Settings…. Settings → Cloud's
@@ -462,8 +505,8 @@ mocks (Files, FilesMenu, ShareLink, GetInfo, States); the code is `apps/files/cl
 - **Offline**: opening a file only in the cloud while its account is offline shows "<name> isn't on this computer",
   with OK and Keep on This Computer.
 - **Crumbs**: the path bar (and the file dialog's) starts at the account: "Work › Projects", not "Home › Cloud › Work".
-- **File dialog**: a Cloud section with the accounts (not one whose keyring is locked), between Favorites and
-  Locations (`cloudPlaces` in `sdk/filepickermodel.js`).
+- **File dialog**: a Cloud section with the accounts (not one whose keyring is locked), after Locations as in Files
+  (`cloudPlaces` in `sdk/filepickermodel.js`).
 
 Which providers are verified on LordOS, Add Account's **Not verified yet** part and **Check This Account** (Settings →
 Cloud → an account) are in docs/CLOUD.md section 19; Files shows every account the same way, verified or not.
@@ -555,7 +598,7 @@ picture for Settings → Wallpaper, Notes' attachments and images, Passwords' fi
 powerbox) the dialog looks and works like Files, built from Files' own pieces
 (`sdk/filepicker.jsx` on `sdk/fileparts.jsx` and `sdk/fileglyphs.jsx`; its rules are in `sdk/filepickermodel.js`):
 
-- **Sidebar:** Home and the user's folders under Favorites, and under Locations the local disks mounted for the user
+- **Sidebar:** Home and the user's folders under Favorites, with Files' glyphs (#303), and under Locations the local disks mounted for the user
   in `/media` and `/run/media`. Network disks (`cifs`, `smb3`, `nfs`, `nfs4`, rclone and sshfs mounts, and the
   servers Files connected under `~/.local/share/lordos/remote/`) are left out: one that goes away over the network
   would hold the interface.
@@ -600,6 +643,14 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
   (with a valid `.trashinfo`), restore, empty with confirmation, Quick Preview with arrows, Get Info,
   the four views, tabs, search, tags, Recents, Applications, «Open with» the Editor and
   FeatherPad, light and dark theme, and Arabic.
+- The sidebar and the folder glyphs (#303): `tests/folder_kinds_test.mjs` (which folder is which kind from
+  user-dirs.dirs or the usual names, `$HOME` turning one off, every glyph drawn in one colour and cached),
+  `tests/files_sidebar_model_test.mjs` (the Favorites' order, hide and bring back, reorder, new items),
+  `tests/trash_menu_model_test.mjs` (the Trash's menu: Empty final and off when empty, the count line),
+  `tests/files_sidebar_scene.mjs` (Files over a stub: Home after Recents, the sections' order, Remove from Sidebar, a
+  drag that reorders and is kept, the Trash's menu counted on the workers, Put Back All asks) and the headless
+  `tests/files_sidebar_headless_scene` (screenshots: the home folder in three views, both menus, Settings → Sidebar;
+  run it in every desktop, dark and light, and Arabic).
 
 ## Pending
 

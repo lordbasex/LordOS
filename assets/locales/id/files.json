@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "diputar",
   "quick.rotated": "Gambar diputar: {count}",
   "quick.rotatedCopy": "Salinan diputar disimpan: {count}",
-  "quick.rotateFailed": "Tidak dapat memutar {name}"
+  "quick.rotateFailed": "Tidak dapat memutar {name}",
+  "side.remove": "Hapus dari Bilah Samping",
+  "settings.sidebarOrderHint": "Seret Favorit di bilah samping untuk mengubah urutannya.",
+  "settings.sidebarReset": "Pulihkan Urutan Biasa",
+  "trash.restoreAll": "Kembalikan Semua…",
+  "trash.isEmpty": "Sampah kosong",
+  "trash.settings": "Pengaturan Sampah…",
+  "confirm.restoreAll": "Kembalikan semua isi Sampah?",
+  "confirm.restoreAllDetail": "Setiap item kembali ke folder asalnya.",
+  "trash.emptyAsk": "Kosongkan Sampah…"
 }

@@ -133,3 +133,6 @@ export function ringPixels(size, parts, { thickness = 4, track = '#48484f' } = {
 }
 
 export const glyphCacheSize = () => cache.size;
+
+// the colour parser, the distance functions and the compositing, for the folder glyphs (sdk/folderglyphs.js)
+export const shapes = { rgb, segD, polyD, circD, cloudD, stroke, fill, over };

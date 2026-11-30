@@ -385,5 +385,14 @@
   "quick.rotatedSuffix": "pasuktas",
   "quick.rotated": "Pasukta paveikslėlių: {count}",
   "quick.rotatedCopy": "Įrašyta pasuktų kopijų: {count}",
-  "quick.rotateFailed": "Nepavyko pasukti {name}"
+  "quick.rotateFailed": "Nepavyko pasukti {name}",
+  "side.remove": "Pašalinti iš šoninės juostos",
+  "settings.sidebarOrderHint": "Vilkite mėgstamus šoninėje juostoje, kad pakeistumėte jų tvarką.",
+  "settings.sidebarReset": "Atkurti įprastą tvarką",
+  "trash.restoreAll": "Grąžinti viską…",
+  "trash.isEmpty": "Šiukšlinė tuščia",
+  "trash.settings": "Šiukšlinės nustatymai…",
+  "confirm.restoreAll": "Grąžinti viską, kas yra šiukšlinėje?",
+  "confirm.restoreAllDetail": "Kiekvienas elementas grįžta į aplanką, kuriame buvo.",
+  "trash.emptyAsk": "Išvalyti šiukšlinę…"
 }

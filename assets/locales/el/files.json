@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "περιστραμμένη",
   "quick.rotated": "Εικόνες που περιστράφηκαν: {count}",
   "quick.rotatedCopy": "Αποθηκευμένα περιστραμμένα αντίγραφα: {count}",
-  "quick.rotateFailed": "Δεν ήταν δυνατή η περιστροφή του {name}"
+  "quick.rotateFailed": "Δεν ήταν δυνατή η περιστροφή του {name}",
+  "side.remove": "Αφαίρεση από την πλαϊνή στήλη",
+  "settings.sidebarOrderHint": "Σύρετε τα Αγαπημένα στην πλαϊνή στήλη για να αλλάξετε τη σειρά τους.",
+  "settings.sidebarReset": "Επαναφορά της συνηθισμένης σειράς",
+  "trash.restoreAll": "Επαναφορά όλων…",
+  "trash.isEmpty": "Ο Κάδος είναι άδειος",
+  "trash.settings": "Ρυθμίσεις Κάδου…",
+  "confirm.restoreAll": "Επαναφορά όλων όσων βρίσκονται στον Κάδο;",
+  "confirm.restoreAllDetail": "Κάθε στοιχείο επιστρέφει στον φάκελο όπου ήταν.",
+  "trash.emptyAsk": "Άδειασμα Κάδου…"
 }

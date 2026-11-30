@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "girada",
   "quick.rotated": "Imágenes giradas: {count}",
   "quick.rotatedCopy": "Copias giradas guardadas: {count}",
-  "quick.rotateFailed": "No se pudo girar {name}"
+  "quick.rotateFailed": "No se pudo girar {name}",
+  "side.remove": "Quitar de la barra lateral",
+  "settings.sidebarOrderHint": "Arrastrá los Favoritos en la barra lateral para cambiar su orden.",
+  "settings.sidebarReset": "Volver al orden habitual",
+  "trash.restoreAll": "Restaurar todo…",
+  "trash.isEmpty": "La Papelera está vacía",
+  "trash.settings": "Configuración de la Papelera…",
+  "confirm.restoreAll": "¿Restaurar todo lo que hay en la Papelera?",
+  "confirm.restoreAllDetail": "Cada ítem vuelve a la carpeta donde estaba.",
+  "trash.emptyAsk": "Vaciar Papelera…"
 }

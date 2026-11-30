@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "roterad",
   "quick.rotated": "Roterade bilder: {count}",
   "quick.rotatedCopy": "Sparade roterade kopior: {count}",
-  "quick.rotateFailed": "Det gick inte att rotera {name}"
+  "quick.rotateFailed": "Det gick inte att rotera {name}",
+  "side.remove": "Ta bort från sidofältet",
+  "settings.sidebarOrderHint": "Dra favoriterna i sidofältet för att ändra ordningen.",
+  "settings.sidebarReset": "Återställ den vanliga ordningen",
+  "trash.restoreAll": "Lägg tillbaka allt…",
+  "trash.isEmpty": "Papperskorgen är tom",
+  "trash.settings": "Inställningar för papperskorgen…",
+  "confirm.restoreAll": "Lägga tillbaka allt i papperskorgen?",
+  "confirm.restoreAllDetail": "Varje objekt går tillbaka till mappen där det låg.",
+  "trash.emptyAsk": "Töm papperskorgen…"
 }

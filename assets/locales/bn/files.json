@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "ঘোরানো",
   "quick.rotated": "ঘোরানো ছবি: {count}",
   "quick.rotatedCopy": "সংরক্ষিত ঘোরানো কপি: {count}",
-  "quick.rotateFailed": "{name} ঘোরানো যায়নি"
+  "quick.rotateFailed": "{name} ঘোরানো যায়নি",
+  "side.remove": "সাইডবার থেকে সরান",
+  "settings.sidebarOrderHint": "ক্রম বদলাতে সাইডবারে প্রিয় আইটেমগুলো টেনে আনুন।",
+  "settings.sidebarReset": "সাধারণ ক্রম ফিরিয়ে আনুন",
+  "trash.restoreAll": "সব ফিরিয়ে রাখুন…",
+  "trash.isEmpty": "ট্র্যাশ খালি",
+  "trash.settings": "ট্র্যাশ সেটিংস…",
+  "confirm.restoreAll": "ট্র্যাশের সবকিছু ফিরিয়ে রাখবেন?",
+  "confirm.restoreAllDetail": "প্রতিটি আইটেম যে ফোল্ডারে ছিল সেখানে ফিরে যায়।",
+  "trash.emptyAsk": "ট্র্যাশ খালি করুন…"
 }

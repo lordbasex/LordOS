@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "회전됨",
   "quick.rotated": "회전한 이미지: {count}",
   "quick.rotatedCopy": "저장한 회전 사본: {count}",
-  "quick.rotateFailed": "{name}을(를) 회전할 수 없습니다"
+  "quick.rotateFailed": "{name}을(를) 회전할 수 없습니다",
+  "side.remove": "사이드바에서 제거",
+  "settings.sidebarOrderHint": "사이드바의 즐겨찾기를 드래그하여 순서를 바꿀 수 있습니다.",
+  "settings.sidebarReset": "기본 순서로 복원",
+  "trash.restoreAll": "모두 되돌려 놓기…",
+  "trash.isEmpty": "휴지통이 비어 있습니다",
+  "trash.settings": "휴지통 설정…",
+  "confirm.restoreAll": "휴지통의 모든 항목을 되돌려 놓으시겠습니까?",
+  "confirm.restoreAllDetail": "각 항목은 원래 있던 폴더로 돌아갑니다.",
+  "trash.emptyAsk": "휴지통 비우기…"
 }

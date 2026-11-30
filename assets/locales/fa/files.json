@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "چرخانده",
   "quick.rotated": "تصاویر چرخانده‌شده: {count}",
   "quick.rotatedCopy": "نسخه‌های چرخانده‌شدهٔ ذخیره‌شده: {count}",
-  "quick.rotateFailed": "چرخاندن {name} ممکن نشد"
+  "quick.rotateFailed": "چرخاندن {name} ممکن نشد",
+  "side.remove": "برداشتن از نوار کناری",
+  "settings.sidebarOrderHint": "برای تغییر ترتیب، برگزیده‌ها را در نوار کناری بکشید.",
+  "settings.sidebarReset": "بازگرداندن ترتیب معمول",
+  "trash.restoreAll": "بازگرداندن همه…",
+  "trash.isEmpty": "سطل زباله خالی است",
+  "trash.settings": "تنظیمات سطل زباله…",
+  "confirm.restoreAll": "همه‌چیز در سطل زباله بازگردانده شود؟",
+  "confirm.restoreAllDetail": "هر مورد به پوشه‌ای که در آن بود برمی‌گردد.",
+  "trash.emptyAsk": "خالی کردن سطل زباله…"
 }

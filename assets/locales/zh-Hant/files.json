@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "已旋轉",
   "quick.rotated": "已旋轉的圖片：{count}",
   "quick.rotatedCopy": "已儲存的旋轉副本：{count}",
-  "quick.rotateFailed": "無法旋轉 {name}"
+  "quick.rotateFailed": "無法旋轉 {name}",
+  "side.remove": "從側邊欄移除",
+  "settings.sidebarOrderHint": "拖移側邊欄中的喜好項目即可變更順序。",
+  "settings.sidebarReset": "恢復預設順序",
+  "trash.restoreAll": "全部放回原處…",
+  "trash.isEmpty": "垃圾桶是空的",
+  "trash.settings": "垃圾桶設定…",
+  "confirm.restoreAll": "要將垃圾桶中的所有內容放回原處嗎？",
+  "confirm.restoreAllDetail": "每個項目都會回到原本所在的檔案夾。",
+  "trash.emptyAsk": "清空垃圾桶…"
 }

@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "завъртяно",
   "quick.rotated": "Завъртени изображения: {count}",
   "quick.rotatedCopy": "Запазени завъртени копия: {count}",
-  "quick.rotateFailed": "{name} не можа да бъде завъртяно"
+  "quick.rotateFailed": "{name} не можа да бъде завъртяно",
+  "side.remove": "Премахни от страничната лента",
+  "settings.sidebarOrderHint": "Плъзнете Любими в страничната лента, за да промените реда им.",
+  "settings.sidebarReset": "Върни обичайния ред",
+  "trash.restoreAll": "Върни всичко обратно…",
+  "trash.isEmpty": "Кошчето е празно",
+  "trash.settings": "Настройки на Кошчето…",
+  "confirm.restoreAll": "Да се върне ли всичко от Кошчето?",
+  "confirm.restoreAllDetail": "Всеки елемент се връща в папката, в която е бил.",
+  "trash.emptyAsk": "Изпразни Кошчето…"
 }

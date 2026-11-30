@@ -385,5 +385,14 @@
   "quick.rotatedSuffix": "rotită",
   "quick.rotated": "Imagini rotite: {count}",
   "quick.rotatedCopy": "Copii rotite salvate: {count}",
-  "quick.rotateFailed": "{name} nu a putut fi rotită"
+  "quick.rotateFailed": "{name} nu a putut fi rotită",
+  "side.remove": "Elimină din bara laterală",
+  "settings.sidebarOrderHint": "Trage elementele Favorite din bara laterală pentru a le schimba ordinea.",
+  "settings.sidebarReset": "Restabilește ordinea obișnuită",
+  "trash.restoreAll": "Pune totul înapoi…",
+  "trash.isEmpty": "Coșul de gunoi este gol",
+  "trash.settings": "Setări Coș de gunoi…",
+  "confirm.restoreAll": "Pui înapoi tot ce este în Coșul de gunoi?",
+  "confirm.restoreAllDetail": "Fiecare element revine în dosarul în care a fost.",
+  "trash.emptyAsk": "Golește Coșul de gunoi…"
 }

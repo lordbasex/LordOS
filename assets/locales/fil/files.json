@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "inikot",
   "quick.rotated": "Mga inikot na larawan: {count}",
   "quick.rotatedCopy": "Mga na-save na inikot na kopya: {count}",
-  "quick.rotateFailed": "Hindi maikot ang {name}"
+  "quick.rotateFailed": "Hindi maikot ang {name}",
+  "side.remove": "Alisin sa Sidebar",
+  "settings.sidebarOrderHint": "I-drag ang Mga Paborito sa sidebar para baguhin ang pagkakasunod-sunod.",
+  "settings.sidebarReset": "Ibalik ang Karaniwang Ayos",
+  "trash.restoreAll": "Ibalik Lahat…",
+  "trash.isEmpty": "Walang laman ang Basurahan",
+  "trash.settings": "Mga Setting ng Basurahan…",
+  "confirm.restoreAll": "Ibalik ang lahat ng nasa Basurahan?",
+  "confirm.restoreAllDetail": "Babalik ang bawat item sa folder kung saan ito dati.",
+  "trash.emptyAsk": "Alisan ng Laman ang Basurahan…"
 }

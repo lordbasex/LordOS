@@ -377,5 +377,14 @@
   "quick.rotatedSuffix": "gedreht",
   "quick.rotated": "Gedrehte Bilder: {count}",
   "quick.rotatedCopy": "Gespeicherte gedrehte Kopien: {count}",
-  "quick.rotateFailed": "{name} konnte nicht gedreht werden"
+  "quick.rotateFailed": "{name} konnte nicht gedreht werden",
+  "side.remove": "Aus der Seitenleiste entfernen",
+  "settings.sidebarOrderHint": "Ziehe die Favoriten in der Seitenleiste, um ihre Reihenfolge zu ändern.",
+  "settings.sidebarReset": "Übliche Reihenfolge wiederherstellen",
+  "trash.restoreAll": "Alle zurücklegen …",
+  "trash.isEmpty": "Der Papierkorb ist leer",
+  "trash.settings": "Papierkorb-Einstellungen …",
+  "confirm.restoreAll": "Alles im Papierkorb zurücklegen?",
+  "confirm.restoreAllDetail": "Jedes Objekt kommt in den Ordner zurück, in dem es war.",
+  "trash.emptyAsk": "Papierkorb leeren…"
 }

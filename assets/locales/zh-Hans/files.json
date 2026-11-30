@@ -369,5 +369,14 @@
   "quick.rotatedSuffix": "已旋转",
   "quick.rotated": "已旋转的图片：{count}",
   "quick.rotatedCopy": "已保存的旋转副本：{count}",
-  "quick.rotateFailed": "无法旋转 {name}"
+  "quick.rotateFailed": "无法旋转 {name}",
+  "side.remove": "从边栏中移除",
+  "settings.sidebarOrderHint": "拖动边栏中的个人收藏可更改其顺序。",
+  "settings.sidebarReset": "恢复默认顺序",
+  "trash.restoreAll": "全部放回原处…",
+  "trash.isEmpty": "废纸篓是空的",
+  "trash.settings": "废纸篓设置…",
+  "confirm.restoreAll": "将废纸篓中的所有内容放回原处？",
+  "confirm.restoreAllDetail": "每个项目都会回到原来所在的文件夹。",
+  "trash.emptyAsk": "清倒废纸篓…"
 }
