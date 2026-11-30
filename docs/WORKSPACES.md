@@ -202,7 +202,7 @@ displays do. Nothing runs per frame, nothing polls.
 
 ## Several displays
 
-**Where a new window opens** (reworked in development after 0.8.9.5-beta). Launched from a display (its frame's + and
+**Where a new window opens** (reworked in 0.8.9.6). Launched from a display (its frame's + and
 Add window, its pinned apps, **Used most on this display**, the usual apps, Files on the spine, Search opened on it),
 the app's windows go to **that display and that activity**, into the activity's layout there (or, with the free
 layout, its middle), whatever display the app's saved layout names, where the app itself puts them, or which activity

@@ -4,7 +4,11 @@
 import { fs, cleanGuestApps } from '@lordos/sdk';
 import { cpuWindows, machineProtectedOf, tagsOf } from './model.js';
 
-const cache = new Map();         // dir → { mtime, meta }: the library reads it every 1.5 s
+// dir → { key, meta }: the library reads it every 1.5 s. key is the file's mtime, ctime and size together: a timestamp
+// alone can repeat for two writes (a file system with whole-second times, two writes in one clock tick), and the cache
+// then kept the older contents (GitHub #267)
+const cache = new Map();
+const statKey = (st) => (st ? `${st.mtime}/${st.ctime}/${st.size}` : '');
 
 // Is the machine in dir a protected one (model.js machineProtectedOf: the anonymity profile)? entry: its lord.vm.list()
 // entry when the caller has it (read here otherwise); homeProtected: its own window is protected already. The only way
@@ -18,8 +22,16 @@ export function isProtectedMachine(dir, entry = null, homeProtected = false) {
 export function readMeta(dir) {
   let st = null;
   try { st = fs.stat(`${dir}/app.json`); } catch (e) { return {}; }
+  const key = statKey(st);
   const hit = cache.get(dir);
-  if (hit && hit.mtime === st?.mtime) return hit.meta;
+  if (hit && key && hit.key === key) return hit.meta;
+  const meta = parseMeta(dir);
+  cache.set(dir, { key, meta });
+  return meta;
+}
+
+// app.json read and checked, never from the cache; {} when it is missing or isn't JSON
+function parseMeta(dir) {
   let meta = {};
   try {
     const j = JSON.parse(fs.read(`${dir}/app.json`));
@@ -68,12 +80,13 @@ export function readMeta(dir) {
       if (typeof j.launcherApps === 'boolean') meta.launcherApps = j.launcherApps;
     }
   } catch (e) { meta = {}; }
-  cache.set(dir, { mtime: st?.mtime, meta });
   return meta;
 }
 
+// The patch goes over app.json as it is on the disk now, never over the cache: a cached copy older than the file (see
+// above) written back undid the last change, the switch that "can't be turned off" of GitHub #267
 export function writeMeta(dir, patch) {
-  const next = { ...readMeta(dir), ...patch };
+  const next = { ...parseMeta(dir), ...patch };          // {} when there is no app.json yet
   try { fs.write(`${dir}/app.json`, JSON.stringify(next, null, 2)); cache.delete(dir); return true; } catch (e) { return false; }
 }
 

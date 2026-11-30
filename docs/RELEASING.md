@@ -79,8 +79,9 @@ The releases page is the project's public changelog: every release is documented
      (below); `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb-hwdata.sh` refuses an unsigned one or one whose signature
      doesn't verify with `lordos-release.pub.pem`.
    - Send the tree, with both files, to the build VMs (never the key). Build lord-server as a release:
-     `make -C server RELEASE=1` (it only runs code signed with the release key, with no development
-     mode).
+     `sh tools/upscale/fetch-ncnn.sh && make -C server RELEASE=1` (it only runs code signed with the release key, with
+     no development mode). `fetch-ncnn.sh` first, on each build VM: without its pinned ncnn `make` leaves `lord-upscale`
+     out, and `mkdeb.sh` refuses the package without it.
    - Build the ISO on the build VM (`sudo REQUIRE_SIGNED_CODE=1 tools/iso/build.sh`, [ISO.md](ISO.md)),
      then, in the same folder, the OVA from that ISO's system (0.8.8; `sudo tools/iso/build-ova.sh`, needs `qemu-utils` and
      `libarchive13t64`; it writes `lordos-<version>-amd64.ova` and its `.sha256` next to the ISO. It has no signature of its
@@ -109,7 +110,8 @@ The releases page is the project's public changelog: every release is documented
      rebuilt after signing means signing again. An update with a fourth number may ship without a
      new ISO (0.8.4.1 did: the 0.8.4 ISO stayed the current one, see [ISO.md](ISO.md)).
    - Copy them, and `tools/install/install.sh` as `install.sh`, into one release folder (with
-     `lordos-hwdata_<date>_all.deb`, both `lordos-rclone` packages and `lordos-themes_<version>_all.deb`: `install.sh`
+     `lordos-hwdata_<date>_all.deb`, both `lordos-rclone` packages, `lordos-themes_<version>_all.deb` and both
+     `lordos-machines` and `lordos-databases` packages: `install.sh`
      installs them from the release together with `lordos`, since a Debian system has no LordOS repository yet;
      `sign-release.sh` refuses a folder without them, unless `ALLOW_NO_HWDATA=1`, `ALLOW_NO_RCLONE=1` or
      `ALLOW_NO_THEMES=1` says that `lordos` doesn't need them).
@@ -211,7 +213,20 @@ The releases page is the project's public changelog: every release is documented
    security problem, only the 403 workaround lost.
 10. **Check:** download from the release page and run the verification commands from the notes;
    run `curl -fsSL https://lordos.org/install.sh | sh` on a clean Debian 13; update the website if
-   it names the current version.
+   it names the current version. `https://lordos.org/install.sh` must be byte-identical to the latest release's
+   `install.sh` asset (`tools/web/deploy.sh` publishes the committed `tools/install/install.sh`).
+
+### Fixing install.sh in a published release
+
+`install.sh` is a release file covered by `SHA256SUMS`, so a fix to the installer of the current release (installer
+version 2 on 0.8.9.6.3-beta, 2026-11-30) does not need a new release. Merge the fix first. Then, on the maintainer's
+LordOS machine: download every asset of the release into an empty folder except `SHA256SUMS`, `SHA256SUMS.sig` and
+`lordos-release.pub.pem`, check them against the published `SHA256SUMS` (`sha256sum -c`), replace `install.sh` with the
+merged `tools/install/install.sh`, run `tools/release/sign-release.sh <folder>` and compare the new `SHA256SUMS` with
+the old one (only the `install.sh` line may differ). Upload `install.sh`, `SHA256SUMS` and `SHA256SUMS.sig` with
+`gh release upload v<version> --clobber`, run `tools/release/publish-lists.sh v<version> <folder>` and
+`tools/web/deploy.sh`, add one line to the release notes saying when and why `install.sh` was replaced, and never move
+or recreate the tag.
 
 ## Source code
 
@@ -316,7 +331,7 @@ tools/release/apt-repo.sh build staging <out>/*.deb      # then live, as for any
 
 ## AI image models (Real-ESRGAN)
 
-(In development, approved 2026-11-28; [AI.md](AI.md), "Image".) `lord-upscale` itself ships inside `lordos`; its two
+(Since 0.8.9.6.3, approved 2026-11-28; [AI.md](AI.md), "Image".) `lord-upscale` itself ships inside `lordos`; its two
 models are their own `Architecture: all` packages, published once and again only when upstream's weights or the
 converter change, not with every release:
 
@@ -342,7 +357,7 @@ live repository, Settings → AI → Image's Install says the package isn't avai
 
 ## WPE WebKit (LordOS's backport)
 
-(In development; [WPEWEBKIT.md](WPEWEBKIT.md).) LordOS's own build of Debian's `wpewebkit` for trixie, with
+(Since 0.8.9.6; [WPEWEBKIT.md](WPEWEBKIT.md).) LordOS's own build of Debian's `wpewebkit` for trixie, with
 WPEPlatform. Published when a WebKit security release or a Debian upload needs it, not with every release, and
 **always with its source package**: the binaries are LGPL-2.1+/BSD, and `apt-repo.sh` refuses a `~lordos` rebuild
 whose `.dsc` isn't in the pool.
@@ -414,8 +429,8 @@ LordOS machine, from the **release's tree** (the tag):
 5. **Changelog.** One line under `[Unreleased]` (*lordos-themes <version>+t<N>: <what changed>*); no GitHub release,
    tag or `package.json` change.
 
-The signing scripts were tested only with a throwaway key (`server/tests/sign_code_test.sh`); the first signing with
-the release key is the maintainer's, at 0.8.9.6.3.
+The signing scripts are tested with a throwaway key (`server/tests/sign_code_test.sh`); the release key first signed
+`lordos-themes`' manifest at 0.8.9.6.3.
 
 ## Optional LordOS apps
 

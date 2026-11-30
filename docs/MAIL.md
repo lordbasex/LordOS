@@ -24,7 +24,7 @@ run in one sandboxed helper process, **`lord-maild`**.
 | Contacts: local and CardDAV, groups, photo, the usual vCard fields; Mail autocompletes from it | **done** |
 | Alarms of events and to-dos fire as notifications with the apps closed | **done** (seen in the VM with every app closed) |
 | Accounts: any IMAP/SMTP; built-in settings for popular providers (Gmail, Yahoo and others); app passwords | **done** (built-in providers not tested: no real accounts were used) |
-| Sign in with Microsoft (OAuth 2.0 + PKCE in the default browser, XOAUTH2 for IMAP and SMTP): Outlook.com, Hotmail, Live, and Microsoft 365 work or school accounts their administrator approved (in development, after 0.8.9.6.2-beta) | **done**, tested with unit tests, a fake token server and the loopback helper end to end; **not yet tried with a real Microsoft account** (see [Sign in with Microsoft](#sign-in-with-microsoft-oauth)) |
+| Sign in with Microsoft (OAuth 2.0 + PKCE in the default browser, XOAUTH2 for IMAP and SMTP): Outlook.com, Hotmail, Live, and Microsoft 365 work or school accounts their administrator approved (since 0.8.9.6.3) | **done**, tested with unit tests, a fake token server and the loopback helper end to end, and on the maintainer's PC on 2026-11-29 with two personal Microsoft accounts (both signed in); work or school accounts not tried (see [Sign in with Microsoft](#sign-in-with-microsoft-oauth)) |
 | OAuth2 for Gmail | **prepared, disabled**: needs a registered Google client (see [OAuth](#sign-in-with-microsoft-oauth)) |
 
 ![Mail: conversation](mail-threads.png)
@@ -411,7 +411,7 @@ table (`sdk/mail.js`, `PROVIDERS`, in the spirit of Mozilla's ISPDB; nothing is 
 | Provider | IMAP | SMTP | Notes |
 |---|---|---|---|
 | Gmail | imap.gmail.com:993 SSL | smtp.gmail.com:465 SSL | needs an **app password** (2-Step Verification on); server files sent mail; CalDAV needs OAuth |
-| Outlook.com / Hotmail / Live | outlook.office365.com:993 SSL | smtp-mail.outlook.com:587 STARTTLS | **Sign in with Microsoft** (in development); an app password still works where the account allows one |
+| Outlook.com / Hotmail / Live | outlook.office365.com:993 SSL | smtp-mail.outlook.com:587 STARTTLS | **Sign in with Microsoft** (since 0.8.9.6.3); an app password still works where the account allows one |
 | Microsoft 365 (work or school) | outlook.office365.com:993 SSL | smtp.office365.com:587 STARTTLS | *Sign in with Microsoft* from the sheet's "work or school account?" row, once the organization's administrator approved LordOS Mail |
 | Yahoo | imap.mail.yahoo.com:993 SSL | smtp.mail.yahoo.com:465 SSL | app password |
 | iCloud | imap.mail.me.com:993 SSL | smtp.mail.me.com:587 STARTTLS | app-specific password; also offers iCloud calendars and contacts (caldav.icloud.com, contacts.icloud.com) |
@@ -569,7 +569,7 @@ no VTODO), CardDAV `https://www.googleapis.com/.well-known/carddav`
 
 ### Sign in with Microsoft (OAuth)
 
-(In development after 0.8.9.6.2-beta; security design approved by the maintainer on 2026-11-29.) Outlook.com, Hotmail
+(Since 0.8.9.6.3; security design approved by the maintainer on 2026-11-29.) Outlook.com, Hotmail
 and Live accounts, and Microsoft 365 work or school accounts, sign in with Microsoft in the person's **own default
 browser** (RFC 8252), never in a web view of ours, and Mail never sees the password. The registered app is
 "LordOS Mail", a **public client** (no secret) with the client ID `c90dd6e7-89e0-4a7d-b87b-f9dd2cd7c157`, the
@@ -663,7 +663,7 @@ login waits for the unlock, as passwords do (issue #63), then lord-server reads 
 (`lord.mail.oauthReload`). Microsoft rotates refresh tokens: each new one replaces the old in the keyring; if the
 keyring can't take it, it lasts the session.
 
-**Not tested.** No real Microsoft account was used here (by design): the flow is covered by `build/mail-test`
+**Tested.** On the maintainer's PC on 2026-11-29, two personal Microsoft accounts signed in. A work or school account was not tried; it needs its administrator's consent while the publisher is unverified. The flow is also covered by `build/mail-test`
 (XOAUTH2 string, IMAP and SMTP exchanges with error continuations, token JSON, PKCE vector of RFC 7636 appendix B,
 the authorize address, which servers an account may use and what its token is bound to), `build/mailnet-test` (a fake
 token server), `build/oauthcb-test` (the parser, a 200,000-case mutation fuzzer, and the real helper end to end over
@@ -853,8 +853,8 @@ SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests
 
 - The four built-in providers and the iCloud calendars and contacts preset: settings from the
   providers' documentation, not tried with real accounts. Google calendars and contacts: not
-  available until there is a registered OAuth client (see above). Sign in with Microsoft: not yet tried with a real
-  account (personal or Microsoft 365).
+  available until there is a registered OAuth client (see above). Sign in with Microsoft: tried with two personal
+  accounts only; a Microsoft 365 work or school account was not tried (it needs its administrator's consent).
 - Sync asks for the ETag list of a collection whose CTag changed (one `PROPFIND`), not
   `sync-collection` (RFC 6578) deltas; fine for personal calendars, slower for very large ones.
 - Editing **one occurrence** of a repeating event (changes apply to the series; deleting one

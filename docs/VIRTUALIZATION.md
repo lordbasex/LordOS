@@ -3,7 +3,7 @@
 The design of **Machines**, LordOS's desktop virtualization app: run other operating systems in windows of the
 LordOS desktop, on the machine you have, at native speed where the hardware allows it, for free and with open source parts.
 This is the design, and it follows the Virtual machines item in [ROADMAP.md](ROADMAP.md). Phases 0 to 2, most of Phase 3 and part
-of Phase 4 are built and released (latest release 0.8.9.5-beta); see the "Status checklist" below, audited against the code.
+of Phase 4 are built and released (latest release 0.8.9.6.3-beta); see the "Status checklist" below, audited against the code.
 
 **An optional app since 0.8.9.6.3 (in development).** Machines' programs and data (lord-vm, lord-vmdisplay, lord-vmunpack,
 lord-pgpv, the `machines` command, the guest tools discs, the GVT-g ROM, `assets/machines`) are the `lordos-machines`

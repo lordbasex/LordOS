@@ -9,7 +9,7 @@ Read first, if you can: [`themes/README.md`](../themes/README.md) (the short ref
 events and the supported style subset), [DESIGN.md](DESIGN.md) (tokens and the shared controls),
 [LAYERS.md](LAYERS.md) (stacking order) and [WINDOWS.md](WINDOWS.md) (moving and resizing).
 
-> **A theme you make runs on a normal LordOS as a community theme** (in development after 0.8.9.6.2): package its
+> **A theme you make runs on a normal LordOS as a community theme** (since 0.8.9.6.3): package its
 > source as a `.zip` and install it from Settings → Appearance → Install from a File… LordOS checks it, builds it
 > itself and runs it with a restricted API ([Community themes](#6-community-themes-installed-from-a-file)). Copying a
 > built bundle next to LordOS's own themes still only works on a development build
@@ -54,7 +54,7 @@ its own layout (for example what the Super key alone does).
 | Flow | `themes/default` | menu bar on top (with the app's menus), magnifying Dock, app launcher, Control Center |
 | Classic | `themes/classic` | taskbar (bottom, top or a side), start menu with search, quick settings, notification panel, menus in each window, snapping and the SDK's Overview |
 | Workspaces (since 0.8.9) | `themes/workspaces` | activities (desktops with an icon, a colour, pinned apps and a layout per display), a Context Spine, group frames with static tiling, its own Search panel and Control Center, menus in each window, three effects styles ([WORKSPACES.md](WORKSPACES.md)) |
-| Luna (in development after 0.8.9.6.1) | `themes/luna` | a tribute to the desktops of 2001: glossy blue title bars with rounded tops, a green start button on a blue taskbar with quick launch and a button per window; the demo of [style packs and app skins](#style-packs-and-app-skins): its own icons, pointers, sounds and font, and Files as that era's explorer |
+| Luna (since 0.8.9.6.2) | `themes/luna` | a tribute to the desktops of 2001: glossy blue title bars with rounded tops, a green start button on a blue taskbar with quick launch and a button per window; the demo of [style packs and app skins](#style-packs-and-app-skins): its own icons, pointers, sounds and font, and Files as that era's explorer |
 
 Celeste (since 0.8.9.5; official in 0.8.9.6.2) left LordOS in 0.8.9.6.3: it is a community theme by u/ExcuseOutside4981,
 adapted for LordOS by the LordOS team, in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community),
@@ -634,7 +634,7 @@ languages: `node tools/i18n-check.mjs` checks each `theme-<id>.json` like LordOS
 `themes/*/theme.json` against English. No `.lpk` package may have an id that starts with `theme-`.
 ## Style packs and app skins
 
-(In development after 0.8.9.6.1; part 4 of the community-themes plan, approved on 2026-11-26.) A theme draws the
+(Since 0.8.9.6.2; part 4 of the community-themes plan, approved on 2026-11-26.) A theme draws the
 desktop and gives the apps their colours through tokens. Two more levels let it go further without touching an app's
 logic. Both are registered at module level, before `startShell`, and both are the person's to turn off: **Settings →
 Appearance → From this style** lists only the parts the style in use brings, each with its own switch
@@ -912,7 +912,7 @@ not loaded" naming the file (`sdk/codesig.js`); choosing it again in that sessio
 regenerating the installed manifest: on a release build an unsigned or changed manifest invalidates
 all of LordOS's code and leaves only the recovery screen.
 
-**The official styles in their own package (0.8.9.6.3, in development).** Classic, Workspaces and Luna ship in
+**The official styles in their own package (since 0.8.9.6.3).** Classic, Workspaces and Luna ship in
 `lordos-themes`, apart from `lordos`, and are listed by that package's own signed manifest,
 `/usr/lib/lordos/code-manifest.d/lordos-themes.json` (same release key, same rules; [SIGNING.md](SIGNING.md),
 "Package manifests"). lord-server takes that manifest only for `themes/classic/`, `themes/luna/` and
@@ -936,7 +936,7 @@ including the code that shows the permission prompts and records the answers (`l
 them would need, at least: a theme package format and a separate, user-confirmed trust decision
 (signed like `.lpk` packages, [SIGNING.md](SIGNING.md), not the LordOS release key), a place for
 user-installed themes that the code check knows about, and probably a narrower API for theme code
-than what built-in code gets. Since 0.8.9.6.2 (in development) that exists for themes installed from a source `.zip`:
+than what built-in code gets. Since 0.8.9.6.2 that exists for themes installed from a source `.zip`:
 see [Community themes](#6-community-themes-installed-from-a-file).
 
 ## 4. Installing and testing
@@ -1026,7 +1026,7 @@ fills in every section.
 
 ## 6. Community themes installed from a file
 
-(0.8.9.6.2, in development; approved by the maintainer on 2026-11-26. The plan: [THEMES-PLAN.md](THEMES-PLAN.md) stage
+(Since 0.8.9.6.2; approved by the maintainer on 2026-11-26. The plan: [THEMES-PLAN.md](THEMES-PLAN.md) stage
 2; AGENTS.md "Community themes".) A theme someone else made runs on a normal LordOS without being "a program with full
 access". Five pieces make that so.
 
@@ -1127,7 +1127,7 @@ restores Flow.
 
 ## 7. Community styles from LordOS's catalog
 
-(0.8.9.6.3, in development; approved by the maintainer on 2026-11-28; design: [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md);
+(Since 0.8.9.6.3; approved by the maintainer on 2026-11-28; design: [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md);
 AGENTS.md "The desktop styles catalog and installs from it".) Settings → Appearance lists the styles installed here and
 every style in the signed catalog `lordos.org/themes/catalog.json`. A community style published in
 `lordbasex/LordOS-themes-community` (its folder with `theme.json`, `listing.json` in English at least, `screenshots/dark.png`

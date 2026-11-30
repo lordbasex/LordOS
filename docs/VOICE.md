@@ -15,7 +15,7 @@ turned off there; without a model it says so.
 | 1 | `lord-tts` (the engine) and `say` (the command) | done |
 | 2 | Read the selection anywhere: Edit → Speech and the right-click menu, ❖Esc, the player, saving as a sound file | done |
 | 3 | Settings → AI → Voice: models (standard and HD) and 23 voices per language as signed packages, heard before downloading; Personal Voice (read six phrases or speak freely); Live Speech | done |
-| 4 | More languages: French, German, Italian and Dutch ([#215](https://github.com/lordbasex/LordOS/issues/215), approved on 2026-11-22) | in development (after 0.8.9.5-beta) |
+| 4 | More languages: French, German, Italian and Dutch ([#215](https://github.com/lordbasex/LordOS/issues/215), approved on 2026-11-22) | since 0.8.9.6 |
 | 5 | LordOS's own voice | to do |
 
 ## `say`
@@ -52,7 +52,7 @@ Defaults: `~/.config/lordos/voice.json` (`voices` per language, `voice`, `langua
   voice runs on (`docs/MONITOR.md`, "GPU"): lord-tts itself is sandboxed and not dumpable, so its `/proc` isn't
   readable. It is not lord-tts's folder: the helper can't write it.
 
-## Text normalization (Spanish and Portuguese since 0.8.8.10; French, German, Italian and Dutch in development)
+## Text normalization (Spanish and Portuguese since 0.8.8.10; French, German, Italian and Dutch since 0.8.9.6)
 
 Pocket TTS's Spanish and Portuguese models, HD and standard, never learned to read digits or symbols: "Tengo 88 años y
 nací en 1987" came out as "Tengo bronce proteaños y nací en Crombiquit…" with every HD voice, while the same sentence
@@ -135,7 +135,7 @@ percent, 25,50, 14:30, 2.º, 15 November, 2026, 21), each with its Portuguese tr
 
 Most of what is left is whisper's own spelling of what was said right ("80 e 8" for oitenta e oito, "20 e um").
 
-### French, German, Italian and Dutch (in development, after 0.8.9.5-beta)
+### French, German, Italian and Dutch (since 0.8.9.6)
 
 Kyutai's French, German, Italian and Dutch models were trained like the Spanish and Portuguese ones, on text with the
 numbers written out, so `say` writes them out for these four too, with the same function, the same rules for what a

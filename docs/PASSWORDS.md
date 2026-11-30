@@ -345,7 +345,7 @@ How it works (`sec/brokerkr.c`, `ui/js_vault.c`):
 
 ### Sealed items (lord-server's own secrets)
 
-(In development after 0.8.9.6.2-beta.) Some keyring items hold a secret that must not reach any app's JS, not even the
+(Since 0.8.9.6.3.) Some keyring items hold a secret that must not reach any app's JS, not even the
 app it serves: today Mail's Microsoft sign-in refresh tokens (owner `mail-oauth`, service `mail-oauth:<id>`,
 docs/MAIL.md "Sign in with Microsoft"). Their owner is **sealed** (`vm_owner_sealed`, `src/vault/vmodel.h`; a fixed
 list in C, nothing a request can add to):

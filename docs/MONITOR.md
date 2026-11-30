@@ -489,7 +489,7 @@ protected list, a stale start time refused while the process survives, TERM and 
 children, the session and PID 1 refused, and the Get Info JSON (a pipe and a listening TCP socket
 among the open files; no private parts when not the owner; "gone" for another start time).
 
-### Grouped view (0.8.9.6, in development)
+### Grouped view (0.8.9.6)
 
 **Grouped**, next to Mine | All (and combined with either), shows one row per app with an arrow that opens its
 processes (→ and ← or Enter, or the arrow). The choice is kept in `settings.monitor.procGrouped`. The groups
@@ -527,7 +527,7 @@ Force Quit for the ones still open. No new privilege: `cgroup.kill` is not used,
 LordOS's and the kernel's groups can't be ended as a group (their members still can, one by one, under the usual
 rules). A child row has its own ⓧ, Quit… and Force Quit… in its menu, and Get Info.
 
-### Descriptions (0.8.9.6, in development)
+### Descriptions (0.8.9.6)
 
 Get Info (grouped and flat views) shows **Description** between the command line and the Memory / Statistics / Files
 tabs: what the program is, from what the computer already has, local and cheap, never running a program and never
@@ -573,7 +573,7 @@ language codes, `man` and `mdoc` summaries, a translated page first, a page not 
 `tests/describe_model_test.mjs` (the order, the language and the fallback, Lumo's kept translations, pending, unknown),
 `tests/monitor_describe_scene.mjs`.
 
-### A long group opens without a freeze (0.8.9.6, in development)
+### A long group opens without a freeze (0.8.9.6)
 
 Opening the Terminal's group with about 240 programs froze the desktop for a second, and again on every redraw while
 it stayed open: the table drew every row of the group at once (about 12 800 nodes, each row with its icon, badge,
@@ -599,7 +599,7 @@ The order is the same as before (the held order and the sort don't change). `tes
 `make test`) opens a group of 300 programs: the first pass draws at most four rows within 16 ms, then only the rows
 in sight and the margin, a redraw makes few nodes, and scrolling to the end draws the last rows.
 
-### A steady list (0.8.9.6, in development)
+### A steady list (0.8.9.6)
 
 While the pointer is over the table, a menu or a sheet is open, and for two seconds after the pointer leaves, the
 order is held (`holdOrder`, `holdGroups`): the values change in place, a new process goes at the end of its group (a
@@ -607,7 +607,7 @@ new group at the end), and one that exited stays greyed, marked "ended", until t
 "Order paused" note shows meanwhile. Choosing another sort, filter or search applies at once. The selection is the
 process (PID and start time) or the group, never a row number, so it stays on the same process as rows move.
 
-### Who started it (0.8.9.6, in development)
+### Who started it (0.8.9.6)
 
 A process's chain of ancestors (`chainOf`): its parents from the same process list, up to the session's lord-server
 (named after the component the chain runs in: "Terminal › bash › claude › sh › sleep"), PID 1, a service manager or
@@ -615,7 +615,7 @@ lord-sessiond. Each link is known by PID and start time, and a cached chain is m
 changes. A child row shows it dimmed after its name (each link selects that process); Get Info → Statistics shows it
 in full as "Started by", with the apps' icons, each link opening that process.
 
-### Origin badges (0.8.9.6, in development)
+### Origin badges (0.8.9.6)
 
 Each process and group carries a badge that stands on a fact LordOS can check, never on a name, with a tooltip
 saying why:
@@ -642,7 +642,7 @@ yet: whether a Flatpak app is verified on Flathub (the Store's catalog isn't in 
 grouped, a group's badge counts) and a **Program** picker that shows one group's processes; they combine with Mine
 | All, Grouped and the search, and are kept in `settings.monitor.procFilter`.
 
-### Rolling statistics (0.8.9.6, in development)
+### Rolling statistics (0.8.9.6)
 
 `apps/monitor/procstatsmodel.js` keeps, for every process (PID and start time: a restart with the same PID starts
 over) and every group, the average and the peak of its CPU and memory over the last 1, 5 and 15 minutes and the
@@ -805,7 +805,7 @@ machine: the tab and the Overview open with no errors, and `lord.monitor.gpu()` 
 on screen. Not yet seen: a screenshot (the headless session's `remote.sock` takes only root), Intel, NVIDIA, a
 Raspberry Pi, a VM with virtio-gpu, lord-tts actually running on the GPU.
 
-### The 0.8.9.6 layout (in development; approved by the maintainer on 2026-11-24)
+### The 0.8.9.6 layout (approved by the maintainer on 2026-11-24)
 
 The tab was redrawn after the mockup the maintainer approved (`/var/tmp/lordos-gpu-mock/`, the single-GPU "One" view
 is the reference). `apps/monitor/GpuView.jsx` draws it; `Gpu.jsx` keeps the sampler (`useGpu`), the fan by hand and the
@@ -1092,7 +1092,7 @@ server/tests/mmdb_test.c, server/tests/map_bench.c   reader test and map benchma
 | `history({ from, step, n, app })` | the traffic history in `n` buckets (see "Traffic history"), or `null` |
 | `netTotals()` | (0.8.5) `{ t, rx, tx }`: the machine's byte counters now (every interface but `lo`), without the sampling thread (the menu bar item) |
 | `historyEnable(on)` / `historyClear()` | the "Keep a traffic history" setting; deletes the history |
-| `exeOwners([path, …])` | (0.8.9.6, in development) `{ path: package \| "" }`: the installed package that owns each executable, `""` for none; a path not known yet is left out and asked about (`monitor/exeown.c`, a worker thread over dpkg's file lists; at most 512 absolute paths, no control characters). Only reads world-readable files |
+| `exeOwners([path, …])` | (0.8.9.6) `{ path: package \| "" }`: the installed package that owns each executable, `""` for none; a path not known yet is left out and asked about (`monitor/exeown.c`, a worker thread over dpkg's file lists; at most 512 absolute paths, no control characters). Only reads world-readable files |
 
 Each disk in `sample().disk.disks` carries the same fields (`sensor`: `"nvme"`, `"drivetemp"` or
 `null`; `temp` in °C or `null`; `tempT`: when it was read; `tempIdle`: a spinning disk at rest, not
@@ -1444,7 +1444,7 @@ build, Terminal hidden behind Monitor → Network, last 150 frames: 11.2 % of th
 one box (paint 1.24 ms) and 3.3 % in 5.8 rectangles (0.82 ms); Monitor → Network alone: 9.1 % and
 3.2 % in 6.1 rectangles.
 
-**On the GPU path too (0.8.9.6.2, in development).** QA on the maintainer's PC (ws174: three 4K displays at 200 %,
+**On the GPU path too (0.8.9.6.2).** QA on the maintainer's PC (ws174: three 4K displays at 200 %,
 about 18 windows under Monitor) logged a 0.8 to 1.6 s `stall: paint display` every two seconds with `lord-server` at
 100 %, gone with Monitor closed. The opaque-cover skip and `blur_hidden` ran only on the CPU path, so on the GPU path
 each of Monitor's live rectangles (about 4 frames a second, 9 to 10 % of a display in 6 to 8 rectangles) painted every

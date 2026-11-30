@@ -10,55 +10,6 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
-### Security
-Five findings of the Claude Security scan of 0.8.9.6.3-beta (changes since 0.8.9.6.2-beta, high effort), fixed before
-the release:
-- **Hands: a final `Segmented` or Settings pop-up in a lent window can't be changed from the keyboard** (F1 and F2,
-  MEDIUM). `final` put `handsFinal` only on a `Segmented`'s segments and on a Settings `PopUp`'s list rows, while the
-  focusable node that takes the keys (the tablist with its arrows, Home and End, the pop-up's button with ↓ ↑ Space and
-  Enter) and holds `handsSetValue` had none. Every final check walks up from the focused node (`reachUp`,
-  `sdk/focus.js` `deniedUp`, the native `hands_node_flags` of the GATE_KEYS path), never down to its children, so an
-  agent lent Settings > Web apps could Tab to a web app's camera, microphone, screen or location permission and press
-  Home to allow it (`lord.webapps.setPermission`), and the same for Privacy's permissions and Backups' schedule. Now
-  the mark is on the focusable node as `Toggle`, `Checkbox` and `Dropdown` have it (`sdk/components.jsx` `Segmented`,
-  `apps/settings/ui.jsx` `PopUp`): the agent's Tab goes past it, its keys on one the person focused are swallowed and
-  lord-server refuses them natively (`Refused (final-action)`). A list that takes its keys as a listener after the
-  person opened it with the pointer, with no node focused (a `MenuButton`'s menu, a `Dropdown`'s list, a Settings
-  pop-up's list), never chooses a final item from an agent's ↓ and Space or Enter either (`sdk/focus.js`
-  `agentRefused`, exported by the SDK; a menu checks the item's own row, so a plain item stays the agent's).
-  `webapps.setPermission` and `webapps.setUserAgent` join `perms.set` on `hands_native_guard`'s refused list, so no
-  other path of the agent's input sets them off. Tested by the new `tests/hands_final_keys_scene.mjs` (16 checks, run
-  by `tests/focus_scene_test.mjs`, which now takes a scene's own `<scene>_sdk.js` as `@lordos/sdk`) and
-  `build/hands-test`'s refused list.
-- **Settings → Cloud masks every rclone secret, not only passwords** (F3, MEDIUM). The credentials form made a field
-  secure only when rclone marked the option `IsPassword`; the options it marks `Sensitive` (S3's `secret_access_key`
-  and `access_key_id`, B2's and Azure's `key`, `account`, WebDAV's `bearer_token`, a SAS URL…) were plain text fields,
-  so in a Settings → Cloud window lent to an agent Hands' reader returned their value and its screenshots showed them.
-  lord-server already sends `secret` (`IsPassword` or `Sensitive`, `server/src/cloud/cloud.c`); `sdk/cloudmodel.js`
-  `fieldInput` now makes every secret option a masked field (secure: no value in the reader, protected in screenshots,
-  no copy, no input method) except the ones that only say where and who (`PLAIN_SENSITIVE`: `host`, `port`, `user`,
-  `username`, `email`, `login`, `apple_id`, `domain`), which the person reads back. rclone's own questions already
-  masked both kinds. Tested by `tests/cloud_model_test.mjs` (every Sensitive credential masked, with examples too).
-- **Hands: the lent window is checked again during an action, so typing can't carry into a page the person didn't
-  lend** (F4, LOW). The grant was looked at only when a call began and in `grant_tick`, which skipped while a
-  human-mode plan ran, so the keys of one `type` call could switch a lent Settings > Network to Users through the
-  sidebar search and go on into the new page. Now `grant_recheck` (`server/src/hands/hands.c`) looks at the window
-  again (its person-only surfaces' key against the one lent) before every chord of `key`, every piece of `type`, every
-  character of a typing plan and before a planned click or value; `grant_tick` runs during a plan too; on a change the
-  grant ends and the action stops there with the new refusal `grant-ended` (`HANDS_WHY_GRANT_ENDED`, with lordos-mcp's
-  sentence). The shell also lends only the surfaces whose `handsSurface` is the grant's: lord-server passes `grantKey`
-  in its ops and `key` in the status, and `sdk/handsmodel.js` (`reachUp`, the reader, `find`) and `sdk/focus.js` keep
-  another person-only page of the same window out of reach even before lord-server's look. Tested by `build/hands-test`
-  (a chord, typed text, a human-mode plan and a click's glide stopped at the page switch, nothing typed or pressed after
-  it, the key in the ops and the status) and `tests/hands_model_test.mjs` (another page neither read, found nor reached).
-- **Flatpak: a sub-sandbox gets none of the person's allowed folders** (F5, LOW). A Spawn of an app (E9) got the
-  folders the person let it change (E11) as `--filesystem` options even with `FPAK_SPAWN_SANDBOX`, and Flatpak applies
-  them after `--sandbox` has dropped the filesystem, so glycin's image decoders or zypak's renderers, which run
-  untrusted content, could write those folders. Now `fpspawn.c` leaves the list empty for a sub-sandbox and
-  `fpak_spawn_argv` refuses a sub-sandbox command line with folders (defense in depth). docs/FLATPAK.md (E11 and
-  "Folders an app may change") says so. Tested by `build/fpak-test` (a Spawn with folders gets them, a sub-sandbox with
-  folders is refused whatever it shares, one without has no `--filesystem` at all).
-
 ### Added
 - **Mail, Calendar and Contacts: choose what an account syncs, and which calendars**
   ([#241](https://github.com/lordbasex/LordOS/issues/241), in development, for 0.8.9.6.4-beta). No new security exception:
@@ -180,6 +131,137 @@ the release:
     `mail_pane_model_test`, `mail_list_model_test`, `mail_prefs_model_test`, `mail_name_model_test` (the icon), the
     node scenes `mail_window_scene` (26 checks) and `mail_list10k_scene`, and the headless scene `mail_window_scene`
     (Flow dark, Classic light, Arabic). Not yet tried with a real account on the dev VM.
+
+### Fixed
+
+- **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
+  version 2; it replaced the `install.sh` of the 0.8.9.6.3-beta release on 2026-11-30, with `SHA256SUMS` re-signed and
+  the tag unchanged). `lordos` 0.8.9.6.3 recommends `lordos-themes`, `lordos-machines` and `lordos-databases`, but on a
+  fresh Debian 13 the LordOS repository is only added by the package's `postinst`, so apt had nowhere to take the two
+  optional apps' packages from and skipped them silently; the Store's update never brings them later either, since it
+  only adds the Recommends a new version adds (`server/src/pkg/resolve.c` `enqueue_new_recommends`). The installer
+  fetched only `lordos-themes` from the release. Now one function (`get_recommends`, which replaces `get_themes`) takes
+  every package `lordos` recommends from the same release, `<package>_<lordos version>_<arch>.deb` (or `_all.deb`
+  for `lordos-themes`), only when `lordos`'s `Recommends` names it, with the same checks as the others: the SHA-256
+  from the Ed25519-signed `SHA256SUMS`, a root-owned copy checked again, and `dpkg-deb` fields (`Package`,
+  `Architecture`, and `Depends` starting with `lordos (= <this version>)`). `--deb FILE` takes them from the folder
+  of `FILE`. On an upgrade it never brings back a package the person removed: one is added on a first install, when
+  it is installed (it moves with `lordos`, which it depends on exactly), or when the installed `lordos` didn't
+  recommend it yet, the rule apt and the Store's update follow. `APT::Install-Recommends "false"` leaves all three
+  out; `--no-extras` still only concerns the ISO's sound and font packages. The summary lists the recommended
+  packages it installed. Usage text, [docs/INSTALL-DEBIAN.md](docs/INSTALL-DEBIAN.md) and
+  [docs/PACKAGES.md](docs/PACKAGES.md) ("Optional LordOS apps") updated; the rule for `lordos.org/install.sh` is now
+  that it matches the latest release's `install.sh` asset, and [docs/RELEASING.md](docs/RELEASING.md) says how to
+  replace that asset in a published release.
+- **Machines: Configure's switches always go back to Off** (GitHub #267, reported again after 0.8.9.6.3: "Close the
+  window when the machine stops" could not be switched from On to Off). `apps/machines/meta.js` cached each machine's
+  `app.json` by its mtime alone, and `writeMeta` merged its change over that cache. When two writes got the same mtime
+  (file systems with whole-second times such as FAT/exFAT and some network mounts, or two writes inside one clock
+  tick) and the file had been changed by another copy of the code (another realm, an older Machines still running in
+  the session) or another writer, the cache kept the older contents, and the next write of any key (the guest's apps
+  in apps mode, the vCPUs for the next start, Notes…) put the old `closeOnStop: true` back. Now the cache is keyed on
+  the mtime, ctime and size together, and `writeMeta` reads `app.json` from the disk every time (never the cache)
+  before merging, so a stale copy can't be written back. The same applies to "Pause while I'm away" and every other
+  key Configure, the library and the machine's window keep in `app.json`. Tests: `server/tests/machines_meta_cache_test.mjs`
+  (meta.js bundled twice over an in-memory fs with whole-second times: the #267 sequence, a same-mtime change, a missing
+  and a broken `app.json`; the old meta.js fails 6 of its 25 checks) and `server/tests/machines_cfg_toggles_headless.sh`
+  (a headless lord-server with the library, the running machine's window and Configure open: each of the three
+  Startup and shutdown switches clicked four times 400 ms apart, `app.json` checked after each click), both in
+  `make test`.
+- **Raspberry Pi image build: `libsystemd-dev` in the build packages** (`tools/rpi/build-img.sh`): without it `make`
+  leaves `lord-vmdisplay` out (it links libsystemd for logind, `server/mk/vm.mk`), and `mkdeb-machines.sh` then
+  refuses to build the arm64 `lordos-machines` there.
+- **docs/RELEASING.md: `tools/upscale/fetch-ncnn.sh` before `make -C server RELEASE=1`** on each build VM: without its
+  pinned ncnn `lord-upscale` is not built and `mkdeb.sh` refuses the package.
+- **✨ AI Writing: Correct got its whole task** (`server/src/llm/writing.c`). The fixed task was copied into a 256-byte
+  buffer, and Correct's is 312 bytes: its last sentence ("Answer in the language of the text, keeping its words and
+  meaning.") never reached the model. The buffer is 512 bytes; `llm-engine-test` checks the task is kept whole.
+
+### Tests
+- #241: `server/tests/mail_services_model_test.mjs` (new, in `run_suites.sh`): the old name read as the provider's, the
+  selection (only valid keys), the calendar rows (all checked before #241 and just added, new ones unchecked and marked,
+  Reminders lists last and never checked), the patch, the sidebar rows, the linked mail and calendars accounts, and the
+  migration (idempotent). `build/mail-test` (+ ~60,000 checks): `dav_coll_href_ok` against another account's home, a
+  sibling path, another host, scheme or port, plain and encoded dot-dot, encoded slashes, backslashes, NUL, queries,
+  fragments and over-long hrefs; `dav_parse_colls` on a large provider's answer and on hostile ones (outside the home,
+  another host, `..`, a 404 calendar, a duplicate, a `javascript:` href, control characters in a name, a bad color, a
+  DOCTYPE, 400 collections, a 300-byte name), 20,000 mutated answers whose results all stay inside the home, and
+  `dav_cal_wanted`. `build/brokermail-test`: an agent's change to a calendar choice or to Contacts is refused, its change
+  to the account's label isn't. `tests/mail_icloud_scene` (a made-up provider account, headless, `tests/app_scene_headless.sh`; en and ar): the
+  sidebar, Add Account with Mail off, the calendars found, the account's settings with a new calendar, the Calendar view.
+
+## [0.8.9.6.3-beta] - 2026-11-30
+
+An update of the package through the Store and `apt`, with no new images. **Desktop styles**: Settings → Appearance is a
+gallery of styles, and community styles (Celeste, now with its real author, and Meridian) install from LordOS's signed
+catalog; Classic, Workspaces and Luna move to their own package, `lordos-themes`, with its own signed manifest, and
+**Machines and Databases** become optional LordOS apps (`lordos-machines`, `lordos-databases`) that the Store installs.
+**Hands**: the person can lend one person-only window to an AI agent and take the final button back, handoff passes
+the turn with a marked control and a picture, and isolated apps such as Mail tell lord-server where their person-only
+surfaces are. **Mail** signs in through the mail provider's own page (OAuth 2.0 and XOAUTH2, in the default browser),
+gives each account a name and a color, draws rich text compose in place and walks through app passwords. **Cloud** gets encrypted folders (#265), **Backups** a
+terminal command, `lordos-backup`, and **✨ Lumo ▸ Enhance image (×4)** runs Real-ESRGAN in a sandboxed helper. Linux
+apps have one menu bar (the window menu), windows keep the style's corners when maximized, Linux apps' window buttons
+take the running style's look (#300, thanks to @arthurlozano), Wi-Fi joins hidden networks, Flatpak apps ask before
+changing a folder, and the wallpapers come in Full HD and 4K. New: Files asks when a name is taken (#263), an optional
+clipboard icon in the bar (#288), soft wrap in Text Editor (#264) and NetAPI's phishing and attackers lists, off by
+default (#299). Fixes include the brightness keys of laptops whose keys come from the ACPI Video Bus (#298), "Sync paused
+on battery" in Cloud (#297), a Linux machine's transfer folder (#292), `pkexec` and polkit prompts from a terminal
+(#293), the Dock's Trash check freezing the desktop (#291), long lines in Text Editor (#296), web apps' sounds as Now
+Playing (#295), a Store update waiting on a leftover process (#287) and Machines' options (#267), plus a backup that
+could end the session and logs that now say how each session ended, and the five findings of a Claude Security scan of
+this version.
+
+### Security
+Five findings of the Claude Security scan of 0.8.9.6.3-beta (changes since 0.8.9.6.2-beta, high effort), fixed before
+the release:
+- **Hands: a final `Segmented` or Settings pop-up in a lent window can't be changed from the keyboard** (F1 and F2,
+  MEDIUM). `final` put `handsFinal` only on a `Segmented`'s segments and on a Settings `PopUp`'s list rows, while the
+  focusable node that takes the keys (the tablist with its arrows, Home and End, the pop-up's button with ↓ ↑ Space and
+  Enter) and holds `handsSetValue` had none. Every final check walks up from the focused node (`reachUp`,
+  `sdk/focus.js` `deniedUp`, the native `hands_node_flags` of the GATE_KEYS path), never down to its children, so an
+  agent lent Settings > Web apps could Tab to a web app's camera, microphone, screen or location permission and press
+  Home to allow it (`lord.webapps.setPermission`), and the same for Privacy's permissions and Backups' schedule. Now
+  the mark is on the focusable node as `Toggle`, `Checkbox` and `Dropdown` have it (`sdk/components.jsx` `Segmented`,
+  `apps/settings/ui.jsx` `PopUp`): the agent's Tab goes past it, its keys on one the person focused are swallowed and
+  lord-server refuses them natively (`Refused (final-action)`). A list that takes its keys as a listener after the
+  person opened it with the pointer, with no node focused (a `MenuButton`'s menu, a `Dropdown`'s list, a Settings
+  pop-up's list), never chooses a final item from an agent's ↓ and Space or Enter either (`sdk/focus.js`
+  `agentRefused`, exported by the SDK; a menu checks the item's own row, so a plain item stays the agent's).
+  `webapps.setPermission` and `webapps.setUserAgent` join `perms.set` on `hands_native_guard`'s refused list, so no
+  other path of the agent's input sets them off. Tested by the new `tests/hands_final_keys_scene.mjs` (16 checks, run
+  by `tests/focus_scene_test.mjs`, which now takes a scene's own `<scene>_sdk.js` as `@lordos/sdk`) and
+  `build/hands-test`'s refused list.
+- **Settings → Cloud masks every rclone secret, not only passwords** (F3, MEDIUM). The credentials form made a field
+  secure only when rclone marked the option `IsPassword`; the options it marks `Sensitive` (S3's `secret_access_key`
+  and `access_key_id`, B2's and Azure's `key`, `account`, WebDAV's `bearer_token`, a SAS URL…) were plain text fields,
+  so in a Settings → Cloud window lent to an agent Hands' reader returned their value and its screenshots showed them.
+  lord-server already sends `secret` (`IsPassword` or `Sensitive`, `server/src/cloud/cloud.c`); `sdk/cloudmodel.js`
+  `fieldInput` now makes every secret option a masked field (secure: no value in the reader, protected in screenshots,
+  no copy, no input method) except the ones that only say where and who (`PLAIN_SENSITIVE`: `host`, `port`, `user`,
+  `username`, `email`, `login`, `apple_id`, `domain`), which the person reads back. rclone's own questions already
+  masked both kinds. Tested by `tests/cloud_model_test.mjs` (every Sensitive credential masked, with examples too).
+- **Hands: the lent window is checked again during an action, so typing can't carry into a page the person didn't
+  lend** (F4, LOW). The grant was looked at only when a call began and in `grant_tick`, which skipped while a
+  human-mode plan ran, so the keys of one `type` call could switch a lent Settings > Network to Users through the
+  sidebar search and go on into the new page. Now `grant_recheck` (`server/src/hands/hands.c`) looks at the window
+  again (its person-only surfaces' key against the one lent) before every chord of `key`, every piece of `type`, every
+  character of a typing plan and before a planned click or value; `grant_tick` runs during a plan too; on a change the
+  grant ends and the action stops there with the new refusal `grant-ended` (`HANDS_WHY_GRANT_ENDED`, with lordos-mcp's
+  sentence). The shell also lends only the surfaces whose `handsSurface` is the grant's: lord-server passes `grantKey`
+  in its ops and `key` in the status, and `sdk/handsmodel.js` (`reachUp`, the reader, `find`) and `sdk/focus.js` keep
+  another person-only page of the same window out of reach even before lord-server's look. Tested by `build/hands-test`
+  (a chord, typed text, a human-mode plan and a click's glide stopped at the page switch, nothing typed or pressed after
+  it, the key in the ops and the status) and `tests/hands_model_test.mjs` (another page neither read, found nor reached).
+- **Flatpak: a sub-sandbox gets none of the person's allowed folders** (F5, LOW). A Spawn of an app (E9) got the
+  folders the person let it change (E11) as `--filesystem` options even with `FPAK_SPAWN_SANDBOX`, and Flatpak applies
+  them after `--sandbox` has dropped the filesystem, so glycin's image decoders or zypak's renderers, which run
+  untrusted content, could write those folders. Now `fpspawn.c` leaves the list empty for a sub-sandbox and
+  `fpak_spawn_argv` refuses a sub-sandbox command line with folders (defense in depth). docs/FLATPAK.md (E11 and
+  "Folders an app may change") says so. Tested by `build/fpak-test` (a Spawn with folders gets them, a sub-sandbox with
+  folders is refused whatever it shares, one without has no `--filesystem` at all).
+
+### Added
 - **`lordos-backup`: Backups from the terminal** (approved by the maintainer on 2026-11-29). `status`, `list`,
   `ls BACKUP [PATH]`, `now [--wait]`, `stop`, `pause`, `resume`, `restore BACKUP PATH... [--to DIR] [--replace]
   [--wait]` (1 to 64 files and folders, the app's own multi-item restore), `delete BACKUP [--yes]`, `dest PATH|--clear`,
@@ -273,7 +355,7 @@ the release:
   accounts: their calendar glyph in that color); the panel's list shows them too. Both are kept in Mail's accounts file
   (`name`, `color`: display fields an agent's input may change, `sec/brokermail.c`; only `#rrggbb` is taken). New text
   in all 35 languages (`mail.accounts.label`, `saveLabel`, `color`, `noColor`).
-- **Sign in with Microsoft in Mail (OAuth 2.0, XOAUTH2 for IMAP and SMTP), in development** (security design approved
+- **Sign in with Microsoft in Mail (OAuth 2.0, XOAUTH2 for IMAP and SMTP)** (security design approved
   by the maintainer on 2026-11-29, recorded in AGENTS.md; docs/MAIL.md "Sign in with Microsoft"). Outlook.com, Hotmail
   and Live accounts, and Microsoft 365 work or school accounts whose organization's administrator approved
   "LordOS Mail", sign in with Microsoft instead of an app password:
@@ -317,7 +399,7 @@ the release:
     the account and *Sign In Again…* in Accounts, which shows "Signed in with Microsoft as …"), timeouts, a locked
     keyring (waits for the unlock, as passwords do). Password accounts are unchanged; no migration (the accounts file
     gains `auth: "oauth2"` and `oauth: "microsoft"` only for new accounts).
-  - Not yet tried with a real Microsoft account: covered by `build/mail-test` (part "oauth": the XOAUTH2 string, IMAP
+  - Tried on the maintainer's PC with two personal Microsoft accounts (2026-11-29: both signed in; a work or school account needs its administrator's consent while the publisher is unverified), and covered by `build/mail-test` (part "oauth": the XOAUTH2 string, IMAP
     and SMTP exchanges with error continuations, the token JSON, RFC 7636's PKCE vector, the authorize address),
     `build/mailnet-test` (a fake token server), `build/oauthcb-test` (the parser, a 200,000-case fuzzer and the helper
     end to end over loopback), `build/mail-test` part "oauth" also for which servers a sign-in account may use
@@ -521,7 +603,6 @@ the release:
   - Saving a *new* document from a Flatpak app's own file dialog into a folder of the home outside `user-dirs.dirs`
     (for example `~/Projects/…`) failed ("access denied"), because the home is read-only in the app's view (`home_ro`)
     and an in-app dialog asks LordOS nothing: now the person can let the app change that folder (next entry).
-
 - **Classic, Workspaces and Luna ship in their own package, `lordos-themes`, with its own signed code manifest**
   (approved by the maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md; docs/SIGNING.md "Package
   manifests", docs/RELEASING.md "lordos-themes"). A newer official style can now reach installed systems between
@@ -555,7 +636,6 @@ the release:
     Recommends can be left out or removed) the three styles just aren't offered; refused, or built for another
     lordos, they fall back to Flow. Moving Flow too would leave a `lordos` without its recommends with only the
     recovery screen.
-
 - **Settings → Appearance is a gallery of desktop styles, and community styles install from LordOS's signed catalog**
   (approved by the maintainer on 2026-11-28 as two security exceptions, recorded in AGENTS.md "The desktop styles
   catalog and installs from it"; design: docs/design/THEMES-CATALOG.md; the approved mockup). In development for
@@ -749,7 +829,6 @@ the release:
     sentences), `tests/hands_turn_scene.mjs` over Flow and Classic (the card, `handsDeny` on every node, the message cut
     under whose words they are, the chime once, Done and Stop) and `tests/hands_e2e.py` (the amber card on a headless
     desktop, the person's click on Done answered as done and the agent going on, a timeout, a two-line message refused).
-
 - **Hidden Wi-Fi networks** (requested by a user through the maintainer). Settings → Network → Wi-Fi ends the list of
   available networks with **Join hidden network…**, for a network that doesn't broadcast its name and so never shows in a
   scan. It asks for the network name (1–32 bytes in UTF-8, without control characters: an accented letter or an emoji
@@ -775,7 +854,6 @@ the release:
   no change: their Wi-Fi tiles open this page. Enterprise (802.1X) networks are still not supported. Tests:
   `net-test wifi-hidden` (33 checks, in `make test`) and `wifi_model_test.mjs` (45 checks, 26 new); not yet joined
   against a real hidden access point. Docs: `docs/NETWORK.md`, the paper (§2.4) and a FAQ entry.
-
 - **Files asks when a name is already taken** (#263). Copying, moving, pasting (Files' own copy or files copied in a
   Linux app) or dropping (within Files, or from a Linux app) onto a name the folder already has used to give the new
   item a free name ("notes 2.txt") without asking. Now a dialog says "An item named “notes.txt” already exists in
@@ -801,7 +879,6 @@ the release:
   `tests/app_scene_headless.sh files_conflict_headless_scene` (Ctrl+C in one folder, Ctrl+V in another: the folder's
   dialog with Merge, Merge asking for the inner name, Replace, then the file; on disk the new ones, the old ones in the
   Trash, no renamed copies; 9 of 9 in English and in Arabic, right to left). docs/FILES.md.
-
 - **Hardware reports: the graphics card reports #283 and #284 (`docs/HARDWARE-REPORT.md`, updated 2026-11-28).** #283
   is a GeForce GT 730 (GK208B, Kepler, `10de:1287`) on Mesa's free `nouveau` driver, 0.8.9.6.1-beta: the desktop
   composed on the GPU (`NV106`), smooth, with no glitches; the first report on nouveau and the first Kepler card, so
@@ -813,7 +890,6 @@ the release:
   follow, and so do the paper (en, es, pt, `docs/PAPER.md`), the own-desktop feature page, the FAQ, `GPU.md`,
   `ARCHITECTURE.md`, `SESSIONS.md`, `BENCHMARK.md`, `PAPER-VALIDATION.md` and the draft tested-graphics-cards page
   (`web/content/hardware/gpus.*.md`).
-
 - **Cloud: encrypted folders** ([#265](https://github.com/lordbasex/LordOS/issues/265), design approved by the
   maintainer on 2026-11-28; `docs/design/CLOUD-ENCRYPTION.md`, docs/CLOUD.md section 20). A folder of any cloud account
   can be made an **Encrypted folder**: its files and their names are encrypted on this computer, by rclone's `crypt`,
@@ -873,7 +949,6 @@ the release:
     exports, a fresh machine B with only the kit files imports both forms and reads A's files, a wrong key in a kit
     and a wrong typed key save nothing, `$( )` in a kit runs nothing, a 20 KB file and a kit of another provider are
     refused. All 35 languages.
-
 - **Community themes: `hands.injecting()` and `launchFlatpak(appId)`** (approved by the maintainer on 2026-11-28,
   recorded in AGENTS.md under the community-theme realm; needed by Meridian, #275). The facade (`sdk/themeapi.js`) gives
   a community theme two more entries from `@lordos/sdk`: `hands`, a frozen object with only `injecting()`, `true` while
@@ -1128,7 +1203,6 @@ the release:
   packaged.
 - **lordos-theme-kit** accepts the id `celeste` only for a theme whose `minLordOS` is 0.8.9.6.3 or later
   (`FORMERLY_OFFICIAL`): an older LordOS still has the official Celeste and refuses the id (`officialId`).
-
 - **✨ Lumo ▸ Enhance image (×4): Real-ESRGAN inside LordOS, in a sandboxed helper of its own** (approved by the
   maintainer on 2026-11-28 as a security exception, recorded in AGENTS.md "lord-upscale"; docs/AI.md "Image"). Until now
   Settings → AI → Image only described Real-ESRGAN as "coming soon": the 4K wallpapers had been made with it off LordOS.
@@ -1169,7 +1243,6 @@ the release:
   - **Measured** on the development PC (i9-10900, RX 580 through RADV): a 1920 × 1080 picture to 3840 × 2160 in
     32 s with the general model and 10.6 s with the anime one on the card, 9 min 10 s and 2 min 26 s on 16
     processor threads.
-
 - **Signature, Lumo and Cosmos wallpapers in Full HD and 4K.** The eleven pictures were 1672 × 941, stretched on a
   1080p screen and soft on 4K. Each was enlarged ×4 with LordOS's own `lord-upscale` (Real-ESRGAN x4plus on the RX 580,
   in four overlapping pieces so nothing is scaled down inside the helper) and brought to exactly 3840 × 2160 with
@@ -1178,13 +1251,23 @@ the release:
   picked by the Quality setting (Auto, HD, 4K) like Cyberpunk City HD's, so the package doesn't grow by 30 MB
   (`tools/gen-wallpapers.mjs` `ENCODE.twin`, `CATALOG_OUT`; `assets/wallpapers/README.md`). Lumo Celestial stays the
   desktop of new users.
-
-
+- **The official themes are pinned at LordOS-themes-official `fdad252aadf6`** (`themes/upstream.json`, synced with
+  `tools/themes-sync.mjs`; `themes/catalog.json` follows): the maximized and snapped corners of every style and the GTK
+  window buttons' look per style (#300) come from there, after the earlier pins of this version (`1bf73cf`, the
+  catalog's texts and Classic's account photo; `d0d439c` and `afb1cef`, a Linux app's own frame rounded and theme.json
+  `supports`; `9d6d74c`, Luna's close button).
+- **New versions of the apps that changed** (`node tools/app-versions.mjs --bump`, checked against 0.8.9.6.2-beta):
+  Backups 0.8.6, Databases 0.1.2, Disks 0.8.9, Text Editor 0.8.8, Files 0.8.9, Machines 0.8.9-alpha.4, Mail 0.8.10,
+  Settings 0.8.11 and Store 0.8.9; the Store shows them.
+- **The Mail redesign is planned for 0.8.9.6.4-beta** (approved by the maintainer on 2026-11-29; docs/MAIL-ROADMAP.md):
+  six stages plus a seventh of extras, the permission tiers Lumo gets in Mail, and the security approvals each stage
+  needs. Nothing of it ships in this version.
 
 ### Fixed
-- **✨ AI Writing: Correct got its whole task** (`server/src/llm/writing.c`). The fixed task was copied into a 256-byte
-  buffer, and Correct's is 312 bytes: its last sentence ("Answer in the language of the text, keeping its words and
-  meaning.") never reached the model. The buffer is 512 bytes; `llm-engine-test` checks the task is kept whole.
+- **Release signing: `sign-release.sh` no longer takes the Imager's `.deb` for a LordOS package.** Its checks for
+  `lordos-rclone` and `lordos-themes` matched every `lordos_*_<arch>.deb`, so a release folder with
+  `lordos_imager_<version>_amd64.deb` (as every release has) was refused for a missing `lordos-themes_imager_…`; they
+  now match only `lordos_<version>_<arch>.deb` (a version starts with a digit). Found signing 0.8.9.6.3.
 - **A finished backup or restore is logged as information, not as an error** (QA ws188). The log line after each
   backup and restore always listed "0 errors" and "0 item(s) failed", and the log reader takes those words as an error,
   so a restore that worked showed as ERROR in the session log. The error counts are now written only when there were
@@ -1233,6 +1316,41 @@ the release:
   and a percentage of 0 stays 0. Text at size 0 (and its spaces) is still never shown, so hidden-text tricks stay
   hidden. Test: `build/mail-test` (a whole multipart/alternative receipt in quoted-printable UTF-8 through the message
   view: its sized text and a `<font size>` inside 0 px cells show, the 0 px text and the preheader don't; nested sizes).
+- **Hands: an isolated app's person-only surfaces refuse an AI agent's click and keys** (0.8.9.6.3~ws187 QA). Mail runs
+  isolated (`lord-server --app mail`), so lord-server saw only its window (a `linux#N` window to the agent), never its
+  nodes: an agent clicked the email field of Mail's Add Account sheet (`<Sheet handsDeny>`) and typed an address into
+  it, and later clicks on that sheet were dropped by Mail without telling the agent they were refused. Now the app's own
+  engine tells lord-server, over a new broker message `BOP_HANDS_MARKS` (`server/src/app/appclient.c` →
+  `sec/brokersrv.c`, pure rules in `sec/brokerhands.c`), the boxes of each of its windows that are `handsDeny` or
+  protected: laid out and sent whenever they change, before the frame that shows them and before the next input is
+  read. lord-server keeps them per app process; it can't tell which of the app's windows a box is in, so every
+  window's boxes count (fail closed). The Hands gate checks them: a pointer action (click, hover, scroll, a drag's start
+  and drop) on a `handsDeny` box is refused `Refused (hidden-from-agent)`, on a protected one `protected`
+  (`main.c` `hands_place` → `wl_hands_isolated_point`); every agent key and typed character is refused while a
+  `handsDeny` surface is open in the app with the keyboard (`hidden-from-agent`), or a protected node shows in it
+  (`password`: a password field may hold the keys) (`hands_keys_place` → `wl_hands_isolated_keys`). **No stale boxes**:
+  after any agent input reaches isolated apps, the next gated action into one first flushes its Wayland input, sends it
+  a `hands-sync` event and handles its broker messages until it acks that sync (`BOP_HANDS_MARKS "ack N"`, only the
+  number sent counts); the app reads and runs that input, says its boxes again, and acks only once it is idle (no
+  Wayland input waiting, no broker event queued, no timer or job due), else it answers `busy N` (`appclient.c`
+  `hands_sync`). Busy, or no answer in 250 ms: `Refused (app-settling)` (fail closed); an app that never answers costs
+  the compositor that one wait, then is refused at once until it acks that sync. Before the sync, the app's Wayland input
+  is flushed twice and its socket must still have room (else part of the input could still be in lord-server's buffer:
+  refused). Every agent injection (pointer, wheel, keys, typed text and an input method's commit) asks for a new sync.
+  The broker's reads never block now (`MSG_DONTWAIT`): after a settle read the socket, the main loop's poll result may
+  be stale. So a click that opens the sheet, and the typing right after it,
+  are refused even with no wait; this runs before every typed character too. The message can only take an agent's
+  input away from the app's own windows, never give anything; one that doesn't parse or doesn't fit makes the whole app
+  the person's (fail closed); more than 32 boxes in a window send the whole window. Left as is: a timer of the app that
+  opens a surface after the sync's ack and before the agent's next input is delivered (the app's own later change, not
+  the agent's input). Tests: `build/hands-test` (parsing, a click in the sheet, every window's boxes, keys refused for a
+  protected node, acks, malformed messages, the whole-app fallback) and `tests/hands_e2e.py` case 14 (the real isolated
+  Mail on the QA desktop; and `build/broker-restrict-test`, the real broker against a fake app: an ack settles, `busy`
+  refuses and the next action asks again, an app that never acks is refused after the timeout and then at once, a wrong
+  number settles nothing, its late ack does, and a stale POLLIN on an empty socket neither blocks nor drops the app.
+  In case 14 Mail's search field takes a click and typing; Add Account opens the sheet and typing right after
+  that click, with no wait, is refused; then a click on the sheet, typing, Return and a click on Add Account under its
+  backdrop are all refused as hidden-from-agent; without the sync the immediate typing reached the sheet).
 - **Hands: a person-only app lent from the Your turn card (handoff with `app`) can be prepared** (0.8.9.6.3~ws186 QA).
   After the person pressed "Open Backups and let Claude prepare it", the agent could read the lent Backups window but
   every action in it (`set_value` on a plain text field, a click, even a `{final}` button) was refused as
@@ -1316,14 +1434,15 @@ the release:
   profile picker had the style's rounded corners, but the browser window itself (its tabs in the title bar, a window
   that draws its own frame: `args.csd`) was square, in Flow, Classic, Luna, Celeste and Meridian alike: those styles
   drew such a window with only their shadow, no radius and no clip (Workspaces already rounded it). Flow and Classic now
-  give it the corners of their own frames (12 and 8 px, square when maximized or snapped), Luna its two rounded top
+  give it the corners of their own frames (12 and 8 px), Luna its two rounded top
   corners (LordOS-themes-official d0d439c, Flow 0.8.9.6.3, synced with `tools/themes-sync.mjs`). For every style, community ones included, `<WindowShell>` decides the radius with the new pure
   `sdk/cornermodel.js`: a Linux window with its own frame and no `borderRadius` from the style gets the radius the
   style's own frames were last drawn with (12 before any was; `borderRadius: 0` keeps it square), and a maximized or
   snapped window the style draws square keeps its own radius when the style's work area leaves a gap to every edge of
   the screen (Celeste's frame: the Terminal maximized with its green button floated 8 px inside the frame with square
-  corners, and went back to round only when restored). A window that meets an edge of the screen stays square when
-  maximized (Flow, Classic, Luna, Meridian), and a style that rounds only some corners (Luna) is left as it is. The
+  corners, and went back to round only when restored). A style that rounds only some corners (Luna) is left as it is. (A
+  later decision of the same QA keeps the style's corners on every maximized or snapped window, flush with the edges
+  or not: "A maximized or snapped window keeps the running style's corners" under Changed.) The
   radius is decided when the window's state changes (a style change), nothing per frame; `wm.cornerRadius` (Screenshots'
   window captures) reports the radius drawn. Tests: `server/tests/window_corners_test.mjs` (45 checks, in
   `run_suites.sh`: the rule, and maximize/restore cycles of the Terminal and of a client-side-decorated window in Flow,
@@ -1345,8 +1464,9 @@ the release:
   CSS) doesn't apply to absolute children: they sat at the box's top. Each bar now gets its own left and top, centred at
   the normal, large and very large button sizes and at every scale (themes/luna/glyphs.jsx, synced from
   LordOS-themes-official 9d6d74c).
-- Settings → Artificial intelligence → Image: the "Before and after" picture is a real comparison now, made with LordOS's own lord-upscale: a detail of the Aurora wallpaper shrunk to 240 × 135, then enlarged 4× with plain bicubic scaling (left) and with Real-ESRGAN x4plus (right). The old picture was so small that both halves looked the same.
-
+- **Settings → Artificial intelligence → Image: the "Before and after" picture is a real comparison now**, made with
+  LordOS's own lord-upscale: a detail of the Aurora wallpaper shrunk to 240 × 135, then enlarged 4× with plain bicubic
+  scaling (left) and with Real-ESRGAN x4plus (right). The old picture was so small that both halves looked the same.
 - **Installing a community style from the catalog downloads it: Celeste and Meridian no longer fail with "couldn't
   download the style"** (2026-11-29). Settings → Appearance → Celeste (or Meridian) → Install failed about 0.4 s
   after lord-fetch started, and the log only said `it couldn't be downloaded`. Reproduced against the network with
@@ -1427,7 +1547,6 @@ the release:
     only from this computer's keyboards; injected input and Hands refused; protected in every capture). The socket now
     holds up to 8 waiting asks (it was one, so two launches at once could lose one) and 256 registered processes (64).
     No root helper, admin action, D-Bus policy or polkit rule was added.
-
 - **The desktop no longer freezes while the Dock checks the Trash** (#291). The Dock asked whether the Trash was full
   with `lord.fs.trashList()` every 30 s (and whenever the Trash folder changed), on the interface's thread, and that
   list measures every trashed folder whole (`tree_size`, up to 20,000 entries per folder at every level) in the home's
@@ -1436,16 +1555,14 @@ the release:
   the first name of each trash's `files/` folder, no sizes) on lord-server's file workers, one question at a time
   (`sdk/fs.js` `trashFull`). Files' Trash view still lists with sizes on the interface's thread; moving it to the
   workers is next.
-
 - **Classic: the start menu shows the person's photo** instead of the initials placeholder, as Settings → Users does.
   The account button at the bottom of Classic's start menu always drew the initials over the accent. The SDK now has
   `selfAccount()` and `useSelfAccount()` (`sdk/system.js`: the entry `lord.users.list` marks `self`, with `name`, `full`,
   `color` and `image`, the photo's path or `null`; for official themes, not in a community theme's facade), and the
   start menu draws `image` cut round when there is one, else the initials over the account's colour (the accent without
   one). Fixed in LordOS-themes-official (Classic 0.8.9.6.3, needs LordOS 0.8.9.6.3) and synced with
-  `tools/themes-sync.mjs`: `themes/upstream.json` now pins `728c315fdc83`. Checked headless with a screenshot of the
+  `tools/themes-sync.mjs`: `themes/upstream.json` pinned `728c315fdc83` then (the release pins `fdad252aadf6`, under Changed). Checked headless with a screenshot of the
   start menu on a real account with a photo; docs/THEMES-GUIDE.md names the hook.
-
 - **Flatpak apps: a notification button can carry its target, so GNOME Clocks' alarm "Stop" stops the alarm**
   (approved by the maintainer on 2026-11-28, recorded in AGENTS.md next to the Notification portal's limits; found in
   QA on a real PC). The Notification portal (`server/src/ui/portal.c`) read past every button's `target`, so
@@ -1465,7 +1582,6 @@ the release:
   node whose unclipped box moved. New `test_clip_shift_damage` in `build/engine-test` (alone:
   `./build/engine-test clip-shift`): a 400-character line of text in a 120-px clip moved five times through
   `node_restyled`, each frame compared with a full repaint; it fails on the old paint pass.
-
 - **Control Center no longer shows a web app's notification sound as Now Playing** (#295). WhatsApp's web app plays
   its notification sound through a media element; WPE WebKit's media session then offers it as an MPRIS player (named
   after the page, "(31) WhatsApp") and leaves it there, paused, after the sound ends, so Flow's Control Center showed
@@ -1479,7 +1595,6 @@ the release:
   checks: a one-second sound, a short track while playing, a paused video after 6 s, `heard` across merges),
   `tests/menubar_model_test.mjs` and Flow's Control Center scene (`tests/menubar_scene.mjs`: a song shown, the
   notification sound not, the switch hides the tile) cover it.
-
 - **Store: an update no longer waits for a process a package left behind** (#287). The package engine read dpkg's
   output until its pipe closed, not until dpkg exited; a maintainer script that leaves a process running (a daemon
   started by hand, a `( … ) &`) hands it that pipe, so dpkg could finish, `dpkg.log` show every package "installed",
@@ -1490,7 +1605,6 @@ the release:
   issue stays open for the admin log of a frozen run. `build/runlines-test` (new, in `make test`, under ASan and
   UBSan): a background `sleep` holding the pipe ends the read within the grace, lines written just before the exit are
   kept, long lines arrive in pieces, exit codes and signals as before.
-
 - **Cloud says "Sync paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause
   on battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and
   Settings said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached
@@ -1502,14 +1616,12 @@ the release:
   for firmware that reports the charger late after a resume; a wireless mouse's battery (scope Device) still doesn't
   count. `build/cloud-test` builds a fake `/sys/class/power_supply` (charger, USB-C, stale charger, Logitech mouse) and
   checks both new functions; `tests/cloud_model_test.mjs` checks the new state lines.
-
 - **Machines: "Close the window when the machine stops" and "Pause while I'm away" stay on** (GitHub #267, reported again
   by its author after 0.8.9.6.2): both switches in Configure → Startup and shutdown wrote their choice to the machine's
   `app.json`, but `readMeta` (apps/machines/meta.js) keeps only the keys it checks and didn't check these two, so each
   switch fell back to off at once and any other write dropped them (`cloneKind`, written when cloning, was lost the same
   way). `readMeta` now reads all three. New `tests/machines_meta_keys_test.mjs` (in run_suites.sh) finds every key
   Machines writes with `writeMeta` and fails if `readMeta` doesn't read it back.
-
 - **Machines: a LordOS guest can write its transfer folder** (#292). A Linux machine's agent mounted the transfer folder
   at `/mnt/LordOS` and linked `~/LordOS` to it; inside a guest running LordOS, `lord.fs` resolves that link and writes
   only in the home and the person's mounts, so Files showed the folder read-only ("outside the home folder"), made no
@@ -1530,7 +1642,6 @@ the release:
   non-empty one in a folder of root's, a folder others could write, a write ACL, no person, no mount)
   and `tests/vm_share_boot.sh` in a real Debian 13 guest under KVM (an older guest's mount and link moved, the person
   writes through `~/LordOS` and it is on this computer at once: 16 of 16). docs/VIRTUALIZATION.md 6.7.1.
-
 - **NVIDIA's driver 550: the GPU surface is tried with the screen's own modifiers, and the log says which step
   failed** (#291, follow-up; untested on the card). The reporter's compositor log confirms the GPU start stops after
   EGL and its XRGB8888 config are found, at `could not create the context or the surface`, with the primary plane
@@ -1542,7 +1653,6 @@ the release:
   errno or EGL error (`eglCreateContext`, GBM implicit/modifiers, window surface, `eglMakeCurrent`), so the next log
   says which one NVIDIA refuses. `build/gsurfmods-test` (new, in `make test`): the GTX 1060's plane from the log,
   repeats, the cap, linear alone, implicit, tiled only, a plane that doesn't say.
-
 - **NVIDIA's driver 550: GPU apps that close now say why, and the report no longer says nvidia-drm isn't loaded**
   (#291, a GTX 1060 3GB on Debian's `nvidia-driver` 550.163.01; the small part of the issue, not its fix). On that
   driver lord-server can't create its GPU surface through NVIDIA's GBM (`gpu: could not create the context or the
@@ -1562,18 +1672,15 @@ the release:
   `/sys/module/nvidia_drm` exists (`-2` in the JSON), and "not loaded" only when it doesn't. Tests:
   `tests/gpu_report_test.mjs` (`importNotice`: 550, 580, 620, no version, a bad version, `LORD_GPU=0`, nouveau, a VM;
   9 checks) and `build/gpureport-test` (`test_nv_drm_unreadable`, 5 checks). docs/GPU.md, docs/NVIDIA-PLAN.md.
-
 - **Cloud and Backups paused on a desktop with a wireless mouse** (found while testing #265): the battery of a mouse or
   keyboard (`/sys/class/power_supply/hidpp_battery_*`, scope "Device") counted as the computer's, so with "Pause on
   battery" on, every cloud account showed paused and scheduled backups waited. Device batteries are now left out
   (`on_battery` in `server/src/cloud/cloud.c` and `server/src/backup/backup.c`).
-
 - **A community theme's wallpaper call logged a refused `lord.fs.list`** (found merging Celeste's port with the Full HD
   built-in wallpapers and their 4K catalog twins): drawing a built-in picture with a twin made the theme's own
   `findWallpaper` read the catalog's listing again after 10 s, which its policy refuses. In a community theme's session
   `sdk/wallpapers.js` now reads that listing only from LordOS's own code, every 10 s, and the theme's calls use what it
   read. `tests/community_theme_headless.sh`: 78 ok.
-
 - **A community theme could change LordOS's own stores** (found porting Celeste; closed with the maintainer's approval
   of 2026-11-28): `desktopList`, `activeDesktop`, `statusItems`, `widgetPicker` and `guestAppsMode` reached a community
   theme as LordOS's raw stores, so its code could call `set` on them (`guestAppsMode.set(true)` switched LordOS's guest
@@ -1584,7 +1691,6 @@ the release:
   uses. Every other writable entry of the facade was reviewed and is a deliberate, closed one (AGENTS.md, community
   themes). Test: the probe fixture of `tests/community_theme_headless.sh` (no `set` or `update` on any store, pushes
   and changes to the data lists refused, `openWidgetPicker` opens the picker).
-
 - **A community theme that reads the notification history or the desktops list was taken off at its first frame**
   (found porting Celeste to the community realm): `useStore(notifyHistory)` and `useStore(desktopList)` (or any of
   LordOS's stores the facade lists: `activeDesktop`, `statusItems`, `widgetPicker`, `guestAppsMode`) made React re-render
@@ -1593,7 +1699,6 @@ the release:
   history of a theme without the capability is one frozen array, and LordOS's own stores in the facade's list are read
   as LordOS's (their state copied once by `snapshot`) instead of as a theme's store (a fresh sanitized copy per read).
   What a theme can reach is unchanged. Checked with Celeste installed as a community theme in a headless session.
-
 - **A click on a notification in the notification centre opens it** (the maintainer's QA of 0.8.9.6.2 with WhatsApp):
   a message's notification reached the centre (Flow's clock panel, Classic's and Workspaces' panel), but a click on it did nothing; only its banner, while on screen, opened the chat. The history didn't keep
   the notification's default action at all. Now `sdk/notify.js` keeps it, and `openNotification(n[, action])` runs it
@@ -1607,7 +1712,6 @@ the release:
   (`server/src/web/webbus.c`). Tests: `tests/notify_expiry_scene.mjs` (the history keeps the action, a click runs it
   and removes the notification, a banner still showing goes as the action, no default action does nothing, a button
   from the centre).
-
 - **Web apps' video calls: our own camera tile and the other person's video stay empty** (the maintainer's video calls
   in a messaging web app, 2026-11-28, `lordos-web` 0.8.9.6.1+ws175 on WPE WebKit `2.54.3-1~lordos13+4.2`: the other
   person saw our camera and both heard each other, but the call window's own tile and the other person's video stayed
@@ -1628,17 +1732,8 @@ the release:
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
-- #241: `server/tests/mail_services_model_test.mjs` (new, in `run_suites.sh`): the old name read as the provider's, the
-  selection (only valid keys), the calendar rows (all checked before #241 and just added, new ones unchecked and marked,
-  Reminders lists last and never checked), the patch, the sidebar rows, the linked mail and calendars accounts, and the
-  migration (idempotent). `build/mail-test` (+ ~60,000 checks): `dav_coll_href_ok` against another account's home, a
-  sibling path, another host, scheme or port, plain and encoded dot-dot, encoded slashes, backslashes, NUL, queries,
-  fragments and over-long hrefs; `dav_parse_colls` on a large provider's answer and on hostile ones (outside the home,
-  another host, `..`, a 404 calendar, a duplicate, a `javascript:` href, control characters in a name, a bad color, a
-  DOCTYPE, 400 collections, a 300-byte name), 20,000 mutated answers whose results all stay inside the home, and
-  `dav_cal_wanted`. `build/brokermail-test`: an agent's change to a calendar choice or to Contacts is refused, its change
-  to the account's label isn't. `tests/mail_icloud_scene` (a made-up provider account, headless, `tests/app_scene_headless.sh`; en and ar): the
-  sidebar, Add Account with Mail off, the calendars found, the account's settings with a new calendar, the Calendar view.
+- `build/sql-e2e-test` no longer fails now and then on a login that worked: its fake server marked the login good
+  only after sending the OK, so the check could run first (found by the release build's `make test`).
 - `server/tests/editor_wrap_test.mjs` (#264, in `run_suites.sh`): 41 checks of `apps/editor/wrapmodel.js`: breaks at
   a space, hanging spaces, long words, the slow path agreeing with the ASCII one at five widths, wide characters,
   surrogate pairs, combining marks, tabs, right-to-left text, rows of an offset, the last caret place, a row's tokens, the
@@ -1697,7 +1792,6 @@ the release:
   Cancel answering `Cancelled`, a request for an unregistered process, from a connection that isn't polkitd's or
   without an action id refused with nothing drawn, and a gone process unregistered; polkit's setuid helper is never
   started. Skipped without dbus-daemon or python3-gi.
-
 - `classic_startmenu_photo_scene.mjs` (in `make test`, through `classic_startmenu_power_test.mjs`): 9 checks. The
   person's photo is drawn, cut round and with no initials, and another account's photo is never the one shown; without a
   photo the initials over the account's colour, without a colour the accent, and without `lord.users` the initials (4
@@ -1713,7 +1807,6 @@ the release:
   targets come back in `ActionInvoked`, a button without one sends an empty parameter, a replacement never keeps the
   old target), that the shell's event never carries it, and that a second connection listening for every
   Notification signal never hears one.
-
 - `build/codesig-test`: every refusal of a package manifest (outside its territory, a core path, Flow, the login
   screen, no/other package, no/bad `lordos` and `version`, bad and foreign signatures, unsigned in each policy, the
   core and package manifests swapped, links, a non-folder `code-manifest.d`, over the size limit, a folder as the
@@ -1731,7 +1824,6 @@ the release:
   scenes (`tests/theme_switch_scene.mjs`, `tests/idle_rerender_scene.mjs`) use Luna in Celeste's place, and the
   per-theme scenes (`always_on_top`, `spotlight_keys`, `theme_cost`, `window_requests`, `workspaces_test.mjs`) and
   `run_suites.sh` no longer list it.
-
 - `build/upscale-proto-test` (in `make test`): the upscaling request's parser and limits, 64 checks and 300,000 fuzzed
   requests under ASan and UBSan, every size of a sweep within the caps, lord-server's check of the answer, the area
   filter. `tests/upscale_test.sh` (in `make test` when ncnn's source is there): a small random RRDBNet converted by
@@ -1749,7 +1841,6 @@ the release:
   receives nothing (the engine sends its MID header extension as id 9 on video and not at all on audio, while its offer
   names id 2, and the offer has no `a=ssrc`); when Chrome offers, the engine's answer still picks PCMU and no video
   flows (docs/WEBAPPS.md "Calls"). Both still open in WebKit's GStreamer WebRTC backend.
-
 In development for 0.8.9.6.3 (the latest release is 0.8.9.6.2-beta).
 
 ## [0.8.9.6.2-beta] - 2026-11-28
@@ -1772,41 +1863,6 @@ scroll bar in Text Editor (#264), "Close the window when the machine stops" in M
 (#271) and Files' "Properties" (#279).
 
 ### Security
-- **Hands: an isolated app's person-only surfaces refuse an AI agent's click and keys** (0.8.9.6.3~ws187 QA). Mail runs
-  isolated (`lord-server --app mail`), so lord-server saw only its window (a `linux#N` window to the agent), never its
-  nodes: an agent clicked the email field of Mail's Add Account sheet (`<Sheet handsDeny>`) and typed an address into
-  it, and later clicks on that sheet were dropped by Mail without telling the agent they were refused. Now the app's own
-  engine tells lord-server, over a new broker message `BOP_HANDS_MARKS` (`server/src/app/appclient.c` →
-  `sec/brokersrv.c`, pure rules in `sec/brokerhands.c`), the boxes of each of its windows that are `handsDeny` or
-  protected: laid out and sent whenever they change, before the frame that shows them and before the next input is
-  read. lord-server keeps them per app process; it can't tell which of the app's windows a box is in, so every
-  window's boxes count (fail closed). The Hands gate checks them: a pointer action (click, hover, scroll, a drag's start
-  and drop) on a `handsDeny` box is refused `Refused (hidden-from-agent)`, on a protected one `protected`
-  (`main.c` `hands_place` → `wl_hands_isolated_point`); every agent key and typed character is refused while a
-  `handsDeny` surface is open in the app with the keyboard (`hidden-from-agent`), or a protected node shows in it
-  (`password`: a password field may hold the keys) (`hands_keys_place` → `wl_hands_isolated_keys`). **No stale boxes**:
-  after any agent input reaches isolated apps, the next gated action into one first flushes its Wayland input, sends it
-  a `hands-sync` event and handles its broker messages until it acks that sync (`BOP_HANDS_MARKS "ack N"`, only the
-  number sent counts); the app reads and runs that input, says its boxes again, and acks only once it is idle (no
-  Wayland input waiting, no broker event queued, no timer or job due), else it answers `busy N` (`appclient.c`
-  `hands_sync`). Busy, or no answer in 250 ms: `Refused (app-settling)` (fail closed); an app that never answers costs
-  the compositor that one wait, then is refused at once until it acks that sync. Before the sync, the app's Wayland input
-  is flushed twice and its socket must still have room (else part of the input could still be in lord-server's buffer:
-  refused). Every agent injection (pointer, wheel, keys, typed text and an input method's commit) asks for a new sync.
-  The broker's reads never block now (`MSG_DONTWAIT`): after a settle read the socket, the main loop's poll result may
-  be stale. So a click that opens the sheet, and the typing right after it,
-  are refused even with no wait; this runs before every typed character too. The message can only take an agent's
-  input away from the app's own windows, never give anything; one that doesn't parse or doesn't fit makes the whole app
-  the person's (fail closed); more than 32 boxes in a window send the whole window. Left as is: a timer of the app that
-  opens a surface after the sync's ack and before the agent's next input is delivered (the app's own later change, not
-  the agent's input). Tests: `build/hands-test` (parsing, a click in the sheet, every window's boxes, keys refused for a
-  protected node, acks, malformed messages, the whole-app fallback) and `tests/hands_e2e.py` case 14 (the real isolated
-  Mail on the QA desktop; and `build/broker-restrict-test`, the real broker against a fake app: an ack settles, `busy`
-  refuses and the next action asks again, an app that never acks is refused after the timeout and then at once, a wrong
-  number settles nothing, its late ack does, and a stale POLLIN on an empty socket neither blocks nor drops the app.
-  In case 14 Mail's search field takes a click and typing; Add Account opens the sheet and typing right after
-  that click, with no wait, is refused; then a click on the sheet, typing, Return and a click on Add Account under its
-  backdrop are all refused as hidden-from-agent; without the sync the immediate typing reached the sheet).
 - **Hands: an AI agent's input no longer takes a screen capture or recording through Screenshots** (security scan of
   0.8.9.6.2, F1). An agent could press ❖⇧3 (or ❖⇧4, Print Screen, a toolbar button) and get a full, unredacted PNG
   of every display in `~/Pictures/Screenshots` and on the clipboard, including the handsDeny pages and the windows
@@ -17466,7 +17522,8 @@ we published. See [docs/SIGNING.md](docs/SIGNING.md).
 
 Never published; superseded by 0.8.0-beta.
 
-[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...HEAD
+[Unreleased]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.3-beta...HEAD
+[0.8.9.6.3-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.2-beta...v0.8.9.6.3-beta
 [0.8.9.6.2-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6.1-beta...v0.8.9.6.2-beta
 [0.8.9.6.1-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.6-beta...v0.8.9.6.1-beta
 [0.8.9.6-beta]: https://github.com/lordbasex/LordOS/compare/v0.8.9.5-beta...v0.8.9.6-beta

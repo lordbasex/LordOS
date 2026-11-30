@@ -14,7 +14,7 @@ The four run on the same display server, the same interface engine and the same 
 - **The menu bar** holds the app's menus, the status items and the clock; the **Control Center** gathers network, sound, brightness, Do Not Disturb and the rest.
 - **The app launcher** shows every app, and Search finds apps, settings and files.
 - **Snap windows** by dragging them to the edges: a half, a quarter or the whole screen (in Flow since 0.8.9).
-- **Linux apps: one menu bar** (since 0.8.9.6.3, in development, in every LordOS desktop). LibreOffice, GIMP or any other Linux app keeps only its own menus: no second row of LordOS's under the title bar. The window's options are in its **window menu**, opened from the app's icon in the title bar, a right click on the title bar, **Alt+Space**, or the app's own title bar (a GNOME header bar, Chrome's tabs); in Flow, the app's name and one Window menu in the menu bar. *Show LordOS's menu row in this app* brings the row back for an app that needs it.
+- **Linux apps: one menu bar** (since 0.8.9.6.3, in every LordOS desktop). LibreOffice, GIMP or any other Linux app keeps only its own menus: no second row of LordOS's under the title bar. The window's options are in its **window menu**, opened from the app's icon in the title bar, a right click on the title bar, **Alt+Space**, or the app's own title bar (a GNOME header bar, Chrome's tabs); in Flow, the app's name and one Window menu in the menu bar. *Show LordOS's menu row in this app* brings the row back for an app that needs it.
 - **Always on Top** in the window menu keeps a window over the others while you type in another one (since 0.8.9.5, in every LordOS desktop; X11 apps can ask for it too).
 - **Desktops** with an Overview, since 0.8.7, and an app switcher on ❖Tab.
 
@@ -60,7 +60,7 @@ It is also the first desktop that brings a **style pack** and **app skins**: its
 
 ## Celeste (a community style since 0.8.9.6.3)
 
-*In development for 0.8.9.6.3 (the latest release is 0.8.9.6.2 Beta).* Celeste was made by Reddit user u/ExcuseOutside4981, inspired by Caelestia Shell, and adapted for LordOS by our team; it shipped with LordOS from 0.8.9.5 to 0.8.9.6.2, and was credited to us by mistake. It now lives in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community) with its author's name, and you install it from its .zip with **Settings → Appearance → Install from a File…** As a community style it runs with a restricted API: it shows Bluetooth, sound, brightness, battery, what is playing and your notifications, and its tiles open Settings to change them; it has no Wi-Fi icon. If you used Celeste, the update gives you Flow with your wallpaper and other settings kept, and a notification tells you where Celeste went.
+*Since 0.8.9.6.3.* Celeste was made by Reddit user u/ExcuseOutside4981, inspired by Caelestia Shell, and adapted for LordOS by our team; it shipped with LordOS from 0.8.9.5 to 0.8.9.6.2, and was credited to us by mistake. It now lives in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community) with its author's name, and you install it from its .zip with **Settings → Appearance → Install from a File…** As a community style it runs with a restricted API: it shows Bluetooth, sound, brightness, battery, what is playing and your notifications, and its tiles open Settings to change them; it has no Wi-Fi icon. If you used Celeste, the update gives you Flow with your wallpaper and other settings kept, and a notification tells you where Celeste went.
 
 It draws a frame around each display with a bar on its thick side and drawers that slide out of its edges: the dashboard, the launcher, the session menu and a sidebar with your notifications, in five colour schemes and four surfaces.
 
@@ -74,7 +74,7 @@ The official desktops (Flow, Classic, Workspaces and Luna) are now developed in 
 
 Go to **Settings → Appearance → Desktop style** and pick another one. The change happens right away, without logging out: your open windows come back, each on its own desktop, and your settings stay.
 
-A few things belong to each desktop. Workspaces starts with a pink accent; Flow and Classic keep blue. In development for 0.8.9.6.3, each desktop also has its own wallpaper while you haven't chosen one: Lumo Celestial in Flow, Royal Waves in Classic, the Cyberpunk City HD panorama in Workspaces and Paper hills in Luna (a catalog picture; Luna brings a 1080p copy until Settings → Wallpaper downloads the catalog's). Once you pick an accent or a wallpaper yourself, it stays yours in every desktop. Desktop widgets work in all of them since 0.8.9.
+A few things belong to each desktop. Workspaces starts with a pink accent; Flow and Classic keep blue. Since 0.8.9.6.3, each desktop also has its own wallpaper while you haven't chosen one: Lumo Celestial in Flow, Royal Waves in Classic, the Cyberpunk City HD panorama in Workspaces and Paper hills in Luna (a catalog picture; Luna brings a 1080p copy until Settings → Wallpaper downloads the catalog's). Once you pick an accent or a wallpaper yourself, it stays yours in every desktop. Desktop widgets work in all of them since 0.8.9.
 
 ## First start
 

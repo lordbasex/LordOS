@@ -6,7 +6,8 @@
 #   curl -fsSL https://lordos.org/install.sh | sh -s -- --remote-desktop    (servers and VPS)
 #
 # Canonical copy: tools/install/install.sh in https://github.com/lordbasex/LordOS.
-# https://lordos.org/install.sh must stay byte-identical to the file in the release tag.
+# https://lordos.org/install.sh must stay byte-identical to the latest release's install.sh asset (which SHA256SUMS
+# covers); a fix to a published release replaces that asset and re-signs SHA256SUMS (docs/RELEASING.md).
 # Documentation: docs/INSTALL-DEBIAN.md. No telemetry: the only network requests are to
 # api.github.com (to find the latest release), github.com (the release files) and the
 # Debian mirrors that apt already uses. The package then adds the signed LordOS repository
@@ -17,7 +18,7 @@
 # Everything lives inside main(), called on the last line, so a truncated download runs nothing.
 set -eu
 
-INSTALLER_VERSION=1
+INSTALLER_VERSION=2
 REPO="lordbasex/LordOS"
 API_URL="https://api.github.com/repos/$REPO"
 DL_URL="https://github.com/$REPO/releases/download"
@@ -83,8 +84,12 @@ Options:
   --deb FILE                install a local lordos_<version>_<arch>.deb instead of downloading;
                             a SHA256SUMS file next to it is verified when present, and the
                             lordos-hwdata_<date>_all.deb and lordos-rclone_<version>_<arch>.deb
-                            it needs (and lordos-themes_<version>_all.deb, which it
-                            recommends) are taken from the same folder
+                            it needs (and the packages it recommends:
+                            lordos-themes_<version>_all.deb, lordos-machines_<version>_<arch>.deb
+                            and lordos-databases_<version>_<arch>.deb) are taken from the same folder.
+                            The recommended ones are added on a first install, when installed, or
+                            when the installed LordOS didn't recommend them yet: never after you
+                            removed one. APT::Install-Recommends "false" leaves them all out
   --user NAME               the user to set up (default: the user who ran sudo)
   --keep-display-manager    do not disable the current display manager (LordOS is not
                             enabled at boot then; see the final message)
@@ -422,7 +427,7 @@ get_package() {
     ok "package: lordos $DEB_VERSION ($ARCH)"
     get_hwdata
     get_rclone
-    get_themes
+    get_recommends
 }
 
 # (0.8.7) lordos depends on lordos-hwdata, the signed tested-hardware snapshot of System Information
@@ -524,59 +529,95 @@ get_rclone() {
     ok "package: lordos-rclone $(dpkg-deb -f "$RC_PATH" Version) (rclone for Cloud)"
 }
 
-# (0.8.9.6.3) Classic, Workspaces and Luna are lordos-themes, which lordos recommends: an Architecture: all package in
-# the same release, built for this exact lordos (it Depends on lordos (= <version>)), checked as above. Without it LordOS
-# still starts in Flow, so a release without one only warns.
-get_themes() {
-    TH_PATH=""
-    case "$(dpkg-deb -f "$DEB_PATH" Recommends 2>/dev/null || true)" in *lordos-themes*) ;; *) return 0 ;; esac
-    thsums=""; thbase=""; thdir=""; thsha=""
+# (0.8.9.6.3) lordos recommends packages built for this exact lordos (each Depends on lordos (= <version>)): lordos-themes
+# (Classic, Workspaces and Luna; Architecture: all) and the optional apps' programs, lordos-machines and lordos-databases
+# (one per architecture; docs/PACKAGES.md "Optional LordOS apps"). On a Debian system the LordOS repository is not there
+# yet, so apt can't take them from anywhere but this release: each is fetched and checked like the main package (the
+# signed SHA256SUMS, then Package, Architecture and Depends). Without one LordOS still works, so a release without it only
+# warns. (installer 2) Before, only lordos-themes came this way, and a new install had no Machines and no Databases.
+get_recommends() {
+    REC_PATHS=""
+    REC_NAMES=""
+    if apt-config dump 2>/dev/null | grep -qiE '^APT::Install-Recommends "(false|no|0|off)";'; then
+        say "  APT is set not to install recommended packages: lordos-themes, lordos-machines and lordos-databases are not added"
+        return 0
+    fi
+    get_recommended lordos-themes all "(\\+t[0-9]+)?" "Classic, Workspaces and Luna" \
+        "LordOS starts in Flow; Classic, Workspaces and Luna come with that package"
+    get_recommended lordos-machines "$ARCH" "" "Machines" "Store → LordOS apps installs Machines later"
+    get_recommended lordos-databases "$ARCH" "" "Databases" "Store → LordOS apps installs Databases later"
+}
+
+# whether $1 is one of the package names in lordos's Recommends (alternatives and versions stripped)
+recommends_has() {
+    printf '%s\n' "$2" | tr ',|' '\n' | sed 's/^[[:space:]]*//; s/[[:space:](:].*//' | grep -qx "$1"
+}
+
+# $1 package, $2 its architecture (all or $ARCH), $3 an extended regexp allowed after the lordos version in the file name,
+# $4 what it is (for the messages), $5 what happens without it
+get_recommended() {
+    rp=$1
+    recommends_has "$rp" "$(dpkg-deb -f "$DEB_PATH" Recommends 2>/dev/null || true)" || return 0
+    # an upgrade never brings back a package the person removed: it is added on a first install, when it is installed
+    # (upgraded in step: it depends on this exact lordos), or when the installed lordos didn't recommend it yet (a new
+    # Recommends, as apt and the Store's update do: server/src/pkg/resolve.c enqueue_new_recommends)
+    if [ "$(dpkg-query -W -f '${Status}' lordos 2>/dev/null || true)" = "install ok installed" ] \
+        && [ "$(dpkg-query -W -f '${Status}' "$rp" 2>/dev/null || true)" != "install ok installed" ] \
+        && recommends_has "$rp" "$(dpkg-query -W -f '${Recommends}' lordos 2>/dev/null || true)"; then
+        say "  $rp is not installed and the installed LordOS already recommended it (removed?): it stays out; Store → LordOS apps installs it"
+        return 0
+    fi
+    rsums=""; rbase=""; rdir=""; rsha=""
     if [ -n "$LOCAL_DEB" ]; then
-        thdir=$(dirname "$LOCAL_DEB")
-        [ -f "$thdir/SHA256SUMS" ] && thsums="$thdir/SHA256SUMS"
+        rdir=$(dirname "$LOCAL_DEB")
+        [ -f "$rdir/SHA256SUMS" ] && rsums="$rdir/SHA256SUMS"
     else
-        thsums="$TMP/SHA256SUMS"
+        rsums="$TMP/SHA256SUMS"
     fi
-    # lordos-themes_<lordos version>[+t<N>]_all.deb: the newest built for this lordos
+    # <package>_<lordos version><$3>_<arch>.deb: the newest built for this lordos
     v=$(printf %s "$DEB_VERSION" | sed 's/[.+]/\\&/g')
-    if [ -n "$thsums" ]; then
-        thbase=$(awk '{ n = $2; sub(/^\*/, "", n); print n }' "$thsums" \
-            | grep -E "^lordos-themes_${v}(\\+t[0-9]+)?_all\\.deb\$" | sort -t _ -k 2,2 -V | tail -n 1 || true)
+    if [ -n "$rsums" ]; then
+        rbase=$(awk '{ n = $2; sub(/^\*/, "", n); print n }' "$rsums" \
+            | grep -E "^${rp}_${v}$3_$2\\.deb\$" | sort -t _ -k 2,2 -V | tail -n 1 || true)
     else
-        thbase=$(for f in "$thdir"/lordos-themes_*_all.deb; do [ -f "$f" ] && basename "$f"; done \
-            | grep -E "^lordos-themes_${v}(\\+t[0-9]+)?_all\\.deb\$" | sort -t _ -k 2,2 -V | tail -n 1 || true)
+        rbase=$(for f in "$rdir/${rp}"_*_"$2".deb; do [ -f "$f" ] && basename "$f"; done \
+            | grep -E "^${rp}_${v}$3_$2\\.deb\$" | sort -t _ -k 2,2 -V | tail -n 1 || true)
     fi
-    if [ -z "$thbase" ]; then
-        apt-cache show lordos-themes >/dev/null 2>&1 ||
-            warn "no lordos-themes for LordOS $DEB_VERSION next to it: LordOS starts in Flow; Classic, Workspaces and Luna come with that package"
+    if [ -z "$rbase" ]; then
+        apt-cache show "$rp" >/dev/null 2>&1 || warn "no $rp for LordOS $DEB_VERSION next to it: $5"
         return 0
     fi
     if [ -n "$LOCAL_DEB" ]; then
-        [ -f "$thdir/$thbase" ] || return 0
-        cp "$thdir/$thbase" "$TMP/$thbase"
+        [ -f "$rdir/$rbase" ] || return 0
+        cp "$rdir/$rbase" "$TMP/$rbase"
     else
-        fetch "$base_url/$thbase" "$TMP/$thbase" || die "could not download $thbase"
+        fetch "$base_url/$rbase" "$TMP/$rbase" || die "could not download $rbase"
     fi
-    if [ -n "$thsums" ]; then
-        thsha=$(sum_for "$thsums" "$thbase")
-        [ "$(sha256_of "$TMP/$thbase")" = "$thsha" ] || die "SHA-256 mismatch for $thbase: the file is corrupted or not the released one. Nothing was installed."
-        ok "SHA-256 of $thbase matches SHA256SUMS"
+    if [ -n "$rsums" ]; then
+        rsha=$(sum_for "$rsums" "$rbase")
+        [ "$(sha256_of "$TMP/$rbase")" = "$rsha" ] || die "SHA-256 mismatch for $rbase: the file is corrupted or not the released one. Nothing was installed."
+        ok "SHA-256 of $rbase matches SHA256SUMS"
     else
-        warn "no SHA256SUMS next to $LOCAL_DEB: the checksum of $thbase was not verified (you provided this file)."
+        warn "no SHA256SUMS next to $LOCAL_DEB: the checksum of $rbase was not verified (you provided this file)."
     fi
-    chmod 644 "$TMP/$thbase"
-    TH_PATH="$TMP/$thbase"
+    chmod 644 "$TMP/$rbase"
+    rpath="$TMP/$rbase"
     if [ -n "$ROOT_TMP" ]; then
-        as_root install -m 644 "$TH_PATH" "$ROOT_TMP/$thbase" || die "could not copy $thbase for installation"
-        TH_PATH="$ROOT_TMP/$thbase"
+        as_root install -m 644 "$rpath" "$ROOT_TMP/$rbase" || die "could not copy $rbase for installation"
+        rpath="$ROOT_TMP/$rbase"
     fi
-    if [ -n "$thsha" ]; then
-        [ "$(sha256_of "$TH_PATH")" = "$thsha" ] || die "SHA-256 mismatch for $thbase after copying it: refusing to install"
+    if [ -n "$rsha" ]; then
+        [ "$(sha256_of "$rpath")" = "$rsha" ] || die "SHA-256 mismatch for $rbase after copying it: refusing to install"
     fi
-    [ "$(dpkg-deb -f "$TH_PATH" Package 2>/dev/null || true)" = lordos-themes ] || die "$thbase is not the lordos-themes package"
-    [ "$(dpkg-deb -f "$TH_PATH" Architecture 2>/dev/null || true)" = all ] || die "$thbase is not an Architecture: all package"
-    [ "$(dpkg-deb -f "$TH_PATH" Depends 2>/dev/null || true)" = "lordos (= $DEB_VERSION)" ] || die "$thbase is not built for LordOS $DEB_VERSION"
-    ok "package: lordos-themes $(dpkg-deb -f "$TH_PATH" Version) (Classic, Workspaces and Luna)"
+    [ "$(dpkg-deb -f "$rpath" Package 2>/dev/null || true)" = "$rp" ] || die "$rbase is not the $rp package"
+    [ "$(dpkg-deb -f "$rpath" Architecture 2>/dev/null || true)" = "$2" ] || die "$rbase is not an Architecture: $2 package"
+    case "$(dpkg-deb -f "$rpath" Depends 2>/dev/null || true)" in
+        "lordos (= $DEB_VERSION)"|"lordos (= $DEB_VERSION),"*) ;;
+        *) die "$rbase is not built for LordOS $DEB_VERSION" ;;
+    esac
+    ok "package: $rp $(dpkg-deb -f "$rpath" Version) ($4)"
+    REC_PATHS="$REC_PATHS $rpath"
+    REC_NAMES="$REC_NAMES $rp"
 }
 
 # ---------------------------------------------------------------- install
@@ -608,10 +649,11 @@ install_package() {
     if [ "$RC_NEEDED" = 1 ] && [ -z "$RC_PATH" ] && ! apt-cache show lordos-rclone >/dev/null 2>&1; then
         die "this release's lordos needs lordos-rclone, which is neither next to it nor in a configured repository. Nothing was changed."
     fi
-    # shellcheck disable=SC2086 # $extras is a list of package names; $HW_PATH is one path or empty
-    apt_install $HW_PATH $RC_PATH "$DEB_PATH" $TH_PATH $extras || die "apt-get could not install LordOS (see the messages above). Nothing else was changed."
+    # shellcheck disable=SC2086 # $extras is a list of package names; $REC_PATHS a list of paths; $HW_PATH one path or empty
+    apt_install $HW_PATH $RC_PATH "$DEB_PATH" $REC_PATHS $extras || die "apt-get could not install LordOS (see the messages above). Nothing else was changed."
     if [ -n "$was" ]; then changed "package lordos $was replaced by $DEB_VERSION"
     else changed "package lordos $DEB_VERSION installed (with its Debian dependencies)"; fi
+    if [ -n "$REC_NAMES" ]; then changed "recommended packages installed from the release:$REC_NAMES"; fi
     if [ -n "$extras" ]; then changed "extra packages ensured:$extras"; fi
     state_set INSTALLED_VERSION "$DEB_VERSION"
 }
@@ -1026,7 +1068,8 @@ do_install() {
     HW_NEEDED=0
     RC_PATH=""
     RC_NEEDED=0
-    TH_PATH=""
+    REC_PATHS=""
+    REC_NAMES=""
     trap cleanup_tmp EXIT INT TERM
     step "Getting the package"
     get_package

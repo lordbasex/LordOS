@@ -1,9 +1,9 @@
 {
   "format": 1,
   "kind": "lordos-themes-catalog",
-  "sequence": 2,
-  "updated": "2026-11-29T11:39:51Z",
-  "expires": "2027-02-27T11:39:51Z",
+  "sequence": 3,
+  "updated": "2026-11-30T04:01:37Z",
+  "expires": "2027-02-28T04:01:37Z",
   "categories": [
     {
       "id": "familiar",
@@ -214,7 +214,7 @@
       "author": "Federico Pereira",
       "organization": "IPERFEX",
       "license": "MIT",
-      "version": "0.8.9.6.2",
+      "version": "0.8.9.6.3",
       "minLordOS": "0.8.9.6.2",
       "categories": [
         "familiar"
@@ -440,12 +440,12 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/dark.png",
           "size": 758951,
           "sha256": "ce1c4ef2ab80ada1d1e0b35cbddb03927e863cb8520d5dd9ecde6692635e2570"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/light.png",
           "size": 755210,
           "sha256": "4c0555362ea887a90471300f9eacb91cde3f632c21bcd1356131ebafa0abb664"
         }
@@ -453,50 +453,50 @@
       "gallery": {
         "dark": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/dark-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/dark-1.png",
             "size": 1072768,
             "sha256": "782a2571707fa6418b059890202c6abd7f3dac290bd5db2e7d742bbfb0b87c50"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/dark-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/dark-2.png",
             "size": 499613,
             "sha256": "8ed36c73e66e4a8629cd776122d28d3cd12f3b771bf85bd908f648f0712db9c3"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/dark-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/dark-3.png",
             "size": 1021475,
             "sha256": "54742473dfc233f157951d774d00edc6bd6e4ae28b7648dfb23dab867541cc11"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/dark-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/dark-4.png",
             "size": 491951,
             "sha256": "a863f225edf3d3d05c7d629ea4b8b22a2e210d21edf7cb97526e73cdfaae94e9"
           }
         ],
         "light": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/light-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/light-1.png",
             "size": 1064291,
             "sha256": "30f5f109c93439604198c7c374bb4456f981dfed6c98afbe9e49dec2b7a57179"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/light-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/light-2.png",
             "size": 505217,
             "sha256": "a6af58257f8b86914c663a1e194cb26e3affd7c28d8e025f28e8aa691ba20d3e"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/light-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/light-3.png",
             "size": 1002102,
             "sha256": "3c0f8fdc59c883bbc4b68e24fba6a712f180ab6ae3bd8374d089bac46dd4f424"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow/screenshots/light-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/flow/screenshots/light-4.png",
             "size": 479822,
             "sha256": "70c8c5c1e20a7611b2c11a0cb2100d0961a84c7bb8623beb0604f69f7376ff02"
           }
         ]
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7744c391f6aa02d2bfa8625e65e8e3f703515f89/flow"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/fdad252aadf6dca178462d122cb73e4322f97179/flow"
     },
     {
       "id": "classic",
@@ -730,12 +730,12 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/dark.png",
           "size": 470338,
           "sha256": "f71c127b0f970fde2a57400801705468df19e3fbd428e59c284a0faa8b6624bb"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/light.png",
           "size": 470081,
           "sha256": "8ee88dea1be2a45cee0416b4874da0f9392c2b8eeddb3a8cbdd899d3b6a159bd"
         }
@@ -743,50 +743,50 @@
       "gallery": {
         "dark": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/dark-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/dark-1.png",
             "size": 682197,
             "sha256": "b4e91ad5a711e810edc137d48a932f3abb541ec4b90051d0d89ddb32c1ae5353"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/dark-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/dark-2.png",
             "size": 544154,
             "sha256": "00844b93a8e0f5f66fb3a6d3565b309274e54fc46c5394d67c7c242904e2f80e"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/dark-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/dark-3.png",
             "size": 668668,
             "sha256": "98a118cf4fd5cc030b4a400fd4504d7c2b09b31e645d2f5d79972c999fba1db1"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/dark-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/dark-4.png",
             "size": 262210,
             "sha256": "2837f421a52aa55ebf380f23012c810be8da71bca77ee9f3825f6b12498e7318"
           }
         ],
         "light": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/light-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/light-1.png",
             "size": 678968,
             "sha256": "e0b61410e6ee03b0f4f159f348c910afd858461d42228321173f960b7bf58e0e"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/light-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/light-2.png",
             "size": 550217,
             "sha256": "e22a71cb87009236894205cd0dacf3f2e3b821ea5dd278bb9edabe9d9b638c3a"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/light-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/light-3.png",
             "size": 666732,
             "sha256": "c025cd5047a5748d41e48ae378e84858e6f337823eb7752697ceb44e5b885684"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic/screenshots/light-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/classic/screenshots/light-4.png",
             "size": 260431,
             "sha256": "1f7a01f626628405c70c7244802a3898b406b28f12d2b88ab18f7dcf3ac8f878"
           }
         ]
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7744c391f6aa02d2bfa8625e65e8e3f703515f89/classic"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/fdad252aadf6dca178462d122cb73e4322f97179/classic"
     },
     {
       "id": "workspaces",
@@ -795,7 +795,7 @@
       "author": "Federico Pereira",
       "organization": "IPERFEX",
       "license": "MIT",
-      "version": "0.8.9.6.2",
+      "version": "0.8.9.6.3",
       "minLordOS": "0.8.9.6.2",
       "categories": [
         "productivity"
@@ -1022,12 +1022,12 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/dark.png",
           "size": 685659,
           "sha256": "7b65ca4485ee0c14198b42feaca0bbb4cb96aa8194f0534392cd81388ba498cf"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/light.png",
           "size": 686688,
           "sha256": "8f844c158f5bda27ce795c3294429ade85a3b9725400152e72d15a1a022d7a83"
         }
@@ -1035,50 +1035,50 @@
       "gallery": {
         "dark": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/dark-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/dark-1.png",
             "size": 828467,
             "sha256": "f6be851424cb2343d9c3084230c556b746b52bbfd0822edf53ebd25d2038d2fc"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/dark-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/dark-2.png",
             "size": 759207,
             "sha256": "1242f8256334bc37c891fa3a08039cf4e4c2463b3ac16357b2d5777251b70d51"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/dark-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/dark-3.png",
             "size": 759147,
             "sha256": "9fe22b371e82da0155a509c8aae9e57d54ebd9767a2449268dacae5db1f76385"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/dark-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/dark-4.png",
             "size": 372771,
             "sha256": "7a6188363ea4630bc3ccf587064db04499d9a5153e1f20786b28e34a148815dc"
           }
         ],
         "light": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/light-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/light-1.png",
             "size": 805070,
             "sha256": "93376cb2887f67a4dbdcaed8e8f8b47b45af3dd009c26dee9ec9175a432ef315"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/light-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/light-2.png",
             "size": 737971,
             "sha256": "b80feddb0ee54d7d651bbdd9381529197c625f280ffc742ba239059904d26886"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/light-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/light-3.png",
             "size": 730570,
             "sha256": "46839bc3167750c09612ee8e633b7afdba88b935aa389bd7d322decd24704935"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces/screenshots/light-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/workspaces/screenshots/light-4.png",
             "size": 362978,
             "sha256": "6bee068a017ff5d064844044195b1c20320c57d8b5a93b5df6d1f867897a3dde"
           }
         ]
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7744c391f6aa02d2bfa8625e65e8e3f703515f89/workspaces"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/fdad252aadf6dca178462d122cb73e4322f97179/workspaces"
     },
     {
       "id": "luna",
@@ -1087,7 +1087,7 @@
       "author": "Federico Pereira",
       "organization": "IPERFEX",
       "license": "MIT",
-      "version": "0.8.9.6.2",
+      "version": "0.8.9.6.3",
       "minLordOS": "0.8.9.6.2",
       "categories": [
         "retro",
@@ -1314,12 +1314,12 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/dark.png",
           "size": 230595,
           "sha256": "cff63d0abb2e4179ca1175e0b3b9d0a733194db09142ca5a019b42380739ae90"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/light.png",
           "size": 228041,
           "sha256": "09391021db0a1316de20670f4e2d2c590d1dcb95da1fb18bed35250be175c581"
         }
@@ -1327,50 +1327,50 @@
       "gallery": {
         "dark": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/dark-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/dark-1.png",
             "size": 279433,
             "sha256": "f5563cfe309fa11d8e56e180ae1328c1ce23d3184f255d3d080a88c7be341e89"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/dark-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/dark-2.png",
             "size": 260247,
             "sha256": "0b3c0a6aabd3902ed0af2c8507541d3fd3dfecb510b5a55dff95683e90c2409d"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/dark-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/dark-3.png",
             "size": 265698,
             "sha256": "0fa4e52ed732da23b0dce6cea2b9291b33c09e3d31d0bb267c3d6ac73d692a7a"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/dark-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/dark-4.png",
             "size": 257320,
             "sha256": "2ea1e074a333a5e4692821739963155aa67ce89393b69a915a6fe95584fa1fee"
           }
         ],
         "light": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/light-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/light-1.png",
             "size": 274643,
             "sha256": "c042ba0b1893c30f9118234277f8a681adb658ffbb59327c1e28dd2b9ed51c4e"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/light-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/light-2.png",
             "size": 266781,
             "sha256": "6f4cbb6c03c04f177d74485942059984a96f3a095369977d2b008624a9427928"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/light-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/light-3.png",
             "size": 269217,
             "sha256": "adaf1fd43ba541161b96711e100968f363055df51d6327641dc4a5ad260d23da"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna/screenshots/light-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/fdad252aadf6dca178462d122cb73e4322f97179/luna/screenshots/light-4.png",
             "size": 267832,
             "sha256": "e8c0d6bfd4cc71cf9406f81a5a094fbf889c8abb444d048e687518c52808e9cf"
           }
         ]
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/7744c391f6aa02d2bfa8625e65e8e3f703515f89/luna"
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/fdad252aadf6dca178462d122cb73e4322f97179/luna"
     },
     {
       "id": "celeste",
@@ -1378,7 +1378,7 @@
       "official": false,
       "author": "u/ExcuseOutside4981",
       "license": "MIT",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "minLordOS": "0.8.9.6.3",
       "categories": [
         "anime",
@@ -1605,12 +1605,12 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/dark.png",
           "size": 980472,
           "sha256": "7b0b0a72533bb4207e319f6da32102dea7e81dfe6adf0062827eec1422aabc00"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/light.png",
           "size": 984391,
           "sha256": "cd2191671a8fc52a9fa024aab852b208da3a9a3decf5f2423e6fbb34c4049e6a"
         }
@@ -1618,54 +1618,54 @@
       "gallery": {
         "dark": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/dark-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/dark-1.png",
             "size": 1161452,
             "sha256": "dfd3ebec726d3e21d98e46d0e07caab57b4c7a373aa15fa3a367a0eaa4b85979"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/dark-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/dark-2.png",
             "size": 1087381,
             "sha256": "bdbad054f913bf62a3a91ca449232a886c560e03ad0aeb59edd31180fd44b19d"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/dark-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/dark-3.png",
             "size": 1078246,
             "sha256": "19e7cd1fe0ee1626160314313b8f0b3d7098379501d3e4162c8335f109add0e8"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/dark-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/dark-4.png",
             "size": 594032,
             "sha256": "0e691269c7f27b4bbb7284f5eed7bac9d96d62c0013235d2aaca5471f8648b03"
           }
         ],
         "light": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/light-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/light-1.png",
             "size": 1165103,
             "sha256": "ff584d0d6d40594d8858dca744ea730dd8a1ad951bcdca23996c33b400f35901"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/light-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/light-2.png",
             "size": 1093818,
             "sha256": "13f6640b68717d2e6b134b2794b1fe37817e37a40d93f79c4db1816ac7bde6fd"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/light-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/light-3.png",
             "size": 1066697,
             "sha256": "afa11b330dd76694ecd386862a94e05997bf64ba5bfbba0432866bbe3849f90a"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/celeste/screenshots/light-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/celeste/screenshots/light-4.png",
             "size": 586129,
             "sha256": "677950c4466d1352596fd087482c1d9b25a70c09861663be60eb699ac91e3f1b"
           }
         ]
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/74e0eef3a359cd33bdee86726624d79189d6318e/celeste",
+      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/ce342397b4817eb661de95bbffea87490c6b55d3/celeste",
       "zip": {
-        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/celeste-1.0.0/celeste-1.0.0.zip",
-        "size": 1155758,
-        "sha256": "5375b44e136a8cd55cb4f8dbbd7d71f025e111e899fae4b3aed3129f130a7705"
+        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/celeste-1.1.0/celeste-1.1.0.zip",
+        "size": 1158384,
+        "sha256": "b665720e4fe8ecf21c3ea06800af781237fb6c8292f0695081ce8817a10dc071"
       }
     },
     {
@@ -1675,8 +1675,8 @@
       "author": "TarsiusDev",
       "organization": "TarsiusDev",
       "license": "MIT",
-      "version": "1.1.1",
-      "minLordOS": "0.8.9.6.2",
+      "version": "1.2.0",
+      "minLordOS": "0.8.9.6.3",
       "categories": [
         "minimal"
       ],
@@ -1899,12 +1899,12 @@
       ],
       "shots": {
         "dark": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/dark.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/dark.png",
           "size": 569156,
           "sha256": "4725561c6b84619e0608d74dc1719488089406a378ba0678f4e39884ded19e2c"
         },
         "light": {
-          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/light.png",
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/light.png",
           "size": 738342,
           "sha256": "84b3d46c23e309925052fa9d8ec9620160349fd13eb486c0d7a0bf21ffe11662"
         }
@@ -1912,54 +1912,54 @@
       "gallery": {
         "dark": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/dark-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/dark-1.png",
             "size": 1047444,
             "sha256": "9948b9b3a8aad6f71dfa2fe1f8ac2530ddfafd7532a08497f83f7e0f5eb387d1"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/dark-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/dark-2.png",
             "size": 862396,
             "sha256": "4b6793adb8afe9beaf2c1ee713134c90028794cf77232b8a262ad4511c38ac41"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/dark-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/dark-3.png",
             "size": 995808,
             "sha256": "2229bae1e5da706fc35679d7c52d3e1f6a70d2c91be5bf41c675e4f9c3ac5036"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/dark-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/dark-4.png",
             "size": 445713,
             "sha256": "7d01649b6ffb44f7e58c6a8897eacf951e7dbf2788ec07a996b7ea6e6a1afc1d"
           }
         ],
         "light": [
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/light-1.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/light-1.png",
             "size": 649410,
             "sha256": "3ffbf76c5f2a228be8e65d2a71f281519398fc521beda9b93f03330c783e6cf2"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/light-2.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/light-2.png",
             "size": 583551,
             "sha256": "a74c32803422d64284fa1a2a4348a9c18cdb01d5bbd97963251c3c87b6f68b0e"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/light-3.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/light-3.png",
             "size": 627827,
             "sha256": "e92240995673e817de4f8ab4b9f3ab8c88b40e53d3eccaebce05dd5ac2aa9153"
           },
           {
-            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/74e0eef3a359cd33bdee86726624d79189d6318e/meridian/screenshots/light-4.png",
+            "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/ce342397b4817eb661de95bbffea87490c6b55d3/meridian/screenshots/light-4.png",
             "size": 305604,
             "sha256": "67da9552ff0cd1cd4c076bbc2bdade24b46e7436edcc77dd335a62d6c7999314"
           }
         ]
       },
-      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/74e0eef3a359cd33bdee86726624d79189d6318e/meridian",
+      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/ce342397b4817eb661de95bbffea87490c6b55d3/meridian",
       "zip": {
-        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/meridian-1.1.1/meridian-1.1.1.zip",
-        "size": 1093322,
-        "sha256": "cac446d8f4da1819abf26a9cc107ca5b83e3675a24841ff6386e8840b50998aa"
+        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/meridian-1.2.0/meridian-1.2.0.zip",
+        "size": 1094816,
+        "sha256": "2827d43a7be2f8ab6cd37d74d4337391085daea9adb197b34121a6a3c93cba7e"
       }
     }
   ]

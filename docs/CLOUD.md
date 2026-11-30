@@ -466,7 +466,7 @@ The choice stays while the session runs. With one account chosen, **Show in File
 account; with none or several, Show in Files opens `~/Cloud`. `recentRows(…, only)`, `toggleOnly`, `liveOnly` and
 `panelAction` in `sdk/cloudmodel.js` decide it (`cloud_model_test.mjs`).
 
-In development after 0.8.9.5-beta (#244), the panel lists the files moving now under **Moving now**, between the accounts
+Since 0.8.9.6 (#244), the panel lists the files moving now under **Moving now**, between the accounts
 and Recent: an arrow (up or down), the file's name, cut with an ellipsis, and its percentage on the end side (the left in
 a right-to-left language), at most four, then "and N more". It follows the accounts chosen for Recent. lord-server's state
 gives each account a `moving` list (`state_json` in `server/src/cloud/cloud.c`): rclone's `core/stats` `transferring[]`
@@ -1240,7 +1240,7 @@ answer on GitHub and in Settings is the same.
   itself, so the person's existing library doesn't show. Not marked verified. Google Takeout or the provider's own site
   are the way to a whole library.
 
-## 20. Encrypted folders (in development for 0.8.9.6.3, #265)
+## 20. Encrypted folders (since 0.8.9.6.3, #265)
 
 The design, approved by the maintainer on 2026-11-28 with every recommended answer, is
 [docs/design/CLOUD-ENCRYPTION.md](design/CLOUD-ENCRYPTION.md); this section is what phase 1 built.

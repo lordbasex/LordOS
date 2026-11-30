@@ -11,7 +11,7 @@ looks wrong, and can ask a local language model to explain why in plain words. I
 3. **The Sentinela service**, which reads the process data the Monitor already measures and gives the model only a
    summary.
 
-Status: in development (the latest release is 0.8.9.5).
+Status: since 0.8.9.6 (off by default); the latest release is 0.8.9.6.3.
 
 ## How an alert is made
 

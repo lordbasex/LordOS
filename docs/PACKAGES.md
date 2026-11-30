@@ -258,7 +258,7 @@ with a featured banner, then the AI shelf and a shelf per category; an app's pag
 (version, size, category, distribution). The hardware suggestions moved to their own page, **For this
 computer** (below). Store → Installed shows each native LordOS app's own version.
 
-**The origins' shape (in development; the latest release is 0.8.9.5; asked by the maintainer on 2026-11-23).** Every
+**The origins' shape (since 0.8.9.6; asked by the maintainer on 2026-11-23).** Every
 package system's section (GNU/Linux apps (Debian), Flathub apps, Web apps (PWA), LordOS apps: one name each, in the
 sidebar, the titles, the search fields and Installed's filters) opens on its shop with nothing above it. Its second
 column is **Installed** (that system's installed apps), **Settings** (`apps/store/sectionsettings.js` and each system's
@@ -269,7 +269,7 @@ that section ("Search Flathub apps"); Discover and Installed search every system
 search to Discover. Sections are `src:debian`, `src:flathub`, `src:web` and `src:lordos`, with `sub` null (the shop),
 a category, `installed` or `settings` (`apps/store/installedmodel.js`).
 
-**LordOS apps, LordOS's own store (in development; the latest release is 0.8.9.5).** Its shop lists LordOS's own
+**LordOS apps, LordOS's own store (since 0.8.9.6).** Its shop lists LordOS's own
 installable apps and components as cards, from `assets/store/lordos-apps.json` (`apps/store/lordosmodel.js` reads and
 checks it: a known `kind`, an id, a package name, an `open` that is an app id or a Store page; a new native app is an
 entry and its two texts, `store.native.<id>.name` and `.summary`, in every language). Kinds: `deb` (a package of
@@ -284,9 +284,9 @@ the LordOS apps filter. Links open an item's page with `{ page: 'lordos', native
 
 ### Optional LordOS apps
 
-(0.8.9.6.3, in development; the latest release is 0.8.9.6.2. Approved by the maintainer on 2026-11-29.) **Machines** and
-**Databases** are optional: a new system (the ISO, the Raspberry Pi image, `install.sh` on Debian) doesn't have them,
-and Store → LordOS apps offers each as a card (its own icon, Install, Open, Remove) at the top of the shop.
+(Since 0.8.9.6.3. Approved by the maintainer on 2026-11-29.) **Machines** and
+**Databases** are optional: a new system from the ISO or the Raspberry Pi image doesn't have them, and Store → LordOS
+apps offers each as a card (its own icon, Install, Open, Remove) at the top of the shop.
 
 - **What is optional is the programs, not the app.** `apps/machines` and `apps/databases` stay in every desktop's
   bundle, verified with `code-manifest.json` like every native app. Their programs are two packages of LordOS's
@@ -315,7 +315,10 @@ and Store → LordOS apps offers each as a card (its own icon, Install, Open, Re
   unpack order. The Store's update installs the Recommends a new version adds (`server/src/pkg/resolve.c`
   `enqueue_new_recommends`), as apt does: every system updated from 0.8.9.6.2 or older gets both, a person who removes
   one keeps it removed (the next `lordos` recommends it already), and a new system never gets them by an update. The
-  images install no Recommends and don't name them. No migration: no file changes meaning, only owner.
+  images install no Recommends and don't name them. `install.sh` on Debian (installer version 2, 2026-11-30) installs
+  both with `lordos` on a first install, from the same release and checked against its signed `SHA256SUMS`, and on an
+  upgrade follows the same rule as the Store (installed ones move with `lordos`, a removed one stays out;
+  [INSTALL-DEBIAN.md](INSTALL-DEBIAN.md)). No migration: no file changes meaning, only owner.
 - **Removing** (the item's page, Remove): refused while a machine runs (the page says why; `prerm` refuses too, for
   apt). `lordos-machines`' `postrm` deletes root's cache of downloaded installer images and checksum lists
   (`/var/lib/lordos/machines`) and the kvm udev rule only while it says what LordOS writes, and reloads logind. It never

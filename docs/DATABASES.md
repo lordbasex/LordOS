@@ -7,7 +7,7 @@ and Console; the Relations, Triggers, Users and Processes panes only show a "lat
 Import (of data) and Preferences are not built yet (phase 2, below). It reads Sequel Ace's and
 Sequel Pro's favorites from a Mac disk or home folder (see "Importing").
 
-**An optional app since 0.8.9.6.3 (in development).** `lord-sql` is the `lordos-databases` package
+**An optional app since 0.8.9.6.3.** `lord-sql` is the `lordos-databases` package
 (`tools/iso/mkdeb-databases.sh`), which a new system doesn't have: Store → LordOS apps installs it, and a system updated
 from 0.8.9.6.2 keeps it (`lordos` recommends it). Without it Databases is out of the launcher and offered from the
 Store; removing it keeps the favorites and their passwords ([PACKAGES.md](PACKAGES.md), "Optional LordOS apps").

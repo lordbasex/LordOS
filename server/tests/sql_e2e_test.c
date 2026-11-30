@@ -342,8 +342,9 @@ static void *server(void *arg) {
         free(m.p);
     }
     if (!good) { snprintf(s->why, sizeof s->why, "wrong password data"); srv_err(s, 1045, "28000", "Access denied"); goto out; }
-    srv_ok(s, 0, 0, 0, 2, 0, NULL);
+    /* set before the OK goes out: the client may check it as soon as the OK arrives, before this thread runs again */
     s->login_ok = 1;
+    srv_ok(s, 0, 0, 0, 2, 0, NULL);
     if (s->drop_after_login) goto out;
     if (s->session) session(s);
 out:
