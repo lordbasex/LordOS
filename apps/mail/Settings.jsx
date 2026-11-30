@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { useMailPrefs, setMailPref } from './prefs.js';
+import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
 export const SECTIONS = [
@@ -22,6 +23,8 @@ export const SECTIONS = [
   { id: 'reading', Comp: Reading },
   { id: 'composing', Comp: Composing },
   { id: 'signatures', Comp: Signatures },
+  { id: 'templates', Comp: Templates },
+  { id: 'spelling', Comp: Spelling },
   { id: 'notifications', Comp: Notifications },
   { id: 'privacy', Comp: Privacy, handsDeny: true },
   { id: 'shortcuts', Comp: Shortcuts },
@@ -76,17 +79,6 @@ function Reading() {
   );
 }
 
-function Composing() {
-  const p = useMailPrefs();
-  return (
-    <GroupBox>
-      <FormRow label={t('mail.settings.composeFormat')}>
-        <Segmented small value={p.compose} onChange={(v) => setMailPref('compose', v)}
-          options={[['rich', t('mail.compose.rich')], ['markdown', t('mail.compose.markdown')], ['plain', t('mail.compose.plain')]]} />
-      </FormRow>
-    </GroupBox>
-  );
-}
 
 // the account's icon: its initials on its color (the theme's accent without one)
 export function AccountBadge({ a, title, size = 28 }) {
@@ -236,32 +228,6 @@ function Profiles({ cfg, names }) {
   );
 }
 
-function Signatures() {
-  const th = useTheme();
-  const cfg = useCfg();
-  const mail = cfg.accounts.filter((a) => a.kind === 'mail');
-  const names = accountNames(cfg.accounts);
-  const [text, setText] = useState({});
-  if (!mail.length) return <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'start' }}>{t('mail.accounts.none')}</Text>;
-  return (
-    <>
-      <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.settings.signaturesHint')}</Text>
-      {mail.map((a) => {
-        const v = text[a.id] ?? a.signature ?? '';
-        return (
-          <GroupBox key={a.id} title={names.get(a.id) || a.email}>
-            <View style={{ paddingVertical: 10, gap: 8 }}>
-              <TextArea value={v} onChange={(s) => setText((x) => ({ ...x, [a.id]: s }))} placeholder={t('mail.accounts.signaturePh')} minRows={3} />
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                <Button small disabled={v === (a.signature || '')} label={t('mail.accounts.saveSignature')} onClick={() => mailAccounts.update(a.id, { signature: v })} />
-              </View>
-            </View>
-          </GroupBox>
-        );
-      })}
-    </>
-  );
-}
 
 function Notifications() {
   const cfg = useCfg();

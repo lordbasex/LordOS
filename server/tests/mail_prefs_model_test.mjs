@@ -3,11 +3,20 @@ import assert from 'node:assert/strict';
 import { PREFS_VERSION, PREFS_DEFAULTS, MAX_DUE, normalizePrefs, setPref, dueKey, setDue, dueOf, duePresets, dueState } from '../../apps/mail/prefsmodel.js';
 
 // nothing, junk, or an older file: the defaults, at this version
-for (const raw of [null, undefined, 7, 'x', [], {}]) assert.deepEqual(normalizePrefs(raw), { ...PREFS_DEFAULTS, due: {} });
+for (const raw of [null, undefined, 7, 'x', [], {}]) assert.deepEqual(normalizePrefs(raw), { ...PREFS_DEFAULTS, due: {}, replacements: [] });
 assert.equal(normalizePrefs({ v: 0 }).v, PREFS_VERSION);
 // valid choices stay, invalid ones fall back one by one
 const p = normalizePrefs({ v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', extra: 1 });
-assert.deepEqual(p, { v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', due: {} });
+assert.deepEqual(p, { v: 2, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', due: {},
+  undoSend: 10, autocorrect: true, capitalize: true, warnSpelling: true, replacements: [] }, 'version 1 → 2: the stage 2 choices start with their defaults');
+// stage 2's choices, validated
+const q2 = normalizePrefs({ v: 2, undoSend: 30, autocorrect: false, capitalize: false, warnSpelling: false,
+  replacements: [{ from: 'teh', to: 'the' }, { from: 'TEH', to: 'x' }, { from: 'two words', to: 'x' }, { from: 'a', to: 'a' }, { from: 'b' }, 7] });
+assert.equal(q2.undoSend, 30); assert.equal(q2.autocorrect, false); assert.equal(q2.capitalize, false); assert.equal(q2.warnSpelling, false);
+assert.deepEqual(q2.replacements, [{ from: 'teh', to: 'the' }], 'one word, once, never to itself');
+assert.equal(normalizePrefs({ v: 2, undoSend: 7 }).undoSend, 10, 'only 0, 5, 10, 20 or 30 s');
+assert.equal(normalizePrefs({ v: 2, undoSend: 0 }).undoSend, 0, 'off');
+assert.equal(setPref(q2, 'undoSend', 20).undoSend, 20);
 assert.equal(normalizePrefs({ compose: 'html' }).compose, 'rich');
 assert.equal(normalizePrefs({ reading: 'left', focused: 'yes', tab: 'x', markRead: 3 }).reading, 'right');
 assert.equal(normalizePrefs({ focused: 'yes' }).focused, true);

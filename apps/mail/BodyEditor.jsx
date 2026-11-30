@@ -321,7 +321,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
   st.current.caret = caretRect;
   if (apiRef) apiRef.current = {
     // spelling and ✨ AI (sdk/editorextras.jsx): the misspelled word under a right click, the selection's offsets, a range replaced
-    spellHit: (e) => { try { return spellHitAt(spellR, text, posFromEvent(e)); } catch (err) { return null; } }, selRange: () => [lo, hi], textNow: () => text,
+    spellHit: (e) => { try { return spellHitAt(spellR, text, posFromEvent(e)); } catch (err) { return null; } }, spellCount: () => spellR.length, selRange: () => [lo, hi], textNow: () => text,
     replaceRange: (a, b, s) => replace(a, b, s, 'edit'),
     insert: (txt) => insert(txt, 'edit'), focus: () => take(),
     hasSelection: () => hi > lo, cut, copy, paste: () => paste(true), selectAll: () => { take(); setSel({ a: 0, b: text.length }); },

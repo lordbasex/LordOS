@@ -19,7 +19,8 @@
 # Settings → Flatpak's apps and an app's list; two fake installed apps, nothing run; run it in es and ar too).
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
 # mail_window_scene (Mail roadmap stage 1: the new window over a made-up lord-maild: Focused / Other, My Day, the reading pane at
-# the bottom, the Calendar view, Settings → Accounts; nothing real is read or sent).
+# the bottom, the Calendar view, Settings → Accounts; nothing real is read or sent) and mail_compose_scene (Mail roadmap stage 2: a reply in
+# the rich text editor, the From pop-up, schedule send, Undo send, the Scheduled folder, Settings → Signatures, Templates, Spelling).
 # clipboard_item_scene (0.8.9.6.3, #288: the optional clipboard icon in the bar: off by default, on, the quick panel next to it,
 # its menu, the question before clearing, the dot when the history is not saved; run it with every official theme) and
 # editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).

@@ -3,7 +3,7 @@
 // "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
 import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
-  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor } from '@lordos/sdk';
+  isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 
@@ -493,14 +493,13 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   const [list, setList] = useState(mailAccounts.list());
   const [sel, setSel] = useState(list.some((x) => x.id === initial) ? initial : list[0]?.id || null);
   const a = list.find((x) => x.id === sel);
-  const [sig, setSig] = useState(a?.signature || '');
   const [label, setLabel] = useState('');
   const [confirm, setConfirm] = useState(confirm0 && !!a);
   const [busy, setBusy] = useState(false);
   const names = accountNames(list);
   // the label field shows the person's own name for it, empty while it is only the address or a preset's name
   const ownLabel = (x) => (x && x.name && names.get(x.id) === String(x.name).trim() && x.name.trim() !== (x.email || x.user || '').trim() ? x.name.trim() : '');
-  useEffect(() => { setSig(a?.signature || ''); setLabel(ownLabel(a)); }, [sel]);
+  useEffect(() => { setLabel(ownLabel(a)); }, [sel]);
   const refresh = () => setList(mailAccounts.list());
   // the name in the sidebar (empty: its address) and the color of its dot; display fields only (brokermail.c)
   const saveLabel = () => { if (!a) return; mailAccounts.update(a.id, { name: label.trim() || (a.kind === 'dav' ? a.name : a.email || a.user || a.name) }); refresh(); };
@@ -581,9 +580,8 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
               {a.kind === 'mail' && (
                 <>
                   <Text style={{ fontSize: 12, color: th.textDim }}>{`IMAP ${a.imap?.host}:${a.imap?.port} · SMTP ${a.smtp?.host}:${a.smtp?.port}`}</Text>
-                  <Text style={{ fontSize: 12, fontWeight: 600, color: th.text, marginTop: 6 }}>{t('mail.accounts.signature')}</Text>
-                  <TextInput value={sig} onChange={setSig} placeholder={t('mail.accounts.signaturePh')} />
-                  <Button label={t('mail.accounts.saveSignature')} onClick={() => { mailAccounts.update(a.id, { signature: sig }); refresh(); }} />
+                  {/* signatures live in Settings → Signatures since Mail stage 2 (several per account; store.js) */}
+                  <View style={{ flexDirection: 'row', marginTop: 6 }}><Button label={t('mail.sig.edit')} onClick={() => wm.open('mail', { new: true, args: { settings: 'signatures' } })} /></View>
                 </>
               )}
               <View style={{ flex: 1 }} />

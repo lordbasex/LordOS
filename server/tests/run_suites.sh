@@ -707,6 +707,9 @@ EOF
     if have node; then run "mail-guide-model-test (sdk/mailguidemodel.js)" node tests/mail_guide_model_test.mjs; fi
     if have node; then run "mail-name-model-test (sdk/mailnamemodel.js)" node tests/mail_name_model_test.mjs; fi
     if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
+    if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
+    if have node; then run "mail-autocorrect-test (apps/mail/autocorrect.js)" node tests/mail_autocorrect_test.mjs; fi
+    if have node; then run "mail-sig-model-test (apps/mail/sigmodel.js, schedulemodel.js)" node tests/mail_sig_model_test.mjs; fi
     # Mail roadmap stage 1: profiles, the folder pane, the list's sections and Mail's view file
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
@@ -1059,6 +1062,8 @@ EOF
         # (Mail roadmap stage 1) Mail's window over a made-up lord-maild, its Settings window, and the 10,000-message list
         run "mail-window-scene (apps/mail/Main.jsx, Settings.jsx)" node tests/textfield_menu_test.mjs mail_window_scene.mjs
         run "mail-list10k-scene (apps/mail/List.jsx)" node tests/textfield_menu_test.mjs mail_list10k_scene.mjs
+        # (Mail roadmap stage 2) compose: rich text, Undo send, schedule send, the Scheduled folder, signatures, templates, spelling
+        run "mail-compose-scene (apps/mail/Compose.jsx, RichEditor.jsx, Scheduled.jsx, SettingsWrite.jsx)" node tests/textfield_menu_test.mjs mail_compose_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore
         run "backup-restore-scene (apps/backup/index.jsx, sdk Button)" node tests/textfield_menu_test.mjs backup_restore_scene.mjs
     else skip "notes-editor-scene" "node and the repository's node_modules (npm install)"; fi

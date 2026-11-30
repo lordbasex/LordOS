@@ -17,6 +17,8 @@ import { CATEGORY_COLORS, categoryName, folderName, safeName } from './util.js';
 import { Glyph, RailGlyph } from './glyphs.jsx';
 import { MessageView, ThreadItem, LinkSheet } from './Reading.jsx';
 import { MessageList, useSize } from './List.jsx';
+import { ScheduledList, useOutbox } from './Scheduled.jsx';
+import { scheduledRows } from './schedulemodel.js';
 import { FolderPane, Rail } from './Pane.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
@@ -55,6 +57,8 @@ export function MailMain() {
   const [rail, setRail] = useWindowState('rail', 'mail');
   const [folders, setFolders] = useState([]);
   const [src, setSrc] = useState({ kind: 'unified', folder: 'inbox' });
+  const outbox = useOutbox();                // the Scheduled folder (Mail stage 2): lord-maild's outbox and follow-ups
+  const nScheduled = scheduledRows(outbox.items, []).length;
   const [listRev, setListRev] = useState(0);
   const [sel, setSel] = useState(null);                 // list item
   const [msg, setMsg] = useState(null);
@@ -336,7 +340,7 @@ export function MailMain() {
     { label: t('mail.rail.openReminders'), onClick: () => wm.open('reminders') },
   ];
   const pane = (
-    <FolderPane folders={folders} cfg={cfg} st={st} src={src} onSrc={go} names={names} scope={scope} profiles={profiles} profile={cfg.profile}
+    <FolderPane scheduled={nScheduled} folders={folders} cfg={cfg} st={st} src={src} onSrc={go} names={names} scope={scope} profiles={profiles} profile={cfg.profile}
       onProfile={setProfile} onToggleAccount={toggleAccount} onToggleFolder={toggleFolder} onSheet={setSheet}
       rail={rail} onRail={setRail} more={railMore} width={sideW} fill={side.narrow} />
   );
@@ -376,7 +380,7 @@ export function MailMain() {
     </Toolbar>
   );
 
-  const listTitle = src.kind === 'search' ? t('mail.search.results', { q: src.q }) : src.kind === 'unified'
+  const listTitle = src.kind === 'scheduled' ? t('mail.folder.scheduled') : src.kind === 'search' ? t('mail.search.results', { q: src.q }) : src.kind === 'unified'
     ? (src.label ? categoryName(src.label, cfg) : src.filter === 'unread' ? t('mail.unread') : src.filter === 'flagged' ? t('mail.flagged')
       : src.folder && src.folder !== 'inbox' ? t(`mail.folder.${src.folder}`) : t('mail.unifiedInbox'))
     : folderName(acctFolders(src.acct).find((f) => f.name === src.folder) || { display: src.folder || '' });
@@ -418,7 +422,7 @@ export function MailMain() {
             <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.noAccounts')}</Text>
             <Button primary label={t('mail.addAccount')} onClick={() => setSheet('setup')} />
           </View>
-        ) : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs}
+        ) : src.kind === 'scheduled' ? <ScheduledList outbox={outbox} /> : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs}
           onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />}
     </View>
   );

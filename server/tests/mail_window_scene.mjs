@@ -43,7 +43,7 @@ await flush(); await flush();
 // ---- the folder pane ----
 check('Favorites and All accounts', shown(mailEn.favorites) && shown(mailEn.allAccounts));
 check('All accounts: Inbox, Sent, Drafts', shown(mailEn['folder.inbox']) && shown(mailEn['folder.sent']) && shown(mailEn['folder.drafts']));
-check('no Scheduled row before Stage 2', !shown(mailEn['folder.scheduled'] || 'Scheduled'));
+check('no Scheduled row while nothing is scheduled', !shown(mailEn['folder.scheduled'] || 'Scheduled'));
 check('each account under its label', shown('Work') && shown('Personal'));
 check('the profile switcher (a profile exists)', shown(mailEn['profiles.all']));
 

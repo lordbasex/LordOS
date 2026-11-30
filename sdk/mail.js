@@ -7,7 +7,8 @@
 //   mailRequest(op, args, { files })         → promise with the reply, or an Error with .code; files are paths, or
 //                                            { fd } in an isolated app (lord.mail.appMode)
 //   onMailEvent(fn)                          events: new, changed, folders, status, need-auth, auth-failed,
-//                                            cert, sent, send-failed, pim-changed, crash
+//                                            cert, sent, send-failed, pim-changed, crash,
+//                                            outbox-changed, followup-due, followup-resent, followup-replied (stage 2)
 //   mailConfig.get() / mailConfig.save(cfg)  the accounts file (no passwords: those live in the keyring)
 //   mailAccounts.add(account, password)      saves the account, the password in the keyring, and starts it
 //   mailAccounts.remove(id) / setPassword(id, pw) / trustCertificate(id, which, sha256)
@@ -469,6 +470,14 @@ export function startMail() {
         timeout: 12000, actions: getApp(app) ? [{ id: 'open', label: t('mail.notify.open'), run: () => wm.open(app, { args: { nonce: Date.now() } }) }] : [] });
     } else if (ev.ev === 'send-failed') {
       notify({ app: 'mail', title: t('mail.notify.sendFailed'), body: `${ev.subject || ''}\n${ev.error || ''}`, sticky: true });
+    } else if (ev.ev === 'followup-due' || ev.ev === 'followup-resent') {
+      // Mail stage 2's follow-ups, kept by lord-maild: nobody answered in time (docs/MAIL.md "Follow-ups")
+      if (isAppOff('mail') || !notifyAllowed(mailConfig.get(), ev.acct)) return;
+      const subj = String(ev.subject || '');
+      const draft = { acct: ev.acct, kind: 'reply', to: (ev.to || []).map((email) => ({ name: '', email })), subject: /^re:/i.test(subj) ? subj : `Re: ${subj}`,
+        inReplyTo: ev.msgid, references: ev.msgid };
+      notify({ app: 'mail', title: t(ev.ev === 'followup-due' ? 'mail.notify.followDue' : 'mail.notify.followResent'), body: subj || t('mail.noSubject'), sticky: ev.ev === 'followup-due',
+        actions: ev.ev === 'followup-due' ? [{ id: 'write', label: t('mail.notify.followWrite'), run: () => wm.open('mail', { new: true, args: { compose: draft } }) }] : [] });
     } else if (ev.ev === 'crash') {
       // lord-maild went away (crash or update): start it again; lord-server waits 3 s between tries
       setTimeout(() => { try { lord.mail.start(); } catch (e) { /* not available */ } }, 3500);

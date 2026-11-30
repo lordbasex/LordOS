@@ -1,12 +1,35 @@
-// Compose.jsx — the compose window: From, To/Cc/Bcc with autocomplete (Contacts and people you
-// wrote to), subject, a body in rich text (formatting buttons, drawn in place in one area), markdown (with a side preview) or
-// plain text, attachments, signature, drafts saved to the server, send now or later.
-import { View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, wm, fs, mailRequest, mailAccounts, contacts, useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, accountNames } from '@lordos/sdk';
+// Compose.jsx — the compose window (Mail roadmap stage 2, docs/MAIL.md "Compose"): From as one pop-up with the account's
+// label, address and color; To / Cc / Bcc with autocomplete (Contacts and people you wrote to); the subject; the body in
+// rich text (RichEditor: what you see is what is sent, no marks), Markdown (with a side preview) or plain text; pictures
+// in the text, attachments, signatures (one for new messages and one for replies, per account), templates, spelling with
+// autocorrect, drafts on the server, Undo send, schedule send and follow-ups.
+//
+// Sending goes through lord-maild: with Undo send the message waits in its outbox for the chosen seconds (`hold`), a
+// scheduled one until its time, and either can be taken back from there; `src` is this window's own state, so the
+// Scheduled folder's Edit opens the message again as it was written.
+import {
+  View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, tOptional, wm, fs, mailRequest, mailAccounts, contacts,
+  useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
+  accountNames, accountColor, spellLangs, spellSuggest, formatTime,
+} from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
+import { RichEditor } from './RichEditor.jsx';
+import { InlinePicture, pictureFileOk } from './Pictures.jsx';
+import { ScheduleSheet, whenText } from './Schedule.jsx';
+import { Sheet } from './Setup.jsx';
+import { FormatBar, ToolButton, LinkSheet } from './FormatBar.jsx';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
 import { mailPrefs } from './prefs.js';
+import { mailSignatures, mailTemplates } from './store.js';
+import { sigFor, sigById, addTemplate } from './sigmodel.js';
+import { FOLLOW_DAYS, followDue } from './schedulemodel.js';
+import { replaceWord, closeSuggestion, paragraphLanguages, languageAt } from './autocorrect.js';
+import {
+  emptyDoc, docEdit, docFromText, docFromMarkdown, docToMarkdown, docToText, docToHtml, docSerialize, docParse, docImages, applySignature, docInsert,
+  sigRange,
+} from './richdoc.js';
 
 // An attachment is a path (Mail in the session) or { fd, name, size } (Mail in its own process: a
 // file from the system dialog, or a cached attachment lord-server opened for it).
@@ -25,6 +48,16 @@ function parseTyped(s) {
   return { name: '', email: s.trim() };
 }
 
+// a dictionary's name: "es_AR" → "Spanish (Argentina)" in the interface language
+function tagName(tag) {
+  const [l, cc] = String(tag).split('_');
+  const lang = tOptional(`languages.${l}`) || l;
+  const country = cc ? tOptional(`countries.${cc}`) || cc : '';
+  return country ? `${lang} (${country})` : lang;
+}
+
+const rndHex = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+
 // One recipients row: chips + a field that suggests addresses as you type.
 function Recipients({ label, list, onChange, autoFocus }) {
   const th = useTheme();
@@ -41,7 +74,7 @@ function Recipients({ label, list, onChange, autoFocus }) {
   return (
     <View style={{ zIndex: sugg.length ? 20 : 1 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12 }}>
-      <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{label}</Text>
+      <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{label}</Text>
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
         {list.map((a, k) => (
           <View key={a.email + k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: emailOk(a.email) ? th.control : '#ff453a55' }}>
@@ -50,7 +83,7 @@ function Recipients({ label, list, onChange, autoFocus }) {
           </View>
         ))}
         <View style={{ flex: 1, minWidth: 140 }}>
-          <TextInput value={q} onChange={(v) => { if (/[,;]$/.test(v)) add(parseTyped(v.slice(0, -1))); else setQ(v); }} autoFocus={autoFocus}
+          <TextInput value={q} onChange={(v) => { if (/[,;]$/.test(v)) add(parseTyped(v.slice(0, -1))); else setQ(v); }} autoFocus={autoFocus} spellCheck={false} writing={false}
             onSubmit={() => (sugg[i] ? add(sugg[i]) : q.trim() && add(parseTyped(q)))}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown' && sugg.length) { setI((i + 1) % sugg.length); return true; }
@@ -66,8 +99,8 @@ function Recipients({ label, list, onChange, autoFocus }) {
           boxShadow: '0 10px 26px rgba(0,0,0,0.35)', zIndex: 30 }}>
           {sugg.map((s, k) => (
             <View key={s.email} onMouseDown={(e) => { e.stopPropagation?.(); add(s); }} style={{ padding: 6, borderRadius: 6, backgroundColor: k === i ? th.accent : 'transparent' }}>
-              <Text style={{ fontSize: 13, color: k === i ? '#fff' : th.text }}>{s.name || s.email}</Text>
-              <Text style={{ fontSize: 11, color: k === i ? '#ffffffcc' : th.textDim }}>{`${s.email}${s.src === 'contacts' ? ` · ${t('mail.compose.fromContacts')}` : ''}`}</Text>
+              <Text style={{ fontSize: 13, color: k === i ? '#fff' : th.text, textAlign: 'start' }}>{s.name || s.email}</Text>
+              <Text style={{ fontSize: 11, color: k === i ? '#ffffffcc' : th.textDim, textAlign: 'start' }}>{`${s.email}${s.src === 'contacts' ? ` · ${t('mail.compose.fromContacts')}` : ''}`}</Text>
             </View>
           ))}
         </View>
@@ -80,98 +113,227 @@ function Recipients({ label, list, onChange, autoFocus }) {
 
 const Line = ({ th }) => <View style={{ height: 1, backgroundColor: th.separator }} />;
 
-function ToolButton({ label, onClick, hint, bold, strike }) {
+// From: one pop-up with the chosen account's color, label and address (the list shows each one's)
+function FromPicker({ accounts, value, onChange }) {
   const th = useTheme();
+  const names = accountNames(accounts);
+  const cur = accounts.find((a) => a.id === value) || accounts[0];
+  const label = (a) => names.get(a.id) || a.email;
+  const items = accounts.map((a) => ({ label: label(a), detail: label(a) !== a.email ? a.email : undefined, checked: a.id === cur?.id, onClick: () => onChange(a.id) }));
   return (
-    <View onClick={onClick} style={{ minWidth: 28, height: 26, paddingHorizontal: 6, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: th.control }}>
-      <Text style={{ fontSize: 13, fontWeight: bold ? 700 : 500, color: th.text }}>{label}</Text>
-      {/* the engine has no strike-through style: a hairline across the letter */}
-      {strike ? <View style={{ position: 'absolute', left: 9, right: 9, top: 13, height: 1, backgroundColor: th.text }} /> : null}
-    </View>
+    <MenuButton minWidth={320} items={items} trigger={(open) => (
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 26, paddingHorizontal: 8, borderRadius: 6, backgroundColor: open ? th.control : 'transparent' }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: (cur && accountColor(cur)) || th.accent }} />
+        <Text style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{cur ? label(cur) : ''}</Text>
+        {cur && label(cur) !== cur.email ? <Text style={{ fontSize: 12, color: th.textDim }}>{cur.email}</Text> : null}
+        <Text style={{ fontSize: 10, color: th.textDim }}>▾</Text>
+      </View>
+    )} />
   );
 }
 
-// draft = { acct, to, cc, bcc, subject, body, format, inReplyTo, references, original, attachments: [path], draftUid, draftFolder }
+function NameSheet({ title, value, onCancel, onDone }) {
+  const th = useTheme();
+  const [name, setName] = useState(value || '');
+  return (
+    <Sheet width={380}>
+      <Text style={{ fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' }}>{title}</Text>
+      <TextInput value={name} onChange={setName} autoFocus onSubmit={() => name.trim() && onDone(name)} />
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        <Button label={t('mail.close')} onClick={onCancel} />
+        <Button primary disabled={!name.trim()} label={t('mail.compose.save')} onClick={() => onDone(name)} />
+      </View>
+    </Sheet>
+  );
+}
+
+function FollowSheet({ value, onCancel, onDone }) {
+  const th = useTheme();
+  const [days, setDays] = useState(value?.days || 3);
+  const [resend, setResend] = useState(!!value?.resend);
+  return (
+    <Sheet width={420}>
+      <Text style={{ fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t('mail.follow.title')}</Text>
+      <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.follow.detail')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={{ fontSize: 13, color: th.text }}>{t('mail.follow.after')}</Text>
+        <Dropdown small width={150} value={days} onChange={setDays} options={FOLLOW_DAYS.map((n) => [n, t('mail.follow.days', { count: n })])} />
+      </View>
+      <Checkbox checked={resend} onChange={setResend} label={t('mail.follow.resend')} />
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+        {value ? <Button label={t('mail.follow.off')} onClick={() => onDone(null)} /> : null}
+        <Button label={t('mail.close')} onClick={onCancel} />
+        <Button primary label={t('mail.follow.ok')} onClick={() => onDone({ days, resend })} />
+      </View>
+    </Sheet>
+  );
+}
+
+// The rich text body a draft starts with: what it brought (a mailto's body), the quoted original of a reply (or the
+// forwarded one as it was) under its header line, and the account's signature for new messages or for replies.
+function startDoc(initial, acct, sigs) {
+  if (initial?.src?.doc) return docParse(initial.src.doc);
+  let d = initial?.quote ? emptyDoc() : docFromText(initial?.body || '');
+  if (initial?.quote) {
+    d = docEdit(d, 0, 0, `\n\n${initial.quote.head}\n`, 0);
+    const q = docFromText(initial.quote.text || '', { quote: !!initial.quote.quoted });
+    d = docInsert(d, d.text.length, d.text.length, q);
+  }
+  if (!initial?.noSignature) {
+    const sig = sigFor(sigs, acct, initial?.kind === 'reply' || initial?.kind === 'forward' ? 'reply' : 'new');
+    if (sig) d = applySignature(d, docParse(sig.doc), { place: sigs.place });
+  }
+  return d;
+}
+const startSigId = (initial, acct, sigs) => initial?.src?.sigId ?? (initial?.noSignature ? '' : (sigFor(sigs, acct, initial?.kind === 'reply' || initial?.kind === 'forward' ? 'reply' : 'new')?.id || ''));
+
+// the Markdown or plain text body (the older modes): the signature after "-- " as before
+function startBody(initial, acct, sigs, format) {
+  if (initial?.src && typeof initial.src.body === 'string') return initial.src.body;
+  let body = initial?.body || '';
+  const sig = initial?.noSignature ? null : sigFor(sigs, acct, initial?.kind ? 'reply' : 'new');
+  if (sig) {
+    const sd = docParse(sig.doc);
+    const s = format === 'plain' ? docToText(sd) : docToMarkdown(sd);
+    body = `${body ? '' : '\n\n'}\n\n-- \n${s}${body ? `\n\n${body}` : ''}`.replace(/^\n\n\n/, '\n\n');
+  }
+  return body;
+}
+
+// draft = { acct, to, cc, bcc, subject, body, format, kind, quote, inReplyTo, references, original, attachments: [path], src, draftUid, draftFolder }
 export function Compose({ draft: initial }) {
   const th = useTheme();
   const { id: wid } = useAppWindow();
   const accounts = mailAccounts.list().filter((a) => a.kind === 'mail');
-  const fromNames = accountNames(accounts);
+  const sigs = mailSignatures.get();
   const [d, setD] = useState(() => {
-    const acct = initial?.acct && accounts.some((a) => a.id === initial.acct) ? initial.acct : accounts[0]?.id;
-    const a = accounts.find((x) => x.id === acct);
-    let body = initial?.body || '';
-    if (a?.signature && !initial?.noSignature) body = `${body ? '' : '\n\n'}${body.startsWith('\n') ? '' : ''}\n\n-- \n${a.signature}${body ? `\n\n${body}` : ''}`.replace(/^\n\n\n/, '\n\n');
-    // new messages start in the format chosen in Settings → Composing (Mail's view file)
-    return { to: [], cc: [], bcc: [], subject: '', format: mailPrefs.get().compose, attachments: [], ...initial, acct, body };
+    const src = initial?.src || {};
+    const want = src.acct || initial?.acct;
+    const acct = want && accounts.some((a) => a.id === want) ? want : accounts[0]?.id;
+    const format = src.format || initial?.format || mailPrefs.get().compose;
+    const base = { to: [], cc: [], bcc: [], subject: '', attachments: [], ...initial, ...(initial?.src ? { to: src.to || [], cc: src.cc || [], bcc: src.bcc || [], subject: src.subject || '',
+      inReplyTo: src.inReplyTo, references: src.references, original: src.original, kind: src.kind } : {}) };
+    delete base.src;
+    return { ...base, acct, format, body: format === 'rich' ? '' : startBody(initial, acct, sigs, format), doc: format === 'rich' ? startDoc(initial, acct, sigs) : emptyDoc(),
+      sigId: startSigId(initial, acct, sigs), pics: initial?.pics || {}, followUp: src.followUp || null };
   });
-  const [showCc, setShowCc] = useState(!!(initial?.cc?.length || initial?.bcc?.length));
+  const [imgs, setImgs] = useState({});              // picture key → its drawn size
+  const [showCc, setShowCc] = useState(!!(initial?.cc?.length || initial?.bcc?.length || initial?.src?.cc?.length || initial?.src?.bcc?.length));
   const [preview, setPreview] = useState(true);
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState(null);         // 'attach' | 'picture'
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
-  const [later, setLater] = useState(false);
+  const [sheet, setSheet] = useState(null);           // 'schedule' | 'follow' | 'template' | { link } | 'spell'
+  const [savedAt, setSavedAt] = useState(0);
+  const [held, setHeld] = useState(null);             // { id, until }: Undo send
+  const [, tick] = useState(0);
+  const [fmt, setFmt] = useState(null);               // the editor's formatting at the caret (the toolbar's state)
+  const [caret, setCaret] = useState(0);
   const dirty = useRef(false);
   const ed = useRef(null);
   const bodyBox = useRef(null);
-  const [ctx, setCtx] = useState(null);       // the body's right-click menu: { x, y, items }
-  const [job, setJob] = useState(null);       // ✨ AI's panel on the selection (sdk/writing.jsx)
+  const [ctx, setCtx] = useState(null);
+  const [job, setJob] = useState(null);
+  const cidSalt = useRef(rndHex()).current;
   const set = (patch) => { dirty.current = true; setD((x) => ({ ...x, ...patch })); };
+  const prefs = mailPrefs.get();
+  const account = accounts.find((a) => a.id === d.acct);
 
   useEffect(() => { wm.setTitle(wid, d.subject || t('mail.compose.newMessage')); }, [d.subject]);
-  // files held as fds (isolated Mail) are closed with the window
   const atts = useRef(d.attachments);
   atts.current = d.attachments;
-  useEffect(() => () => { for (const p of atts.current) closeFileFd(p); }, []);
+  const picsRef = useRef(d.pics);
+  picsRef.current = d.pics;
+  useEffect(() => () => { for (const p of atts.current) closeFileFd(p); for (const p of Object.values(picsRef.current)) closeFileFd(p.file); }, []);
 
+  // ---- what is sent ----
   const payload = () => {
-    const html = d.format === 'plain' ? undefined : mdToHtml(d.body);
-    const text = d.format === 'plain' ? d.body : mdToText(d.body);
-    return {
-      acct: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, text, ...(html ? { html } : {}),
-      attachments: d.attachments.map((p) => ({ name: attName(p) })),
+    const base = {
+      acct: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject,
       ...(d.inReplyTo ? { inReplyTo: d.inReplyTo } : {}), ...(d.references ? { references: d.references } : {}),
       ...(d.original ? { original: d.original } : {}),
       ...(d.draftUid ? { draftUid: d.draftUid, draftFolder: d.draftFolder } : {}),
     };
+    const meta = d.attachments.map((p) => ({ name: attName(p) }));
+    const files = [...d.attachments];
+    if (d.format !== 'rich') {
+      const html = d.format === 'plain' ? undefined : mdToHtml(d.body);
+      const text = d.format === 'plain' ? d.body : mdToText(d.body);
+      return { args: { ...base, text, ...(html ? { html } : {}), attachments: meta }, files, cids: {} };
+    }
+    // rich text: the pictures in the text go with it as inline parts (multipart/related), each by its cid
+    const cids = {};
+    const sigImages = [];
+    docImages(d.doc).forEach((k, i) => {
+      const cid = `img${i + 1}.${cidSalt}`;
+      if (k.startsWith('sig:')) { cids[k] = cid; sigImages.push({ cid, id: k.slice(4) }); } else if (d.pics[k]) { cids[k] = cid; files.push(d.pics[k].file); meta.push({ name: d.pics[k].name, cid }); }
+    });
+    const nameOf = (k) => (d.pics[k]?.name || (k.startsWith('sig:') ? t('mail.sig.logo') : ''));
+    const html = docToHtml(d.doc, { img: (k) => (cids[k] ? { cid: cids[k], name: nameOf(k), w: imgs[k]?.w, h: imgs[k]?.h } : null) });
+    const text = docToText(d.doc, { imgName: nameOf });
+    return { args: { ...base, text, html, attachments: meta, ...(sigImages.length ? { sigImages } : {}) }, files, cids };
   };
+  // this window's own state, kept with a scheduled message so Edit opens it as it was written
+  const srcOf = (cids) => ({
+    v: 1, format: d.format, acct: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, kind: d.kind, sigId: d.sigId,
+    inReplyTo: d.inReplyTo, references: d.references, original: d.original, followUp: d.followUp,
+    ...(d.format === 'rich' ? { doc: docSerialize(d.doc), cids } : { body: d.body }),
+  });
 
   const saveDraft = async (quiet) => {
     if (!d.acct) return;
     try {
-      const r = await mailRequest('draft', { ...payload(), replace: d.draftUid || 0, format: d.format }, { files: d.attachments });
+      const p = payload();
+      const r = await mailRequest('draft', { ...p.args, replace: d.draftUid || 0, format: d.format }, { files: p.files });
       dirty.current = false;
       if (r.uid) setD((x) => ({ ...x, draftUid: r.uid, draftFolder: x.draftFolder || 'Drafts' }));
-      if (!quiet) setBusy(t('mail.compose.draftSaved'));
-      setTimeout(() => setBusy(''), 1500);
+      setSavedAt(Date.now());
+      if (!quiet) { setBusy(t('mail.compose.draftSaved')); setTimeout(() => setBusy(''), 1500); }
     } catch (e) { if (!quiet) setErr(e.message); }
   };
+  useEffect(() => { const id = setInterval(() => { if (dirty.current && !held) saveDraft(true); }, 30000); return () => clearInterval(id); }, [d, held]);
 
-  // autosave every 30 s while there are changes
-  useEffect(() => { const id = setInterval(() => { if (dirty.current) saveDraft(true); }, 30000); return () => clearInterval(id); }, [d]);
-
-  const send = async (sendAt) => {
+  const misspelled = () => (ed.current?.spellCount ? ed.current.spellCount() : 0);
+  // checks, then the request: now (with Undo send it waits in the outbox), or at sendAt
+  const send = async (sendAt, { skipSpell = false } = {}) => {
     setErr('');
     const all = [...d.to, ...d.cc, ...d.bcc];
     if (!all.length) { setErr(t('mail.compose.noRecipients')); return; }
     const bad = all.find((a) => !emailOk(a.email));
     if (bad) { setErr(t('mail.compose.badAddress', { addr: bad.email })); return; }
+    if (!skipSpell && prefs.warnSpelling && misspelled() > 0) { setSheet({ spell: sendAt || 0 }); return; }
+    const p = payload();
+    const undo = !sendAt && prefs.undoSend > 0 ? prefs.undoSend : 0;
+    const follow = d.followUp ? { followUp: { due: followDue(sendAt || Date.now(), d.followUp.days), resend: !!d.followUp.resend } } : {};
+    const extra = sendAt ? { sendAt, src: srcOf(p.cids) } : undo ? { hold: true, sendAt: Date.now() + undo * 1000, src: srcOf(p.cids) } : {};
     setBusy(t('mail.compose.sending'));
     try {
-      const r = await mailRequest('send', { ...payload(), ...(sendAt ? { sendAt } : {}) }, { files: d.attachments });
+      const r = await mailRequest('send', { ...p.args, ...extra, ...follow }, { files: p.files });
       dirty.current = false;
-      setBusy(r.scheduled ? t('mail.compose.scheduled') : t('mail.compose.sent'));
-      setTimeout(() => wm.close(wid), 600);
+      if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
+      setBusy(r.scheduled ? t('mail.compose.scheduledFor', { when: whenText(sendAt || Date.now()) }) : t('mail.compose.sent'));
+      setTimeout(() => wm.close(wid), r.scheduled ? 1400 : 600);
     } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.message}`); }
+  };
+  // Undo send: the countdown, then the window closes (the message is lord-maild's: it goes even if the window closes)
+  useEffect(() => {
+    if (!held) return undefined;
+    const id = setInterval(() => { if (Date.now() >= held.until) { clearInterval(id); setBusy(t('mail.compose.sent')); setTimeout(() => wm.close(wid), 500); } else tick((n) => n + 1); }, 250);
+    return () => clearInterval(id);
+  }, [held]);
+  const undoSend = async () => {
+    const h = held;
+    if (!h) return;
+    try { await mailRequest('outbox-cancel', { id: h.id }); setHeld(null); dirty.current = true; setBusy(t('mail.compose.undone')); setTimeout(() => setBusy(''), 1500); } catch (e) { setHeld(null); setErr(t('mail.compose.tooLate')); }
   };
 
   useEffect(() => {
     wm.setCloseGuard?.(wid, () => {
-      if (!dirty.current) return true;
+      if (!dirty.current || held) return true;
       saveDraft(true);
       return true;
     });
-  }, [wid, d]);
+  }, [wid, d, held]);
 
   useKeyboard((e) => {
     const m = e.ctrl || e.meta;
@@ -181,48 +343,133 @@ export function Compose({ draft: initial }) {
     return false;
   });
 
-  const tomorrow8 = () => { const x = new Date(); x.setDate(x.getDate() + 1); x.setHours(8, 0, 0, 0); return +x; };
-  const monday8 = () => { const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); x.setHours(8, 0, 0, 0); return +x; };
-  const colors = { text: th.text, dim: th.textDim, heading: th.text, code: th.accent, accent: th.accent, italic: th.mode === 'dark' ? '#d9cffb' : '#5b4aa3', selection: `${th.accent}55`, caret: th.accent,
+  // ---- formats, signatures, templates ----
+  const switchFormat = (format) => {
+    if (format === d.format) return;
+    if (d.format === 'rich') set({ format, body: format === 'plain' ? docToText(d.doc) : docToMarkdown(d.doc) });
+    else if (format === 'rich') set({ format, doc: d.format === 'plain' ? docFromText(d.body) : docFromMarkdown(d.body) });
+    else set({ format });
+  };
+  const putSignature = (id, doc0 = d.doc) => {
+    const s = sigById(sigs, id);
+    return applySignature(doc0, s ? docParse(s.doc) : null, { place: sigs.place });
+  };
+  const chooseSignature = (id) => {
+    if (d.format === 'rich') { const nd = putSignature(id); if (ed.current?.replaceDoc) ed.current.replaceDoc(nd); set({ doc: nd, sigId: id }); return; }
+    const s = sigById(sigs, id);
+    const body = d.body.replace(/\n*-- \n[\s\S]*$/, '');
+    const sd = s ? docParse(s.doc) : null;
+    set({ sigId: id, body: sd ? `${body}\n\n-- \n${d.format === 'plain' ? docToText(sd) : docToMarkdown(sd)}` : body });
+  };
+  const changeAccount = (acct) => {
+    if (acct === d.acct) return;
+    const kind = d.kind ? 'reply' : 'new';
+    const oldDefault = sigFor(sigs, d.acct, kind)?.id || '';
+    const next = sigFor(sigs, acct, kind)?.id || '';
+    set({ acct });
+    // the signature follows the account when it was the old account's own
+    if (d.sigId === oldDefault && next !== d.sigId) setTimeout(() => chooseSignature(next), 0);
+  };
+  const insertTemplate = (tp) => {
+    const piece = docParse(tp.doc);
+    if (!d.subject && tp.subject) set({ subject: tp.subject });
+    if (d.format === 'rich') { ed.current?.insertDoc?.(piece); return; }
+    ed.current?.insert?.(d.format === 'plain' ? docToText(piece) : docToMarkdown(piece));
+  };
+  const saveTemplate = (name) => {
+    let doc = d.format === 'rich' ? d.doc : d.format === 'plain' ? docFromText(d.body) : docFromMarkdown(d.body);
+    const sr = sigRange(doc);
+    if (sr) doc = docEdit(doc, sr[0], sr[1], '', 0);     // a template is the text, not the signature
+    mailTemplates.set((tp) => addTemplate(tp, { name, subject: d.subject, doc }));
+    setBusy(t('mail.tpl.saved'));
+    setTimeout(() => setBusy(''), 1500);
+  };
+
+  // ---- pictures and attachments ----
+  const addFiles = (kind, list) => {
+    const files = [].concat(list).filter(Boolean);
+    if (kind === 'attach') { set({ attachments: [...d.attachments, ...files.filter((p) => !d.attachments.includes(p))].slice(0, 15) }); return; }
+    const pics = { ...d.pics };
+    for (const f of files) {
+      if (!pictureFileOk(attName(f))) { setErr(t('mail.fmt.notPicture')); closeFileFd(f); continue; }
+      const key = `f${Object.keys(pics).length + 1}${rndHex().slice(0, 4)}`;
+      pics[key] = { file: f, name: attName(f), size: attSize(f) };
+      ed.current?.insertImage?.(key);
+    }
+    set({ pics });
+  };
+  const pick = (kind) => {
+    if (!isolatedPim()) { setPicker(kind); return; }
+    let f = null;
+    try { f = pickFileFd(); } catch (e) { setErr(e.message); }
+    if (f) addFiles(kind, [f]);
+  };
+
+  // ---- spelling ----
+  const langs = spellLangs();
+  const text = d.format === 'rich' ? d.doc.text : d.body;
+  const paraLangs = langs.length ? paragraphLanguages(text, langs) : [];
+  const langNow = langs.length ? languageAt(paraLangs, caret) : '';
+  const autocorrect = d.format === 'rich' && prefs.autocorrect ? {
+    replace: (word, txt, at) => replaceWord(word, { replacements: prefs.replacements, capitalize: prefs.capitalize, text: txt, at }),
+    suggest: async (word) => closeSuggestion(word, await spellSuggest(word)),
+  } : (d.format === 'rich' && prefs.capitalize ? { replace: (word, txt, at) => replaceWord(word, { capitalize: true, text: txt, at }) } : null);
+
+  const colors = { text: th.text, dim: th.textDim, heading: th.text, code: th.accent, accent: th.accent, link: th.mode === 'dark' ? '#6cb4ff' : '#1a63d8',
+    italic: th.mode === 'dark' ? '#d9cffb' : '#5b4aa3', selection: `${th.accent}55`, caret: th.accent, quoteBar: th.separator,
     popupBg: th.windowBg, popupText: th.text, border: th.separator };
   const fmtOpts = [['rich', t('mail.compose.rich')], ['markdown', t('mail.compose.markdown')], ['plain', t('mail.compose.plain')]];
   const wrapSel = (a, b = a) => ed.current?.wrap?.(a, b) ?? ed.current?.insert?.(`${a}${b}`);
+  const doFmt = (fn) => { fn(ed.current); setTimeout(() => ed.current?.focus?.(), 0); };
+  const accountSigs = sigs.list;
+  const sigItems = [
+    { label: t('mail.sig.none'), checked: !d.sigId, onClick: () => chooseSignature('') },
+    ...accountSigs.map((s) => ({ label: s.name, checked: d.sigId === s.id, onClick: () => chooseSignature(s.id) })),
+    '-',
+    { label: t('mail.sig.edit'), onClick: () => wm.open('mail', { new: true, args: { settings: 'signatures' } }) },
+  ];
+  const tplItems = [
+    ...mailTemplates.get().list.map((tp) => ({ label: tp.name, detail: tp.subject || undefined, onClick: () => insertTemplate(tp) })),
+    ...(mailTemplates.get().list.length ? ['-'] : []),
+    { label: t('mail.tpl.saveAs'), onClick: () => setSheet('template') },
+    { label: t('mail.tpl.manage'), onClick: () => wm.open('mail', { new: true, args: { settings: 'templates' } }) },
+  ];
+  const sendItems = [
+    { label: t('mail.compose.sendNow'), detail: 'Ctrl+⏎', onClick: () => send() },
+    { label: t('mail.compose.scheduleSend'), onClick: () => setSheet('schedule') },
+    { label: d.followUp ? t('mail.follow.on', { count: d.followUp.days }) : t('mail.follow.menu'), checked: !!d.followUp, onClick: () => setSheet('follow') },
+  ];
+  const left = held ? Math.max(0, Math.ceil((held.until - Date.now()) / 1000)) : 0;
   return (
     <View style={{ flex: 1, backgroundColor: th.windowBg }}>
       {/* toolbar */}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 46 }}>
-        <Button primary label={`➤ ${t('mail.compose.send')}`} onClick={() => send()} />
-        <Button label={t('mail.compose.later')} onClick={() => setLater(!later)} />
-        <Button label={`📎 ${t('mail.compose.attach')}`} onClick={() => {
-          if (!isolatedPim()) { setPicker(true); return; }
-          // the system's file dialog: this process receives only the chosen file
-          let f = null;
-          try { f = pickFileFd(); } catch (e) { setErr(e.message); }
-          if (f) set({ attachments: [...d.attachments, f].slice(0, 15) });
-        }} />
-        <Button label={t('mail.compose.saveDraft')} onClick={() => saveDraft()} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <Button primary label={`➤ ${t('mail.compose.send')}`} onClick={() => send()} disabled={!!held} />
+          <MenuButton icon="▾" title={t('mail.compose.sendOptions')} items={sendItems} small />
+        </View>
+        <Button label={`📎 ${t('mail.compose.attach')}`} onClick={() => pick('attach')} />
+        <MenuButton label={t('mail.sig.menu')} icon="✍" items={sigItems} small />
+        <MenuButton label={t('mail.tpl.menu')} icon="▤" items={tplItems} small />
+        <Button label={`🕘 ${t('mail.compose.later')}`} onClick={() => setSheet('schedule')} />
         <View style={{ flex: 1 }} />
-        <Segmented small options={fmtOpts} value={d.format} onChange={(format) => set({ format })} />
+        <Segmented small options={fmtOpts} value={d.format} onChange={switchFormat} />
       </View>
       <Line th={th} />
-      {later && (
-        <View style={{ position: 'absolute', left: 110, top: 44, padding: 6, borderRadius: 8, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, zIndex: 40,
-          boxShadow: '0 10px 26px rgba(0,0,0,0.35)', gap: 2 }}>
-          {[[t('mail.compose.in1h'), () => Date.now() + 3600000], [t('mail.compose.tomorrow8'), tomorrow8], [t('mail.compose.monday8'), monday8]].map(([label, at]) => (
-            <View key={label} onClick={() => { setLater(false); send(at()); }} style={{ padding: 6, borderRadius: 6 }}><Text style={{ fontSize: 13, color: th.text }}>{label}</Text></View>
-          ))}
-        </View>
-      )}
       {/* headers */}
-      {accounts.length > 1 && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12 }}>
-          <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.compose.from')}</Text>
-          {/* one compact pop-up: the chosen account's name and address (sdk/mailnamemodel.js), the others in its list */}
-          <Dropdown small width={380} value={d.acct} onChange={(acct) => set({ acct })}
-            options={accounts.map((a) => { const nm = fromNames.get(a.id) || a.email; return [a.id, nm && nm !== a.email ? `${nm} <${a.email}>` : a.email]; })} />
+      {accounts.length > 0 && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12 }}>
+          <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.from')}</Text>
+          <FromPicker accounts={accounts} value={d.acct} onChange={changeAccount} />
+          <View style={{ flex: 1 }} />
+          {d.followUp ? (
+            <View onClick={() => setSheet('follow')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: `${th.accent}33` }}>
+              <Text style={{ fontSize: 11, color: th.text }}>{d.followUp.resend ? t('mail.follow.chipResend', { count: d.followUp.days }) : t('mail.follow.chip', { count: d.followUp.days })}</Text>
+            </View>
+          ) : null}
         </View>
       )}
-      {accounts.length > 1 && <Line th={th} />}
+      {accounts.length > 0 && <Line th={th} />}
       <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} autoFocus={!d.to.length} />
       {showCc ? (
         <>
@@ -230,14 +477,15 @@ export function Compose({ draft: initial }) {
           <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} />
         </>
       ) : (
-        <Text onClick={() => setShowCc(true)} style={{ position: 'absolute', right: 14, top: accounts.length > 1 ? 86 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
+        <Text onClick={() => setShowCc(true)} style={{ position: 'absolute', right: 14, top: accounts.length > 0 ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 12 }}>
-        <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.compose.subject')}</Text>
+        <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.subject')}</Text>
         <View style={{ flex: 1 }}><TextInput value={d.subject} onChange={(subject) => set({ subject })} style={{ backgroundColor: 'transparent', borderWidth: 0 }} /></View>
       </View>
       <Line th={th} />
-      {d.format !== 'plain' && (
+      {d.format === 'rich' && <FormatBar api={ed} fmt={fmt} onLink={() => setSheet({ link: ed.current?.linkAt?.() || null })} onPicture={() => pick('picture')} />}
+      {d.format === 'markdown' && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 36 }}>
           <ToolButton label="B" bold onClick={() => wrapSel('**')} />
           <ToolButton label="I" onClick={() => wrapSel('*')} />
@@ -248,37 +496,29 @@ export function Compose({ draft: initial }) {
           <ToolButton label="🔗" onClick={() => ed.current?.link?.()} />
           <ToolButton label="</>" onClick={() => wrapSel('`')} />
           <View style={{ flex: 1 }} />
-          {d.format === 'markdown' && <Button small plain label={preview ? t('mail.compose.hidePreview') : t('mail.compose.showPreview')} onClick={() => setPreview(!preview)} />}
+          <Button small plain label={preview ? t('mail.compose.hidePreview') : t('mail.compose.showPreview')} onClick={() => setPreview(!preview)} />
         </View>
       )}
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View ref={bodyBox} style={{ flex: 1 }}>
-          <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0} rich={d.format === 'rich'}
-            onContextMenu={(e) => {
-              const api = ed.current;
-              const base = [
-                { label: t('mail.compose.cut'), hint: 'Ctrl+X', disabled: !api?.hasSelection?.(), onClick: () => ed.current?.cut?.() },
-                { label: t('mail.compose.copy'), hint: 'Ctrl+C', disabled: !api?.hasSelection?.(), onClick: () => ed.current?.copy?.() },
-                { label: t('mail.compose.paste'), hint: 'Ctrl+V', onClick: () => ed.current?.paste?.() },
-                '-',
-                { label: t('mail.compose.selectAll'), hint: 'Ctrl+A', onClick: () => ed.current?.selectAll?.() },
-              ];
-              // spelling first, ✨ AI with a selection (sdk/editorextras.jsx); the model's text comes back only on Replace
-              const at = bodyBox.current ? e.local(bodyBox.current) : { x: e.x, y: e.y };
-              const range = api?.selRange?.() || [0, 0], selected = range[1] > range[0] ? api.textNow().slice(range[0], range[1]) : '';
-              const items = editorMenuRows({ base, hit: api?.spellHit?.(e), selected, onReplaceWord: (a, b, w) => ed.current?.replaceRange?.(a, b, w),
-                openWriting: (o) => setJob({ ...o, text: selected, range, at }), refresh: (rows) => setCtx((c) => (c && c.at === at ? { ...c, items: rows } : c)) });
-              setCtx({ ...at, at, items });
-            }} />
+          {d.format === 'rich' ? (
+            <RichEditor doc={d.doc} onChange={(doc) => set({ doc })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} imgs={imgs} autocorrect={autocorrect}
+              onSel={(a) => { setCaret(a); setFmt(ed.current?.state?.() || null); }}
+              renderImage={(k, w, h) => <InlinePicture k={k} pic={d.pics[k]} w={w} h={h} onSize={(key, sz) => setImgs((m) => (m[key] && m[key].w === sz.w ? m : { ...m, [key]: sz }))} />}
+              onLinkRequest={(link) => setSheet({ link })} onPasteImage={() => pick('picture')}
+              onContextMenu={(e) => openMenu(e)} />
+          ) : (
+            <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0}
+              onContextMenu={(e) => openMenu(e)} />
+          )}
           {ctx && (
             <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={ctx.items}
               bounds={{ w: bodyBox.current ? lord.getLayout(bodyBox.current.id)[2] : 600, h: bodyBox.current ? lord.getLayout(bodyBox.current.id)[3] : 400 }} />
           )}
           {job && <WritingPanel anchor={bodyBox} at={job.at} job={job} onClose={() => setJob(null)}
             bounds={{ w: bodyBox.current ? lord.getLayout(bodyBox.current.id)[2] : 600, h: bodyBox.current ? lord.getLayout(bodyBox.current.id)[3] : 400 }}
-            onReplace={(txt) => { const api = ed.current; if (!api || api.textNow().slice(job.range[0], job.range[1]) !== job.text) return false; api.replaceRange(job.range[0], job.range[1], txt); return true; }} />}
+            onReplace={(txt) => { const a = ed.current; if (!a || a.textNow().slice(job.range[0], job.range[1]) !== job.text) return false; a.replaceRange(job.range[0], job.range[1], txt); return true; }} />}
         </View>
-        {/* the side preview: Markdown only (rich text is drawn in place, BodyEditor rich) */}
         {d.format === 'markdown' && preview && <View style={{ width: 1, backgroundColor: th.separator }} />}
         {d.format === 'markdown' && preview && (
           <View style={{ flex: 1, backgroundColor: th.mode === 'dark' ? '#00000022' : '#f7f7f7' }}>
@@ -288,25 +528,59 @@ export function Compose({ draft: initial }) {
       </View>
       {d.attachments.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10 }}>
-          {d.attachments.map((p) => {
-            const size = attSize(p);
-            return (
-              <View key={attKey(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 8, backgroundColor: th.control }}>
-                <Text style={{ fontSize: 12, color: th.text }}>{`📄 ${attName(p)}`}</Text>
-                <Text style={{ fontSize: 11, color: th.textDim }}>{formatSize(size)}</Text>
-                <Text onClick={() => { closeFileFd(p); set({ attachments: d.attachments.filter((x) => x !== p) }); }} style={{ fontSize: 11, color: th.textDim }}>✕</Text>
-              </View>
-            );
-          })}
+          {d.attachments.map((p) => (
+            <View key={attKey(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 8, backgroundColor: th.control }}>
+              <Text style={{ fontSize: 12, color: th.text }}>{`📄 ${attName(p)}`}</Text>
+              <Text style={{ fontSize: 11, color: th.textDim }}>{formatSize(attSize(p))}</Text>
+              <Text onClick={() => { closeFileFd(p); set({ attachments: d.attachments.filter((x) => x !== p) }); }} style={{ fontSize: 11, color: th.textDim }}>✕</Text>
+            </View>
+          ))}
         </View>
       )}
-      {(err || busy) && (
-        <View style={{ paddingHorizontal: 12, height: 26, justifyContent: 'center', backgroundColor: err ? '#ff453a22' : th.control }}>
-          <Text style={{ fontSize: 12, color: err ? '#ff453a' : th.text }}>{err || busy}</Text>
+      {held ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 36, backgroundColor: `${th.accent}33` }}>
+          <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{t('mail.compose.sendingIn', { count: left })}</Text>
+          <Button small primary label={t('mail.compose.undo')} onClick={undoSend} />
         </View>
+      ) : null}
+      {/* the status line: spelling, the paragraph's language, the draft */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 26, backgroundColor: err ? '#ff453a22' : th.control }}>
+        {err ? <Text style={{ flex: 1, fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{err}</Text> : (
+          <>
+            {misspelled() > 0 ? <Text style={{ fontSize: 12, color: '#ff6961' }}>{`● ${t('mail.spell.count', { count: misspelled() })}`}</Text> : null}
+            {langNow ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.spell.lang', { lang: tagName(langNow) })}</Text> : null}
+            <View style={{ flex: 1 }} />
+            <Text style={{ fontSize: 12, color: th.textDim }}>{busy || (savedAt ? t('mail.compose.savedAt', { time: formatTime(new Date(savedAt)) }) : '')}</Text>
+          </>
+        )}
+      </View>
+      {picker && <FilePicker multiple={picker === 'attach'} title={picker === 'attach' ? t('mail.compose.attachTitle') : t('mail.fmt.pictureTitle')} onClose={() => setPicker(null)}
+        onPick={(paths) => { const k = picker; setPicker(null); addFiles(k, paths); }} />}
+      {sheet === 'schedule' && <ScheduleSheet account={account} onCancel={() => setSheet(null)} onSchedule={(ms) => { setSheet(null); send(ms); }} />}
+      {sheet === 'follow' && <FollowSheet value={d.followUp} onCancel={() => setSheet(null)} onDone={(v) => { setSheet(null); set({ followUp: v }); }} />}
+      {sheet === 'template' && <NameSheet title={t('mail.tpl.saveTitle')} value={d.subject} onCancel={() => setSheet(null)} onDone={(name) => { setSheet(null); saveTemplate(name); }} />}
+      {sheet && typeof sheet === 'object' && 'link' in sheet && <LinkSheet link={sheet.link} onCancel={() => setSheet(null)} onDone={(href, label) => { setSheet(null); doFmt((a) => a?.link(href, label)); }} />}
+      {sheet && typeof sheet === 'object' && 'spell' in sheet && (
+        <ConfirmDialog title={t('mail.spell.warnTitle', { count: misspelled() })} detail={t('mail.spell.warnDetail')} okLabel={t('mail.spell.sendAnyway')} cancelLabel={t('mail.spell.review')}
+          onCancel={() => { setSheet(null); ed.current?.focus?.(); }} onOk={() => { const at = sheet.spell; setSheet(null); send(at || undefined, { skipSpell: true }); }} />
       )}
-      {picker && <FilePicker multiple title={t('mail.compose.attachTitle')} onClose={() => setPicker(false)}
-        onPick={(paths) => { setPicker(false); set({ attachments: [...d.attachments, ...[].concat(paths).filter((p) => !d.attachments.includes(p))].slice(0, 15) }); }} />}
     </View>
   );
+
+  function openMenu(e) {
+    const a = ed.current;
+    const base = [
+      { label: t('mail.compose.cut'), hint: 'Ctrl+X', disabled: !a?.hasSelection?.(), onClick: () => ed.current?.cut?.() },
+      { label: t('mail.compose.copy'), hint: 'Ctrl+C', disabled: !a?.hasSelection?.(), onClick: () => ed.current?.copy?.() },
+      { label: t('mail.compose.paste'), hint: 'Ctrl+V', onClick: () => ed.current?.paste?.() },
+      '-',
+      { label: t('mail.compose.selectAll'), hint: 'Ctrl+A', onClick: () => ed.current?.selectAll?.() },
+    ];
+    const at = bodyBox.current ? e.local(bodyBox.current) : { x: e.x, y: e.y };
+    const range = a?.selRange?.() || [0, 0], selected = range[1] > range[0] ? a.textNow().slice(range[0], range[1]) : '';
+    const items = editorMenuRows({ base, hit: a?.spellHit?.(e), selected, onReplaceWord: (x, y, w) => ed.current?.replaceRange?.(x, y, w),
+      openWriting: (o) => setJob({ ...o, text: selected, range, at }), refresh: (rows) => setCtx((c) => (c && c.at === at ? { ...c, items: rows } : c)) });
+    setCtx({ ...at, at, items });
+  }
 }
+

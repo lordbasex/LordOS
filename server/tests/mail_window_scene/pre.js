@@ -54,7 +54,7 @@
   }
   const sentTo = new Set(['olga@friends.example', 'team@nimbus.example']);
   const reqs = [];
-  globalThis.__mailFake = { reqs, msgs, cfg: () => cfg };
+  globalThis.__mailFake = { reqs, msgs, cfg: () => cfg, outbox: () => outbox };
   const view = (a) => {
     let list = msgs;
     const f = String(a.folder || '');
@@ -98,15 +98,39 @@
         for (const k of a.remove || []) { if (k === 'seen') m.seen = false; if (k === 'flagged') m.flagged = false; if (k === 'pinned') m.pinned = false; } }
       return { ok: true };
     }
+    // Mail stage 2: the outbox (Undo send, schedule send), follow-ups, time zones, pictures
+    if (op === 'send') {
+      const msgid = `<fake${reqs.length}@work.example>`;
+      if (a.hold || (a.sendAt && a.sendAt > Date.now() + 20000)) {
+        const id = outbox.length ? Math.max(...outbox.map((x) => x.id)) + 1 : 0;
+        outbox.push({ id, acct: a.acct, sendAt: a.sendAt || Date.now(), subject: a.subject || '', to: (a.to || []).map((x) => x.email), cc: [], msgid, size: 1000, atts: 0, editable: !!a.src, hold: !!a.hold, src: a.src });
+        events.push({ ev: 'outbox-changed' });
+        return { ok: true, scheduled: true, msgid, id };
+      }
+      return { ok: true, msgid };
+    }
+    if (op === 'outbox') return { items: outbox.map(({ src, ...x }) => x).sort((x, y) => x.sendAt - y.sendAt) };
+    if (op === 'outbox-cancel') { const i = outbox.findIndex((x) => x.id === a.id); if (i < 0) return { error: 'not-found' }; outbox.splice(i, 1); events.push({ ev: 'outbox-changed' }); return { ok: true }; }
+    if (op === 'outbox-send-now') { const i = outbox.findIndex((x) => x.id === a.id); if (i >= 0) outbox.splice(i, 1); events.push({ ev: 'outbox-changed' }); return { ok: true }; }
+    if (op === 'outbox-reschedule') { const x = outbox.find((y) => y.id === a.id); if (x) x.sendAt = a.sendAt; events.push({ ev: 'outbox-changed' }); return { ok: true }; }
+    if (op === 'outbox-open') { const x = outbox.find((y) => y.id === a.id); return x ? { src: x.src || null, env: { subject: x.subject, to: x.to.map((email) => ({ email })), cc: [], bcc: [] }, atts: [] } : { error: 'not-found' }; }
+    if (op === 'followups') return { items: follow };
+    if (op === 'tz-zones') return { zones: ['America/Argentina/Buenos_Aires', 'Europe/Madrid', 'Asia/Tokyo'], local: 'America/Argentina/Buenos_Aires' };
+    if (op === 'tz') { const w = a.wall; const utc = new Date(w.y, w.mo - 1, w.d, w.h, w.mi).getTime(); return { utc, offset: -new Date(utc).getTimezoneOffset() * 60, zone: a.zone || 'America/Argentina/Buenos_Aires' }; }
+    if (op === 'image-file' || op === 'sig-image') return { image: 0, w: 160, h: 60 };
+    if (op === 'sig-image-put') return { id: '0123456789abcdef.png', w: 160, h: 60 };
     return { ok: true };
   };
+  const outbox = globalThis.MAIL_FAKE_OUTBOX || [];
+  const follow = globalThis.MAIL_FAKE_FOLLOW || [];
+  const events = [];
   function ymd(d) { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
   let nextId = 1;
   const queue = [];
   lord.mail = {
     available: () => true, start: () => true, appMode: false,
-    request: (json) => { const a = JSON.parse(json); const id = nextId++; reqs.push(a); queue.push({ id, type: 'ok', data: reply(a.op, a) }); return id; },
-    poll: () => queue.splice(0),
+    request: (json) => { const a = JSON.parse(json); const id = nextId++; reqs.push(a); const r = reply(a.op, a); queue.push(r && r.error ? { id, type: 'err', data: r } : { id, type: 'ok', data: r }); return id; },
+    poll: () => [...queue.splice(0), ...events.splice(0).map((data) => ({ type: 'evt', data }))],
     config: () => JSON.stringify(cfg),
     saveConfig: (s) => { cfg = JSON.parse(s); },
     cacheDir: () => '/nonexistent', allowImages: () => true, bind: () => true, release: () => true,

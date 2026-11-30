@@ -48,7 +48,7 @@ export function SideRow({ icon, label, count, selected, onClick, indent = 0, dim
   );
 }
 
-const UNIFIED_ICON = { inbox: { kind: 'tray' }, sent: { folder: { special: 'sent' } }, drafts: { folder: { special: 'drafts' } } };
+const UNIFIED_ICON = { scheduled: '🕘', inbox: { kind: 'tray' }, sent: { folder: { special: 'sent' } }, drafts: { folder: { special: 'drafts' } } };
 const FAV_ICON = { unread: '●', flagged: '⚑' };
 
 // The rail: the views of Mail's window, then More (a menu). vertical: a column at the start edge (the Calendar,
@@ -77,7 +77,7 @@ export function Rail({ rail, onRail, more, vertical }) {
 // folders: lord-maild's accounts with their folders; cfg: Mail's accounts file; names: id → title; scope: the active
 // profile's account ids (null: every account); profiles: [{ id, name }] and the active one's id.
 export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profiles, profile, onProfile, onToggleAccount, onToggleFolder, onSheet,
-  rail, onRail, more, width, fill }) {
+  rail, onRail, more, width, fill, scheduled = 0 }) {
   const th = useTheme();
   const rtl = direction() === 'rtl';
   const accounts = cfg.accounts.filter((a) => a.kind === 'mail');
@@ -99,7 +99,7 @@ export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profile
             <SideRow key={r.key} icon={FAV_ICON[r.icon]} label={t(r.label)} selected={sameSrc(src, r.src)} onClick={() => go(r.src)} />
           ))}
           <Caption>{t('mail.allAccounts')}</Caption>
-          {unifiedRows(folders, scope).map((r) => (
+          {unifiedRows(folders, scope, scheduled ? { scheduled: { count: scheduled } } : {}).map((r) => (
             <SideRow key={r.key} icon={UNIFIED_ICON[r.icon]} label={t(r.label)} count={r.count} selected={sameSrc(src, r.src)} onClick={() => go(r.src)} />
           ))}
           {/* An account's name is a header over its folders, in their font and size (13 px, #191), set apart by weight */}

@@ -13,7 +13,10 @@
 //   duePresets(now)                 { today, tomorrow, nextWeek } as ms (the end of that day, 17:00)
 //   dueState(ms, now)               'overdue' | 'today' | 'tomorrow' | 'later'
 
-export const PREFS_VERSION = 1;
+import { normalizeReplacements } from './autocorrect.js';
+import { UNDO_CHOICES } from './schedulemodel.js';
+
+export const PREFS_VERSION = 2;
 export const MAX_DUE = 2000;
 
 export const READING = ['right', 'bottom', 'off'];
@@ -30,10 +33,19 @@ export const PREFS_DEFAULTS = Object.freeze({
   markRead: 'delay',         // 'delay' (after a moment), 'open' (right away), 'never'
   compose: 'rich',           // the format of a new message: 'rich' | 'markdown' | 'plain'
   due: {},                   // dueKey → ms
+  // stage 2 (version 2): sending and spelling
+  undoSend: 10,              // seconds a sent message waits for Undo (0 = off; 5, 10, 20, 30)
+  autocorrect: true,         // the person's replacements and the spell checker's one close suggestion, as you type
+  capitalize: true,          // a capital at a sentence's start
+  warnSpelling: true,        // ask before sending a message with misspelled words
+  replacements: [],          // [{ from, to }] (autocorrect.js normalizeReplacements)
 });
 
-// [version, (prefs) => prefs]: each runs once, in order, when the file is older (none yet: version 1 is the first)
-const MIGRATIONS = [];
+// [version, (prefs) => prefs]: each runs once, in order, when the file is older
+const MIGRATIONS = [
+  // 2 (Mail stage 2): undo send, autocorrect and the warning before sending start with their defaults
+  [2, (p) => ({ ...p, undoSend: PREFS_DEFAULTS.undoSend, autocorrect: true, capitalize: true, warnSpelling: true, replacements: [] })],
+];
 
 const pick = (v, list, dflt) => (list.includes(v) ? v : dflt);
 
@@ -56,6 +68,11 @@ export function normalizePrefs(raw) {
     markRead: pick(p.markRead, MARK_READ, PREFS_DEFAULTS.markRead),
     compose: pick(p.compose, COMPOSE, PREFS_DEFAULTS.compose),
     due,
+    undoSend: pick(p.undoSend, UNDO_CHOICES, PREFS_DEFAULTS.undoSend),
+    autocorrect: typeof p.autocorrect === 'boolean' ? p.autocorrect : PREFS_DEFAULTS.autocorrect,
+    capitalize: typeof p.capitalize === 'boolean' ? p.capitalize : PREFS_DEFAULTS.capitalize,
+    warnSpelling: typeof p.warnSpelling === 'boolean' ? p.warnSpelling : PREFS_DEFAULTS.warnSpelling,
+    replacements: normalizeReplacements(p.replacements),
   };
 }
 
