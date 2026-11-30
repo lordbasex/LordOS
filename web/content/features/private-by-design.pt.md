@@ -1,6 +1,6 @@
 ## Em poucas palavras
 
-Um app instalável do LordOS (um pacote `.lpk`) não recebe as chaves da sua casa. Ele roda num quarto só dele, com a porta trancada por fora. Quando precisa de algo, pede ao sistema por uma única portinhola, o **broker**. O sistema confere o que você decidiu e, se você ainda não decidiu, pergunta com um aviso desenhado pelo sistema, não pelo app.
+Um app instalável do LordOS (um pacote `.lpk`) não recebe as chaves da sua casa. Ele roda num quarto só dele, com a porta trancada por fora. Quando precisa de algo, pede ao sistema por uma única portinhola, o **broker**. O sistema confere o que você decidiu e, se você ainda não decidiu, pergunta com um aviso desenhado pelo sistema, não pelo app. Por enquanto só os apps `.lpk` do próprio LordOS podem ser instalados; os de outros autores estão previstos para o LordOS 1.0, e este quarto é o que eles vão receber.
 
 [[shot:0]]
 

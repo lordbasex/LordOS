@@ -414,6 +414,7 @@
   "lpk.noName": "Ứng dụng không có tên",
   "lpk.notInstalled": "Ứng dụng chưa được cài đặt",
   "lpk.notPackage": "Không phải gói LordOS (thiếu manifest.json hoặc app.js)",
+  "lpk.notLordOS": "Chưa thể cài đặt ứng dụng của tác giả khác. Tính năng này được lên kế hoạch cho LordOS 1.0.",
   "lpk.readFailed": "Không thể đọc tệp",
   "lpk.replaceFailed": "Không thể thay thế phiên bản đã cài",
   "lpk.reservedId": "Mã ứng dụng đã được LordOS dành riêng",

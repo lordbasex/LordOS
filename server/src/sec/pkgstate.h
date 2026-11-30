@@ -23,6 +23,10 @@ typedef struct {
 int pkg_original_path(const char *id, char *out, size_t n);
 /* Copies the freshly installed .lpk as the original (atomically). */
 int pkg_keep_original(const char *id, const char *lpk_path);
+/* (0.8.9.6.4) The same, then the kept copy is checked again: it must be the package that was verified and installed
+ * (same key and SHA-256 of contenido.json as `installed`) and installable (sig_install_allowed). Otherwise the copy is
+ * removed, so a file swapped at lpk_path after the check can't come back through "Restore original". 0 = kept. */
+int pkg_keep_original_verified(const char *id, const char *lpk_path, const LpkSigInfo *installed);
 void pkg_forget(const char *id);        /* on uninstall */
 
 /* State of an installed app (cached: recomputed if any file changed). */

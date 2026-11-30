@@ -414,6 +414,7 @@
   "lpk.noName": "Sovelluksella ei ole nimeä",
   "lpk.notInstalled": "Sovellusta ei ole asennettu",
   "lpk.notPackage": "Ei LordOS-paketti (manifest.json tai app.js puuttuu)",
+  "lpk.notLordOS": "Muiden tekijöiden sovelluksia ei voi vielä asentaa. Tämä on suunniteltu LordOS 1.0:aan.",
   "lpk.readFailed": "Tiedostoa ei voi lukea",
   "lpk.replaceFailed": "Asennettua versiota ei voitu korvata",
   "lpk.reservedId": "LordOS on varannut sovelluksen tunnisteen",

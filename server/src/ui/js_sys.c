@@ -2447,8 +2447,8 @@ static const char *str_prop_tr(JSContext *c, JSValueConst o, const char *k, char
 }
 #define str_prop(c, o, k, out, n) str_prop_tr(c, o, k, out, n, 0)
 
-/* Opens and validates a .lpk from the home folder: returns { manifest (object), files, size } or
- * throws an Error with the reason. With install = 1, it also installs it. */
+/* Opens and validates a .lpk from the home folder: returns { manifest (object), files, size, signature, installable } or
+ * throws an Error with the reason. With install = 1, it also installs it, and only if it is LordOS's own. */
 static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     const char *p = JS_ToCString(c, arg);
     if (!p) return JS_EXCEPTION;
@@ -2487,10 +2487,15 @@ static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     LpkSigInfo si;
     if (sig_verify_package(&pk, id, ver, &si, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_code(c, "lpk.badSignature", "reason", err, NULL); }
     if (si.revoked) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, si.revoked_why); }
+    /* (0.8.9.6.4) Only LordOS's own packages are installed for now: apps from other authors are planned for 1.0
+     * (sig_install_allowed). Checked here, in C, so no caller in JS can skip it; inspecting still works, to say why. */
+    int installable = sig_install_allowed(&si);
+    if (install && !installable) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_code(c, "lpk.notLordOS", NULL); }
     if (install) {
         if (pkg_check_update(id, &si, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, err); }
         if (lpk_install(&pk, id, err, sizeof err)) { JS_FreeValue(c, m); lpk_free(&pk); return js_throw_line(c, err); }
-        pkg_keep_original(id, path);        /* the original .lpk, for "Restore" and to detect changes */
+        /* the original .lpk, for "Restore" and to detect changes; checked again once kept (only what was installed) */
+        pkg_keep_original_verified(id, path, &si);
     }
     size_t total = 0;
     for (int i = 0; i < pk.nfiles; i++) total += pk.files[i].size;
@@ -2504,6 +2509,7 @@ static JSValue lpk_check(JSContext *c, JSValueConst arg, int install) {
     JS_SetPropertyStr(c, sg, "key", JS_NewString(c, si.key));
     JS_SetPropertyStr(c, sg, "signed", JS_NewBool(c, si.has_signature));
     JS_SetPropertyStr(c, o, "signature", sg);
+    JS_SetPropertyStr(c, o, "installable", JS_NewBool(c, installable));
     lpk_free(&pk);
     return o;
 }

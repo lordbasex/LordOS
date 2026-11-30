@@ -80,6 +80,12 @@ const char *catalog_author(const char *keyhex);
 /* Revoked? key, id, version and SHA-256 of contenido.json (any of them may be ""). */
 int catalog_revoked(const char *key, const char *id, const char *version, const char *contents_sha, char *why, size_t n);
 
+/* (0.8.9.6.4) May this package be installed as a home .lpk? For now only LordOS's own: signed with an official key and
+ * not revoked. Unsigned, "Signed by <name>" and Verified-author packages are refused (installing apps from other authors
+ * is planned for 1.0). Already installed apps keep loading, opening and being removed; this decides only new installs and
+ * updates, in lpk_check (js_sys.c), so nothing in JS can get around it. */
+int sig_install_allowed(const LpkSigInfo *si);
+
 /* Level name for logs: "lordos", "verified", "signed", "unsigned". */
 const char *sig_trust_name(LpkTrust t);
 

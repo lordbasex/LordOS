@@ -86,7 +86,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 
 | Document | What it covers |
 |---|---|
-| [NATIVE-APPS.md](NATIVE-APPS.md) | Installable native apps (`.lpk`) |
+| [NATIVE-APPS.md](NATIVE-APPS.md) | Native app packages (`.lpk`): only LordOS's own install for now; apps from other authors are planned for 1.0 |
 | [PACKAGED-APPS.md](PACKAGED-APPS.md) | Native apps a signed `.deb` installs in `/usr/lib/lordos-apps/<id>/`, with one sandboxed companion program (0.8.8) |
 | [PACKAGES.md](PACKAGES.md) | Debian packages and the Store: our package engine, HTTPS downloads (0.8.5), the AI and Commercial catalogs |
 | [WASM.md](WASM.md) | WebAssembly apps |

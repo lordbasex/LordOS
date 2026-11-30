@@ -414,6 +414,7 @@
   "lpk.noName": "Програма не має назви",
   "lpk.notInstalled": "Програму не встановлено",
   "lpk.notPackage": "Це не пакет LordOS (бракує manifest.json або app.js)",
+  "lpk.notLordOS": "Застосунки інших авторів поки що не можна встановити. Це заплановано в LordOS 1.0.",
   "lpk.readFailed": "Не вдається прочитати файл",
   "lpk.replaceFailed": "Не вдалося замінити встановлену версію",
   "lpk.reservedId": "Ідентифікатор програми зарезервовано LordOS",

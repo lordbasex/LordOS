@@ -1,18 +1,31 @@
 # Installable native apps (.lpk)
 
-Besides the apps bundled with the theme (`apps/`), LordOS installs third-party native apps from
-**.lpk** packages:
+Besides the apps bundled with the theme (`apps/`), LordOS has a package format for native apps,
+**.lpk**:
 
 - they install without root, in the home folder (`~/.local/share/lordos/apps/<id>/`);
 - they open like any other LordOS app (app launcher, Dock, start menu);
 - they can ship **WebAssembly** modules for code that has to be fast (see `WASM.md`).
 
-They are installed from the Store, or by double-clicking the `.lpk` in Files.
+**For now only LordOS's own `.lpk` packages can be installed** (maintainer's decision, 2026-11-30; in development
+for 0.8.9.6.4): a package must be signed with the LordOS key (the "LordOS" trust level in [SIGNING.md](SIGNING.md)).
+`lord-server` refuses any other in C, in `lpk_check` (`server/src/ui/js_sys.c`, `sig_install_allowed` in
+`server/src/sec/sign.c`), whoever calls `lord.apps.installPackage`, with `lpk.notLordOS`: "Apps from other authors
+can't be installed yet. This is planned for LordOS 1.0." Unsigned packages, packages signed by an unknown key and
+Verified authors' packages are all refused, for a first install and for an update. **Installing apps from other
+authors is planned for LordOS 1.0** ([ROADMAP.md](ROADMAP.md), "Before 1.0"). Apps already installed before this
+keep working: they open, keep their data and can be removed (nothing is uninstalled), and "Restore original" still
+puts back the original kept at install.
+
+A LordOS package is opened from Files (double-click, or Open With → Store), which shows it in the Store with Install;
+any other `.lpk` shows the message above and no Install button. `tools/lpk.mjs` still builds, signs and verifies
+packages (below), so app makers can keep packaging; there is no developer mode that installs an unsigned or
+third-party package.
 
 | | |
 |---|---|
 | ![tienda](store-lpk-apps.png) | ![fractal](wasm-fractal.png) |
-| Fractal installed from the Store (a 5 KB `.lpk` in `~/Downloads`) | Fractal open: Mandelbrot computed in WASM (16.9 M iterations in 0.9 s on the VM) and drawn with `<Image pixels>` |
+| Fractal installed from the Store (a 5 KB `.lpk` in `~/Downloads`, signed with the LordOS development key) | Fractal open: Mandelbrot computed in WASM (16.9 M iterations in 0.9 s on the VM) and drawn with `<Image pixels>` |
 
 ## Format
 
@@ -126,6 +139,7 @@ Since M8 there is **package signing** and a **permissions and isolation** model 
   signature in C at install time and detects modifications. The Store and the install dialog show
   the trust level (LordOS / Verified author / Signed by <name> / Unsigned), a revoked package
   doesn't install, and there are «Modified by you», «Restore original» and «Share my version».
+  Since 0.8.9.6.4 (in development) only the LordOS level installs; the others are shown with the reason.
 - **An item by the clock**: `statusItem.set({ icon, title, alert, menu })` with the `status-item` permission; see [PACKAGED-APPS.md](PACKAGED-APPS.md), which also covers what only a packaged app has.
 - **Permissions**: the manifest's `permissions` are declared and shown; the system asks the
   first time (a system-drawn prompt) and stores the decision where the app can't write it; they are
@@ -148,4 +162,5 @@ live theme tokens and language, menus in the menu bar and several windows are do
 
 Pending:
 
-- a LordOS app repository for the Store, with a signed catalog (see `SIGNING.md`).
+- a LordOS app repository for the Store, with a signed catalog (see `SIGNING.md`);
+- installing apps from other authors (planned for LordOS 1.0).

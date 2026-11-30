@@ -36,13 +36,15 @@ The Store and the install dialog show one of these trust levels:
 | **LordOS** | signed with the official LordOS key, which is compiled into the system (no file in your home folder can add an official key) |
 | **Verified author** | signed with a key listed in the signed LordOS catalog |
 | **Signed by <name>** | signed with a key LordOS doesn't know |
-| **Unsigned** | no signature: the Store warns you to install it only from people you trust |
+| **Unsigned** | no signature |
+
+**For now only the LordOS level can be installed** (since 0.8.9.6.4, in development). `lord-server` refuses, in its own C code, any `.lpk` that isn't signed with the LordOS key, so no app or script can get around it, and the Store shows the level with the message "Apps from other authors can't be installed yet. This is planned for LordOS 1.0." The other levels are still shown for apps installed before, which keep working and can be removed. **Installing apps from other authors is planned for LordOS 1.0.**
 
 More rules protect you after installation:
 
 - **Same key for updates.** A new version must be signed with the same key as the installed one; an update signed with another key is rejected.
 - **Signed catalog and revocation.** The LordOS catalog is signed with the LordOS key and carries the keys of verified authors and a **revocation list** of keys and packages. A revoked package is not installed, and an installed one is disabled with a clear message.
-- **Modified by you.** If you edit an installed app, LordOS marks it as modified, shows which files changed and can restore the original. If you share your version, it is signed with your own key and credits the original author.
+- **Modified by you.** If you edit an installed app, LordOS marks it as modified, shows which files changed and can restore the original. If you share your version, it is signed with your own key and credits the original author (until 1.0 such a version can't be installed, since it isn't signed with the LordOS key).
 
 ## Debian packages
 

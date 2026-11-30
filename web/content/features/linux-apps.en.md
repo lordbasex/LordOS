@@ -10,7 +10,7 @@ The trick is a common language. Linux apps speak **Wayland**, a protocol for "he
 
 ## Installing them
 
-- **The Store** shows Debian's apps by category, with search, and shows you a plan (what will be installed or removed) before doing anything. It also installs LordOS's own `.lpk` apps and local `.deb` files.
+- **The Store** shows Debian's apps by category, with search, and shows you a plan (what will be installed or removed) before doing anything. It also installs LordOS's own `.lpk` apps and local `.deb` files. `.lpk` apps from other authors can't be installed yet: that is planned for LordOS 1.0.
 - **LordOS's own package engine** reads your apt sources, verifies the signed indexes with its own OpenPGP code, resolves dependencies and checks every downloaded file against the SHA-256 in the signed index. Only then does `dpkg`, Debian's own tool, unpack and configure the package. The dpkg database is still written only by dpkg, so `apt` and `dpkg` keep working normally in the Terminal.
 - **The Terminal** works as on any Debian system. Every tab already has the Wayland variables set, so starting a GTK or Qt program from it just works.
 
@@ -87,7 +87,7 @@ Deliberately absent: any protocol that lets an app capture the screen or other a
 
 ## The skeptical reader's questions
 
-**Are Linux apps sandboxed?** Not by default. This is important: they run as your user, as on any Debian system, and can read your home folder. What LordOS adds is a per-app cgroup, attribution in the Monitor, the kernel-enforced per-app firewall (allow, deny, LAN only, no incoming connections, rules by domain or address), and restrictions you can set per app: no camera, no USB and no Bluetooth sockets (in the kernel), no microphone (LordOS's PipeWire guard plus the sound card's capture nodes), no notifications, and "no access to your files", applied from the next launch. They don't cover the clipboard, Bluetooth through BlueZ on the system bus, or programs started outside the app launcher. Only LordOS's own `.lpk` apps get the full sandbox.
+**Are Linux apps sandboxed?** Not by default. This is important: they run as your user, as on any Debian system, and can read your home folder. What LordOS adds is a per-app cgroup, attribution in the Monitor, the kernel-enforced per-app firewall (allow, deny, LAN only, no incoming connections, rules by domain or address), and restrictions you can set per app: no camera, no USB and no Bluetooth sockets (in the kernel), no microphone (LordOS's PipeWire guard plus the sound card's capture nodes), no notifications, and "no access to your files", applied from the next launch. They don't cover the clipboard, Bluetooth through BlueZ on the system bus, or programs started outside the app launcher. Only `.lpk` apps get the full sandbox, and for now only LordOS's own can be installed (apps from other authors are planned for 1.0).
 
 **Can a Linux app see other windows or record the screen?** Not through LordOS. The compositor only gives an app its own surfaces and offers no screen-capture protocol, X11 apps only see other X11 apps (never Wayland apps or LordOS itself), up to 0.8.8.7 there is no screen-cast portal (since 0.8.8.8 an app can ask for one, and gets only what you pick in LordOS's own chooser, never if you restricted it from capturing the screen), and a restricted app is also denied the framebuffer device, so protected windows like Passwords stay private from them too.
 

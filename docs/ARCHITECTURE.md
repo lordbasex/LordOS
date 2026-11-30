@@ -448,6 +448,9 @@ other bundle; settings persist on disk.
   (OSC 52) but not read it.
 - Manifest `permissions` are enforced since M8: each `.lpk` runs isolated and the broker checks every
   call against the user's decisions (`PRIVACY.md`).
+- Installing a home `.lpk` (`lord.apps.installPackage`) is refused in C unless the package is signed with the LordOS
+  key and not revoked (`sig_install_allowed`, 0.8.9.6.4, in development): apps from other authors are planned for 1.0
+  (`SIGNING.md`). Apps installed before keep running, and can be removed.
 - External Wayland apps (M6) only see their own surfaces.
 - Documents that come from outside (PDFs, archives, fonts, scanner images) are opened
   only in `lord-doc`, sandboxed. A malicious file can bring that process down, but not

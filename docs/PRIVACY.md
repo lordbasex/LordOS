@@ -1,9 +1,10 @@
 # Privacy: app isolation and permissions (M8)
 
-LordOS isolates third-party apps (`.lpk`) and controls what each one can use (camera,
+LordOS isolates installed native apps (`.lpk`) and controls what each one can use (camera,
 microphone, files, network…) with per-app permissions and system-drawn prompts: the system asks the
 first time and the user decides. See also [SIGNING.md](SIGNING.md) (signed packages) and
-[NATIVE-APPS.md](NATIVE-APPS.md).
+[NATIVE-APPS.md](NATIVE-APPS.md). For now only LordOS's own `.lpk` packages can be installed; apps from other authors
+are planned for 1.0, and the isolation below is what they will run under.
 
 ## Status
 

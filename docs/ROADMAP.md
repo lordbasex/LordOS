@@ -152,7 +152,8 @@ our own installer, and network, VPN, sound and clipboard with our own interface.
 - [x] Launcher for installed Linux apps (`.desktop`) in the app launcher, the start menu and the
       Dock, with the approved `lord.apps.launch(id)` exception (`WAYLAND.md`, "The launcher").
 - [x] Installable native `.lpk` apps (no root), with React and the SDK shared with the theme,
-      `<Image pixels>` and `loadWasm` (`NATIVE-APPS.md`); example `examples/apps/fractal`.
+      `<Image pixels>` and `loadWasm` (`NATIVE-APPS.md`); example `examples/apps/fractal`. Since 0.8.9.6.4 only
+      LordOS-signed packages install; apps from other authors are an item under "Before 1.0".
 - [x] Our own WebAssembly interpreter and the `WebAssembly` global (`WASM.md`): 26,290/26,290
       assertions of the official wg-2.0 suite; 3–5× faster than the same code in JS.
 - [x] Our own Debian package engine (`PACKAGES.md`): our own OpenPGP (RSA/Ed25519), xz, HTTP and
@@ -1174,6 +1175,13 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   takes the selection back after each arrow. Check both on the VM with a long history.
 
 ## Before 1.0
+
+- [ ] **Installing native apps (`.lpk`) from other authors** (maintainer's decision, 2026-11-30: not for now, taken up
+  again for 1.0). Since 0.8.9.6.4 `lord-server` installs only LordOS-signed packages (`sig_install_allowed` in
+  `server/src/sec/sign.c`, `lpk.notLordOS`; `NATIVE-APPS.md`, `SIGNING.md`), and Store → LordOS apps no longer lists
+  `.lpk` files. Apps installed before keep working and can be removed. For 1.0: decide which levels install (Verified
+  author, Signed, Unsigned), how a person is warned, whether app makers get a developer mode to install their own
+  unsigned build, the signed app repository, and the claims on the site and in the paper.
 
 - [x] **Clipboard Snippets, first step of [#205](https://github.com/lordbasex/LordOS/issues/205)** (approved by the
   maintainer on 2026-11-22; `SPOTLIGHT.md`, `CHANGELOG.md`): a Snippets tab in the full clipboard panel (❖⇧V) with

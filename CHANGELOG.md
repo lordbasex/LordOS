@@ -16,6 +16,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `.lpk` packages under its cards: third-party native apps aren't offered for now. Already installed `.lpk` apps still
   appear under LordOS apps → Installed (to open or remove them), and that list is hidden while there are none. The four
   strings only those parts used are gone from every language.
+- **Only LordOS's own `.lpk` apps can be installed for now; installing native apps from other authors is planned for
+  LordOS 1.0** (maintainer's decision, 2026-11-30). The rule is enforced in `lord-server`, in C, so nothing in
+  JavaScript can get around it: `lpk_check` (`server/src/ui/js_sys.c`), the only path that installs a home `.lpk`
+  (`lord.apps.installPackage`, used by `sdk/packages.js` `packages.install`, which the Store calls when a `.lpk` is
+  opened from Files by double-click or Open With → Store), now refuses, after verifying the signature and before
+  `pkg_check_update` and `lpk_install` write anything, every package that isn't signed with the LordOS key or is
+  revoked (`sig_install_allowed`, new in `server/src/sec/sign.c`). Unsigned packages, packages signed by an unknown
+  key and Verified authors' packages are all refused, as a first install and as an update, with the new error
+  `lpk.notLordOS`: "Apps from other authors can't be installed yet. This is planned for LordOS 1.0.", translated
+  into all 35 languages. `lord.apps.inspectPackage` still works and now also returns `installable`, so the Store's
+  install card shows the package, its trust level and that message with no Install button. Apps installed before
+  keep working: they load, open, keep their data, can be restored to the original kept at install
+  (`pkg_restore`, unchanged) and removed; nothing is uninstalled and there is no migration. Packaged apps that a
+  `.deb` installs in `/usr/lib/lordos-apps/` are unchanged (a key LordOS's own signed catalog lists, checked at
+  every load). `tools/lpk.mjs` still builds, signs and verifies packages; there is no developer mode that installs
+  an unsigned or third-party `.lpk`, and none was added. No new security exception: this only narrows what
+  installs. The original `.lpk` kept for "Restore original" is now checked again once copied
+  (`pkg_keep_original_verified` in `server/src/sec/pkgstate.c`): it must be the very package that was verified (same
+  key and `contenido.json` hash) and installable, or it isn't kept, so a file swapped in the home folder between the
+  check and the copy can't be installed later through Restore. Tests: `build/sign-test` (64 of 64) checks that an
+  unsigned, another author's, a Verified author's, a missing and a revoked LordOS package are refused and that a
+  LordOS-signed one is accepted; `build/pkgstate-test` (run by hand, now built with `LORD_SIGN_TEST` so
+  `PKG_TEST_OFFICIAL` can make a test key official) checks the kept original: 15/15 with a package signed by that key,
+  14/14 with another author's and 12/12 unsigned. Claims fixed to match
+  (en, es, pt where they exist): the paper (§5.2, §5.3, §6.8, §9, §10.2, §10.3, in development) and
+  [docs/PAPER-VALIDATION.md](docs/PAPER-VALIDATION.md); the FAQ (the Store, what an `.lpk` is, isolation and
+  signing answers); Features → Linux apps and Private by design; the Code signing and Terms of use pages;
+  [docs/NATIVE-APPS.md](docs/NATIVE-APPS.md), [docs/SIGNING.md](docs/SIGNING.md),
+  [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PACKAGES.md](docs/PACKAGES.md),
+  [docs/PRIVACY.md](docs/PRIVACY.md), [docs/IMMUTABLE.md](docs/IMMUTABLE.md), [docs/README.md](docs/README.md), and
+  [docs/ROADMAP.md](docs/ROADMAP.md), which gets the item under "Before 1.0".
 
 ### Fixed
 

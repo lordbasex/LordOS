@@ -414,6 +414,7 @@
   "lpk.noName": "Aplikasi tidak memiliki nama",
   "lpk.notInstalled": "Aplikasi tidak terpasang",
   "lpk.notPackage": "Bukan paket LordOS (manifest.json atau app.js tidak ada)",
+  "lpk.notLordOS": "Aplikasi dari pembuat lain belum dapat dipasang. Ini direncanakan untuk LordOS 1.0.",
   "lpk.readFailed": "Tidak dapat membaca berkas",
   "lpk.replaceFailed": "Tidak dapat mengganti versi yang terpasang",
   "lpk.reservedId": "ID aplikasi dicadangkan oleh LordOS",

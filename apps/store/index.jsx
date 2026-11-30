@@ -140,7 +140,8 @@ export function Message({ msg }) {
 
 // ---- LordOS apps (.lpk) ----
 
-// Confirmation before installing a file: what the package says and what it asks for.
+// Confirmation before installing a file: what the package says and what it asks for. An .lpk that isn't LordOS's own
+// (lpk_check's `installable`, decided in C) shows why and has no Install: apps from other authors are planned for 1.0.
 function InstallFile({ path, onDone }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -157,6 +158,7 @@ function InstallFile({ path, onDone }) {
   const lang = useLocale().lang;
   const loc = (v) => (v && typeof v === 'object' ? v[lang] || v[lang.split('-')[0]] || v.en || Object.values(v)[0] : v) || '';
   const installed = m && packageList.get().find((p) => p.id === m.id);
+  const refused = !isDeb && info && info.installable === false;
   const install = () => {
     if (isDeb) {
       setBusy(true);
@@ -192,11 +194,12 @@ function InstallFile({ path, onDone }) {
         </View>
       )}
       {isDeb && <Text style={{ fontSize: typeScale.callout, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('store.file.deb')}</Text>}
+      {refused && <Message msg={{ ok: false, text: tr('errors.lpk.notLordOS') }} />}
       <Message msg={msg} />
       {!msg?.ok && <debian.Refused />}
       <View style={{ flexDirection: 'row', gap: spacing.s, justifyContent: 'flex-end' }}>
         <Button label={tr('store.close')} onClick={() => onDone?.(true)} />
-        {(m || isDeb) && !msg?.ok && <Button primary busy={busy} label={busy ? tr('store.working') : tr('store.install')} onClick={() => !busy && install()} />}
+        {(m || isDeb) && !refused && !msg?.ok && <Button primary busy={busy} label={busy ? tr('store.working') : tr('store.install')} onClick={() => !busy && install()} />}
       </View>
     </View>
   );

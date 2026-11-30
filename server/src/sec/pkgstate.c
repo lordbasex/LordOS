@@ -155,6 +155,24 @@ static void manifest_version(const Lpk *pk, char *out, size_t n) {
     }
 }
 
+int pkg_keep_original_verified(const char *id, const char *lpk_path, const LpkSigInfo *installed) {
+    char dst[PATH_MAX];
+    if (!installed || pkg_original_path(id, dst, sizeof dst) || copy_file(lpk_path, dst)) return -1;
+    Lpk pk;
+    char err[160], ver[40];
+    int ok = 0;
+    if (!lpk_open(dst, &pk, err, sizeof err)) {
+        manifest_version(&pk, ver, sizeof ver);
+        LpkSigInfo si;
+        ok = !sig_verify_package(&pk, id, ver, &si, err, sizeof err) && sig_install_allowed(&si) &&
+             !strcmp(si.key, installed->key) && !strcmp(si.contents_sha, installed->contents_sha);
+        lpk_free(&pk);
+    }
+    if (!ok) unlink(dst);
+    for (int i = 0; i < ncache; i++) if (!strcmp(cache[i].id, id)) cache[i].id[0] = 0;
+    return ok ? 0 : -1;
+}
+
 int pkg_status(const char *id, PkgStatus *st) {
     memset(st, 0, sizeof *st);
     const char *root = lpk_root();

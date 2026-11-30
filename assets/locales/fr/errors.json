@@ -414,6 +414,7 @@
   "lpk.noName": "L’app n’a pas de nom",
   "lpk.notInstalled": "L’app n’est pas installée",
   "lpk.notPackage": "Ce n’est pas un paquet LordOS (manifest.json ou app.js est manquant)",
+  "lpk.notLordOS": "Les apps d'autres auteurs ne peuvent pas encore être installées. C'est prévu pour LordOS 1.0.",
   "lpk.readFailed": "Impossible de lire le fichier",
   "lpk.replaceFailed": "Impossible de remplacer la version installée",
   "lpk.reservedId": "Cet identifiant d’app est réservé par LordOS",
