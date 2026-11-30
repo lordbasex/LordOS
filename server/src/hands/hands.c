@@ -14,7 +14,7 @@
 static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
-    "not-grantable", "outside-window", "app-settling",
+    "not-grantable", "outside-window", "app-settling", "grant-ended",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 
@@ -389,6 +389,9 @@ int hands_native_guard(const char *name) {
         "cloud.kitRead", "cloud.importCrypt", "cloud.deleteKit",
         /* (0.8.9.6.3) the folders a Flatpak app may change (fpfolders.h): the person's own answers, never an agent's */
         "flatpak.allowFolder", "flatpak.revokeFolder", "flatpak.folderFileOnly",
+        /* (security scan 0.8.9.6.3, F1) a web app's camera, microphone, screen and location permission and the identity it
+         * shows sites: the person's own choice in Settings > Web apps, whatever path the agent's input took */
+        "webapps.setPermission", "webapps.setUserAgent",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;
@@ -700,6 +703,10 @@ static struct {
     int roots[HANDS_GRANT_ROOTS], nroots;
     int live;                           /* the call now is the lent window's agent's: allow_json names the window */
 } G;
+/* (security scan 0.8.9.6.3, F4) the client whose call runs now (hands_call), for the lent window's check before each
+ * chord (do_key) and each piece of typed text (do_type); NULL between calls */
+static const char *call_bus;
+static int grant_recheck(const char *bus, int *why);
 static int grant_seq;
 
 static void plan_end(int rc, int why, const char *out, int reply);
@@ -845,6 +852,9 @@ char *hands_status_json(void) {
         jb_q(&b, gc->name);
         jb_s(&b, ",\"window\":");
         jb_q(&b, G.window);
+        /* the person-only surfaces lent with it (their handsSurface keys): the shell's keyboard focus lends only those */
+        jb_s(&b, ",\"key\":");
+        jb_q(&b, G.key);
         jb_s(&b, "}}");
     }
     return jb_take(&b);
@@ -1023,7 +1033,7 @@ static void allow_json(Jb *b) {
     jb_s(b, "]");
     /* the lent window, for its agent's calls only (the shell's reader, resolve, focus and set_value lend its person-only
      * surfaces then) */
-    if (G.on && G.live) { jb_s(b, ",\"grant\":"); jb_q(b, G.window); }
+    if (G.on && G.live) { jb_s(b, ",\"grant\":"); jb_q(b, G.window); jb_s(b, ",\"grantKey\":"); jb_q(b, G.key); }
 }
 
 /* the shell's answer to op: 0 with its JSON in *d, or an error (its word into *why) */
@@ -1364,6 +1374,8 @@ static int do_key(const HandsReq *r, int *why) {
     /* the whole key gate before every chord and every repeat: a Tab may have moved the focus into a denied control */
     for (int k = 0; k < rep && !rc; k++)
         for (int i = 0; i < n && !rc; i++) {
+            /* the lent window looked at again before every chord: a key may have switched it to another page */
+            if ((rc = grant_recheck(call_bus, why))) break;
             if ((rc = gate(GATE_KEYS, NULL, why))) break;
             /* the lent window: no Enter (a form's submit), no shortcut; a dialog of it: only Escape and Tab */
             if (S.k_lent && !hands_lent_chord_ok(&c[i], S.k_dialog)) { *why = HANDS_WHY_GRANT_KEY; rc = HANDS_E_REFUSED; break; }
@@ -1394,7 +1406,8 @@ static int lent_text_ok(const char *t, size_t n) {
 }
 
 static int do_type(const HandsReq *r, int *why) {
-    int rc = gate(GATE_KEYS, NULL, why);
+    int rc = grant_recheck(call_bus, why);
+    if (!rc) rc = gate(GATE_KEYS, NULL, why);
     if (rc) return rc;
     if (!lent_text_ok(r->text, r->text_len)) { *why = HANDS_WHY_GRANT_KEY; return HANDS_E_REFUSED; }
     pulse();
@@ -1411,8 +1424,9 @@ static int do_type(const HandsReq *r, int *why) {
         S.events += end - off;
         if (w) { *why = w; return HANDS_E_REFUSED; }
         if (end < n) {
-            /* the field is checked again before the Enter or Tab, then after it (the Tab may have moved the focus) */
-            if ((rc = gate(GATE_KEYS, NULL, why))) break;
+            /* the field is checked again before the Enter or Tab, then after it (the Tab may have moved the focus); the
+             * lent window too (what was typed may have switched it to another page) */
+            if ((rc = grant_recheck(call_bus, why)) || (rc = gate(GATE_KEYS, NULL, why))) break;
             if (!lent_text_ok(t + end, 1)) { *why = HANDS_WHY_GRANT_KEY; rc = HANDS_E_REFUSED; break; }
             HandsChord c = { 0 };
             c.code = t[end] == '\n' ? KEY_ENTER : KEY_TAB;
@@ -1655,6 +1669,8 @@ static void plan_act(double t) {
     int why = 0, rc;
     char *out = NULL;
     Gate g, e;
+    /* the lent window looked at again before the click or the value (the glide and the hover took a moment) */
+    if ((rc = grant_recheck(S.P.bus, &why))) { plan_end(rc, why, NULL, 1); return; }
     switch (S.P.r.call) {
     case HANDS_C_POINTER:
         if (S.P.r.action == HANDS_P_DRAG) {
@@ -1974,6 +1990,24 @@ static void grant_apply(const char *bus, int refresh) {
     G.live = 1;
 }
 
+/* (security scan 0.8.9.6.3, F4) before each character, chord or click of the lent window's agent: the window looked at
+ * again (its person-only surfaces' key against the one the person lent, G.key) and its roots marked anew. A key typed a
+ * moment ago may have switched the window to another person-only page (Settings > Network's search: "users"): the grant
+ * ends there and so does the action, never reaching a page the person didn't lend. Another client's input: nothing. */
+static int grant_recheck(const char *bus, int *why) {
+    if (!G.on || !bus || strcmp(G.bus, bus)) return 0;
+    grant_apply(bus, 1);
+    if (G.on) return 0;
+    *why = HANDS_WHY_GRANT_ENDED;
+    return HANDS_E_REFUSED;
+}
+
+/* the grant ended while its agent's action ran through the lent window (a page change grant_tick saw, the time up): the
+ * action stops at once instead of going on into what the window shows now */
+static void grant_lost_plan(void) {
+    if (!G.on && S.P.on && S.via_grant) plan_end(HANDS_E_REFUSED, HANDS_WHY_GRANT_ENDED, NULL, 1);
+}
+
 /* the window the shell opened for T.app is that app's (or, for a Settings page, shows exactly that page) */
 static int app_matches(const char *want, const char *app, const char *key) {
     const char *colon = strchr(want, ':');
@@ -2234,7 +2268,8 @@ static void grant_tick(void) {
     if (!S.on || !k || k->st != CS_GRANTED) { grant_end("stopped"); return; }
     double t = now();
     if (t >= G.until) { grant_end("timeout"); return; }
-    if (t < G.next || S.P.on) return;
+    /* (security scan 0.8.9.6.3, F4) a look during the agent's action too: a human-mode plan types for seconds */
+    if (t < G.next) return;
     G.next = t + HANDS_TURN_LOOK_MS;
     int roots[HANDS_GRANT_ROOTS], n = 0, lendable = 0, gone = 0;
     char key[HANDS_GRANT_KEY_MAX + 1];
@@ -2250,8 +2285,11 @@ static void grant_tick(void) {
 void hands_tick(void) {
     turn_tick();
     grant_tick();
+    grant_lost_plan();
     if (!S.P.on || !S.h) return;
     grant_apply(S.P.bus, 0);            /* the lent window's roots for its agent's action in progress, none for another's */
+    grant_lost_plan();
+    if (!S.P.on) return;
     Client *k = client_of(S.P.bus);
     if (!S.on || !k || k->st != CS_GRANTED) { plan_end(HANDS_E_STOPPED, 0, NULL, 1); return; }
     double t = now(), x, y;
@@ -2332,8 +2370,9 @@ void hands_tick(void) {
         const char *s = S.P.text ? S.P.text : "";
         size_t n = S.P.r.text_len, off = S.P.off;
         if (off >= n) { plan_end(HANDS_OK, 0, NULL, 1); return; }
-        /* the whole key gate before every character: a Tab, a dialog or a click may have moved the keys meanwhile */
-        if ((rc = gate(GATE_KEYS, NULL, &why))) { plan_end(rc, why, NULL, 1); return; }
+        /* the whole key gate before every character: a Tab, a dialog or a click may have moved the keys meanwhile; and the
+         * lent window looked at again (the last character may have switched it to a page the person didn't lend) */
+        if ((rc = grant_recheck(S.P.bus, &why)) || (rc = gate(GATE_KEYS, NULL, &why))) { plan_end(rc, why, NULL, 1); return; }
         if (!lent_text_ok(s + off, 1)) { plan_end(HANDS_E_REFUSED, HANDS_WHY_GRANT_KEY, NULL, 1); return; }
         pulse();
         size_t l = 1;
@@ -2445,8 +2484,8 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
         break;
     case HANDS_C_POINTER: rc = do_pointer(r, out, why); break;
     case HANDS_C_SCROLL: rc = do_scroll(r, why); break;
-    case HANDS_C_KEY: rc = do_key(r, why); break;
-    case HANDS_C_TYPE: rc = do_type(r, why); break;
+    case HANDS_C_KEY: call_bus = bus; rc = do_key(r, why); call_bus = NULL; break;
+    case HANDS_C_TYPE: call_bus = bus; rc = do_type(r, why); call_bus = NULL; break;
     case HANDS_C_SETVALUE: rc = do_setvalue(r, why); break;
     case HANDS_C_SHOT: rc = do_shot(r, out, png, png_len, why); break;
     case HANDS_C_OPENAPP:

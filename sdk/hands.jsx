@@ -87,13 +87,13 @@ export function answerHands(bus, yes) { const a = api(); if (a) { try { a.answer
 export function refreshHands() {
   const a = api();
   if (!a) return;
-  try { const st = a.status(); if (st) { setLentWindow(st.grant && st.grant.window); handsStatus.set(st); } } catch (e) { /* older lord-server */ }
+  try { const st = a.status(); if (st) { setLentWindow(st.grant && st.grant.window, st.grant && st.grant.key); handsStatus.set(st); } } catch (e) { /* older lord-server */ }
 }
 
 globalThis.__lordHandsEvent = (json) => {
   let e;
   try { e = JSON.parse(json); } catch (err) { return; }
-  if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window); handsStatus.set(e.status); }
+  if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window, e.status.grant && e.status.grant.key); handsStatus.set(e.status); }
   else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
   else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z0-9_ -]+$/.test(e.line)) console.log(e.line);   // closed words and numbers (a grant's)
 };
@@ -126,9 +126,10 @@ function instAllowed(inst, allow) {
   return false;
 }
 // the node, or one it is inside, is protected, denied (a person-only surface only when not in the window lent to this
-// agent: lent, its id), a secret field, or in the system band
-const deniedOrProtected = (inst, lent) => {
-  if (reachUp(inst, lent).reach === 'never') return true;
+// agent: lent, its id; and one of the surfaces the person lent with it: key, lord-server's grantKey), a secret field, or
+// in the system band
+const deniedOrProtected = (inst, lent, key) => {
+  if (reachUp(inst, lent, key).reach === 'never') return true;
   for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
     const st = own(n.props, 'accessibilityState');
     if (st && own(st, 'secure') === true) return true;
@@ -190,12 +191,12 @@ const OPS = {
     const r = rootsFor(a.window || '', a.allow);
     if (r.error) return r;
     const f = textFocusBox();
-    return { text: serializeTree(r.roots, { box: boxOf, refs, filter: a.filter, depth: a.depth, focused: (n) => n === f, lent: a.grant }).text };
+    return { text: serializeTree(r.roots, { box: boxOf, refs, filter: a.filter, depth: a.depth, focused: (n) => n === f, lent: a.grant, lentKey: a.grantKey }).text };
   },
   find(a) {
     const r = rootsFor(a.window || '', a.allow);
     if (r.error) return r;
-    return { text: findNodes(r.roots, a.query, { box: boxOf, refs, lent: a.grant }).text || '' };
+    return { text: findNodes(r.roots, a.query, { box: boxOf, refs, lent: a.grant, lentKey: a.grantKey }).text || '' };
   },
   resolve(a) {
     const n = refs.nodeOf(a.ref);
@@ -204,8 +205,8 @@ const OPS = {
     const b = boxOf(n);
     if (!b) return { error: 'not-found' };
     const st = own(n.props, 'accessibilityState');
-    const secure = deniedOrProtected(n, a.grant) || !!(st && own(st, 'secure') === true);
-    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, final: reachUp(n, a.grant).final };
+    const secure = deniedOrProtected(n, a.grant, a.grantKey) || !!(st && own(st, 'secure') === true);
+    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, final: reachUp(n, a.grant, a.grantKey).final };
   },
   target(a) {
     const inst = a.node ? instanceOf(a.node) : null;
@@ -223,15 +224,15 @@ const OPS = {
     // a person-only app in front (sdk/handsdeny.js), or its frame in a denied place: no key, whatever holds the focus
     // (the window the person lent to this agent: its person-only surfaces are the agent's to type into, docs/HANDS.md)
     const lentFront = !!f && a.grant === f && appLendable(appOfId(f));
-    const frontDenied = !!(f && appDenied(appOfId(f)) && !lentFront) || !!(fi && deniedOrProtected(fi, a.grant));
-    const secure = held.some((n) => deniedOrProtected(n, a.grant)) || frontDenied || !!(f && wm.get(f)?.protected);
+    const frontDenied = !!(f && appDenied(appOfId(f)) && !lentFront) || !!(fi && deniedOrProtected(fi, a.grant, a.grantKey));
+    const secure = held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)) || frontDenied || !!(f && wm.get(f)?.protected);
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
     // band), or one whose root isn't known, refuses every key (fail closed)
     let dialog = false, dialogNode = 0;
     if (dialogStack.owner() !== null) {
       const dn = dialogStack.ownerNode();
-      dialog = !dn || dn.deleted || deniedOrProtected(dn, a.grant);
+      dialog = !dn || dn.deleted || deniedOrProtected(dn, a.grant, a.grantKey);
       dialogNode = dn && !dn.deleted && typeof dn.id === 'number' ? dn.id : 0;
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
@@ -244,8 +245,8 @@ const OPS = {
     if (!n) return { error: 'not-found' };
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const st = own(n.props, 'accessibilityState');
-    if (deniedOrProtected(n, a.grant) || (st && own(st, 'secure') === true)) return { error: 'password' };
-    if (reachUp(n, a.grant).final) return { error: 'final-action' };      // the final step's control: the person's
+    if (deniedOrProtected(n, a.grant, a.grantKey) || (st && own(st, 'secure') === true)) return { error: 'password' };
+    if (reachUp(n, a.grant, a.grantKey).final) return { error: 'final-action' };      // the final step's control: the person's
     const set = own(n.props, 'handsSetValue');
     if (typeof set !== 'function') return { error: 'not-editable' };
     try { if (set(String(a.value)) === false) return { error: 'not-editable' }; } catch (e) { return { error: 'not-editable' }; }

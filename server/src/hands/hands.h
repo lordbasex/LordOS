@@ -126,6 +126,8 @@ enum {
     HANDS_WHY_MARK_WINDOW,      /* "outside-window": a marker on something that isn't the turn's window */
     HANDS_WHY_SETTLING,         /* "app-settling": an isolated app hasn't said yet where its person-only surfaces are after
                                  * the agent's last input (BOP_HANDS_MARKS's ack, brokersrv_hands_settle): fail closed */
+    HANDS_WHY_GRANT_ENDED,      /* "grant-ended": the lent window changed (another person-only page), closed or timed out
+                                 * in the middle of the agent's action: the action stops there (security scan 0.8.9.6.3 F4) */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
