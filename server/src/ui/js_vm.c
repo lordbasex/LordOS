@@ -31,6 +31,7 @@
 #include "../vm/vmpace.h"
 #include "../vm/vmkboot.h"
 #include "../vm/machine.h"
+#include "../vm/xferwrite.h"
 #include "../vm/vmgroup.h"
 #include "../vm/vmlink.h"
 #include "../vm/vm_admin.h"
@@ -4683,6 +4684,28 @@ static JSValue f_transfer_aside(JSContext *c, JSValueConst t, int argc, JSValueC
     return JS_NewBool(c, vm_transfer_aside(dir, id, moved, sizeof moved) >= 0);
 }
 
+/* whether the machine may write into its transfer folder (#292; vm/xferwrite.h): transferWrite(dir) → "ask", "read" or
+ * "write", what lord-vm reads at the next start ("ask": never answered, read-only until it is). setTransferWrite(dir,
+ * state) is the person's answer, from the person-only question at a start from the machine's window or from Configure →
+ * Sharing; refused to an AI agent's input (hands_native_guard "vm.setTransferWrite"). The list file is in fsops_protected:
+ * lord-server, here, is its only writer. → true, or false (not a machine, a bad state, the list can't be written) */
+static JSValue f_transfer_write(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char dir[PATH_MAX], id[37];
+    if (argc < 1 || machine_dir(c, argv[0], dir, sizeof dir) || machine_id_of(dir, id)) return JS_NULL;
+    return JS_NewString(c, xw_name(xw_state(id)));
+}
+static JSValue f_set_transfer_write(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    char dir[PATH_MAX], id[37];
+    if (argc < 2 || !JS_IsString(argv[1]) || machine_dir(c, argv[0], dir, sizeof dir) || machine_id_of(dir, id)) return JS_FALSE;
+    const char *v = JS_ToCString(c, argv[1]);
+    int st = v ? xw_parse(v) : -1;
+    if (v) JS_FreeCString(c, v);
+    if (st < 0) return JS_FALSE;
+    return JS_NewBool(c, xw_set(id, st) == 0);
+}
+
 /* renamePlan(dir, name) → { problem, moves, folder, other }: what renaming the machine to name does (6.26; vm_rename_plan,
  * read-only): problem null or 'badName', 'nameTaken' (other: that machine's name), 'folderTaken', 'transferTaken';
  * moves: its folder and transfer folder get the name folder. lord-vm checks it all again under the machine's lock */
@@ -6725,7 +6748,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("cloneInfo", 1, f_clone_info), JS_CFUNC_DEF("clone", 2, f_clone), JS_CFUNC_DEF("compact", 2, f_compact),
     JS_CFUNC_DEF("storage", 0, f_storage), JS_CFUNC_DEF("record", 1, f_record), JS_CFUNC_DEF("console", 1, f_console),
     JS_CFUNC_DEF("shell", 3, f_shell), JS_CFUNC_DEF("guestNotes", 1, f_guest_notes), JS_CFUNC_DEF("guestLinkAnswer", 3, f_guest_link_answer),
-    JS_CFUNC_DEF("agent", 3, f_agent), JS_CFUNC_DEF("transferFolder", 1, f_transfer_folder), JS_CFUNC_DEF("transferAside", 1, f_transfer_aside), JS_CFUNC_DEF("renamePlan", 2, f_rename_plan), JS_CFUNC_DEF("rename", 2, f_rename), JS_CFUNC_DEF("clipboardSend", 2, f_clip_send), JS_CFUNC_DEF("clipboardTake", 2, f_clip_take),
+    JS_CFUNC_DEF("agent", 3, f_agent), JS_CFUNC_DEF("transferFolder", 1, f_transfer_folder), JS_CFUNC_DEF("transferAside", 1, f_transfer_aside), JS_CFUNC_DEF("transferWrite", 1, f_transfer_write), JS_CFUNC_DEF("setTransferWrite", 2, f_set_transfer_write), JS_CFUNC_DEF("renamePlan", 2, f_rename_plan), JS_CFUNC_DEF("rename", 2, f_rename), JS_CFUNC_DEF("clipboardSend", 2, f_clip_send), JS_CFUNC_DEF("clipboardTake", 2, f_clip_take),
     JS_CFUNC_DEF("clipboardApply", 2, f_clip_apply), JS_CFUNC_DEF("clipboardSendHost", 2, f_clip_send_host),
     JS_CFUNC_DEF("clipboardGate", 3, f_clip_gate), JS_CFUNC_DEF("clipboardAnswer", 3, f_clip_answer), JS_CFUNC_DEF("clipboardPreview", 2, f_clip_preview), JS_CFUNC_DEF("sendFile", 3, f_send_file), JS_CFUNC_DEF("files", 1, f_files), JS_CFUNC_DEF("received", 1, f_received), JS_CFUNC_DEF("receiveCancel", 2, f_receive_cancel), JS_CFUNC_DEF("fileCancel", 2, f_file_cancel), JS_CFUNC_DEF("removeBase", 1, f_remove_base),
     JS_CFUNC_DEF("importPlan", 2, f_import_plan), JS_CFUNC_DEF("importMachine", 1, f_import), JS_CFUNC_DEF("importInfo", 1, f_import_info),

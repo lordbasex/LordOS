@@ -3272,7 +3272,8 @@ working…". A virtiofsd that ends because QEMU closed the connection (a suspend
 **Built (since 0.8.9.5; maintainer's goal 2026-11-20: moving files between this computer and a machine must
 be near-instant, both ways).** Every machine can have one folder of this computer that is only for moving files:
 `<library>/Transfer/<machine folder's name without .lordvm>`, so `~/Machines/Transfer/Ubuntu 26.04/`, shown in Files like any
-folder. It's a shared folder with the fixed tag `LordOS`, writable, served by its own virtiofsd exactly as 6.7's (same arguments,
+folder. It's a shared folder with the fixed tag `LordOS`, writable only for a machine the person allowed (below, "Writing from the
+machine"; read-only otherwise), served by its own virtiofsd exactly as 6.7's (same arguments,
 same sandbox, same cgroup leaf, the descriptor and not the path), and its device is always on PCI slot `0xf` whatever the
 person's own shares are.
 
@@ -3301,6 +3302,47 @@ person's own shares are.
   fixed path is the exception, and it holds no machine folder (the library lists only `<name>.lordvm` directly in it), so the
   guest can't reach a `machine.json`. lord-server refuses a start when the folder is one `fsops_protected` covers, as for a
   writable share.
+- **Writing from the machine** (GitHub #292, approved by the maintainer on 2026-11-29; *in development* after 0.8.9.6.3):
+  a machine writes into its own transfer folder only after the person allows it. Until 0.8.9.6.3 the folder was always
+  writable; now its virtiofsd gets `--readonly` unless the machine is allowed.
+  - **The question:** the first time a machine with the transfer folder starts from its window (`vmwindow.jsx` `begin`),
+    a person-only dialog naming the machine asks "Let "<name>" write into its transfer folder?" with **Read Only** (the
+    default) and **Allow Writing**; Cancel starts nothing and asks again next time. It is `handsDeny` (an AI agent working
+    through Hands can't press it, it hands the turn to the person) and `lord.vm.setTransferWrite`, the only writer of the
+    answer, is in `hands_native_guard` (refused while an agent's input set it off). Configure → Sharing → "The machine may
+    write in it" (Ask, Read only, Read and write; also `handsDeny`) changes it later; it applies from the next start.
+  - **The list:** `~/.config/lordos/machines-transfer.json`, `{ "version": 1, "machines": { "<id>": "write" | "read" } }`
+    (`src/vm/xferwrite.c`), in `fsops_protected` with its `.tmp`, written only by lord-server (0600, `O_EXCL|O_NOFOLLOW`
+    through a descriptor of its folder, fsync, rename; one audit line per answer in the compositor log). A list that is a
+    link, another user's, group- or world-writable, larger than 256 KB, not JSON or of another version is never read
+    (every machine is "ask", so read-only) nor overwritten; a malformed entry is left out. lord-vm reads it at each start,
+    before its own Landlock: only `"write"` starts the folder writable; a machine that isn't listed, or a start that
+    doesn't come from the window (the CLI, a group's Gateway, autostart), is read-only until the person answers. A
+    Duplicate keeps its machine's id and so its answer.
+  - **The quarantine** (`src/vm/xferquar.c`): while an allowed machine runs, one child of lord-vm, forked after
+    lord-vm's own Landlock (so it has exactly lord-vm's rights in the folder and nothing more), watches the folder and
+    each folder in it with inotify (at most 4,096; past that a walk every 10 s) and, 250 ms after the last change (at most
+    2 s after the first), walks it again: every regular file loses its exec, set-user-ID, set-group-ID and sticky bits
+    (`07111`) and gets the marks a file sent with Send to LordOS has (6.21): `user.lordos.quarantine`, `user.lordos.from`
+    (the machine's name), `user.lordos.machine` (its id) and `user.xdg.origin.url` (`lordos-machine:<id>`). A file already
+    marked keeps its marks. Files shows "From <machine>" and never opens a program, an installer, a package or a desktop
+    entry from there with a double click (`apps/files/quarantine.js`); a copy keeps the marks (`fsops_copy_marks`). The
+    folder is in `~/Machines/Transfer`, never an autostart or applications folder, so a desktop entry there has no effect
+    either. The guest can't remove or change the marks: the folder's virtiofsd runs without `--xattr`. Anything in a
+    writable transfer folder is treated as the machine's, a file the person put there too (the machine could change it).
+    The walk never follows a link and never leaves the folder: `openat` from the folder's descriptor with `O_NOFOLLOW` at
+    each step; links, FIFOs, sockets and devices are left alone; a file's mode and marks change through an `O_PATH`
+    descriptor of exactly the file that was checked (`/proc/self/fd/N`), never through its name; at most 64 levels and
+    200,000 entries per walk. Nothing is deleted, moved or read. On SIGTERM (the machine is off) it walks once more. If the
+    child can't start, or ends while the machine runs, lord-vm stops the folder's virtiofsd: the folder is never writable
+    without its quarantine (the window says the folder is gone until the next start). On a file system without user xattrs
+    only the exec bits are taken (logged once).
+  - **Tests:** `build/xferwrite-test` (85 checks: the list and its refusals, the quarantine of one file, links in and
+    out, `..` and names with `/` refused, the depth and entry limits, the watcher under lord-vm's own Landlock ruleset with
+    lord-vm's `O_PATH` descriptor), `build/hands-test` (`vm.setTransferWrite` refused to an agent), `build/fsops-test`
+    (the list protected), and `tests/vm_share_boot.sh` with a real Debian 13 guest (2026-11-30, amd64, KVM, in the
+    harness's namespaces: allowed, a set-user-ID script and a desktop entry the guest made executable were here 0644 and
+    marked as the machine's; with the answer "read", the guest's write was refused with "Read-only file system").
 - **Cost:** the shared memory backend (6.7) for every machine that has it: the guest's memory counts in full once touched.
 - **Linux guests:** at each connection of the agent one fixed script (`XFER_MOUNT_SH`, `src/vm/xferguest.h`), as root,
   mounts the tag at `/media/<person>/LordOS` for each person with a home (uid 1000 to 59999, a login shell) with

@@ -251,6 +251,14 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
   const [exporting, setExporting] = useState(false);
   const [disk, setDisk] = useState(null);
   const [sndDraft, setSndDraft] = useState({});
+  // may the machine write into its transfer folder (#292, lord.vm.transferWrite): 'ask' (never answered: read-only),
+  // 'read', 'write'. The person's own answer (handsDeny; the native refuses an agent's input), from the next start
+  const [xw, setXw] = useState(() => { try { return (has() && lord.vm.transferWrite && lord.vm.transferWrite(dir)) || 'ask'; } catch (e) { return 'ask'; } });
+  const setTransferWrite = (x) => {
+    let ok = false;
+    try { ok = !!lord.vm.setTransferWrite(dir, x); } catch (e) { ok = false; }
+    if (ok) setXw(x); else setMsg({ ok: false, text: tr('machines.cfg.refused') });
+  };
   const sndSt = useSound();                          // the outputs and inputs, as Settings → Sound lists them
   const volTimer = useRef(0);
   useEffect(() => () => clearTimeout(volTimer.current), []);
@@ -682,6 +690,11 @@ export function Configure({ dir, group, onMember, section: section0, onClose }) 
     <Group>
       <Row label={tr('machines.cfg.transfer')} note={tr('machines.cfg.transferNote') + (m.windowsDevices ? ` ${tr('machines.win.transferNote')}` : '') + (offNote ? ` ${offNote}` : '')}>
         <Off off={running}><Toggle on={!!cur.transfer} onChange={(x) => set({ transfer: x })} /></Off>
+      </Row>
+      <Row label={tr('machines.cfg.transferWrite')} note={tr('machines.cfg.transferWriteNote')}>
+        <View handsDeny>
+          <Segmented small value={xw} onChange={setTransferWrite} options={['ask', 'read', 'write'].map((k) => [k, tr(`machines.cfg.xferw.${k}`)])} />
+        </View>
       </Row>
       <Row label={tr('machines.cfg.transferWhere')} last>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

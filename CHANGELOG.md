@@ -10,6 +10,40 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Changed
+
+- **Machines: a machine writes into its transfer folder only after you allow it, and what it writes is quarantined**
+  (#292, approved by the maintainer on 2026-11-29; [docs/VIRTUALIZATION.md](docs/VIRTUALIZATION.md) 6.7.1, "Writing
+  from the machine"). Until 0.8.9.6.3 every machine with a transfer folder could write into it without being asked.
+  Now the folder's `virtiofsd` runs with `--readonly` unless you allowed that machine. The first time a machine with the
+  transfer folder starts from its window, a question names it: **Read Only** (the default) or **Allow Writing**; Cancel
+  starts nothing and asks again. The question is person-only: it is `handsDeny`, and `lord.vm.setTransferWrite`, the
+  only way to record the answer, is on Hands' closed list of natives refused to an AI agent's input
+  (`hands_native_guard`). Configure → Sharing has a new row, "The machine may write in it" (Ask, Read only, Read and
+  write), for changing it later; it applies from the next start. The answers are kept per machine (by its id, so a
+  Duplicate shares its original's) in `~/.config/lordos/machines-transfer.json` (`server/src/vm/xferwrite.c`), which
+  is in `fsops_protected` with its `.tmp` and written only by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a
+  descriptor of its folder, fsync, rename, one audit line per answer); a list that is a link, another user's, group- or
+  world-writable, too large, not JSON or of another version is never read (every machine stays read-only) nor written
+  over. lord-vm reads it at each start; a start that isn't from the window (the `machines` command, a group's Gateway,
+  autostart) of a machine never answered is read-only. While an allowed machine runs, one child of `lord-vm`, forked
+  after lord-vm's own Landlock and holding only the folder's descriptor, watches the folder with inotify and puts what
+  comes in in quarantine (`server/src/vm/xferquar.c`): every regular file loses its exec, set-user-ID, set-group-ID and
+  sticky bits and gets the marks a file sent with Send to LordOS has (`user.lordos.quarantine`, `user.lordos.from`,
+  `user.lordos.machine`, `user.xdg.origin.url`), so Files shows "From <machine>" and never opens a program, installer,
+  package or desktop entry from there with a double click; a file already marked keeps its marks. The guest can't
+  remove the marks (the folder's `virtiofsd` has no `--xattr`). Anything in a writable transfer folder counts as the
+  machine's, a file you put there too. The walk never follows a link and never leaves the folder (`openat` with
+  `O_NOFOLLOW` from the folder's descriptor, changes through an `O_PATH` descriptor of the very file checked; links,
+  FIFOs, sockets and devices left alone; 64 levels and 200,000 entries per walk). If that child can't start or ends
+  while the machine runs, the folder's `virtiofsd` is stopped: it is never writable without its quarantine. Existing
+  machines are read-only for the guest after the update until you answer at their next start from the window. No new
+  helper, no root action, no change to any sandbox. New strings in all 35 languages, and the transfer folder's note in
+  Configure now says the machine writes only if you allow it. Tests: `build/xferwrite-test` (85 checks, in
+  `tests/run_suites.sh`: the list and its refusals, the quarantine, links in and out, `..` and names with `/` refused,
+  the limits, the watcher under lord-vm's Landlock), `build/hands-test`, `build/fsops-test`, and
+  `tests/vm_share_boot.sh` (24 checks with a Debian 13 guest under KVM: allowed, then read-only).
+
 ### Fixed
 
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer

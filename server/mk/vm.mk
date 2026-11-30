@@ -4,7 +4,7 @@
 # when its -dev package is there. lordvm-dev plays lord-server's part for tests and development (not installed).
 VM_COMMON := src/vm/machine.c src/vm/vmgroup.c src/vm/vmlink.c src/vm/vmnet.c src/vm/vmgpu.c src/vm/vmops.c src/vm/vmagent.c src/vm/vmrecv.c src/vm/vmimport.c src/vm/vmxml.c src/sec/json.c src/doc/wire.c
 VM_HDR := $(wildcard src/vm/*.h) src/sec/json.h src/doc/wire.h src/sec/cgroup.h src/sec/sandbox.h
-LORDVM_SRC := src/vm/lordvm.c src/vm/vmusb.c src/vm/vmiso.c src/vm/vmisoans.c src/vm/vmexec.c src/vm/vmexport.c src/vm/vmlog.c src/vm/vmcpu.c src/vm/qmp.c src/vm/vmpin.c src/vm/vmsandbox.c src/vm/vmseccomp.c src/vm/vmunattend.c src/vm/vmgvtwin.c src/vm/vmperfwin.c $(VM_COMMON) src/sec/cgroup.c src/pkg/crypto.c src/vm/vmcatalog.c src/pkg/pgp.c src/imager/imgverify.c
+LORDVM_SRC := src/vm/lordvm.c src/vm/vmusb.c src/vm/vmiso.c src/vm/vmisoans.c src/vm/vmexec.c src/vm/vmexport.c src/vm/vmlog.c src/vm/vmcpu.c src/vm/qmp.c src/vm/vmpin.c src/vm/vmsandbox.c src/vm/vmseccomp.c src/vm/vmunattend.c src/vm/vmgvtwin.c src/vm/vmperfwin.c src/vm/xferwrite.c src/vm/xferquar.c $(VM_COMMON) src/sec/cgroup.c src/pkg/crypto.c src/vm/vmcatalog.c src/pkg/pgp.c src/imager/imgverify.c
 # lord-vm talks to logind (the shutdown delay and idle inhibitors, PrepareForShutdown) when the system's D-Bus library is
 # there; without it, a host shutdown still saves machines through SIGTERM
 LORDVM_LOGIND ?= $(shell pkg-config --exists libsystemd 2>/dev/null && echo 1 || echo 0)
@@ -312,7 +312,7 @@ build/guest-fuzz: tests/guest_fuzz.c ../tools/guest/dbusmin.c src/vm/vmagent.c s
 	./$@ build/lordos-guest-asan 2>build/guest-fuzz.err || { cat build/guest-fuzz.err; rm -f $@; exit 1; }
 
 # lord-server's side: lord.vm (ui/js_vm.c), machine.json reading, and the admin actions vm-enable and vm-kvm
-VM_SRV_SRC := src/ui/js_vm.c src/vm/vmlistcache.c src/vm/vmkeysrv.c src/vm/vmexport.c src/vm/machine.c src/vm/vmgroup.c src/vm/vmlink.c src/vm/vmops.c src/vm/vm_admin.c src/vm/vmnet.c src/vm/vmnet_admin.c src/vm/vmgpu.c src/vm/vmgpu_admin.c src/vm/vmimage_admin.c src/vm/vmcatalog.c src/vm/vmurl.c src/vm/vmsig.c src/vm/vmthumb.c src/vm/vmagent.c src/vm/vmrecv.c src/vm/vmpin.c src/vm/vmisoans.c src/vm/vmusb.c src/vm/vmusb_admin.c src/remote/seat.c
+VM_SRV_SRC := src/ui/js_vm.c src/vm/xferwrite.c src/vm/vmlistcache.c src/vm/vmkeysrv.c src/vm/vmexport.c src/vm/machine.c src/vm/vmgroup.c src/vm/vmlink.c src/vm/vmops.c src/vm/vm_admin.c src/vm/vmnet.c src/vm/vmnet_admin.c src/vm/vmgpu.c src/vm/vmgpu_admin.c src/vm/vmimage_admin.c src/vm/vmcatalog.c src/vm/vmurl.c src/vm/vmsig.c src/vm/vmthumb.c src/vm/vmagent.c src/vm/vmrecv.c src/vm/vmpin.c src/vm/vmisoans.c src/vm/vmusb.c src/vm/vmusb_admin.c src/remote/seat.c
 VM_SRV_OBJ := $(VM_SRV_SRC:src/%.c=build/obj/%.o)
 $(VM_SRV_OBJ): $(VM_HDR) src/ui/js_vm.h src/media/media_int.h src/pkg/pkg.h src/admin.h
 build/lord-server: $(VM_SRV_OBJ)
@@ -373,6 +373,14 @@ build/vmlistcache-test: tests/vmlistcache_test.c src/vm/vmlistcache.c src/vm/vml
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -D_GNU_SOURCE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
 	    -o $@ tests/vmlistcache_test.c src/vm/vmlistcache.c src/pkg/crypto.c
 	./$@ || { rm -f $@; exit 1; }
+# a machine writing into its transfer folder (#292): the per-machine list (src/vm/xferwrite.c) and the quarantine of what
+# it writes (src/vm/xferquar.c): no exec bits, the marks, links never followed, nothing outside the folder touched,
+# also under a Landlock ruleset like lord-vm's, and the watcher child's loop
+test: build/xferwrite-test
+build/xferwrite-test: tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferwrite.h src/vm/xferquar.c src/vm/xferquar.h src/vm/vmsandbox.c src/vm/vmsandbox.h src/vm/vmseccomp.c build/gen/vmsysnames.h src/sec/json.c src/sec/json.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/xferwrite_test.c src/vm/xferwrite.c src/vm/xferquar.c src/vm/vmsandbox.c src/vm/vmseccomp.c src/sec/json.c
+
 # the transfer folder's script for Linux guests (src/vm/xferguest.h; #292) run by /bin/sh in a made-up guest
 test: build/xferguest-test
 build/xferguest-test: tests/xferguest_test.c src/vm/xferguest.h src/vm/machine.h

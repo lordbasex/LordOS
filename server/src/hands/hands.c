@@ -392,6 +392,8 @@ int hands_native_guard(const char *name) {
         /* (security scan 0.8.9.6.3, F1) a web app's camera, microphone, screen and location permission and the identity it
          * shows sites: the person's own choice in Settings > Web apps, whatever path the agent's input took */
         "webapps.setPermission", "webapps.setUserAgent",
+        /* (0.8.9.6.4, #292) whether a machine may write into its transfer folder (vm/xferwrite.h): the person's answer */
+        "vm.setTransferWrite",
     };
     if (!name) return HANDS_G_NONE;
     if (!strcmp(name, "clipboard.get")) return HANDS_G_CLIP;
