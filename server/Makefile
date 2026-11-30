@@ -143,7 +143,7 @@ LOGS_SRC := src/logs/journal.c src/logs/logs_admin.c src/ui/js_logs.c src/lordlo
 SRC += $(LOGS_SRC)
 HDR += $(wildcard src/logs/*.h)
 # Backups (docs/SYSTEM.md): hard-linked snapshots in a low-priority thread
-BACKUP_SRC := src/backup/engine.c src/backup/crypt.c src/backup/backup.c src/ui/js_backup.c
+BACKUP_SRC := src/backup/engine.c src/backup/crypt.c src/backup/backup.c src/ui/js_backup.c src/backup/bkcli.c src/backup/bkclisrv.c
 SRC += $(BACKUP_SRC)
 HDR += $(wildcard src/backup/*.h)
 # optional encryption uses Monocypher (vendored in third_party/monocypher; the object comes from mk/vault.mk)
