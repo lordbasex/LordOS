@@ -336,6 +336,20 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: no moment at boot when a machine may write its transfer folder unwatched** (#292, found integrating
+  0.8.9.6.4). The quarantine child was forked after lord-vm's own Landlock, which comes after QEMU starts, while the
+  folder's writable `virtiofsd` had started before QEMU: for a second or two at boot a guest could write there with no
+  watcher (the child's first walk then put those files in quarantine, but they sat executable and unmarked until it
+  ran). Now lord-vm forks the child in `start_shares`, before the writable `virtiofsd` and QEMU, and starts that
+  `virtiofsd` only after the child's first walk is done and every folder is watched (`xq_watch_ready` sends one byte on
+  a pipe; up to 15 s, else the folder is read-only at that start). Forked that early, the child applies lord-vm's own
+  Landlock itself (`vm_jail_self`, the same rules lord-vm applies to itself later; a kernel with Landlock that refuses
+  them fails closed), so it has no rights it didn't have before. A start that fails after the shares now also stops the
+  child (its last walk). `src/vm/lordvm.c`, `src/vm/xferquar.c`; [docs/VIRTUALIZATION.md](docs/VIRTUALIZATION.md) 6.7.1.
+- **Mail: the add-account sheet's title says what it adds** (#241): with Mail switched off for a provider that keeps
+  calendars and contacts too, it read "Add a Mail Account"; now "Add Calendars and Contacts", "Add Calendars" or "Add
+  Contacts", as the switches are (two new strings, `mail.setup.titleCals` and `mail.setup.titleContacts`, in all 35
+  languages; `apps/mail/Setup.jsx`).
 - **An app's menus in Workspaces, Classic and Luna open as real menus, with submenus beside their rows**
   (`themes/classic/components/Menu.jsx`, the menu strip of `themes/{classic,workspaces,luna}/components/Window.jsx`).
   The three themes draw an app's menus (the Terminal's Shell, Edit, View, Profiles, Window, Help) with Classic's menu,
@@ -439,6 +453,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - `tests/app_scene_headless.sh launcher_terminal_scene`: Flow's launcher in a headless lord-server at 1920×1080 with
   the machine's real `.desktop` files: off by default, LordOS's Terminal shown, none of the installed terminal programs
   in the grid, in the System chip or in a search for "term"; on, they show in both; the switch in Settings (10 checks).
+- `build/xferwrite-test` `test_ready`: the watcher's ready byte comes only after its first walk (what was there is
+  already in quarantine and marked), once, and a write right after it is taken at once; a watcher that fails its first
+  walk (more folders than it can watch) sends none and ends with `XQ_FAIL`.
+- `tests/hands_e2e.py` section 14 finds Mail's Add Account button on the display's picture (the first band of an
+  accent-coloured run with its white label below the title band) instead of an offset from the window's corner, which
+  missed it by about 21 px once Mail's isolated window gained its menu row.
 
 ## [0.8.9.6.3-beta] - 2026-11-30
 
