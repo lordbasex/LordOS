@@ -8454,13 +8454,13 @@ static void reap(void) {
             S.xq_pid = 0;
             vlog("transfer: the quarantine child ended (%s %d%s)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status),
                  WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL ? ": a limit reached, see above" : "");
-            /* never writable without it: the write is taken away first (killed and reaped), then one last walk of what
-             * came in until then, by a child of the same rights */
-            if (!S.qemu_done && S.vfs[VM_SHARES] > 0) {
-                xfer_revoke(1);
-                pid_t f = xq_spawn(1);
-                vlog("transfer: %s", f > 0 ? "a last quarantine walk of the folder" : "no last quarantine walk (it is done at the next start)");
-            }
+            /* never writable without it: the write is taken away first (killed and reaped; a no-op when its virtiofsd
+             * already ended, or QEMU did), then one last walk of what came in until then, by a child of the same rights.
+             * Always, whatever state the machine and the share are in: a virtiofsd reaped earlier in this same loop, or a
+             * QEMU that ended first, must not skip the walk (security review of 0377e59d9) */
+            xfer_revoke(!S.qemu_done);
+            pid_t f = xq_spawn(1);
+            vlog("transfer: %s", f > 0 ? "a last quarantine walk of the folder" : "no last quarantine walk (it is done at the next start)");
         } else if (p == S.tpm) {
             S.tpm = 0;
             vlog("tpm: swtpm exited (%s %d)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status));

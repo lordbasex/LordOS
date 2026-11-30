@@ -46,7 +46,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   walk past 200,000 entries or 64 levels, a folder that can't be read even then, a folder that can't be watched (past
   4,096, or inotify's own limit), no inotify, or not enough file descriptors ends the child, and whenever the child
   can't start or ends while the machine runs, lord-vm kills and reaps the folder's `virtiofsd` first, the machine's
-  window says the transfer folder stopped working (the log says why), and only then one last walk runs; at a stop, too,
+  window says the transfer folder stopped working (the log says why), and only then one last walk runs, in every state
+  (also when the share's `virtiofsd` or QEMU already ended in the same moment, which skipped it before); at a stop, too,
   the `virtiofsd` is gone before the last walk. Before a writable start, a probe checks that the folder's file system
   keeps user xattrs; where it doesn't, the folder stays read-only and the window says why (one new string). The
   installed `virtiofsd` (1.13) has no option that masks the guest's mode bits, so the quarantine takes them. The list
