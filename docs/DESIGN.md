@@ -216,7 +216,7 @@ Inter, the LordOS wallpapers and LordOS names, no assets or names from any other
 
 - **Window frame:** a 34 px title bar with the app icon and the title (12 px) at the start and
   44 × 34 px minimize, maximize/restore and close buttons at the end (close turns red on hover);
-  corners of 8 px, square when maximized or snapped; the focused window has a stronger border and
+  corners of 8 px, kept when maximized or snapped (square only in fullscreen); the focused window has a stronger border and
   shadow. In right-to-left languages the engine mirrors the row (buttons at the start).
 - **Menus inside the window (0.8.5):** Classic has no menu bar on top, so an app that declares
   menus (`useAppMenus`: Files, Text Editor, Notes, Terminal, PDF Viewer, Photos, Screenshots, Mail,

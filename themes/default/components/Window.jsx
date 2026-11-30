@@ -107,7 +107,7 @@ function WindowFrame({ win, app, t, focused, fx }) {
   if (win.args?.csd || app.ownFrame) {
     return (
       <WindowShell win={win} leaving={!!fx} onMouseDown={() => wm.focus(win.id)}
-        style={{ borderRadius: win.maximized ? 0 : 12, overflow: 'hidden', boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.5)' : '0 10px 28px rgba(0,0,0,0.3)', ...fxs }}>
+        style={{ borderRadius: win.fullscreen ? 0 : 12, overflow: 'hidden', boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.5)' : '0 10px 28px rgba(0,0,0,0.3)', ...fxs }}>
         <AppHost id={win.id} focused={focused} />
         {/* an app that draws its own frame (Cleaner) draws its lights at the start; at the end they are the theme's */}
         {app.ownFrame && !atStart ? (
@@ -123,7 +123,7 @@ function WindowFrame({ win, app, t, focused, fx }) {
 
   return (
     <WindowShell win={win} leaving={!!fx} onMouseDown={() => wm.focus(win.id)} style={{
-      borderRadius: win.maximized ? 0 : 12, backgroundColor: app.transparent ? 'transparent' : t.windowBg, overflow: 'hidden',
+      borderRadius: win.fullscreen ? 0 : 12, backgroundColor: app.transparent ? 'transparent' : t.windowBg, overflow: 'hidden',
       // a transparent app (the Terminal) has nothing behind its border: the border is drawn opaque
       border: `1px solid ${app.transparent ? solidOver(t.windowBorder, t.titleBg) : t.windowBorder}`,
       boxShadow: focused ? '0 24px 56px rgba(0,0,0,0.55)' : '0 10px 28px rgba(0,0,0,0.32)',

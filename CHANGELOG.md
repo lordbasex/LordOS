@@ -668,6 +668,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **A maximized or snapped window keeps the running style's corners** (maintainer decision 2026-11-29: "redondear
+  según el tema"). Maximized and tiled windows became square in every style: native LordOS apps, the Terminal, and
+  Linux apps (Wayland and X11), Chrome with its own frame included. Now a window keeps the style's radius in every
+  state but fullscreen, flush with the screen's edges or not: the corners clip against the wallpaper behind them, with
+  no inset (Flow 12 px, Classic 8 px and 12 px for an app that draws its own bar, Workspaces 12 px, Luna's 8 px top
+  corners); a style that is square everywhere stays square, and fullscreen stays square, edge to edge.
+  `sdk/cornermodel.js` (`frameRadius`): the frame and display no longer change the result; a theme that still sends 0
+  for a maximized or snapped window (a community style written for the old rule) gets the radius that window had while
+  placed, or the style's own frames' radius; a Linux window with its own frame (`args.csd`) gets the same when
+  maximized or snapped; fullscreen is always 0, whatever the theme sends. The four themes' frames (`themes/*/components/
+  Window.jsx`) send their radius in every state but fullscreen, and the overview's covers follow. The window's content,
+  a Wayland or X11 surface included, is clipped by the frame's rounded `overflow: hidden` in the same paint and damage
+  path as a placed window (no engine change; `build/engine-test` 10482 checks, 0 failures). The LordOS and Flat GTK
+  themes (`assets/gtk/*/gtk-{3,4}.0/gtk.css`) no longer square the decoration and the header bar of a maximized or
+  tiled GTK window (Adwaita does; fullscreen still does), matching the frame LordOS clips the window to. Docs:
+  THEMES-GUIDE.md (Linux windows), DESIGN.md (Classic's frame). Tests: `server/tests/window_corners_test.mjs` (74
+  checks: maximized flush and with gaps, snapped halves, a square style in every state, fullscreen with any radius,
+  Chrome-like csd windows, old-rule themes, maximize/restore cycles); `tests/app_scene_headless.sh
+  window_corners_scene` now requires a maximized Terminal and a maximized Wayland window with its own frame
+  (`build/deco-client csd`) to keep the theme's radius: flush with the edges in Flow, Classic and Luna, inside the
+  group frame's margins in Workspaces (all four pass, 0 missing).
 - **Mail: rich text compose is drawn in place, and From is one pop-up** (0.8.9.6.3~ws187 QA: the composer "felt
   weird"). In Rich Text the body was the monospace markdown source on the left with a rendered preview on the right.
   Now it is one area in the proportional font with the formatting drawn where you type: bold in bold, italic tinted,
