@@ -1084,6 +1084,10 @@ the release:
   needs. Nothing of it ships in this version.
 
 ### Fixed
+- **Release signing: `sign-release.sh` no longer takes the Imager's `.deb` for a LordOS package.** Its checks for
+  `lordos-rclone` and `lordos-themes` matched every `lordos_*_<arch>.deb`, so a release folder with
+  `lordos_imager_<version>_amd64.deb` (as every release has) was refused for a missing `lordos-themes_imager_…`; they
+  now match only `lordos_<version>_<arch>.deb` (a version starts with a digit). Found signing 0.8.9.6.3.
 - **A finished backup or restore is logged as information, not as an error** (QA ws188). The log line after each
   backup and restore always listed "0 errors" and "0 item(s) failed", and the log reader takes those words as an error,
   so a restore that worked showed as ERROR in the session log. The error counts are now written only when there were
