@@ -27,6 +27,7 @@
 #include "../mail/mailc.h"
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
+#include "../mail/mailkeys.h"
 #include "../errcode.h"
 
 #include <errno.h>
@@ -246,6 +247,13 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
         if (!op_allowed(role, op)) {
             fprintf(stderr, "broker[%s]: mail request '%s' refused (not this app's)\n", app, op);
             free(mem); close_fds(fds, nfds); reply(fd, reqid, BST_DENIED, NULL); return;
+        }
+        /* Mail's keys (mail/mailkeys.c): Send signed or encrypted, Decrypt and Create Key are the person's own actions; they
+         * give the one-job grants lord-mailpriv's jobs need, and an AI agent's input gives none */
+        const char *kcode = NULL;
+        if (role == ROLE_MAIL && mailkeys_gate(j, jl, brokersrv_hands_owns(), &kcode)) {
+            fprintf(stderr, "broker[%s]: mail request '%s' refused (%s)\n", app, op, kcode ? kcode : "?");
+            free(mem); close_fds(fds, nfds); reply_code(fd, reqid, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument"); return;
         }
         int files[15], nf = 0;
         for (int i = first; i < nfds; i++) {

@@ -6,6 +6,7 @@
  * `make build/brokermail-test && build/brokermail-test`. */
 #include "sec/broker_int.h"
 #include "mail/mailc.h"
+#include "mail/mailkeys.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -304,6 +305,27 @@ int main(void) {
     char cmd[PATH_MAX + 32];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", home);
     if (system(cmd)) { /* best effort */ }
+    /* Mail's keys (mail/mailgate.c): the person's Send / Decrypt / Create Key give one-job grants; an agent's input none */
+    {
+        int before2 = req_count;
+        agent_owns = 1;
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"pgp\"}}", NULL, 0) != BST_OK && req_count == before2,
+              "Hands: a signed send on an agent's input is refused");
+        check(req(0, "{\"op\":\"decrypt\",\"acct\":\"a1\",\"folder\":\"INBOX\",\"uid\":3}", NULL, 0) != BST_OK, "Hands: Decrypt refused");
+        check(req(0, "{\"op\":\"crypto-create\",\"acct\":\"a1\"}", NULL, 0) != BST_OK, "Hands: Create Key refused");
+        check(!mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && !mailkeys_take_grant("a1", MAILKEYS_G_DECRYPT), "Hands: and no grant was given");
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\"}", NULL, 0) == BST_OK, "Hands: a plain send still goes (its own rules apply)");
+        agent_owns = 0;
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"pgp\",\"encrypt\":true}}", NULL, 0) == BST_OK, "the person's signed and encrypted send");
+        check(mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && mailkeys_take_grant("a1", MAILKEYS_G_ENCRYPT), "gives one signing and one encrypting grant");
+        check(!mailkeys_take_grant("a1", MAILKEYS_G_SIGN) && !mailkeys_take_grant("a1", MAILKEYS_G_ENCRYPT), "used once");
+        check(!mailkeys_take_grant("a2", MAILKEYS_G_DECRYPT), "another account has none");
+        check(req(0, "{\"op\":\"decrypt\",\"acct\":\"a1\",\"folder\":\"INBOX\",\"uid\":3}", NULL, 0) == BST_OK && mailkeys_take_grant("a1", MAILKEYS_G_DECRYPT),
+              "Decrypt gives a decrypting grant");
+        check(req(0, "{\"op\":\"decrypt\",\"acct\":\"../x\",\"uid\":3}", NULL, 0) != BST_OK, "a malformed account is refused");
+        check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"gpg\"}}", NULL, 0) == BST_OK && !mailkeys_take_grant("a1", MAILKEYS_G_SIGN),
+              "an unknown kind gives nothing");
+    }
     printf("brokermail-test: %d/%d ok\n", total - fails, total);
     return fails ? 1 : 0;
 }

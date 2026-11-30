@@ -3,6 +3,7 @@
  * calendar invitations. The last few opened messages stay parsed for their images. */
 #include "maild.h"
 #include "mime.h"
+#include "compose.h"
 #include "html.h"
 #include "http.h"
 #include "ical.h"
@@ -34,6 +35,10 @@ typedef struct {
     char *remote[HTML_MAX_REMOTE];
     int nremote;
     uint64_t used;
+    int decrypted;          /* 1 OpenPGP, 2 S/MIME: raw is the decrypted message (memory only, never the cache; cryptod.c) */
+    int dsig;               /* its inline signature (mailprivp.h MPS_*) */
+    char dwho[41];
+    char demail[256];       /* the address its signing key vouches for (the From address when it is one of them) */
 } Open;
 
 static Open opened[OPEN_CACHE];
@@ -41,6 +46,7 @@ static uint64_t open_seq;
 static pthread_mutex_t open_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static void open_free(Open *o) {
+    if (o->decrypted && o->raw) explicit_bzero(o->raw, o->len);    /* a decrypted message leaves no copy behind */
     free(o->raw);
     free(o->mm);
     for (int i = 0; i < o->ndata; i++) free((void *)o->data[i].p);
@@ -406,6 +412,33 @@ int msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **da
     return 0;
 }
 
+/* an encrypted message (not yet decrypted): 1 OpenPGP (multipart/encrypted, RFC 3156), 2 S/MIME (enveloped-data, RFC 8551);
+ * *part = the part holding the ciphertext */
+static int enc_detect(const MimeMsg *mm, int *part) {
+    if (!mm || mm->nparts < 1) return 0;
+    const MimePart *r = &mm->parts[0];
+    if (!strcmp(r->type, "multipart") && !strcmp(r->subtype, "encrypted")) {
+        char proto[64] = "";
+        char *ct = mime_header_dup(r->hdr, r->hlen, "Content-Type");
+        if (ct) { mime_param(ct, "protocol", proto, sizeof proto); free(ct); }
+        if (strcasecmp(proto, "application/pgp-encrypted")) return 0;
+        for (int i = 1; i < mm->nparts; i++)
+            if (mm->parts[i].parent == 0 && !strcmp(mm->parts[i].type, "application") && !strcmp(mm->parts[i].subtype, "octet-stream")) { *part = i; return 1; }
+        return 0;
+    }
+    if (!strcmp(r->type, "application") && (!strcmp(r->subtype, "pkcs7-mime") || !strcmp(r->subtype, "x-pkcs7-mime"))) {
+        char st[40] = "";
+        char *ct = mime_header_dup(r->hdr, r->hlen, "Content-Type");
+        if (ct) { mime_param(ct, "smime-type", st, sizeof st); free(ct); }
+        if (strcasecmp(st, "enveloped-data") && strcasecmp(st, "authEnveloped-data")) return 0;
+        *part = 0;
+        return 2;
+    }
+    return 0;
+}
+
+static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, Open *o);
+
 void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
     char rel[800];
     pthread_mutex_lock(&G);
@@ -431,6 +464,11 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
         if (o->mm) mime_parse(o->raw, o->len, o->mm);
     } else free(raw);
     if (!o->mm) { pthread_mutex_unlock(&open_mu); reply_err(id, "memory", ""); return; }
+    render_locked(id, a, f, uid, fname, flags, o);
+}
+
+/* the message's view for Mail; open_mu held, released here */
+static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, Open *o) {
     const char *h, *bd;
     size_t hl, bl;
     mime_split(o->raw, o->len, &h, &hl, &bd, &bl);
@@ -545,6 +583,17 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
             jb_printf(&b, ",\"sig\":{\"kind\":\"%s\",\"mode\":\"%s\",\"whole\":%s}", sk == MAILSIG_SMIME ? "smime" : "pgp",
                       sm == MAILSIG_CLEAR ? "clear" : sm == MAILSIG_OPAQUE ? "opaque" : "detached", scope == SIGD_WHOLE ? "true" : "false");
     }
+    {
+        static const char *const SG[] = { "none", "valid", "unknown", "invalid" };
+        int ep;
+        if (o->decrypted) {
+            jb_printf(&b, ",\"decrypted\":{\"kind\":\"%s\",\"sig\":\"%s\",\"who\":\"%s\",\"email\":", o->decrypted == 2 ? "smime" : "pgp",
+                      SG[o->dsig >= 0 && o->dsig <= 3 ? o->dsig : 0], o->dwho);
+            jb_str(&b, o->demail);
+            jb_raw(&b, "}");
+        }
+        else { int k = enc_detect(o->mm, &ep); if (k) jb_printf(&b, ",\"encrypted\":\"%s\"", k == 2 ? "smime" : "pgp"); }
+    }
     if (ci >= 0) {
         jb_printf(&b, ",\"invite\":{\"idx\":%d,\"method\":", ci);
         jb_str(&b, o->mm->parts[ci].method);
@@ -573,6 +622,117 @@ void msg_open_json(uint32_t id, const JVal *args) {
     snprintf(j->folder, sizeof j->folder, "%s", folder);
     j->uid = uid;
     job_push(a, j);
+}
+
+/* {"op":"decrypt","acct","folder","uid"} (its own thread; cryptod.c): the message decrypted by lord-mailpriv with the
+ * account's key, kept as this open message in memory only (never in the cache), and shown like any other: the same
+ * parser, sanitizer and checks. The person pressed Decrypt in Mail (the grant lord-server needs, mail/mailkeys.c). */
+void msg_decrypt(uint32_t id, const JVal *args) {
+    Account *a = acct_get(json_str(args, "acct"));
+    const char *folder = json_str(args, "folder");
+    double u = json_num(args, "uid", 0);
+    if (!a || !folder || u < 1 || u > 4294967295.0) { reply_err(id, "bad-args", ""); return; }
+    pthread_mutex_lock(&open_mu);
+    Open *o = open_for(id, args);
+    if (!o) { pthread_mutex_unlock(&open_mu); return; }
+    int part = -1, kind = o->decrypted ? 0 : enc_detect(o->mm, &part);
+    char *cipher = NULL;
+    size_t cl = 0;
+    if (kind) cipher = mime_decode_body(&o->mm->parts[part], &cl);
+    /* the outer header fields, for the decrypted message */
+    const char *h, *bd;
+    size_t hl, bl;
+    mime_split(o->raw, o->len, &h, &hl, &bd, &bl);
+    char *outer = kind ? strndup(h, hl) : NULL;
+    char from[256] = "";
+    {
+        char *v = kind ? mime_header_dup(h, hl, "From") : NULL;
+        MimeAddr *ad = v ? calloc(1, sizeof *ad) : NULL;
+        if (v && ad) { if (strlen(v) > 4000) v[4000] = 0; if (mime_addrs(v, ad, 1) == 1) snprintf(from, sizeof from, "%s", ad->email); }
+        free(ad);
+        free(v);
+    }
+    pthread_mutex_unlock(&open_mu);
+    if (!kind) { reply_err(id, "not-encrypted", ""); return; }
+    if (!cipher || !outer || cl > (48u << 20)) { free(cipher); free(outer); reply_err(id, "too-big", ""); return; }
+    char *plain = NULL, *ans = NULL, err[40] = "";
+    size_t pl = 0;
+    int r = crypto_decrypt(a, kind == 2, from, cipher, cl, &plain, &pl, &ans, err, sizeof err);
+    free(cipher);
+    if (r) { free(outer); reply_err(id, "decrypt", err); return; }
+    /* outer fields but the Content-* ones and the Subject when the inside has its own (RFC 9788), then the inside */
+    const char *ih, *ib;
+    size_t ihl, ibl;
+    mime_split(plain, pl, &ih, &ihl, &ib, &ibl);
+    char *isub = mime_header_dup(ih, ihl, "Subject");
+    JBuf m;
+    jb_init(&m);
+    for (size_t i = 0; i < hl;) {
+        size_t s0 = i;
+        for (;;) {
+            const char *nl = memchr(outer + i, '\n', hl - i);
+            i = nl ? (size_t)(nl - outer) + 1 : hl;
+            if (i >= hl || (outer[i] != ' ' && outer[i] != '\t')) break;
+        }
+        const char *ln = outer + s0;
+        size_t n = i - s0;
+        if (!strncasecmp(ln, "Content-", 8) || !strncasecmp(ln, "MIME-Version:", 13) || (isub && !strncasecmp(ln, "Subject:", 8))) continue;
+        jb_rawn(&m, ln, n);
+    }
+    free(isub);
+    free(outer);
+    jb_raw(&m, "MIME-Version: 1.0\r\n");
+    jb_rawn(&m, plain, pl);
+    explicit_bzero(plain, pl);
+    free(plain);
+    int sig = 0;
+    char who[41] = "", semail[256] = "";
+    {
+        JDoc d;
+        if (ans && !json_parse(ans, strlen(ans), &d, NULL, 0)) {
+            const JVal *an = json_get(d.root, "ans");
+            const char *s2 = json_str(an, "sig"), *w = json_str(an, "who");
+            sig = s2 && !strcmp(s2, "valid") ? 1 : s2 && !strcmp(s2, "unknown") ? 2 : s2 && !strcmp(s2, "invalid") ? 3 : 0;
+            if (w && strlen(w) == 40 && strspn(w, "0123456789abcdef") == 40) memcpy(who, w, 41);
+            const char *em = json_str(an, "email");
+            if (em && compose_email_ok(em)) snprintf(semail, sizeof semail, "%s", em);
+            json_free(&d);
+        }
+    }
+    free(ans);
+    if (m.oom) { jb_free(&m); reply_err(id, "memory", ""); return; }
+    pthread_mutex_lock(&G);
+    Folder *f = store_folder(a, folder, 0);
+    Msg *meta = f ? store_msg(f, (uint32_t)u) : NULL;
+    uint32_t flags = meta ? meta->flags : 0;
+    char fname[512];
+    snprintf(fname, sizeof fname, "%s", f ? f->name : folder);
+    pthread_mutex_unlock(&G);
+    if (!f) { jb_free(&m); reply_err(id, "not-found", ""); return; }
+    pthread_mutex_lock(&open_mu);
+    Open *o2 = open_find(a->id, fname, (uint32_t)u);
+    if (!o2) {
+        o2 = open_slot();
+        snprintf(o2->acct, sizeof o2->acct, "%s", a->id);
+        snprintf(o2->folder, sizeof o2->folder, "%s", fname);
+        o2->uid = (uint32_t)u;
+    }
+    if (o2->raw) explicit_bzero(o2->raw, o2->len);
+    free(o2->raw);
+    free(o2->mm);
+    for (int i = 0; i < o2->ndata; i++) free((void *)o2->data[i].p);
+    for (int i = 0; i < o2->nremote; i++) free(o2->remote[i]);
+    o2->ndata = o2->nremote = 0;
+    o2->raw = m.p;
+    o2->len = m.n;
+    o2->mm = malloc(sizeof *o2->mm);
+    o2->decrypted = kind;
+    o2->dsig = sig;
+    memcpy(o2->dwho, who, sizeof who);
+    snprintf(o2->demail, sizeof o2->demail, "%s", semail);
+    if (!o2->mm) { pthread_mutex_unlock(&open_mu); reply_err(id, "memory", ""); return; }
+    mime_parse(o2->raw, o2->len, o2->mm);
+    render_locked(id, a, f, (uint32_t)u, fname, flags, o2);
 }
 
 /* The parsed message for a follow-up request (attachments, images, invitation). open_mu held. */

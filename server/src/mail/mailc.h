@@ -80,6 +80,10 @@ void  mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), voi
                            void (*forget)(const char *acct, int what));
 /* MQ_OAUTH or MQ_TOKEN to lord-maild (starts it if needed); any other op is refused. 0 sent. */
 int   mail_send_private(uint32_t op, const char *json, size_t len);
+/* Mail's keys (mailkeys.c): fn gets every MR_CRYPTO (it takes the descriptors it keeps, setting them to -1) and answers
+ * with mail_crypto_reply (MQ_CRYPTORES, an optional output memfd, not closed here) */
+void  mail_set_crypto_hook(void (*fn)(uint32_t id, const char *json, size_t len, int *fds, int nfds));
+int   mail_crypto_reply(uint32_t id, const char *json, int fd);
 /* a broadcast event ({"ev":…}) to the session and to Mail, as if lord-maild had sent it; never a secret */
 void  mail_emit_event(const char *json);
 /* One account of the accounts file, by id. 0 found. servers_ok: oauth_account_ok (oauth.h); bind: oauth_binding. */

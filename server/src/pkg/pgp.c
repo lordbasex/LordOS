@@ -186,7 +186,8 @@ static int parse_key(const uint8_t *b, size_t len, PgpKey *k) {
     const uint8_t *parts[2] = { hdr, b };
     size_t lens[2] = { 3, len };
     sha1(parts, lens, 2, k->fpr);
-    if (k->alg == 1 || k->alg == 3) {
+    if (k->alg == 1 || k->alg == 2 || k->alg == 3) {
+        k->can_encrypt = k->alg != 3 ? 2 : 0;          /* 2: possible, until key flags say (keyring_add) */
         k->alg = PGP_RSA;
         if (read_mpi(&p, end, &k->n, &k->nlen) || read_mpi(&p, end, &k->e, &k->elen)) return -1;
         return 0;
@@ -199,6 +200,22 @@ static int parse_key(const uint8_t *b, size_t len, PgpKey *k) {
         size_t vl;
         if (read_mpi(&p, end, &v, &vl) || vl != 33 || v[0] != 0x40) return -1;
         memcpy(k->ed, v + 1, 32);
+        return 0;
+    }
+    if (k->alg == PGP_ECDH) {
+        static const uint8_t cv25519[] = { 0x2B, 0x06, 0x01, 0x04, 0x01, 0x97, 0x55, 0x01, 0x05, 0x01 };
+        if (end - p < 1 + (long)sizeof cv25519 || p[0] != sizeof cv25519 || memcmp(p + 1, cv25519, sizeof cv25519)) return 1;
+        p += 1 + sizeof cv25519;
+        const uint8_t *v;
+        size_t vl;
+        if (read_mpi(&p, end, &v, &vl) || vl != 33 || v[0] != 0x40) return -1;
+        memcpy(k->cv, v + 1, 32);
+        /* KDF parameters: 03 01 <hash> <cipher> */
+        if (end - p < 4 || p[0] != 3 || p[1] != 1) return -1;
+        k->kdf_hash = p[2];
+        k->kdf_cipher = p[3];
+        if ((k->kdf_hash != HASH_SHA256 && k->kdf_hash != 9 && k->kdf_hash != HASH_SHA512) || k->kdf_cipher < 7 || k->kdf_cipher > 9) return 1;
+        k->can_encrypt = 2;
         return 0;
     }
     return 1;                           /* another algorithm: ignored */
@@ -370,6 +387,7 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
                         best_self = s.created;
                         k->expires = s.key_expires ? k->created + s.key_expires : 0;
                         if (s.key_flags >= 0) k->can_sign = (s.key_flags & 0x02) != 0;
+                        if (k->can_encrypt) k->can_encrypt = strict ? (s.key_flags >= 0 && (s.key_flags & 0x0C)) ? 1 : 0 : 1;
                         k->bound = 1;
                     }
                 }
@@ -382,6 +400,7 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
                     best_bind = s.created;
                     k->expires = s.key_expires ? k->created + s.key_expires : 0;
                     k->bound = 1;
+                    if (k->can_encrypt) k->can_encrypt = strict ? (s.key_flags >= 0 && (s.key_flags & 0x0C)) ? 1 : 0 : 1;
                     if (!strict) k->can_sign = s.key_flags >= 0 ? (s.key_flags & 0x02) != 0 : 1;
                     else {
                         /* a signing subkey proves it agreed to be bound: the back-signature, by the subkey, over the same

@@ -64,7 +64,7 @@ O e-mail é o caminho mais comum para atacar um computador. Uma mensagem é um d
 ## Limites honestos
 
 - **Nenhuma conta de provedor real foi testada.** A VM de teste usou servidores IMAP, SMTP e CalDAV/CardDAV locais, com uma autoridade certificadora de teste. As configurações de provedores embutidas vêm dos valores publicados pelos próprios provedores; o ajuste de calendários e contatos foi testado com um servidor Radicale local e com respostas de teste no formato das do provedor.
-- **Ainda não:** editar uma única ocorrência de um evento que se repete, criar calendários ou catálogos de endereços no servidor, conjuntos de caracteres CJK multibyte, e-mail criptografado ou assinado (S/MIME e OpenPGP) e IMAP QRESYNC.
+- **Ainda não:** editar uma única ocorrência de um evento que se repete, criar calendários ou catálogos de endereços no servidor, conjuntos de caracteres CJK multibyte e IMAP QRESYNC.
 - **Entrar com Microsoft** (desde a 0.8.9.6.3) foi testado só com contas pessoais, não com uma de trabalho ou escola; o login por OAuth do Gmail espera um client ID registrado.
 
 ## Leia o código
@@ -76,3 +76,4 @@ O e-mail é o caminho mais comum para atacar um computador. Uma mensagem é um d
 - [apps/mail](https://github.com/lordbasex/LordOS/tree/main/apps/mail), [apps/calendar](https://github.com/lordbasex/LordOS/tree/main/apps/calendar), [apps/contacts](https://github.com/lordbasex/LordOS/tree/main/apps/contacts), [apps/reminders](https://github.com/lordbasex/LordOS/tree/main/apps/reminders)
 - [server/tests/mail_test.c](https://github.com/lordbasex/LordOS/blob/main/server/tests/mail_test.c): os testes dos leitores e do sanitizador
 - [docs/MAIL.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAIL.md)
+- **Assinar e criptografar (em desenvolvimento):** OpenPGP e S/MIME. Suas chaves ficam em Senhas → Sistema → Chaves de e-mail e só um auxiliar isolado as usa; ao escrever você vê Assinado e Criptografado, um cadeado em cada destinatário com chave, e o e-mail criptografado leva a linha do LordOS por dentro e esconde o assunto por fora.

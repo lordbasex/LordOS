@@ -583,6 +583,22 @@ static void *bg_sig(void *arg) {
     return NULL;
 }
 
+/* signing and encrypting (cryptod.c): they wait for lord-server */
+static void *bg_crypto(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) {
+        const char *op = json_str(d.root, "op");
+        if (op && !strcmp(op, "decrypt")) msg_decrypt(b->id, d.root);
+        else crypto_request(b->id, op ? op : "", d.root);
+        json_free(&d);
+    } else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
 static void *bg_rdap(void *arg) {
     Bg *b = arg;
     JDoc d;
@@ -653,6 +669,19 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             bg->running = &running;
             __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
             if (!pthread_create(&th, NULL, bg_sig, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "crypto-keys") || !strcmp(op, "crypto-create") || !strcmp(op, "crypto-lookup") || !strcmp(op, "decrypt")) {
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 3 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_crypto, bg)) pthread_detach(th);
             else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
         } else { free(bg); reply_err(id, "busy", ""); }
     }
@@ -824,6 +853,7 @@ int main(void) {
         case MQ_REQ: handle_request(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_SOCK: on_sock(&q); break;
         case MQ_SIGRES: sig_on_result(q.h.id, q.json, q.len, q.nfds >= 1 ? &q.fds[0] : NULL); break;
+        case MQ_CRYPTORES: crypto_on_result(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_OAUTH: case MQ_TOKEN: {
             /* from lord-server's own code only (mail/mailoauth.c); a JS request is always MQ_REQ */
             JDoc d;

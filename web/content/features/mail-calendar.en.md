@@ -64,7 +64,7 @@ Mail is the most common way to attack a computer. A message is a stranger's docu
 ## Honest limits
 
 - **No real provider accounts have been tested.** The test VM used local IMAP, SMTP and CalDAV/CardDAV servers with a test certificate authority. The built-in provider settings come from the providers' published values; the calendar and contacts preset was checked against a local Radicale server and with test answers shaped like the provider's.
-- **Not yet:** editing a single occurrence of a repeating event, creating calendars or address books on the server, multibyte CJK charsets, encrypted or signed mail (S/MIME and OpenPGP), and IMAP QRESYNC.
+- **Not yet:** editing a single occurrence of a repeating event, creating calendars or address books on the server, multibyte CJK charsets, and IMAP QRESYNC.
 - **Sign in with Microsoft** (since 0.8.9.6.3) was tried only with personal accounts, not with a work or school one; Gmail's OAuth sign-in waits for a registered client ID.
 
 ## Read the source
@@ -76,3 +76,4 @@ Mail is the most common way to attack a computer. A message is a stranger's docu
 - [apps/mail](https://github.com/lordbasex/LordOS/tree/main/apps/mail), [apps/calendar](https://github.com/lordbasex/LordOS/tree/main/apps/calendar), [apps/contacts](https://github.com/lordbasex/LordOS/tree/main/apps/contacts), [apps/reminders](https://github.com/lordbasex/LordOS/tree/main/apps/reminders)
 - [server/tests/mail_test.c](https://github.com/lordbasex/LordOS/blob/main/server/tests/mail_test.c): the parser and sanitizer tests
 - [docs/MAIL.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAIL.md)
+- **Signing and encrypting (in development):** OpenPGP and S/MIME. Your keys live in Passwords → System → Mail keys and only a sandboxed helper ever uses them; Compose shows Signed and Encrypted, a lock on each recipient who has a key, and encrypted mail carries the LordOS line inside and hides its subject outside.

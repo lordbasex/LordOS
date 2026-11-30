@@ -8,7 +8,7 @@
 #include <stdint.h>
 #include <time.h>
 
-enum { PGP_RSA = 1, PGP_EDDSA = 22 };
+enum { PGP_RSA = 1, PGP_ECDH = 18, PGP_EDDSA = 22 };
 
 typedef struct {
     uint8_t fpr[20];                    /* v4 fingerprint (SHA-1 of the key packet) */
@@ -16,6 +16,10 @@ typedef struct {
     const uint8_t *n, *e;               /* RSA, point into the keyring buffer */
     size_t nlen, elen;
     uint8_t ed[32];                     /* EdDSA */
+    uint8_t cv[32];                     /* ECDH on Curve25519 (legacy OID): the X25519 public key */
+    uint8_t kdf_hash, kdf_cipher;       /* ECDH: its KDF parameters (RFC 6637) */
+    int can_encrypt;                    /* key flags 0x04/0x08 from a verified self-signature or binding (untrusted keyrings);
+                                         * RSA (1, 2) and Curve25519 ECDH keys only */
     int64_t created, expires;           /* expires 0: never */
     int revoked, can_sign, primary;
     int bound;                          /* a self-signature (primary) or binding (subkey) was read; verified if untrusted */

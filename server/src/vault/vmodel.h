@@ -33,6 +33,7 @@ typedef struct {
     char *fold;               /* search text (lowercase, no accents) */
     uint8_t pwhash[16];       /* BLAKE2b of the password (to find duplicates); all zero if none */
     int sealed;               /* a keyring item of a sealed owner (vm_owner_sealed), from x.kr.owner (vm_refresh) */
+    int mailkey;              /* one of Mail's keys (x.mk, mailkeys.c): its private_key field never leaves the vault */
 } VEntry;
 
 typedef struct {
@@ -64,6 +65,9 @@ int   vm_owner_sealed(const char *owner);
 /* whether the UI JSON entry at tok would be a sealed item (its "x".kr.owner) */
 int   vm_ui_sealed(const Vj *j, int tok);
 void  vm_new_id(char out[33]);
+/* Mail's keys (docs/MAIL-SIGN-ENCRYPT.md, mailkeys.c): made only by lord-vault's mailkey verbs. Whether the UI JSON entry
+ * at tok would be one (its "x".mk, or the "mailkeys" category): the generic save and import refuse it. */
+int   vm_ui_mailkey(const Vj *j, int tok);
 
 /* JSON of an entry (for the UI). reveal: 0 = hidden fields without value ("has":true),
  * 1 = with value. With hist it includes the history (hidden history values only with reveal). */

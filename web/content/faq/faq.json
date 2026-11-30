@@ -804,6 +804,19 @@
             "es": "Sí. Monitor → GPU muestra de cada placa de video la carga, la temperatura, la potencia, el ventilador, los relojes y el enlace PCIe, su uso por motor (3D, cómputo, video) en tres minutos, su memoria dividida por el tipo de proceso que la ocupa, cuáles de tus procesos la usan y los motores de IA que corren en la computadora (ejecutores de modelos locales, Sentinela, la Voz y Studio de LordOS). Lee solo lo que cualquier usuario puede leer y tus propios procesos, sin root. La vista rediseñada está en LordOS desde la 0.8.9.6. El driver propietario de NVIDIA lo lee un helper aislado aparte, el único programa que carga la biblioteca de NVIDIA, sin red y con solo números en sus respuestas; sigue en desarrollo, porque todavía no se probó en hardware de NVIDIA.",
             "pt": "Sim. Monitor → GPU mostra de cada placa de vídeo a carga, a temperatura, a potência, a ventoinha, os clocks e o link PCIe, o uso por motor (3D, computação, vídeo) em três minutos, a memória dividida pelo tipo de processo que a ocupa, quais dos seus processos a usam e os motores de IA que rodam no computador (executores de modelos locais, Sentinela, a Voz e o Studio do LordOS). Lê só o que qualquer usuário pode ler e os seus próprios processos, sem root. A visão redesenhada está no LordOS desde a 0.8.9.6. O driver proprietário da NVIDIA é lido por um helper isolado separado, o único programa que carrega a biblioteca da NVIDIA, sem rede e só com números nas respostas; continua em desenvolvimento, porque ainda não foi testado em hardware da NVIDIA."
           }
+        },
+        {
+          "id": "mail-encrypt",
+          "q": {
+            "en": "Can Mail sign and encrypt messages?",
+            "es": "¿Correo puede firmar y cifrar mensajes?",
+            "pt": "O E-mail pode assinar e criptografar mensagens?"
+          },
+          "a": {
+            "en": "Yes, in development: OpenPGP and S/MIME. Your private keys are kept in Passwords → System → Mail keys and only a sandboxed helper, `lord-mailpriv`, ever uses them, one job at a time and only after you press Send, Decrypt or Create Key yourself. Encrypted mail hides its subject outside (RFC 9788) and works with GnuPG, Thunderbird and other OpenPGP and S/MIME clients.",
+            "es": "Sí, en desarrollo: OpenPGP y S/MIME. Tus claves privadas se guardan en Contraseñas → Sistema → Claves de correo y solo un helper aislado, `lord-mailpriv`, las usa, un trabajo por vez y solo después de que vos tocás Enviar, Descifrar o Crear clave. El correo cifrado oculta el asunto afuera (RFC 9788) y funciona con GnuPG, Thunderbird y otros clientes OpenPGP y S/MIME.",
+            "pt": "Sim, em desenvolvimento: OpenPGP e S/MIME. Suas chaves privadas ficam em Senhas → Sistema → Chaves de e-mail e só um auxiliar isolado, o `lord-mailpriv`, as usa, um trabalho por vez e só depois que você toca em Enviar, Descriptografar ou Criar chave. O e-mail criptografado esconde o assunto por fora (RFC 9788) e funciona com o GnuPG, o Thunderbird e outros clientes OpenPGP e S/MIME."
+          }
         }
       ]
     },

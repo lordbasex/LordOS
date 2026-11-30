@@ -176,7 +176,57 @@ function SignedBadge({ msg, onResult }) {
   );
 }
 
-export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, collapsed, onExpand }) {
+// the reason of a failed Decrypt or Send (lord-maild answers "decrypt"/"crypto" with lord-mailpriv's or the vault's reason)
+export function cryptoError(e) {
+  const r = e && (e.code === 'decrypt' || e.code === 'crypto') ? e.message : e?.code || e?.message || '';
+  const known = ['no-key', 'locked', 'no-vault', 'not-for-me', 'bad-mdc', 'no-mdc', 'malformed', 'unsupported', 'recipient-key', 'no-grant', 'hands', 'no-signing-key', 'bcc-smime'];
+  return known.includes(r) ? t(`mail.crypto.err.${r}`) : t('mail.crypto.err.other', { code: String(r || '?') });
+}
+
+// An encrypted message (docs/MAIL-SIGN-ENCRYPT.md): Decrypt is the person's own action; lord-mailpriv decrypts it with the
+// account's key from Passwords and Mail shows it like any other, from memory only. A decrypted one says so, and what its
+// inline signature was.
+function EncryptedBanner({ msg, onReplace }) {
+  const th = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { setBusy(false); setErr(''); }, [msg.uid, msg.folder, msg.acct]);
+  if (msg.decrypted) {
+    const proto = msg.decrypted.kind === 'smime' ? 'S/MIME' : 'OpenPGP';
+    const d = msg.decrypted;
+    /* the signature inside covers the whole decrypted text, and is valid only for the From address (safetymodel.js) */
+    const st = d.sig && d.sig !== 'none'
+      ? signedState({ ...msg, sig: { kind: d.kind, whole: true } }, { status: d.sig, email: d.email, id: d.who }) : null;
+    const color = st ? { ok: '#30a46c', warn: '#ff9f0a', bad: '#ff453a', dim: th.textDim }[st.tone] : th.textDim;
+    return (
+      <View style={{ gap: 2 }}>
+        <Text style={{ fontSize: 12, color: '#30a46c', textAlign: 'start' }}>{`🔒 ${t('mail.crypto.decrypted', { proto })}`}</Text>
+        {st ? <Text style={{ fontSize: 12, color, textAlign: 'start' }}>{`${st.tone === 'ok' ? '✓ ' : st.tone === 'warn' || st.tone === 'bad' ? '⚠ ' : ''}${t(st.key, st.params)}`}</Text> : null}
+        {st && d.who ? <Text style={{ fontSize: 11, color: th.textDim, fontFamily: 'monospace', textAlign: 'start' }}>{t('mail.signed.fingerprint', { id: d.who.toUpperCase().replace(/(.{4})/g, '$1 ').trim() })}</Text> : null}
+      </View>
+    );
+  }
+  if (!msg.encrypted) return null;
+  const proto = msg.encrypted === 'smime' ? 'S/MIME' : 'OpenPGP';
+  const go = () => {
+    setBusy(true); setErr('');
+    mailRequest('decrypt', { acct: msg.acct, folder: msg.folder, uid: msg.uid })
+      .then((r) => { setBusy(false); onReplace?.(r); })
+      .catch((e) => { setBusy(false); setErr(cryptoError(e)); });
+  };
+  return (
+    <View style={{ gap: 6, padding: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: th.control }}>
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{`🔒 ${t('mail.crypto.encrypted', { proto })}`}</Text>
+      <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.crypto.encryptedHint')}</Text>
+      {err ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{err}</Text> : null}
+      <View handsDeny handsSurface="mail:decrypt" style={{ flexDirection: 'row' }}>
+        <Button small primary disabled={busy} label={busy ? t('mail.crypto.decrypting') : t('mail.crypto.decrypt')} onClick={go} />
+      </View>
+    </View>
+  );
+}
+
+export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, collapsed, onExpand, onReplace }) {
   const th = useTheme();
   const [remote, setRemote] = useState(false);
   const sender = msg.from?.[0]?.email?.toLowerCase() || '';
@@ -225,6 +275,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
           {width > 420 ? null : <Text style={{ fontSize: 11, color: th.textDim }}>{fullDate(msg.date)}</Text>}
         </View>
       </View>
+      <EncryptedBanner msg={msg} onReplace={onReplace} />
       <SignedBadge msg={msg} onResult={setSigRes} />
       <View style={{ height: 1, backgroundColor: th.separator }} />
       {warn ? <SafetyBanner warn={warn} onSafety={onSafety} msg={msg} /> : null}
@@ -254,7 +305,7 @@ export function ThreadItem({ it, expanded, onToggle, width, onLink, cfg, onTrust
   const th = useTheme();
   const [m, setM] = useState(null);
   useEffect(() => { if (expanded && !m) mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid }).then(setM).catch(() => {}); }, [expanded]);
-  if (expanded && m) return <View style={{ gap: 6 }}><Text onClick={onToggle} style={{ fontSize: 11, color: th.accent }}>{t('mail.thread.collapse')}</Text><MessageView msg={m} width={width} onLink={onLink} cfg={cfg} onTrustSender={onTrustSender} onSafety={onSafety} /></View>;
+  if (expanded && m) return <View style={{ gap: 6 }}><Text onClick={onToggle} style={{ fontSize: 11, color: th.accent }}>{t('mail.thread.collapse')}</Text><MessageView msg={m} width={width} onLink={onLink} cfg={cfg} onTrustSender={onTrustSender} onSafety={onSafety} onReplace={setM} /></View>;
   return (
     <View onClick={onToggle} style={{ paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, backgroundColor: th.control, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap' }}>{it.from || it.email}</Text>

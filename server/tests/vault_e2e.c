@@ -10,6 +10,7 @@
 #include "vault/smem.h"
 
 #include <fcntl.h>
+#include <sys/mman.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -329,6 +330,67 @@ int main(void) {
         free(rep); rep = NULL;
         check(vc_request_wait(get, strlen(get), &rep, &rl, 10000) == 0 && rep && err(rep, "not-found"), "sealed: gone");
         free(rep); rep = NULL;
+    }
+    /* Mail's keys (vault/mailkeys.c, docs/MAIL-SIGN-ENCRYPT.md): only lord-server's own code stores and takes them; the
+     * private key never comes out of a generic operation */
+    {
+        char *rep = NULL;
+        size_t rl = 0;
+        const char *keytxt = "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nxVgEZ0secret\n-----END PGP PRIVATE KEY BLOCK-----\n";
+        const char *pubtxt = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjMEZ0public\n-----END PGP PUBLIC KEY BLOCK-----\n";
+        int kf = memfd_create("k", MFD_CLOEXEC), pf = memfd_create("p", MFD_CLOEXEC);
+        check(write(kf, keytxt, strlen(keytxt)) == (ssize_t)strlen(keytxt) && write(pf, pubtxt, strlen(pubtxt)) == (ssize_t)strlen(pubtxt), "mailkey: memfds");
+        const char *put = "{\"op\":\"mailkey-put\",\"kind\":\"pgp\",\"id\":\"0123456789abcdef0123456789abcdef01234567\",\"email\":\"ana@example.test\","
+                          "\"created\":1800000000,\"expires\":0,\"name\":\"Ana\"}";
+        int fds[2] = { kf, pf };
+        check(vc_request_wait_fds(put, strlen(put), fds, 2, &rep, &rl, 10000) == 0 && rep && ok(rep), "mailkey-put: lord-server's own code stores a key");
+        char eid[40] = "";
+        if (rep) jstr(rep, "eid", eid, sizeof eid);
+        free(rep); rep = NULL;
+        /* the same request from JS: refused */
+        int kf2 = memfd_create("k", MFD_CLOEXEC), pf2 = memfd_create("p", MFD_CLOEXEC);
+        int fds2[2] = { kf2, pf2 };
+        r = req(put, fds2, 2);
+        check(err(r, "unknown-op") || err(r, "denied"), "mailkey-put: never from a JS request");
+        char q[300];
+        snprintf(q, sizeof q, "{\"op\":\"get\",\"id\":\"%s\",\"reveal\":true,\"hist\":true}", eid);
+        r = req(q, NULL, 0);
+        check(ok(r) && strstr(r, "\"private_key\"") && !strstr(r, "xVgEZ0secret") && strstr(r, "xjMEZ0public"), "mailkey: get (even with reveal) never shows the private key");
+        snprintf(q, sizeof q, "{\"op\":\"reveal\",\"id\":\"%s\",\"k\":\"private_key\"}", eid);
+        r = req(q, NULL, 0);
+        check(err(r, "not-found") && !strstr(r, "xVgEZ0secret"), "mailkey: reveal refuses the private key");
+        snprintf(q, sizeof q, "{\"op\":\"save\",\"entry\":{\"id\":\"%s\",\"cat\":\"internet\",\"title\":\"x\",\"f\":[]}}", eid);
+        r = req(q, NULL, 0);
+        check(err(r, "mailkey"), "mailkey: the generic save never changes one");
+        r = req("{\"op\":\"save\",\"entry\":{\"cat\":\"mailkeys\",\"title\":\"fake\",\"f\":[{\"k\":\"private_key\",\"t\":\"hidden\",\"v\":\"x\"}]}}", NULL, 0);
+        check(err(r, "mailkey"), "mailkey: nor makes one");
+        r = req("{\"op\":\"search\",\"q\":\"xVgEZ0secret\"}", NULL, 0);
+        check(ok(r) && strstr(r, "\"ids\":[]"), "mailkey: the private key is not searchable");
+        int p[2];
+        check(!pipe2(p, O_CLOEXEC), "pipe");
+        const char *take = "{\"op\":\"mailkey-take\",\"kind\":\"pgp\",\"email\":\"ana@example.test\"}";
+        int w1 = dup(p[1]);
+        r = req(take, &w1, 1);
+        check(err(r, "denied"), "mailkey-take: never from a JS request");
+        int w = p[1];
+        check(vc_request_wait_fds(take, strlen(take), &w, 1, &rep, &rl, 10000) == 0 && rep && ok(rep), "mailkey-take: lord-server's own code");
+        free(rep); rep = NULL;
+        char got[256] = "";
+        ssize_t gn = read(p[0], got, sizeof got - 1);
+        close(p[0]);
+        check(gn == (ssize_t)strlen(keytxt) && !memcmp(got, keytxt, strlen(keytxt)), "mailkey-take: the key goes only into the pipe");
+        r = req("{\"op\":\"mailkey-list\"}", NULL, 0);
+        check(err(r, "denied"), "mailkey-list: not for a JS request on the system channel");
+        const char *list = "{\"op\":\"mailkey-list\"}";
+        check(vc_request_wait(list, strlen(list), &rep, &rl, 10000) == 0 && rep && strstr(rep, "ana@example.test") && strstr(rep, "xjMEZ0public") && !strstr(rep, "xVgEZ0secret"),
+              "mailkey-list: public parts only");
+        free(rep); rep = NULL;
+        snprintf(q, sizeof q, "{\"op\":\"mailkey-backup\",\"eid\":\"%s\",\"pass\":\"12345678\"}", eid);
+        const char *bk = q;
+        check(vc_request_wait(bk, strlen(bk), &rep, &rl, 10000) == 0 && rep && err(rep, "denied"), "mailkey-backup: the Passwords app only, never lord-server");
+        free(rep); rep = NULL;
+        r = req("{\"op\":\"export-csv\"}", NULL, 0);
+        (void)r;
     }
     vc_lock_all("screen");
     usleep(300000);

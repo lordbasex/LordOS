@@ -75,6 +75,7 @@ static Owner owners[MAIL_OWNERS + 1];          /* index 1..MAIL_OWNERS; 0 is the
 static Route routes[MAX_ROUTE];
 static int owner_wake = -1;
 static void (*hook_need_token)(const char *json, size_t len);
+static void (*hook_crypto)(uint32_t id, const char *json, size_t len, int *fds, int nfds);
 static void (*hook_secret)(const char *json, size_t len);
 static void (*hook_forget)(const char *acct, int what);
 
@@ -737,6 +738,11 @@ static void *loop(void *arg) {
         case MR_EVT: ev_push(0, "evt", m.json, m.len); break;
         case MR_CONNECT: on_connect(m.h.id, m.json, m.len); break;
         case MR_SIGCHECK: on_sigcheck(&m); break;
+        case MR_CRYPTO:
+            /* Mail's keys (mailkeys.c): it takes the descriptors it keeps */
+            if (hook_crypto) hook_crypto(m.h.id, m.json, m.len, m.fds, m.nfds);
+            else send_msg(MQ_CRYPTORES, m.h.id, "{\"error\":\"unavailable\"}", -1);
+            break;
         /* OAuth (mail/mailoauth.c): never forwarded to JS; the secret is wiped here */
         case MR_NEED_TOKEN: if (hook_need_token && m.json) hook_need_token(m.json, m.len); break;
         case MR_SECRET:
@@ -982,6 +988,9 @@ void mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void
     hook_secret = secret;
     hook_forget = forget;
 }
+
+void mail_set_crypto_hook(void (*fn)(uint32_t id, const char *json, size_t len, int *fds, int nfds)) { hook_crypto = fn; }
+int mail_crypto_reply(uint32_t id, const char *json, int fd) { return send_msg(MQ_CRYPTORES, id, json, fd); }
 
 int mail_send_private(uint32_t op, const char *json, size_t len) {
     if ((op != MQ_OAUTH && op != MQ_TOKEN) || !json) return -1;

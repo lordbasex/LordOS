@@ -472,7 +472,7 @@ export function MailMain() {
               <ThreadItem key={`${x.folder}|${x.uid}`} it={x} expanded={expanded[`${x.folder}|${x.uid}`]} onToggle={() => setExpanded((e) => ({ ...e, [`${x.folder}|${x.uid}`]: !e[`${x.folder}|${x.uid}`] }))}
                 width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
             )) : null}
-            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
+            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} onReplace={setMsg} />
           </View>
         </ScrollView>
       ) : (

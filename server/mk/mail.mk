@@ -20,7 +20,8 @@ build/mail-test-asan: tests/mail_test.c $(MAIL_PARSE) $(MAIL_OAUTH_T) $(MAIL_HDR
 mail-asan: build/mail-test-asan
 # lord-server's side: start lord-maild, its channel, the connector (allowed servers only) and lord.mail
 MAILC_OBJ := build/obj/mail/mailc.o build/obj/ui/js_mail.o build/obj/mail/mailoauth.o build/obj/mail/oauthpkce.o build/obj/mail/oauth.o build/obj/mail/rdap.o \
-             build/obj/mail/mailsigc.o build/obj/mail/mailsigp.o
+             build/obj/mail/mailsigc.o build/obj/mail/mailsigp.o \
+             build/obj/mail/mailkeys.o build/obj/mail/mailgate.o build/obj/mail/mailprivc.o build/obj/mail/mailprivp.o
 build/lord-server: $(MAILC_OBJ)
 $(MAILC_OBJ): $(wildcard src/mail/*.h) src/ui/js_mail.h
 # the connector's policy: allowed endpoints and the public-address check for remote images
@@ -48,7 +49,7 @@ mail-asan: build/mailnet-test-asan
 # lord-maild: the sandboxed helper (IMAP, SMTP, CalDAV, CardDAV). With lord-sessiond, the only
 # binary that links OpenSSL; built when its headers are there (MAILNET).
 LMD_SRC := src/mail/maild.c src/mail/store.c src/mail/search.c src/mail/imap.c src/mail/imapio.c src/mail/smtp.c \
-           src/mail/msgview.c src/mail/rdapd.c src/mail/mailsigd.c src/mail/mailsigp.c src/mail/outboxd.c src/mail/http.c src/mail/dav.c src/mail/pim.c src/mail/net.c src/mail/snpf.c $(MAIL_PARSE) \
+           src/mail/msgview.c src/mail/rdapd.c src/mail/mailsigd.c src/mail/mailsigp.c src/mail/cryptod.c src/mail/outboxd.c src/mail/http.c src/mail/dav.c src/mail/pim.c src/mail/net.c src/mail/snpf.c $(MAIL_PARSE) \
            src/mail/oauth.c src/mail/oauthm.c src/mail/oauthnet.c \
            src/doc/wire.c src/sec/json.c src/sec/sandbox.c src/sec/cgroup.c src/ui/tzif.c
 ifeq ($(MAILNET),1)

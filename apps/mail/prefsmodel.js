@@ -39,6 +39,11 @@ export const PREFS_DEFAULTS = Object.freeze({
   capitalize: true,          // a capital at a sentence's start
   warnSpelling: true,        // ask before sending a message with misspelled words
   replacements: [],          // [{ from, to }] (autocorrect.js normalizeReplacements)
+  // stage 3: signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md); defaults for a new message, changed per message
+  signAll: false,            // sign every message (with the account's key, when it has one)
+  encryptWhenAll: false,     // encrypt when every recipient has a public key
+  attachKey: false,          // the account's OpenPGP public key in an Autocrypt header
+  brandLine: true,           // "Encrypted with … · Sent with LordOS Mail — lordos.org" inside encrypted mail
 });
 
 // [version, (prefs) => prefs]: each runs once, in order, when the file is older
@@ -73,6 +78,10 @@ export function normalizePrefs(raw) {
     capitalize: typeof p.capitalize === 'boolean' ? p.capitalize : PREFS_DEFAULTS.capitalize,
     warnSpelling: typeof p.warnSpelling === 'boolean' ? p.warnSpelling : PREFS_DEFAULTS.warnSpelling,
     replacements: normalizeReplacements(p.replacements),
+    signAll: typeof p.signAll === 'boolean' ? p.signAll : PREFS_DEFAULTS.signAll,
+    encryptWhenAll: typeof p.encryptWhenAll === 'boolean' ? p.encryptWhenAll : PREFS_DEFAULTS.encryptWhenAll,
+    attachKey: typeof p.attachKey === 'boolean' ? p.attachKey : PREFS_DEFAULTS.attachKey,
+    brandLine: typeof p.brandLine === 'boolean' ? p.brandLine : PREFS_DEFAULTS.brandLine,
   };
 }
 

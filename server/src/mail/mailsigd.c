@@ -39,8 +39,12 @@ void sig_on_result(uint32_t id, const char *json, size_t len, int *fd) {
     pthread_mutex_unlock(&smu);
 }
 
-/* the keyring for lord-mailsig: every imported key, one after the other */
-static int keyring_fd(void) {
+static int keyring_fd_of(const char *ext);
+static int keyring_fd(void) { return keyring_fd_of(".asc"); }
+int mail_pubkeys_fd(int smime) { return keyring_fd_of(smime ? ".pem" : ".asc"); }
+
+/* the keyring for lord-mailsig / lord-mailpriv: every imported key (ext ".asc") or certificate (".pem"), one after the other */
+static int keyring_fd_of(const char *ext) {
     JBuf b;
     jb_init(&b);
     DIR *d = NULL;
@@ -48,7 +52,7 @@ static int keyring_fd(void) {
     if (dfd >= 0) d = fdopendir(dfd);
     for (struct dirent *e; d && (e = readdir(d)) && b.n < MAILSIG_KEYS_MAX;) {
         size_t nl = strlen(e->d_name);
-        if (nl != 20 || strcmp(e->d_name + 16, ".asc")) continue;
+        if (nl != 20 || strcmp(e->d_name + 16, ext)) continue;
         char rel[40], *t;
         size_t n;
         snprintf(rel, sizeof rel, "keys/%s", e->d_name);
@@ -155,10 +159,12 @@ void key_import(uint32_t id, const JVal *args, const int *fds, int nfds) {
         if (own) { own[n] = 0; if (n > KEY_MAX || strlen(own) != n) { free(own); own = NULL; } }
         data = own;
     }
-    static const char head[] = "-----BEGIN PGP PUBLIC KEY BLOCK-----";
+    static const char head[] = "-----BEGIN PGP PUBLIC KEY BLOCK-----", chead[] = "-----BEGIN CERTIFICATE-----";
     const char *x = data;
     while (x && (*x == ' ' || *x == '\r' || *x == '\n' || *x == '\t')) x++;
-    if (!x || strlen(x) > KEY_MAX || strncmp(x, head, sizeof head - 1)) { free(own); reply_err(id, "not-a-key", ""); return; }
+    /* an S/MIME certificate (PEM) too, for encrypting to its address (lord-mailpriv reads it as untrusted) */
+    int cert = x && !strncmp(x, chead, sizeof chead - 1) && !strstr(x, "PRIVATE");
+    if (!x || strlen(x) > KEY_MAX || (strncmp(x, head, sizeof head - 1) && !cert)) { free(own); reply_err(id, "not-a-key", ""); return; }
     data = x;
     int n = 0;
     int dfd = fs_open_dir("keys");
@@ -168,7 +174,7 @@ void key_import(uint32_t id, const JVal *args, const int *fds, int nfds) {
     if (n >= KEYS_MAX) { free(own); reply_err(id, "too-many", ""); return; }
     char h[17], rel[40], nrel[40];
     fs_hash(data, h);
-    snprintf(rel, sizeof rel, "keys/%s.asc", h);
+    snprintf(rel, sizeof rel, "keys/%s%s", h, cert ? ".pem" : ".asc");
     snprintf(nrel, sizeof nrel, "keys/%s.name", h);
     fs_mkdirs("keys");
     char safe[200];
@@ -192,7 +198,7 @@ void key_list(uint32_t id) {
     int dfd = fs_open_dir("keys");
     DIR *d = dfd >= 0 ? fdopendir(dfd) : NULL;
     for (struct dirent *e; d && (e = readdir(d));) {
-        if (strlen(e->d_name) != 20 || strcmp(e->d_name + 16, ".asc")) continue;
+        if (strlen(e->d_name) != 20 || (strcmp(e->d_name + 16, ".asc") && strcmp(e->d_name + 16, ".pem"))) continue;
         char h[17], nrel[40];
         memcpy(h, e->d_name, 16);
         h[16] = 0;
@@ -204,7 +210,7 @@ void key_list(uint32_t id) {
         if (m) { sscanf(m, "%199[^\n]\n%lld", nm, &added); free(m); }
         if (!first) jb_raw(&b, ",");
         first = 0;
-        jb_printf(&b, "{\"id\":\"%s\",\"name\":", h);
+        jb_printf(&b, "{\"id\":\"%s\",\"kind\":\"%s\",\"name\":", h, strcmp(e->d_name + 16, ".pem") ? "pgp" : "smime");
         jb_str(&b, nm);
         jb_printf(&b, ",\"added\":%lld}", added * 1000);
     }
@@ -218,6 +224,8 @@ void key_remove(uint32_t id, const JVal *args) {
     if (!k || strlen(k) != 16 || strspn(k, "0123456789abcdef") != 16) { reply_err(id, "bad-args", ""); return; }
     char rel[40];
     snprintf(rel, sizeof rel, "keys/%s.asc", k);
+    fs_unlink(rel);
+    snprintf(rel, sizeof rel, "keys/%s.pem", k);
     fs_unlink(rel);
     snprintf(rel, sizeof rel, "keys/%s.name", k);
     fs_unlink(rel);

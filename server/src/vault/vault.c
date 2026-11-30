@@ -79,6 +79,17 @@ void broadcast_event(const char *json) {
     for (int i = 0; i < nchans; i++) vw_send(chans[i].fd, VW_EVT, 0, json, strlen(json), NULL, 0);
 }
 
+/* an event with descriptors to lord-server's system channel only (Mail's key jobs, mailkeys.c) */
+int system_event_fds(const char *json, const int *fds, int nfds) {
+    return nchans > 0 && chans[0].role == ROLE_SYSTEM ? vw_send(chans[0].fd, VW_EVT, 0, json, strlen(json), fds, nfds) : -1;
+}
+
+/* the channel whose socket is fd (it may have gone away: NULL) */
+Chan *vault_chan_by_fd(int fd) {
+    for (int i = 0; i < nchans; i++) if (chans[i].fd == fd) return &chans[i];
+    return NULL;
+}
+
 static void event_v(const char *ev, int v) {
     char b[96];
     snprintf(b, sizeof b, "{\"ev\":\"%s\",\"v\":\"%s\"}", ev, v == V_MAIN ? "main" : "login");
@@ -105,6 +116,8 @@ static uint8_t *read_fd_all(int fd, size_t max, size_t *len, int secure) {
     *len = n;
     return b;
 }
+
+uint8_t *vault_read_fd(int fd, size_t max, size_t *len) { return read_fd_all(fd, max, len, 1); }
 
 static uint8_t *read_stream(int fd, size_t max, size_t *len) {
     /* an fd that may not be a regular file (a powerbox pipe): read up to the end */
@@ -1263,7 +1276,7 @@ static void op_export_csv(Chan *c, uint32_t id, Vault *v, const VMsg *m) {
     memset(&L, 0, sizeof L);
     for (int i = 0; i < v->m.n; i++) {
         VEntry *e = v->m.e[i];
-        if (e->trash || e->sealed) continue;
+        if (e->trash || e->sealed || e->mailkey) continue;
         ImpEntry *ie = imp_add(&L);
         if (!ie) break;
         ie->title = imp_strdup(e->title);
@@ -1363,7 +1376,7 @@ static void op_import_vault(Chan *c, uint32_t id, Vault *v, const Vj *j, const V
     int count = 0;
     for (int i = 0; i < om.n; i++) {
         VEntry *e = om.e[i];
-        if (vm_find(&v->m, e->id) || e->sealed) continue;      /* already there (same entry), or a sealed item */
+        if (vm_find(&v->m, e->id) || e->sealed || e->mailkey) continue;  /* already there (same entry), a sealed item, a Mail key */
         VjB b; vb_init(&b);
         vm_entry_json(&b, e, 1, 0);
         Vj ej; VEntry *ne = NULL; char err[64];
@@ -1528,6 +1541,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
         reply(c, id, &b);
     }
     else if (keyring_handle(c, id, op, &j, own)) { /* kr-* */ }
+    else if (mailkeys_handle(c, id, op, &j, m, own)) { /* mailkey-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
@@ -1546,6 +1560,7 @@ static void handle_request(Chan *c, VMsg *m, int own) {
         VEntry *e = find_open(&v->m, eid);
         const char *val = NULL;
         for (int f = 0, seen = 0; e && f < e->nf; f++) if (!strcmp(e->f[f].k, k) && seen++ == idx) { val = e->f[f].v; break; }
+        if (e && e->mailkey && !strcmp(k, "private_key")) val = NULL;      /* Mail's private keys never leave (mailkeys.c) */
         if (!val) reply_err(c, id, "not-found");
         else { VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_ks(&b, "value", val); vb_close(&b, '}'); reply(c, id, &b); }
     }
@@ -1557,6 +1572,8 @@ static void handle_request(Chan *c, VMsg *m, int own) {
         VEntry *cur = eid[0] ? vm_find(&v->m, eid) : NULL;
         /* a sealed item is neither changed nor made here (only keyring.c's kr-set by its own owner) */
         if ((cur && cur->sealed) || vm_ui_sealed(&j, et)) reply_err(c, id, "not-found");
+        /* nor one of Mail's keys: only the mailkey verbs make and change them (mailkeys.c) */
+        else if ((cur && cur->mailkey) || vm_ui_mailkey(&j, et)) reply_err(c, id, "mailkey");
         else if (vm_upsert(&v->m, &j, et, &e, err, sizeof err)) reply_err(c, id, err);
         else after_change(v, c, id, e);
     }
@@ -1663,6 +1680,9 @@ static void handle_ctl(Chan *c, VMsg *m) {
     } else if (!strcmp(op, "bus") && m->nfds >= 1) {
         keyring_start_bus(m->fds[0]);
         m->fds[0] = -1;
+        reply_ok(c, m->id);
+    } else if (!strcmp(op, "mailpriv-done")) {
+        mailkeys_done(&j, m);
         reply_ok(c, m->id);
     } else if (!strcmp(op, "prompt-done")) {
         keyring_prompt_result((unsigned)vj_getn(&j, 0, "prompt", 0), vj_getb(&j, 0, "ok", 0));

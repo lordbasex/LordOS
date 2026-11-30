@@ -431,6 +431,29 @@ at a time) and opens the message again. Nothing is looked up while a message ope
 - **Cache.** `rdap/cache` in Mail's cache folder: at most 5,000 domains, an answer kept 7 days, a failure or an answer
   without a date 1 day; the oldest check goes first when it is full.
 
+### Signing and encrypting (in development, Mail roadmap stage 3)
+
+Mail signs, encrypts and decrypts OpenPGP (PGP/MIME, RFC 3156) and S/MIME (RFC 8551) mail with keys kept in **Passwords →
+System → Mail keys**; the design, approved on 2026-11-30, is `MAIL-SIGN-ENCRYPT.md`.
+
+- **Who holds a key.** Only `lord-mailpriv` (`server/src/mail/mailpriv.c`), a sandboxed helper started for one job with
+  descriptors only. `lord-vault` writes the key into a pipe that `lord-server` hands to the helper without reading it;
+  `lord-maild`, `lord-server`'s JS, Mail and Hands never see a private key or a passphrase.
+- **Grants.** A job that uses a private key (sign, encrypt, decrypt, create) runs only on a grant given by the person's
+  own action in Mail (Send with Signed or Encrypted on, Decrypt, Create Key), used once within two minutes
+  (`server/src/mail/mailkeys.c`). An AI agent's input gives none (Hands).
+- **Sending.** At Send, `lord-maild` builds the MIME (`cryptod.c`): signed (multipart/signed, `pgp-sha256` / `sha-256`), then
+  encrypted to every recipient and to the sender (multipart/encrypted with a legend in the preamble, or S/MIME
+  enveloped-data, AES-256-CBC). Encrypted mail carries the LordOS line inside (Settings → Security, on by default) and RFC
+  9788 header protection: the outer Subject is `[...]`. Mail never sends a message encrypted for some recipients and in
+  clear to others: a recipient without a key blocks it until Send Signed Only or Remove Them. Undo send and scheduled mail
+  keep the already signed or encrypted message.
+- **Reading.** An encrypted message shows Decrypt; the decrypted message is shown from memory only (never the cache) and
+  parsed and sanitized like any other; an inline signature inside is checked against the person's public keys.
+- **Keys.** Create OpenPGP Key (Ed25519 + Curve25519, two years) in Settings → Security; import `.asc` / `.p12`, export an
+  encrypted backup and revoke in Passwords. Other people's OpenPGP keys and S/MIME certificates are imported in Settings →
+  Security; Compose shows a lock on each recipient with a usable one.
+
 ### Signatures (in development, Mail roadmap stage 3)
 
 A received message signed with OpenPGP (PGP/MIME `multipart/signed`, RFC 3156, or a clearsigned text) or S/MIME

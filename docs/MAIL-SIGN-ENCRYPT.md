@@ -1,7 +1,7 @@
 # Signing and encrypting mail: design (Mail roadmap stage 3, part 3)
 
 **Status: approved by the maintainer on 2026-11-30, with all six exceptions below (#3 changed at approval: key files
-are parsed in `lord-mailpriv`, not in `lord-vault`). Not built yet.** It builds on the verification of received
+are parsed in `lord-mailpriv`, not in `lord-vault`). Built on 2026-11-30 (in development), see "What was built" at the end.** It builds on the verification of received
 signatures (`lord-mailsig`, docs/MAIL.md "Signatures"), which is built. The UX follows the mockup the maintainer approved
 on 2026-11-30 (https://claude.ai/artifact/FrKZ7aFzjoaEmS9Brq7vjx, private to the maintainer). The exceptions are listed
 under [Approved exceptions](#approved-exceptions); each goes into AGENTS.md as it is built.
@@ -164,3 +164,30 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
    verbs (`handsDeny`), recorded in AGENTS.md with the rest.
 
 Approved by the maintainer on 2026-11-30. Each goes into AGENTS.md as it is built.
+
+## What was built (2026-11-30)
+
+- `server/src/mail/mailpriv.c` (the helper), `pgpw.c` (OpenPGP), `mailprivp.c` (its request and answer lines),
+  `mailprivc.c` (lord-server starts it), `mailkeys.c` (lord-server: grants, lord-maild's and lord-vault's jobs),
+  `cryptod.c` (lord-maild: the MIME), `server/src/vault/mailkeys.c` (the vault verbs), `apps/mail/cryptomodel.js`,
+  `apps/passwords/MailKeys.jsx`.
+- Where it differs from the text above:
+  - The OpenPGP backup uses iterated-and-salted S2K (SHA-256, AES-256, usage 254), not Argon2: GnuPG 2.4 reads only the
+    former, and RFC 9580 allows Argon2 only with AEAD-protected secret keys, which GnuPG does not import.
+  - The vault's own unlock prompt is the Passwords app: when it is locked, Mail says so and the person unlocks it there.
+  - Importing a key is done in Passwords (Mail's Settings point there), so the passphrase is typed only in Passwords.
+  - Header protection follows RFC 9788 for encrypted mail (outer Subject `[...]`); signed-only mail carries the protected
+    fields inside the signed part too.
+  - The "attach my public key" choice sends an Autocrypt header (not an attachment).
+  - People's public keys are imported by hand in Settings → Security (OpenPGP and S/MIME certificates); keys arriving in
+    mail are not saved automatically yet.
+  - Bcc (security review, 2026-11-30): one message goes to everyone, so a Bcc recipient's key must not be named in it.
+    OpenPGP: each Bcc recipient gets a hidden recipient's PKESK (the wildcard key ID 0, RFC 9580 5.1; GnuPG's
+    `--hidden-recipient`), so To and Cc see only that some keys are hidden, not whose; the recipient's client tries its
+    keys. S/MIME names every recipient (CMS RecipientInfo), so an encrypted S/MIME message with Bcc is refused with a clear
+    reason (move them to To or Cc, or send them a separate message) instead of revealing them.
+  - The signature inside a decrypted OpenPGP message is shown as valid only when the signing key certifies the From address
+    (lord-mailpriv gets the From address and answers the key's certified address); otherwise "signed by another" or "names
+    none of the sender's addresses", the same rules as a multipart/signed message (`safetymodel.js` `signedState`).
+- Not done yet: the memory-scan e2e on the VM, the RFC 9580 v6 key format, S/MIME keys made by a certificate authority
+  from Mail.

@@ -29,6 +29,7 @@
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
 #include "../hands/hands.h"
+#include "../mail/mailkeys.h"
 #include "../sec/json.h"
 #include "../fsops.h"
 
@@ -115,6 +116,13 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
             }
             fds[nfds++] = fd;
         }
+    }
+    /* Mail's keys (mail/mailkeys.c): the person's Send signed / encrypted, Decrypt and Create Key give one-job grants */
+    const char *kcode = NULL;
+    if (mailkeys_gate(j, len, hands_agent_owns_input(), &kcode)) {
+        for (int k = 0; k < nfds; k++) close(fds[k]);
+        JS_FreeCString(c, j);
+        return js_throw_code(c, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument", NULL);
     }
     int id = mail_request(j, len, fds, nfds);
     JS_FreeCString(c, j);

@@ -10,8 +10,10 @@
 import {
   View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, tOptional, wm, fs, mailRequest, mailAccounts, contacts,
   useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
-  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction,
+  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction, tEnglish, locale,
 } from '@lordos/sdk';
+import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendText, cryptoRequest } from './cryptomodel.js';
+import { cryptoError } from './Reading.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
 import { RichEditor } from './RichEditor.jsx';
@@ -58,8 +60,19 @@ function tagName(tag) {
 
 const rndHex = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
 
+// The Signed / Encrypted pills of a message (docs/MAIL-SIGN-ENCRYPT.md)
+function Pill({ th, on, color, label, onClick }) {
+  return (
+    <View onClick={onClick} accessibilityRole="switch" accessibilityState={{ checked: on }}
+      style={{ flexDirection: 'row', alignItems: 'center', height: 24, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1,
+        borderColor: on ? color : th.border || '#8884', backgroundColor: on ? `${color}26` : 'transparent' }}>
+      <Text style={{ fontSize: 12, fontWeight: on ? 600 : 400, color: on ? th.text : th.textDim }}>{label}</Text>
+    </View>
+  );
+}
+
 // One recipients row: chips + a field that suggests addresses as you type.
-function Recipients({ label, list, onChange, autoFocus }) {
+function Recipients({ label, list, onChange, autoFocus, locks }) {
   const th = useTheme();
   const [q, setQ] = useState('');
   const [sugg, setSugg] = useState([]);
@@ -79,6 +92,7 @@ function Recipients({ label, list, onChange, autoFocus }) {
         {list.map((a, k) => (
           <View key={a.email + k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: emailOk(a.email) ? th.control : '#ff453a55' }}>
             <Text style={{ fontSize: 12, color: th.text }}>{a.name || a.email}</Text>
+            {locks ? <Text style={{ fontSize: 10, color: locks[a.email.toLowerCase()] ? '#30a46c' : '#ff9f0a' }}>{locks[a.email.toLowerCase()] ? '🔒' : t('mail.crypto.noKeyChip')}</Text> : null}
             <Text onClick={() => onChange(list.filter((_, j) => j !== k))} style={{ fontSize: 11, color: th.textDim }}>✕</Text>
           </View>
         ))}
@@ -238,6 +252,30 @@ export function Compose({ draft: initial }) {
   const set = (patch) => { dirty.current = true; setD((x) => ({ ...x, ...patch })); };
   const prefs = mailPrefs.get();
   const account = accounts.find((a) => a.id === d.acct);
+  // signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md): the account's keys (public parts), this message's choice, and
+  // which recipients have a public key
+  const [own, setOwn] = useState({ pgp: null, smime: null });
+  const [cr, setCr] = useState({ kind: null, sign: false, encrypt: false });
+  const [ks, setKs] = useState({});
+  useEffect(() => {
+    let live = true;
+    mailRequest('crypto-keys', {}).then((r) => {
+      if (!live) return;
+      const o = accountKeys(r.keys || [], account?.email);
+      setOwn(o);
+      setCr(cryptoDefaults(prefs, o));
+    }).catch(() => { if (live) { setOwn({ pgp: null, smime: null }); setCr({ kind: null, sign: false, encrypt: false }); } });
+    return () => { live = false; };
+  }, [d.acct]);
+  const rcptKey = [...d.to, ...d.cc, ...d.bcc].map((a) => a.email.toLowerCase()).join(',');
+  useEffect(() => {
+    let live = true;
+    const emails = rcptKey ? rcptKey.split(',').filter(emailOk) : [];
+    if (!cr.kind || !emails.length) { setKs({}); return undefined; }
+    mailRequest('crypto-lookup', { acct: d.acct, kind: cr.kind, emails }).then((r) => { if (live) setKs(keyStates(emails, r.has)); }).catch(() => {});
+    return () => { live = false; };
+  }, [rcptKey, cr.kind, d.acct]);
+  const missing = cr.encrypt ? missingKeys([...d.to, ...d.cc, ...d.bcc], ks) : [];
 
   useEffect(() => { wm.setTitle(wid, d.subject || t('mail.compose.newMessage')); }, [d.subject]);
   const atts = useRef(d.attachments);
@@ -302,7 +340,11 @@ export function Compose({ draft: initial }) {
     const bad = all.find((a) => !emailOk(a.email));
     if (bad) { setErr(t('mail.compose.badAddress', { addr: bad.email })); return; }
     if (!skipSpell && prefs.warnSpelling && misspelled() > 0) { setSheet({ spell: sendAt || 0 }); return; }
+    if (missing.length) { setErr(t('mail.crypto.missingBlock')); return; }
     const p = payload();
+    const crypto = cryptoRequest(cr, prefs, legendText(t, tEnglish, locale.get().lang));
+    if (crypto?.encrypt && prefs.brandLine) p.args = withBrand(p.args, t, cr.kind);
+    if (crypto) p.args = { ...p.args, crypto };
     const undo = !sendAt && prefs.undoSend > 0 ? prefs.undoSend : 0;
     const follow = d.followUp ? { followUp: { due: followDue(sendAt || Date.now(), d.followUp.days), resend: !!d.followUp.resend } } : {};
     const extra = sendAt ? { sendAt, src: srcOf(p.cids) } : undo ? { hold: true, sendAt: Date.now() + undo * 1000, src: srcOf(p.cids) } : {};
@@ -313,7 +355,7 @@ export function Compose({ draft: initial }) {
       if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
       setBusy(r.scheduled ? t('mail.compose.scheduledFor', { when: whenText(sendAt || Date.now()) }) : t('mail.compose.sent'));
       setTimeout(() => wm.close(wid), r.scheduled ? 1400 : 600);
-    } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.message}`); }
+    } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.code === 'crypto' || e.code === 'hands.refused' ? cryptoError(e) : e.message}`); }
   };
   // Undo send: the countdown, then the window closes (the message is lord-maild's: it goes even if the window closes)
   useEffect(() => {
@@ -470,11 +512,33 @@ export function Compose({ draft: initial }) {
         </View>
       )}
       {accounts.length > 0 && <Line th={th} />}
-      <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} autoFocus={!d.to.length} />
+      {cr.kind ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12 }}>
+          <Pill th={th} on={cr.sign} color="#0a6fd8" label={t('mail.crypto.signedPill', { proto: cr.kind === 'smime' ? 'S/MIME' : 'OpenPGP' })}
+            onClick={() => setCr((c) => ({ ...c, sign: !c.sign }))} />
+          <Pill th={th} on={cr.encrypt} color="#30a46c" label={`🔒 ${t('mail.crypto.encryptedPill')}`} onClick={() => setCr((c) => ({ ...c, encrypt: !c.encrypt }))} />
+          {own.pgp && own.smime ? (
+            <Segmented small options={[['pgp', 'OpenPGP'], ['smime', 'S/MIME']]} value={cr.kind} onChange={(kind) => setCr((c) => ({ ...c, kind }))} />
+          ) : null}
+        </View>
+      ) : null}
+      {missing.length ? (
+        <View style={{ marginHorizontal: 12, marginBottom: 4, padding: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: '#ff9f0a33', gap: 6 }}>
+          <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{t('mail.crypto.missing', { names: missing.map((a) => a.name || a.email).join(', ') })}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Button small label={t('mail.crypto.sendSignedOnly')} onClick={() => setCr((c) => ({ ...c, encrypt: false, sign: true }))} />
+            <Button small label={t('mail.crypto.removeMissing')} onClick={() => {
+              const drop = (l) => l.filter((a) => !missing.some((m) => m.email === a.email));
+              set({ to: drop(d.to), cc: drop(d.cc), bcc: drop(d.bcc) });
+            }} />
+          </View>
+        </View>
+      ) : null}
+      <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} autoFocus={!d.to.length} locks={cr.encrypt ? ks : null} />
       {showCc ? (
         <>
-          <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} />
-          <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} />
+          <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} locks={cr.encrypt ? ks : null} />
+          <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} locks={cr.encrypt ? ks : null} />
         </>
       ) : (
         <Text onClick={() => setShowCc(true)} style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 14, top: accounts.length > 0 ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
