@@ -204,6 +204,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     ssh, local and dead-master tabs, the tabs nothing is offered for, the profile fallback, the titles). Checked on a
     headless QA desktop (`lordos-mcp --headless terminal`) against a private sshd.
   - Strings in all 35 languages (`terminal.action.duplicate`, `terminal.dup.*`, `term.dupFailed`).
+
 ### Changed
 
 - **Machines: a machine writes into its transfer folder only after you allow it, and what it writes is quarantined**
