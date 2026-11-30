@@ -164,7 +164,7 @@ Approved on 2026-11-29 (RSS feeds were declined):
 - **VIP senders,** whose mail always notifies, focus mode or not.
 - **A receipts box:** invoices and receipts go to their own place and skip the inbox.
 
-Still to be decided by the maintainer: the items only an operating system can offer.
+Also approved on 2026-11-29: the items only an operating system can offer.
 - Mail encrypted at rest with a key from LordOS's keyring.
 - Mail, signatures and rules in Backups.
 - Mail ↔ Notes ↔ Tasks links.
@@ -172,4 +172,8 @@ Still to be decided by the maintainer: the items only an operating system can of
 - Per-account network permission.
 - Focused-mail alerts on the phone.
 
-Total: about 68–90 agent-hours.
+The encryption at rest and the phone alerts each need their security exception approved first.
+
+Target: 0.8.9.6.4-beta. 0.8.9.6.3-beta ships what already works, without this redesign.
+
+Total: about 68–90 agent-hours, plus about 6–8 for the operating-system items.
