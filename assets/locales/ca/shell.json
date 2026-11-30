@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Desat a la teva carpeta personal (~/.local/share/lordos/clipboard). Les contrasenyes no es desen mai. Configuració → Porta-retalls.",
   "clipboard.hint": "Retorn o clic: enganxa · 1–9 · ❖⇧V: tauler complet",
+  "clipboard.item.label": "Porta-retalls",
+  "clipboard.item.notSaved": "Porta-retalls (historial sense desar)",
+  "clipboard.item.openFull": "Obre tot l’historial",
+  "clipboard.item.clear": "Esborra l’historial…",
+  "clipboard.item.settings": "Configuració del porta-retalls…",
+  "clipboard.item.clearAsk": "Vols esborrar l’historial del porta-retalls?",
+  "clipboard.item.clearDetail": "Els elements fixats es queden. No es pot desfer.",
+  "clipboard.item.cancel": "Cancel·la",
+  "clipboard.item.clearConfirm": "Esborra",
   "clipboard.hours": {
     "one": "fa {count} h",
     "other": "fa {count} h"

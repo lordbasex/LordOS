@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Enregistré dans votre dossier personnel (~/.local/share/lordos/clipboard). Les mots de passe ne sont jamais enregistrés. Réglages → Presse-papiers.",
   "clipboard.hint": "Entrée ou clic : coller · 1–9 · ❖⇧V : panneau complet",
+  "clipboard.item.label": "Presse-papiers",
+  "clipboard.item.notSaved": "Presse-papiers (historique non enregistré)",
+  "clipboard.item.openFull": "Ouvrir tout l’historique",
+  "clipboard.item.clear": "Effacer l’historique…",
+  "clipboard.item.settings": "Réglages du presse-papiers…",
+  "clipboard.item.clearAsk": "Effacer l’historique du presse-papiers ?",
+  "clipboard.item.clearDetail": "Les éléments épinglés restent. Cette action est irréversible.",
+  "clipboard.item.cancel": "Annuler",
+  "clipboard.item.clearConfirm": "Effacer",
   "clipboard.hours": {
     "one": "il y a {count} h",
     "other": "il y a {count} h"

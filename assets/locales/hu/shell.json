@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminál",
   "clipboard.fullHint": "A saját mappájában tárolva (~/.local/share/lordos/clipboard). A jelszavakat soha nem menti. Beállítások → Vágólap.",
   "clipboard.hint": "Enter vagy kattintás: beillesztés · 1–9 · ❖⇧V: teljes panel",
+  "clipboard.item.label": "Vágólap",
+  "clipboard.item.notSaved": "Vágólap (az előzmények nincsenek mentve)",
+  "clipboard.item.openFull": "Teljes előzmények megnyitása",
+  "clipboard.item.clear": "Előzmények törlése…",
+  "clipboard.item.settings": "Vágólap beállításai…",
+  "clipboard.item.clearAsk": "Törlöd a vágólap előzményeit?",
+  "clipboard.item.clearDetail": "A rögzített elemek megmaradnak. Ez nem vonható vissza.",
+  "clipboard.item.cancel": "Mégse",
+  "clipboard.item.clearConfirm": "Törlés",
   "clipboard.hours": {
     "one": "{count} órája",
     "other": "{count} órája"

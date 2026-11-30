@@ -27,6 +27,8 @@
   "clipboard.appId": "sovelluksen tunnus",
   "clipboard.clearAll": "Tyhjennä kaikki",
   "clipboard.clearOnLogout": "Tyhjennä uloskirjautuessa",
+  "clipboard.menuItem": "Näytä leikepöytä valikkorivillä",
+  "clipboard.menuItemHint": "Kuvake kellon vieressä, kaikissa työpöytätyyleissä. Napsautus: viimeisimmät kopiot; oikea napsautus: lisää. Piste tarkoittaa, ettei historiaa tallenneta.",
   "clipboard.days": {
     "one": "{count} päivän kuluttua",
     "other": "{count} päivän kuluttua"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Piste kellossa kertoo, että jotain uutta on saapunut.",
   "dock.menubar.calendar": "Kalenteri kellopaneelissa",
   "dock.menubar.calendarHint": "Päivän napsauttaminen avaa Oletussovelluksissa valitun kalenterisovelluksen.",
+  "dock.menubar.clipboard": "Leikepöytä",
+  "dock.menubar.clipboardHint": "Viimeisimmät kopiot yhden napsautuksen päässä. Pois päältä, kunnes otat sen käyttöön.",
   "dock.cc.title": "Ohjauskeskus",
   "dock.cc.footer": "Tumma tila, läpinäkyvyys, ääni, korostusväri ja taustakuva pysyvät aina.",
   "dock.windows.title": "Otsikkopalkit",

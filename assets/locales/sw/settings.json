@@ -27,6 +27,8 @@
   "clipboard.appId": "kitambulisho cha programu",
   "clipboard.clearAll": "Futa yote",
   "clipboard.clearOnLogout": "Futa unapotoka",
+  "clipboard.menuItem": "Onyesha ubao wa kunakili kwenye upau wa menyu",
+  "clipboard.menuItemHint": "Aikoni kando ya saa, katika kila mtindo wa eneo-kazi. Bofya: ulichonakili hivi karibuni; bofya kulia: zaidi. Nukta inamaanisha historia haihifadhiwi.",
   "clipboard.days": {
     "one": "baada ya siku {count}",
     "other": "baada ya siku {count}"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Kitone kwenye kengele hukuambia kuna kitu kipya kimefika.",
   "dock.menubar.calendar": "Kalenda kwenye paneli ya saa",
   "dock.menubar.calendarHint": "Kubofya siku hufungua programu ya kalenda iliyochaguliwa katika Programu Chaguo-msingi.",
+  "dock.menubar.clipboard": "Ubao wa kunakili",
+  "dock.menubar.clipboardHint": "Ulichonakili hivi karibuni, mbofyo mmoja tu. Imezimwa hadi uiwashe.",
   "dock.cc.title": "Kituo cha Udhibiti",
   "dock.cc.footer": "Hali ya giza, uwazi, sauti, rangi kuu na mandharinyuma hubaki kila wakati.",
   "dock.windows.title": "Pau za kichwa",

@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "In deinem Benutzerordner gespeichert (~/.local/share/lordos/clipboard). Passwörter werden nie gespeichert. Einstellungen → Zwischenablage.",
   "clipboard.hint": "Eingabe oder Klick: einfügen · 1–9 · ❖⇧V: ganzes Fenster",
+  "clipboard.item.label": "Zwischenablage",
+  "clipboard.item.notSaved": "Zwischenablage (Verlauf nicht gespeichert)",
+  "clipboard.item.openFull": "Ganzen Verlauf öffnen",
+  "clipboard.item.clear": "Verlauf löschen…",
+  "clipboard.item.settings": "Einstellungen der Zwischenablage…",
+  "clipboard.item.clearAsk": "Verlauf der Zwischenablage löschen?",
+  "clipboard.item.clearDetail": "Angeheftete Einträge bleiben. Das lässt sich nicht rückgängig machen.",
+  "clipboard.item.cancel": "Abbrechen",
+  "clipboard.item.clearConfirm": "Löschen",
   "clipboard.hours": {
     "one": "vor {count} h",
     "other": "vor {count} h"

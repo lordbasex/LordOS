@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Se guarda en tu carpeta personal (~/.local/share/lordos/clipboard). Las contraseñas nunca se guardan. Ajustes → Portapapeles.",
   "clipboard.hint": "Enter o clic: pegar · 1–9 · ❖⇧V: panel completo",
+  "clipboard.item.label": "Portapapeles",
+  "clipboard.item.notSaved": "Portapapeles (historial sin guardar)",
+  "clipboard.item.openFull": "Abrir el historial completo",
+  "clipboard.item.clear": "Borrar historial…",
+  "clipboard.item.settings": "Ajustes del portapapeles…",
+  "clipboard.item.clearAsk": "¿Borrar el historial del portapapeles?",
+  "clipboard.item.clearDetail": "Lo fijado se queda. No se puede deshacer.",
+  "clipboard.item.cancel": "Cancelar",
+  "clipboard.item.clearConfirm": "Borrar",
   "clipboard.hours": {
     "one": "hace {count} h",
     "other": "hace {count} h"

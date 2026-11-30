@@ -27,6 +27,8 @@
   "clipboard.appId": "id de la app",
   "clipboard.clearAll": "Borrar todo",
   "clipboard.clearOnLogout": "Borrar al cerrar sesión",
+  "clipboard.menuItem": "Mostrar el portapapeles en la barra de menús",
+  "clipboard.menuItemHint": "Un ícono junto al reloj, en todos los estilos de escritorio. Clic: lo último que copiaste; clic derecho: más opciones. Un punto indica que el historial no se está guardando.",
   "clipboard.days": {
     "one": "después de {count} día",
     "other": "después de {count} días"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Un punto en la campana te avisa que llegó algo nuevo.",
   "dock.menubar.calendar": "Calendario en el panel del reloj",
   "dock.menubar.calendarHint": "Un clic en un día abre la app de calendario elegida en Apps por defecto.",
+  "dock.menubar.clipboard": "Portapapeles",
+  "dock.menubar.clipboardHint": "Lo último que copiaste, a un clic. Apagado hasta que lo actives.",
   "dock.cc.title": "Centro de control",
   "dock.cc.footer": "El modo oscuro, la transparencia, el sonido, el color de acento y el fondo de pantalla quedan siempre.",
   "dock.windows.title": "Barras de título",

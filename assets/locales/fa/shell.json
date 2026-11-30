@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "پایانه",
   "clipboard.fullHint": "در پوشهٔ خانگی شما ذخیره می‌شود (~/.local/share/lordos/clipboard). گذرواژه‌ها هرگز ذخیره نمی‌شوند. تنظیمات ← کلیپ‌بورد.",
   "clipboard.hint": "Enter یا کلیک: چسباندن · 1–9 · ❖⇧V: پنل کامل",
+  "clipboard.item.label": "کلیپ‌بورد",
+  "clipboard.item.notSaved": "کلیپ‌بورد (تاریخچه ذخیره نمی‌شود)",
+  "clipboard.item.openFull": "باز کردن کل تاریخچه",
+  "clipboard.item.clear": "پاک کردن تاریخچه…",
+  "clipboard.item.settings": "تنظیمات کلیپ‌بورد…",
+  "clipboard.item.clearAsk": "تاریخچهٔ کلیپ‌بورد پاک شود؟",
+  "clipboard.item.clearDetail": "موارد سنجاق‌شده می‌مانند. این کار برگشت‌پذیر نیست.",
+  "clipboard.item.cancel": "لغو",
+  "clipboard.item.clearConfirm": "پاک کردن",
   "clipboard.hours": {
     "one": "{count} ساعت پیش",
     "other": "{count} ساعت پیش"

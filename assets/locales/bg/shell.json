@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Терминал",
   "clipboard.fullHint": "Запазва се в домашната ви папка (~/.local/share/lordos/clipboard). Паролите никога не се запазват. Настройки → Клипборд.",
   "clipboard.hint": "Enter или щракване: постави · 1–9 · ❖⇧V: пълен панел",
+  "clipboard.item.label": "Клипборд",
+  "clipboard.item.notSaved": "Клипборд (историята не се запазва)",
+  "clipboard.item.openFull": "Отваряне на цялата история",
+  "clipboard.item.clear": "Изчистване на историята…",
+  "clipboard.item.settings": "Настройки на клипборда…",
+  "clipboard.item.clearAsk": "Да се изчисти ли историята на клипборда?",
+  "clipboard.item.clearDetail": "Закачените записи остават. Това не може да бъде отменено.",
+  "clipboard.item.cancel": "Отказ",
+  "clipboard.item.clearConfirm": "Изчистване",
   "clipboard.hours": {
     "one": "преди {count} ч",
     "other": "преди {count} ч"

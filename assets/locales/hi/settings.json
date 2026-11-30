@@ -27,6 +27,8 @@
   "clipboard.appId": "ऐप id",
   "clipboard.clearAll": "सब साफ़ करें",
   "clipboard.clearOnLogout": "लॉग आउट पर साफ़ करें",
+  "clipboard.menuItem": "मेन्यू बार में क्लिपबोर्ड दिखाएँ",
+  "clipboard.menuItemHint": "घड़ी के पास एक आइकन, हर डेस्कटॉप शैली में। क्लिक: आपकी हाल की कॉपियाँ; राइट-क्लिक: और विकल्प। बिंदु का मतलब है कि इतिहास सहेजा नहीं जा रहा।",
   "clipboard.days": {
     "one": "{count} दिन बाद",
     "other": "{count} दिन बाद"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "घंटी पर एक बिंदु बताता है कि कुछ नया आया है।",
   "dock.menubar.calendar": "घड़ी पैनल में कैलेंडर",
   "dock.menubar.calendarHint": "किसी दिन पर क्लिक करने से डिफ़ॉल्ट ऐप्स में चुना कैलेंडर ऐप खुलता है।",
+  "dock.menubar.clipboard": "क्लिपबोर्ड",
+  "dock.menubar.clipboardHint": "आपकी हाल की कॉपियाँ, एक क्लिक दूर। जब तक आप चालू न करें, बंद रहता है।",
   "dock.cc.title": "कंट्रोल सेंटर",
   "dock.cc.footer": "डार्क मोड, पारदर्शिता, ध्वनि, एक्सेंट रंग और वॉलपेपर हमेशा रहते हैं।",
   "dock.windows.title": "टाइटल बार",

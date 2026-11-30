@@ -27,6 +27,8 @@
   "clipboard.appId": "uygulama kimliği",
   "clipboard.clearAll": "Tümünü temizle",
   "clipboard.clearOnLogout": "Oturum kapatılınca temizle",
+  "clipboard.menuItem": "Panoyu menü çubuğunda göster",
+  "clipboard.menuItemHint": "Saatin yanında bir simge, her masaüstü stilinde. Tıklama: son kopyaladıkların; sağ tıklama: daha fazlası. Nokta, geçmişin kaydedilmediği anlamına gelir.",
   "clipboard.days": {
     "one": "{count} gün sonra",
     "other": "{count} gün sonra"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Zildeki bir nokta yeni bir şey geldiğini söyler.",
   "dock.menubar.calendar": "Saat panelinde takvim",
   "dock.menubar.calendarHint": "Bir güne tıklamak Varsayılan Uygulamalar’da seçilen takvim uygulamasını açar.",
+  "dock.menubar.clipboard": "Pano",
+  "dock.menubar.clipboardHint": "Son kopyaladıkların bir tık uzağında. Sen açana kadar kapalı.",
   "dock.cc.title": "Denetim Merkezi",
   "dock.cc.footer": "Koyu mod, saydamlık, ses, vurgu rengi ve duvar kâğıdı her zaman kalır.",
   "dock.windows.title": "Başlık çubukları",

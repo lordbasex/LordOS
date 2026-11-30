@@ -27,6 +27,8 @@
   "clipboard.appId": "app-id",
   "clipboard.clearAll": "Wis alles",
   "clipboard.clearOnLogout": "Wis bij afmelden",
+  "clipboard.menuItem": "Klembord in de menubalk tonen",
+  "clipboard.menuItemHint": "Een pictogram naast de klok, in elke bureaubladstijl. Klik: je laatste kopieën; rechtsklik: meer. Een stip betekent dat de geschiedenis niet wordt bewaard.",
   "clipboard.days": {
     "one": "na {count} dag",
     "other": "na {count} dagen"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Een stip op de bel geeft aan dat er iets nieuws is.",
   "dock.menubar.calendar": "Agenda in het klokpaneel",
   "dock.menubar.calendarHint": "Een klik op een dag opent de agenda-app die in Standaardapps is gekozen.",
+  "dock.menubar.clipboard": "Klembord",
+  "dock.menubar.clipboardHint": "Je laatste kopieën, één klik verderop. Uit totdat je het aanzet.",
   "dock.cc.title": "Bedieningspaneel",
   "dock.cc.footer": "Donkere modus, transparantie, geluid, de accentkleur en de achtergrond blijven altijd staan.",
   "dock.windows.title": "Titelbalken",

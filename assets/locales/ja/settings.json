@@ -24,6 +24,8 @@
   "clipboard.appId": "アプリ ID",
   "clipboard.clearAll": "すべて消去",
   "clipboard.clearOnLogout": "ログアウト時に消去",
+  "clipboard.menuItem": "メニューバーにクリップボードを表示",
+  "clipboard.menuItemHint": "時計の横のアイコン（すべてのデスクトップスタイル）。クリック：最近のコピー、右クリック：その他。点は履歴が保存されていないことを示します。",
   "clipboard.days": {
     "other": "{count} 日後"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "ベルの点は新しいものが届いたことを示します。",
   "dock.menubar.calendar": "時計パネルのカレンダー",
   "dock.menubar.calendarHint": "日付をクリックすると、デフォルトのアプリで選んだカレンダーアプリが開きます。",
+  "dock.menubar.clipboard": "クリップボード",
+  "dock.menubar.clipboardHint": "最近のコピーにワンクリックで。オンにするまではオフです。",
   "dock.cc.title": "コントロールセンター",
   "dock.cc.footer": "ダークモード、透明度、サウンド、アクセントカラー、壁紙は常に表示されます。",
   "dock.windows.title": "タイトルバー",

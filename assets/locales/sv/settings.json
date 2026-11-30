@@ -27,6 +27,8 @@
   "clipboard.appId": "app-id",
   "clipboard.clearAll": "Rensa allt",
   "clipboard.clearOnLogout": "Rensa vid utloggning",
+  "clipboard.menuItem": "Visa urklipp i menyraden",
+  "clipboard.menuItemHint": "En symbol vid klockan, i alla skrivbordsstilar. Klick: det du kopierade senast; högerklick: mer. En prick betyder att historiken inte sparas.",
   "clipboard.days": {
     "one": "efter {count} dag",
     "other": "efter {count} dagar"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "En prick på klockan visar att något nytt har kommit.",
   "dock.menubar.calendar": "Kalender i klockpanelen",
   "dock.menubar.calendarHint": "Ett klick på en dag öppnar kalenderappen som valts i Standardappar.",
+  "dock.menubar.clipboard": "Urklipp",
+  "dock.menubar.clipboardHint": "Det du kopierade senast, ett klick bort. Av tills du slår på det.",
   "dock.cc.title": "Kontrollcenter",
   "dock.cc.footer": "Mörkt läge, transparens, ljud, accentfärgen och bakgrundsbilden finns alltid kvar.",
   "dock.windows.title": "Namnlister",

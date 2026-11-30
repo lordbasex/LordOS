@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Pääte",
   "clipboard.fullHint": "Tallennettu kotikansioosi (~/.local/share/lordos/clipboard). Salasanoja ei koskaan tallenneta. Asetukset → Leikepöytä.",
   "clipboard.hint": "Enter tai napsautus: liitä · 1–9 · ❖⇧V: koko paneeli",
+  "clipboard.item.label": "Leikepöytä",
+  "clipboard.item.notSaved": "Leikepöytä (historiaa ei tallenneta)",
+  "clipboard.item.openFull": "Avaa koko historia",
+  "clipboard.item.clear": "Tyhjennä historia…",
+  "clipboard.item.settings": "Leikepöydän asetukset…",
+  "clipboard.item.clearAsk": "Tyhjennetäänkö leikepöydän historia?",
+  "clipboard.item.clearDetail": "Kiinnitetyt kohteet säilyvät. Tätä ei voi kumota.",
+  "clipboard.item.cancel": "Peruuta",
+  "clipboard.item.clearConfirm": "Tyhjennä",
   "clipboard.hours": {
     "one": "{count} h sitten",
     "other": "{count} h sitten"
