@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "เทอร์มินัล",
   "clipboard.fullHint": "บันทึกไว้ในโฟลเดอร์โฮมของคุณ (~/.local/share/lordos/clipboard) จะไม่บันทึกรหัสผ่านเด็ดขาด การตั้งค่า → คลิปบอร์ด",
   "clipboard.hint": "Enter หรือคลิก: วาง · 1–9 · ❖⇧V: แผงเต็ม",
+  "clipboard.item.label": "คลิปบอร์ด",
+  "clipboard.item.notSaved": "คลิปบอร์ด (ไม่ได้บันทึกประวัติ)",
+  "clipboard.item.openFull": "เปิดประวัติทั้งหมด",
+  "clipboard.item.clear": "ล้างประวัติ…",
+  "clipboard.item.settings": "การตั้งค่าคลิปบอร์ด…",
+  "clipboard.item.clearAsk": "ล้างประวัติคลิปบอร์ดหรือไม่",
+  "clipboard.item.clearDetail": "รายการที่ปักหมุดไว้จะยังอยู่ ยกเลิกการทำนี้ไม่ได้",
+  "clipboard.item.cancel": "ยกเลิก",
+  "clipboard.item.clearConfirm": "ล้าง",
   "clipboard.hours": {
     "other": "{count} ชม. ที่แล้ว"
   },

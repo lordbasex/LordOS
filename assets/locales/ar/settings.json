@@ -39,6 +39,8 @@
   "clipboard.appId": "معرّف التطبيق",
   "clipboard.clearAll": "مسح الكل",
   "clipboard.clearOnLogout": "المسح عند تسجيل الخروج",
+  "clipboard.menuItem": "إظهار الحافظة في شريط القوائم",
+  "clipboard.menuItemHint": "أيقونة بجوار الساعة، في كل أنماط سطح المكتب. نقرة: آخر ما نسخته؛ نقرة يمنى: المزيد. النقطة تعني أن السجل لا يُحفظ.",
   "clipboard.days": {
     "zero": "بعد {count} يوم",
     "one": "بعد يوم واحد",
@@ -598,6 +600,8 @@
   "dock.menubar.bellHint": "نقطة على الجرس تخبرك بوصول شيء جديد.",
   "dock.menubar.calendar": "التقويم في لوحة الساعة",
   "dock.menubar.calendarHint": "النقر على يوم يفتح تطبيق التقويم المختار في «التطبيقات الافتراضية».",
+  "dock.menubar.clipboard": "الحافظة",
+  "dock.menubar.clipboardHint": "آخر ما نسخته على بُعد نقرة. معطّلة حتى تفعّلها.",
   "dock.cc.title": "مركز التحكم",
   "dock.cc.footer": "يبقى دائمًا الوضع الداكن والشفافية والصوت ولون التمييز والخلفية.",
   "dock.windows.title": "أشرطة العنوان",

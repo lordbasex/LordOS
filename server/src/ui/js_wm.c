@@ -115,7 +115,7 @@ static JSValue f_pointer(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return o;
 }
 
-/* Short text without odd characters (accent name, GTK button order). */
+/* Short text without odd characters (accent name, GTK button order and look). */
 static int get_word(JSContext *c, JSValueConst o, const char *k, char *out, size_t n, const char *allowed) {
     JSValue v = JS_GetPropertyStr(c, o, k);
     const char *s = JS_IsString(v) ? JS_ToCString(c, v) : NULL;
@@ -142,7 +142,9 @@ static JSValue f_portal_set(JSContext *c, JSValueConst t, int argc, JSValueConst
     }
     int has_name = get_word(c, argv[0], "accentName", name, sizeof name, "abcdefghijklmnopqrstuvwxyz");
     int has_buttons = get_word(c, argv[0], "buttons", buttons, sizeof buttons, "abcdefghijklmnopqrstuvwxyz,:");
-    portal_set(dark, rgb, has_name ? name : NULL, has_buttons ? buttons : NULL);
+    char style[8] = "";                     /* the buttons' look: only compared against gtktheme.h's list */
+    int has_style = get_word(c, argv[0], "buttonStyle", style, sizeof style, "abcdefghijklmnopqrstuvwxyz");
+    portal_set(dark, rgb, has_name ? name : NULL, has_buttons ? buttons : NULL, has_style ? style : NULL);
     webask_scheme(dark);                    /* web apps' prefers-color-scheme (web/webscheme.h) */
     const char *th, *bl, *fo, *ic;          /* GTK 3 on X11 (Xwayland) reads the same through XSETTINGS */
     portal_gtk_values(&th, &bl, &fo, &ic);

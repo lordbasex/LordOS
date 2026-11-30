@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "ٹرمینل",
   "clipboard.fullHint": "آپ کے ہوم فولڈر (~/.local/share/lordos/clipboard) میں محفوظ ہوتا ہے۔ پاس ورڈ کبھی محفوظ نہیں ہوتے۔ ترتیبات ← کلپ بورڈ۔",
   "clipboard.hint": "Enter یا کلک: چسپاں کریں · 1–9 · ❖⇧V: مکمل پینل",
+  "clipboard.item.label": "کلپ بورڈ",
+  "clipboard.item.notSaved": "کلپ بورڈ (تاریخچہ محفوظ نہیں)",
+  "clipboard.item.openFull": "پوری تاریخچہ کھولیں",
+  "clipboard.item.clear": "تاریخچہ صاف کریں…",
+  "clipboard.item.settings": "کلپ بورڈ کی ترتیبات…",
+  "clipboard.item.clearAsk": "کلپ بورڈ کی تاریخچہ صاف کریں؟",
+  "clipboard.item.clearDetail": "پن کی گئی اندراجات رہیں گی۔ اسے واپس نہیں کیا جا سکتا۔",
+  "clipboard.item.cancel": "منسوخ کریں",
+  "clipboard.item.clearConfirm": "صاف کریں",
   "clipboard.hours": {
     "one": "{count} گھنٹہ پہلے",
     "other": "{count} گھنٹے پہلے"

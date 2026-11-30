@@ -50,6 +50,7 @@ export function makeTheme({ mode, accent }) {
     buttonBorder: true,
     popupBg: dark ? '#2a2f38' : '#ffffff',
     gtkButtons: ':minimize,maximize,close',
+    gtkButtonStyle: 'round',     // its raised, colored buttons are nearer GTK's LordOS theme than the flat one
     scrollThumb: dark ? '#4a5260' : '#c3d3fd', scrollThumbHover: dark ? '#5c6575' : '#b0c6fb',
     scrollThumbBorder: dark ? '#23272e' : '#ffffff', scrollRadius: 3,
     // richer tokens (sdk/theme.js): soft toolbars, raised buttons, a border per state

@@ -7,6 +7,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { cmp, head, anchor, hasSel, selStart, selEnd, cursorAt } from './buffer.js';
 import { tokenizeLine } from './syntax.js';
 import { BAR, BAR_COL, textWidth, thumbOf, topOfThumb, widest, clampLeft } from './scrollbar.js';
+import { wrapBreaks, rowOfCol, rowSpan, caretEnd, sliceTokens, createWrapIndex } from './wrapmodel.js';
 
 export const FONT = 13;
 export const LH = 20;
@@ -84,8 +85,9 @@ const lead = (s) => /^[ \t]*/.exec(s)[0];
 
 // ---- one line (redrawn only if its text or its highlighting state changes) ----
 
-const Line = memo(function Line({ tokens, top, left, palette, tab }) {
-  let col = 0;
+// col0: the logical column the row starts at (a wrapped row after a tab keeps the line's tab stops)
+const Line = memo(function Line({ tokens, top, left, palette, tab, col0 = 0 }) {
+  let col = col0;
   return (
     <View style={{ position: 'absolute', top, left, height: LH, flexDirection: 'row', alignItems: 'center' }}>
       {tokens.map(([text, type], i) => {
@@ -99,11 +101,14 @@ const Line = memo(function Line({ tokens, top, left, palette, tab }) {
       })}
     </View>
   );
-}, (a, b) => a.tokens === b.tokens && a.top === b.top && a.left === b.left && a.palette === b.palette && a.tab === b.tab);
+}, (a, b) => a.tokens === b.tokens && a.top === b.top && a.left === b.left && a.palette === b.palette && a.tab === b.tab && a.col0 === b.col0);
 
 // ---- view ----
 
-export function EditorView({ doc, lang, t, palette, settings, matches, onChange, onCommand, apiRef, overlay, onContextMenu }) {
+// wrap (GitHub #264, View → Wrap Long Lines): long lines are wrapped at the view's width (wrapmodel.js), with no
+// sideways scroll; ↑ ↓ and Page Up/Down move by visual row, Home and End go to the row's start or end and a second
+// press to the logical line's. Line numbers, the find bar's matches, go to line and the selection follow the rows.
+export function EditorView({ doc, lang, t, palette, settings, matches, onChange, onCommand, apiRef, overlay, onContextMenu, wrap = false }) {
   const { focused } = useAppWindow();
   const area = useRef(null);
   const [size, setSize] = useState({ w: 600, h: 400 });
@@ -157,33 +162,66 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
 
   // ---- geometry ----
   const xOf = (p) => measure(expand(doc.line(p.l).slice(0, p.c), tab));
+  // soft wrap: the rows of every line at the text column's width (the vertical bar's column always kept out of it)
+  const wrapW = wrap ? textWidth(size.w, gutter, PAD, true) : 0;
+  const wix = useRef(null);
+  // the index, synced again whenever the text changed since: the keys move the caret right after an edit, before the
+  // next render (a paste of several lines would otherwise ask the old index for lines it doesn't have yet)
+  const wrapIdx = () => {
+    const w = wix.current || (wix.current = { idx: createWrapIndex(), doc: null, version: -1, key: '' });
+    const key = `${Math.floor(wrapW)}|${tab}`;
+    if (w.doc !== doc || w.version !== doc.version || w.key !== key) {
+      if (w.doc !== doc) w.idx = createWrapIndex();
+      w.doc = doc; w.version = doc.version; w.key = key;
+      w.idx.sync(doc.lines, key, (line) => wrapBreaks(line, wrapW, { cell: cell(), tab, adv: (ch) => lord.measureText(ch, FONT, MONO) }));
+    }
+    return w.idx;
+  };
+  const sl = wrap ? 0 : scroll.left;                    // wrapped text never scrolls sideways
+  const rowsTotal = () => (wrap ? wrapIdx().total : doc.lineCount);
+  const totalRows = rowsTotal();
+  const vrow = (p) => (wrap ? wrapIdx().rowOf(p.l, p.c) : p.l);
+  const rowX = (l, row) => (wrap && row > 0 ? xOf({ l, c: wrapIdx().breaks(l)[row] }) : 0);
+  const xIn = (p) => (wrap ? xOf(p) - rowX(p.l, rowOfCol(wrapIdx().breaks(p.l), p.c)) : xOf(p));
+  // the offset under x (from the text column's left edge) on visual row r
+  const colOnRow = (r, x) => {
+    if (!wrap) { const l = Math.max(0, Math.min(doc.lineCount - 1, r)); return { l, c: colAt(doc.line(l), x, tab) }; }
+    const idx = wrapIdx();
+    const { l, row } = idx.at(r);
+    const s = doc.line(l), b = idx.breaks(l);
+    const [from] = rowSpan(b, row, s.length);
+    return { l, c: Math.max(from, Math.min(caretEnd(b, row, s), colAt(s, x + rowX(l, row), tab))) };
+  };
   const posAt = (x, y) => {
     const [ax, ay] = lord.getLayout(area.current.id);
-    const l = Math.max(0, Math.min(doc.lineCount - 1, Math.floor((y - ay + scroll.top) / LH)));
-    const c2 = colAt(doc.line(l), x - ax - gutter - PAD + scroll.left, tab);
-    return { l, c: c2 };
+    const r = Math.max(0, Math.min(rowsTotal() - 1, Math.floor((y - ay + scroll.top) / LH)));
+    return colOnRow(r, x - ax - gutter - PAD + sl);
   };
 
   const ensureVisible = (p = head(doc.cursors[doc.cursors.length - 1])) => {
     setScroll((s) => {
       let { top, left } = s;
-      const y = p.l * LH, h = st.current.h || size.h;
+      const y = vrow(p) * LH, h = st.current.h || size.h;
       const w = textWidth(st.current.w || size.w, gutter, PAD, !!thumbOf(h, contentH(), top));
       if (y < top) top = y;
       if (y + LH > top + h) top = y + LH - h;
       // horizontal: with a single cursor it follows it; with several, only if none is in view
       const xs = doc.cursors.length > 1 ? doc.cursors.map((k) => xOf(head(k))) : [xOf(p)];
-      if (!xs.some((x) => x >= left && x <= left + w - 10)) {
+      if (wrap) left = 0;
+      else if (!xs.some((x) => x >= left && x <= left + w - 10)) {
         const x = xOf(p);
         if (x < left) left = Math.max(0, x - 40);
         if (x > left + w - 10) left = x - w + 60;
       }
-      top = Math.max(0, Math.min(top, Math.max(0, doc.lineCount * LH - LH)));
+      top = Math.max(0, Math.min(top, Math.max(0, rowsTotal() * LH - LH)));
       return top === s.top && left === s.left ? s : { top, left };
     });
   };
 
   const changed = (seal = false) => { if (seal) doc.seal(); setBlink(true); ensureVisible(); onChange(); };
+  // wrapping turned on or off: the rows moved, so the caret is brought back into view
+  const wrapOnce = useRef(wrap);
+  useEffect(() => { if (wrapOnce.current !== wrap) { wrapOnce.current = wrap; ensureVisible(); } }, [wrap]);
 
   // ---- movement ----
   const move = (fn, extend, { keepGoal = false } = {}) => {
@@ -192,7 +230,7 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
         const p = fn === left ? selStart(k) : selEnd(k);
         return cursorAt(p);
       }
-      const goal = keepGoal ? (k.goal >= 0 ? k.goal : xOf(head(k))) : -1;
+      const goal = keepGoal ? (k.goal >= 0 ? k.goal : xIn(head(k))) : -1;
       const p = doc.clamp(fn(head(k), goal));
       return extend ? { l: p.l, c: p.c, al: k.al, ac: k.ac, goal: keepGoal ? goal : -1 } : { ...cursorAt(p), goal: keepGoal ? goal : -1 };
     });
@@ -201,14 +239,22 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
   };
   const left = (p) => (p.c > 0 ? { l: p.l, c: p.c - (/[\udc00-\udfff]/.test(doc.line(p.l)[p.c - 1]) ? 2 : 1) } : p.l > 0 ? { l: p.l - 1, c: doc.line(p.l - 1).length } : p);
   const right = (p) => (p.c < doc.line(p.l).length ? { l: p.l, c: p.c + (/[\ud800-\udbff]/.test(doc.line(p.l)[p.c]) ? 2 : 1) } : p.l < doc.lineCount - 1 ? { l: p.l + 1, c: 0 } : p);
+  // up and down by visual row (a logical line when nothing is wrapped), keeping the goal x within the row
   const vert = (d) => (p, goal) => {
-    const l = p.l + d;
-    if (l < 0) return { l: 0, c: 0 };
-    if (l >= doc.lineCount) return { l: doc.lineCount - 1, c: doc.line(doc.lineCount - 1).length };
-    return { l, c: colAt(doc.line(l), goal, tab) };
+    const r = vrow(p) + d;
+    if (r < 0) return { l: 0, c: 0 };
+    if (r >= rowsTotal()) return { l: doc.lineCount - 1, c: doc.line(doc.lineCount - 1).length };
+    return colOnRow(r, goal);
   };
-  const home = (p) => { const n = lead(doc.line(p.l)).length; return { l: p.l, c: p.c === n ? 0 : n }; };
-  const end = (p) => ({ l: p.l, c: doc.line(p.l).length });
+  // wrapped: the first press goes to the visual row's start (or end), the next one to the logical line's
+  const home = (p) => {
+    if (wrap) { const b = wrapIdx().breaks(p.l), row = rowOfCol(b, p.c); if (row > 0 && p.c !== b[row]) return { l: p.l, c: b[row] }; }
+    const n = lead(doc.line(p.l)).length; return { l: p.l, c: p.c === n ? 0 : n };
+  };
+  const end = (p) => {
+    if (wrap) { const s = doc.line(p.l), b = wrapIdx().breaks(p.l), row = rowOfCol(b, p.c), e = caretEnd(b, row, s); if (row + 1 < b.length && p.c !== e) return { l: p.l, c: e }; }
+    return { l: p.l, c: doc.line(p.l).length };
+  };
   const page = () => Math.max(1, Math.floor((st.current.h || size.h) / LH) - 1);
 
   // ---- editing ----
@@ -428,7 +474,7 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
       doc.cursors = [sel ? { l: doc.clamp(sel).l, c: doc.clamp(sel).c, al: q.l, ac: q.c, goal: -1 } : cursorAt(q)];
       changed(true);
       setTimeout(() => {
-        setScroll((s) => ({ ...s, top: Math.max(0, q.l * LH - (st.current.h || 400) / 3) }));
+        setScroll((s) => ({ ...s, top: Math.max(0, vrow(q) * LH - (st.current.h || 400) / 3) }));
       }, 0);
     },
     ensureVisible,
@@ -505,7 +551,7 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
     if (!area.current) return null;
     const [ax, ay] = lord.getLayout(area.current.id);
     const k = doc.cursors[doc.cursors.length - 1];
-    return { x: ax + gutter + PAD + xOf(head(k)) - scroll.left, y: ay + k.l * LH - scroll.top, h: LH };
+    return { x: ax + gutter + PAD + xIn(head(k)) - sl, y: ay + vrow(k) * LH - scroll.top, h: LH };
   };
   st.current.overlay = !!overlay;
   useEffect(() => {
@@ -574,7 +620,7 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
         doc.cursors = [{ l: Math.min(b + 1, doc.lineCount - 1), c: b + 1 < doc.lineCount ? 0 : doc.line(b).length, al: a, ac: 0, goal: -1 }];
       } else if (d.mode === 'column') {
         const [ax] = lord.getLayout(area.current.id);
-        const x0 = d.startX - ax - gutter - PAD + scroll.left, x1 = e.x - ax - gutter - PAD + scroll.left;
+        const x0 = d.startX - ax - gutter - PAD + sl, x1 = e.x - ax - gutter - PAD + sl;
         const a = Math.min(d.start.l, p.l), b = Math.max(d.start.l, p.l);
         const ks = [];
         for (let l = a; l <= b; l++) {
@@ -627,10 +673,11 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
     return () => { offMove(); offUp(); };
   });
 
-  const contentH = () => doc.lineCount * LH + LH * 3;
+  const contentH = () => rowsTotal() * LH + LH * 3;
   // the widest line (GitHub #264), measured again only when the text or the tab size changes
   const wide = useRef({ doc: null, version: -1, tab: 0, w: 0 });
   const contentW = () => {
+    if (wrap) return 0;                                   // wrapped: nothing to scroll sideways, no horizontal bar
     const k = wide.current;
     if (k.doc !== doc || k.version !== doc.version || k.tab !== tab) {
       k.doc = doc; k.version = doc.version; k.tab = tab;
@@ -652,39 +699,75 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
   };
 
   // ---- drawing ----
-  const first = Math.max(0, Math.floor(scroll.top / LH) - MARGIN);
-  const last = Math.min(doc.lineCount - 1, first + visLines + MARGIN * 2);
-  const textLeft = gutter + PAD - scroll.left;
+  const idx = wrap ? wrapIdx() : null;
+  // the visual rows in sight (and a margin): [{ r, l, row, from, to }]; without wrap, a row is a line
+  const firstRow = Math.max(0, Math.floor(scroll.top / LH) - MARGIN);
+  const lastRow = Math.min(totalRows - 1, firstRow + visLines + MARGIN * 2);
+  const textLeft = gutter + PAD - sl;
   const rows = [];
-  for (let l = first; l <= last; l++) rows.push(l);
+  if (wrap) {
+    let { l, row } = idx.at(firstRow);
+    for (let r = firstRow; r <= lastRow && l < doc.lineCount; r++) {
+      const b = idx.breaks(l), [from, to] = rowSpan(b, row, doc.line(l).length);
+      rows.push({ r, l, row, from, to });
+      if (++row >= b.length) { l++; row = 0; }
+    }
+  } else for (let l = firstRow; l <= lastRow; l++) rows.push({ r: l, l, row: 0, from: 0, to: -1 });
+  const first = rows.length ? rows[0].l : 0, last = rows.length ? rows[rows.length - 1].l : -1;
   const primary = doc.cursors[doc.cursors.length - 1];
   const thumb = thumbOf(st.current.h || size.h, contentH(), scroll.top);
   // the horizontal bar, along the bottom of the text column (from the line numbers to the vertical bar)
   const hthumb = thumbOf(textW(), contentW(), scroll.left);
 
-  // selection rectangles per visible line
+  // [r, x0, x1] of the part [a, b) of line l on each visual row, x from the row's start; tail: room for the line end
+  const spans = (l, a, b, tail = 0) => {
+    if (!wrap) return [[l, xOf({ l, c: a }), xOf({ l, c: b }) + tail]];
+    const s = doc.line(l), br = idx.breaks(l), base = idx.start(l), out = [];
+    const r0 = rowOfCol(br, a), r1 = b > a ? rowOfCol(br, b - 1) : r0;
+    for (let row = r0; row <= r1; row++) {
+      if (base + row < firstRow || base + row > lastRow) continue;
+      const [from, to] = rowSpan(br, row, s.length), rx = rowX(l, row);
+      out.push([base + row, xOf({ l, c: Math.max(a, from) }) - rx, xOf({ l, c: Math.min(b, to) }) - rx + (row === r1 ? tail : 0)]);
+    }
+    return out;
+  };
+  // selection rectangles per visible row
   const selRects = [];
   for (const k of doc.cursors) {
     if (!hasSel(k)) continue;
     const s = selStart(k), e2 = selEnd(k);
     for (let l = Math.max(s.l, first); l <= Math.min(e2.l, last); l++) {
-      const x0 = l === s.l ? xOf(s) : 0;
-      const x1 = l === e2.l ? xOf(e2) : xOf({ l, c: doc.line(l).length }) + cell() * 0.6;
-      if (x1 > x0) selRects.push([l, x0, x1]);
+      const a = l === s.l ? s.c : 0, b = l === e2.l ? e2.c : doc.line(l).length;
+      for (const [r, x0, x1] of spans(l, a, b, l === e2.l ? 0 : cell() * 0.6)) if (x1 > x0) selRects.push([r, x0, x1]);
     }
   }
   const matchRects = [];
   for (const m of matches || []) {
     if (m.l < first || m.l > last) continue;
-    matchRects.push([m.l, xOf({ l: m.l, c: m.c }), xOf({ l: m.l, c: m.c + m.len }), m.current]);
+    for (const [r, x0, x1] of spans(m.l, m.c, m.c + m.len)) matchRects.push([r, x0, x1, m.current]);
   }
+  // the highlighter's tokens of a wrapped row, kept while the line's tokens are the same
+  const piecesRef = useRef(null);
+  const pieces = piecesRef.current || (piecesRef.current = new Map());
+  if (pieces.size > 2000) pieces.clear();
+  const rowTokens = (x) => {
+    const full = tokensFor(x.l);
+    if (!wrap) return full;
+    const k = `${x.l}:${x.row}`, got = pieces.get(k);
+    if (got && got.full === full && got.from === x.from && got.to === x.to) return got.out;
+    const out = sliceTokens(full, x.from, x.to), col0 = x.from ? expand(doc.line(x.l).slice(0, x.from), tab).length : 0;
+    pieces.set(k, { full, from: x.from, to: x.to, out, col0 });
+    return out;
+  };
+  const rowCol0 = (x) => (wrap && x.from ? pieces.get(`${x.l}:${x.row}`)?.col0 || 0 : 0);
+  const hl = wrap ? { top: idx.start(primary.l) * LH, height: idx.rows(primary.l) * LH } : { top: primary.l * LH, height: LH };
 
   return (
     <View ref={area} onMouseDown={onMouseDown} onWheel={onWheel} onContextMenu={onContextMenu}
       style={{ flex: 1, overflow: 'hidden', backgroundColor: t.editorBg, direction: 'ltr' }}>
       {/* current line */}
       {!doc.cursors.some(hasSel) && primary.l >= first && primary.l <= last && (
-        <View style={{ position: 'absolute', left: 0, right: 0, top: primary.l * LH - scroll.top, height: LH, backgroundColor: t.lineHighlight }} />
+        <View style={{ position: 'absolute', left: 0, right: 0, top: hl.top - scroll.top, height: hl.height, backgroundColor: t.lineHighlight }} />
       )}
       {matchRects.map(([l, x0, x1, cur], i) => (
         <View key={`m${i}`} style={{ position: 'absolute', top: l * LH - scroll.top + 1, height: LH - 2, left: textLeft + x0, width: Math.max(2, x1 - x0),
@@ -693,14 +776,14 @@ export function EditorView({ doc, lang, t, palette, settings, matches, onChange,
       {selRects.map(([l, x0, x1], i) => (
         <View key={`s${i}`} style={{ position: 'absolute', top: l * LH - scroll.top, height: LH, left: textLeft + x0, width: x1 - x0, backgroundColor: focused ? t.selection : t.selectionBlur }} />
       ))}
-      {rows.map((l) => <Line key={l} tokens={tokensFor(l)} top={l * LH - scroll.top} left={textLeft} palette={palette} tab={tab} />)}
+      {rows.map((x) => { const tk = rowTokens(x); return <Line key={wrap ? `${x.l}:${x.row}` : x.l} tokens={tk} top={x.r * LH - scroll.top} left={textLeft} palette={palette} tab={tab} col0={rowCol0(x)} />; })}
       {focused && blink && doc.cursors.map((k, i) => (k.l >= first && k.l <= last ? (
-        <View key={`c${i}`} style={{ position: 'absolute', top: k.l * LH - scroll.top + 2, height: LH - 4, width: 2, left: textLeft + xOf(head(k)) - 1, backgroundColor: t.caret }} />
+        <View key={`c${i}`} style={{ position: 'absolute', top: vrow(k) * LH - scroll.top + 2, height: LH - 4, width: 2, left: textLeft + xIn(head(k)) - 1, backgroundColor: t.caret }} />
       ) : null))}
       {/* line numbers */}
       <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: gutter, backgroundColor: t.gutterBg }}>
-        {rows.map((l) => (
-          <Text key={l} style={{ position: 'absolute', top: l * LH - scroll.top + 2, left: 0, width: gutter - 12, textAlign: 'right', fontFamily: 'monospace',
+        {rows.filter((x) => x.row === 0).map(({ r, l }) => (
+          <Text key={l} style={{ position: 'absolute', top: r * LH - scroll.top + 2, left: 0, width: gutter - 12, textAlign: 'right', fontFamily: 'monospace',
             fontSize: FONT - 1, color: doc.cursors.some((k) => k.l === l) ? t.gutterActive : t.gutterText }}>{String(l + 1)}</Text>
         ))}
       </View>

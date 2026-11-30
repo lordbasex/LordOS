@@ -72,11 +72,11 @@
     "few": "Pristabdyta · laukia {count} pakeitimai",
     "other": "Pristabdyta · laukia {count} pakeitimų"
   },
-  "state.pausedBattery": "Pristabdyta veikiant iš baterijos",
+  "state.pausedBattery": "Sinchronizavimas pristabdytas veikiant iš baterijos",
   "state.pausedBatteryWaiting": {
-    "one": "Pristabdyta veikiant iš baterijos · laukia {count} pakeitimas",
-    "few": "Pristabdyta veikiant iš baterijos · laukia {count} pakeitimai",
-    "other": "Pristabdyta veikiant iš baterijos · laukia {count} pakeitimų"
+    "one": "Sinchronizavimas pristabdytas veikiant iš baterijos · laukia {count} pakeitimas",
+    "few": "Sinchronizavimas pristabdytas veikiant iš baterijos · laukia {count} pakeitimai",
+    "other": "Sinchronizavimas pristabdytas veikiant iš baterijos · laukia {count} pakeitimų"
   },
   "state.signin": "Prisijunkite iš naujo, kad sinchronizavimas tęstųsi",
   "state.offline": "Neprisijungta",

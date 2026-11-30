@@ -102,5 +102,7 @@
   "lists.name.scam": "Мошеннические сайты",
   "lists.name.ransomware": "Программы-вымогатели",
   "lists.name.cryptomining": "Скрытый криптомайнинг",
-  "lists.name.attackers": "Атакующие адреса"
+  "lists.name.attackers": "Атакующие адреса",
+  "lists.name.netapi-phishing": "Фишинговые и мошеннические сайты (обновляется ежедневно)",
+  "lists.name.netapi-attackers": "Атакующие адреса (последние 48 часов)"
 }

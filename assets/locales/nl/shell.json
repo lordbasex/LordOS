@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Bewaard in je thuismap (~/.local/share/lordos/clipboard). Wachtwoorden worden nooit bewaard. Instellingen → Klembord.",
   "clipboard.hint": "Enter of klik: plak · 1–9 · ❖⇧V: volledig paneel",
+  "clipboard.item.label": "Klembord",
+  "clipboard.item.notSaved": "Klembord (geschiedenis niet bewaard)",
+  "clipboard.item.openFull": "Volledige geschiedenis openen",
+  "clipboard.item.clear": "Geschiedenis wissen…",
+  "clipboard.item.settings": "Klembordinstellingen…",
+  "clipboard.item.clearAsk": "Klembordgeschiedenis wissen?",
+  "clipboard.item.clearDetail": "Vastgezette items blijven. Dit kan niet ongedaan worden gemaakt.",
+  "clipboard.item.cancel": "Annuleren",
+  "clipboard.item.clearConfirm": "Wissen",
   "clipboard.hours": {
     "one": "{count} u geleden",
     "other": "{count} u geleden"

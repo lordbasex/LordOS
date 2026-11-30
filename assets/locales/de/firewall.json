@@ -102,5 +102,7 @@
   "lists.name.scam": "Betrugsseiten",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Verstecktes Krypto-Mining",
-  "lists.name.attackers": "Angreifende Adressen"
+  "lists.name.attackers": "Angreifende Adressen",
+  "lists.name.netapi-phishing": "Phishing- und Betrugsseiten (täglich aktualisiert)",
+  "lists.name.netapi-attackers": "Angreifende Adressen (letzte 48 Stunden)"
 }

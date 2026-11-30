@@ -62,9 +62,9 @@
   "state.pausedWaiting": {
     "other": "일시 정지됨 · 대기 중인 변경 {count}개"
   },
-  "state.pausedBattery": "배터리 사용 중 일시 정지됨",
+  "state.pausedBattery": "배터리 사용 중 동기화 일시 정지됨",
   "state.pausedBatteryWaiting": {
-    "other": "배터리 사용 중 일시 정지됨 · 대기 중인 변경 {count}개"
+    "other": "배터리 사용 중 동기화 일시 정지됨 · 대기 중인 변경 {count}개"
   },
   "state.signin": "계속 동기화하려면 다시 로그인하십시오",
   "state.offline": "오프라인",

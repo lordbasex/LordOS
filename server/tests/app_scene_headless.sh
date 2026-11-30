@@ -20,6 +20,11 @@
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
 # mail_window_scene (Mail roadmap stage 1: the new window over a made-up lord-maild: Focused / Other, My Day, the reading pane at
 # the bottom, the Calendar view, Settings → Accounts; nothing real is read or sent).
+# clipboard_item_scene (0.8.9.6.3, #288: the optional clipboard icon in the bar: off by default, on, the quick panel next to it,
+# its menu, the question before clearing, the dot when the history is not saved; run it with every official theme) and
+# editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
+# backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
+# real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
@@ -31,8 +36,8 @@
 #   SCENE_GPU (default 0): LORD_GPU for the server.
 #   SCENE_COMMUNITY (an installed community style's folder, e.g. ~/.local/share/lordos/themes/celeste): copied into the
 #   private home and chosen (its crash count and watchdog stop cleared in the copy), run from the theme given.
-#   window_corners_scene (0.8.9.6.3: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
-#   maximize and restore; its client.sh starts the client: a scene's client.sh runs once the Wayland socket is there).
+#   window_corners_scene (0.8.9.6.3, 2026-11-29: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
+#   maximize and restore, rounded in both; its client.sh starts the client: a scene's client.sh runs once the Wayland socket is there).
 #   restart: the server is started a second time on the same home (the scene's driver is told RESTART=1), to check what
 #   persists across a new session.
 cd "$(dirname "$0")/.." || exit 1

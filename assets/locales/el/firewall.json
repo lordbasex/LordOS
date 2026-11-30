@@ -102,5 +102,7 @@
   "lists.name.scam": "Ιστότοποι απάτης",
   "lists.name.ransomware": "Λυτρισμικό",
   "lists.name.cryptomining": "Κρυφή εξόρυξη κρυπτονομισμάτων",
-  "lists.name.attackers": "Διευθύνσεις επιτιθέμενων"
+  "lists.name.attackers": "Διευθύνσεις επιτιθέμενων",
+  "lists.name.netapi-phishing": "Ιστότοποι ηλεκτρονικού ψαρέματος και απάτης (ενημέρωση καθημερινά)",
+  "lists.name.netapi-attackers": "Διευθύνσεις επιτιθέμενων (τελευταίες 48 ώρες)"
 }

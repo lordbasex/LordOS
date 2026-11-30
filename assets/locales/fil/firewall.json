@@ -102,5 +102,7 @@
   "lists.name.scam": "Mga scam site",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Nakatagong crypto mining",
-  "lists.name.attackers": "Mga address na umaatake"
+  "lists.name.attackers": "Mga address na umaatake",
+  "lists.name.netapi-phishing": "Mga phishing at scam site (ina-update araw-araw)",
+  "lists.name.netapi-attackers": "Mga address na umaatake (huling 48 oras)"
 }

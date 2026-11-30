@@ -102,5 +102,7 @@
   "lists.name.scam": "Bedrägeriwebbplatser",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Dold kryptobrytning",
-  "lists.name.attackers": "Attackerande adresser"
+  "lists.name.attackers": "Attackerande adresser",
+  "lists.name.netapi-phishing": "Nätfiske- och bedrägerisajter (uppdateras dagligen)",
+  "lists.name.netapi-attackers": "Attackerande adresser (senaste 48 timmarna)"
 }

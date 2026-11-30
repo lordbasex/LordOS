@@ -62,9 +62,9 @@
   "state.pausedWaiting": {
     "other": "หยุดชั่วคราว · รอ {count} การเปลี่ยนแปลง"
   },
-  "state.pausedBattery": "หยุดชั่วคราวขณะใช้แบตเตอรี่",
+  "state.pausedBattery": "หยุดซิงค์ชั่วคราวขณะใช้แบตเตอรี่",
   "state.pausedBatteryWaiting": {
-    "other": "หยุดชั่วคราวขณะใช้แบตเตอรี่ · รอ {count} การเปลี่ยนแปลง"
+    "other": "หยุดซิงค์ชั่วคราวขณะใช้แบตเตอรี่ · รอ {count} การเปลี่ยนแปลง"
   },
   "state.signin": "ลงชื่อเข้าใช้อีกครั้งเพื่อซิงค์ต่อ",
   "state.offline": "ออฟไลน์",

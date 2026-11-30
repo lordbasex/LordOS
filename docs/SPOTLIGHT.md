@@ -78,6 +78,19 @@ any of them: texts, links, colors, code, paths and images. For each entry it sto
 and the time.
 
 - **❖V, quick panel:** the latest items, with search. Enter, click or 1–9 choose.
+- **The icon by the clock (GitHub #288, 0.8.9.6.3, in development):** optional and **off by default**, so a bar
+  looks as it did; turned on with **Settings → Clipboard → Show the clipboard in the menu bar** or **Settings → Desktop &
+  Dock → Menu Bar (Taskbar) → Clipboard** (both write `settings.menuBar.clipboard`). It is an SDK status item
+  (`sdk/clipstatus.jsx`, registered with `registerStatusItem`), so it shows in every theme that draws `<StatusItems />`:
+  Flow's menu bar, the Classic and Luna taskbars, Workspaces' top band and any community theme that draws them. A click
+  opens the quick panel next to the icon (under a top bar, above a bottom taskbar, kept inside the display:
+  `quickPanelSpot` in `sdk/clipboardpanelmodel.js`); a right click shows **Open Full History** (❖⇧V), **Clear History…**
+  (asks first; pinned entries stay, like the full panel's «Clear all») and **Clipboard Settings…**. An orange dot on the
+  icon means the history is not being saved (Save history off: memory only). The clipboard has no pause, so the menu
+  has no Pause. The icon is a still glyph with no timer. Tested: `server/tests/clipboard_panel_model_test.mjs` (state
+  and placement) and `tests/app_scene_headless.sh clipboard_item_scene` in default, classic, workspaces and luna (en
+  dark) and default in Arabic (light): off by default, on, the panel next to the icon, the menu, the question before
+  clearing, the dot, off again.
 - **❖⇧V, full panel:**
   - filters: All, Text, Links, Images, Code, Colors, Files, Pinned;
   - preview, origin, date and length;
@@ -149,6 +162,7 @@ They are in the full panel's **Snippets** tab (❖⇧V).
   | Space for images | 200 MB |
   | Delete old items (pinned ones don't expire) | after 30 days |
   | Clear on log out | off |
+  | Show the clipboard in the menu bar (GitHub #288; stored in `settings.menuBar.clipboard`) | off |
   | Don't save what certain apps copy (by their Wayland app_id) | none |
 
   They are stored in `settings.clipboard`.

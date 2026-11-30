@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Ga naar regel…",
   "cmd.indent": "Spring in",
   "cmd.language": "Taal…",
+  "cmd.wrap": "Lange regels afbreken",
   "cmd.moveDown": "Verplaats regel omlaag",
   "cmd.moveUp": "Verplaats regel omhoog",
   "cmd.new": "Nieuw",

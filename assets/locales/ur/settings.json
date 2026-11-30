@@ -27,6 +27,8 @@
   "clipboard.appId": "ایپ id",
   "clipboard.clearAll": "سب صاف کریں",
   "clipboard.clearOnLogout": "لاگ آؤٹ پر صاف کریں",
+  "clipboard.menuItem": "کلپ بورڈ مینو بار میں دکھائیں",
+  "clipboard.menuItemHint": "گھڑی کے ساتھ ایک آئیکن، ہر ڈیسک ٹاپ انداز میں۔ کلک: آپ کی تازہ کاپیاں؛ دائیں کلک: مزید۔ نقطے کا مطلب ہے کہ تاریخچہ محفوظ نہیں ہو رہی۔",
   "clipboard.days": {
     "one": "{count} دن بعد",
     "other": "{count} دن بعد"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "گھنٹی پر ایک نقطہ بتاتا ہے کہ کچھ نیا آیا ہے۔",
   "dock.menubar.calendar": "گھڑی کے پینل میں کیلنڈر",
   "dock.menubar.calendarHint": "کسی دن پر کلک طے شدہ ایپس میں منتخب کیلنڈر ایپ کھولتا ہے۔",
+  "dock.menubar.clipboard": "کلپ بورڈ",
+  "dock.menubar.clipboardHint": "آپ کی تازہ کاپیاں، ایک کلک کی دوری پر۔ جب تک آپ آن نہ کریں، بند ہے۔",
   "dock.cc.title": "کنٹرول سینٹر",
   "dock.cc.footer": "ڈارک موڈ، شفافیت، آواز، نمایاں رنگ اور وال پیپر ہمیشہ رہتے ہیں۔",
   "dock.windows.title": "ٹائٹل بارز",

@@ -27,6 +27,8 @@
   "clipboard.appId": "app id",
   "clipboard.clearAll": "I-clear lahat",
   "clipboard.clearOnLogout": "I-clear sa pag-log out",
+  "clipboard.menuItem": "Ipakita ang clipboard sa menu bar",
+  "clipboard.menuItemHint": "Isang icon sa tabi ng orasan, sa bawat estilo ng desktop. Click: ang mga huli mong kinopya; right-click: higit pa. Ang tuldok ay nangangahulugang hindi sine-save ang history.",
   "clipboard.days": {
     "one": "pagkalipas ng {count} araw",
     "other": "pagkalipas ng {count} araw"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Sinasabi ng tuldok sa kampana na may bagong dumating.",
   "dock.menubar.calendar": "Kalendaryo sa panel ng orasan",
   "dock.menubar.calendarHint": "Binubuksan ng pag-click sa isang araw ang calendar app na pinili sa Mga Default na App.",
+  "dock.menubar.clipboard": "Clipboard",
+  "dock.menubar.clipboardHint": "Ang mga huli mong kinopya, isang click lang. Naka-off hangga't hindi mo ito binubuksan.",
   "dock.cc.title": "Control Center",
   "dock.cc.footer": "Palaging nananatili ang dark mode, transparency, tunog, kulay ng accent at wallpaper.",
   "dock.windows.title": "Mga title bar",

@@ -27,6 +27,8 @@
   "clipboard.appId": "alkalmazásazonosító",
   "clipboard.clearAll": "Összes törlése",
   "clipboard.clearOnLogout": "Törlés kijelentkezéskor",
+  "clipboard.menuItem": "Vágólap megjelenítése a menüsorban",
+  "clipboard.menuItemHint": "Egy ikon az óra mellett, minden asztalstílusban. Kattintás: a legutóbbi másolatok; jobb kattintás: továbbiak. A pont azt jelzi, hogy az előzmények nincsenek mentve.",
   "clipboard.days": {
     "one": "{count} nap után",
     "other": "{count} nap után"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Egy pötty a csengőn jelzi, hogy valami új érkezett.",
   "dock.menubar.calendar": "Naptár az órapanelen",
   "dock.menubar.calendarHint": "Egy napra kattintva megnyílik az Alapértelmezett alkalmazásoknál választott naptáralkalmazás.",
+  "dock.menubar.clipboard": "Vágólap",
+  "dock.menubar.clipboardHint": "A legutóbbi másolatok egy kattintásra. Ki van kapcsolva, amíg be nem kapcsolod.",
   "dock.cc.title": "Vezérlőközpont",
   "dock.cc.footer": "A sötét mód, az átlátszóság, a hang, a kiemelőszín és a háttérkép mindig megmarad.",
   "dock.windows.title": "Címsorok",

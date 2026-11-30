@@ -12,7 +12,7 @@
 // A window of a hidden desktop that is still mounted (a LordOS app, useWindows mounted) stays here with
 // display: none, so it keeps its state; in the overview the window takes its place in the grid.
 import { createElement as h, useEffect, useRef } from 'react';
-import { View, displayFor } from '@lordos/runtime';
+import { View } from '@lordos/runtime';
 import { frameRadius } from './cornermodel.js';
 import { useStore } from './store.js';
 import { wm, fxNodes, frameRadii, activeDesktop } from './windows.js';
@@ -89,7 +89,7 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
   const inner = useRef(null);
   if (!inner.current) inner.current = (n) => { if (n && n.id) fxNodes.set(win.id, n.id); else fxNodes.delete(win.id); };
   // the frame's corners (sdk/cornermodel.js): the theme's radius, a Linux window with its own frame rounded like the
-  // theme's, and a maximized or snapped one square only where it meets an edge of the screen. Decided on render: a
+  // theme's, a maximized or snapped one keeping the style's corners, and fullscreen square. Decided on render: a
   // style change when the window's state changes, nothing per frame.
   // A theme that rounds some corners only (Luna's top ones) has chosen: nothing is changed or noted (wm.cornerRadius
   // stays its borderRadius, which Screenshots rounds all four corners of a window capture with).
@@ -99,8 +99,8 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
   const csd = !!win.args?.csd;
   const flat = !!(win.maximized || win.snapped || win.fullscreen);
   if (!flat && !perCorner && typeof given === 'number' && !csd) themeRadius = given;
-  const radius = perCorner ? base : frameRadius({ given, csd, maximized: win.maximized, snapped: win.snapped, fullscreen: win.fullscreen, frame: geo,
-      display: flat ? displayFor(geo) : null, remembered: ownRadius.get(win.id), themeRadius });
+  const radius = perCorner ? base : frameRadius({ given, csd, maximized: win.maximized, snapped: win.snapped, fullscreen: win.fullscreen,
+    remembered: ownRadius.get(win.id), themeRadius });
   if (!flat) ownRadius.set(win.id, radius);
   const shape = !perCorner && radius !== base ? { borderRadius: radius, overflow: radius > 0 ? 'hidden' : style?.overflow } : null;
   useEffect(() => { frameRadii.set(win.id, radius); }, [win.id, radius]);
@@ -117,7 +117,7 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
       <View ref={inner.current} protected={!!win.protected} style={{ position: 'absolute', left: m, top: m, right: m, bottom: m, ...style, ...shape, ...place }}>
         {tv ? h(OverviewPlaceholder, { win, scale: tv.scale }) : null}
         {children}
-        {tv ? h(OverviewCover, { id: win.id, scale: tv.scale, radius: win.maximized ? 0 : 8 }) : null}
+        {tv ? h(OverviewCover, { id: win.id, scale: tv.scale, radius: win.fullscreen ? 0 : 8 }) : null}
       </View>
       {m > 0 && GRIPS.map(([edges, cursor, at]) => (
         <View key={edges} style={{ position: 'absolute', cursor, ...at(m + INSIDE) }}

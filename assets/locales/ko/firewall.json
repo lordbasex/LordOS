@@ -102,5 +102,7 @@
   "lists.name.scam": "사기 사이트",
   "lists.name.ransomware": "랜섬웨어",
   "lists.name.cryptomining": "숨겨진 암호화폐 채굴",
-  "lists.name.attackers": "공격 주소"
+  "lists.name.attackers": "공격 주소",
+  "lists.name.netapi-phishing": "피싱 및 사기 사이트 (매일 업데이트)",
+  "lists.name.netapi-attackers": "공격 주소 (최근 48시간)"
 }

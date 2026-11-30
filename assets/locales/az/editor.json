@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Sətrə keç…",
   "cmd.indent": "Abzas artır",
   "cmd.language": "Dil…",
+  "cmd.wrap": "Uzun sətirləri keçir",
   "cmd.moveDown": "Sətri aşağı köçür",
   "cmd.moveUp": "Sətri yuxarı köçür",
   "cmd.new": "Yeni",

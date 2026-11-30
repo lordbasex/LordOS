@@ -62,9 +62,9 @@
   "state.pausedWaiting": {
     "other": "Đã tạm dừng · {count} thay đổi đang chờ"
   },
-  "state.pausedBattery": "Đã tạm dừng khi dùng pin",
+  "state.pausedBattery": "Đã tạm dừng đồng bộ khi dùng pin",
   "state.pausedBatteryWaiting": {
-    "other": "Đã tạm dừng khi dùng pin · {count} thay đổi đang chờ"
+    "other": "Đã tạm dừng đồng bộ khi dùng pin · {count} thay đổi đang chờ"
   },
   "state.signin": "Đăng nhập lại để tiếp tục đồng bộ",
   "state.offline": "Ngoại tuyến",

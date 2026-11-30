@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminale",
   "clipboard.fullHint": "Salvati nella tua cartella home (~/.local/share/lordos/clipboard). Le password non vengono mai salvate. Impostazioni → Appunti.",
   "clipboard.hint": "Invio o clic: incolla · 1–9 · ❖⇧V: pannello completo",
+  "clipboard.item.label": "Appunti",
+  "clipboard.item.notSaved": "Appunti (cronologia non salvata)",
+  "clipboard.item.openFull": "Apri tutta la cronologia",
+  "clipboard.item.clear": "Cancella cronologia…",
+  "clipboard.item.settings": "Impostazioni degli appunti…",
+  "clipboard.item.clearAsk": "Cancellare la cronologia degli appunti?",
+  "clipboard.item.clearDetail": "Le voci fissate restano. Non si può annullare.",
+  "clipboard.item.cancel": "Annulla",
+  "clipboard.item.clearConfirm": "Cancella",
   "clipboard.hours": {
     "one": "{count} h fa",
     "other": "{count} h fa"

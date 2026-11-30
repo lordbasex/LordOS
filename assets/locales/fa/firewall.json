@@ -102,5 +102,7 @@
   "lists.name.scam": "سایت‌های کلاهبرداری",
   "lists.name.ransomware": "باج‌افزار",
   "lists.name.cryptomining": "استخراج پنهان رمزارز",
-  "lists.name.attackers": "نشانی‌های مهاجم"
+  "lists.name.attackers": "نشانی‌های مهاجم",
+  "lists.name.netapi-phishing": "سایت‌های فیشینگ و کلاهبرداری (به‌روزرسانی روزانه)",
+  "lists.name.netapi-attackers": "نشانی‌های مهاجم (۴۸ ساعت گذشته)"
 }

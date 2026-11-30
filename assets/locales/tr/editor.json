@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Satıra git…",
   "cmd.indent": "Girintiyi artır",
   "cmd.language": "Dil…",
+  "cmd.wrap": "Uzun satırları kaydır",
   "cmd.moveDown": "Satırı aşağı taşı",
   "cmd.moveUp": "Satırı yukarı taşı",
   "cmd.new": "Yeni",

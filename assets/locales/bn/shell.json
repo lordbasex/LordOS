@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "টার্মিনাল",
   "clipboard.fullHint": "আপনার হোম ফোল্ডারে (~/.local/share/lordos/clipboard) সংরক্ষিত হয়। পাসওয়ার্ড কখনো সংরক্ষিত হয় না। সেটিংস → ক্লিপবোর্ড।",
   "clipboard.hint": "Enter বা ক্লিক: পেস্ট · 1–9 · ❖⇧V: পুরো প্যানেল",
+  "clipboard.item.label": "ক্লিপবোর্ড",
+  "clipboard.item.notSaved": "ক্লিপবোর্ড (ইতিহাস সংরক্ষিত হচ্ছে না)",
+  "clipboard.item.openFull": "পুরো ইতিহাস খুলুন",
+  "clipboard.item.clear": "ইতিহাস মুছুন…",
+  "clipboard.item.settings": "ক্লিপবোর্ড সেটিংস…",
+  "clipboard.item.clearAsk": "ক্লিপবোর্ডের ইতিহাস মুছবেন?",
+  "clipboard.item.clearDetail": "পিন করা এন্ট্রি থেকে যাবে। এটি ফেরানো যাবে না।",
+  "clipboard.item.cancel": "বাতিল",
+  "clipboard.item.clearConfirm": "মুছুন",
   "clipboard.hours": {
     "one": "{count} ঘণ্টা আগে",
     "other": "{count} ঘণ্টা আগে"

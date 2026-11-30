@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "終端機",
   "clipboard.fullHint": "儲存在你的個人專屬資料夾中（~/.local/share/lordos/clipboard）。絕不會儲存密碼。設定 → 剪貼簿。",
   "clipboard.hint": "Enter 或按一下：貼上 · 1–9 · ❖⇧V：完整面板",
+  "clipboard.item.label": "剪貼簿",
+  "clipboard.item.notSaved": "剪貼簿（歷史記錄未儲存）",
+  "clipboard.item.openFull": "開啟完整歷史記錄",
+  "clipboard.item.clear": "清除歷史記錄…",
+  "clipboard.item.settings": "剪貼簿設定…",
+  "clipboard.item.clearAsk": "清除剪貼簿歷史記錄？",
+  "clipboard.item.clearDetail": "已釘選的項目會保留。此動作無法復原。",
+  "clipboard.item.cancel": "取消",
+  "clipboard.item.clearConfirm": "清除",
   "clipboard.hours": {
     "other": "{count} 小時前"
   },

@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Go to line…",
   "cmd.indent": "Indent",
   "cmd.language": "Language…",
+  "cmd.wrap": "Wrap Long Lines",
   "cmd.moveDown": "Move line down",
   "cmd.moveUp": "Move line up",
   "cmd.new": "New",

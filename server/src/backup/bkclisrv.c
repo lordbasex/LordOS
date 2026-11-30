@@ -1,0 +1,289 @@
+/* bkclisrv.c — lord-server's end of the lordos-backup command's session channel (bkcli.h; docs/SYSTEM.md "Backups
+ * from the terminal"; approved by the maintainer 2026-11-29; AGENTS.md "The lordos-backup command's session channel").
+ *
+ * `lordos-backup` asks the person's running session, so the one backup thread (backup.c) does everything and no
+ * second engine ever works on a destination. The endpoint: $XDG_RUNTIME_DIR/lordos-backup.sock, AF_UNIX stream,
+ * made 0600 under umask 0177, never replacing anything that isn't a socket of ours or one another lord-server still
+ * listens on; only in a session's lord-server
+ * whose backups run (never the login screen's: no backup_start there; an --app process has no backups). A peer is
+ * kept only when SO_PEERCRED says it runs as this lord-server's own uid and its process (by its pidfd where the kernel
+ * has one, kbi_peer_proc) is not in a sandbox (dndg_proc_sandboxed: no Flatpak app, nothing in another root or
+ * mount, pid or user namespace); at most BKCLISRV_PEERS at a time, more are closed at once. Each sends one request
+ * line (bkcli_req_parse: a closed verb and checked fields, nothing else) within BC_READ_MS; a line that doesn't
+ * parse, a longer one, or anything after it is answered BKCLI_USAGE and closed. The request is done here, on the main
+ * thread, by the same backup_* calls lord.backup makes (js_backup.c), with their checks; the answer is written as the
+ * peer reads it (within BC_WRITE_MS) and the connection closed. The request's buffer is wiped (it may hold a
+ * passphrase). It runs no command and reads no file for the peer but the snapshot listings backup_ls_json makes. */
+#include "bkclisrv.h"
+#include "bkcli.h"
+#include "backup.h"
+#include "../sec/json.h"
+#include "../wl/dndgate.h"
+#include "../wl/kbinhibit.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+
+#define BC_READ_MS  5000            /* to send the request line */
+#define BC_WRITE_MS 30000           /* to take the whole answer */
+
+typedef struct {
+    int fd, state;                  /* 0 free, 1 reading its line, 2 writing the answer */
+    long long deadline;
+    char *buf;                      /* the request (BKCLI_LINE_MAX bytes) */
+    size_t n;
+    char *out;                      /* the answer */
+    size_t on, off;
+} BcPeer;
+
+static int lfd = -1;
+static BcPeer peers[BKCLISRV_PEERS];
+
+static long long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
+
+static void drop(BcPeer *p) {
+    if (p->fd >= 0) close(p->fd);
+    if (p->buf) { explicit_bzero(p->buf, BKCLI_LINE_MAX); free(p->buf); }
+    free(p->out);
+    memset(p, 0, sizeof *p);
+    p->fd = -1;
+}
+
+int bkclisrv_start(void) {
+    for (int i = 0; i < BKCLISRV_PEERS; i++) peers[i].fd = -1;
+    if (lfd >= 0 || backup_fd() < 0) return -1;
+    const char *rt = getenv("XDG_RUNTIME_DIR");
+    char path[sizeof ((struct sockaddr_un *)0)->sun_path];
+    if (!rt || rt[0] != '/' || snprintf(path, sizeof path, "%s/%s", rt, BKCLI_SOCK) >= (int)sizeof path) return -1;
+    struct sockaddr_un a = { .sun_family = AF_UNIX };
+    memcpy(a.sun_path, path, strlen(path) + 1);
+    struct stat st;
+    if (!lstat(path, &st)) {
+        if (!S_ISSOCK(st.st_mode) || st.st_uid != getuid()) return -1;
+        /* another lord-server of this person still answers there (a second session on the same runtime folder):
+         * it keeps it; only a stale socket (nobody listening) is replaced */
+        int t = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        int live = t >= 0 && connect(t, (struct sockaddr *)&a, sizeof a) == 0;
+        if (t >= 0) close(t);
+        if (live) { fprintf(stderr, "backup: another session answers on %s: no lordos-backup channel here\n", path); return -1; }
+        unlink(path);
+    }
+    int s = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (s < 0) return -1;
+    mode_t old = umask(0177);
+    int r = bind(s, (struct sockaddr *)&a, sizeof a);
+    umask(old);
+    if (r || chmod(path, 0600) || listen(s, BKCLISRV_PEERS)) { close(s); return -1; }
+    lfd = s;
+    fprintf(stderr, "backup: the lordos-backup command's channel is listening (%s)\n", path);
+    return 0;
+}
+
+static void take_peers(void) {
+    for (;;) {
+        int c = accept4(lfd, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
+        if (c < 0) return;
+        struct ucred cr;
+        socklen_t cl = sizeof cr;
+        BcPeer *p = NULL;
+        for (int i = 0; i < BKCLISRV_PEERS && !p; i++) if (!peers[i].state) p = &peers[i];
+        if (!p || getsockopt(c, SOL_SOCKET, SO_PEERCRED, &cr, &cl) || cl != sizeof cr || cr.uid != getuid()) { close(c); continue; }
+        /* not a sandboxed process of the same person (a Flatpak app that was given the runtime folder, a container) */
+        int procfd = kbi_peer_proc(c, (int)cr.pid);
+        int sandboxed = dndg_proc_sandboxed(procfd);
+        if (procfd >= 0) close(procfd);
+        if (sandboxed) { fprintf(stderr, "backup: refused a lordos-backup peer in a sandbox (pid %d)\n", (int)cr.pid); close(c); continue; }
+        char *buf = malloc(BKCLI_LINE_MAX);
+        if (!buf) { close(c); continue; }
+        memset(p, 0, sizeof *p);
+        p->fd = c;
+        p->state = 1;
+        p->buf = buf;
+        p->deadline = now_ms() + BC_READ_MS;
+    }
+}
+
+static void answer_owned(BcPeer *p, int code, const char *payload) {
+    size_t k = payload ? strlen(payload) : 0;
+    char *o = malloc(k + 4);
+    size_t n = o ? bkcli_answer_format(code, payload, o, k + 4) : 0;
+    if (!n) {                           /* too large or no memory: say it failed */
+        free(o);
+        o = malloc(64);
+        n = o ? bkcli_answer_format(BKCLI_FAILED, "backup.readFailed", o, 64) : 0;
+        if (!n) { drop(p); return; }
+    }
+    if (p->buf) { explicit_bzero(p->buf, BKCLI_LINE_MAX); free(p->buf); p->buf = NULL; }
+    p->out = o;
+    p->on = n;
+    p->off = 0;
+    p->state = 2;
+    p->deadline = now_ms() + BC_WRITE_MS;
+}
+
+/* the settings as they are, with one change, through backup_configure (the same checks as lord.backup.configure) */
+static int reconfigure(const BkCliReq *q, char *err, size_t en) {
+    char *cj = backup_config_json();
+    JDoc d;
+    if (!cj || json_parse(cj, strlen(cj), &d, NULL, 0) || !d.root || d.root->type != J_OBJ) {
+        free(cj);
+        snprintf(err, en, "backup.badConfig");
+        return -1;
+    }
+    const char *dest = json_str(d.root, "dest"), *iv = json_str(d.root, "interval");
+    int batt = json_bool(d.root, "pauseOnBattery", 1), enc = json_bool(d.root, "encrypt", 0);
+    const JVal *ex = json_get(d.root, "exclude");
+    const char *excl[BKCLI_RELS + 1];
+    int ne = 0;
+    for (const JVal *e = ex && ex->type == J_ARR ? ex->kid : NULL; e && ne < BKCLI_RELS; e = e->next) {
+        if (e->type != J_STR) continue;
+        if (q->verb == BKCLI_EXCL_REMOVE && !strcmp(e->str, q->rels[0])) continue;
+        if (q->verb == BKCLI_EXCL_ADD && !strcmp(e->str, q->rels[0])) continue;      /* added again below: once */
+        excl[ne++] = e->str;
+    }
+    if (q->verb == BKCLI_EXCL_ADD) {
+        if (ne >= BKCLI_RELS) { json_free(&d); free(cj); snprintf(err, en, "backup.tooManyExclusions"); return -1; }
+        excl[ne++] = q->rels[0];
+    }
+    if (q->verb == BKCLI_DEST) dest = q->path;
+    if (q->verb == BKCLI_INTERVAL) iv = q->path;
+    if (q->verb == BKCLI_BATTERY) batt = q->flag;
+    if (q->verb == BKCLI_UNLOCK) enc = 1;               /* setting encryption up: as the app's "Encrypt" does */
+    size_t cap = 512 + (dest ? strlen(dest) * 6 : 0);
+    for (int i = 0; i < ne; i++) cap += strlen(excl[i]) * 6 + 4;
+    char *s = malloc(cap);
+    int r = -1;
+    if (s) {
+        size_t o = (size_t)snprintf(s, cap, "{\"dest\":");
+        o += json_quote(s + o, cap - o, dest ? dest : "");
+        o += (size_t)snprintf(s + o, cap - o, ",\"interval\":");
+        o += json_quote(s + o, cap - o, iv ? iv : "hourly");
+        o += (size_t)snprintf(s + o, cap - o, ",\"pauseOnBattery\":%s,\"encrypt\":%s,\"exclude\":[", batt ? "true" : "false", enc ? "true" : "false");
+        for (int i = 0; i < ne; i++) {
+            if (i) s[o++] = ',';
+            o += json_quote(s + o, cap - o, excl[i]);
+        }
+        snprintf(s + o, cap - o, "]}");
+        r = backup_configure(s, err, en);
+        free(s);
+    } else snprintf(err, en, "backup.saveFailed");
+    json_free(&d);
+    free(cj);
+    return r;
+}
+
+static void handle(BcPeer *p, BkCliReq *q) {
+    char err[256] = "";
+    char *j = NULL;
+    int r = 0, json = 0;
+    switch (q->verb) {
+    case BKCLI_STATUS: j = backup_status_json(); json = 1; break;
+    case BKCLI_CONFIG: j = backup_config_json(); json = 1; break;
+    case BKCLI_LIST:   j = backup_list_json(); json = 1; break;
+    case BKCLI_LS:     j = backup_ls_json(q->id, q->rels[0], err, sizeof err); json = 1; break;
+    case BKCLI_NOW:    r = backup_run_now(err, sizeof err); break;
+    case BKCLI_STOP:   backup_cancel(); break;
+    case BKCLI_PAUSE:  backup_pause(1); break;
+    case BKCLI_RESUME: backup_pause(0); break;
+    case BKCLI_LOCK:   backup_lock(); break;
+    case BKCLI_DELETE: r = backup_delete(q->id, err, sizeof err); break;
+    case BKCLI_RESTORE:
+        r = backup_restore_list(q->id, q->rels, q->nrels, q->flag, q->suffix, q->path[0] ? q->path : NULL, err, sizeof err);
+        break;
+    case BKCLI_DEST: case BKCLI_INTERVAL: case BKCLI_EXCL_ADD: case BKCLI_EXCL_REMOVE: case BKCLI_BATTERY:
+        r = reconfigure(q, err, sizeof err);
+        break;
+    case BKCLI_UNLOCK:
+        r = q->flag ? reconfigure(q, err, sizeof err) : 0;
+        if (!r) r = backup_unlock(q->pass, q->flag, err, sizeof err);
+        break;
+    default: r = -1; break;
+    }
+    fprintf(stderr, "backup: lordos-backup %s%s%s\n", bkcli_verb_name(q->verb), r || (json && !j) ? ": " : "",
+            r || (json && !j) ? (err[0] ? err : "failed") : "");
+    if (json) {
+        if (j) answer_owned(p, BKCLI_OK, j);
+        else answer_owned(p, BKCLI_FAILED, err[0] ? err : "backup.notRunning");
+        free(j);
+        return;
+    }
+    answer_owned(p, r ? BKCLI_FAILED : BKCLI_OK, r ? (err[0] ? err : "sys.unknown") : "");
+}
+
+static void write_peer(BcPeer *p);
+
+static void read_peer(BcPeer *p) {
+    ssize_t r = recv(p->fd, p->buf + p->n, BKCLI_LINE_MAX - p->n, MSG_DONTWAIT);
+    if (r == 0 || (r < 0 && errno != EAGAIN && errno != EINTR)) { drop(p); return; }
+    if (r < 0) return;
+    size_t was = p->n;
+    p->n += (size_t)r;
+    char *nl = memchr(p->buf + was, '\n', p->n - was);
+    if (!nl) { if (p->n == BKCLI_LINE_MAX) { answer_owned(p, BKCLI_USAGE, ""); if (p->state == 2) write_peer(p); } return; }
+    size_t len = (size_t)(nl - p->buf) + 1;
+    BkCliReq q;
+    if (len != p->n || bkcli_req_parse(p->buf, len, &q)) { answer_owned(p, BKCLI_USAGE, ""); if (p->state == 2) write_peer(p); return; }
+    handle(p, &q);
+    explicit_bzero(&q, sizeof q);
+    if (p->state == 2) write_peer(p);       /* most answers fit the socket's buffer at once */
+}
+
+static void write_peer(BcPeer *p) {
+    while (p->off < p->on) {
+        ssize_t w = send(p->fd, p->out + p->off, p->on - p->off, MSG_NOSIGNAL | MSG_DONTWAIT);
+        if (w < 0 && errno == EINTR) continue;
+        if (w < 0 && errno == EAGAIN) return;
+        if (w <= 0) { drop(p); return; }
+        p->off += (size_t)w;
+    }
+    drop(p);
+}
+
+int bkclisrv_pollfds(struct pollfd *pf, int max) {
+    int n = 0;
+    if (lfd < 0 || max < 1) return 0;
+    pf[n++] = (struct pollfd){ lfd, POLLIN, 0 };
+    for (int i = 0; i < BKCLISRV_PEERS && n < max; i++)
+        if (peers[i].state) pf[n++] = (struct pollfd){ peers[i].fd, (short)(peers[i].state == 1 ? POLLIN : POLLOUT), 0 };
+    return n;
+}
+
+void bkclisrv_dispatch(const struct pollfd *pf, int n) {
+    if (lfd < 0) return;
+    for (int k = 0; k < n; k++) {
+        if (!pf[k].revents) continue;
+        if (pf[k].fd == lfd) { take_peers(); continue; }
+        for (int i = 0; i < BKCLISRV_PEERS; i++) {
+            BcPeer *p = &peers[i];
+            if (!p->state || p->fd != pf[k].fd) continue;
+            if (p->state == 1) read_peer(p);
+            else if (pf[k].revents & (POLLERR | POLLHUP | POLLNVAL)) drop(p);
+            else write_peer(p);
+            break;
+        }
+    }
+    long long now = now_ms();
+    for (int i = 0; i < BKCLISRV_PEERS; i++) if (peers[i].state && now > peers[i].deadline) drop(&peers[i]);
+}
+
+int bkclisrv_timeout_ms(void) {
+    long long now = now_ms(), best = -1;
+    for (int i = 0; i < BKCLISRV_PEERS; i++) {
+        if (!peers[i].state) continue;
+        long long left = peers[i].deadline - now;
+        if (left < 0) left = 0;
+        if (best < 0 || left < best) best = left;
+    }
+    return best < 0 ? -1 : (int)(best + 1);
+}

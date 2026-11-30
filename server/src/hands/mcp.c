@@ -76,6 +76,8 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
         snprintf(buf, n, "Refused (grant-key): in a lent window Enter and shortcuts are the person's (they submit or apply). Type, Tab and click fields only; hand off for the final step.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "not-grantable"))
         snprintf(buf, n, "Refused (not-grantable): that window can't be lent to an agent. Hand off without grant and tell the person what to do.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-ended"))
+        snprintf(buf, n, "Refused (grant-ended): the lent window changed (another page), closed or its time ran out during your action, so it stopped there and the window is no longer lent. Take a screenshot, then call handoff with grant: true if you still need it.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "app-settling"))
         snprintf(buf, n, "Refused (app-settling): the app hasn't finished taking your last action yet. Take a screenshot and try again in a moment.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "hidden-from-agent"))

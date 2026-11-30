@@ -102,5 +102,7 @@
   "lists.name.scam": "دھوکہ دہی کی سائٹس",
   "lists.name.ransomware": "رینسم ویئر",
   "lists.name.cryptomining": "خفیہ کرپٹو مائننگ",
-  "lists.name.attackers": "حملہ آور پتے"
+  "lists.name.attackers": "حملہ آور پتے",
+  "lists.name.netapi-phishing": "فشنگ اور فراڈ سائٹس (روزانہ اپ ڈیٹ)",
+  "lists.name.netapi-attackers": "حملہ آور پتے (پچھلے 48 گھنٹے)"
 }

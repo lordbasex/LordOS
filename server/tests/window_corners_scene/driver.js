@@ -2,8 +2,8 @@
 // A window's corners through maximize and restore (0.8.9.6.3 QA): the Terminal (a transparent app) and a Linux window
 // that draws its own frame (client.sh: build/deco-client csd, like Chrome with its tabs in the title bar), each placed,
 // maximized with its maximize button's action, restored, and the cycle again. Each step logs the frame and the radius
-// the frame was drawn with (wm.cornerRadius) and keeps a screenshot. A window that isn't maximized must be rounded; a
-// maximized one is square only where it meets an edge of the screen (a theme with gaps around it keeps its corners).
+// the frame was drawn with (wm.cornerRadius) and keeps a screenshot. Every window keeps the theme's corners, placed or
+// maximized, flush with the screen's edges or not (2026-11-29: "redondear según el tema"); only fullscreen is square.
 // Lines start with "APP-SCENE" in the shell log; "missing" fails the scene.
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -32,10 +32,10 @@
     const f = sdk.wm.frame(w);
     const r = sdk.wm.cornerRadius(w.id);
     const flush = f.x <= 0 || f.y <= 0 || f.x + f.w >= W() || f.y + f.h >= H();
-    log(`STATE ${label} frame ${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.w)},${Math.round(f.h)} maximized ${!!w.maximized} csd ${!!w.args?.csd} radius ${r}`);
+    log(`STATE ${label} frame ${Math.round(f.x)},${Math.round(f.y)},${Math.round(f.w)},${Math.round(f.h)} maximized ${!!w.maximized} flush ${flush} csd ${!!w.args?.csd} radius ${r}`);
     if (themeR === null) themeR = r;
     if (!w.maximized) step(`${label}: the theme's corners`, r === themeR, `radius ${r}, the theme's ${themeR}`);
-    else if (!flush) step(`${label}: maximized with a gap all around keeps its corners`, r === themeR, `radius ${r}`);
+    else step(`${label}: maximized keeps the theme's corners${flush ? ' (flush with an edge)' : ''}`, r === themeR, `radius ${r}, the theme's ${themeR}`);
   };
   const cycle = async (name, pick) => {
     let w = find(pick);

@@ -102,5 +102,7 @@
   "lists.name.scam": "Trang lừa đảo",
   "lists.name.ransomware": "Mã độc tống tiền",
   "lists.name.cryptomining": "Đào tiền mã hóa ẩn",
-  "lists.name.attackers": "Địa chỉ tấn công"
+  "lists.name.attackers": "Địa chỉ tấn công",
+  "lists.name.netapi-phishing": "Trang lừa đảo đánh cắp thông tin và lừa đảo (cập nhật hằng ngày)",
+  "lists.name.netapi-attackers": "Địa chỉ tấn công (48 giờ qua)"
 }

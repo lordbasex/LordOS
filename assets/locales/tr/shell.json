@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Ana klasörünüze kaydedilir (~/.local/share/lordos/clipboard). Parolalar asla kaydedilmez. Ayarlar → Pano.",
   "clipboard.hint": "Enter veya tıklama: yapıştır · 1–9 · ❖⇧V: tam panel",
+  "clipboard.item.label": "Pano",
+  "clipboard.item.notSaved": "Pano (geçmiş kaydedilmiyor)",
+  "clipboard.item.openFull": "Tüm geçmişi aç",
+  "clipboard.item.clear": "Geçmişi temizle…",
+  "clipboard.item.settings": "Pano ayarları…",
+  "clipboard.item.clearAsk": "Pano geçmişi temizlensin mi?",
+  "clipboard.item.clearDetail": "Sabitlenenler kalır. Bu işlem geri alınamaz.",
+  "clipboard.item.cancel": "İptal",
+  "clipboard.item.clearConfirm": "Temizle",
   "clipboard.hours": {
     "one": "{count} sa önce",
     "other": "{count} sa önce"

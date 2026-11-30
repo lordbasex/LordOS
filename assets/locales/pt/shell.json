@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Salvo na sua pasta pessoal (~/.local/share/lordos/clipboard). Senhas nunca são salvas. Ajustes → Área de transferência.",
   "clipboard.hint": "Enter ou clique: colar · 1–9 · ❖⇧V: painel completo",
+  "clipboard.item.label": "Área de transferência",
+  "clipboard.item.notSaved": "Área de transferência (histórico não salvo)",
+  "clipboard.item.openFull": "Abrir o histórico completo",
+  "clipboard.item.clear": "Limpar histórico…",
+  "clipboard.item.settings": "Ajustes da área de transferência…",
+  "clipboard.item.clearAsk": "Limpar o histórico da área de transferência?",
+  "clipboard.item.clearDetail": "Os itens fixados ficam. Isso não pode ser desfeito.",
+  "clipboard.item.cancel": "Cancelar",
+  "clipboard.item.clearConfirm": "Limpar",
   "clipboard.hours": {
     "one": "há {count} h",
     "other": "há {count} h"

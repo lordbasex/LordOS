@@ -30,6 +30,8 @@
   "clipboard.appId": "id aplikacji",
   "clipboard.clearAll": "Wyczyść wszystko",
   "clipboard.clearOnLogout": "Wyczyść po wylogowaniu",
+  "clipboard.menuItem": "Pokaż schowek na pasku menu",
+  "clipboard.menuItemHint": "Ikona obok zegara, w każdym stylu pulpitu. Kliknięcie: ostatnio skopiowane; prawy przycisk: więcej. Kropka oznacza, że historia nie jest zapisywana.",
   "clipboard.days": {
     "one": "po {count} dniu",
     "few": "po {count} dniach",
@@ -577,6 +579,8 @@
   "dock.menubar.bellHint": "Kropka na dzwonku informuje, że przyszło coś nowego.",
   "dock.menubar.calendar": "Kalendarz w panelu zegara",
   "dock.menubar.calendarHint": "Kliknięcie dnia otwiera aplikację kalendarza wybraną w Domyślnych aplikacjach.",
+  "dock.menubar.clipboard": "Schowek",
+  "dock.menubar.clipboardHint": "Ostatnio skopiowane, jedno kliknięcie dalej. Wyłączone, dopóki tego nie włączysz.",
   "dock.cc.title": "Centrum sterowania",
   "dock.cc.footer": "Tryb ciemny, przezroczystość, dźwięk, kolor akcentu i tapeta zawsze zostają.",
   "dock.windows.title": "Paski tytułu",

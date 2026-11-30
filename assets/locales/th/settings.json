@@ -24,6 +24,8 @@
   "clipboard.appId": "id ของแอป",
   "clipboard.clearAll": "ล้างทั้งหมด",
   "clipboard.clearOnLogout": "ล้างเมื่อออกจากระบบ",
+  "clipboard.menuItem": "แสดงคลิปบอร์ดในแถบเมนู",
+  "clipboard.menuItemHint": "ไอคอนข้างนาฬิกา ในทุกสไตล์เดสก์ท็อป คลิก: สิ่งที่คัดลอกล่าสุด คลิกขวา: เพิ่มเติม จุดหมายถึงไม่ได้บันทึกประวัติ",
   "clipboard.days": {
     "other": "หลังจาก {count} วัน"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "จุดบนกระดิ่งบอกว่ามีสิ่งใหม่เข้ามา",
   "dock.menubar.calendar": "ปฏิทินในแผงนาฬิกา",
   "dock.menubar.calendarHint": "คลิกที่วันเพื่อเปิดแอปปฏิทินที่เลือกไว้ในแอปเริ่มต้น",
+  "dock.menubar.clipboard": "คลิปบอร์ด",
+  "dock.menubar.clipboardHint": "สิ่งที่คัดลอกล่าสุด ห่างไปแค่คลิกเดียว ปิดอยู่จนกว่าคุณจะเปิด",
   "dock.cc.title": "ศูนย์ควบคุม",
   "dock.cc.footer": "โหมดมืด ความโปร่งใส เสียง สีเน้น และภาพพื้นหลังจะอยู่เสมอ",
   "dock.windows.title": "แถบชื่อเรื่อง",

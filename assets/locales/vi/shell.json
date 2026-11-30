@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Được lưu trong thư mục nhà của bạn (~/.local/share/lordos/clipboard). Mật khẩu không bao giờ được lưu. Cài đặt → Bảng nhớ tạm.",
   "clipboard.hint": "Enter hoặc nhấp: dán · 1–9 · ❖⇧V: bảng đầy đủ",
+  "clipboard.item.label": "Bảng nhớ tạm",
+  "clipboard.item.notSaved": "Bảng nhớ tạm (lịch sử không được lưu)",
+  "clipboard.item.openFull": "Mở toàn bộ lịch sử",
+  "clipboard.item.clear": "Xóa lịch sử…",
+  "clipboard.item.settings": "Cài đặt bảng nhớ tạm…",
+  "clipboard.item.clearAsk": "Xóa lịch sử bảng nhớ tạm?",
+  "clipboard.item.clearDetail": "Các mục đã ghim vẫn giữ lại. Không thể hoàn tác.",
+  "clipboard.item.cancel": "Hủy",
+  "clipboard.item.clearConfirm": "Xóa",
   "clipboard.hours": {
     "other": "{count} giờ trước"
   },

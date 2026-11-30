@@ -67,10 +67,10 @@
     "one": "Fasilədədir · {count} dəyişiklik gözləyir",
     "other": "Fasilədədir · {count} dəyişiklik gözləyir"
   },
-  "state.pausedBattery": "Batareyada fasilədədir",
+  "state.pausedBattery": "Sinxronlaşdırma batareyada fasilədədir",
   "state.pausedBatteryWaiting": {
-    "one": "Batareyada fasilədədir · {count} dəyişiklik gözləyir",
-    "other": "Batareyada fasilədədir · {count} dəyişiklik gözləyir"
+    "one": "Sinxronlaşdırma batareyada fasilədədir · {count} dəyişiklik gözləyir",
+    "other": "Sinxronlaşdırma batareyada fasilədədir · {count} dəyişiklik gözləyir"
   },
   "state.signin": "Sinxronlaşdırmağa davam etmək üçün yenidən daxil olun",
   "state.offline": "Oflayn",

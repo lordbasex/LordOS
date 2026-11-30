@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Saved in your home folder (~/.local/share/lordos/clipboard). Passwords are never saved. Settings → Clipboard.",
   "clipboard.hint": "Enter or click: paste · 1–9 · ❖⇧V: full panel",
+  "clipboard.item.label": "Clipboard",
+  "clipboard.item.notSaved": "Clipboard (history not saved)",
+  "clipboard.item.openFull": "Open Full History",
+  "clipboard.item.clear": "Clear History…",
+  "clipboard.item.settings": "Clipboard Settings…",
+  "clipboard.item.clearAsk": "Clear the clipboard history?",
+  "clipboard.item.clearDetail": "Pinned entries stay. This can't be undone.",
+  "clipboard.item.cancel": "Cancel",
+  "clipboard.item.clearConfirm": "Clear",
   "clipboard.hours": {
     "one": "{count} h ago",
     "other": "{count} h ago"

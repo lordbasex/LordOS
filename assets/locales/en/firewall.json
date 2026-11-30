@@ -102,5 +102,7 @@
   "lists.name.scam": "Scam sites",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Hidden crypto mining",
-  "lists.name.attackers": "Attacking addresses"
+  "lists.name.attackers": "Attacking addresses",
+  "lists.name.netapi-phishing": "Phishing and scam sites (updated daily)",
+  "lists.name.netapi-attackers": "Attacking addresses (last 48 hours)"
 }

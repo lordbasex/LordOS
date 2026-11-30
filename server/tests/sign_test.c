@@ -103,6 +103,16 @@ static void test_json(void) {
     char q[64];
     json_quote(q, sizeof q, "a\"b\\c\n");
     CHECK(!strcmp(q, "\"a\\\"b\\\\c\\u000a\""), "json_quote %s", q);
+    /* tight buffers (strlen * 6 + 3, as callers size them): every character that fits whole, never a cut escape */
+    char q9[9];
+    json_quote(q9, sizeof q9, "r");
+    CHECK(!strcmp(q9, "\"r\""), "json_quote of a one-letter name in 9 bytes: %s", q9);
+    char q5[5];
+    json_quote(q5, sizeof q5, "abcdef");
+    CHECK(!strcmp(q5, "\"ab\""), "json_quote cut to the buffer: %s", q5);
+    char q7[7];
+    json_quote(q7, sizeof q7, "a\nb");
+    CHECK(!strcmp(q7, "\"a\""), "json_quote never cuts an escape: %s", q7);
 }
 
 /* ---- in-memory packages ---- */

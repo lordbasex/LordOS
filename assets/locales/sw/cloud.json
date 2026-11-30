@@ -67,10 +67,10 @@
     "one": "Imesitishwa · badiliko {count} linasubiri",
     "other": "Imesitishwa · mabadiliko {count} yanasubiri"
   },
-  "state.pausedBattery": "Imesitishwa ikitumia betri",
+  "state.pausedBattery": "Usawazishaji umesitishwa ikitumia betri",
   "state.pausedBatteryWaiting": {
-    "one": "Imesitishwa ikitumia betri · badiliko {count} linasubiri",
-    "other": "Imesitishwa ikitumia betri · mabadiliko {count} yanasubiri"
+    "one": "Usawazishaji umesitishwa ikitumia betri · badiliko {count} linasubiri",
+    "other": "Usawazishaji umesitishwa ikitumia betri · mabadiliko {count} yanasubiri"
   },
   "state.signin": "Ingia tena ili kuendelea kusawazisha",
   "state.offline": "Nje ya mtandao",

@@ -102,5 +102,7 @@
   "lists.name.scam": "Situs penipuan",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Penambangan kripto tersembunyi",
-  "lists.name.attackers": "Alamat penyerang"
+  "lists.name.attackers": "Alamat penyerang",
+  "lists.name.netapi-phishing": "Situs phishing dan penipuan (diperbarui setiap hari)",
+  "lists.name.netapi-attackers": "Alamat penyerang (48 jam terakhir)"
 }

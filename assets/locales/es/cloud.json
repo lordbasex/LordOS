@@ -67,10 +67,10 @@
     "one": "En pausa · {count} cambio esperando",
     "other": "En pausa · {count} cambios esperando"
   },
-  "state.pausedBattery": "En pausa con batería",
+  "state.pausedBattery": "Sincronización en pausa con batería",
   "state.pausedBatteryWaiting": {
-    "one": "En pausa con batería · {count} cambio esperando",
-    "other": "En pausa con batería · {count} cambios esperando"
+    "one": "Sincronización en pausa con batería · {count} cambio esperando",
+    "other": "Sincronización en pausa con batería · {count} cambios esperando"
   },
   "state.signin": "Iniciá sesión de nuevo para seguir sincronizando",
   "state.offline": "Sin conexión",

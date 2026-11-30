@@ -1,6 +1,6 @@
 // Window frame of the Classic theme: the app's icon and title at the start of a 34 px title bar and
 // the minimize / maximize / close buttons at the end (on the left in right-to-left languages, the
-// engine mirrors the row). Rounded corners unless maximized or snapped. Hovering over maximize
+// engine mirrors the row). Rounded corners in every state but fullscreen. Hovering over maximize
 // offers the snap layouts (halves, thirds, quarters; sdk/windows.js "Snapping"). Moving and
 // resizing are done in C (<WindowShell>, wm.beginMove; docs/WINDOWS.md); a maximized window is
 // dragged out of its place by JS, and snaps where it is dropped.
@@ -162,7 +162,6 @@ function WindowFrame({ win, t, focused, app }) {
   const [layouts, setLayouts] = useState(null);       // where the snap layouts open
   const iconRef = useRef(null);
   const hoverTimer = useRef(0), leaveTimer = useRef(0);
-  const flat = win.maximized || !!win.snapped;
   const { atStart, order, size, px } = useWindowButtons(false);
   const bar = px(TITLE_H), bw = px(BTN_W);
   useEffect(() => {
@@ -204,7 +203,7 @@ function WindowFrame({ win, t, focused, app }) {
   if (win.args?.csd || app.ownFrame) {
     return (
       // (a Linux app's own frame gets the corners of the theme's frames: Chrome with its tabs in the title bar was square)
-      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderRadius: app.ownFrame ? (win.maximized ? 0 : 12) : (flat ? 0 : 8), overflow: 'hidden', boxShadow: shadow }}>
+      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderRadius: win.fullscreen ? 0 : (app.ownFrame ? 12 : 8), overflow: 'hidden', boxShadow: shadow }}>
         <AppHost id={win.id} focused={focused} />
         {app.ownFrame ? (
           <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: bar, flexDirection: 'row', pointerEvents: 'box-none' }}>
@@ -249,7 +248,7 @@ function WindowFrame({ win, t, focused, app }) {
   const buttons = <View style={{ flexDirection: 'row', gap: px(8) }}>{order.map(button)}</View>;
   return (
     <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{
-      borderRadius: flat ? 0 : 8, backgroundColor: app.transparent ? 'transparent' : t.windowBg, overflow: 'hidden',
+      borderRadius: win.fullscreen ? 0 : 8, backgroundColor: app.transparent ? 'transparent' : t.windowBg, overflow: 'hidden',
       // a transparent app (the Terminal) has nothing behind its border: the border is drawn opaque
       border: `1px solid ${app.transparent ? solidOver(focused ? t.windowBorder : t.separator, t.titleBg) : (focused ? t.windowBorder : t.separator)}`, boxShadow: shadow,
     }}>

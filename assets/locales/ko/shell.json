@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "터미널",
   "clipboard.fullHint": "홈 폴더(~/.local/share/lordos/clipboard)에 저장됩니다. 암호는 저장되지 않습니다. 설정 → 클립보드.",
   "clipboard.hint": "Enter 또는 클릭: 붙여넣기 · 1–9 · ❖⇧V: 전체 패널",
+  "clipboard.item.label": "클립보드",
+  "clipboard.item.notSaved": "클립보드(기록 저장 안 함)",
+  "clipboard.item.openFull": "전체 기록 열기",
+  "clipboard.item.clear": "기록 지우기…",
+  "clipboard.item.settings": "클립보드 설정…",
+  "clipboard.item.clearAsk": "클립보드 기록을 지울까요?",
+  "clipboard.item.clearDetail": "고정한 항목은 남습니다. 되돌릴 수 없습니다.",
+  "clipboard.item.cancel": "취소",
+  "clipboard.item.clearConfirm": "지우기",
   "clipboard.hours": {
     "other": "{count}시간 전"
   },

@@ -31,6 +31,9 @@
 #                                         an AI agent (Claude Code, Lumo) use the desktop through org.lordos.Hands1; a link to
 #                                         /usr/lib/lordos/bin/lordos-mcp, next to lord-server for its --headless QA desktop
 #   /usr/bin/lordos-issue                 what a bug report needs, ready to paste (CONTRIBUTING.md)
+#   /usr/bin/lordos-backup                Backups from the terminal (docs/SYSTEM.md "Backups from the terminal"; approved by the
+#                                         maintainer on 2026-11-29): a link to /usr/lib/lordos/bin/lordos-backup, which asks the
+#                                         session's lord-server over $XDG_RUNTIME_DIR/lordos-backup.sock (texts from ../assets)
 #   /usr/lib/lordos/lordos-dm-check       another display manager enabled next to lordos.service (#187): postinst warns
 #   /usr/bin/lordos-testbench             the visual test bench (a Wayland client; docs/PAPER-VALIDATION.md), and
 #   /usr/share/applications/lordos-testbench.desktop   its launcher entry
@@ -115,6 +118,7 @@ fi
 [ -x server/build/lordos-sysreport ] || { echo "missing server/build/lordos-sysreport (make -C server)" >&2; exit 1; }
 [ -x server/build/lumo ] || { echo "missing server/build/lumo (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-mcp ] || { echo "missing server/build/lordos-mcp (make -C server)" >&2; exit 1; }
+[ -x server/build/lordos-backup ] || { echo "missing server/build/lordos-backup (make -C server)" >&2; exit 1; }
 [ -x server/build/lord-sessiond ] || { echo "missing server/build/lord-sessiond (make -C server, with libssl-dev, libsrtp2-dev and libusrsctp-dev)" >&2; exit 1; }
 # The helpers make builds only when their -dev packages are installed (docs/VM-SETUP.md). A package without one of
 # them loses a feature with no error anywhere (0.8.8.6 shipped without lord-media: Screenshots saved and copied
@@ -201,6 +205,10 @@ ln -s ../lib/lordos/bin/lumo "$PKG/usr/bin/lumo"
 install -m 755 server/build/lordos-mcp "$L/bin/lordos-mcp"
 "$STRIP" --strip-unneeded "$L/bin/lordos-mcp" 2>/dev/null || true
 ln -s ../lib/lordos/bin/lordos-mcp "$PKG/usr/bin/lordos-mcp"
+# Backups from the terminal: in the LordOS folder because it reads its texts from ../assets (backupcli.json)
+install -m 755 server/build/lordos-backup "$L/bin/lordos-backup"
+"$STRIP" --strip-unneeded "$L/bin/lordos-backup" 2>/dev/null || true
+ln -s ../lib/lordos/bin/lordos-backup "$PKG/usr/bin/lordos-backup"
 # the visual test bench: a plain Wayland client, launched like any Linux app
 [ -x server/build/lordos-testbench ] && {
     install -m 755 server/build/lordos-testbench "$PKG/usr/bin/lordos-testbench"
@@ -471,9 +479,10 @@ install -m 644 tools/boot/plymouth/lordos/lordos.plymouth tools/boot/plymouth/lo
 install -d "$PKG/usr/share/grub/themes/lordos"
 install -m 644 tools/iso/grub/lordos/theme.txt tools/iso/grub/lordos/*.png tools/iso/grub/lordos/*.pf2 \
     "$PKG/usr/share/grub/themes/lordos/"
-# LordOS GTK3 themes (the settings portal picks them by light/dark)
+# LordOS GTK themes (the settings portal picks them by light/dark and the running style's button look, round or flat:
+# server/src/ui/gtktheme.h)
 install -d "$PKG/usr/share/themes"
-cp -r assets/gtk/LordOS assets/gtk/LordOS-dark "$PKG/usr/share/themes/"
+cp -r assets/gtk/LordOS assets/gtk/LordOS-dark assets/gtk/Flat assets/gtk/Flat-dark "$PKG/usr/share/themes/"
 find "$PKG/usr/share/themes" -type d -exec chmod 755 {} +; find "$PKG/usr/share/themes" -type f -exec chmod 644 {} +
 # GTK's defaults where the session can't give its own: the window buttons of apps that draw their
 # title bar (#52; docs/WAYLAND.md). GLib's dpkg trigger compiles the schema override.

@@ -102,5 +102,7 @@
   "lists.name.scam": "Sites de golpe",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Mineração de criptomoedas oculta",
-  "lists.name.attackers": "Endereços atacantes"
+  "lists.name.attackers": "Endereços atacantes",
+  "lists.name.netapi-phishing": "Sites de phishing e golpes (atualizado diariamente)",
+  "lists.name.netapi-attackers": "Endereços atacantes (últimas 48 horas)"
 }

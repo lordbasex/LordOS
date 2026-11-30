@@ -27,6 +27,8 @@
   "clipboard.appId": "id do app",
   "clipboard.clearAll": "Apagar tudo",
   "clipboard.clearOnLogout": "Apagar ao sair",
+  "clipboard.menuItem": "Mostrar a área de transferência na barra de menus",
+  "clipboard.menuItemHint": "Um ícone ao lado do relógio, em todos os estilos de área de trabalho. Clique: o que você copiou por último; clique direito: mais opções. Um ponto indica que o histórico não está sendo salvo.",
   "clipboard.days": {
     "one": "depois de {count} dia",
     "other": "depois de {count} dias"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Um ponto no sino avisa que chegou algo novo.",
   "dock.menubar.calendar": "Calendário no painel do relógio",
   "dock.menubar.calendarHint": "Um clique num dia abre o app de calendário escolhido em Apps padrão.",
+  "dock.menubar.clipboard": "Área de transferência",
+  "dock.menubar.clipboardHint": "O que você copiou por último, a um clique. Desligado até você ativar.",
   "dock.cc.title": "Central de controle",
   "dock.cc.footer": "O modo escuro, a transparência, o som, a cor de destaque e o papel de parede ficam sempre.",
   "dock.windows.title": "Barras de título",

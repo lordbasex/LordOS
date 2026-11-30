@@ -135,6 +135,7 @@ export function makeTheme({ mode, accent, effects, surface, contrast = false }, 
     buttonBorder: false,
     popupBg: dark ? '#252239' : '#FBFAFF',
     gtkButtons: ':minimize,maximize,close',
+    gtkButtonStyle: 'flat',      // its frame's glyphs on a clear bar with a tint on hover (Flat, sdk/windowbuttons.js)
     scrollThumb: dark ? 'rgba(255,255,255,0.30)' : 'rgba(20,16,60,0.28)',
     scrollThumbHover: dark ? 'rgba(255,255,255,0.48)' : 'rgba(20,16,60,0.44)',
     // This theme's own:

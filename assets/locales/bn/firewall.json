@@ -102,5 +102,7 @@
   "lists.name.scam": "প্রতারণার সাইট",
   "lists.name.ransomware": "র‍্যানসমওয়্যার",
   "lists.name.cryptomining": "গোপন ক্রিপ্টো মাইনিং",
-  "lists.name.attackers": "আক্রমণকারী ঠিকানা"
+  "lists.name.attackers": "আক্রমণকারী ঠিকানা",
+  "lists.name.netapi-phishing": "ফিশিং ও প্রতারণার সাইট (প্রতিদিন হালনাগাদ)",
+  "lists.name.netapi-attackers": "আক্রমণকারী ঠিকানা (শেষ ৪৮ ঘণ্টা)"
 }

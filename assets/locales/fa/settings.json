@@ -27,6 +27,8 @@
   "clipboard.appId": "شناسهٔ برنامه",
   "clipboard.clearAll": "پاک کردن همه",
   "clipboard.clearOnLogout": "پاک کردن هنگام خروج",
+  "clipboard.menuItem": "نمایش کلیپ‌بورد در نوار منو",
+  "clipboard.menuItemHint": "یک نماد کنار ساعت، در همهٔ سبک‌های میز کار. کلیک: آخرین رونوشت‌ها؛ کلیک راست: بیشتر. یک نقطه یعنی تاریخچه ذخیره نمی‌شود.",
   "clipboard.days": {
     "one": "پس از {count} روز",
     "other": "پس از {count} روز"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "نقطه‌ای روی زنگ به شما می‌گوید چیز تازه‌ای رسیده است.",
   "dock.menubar.calendar": "تقویم در پنل ساعت",
   "dock.menubar.calendarHint": "کلیک روی یک روز برنامهٔ تقویمی را که در «برنامه‌های پیش‌فرض» برگزیده شده باز می‌کند.",
+  "dock.menubar.clipboard": "کلیپ‌بورد",
+  "dock.menubar.clipboardHint": "آخرین رونوشت‌ها با یک کلیک. خاموش است تا وقتی روشنش کنید.",
   "dock.cc.title": "مرکز کنترل",
   "dock.cc.footer": "حالت تیره، شفافیت، صدا، رنگ تأکید و تصویر زمینه همیشه می‌مانند.",
   "dock.windows.title": "نوارهای عنوان",

@@ -102,5 +102,7 @@
   "lists.name.scam": "Tovuti za ulaghai",
   "lists.name.ransomware": "Programu za utekaji nyara (ransomware)",
   "lists.name.cryptomining": "Uchimbaji fiche wa sarafu za kidijitali",
-  "lists.name.attackers": "Anwani zinazoshambulia"
+  "lists.name.attackers": "Anwani zinazoshambulia",
+  "lists.name.netapi-phishing": "Tovuti za hadaa na utapeli (husasishwa kila siku)",
+  "lists.name.netapi-attackers": "Anwani zinazoshambulia (saa 48 zilizopita)"
 }

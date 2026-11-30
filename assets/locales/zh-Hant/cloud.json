@@ -62,9 +62,9 @@
   "state.pausedWaiting": {
     "other": "已暫停 · {count} 項變更等待中"
   },
-  "state.pausedBattery": "使用電池時已暫停",
+  "state.pausedBattery": "使用電池時已暫停同步",
   "state.pausedBatteryWaiting": {
-    "other": "使用電池時已暫停 · {count} 項變更等待中"
+    "other": "使用電池時已暫停同步 · {count} 項變更等待中"
   },
   "state.signin": "請重新登入以繼續同步",
   "state.offline": "離線",

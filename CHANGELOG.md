@@ -10,6 +10,55 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Security
+Five findings of the Claude Security scan of 0.8.9.6.3-beta (changes since 0.8.9.6.2-beta, high effort), fixed before
+the release:
+- **Hands: a final `Segmented` or Settings pop-up in a lent window can't be changed from the keyboard** (F1 and F2,
+  MEDIUM). `final` put `handsFinal` only on a `Segmented`'s segments and on a Settings `PopUp`'s list rows, while the
+  focusable node that takes the keys (the tablist with its arrows, Home and End, the pop-up's button with ↓ ↑ Space and
+  Enter) and holds `handsSetValue` had none. Every final check walks up from the focused node (`reachUp`,
+  `sdk/focus.js` `deniedUp`, the native `hands_node_flags` of the GATE_KEYS path), never down to its children, so an
+  agent lent Settings > Web apps could Tab to a web app's camera, microphone, screen or location permission and press
+  Home to allow it (`lord.webapps.setPermission`), and the same for Privacy's permissions and Backups' schedule. Now
+  the mark is on the focusable node as `Toggle`, `Checkbox` and `Dropdown` have it (`sdk/components.jsx` `Segmented`,
+  `apps/settings/ui.jsx` `PopUp`): the agent's Tab goes past it, its keys on one the person focused are swallowed and
+  lord-server refuses them natively (`Refused (final-action)`). A list that takes its keys as a listener after the
+  person opened it with the pointer, with no node focused (a `MenuButton`'s menu, a `Dropdown`'s list, a Settings
+  pop-up's list), never chooses a final item from an agent's ↓ and Space or Enter either (`sdk/focus.js`
+  `agentRefused`, exported by the SDK; a menu checks the item's own row, so a plain item stays the agent's).
+  `webapps.setPermission` and `webapps.setUserAgent` join `perms.set` on `hands_native_guard`'s refused list, so no
+  other path of the agent's input sets them off. Tested by the new `tests/hands_final_keys_scene.mjs` (16 checks, run
+  by `tests/focus_scene_test.mjs`, which now takes a scene's own `<scene>_sdk.js` as `@lordos/sdk`) and
+  `build/hands-test`'s refused list.
+- **Settings → Cloud masks every rclone secret, not only passwords** (F3, MEDIUM). The credentials form made a field
+  secure only when rclone marked the option `IsPassword`; the options it marks `Sensitive` (S3's `secret_access_key`
+  and `access_key_id`, B2's and Azure's `key`, `account`, WebDAV's `bearer_token`, a SAS URL…) were plain text fields,
+  so in a Settings → Cloud window lent to an agent Hands' reader returned their value and its screenshots showed them.
+  lord-server already sends `secret` (`IsPassword` or `Sensitive`, `server/src/cloud/cloud.c`); `sdk/cloudmodel.js`
+  `fieldInput` now makes every secret option a masked field (secure: no value in the reader, protected in screenshots,
+  no copy, no input method) except the ones that only say where and who (`PLAIN_SENSITIVE`: `host`, `port`, `user`,
+  `username`, `email`, `login`, `apple_id`, `domain`), which the person reads back. rclone's own questions already
+  masked both kinds. Tested by `tests/cloud_model_test.mjs` (every Sensitive credential masked, with examples too).
+- **Hands: the lent window is checked again during an action, so typing can't carry into a page the person didn't
+  lend** (F4, LOW). The grant was looked at only when a call began and in `grant_tick`, which skipped while a
+  human-mode plan ran, so the keys of one `type` call could switch a lent Settings > Network to Users through the
+  sidebar search and go on into the new page. Now `grant_recheck` (`server/src/hands/hands.c`) looks at the window
+  again (its person-only surfaces' key against the one lent) before every chord of `key`, every piece of `type`, every
+  character of a typing plan and before a planned click or value; `grant_tick` runs during a plan too; on a change the
+  grant ends and the action stops there with the new refusal `grant-ended` (`HANDS_WHY_GRANT_ENDED`, with lordos-mcp's
+  sentence). The shell also lends only the surfaces whose `handsSurface` is the grant's: lord-server passes `grantKey`
+  in its ops and `key` in the status, and `sdk/handsmodel.js` (`reachUp`, the reader, `find`) and `sdk/focus.js` keep
+  another person-only page of the same window out of reach even before lord-server's look. Tested by `build/hands-test`
+  (a chord, typed text, a human-mode plan and a click's glide stopped at the page switch, nothing typed or pressed after
+  it, the key in the ops and the status) and `tests/hands_model_test.mjs` (another page neither read, found nor reached).
+- **Flatpak: a sub-sandbox gets none of the person's allowed folders** (F5, LOW). A Spawn of an app (E9) got the
+  folders the person let it change (E11) as `--filesystem` options even with `FPAK_SPAWN_SANDBOX`, and Flatpak applies
+  them after `--sandbox` has dropped the filesystem, so glycin's image decoders or zypak's renderers, which run
+  untrusted content, could write those folders. Now `fpspawn.c` leaves the list empty for a sub-sandbox and
+  `fpak_spawn_argv` refuses a sub-sandbox command line with folders (defense in depth). docs/FLATPAK.md (E11 and
+  "Folders an app may change") says so. Tested by `build/fpak-test` (a Spawn with folders gets them, a sub-sandbox with
+  folders is refused whatever it shares, one without has no `--filesystem` at all).
+
 ### Added
 - **Mail: the new window, stage 1 of the Mail roadmap, in development** (plan approved by the maintainer on
   2026-11-29, `docs/MAIL-ROADMAP.md`; `docs/MAIL.md` "Layout" and the sections after it). The layout and behaviour of a
@@ -50,6 +99,93 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `mail_pane_model_test`, `mail_list_model_test`, `mail_prefs_model_test`, `mail_name_model_test` (the icon), the
     node scenes `mail_window_scene` (26 checks) and `mail_list10k_scene`, and the headless scene `mail_window_scene`
     (Flow dark, Classic light, Arabic). Not yet tried with a real account on the dev VM.
+- **`lordos-backup`: Backups from the terminal** (approved by the maintainer on 2026-11-29). `status`, `list`,
+  `ls BACKUP [PATH]`, `now [--wait]`, `stop`, `pause`, `resume`, `restore BACKUP PATH... [--to DIR] [--replace]
+  [--wait]` (1 to 64 files and folders, the app's own multi-item restore), `delete BACKUP [--yes]`, `dest PATH|--clear`,
+  `interval hourly|daily|weekly|manual`, `exclude add|remove|list`, `battery on|off`, `unlock [--create]
+  [--passphrase-stdin]` and `lock`, each with `--json`. BACKUP is a name, `latest` or the unique start of a name; PATH
+  is relative to the home folder, `~/…` or an absolute path inside it. `--wait` follows the backup or restore with a
+  progress line and ends with its result (exit 0 done, 1 failed, 3 stopped, 4 encrypted and locked, 5 no session). The
+  command never runs a backup engine of its own: it asks the running session's lord-server over
+  `$XDG_RUNTIME_DIR/lordos-backup.sock` (new, `server/src/backup/bkclisrv.c`): 0600, only in a session whose backups
+  run, a peer with lord-server's uid that is not sandboxed (no Flatpak app, nothing in another root or mount, pid or
+  user namespace, checked by its pidfd), at most 4, one line within 5 s, a closed set of verbs whose fields are checked
+  as `lord.backup` checks them (`server/src/backup/bkcli.c`), then handled by the same `backup_*` calls on the main
+  thread with all their rules (the destination's, including the refusal of the home folder itself, and the restore
+  target's). A passphrase is read from the terminal with echo off or one line of stdin, never from argv or the
+  environment, mlock'd and wiped on both sides. Without a session, `status`, `list`, `ls` and `exclude list` read the
+  destination read-only and the rest say no session is running. Texts in every language
+  (`assets/locales/*/backupcli.json`, with the app's `backup.json` and `errors.json`). The Backups window now shows
+  settings changed from the terminal instead of keeping the ones it opened with. An AI agent in a Terminal can use the
+  command and so reach what the person-only Backups window keeps for the person; the maintainer accepted this (AGENTS.md).
+  Installed as `/usr/lib/lordos/bin/lordos-backup` with `/usr/bin/lordos-backup` a link to it. `build/bkcli-test` (new,
+  ASan and UBSan): every verb and field limit, format against parse, answers, the id and path rules against the engine's
+  on 200,000 random strings, and 300,000 random and mutated lines; `make -C server e2e-backup-cli` (new): a headless
+  `lord-server-test` in private namespaces driven only by the command, 70 checks (docs/SYSTEM.md "Backups from the
+  terminal").
+- **The clipboard history's icon in the bar, optional** (#288). Settings → Clipboard has a new switch, **Show the
+  clipboard in the menu bar**, also in Settings → Desktop & Dock → Menu Bar (Taskbar) → Clipboard; both write
+  `settings.menuBar.clipboard`. It is **off by default** (the one bar item that is), so every bar looks as it did and no
+  migration is needed. It is an SDK status item (`sdk/clipstatus.jsx`, `registerStatusItem('clipboard', …)`), so Flow's
+  menu bar, the Classic and Luna taskbars, Workspaces' top band and any community theme that draws `<StatusItems />` get
+  it with no code of their own. A click opens the quick history panel (❖V) next to the icon: under a top bar, above a
+  bottom taskbar, centred on the icon and kept inside its display (`openClipboardPanel('quick', { near })`,
+  `quickPanelSpot` in `sdk/clipboardpanelmodel.js`); ❖V and Settings still open it where they did. A right click shows
+  **Open Full History** (❖⇧V), **Clear History…** (it asks first, and pinned entries stay, like the full panel's "Clear
+  all") and **Clipboard Settings…**. An orange dot on the icon says the history is not being saved (Save history off:
+  memory only); the clipboard has no pause, so there is no Pause entry. The icon is a still glyph drawn in the bar's
+  colour, with no timer, and its click does not reach the bar under it (Luna's tray opened its quick settings too).
+  Strings in all 35 languages. Docs: `docs/SPOTLIGHT.md`, `docs/SETTINGS.md`, `docs/THEMES-GUIDE.md`.
+- **Text Editor: soft wrap** (#264). View → **Wrap Long Lines**, off by default (one row per line and the horizontal
+  scroll bar, as before), remembered per user (`settings.json` `editor.wrap`). With it on, long lines wrap at the
+  window's width at the last space or tab that fits (a longer word is cut between characters, never inside a surrogate
+  pair or before a combining mark), the horizontal bar goes, ↑ ↓ and Page Up/Down move by visual row keeping the caret's
+  x, Home and End go to the row's start or end and a second press to the logical line's, and clicks, drags, the
+  selection, the find bar's matches, the current-line band, the caret and the input method's caret follow the rows. Line
+  numbers are drawn once per line; Go to Line scrolls to the line's first row. Tabs keep the logical line's tab stops on
+  every row; right-to-left text breaks in logical order and each row is still laid out by the text engine. No caret
+  affinity: End on a row that has another after it stops before the row's last character (usually the space it broke
+  at). The rows come from `apps/editor/wrapmodel.js` (pure): each line's breaks are kept with its text and a prefix sum of
+  rows, so an edit wraps again only the lines that changed (also after lines are inserted above), a new width or tab size
+  wraps them all, a visual row is found by binary search, and only the rows in sight are drawn. In Node a 10,000-line
+  file (14,288 rows) is indexed in 4.7 ms and re-indexed after an edit in 0.7 ms. Docs: `docs/EDITOR.md`.
+- **Linux apps' window buttons take the look of the running style** (#300). GTK apps that draw their own title bar,
+  and Chromium and Firefox with their tabs in it, had Flow's traffic lights in every style; Classic and Workspaces
+  draw flat buttons on their own frames. Each style's tokens now declare `gtkButtonStyle`: `round` (Flow, and Luna,
+  whose raised coloured buttons are nearer the traffic lights; also any style, community ones included, that says
+  nothing or names a look LordOS doesn't know) or `flat` (Classic, Workspaces). The SDK sends it with the mode and the
+  button layout (`lord.portal.set`, `buttonStyle`); lord-server takes a short lowercase word and only compares it with
+  a fixed list (`server/src/ui/gtktheme.h`), so `gtk-theme`, XSETTINGS and the GSettings keyfile only ever get one of
+  its own names. `flat` names two new GTK themes, **Flat** and **Flat-dark** (`assets/gtk/Flat*`, installed in
+  `/usr/share/themes` by the `lordos` package): the LordOS bar and colors with square, transparent buttons whose glyphs are
+  GTK's own symbolic icons in the bar's text color (no image files: an SVG needs gdk-pixbuf's loader from
+  librsvg2-common, which isn't always installed, and the bar would be left empty), a tint under the pointer, close red with a white glyph, the restore glyph while maximized, dimmed
+  glyphs in a window that isn't in front, and the same on GTK 4's `windowcontrols`. As "Flat" is a generic name, the
+  portal takes it only when `/usr/share/themes/<name>/index.theme` carries the package's `X-LordOS-Theme=<name>` line;
+  otherwise, or when it is missing, LordOS(-dark), then Adwaita(-dark). The side is still each style's own (its Style
+  settings), and both looks work on either side; the bar keeps the LordOS theme's 12 px top radius.
+  `build/gtktheme-test` (new): the looks, Classic/Workspaces → Flat, Flow/Luna → LordOS, unknown → round, light and
+  dark, every fallback, the marker line; `build/portal-gs-test`: the name in the portal and the keyfile, a Flat theme
+  in the home folder never picked; `tests/gtk_defaults_test.mjs`: each style's token, every theme the portal can name
+  in `assets/gtk` and `mkdeb.sh`, no image files, the glyph color contrasts with the bar; `tests/windowbuttons_test.mjs`: the SDK's
+  allowlist and side and look apart. Thanks to @arthurlozano (#300) for the idea and the first version.
+- **Two NetAPI lists in the blocklist catalog, off by default** (#299; approved by the maintainer on 2026-11-29).
+  Settings → Privacy → Blocklists → Malware and attacks offers **Phishing and scam sites (updated daily)**, NetAPI's
+  `netapi-compromised-domains-short.txt` (about 128,600 names: the domains NetAPI ties to confirmed phishing plus CERT
+  Polska's list), and **Attacking addresses (last 48 hours)**, NetAPI's `netapi-compromised-ips.txt` (about 40,700 IPv4
+  addresses its honeypots saw brute-forcing SSH, RDP and databases or trying web exploits; an address leaves two days
+  after its last attack). Both are CC BY 4.0 (stated on netapi.com's pages; the files have no header), and each row
+  shows its source and licence, its entries and when it was last downloaded, as for every list. They use the catalog's
+  existing path with nothing new: a switch per list, which downloads it at once through `lord-fetch` (the blocklists'
+  connector and sandbox; https only, at most 16 MB, the strict parser with its caps of 400,000 names or 100,000 networks
+  a list and its 10 % bad-line rule) and adds it to the firewall; a rule for a destination still wins over a list
+  (allow a domain or an address in Monitor → Network); turning it off recompiles `fwlists.txt` without it. LordOS
+  refreshes both once a day like the others, though NetAPI rebuilds the addresses hourly. The real files on 2026-11-29
+  (128,655 names, 40,101 addresses) parse with no line rejected. New text in all 35 languages
+  (`firewall.lists.name.netapi-phishing`, `firewall.lists.name.netapi-attackers`). `build/fwsub-test`: the shipped
+  catalog has both lists with source, licence and address and off by default; a fixture in their shape is parsed and
+  compiled (a name, an address found); HTML or text that isn't a list is refused; turning both off leaves only the
+  header in `fwlists.txt`, no match in the Monitor's set, and `"enabled":[]`.
 - **Mail: a name and a color for each account** (0.8.9.6.3~ws187 QA, the maintainer's request). The accounts panel
   (the gear at the bottom of the sidebar) has a Name field (empty: the account reads as its address) with Save Name,
   and a row of colors (or none). The sidebar shows the name, and the color as a dot before it (calendar and contacts
@@ -670,6 +806,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   them, and lordos-theme-kit's API entry for 0.8.9.6.3 has both names.
 
 ### Changed
+- **A maximized or snapped window keeps the running style's corners** (maintainer decision 2026-11-29: "redondear
+  según el tema"). Maximized and tiled windows became square in every style: native LordOS apps, the Terminal, and
+  Linux apps (Wayland and X11), Chrome with its own frame included. Now a window keeps the style's radius in every
+  state but fullscreen, flush with the screen's edges or not: the corners clip against the wallpaper behind them, with
+  no inset (Flow 12 px, Classic 8 px and 12 px for an app that draws its own bar, Workspaces 12 px, Luna's 8 px top
+  corners); a style that is square everywhere stays square, and fullscreen stays square, edge to edge.
+  `sdk/cornermodel.js` (`frameRadius`): the frame and display no longer change the result; a theme that still sends 0
+  for a maximized or snapped window (a community style written for the old rule) gets the radius that window had while
+  placed, or the style's own frames' radius; a Linux window with its own frame (`args.csd`) gets the same when
+  maximized or snapped; fullscreen is always 0, whatever the theme sends. The four themes' frames (`themes/*/components/
+  Window.jsx`) send their radius in every state but fullscreen, and the overview's covers follow. The window's content,
+  a Wayland or X11 surface included, is clipped by the frame's rounded `overflow: hidden` in the same paint and damage
+  path as a placed window (no engine change; `build/engine-test` 10482 checks, 0 failures). The LordOS and Flat GTK
+  themes (`assets/gtk/*/gtk-{3,4}.0/gtk.css`) no longer square the decoration and the header bar of a maximized or
+  tiled GTK window (Adwaita does; fullscreen still does), matching the frame LordOS clips the window to. Docs:
+  THEMES-GUIDE.md (Linux windows), DESIGN.md (Classic's frame). Tests: `server/tests/window_corners_test.mjs` (74
+  checks: maximized flush and with gaps, snapped halves, a square style in every state, fullscreen with any radius,
+  Chrome-like csd windows, old-rule themes, maximize/restore cycles); `tests/app_scene_headless.sh
+  window_corners_scene` now requires a maximized Terminal and a maximized Wayland window with its own frame
+  (`build/deco-client csd`) to keep the theme's radius: flush with the edges in Flow, Classic and Luna, inside the
+  group frame's margins in Workspaces (all four pass, 0 missing).
 - **Mail: rich text compose is drawn in place, and From is one pop-up** (0.8.9.6.3~ws187 QA: the composer "felt
   weird"). In Rich Text the body was the monospace markdown source on the left with a rendered preview on the right.
   Now it is one area in the proportional font with the formatting drawn where you type: bold in bold, italic tinted,
@@ -944,6 +1101,36 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **A finished backup or restore is logged as information, not as an error** (QA ws188). The log line after each
+  backup and restore always listed "0 errors" and "0 item(s) failed", and the log reader takes those words as an error,
+  so a restore that worked showed as ERROR in the session log. The error counts are now written only when there were
+  errors.
+- **Backups list a one-letter folder or file by its name** (QA ws188). Inside a backup, a folder called `r` showed as a
+  row with no name and could not be opened: `json_quote` (`server/src/sec/json.c`) wrote a character only while 8 bytes
+  of slack were left, and `backup_ls_json` sizes each name's buffer `strlen * 6 + 3` (9 bytes for one letter), so the
+  only character was dropped. `json_quote` now writes each character when it fits whole with the closing quote and the
+  NUL (2 for `\"` and `\\`, 6 for `\u00XX`, 1 otherwise), never a cut escape; every caller that sized its buffer the
+  same way (the Flatpak folders list, web downloads, Sentinela's block list) gets the same fix.
+- **Mail's account headers end a long address with "…"** (QA ws188). In the folder pane, "iperfexteam@hotmail.com"
+  was cut mid-letter ("…hotmail.cor") with the unread count after it: the header's text now shrinks with
+  `minWidth: 0` and ends with an ellipsis, and the unread count never shrinks; the same for a calendar account's
+  header.
+- **The brightness keys work on laptops whose keys come from the ACPI "Video Bus"** (#298; a Dell Inspiron 15 3511,
+  also seen on an Acer netbook). The Control Center slider changed the brightness, but Fn + brightness did nothing and
+  showed no indicator: on these laptops the keys arrive only on the ACPI video driver's "Video Bus" input device, and
+  the session left that device closed on purpose, assuming the kernel steps the brightness itself. It does only when
+  its own `acpi_video` backlight is the one in use; with the panel's native backlight (`intel_backlight`,
+  `amdgpu_bl0`, the usual case today) the kernel just reports the keys, so they were lost. A device whose desktop keys
+  are only brightness up and down is now a device of system keys (`input_is_system_keys`, `server/src/inputkind.h`;
+  not grabbed, only the system keys passed on, the same path as a tablet's volume buttons, #131), so the keys step the
+  backlight through the same closed `display-brightness` action and show the level indicator. Where the kernel does
+  step it (`video.brightness_switch_enabled=Y` and an `acpi_video*` backlight: `input_kernel_steps_brightness`), the
+  Video Bus stays closed as before, so a press never moves two notches; and one press reported by both the keyboard
+  and the Video Bus within 100 ms is taken once (`input_brightness_echo`, its release dropped too). No new admin
+  action or privilege. `build/inputkind-test`: a Video Bus is a brightness-only device of system keys, a laptop
+  keyboard and "Intel HID events" are not, the kernel check against a fake `/sys` (no module, native backlight only,
+  `acpi_video0` with the switch on, switch off), and the echo window (another device within 100 ms dropped; the same
+  device, a later press or another key taken). Not yet tried on the reporter's laptop.
 - **Mail: two accounts of the same provider no longer read the same in the sidebar** (0.8.9.6.3~ws187 QA). An account's
   name defaulted to its provider's preset name (the name the built-in provider table gives), so two addresses at the
   same webmail provider, added with its sign-in, were two identical sections. Now an account reads as its own label,
@@ -1220,16 +1407,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   UBSan): a background `sleep` holding the pipe ends the read within the grace, lines written just before the exit are
   kept, long lines arrive in pieces, exit codes and signals as before.
 
-- **Cloud says "Paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause on
-  battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and Settings
-  said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached every
-  mount. lord-server now sends each account's `pausedBy` (`self`, `all`, `battery`), the menu and Settings say "Paused on
-  battery" (with the changes waiting, if any; 35 languages), and the compositor log notes when syncing pauses for the
-  battery and when it resumes. The battery test moved to `cloud_power_on_battery()` (cloud_pure.c), which also counts a
-  computer battery that charges or is full as power, for firmware that reports the charger late after a resume; a
-  wireless mouse's battery (scope Device) still doesn't count. `build/cloud-test` builds a fake
-  `/sys/class/power_supply` (charger, USB-C, stale charger, Logitech mouse) and checks both new functions;
-  `tests/cloud_model_test.mjs` checks the new state lines.
+- **Cloud says "Sync paused on battery" when that's why every account is paused** (#297). With Settings → Cloud → Pause
+  on battery on (the default), a laptop woken from sleep on battery paused every account, and the Cloud menu and
+  Settings said only "Paused", the same word as the person's own Pause, so it read as a fault while Files still reached
+  every mount. lord-server now sends each account's `pausedBy` (`self`, `all`, `battery`), the menu and Settings say
+  "Sync paused on battery" (with the changes waiting, if any; 35 languages; worded "Sync paused" after the reporter's
+  suggestion, because only syncing waits: the mount stays and files still open, so plain "Paused" stays the person's own
+  Pause), and the compositor log notes when syncing pauses for the battery and when it resumes. The battery test moved
+  to `cloud_power_on_battery()` (cloud_pure.c), which also counts a computer battery that charges or is full as power,
+  for firmware that reports the charger late after a resume; a wireless mouse's battery (scope Device) still doesn't
+  count. `build/cloud-test` builds a fake `/sys/class/power_supply` (charger, USB-C, stale charger, Logitech mouse) and
+  checks both new functions; `tests/cloud_model_test.mjs` checks the new state lines.
 
 - **Machines: "Close the window when the machine stops" and "Pause while I'm away" stay on** (GitHub #267, reported again
   by its author after 0.8.9.6.2): both switches in Configure → Startup and shutdown wrote their choice to the machine's
@@ -1356,6 +1544,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `server/tests/editor_wrap_test.mjs` (#264, in `run_suites.sh`): 41 checks of `apps/editor/wrapmodel.js`: breaks at
+  a space, hanging spaces, long words, the slow path agreeing with the ASCII one at five widths, wide characters,
+  surrogate pairs, combining marks, tabs, right-to-left text, rows of an offset, the last caret place, a row's tokens, the
+  index across an edit and an inserted line, a new width, and a 10,000-line file under the time limits.
+- `server/tests/clipboard_panel_model_test.mjs` (#288): 14 more checks (40): the icon is off without settings and only
+  `true` turns it on, the dot when the history is not saved, and the quick panel's place under a top bar, above a
+  bottom taskbar, near either edge and on a second display.
+- Headless scenes (`tests/app_scene_headless.sh`, the real engine on the CPU path): `clipboard_item_scene` (#288) in
+  default, classic, workspaces and luna (en, dark) and default in Arabic (light): 10 of 10 steps in each; and
+  `editor_wrap_scene` (#264) in en dark and ar light: wrapped rows with one number per line, ↓ by visual row, End to the
+  row then the line, and Go to Line 9001 over a 10,000-line file.
+- **Restoring several rows at once, end to end** (QA ws188: a folder and two files picked together in a subfolder,
+  reported as only the folder coming back). `backup_test`: `bk_restore_list` with `qa/r/carpeta`,
+  `qa/r/archivo-1.txt` and `qa/r/archivo-2.txt` (archivo-3.txt already in the home) restores all three, 3 files, each
+  with its content. `tests/app_scene_headless.sh backup_multirestore_scene` (new, run with `SUDO_USER=scene`): a real
+  lord-server with the real backup thread and a backup made by `setup.sh` in a private home; Backups → Backups opens
+  qa → r, clicks carpeta, Ctrl+clicks the two files, presses "Restore Selected (3)", and checks the three items are
+  back on disk and the status counts 3 files in 3 items (it also checks the one-letter folder `r` is listed).
+  `sign_test`: `json_quote` into tight buffers (a one-letter name in 9 bytes, a cut at the buffer, never a cut escape).
 - `tests/backup_model_test.mjs`: `within` (root, inside, trailing slashes, a look-alike prefix) and `destPlace` (the
   folder inside a disk, the deepest mount, off every disk, no destination). `backup_pickers_scene` (31 checks): Choose
   Folder… without a destination, the typed field hidden until Type a Path…, the "disk › folder" row after a pick, and

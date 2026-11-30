@@ -24,6 +24,8 @@
   "clipboard.appId": "id apl",
   "clipboard.clearAll": "Kosongkan semua",
   "clipboard.clearOnLogout": "Kosongkan semasa log keluar",
+  "clipboard.menuItem": "Tunjukkan papan keratan dalam bar menu",
+  "clipboard.menuItemHint": "Ikon di sebelah jam, dalam setiap gaya desktop. Klik: salinan terkini anda; klik kanan: lagi. Titik bermaksud sejarah tidak disimpan.",
   "clipboard.days": {
     "other": "selepas {count} hari"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "Titik pada loceng memberitahu anda sesuatu yang baharu telah tiba.",
   "dock.menubar.calendar": "Kalendar dalam panel jam",
   "dock.menubar.calendarHint": "Klik pada sesuatu hari membuka apl kalendar yang dipilih dalam Apl Lalai.",
+  "dock.menubar.clipboard": "Papan keratan",
+  "dock.menubar.clipboardHint": "Salinan terkini anda, sekali klik. Mati sehingga anda menghidupkannya.",
   "dock.cc.title": "Pusat Kawalan",
   "dock.cc.footer": "Mod gelap, ketelusan, bunyi, warna aksen dan kertas dinding sentiasa kekal.",
   "dock.windows.title": "Bar tajuk",

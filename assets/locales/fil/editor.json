@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Pumunta sa linya…",
   "cmd.indent": "Mag-indent",
   "cmd.language": "Wika…",
+  "cmd.wrap": "I-wrap ang mahahabang linya",
   "cmd.moveDown": "Ibaba ang linya",
   "cmd.moveUp": "Itaas ang linya",
   "cmd.new": "Bago",

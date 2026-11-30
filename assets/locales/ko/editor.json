@@ -13,6 +13,7 @@
   "cmd.gotoLine": "줄로 이동…",
   "cmd.indent": "들여쓰기",
   "cmd.language": "언어…",
+  "cmd.wrap": "긴 줄 바꿈",
   "cmd.moveDown": "줄을 아래로 이동",
   "cmd.moveUp": "줄을 위로 이동",
   "cmd.new": "새로 만들기",

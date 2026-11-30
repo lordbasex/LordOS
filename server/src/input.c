@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
 
 #define LONG_BITS (8 * sizeof(long))
@@ -37,6 +38,12 @@ static void add_device(Input *in, int fd, const char *path) {
     int tablet   = tabkind != TAB_KIND_PAD && input_is_abs_pointer(ev, abs, keys, props);
     int syskeys  = !keyboard && !mouse && !tablet && !tabkind && input_is_system_keys(ev, keys);
     if ((!keyboard && !mouse && !tablet && !tabkind && !syskeys) || in->count >= INPUT_MAX_DEVICES) { close(fd); return; }
+    /* a Video Bus where the kernel's ACPI video driver steps the brightness itself: one notch per press (issue #298) */
+    if (syskeys && input_is_brightness_only(ev, keys) && input_kernel_steps_brightness("/sys")) {
+        fprintf(stderr, "input: %s left to the kernel (it steps acpi_video's brightness itself)\n", path);
+        close(fd);
+        return;
+    }
 
     InputDevice *d = &in->dev[in->count++];
     memset(d, 0, sizeof *d);                /* the slot may have belonged to one that was unplugged */
@@ -139,6 +146,23 @@ void input_dispatch(Input *in, int idx, InputHandler cb, void *ud) {
         if (n <= 0) break;
         for (size_t i = 0; i < (size_t)n / sizeof evs[0]; i++) {
             if (d->syskeys && !input_syskeys_event(evs[i].type, evs[i].code)) continue;
+            if (evs[i].type == EV_KEY && (evs[i].code == KEY_BRIGHTNESSUP || evs[i].code == KEY_BRIGHTNESSDOWN)) {
+                /* the keyboard and the Video Bus both reporting one press: the second is dropped, with its release */
+                unsigned bit = evs[i].code == KEY_BRIGHTNESSUP ? 1u : 2u;
+                if (evs[i].value == 1) {
+                    struct timespec ts;
+                    clock_gettime(CLOCK_MONOTONIC, &ts);
+                    long long now = (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+                    if (input_brightness_echo(evs[i].code, d->fd, now, &in->echo_code, &in->echo_fd, &in->echo_ms)) {
+                        d->echoed |= bit;
+                        continue;
+                    }
+                    d->echoed &= ~bit;
+                } else if (d->echoed & bit) {
+                    if (evs[i].value == 0) d->echoed &= ~bit;
+                    continue;
+                }
+            }
             if (d->keyboard && evs[i].type == EV_KEY && evs[i].value == 1 && evs[i].code >= KEY_Q && evs[i].code <= KEY_M) d->typed = 1;
             cb(ud, d, &evs[i]);
         }

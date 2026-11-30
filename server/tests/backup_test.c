@@ -546,6 +546,25 @@ int main(void) {
         snprintf(p, sizeof p, "%s/.local/share/applications/x.desktop", H);
         CHECK(!exists(p) && it[2].files == 0, "a list: nothing written into a protected folder through a link");
         CHECK(o.errors >= 1 && !strncmp(o.error, "backup.badPath", 14), "a list: the failure is counted (%llu %s)", (unsigned long long)o.errors, o.error);
+        /* a folder and two files in a subfolder, picked together (QA ws188: only the folder came back) */
+        {
+            const char *dirs[] = { "qa", "qa/r", "qa/r/carpeta" };
+            for (int i = 0; i < 3; i++) { snap_path(id1, dirs[i], plant, sizeof plant); mkdir(plant, 0755); }
+            const char *files[] = { "qa/r/carpeta/dentro.txt", "qa/r/archivo-1.txt", "qa/r/archivo-2.txt", "qa/r/archivo-3.txt" };
+            for (int i = 0; i < 4; i++) {
+                snap_path(id1, files[i], plant, sizeof plant);
+                FILE *pf = fopen(plant, "w"); if (pf) { fprintf(pf, "%s\n", files[i]); fclose(pf); }
+            }
+            mk("qa"); mk("qa/r"); put("qa/r/archivo-3.txt", "qa/r/archivo-3.txt\n");
+            const char *picked[] = { "qa/r/carpeta", "qa/r/archivo-1.txt", "qa/r/archivo-2.txt" };
+            rc = bk_restore_list(M, id1, picked, 3, H, 0, " (restored)", &o, it, NULL, NULL);
+            CHECK(rc == 0 && it[0].r == 0 && it[1].r == 0 && it[2].r == 0 && o.files == 3,
+                  "a list: a folder and two files all restored (%d: %d %d %d, %llu files)", rc, it[0].r, it[1].r, it[2].r, (unsigned long long)o.files);
+            for (int i = 0; i < 3; i++) {
+                snprintf(p, sizeof p, "%s/%s", H, files[i]);
+                CHECK(!slurp(p, buf, sizeof buf) && !strncmp(buf, files[i], strlen(files[i])), "a list: %s is back", files[i]);
+            }
+        }
         /* the list is checked whole before anything is restored */
         const char *dots[] = { "a.txt", "../../../etc/passwd" };
         CHECK(bk_restore_list(M, id1, dots, 2, H, 0, " (restored)", &o, it, NULL, NULL) == -1, "a list with .. is refused whole");

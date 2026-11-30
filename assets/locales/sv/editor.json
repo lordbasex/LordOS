@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Gå till rad…",
   "cmd.indent": "Öka indrag",
   "cmd.language": "Språk…",
+  "cmd.wrap": "Radbryt långa rader",
   "cmd.moveDown": "Flytta rad nedåt",
   "cmd.moveUp": "Flytta rad uppåt",
   "cmd.new": "Ny",

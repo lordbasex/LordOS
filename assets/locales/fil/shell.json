@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Naka-save sa iyong home folder (~/.local/share/lordos/clipboard). Hindi kailanman sine-save ang mga password. Mga Setting → Clipboard.",
   "clipboard.hint": "Enter o i-click: i-paste · 1–9 · ❖⇧V: buong panel",
+  "clipboard.item.label": "Clipboard",
+  "clipboard.item.notSaved": "Clipboard (hindi sine-save ang history)",
+  "clipboard.item.openFull": "Buksan ang buong history",
+  "clipboard.item.clear": "I-clear ang history…",
+  "clipboard.item.settings": "Mga setting ng clipboard…",
+  "clipboard.item.clearAsk": "I-clear ang history ng clipboard?",
+  "clipboard.item.clearDetail": "Mananatili ang mga naka-pin. Hindi na ito maibabalik.",
+  "clipboard.item.cancel": "Kanselahin",
+  "clipboard.item.clearConfirm": "I-clear",
   "clipboard.hours": {
     "one": "{count} oras ang nakalipas",
     "other": "{count} oras ang nakalipas"

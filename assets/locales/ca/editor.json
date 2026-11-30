@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Vés a la línia…",
   "cmd.indent": "Augmenta el sagnat",
   "cmd.language": "Llenguatge…",
+  "cmd.wrap": "Ajusta les línies llargues",
   "cmd.moveDown": "Mou la línia avall",
   "cmd.moveUp": "Mou la línia amunt",
   "cmd.new": "Nou",

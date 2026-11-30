@@ -194,6 +194,12 @@ function Settings({ st }) {
   const expand = (p) => (p.startsWith('~') ? home + p.slice(1) : p);
   const short = (p) => (home && p.startsWith(home) ? `~${p.slice(home.length)}` : p);
   useEffect(() => { const id = setInterval(() => { try { setVols(fs.volumes()); } catch (e) { /* no disks */ } }, 5000); return () => clearInterval(id); }, []);
+  // the settings changed elsewhere (`lordos-backup dest|interval|exclude|battery`, which pushes a status): show them, so a
+  // later change here never puts the old ones back
+  useEffect(() => {
+    const c = backup.config();
+    if (c && JSON.stringify(c) !== JSON.stringify(cfg)) setCfg(c);
+  }, [st]);
   // a Cloud account's mount is never offered: lord-server refuses it as a destination (#208, backup.destCloud)
   const removable = vols.filter((v) => v.path !== home && v.path !== '/' && !cloudModel.isCloudVolume(v, home));
   // an exclusion, typed or chosen: a folder inside the home folder, which is what Backups copies (apps/backup/model.js)

@@ -1,5 +1,5 @@
 // The side of the title bar buttons (sdk/windowbuttons.js, issue #58). node server/tests/windowbuttons_test.mjs
-import { WINDOW_BUTTON_SIDES, windowButtonsPref, buttonsAtStart, buttonOrder, gtkButtonLayout, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch } from '../../sdk/windowbuttons.js';
+import { WINDOW_BUTTON_SIDES, windowButtonsPref, buttonsAtStart, buttonOrder, gtkButtonLayout, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, GTK_BUTTON_STYLES, gtkButtonStyle } from '../../sdk/windowbuttons.js';
 
 let ok = 0;
 const eq = (name, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) { console.log(`FAIL ${name}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); process.exitCode = 1; } else ok++; };
@@ -66,6 +66,20 @@ eq('the patch takes only a side', windowButtonsSidePatch({}, 'classic', 'top'), 
   const c = windowButtonsFor(windowButtonsSidePatch(s, 'classic', 'left'), 'classic');
   eq('Classic left: the frame and GTK', [buttonsAtStart(c, false), gtkButtonLayout(c, ':minimize,maximize,close')], [true, 'close,minimize,maximize:']);
   eq('Flow keeps right after Classic moved', windowButtonsFor(windowButtonsSidePatch(s, 'classic', 'left'), 'default'), 'right');
+}
+
+// the look GTK apps' buttons get (lord-server picks Flat or LordOS by it, src/ui/gtktheme.h): only the known names
+eq('GTK looks', GTK_BUTTON_STYLES, ['round', 'flat']);
+eq('GTK look: flat', gtkButtonStyle('flat'), 'flat');
+eq('GTK look: round', gtkButtonStyle('round'), 'round');
+eq('GTK look: none (Flow, a community style that says nothing)', gtkButtonStyle(undefined), 'round');
+for (const v of ['', 'Flat', 'glass', '../Flat', 42, null, ['flat'], { flat: 1 }])
+  eq(`GTK look: unknown ${JSON.stringify(v)} is round`, gtkButtonStyle(v), 'round');
+// the look and the side are separate: Flow moved right keeps its round look, Classic moved left keeps flat
+{
+  const s = windowButtonsSidePatch(windowButtonsSidePatch({}, 'default', 'right'), 'classic', 'left');
+  eq('Flow right: round on the right', [gtkButtonLayout(windowButtonsFor(s, 'default')), gtkButtonStyle(undefined)], [':minimize,maximize,close', 'round']);
+  eq('Classic left: flat on the left', [gtkButtonLayout(windowButtonsFor(s, 'classic'), ':minimize,maximize,close'), gtkButtonStyle('flat')], ['close,minimize,maximize:', 'flat']);
 }
 
 console.log(`${ok} window button checks passed`);

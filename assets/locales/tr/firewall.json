@@ -102,5 +102,7 @@
   "lists.name.scam": "Dolandırıcılık siteleri",
   "lists.name.ransomware": "Fidye yazılımı",
   "lists.name.cryptomining": "Gizli kripto madenciliği",
-  "lists.name.attackers": "Saldırgan adresler"
+  "lists.name.attackers": "Saldırgan adresler",
+  "lists.name.netapi-phishing": "Kimlik avı ve dolandırıcılık siteleri (her gün güncellenir)",
+  "lists.name.netapi-attackers": "Saldırgan adresler (son 48 saat)"
 }

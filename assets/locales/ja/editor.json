@@ -13,6 +13,7 @@
   "cmd.gotoLine": "行へ移動…",
   "cmd.indent": "インデント",
   "cmd.language": "言語…",
+  "cmd.wrap": "長い行を折り返す",
   "cmd.moveDown": "行を下へ移動",
   "cmd.moveUp": "行を上へ移動",
   "cmd.new": "新規",

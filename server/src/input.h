@@ -20,11 +20,14 @@ typedef struct {
     int leds;                     /* the lock lights it has (bits LED_NUML, LED_CAPSL, LED_SCROLLL) */
     int led_state;                /* the lights last written to it, -1 none yet */
     int syskeys;                  /* only system keys (a tablet's volume buttons): not grabbed, filtered (inputkind.h) */
+    unsigned echoed;              /* brightness up (1) / down (2) pressed here as another device's echo: dropped */
 } InputDevice;
 
 typedef struct {
     InputDevice dev[INPUT_MAX_DEVICES];
     int count;
+    int echo_code, echo_fd;       /* the last brightness press taken, by device fd (input_brightness_echo) */
+    long long echo_ms;
 } Input;
 
 typedef void (*InputHandler)(void *ud, const InputDevice *dev, const struct input_event *ev);
