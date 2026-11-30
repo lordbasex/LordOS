@@ -29,7 +29,7 @@ function Item({ item, onPick, active, onEnter }) {
   const off = item.disabled;
   const lit = active && !off;
   return (
-    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }}
+    <View onMouseEnter={onEnter} onClick={() => { if (!off) onPick(); }} handsFinal={item.final === true ? true : undefined}
       style={{ height: ROW, paddingHorizontal: 10, marginHorizontal: 5, borderRadius: 5, flexDirection: 'row', alignItems: 'center',
         backgroundColor: lit ? t.accent : 'transparent' }}>
       <Text style={{ width: 16, fontSize: 12, color: lit ? '#fff' : t.text }}>{item.checked ? '✓' : ''}</Text>
