@@ -114,6 +114,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
   const ref = useRef(null);
   const menuRef = useRef(null);                        // the open context or power menu (a portal, outside ref)
   const list = useLauncherApps();
+  const gridList = useLauncherApps({ grid: true });   // All apps: terminal programs only when Settings → Desktop & Dock turns them on
   const [s] = useSettings();
   const info = useSystemInfo(60000);
   const me = useSelfAccount(60000);                   // the photo Settings → Users keeps (null without one)
@@ -145,7 +146,7 @@ export function StartMenu({ t, box, onClose, isOnBar }) {
   const pins = startPins(s, list).map((id) => byId.get(id)).filter(Boolean);
   const recent = (s.dockRecentApps || []).map((x) => list.find((a) => dockIdOf(a) === dockIdOf(x))).filter(Boolean)
     .filter((a, i, arr) => arr.indexOf(a) === i).slice(0, 6);
-  const sorted = useMemo(() => [...list].sort((a, b) => compareNames(a.name, b.name)), [list]);
+  const sorted = useMemo(() => [...gridList].sort((a, b) => compareNames(a.name, b.name)), [gridList]);
   const allView = startView(s.startMenuView);
   const groups = useMemo(() => groupApps(sorted, { label: (id) => tr(`shell.category.${id}`), compare: compareNames }), [sorted]);
   const allRows = useMemo(() => (allView === 'categories' ? groupRows(groups, openGroups) : sorted.map((app) => ({ kind: 'app', app }))),

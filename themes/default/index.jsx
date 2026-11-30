@@ -148,7 +148,7 @@ function App() {
   const [trashCtx, setTrashCtx] = useState(null);         // where the Trash's menu opens
   const [askEmpty, setAskEmpty] = useState(false);
   const trash = useTrash();
-  const launcherApps = useLauncherApps();
+  const launcherApps = useLauncherApps({ grid: true });     // terminal programs only when Settings → Desktop & Dock turns them on
   const dp = dockPrefs(s);
   // the work area follows the Dock live (position, size, auto-hide, another screen)
   const every = menuBarEveryDisplay(s);
