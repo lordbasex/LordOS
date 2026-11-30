@@ -409,6 +409,13 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 3 | Alt+Space opens it in every theme, kept from the app by `lord-server` | Test (`build/keygrab-test`: every table and none); headless scene (`openFocusedWindowMenu`, the menu lit from the keyboard, → opens Snap's submenu, Escape closes) | Holds in the tests and headless; the key itself not yet pressed on a session |
 | 3 | A client-side title bar's `xdg_toplevel.show_window_menu` opens the same menu at the point it asks | Headless scene: a header-bar window (`deco-client office`) asks at 60,18 of its surface and the menu opens there, in all four themes | Holds headless; not yet with GNOME apps on a session |
 
+## In development after 0.8.9.6.2 (for 0.8.9.6.3): GTK window buttons per style (#300); the paper's edition of 2026-11-29
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 3 | The portal names the GTK theme by the running style's `gtkButtonStyle` token: `Flat`/`Flat-dark` for Classic and Workspaces, `LordOS`/`LordOS-dark` for Flow, Luna and any unknown or missing value, falling back to `LordOS` and then Adwaita; the value from JS is only compared with a fixed list in C | Test (`build/gtktheme-test`; `build/portal-gs-test`: the name in the portal and the keyfile; `tests/gtk_defaults_test.mjs`: each style's token, every nameable theme in `assets/gtk` and `mkdeb.sh`; `tests/windowbuttons_test.mjs`) | Holds in the tests; the themes rendered headless with GTK 3 on Xvfb (normal, hover, close hover, backdrop, both sides); not yet seen on a session |
+| 3 | "Flat" counts only as the lordos package's copy (`X-LordOS-Theme=<name>` in `/usr/share/themes/<name>/index.theme`); a Flat theme without it, or in a home folder, is not picked | Test (`build/gtktheme-test` `gtk_theme_ours`; `build/portal-gs-test` with a marked Flat theme in the home folder) | Holds in the tests |
+
 ## In development after 0.8.9.6.2 (for 0.8.9.6.3): the lordos-themes package; the paper's edition of 2026-11-29
 
 | § | Claim | How | State |

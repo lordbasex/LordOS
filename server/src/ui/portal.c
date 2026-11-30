@@ -12,6 +12,7 @@
  * GLib watches: GTK 3 also changes live (without dconf or running gsettings). */
 #include "portal.h"
 #include "portalcheck.h"
+#include "gtktheme.h"
 #include "gshort.h"
 #include "webask.h"
 #include "writebus.h"
@@ -2631,6 +2632,19 @@ static void keyfile_write(void) {
 static int theme_installed(const char *name) {
     char p[256];
     struct stat st;
+    if (gtk_theme_flat_name(name)) {        /* only the copy the lordos package installs (gtktheme.h) */
+        snprintf(p, sizeof p, "/usr/share/themes/%s/gtk-3.0/gtk.css", name);
+        if (stat(p, &st)) return 0;
+        snprintf(p, sizeof p, "/usr/share/themes/%s/index.theme", name);
+        int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) return 0;
+        char text[GTK_THEME_INDEX_MAX + 1];
+        ssize_t n = read(fd, text, GTK_THEME_INDEX_MAX);
+        close(fd);
+        if (n <= 0) return 0;
+        text[n] = 0;
+        return gtk_theme_ours(text, name);
+    }
     snprintf(p, sizeof p, "/usr/share/themes/%s/gtk-3.0/gtk.css", name);
     if (!stat(p, &st)) return 1;
     const char *home = getenv("HOME");
@@ -2660,7 +2674,7 @@ void portal_gtk_values(const char **theme, const char **button_layout, const cha
     *icons = ICON_THEME;
 }
 
-void portal_set(int is_dark, const double rgb[3], const char *accent_name, const char *button_layout) {
+void portal_set(int is_dark, const double rgb[3], const char *accent_name, const char *button_layout, const char *button_style) {
     int old_dark = dark;
     double old[3] = { acc[0], acc[1], acc[2] };
     char old_name[16], old_buttons[64], old_theme[64];
@@ -2671,9 +2685,9 @@ void portal_set(int is_dark, const double rgb[3], const char *accent_name, const
     for (int i = 0; i < 3; i++) acc[i] = rgb[i] < 0 ? 0 : rgb[i] > 1 ? 1 : rgb[i];
     if (accent_name) snprintf(acc_name, sizeof acc_name, "%s", accent_name);
     if (button_layout) snprintf(buttons, sizeof buttons, "%s", button_layout);
-    /* GTK 3: our own theme if installed (assets/gtk), otherwise Adwaita */
-    const char *t = dark ? "LordOS-dark" : "LordOS";
-    snprintf(gtk_theme, sizeof gtk_theme, "%s", theme_installed(t) ? t : dark ? "Adwaita-dark" : "Adwaita");
+    /* GTK 3: our own theme for the style's button look if installed (assets/gtk), else LordOS(-dark), else Adwaita;
+     * button_style only selects one of gtktheme.h's fixed names */
+    snprintf(gtk_theme, sizeof gtk_theme, "%s", gtk_theme_pick(dark, gtk_button_style(button_style), theme_installed));
     if (old_dark != dark) { changed(0); changed(3); }
     if (memcmp(old, acc, sizeof old)) changed(1);
     if (strcmp(old_name, acc_name)) changed(4);

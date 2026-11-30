@@ -1,0 +1,46 @@
+/* LordOS's GTK 3 theme with flat window buttons (Flat): the LordOS theme's colors and bar, and the buttons the
+ * Classic and Workspaces styles draw on their own frames: a plain glyph on the bar, a tint under the pointer, close red.
+ * The settings portal names it (gtk-theme) when the running style's tokens say gtkButtonStyle: 'flat'
+ * (server/src/ui/gtktheme.h); the side comes separately, from button-layout, and the rules below hold on either side.
+ * Idea and first version: Arthur Lozano (@arthurlozano), PR #300. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+@define-color lordos_title_bg #ececee;
+@define-color lordos_separator rgba(0, 0, 0, 0.1);
+@define-color lordos_glyph #26262a;
+@define-color lordos_close #d83b33;
+@define-color lordos_close_pressed #b8322b;
+@define-color theme_selected_bg_color #0a84ff;
+@define-color theme_selected_fg_color #ffffff;
+@define-color theme_bg_color #f6f6f7;
+@define-color theme_base_color #ffffff;
+@define-color theme_fg_color #1c1c1e;
+
+/* The glyphs are GTK's own symbolic icons (window-minimize, -maximize, -close, and -restore while maximized, which GTK
+ * swaps by itself), drawn in the button's color: they need no SVG loader (librsvg2-common isn't always installed, and
+ * an image it can't load would leave the bar empty), and Chromium and Firefox draw the same icons when they paint their
+ * tab strip with this theme. A 44 x 28 hit area, square. */
+headerbar button.titlebutton,
+.titlebar button.titlebutton {
+  min-width: 28px; min-height: 28px; padding: 0 8px; margin: 0;
+  border: none; border-radius: 0; box-shadow: none; outline: none;
+  background-color: transparent; background-image: none;
+  color: @lordos_glyph; -gtk-icon-shadow: none; -gtk-icon-transform: none;
+  transition: background-color 100ms ease-out;
+}
+headerbar button.titlebutton:hover, .titlebar button.titlebutton:hover { background-color: alpha(@theme_fg_color, 0.09); }
+headerbar button.titlebutton:active, .titlebar button.titlebutton:active { background-color: alpha(@theme_fg_color, 0.16); }
+headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hover {
+  background-color: @lordos_close; color: #ffffff; }
+headerbar button.titlebutton.close:active, .titlebar button.titlebutton.close:active {
+  background-color: @lordos_close_pressed; color: #ffffff; }
+
+/* a window that isn't in front: the glyphs dimmed, as on LordOS's frames; full again under the pointer */
+headerbar button.titlebutton:backdrop, .titlebar button.titlebutton:backdrop { opacity: 0.55; }
+headerbar button.titlebutton:backdrop:hover, .titlebar button.titlebutton:backdrop:hover { opacity: 1; }
+
+/* The bar like LordOS windows */
+decoration { border-radius: 12px 12px 0 0; }
+headerbar, .titlebar { background-image: none; background-color: @lordos_title_bg; border-bottom: 1px solid @lordos_separator;
+  box-shadow: none; min-height: 40px; }
+headerbar:backdrop, .titlebar:backdrop { background-color: @lordos_title_bg; }
+headerbar .title { font-weight: 600; }

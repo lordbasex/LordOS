@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=Flat-dark
+Comment=LordOS flat window buttons for GTK
+Encoding=UTF-8
+X-LordOS-Theme=Flat-dark
+
+[X-GNOME-Metatheme]
+GtkTheme=Flat-dark

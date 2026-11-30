@@ -2,6 +2,7 @@
  * connection plays the app, stubs stand in for the shell (hw_emit, where the sheet would open) and the
  * compositor. Run by tests/run_suites.sh under dbus-run-session, with a temporary home folder. */
 #include "../src/ui/portal.h"
+#include "../src/ui/gtktheme.h"
 #include "../src/bgsave.h"
 #include "../src/ui/gshort.h"
 #include "../src/ui/webask.h"
@@ -293,6 +294,25 @@ static int settings_key(const char *ns_want, const char *key, const char *patter
     return seen;
 }
 
+/* what the portal may name, as the system has it: a theme with gtk-3.0/gtk.css in /usr/share/themes, and for the flat
+ * ones the lordos package's index.theme line too (gtktheme.h) */
+static int sys_theme(const char *name) {
+    char p[256];
+    struct stat st;
+    snprintf(p, sizeof p, "/usr/share/themes/%s/gtk-3.0/gtk.css", name);
+    return !stat(p, &st);
+}
+static int sys_flat(const char *name) {
+    if (!sys_theme(name)) return 0;
+    char p[256], text[GTK_THEME_INDEX_MAX + 1] = "";
+    snprintf(p, sizeof p, "/usr/share/themes/%s/index.theme", name);
+    FILE *f = fopen(p, "r");
+    if (!f) return 0;
+    text[fread(text, 1, GTK_THEME_INDEX_MAX, f)] = 0;
+    fclose(f);
+    return gtk_theme_ours(text, name);
+}
+
 int main(void) {
     char home[] = "/tmp/portal-gs-XXXXXX";
     if (!mkdtemp(home)) return 2;
@@ -345,11 +365,11 @@ int main(void) {
         snprintf(kf, sizeof kf, "%s/.config/glib-2.0/settings/keyfile", home);
         /* an app's own key, saved before: kept. The keyfile is written on bgsave's worker (QA ws174: 120–480 ms on
          * the interface's thread under disk IO), so the test waits for it */
-        portal_set(0, rgb, "purple", "close,minimize,maximize:");
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", NULL);
         bgsave_flush(NULL);
         FILE *f = fopen(kf, "a");
         if (f) { fputs("[org/gnome/gedit/preferences/editor]\nwrap-mode='word'\n", f); fclose(f); }
-        portal_set(1, rgb, "purple", "close,minimize,maximize:");
+        portal_set(1, rgb, "purple", "close,minimize,maximize:", "flat");
         bgsave_flush(NULL);
         f = fopen(kf, "r");
         char text[4096] = "";
@@ -365,6 +385,53 @@ int main(void) {
         CHECK(g1 && !strstr(g1 + 1, "[org/gnome/desktop/interface]"));      /* one group, the keys added to it */
         CHECK(strstr(text, "[org/gnome/gedit/preferences/editor]\nwrap-mode='word'\n") != NULL);
         CHECK(strstr(text, "\ncolor-scheme='prefer-dark'\n") && strstr(text, "\naccent-color='purple'\n"));
+
+        /* gtk-theme from the style's button look (gtktheme.h): a flat style gets Flat(-dark) only when it is the copy
+         * the lordos package installs (/usr/share/themes, with its X-LordOS-Theme line); one in the home folder, even
+         * with the line, is never picked. An unknown look is round; the names never come from the string JS sent. */
+        char th[300];
+        const char *made[] = { ".local", ".local/share", ".local/share/themes", ".local/share/themes/Flat-dark",
+                               ".local/share/themes/Flat-dark/gtk-3.0" };
+        for (size_t i = 0; i < sizeof made / sizeof made[0]; i++) {
+            snprintf(th, sizeof th, "%s/%s", home, made[i]);
+            mkdir(th, 0700);
+        }
+        char idx[300];
+        snprintf(idx, sizeof idx, "%s/.local/share/themes/Flat-dark/index.theme", home);
+        f = fopen(idx, "w");
+        if (f) { fputs("[Desktop Entry]\nName=Flat-dark\nX-LordOS-Theme=Flat-dark\n", f); fclose(f); }
+        snprintf(th, sizeof th, "%s/.local/share/themes/Flat-dark/gtk-3.0/gtk.css", home);
+        f = fopen(th, "w");
+        if (f) fclose(f);
+        const char *dflat = sys_flat("Flat-dark") ? "Flat-dark" : sys_theme("LordOS-dark") ? "LordOS-dark" : "Adwaita-dark";
+        const char *lflat = sys_flat("Flat") ? "Flat" : sys_theme("LordOS") ? "LordOS" : "Adwaita";
+        const char *dround = sys_theme("LordOS-dark") ? "LordOS-dark" : "Adwaita-dark";
+        const char *gt, *bl, *fo, *ic;
+        portal_set(1, rgb, "purple", ":minimize,maximize,close", "flat");
+        portal_gtk_values(&gt, &bl, &fo, &ic);
+        CHECK(!strcmp(gt, dflat) && !strcmp(bl, ":minimize,maximize,close"));
+        bgsave_flush(NULL);
+        f = fopen(kf, "r");
+        text[0] = 0;
+        if (f) { text[fread(text, 1, sizeof text - 1, f)] = 0; fclose(f); }
+        snprintf(line, sizeof line, "\ngtk-theme='%s'\n", dflat);
+        CHECK(strstr(text, line) != NULL);
+        portal_set(1, rgb, "purple", ":minimize,maximize,close", "../../x");
+        portal_gtk_values(&gt, &bl, &fo, &ic);
+        CHECK(!strcmp(gt, dround));
+        portal_set(1, rgb, "purple", ":minimize,maximize,close", NULL);
+        portal_gtk_values(&gt, &bl, &fo, &ic);
+        CHECK(!strcmp(gt, dround));
+        portal_set(0, rgb, "purple", "close,minimize,maximize:", "flat");
+        portal_gtk_values(&gt, &bl, &fo, &ic);
+        CHECK(!strcmp(gt, lflat));
+        bgsave_flush(NULL);
+        unlink(th);
+        unlink(idx);
+        for (size_t i = sizeof made / sizeof made[0]; i-- > 0;) {
+            snprintf(th, sizeof th, "%s/%s", home, made[i]);
+            rmdir(th);
+        }
     }
 
     char session[400], err[128];

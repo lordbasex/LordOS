@@ -11,6 +11,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Linux apps' window buttons take the look of the running style** (#300). GTK apps that draw their own title bar,
+  and Chromium and Firefox with their tabs in it, had Flow's traffic lights in every style; Classic and Workspaces
+  draw flat buttons on their own frames. Each style's tokens now declare `gtkButtonStyle`: `round` (Flow, and Luna,
+  whose raised coloured buttons are nearer the traffic lights; also any style, community ones included, that says
+  nothing or names a look LordOS doesn't know) or `flat` (Classic, Workspaces). The SDK sends it with the mode and the
+  button layout (`lord.portal.set`, `buttonStyle`); lord-server takes a short lowercase word and only compares it with
+  a fixed list (`server/src/ui/gtktheme.h`), so `gtk-theme`, XSETTINGS and the GSettings keyfile only ever get one of
+  its own names. `flat` names two new GTK themes, **Flat** and **Flat-dark** (`assets/gtk/Flat*`, installed in
+  `/usr/share/themes` by the `lordos` package): the LordOS bar and colors with square, transparent buttons whose glyphs are
+  GTK's own symbolic icons in the bar's text color (no image files: an SVG needs gdk-pixbuf's loader from
+  librsvg2-common, which isn't always installed, and the bar would be left empty), a tint under the pointer, close red with a white glyph, the restore glyph while maximized, dimmed
+  glyphs in a window that isn't in front, and the same on GTK 4's `windowcontrols`. As "Flat" is a generic name, the
+  portal takes it only when `/usr/share/themes/<name>/index.theme` carries the package's `X-LordOS-Theme=<name>` line;
+  otherwise, or when it is missing, LordOS(-dark), then Adwaita(-dark). The side is still each style's own (its Style
+  settings), and both looks work on either side; the bar keeps the LordOS theme's 12 px top radius.
+  `build/gtktheme-test` (new): the looks, Classic/Workspaces → Flat, Flow/Luna → LordOS, unknown → round, light and
+  dark, every fallback, the marker line; `build/portal-gs-test`: the name in the portal and the keyfile, a Flat theme
+  in the home folder never picked; `tests/gtk_defaults_test.mjs`: each style's token, every theme the portal can name
+  in `assets/gtk` and `mkdeb.sh`, no image files, the glyph color contrasts with the bar; `tests/windowbuttons_test.mjs`: the SDK's
+  allowlist and side and look apart. Thanks to @arthurlozano (#300) for the idea and the first version.
 - **Two NetAPI lists in the blocklist catalog, off by default** (#299; approved by the maintainer on 2026-11-29).
   Settings → Privacy → Blocklists → Malware and attacks offers **Phishing and scam sites (updated daily)**, NetAPI's
   `netapi-compromised-domains-short.txt` (about 128,600 names: the domains NetAPI ties to confirmed phishing plus CERT

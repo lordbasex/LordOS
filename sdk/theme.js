@@ -3,7 +3,7 @@
 import { createContext, createElement, useContext, useEffect, useRef } from 'react';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
-import { windowButtonsFor, gtkButtonLayout } from './windowbuttons.js';
+import { windowButtonsFor, gtkButtonLayout, gtkButtonStyle } from './windowbuttons.js';
 import { runningTheme } from './runningtheme.js';
 
 // Minimal tokens every theme must provide (see themes/README.md).
@@ -77,7 +77,8 @@ function publishTokens(value) {
 // Linux apps (GTK, GNOME, Qt) read the mode, accent and title-bar button order through
 // org.freedesktop.portal.Settings, served by lord-server (ui/portal.c). gtkButtons is the
 // GTK order: traffic lights on the left, or buttons on the right in a taskbar-style theme, unless the person chose
-// a side in Settings → Desktop & Dock → Title bars (sdk/windowbuttons.js, issue #58).
+// a side in Settings → Desktop & Dock → Title bars (sdk/windowbuttons.js, issue #58). gtkButtonStyle is their look,
+// 'round' or 'flat' (gtkButtonStyle in sdk/windowbuttons.js): lord-server names the GTK theme by it.
 const GNOME_ACCENTS = { azul: 'blue', violeta: 'purple', rosa: 'pink', naranja: 'orange', verde: 'green', grafito: 'slate',
   rojo: 'red', amarillo: 'yellow', turquesa: 'teal', celeste: 'blue' };
 let portalSent = '';
@@ -89,7 +90,8 @@ function syncPortal(value) {
     if (typeof lord === 'undefined' || !lord.portal) return;
     const name = settings.get().accent || value.accentName || '';
     const msg = { dark: value.mode !== 'light', accent: /^#[0-9a-f]{6}$/i.test(value.accent) ? value.accent : '#0a84ff',
-      accentName: GNOME_ACCENTS[name] || 'blue', buttons: gtkButtonLayout(buttonsPref(), value.gtkButtons) };
+      accentName: GNOME_ACCENTS[name] || 'blue', buttons: gtkButtonLayout(buttonsPref(), value.gtkButtons),
+      buttonStyle: gtkButtonStyle(value.gtkButtonStyle) };
     const json = JSON.stringify(msg);
     if (json !== portalSent) { portalSent = json; lord.portal.set(msg); }
   } catch (e) { /* no portal */ }
