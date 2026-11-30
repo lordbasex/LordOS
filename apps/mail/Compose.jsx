@@ -10,7 +10,7 @@
 import {
   View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, tOptional, wm, fs, mailRequest, mailAccounts, contacts,
   useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
-  accountNames, accountColor, spellLangs, spellSuggest, formatTime,
+  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
@@ -477,7 +477,7 @@ export function Compose({ draft: initial }) {
           <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} />
         </>
       ) : (
-        <Text onClick={() => setShowCc(true)} style={{ position: 'absolute', right: 14, top: accounts.length > 0 ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
+        <Text onClick={() => setShowCc(true)} style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 14, top: accounts.length > 0 ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 12 }}>
         <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.subject')}</Text>
