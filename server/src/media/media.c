@@ -25,6 +25,7 @@
 #include "../sec/json.h"
 #include "streamurl.h"
 #include "mstudio.h"
+#include "../vm/vmpixel.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -388,6 +389,11 @@ struct GpuTex *media_gpu_tex(int id, int *flip) {
     if (!s || !s->gtex || !gpu_tex_current(s->gtex)) return NULL;
     if (flip) *flip = s->gtex_flip;
     return s->gtex;
+}
+
+uint32_t media_gpu_backing(int id) {
+    MediaSrc *s = media_src_get(id);
+    return s ? vmpix_backing(s->xrgb, s->gtex && gpu_tex_current(s->gtex)) : 0;
 }
 
 int media_src_tex_rect(MediaSrc *s, int x, int y, int w, int h) {

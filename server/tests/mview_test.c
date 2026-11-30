@@ -110,6 +110,18 @@ int main(void) {
     canvas_clear(&c, 0);
     media_paint(&c, 7, 1, 0, 0, W, H, 0, 1);
     CHECK(buf[(size_t)H / 2 * W + W / 2] == 0xff336699u, "xrgb scaled: alpha 255");
+    /* 5b. a new picture before its first frame (set_picture's fresh memory: every byte 0) over a see-through canvas:
+     * opaque black, never the canvas' transparency (GitHub #305) */
+    for (int k = 0; k < 2; k++) {
+        picture(k ? 100 : W, k ? 50 : H, 0);
+        canvas_clear(&c, 0);
+        media_paint(&c, 7, 1, 0, 0, W, H, 0, 1);
+        long clear = 0;
+        int y0 = k ? 20 : 0, y1 = k ? H - 20 : H;      /* 100 × 50 scaled 3.2 times: 320 × 160, 20 px down */
+        for (int y = y0; y < y1; y++)
+            for (int x = 0; x < W; x++) clear += buf[(size_t)y * W + x] != 0xff000000u;
+        CHECK(clear == 0, k ? "xrgb before its first frame, scaled: opaque black" : "xrgb before its first frame: opaque black");
+    }
     src.xrgb = 0;
 
     /* 6. a scaled picture whose frames change a part (Part 1 step 5, the CPU path): only that part of the scaled copy is

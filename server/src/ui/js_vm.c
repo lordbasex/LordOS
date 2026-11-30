@@ -28,6 +28,7 @@
 #include "../media/media_int.h"
 #include "../media/aring.h"
 #include "../vm/vmproto.h"
+#include "../vm/vmpixel.h"
 #include "../vm/vmpace.h"
 #include "../vm/vmkboot.h"
 #include "../vm/machine.h"
@@ -3493,6 +3494,8 @@ static int db_read(Sess *s, MediaSrc *ms, int *ry0, int *ry1) {
                             .offset = { 0 }, .stride = { (uint32_t)d->stride } };
             d->tex = gpu_tex_dmabuf(&b);
             if (!d->tex) d->gfail = 1;
+            /* a scanout: its 4th byte is never alpha, whatever the fourcc (an A one, from virgl) says (vmpixel.h, #305) */
+            else if (vmpix_opaque(d->fourcc)) gpu_tex_set_opaque(d->tex, 1);
         }
         if (!d->tex && in && !d->rfail) {
             d->ri = dmaread_import(in, d->fd, d->w, d->h, d->stride, d->fourcc, d->mod);
