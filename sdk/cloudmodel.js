@@ -633,10 +633,15 @@ export function shortLabel(help, name) {
   return s || String(name || '');
 }
 const BOOLS = ['true', 'false'];
+// The options rclone marks Sensitive that only name where and who (a server, a port, a user or an Apple ID, a Windows
+// domain): plain text the person reads back. Every other secret one (IsPassword or Sensitive: S3's secret_access_key
+// and access_key_id, B2's and Azure's keys, WebDAV's bearer_token…) is a masked field, so neither Hands' reader nor its
+// screenshots show it to an AI agent in a lent window (Claude Security, 0.8.9.6.3 F3; sdk/handsmodel.js valueOf).
+export const PLAIN_SENSITIVE = new Set(['host', 'port', 'user', 'username', 'email', 'login', 'apple_id', 'domain']);
 // how a field is asked: { input: 'password' | 'bool' | 'choice' | 'number' | 'text', options }
 export function fieldInput(f) {
   const type = String((f && f.type) || '').toLowerCase();
-  const pw = f && (typeof f.isPassword === 'boolean' ? f.isPassword : (f.secret && /pass|secret|pem|token|private/i.test(f.name || '')));
+  const pw = !!f && (f.isPassword === true || (!!f.secret && !PLAIN_SENSITIVE.has(String(f.name || ''))));
   if (pw) return { input: 'password', options: [] };
   if (type === 'bool' || (!type && BOOLS.includes(String(f && f.default)))) return { input: 'bool', options: [] };
   const ex = ((f && f.examples) || []).map(String).filter(Boolean);

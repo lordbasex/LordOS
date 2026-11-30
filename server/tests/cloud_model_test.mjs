@@ -610,8 +610,15 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
     M.shortLabel('When set forces the usage of the ssh-agent.', 'key_use_agent'), M.shortLabel('SSH host to connect to.\n\nE.g. "example.com".', 'host'),
     M.shortLabel('', 'odd'), M.shortLabel('Path to PEM-encoded private key file (leave blank or set key-use-agent to use ssh-agent).', 'key_file')],
     ['Raw PEM-encoded private key', 'When set forces the usage of the ssh-agent', 'SSH host to connect to', 'odd', 'Path to PEM-encoded private key file']);
-  eq('only a password is masked (Sensitive host and user stay plain)', [M.fieldInput(F('host', { secret: true, isPassword: false })).input, M.fieldInput(F('user', { secret: true, isPassword: false })).input,
-    M.fieldInput(F('pass', { secret: true, isPassword: true })).input, M.fieldInput(F('pass', { secret: true })).input, M.fieldInput(F('host', { secret: true })).input], ['text', 'text', 'password', 'password', 'text']);
+  eq('a password is masked, Sensitive host, port, user and domain stay plain', [M.fieldInput(F('host', { secret: true, isPassword: false })).input, M.fieldInput(F('user', { secret: true, isPassword: false })).input,
+    M.fieldInput(F('pass', { secret: true, isPassword: true })).input, M.fieldInput(F('pass', { secret: true })).input, M.fieldInput(F('host', { secret: true })).input,
+    M.fieldInput(F('port', { secret: true, isPassword: false })).input, M.fieldInput(F('domain', { secret: true, isPassword: false })).input, M.fieldInput(F('apple_id', { secret: true, isPassword: false })).input], ['text', 'text', 'password', 'password', 'text', 'text', 'text', 'text']);
+  // (security scan 0.8.9.6.3, F3) every other Sensitive option is a credential: masked, so Hands' reader and screenshots
+  // never show it to an agent in a lent Settings → Cloud window
+  const sens = ['secret_access_key', 'access_key_id', 'key', 'account', 'bearer_token', 'sas_url', 'client_secret', 'token'];
+  eq('every Sensitive credential is masked', sens.map((n) => M.fieldInput(F(n, { secret: true, isPassword: false })).input), sens.map(() => 'password'));
+  eq('a masked one even with rclone\'s examples (no menu that shows it)', M.fieldInput(F('key', { secret: true, isPassword: false, examples: ['a', 'b'] })).input, 'password');
+  eq('a field that is no secret stays as it was', [M.fieldInput(F('endpoint')).input, M.fieldInput(F('region', { examples: ['us', 'eu'] })).input], ['text', 'choice']);
   eq('switches, menus, numbers', [M.fieldInput(F('a', { type: 'bool' })).input, M.fieldInput(F('a', { default: 'false' })).input, M.fieldInput(F('a', { examples: ['x', 'y', 'z'] })),
     M.fieldInput(F('a', { type: 'int' })).input], ['bool', 'bool', { input: 'choice', options: ['x', 'y', 'z'] }, 'number']);
   const sftp = { kind: 'sftp', fields: ['host', 'user', 'port', 'pass', 'key_pem', 'key_file', 'key_file_pass', 'pubkey', 'key_use_agent', 'use_insecure_cipher', 'disable_hashcheck', 'ssh'].map((n) => F(n, { required: n === 'host' })) };

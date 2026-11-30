@@ -1309,8 +1309,9 @@ function AddSheet({ st }) {
 // a field's label: ours for the usual rclone option names, else the first clause of rclone's help (never the raw sentence)
 const fieldLabel = (f) => tOptional(`cloud.field.${f.name}`) || M.shortLabel(f.help || f.label, f.name);
 
-// One field of a provider's form, by its kind (M.fieldInput): a masked field only for a password, a switch for a
-// yes/no, a menu for rclone's choices, else text
+// One field of a provider's form, by its kind (M.fieldInput): a masked field for every secret (a password, a key, a
+// token: also out of Hands' reader and screenshots; a server or a user name stays plain), a switch for a yes/no, a menu
+// for rclone's choices, else text
 function FieldControl({ f, value, onChange, onSubmit, kept }) {
   const { t: tr } = useLocale();
   const how = M.fieldInput(f);
