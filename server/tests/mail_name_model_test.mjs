@@ -1,6 +1,6 @@
 // Mail's account names (sdk/mailnamemodel.js), from server/: node tests/mail_name_model_test.mjs
 import assert from 'node:assert/strict';
-import { accountTitle, accountTitles, accountColor } from '../../sdk/mailnamemodel.js';
+import { accountTitle, accountTitles, accountColor, accountInitials } from '../../sdk/mailnamemodel.js';
 
 const presets = ['Gmail', 'Outlook.com', 'Yahoo', 'iCloud'];
 const ms1 = { id: 'a1', kind: 'mail', name: 'Outlook.com', email: 'one@hotmail.com', user: 'one@hotmail.com' };
@@ -31,4 +31,14 @@ assert.equal(accountTitles(null).size, 0);
 // the color dot: only #rrggbb
 assert.equal(accountColor({ color: '#ff3b30' }), '#ff3b30');
 for (const c of [undefined, '', 'red', '#fff', 'url(x)', '#ff3b30; x', 7]) assert.equal(accountColor({ color: c }), '');
+// the account's icon: two words give two letters, an address or one word one, whole characters, upper case
+assert.equal(accountInitials('Work Mail'), 'WM');
+assert.equal(accountInitials('ana.perez@example.com'), 'A');
+assert.equal(accountInitials('personal'), 'P');
+assert.equal(accountInitials('  '), '?');
+assert.equal(accountInitials(null), '?');
+assert.equal(accountInitials('élan vital'), 'ÉV');
+assert.equal(accountInitials('e\u0301cole Normale'), 'E\u0301N');      // a letter and its combining accent stay together
+assert.equal(accountInitials('🎉 Party'), 'P');                      // a word without letters is skipped
+assert.equal(accountInitials('Работа Дом'), 'РД');
 console.log('mail-name-model-test: ok');

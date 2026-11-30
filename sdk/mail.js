@@ -34,6 +34,7 @@ import { wm, getApp } from './windows.js';
 import { isAppOff } from './appsoff.js';
 import { isOauthAccount, oauthAfterEvent, oauthIssueAfterEvent } from './mailoauthmodel.js';
 import { accountTitles, accountColor } from './mailnamemodel.js';
+import { notifyAllowed } from './mailprofilesmodel.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.mail !== 'undefined';
 export const mailAvailable = () => has() && lord.mail.available();
@@ -449,8 +450,8 @@ export function startMail() {
     } else if (ev.ev === 'new') {
       if (isAppOff('mail')) return;                // Mail deactivated (Store → Installed): lord-maild pauses its accounts
       refreshCounts();
-      const prefs = (mailConfig.get().notify ?? true);
-      if (!prefs) return;
+      // Mail's switch, the account's own, and the active profile's (sdk/mailprofilesmodel.js)
+      if (!notifyAllowed(mailConfig.get(), ev.acct)) return;
       const one = ev.msgs?.[0];
       if (ev.count === 1 && one) {
         notify({ app: 'mail', title: one.from, body: one.subject || t('mail.noSubject'), timeout: 8000,

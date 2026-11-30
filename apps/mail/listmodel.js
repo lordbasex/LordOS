@@ -1,0 +1,118 @@
+// listmodel.js — Mail's message list, the pure part (server/tests/mail_list_model_test.mjs; docs/MAIL.md "Lists"): what
+// to ask lord-maild for, and the date sections drawn over the virtual list (only the visible rows exist, so 10,000
+// messages scroll like 10).
+//
+// lord-maild answers `list` with `pinned` (the pinned conversations, first) and `cuts`: for each bound sent (newest
+// first) how many of the other conversations are as new or newer. From those counts the list knows where every section
+// starts without loading a single row it doesn't show.
+//
+//   dateBounds(now, firstDay)       [{ key, ms }]: today, yesterday, this week, this month (each ≤ the one before)
+//   listArgs(src, opts)             the `list` request for a source ({ kind: 'unified' | 'folder' | 'search', … })
+//   focusApplies(src, folders)      Focused / Other only splits an inbox
+//   sections(total, pinned, cuts, bounds)   [{ key, first, count }] in order, the empty ones left out
+//   layout(secs, row, head)         { height, secs: [{ …, y }] } (y: the section header's top)
+//   itemTop(lay, i, row, head)      the top of item i
+//   visible(lay, y, h, row, head, extra)   [{ head: sec } | { i }] that touch [y, y + h], `extra` rows around
+//   scrollFor(top, row, y, h)       the scroll that shows a row at `top` (y unchanged when it is in view)
+
+export const SECTION_KEYS = ['pinned', 'today', 'yesterday', 'week', 'month', 'older'];
+
+const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
+
+export function dateBounds(now, firstDay = 1) {
+  const today = dayStart(now);
+  const yest = new Date(today); yest.setDate(today.getDate() - 1);
+  const week = new Date(today); week.setDate(today.getDate() - ((today.getDay() - firstDay + 7) % 7));
+  const month = new Date(today.getFullYear(), today.getMonth(), 1);
+  const out = [{ key: 'today', ms: today.getTime() }, { key: 'yesterday', ms: yest.getTime() },
+    { key: 'week', ms: week.getTime() }, { key: 'month', ms: month.getTime() }];
+  // never newer than the bound before (a Monday's week starts today: "This week" is then empty)
+  for (let i = 1; i < out.length; i++) out[i].ms = Math.min(out[i].ms, out[i - 1].ms);
+  return out;
+}
+
+// an inbox: the unified one, or an account's
+export const focusApplies = (src, specialOf = () => '') =>
+  !!src && !src.filter && !src.label && ((src.kind === 'unified' && (src.folder || 'inbox') === 'inbox') || (src.kind === 'folder' && specialOf(src.acct, src.folder) === 'inbox'));
+
+// opts: { scope (account ids or null), focused (on), tab, threaded, bounds, offset, count, specialOf }
+export function listArgs(src, opts = {}) {
+  if (!src) return null;
+  // a search covers every account; the list keeps the profile's (`inScope`)
+  if (src.kind === 'search') return { op: 'search', q: src.q, count: 1000 };
+  const tabbed = opts.focused && focusApplies(src, opts.specialOf);
+  const filter = src.filter || (tabbed ? (opts.tab === 'other' ? 'other' : 'focused') : 'all');
+  const where = src.kind === 'unified' ? { folder: `*${src.folder || 'inbox'}`, ...(opts.scope ? { accts: opts.scope } : {}) } : { acct: src.acct, folder: src.folder };
+  return { op: 'list', ...where, threaded: opts.threaded !== false, filter, ...(src.label ? { label: src.label } : {}),
+    offset: opts.offset || 0, count: opts.count || 60, ...(opts.bounds ? { bounds: opts.bounds.map((b) => b.ms) } : {}) };
+}
+
+export function sections(total, pinned = 0, cuts = null, bounds = []) {
+  const n = Math.max(0, total | 0);
+  const pin = Math.max(0, Math.min(n, pinned | 0));
+  const out = [];
+  if (pin) out.push({ key: 'pinned', first: 0, count: pin });
+  if (!Array.isArray(cuts) || !cuts.length) {
+    // no sections from the server (search, an older lord-maild): one block without a header
+    if (n > pin) out.push({ key: '', first: pin, count: n - pin });
+    return out;
+  }
+  let at = pin, prev = 0;
+  for (let k = 0; k < bounds.length && k < cuts.length; k++) {
+    const c = Math.max(prev, Math.min(n - pin, cuts[k] | 0));
+    if (c > prev) out.push({ key: bounds[k].key, first: at, count: c - prev });
+    at = pin + c;
+    prev = c;
+  }
+  if (n > at) out.push({ key: 'older', first: at, count: n - at });
+  return out;
+}
+
+export function layout(secs, row, head) {
+  let y = 0;
+  const out = secs.map((s) => {
+    const h = s.key ? head : 0;
+    const r = { ...s, y, h };
+    y += h + s.count * row;
+    return r;
+  });
+  return { height: y, secs: out };
+}
+
+function secOf(lay, i) {
+  let lo = 0, hi = lay.secs.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (lay.secs[mid].first <= i) lo = mid; else hi = mid - 1;
+  }
+  return lay.secs[lo];
+}
+
+export function itemTop(lay, i, row) {
+  if (!lay.secs.length) return i * row;
+  const s = secOf(lay, i);
+  return s.y + s.h + (i - s.first) * row;
+}
+
+export function visible(lay, y, h, row, head, extra = 2) {
+  const out = [];
+  const lo = y - extra * row, hi = y + h + extra * row;
+  for (const s of lay.secs) {
+    const end = s.y + s.h + s.count * row;
+    if (end < lo || s.y > hi) continue;
+    if (s.h && s.y + s.h >= lo && s.y <= hi) out.push({ head: s });
+    const top = s.y + s.h;
+    const a = Math.max(0, Math.floor((lo - top) / row)), b = Math.min(s.count, Math.ceil((hi - top) / row));
+    for (let k = a; k < b; k++) out.push({ i: s.first + k, top: top + k * row });
+  }
+  return out;
+}
+
+export function scrollFor(top, row, y, h) {
+  if (top < y) return top;
+  if (top + row > y + h) return top + row - h;
+  return y;
+}
+
+// a search result in the active profile (scope: its account ids, or null for every account)
+export const inScope = (it, scope) => !scope || (!!it && scope.includes(String(it.acct)));
