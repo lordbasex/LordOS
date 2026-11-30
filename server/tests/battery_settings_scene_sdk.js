@@ -8,6 +8,7 @@ export { t, useLocale, formatNumber, formatDate, formatTime, weekdayName, monthN
 export { Toggle, Slider, Button, ScrollView } from '../../sdk/components.jsx';
 export { GroupBox, spacing, typeScale } from '../../sdk/controls.jsx';
 export { menuStep } from '../../sdk/focusmodel.js';
+export { agentRefused } from '../../sdk/focus.js';     // apps/settings/ui.jsx PopUp (security scan 0.8.9.6.3, F1)
 export { Overlay } from '../../sdk/layers.js';
 export { admin } from '../../sdk/admin.js';
 export { useBattery } from '../../sdk/hardware.jsx';
