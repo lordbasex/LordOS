@@ -275,7 +275,7 @@ extern int rdap_on;
 int  rdap_cached(const char *domain, int64_t *registered);       /* 1 with a fresh answer (registered may be 0: unknown) */
 void rdap_request(uint32_t id, const JVal *args);                 /* "rdap": blocks on the network (its own thread) */
 /* signatures (mailsigd.c, docs/MAIL.md "Signatures") */
-void sig_on_result(uint32_t id, const char *json, size_t len);    /* MQ_SIGRES */
+void sig_on_result(uint32_t id, const char *json, size_t len, int *fd);   /* MQ_SIGRES (+ the verified text's fd, taken) */
 void sig_verify_request(uint32_t id, const JVal *args);           /* "sig-verify": waits for lord-server (its own thread) */
 void key_import(uint32_t id, const JVal *args, const int *fds, int nfds);
 void key_list(uint32_t id);

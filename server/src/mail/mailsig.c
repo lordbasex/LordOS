@@ -9,7 +9,8 @@
  *   fd 4  the detached signature (sealed memfd, at most 512 KB; empty otherwise)
  *   fd 5  the person's OpenPGP public keys for Mail (sealed memfd, armored or binary, at most 2 MB; may be empty)
  *   fd 6  the system's certificate authorities (the CA bundle, read-only, at most 2 MB; S/MIME only)
- *   fd 7  where an opaque S/MIME message's content goes (a memfd, at most 32 MB)
+ *   fd 7  where an opaque S/MIME message's content, or a clearsigned text exactly as verified, goes (a memfd, at most
+ *         32 MB)
  *   fd 1  the one answer line; fd 2 is /dev/null
  * It applies the helpers' sandbox (no network, no files, no exec, no clone, a syscall allowlist, 64 MB) before it reads
  * a byte of any of them. OpenPGP is checked with LordOS's own code (pkg/pgp.c: v4 RSA and Ed25519 signatures, keys
@@ -87,17 +88,45 @@ static int fail(int status, const char *reason) {
 
 /* ---- OpenPGP ---- */
 
+/* the lines between "-----BEGIN PGP SIGNED MESSAGE-----" and the empty line: only "Hash: <names>" */
+static int clear_headers_ok(const char *d, size_t n) {
+    const char *e = d + n, *p = memchr(d, '\n', n);
+    if (!p) return 0;
+    for (p++; p < e;) {
+        const char *nl = memchr(p, '\n', (size_t)(e - p));
+        if (!nl) return 0;
+        size_t l = (size_t)(nl - p);
+        if (l && p[l - 1] == '\r') l--;
+        if (!l) return 1;
+        if (l < 7 || memcmp(p, "Hash: ", 6)) return 0;
+        for (size_t i = 6; i < l; i++) {
+            char c = p[i];
+            if (!((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == ',' || c == ' ' || c == '-')) return 0;
+        }
+        p = nl + 1;
+    }
+    return 0;
+}
+
 static int check_pgp(int mode, int64_t now, const char *from, const char *data, size_t dl, const char *sig, size_t sl, const char *keys, size_t kl) {
     PgpKeyring kr = { 0 };
     if (kl && pgp_keyring_add_untrusted(&kr, keys, kl, now)) { /* keys that don't parse are simply not there */ }
     char err[160], who[41];
     int r;
     if (mode == MAILSIG_CLEAR) {
+        /* only "Hash:" armor headers (RFC 9580 7.1): anything else could make what Mail shows differ from what was hashed */
+        while (dl && (*data == ' ' || *data == '\t' || *data == '\r' || *data == '\n')) { data++; dl--; }
+        if (!clear_headers_ok(data, dl)) { pgp_keyring_free(&kr); return fail(MAILSIG_ERROR, "armor-header"); }
         char *body = NULL;
         size_t bl = 0;
         r = pgp_verify_clearsigned_who(&kr, data, dl, now, &body, &bl, err, sizeof err, who);
+        /* the text exactly as verified (dash-escapes removed, line ends as hashed): what Mail shows instead of the part */
+        if (r > 0 && body && bl <= MAILSIG_OUT_MAX && write_all(7, body, bl)) { /* the answer still says it */ }
         free(body);
-    } else r = pgp_verify_detached_who(&kr, data, dl, sig, sl, now, err, sizeof err, who);
+    } else {
+        if (!pgp_sigs_only(sig, sl)) { pgp_keyring_free(&kr); return fail(MAILSIG_ERROR, "trailing-data"); }
+        r = pgp_verify_detached_who(&kr, data, dl, sig, sl, now, err, sizeof err, who);
+    }
     MailSigAnswer a = { .kind = MAILSIG_PGP };
     if (r > 0) {
         a.status = MAILSIG_VALID;
@@ -150,6 +179,8 @@ static int check_smime(int mode, int64_t now, const char *from, const char *data
     const unsigned char *p = (const unsigned char *)der;
     CMS_ContentInfo *cms = derl ? d2i_CMS_ContentInfo(NULL, &p, (long)derl) : NULL;
     if (!cms) return fail(MAILSIG_ERROR, "malformed");
+    /* one DER object, to its last byte: nothing appended after it */
+    if (p != (const unsigned char *)der + derl) { CMS_ContentInfo_free(cms); return fail(MAILSIG_ERROR, "trailing-data"); }
     if (OBJ_obj2nid(CMS_get0_type(cms)) != NID_pkcs7_signed) { CMS_ContentInfo_free(cms); return fail(MAILSIG_ERROR, "not-signed"); }
     X509_STORE *store = X509_STORE_new();
     BIO *cab = BIO_new_mem_buf(ca, (int)cl);

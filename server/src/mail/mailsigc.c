@@ -155,8 +155,9 @@ done:
     if (own_sig >= 0) close(own_sig);
     if (own_keys >= 0) close(own_keys);
     if (ca >= 0) close(ca);
-    /* an opaque message's content, for lord-maild to show: only when the signature is intact */
-    if (rc == 0 && content_fd && mode == MAILSIG_OPAQUE && (ans->status == MAILSIG_VALID || ans->status == MAILSIG_UNKNOWN) && out >= 0) {
+    /* an opaque message's content, or a clearsigned text as verified, for lord-maild: only when the signature is intact */
+    if (rc == 0 && content_fd && out >= 0 && ((mode == MAILSIG_OPAQUE && (ans->status == MAILSIG_VALID || ans->status == MAILSIG_UNKNOWN)) ||
+                                              (mode == MAILSIG_CLEAR && ans->status == MAILSIG_VALID))) {
         struct stat st;
         if (!fstat(out, &st) && st.st_size > 0 && (size_t)st.st_size <= MAILSIG_OUT_MAX && lseek(out, 0, SEEK_SET) == 0 &&
             !fcntl(out, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL)) { *content_fd = out; out = -1; }

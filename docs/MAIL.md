@@ -447,7 +447,13 @@ RFC 8551) shows a badge under its header (`apps/mail/safetymodel.js` `signedStat
 - **Signed with a key you don't have** / **with a certificate this computer doesn't trust** (grey), **⚠ The signature
   doesn't match** (red), or **could not be checked**.
 
-A click shows the key's fingerprint (or the certificate's SHA-256). `lord-mailsig` gets the message's From address in its
+A click shows the key's fingerprint (or the certificate's SHA-256). A multipart/signed counts only in RFC 1847's shape:
+exactly two parts, the second a single part of the type its protocol parameter names; any other shape is not a
+signature. A clearsigned message signed as a whole shows, once valid, the text exactly as `lord-mailsig` verified it
+(dash-escapes removed; the helper returns it, Mail never shows the raw part under a green badge), and a clearsigned text
+with an armor header other than `Hash:` is refused (such a header would be shown but never hashed). A detached signature
+must be only signature packets, to the last byte (nothing after the armor), and an S/MIME signature exactly one DER
+object. `lord-mailsig` gets the message's From address in its
 request line and answers with that address when the key or certificate names it, otherwise with the first address it
 names.
 

@@ -59,6 +59,10 @@ int  pgp_verify_clearsigned_who(const PgpKeyring *kr, const char *msg, size_t le
 int  pgp_verify_detached_who(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
                              char *err, size_t errlen, char *who);
 
+/* A detached signature that is only signature packets, consumed to the last byte (armored: nothing but blank space
+ * after its END line); 1 or 0. */
+int  pgp_sigs_only(const char *sig, size_t len);
+
 /* The key with this fingerprint (40 hex digits, any case), or NULL. */
 const PgpKey *pgp_keyring_find(const PgpKeyring *kr, const char *fpr_hex);
 

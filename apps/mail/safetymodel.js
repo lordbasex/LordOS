@@ -104,3 +104,11 @@ export function signedState(msg, res) {
   if (msg.sig.whole !== true) return { key: 'mail.signed.partOnly', params: { email: signer }, tone: 'dim' };
   return { key: 'mail.signed.validBy', params: { email: signer, kind }, tone: 'ok' };
 }
+
+// The text Mail shows for a clearsigned message signed as a whole: once lord-mailsig verified it, exactly the text it
+// verified (its "body": dash-escapes removed, armor and signature gone), never the raw part; null keeps the part's text.
+export function verifiedText(msg, res) {
+  if (!msg?.sig || msg.sig.mode !== 'clear' || msg.sig.whole !== true) return null;
+  if (!res || res.status !== 'valid' || typeof res.body !== 'string') return null;
+  return res.body;
+}

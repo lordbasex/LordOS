@@ -695,6 +695,32 @@ int pgp_verify_clearsigned_who(const PgpKeyring *kr, const char *msg, size_t len
     return good;
 }
 
+int pgp_sigs_only(const char *sig, size_t len) {
+    uint8_t *raw = NULL;
+    long rawlen;
+    if (len >= 5 && !memcmp(sig, "-----", 5)) {
+        static const char head[] = "-----BEGIN PGP SIGNATURE-----", tail[] = "-----END PGP SIGNATURE-----";
+        if (len < sizeof head - 1 || memcmp(sig, head, sizeof head - 1)) return 0;
+        const char *e = NULL;
+        for (size_t i = 0; i + sizeof tail - 1 <= len; i++) if (!memcmp(sig + i, tail, sizeof tail - 1)) { e = sig + i + sizeof tail - 1; break; }
+        if (!e) return 0;
+        for (const char *q = e; q < sig + len; q++) if (*q != '\n' && *q != '\r' && *q != ' ' && *q != '\t') return 0;
+        rawlen = dearmor(sig, (size_t)(e - sig), &raw);
+    } else {
+        raw = len ? malloc(len) : NULL;
+        rawlen = raw ? (long)len : -1;
+        if (raw) memcpy(raw, sig, len);
+    }
+    if (rawlen <= 0) { free(raw); return 0; }
+    size_t pos = 0;
+    Pkt pk;
+    int r, n = 0, ok = 1;
+    while ((r = next_packet(raw, (size_t)rawlen, &pos, &pk)) > 0) { if (pk.tag != 2) ok = 0; n++; }
+    ok = ok && r == 0 && n > 0 && pos == (size_t)rawlen;
+    free(raw);
+    return ok;
+}
+
 int pgp_verify_detached(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
                         char *err, size_t errlen) {
     return pgp_verify_detached_who(kr, data, len, sig, siglen, now, err, errlen, NULL);

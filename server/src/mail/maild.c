@@ -823,7 +823,7 @@ int main(void) {
         switch (q.h.op) {
         case MQ_REQ: handle_request(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_SOCK: on_sock(&q); break;
-        case MQ_SIGRES: sig_on_result(q.h.id, q.json, q.len); break;
+        case MQ_SIGRES: sig_on_result(q.h.id, q.json, q.len, q.nfds >= 1 ? &q.fds[0] : NULL); break;
         case MQ_OAUTH: case MQ_TOKEN: {
             /* from lord-server's own code only (mail/mailoauth.c); a JS request is always MQ_REQ */
             JDoc d;

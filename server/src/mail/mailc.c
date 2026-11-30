@@ -640,11 +640,13 @@ static void *sig_thread(void *arg) {
     int content = -1;
     if (mailsig_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); a.status = MAILSIG_ERROR; snprintf(a.reason, sizeof a.reason, "helper"); }
     else mailsig_run(helper, q->kind, q->mode, (int64_t)time(NULL), q->from, q->fds[0], q->fds[1], q->fds[2], &a, &content);
-    /* the content of an opaque message is not shown yet (docs/MAIL.md "Signatures"): only the answer goes back */
-    if (content >= 0) close(content);
+    /* a clearsigned text as verified goes back with the answer (lord-maild shows it instead of the part); the content of
+     * an opaque message is not shown yet (docs/MAIL.md "Signatures") */
+    if (content >= 0 && q->mode != MAILSIG_CLEAR) { close(content); content = -1; }
     char j[MAILSIG_LINE_MAX + 128];
     mailsig_answer_json(&a, j, sizeof j);
-    send_msg(MQ_SIGRES, q->id, j, -1);
+    send_msg(MQ_SIGRES, q->id, j, content);
+    if (content >= 0) close(content);
     for (int i = 0; i < 3; i++) if (q->fds[i] >= 0) close(q->fds[i]);
     free(q);
     __atomic_sub_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);

@@ -161,7 +161,11 @@ static void test_pgp(const char *helper) {
         sh("cd %s && GNUPGHOME=%s/g gpg --batch --with-colons --fingerprint t@sig.example 2>/dev/null | awk -F: '/^fpr/{print tolower($10); exit}' > fpr", tmp, tmp) ||
         sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --armor --detach-sign -o data.sig data 2>/dev/null", tmp, tmp) ||
         sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --clearsign -o clear.asc plain 2>/dev/null", tmp, tmp) ||
-        sh("cd %s && sed 's/signed/SIGNED/' data > changed && sed 's/Hola/HOLA/' clear.asc > clear-changed.asc", tmp)) {
+        sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --detach-sign -o data.bsig data 2>/dev/null", tmp, tmp) ||
+        sh("cd %s && sed 's/signed/SIGNED/' data > changed && sed 's/Hola/HOLA/' clear.asc > clear-changed.asc", tmp) ||
+        sh("cd %s && sed '/^Hash:/a Comment: shown but never hashed' clear.asc > clear-comment.asc", tmp) ||
+        sh("cd %s && cp data.sig data-trail.sig && printf 'extra text after the armor\\n' >> data-trail.sig", tmp) ||
+        sh("cd %s && cp data.bsig data-pkt.bsig && printf '\\315\\001x' >> data-pkt.bsig", tmp)) {
         printf("  pgp: skipped: gpg could not make the test key\n");
         sh("gpgconf --homedir %s/g --kill gpg-agent >/dev/null 2>&1", tmp);
         return;
@@ -194,8 +198,27 @@ static void test_pgp(const char *helper) {
     CHECK(a.status == MAILSIG_INVALID);
     a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data", "pub.asc", NULL, NULL);     /* not a signature */
     CHECK(a.status == MAILSIG_ERROR);
-    a = run(helper, MAILSIG_PGP, MAILSIG_CLEAR, "clear.asc", NULL, "pub.asc", NULL, NULL);
+    int body = -1;
+    a = run(helper, MAILSIG_PGP, MAILSIG_CLEAR, "clear.asc", NULL, "pub.asc", NULL, &body);
     CHECK(a.status == MAILSIG_VALID && fpr && !strcmp(a.id, fpr));
+    /* the text exactly as verified comes back (Mail shows it instead of the part) */
+    CHECK(body >= 0);
+    if (body >= 0) {
+        char bt[100] = "";
+        ssize_t br = pread(body, bt, sizeof bt - 1, 0);
+        CHECK(br == 15 && !memcmp(bt, "Hola, firmado.\n", 15));
+        close(body);
+    }
+    /* an armor header other than Hash: is refused (it would be shown but never hashed) */
+    a = run(helper, MAILSIG_PGP, MAILSIG_CLEAR, "clear-comment.asc", NULL, "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_ERROR && !strcmp(a.reason, "armor-header"));
+    /* a detached signature with anything after it: text after the armor, or another packet after a binary signature */
+    a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data.bsig", "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_VALID);
+    a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data-trail.sig", "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_ERROR && !strcmp(a.reason, "trailing-data"));
+    a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data-pkt.bsig", "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_ERROR && !strcmp(a.reason, "trailing-data"));
     a = run(helper, MAILSIG_PGP, MAILSIG_CLEAR, "clear-changed.asc", NULL, "pub.asc", NULL, NULL);
     CHECK(a.status == MAILSIG_INVALID);
     free(fpr);
@@ -210,7 +233,8 @@ static void test_smime(const char *helper) {
         sh("cd %s && printf 'subjectAltName=email:Ana@Sig.example\\nkeyUsage=digitalSignature\\nextendedKeyUsage=emailProtection\\n' > ext && "
            "openssl x509 -req -in me.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out me.pem -days 30 -extfile ext >/dev/null 2>&1", tmp) ||
         sh("cd %s && openssl cms -sign -binary -in data -signer me.pem -inkey me.key -outform DER -out data.p7s >/dev/null 2>&1", tmp) ||
-        sh("cd %s && openssl cms -sign -binary -nodetach -in data -signer me.pem -inkey me.key -outform DER -out data.p7m >/dev/null 2>&1", tmp)) {
+        sh("cd %s && openssl cms -sign -binary -nodetach -in data -signer me.pem -inkey me.key -outform DER -out data.p7m >/dev/null 2>&1", tmp) ||
+        sh("cd %s && cp data.p7s trail.p7s && printf 'X' >> trail.p7s && cp data.p7m trail.p7m && printf '\\0\\0' >> trail.p7m", tmp)) {
         printf("  smime: skipped: openssl could not make the test certificates\n");
         return;
     }
@@ -223,6 +247,11 @@ static void test_smime(const char *helper) {
     run_from = "ana@sig.example";
     a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "data", "data.p7s", NULL, NULL, NULL);       /* no authority */
     CHECK(a.status == MAILSIG_UNKNOWN && !strcmp(a.email, "ana@sig.example"));
+    /* one DER object to its last byte: anything appended is refused */
+    a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "data", "trail.p7s", NULL, "ca.pem", NULL);
+    CHECK(a.status == MAILSIG_ERROR && !strcmp(a.reason, "trailing-data"));
+    a = run(helper, MAILSIG_SMIME, MAILSIG_OPAQUE, "trail.p7m", NULL, NULL, "ca.pem", NULL);
+    CHECK(a.status == MAILSIG_ERROR && !strcmp(a.reason, "trailing-data"));
     a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "changed", "data.p7s", NULL, "ca.pem", NULL);
     CHECK(a.status == MAILSIG_INVALID);
     a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "data", "data", NULL, "ca.pem", NULL);

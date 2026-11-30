@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HtmlView, TextView } from './HtmlView.jsx';
 import { Sheet } from './Setup.jsx';
 import { listDate, fullDate, addrShort, formatSize, openPath, revealPath, safeName } from './util.js';
-import { banner as safetyBanner, blocks as safetyBlocks, trackerNote, signedState } from './safetymodel.js';
+import { banner as safetyBanner, blocks as safetyBlocks, trackerNote, signedState, verifiedText } from './safetymodel.js';
 
 function Banner({ color, children }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: color }}>{children}</View>;
@@ -154,14 +154,14 @@ function SafetyBanner({ warn, onSafety, msg }) {
 }
 
 // A signed message's badge (docs/MAIL.md "Signatures"): lord-mailsig checks it when the message opens, in its sandbox.
-function SignedBadge({ msg }) {
+function SignedBadge({ msg, onResult }) {
   const th = useTheme();
   const [res, setRes] = useState(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
     let live = true;
     setRes(null); setMore(false);
-    if (msg.sig) mailRequest('sig-verify', { acct: msg.acct, folder: msg.folder, uid: msg.uid }).then((r) => { if (live) setRes(r.sig || { status: 'error' }); }).catch(() => { if (live) setRes({ status: 'error' }); });
+    if (msg.sig) mailRequest('sig-verify', { acct: msg.acct, folder: msg.folder, uid: msg.uid }).then((r) => { if (live) { const v = { ...(r.sig || { status: 'error' }), body: r.body }; setRes(v); onResult?.(v); } }).catch(() => { if (live) setRes({ status: 'error' }); });
     return () => { live = false; };
   }, [msg.uid, msg.folder, msg.acct]);
   if (!msg.sig) return null;
@@ -194,6 +194,10 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
   const blocked = safetyBlocks(cfg, msg);
   const tracks = trackerNote(msg);
   const link = (l) => onLink(blocked ? { ...l, blocked: true } : l);
+  // a clearsigned message signed as a whole shows the text exactly as verified (safetymodel.js verifiedText)
+  const [sigRes, setSigRes] = useState(null);
+  useEffect(() => { setSigRes(null); }, [msg.uid, msg.folder, msg.acct]);
+  const shownText = verifiedText(msg, sigRes) ?? msg.text;
   if (collapsed) {
     return (
       <View onClick={onExpand} style={{ paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, backgroundColor: th.control, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -221,7 +225,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
           {width > 420 ? null : <Text style={{ fontSize: 11, color: th.textDim }}>{fullDate(msg.date)}</Text>}
         </View>
       </View>
-      <SignedBadge msg={msg} />
+      <SignedBadge msg={msg} onResult={setSigRes} />
       <View style={{ height: 1, backgroundColor: th.separator }} />
       {warn ? <SafetyBanner warn={warn} onSafety={onSafety} msg={msg} /> : null}
       {nRemote > 0 && !showRemote && (
@@ -240,7 +244,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
       {msg.invite ? <Invite msg={msg} /> : null}
       <Attachments msg={msg} blocked={blocked} />
       {msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={link} text={msg.text} />
-        : <TextView text={msg.text} onLink={link} width={width} />}
+        : <TextView text={shownText} onLink={link} width={width} />}
       {msg.unsubscribe ? <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.unsubscribeHint')}</Text> : null}
     </View>
   );

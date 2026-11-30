@@ -1,6 +1,6 @@
 // mail_safety_model_test.mjs — apps/mail/safetymodel.js: the scam warning banner, Show anyway, blocked senders, reports.
 import assert from 'node:assert/strict';
-import { signedState, safetyKey, isShown, blocks, banner, withShown, withBlocked, withoutBlocked, withReport, trackerNote, MAX_SHOWN, MAX_BLOCKED, MAX_REPORTS, REASON_ORDER } from '../../apps/mail/safetymodel.js';
+import { verifiedText, signedState, safetyKey, isShown, blocks, banner, withShown, withBlocked, withoutBlocked, withReport, trackerNote, MAX_SHOWN, MAX_BLOCKED, MAX_REPORTS, REASON_ORDER } from '../../apps/mail/safetymodel.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -56,4 +56,11 @@ eq(sm(true, 'ana@x.example', 'invalid').tone, 'bad', 'invalid');
 eq(sm(true, 'ana@x.example', 'unknown').key, 'mail.signed.unknownPgp', 'unknown key');
 eq(signedState({ sig: { kind: 'smime', whole: true }, from: [] }, { status: 'valid', email: 'a@b.example' }).key, 'mail.signed.notSender', 'no From: not valid');
 eq(signedState({ uid: 1 }, null), null, 'not signed');
+// a clearsigned message signed as a whole shows only the verified text
+const cm = (whole, mode = 'clear') => ({ sig: { kind: 'pgp', mode, whole }, text: 'RAW' });
+eq(verifiedText(cm(true), { status: 'valid', body: 'hello' }), 'hello', 'verified body shown');
+eq(verifiedText(cm(true), { status: 'unknown', body: 'hello' }), null, 'not valid: raw part');
+eq(verifiedText(cm(false), { status: 'valid', body: 'hello' }), null, 'a part: raw');
+eq(verifiedText(cm(true, 'detached'), { status: 'valid', body: 'x' }), null, 'only clearsigned');
+eq(verifiedText(cm(true), { status: 'valid' }), null, 'no body: raw');
 console.log(`mail-safety-model-test: ${n} checks ok`);

@@ -6,7 +6,8 @@
  * clearsigned text with nothing but blank space around the armor. A signed part anywhere else (inside a
  * multipart/mixed next to unsigned parts, a forwarded message, a clearsigned block inside other text) is SIGD_PART:
  * Mail then says only that a part is signed, never that the message is, so unsigned text around a signed part can't
- * borrow its badge. */
+ * borrow its badge. A multipart/signed counts only with exactly two parts, the second a single part of the type its
+ * protocol parameter names (RFC 1847); any other shape is not a signature. */
 #ifndef LORD_MAIL_SIGDETECT_H
 #define LORD_MAIL_SIGDETECT_H
 

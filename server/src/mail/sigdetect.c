@@ -37,6 +37,13 @@ static int protocol_kind(const MimePart *p) {
     return 0;
 }
 
+/* the signature part's own type agrees with the protocol parameter */
+static int sig_type_ok(const MimePart *b, int k) {
+    if (strcmp(b->type, "application")) return 0;
+    if (k == MAILSIG_PGP) return !strcmp(b->subtype, "pgp-signature");
+    return !strcmp(b->subtype, "pkcs7-signature") || !strcmp(b->subtype, "x-pkcs7-signature");
+}
+
 static int opaque_signed(const MimePart *p) {
     if (strcmp(p->type, "application") || (strcmp(p->subtype, "pkcs7-mime") && strcmp(p->subtype, "x-pkcs7-mime"))) return 0;
     char ct[600], st[40] = "";
@@ -60,12 +67,16 @@ int mime_sig_detect(const MimeMsg *mm, int *kind, int *mode, int *pa, int *pb) {
         const MimePart *p = &mm->parts[i];
         int scope = i == 0 ? SIGD_WHOLE : SIGD_PART;
         if (!strcmp(p->type, "multipart") && !strcmp(p->subtype, "signed")) {
-            int k = protocol_kind(p), a = -1, b = -1, kids = 0;
+            /* RFC 1847: exactly two parts, the signed one (with whatever it holds) and the signature, a single part of the
+             * type the protocol parameter names; anything else is not a signature at all */
+            int k = protocol_kind(p), a = -1, b = -1, kids = 0, leaf = 1;
             for (int j = i + 1; j < mm->nparts; j++) if (mm->parts[j].parent == i) { kids++; if (a < 0) a = j; else if (b < 0) b = j; }
-            if (k && a >= 0 && b >= 0) {
+            for (int j = 0; b >= 0 && j < mm->nparts; j++) if (mm->parts[j].parent == b) leaf = 0;
+            if (k && kids == 2 && leaf && sig_type_ok(&mm->parts[b], k) && !mm->truncated) {
                 *kind = k; *mode = MAILSIG_DETACHED; *pa = a; *pb = b;
-                return kids == 2 ? scope : SIGD_PART;                 /* a third part is not covered */
+                return scope;
             }
+            continue;
         }
         if (opaque_signed(p)) { *kind = MAILSIG_SMIME; *mode = MAILSIG_OPAQUE; *pa = i; *pb = -1; return scope; }
         if (clearsigned_part(p)) {

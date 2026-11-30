@@ -2639,8 +2639,6 @@ static void test_scam(void) {
         CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && k == MAILSIG_PGP && md == MAILSIG_DETACHED && pa == 1 && pb == 2);
         mime_parse(WRAPPED, strlen(WRAPPED), mm);
         CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_PART);
-        mime_parse(THREE, strlen(THREE), mm);
-        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_PART && k == MAILSIG_SMIME);
         mime_parse(CLEAR, strlen(CLEAR), mm);
         CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && md == MAILSIG_CLEAR);
         mime_parse(CLEAR_TAIL, strlen(CLEAR_TAIL), mm);
@@ -2651,6 +2649,31 @@ static void test_scam(void) {
         CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && md == MAILSIG_OPAQUE);
         mime_parse(PLAIN, strlen(PLAIN), mm);
         CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        /* RFC 1847's shape only: a third part, a signature that has parts, or a signature of another type is no signature */
+        static const char *SIG_MULTI =
+            "Content-Type: multipart/signed; protocol=\"application/pgp-signature\"; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nsigned\r\n--S\r\nContent-Type: multipart/mixed; boundary=\"X\"\r\n\r\n"
+            "--X\r\nContent-Type: application/pgp-signature\r\n\r\nSIG\r\n--X\r\nContent-Type: text/plain\r\n\r\nunsigned\r\n--X--\r\n--S--\r\n";
+        static const char *SIG_TYPE =
+            "Content-Type: multipart/signed; protocol=\"application/pgp-signature\"; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nsigned\r\n--S\r\nContent-Type: text/plain\r\n\r\nnot a signature\r\n--S--\r\n";
+        static const char *SIG_MIXTYPE =
+            "Content-Type: multipart/signed; protocol=\"application/pgp-signature\"; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nsigned\r\n--S\r\nContent-Type: application/pkcs7-signature\r\n\r\nSIG\r\n--S--\r\n";
+        static const char *SIG_NESTED_A =
+            "Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: multipart/mixed; boundary=\"M\"\r\n\r\n--M\r\nContent-Type: text/plain\r\n\r\na\r\n--M\r\n"
+            "Content-Type: image/png\r\n\r\nPNG\r\n--M--\r\n--S\r\nContent-Type: application/x-pkcs7-signature\r\n\r\nSIG\r\n--S--\r\n";
+        mime_parse(THREE, strlen(THREE), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        mime_parse(SIG_MULTI, strlen(SIG_MULTI), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        mime_parse(SIG_TYPE, strlen(SIG_TYPE), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        mime_parse(SIG_MIXTYPE, strlen(SIG_MIXTYPE), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        mime_parse(SIG_NESTED_A, strlen(SIG_NESTED_A), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && k == MAILSIG_SMIME && pa == 1);
         CHECK(!mime_clearsigned_alone("-----BEGIN PGP SIGNED MESSAGE-----\nx\n-----END PGP SIGNATURE-----\n-----BEGIN PGP SIGNED MESSAGE-----\ny\n-----END PGP SIGNATURE-----\n", 136));
         free(mm);
     }

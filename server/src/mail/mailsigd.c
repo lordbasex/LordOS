@@ -20,17 +20,19 @@
 
 /* ---- waiting for lord-server's answer ---- */
 
-typedef struct { uint32_t id; int done; char json[MAILSIG_LINE_MAX + 128]; } SPend;
+typedef struct { uint32_t id; int done, fd; char json[MAILSIG_LINE_MAX + 128]; } SPend;
+#define BODY_MAX (2u << 20)            /* a clearsigned text shown as verified */
 static SPend spend[8];
 static pthread_mutex_t smu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t scv = PTHREAD_COND_INITIALIZER;
 static uint32_t next_id = 1;
 
-void sig_on_result(uint32_t id, const char *json, size_t len) {
+void sig_on_result(uint32_t id, const char *json, size_t len, int *fd) {
     pthread_mutex_lock(&smu);
     for (int i = 0; i < 8; i++) {
         if (spend[i].id != id || spend[i].done) continue;
         spend[i].done = 1;
+        if (fd && *fd >= 0) { spend[i].fd = *fd; *fd = -1; }
         snprintf(spend[i].json, sizeof spend[i].json, "%.*s", (int)(len < sizeof spend[i].json ? len : sizeof spend[i].json - 1), json ? json : "");
     }
     pthread_cond_broadcast(&scv);
@@ -63,7 +65,10 @@ static int keyring_fd(void) {
 }
 
 /* one check through lord-server; the answer's JSON into out (or an error JSON) */
-static void sig_check(int kind, int mode, const char *from, const char *data, size_t dl, const char *sig, size_t sl, char *out, size_t cap) {
+static void sig_check(int kind, int mode, const char *from, const char *data, size_t dl, const char *sig, size_t sl, char *out, size_t cap,
+                      char **body, size_t *blen) {
+    *body = NULL;
+    *blen = 0;
     snprintf(out, cap, "{\"status\":\"error\",\"reason\":\"helper\"}");
     int fds[3] = { doc_memfd("lord-maild-signed", data, dl), mode == MAILSIG_DETACHED ? doc_memfd("lord-maild-sig", sig, sl) : -1,
                    kind == MAILSIG_PGP ? keyring_fd() : -1 };
@@ -74,7 +79,7 @@ static void sig_check(int kind, int mode, const char *from, const char *data, si
     int slot = -1;
     for (int i = 0; i < 8; i++) if (!spend[i].id) { slot = i; break; }
     uint32_t id = 0;
-    if (slot >= 0 && ok) { id = next_id++; if (!id) id = next_id++; spend[slot] = (SPend){ id, 0, "" }; }
+    if (slot >= 0 && ok) { id = next_id++; if (!id) id = next_id++; spend[slot] = (SPend){ id, 0, -1, "" }; }
     pthread_mutex_unlock(&smu);
     if (id) {
         JBuf j;
@@ -92,8 +97,18 @@ static void sig_check(int kind, int mode, const char *from, const char *data, si
         while (!spend[slot].done) if (pthread_cond_timedwait(&scv, &smu, &dlm) == ETIMEDOUT) break;
         if (spend[slot].done && spend[slot].json[0] == '{') snprintf(out, cap, "%s", spend[slot].json);
         else snprintf(out, cap, "{\"status\":\"error\",\"reason\":\"timeout\"}");
+        int bfd = spend[slot].fd;
+        spend[slot].fd = -1;
         spend[slot].id = 0;
         pthread_mutex_unlock(&smu);
+        /* the clearsigned text exactly as lord-mailsig verified it (a sealed memfd from lord-server) */
+        long sz = bfd >= 0 ? doc_check_sealed(bfd, 0) : -1;
+        if (sz > 0 && (size_t)sz <= BODY_MAX && mode == MAILSIG_CLEAR && (*body = malloc((size_t)sz + 1))) {
+            size_t n = 0;
+            while (n < (size_t)sz) { ssize_t r = pread(bfd, *body + n, (size_t)sz - n, (off_t)n); if (r < 0 && errno == EINTR) continue; if (r <= 0) break; n += (size_t)r; }
+            if (n == (size_t)sz) { (*body)[n] = 0; *blen = n; } else { free(*body); *body = NULL; }
+        }
+        if (bfd >= 0) close(bfd);
     } else if (slot < 0) snprintf(out, cap, "{\"status\":\"error\",\"reason\":\"busy\"}");
     for (int i = 0; i < 3; i++) if (fds[i] >= 0) close(fds[i]);
 }
@@ -105,13 +120,16 @@ void sig_verify_request(uint32_t id, const JVal *args) {
     size_t dl = 0, sl = 0;
     if (msg_sig_parts(id, args, &kind, &mode, &data, &dl, &sig, &sl, from, sizeof from)) return;     /* it answered */
     char res[MAILSIG_LINE_MAX + 128];
-    sig_check(kind, mode, from, data, dl, sig, sl, res, sizeof res);
+    char *body;
+    size_t blen;
+    sig_check(kind, mode, from, data, dl, sig, sl, res, sizeof res, &body, &blen);
     free(data);
     free(sig);
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"sig\":");
     jb_raw(&b, res);
+    if (body) { jb_raw(&b, ",\"body\":"); jb_strn(&b, body, blen); free(body); }
     jb_raw(&b, "}");
     reply_done(id, &b);
 }
