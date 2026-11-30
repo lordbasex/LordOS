@@ -29,7 +29,7 @@ export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMe
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands } from './hands.jsx';
 import { HandsPrompt, HandsBanner, HandsCursor } from './hands.jsx';
 export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor, writingRun } from './writing.jsx';
-export { writingEnabled } from './writingmodel.js';
+export { writingEnabled, TRANSLATE_LANGS } from './writingmodel.js';
 export { liveSpeech } from './livespeech.jsx';
 export { speak, stopSpeaking, pauseSpeaking, replaySpeaking, closePlayer, saveSpeech, speaking, player, speakSelection, speakAvailable, registerSelection, speechMenu, speechItems, useMenusWithSpeech, voiceSettings, VOICE_DEFAULTS, previewVoice, tryVoice } from './voice.js';
 export { VOICE_LANGS, VOICES, voiceLabel, voicePackage, modelPackage, hasVoice, PREVIEWS_PACKAGE } from './voicecatalog.js';

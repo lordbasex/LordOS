@@ -26,5 +26,8 @@
   "brain.usedBy": "Le funzioni di Lumo: {list} e «Indaga con Lumo» di Monitor",
   "brain.tryNeeds": "Per provarlo, attiva Scrittura o Sentinela.",
   "panel.tip4b": "Suggerimento: il modello Qwen3 4B migliora e traduce meglio dell’1.7B (Impostazioni → IA → Cervello).",
-  "settings.terminal": "Anche in un terminale: lumo correct \"testo\", lumo translate en \"testo\" (lumo --help)."
+  "settings.terminal": "Anche in un terminale: lumo correct \"testo\", lumo translate en \"testo\" (lumo --help).",
+  "action.formal": "Rendi più formale",
+  "action.friendly": "Rendi più cordiale",
+  "action.answer": "Rispondi a ogni domanda"
 }

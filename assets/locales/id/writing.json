@@ -26,5 +26,8 @@
   "brain.usedBy": "Fungsi Lumo: {list}, dan “Selidiki dengan Lumo” di Monitor",
   "brain.tryNeeds": "Untuk mencobanya, aktifkan Menulis atau Sentinela.",
   "panel.tip4b": "Tips: model Qwen3 4B memperbaiki dan menerjemahkan lebih baik daripada 1.7B (Pengaturan → AI → Otak).",
-  "settings.terminal": "Juga di terminal: lumo correct \"teks\", lumo translate en \"teks\" (lumo --help)."
+  "settings.terminal": "Juga di terminal: lumo correct \"teks\", lumo translate en \"teks\" (lumo --help).",
+  "action.formal": "Buat lebih formal",
+  "action.friendly": "Buat lebih ramah",
+  "action.answer": "Jawab setiap pertanyaan"
 }

@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo의 기능: {list}, 그리고 모니터의 “Lumo로 조사”",
   "brain.tryNeeds": "사용해 보려면 글쓰기 또는 Sentinela를 켜세요.",
   "panel.tip4b": "팁: Qwen3 4B 모델은 1.7B보다 더 잘 다듬고 번역합니다(설정 → AI → 뇌).",
-  "settings.terminal": "터미널에서도 쓸 수 있습니다: lumo correct \"텍스트\", lumo translate en \"텍스트\" (lumo --help)."
+  "settings.terminal": "터미널에서도 쓸 수 있습니다: lumo correct \"텍스트\", lumo translate en \"텍스트\" (lumo --help).",
+  "action.formal": "더 격식 있게",
+  "action.friendly": "더 친근하게",
+  "action.answer": "모든 질문에 답하기"
 }

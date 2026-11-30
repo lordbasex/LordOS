@@ -7,6 +7,9 @@ import { HtmlView, TextView } from './HtmlView.jsx';
 import { Sheet } from './Setup.jsx';
 import { listDate, fullDate, addrShort, formatSize, openPath, revealPath, safeName } from './util.js';
 import { banner as safetyBanner, blocks as safetyBlocks, trackerNote, signedState, verifiedText } from './safetymodel.js';
+import { MessageLumo, langName } from './Lumo.jsx';
+import { useMailLumo } from './lumostore.js';
+import { findOwnCopy } from './lumomodel.js';
 
 function Banner({ color, children }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: color }}>{children}</View>;
@@ -176,8 +179,24 @@ function SignedBadge({ msg, onResult }) {
   );
 }
 
-export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, collapsed, onExpand }) {
+// The person's own-language copy of a reply Lumo translated (kept on this computer, never sent)
+function OwnCopy({ copy }) {
   const th = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ gap: 4 }}>
+      <Text onClick={() => setOpen(!open)} style={{ fontSize: 12, color: th.accent, textAlign: 'start' }}>{`✦ ${t(open ? 'mail.lumo.ownHide' : 'mail.lumo.ownShow', { lang: langName(copy.lang) })}`}</Text>
+      {open ? <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control }}><Text style={{ fontSize: 13, lineHeight: 19, color: th.text, textAlign: 'start', whiteSpace: 'pre-wrap' }}>{copy.text}</Text></View> : null}
+    </View>
+  );
+}
+
+export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, collapsed, onExpand, thread, onReply }) {
+  const th = useTheme();
+  const lumoPrefs = useMailLumo();
+  const [translated, setTranslated] = useState(null);     // Lumo's translation shown instead of the original
+  useEffect(() => { setTranslated(null); }, [msg.uid, msg.folder, msg.acct]);
+  const own = findOwnCopy(lumoPrefs.own, msg);
   const [remote, setRemote] = useState(false);
   const sender = msg.from?.[0]?.email?.toLowerCase() || '';
   const trusted = (cfg.trustedSenders || []).includes(sender);
@@ -241,9 +260,12 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
           <Text style={{ fontSize: 12, color: th.text, flex: 1 }}>{`⚠ ${t('mail.links.warning', { count: warns.length })}`}</Text>
         </Banner>
       )}
+      {own ? <OwnCopy copy={own} /> : null}
+      <MessageLumo msg={msg} thread={thread} onTranslated={setTranslated} onReply={onReply} />
       {msg.invite ? <Invite msg={msg} /> : null}
       <Attachments msg={msg} blocked={blocked} />
-      {msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={link} text={msg.text} />
+      {translated ? <TextView text={translated.text} onLink={link} width={width} />
+        : msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={link} text={msg.text} />
         : <TextView text={shownText} onLink={link} width={width} />}
       {msg.unsubscribe ? <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.unsubscribeHint')}</Text> : null}
     </View>

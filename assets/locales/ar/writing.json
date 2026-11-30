@@ -26,5 +26,8 @@
   "brain.usedBy": "وظائف Lumo: {list}، و«التحقيق مع Lumo» في المراقب",
   "brain.tryNeeds": "لتجربته، فعّل الكتابة أو Sentinela.",
   "panel.tip4b": "نصيحة: نموذج Qwen3 4B يحسّن ويترجم أفضل من 1.7B (الإعدادات ← الذكاء الاصطناعي ← الدماغ).",
-  "settings.terminal": "متاح أيضًا في الطرفية: lumo correct \"نص\"، lumo translate en \"نص\" (lumo --help)."
+  "settings.terminal": "متاح أيضًا في الطرفية: lumo correct \"نص\"، lumo translate en \"نص\" (lumo --help).",
+  "action.formal": "جعله أكثر رسمية",
+  "action.friendly": "جعله أكثر ودًّا",
+  "action.answer": "الإجابة عن كل سؤال"
 }

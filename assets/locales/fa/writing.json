@@ -26,5 +26,8 @@
   "brain.usedBy": "قابلیت‌های Lumo: {list} و «بررسی با Lumo» در مانیتور",
   "brain.tryNeeds": "برای امتحان، نوشتن یا Sentinela را روشن کنید.",
   "panel.tip4b": "نکته: مدل Qwen3 4B بهتر از 1.7B بهبود می‌دهد و ترجمه می‌کند (تنظیمات ← هوش مصنوعی ← مغز).",
-  "settings.terminal": "در پایانه هم هست: lumo correct \"متن\"، lumo translate en \"متن\" (lumo --help)."
+  "settings.terminal": "در پایانه هم هست: lumo correct \"متن\"، lumo translate en \"متن\" (lumo --help).",
+  "action.formal": "رسمی‌تر کن",
+  "action.friendly": "دوستانه‌تر کن",
+  "action.answer": "پاسخ به همهٔ پرسش‌ها"
 }

@@ -91,7 +91,9 @@ export function writingRun({ action, target = null, text }, onState) {
 // a hint toward 4B under those two actions
 const tip4b = (job) => /^qwen3-1\.7b/.test(String(job.model || '')) && (job.action === 'improve' || job.action === 'translate');
 
-const TITLE = { fix: 'writing.action.fix', improve: 'writing.action.improve', shorter: 'writing.action.shorter' };
+const TITLE = { fix: 'writing.action.fix', improve: 'writing.action.improve', shorter: 'writing.action.shorter',
+  // (0.8.9.6.4) Mail's Lumo menu (apps/mail/Lumo.jsx): the same panel for a tone or for "answer every question"
+  formal: 'writing.action.formal', friendly: 'writing.action.friendly', answer: 'writing.action.answer' };
 
 // The panel, at { x, y } of the field's box (anchor), above the windows; bounds as the field's menu has them.
 // job: { action, target, text, model }; onReplace(text) → false when the field's text changed meanwhile (none: no

@@ -26,5 +26,8 @@
   "brain.usedBy": "De functies van Lumo: {list}, en ‘Onderzoeken met Lumo’ in Monitor",
   "brain.tryNeeds": "Zet Schrijven of Sentinela aan om het te proberen.",
   "panel.tip4b": "Tip: het model Qwen3 4B verbetert en vertaalt beter dan 1.7B (Instellingen → AI → Brein).",
-  "settings.terminal": "Ook in een terminal: lumo correct \"tekst\", lumo translate en \"tekst\" (lumo --help)."
+  "settings.terminal": "Ook in een terminal: lumo correct \"tekst\", lumo translate en \"tekst\" (lumo --help).",
+  "action.formal": "Formeler maken",
+  "action.friendly": "Vriendelijker maken",
+  "action.answer": "Elke vraag beantwoorden"
 }

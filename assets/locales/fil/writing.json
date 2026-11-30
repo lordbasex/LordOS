@@ -26,5 +26,8 @@
   "brain.usedBy": "Mga function ni Lumo: {list}, at ang “Imbestigahan gamit ang Lumo” ng Monitor",
   "brain.tryNeeds": "Para subukan ito, i-on ang Pagsusulat o Sentinela.",
   "panel.tip4b": "Tip: mas mahusay magpabuti at magsalin ang model na Qwen3 4B kaysa sa 1.7B (Mga Setting → AI → Utak).",
-  "settings.terminal": "Mayroon din sa terminal: lumo correct \"teksto\", lumo translate en \"teksto\" (lumo --help)."
+  "settings.terminal": "Mayroon din sa terminal: lumo correct \"teksto\", lumo translate en \"teksto\" (lumo --help).",
+  "action.formal": "Gawing mas pormal",
+  "action.friendly": "Gawing mas magiliw",
+  "action.answer": "Sagutin ang bawat tanong"
 }

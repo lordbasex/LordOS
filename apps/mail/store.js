@@ -6,7 +6,7 @@
 import { createStore, useStore, isolatedPim, settings, mailAccounts } from '@lordos/sdk';
 import { normalizeSignatures, normalizeTemplates } from './sigmodel.js';
 
-function fileStore(file, key, normalize) {
+export function fileStore(file, key, normalize) {
   const read = () => {
     try {
       if (isolatedPim()) {

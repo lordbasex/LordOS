@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo के फ़ंक्शन: {list}, और मॉनिटर का “Lumo से जाँचें”",
   "brain.tryNeeds": "आज़माने के लिए लेखन या Sentinela चालू करें।",
   "panel.tip4b": "सुझाव: Qwen3 4B मॉडल 1.7B से बेहतर सुधारता और अनुवाद करता है (सेटिंग्स → AI → दिमाग़)।",
-  "settings.terminal": "टर्मिनल में भी: lumo correct \"टेक्स्ट\", lumo translate en \"टेक्स्ट\" (lumo --help)।"
+  "settings.terminal": "टर्मिनल में भी: lumo correct \"टेक्स्ट\", lumo translate en \"टेक्स्ट\" (lumo --help)।",
+  "action.formal": "अधिक औपचारिक बनाएँ",
+  "action.friendly": "अधिक मैत्रीपूर्ण बनाएँ",
+  "action.answer": "हर सवाल का जवाब दें"
 }

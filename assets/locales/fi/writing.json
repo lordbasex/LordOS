@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumon toiminnot: {list} sekä Monitorin ”Tutki Lumolla”",
   "brain.tryNeeds": "Kokeile ottamalla Kirjoittaminen tai Sentinela käyttöön.",
   "panel.tip4b": "Vinkki: Qwen3 4B -malli parantaa ja kääntää paremmin kuin 1.7B (Asetukset → Tekoäly → Aivot).",
-  "settings.terminal": "Myös päätteessä: lumo correct \"teksti\", lumo translate en \"teksti\" (lumo --help)."
+  "settings.terminal": "Myös päätteessä: lumo correct \"teksti\", lumo translate en \"teksti\" (lumo --help).",
+  "action.formal": "Tee muodollisemmaksi",
+  "action.friendly": "Tee ystävällisemmäksi",
+  "action.answer": "Vastaa jokaiseen kysymykseen"
 }

@@ -138,7 +138,7 @@ static void start(DConn *c, const DMsg *m) {
     uint32_t tl = 0;
     const char *text = dr_str(&r, &tl);
     int a = r.err ? 0 : wr_action(action);
-    if (!a || (a == WR_TRANSLATE ? !wr_language(target) : target[0] != 0) || lumo_text_ok(text, tl)) {
+    if (!a || !wr_target_ok(a, target) || lumo_text_ok(text, tl)) {
         dbus_error(c, m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments");
         return;
     }
@@ -151,7 +151,7 @@ static void start(DConn *c, const DMsg *m) {
     Job *slot = NULL;
     for (int i = 0; i < WRITEBUS_JOBS && !slot; i++) if (!jobs[i].id) slot = &jobs[i];
     if (!slot) { dbus_error(c, m, LUMO_ERR_BUSY, "busy"); return; }
-    int id = llm_submit_write(model, action, a == WR_TRANSLATE ? target : "", text);
+    int id = llm_submit_write(model, action, wr_has_target(a) ? target : "", text);
     if (id <= 0) { dbus_error(c, m, errno == EBUSY ? LUMO_ERR_BUSY : "org.freedesktop.DBus.Error.Failed", "not queued"); return; }
     slot->id = id;
     snprintf(slot->owner, sizeof slot->owner, "%s", m->sender);

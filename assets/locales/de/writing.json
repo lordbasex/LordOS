@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumos Funktionen: {list} und „Mit Lumo untersuchen“ im Monitor",
   "brain.tryNeeds": "Zum Ausprobieren Schreiben oder Sentinela einschalten.",
   "panel.tip4b": "Tipp: Das Modell Qwen3 4B verbessert und übersetzt besser als 1.7B (Einstellungen → KI → Gehirn).",
-  "settings.terminal": "Auch im Terminal: lumo correct \"Text\", lumo translate en \"Text\" (lumo --help)."
+  "settings.terminal": "Auch im Terminal: lumo correct \"Text\", lumo translate en \"Text\" (lumo --help).",
+  "action.formal": "Formeller formulieren",
+  "action.friendly": "Freundlicher formulieren",
+  "action.answer": "Jede Frage beantworten"
 }

@@ -26,5 +26,8 @@
   "brain.usedBy": "Các chức năng của Lumo: {list}, và “Điều tra với Lumo” của Monitor",
   "brain.tryNeeds": "Để thử, hãy bật Viết hoặc Sentinela.",
   "panel.tip4b": "Mẹo: mô hình Qwen3 4B cải thiện và dịch tốt hơn 1.7B (Cài đặt → AI → Não).",
-  "settings.terminal": "Cũng có trong terminal: lumo correct \"văn bản\", lumo translate en \"văn bản\" (lumo --help)."
+  "settings.terminal": "Cũng có trong terminal: lumo correct \"văn bản\", lumo translate en \"văn bản\" (lumo --help).",
+  "action.formal": "Trang trọng hơn",
+  "action.friendly": "Thân thiện hơn",
+  "action.answer": "Trả lời mọi câu hỏi"
 }

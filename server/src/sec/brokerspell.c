@@ -147,7 +147,7 @@ static void write_req(int conn, int fd, uint32_t reqid, char *payload, uint32_t 
         const char *action = part[0], *target = part[1], *text = part[2];
         size_t tl = (size_t)(payload + len - text);
         int a = wr_action(action);
-        if (!a || strlen(text) != tl || (a == WR_TRANSLATE ? !wr_language(target) : target[0] != 0) || lumo_text_ok(text, tl)) {
+        if (!a || strlen(text) != tl || !wr_target_ok(a, target) || lumo_text_ok(text, tl)) {
             reply(fd, reqid, BST_ERROR, "sys.badArgument");
             return;
         }
@@ -157,7 +157,7 @@ static void write_req(int conn, int fd, uint32_t reqid, char *payload, uint32_t 
         const char *why;
         /* error codes of errors.json: Writing turned off or no model → llm.noModel, no engine → llm.noEngine */
         if (writebus_model_now(model, &why)) { reply(fd, reqid, BST_ERROR, !strcmp(why, "no-engine") ? "llm.noEngine" : "llm.noModel"); return; }
-        int id = llm_submit_write(model, action, a == WR_TRANSLATE ? target : "", text);
+        int id = llm_submit_write(model, action, wr_has_target(a) ? target : "", text);
         if (id <= 0) { reply(fd, reqid, BST_ERROR, errno == EBUSY ? "llm.busy" : "llm.failed"); return; }
         *slot = id;
         reply_id(fd, reqid, id);

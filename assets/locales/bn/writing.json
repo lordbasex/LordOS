@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo-র ফাংশন: {list}, এবং মনিটরের “Lumo দিয়ে তদন্ত”",
   "brain.tryNeeds": "চেষ্টা করতে লেখা বা Sentinela চালু করুন।",
   "panel.tip4b": "টিপ: Qwen3 4B মডেল 1.7B-এর চেয়ে ভালো উন্নত ও অনুবাদ করে (সেটিংস → AI → মস্তিষ্ক)।",
-  "settings.terminal": "টার্মিনালেও আছে: lumo correct \"টেক্সট\", lumo translate en \"টেক্সট\" (lumo --help)।"
+  "settings.terminal": "টার্মিনালেও আছে: lumo correct \"টেক্সট\", lumo translate en \"টেক্সট\" (lumo --help)।",
+  "action.formal": "আরও আনুষ্ঠানিক করুন",
+  "action.friendly": "আরও বন্ধুত্বপূর্ণ করুন",
+  "action.answer": "প্রতিটি প্রশ্নের উত্তর দিন"
 }

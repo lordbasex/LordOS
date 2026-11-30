@@ -9,7 +9,7 @@ import {
   View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm,
   Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, MenuButton, Segmented, ContextMenu, direction, textDirection,
   mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
-  accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim,
+  accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim, locale,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, SignInAgain, Sheet } from './Setup.jsx';
@@ -23,6 +23,13 @@ import { scheduledRows } from './schedulemodel.js';
 import { FolderPane, Rail } from './Pane.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
+import { InboxSummarySheet } from './Lumo.jsx';
+import { mailLumo } from './lumostore.js';
+import { needsTranslation } from './lumomodel.js';
+
+// the language a reply to msg goes out in, when Lumo should translate it (Settings → Lumo, and the sender's language
+// isn't the person's); '' otherwise
+const lumoReplyLang = (msg) => (mailLumo.get().replyInTheirs ? needsTranslation(msg.text || '', locale.get().lang) : '');
 import { focusApplies } from './listmodel.js';
 import { useMailPrefs, setMailPref, setMailDue } from './prefs.js';
 import { dueKey, dueOf, duePresets } from './prefsmodel.js';
@@ -174,6 +181,9 @@ export function MailMain() {
   const after = () => { setSel(null); setMsg(null); setListRev((v) => v + 1); };
   const act = {
     reply: () => msg && compose(replyDraft(msg, 'reply')),
+    // Lumo's reply (a smart reply, "answer every question", or the summary's Reply): its text at the top of the draft, and
+    // the sender's language to send it in when it isn't the person's (Lumo.jsx; the person edits and sends it)
+    lumoReply: (text) => msg && compose({ ...replyDraft(msg, 'reply'), lead: text || '', replyLang: lumoReplyLang(msg) }),
     replyAll: () => msg && compose(replyDraft(msg, 'all')),
     forward: async () => {
       if (!msg) return;
@@ -375,7 +385,7 @@ export function MailMain() {
   const band = accountColor(accounts.find((a) => a.id === viewAcct)) || th.accent;
   const reading1 = single && opened && !!sel;   // one pane at a time, showing the message
   const wide = rootW >= 1180;                   // the command bar's labels
-  const lumo = !!writingReady();                // Summarize inbox: Stage 4; shown (off) only where Lumo can write
+  const lumo = !!writingReady();                // Summarize Inbox (Lumo.jsx): only where Lumo can write
   const commandBar = (
     <Toolbar style={{ gap: 2, paddingHorizontal: 8 }}>
       {side.narrow ? <SidebarToggle shown={side.shown} onClick={side.toggle} /> : null}
@@ -399,7 +409,7 @@ export function MailMain() {
         { label: t('mail.settings.title'), onClick: () => openSettings() },
       ]} />
       <ToolbarSpacer />
-      {lumo ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} disabled /> : null}
+      {lumo ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} onClick={() => setSheet('lumoInbox')} /> : null}
       <ToolbarButton icon={<RailGlyph kind="panel" size={16} color={prefs.myDay ? th.accent : th.text} />} active={prefs.myDay} title={t('mail.myDay.title')}
         onClick={() => setMailPref('myDay', !prefs.myDay)} />
     </Toolbar>
@@ -472,7 +482,8 @@ export function MailMain() {
               <ThreadItem key={`${x.folder}|${x.uid}`} it={x} expanded={expanded[`${x.folder}|${x.uid}`]} onToggle={() => setExpanded((e) => ({ ...e, [`${x.folder}|${x.uid}`]: !e[`${x.folder}|${x.uid}`] }))}
                 width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
             )) : null}
-            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
+            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety}
+              thread={thread.length > 1 ? thread.map((x) => (x.folder === msg.folder && x.uid === msg.uid ? msg : x)) : null} onReply={act.lumoReply} />
           </View>
         </ScrollView>
       ) : (
@@ -519,6 +530,7 @@ export function MailMain() {
       {typeof sheet === 'object' && sheet?.password && <PasswordPrompt acct={sheet.password} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.signin && <SignInAgain acct={sheet.signin} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
+      {sheet === 'lumoInbox' && <InboxSummarySheet scope={scope} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.menu === 'labels' && (
         <Sheet width={280}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: th.text }}>{t('mail.category')}</Text>

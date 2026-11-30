@@ -10,7 +10,7 @@
 import {
   View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, tOptional, wm, fs, mailRequest, mailAccounts, contacts,
   useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
-  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction,
+  accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction, writingReady, locale,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
@@ -26,6 +26,9 @@ import { mailSignatures, mailTemplates } from './store.js';
 import { sigFor, sigById, addTemplate } from './sigmodel.js';
 import { FOLLOW_DAYS, followDue } from './schedulemodel.js';
 import { replaceWord, closeSuggestion, paragraphLanguages, languageAt } from './autocorrect.js';
+import { lumoComposeItems, LanguageSheet, SendInBar, TranslateSendSheet, langName } from './Lumo.jsx';
+import { ownRange, messageText, baseLang } from './lumomodel.js';
+import { keepOwnCopy } from './lumostore.js';
 import {
   emptyDoc, docEdit, docFromText, docFromMarkdown, docToMarkdown, docToText, docToHtml, docSerialize, docParse, docImages, applySignature, docInsert,
   sigRange,
@@ -183,6 +186,8 @@ function startDoc(initial, acct, sigs) {
     const sig = sigFor(sigs, acct, initial?.kind === 'reply' || initial?.kind === 'forward' ? 'reply' : 'new');
     if (sig) d = applySignature(d, docParse(sig.doc), { place: sigs.place });
   }
+  // Lumo's reply (a smart reply or "answer every question", Lumo.jsx): at the top, for the person to edit
+  if (initial?.lead) d = docEdit(d, 0, 0, String(initial.lead), 0);
   return d;
 }
 const startSigId = (initial, acct, sigs) => initial?.src?.sigId ?? (initial?.noSignature ? '' : (sigFor(sigs, acct, initial?.kind === 'reply' || initial?.kind === 'forward' ? 'reply' : 'new')?.id || ''));
@@ -197,7 +202,7 @@ function startBody(initial, acct, sigs, format) {
     const s = format === 'plain' ? docToText(sd) : docToMarkdown(sd);
     body = `${body ? '' : '\n\n'}\n\n-- \n${s}${body ? `\n\n${body}` : ''}`.replace(/^\n\n\n/, '\n\n');
   }
-  return body;
+  return initial?.lead ? `${String(initial.lead)}${body}` : body;
 }
 
 // draft = { acct, to, cc, bcc, subject, body, format, kind, quote, inReplyTo, references, original, attachments: [path], src, draftUid, draftFolder }
@@ -234,6 +239,9 @@ export function Compose({ draft: initial }) {
   const bodyBox = useRef(null);
   const [ctx, setCtx] = useState(null);
   const [job, setJob] = useState(null);
+  // Lumo: the language this message goes out in when it isn't the one written (a reply to a mail in another language,
+  // or "Send in…"); '' none. Translated only at Send, after the person sees it (TranslateSendSheet).
+  const [sendIn, setSendIn] = useState(() => (initial?.replyLang && writingReady() ? String(initial.replyLang) : ''));
   const cidSalt = useRef(rndHex()).current;
   const set = (patch) => { dirty.current = true; setD((x) => ({ ...x, ...patch })); };
   const prefs = mailPrefs.get();
@@ -247,37 +255,37 @@ export function Compose({ draft: initial }) {
   useEffect(() => () => { for (const p of atts.current) closeFileFd(p); for (const p of Object.values(picsRef.current)) closeFileFd(p.file); }, []);
 
   // ---- what is sent ----
-  const payload = () => {
+  const payload = (x = d) => {
     const base = {
-      acct: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject,
-      ...(d.inReplyTo ? { inReplyTo: d.inReplyTo } : {}), ...(d.references ? { references: d.references } : {}),
-      ...(d.original ? { original: d.original } : {}),
-      ...(d.draftUid ? { draftUid: d.draftUid, draftFolder: d.draftFolder } : {}),
+      acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject,
+      ...(x.inReplyTo ? { inReplyTo: x.inReplyTo } : {}), ...(x.references ? { references: x.references } : {}),
+      ...(x.original ? { original: x.original } : {}),
+      ...(x.draftUid ? { draftUid: x.draftUid, draftFolder: x.draftFolder } : {}),
     };
-    const meta = d.attachments.map((p) => ({ name: attName(p) }));
-    const files = [...d.attachments];
-    if (d.format !== 'rich') {
-      const html = d.format === 'plain' ? undefined : mdToHtml(d.body);
-      const text = d.format === 'plain' ? d.body : mdToText(d.body);
+    const meta = x.attachments.map((p) => ({ name: attName(p) }));
+    const files = [...x.attachments];
+    if (x.format !== 'rich') {
+      const html = x.format === 'plain' ? undefined : mdToHtml(x.body);
+      const text = x.format === 'plain' ? x.body : mdToText(x.body);
       return { args: { ...base, text, ...(html ? { html } : {}), attachments: meta }, files, cids: {} };
     }
     // rich text: the pictures in the text go with it as inline parts (multipart/related), each by its cid
     const cids = {};
     const sigImages = [];
-    docImages(d.doc).forEach((k, i) => {
+    docImages(x.doc).forEach((k, i) => {
       const cid = `img${i + 1}.${cidSalt}`;
-      if (k.startsWith('sig:')) { cids[k] = cid; sigImages.push({ cid, id: k.slice(4) }); } else if (d.pics[k]) { cids[k] = cid; files.push(d.pics[k].file); meta.push({ name: d.pics[k].name, cid }); }
+      if (k.startsWith('sig:')) { cids[k] = cid; sigImages.push({ cid, id: k.slice(4) }); } else if (x.pics[k]) { cids[k] = cid; files.push(x.pics[k].file); meta.push({ name: x.pics[k].name, cid }); }
     });
-    const nameOf = (k) => (d.pics[k]?.name || (k.startsWith('sig:') ? t('mail.sig.logo') : ''));
-    const html = docToHtml(d.doc, { img: (k) => (cids[k] ? { cid: cids[k], name: nameOf(k), w: imgs[k]?.w, h: imgs[k]?.h } : null) });
-    const text = docToText(d.doc, { imgName: nameOf });
+    const nameOf = (k) => (x.pics[k]?.name || (k.startsWith('sig:') ? t('mail.sig.logo') : ''));
+    const html = docToHtml(x.doc, { img: (k) => (cids[k] ? { cid: cids[k], name: nameOf(k), w: imgs[k]?.w, h: imgs[k]?.h } : null) });
+    const text = docToText(x.doc, { imgName: nameOf });
     return { args: { ...base, text, html, attachments: meta, ...(sigImages.length ? { sigImages } : {}) }, files, cids };
   };
   // this window's own state, kept with a scheduled message so Edit opens it as it was written
-  const srcOf = (cids) => ({
-    v: 1, format: d.format, acct: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, kind: d.kind, sigId: d.sigId,
-    inReplyTo: d.inReplyTo, references: d.references, original: d.original, followUp: d.followUp,
-    ...(d.format === 'rich' ? { doc: docSerialize(d.doc), cids } : { body: d.body }),
+  const srcOf = (cids, x = d) => ({
+    v: 1, format: x.format, acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject, kind: x.kind, sigId: x.sigId,
+    inReplyTo: x.inReplyTo, references: x.references, original: x.original, followUp: x.followUp,
+    ...(x.format === 'rich' ? { doc: docSerialize(x.doc), cids } : { body: x.body }),
   });
 
   const saveDraft = async (quiet) => {
@@ -294,22 +302,60 @@ export function Compose({ draft: initial }) {
   useEffect(() => { const id = setInterval(() => { if (dirty.current && !held) saveDraft(true); }, 30000); return () => clearInterval(id); }, [d, held]);
 
   const misspelled = () => (ed.current?.spellCount ? ed.current.spellCount() : 0);
+  // ---- Lumo (Lumo.jsx) ----
+  const textNow = () => (ed.current?.textNow ? ed.current.textNow() : d.format === 'rich' ? d.doc.text : d.body);
+  const sigStart = (txt) => {
+    if (d.format === 'rich') { const r = sigRange(d.doc); return r ? r[0] : -1; }
+    const k = txt.indexOf('\n-- \n');
+    return k >= 0 ? k : -1;
+  };
+  const ownPart = () => {
+    const txt = textNow();
+    const r = ownRange(txt, d.quote?.head || '', sigStart(txt));
+    return r ? { text: txt.slice(r[0], r[1]), range: r } : null;
+  };
+  // the draft with the own words replaced by the translation (and, for Send Both, the original under it)
+  const translatedDraft = (own, text, both) => {
+    const txt = textNow();
+    const r = ownRange(txt, d.quote?.head || '', sigStart(txt));
+    if (!r) return d;
+    const mine = baseLang(locale.get().lang) || 'en';
+    const put = both ? `${text}\n\n— ${t('mail.lumo.originalIn', { lang: langName(mine) })} —\n${own}` : text;
+    if (d.format === 'rich') return { ...d, doc: docEdit(d.doc, r[0], r[1], put, 0) };
+    return { ...d, body: `${d.body.slice(0, r[0])}${put}${d.body.slice(r[1])}` };
+  };
+  const lumoApi = {
+    original: d.kind === 'reply' && d.quote?.text ? d.quote.text : '',
+    selection: () => { const a = ed.current; const rg = a?.selRange?.(); return rg && rg[1] > rg[0] ? { text: a.textNow().slice(rg[0], rg[1]), range: rg } : null; },
+    own: ownPart,
+    open: (job) => setJob({ ...job, model: writingReady(), at: { x: 40, y: 20 } }),
+    answer: () => setJob({ action: 'answer', target: null, text: messageText({ subject: d.subject, text: d.quote?.text || '' }), range: [0, 0], insert: true, model: writingReady(), at: { x: 40, y: 20 } }),
+    chooseLanguage: () => setSheet('sendIn'),
+  };
+  const lumoItems = lumoComposeItems(lumoApi);
   // checks, then the request: now (with Undo send it waits in the outbox), or at sendAt
-  const send = async (sendAt, { skipSpell = false } = {}) => {
+  const send = async (sendAt, { skipSpell = false, translated = null } = {}) => {
     setErr('');
     const all = [...d.to, ...d.cc, ...d.bcc];
     if (!all.length) { setErr(t('mail.compose.noRecipients')); return; }
     const bad = all.find((a) => !emailOk(a.email));
     if (bad) { setErr(t('mail.compose.badAddress', { addr: bad.email })); return; }
     if (!skipSpell && prefs.warnSpelling && misspelled() > 0) { setSheet({ spell: sendAt || 0 }); return; }
-    const p = payload();
+    if (sendIn && !translated) {
+      const o = ownPart();
+      if (o) { setSheet({ translate: sendAt || 0, own: o.text }); return; }
+    }
+    const x = translated ? translated.draft : d;
+    const p = payload(x);
     const undo = !sendAt && prefs.undoSend > 0 ? prefs.undoSend : 0;
     const follow = d.followUp ? { followUp: { due: followDue(sendAt || Date.now(), d.followUp.days), resend: !!d.followUp.resend } } : {};
-    const extra = sendAt ? { sendAt, src: srcOf(p.cids) } : undo ? { hold: true, sendAt: Date.now() + undo * 1000, src: srcOf(p.cids) } : {};
+    const extra = sendAt ? { sendAt, src: srcOf(p.cids, x) } : undo ? { hold: true, sendAt: Date.now() + undo * 1000, src: srcOf(p.cids, x) } : {};
     setBusy(t('mail.compose.sending'));
     try {
       const r = await mailRequest('send', { ...p.args, ...extra, ...follow }, { files: p.files });
       dirty.current = false;
+      // the person's own words stay on this computer (Settings → Lumo), found again by account, subject and recipient
+      if (translated) keepOwnCopy(`o${Date.now()}`, { lang: translated.mine, text: translated.own, at: sendAt || Date.now(), acct: d.acct, subject: d.subject, to: d.to[0]?.email || '' });
       if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
       setBusy(r.scheduled ? t('mail.compose.scheduledFor', { when: whenText(sendAt || Date.now()) }) : t('mail.compose.sent'));
       setTimeout(() => wm.close(wid), r.scheduled ? 1400 : 600);
@@ -452,6 +498,7 @@ export function Compose({ draft: initial }) {
         <MenuButton label={t('mail.sig.menu')} icon="✍" items={sigItems} small />
         <MenuButton label={t('mail.tpl.menu')} icon="▤" items={tplItems} small />
         <Button label={`🕘 ${t('mail.compose.later')}`} onClick={() => setSheet('schedule')} />
+        {lumoItems.length ? <MenuButton label="Lumo" icon="✦" items={lumoItems} small /> : null}
         <View style={{ flex: 1 }} />
         <Segmented small options={fmtOpts} value={d.format} onChange={switchFormat} />
       </View>
@@ -484,6 +531,7 @@ export function Compose({ draft: initial }) {
         <View style={{ flex: 1 }}><TextInput value={d.subject} onChange={(subject) => set({ subject })} style={{ backgroundColor: 'transparent', borderWidth: 0 }} /></View>
       </View>
       <Line th={th} />
+      {sendIn ? <SendInBar to={sendIn} onChange={() => setSheet('sendIn')} onOff={() => setSendIn('')} /> : null}
       {d.format === 'rich' && <FormatBar api={ed} fmt={fmt} onLink={() => setSheet({ link: ed.current?.linkAt?.() || null })} onPicture={() => pick('picture')} />}
       {d.format === 'markdown' && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 36 }}>
@@ -517,7 +565,14 @@ export function Compose({ draft: initial }) {
           )}
           {job && <WritingPanel anchor={bodyBox} at={job.at} job={job} onClose={() => setJob(null)}
             bounds={{ w: bodyBox.current ? lord.getLayout(bodyBox.current.id)[2] : 600, h: bodyBox.current ? lord.getLayout(bodyBox.current.id)[3] : 400 }}
-            onReplace={(txt) => { const a = ed.current; if (!a || a.textNow().slice(job.range[0], job.range[1]) !== job.text) return false; a.replaceRange(job.range[0], job.range[1], txt); return true; }} />}
+            onReplace={(txt) => {
+              const a = ed.current;
+              if (!a) return false;
+              if (job.insert) { a.replaceRange(0, 0, `${txt}\n`); return true; }
+              if (a.textNow().slice(job.range[0], job.range[1]) !== job.text) return false;
+              a.replaceRange(job.range[0], job.range[1], txt);
+              return true;
+            }} />}
         </View>
         {d.format === 'markdown' && preview && <View style={{ width: 1, backgroundColor: th.separator }} />}
         {d.format === 'markdown' && preview && (
@@ -558,6 +613,15 @@ export function Compose({ draft: initial }) {
         onPick={(paths) => { const k = picker; setPicker(null); addFiles(k, paths); }} />}
       {sheet === 'schedule' && <ScheduleSheet account={account} onCancel={() => setSheet(null)} onSchedule={(ms) => { setSheet(null); send(ms); }} />}
       {sheet === 'follow' && <FollowSheet value={d.followUp} onCancel={() => setSheet(null)} onDone={(v) => { setSheet(null); set({ followUp: v }); }} />}
+      {sheet === 'sendIn' && <LanguageSheet value={sendIn} onCancel={() => setSheet(null)} onDone={(v) => { setSheet(null); setSendIn(v); }} />}
+      {sheet && typeof sheet === 'object' && 'translate' in sheet && (
+        <TranslateSendSheet own={sheet.own} to={sendIn} onCancel={() => setSheet(null)}
+          onSend={({ text, both }) => {
+            const at = sheet.translate, own = sheet.own;
+            setSheet(null);
+            send(at || undefined, { skipSpell: true, translated: { draft: translatedDraft(own, text, both), own, mine: baseLang(locale.get().lang) || 'en' } });
+          }} />
+      )}
       {sheet === 'template' && <NameSheet title={t('mail.tpl.saveTitle')} value={d.subject} onCancel={() => setSheet(null)} onDone={(name) => { setSheet(null); saveTemplate(name); }} />}
       {sheet && typeof sheet === 'object' && 'link' in sheet && <LinkSheet link={sheet.link} onCancel={() => setSheet(null)} onDone={(href, label) => { setSheet(null); doFmt((a) => a?.link(href, label)); }} />}
       {sheet && typeof sheet === 'object' && 'spell' in sheet && (
