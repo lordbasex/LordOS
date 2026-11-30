@@ -102,5 +102,7 @@
   "lists.name.scam": "詐欺サイト",
   "lists.name.ransomware": "ランサムウェア",
   "lists.name.cryptomining": "隠れた暗号資産マイニング",
-  "lists.name.attackers": "攻撃元のアドレス"
+  "lists.name.attackers": "攻撃元のアドレス",
+  "lists.name.netapi-phishing": "フィッシング・詐欺サイト(毎日更新)",
+  "lists.name.netapi-attackers": "攻撃元のアドレス(過去 48 時間)"
 }

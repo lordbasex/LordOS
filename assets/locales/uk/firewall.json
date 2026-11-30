@@ -102,5 +102,7 @@
   "lists.name.scam": "Шахрайські сайти",
   "lists.name.ransomware": "Програми-вимагачі",
   "lists.name.cryptomining": "Прихований криптомайнінг",
-  "lists.name.attackers": "Адреси атакувальників"
+  "lists.name.attackers": "Адреси атакувальників",
+  "lists.name.netapi-phishing": "Фішингові та шахрайські сайти (оновлюється щодня)",
+  "lists.name.netapi-attackers": "Адреси атакувальників (останні 48 годин)"
 }

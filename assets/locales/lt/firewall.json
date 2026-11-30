@@ -102,5 +102,7 @@
   "lists.name.scam": "Apgavikiškos svetainės",
   "lists.name.ransomware": "Išpirkos reikalaujančios programos",
   "lists.name.cryptomining": "Paslėptas kriptovaliutų kasimas",
-  "lists.name.attackers": "Atakuojantys adresai"
+  "lists.name.attackers": "Atakuojantys adresai",
+  "lists.name.netapi-phishing": "Sukčiavimo (phishing) ir apgavystės svetainės (atnaujinama kasdien)",
+  "lists.name.netapi-attackers": "Atakuojantys adresai (paskutinės 48 valandos)"
 }

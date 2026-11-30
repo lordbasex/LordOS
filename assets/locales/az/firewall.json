@@ -102,5 +102,7 @@
   "lists.name.scam": "Fırıldaq saytları",
   "lists.name.ransomware": "Fidyə proqramları",
   "lists.name.cryptomining": "Gizli kripto mayninq",
-  "lists.name.attackers": "Hücum edən ünvanlar"
+  "lists.name.attackers": "Hücum edən ünvanlar",
+  "lists.name.netapi-phishing": "Fişinq və fırıldaq saytları (hər gün yenilənir)",
+  "lists.name.netapi-attackers": "Hücum edən ünvanlar (son 48 saat)"
 }

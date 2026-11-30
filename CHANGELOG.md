@@ -11,6 +11,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Two NetAPI lists in the blocklist catalog, off by default** (#299; approved by the maintainer on 2026-11-29).
+  Settings → Privacy → Blocklists → Malware and attacks offers **Phishing and scam sites (updated daily)**, NetAPI's
+  `netapi-compromised-domains-short.txt` (about 128,600 names: the domains NetAPI ties to confirmed phishing plus CERT
+  Polska's list), and **Attacking addresses (last 48 hours)**, NetAPI's `netapi-compromised-ips.txt` (about 40,700 IPv4
+  addresses its honeypots saw brute-forcing SSH, RDP and databases or trying web exploits; an address leaves two days
+  after its last attack). Both are CC BY 4.0 (stated on netapi.com's pages; the files have no header), and each row
+  shows its source and licence, its entries and when it was last downloaded, as for every list. They use the catalog's
+  existing path with nothing new: a switch per list, which downloads it at once through `lord-fetch` (the blocklists'
+  connector and sandbox; https only, at most 16 MB, the strict parser with its caps of 400,000 names or 100,000 networks
+  a list and its 10 % bad-line rule) and adds it to the firewall; a rule for a destination still wins over a list
+  (allow a domain or an address in Monitor → Network); turning it off recompiles `fwlists.txt` without it. LordOS
+  refreshes both once a day like the others, though NetAPI rebuilds the addresses hourly. The real files on 2026-11-29
+  (128,655 names, 40,101 addresses) parse with no line rejected. New text in all 35 languages
+  (`firewall.lists.name.netapi-phishing`, `firewall.lists.name.netapi-attackers`). `build/fwsub-test`: the shipped
+  catalog has both lists with source, licence and address and off by default; a fixture in their shape is parsed and
+  compiled (a name, an address found); HTML or text that isn't a list is refused; turning both off leaves only the
+  header in `fwlists.txt`, no match in the Monitor's set, and `"enabled":[]`.
 - **Mail: a name and a color for each account** (0.8.9.6.3~ws187 QA, the maintainer's request). The accounts panel
   (the gear at the bottom of the sidebar) has a Name field (empty: the account reads as its address) with Save Name,
   and a row of colors (or none). The sidebar shows the name, and the color as a dot before it (calendar and contacts

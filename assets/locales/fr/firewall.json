@@ -102,5 +102,7 @@
   "lists.name.scam": "Sites frauduleux",
   "lists.name.ransomware": "Rançongiciels",
   "lists.name.cryptomining": "Minage de cryptomonnaie caché",
-  "lists.name.attackers": "Adresses d’attaquants"
+  "lists.name.attackers": "Adresses d’attaquants",
+  "lists.name.netapi-phishing": "Sites d’hameçonnage et d’arnaque (mis à jour chaque jour)",
+  "lists.name.netapi-attackers": "Adresses d’attaquants (dernières 48 heures)"
 }

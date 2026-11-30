@@ -32,7 +32,15 @@
     { "id": "attackers", "topic": "malware", "kind": "ips", "format": "ips", "sub": 0,
       "url": "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/3.txt",
       "source": "IPsum, level 3 (addresses on 3 or more public lists)", "homepage": "https://github.com/stamparm/ipsum",
-      "license": "Unlicense", "checked": "2026-10-19", "approx": 18000 }
+      "license": "Unlicense", "checked": "2026-10-19", "approx": 18000 },
+    { "id": "netapi-phishing", "topic": "malware", "kind": "domains", "format": "domains", "sub": 0,
+      "url": "https://netapi.com/api2/netapi-compromised-domains-short.txt",
+      "source": "NetAPI", "homepage": "https://netapi.com/",
+      "license": "CC BY 4.0", "checked": "2026-11-29", "approx": 128600 },
+    { "id": "netapi-attackers", "topic": "malware", "kind": "ips", "format": "ips", "sub": 0,
+      "url": "https://netapi.com/api2/netapi-compromised-ips.txt",
+      "source": "NetAPI", "homepage": "https://netapi.com/",
+      "license": "CC BY 4.0", "checked": "2026-11-29", "approx": 40700 }
   ],
   "rejected": [
     { "list": "a malware URL feed with fair-use terms only (no stated licence)", "why": "licence not clear" },

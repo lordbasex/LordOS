@@ -124,6 +124,77 @@ static void test_subscriptions(const char *root) {
     CHECK(!fws_match(n1, 1, 0, NULL));
 }
 
+/* #299: the shipped catalog's two NetAPI lists, off by default; a fixture in their published shape (one name or one
+ * IPv4 address per line, no header) goes through the strict parser and the compile, and turning them off leaves none
+ * of their entries in the compiled file. Runs in a child: fws_init is once per process. */
+static int test_netapi(const char *root, const char *assets) {
+    char p[1024];
+    CHECK(!fws_init(root, assets, "/nonexistent"));
+    char *j = fws_json();
+    CHECK(j && strstr(j, "\"id\":\"netapi-phishing\"") && strstr(j, "\"id\":\"netapi-attackers\""));
+    CHECK(j && strstr(j, "https://netapi.com/api2/netapi-compromised-domains-short.txt") && strstr(j, "https://netapi.com/api2/netapi-compromised-ips.txt"));
+    CHECK(j && strstr(j, "\"source\":\"NetAPI\"") && strstr(j, "\"license\":\"CC BY 4.0\""));
+    const char *ph = j ? strstr(j, "\"id\":\"netapi-phishing\"") : NULL, *at = j ? strstr(j, "\"id\":\"netapi-attackers\"") : NULL;
+    CHECK(ph && at);
+    /* each entry's own object (up to the next list) says it's off */
+    char one[2048];
+    if (ph) { const char *e = strstr(ph + 1, "\"id\":"); snprintf(one, sizeof one, "%.*s", (int)(e ? e - ph : (long)strlen(ph)), ph); CHECK(strstr(one, "\"on\":false")); }
+    if (at) { const char *e = strstr(at + 1, "\"id\":"); snprintf(one, sizeof one, "%.*s", (int)(e ? e - at : (long)strlen(at)), at); CHECK(strstr(one, "\"on\":false")); }
+    free(j);
+    snprintf(p, sizeof p, "%s/.config/lordos/fwlists.json", root);
+    CHECK(access(p, F_OK) != 0);                                   /* nothing turned on, nothing written */
+
+    /* the fixture, parsed as lord-fetch would (fwl_parse_raw), seeded as its copy */
+    const char *dom = "phish-login.example\nscam-shop.example.net\nacct.bank-verify.example\nphish-login.example\n";
+    const char *ips = "192.0.2.10\n198.51.100.23\n203.0.113.200\n";
+    char *out; size_t ol; FwlStats st; char err[64];
+    memset(&st, 0, sizeof st);
+    CHECK(!fwl_parse_raw(dom, strlen(dom), FWL_FMT_DOMAINS, 0, &out, &ol, &st, err, sizeof err) && st.domains == 3 && st.dups == 1 && !st.bad);
+    snprintf(p, sizeof p, "%s/.cache/lordos/fwlists/netapi-phishing.txt", root);
+    put(p, out);
+    free(out);
+    memset(&st, 0, sizeof st);
+    CHECK(!fwl_parse_raw(ips, strlen(ips), FWL_FMT_IPS, 0, &out, &ol, &st, err, sizeof err) && st.nets == 3 && !st.bad);
+    snprintf(p, sizeof p, "%s/.cache/lordos/fwlists/netapi-attackers.txt", root);
+    put(p, out);
+    free(out);
+    /* garbage in the domains shape is refused whole, as for any list */
+    const char *junk = "<html>\n<body>\n<p>rate limited</p>\n</body>\n</html>\n";
+    memset(&st, 0, sizeof st);
+    CHECK(fwl_parse_raw(junk, strlen(junk), FWL_FMT_DOMAINS, 0, &out, &ol, &st, err, sizeof err) == -1);
+    /* in the addresses shape: no address in it, or a LAN network, gives nothing to block */
+    const char *badips = "not an address\nnor this\n10.0.0.0/8\n";
+    memset(&st, 0, sizeof st);
+    out = NULL;
+    int r = fwl_parse_raw(badips, strlen(badips), FWL_FMT_IPS, 0, &out, &ol, &st, err, sizeof err);
+    CHECK(r == -1 || st.nets == 0);
+    if (!r) free(out);
+
+    CHECK(!fws_set("netapi-phishing", 1) && wait_job());
+    CHECK(!fws_set("netapi-attackers", 1) && wait_job());
+    const char *n1[] = { "www.phish-login.example" }, *n2[] = { "scam-shop.example.net" }, *n3[] = { "ok.example" };
+    CHECK(!fws_match(n1, 1, 0, NULL));                             /* sub 0: the name itself only */
+    CHECK(fws_match(n2, 1, 0, NULL) && !strcmp(fws_match(n2, 1, 0, NULL), "netapi-phishing"));
+    CHECK(!fws_match(n3, 1, 0, NULL));
+    uint8_t a[16] = { 0 };
+    inet_pton(AF_INET, "198.51.100.23", a);
+    CHECK(fws_match(NULL, 0, 4, a) && !strcmp(fws_match(NULL, 0, 4, a), "netapi-attackers"));
+    snprintf(p, sizeof p, "%s/.config/lordos/fwlists.txt", root);
+    char *t = slurp(p);
+    CHECK(t && strstr(t, "d scam-shop.example.net") && strstr(t, "n 198.51.100.23\n"));
+
+    /* off: no entry of theirs is left in what lord-netperm reads, nor in the Monitor's set */
+    CHECK(!fws_set("netapi-phishing", 0) && wait_job());
+    CHECK(!fws_set("netapi-attackers", 0) && wait_job());
+    t = slurp(p);
+    CHECK(t && !strncmp(t, FWL_HEADER "\n", strlen(FWL_HEADER) + 1) && strlen(t) == strlen(FWL_HEADER) + 1);
+    CHECK(!fws_match(n2, 1, 0, NULL) && !fws_match(NULL, 0, 4, a));
+    snprintf(p, sizeof p, "%s/.config/lordos/fwlists.json", root);
+    t = slurp(p);
+    CHECK(t && strstr(t, "\"enabled\":[]"));
+    return fails;
+}
+
 /* lord-fetch refuses what it must, without any network (it never opens a socket itself) */
 static void test_helper(const char *bin) {
     if (access(bin, X_OK)) { printf("fwsub-test: lord-fetch skipped: needs %s\n", bin); return; }
@@ -178,6 +249,25 @@ int main(int argc, char **argv) {
     if (!mkdtemp(root)) return 2;
     unsetenv("LORDOS_SESSIOND");
     test_urls();
+    char root2[] = "/tmp/fwsub-netapi.XXXXXX";
+    if (!mkdtemp(root2)) return 2;
+    fflush(stdout);
+    pid_t kid = fork();
+    if (kid == 0) {
+        int f = test_netapi(root2, "../assets");
+        printf("fwsub-test: the NetAPI lists (#299): %d/%d passed\n", checks - f, checks);
+        fflush(stdout);
+        _exit(f ? 1 : 0);
+    }
+    int kst = 0;
+    waitpid(kid, &kst, 0);
+    checks++;
+    if (!WIFEXITED(kst) || WEXITSTATUS(kst)) { fails++; fprintf(stderr, "fwsub-test: the NetAPI lists failed\n"); }
+    {
+        char c2[600];
+        snprintf(c2, sizeof c2, "rm -rf '%s'", root2);
+        (void)!system(c2);
+    }
     test_subscriptions(root);
     test_helper(argc > 1 ? argv[1] : "build/lord-fetch");
     char cmd[600];

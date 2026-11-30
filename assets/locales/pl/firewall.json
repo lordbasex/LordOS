@@ -102,5 +102,7 @@
   "lists.name.scam": "Strony oszustów",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Ukryte kopanie kryptowalut",
-  "lists.name.attackers": "Adresy atakujących"
+  "lists.name.attackers": "Adresy atakujących",
+  "lists.name.netapi-phishing": "Strony phishingowe i oszukańcze (aktualizowane codziennie)",
+  "lists.name.netapi-attackers": "Adresy atakujących (ostatnie 48 godzin)"
 }
