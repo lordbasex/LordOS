@@ -10,6 +10,55 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Security
+Five findings of the Claude Security scan of 0.8.9.6.3-beta (changes since 0.8.9.6.2-beta, high effort), fixed before
+the release:
+- **Hands: a final `Segmented` or Settings pop-up in a lent window can't be changed from the keyboard** (F1 and F2,
+  MEDIUM). `final` put `handsFinal` only on a `Segmented`'s segments and on a Settings `PopUp`'s list rows, while the
+  focusable node that takes the keys (the tablist with its arrows, Home and End, the pop-up's button with ↓ ↑ Space and
+  Enter) and holds `handsSetValue` had none. Every final check walks up from the focused node (`reachUp`,
+  `sdk/focus.js` `deniedUp`, the native `hands_node_flags` of the GATE_KEYS path), never down to its children, so an
+  agent lent Settings > Web apps could Tab to a web app's camera, microphone, screen or location permission and press
+  Home to allow it (`lord.webapps.setPermission`), and the same for Privacy's permissions and Backups' schedule. Now
+  the mark is on the focusable node as `Toggle`, `Checkbox` and `Dropdown` have it (`sdk/components.jsx` `Segmented`,
+  `apps/settings/ui.jsx` `PopUp`): the agent's Tab goes past it, its keys on one the person focused are swallowed and
+  lord-server refuses them natively (`Refused (final-action)`). A list that takes its keys as a listener after the
+  person opened it with the pointer, with no node focused (a `MenuButton`'s menu, a `Dropdown`'s list, a Settings
+  pop-up's list), never chooses a final item from an agent's ↓ and Space or Enter either (`sdk/focus.js`
+  `agentRefused`, exported by the SDK; a menu checks the item's own row, so a plain item stays the agent's).
+  `webapps.setPermission` and `webapps.setUserAgent` join `perms.set` on `hands_native_guard`'s refused list, so no
+  other path of the agent's input sets them off. Tested by the new `tests/hands_final_keys_scene.mjs` (16 checks, run
+  by `tests/focus_scene_test.mjs`, which now takes a scene's own `<scene>_sdk.js` as `@lordos/sdk`) and
+  `build/hands-test`'s refused list.
+- **Settings → Cloud masks every rclone secret, not only passwords** (F3, MEDIUM). The credentials form made a field
+  secure only when rclone marked the option `IsPassword`; the options it marks `Sensitive` (S3's `secret_access_key`
+  and `access_key_id`, B2's and Azure's `key`, `account`, WebDAV's `bearer_token`, a SAS URL…) were plain text fields,
+  so in a Settings → Cloud window lent to an agent Hands' reader returned their value and its screenshots showed them.
+  lord-server already sends `secret` (`IsPassword` or `Sensitive`, `server/src/cloud/cloud.c`); `sdk/cloudmodel.js`
+  `fieldInput` now makes every secret option a masked field (secure: no value in the reader, protected in screenshots,
+  no copy, no input method) except the ones that only say where and who (`PLAIN_SENSITIVE`: `host`, `port`, `user`,
+  `username`, `email`, `login`, `apple_id`, `domain`), which the person reads back. rclone's own questions already
+  masked both kinds. Tested by `tests/cloud_model_test.mjs` (every Sensitive credential masked, with examples too).
+- **Hands: the lent window is checked again during an action, so typing can't carry into a page the person didn't
+  lend** (F4, LOW). The grant was looked at only when a call began and in `grant_tick`, which skipped while a
+  human-mode plan ran, so the keys of one `type` call could switch a lent Settings > Network to Users through the
+  sidebar search and go on into the new page. Now `grant_recheck` (`server/src/hands/hands.c`) looks at the window
+  again (its person-only surfaces' key against the one lent) before every chord of `key`, every piece of `type`, every
+  character of a typing plan and before a planned click or value; `grant_tick` runs during a plan too; on a change the
+  grant ends and the action stops there with the new refusal `grant-ended` (`HANDS_WHY_GRANT_ENDED`, with lordos-mcp's
+  sentence). The shell also lends only the surfaces whose `handsSurface` is the grant's: lord-server passes `grantKey`
+  in its ops and `key` in the status, and `sdk/handsmodel.js` (`reachUp`, the reader, `find`) and `sdk/focus.js` keep
+  another person-only page of the same window out of reach even before lord-server's look. Tested by `build/hands-test`
+  (a chord, typed text, a human-mode plan and a click's glide stopped at the page switch, nothing typed or pressed after
+  it, the key in the ops and the status) and `tests/hands_model_test.mjs` (another page neither read, found nor reached).
+- **Flatpak: a sub-sandbox gets none of the person's allowed folders** (F5, LOW). A Spawn of an app (E9) got the
+  folders the person let it change (E11) as `--filesystem` options even with `FPAK_SPAWN_SANDBOX`, and Flatpak applies
+  them after `--sandbox` has dropped the filesystem, so glycin's image decoders or zypak's renderers, which run
+  untrusted content, could write those folders. Now `fpspawn.c` leaves the list empty for a sub-sandbox and
+  `fpak_spawn_argv` refuses a sub-sandbox command line with folders (defense in depth). docs/FLATPAK.md (E11 and
+  "Folders an app may change") says so. Tested by `build/fpak-test` (a Spawn with folders gets them, a sub-sandbox with
+  folders is refused whatever it shares, one without has no `--filesystem` at all).
+
 ### Added
 - **`lordos-backup`: Backups from the terminal** (approved by the maintainer on 2026-11-29). `status`, `list`,
   `ls BACKUP [PATH]`, `now [--wait]`, `stop`, `pause`, `resume`, `restore BACKUP PATH... [--to DIR] [--replace]
