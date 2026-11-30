@@ -1151,9 +1151,15 @@ def isolated_deny():
             return
         time.sleep(1.5)
         x, y, w, h = (int(win.group(i)) for i in range(2, 6))
-        # its search field (top of the message list) and Add Account (bottom of the sidebar), from the window's corner
-        sx, sy = x + 386, y + 161
-        ax, ay = x + 69, y + h - 21                          # (the row at the sidebar's foot: from the window's bottom)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print('mail window', x, y, w, h)
+            if os.environ.get('HANDS_E2E_DUMPDIR'):
+                with open(os.path.join(os.environ['HANDS_E2E_DUMPDIR'], 'mail-isolated.png'), 'wb') as f:
+                    f.write(a.png() or b'')
+        # Mail's window since roadmap stage 1 (apps/mail/Main.jsx): the search field in the middle of the title band, and with
+        # no account the message list's Add Account button (the sidebar's foot is now the rail), from the window's corner
+        sx, sy = x + w // 2, y + 62
+        ax, ay = x + 386, y + 259
         c = a.text('computer', action='left_click', coordinate=[sx, sy])
         check(not c.startswith('ERROR'), f'a click in Mail\'s search field goes ({c[:80]})')
         t = a.text('computer', action='type', text='abc')
