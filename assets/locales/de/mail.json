@@ -48,6 +48,8 @@
   },
   "images.load": "Bilder laden",
   "images.always": "Immer von diesem Absender",
+  "html.simplified": "Diese Nachricht ist sehr lang: Sie wird als reiner Text angezeigt, damit Mail reaktionsschnell bleibt.",
+  "html.showFull": "Vollständige Formatierung anzeigen",
   "links.warning": {
     "one": "{count} Link in dieser Nachricht sieht aus wie eine Website, führt aber zu einer anderen.",
     "other": "{count} Links in dieser Nachricht sehen aus wie eine Website, führen aber zu einer anderen."

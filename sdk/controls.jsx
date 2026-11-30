@@ -36,10 +36,12 @@ const boxOfWindow = (id) => {
   return d ? { x: d.x, y: d.y, w: d.w, h: d.h } : w.pip;
 };
 
-function nearEnd(winId, node) {
+// win: the window's context (useAppWindow()): its frame in the shell, the window's own surface in an isolated app's
+// process (areaOf), else the screen
+function nearEnd(win, node) {
   try {
     const [x, , w] = lord.getLayout(node.id);
-    const f = boxOfWindow(winId);
+    const f = areaOf(win);
     const mid = f ? f.x + f.w / 2 : 640;
     const end = x + w / 2 > mid;
     return direction() === 'rtl' ? !end : end;
@@ -55,10 +57,13 @@ export function opensUp(btn, win, height) {
   const below = win.y + win.h - (btn.y + btn.h + 4), above = btn.y - win.y - 4;
   return below < height && above > below;
 }
-function nearBottom(winId, node, items) {
+// (0.8.9.6.4) the area comes from areaOf, as for every other popup: an isolated app (Mail) has no shell window to
+// look up, so the menu of a button at the bottom of its window (Mail's "…" under the rail) opened downward, off the
+// window, and nothing showed (maintainer, ws190)
+function nearBottom(win, node, items) {
   try {
     const [x, y, w, h] = lord.getLayout(node.id);
-    return opensUp({ x, y, w, h }, boxOfWindow(winId), menuHeight(items));
+    return opensUp({ x, y, w, h }, areaOf(win), menuHeight(items));
   } catch (e) { return false; }
 }
 
@@ -93,7 +98,7 @@ function TooltipBubble({ text, end, top, bottom }) {
 // icon is drawn instead of `icon` when the theme brings one.
 export function ToolbarButton({ icon, iconName, label, title, onClick, active, disabled, small, iconSize, color, style, onKeyDown, focusable = true, accessibilityLabel, final }) {
   const t = useTheme();
-  const { id: winId } = useAppWindow();
+  const appWin = useAppWindow();
   const ref = useRef(null);
   const [hover, setHover] = useState(false);
   const [tip, tipEnter, tipLeave] = useTooltip(title);
@@ -119,7 +124,7 @@ export function ToolbarButton({ icon, iconName, label, title, onClick, active, d
       {label ? <Text style={{ fontSize: small ? 12 : 13, fontWeight: 500, color: fg, whiteSpace: 'nowrap' }}>{label}</Text> : null}
       {/* in the tooltip layer (sdk/layers.js): zIndex only orders siblings, so a bubble drawn in place went
           under whatever the window draws after the toolbar (the picture in Photos, issue #72) */}
-      {tip && title ? <Overlay anchor={ref} layer="tooltip"><TooltipBubble text={title} end={nearEnd(winId, ref.current)} top={h + 6} /></Overlay> : null}
+      {tip && title ? <Overlay anchor={ref} layer="tooltip"><TooltipBubble text={title} end={nearEnd(appWin, ref.current)} top={h + 6} /></Overlay> : null}
     </View>
   );
 }
@@ -200,7 +205,7 @@ export function ToolbarDivider() {
 // items, Enter or Space chooses one, Escape and Tab close it.
 export function MenuButton({ icon = '⋯', label, title, items, small, onOpenChange, trigger, minWidth = 200 }) {
   const t = useTheme();
-  const { id: winId } = useAppWindow();
+  const appWin = useAppWindow();
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(-1);            // the item the keyboard is on
   const rowNodes = useRef([]);                   // the open menu's rows (by item index), for the Hands check above
@@ -243,8 +248,8 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
       if (!inside(menu.current) && !inside(btn.current)) setOpen(false);
     });
   }, [open]);
-  const end = open && nearEnd(winId, btn.current);
-  const up = open && nearBottom(winId, btn.current, items);
+  const end = open && nearEnd(appWin, btn.current);
+  const up = open && nearBottom(appWin, btn.current, items);
   // the menu goes in the overlay layer (sdk/layers.js): above the rest of the window, whatever
   // comes after the button, and not clipped by a scrolling parent
   return (
@@ -625,7 +630,7 @@ export function Tooltip({ text, children, delay = 550, style }) {
     const a = boxOf(ref.current);
     if (a) {
       const size = { w: (typeof lord !== 'undefined' && lord.measureText ? lord.measureText(String(text), 11, 400) : String(text).length * 6) + 18, h: 22 };
-      place = { side: tipSide(a, size, areaOf(win), why.current.hover ? null : pointerAt), end: nearEnd(win.id, ref.current), h: a.h };
+      place = { side: tipSide(a, size, areaOf(win), why.current.hover ? null : pointerAt), end: nearEnd(win, ref.current), h: a.h };
     }
   }
   return (
@@ -650,7 +655,7 @@ const DROP_ROW = 24, DROP_ROWS = 12;
 // Typing a name (closed or open) goes to the next choice that starts with it.
 export function Dropdown({ value, options, onChange, width = 180, placeholder, small, disabled, focusable = true, final }) {
   const t = useTheme();
-  const { id: winId } = useAppWindow();
+  const appWin = useAppWindow();
   const btn = useRef(null), list = useRef(null), scroll = useRef(null), trig = useRef(null);
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(-1);
@@ -696,7 +701,7 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
   }, [open, lit]);
   const h = small ? controlSize.small : controlSize.regular - 2;
   const cur = current >= 0 ? options[current][1] : placeholder ?? tr('shell.control.choose');
-  const end = open && nearEnd(winId, btn.current);
+  const end = open && nearEnd(appWin, btn.current);
   const rows = options.map(([v, label], i) => {
     const on = lit === i;
     const fill = on && t.menuHighlight !== 'subtle';

@@ -52,6 +52,8 @@
   },
   "images.load": "Wczytaj obrazy",
   "images.always": "Zawsze od tego nadawcy",
+  "html.simplified": "Ta wiadomość jest bardzo długa: jest wyświetlana jako zwykły tekst, aby Poczta działała płynnie.",
+  "html.showFull": "Pokaż pełne formatowanie",
   "links.warning": {
     "one": "{count} link w tej wiadomości wygląda na jedną witrynę, a prowadzi do innej.",
     "few": "{count} linki w tej wiadomości wyglądają na jedną witrynę, a prowadzą do innej.",

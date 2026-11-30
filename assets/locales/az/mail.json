@@ -48,6 +48,8 @@
   },
   "images.load": "Şəkilləri yüklə",
   "images.always": "Bu göndərəndən həmişə",
+  "html.simplified": "Bu məktub çox uzundur: Poçt cavab verməyə davam etsin deyə sadə mətn kimi göstərilir.",
+  "html.showFull": "Tam formatı göstər",
   "links.warning": {
     "one": "Bu mesajdakı {count} keçid bir sayta bənzəyir, amma başqasına aparır.",
     "other": "Bu mesajdakı {count} keçid bir sayta bənzəyir, amma başqasına aparır."

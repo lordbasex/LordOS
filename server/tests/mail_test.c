@@ -409,6 +409,99 @@ static int json_ok(const char *s, size_t n) {
     return 1;
 }
 
+/* 0.8.9.6.4: the attributes and properties the table model reads (cellspacing, border-spacing, height, min-width,
+ * max-width in %, line-height, white-space, display:inline-block/block, border-top/bottom, align on tables and
+ * cells, <center>, a background shorthand with url(), text-decoration:none on links), the synthetic newsletters of
+ * tests/mail_html/ and a fuzz over all of them. */
+static void test_html_table_model(void) {
+    HtmlStats st;
+    size_t n;
+    const char *seed =
+        "<center><table width=600 align=center cellspacing=4 cellpadding=6 border=1 height=80 style=\"border-collapse:separate;"
+        "border-spacing:3px;min-width:320px;max-width:90%;background:#ffeeaa url(https://t.example/bg.png) no-repeat\">"
+        "<tr height=20 bgcolor=#eeeeee><th>H</th><th style=\"font-weight:normal;text-align:right\">N</th></tr>"
+        "<tr><td align=right valign=bottom height=40 width=\"50%\" style=\"line-height:1.5;white-space:nowrap;border-top:1px solid #ccc;"
+        "border-bottom:2px solid red;min-height:30px\">x y</td><td style=\"line-height:22px;margin:0\"><table align=right width=100><tr><td>r</td></tr></table></td></tr>"
+        "</table></center><div style=\"display:inline-block;width:50%;max-width:300px;min-width:200px;vertical-align:top\">col</div>"
+        "<a href=\"https://ok.example/b\" style=\"display:inline-block;padding:12px 24px;background:#3483fa;color:#fff;text-decoration:none\">Btn</a>"
+        "<a href=\"https://ok.example/c\" style=\"display:block;height:48px;line-height:48px\">Blk</a>"
+        "<div style=\"text-decoration:none\"><a href=\"https://ok.example/d\">UnderlinedStill</a></div>"
+        "<span style=\"display:inline-block;border:1px solid #000\">s</span><img src=\"cid:a\" width=50 height=20 style=\"display:block\">"
+        "<h1 style=\"margin:0\">h</h1><p style=\"margin-top:0;margin-bottom:0\">p</p>"
+        "<div style=\"background:url(javascript:alert(1)) #fff\">bg</div><div style=\"background:url(https://t.example/x.png)\">u</div>";
+    char *j = html_sanitize(seed, strlen(seed), &n, &st, NULL, NULL);
+    CHECK(j && json_ok(j, n));
+    CHECK(j && strstr(j, "\"sp\":3"));                 /* cellspacing=4, then CSS border-spacing:3px wins (CSS over attributes) */
+    CHECK(j && strstr(j, "\"ca\":\"c\""));              /* <center> places tables */
+    CHECK(j && strstr(j, "\"ca\":\"e\""));              /* align=right on a cell */
+    CHECK(j && strstr(j, "\"fe\":1"));                  /* <table align=right> */
+    CHECK(j && strstr(j, "\"ba\":1"));                  /* border=1: the cells have borders */
+    CHECK(j && strstr(j, "\"mwp\":90"));                /* max-width in % */
+    CHECK(j && strstr(j, "\"nw\":320") && strstr(j, "\"nw\":200"));
+    CHECK(j && strstr(j, "\"h\":80") && strstr(j, "\"h\":20") && strstr(j, "\"h\":48"));
+    CHECK(j && strstr(j, "\"lm\":150") && strstr(j, "\"lh\":22") && strstr(j, "\"lh\":48"));
+    CHECK(j && strstr(j, "\"nr\":1"));
+    CHECK(j && strstr(j, "\"bt\":1") && strstr(j, "\"bb\":2"));
+    CHECK(j && strstr(j, "\"ib\":1"));
+    CHECK(j && strstr(j, "\"nu\":1"));                  /* a link without its underline */
+    {   /* a parent's text-decoration:none doesn't reach a link: its run has no style, only its link */
+        static const char key[] = "\"x\":\"UnderlinedStill\"";
+        const char *u = j ? strstr(j, key) : NULL;
+        CHECK(u && !strncmp(u + sizeof key - 1, ",\"l\":", 5));
+    }
+    CHECK(j && strstr(j, "\"d\":1"));                   /* an image with display:block */
+    CHECK(j && strstr(j, "\"bg\":\"#ffeeaa\""));         /* the shorthand's color, without its picture */
+    CHECK(j && !strstr(j, "bg.png") && !strstr(j, "x.png") && !strstr(j, "javascript") && !strstr(j, "alert"));
+    CHECK(j && strstr(j, "{\"t\":\"blk\",\"s\":{\"_\":0,\"bg\":\"#3483fa\",\"p\":[12,24,12,24],\"ib\":1},\"l\":0"));   /* the button box keeps its link */
+    CHECK(j && !strstr(j, "\"mt\":10"));                /* h1 with margin:0: no default gap */
+    free(j);
+    /* hostile values are clamped */
+    const char *hostile =
+        "<table cellspacing=99999 height=-5 style=\"border-spacing:-3px;max-width:900%;min-width:1e308px;line-height:1e308\"><tr>"
+        "<td height=5000 style=\"line-height:-2;height:1e9px;border-top:999px solid\">a</td>"
+        "<td style=\"line-height:900%;display:inline-block\">b</td></tr></table>"
+        "<a href=\"javascript:alert(1)\" style=\"display:inline-block;padding:9px\">j</a>";
+    j = html_sanitize(hostile, strlen(hostile), &n, &st, NULL, NULL);
+    CHECK(j && json_ok(j, n));
+    CHECK(j && strstr(j, "\"sp\":30") && !strstr(j, "\"mwp\":900") && strstr(j, "\"mwp\":100") && strstr(j, "\"h\":2000"));
+    CHECK(j && strstr(j, "\"lm\":400") && strstr(j, "\"bt\":8") && !strstr(j, "javascript"));
+    CHECK(j && !strstr(j, "\"l\":"));                   /* the javascript: link box has no link */
+    free(j);
+    /* the synthetic newsletters: valid, their preheaders hidden, their tracking pixel dropped */
+    static const char *const fx[] = { "meli", "hybrid", "receipt", "mjml", "foundation", "deep" };
+    for (size_t k = 0; k < sizeof fx / sizeof fx[0]; k++) {
+        char path[64];
+        snprintf(path, sizeof path, "tests/mail_html/%s.html", fx[k]);
+        FILE *f = fopen(path, "rb");
+        if (!f) { printf("  (skipped %s: run from server/)\n", path); continue; }
+        static char buf[1 << 17];
+        size_t len = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        buf[len] = 0;
+        j = html_sanitize(buf, len, &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n));
+        CHECK(j && !strstr(j, "PREHEADER-SECRET") && !strstr(j, "@media") && !strstr(j, "mso"));
+        if (!strcmp(fx[k], "meli")) CHECK(st.trackers == 1 && st.remote == 4);
+        free(j);
+        for (int it = 0; it < 300; it++) {
+            size_t fl;
+            char *m = mutate(buf, len, &fl);
+            j = html_sanitize(m, fl, &n, &st, NULL, NULL);
+            CHECK(j && json_ok(j, n));
+            free(j);
+            free(m);
+        }
+    }
+    for (int it = 0; it < 4000; it++) {
+        size_t fl;
+        char *m = mutate(it & 1 ? seed : hostile, strlen(it & 1 ? seed : hostile), &fl);
+        j = html_sanitize(m, fl, &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n));
+        free(j);
+        free(m);
+    }
+}
+
 static void test_html(void) {
     const char *evil =
         "<html><head><title>x</title><style>body{background:url(http://evil/track.gif)}</style>"
@@ -499,6 +592,8 @@ static void test_html(void) {
     CHECK(j && json_ok(j, n));
     free(j);
     free(b);
+
+    test_html_table_model();
 
     size_t tl;
     char *txt = html_to_text("<p>Hola&nbsp;<b>Ana</b></p><script>x()</script><div>chau</div>", 63, &tl);
@@ -2213,7 +2308,29 @@ static void test_outbox(void) {
     }
 }
 
-int main(void) {
+/* `build/mail-test --html-dump FILE`: the sanitizer's JSON tree of an HTML file (tests/mail_html_layout_test.mjs
+ * lays the fixtures of tests/mail_html/ out from it; also handy to look at a message's tree by hand). */
+static int html_dump(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) { perror(path); return 2; }
+    size_t cap = 1 << 16, n = 0;
+    char *s = malloc(cap);
+    for (size_t r; s && (r = fread(s + n, 1, cap - n, f)) > 0;) { n += r; if (n == cap) { char *ns = cap < HTML_MAX_INPUT ? realloc(s, cap * 2) : NULL; if (!ns) break; s = ns; cap *= 2; } }
+    fclose(f);
+    if (!s) return 2;
+    size_t jl;
+    HtmlStats st;
+    char *j = html_sanitize(s, n, &jl, &st, NULL, NULL);
+    free(s);
+    if (!j) return 2;
+    fwrite(j, 1, jl, stdout);
+    putchar('\n');
+    free(j);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--html-dump")) return html_dump(argv[2]);
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
     clock_t t0 = clock();
     static const struct { const char *name; void (*fn)(void); } parts[] = {

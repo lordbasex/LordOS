@@ -46,6 +46,8 @@
   },
   "images.load": "加载图片",
   "images.always": "始终加载此发件人的图片",
+  "html.simplified": "这封邮件很长：为保持“邮件”流畅，现以纯文本显示。",
+  "html.showFull": "显示完整格式",
   "links.warning": {
     "other": "此邮件中有 {count} 个链接看起来指向一个网站，实际却指向另一个网站。"
   },

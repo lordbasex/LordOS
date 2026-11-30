@@ -466,6 +466,16 @@ recheck on the VM. Mail's redesign is planned for 0.8.9.6.4 (`docs/MAIL-ROADMAP.
 | 3 | The portal names the GTK theme by the running style's `gtkButtonStyle` token: `Flat`/`Flat-dark` for Classic and Workspaces, `LordOS`/`LordOS-dark` for Flow, Luna and any unknown or missing value, falling back to `LordOS` and then Adwaita; the value from JS is only compared with a fixed list in C | Test (`build/gtktheme-test`; `build/portal-gs-test`: the name in the portal and the keyfile; `tests/gtk_defaults_test.mjs`: each style's token, every nameable theme in `assets/gtk` and `mkdeb.sh`; `tests/windowbuttons_test.mjs`) | Holds in the tests; the themes rendered headless with GTK 3 on Xvfb (normal, hover, close hover, backdrop, both sides); not yet seen on a session |
 | 3 | "Flat" counts only as the lordos package's copy (`X-LordOS-Theme=<name>` in `/usr/share/themes/<name>/index.theme`); a Flat theme without it, or in a home folder, is not picked | Test (`build/gtktheme-test` `gtk_theme_ours`; `build/portal-gs-test` with a marked Flat theme in the home folder) | Holds in the tests |
 
+## In development (for 0.8.9.6.4): Mail's HTML laid out like a mail client's; the paper's edition of 2026-11-30
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | Mail lays HTML out with the table model (content-based column widths, fixed and % widths, colspan, cellpadding, cellspacing, valign, full-cell colors), places tables by `align`/`<center>`/`margin:0 auto`, honours `max-width`/`min-width`, and never lets a table be wider than the pane | Test (`tests/mail_html_layout_test.mjs` over `tests/mail_html/` at 900, 600 and 360 px: nothing wider than its box, the card centered and shrunk, columns, headline, Foundation, MJML, receipt) | Holds in the tests with an estimated text measure; screenshots (`tests/app_scene_headless.sh mail_html_scene`) |
+| 5 | A link styled as a button is a box as wide as its text plus its padding; inline-block columns sit side by side and stack on a narrow pane | Test (same: the button's width and padding, the hybrid template's columns at 900 and 360 px) | Holds in the tests |
+| 7 | A long newsletter no longer freezes Mail: on a 200-product one the longest busy stretch at each open went from 1.0–1.2 s to under 0.3 s | Measured (`mail_html_scene`, headless, CPU path, on the development PC, 2026-11-30: 1,041–1,229 ms before, 176–266 ms after); test (`mail_html_layout_test.mjs`: the first screenful is laid out alone, the rest in chunks) | Measured once headless; not tried on a Raspberry Pi |
+| 6 | No new exception: the sanitizer's rules are unchanged and every new value is clamped | Test (`build/mail-test`: every new attribute, hostile values, the fixtures and 5,800 mutated inputs; 111,197 checks in all) | Holds in the tests |
+| 5 | Not yet compared side by side with Gmail or Apple Mail on real mail | — | Untested |
+
 ## In development (for 0.8.9.6.4): what a mail-and-calendars account syncs (#241); the paper's edition of 2026-11-30
 
 | § | Claim | How | State |

@@ -50,6 +50,8 @@
   },
   "images.load": "Įkelti paveikslėlius",
   "images.always": "Visada iš šio siuntėjo",
+  "html.simplified": "Šis laiškas labai ilgas: jis rodomas kaip paprastas tekstas, kad Paštas veiktų sklandžiai.",
+  "html.showFull": "Rodyti visą formatavimą",
   "links.warning": {
     "one": "{count} šio laiško nuoroda atrodo kaip vienos svetainės, bet veda į kitą.",
     "few": "{count} šio laiško nuorodos atrodo kaip vienos svetainės, bet veda į kitą.",

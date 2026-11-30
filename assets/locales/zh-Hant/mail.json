@@ -46,6 +46,8 @@
   },
   "images.load": "載入圖片",
   "images.always": "一律載入此寄件者的圖片",
+  "html.simplified": "這封郵件很長：為保持「郵件」流暢，現以純文字顯示。",
+  "html.showFull": "顯示完整格式",
   "links.warning": {
     "other": "這封郵件中有 {count} 個連結看起來像某個網站，實際上卻會前往另一個網站。"
   },

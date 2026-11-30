@@ -306,6 +306,34 @@ with any spacing or entities included), relative/`file:` images, and everything 
 `display:none`, `visibility:hidden`, `font-size:0` or the "hidden preheader" tricks. Messages with
 their own colors are shown on their own light "paper" (also in dark mode), others follow the theme.
 
+**Layout (0.8.9.6.4).** `apps/mail/htmllayout.js` (pure, tested by `server/tests/mail_html_layout_test.mjs` over the
+synthetic newsletters of `server/tests/mail_html/`) lays the tree out for the pane's width the way mail clients do, and
+`HtmlView.jsx` only draws the boxes it returns:
+
+- **Tables** follow the HTML table model: each column's width comes from its cells' narrowest and widest content
+  (measured with the engine's own `lord.measureText`), `width` in px stays, `%` is a share of the table, the rest is
+  shared by content; colspan, `cellpadding`, `cellspacing`/`border-spacing` (0 with `border-collapse`), `valign`
+  (middle by default), `height` as a minimum (spacer rows), row and cell colors filling the whole cell, cell borders
+  only with `<table border>`. A table is never wider than the pane: a 600 px card shrinks, its columns give up their
+  share and pictures keep their `width`/`height` ratio.
+- **Placement**: `align="center"`/`"right"` and `<center>` place the tables and sized blocks inside them (not only the
+  text), `margin:0 auto` centers, `<table align="right">` goes right; `max-width` (px or %) and `min-width` bound a
+  block, always within the pane.
+- **Inline boxes**: a link or span with `display:inline-block`/`block` and a padding, background, border or size is a
+  box (a newsletter's button): as wide as its text plus its padding, clickable as the link, in its own color, without
+  the underline when `text-decoration:none`. Inline-block columns (MJML, fluid-hybrid templates) share a line and
+  stack when the pane is narrower than their widths.
+- **Text**: lines are broken here, one Text per line and style (not per word); `line-height` (px, unitless, %),
+  `white-space:nowrap`, explicit `margin:0`, `<th>` centered and bold unless styled.
+- **Never a freeze**: the layout is made once per width (a parent re-rendering reuses it, and a new width is taken
+  once it holds still); after the first screenful (1,200 boxes) table rows are laid out and drawn eight at a time, one
+  chunk per turn of the event loop; a tree over 24,000 nodes, or a first screenful that took over 700 ms, opens as the
+  message's plain text with **Show Full Formatting**. A 200-product newsletter (10,000 words) kept Mail busy 1.0–1.2 s
+  at each open before; now its longest busy stretch is 0.18–0.27 s (`server/tests/mail_html_scene`, run with
+  `tests/app_scene_headless.sh mail_html_scene OUT default` and `SCENE_SIZE=1600x2400`).
+- Nothing the layout produces can leave the message: no position or negative margin comes from the message, every width clamped to
+  the pane, heights ≤ 2,000 px, margins ≤ 60 px, spacing ≤ 30 px, and the paper clips its content.
+
 - **Remote images** are not requested when the message opens: a banner says how many were
   blocked, with *Load Images* (this message) and *Always from this sender* (stored in the accounts
   file). 1×1/2×2 or zero-sized images (tracking pixels) are counted and never shown.

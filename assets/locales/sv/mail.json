@@ -48,6 +48,8 @@
   },
   "images.load": "Läs in bilder",
   "images.always": "Alltid från den här avsändaren",
+  "html.simplified": "Det här meddelandet är mycket långt: det visas som ren text så att Mail fortsätter att svara.",
+  "html.showFull": "Visa fullständig formatering",
   "links.warning": {
     "one": "{count} länk i det här meddelandet ser ut att gå till en webbplats men går till en annan.",
     "other": "{count} länkar i det här meddelandet ser ut att gå till en webbplats men går till en annan."

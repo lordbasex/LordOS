@@ -37,6 +37,8 @@
 # menus_scene (0.8.9.6.4: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
 # window with a very long title: a real width, the SDK's cap, labels and shortcuts inside, the long title cut, Profiles'
 # tag submenu beside it; run it with every official theme, dark and light, ar too; SCENE_SIZE=1920x1080).
+# mail_html_scene (0.8.9.6.4: Mail opens the synthetic newsletters and receipts of tests/mail_html/ on a 900 and a 600 px
+# paper, a screenshot each, with how long each took to show and the longest the app stayed busy; SCENE_SIZE=1600x2400).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and

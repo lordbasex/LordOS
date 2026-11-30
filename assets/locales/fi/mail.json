@@ -48,6 +48,8 @@
   },
   "images.load": "Lataa kuvat",
   "images.always": "Aina tältä lähettäjältä",
+  "html.simplified": "Tämä viesti on hyvin pitkä: se näytetään pelkkänä tekstinä, jotta Mail pysyy reagoivana.",
+  "html.showFull": "Näytä täysi muotoilu",
   "links.warning": {
     "one": "{count} tämän viestin linkki näyttää yhdeltä sivustolta mutta vie toiselle.",
     "other": "{count} tämän viestin linkkiä näyttää yhdeltä sivustolta mutta vie toiselle."

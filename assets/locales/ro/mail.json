@@ -50,6 +50,8 @@
   },
   "images.load": "Încarcă imaginile",
   "images.always": "Întotdeauna de la acest expeditor",
+  "html.simplified": "Acest mesaj este foarte lung: este afișat ca text simplu ca Mail să rămână receptiv.",
+  "html.showFull": "Afișează formatarea completă",
   "links.warning": {
     "one": "{count} link din acest mesaj pare că duce la un site, dar duce la altul.",
     "few": "{count} linkuri din acest mesaj par că duc la un site, dar duc la altul.",

@@ -46,6 +46,8 @@
   },
   "images.load": "Muatkan Imej",
   "images.always": "Sentiasa daripada pengirim ini",
+  "html.simplified": "Mesej ini sangat panjang: ia dipaparkan sebagai teks biasa supaya Mel kekal responsif.",
+  "html.showFull": "Tunjukkan Format Penuh",
   "links.warning": {
     "other": "{count} pautan dalam mesej ini kelihatan seperti satu laman tetapi pergi ke laman lain."
   },

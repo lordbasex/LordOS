@@ -46,6 +46,8 @@
   },
   "images.load": "Muat Gambar",
   "images.always": "Selalu dari pengirim ini",
+  "html.simplified": "Pesan ini sangat panjang: ditampilkan sebagai teks biasa agar Mail tetap responsif.",
+  "html.showFull": "Tampilkan Format Lengkap",
   "links.warning": {
     "other": "{count} tautan di pesan ini tampak seperti satu situs tetapi mengarah ke situs lain."
   },

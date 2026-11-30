@@ -48,6 +48,8 @@
   },
   "images.load": "Pakia Picha",
   "images.always": "Daima kutoka kwa mtumaji huyu",
+  "html.simplified": "Ujumbe huu ni mrefu sana: unaonyeshwa kama maandishi matupu ili Barua iendelee kuitikia.",
+  "html.showFull": "Onyesha Muundo Kamili",
   "links.warning": {
     "one": "Kiungo {count} katika ujumbe huu kinaonekana kama tovuti moja lakini kinaenda kwingine.",
     "other": "Viungo {count} katika ujumbe huu vinaonekana kama tovuti moja lakini vinaenda kwingine."
