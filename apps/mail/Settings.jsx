@@ -10,7 +10,7 @@ import { withoutBlocked } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
-  MAX_MAIL_PROFILES,
+  MAX_MAIL_PROFILES, formatDate,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
@@ -293,7 +293,7 @@ function MailKeys() {
       {list.map((k) => (
         <FormRow key={k.eid} label={`${k.kind === 'smime' ? 'S/MIME' : 'OpenPGP'} · ${k.email}`}>
           <Text style={{ fontSize: 12, color: k.revoked ? '#ff453a' : th.textDim, fontFamily: 'monospace' }}>
-            {k.revoked ? t('mail.crypto.revoked') : `${shortFpr(k.id)}${k.expires ? ` · ${t('mail.crypto.expires', { date: new Date(k.expires * 1000).toLocaleDateString() })}` : ''}`}
+            {k.revoked ? t('mail.crypto.revoked') : `${shortFpr(k.id)}${k.expires ? ` · ${t('mail.crypto.expires', { date: formatDate(new Date(k.expires * 1000)) })}` : ''}`}
           </Text>
         </FormRow>
       ))}
