@@ -46,6 +46,8 @@
   },
   "images.load": "이미지 불러오기",
   "images.always": "이 발신자는 항상 허용",
+  "html.simplified": "이 메시지는 매우 길어서 메일이 계속 반응하도록 일반 텍스트로 표시됩니다.",
+  "html.showFull": "전체 서식 보기",
   "links.warning": {
     "other": "이 메시지의 링크 {count}개는 한 사이트처럼 보이지만 다른 사이트로 연결됩니다."
   },

@@ -48,6 +48,8 @@
   },
   "images.load": "Carica immagini",
   "images.always": "Sempre da questo mittente",
+  "html.simplified": "Questo messaggio è molto lungo: viene mostrato come testo semplice perché Mail resti reattiva.",
+  "html.showFull": "Mostra formattazione completa",
   "links.warning": {
     "one": "{count} link in questo messaggio sembra portare a un sito ma porta a un altro.",
     "other": "{count} link in questo messaggio sembrano portare a un sito ma portano a un altro."

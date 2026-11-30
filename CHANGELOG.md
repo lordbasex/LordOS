@@ -336,6 +336,56 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail: newsletters and receipts laid out the way mail clients lay them out, and a long one no longer freezes Mail**
+  (maintainer's report, ws190: a marketplace's "your seller sent you a message" notification on a dark desktop had its
+  600 px card off center, its columns collapsed, the product title and the headline wrapped into a narrow column, the
+  blue "Responder mensaje" button a thin bar with its text cut, gray panels that didn't match their content, and Mail
+  seemed to hang when such a message opened). Our own renderer still, with no web engine and no new exception:
+  - **Why it froze.** `HtmlView.jsx` built one React element per word (three for a link word) and nothing was
+    memoized, so the whole body was rebuilt on every re-render of the reading pane (each event from lord-maild, the
+    remote-images banner) and on every change of the width it polled every 300 ms; a window being dragged wider rebuilt
+    it at each step. Measured in the new headless scene (Mail with the reading pane at the bottom, the app's longest busy
+    stretch after a click): a 200-product newsletter (8,000 sanitizer nodes, 10,000 words) kept Mail busy 1.0–1.2 s at
+    each open (up to 2.0 s in earlier runs) and 0.6 s more when the window was made narrower with it open. The engine's own layout was ~17 ms of that; the rest was
+    building the elements.
+  - **Now** a new pure module, `apps/mail/htmllayout.js`, lays the sanitizer's tree out for a width and returns plain
+    boxes `HtmlView` only draws: lines are broken there with the engine's own text measure (`lord.measureText`, cached
+    per word), one Text per line and style instead of per word; the layout is made once per width (a parent
+    re-rendering reuses it), a new width is taken only once it holds still; past the first screenful (1,200 boxes) the
+    table rows are laid out and drawn eight at a time, one chunk per turn of the event loop; and a message over the
+    budget (more than 24,000 sanitizer nodes, or a first screenful that takes over 700 ms) opens as its plain text with a
+    **Show Full Formatting** button (`mail.html.simplified` / `mail.html.showFull`, in every language). The same
+    newsletter, same scene: longest busy stretch 0.18–0.27 s, its top shown after 0.16–0.20 s (1.15–1.31 s before), and
+    0.11 s at the narrower width (0.58 s before); the six smaller fixtures stay at 17–112 ms. Under node, the first
+    screenful is laid out in 5 ms and the rest in 38 ms spread over 23 chunks.
+  - **The HTML table model**: column widths from each cell's narrowest and widest content, with `width` in px and %,
+    fixed columns kept, percentages honoured, the rest shared by content, colspan, `cellpadding`, `cellspacing` and
+    `border-spacing`, `border-collapse`, `<table border>` (cells bordered only then, not for a CSS border on the table),
+    `valign` (middle by default, as in HTML), row and cell colors filling the whole cell, `height` as a minimum (spacer
+    rows), and a table never wider than the pane: a 600 px card shrinks to a narrower pane and its columns give up
+    their share, images scaled with their `width`/`height` ratio.
+  - **Placement**: `align="center"`/`"right"` and `<center>` place the tables and sized blocks inside (as every client
+    does, not only the text), `margin:0 auto`, `<table align="right">` (a receipt's totals), `max-width` in px and %,
+    `min-width`.
+  - **Buttons**: a link or span drawn as a box (`display:inline-block` or `block` with a padding, background, border or
+    size) becomes a box as wide as its text plus its padding, clickable, with its own color (links kept the theme's
+    blue before, blue on blue) and no underline when `text-decoration:none`; a block button gets its height from
+    `height`/`line-height`. Inline-block columns (MJML, the "fluid hybrid" templates) sit side by side and stack on a
+    narrow pane, as on a phone.
+  - **Text**: `line-height` (px, unitless, %), `white-space:nowrap`, `margin:0` on headings and paragraphs (no default
+    gap), `<th>` centered and bold unless styled, a `background` shorthand keeps its color (its `url()` is still never
+    fetched), `border-top`/`border-bottom` rules, the left bar of a quote on the cell itself, `display:block` images on
+    their own line, the space before a link no longer underlined, and a link keeps its underline under a cell
+    that says `text-decoration:none` (only the link's own style removes it, as in CSS).
+  - Dark mode keeps the message on its own white paper (now clipped to it), as before. The sanitizer's rules are
+    unchanged: no scripts, forms, remote fetches without *Load Images*, no positioning; every new value is clamped
+    (spacing ≤ 30, heights ≤ 2,000, margins ≤ 60, line height ≤ 4×) and nothing the layout makes can leave the
+    message's box.
+- **Menus at the bottom of an isolated app's window open upward** (maintainer's report: the "…" under Mail's rail
+  opened its menu downward, off the window, and nothing showed). `MenuButton` looked the window up in the shell's
+  window list, which an isolated app's process doesn't have, so it never flipped there; it now uses the same area as
+  every other popup (`areaOf`: the window's own surface in an isolated app, the screen when there is none), so every
+  bottom-anchored `MenuButton` flips, in the shell and in isolated apps alike.
 - **Machines: no moment at boot when a machine may write its transfer folder unwatched** (#292, found integrating
   0.8.9.6.4). The quarantine child was forked after lord-vm's own Landlock, which comes after QEMU starts, while the
   folder's writable `virtiofsd` had started before QEMU: for a second or two at boot a guest could write there with no
@@ -436,6 +486,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ### Tests
+- Mail's HTML (0.8.9.6.4): `server/tests/mail_html/` (new): synthetic newsletters and receipts written for the tests
+  (never real mail): a marketplace notification as a 600 px table (`meli.html`) and built the fluid-hybrid way
+  (`hybrid.html`), a store receipt (`receipt.html`), MJML output (`mjml.html`), Foundation for Emails (`foundation.html`),
+  an account notice nested five deep (`deep.html`) and a generator for a 200-product newsletter (`big.mjs`).
+  `build/mail-test --html-dump FILE` prints the sanitizer's tree. `server/tests/mail_html_layout_test.mjs` (new, in
+  `run_suites.sh`): each fixture through the real sanitizer, laid out at 900, 600 and 360 px: nothing wider than its
+  box (no text cut), the card centered and shrunk, the product row's columns, the headline's width, the button as wide
+  as its text plus its padding, MJML's and the hybrid template's columns side by side and stacked when narrow,
+  Foundation's container and `th` columns, the receipt's fixed and right-aligned tables, percentage cells, cellspacing,
+  the long newsletter's first screenful laid out alone and the rest in chunks, and hostile sizes. `build/mail-test`
+  (+ ~6,000 checks): every attribute and property the table model reads, clamped hostile values, the fixtures (valid,
+  preheaders hidden, tracking pixel dropped) and 5,800 mutated inputs. `tests/mail_html_scene` (new, for
+  `app_scene_headless.sh`, not in `make test`): Mail opens every fixture on a 900 and a 600 px paper with a screenshot
+  and the time it took. `server/tests/menu_flip_scene.mjs` (new, in `run_suites.sh`): a `MenuButton` at the bottom of an
+  isolated app's window opens upward (it failed before the fix), one at the top still opens downward.
 - #241: `server/tests/mail_services_model_test.mjs` (new, in `run_suites.sh`): the old name read as the provider's, the
   selection (only valid keys), the calendar rows (all checked before #241 and just added, new ones unchecked and marked,
   Reminders lists last and never checked), the patch, the sidebar rows, the linked mail and calendars accounts, and the

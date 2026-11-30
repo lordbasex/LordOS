@@ -722,6 +722,8 @@ EOF
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi
+    # (0.8.9.6.4) the HTML table model over the synthetic newsletters of tests/mail_html/ (needs build/mail-test)
+    if have node; then run "mail-html-layout-test (apps/mail/htmllayout.js)" node tests/mail_html_layout_test.mjs; fi
     if have node; then run "balance-model-test (apps/settings/balance.js)" node tests/balance_model_test.mjs; fi
     # the lock around a system sleep (sdk/idlemodel.js, issue #36)
     if have node; then run "idle-model-test (sdk/idlemodel.js)" node tests/idle_model_test.mjs
@@ -1088,6 +1090,8 @@ EOF
         # (Mail roadmap stage 1) Mail's window over a made-up lord-maild, its Settings window, and the 10,000-message list
         run "mail-window-scene (apps/mail/Main.jsx, Settings.jsx)" node tests/textfield_menu_test.mjs mail_window_scene.mjs
         run "mail-list10k-scene (apps/mail/List.jsx)" node tests/textfield_menu_test.mjs mail_list10k_scene.mjs
+        # (0.8.9.6.4) a menu button at the bottom of an isolated app's window (Mail's "…" under the rail) opens upward
+        run "menu-flip-scene (sdk/controls.jsx MenuButton)" node tests/textfield_menu_test.mjs menu_flip_scene.mjs
         # (Mail roadmap stage 2) compose: rich text, Undo send, schedule send, the Scheduled folder, signatures, templates, spelling
         run "mail-compose-scene (apps/mail/Compose.jsx, RichEditor.jsx, Scheduled.jsx, SettingsWrite.jsx)" node tests/textfield_menu_test.mjs mail_compose_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore

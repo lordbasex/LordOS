@@ -46,6 +46,8 @@
   },
   "images.load": "Tải hình ảnh",
   "images.always": "Luôn tải từ người gửi này",
+  "html.simplified": "Thư này rất dài: thư được hiển thị dạng văn bản thuần để Thư vẫn phản hồi nhanh.",
+  "html.showFull": "Hiện định dạng đầy đủ",
   "links.warning": {
     "other": "{count} liên kết trong thư này trông như dẫn tới một trang nhưng thực ra dẫn tới trang khác."
   },

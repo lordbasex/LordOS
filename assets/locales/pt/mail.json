@@ -48,6 +48,8 @@
   },
   "images.load": "Carregar imagens",
   "images.always": "Sempre deste remetente",
+  "html.simplified": "Esta mensagem é muito longa: ela é mostrada como texto simples para que o Mail continue respondendo.",
+  "html.showFull": "Mostrar formatação completa",
   "links.warning": {
     "one": "{count} link nesta mensagem parece de um site mas leva a outro.",
     "other": "{count} links nesta mensagem parecem de um site mas levam a outro."

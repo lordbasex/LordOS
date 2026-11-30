@@ -48,6 +48,8 @@
   },
   "images.load": "Resimleri Yükle",
   "images.always": "Bu gönderenden her zaman",
+  "html.simplified": "Bu ileti çok uzun: Posta'nın yanıt vermeye devam etmesi için düz metin olarak gösteriliyor.",
+  "html.showFull": "Tam Biçimlendirmeyi Göster",
   "links.warning": {
     "one": "Bu iletideki {count} bağlantı bir siteye benziyor ama başka birine gidiyor.",
     "other": "Bu iletideki {count} bağlantı bir siteye benziyor ama başka birine gidiyor."

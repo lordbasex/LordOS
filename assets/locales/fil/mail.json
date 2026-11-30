@@ -48,6 +48,8 @@
   },
   "images.load": "I-load ang Mga Larawan",
   "images.always": "Palagi mula sa nagpadalang ito",
+  "html.simplified": "Napakahaba ng mensaheng ito: ipinapakita ito bilang plain text para manatiling mabilis ang Mail.",
+  "html.showFull": "Ipakita ang Buong Formatting",
   "links.warning": {
     "one": "Mukhang isang site ang {count} link sa mensaheng ito pero sa iba ito pumupunta.",
     "other": "Mukhang isang site ang {count} na link sa mensaheng ito pero sa iba ang mga ito pumupunta."

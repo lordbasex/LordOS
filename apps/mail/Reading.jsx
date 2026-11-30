@@ -186,7 +186,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, collapsed,
       )}
       {msg.invite ? <Invite msg={msg} /> : null}
       <Attachments msg={msg} />
-      {msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={onLink} />
+      {msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={onLink} text={msg.text} />
         : <TextView text={msg.text} onLink={onLink} width={width} />}
       {msg.unsubscribe ? <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.unsubscribeHint')}</Text> : null}
     </View>

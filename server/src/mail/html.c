@@ -209,6 +209,18 @@ static int parse_len(const char *v, double base, double *px, int *pct) {
     return 1;
 }
 
+/* background-color's value, or the color among a background shorthand's words ("no-repeat #fff center") */
+static int bg_color(const char *prop, const char *val, uint32_t *c) {
+    if (parse_color(val, c)) return 1;
+    if (strcmp(prop, "background")) return 0;
+    for (const char *p = val; *p;) {
+        while (*p == ' ') p++;
+        if (*p && parse_color(p, c)) return 1;
+        while (*p && *p != ' ') { if (*p == '(') { while (*p && *p != ')') p++; } if (*p) p++; }
+    }
+    return 0;
+}
+
 /* ---- styles ---- */
 
 typedef struct {
@@ -218,6 +230,9 @@ typedef struct {
     double fs;          /* 0 = the app's default */
     int link;           /* -1 = no link */
     unsigned zero : 1;  /* font-size 0: its own text is invisible, but a child that sets a size shows (MJML's columns) */
+    unsigned nowrap : 1;    /* white-space: nowrap */
+    unsigned nounder : 1;   /* text-decoration: none given (a link drawn without its underline) */
+    double lh, lhm;         /* line-height: px, or a multiple of the font size (0 = normal) */
 } IStyle;
 
 typedef struct {
@@ -234,6 +249,17 @@ typedef struct {
     double radius;
     int valign;                 /* 't','m','b' */
     int hidden;
+    /* 0.8.9.6.4: the table model mail clients use (docs/MAIL.md, "HTML without executing anything") */
+    int display;                /* 0 = the tag's own, 'b' block, 'i' inline-block */
+    double nw; int has_nw;      /* min-width (px) */
+    int mwpct;                  /* max-width is a percentage */
+    double h; int has_h;        /* height (px): a minimum, never a clip */
+    double bt, bb; uint32_t btc, bbc; int has_bt, has_bb;   /* border-top / border-bottom */
+    int has_mt, has_mb;         /* a margin given, even 0 (an h1 with margin:0 keeps no default gap) */
+    int calign;                 /* align="center"/"right" or <center>: also places tables and fixed-width blocks inside */
+    int float_e;                /* <table align="right"> */
+    int border_attr;            /* <table border="1">: every cell has a border too (CSS border on a table does not) */
+    double sp; int has_sp;      /* cellspacing / border-spacing */
 } BStyle;
 
 static int sw(const char *a, const char *b) { return !strncasecmp(a, b, strlen(b)); }
@@ -263,23 +289,51 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
         char *imp = strcasestr(val, "!important");
         if (imp) *imp = 0;
         for (char *p = val + strlen(val); p > val && (p[-1] == ' ' || p[-1] == '\t' || p[-1] == '\r' || p[-1] == '\n'); ) *--p = 0;
-        /* no url(), expression() or @import: the whole declaration is ignored */
-        if (strcasestr(val, "url(") || strcasestr(val, "expression") || strcasestr(val, "javascript")) continue;
+        /* no expression() or javascript: the whole declaration is ignored; url() too, except that a background
+         * shorthand keeps its color ("#fff url(x) no-repeat" → #fff, the picture never fetched) */
+        if (strcasestr(val, "expression") || strcasestr(val, "javascript")) continue;
+        if (strcasestr(val, "url(")) {
+            if (strcmp(prop, "background")) continue;
+            char *u;
+            while ((u = strcasestr(val, "url("))) {             /* blank out every url(...) */
+                char *e = strchr(u, ')');
+                size_t k = e ? (size_t)(e - u) + 1 : strlen(u);
+                memset(u, ' ', k);
+            }
+        }
         double px; int pct; uint32_t c;
         double base = is->fs > 0 ? is->fs : 14;
         if (!strcmp(prop, "display") && !strcasecmp(val, "none")) bs->hidden = 1;
+        else if (!strcmp(prop, "display")) bs->display = !strcasecmp(val, "inline-block") ? 'i' : (!strcasecmp(val, "block") || !strcasecmp(val, "table")) ? 'b' : 0;
+        else if (!strcmp(prop, "line-height")) {
+            if (!strcasecmp(val, "normal")) { is->lh = 0; is->lhm = 0; }
+            else if (parse_len(val, base, &px, &pct) && px > 0) {
+                char *e2;
+                (void)strtod(val, &e2);
+                while (*e2 == ' ') e2++;
+                if (pct) { is->lhm = px / 100; is->lh = 0; }
+                else if (!*e2) { is->lhm = px; is->lh = 0; }       /* unitless: a multiple, inherited as such */
+                else { is->lh = px; is->lhm = 0; }
+                if (is->lhm > 4) is->lhm = 4;
+                if (is->lh > 200) is->lh = 200;
+            }
+        }
+        else if (!strcmp(prop, "min-width") && parse_len(val, base, &px, &pct) && !pct && px > 0) { bs->nw = px; bs->has_nw = 1; }
+        else if ((!strcmp(prop, "height") || !strcmp(prop, "min-height")) && parse_len(val, base, &px, &pct) && !pct && px > 0) { bs->h = px; bs->has_h = 1; }
+        else if (!strcmp(prop, "border-collapse") && !strcasecmp(val, "collapse") && !bs->has_sp) { bs->sp = 0; bs->has_sp = 1; }
+        else if (!strcmp(prop, "border-spacing") && parse_len(val, base, &px, &pct) && !pct && px >= 0) { bs->sp = px; bs->has_sp = 1; }
         else if (!strcmp(prop, "visibility") && !strcasecmp(val, "hidden")) bs->hidden = 1;
         else if (!strcmp(prop, "mso-hide") && !strcasecmp(val, "all")) bs->hidden = 1;
         else if (!strcmp(prop, "opacity") && strtod(val, NULL) <= 0.01 && isdigit((unsigned char)val[0])) bs->hidden = 1;
         else if (!strcmp(prop, "overflow") && !strcasecmp(val, "hidden")) overflow_hidden = 1;
         else if ((!strcmp(prop, "max-height") || !strcmp(prop, "height")) && parse_len(val, base, &px, &pct) && px <= 0) zero_height = 1;
         else if (!strcmp(prop, "color") && parse_color(val, &c)) { is->color = c; is->has_color = 1; }
-        else if ((!strcmp(prop, "background-color") || !strcmp(prop, "background")) && parse_color(val, &c)) { bs->bg = c; bs->has_bg = 1; is->bg = c; is->has_bg = 0; }
+        else if ((!strcmp(prop, "background-color") || !strcmp(prop, "background")) && bg_color(prop, val, &c)) { bs->bg = c; bs->has_bg = 1; is->bg = c; is->has_bg = 0; }
         else if (!strcmp(prop, "font-weight")) { is->b = (sw(val, "bold") || sw(val, "bolder") || hnum(val, 0, 1000, 400) >= 600) ? 1 : 0; }
         else if (!strcmp(prop, "font-style")) is->i = sw(val, "italic") || sw(val, "oblique");
         else if (!strcmp(prop, "text-decoration") || !strcmp(prop, "text-decoration-line")) {
-            if (strcasestr(val, "none")) { is->u = 0; is->st = 0; }
-            if (strcasestr(val, "underline")) is->u = 1;
+            if (strcasestr(val, "none")) { is->u = 0; is->st = 0; is->nounder = 1; }
+            if (strcasestr(val, "underline")) { is->u = 1; is->nounder = 0; }
             if (strcasestr(val, "line-through")) is->st = 1;
         } else if (!strcmp(prop, "font-family")) is->mono = strcasestr(val, "mono") || strcasestr(val, "courier") || strcasestr(val, "consolas");
         else if (!strcmp(prop, "font-size")) {
@@ -302,7 +356,7 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             while (*p) { if (isdigit((unsigned char)*p) && parse_len(p, base, &px, &pct) && !pct && px >= 6) { is->fs = px > 48 ? 48 : px; is->zero = 0; break; } while (*p && *p != ' ') p++; while (*p == ' ') p++; }
         } else if (!strcmp(prop, "text-align")) {
             bs->align = sw(val, "center") ? 'c' : (sw(val, "right") || sw(val, "end")) ? 'e' : sw(val, "justify") ? 'j' : 's';
-        } else if (!strcmp(prop, "white-space")) is->pre = sw(val, "pre");
+        } else if (!strcmp(prop, "white-space")) { is->pre = sw(val, "pre"); is->nowrap = sw(val, "nowrap"); }
         else if (!strncmp(prop, "padding", 7)) {
             double v[4];
             int k = 0;
@@ -326,12 +380,12 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
                 if (!k) continue;
                 const char *top = tok[0], *right = k > 1 ? tok[1] : top, *bot = k > 2 ? tok[2] : top, *left = k > 3 ? tok[3] : right;
                 if (!strcasecmp(right, "auto") && !strcasecmp(left, "auto")) bs->self_center = 1;
-                if (parse_len(top, base, &px, &pct) && !pct && px > 0) bs->mt = px;
-                if (parse_len(bot, base, &px, &pct) && !pct && px > 0) bs->mb = px;
-            } else if (!strcmp(prop, "margin-top") && parse_len(val, base, &px, &pct) && !pct && px > 0) bs->mt = px;
-            else if (!strcmp(prop, "margin-bottom") && parse_len(val, base, &px, &pct) && !pct && px > 0) bs->mb = px;
+                if (parse_len(top, base, &px, &pct) && !pct) { bs->mt = px > 0 ? px : 0; bs->has_mt = 1; }
+                if (parse_len(bot, base, &px, &pct) && !pct) { bs->mb = px > 0 ? px : 0; bs->has_mb = 1; }
+            } else if (!strcmp(prop, "margin-top") && parse_len(val, base, &px, &pct) && !pct) { bs->mt = px > 0 ? px : 0; bs->has_mt = 1; }
+            else if (!strcmp(prop, "margin-bottom") && parse_len(val, base, &px, &pct) && !pct) { bs->mb = px > 0 ? px : 0; bs->has_mb = 1; }
         } else if (!strcmp(prop, "width") && parse_len(val, base, &px, &pct) && px > 0) { bs->w = px; bs->wpct = pct; bs->has_w = 1; }
-        else if (!strcmp(prop, "max-width") && parse_len(val, base, &px, &pct) && !pct && px > 0) { bs->mw = px; bs->has_mw = 1; }
+        else if (!strcmp(prop, "max-width") && parse_len(val, base, &px, &pct) && px > 0) { bs->mw = pct && px > 100 ? 100 : px; bs->mwpct = pct; bs->has_mw = 1; }
         else if (!strcmp(prop, "border") || !strcmp(prop, "border-left") || !strcmp(prop, "border-top") || !strcmp(prop, "border-bottom")) {
             double w = 0; uint32_t col = 0x999999ff; int none = strcasestr(val, "none") != NULL;
             const char *p = val;
@@ -345,6 +399,8 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             if (w > 8) w = 8;
             if (!strcmp(prop, "border-left")) { bs->bl = w; bs->blc = col; bs->has_bl = 1; }
             else if (!strcmp(prop, "border")) { bs->bw = w; bs->bc = col; bs->has_border = 1; }
+            else if (!strcmp(prop, "border-top")) { bs->bt = w; bs->btc = col; bs->has_bt = 1; }
+            else if (!strcmp(prop, "border-bottom")) { bs->bb = w; bs->bbc = col; bs->has_bb = 1; }
         } else if (!strcmp(prop, "border-radius") && parse_len(val, base, &px, &pct) && !pct) bs->radius = px > 40 ? 40 : px;
         else if (!strcmp(prop, "vertical-align")) bs->valign = sw(val, "middle") ? 'm' : sw(val, "bottom") ? 'b' : 't';
     }
@@ -432,7 +488,8 @@ static void frame_sep(H *h) {
 
 static int istyle_eq(const IStyle *a, const IStyle *b) {
     return a->b == b->b && a->i == b->i && a->u == b->u && a->st == b->st && a->mono == b->mono && a->has_color == b->has_color &&
-           (!a->has_color || a->color == b->color) && a->fs == b->fs && a->link == b->link && a->has_bg == b->has_bg && (!a->has_bg || a->bg == b->bg);
+           (!a->has_color || a->color == b->color) && a->fs == b->fs && a->link == b->link && a->has_bg == b->has_bg && (!a->has_bg || a->bg == b->bg) &&
+           a->nowrap == b->nowrap && a->lh == b->lh && a->lhm == b->lhm && a->nounder == b->nounder;
 }
 
 static void color_json(JBuf *o, const char *k, uint32_t c) {
@@ -447,7 +504,7 @@ static void flush_run(H *h) {
     jb_raw(&h->out, "{\"t\":\"x\",\"x\":");
     jb_strn(&h->out, h->run.p, h->run.n);
     IStyle *s = &h->run_st;
-    if (s->b || s->i || s->u || s->st || s->mono || s->has_color || s->fs > 0 || s->has_bg) {
+    if (s->b || s->i || s->u || s->st || s->mono || s->has_color || s->fs > 0 || s->has_bg || s->nowrap || s->lh > 0 || s->lhm > 0 || (s->nounder && s->link >= 0)) {
         jb_raw(&h->out, ",\"s\":{\"_\":0");
         if (s->b) jb_raw(&h->out, ",\"b\":1");
         if (s->i) jb_raw(&h->out, ",\"i\":1");
@@ -457,6 +514,10 @@ static void flush_run(H *h) {
         if (s->has_color) { color_json(&h->out, "c", s->color); h->colors = 1; }
         if (s->has_bg) color_json(&h->out, "bg", s->bg);
         if (s->fs > 0) jb_printf(&h->out, ",\"fs\":%d", (int)(s->fs + 0.5));
+        if (s->nowrap) jb_raw(&h->out, ",\"nr\":1");
+        if (s->nounder && s->link >= 0) jb_raw(&h->out, ",\"nu\":1");
+        if (s->lh > 0) jb_printf(&h->out, ",\"lh\":%d", (int)(s->lh + 0.5));
+        else if (s->lhm > 0) jb_printf(&h->out, ",\"lm\":%d", (int)(s->lhm * 100 + 0.5));
         jb_raw(&h->out, "}");
     }
     if (s->link >= 0) jb_printf(&h->out, ",\"l\":%d", s->link);
@@ -510,7 +571,16 @@ static void bstyle_json(H *h, const BStyle *b, const IStyle *is) {
     if (b->mt > 0) jb_printf(o, ",\"mt\":%d", (int)(b->mt > 60 ? 60 : b->mt));
     if (b->mb > 0) jb_printf(o, ",\"mb\":%d", (int)(b->mb > 60 ? 60 : b->mb));
     if (b->has_w) jb_printf(o, b->wpct ? ",\"wp\":%d" : ",\"w\":%d", (int)(b->w > 4000 ? 4000 : b->w));
-    if (b->has_mw) jb_printf(o, ",\"mw\":%d", (int)(b->mw > 4000 ? 4000 : b->mw));
+    if (b->has_mw) jb_printf(o, b->mwpct ? ",\"mwp\":%d" : ",\"mw\":%d", (int)(b->mw > 4000 ? 4000 : b->mw));
+    if (b->has_nw) jb_printf(o, ",\"nw\":%d", (int)(b->nw > 4000 ? 4000 : b->nw));
+    if (b->has_h) jb_printf(o, ",\"h\":%d", (int)(b->h > 2000 ? 2000 : b->h));
+    if (b->has_bt) { jb_printf(o, ",\"bt\":%d", (int)(b->bt + 0.5) ? (int)(b->bt + 0.5) : 1); color_json(o, "btc", b->btc); }
+    if (b->has_bb) { jb_printf(o, ",\"bb\":%d", (int)(b->bb + 0.5) ? (int)(b->bb + 0.5) : 1); color_json(o, "bbc", b->bbc); }
+    if (b->display == 'i') jb_raw(o, ",\"ib\":1");
+    if (b->calign) jb_printf(o, ",\"ca\":\"%c\"", b->calign);
+    if (b->float_e) jb_raw(o, ",\"fe\":1");
+    if (b->border_attr && b->has_border) jb_raw(o, ",\"ba\":1");
+    if (b->has_sp && b->sp > 0) jb_printf(o, ",\"sp\":%d", (int)(b->sp > 30 ? 30 : b->sp));
     if (b->has_border) { jb_printf(o, ",\"bw\":%d", (int)(b->bw + 0.5) ? (int)(b->bw + 0.5) : 1); color_json(o, "bc", b->bc); }
     if (b->has_bl) { jb_printf(o, ",\"bl\":%d", (int)(b->bl + 0.5) ? (int)(b->bl + 0.5) : 1); color_json(o, "blc", b->blc); }
     if (b->radius > 0) jb_printf(o, ",\"r\":%d", (int)b->radius);
@@ -754,6 +824,7 @@ static void do_img(H *h, Attr *a, int na, const BStyle *bs) {
     if (alt && *alt) { char t[200]; snprintf(t, sizeof t, "%s", alt); jb_raw(&h->out, ",\"alt\":"); jb_str(&h->out, t); }
     if (h->cur.link >= 0) jb_printf(&h->out, ",\"l\":%d", h->cur.link);
     if (bs->align) jb_printf(&h->out, ",\"a\":\"%c\"", bs->align);
+    if (bs->display == 'b') jb_raw(&h->out, ",\"d\":1");          /* display:block: on a line of its own */
     jb_raw(&h->out, "}");
     h->line_start = 0;
 }
@@ -761,16 +832,23 @@ static void do_img(H *h, Attr *a, int na, const BStyle *bs) {
 /* Legacy presentational attributes (bgcolor, align, width…) */
 static void legacy_attrs(Attr *a, int na, IStyle *is, BStyle *bs, const char *tag) {
     const char *v;
+    if (!strcmp(tag, "th")) bs->align = 'c';           /* a header cell is centered unless told otherwise */
     uint32_t c;
     double px; int pct;
     if ((v = attr(a, na, "bgcolor")) && parse_color(v, &c)) { bs->bg = c; bs->has_bg = 1; }
     if ((v = attr(a, na, "align"))) {
-        if (!strcmp(tag, "table") || !strcmp(tag, "img")) { if (!strcasecmp(v, "center")) bs->self_center = 1; }
-        else bs->align = !strcasecmp(v, "center") ? 'c' : !strcasecmp(v, "right") ? 'e' : !strcasecmp(v, "justify") ? 'j' : 's';
+        if (!strcmp(tag, "table") || !strcmp(tag, "img")) { if (!strcasecmp(v, "center")) bs->self_center = 1; else if (!strcasecmp(v, "right") && !strcmp(tag, "table")) bs->float_e = 1; }
+        else {
+            bs->align = !strcasecmp(v, "center") ? 'c' : !strcasecmp(v, "right") ? 'e' : !strcasecmp(v, "justify") ? 'j' : 's';
+            /* the attribute (not CSS text-align) also centers the tables inside, as every mail client does */
+            if (bs->align == 'c' || bs->align == 'e') bs->calign = bs->align;
+        }
     }
+    if ((v = attr(a, na, "height")) && strcmp(tag, "img") && parse_len(v, 14, &px, &pct) && !pct && px > 0) { bs->h = px; bs->has_h = 1; }
+    if (!strcmp(tag, "table") && (v = attr(a, na, "cellspacing"))) { bs->sp = hnum(v, 0, 30, 0); bs->has_sp = 1; }
     if ((v = attr(a, na, "valign"))) bs->valign = !strcasecmp(v, "middle") ? 'm' : !strcasecmp(v, "bottom") ? 'b' : 't';
     if (strcmp(tag, "img") && (v = attr(a, na, "width")) && parse_len(v, 14, &px, &pct) && px > 0) { bs->w = px; bs->wpct = pct; bs->has_w = 1; }
-    if (!strcmp(tag, "table") && (v = attr(a, na, "border")) && hnum(v, 0, 4, 0) > 0) { bs->bw = hnum(v, 0, 4, 0); bs->bc = 0x999999ff; bs->has_border = 1; }
+    if (!strcmp(tag, "table") && (v = attr(a, na, "border")) && hnum(v, 0, 4, 0) > 0) { bs->bw = hnum(v, 0, 4, 0); bs->bc = 0x999999ff; bs->has_border = 1; bs->border_attr = 1; }
     if (!strcmp(tag, "font")) {
         if ((v = attr(a, na, "color")) && parse_color(v, &c)) { is->color = c; is->has_color = 1; }
         if ((v = attr(a, na, "size"))) {
@@ -817,6 +895,8 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     IStyle saved = h->cur;
     BStyle bs;
     memset(&bs, 0, sizeof bs);
+    /* a link is underlined unless it says otherwise itself: a cell's text-decoration:none doesn't reach it (CSS) */
+    if (!strcmp(tag, "a")) h->cur.nounder = 0;
     legacy_attrs(a, na, &h->cur, &bs, tag);
     const char *style = attr(a, na, "style");
     if (style) apply_css(style, strlen(style), &h->cur, &bs);
@@ -836,7 +916,7 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     }
 
     /* per-tag styles */
-    if (!strcmp(tag, "b") || !strcmp(tag, "strong") || !strcmp(tag, "th")) h->cur.b = 1;
+    if (!strcmp(tag, "b") || !strcmp(tag, "strong") || (!strcmp(tag, "th") && !(style && strcasestr(style, "font-weight")))) h->cur.b = 1;
     else if (!strcmp(tag, "i") || !strcmp(tag, "em") || !strcmp(tag, "cite") || !strcmp(tag, "var") || !strcmp(tag, "dfn")) h->cur.i = 1;
     else if (!strcmp(tag, "u") || !strcmp(tag, "ins")) h->cur.u = 1;
     else if (!strcmp(tag, "s") || !strcmp(tag, "strike") || !strcmp(tag, "del")) h->cur.st = 1;
@@ -848,11 +928,11 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
         static const int hs[] = { 24, 20, 17, 15, 14, 13 };
         h->cur.b = 1;
         if (!style || !strcasestr(style, "font-size")) h->cur.fs = hs[tag[1] - '1'];
-        if (bs.mt <= 0) bs.mt = 10;
-        if (bs.mb <= 0) bs.mb = 6;
-    } else if (!strcmp(tag, "p")) { if (bs.mt <= 0 && !(style && strcasestr(style, "margin"))) bs.mt = 6; if (bs.mb <= 0 && !(style && strcasestr(style, "margin"))) bs.mb = 6; }
+        if (!bs.has_mt) bs.mt = 10;
+        if (!bs.has_mb) bs.mb = 6;
+    } else if (!strcmp(tag, "p")) { if (!bs.has_mt) bs.mt = 6; if (!bs.has_mb) bs.mb = 6; }
     else if (!strcmp(tag, "blockquote")) { if (!bs.has_bl) { bs.bl = 3; bs.blc = 0x88888888; bs.has_bl = 1; } if (!bs.has_pad) { bs.pad[3] = 10; bs.has_pad = 1; } bs.mt = bs.mt > 0 ? bs.mt : 4; bs.mb = bs.mb > 0 ? bs.mb : 4; }
-    else if (!strcmp(tag, "center")) bs.align = 'c';
+    else if (!strcmp(tag, "center")) { bs.align = 'c'; bs.calign = 'c'; }
     else if (!strcmp(tag, "ul") || !strcmp(tag, "ol") || !strcmp(tag, "menu") || !strcmp(tag, "dd")) { if (!bs.has_pad) { bs.pad[3] = 22; bs.has_pad = 1; } }
 
     if (!strcmp(tag, "body") || !strcmp(tag, "html")) {
@@ -903,6 +983,16 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     o->frame = 0;
     o->list_n = 0;
     o->ordered = !strcmp(tag, "ol");
+    if (kind == K_BLOCK && (!strcmp(tag, "table") || !strcmp(tag, "tr") || !strcmp(tag, "td") || !strcmp(tag, "th"))) bs.display = 0;
+    /* a link or a span drawn as a box (display:inline-block or block with a padding, a background, a border or a
+     * size): the buttons of newsletters ("<a style="display:inline-block;padding:14px 32px;background:#3483fa">").
+     * It becomes a block frame ("ib" when it stays on the line) that keeps its link ("l"). */
+    if (kind == K_INLINE && (bs.display == 'i' || bs.display == 'b') && (bs.has_pad || bs.has_bg || bs.has_border || bs.has_w || bs.has_h)) {
+        char extra[32] = "";
+        if (h->cur.link >= 0) snprintf(extra, sizeof extra, ",\"l\":%d", h->cur.link);
+        o->frame = open_frame(h, "blk", &bs, extra[0] ? extra : NULL);
+        return;
+    }
     if (kind == K_BLOCK) {
         const char *t = "blk";
         char extra[96] = "";

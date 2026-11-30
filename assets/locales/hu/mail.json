@@ -48,6 +48,8 @@
   },
   "images.load": "Képek betöltése",
   "images.always": "Mindig ettől a feladótól",
+  "html.simplified": "Ez az üzenet nagyon hosszú: egyszerű szövegként jelenik meg, hogy a Levelezés gyors maradjon.",
+  "html.showFull": "Teljes formázás megjelenítése",
   "links.warning": {
     "one": "Az üzenetben {count} hivatkozás egy webhelynek látszik, de egy másikra visz.",
     "other": "Az üzenetben {count} hivatkozás egy webhelynek látszik, de egy másikra visz."

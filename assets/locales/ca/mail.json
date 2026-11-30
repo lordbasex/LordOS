@@ -48,6 +48,8 @@
   },
   "images.load": "Carrega les imatges",
   "images.always": "Sempre d’aquest remitent",
+  "html.simplified": "Aquest missatge és molt llarg: es mostra com a text pla perquè el Correu continuï responent.",
+  "html.showFull": "Mostra el format complet",
   "links.warning": {
     "one": "{count} enllaç d’aquest missatge sembla d’un lloc però porta a un altre.",
     "other": "{count} enllaços d’aquest missatge semblen d’un lloc però porten a un altre."

@@ -48,6 +48,8 @@
   },
   "images.load": "Laad afbeeldingen",
   "images.always": "Altijd van deze afzender",
+  "html.simplified": "Dit bericht is erg lang: het wordt als platte tekst getoond zodat Mail vlot blijft reageren.",
+  "html.showFull": "Volledige opmaak tonen",
   "links.warning": {
     "one": "{count} link in dit bericht lijkt naar de ene site te gaan, maar gaat naar een andere.",
     "other": "{count} links in dit bericht lijken naar de ene site te gaan, maar gaan naar een andere."

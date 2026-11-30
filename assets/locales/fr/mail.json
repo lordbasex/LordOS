@@ -48,6 +48,8 @@
   },
   "images.load": "Charger les images",
   "images.always": "Toujours pour cet expéditeur",
+  "html.simplified": "Ce message est très long : il est affiché en texte brut pour que Mail reste réactif.",
+  "html.showFull": "Afficher la mise en forme complète",
   "links.warning": {
     "one": "{count} lien de ce message ressemble à un site mais mène à un autre.",
     "other": "{count} liens de ce message ressemblent à un site mais mènent à un autre."

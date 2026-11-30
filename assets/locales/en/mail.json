@@ -48,6 +48,8 @@
   },
   "images.load": "Load Images",
   "images.always": "Always from this sender",
+  "html.simplified": "This message is very long: it is shown as plain text so Mail stays responsive.",
+  "html.showFull": "Show Full Formatting",
   "links.warning": {
     "one": "{count} link in this message looks like one site but goes to another.",
     "other": "{count} links in this message look like one site but go to another."
