@@ -278,8 +278,10 @@ own page: Disk Formats, licenses first) and `settings` (installed from Settings:
 `lordos-studio-camera`, `lordos-disk-formats`, `lordos-web` and the `lordos-voice-*` models. Studio Camera stays a
 hardware suggestion in For this computer, and Disk Formats stays in Commercial; hardware drivers (NVIDIA and the rest)
 stay in For this computer only, and `lordos-rclone` and `lordos-hwdata` aren't offered (every install has them), nor `lordos-themes` (it comes with `lordos` as a recommendation). Since 0.8.9.6.3 the first two cards are Machines (`lordos-machines`) and Databases (`lordos-databases`), the optional apps (below). Its
-Installed lists the installed items (View, Open) and the installed `.lpk` apps (trust, Restore, Share, Remove, Open);
-the `.lpk` files in the home folder are listed under the shop's cards. Store → Installed lists the items too, under
+Installed lists the installed items (View, Open) and the installed `.lpk` apps (trust, Restore, Share, Remove, Open),
+a list hidden while there are none. Since 0.8.9.6.4 (in development) `.lpk` files in the home folder are no longer
+listed, and only LordOS-signed `.lpk` packages install (from Files; [NATIVE-APPS.md](NATIVE-APPS.md)): apps from other
+authors are planned for 1.0. Store → Installed lists the items too, under
 the LordOS apps filter. Links open an item's page with `{ page: 'lordos', native: '<id>' }`.
 
 ### Optional LordOS apps

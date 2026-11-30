@@ -46,13 +46,19 @@ install time (`lpk_check` in `js_sys.c`) and at load time (modification detectio
 
 ### Tests (`make -C server test`)
 
-- `build/sign-test` (**55/55**): SHA-256 against the **NIST** vectors (including the million
+- `build/sign-test` (**64/64**): SHA-256 against the **NIST** vectors (including the million
   `a`s), Ed25519 against tests 1–3 of **RFC 8032** (public key, byte-for-byte signature,
   verification, rejection of altered signature/message), the JSON reader (valid and invalid), and
   package verification: valid signature, altered file, extra file, mismatched id/version,
-  signature from another key and broken signature; plus the signed catalog and revocation.
+  signature from another key and broken signature; plus the signed catalog and revocation, and (0.8.9.6.4)
+  which packages may be installed: only a LordOS-signed, unrevoked one (`sig_install_allowed`), never an unsigned,
+  another author's or a Verified author's package.
 - `build/pkgstate-test` (**11/11**, VM): the full flow install → "Modified by you" → restore →
-  share (signed derivative) → update-by-key rule.
+  share (signed derivative) → update-by-key rule; since 0.8.9.6.4 also that the original kept at install is checked
+  again (`pkg_keep_original_verified`: a file swapped after the check, or one that isn't LordOS's own, is not kept, so
+  "Restore original" can't install it). Built with `LORD_SIGN_TEST`, `PKG_TEST_OFFICIAL=<key hex>` makes a test
+  key official: 15/15 with a package signed by it, 14/14 with another author's, 12/12 unsigned (2026-11-30, in a
+  scratch `HOME`).
 
 ## Trust levels
 
@@ -68,7 +74,20 @@ They are shown in the Store and in the install dialog:
 | | |
 |---|---|
 | ![unsigned](signing-unsigned.png) | ![revoked](signing-revoked.png) |
-| An unsigned package warns before installing | A revoked package is not installed, with a clear message |
+| An unsigned package warns before installing (until 0.8.9.6.3; see below) | A revoked package is not installed, with a clear message |
+
+**Only the LordOS level installs (0.8.9.6.4, in development).** For now LordOS doesn't install native apps from other
+authors (maintainer's decision, 2026-11-30): `lpk_check` (`server/src/ui/js_sys.c`) refuses, in C and before anything
+is written, every home `.lpk` whose level isn't **LordOS** or which is revoked (`sig_install_allowed`,
+`server/src/sec/sign.c`), with `lpk.notLordOS` ("Apps from other authors can't be installed yet. This is planned for
+LordOS 1.0."). That covers a first install and an update. Inspecting a package still works and reports
+`installable`, so the Store shows the level and the reason with no Install button. The original kept for "Restore
+original" is checked again once copied (`pkg_keep_original_verified`): it must be the package that was verified and be
+installable, otherwise it isn't kept, so a file swapped between the check and the copy can't be installed later through
+Restore. The other three levels are still
+computed and shown, for apps installed before, which keep working and can be opened, restored and removed.
+**Installing apps from other authors is planned for LordOS 1.0.** Packaged apps in `/usr/lib/lordos-apps/` (below)
+are a separate path: a `.deb` installs them, and only for a key LordOS's own signed catalog lists.
 
 A **packaged app** in `/usr/lib/lordos-apps/<id>/` must be a Verified author's: a key the catalog lists, not revoked, checked at every load over every file
 ([PACKAGED-APPS.md](PACKAGED-APPS.md)). Signed by any other key, or by the official one, or with no catalog, it doesn't load.
@@ -91,7 +110,8 @@ A **packaged app** in `/usr/lib/lordos-apps/<id>/` must be a Verified author's: 
 - "**Restore original**" puts it back exactly as it was (`pkg_restore`).
 - "**Share my version**" builds a new `.lpk` signed with the **user's own key** (generated the
   first time in `~/.local/share/lordos/keys/user.json`, permissions 600), with
-  `basedOn: <id>@<version> by <author>` in the manifest, so credit is preserved (`pkg_share`).
+  `basedOn: <id>@<version> by <author>` in the manifest, so credit is preserved (`pkg_share`). Since 0.8.9.6.4 such
+  a version can't be installed (it isn't signed with the LordOS key) until apps from other authors are, in 1.0.
 
 | | |
 |---|---|
@@ -162,7 +182,7 @@ The whole release process (changelog, tag, build, SBOM, signing and `gh release 
 
 ## Verified system code (0.8.2)
 
-The `.lpk` signing above covers apps installed by the user. LordOS's **own** code — the desktop,
+The `.lpk` signing above covers apps installed by the user (for now only LordOS's own). LordOS's **own** code — the desktop,
 the login screen and every native app — is checked too: lord-server refuses to run a bundle that no
 longer matches the signed copy. This is phase 1 of 3 of "System apps immutable" (phase 3 brings
 fs-verity and A/B system images).

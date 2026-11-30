@@ -414,6 +414,7 @@
   "lpk.noName": "برنامه نام ندارد",
   "lpk.notInstalled": "برنامه نصب نیست",
   "lpk.notPackage": "بستهٔ LordOS نیست (manifest.json یا app.js موجود نیست)",
+  "lpk.notLordOS": "هنوز نمی‌توان برنامه‌های نویسندگان دیگر را نصب کرد. این برای LordOS 1.0 برنامه‌ریزی شده است.",
   "lpk.readFailed": "خواندن فایل ممکن نیست",
   "lpk.replaceFailed": "نسخهٔ نصب‌شده جایگزین نشد",
   "lpk.reservedId": "شناسهٔ برنامه برای LordOS رزرو شده است",

@@ -414,6 +414,7 @@
   "lpk.noName": "Tətbiqin adı yoxdur",
   "lpk.notInstalled": "Tətbiq quraşdırılmayıb",
   "lpk.notPackage": "LordOS paketi deyil (manifest.json və ya app.js yoxdur)",
+  "lpk.notLordOS": "Digər müəlliflərin tətbiqləri hələ quraşdırıla bilməz. Bu, LordOS 1.0 üçün planlaşdırılıb.",
   "lpk.readFailed": "Faylı oxumaq mümkün deyil",
   "lpk.replaceFailed": "Quraşdırılmış versiyanı əvəz etmək mümkün olmadı",
   "lpk.reservedId": "Bu tətbiq identifikatoru LordOS üçün ayrılıb",

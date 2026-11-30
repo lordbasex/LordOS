@@ -4,7 +4,7 @@
 // (debian.Details: its plan, then pkg-install through the package engine), Disk Formats its catalog page with the
 // drivers' licenses first (ai.js AiDetail), and the voices and the AI image tools (Real-ESRGAN) are installed in
 // Settings → AI, where the page sends the person.
-// The .lpk part of the section (installed packages, files in the home folder) stays in index.jsx.
+// The .lpk part of the section (the installed packages; only LordOS-signed ones install, from Files) stays in index.jsx.
 import { createElement as h, useState } from 'react';
 import { View, Text, Button, useTheme, useStore, launchApp, wm, scanVoices, upscaleModels, typeScale, spacing, t, getApp, vmAnyActive } from '@lordos/sdk';
 import DATA from '../../assets/store/lordos-apps.json';

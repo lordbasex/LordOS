@@ -414,6 +414,7 @@
   "lpk.noName": "Az alkalmazásnak nincs neve",
   "lpk.notInstalled": "Az alkalmazás nincs telepítve",
   "lpk.notPackage": "Nem LordOS-csomag (hiányzik a manifest.json vagy az app.js)",
+  "lpk.notLordOS": "Más szerzők alkalmazásai még nem telepíthetők. Ez a LordOS 1.0-ra van tervezve.",
   "lpk.readFailed": "A fájl nem olvasható",
   "lpk.replaceFailed": "Nem sikerült lecserélni a telepített verziót",
   "lpk.reservedId": "Az alkalmazásazonosítót a LordOS foglalja",

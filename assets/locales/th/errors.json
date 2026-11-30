@@ -414,6 +414,7 @@
   "lpk.noName": "แอปไม่มีชื่อ",
   "lpk.notInstalled": "ไม่ได้ติดตั้งแอปนี้",
   "lpk.notPackage": "ไม่ใช่แพ็กเกจของ LordOS (ไม่มี manifest.json หรือ app.js)",
+  "lpk.notLordOS": "ยังไม่สามารถติดตั้งแอปจากผู้สร้างรายอื่นได้ ฟีเจอร์นี้วางแผนไว้สำหรับ LordOS 1.0",
   "lpk.readFailed": "ไม่สามารถอ่านไฟล์ได้",
   "lpk.replaceFailed": "ไม่สามารถแทนที่เวอร์ชันที่ติดตั้งไว้ได้",
   "lpk.reservedId": "รหัสแอปนี้ถูกสงวนไว้โดย LordOS",

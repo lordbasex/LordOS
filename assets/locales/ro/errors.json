@@ -414,6 +414,7 @@
   "lpk.noName": "Aplicația nu are nume",
   "lpk.notInstalled": "Aplicația nu este instalată",
   "lpk.notPackage": "Nu este un pachet LordOS (lipsește manifest.json sau app.js)",
+  "lpk.notLordOS": "Aplicațiile altor autori nu pot fi încă instalate. Acest lucru este planificat pentru LordOS 1.0.",
   "lpk.readFailed": "Fișierul nu poate fi citit",
   "lpk.replaceFailed": "Versiunea instalată nu a putut fi înlocuită",
   "lpk.reservedId": "ID-ul aplicației este rezervat de LordOS",

@@ -63,7 +63,6 @@ export function DebianSettings() {
 export function LordOSSettings() {
   return h(SettingsPage, null,
     h(About, null, t('store.lordos.intro')),
-    h(About, null, t('store.lordos.subtitle')),
     h(debian.Progress),
     h(ListsGroup));
 }

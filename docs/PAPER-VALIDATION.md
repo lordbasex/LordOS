@@ -86,7 +86,7 @@ memory from a process's RSS (§7.1) and points to versioned results (§11.5, `do
 | 6.6 | ~0.5 µs per UDP connect, no per-packet cost | Measured once | Measured |
 | 6.6 | A denied app can't connect | Not yet effective on the user's machine | **Pending** (Checks) |
 | 6.7 | Helpers: no sockets, no exec, seccomp on every thread, exit if it fails | Sandbox Probe `helperSandbox` (effective); Test (`sandbox-test helper`, 17/17) | Holds |
-| 6.8 | Ed25519 and SHA-256 against NIST and RFC 8032: 55 of 55 | Test (`sign-test`) | Holds |
+| 6.8 | Ed25519 and SHA-256 against NIST and RFC 8032: 64 of 64 (55 until 0.8.9.6.3; the count now includes which packages may be installed) | Test (`sign-test`) | Holds |
 | 6.8 | Official `.lpk` packages signed with a development key | `server/src/sec/keys.h` (checked 2026-10-26: only the development key) | Holds; re-check before publishing |
 | 6.9 | Release key fingerprint, SBOM in SPDX 2.3 | Release scripts | Manual |
 | 6.9 | Every bundle verified against the signed manifest | Check `code` (effective: this session's bundles) | Holds |
@@ -364,6 +364,20 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 2.4 | The Control Center's Wi-Fi tile switches Wi-Fi through the existing closed `net-up`/`net-down` actions and shows the connected network's name, read without root from nl80211 (#192) | Test (`net-test wireless`: `net_ssid_text`; `menubar_model_test.mjs`: `wifiTile`, `wifiTileView`); strace shows the unprivileged `GET_INTERFACE` answered | Not yet on hardware: no connected network was read, the switch not pressed |
 | 5.1 | A paused Cloud account sends nothing to its provider: no mount retries, check listing, quota call, background listing or change polling (#194) | Test (`cloud-test` `t_pause`: `cloud_bring_up_ok` and the `vfs/poll-interval` call) | Not yet with a real Google account or a packet capture |
 | 5.1 | The package installs `assets/cloud/providers.json`, so verified providers read verified (#195) | Test (`cloud_model_test.mjs`: mkdeb.sh installs `assets/cloud`, the fallback) | Not yet in a built .deb |
+
+## In development after 0.8.9.6.3: only LordOS's own `.lpk` apps install; the paper's edition of 2026-11-30
+
+The maintainer decided on 2026-11-30 that, for now, LordOS doesn't install native apps from other authors; it is
+taken up again for 1.0. The paper marks it "in development" (§5.2, §5.3, §6.8, §9, §10.2, §10.3).
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.2, 6.8 | Only a `.lpk` signed with the LordOS key and not revoked installs; unsigned, another author's and a Verified author's packages are refused, as first installs and as updates | Test (`build/sign-test`: `sig_install_allowed` for unsigned, signed by an unknown key, Verified author, no info, LordOS-signed and revoked LordOS); Design (`lpk_check` in `server/src/ui/js_sys.c` checks it in C before `pkg_check_update` and `lpk_install`, so no JS caller skips it) | Holds in the tests; not yet checked on a VM with a real third-party `.lpk` |
+| 5.2 | The refusal is "Apps from other authors can't be installed yet. This is planned for LordOS 1.0.", in every language; the Store shows the package and its level with that message and no Install button | `lpk.notLordOS` in `assets/locales/*/errors.json` (`i18n-check`); `installable` from `lord.apps.inspectPackage` read by `apps/store/index.jsx` `InstallFile` | Not yet seen on a VM |
+| 5.2 | The original kept for "Restore original" is checked again once copied, so a file swapped after the check is never kept or restored | Test (`build/pkgstate-test`, by hand in a scratch `HOME`: 15/15 LordOS-signed with a test official key, 14/14 another author's, 12/12 unsigned) | Holds in the test |
+| 5.2 | Apps installed before keep working and can be opened, restored and removed; nothing is uninstalled and no migration runs | Design (the check is only in the install path; `pkg_restore`, `lord.apps.removePackage` and the load path are unchanged) | By design |
+| 5.3 | The Store shows LordOS's own `.lpk` apps and no longer lists `.lpk` files from the home folder | Design (`apps/store/index.jsx`) | By design |
+| 9 | `tools/lpk.mjs` still builds and signs packages; there is no developer mode that installs one from another author | Design | By design |
 
 ## 0.8.9.6.3 (released 2026-11-30; the paper's edition of that day)
 

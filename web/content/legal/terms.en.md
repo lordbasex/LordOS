@@ -30,7 +30,7 @@ To the fullest extent the law allows, the iPERFEX group, the authors and the con
 
 ## Third-party software and links
 
-LordOS installs and runs software made by others (Debian packages, web browsers, Linux apps from the Store, `.lpk` apps by other developers). That software has its own licenses and terms, and its authors, not us, are responsible for it. The website links to other sites, such as GitHub, PayPal and Mercado Pago; we don't control them and are not responsible for their content or their practices.
+LordOS installs and runs software made by others (Debian packages, web browsers, Linux apps from the Store, and, once LordOS 1.0 allows it, `.lpk` apps by other developers). That software has its own licenses and terms, and its authors, not us, are responsible for it. The website links to other sites, such as GitHub, PayPal and Mercado Pago; we don't control them and are not responsible for their content or their practices.
 
 ## Donations
 

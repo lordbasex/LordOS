@@ -414,6 +414,7 @@
   "lpk.noName": "Programa neturi pavadinimo",
   "lpk.notInstalled": "Programa neįdiegta",
   "lpk.notPackage": "Tai ne LordOS paketas (trūksta manifest.json arba app.js)",
+  "lpk.notLordOS": "Kitų autorių programėlių dar negalima įdiegti. Tai planuojama LordOS 1.0 versijai.",
   "lpk.readFailed": "Nepavyksta perskaityti failo",
   "lpk.replaceFailed": "Nepavyko pakeisti įdiegtos versijos",
   "lpk.reservedId": "Šį programos ID rezervavo LordOS",

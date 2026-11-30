@@ -3,6 +3,9 @@
  * in $HOME (a VM), with a real .lpk passed as an argument (made with tools/lpk.mjs).
  *
  *   build/pkgstate-test <app.lpk> <id>
+ *
+ * Built with LORD_SIGN_TEST: $PKG_TEST_OFFICIAL (a test key's hex) then counts as an official LordOS key, so the
+ * 0.8.9.6.4 install rule (only LordOS's own packages; sig_install_allowed) can be checked with a package signed by it.
  */
 #include "sec/pkgstate.h"
 #include "sec/sign.h"
@@ -15,6 +18,8 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+void sig_test_official(const char *keyhex);       /* sign.c, only with LORD_SIGN_TEST */
 
 static int fails, checks;
 #define OK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL: "); printf(__VA_ARGS__); putchar('\n'); } else { printf("ok: "); printf(__VA_ARGS__); putchar('\n'); } } while (0)
@@ -33,6 +38,8 @@ int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "usage: %s <app.lpk> <id>\n", argv[0]); return 2; }
     const char *path = argv[1], *id = argv[2];
     const char *home = getenv("HOME");
+    const char *official = getenv("PKG_TEST_OFFICIAL");
+    if (official && official[0]) sig_test_official(official);
 
     OK(install(path, id) == 0, "install %s", id);
     PkgStatus st;
@@ -87,6 +94,21 @@ int main(int argc, char **argv) {
         snprintf(next.key, sizeof next.key, "%s", st.sig.key);
         OK(pkg_check_update(id, &next, err, sizeof err) == 0, "update with the same key accepted");
     }
+
+    /* (0.8.9.6.4) the kept original must be what was installed, and installable: a file swapped after the check
+     * (here the user-signed derivative) is not kept, so "Restore original" can't install it */
+    LpkSigInfo inst = st.sig;
+    char orig[512];
+    struct stat ost;
+    pkg_original_path(id, orig, sizeof orig);
+    OK(pkg_keep_original_verified(id, out, &inst) != 0 && stat(orig, &ost) != 0, "a swapped, user-signed file is not kept as the original");
+    OK(pkg_restore(id, err, sizeof err) != 0, "nothing to restore once the swapped copy was dropped");
+    if (sig_install_allowed(&inst)) {
+        OK(pkg_keep_original_verified(id, path, &inst) == 0 && stat(orig, &ost) == 0, "the installed LordOS package is kept as the original");
+        err[0] = 0;
+        OK(pkg_restore(id, err, sizeof err) == 0, "restore works again: %s", err[0] ? err : "ok");
+    } else
+        OK(pkg_keep_original_verified(id, path, &inst) != 0, "a package that isn't LordOS's own is never kept by the new install path (trust=%s)", sig_trust_name(inst.trust));
 
     pkg_forget(id);
     lpk_remove(id);

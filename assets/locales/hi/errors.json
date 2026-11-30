@@ -414,6 +414,7 @@
   "lpk.noName": "ऐप का कोई नाम नहीं है",
   "lpk.notInstalled": "ऐप इंस्टॉल नहीं है",
   "lpk.notPackage": "यह LordOS पैकेज नहीं है (manifest.json या app.js मौजूद नहीं है)",
+  "lpk.notLordOS": "अन्य लेखकों के ऐप अभी इंस्टॉल नहीं किए जा सकते। यह LordOS 1.0 के लिए नियोजित है।",
   "lpk.readFailed": "फ़ाइल पढ़ी नहीं जा सकती",
   "lpk.replaceFailed": "इंस्टॉल किया गया संस्करण बदला नहीं जा सका",
   "lpk.reservedId": "यह ऐप id LordOS द्वारा आरक्षित है",

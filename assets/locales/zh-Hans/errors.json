@@ -414,6 +414,7 @@
   "lpk.noName": "应用没有名称",
   "lpk.notInstalled": "应用未安装",
   "lpk.notPackage": "不是 LordOS 软件包（缺少 manifest.json 或 app.js）",
+  "lpk.notLordOS": "暂时无法安装其他作者的应用。此功能计划在 LordOS 1.0 中推出。",
   "lpk.readFailed": "无法读取文件",
   "lpk.replaceFailed": "无法替换已安装的版本",
   "lpk.reservedId": "该应用 ID 已被 LordOS 保留",

@@ -414,6 +414,7 @@
   "lpk.noName": "Programu haina jina",
   "lpk.notInstalled": "Programu haijasakinishwa",
   "lpk.notPackage": "Si kifurushi cha LordOS (manifest.json au app.js haipo)",
+  "lpk.notLordOS": "Programu za waandishi wengine bado haziwezi kusakinishwa. Hili limepangwa kwa LordOS 1.0.",
   "lpk.readFailed": "Haiwezi kusoma faili",
   "lpk.replaceFailed": "Haikuweza kubadilisha toleo lililosakinishwa",
   "lpk.reservedId": "Kitambulisho cha programu kimehifadhiwa na LordOS",
