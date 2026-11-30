@@ -72,7 +72,7 @@ function MenuStrip({ t, win, focused, menus, transparent }) {
           <Text style={{ fontSize: 12, color: focused ? t.text : t.textDim, whiteSpace: 'nowrap' }}>{m.label}</Text>
         </View>
       ))}
-      {open && all[open.i] && <Menu key={open.i} t={t} x={open.x} y={open.y} items={all[open.i].items} onClose={() => setOpen(null)} width={250} keys={!!open.keys} onStep={step} />}
+      {open && all[open.i] && <Menu key={open.i} t={t} x={open.x} y={open.y} items={all[open.i].items} onClose={() => setOpen(null)} width={250} nested keys={!!open.keys} onStep={step} />}
     </View>
   );
 }

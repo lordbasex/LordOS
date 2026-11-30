@@ -12,6 +12,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **An app's menus in Workspaces, Classic and Luna open as real menus, with submenus beside their rows**
+  (`themes/classic/components/Menu.jsx`, the menu strip of `themes/{classic,workspaces,luna}/components/Window.jsx`).
+  The three themes draw an app's menus (the Terminal's Shell, Edit, View, Profiles, Window, Help) with Classic's menu,
+  which flattened every submenu into its parent at a fixed width. The Terminal's Profiles menu, grouped by tag into
+  submenus since 0.8.9.6.2, became one column of every profile of every tag, taller than the display: it opened from
+  the display's top edge as a narrow full-height strip that scrolled, and the tag names were gone; the Window menu
+  flattened Move & Resize the same way (over 50 rows). Now the menu strips open their menus `nested`, as the window
+  menu already did: a row with a submenu shows › and opens it beside itself (hover, click or →), so Profiles lists its
+  tags and the Window menu fits the display. Classic's menu also follows the theme's tokens as the SDK's controls do:
+  `menuHighlight: 'accent'` fills the row under the pointer with the accent and its text with `onAccent`, as Flow's
+  menus do (Workspaces and Luna; Classic keeps its subtle fill), and the new `menuRowHeight` token sets the rows'
+  height (Workspaces: 26 px, close to Flow's 24, in its own colours, radii and glass; Classic and Luna keep 30). Header
+  rows (`header`) and `danger` rows are drawn as in Flow's menu.
+- **No menu stretches across the screen any more: every menu has a width cap and cuts a long label with an ellipsis**
+  (`sdk/menunav.js` `MENU_MAX_W` = 420 px and `menuWidth`). The Window menu lists each open window by its title, and
+  in Flow it was as wide as its longest row: a browser tab's title made it about 1000 px wide on a 1920 px display.
+  Flow's menu (`themes/default/components/Menu.jsx`) and Classic's (used by Classic, Workspaces and Luna) are now as
+  wide as their widest row between their minimum and the cap (and inside the display), submenus too; a longer label
+  ends in "…" at its end (`textOverflow: 'ellipsis'`, `textAlign: 'start'`, so in Arabic and Hebrew the cut is on the
+  left) and the shortcut and the submenu arrow after it stay visible. The SDK's context menu takes its row cap
+  (`MENU_ROW_MAX_W`) from the same constant, and `MenuButton`'s menu gets `maxWidth` with an ellipsized label.
+  Community themes draw their own menus and are unchanged. Tests: `server/tests/menu_nav_test.mjs` (the width rule:
+  minimum, widest row, cap, narrow display, whole pixels) and a new headless scene, `server/tests/menus_scene`
+  (`tests/app_scene_headless.sh menus_scene OUT [theme] [language] [mode]`): the Terminal's six menus and the Text
+  Editor's, with 70 profiles in 16 tags and a window with a 150-character title, checked in each theme for a real
+  width, the cap, every label and shortcut inside the menu, the long title cut, Profiles' tag submenu opening, and
+  Profiles and Window fitting the display.
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
   version 2; it replaced the `install.sh` of the 0.8.9.6.3-beta release on 2026-11-30, with `SHA256SUMS` re-signed and
   the tag unchanged). `lordos` 0.8.9.6.3 recommends `lordos-themes`, `lordos-machines` and `lordos-databases`, but on a

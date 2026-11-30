@@ -6,7 +6,7 @@
 // on its way to it (the safe triangle); it opens on the side with room, the reading direction's first. A menu
 // taller than the screen scrolls (wheel or touchpad), and the keyboard keeps the highlighted item in view.
 import { View, Text, addListener, useTheme, screen, direction, ScrollView, takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner, Layer, displayAt, insideDisplay, holdKeyboard,
-  SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming } from '@lordos/sdk';
+  SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, menuWidth } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
 const ROW = 24, SEP_H = 9, HEAD_H = 22;
@@ -34,23 +34,18 @@ function Item({ item, onPick, active, onEnter }) {
         backgroundColor: lit ? t.accent : 'transparent' }}>
       <Text style={{ width: 16, fontSize: 12, color: lit ? '#fff' : t.text }}>{item.checked ? '✓' : ''}</Text>
       {item.dot ? <View style={{ width: 14, alignItems: 'center' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: item.dot }} /></View> : null}
-      <Text style={{ flex: 1, fontSize: 13, color: lit ? '#fff' : off ? t.textDim : item.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap' }}>{item.label}</Text>
+      {/* a label longer than the menu's cap (sdk/menunav.js MENU_MAX_W) is cut at its end; the shortcut stays */}
+      <Text style={{ flex: 1, fontSize: 13, color: lit ? '#fff' : off ? t.textDim : item.danger ? '#ff453a' : t.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{item.label}</Text>
       {item.hint ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>{item.hint}</Text> : null}
       {item.submenu ? <Text style={{ fontSize: 12, color: lit ? '#fff' : t.textDim }}>›</Text> : null}
     </View>
   );
 }
 
-// Width according to the longest text (translations change each item's length).
-function fitWidth(items, min) {
-  let w = min;
-  for (const it of items) {
-    if (it === '-' || !it?.label) continue;
-    const need = 10 + 16 + lord.measureText(it.label, 13, 400) + (it.hint ? 18 + lord.measureText(it.hint, 12, 400) : 0) + 10 + 10 + (it.submenu ? 14 : 0);
-    if (need > w) w = need;
-  }
-  return Math.min(Math.ceil(w), screen.width - 8);
-}
+// Width according to the longest text (translations change each item's length), up to the SDK's cap
+// (sdk/menunav.js menuWidth): a longer label, a window's title in the Window menu, is cut instead.
+const rowWidth = (it) => 10 + 16 + (it.dot ? 14 : 0) + lord.measureText(String(it.label), 13, 400) + (it.hint ? 18 + lord.measureText(String(it.hint), 12, 400) : 0) + 10 + 10 + (it.submenu ? 14 : 0);
+const fitWidth = (items, min, area = screen.width) => menuWidth(items, { min, area, row: rowWidth });
 
 const SUB_W = 160;
 
@@ -76,7 +71,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
   const rtl = direction() === 'rtl';
   // the display it opens on: the one under the point it was asked at (a menu bar's, the Dock's, a click's)
   const disp = displayAt(x, y);
-  const width = Math.min(fitWidth(items, minWidth), disp.w - 8);
+  const width = fitWidth(items, minWidth, disp.w);
   // In Arabic/Hebrew x is the right edge: the menu opens to the left.
   if (side ? side === 'left' : rtl) x -= width;
   // Always inside that display (not spilling onto the next one); taller than it: it scrolls.
@@ -94,7 +89,7 @@ export function Menu({ x, y, items, onClose, anchor, width: minWidth = 220, abov
   const openSub = (i, withKeys) => {
     const it = st.current.items[i];
     if (!it?.submenu || it.disabled) return;
-    const place = subPlace({ x, w: width }, Math.min(fitWidth(it.submenu, SUB_W), disp.w - 8), disp, st.current.rtl);
+    const place = subPlace({ x, w: width }, fitWidth(it.submenu, SUB_W, disp.w), disp, st.current.rtl);
     setSubMenu({ items: it.submenu, x: place.x, side: place.side, y: y + rowTop(i) - 5 - (scrollRef.current?.offset?.() || 0), row: i, keys: withKeys });
   };
   const reveal = (i) => {
