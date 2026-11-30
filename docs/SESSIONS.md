@@ -85,8 +85,12 @@ watching, it goes back to the GPU on its own. It was like that in M7 too.
      Control" node (`input_is_system_keys` in `server/src/inputkind.h`). The session doesn't grab these, because
      logind reads the power key from the same `gpio-keys` node, and passes on only the keys
      `keygrab_system_key` lists (volume, mute, player, brightness, keyboard light, Print Screen), never
-     `KEY_POWER`. A "Power Button" (power key only) or a "Video Bus" (brightness only, which the kernel's ACPI
-     video driver may change by itself) is still left alone. What logind does with the power key is Settings →
+     `KEY_POWER`. A "Power Button" (power key only) is still left alone. Since issue #298 a laptop's ACPI "Video
+     Bus" (brightness keys only) is one too, because with the panel's own backlight (`intel_backlight`,
+     `amdgpu_bl0`) the kernel only reports those keys; it stays closed where the kernel's ACPI video driver steps the
+     brightness itself (`video.brightness_switch_enabled=Y` and an `acpi_video*` backlight,
+     `input_kernel_steps_brightness`), and the same brightness press from the keyboard and the Video Bus within
+     100 ms counts once (`input_brightness_echo`). What logind does with the power key is Settings →
      Energy's choice; on a tablet (SMBIOS chassis 30 or 32) a tap sleeps and a 5 s hold shuts down by default,
      elsewhere a press shuts down (SETTINGS.md, "Power button and lid").
 2. **It passes them to the session** with `RP_DISPLAY`, over its socket (`SCM_RIGHTS`). The

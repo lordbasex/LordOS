@@ -905,6 +905,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **The brightness keys work on laptops whose keys come from the ACPI "Video Bus"** (#298; a Dell Inspiron 15 3511,
+  also seen on an Acer netbook). The Control Center slider changed the brightness, but Fn + brightness did nothing and
+  showed no indicator: on these laptops the keys arrive only on the ACPI video driver's "Video Bus" input device, and
+  the session left that device closed on purpose, assuming the kernel steps the brightness itself. It does only when
+  its own `acpi_video` backlight is the one in use; with the panel's native backlight (`intel_backlight`,
+  `amdgpu_bl0`, the usual case today) the kernel just reports the keys, so they were lost. A device whose desktop keys
+  are only brightness up and down is now a device of system keys (`input_is_system_keys`, `server/src/inputkind.h`;
+  not grabbed, only the system keys passed on, the same path as a tablet's volume buttons, #131), so the keys step the
+  backlight through the same closed `display-brightness` action and show the level indicator. Where the kernel does
+  step it (`video.brightness_switch_enabled=Y` and an `acpi_video*` backlight: `input_kernel_steps_brightness`), the
+  Video Bus stays closed as before, so a press never moves two notches; and one press reported by both the keyboard
+  and the Video Bus within 100 ms is taken once (`input_brightness_echo`, its release dropped too). No new admin
+  action or privilege. `build/inputkind-test`: a Video Bus is a brightness-only device of system keys, a laptop
+  keyboard and "Intel HID events" are not, the kernel check against a fake `/sys` (no module, native backlight only,
+  `acpi_video0` with the switch on, switch off), and the echo window (another device within 100 ms dropped; the same
+  device, a later press or another key taken). Not yet tried on the reporter's laptop.
 - **Mail: two accounts of the same provider no longer read the same in the sidebar** (0.8.9.6.3~ws187 QA). An account's
   name defaulted to its provider's preset name (the name the built-in provider table gives), so two addresses at the
   same webmail provider, added with its sign-in, were two identical sections. Now an account reads as its own label,

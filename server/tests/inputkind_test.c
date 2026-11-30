@@ -1,10 +1,13 @@
 /* inputkind_test.c — an absolute device is a pointer only with a button or a touch (src/inputkind.h, issue #2); a
  * tablet's volume buttons are a device of system keys that passes on only those keys (issue #131); a mouse's back
- * and forward buttons are DOM buttons 3 and 4 and reach a Wayland app as BTN_SIDE and BTN_EXTRA (issue #159). */
+ * and forward buttons are DOM buttons 3 and 4 and reach a Wayland app as BTN_SIDE and BTN_EXTRA (issue #159); a
+ * laptop's Video Bus brings the brightness keys unless the kernel steps them itself (issue #298). */
 #include "../src/inputkind.h"
 #include <linux/input.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 #define L ((KEY_MAX + 1) / (sizeof(unsigned long) * CHAR_BIT) + 1)
 static unsigned long ev[4], ab[8], keys[L], props[4];
 static void set(unsigned long *b, int n) { b[n / (sizeof(unsigned long) * CHAR_BIT)] |= 1UL << (n % (sizeof(unsigned long) * CHAR_BIT)); }
@@ -28,9 +31,12 @@ int main(void) {
     CHECK(SK());                                              /* gpio-keys on a Chuwi Hi12 */
     memset(keys, 0, sizeof keys); set(keys, KEY_POWER);       CHECK(!SK());   /* an ACPI "Power Button" */
     memset(keys, 0, sizeof keys); set(keys, KEY_BRIGHTNESSUP); set(keys, KEY_BRIGHTNESSDOWN); set(keys, KEY_SWITCHVIDEOMODE);
-    CHECK(!SK());                                             /* a "Video Bus": the kernel may act on it itself */
+    CHECK(SK() && input_is_brightness_only(ev, keys));        /* a "Video Bus" (issue #298) */
     memset(keys, 0, sizeof keys); set(keys, KEY_MUTE); set(keys, KEY_PLAYPAUSE); set(keys, KEY_CALC);
-    CHECK(SK());                                              /* a keyboard's "Consumer Control" node */
+    CHECK(SK() && !input_is_brightness_only(ev, keys));       /* a keyboard's "Consumer Control" node */
+    set(keys, KEY_BRIGHTNESSUP); CHECK(!input_is_brightness_only(ev, keys));   /* "Intel HID events": more than that */
+    memset(keys, 0, sizeof keys); set(keys, KEY_BRIGHTNESSDOWN); CHECK(SK() && input_is_brightness_only(ev, keys));
+    set(keys, KEY_A); set(keys, KEY_ENTER); set(keys, KEY_BRIGHTNESSUP); CHECK(!SK());   /* a laptop keyboard stays one */
     set(keys, KEY_A); set(keys, KEY_ENTER);                   CHECK(!SK());   /* a full keyboard stays a keyboard */
     memset(keys, 0, sizeof keys); set(keys, BTN_LEFT); set(keys, KEY_VOLUMEUP); CHECK(!SK());   /* a mouse stays a mouse */
     memset(keys, 0, sizeof keys); set(keys, BTN_TOUCH); set(keys, KEY_VOLUMEUP); CHECK(!SK());  /* a touch panel too */
@@ -40,6 +46,38 @@ int main(void) {
     CHECK(!input_syskeys_event(EV_KEY, KEY_POWER));           /* logind's: never handled twice */
     CHECK(!input_syskeys_event(EV_KEY, KEY_LEFTMETA) && !input_syskeys_event(EV_KEY, KEY_A) && !input_syskeys_event(EV_MSC, MSC_SCAN));
     CHECK(input_system_key(KEY_BRIGHTNESSUP) && input_system_key(KEY_SYSRQ) && !input_system_key(KEY_SLEEP));
+
+    /* issue #298: the kernel steps the brightness itself only with its switch on and an acpi_video backlight */
+    {
+        char root[] = "/tmp/inputkind-XXXXXX", p[512];
+        CHECK(mkdtemp(root) != NULL);
+        CHECK(!input_kernel_steps_brightness(root));                        /* no ACPI video module */
+        snprintf(p, sizeof p, "mkdir -p %s/module/video/parameters %s/class/backlight/intel_backlight", root, root);
+        CHECK(system(p) == 0);
+        snprintf(p, sizeof p, "%s/module/video/parameters/brightness_switch_enabled", root);
+        FILE *f = fopen(p, "w"); fputs("Y\n", f); fclose(f);
+        CHECK(!input_kernel_steps_brightness(root));                        /* the panel's own backlight: ours to step */
+        snprintf(p, sizeof p, "%s/class/backlight/acpi_video0", root);
+        CHECK(mkdir(p, 0755) == 0);
+        CHECK(input_kernel_steps_brightness(root));                         /* acpi_video0 + switch on: the kernel's */
+        snprintf(p, sizeof p, "%s/module/video/parameters/brightness_switch_enabled", root);
+        f = fopen(p, "w"); fputs("N\n", f); fclose(f);
+        CHECK(!input_kernel_steps_brightness(root));                        /* video.brightness_switch_enabled=0 */
+        snprintf(p, sizeof p, "rm -rf %s", root);
+        CHECK(system(p) == 0);
+    }
+    /* issue #298: one press reported by the keyboard and the Video Bus is taken once */
+    {
+        int lc = 0, ld = -1; long long lm = 0;
+        CHECK(!input_brightness_echo(KEY_BRIGHTNESSUP, 5, 1000, &lc, &ld, &lm));    /* the keyboard's */
+        CHECK(input_brightness_echo(KEY_BRIGHTNESSUP, 9, 1030, &lc, &ld, &lm));     /* the Video Bus's echo */
+        CHECK(!input_brightness_echo(KEY_BRIGHTNESSUP, 5, 1060, &lc, &ld, &lm));    /* the same device, fast: a press */
+        CHECK(!input_brightness_echo(KEY_BRIGHTNESSUP, 9, 1200, &lc, &ld, &lm));    /* other device, later: a press */
+        CHECK(!input_brightness_echo(KEY_BRIGHTNESSDOWN, 5, 1210, &lc, &ld, &lm));  /* another key */
+        CHECK(!input_brightness_echo(KEY_VOLUMEUP, 9, 1211, &lc, &ld, &lm));        /* not a brightness key */
+        CHECK(input_brightness_echo(KEY_BRIGHTNESSDOWN, 9, 1250, &lc, &ld, &lm));
+        CHECK(!input_brightness_echo(KEY_BRIGHTNESSDOWN, 9, 1500, &lc, &ld, &lm));
+    }
 
     /* pointer buttons (issue #159) */
     CHECK(input_dom_button(BTN_LEFT) == 0 && input_dom_button(BTN_MIDDLE) == 1 && input_dom_button(BTN_RIGHT) == 2);
