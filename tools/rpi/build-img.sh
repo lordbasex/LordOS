@@ -120,11 +120,12 @@ PKGS_SSH="openssh-server"
 PKGS_SPLASH="plymouth plymouth-label"
 # to build lord-server (only in the build chroot, not in the image)
 # (the same as the ISO's build packages, docs/ISO.md: lord-doc needs Poppler and libarchive, lord-ocr Tesseract, lord-media
-# FFmpeg, lord-netperm's BPF programs clang; without them make silently leaves those parts out)
+# FFmpeg, lord-netperm's BPF programs clang, lord-vmdisplay libsystemd (server/mk/vm.mk); without them make silently
+# leaves those parts out, and mkdeb-machines.sh refuses a tree without lord-vmdisplay)
 PKGS_BUILD="build-essential pkg-config libxkbcommon-dev libwayland-dev wayland-protocols libgbm-dev libegl-dev libgles-dev
  libssl-dev libcrypt-dev libsrtp2-dev libusrsctp-dev freerdp3-dev dpkg-dev file clang
  libpoppler-glib-dev libarchive-dev libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libva-dev
- libtesseract-dev libpipewire-0.3-dev cmake glslc libvulkan-dev spirv-headers"
+ libtesseract-dev libpipewire-0.3-dev cmake glslc libvulkan-dev spirv-headers libsystemd-dev"
 
 echo "== LordOS $VERSION: Raspberry Pi image in $WORK (host $(uname -m))"
 kernel_warning() {

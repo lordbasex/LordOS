@@ -33,9 +33,17 @@ this works even though the script itself comes through a pipe.
 2. **Downloads** `SHA256SUMS` and `lordos_<version>_<arch>.deb` from the GitHub release
    (`https://github.com/lordbasex/LordOS/releases`), by default the latest one, plus the two packages
    `lordos` depends on: `lordos-hwdata_<date>_all.deb` (0.8.7, the signed tested-hardware snapshot) and
-   `lordos-rclone_<version>_<arch>.deb` (0.8.8.5, rclone for Cloud), and (0.8.9.6.3) the one it recommends,
-   `lordos-themes_<version>_all.deb` (Classic, Workspaces and Luna; without it LordOS starts in Flow and only warns),
-   each checked against `SHA256SUMS`. The latest
+   `lordos-rclone_<version>_<arch>.deb` (0.8.8.5, rclone for Cloud), and (0.8.9.6.3) the ones it recommends:
+   `lordos-themes_<version>_all.deb` (Classic, Workspaces and Luna; without it LordOS starts in Flow and only warns)
+   and, since installer version 2 (2026-11-30), `lordos-machines_<version>_<arch>.deb` and
+   `lordos-databases_<version>_<arch>.deb` (the Machines and Databases apps' programs, [PACKAGES.md](PACKAGES.md),
+   "Optional LordOS apps"), each checked against `SHA256SUMS` and checked to be that package, for this architecture
+   and built for this exact `lordos`. A Debian system has no LordOS repository until the package adds it, so apt can
+   take them from nowhere else: installer version 1 left Machines and Databases out of a new install. The recommended
+   packages are added on a first install; on an upgrade only when they are installed (they move to the new version
+   with `lordos`) or when the installed `lordos` didn't recommend them yet, so one you removed stays removed (Store →
+   LordOS apps installs it again). With `APT::Install-Recommends "false"` in apt's configuration none of the three is
+   added. `--deb FILE` takes them from the folder of `FILE`, like the other packages. The latest
    release is looked up through the GitHub API; since betas are marked as pre-releases, which
    `releases/latest` skips, it falls back to the newest release of any kind.
 3. **Verifies** the `.deb`'s SHA-256 against `SHA256SUMS`. A mismatch stops everything.
@@ -254,16 +262,20 @@ sudo reboot
 ## For maintainers
 
 - **The canonical copy is `tools/install/install.sh`.** The website serves it at
-  `https://lordos.org/install.sh`, and **that file must stay byte-identical to the one in the
-  release tag** (`git show v0.8.0-beta:tools/install/install.sh | sha256sum` against
-  `curl -fsSL https://lordos.org/install.sh | sha256sum`). Change the script here, tag, then copy it
-  to the website, never the other way round.
+  `https://lordos.org/install.sh`, and **that file must stay byte-identical to the latest release's
+  `install.sh` asset**, which the release's signed `SHA256SUMS` covers (`sha256sum -c --ignore-missing SHA256SUMS`
+  in the release's downloads, against `curl -fsSL https://lordos.org/install.sh | sha256sum`). Usually that is
+  also the file in the release tag; a fix to a published release (as on 2026-11-30, installer version 2 on
+  0.8.9.6.3-beta) replaces the asset, re-signs `SHA256SUMS` and keeps the tag where it was ([RELEASING.md](RELEASING.md),
+  "Fixing install.sh in a published release"). Change the script here, merge it, then publish it to the release and
+  the website, never the other way round.
 - POSIX `sh` with `set -eu`; everything is inside `main()`, called on the last line, so a truncated
   download runs nothing. Commands that could read standard input (apt, dpkg) get `</dev/null`,
   because under `curl | sh` standard input is the script.
 - `shellcheck -s sh tools/install/install.sh` must be clean (also `-s dash`, Debian's `/bin/sh`).
 - Release layout the script expects: tag `vX`, assets `SHA256SUMS` (`sha256sum` format), the
-  `lordos_<version>_<arch>.deb` files listed in it (the version inside the name doesn't have to match
+  `lordos_<version>_<arch>.deb` files listed in it (with the `lordos-hwdata`, `lordos-rclone`, `lordos-themes`,
+  `lordos-machines` and `lordos-databases` packages it depends on or recommends) (the version inside the name doesn't have to match
   the tag), and `SHA256SUMS.sig` (required: without it the script stops).
 
 ### Testing
