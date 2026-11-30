@@ -1548,6 +1548,8 @@ the release:
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- `build/sql-e2e-test` no longer fails now and then on a login that worked: its fake server marked the login good
+  only after sending the OK, so the check could run first (found by the release build's `make test`).
 - `server/tests/editor_wrap_test.mjs` (#264, in `run_suites.sh`): 41 checks of `apps/editor/wrapmodel.js`: breaks at
   a space, hanging spaces, long words, the slow path agreeing with the ASCII one at five widths, wide characters,
   surrogate pairs, combining marks, tabs, right-to-left text, rows of an offset, the last caret place, a row's tokens, the
