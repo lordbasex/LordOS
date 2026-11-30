@@ -606,9 +606,6 @@
   "crypto.decrypt": "Nyahsulit",
   "crypto.decrypting": "Menyahsulit…",
   "crypto.decrypted": "Dinyahsulit ({proto})",
-  "crypto.inline.valid": "Ditandatangani di dalam dengan kunci yang anda ada",
-  "crypto.inline.unknown": "Ditandatangani di dalam dengan kunci yang anda tiada",
-  "crypto.inline.invalid": "Tandatangan di dalam tidak sepadan",
   "crypto.keysTitle": "Kunci untuk menandatangani dan menyulitkan",
   "crypto.keysHint": "Kunci peribadi disimpan dalam Kata Laluan → Sistem → Kunci mel. Mel tidak pernah melihatnya: pembantu terasing yang menandatangani dan menyahsulit.",
   "crypto.noKeys": "Belum ada kunci.",
@@ -645,5 +642,6 @@
   "crypto.err.no-grant": "Cuba lagi dengan menekan butang sendiri.",
   "crypto.err.hands": "Hanya anda boleh melakukannya: input ejen AI tidak sekali-kali.",
   "crypto.err.no-signing-key": "Kunci ini tidak boleh menandatangani.",
-  "crypto.err.other": "Tidak dapat dilakukan ({code})."
+  "crypto.err.other": "Tidak dapat dilakukan ({code}).",
+  "crypto.err.bcc-smime": "S/MIME menamakan setiap penerima di dalam mesej: alihkan penerima Bcc ke Kepada atau Cc, atau hantar mesej berasingan kepada mereka."
 }

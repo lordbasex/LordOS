@@ -618,9 +618,6 @@
   "crypto.decrypt": "Decrypt",
   "crypto.decrypting": "Decrypting…",
   "crypto.decrypted": "Decrypted ({proto})",
-  "crypto.inline.valid": "Signed inside by a key you have",
-  "crypto.inline.unknown": "Signed inside by a key you don't have",
-  "crypto.inline.invalid": "The signature inside does not match",
   "crypto.keysTitle": "Keys to sign and encrypt",
   "crypto.keysHint": "Private keys are kept in Passwords → System → Mail keys. Mail never sees them: a sandboxed helper signs and decrypts.",
   "crypto.noKeys": "No keys yet.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Try again, pressing the button yourself.",
   "crypto.err.hands": "Only you can do this: an AI agent's input never can.",
   "crypto.err.no-signing-key": "This key can't sign.",
-  "crypto.err.other": "It could not be done ({code})."
+  "crypto.err.other": "It could not be done ({code}).",
+  "crypto.err.bcc-smime": "S/MIME names every recipient inside the message: move the Bcc recipients to To or Cc, or send them a separate message."
 }

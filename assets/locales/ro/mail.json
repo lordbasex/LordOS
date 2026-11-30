@@ -630,9 +630,6 @@
   "crypto.decrypt": "Decriptează",
   "crypto.decrypting": "Se decriptează…",
   "crypto.decrypted": "Decriptat ({proto})",
-  "crypto.inline.valid": "Semnat în interior cu o cheie pe care o ai",
-  "crypto.inline.unknown": "Semnat în interior cu o cheie pe care nu o ai",
-  "crypto.inline.invalid": "Semnătura din interior nu se potrivește",
   "crypto.keysTitle": "Chei pentru semnare și criptare",
   "crypto.keysHint": "Cheile private stau în Parole → Sistem → Chei de e-mail. Mail nu le vede niciodată: un ajutor izolat semnează și decriptează.",
   "crypto.noKeys": "Încă nu există chei.",
@@ -669,5 +666,6 @@
   "crypto.err.no-grant": "Încearcă din nou apăsând tu butonul.",
   "crypto.err.hands": "Doar tu poți face asta: intrarea unui agent IA niciodată.",
   "crypto.err.no-signing-key": "Această cheie nu poate semna.",
-  "crypto.err.other": "Nu s-a putut ({code})."
+  "crypto.err.other": "Nu s-a putut ({code}).",
+  "crypto.err.bcc-smime": "S/MIME numește fiecare destinatar în mesaj: mută destinatarii Bcc la Către sau Cc, ori trimite-le un mesaj separat."
 }

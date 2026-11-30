@@ -872,7 +872,7 @@ static size_t sk_block(const uint8_t key[32], uint8_t *m) {
     return 35;
 }
 
-static int pkesk_ecdh(PwBuf *out, const uint8_t fpr[20], const uint8_t pub[32], int kh, int kc, const uint8_t key[32]) {
+static int pkesk_ecdh(PwBuf *out, const uint8_t fpr[20], const uint8_t pub[32], int kh, int kc, const uint8_t key[32], int hidden) {
     uint8_t eph[32], ephpub[32], z[32], kek[32], m[40], w[48];
     if (keygen(EVP_PKEY_X25519, eph, ephpub) || x25519(eph, pub, z)) return -1;
     int kl = ecdh_kek(z, kh, kc, fpr, kek);
@@ -882,9 +882,10 @@ static int pkesk_ecdh(PwBuf *out, const uint8_t fpr[20], const uint8_t pub[32], 
     int wl = kl > 0 ? aeswrap(kl, kek, m, (int)ml, w, 1) : -1;
     OPENSSL_cleanse(eph, 32); OPENSSL_cleanse(z, 32); OPENSSL_cleanse(kek, 32); OPENSSL_cleanse(m, sizeof m);
     if (wl <= 0) return -1;
+    static const uint8_t wildcard[8] = { 0 };
     PwBuf b = { 0 };
     pwb_u8(&b, 3);
-    pwb_add(&b, fpr + 12, 8);
+    pwb_add(&b, hidden ? wildcard : fpr + 12, 8);
     pwb_u8(&b, PGP_ECDH);
     uint8_t v[33];
     v[0] = 0x40;
@@ -898,7 +899,7 @@ static int pkesk_ecdh(PwBuf *out, const uint8_t fpr[20], const uint8_t pub[32], 
     return bad ? -1 : 0;
 }
 
-static int pkesk_rsa(PwBuf *out, const uint8_t fpr[20], EVP_PKEY *pk, const uint8_t key[32]) {
+static int pkesk_rsa(PwBuf *out, const uint8_t fpr[20], EVP_PKEY *pk, const uint8_t key[32], int hidden) {
     uint8_t m[40];
     size_t ml = sk_block(key, m), cl = 0;
     EVP_PKEY_CTX *c = EVP_PKEY_CTX_new(pk, NULL);
@@ -908,9 +909,10 @@ static int pkesk_rsa(PwBuf *out, const uint8_t fpr[20], EVP_PKEY *pk, const uint
     EVP_PKEY_CTX_free(c);
     OPENSSL_cleanse(m, sizeof m);
     if (!ok) { free(ct); return -1; }
+    static const uint8_t wildcard[8] = { 0 };
     PwBuf b = { 0 };
     pwb_u8(&b, 3);
-    pwb_add(&b, fpr + 12, 8);
+    pwb_add(&b, hidden ? wildcard : fpr + 12, 8);
     pwb_u8(&b, 1);
     mpi(&b, ct, cl);
     free(ct);
@@ -937,7 +939,7 @@ static EVP_PKEY *rsa_pub(const uint8_t *n, size_t nl, const uint8_t *e, size_t e
     return pk;
 }
 
-int pw_encrypt(const PgpKey *const *rcpt, int nr, const PwSecret *self, const uint8_t *data, size_t n, int64_t now,
+int pw_encrypt(const PgpKey *const *rcpt, const int *hidden, int nr, const PwSecret *self, const uint8_t *data, size_t n, int64_t now,
                PwBuf *out, char *err, size_t ecap) {
     (void)now;
     uint8_t key[32];
@@ -945,17 +947,18 @@ int pw_encrypt(const PgpKey *const *rcpt, int nr, const PwSecret *self, const ui
     int bad = 0;
     for (int i = 0; i < nr && !bad; i++) {
         const PgpKey *k = rcpt[i];
-        if (k->alg == PGP_ECDH) bad = pkesk_ecdh(out, k->fpr, k->cv, k->kdf_hash, k->kdf_cipher, key);
+        int hid = hidden && hidden[i];
+        if (k->alg == PGP_ECDH) bad = pkesk_ecdh(out, k->fpr, k->cv, k->kdf_hash, k->kdf_cipher, key, hid);
         else if (k->alg == PGP_RSA) {
             EVP_PKEY *pk = rsa_pub(k->n, k->nlen, k->e, k->elen);
-            bad = !pk || pkesk_rsa(out, k->fpr, pk, key);
+            bad = !pk || pkesk_rsa(out, k->fpr, pk, key, hid);
             EVP_PKEY_free(pk);
         } else bad = 1;
     }
     const PwKey *me = self ? enc_key(self) : NULL;
     if (!bad && me) {
-        if (me->alg == PGP_ECDH) bad = pkesk_ecdh(out, me->fpr, me->pub, me->kdf_hash, me->kdf_cipher, key);
-        else if (me->rsa) bad = pkesk_rsa(out, me->fpr, me->rsa, key);
+        if (me->alg == PGP_ECDH) bad = pkesk_ecdh(out, me->fpr, me->pub, me->kdf_hash, me->kdf_cipher, key, 0);
+        else if (me->rsa) bad = pkesk_rsa(out, me->fpr, me->rsa, key, 0);
     }
     if (bad) { OPENSSL_cleanse(key, 32); snprintf(err, ecap, "recipient-key"); return -1; }
     /* SEIPD v1: CFB(prefix ‖ literal ‖ MDC) */

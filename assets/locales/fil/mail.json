@@ -618,9 +618,6 @@
   "crypto.decrypt": "I-decrypt",
   "crypto.decrypting": "Dine-decrypt…",
   "crypto.decrypted": "Na-decrypt ({proto})",
-  "crypto.inline.valid": "Pinirmahan sa loob ng susing mayroon ka",
-  "crypto.inline.unknown": "Pinirmahan sa loob ng susing wala sa iyo",
-  "crypto.inline.invalid": "Hindi tugma ang pirma sa loob",
   "crypto.keysTitle": "Mga susi para pumirma at mag-encrypt",
   "crypto.keysHint": "Nasa Mga Password → System → Mga susi ng mail ang mga pribadong susi. Hindi ito nakikita ng Mail: isang nakahiwalay na katuwang ang pumipirma at nagde-decrypt.",
   "crypto.noKeys": "Wala pang susi.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Subukang muli at ikaw mismo ang pumindot ng button.",
   "crypto.err.hands": "Ikaw lang ang makakagawa nito: hindi kailanman ang input ng AI agent.",
   "crypto.err.no-signing-key": "Hindi makakapirma ang susing ito.",
-  "crypto.err.other": "Hindi nagawa ({code})."
+  "crypto.err.other": "Hindi nagawa ({code}).",
+  "crypto.err.bcc-smime": "Pinangangalanan ng S/MIME ang bawat tatanggap sa loob ng mensahe: ilipat ang mga Bcc sa Para o Cc, o padalhan sila ng hiwalay na mensahe."
 }

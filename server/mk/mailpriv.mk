@@ -21,3 +21,11 @@ build/mailpriv-test: $(MAILPRIV_TEST_SRC) src/mail/mailprivc.h src/mail/mailpriv
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -I../third_party/stb -o $@ $(MAILPRIV_TEST_SRC) $(shell pkg-config --libs libcrypto)
 	./$@ build/lord-mailpriv || { rm -f $@; exit 1; }
+# lord-maild's MIME for signed and encrypted mail (mail/cryptod.c) end to end with lord-mailpriv, checked with gpg
+ifeq ($(MAILPRIV_OK),1)
+test: build/cryptod-test
+endif
+build/cryptod-test: tests/cryptod_test.c src/mail/cryptod.c src/mail/mailprivc.c src/mail/mailprivp.c src/mail/mailsigp.c $(MAIL_PARSE) $(MAIL_HDR) src/doc/wire.c src/sec/json.c src/ui/tzif.c build/lord-mailpriv
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/cryptod_test.c src/mail/cryptod.c src/mail/mailprivc.c src/mail/mailprivp.c src/mail/mailsigp.c $(MAIL_PARSE) $(MAIL_OAUTH_T) src/doc/wire.c src/sec/json.c src/ui/tzif.c -lm -lpthread
+	./$@ build/lord-mailpriv || { rm -f $@; exit 1; }

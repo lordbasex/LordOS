@@ -606,9 +606,6 @@
   "crypto.decrypt": "解密",
   "crypto.decrypting": "正在解密…",
   "crypto.decrypted": "已解密（{proto}）",
-  "crypto.inline.valid": "內部由你擁有的金鑰簽署",
-  "crypto.inline.unknown": "內部由你沒有的金鑰簽署",
-  "crypto.inline.invalid": "內部簽章不相符",
   "crypto.keysTitle": "簽署和加密的金鑰",
   "crypto.keysHint": "私密金鑰保存在密碼 → 系統 → 郵件金鑰。郵件從不會看到它們：由隔離的協助程式簽署和解密。",
   "crypto.noKeys": "還沒有金鑰。",
@@ -645,5 +642,6 @@
   "crypto.err.no-grant": "請親自點按按鈕後再試。",
   "crypto.err.hands": "只有你本人可以這麼做：AI 代理程式的輸入永遠不行。",
   "crypto.err.no-signing-key": "此金鑰無法簽署。",
-  "crypto.err.other": "無法完成（{code}）。"
+  "crypto.err.other": "無法完成（{code}）。",
+  "crypto.err.bcc-smime": "S/MIME 會在郵件中寫明每位收件者：請把密件副本收件者改為收件者或副本，或另外寄一封郵件給他們。"
 }

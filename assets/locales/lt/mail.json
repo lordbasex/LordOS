@@ -630,9 +630,6 @@
   "crypto.decrypt": "Iššifruoti",
   "crypto.decrypting": "Iššifruojama…",
   "crypto.decrypted": "Iššifruota ({proto})",
-  "crypto.inline.valid": "Viduje pasirašyta jūsų turimu raktu",
-  "crypto.inline.unknown": "Viduje pasirašyta raktu, kurio neturite",
-  "crypto.inline.invalid": "Vidinis parašas nesutampa",
   "crypto.keysTitle": "Raktai pasirašyti ir šifruoti",
   "crypto.keysHint": "Privatūs raktai laikomi „Slaptažodžiai“ → Sistema → Pašto raktai. Paštas jų niekada nemato: izoliuotas pagalbininkas pasirašo ir iššifruoja.",
   "crypto.noKeys": "Raktų dar nėra.",
@@ -669,5 +666,6 @@
   "crypto.err.no-grant": "Bandykite dar kartą patys paspausdami mygtuką.",
   "crypto.err.hands": "Tai galite tik jūs: DI agento įvestis — niekada.",
   "crypto.err.no-signing-key": "Šis raktas negali pasirašyti.",
-  "crypto.err.other": "Nepavyko ({code})."
+  "crypto.err.other": "Nepavyko ({code}).",
+  "crypto.err.bcc-smime": "S/MIME laiške nurodo kiekvieną gavėją: perkelkite slaptos kopijos gavėjus į „Kam“ ar „Kopija“ arba nusiųskite jiems atskirą laišką."
 }

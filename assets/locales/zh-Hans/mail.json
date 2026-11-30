@@ -606,9 +606,6 @@
   "crypto.decrypt": "解密",
   "crypto.decrypting": "正在解密…",
   "crypto.decrypted": "已解密（{proto}）",
-  "crypto.inline.valid": "内部由你拥有的密钥签名",
-  "crypto.inline.unknown": "内部由你没有的密钥签名",
-  "crypto.inline.invalid": "内部签名不匹配",
   "crypto.keysTitle": "签名和加密的密钥",
   "crypto.keysHint": "私钥保存在密码 → 系统 → 邮件密钥。邮件从不会看到它们：由隔离的助手签名和解密。",
   "crypto.noKeys": "还没有密钥。",
@@ -645,5 +642,6 @@
   "crypto.err.no-grant": "请亲自点按按钮后重试。",
   "crypto.err.hands": "只有你本人可以这样做：AI 代理的输入永远不行。",
   "crypto.err.no-signing-key": "此密钥无法签名。",
-  "crypto.err.other": "无法完成（{code}）。"
+  "crypto.err.other": "无法完成（{code}）。",
+  "crypto.err.bcc-smime": "S/MIME 会在邮件中写明每位收件人：请把密送收件人改为收件人或抄送，或单独给他们发一封邮件。"
 }

@@ -618,9 +618,6 @@
   "crypto.decrypt": "Descifrar",
   "crypto.decrypting": "Descifrando…",
   "crypto.decrypted": "Descifrado ({proto})",
-  "crypto.inline.valid": "Firmado adentro con una clave que tenés",
-  "crypto.inline.unknown": "Firmado adentro con una clave que no tenés",
-  "crypto.inline.invalid": "La firma de adentro no coincide",
   "crypto.keysTitle": "Claves para firmar y cifrar",
   "crypto.keysHint": "Las claves privadas se guardan en Contraseñas → Sistema → Claves de correo. Mail nunca las ve: un helper aislado firma y descifra.",
   "crypto.noKeys": "Todavía no hay claves.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Probá de nuevo tocando el botón vos.",
   "crypto.err.hands": "Solo vos podés hacer esto: la entrada de un agente de IA nunca puede.",
   "crypto.err.no-signing-key": "Esta clave no puede firmar.",
-  "crypto.err.other": "No se pudo hacer ({code})."
+  "crypto.err.other": "No se pudo hacer ({code}).",
+  "crypto.err.bcc-smime": "S/MIME nombra a cada destinatario dentro del mensaje: pasá los de CCO a Para o CC, o mandales un mensaje aparte."
 }

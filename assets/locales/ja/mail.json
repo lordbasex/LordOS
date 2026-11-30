@@ -606,9 +606,6 @@
   "crypto.decrypt": "復号",
   "crypto.decrypting": "復号中…",
   "crypto.decrypted": "復号済み ({proto})",
-  "crypto.inline.valid": "内側で、あなたが持つ鍵で署名",
-  "crypto.inline.unknown": "内側で、あなたが持たない鍵で署名",
-  "crypto.inline.invalid": "内側の署名が一致しません",
   "crypto.keysTitle": "署名と暗号化の鍵",
   "crypto.keysHint": "秘密鍵は パスワード → システム → メールの鍵 に保管されます。メールは決して見ません。隔離されたヘルパーが署名と復号を行います。",
   "crypto.noKeys": "まだ鍵はありません。",
@@ -645,5 +642,6 @@
   "crypto.err.no-grant": "ご自身でボタンを押してやり直してください。",
   "crypto.err.hands": "これはあなただけができます。AI エージェントの入力では決してできません。",
   "crypto.err.no-signing-key": "この鍵は署名できません。",
-  "crypto.err.other": "実行できませんでした ({code})。"
+  "crypto.err.other": "実行できませんでした ({code})。",
+  "crypto.err.bcc-smime": "S/MIME はメッセージ内にすべての宛先を記載します。Bcc の宛先を宛先か Cc に移すか、別のメッセージを送ってください。"
 }

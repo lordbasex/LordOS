@@ -634,9 +634,6 @@
   "crypto.decrypt": "Odszyfruj",
   "crypto.decrypting": "Odszyfrowywanie…",
   "crypto.decrypted": "Odszyfrowano ({proto})",
-  "crypto.inline.valid": "Podpisana w środku kluczem, który masz",
-  "crypto.inline.unknown": "Podpisana w środku kluczem, którego nie masz",
-  "crypto.inline.invalid": "Podpis w środku się nie zgadza",
   "crypto.keysTitle": "Klucze do podpisywania i szyfrowania",
   "crypto.keysHint": "Klucze prywatne są w Hasła → System → Klucze poczty. Poczta nigdy ich nie widzi: odizolowany pomocnik podpisuje i odszyfrowuje.",
   "crypto.noKeys": "Nie ma jeszcze kluczy.",
@@ -673,5 +670,6 @@
   "crypto.err.no-grant": "Spróbuj ponownie, dotykając przycisku samodzielnie.",
   "crypto.err.hands": "Tylko Ty możesz to zrobić: wejście agenta AI nigdy.",
   "crypto.err.no-signing-key": "Ten klucz nie może podpisywać.",
-  "crypto.err.other": "Nie udało się ({code})."
+  "crypto.err.other": "Nie udało się ({code}).",
+  "crypto.err.bcc-smime": "S/MIME podaje w wiadomości każdego odbiorcę: przenieś odbiorców UDW do Do lub DW albo wyślij im osobną wiadomość."
 }

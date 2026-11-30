@@ -14,4 +14,9 @@ void mailkeys_init(void);       /* registers with mailc.c and vclient.c (mail_oa
  * 0: send it on; -1: refused (code: "hands" or "sys.badArgument"). */
 int  mailkeys_gate(const char *json, size_t len, int agent_input, const char **code);
 
+enum { MAILKEYS_G_SIGN = 1, MAILKEYS_G_ENCRYPT = 2, MAILKEYS_G_DECRYPT = 4, MAILKEYS_G_CREATE = 8 };
+/* uses one grant of acct for what (one MAILKEYS_G_*): 1 when there was one (mailgate.c) */
+int  mailkeys_take_grant(const char *acct, int what);
+int  mailkeys_acct_ok(const char *acct);      /* an account id as the accounts file has them */
+
 #endif

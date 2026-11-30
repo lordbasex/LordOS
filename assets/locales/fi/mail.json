@@ -618,9 +618,6 @@
   "crypto.decrypt": "Pura salaus",
   "crypto.decrypting": "Puretaan…",
   "crypto.decrypted": "Salaus purettu ({proto})",
-  "crypto.inline.valid": "Allekirjoitettu sisällä avaimella, joka sinulla on",
-  "crypto.inline.unknown": "Allekirjoitettu sisällä avaimella, jota sinulla ei ole",
-  "crypto.inline.invalid": "Sisäinen allekirjoitus ei täsmää",
   "crypto.keysTitle": "Avaimet allekirjoitukseen ja salaukseen",
   "crypto.keysHint": "Yksityiset avaimet ovat kohdassa Salasanat → Järjestelmä → Postiavaimet. Sähköposti ei koskaan näe niitä: eristetty apuohjelma allekirjoittaa ja purkaa.",
   "crypto.noKeys": "Ei vielä avaimia.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Yritä uudelleen painamalla painiketta itse.",
   "crypto.err.hands": "Vain sinä voit tehdä tämän: tekoälyagentin syöte ei koskaan.",
   "crypto.err.no-signing-key": "Tällä avaimella ei voi allekirjoittaa.",
-  "crypto.err.other": "Ei onnistunut ({code})."
+  "crypto.err.other": "Ei onnistunut ({code}).",
+  "crypto.err.bcc-smime": "S/MIME nimeää viestissä jokaisen vastaanottajan: siirrä piilokopion vastaanottajat Vastaanottaja- tai Kopio-kenttään tai lähetä heille oma viesti."
 }

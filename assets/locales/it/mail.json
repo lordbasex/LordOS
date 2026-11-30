@@ -618,9 +618,6 @@
   "crypto.decrypt": "Decifra",
   "crypto.decrypting": "Decifratura…",
   "crypto.decrypted": "Decifrato ({proto})",
-  "crypto.inline.valid": "Firmato all'interno da una chiave che hai",
-  "crypto.inline.unknown": "Firmato all'interno da una chiave che non hai",
-  "crypto.inline.invalid": "La firma interna non corrisponde",
   "crypto.keysTitle": "Chiavi per firmare e cifrare",
   "crypto.keysHint": "Le chiavi private sono in Password → Sistema → Chiavi di posta. Posta non le vede mai: un aiutante isolato firma e decifra.",
   "crypto.noKeys": "Nessuna chiave per ora.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Riprova toccando tu il pulsante.",
   "crypto.err.hands": "Solo tu puoi farlo: l'input di un agente IA mai.",
   "crypto.err.no-signing-key": "Questa chiave non può firmare.",
-  "crypto.err.other": "Non è stato possibile ({code})."
+  "crypto.err.other": "Non è stato possibile ({code}).",
+  "crypto.err.bcc-smime": "S/MIME nomina ogni destinatario nel messaggio: sposta i Ccn in A o Cc, oppure invia loro un messaggio a parte."
 }

@@ -606,9 +606,6 @@
   "crypto.decrypt": "Dekripsi",
   "crypto.decrypting": "Mendekripsi…",
   "crypto.decrypted": "Didekripsi ({proto})",
-  "crypto.inline.valid": "Ditandatangani di dalam dengan kunci yang Anda miliki",
-  "crypto.inline.unknown": "Ditandatangani di dalam dengan kunci yang tidak Anda miliki",
-  "crypto.inline.invalid": "Tanda tangan di dalam tidak cocok",
   "crypto.keysTitle": "Kunci untuk menandatangani dan mengenkripsi",
   "crypto.keysHint": "Kunci privat disimpan di Kata Sandi → Sistem → Kunci surat. Mail tidak pernah melihatnya: pembantu terisolasi yang menandatangani dan mendekripsi.",
   "crypto.noKeys": "Belum ada kunci.",
@@ -645,5 +642,6 @@
   "crypto.err.no-grant": "Coba lagi dengan menekan tombolnya sendiri.",
   "crypto.err.hands": "Hanya Anda yang bisa melakukannya: masukan agen AI tidak pernah.",
   "crypto.err.no-signing-key": "Kunci ini tidak bisa menandatangani.",
-  "crypto.err.other": "Tidak bisa dilakukan ({code})."
+  "crypto.err.other": "Tidak bisa dilakukan ({code}).",
+  "crypto.err.bcc-smime": "S/MIME menyebut setiap penerima di dalam pesan: pindahkan penerima Bcc ke Kepada atau Cc, atau kirimi mereka pesan terpisah."
 }

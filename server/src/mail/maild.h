@@ -287,7 +287,7 @@ void crypto_request(uint32_t id, const char *op, const JVal *args);   /* crypto-
 /* the composed message *raw signed and/or encrypted as the send request's "crypto" asks (replaces *raw); 0 ok (also when it
  * asks for nothing), -1 with err */
 int  crypto_transform(Account *a, const JVal *m, char **raw, size_t *rl, char *err, size_t ecap);
-int  crypto_decrypt(Account *a, int smime, const char *cipher, size_t cl, char **plain, size_t *pl, char **ans, char *err, size_t ecap);
+int  crypto_decrypt(Account *a, int smime, const char *from, const char *cipher, size_t cl, char **plain, size_t *pl, char **ans, char *err, size_t ecap);
 void msg_decrypt(uint32_t id, const JVal *args);                   /* "decrypt" (own thread) */
 void key_list(uint32_t id);
 void key_remove(uint32_t id, const JVal *args);

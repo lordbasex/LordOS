@@ -3,6 +3,7 @@
  * calendar invitations. The last few opened messages stay parsed for their images. */
 #include "maild.h"
 #include "mime.h"
+#include "compose.h"
 #include "html.h"
 #include "http.h"
 #include "ical.h"
@@ -37,6 +38,7 @@ typedef struct {
     int decrypted;          /* 1 OpenPGP, 2 S/MIME: raw is the decrypted message (memory only, never the cache; cryptod.c) */
     int dsig;               /* its inline signature (mailprivp.h MPS_*) */
     char dwho[41];
+    char demail[256];       /* the address its signing key vouches for (the From address when it is one of them) */
 } Open;
 
 static Open opened[OPEN_CACHE];
@@ -584,8 +586,12 @@ static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, cons
     {
         static const char *const SG[] = { "none", "valid", "unknown", "invalid" };
         int ep;
-        if (o->decrypted) jb_printf(&b, ",\"decrypted\":{\"kind\":\"%s\",\"sig\":\"%s\",\"who\":\"%s\"}", o->decrypted == 2 ? "smime" : "pgp",
-                                    SG[o->dsig >= 0 && o->dsig <= 3 ? o->dsig : 0], o->dwho);
+        if (o->decrypted) {
+            jb_printf(&b, ",\"decrypted\":{\"kind\":\"%s\",\"sig\":\"%s\",\"who\":\"%s\",\"email\":", o->decrypted == 2 ? "smime" : "pgp",
+                      SG[o->dsig >= 0 && o->dsig <= 3 ? o->dsig : 0], o->dwho);
+            jb_str(&b, o->demail);
+            jb_raw(&b, "}");
+        }
         else { int k = enc_detect(o->mm, &ep); if (k) jb_printf(&b, ",\"encrypted\":\"%s\"", k == 2 ? "smime" : "pgp"); }
     }
     if (ci >= 0) {
@@ -638,12 +644,20 @@ void msg_decrypt(uint32_t id, const JVal *args) {
     size_t hl, bl;
     mime_split(o->raw, o->len, &h, &hl, &bd, &bl);
     char *outer = kind ? strndup(h, hl) : NULL;
+    char from[256] = "";
+    {
+        char *v = kind ? mime_header_dup(h, hl, "From") : NULL;
+        MimeAddr *ad = v ? calloc(1, sizeof *ad) : NULL;
+        if (v && ad) { if (strlen(v) > 4000) v[4000] = 0; if (mime_addrs(v, ad, 1) == 1) snprintf(from, sizeof from, "%s", ad->email); }
+        free(ad);
+        free(v);
+    }
     pthread_mutex_unlock(&open_mu);
     if (!kind) { reply_err(id, "not-encrypted", ""); return; }
     if (!cipher || !outer || cl > (48u << 20)) { free(cipher); free(outer); reply_err(id, "too-big", ""); return; }
     char *plain = NULL, *ans = NULL, err[40] = "";
     size_t pl = 0;
-    int r = crypto_decrypt(a, kind == 2, cipher, cl, &plain, &pl, &ans, err, sizeof err);
+    int r = crypto_decrypt(a, kind == 2, from, cipher, cl, &plain, &pl, &ans, err, sizeof err);
     free(cipher);
     if (r) { free(outer); reply_err(id, "decrypt", err); return; }
     /* outer fields but the Content-* ones and the Subject when the inside has its own (RFC 9788), then the inside */
@@ -672,7 +686,7 @@ void msg_decrypt(uint32_t id, const JVal *args) {
     explicit_bzero(plain, pl);
     free(plain);
     int sig = 0;
-    char who[41] = "";
+    char who[41] = "", semail[256] = "";
     {
         JDoc d;
         if (ans && !json_parse(ans, strlen(ans), &d, NULL, 0)) {
@@ -680,6 +694,8 @@ void msg_decrypt(uint32_t id, const JVal *args) {
             const char *s2 = json_str(an, "sig"), *w = json_str(an, "who");
             sig = s2 && !strcmp(s2, "valid") ? 1 : s2 && !strcmp(s2, "unknown") ? 2 : s2 && !strcmp(s2, "invalid") ? 3 : 0;
             if (w && strlen(w) == 40 && strspn(w, "0123456789abcdef") == 40) memcpy(who, w, 41);
+            const char *em = json_str(an, "email");
+            if (em && compose_email_ok(em)) snprintf(semail, sizeof semail, "%s", em);
             json_free(&d);
         }
     }
@@ -713,6 +729,7 @@ void msg_decrypt(uint32_t id, const JVal *args) {
     o2->decrypted = kind;
     o2->dsig = sig;
     memcpy(o2->dwho, who, sizeof who);
+    snprintf(o2->demail, sizeof o2->demail, "%s", semail);
     if (!o2->mm) { pthread_mutex_unlock(&open_mu); reply_err(id, "memory", ""); return; }
     mime_parse(o2->raw, o2->len, o2->mm);
     render_locked(id, a, f, (uint32_t)u, fname, flags, o2);

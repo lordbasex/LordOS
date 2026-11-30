@@ -618,9 +618,6 @@
   "crypto.decrypt": "Descriptografar",
   "crypto.decrypting": "Descriptografando…",
   "crypto.decrypted": "Descriptografada ({proto})",
-  "crypto.inline.valid": "Assinada por dentro com uma chave que você tem",
-  "crypto.inline.unknown": "Assinada por dentro com uma chave que você não tem",
-  "crypto.inline.invalid": "A assinatura de dentro não confere",
   "crypto.keysTitle": "Chaves para assinar e criptografar",
   "crypto.keysHint": "As chaves privadas ficam em Senhas → Sistema → Chaves de e-mail. O Mail nunca as vê: um auxiliar isolado assina e descriptografa.",
   "crypto.noKeys": "Ainda não há chaves.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Tente de novo tocando no botão você mesmo.",
   "crypto.err.hands": "Só você pode fazer isso: a entrada de um agente de IA nunca pode.",
   "crypto.err.no-signing-key": "Esta chave não pode assinar.",
-  "crypto.err.other": "Não foi possível ({code})."
+  "crypto.err.other": "Não foi possível ({code}).",
+  "crypto.err.bcc-smime": "O S/MIME nomeia cada destinatário dentro da mensagem: passe os de Cco para Para ou Cc, ou envie a eles uma mensagem separada."
 }

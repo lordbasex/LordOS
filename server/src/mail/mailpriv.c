@@ -95,24 +95,29 @@ static int fail(const char *reason) {
 
 static int ok(void) { MailPrivAnswer a = { .type = MPA_OK }; return say(&a); }
 
-/* the addresses on fd 8, one per line, normalized; count or -1 */
-static int addresses(const char *args, char out[][256], int max) {
+/* the addresses on fd 8, one per line, normalized; a line "bcc:<address>" is a hidden recipient (hid[i], may be NULL);
+ * count or -1 */
+static int addresses_h(const char *args, char out[][256], int *hid, int max) {
     int n = 0;
     for (const char *p = args; p && *p;) {
         const char *e = strchr(p, '\n');
         size_t l = e ? (size_t)(e - p) : strlen(p);
         if (l) {
             char a[256];
+            int h = l > 4 && !strncmp(p, "bcc:", 4);
+            if (h) { p += 4; l -= 4; }
             if (n >= max || l >= sizeof a) return -1;
             memcpy(a, p, l);
             a[l] = 0;
             if (!mailsig_email_norm(a, out[n], 256)) return -1;
+            if (hid) hid[n] = h;
             n++;
         }
         p = e ? e + 1 : NULL;
     }
     return n;
 }
+static int addresses(const char *args, char out[][256], int max) { return addresses_h(args, out, NULL, max); }
 
 /* ---- OpenPGP ---- */
 
@@ -211,14 +216,15 @@ static int job_pgp(int job, int64_t now, const char *key, size_t kl, const char 
         else r = out_armor(5, "SIGNATURE", &out) ? fail("internal") : ok();
     } else if (job == MP_ENCRYPT_PGP) {
         char addr[MAILPRIV_ADDRS_MAX][256];
-        int na = addresses(args, addr, MAILPRIV_ADDRS_MAX);
+        int hid[MAILPRIV_ADDRS_MAX] = { 0 };
+        int na = addresses_h(args, addr, hid, MAILPRIV_ADDRS_MAX);
         PgpKeyring kr = { 0 };
         pgp_keyring_add_untrusted(&kr, keys, ksl, now);
         const PgpKey *rc[MAILPRIV_ADDRS_MAX];
         int missing = na < 1;
         for (int i = 0; i < na && !missing; i++) if (!(rc[i] = enc_for(&kr, addr[i], now))) missing = 1;
         if (missing) r = fail("recipient-key");
-        else if (pw_encrypt(rc, na, &k, (const uint8_t *)in, il, now, &out, err, sizeof err)) r = fail(err);
+        else if (pw_encrypt(rc, hid, na, &k, (const uint8_t *)in, il, now, &out, err, sizeof err)) r = fail(err);
         else r = out_armor(5, "MESSAGE", &out) ? fail("internal") : ok();
         pgp_keyring_free(&kr);
     } else if (job == MP_DECRYPT_PGP) {
@@ -233,7 +239,18 @@ static int job_pgp(int job, int64_t now, const char *key, size_t kl, const char 
         else if (write_all(5, pt, ptl)) r = fail("internal");
         else {
             MailPrivAnswer a = { .type = MPA_DEC, .sig = sigst };
-            if (sigst == MPS_VALID) for (int i = 0; i < 41; i++) a.who[i] = (char)(who[i] >= 'A' && who[i] <= 'F' ? who[i] + 32 : who[i]);
+            if (sigst == MPS_VALID) {
+                for (int i = 0; i < 41; i++) a.who[i] = (char)(who[i] >= 'A' && who[i] <= 'F' ? who[i] + 32 : who[i]);
+                /* the address the signing key vouches for: the From address if it is one of its certified user IDs, else
+                 * the first (pgp.h: verified self-certifications, no verified revocation; subkeys carry their primary's) */
+                char from[256] = "";
+                if (args[0]) { char f[256]; size_t fl = strcspn(args, "\n"); if (fl < sizeof f) { memcpy(f, args, fl); f[fl] = 0; mailsig_email_norm(f, from, sizeof from); } }
+                const PgpKey *sk = pgp_keyring_find(&kr, a.who);
+                for (int i = 0; sk && i < sk->nemails; i++) {
+                    if (from[0] && !strcmp(sk->emails[i], from)) { snprintf(a.email, sizeof a.email, "%s", from); break; }
+                    if (!a.email[0]) snprintf(a.email, sizeof a.email, "%s", sk->emails[i]);
+                }
+            }
             r = say(&a);
         }
         if (pt) { OPENSSL_cleanse(pt, ptl); free(pt); }
@@ -370,7 +387,9 @@ static int job_smime(int job, int64_t now, const char *key, size_t kl, const cha
         CMS_ContentInfo_free(cms);
     } else if (job == MP_ENCRYPT_SMIME) {
         char addr[MAILPRIV_ADDRS_MAX][256];
-        int na = addresses(args, addr, MAILPRIV_ADDRS_MAX);
+        int hid[MAILPRIV_ADDRS_MAX] = { 0 };
+        int na = addresses_h(args, addr, hid, MAILPRIV_ADDRS_MAX);
+        for (int i = 0; i < na; i++) if (hid[i]) na = -2;          /* CMS names every recipient: lord-maild never asks */
         STACK_OF(X509) *all = sk_X509_new_null(), *to = sk_X509_new_null();
         BIO *b = BIO_new_mem_buf(keys, (int)ksl);
         for (X509 *x; all && b && (x = PEM_read_bio_X509(b, NULL, NULL, NULL));) if (!sk_X509_push(all, x)) X509_free(x);

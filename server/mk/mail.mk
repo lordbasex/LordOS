@@ -21,7 +21,7 @@ mail-asan: build/mail-test-asan
 # lord-server's side: start lord-maild, its channel, the connector (allowed servers only) and lord.mail
 MAILC_OBJ := build/obj/mail/mailc.o build/obj/ui/js_mail.o build/obj/mail/mailoauth.o build/obj/mail/oauthpkce.o build/obj/mail/oauth.o build/obj/mail/rdap.o \
              build/obj/mail/mailsigc.o build/obj/mail/mailsigp.o \
-             build/obj/mail/mailkeys.o build/obj/mail/mailprivc.o build/obj/mail/mailprivp.o
+             build/obj/mail/mailkeys.o build/obj/mail/mailgate.o build/obj/mail/mailprivc.o build/obj/mail/mailprivp.o
 build/lord-server: $(MAILC_OBJ)
 $(MAILC_OBJ): $(wildcard src/mail/*.h) src/ui/js_mail.h
 # the connector's policy: allowed endpoints and the public-address check for remote images

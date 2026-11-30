@@ -618,9 +618,6 @@
   "crypto.decrypt": "Visszafejtés",
   "crypto.decrypting": "Visszafejtés…",
   "crypto.decrypted": "Visszafejtve ({proto})",
-  "crypto.inline.valid": "Belül aláírva egy önnél lévő kulccsal",
-  "crypto.inline.unknown": "Belül aláírva egy önnél nem lévő kulccsal",
-  "crypto.inline.invalid": "A belső aláírás nem egyezik",
   "crypto.keysTitle": "Kulcsok aláíráshoz és titkosításhoz",
   "crypto.keysHint": "A privát kulcsok itt vannak: Jelszavak → Rendszer → Levélkulcsok. A(z) Levelezés sosem látja őket: egy elszigetelt segéd ír alá és fejt vissza.",
   "crypto.noKeys": "Még nincsenek kulcsok.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Próbálja újra, és nyomja meg saját maga a gombot.",
   "crypto.err.hands": "Ezt csak ön teheti meg: egy MI-ügynök bevitele soha.",
   "crypto.err.no-signing-key": "Ez a kulcs nem tud aláírni.",
-  "crypto.err.other": "Nem sikerült ({code})."
+  "crypto.err.other": "Nem sikerült ({code}).",
+  "crypto.err.bcc-smime": "Az S/MIME az üzenetben minden címzettet megnevez: tegye a titkos másolat címzettjeit a Címzett vagy Másolat mezőbe, vagy küldjön nekik külön üzenetet."
 }

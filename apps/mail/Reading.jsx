@@ -179,7 +179,7 @@ function SignedBadge({ msg }) {
 // the reason of a failed Decrypt or Send (lord-maild answers "decrypt"/"crypto" with lord-mailpriv's or the vault's reason)
 export function cryptoError(e) {
   const r = e && (e.code === 'decrypt' || e.code === 'crypto') ? e.message : e?.code || e?.message || '';
-  const known = ['no-key', 'locked', 'no-vault', 'not-for-me', 'bad-mdc', 'no-mdc', 'malformed', 'unsupported', 'recipient-key', 'no-grant', 'hands', 'no-signing-key'];
+  const known = ['no-key', 'locked', 'no-vault', 'not-for-me', 'bad-mdc', 'no-mdc', 'malformed', 'unsupported', 'recipient-key', 'no-grant', 'hands', 'no-signing-key', 'bcc-smime'];
   return known.includes(r) ? t(`mail.crypto.err.${r}`) : t('mail.crypto.err.other', { code: String(r || '?') });
 }
 
@@ -193,12 +193,16 @@ function EncryptedBanner({ msg, onReplace }) {
   useEffect(() => { setBusy(false); setErr(''); }, [msg.uid, msg.folder, msg.acct]);
   if (msg.decrypted) {
     const proto = msg.decrypted.kind === 'smime' ? 'S/MIME' : 'OpenPGP';
-    const sg = msg.decrypted.sig;
-    const color = sg === 'invalid' ? '#ff453a' : sg === 'unknown' ? '#ff9f0a' : '#30a46c';
+    const d = msg.decrypted;
+    /* the signature inside covers the whole decrypted text, and is valid only for the From address (safetymodel.js) */
+    const st = d.sig && d.sig !== 'none'
+      ? signedState({ ...msg, sig: { kind: d.kind, whole: true } }, { status: d.sig, email: d.email, id: d.who }) : null;
+    const color = st ? { ok: '#30a46c', warn: '#ff9f0a', bad: '#ff453a', dim: th.textDim }[st.tone] : th.textDim;
     return (
       <View style={{ gap: 2 }}>
         <Text style={{ fontSize: 12, color: '#30a46c', textAlign: 'start' }}>{`🔒 ${t('mail.crypto.decrypted', { proto })}`}</Text>
-        {sg && sg !== 'none' ? <Text style={{ fontSize: 12, color, textAlign: 'start' }}>{t(`mail.crypto.inline.${sg}`)}</Text> : null}
+        {st ? <Text style={{ fontSize: 12, color, textAlign: 'start' }}>{`${st.tone === 'ok' ? '✓ ' : st.tone === 'warn' || st.tone === 'bad' ? '⚠ ' : ''}${t(st.key, st.params)}`}</Text> : null}
+        {st && d.who ? <Text style={{ fontSize: 11, color: th.textDim, fontFamily: 'monospace', textAlign: 'start' }}>{t('mail.signed.fingerprint', { id: d.who.toUpperCase().replace(/(.{4})/g, '$1 ').trim() })}</Text> : null}
       </View>
     );
   }

@@ -618,9 +618,6 @@
   "crypto.decrypt": "Fumbua",
   "crypto.decrypting": "Inafumbua…",
   "crypto.decrypted": "Imefumbuliwa ({proto})",
-  "crypto.inline.valid": "Imesainiwa ndani kwa ufunguo ulio nao",
-  "crypto.inline.unknown": "Imesainiwa ndani kwa ufunguo usio nao",
-  "crypto.inline.invalid": "Sahihi ya ndani hailingani",
   "crypto.keysTitle": "Funguo za kusaini na kusimba",
   "crypto.keysHint": "Funguo za siri zimehifadhiwa katika Manenosiri → Mfumo → Funguo za barua. Barua hauzioni kamwe: msaidizi aliyetengwa husaini na kufumbua.",
   "crypto.noKeys": "Bado hakuna funguo.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Jaribu tena ukibonyeza kitufe mwenyewe.",
   "crypto.err.hands": "Ni wewe tu unayeweza kufanya hivi: ingizo la wakala wa AI kamwe.",
   "crypto.err.no-signing-key": "Ufunguo huu hauwezi kusaini.",
-  "crypto.err.other": "Haikuwezekana ({code})."
+  "crypto.err.other": "Haikuwezekana ({code}).",
+  "crypto.err.bcc-smime": "S/MIME hutaja kila mpokeaji ndani ya ujumbe: hamisha wapokeaji wa Bcc kwenda Kwa au Cc, au uwatumie ujumbe tofauti."
 }

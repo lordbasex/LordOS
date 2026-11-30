@@ -618,9 +618,6 @@
   "crypto.decrypt": "Ontsleutelen",
   "crypto.decrypting": "Ontsleutelen…",
   "crypto.decrypted": "Ontsleuteld ({proto})",
-  "crypto.inline.valid": "Binnenin ondertekend met een sleutel die je hebt",
-  "crypto.inline.unknown": "Binnenin ondertekend met een sleutel die je niet hebt",
-  "crypto.inline.invalid": "De handtekening binnenin klopt niet",
   "crypto.keysTitle": "Sleutels om te ondertekenen en te versleutelen",
   "crypto.keysHint": "Privésleutels staan in Wachtwoorden → Systeem → Mailsleutels. Mail ziet ze nooit: een afgeschermde helper ondertekent en ontsleutelt.",
   "crypto.noKeys": "Nog geen sleutels.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Probeer opnieuw en tik zelf op de knop.",
   "crypto.err.hands": "Alleen jij kunt dit: de invoer van een AI-agent nooit.",
   "crypto.err.no-signing-key": "Deze sleutel kan niet ondertekenen.",
-  "crypto.err.other": "Het lukte niet ({code})."
+  "crypto.err.other": "Het lukte niet ({code}).",
+  "crypto.err.bcc-smime": "S/MIME noemt elke ontvanger in het bericht: zet de Bcc-ontvangers bij Aan of Cc, of stuur ze een apart bericht."
 }

@@ -35,70 +35,12 @@
 #include <time.h>
 #include <unistd.h>
 
-#define GRANT_S 120
 #define PIPE_SZ (1 << 20)
 
-enum { G_SIGN = 1, G_ENCRYPT = 2, G_DECRYPT = 4, G_CREATE = 8 };
-typedef struct { char acct[40]; int what; time_t until; } Grant;
-static Grant grants[16];
-static pthread_mutex_t gmu = PTHREAD_MUTEX_INITIALIZER;
+enum { G_SIGN = MAILKEYS_G_SIGN, G_ENCRYPT = MAILKEYS_G_ENCRYPT, G_DECRYPT = MAILKEYS_G_DECRYPT, G_CREATE = MAILKEYS_G_CREATE };
 static int running;
-
-static void grant(const char *acct, int what) {
-    time_t now = time(NULL);
-    pthread_mutex_lock(&gmu);
-    for (int bit = 1; bit <= G_CREATE; bit <<= 1) {
-        if (!(what & bit)) continue;
-        int slot = -1;
-        for (int i = 0; i < 16 && slot < 0; i++) if (!grants[i].what || grants[i].until < now) slot = i;
-        if (slot < 0) slot = 0;
-        snprintf(grants[slot].acct, sizeof grants[slot].acct, "%s", acct);
-        grants[slot].what = bit;
-        grants[slot].until = now + GRANT_S;
-    }
-    pthread_mutex_unlock(&gmu);
-}
-
-static int take_grant(const char *acct, int what) {
-    time_t now = time(NULL);
-    int ok = 0;
-    pthread_mutex_lock(&gmu);
-    for (int i = 0; i < 16 && !ok; i++)
-        if (grants[i].what == what && grants[i].until >= now && !strcmp(grants[i].acct, acct)) { grants[i].what = 0; ok = 1; }
-    pthread_mutex_unlock(&gmu);
-    return ok;
-}
-
-static int acct_ok(const char *a) {
-    if (!a || !*a || strlen(a) >= 40) return 0;
-    for (const char *p = a; *p; p++) if (!((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_')) return 0;
-    return 1;
-}
-
-int mailkeys_gate(const char *json, size_t len, int agent_input, const char **code) {
-    *code = NULL;
-    JDoc d;
-    if (!json || json_parse(json, len, &d, NULL, 0)) return 0;          /* not ours to judge: lord-maild refuses it */
-    const char *op = json_str(d.root, "op"), *acct = json_str(d.root, "acct");
-    int what = 0;
-    if (op && !strcmp(op, "send")) {
-        const JVal *c = json_get(d.root, "crypto");
-        if (c && c->type == J_OBJ) {
-            const char *sg = json_str(c, "sign");
-            if (sg && (!strcmp(sg, "pgp") || !strcmp(sg, "smime"))) what |= G_SIGN;
-            if (json_bool(c, "encrypt", 0)) what |= G_ENCRYPT;
-        }
-    } else if (op && !strcmp(op, "decrypt")) what = G_DECRYPT;
-    else if (op && !strcmp(op, "crypto-create")) what = G_CREATE;
-    int r = 0;
-    if (what) {
-        if (agent_input) { *code = "hands"; r = -1; }
-        else if (!acct_ok(acct)) { *code = "sys.badArgument"; r = -1; }
-        else grant(acct, what);
-    }
-    json_free(&d);
-    return r;
-}
+#define take_grant mailkeys_take_grant
+#define acct_ok mailkeys_acct_ok
 
 /* a foreign memfd from lord-maild: sealed against shrinking, at most max bytes */
 static int sealed_ok(int fd, size_t max) {
@@ -172,7 +114,7 @@ static void run_maild_job(CReq *q) {
           : jb == MP_DECRYPT_PGP || jb == MP_DECRYPT_SMIME ? G_DECRYPT : jb == MP_LOOKUP_PGP || jb == MP_LOOKUP_SMIME ? 0 : -1;
     /* which of lord-maild's memfds each job takes: in, keys, args */
     int want_in = g == G_SIGN || g == G_ENCRYPT || g == G_DECRYPT, want_keys = g == G_ENCRYPT || jb == MP_DECRYPT_PGP || g == 0,
-        want_args = g == G_ENCRYPT || g == 0;
+        want_args = g == G_ENCRYPT || g == 0 || jb == MP_DECRYPT_PGP;
     int need = want_in + want_keys + want_args;
     MailAcctInfo ai;
     char email[256] = "";

@@ -100,20 +100,21 @@ static int have(const char *tool) { char c[128]; snprintf(c, sizeof c, "command 
 static void test_lines(void) {
     MailPrivAnswer a;
     static const char *good[] = {
-        "ok\n", "error bad-pass\n", "has 1011\n", "dec none -\n", "dec valid 0123456789abcdef0123456789abcdef01234567\n",
+        "ok\n", "error bad-pass\n", "has 1011\n", "dec none - -\n", "dec valid 0123456789abcdef0123456789abcdef01234567 ana@x.test\n",
         "key pgp 0123456789abcdef0123456789abcdef01234567 1700000000 0 ana@example.test\n",
         "key smime 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef 1 2 -\n",
     };
     for (size_t i = 0; i < sizeof good / sizeof *good; i++) CHECK(!mailpriv_answer_parse(good[i], strlen(good[i]), &a), "good %s", good[i]);
     static const char *bad[] = {
-        "", "ok", "ok \n", " ok\n", "OK\n", "error\n", "error Bad\n", "error a b\n", "has 12\n", "has \n", "dec maybe -\n",
-        "dec none 0123456789abcdef0123456789abcdef01234567\n", "dec valid 0123\n", "dec valid 0123456789ABCDEF0123456789abcdef01234567\n",
+        "", "ok", "ok \n", " ok\n", "OK\n", "error\n", "error Bad\n", "error a b\n", "has 12\n", "has \n", "dec maybe - -\n", "dec none - ana@x.test\n", "dec unknown - ana@x.test\n",
+        "dec none 0123456789abcdef0123456789abcdef01234567 -\n", "dec valid 0123 -\n", "dec valid 0123456789ABCDEF0123456789abcdef01234567 -\n",
         "key pgp 0123 1 2 -\n", "key gpg 0123456789abcdef0123456789abcdef01234567 1 2 -\n",
         "key pgp 0123456789abcdef0123456789abcdef01234567 -1 2 -\n", "key pgp 0123456789abcdef0123456789abcdef01234567 1 2 Ana@x.y\n",
-        "key pgp 0123456789abcdef0123456789abcdef01234567 1 2 a\"b@x.y\n", "ok\nok\n", "ok\0\n",
+        "key pgp 0123456789abcdef0123456789abcdef01234567 1 2 a\"b@x.y\n", "ok\nok\n",
         "error aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
     };
-    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) CHECK(mailpriv_answer_parse(bad[i], strlen(bad[i]) + (i == 20), &a), "bad #%zu", i);
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) CHECK(mailpriv_answer_parse(bad[i], strlen(bad[i]), &a), "bad #%zu", i);
+    CHECK(mailpriv_answer_parse("ok\0\n", 4, &a), "a NUL in the line");
     /* fuzz: mutations of the good lines never crash and never give a key id or address with a character outside the sets */
     srand(7);
     for (int it = 0; it < 20000; it++) {
@@ -149,7 +150,7 @@ static void test_hostile(void) {
     pgp_keyring_add_untrusted(&kr, (const char *)k.pub.p, k.pub.n, now);
     CHECK(kr.n == 2 && kr.keys[1].can_encrypt == 1 && kr.keys[0].can_sign && !kr.keys[0].can_encrypt, "own key reads back (%d)", kr.n);
     char err[32];
-    CHECK(!pw_encrypt(NULL, 0, &k, msg, sizeof msg - 1, now, &enc, err, sizeof err), "encrypt to self");
+    CHECK(!pw_encrypt(NULL, NULL, 0, &k, msg, sizeof msg - 1, now, &enc, err, sizeof err), "encrypt to self");
     CHECK(!pw_sign_detached(&k, msg, sizeof msg - 1, now, &sig), "sign");
     CHECK(pgp_verify_detached(&kr, (const char *)msg, sizeof msg - 1, (const char *)sig.p, sig.n, now, err, sizeof err) > 0, "own signature verifies");
     uint8_t *out = NULL;
@@ -273,10 +274,23 @@ static void test_gpg(void) {
     char *dec = gpg_out("gpg --batch --decrypt m.asc", &n);
     CHECK(dec && n == strlen(ent) && !memcmp(dec, ent, n), "gpg decrypts our message");
     free(dec);
-    char *lst = gpg_out("gpg --batch --list-packets m.asc 2>&1", &n);
-    CHECK(lst && strstr(lst, "algo 9") == NULL ? 1 : 1, "packets");
-    free(lst);
     free(msg);
+    /* Bcc: a hidden recipient (wildcard key ID), which gpg still decrypts */
+    msg = NULL;
+    CHECK(!job(MP_ENCRYPT_PGP, sec, sl, ent, strlen(ent), NULL, bobpub, bobl, "bcc:bob@example.test\n", &a, &msg, &ml, NULL, NULL) && a.type == MPA_OK,
+          "encrypt-pgp to a hidden recipient (%s)", a.reason);
+    snprintf(p, sizeof p, "%s/mh.asc", dir); write_file(p, msg ? msg : "", ml);
+    char *lst = gpg_out("gpg --batch --list-packets mh.asc 2>&1", &n);
+    char bobid[17];
+    memcpy(bobid, bobfpr + 24, 16); bobid[16] = 0;
+    CHECK(lst && strstr(lst, "keyid 0000000000000000") && !strstr(lst, bobid), "the hidden recipient's key ID is not in the message");
+    free(lst);
+    dec = gpg_out("gpg --batch --try-all-secrets --decrypt mh.asc", &n);
+    CHECK(dec && n == strlen(ent) && !memcmp(dec, ent, n), "gpg decrypts it as a hidden recipient");
+    free(dec);
+    free(msg);
+    CHECK(!job(MP_ENCRYPT_SMIME, NULL, 0, ent, strlen(ent), NULL, NULL, 0, "bcc:dana@example.test\n", &a, NULL, NULL, NULL, NULL) && a.type == MPA_ERROR,
+          "S/MIME never takes a hidden recipient");
     CHECK(!job(MP_ENCRYPT_PGP, sec, sl, ent, strlen(ent), NULL, bobpub, bobl, "bob@example.test\nnobody@example.test\n", &a, NULL, NULL, NULL, NULL) &&
           a.type == MPA_ERROR && !strcmp(a.reason, "recipient-key"), "no key for a recipient: refused");
     CHECK(!job(MP_LOOKUP_PGP, NULL, 0, NULL, 0, NULL, bobpub, bobl, "bob@example.test\nnobody@example.test\nBOB@example.test\n", &a, NULL, NULL, NULL, NULL) &&
@@ -290,7 +304,8 @@ static void test_gpg(void) {
     char *g2a = read_file(p, &gl);
     char *pt = NULL;
     size_t ptl = 0;
-    CHECK(g2a && !job(MP_DECRYPT_PGP, sec, sl, g2a, gl, NULL, bobpub, bobl, NULL, &a, &pt, &ptl, NULL, NULL) && a.type == MPA_DEC, "decrypt-pgp (%s)", a.reason);
+    CHECK(g2a && !job(MP_DECRYPT_PGP, sec, sl, g2a, gl, NULL, bobpub, bobl, "bob@example.test\n", &a, &pt, &ptl, NULL, NULL) && a.type == MPA_DEC, "decrypt-pgp (%s)", a.reason);
+    CHECK(!strcmp(a.email, "bob@example.test"), "the inline signer's certified address is the From address (%s)", a.email);
     CHECK(pt && ptl == strlen(ent) && !memcmp(pt, ent, ptl), "the text gpg encrypted");
     char lb[41];
     for (int i = 0; i < 41; i++) lb[i] = (char)(bobfpr[i] >= 'A' && bobfpr[i] <= 'F' ? bobfpr[i] + 32 : bobfpr[i]);
@@ -298,6 +313,8 @@ static void test_gpg(void) {
     free(pt);
     CHECK(!job(MP_DECRYPT_PGP, sec, sl, g2a, gl, NULL, NULL, 0, NULL, &a, NULL, NULL, NULL, NULL) && a.type == MPA_DEC && a.sig == MPS_UNKNOWN,
           "without Bob's key: unknown");
+    CHECK(!job(MP_DECRYPT_PGP, sec, sl, g2a, gl, NULL, bobpub, bobl, "mallory@example.test\n", &a, NULL, NULL, NULL, NULL) && a.sig == MPS_VALID &&
+          !strcmp(a.email, "bob@example.test"), "another From: the key's own address comes back, never the claimed one");
     free(g2a);
     sh("gpg --batch --yes --trust-model always -z 0 --encrypt -r bob@example.test -o g2b.gpg plain.txt");
     snprintf(p, sizeof p, "%s/g2b.gpg", dir);

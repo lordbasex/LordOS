@@ -96,14 +96,15 @@ static const char *err_of(const char *res, char *buf, size_t cap) {
     return buf;
 }
 
-static int addrs_fd(const char *const *a, int n) {
+static int addrs_fd_h(const char *const *a, const int *hid, int n) {
     JBuf b;
     jb_init(&b);
-    for (int i = 0; i < n; i++) { jb_raw(&b, a[i]); jb_raw(&b, "\n"); }
+    for (int i = 0; i < n; i++) { if (hid && hid[i]) jb_raw(&b, "bcc:"); jb_raw(&b, a[i]); jb_raw(&b, "\n"); }
     int fd = b.oom ? -1 : doc_memfd("lord-maild-rcpt", b.p ? b.p : "", b.n);
     jb_free(&b);
     return fd;
 }
+static int addrs_fd(const char *const *a, int n) { return addrs_fd_h(a, NULL, n); }
 
 /* ---- building the MIME ---- */
 
@@ -181,7 +182,8 @@ static void add_legend(JBuf *b, const char *legend) {
 
 static char *b64_lines(const char *d, size_t n, size_t *ol) { return b64_encode((const unsigned char *)d, n, 1, ol); }
 
-static int recipients(const JVal *m, const char **out, int max) {
+/* the recipients; hid[i] = 1 for one that is only in Bcc (encrypted to as a hidden recipient, so To and Cc can't see it) */
+static int recipients(const JVal *m, const char **out, int *hid, int max) {
     int n = 0;
     const char *lists[] = { "to", "cc", "bcc" };
     for (int l = 0; l < 3; l++) {
@@ -193,6 +195,7 @@ static int recipients(const JVal *m, const char **out, int max) {
             for (int k = 0; k < n && !dup; k++) dup = !strcasecmp(out[k], e);
             if (dup) continue;
             if (n >= max) return -1;
+            hid[n] = l == 2;
             out[n++] = e;
         }
     }
@@ -343,10 +346,14 @@ int crypto_transform(Account *a, const JVal *m, char **raw, size_t *rl, char *er
         jb_rawn(&o, inner.p, inner.n);
     } else {
         const char *rc[300];
-        int nr = recipients(m, rc, 300);
+        int hid[300] = { 0 };
+        int nr = recipients(m, rc, hid, 300), nbcc = 0;
+        for (int i = 0; i < nr; i++) nbcc += hid[i];
         if (nr < 1 || nr > 64) { jb_free(&inner); jb_free(&o); free(kd); snprintf(err, ecap, nr > 64 ? "too-many-recipients" : "no-recipients"); return -1; }
+        /* S/MIME names every recipient in the message (CMS RecipientInfo): with Bcc it is refused, never sent revealing them */
+        if (smime && nbcc) { jb_free(&inner); jb_free(&o); free(kd); snprintf(err, ecap, "bcc-smime"); return -1; }
         snprintf(j, sizeof j, "{\"job\":\"encrypt-%s\",\"acct\":\"%s\"}", smime ? "smime" : "pgp", acct);
-        int fds[3] = { doc_memfd("lord-maild-inner", inner.p, inner.n), smime ? mail_pubkeys_fd(1) : mail_pubkeys_fd(0), addrs_fd(rc, nr) };
+        int fds[3] = { doc_memfd("lord-maild-inner", inner.p, inner.n), smime ? mail_pubkeys_fd(1) : mail_pubkeys_fd(0), addrs_fd_h(rc, hid, nr) };
         jb_free(&inner);
         if (call(j, fds, 3, &res, &out, &ol) || err_of(res, e2, sizeof e2) || !out) {
             snprintf(err, ecap, "%s", res && err_of(res, e2, sizeof e2) ? e2 : "helper");
@@ -439,14 +446,16 @@ void crypto_request(uint32_t id, const char *op, const JVal *args) {
 }
 
 /* a decryption for msgview.c: the plaintext (malloc'd) and the answer's JSON, or -1 with err */
-int crypto_decrypt(Account *a, int smime, const char *cipher, size_t cl, char **plain, size_t *pl, char **ans, char *err, size_t ecap) {
-    char j[200], e2[40];
+int crypto_decrypt(Account *a, int smime, const char *from, const char *cipher, size_t cl, char **plain, size_t *pl, char **ans, char *err, size_t ecap) {
+    char j[200], e2[40], fl[300];
     snprintf(j, sizeof j, "{\"job\":\"decrypt-%s\",\"acct\":\"%s\"}", smime ? "smime" : "pgp", a->id);
-    int fds[2] = { doc_memfd("lord-maild-cipher", cipher, cl), smime ? -1 : mail_pubkeys_fd(0) };
+    snprintf(fl, sizeof fl, "%s\n", from && compose_email_ok(from) ? from : "");
+    /* OpenPGP: the person's public keys and the From address, for the signature inside (bound to From like any other) */
+    int fds[3] = { doc_memfd("lord-maild-cipher", cipher, cl), smime ? -1 : mail_pubkeys_fd(0), smime ? -1 : doc_memfd("lord-maild-from", fl, strlen(fl)) };
     char *res = NULL;
     *plain = NULL;
     *ans = NULL;
-    if (call(j, fds, smime ? 1 : 2, &res, plain, pl) || !res) { free(res); free(*plain); *plain = NULL; snprintf(err, ecap, "helper"); return -1; }
+    if (call(j, fds, smime ? 1 : 3, &res, plain, pl) || !res) { free(res); free(*plain); *plain = NULL; snprintf(err, ecap, "helper"); return -1; }
     if (err_of(res, e2, sizeof e2) || !*plain) { snprintf(err, ecap, "%s", err_of(res, e2, sizeof e2) ? e2 : "helper"); free(res); free(*plain); *plain = NULL; return -1; }
     *ans = res;
     return 0;

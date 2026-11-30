@@ -618,9 +618,6 @@
   "crypto.decrypt": "Şifrəni aç",
   "crypto.decrypting": "Açılır…",
   "crypto.decrypted": "Şifrəsi açıldı ({proto})",
-  "crypto.inline.valid": "İçəridə sizdə olan açarla imzalanıb",
-  "crypto.inline.unknown": "İçəridə sizdə olmayan açarla imzalanıb",
-  "crypto.inline.invalid": "İçəridəki imza uyğun gəlmir",
   "crypto.keysTitle": "İmzalama və şifrələmə açarları",
   "crypto.keysHint": "Gizli açarlar Parollar → Sistem → Poçt açarları bölməsində saxlanır. Poçt onları heç vaxt görmür: təcrid olunmuş köməkçi imzalayır və açır.",
   "crypto.noKeys": "Hələ açar yoxdur.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Düyməni özünüz basaraq yenidən cəhd edin.",
   "crypto.err.hands": "Bunu yalnız siz edə bilərsiniz: süni intellekt agentinin girişi heç vaxt.",
   "crypto.err.no-signing-key": "Bu açar imzalaya bilməz.",
-  "crypto.err.other": "Alınmadı ({code})."
+  "crypto.err.other": "Alınmadı ({code}).",
+  "crypto.err.bcc-smime": "S/MIME məktubun içində hər alıcını göstərir: gizli alıcıları Kimə və ya Surət sahəsinə keçirin, ya da onlara ayrıca məktub göndərin."
 }

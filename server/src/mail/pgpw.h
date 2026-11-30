@@ -66,8 +66,10 @@ int  pw_sign_detached(const PwSecret *k, const uint8_t *data, size_t n, int64_t 
 
 /* data encrypted to every key in rcpt (encryption-capable, verified: pgp.h can_encrypt) and to self's encryption subkey
  * (self may be NULL), binary; 0 ok, -1 with err */
-int  pw_encrypt(const PgpKey *const *rcpt, int nr, const PwSecret *self, const uint8_t *data, size_t n, int64_t now,
+int  pw_encrypt(const PgpKey *const *rcpt, const int *hidden, int nr, const PwSecret *self, const uint8_t *data, size_t n, int64_t now,
                 PwBuf *out, char *err, size_t ecap);
+/* hidden[i] (may be NULL): that recipient's PKESK names no key (the wildcard key ID 0, RFC 9580 5.1): Bcc recipients, so the
+ * others can't see which keys the message was also encrypted to */
 
 /* a message encrypted to one of k's keys (binary or armored). *out the literal data (malloc'd, ≤ max). sigst: 0 no inline
  * signature, 1 valid (by a key in kr, who = its fingerprint), 2 unknown key, 3 invalid. 0 ok; -1 with err: "malformed",

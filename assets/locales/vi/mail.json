@@ -606,9 +606,6 @@
   "crypto.decrypt": "Giải mã",
   "crypto.decrypting": "Đang giải mã…",
   "crypto.decrypted": "Đã giải mã ({proto})",
-  "crypto.inline.valid": "Ký bên trong bằng khóa bạn có",
-  "crypto.inline.unknown": "Ký bên trong bằng khóa bạn không có",
-  "crypto.inline.invalid": "Chữ ký bên trong không khớp",
   "crypto.keysTitle": "Khóa để ký và mã hóa",
   "crypto.keysHint": "Khóa riêng được giữ trong Mật khẩu → Hệ thống → Khóa thư. Thư không bao giờ thấy chúng: một trình trợ giúp cô lập ký và giải mã.",
   "crypto.noKeys": "Chưa có khóa.",
@@ -645,5 +642,6 @@
   "crypto.err.no-grant": "Hãy thử lại và tự bấm nút.",
   "crypto.err.hands": "Chỉ bạn mới làm được việc này: đầu vào của tác tử AI thì không bao giờ.",
   "crypto.err.no-signing-key": "Khóa này không thể ký.",
-  "crypto.err.other": "Không thực hiện được ({code})."
+  "crypto.err.other": "Không thực hiện được ({code}).",
+  "crypto.err.bcc-smime": "S/MIME ghi tên mọi người nhận trong thư: chuyển người nhận Bcc sang Đến hoặc Cc, hoặc gửi cho họ một thư riêng."
 }

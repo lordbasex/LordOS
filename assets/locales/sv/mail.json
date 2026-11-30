@@ -618,9 +618,6 @@
   "crypto.decrypt": "Dekryptera",
   "crypto.decrypting": "Dekrypterar…",
   "crypto.decrypted": "Dekrypterat ({proto})",
-  "crypto.inline.valid": "Signerat inuti med en nyckel du har",
-  "crypto.inline.unknown": "Signerat inuti med en nyckel du inte har",
-  "crypto.inline.invalid": "Signaturen inuti stämmer inte",
   "crypto.keysTitle": "Nycklar för att signera och kryptera",
   "crypto.keysHint": "Privata nycklar finns i Lösenord → System → E-postnycklar. E-post ser dem aldrig: en isolerad hjälpare signerar och dekrypterar.",
   "crypto.noKeys": "Inga nycklar än.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Försök igen och tryck själv på knappen.",
   "crypto.err.hands": "Bara du kan göra detta: en AI-agents inmatning aldrig.",
   "crypto.err.no-signing-key": "Den här nyckeln kan inte signera.",
-  "crypto.err.other": "Det gick inte ({code})."
+  "crypto.err.other": "Det gick inte ({code}).",
+  "crypto.err.bcc-smime": "S/MIME namnger varje mottagare i meddelandet: flytta hemlig kopia till Till eller Kopia, eller skicka dem ett eget meddelande."
 }

@@ -64,7 +64,7 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 ## Límites honestos
 
 - **No se probaron cuentas de proveedores reales.** La VM de prueba usó servidores IMAP, SMTP y CalDAV/CardDAV locales con una autoridad certificante de prueba. La configuración incluida de los proveedores sale de los valores que publican ellos; el ajuste de calendarios y contactos se probó contra un servidor Radicale local y con respuestas de prueba con la forma de las del proveedor.
-- **Todavía no:** editar una sola repetición de un evento que se repite, crear calendarios o libretas de direcciones en el servidor, juegos de caracteres CJK multibyte, correo cifrado o firmado (S/MIME y OpenPGP) e IMAP QRESYNC.
+- **Todavía no:** editar una sola repetición de un evento que se repite, crear calendarios o libretas de direcciones en el servidor, juegos de caracteres CJK multibyte e IMAP QRESYNC.
 - **Iniciar sesión con Microsoft** (desde la 0.8.9.6.3) se probó solo con cuentas personales, no con una de trabajo o de estudios; el ingreso con OAuth de Gmail espera un ID de cliente registrado.
 
 ## Leé el código
@@ -76,3 +76,4 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 - [apps/mail](https://github.com/lordbasex/LordOS/tree/main/apps/mail), [apps/calendar](https://github.com/lordbasex/LordOS/tree/main/apps/calendar), [apps/contacts](https://github.com/lordbasex/LordOS/tree/main/apps/contacts), [apps/reminders](https://github.com/lordbasex/LordOS/tree/main/apps/reminders)
 - [server/tests/mail_test.c](https://github.com/lordbasex/LordOS/blob/main/server/tests/mail_test.c): las pruebas de los lectores y el sanitizador
 - [docs/MAIL.md](https://github.com/lordbasex/LordOS/blob/main/docs/MAIL.md)
+- **Firmar y cifrar (en desarrollo):** OpenPGP y S/MIME. Tus claves están en Contraseñas → Sistema → Claves de correo y solo un helper aislado las usa; al redactar ves Firmado y Cifrado, un candado en cada destinatario con clave, y el correo cifrado lleva la línea de LordOS adentro y oculta el asunto afuera.

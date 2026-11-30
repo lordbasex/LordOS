@@ -11,7 +11,8 @@
  *   encrypt-pgp    fd 3 key (for the sender's own copy), fd 4 the entity, fd 7 the person's public keys, fd 8 the
  *                  recipients' addresses, one per line                    → fd 5 an armored message
  *   encrypt-smime  fd 3 key, fd 4 the entity, fd 7 the person's certificates (PEM), fd 8 the addresses → fd 5 CMS (DER)
- *   decrypt-pgp    fd 3 key, fd 4 the message (armored or binary), fd 7 public keys (inline signatures) → fd 5 the text
+ *   decrypt-pgp    fd 3 key, fd 4 the message (armored or binary), fd 7 public keys (inline signatures), fd 8 the message's
+ *                  From address (or nothing)                                → fd 5 the text
  *   decrypt-smime  fd 3 key, fd 4 the CMS enveloped data (DER)             → fd 5 the content
  *   backup-pgp     fd 3 key, fd 6 the new passphrase                       → fd 5 the protected secret key (armored)
  *   backup-smime   fd 3 key, fd 6 the new passphrase                       → fd 5 a PKCS #12 (AES-256, PBKDF2)
@@ -22,7 +23,11 @@
  *   "key <pgp|smime> <id> <created> <expires> <email>\n"   gen / import: id 40 hex (fingerprint) or 64 hex (SHA-256 of
  *                                                         the certificate), times in unix seconds (0 never), email or "-"
  *   "ok\n"                                                 sign, encrypt, backup, revoke
- *   "dec <none|valid|unknown|invalid> <fingerprint|->\n"   decrypt: the inline signature inside, if any
+ *   "dec <none|valid|unknown|invalid> <fingerprint|-> <email|->\n"   decrypt: the inline signature inside, if any; email: an
+ *                                                         address the signing key vouches for (a user ID with a verified
+ *                                                         self-certification and no verified revocation): the From address
+ *                                                         when it is one of them, else the first, else "-" (Mail shows
+ *                                                         "valid" only when it is the From address)
  *   "has <0|1…>\n"                                         lookup: one digit per address, in order (at most 64)
  *   "error <reason>\n"                                     reason [a-z-], at most 31 characters */
 #ifndef LORD_MAIL_MAILPRIVP_H

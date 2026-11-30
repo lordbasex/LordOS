@@ -11,6 +11,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+
+- **Signing and encrypting mail, in development (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**
+  Mail signs, encrypts and decrypts with OpenPGP (RFC 9580 v4, PGP/MIME RFC 3156) and S/MIME (RFC 8551), with the keys kept
+  in **Passwords → System → Mail keys**:
+  - **`lord-mailpriv`**, a new sandboxed helper (`sandbox_apply_helper`, 128 MB, no network, files, exec, clone or sockets),
+    is the only program that uses a private key: one job per run (create a key, sign, encrypt, decrypt, read an `.asc` /
+    `.p12` key file, write an encrypted backup, revoke), descriptors only. OpenPGP is LordOS's own packets
+    (`server/src/mail/pgpw.c`) over OpenSSL's Ed25519, X25519, RSA, AES and SHA; S/MIME is OpenSSL's CMS and PKCS #12.
+    Keys made here are Ed25519 + Curve25519; keys GnuPG made (Ed25519/Curve25519 and RSA, protected with a passphrase)
+    import; messages are PKESK v3 + SEIPD v1 (AES-256, MDC), compressed and inline-signed messages decrypt.
+  - **`lord-vault`** only stores and hands out the key bytes (`server/src/vault/mailkeys.c`): new closed verbs
+    `mailkey-put` / `mailkey-take` / `mailkey-list` (lord-server's own C code only) and `mailkey-import` /
+    `mailkey-backup` / `mailkey-revoke` (the Passwords app only); the private key never comes out of `get`, `reveal`,
+    `save`, the search, the CSV export or a vault import. A key goes to the helper through a pipe lord-server hands on
+    without reading it; the passphrase of an import or a backup is typed in Passwords and reaches the helper the same way.
+  - **Grants**: a job that uses a private key runs only after the person's own Send (signed or encrypted), Decrypt or
+    Create Key in Mail (`server/src/mail/mailkeys.c`), once, within two minutes; never on an AI agent's input (Hands).
+  - **Mail**: Settings → Security (the keys, Create OpenPGP Key, sign every message, encrypt when every recipient has a
+    key, Autocrypt, the LordOS line); in Compose the Signed and Encrypted pills, a lock on each recipient with a key and a
+    banner for the ones without (Send Signed Only / Remove Them); an encrypted message shows Decrypt and is then shown
+    from memory only. Encrypted mail carries the LordOS line inside, a legend in the sender's language and English in
+    the PGP/MIME preamble, and RFC 9788 header protection (the outer Subject is `[...]`). People's S/MIME certificates
+    can be imported next to their OpenPGP keys.
+  - **Passwords**: the Mail keys system category: Copy Public Key, Export Encrypted Backup (OpenPGP: iterated-and-salted
+    S2K with AES-256, as GnuPG imports it; S/MIME: PKCS #12 with AES-256 and PBKDF2), Revoke, Import Mail Key, an expiry
+    warning 30 days ahead.
 - **Mail: scam warnings, a verified badge and trackers removed from links** (Mail roadmap stage 3, in development, for
   0.8.9.6.4-beta; docs/MAIL.md "Scam warnings" and "Trackers in links"). No new security exception: no new broker verb,
   helper, admin action, syscall, library or network destination.
@@ -550,6 +576,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ### Tests
+
+- `build/mailpriv-test` (lord-mailpriv): the answer line read strictly with a fuzz pass; OpenPGP parsers on hostile input
+  under ASan (every single-byte change of a message refused); and against GnuPG 2.4 and OpenSSL 3: keys made here used
+  by gpg and keys gpg made (Ed25519, Curve25519, RSA, with passphrases) used here, signatures and messages both ways,
+  compressed and inline-signed messages, backups gpg imports, revocations, S/MIME with `openssl cms` and `pkcs12`.
+  `build/cryptod-test`: lord-maild's MIME end to end with the real helper, checked with gpg (the signed part as sent,
+  the legend, RFC 9788 header protection, Bcc as hidden recipients, S/MIME with Bcc and a recipient without a key
+  refused). `brokermail-test`: Send / Decrypt / Create Key give one-job grants, an agent's input none.
+  `mail_crypto_model_test.mjs` (Compose's choices, the LordOS line and the legend); `vault-e2e`: the mailkey verbs'
+  refusals (89/89).
 - Mail's HTML (0.8.9.6.4): `server/tests/mail_html/` (new): synthetic newsletters and receipts written for the tests
   (never real mail): a marketplace notification as a 600 px table (`meli.html`) and built the fluid-hybrid way
   (`hybrid.html`), a store receipt (`receipt.html`), MJML output (`mjml.html`), Foundation for Emails (`foundation.html`),

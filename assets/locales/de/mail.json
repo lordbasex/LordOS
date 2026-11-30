@@ -618,9 +618,6 @@
   "crypto.decrypt": "Entschlüsseln",
   "crypto.decrypting": "Wird entschlüsselt…",
   "crypto.decrypted": "Entschlüsselt ({proto})",
-  "crypto.inline.valid": "Innen signiert mit einem Schlüssel, den Sie haben",
-  "crypto.inline.unknown": "Innen signiert mit einem Schlüssel, den Sie nicht haben",
-  "crypto.inline.invalid": "Die innere Signatur stimmt nicht",
   "crypto.keysTitle": "Schlüssel zum Signieren und Verschlüsseln",
   "crypto.keysHint": "Private Schlüssel liegen in Passwörter → System → E-Mail-Schlüssel. Mail sieht sie nie: ein abgeschotteter Helfer signiert und entschlüsselt.",
   "crypto.noKeys": "Noch keine Schlüssel.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Versuchen Sie es erneut und tippen Sie selbst auf die Schaltfläche.",
   "crypto.err.hands": "Nur Sie können das tun: die Eingabe eines KI-Agenten nie.",
   "crypto.err.no-signing-key": "Dieser Schlüssel kann nicht signieren.",
-  "crypto.err.other": "Es ging nicht ({code})."
+  "crypto.err.other": "Es ging nicht ({code}).",
+  "crypto.err.bcc-smime": "S/MIME nennt jeden Empfänger in der Nachricht: Verschieben Sie die Bcc-Empfänger nach An oder Cc oder senden Sie ihnen eine eigene Nachricht."
 }

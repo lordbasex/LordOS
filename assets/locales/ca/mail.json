@@ -618,9 +618,6 @@
   "crypto.decrypt": "Desxifra",
   "crypto.decrypting": "S'està desxifrant…",
   "crypto.decrypted": "Desxifrat ({proto})",
-  "crypto.inline.valid": "Signat a dins amb una clau que teniu",
-  "crypto.inline.unknown": "Signat a dins amb una clau que no teniu",
-  "crypto.inline.invalid": "La signatura de dins no coincideix",
   "crypto.keysTitle": "Claus per signar i xifrar",
   "crypto.keysHint": "Les claus privades es guarden a Contrasenyes → Sistema → Claus de correu. Correu no les veu mai: un ajudant aïllat signa i desxifra.",
   "crypto.noKeys": "Encara no hi ha claus.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Torneu-ho a provar tocant vosaltres el botó.",
   "crypto.err.hands": "Només vós podeu fer-ho: l'entrada d'un agent d'IA mai.",
   "crypto.err.no-signing-key": "Aquesta clau no pot signar.",
-  "crypto.err.other": "No s'ha pogut fer ({code})."
+  "crypto.err.other": "No s'ha pogut fer ({code}).",
+  "crypto.err.bcc-smime": "S/MIME anomena cada destinatari dins del missatge: passeu els de C/o a Per a o A/c, o envieu-los un missatge a part."
 }

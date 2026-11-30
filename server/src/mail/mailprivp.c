@@ -59,7 +59,7 @@ void mailpriv_answer_line(const MailPrivAnswer *a, char *out, size_t cap) {
                  a->email[0] ? a->email : "-");
         break;
     case MPA_OK: snprintf(out, cap, "ok\n"); break;
-    case MPA_DEC: snprintf(out, cap, "dec %s %s\n", SIGS[a->sig >= 0 && a->sig <= 3 ? a->sig : 0], a->who[0] ? a->who : "-"); break;
+    case MPA_DEC: snprintf(out, cap, "dec %s %s %s\n", SIGS[a->sig >= 0 && a->sig <= 3 ? a->sig : 0], a->who[0] ? a->who : "-", a->email[0] ? a->email : "-"); break;
     case MPA_HAS: snprintf(out, cap, "has %s\n", a->has); break;
     default: snprintf(out, cap, "error %s\n", reason_ok(a->reason, strlen(a->reason)) ? a->reason : "internal"); break;
     }
@@ -96,11 +96,16 @@ int mailpriv_answer_parse(const char *line, size_t n, MailPrivAnswer *a) {
         }
         return -1;
     }
-    if (!words(line, n, w, 3) && !strcmp(w[0], "dec")) {
+    if (!words(line, n, w, 4) && !strcmp(w[0], "dec")) {
         int s = -1;
         for (int i = 0; i < 4; i++) if (!strcmp(w[1], SIGS[i])) s = i;
         if (s < 0) return -1;
         if (strcmp(w[2], "-")) { if (strlen(w[2]) != 40 || !hex_ok(w[2], 40) || s == MPS_NONE) return -1; memcpy(a->who, w[2], 41); }
+        if (strcmp(w[3], "-")) {
+            char e[256];
+            if (s != MPS_VALID || !mailsig_email_norm(w[3], e, sizeof e) || strcmp(e, w[3])) return -1;
+            snprintf(a->email, sizeof a->email, "%s", e);
+        }
         a->type = MPA_DEC;
         a->sig = s;
         return 0;
@@ -127,7 +132,7 @@ void mailpriv_answer_json(const MailPrivAnswer *a, char *out, size_t cap) {
                  a->id, (long long)a->created, (long long)a->expires, a->email);
         break;
     case MPA_OK: snprintf(out, cap, "{\"ok\":true}"); break;
-    case MPA_DEC: snprintf(out, cap, "{\"ok\":true,\"sig\":\"%s\",\"who\":\"%s\"}", SIGS[a->sig], a->who); break;
+    case MPA_DEC: snprintf(out, cap, "{\"ok\":true,\"sig\":\"%s\",\"who\":\"%s\",\"email\":\"%s\"}", SIGS[a->sig], a->who, a->email); break;
     case MPA_HAS: snprintf(out, cap, "{\"has\":\"%s\"}", a->has); break;
     default: snprintf(out, cap, "{\"error\":\"%s\"}", a->reason[0] ? a->reason : "helper"); break;
     }

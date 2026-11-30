@@ -618,9 +618,6 @@
   "crypto.decrypt": "Déchiffrer",
   "crypto.decrypting": "Déchiffrement…",
   "crypto.decrypted": "Déchiffré ({proto})",
-  "crypto.inline.valid": "Signé à l'intérieur par une clé que vous avez",
-  "crypto.inline.unknown": "Signé à l'intérieur par une clé que vous n'avez pas",
-  "crypto.inline.invalid": "La signature intérieure ne correspond pas",
   "crypto.keysTitle": "Clés pour signer et chiffrer",
   "crypto.keysHint": "Les clés privées sont gardées dans Mots de passe → Système → Clés de courrier. Mail ne les voit jamais : un assistant isolé signe et déchiffre.",
   "crypto.noKeys": "Aucune clé pour l'instant.",
@@ -657,5 +654,6 @@
   "crypto.err.no-grant": "Réessayez en touchant le bouton vous-même.",
   "crypto.err.hands": "Vous seul pouvez le faire : la saisie d'un agent IA jamais.",
   "crypto.err.no-signing-key": "Cette clé ne peut pas signer.",
-  "crypto.err.other": "Impossible ({code})."
+  "crypto.err.other": "Impossible ({code}).",
+  "crypto.err.bcc-smime": "S/MIME nomme chaque destinataire dans le message : passez les destinataires Cci en À ou Cc, ou envoyez-leur un message séparé."
 }
