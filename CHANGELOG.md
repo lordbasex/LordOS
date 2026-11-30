@@ -31,6 +31,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   [docs/PACKAGES.md](docs/PACKAGES.md) ("Optional LordOS apps") updated; the rule for `lordos.org/install.sh` is now
   that it matches the latest release's `install.sh` asset, and [docs/RELEASING.md](docs/RELEASING.md) says how to
   replace that asset in a published release.
+- **Machines: Configure's switches always go back to Off** (GitHub #267, reported again after 0.8.9.6.3: "Close the
+  window when the machine stops" could not be switched from On to Off). `apps/machines/meta.js` cached each machine's
+  `app.json` by its mtime alone, and `writeMeta` merged its change over that cache. When two writes got the same mtime
+  (file systems with whole-second times such as FAT/exFAT and some network mounts, or two writes inside one clock
+  tick) and the file had been changed by another copy of the code (another realm, an older Machines still running in
+  the session) or another writer, the cache kept the older contents, and the next write of any key (the guest's apps
+  in apps mode, the vCPUs for the next start, Notes…) put the old `closeOnStop: true` back. Now the cache is keyed on
+  the mtime, ctime and size together, and `writeMeta` reads `app.json` from the disk every time (never the cache)
+  before merging, so a stale copy can't be written back. The same applies to "Pause while I'm away" and every other
+  key Configure, the library and the machine's window keep in `app.json`. Tests: `server/tests/machines_meta_cache_test.mjs`
+  (meta.js bundled twice over an in-memory fs with whole-second times: the #267 sequence, a same-mtime change, a missing
+  and a broken `app.json`; the old meta.js fails 6 of its 25 checks) and `server/tests/machines_cfg_toggles_headless.sh`
+  (a headless lord-server with the library, the running machine's window and Configure open: each of the three
+  Startup and shutdown switches clicked four times 400 ms apart, `app.json` checked after each click), both in
+  `make test`.
 - **Raspberry Pi image build: `libsystemd-dev` in the build packages** (`tools/rpi/build-img.sh`): without it `make`
   leaves `lord-vmdisplay` out (it links libsystemd for logind, `server/mk/vm.mk`), and `mkdeb-machines.sh` then
   refuses to build the arm64 `lordos-machines` there.

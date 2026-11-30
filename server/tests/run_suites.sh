@@ -798,6 +798,22 @@ EOF
     if have node; then run "dock-model-test (sdk/dockmodel.js)" node tests/dock_model_test.mjs
     else skip "dock-model-test" "node"; fi
     if have node; then run "machines-meta-keys-test (apps/machines/meta.js reads back every key it writes, #267)" node tests/machines_meta_keys_test.mjs; fi
+    # (#267) app.json's cache: a copy older than the file (same mtime, another copy of meta.js) never written back
+    if have node; then
+        node tests/machines_meta_cache_test.mjs >"$T/out" 2>&1
+        case $? in
+            0) ok "machines-meta-cache-test (apps/machines/meta.js: whole-second mtimes, a second copy writing, #267)" ;;
+            77) skip "machines-meta-cache-test" "node_modules (npm install)" ;;
+            *) bad "machines-meta-cache-test (apps/machines/meta.js, #267)"; cat "$T/out" ;;
+        esac
+    fi
+    # (#267) Configure → Startup and shutdown's switches go both ways in a headless lord-server, app.json each time
+    sh tests/machines_cfg_toggles_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "machines-cfg-toggles (tests/machines_cfg_toggles_headless.sh: close on stop, pause while away, keep awake, #267)" ;;
+        77) skip "machines-cfg-toggles" "build/lord-server and the default theme (make, npm run build)" ;;
+        *) bad "machines-cfg-toggles (tests/machines_cfg_toggles_headless.sh, #267)"; cat "$T/out" ;;
+    esac
     # (0.8.8.8) deactivated LordOS apps: the core list, the setting, launcher/search, default apps, Open With, VMs, mail pauses
     if have node; then run "apps-off-model-test (sdk/appsoffmodel.js)" node tests/apps_off_model_test.mjs
     else skip "apps-off-model-test" "node"; fi
