@@ -31,6 +31,7 @@ export const term = {
   words: pass('words'), cursorWord: pass('cursorWord'), info: pass('info'),
   logicalText: pass('logicalText'), setMatches: pass('setMatches'), copyMode: pass('copyMode'), copyKey: pass('copyKey'),
   replay: pass('replay'), log: pass('log'), export: pass('export'), highlight: pass('highlight'),
+  dupTarget: pass('dupTarget'),
   tmuxPane: pass('tmuxPane'), tmuxCommand: pass('tmuxCommand'), feed: pass('feed'), tmuxReady: pass('tmuxReady'), ackRestored: pass('ackRestored'),
 };
 

@@ -665,6 +665,7 @@
   "sys.unknown": "خطای ناشناخته",
   "sys.writeFailed": "{path} نوشته نشد",
   "term.createFailed": "پایانه ساخته نشد",
+  "term.dupFailed": "این اتصال دیگر قابل تکثیر نیست",
   "tz.unknown": "منطقهٔ زمانی ناشناخته: {zone}",
   "users.avatarFailed": "تصویر ذخیره نشد",
   "users.avatarNotAllowed": "فقط مدیر می‌تواند تصویر کاربر دیگری را تغییر دهد",

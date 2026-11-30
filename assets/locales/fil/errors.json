@@ -665,6 +665,7 @@
   "sys.unknown": "Hindi kilalang error",
   "sys.writeFailed": "Hindi maisulat ang {path}",
   "term.createFailed": "Hindi magawa ang terminal",
+  "term.dupFailed": "Hindi na maduduplicate ang koneksyong ito",
   "tz.unknown": "Hindi kilalang time zone: {zone}",
   "users.avatarFailed": "Hindi ma-save ang larawan",
   "users.avatarNotAllowed": "Isang administrator lang ang makakapagpalit ng larawan ng ibang user",

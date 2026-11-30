@@ -665,6 +665,7 @@
   "sys.unknown": "Hitilafu isiyojulikana",
   "sys.writeFailed": "Haikuweza kuandika {path}",
   "term.createFailed": "Haikuweza kuunda terminal",
+  "term.dupFailed": "Muunganisho huu hauwezi kunakiliwa tena",
   "tz.unknown": "Saa za eneo zisizojulikana: {zone}",
   "users.avatarFailed": "Haikuweza kuhifadhi picha",
   "users.avatarNotAllowed": "Msimamizi pekee ndiye anayeweza kubadilisha picha ya mtumiaji mwingine",

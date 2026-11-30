@@ -664,6 +664,7 @@
   "sys.unknown": "Galat tidak dikenal",
   "sys.writeFailed": "Tidak dapat menulis {path}",
   "term.createFailed": "Tidak dapat membuat terminal",
+  "term.dupFailed": "Koneksi ini tidak dapat digandakan lagi",
   "tz.unknown": "Zona waktu tidak dikenal: {zone}",
   "users.avatarFailed": "Tidak dapat menyimpan gambar",
   "users.avatarNotAllowed": "Hanya administrator yang dapat mengubah gambar pengguna lain",

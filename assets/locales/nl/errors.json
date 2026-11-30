@@ -665,6 +665,7 @@
   "sys.unknown": "Onbekende fout",
   "sys.writeFailed": "{path} kon niet worden geschreven",
   "term.createFailed": "De terminal kon niet worden gemaakt",
+  "term.dupFailed": "Deze verbinding kan niet meer worden gedupliceerd",
   "tz.unknown": "Onbekende tijdzone: {zone}",
   "users.avatarFailed": "De afbeelding kon niet worden bewaard",
   "users.avatarNotAllowed": "Alleen een beheerder kan de afbeelding van een andere gebruiker wijzigen",

@@ -10,7 +10,9 @@ import {
   wins, meta, ensureWin, getWin, patchWin, activeTab, activeSid, addTab, closePane, closeTab, split, cycleTab,
   selectTab, focusPane, zoom, toggleZoom, toggleTimestamps, leaves, windowTitle, busyIn, toggleHotkeyWindow, toast,
   undoClose, paneToTab, equalize, moveTab, saveArrangement, restoreArrangement, toggleAlert, meta as metaStore, noteTermFocus, tabTitle,
+  duplicate, dupOf,
 } from './state.js';
+import { dupMenu, shellItem } from './dupmodel.js';
 import { PaneTree, paneNodes } from './Panes.jsx';
 import {
   TabBar, TAB_COLORS, StatusBar, FindBar, Toolbelt, Overlays, ReplayBar, popupKey, openAutocomplete, openPasteHistory, openCommandHistory,
@@ -106,6 +108,7 @@ function run(wid, action) {
   if (m) { const tb = w.tabs[+m[1] - 1]; if (tb) selectTab(wid, tb.id); return; }
   switch (action) {
     case 'newTab': addTab(wid); break;
+    case 'duplicate': if (tab) duplicate(wid, tab.id, 'tab'); break;
     case 'newWindow': {
       // tamaño en columnas × filas del perfil por defecto (Ventana → columnas/filas)
       const dp = getProfile(terminalSettings().defaultProfile);
@@ -215,9 +218,11 @@ function menus(wid, w) {
   const tab = activeTab(w);
   const multi = tab && leaves(tab.root).length > 1;
   const profiles = terminalSettings().profiles;
+  // Duplicate Connection on an ssh tab, Duplicate Tab on a local one (dupmodel.js); the master is asked only on a click
+  const dup = shellItem({ info: tab ? term.info(tab.focus) : null, meta: metaStore.get()[tab?.focus], tmux: !!tab?.tmuxWindow });
   return [
     { label: tr('terminal.menu.shell'), items: [
-      item('newTab'), item('newWindow'), '-',
+      item('newTab'), item('duplicate', { label: tr(dup.label), disabled: dup.disabled }), item('newWindow'), '-',
       item('splitRight'), item('splitDown'), '-',
       item('broadcast', { checked: w.broadcast }),
       item('composer', { checked: w.composer }),
@@ -339,8 +344,9 @@ function TerminalWindow() {
   useEffect(() => { if (focused) noteTermFocus(wid); }, [focused]);
   useEffect(() => { startForwards(); }, []);      // the profiles' port forwards follow each tab's ssh (forwards.js)
 
-  // menús en la barra del tema
-  useEffect(() => { if (w) wm.setMenus(wid, menus(wid, w)); }, [w]);
+  // menús en la barra del tema (also when the pane's foreground program changes: Duplicate Connection or Duplicate Tab)
+  const fgProc = useStore(meta, (x) => (x[sid]?.busy ? x[sid]?.process || '' : ''));
+  useEffect(() => { if (w) wm.setMenus(wid, menus(wid, w)); }, [w, fgProc]);
 
   // confirmar si hay procesos corriendo al cerrar la ventana
   useEffect(() => wm.setCloseGuard(wid, () => {
@@ -439,7 +445,16 @@ function TerminalWindow() {
   const scheme = schemeOf(profile);
   const paneBg = scheme.bg;
 
-  // a tab's menu: its color (over its profile's, as in other terminals), title and closing
+  // Duplicate Connection (an ssh tab: "new sign-in" when its master doesn't answer) or Duplicate Tab, and the same in a
+  // split pane; nothing for a tab that can't be duplicated (dupmodel.js)
+  const dupItems = (tb) => {
+    const list = dupMenu(dupOf(tb)).map((it) => (it.submenu
+      ? { label: tr(it.label), submenu: it.submenu.map((x) => ({ label: tr(x.label), onClick: () => duplicate(wid, tb.id, x.id) })) }
+      : { label: tr(it.label), hint: it.note ? tr(it.note) : hint('duplicate'), onClick: () => duplicate(wid, tb.id, 'tab') }));
+    return list.length ? [...list, '-'] : [];
+  };
+
+  // a tab's menu: its color (over its profile's, as in other terminals), duplicating it, title and closing
   const onTabMenu = (e, tb) => {
     const [rx, ry] = lord.getLayout(root.current.id);
     const setColor = (hex) => patchWin(wid, (x) => ({ tabs: x.tabs.map((o) => (o.id === tb.id ? { ...o, color: hex } : o)) }));
@@ -449,6 +464,7 @@ function TerminalWindow() {
       '-',
       { label: tr(tb.files ? 'terminal.files.backToTerminal' : 'terminal.files.showServerFiles'), onClick: () => { selectTab(wid, tb.id); toggleFiles(wid, tb.id); } },
       '-',
+      ...dupItems(tb),
       { label: actionLabel('editTitle'), onClick: () => { selectTab(wid, tb.id); run(wid, 'editTitle'); } },
       { label: actionLabel('closeTab'), onClick: () => closeTab(wid, tb.id) },
     ] });

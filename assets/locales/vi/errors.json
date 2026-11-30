@@ -664,6 +664,7 @@
   "sys.unknown": "Lỗi không xác định",
   "sys.writeFailed": "Không thể ghi {path}",
   "term.createFailed": "Không thể tạo terminal",
+  "term.dupFailed": "Không thể nhân bản kết nối này nữa",
   "tz.unknown": "Múi giờ không xác định: {zone}",
   "users.avatarFailed": "Không thể lưu ảnh",
   "users.avatarNotAllowed": "Chỉ quản trị viên mới có thể thay đổi ảnh của người dùng khác",

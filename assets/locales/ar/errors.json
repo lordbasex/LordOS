@@ -669,6 +669,7 @@
   "sys.unknown": "خطأ غير معروف",
   "sys.writeFailed": "تعذّرت كتابة {path}",
   "term.createFailed": "تعذّر إنشاء الطرفية",
+  "term.dupFailed": "لم يعد من الممكن تكرار هذا الاتصال",
   "tz.unknown": "منطقة زمنية غير معروفة: {zone}",
   "users.avatarFailed": "تعذّر حفظ الصورة",
   "users.avatarNotAllowed": "يمكن للمسؤول فقط تغيير صورة مستخدم آخر",

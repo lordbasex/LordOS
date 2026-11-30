@@ -5,6 +5,7 @@ import { createStore, wm, term, clipboard, windows as wmWindows, workArea, error
 import { getProfile, terminalSettings, saveTerminalSettings, toConfig, profileName } from './profiles.js';
 import { initialKeys, programExitOf } from './profilefields.js';
 import { screenSnapshot, freshLines } from './triggers.js';
+import { dupKind, sshFallback, dupTitle, baseTitle } from './dupmodel.js';
 
 export const meta = createStore({});      // sid → { profile, title, cwd, process, busy, badge, bell, activity, flash, lastExit }
 export const wins = createStore({});      // wid → { tabs, active, ...paneles y diálogos }
@@ -240,6 +241,60 @@ export function addTab(wid, profileId) {
   const tab = newTab(prof, cur);
   patchWin(wid, (x) => ({ tabs: [...x.tabs, tab], active: tab.id }));      // a new tab goes last, as the + button is
   configureSession(tab.focus);
+}
+
+// ---- Duplicate Connection / Duplicate Tab (dupmodel.js, docs/TERMINAL.md "Duplicate Connection") ----
+
+// what a tab's focused pane can be duplicated as (dupmodel.js dupKind); term.dupTarget asks its ssh's master (a local
+// socket, answered at once)
+export function dupOf(tab) {
+  const sid = tab?.focus;
+  if (sid == null) return null;
+  const info = term.info(sid);
+  const target = info && info.busy && info.process === 'ssh' ? term.dupTarget(sid) : null;
+  return dupKind({ info, meta: meta.get()[sid], target, tmux: !!tab.tmuxWindow });
+}
+
+// where: 'tab' (a new tab next to it, with its title and color), 'right' or 'below' (a split pane in that tab). An ssh
+// tab's duplicate: lord-server types the ssh into the new shell (term.create({ duplicate }): built in C from that ssh,
+// through its master when it answers); with no master, a profile that opens that server opens again instead. A local
+// tab's: a shell in the same folder with the same profile. false when there was nothing to duplicate.
+export function duplicate(wid, tabId, where = 'tab') {
+  const w = getWin(wid);
+  const src = w?.tabs.find((t) => t.id === tabId);
+  const from = src?.focus;
+  const d = dupOf(src);
+  if (!d) return false;
+  const m = meta.get()[from] || {};
+  const p = getProfile(m.profile);
+  let sid;
+  try {
+    if (d.kind === 'local') sid = createSession(p.id, null, d.cwd || undefined);
+    else if (!d.mux && sshFallback(p, term.dupTarget(from)) === 'profile') sid = createSession(p.id);
+    else {
+      sid = term.create({ duplicate: from, scrollback: p.scrollback });
+      patchMeta(sid, { profile: p.id, title: '', cwd: '', badge: p.badge || '', bell: false, activity: false, pendingText: '', dupRide: d.mux });
+    }
+  } catch (e) {
+    toast(wid, errorText(d.kind === 'ssh' ? 'term.dupFailed' : 'term.createFailed'));
+    return false;
+  }
+  if (where === 'right' || where === 'below') {
+    const dir = where === 'right' ? 'row' : 'column';
+    const root = replaceLeaf(src.root, from, (leaf) => ({ type: 'split', id: nextId('s'), dir, ratio: 0.5, a: leaf, b: { type: 'leaf', sid } }));
+    patchWin(wid, (x) => ({ active: src.id, tabs: x.tabs.map((t) => (t.id === src.id ? { ...t, root, focus: sid, zoom: false } : t)) }));
+  } else {
+    const base = baseTitle(src, profileName(p), p.id === terminalSettings().defaultProfile);
+    const tab = { ...newTab(p.id, null, sid), title: base ? dupTitle(base, w.tabs.map(tabTitle)) : null, ...(src.color ? { color: src.color } : {}) };
+    patchWin(wid, (x) => {
+      const i = x.tabs.findIndex((t) => t.id === src.id);
+      const tabs = [...x.tabs];
+      tabs.splice(i < 0 ? tabs.length : i + 1, 0, tab);                // next to the one it copies
+      return { tabs, active: tab.id };
+    });
+  }
+  configureSession(sid);
+  return true;
 }
 
 export function selectTab(wid, tabId) {

@@ -666,6 +666,7 @@
   "sys.unknown": "Nieznany błąd",
   "sys.writeFailed": "Nie udało się zapisać {path}",
   "term.createFailed": "Nie udało się utworzyć terminala",
+  "term.dupFailed": "Tego połączenia nie można już zduplikować",
   "tz.unknown": "Nieznana strefa czasowa: {zone}",
   "users.avatarFailed": "Nie udało się zapisać zdjęcia",
   "users.avatarNotAllowed": "Tylko administrator może zmienić zdjęcie innego użytkownika",

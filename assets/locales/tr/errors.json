@@ -665,6 +665,7 @@
   "sys.unknown": "Bilinmeyen hata",
   "sys.writeFailed": "{path} yazılamadı",
   "term.createFailed": "Terminal oluşturulamadı",
+  "term.dupFailed": "Bu bağlantı artık çoğaltılamaz",
   "tz.unknown": "Bilinmeyen saat dilimi: {zone}",
   "users.avatarFailed": "Resim kaydedilemedi",
   "users.avatarNotAllowed": "Başka bir kullanıcının resmini yalnızca bir yönetici değiştirebilir",

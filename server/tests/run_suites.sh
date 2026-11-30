@@ -996,6 +996,9 @@ EOF
     # (0.8.8.8) "Send text at start" runs its last line too; the tags as one field (apps/terminal/profilefields.js)
     if have node; then run "terminal-profilefields-test (apps/terminal/profilefields.js)" node tests/terminal_profilefields_test.mjs
     else skip "terminal-profilefields-test" "node"; fi
+    # (0.8.9.6.4) Duplicate Connection / Duplicate Tab: the tab menu for ssh, local and dead-master tabs (apps/terminal/dupmodel.js)
+    if have node; then run "terminal-dup-test (apps/terminal/dupmodel.js)" node tests/terminal_dup_test.mjs
+    else skip "terminal-dup-test" "node"; fi
     # (0.8.8.6) Monitor → Memory: the processes grouped by app (apps/monitor/memtop.js)
     if have node; then run "monitor-memtop-test (apps/monitor/memtop.js)" node tests/monitor_memtop_test.mjs
     else skip "monitor-memtop-test" "node"; fi

@@ -665,6 +665,7 @@
   "sys.unknown": "Ismeretlen hiba",
   "sys.writeFailed": "Nem sikerült írni: {path}",
   "term.createFailed": "Nem sikerült létrehozni a terminált",
+  "term.dupFailed": "Ez a kapcsolat már nem kettőzhető",
   "tz.unknown": "Ismeretlen időzóna: {zone}",
   "users.avatarFailed": "Nem sikerült menteni a képet",
   "users.avatarNotAllowed": "Más felhasználó képét csak rendszergazda módosíthatja",

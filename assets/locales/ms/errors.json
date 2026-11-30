@@ -664,6 +664,7 @@
   "sys.unknown": "Ralat tidak diketahui",
   "sys.writeFailed": "Tidak dapat menulis {path}",
   "term.createFailed": "Tidak dapat mencipta terminal",
+  "term.dupFailed": "Sambungan ini tidak boleh digandakan lagi",
   "tz.unknown": "Zon waktu tidak diketahui: {zone}",
   "users.avatarFailed": "Tidak dapat menyimpan gambar",
   "users.avatarNotAllowed": "Hanya pentadbir boleh mengubah gambar pengguna lain",

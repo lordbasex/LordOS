@@ -665,6 +665,7 @@
   "sys.unknown": "अज्ञात त्रुटि",
   "sys.writeFailed": "{path} लिखा नहीं जा सका",
   "term.createFailed": "टर्मिनल बनाया नहीं जा सका",
+  "term.dupFailed": "इस कनेक्शन को अब डुप्लिकेट नहीं किया जा सकता",
   "tz.unknown": "अज्ञात समय क्षेत्र: {zone}",
   "users.avatarFailed": "चित्र सहेजा नहीं जा सका",
   "users.avatarNotAllowed": "केवल व्यवस्थापक ही दूसरे उपयोगकर्ता का चित्र बदल सकता है",

@@ -379,6 +379,18 @@ taken up again for 1.0. The paper marks it "in development" (§5.2, §5.3, §6.8
 | 5.3 | The Store shows LordOS's own `.lpk` apps and no longer lists `.lpk` files from the home folder | Design (`apps/store/index.jsx`) | By design |
 | 9 | `tools/lpk.mjs` still builds and signs packages; there is no developer mode that installs one from another author | Design | By design |
 
+## In development after 0.8.9.6.3: the Terminal's Duplicate Connection; the paper's edition of 2026-11-30
+
+The paper labels it "in development after 0.8.9.6.3, for 0.8.9.6.4" (§1.2, §5.1, §10) and keeps 0.8.9.6.3 Beta as the
+latest release.
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5.1 | An `ssh` tab's copy rides the tab's own connection-sharing master: no password, code or host key again | Test (`tests/termdup_e2e.sh` in `make test`: the line `lord-server` builds, run with `BatchMode` and no key against a private `sshd`, gets in only through the master; a copy of a copy rides the same master); checked on a headless QA desktop against a private `sshd` | Holds in the test |
+| 5.1 | With no master the copy signs in again (the profile that opens that server, else the same destination) and the menu says "new sign-in" | Test (`tests/termdup_e2e.sh`: no `-S` without a master and after the master died; `tests/terminal_dup_test.mjs`: the menu and the profile fallback); seen on the QA desktop | Holds in the tests |
+| 5.1 | The copy opens next to the tab with its title and the next number, its color and its profile; a local copy in the same directory; also into a split pane | Test (`tests/terminal_dup_test.mjs`: titles); seen on the QA desktop (title "(2)", color, split right, `~/Documents`) | Holds |
+| 1.2, 6.7 | JavaScript passes only a session id; the `ssh` line is built in C from that tab's foreground `ssh` (`/proc`, a root-owned `ssh` executable) and its own master, every word in a closed set of characters; nothing is run by `lord-server` | Test (`build/termdup-test`: hostile words refused, the line's characters, a process whose argv[0] says ssh but isn't; `tests/termdup_e2e.sh`: another tab's master is not taken); Design (`js_term.c` `f_create`) | Holds in the tests |
+
 ## 0.8.9.6.3 (released 2026-11-30; the paper's edition of that day)
 
 The paper's edition names 0.8.9.6.3 Beta as the latest release (an update of 0.8.9.6.2, package only) and turns "in

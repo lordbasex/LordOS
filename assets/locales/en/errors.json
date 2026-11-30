@@ -665,6 +665,7 @@
   "sys.unknown": "Unknown error",
   "sys.writeFailed": "Could not write {path}",
   "term.createFailed": "Could not create the terminal",
+  "term.dupFailed": "This connection can't be duplicated anymore",
   "tz.unknown": "Unknown time zone: {zone}",
   "users.avatarFailed": "Could not save the picture",
   "users.avatarNotAllowed": "Only an administrator can change another user's picture",

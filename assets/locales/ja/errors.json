@@ -664,6 +664,7 @@
   "sys.unknown": "不明なエラー",
   "sys.writeFailed": "{path} を書き込めませんでした",
   "term.createFailed": "ターミナルを作成できませんでした",
+  "term.dupFailed": "この接続はもう複製できません",
   "tz.unknown": "不明な時間帯：{zone}",
   "users.avatarFailed": "写真を保存できませんでした",
   "users.avatarNotAllowed": "他のユーザーの写真を変更できるのは管理者だけです",
