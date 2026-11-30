@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Un clic en un día abre la app de calendario elegida en Apps por defecto.",
   "dock.menubar.clipboard": "Portapapeles",
   "dock.menubar.clipboardHint": "Lo último que copiaste, a un clic. Apagado hasta que lo actives.",
+  "dock.menubar.backup": "Copias de seguridad",
+  "dock.menubar.backupHint": "La última y la próxima copia, Copiar ahora y Detener, junto a la hora. Apagado hasta que lo actives.",
   "dock.cc.title": "Centro de control",
   "dock.cc.footer": "El modo oscuro, la transparencia, el sonido, el color de acento y el fondo de pantalla quedan siempre.",
   "dock.windows.title": "Barras de título",

@@ -125,5 +125,14 @@
   "encLock": "Lock",
   "encWorking": "Checking the passphrase…",
   "notify.lockedTitle": "Backups are encrypted",
-  "notify.lockedBody": "Enter the passphrase so scheduled backups can continue."
+  "notify.lockedBody": "Enter the passphrase so scheduled backups can continue.",
+  "menuBar": "Show in the menu bar",
+  "menuBarHint": "A clock with a circular arrow next to the clock: the last and next backup, Back Up Now and Stop. Off unless you turn it on.",
+  "item.backingUp": "Backing Up…",
+  "item.backingUpPct": "Backing Up… {pct} %",
+  "item.stop": "Stop Backing Up",
+  "item.open": "Open Backups",
+  "item.failed": "The last backup failed",
+  "item.locked": "Encrypted backups are locked",
+  "item.noDest": "No backup disk chosen"
 }

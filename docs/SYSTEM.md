@@ -513,6 +513,25 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 - **Pending:** storing the passphrase in the session keyring (Passwords) so scheduled backups do
   not wait for the user to type it.
 
+### The item in the menu bar (in development, after 0.8.9.6.3)
+
+Backups → Settings → Schedule → **Show in the menu bar** (or Settings → Desktop & Dock → Menu Bar → Backups; the key is
+`settings.menuBar.backup`, **off by default**, so no migration) shows a Backups item by the clock
+in every theme that draws the SDK's `<StatusItems />` (`sdk/backupstatus.jsx`; its logic, with no screen, in
+`sdk/backupstatusmodel.js`, tested by `server/tests/backup_status_model_test.mjs`). It reads only the pushed status
+above (`backupStatus`); nothing new is asked of lord-server.
+
+- **Glyph:** a clock inside a circular arrow, in the bar's item colour. Still when idle (no timer). While `state` is
+  `running`, only the arrow's node turns (`lord.setStyle(node, 'rotate', …)` every 50 ms, one turn per 1.6 s,
+  backwards); with Reduce motion its opacity breathes every 125 ms instead. The timer stops when the run ends or
+  pauses. A frame repaints only the arrow's box (`--profile`: 0.1 % of 1280 × 800, one rectangle).
+- **Badge** (orange "!"): the last backup failed (`last.ok === 0`), the destination is set but not available, or the
+  encrypted backups are locked. No badge while a backup runs, is paused, or Backups restores or deletes.
+- **Menu** (click): "Backing Up… N %" or Paused, else the last backup and "Next: …", the reason when something is
+  wrong, Back Up Now (off when it can't start) or Stop Backing Up, Open Backups. Back Up Now and Stop Backing Up are
+  `handsFinal: true` (Hands never presses them). It is hidden when the Backups app is not installed.
+- **Seen:** `tests/app_scene_headless.sh backup_item_scene OUT [theme] en [dark|light]`.
+
 ### API (`lord.backup`, `server/src/ui/js_backup.c`; in the SDK, `backup` and `useBackup()`)
 
 | Call | |

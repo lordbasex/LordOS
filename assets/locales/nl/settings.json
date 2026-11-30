@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Een klik op een dag opent de agenda-app die in Standaardapps is gekozen.",
   "dock.menubar.clipboard": "Klembord",
   "dock.menubar.clipboardHint": "Je laatste kopieën, één klik verderop. Uit totdat je het aanzet.",
+  "dock.menubar.backup": "Reservekopieën",
+  "dock.menubar.backupHint": "De laatste en volgende reservekopie, Maak nu een reservekopie en Stop, naast de tijd. Uit tot je het aanzet.",
   "dock.cc.title": "Bedieningspaneel",
   "dock.cc.footer": "Donkere modus, transparantie, geluid, de accentkleur en de achtergrond blijven altijd staan.",
   "dock.windows.title": "Titelbalken",

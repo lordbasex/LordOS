@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Günə klik Standart tətbiqlərdə seçilmiş təqvim tətbiqini açır.",
   "dock.menubar.clipboard": "Mübadilə buferi",
   "dock.menubar.clipboardHint": "Son kopyaladıqlarınız bir klik uzaqlıqda. Siz yandırana qədər söndürülüb.",
+  "dock.menubar.backup": "Ehtiyat nüsxələr",
+  "dock.menubar.backupHint": "Son və növbəti ehtiyat nüsxə, İndi çıxar və Dayandır saatın yanında. Siz yandırana qədər söndürülüb.",
   "dock.cc.title": "İdarəetmə mərkəzi",
   "dock.cc.footer": "Qaranlıq rejim, şəffaflıq, səs, vurğu rəngi və divar kağızı həmişə qalır.",
   "dock.windows.title": "Başlıq panelləri",

@@ -113,6 +113,7 @@ import { startBrowserFrame } from './browserframe.js';
 import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
 import { startClipboardStatus } from './clipstatus.jsx';
+import { startBackupStatus } from './backupstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
 export { errorText, statusText, codeError, parseCode } from './errors.js';
 export { logs } from './logs.js';
@@ -226,6 +227,7 @@ export { lan } from './lan.js';                                  // Files → Ne
 export { smart, smartSummaries, useSmartSummaries, diskTempLimit, diskAlertPrefs, setDiskAlerts } from './smart.js';
 export { parseSmartctl, prettyAttrName, ATTR_KEYS, HEALTH_RANK } from './smartparse.js';
 export { backup, useBackup, backupStatus } from './backup.js';   // Backups (docs/SYSTEM.md)
+export { backupItemState, backupMenu } from './backupstatusmodel.js';   // Backups' item in the bar (backupstatus.jsx)
 export { cloud, useCloud, cloudState } from './cloud.js';        // Cloud (docs/CLOUD.md)
 export * as cloudModel from './cloudmodel.js';
 export { CloudGlyph, StatusGlyph, StatusBadge, UsageRing, AccountBadge, SpaceBar } from './cloudui.jsx';
@@ -479,6 +481,7 @@ export function startShell(element) {
   setTimeout(sweepUninstalledGrants, 5000); // a screen-share grant doesn't outlive its app (share.js)
   startCleanerStatus();                 // Cleaner's still item by the clock; its panel reads only while open
   startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
+  startBackupStatus();                  // (0.8.9.6.4) Backups' item, off until turned on (backupstatus.jsx)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)

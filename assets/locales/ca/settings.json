@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Un clic en un dia obre l’app de calendari triada a Apps per defecte.",
   "dock.menubar.clipboard": "Porta-retalls",
   "dock.menubar.clipboardHint": "El que has copiat darrerament, a un clic. Desactivat fins que l’activis.",
+  "dock.menubar.backup": "Còpies de seguretat",
+  "dock.menubar.backupHint": "L’última i la propera còpia, Fes una còpia ara i Atura, al costat de l’hora. Desactivat fins que l’activis.",
   "dock.cc.title": "Centre de control",
   "dock.cc.footer": "El mode fosc, la transparència, el so, el color d’èmfasi i el fons de pantalla sempre hi són.",
   "dock.windows.title": "Barres de títol",

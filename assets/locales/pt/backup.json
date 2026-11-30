@@ -125,5 +125,14 @@
   "encLock": "Bloquear",
   "encWorking": "Verificando a frase…",
   "notify.lockedTitle": "As cópias de segurança estão criptografadas",
-  "notify.lockedBody": "Digite a frase para que as cópias programadas continuem."
+  "notify.lockedBody": "Digite a frase para que as cópias programadas continuem.",
+  "menuBar": "Mostrar na barra de menus",
+  "menuBarHint": "Um relógio com uma seta circular ao lado da hora: a última e a próxima cópia, Copiar agora e Parar. Desligado até você ativar.",
+  "item.backingUp": "Copiando…",
+  "item.backingUpPct": "Copiando… {pct} %",
+  "item.stop": "Parar a cópia",
+  "item.open": "Abrir Cópias de segurança",
+  "item.failed": "A última cópia falhou",
+  "item.locked": "As cópias criptografadas estão bloqueadas",
+  "item.noDest": "Nenhum disco escolhido para as cópias"
 }

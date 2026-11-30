@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Egy napra kattintva megnyílik az Alapértelmezett alkalmazásoknál választott naptáralkalmazás.",
   "dock.menubar.clipboard": "Vágólap",
   "dock.menubar.clipboardHint": "A legutóbbi másolatok egy kattintásra. Ki van kapcsolva, amíg be nem kapcsolod.",
+  "dock.menubar.backup": "Biztonsági mentések",
+  "dock.menubar.backupHint": "Az utolsó és a következő mentés, Mentés most és Leállítás, az idő mellett. Kikapcsolva, amíg be nem kapcsolod.",
   "dock.cc.title": "Vezérlőközpont",
   "dock.cc.footer": "A sötét mód, az átlátszóság, a hang, a kiemelőszín és a háttérkép mindig megmarad.",
   "dock.windows.title": "Címsorok",

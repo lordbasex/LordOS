@@ -8,6 +8,7 @@ import {
   formatBytes, formatDate, formatTime, formatNumber, direction,
   Toolbar, ToolbarButton, ToolbarSpacer, MenuButton, SidebarItem, SectionTitle, EmptyState, GroupBox, FormRow, Hairline, spacing, typeScale,
   useSidebar, SidebarToggle, SidebarOverlay, cloudModel, FilePicker, NO_SELECTION, clickSelect, SkinRegion, useSkinned, commandBar, pickCommand,
+  useSettings, menuBarPrefs, menuBarPatch,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { exclusionFor, addExclusion, restoreTarget, baseName, within, destPlace } from './model.js';
@@ -183,6 +184,7 @@ function Settings({ st }) {
   const [destErr, setDestErr] = useState('');      // a destination lord-server refused (backup.destInHome, destCloud, …)
   const [typing, setTyping] = useState(false);     // the typed-path row, hidden until "Type a Path…"
   const [exErr, setExErr] = useState('');
+  const [prefs, setPrefs] = useSettings();        // settings.menuBar.backup: the item by the clock (sdk/backupstatus.jsx)
   const [picking, setPicking] = useState(null);   // 'dest' | 'exclude': the system file dialog, in folder mode (#200)
   const home = useMemo(() => { try { return fs.home(); } catch (e) { return ''; } }, []);
   const save = (c, onErr = setErr) => {
@@ -294,6 +296,15 @@ function Settings({ st }) {
                   <Label dim size={typeScale.caption} style={{ lineHeight: 1.35 }}>{tr('backup.priority')}</Label>
                 </View>
                 <Toggle small on={cfg.pauseOnBattery !== false} onChange={(v) => save({ ...cfg, pauseOnBattery: v })} />
+              </Row>
+              {/* the item by the clock, like Time Machine's (sdk/backupstatus.jsx); off until turned on; the same key as
+                  Settings → Desktop & Dock → Menu Bar */}
+              <Row style={{ minHeight: 48, gap: spacing.m, paddingVertical: spacing.s }}>
+                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                  <Label>{tr('backup.menuBar')}</Label>
+                  <Label dim size={typeScale.caption} style={{ lineHeight: 1.35 }}>{tr('backup.menuBarHint')}</Label>
+                </View>
+                <Toggle small on={menuBarPrefs(prefs).backup} onChange={(v) => setPrefs(menuBarPatch(prefs, 'backup', v))} />
               </Row>
             </GroupBox>
             <GroupBox title={tr('backup.exclude')} footer={tr('backup.excludeHelp')}>

@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Kubofya siku hufungua programu ya kalenda iliyochaguliwa katika Programu Chaguo-msingi.",
   "dock.menubar.clipboard": "Ubao wa kunakili",
   "dock.menubar.clipboardHint": "Ulichonakili hivi karibuni, mbofyo mmoja tu. Imezimwa hadi uiwashe.",
+  "dock.menubar.backup": "Hifadhi Rudufu",
+  "dock.menubar.backupHint": "Nakala ya mwisho na inayofuata, Hifadhi Nakala Sasa na Simamisha, kando ya saa. Imezimwa hadi uiwashe.",
   "dock.cc.title": "Kituo cha Udhibiti",
   "dock.cc.footer": "Hali ya giza, uwazi, sauti, rangi kuu na mandharinyuma hubaki kila wakati.",
   "dock.windows.title": "Pau za kichwa",

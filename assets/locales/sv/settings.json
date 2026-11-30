@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Ett klick på en dag öppnar kalenderappen som valts i Standardappar.",
   "dock.menubar.clipboard": "Urklipp",
   "dock.menubar.clipboardHint": "Det du kopierade senast, ett klick bort. Av tills du slår på det.",
+  "dock.menubar.backup": "Säkerhetskopior",
+  "dock.menubar.backupHint": "Senaste och nästa säkerhetskopia, Säkerhetskopiera nu och Stoppa, bredvid tiden. Av tills du slår på det.",
   "dock.cc.title": "Kontrollcenter",
   "dock.cc.footer": "Mörkt läge, transparens, ljud, accentfärgen och bakgrundsbilden finns alltid kvar.",
   "dock.windows.title": "Namnlister",

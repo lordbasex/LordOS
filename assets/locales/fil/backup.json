@@ -125,5 +125,14 @@
   "encLock": "I-lock",
   "encWorking": "Sinusuri ang passphrase…",
   "notify.lockedTitle": "Naka-encrypt ang mga backup",
-  "notify.lockedBody": "Ilagay ang passphrase para makapagpatuloy ang mga naka-iskedyul na backup."
+  "notify.lockedBody": "Ilagay ang passphrase para makapagpatuloy ang mga naka-iskedyul na backup.",
+  "menuBar": "Ipakita sa menu bar",
+  "menuBarHint": "Isang orasan na may pabilog na arrow sa tabi ng oras: ang huli at susunod na backup, Mag-backup Ngayon at Ihinto. Naka-off hangga't hindi mo ito binubuksan.",
+  "item.backingUp": "Nagba-backup…",
+  "item.backingUpPct": "Nagba-backup… {pct} %",
+  "item.stop": "Ihinto ang Pag-backup",
+  "item.open": "Buksan ang Mga Backup",
+  "item.failed": "Nabigo ang huling backup",
+  "item.locked": "Naka-lock ang mga naka-encrypt na backup",
+  "item.noDest": "Walang napiling backup disk"
 }

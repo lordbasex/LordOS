@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Ein Klick auf einen Tag öffnet die unter Standard-Apps gewählte Kalender-App.",
   "dock.menubar.clipboard": "Zwischenablage",
   "dock.menubar.clipboardHint": "Deine letzten Kopien, einen Klick entfernt. Aus, bis du es einschaltest.",
+  "dock.menubar.backup": "Backups",
+  "dock.menubar.backupHint": "Das letzte und nächste Backup, Jetzt sichern und Stoppen, neben der Uhrzeit. Aus, bis du es einschaltest.",
   "dock.cc.title": "Kontrollzentrum",
   "dock.cc.footer": "Dunkelmodus, Transparenz, Ton, Akzentfarbe und Hintergrundbild bleiben immer.",
   "dock.windows.title": "Titelleisten",

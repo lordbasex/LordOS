@@ -581,6 +581,8 @@
   "dock.menubar.calendarHint": "Spustelėjus dieną atidaroma kalendoriaus programa, pasirinkta skiltyje „Numatytosios programos“.",
   "dock.menubar.clipboard": "Iškarpinė",
   "dock.menubar.clipboardHint": "Paskutinės kopijos vienu spustelėjimu. Išjungta, kol neįjungsite.",
+  "dock.menubar.backup": "Atsarginės kopijos",
+  "dock.menubar.backupHint": "Paskutinė ir kita kopija, Kurti kopiją dabar ir Sustabdyti, šalia laiko. Išjungta, kol neįjungsite.",
   "dock.cc.title": "Valdymo centras",
   "dock.cc.footer": "Tamsus režimas, skaidrumas, garsas, akcento spalva ir darbalaukio fonas lieka visada.",
   "dock.windows.title": "Pavadinimo juostos",

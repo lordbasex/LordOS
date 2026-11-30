@@ -125,5 +125,14 @@
   "encLock": "Kilidlə",
   "encWorking": "Parol ifadəsi yoxlanılır…",
   "notify.lockedTitle": "Ehtiyat nüsxələr şifrələnib",
-  "notify.lockedBody": "Planlaşdırılmış ehtiyat nüsxələrin davam etməsi üçün parol ifadəsini daxil edin."
+  "notify.lockedBody": "Planlaşdırılmış ehtiyat nüsxələrin davam etməsi üçün parol ifadəsini daxil edin.",
+  "menuBar": "Menyu zolağında göstər",
+  "menuBarHint": "Saatın yanında dairəvi oxlu saat: son və növbəti ehtiyat nüsxə, İndi çıxar və Dayandır. Siz yandırana qədər söndürülüb.",
+  "item.backingUp": "Ehtiyat nüsxə çıxarılır…",
+  "item.backingUpPct": "Ehtiyat nüsxə çıxarılır… {pct} %",
+  "item.stop": "Ehtiyat nüsxəni dayandır",
+  "item.open": "Ehtiyat nüsxələri aç",
+  "item.failed": "Son ehtiyat nüsxə alınmadı",
+  "item.locked": "Şifrələnmiş ehtiyat nüsxələr kilidlidir",
+  "item.noDest": "Ehtiyat nüsxə diski seçilməyib"
 }

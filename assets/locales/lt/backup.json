@@ -131,5 +131,14 @@
   "encLock": "Užrakinti",
   "encWorking": "Tikrinama slaptafrazė…",
   "notify.lockedTitle": "Atsarginės kopijos užšifruotos",
-  "notify.lockedBody": "Įveskite slaptafrazę, kad suplanuotos atsarginės kopijos galėtų būti kuriamos toliau."
+  "notify.lockedBody": "Įveskite slaptafrazę, kad suplanuotos atsarginės kopijos galėtų būti kuriamos toliau.",
+  "menuBar": "Rodyti meniu juostoje",
+  "menuBarHint": "Laikrodis su apskritimo rodykle šalia laiko: paskutinė ir kita kopija, Kurti kopiją dabar ir Sustabdyti. Išjungta, kol neįjungsite.",
+  "item.backingUp": "Kuriama atsarginė kopija…",
+  "item.backingUpPct": "Kuriama atsarginė kopija… {pct} %",
+  "item.stop": "Sustabdyti kopijavimą",
+  "item.open": "Atverti Atsargines kopijas",
+  "item.failed": "Paskutinė atsarginė kopija nepavyko",
+  "item.locked": "Šifruotos atsarginės kopijos užrakintos",
+  "item.noDest": "Nepasirinktas atsarginių kopijų diskas"
 }

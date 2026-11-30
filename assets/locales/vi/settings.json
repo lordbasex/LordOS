@@ -567,6 +567,8 @@
   "dock.menubar.calendarHint": "Nhấp vào một ngày để mở ứng dụng lịch được chọn trong Ứng dụng mặc định.",
   "dock.menubar.clipboard": "Bảng nhớ tạm",
   "dock.menubar.clipboardHint": "Những gì bạn sao chép gần đây, chỉ một cú nhấp. Tắt cho đến khi bạn bật.",
+  "dock.menubar.backup": "Sao lưu",
+  "dock.menubar.backupHint": "Bản sao lưu gần nhất và kế tiếp, Sao lưu ngay và Dừng, cạnh giờ. Tắt cho đến khi bạn bật.",
   "dock.cc.title": "Trung tâm điều khiển",
   "dock.cc.footer": "Chế độ tối, trong suốt, âm thanh, màu nhấn và hình nền luôn được giữ.",
   "dock.windows.title": "Thanh tiêu đề",

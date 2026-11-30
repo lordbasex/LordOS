@@ -567,6 +567,8 @@
   "dock.menubar.calendarHint": "날짜를 클릭하면 기본 앱에서 선택한 달력 앱이 열립니다.",
   "dock.menubar.clipboard": "클립보드",
   "dock.menubar.clipboardHint": "최근 복사한 항목을 한 번의 클릭으로. 켜기 전까지는 꺼져 있습니다.",
+  "dock.menubar.backup": "백업",
+  "dock.menubar.backupHint": "마지막 및 다음 백업, 지금 백업과 중지를 시계 옆에. 켜기 전까지는 꺼져 있습니다.",
   "dock.cc.title": "제어 센터",
   "dock.cc.footer": "다크 모드, 투명도, 사운드, 강조 색상, 배경화면은 항상 표시됩니다.",
   "dock.windows.title": "제목 막대",

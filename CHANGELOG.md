@@ -131,6 +131,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `mail_pane_model_test`, `mail_list_model_test`, `mail_prefs_model_test`, `mail_name_model_test` (the icon), the
     node scenes `mail_window_scene` (26 checks) and `mail_list10k_scene`, and the headless scene `mail_window_scene`
     (Flow dark, Classic light, Arabic). Not yet tried with a real account on the dev VM.
+- **Backups in the menu bar.** A new switch, Backups → Settings → Schedule → **Show in the menu
+  bar** (also Settings → Desktop & Dock → Menu Bar / Taskbar → Backups; both write `settings.menuBar.backup`), puts a
+  Backups item by the clock in every official desktop (Flow's menu bar, the Classic and Luna taskbars, Workspaces' top
+  band) and in any community style that draws the SDK's status items. It is **off by default**: a settings file without
+  the key keeps the bar as it was, so no migration is needed. The item is a clock inside a circular arrow (the Backups
+  icon's idea), drawn with views in the colour each bar gives its items: white line icons in Flow, the taskbar's text
+  colour in Classic and Luna, Workspaces' icon colour, and it follows light and dark mode.
+  - *Idle* it is still and has no timer at all. *While a backup copies* only the arrow turns, backwards, once every
+    1.6 s, set on the arrow's one node with `lord.setStyle` (no React render per frame), so each frame repaints only
+    that small box (0.1 % of a 1280 × 800 screen per frame in `--profile`, one rectangle); the clock's hands stay still.
+    With **Reduce motion** the arrow breathes slowly instead of turning. The timer stops as soon as the backup ends or
+    pauses.
+  - *An orange "!" badge* (the Cloud item's) shows when the last backup failed, the chosen disk is not connected or
+    encrypted backups wait for the passphrase.
+  - *A click* opens a menu in the bar's usual menu style: "Backing Up… 42 %" (or Paused) while one runs, else "Last
+    backup: today at 05:45" (or No backups yet) and "Next: …", the reason when something is wrong, **Back Up Now** (off
+    while it can't start: no destination, the disk missing, locked or busy) or **Stop Backing Up**, and **Open Backups**.
+    Back Up Now and Stop Backing Up are final controls for Hands (`handsFinal`), as in the app's own window: an AI agent
+    never presses them.
+  - It reads only the status Backups already pushes (`__lordBackup`); no new `lord.*` call, broker verb, admin action or
+    helper. The logic is in the SDK (`sdk/backupstatus.jsx`, `sdk/backupstatusmodel.js`); new texts in all 35 languages.
+  - Tests: `server/tests/backup_status_model_test.mjs` (45 checks: idle, running, paused, error, the menu, the motion),
+    in `make test`; `tests/app_scene_headless.sh backup_item_scene` (19 steps in default, classic, workspaces and luna,
+    dark and light, with screenshots), which also checks that only the arrow's node is set while it turns and that the
+    timer stops. `app_scene_headless.sh` takes `SCENE_ARGS` (more `lord-server` arguments, such as `--profile`) and
+    `SCENE_LOG=1` (keeps the server's log).
 ### Changed
 
 - **Machines: a machine writes into its transfer folder only after you allow it, and what it writes is quarantined**

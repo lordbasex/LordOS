@@ -125,5 +125,14 @@
   "encLock": "Bloqueja",
   "encWorking": "S’està comprovant la frase de pas…",
   "notify.lockedTitle": "Les còpies estan xifrades",
-  "notify.lockedBody": "Introdueix la frase de pas perquè les còpies programades puguin continuar."
+  "notify.lockedBody": "Introdueix la frase de pas perquè les còpies programades puguin continuar.",
+  "menuBar": "Mostra a la barra de menús",
+  "menuBarHint": "Un rellotge amb una fletxa circular al costat de l’hora: l’última i la propera còpia, Fes una còpia ara i Atura. Desactivat fins que l’activis.",
+  "item.backingUp": "S’està fent la còpia…",
+  "item.backingUpPct": "S’està fent la còpia… {pct} %",
+  "item.stop": "Atura la còpia",
+  "item.open": "Obre Còpies de seguretat",
+  "item.failed": "L’última còpia ha fallat",
+  "item.locked": "Les còpies xifrades estan bloquejades",
+  "item.noDest": "No s’ha triat cap disc per a les còpies"
 }

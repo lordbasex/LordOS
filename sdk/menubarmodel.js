@@ -3,7 +3,7 @@
 // server/tests/menubar_model_test.mjs.
 //
 //   menuBarPrefs(settings)        { keyboard, osk, bell, calendar, ccSystem, ccNetwork, ccWifi, ccBluetooth, ccDnd, ccNight,
-//                                   ccBrightness, ccLogout, ccMedia, clipboard }
+//                                   ccBrightness, ccLogout, ccMedia, clipboard, backup }
 //   menuBarPatch(settings, k, v)  the settings change that turns one of them on or off
 //   outputChoices(soundState)     the outputs a sound panel offers, the default one marked
 //   monthCells(year, month, first) the days of a month calendar, padded to whole weeks
@@ -24,8 +24,8 @@
 //   insideDisplay(x, y, w, h, display, m)    a menu's top-left corner moved inside one display
 //
 // Everything is on unless the user turned it off, so a settings.json without "menuBar" (every version before
-// 0.8.8.6) shows the bar as it was: no migration. The one exception is the clipboard icon (#288, 0.8.9.6.3): off unless
-// turned on, so it too needs no migration. The Cleaner item (the crown) keeps its own key,
+// 0.8.8.6) shows the bar as it was: no migration. The exceptions are the clipboard icon (#288, 0.8.9.6.3) and Backups'
+// item (0.8.9.6.4): off unless turned on, so they too need no migration. The Cleaner item (the crown) keeps its own key,
 // cleaner.menuItem, which Cleaner → Settings already writes; the Settings row writes the same key.
 export const MENUBAR_DEFAULTS = {
   keyboard: true,       // the keyboard layout (FR, ES…): one click goes to the next layout
@@ -44,6 +44,8 @@ export const MENUBAR_DEFAULTS = {
                         //   NowPlayingTile (sdk/media.js) reads it, so it holds in every theme's panel
   clipboard: false,     // (GitHub #288) the clipboard history's icon (sdk/clipstatus.jsx): the one item that is OFF until
                         // the person turns it on (Settings → Clipboard or this section), so every bar stays as it was
+  backup: false,        // (0.8.9.6.4) Backups' item (sdk/backupstatus.jsx): off too until turned on (Backups → Settings or
+                        // this section)
 };
 
 export function menuBarPrefs(s) {

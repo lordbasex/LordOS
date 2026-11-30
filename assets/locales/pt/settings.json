@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Um clique num dia abre o app de calendário escolhido em Apps padrão.",
   "dock.menubar.clipboard": "Área de transferência",
   "dock.menubar.clipboardHint": "O que você copiou por último, a um clique. Desligado até você ativar.",
+  "dock.menubar.backup": "Cópias de segurança",
+  "dock.menubar.backupHint": "A última e a próxima cópia, Copiar agora e Parar, ao lado da hora. Desligado até você ativar.",
   "dock.cc.title": "Central de controle",
   "dock.cc.footer": "O modo escuro, a transparência, o som, a cor de destaque e o papel de parede ficam sempre.",
   "dock.windows.title": "Barras de título",

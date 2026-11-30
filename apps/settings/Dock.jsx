@@ -114,6 +114,7 @@ function MenuBarSection({ classic }) {
       {row('bell', p.bell, true)}
       {row('calendar', p.calendar, true)}
       {row('clipboard', p.clipboard, true)}
+      {getApp('backup') ? row('backup', p.backup, true) : null}
     </Section>
   );
 }

@@ -119,5 +119,14 @@
   "encLock": "Kunci",
   "encWorking": "Memeriksa frasa sandi…",
   "notify.lockedTitle": "Cadangan dienkripsi",
-  "notify.lockedBody": "Masukkan frasa sandi agar pencadangan terjadwal dapat berlanjut."
+  "notify.lockedBody": "Masukkan frasa sandi agar pencadangan terjadwal dapat berlanjut.",
+  "menuBar": "Tampilkan di bilah menu",
+  "menuBarHint": "Jam dengan panah melingkar di samping jam: cadangan terakhir dan berikutnya, Cadangkan Sekarang dan Berhenti. Mati sampai Anda menyalakannya.",
+  "item.backingUp": "Mencadangkan…",
+  "item.backingUpPct": "Mencadangkan… {pct} %",
+  "item.stop": "Hentikan Pencadangan",
+  "item.open": "Buka Cadangan",
+  "item.failed": "Pencadangan terakhir gagal",
+  "item.locked": "Cadangan terenkripsi terkunci",
+  "item.noDest": "Belum ada disk cadangan yang dipilih"
 }

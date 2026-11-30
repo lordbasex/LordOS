@@ -581,6 +581,8 @@
   "dock.menubar.calendarHint": "Kliknięcie dnia otwiera aplikację kalendarza wybraną w Domyślnych aplikacjach.",
   "dock.menubar.clipboard": "Schowek",
   "dock.menubar.clipboardHint": "Ostatnio skopiowane, jedno kliknięcie dalej. Wyłączone, dopóki tego nie włączysz.",
+  "dock.menubar.backup": "Kopie zapasowe",
+  "dock.menubar.backupHint": "Ostatnia i następna kopia, Utwórz kopię teraz i Zatrzymaj, obok godziny. Wyłączone, dopóki go nie włączysz.",
   "dock.cc.title": "Centrum sterowania",
   "dock.cc.footer": "Tryb ciemny, przezroczystość, dźwięk, kolor akcentu i tapeta zawsze zostają.",
   "dock.windows.title": "Paski tytułu",

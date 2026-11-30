@@ -567,6 +567,8 @@
   "dock.menubar.calendarHint": "日付をクリックすると、デフォルトのアプリで選んだカレンダーアプリが開きます。",
   "dock.menubar.clipboard": "クリップボード",
   "dock.menubar.clipboardHint": "最近のコピーにワンクリックで。オンにするまではオフです。",
+  "dock.menubar.backup": "バックアップ",
+  "dock.menubar.backupHint": "前回と次回のバックアップ、今すぐバックアップと停止を時計の横に。オンにするまではオフです。",
   "dock.cc.title": "コントロールセンター",
   "dock.cc.footer": "ダークモード、透明度、サウンド、アクセントカラー、壁紙は常に表示されます。",
   "dock.windows.title": "タイトルバー",

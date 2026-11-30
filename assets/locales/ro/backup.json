@@ -131,5 +131,14 @@
   "encLock": "Blochează",
   "encWorking": "Se verifică fraza de acces…",
   "notify.lockedTitle": "Copiile de rezervă sunt criptate",
-  "notify.lockedBody": "Introduceți fraza de acces ca să poată continua copiile de rezervă programate."
+  "notify.lockedBody": "Introduceți fraza de acces ca să poată continua copiile de rezervă programate.",
+  "menuBar": "Arată în bara de meniu",
+  "menuBarHint": "Un ceas cu o săgeată circulară lângă oră: ultima și următoarea copie, Fă copia acum și Oprește. Dezactivat până îl activezi.",
+  "item.backingUp": "Se face copia…",
+  "item.backingUpPct": "Se face copia… {pct} %",
+  "item.stop": "Oprește copia",
+  "item.open": "Deschide Copii de rezervă",
+  "item.failed": "Ultima copie a eșuat",
+  "item.locked": "Copiile criptate sunt blocate",
+  "item.noDest": "Niciun disc ales pentru copii"
 }
