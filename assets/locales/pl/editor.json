@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Przejdź do wiersza…",
   "cmd.indent": "Zwiększ wcięcie",
   "cmd.language": "Język…",
+  "cmd.wrap": "Zawijaj długie wiersze",
   "cmd.moveDown": "Przenieś wiersz w dół",
   "cmd.moveUp": "Przenieś wiersz w górę",
   "cmd.new": "Nowy",

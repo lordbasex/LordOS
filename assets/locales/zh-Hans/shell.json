@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "终端",
   "clipboard.fullHint": "保存在你的个人文件夹中（~/.local/share/lordos/clipboard）。密码从不保存。设置 → 剪贴板。",
   "clipboard.hint": "Enter 或点按：粘贴 · 1–9 · ❖⇧V：完整面板",
+  "clipboard.item.label": "剪贴板",
+  "clipboard.item.notSaved": "剪贴板（历史记录未保存）",
+  "clipboard.item.openFull": "打开完整历史记录",
+  "clipboard.item.clear": "清除历史记录…",
+  "clipboard.item.settings": "剪贴板设置…",
+  "clipboard.item.clearAsk": "清除剪贴板历史记录？",
+  "clipboard.item.clearDetail": "已固定的项目会保留。此操作无法撤销。",
+  "clipboard.item.cancel": "取消",
+  "clipboard.item.clearConfirm": "清除",
   "clipboard.hours": {
     "other": "{count} 小时前"
   },

@@ -18,6 +18,9 @@
 # settings_flatpak_folders_scene (0.8.9.6.3: the folders a Flatpak app may change: Files' Open with sheet, the app picker,
 # Settings → Flatpak's apps and an app's list; two fake installed apps, nothing run; run it in es and ar too).
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
+# clipboard_item_scene (0.8.9.6.3, #288: the optional clipboard icon in the bar: off by default, on, the quick panel next to it,
+# its menu, the question before clearing, the dot when the history is not saved; run it with every official theme) and
+# editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit

@@ -29,7 +29,7 @@ import { settings } from './settings.js';
 import { wm } from './windows.js';
 import { TextInput, TextArea, ScrollView, Segmented, hasTextFocus, focusToken, restoreFocus, pasteIntoFocused } from './components.jsx';
 import { ContextMenu } from './contextmenu.jsx';
-import { stepSel, scrollFor, hoverGate, rowWindow } from './clipboardpanelmodel.js';
+import { stepSel, scrollFor, hoverGate, rowWindow, quickPanelSpot } from './clipboardpanelmodel.js';
 import { addSnippet, updateSnippet, removeSnippet, moveSnippet, matchSnippet, parseSnippets, serializeSnippets, nameFor, SNIPPET_MAX_COUNT, SNIPPET_MAX_BYTES } from './snippetsmodel.js';
 import * as fs from './fs.js';
 
@@ -270,15 +270,20 @@ function panelBox() {
   const d = panelOn == null ? null : displays().find((x) => x.id === panelOn);
   return d ? { left: d.x, top: d.y, width: d.w, height: d.h } : mainBox();
 }
-function openPanel(mode) {
+// near: the [x, y, w, h] of what opened it (the bar's clipboard icon, sdk/clipstatus.jsx, GitHub #288): the quick panel
+// opens next to it, on its display; the keys (❖V) and Settings open it where they always did.
+let near = null;
+function openPanel(mode, opts = {}) {
   if (!clipboardPanel.get()) {
     const top = wm.focused();
     target = { text: focusToken(), linux: !!(top && String(top).startsWith('linux#')) };
-    panelOn = focusedDisplay();
+    near = Array.isArray(opts.near) && opts.near.length === 4 ? opts.near : null;
+    const d = near ? displayFor({ x: near[0], y: near[1], w: near[2], h: near[3] }) : null;
+    panelOn = d ? d.id : focusedDisplay();
   }
   clipboardPanel.set(mode);
 }
-export const openClipboardPanel = (mode) => openPanel(mode);
+export const openClipboardPanel = (mode, opts) => openPanel(mode, opts);
 export const closeClipboardPanel = () => { clipboardPanel.set(false); setTimeout(() => restoreFocus(target?.text), 0); };
 // ❖V and ❖⇧V: the keys are in sdk/shortcuts.js.
 export function toggleClipboardPanel(mode) {
@@ -352,6 +357,8 @@ function QuickPanel() {
   const close = closeClipboardPanel;
   const shown = sortPinned(list.filter((x) => match(x, q))).slice(0, 12);
   const W = 420;
+  const pb = panelBox();
+  const spot = (near && quickPanelSpot(near, { x: pb.left, y: pb.top, w: pb.width, h: pb.height }, W)) || { left: Math.round((pb.width - W) / 2), top: 70 };
   const onKey = (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { gate.key(); setSel((s) => stepSel(s, shown.length, e.key === 'ArrowUp' ? -1 : 1)); return true; }
     if (e.key === 'Enter') { if (shown[sel]) pick(shown[sel]); return true; }
@@ -361,7 +368,7 @@ function QuickPanel() {
   return h(View, { onClick: close, style: { position: 'absolute', ...panelBox() } },
     h(View, {
       onClick: (e) => e.stopPropagation(),
-      style: { position: 'absolute', left: Math.round((panelBox().width - W) / 2), top: 70, width: W, padding: 10, gap: 4, borderRadius: 12,
+      style: { position: 'absolute', ...spot, width: W, padding: 10, gap: 4, borderRadius: 12,
         backgroundColor: th.windowBg, border: `1px solid ${th.separator}`, boxShadow: '0 16px 40px rgba(0,0,0,0.45)' },
     },
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 } },

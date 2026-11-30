@@ -27,6 +27,8 @@
   "clipboard.appId": "app id",
   "clipboard.clearAll": "Clear all",
   "clipboard.clearOnLogout": "Clear on log out",
+  "clipboard.menuItem": "Show the clipboard in the menu bar",
+  "clipboard.menuItemHint": "An icon by the clock, in every desktop style. Click: your latest copies; right-click: more. A dot means the history is not being saved.",
   "clipboard.days": {
     "one": "after {count} day",
     "other": "after {count} days"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "A dot on the bell tells you something new arrived.",
   "dock.menubar.calendar": "Calendar in the clock panel",
   "dock.menubar.calendarHint": "A click on a day opens the calendar app chosen in Default Apps.",
+  "dock.menubar.clipboard": "Clipboard",
+  "dock.menubar.clipboardHint": "Your latest copies, one click away. Off unless you turn it on.",
   "dock.cc.title": "Control Center",
   "dock.cc.footer": "Dark mode, transparency, sound, the accent color and the wallpaper always stay.",
   "dock.windows.title": "Title bars",

@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "टर्मिनल",
   "clipboard.fullHint": "आपके होम फ़ोल्डर (~/.local/share/lordos/clipboard) में सहेजा जाता है। पासवर्ड कभी नहीं सहेजे जाते। सेटिंग्स → क्लिपबोर्ड।",
   "clipboard.hint": "Enter या क्लिक: पेस्ट · 1–9 · ❖⇧V: पूरा पैनल",
+  "clipboard.item.label": "क्लिपबोर्ड",
+  "clipboard.item.notSaved": "क्लिपबोर्ड (इतिहास सहेजा नहीं जा रहा)",
+  "clipboard.item.openFull": "पूरा इतिहास खोलें",
+  "clipboard.item.clear": "इतिहास साफ़ करें…",
+  "clipboard.item.settings": "क्लिपबोर्ड सेटिंग्स…",
+  "clipboard.item.clearAsk": "क्लिपबोर्ड का इतिहास साफ़ करें?",
+  "clipboard.item.clearDetail": "पिन की गई प्रविष्टियाँ बनी रहेंगी। इसे पूर्ववत नहीं किया जा सकता।",
+  "clipboard.item.cancel": "रद्द करें",
+  "clipboard.item.clearConfirm": "साफ़ करें",
   "clipboard.hours": {
     "one": "{count} घंटे पहले",
     "other": "{count} घंटे पहले"

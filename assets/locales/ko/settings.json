@@ -24,6 +24,8 @@
   "clipboard.appId": "앱 ID",
   "clipboard.clearAll": "모두 지우기",
   "clipboard.clearOnLogout": "로그아웃 시 지우기",
+  "clipboard.menuItem": "메뉴 막대에 클립보드 표시",
+  "clipboard.menuItemHint": "모든 데스크톱 스타일에서 시계 옆에 표시되는 아이콘입니다. 클릭: 최근 복사한 항목, 오른쪽 클릭: 더 보기. 점은 기록이 저장되지 않음을 뜻합니다.",
   "clipboard.days": {
     "other": "{count}일 후"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "종에 점이 표시되면 새로운 알림이 도착한 것입니다.",
   "dock.menubar.calendar": "시계 패널의 달력",
   "dock.menubar.calendarHint": "날짜를 클릭하면 기본 앱에서 선택한 달력 앱이 열립니다.",
+  "dock.menubar.clipboard": "클립보드",
+  "dock.menubar.clipboardHint": "최근 복사한 항목을 한 번의 클릭으로. 켜기 전까지는 꺼져 있습니다.",
   "dock.cc.title": "제어 센터",
   "dock.cc.footer": "다크 모드, 투명도, 사운드, 강조 색상, 배경화면은 항상 표시됩니다.",
   "dock.windows.title": "제목 막대",

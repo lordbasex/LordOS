@@ -24,6 +24,8 @@
   "clipboard.appId": "id aplikasi",
   "clipboard.clearAll": "Hapus semua",
   "clipboard.clearOnLogout": "Hapus saat keluar",
+  "clipboard.menuItem": "Tampilkan papan klip di bilah menu",
+  "clipboard.menuItemHint": "Ikon di samping jam, di setiap gaya desktop. Klik: salinan terakhir Anda; klik kanan: lainnya. Titik berarti riwayat tidak disimpan.",
   "clipboard.days": {
     "other": "setelah {count} hari"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "Titik pada lonceng memberi tahu ada sesuatu yang baru.",
   "dock.menubar.calendar": "Kalender di panel jam",
   "dock.menubar.calendarHint": "Klik pada hari membuka aplikasi kalender yang dipilih di Aplikasi Bawaan.",
+  "dock.menubar.clipboard": "Papan klip",
+  "dock.menubar.clipboardHint": "Salinan terakhir Anda, sekali klik. Mati sampai Anda menyalakannya.",
   "dock.cc.title": "Pusat Kontrol",
   "dock.cc.footer": "Mode gelap, transparansi, suara, warna aksen, dan wallpaper selalu ada.",
   "dock.windows.title": "Bilah judul",

@@ -1,7 +1,7 @@
 // Settings → Clipboard: saved history, limits, privacy (sdk/clipboard.js).
 import {
   View, Text, Button, Toggle, Stepper, TextInput, useTheme, useLocale, useSettings, useStore, clipboard, clipboardHistory, openClipboardPanel,
-  spacing, typeScale,
+  spacing, typeScale, menuBarPrefs, menuBarPatch,
 } from '@lordos/sdk';
 import { useState } from 'react';
 import { Stack, Section, SettingRow, Note, Actions } from './ui.jsx';
@@ -26,6 +26,13 @@ export function ClipboardSettings() {
         </SettingRow>
         <SettingRow label={tr('settings.clipboard.clearOnLogout')}>
           <Toggle small on={c.clearOnLogout} onChange={(clearOnLogout) => put({ clearOnLogout })} />
+        </SettingRow>
+      </Section>
+      {/* (GitHub #288) the icon by the clock, in every desktop style; off unless turned on. The same key as Settings →
+          Desktop & Dock → Menu Bar (settings.menuBar.clipboard, sdk/clipstatus.jsx) */}
+      <Section>
+        <SettingRow label={tr('settings.clipboard.menuItem')} hint={tr('settings.clipboard.menuItemHint')}>
+          <Toggle small on={menuBarPrefs(s).clipboard} onChange={(v) => set(menuBarPatch(s, 'clipboard', v))} />
         </SettingRow>
       </Section>
       <Section>

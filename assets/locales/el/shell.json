@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Τερματικό",
   "clipboard.fullHint": "Αποθηκεύεται στον προσωπικό σας φάκελο (~/.local/share/lordos/clipboard). Τα συνθηματικά δεν αποθηκεύονται ποτέ. Ρυθμίσεις → Πρόχειρο.",
   "clipboard.hint": "Enter ή κλικ: επικόλληση · 1–9 · ❖⇧V: πλήρες πλαίσιο",
+  "clipboard.item.label": "Πρόχειρο",
+  "clipboard.item.notSaved": "Πρόχειρο (το ιστορικό δεν αποθηκεύεται)",
+  "clipboard.item.openFull": "Άνοιγμα όλου του ιστορικού",
+  "clipboard.item.clear": "Διαγραφή ιστορικού…",
+  "clipboard.item.settings": "Ρυθμίσεις προχείρου…",
+  "clipboard.item.clearAsk": "Διαγραφή του ιστορικού του προχείρου;",
+  "clipboard.item.clearDetail": "Τα καρφιτσωμένα μένουν. Δεν μπορεί να αναιρεθεί.",
+  "clipboard.item.cancel": "Ακύρωση",
+  "clipboard.item.clearConfirm": "Διαγραφή",
   "clipboard.hours": {
     "one": "πριν από {count} ώρα",
     "other": "πριν από {count} ώρες"

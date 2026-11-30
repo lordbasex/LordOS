@@ -24,6 +24,8 @@
   "clipboard.appId": "应用 ID",
   "clipboard.clearAll": "全部清除",
   "clipboard.clearOnLogout": "注销时清除",
+  "clipboard.menuItem": "在菜单栏中显示剪贴板",
+  "clipboard.menuItemHint": "时钟旁的图标，适用于所有桌面风格。单击：最近复制的内容；右键单击：更多。圆点表示历史记录未保存。",
   "clipboard.days": {
     "other": "{count} 天后"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "铃铛上的圆点表示有新内容到达。",
   "dock.menubar.calendar": "时钟面板中的日历",
   "dock.menubar.calendarHint": "点按某一天会打开在“默认应用”中选择的日历应用。",
+  "dock.menubar.clipboard": "剪贴板",
+  "dock.menubar.clipboardHint": "最近复制的内容，一键即达。在你开启之前保持关闭。",
   "dock.cc.title": "控制中心",
   "dock.cc.footer": "深色模式、透明效果、声音、强调色和墙纸始终保留。",
   "dock.windows.title": "标题栏",

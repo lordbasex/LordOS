@@ -27,6 +27,8 @@
   "clipboard.appId": "id de l’app",
   "clipboard.clearAll": "Esborra-ho tot",
   "clipboard.clearOnLogout": "Esborra en tancar la sessió",
+  "clipboard.menuItem": "Mostra el porta-retalls a la barra de menús",
+  "clipboard.menuItemHint": "Una icona al costat del rellotge, en tots els estils d’escriptori. Clic: el que has copiat darrerament; clic dret: més opcions. Un punt indica que l’historial no s’està desant.",
   "clipboard.days": {
     "one": "després d’{count} dia",
     "other": "després de {count} dies"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Un punt a la campana t’avisa que ha arribat alguna cosa nova.",
   "dock.menubar.calendar": "Calendari al tauler del rellotge",
   "dock.menubar.calendarHint": "Un clic en un dia obre l’app de calendari triada a Apps per defecte.",
+  "dock.menubar.clipboard": "Porta-retalls",
+  "dock.menubar.clipboardHint": "El que has copiat darrerament, a un clic. Desactivat fins que l’activis.",
   "dock.cc.title": "Centre de control",
   "dock.cc.footer": "El mode fosc, la transparència, el so, el color d’èmfasi i el fons de pantalla sempre hi són.",
   "dock.windows.title": "Barres de títol",

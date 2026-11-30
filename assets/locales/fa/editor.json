@@ -13,6 +13,7 @@
   "cmd.gotoLine": "رفتن به خط…",
   "cmd.indent": "تورفتگی",
   "cmd.language": "زبان…",
+  "cmd.wrap": "شکستن خطوط بلند",
   "cmd.moveDown": "انتقال خط به پایین",
   "cmd.moveUp": "انتقال خط به بالا",
   "cmd.new": "جدید",

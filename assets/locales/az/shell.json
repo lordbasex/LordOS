@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Ev qovluğunuzda (~/.local/share/lordos/clipboard) saxlanır. Parollar heç vaxt saxlanmır. Parametrlər → Mübadilə buferi.",
   "clipboard.hint": "Enter və ya klik: yapışdır · 1–9 · ❖⇧V: tam panel",
+  "clipboard.item.label": "Mübadilə buferi",
+  "clipboard.item.notSaved": "Mübadilə buferi (tarixçə saxlanılmır)",
+  "clipboard.item.openFull": "Bütün tarixçəni aç",
+  "clipboard.item.clear": "Tarixçəni təmizlə…",
+  "clipboard.item.settings": "Mübadilə buferi ayarları…",
+  "clipboard.item.clearAsk": "Mübadilə buferinin tarixçəsi təmizlənsin?",
+  "clipboard.item.clearDetail": "Bərkidilmiş qeydlər qalır. Bunu geri qaytarmaq olmaz.",
+  "clipboard.item.cancel": "Ləğv et",
+  "clipboard.item.clearConfirm": "Təmizlə",
   "clipboard.hours": {
     "one": "{count} saat əvvəl",
     "other": "{count} saat əvvəl"

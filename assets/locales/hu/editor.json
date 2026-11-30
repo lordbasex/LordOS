@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Ugrás sorra…",
   "cmd.indent": "Behúzás",
   "cmd.language": "Nyelv…",
+  "cmd.wrap": "Hosszú sorok tördelése",
   "cmd.moveDown": "Sor mozgatása lefelé",
   "cmd.moveUp": "Sor mozgatása felfelé",
   "cmd.new": "Új",

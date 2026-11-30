@@ -27,6 +27,8 @@
   "clipboard.appId": "অ্যাপ আইডি",
   "clipboard.clearAll": "সব মুছুন",
   "clipboard.clearOnLogout": "লগ আউটের সময় মুছুন",
+  "clipboard.menuItem": "মেনু বারে ক্লিপবোর্ড দেখান",
+  "clipboard.menuItemHint": "ঘড়ির পাশে একটি আইকন, প্রতিটি ডেস্কটপ শৈলীতে। ক্লিক: আপনার সাম্প্রতিক কপি; ডান-ক্লিক: আরও। একটি বিন্দু মানে ইতিহাস সংরক্ষিত হচ্ছে না।",
   "clipboard.days": {
     "one": "{count} দিন পরে",
     "other": "{count} দিন পরে"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "ঘণ্টায় একটি বিন্দু জানায় যে নতুন কিছু এসেছে।",
   "dock.menubar.calendar": "ঘড়ির প্যানেলে ক্যালেন্ডার",
   "dock.menubar.calendarHint": "কোনো দিনে ক্লিক করলে ডিফল্ট অ্যাপে বেছে নেওয়া ক্যালেন্ডার অ্যাপ খোলে।",
+  "dock.menubar.clipboard": "ক্লিপবোর্ড",
+  "dock.menubar.clipboardHint": "আপনার সাম্প্রতিক কপি, এক ক্লিক দূরে। আপনি চালু না করা পর্যন্ত বন্ধ।",
   "dock.cc.title": "কন্ট্রোল সেন্টার",
   "dock.cc.footer": "ডার্ক মোড, স্বচ্ছতা, শব্দ, অ্যাকসেন্ট রং ও ওয়ালপেপার সবসময় থাকে।",
   "dock.windows.title": "টাইটেল বার",

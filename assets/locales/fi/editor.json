@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Siirry riville…",
   "cmd.indent": "Sisennä",
   "cmd.language": "Kieli…",
+  "cmd.wrap": "Rivitä pitkät rivit",
   "cmd.moveDown": "Siirrä riviä alas",
   "cmd.moveUp": "Siirrä riviä ylös",
   "cmd.new": "Uusi",

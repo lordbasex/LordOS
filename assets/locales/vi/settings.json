@@ -24,6 +24,8 @@
   "clipboard.appId": "id ứng dụng",
   "clipboard.clearAll": "Xóa tất cả",
   "clipboard.clearOnLogout": "Xóa khi đăng xuất",
+  "clipboard.menuItem": "Hiện bảng nhớ tạm trên thanh menu",
+  "clipboard.menuItemHint": "Một biểu tượng cạnh đồng hồ, trong mọi kiểu màn hình nền. Nhấp: những gì bạn sao chép gần đây; nhấp chuột phải: thêm. Dấu chấm nghĩa là lịch sử không được lưu.",
   "clipboard.days": {
     "other": "sau {count} ngày"
   },
@@ -563,6 +565,8 @@
   "dock.menubar.bellHint": "Một chấm trên chuông cho biết có điều gì mới.",
   "dock.menubar.calendar": "Lịch trong bảng đồng hồ",
   "dock.menubar.calendarHint": "Nhấp vào một ngày để mở ứng dụng lịch được chọn trong Ứng dụng mặc định.",
+  "dock.menubar.clipboard": "Bảng nhớ tạm",
+  "dock.menubar.clipboardHint": "Những gì bạn sao chép gần đây, chỉ một cú nhấp. Tắt cho đến khi bạn bật.",
   "dock.cc.title": "Trung tâm điều khiển",
   "dock.cc.footer": "Chế độ tối, trong suốt, âm thanh, màu nhấn và hình nền luôn được giữ.",
   "dock.windows.title": "Thanh tiêu đề",

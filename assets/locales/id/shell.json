@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Disimpan di folder rumah Anda (~/.local/share/lordos/clipboard). Kata sandi tidak pernah disimpan. Pengaturan → Papan Klip.",
   "clipboard.hint": "Enter atau klik: tempel · 1–9 · ❖⇧V: panel lengkap",
+  "clipboard.item.label": "Papan klip",
+  "clipboard.item.notSaved": "Papan klip (riwayat tidak disimpan)",
+  "clipboard.item.openFull": "Buka seluruh riwayat",
+  "clipboard.item.clear": "Hapus riwayat…",
+  "clipboard.item.settings": "Pengaturan papan klip…",
+  "clipboard.item.clearAsk": "Hapus riwayat papan klip?",
+  "clipboard.item.clearDetail": "Item yang disematkan tetap ada. Tindakan ini tidak bisa dibatalkan.",
+  "clipboard.item.cancel": "Batal",
+  "clipboard.item.clearConfirm": "Hapus",
   "clipboard.hours": {
     "other": "{count} jam lalu"
   },

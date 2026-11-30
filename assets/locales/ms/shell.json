@@ -98,6 +98,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Disimpan dalam folder rumah anda (~/.local/share/lordos/clipboard). Kata laluan tidak pernah disimpan. Tetapan → Papan Keratan.",
   "clipboard.hint": "Enter atau klik: tampal · 1–9 · ❖⇧V: panel penuh",
+  "clipboard.item.label": "Papan keratan",
+  "clipboard.item.notSaved": "Papan keratan (sejarah tidak disimpan)",
+  "clipboard.item.openFull": "Buka seluruh sejarah",
+  "clipboard.item.clear": "Kosongkan sejarah…",
+  "clipboard.item.settings": "Tetapan papan keratan…",
+  "clipboard.item.clearAsk": "Kosongkan sejarah papan keratan?",
+  "clipboard.item.clearDetail": "Item yang disemat kekal. Ini tidak boleh dibuat asal.",
+  "clipboard.item.cancel": "Batal",
+  "clipboard.item.clearConfirm": "Kosongkan",
   "clipboard.hours": {
     "other": "{count} jam lalu"
   },

@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Imehifadhiwa kwenye folda yako ya nyumbani (~/.local/share/lordos/clipboard). Manenosiri hayahifadhiwi kamwe. Mipangilio → Ubao wa Kunakili.",
   "clipboard.hint": "Enter au bofya: bandika · 1–9 · ❖⇧V: paneli kamili",
+  "clipboard.item.label": "Ubao wa kunakili",
+  "clipboard.item.notSaved": "Ubao wa kunakili (historia haihifadhiwi)",
+  "clipboard.item.openFull": "Fungua historia yote",
+  "clipboard.item.clear": "Futa historia…",
+  "clipboard.item.settings": "Mipangilio ya ubao wa kunakili…",
+  "clipboard.item.clearAsk": "Futa historia ya ubao wa kunakili?",
+  "clipboard.item.clearDetail": "Vilivyobandikwa vinabaki. Hili haliwezi kutenduliwa.",
+  "clipboard.item.cancel": "Ghairi",
+  "clipboard.item.clearConfirm": "Futa",
   "clipboard.hours": {
     "one": "saa {count} iliyopita",
     "other": "saa {count} zilizopita"

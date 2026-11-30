@@ -113,6 +113,7 @@ function MenuBarSection({ classic }) {
       {row('osk', p.osk, true)}
       {row('bell', p.bell, true)}
       {row('calendar', p.calendar, true)}
+      {row('clipboard', p.clipboard, true)}
     </Section>
   );
 }

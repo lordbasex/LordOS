@@ -13,6 +13,7 @@
   "cmd.gotoLine": "ไปที่บรรทัด…",
   "cmd.indent": "เพิ่มการเยื้อง",
   "cmd.language": "ภาษา…",
+  "cmd.wrap": "ตัดบรรทัดยาว",
   "cmd.moveDown": "ย้ายบรรทัดลง",
   "cmd.moveUp": "ย้ายบรรทัดขึ้น",
   "cmd.new": "ใหม่",

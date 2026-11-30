@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Nenda kwenye mstari…",
   "cmd.indent": "Ongeza ujongezaji",
   "cmd.language": "Lugha…",
+  "cmd.wrap": "Funga mistari mirefu",
   "cmd.moveDown": "Sogeza mstari chini",
   "cmd.moveUp": "Sogeza mstari juu",
   "cmd.new": "Mpya",

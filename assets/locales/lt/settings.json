@@ -30,6 +30,8 @@
   "clipboard.appId": "programos ID",
   "clipboard.clearAll": "Išvalyti viską",
   "clipboard.clearOnLogout": "Išvalyti atsijungiant",
+  "clipboard.menuItem": "Rodyti iškarpinę meniu juostoje",
+  "clipboard.menuItemHint": "Piktograma šalia laikrodžio, visuose darbalaukio stiliuose. Spustelėjimas: paskutinės kopijos; dešinysis spustelėjimas: daugiau. Taškas reiškia, kad istorija nesaugoma.",
   "clipboard.days": {
     "one": "po {count} dienos",
     "few": "po {count} dienų",
@@ -577,6 +579,8 @@
   "dock.menubar.bellHint": "Taškas ant varpelio rodo, kad atėjo kažkas naujo.",
   "dock.menubar.calendar": "Kalendorius laikrodžio skydelyje",
   "dock.menubar.calendarHint": "Spustelėjus dieną atidaroma kalendoriaus programa, pasirinkta skiltyje „Numatytosios programos“.",
+  "dock.menubar.clipboard": "Iškarpinė",
+  "dock.menubar.clipboardHint": "Paskutinės kopijos vienu spustelėjimu. Išjungta, kol neįjungsite.",
   "dock.cc.title": "Valdymo centras",
   "dock.cc.footer": "Tamsus režimas, skaidrumas, garsas, akcento spalva ir darbalaukio fonas lieka visada.",
   "dock.windows.title": "Pavadinimo juostos",

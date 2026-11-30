@@ -27,6 +27,8 @@
   "clipboard.appId": "App-ID",
   "clipboard.clearAll": "Alles löschen",
   "clipboard.clearOnLogout": "Beim Abmelden löschen",
+  "clipboard.menuItem": "Zwischenablage in der Menüleiste zeigen",
+  "clipboard.menuItemHint": "Ein Symbol neben der Uhr, in jedem Desktop-Stil. Klick: deine letzten Kopien; Rechtsklick: mehr. Ein Punkt bedeutet, dass der Verlauf nicht gespeichert wird.",
   "clipboard.days": {
     "one": "nach {count} Tag",
     "other": "nach {count} Tagen"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Ein Punkt auf der Glocke zeigt, dass etwas Neues angekommen ist.",
   "dock.menubar.calendar": "Kalender im Uhrfeld",
   "dock.menubar.calendarHint": "Ein Klick auf einen Tag öffnet die unter Standard-Apps gewählte Kalender-App.",
+  "dock.menubar.clipboard": "Zwischenablage",
+  "dock.menubar.clipboardHint": "Deine letzten Kopien, einen Klick entfernt. Aus, bis du es einschaltest.",
   "dock.cc.title": "Kontrollzentrum",
   "dock.cc.footer": "Dunkelmodus, Transparenz, Ton, Akzentfarbe und Hintergrundbild bleiben immer.",
   "dock.windows.title": "Titelleisten",

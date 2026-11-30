@@ -100,6 +100,15 @@
   "clipboard.fromTerminal": "Terminal",
   "clipboard.fullHint": "Sparas i din hemmapp (~/.local/share/lordos/clipboard). Lösenord sparas aldrig. Inställningar → Urklipp.",
   "clipboard.hint": "Retur eller klick: klistra in · 1–9 · ❖⇧V: hela panelen",
+  "clipboard.item.label": "Urklipp",
+  "clipboard.item.notSaved": "Urklipp (historiken sparas inte)",
+  "clipboard.item.openFull": "Öppna hela historiken",
+  "clipboard.item.clear": "Rensa historiken…",
+  "clipboard.item.settings": "Inställningar för urklipp…",
+  "clipboard.item.clearAsk": "Rensa urklippshistoriken?",
+  "clipboard.item.clearDetail": "Fästa poster finns kvar. Det går inte att ångra.",
+  "clipboard.item.cancel": "Avbryt",
+  "clipboard.item.clearConfirm": "Rensa",
   "clipboard.hours": {
     "one": "för {count} h sedan",
     "other": "för {count} h sedan"

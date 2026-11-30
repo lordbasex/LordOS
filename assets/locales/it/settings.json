@@ -27,6 +27,8 @@
   "clipboard.appId": "id dell’app",
   "clipboard.clearAll": "Cancella tutto",
   "clipboard.clearOnLogout": "Cancella alla disconnessione",
+  "clipboard.menuItem": "Mostra gli appunti nella barra dei menu",
+  "clipboard.menuItemHint": "Un’icona accanto all’orologio, in ogni stile di scrivania. Clic: le ultime copie; clic destro: altre opzioni. Un punto indica che la cronologia non viene salvata.",
   "clipboard.days": {
     "one": "dopo {count} giorno",
     "other": "dopo {count} giorni"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Un punto sulla campanella indica che è arrivato qualcosa di nuovo.",
   "dock.menubar.calendar": "Calendario nel pannello dell’orologio",
   "dock.menubar.calendarHint": "Un clic su un giorno apre l’app calendario scelta in App predefinite.",
+  "dock.menubar.clipboard": "Appunti",
+  "dock.menubar.clipboardHint": "Le tue ultime copie, a un clic. Disattivato finché non lo attivi.",
   "dock.cc.title": "Centro di controllo",
   "dock.cc.footer": "La modalità scura, la trasparenza, l’audio, il colore principale e lo sfondo restano sempre.",
   "dock.windows.title": "Barre del titolo",

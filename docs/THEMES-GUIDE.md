@@ -504,7 +504,8 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
   `keyboard.label(keyboard.active())`, `keyboard.next()`. See
   `themes/default/components/ControlCenter.jsx` and `themes/classic/components/QuickSettings.jsx`.
 - **Status area:** `<StatusItems color={…} />` (items apps register with `registerStatusItem`, such
-  as the network item) and `<PrivacyIndicators />` (camera, microphone, screen in use). A bar on the side of the
+  as the network item, and since 0.8.9.6.3 the optional clipboard icon, GitHub #288: a theme that draws the items gets it
+  with no code of its own; its click handler stops the click, so a tray that opens a panel on a click doesn't open it too) and `<PrivacyIndicators />` (camera, microphone, screen in use). A bar on the side of the
   display passes `vertical` (0.8.9.6.3): the items one under the other, each `height` tall, instead of a row that
   would be wider than the bar (Celeste's rail puts that column in a rounded group).
 - **Notifications:** banners are drawn by the SDK (`NotificationBanner`, placed by `startShell`);

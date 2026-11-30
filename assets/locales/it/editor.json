@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Vai alla riga…",
   "cmd.indent": "Aumenta rientro",
   "cmd.language": "Linguaggio…",
+  "cmd.wrap": "A capo automatico per le righe lunghe",
   "cmd.moveDown": "Sposta riga in basso",
   "cmd.moveUp": "Sposta riga in alto",
   "cmd.new": "Nuovo",

@@ -27,6 +27,8 @@
   "clipboard.appId": "id de l’app",
   "clipboard.clearAll": "Tout effacer",
   "clipboard.clearOnLogout": "Effacer à la fermeture de session",
+  "clipboard.menuItem": "Afficher le presse-papiers dans la barre des menus",
+  "clipboard.menuItemHint": "Une icône près de l’horloge, dans tous les styles de bureau. Clic : vos dernières copies ; clic droit : plus d’options. Un point signifie que l’historique n’est pas enregistré.",
   "clipboard.days": {
     "one": "après {count} jour",
     "other": "après {count} jours"
@@ -570,6 +572,8 @@
   "dock.menubar.bellHint": "Un point sur la cloche indique qu’il y a du nouveau.",
   "dock.menubar.calendar": "Calendrier dans le panneau de l’horloge",
   "dock.menubar.calendarHint": "Un clic sur un jour ouvre l’app de calendrier choisie dans Apps par défaut.",
+  "dock.menubar.clipboard": "Presse-papiers",
+  "dock.menubar.clipboardHint": "Vos dernières copies, à un clic. Désactivé tant que vous ne l’activez pas.",
   "dock.cc.title": "Centre de contrôle",
   "dock.cc.footer": "Le mode sombre, la transparence, le son, la couleur d’accentuation et le fond d’écran restent toujours.",
   "dock.windows.title": "Barres de titre",

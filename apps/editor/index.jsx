@@ -255,6 +255,7 @@ export default function Editor() {
   sbRef.current = sb;
   const [prefs] = useSettings();
   const recentList = prefs.editor?.recent;
+  const wrapOn = prefs.editor?.wrap === true;          // View → Wrap Long Lines (GitHub #264); off unless turned on
   const api = useRef(null);
   const tab = tabs.find((x) => x.id === activeId) || tabs[0];
   const doc = tab.doc;
@@ -388,6 +389,7 @@ export default function Editor() {
       case 'gotoLine': setLineQuery(''); setOverlay('gotoLine'); break;
       case 'gotoFile': setOverlay('gotoFile'); break;
       case 'language': setOverlay('lang'); break;
+      case 'wrap': settings.set({ editor: { ...editorPrefs(), wrap: !editorPrefs().wrap } }); break;
       // print with the system dialog (M9): the text is laid out as a PDF in lord-doc
       case 'print': print.open({ title: tab.path ? baseName(tab.path) : tr('editor.untitled'), text: doc.text(), mono: true }); break;
       case 'toggleProject': {
@@ -463,11 +465,13 @@ export default function Editor() {
         it('editor.cmd.selectNext', 'selectNext', '❖D'), it('editor.cmd.singleCursor', 'singleCursor', 'Esc'), '-', it('editor.cmd.find', 'find', '❖F'),
         it('editor.cmd.findNext', 'findNext', '❖G'), '-', ...speechItems(speechText), it('editor.cmd.comment', 'toggleComment', '❖/'), it('editor.cmd.duplicate', 'duplicateLines', '❖⇧D'),
         it('editor.cmd.indent', 'indent', '❖]'), it('editor.cmd.outdent', 'outdent', '❖['), it('editor.cmd.moveUp', 'moveUp', '⌥↑'), it('editor.cmd.moveDown', 'moveDown', '⌥↓')] },
-      { label: tr('editor.menu.view'), items: [it('editor.cmd.toggleProject', 'toggleProject', '❖\\'), it('editor.cmd.language', 'language', '')] },
+      { label: tr('editor.menu.view'), items: [it('editor.cmd.toggleProject', 'toggleProject', '❖\\'), it('editor.cmd.language', 'language', ''), '-',
+        // (GitHub #264) soft wrap, remembered per user (settings.json "editor": { wrap })
+        it('editor.cmd.wrap', 'wrap', '', { checked: wrapOn })] },
       { label: tr('editor.menu.go'), items: [it('editor.cmd.gotoLine', 'gotoLine', '❖L'), it('editor.cmd.gotoFile', 'gotoFile', '❖T'),
         it('editor.cmd.nextTab', 'nextTab', 'Ctrl+Tab'), it('editor.cmd.prevTab', 'prevTab', 'Ctrl+⇧Tab')] },
     ]);
-  }, [tabs, activeId, find, doc.version, recentList]);
+  }, [tabs, activeId, find, doc.version, recentList, wrapOn]);
 
   const files = useMemo(() => (overlay === 'gotoFile' ? listFiles(root || '').map((p) => ({ key: p, path: p })) : []), [overlay, root]);
   const confirmTab = overlay?.confirm && tabs.find((x) => x.id === overlay.confirm);
@@ -551,7 +555,7 @@ export default function Editor() {
         </SkinRegion>
         <EditorView key={tab.id} doc={doc} lang={lang} t={t} palette={palette} settings={{ tabSize: tab.tabSize, useTabs: tab.useTabs }}
           matches={find.open ? found.list.map((m, i) => ({ ...m, current: i === current })) : null}
-          onChange={bump} onCommand={onCommand} apiRef={api} overlay={editorOverlay} onContextMenu={onContextMenu} />
+          onChange={bump} onCommand={onCommand} apiRef={api} overlay={editorOverlay} onContextMenu={onContextMenu} wrap={wrapOn} />
         {find.open && <FindBar t={t} tr={tr} find={find} setFind={setFind} count={found.list.length} current={current} error={found.error}
           onNext={nextMatch} onPrev={prevMatch} onReplace={replaceOne} onReplaceAll={replaceAll} onClose={() => setFind((f) => ({ ...f, open: false }))} />}
         {ctx && (

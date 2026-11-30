@@ -30,6 +30,8 @@
   "clipboard.appId": "id aplicație",
   "clipboard.clearAll": "Golește tot",
   "clipboard.clearOnLogout": "Golește la deconectare",
+  "clipboard.menuItem": "Arată clipboardul în bara de meniu",
+  "clipboard.menuItemHint": "O pictogramă lângă ceas, în fiecare stil de desktop. Clic: ultimele copieri; clic dreapta: mai multe. Un punct înseamnă că istoricul nu este salvat.",
   "clipboard.days": {
     "one": "după {count} zi",
     "few": "după {count} zile",
@@ -577,6 +579,8 @@
   "dock.menubar.bellHint": "Un punct pe clopoțel vă arată că a sosit ceva nou.",
   "dock.menubar.calendar": "Calendar în panoul ceasului",
   "dock.menubar.calendarHint": "Un clic pe o zi deschide aplicația de calendar aleasă în Aplicații implicite.",
+  "dock.menubar.clipboard": "Clipboard",
+  "dock.menubar.clipboardHint": "Ultimele copieri, la un clic distanță. Oprit până îl pornești.",
   "dock.cc.title": "Centru de control",
   "dock.cc.footer": "Modul întunecat, transparența, sunetul, culoarea de accent și imaginea de fundal rămân mereu.",
   "dock.windows.title": "Bare de titlu",

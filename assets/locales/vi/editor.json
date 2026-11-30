@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Đi tới dòng…",
   "cmd.indent": "Thụt lề",
   "cmd.language": "Ngôn ngữ…",
+  "cmd.wrap": "Ngắt dòng dài",
   "cmd.moveDown": "Chuyển dòng xuống",
   "cmd.moveUp": "Chuyển dòng lên",
   "cmd.new": "Mới",
