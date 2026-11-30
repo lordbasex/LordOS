@@ -67,10 +67,10 @@
     "one": "Pausiert · {count} Änderung wartet",
     "other": "Pausiert · {count} Änderungen warten"
   },
-  "state.pausedBattery": "Pausiert im Akkubetrieb",
+  "state.pausedBattery": "Synchronisierung im Akkubetrieb pausiert",
   "state.pausedBatteryWaiting": {
-    "one": "Pausiert im Akkubetrieb · {count} Änderung wartet",
-    "other": "Pausiert im Akkubetrieb · {count} Änderungen warten"
+    "one": "Synchronisierung im Akkubetrieb pausiert · {count} Änderung wartet",
+    "other": "Synchronisierung im Akkubetrieb pausiert · {count} Änderungen warten"
   },
   "state.signin": "Melde dich erneut an, um weiter zu synchronisieren",
   "state.offline": "Offline",

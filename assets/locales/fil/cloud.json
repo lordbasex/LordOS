@@ -67,10 +67,10 @@
     "one": "Naka-pause · {count} pagbabago ang naghihintay",
     "other": "Naka-pause · {count} pagbabago ang naghihintay"
   },
-  "state.pausedBattery": "Naka-pause habang naka-baterya",
+  "state.pausedBattery": "Naka-pause ang sync habang naka-baterya",
   "state.pausedBatteryWaiting": {
-    "one": "Naka-pause habang naka-baterya · {count} pagbabago ang naghihintay",
-    "other": "Naka-pause habang naka-baterya · {count} pagbabago ang naghihintay"
+    "one": "Naka-pause ang sync habang naka-baterya · {count} pagbabago ang naghihintay",
+    "other": "Naka-pause ang sync habang naka-baterya · {count} pagbabago ang naghihintay"
   },
   "state.signin": "Mag-sign in ulit para magpatuloy ang pag-sync",
   "state.offline": "Offline",

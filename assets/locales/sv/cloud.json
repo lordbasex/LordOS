@@ -67,10 +67,10 @@
     "one": "Pausat · {count} ändring väntar",
     "other": "Pausat · {count} ändringar väntar"
   },
-  "state.pausedBattery": "Pausat på batteri",
+  "state.pausedBattery": "Synkronisering pausad på batteri",
   "state.pausedBatteryWaiting": {
-    "one": "Pausat på batteri · {count} ändring väntar",
-    "other": "Pausat på batteri · {count} ändringar väntar"
+    "one": "Synkronisering pausad på batteri · {count} ändring väntar",
+    "other": "Synkronisering pausad på batteri · {count} ändringar väntar"
   },
   "state.signin": "Logga in igen för att fortsätta synkronisera",
   "state.offline": "Frånkopplat",

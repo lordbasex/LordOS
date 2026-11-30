@@ -72,11 +72,11 @@
     "few": "Pe pauză · {count} modificări în așteptare",
     "other": "Pe pauză · {count} de modificări în așteptare"
   },
-  "state.pausedBattery": "Pe pauză pe baterie",
+  "state.pausedBattery": "Sincronizare pe pauză pe baterie",
   "state.pausedBatteryWaiting": {
-    "one": "Pe pauză pe baterie · {count} modificare în așteptare",
-    "few": "Pe pauză pe baterie · {count} modificări în așteptare",
-    "other": "Pe pauză pe baterie · {count} de modificări în așteptare"
+    "one": "Sincronizare pe pauză pe baterie · {count} modificare în așteptare",
+    "few": "Sincronizare pe pauză pe baterie · {count} modificări în așteptare",
+    "other": "Sincronizare pe pauză pe baterie · {count} de modificări în așteptare"
   },
   "state.signin": "Autentificați-vă din nou pentru a continua sincronizarea",
   "state.offline": "Offline",

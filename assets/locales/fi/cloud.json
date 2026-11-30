@@ -67,10 +67,10 @@
     "one": "Keskeytetty · {count} muutos odottaa",
     "other": "Keskeytetty · {count} muutosta odottaa"
   },
-  "state.pausedBattery": "Keskeytetty akkuvirralla",
+  "state.pausedBattery": "Synkronointi keskeytetty akkuvirralla",
   "state.pausedBatteryWaiting": {
-    "one": "Keskeytetty akkuvirralla · {count} muutos odottaa",
-    "other": "Keskeytetty akkuvirralla · {count} muutosta odottaa"
+    "one": "Synkronointi keskeytetty akkuvirralla · {count} muutos odottaa",
+    "other": "Synkronointi keskeytetty akkuvirralla · {count} muutosta odottaa"
   },
   "state.signin": "Kirjaudu uudelleen jatkaaksesi synkronointia",
   "state.offline": "Ei yhteyttä",
