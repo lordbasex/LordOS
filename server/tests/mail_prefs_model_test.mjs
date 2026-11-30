@@ -6,8 +6,9 @@ import { PREFS_VERSION, PREFS_DEFAULTS, MAX_DUE, normalizePrefs, setPref, dueKey
 for (const raw of [null, undefined, 7, 'x', [], {}]) assert.deepEqual(normalizePrefs(raw), { ...PREFS_DEFAULTS, due: {} });
 assert.equal(normalizePrefs({ v: 0 }).v, PREFS_VERSION);
 // valid choices stay, invalid ones fall back one by one
-const p = normalizePrefs({ v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', extra: 1 });
-assert.deepEqual(p, { v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', due: {} });
+const p = normalizePrefs({ v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', extra: 1 });
+assert.deepEqual(p, { v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', due: {} });
+assert.equal(normalizePrefs({ compose: 'html' }).compose, 'rich');
 assert.equal(normalizePrefs({ reading: 'left', focused: 'yes', tab: 'x', markRead: 3 }).reading, 'right');
 assert.equal(normalizePrefs({ focused: 'yes' }).focused, true);
 // setPref: one validated choice; never the version or the due dates

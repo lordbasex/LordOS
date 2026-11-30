@@ -1,6 +1,7 @@
 // prefsmodel.js — Mail's own view settings, the pure part (server/tests/mail_prefs_model_test.mjs; docs/MAIL.md "Mail's view
 // file"). They are display choices with no security meaning, kept in Mail's own versioned file (prefs.js reads and writes
-// it): where the reading pane goes, Focused / Other, My Day, conversations, when a message is marked as read, and the
+// it): where the reading pane goes, Focused / Other, My Day, conversations, when a message is marked as read, the format
+// of a new message, and the
 // due dates of flagged messages (a flag is on the server; its due date is this computer's).
 //
 //   PREFS_VERSION                   the file's version; normalizePrefs migrates older ones (MIGRATIONS below)
@@ -17,6 +18,7 @@ export const MAX_DUE = 2000;
 
 export const READING = ['right', 'bottom', 'off'];
 export const MARK_READ = ['delay', 'open', 'never'];
+export const COMPOSE = ['rich', 'markdown', 'plain'];
 
 export const PREFS_DEFAULTS = Object.freeze({
   v: PREFS_VERSION,
@@ -26,6 +28,7 @@ export const PREFS_DEFAULTS = Object.freeze({
   myDay: false,              // the My Day panel at the end of the window
   threaded: true,            // conversations
   markRead: 'delay',         // 'delay' (after a moment), 'open' (right away), 'never'
+  compose: 'rich',           // the format of a new message: 'rich' | 'markdown' | 'plain'
   due: {},                   // dueKey → ms
 });
 
@@ -51,6 +54,7 @@ export function normalizePrefs(raw) {
     myDay: typeof p.myDay === 'boolean' ? p.myDay : PREFS_DEFAULTS.myDay,
     threaded: typeof p.threaded === 'boolean' ? p.threaded : PREFS_DEFAULTS.threaded,
     markRead: pick(p.markRead, MARK_READ, PREFS_DEFAULTS.markRead),
+    compose: pick(p.compose, COMPOSE, PREFS_DEFAULTS.compose),
     due,
   };
 }

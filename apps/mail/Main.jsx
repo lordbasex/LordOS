@@ -1,0 +1,508 @@
+// Main.jsx — Mail's main window (Mail roadmap stage 1, docs/MAIL.md "The window"): the layout and behaviour of a classic
+// desktop mail client with LordOS's own look. A title band in the account's color with the search field in the middle,
+// the command bar, the folder pane with its rail (Mail, Calendar, Contacts, Tasks, More), the message list (Focused /
+// Other, date sections, conversations) and the reading pane on the right, at the bottom or off, and the My Day panel.
+// The rail's Calendar, Contacts and Tasks are the Calendar, Contacts and Reminders apps' own views, drawn in this window
+// over the same lord-maild requests Mail already makes (no new broker request); the standalone apps stay.
+import {
+  View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm,
+  Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, MenuButton, Segmented, ContextMenu, direction, textDirection,
+  mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim,
+} from '@lordos/sdk';
+import { useEffect, useRef, useState } from 'react';
+import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, SignInAgain, Sheet } from './Setup.jsx';
+import { toggleCollapsed } from './foldertree.js';
+import { CATEGORY_COLORS, categoryName, folderName, safeName } from './util.js';
+import { Glyph, RailGlyph } from './glyphs.jsx';
+import { MessageView, ThreadItem, LinkSheet } from './Reading.jsx';
+import { MessageList, useSize } from './List.jsx';
+import { FolderPane, Rail } from './Pane.jsx';
+import { MyDay } from './MyDay.jsx';
+import { compose, replyDraft } from './actions.js';
+import { focusApplies } from './listmodel.js';
+import { useMailPrefs, setMailPref, setMailDue } from './prefs.js';
+import { dueKey, dueOf, duePresets } from './prefsmodel.js';
+import CalendarApp from '../calendar/index.jsx';
+import ContactsApp from '../contacts/index.jsx';
+import RemindersApp from '../reminders/index.jsx';
+
+// a small window (a Workspaces tile): below SIDE_AT the folder pane hides behind a toolbar button, below ONE_AT the
+// list and the message take turns (the message with a back button); My Day shows from MYDAY_AT
+const SIDE_AT = 820, ONE_AT = 640, MYDAY_AT = 1080;
+const MARK_DELAY = 1200;
+
+export const openSettings = (section) => wm.open('mail', { new: true, args: { settings: section || 'general' } });
+
+// the title band: the search field in the middle, on the current account's color (the theme's accent without one)
+function TitleBand({ color, q, onQ, onCancel, start }) {
+  return (
+    <View style={{ height: 40, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: color }}>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' }}>
+        {/* the hook for asking Lumo comes with Stage 4; today the field searches mail */}
+        <SearchField value={q} onChange={onQ} onCancel={onCancel} placeholder={t('mail.search.placeholder')} width={420} style={{ maxWidth: '70%' }} />
+      </View>
+      {start}
+    </View>
+  );
+}
+
+export function MailMain() {
+  const th = useTheme();
+  const { id: wid, args, focused } = useAppWindow();
+  const st = useStore(mailStatus);
+  const prefs = useMailPrefs();
+  const [rail, setRail] = useWindowState('rail', 'mail');
+  const [folders, setFolders] = useState([]);
+  const [src, setSrc] = useState({ kind: 'unified', folder: 'inbox' });
+  const [listRev, setListRev] = useState(0);
+  const [sel, setSel] = useState(null);                 // list item
+  const [msg, setMsg] = useState(null);
+  const [thread, setThread] = useState([]);
+  const [expanded, setExpanded] = useState({});
+  const [loadErr, setLoadErr] = useState('');
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState(null);             // 'setup' | 'accounts' | { cert } | { password } | { link } | { menu }
+  const [ctx, setCtx] = useState(null);                 // a row's context menu: { x, y, items }
+  const [cfg, setCfg] = useState(mailConfig.get());
+  const readingRef = useRef(null);
+  const { w: readW } = useSize(readingRef, 400);
+  const rootRef = useRef(null);
+  const { w: rootW, h: rootH } = useSize(rootRef, 400);
+  const listApi = useRef(null);
+  const compact = rootW > 100 && rootW < 1000;          // narrower panes in small windows
+  const sideW = compact ? 200 : 220, listW = compact ? 290 : 330;
+  const accounts = cfg.accounts.filter((a) => a.kind === 'mail');
+  const names = accountNames(cfg.accounts);
+  const profiles = mailProfiles(cfg);
+  const scope = mailScopeAccounts(cfg);
+  const side = useSidebar(SIDE_AT);
+  const single = useNarrow(ONE_AT) || prefs.reading === 'off';
+  const [opened, setOpened] = useState(false);          // one pane at a time: the message instead of the list
+  // the mouse's back and forward buttons (GitHub #234), where the window shows one pane at a time
+  useNavigateButtons((d) => { if (single) setOpened(d === 'forward' && !!sel); });
+
+  const srcKey = JSON.stringify(src);
+  useEffect(() => { setLoadErr(''); }, [srcKey]);
+  // another mailbox: a small window's sidebar closes and the list comes back (not for a message opened from elsewhere)
+  const keepOpen = useRef(false);
+  useEffect(() => {
+    if (side.narrow && side.shown) side.close();
+    if (keepOpen.current) keepOpen.current = false; else setOpened(false);
+  }, [srcKey]);
+  const loadFolders = () => mailRequest('folders').then((r) => setFolders(r.accounts || [])).catch(() => {});
+  useEffect(() => {
+    loadFolders();
+    let timer = null;
+    const off = onMailEvent((ev) => {
+      if (ev.ev === 'changed' || ev.ev === 'folders' || ev.ev === 'status' || ev.ev === 'ready') {
+        if (!timer) timer = setTimeout(() => { timer = null; loadFolders(); setListRev((v) => v + 1); }, 400);
+      }
+    });
+    return () => { off(); if (timer) clearTimeout(timer); };
+  }, []);
+  useEffect(() => mailStatus.subscribe(() => setCfg(mailConfig.get())), []);
+
+  // opened from a notification or another app (Calendar and Contacts: Add Account → setup 'dav';
+  // Account Settings / Remove Account → accounts, on one of theirs)
+  useEffect(() => {
+    if (args?.setup === 'dav') setSheet({ setup: 'dav', preset: typeof args.preset === 'string' ? args.preset : 'other' });
+    if (typeof args?.accounts === 'string') setSheet({ accounts: args.accounts, confirm: !!args.remove });
+    if (args?.acct && args?.folder) {
+      const to = { kind: 'folder', acct: args.acct, folder: args.folder };
+      setRail('mail');
+      if (args.uid) { keepOpen.current = JSON.stringify(to) !== srcKey; setOpened(true); }
+      setSrc(to);
+      if (args.uid) openItem({ acct: args.acct, folder: args.folder, uid: args.uid });
+    }
+  }, [args?.nonce]);
+
+  const openItem = async (it) => {
+    setSel(it);
+    setLoadErr('');
+    setExpanded({});
+    try {
+      const m = await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid });
+      setMsg(m);
+      if (it.n > 1 && it.tk) {
+        const r = await mailRequest('thread', { acct: it.acct, tk: it.tk }).catch(() => ({ items: [] }));
+        setThread(r.items || []);
+      } else setThread([]);
+      // marked as read after a moment, like other mail apps (Settings → Reading: right away, or never)
+      const mark = () => mailRequest('flag', { acct: it.acct, folder: it.folder, uids: [it.uid], add: ['seen'] }).catch(() => {});
+      if (!m.seen && prefs.markRead === 'delay') setTimeout(mark, MARK_DELAY);
+      else if (!m.seen && prefs.markRead === 'open') mark();
+    } catch (e) { setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
+      : e.code === 'bad-json' || e.code === 'memory' ? t('mail.openFailed', { error: e.code }) : e.message); }
+  };
+
+  const selKey = sel ? `${sel.acct}|${sel.folder}|${sel.uid}` : null;
+  const targets = (it = sel) => {
+    if (!it) return null;
+    const list = it.thread?.length ? it.thread : [{ acct: it.acct, folder: it.folder, uid: it.uid }];
+    return { acct: it.acct, folder: it.folder, uids: list.filter((x) => x.folder === it.folder && x.acct === it.acct).map((x) => x.uid) };
+  };
+  // Folders with subfolders open and close; which ones are closed is kept per account in the accounts
+  // file (`collapsed`, IMAP names), so the next launch shows the same tree.
+  const toggleFolder = (a, name) => {
+    const cur = mailAccounts.get(a.id);
+    if (cur) mailAccounts.update(a.id, { collapsed: toggleCollapsed(cur.collapsed, name, a.folders) }).catch(() => {});
+  };
+  // A click on an account's header folds the whole account to that one line (#121), saved the same way
+  // (`folded`); the header then shows the account's unread mail.
+  const toggleAccount = (a) => {
+    const cur = mailAccounts.get(a.id);
+    if (cur) mailAccounts.update(a.id, { folded: !cur.folded }).catch(() => {});
+  };
+  const acctFolders = (acct) => folders.find((a) => a.id === acct)?.folders || [];
+  const specialOf = (acct, name) => acctFolders(acct).find((f) => f.name === name)?.special || '';
+  const specialName = (acct, sp) => acctFolders(acct).find((f) => f.special === sp)?.name;
+  const after = () => { setSel(null); setMsg(null); setListRev((v) => v + 1); };
+  const act = {
+    reply: () => msg && compose(replyDraft(msg, 'reply')),
+    replyAll: () => msg && compose(replyDraft(msg, 'all')),
+    forward: async () => {
+      if (!msg) return;
+      const d = replyDraft(msg, 'forward');
+      // the original's attachments go along (saved from the cache)
+      const paths = [];
+      for (const a of msg.atts || []) {
+        try {
+          const r = await mailRequest('attachment', { acct: msg.acct, folder: msg.folder, uid: msg.uid, idx: a.idx });
+          if (isolatedPim()) {
+            const fd = lord.mail.attachmentFd(r.path);
+            if (fd >= 0) paths.push({ fd, name: safeName(a.name), size: a.size || 0 });
+          } else paths.push(`${lord.mail.cacheDir()}/${r.path}`);
+        } catch (e) { /* skip */ }
+      }
+      delete d.forwardAtts;
+      compose({ ...d, attachments: paths, noSignature: false });
+    },
+    archive: async (it = sel) => {
+      const tg = targets(it); if (!tg) return;
+      let to = specialName(tg.acct, 'archive');
+      if (!to) { await mailRequest('create-folder', { acct: tg.acct, name: 'Archive' }).catch(() => {}); to = 'Archive'; }
+      if (to === tg.folder) return;
+      await mailRequest('move', { ...tg, to }).catch(() => {});
+      after();
+    },
+    move: async (to, it = sel) => {
+      const tg = targets(it); if (!tg || !to || to === tg.folder) return;
+      await mailRequest('move', { ...tg, to }).catch(() => {});
+      after();
+    },
+    remove: async (it = sel) => {
+      const tg = targets(it); if (!tg) return;
+      const next = it === sel ? listApi.current?.neighbour(selKey, 1) : null;
+      await mailRequest('delete', tg).catch(() => {});
+      setListRev((v) => v + 1);
+      if (next) openItem(next.it); else if (it === sel) { setSel(null); setMsg(null); }
+    },
+    flag: async (it = sel, on = !(it?.anyFlag || it?.flagged)) => {
+      const tg = targets(it); if (!tg) return;
+      await mailRequest('flag', { ...tg, ...(on ? { add: ['flagged'] } : { remove: ['flagged'] }) }).catch(() => {});
+      if (!on) setMailDue(dueKey(it), null);
+      if (it === sel) setSel({ ...sel, anyFlag: on, flagged: on });
+      setListRev((v) => v + 1);
+    },
+    due: async (ms, it = sel) => {
+      if (!it) return;
+      setMailDue(dueKey(it), ms);
+      if (ms && !(it.anyFlag || it.flagged)) await act.flag(it, true);
+      else setListRev((v) => v + 1);
+    },
+    pin: async (it = sel) => {
+      const tg = targets(it); if (!tg) return;
+      const on = !it.pinned;
+      await mailRequest('flag', { ...tg, ...(on ? { add: ['pinned'] } : { remove: ['pinned'] }) }).catch(() => {});
+      if (it === sel) setSel({ ...sel, pinned: on });
+      setListRev((v) => v + 1);
+    },
+    unread: async (it = sel) => {
+      const tg = targets(it); if (!tg) return;
+      const unread = it.unreadN !== undefined ? it.unreadN > 0 : !it.seen;
+      await mailRequest('flag', { ...tg, ...(unread ? { add: ['seen'] } : { remove: ['seen'] }) }).catch(() => {});
+    },
+    label: async (l, it = sel) => {
+      const tg = targets(it); if (!tg) return;
+      const has = (it.labels || []).includes(l);
+      await mailRequest('flag', { ...tg, ...(has ? { remove: [`label${l}`] } : { add: [`label${l}`] }) }).catch(() => {});
+      if (it === sel) setSel({ ...sel, labels: has ? sel.labels.filter((x) => x !== l) : [...(sel.labels || []), l] });
+    },
+    junk: async (it = sel) => {
+      const tg = targets(it); if (!tg) return;
+      const to = specialName(tg.acct, 'junk');
+      if (to && to !== tg.folder) { await mailRequest('move', { ...tg, to }).catch(() => {}); after(); }
+    },
+    sync: () => mailRequest('sync', {}).catch(() => {}),
+  };
+
+  const onLink = (link) => {
+    if (!link?.h) return;
+    if (/^mailto:/i.test(link.h)) {
+      const [addr, qs] = link.h.slice(7).split('?');
+      const subj = /(?:^|&)subject=([^&]*)/i.exec(qs || '');
+      compose({ to: [{ name: '', email: decodeURIComponent(addr) }], subject: subj ? decodeURIComponent(subj[1]) : '' });
+      return;
+    }
+    setSheet({ link });
+  };
+
+  const trustSender = (email) => {
+    if (!email) return;
+    const c = mailConfig.get();
+    mailConfig.save({ ...c, trustedSenders: [...new Set([...(c.trustedSenders || []), email])] });
+    setCfg(mailConfig.get());
+  };
+  const setProfile = (id) => { mailConfig.save(switchMailProfile(mailConfig.get(), id)); setCfg(mailConfig.get()); setSel(null); setMsg(null); };
+
+  const onQ = (v) => {
+    setQ(v);
+    if (v.trim().length >= 2) { setRail('mail'); setSrc({ kind: 'search', q: v.trim() }); } else if (!v.trim() && src.kind === 'search') setSrc({ kind: 'unified', folder: 'inbox' });
+  };
+  const go = (s) => { setSrc(s); setQ(''); };
+
+  useKeyboard((e) => {
+    if (!focused || rail !== 'mail') return false;
+    const m = e.ctrl || e.meta;
+    const b = (e.base || '').toLowerCase();
+    if (m && b === 'n') { compose(); return true; }
+    if (m && b === 'r' && !e.shift) { act.reply(); return true; }
+    if (m && b === 'r' && e.shift) { act.replyAll(); return true; }
+    if (m && b === 'j') { act.forward(); return true; }
+    if (m && b === 'e') { act.archive(); return true; }
+    if (m && b === ',') { openSettings(); return true; }
+    if (!m && (e.key === 'Delete' || (e.key === 'Backspace' && e.meta))) { act.remove(); return true; }
+    if (!m && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && selKey) { const n = listApi.current?.neighbour(selKey, e.key === 'ArrowDown' ? 1 : -1); if (n) openItem(n.it); return true; }
+    return false;
+  });
+
+  const now = Date.now();
+  const presets = duePresets(now, 1);
+  const flagItems = (it) => [
+    { label: (it?.anyFlag || it?.flagged) ? t('mail.flag.clear') : t('mail.flag.set'), onClick: () => act.flag(it) },
+    '-',
+    { label: t('mail.due.setToday'), onClick: () => act.due(presets.today, it) },
+    { label: t('mail.due.setTomorrow'), onClick: () => act.due(presets.tomorrow, it) },
+    { label: t('mail.due.setNextWeek'), onClick: () => act.due(presets.nextWeek, it) },
+    { label: t('mail.due.clear'), disabled: !dueOf(prefs, it || {}), onClick: () => act.due(null, it) },
+  ];
+  const moveItems = (it) => {
+    const list = it ? acctFolders(it.acct).filter((f) => !f.noselect && f.name !== it.folder) : [];
+    return list.length ? list.map((f) => ({ label: folderName(f), onClick: () => act.move(f.name, it) })) : [{ label: t('mail.empty'), disabled: true }];
+  };
+  const viewItems = [
+    { label: t('mail.view.right'), checked: prefs.reading === 'right', onClick: () => setMailPref('reading', 'right') },
+    { label: t('mail.view.bottom'), checked: prefs.reading === 'bottom', onClick: () => setMailPref('reading', 'bottom') },
+    { label: t('mail.view.off'), checked: prefs.reading === 'off', onClick: () => setMailPref('reading', 'off') }, '-',
+    { label: t('mail.settings.focused'), checked: prefs.focused, onClick: () => setMailPref('focused', !prefs.focused) },
+    { label: t('mail.settings.threaded'), checked: prefs.threaded, onClick: () => setMailPref('threaded', !prefs.threaded) },
+    { label: t('mail.myDay.title'), checked: prefs.myDay, onClick: () => setMailPref('myDay', !prefs.myDay) },
+  ];
+
+  useEffect(() => {
+    wm.setMenus(wid, [
+      { label: t('mail.menu.file'), items: [
+        { label: t('mail.new'), hint: '❖N', onClick: () => compose() },
+        { label: t('mail.menu.addAccount'), onClick: () => setSheet('setup') },
+        { label: t('mail.menu.accounts'), onClick: () => setSheet('accounts') },
+        { label: t('mail.settings.title'), hint: '❖,', onClick: () => openSettings() }, '-',
+        { label: t('mail.menu.sync'), onClick: act.sync },
+      ] },
+      { label: t('mail.menu.view'), items: [
+        ...['mail', 'calendar', 'contacts', 'tasks'].map((k) => ({ label: t(`mail.rail.${k}`), checked: rail === k, onClick: () => setRail(k) })), '-',
+        ...viewItems,
+      ] },
+      { label: t('mail.menu.message'), items: [
+        { label: t('mail.reply'), hint: '❖R', onClick: act.reply, disabled: !msg },
+        { label: t('mail.replyAll'), hint: '❖⇧R', onClick: act.replyAll, disabled: !msg },
+        { label: t('mail.forward'), hint: '❖J', onClick: act.forward, disabled: !msg }, '-',
+        { label: t('mail.archive'), hint: '❖E', onClick: () => act.archive(), disabled: !sel },
+        { label: t('mail.delete'), hint: '⌦', onClick: () => act.remove(), disabled: !sel },
+        { label: t('mail.junk'), onClick: () => act.junk(), disabled: !sel },
+        { label: t('mail.markUnread'), onClick: () => act.unread(), disabled: !sel },
+        { label: t('mail.flag'), onClick: () => act.flag(), disabled: !sel },
+        { label: sel?.pinned ? t('mail.unpin') : t('mail.pin'), onClick: () => act.pin(), disabled: !sel },
+      ] },
+    ]);
+  });
+
+  const railMore = [
+    { label: t('mail.settings.title'), onClick: () => openSettings() },
+    { label: t('mail.menu.addAccount'), onClick: () => setSheet('setup') },
+    { label: t('mail.menu.accounts'), onClick: () => setSheet('accounts') }, '-',
+    { label: t('mail.rail.openCalendar'), onClick: () => wm.open('calendar') },
+    { label: t('mail.rail.openContacts'), onClick: () => wm.open('contacts') },
+    { label: t('mail.rail.openReminders'), onClick: () => wm.open('reminders') },
+  ];
+  const pane = (
+    <FolderPane folders={folders} cfg={cfg} st={st} src={src} onSrc={go} names={names} scope={scope} profiles={profiles} profile={cfg.profile}
+      onProfile={setProfile} onToggleAccount={toggleAccount} onToggleFolder={toggleFolder} onSheet={setSheet}
+      rail={rail} onRail={setRail} more={railMore} width={sideW} fill={side.narrow} />
+  );
+
+  // the band's color: the account in view, else the theme's accent
+  const viewAcct = src.kind === 'folder' ? src.acct : scope && scope.length === 1 ? scope[0] : null;
+  const band = accountColor(accounts.find((a) => a.id === viewAcct)) || th.accent;
+  const reading1 = single && opened && !!sel;   // one pane at a time, showing the message
+  const wide = rootW >= 1180;                   // the command bar's labels
+  const lumo = !!writingReady();                // Summarize inbox: Stage 4; shown (off) only where Lumo can write
+  const commandBar = (
+    <Toolbar style={{ gap: 2, paddingHorizontal: 8 }}>
+      {side.narrow ? <SidebarToggle shown={side.shown} onClick={side.toggle} /> : null}
+      {reading1 ? <ToolbarButton icon={direction() === 'rtl' ? '›' : '‹'} iconSize={20} title={t('files.menu.back')} onClick={() => setOpened(false)} /> : null}
+      <Button primary small icon="✎" label={t('mail.compose.newMessage')} onClick={() => compose()} style={{ marginHorizontal: 4 }} />
+      <ToolbarButton icon={<Glyph kind="trash" size={16} color={th.text} />} label={wide ? t('mail.delete') : undefined} title={t('mail.delete')} disabled={!sel} onClick={() => act.remove()} />
+      <ToolbarButton icon={<Glyph kind="archive" size={16} color={th.text} />} label={wide ? t('mail.archive') : undefined} title={t('mail.archive')} disabled={!sel} onClick={() => act.archive()} />
+      {sel ? <MenuButton icon={<Glyph kind="folder" size={16} color={th.text} />} label={wide ? t('mail.moveTo') : undefined} title={t('mail.moveTo')} items={moveItems(sel)} />
+        : <ToolbarButton icon={<Glyph kind="folder" size={16} color={th.text} />} label={wide ? t('mail.moveTo') : undefined} title={t('mail.moveTo')} disabled />}
+      {sel ? <MenuButton icon="⚑" label={wide ? t('mail.flag') : undefined} title={t('mail.flag')} items={flagItems(sel)} />
+        : <ToolbarButton icon="⚑" label={wide ? t('mail.flag') : undefined} title={t('mail.flag')} disabled />}
+      <ToolbarButton icon={<RailGlyph kind="mail" size={16} color={th.text} />} label={wide ? t('mail.markUnreadShort') : undefined} title={t('mail.markUnread')} disabled={!sel} onClick={() => act.unread()} />
+      <ToolbarButton icon="⟳" label={wide ? t('mail.sync') : undefined} title={t('mail.menu.sync')} onClick={act.sync} />
+      <MenuButton icon="⋯" title={t('mail.more')} items={[
+        { label: t('mail.reply'), disabled: !msg, onClick: act.reply },
+        { label: t('mail.replyAll'), disabled: !msg, onClick: act.replyAll },
+        { label: t('mail.forward'), disabled: !msg, onClick: act.forward }, '-',
+        { label: sel?.pinned ? t('mail.unpin') : t('mail.pin'), disabled: !sel, onClick: () => act.pin() },
+        { label: t('mail.category'), disabled: !sel, onClick: () => setSheet({ menu: 'labels' }) },
+        { label: t('mail.junk'), disabled: !sel, onClick: () => act.junk() }, '-',
+        { label: t('mail.settings.title'), onClick: () => openSettings() },
+      ]} />
+      <ToolbarSpacer />
+      {lumo ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} disabled /> : null}
+      <ToolbarButton icon={<RailGlyph kind="panel" size={16} color={prefs.myDay ? th.accent : th.text} />} active={prefs.myDay} title={t('mail.myDay.title')}
+        onClick={() => setMailPref('myDay', !prefs.myDay)} />
+    </Toolbar>
+  );
+
+  const listTitle = src.kind === 'search' ? t('mail.search.results', { q: src.q }) : src.kind === 'unified'
+    ? (src.label ? categoryName(src.label, cfg) : src.filter === 'unread' ? t('mail.unread') : src.filter === 'flagged' ? t('mail.flagged')
+      : src.folder && src.folder !== 'inbox' ? t(`mail.folder.${src.folder}`) : t('mail.unifiedInbox'))
+    : folderName(acctFolders(src.acct).find((f) => f.name === src.folder) || { display: src.folder || '' });
+  const tabs = prefs.focused && focusApplies(src, specialOf);
+  // the account's color on each row, when more than one account shows
+  const inView = scope ? accounts.filter((a) => scope.includes(a.id)) : accounts;
+  const colors = inView.length > 1 ? new Map(inView.map((a) => [a.id, accountColor(a)]).filter(([, c]) => c)) : null;
+  const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf };
+
+  const rowMenu = (it, e) => {
+    const [x0, y0] = rootRef.current ? lord.getLayout(rootRef.current.id) : [0, 0];
+    setCtx({ x: (e?.x ?? x0) - x0, y: (e?.y ?? y0) - y0, items: [
+      { label: it.pinned ? t('mail.unpin') : t('mail.pin'), onClick: () => act.pin(it) },
+      { label: t('mail.flag'), submenu: flagItems(it) },
+      { label: t('mail.markUnread'), onClick: () => act.unread(it) },
+      { label: t('mail.category'), submenu: CATEGORY_COLORS.map((c, i) => ({ label: categoryName(i + 1, cfg), dot: c, checked: (it.labels || []).includes(i + 1), onClick: () => act.label(i + 1, it) })) },
+      { label: t('mail.moveTo'), submenu: moveItems(it) }, '-',
+      { label: t('mail.archive'), onClick: () => act.archive(it) },
+      { label: t('mail.junk'), onClick: () => act.junk(it) },
+      { label: t('mail.delete'), danger: true, onClick: () => act.remove(it) },
+    ] });
+  };
+
+  const noAccounts = !accounts.length;
+  const listCol = (style) => (
+    <View style={style}>
+      {prefs.reading === 'right' && !single ? <Hairline edge="end" /> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 42 }}>
+        {tabs ? (
+          <Segmented small appearance="neutral" value={prefs.tab} onChange={(v) => setMailPref('tab', v)}
+            options={[['focused', t('mail.tab.focused')], ['other', t('mail.tab.other')]]} />
+        ) : null}
+        <Text style={{ flex: 1, fontSize: tabs ? 12 : 15, fontWeight: tabs ? 500 : 600, color: tabs ? th.textDim : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: tabs ? 'end' : 'start' }}>{listTitle}</Text>
+      </View>
+      <View style={{ height: 1, backgroundColor: th.separator }} />
+      {!mailAvailable() ? <Text style={{ margin: 16, fontSize: 13, color: th.textDim }}>{t('mail.unavailable')}</Text>
+        : noAccounts ? (
+          <View style={{ margin: 18, gap: 10 }}>
+            <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.noAccounts')}</Text>
+            <Button primary label={t('mail.addAccount')} onClick={() => setSheet('setup')} />
+          </View>
+        ) : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs}
+          onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />}
+    </View>
+  );
+  const readingPane = (style) => (
+    <View ref={readingRef} style={style}>
+      {prefs.reading === 'bottom' && !single ? <Hairline edge="top" /> : null}
+      {msg ? (
+        <ScrollView key={`${msg.acct}|${msg.folder}|${msg.uid}`} style={{ flex: 1 }}>
+          <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 12 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
+              <Text style={{ flex: 1, fontSize: 20, fontWeight: 600, color: th.text, lineHeight: 26, direction: textDirection(msg.subject || '') }}>{msg.subject || t('mail.noSubject')}</Text>
+              <ToolbarButton small icon="↩" title={t('mail.reply')} onClick={act.reply} />
+              <ToolbarButton small icon="⇇" title={t('mail.replyAll')} onClick={act.replyAll} />
+              <ToolbarButton small icon="↪" title={t('mail.forward')} onClick={act.forward} />
+            </View>
+            {(sel?.labels || []).length ? (
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                {sel.labels.map((l) => <View key={l} style={{ paddingHorizontal: 8, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: `${CATEGORY_COLORS[l - 1]}44` }}><Text style={{ fontSize: 11, color: th.text }}>{categoryName(l, cfg)}</Text></View>)}
+              </View>
+            ) : null}
+            {thread.length > 1 ? thread.filter((x) => !(x.folder === msg.folder && x.uid === msg.uid)).map((x) => (
+              <ThreadItem key={`${x.folder}|${x.uid}`} it={x} expanded={expanded[`${x.folder}|${x.uid}`]} onToggle={() => setExpanded((e) => ({ ...e, [`${x.folder}|${x.uid}`]: !e[`${x.folder}|${x.uid}`] }))}
+                width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} />
+            )) : null}
+            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} />
+          </View>
+        </ScrollView>
+      ) : (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 }}>
+          <Text style={{ fontSize: 40, color: th.textDim, opacity: 0.6 }}>✉</Text>
+          <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'center' }}>{loadErr || t('mail.noSelection')}</Text>
+        </View>
+      )}
+    </View>
+  );
+
+  let body;
+  if (single) body = reading1 ? readingPane({ flex: 1, minWidth: 0 }) : listCol({ flex: 1, minWidth: 0 });
+  else if (prefs.reading === 'bottom') {
+    body = (
+      <View style={{ flex: 1, minWidth: 0 }}>
+        {listCol({ flex: 1, minHeight: 120 })}
+        {readingPane({ height: Math.max(180, Math.round((rootH - 90) * 0.55)) })}
+      </View>
+    );
+  } else body = <View style={{ flex: 1, flexDirection: 'row', minWidth: 0 }}>{listCol({ width: listW })}{readingPane({ flex: 1, minWidth: 0 })}</View>;
+
+  const views = { calendar: CalendarApp, contacts: ContactsApp, tasks: RemindersApp };
+  const View2 = views[rail];
+  return (
+    <View ref={rootRef} style={{ flex: 1, backgroundColor: th.windowBg }}>
+      <TitleBand color={band} q={q} onQ={onQ} onCancel={() => { setQ(''); setSrc({ kind: 'unified', folder: 'inbox' }); }} />
+      {rail === 'mail' ? commandBar : null}
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        {View2 ? <Rail vertical rail={rail} onRail={setRail} more={railMore} /> : side.narrow ? null : pane}
+        {View2 ? <View style={{ flex: 1, minWidth: 0 }}><View2 /></View> : body}
+        {rail === 'mail' && prefs.myDay && rootW >= MYDAY_AT ? <MyDay onOpen={setRail} /> : null}
+      </View>
+      {rail === 'mail' && side.narrow && side.shown ? <SidebarOverlay width={sideW} top={80} onClose={side.close}>{pane}</SidebarOverlay> : null}
+      {ctx ? <ContextMenu x={ctx.x} y={ctx.y} items={ctx.items} onClose={() => setCtx(null)} bounds={{ w: rootW, h: rootH }} /> : null}
+      {sheet === 'setup' && <AccountSetup onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} />}
+      {sheet && sheet.setup === 'dav' && <AccountSetup kind="dav" preset={sheet.preset} onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} />}
+      {(sheet === 'accounts' || (sheet && typeof sheet.accounts === 'string')) && (
+        <AccountsPanel key={sheet.accounts ? `${sheet.accounts}|${sheet.confirm}` : 'all'} initial={sheet.accounts || null} confirm={!!sheet.confirm}
+          onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} onAdd={() => setSheet('setup')} onPassword={(id) => setSheet({ password: id })} onSignIn={(id) => setSheet({ signin: id })} />
+      )}
+      {typeof sheet === 'object' && sheet?.cert && <CertDialog cert={sheet.cert} onClose={() => setSheet(null)} />}
+      {!sheet && st.certs[0] && <CertDialog cert={st.certs[0]} onClose={() => mailStatus.set((s) => ({ ...s, certs: s.certs.slice(1) }))} />}
+      {typeof sheet === 'object' && sheet?.password && <PasswordPrompt acct={sheet.password} onClose={() => setSheet(null)} />}
+      {typeof sheet === 'object' && sheet?.signin && <SignInAgain acct={sheet.signin} onClose={() => setSheet(null)} />}
+      {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
+      {typeof sheet === 'object' && sheet?.menu === 'labels' && (
+        <Sheet width={280}>
+          <Text style={{ fontSize: 14, fontWeight: 700, color: th.text }}>{t('mail.category')}</Text>
+          {CATEGORY_COLORS.map((c, i) => (
+            <View key={c} onClick={() => { act.label(i + 1); setSheet(null); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 6 }}>
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c }} />
+              <Text style={{ flex: 1, fontSize: 13, color: th.text }}>{categoryName(i + 1, cfg)}</Text>
+              {(sel?.labels || []).includes(i + 1) ? <Text style={{ color: th.accent }}>✓</Text> : null}
+            </View>
+          ))}
+          <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Button label={t('mail.close')} onClick={() => setSheet(null)} /></View>
+        </Sheet>
+      )}
+    </View>
+  );
+}

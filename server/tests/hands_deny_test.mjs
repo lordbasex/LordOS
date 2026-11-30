@@ -49,6 +49,12 @@ yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{den
   const all = (src.match(/<Sheet\b/g) || []).length, denied = (src.match(/<Sheet( width=\{\d+\})? handsDeny>/g) || []).length;
   yes('Mail\'s setup sheets are handsDeny', all >= 7 && denied === all);
 }
+{   // (Mail roadmap stage 1) Mail's Settings window: Accounts and Privacy & security are the person's own, as the accounts panel
+  const src = readFileSync(`${root}apps/mail/Settings.jsx`, 'utf8');
+  yes('Mail Settings → Accounts is handsDeny', /\{ id: 'accounts', Comp: Accounts, handsDeny: true \}/.test(src));
+  yes('Mail Settings → Privacy & security is handsDeny', /\{ id: 'privacy', Comp: Privacy, handsDeny: true \}/.test(src));
+  yes('Mail Settings applies a section\'s handsDeny', /<View handsDeny=\{sec\.handsDeny \|\| undefined\}/.test(src));
+}
 yes('every app window uses appDeny', /handsDeny=\{appDeny\(app\.id\)\}/.test(readFileSync(`${root}sdk/components.jsx`, 'utf8')));
 yes('every destructive confirmation is handsDeny', /handsDeny=\{handsDeny \?\? !!destructive\}/.test(readFileSync(`${root}sdk/controls.jsx`, 'utf8')));
 yes('the trust dialog is handsDeny', /ConfirmDialog cautious handsDeny/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')));

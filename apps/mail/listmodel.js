@@ -116,3 +116,14 @@ export function scrollFor(top, row, y, h) {
 
 // a search result in the active profile (scope: its account ids, or null for every account)
 export const inScope = (it, scope) => !scope || (!!it && scope.includes(String(it.acct)));
+
+// the cuts for a list loaded whole (a search, newest first): for each bound, how many items are as new or newer
+export function cutsOf(dates, bounds) {
+  const out = [];
+  let at = 0;
+  for (const b of bounds) {
+    while (at < dates.length && dates[at] >= b.ms) at++;
+    out.push(at);
+  }
+  return out;
+}

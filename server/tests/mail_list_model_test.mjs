@@ -1,7 +1,7 @@
 // Mail's message list: the request and the date sections over the virtual list (apps/mail/listmodel.js), from server/:
 // node tests/mail_list_model_test.mjs
 import assert from 'node:assert/strict';
-import { dateBounds, listArgs, focusApplies, sections, layout, itemTop, visible, scrollFor, inScope } from '../../apps/mail/listmodel.js';
+import { dateBounds, listArgs, focusApplies, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf } from '../../apps/mail/listmodel.js';
 
 // ---- the bounds: today, yesterday, this week, this month, newest first ----
 const wed = new Date(2026, 10, 25, 15, 30);            // Wednesday 25 November 2026
@@ -87,5 +87,10 @@ for (const y of [0, 40000, 400000, big.height - 700]) {
 assert.equal(scrollFor(100, ROW, 0, 500), 0);
 assert.equal(scrollFor(600, ROW, 0, 500), 180);
 assert.equal(scrollFor(40, ROW, 200, 500), 40);
+
+// a list loaded whole (a search): its own cuts
+const day = 86400000, t0 = b[0].ms;
+assert.deepEqual(cutsOf([t0 + 5, t0 + 1, t0 - 10, t0 - 2 * day, t0 - 40 * day], b), [2, 3, 3 + (t0 - 2 * day >= b[2].ms ? 1 : 0), 4]);
+assert.deepEqual(cutsOf([], b), [0, 0, 0, 0]);
 
 console.log('mail-list-model-test: ok');

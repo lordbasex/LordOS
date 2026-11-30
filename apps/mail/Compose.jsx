@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
+import { mailPrefs } from './prefs.js';
 
 // An attachment is a path (Mail in the session) or { fd, name, size } (Mail in its own process: a
 // file from the system dialog, or a cached attachment lord-server opened for it).
@@ -101,7 +102,8 @@ export function Compose({ draft: initial }) {
     const a = accounts.find((x) => x.id === acct);
     let body = initial?.body || '';
     if (a?.signature && !initial?.noSignature) body = `${body ? '' : '\n\n'}${body.startsWith('\n') ? '' : ''}\n\n-- \n${a.signature}${body ? `\n\n${body}` : ''}`.replace(/^\n\n\n/, '\n\n');
-    return { to: [], cc: [], bcc: [], subject: '', format: 'rich', attachments: [], ...initial, acct, body };
+    // new messages start in the format chosen in Settings → Composing (Mail's view file)
+    return { to: [], cc: [], bcc: [], subject: '', format: mailPrefs.get().compose, attachments: [], ...initial, acct, body };
   });
   const [showCc, setShowCc] = useState(!!(initial?.cc?.length || initial?.bcc?.length));
   const [preview, setPreview] = useState(true);
