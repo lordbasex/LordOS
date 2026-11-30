@@ -76,9 +76,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Spelling & Languages** (Settings): autocorrect with the person's replacements (case kept), a capital at a sentence's
     start and the spell checker's one close suggestion (Backspace right after puts the word back); each paragraph's
     language in the status line; the misspelled-word count and a question before sending (on by default); the person's
-    dictionary. *Isolated system apps have no `lord.spell` and no writing model, so in Mail's own process the wavy lines,
-    the suggestions, the dictionary and "Create with Lumo" for signatures wait for a broker path, which needs the
-    maintainer's security decision; replacements and capitals work.*
+    dictionary. In the isolated Mail these come through the broker (next item).
+  - **The spell checker and ✨ AI Writing for the isolated system apps** (approved by the maintainer on 2026-11-30 for every
+    system app; AGENTS.md): two broker ops, `BOP_SPELL` and `BOP_WRITING` (`server/src/sec/brokerspell.c`, app side
+    `server/src/ui/js_brokerspell.c`), give an isolated system app the same `lord.spell` and `lord.writing` calls as the
+    desktop's fields, so the isolated Mail now has the wavy lines, the suggestions on a right click, autocorrect's close
+    suggestion, the misspelled count, the question before sending and the person's dictionary. Closed verbs, parsed
+    strictly in C: the languages, the model and the Writing switch stay the shell's; each connection takes only its own
+    jobs (at most 16 spell and 4 writing jobs open; dropped and cancelled when it closes); `llm/writing.c`'s fixed actions
+    only; the person's dictionary is never changed on an AI agent's input. A third-party app (.lpk) is refused and its
+    process has neither call. Tests: `build/brokerspell-test` (52 checks with 20,000 random payloads, also under
+    ASan/UBSan) and the `mail_compose_scene` with the app-mode shapes.
+  - **✨ Create with Lumo** (Settings → Signatures, the ✨ button of a signature's format bar): a name (the account's to
+    begin with), a role, a company and other details become a short signature written on this computer by a new fixed
+    Writing action, "signature" (`llm/writing.c`: only the details given, never an invented phone, address or link; two
+    worked examples; `build/llm-engine-test`), shown as it streams; Use puts it into the signature, nothing is added before
+    (`apps/mail/SigLumo.jsx`, `siglumomodel.js`, `tests/mail_siglumo_test.mjs`). Strings in all 35 languages.
   - **Fixed on the way:** a delayed or scheduled send dropped the original's \Answered / $Forwarded flag and left the draft
     in Drafts (the outbox now keeps `original`, `draftUid`, `draftFolder`, `noSent`); the sender thread waited up to 30 s
     for a message that was due (it now wakes at the earliest due time and when a password arrives).

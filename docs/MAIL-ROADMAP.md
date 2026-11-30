@@ -79,10 +79,10 @@ HTML with a plain-text alternative and inline parts; Markdown and plain text sta
 the old one migrated); templates; Undo send (5–30 s); schedule send (presets, a day, a time, a time zone) through
 lord-maild's outbox with the Scheduled folder (Edit, Send now, Change time, Cancel), sent at the next start; follow-ups kept
 by lord-maild (remind or send again); autocorrect (replacements, capitals, one close suggestion), per-paragraph language and
-the warning before sending. Microsoft accounts use the same local queue until Stage 5. **Waiting for a security decision:**
-spelling's wavy lines, the spell checker's suggestions and the person's dictionary, and "Create with Lumo", need `lord.spell`
-and the writing model in isolated system apps (a broker path that doesn't exist yet); they work where Mail runs in the
-desktop's process. Not yet: social-network links as a menu (plain links cover them), a check on the dev VM with a real account.
+the warning before sending. Microsoft accounts use the same local queue until Stage 5. **Stage 2 is complete (0.8.9.6.4,
+in development):** spelling's wavy lines, the spell checker's suggestions and the person's dictionary, the misspelled count and
+"✨ Create with Lumo" reach the isolated Mail through the broker (`BOP_SPELL`, `BOP_WRITING`, `server/src/sec/brokerspell.c`;
+approved by the maintainer on 2026-11-30 for every system app). Not yet: social-network links as a menu (plain links cover them), a check on the dev VM with a real account.
 
 - **A true WYSIWYG rich text editor**, with no visible marks: bold, italic, underline, color, fonts, lists, links,
   quotes and images. Markdown and plain text stay as modes.

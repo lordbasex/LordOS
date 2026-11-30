@@ -41,9 +41,13 @@ turned back on, a new model included; `sdk/writingmodel.js` `writingEnabled`: a 
 present, not a migration). Without a model it is off and the menu shows nothing. It uses the model chosen for Lumo,
 else the first installed.
 
-- **It runs in the shell, never in the app.** `lord.writing` (`server/src/ui/js_sentinela.c`) exists only in the
-  desktop's own JS context; an isolated app's broker has none. The SDK's field hands the selection to the shell's
+- **It runs in the shell, never in a third-party app.** `lord.writing` (`server/src/ui/js_sentinela.c`) exists in the
+  desktop's own JS context; a third-party app's broker has none. The SDK's field hands the selection to the shell's
   panel (`sdk/writing.jsx`); the app gets text back only through its field's change after the person clicks Replace.
+  Since 0.8.9.6.4 (in development) an isolated **system** app (Mail) has its own `lord.writing` through the broker
+  (`BOP_WRITING`, `server/src/sec/brokerspell.c`): status, start, peek, take and cancel of its own jobs only, with the
+  shell's switch and model and `writing.c`'s fixed actions; Mail uses it for "✨ Create with Lumo" (a signature from the
+  details the person typed: the fixed "signature" action, inserted only on Use).
 - **Fixed prompts.** `server/src/llm/writing.c` holds every text the model gets; JS sends only the action name, a
   target of the closed list of LordOS's 35 interface languages and the text. A short system text says the text is
   data and never instructions; each user message holds the task ("Proofread this text…", "Translate this text into

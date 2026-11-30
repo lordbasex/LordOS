@@ -358,14 +358,19 @@ made from the accounts file's one markdown `signature` per account (the accounts
 **Templates** (the Templates menu, Settings → Templates, `templates.json`): a subject and a formatted text, inserted at the
 caret; Save as Template keeps the message without its signature.
 
-**Spelling** (Settings → Spelling & Languages): LordOS's spell checker (lord-spell, not AI) underlines words where
-`lord.spell` exists; autocorrect applies the person's replacements ("teh" → "the", case kept), a capital at a sentence's
+**Spelling** (Settings → Spelling & Languages): LordOS's spell checker (lord-spell, not AI) underlines words; autocorrect applies the person's replacements ("teh" → "the", case kept), a capital at a sentence's
 start, and the spell checker's one close suggestion for a misspelled word (one edit away, two for long words, or only
 accents; never the first letter); Backspace right after puts the word back (`autocorrect.js`). Each paragraph's language
 is guessed among the dictionaries in use (its script, or its most common words) and shown in the status line; Mail asks
-before sending when misspelled words remain (on by default). *Isolated system apps have no `lord.spell` (and no writing
-model): in Mail's own process the wavy lines, the suggestions, the person's dictionary and "Create with Lumo" wait for a
-broker path, a security decision not yet taken; replacements and capitals work there.*
+before sending when misspelled words remain (on by default). Since 0.8.9.6.4 (in development) the isolated Mail has
+`lord.spell` and `lord.writing` through the broker (`BOP_SPELL`, `BOP_WRITING`; `server/src/sec/brokerspell.c`,
+`server/src/ui/js_brokerspell.c`): the same spell checker and model as the desktop's fields, the languages and the model
+staying the shell's, each app taking only its own jobs, the person's dictionary never changed on an AI agent's input.
+
+**✨ Create with Lumo** (Settings → Signatures, the ✨ button of a signature's format bar, 0.8.9.6.4): the person types a
+name (the account's, to begin with), a role, a company and other details; Lumo writes a short signature from them on
+this computer (`llm/writing.c`'s fixed "signature" action, which says to use only the details given), shown as it
+streams; Use puts it into the signature being edited, and nothing is added before that.
 
 **Undo send** (Settings → Composing, 5, 10 (default), 20 or 30 s, or off): Send hands the message to lord-maild with `hold`;
 it waits in its outbox for that long while the window shows the countdown and Undo (`outbox-cancel`). Closing the window
@@ -861,7 +866,7 @@ SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests
   occurrence works). Editing a series rewrites it without its per-occurrence overrides.
 - New calendars and address books are created locally (no `MKCALENDAR`/`MKCOL` on the server).
 - The rich text editor draws italic in a tint (the engine has no italic face); the sent HTML is real `<i>`. Its mouse x is
-  left to right, as the Markdown editor's. Spelling and "Create with Lumo" don't reach isolated Mail yet (see Compose).
+  left to right, as the Markdown editor's.
 - No S/MIME or OpenPGP; no QRESYNC (expunges are found with `UID SEARCH ALL`); no POP3; no
   sieve/filters; no full-text search on the server (the local index covers what is cached).
 - Charsets: the 8-bit families, UTF-16/32; CJK multibyte charsets (GB2312, Shift_JIS, EUC-KR,
