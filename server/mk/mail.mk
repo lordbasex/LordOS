@@ -1,8 +1,8 @@
 # Mail, Calendar, Contacts and Reminders (docs/MAIL.md). lord-maild is the sandboxed helper that
 # speaks IMAP, SMTP, CalDAV and CardDAV; with lord-sessiond it is the only binary linking OpenSSL.
-MAIL_PARSE := src/mail/folderrole.c src/mail/xml.c src/mail/mime.c src/mail/html.c src/mail/imapp.c src/mail/ical.c src/mail/vcard.c src/mail/davutil.c src/mail/focus.c
+MAIL_PARSE := src/mail/folderrole.c src/mail/xml.c src/mail/mime.c src/mail/html.c src/mail/imapp.c src/mail/ical.c src/mail/vcard.c src/mail/davutil.c src/mail/focus.c src/mail/compose.c src/mail/outbox.c
 MAIL_HDR := $(wildcard src/mail/*.h) src/doc/wire.h src/sec/json.h src/ui/tzif.h
-# parsers: IMAP, MIME, HTML sanitizer, iCalendar, vCard and XML, with a small fuzzer (tests/mail_test.c)
+# parsers: IMAP, MIME, HTML sanitizer, iCalendar, vCard and XML, composing, outbox and follow-up entries, with a small fuzzer (tests/mail_test.c)
 test: build/mail-test
 # (Microsoft sign-in) XOAUTH2, the token JSON, PKCE: src/mail/oauth.c, oauthpkce.c (SHA-256 from pkg/crypto.c)
 MAIL_OAUTH_T := src/mail/oauth.c src/mail/oauthpkce.c src/pkg/crypto.c
@@ -46,7 +46,7 @@ mail-asan: build/mailnet-test-asan
 # lord-maild: the sandboxed helper (IMAP, SMTP, CalDAV, CardDAV). With lord-sessiond, the only
 # binary that links OpenSSL; built when its headers are there (MAILNET).
 LMD_SRC := src/mail/maild.c src/mail/store.c src/mail/search.c src/mail/imap.c src/mail/imapio.c src/mail/smtp.c \
-           src/mail/msgview.c src/mail/http.c src/mail/dav.c src/mail/pim.c src/mail/net.c src/mail/snpf.c $(MAIL_PARSE) \
+           src/mail/msgview.c src/mail/outboxd.c src/mail/http.c src/mail/dav.c src/mail/pim.c src/mail/net.c src/mail/snpf.c $(MAIL_PARSE) \
            src/mail/oauth.c src/mail/oauthm.c src/mail/oauthnet.c \
            src/doc/wire.c src/sec/json.c src/sec/sandbox.c src/sec/cgroup.c src/ui/tzif.c
 ifeq ($(MAILNET),1)

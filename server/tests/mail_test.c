@@ -13,6 +13,9 @@
 #include "mail/focus.h"
 #include "mail/oauth.h"
 #include "mail/oauthpkce.h"
+#include "mail/compose.h"
+#include "mail/outbox.h"
+#include "ui/tzif.h"
 #include "sec/json.h"
 #include "doc/wire.h"
 
@@ -22,6 +25,8 @@
 #include <time.h>
 #include <unistd.h>
 #include <ctype.h>
+#include <math.h>
+#include <sys/mman.h>
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
@@ -1647,11 +1652,443 @@ static void test_focus(void) {
     }
 }
 
+/* ---- composing (compose.c): inline images, signature images, attachments ---- */
+
+static int mem_file(const char *name, const void *data, size_t n) {
+    int fd = memfd_create(name, MFD_CLOEXEC);
+    if (fd >= 0 && n && write(fd, data, n) != (ssize_t)n) { close(fd); return -1; }
+    return fd;
+}
+
+static const unsigned char PNG1[] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13, 'I', 'H', 'D', 'R', 1, 2, 3 };
+
+static char *sig_loader(const char *id, size_t *n, void *u) {
+    (void)u;
+    if (strcmp(id, "0123456789abcdef.png")) return NULL;
+    char *b = malloc(sizeof PNG1);
+    memcpy(b, PNG1, sizeof PNG1);
+    *n = sizeof PNG1;
+    return b;
+}
+
+static char *compose_json(const char *json, const int *fds, int nfds, int *natt, char *err, size_t *len) {
+    JDoc d;
+    if (json_parse(json, strlen(json), &d, NULL, 0)) return NULL;
+    char msgid[300];
+    char *m = compose_build("Ana Pérez", "ana@example.org", d.root, fds, nfds, sig_loader, NULL, 1764460800, len, msgid, sizeof msgid, natt, err, 200);
+    json_free(&d);
+    return m;
+}
+
+static void test_compose(void) {
+    /* validators */
+    CHECK(compose_cid_ok("img1") && compose_cid_ok("a.b_c-9") && !compose_cid_ok("") && !compose_cid_ok("a b") && !compose_cid_ok("<x>") && !compose_cid_ok("a@b"));
+    char longcid[80];
+    memset(longcid, 'a', 65); longcid[65] = 0;
+    CHECK(!compose_cid_ok(longcid));
+    longcid[64] = 0;
+    CHECK(compose_cid_ok(longcid));
+    CHECK(sigimg_id_ok("0123456789abcdef.png") && sigimg_id_ok("ffffffffffffffff.jpg") && sigimg_id_ok("0000000000000000.gif"));
+    CHECK(!sigimg_id_ok("../456789abcdef.png") && !sigimg_id_ok("0123456789ABCDEF.png") && !sigimg_id_ok("0123456789abcdef.svg") && !sigimg_id_ok("0123456789abcdef.png/") &&
+          !sigimg_id_ok("0123456789abcde.png") && !sigimg_id_ok("") && !sigimg_id_ok(NULL) && !sigimg_id_ok("0123456789abcdef.bmp") && !sigimg_id_ok("0123456789abcdef_png"));
+    CHECK(compose_email_ok("a@b.c") && !compose_email_ok("a b@c") && !compose_email_ok("a@b@c") && !compose_email_ok("@b") && !compose_email_ok("a@") &&
+          !compose_email_ok("a@b\r\nBcc: x@y") && !compose_email_ok("<a@b>") && !compose_email_ok(NULL));
+    CHECKS(img_sniff_ext(PNG1, sizeof PNG1), "png");
+    CHECKS(img_sniff_ext((const unsigned char *)"\xff\xd8\xff\xe0", 4), "jpg");
+    CHECKS(img_sniff_ext((const unsigned char *)"GIF89a..", 8), "gif");
+    CHECK(!img_sniff_ext((const unsigned char *)"<svg", 4) && !img_sniff_ext((const unsigned char *)"\x89PN", 3) && !img_sniff_ext(NULL, 0));
+    char sid[24];
+    sigimg_name(PNG1, sizeof PNG1, "png", sid, sizeof sid);
+    CHECK(sigimg_id_ok(sid));
+
+    /* two inline images (a picked file and a signature image) and one attachment */
+    int fds[2] = { mem_file("pic", PNG1, sizeof PNG1), mem_file("doc", "hello attachment\n", 17) };
+    const char *req = "{\"to\":[{\"email\":\"bo@example.net\",\"name\":\"Bo\"}],\"subject\":\"Fotos\\r\\nBcc: evil@x.example\",\"text\":\"see the picture\","
+                      "\"html\":\"<p>see <img src=\\\"cid:img1\\\"></p><p><img src=\\\"cid:sig1\\\"></p>\","
+                      "\"attachments\":[{\"name\":\"pic.png\",\"type\":\"image/png\",\"cid\":\"img1\"},{\"name\":\"../../notes.txt\",\"type\":\"text/plain\"}],"
+                      "\"sigImages\":[{\"cid\":\"sig1\",\"id\":\"0123456789abcdef.png\"}]}";
+    int natt = -1;
+    char err[200] = "";
+    size_t len = 0;
+    char *m = compose_json(req, fds, 2, &natt, err, &len);
+    CHECK(m != NULL);
+    CHECK(natt == 1);
+    if (m) {
+        MimeMsg *mm = malloc(sizeof *mm);
+        mime_parse(m, len, mm);
+        CHECKS(mm->parts[0].type, "multipart");
+        CHECKS(mm->parts[0].subtype, "mixed");
+        int related = 0, html = 0, img1 = 0, sig1 = 0, real = 0, inl = 0;
+        for (int i = 0; i < mm->nparts; i++) {
+            const MimePart *p = &mm->parts[i];
+            if (!strcmp(p->type, "multipart") && !strcmp(p->subtype, "related")) related = 1;
+            if (!strcmp(p->type, "text") && !strcmp(p->subtype, "html")) html = 1;
+            if (!strcmp(p->cid, "img1") && !strcmp(p->disposition, "inline")) img1 = 1;
+            if (!strcmp(p->cid, "sig1") && !strcmp(p->disposition, "inline") && !strcmp(p->subtype, "png")) {
+                sig1 = 1;
+                size_t dl;
+                char *dd = mime_decode_body(p, &dl);
+                CHECK(dd && dl == sizeof PNG1 && !memcmp(dd, PNG1, dl));
+                free(dd);
+            }
+            if (outbox_file_part(p)) { if (p->cid[0]) inl++; else { real++; CHECKS(p->filename, "notes.txt"); } }
+        }
+        CHECK(related && html && img1 && sig1);
+        CHECK(real == 1 && inl == 2);
+        const char *h; size_t hl; const char *bd; size_t bl;
+        mime_split(m, len, &h, &hl, &bd, &bl);
+        char v[300];
+        CHECK(!mime_header(h, hl, "Bcc", v, sizeof v));              /* a line break in the subject adds no header */
+        CHECK(mime_header(h, hl, "Message-ID", v, sizeof v) && strstr(v, "@example.org>"));
+        free(mm);
+        free(m);
+    }
+    /* no HTML: the picked picture becomes a plain attachment, the signature image is left out */
+    m = compose_json("{\"to\":[{\"email\":\"bo@example.net\"}],\"text\":\"x\",\"attachments\":[{\"name\":\"p.png\",\"cid\":\"img1\"},{\"name\":\"n.txt\"}],"
+                     "\"sigImages\":[{\"cid\":\"sig1\",\"id\":\"0123456789abcdef.png\"}]}", fds, 2, &natt, err, &len);
+    CHECK(m && natt == 2);
+    if (m) {
+        MimeMsg *mm = malloc(sizeof *mm);
+        mime_parse(m, len, mm);
+        int rel = 0, cids = 0;
+        for (int i = 0; i < mm->nparts; i++) { if (!strcmp(mm->parts[i].subtype, "related")) rel = 1; if (mm->parts[i].cid[0]) cids++; }
+        CHECK(!rel && !cids);
+        free(mm);
+        free(m);
+    }
+    /* plain text only, no files: a single part, as before */
+    m = compose_json("{\"to\":[{\"email\":\"bo@example.net\"}],\"text\":\"hi\"}", NULL, 0, &natt, err, &len);
+    CHECK(m && natt == 0 && strstr(m, "Content-Type: text/plain") && !strstr(m, "multipart"));
+    free(m);
+    /* refusals */
+    static const char *const bad[] = {
+        "{\"html\":\"<p>x</p>\",\"attachments\":[{\"cid\":\"a b\"},{}]}",
+        "{\"html\":\"<p>x</p>\",\"attachments\":[{\"cid\":\"<img1>\"},{}]}",
+        "{\"html\":\"<p>x</p>\",\"attachments\":[{\"cid\":\"same\"},{\"cid\":\"same\"}]}",
+        "{\"html\":\"<p>x</p>\",\"attachments\":[{\"cid\":7},{}]}",
+        "{\"html\":\"<p>x</p>\",\"attachments\":[{\"cid\":\"img1\"},{}],\"sigImages\":[{\"cid\":\"img1\",\"id\":\"0123456789abcdef.png\"}]}",
+        "{\"html\":\"<p>x</p>\",\"sigImages\":[{\"cid\":\"s\",\"id\":\"../../../etc/passwd\"}]}",
+        "{\"html\":\"<p>x</p>\",\"sigImages\":[{\"cid\":\"s\",\"id\":\"../456789abcdef.png\"}]}",
+        "{\"html\":\"<p>x</p>\",\"sigImages\":[{\"cid\":\"s\",\"id\":\"fedcba9876543210.png\"}]}",       /* not stored */
+        "{\"html\":\"<p>x</p>\",\"sigImages\":\"x\"}",
+        "{\"html\":\"<p>x</p>\",\"sigImages\":[{},{},{},{},{},{},{},{},{}]}",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        err[0] = 0;
+        char *x = compose_json(bad[i], fds, 2, &natt, err, &len);
+        CHECK(!x && err[0]);
+        if (x) fprintf(stderr, "  accepted: %s\n", bad[i]);
+        free(x);
+    }
+    {
+        JDoc d;
+        json_parse("{}", 2, &d, NULL, 0);
+        char id[100];
+        CHECK(!compose_build("x", "not-an-address", d.root, NULL, 0, NULL, NULL, 0, &len, id, sizeof id, NULL, err, sizeof err));
+        json_free(&d);
+    }
+    /* an unreadable fd */
+    int nofd[1] = { -1 };
+    CHECK(!compose_json("{\"text\":\"x\"}", nofd, 1, &natt, err, &len));
+    close(fds[0]);
+    close(fds[1]);
+}
+
+/* ---- the outbox and follow-ups (outbox.c) ---- */
+
+static void test_outbox(void) {
+    /* jv_write: what is parsed is written back the same */
+    const char *src = "{\"a\":[1,2.5,-3e-7,0.1,true,false,null],\"s\":\"q\\\"\\\\\\n\\u00e9\\ud83d\\ude00\",\"o\":{\"x\":{\"y\":[]}},\"big\":12345678901234}";
+    JDoc d1, d2;
+    CHECK(!json_parse(src, strlen(src), &d1, NULL, 0));
+    JBuf b1, b2;
+    jb_init(&b1); jb_init(&b2);
+    CHECK(!jv_write(&b1, d1.root, 1));
+    CHECK(!json_parse(b1.p, b1.n, &d2, NULL, 0));
+    CHECK(!jv_write(&b2, d2.root, 1));
+    CHECK(b1.n == b2.n && !memcmp(b1.p, b2.p, b1.n));
+    CHECK(json_num(d2.root, "big", 0) == 12345678901234.0 && json_get(d2.root, "a")->kid->next->num == 2.5 && json_get(d2.root, "a")->kid->next->next->next->num == 0.1);
+    json_free(&d1); json_free(&d2); jb_free(&b1); jb_free(&b2);
+
+    /* an entry keeps what deliver() needs after a delay: the original, the draft, noSent, the follow-up */
+    const char *req = "{\"op\":\"send\",\"acct\":\"w1\",\"subject\":\"Hola\",\"to\":[{\"email\":\"bo@example.net\",\"name\":\"Bo\"},{\"email\":\"bad address\"}],"
+                      "\"cc\":[{\"email\":\"cy@example.net\"}],\"bcc\":[{\"email\":\"dee@example.net\"}],"
+                      "\"original\":{\"acct\":\"w1\",\"folder\":\"INBOX\",\"uid\":42,\"forward\":true},\"draftUid\":7,\"draftFolder\":\"Drafts\",\"noSent\":true,"
+                      "\"followUp\":{\"due\":1900000000000,\"resend\":true},\"src\":{\"body\":\"**hi**\",\"n\":[1,2]}}";
+    JDoc rq;
+    CHECK(!json_parse(req, strlen(req), &rq, NULL, 0));
+    JBuf b;
+    jb_init(&b);
+    const char raw[] = "Subject: Hola\r\n\r\nbody\r\n";
+    CHECK(outbox_entry_write(&b, "w1", 1800000000000.0, "<x@y>", rq.root, raw, sizeof raw - 1, json_get(rq.root, "src"), 1, 0) == 0);
+    OutboxEntry e;
+    CHECK(outbox_entry_parse(b.p, b.n, &e) == 0);
+    if (e.doc.mem) {
+        CHECKS(e.acct, "w1");
+        CHECK(e.send_at == 1800000000000.0 && e.hold && e.atts == 0 && e.rawlen == sizeof raw - 1 && !memcmp(e.raw, raw, e.rawlen));
+        CHECKS(e.msgid, "<x@y>");
+        CHECK(e.src && json_str(e.src, "body") && !strcmp(json_str(e.src, "body"), "**hi**"));
+        const JVal *o = json_get(e.env, "original");
+        CHECK(o && json_num(o, "uid", 0) == 42 && json_bool(o, "forward", 0) && !strcmp(json_str(o, "folder"), "INBOX") && !strcmp(json_str(o, "acct"), "w1"));
+        CHECK(json_num(e.env, "draftUid", 0) == 7 && !strcmp(json_str(e.env, "draftFolder"), "Drafts") && json_bool(e.env, "noSent", 0));
+        const JVal *fu = json_get(e.env, "followUp");
+        CHECK(fu && json_num(fu, "due", 0) == 1900000000000.0 && json_bool(fu, "resend", 0));
+        const JVal *to = json_get(e.env, "to");
+        CHECK(to && to->len == 1 && !strcmp(json_str(to->kid, "name"), "Bo"));
+        CHECK(json_get(e.env, "bcc") && json_get(e.env, "bcc")->len == 1);
+        outbox_entry_free(&e);
+    }
+    /* the same entry, mutated: never a crash, and what parses is consistent */
+    for (int r = 0; r < 4000; r++) {
+        size_t ml;
+        char *mu = mutate(b.p, b.n, &ml);
+        OutboxEntry x;
+        if (!outbox_entry_parse(mu, ml, &x)) { CHECK(x.raw && x.rawlen && x.env && mail_acct_id_ok(x.acct)); outbox_entry_free(&x); }
+        free(mu);
+    }
+    jb_free(&b);
+    /* src too big, src not an object */
+    {
+        size_t big = OUTBOX_SRC_MAX + 100;
+        char *s = malloc(big + 32);
+        memcpy(s, "{\"t\":\"", 6);
+        memset(s + 6, 'a', big);
+        memcpy(s + 6 + big, "\"}", 3);
+        JDoc sd;
+        CHECK(!json_parse(s, strlen(s), &sd, NULL, 0));
+        jb_init(&b);
+        CHECK(outbox_entry_write(&b, "w1", 1, "<x@y>", rq.root, "x", 1, sd.root, 0, 0) == -2);
+        jb_free(&b);
+        json_free(&sd);
+        free(s);
+        JDoc ad;
+        json_parse("[1]", 3, &ad, NULL, 0);
+        jb_init(&b);
+        CHECK(outbox_entry_write(&b, "w1", 1, "<x@y>", rq.root, "x", 1, ad.root, 0, 0) == -3);
+        jb_free(&b);
+        json_free(&ad);
+    }
+    json_free(&rq);
+    /* hostile files */
+    static const char *const hostile[] = {
+        "", "not json", "[]", "null", "{}",
+        "{\"acct\":\"w1\",\"sendAt\":1,\"env\":{}}",                                         /* raw missing */
+        "{\"acct\":\"w1\",\"sendAt\":1,\"env\":{},\"raw\":\"\"}",                            /* raw empty */
+        "{\"acct\":\"w1\",\"sendAt\":1,\"env\":{},\"raw\":5}",
+        "{\"acct\":\"w1\",\"sendAt\":\"soon\",\"env\":{},\"raw\":\"x\"}",
+        "{\"acct\":\"w1\",\"sendAt\":1e300,\"env\":{},\"raw\":\"x\"}",                        /* huge */
+        "{\"acct\":\"w1\",\"sendAt\":-1,\"env\":{},\"raw\":\"x\"}",
+        "{\"acct\":\"w1\",\"env\":{},\"raw\":\"x\"}",                                        /* no sendAt */
+        "{\"acct\":\"../w1\",\"sendAt\":1,\"env\":{},\"raw\":\"x\"}",
+        "{\"acct\":\"\",\"sendAt\":1,\"env\":{},\"raw\":\"x\"}",
+        "{\"acct\":7,\"sendAt\":1,\"env\":{},\"raw\":\"x\"}",
+        "{\"acct\":\"w1\",\"sendAt\":1,\"env\":[],\"raw\":\"x\"}",
+        "{\"acct\":\"w1\",\"sendAt\":1,\"raw\":\"x\"}",
+        "{\"acct\":\"w1\",\"sendAt\":1,\"env\":{},\"raw\":\"x\",\"raw\":\"y\"}",              /* duplicate key */
+        "{\"acct\":\"w1\",\"sendAt\":1,\"env\":{},\"raw\":\"x\"} trailing",
+    };
+    for (size_t i = 0; i < sizeof hostile / sizeof hostile[0]; i++) {
+        OutboxEntry x;
+        int r = outbox_entry_parse(hostile[i], strlen(hostile[i]), &x);
+        CHECK(r == -1);
+        if (!r) { fprintf(stderr, "  accepted: %s\n", hostile[i]); outbox_entry_free(&x); }
+    }
+    {
+        /* src not an object: the entry still sends, with nothing to reopen; a giant msgid is dropped */
+        char t[1400];
+        char longid[1100];
+        memset(longid, 'm', 1050); longid[1050] = 0;
+        snprintf(t, sizeof t, "{\"acct\":\"w1\",\"sendAt\":5,\"env\":{},\"raw\":\"x\",\"src\":\"<script>\",\"msgid\":\"%s\",\"atts\":-4,\"hold\":\"yes\"}", longid);
+        OutboxEntry x;
+        CHECK(outbox_entry_parse(t, strlen(t), &x) == 0);
+        CHECK(!x.src && !x.msgid && x.atts == -1 && !x.hold);
+        outbox_entry_free(&x);
+    }
+    /* ids and times */
+    JDoc ids;
+    const char *it = "{\"a\":0,\"b\":999,\"c\":1000,\"d\":-1,\"e\":1.5,\"f\":\"3\",\"g\":1e308}";
+    json_parse(it, strlen(it), &ids, NULL, 0);
+    int id = -7;
+    CHECK(!outbox_id_get(ids.root, "a", OUTBOX_MAX, &id) && id == 0);
+    CHECK(!outbox_id_get(ids.root, "b", OUTBOX_MAX, &id) && id == 999);
+    CHECK(outbox_id_get(ids.root, "c", OUTBOX_MAX, &id) && outbox_id_get(ids.root, "d", OUTBOX_MAX, &id) && outbox_id_get(ids.root, "e", OUTBOX_MAX, &id) &&
+          outbox_id_get(ids.root, "f", OUTBOX_MAX, &id) && outbox_id_get(ids.root, "g", OUTBOX_MAX, &id) && outbox_id_get(ids.root, "zz", OUTBOX_MAX, &id));
+    CHECK(outbox_id_get(ids.root, "b", FOLLOWUP_MAX, &id));
+    json_free(&ids);
+    double now = 1764460800000.0;
+    CHECK(outbox_time_ok(now + 1000, now, OUTBOX_AHEAD_MS) && outbox_time_ok(now + 4.9 * 365 * 86400000.0, now, OUTBOX_AHEAD_MS));
+    CHECK(!outbox_time_ok(now, now, OUTBOX_AHEAD_MS) && !outbox_time_ok(now - 1, now, OUTBOX_AHEAD_MS) && !outbox_time_ok(now + 6 * 366 * 86400000.0, now, OUTBOX_AHEAD_MS) &&
+          !outbox_time_ok(NAN, now, OUTBOX_AHEAD_MS) && !outbox_time_ok(INFINITY, now, OUTBOX_AHEAD_MS));
+
+    /* Message-ID tokens */
+    char nid[MID_MAX + 3];
+    CHECK(!mid_norm("a@b.c", nid, sizeof nid)); CHECKS(nid, "<a@b.c>");
+    CHECK(!mid_norm("  <a@b.c>\t", nid, sizeof nid)); CHECKS(nid, "<a@b.c>");
+    CHECK(mid_norm("<a@b> <c@d>", nid, sizeof nid) && mid_norm("", nid, sizeof nid) && mid_norm("a\r\nb@c", nid, sizeof nid) && mid_norm("<>", nid, sizeof nid) &&
+          mid_norm("<a<b@c>", nid, sizeof nid) && mid_norm(NULL, nid, sizeof nid) && mid_norm("<a b@c>", nid, sizeof nid));
+    char huge[2100];
+    memset(huge, 'x', 2000); huge[2000] = 0;
+    CHECK(mid_norm(huge, nid, sizeof nid));
+    CHECK(mid_list_has("<a@b> <c@d>", "<c@d>") && mid_list_has("  <a@b>", "<a@b>") && mid_list_has("<x@y>\r\n\t<a@b>", "<a@b>"));
+    CHECK(!mid_list_has("<a@b> <c@d>", "<c@>") && !mid_list_has("<a@b.c>", "<a@b>") && !mid_list_has("<<a@b>", "<<a@b>") && !mid_list_has("<a b@c>", "<b@c>") &&
+          !mid_list_has(NULL, "<a@b>") && !mid_list_has("", "<a@b>"));
+    CHECK(mid_list_has("<<a@b>", "<a@b>"));                                           /* the token after a stray '<' */
+    CHECK(mid_list_has("junk <z@z> (comment) <a@b>", "<a@b>"));
+    {
+        /* a huge hostile list: bounded, no crash */
+        size_t n = 1 << 20;
+        char *h = malloc(n + 1);
+        for (size_t i = 0; i < n; i++) h[i] = "<<>@a b>\r"[rnd() % 9];
+        h[n] = 0;
+        const char *p = h, *t;
+        size_t tl;
+        int cnt = 0;
+        while (mid_next(&p, h + n, &t, &tl)) { CHECK(t >= h && t + tl <= h + n && t[0] == '<' && t[tl - 1] == '>' && tl <= MID_MAX); cnt++; }
+        CHECK(cnt > 0);
+        (void)mid_list_has(h, "<a@b>");
+        memset(h, 'a', n); h[0] = '<';
+        CHECK(!mid_list_has(h, "<a@b>"));
+        free(h);
+    }
+
+    /* wall times and zones */
+    JDoc w;
+    int64_t sec;
+    const char *wj = "{\"ok\":{\"y\":2026,\"mo\":12,\"d\":1,\"h\":8,\"mi\":30},\"leap\":{\"y\":2028,\"mo\":2,\"d\":29,\"h\":0,\"mi\":0},"
+                     "\"noleap\":{\"y\":2027,\"mo\":2,\"d\":29,\"h\":0,\"mi\":0},\"apr31\":{\"y\":2026,\"mo\":4,\"d\":31,\"h\":0,\"mi\":0},"
+                     "\"mo13\":{\"y\":2026,\"mo\":13,\"d\":1,\"h\":0,\"mi\":0},\"h24\":{\"y\":2026,\"mo\":1,\"d\":1,\"h\":24,\"mi\":0},"
+                     "\"old\":{\"y\":1969,\"mo\":1,\"d\":1,\"h\":0,\"mi\":0},\"frac\":{\"y\":2026,\"mo\":1,\"d\":1.5,\"h\":0,\"mi\":0},"
+                     "\"str\":{\"y\":\"2026\",\"mo\":1,\"d\":1,\"h\":0,\"mi\":0},\"miss\":{\"y\":2026,\"mo\":1,\"d\":1,\"h\":0},\"arr\":[]}";
+    CHECK(!json_parse(wj, strlen(wj), &w, NULL, 0));
+    CHECK(!tz_wall_parse(json_get(w.root, "ok"), &sec) && sec == 1796113800);
+    CHECK(!tz_wall_parse(json_get(w.root, "leap"), &sec));
+    static const char *const badw[] = { "noleap", "apr31", "mo13", "h24", "old", "frac", "str", "miss", "arr", "none" };
+    for (size_t i = 0; i < sizeof badw / sizeof badw[0]; i++) CHECK(tz_wall_parse(json_get(w.root, badw[i]), &sec) == -1);
+    json_free(&w);
+    CHECK(tz_zone_valid("Europe/Madrid") && tz_zone_valid("America/Argentina/Buenos_Aires") && tz_zone_valid("UTC") && tz_zone_valid("Etc/GMT+3"));
+    CHECK(!tz_zone_valid("../etc/passwd") && !tz_zone_valid("/etc/passwd") && !tz_zone_valid("Europe//Madrid") && !tz_zone_valid("a b") && !tz_zone_valid("") &&
+          !tz_zone_valid(NULL) && !tz_zone_valid("Europe/Madrid\n") && !tz_zone_valid("Europe/..") );
+    const char tab[] = "# tzdb timezone descriptions\n#codes\tcoordinates\tTZ\tcomments\nES\t+4024-00341\tEurope/Madrid\tSpain (mainland)\r\n"
+                       "AR\t-3436-05827\tAmerica/Argentina/Buenos_Aires\tBuenos Aires (BA, CF)\n"
+                       "XX\t+0000\t../../etc/passwd\n\nYY\tbroken line\nAQ,NZ\t-3652+17446\tPacific/Auckland\tNew Zealand time\nES\t+4024-00341\tEurope/Madrid\n"
+                       "ZZ\t+1\t";
+    char names[16][64];
+    int nz = tz_tab_parse(tab, sizeof tab - 1, names, 16);
+    CHECK(nz == 3);
+    if (nz == 3) { CHECKS(names[0], "America/Argentina/Buenos_Aires"); CHECKS(names[1], "Europe/Madrid"); CHECKS(names[2], "Pacific/Auckland"); }
+    CHECK(tz_tab_parse(tab, sizeof tab - 1, names, 1) == 1 && tz_tab_parse("", 0, names, 16) == 0 && tz_tab_parse(NULL, 0, names, 16) == 0);
+    for (int r = 0; r < 2000; r++) {
+        size_t ml;
+        char *mu = mutate(tab, sizeof tab - 1, &ml);
+        int c = tz_tab_parse(mu, ml, names, 16);
+        CHECK(c >= 0 && c <= 16);
+        for (int i = 0; i < c; i++) CHECK(tz_zone_valid(names[i]));
+        free(mu);
+    }
+
+    /* follow-ups: the request, the entry, hostile files */
+    JDoc fq;
+    const char *fqj = "{\"ok\":{\"due\":1764547200000,\"resend\":true},\"past\":{\"due\":1000},\"far\":{\"due\":1900000000000},\"rs\":{\"due\":1764547200000,\"resend\":1},"
+                      "\"nodue\":{\"resend\":true},\"str\":{\"due\":\"tomorrow\"},\"arr\":[1]}";
+    CHECK(!json_parse(fqj, strlen(fqj), &fq, NULL, 0));
+    double due;
+    int resend;
+    CHECK(!followup_req_ok(json_get(fq.root, "ok"), now, &due, &resend) && due == 1764547200000.0 && resend == 1);
+    static const char *const badf[] = { "past", "far", "rs", "nodue", "str", "arr", "none" };
+    for (size_t i = 0; i < sizeof badf / sizeof badf[0]; i++) CHECK(followup_req_ok(json_get(fq.root, badf[i]), now, &due, &resend) == -1);
+    json_free(&fq);
+    JDoc env;
+    const char *envj = "{\"subject\":\"Budget\",\"to\":[{\"email\":\"bo@example.net\"},{\"email\":\"x y\"}],\"cc\":[{\"email\":\"cy@example.net\"}]}";
+    CHECK(!json_parse(envj, strlen(envj), &env, NULL, 0));
+    jb_init(&b);
+    CHECK(followup_entry_write(&b, "w1", "<m1@example.org>", env.root, 1764547200000.0, 1) == 0);
+    FollowEntry fe;
+    CHECK(followup_entry_parse(b.p, b.n, &fe) == 0);
+    if (fe.doc.mem) {
+        CHECKS(fe.acct, "w1"); CHECKS(fe.msgid, "<m1@example.org>"); CHECKS(fe.subject, "Budget");
+        CHECK(fe.resend && fe.env && fe.due == 1764547200000.0 && fe.to && fe.to->len == 1 && !strcmp(fe.to->kid->str, "bo@example.net"));
+        CHECK(json_get(fe.env, "cc") && json_get(fe.env, "cc")->len == 1);
+        followup_entry_free(&fe);
+    }
+    for (int r = 0; r < 3000; r++) {
+        size_t ml;
+        char *mu = mutate(b.p, b.n, &ml);
+        FollowEntry x;
+        if (!followup_entry_parse(mu, ml, &x)) { CHECK(mail_acct_id_ok(x.acct) && x.msgid && x.msgid[0] == '<' && (!x.resend || x.env)); followup_entry_free(&x); }
+        free(mu);
+    }
+    jb_free(&b);
+    jb_init(&b);
+    CHECK(followup_entry_write(&b, "w1", "<a\r\nBcc: x@y>", env.root, 1, 0) == -1);       /* not one clean id */
+    CHECK(followup_entry_write(&b, "../w", "<a@b>", env.root, 1, 0) == -1);
+    jb_free(&b);
+    json_free(&env);
+    static const char *const hostf[] = {
+        "", "[]", "{}", "{\"acct\":\"w1\",\"msgid\":\"<a@b>\"}",
+        "{\"acct\":\"w1\",\"msgid\":\"a@b\",\"due\":1}",                                      /* no brackets */
+        "{\"acct\":\"w1\",\"msgid\":\"<a@b> <c@d>\",\"due\":1}",
+        "{\"acct\":\"w1\",\"msgid\":\"<a@b>\",\"due\":1e300}",
+        "{\"acct\":\"w1\",\"msgid\":\"<a@b>\",\"due\":-5}",
+        "{\"acct\":\"w1\",\"msgid\":\"<a@b>\",\"due\":1,\"to\":\"bo@x\"}",
+        "{\"acct\":\"w1\",\"msgid\":\"<a@b>\",\"due\":1,\"resend\":\"yes\"}",
+        "{\"acct\":\"w1\",\"msgid\":\"<a@b>\",\"due\":1,\"env\":\"x\"}",
+        "{\"acct\":\"W1!\",\"msgid\":\"<a@b>\",\"due\":1}",
+    };
+    for (size_t i = 0; i < sizeof hostf / sizeof hostf[0]; i++) {
+        FollowEntry x;
+        int r = followup_entry_parse(hostf[i], strlen(hostf[i]), &x);
+        CHECK(r == -1);
+        if (!r) { fprintf(stderr, "  accepted: %s\n", hostf[i]); followup_entry_free(&x); }
+    }
+    {
+        /* resend without an envelope: only a reminder */
+        const char *t = "{\"acct\":\"w1\",\"msgid\":\"<a@b>\",\"due\":1,\"resend\":true}";
+        FollowEntry x;
+        CHECK(followup_entry_parse(t, strlen(t), &x) == 0 && !x.resend && !strcmp(x.subject, ""));
+        followup_entry_free(&x);
+    }
+    /* the copy sent again: four headers replaced, every other header and the body kept */
+    const char orig[] = "Date: Mon, 1 Dec 2026 08:00:00 -0300\r\nFrom: Ana <ana@example.org>\r\nTo: bo@example.net\r\nSubject: Budget\r\n"
+                        "Message-ID: <m1@example.org>\r\nIn-Reply-To: <older@x>\r\nReferences: <r1@x>\r\n <r2@x>\r\n\t<r3@x>\r\nMIME-Version: 1.0\r\n"
+                        "X-Mailer: LordOS Mail\r\nmessage-id : <dup@x>\r\nDate-Extra: keep\r\n\r\nDate: not a header\r\nbody line\r\n";
+    size_t ol;
+    char *rw = followup_rewrite(orig, sizeof orig - 1, "<new1@example.org>", "Thu, 4 Dec 2026 08:00:00 -0300", "<m1@example.org>", &ol);
+    CHECK(rw != NULL);
+    if (rw) {
+        const char *h; size_t hl; const char *bd; size_t bl;
+        mime_split(rw, ol, &h, &hl, &bd, &bl);
+        char v[400];
+        CHECK(mime_header(h, hl, "Message-ID", v, sizeof v) && !strcmp(v, "<new1@example.org>"));
+        CHECK(mime_header(h, hl, "In-Reply-To", v, sizeof v) && !strcmp(v, "<m1@example.org>"));
+        CHECK(mime_header(h, hl, "References", v, sizeof v) && !strcmp(v, "<m1@example.org>"));
+        CHECK(mime_header(h, hl, "Date", v, sizeof v) && !strcmp(v, "Thu, 4 Dec 2026 08:00:00 -0300"));
+        CHECK(mime_header(h, hl, "Subject", v, sizeof v) && !strcmp(v, "Budget"));
+        CHECK(mime_header(h, hl, "X-Mailer", v, sizeof v) && mime_header(h, hl, "Date-Extra", v, sizeof v) && mime_header(h, hl, "To", v, sizeof v));
+        CHECK(!memmem(rw, ol, "<r2@x>", 6) && !memmem(rw, ol, "<older@x>", 9) && !memmem(rw, ol, "<dup@x>", 7) && !memmem(rw, ol, "08:00:00 -0300\r\nFrom", 20));
+        CHECK(bl == 31 && !memcmp(bd, "Date: not a header\r\nbody line\r\n", 31));
+        free(rw);
+    }
+    CHECK(!followup_rewrite(orig, sizeof orig - 1, "<new1@example.org>", "Thu", "<m1@example.org>\r\nBcc: evil@x.example", &ol));
+    CHECK(!followup_rewrite(orig, sizeof orig - 1, "<new\r\nBcc: e@x>", "Thu", "<m1@example.org>", &ol));
+    CHECK(!followup_rewrite(orig, sizeof orig - 1, "<new1@example.org>", "Thu\r\nBcc: evil@x", "<m1@example.org>", &ol));
+    CHECK(!followup_rewrite(orig, sizeof orig - 1, "<new1@example.org>", "Thu", "m1@example.org", &ol));
+    CHECK(!followup_rewrite("no header end", 13, "<n@x>", "Thu", "<m@x>", &ol));
+    CHECK(!followup_rewrite("", 0, "<n@x>", "Thu", "<m@x>", &ol));
+    for (int r = 0; r < 3000; r++) {
+        size_t ml;
+        char *mu = mutate(orig, sizeof orig - 1, &ml);
+        char *x = followup_rewrite(mu, ml, "<n@x>", "Thu", "<m@x>", &ol);
+        if (x) { CHECK(ol >= 60 && !memcmp(x, "Date: Thu\r\nMessage-ID: <n@x>\r\n", 30)); free(x); }
+        free(mu);
+    }
+}
+
 int main(void) {
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
     clock_t t0 = clock();
     static const struct { const char *name; void (*fn)(void); } parts[] = {
         { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth }, { "focus", test_focus },
+        { "compose", test_compose }, { "outbox", test_outbox },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;

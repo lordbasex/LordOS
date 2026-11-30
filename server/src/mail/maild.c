@@ -329,6 +329,7 @@ void acct_set_password(Account *a, const char *pw) {
     a->password = pw ? strdup(pw) : NULL;
     a->need_auth_sent = 0;
     pthread_mutex_unlock(&G);
+    sender_wake();                  /* mail kept in the outbox for want of the password */
     Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : J_SYNC_ALL, 0, 1);
     if (j) job_push(a, j);
 }
@@ -478,6 +479,7 @@ void accounts_apply_config(const JVal *cfg) {
         pthread_mutex_unlock(&G);
         store_drop_account(a->id);
         pim_account_removed(a->id);
+        outbox_drop_account(a->id);
     }
 }
 
@@ -659,6 +661,8 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
         double from = json_num(args, "from", 0) / 1000, to = json_num(args, "to", 0) / 1000;
         pim_alarms_json(&b, (int64_t)from, (int64_t)to);
         reply_done(id, &b);
+    } else if (outbox_handle(id, op, args, fds, nfds)) {
+        /* answered there (images on their own thread) */
     } else if (!strncmp(op, "cal-", 4) || !strncmp(op, "ev-", 3) || !strncmp(op, "todo-", 5) || !strncmp(op, "book-", 5) || !strncmp(op, "contact-", 8)) {
         pim_handle(id, op, args, fds, nfds);
     } else reply_err(id, "unknown-op", op);
@@ -709,12 +713,12 @@ int main(void) {
     if (have_init) ic_set_local_zone(json_str(init.root, "zone"));
     enter_sandbox();
     pim_init();
-    sender_start();
     if (have_init) {
         const JVal *cfg = json_get(init.root, "config");
         if (cfg) accounts_apply_config(cfg);
         json_free(&init);
     }
+    sender_start();                 /* after the accounts: it runs the outbox right away */
     doc_msg_free(&m);
     JBuf ready;
     jb_init(&ready);

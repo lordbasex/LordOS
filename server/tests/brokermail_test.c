@@ -173,6 +173,18 @@ int main(void) {
     check(req(1, "{\"op\":\"ev-import\"}", &f, 1) == BST_OK, "Calendar: import an .ics fd");
     f = file_fd("mail.txt", "x");
     check(req(1, "{\"op\":\"send\"}", &f, 1) == BST_DENIED, "Calendar cannot send a file as mail");
+    /* Mail stage 2: a picture for the compose window and a signature image take one picked file; Calendar neither */
+    f = file_fd("pic.png", "\x89PNG\r\n\x1a\n");
+    check(req(0, "{\"op\":\"image-file\",\"maxw\":800}", &f, 1) == BST_OK && req_nfds == 1, "Mail: image-file with a picked file");
+    f = file_fd("sig.png", "\x89PNG\r\n\x1a\n");
+    check(req(0, "{\"op\":\"sig-image-put\"}", &f, 1) == BST_OK && req_nfds == 1, "Mail: sig-image-put with a picked file");
+    f = file_fd("sig2.png", "x");
+    check(req(0, "{\"op\":\"sig-image\",\"id\":\"0123456789abcdef.png\"}", &f, 1) == BST_ERROR, "sig-image takes no file");
+    f = file_fd("pic2.png", "x");
+    check(req(1, "{\"op\":\"image-file\"}", &f, 1) == BST_DENIED, "Calendar cannot send image-file");
+    check(req(1, "{\"op\":\"outbox\"}", NULL, 0) == BST_DENIED && req(3, "{\"op\":\"replied\"}", NULL, 0) == BST_DENIED &&
+          req(2, "{\"op\":\"tz\"}", NULL, 0) == BST_DENIED, "the outbox, replied and tz are Mail's only");
+    check(req(0, "{\"op\":\"outbox-open\",\"id\":0}", NULL, 0) == BST_OK && req(0, "{\"op\":\"followups\"}", NULL, 0) == BST_OK, "Mail: outbox-open, followups");
 
     /* a large request in a memfd ("reqm") */
     {

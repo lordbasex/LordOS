@@ -16,7 +16,9 @@
  *   pim/…                     calendars (.ics) and address books (.vcf), see pim.c
  *   att/…                     attachments saved for opening
  *   img/…                     remote images the user loaded
- *   outbox/…                  messages scheduled with "send later" */
+ *   outbox/<n>.json           messages scheduled with "send later" or held for Undo send (outbox.h)
+ *   followup/<n>.json|.eml    follow-ups of sent messages (outbox.h)
+ *   sigimg/<hex>.<ext>        signature images (compose.h) */
 #ifndef LORD_MAIL_MAILD_H
 #define LORD_MAIL_MAILD_H
 
@@ -216,7 +218,24 @@ int  imap_append_sent(Account *a, const char *msg, size_t len);
 /* ---- SMTP + composing (smtp.c, compose.c) ---- */
 void sender_start(void);
 void sender_queue(Job *j);
+void sender_wake(void);                              /* the outbox changed or a password came: look again now */
 char *compose_message(Account *a, const JVal *m, int *fds, int nfds, size_t *olen, char *msgid, size_t mcap, char *err, size_t ecap);
+/* the same, with the number of real (not inline) attachments */
+char *compose_message_n(Account *a, const JVal *m, int *fds, int nfds, size_t *olen, char *msgid, size_t mcap, int *natt, char *err, size_t ecap);
+/* SMTP, then Sent, the original's flag and the draft (m: a send request or an outbox env). 0 ok, -2 no password, -1 */
+int  mail_deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *err, size_t ecap);
+void sent_event(const char *acct, const char *msgid, const char *subject, int later);
+
+/* ---- outbox, follow-ups and the compose window's small requests (outboxd.c) ---- */
+double now_ms(void);
+/* 0 and *id; -1 write, -2 src too big, -3 src not an object, -4 outbox full */
+int  outbox_put(Account *a, const JVal *m, const char *raw, size_t rl, const char *msgid, double at, int hold, int atts, int *id);
+double outbox_run(void);                             /* sends what is due; the next due time (ms) or 0 */
+void outbox_drop_account(const char *acct);
+void followup_record(Account *a, const char *msgid, const JVal *env, const char *raw, size_t rl);
+void followup_run(void);
+/* outbox, outbox-*, followups, followup-cancel, replied, tz, tz-zones, image-file, sig-image*; 1 if handled */
+int  outbox_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfds);
 int  smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, char *err, size_t ecap);
 
 /* ---- opening a message (msgview.c) ---- */
