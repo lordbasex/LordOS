@@ -873,7 +873,8 @@ network exceptions:
   (`lordos-net-flathub.scope`, `lordos:flathub`), no redirect, 1 MB, once a day per list, only app ids back
   ("Rankings from Flathub's API" above).
 - **E11 (approved by the maintainer on 2026-11-29). Folders an app may change**: per app, folders outside the person's
-  own ones that its read-only home view binds writable at launch (and `--filesystem=<folder>`), asked the first time in
+  own ones that its read-only home view binds writable at launch (and `--filesystem=<folder>`; also for a Spawn of the
+  app, never for a sub-sandbox started with `flatpak-spawn --sandbox`, which gets no folder at all), asked the first time in
   Files ("Open with", "Let a Flatpak App Save Here…") or added in Settings → Flatpak, kept in
   `~/.config/lordos/flatpak-folders.json` (protected, written only by lord-server from the person's own answers, every
   field checked again when read); never the home, a hidden, protected or sensitive folder or an ancestor of one, never a
@@ -1370,8 +1371,11 @@ may now change <folder> (the person's answer)").
 listed folder is checked again (`fpf_list` live: a folder that vanished, became a link or is now protected is skipped
 with a log line), bound writable over the read-only home as the person's folders are (one on a mount outside the home
 is writable in the view already) and given to Flatpak as `--filesystem=<folder>` (`FpakRun.folders`, at most 16, each
-checked again by `fpak_argv`). A Spawn of the same app (E9) gets the same `--filesystem` options. No new admin action and
-no root: everything runs with lord-server's own user rights.
+checked again by `fpak_argv`). A Spawn of the same app (E9) gets the same `--filesystem` options, except a sub-sandbox
+(a Spawn with `SANDBOX`, `flatpak-spawn --sandbox`: glycin's image decoders, zypak's renderers), which gets none:
+`--sandbox` starts it with no filesystem, and the person's folders are never handed to the untrusted content it runs
+(`fpspawn.c` leaves the list empty and `fpak_spawn_argv` refuses a sub-sandbox with folders; security scan of
+0.8.9.6.3, F5). No new admin action and no root: everything runs with lord-server's own user rights.
 
 Tested by `build/fpfolders-test` (62 checks: which folders, with a link, a folder through a link, `//`, `/./`, `..`, a
 `/` at the end, a `:`, a newline, a file, a missing folder, outside the home, the home, a hidden folder, `~/.var/app`, a
