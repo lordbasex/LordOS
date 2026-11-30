@@ -293,7 +293,15 @@ def permission_prompt():
             cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
             for cmd in (f'ptr {cx} {cy}', 'btn 0 1', 'btn 0 0'):
                 a.hook(cmd)
-        time.sleep(1.5)
+        # the prompt shows within a moment, later on a loaded machine: wait for the agent's screenshot to black it out
+        # (a screenshot changes nothing) before aiming at it, up to 8 s
+        t0 = time.time()
+        while True:
+            time.sleep(0.5)
+            w, h, rows = png_rgb(a.png())
+            mid = rows[h // 4][(w // 2) * 3:(w // 2) * 3 + 3]
+            if (abs(mid[0] - mid[1]) < 8 and abs(mid[1] - mid[2]) < 8 and mid[0] < 80) or time.time() - t0 > 8:
+                break
         c = a.text('computer', action='left_click', coordinate=[640, 250])
         check('Refused (system-layer)' in c, 'a click aimed at the permission prompt is refused')
         k = a.text('computer', action='key', text='Return')
@@ -814,17 +822,17 @@ def card_box(px, w, h):
         return None
     # the card's own rows: from its top border down to its bottom border (its sides are amber on every row between)
     y0 = rows[0]
-    # its left border: the first amber column a little below the rounded corner
-    firsts = [next((x for x in range(w) if amber(at(x, y))), None) for y in range(y0 + 20, min(h, y0 + 40))]
-    firsts = [x for x in firsts if x is not None]
-    if not firsts:
+    # its side borders: the columns amber on every row a little below the rounded corners (a lone amber spot beside the
+    # card, such as a window's yellow minimize light, is not a border)
+    ys = range(y0 + 20, min(h, y0 + 40))
+    sides = [x for x in range(w) if all(amber(at(x, y)) for y in ys)]
+    if not sides:
         return None
-    left = min(firsts)
+    left = sides[0]
     y1 = y0 + 20
     while y1 + 1 < h and any(amber(at(x, y1 + 1)) for x in range(left, left + 3)):
         y1 += 1
-    xs0 = [x for x in range(w) if amber(at(x, y0 + 30))]
-    return (left, y0, xs0[-1], y1 + 14) if xs0 else None
+    return (left, y0, sides[-1], y1 + 14)
 
 
 def dump(a, name):
@@ -1145,7 +1153,7 @@ def isolated_deny():
         x, y, w, h = (int(win.group(i)) for i in range(2, 6))
         # its search field (top of the message list) and Add Account (bottom of the sidebar), from the window's corner
         sx, sy = x + 386, y + 161
-        ax, ay = x + 69, y + 640
+        ax, ay = x + 69, y + h - 21                          # (the row at the sidebar's foot: from the window's bottom)
         c = a.text('computer', action='left_click', coordinate=[sx, sy])
         check(not c.startswith('ERROR'), f'a click in Mail\'s search field goes ({c[:80]})')
         t = a.text('computer', action='type', text='abc')
