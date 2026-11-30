@@ -717,6 +717,7 @@ EOF
     if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
     if have node; then run "mail-autocorrect-test (apps/mail/autocorrect.js)" node tests/mail_autocorrect_test.mjs; fi
     if have node; then run "mail-sig-model-test (apps/mail/sigmodel.js, schedulemodel.js)" node tests/mail_sig_model_test.mjs; fi
+    if have node; then run "mail-siglumo-test (apps/mail/siglumomodel.js, Create with Lumo)" node tests/mail_siglumo_test.mjs; fi
     # Mail roadmap stage 1: profiles, the folder pane, the list's sections and Mail's view file
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi

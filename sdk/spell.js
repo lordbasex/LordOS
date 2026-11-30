@@ -3,8 +3,9 @@
 // the sandboxed lord-spell helper). The pure part is spellmodel.js.
 //
 // Settings: spelling.on (true unless the person turns it off, Settings → Keyboard) and spelling.langs (the
-// dictionaries chosen; none: the interface language's and English, the rule lord-web uses too). An isolated app has no
-// lord.spell: its fields are never underlined.
+// dictionaries chosen; none: the interface language's and English, the rule lord-web uses too). A third-party isolated
+// app has no lord.spell: its fields are never underlined. (0.8.9.6.4) An isolated system app (Mail) has one through the
+// broker (BOP_SPELL, server/src/sec/brokerspell.c): the same calls but setLanguages, the languages staying the shell's.
 import { useEffect, useState } from 'react';
 import { createStore } from './store.js';
 import { settings } from './settings.js';

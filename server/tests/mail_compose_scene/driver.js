@@ -32,6 +32,16 @@
     quote: { head: 'On Monday, Nimbus Networks wrote:', text: 'Hello Ana,\nCan we go over the plan tomorrow at 11?\nRegards,\nNimbus', quoted: true },
     inReplyTo: '<m1@nimbus.example>', original: { acct: 'w1', folder: 'INBOX', uid: 1000 } };
   (async () => {
+    // lord.spell as an isolated system app has it (the broker's shapes: appMode, no setLanguages), a few known
+    // misspellings, so the picture doesn't depend on the machine's dictionaries or the helper
+    const es = String(sdk.locale.get().lang || '').startsWith('es');
+    const BAD = { recivo: ['recibo', 'recito'], recieve: ['receive', 'relieve'], tomorow: ['tomorrow'] };
+    const res = new Map();
+    let sid = 0;
+    lord.spell = { appMode: true, installed: () => ['en_US', 'es_ES'], defaults: () => [es ? 'es_ES' : 'en_US'], state: () => ({ state: 'ready' }),
+      check: (ws) => { const id = ++sid; res.set(id, { ok: true, good: ws.map((w) => (BAD[String(w).toLowerCase()] ? 0 : 1)) }); return id; },
+      suggest: (w) => { const id = ++sid; res.set(id, { ok: true, suggestions: BAD[String(w).toLowerCase()] || [] }); return id; },
+      take: (id) => { const r = res.get(id) || null; res.delete(id); return r; }, words: () => [], addWord: () => true, removeWord: () => true };
     await sleep(2500);
     sdk.wm.open('mail', { new: true, args: { compose: reply } });
     await sleep(2500);
@@ -101,6 +111,54 @@
       step(`Settings → ${sec}`, probe ? !!textId(probe, true) : true);
       await shot(`settings-${sec}`);
     }
+    // (0.8.9.6.4) the spell checker in compose: a misspelled word gets its wavy line and its suggestions on a right click,
+    // and the status line counts it. (In the isolated Mail the same calls go over the broker, BOP_SPELL.)
+    sdk.wm.open('mail', { new: true, args: { compose: { acct: 'h1', to: [{ name: 'Olga Ruiz', email: 'olga@friends.example' }], subject: 'Files' } } });
+    await sleep(2500);
+    fit(win(), 900, 600);
+    await sleep(800);
+    // (the stand-in lord.spell is set at the start: see there)
+    const typo = es ? 'Mañana recivo los archivos ' : 'I recieve the files tomorow ';
+    await type(typo);
+    await sleep(2500);
+    const cnt = [...P.texts.values()].find((s) => /^● /.test(s));
+    step('the status line counts the misspelled words', !!cnt, cnt || 'no count');
+    const line = textId(typo, true) || textId(typo.trim(), true);
+    if (line) {
+      const b = box(line), x = b[0] + (es ? 75 : 30), y = b[1] + b[3] / 2;
+      ev('move', line, x, y, 2); ev('down', line, x, y, 2); ev('up', line, x, y, 2); globalThis.__lordEvent('contextmenu', line, x, y, 2);
+    }
+    await sleep(1500);
+    step('a right click on the word offers its suggestions', has(es ? /^recibo$/ : /^receive$/), line ? 'menu' : 'no line');
+    await shot('compose-spelling');
+    await key('Escape');
+    // (0.8.9.6.4) ✨ Create with Lumo for a signature, through an isolated app's lord.writing (stubbed here with the
+    // broker's shapes: appMode, ready(), start/peek/take/cancel), so the SDK's app-mode path is the one drawn
+    const real = lord.writing;
+    let reads = 0;
+    lord.writing = { appMode: true, ready: () => 'qwen3-4b', start: (m, a) => (a === 'signature' ? 77 : 0),
+      peek: () => ({ state: 'writing', text: 'Ana Pérez' }),
+      take: () => (++reads < 3 ? null : { ok: true, content: 'Ana Pérez\nProject Lead · Nimbus Networks\n+54 11 5555 0101 · nimbus.example' }), cancel: () => {} };
+    sdk.wm.open('mail', { new: true, args: { settings: 'signatures' } });
+    await sleep(2500);
+    fit(win(), 1000, 700);
+    await sleep(1200);
+    const sigRow = textId('Ana Pérez · Work', true) || null;
+    if (sigRow) click(sigRow);
+    await sleep(600);
+    const spark = textId('✨', true);
+    if (spark) click(spark);
+    await sleep(1200);
+    step('the Create with Lumo sheet', !!textId(`✨ ${tm('sig.lumo.title')}`, true));
+    // the name comes from the account (Ana Pérez); the role and company typed
+    await key('Tab'); await type('Project Lead');
+    await key('Tab'); await type('Nimbus Networks');
+    const create = textId(tm('sig.lumo.create'), true);
+    if (create) click(create);
+    await sleep(2500);
+    step('Lumo wrote a signature to use', has(/Project Lead · Nimbus Networks/) && !!textId(tm('sig.lumo.use'), true));
+    await shot('signature-lumo');
+    lord.writing = real;
     log('done');
   })();
 })();
