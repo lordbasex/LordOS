@@ -942,6 +942,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 
 ### Fixed
+- **Backups list a one-letter folder or file by its name** (QA ws188). Inside a backup, a folder called `r` showed as a
+  row with no name and could not be opened: `json_quote` (`server/src/sec/json.c`) wrote a character only while 8 bytes
+  of slack were left, and `backup_ls_json` sizes each name's buffer `strlen * 6 + 3` (9 bytes for one letter), so the
+  only character was dropped. `json_quote` now writes each character when it fits whole with the closing quote and the
+  NUL (2 for `\"` and `\\`, 6 for `\u00XX`, 1 otherwise), never a cut escape; every caller that sized its buffer the
+  same way (the Flatpak folders list, web downloads, Sentinela's block list) gets the same fix.
+- **Mail's account headers end a long address with "…"** (QA ws188). In the folder pane, "iperfexteam@hotmail.com"
+  was cut mid-letter ("…hotmail.cor") with the unread count after it: the header's text now shrinks with
+  `minWidth: 0` and ends with an ellipsis, and the unread count never shrinks; the same for a calendar account's
+  header.
 - **The brightness keys work on laptops whose keys come from the ACPI "Video Bus"** (#298; a Dell Inspiron 15 3511,
   also seen on an Acer netbook). The Control Center slider changed the brightness, but Fn + brightness did nothing and
   showed no indicator: on these laptops the keys arrive only on the ACPI video driver's "Video Bus" input device, and
@@ -1371,6 +1381,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- **Restoring several rows at once, end to end** (QA ws188: a folder and two files picked together in a subfolder,
+  reported as only the folder coming back). `backup_test`: `bk_restore_list` with `qa/r/carpeta`,
+  `qa/r/archivo-1.txt` and `qa/r/archivo-2.txt` (archivo-3.txt already in the home) restores all three, 3 files, each
+  with its content. `tests/app_scene_headless.sh backup_multirestore_scene` (new, run with `SUDO_USER=scene`): a real
+  lord-server with the real backup thread and a backup made by `setup.sh` in a private home; Backups → Backups opens
+  qa → r, clicks carpeta, Ctrl+clicks the two files, presses "Restore Selected (3)", and checks the three items are
+  back on disk and the status counts 3 files in 3 items (it also checks the one-letter folder `r` is listed).
+  `sign_test`: `json_quote` into tight buffers (a one-letter name in 9 bytes, a cut at the buffer, never a cut escape).
 - `tests/backup_model_test.mjs`: `within` (root, inside, trailing slashes, a look-alike prefix) and `destPlace` (the
   folder inside a disk, the deepest mount, off every disk, no destination). `backup_pickers_scene` (31 checks): Choose
   Folder… without a destination, the typed field hidden until Type a Path…, the "disk › folder" row after a pick, and

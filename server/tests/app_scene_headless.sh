@@ -18,6 +18,8 @@
 # settings_flatpak_folders_scene (0.8.9.6.3: the folders a Flatpak app may change: Files' Open with sheet, the app picker,
 # Settings → Flatpak's apps and an app's list; two fake installed apps, nothing run; run it in es and ar too).
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
+# backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
+# real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
