@@ -18,7 +18,7 @@ import { Overlay, shellLayers } from './layers.js';
 import { menuStep, within } from './focusmodel.js';
 import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } from './focus.js';
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
-import { typeAhead, matchIndex, TYPE_MS } from './menunav.js';
+import { typeAhead, matchIndex, TYPE_MS, MENU_MAX_W } from './menunav.js';
 import { findChar } from './listmodel.js';
 
 // Design tokens (docs/DESIGN.md): an 8 px grid, desktop-standard type sizes and control heights.
@@ -254,7 +254,7 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
       {open && (
         <Overlay anchor={btn}>
           <View ref={menu} style={{ position: 'absolute', [up ? 'bottom' : 'top']: (trigger ? lord.getLayout(btn.current.id)[3] : small ? controlSize.small : controlSize.regular) + 4, [end ? 'right' : 'left']: 0,
-            minWidth, paddingVertical: 5, paddingHorizontal: 5, borderRadius: t.menuRadius, backgroundColor: popupBg(t),
+            minWidth, maxWidth: Math.max(minWidth, MENU_MAX_W), paddingVertical: 5, paddingHorizontal: 5, borderRadius: t.menuRadius, backgroundColor: popupBg(t),
             border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {items.map((it, i) => (it === '-' ? <View key={`s${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: t.separator }} />
               : <MenuRow key={it.label} it={it} lit={lit === i} onHover={() => setLit(-1)} onDone={() => setOpen(false)}
@@ -283,7 +283,7 @@ function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
           <Text style={{ fontSize: 13, whiteSpace: 'nowrap', color: on ? '#fff' : t.text }}>{it.label}</Text>
           <Text style={{ fontSize: 11, whiteSpace: 'nowrap', color: on ? 'rgba(255,255,255,0.8)' : t.textDim }}>{it.detail}</Text>
         </View>
-      ) : <Text style={{ flex: 1, fontSize: 13, whiteSpace: 'nowrap', color: on ? '#fff' : it.destructive ? '#ff453a' : t.text }}>{it.label}</Text>}
+      ) : <Text style={{ flex: 1, fontSize: 13, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start', color: on ? '#fff' : it.destructive ? '#ff453a' : t.text }}>{it.label}</Text>}
     </View>
   );
 }

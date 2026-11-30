@@ -13,7 +13,7 @@ import { View, Text, addListener } from '@lordos/runtime';
 import { useTheme } from './theme.js';
 import { direction } from './i18n.js';
 import { takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner } from './components.jsx';
-import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming } from './menunav.js';
+import { SUB_DELAY, SUB_GRACE, selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, aiming, MENU_MAX_W as SHELL_MENU_MAX_W } from './menunav.js';
 
 const inside = (inst, ref) => { for (let n = inst; n; n = n.parent) if (n === ref?.current) return true; return false; };
 const ITEM_H = 24;
@@ -22,7 +22,7 @@ const ITEM_H = 24;
 const MENU_MAX_W = 320, NOTE_PAD = 14, NOTE_LINE = 16;
 // a menu of rows is as wide as its longest row, up to this; a row longer still ends in "…" (a page's text in a row is
 // shortened by its maker first, so the words around it always show: webappsmodel.js fitQuoted)
-export const MENU_ROW_MAX_W = 420;
+export const MENU_ROW_MAX_W = SHELL_MENU_MAX_W;    // the same cap as every shell menu (menunav.js MENU_MAX_W)
 // the width a row asks for (the same sum the menu makes)
 export const rowWidth = (it, measure = (s, size) => lord.measureText(s, size, 400)) => 46 + measure(it.label, 13) + (it.hint ? 16 + measure(it.hint, 11) : 0) + (it.submenu ? 12 : 0);
 const noteLines = (s) => {

@@ -1,8 +1,14 @@
 // A small menu at a point of the screen, in the popover layer (docs/LAYERS.md): the taskbar's jump
 // lists, the Trash, the desktop, a window's title bar and the start menu's right click.
-// items: [{ label, onClick, disabled, checked, destructive, hint, submenu } | '-']; submenus are flattened, unless
-// `nested` (the window menu, 0.8.9.6.3): a row with a submenu then shows › and opens it beside itself, on hover after a
-// short pause, on a click, or with → (← and Escape close it again; mirrored in Arabic/Hebrew).
+// items: [{ label, onClick, disabled, checked, destructive | danger, hint, submenu, header } | '-']; submenus are
+// flattened, unless `nested` (the window menu, 0.8.9.6.3; an app's menus in a window's menu strip, 0.8.9.6.4): a row
+// with a submenu then shows › and opens it beside itself, on hover after a short pause, on a click, or with → (← and
+// Escape close it again; mirrored in Arabic/Hebrew).
+// (0.8.9.6.4) The menu is as wide as its widest row, from `width` up to the SDK's cap (sdk/menunav.js menuWidth,
+// MENU_MAX_W): a longer label (a window's title in the Window menu) is cut with an ellipsis at its end and its
+// shortcut stays. The theme's tokens shape it: menuRadius and menuItemRadius, menuHighlight ('accent': the row under
+// the pointer is filled with the accent and its text is onAccent, as in Flow; 'subtle': a light fill) and
+// menuRowHeight (30 by default; Workspaces' 26).
 // Keyboard (sdk/menunav.js): ↑/↓ move and wrap, skipping separators and disabled rows, Home/End jump, Enter/Space
 // choose, Escape closes, and typing the first letters of a row goes to it. `keys`: opened from the keyboard, so its
 // first row starts highlighted; `onStep(dir)`: → (+1) and ← (-1) move to the next or previous menu of the strip
@@ -13,13 +19,13 @@
 // The menu stays inside the display of the point it opens at (a jump list near the edge of one taskbar must not
 // spill onto the next display).
 import { View, Text, Layer, ScrollView, addListener, takeTextFocus, releaseTextFocus, focusToken, restoreFocus, textFocusOwner, direction, displayAt, holdKeyboard,
-  selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, SUB_DELAY } from '@lordos/sdk';
+  selectable, stepIndex, edgeIndex, menuAction, typeAhead, matchIndex, subPlace, SUB_DELAY, menuWidth } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
-const ROW = 30, SEP = 9;
-// the width a row asks for: the check, the label, the hint and the submenu's arrow, with the paddings
+const SEP = 9, HEAD = 22;
+// the width a row asks for: the check, the label, the hint and the submenu's arrow, with the paddings and gaps
 const measure = (s, size) => (typeof lord !== 'undefined' && lord.measureText ? lord.measureText(String(s), size, 400) : String(s).length * size * 0.55);
-const rowWidth = (it) => 10 + 20 + 22 + measure(it.label, 13) + (it.hint ? 8 + measure(it.hint, 11) : 0) + (it.submenu ? 18 : 0) + 10;
+const rowWidth = (it) => 10 + 10 + 14 + 8 + (it.dot ? 22 : 0) + measure(it.label, 13) + (it.hint ? 8 + measure(it.hint, 11) : 0) + (it.submenu ? 16 : 0) + 10 + 2;
 
 export function flatten(items) {
   const out = [];
@@ -42,8 +48,12 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
   // while it shows, its keys are the menu's: Escape closes it and never reaches the app or machine behind (runtime holdKeyboard)
   useEffect(() => holdKeyboard(), []);
   const items = nested ? tidy((raw || []).filter(Boolean)) : flatten(raw);
-  // a nested menu (the window menu) is as wide as its longest row, up to 420 px: its texts are long in some languages
-  const width = nested ? Math.max(minWidth, Math.min(420, Math.max(0, ...items.filter((it) => it && it.label).map((it) => rowWidth(it))))) : minWidth;
+  const ROW = t.menuRowHeight || 30;
+  const rowH = (it) => (it === '-' ? SEP : it.header ? HEAD : ROW);
+  const d = displayAt(x, y);
+  // as wide as its widest row, from minWidth up to the SDK's cap and the display (sdk/menunav.js menuWidth)
+  const width = menuWidth(items, { min: minWidth, area: d.w, row: rowWidth });
+  const accentLit = t.menuHighlight === 'accent';
   const ref = useRef(null);
   const own = useRef(new Set());
   const chain = chainIn || own.current;
@@ -56,8 +66,7 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
   const holder = useRef(null);                     // { tok, onKey }
   // a press in the menu is not a press elsewhere: the menu keeps the keyboard (sdk/components.jsx drops it otherwise)
   const keep = () => { const k = holder.current; if (k && textFocusOwner() === k.tok) takeTextFocus(k.tok, k.onKey); };
-  const H = items.reduce((h, it) => h + (it === '-' ? SEP : ROW), 10);
-  const d = displayAt(x, y);
+  const H = items.reduce((h, it) => h + rowH(it), 10);
   const maxH = Math.max(120, d.h - 24);
   const h = Math.min(H, maxH);
   // in right-to-left languages the menu opens toward the left of the point
@@ -67,11 +76,13 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
   let top = above ? y - h : y;
   top = Math.max(d.y + 6, Math.min(top, d.y + d.h - h - 6));
   // a submenu goes beside its row, on the side with room (the reading direction's first)
-  const SUB_W = Math.max(220, width - 20);
+  // as wide as its own rows (from 200 px), the same rule as this one
+  const subWidth = (i) => menuWidth(tidy((items[i]?.submenu || []).filter(Boolean)), { min: 200, area: d.w, row: rowWidth });
   const subAt = (i, fromKeys) => {
-    const rowTop = 5 + items.slice(0, i).reduce((s, it) => s + (it === '-' ? SEP : ROW), 0);
-    const p = subPlace({ x: left, w: width }, SUB_W, { x: d.x, w: d.w }, rtl);
-    return { i, x: rtl ? p.x + SUB_W : p.x, y: top + rowTop - 5, keys: !!fromKeys };
+    const rowTop = 5 + items.slice(0, i).reduce((s, it) => s + rowH(it), 0);
+    const w = subWidth(i);
+    const p = subPlace({ x: left, w: width }, w, { x: d.x, w: d.w }, rtl);
+    return { i, w, x: rtl ? p.x + w : p.x, y: top + rowTop - 5, keys: !!fromKeys };
   };
   st.current = { items, active, onClose, onStep, open, sub, onBack, subAt };
   const closeAll = () => { setOpen(null); onClose(); };
@@ -114,19 +125,26 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
     onClose(); it.onClick?.();
   };
   const arrow = '›';                   // mirrored by the engine in right-to-left (a bidi-mirrored character)
-  const rows = items.map((it, i) => (it === '-'
-    ? <View key={i} style={{ height: 1, backgroundColor: t.separator, marginVertical: 4, marginHorizontal: 6 }} />
-    : (
+  const rows = items.map((it, i) => {
+    if (it === '-') return <View key={i} style={{ height: 1, backgroundColor: t.separator, marginVertical: 4, marginHorizontal: 6 }} />;
+    if (it.header) {
+      return <Text key={i} style={{ height: HEAD, paddingHorizontal: 12, paddingTop: 5, fontSize: 11, fontWeight: 600, color: t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{it.header}</Text>;
+    }
+    const lit = (i === active || open?.i === i) && !it.disabled;
+    const on = lit && accentLit ? (t.onAccent || '#ffffff') : null;      // the text on the accent fill
+    return (
       <View key={i} onMouseEnter={() => hover(i, it)} onClick={() => pick(i, it)} accessibilityRole="menuitem" accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }}
         style={{ flexDirection: 'row', alignItems: 'center', height: ROW, paddingHorizontal: 10, gap: 8, borderRadius: t.menuItemRadius,
-          backgroundColor: i === active || open?.i === i ? t.hover : 'transparent', opacity: it.disabled ? 0.45 : 1 }}>
-        <Text style={{ width: 14, fontSize: 12, color: t.accent }}>{it.checked ? '✓' : ''}</Text>
+          backgroundColor: lit ? (accentLit ? t.accent : t.hover) : 'transparent', opacity: it.disabled ? 0.45 : 1 }}>
+        <Text style={{ width: 14, fontSize: 12, color: on || t.accent }}>{it.checked ? '✓' : ''}</Text>
         {it.dot ? <View style={{ width: 14, alignItems: 'center' }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: it.dot }} /></View> : null}
-        <Text style={{ flex: 1, fontSize: 13, color: it.destructive ? t.closeHover : t.text, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{it.label}</Text>
-        {it.hint ? <Text style={{ fontSize: 11, color: t.textDim }}>{it.hint}</Text> : null}
-        {nested && it.submenu ? <Text style={{ fontSize: 13, color: t.textDim }}>{arrow}</Text> : null}
+        {/* a label longer than the menu's cap is cut at its end; the shortcut and the arrow after it stay */}
+        <Text style={{ flex: 1, fontSize: 13, color: on || (it.destructive || it.danger ? t.closeHover : t.text), whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{it.label}</Text>
+        {it.hint ? <Text style={{ fontSize: 11, color: on || t.textDim, whiteSpace: 'nowrap' }}>{it.hint}</Text> : null}
+        {nested && it.submenu ? <Text style={{ fontSize: 13, color: on || t.textDim }}>{arrow}</Text> : null}
       </View>
-    )));
+    );
+  });
   return (
     <Layer name="popover">
       <View ref={(n) => { ref.current = n; if (n) chain.add(n); if (boxRef) boxRef.current = n; }} onMouseDown={keep} onMouseEnter={onEnter}
@@ -135,7 +153,7 @@ export function Menu({ t, items: raw, x, y, above, onClose, width: minWidth = 24
         {H > maxH ? <ScrollView style={{ height: maxH - 10 }}>{rows}</ScrollView> : rows}
       </View>
       {open && items[open.i]?.submenu ? (
-        <Menu key={open.i} t={t} items={items[open.i].submenu} x={open.x} y={open.y} width={SUB_W} keys={open.keys} nested sub chain={chain}
+        <Menu key={open.i} t={t} items={items[open.i].submenu} x={open.x} y={open.y} width={open.w} keys={open.keys} nested sub chain={chain}
           onEnter={() => { clearTimeout(timer.current); setActive(open.i); }}
           onBack={() => { setActive(open.i); setOpen(null); }} onClose={closeAll} />
       ) : null}

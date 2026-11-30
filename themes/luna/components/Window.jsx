@@ -52,7 +52,7 @@ function MenuStrip({ t, win, focused, menus, font }) {
           <Text style={{ fontSize: 12, fontFamily: font, color: open?.i === i ? '#ffffff' : t.text, whiteSpace: 'nowrap' }}>{m.label}</Text>
         </View>
       ))}
-      {open && all[open.i] && <Menu key={open.i} t={t} x={open.x} y={open.y} items={all[open.i].items} onClose={() => setOpen(null)} width={240} keys={!!open.keys} onStep={step} />}
+      {open && all[open.i] && <Menu key={open.i} t={t} x={open.x} y={open.y} items={all[open.i].items} onClose={() => setOpen(null)} width={240} nested keys={!!open.keys} onStep={step} />}
     </View>
   );
 }

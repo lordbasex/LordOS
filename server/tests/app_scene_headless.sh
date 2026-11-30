@@ -32,6 +32,9 @@
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
 # launcher_terminal_scene (0.8.9.6.4: Flow's launcher without terminal programs, then with Settings → Desktop & Dock →
 # App launcher's switch on; the System chip and a search for "term" both ways, and the switch; SCENE_SIZE=1920x1080).
+# menus_scene (0.8.9.6.4: the Terminal's six menus and the Text Editor's, one at a time, with 70 profiles in 16 tags and a
+# window with a very long title: a real width, the SDK's cap, labels and shortcuts inside, the long title cut, Profiles'
+# tag submenu beside it; run it with every official theme, dark and light, ar too; SCENE_SIZE=1920x1080).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
 # status is 1 when one is missing. Nothing outside the temporary home is read or written (never the person's own notes).
 # A test tool, never installed; not part of `make test` (`make test-full` runs files_slowrename_scene and
