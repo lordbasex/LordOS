@@ -514,6 +514,13 @@ Design approved by the maintainer on 2026-11-09 (mockups: the Terminal design ca
     Terminal tab it would run as the Terminal (`lordos-net-terminal.scope`) with neither its rules nor its sandbox.
   - Tested by `build/apps-term-test` (listing, Exec → argv → quoted line, tokens with a fake clock) and
     `tests/terminal_profilefields_test.mjs` (`programExit`).
+  - (0.8.9.6.4, in development) They are no longer in the launcher's grid by default, nor are other terminal
+    emulators (Categories with `TerminalEmulator`, or a known desktop id: foot, footclient, foot-server, xterm,
+    uxterm, debian-xterm, …): LordOS has its own Terminal. Settings → Desktop & Dock → App launcher → "Show terminal
+    programs in the launcher" (`launcherTerminalApps`, off) brings them back. Hidden, they still launch as above (the
+    Dock, Open with) and the system search still finds them; the filter is `sdk/launchergridmodel.js`, used by every
+    style's grid through `useLauncherApps({ grid: true })` (tests: `tests/launcher_grid_model_test.mjs`, the headless
+    `launcher_terminal_scene`).
 - The child doesn't inherit capabilities (cleared with `capset`), blocked signals, server
   descriptors or the `SUDO_*` variables.
 - OSC 52 can only **write** the clipboard; reading it from a program isn't allowed.

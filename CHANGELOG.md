@@ -10,6 +10,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+### Added
+
+- **App launcher: terminal programs hidden by default** (every style). LordOS has its own Terminal, so the launcher's
+  grid no longer lists fish, htop, Midnight Commander, Vim's entry, Foot, Foot Client, Foot Server, XTerm, UXTerm and
+  the like. Left out are Linux `.desktop` entries with `Terminal=true` (they open in a Terminal tab) and other terminal
+  emulators: entries whose Categories contain `TerminalEmulator`, plus known ones by desktop id (foot, footclient,
+  foot-server, xterm, uxterm, debian-xterm, debian-uxterm, gnome-terminal, konsole, kitty, alacritty and others) for
+  packages that leave the category out. LordOS's own Terminal and every other LordOS app, `.lpk` packages, web apps,
+  Flatpak apps (each installed on purpose from the Store) and a machine's guest apps always show. LordOS's Toolkit
+  Audit (`lordos-toolkit-audit`, a developer tool with `Terminal=true`) is hidden too; Test Bench is a window of its
+  own (`Terminal=false`) and stays. The filter is `sdk/launchergridmodel.js` (`isTerminalProgram`, `launcherGrid`),
+  reached through `useLauncherApps({ grid: true })`: Flow's launcher (the grid, its category chips and its own search
+  box), Classic's and Luna's All apps and Workspaces' Apps view use it, and a community style can too (documented in
+  `docs/THEMES-GUIDE.md`). Hidden entries still launch from the Dock, Open with and pins, and the system search
+  (the search panel, Classic's start menu search, Workspaces' search) still finds them by name, since it is given the whole
+  list.
+- **Settings → Desktop & Dock → App launcher → "Show terminal programs in the launcher"**, off by default, per user
+  (`launcherTerminalApps` in `settings.json`; a new key, no migration). It shows in every style's Desktop & Dock page
+  and Settings' search finds it. Its three strings are in all 35 languages.
+- The official styles' part of this change is synced from LordOS-themes-official@c88a95c (`themes/upstream.json`,
+  `themes/catalog.json`; `tools/themes-sync.mjs`).
+
+### Tests
+
+- `tests/launcher_grid_model_test.mjs` (in `make test`): `Terminal=true` entries, `TerminalEmulator` by whole
+  category, known ids in any case and with `.desktop`, never LordOS's Terminal, packages, web, Flatpak or guest apps,
+  the order kept and the same array back when nothing is left out.
+- `tests/app_scene_headless.sh launcher_terminal_scene`: Flow's launcher in a headless lord-server at 1920×1080 with
+  the machine's real `.desktop` files: off by default, LordOS's Terminal shown, none of the installed terminal programs
+  in the grid, in the System chip or in a search for "term"; on, they show in both; the switch in Settings (10 checks).
+
 ## [0.8.9.6.3-beta] - 2026-11-30
 
 An update of the package through the Store and `apt`, with no new images. **Desktop styles**: Settings → Appearance is a
