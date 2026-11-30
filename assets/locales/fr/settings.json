@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Un clic sur un jour ouvre l’app de calendrier choisie dans Apps par défaut.",
   "dock.menubar.clipboard": "Presse-papiers",
   "dock.menubar.clipboardHint": "Vos dernières copies, à un clic. Désactivé tant que vous ne l’activez pas.",
+  "dock.menubar.backup": "Sauvegardes",
+  "dock.menubar.backupHint": "La dernière et la prochaine sauvegarde, Sauvegarder maintenant et Arrêter, près de l’heure. Désactivé tant que vous ne l’activez pas.",
   "dock.cc.title": "Centre de contrôle",
   "dock.cc.footer": "Le mode sombre, la transparence, le son, la couleur d’accentuation et le fond d’écran restent toujours.",
   "dock.windows.title": "Barres de titre",

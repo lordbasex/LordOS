@@ -21,6 +21,8 @@
 # clipboard_item_scene (0.8.9.6.3, #288: the optional clipboard icon in the bar: off by default, on, the quick panel next to it,
 # its menu, the question before clearing, the dot when the history is not saved; run it with every official theme) and
 # editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
+# backup_item_scene (0.8.9.6.4: Backups' item by the clock: off by default, idle and still, its menu with Back Up Now final for
+# Hands, the arrow turning while a backup runs and nothing else repainted, the error badge, Reduce motion's pulse; every theme).
 # backup_multirestore_scene (QA ws188: Backups restores a folder and two files picked together in a subfolder, with the
 # real backup thread; a one-letter folder name is listed; run it with SUDO_USER=scene, as Backups need a session user).
 # The driver prints lines starting with "APP-SCENE" in the shell log; each check says "done" or "missing", and the exit
@@ -32,6 +34,8 @@
 #   SCENE_TIMEOUT (seconds, default 170): how long the server runs, for a longer scene.
 #   SCENE_SIZE (WxH, default 1280x800): the headless screen's size.
 #   SCENE_GPU (default 0): LORD_GPU for the server.
+#   SCENE_ARGS: more lord-server arguments (e.g. --profile, which logs each frame's repainted share); SCENE_LOG=1 keeps
+#   the server's log (and its compositor.log) as OUT_DIR/<scene>-<theme>-<language>-<mode>-server.log.
 #   SCENE_COMMUNITY (an installed community style's folder, e.g. ~/.local/share/lordos/themes/celeste): copied into the
 #   private home and chosen (its crash count and watchdog stop cleared in the copy), run from the theme given.
 #   window_corners_scene (0.8.9.6.3, 2026-11-29: the Terminal and a Wayland window with its own frame, build/deco-client csd, through
@@ -93,7 +97,7 @@ run() {
     rm -f "$D/home/.cache/lordos/shell.log"
     env -u WAYLAND_DISPLAY -u DISPLAY -u LORD_SESSIOND -u LORDOS_SESSIOND -u DBUS_SESSION_BUS_ADDRESS \
         XDG_RUNTIME_DIR="$D" HOME="$D/home" LORD_GPU="${SCENE_GPU:-0}" LANG=en_US.UTF-8 LORD_HEADLESS_DRAW=1 \
-        ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" >"$D/server.log" 2>&1 &
+        ./build/lord-server --headless "${SCENE_SIZE:-1280x800}" --theme "$T/theme.bundle.js" --timeout "${SCENE_TIMEOUT:-170}" ${SCENE_ARGS:-} >"$D/server.log" 2>&1 &
     P=$!
     # the scene's client.sh, when there is one, starts its own Wayland clients once the socket is there (`client.sh RUNTIME`)
     C=
@@ -109,6 +113,7 @@ run() {
     cat "$D/home/.cache/lordos/shell.log" >>"$D/all.log" 2>/dev/null
     [ -n "$C" ] && kill "$C" 2>/dev/null
     kill "$P" 2>/dev/null; sleep 1; kill -9 "$P" 2>/dev/null; P=
+    [ -n "$SCENE_LOG" ] && cat "$D/server.log" "$D/home/.cache/lordos/compositor.log" >"$OUT/$SCENE-$THEME-$LANGID-$MODE-$2server.log" 2>/dev/null
     for k in $(seq 1 40); do [ -f "$D/home/shot-$k.png" ] && mv "$D/home/shot-$k.png" "$OUT/$SCENE-$THEME-$LANGID-$MODE-$2$k.png"; done
 }
 bundle 0

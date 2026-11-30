@@ -567,6 +567,8 @@
   "dock.menubar.calendarHint": "点按某一天会打开在“默认应用”中选择的日历应用。",
   "dock.menubar.clipboard": "剪贴板",
   "dock.menubar.clipboardHint": "最近复制的内容，一键即达。在你开启之前保持关闭。",
+  "dock.menubar.backup": "备份",
+  "dock.menubar.backupHint": "上次和下次备份、立即备份和停止，显示在时间旁。打开前保持关闭。",
   "dock.cc.title": "控制中心",
   "dock.cc.footer": "深色模式、透明效果、声音、强调色和墙纸始终保留。",
   "dock.windows.title": "标题栏",

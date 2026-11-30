@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Bir güne tıklamak Varsayılan Uygulamalar’da seçilen takvim uygulamasını açar.",
   "dock.menubar.clipboard": "Pano",
   "dock.menubar.clipboardHint": "Son kopyaladıkların bir tık uzağında. Sen açana kadar kapalı.",
+  "dock.menubar.backup": "Yedekler",
+  "dock.menubar.backupHint": "Son ve sonraki yedek, Şimdi Yedekle ve Durdur, saatin yanında. Sen açana kadar kapalı.",
   "dock.cc.title": "Denetim Merkezi",
   "dock.cc.footer": "Koyu mod, saydamlık, ses, vurgu rengi ve duvar kâğıdı her zaman kalır.",
   "dock.windows.title": "Başlık çubukları",

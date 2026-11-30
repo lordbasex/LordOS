@@ -125,5 +125,14 @@
   "encLock": "Zárolás",
   "encWorking": "A jelmondat ellenőrzése…",
   "notify.lockedTitle": "A mentések titkosítva vannak",
-  "notify.lockedBody": "Adja meg a jelmondatot, hogy az ütemezett mentések folytatódhassanak."
+  "notify.lockedBody": "Adja meg a jelmondatot, hogy az ütemezett mentések folytatódhassanak.",
+  "menuBar": "Megjelenítés a menüsoron",
+  "menuBarHint": "Egy óra körkörös nyíllal az idő mellett: az utolsó és a következő mentés, Mentés most és Leállítás. Kikapcsolva, amíg be nem kapcsolod.",
+  "item.backingUp": "Mentés folyamatban…",
+  "item.backingUpPct": "Mentés folyamatban… {pct} %",
+  "item.stop": "Mentés leállítása",
+  "item.open": "Biztonsági mentések megnyitása",
+  "item.failed": "Az utolsó mentés nem sikerült",
+  "item.locked": "A titkosított mentések zárolva vannak",
+  "item.noDest": "Nincs kiválasztva mentési lemez"
 }

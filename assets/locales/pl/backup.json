@@ -131,5 +131,14 @@
   "encLock": "Zablokuj",
   "encWorking": "Sprawdzanie hasła…",
   "notify.lockedTitle": "Kopie zapasowe są zaszyfrowane",
-  "notify.lockedBody": "Wpisz hasło, aby zaplanowane kopie zapasowe mogły być kontynuowane."
+  "notify.lockedBody": "Wpisz hasło, aby zaplanowane kopie zapasowe mogły być kontynuowane.",
+  "menuBar": "Pokaż na pasku menu",
+  "menuBarHint": "Zegar z okrągłą strzałką obok godziny: ostatnia i następna kopia, Utwórz kopię teraz i Zatrzymaj. Wyłączone, dopóki go nie włączysz.",
+  "item.backingUp": "Tworzenie kopii…",
+  "item.backingUpPct": "Tworzenie kopii… {pct} %",
+  "item.stop": "Zatrzymaj tworzenie kopii",
+  "item.open": "Otwórz Kopie zapasowe",
+  "item.failed": "Ostatnia kopia zapasowa nie powiodła się",
+  "item.locked": "Zaszyfrowane kopie są zablokowane",
+  "item.noDest": "Nie wybrano dysku kopii zapasowych"
 }

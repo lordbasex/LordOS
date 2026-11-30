@@ -567,6 +567,8 @@
   "dock.menubar.calendarHint": "Klik pada sesuatu hari membuka apl kalendar yang dipilih dalam Apl Lalai.",
   "dock.menubar.clipboard": "Papan keratan",
   "dock.menubar.clipboardHint": "Salinan terkini anda, sekali klik. Mati sehingga anda menghidupkannya.",
+  "dock.menubar.backup": "Sandaran",
+  "dock.menubar.backupHint": "Sandaran terakhir dan seterusnya, Sandarkan Sekarang dan Henti, di sebelah jam. Mati sehingga anda menghidupkannya.",
   "dock.cc.title": "Pusat Kawalan",
   "dock.cc.footer": "Mod gelap, ketelusan, bunyi, warna aksen dan kertas dinding sentiasa kekal.",
   "dock.windows.title": "Bar tajuk",

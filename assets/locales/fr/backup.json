@@ -125,5 +125,14 @@
   "encLock": "Verrouiller",
   "encWorking": "Vérification de la phrase secrète…",
   "notify.lockedTitle": "Les sauvegardes sont chiffrées",
-  "notify.lockedBody": "Saisissez la phrase secrète pour que les sauvegardes planifiées puissent continuer."
+  "notify.lockedBody": "Saisissez la phrase secrète pour que les sauvegardes planifiées puissent continuer.",
+  "menuBar": "Afficher dans la barre des menus",
+  "menuBarHint": "Une horloge entourée d’une flèche circulaire près de l’heure : la dernière et la prochaine sauvegarde, Sauvegarder maintenant et Arrêter. Désactivé tant que vous ne l’activez pas.",
+  "item.backingUp": "Sauvegarde en cours…",
+  "item.backingUpPct": "Sauvegarde en cours… {pct} %",
+  "item.stop": "Arrêter la sauvegarde",
+  "item.open": "Ouvrir Sauvegardes",
+  "item.failed": "La dernière sauvegarde a échoué",
+  "item.locked": "Les sauvegardes chiffrées sont verrouillées",
+  "item.noDest": "Aucun disque de sauvegarde choisi"
 }

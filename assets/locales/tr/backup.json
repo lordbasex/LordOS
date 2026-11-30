@@ -125,5 +125,14 @@
   "encLock": "Kilitle",
   "encWorking": "Parola ifadesi denetleniyor…",
   "notify.lockedTitle": "Yedekler şifreli",
-  "notify.lockedBody": "Zamanlanmış yedeklemelerin sürebilmesi için parola ifadesini girin."
+  "notify.lockedBody": "Zamanlanmış yedeklemelerin sürebilmesi için parola ifadesini girin.",
+  "menuBar": "Menü çubuğunda göster",
+  "menuBarHint": "Saatin yanında dairesel oklu bir saat: son ve sonraki yedek, Şimdi Yedekle ve Durdur. Sen açana kadar kapalı.",
+  "item.backingUp": "Yedekleniyor…",
+  "item.backingUpPct": "Yedekleniyor… %{pct}",
+  "item.stop": "Yedeklemeyi Durdur",
+  "item.open": "Yedekler'i Aç",
+  "item.failed": "Son yedekleme başarısız oldu",
+  "item.locked": "Şifreli yedekler kilitli",
+  "item.noDest": "Yedekleme diski seçilmedi"
 }

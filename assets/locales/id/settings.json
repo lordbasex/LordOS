@@ -567,6 +567,8 @@
   "dock.menubar.calendarHint": "Klik pada hari membuka aplikasi kalender yang dipilih di Aplikasi Bawaan.",
   "dock.menubar.clipboard": "Papan klip",
   "dock.menubar.clipboardHint": "Salinan terakhir Anda, sekali klik. Mati sampai Anda menyalakannya.",
+  "dock.menubar.backup": "Cadangan",
+  "dock.menubar.backupHint": "Cadangan terakhir dan berikutnya, Cadangkan Sekarang dan Berhenti, di samping jam. Mati sampai Anda menyalakannya.",
   "dock.cc.title": "Pusat Kontrol",
   "dock.cc.footer": "Mode gelap, transparansi, suara, warna aksen, dan wallpaper selalu ada.",
   "dock.windows.title": "Bilah judul",

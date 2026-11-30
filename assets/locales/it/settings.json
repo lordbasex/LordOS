@@ -574,6 +574,8 @@
   "dock.menubar.calendarHint": "Un clic su un giorno apre l’app calendario scelta in App predefinite.",
   "dock.menubar.clipboard": "Appunti",
   "dock.menubar.clipboardHint": "Le tue ultime copie, a un clic. Disattivato finché non lo attivi.",
+  "dock.menubar.backup": "Backup",
+  "dock.menubar.backupHint": "L’ultimo e il prossimo backup, Esegui backup ora e Interrompi, accanto all’ora. Disattivato finché non lo attivi.",
   "dock.cc.title": "Centro di controllo",
   "dock.cc.footer": "La modalità scura, la trasparenza, l’audio, il colore principale e lo sfondo restano sempre.",
   "dock.windows.title": "Barre del titolo",

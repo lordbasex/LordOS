@@ -119,5 +119,14 @@
   "encLock": "锁定",
   "encWorking": "正在检查密码短语…",
   "notify.lockedTitle": "备份已加密",
-  "notify.lockedBody": "输入密码短语，以便计划的备份可以继续。"
+  "notify.lockedBody": "输入密码短语，以便计划的备份可以继续。",
+  "menuBar": "在菜单栏中显示",
+  "menuBarHint": "时间旁的一个带环形箭头的时钟：上次和下次备份、立即备份和停止。打开前保持关闭。",
+  "item.backingUp": "正在备份…",
+  "item.backingUpPct": "正在备份… {pct}%",
+  "item.stop": "停止备份",
+  "item.open": "打开备份",
+  "item.failed": "上次备份失败",
+  "item.locked": "加密备份已锁定",
+  "item.noDest": "未选择备份磁盘"
 }

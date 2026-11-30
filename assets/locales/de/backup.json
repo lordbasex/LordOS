@@ -125,5 +125,14 @@
   "encLock": "Sperren",
   "encWorking": "Passphrase wird geprüft …",
   "notify.lockedTitle": "Die Backups sind verschlüsselt",
-  "notify.lockedBody": "Gib die Passphrase ein, damit geplante Backups fortgesetzt werden können."
+  "notify.lockedBody": "Gib die Passphrase ein, damit geplante Backups fortgesetzt werden können.",
+  "menuBar": "In der Menüleiste anzeigen",
+  "menuBarHint": "Eine Uhr mit einem Kreispfeil neben der Uhrzeit: das letzte und nächste Backup, Jetzt sichern und Stoppen. Aus, bis du es einschaltest.",
+  "item.backingUp": "Backup läuft…",
+  "item.backingUpPct": "Backup läuft… {pct} %",
+  "item.stop": "Backup stoppen",
+  "item.open": "Backups öffnen",
+  "item.failed": "Das letzte Backup ist fehlgeschlagen",
+  "item.locked": "Verschlüsselte Backups sind gesperrt",
+  "item.noDest": "Kein Backup-Datenträger gewählt"
 }
