@@ -60,6 +60,52 @@ the release:
   folders is refused whatever it shares, one without has no `--filesystem` at all).
 
 ### Added
+- **Mail: writing and sending, stage 2 of the Mail roadmap, in development** (`docs/MAIL-ROADMAP.md`; `docs/MAIL.md`
+  "Compose"). For 0.8.9.6.4-beta. No new security exception: no new broker verb, helper, admin action or network
+  destination; lord-maild stays in its sandbox.
+  - **Rich text with no marks** (`apps/mail/richdoc.js`, `RichEditor.jsx`, `FormatBar.jsx`): bold, italic, underline,
+    strike, text color and highlight, Sans / Display / Monospace, four sizes, bulleted and numbered lists with levels,
+    indents, quotes, alignment, links (http, https, mailto only) and pictures in the text, with Ctrl+B / I / U / K and the
+    list keys; copy and paste inside the editor keep the formatting. It sends Mail's own HTML built from the document
+    (escaped, a closed set of tags) with a `text/plain` alternative, and each picture as an inline part
+    (multipart/related). Markdown and plain text stay as modes and convert both ways. Italic is drawn in a tint (the
+    engine has no italic face); the HTML has real `<i>`.
+  - **From** is one pop-up with each account's color, label and address.
+  - **Signatures** (Settings → Signatures): several, each rich text with pictures or a logo (checked and kept by
+    lord-maild in its cache: `sig-image-put`, PNG/JPEG/GIF up to 1 MB and 1024 × 1024), links and a contact card; per
+    account one for new messages and one for replies and forwards; above or below the quote; the Signature menu and a
+    change of account swap exactly the signature. Kept in Mail's `signatures.json`; version 1 is migrated from the accounts
+    file's one markdown signature per account (the accounts panel now opens Settings → Signatures).
+  - **Templates** (the Templates menu, Settings → Templates, `templates.json`).
+  - **Undo send** (Settings → Composing: 5, 10, 20 or 30 s, default 10, or off): the message waits in lord-maild's outbox
+    (`hold`) with a countdown and Undo; closing the window doesn't stop it.
+  - **Schedule send**: tomorrow morning, tomorrow afternoon, next week, or a day, a time and a time zone (lord-maild's `tz`
+    and `tz-zones`, from zoneinfo); the **Scheduled folder** under All Accounts with Edit (the message opens again as it was
+    written, attachments included), Send Now, Change Time and Cancel. lord-maild sends it with Mail closed too, right after
+    it starts when the computer was off then; a connection failure is retried every minute for up to three days (it was
+    dropped before). Microsoft accounts use the same local queue until server-side scheduling (Stage 5).
+  - **Follow-ups**: after 1–14 days with no reply that names the message (In-Reply-To or References in lord-maild's cache),
+    the session says "Nobody answered yet" with Write a Follow-Up, or lord-maild sends the message again (new Date and
+    Message-ID, threaded to the original); kept by lord-maild (`followup/`), so they work with Mail closed.
+  - **Spelling & Languages** (Settings): autocorrect with the person's replacements (case kept), a capital at a sentence's
+    start and the spell checker's one close suggestion (Backspace right after puts the word back); each paragraph's
+    language in the status line; the misspelled-word count and a question before sending (on by default); the person's
+    dictionary. *Isolated system apps have no `lord.spell` and no writing model, so in Mail's own process the wavy lines,
+    the suggestions, the dictionary and "Create with Lumo" for signatures wait for a broker path, which needs the
+    maintainer's security decision; replacements and capitals work.*
+  - **Fixed on the way:** a delayed or scheduled send dropped the original's \Answered / $Forwarded flag and left the draft
+    in Drafts (the outbox now keeps `original`, `draftUid`, `draftFolder`, `noSent`); the sender thread waited up to 30 s
+    for a message that was due (it now wakes at the earliest due time and when a password arrives).
+  - lord-maild (`src/mail/compose.c`, `outbox.c`, `outboxd.c`): new requests `outbox`, `outbox-cancel`,
+    `outbox-send-now`, `outbox-reschedule`, `outbox-open`, `followups`, `followup-cancel`, `replied`, `tz`, `tz-zones`,
+    `image-file` and `sig-image-put` (each takes one file the person picked: `sec/brokermail.c` `op_takes_files`),
+    `sig-image`, `sig-image-del`; events `outbox-changed`, `followup-due`, `followup-resent`, `followup-replied`; cache
+    folders `outbox/`, `followup/`, `sigimg/` and `att/<acct>/outbox-<id>-<n>/` (the existing `att/` rule).
+  - Mail's view file is version 2 (Undo send, autocorrect, capitals, the warning, replacements), migrated.
+  - 140 new strings in all 35 languages. Tests: `mail-test` 82,725 checks (new parts "compose" and "outbox"), `mail-asan`,
+    `brokermail-test` 77, `mailc-test` 102, `mailnet-test` 144, `mail_richdoc_test` (66), `mail_autocorrect_test` (40),
+    `mail_sig_model_test` (64), `mail_prefs_model_test`, the node scene `mail_compose_scene` (31 checks) and the headless
+    scene `mail_compose_scene` (8 screenshots). Not yet tried with a real account.
 - **Mail: the new window, stage 1 of the Mail roadmap, in development** (plan approved by the maintainer on
   2026-11-29, `docs/MAIL-ROADMAP.md`; `docs/MAIL.md` "Layout" and the sections after it). The layout and behaviour of a
   classic desktop mail client with LordOS's own look, theme-aware in every desktop, dark and light, and right to left:

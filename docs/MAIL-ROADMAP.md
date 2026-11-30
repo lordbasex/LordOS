@@ -62,6 +62,19 @@ and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Sched
 
 ## Stage 2: writing and sending (8–10 agent-hours)
 
+**Progress (branch `feat/mail-stage2`, in development; docs/MAIL.md "Compose"):** built and tested headless (node models,
+`mail_compose_scene`, `mail-test` parts "compose" and "outbox", `app_scene_headless.sh mail_compose_scene`): the rich text
+editor without marks (fonts, sizes, colors, highlight, lists, indents, quotes, alignment, links, pictures) sent as Mail's own
+HTML with a plain-text alternative and inline parts; Markdown and plain text stay as modes; From as one pop-up; signatures
+(several, pictures kept by lord-maild, a contact card, per account for new messages and replies, above or below the quote,
+the old one migrated); templates; Undo send (5–30 s); schedule send (presets, a day, a time, a time zone) through
+lord-maild's outbox with the Scheduled folder (Edit, Send now, Change time, Cancel), sent at the next start; follow-ups kept
+by lord-maild (remind or send again); autocorrect (replacements, capitals, one close suggestion), per-paragraph language and
+the warning before sending. Microsoft accounts use the same local queue until Stage 5. **Waiting for a security decision:**
+spelling's wavy lines, the spell checker's suggestions and the person's dictionary, and "Create with Lumo", need `lord.spell`
+and the writing model in isolated system apps (a broker path that doesn't exist yet); they work where Mail runs in the
+desktop's process. Not yet: social-network links as a menu (plain links cover them), a check on the dev VM with a real account.
+
 - **A true WYSIWYG rich text editor**, with no visible marks: bold, italic, underline, color, fonts, lists, links,
   quotes and images. Markdown and plain text stay as modes.
 - **From** as one pop-up showing the account's label, address and color.

@@ -15,7 +15,7 @@ run in one sandboxed helper process, **`lord-maild`**.
 | Conversations (References / In-Reply-To / subject), unified inbox, flags, 6 color categories | **done** |
 | HTML mail rendered by our own sanitizer into native views; remote images blocked; tracking pixels removed; deceptive links flagged | **done** (sanitizer fuzzed; `mail-test` 47,395 checks) |
 | Attachments (open with the app Files would use, save to Downloads), inline `cid:` and `data:` images | **done** |
-| Compose: rich text (markdown marks + live preview), markdown, plain text; signatures; drafts on the server; send later | **done** |
+| Compose: rich text edited in place (no marks; HTML + plain text, inline pictures), markdown, plain text; several signatures per account; templates; autocorrect; drafts on the server; Undo send; schedule send with a time zone and the Scheduled folder; follow-ups (Mail roadmap stage 2) | **done** headless (in development); not tried with a real account |
 | Invitations (.ics in mail): Accept / Maybe / Decline, event added to Calendar, iTIP REPLY sent to the organizer | **done** (REPLY delivered to the organizer's mailbox) |
 | Calendar: day / week / month, several calendars with colors, local and CalDAV, recurrence, alarms | **done** |
 | Calendars & Contacts accounts from Calendar and Contacts (*Add Account…*): any CalDAV/CardDAV server, an iCloud preset (app-specific password), contacts on their own address, conflicts that keep your version (0.8.8.4, [#32](https://github.com/lordbasex/LordOS/issues/32)) | **done**, tested against Radicale 3.5 (VM 116); the iCloud preset not tried with a real account |
@@ -329,20 +329,72 @@ their own colors are shown on their own light "paper" (also in dark mode), other
 
 ### Compose
 
-To/Cc/Bcc fields with chips and autocomplete (Contacts first, then people you exchanged mail
-with), subject, and the body in one of three formats: **rich text** (the formatting buttons —
-bold, italic, strike, lists, quote, link, code — add markdown marks and a live preview shows the
-result), **markdown**, or **plain text**. Rich text and markdown go out as `text/plain` plus a
-simple `text/html` that Mail builds itself from the parsed markdown (nothing typed is passed
-through as HTML). The editor is the Notes editor (monospaced). Signatures (markdown) per account
-are added below the cursor. Replies quote the original; Forward brings its attachments.
+*Rich text, signatures, templates, Undo send, schedule send and follow-ups: in development (Mail roadmap stage 2,
+[MAIL-ROADMAP.md](MAIL-ROADMAP.md)).*
+
+**From** is one pop-up with each account's color, label and address. To/Cc/Bcc fields with chips and autocomplete
+(Contacts first, then people you exchanged mail with), the subject, and the body in one of three formats:
+
+- **Rich text** (`apps/mail/RichEditor.jsx` over the document of `richdoc.js`): what you see is what is sent, with no
+  marks in the text. Bold, italic, underline, strike, text color and highlight, three fonts (Sans, Display, Monospace) and
+  four sizes, bulleted and numbered lists with levels, indents, quotes, alignment (start, center, end), links and
+  pictures in the text. Keys: Ctrl+B / I / U, Ctrl+Shift+X strike, Ctrl+K link, Ctrl+Shift+7 / 8 lists, Tab and Shift+Tab
+  in a list, Ctrl+[ and Ctrl+] indents; Enter on an empty item ends the list; copy and paste inside the editor keep the
+  formatting. The engine has no italic face: italic is drawn in a tint, and the HTML sent has real `<i>`. What goes out is
+  Mail's own HTML built from the document (`docToHtml`: escaped text, only `b i u s a span blockquote ul ol li h1–h3 div
+  img`, links only http, https and mailto), plus a `text/plain` alternative (`docToText`: lists with • and numbers, quotes
+  with >, a link as "text <address>"). A picture in the text goes as an inline part (multipart/related, `Content-ID`).
+- **Markdown** (the Notes editor, monospaced, with a side preview) and **plain text** stay as modes. Switching converts
+  the body (`docToMarkdown`, `docFromMarkdown`).
+
+**Signatures** (Settings → Signatures, `sigmodel.js`, Mail's `signatures.json`): as many as you like, each a rich text
+document with pictures or a logo, links and a contact card (the account's sending name and address); for each account one
+for new messages and one for replies and forwards; above or below the quoted text. The signature's characters are marked
+in the document, so changing it (the Signature menu) or the From account (when it was that account's own) swaps exactly
+it. A picture is handed to lord-maild (`sig-image-put`, a file the person picked): it checks it (PNG, JPEG or GIF, at most 1 MB
+and 1024 × 1024), keeps it in its cache (`sigimg/<hash>.<ext>`) and the file holds only its id. Version 1 of the file is
+made from the accounts file's one markdown `signature` per account (the accounts panel now points to Settings).
+
+**Templates** (the Templates menu, Settings → Templates, `templates.json`): a subject and a formatted text, inserted at the
+caret; Save as Template keeps the message without its signature.
+
+**Spelling** (Settings → Spelling & Languages): LordOS's spell checker (lord-spell, not AI) underlines words where
+`lord.spell` exists; autocorrect applies the person's replacements ("teh" → "the", case kept), a capital at a sentence's
+start, and the spell checker's one close suggestion for a misspelled word (one edit away, two for long words, or only
+accents; never the first letter); Backspace right after puts the word back (`autocorrect.js`). Each paragraph's language
+is guessed among the dictionaries in use (its script, or its most common words) and shown in the status line; Mail asks
+before sending when misspelled words remain (on by default). *Isolated system apps have no `lord.spell` (and no writing
+model): in Mail's own process the wavy lines, the suggestions, the person's dictionary and "Create with Lumo" wait for a
+broker path, a security decision not yet taken; replacements and capitals work there.*
+
+**Undo send** (Settings → Composing, 5, 10 (default), 20 or 30 s, or off): Send hands the message to lord-maild with `hold`;
+it waits in its outbox for that long while the window shows the countdown and Undo (`outbox-cancel`). Closing the window
+doesn't stop it.
+
+**Schedule send** (Send ▾ → Schedule Send, or Send Later): tomorrow morning (8:00), tomorrow afternoon (13:00), next week
+(8:00 on the week's first day), or a day, a time and a time zone; lord-maild turns the wall time into UTC (`tz`, with its
+own zoneinfo: an isolated app has none) and the sheet says when it goes. The message is composed at once and kept in
+lord-maild's outbox (`outbox/<n>.json`, with `src`, this window's own state); lord-maild sends it when it is due, with
+Mail closed too, and right after it starts when the computer was off then (an account without its password yet keeps it;
+a connection failure is retried every minute for three days). Microsoft accounts use the same local queue until
+server-side scheduling (Stage 5). A delayed send still marks the original as answered or forwarded and removes its draft.
+
+**The Scheduled folder** (All Accounts, when something is scheduled; `Scheduled.jsx`): each message with its account's
+color and time; **Edit** opens it again as it was written (its attachments come back as files lord-server opens for Mail,
+`att/<acct>/outbox-<id>-<n>/`) and takes it out of the outbox, **Send Now**, **Change Time…**, **Cancel Sending** (after a
+question). Follow-ups waiting for an answer are listed under it, each with Stop Waiting.
+
+**Follow-ups** (Send ▾ → Follow Up If No Reply): after 1, 2, 3, 5, 7 or 14 days, a reminder, or the message sent again.
+lord-maild keeps them (`followup/<n>.json`) and checks its cache for a message, not from the account's own address, whose
+In-Reply-To or References name the sent one: then the follow-up ends (`followup-replied`); otherwise the session shows "Nobody
+answered yet" with Write a Follow-Up (`followup-due`), or the copy is sent again with new Date and Message-ID headers and
+In-Reply-To set to the original (`followup-resent`). They work with Mail closed.
 
 - **Attachments**: the file sheet lists the home folder; `lord-server` opens the files (same
-  rules as `lord.fs`) and passes the fds; `lord-maild` reads them (25 MB each, 35 MB per message).
+  rules as `lord.fs`) and passes the fds; `lord-maild` reads them (25 MB each, 35 MB per message, inline pictures
+  included).
 - **Drafts** are saved to the server's Drafts folder (❖S, and every 30 s while there are changes;
-  the previous version is replaced), and the draft is removed when the message is sent.
-- **Send later**: in 1 hour, tomorrow at 8:00, Monday at 8:00. The message is composed at once and
-  kept in `outbox/`; the sender thread sends it when it is due, with Mail closed too.
+  the previous version is replaced), and the draft is removed when the message is sent. ❖⏎ sends.
 - Sent messages are appended to Sent unless the server files them itself (Gmail and some other large providers). The
   original gets `\Answered` or `$Forwarded`.
 
@@ -650,14 +702,19 @@ SDK (`@lordos/sdk`):
 
 Operations of `lord-maild` (`server/src/mail/maild.c`): `status`, `auth`, `folders`, `counts`,
 `list`, `thread`, `search`, `open`, `attachment`, `image`, `invite`, `invite-respond`, `flag`,
-`move`, `delete`, `create-folder`, `send` (also `{test:true}` to check SMTP), `draft`, `sync`,
+`move`, `delete`, `create-folder`, `send` (also `{test:true}` to check SMTP; `hold`, `sendAt`, `src`, `followUp`,
+`attachments[].cid`, `sigImages`), `draft`, `sync`, `outbox`, `outbox-cancel`, `outbox-send-now`, `outbox-reschedule`,
+`outbox-open`, `followups`, `followup-cancel`, `replied`, `tz`, `tz-zones`, `image-file` and `sig-image-put` (each takes one
+file the person picked), `sig-image`, `sig-image-del` (stage 2),
 `autocomplete`, `alarms`, and `cal-*`, `ev-*`, `todo-*`, `book-*`, `contact-*`.
 
 ## Tests
 
 `make -C server test` runs, among the rest:
 
-- `build/mail-test` (49,559 checks; Focused / Other and importance since Mail stage 1, `test_focus`): the IMAP response parser (literals, bracketed sections,
+- `build/mail-test` (82,725 checks; Focused / Other and importance since Mail stage 1, `test_focus`; stage 2's parts
+  "compose" (multipart/related, cids, signature picture ids) and "outbox" (hostile outbox and follow-up files, the
+  Message-ID tokenizer, zone names, the resent copy's headers)): the IMAP response parser (literals, bracketed sections,
   modified UTF-7, UID sets), MIME (nested multipart, base64 / quoted-printable, RFC 2047 words,
   RFC 2231 continuations, address lists with groups and comments, dates, 25 charsets including
   KOI8-R, ISO-8859-15 and UTF-16), the HTML sanitizer against hostile input (script, event
@@ -679,6 +736,9 @@ Operations of `lord-maild` (`server/src/mail/maild.c`): `status`, `auth`, `folde
   `mail_list_model_test.mjs`, `mail_prefs_model_test.mjs`, `mail_name_model_test.mjs` (the account icon), and over a
   made-up lord-maild `textfield_menu_test.mjs mail_window_scene.mjs` (26 checks) and `mail_list10k_scene.mjs`; the
   headless screenshots: `tests/app_scene_headless.sh mail_window_scene OUT [theme] [language] [dark|light]`.
+- Mail stage 2's models and scenes: `mail_richdoc_test.mjs` (the document, its HTML, text, markdown and validation),
+  `mail_autocorrect_test.mjs`, `mail_sig_model_test.mjs` (signatures, templates, schedule), `mail_compose_scene.mjs`
+  (31 checks), `build/brokermail-test` (the two requests that take a file) and the headless `mail_compose_scene`.
 - `build/maild-cli '{"op":"status"}' --wait 5` (not part of `test`) drives `lord-maild` from a
   terminal like `lord-server` does; with another `HOME` it uses another cache.
 
@@ -743,8 +803,8 @@ SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests
 - Editing **one occurrence** of a repeating event (changes apply to the series; deleting one
   occurrence works). Editing a series rewrites it without its per-occurrence overrides.
 - New calendars and address books are created locally (no `MKCALENDAR`/`MKCOL` on the server).
-- The rich-text editor is markup with a live preview, not a WYSIWYG editor; the engine has no
-  italic face (italic is shown with a tint) — the sent HTML is real `<i>`/`<b>`.
+- The rich text editor draws italic in a tint (the engine has no italic face); the sent HTML is real `<i>`. Its mouse x is
+  left to right, as the Markdown editor's. Spelling and "Create with Lumo" don't reach isolated Mail yet (see Compose).
 - No S/MIME or OpenPGP; no QRESYNC (expunges are found with `UID SEARCH ALL`); no POP3; no
   sieve/filters; no full-text search on the server (the local index covers what is cached).
 - Charsets: the 8-bit families, UTF-16/32; CJK multibyte charsets (GB2312, Shift_JIS, EUC-KR,
