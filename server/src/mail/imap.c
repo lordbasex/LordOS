@@ -11,6 +11,7 @@
 #include "imapio.h"
 #include "mime.h"
 #include "folderrole.h"
+#include "focus.h"
 #include "oauth.h"
 
 #include <ctype.h>
@@ -415,6 +416,7 @@ static uint32_t parse_flags(const IVal *list) {
         else if (iv_is(k, "\\Draft")) f |= F_DRAFT;
         else if (iv_is(k, "$Forwarded") || iv_is(k, "Forwarded")) f |= F_FORWARDED;
         else if (iv_is(k, "$Junk") || iv_is(k, "Junk")) f |= F_JUNK;
+        else if (iv_is(k, "$Pinned")) f |= F_PINNED;
         else if (k->type == IV_ATOM && k->n == 7 && !strncasecmp(k->s, "$label", 6) && k->s[6] >= '1' && k->s[6] <= '6') f |= F_LABEL1 << (k->s[6] - '1');
     }
     return f;
@@ -459,7 +461,7 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
         pthread_mutex_lock(&G);
         Msg *m = store_msg(fc->f, uid);
         if (m && flags) {
-            uint32_t nf = (m->flags & ~(uint32_t)(F_SEEN | F_FLAGGED | F_ANSWERED | F_DELETED | F_DRAFT | F_FORWARDED | F_JUNK | F_LABELS)) | parse_flags(flags);
+            uint32_t nf = (m->flags & ~(uint32_t)(F_SEEN | F_FLAGGED | F_ANSWERED | F_DELETED | F_DRAFT | F_FORWARDED | F_JUNK | F_LABELS | F_PINNED)) | parse_flags(flags);
             if (nf != m->flags) {
                 if ((nf ^ m->flags) & F_SEEN) fc->f->unread += (nf & F_SEEN) ? -1 : 1;
                 m->flags = nf;
@@ -479,6 +481,13 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
     memset(&m, 0, sizeof m);
     m.uid = uid;
     m.flags = parse_flags(flags);
+    /* Focused / Other and the importance, from the headers (focus.h) */
+    {
+        uint32_t hint = focus_header_hints(h, hl);
+        if (hint & FOCUS_BULK) m.flags |= F_BULK;
+        if (hint & FOCUS_PRIO_HIGH) m.flags |= F_PRIO_HIGH;
+        if (hint & FOCUS_PRIO_LOW) m.flags |= F_PRIO_LOW;
+    }
     m.size = (uint32_t)iv_num(imap_fetch_item(list, "RFC822.SIZE"), 0);
     char from_name[512] = "", from_email[512] = "", to[1024] = "", cc[1024] = "", subject[1024] = "", msgid[512] = "", irt[512] = "";
     if (mime_header(h, hl, "From", v, sizeof v)) {
@@ -631,7 +640,8 @@ static int sync_folder(Imap *im, Folder *f) {
         char set[CHUNK * 12];
         imap_uidset(chunk, n, set, sizeof set);
         rc = cmd(im, on_fetch, &fc, "UID FETCH %s (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO "
-                                    "REFERENCES CONTENT-TYPE CONTENT-TRANSFER-ENCODING)] BODY.PEEK[TEXT]<0.2048>)", set);
+                                    "REFERENCES CONTENT-TYPE CONTENT-TRANSFER-ENCODING LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED "
+                                    "X-PRIORITY IMPORTANCE PRIORITY)] BODY.PEEK[TEXT]<0.2048>)", set);
         if (rc < 0) break;
         pthread_mutex_lock(&G);
         store_save(a, f);
@@ -729,6 +739,7 @@ static const char *flag_atom(const char *n) {
     static const struct { const char *n, *a; } t[] = {
         { "seen", "\\Seen" }, { "flagged", "\\Flagged" }, { "answered", "\\Answered" }, { "forwarded", "$Forwarded" }, { "junk", "$Junk" },
         { "label1", "$label1" }, { "label2", "$label2" }, { "label3", "$label3" }, { "label4", "$label4" }, { "label5", "$label5" }, { "label6", "$label6" },
+        { "pinned", "$Pinned" },
     };
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) if (!strcmp(n, t[i].n)) return t[i].a;
     return NULL;

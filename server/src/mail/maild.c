@@ -611,7 +611,8 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
                 const JVal *add = json_get(args, "add"), *rem = json_get(args, "remove");
                 static const struct { const char *n; uint32_t bit; } fl[] = {
                     { "seen", F_SEEN }, { "flagged", F_FLAGGED }, { "answered", F_ANSWERED }, { "forwarded", F_FORWARDED }, { "junk", F_JUNK },
-                    { "label1", F_LABEL1 }, { "label2", F_LABEL1 << 1 }, { "label3", F_LABEL1 << 2 }, { "label4", F_LABEL1 << 3 }, { "label5", F_LABEL1 << 4 }, { "label6", F_LABEL1 << 5 } };
+                    { "label1", F_LABEL1 }, { "label2", F_LABEL1 << 1 }, { "label3", F_LABEL1 << 2 }, { "label4", F_LABEL1 << 3 }, { "label5", F_LABEL1 << 4 }, { "label6", F_LABEL1 << 5 },
+                    { "pinned", F_PINNED } };
                 for (int k = 0; f && k < n; k++) {
                     Msg *m = store_msg(f, uids[k]);
                     if (!m) continue;

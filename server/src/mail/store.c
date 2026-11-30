@@ -4,6 +4,7 @@
 #include "maild.h"
 #include "mime.h"
 #include "proto.h"
+#include "focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -449,6 +450,9 @@ static void flags_json(JBuf *b, uint32_t f) {
     int first = 1;
     for (int i = 0; i < 6; i++) if (f & (F_LABEL1 << i)) { jb_printf(b, "%s%d", first ? "" : ",", i + 1); first = 0; }
     jb_raw(b, "]");
+    if (f & F_PINNED) jb_raw(b, ",\"pinned\":true");
+    if (f & F_BULK) jb_raw(b, ",\"bulk\":true");
+    if (f & (F_PRIO_HIGH | F_PRIO_LOW)) jb_printf(b, ",\"prio\":%d", f & F_PRIO_HIGH ? 1 : 5);
 }
 
 static void item_json(JBuf *b, const Ent *e, const Grp *g, const Ent *all) {
@@ -484,68 +488,133 @@ static void item_json(JBuf *b, const Ent *e, const Grp *g, const Ent *all) {
     jb_raw(b, "}");
 }
 
-static int filter_ok(const Msg *m, const char *filter, int label) {
+/* A list's scope (docs/MAIL.md "Lists"): one folder of one account, or a unified folder ("*inbox", "*sent", "*drafts",
+ * …: that role's folder of every mail account, or of the accounts in `accts`, a profile's, at most 64). */
+typedef struct {
+    const char *acct, *folder;
+    char special[16];               /* unified: the role; "" for one folder */
+    const char *ids[64]; int nids;  /* unified: only these accounts (0: all) */
+    int threaded, label;
+    const char *filter;             /* all, unread, flagged, att, focused, other */
+} Scope;
+
+static int scope_acct(const Scope *sc, const Account *a) {
+    if (!a || a->stop || strcmp(a->kind, "mail")) return 0;
+    if (!sc->special[0]) return !strcmp(a->id, sc->acct);
+    if (!sc->nids) return 1;
+    for (int i = 0; i < sc->nids; i++) if (!strcmp(sc->ids[i], a->id)) return 1;
+    return 0;
+}
+static int scope_folder(const Scope *sc, const Folder *f) { return sc->special[0] ? !strcmp(f->special, sc->special) : !strcmp(f->name, sc->folder); }
+static int focus_filter(const char *filter) { return filter && (!strcmp(filter, "focused") || !strcmp(filter, "other")); }
+
+static int filter_ok(const Msg *m, const char *filter, int label, const FocusSet *known) {
     if (m->flags & F_DELETED) return 0;
     if (label && !(m->flags & (F_LABEL1 << (label - 1)))) return 0;
     if (!filter || !*filter || !strcmp(filter, "all")) return 1;
     if (!strcmp(filter, "unread")) return !(m->flags & F_SEEN);
     if (!strcmp(filter, "flagged")) return (m->flags & F_FLAGGED) != 0;
     if (!strcmp(filter, "att")) return m->att != 0;
+    if (focus_filter(filter)) {
+        if (m->flags & F_PINNED) return !strcmp(filter, "focused");         /* a pinned message is always in Focused */
+        int fo = focus_is_focused(m->flags & F_BULK ? FOCUS_BULK : 0, m->from_email, known);
+        return !strcmp(filter, "focused") ? fo : !fo;
+    }
     return 1;
+}
+
+/* The people the person knows, for Focused / Other: Contacts, everyone they wrote to (their Sent folders) and the senders
+ * of the mail they answered (focus.h). Called with G held. */
+static void known_senders(FocusSet *s) {
+    pim_contact_emails(s);
+    for (int i = 0; i < naccounts; i++) {
+        Account *a = accounts[i];
+        if (!a || a->stop || strcmp(a->kind, "mail")) continue;
+        FolderList *fl = store_folders(a);
+        for (int k = 0; fl && k < fl->n; k++) {
+            Folder *f = fl->f[k];
+            int sent = !strcmp(f->special, "sent");
+            for (int m = 0; m < f->n; m++) {
+                const Msg *x = &f->msgs[m];
+                if (sent) { focus_set_add_list(s, x->to); focus_set_add_list(s, x->cc); }
+                else if (x->flags & F_ANSWERED) focus_set_add(s, x->from_email);
+            }
+        }
+    }
+}
+
+/* the view sorts pinned messages first, then newest first */
+static int cmp_view(const void *x, const void *y) {
+    const Ent *a = x, *b = y;
+    int pa = (a->m->flags & F_PINNED) != 0, pb = (b->m->flags & F_PINNED) != 0;
+    if (pa != pb) return pa ? -1 : 1;
+    return cmp_ent(x, y);
 }
 
 /* cache of the last built list (sorting 10,000 rows on every scroll would be wasteful) */
 static struct { char key[700]; uint64_t ver; Ent *e; int n; Grp *g; int ng; } view;
 
-static uint64_t versions(const char *acct, const char *folder, int unified) {
+static uint64_t versions(const Scope *sc) {
     uint64_t v = 0;
+    int focus = focus_filter(sc->filter);
     for (int i = 0; i < naccounts; i++) {
         Account *a = accounts[i];
-        if (!a || a->stop || strcmp(a->kind, "mail")) continue;
-        if (!unified && strcmp(a->id, acct)) continue;
+        if (focus && a && !a->stop && !strcmp(a->kind, "mail")) {
+            /* Focused / Other also change with what the person sends and answers */
+            FolderList *fl = store_folders(a);
+            for (int k = 0; fl && k < fl->n; k++) if (!strcmp(fl->f[k]->special, "sent")) v = v * 31 + fl->f[k]->version;
+        }
+        if (!scope_acct(sc, a)) continue;
         FolderList *fl = store_folders(a);
         for (int k = 0; fl && k < fl->n; k++) {
             Folder *f = fl->f[k];
-            if (unified ? !strcmp(f->special, "inbox") : !strcmp(f->name, folder)) v = v * 31 + f->version + (uint64_t)(uintptr_t)f;
+            if (scope_folder(sc, f)) v = v * 31 + f->version + (uint64_t)(uintptr_t)f;
         }
     }
-    return v;
+    return focus ? v * 31 + pim_version() : v;
 }
 
-static int build_view(const char *acct, const char *folder, int unified, int threaded, const char *filter, int label) {
-    char key[700];
-    snprintf(key, sizeof key, "%s|%s|%d|%d|%s|%d", acct ? acct : "", folder ? folder : "", unified, threaded, filter ? filter : "", label);
-    uint64_t ver = versions(acct ? acct : "", folder ? folder : "", unified);
+static int build_view(const Scope *sc) {
+    char key[700], ids[512];
+    size_t o = 0;
+    ids[0] = 0;
+    for (int i = 0; i < sc->nids && o < sizeof ids; i++) o += (size_t)snprintf(ids + o, sizeof ids - o, "%s,", sc->ids[i]);
+    /* a long list of accounts: its hash (a truncated key could name two lists) */
+    uint64_t ih = 1469598103934665603ull;
+    for (int i = 0; i < sc->nids; i++) for (const char *c = sc->ids[i]; ; c++) { ih ^= (unsigned char)*c; ih *= 1099511628211ull; if (!*c) break; }
+    snprintf(key, sizeof key, "%s|%s|%s|%d|%s|%d|%016llx", sc->acct ? sc->acct : "", sc->folder ? sc->folder : "", sc->special, sc->threaded,
+             sc->filter ? sc->filter : "", sc->label, (unsigned long long)ih);
+    uint64_t ver = versions(sc);
     if (!strcmp(view.key, key) && view.ver == ver && view.e) return 0;
     free(view.e); free(view.g);
     memset(&view, 0, sizeof view);
     int cap = 0;
     for (int i = 0; i < naccounts; i++) {
         Account *a = accounts[i];
-        if (!a || a->stop || strcmp(a->kind, "mail") || (!unified && strcmp(a->id, acct))) continue;
+        if (!scope_acct(sc, a)) continue;
         FolderList *fl = store_folders(a);
-        for (int k = 0; fl && k < fl->n; k++) {
-            Folder *f = fl->f[k];
-            if (unified ? strcmp(f->special, "inbox") : strcmp(f->name, folder)) continue;
-            cap += f->n;
-        }
+        for (int k = 0; fl && k < fl->n; k++) if (scope_folder(sc, fl->f[k])) cap += fl->f[k]->n;
     }
     view.e = malloc((size_t)(cap ? cap : 1) * sizeof *view.e);
     if (!view.e) return -1;
+    FocusSet known;
+    focus_set_init(&known);
+    if (focus_filter(sc->filter)) known_senders(&known);
     for (int i = 0; i < naccounts; i++) {
         Account *a = accounts[i];
-        if (!a || a->stop || strcmp(a->kind, "mail") || (!unified && strcmp(a->id, acct))) continue;
+        if (!scope_acct(sc, a)) continue;
         FolderList *fl = store_folders(a);
         for (int k = 0; fl && k < fl->n; k++) {
             Folder *f = fl->f[k];
-            if (unified ? strcmp(f->special, "inbox") : strcmp(f->name, folder)) continue;
-            for (int m = 0; m < f->n; m++) if (filter_ok(&f->msgs[m], filter, label)) view.e[view.n++] = (Ent){ i, f, &f->msgs[m], 0 };
+            if (!scope_folder(sc, f)) continue;
+            for (int m = 0; m < f->n; m++) if (filter_ok(&f->msgs[m], sc->filter, sc->label, &known)) view.e[view.n++] = (Ent){ i, f, &f->msgs[m], 0 };
         }
     }
-    qsort(view.e, (size_t)view.n, sizeof *view.e, cmp_ent);
+    focus_set_free(&known);
+    qsort(view.e, (size_t)view.n, sizeof *view.e, cmp_view);
     view.g = malloc((size_t)(view.n ? view.n : 1) * sizeof *view.g);
     if (!view.g) return -1;
-    if (threaded) {
+    if (sc->threaded) {
         /* hash table key → group */
         size_t hc = 16;
         while (hc < (size_t)view.n * 2) hc *= 2;
@@ -583,22 +652,53 @@ static int build_view(const char *acct, const char *folder, int unified, int thr
 }
 
 void store_list_json(JBuf *b, const JVal *args) {
-    const char *acct = json_str(args, "acct"), *folder = json_str(args, "folder");
-    int unified = json_bool(args, "unified", 0) || (folder && !strcmp(folder, "*inbox"));
-    int threaded = json_bool(args, "threaded", 1);
-    const char *filter = json_str(args, "filter");
-    int label = (int)json_num(args, "label", 0);
-    if (label < 0 || label > 6) label = 0;
+    Scope sc;
+    memset(&sc, 0, sizeof sc);
+    sc.acct = json_str(args, "acct");
+    sc.folder = json_str(args, "folder");
+    /* "*inbox", "*sent", …: a unified folder (a role is lower case letters only) */
+    if (sc.folder && sc.folder[0] == '*') {
+        size_t n = strlen(sc.folder + 1);
+        int ok = n > 0 && n < sizeof sc.special;
+        for (size_t i = 0; ok && i < n; i++) ok = sc.folder[1 + i] >= 'a' && sc.folder[1 + i] <= 'z';
+        if (ok) memcpy(sc.special, sc.folder + 1, n + 1);
+        else { jb_raw(b, "{\"total\":0,\"items\":[]}"); return; }
+    } else if (json_bool(args, "unified", 0)) snprintf(sc.special, sizeof sc.special, "inbox");
+    const JVal *ids = json_get(args, "accts");
+    for (const JVal *x = ids && ids->type == J_ARR ? ids->kid : NULL; x && sc.nids < 64; x = x->next) if (x->type == J_STR && x->len < 128) sc.ids[sc.nids++] = x->str;
+    /* an empty list of accounts (a profile with none) shows nothing, never everything */
+    int none = ids && ids->type == J_ARR && !sc.nids;
+    sc.threaded = json_bool(args, "threaded", 1);
+    sc.filter = json_str(args, "filter");
+    sc.label = (int)json_num(args, "label", 0);
+    if (sc.label < 0 || sc.label > 6) sc.label = 0;
     int off = (int)json_num(args, "offset", 0), cnt = (int)json_num(args, "count", 60);
     if (off < 0) off = 0;
     if (cnt < 1) cnt = 1;
     if (cnt > 500) cnt = 500;
-    if (!unified && (!acct || !folder)) { jb_raw(b, "{\"total\":0,\"items\":[]}"); return; }
-    if (build_view(acct, folder, unified, threaded, filter, label)) { jb_raw(b, "{\"total\":0,\"items\":[],\"error\":\"memory\"}"); return; }
-    jb_printf(b, "{\"total\":%d,\"messages\":%d,\"version\":%llu,\"items\":[", view.ng, view.n, (unsigned long long)view.ver);
+    if (none || (!sc.special[0] && (!sc.acct || !sc.folder))) { jb_raw(b, "{\"total\":0,\"items\":[]}"); return; }
+    if (build_view(&sc)) { jb_raw(b, "{\"total\":0,\"items\":[],\"error\":\"memory\"}"); return; }
+    jb_printf(b, "{\"total\":%d,\"messages\":%d,\"version\":%llu", view.ng, view.n, (unsigned long long)view.ver);
+    /* the date sections (docs/MAIL.md "Lists"): the pinned conversations first, then for each of the bounds the app sends
+     * (ms, newest first: the start of today, of yesterday, …) how many of the others are as new or newer */
+    int pinned = 0;
+    while (pinned < view.ng && (view.e[view.g[pinned].first].m->flags & F_PINNED)) pinned++;
+    jb_printf(b, ",\"pinned\":%d", pinned);
+    const JVal *bounds = json_get(args, "bounds");
+    if (bounds && bounds->type == J_ARR) {
+        jb_raw(b, ",\"cuts\":[");
+        int k = 0, at = pinned;
+        for (const JVal *x = bounds->kid; x && k < 12; x = x->next, k++) {
+            int64_t ms = x->type == J_NUM ? (int64_t)x->num : 0;
+            while (at < view.ng && view.e[view.g[at].first].m->date * 1000 >= ms) at++;
+            jb_printf(b, "%s%d", k ? "," : "", at - pinned);
+        }
+        jb_raw(b, "]");
+    }
+    jb_raw(b, ",\"items\":[");
     for (int i = off; i < view.ng && i < off + cnt; i++) {
         if (i > off) jb_raw(b, ",");
-        item_json(b, &view.e[view.g[i].first], threaded ? &view.g[i] : NULL, view.e);
+        item_json(b, &view.e[view.g[i].first], sc.threaded ? &view.g[i] : NULL, view.e);
     }
     jb_raw(b, "]}");
 }

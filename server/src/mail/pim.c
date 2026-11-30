@@ -264,7 +264,11 @@ static int item_write(Coll *c, Item *it, const char *text, size_t len, int dirty
     return 0;
 }
 
+static unsigned pim_rev;                 /* changes with every change (Focused / Other caches its known senders on it) */
+unsigned pim_version(void) { return pim_rev; }
+
 static void changed_event(const char *what) {
+    pim_rev++;
     JBuf b;
     jb_init(&b);
     jb_printf(&b, "{\"ev\":\"pim-changed\",\"what\":\"%s\"}", what);
@@ -518,6 +522,26 @@ void pim_autocomplete(const char *q, JBuf *b, int *count, int max) {
                 jb_raw(b, ",\"email\":"); jb_str(b, email);
                 jb_raw(b, ",\"src\":\"contacts\"}");
                 (*count)++;
+            }
+            free(dup);
+        }
+    }
+}
+
+/* Every address in the address books, into s (focus.h; called with G held). */
+void pim_contact_emails(FocusSet *s) {
+    for (int i = 0; i < ncolls; i++) {
+        Coll *c = colls[i];
+        if (c->kind != 'b') continue;
+        for (int k = 0; k < c->n; k++) {
+            Item *it = &c->items[k];
+            if (!it->emails || it->dirty == DIRTY_DEL) continue;
+            char *dup = strdup(it->emails);
+            if (!dup) continue;
+            FOR_LINES(dup, line) {
+                char *p = line;
+                (void)get_field(&p);
+                focus_set_add(s, get_field(&p));
             }
             free(dup);
         }

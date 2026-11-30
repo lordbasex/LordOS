@@ -20,6 +20,7 @@
 #ifndef LORD_MAIL_MAILD_H
 #define LORD_MAIL_MAILD_H
 
+#include "focus.h"
 #include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -137,7 +138,10 @@ Job *job_pop(Account *a);
 
 /* ---- mail cache (store.c) ---- */
 enum { F_SEEN = 1, F_FLAGGED = 2, F_ANSWERED = 4, F_DELETED = 8, F_DRAFT = 16, F_FORWARDED = 32, F_JUNK = 64,
-       F_LABEL1 = 256 };            /* $label1..$label6 → F_LABEL1 << 0..5 */
+       F_LABEL1 = 256,              /* $label1..$label6 → F_LABEL1 << 0..5 */
+       F_PINNED = 1u << 14,         /* $Pinned: kept on top of its list (Mail roadmap stage 1) */
+       /* from the headers when the message arrives, never from or to the server (focus.h): never cleared by FLAGS */
+       F_BULK = 1u << 16, F_PRIO_HIGH = 1u << 17, F_PRIO_LOW = 1u << 18 };
 #define F_LABELS (63u << 8)
 
 typedef struct {
@@ -240,6 +244,8 @@ void pim_dav_sync(Account *a);
 void pim_alarms_json(JBuf *b, int64_t from, int64_t to);
 int  pim_add_invite(const char *cal, const char *ics, size_t len, const char *partstat, const char *me, char *err, size_t ecap);
 void pim_autocomplete(const char *q, JBuf *b, int *count, int max);   /* contacts first */
+void pim_contact_emails(FocusSet *s);                               /* every address in the address books */
+unsigned pim_version(void);                                         /* changes whenever calendars or contacts change */
 int  pim_has_event(const char *uid, char *cal, size_t cap, char *partstat, size_t pcap, const char *me);
 
 #endif

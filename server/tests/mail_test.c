@@ -10,6 +10,7 @@
 #include "mail/ical.h"
 #include "mail/vcard.h"
 #include "mail/davutil.h"
+#include "mail/focus.h"
 #include "mail/oauth.h"
 #include "mail/oauthpkce.h"
 #include "sec/json.h"
@@ -1580,11 +1581,77 @@ static void test_oauth(void) {
     }
 }
 
+/* ---- Focused / Other and importance (Mail roadmap stage 1, focus.h) ---- */
+
+static void test_focus(void) {
+    static const char news[] = "From: Shop <news@shop.example>\r\nList-Unsubscribe: <https://shop.example/u?x=1>\r\nSubject: Sale\r\n\r\n";
+    static const char prec[] = "From: a@b.org\r\nPRECEDENCE:  Bulk \r\n\r\n";
+    static const char auto1[] = "From: robot@ci.example\r\nAuto-Submitted: auto-generated\r\n\r\n";
+    static const char auto0[] = "From: ana@x.org\r\nAuto-Submitted: no\r\n\r\n";
+    static const char listid[] = "From: dev@lists.example\r\nList-Id: Developers\r\n <dev.lists.example>\r\n\r\n";
+    static const char plain[] = "From: Ana <ana@x.org>\r\nSubject: Lunch?\r\nPrecedence: first-class\r\n\r\n";
+    CHECK(focus_header_hints(news, sizeof news - 1) == FOCUS_BULK);
+    CHECK(focus_header_hints(prec, sizeof prec - 1) == FOCUS_BULK);
+    CHECK(focus_header_hints(auto1, sizeof auto1 - 1) == FOCUS_BULK);
+    CHECK(focus_header_hints(listid, sizeof listid - 1) == FOCUS_BULK);          /* folded over two lines */
+    CHECK(focus_header_hints(auto0, sizeof auto0 - 1) == 0);
+    CHECK(focus_header_hints(plain, sizeof plain - 1) == 0);
+    CHECK(focus_header_hints(NULL, 0) == 0);
+    /* importance: X-Priority first, then Importance, then Priority */
+    static const char x1[] = "X-Priority: 1 (Highest)\r\nImportance: low\r\n\r\n";
+    static const char x5[] = "X-Priority: 5\r\n\r\n";
+    static const char x3[] = "X-Priority: 3 (Normal)\r\nImportance: high\r\n\r\n";
+    static const char imp[] = "importance: HIGH\r\n\r\n";
+    static const char pri[] = "Priority: non-urgent\r\n\r\n";
+    CHECK(focus_header_hints(x1, sizeof x1 - 1) == FOCUS_PRIO_HIGH);
+    CHECK(focus_header_hints(x5, sizeof x5 - 1) == FOCUS_PRIO_LOW);
+    CHECK(focus_header_hints(x3, sizeof x3 - 1) == 0);                          /* normal: says something, Importance ignored */
+    CHECK(focus_header_hints(imp, sizeof imp - 1) == FOCUS_PRIO_HIGH);
+    CHECK(focus_header_hints(pri, sizeof pri - 1) == FOCUS_PRIO_LOW);
+    /* the known set: addresses folded, lists as lord-maild keeps them, junk ignored */
+    FocusSet s;
+    focus_set_init(&s);
+    focus_set_add_list(&s, "Ana Pérez <Ana@X.org>,  <bo@y.com>, cy@z.net, Name Only, <>, @x, a@");
+    focus_set_add(&s, "  <Dee@W.example>");
+    focus_set_add(&s, "");
+    CHECK(s.n == 4);
+    CHECK(focus_set_has(&s, "ana@x.org") && focus_set_has(&s, "BO@Y.COM") && focus_set_has(&s, "cy@z.net") && focus_set_has(&s, "dee@w.example"));
+    CHECK(!focus_set_has(&s, "ana@x.or") && !focus_set_has(&s, "") && !focus_set_has(&s, NULL) && !focus_set_has(&s, "Name Only"));
+    focus_set_add(&s, "ANA@x.org");
+    CHECK(s.n == 4);                                                            /* no duplicates */
+    /* the rule: bulk from a stranger is Other; bulk from someone known, or anything not bulk, is Focused */
+    CHECK(focus_is_focused(0, "stranger@spam.example", &s));
+    CHECK(!focus_is_focused(FOCUS_BULK, "news@shop.example", &s));
+    CHECK(focus_is_focused(FOCUS_BULK, "Ana@x.org", &s));
+    CHECK(!focus_is_focused(FOCUS_BULK, "ana@x.org", NULL));
+    CHECK(focus_is_focused(FOCUS_PRIO_LOW, "", &s));
+    /* many addresses: it grows, and stops at FOCUS_SET_MAX */
+    char a[64];
+    for (int i = 0; i < FOCUS_SET_MAX + 50; i++) { snprintf(a, sizeof a, "u%d@many.example", i); focus_set_add(&s, a); }
+    CHECK(s.n == FOCUS_SET_MAX);
+    CHECK(focus_set_has(&s, "u7@many.example") && focus_set_has(&s, "ana@x.org"));
+    focus_set_free(&s);
+    CHECK(!focus_set_has(&s, "ana@x.org"));
+    /* random bytes never crash the header reader or the list parser */
+    srand(7);
+    char buf[600];
+    for (int r = 0; r < 3000; r++) {
+        size_t n = (size_t)(rand() % (int)sizeof buf);
+        for (size_t i = 0; i < n; i++) buf[i] = (char)(r % 3 ? "List-Id:<>@, \r\n\tX-Priority1"[rand() % 28] : rand());
+        (void)focus_header_hints(buf, n);
+        buf[n ? n - 1 : 0] = 0;
+        FocusSet f;
+        focus_set_init(&f);
+        focus_set_add_list(&f, buf);
+        focus_set_free(&f);
+    }
+}
+
 int main(void) {
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
     clock_t t0 = clock();
     static const struct { const char *name; void (*fn)(void); } parts[] = {
-        { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth },
+        { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth }, { "focus", test_focus },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;
