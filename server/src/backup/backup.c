@@ -12,6 +12,7 @@
  * The time of the last good backup is the newest snapshot on the destination: there is no other
  * state file. The first scheduled backup waits 5 minutes after the session starts. */
 #include "backup.h"
+#include "bkcli.h"
 #include "../errcode.h"
 #include "engine.h"
 #include "vmmeta.h"
@@ -620,15 +621,12 @@ static void *thread_main(void *arg) {
 int backup_start(const char *h, const char *u) {
     if (started || !h || !h[0] || !u) return -1;
     if (!realpath(h, home)) return -1;
-    snprintf(user, sizeof user, "%s", u);
-    for (char *p = user; *p; p++) if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) *p = '_';
+    /* the snapshots' folder's name, <host>-<user>: the same rules as the lordos-backup command reading it (bkcli.h) */
+    bkcli_user_part(u, user, sizeof user);
     char hn[64] = "lordos";
     gethostname(hn, sizeof hn - 1);
     hn[sizeof hn - 1] = 0;
-    size_t k = 0;
-    for (char *p = hn; *p && k < sizeof host - 1; p++)
-        host[k++] = ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-') ? *p : '_';
-    host[k] = 0;
+    bkcli_host_part(hn, host, sizeof host);
     if (pathf(cfg_path, sizeof cfg_path, "%s/.config/lordos/backup.json", home)) return -1;
     pthread_condattr_t ca;
     pthread_condattr_init(&ca);
