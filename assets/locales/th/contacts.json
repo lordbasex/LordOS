@@ -68,5 +68,6 @@
   "type.work": "ที่ทำงาน",
   "unavailable": "รายชื่อติดต่อใช้ไม่ได้",
   "unavailableHint": "บริการอีเมลและปฏิทิน (lord-maild) ไม่ได้ทำงานหรือไม่ได้ติดตั้ง",
-  "untitledGroup": "กลุ่มไม่มีชื่อ"
+  "untitledGroup": "กลุ่มไม่มีชื่อ",
+  "acctLabel": "{name} – รายชื่อติดต่อ"
 }

@@ -72,5 +72,6 @@
   "type.work": "służbowy",
   "unavailable": "Kontakty są niedostępne",
   "unavailableHint": "Usługa poczty i kalendarza (lord-maild) nie działa lub nie jest zainstalowana.",
-  "untitledGroup": "Grupa bez nazwy"
+  "untitledGroup": "Grupa bez nazwy",
+  "acctLabel": "{name} – Kontakty"
 }

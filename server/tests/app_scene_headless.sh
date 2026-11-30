@@ -18,6 +18,8 @@
 # settings_flatpak_folders_scene (0.8.9.6.3: the folders a Flatpak app may change: Files' Open with sheet, the app picker,
 # Settings → Flatpak's apps and an app's list; two fake installed apps, nothing run; run it in es and ar too).
 # mail_setup_scene (0.8.9.6.3: Mail's Add Account shows the app-password steps for a Gmail address and the calendars preset).
+# mail_icloud_scene (#241: an iCloud-style account syncs Mail, Calendars and Contacts apart and only the calendars checked;
+# the sidebars read "iCloud – Calendar" / "iCloud – Contacts"; SCENE_SIZE=1440x900, run it in ar too).
 # mail_window_scene (Mail roadmap stage 1: the new window over a made-up lord-maild: Focused / Other, My Day, the reading pane at
 # the bottom, the Calendar view, Settings → Accounts; nothing real is read or sent) and mail_compose_scene (Mail roadmap stage 2: a reply in
 # the rich text editor, the From pop-up, schedule send, Undo send, the Scheduled folder, Settings → Signatures, Templates, Spelling).

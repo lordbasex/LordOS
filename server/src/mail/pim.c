@@ -49,6 +49,8 @@ typedef struct {
     char acct[40];          /* "" = local */
     char name[200], color[16], href[1024], ctag[256];
     int todos, events, hidden, seen;
+    int off;                /* a calendar the person didn't choose (#241): listed in Mail's account settings, nothing kept */
+    int unsup;              /* a to-do-only list on a server: not offered as a calendar (#241) */
     Item *items;
     int n, cap;
 } Coll;
@@ -175,7 +177,7 @@ static void save_colls(void) {
         put_field(&b, c->color); jb_raw(&b, "\t");
         put_field(&b, c->href); jb_raw(&b, "\t");
         put_field(&b, c->ctag);
-        jb_printf(&b, "\t%d\t%d\t%d\n", c->todos, c->events, c->hidden);
+        jb_printf(&b, "\t%d\t%d\t%d\t%d\t%d\n", c->todos, c->events, c->hidden, c->off, c->unsup);
     }
     fs_mkdirs("pim");
     if (!b.oom) fs_write("pim/colls", b.p ? b.p : "", b.n);
@@ -243,6 +245,15 @@ static void item_delete(Coll *c, Item *it) {
     item_clear(it);
     int pos = (int)(it - c->items);
     c->items[pos] = c->items[--c->n];
+}
+
+/* Everything a collection kept on this computer (a calendar the person unchecked, #241); nothing on the server. */
+static void drop_items(Coll *c) {
+    int had = c->n;          /* the caller tells the apps (pim-changed "all" at the end of the sync) */
+    for (int k = c->n - 1; k >= 0; k--) if (!c->items[k].dirty) item_delete(c, &c->items[k]);
+    c->ctag[0] = 0;
+    save_meta(c);
+    (void)had;
 }
 
 /* Writes the item's text, parses it, and marks it for upload when the collection syncs. */
@@ -321,14 +332,14 @@ void pim_init(void) {
             char *p = line;
             char *id = get_field(&p), *kind = get_field(&p), *acct = get_field(&p), *name = get_field(&p), *color = get_field(&p),
                  *href = get_field(&p), *ctag = get_field(&p);
-            int todos = 0, events = 0, hidden = 0;
-            sscanf(p, "%d\t%d\t%d", &todos, &events, &hidden);
+            int todos = 0, events = 0, hidden = 0, off = 0, unsup = 0;
+            sscanf(p, "%d\t%d\t%d\t%d\t%d", &todos, &events, &hidden, &off, &unsup);   /* before #241: three fields */
             if (!id[0] || strchr(id, '/') || id[0] == '.' || (kind[0] != 'c' && kind[0] != 'b')) continue;
             Coll *c = coll_new(id, kind[0], acct, name, color);
             if (!c) break;
             scopy(c->href, sizeof c->href, href);
             scopy(c->ctag, sizeof c->ctag, ctag);
-            c->todos = todos; c->events = events; c->hidden = hidden;
+            c->todos = todos; c->events = events; c->hidden = hidden; c->off = !!off && acct[0]; c->unsup = !!unsup && acct[0];
             load_coll(c);
         }
         free(list);
@@ -359,8 +370,14 @@ static void coll_json(JBuf *b, const Coll *c) {
     jb_raw(b, ",\"acct\":"); jb_str(b, c->acct);
     Account *a = c->acct[0] ? acct_get(c->acct) : NULL;
     jb_raw(b, ",\"acctName\":"); jb_str(b, a ? (a->name[0] ? a->name : a->user) : "");
-    jb_printf(b, ",\"kind\":\"%s\",\"todos\":%s,\"events\":%s,\"hidden\":%s,\"count\":%d}", c->acct[0] ? "dav" : "local", c->todos ? "true" : "false",
+    jb_raw(b, ",\"acctUser\":"); jb_str(b, a ? a->user : "");     /* two accounts of one provider told apart (#241) */
+    jb_printf(b, ",\"kind\":\"%s\",\"todos\":%s,\"events\":%s,\"hidden\":%s,\"count\":%d", c->acct[0] ? "dav" : "local", c->todos ? "true" : "false",
               c->events ? "true" : "false", c->hidden ? "true" : "false", c->n);
+    /* #241: the key Mail's accounts file names a chosen calendar by (the id after "<account>-"), whether it is off
+     * (not chosen) and whether it is a to-do-only list (not offered as a calendar) */
+    const char *dash = c->acct[0] ? strrchr(c->id, '-') : NULL;
+    jb_raw(b, ",\"key\":"); jb_str(b, dash ? dash + 1 : "");
+    jb_printf(b, ",\"off\":%s,\"unsupported\":%s}", c->off ? "true" : "false", c->unsup ? "true" : "false");
 }
 
 typedef struct { JBuf *b; const Coll *c; const Item *it; const IcEvent *ev; int64_t *rids; int nrids; int count, max; } OccCtx;
@@ -384,6 +401,7 @@ static void occ_cb(void *u, int64_t start) {
 }
 
 static int cal_wanted(const Coll *c, const JVal *cals) {
+    if (c->off) return 0;
     if (!cals || cals->type != J_ARR) return !c->hidden;
     for (const JVal *x = cals->kid; x; x = x->next) if (x->type == J_STR && !strcmp(x->str, c->id)) return 1;
     return 0;
@@ -463,7 +481,7 @@ void pim_alarms_json(JBuf *b, int64_t from, int64_t to) {
     int count = 0;
     for (int i = 0; i < ncolls; i++) {
         Coll *c = colls[i];
-        if (c->kind != 'c' || c->hidden) continue;
+        if (c->kind != 'c' || c->hidden || c->off) continue;
         for (int k = 0; k < c->n; k++) {
             Item *it = &c->items[k];
             if (it->dirty == DIRTY_DEL) continue;
@@ -499,7 +517,7 @@ void pim_autocomplete(const char *q, JBuf *b, int *count, int max) {
     if (!ql) return;
     for (int i = 0; i < ncolls && *count < max; i++) {
         Coll *c = colls[i];
-        if (c->kind != 'b') continue;
+        if (c->kind != 'b' || c->off) continue;
         for (int k = 0; k < c->n && *count < max; k++) {
             Item *it = &c->items[k];
             if (!it->emails || it->dirty == DIRTY_DEL) continue;
@@ -532,7 +550,7 @@ void pim_autocomplete(const char *q, JBuf *b, int *count, int max) {
 void pim_contact_emails(FocusSet *s) {
     for (int i = 0; i < ncolls; i++) {
         Coll *c = colls[i];
-        if (c->kind != 'b') continue;
+        if (c->kind != 'b' || c->off) continue;
         for (int k = 0; k < c->n; k++) {
             Item *it = &c->items[k];
             if (!it->emails || it->dirty == DIRTY_DEL) continue;
@@ -551,7 +569,7 @@ void pim_contact_emails(FocusSet *s) {
 int pim_has_event(const char *uid, char *cal, size_t cap, char *ps, size_t pcap, const char *me) {
     for (int i = 0; i < ncolls; i++) {
         Coll *c = colls[i];
-        if (c->kind != 'c') continue;
+        if (c->kind != 'c' || c->off) continue;
         Item *it = item_get(c, uid);
         if (!it || it->dirty == DIRTY_DEL) continue;
         scopy(cal, cap, c->id);
@@ -563,7 +581,7 @@ int pim_has_event(const char *uid, char *cal, size_t cap, char *ps, size_t pcap,
 }
 
 static Coll *default_calendar(void) {
-    for (int i = 0; i < ncolls; i++) if (colls[i]->kind == 'c' && colls[i]->events && !colls[i]->hidden) return colls[i];
+    for (int i = 0; i < ncolls; i++) if (colls[i]->kind == 'c' && colls[i]->events && !colls[i]->hidden && !colls[i]->off) return colls[i];
     return NULL;
 }
 
@@ -574,9 +592,10 @@ int pim_add_invite(const char *calid, const char *ics, size_t len, const char *p
     int n = ical_events(ics, len, &ev, method, sizeof method);
     if (n <= 0) { scopy(err, ecap, "bad invitation"); return -1; }
     Coll *c = coll_get(calid);
+    if (c && c->off) c = NULL;
     if (!c || c->kind != 'c') {
         /* an existing copy keeps its calendar */
-        for (int i = 0; i < ncolls && !c; i++) if (colls[i]->kind == 'c' && item_get(colls[i], ev[0].uid)) c = colls[i];
+        for (int i = 0; i < ncolls && !c; i++) if (colls[i]->kind == 'c' && !colls[i]->off && item_get(colls[i], ev[0].uid)) c = colls[i];
         if (!c) c = default_calendar();
     }
     if (!c) { ical_events_free(ev, n); scopy(err, ecap, "no calendar"); return -1; }
@@ -631,7 +650,7 @@ static int valid_color(const char *c) {
 static void save_event(uint32_t id, const JVal *args, int todo) {
     Coll *c = coll_get(json_str(args, todo ? "list" : "cal"));
     const JVal *e = json_get(args, todo ? "todo" : "event");
-    if (!c || c->kind != 'c' || !e || e->type != J_OBJ) { reply_err(id, "bad-args", ""); return; }
+    if (!c || c->kind != 'c' || c->off || !e || e->type != J_OBJ) { reply_err(id, "bad-args", ""); return; }
     char uid[256];
     const char *u = json_str(e, "uid");
     if (u && *u && strlen(u) < 200) scopy(uid, sizeof uid, u); else new_uid(uid, sizeof uid);
@@ -744,7 +763,7 @@ static void contacts_json(JBuf *b, const char *book) {
     int n = 0;
     for (int i = 0; i < ncolls; i++) {
         Coll *c = colls[i];
-        if (c->kind != 'b' || (book && *book && strcmp(book, c->id))) continue;
+        if (c->kind != 'b' || c->off || (book && *book && strcmp(book, c->id))) continue;
         for (int k = 0; k < c->n; k++) {
             Item *it = &c->items[k];
             if (!it->json || it->dirty == DIRTY_DEL) continue;
@@ -768,7 +787,7 @@ static void contacts_json(JBuf *b, const char *book) {
 static void save_contact(uint32_t id, const JVal *args, int *fds, int nfds) {
     Coll *c = coll_get(json_str(args, "book"));
     const JVal *ct = json_get(args, "contact");
-    if (!c || c->kind != 'b' || !ct || ct->type != J_OBJ) { reply_err(id, "bad-args", ""); return; }
+    if (!c || c->kind != 'b' || c->off || !ct || ct->type != J_OBJ) { reply_err(id, "bad-args", ""); return; }
     char uid[256];
     const char *u = json_str(ct, "uid");
     if (u && *u && strlen(u) < 200) scopy(uid, sizeof uid, u); else new_uid(uid, sizeof uid);
@@ -880,8 +899,8 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
     if (!strcmp(op, "cal-list") || !strcmp(op, "book-list")) {
         char kind = op[0] == 'c' ? 'c' : 'b';
         jb_raw(&b, kind == 'c' ? "{\"cals\":[" : "{\"books\":[");
-        int n = 0;
-        for (int i = 0; i < ncolls; i++) if (colls[i]->kind == kind) { if (n++) jb_raw(&b, ","); coll_json(&b, colls[i]); }
+        int n = 0, all = json_bool(args, "all", 0);       /* all: also the ones not chosen (Mail's account settings, #241) */
+        for (int i = 0; i < ncolls; i++) if (colls[i]->kind == kind && (all || !colls[i]->off)) { if (n++) jb_raw(&b, ","); coll_json(&b, colls[i]); }
         jb_raw(&b, "]}");
         pthread_mutex_unlock(&G);
         reply_done(id, &b);
@@ -942,7 +961,7 @@ void pim_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfd
     if (!strcmp(op, "ev-import")) {
         /* an .ics file (fd) into a calendar */
         Coll *c = coll_get(json_str(args, "cal"));
-        if (!c) c = default_calendar();
+        if (!c || c->off) c = default_calendar();
         off_t sz = nfds > 0 ? lseek(fds[0], 0, SEEK_END) : -1;
         char *t = sz > 0 && sz < (off_t)(32 << 20) ? malloc((size_t)sz + 1) : NULL;
         int added = 0;
@@ -1088,25 +1107,6 @@ static int parse_multistatus(const char *body, size_t len, DavItem **out, int wi
 
 static void free_items(DavItem *it, int n) { for (int i = 0; i < n; i++) free(it[i].data); free(it); }
 
-/* supported components: the attribute names are not kept by our XML reader, so look at the
- * raw response for this collection's block */
-static void comps_from_raw(const char *body, const char *href, int *vevent, int *vtodo) {
-    *vevent = 1; *vtodo = 1;
-    const char *h = strstr(body, href);
-    if (!h) return;
-    const char *end = strstr(h, "response>");
-    const char *set = strstr(h, "supported-calendar-component-set");
-    if (!set || (end && set > end)) return;
-    const char *close = strstr(set + 10, "supported-calendar-component-set");
-    if (!close) return;
-    size_t n = (size_t)(close - set);
-    char *blk = strndup(set, n);
-    if (!blk) return;
-    *vevent = strstr(blk, "VEVENT") != NULL;
-    *vtodo = strstr(blk, "VTODO") != NULL;
-    free(blk);
-}
-
 static const char *PF_HOMES =
     "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\" "
     "xmlns:card=\"urn:ietf:params:xml:ns:carddav\"><d:prop><d:current-user-principal/><c:calendar-home-set/><card:addressbook-home-set/>"
@@ -1185,7 +1185,7 @@ static Coll *local_coll(char kind, int todo) {
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < ncolls; i++) {
             Coll *c = colls[i];
-            if (c->acct[0] || c->kind != kind || (pass == 0 && c->hidden)) continue;
+            if (c->acct[0] || c->off || c->kind != kind || (pass == 0 && c->hidden)) continue;
             if (kind == 'b' || (todo ? c->todos : c->events)) return c;
         }
     const char *id = kind == 'b' ? "local-contacts" : todo ? "local-reminders" : "local-calendar";
@@ -1439,30 +1439,39 @@ void pim_dav_sync(Account *a) {
     pthread_mutex_lock(&G);
     for (int i = 0; i < ncolls; i++) if (!strcmp(colls[i]->acct, a->id)) colls[i]->seen = 0;
     pthread_mutex_unlock(&G);
+    /* the calendars the person chose (GitHub #241): a copy, the config may change meanwhile */
+    int pick;
+    char (*on)[17] = calloc(MAIL_CAL_PICK_MAX, 17);
+    int non = 0;
+    pthread_mutex_lock(&G);
+    pick = a->calpick;
+    for (int i = 0; on && i < a->ncalon && i < MAIL_CAL_PICK_MAX; i++) memcpy(on[non++], a->calon[i], 17);
+    pthread_mutex_unlock(&G);
+    if (!on) non = 0;                       /* no memory: with pick, nothing is downloaded (fail closed) */
     int listed[2] = { 0, 0 };
     for (int pass = 0; pass < 2; pass++) {
         const char *home = pass ? cardhome : calhome;
         if ((pass == 0 && !a->cal) || (pass == 1 && !a->card) || !home[0]) continue;
         HttpResp hr;
-        if (dav_req(&d, "PROPFIND", home, 1, PF_COLLS, "application/xml; charset=utf-8", NULL, &hr)) { sync_failed(a, &d, "list"); dav_end(&d); return; }
+        if (dav_req(&d, "PROPFIND", home, 1, PF_COLLS, "application/xml; charset=utf-8", NULL, &hr)) { free(on); sync_failed(a, &d, "list"); dav_end(&d); return; }
         if (hr.status != 207) { http_resp_free(&hr); continue; }
         char hbase[sizeof d.url];
         scopy(hbase, sizeof hbase, d.url);
-        DavItem *it;
-        int n = parse_multistatus(hr.body, hr.blen, &it, 0);
+        /* every href is the server's word: checked against the home (davutil.c dav_parse_colls) */
+        DavColl *it;
+        int n = dav_parse_colls(hr.body, hr.blen, hbase, home, pass == 0, &it);
+        http_resp_free(&hr);
+        if (n < 0) continue;
         listed[pass] = 1;
+        unsigned char *fresh = calloc((size_t)(n ? n : 1), 1), *want = calloc((size_t)(n ? n : 1), 1);
+        if (!fresh || !want) { free(fresh); free(want); free(it); continue; }
         pthread_mutex_lock(&G);
         for (int i = 0; i < n; i++) {
-            if (pass == 0 ? !it[i].cal : !it[i].book) continue;
-            char abs[DAV_URL_MAX];
-            if (dav_href_resolve(hbase, it[i].href, abs, sizeof abs) || !dav_same_origin(hbase, abs)) { it[i].cal = it[i].book = 0; continue; }
             /* the id comes from the href as the server writes it (as in earlier versions) */
             char h[17], cid[80];
-            fs_hash(it[i].href, h);
+            fs_hash(it[i].raw, h);
             snprintf(cid, sizeof cid, "%s-%s", a->id, h);
             Coll *c = coll_get(cid);
-            int ve = 1, vt = 1;
-            if (pass == 0) comps_from_raw(hr.body, it[i].href, &ve, &vt);
             if (!c) {
                 c = coll_new(cid, pass == 0 ? 'c' : 'b', a->id, it[i].name[0] ? it[i].name : (pass ? "Contacts" : "Calendar"), it[i].color[0] ? it[i].color : (pass ? "#8e8e93" : "#0a84ff"));
                 if (!c) continue;
@@ -1471,20 +1480,27 @@ void pim_dav_sync(Account *a) {
                 if (it[i].name[0]) scopy(c->name, sizeof c->name, it[i].name);
                 if (it[i].color[0]) scopy(c->color, sizeof c->color, it[i].color);
             }
-            if (pass == 0) { c->events = ve; c->todos = vt; }
+            if (pass == 0) { c->events = it[i].vevent; c->todos = it[i].vtodo; }
+            c->unsup = pass == 0 && !it[i].vevent && it[i].vtodo;
             c->seen = 1;
-            scopy(c->href, sizeof c->href, abs);
+            scopy(c->href, sizeof c->href, it[i].href);
+            want[i] = pass == 1 || dav_cal_wanted(pick, (const char (*)[17])on, non, h, it[i].vevent, it[i].vtodo);
+            if (!want[i]) {
+                /* not chosen: listed, nothing kept (its local changes go up first, below) */
+                c->off = 1;
+                continue;
+            }
+            /* chosen again after being off: download it whole */
+            if (c->off) { c->off = 0; c->ctag[0] = 0; }
             /* remember the server's ctag (or sync-token); compared after pushing */
-            it[i].ok = strcmp(c->ctag, it[i].ctag) || !it[i].ctag[0];
-            if (it[i].ok) scopy(c->ctag, sizeof c->ctag, it[i].ctag);
+            fresh[i] = strcmp(c->ctag, it[i].ctag) || !it[i].ctag[0];
+            if (fresh[i]) scopy(c->ctag, sizeof c->ctag, it[i].ctag);
         }
         pthread_mutex_unlock(&G);
-        http_resp_free(&hr);
-        /* sync each collection */
+        /* sync each collection; drop what an unchecked one kept */
         for (int i = 0; i < n; i++) {
-            if (pass == 0 ? !it[i].cal : !it[i].book) continue;
             char h[17], cid[80];
-            fs_hash(it[i].href, h);
+            fs_hash(it[i].raw, h);
             snprintf(cid, sizeof cid, "%s-%s", a->id, h);
             pthread_mutex_lock(&G);
             Coll *c = coll_get(cid);
@@ -1493,16 +1509,33 @@ void pim_dav_sync(Account *a) {
             pthread_mutex_unlock(&G);
             if (!c) continue;
             if (dirty) push_changes(&d, c);
-            if (it[i].ok || dirty) fetch_changed(&d, c);
+            if (!want[i]) {
+                pthread_mutex_lock(&G);
+                if ((c = coll_get(cid))) drop_items(c);
+                pthread_mutex_unlock(&G);
+                continue;
+            }
+            if (fresh[i] || dirty) fetch_changed(&d, c);
         }
-        if (n > 0) free_items(it, n);
+        free(fresh);
+        free(want);
+        free(it);
     }
+    free(on);
     /* collections gone from the server */
     pthread_mutex_lock(&G);
     for (int i = ncolls - 1; i >= 0; i--) {
         Coll *c = colls[i];
         if (strcmp(c->acct, a->id) || c->seen) continue;
-        if ((c->kind == 'c' && listed[0]) || (c->kind == 'b' && listed[1])) coll_remove(c);
+        if ((c->kind == 'c' && listed[0]) || (c->kind == 'b' && listed[1])) { coll_remove(c); continue; }
+        /* a service turned off in the account's settings (#241): what it kept goes, except changes not uploaded yet,
+         * which wait, out of sight, until it is turned on again */
+        if ((c->kind == 'c' && !a->cal) || (c->kind == 'b' && !a->card)) {
+            int dirty = 0;
+            for (int k = 0; k < c->n; k++) if (c->items[k].dirty) dirty = 1;
+            if (dirty) c->off = 1;
+            else coll_remove(c);
+        }
     }
     save_colls();
     pthread_mutex_unlock(&G);

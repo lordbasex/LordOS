@@ -72,5 +72,6 @@
   "type.work": "darbo",
   "unavailable": "Kontaktai nepasiekiami",
   "unavailableHint": "Pašto ir kalendoriaus tarnyba (lord-maild) neveikia arba neįdiegta.",
-  "untitledGroup": "Grupė be pavadinimo"
+  "untitledGroup": "Grupė be pavadinimo",
+  "acctLabel": "{name} – Kontaktai"
 }

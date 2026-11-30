@@ -353,6 +353,23 @@ static void server_from(const JVal *o, Server *s, int defport) {
 
 #define CPY(dst, src) snprintf(dst, sizeof dst, "%s", (src) ? (src) : "")
 
+/* calendars: { mode: "pick", on: ["0123456789abcdef", …] } (#241). Anything else, or no such object, keeps the old
+ * meaning: every calendar. Keys that are not 16 lower-case hex digits are skipped, at most MAIL_CAL_PICK_MAX. */
+static void cal_pick_from(const JVal *o, Account *a) {
+    a->calpick = 0;
+    a->ncalon = 0;
+    memset(a->calon, 0, sizeof a->calon);
+    const char *mode = o && o->type == J_OBJ ? json_str(o, "mode") : NULL;
+    if (!mode || strcmp(mode, "pick")) return;
+    a->calpick = 1;
+    const JVal *on = json_get(o, "on");
+    for (const JVal *k = on && on->type == J_ARR ? on->kid : NULL; k && a->ncalon < MAIL_CAL_PICK_MAX; k = k->next) {
+        if (k->type != J_STR || k->len != 16 || strspn(k->str, "0123456789abcdef") != 16) continue;
+        memcpy(a->calon[a->ncalon], k->str, 16);
+        a->calon[a->ncalon++][16] = 0;
+    }
+}
+
 void accounts_apply_config(const JVal *cfg) {
     const JVal *acc = json_get(cfg, "accounts");
     int seen[MAIL_MAX_ACCOUNTS * 2] = { 0 };
@@ -412,6 +429,7 @@ void accounts_apply_config(const JVal *cfg) {
         CPY(tmp.card_url, !strcmp(tmp.kind, "dav") ? json_str(a, "carddav") : NULL);
         tmp.cal = json_bool(a, "cal", 1);
         tmp.card = json_bool(a, "card", 1);
+        cal_pick_from(json_get(a, "calendars"), &tmp);
         Account *cur = acct_get(id);
         int same = cur && !strcmp(cur->kind, tmp.kind) && !strcmp(cur->user, tmp.user) && !strcmp(cur->imap.host, tmp.imap.host) &&
                    cur->imap.port == tmp.imap.port && cur->imap.sec == tmp.imap.sec && !strcmp(cur->url, tmp.url) &&
@@ -425,8 +443,14 @@ void accounts_apply_config(const JVal *cfg) {
             pthread_mutex_lock(&G);
             CPY(cur->name, tmp.name); CPY(cur->email, tmp.email); CPY(cur->full_name, tmp.full_name);
             cur->smtp = tmp.smtp; cur->sent_saved = tmp.sent_saved; CPY(cur->pin_smtp, tmp.pin_smtp);
+            /* the services or the calendars chosen changed (#241): a sync applies them now, not in 15 minutes */
+            int resync = !strcmp(cur->kind, "dav") && (cur->cal != tmp.cal || cur->card != tmp.card || cur->calpick != tmp.calpick ||
+                                                       cur->ncalon != tmp.ncalon || memcmp(cur->calon, tmp.calon, sizeof tmp.calon));
             cur->cal = tmp.cal; cur->card = tmp.card;
+            cur->calpick = tmp.calpick; cur->ncalon = tmp.ncalon;
+            memcpy(cur->calon, tmp.calon, sizeof tmp.calon);
             pthread_mutex_unlock(&G);
+            if (resync) { Job *j = job_new(J_DAV_SYNC, 0, 1); if (j) job_push(cur, j); }
             for (int i = 0; i < naccounts; i++) if (accounts[i] == cur) seen[i] = 1;
             continue;
         }

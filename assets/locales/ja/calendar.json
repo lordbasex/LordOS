@@ -82,5 +82,6 @@
   "untitled": "新規イベント",
   "view.day": "日",
   "view.month": "月",
-  "view.week": "週"
+  "view.week": "週",
+  "acctLabel": "{name} – カレンダー"
 }

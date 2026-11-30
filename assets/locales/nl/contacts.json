@@ -70,5 +70,6 @@
   "type.work": "werk",
   "unavailable": "Contacten zijn niet beschikbaar",
   "unavailableHint": "De mail- en agendadienst (lord-maild) draait niet of is niet geïnstalleerd.",
-  "untitledGroup": "Naamloze groep"
+  "untitledGroup": "Naamloze groep",
+  "acctLabel": "{name} – Contacten"
 }

@@ -82,5 +82,6 @@
   "untitled": "กิจกรรมใหม่",
   "view.day": "วัน",
   "view.month": "เดือน",
-  "view.week": "สัปดาห์"
+  "view.week": "สัปดาห์",
+  "acctLabel": "{name} – ปฏิทิน"
 }

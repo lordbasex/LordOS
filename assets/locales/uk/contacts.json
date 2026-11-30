@@ -72,5 +72,6 @@
   "type.work": "робочий",
   "unavailable": "Контакти недоступні",
   "unavailableHint": "Служба пошти й календаря (lord-maild) не запущена або не встановлена.",
-  "untitledGroup": "Група без назви"
+  "untitledGroup": "Група без назви",
+  "acctLabel": "{name} – Контакти"
 }

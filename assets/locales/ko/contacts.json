@@ -68,5 +68,6 @@
   "type.work": "직장",
   "unavailable": "연락처를 사용할 수 없습니다",
   "unavailableHint": "메일 및 캘린더 서비스(lord-maild)가 실행 중이 아니거나 설치되어 있지 않습니다.",
-  "untitledGroup": "제목 없는 그룹"
+  "untitledGroup": "제목 없는 그룹",
+  "acctLabel": "{name} – 연락처"
 }

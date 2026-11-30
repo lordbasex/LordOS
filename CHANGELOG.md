@@ -60,6 +60,41 @@ the release:
   folders is refused whatever it shares, one without has no `--filesystem` at all).
 
 ### Added
+- **Mail, Calendar and Contacts: choose what an account syncs, and which calendars**
+  ([#241](https://github.com/lordbasex/LordOS/issues/241), in development, for 0.8.9.6.4-beta). No new security exception:
+  no new broker verb, helper, admin action or network destination.
+  - **Mail, Calendars and Contacts apart.** Adding an account at a provider that keeps mail, calendars and contacts behind
+    one app-specific password shows three switches instead of "also add its calendars and contacts": turn off Mail and
+    only the calendars-and-contacts account is made, with no mail account and no Mail row. Afterwards the account's
+    **Services** box in Mail → Accounts turns each one on or off: turning Mail or Calendar and Contacts on makes the
+    other account with the password the keyring already keeps for this one (read in the SDK, never shown; when the
+    keyring doesn't have it, the box says to use Add Account); turning Mail off, or the last of Calendar and Contacts,
+    asks to remove that account as Remove Account does (`apps/mail/Calendars.jsx` `ServicesBox`, `mailAccounts.addLinked`).
+  - **Choosing calendars.** Once lord-maild has listed them, the add-account sheet and the account's settings show the
+    calendars found, each with a checkbox, its color and its name, with Select All and Select None; only the checked ones
+    sync. Unchecking one later drops its events on this computer (its unsent changes are uploaded first); nothing is
+    deleted on the server. A calendar found later shows **New**, unchecked, with a hint, until the person chooses.
+    A to-do-only collection (a Reminders list) is listed as "not supported" instead of half synced
+    (`CalendarPicker`). Calendar, Reminders, My Day and alarms see only the chosen calendars (`cal-list` leaves the
+    others out unless asked with `all`).
+  - **Labels that match what syncs.** Mail's folder pane shows a row per thing synced, "<provider> – Calendar" and
+    "<provider> – Contacts", opening that view of the window, and no row for a
+    service that is off or a calendar list with nothing checked; Calendar's and Contacts' sidebars call the account the
+    same way; two accounts of one provider get their addresses.
+  - **Stored format and migration.** The accounts file keeps, per calendars-and-contacts account, `cal`, `card` and
+    `calendars: { mode: "pick", on: [keys], known: [keys] }` (a key is the 16 hex digits lord-maild names a collection
+    by). Accounts made before keep syncing everything they sync today: the SDK writes `{ mode: "all" }` once
+    (`migrateDavAccounts`, idempotent, beside the 0.8.8.4 contacts fix in `sdk/mail.js`) and turns the saved
+    "Provider — Calendars & Contacts" name into the provider's. lord-maild reads only `mode` and `on`
+    (`maild.c cal_pick_from`: 16 lower-case hex digits each, at most 128) and syncs again as soon as they change.
+  - **Collection hrefs are checked** (`davutil.c` `dav_parse_colls`, `dav_coll_href_ok`): a calendar or address book
+    the server lists is taken only on the home's own scheme, host and port, inside the home's path, at most 900 bytes,
+    with no `.` or `..` segment (also written `%2e`), no encoded `/`, `\` or NUL, no query or fragment; at most 128 per
+    home, duplicates once; names without control characters and cut on a whole UTF-8 character; colors only `#rrggbb`.
+    The supported components are read from each response's own block instead of searching the whole body for the href.
+  - **Hands:** which services and calendars an account syncs is the person's own: `cal`, `card` and `calendars` are not
+    display fields, so lord-server's broker refuses an agent's change to them (`sec/brokermail.c`, unchanged), and the
+    sheets stay `handsDeny`.
 - **Mail: writing and sending, stage 2 of the Mail roadmap, in development** (`docs/MAIL-ROADMAP.md`; `docs/MAIL.md`
   "Compose"). For 0.8.9.6.4-beta. No new security exception: no new broker verb, helper, admin action or network
   destination; lord-maild stays in its sandbox.
@@ -83,7 +118,7 @@ the release:
     and `tz-zones`, from zoneinfo); the **Scheduled folder** under All Accounts with Edit (the message opens again as it was
     written, attachments included), Send Now, Change Time and Cancel. lord-maild sends it with Mail closed too, right after
     it starts when the computer was off then; a connection failure is retried every minute for up to three days (it was
-    dropped before). Microsoft accounts use the same local queue until server-side scheduling (Stage 5).
+    dropped before). Accounts that sign in through the browser (OAuth) use the same local queue until server-side scheduling (Stage 5).
   - **Follow-ups**: after 1–14 days with no reply that names the message (In-Reply-To or References in lord-maild's cache),
     the session says "Nobody answered yet" with Write a Follow-Up, or lord-maild sends the message again (new Date and
     Message-ID, threaded to the original); kept by lord-maild (`followup/`), so they work with Mail closed.
@@ -1593,6 +1628,17 @@ the release:
   `webcall_line_budget`); the dropped-lines note says which budget. Test: `build/webua-test`.
 
 ### Tests
+- #241: `server/tests/mail_services_model_test.mjs` (new, in `run_suites.sh`): the old name read as the provider's, the
+  selection (only valid keys), the calendar rows (all checked before #241 and just added, new ones unchecked and marked,
+  Reminders lists last and never checked), the patch, the sidebar rows, the linked mail and calendars accounts, and the
+  migration (idempotent). `build/mail-test` (+ ~60,000 checks): `dav_coll_href_ok` against another account's home, a
+  sibling path, another host, scheme or port, plain and encoded dot-dot, encoded slashes, backslashes, NUL, queries,
+  fragments and over-long hrefs; `dav_parse_colls` on a large provider's answer and on hostile ones (outside the home,
+  another host, `..`, a 404 calendar, a duplicate, a `javascript:` href, control characters in a name, a bad color, a
+  DOCTYPE, 400 collections, a 300-byte name), 20,000 mutated answers whose results all stay inside the home, and
+  `dav_cal_wanted`. `build/brokermail-test`: an agent's change to a calendar choice or to Contacts is refused, its change
+  to the account's label isn't. `tests/mail_icloud_scene` (a made-up provider account, headless, `tests/app_scene_headless.sh`; en and ar): the
+  sidebar, Add Account with Mail off, the calendars found, the account's settings with a new calendar, the Calendar view.
 - `server/tests/editor_wrap_test.mjs` (#264, in `run_suites.sh`): 41 checks of `apps/editor/wrapmodel.js`: breaks at
   a space, hanging spaces, long words, the slow path agreeing with the ASCII one at five widths, wide characters,
   surrogate pairs, combining marks, tabs, right-to-left text, rows of an offset, the last caret place, a row's tokens, the

@@ -85,5 +85,6 @@
   "untitled": "নতুন ইভেন্ট",
   "view.day": "দিন",
   "view.month": "মাস",
-  "view.week": "সপ্তাহ"
+  "view.week": "সপ্তাহ",
+  "acctLabel": "{name} – ক্যালেন্ডার"
 }

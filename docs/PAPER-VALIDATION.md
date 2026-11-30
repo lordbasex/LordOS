@@ -416,6 +416,16 @@ pre-release that never shipped. The paper marked all of it "0.8.9, in developmen
 | 3 | The portal names the GTK theme by the running style's `gtkButtonStyle` token: `Flat`/`Flat-dark` for Classic and Workspaces, `LordOS`/`LordOS-dark` for Flow, Luna and any unknown or missing value, falling back to `LordOS` and then Adwaita; the value from JS is only compared with a fixed list in C | Test (`build/gtktheme-test`; `build/portal-gs-test`: the name in the portal and the keyfile; `tests/gtk_defaults_test.mjs`: each style's token, every nameable theme in `assets/gtk` and `mkdeb.sh`; `tests/windowbuttons_test.mjs`) | Holds in the tests; the themes rendered headless with GTK 3 on Xvfb (normal, hover, close hover, backdrop, both sides); not yet seen on a session |
 | 3 | "Flat" counts only as the lordos package's copy (`X-LordOS-Theme=<name>` in `/usr/share/themes/<name>/index.theme`); a Flat theme without it, or in a home folder, is not picked | Test (`build/gtktheme-test` `gtk_theme_ours`; `build/portal-gs-test` with a marked Flat theme in the home folder) | Holds in the tests |
 
+## In development (for 0.8.9.6.4): what a mail-and-calendars account syncs (#241); the paper's edition of 2026-11-30
+
+| § | Claim | How | State |
+|---|---|---|---|
+| 5 | Mail, Calendars and Contacts are turned on and off apart when adding an account and in its Services box; with Mail off no mail account is made | Scene (`tests/app_scene_headless.sh mail_icloud_scene`, en and ar: "only a calendars-and-contacts account was made") | Holds headless over a made-up lord-maild; not tried with a real account |
+| 5 | Only the checked calendars sync; a later one is new and off; a to-do-only list is "not supported"; Calendar shows only the chosen ones | Test (`mail_services_model_test.mjs`; `build/mail-test` `dav_cal_wanted`); scene (`mail_icloud_scene`) | Holds in the tests; lord-maild's drop of an unchecked calendar's events not run against a real server |
+| 5 | Existing accounts keep syncing everything (migration) | Test (`mail_services_model_test.mjs` `migrateDavAccounts`, idempotent); scene (the old name becomes the provider's) | Holds in the tests |
+| 6 | Collection hrefs are checked: same scheme, host and port, inside the home, at most 900 bytes, no `..` even encoded | Test (`build/mail-test`: hostile PROPFIND answers and 20,000 mutated ones, 105,226 checks in all) | Holds in the tests |
+| 6 | An AI agent can't change which services or calendars sync | Test (`build/brokermail-test`: a calendar unchecked and Contacts turned off refused, a label change not) | Holds in the tests |
+
 ## In development after 0.8.9.6.2 (for 0.8.9.6.3): the lordos-themes package; the paper's edition of 2026-11-29
 
 | § | Claim | How | State |

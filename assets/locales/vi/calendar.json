@@ -82,5 +82,6 @@
   "untitled": "Sự kiện mới",
   "view.day": "Ngày",
   "view.month": "Tháng",
-  "view.week": "Tuần"
+  "view.week": "Tuần",
+  "acctLabel": "{name} – Lịch"
 }

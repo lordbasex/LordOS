@@ -85,5 +85,6 @@
   "untitled": "Új esemény",
   "view.day": "Nap",
   "view.month": "Hónap",
-  "view.week": "Hét"
+  "view.week": "Hét",
+  "acctLabel": "{name} – Naptár"
 }

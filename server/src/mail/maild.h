@@ -67,6 +67,7 @@ typedef struct {
     int port, sec;
 } Server;
 
+#define MAIL_CAL_PICK_MAX 128          /* calendars one account may have checked (a home lists at most DAV_COLLS_MAX) */
 typedef struct Account Account;
 struct Account {
     char id[40];
@@ -80,6 +81,11 @@ struct Account {
     char url[512];                  /* DAV: base URL (calendars, and contacts unless card_url) */
     char card_url[512];             /* DAV: contacts URL when the provider has its own ("carddav") */
     int cal, card;                  /* DAV: sync calendars / contacts */
+    /* DAV (#241): calendars: { mode: "pick", on: [keys] } syncs only the calendars the person checked (a key is the 16
+     * hex digits after "<account>-" in a collection's id); without it (accounts made before) every calendar syncs */
+    int calpick;
+    char calon[MAIL_CAL_PICK_MAX][17];
+    int ncalon;
     char *password;                 /* in memory only (from the keyring); never written */
     /* "oauth2" (G held): in memory only; the refresh token also in the keyring through lord-server (MR_SECRET) */
     char *refresh, *access;

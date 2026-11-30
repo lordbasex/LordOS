@@ -70,5 +70,6 @@
   "type.work": "trabaho",
   "unavailable": "Hindi available ang Mga Contact",
   "unavailableHint": "Hindi tumatakbo o hindi naka-install ang serbisyo ng mail at kalendaryo (lord-maild).",
-  "untitledGroup": "Grupong walang pamagat"
+  "untitledGroup": "Grupong walang pamagat",
+  "acctLabel": "{name} – Mga Contact"
 }

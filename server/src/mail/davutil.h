@@ -70,4 +70,31 @@ char *dav_set_uid(const char *text, size_t len, const char *uid, size_t *olen);
 /* 1 when the iCalendar text has a VTODO and no VEVENT (a to-do, for Reminders) */
 int dav_is_todo(const char *text, size_t len);
 
+/* ---- the collections of a home (GitHub #241: choosing calendars) ----
+ * A collection's href is untrusted server data. It is taken only when, made absolute, it is on the home's own
+ * scheme, host and port, inside the home's path (the home itself, or below it), at most DAV_COLL_HREF_MAX bytes,
+ * and its path has no "." or ".." segment (also written %2e), no backslash, no encoded '/', '\\' or NUL, no query
+ * and no fragment. 1 ok. */
+#define DAV_COLL_HREF_MAX 900
+#define DAV_COLLS_MAX 128
+int dav_coll_href_ok(const char *home, const char *abs);
+
+/* One collection of a PROPFIND Depth 1 on a home: raw is the href as the server wrote it (its key, the collection's id
+ * on this computer, is made from it), href the checked absolute URL. vevent / vtodo: the components it takes (both
+ * when the server doesn't say). name has no control characters. */
+typedef struct {
+    char raw[DAV_URL_MAX], href[DAV_URL_MAX];
+    char name[200], color[16], ctag[256];
+    int vevent, vtodo;
+} DavColl;
+/* The calendars (cal) or address books of a 207 answer from home (base: the URL that answered, after redirects),
+ * at most DAV_COLLS_MAX, each href checked with dav_coll_href_ok against home or base; a raw href seen twice is
+ * kept once. → count (out malloc'd, NULL when 0; free it), -1 bad XML. */
+int dav_parse_colls(const char *body, size_t len, const char *base, const char *home, int cal, DavColl **out);
+
+/* Whether a calendar syncs: every one when the account takes them all (pick 0, accounts made before #241); else only
+ * the keys the person checked (on, n of them, each 16 hex digits), and never a to-do-only list (Reminders' lists are
+ * not offered as calendars: "not supported"). */
+int dav_cal_wanted(int pick, const char (*on)[17], int n, const char *key, int vevent, int vtodo);
+
 #endif

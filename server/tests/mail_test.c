@@ -1200,6 +1200,136 @@ static void test_dav(void) {
         free(f);
     }
 
+    /* the collections of a home (GitHub #241): hrefs are the server's word */
+    {
+        const char *home = "https://p07-caldav.example.test/123456/calendars/";
+        CHECK(dav_coll_href_ok(home, "https://p07-caldav.example.test/123456/calendars/home/"));
+        CHECK(dav_coll_href_ok(home, "https://p07-caldav.example.test/123456/calendars/"));            /* the home itself */
+        CHECK(dav_coll_href_ok(home, "https://p07-caldav.example.test/123456/calendars"));
+        CHECK(dav_coll_href_ok(home, "https://p07-caldav.example.test/123456/calendars/Work%20Shared/"));
+        CHECK(dav_coll_href_ok("https://dav.example.test:5233/", "https://dav.example.test:5233/ana/cal/"));   /* a home at the root */
+        CHECK(dav_coll_href_ok("https://dav.example.test/dav/calendars/user/ana%40example.test/", "https://dav.example.test/dav/calendars/user/ana@example.test/Default/"));
+        CHECK(dav_coll_href_ok("https://dav.example.test/dav/calendars/user/ana@example.test/", "https://dav.example.test/dav/calendars/user/ana%40example.test/Default/"));
+        CHECK(!dav_coll_href_ok("https://dav.example.test/dav/calendars/user/ana%40example.test/", "https://dav.example.test/dav/calendars/user/bob@example.test/Default/"));
+        const char *badc[] = {
+            "https://p07-caldav.example.test/999999/calendars/home/",              /* another account's home */
+            "https://p07-caldav.example.test/123456/calendarsX/",                  /* a sibling that only starts the same */
+            "https://p08-caldav.example.test/123456/calendars/home/",              /* another host of the site */
+            "https://evil.example/123456/calendars/home/",                         /* another host */
+            "http://p07-caldav.example.test/123456/calendars/home/",               /* another scheme */
+            "https://p07-caldav.example.test:8443/123456/calendars/home/",         /* another port */
+            "https://p07-caldav.example.test/123456/calendars/%2e%2e/%2E%2e/x/",   /* encoded dot-dot */
+            "https://p07-caldav.example.test/123456/calendars/./x/",               /* a dot segment */
+            "https://p07-caldav.example.test/123456/calendars/a%2fb/",             /* an encoded slash */
+            "https://p07-caldav.example.test/123456/calendars/a%5Cb/",             /* an encoded backslash */
+            "https://p07-caldav.example.test/123456/calendars/a%00/",              /* an encoded NUL */
+            "https://p07-caldav.example.test/123456/calendars/a%zz/",              /* a broken escape */
+            "https://p07-caldav.example.test/123456/calendars/a\\b/",              /* a backslash */
+            "https://p07-caldav.example.test/123456/calendars/a?x=1",              /* a query */
+            "https://p07-caldav.example.test/123456/calendars/a#f",                /* a fragment */
+            "javascript:alert(1)", "", NULL };
+        for (size_t i = 0; i < sizeof badc / sizeof badc[0]; i++) CHECK(!dav_coll_href_ok(home, badc[i]));
+        char longh[1200];
+        int lp = snprintf(longh, sizeof longh, "%s", home);
+        while (lp < 1000) longh[lp++] = 'a';
+        longh[lp++] = '/'; longh[lp] = 0;
+        CHECK(!dav_coll_href_ok(home, longh));                                       /* too long */
+        CHECK(!dav_coll_href_ok(NULL, home) && !dav_coll_href_ok("not a url", home));
+
+        /* an iCloud-shaped answer: two calendars (one shared, with its color), a Reminders list (VTODO only), the
+         * home itself and an inbox; then everything a hostile server could try */
+        const char *colls207 =
+            "<?xml version=\"1.0\"?><d:multistatus xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\" xmlns:cs=\"http://calendarserver.org/ns/\" xmlns:x=\"http://apple.com/ns/ical/\">"
+            "<d:response><d:href>/123456/calendars/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/home/</d:href><d:propstat><d:prop><d:displayname>Home</d:displayname><x:calendar-color>#FF2968FF</x:calendar-color>"
+            "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name=\"VEVENT\"/></c:supported-calendar-component-set>"
+            "<cs:getctag>ct-1</cs:getctag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/work/</d:href><d:propstat><d:prop><d:displayname>Work\x01\x1b[31m</d:displayname><x:calendar-color>#zzzzzz</x:calendar-color>"
+            "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name=\"VEVENT\"/><c:comp name=\"VTODO\"/></c:supported-calendar-component-set>"
+            "<d:sync-token>tok-2</d:sync-token></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/tasks/</d:href><d:propstat><d:prop><d:displayname>Reminders</d:displayname>"
+            "<d:resourcetype><d:collection/><c:calendar/></d:resourcetype><c:supported-calendar-component-set><c:comp name=\"VTODO\"/></c:supported-calendar-component-set>"
+            "</d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/nocomps/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><c:calendar/></d:resourcetype></d:prop>"
+            "<d:status>HTTP/1.1 200 OK</d:status></d:propstat><d:propstat><d:prop><c:supported-calendar-component-set/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/inbox/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/><c:schedule-inbox/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            /* hostile: outside the home, another host, dot-dot (plain and encoded), a 404 calendar, a duplicate, a scheme */
+            "<d:response><d:href>/999999/calendars/theirs/</d:href><d:propstat><d:prop><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>https://evil.example/123456/calendars/x/</d:href><d:propstat><d:prop><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/../../999999/calendars/theirs/</d:href><d:propstat><d:prop><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/%2e%2e/%2e%2e/999999/</d:href><d:propstat><d:prop><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/gone/</d:href><d:propstat><d:prop><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat></d:response>"
+            "<d:response><d:href>/123456/calendars/home/</d:href><d:propstat><d:prop><d:displayname>Twice</d:displayname><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "<d:response><d:href>javascript:alert(1)</d:href><d:propstat><d:prop><d:resourcetype><c:calendar/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            "</d:multistatus>";
+        DavColl *dc;
+        int nc = dav_parse_colls(colls207, strlen(colls207), home, home, 1, &dc);
+        CHECK(nc == 4);
+        if (nc == 4) {
+            CHECKS(dc[0].raw, "/123456/calendars/home/"); CHECKS(dc[0].href, "https://p07-caldav.example.test/123456/calendars/home/");
+            CHECKS(dc[0].name, "Home"); CHECKS(dc[0].color, "#FF2968"); CHECKS(dc[0].ctag, "ct-1");
+            CHECK(dc[0].vevent && !dc[0].vtodo);
+            CHECKS(dc[1].name, "Work[31m"); CHECKS(dc[1].color, ""); CHECKS(dc[1].ctag, "tok-2");    /* no control characters, no bad color */
+            CHECK(dc[1].vevent && dc[1].vtodo);
+            CHECKS(dc[2].name, "Reminders"); CHECK(!dc[2].vevent && dc[2].vtodo);
+            CHECKS(dc[3].raw, "/123456/calendars/nocomps/"); CHECK(dc[3].vevent && dc[3].vtodo);       /* says nothing: both */
+        }
+        free(dc);
+        /* the same answer read for address books: none of these is one */
+        nc = dav_parse_colls(colls207, strlen(colls207), home, home, 0, &dc);
+        CHECK(nc == 0 && !dc);
+        free(dc);
+        /* after a redirect the answering URL counts as the home too */
+        const char *moved = "<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><response><href>/moved/cal/</href><propstat><prop>"
+                            "<resourcetype><C:calendar/></resourcetype></prop></propstat></response></multistatus>";
+        CHECK(dav_parse_colls(moved, strlen(moved), "https://p07-caldav.example.test/moved/", home, 1, &dc) == 1);
+        free(dc);
+        CHECK(dav_parse_colls(moved, strlen(moved), home, home, 1, &dc) == 0);
+        free(dc);
+        CHECK(dav_parse_colls("<x", 2, home, home, 1, &dc) == -1 && !dc);
+        CHECK(dav_parse_colls("<!DOCTYPE x [<!ENTITY a \"b\">]><x/>", 34, home, home, 1, &dc) == -1);
+        /* a long displayname is cut on a whole character */
+        char big[4096];
+        int bp = snprintf(big, sizeof big, "<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><response><href>/123456/calendars/x/</href><propstat><prop><displayname>");
+        for (int i = 0; i < 150; i++) { big[bp++] = (char)0xC3; big[bp++] = (char)0xA9; }       /* é ×150: 300 bytes */
+        bp += snprintf(big + bp, sizeof big - (size_t)bp, "</displayname><resourcetype><C:calendar/></resourcetype></prop></propstat></response></multistatus>");
+        CHECK(dav_parse_colls(big, (size_t)bp, home, home, 1, &dc) == 1);
+        if (dc) { size_t nl = strlen(dc[0].name); CHECK(nl < 200 && nl % 2 == 0 && (unsigned char)dc[0].name[nl - 1] == 0xA9); }
+        free(dc);
+        /* at most DAV_COLLS_MAX collections, however many the server lists */
+        size_t cap = 400 * 200 + 256;
+        char *many = malloc(cap);
+        size_t mp = (size_t)snprintf(many, cap, "<multistatus xmlns=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\">");
+        for (int i = 0; i < 400; i++)
+            mp += (size_t)snprintf(many + mp, cap - mp, "<response><href>/123456/calendars/c%d/</href><propstat><prop><resourcetype><C:calendar/></resourcetype></prop></propstat></response>", i);
+        mp += (size_t)snprintf(many + mp, cap - mp, "</multistatus>");
+        CHECK(dav_parse_colls(many, mp, home, home, 1, &dc) == DAV_COLLS_MAX);
+        free(dc);
+        free(many);
+        /* mutated answers: whatever comes back is inside the home and clean */
+        for (int it = 0; it < 20000; it++) {
+            size_t fl;
+            char *f = mutate(colls207, strlen(colls207), &fl);
+            int k = dav_parse_colls(f, fl, home, home, it & 1, &dc);
+            CHECK(k <= DAV_COLLS_MAX);
+            for (int i = 0; i < k; i++) {
+                CHECK(dav_coll_href_ok(home, dc[i].href));
+                for (const char *c = dc[i].name; *c; c++) if ((unsigned char)*c < 0x20) { CHECK(0); break; }
+                CHECK(!dc[i].color[0] || strlen(dc[i].color) == 7);
+            }
+            free(dc);
+            free(f);
+        }
+        /* which calendars sync */
+        const char on[2][17] = { "0123456789abcdef", "fedcba9876543210" };
+        CHECK(dav_cal_wanted(0, NULL, 0, "1111111111111111", 1, 0));                 /* before #241: every one */
+        CHECK(dav_cal_wanted(0, NULL, 0, "1111111111111111", 0, 1));                 /* ... and its Reminders lists */
+        CHECK(dav_cal_wanted(1, on, 2, "fedcba9876543210", 1, 1));
+        CHECK(!dav_cal_wanted(1, on, 2, "1111111111111111", 1, 0));                  /* not checked (a new one too) */
+        CHECK(!dav_cal_wanted(1, on, 2, "0123456789abcdef", 0, 1));                  /* a to-do list: not supported */
+        CHECK(!dav_cal_wanted(1, NULL, 0, "0123456789abcdef", 1, 0));                /* none checked */
+    }
+
     /* the sync plan */
     const char *coll = "https://dav.example.test/ana/cal/";
     DavLocal loc[] = {

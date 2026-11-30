@@ -85,5 +85,6 @@
   "untitled": "Yeni hadisə",
   "view.day": "Gün",
   "view.month": "Ay",
-  "view.week": "Həftə"
+  "view.week": "Həftə",
+  "acctLabel": "{name} – Təqvim"
 }

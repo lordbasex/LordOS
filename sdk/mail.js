@@ -36,6 +36,7 @@ import { isAppOff } from './appsoff.js';
 import { isOauthAccount, oauthAfterEvent, oauthIssueAfterEvent } from './mailoauthmodel.js';
 import { accountTitles, accountColor } from './mailnamemodel.js';
 import { notifyAllowed } from './mailprofilesmodel.js';
+import { davBaseName, migrateDavAccounts, linkedAccounts } from './mailservicesmodel.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.mail !== 'undefined';
 export const mailAvailable = () => has() && lord.mail.available();
@@ -207,6 +208,24 @@ export const mailAccounts = {
     forgetStatus(id);
     if (a) await keyring.remove('mail', { service: service(id), account: a.user }).catch(() => {});
   },
+  // #241: turns on Mail, or Calendar and Contacts, for an account whose provider has both (iCloud): the other account is
+  // made with the same app password, read from the keyring here and never shown. → the new id; Error .code 'no-password'
+  // when the keyring doesn't have it (the person adds it from Add Account), 'provider' when the provider has no such service.
+  async addLinked(id, kind, { cal = true, card = true } = {}) {
+    const a = mailAccounts.get(id);
+    const link = a ? linkedAccounts(mailAccounts.list(), a, autoconfig) : null;
+    const p = link?.provider;
+    if (!p || (kind === 'mail' && (!p.imap || link.mail)) || (kind === 'dav' && (!p.caldav || link.dav))) throw Object.assign(new Error('provider'), { code: 'provider' });
+    const { password } = await passwordFor(a);
+    if (!password) throw Object.assign(new Error('no-password'), { code: 'no-password' });
+    const user = a.user || a.email;
+    if (kind === 'mail') {
+      return mailAccounts.add({ kind: 'mail', name: user, email: user, fullName: '', user, imap: p.imap, smtp: p.smtp, sentSaved: !!p.sentSaved, auth: 'password' }, password);
+    }
+    const acct = { kind: 'dav', name: p.name, url: cal ? p.caldav : p.carddav || p.caldav, user, cal: !!cal, card: !!card, calendars: { mode: 'pick', on: [], known: [] } };
+    if (cal && card && p.carddav) acct.carddav = p.carddav;
+    return mailAccounts.add(acct, password);
+  },
   async setPassword(id, password) {
     const a = mailAccounts.get(id);
     if (!a) return null;
@@ -285,6 +304,13 @@ export const DAV_PRESETS = [
 ];
 export const davPreset = (id) => DAV_PRESETS.find((p) => p.id === id) || DAV_PRESETS[0];
 
+// The names a calendars-and-contacts account may carry from a provider (#241: "iCloud – Calendar", "iCloud – Contacts")
+const davPresetNames = () => [...new Set([...DAV_PRESETS.map((p) => p.name), ...PROVIDERS.map((p) => p.name)].filter(Boolean))];
+// a dav account's name without what Mail added to it before #241 ("iCloud — Calendars & Contacts" → "iCloud")
+export const davAccountBase = (name) => davBaseName(name, davPresetNames());
+// the mail and calendars-and-contacts accounts of the same person at the same provider (iCloud), for the account's Services
+export const linkedMailAccounts = (a) => linkedAccounts(mailAccounts.list(), a, autoconfig);
+
 // Calendar and Contacts add accounts through Mail's sheet (the accounts file and the keyring item
 // belong to Mail): this opens it in "Calendars & Contacts" mode.
 export function openDavSetup(preset = 'other') {
@@ -362,8 +388,12 @@ export function trackMailStatus() {
 // Calendar-and-contacts accounts added before 0.8.8.4 from a provider that keeps contacts on their
 // own address had only the calendars' one, so their contacts never synced. Once, in the accounts
 // file (settings.json's MIGRATIONS don't reach it); idempotent.
-function fixDavAccounts(cfg) {
-  let changed = false;
+function fixDavAccounts(cfg0) {
+  // #241: accounts made before the calendars could be chosen keep syncing every one ({ mode: 'all' }), and the name saved
+  // with them ("iCloud — Calendars & Contacts") becomes the provider's: the sidebars add what is synced
+  const mig = migrateDavAccounts(cfg0.accounts, davPresetNames());
+  const cfg = mig.changed ? { ...cfg0, accounts: mig.accounts } : cfg0;
+  let changed = mig.changed;
   const accounts = cfg.accounts.map((a) => {
     if (a.kind !== 'dav' || a.carddav) return a;
     const p = DAV_PRESETS.find((x) => x.carddav && !x.oauth && x.caldav && String(a.url || '').replace(/\/+$/, '') === x.caldav.replace(/\/+$/, ''));

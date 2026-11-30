@@ -88,5 +88,6 @@
   "untitled": "Новое событие",
   "view.day": "День",
   "view.month": "Месяц",
-  "view.week": "Неделя"
+  "view.week": "Неделя",
+  "acctLabel": "{name} – Календарь"
 }

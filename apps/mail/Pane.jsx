@@ -1,7 +1,7 @@
 // Pane.jsx — the folder pane (Mail roadmap stage 1): the profile switcher, Favorites, "All accounts" (Inbox, Sent, Drafts
 // over every account of the active profile), each account under its label and color dot with its folder tree, the
 // calendar and contacts accounts, the categories, and the rail at the bottom (Mail, Calendar, Contacts, Tasks, More).
-import { View, Text, useTheme, t, ScrollView, Hairline, Dropdown, MenuButton, direction, isOauthAccount, accountColor, Disclosure as SdkDisclosure } from '@lordos/sdk';
+import { View, Text, useTheme, t, ScrollView, Hairline, Dropdown, MenuButton, direction, isOauthAccount, accountColor, davAccountBase, paneServiceRows, Disclosure as SdkDisclosure } from '@lordos/sdk';
 import { useState } from 'react';
 import { folderTree, accountUnread } from './foldertree.js';
 import { CATEGORY_COLORS, categoryName, folderName } from './util.js';
@@ -140,17 +140,23 @@ export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profile
               </View>
             );
           })}
-          {cfg.accounts.filter((a) => a.kind === 'dav').map((a) => {
+          {/* calendars-and-contacts accounts: a row for each thing synced, "iCloud – Calendar", "iCloud – Contacts" (#241); a
+              click opens that view in the window. No Mail row: an account that syncs mail is listed above with its folders. */}
+          {cfg.accounts.filter((a) => a.kind === 'dav').flatMap((a) => {
             const s2 = st.accounts[a.id]?.status;
             const bad = st.authFailed[a.id] || s2 === 'auth' || s2 === 'cert' || s2 === 'offline';
-            return (
-              <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 8, marginTop: 16, marginBottom: 4 }}>
-                <Glyph kind="calendar" size={12} color={accountColor(a) || th.textDim} />
-                <Text style={{ flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{names.get(a.id) || a.name}</Text>
+            const base = davAccountBase(names.get(a.id) || a.name);
+            return paneServiceRows(a, base).map((r, i) => (
+              <View key={`${a.id}:${r.kind}`} onClick={() => onRail(r.kind)} accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 8, marginTop: i ? 4 : 16, marginBottom: 4 }}>
+                <RailGlyph kind={r.kind} size={12} color={accountColor(a) || th.textDim} />
+                <Text style={{ flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>
+                  {t(r.kind === 'calendar' ? 'mail.svc.calendar' : 'mail.svc.contacts', { name: r.name })}
+                </Text>
                 {s2 === 'sync' ? <Text style={{ fontSize: 10, color: th.textDim }}>⟳</Text> : null}
-                {bad ? <Text onClick={() => onSheet(st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : isOauthAccount(a) ? { signin: a.id } : { password: a.id })} style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
+                {bad && i === 0 ? <Text onClick={(e) => { e.stopPropagation?.(); onSheet(st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : isOauthAccount(a) ? { signin: a.id } : { password: a.id }); }} style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
               </View>
-            );
+            ));
           })}
           <Caption>{t('mail.categories')}</Caption>
           {CATEGORY_COLORS.map((c, i) => (

@@ -88,5 +88,6 @@
   "untitled": "Eveniment nou",
   "view.day": "Zi",
   "view.month": "Lună",
-  "view.week": "Săptămână"
+  "view.week": "Săptămână",
+  "acctLabel": "{name} – Calendar"
 }

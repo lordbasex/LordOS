@@ -88,5 +88,6 @@
   "untitled": "Nowe wydarzenie",
   "view.day": "Dzień",
   "view.month": "Miesiąc",
-  "view.week": "Tydzień"
+  "view.week": "Tydzień",
+  "acctLabel": "{name} – Kalendarz"
 }

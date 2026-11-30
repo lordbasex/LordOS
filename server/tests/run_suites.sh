@@ -706,6 +706,7 @@ EOF
     if have node; then run "mail-oauth-model-test (sdk/mailoauthmodel.js)" node tests/mail_oauth_model_test.mjs; fi
     if have node; then run "mail-guide-model-test (sdk/mailguidemodel.js)" node tests/mail_guide_model_test.mjs; fi
     if have node; then run "mail-name-model-test (sdk/mailnamemodel.js)" node tests/mail_name_model_test.mjs; fi
+    if have node; then run "mail-services-model-test (sdk/mailservicesmodel.js, #241)" node tests/mail_services_model_test.mjs; fi
     if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
     if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
     if have node; then run "mail-autocorrect-test (apps/mail/autocorrect.js)" node tests/mail_autocorrect_test.mjs; fi

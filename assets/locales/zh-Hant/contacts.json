@@ -68,5 +68,6 @@
   "type.work": "公司",
   "unavailable": "無法使用聯絡人",
   "unavailableHint": "郵件與行事曆服務（lord-maild）未執行或未安裝。",
-  "untitledGroup": "未命名群組"
+  "untitledGroup": "未命名群組",
+  "acctLabel": "{name} – 聯絡人"
 }

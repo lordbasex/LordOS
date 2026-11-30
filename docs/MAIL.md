@@ -483,6 +483,60 @@ shaped like the provider's, and the same code ran end to end against Radicale (b
 the provider moved them to a format that is no longer on CalDAV, so only events and contacts come
 from there.
 
+### Choosing what an account syncs ([#241](https://github.com/lordbasex/LordOS/issues/241), in development)
+
+*In development, after 0.8.9.6.3-beta.* A provider that keeps mail, calendars and contacts behind one app-specific
+password (the iCloud preset) is two entries of the accounts file, a mail account and a calendars-and-contacts account,
+and the person decides what each brings:
+
+- **Add Account.** For such an address the servers step shows **Mail**, **Calendars** and **Contacts**, each with its own
+  switch, instead of "also add its calendars and contacts". Mail off: only the calendars-and-contacts account is made,
+  so there is no mail account and no Mail row; the server settings switch hides with it.
+- **Which calendars.** A new calendars-and-contacts account is saved with `calendars: { mode: "pick", on: [], known: [] }`:
+  lord-maild discovers and lists its collections and downloads nothing from them. Once they are listed, the sheet's result
+  step shows each calendar with a checkbox, its color and its name, all checked to start, with **Select All** and
+  **Select None**; **Done** saves the choice. The same list is in Mail → Accounts → the account (**Apply**).
+  - Only the checked calendars sync. Unchecking one later drops what it kept on this computer: its changes not yet sent
+    are uploaded first, then its events go (`drop_items` in `pim.c`). Nothing is deleted on the server.
+  - A calendar found later is listed unchecked with **New** and a hint ("New calendars were found…") until the person
+    applies a choice (`known` lists every calendar the person was shown).
+  - A to-do-only collection (a Reminders list) is listed as **not supported** and never synced in this mode. Apple moved
+    Reminders off CalDAV, so such a list is either stale or half of what the person sees elsewhere. Accounts made before
+    #241 keep syncing their to-do lists as they did.
+  - The calendars not chosen stay in lord-maild's list marked `off`, so the account's settings can show them; `cal-list`
+    leaves them out unless asked with `all: true`, so Calendar, Reminders, My Day, invitations and alarms never see them.
+- **Services afterwards.** The account's **Services** box (Mail → Accounts, `apps/mail/Calendars.jsx`) has the three
+  switches for an account whose provider has the three (and Calendars and Contacts for any other calendars account).
+  Turning Mail, or Calendars and Contacts, on makes the other account with the password the keyring keeps for this one
+  (`mailAccounts.addLinked`: read in the SDK and handed to lord-maild like any password; when the keyring doesn't have
+  it, the box says to use Add Account). Turning Mail off, or the last of Calendars and Contacts, asks to remove that
+  account, as **Remove Account** does. A service turned off drops what it kept, except changes not yet uploaded,
+  which wait, hidden, until it is turned on again.
+- **Labels.** Mail's folder pane shows a row per service synced, "iCloud – Calendar" and "iCloud – Contacts" (no row when
+  Calendars is off or no calendar is checked), each opening that view of the window; Calendar's and Contacts' sidebars
+  call the account the same way. Two accounts of one provider get their addresses ("iCloud (ana@icloud.com) – Calendar").
+- **Stored format.** Per calendars-and-contacts account: `cal`, `card` (as before) and
+  `calendars: { mode: "pick", on: [key…], known: [key…] }`, where a key is the 16 hex digits after `<account>-` in a
+  collection's id (`key` in `cal-list`). `{ mode: "all" }`, or no object, means every calendar, new ones too. When Mail
+  starts, the session gives every calendars account without the object `{ mode: "all" }` and turns a saved
+  "iCloud — Calendars & Contacts" name into "iCloud" (`migrateDavAccounts` in `sdk/mailservicesmodel.js`, once and
+  idempotent, beside the 0.8.8.4 contacts fix), so existing accounts keep syncing exactly what they synced.
+  lord-maild reads `mode` and `on` only (`cal_pick_from` in `maild.c`: 16 lower-case hex digits each, at most 128) and
+  syncs again as soon as the services or the calendars change.
+- **Collection hrefs are the server's word** (`dav_parse_colls`, `dav_coll_href_ok` in `davutil.c`). A collection is taken
+  only on the home's own scheme, host and port and inside the home's path (the home itself or below it; after a redirect,
+  the answering URL counts as the home too), at most 900 bytes, with no `.` or `..` segment (also written `%2e`), no
+  encoded `/`, `\` or NUL, no backslash, query or fragment; at most 128 per home, the same href once. Names lose control
+  characters and are cut on a whole UTF-8 character; a color is taken only as `#rrggbb`. The components a calendar takes
+  are read from its own response's block (our XML reader keeps no attributes), not by searching the whole body.
+- **Hands.** `cal`, `card` and `calendars` are not display fields: lord-server's broker refuses an AI agent's change to
+  them (`sec/brokermail.c`, `brokermail_cfg_guarded`), and the sheets that change them are `handsDeny`.
+
+No new network destination, helper, broker verb or admin action: the calendars are listed by the same PROPFIND as
+before, and turning a service on adds an account the person could add from Add Account.
+
+![Mail: choosing the calendars to sync](mail-icloud-calendars.png)
+
 ### Google calendars and contacts (not available yet)
 
 Google turned off password sign-in (and app passwords) for CalDAV and CardDAV: both accept only an
@@ -712,7 +766,7 @@ file the person picked), `sig-image`, `sig-image-del` (stage 2),
 
 `make -C server test` runs, among the rest:
 
-- `build/mail-test` (82,725 checks; Focused / Other and importance since Mail stage 1, `test_focus`; stage 2's parts
+- `build/mail-test` (105,226 checks; Focused / Other and importance since Mail stage 1, `test_focus`; stage 2's parts
   "compose" (multipart/related, cids, signature picture ids) and "outbox" (hostile outbox and follow-up files, the
   Message-ID tokenizer, zone names, the resent copy's headers)): the IMAP response parser (literals, bracketed sections,
   modified UTF-7, UID sets), MIME (nested multipart, base64 / quoted-printable, RFC 2047 words,
@@ -739,6 +793,9 @@ file the person picked), `sig-image`, `sig-image-del` (stage 2),
 - Mail stage 2's models and scenes: `mail_richdoc_test.mjs` (the document, its HTML, text, markdown and validation),
   `mail_autocorrect_test.mjs`, `mail_sig_model_test.mjs` (signatures, templates, schedule), `mail_compose_scene.mjs`
   (31 checks), `build/brokermail-test` (the two requests that take a file) and the headless `mail_compose_scene`.
+- What an account syncs (#241): `mail_services_model_test.mjs` (selection, calendar rows, the patch, sidebar rows, linked
+  accounts, the migration), `build/mail-test`'s collection-href checks with hostile PROPFIND answers and 20,000 mutated
+  ones, `build/brokermail-test` (an agent's change to the choice refused), and the headless `mail_icloud_scene` (en, ar).
 - `build/maild-cli '{"op":"status"}' --wait 5` (not part of `test`) drives `lord-maild` from a
   terminal like `lord-server` does; with another `HOME` it uses another cache.
 

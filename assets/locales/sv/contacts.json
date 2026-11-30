@@ -70,5 +70,6 @@
   "type.work": "arbete",
   "unavailable": "Kontakter är inte tillgängliga",
   "unavailableHint": "E-post- och kalendertjänsten (lord-maild) körs inte eller är inte installerad.",
-  "untitledGroup": "Namnlös grupp"
+  "untitledGroup": "Namnlös grupp",
+  "acctLabel": "{name} – Kontakter"
 }

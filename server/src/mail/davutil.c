@@ -322,3 +322,187 @@ static int has_line(const char *text, size_t len, const char *what) {
 int dav_is_todo(const char *text, size_t len) {
     return text && has_line(text, len, "BEGIN:VTODO") && !has_line(text, len, "BEGIN:VEVENT");
 }
+
+/* ---- the collections of a home (GitHub #241) ---- */
+
+static int hexv(int c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+
+/* one path segment [s, s+n) is "." or ".." once %2e is read as '.' */
+static int dot_segment(const char *s, size_t n) {
+    int dots = 0;
+    for (size_t i = 0; i < n;) {
+        if (s[i] == '.') { dots++; i++; continue; }
+        if (s[i] == '%' && i + 3 <= n && s[i + 1] == '2' && (s[i + 2] == 'e' || s[i + 2] == 'E')) { dots++; i += 3; continue; }
+        return 0;
+    }
+    return dots == 1 || dots == 2;
+}
+
+static int path_ok(const char *p, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)p[i];
+        if (c < 0x20 || c == 0x7f || c == '\\' || c == '?' || c == '#') return 0;
+        if (c == '%') {
+            if (i + 2 >= n || hexv((unsigned char)p[i + 1]) < 0 || hexv((unsigned char)p[i + 2]) < 0) return 0;
+            int v = hexv((unsigned char)p[i + 1]) * 16 + hexv((unsigned char)p[i + 2]);
+            if (v == '/' || v == '\\' || v == 0) return 0;          /* an encoded separator or NUL */
+        }
+    }
+    for (size_t i = 0; i < n;) {
+        if (p[i] == '/') { i++; continue; }
+        size_t e = i;
+        while (e < n && p[e] != '/') e++;
+        if (dot_segment(p + i, e - i)) return 0;
+        i = e;
+    }
+    return 1;
+}
+
+int dav_coll_href_ok(const char *home, const char *abs) {
+    if (!home || !abs || strlen(abs) > DAV_COLL_HREF_MAX) return 0;
+    Url h, a;
+    if (url_parse(home, &h) || url_parse(abs, &a)) return 0;
+    if (h.https != a.https || h.port != a.port || strcmp(h.host, a.host)) return 0;
+    const char *hp0 = h.plen ? h.path : "/", *ap0 = a.plen ? a.path : "/";
+    size_t hl0 = strcspn(hp0, "?#"), al0 = strlen(ap0);
+    if (!path_ok(ap0, al0) || !path_ok(hp0, hl0)) return 0;
+    /* compared with their escapes read ("ana%40example.test" and "ana@example.test" are one folder); path_ok refused
+     * an escaped '/', '\' or NUL, so the decoded paths have the same segments */
+    char hp[DAV_URL_MAX], ap[DAV_URL_MAX];
+    size_t hl = 0, al = 0;
+    for (size_t i = 0; i < hl0 && hl + 1 < sizeof hp; i++) {
+        if (hp0[i] == '%' && i + 2 < hl0) { hp[hl++] = (char)(hexv((unsigned char)hp0[i + 1]) * 16 + hexv((unsigned char)hp0[i + 2])); i += 2; }
+        else hp[hl++] = hp0[i];
+    }
+    for (size_t i = 0; i < al0 && al + 1 < sizeof ap; i++) {
+        if (ap0[i] == '%' && i + 2 < al0) { ap[al++] = (char)(hexv((unsigned char)ap0[i + 1]) * 16 + hexv((unsigned char)ap0[i + 2])); i += 2; }
+        else ap[al++] = ap0[i];
+    }
+    hp[hl] = ap[al] = 0;
+    /* inside the home: the home itself (with or without its last '/'), or below it */
+    while (hl > 1 && hp[hl - 1] == '/') hl--;
+    size_t at = al;
+    while (at > 1 && ap[at - 1] == '/') at--;
+    if (at == hl && !strncmp(ap, hp, hl)) return 1;
+    if (hl == 1 && hp[0] == '/') return 1;                          /* the home is the server's root */
+    return al > hl && !strncmp(ap, hp, hl) && ap[hl] == '/';
+}
+
+/* the raw text of the k-th response (k from 0): what follows the (k-1)-th closing "response>" tag up to the k-th.
+ * Our XML reader keeps no attributes, and the components a calendar takes are attributes (<comp name="VEVENT"/>);
+ * a server that hides a closing tag in a comment only mislabels its own collections. */
+static int response_block(const char *body, size_t len, int k, const char **s, size_t *n) {
+    size_t start = 0;
+    int seen = 0;
+    for (size_t i = 0; i + 1 < len; i++) {
+        if (body[i] != '<' || body[i + 1] != '/') continue;
+        size_t j = i + 2;
+        size_t ns = j;
+        while (j < len && j - ns < 64 && body[j] != '>' && body[j] != ':' && body[j] != ' ') j++;
+        if (j < len && body[j] == ':') j++; else j = ns;
+        if (j + 8 > len || strncmp(body + j, "response", 8)) continue;
+        size_t e = j + 8;
+        while (e < len && (body[e] == ' ' || body[e] == '\t' || body[e] == '\r' || body[e] == '\n')) e++;
+        if (e >= len || body[e] != '>') continue;
+        if (seen == k) { *s = body + start; *n = i - start; return 0; }
+        seen++;
+        start = e + 1;
+    }
+    return -1;
+}
+
+static const char *memfind(const char *h, size_t hn, const char *nd) {
+    size_t n = strlen(nd);
+    if (n > hn) return NULL;
+    for (size_t i = 0; i + n <= hn; i++) if (!memcmp(h + i, nd, n)) return h + i;
+    return NULL;
+}
+
+static void comps_of(const char *blk, size_t n, int *vevent, int *vtodo) {
+    *vevent = *vtodo = 1;
+    const char *set = memfind(blk, n, "supported-calendar-component-set");
+    if (!set) return;
+    size_t rest = n - (size_t)(set - blk);
+    const char *gt = memchr(set, '>', rest);
+    if (!gt || gt[-1] == '/') return;                /* <c:supported-calendar-component-set/>: says nothing */
+    const char *close = memfind(set + 10, rest - 10, "supported-calendar-component-set");
+    size_t sn = close ? (size_t)(close - set) : rest;
+    int e = memfind(set, sn, "VEVENT") != NULL, t = memfind(set, sn, "VTODO") != NULL;
+    if (!e && !t && !close) return;                  /* cut short: say nothing */
+    *vevent = e; *vtodo = t;
+}
+
+/* no control characters, and no UTF-8 sequence cut in half at the end (a long name was shortened) */
+static void clean_text(char *s) {
+    char *o = s;
+    for (char *p = s; *p; p++) if ((unsigned char)*p >= 0x20 && *p != 0x7f) *o++ = *p;
+    *o = 0;
+    size_t n = (size_t)(o - s), k = n;
+    while (k && ((unsigned char)s[k - 1] & 0xC0) == 0x80 && n - k < 3) k--;
+    if (k && (unsigned char)s[k - 1] >= 0xC0) {
+        unsigned char lead = (unsigned char)s[k - 1];
+        size_t need = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
+        if (n - (k - 1) < need) s[k - 1] = 0;
+    }
+}
+
+int dav_parse_colls(const char *body, size_t len, const char *base, const char *home, int cal, DavColl **out) {
+    *out = NULL;
+    if (!body || !base || !home) return -1;
+    const char *err;
+    MxNode *root = mx_parse(body, len, &err);
+    if (!root) return -1;
+    int n = 0, k = -1;
+    DavColl *list = NULL;
+    for (MxNode *r = mx_child(root, MX_NS_DAV, "response"); r && n < DAV_COLLS_MAX; r = mx_next(r, MX_NS_DAV, "response")) {
+        k++;
+        DavColl c;
+        memset(&c, 0, sizeof c);
+        mx_child_text(r, MX_NS_DAV, "href", c.raw, sizeof c.raw);
+        if (!c.raw[0] || strlen(c.raw) > DAV_COLL_HREF_MAX) continue;
+        if (dav_href_resolve(base, c.raw, c.href, sizeof c.href)) continue;
+        if (!dav_coll_href_ok(home, c.href) && (!strcmp(home, base) || !dav_coll_href_ok(base, c.href))) continue;
+        int is = 0;
+        for (MxNode *ps = mx_child(r, MX_NS_DAV, "propstat"); ps; ps = mx_next(ps, MX_NS_DAV, "propstat")) {
+            if (!status_ok(ps)) continue;
+            MxNode *p = mx_child(ps, MX_NS_DAV, "prop");
+            if (!p) continue;
+            char t[1024];
+            mx_child_text(p, MX_NS_DAV, "displayname", t, sizeof t);
+            if (t[0]) { size_t tl = strlen(t); if (tl >= sizeof c.name) tl = sizeof c.name - 1; memcpy(c.name, t, tl); c.name[tl] = 0; clean_text(c.name); }
+            mx_child_text(p, MX_NS_APPLE, "calendar-color", t, sizeof t);
+            if (t[0] == '#' && strlen(t) >= 7) {
+                int hex = 1;
+                for (int i = 1; i < 7; i++) if (hexv((unsigned char)t[i]) < 0) hex = 0;
+                if (hex) { t[7] = 0; snprintf(c.color, sizeof c.color, "%s", t); }
+            }
+            mx_child_text(p, MX_NS_CS, "getctag", t, sizeof t);
+            if (!t[0]) mx_child_text(p, MX_NS_DAV, "sync-token", t, sizeof t);
+            if (t[0]) { size_t tl = strlen(t); if (tl >= sizeof c.ctag) tl = sizeof c.ctag - 1; memcpy(c.ctag, t, tl); c.ctag[tl] = 0; clean_text(c.ctag); }
+            MxNode *rt = mx_child(p, MX_NS_DAV, "resourcetype");
+            if (rt && mx_child(rt, cal ? MX_NS_CAL : MX_NS_CARD, cal ? "calendar" : "addressbook")) is = 1;
+        }
+        if (!is) continue;
+        c.vevent = c.vtodo = 1;
+        const char *blk;
+        size_t bn;
+        if (cal && !response_block(body, len, k, &blk, &bn)) comps_of(blk, bn, &c.vevent, &c.vtodo);
+        int dup = 0;
+        for (int i = 0; i < n && !dup; i++) if (!strcmp(list[i].raw, c.raw) || !strcmp(list[i].href, c.href)) dup = 1;
+        if (dup) continue;
+        DavColl *nl = realloc(list, (size_t)(n + 1) * sizeof *nl);
+        if (!nl) break;
+        list = nl;
+        list[n++] = c;
+    }
+    mx_free(root);
+    *out = list;
+    return n;
+}
+
+int dav_cal_wanted(int pick, const char (*on)[17], int n, const char *key, int vevent, int vtodo) {
+    if (!pick) return 1;
+    if (!vevent && vtodo) return 0;                  /* a Reminders list: not offered as a calendar */
+    for (int i = 0; key && on && i < n; i++) if (!strcmp(on[i], key)) return 1;
+    return 0;
+}

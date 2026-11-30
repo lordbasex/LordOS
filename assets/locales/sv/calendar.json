@@ -85,5 +85,6 @@
   "untitled": "Ny händelse",
   "view.day": "Dag",
   "view.month": "Månad",
-  "view.week": "Vecka"
+  "view.week": "Vecka",
+  "acctLabel": "{name} – Kalender"
 }

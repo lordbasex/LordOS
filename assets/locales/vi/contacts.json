@@ -68,5 +68,6 @@
   "type.work": "cơ quan",
   "unavailable": "Danh bạ không khả dụng",
   "unavailableHint": "Dịch vụ thư và lịch (lord-maild) không chạy hoặc chưa được cài.",
-  "untitledGroup": "Nhóm chưa đặt tên"
+  "untitledGroup": "Nhóm chưa đặt tên",
+  "acctLabel": "{name} – Danh bạ"
 }

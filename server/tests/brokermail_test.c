@@ -234,6 +234,21 @@ int main(void) {
         check(brokermail_cfg_guarded(cur, strlen(cur), "{", 1) && brokermail_cfg_guarded("[", 1, cur, strlen(cur)), "guarded: anything unparseable");
         check(!brokermail_cfg_guarded(cur, strlen(cur), display, strlen(display)), "not guarded: signature, folders, notify (keys in any order)");
         check(!brokermail_cfg_guarded(cur, strlen(cur), cur, strlen(cur)), "not guarded: the same file again");
+        /* #241: which services and calendars an account syncs is the person's choice, never an agent's */
+        {
+            const char *dav0 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":true,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[\"0123456789abcdef\"],\"known\":[\"0123456789abcdef\"]}}]}";
+            const char *dav1 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":true,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[],\"known\":[\"0123456789abcdef\"]}}]}";
+            const char *dav2 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":false,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[\"0123456789abcdef\"],\"known\":[\"0123456789abcdef\"]}}]}";
+            const char *dav3 = "{\"accounts\":[{\"id\":\"i\",\"kind\":\"dav\",\"user\":\"me@i.example\",\"url\":\"https://caldav.i.example/\",\"cal\":true,\"card\":true,"
+                               "\"calendars\":{\"mode\":\"pick\",\"on\":[\"0123456789abcdef\"],\"known\":[\"0123456789abcdef\"]},\"name\":\"Family\"}]}";
+            check(brokermail_cfg_guarded(dav0, strlen(dav0), dav1, strlen(dav1)), "guarded: a calendar unchecked (#241)");
+            check(brokermail_cfg_guarded(dav0, strlen(dav0), dav2, strlen(dav2)), "guarded: Contacts turned off (#241)");
+            check(!brokermail_cfg_guarded(dav0, strlen(dav0), dav3, strlen(dav3)), "not guarded: the calendars account's label");
+        }
+
         agent_owns = 1;
         saved[0] = 0;
         check(call(0, "save", trust, strlen(trust), NULL, 0) == BST_ERROR && strstr(last_reply, "hands.refused") && !saved[0],

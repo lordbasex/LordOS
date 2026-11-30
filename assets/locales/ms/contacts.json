@@ -68,5 +68,6 @@
   "type.work": "kerja",
   "unavailable": "Kenalan tidak tersedia",
   "unavailableHint": "Perkhidmatan mel dan kalendar (lord-maild) tidak berjalan atau tidak dipasang.",
-  "untitledGroup": "Kumpulan tanpa tajuk"
+  "untitledGroup": "Kumpulan tanpa tajuk",
+  "acctLabel": "{name} – Kenalan"
 }

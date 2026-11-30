@@ -24,6 +24,15 @@ Ground rules for every stage:
   - CHANGELOG, docs/MAIL.md, the paper and the site;
   - a security review of its diff.
 
+## Alongside the stages: what an account syncs ([#241](https://github.com/lordbasex/LordOS/issues/241))
+
+Approved on 2026-11-30, built on the stage 2 branch so it lands with the new Mail (in development): for a provider with
+mail, calendars and contacts (iCloud) the person turns Mail, Calendars and Contacts on and off apart, when adding the
+account and later in its Services box; chooses which calendars sync (checkboxes, Select All / None, new ones off with a
+hint, Reminders lists "not supported"); and the sidebars read "iCloud – Calendar", "iCloud – Contacts". Existing accounts
+keep syncing everything (a migration). No security exception. Details in docs/MAIL.md, "Choosing what an account syncs".
+Not done yet: choosing address books one by one (an account syncs all of its address books or none).
+
 ## Stage 1: the shell and the look (10–14 agent-hours)
 
 **Progress (branch `feat/mail-stage1`, in development; docs/MAIL.md "Layout" and the sections after it):** built and

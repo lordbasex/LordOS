@@ -4,8 +4,9 @@
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
 import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
   isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm } from '@lordos/sdk';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
+import { CalendarPicker, ServicesBox } from './Calendars.jsx';
 
 // handsDeny: every sheet of this file (adding an account, its servers and password, trusting a certificate, the
 // accounts panel) is the person's own, never an AI agent's (docs/HANDS.md; security scan 0.8.9.6.2, F3). Isolated,
@@ -192,6 +193,10 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const pre = davPreset(preset);
   const davBlocked = kind === 'dav' && !!pre.oauth && !OAUTH_PROVIDERS[pre.oauth]?.enabled;
   const [withDav, setWithDav] = useState(true);
+  // #241: what a provider with mail, calendars and contacts (iCloud) syncs, each on its own
+  const [svc, setSvc] = useState({ mail: true, cal: true, card: true });
+  const [createdDav, setCreatedDav] = useState(null);  // the calendars-and-contacts account made here: its calendar list
+  const pickSave = useRef(null);
   const [created, setCreated] = useState(null);
   const [createdAll, setCreatedAll] = useState([]);    // the account, and its calendars and contacts when added along
   const [err, setErr] = useState('');
@@ -219,6 +224,8 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const discard = async () => {
     const ids = createdAll;
     setCreated(null);
+    setCreatedDav(null);
+    pickSave.current = null;
     setCreatedAll([]);
     for (const id of ids) await mailAccounts.remove(id).catch(() => {});
   };
@@ -237,11 +244,14 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         let url = pre.caldav || dav.url.trim(), carddav = pre.id === 'other' ? dav.carddav.trim() : pre.carddav || '';
         if (pre.id === 'other' && !dav.cal && carddav) url = carddav;        // contacts only, on their own address
         if (!/^https:\/\/[^/\s]+/i.test(url) || (carddav && !/^https:\/\/[^/\s]+/i.test(carddav))) { setErr(t('mail.setup.badUrl')); return; }
-        const acct = { kind: 'dav', name: name.trim() || (pre.id === 'other' ? url.replace(/^https:\/\//i, '').split(/[/:]/)[0] : `${pre.name} — ${t('mail.setup.calContacts')}`),
-          url, user, cal: !!dav.cal, card: !!dav.card };
+        // a preset's account is called by the provider's name: the sidebars add what it syncs ("iCloud – Calendar", #241);
+        // its calendars are chosen once they are found (calendars: pick, nothing yet)
+        const acct = { kind: 'dav', name: name.trim() || (pre.id === 'other' ? url.replace(/^https:\/\//i, '').split(/[/:]/)[0] : pre.name),
+          url, user, cal: !!dav.cal, card: !!dav.card, ...(dav.cal ? { calendars: { mode: 'pick', on: [], known: [] } } : {}) };
         if (carddav && carddav !== url) acct.carddav = carddav;
         const id = await mailAccounts.add(acct, cleanAppPassword(pre.guide, pw));
         setCreated(id);
+        setCreatedDav(dav.cal ? id : null);
         setCreatedAll([id]);
         setStep('result');
         return;
@@ -251,13 +261,20 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         imap: cfg.imap, smtp: cfg.smtp, sentSaved: !!cfg.sentSaved, auth: 'password',
       };
       const pass = cleanAppPassword(cfg.known ? cfg.guide : null, pw);     // Gmail's 16 letters, without the spaces
-      const id = await mailAccounts.add(acct, pass);
-      const ids = [id];
-      if (withDav && (cfg.caldav || cfg.carddav) && cfg.davNote !== 'oauth') {
-        ids.push(await mailAccounts.add({ kind: 'dav', name: `${cfg.name} — ${t('mail.setup.calContacts')}`, url: cfg.caldav || cfg.carddav, user: cfg.user.trim(), cal: !!cfg.caldav, card: true,
-          ...(cfg.caldav && cfg.carddav ? { carddav: cfg.carddav } : {}) }, pass));
+      // #241: a provider with calendars and contacts too (iCloud) syncs what the person chose: mail, calendars, contacts
+      const davOk = (cfg.caldav || cfg.carddav) && cfg.davNote !== 'oauth';
+      const want = davOk ? { mail: svc.mail, cal: svc.cal && !!cfg.caldav, card: svc.card && !!cfg.carddav } : { mail: true, cal: false, card: false };
+      if (!want.mail && !want.cal && !want.card) { setErr(t('mail.setup.servicesNothing')); return; }
+      const ids = [];
+      let davId = null;
+      if (want.mail) ids.push(await mailAccounts.add(acct, pass));
+      if (want.cal || want.card) {
+        davId = await mailAccounts.add({ kind: 'dav', name: cfg.name, url: want.cal ? cfg.caldav : cfg.carddav, user: cfg.user.trim(), cal: want.cal, card: want.card,
+          ...(want.cal && want.card && cfg.carddav ? { carddav: cfg.carddav } : {}), ...(want.cal ? { calendars: { mode: 'pick', on: [], known: [] } } : {}) }, pass);
+        ids.push(davId);
       }
-      setCreated(id);
+      setCreated(ids[0]);
+      setCreatedDav(want.cal ? davId : null);
       setCreatedAll(ids);
       setStep('result');
     } catch (e) { setErr(`${t('mail.setup.failed')} ${e.message || ''}`); }
@@ -294,6 +311,8 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const msFirst = msOffered && mode === 'oauth';
   const title = kind === 'dav' ? t('mail.setup.titleDav') : t('mail.setup.title');
   const failed = step === 'result' && !!created && (result === 'auth' || result === 'offline' || result === 'cert');
+  const davResult = useAccountResult(createdDav);
+  const close = () => { if (step === 'result' && pickSave.current) pickSave.current(); onClose(); };
   return (
     <Sheet handsDeny>
       <Text style={{ fontSize: 17, fontWeight: 700, color: th.text }}>{title}</Text>
@@ -345,19 +364,34 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
                 <Text style={{ flex: 1, fontSize: 11, color: th.textDim }}>{t('mail.setup.oauthNeedsId')}</Text>
               </View>
             )}
-            {(cfg.caldav || cfg.carddav) && (
+            {(cfg.caldav || cfg.carddav) && cfg.davNote === 'oauth' && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Toggle on={withDav && cfg.davNote !== 'oauth'} onChange={setWithDav} />
-                <Text style={{ flex: 1, fontSize: 12, color: cfg.davNote === 'oauth' ? th.textDim : th.text }}>
-                  {cfg.davNote === 'oauth' ? t('mail.setup.davOauth', { name: cfg.name }) : t('mail.setup.alsoDav', { name: cfg.name })}
-                </Text>
+                <Toggle on={false} onChange={setWithDav} />
+                <Text style={{ flex: 1, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.setup.davOauth', { name: cfg.name })}</Text>
               </View>
             )}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Toggle on={manual} onChange={setManual} />
-              <Text style={{ fontSize: 12, color: th.text }}>{t('mail.setup.manual')}</Text>
-            </View>
-            {manual && (
+            {/* #241: Mail, Calendars and Contacts, each on its own; which calendars comes once they are found */}
+            {(cfg.caldav || cfg.carddav) && cfg.davNote !== 'oauth' && (
+              <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 8 }}>
+                <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{t('mail.setup.servicesLead', { name: cfg.name })}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
+                  {[['mail', 'syncMail', true], ['cal', 'syncCalendars', !!cfg.caldav], ['card', 'syncContacts', !!cfg.carddav]].filter((x) => x[2]).map(([k, label]) => (
+                    <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                      <Toggle small on={svc[k]} onChange={(v) => setSvc({ ...svc, [k]: v })} />
+                      <Text style={{ fontSize: 12, color: th.text }}>{t(`mail.setup.${label}`)}</Text>
+                    </View>
+                  ))}
+                </View>
+                {svc.cal && cfg.caldav ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.setup.calsLater')}</Text> : null}
+              </View>
+            )}
+            {svc.mail || !(cfg.caldav || cfg.carddav) || cfg.davNote === 'oauth' ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Toggle on={manual} onChange={setManual} />
+                <Text style={{ fontSize: 12, color: th.text }}>{t('mail.setup.manual')}</Text>
+              </View>
+            ) : null}
+            {manual && (svc.mail || !(cfg.caldav || cfg.carddav) || cfg.davNote === 'oauth') && (
               <>
                 <Field label={t('mail.setup.user')}><TextInput spellCheck={false} value={cfg.user} onChange={(user) => setCfg({ ...cfg, user })} /></Field>
                 <ServerFields label={t('mail.setup.incoming')} value={cfg.imap} onChange={(imap) => setCfg({ ...cfg, imap })} />
@@ -373,13 +407,16 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
       {step === 'result' && (
         <View style={{ gap: 8, paddingVertical: 6 }}>
           <Text style={{ fontSize: 14, color: result === 'ok' ? '#30d158' : result === 'working' ? th.text : '#ff453a' }}>
-            {t(`mail.setup.result.${result === 'ok' && kind === 'dav' ? 'okDav' : result || 'working'}`)}
+            {t(`mail.setup.result.${result === 'ok' && (kind === 'dav' || mailAccounts.get(created)?.kind === 'dav') ? 'okDav' : result || 'working'}`)}
           </Text>
           {result === 'auth' && !isOauthAccount(mailAccounts.get(created)) && <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.authHelp')}</Text>}
           {result === 'auth' && isOauthAccount(mailAccounts.get(created)) && <OauthError error={oauthIssue || 'signin'} />}
           {(result === 'offline' || result === 'cert') && resultError ? <Text style={{ fontSize: 12, color: th.textDim }}>{resultError}</Text> : null}
           {failed && <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.setup.editHelp')}</Text>}
           {created && keyringError ? <Text style={{ fontSize: 12, color: '#ff9f0a' }}>{keyringNote(keyringError)}</Text> : null}
+          {/* #241: the calendars found, to choose which sync; saved when the sheet closes */}
+          {createdDav && !failed && davResult !== 'auth' && davResult !== 'cert' && davResult !== 'offline'
+            ? <CalendarPicker acct={createdDav} maxHeight={180} registerSave={(fn) => { pickSave.current = fn; }} /> : null}
         </View>
       )}
       {err ? <Text style={{ fontSize: 12, color: '#ff453a' }}>{err}</Text> : null}
@@ -387,7 +424,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
         {step === 'result' && created && result !== 'ok' ? <Button label={t('mail.setup.removeAccount')} onClick={async () => { await discard(); onClose(); }} /> : null}
         {step === 'signin'
           ? <Button label={t('mail.cancel')} onClick={() => leaveSignIn(false)} />
-          : <Button label={step === 'result' ? t('mail.close') : t('mail.cancel')} onClick={onClose} />}
+          : <Button primary={step === 'result' && result === 'ok'} label={step === 'result' ? (createdDav && result === 'ok' ? t('mail.cals.done') : t('mail.close')) : t('mail.cancel')} onClick={close} />}
         {failed ? <Button primary label={t('mail.setup.edit')} onClick={edit} /> : null}
         {step === 'who' && msFirst && <Button primary handsDeny label={tm('signIn')} onClick={signInMs} />}
         {step === 'who' && !msFirst && <Button primary disabled={davBlocked} label={kind === 'dav' ? t('mail.setup.add') : t('mail.setup.next')} onClick={next} />}
@@ -487,6 +524,9 @@ export function SignInAgain({ acct, onClose }) {
   );
 }
 
+// what a calendars-and-contacts account syncs, under its name in the accounts list
+const davSummary = (x) => [x.cal !== false ? t('mail.setup.syncCalendars') : '', x.card !== false ? t('mail.setup.syncContacts') : ''].filter(Boolean).join(' · ');
+
 export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = null, confirm: confirm0 = false }) {
   const th = useTheme();
   const st = useStore(mailStatus);
@@ -495,6 +535,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   const a = list.find((x) => x.id === sel);
   const [label, setLabel] = useState('');
   const [confirm, setConfirm] = useState(confirm0 && !!a);
+  const [confirmId, setConfirmId] = useState(null);     // #241: the linked account a Services switch asks to remove
   const [busy, setBusy] = useState(false);
   const names = accountNames(list);
   // the label field shows the person's own name for it, empty while it is only the address or a preset's name
@@ -507,19 +548,20 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   const cfg = mailConfig.get();
   // Removing: the account leaves the file, its password leaves the keyring, and lord-maild deletes
   // what it had downloaded (mail, calendars, contacts). Nothing is deleted on the server.
+  const target = confirmId ? list.find((x) => x.id === confirmId) : a;
   const remove = async () => {
     setBusy(true);
-    await mailAccounts.remove(a.id).catch(() => {});
+    await mailAccounts.remove(target.id).catch(() => {});
     const l = mailAccounts.list();
-    setList(l); setSel(l[0]?.id || null); setConfirm(false); setBusy(false);
+    setList(l); setSel(l.some((x) => x.id === sel) ? sel : l[0]?.id || null); setConfirm(false); setConfirmId(null); setBusy(false);
   };
-  if (confirm && a) {
+  if (confirm && target) {
     return (
       <Sheet width={420} handsDeny>
-        <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.accounts.removeTitle', { name: names.get(a.id) || a.name || a.email || a.user })}</Text>
-        <Text style={{ fontSize: 13, color: th.textDim }}>{t(a.kind === 'dav' ? 'mail.accounts.removeBodyDav' : 'mail.accounts.removeBody')}</Text>
+        <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.accounts.removeTitle', { name: names.get(target.id) || target.name || target.email || target.user })}</Text>
+        <Text style={{ fontSize: 13, color: th.textDim }}>{t(target.kind === 'dav' ? 'mail.accounts.removeBodyDav' : 'mail.accounts.removeBody')}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-          <Button label={t('mail.cancel')} onClick={() => (confirm0 ? onClose() : setConfirm(false))} />
+          <Button label={t('mail.cancel')} onClick={() => (confirm0 ? onClose() : (setConfirm(false), setConfirmId(null)))} />
           <Button destructive disabled={busy} label={busy ? t('mail.working') : t('mail.accounts.removeConfirm')} onClick={async () => { await remove(); if (confirm0) onClose(); }} />
         </View>
       </Sheet>
@@ -528,7 +570,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   return (
     <Sheet width={620} handsDeny>
       <Text style={{ fontSize: 17, fontWeight: 700, color: th.text }}>{t('mail.accounts.title')}</Text>
-      <View style={{ flexDirection: 'row', gap: 12, height: 380 }}>
+      <View style={{ flexDirection: 'row', gap: 12, height: 440 }}>
         <View style={{ width: 200, gap: 2, backgroundColor: th.sidebarBg, borderRadius: 8, padding: 6 }}>
           <ScrollView style={{ flex: 1 }}>
             {list.map((x) => (
@@ -537,7 +579,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
                   {accountColor(x) ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: accountColor(x) }} /> : null}
                   <Text style={{ flex: 1, fontSize: 13, color: x.id === sel ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{names.get(x.id) || x.email}</Text>
                 </View>
-                <Text style={{ fontSize: 11, color: x.id === sel ? '#ffffffcc' : th.textDim }}>{x.kind === 'dav' ? t('mail.setup.kindDav') : x.email}</Text>
+                <Text style={{ fontSize: 11, color: x.id === sel ? '#ffffffcc' : th.textDim }}>{x.kind === 'dav' ? davSummary(x) : x.email}</Text>
               </View>
             ))}
           </ScrollView>
@@ -546,6 +588,8 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
         <View style={{ flex: 1, gap: 8 }}>
           {a ? (
             <>
+              <ScrollView style={{ flex: 1 }}>
+              <View style={{ gap: 8, paddingBottom: 4 }}>
               <Text style={{ fontSize: 14, fontWeight: 600, color: th.text }}>{names.get(a.id) || a.email}</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.accounts.label')}</Text>
@@ -574,9 +618,11 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
                 <>
                   <Text style={{ fontSize: 12, color: th.textDim }}>{`${a.user} · ${a.url}`}</Text>
                   {a.carddav ? <Text style={{ fontSize: 12, color: th.textDim }}>{a.carddav}</Text> : null}
-                  <Text style={{ fontSize: 12, color: th.textDim }}>{[a.cal !== false ? t('mail.setup.syncCalendars') : '', a.card !== false ? t('mail.setup.syncContacts') : ''].filter(Boolean).join(' · ')}</Text>
                 </>
               )}
+              {/* #241: Mail, Calendar and Contacts apart, and which calendars sync */}
+              <ServicesBox a={a} onRemove={(id) => { setConfirmId(id); setConfirm(true); }} onChanged={refresh} />
+              {a.kind === 'dav' && a.cal !== false ? <CalendarPicker key={a.id} acct={a.id} maxHeight={150} /> : null}
               {a.kind === 'mail' && (
                 <>
                   <Text style={{ fontSize: 12, color: th.textDim }}>{`IMAP ${a.imap?.host}:${a.imap?.port} · SMTP ${a.smtp?.host}:${a.smtp?.port}`}</Text>
@@ -584,7 +630,8 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
                   <View style={{ flexDirection: 'row', marginTop: 6 }}><Button label={t('mail.sig.edit')} onClick={() => wm.open('mail', { new: true, args: { settings: 'signatures' } })} /></View>
                 </>
               )}
-              <View style={{ flex: 1 }} />
+              </View>
+              </ScrollView>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {isOauthAccount(a)
                   ? <Button handsDeny label={tm('signInAgain')} onClick={() => (onSignIn ? onSignIn(a.id) : null)} />

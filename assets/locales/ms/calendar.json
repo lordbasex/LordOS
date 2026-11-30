@@ -82,5 +82,6 @@
   "untitled": "Acara baharu",
   "view.day": "Hari",
   "view.month": "Bulan",
-  "view.week": "Minggu"
+  "view.week": "Minggu",
+  "acctLabel": "{name} – Kalendar"
 }

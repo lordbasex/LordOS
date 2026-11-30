@@ -70,5 +70,6 @@
   "type.work": "munkahelyi",
   "unavailable": "A névjegyek nem érhetők el",
   "unavailableHint": "A levelezési és naptárszolgáltatás (lord-maild) nem fut, vagy nincs telepítve.",
-  "untitledGroup": "Névtelen csoport"
+  "untitledGroup": "Névtelen csoport",
+  "acctLabel": "{name} – Névjegyek"
 }

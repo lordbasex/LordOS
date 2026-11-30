@@ -72,5 +72,6 @@
   "type.work": "serviciu",
   "unavailable": "Contactele nu sunt disponibile",
   "unavailableHint": "Serviciul de e-mail și calendar (lord-maild) nu rulează sau nu este instalat.",
-  "untitledGroup": "Grup fără nume"
+  "untitledGroup": "Grup fără nume",
+  "acctLabel": "{name} – Contacte"
 }

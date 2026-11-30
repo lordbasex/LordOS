@@ -70,5 +70,6 @@
   "type.work": "work",
   "unavailable": "Contacts are not available",
   "unavailableHint": "The mail and calendar service (lord-maild) is not running or not installed.",
-  "untitledGroup": "Untitled group"
+  "untitledGroup": "Untitled group",
+  "acctLabel": "{name} – Contacts"
 }

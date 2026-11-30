@@ -85,5 +85,6 @@
   "untitled": "Tukio jipya",
   "view.day": "Siku",
   "view.month": "Mwezi",
-  "view.week": "Wiki"
+  "view.week": "Wiki",
+  "acctLabel": "{name} – Kalenda"
 }

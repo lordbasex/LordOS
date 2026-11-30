@@ -70,5 +70,6 @@
   "type.work": "কর্মস্থল",
   "unavailable": "পরিচিতি উপলব্ধ নয়",
   "unavailableHint": "মেইল ও ক্যালেন্ডার সার্ভিস (lord-maild) চলছে না বা ইনস্টল করা নেই।",
-  "untitledGroup": "শিরোনামহীন গ্রুপ"
+  "untitledGroup": "শিরোনামহীন গ্রুপ",
+  "acctLabel": "{name} – পরিচিতি"
 }

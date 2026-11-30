@@ -85,5 +85,6 @@
   "untitled": "Neues Ereignis",
   "view.day": "Tag",
   "view.month": "Monat",
-  "view.week": "Woche"
+  "view.week": "Woche",
+  "acctLabel": "{name} – Kalender"
 }

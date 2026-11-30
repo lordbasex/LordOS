@@ -3,7 +3,7 @@
 // promise and usePim() changes whenever something changes, so views re-query on it.
 import {
   View, Text, useTheme, useLocale, useAppWindow, useKeyboard, useWindowState, usePim, calendars, calendarEvents,
-  Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts,
+  Button, Segmented, ScrollView, Hairline, Toolbar, ToolbarButton, ToolbarGroup, ToolbarSpacer, EmptyState, formatDate, formatTime, weekdayName, direction, textDirection, t, openDavSetup, openMailAccounts, davAccountBase,
   SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -218,8 +218,14 @@ function Sidebar({ cals, cursor, days, onPick, onNew, onEdit }) {
   for (const c of cals) {
     const key = c.acct || '';
     let g = groups.find((x) => x.key === key);
-    if (!g) { g = { key, name: key ? c.acctName || key : t('calendar.onThisComputer'), list: [] }; groups.push(g); }
+    // a synced account reads as what it brings here: "iCloud – Calendar" (#241)
+    if (!g) { g = { key, base: davAccountBase(c.acctName || key), user: c.acctUser || '', list: [] }; groups.push(g); }
     g.list.push(c);
+  }
+  // two accounts of one provider ("iCloud" twice) get their addresses
+  for (const g of groups) {
+    const twice = g.key && groups.some((x) => x !== g && x.key && x.base.toLowerCase() === g.base.toLowerCase());
+    g.name = g.key ? t('calendar.acctLabel', { name: twice && g.user ? `${g.base} (${g.user})` : g.base }) : t('calendar.onThisComputer');
   }
   groups.sort((a, b) => (a.key === '' ? -1 : b.key === '' ? 1 : compareNames(a.name, b.name)));
   const marks = useMemo(() => new Set(days.keys()), [days]);

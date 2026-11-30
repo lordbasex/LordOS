@@ -85,5 +85,6 @@
   "untitled": "Nieuwe afspraak",
   "view.day": "Dag",
   "view.month": "Maand",
-  "view.week": "Week"
+  "view.week": "Week",
+  "acctLabel": "{name} – Agenda"
 }

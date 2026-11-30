@@ -107,10 +107,11 @@ export function MailMain() {
   }, []);
   useEffect(() => mailStatus.subscribe(() => setCfg(mailConfig.get())), []);
 
-  // opened from a notification or another app (Calendar and Contacts: Add Account → setup 'dav';
+  // opened from a notification or another app (Calendar and Contacts: Add Account → setup 'dav'; setup 'mail': Add Account;
   // Account Settings / Remove Account → accounts, on one of theirs)
   useEffect(() => {
     if (args?.setup === 'dav') setSheet({ setup: 'dav', preset: typeof args.preset === 'string' ? args.preset : 'other' });
+    if (args?.setup === 'mail') setSheet('setup');
     if (typeof args?.accounts === 'string') setSheet({ accounts: args.accounts, confirm: !!args.remove });
     if (args?.acct && args?.folder) {
       const to = { kind: 'folder', acct: args.acct, folder: args.folder };

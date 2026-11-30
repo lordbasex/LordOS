@@ -4,12 +4,19 @@
 import {
   View, Text, useTheme, useLocale, useKeyboard, useWindowState, usePim, addressBooks, contacts, contactName,
   Button, TextInput, SearchField, Hairline, EmptyState, ToolbarButton, FilePicker, addListener, direction, formatNumber, t,
-  isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
+  isolatedPim, pickFileFd, closeFileFd, openDavSetup, openMailAccounts, davAccountBase, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RED, Sheet, Popover, MenuList, Layers, useLoad } from './ui.jsx';
 import { Card, Editor, blankContact } from './card.jsx';
 import { compareNames } from '../../sdk/collate.js';
+
+// a synced account's name as the sidebar shows it ("iCloud – Contacts", #241); two accounts of one provider get their addresses
+const bookTitle = (b, books) => {
+  const base = davAccountBase(b.acctName || b.acct);
+  const twice = books.some((x) => x.acct && x.acct !== b.acct && davAccountBase(x.acctName || x.acct).toLowerCase() === base.toLowerCase());
+  return twice && b.acctUser ? `${base} (${b.acctUser})` : base;
+};
 
 // ---- icon: an address-book card with a person silhouette ----
 
@@ -229,7 +236,7 @@ function Sources({ books, groups, src, counts, onSrc, onNewGroup, onImport, onRe
         <SrcRow icon={<PersonGlyph size={14} />} label={t('contacts.allContacts')} count={counts.length} selected={src === 'all'} onClick={() => onSrc('all')} />
         {books.map((b) => (
           <View key={b.id} style={{ gap: 2, marginTop: 16 }}>
-            {b.acct ? <AccountHeader name={b.acctName || b.acct} acct={b.acct} />
+            {b.acct ? <AccountHeader name={t('contacts.acctLabel', { name: bookTitle(b, books) })} acct={b.acct} />
               : <Text style={{ fontSize: 11, fontWeight: 600, color: th.textDim, marginHorizontal: 8, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden' }}>{t('contacts.onThisComputer')}</Text>}
             <SrcRow icon="▤" label={b.name} count={counts.filter((c) => c.book === b.id).length} selected={src === `book:${b.id}`} onClick={() => onSrc(`book:${b.id}`)} />
             {groups.filter((g) => g.book === b.id).map((g) => (

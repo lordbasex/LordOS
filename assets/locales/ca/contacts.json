@@ -70,5 +70,6 @@
   "type.work": "feina",
   "unavailable": "Contactes no està disponible",
   "unavailableHint": "El servei de correu i calendari (lord-maild) no s’està executant o no està instal·lat.",
-  "untitledGroup": "Grup sense nom"
+  "untitledGroup": "Grup sense nom",
+  "acctLabel": "{name} – Contactes"
 }
