@@ -30,6 +30,8 @@ int appid_running(int (*match)(const char *app, void *u), void *u);
  * ("lordos-net-<name>.scope" → "lordos:<name>", fw_component_scope); 2 LordOS itself (lord-server's own cgroup, its
  * helpers' scopes: "lordos"); -1 not this session's (or an app-lordos-* name that is no app). */
 int appid_session_owner(const char *cg, char *out, size_t n);
+/* 1: the cgroup path is in this user's own service manager (user@<uid>.service), but not its init.scope. */
+int appid_in_user_manager(const char *cg);
 /* A view of the processes, so tests can give fixtures (appid_of_lineage reads /proc and /sys/fs/cgroup). */
 typedef struct {
     int (*cgroup)(void *u, unsigned pid, char *out, size_t n);      /* the "0::" path, without "0::" or newline; 0 ok */

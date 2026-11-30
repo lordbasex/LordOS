@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Connecté",
   "wifi.connect": "Se connecter",
   "wifi.notInRange": "Hors de portée",
-  "wifi.knownFooter": "LordOS rejoint de lui-même un réseau enregistré lorsqu’il est à portée. Oublier supprime le réseau et son mot de passe de cet ordinateur."
+  "wifi.knownFooter": "LordOS rejoint de lui-même un réseau enregistré lorsqu’il est à portée. Oublier supprime le réseau et son mot de passe de cet ordinateur.",
+  "wifi.joinHidden": "Rejoindre un réseau masqué…",
+  "wifi.hiddenTitle": "Rejoindre un réseau masqué",
+  "wifi.hiddenHint": "Un réseau masqué ne diffuse pas son nom. Saisissez le nom exactement tel qu'il est configuré sur le routeur, majuscules comprises.",
+  "wifi.ssid": "Nom du réseau",
+  "wifi.security": "Sécurité",
+  "wifi.secNone": "Aucune",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "masqué",
+  "wifi.errSsidEmpty": "Saisissez le nom du réseau.",
+  "wifi.errSsidChars": "Le nom du réseau contient des caractères qui ne peuvent pas être utilisés.",
+  "wifi.errSsidLong": "Le nom du réseau est trop long : 32 octets au plus (les lettres accentuées et les emoji en prennent plus d'un).",
+  "wifi.errSecurity": "Choisissez la sécurité du réseau.",
+  "wifi.errPassChars": "Le mot de passe contient des caractères qui ne peuvent pas être utilisés.",
+  "wifi.errPassShort": "Le mot de passe doit faire au moins 8 caractères.",
+  "wifi.errPassLong": "Le mot de passe est trop long pour cette sécurité."
 }

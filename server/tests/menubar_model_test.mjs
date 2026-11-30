@@ -162,9 +162,10 @@ eq('menu: no display', insideDisplay(5, 6, 1, 1, null), { x: 5, y: 6 });
 // ---- the Control Center (issue #114) ----
 // the new tiles and Log Out are there unless turned off: a settings.json from before shows the same panel plus the
 // new tiles, so no migration
-for (const k of ['ccDnd', 'ccNight', 'ccBrightness', 'ccLogout', 'ccSystem']) eq(`${k} on by default`, menuBarPrefs({})[k], true);
+for (const k of ['ccDnd', 'ccNight', 'ccBrightness', 'ccLogout', 'ccSystem', 'ccMedia']) eq(`${k} on by default`, menuBarPrefs({})[k], true);
 eq('Log Out can be hidden', menuBarPrefs({ menuBar: { ccLogout: false } }).ccLogout, false);
 eq('hiding Log Out keeps the metrics', menuBarPrefs({ menuBar: { ccLogout: false } }).ccSystem, true);
+eq('#295: Now Playing can be hidden', menuBarPrefs({ menuBar: { ccMedia: false } }).ccMedia, false);
 eq('Log Out patch', menuBarPatch({ menuBar: { ccSystem: false } }, 'ccLogout', false), { menuBar: { ccSystem: false, ccLogout: false } });
 // the Wi-Fi bars, the steps of Settings → Network → Wi-Fi
 eq('wifi bars', [-40, -55, -56, -67, -68, -78, -79, -95].map(wifiBars), [4, 4, 3, 3, 2, 2, 1, 1]);

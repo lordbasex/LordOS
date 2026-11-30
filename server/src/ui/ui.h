@@ -111,7 +111,12 @@ typedef struct Node {
                                  * NULL the whole picture): Machines' apps mode, one window of the guest (media/mview.c) */
     uint8_t protect;            /* protected window: the protected fill in every capture (media/capture.c) */
     uint8_t theme_own;          /* made by a community theme's View, Text or Image (js_theme.c): the only nodes it may restyle */
-    uint8_t hands_deny;         /* handsDeny: an AI agent never reads, clicks or sees it (hands/hands.h; Settings → AI → Hands) */
+    uint8_t hands_deny;         /* handsDeny: an AI agent never reads, clicks or sees it (hands/hands.h; Settings → AI → Hands):
+                                 * 1 never (handsDeny true), 2 a person-only surface the person may lend to one agent for one
+                                 * window (handsDeny 'person'; HANDS_DENY_PERSON, docs/HANDS.md "Preparing a window") */
+    uint8_t hands_final;        /* handsFinal: the control does the final step (Restore, Delete, Connect…): an agent never
+                                 * activates it, even with the window lent; 1 always, 2 inside a person-only surface only */
+    uint8_t hands_grant;        /* the root of the window the person lent to an agent now (main.c hands_grant_mark) */
     uint8_t hands_black;        /* black in the AI agent's screenshot being taken now (hands/handsmark.c sets and clears it) */
     uint8_t rtl;                /* effective direction (computed in layout) */
     uint8_t own_tf, has_tf;     /* it has a scale/rotate; it or an ancestor has one (tf is set) */
@@ -125,6 +130,8 @@ typedef struct Node {
     unsigned gen;               /* bumped with paint_dirty and never cleared: a transformed subtree's
                                  * cached raster compares it (paint.c tf_check) */
     Box prev_box;               /* what it occupied on screen in the last frame */
+    Box prev_full;              /* the same before the clip: content that scrolled inside a clip that hides both of
+                                 * its ends (a long line scrolled sideways, GitHub #296) keeps prev_box but not this */
     uint32_t walk_ix;           /* its place among its parent's children at the last damage walk (paint.c, the blur cache) */
     NodeTf *tf;
 } Node;

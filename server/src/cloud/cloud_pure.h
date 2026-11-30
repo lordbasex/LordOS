@@ -46,6 +46,8 @@ typedef enum {
     RCM_COPYFILE,       /* operations/copyfile, inside one account only: the cloud's version kept before ours replaces it */
     RCM_FSCACHE_CLEAR,  /* fscache/clear: FTP and SMB keep a dead connection after the server restarts (B18) */
     RCM_VFS_POLL,       /* vfs/poll-interval: a paused mount stops asking the provider for its changes (#194) */
+    RCM_HASHSUMFILE,    /* operations/hashsumfile with download, of one file of an encrypted folder being opened: its key
+                         * decrypts it, or the folder isn't added (#265 phase 2); reads only */
     RCM_COUNT
 } RcMethod;
 
@@ -268,6 +270,8 @@ int  cloud_off_due(int waiting, int busy);
  * (starting): rclone asks for a new code after each restart (rclone issues 9966 and 9658), so it waits, off, for the
  * person instead of asking at every start. */
 #define CLOUD_OFF_SIGNIN "signinAtStart"
+/* an encrypted folder turned off with the account it is in (it comes back on with it) */
+#define CLOUD_OFF_PARENT "parentOff"
 const char *cloud_auto_off(const char *type, const char *err, int starting);
 /* a reason read back from accounts.json: one of ours, else "" */
 const char *cloud_off_reason(const char *saved);
@@ -289,5 +293,83 @@ int  cloud_bring_up_ok(int own_pause, int any_pause, int failed);
 int  cloud_cancel_due(int held, int uploading, long long last_ms, long long now_ms);
 /* the mount's change polling, as vfs/poll-interval's body: off for a paused account. 0, -1 doesn't fit */
 int  cloud_poll_body(const char *id, int off, char *out, size_t n);
+
+/* ---- Encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265) ----
+ * An encrypted folder is an account of kind "crypt" whose remote is "<parent id>:<folder>" (rclone's crypt backend over
+ * one of this person's accounts). LordOS makes its key, refuses the options that would weaken it (cloud_option_refused)
+ * and writes the recovery kit; rclone does the encryption, in the format plain rclone reads anywhere. */
+#define CLOUD_CRYPT_MAGIC "RCLONE\0\0"          /* the first 8 bytes of every file rclone crypt wrote */
+#define CLOUD_CRYPT_PASS_MIN 12                    /* characters of a person's own passphrase */
+#define CLOUD_CRYPT_PASS_MAX 256                   /* bytes */
+#define CLOUD_KIT_MAX 16384                        /* bytes of a recovery kit */
+/* bytes in Crockford base32 (0-9, A-Z without I L O U), in groups of 4 joined by '-': 32 bytes give 52 characters in 13
+ * groups. 0, or -1 when out (n bytes) doesn't fit */
+int  cloud_crypt_key_text(const unsigned char *bytes, size_t nb, char *out, size_t n);
+/* rclone crypt's name options: names standard | obfuscate | off; encoding base32 | base64 | base32768 */
+int  cloud_crypt_names_ok(const char *names);
+int  cloud_crypt_encoding_ok(const char *enc);
+/* the encoding LordOS suggests for a provider (rclone's backend type): base64 where names are case-sensitive (object
+ * storage, WebDAV, SFTP, FTP), base32768 where the limit counts UTF-16 characters (OneDrive, Box), else base32 */
+const char *cloud_crypt_encoding_for(const char *type);
+/* an encrypted name's length in bytes for a plain name of n bytes (PKCS#7 to 16-byte blocks, then the encoding; base32768
+ * counts 3 UTF-8 bytes per character), and the longest plain name that fits in limit bytes */
+size_t cloud_crypt_name_len(const char *enc, size_t n);
+size_t cloud_crypt_name_max(const char *enc, size_t limit);
+/* a person's own passphrase: CLOUD_CRYPT_PASS_MIN characters or more, at most CLOUD_CRYPT_PASS_MAX bytes, valid UTF-8,
+ * no control characters */
+int  cloud_crypt_pass_ok(const char *p);
+/* the first bytes of a file are rclone crypt's header */
+int  cloud_crypt_magic_ok(const unsigned char *b, size_t n);
+/* what a folder chosen for an encrypted folder holds, from a look at it: entries (0: empty or missing), regular files
+ * read, of them with rclone's header → CLOUD_CRYPT_NEW (nothing in it), CLOUD_CRYPT_EXISTING (every file read is rclone
+ * crypt's, at least one), CLOUD_CRYPT_PLAIN (anything else: ordinary files, or folders with no file to tell) */
+enum { CLOUD_CRYPT_NEW = 0, CLOUD_CRYPT_EXISTING = 1, CLOUD_CRYPT_PLAIN = 2 };
+int  cloud_crypt_classify(int entries, int files, int magic);
+/* "<id>:<folder>" → the id (an account id: "c" and 8 hex digits) and the folder (cloud_rel_ok, not empty). 0 ok */
+int  cloud_crypt_remote(const char *remote, char *id, size_t idn, char *folder, size_t fn);
+/* The recovery kit's text (docs/design/CLOUD-ENCRYPTION.md 4.4). labels: the person's language, JSON object of short
+ * texts (title, made, warning, stored, names, password, salt, plain, conf, reveal, keep; each at most 600 bytes, no control
+ * characters, else the English one); values from lord-server. pass/salt: the plain forms (only when LordOS has them),
+ * opass/osalt: rclone's obscured ones (an existing folder's keyring item), either may be NULL. Returns malloc'd text, or
+ * NULL. Only remote, filename_encryption, directory_name_encryption, filename_encoding and the passwords are ever
+ * written: never a refused option, never the parent account's secrets. */
+typedef struct {
+    const char *name, *parent, *folder, *provider, *names, *encoding, *made_on, *date;
+    const char *pass, *salt, *opass, *osalt;
+    const char *kind;           /* the parent account's kind (ours), for the import's "LordOS-Kit: 1; provider: <kind>" line */
+} CloudKit;
+char *cloud_kit_text(const CloudKit *k, const char *labels_json);
+/* lord.cloud's encrypted-folder calls (cryptDraft, exportKit, addCrypt, remove with its encrypted folders) are the
+ * person's own: while Hands is injecting an agent's input lord-server refuses them itself, besides the React tree's
+ * handsDeny and hands_native_guard (security review of #265). The error code, or NULL to go on. */
+const char *cloud_person_gate(int hands_injecting);
+
+/* Phase 2: a recovery kit read back (Import Encrypted Folder…). The exact format cloud_kit_text writes, read strictly
+ * and never run: at most CLOUD_KIT_MAX bytes of UTF-8 text without NUL or control characters, lines ending in LF or
+ * CRLF (a lone CR is refused), the first line "LordOS Cloud — …". Only three kinds of line mean something: the one
+ * "  rclone config create lordos-crypt crypt <words> --obscure" command (single-quoted words or bare words of
+ * [A-Za-z0-9_=:./-] only; anything a shell would read as more than a word is refused, never interpreted), the one
+ * "[lordos-crypt]" section up to a blank line (only type, remote, filename_encryption, directory_name_encryption,
+ * filename_encoding, password and password2, each once) and "LordOS-Kit: 1; provider: <kind>". Every other line is
+ * prose in some language and ignored, except that any other "[section]" or "  rclone" line refuses the kit. remote is
+ * "provider:<folder>" with a folder cloud_rel_ok, not ending in white space; the options are crypt's closed values and
+ * agree with each other and between the two forms. 0 and *o filled, or -1 and *err a cloud.* code. */
+typedef struct {
+    char name[CLOUD_NAME_MAX + 1];             /* the folder's name in Files, from the first line, or "" */
+    char folder[CLOUD_REL_MAX + 1], names[12], enc[12], kind[24];
+    char pass[CLOUD_CRYPT_PASS_MAX + 1], salt[CLOUD_CRYPT_PASS_MAX + 1];   /* plain, from the command (pass "" if none) */
+    char opass[1025], osalt[1025];             /* obscured, from the section ("" if none) */
+} CloudKitParsed;
+int  cloud_kit_parse(const char *text, size_t n, CloudKitParsed *o, const char **err);
+void cloud_kit_wipe(CloudKitParsed *o);
+
+/* On battery (#297), read from a power_supply folder (/sys/class/power_supply, or a test tree): a battery of the
+ * computer discharges and nothing powers it. A wireless mouse's or keyboard's battery (scope Device) is not the
+ * computer's. A computer battery that charges or is full says power is there, even when the charger's own "online" is
+ * stale (some firmware reports the AC adapter late after a resume from sleep). 1: on battery. */
+int cloud_power_on_battery(const char *dir);
+/* Why an account is paused (#297), for the state the menu and Settings show: "self" (its own Pause), "all" (Pause
+ * All), "battery" (Pause on battery, while on battery), or "" (not paused). */
+const char *cloud_pause_reason(int own, int all, int batt_opt, int on_batt);
 
 #endif

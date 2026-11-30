@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Qoşulub",
   "wifi.connect": "Qoşul",
   "wifi.notInRange": "Əhatə dairəsindən kənarda",
-  "wifi.knownFooter": "LordOS yadda saxlanmış şəbəkə əhatə dairəsində olanda ona özü qoşulur. Unut şəbəkəni və onun parolunu bu kompüterdən silir."
+  "wifi.knownFooter": "LordOS yadda saxlanmış şəbəkə əhatə dairəsində olanda ona özü qoşulur. Unut şəbəkəni və onun parolunu bu kompüterdən silir.",
+  "wifi.joinHidden": "Gizli şəbəkəyə qoşul…",
+  "wifi.hiddenTitle": "Gizli şəbəkəyə qoşulun",
+  "wifi.hiddenHint": "Gizli şəbəkə adını yaymır. Adı routerdə qurulduğu kimi, böyük hərflər daxil, dəqiq yazın.",
+  "wifi.ssid": "Şəbəkənin adı",
+  "wifi.security": "Təhlükəsizlik",
+  "wifi.secNone": "Yoxdur",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "gizli",
+  "wifi.errSsidEmpty": "Şəbəkənin adını yazın.",
+  "wifi.errSsidChars": "Şəbəkənin adında istifadə oluna bilməyən simvollar var.",
+  "wifi.errSsidLong": "Şəbəkənin adı çox uzundur: ən çox 32 bayt (diakritik hərflər və emoji birdən çox bayt tutur).",
+  "wifi.errSecurity": "Şəbəkənin təhlükəsizliyini seçin.",
+  "wifi.errPassChars": "Parolda istifadə oluna bilməyən simvollar var.",
+  "wifi.errPassShort": "Parol ən azı 8 simvol olmalıdır.",
+  "wifi.errPassLong": "Parol bu təhlükəsizlik növü üçün çox uzundur."
 }

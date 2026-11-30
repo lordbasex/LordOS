@@ -9,7 +9,14 @@
  *   - from the LordOS keyring (lord.keyring / sdk keyring): x.kr = {owner, service, account, shared};
  *     an app only sees its own, unless the user shares them with it (shared);
  *   - from Secret Service (D-Bus, Linux apps): x.ss = {attrs, ctype}; as in gnome-keyring,
- *     any app of the session that speaks D-Bus can read them while the keyring is open. */
+ *     any app of the session that speaks D-Bus can read them while the keyring is open.
+ *
+ * Sealed owners (vmodel.h vm_owner_sealed, today "mail-oauth"): their items are lord-server's own (Mail's Microsoft
+ * sign-in refresh tokens, src/mail/mailoauth.c). Only a request of lord-server's own C code (VW_SREQ on the system
+ * channel, vc_request_wait: never a request JS wrote, which is always VW_REQ) that names that exact owner reaches
+ * them; never an admin request (the Passwords app) or a share, and for everyone else they do not exist (no
+ * "not-shared", no listing, no generic vault operation: vault.c find_open). lord-server also refuses a sealed owner
+ * in every JS keyring call before it reaches here (ui/js_vault.c, sec/brokerkr.c). */
 #include "vault_int.h"
 #include "smem.h"
 #include "secretsvc.h"
@@ -99,7 +106,7 @@ static int kr_store(const char *id, const char *owner, const char *service, cons
     return r;
 }
 
-int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j) {
+int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j, int own) {
     if (strncmp(op, "kr-", 3)) return 0;
     Vault *v = LOGIN;
     if (!v->unlocked) { reply_err(c, id, v->exists == 1 ? "locked" : "no-keyring"); return 1; }
@@ -110,6 +117,10 @@ int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j) {
     /* the Passwords app manages the whole keyring; everything else goes through lord-server, which sets the owner */
     int admin = c->role == ROLE_APP || (c->role == ROLE_SYSTEM && vj_getb(j, 0, "admin", 0));
     if (!admin && !valid_owner(owner)) { reply_err(c, id, "bad-owner"); return 1; }
+    /* a sealed owner: lord-server's own C code only (VW_SREQ on the system channel, never a request JS wrote), never
+     * as admin */
+    int sealed_req = vm_owner_sealed(owner);
+    if (sealed_req && (admin || !own || c->role != ROLE_SYSTEM)) { reply_err(c, id, "bad-owner"); return 1; }
     if (!strcmp(op, "kr-set")) {
         if (!service[0] || admin) { reply_err(c, id, "bad-request"); return 1; }
         char *secret = vj_gets(j, 0, "secret"), *label = vj_gets(j, 0, "label");
@@ -130,6 +141,9 @@ int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j) {
         for (int i = 0; i < v->m.n; i++) {
             KrInfo k;
             if (!kr_info(v->m.e[i], owner, &k) || strcmp(k.service, service) || (account[0] && strcmp(k.account, account))) continue;
+            /* a sealed item: only for its own owner, never through admin or a share, and invisible otherwise */
+            if (v->m.e[i]->sealed) { if (!admin && !strcmp(k.owner, owner)) { found = v->m.e[i]; fk = k; break; } continue; }
+            if (sealed_req) continue;                  /* and a sealed owner only ever gets its own items: none shared to it */
             if (admin || !strcmp(k.owner, owner) || (k.shared_with && op[3] == 'g')) { found = v->m.e[i]; fk = k; break; }
             if (!other) other = v->m.e[i];
         }
@@ -158,7 +172,7 @@ int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j) {
         for (int i = 0; i < v->m.n; i++) {
             KrInfo k;
             if (!kr_info(v->m.e[i], owner, &k)) continue;
-            if (!admin && strcmp(k.owner, owner) && !k.shared_with) continue;
+            if (v->m.e[i]->sealed ? admin || strcmp(k.owner, owner) : !admin && strcmp(k.owner, owner) && !k.shared_with) continue;
             kr_item_json(&b, v->m.e[i], &k, 0);
         }
         vb_close(&b, ']'); vb_close(&b, '}');
@@ -174,7 +188,8 @@ int keyring_handle(Chan *c, uint32_t id, const char *op, const Vj *j) {
         int allow = vj_getb(j, 0, "allow", 1);
         VEntry *e = vm_find(&v->m, eid);
         KrInfo k;
-        if (!e || !kr_info(e, NULL, &k) || (!valid_owner(app) && strcmp(app, "*"))) { reply_err(c, id, "not-found"); return 1; }
+        /* a sealed item is never shared, and nothing is shared with a sealed owner */
+        if (!e || e->sealed || vm_owner_sealed(app) || !kr_info(e, NULL, &k) || (!valid_owner(app) && strcmp(app, "*"))) { reply_err(c, id, "not-found"); return 1; }
         /* new list of shares */
         VjB sh; vb_init(&sh); vb_open(&sh, '[');
         Vj xj;
@@ -468,7 +483,8 @@ static int be_set_attrs(void *ud, const char *id, const SsAttr *attrs, int nattr
 
 static int be_remove(void *ud, const char *id) {
     (void)ud;
-    if (!LOGIN->unlocked || vm_remove(&LOGIN->m, id)) return -1;
+    VEntry *e = LOGIN->unlocked ? vm_find(&LOGIN->m, id) : NULL;
+    if (!e || e->sealed || vm_remove(&LOGIN->m, id)) return -1;      /* a sealed item is lord-server's (vmodel.h) */
     return vault_save(LOGIN) == VF_OK ? 0 : -1;
 }
 

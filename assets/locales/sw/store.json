@@ -372,5 +372,16 @@
   "settings.webManage": "Wasifu, ruhusa na nafasi ya kila programu ya wavuti",
   "settings.flathubOff": "Zima Flathub kwenye Duka. Programu ulizosakinisha kutoka humo zinabaki.",
   "updates.qemuTitle": "Mashine zilizosimamishwa huenda zisiendelee baada ya sasisho hili ({count})",
-  "updates.qemuText": "Sasisho hili hubadilisha QEMU, na kipindi kilichohifadhiwa na toleo moja la QEMU huenda kisipakiwe katika jingine. Zima mashine hizo kwanza, au chagua Endelea hata hivyo au Tupa hali iliyohifadhiwa zinapoanza."
+  "updates.qemuText": "Sasisho hili hubadilisha QEMU, na kipindi kilichohifadhiwa na toleo moja la QEMU huenda kisipakiwe katika jingine. Zima mashine hizo kwanza, au chagua Endelea hata hivyo au Tupa hali iliyohifadhiwa zinapoanza.",
+  "native.aiImage.name": "Zana za picha za AI za LordOS",
+  "native.aiImage.summary": "Kuza picha mara nne kwa undani (Real-ESRGAN), moja kwa moja kwenye kompyuta yako.",
+  "native.machines.name": "Mashine",
+  "native.machines.summary": "Mifumo mingine ya uendeshaji ndani ya madirisha, kila mashine katika kisanduku chake cha usalama.",
+  "native.databases.name": "Hifadhidata",
+  "native.databases.summary": "Programu ya MySQL na MariaDB: vipendwa, muundo, maudhui, hoja na kiweko, kila muunganisho katika kisanduku chake cha usalama.",
+  "native.cat.system": "Mfumo",
+  "native.cat.development": "Uundaji programu",
+  "native.cat.media": "Midia",
+  "native.cat.voice": "Sauti",
+  "native.machinesRunning": "Mashine pepe inaendeshwa. Izime katika Mashine kabla ya kuiondoa: kuondoa hakusimamishi kamwe mashine inayoendeshwa."
 }

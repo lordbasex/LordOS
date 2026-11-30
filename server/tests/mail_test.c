@@ -1,6 +1,6 @@
 /* mail_test.c — parsers of lord-maild (docs/MAIL.md): IMAP responses, MIME (multipart,
  * encodings, charsets), the HTML sanitizer against hostile input, iCalendar and vCard, and the
- * WebDAV XML reader. Every parser is also fed thousands of randomly mutated inputs (a small
+ * WebDAV XML reader; the Microsoft sign-in pieces (XOAUTH2 for IMAP and SMTP, the token JSON, PKCE). Every parser is also fed thousands of randomly mutated inputs (a small
  * deterministic fuzzer); run under -fsanitize=address,undefined in `make mail-asan`. */
 #include "mail/imapp.h"
 #include "mail/folderrole.h"
@@ -10,6 +10,8 @@
 #include "mail/ical.h"
 #include "mail/vcard.h"
 #include "mail/davutil.h"
+#include "mail/oauth.h"
+#include "mail/oauthpkce.h"
 #include "sec/json.h"
 #include "doc/wire.h"
 
@@ -861,6 +863,45 @@ static void test_view(void) {
     CHECK(view_ok(latin1, sizeof latin1 - 1, text, sizeof text));
     CHECK(strstr(text, "Olá señor, ¿cómo estás?") != NULL);
 
+    /* (0.8.9.6.3~ws187 QA) a payment receipt built like MJML's (Mercado Pago's): every layout cell has font-size:0px to
+     * drop the gaps between inline blocks and the text inside sets its own size. font-size 0 used to hide the whole
+     * cell, so the message showed an empty white box. multipart/alternative, the HTML quoted-printable, UTF-8. */
+    {
+        static const char mj[] =
+            "From: Mercado Pago <no-reply@mercadopago.com.ar>\r\nSubject: =?UTF-8?Q?Tu_pago_fue_aprobado?=\r\nMIME-Version: 1.0\r\n"
+            "Content-Type: multipart/alternative; boundary=\"b1\"\r\n\r\n"
+            "--b1\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+            "=C2=A1Listo! Tu pago fue aprobado\r\n"
+            "--b1\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n"
+            "<!doctype html><html lang=3D\"es\" dir=3D\"auto\"><head><title></title><!--[if !mso]><!--><meta http-equiv=3D\"X-=\r\n"
+            "UA-Compatible\" content=3D\"IE=3Dedge\"><!--<![endif]--><style type=3D\"text/css\">#outlook a { padding:0; }</style>=\r\n"
+            "</head><body style=3D\"word-spacing:normal;background-color:#F5F5F5;\"><div style=3D\"display:none;font-size:1px;=\r\n"
+            "line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;\">Preheader</div><div style=3D\"backgrou=\r\n"
+            "nd-color:#F5F5F5;\"><div style=3D\"margin:0px auto;max-width:600px;\"><table align=3D\"center\" role=3D\"presentat=\r\n"
+            "ion\" style=3D\"width:100%;\"><tbody><tr><td style=3D\"direction:ltr;font-size:0px;padding:20px 0;text-align:cen=\r\n"
+            "ter;\"><div class=3D\"mj-column-per-100\" style=3D\"font-size:0px;text-align:left;display:inline-block;width:100%;\">=\r\n"
+            "<table role=3D\"presentation\" width=3D\"100%\"><tbody><tr><td align=3D\"left\" style=3D\"font-size:0px;padding:10p=\r\n"
+            "x 25px;\"><div style=3D\"font-family:Arial;font-size:16px;line-height:1;color:#000000;\">=C2=A1Listo! Tu pago fue =\r\n"
+            "aprobado</div></td></tr><tr><td style=3D\"font-size:0px\"><font size=3D\"3\">Ver detalle</font> gap</td></tr>=\r\n"
+            "</tbody></table></div></td></tr></tbody></table></div></div></body></html>\r\n"
+            "--b1--\r\n";
+        size_t vn;
+        char *vj = view_json(mj, sizeof mj - 1, &vn);
+        CHECK(vj && strstr(vj, "\"html\":") != NULL);
+        const char *hv = vj ? strstr(vj, "\"html\":") : NULL;
+        CHECK(hv && strstr(hv, "Tu pago fue aprobado") != NULL);            /* the cell's own sized text shows */
+        CHECK(hv && strstr(hv, "Ver detalle") != NULL);                     /* <font size> inside a 0px cell too */
+        CHECK(hv && strstr(hv, "gap") == NULL && strstr(hv, "Preheader") == NULL);   /* 0px text and the preheader don't */
+        free(vj);
+        CHECK(view_ok(mj, sizeof mj - 1, text, sizeof text));
+        size_t hn;
+        static const char z[] = "<div style=\"font-size:0\">x<span style=\"font-size:150%\">still hidden</span>"
+                                "<span style=\"font-size:12px\">shown</span><span style=\"font-size:small\">small</span></div>";
+        char *hz = html_sanitize(z, sizeof z - 1, &hn, &(HtmlStats){ 0 }, NULL, NULL);
+        CHECK(hz && !strstr(hz, "still hidden") && strstr(hz, "shown") && strstr(hz, "small") && !strstr(hz, "\"x\":\"x"));
+        free(hz);
+    }
+
     /* windows-1252 quoted-printable: curly quotes and the euro sign live in 0x80..0x9f */
     static const char cp1252[] = "Subject: =?windows-1252?Q?=93Oferta=94_=80?=\r\nContent-Type: text/plain; charset=\"windows-1252\"\r\n"
                                  "Content-Transfer-Encoding: quoted-printable\r\n\r\n=93quoted=94 =80 10 caf=E9=\r\n end\r\n";
@@ -1226,11 +1267,324 @@ static void test_dav(void) {
     }
 }
 
+/* ---- Microsoft sign-in (oauth.c, oauthpkce.c) ---- */
+
+/* a scripted server: the lines it answers with, everything the client sent */
+typedef struct { const char *const *lines; int n, at; char sent[16384]; size_t sl; } Fake;
+static int fk_send(void *u, const char *s, size_t n) {
+    Fake *f = u;
+    if (f->sl + n >= sizeof f->sent) return -1;
+    memcpy(f->sent + f->sl, s, n); f->sl += n; f->sent[f->sl] = 0;
+    return 0;
+}
+static char *fk_line(void *u, size_t *n) {
+    Fake *f = u;
+    if (f->at >= f->n) return NULL;
+    const char *l = f->lines[f->at++];
+    *n = strlen(l);
+    return strdup(l);
+}
+
+static void test_oauth(void) {
+    /* the XOAUTH2 string: Google's documented example */
+    size_t bl;
+    char *b = xoauth2_blob("someuser@example.com", "ya29.vF9dft4qmTc2Nvb3RlckBhdHRhdmlzdGEuY29tCg", &bl);
+    CHECK(b && !strcmp(b, "dXNlcj1zb21ldXNlckBleGFtcGxlLmNvbQFhdXRoPUJlYXJlciB5YTI5LnZGOWRmdDRxbVRjMk52YjNSbGNrQmhkSFJoZG1semRHRXVZMjl0Q2cBAQ=="));
+    CHECK(b && bl == strlen(b));
+    free(b);
+    CHECK(xoauth2_blob("a@b.c", "tok en", &bl) == NULL);            /* no space in a token */
+    CHECK(xoauth2_blob("a@b.c", "tok\x01" "en", &bl) == NULL);      /* no ^A: it would end the field */
+    CHECK(xoauth2_blob("a\x01@b.c", "token", &bl) == NULL);
+    CHECK(xoauth2_blob("", "token", &bl) == NULL && xoauth2_blob("a@b.c", "", &bl) == NULL);
+    CHECK(xoauth2_blob("a@b.c\r\nA1 LOGOUT", "token", &bl) == NULL);  /* no CRLF injection */
+    char dec[256];
+    CHECK(oauth_unb64("dXNlcj1h", 8, dec, sizeof dec) == 6 && !strcmp(dec, "user=a"));
+    CHECK(oauth_unb64("dXNlcj1hAQE=", 12, dec, sizeof dec) == 8);
+    CHECK(oauth_unb64("dX*l", 4, dec, sizeof dec) == -1);
+    CHECK(oauth_unb64("dXNl=x", 6, dec, sizeof dec) == -1);
+    CHECK(oauth_unb64("dXNlcj1h", 8, dec, 4) == -1);                /* doesn't fit */
+
+    char *blob = xoauth2_blob("ana@outlook.com", "EwBAA.tok-en_1", &bl);
+    char text[512], ej[256];
+    /* IMAP with SASL-IR: one line, the tagged OK (its capabilities kept for the caller) */
+    {
+        const char *l[] = { "* CAPABILITY IMAP4rev1 IDLE\r\n", "A0001 OK [CAPABILITY IMAP4rev1 IDLE MOVE] AUTHENTICATE completed.\r\n" };
+        Fake f = { l, 2, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_imap(&io, "A0001", 1, blob, text, sizeof text, ej, sizeof ej) == 0);
+        char want[1024];
+        snprintf(want, sizeof want, "A0001 AUTHENTICATE XOAUTH2 %s\r\n", blob);
+        CHECKS(f.sent, want);
+        CHECK(!strncmp(text, "OK [CAPABILITY", 14) && !strchr(text, '\r') && !ej[0]);
+    }
+    /* without SASL-IR: the command, the continuation, the string */
+    {
+        const char *l[] = { "+ \r\n", "A0002 OK done\r\n" };
+        Fake f = { l, 2, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_imap(&io, "A0002", 0, blob, text, sizeof text, ej, sizeof ej) == 0);
+        char want[1024];
+        snprintf(want, sizeof want, "A0002 AUTHENTICATE XOAUTH2\r\n%s\r\n", blob);
+        CHECKS(f.sent, want);
+    }
+    /* the server's error continuation: base64 JSON, answered with an empty line, then the NO */
+    {
+        const char *l[] = { "+ eyJzdGF0dXMiOiI0MDEiLCJzY2hlbWVzIjoiYmVhcmVyIiwic2NvcGUiOiJodHRwczovL21haWwuZ29vZ2xlLmNvbS8ifQ==\r\n", "A0003 NO AUTHENTICATE failed.\r\n" };
+        Fake f = { l, 2, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_imap(&io, "A0003", 1, blob, text, sizeof text, ej, sizeof ej) == 1);
+        CHECK(strstr(ej, "\"status\":\"401\"") != NULL);
+        CHECK(f.sl > 4 && !strcmp(f.sent + f.sl - 4, "\r\n\r\n"));      /* the string's CRLF, then the empty line */
+        CHECK(!strncmp(text, "NO", 2));
+    }
+    {   /* no SASL-IR and an error: continuation, string, continuation (error), empty line, NO */
+        const char *l[] = { "+\r\n", "+ eyJzdGF0dXMiOiI0MDAifQ==\r\n", "* BYE\r\n", "A0004 BAD nope\r\n" };
+        Fake f = { l, 4, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_imap(&io, "A0004", 0, blob, text, sizeof text, ej, sizeof ej) == 1 && strstr(ej, "400"));
+    }
+    {   /* a server that keeps asking, or goes away */
+        const char *l[] = { "+ \r\n", "+ \r\n", "+ \r\n", "+ \r\n" };
+        Fake f = { l, 4, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_imap(&io, "A0005", 0, blob, text, sizeof text, ej, sizeof ej) == -1);
+        Fake g = { l, 0, 0, "", 0 };
+        XoIo io2 = { &g, fk_send, fk_line };
+        CHECK(xo_imap(&io2, "A0006", 1, blob, text, sizeof text, ej, sizeof ej) == -1);
+        const char *w[] = { "A00071 OK not ours\r\n" };               /* a longer tag is not this tag */
+        Fake h = { w, 1, 0, "", 0 };
+        XoIo io3 = { &h, fk_send, fk_line };
+        CHECK(xo_imap(&io3, "A0007", 1, blob, text, sizeof text, ej, sizeof ej) == -1);
+        const char *bad = "+ !!!notbase64\r\n";                       /* an undecodable continuation: no error text, still answered */
+        const char *l2[] = { bad, "A0008 NO x\r\n" };
+        Fake k = { l2, 2, 0, "", 0 };
+        XoIo io4 = { &k, fk_send, fk_line };
+        CHECK(xo_imap(&io4, "A0008", 1, blob, text, sizeof text, ej, sizeof ej) == 1 && !ej[0]);
+    }
+    /* SMTP */
+    {
+        const char *l[] = { "235 2.7.0 Authentication successful\r\n" };
+        Fake f = { l, 1, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_smtp(&io, blob, text, sizeof text, ej, sizeof ej) == 0);
+        char want[1024];
+        snprintf(want, sizeof want, "AUTH XOAUTH2 %s\r\n", blob);
+        CHECKS(f.sent, want);
+        CHECKS(text, "2.7.0 Authentication successful");
+    }
+    {
+        const char *l[] = { "334 eyJzdGF0dXMiOiI0MDEiLCJzY2hlbWVzIjoiYmVhcmVyIn0=\r\n", "535 5.7.3 Authentication unsuccessful\r\n" };
+        Fake f = { l, 2, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_smtp(&io, blob, text, sizeof text, ej, sizeof ej) == 1);
+        CHECK(strstr(ej, "401") && !strcmp(f.sent + f.sl - 4, "\r\n\r\n"));
+        CHECKS(text, "5.7.3 Authentication unsuccessful");
+    }
+    {   /* Exchange Online with SMTP AUTH off for the tenant: a plain 535 */
+        const char *l[] = { "535 5.7.139 Authentication unsuccessful, SmtpClientAuthentication is disabled for the Tenant.\r\n" };
+        Fake f = { l, 1, 0, "", 0 };
+        XoIo io = { &f, fk_send, fk_line };
+        CHECK(xo_smtp(&io, blob, text, sizeof text, ej, sizeof ej) == 1 && strstr(text, "SmtpClientAuthentication"));
+        const char *m[] = { "235-first\r\n", "235 second\r\n" };
+        Fake g = { m, 2, 0, "", 0 };
+        XoIo io2 = { &g, fk_send, fk_line };
+        CHECK(xo_smtp(&io2, blob, text, sizeof text, ej, sizeof ej) == 0 && !strcmp(text, "second"));
+        const char *junk[] = { "hello\r\n" };
+        Fake h = { junk, 1, 0, "", 0 };
+        XoIo io3 = { &h, fk_send, fk_line };
+        CHECK(xo_smtp(&io3, blob, text, sizeof text, ej, sizeof ej) == -1);
+    }
+    free(blob);
+
+    /* the token endpoint's JSON */
+    OauthTok t;
+    const char *ok = "{\"token_type\":\"Bearer\",\"scope\":\"https://outlook.office.com/IMAP.AccessAsUser.All\",\"expires_in\":3599,"
+                     "\"ext_expires_in\":3599,\"access_token\":\"EwB4A8l6BAAU\",\"refresh_token\":\"M.C507_BAY.0.U.-Cq*abc!def$\"}";
+    CHECK(oauth_parse_token(ok, strlen(ok), &t) == 0 && !strcmp(t.access, "EwB4A8l6BAAU") && t.refresh && !strcmp(t.refresh, "M.C507_BAY.0.U.-Cq*abc!def$") && t.expires_in == 3599);
+    oauth_tok_free(&t);
+    CHECK(t.access == NULL && t.refresh == NULL);
+    const char *nore = "{\"access_token\":\"abc\",\"expires_in\":\"1800\"}";            /* no refresh token, expires_in as text */
+    CHECK(oauth_parse_token(nore, strlen(nore), &t) == 0 && !t.refresh && t.expires_in == 1800);
+    oauth_tok_free(&t);
+    const char *noexp = "{\"access_token\":\"abc\",\"expires_in\":5}";                   /* out of range: the default hour */
+    CHECK(oauth_parse_token(noexp, strlen(noexp), &t) == 0 && t.expires_in == 3600);
+    oauth_tok_free(&t);
+    const char *grant = "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS70000: The provided value for the 'code' parameter is not valid.\\r\\nTrace ID: x\",\"error_codes\":[70000]}";
+    CHECK(oauth_parse_token(grant, strlen(grant), &t) == 1 && !strcmp(t.error, "invalid_grant") && !strcmp(t.aadsts, "AADSTS70000") && !t.access);
+    CHECKS(oauth_error_kind(t.error, t.aadsts), "signin");
+    const char *consent = "{\"error\":\"invalid_grant\",\"error_description\":\"no code here\",\"error_codes\":[65001]}";
+    CHECK(oauth_parse_token(consent, strlen(consent), &t) == 1 && !strcmp(t.aadsts, "AADSTS65001"));
+    CHECKS(oauth_error_kind(t.error, t.aadsts), "admin");
+    CHECKS(oauth_error_kind("consent_required", ""), "admin");
+    CHECKS(oauth_error_kind("access_denied", NULL), "denied");
+    CHECKS(oauth_error_kind("invalid_request", "AADSTS90094"), "admin");
+    CHECKS(oauth_error_kind("temporarily_unavailable", NULL), "error");
+    const char *weird = "{\"error\":\"<script>\\n\"}";
+    CHECK(oauth_parse_token(weird, strlen(weird), &t) == 1 && !strcmp(t.error, "script"));
+    const char *bad[] = { "", "not json", "[]", "{\"token_type\":\"Bearer\"}", "{\"access_token\":\"a b\"}", "{\"access_token\":\"\"}",
+                          "{\"access_token\":\"abc\",\"token_type\":\"mac\"}", "{\"access_token\":\"ok\",\"refresh_token\":\"x\\ny\"}", "{\"access_token\":7}" };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) { CHECK(oauth_parse_token(bad[i], strlen(bad[i]), &t) == -1 && !t.access && !t.refresh); }
+    for (int it = 0; it < 20000; it++) {
+        size_t fl;
+        char *f = mutate(ok, strlen(ok), &fl);
+        if (oauth_parse_token(f, fl, &t) == 0) { CHECK(t.access && !strpbrk(t.access, " \r\n\x01")); }
+        oauth_tok_free(&t);
+        free(f);
+    }
+
+    /* the form bodies (application/x-www-form-urlencoded) */
+    size_t fl;
+    char *fc = oauth_form_code("M.C5/a+b=c&d", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "http://localhost:53123", &fl);
+    CHECK(fc && strstr(fc, "client_id=" OAUTH_MS_CLIENT_ID "&grant_type=authorization_code&code=M.C5%2Fa%2Bb%3Dc%26d&redirect_uri=http%3A%2F%2Flocalhost%3A53123&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk&scope=https%3A%2F%2Foutlook.office.com%2FIMAP.AccessAsUser.All%20https%3A%2F%2Foutlook.office.com%2FSMTP.Send%20offline_access") && fl == strlen(fc));
+    CHECK(fc && !strstr(fc, "client_secret"));
+    free(fc);
+    char *fr = oauth_form_refresh("M.R3_BAY.x*y", &fl);
+    CHECK(fr && strstr(fr, "grant_type=refresh_token&refresh_token=M.R3_BAY.x%2Ay&scope="));
+    free(fr);
+    CHECK(oauth_form_code("a b", "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", "http://localhost:1", &fl) == NULL);
+    CHECK(oauth_form_refresh("", &fl) == NULL);
+
+    /* PKCE S256: RFC 7636, appendix B */
+    char ch[44];
+    CHECK(oauth_pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", ch) == 0);
+    CHECKS(ch, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    CHECK(oauth_pkce_challenge("short", ch) == -1);
+    CHECK(oauth_pkce_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjX+", ch) == -1);
+    const uint8_t rb[] = { 116, 24, 223, 180, 151, 153, 224, 37, 79, 250, 96, 125, 216, 173, 187, 186,
+                           22, 212, 37, 77, 105, 214, 191, 240, 91, 88, 5, 88, 83, 132, 141, 121 };
+    char v[64];
+    oauth_b64url(rb, sizeof rb, v);
+    CHECKS(v, "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");             /* the RFC's octets → its verifier */
+    char r1[44], r2[44];
+    CHECK(oauth_random43(r1) == 0 && oauth_random43(r2) == 0 && strlen(r1) == 43 && strcmp(r1, r2));
+    char red[40];
+    CHECK(oauth_redirect_uri(red, sizeof red, 53123) == 0);
+    CHECKS(red, "http://localhost:53123");
+    CHECK(oauth_redirect_uri(red, sizeof red, 80) == -1 && oauth_redirect_uri(red, sizeof red, 70000) == -1);
+    char url[3001];
+    CHECK(oauth_authorize_url(url, sizeof url, 53123, r1, ch, "ana@contoso.com") == 0);
+    { const char *pre = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=c90dd6e7-89e0-4a7d-b87b-f9dd2cd7c157&response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A53123&response_mode=query&scope=https%3A%2F%2Foutlook.office.com%2FIMAP.AccessAsUser.All%20https%3A%2F%2Foutlook.office.com%2FSMTP.Send%20offline_access&state=";
+      CHECK(!strncmp(url, pre, strlen(pre))); }
+    CHECK(strstr(url, "&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256") && strstr(url, "&login_hint=ana%40contoso.com"));
+    { char st[64]; snprintf(st, sizeof st, "&state=%s&", r1); CHECK(strstr(url, st) != NULL); }
+    CHECK(!strchr(url, ' ') && !strchr(url, '"'));
+    CHECK(oauth_authorize_url(url, sizeof url, 53123, r1, ch, "not an address") == 0 && !strstr(url, "login_hint"));
+    CHECK(oauth_authorize_url(url, sizeof url, 53123, "bad state!", ch, NULL) == -1);
+    CHECK(oauth_authorize_url(url, sizeof url, 53123, r1, "short", NULL) == -1);
+    CHECK(oauth_authorize_url(url, 100, 53123, r1, ch, NULL) == -1);
+    CHECK(oauth_ct_equal(r1, r1) && !oauth_ct_equal(r1, r2) && !oauth_ct_equal("abc", "abcd") && !oauth_ct_equal(NULL, "a"));
+
+    /* where the bearer token may go (oauth.h oauth_ms_server_ok): Microsoft's servers, their ports, TLS */
+    CHECK(oauth_ms_server_ok(0, "outlook.office365.com", 993, OAUTH_TLS_SSL));
+    CHECK(oauth_ms_server_ok(0, "Outlook.Office365.COM", 993, OAUTH_TLS_SSL));
+    CHECK(oauth_ms_server_ok(1, "smtp-mail.outlook.com", 587, OAUTH_TLS_STARTTLS));
+    CHECK(oauth_ms_server_ok(1, "smtp.office365.com", 587, OAUTH_TLS_STARTTLS));
+    CHECK(!oauth_ms_server_ok(0, "imap.evil.example", 993, OAUTH_TLS_SSL));               /* another host */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com.evil.example", 993, OAUTH_TLS_SSL));
+    CHECK(!oauth_ms_server_ok(0, "evil-outlook.office365.com", 993, OAUTH_TLS_SSL));
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com.", 993, OAUTH_TLS_SSL));          /* not the same name */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com", 143, OAUTH_TLS_STARTTLS));      /* IMAP: implicit TLS only */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com", 993, OAUTH_TLS_NONE));          /* no TLS */
+    CHECK(!oauth_ms_server_ok(0, "outlook.office365.com", 4993, OAUTH_TLS_SSL));          /* another port */
+    CHECK(!oauth_ms_server_ok(1, "smtp.office365.com", 587, OAUTH_TLS_NONE));
+    CHECK(!oauth_ms_server_ok(1, "smtp.office365.com", 25, OAUTH_TLS_STARTTLS));
+    CHECK(!oauth_ms_server_ok(1, "outlook.office365.com", 993, OAUTH_TLS_SSL));          /* IMAP's server is not SMTP's */
+    CHECK(!oauth_ms_server_ok(0, "smtp.office365.com", 587, OAUTH_TLS_STARTTLS));
+    CHECK(!oauth_ms_server_ok(0, NULL, 993, OAUTH_TLS_SSL) && !oauth_ms_server_ok(0, "", 993, OAUTH_TLS_SSL));
+    CHECK(oauth_tls_of(NULL) == OAUTH_TLS_SSL && oauth_tls_of("ssl") == OAUTH_TLS_SSL && oauth_tls_of("starttls") == OAUTH_TLS_STARTTLS &&
+          oauth_tls_of("none") == OAUTH_TLS_NONE && oauth_tls_of("weird") == OAUTH_TLS_SSL);
+
+    /* accounts-file entries (lord-server refuses to save, lord-maild refuses to apply: oauth_account_ok) */
+    {
+        static const char *good[] = {
+            "{\"id\":\"a1\",\"kind\":\"mail\",\"user\":\"ana@outlook.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+            "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993,\"security\":\"ssl\"},"
+            "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}",
+            "{\"id\":\"a2\",\"user\":\"ana@contoso.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+            "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"},\"trust\":{}}",
+            /* a password account is not this check's business */
+            "{\"id\":\"p1\",\"auth\":\"password\",\"imap\":{\"host\":\"imap.example.org\",\"port\":143,\"security\":\"none\"}}",
+            "{\"id\":\"p2\",\"imap\":{\"host\":\"imap.example.org\"},\"trust\":{\"imap\":\"AB:CD\"}}",
+        };
+        static const char *bad[] = {
+            /* the IMAP host is an attacker's */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"imap.evil.example\",\"port\":993,\"security\":\"ssl\"},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            /* the SMTP host is an attacker's */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.evil.example\",\"port\":587,\"security\":\"starttls\"}}",
+            /* no TLS for SMTP */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"none\"}}",
+            /* IMAP without TLS, on 143 */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":143,\"security\":\"none\"},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            /* the SMTP server missing (lord-maild's default 465/ssl is not one of Microsoft's) */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993}}",
+            /* a certificate trusted by hand would let another server pass */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"},\"trust\":{\"imap\":\"AB:CD\"}}",
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"},\"trust\":{\"smtp\":\"AB:CD\"}}",
+            /* another provider, none, or a DAV account with a sign-in */
+            "{\"auth\":\"oauth2\",\"oauth\":\"google\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            "{\"auth\":\"oauth2\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            "{\"kind\":\"dav\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"url\":\"https://evil.example/\","
+            "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}",
+            /* the port as text reads as lord-maild's default, 993 for IMAP, but SMTP's default (465) is not Microsoft's */
+            "{\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":\"993\"},"
+            "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":\"587\",\"security\":\"starttls\"}}",
+            "[]",
+        };
+        for (size_t i = 0; i < sizeof good / sizeof good[0]; i++) {
+            JDoc d;
+            CHECK(!json_parse(good[i], strlen(good[i]), &d, NULL, 0));
+            if (!d.root) continue;
+            if (!oauth_account_ok(d.root)) { fails++; fprintf(stderr, "FAIL: oauth_account_ok refused good[%zu]\n", i); }
+            checks++;
+            json_free(&d);
+        }
+        for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            JDoc d;
+            CHECK(!json_parse(bad[i], strlen(bad[i]), &d, NULL, 0));
+            if (!d.root) continue;
+            if (oauth_account_ok(d.root)) { fails++; fprintf(stderr, "FAIL: oauth_account_ok allowed bad[%zu]\n", i); }
+            checks++;
+            json_free(&d);
+        }
+        CHECK(!oauth_account_ok(NULL));
+        /* the binding: a change of the user or a server changes it, a name or a signature does not */
+        const char *b1 = "{\"name\":\"A\",\"user\":\"ana@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *b2 = "{\"name\":\"B\",\"signature\":\"x\",\"user\":\"ana@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993,\"security\":\"ssl\"},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *b3 = "{\"user\":\"ana@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *b4 = "{\"user\":\"beto@outlook.com\",\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}";
+        const char *bs[] = { b1, b2, b3, b4 };
+        char out[4][1200];
+        for (int i = 0; i < 4; i++) {
+            JDoc d;
+            out[i][0] = 0;
+            if (!json_parse(bs[i], strlen(bs[i]), &d, NULL, 0)) { CHECK(oauth_binding(d.root, out[i], sizeof out[i]) == 0); json_free(&d); }
+        }
+        CHECKS(out[0], "ana@outlook.com\noutlook.office365.com:993:1\nsmtp-mail.outlook.com:587:2");
+        CHECKS(out[0], out[1]);
+        CHECK(strcmp(out[0], out[2]) && strcmp(out[0], out[3]));
+        JDoc d;
+        if (!json_parse(b1, strlen(b1), &d, NULL, 0)) { char small[8]; CHECK(oauth_binding(d.root, small, sizeof small) == -1); json_free(&d); }
+    }
+}
+
 int main(void) {
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
     clock_t t0 = clock();
     static const struct { const char *name; void (*fn)(void); } parts[] = {
-        { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view },
+        { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;

@@ -102,5 +102,7 @@
   "lists.name.scam": "Csaló oldalak",
   "lists.name.ransomware": "Zsarolóvírusok",
   "lists.name.cryptomining": "Rejtett kriptobányászat",
-  "lists.name.attackers": "Támadó címek"
+  "lists.name.attackers": "Támadó címek",
+  "lists.name.netapi-phishing": "Adathalász és csaló oldalak (naponta frissül)",
+  "lists.name.netapi-attackers": "Támadó címek (utolsó 48 óra)"
 }

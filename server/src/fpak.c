@@ -4,6 +4,7 @@
 #endif
 #include "fpak.h"
 #include "fw/rules.h"
+#include "sec/pathcanon.h"
 
 #include <ctype.h>
 #include <fcntl.h>
@@ -242,7 +243,25 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
         r->home[0] != '/')
         return -1;
     if (r->opened && (sp || r->opened[0] != '/' || strchr(r->opened, ':') || strchr(r->opened, '\n'))) return -1;
+    if (r->lent) {
+        /* only a copy in the app's own lent folder: <home>/.var/app/<id>/lordos-lent/<32 hex>/<name> */
+        char pre[PATH_MAX];
+        int pl = snprintf(pre, sizeof pre, "%s/.var/app/%s/lordos-lent/", r->home, r->id);
+        const char *t = r->lent + (pl > 0 ? pl : 0), *slash = pl > 0 && (size_t)pl < sizeof pre && !strncmp(r->lent, pre, (size_t)pl) ? strchr(t, '/') : NULL;
+        if (sp || r->opened || !slash || slash - t != 32 || strspn(t, "0123456789abcdef") != 32 || !slash[1] || strchr(slash + 1, '/') ||
+            !strcmp(slash + 1, ".") || !strcmp(slash + 1, "..") || strchr(r->lent, '\n'))
+            return -1;
+    }
     if (sp && !fpak_spawn_ok(sp)) return -1;
+    /* (security scan 0.8.9.6.3, F5) a sub-sandbox (Spawn with SANDBOX) gets no folder the person allowed: --sandbox drops
+     * the app's filesystem, and a --filesystem after it would give it back writable to untrusted content */
+    if (sp && (sp->flags & FPAK_SPAWN_SANDBOX) && r->folders && r->folders[0]) return -1;
+    int nf = 0;
+    for (; r->folders && r->folders[nf]; nf++) {
+        const char *f = r->folders[nf];
+        if (nf >= FPAK_FOLDERS_MAX || f[0] != '/' || !f[1] || !path_canonical(f) || (r->restricted & FW_R_NO_FILES)) return -1;
+        for (const unsigned char *q = (const unsigned char *)f; *q; q++) if (*q < 0x20 || *q == 0x7f || *q == ':') return -1;
+    }
     int argc = 0;
     size_t used = 0;
     int bad = 0;
@@ -327,8 +346,10 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
         ARG("--nosocket=fallback-x11");
     }
     if (r->opened) ARG("--filesystem=%s%s", r->opened, r->opened_ro ? ":ro" : "");
+    for (int i = 0; i < nf; i++) ARG("--filesystem=%s", r->folders[i]);
     ARG("%s", r->id);
     if (r->opened) ARG("%s", r->opened);
+    if (r->lent) ARG("%s", r->lent);
     for (int i = 1; sp && sp->args[i]; i++) ARG("%s", sp->args[i]);
 #undef ARG
     if (bad) return -1;

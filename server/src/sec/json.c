@@ -253,8 +253,13 @@ size_t json_quote(char *out, size_t n, const char *s) {
     size_t o = 0;
     if (n < 3) { if (n) out[0] = 0; return 0; }
     out[o++] = '"';
-    for (; *s && o + 8 < n; s++) {
+    /* each character only when it fits whole with the closing quote and the NUL after it: a fixed slack of 8 bytes
+     * dropped the only character of a one-letter name quoted into strlen * 6 + 3 bytes (Backups listed a folder "r"
+     * as "", QA ws188) */
+    for (; *s; s++) {
         unsigned char c = (unsigned char)*s;
+        size_t need = c == '"' || c == '\\' ? 2 : c < 0x20 ? 6 : 1;
+        if (o + need + 2 > n) break;
         if (c == '"' || c == '\\') { out[o++] = '\\'; out[o++] = (char)c; }
         else if (c < 0x20) o += (size_t)snprintf(out + o, n - o, "\\u%04x", c);
         else out[o++] = (char)c;

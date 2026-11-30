@@ -28,6 +28,7 @@ const BRAND_RE = new RegExp(`(?<![\\w.-])(?:${BRANDS.map((b) => b.replace(/ /g, 
 // Allowed occurrences: [file pattern, text that may contain the name, why].
 const ALLOW = [
   [/(^|\/)shell\.json$/, 'Show All Windows', 'app windows, not the OS'],
+  [/^assets\/locales\/en\/settings\.json$/, '"appearance.tab.windows": "Windows"', 'the Appearance tab about app windows, not the OS'],
   [/^assets\/help\/[a-z]+\/windows\.md$/, /^(title: Windows|# Windows)$/m, 'the Help article about app windows'],
   [/^assets\/help\//, '[Windows](help:windows)', 'link to the Help article about app windows'],
   [/^assets\/locales\/fr\/(countries|emojikw)\.json$/, 'Macédoine', 'the country in French: the check reads "Mac" before an é as a whole word'],
@@ -37,6 +38,8 @@ const ALLOW = [
   [/^assets\/locales\/sw\/shell\.json$/, '"Safari ya', 'the Swahili word for journey (wallpaper names "Odyssey", "Voyage"), not the browser'],
   [/^assets\/locales\/[a-zA-Z-]+\/machines\.json$/, /^\s*"(win\.[A-Za-z.]+|req\.row\.tpm)": ".*$/m,
     'Machines installs Windows 11 and sends the person to Microsoft\'s own page for it: it has to say their names (docs/VIRTUALIZATION.md 4.3, approved 2026-11-20)'],
+  [/^CHANGELOG\.md$/, /^- \*\*Sign in with Microsoft in Mail[\s\S]*?`build\/brokermail-test` and `tests\/mail_oauth_model_test\.mjs`\.$/m,
+    'Mail signs in with Microsoft\'s own account service and has to name it (docs/MAIL.md "Sign in with Microsoft", approved 2026-11-29); the catalogs pass the name as {name}'],
   [/^CHANGELOG\.md$/, /^- \*\*Windows 11 in Machines, ready as it starts\*\*[\s\S]*?^- `lord-vm --sha256 FILE`.*$/m, 'the changelog entry of the Windows 11 card (the same approval)'],
 ];
 

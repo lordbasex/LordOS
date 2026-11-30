@@ -1,7 +1,7 @@
 // gpu_report_test.mjs — Settings → Graphics cards' compatibility report (sdk/gpureport.js): the JS scrub (no home path,
 // host or user name, serial, MAC, UUID or e-mail leaks), the GitHub form's address (template, fields, length cap, cut on
 // whole lines) and the card and driver summaries. Run: node tests/gpu_report_test.mjs
-import { scrubReport, gpuIssueUrl, cardSummary, driverSummary, isNvidia, reportCard, GPU_TEMPLATE, NVIDIA_ROLES, nvidiaRoleState } from '../../sdk/gpureport.js';
+import { scrubReport, gpuIssueUrl, cardSummary, driverSummary, isNvidia, reportCard, GPU_TEMPLATE, NVIDIA_ROLES, nvidiaRoleState, importNotice } from '../../sdk/gpureport.js';
 import { ISSUE_URL_MAX } from '../../sdk/cloudcheck.js';
 
 let ok = 0, bad = 0;
@@ -75,6 +75,18 @@ eq('desktop on the drawing card, composed by the CPU (#171)', nvidiaRoleState('d
 eq('desktop of a card that doesn\'t draw it (#274\'s GTX 1650)', nvidiaRoleState('desktop', { desktop: 0 }, { session: { composition: 'gpu' } }), 'experimental');
 eq('desktop with no report facts', nvidiaRoleState('desktop', null, null), 'experimental');
 eq('desktop with no session in the report', nvidiaRoleState('desktop', { desktop: 1 }, { session: null }), 'experimental');
+
+// (#291) a GPU buffer refused on the CPU path: said only for NVIDIA's driver whose GPU surface couldn't be made
+const K = 'settings.gpus.cpuImport.';
+eq('importNotice: 550 (#291)', importNotice({ why: 'no-context', driver: 'nvidia', nvidia: '550.163.01' }), { title: `${K}title`, body: `${K}bodyOld`, vars: { version: '550.163.01' } });
+eq('importNotice: 580 and newer', importNotice({ why: 'no-context', driver: 'nvidia', nvidia: '580.196.11' })?.body, `${K}bodyNew`);
+eq('importNotice: 620', importNotice({ why: 'no-context', driver: 'nvidia', nvidia: '620.73.04' })?.body, `${K}bodyNew`);
+eq('importNotice: no version', importNotice({ why: 'no-context', driver: 'nvidia', nvidia: '' }), { title: `${K}title`, body: `${K}bodyAny`, vars: { version: '' } });
+eq('importNotice: a version that isn\'t one', importNotice({ why: 'no-context', driver: 'nvidia', nvidia: '550"x' })?.body, `${K}bodyAny`);
+eq('importNotice: NVIDIA with LORD_GPU=0', importNotice({ why: 'env-off', driver: 'nvidia', nvidia: '550.163.01' }), null);
+eq('importNotice: nouveau', importNotice({ why: 'no-context', driver: 'nouveau', nvidia: '' }), null);
+eq('importNotice: a VM without 3D', importNotice({ why: 'no-3d', driver: 'virtio_gpu', nvidia: '' }), null);
+eq('importNotice: nothing', importNotice(null), null);
 
 console.log(`gpu-report-test: ${ok} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);

@@ -291,7 +291,21 @@ static JSValue f_code_status(JSContext *c, JSValueConst this_val, int argc, JSVa
     JS_SetPropertyStr(c, o, "signed", JS_NewBool(c, m && m->signed_ok));
     JS_SetPropertyStr(c, o, "release", JS_NewBool(c, codesig_release_build()));
     JS_SetPropertyStr(c, o, "version", JS_NewString(c, m ? m->version : ""));
-    JS_SetPropertyStr(c, o, "files", JS_NewInt32(c, m ? m->nfiles : 0));
+    /* (0.8.9.6.3) with the packages' own manifests (code-manifest.d, docs/SIGNING.md "Package manifests") */
+    JS_SetPropertyStr(c, o, "files", JS_NewInt32(c, codesig_files_in_use()));
+    JSValue pk = JS_NewArray(c);
+    for (int i = 0; i < codesig_pkg_count(); i++) {
+        const CodeManifest *pm = codesig_pkg_manifest(i);
+        JSValue e = JS_NewObject(c);
+        JS_SetPropertyStr(c, e, "name", JS_NewString(c, codesig_pkg_name(i)));
+        JS_SetPropertyStr(c, e, "version", JS_NewString(c, pm ? pm->version : ""));
+        JS_SetPropertyStr(c, e, "signed", JS_NewBool(c, pm && pm->signed_ok));
+        JS_SetPropertyStr(c, e, "files", JS_NewInt32(c, pm ? pm->nfiles : 0));
+        JS_SetPropertyStr(c, e, "refused", JS_NewBool(c, codesig_pkg_refused(i)));
+        JS_SetPropertyStr(c, e, "reason", JS_NewString(c, codesig_pkg_reason(i)));
+        JS_SetPropertyUint32(c, pk, (uint32_t)i, e);
+    }
+    JS_SetPropertyStr(c, o, "packages", pk);
     JS_SetPropertyStr(c, o, "ms", JS_NewFloat64(c, codesig_ms()));
     JS_SetPropertyStr(c, o, "reason", JS_NewString(c, codesig_reason()));
     for (int i = 0; i < codesig_refused_count(); i++) JS_SetPropertyUint32(c, arr, (uint32_t)i, refusal_obj(c, codesig_refused(i)));

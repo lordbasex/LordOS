@@ -372,5 +372,16 @@
   "settings.webManage": "Mga profile, pahintulot at espasyo ng bawat web app",
   "settings.flathubOff": "I-off ang Flathub sa Store. Mananatili ang mga app na in-install mo mula rito.",
   "updates.qemuTitle": "Maaaring hindi na magpatuloy ang mga naka-suspend na machine pagkatapos ng update na ito ({count})",
-  "updates.qemuText": "Binabago ng update na ito ang QEMU, at maaaring hindi ma-load sa ibang bersyon ang session na sine-save ng isang bersyon ng QEMU. I-shut down muna ang mga machine na iyon, o piliin ang Ituloy Pa Rin o Itapon ang Naka-save na State pagsimula nila."
+  "updates.qemuText": "Binabago ng update na ito ang QEMU, at maaaring hindi ma-load sa ibang bersyon ang session na sine-save ng isang bersyon ng QEMU. I-shut down muna ang mga machine na iyon, o piliin ang Ituloy Pa Rin o Itapon ang Naka-save na State pagsimula nila.",
+  "native.aiImage.name": "Mga AI na tool sa larawan ng LordOS",
+  "native.aiImage.summary": "Palakihin ang mga larawan nang apat na beses nang may detalye (Real-ESRGAN), mismo sa iyong computer.",
+  "native.machines.name": "Mga Makina",
+  "native.machines.summary": "Ibang mga operating system sa mga window, bawat machine sa sarili nitong sandbox.",
+  "native.databases.name": "Mga Database",
+  "native.databases.summary": "Isang client ng MySQL at MariaDB: mga paborito, istruktura, nilalaman, mga query at isang console, bawat koneksyon sa sarili nitong sandbox.",
+  "native.cat.system": "System",
+  "native.cat.development": "Development",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Boses",
+  "native.machinesRunning": "May tumatakbong virtual machine. I-shut down muna ito sa Mga Makina bago ito alisin: hindi kailanman pinapahinto ng pag-alis ang isang tumatakbong machine."
 }

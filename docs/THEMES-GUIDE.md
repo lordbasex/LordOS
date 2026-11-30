@@ -9,7 +9,7 @@ Read first, if you can: [`themes/README.md`](../themes/README.md) (the short ref
 events and the supported style subset), [DESIGN.md](DESIGN.md) (tokens and the shared controls),
 [LAYERS.md](LAYERS.md) (stacking order) and [WINDOWS.md](WINDOWS.md) (moving and resizing).
 
-> **A theme you make runs on a normal LordOS as a community theme** (in development after 0.8.9.6.2): package its
+> **A theme you make runs on a normal LordOS as a community theme** (since 0.8.9.6.3): package its
 > source as a `.zip` and install it from Settings → Appearance → Install from a File… LordOS checks it, builds it
 > itself and runs it with a restricted API ([Community themes](#6-community-themes-installed-from-a-file)). Copying a
 > built bundle next to LordOS's own themes still only works on a development build
@@ -54,8 +54,12 @@ its own layout (for example what the Super key alone does).
 | Flow | `themes/default` | menu bar on top (with the app's menus), magnifying Dock, app launcher, Control Center |
 | Classic | `themes/classic` | taskbar (bottom, top or a side), start menu with search, quick settings, notification panel, menus in each window, snapping and the SDK's Overview |
 | Workspaces (since 0.8.9) | `themes/workspaces` | activities (desktops with an icon, a colour, pinned apps and a layout per display), a Context Spine, group frames with static tiling, its own Search panel and Control Center, menus in each window, three effects styles ([WORKSPACES.md](WORKSPACES.md)) |
-| Luna (in development after 0.8.9.6.1) | `themes/luna` | a tribute to the desktops of 2001: glossy blue title bars with rounded tops, a green start button on a blue taskbar with quick launch and a button per window; the demo of [style packs and app skins](#style-packs-and-app-skins): its own icons, pointers, sounds and font, and Files as that era's explorer |
-| Celeste (since 0.8.9.5; a community theme until 0.8.9.6.1, official since) | `themes/celeste` | a frame around each display with rounded inner corners, a bar on its thick side (running apps, status items, privacy indicators, clock), drawers that slide out of the frame's edges (dashboard, launcher, session, sidebar with the notifications), menus in each window, mirrored right to left; the theme options of `theme.json` and a node-tested geometry (`model.js`). Layout inspired by Caelestia (caelestia-dots/shell); no code from it |
+| Luna (since 0.8.9.6.2) | `themes/luna` | a tribute to the desktops of 2001: glossy blue title bars with rounded tops, a green start button on a blue taskbar with quick launch and a button per window; the demo of [style packs and app skins](#style-packs-and-app-skins): its own icons, pointers, sounds and font, and Files as that era's explorer |
+
+Celeste (since 0.8.9.5; official in 0.8.9.6.2) left LordOS in 0.8.9.6.3: it is a community theme by u/ExcuseOutside4981,
+adapted for LordOS by the LordOS team, in [LordOS-themes-community](https://github.com/lordbasex/LordOS-themes-community),
+installed from a file like any other ("Community themes" below); a person who used it gets Flow after the update and
+one notification saying so.
 
 `themes/greeter` is the login and lock screen: it is a separate program, not a desktop theme (see
 [The login and lock screen](#the-login-and-lock-screen-are-not-your-theme)).
@@ -123,7 +127,8 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
 - The name is the theme's own, never "Lord …" (`tools/brand-check.mjs` refuses one, in `theme.json` and in every
   language's `shell.theme.<id>.name`), and `author` names a real person or project (with `email` and `organization`
   when there is one: the official themes say Federico Pereira, fpereira@iperfex.com, IPERFEX). The official themes
-  are developed in LordOS-themes and synced into `themes/` (`themes/README.md`).
+  are developed in LordOS-themes-official (called LordOS-themes until 2026-11-28) and synced into `themes/`
+  (`themes/README.md`).
 - It is read as text of at most 4 KB. It is data, not code, so it is not in the code manifest.
 - (0.8.9) Three optional fields for Settings, which knows only Flow and Classic by id. `sdk/thememeta.js`
   checks them and drops anything else (labels must be `shell.*` locale keys or, from 0.8.9.6.2, keys of the theme's
@@ -135,8 +140,115 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
     `settings.themeOptions[<theme id>][key]`; read them with `themeOptionValue` (`@lordos/sdk`).
   - `"desktopArrows": true`: the Desktops section offers Settings → Keyboard's ⌃-arrows switch, as for Flow
     (the theme then uses `flowDesktopKeys` and `flowGrabs()`).
+  - `"wallpaper": { "id": "<wallpaper id>", "slideshow": true }`: (0.8.9.6.3) the theme's own picture, shown while the
+    person hasn't chosen one: a built-in picture's id (`lumo-celestial`) or a picture of the wallpaper catalog
+    (`abstract-07-paper-hills`, which shows once Settings → Wallpaper has downloaded it). The SDK makes it the default of
+    `findWallpaper` and `wallpaperIdFor` (`themeDefaultWallpaper`), so the theme needs no code for it; a choice of the
+    person's always wins. `"default"` is its old name (0.8.9 to 0.8.9.6.2). Every official theme names one (Flow
+    `lumo-celestial`, Classic `royal-waves`, Workspaces `cyberpunk-panorama`, Luna `abstract-07-paper-hills`).
 
-  Workspaces' `theme.json` uses all three.
+  - `"mode": "light"` or `"dark"`: (0.8.9.6.3) the mode the theme starts in. When the person switches to it,
+    `themes.use` brings back the mode they last used in that theme, and only when they never used it uses this one;
+    the theme they leave keeps its mode for next time (`themeModePatch` in `sdk/thememeta.js`, `settings.themeModes`).
+    With Settings → Appearance → Mode → Automatic nothing changes. Luna declares `"light"`.
+
+  Workspaces' `theme.json` uses the first three.
+- (0.8.9.6.3) `"supports"`: which of LordOS's own appearance settings the theme follows. A style's General and Windows
+  tabs (Settings → Appearance → Style settings) and Desktop & Dock show only these, so a switch never sits there doing
+  nothing (Meridian's title bar has one height: "Window buttons: Normal / Large / Extra large" isn't offered for it).
+  `cleanThemeMeta` keeps the known names in this order and drops the rest (`themeSupports`, `sdk/thememeta.js`;
+  `server/tests/theme_supports_test.mjs`); lord-themec refuses anything but a list of names and warns about a name it
+  doesn't know (a theme made for a newer LordOS still installs). List only what the code does:
+
+  | Name | Settings shows | The theme's code |
+  |---|---|---|
+  | `accent` | Accent color (General) | its colours come from `settings.accent` (the shared names `azul`, `violeta`, …) |
+  | `transparency` | Transparency (General) | `settings.effects === false` makes its surfaces opaque |
+  | `windowButtonSize` | Window buttons Normal / Large / Extra large (Windows) | its title bar, buttons and hit areas use `useWindowButtons().px`, and `configureWindows`' chrome `titleBarPx(TITLE_H)` |
+  | `windowButtonSide` | Title bars → Window buttons (Desktop & Dock) | its buttons use `useWindowButtons().order` and `atStart` |
+  | `windowMenuTiling` | Show tiling options in the window menu (Windows) | its window menu is `windowMenuItems(id)` |
+  | `snap` | Snap windows to the edges (Desktop & Dock) | `configureWindows({ …, snap: true })` and a `snapPreview` |
+  | `browserTabs` | Browsers: tabs in the title bar (Windows) | a window with `win.args.csd` gets only its `<AppHost>` |
+  | `dock` | Dock position, size, magnification, hiding, recent apps, Reset (Desktop & Dock) | Flow's Dock, following `dockPrefs` |
+  | `taskbar` | Taskbar position and alignment (Desktop & Dock) | Classic's taskbar, following `taskbarPosition`, `taskbarAlign` |
+  | `menuBar` | Menu Bar items (Desktop & Dock) | its bar follows `menuBarPrefs` |
+  | `controlCenter` | Control Center items (Desktop & Dock) | its Control Center follows `menuBarPrefs`' `cc*` |
+  | `windowMenu` | (no row: a behaviour, 0.8.9.6.3) | it opens the SDK's window menu for every window, so a Linux app gets no LordOS menu row (below) |
+
+  Always shown, whatever the theme says (`UNIVERSAL_SETTINGS`): the mode (every app gets it; its cards stay in the
+  General tab), Reduce motion and the scroll bars (the SDK's controls), the wallpaper, ❖ + drag (lord-server moves the
+  window) and the desktops. **A theme without the field** (every community theme made before 0.8.9.6.3, and a style of
+  the catalog that isn't installed here) gets only those, and the tab says "‹Style› doesn't say which of LordOS's
+  settings it follows"; one that leaves names out gets "‹Style› doesn't use some of LordOS's settings". An older
+  LordOS ignores the field and shows everything, so no `minLordOS` is needed for it. Flow and Classic keep their own
+  Desktop & Dock pages (by id) and declare what those pages offer. What each official theme declares (checked in its
+  code; `theme_supports_test.mjs` holds the lists):
+
+  **Window buttons Left / Right (`windowButtonSide`, `"windowButtonsDefault"`).** With `windowButtonSide`, the person
+  picks the side of the close, minimize and maximize buttons **per style** in Style settings → Windows (and in Desktop &
+  Dock → Title bars for the style in use): `settings.windowButtonsByTheme[<theme id>]`, `"left"` or `"right"`, the
+  screen's sides in every language (`sdk/windowbuttons.js` `windowButtonsFor`, `windowButtonsSidePatch`). A style the
+  person never chose for keeps 0.8.8.7's one choice for every style (`settings.windowButtons`), else its own place:
+  `theme.json` `"windowButtonsDefault": "left"` or `"right"` (lord-themec refuses another value), mirrored in a
+  right-to-left language as the frames always were, else the side the theme's code passes to `useWindowButtons()`.
+  `useWindowButtons()` gives the frame `atStart` (first in the title bar's row; the engine mirrors the row right to left)
+  and `order`; every official frame already lays its title out from them (Flow centres it; Classic, Workspaces and Luna
+  put icon and title on the other side). The same side goes to Linux apps that draw their own title bar and to
+  Chromium, Brave and Firefox with their tabs in it, through the settings portal's GTK `button-layout`
+  (`sdk/theme.js`). A theme that doesn't declare `windowButtonSide` always gets its own place, and Settings offers no
+  choice (`sdk/runningtheme.js`). Defaults: Flow `left`; Classic, Workspaces and Luna `right`; Celeste `left`,
+  Meridian `right`.
+
+  **Linux apps: one menu bar (`windowMenu`, `"windowMenu"`; 0.8.9.6.3).** A Linux app (GTK, Qt, Electron, XWayland,
+  Flatpak or .deb: every window of the Wayland server that isn't LordOS's own, `ownMenusWindow`) has its own menus. A
+  theme that declares `windowMenu` gets no LordOS menu row under such a window's title bar: `useMenusWithSpeech` leaves
+  LordOS's Edit menu (Speech, a web app's editing) out for it, so a strip built from it is empty, and
+  `useLinuxMenuRow(win)` says whether the row shows (sdk/linuxmenurow.js). What the row offered moves to the **window
+  menu**, `systemMenuItems(id, { flavor, extra, desktops })` (sdk/windowmenu.js; its order is
+  `sdk/windowmenumodel.js` `windowMenuModel`, tested by `server/tests/window_menu_model_test.mjs`):
+
+  - `flavor: 'windows'`: Restore, Move, Size, Minimize, Maximize │ Snap ›, Move to another display ›, Move to Desktop ›,
+    the theme's `extra` rows, Always on Top │ Speech ›, Show LordOS's menu row in this app │ Close Alt+F4.
+  - `flavor: 'mac'` (Flow's menu-bar Window menu): Minimize, Zoom, Move, Size │ Tiling ›, Move to ‹display› (or ›),
+    Move to Desktop ›, extra, Always on Top │ Speech ›, the row checkbox │ Close Window.
+
+  Move and Size work from the keyboard (the arrows, Shift for small steps, Enter keeps, Escape puts it back:
+  `startKeyMove`). The checkbox is per app (`settings.linuxMenuRow[<launcher key>]`). The theme draws
+  `win.windowMenu` (`{ x, y, keys }`) for **every** window with `systemMenuItems` and opens it with
+  `openWindowMenu(win.id, { x, y })` from its openers; `"windowMenu"` in `theme.json` names them:
+
+  ```json
+  "supports": [..., "windowMenu"],
+  "windowMenu": { "opener": ["icon", "titlebarRightClick", "altSpace"], "linuxMenuRow": false }
+  ```
+
+  `opener`: `icon` (the app's icon in the title bar; a Linux app's shows a small ▾), `titlebarRightClick`, `altSpace`,
+  `button` (a button of the theme's own: Workspaces' ⋯, Meridian's ≡) and `menuBar` (a global bar's Window menu).
+  Without `opener`, `icon`, `titlebarRightClick` and `altSpace`. `"linuxMenuRow": true` keeps the row for Linux apps
+  anyway. **Alt+Space** opens the focused window's menu in every theme (lord-server keeps it from a Linux app in every
+  key table, `server/src/wl/keygrab.c`; the Terminal keeps it for its programs), and a window with its own title bar
+  asks for it at a point (`xdg_toplevel.show_window_menu`, `w.windowMenu`). A theme that doesn't declare `windowMenu`
+  keeps the row as before; Alt+Space on one of its framed windows opens the SDK's own menu over it
+  (`sdk/windowmenuui.jsx` `WindowMenuFallback`, `windowMenuRoute`). LordOS's own apps and web apps keep their menus.
+  lord-themec warns about an unknown opener or key, and about `"windowMenu"` without the `supports` name.
+
+  | Theme | Openers |
+  |---|---|
+  | Flow | `menuBar` (the app's name and one Window menu, no Help, in the menu bar), `titlebarRightClick`, `altSpace` |
+  | Classic | `icon` (Windows' system menu, as a click on the title bar's icon), `titlebarRightClick`, `altSpace` |
+  | Workspaces | `icon` and `button` (⋯ beside the window buttons, for a Linux app), `titlebarRightClick`, `altSpace`; extra rows: Tile or Float, Move to another activity ›, Move to group ›, Snap window…, Pin to this activity |
+  | Luna | `icon` (a double click on it closes the window, as in 2001), `titlebarRightClick`, `altSpace` |
+  | Celeste (community 1.1.0) | `icon` (a Linux app's, with ▾, away from the lights), `titlebarRightClick`, `altSpace` |
+  | Meridian (community 1.2.0) | `button` (the island's ≡ shows the window menu for a Linux app), `titlebarRightClick`, `altSpace` |
+
+  | Theme | `supports` |
+  |---|---|
+  | Flow | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, dock, menuBar, controlCenter, windowMenu |
+  | Classic | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, taskbar, menuBar, windowMenu |
+  | Workspaces | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, windowMenu |
+  | Luna | accent, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, windowMenu (always opaque: `effects: false`) |
+  | Celeste (community 1.1.0) | accent, transparency, windowButtonSize, windowButtonSide, windowMenuTiling, snap, browserTabs, windowMenu |
+  | Meridian (community 1.2.0) | transparency, windowButtonSide, windowMenuTiling, browserTabs, windowMenu (its accent is its own option) |
 - Five optional fields that Settings → Appearance shows on the theme's card and page (checked by
   `cleanThemeMeta` in `sdk/thememeta.js`; an invalid value is dropped):
 
@@ -157,13 +269,15 @@ The theme's **id is its folder name**: letters, digits, `-` and `_`, at most 64 
   ```json
   { "name": "Aurora", "description": "Soft colors and a floating dock.",
     "community": true, "author": "Ana Pérez", "license": "MIT", "version": "1.0.0", "minLordOS": "0.8.9.6.2",
-    "sketch": { "dock": true, "menubar": true } }
+    "sketch": { "dock": true, "menubar": true },
+    "supports": ["accent", "transparency", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs"] }
   ```
 
   `community` is the author's own statement for now: an installed community theme still needs its bundle in the
   code manifest to run (below). From stage 2 of the themes plan, a theme installed from a file is a community
   theme whatever it says.
-  Credit any work a community theme was inspired by in `THIRD_PARTY.md` (Celeste is an example).
+  Credit any work a community theme was inspired by in its own `PROVENANCE.md` (Celeste's, in LordOS-themes-community,
+  is an example).
 
 ### `tokens.js`: the contract with the apps
 
@@ -313,7 +427,14 @@ Inside it:
 **Linux windows** enter as windows of the internal app `linux` (`sdk/wayland.js`). When
 **`w.args.csd`** is true the app draws its own title bar: render only `<WindowShell>` +
 `<AppHost>` (with your shadow) and no frame. `args.csd` can change while the window is open (the
-browsers' "tabs in the title bar" switch), so decide on every render. When such an app asks for the
+browsers' "tabs in the title bar" switch), so decide on every render. Give that shell your frames'
+corners (`borderRadius` with `overflow: 'hidden'`; the content is cut to the window's geometry, its shadow is outside
+it). A shell with no `borderRadius` of its own gets the radius your own frames were last drawn with (12 before any
+was), so it is never square beside them; pass `borderRadius: 0` to keep it square (`sdk/cornermodel.js`). A
+maximized or snapped window keeps your style's corners, flush with the screen's edges or not (they clip against the
+wallpaper, with no inset): give it the same radius as a placed one. If you still draw it with radius 0, it gets the
+radius it had while placed (or your frames'); a style that is square everywhere stays square. Only fullscreen is
+square, edge to edge (the SDK draws fullscreen windows). When such an app asks for the
 window menu (a right click on its own bar), `w.windowMenu` is `{ x, y }`: draw your window menu there
 and call `wm.closeWindowMenu(w.id)` when it closes ([WAYLAND.md](WAYLAND.md)). With `chrome`
 declared in `configureWindows`, server-side-decorated windows open at the size they requested.
@@ -374,13 +495,19 @@ There are no ready-made panels in the SDK: each theme draws its own from SDK sto
 - **App launcher / start menu:** `useLauncherApps()` (LordOS apps and installed Linux apps, sorted by
   name, with `name`, `Icon`, `kind`), `launchApp(id)`, `appCategory(app)`, `APP_CATEGORIES`;
   system-wide search results from `searchEverything` (Classic's start menu).
+- **The person's account:** `useSelfAccount()` (`selfAccount()` outside React) gives their own entry as Settings →
+  Users shows it: `name`, `full`, `color` and `image`, the photo's path or `null`; draw `<Image src={image}>` when there
+  is one, else initials (Classic's start menu). Official themes only for now.
 - **Control Center / quick settings:** `Toggle`, `Slider`, `Segmented`; `useSound`, `sound`,
   `defaultSink`; `useBluetooth`; `useBattery`, `BatteryGlyph`; `nightActive`, `setNightManual`;
   `notifyPrefs`, `dndActive` (Do Not Disturb); `NowPlayingTile`; `useCpuUsage`, `useSystemInfo`;
   `keyboard.label(keyboard.active())`, `keyboard.next()`. See
   `themes/default/components/ControlCenter.jsx` and `themes/classic/components/QuickSettings.jsx`.
 - **Status area:** `<StatusItems color={…} />` (items apps register with `registerStatusItem`, such
-  as the network item) and `<PrivacyIndicators />` (camera, microphone, screen in use).
+  as the network item, and since 0.8.9.6.3 the optional clipboard icon, GitHub #288: a theme that draws the items gets it
+  with no code of its own; its click handler stops the click, so a tray that opens a panel on a click doesn't open it too) and `<PrivacyIndicators />` (camera, microphone, screen in use). A bar on the side of the
+  display passes `vertical` (0.8.9.6.3): the items one under the other, each `height` tall, instead of a row that
+  would be wider than the bar (Celeste's rail puts that column in a rounded group).
 - **Notifications:** banners are drawn by the SDK (`NotificationBanner`, placed by `startShell`);
   `setBannerPlacement('bottom')` puts them above a bottom taskbar. A notification centre reads
   `notifyHistory` (and `useNotifications()` for what is on screen), with `dismissNotification(id)`
@@ -507,7 +634,7 @@ languages: `node tools/i18n-check.mjs` checks each `theme-<id>.json` like LordOS
 `themes/*/theme.json` against English. No `.lpk` package may have an id that starts with `theme-`.
 ## Style packs and app skins
 
-(In development after 0.8.9.6.1; part 4 of the community-themes plan, approved on 2026-11-26.) A theme draws the
+(Since 0.8.9.6.2; part 4 of the community-themes plan, approved on 2026-11-26.) A theme draws the
 desktop and gives the apps their colours through tokens. Two more levels let it go further without touching an app's
 logic. Both are registered at module level, before `startShell`, and both are the person's to turn off: **Settings →
 Appearance → From this style** lists only the parts the style in use brings, each with its own switch
@@ -785,6 +912,16 @@ not loaded" naming the file (`sdk/codesig.js`); choosing it again in that sessio
 regenerating the installed manifest: on a release build an unsigned or changed manifest invalidates
 all of LordOS's code and leaves only the recovery screen.
 
+**The official styles in their own package (since 0.8.9.6.3).** Classic, Workspaces and Luna ship in
+`lordos-themes`, apart from `lordos`, and are listed by that package's own signed manifest,
+`/usr/lib/lordos/code-manifest.d/lordos-themes.json` (same release key, same rules; [SIGNING.md](SIGNING.md),
+"Package manifests"). lord-server takes that manifest only for `themes/classic/`, `themes/luna/` and
+`themes/workspaces/` (a table compiled in), only while it was built with the `lordos` in use, and refuses it whole on
+anything else. Flow and the login screen stay in `lordos`, so a desktop always starts: without `lordos-themes` the
+three are simply not in Desktop style, and a refused one falls back to Flow like any refused theme. In a development
+tree `npm run build` writes `code-manifest.d/lordos-themes.json` next to `code-manifest.json`; a new official theme goes
+to `lordos` unless its id is added to that table (a security review, AGENTS.md).
+
 A bundle outside the LordOS folder (for example `lord-server --theme /home/me/x/theme.bundle.js`)
 is run only when the state is "development" (a development build with no manifest or an unsigned
 one), logged as `code: … loaded unchecked (outside …, development build)`; otherwise it is refused
@@ -799,7 +936,7 @@ including the code that shows the permission prompts and records the answers (`l
 them would need, at least: a theme package format and a separate, user-confirmed trust decision
 (signed like `.lpk` packages, [SIGNING.md](SIGNING.md), not the LordOS release key), a place for
 user-installed themes that the code check knows about, and probably a narrower API for theme code
-than what built-in code gets. Since 0.8.9.6.2 (in development) that exists for themes installed from a source `.zip`:
+than what built-in code gets. Since 0.8.9.6.2 that exists for themes installed from a source `.zip`:
 see [Community themes](#6-community-themes-installed-from-a-file).
 
 ## 4. Installing and testing
@@ -889,7 +1026,7 @@ fills in every section.
 
 ## 6. Community themes installed from a file
 
-(0.8.9.6.2, in development; approved by the maintainer on 2026-11-26. The plan: [THEMES-PLAN.md](THEMES-PLAN.md) stage
+(Since 0.8.9.6.2; approved by the maintainer on 2026-11-26. The plan: [THEMES-PLAN.md](THEMES-PLAN.md) stage
 2; AGENTS.md "Community themes".) A theme someone else made runs on a normal LordOS without being "a program with full
 access". Five pieces make that so.
 
@@ -934,6 +1071,11 @@ translations, lock the session, and **read** the models its `theme.json` declare
 
 `notifications` (approved by the maintainer on 2026-11-26) gives a notification centre the history as read-only plain
 data: titles, bodies, apps and times, never their actions, and no dismissing or clearing.
+Two more (0.8.9.6.3, approved by the maintainer on 2026-11-28), from `@lordos/sdk`: `hands.injecting()` is `true`
+while the input being handled is an AI agent's (Hands), so a theme can leave an agent's click alone as LordOS's own
+surfaces do (nothing else of Hands); `launchFlatpak(appId)` starts an installed Flatpak app the shell lists, by its id
+only (no arguments, files or URIs; lord-server checks the id, the installation and the app's restrictions again), and
+gives `true` when it started. `launchApp('flatpak:<id>')` from the launcher's list works too.
 Without a capability the SDK's hook gives a neutral value (no battery, no players). Never: the terminal, files,
 administrator actions, permission answers, packages, the keyring, the clipboard, network settings, switching themes or
 changing Wi-Fi, Bluetooth, the volume, the brightness or what plays. Refs and events give the theme a handle
@@ -982,3 +1124,32 @@ restores Flow.
 
 **Tests:** `build/realm-taint-test`, `build/themestore-test`, `tests/themec_test.mjs` and
 `tests/community_theme_headless.sh` (`make -C server test-full`), whose probe fixture tries every way past the policy.
+
+## 7. Community styles from LordOS's catalog
+
+(Since 0.8.9.6.3; approved by the maintainer on 2026-11-28; design: [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md);
+AGENTS.md "The desktop styles catalog and installs from it".) Settings → Appearance lists the styles installed here and
+every style in the signed catalog `lordos.org/themes/catalog.json`. A community style published in
+`lordbasex/LordOS-themes-community` (its folder with `theme.json`, `listing.json` in English at least, `screenshots/dark.png`
+and `light.png`, and a release `<id>-<version>` with `<id>-<version>.zip` made by the kit's `package.mjs`) gets there when
+the maintainer regenerates and signs the catalog (§5 of the design).
+
+- **What LordOS checks:** lord-server fetches the catalog and its signature only when Appearance opens (at most every
+  6 hours) or on Refresh, verifies the release key's signature, the schema, `kind`, a `sequence` that never goes back,
+  `expires` and `revoked`, all in C (`server/src/ui/themecat.c`), and keeps the last good copy in
+  `~/.local/share/lordos/themes-catalog/`. Settings sees only a copy without any address.
+- **Install and Update:** the person presses Install (or Update when the catalog lists a newer `version` than the one
+  installed). Only the id goes to lord-server, which downloads the zip from the catalog's own URL, checks its size and
+  SHA-256 and then installs it exactly as a file (§6): the static checks, the build, the trust sheet before it first
+  runs, the restricted realm. The zip must build the id it is listed under; `minLordOS` gates it as in `theme.json`.
+- **Revoked:** an archive the maintainers withdraw (`security`, `broken`, `license`, `author-request`) can't be
+  installed, and an installed copy (matched by its zip's SHA-256) isn't started; Appearance says why and offers Remove.
+- **Your screenshots** are what the gallery's hero and cards show: the dark one or the light one, as the hero's
+  **Preview: Dark / Light** control says (0.8.9.6.3; it opens on the mode in use and changes only the pictures, never
+  the system's mode, which is in the style's settings → General); without them LordOS draws a preview from your
+  style's wallpaper and its `sketch`. Take them with an app window open (§5 of the design).
+- **Categories** come from the catalog (`familiar`, `productivity`, `minimal`, `retro`, `anime`, …; a style may list up to
+  six). LordOS names the known ones in every language; others show the catalog's name.
+
+**Tests:** `build/themecat-test`, `build/themes-fetch-test`, `tests/theme_catalog_model_test.mjs` and
+`tests/app_scene_headless.sh settings_appearance_scene`.

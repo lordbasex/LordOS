@@ -102,5 +102,7 @@
   "lists.name.scam": "เว็บไซต์หลอกลวง",
   "lists.name.ransomware": "แรนซัมแวร์",
   "lists.name.cryptomining": "การขุดคริปโตแบบแอบแฝง",
-  "lists.name.attackers": "ที่อยู่ของผู้โจมตี"
+  "lists.name.attackers": "ที่อยู่ของผู้โจมตี",
+  "lists.name.netapi-phishing": "เว็บไซต์ฟิชชิงและหลอกลวง (อัปเดตทุกวัน)",
+  "lists.name.netapi-attackers": "ที่อยู่ของผู้โจมตี (48 ชั่วโมงล่าสุด)"
 }

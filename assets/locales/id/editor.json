@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Ke baris…",
   "cmd.indent": "Tambah indentasi",
   "cmd.language": "Bahasa…",
+  "cmd.wrap": "Bungkus baris panjang",
   "cmd.moveDown": "Pindahkan baris ke bawah",
   "cmd.moveUp": "Pindahkan baris ke atas",
   "cmd.new": "Baru",

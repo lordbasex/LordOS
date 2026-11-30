@@ -102,5 +102,7 @@
   "lists.name.scam": "Llocs d’estafa",
   "lists.name.ransomware": "Programari de segrest",
   "lists.name.cryptomining": "Mineria de criptomonedes oculta",
-  "lists.name.attackers": "Adreces atacants"
+  "lists.name.attackers": "Adreces atacants",
+  "lists.name.netapi-phishing": "Llocs de pesca de credencials i estafes (actualitzat cada dia)",
+  "lists.name.netapi-attackers": "Adreces atacants (últimes 48 hores)"
 }

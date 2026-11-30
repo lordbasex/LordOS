@@ -1,5 +1,5 @@
 // window_requests_scene.mjs — three window requests in every theme (GitHub #151, #219), run by tests/workspaces_test.mjs:
-// node tests/workspaces_test.mjs window_requests_scene.mjs <default|classic|workspaces|celeste>.
+// node tests/workspaces_test.mjs window_requests_scene.mjs <default|classic|workspaces>.
 // In the theme's real tree: Settings → Appearance → Window options → Window buttons makes the title bar and its buttons (their hit
 // areas) larger, and the theme's chrome tells the window manager; ❖ + drag anywhere in a window (sdk/moddrag.js) starts
 // the same move or resize as the title bar and the borders, from the corner nearest the pointer, brings a maximized
@@ -13,7 +13,6 @@ const { startModDrag } = await import('../../sdk/moddrag.js');
 const theme = globalThis.__themeUnderTest;
 if (theme === 'default') await import('../../themes/default/index.jsx');
 else if (theme === 'classic') await import('../../themes/classic/index.jsx');
-else if (theme === 'celeste') await import('../../themes/celeste/index.jsx');
 else await import('../../themes/workspaces/index.jsx');
 const { texts, parents, removed, kids, styles } = globalThis.__lordTest;
 const flush = async () => { for (let i = 0; i < 30; i++) await new Promise((res) => setImmediate(res)); await new Promise((res) => setTimeout(res, 5)); for (let i = 0; i < 10; i++) await new Promise((res) => setImmediate(res)); };
@@ -41,7 +40,7 @@ startModDrag();                                   // startShell does it in a ses
 await flush();
 
 // each theme's title bar and buttons at the normal size: [bar height, button width, button height, chrome over the bar]
-const M = { default: [40, 13, 13, 3], classic: [34, 44, 34, 2], workspaces: [36, 28, 28, 2], celeste: [38, 13, 13, 3] }[theme];
+const M = { default: [40, 13, 13, 3], classic: [34, 44, 34, 2], workspaces: [36, 28, 28, 2] }[theme];
 const a = sdk.wm.open('calculator', { frame: { x: 200, y: 150, w: 700, h: 480 } });
 await flush();
 // The title bar as drawn, every node's style in tree order: nothing saved must draw exactly what each theme drew before
@@ -56,7 +55,8 @@ function barPrint() {
   const walk = (n) => [styleOf(n), ...(kids.get(n) || []).filter(attached).map(walk)].join('|');
   return fnv(walk(bar));
 }
-const BEFORE = { default: '256f8f7c', classic: '368f48b4', workspaces: '838a758d', celeste: 'f33f7e59' }[theme];
+// (0.8.9.6.3) Classic and Workspaces: the app's icon is a button that opens the window menu ("Linux apps: one menu bar")
+const BEFORE = { default: '256f8f7c', classic: '8d347b5', workspaces: 'e44494a9' }[theme];
 const print0 = barPrint();
 if (process.env.VERBOSE || BEFORE === 'TBD') console.log(`ok bar fingerprint ${theme} ${print0}`);
 check('nothing saved: the title bar is drawn exactly as before the setting existed', print0, BEFORE);
@@ -136,8 +136,8 @@ await flush();
 
 // the Window menu's tiling layouts, and each theme's own snap items in its title bar's menu
 const MOVE = sdk.t('shell.window.moveResize');
-// Celeste's menu flattens the Window menu's submenus (classic/components/Menu.jsx): the halves' header shows
-const own = { classic: sdk.t('shell.classic.snapLeft'), workspaces: sdk.t('shell.ws.snapfly.open'), celeste: sdk.t('shell.window.section.halves') }[theme];
+// (0.8.9.6.3) Classic's window menu has the SDK's Snap › (sdk/windowmenu.js systemMenuItems)
+const own = { classic: sdk.t('shell.window.snap'), workspaces: sdk.t('shell.ws.snapfly.open') }[theme];
 const c = sdk.wm.open('files', { frame: { x: 300, y: 200, w: 600, h: 400 }, args: { csd: true } });
 await flush();
 check('tiling on: Move & Resize in the Window menu', sdk.windowMenuItems(c).some((x) => x && x.label === MOVE), true);

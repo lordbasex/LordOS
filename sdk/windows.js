@@ -213,6 +213,8 @@ export function setPackageApps(list) {
 }
 export const windowChrome = () => (typeof chrome === 'function' ? chrome() : chrome);
 
+// Every app the registry holds (the theme's, the packages', the SDK's own), for sdk/optionalapps.js
+export const registeredApps = () => [...registry.values()];
 export const appIdOf = (id) => String(id ?? '').split('#')[0];
 export const getApp = (id) => registry.get(appIdOf(id));
 // A system app: built into LordOS (apps/), verified with it and not removable (docs/SIGNING.md,
@@ -225,8 +227,8 @@ export const isLiveSystem = () => {
   if (live === null) { try { const i = lord.system.info(); live = !!(i.live || i.firstAccount); } catch (e) { live = false; } }
   return live;
 };
-// An app may export available() (apps/studio: LordOS Studio installed): false keeps it out of the launcher and search on
-// this computer.
+// An app may export available() (apps/studio: LordOS Studio installed; an optional app such as Machines: its package
+// installed, sdk/optionalappsmodel.js): false keeps it out of the launcher and the Dock on this computer.
 const availableHere = (a) => { if (typeof a.available !== 'function') return true; try { return !!a.available(); } catch (e) { return false; } };
 export const listApps = () => [...registry.values()].filter((a) => !a.builtin && !a.hidden && (!a.live || isLiveSystem()) && availableHere(a));
 export const workArea = (d) => workAreaOf(d);
@@ -561,9 +563,10 @@ export const wm = {
   setAttention: (id, on = true) => patch(id, { attention: !!on }),
   // Merges into a window's args (a Linux app switching between the theme's frame and its own, args.csd).
   setArgs: (id, a) => windows.set((ws) => ws.map((w) => (w.id === id ? { ...w, args: { ...(w.args || {}), ...a } } : w))),
-  // The window menu at a screen point (a Linux app with its own bar asked for it,
-  // xdg_toplevel.show_window_menu): the theme draws it from w.windowMenu; null closes it.
-  showWindowMenu: (id, x, y) => patch(id, { windowMenu: { x: Math.round(x), y: Math.round(y) } }),
+  // The window menu at a screen point (a Linux app with its own bar asked for it, xdg_toplevel.show_window_menu; the
+  // title bar's icon, a right click or Alt+Space: sdk/windowmenu.js openWindowMenu): the theme draws it from
+  // w.windowMenu; null closes it. keys: opened from the keyboard, its first row highlighted.
+  showWindowMenu: (id, x, y, keys = false) => patch(id, { windowMenu: { x: Math.round(x), y: Math.round(y), ...(keys ? { keys: true } : null) } }),
   closeWindowMenu: (id) => patch(id, { windowMenu: null }),
   // Fullscreen for a LordOS app (Player, Photos): the SDK draws it above everything,
   // without the theme's frame. Esc or wm.setFullscreen(id, false) goes back.
@@ -598,8 +601,10 @@ export const wm = {
   // marked node, maximized, or no button held): the theme can continue with its own JS drag.
   // edges as in xdg_toplevel.resize: 1 top, 2 bottom, 4 left, 8 right (5 = top-left…).
   frameRef,
-  // the native node of a window's frame (its WindowShell), or 0: Hands' reader and screenshots (sdk/hands.jsx)
-  frameNode: (id) => frameNodes.get(id)?.node || 0,
+  // the native node of a window's outer frame (WindowShell's own View: lordWin, handsDeny, the resize grips), or 0. A
+  // lent window's root (sdk/hands.jsx grant): a person-only app's handsDeny is on it, so its root must be this node, not
+  // frameNode's inner one below (ws186 QA: everything in a lent Backups window was refused as hidden-from-agent)
+  shellNode: (id) => frameNodes.get(id)?.node || 0,
   beginMove: (id) => beginGrab(id, 0),
   // ends a move or resize of this window still under way, where it is (minimizing it: GitHub #189)
   cancelGrab: (id) => {

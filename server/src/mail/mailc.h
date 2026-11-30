@@ -24,8 +24,10 @@ char *mail_poll(void);                      /* JSON array of events (malloc) or 
 int   mail_pending(void);
 /* Re-reads the accounts file, rebuilds the allowed endpoints and tells lord-maild. */
 void  mail_reload_config(void);
-/* Validates (JSON object, ≤ MAIL_CONFIG_MAX, no "password"/"secret" in an account) and writes the
- * accounts file (0600, atomic), then reloads it. 0, 1 if refused, 2 if it could not be written. */
+/* Validates (JSON object, ≤ MAIL_CONFIG_MAX, no "password"/"secret" in an account, a Microsoft sign-in account only
+ * on Microsoft's servers: oauth.h oauth_account_ok) and writes the accounts file (0600, atomic), then reloads it and
+ * drops the keyring items the change made stale (mail_set_oauth_hooks forget). 0, 1 if refused, 2 if it could not be
+ * written. */
 int   mail_save_config(const char *json, size_t len);
 /* Remote images of one message: allow these http(s) hosts for a while. */
 void  mail_allow_hosts(const char *const *urls, int n, int seconds);
@@ -67,5 +69,21 @@ int   mail_endpoint_allowed(const char *config_json, size_t len, const char *hos
  * private, link-local, CGNAT, multicast or reserved ranges, also behind v4-mapped/NAT64/6to4.) */
 struct sockaddr;
 int   mail_addr_public(const struct sockaddr *sa);
+
+/* ---- Microsoft sign-in (mail/mailoauth.c, docs/MAIL.md "OAuth") ----
+ * lord-maild's MR_NEED_TOKEN / MR_SECRET go to these hooks (on mailc's reader thread; never to JS). forget: after
+ * mail_save_config, for each keyring item the change made stale (MAIL_FORGET_SIGNIN: the account's refresh token, it
+ * was removed, switched to a password or its user or servers changed; MAIL_FORGET_PASSWORD: Mail's saved password of
+ * an account that switched to the sign-in). */
+enum { MAIL_FORGET_SIGNIN = 1, MAIL_FORGET_PASSWORD = 2 };
+void  mail_set_oauth_hooks(void (*need_token)(const char *json, size_t len), void (*secret)(const char *json, size_t len),
+                           void (*forget)(const char *acct, int what));
+/* MQ_OAUTH or MQ_TOKEN to lord-maild (starts it if needed); any other op is refused. 0 sent. */
+int   mail_send_private(uint32_t op, const char *json, size_t len);
+/* a broadcast event ({"ev":…}) to the session and to Mail, as if lord-maild had sent it; never a secret */
+void  mail_emit_event(const char *json);
+/* One account of the accounts file, by id. 0 found. servers_ok: oauth_account_ok (oauth.h); bind: oauth_binding. */
+typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; int servers_ok; char bind[1200]; } MailAcctInfo;
+int   mail_account_info(const char *id, MailAcctInfo *out);
 
 #endif

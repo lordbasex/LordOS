@@ -49,7 +49,7 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 
 **¿Se congela el escritorio mientras se sincroniza el correo?** No. Los pedidos son asíncronos; dentro del ayudante, el trabajo de red corre en un hilo por cuenta. Medido en una VM de prueba: una carpeta de 10.000 mensajes se sincroniza en unos 2 s y se abre desde la caché local en unos 20 ms.
 
-**¿Se puede ingresar con OAuth?** Está preparado pero desactivado. Los proveedores grandes solo dan tokens de ingreso a aplicaciones registradas con ellos, así que hace falta un ID de cliente registrado. Hasta entonces, esas cuentas usan contraseñas de aplicación. Un proveedor grande permite sus calendarios y contactos solo con OAuth: Agregar cuenta lo muestra como "todavía no disponible" en lugar de pedir una contraseña.
+**¿Se puede ingresar con OAuth?** Con Microsoft, sí, desde la 0.8.9.6.3: las cuentas de Outlook.com, Hotmail y Live, y las cuentas de trabajo o de estudios de Microsoft 365 una vez que el administrador de su organización aprobó "LordOS Mail", pueden **iniciar sesión con Microsoft** en tu propio navegador predeterminado, así Mail nunca ve tu contraseña. La respuesta del inicio de sesión vuelve a un ayudante aislado muy chico, `lord-oauthcb`, que escucha solo en 127.0.0.1 durante 5 minutos como máximo; los tokens quedan en la memoria del ayudante de correo y en el llavero del sistema, nunca en el JavaScript del escritorio, y Mail los usa para IMAP y SMTP (XOAUTH2). Si tu organización desactivó IMAP o SMTP para tu buzón, Mail te lo dice. Se probó el 29 de noviembre de 2026 con dos cuentas personales de Microsoft; una cuenta de trabajo o de estudios no se probó. Gmail sigue necesitando un ID de cliente registrado, así que usa contraseñas de aplicación. Desde la 0.8.9.6.3, Agregar cuenta muestra los pasos para crearla en Gmail, Yahoo y los otros proveedores incluidos apenas escribís la dirección, con un botón **Abrir página** a cada página, y saca los espacios de una contraseña de aplicación de Gmail pegada. Un proveedor grande permite sus calendarios y contactos solo con OAuth: Agregar cuenta lo muestra como "todavía no disponible" en lugar de pedir una contraseña.
 
 [[shot:3]]
 
@@ -59,7 +59,7 @@ El correo es la forma más común de atacar una computadora. Un mensaje es un do
 
 - **No se probaron cuentas de proveedores reales.** La VM de prueba usó servidores IMAP, SMTP y CalDAV/CardDAV locales con una autoridad certificante de prueba. La configuración incluida de los proveedores sale de los valores que publican ellos; el ajuste de calendarios y contactos se probó contra un servidor Radicale local y con respuestas de prueba con la forma de las del proveedor.
 - **Todavía no:** editar una sola repetición de un evento que se repite, crear calendarios o libretas de direcciones en el servidor, juegos de caracteres CJK multibyte, correo cifrado o firmado (S/MIME y OpenPGP) e IMAP QRESYNC.
-- **El ingreso con OAuth** está desactivado hasta que se registre un ID de cliente.
+- **Iniciar sesión con Microsoft** (desde la 0.8.9.6.3) se probó solo con cuentas personales, no con una de trabajo o de estudios; el ingreso con OAuth de Gmail espera un ID de cliente registrado.
 
 ## Leé el código
 

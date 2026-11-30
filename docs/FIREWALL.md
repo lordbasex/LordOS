@@ -1390,6 +1390,13 @@ data, each machine downloads what its owner turns on.
 | Trackers and analytics | trackers | domains | The Block List Project | MIT, Unlicense |
 | Phishing sites, Scam sites, Ransomware, Hidden crypto mining | malware | domains | The Block List Project | MIT, Unlicense |
 | Attacking addresses | malware | addresses | IPsum, level 3 | Unlicense |
+| Phishing and scam sites (updated daily) | malware | domains | NetAPI (`netapi-compromised-domains-short.txt`, about 128,600 names; since 0.8.9.6.3, #299, checked 2026-11-29) | CC BY 4.0 |
+| Attacking addresses (last 48 hours) | malware | addresses | NetAPI (`netapi-compromised-ips.txt`, about 40,700 IPv4 addresses its honeypots saw attacking, rebuilt hourly; LordOS still refreshes it once a day) | CC BY 4.0 |
+
+NetAPI's two files have no header: their licence (CC BY 4.0, which asks for attribution: the source and
+licence are shown on each list's row) is stated on https://netapi.com/compromised-urls/ and
+https://netapi.com/compromised-ips/. Like every catalog list they are off until the owner turns them on, and turning
+one off leaves none of its entries in `fwlists.txt` (`fwsub-test`).
 
 Left out: a malware URL feed whose terms are fair use without a stated licence; a botnet controller
 address list (CC0) that was empty when checked; The Block List Project's malware list (2.6 million

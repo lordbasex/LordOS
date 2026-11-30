@@ -4,7 +4,21 @@
  *   lord.hands.serve(on, allow)    Settings → AI → Hands: on for this session, the allowlist (app ids, at most 16)
  *   lord.hands.answer(bus, yes)    the system layer's prompt: "This session" (true) or "Deny" (false) for one connection
  *   lord.hands.stop()              the banner's Stop: every client stopped, every grant forgotten
- *   lord.hands.status()            {on, qa, allow, clients: [{bus, name, exe, kind, state, actions}], events}
+ *   lord.hands.resume()            the banner's "Done, continue" while it is the person's turn (Handoff): the turn ends
+ *                                  as done. Refused to an agent's input (hands_native_guard "hands.resume", js.c
+ *                                  prof_call) and here again while the agent's input is being delivered
+ *   lord.hands.grant()             the Your turn card's "Let Claude prepare this window" (Handoff2 asking to lend it): the
+ *                                  window lent to that agent and the turn ended as granted; 0 ok, -1 no such turn, -2 the
+ *                                  window can't be lent. Refused like resume (hands_native_guard "hands.grant").
+ *                                  grant(windowId): a turn with app, the window the card opened for it at the person's
+ *                                  press (only that app's, or that Settings page's)
+ *   lord.hands.renew()             the lent window's "+15 min" (person-only, refused like resume)
+ *   lord.hands.hideCursor()        the banner's eye: the agent's idle cursor fades out until its next action shows it
+ *                                  again (person-only, refused like resume: hands_native_guard "hands.hideCursor")
+ *   lord.hands.revoke()            the lent window's "Take back" (ending it is never refused)
+ *   lord.hands.turnPicture()       the turn's picture {width, height, data: RGBA ArrayBuffer, seq} or null: lord-server's own
+ *                                  capture of the window (the agent's view of it) with the marker drawn on it
+ *   lord.hands.status()            {on, qa, allow, clients: [{bus, name, exe, kind, state, actions}], events, turn, grant}
  *   lord.hands.injecting()         the input being handled now is the agent's (it is counted in status().events)
  *   lord.hands.motion(mode, reduce) Settings → AI → Hands → Agent motion ('human' or 'machine') and reduce motion
  *   lord.hands.cursor(root, ring)  the agent cursor's nodes (sdk/handscursor.js), built once by the shell: lord-server
@@ -55,6 +69,61 @@ static JSValue f_stop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return JS_UNDEFINED;
 }
 
+static JSValue f_resume(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    return JS_NewBool(c, hands_resume() == 0);
+}
+
+static JSValue f_hide_cursor(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    return JS_NewBool(c, hands_cursor_hide() == 0);
+}
+
+static JSValue f_grant(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 1 || JS_IsUndefined(argv[0])) return JS_NewInt32(c, hands_grant_accept());
+    /* grant(windowId): the window the card opened for a turn with app (hands_grant_accept_window checks it is that one) */
+    const char *w = JS_ToCString(c, argv[0]);
+    if (!w) return JS_EXCEPTION;
+    int r = hands_grant_accept_window(w);
+    JS_FreeCString(c, w);
+    return JS_NewInt32(c, r);
+}
+
+static JSValue f_renew(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    return JS_NewBool(c, hands_grant_renew() == 0);
+}
+
+static JSValue f_revoke(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)c; (void)t; (void)argc; (void)argv;
+    hands_grant_revoke();
+    return JS_UNDEFINED;
+}
+
+static JSValue f_turn_picture(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    int w = 0, h = 0;
+    unsigned seq = 0;
+    const uint8_t *rgb = hands_turn_picture(&w, &h, &seq);
+    if (!rgb || w < 1 || h < 1 || w > 4096 || h > 4096) return JS_NULL;
+    size_t n = (size_t)w * (size_t)h;
+    uint8_t *rgba = malloc(n * 4);
+    if (!rgba) return JS_NULL;
+    for (size_t i = 0; i < n; i++) { rgba[4 * i] = rgb[3 * i]; rgba[4 * i + 1] = rgb[3 * i + 1]; rgba[4 * i + 2] = rgb[3 * i + 2]; rgba[4 * i + 3] = 255; }
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "width", JS_NewInt32(c, w));
+    JS_SetPropertyStr(c, o, "height", JS_NewInt32(c, h));
+    JS_SetPropertyStr(c, o, "seq", JS_NewUint32(c, seq));
+    JS_SetPropertyStr(c, o, "data", JS_NewArrayBufferCopy(c, rgba, n * 4));
+    free(rgba);
+    return o;
+}
+
 static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     char *j = hands_status_json();
@@ -93,6 +162,12 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("serve", 2, f_serve),
     JS_CFUNC_DEF("answer", 2, f_answer),
     JS_CFUNC_DEF("stop", 0, f_stop),
+    JS_CFUNC_DEF("resume", 0, f_resume),
+    JS_CFUNC_DEF("grant", 0, f_grant),
+    JS_CFUNC_DEF("renew", 0, f_renew),
+    JS_CFUNC_DEF("hideCursor", 0, f_hide_cursor),
+    JS_CFUNC_DEF("revoke", 0, f_revoke),
+    JS_CFUNC_DEF("turnPicture", 0, f_turn_picture),
     JS_CFUNC_DEF("status", 0, f_status),
     JS_CFUNC_DEF("injecting", 0, f_injecting),
 };

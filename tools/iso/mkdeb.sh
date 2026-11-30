@@ -20,10 +20,10 @@
 #   /usr/bin/lordos-fetch                 the crown and a summary of the computer (a link to the same binary)
 #   /usr/lib/lordos/fallback-bin/{fastfetch,neofetch}  lordos-fetch under those names until the real package is
 #                                         installed; /etc/profile.d/lordos-fallback.sh puts the folder last in PATH
-#   /usr/bin/machines                     Machines from the terminal (docs/VIRTUALIZATION.md "From the terminal"): a link to
-#                                         /usr/lib/lordos/bin/machines, which runs the lord-vm next to it; its bash completion
-#                                         in /usr/share/bash-completion/completions/machines
-#   /usr/bin/lordvm                       the same program (docs/VIRTUALIZATION.md 6.15: lordvm exec, cp, logs, mcp, apply)
+#   (not here since 0.8.9.6.3: Machines' programs and data, lord-vm, lord-vmdisplay, lord-vmunpack, lord-pgpv, the machines
+#   command, the guest tools discs, the GVT-g ROM, assets/machines and its logind and tmpfiles settings, are the
+#   lordos-machines package (tools/iso/mkdeb-machines.sh), and lord-sql is lordos-databases (tools/iso/mkdeb-databases.sh):
+#   optional apps whose packages this one Recommends, for the systems that had them; docs/PACKAGES.md "Optional LordOS apps")
 #   /usr/bin/lumo                         ✨ AI Writing from the terminal (docs/AI.md "Writing from the terminal"; awaiting the
 #                                         maintainer's approval): a link to /usr/lib/lordos/bin/lumo, which asks the
 #                                         session's lord-server over the session bus (org.lordos.Writing1)
@@ -31,6 +31,9 @@
 #                                         an AI agent (Claude Code, Lumo) use the desktop through org.lordos.Hands1; a link to
 #                                         /usr/lib/lordos/bin/lordos-mcp, next to lord-server for its --headless QA desktop
 #   /usr/bin/lordos-issue                 what a bug report needs, ready to paste (CONTRIBUTING.md)
+#   /usr/bin/lordos-backup                Backups from the terminal (docs/SYSTEM.md "Backups from the terminal"; approved by the
+#                                         maintainer on 2026-11-29): a link to /usr/lib/lordos/bin/lordos-backup, which asks the
+#                                         session's lord-server over $XDG_RUNTIME_DIR/lordos-backup.sock (texts from ../assets)
 #   /usr/lib/lordos/lordos-dm-check       another display manager enabled next to lordos.service (#187): postinst warns
 #   /usr/bin/lordos-testbench             the visual test bench (a Wayland client; docs/PAPER-VALIDATION.md), and
 #   /usr/share/applications/lordos-testbench.desktop   its launcher entry
@@ -38,9 +41,10 @@
 #   /usr/lib/lordos/toolkit-audit/        the harnesses of `lordos-testbench --toolkits` (tools/toolkit-audit/*.py, not
 #                                         the *_test.py: small Python 3 windows per toolkit; each runs only if that
 #                                         toolkit's bindings are already installed, so no GTK, Qt or binding is a dependency)
-#   /usr/lib/lordos/themes/<theme>/       theme.json, theme.bundle.js and their resources (greeter: the
-#                                         login screen)
-#   /usr/lib/lordos/firmware/lordos-gvt-gop.rom  the GVT-g GOP option ROM Machines gives a vGPU (amd64; firmware/gvt-gop)
+#   /usr/lib/lordos/themes/<theme>/       theme.json, theme.bundle.js and their resources: Flow (default) and the
+#                                         login screen (greeter). Since 0.8.9.6.3 Classic, Workspaces and Luna (the ids
+#                                         in tools/iso/lordos-themes.ids) are the lordos-themes package
+#                                         (tools/iso/mkdeb-themes.sh), which this one Recommends
 #   /usr/lib/lordos/assets/               fonts, texts (locales), icons, shell integration, cloud/providers.json (the
 #                                         Cloud providers verified on LordOS: without it every one read "not verified", #195)
 #   /usr/lib/lordos/code-manifest.json    SHA-256 of every bundle LordOS runs as its own code, and
@@ -76,16 +80,11 @@
 #   /usr/lib/modules-load.d/lordos-drivetemp.conf    SATA disk temperatures (drivetemp) at boot
 #   /usr/lib/systemd/system/smartmontools.service.d/lordos.conf  Debian's smartd stays off
 #   /usr/lib/systemd/user/gnome-keyring-daemon.service.d/lordos.conf  gnome-keyring without the Secret Service
-#   /usr/lib/systemd/logind.conf.d/lordos-machines.conf  a shutdown waits up to 45 s for Machines to save running machines
-#   /usr/lib/tmpfiles.d/lordos-thp.conf  shared memory gets transparent huge pages where it asks for them (shmem_enabled
-#                                         advise): a machine with a shared folder gets 2 MB pages (docs/VIRTUALIZATION.md 3.7.2)
 #   /usr/lib/systemd/user/lordos-guest.service (+ default.target.wants), /usr/lib/udev/rules.d/71-lordos-guest.rules
 #                                         LordOS as a Machines guest: lordos-guest for the signed-in person, only where the
 #                                         machine's agent port org.lordos.agent exists (docs/VIRTUALIZATION.md 7.2); the
 #                                         port is the guest's administrators' (sudo) too (LordOS's sessions aren't
 #                                         logind seats, 6.17; never video: F9, F13)
-#   /usr/lib/lordos/guest/lordos-guest-tools-<arch>.iso  the LordOS Guest Tools disc Machines puts in a Linux machine
-#                                         without qemu-guest-agent (docs/VIRTUALIZATION.md 6.17); its SHA-256 is lord-vm's
 #   /usr/share/applications/lordos-send-to-host.desktop, /usr/share/kio/servicemenus/lordos-send-to-host.desktop
 #                                         "Send to LordOS" in the file managers of a LordOS machine (docs/VIRTUALIZATION.md 6.21)
 #   /usr/lib/systemd/system-shutdown/lordos-guest  systemd-shutdown's hook: in a Machines guest, tells Machines whether
@@ -117,9 +116,9 @@ fi
 [ -x server/build/lord-browser-prefs ] || { echo "missing server/build/lord-browser-prefs (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-lid-wake ] || { echo "missing server/build/lordos-lid-wake (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-sysreport ] || { echo "missing server/build/lordos-sysreport (make -C server)" >&2; exit 1; }
-[ -x server/build/machines ] || { echo "missing server/build/machines (make -C server)" >&2; exit 1; }
 [ -x server/build/lumo ] || { echo "missing server/build/lumo (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-mcp ] || { echo "missing server/build/lordos-mcp (make -C server)" >&2; exit 1; }
+[ -x server/build/lordos-backup ] || { echo "missing server/build/lordos-backup (make -C server)" >&2; exit 1; }
 [ -x server/build/lord-sessiond ] || { echo "missing server/build/lord-sessiond (make -C server, with libssl-dev, libsrtp2-dev and libusrsctp-dev)" >&2; exit 1; }
 # The helpers make builds only when their -dev packages are installed (docs/VM-SETUP.md). A package without one of
 # them loses a feature with no error anywhere (0.8.8.6 shipped without lord-media: Screenshots saved and copied
@@ -128,26 +127,29 @@ missing=""
 for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libva-dev" \
          lord-stream:"libavcodec-dev libavformat-dev" lord-studio:"libavcodec-dev libavformat-dev" \
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
+         lord-upscale:"tools/upscale/fetch-ncnn.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
-         lord-vmdisplay:"libsystemd-dev" lord-vault:"" lord-maild:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
-         lord-tls:"" lord-sql:"" lord-sftp:"" lord-vm:"" lord-vmunpack:"" lord-pgpv:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
+         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
+         lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
     case " ${ALLOW_MISSING:-} " in *" $b "*) echo "mkdeb: leaving out $b (ALLOW_MISSING)" >&2; continue ;; esac
     missing="$missing\n  server/build/$b${need:+  (needs $need)}"
 done
 [ -z "$missing" ] || { printf "missing helpers, the package would ship without them:$missing\nmake -C server after installing what they need, or ALLOW_MISSING=\"name …\" to leave one out on purpose\n" >&2; exit 1; }
-# Every program server/Makefile and server/mk/*.mk build must be installed below or named here as not shipped (tests,
+# Every program server/Makefile and server/mk/*.mk build must be installed below, by the optional apps' packages
+# (tools/iso/mkdeb-machines.sh, tools/iso/mkdeb-databases.sh, which check their own) or named here as not shipped (tests,
 # development tools, lord-web in its own package): 0.8.9.6.2's ws171 left lord-themec out, and Settings → Appearance →
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
- lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido vm-link-tool
+ lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido upscale-run vm-link-tool
  vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
            grep -vE 'test|check|bench$|cli$|fuzz|harness|dump|demo|probe|fake|scene|walk|e2e|-client$|\.o$' | sort -u); do
     case " $(echo $NOT_SHIPPED) " in *" $b "*) continue ;; esac
-    grep -q "server/build/$b\b\|for b in .*\b$b\b" "$ROOT/tools/iso/mkdeb.sh" || unlisted="$unlisted $b"
+    grep -q "server/build/$b\b\|for b in .*\b$b\b" "$ROOT/tools/iso/mkdeb.sh" && continue
+    grep -q "\$B/$b\b\|for b in .*\b$b\b\|for so in .*\b$b\b\|server/build/$b\b" "$ROOT/tools/iso/mkdeb-machines.sh" "$ROOT/tools/iso/mkdeb-databases.sh" || unlisted="$unlisted $b"
 done
 [ -z "$unlisted" ] || { echo "mkdeb: built by server/ but neither packaged nor listed as not shipped:$unlisted" >&2; exit 1; }
 [ -f themes/greeter/theme.bundle.js ] || { echo "missing the login screen (npm run build)" >&2; exit 1; }
@@ -195,15 +197,6 @@ ln -s fastfetch "$L/fallback-bin/neofetch"
 install -D -m 644 packaging/profile.d/lordos-fallback.sh "$PKG/etc/profile.d/lordos-fallback.sh"
 install -m 755 packaging/bin/lordos-issue "$PKG/usr/bin/lordos-issue"
 install -m 755 packaging/bin/lordos-dm-check "$L/lordos-dm-check"
-# Machines from the terminal: in the LordOS folder because it runs the lord-vm next to its own binary (/proc/self/exe)
-# and reads its texts from ../assets
-install -m 755 server/build/machines "$L/bin/machines"
-"$STRIP" --strip-unneeded "$L/bin/machines" 2>/dev/null || true
-ln -s ../lib/lordos/bin/machines "$PKG/usr/bin/machines"
-ln -s ../lib/lordos/bin/machines "$PKG/usr/bin/lordvm"
-install -d "$PKG/usr/share/bash-completion/completions"
-install -m 644 packaging/bash-completion/machines "$PKG/usr/share/bash-completion/completions/machines"
-ln -s machines "$PKG/usr/share/bash-completion/completions/lordvm"
 # ✨ AI Writing from the terminal: in the LordOS folder because it reads its texts from ../assets (lumo.json)
 install -m 755 server/build/lumo "$L/bin/lumo"
 "$STRIP" --strip-unneeded "$L/bin/lumo" 2>/dev/null || true
@@ -212,6 +205,10 @@ ln -s ../lib/lordos/bin/lumo "$PKG/usr/bin/lumo"
 install -m 755 server/build/lordos-mcp "$L/bin/lordos-mcp"
 "$STRIP" --strip-unneeded "$L/bin/lordos-mcp" 2>/dev/null || true
 ln -s ../lib/lordos/bin/lordos-mcp "$PKG/usr/bin/lordos-mcp"
+# Backups from the terminal: in the LordOS folder because it reads its texts from ../assets (backupcli.json)
+install -m 755 server/build/lordos-backup "$L/bin/lordos-backup"
+"$STRIP" --strip-unneeded "$L/bin/lordos-backup" 2>/dev/null || true
+ln -s ../lib/lordos/bin/lordos-backup "$PKG/usr/bin/lordos-backup"
 # the visual test bench: a plain Wayland client, launched like any Linux app
 [ -x server/build/lordos-testbench ] && {
     install -m 755 server/build/lordos-testbench "$PKG/usr/bin/lordos-testbench"
@@ -244,6 +241,11 @@ fi
 install -m 755 server/build/lord-llm "$L/bin/lord-llm"
 # isolated text recognition helper, Screenshots' "copy the text" (optional: make skips it without libtesseract-dev)
 [ -x server/build/lord-ocr ] && install -m 755 server/build/lord-ocr "$L/bin/lord-ocr"
+# lord-upscale (approved 2026-11-28; docs/AI.md "Image"): Real-ESRGAN in its sandbox, the only binary that links ncnn
+# (statically, tools/upscale/fetch-ncnn.sh's pinned release). No model ships here: lordos-ai-esrgan-x4 and
+# lordos-ai-esrgan-x4-anime install them (Settings -> AI -> Image, the Store; tools/upscale/build-model-debs.sh)
+[ -x server/build/lord-upscale ] && install -m 755 server/build/lord-upscale "$L/bin/lord-upscale"
+[ -x "$L/bin/lord-upscale" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-upscale" 2>/dev/null || true; }
 # DEBUG_SYMBOLS=1 (test packages): the symbols of lord-server and lord-sessiond, kept next to the package as
 # <output>.debug/<name>.debug (objcopy --only-keep-debug; never inside the .deb). A crash report's
 # "lord-server(+0x2c45e7)" (src/wdog.h) or the kernel's "segfault ... in lord-server[2c45e7,...]" then resolves with
@@ -279,6 +281,9 @@ fi
 # lord-maild: IMAP/SMTP/CalDAV/CardDAV with TLS for Mail (docs/MAIL.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-maild ] && install -m 755 server/build/lord-maild "$L/bin/lord-maild"
 [ -x "$L/bin/lord-maild" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-maild" 2>/dev/null || true; }
+# lord-oauthcb: the loopback listener of Mail's Microsoft sign-in (docs/MAIL.md "OAuth"); lord-server only starts its own
+[ -x server/build/lord-oauthcb ] && install -m 755 server/build/lord-oauthcb "$L/bin/lord-oauthcb"
+[ -x "$L/bin/lord-oauthcb" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-oauthcb" 2>/dev/null || true; }
 # lord-bench (0.8.6): LordBench's sandboxed workloads (docs/BENCHMARK.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-bench ] && install -m 755 server/build/lord-bench "$L/bin/lord-bench"
 [ -x "$L/bin/lord-bench" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-bench" 2>/dev/null || true; }
@@ -301,24 +306,8 @@ install -m 755 server/build/lord-themec "$L/bin/lord-themec"
 # lord-rdesk (0.8.7): one RDP or VNC connection, sandboxed (docs/FILES.md, "Remote desktop")
 install -m 755 server/build/lord-rdesk "$L/bin/lord-rdesk"
 "$STRIP" --strip-unneeded "$L/bin/lord-rdesk" 2>/dev/null || true
-# Machines (0.8.9, alpha internals): lord-vm supervises one machine, lord-vmdisplay carries its picture and input
-# (docs/VIRTUALIZATION.md, "Phase 1 implementation"). QEMU and passt aren't dependencies: Machines asks for them.
-for b in lord-vm lord-vmdisplay; do
-    [ -x "server/build/$b" ] && install -m 755 "server/build/$b" "$L/bin/$b"
-    [ -x "$L/bin/$b" ] && { "$STRIP" --strip-unneeded "$L/bin/$b" 2>/dev/null || true; }
-done
-# lord-vm-usb.so: preloaded by lord-vm into the QEMU of a machine with USB devices on, so that its libusb looks for no
-# device of its own (docs/VIRTUALIZATION.md 6.6; AGENTS.md "Machines' USB devices"); root's, 644, at this fixed path only
-if [ -f server/build/lord-vm-usb.so ]; then
-    install -D -m 644 server/build/lord-vm-usb.so "$L/lib/lord-vm-usb.so"
-    "$STRIP" --strip-unneeded "$L/lib/lord-vm-usb.so" 2>/dev/null || true
-fi
-# lordos-venus-shim.so: preloaded by lord-vm into the QEMU of a machine with Vulkan (venus), so virglrenderer takes the
-# render server's connection lord-vm made instead of forking one (docs/VIRTUALIZATION.md 3.3, 6.10); root's, 644, fixed path
-if [ -f server/build/lordos-venus-shim.so ]; then
-    install -D -m 644 server/build/lordos-venus-shim.so "$L/lib/lordos-venus-shim.so"
-    "$STRIP" --strip-unneeded "$L/lib/lordos-venus-shim.so" 2>/dev/null || true
-fi
+# (0.8.9.6.3) Machines' programs (lord-vm, lord-vmdisplay, lord-vmunpack, lord-pgpv, the machines command, the libraries
+# lord-vm preloads into QEMU, the guest tools discs and the GVT-g ROM) are lordos-machines, tools/iso/mkdeb-machines.sh
 # lordos-guest (0.8.9 beta): the clipboard helper Machines copies into a guest of this architecture (Install Agent)
 if [ -x server/build/lordos-guest ]; then
     install -d "$L/guest"
@@ -340,41 +329,7 @@ if [ -x server/build/lordos-guest ]; then
     sed 's|^Exec=lordos-guest |Exec=/usr/lib/lordos/guest/lordos-guest |' tools/guest/lordos-send-to-host-kde.desktop >"$PKG/usr/share/kio/servicemenus/lordos-send-to-host.desktop"
     chmod 755 "$PKG/usr/share/kio/servicemenus/lordos-send-to-host.desktop"
 fi
-# the LordOS Guest Tools disc (docs/VIRTUALIZATION.md 6.17): a read-only ISO with lordos-guest, install.sh and its
-# checksum, which Machines puts in the CD drive of a Linux machine without qemu-guest-agent. lord-vm attaches it only if
-# its SHA-256 is the one compiled into it (the same make built both), so it's copied as it is: never stripped or changed
-if [ -f server/build/lordos-guest-tools.iso ]; then
-    install -D -m 644 server/build/lordos-guest-tools.iso "$L/guest/lordos-guest-tools-${DEB_ARCH:-$(dpkg --print-architecture)}.iso"
-else
-    case " ${ALLOW_MISSING:-} " in *" lordos-guest-tools.iso "*) echo "mkdeb: leaving out lordos-guest-tools.iso (ALLOW_MISSING)" >&2 ;;
-    *) echo "missing server/build/lordos-guest-tools.iso (make -C server)" >&2; exit 1 ;; esac
-fi
-# lordos-guest-win.exe: the LordOS guest tools Machines installs into a Windows guest (x86-64), cross-built with mingw-w64
-# on the build machine (server/mk/vm.mk); an amd64 package without it can't give Windows guests their clipboard, display
-# size or apps mode, so it's required there (ALLOW_MISSING="lordos-guest-win.exe" to leave it out on purpose)
-if [ -f server/build/lordos-guest-win.exe ]; then
-    install -d "$L/guest/windows"
-    install -m 644 server/build/lordos-guest-win.exe "$L/guest/windows/lordos-guest-win.exe"
-elif [ "${DEB_ARCH:-$(dpkg --print-architecture)}" = amd64 ]; then
-    case " ${ALLOW_MISSING:-} " in *" lordos-guest-win.exe "*) echo "mkdeb: leaving out lordos-guest-win.exe (ALLOW_MISSING)" >&2 ;;
-    *) echo "missing server/build/lordos-guest-win.exe (make -C server, with gcc-mingw-w64-x86-64-posix)" >&2; exit 1 ;; esac
-fi
-# lordos-gvt-gop.rom: LordOS's own UEFI GOP option ROM for Intel GVT-g vGPUs (firmware/gvt-gop, MIT), which lord-vm gives
-# QEMU for a machine with a graphics card (docs/MACHINES-GPU.md, Mode A). Building it needs EDK2 (a download and a few
-# minutes), so the package takes the reproducible build committed in firmware/gvt-gop/prebuilt, checked against its
-# SHA256SUMS; tools/firmware/build-gvt-gop.sh makes the same bytes (firmware/gvt-gop/README.md, "Prebuilt")
-if [ "${DEB_ARCH:-$(dpkg --print-architecture)}" = amd64 ]; then
-    (cd firmware/gvt-gop/prebuilt && sha256sum -c --quiet SHA256SUMS) || { echo "firmware/gvt-gop/prebuilt: the ROM doesn't match its SHA256SUMS" >&2; exit 1; }
-    install -d "$L/firmware"
-    install -m 644 firmware/gvt-gop/prebuilt/lordos-gvt-gop.rom "$L/firmware/lordos-gvt-gop.rom"
-fi
-# lord-sql (0.8.8.7): the Databases app's MySQL / MariaDB client, sandboxed (docs/DATABASES.md)
-[ -x server/build/lord-sql ] && install -m 755 server/build/lord-sql "$L/bin/lord-sql"
-[ -x "$L/bin/lord-sql" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-sql" 2>/dev/null || true; }
-# lord-pgpv (0.8.9, approved 2026-11-22): checks the OpenPGP signature of a system the person added to Machines, in its
-# sandbox, on memfds lord-server hands it (docs/VIRTUALIZATION.md 5.6.1)
-[ -x server/build/lord-pgpv ] && install -m 755 server/build/lord-pgpv "$L/bin/lord-pgpv"
-[ -x "$L/bin/lord-pgpv" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-pgpv" 2>/dev/null || true; }
+# (0.8.9.6.3) lord-sql, the Databases app's client, is lordos-databases (tools/iso/mkdeb-databases.sh)
 # lord-nvgpu (approved 2026-11-24): Monitor → GPU's NVIDIA numbers, the only program that loads NVML, sandboxed;
 # lord-server starts it next to itself only while the GPU view is on screen (docs/MONITOR.md, "NVIDIA")
 [ -x server/build/lord-nvgpu ] && install -m 755 server/build/lord-nvgpu "$L/bin/lord-nvgpu"
@@ -383,10 +338,6 @@ fi
 # library folders), sandboxed; lord-server starts it next to itself with the dictionaries as descriptors (docs/SPELLING.md)
 [ -x server/build/lord-spell ] && install -m 755 server/build/lord-spell "$L/bin/lord-spell"
 [ -x "$L/bin/lord-spell" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-spell" 2>/dev/null || true; }
-# lord-vmunpack (0.8.9, approved 2026-11-23): unpacks a machine group's verified archive (Whonix's KVM disks) in its
-# sandbox, from descriptors lord-vm hands it (docs/VIRTUALIZATION.md 19.6); next to lord-vm, which starts it
-[ -x server/build/lord-vmunpack ] && install -m 755 server/build/lord-vmunpack "$L/bin/lord-vmunpack"
-[ -x "$L/bin/lord-vmunpack" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-vmunpack" 2>/dev/null || true; }
 # lord-sftp (0.8.8.7): the Terminal's Files mode, SFTP over the tab's own ssh session, sandboxed (docs/TERMINAL.md)
 [ -x server/build/lord-sftp ] && install -m 755 server/build/lord-sftp "$L/bin/lord-sftp"
 [ -x "$L/bin/lord-sftp" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-sftp" 2>/dev/null || true; }
@@ -408,18 +359,19 @@ for k in apt/keys/*.asc; do install -m 644 "$k" "$L/apt/keys/"; done
 install -d "$PKG/usr/lib/udev/rules.d"
 install -m 644 packaging/udev/71-lordos-fido.rules "$PKG/usr/lib/udev/rules.d/71-lordos-fido.rules"
 install -m 644 packaging/udev/72-lordos-hidpp.rules "$PKG/usr/lib/udev/rules.d/72-lordos-hidpp.rules"
+# (0.8.9.6.3) the themes of lordos-themes (tools/iso/mkdeb-themes.sh, its own signed manifest in code-manifest.d) are
+# never in this package: the two file sets don't overlap (server/tests/mkdeb_themes_test.sh)
+THEMES_PKG_IDS=" $(grep -v '^#' tools/iso/lordos-themes.ids | tr -s ' \n' ' ') "
 for d in themes/*/; do
     n=$(basename "$d")
     [ -f "$d/theme.bundle.js" ] || continue
+    case "$THEMES_PKG_IDS" in *" $n "*) continue ;; esac
     install -d "$L/themes/$n"
     install -m 644 "$d/theme.json" "$d/theme.bundle.js" "$L/themes/$n/"
     [ -d "$d/assets" ] && cp -r "$d/assets" "$L/themes/$n/"
 done
-cp -r assets/fonts assets/locales assets/shell assets/icons assets/mascot assets/monitor assets/help assets/fw assets/cleaner assets/machines assets/webapps assets/geo assets/desktops assets/cloud assets/flatpak assets/studio assets/ai "$L/assets/"
-# the makers' keys Machines' download catalog pins (assets/machines/systems.json "keys"; docs/VIRTUALIZATION.md 3.9):
-# the admin helper checks each checksum list's signature with them before it trusts a hash
-install -d "$L/assets/machines/keys"
-install -m 644 packaging/keys/machines/*.asc "$L/assets/machines/keys/"
+cp -r assets/fonts assets/locales assets/shell assets/icons assets/mascot assets/monitor assets/help assets/fw assets/cleaner assets/webapps assets/geo assets/desktops assets/cloud assets/flatpak assets/studio assets/ai "$L/assets/"
+# (0.8.9.6.3) assets/machines (the download catalog, the makers' keys it pins, the marks) is lordos-machines'
 # the wallpaper collection (assets/wallpapers/README.md): once, in the standard place for desktop
 # backgrounds; lord-server reaches it as asset:wallpapers/… through the link. Only the JPEGs, the
 # thumbnails and the README (index.json is bundled into the SDK at build time); motion.json and the built-in
@@ -493,11 +445,8 @@ install -D -m 644 tools/iso/rootfs/etc/modules-load.d/lordos-drivetemp.conf "$PK
 install -D -m 644 packaging/systemd/smartmontools-lordos.conf "$PKG/usr/lib/systemd/system/smartmontools.service.d/lordos.conf"
 # gnome-keyring, if an app pulls it in, without its Secret Service: LordOS keeps that name (docs/PASSWORDS.md)
 install -D -m 644 packaging/systemd/gnome-keyring-lordos.conf "$PKG/usr/lib/systemd/user/gnome-keyring-daemon.service.d/lordos.conf"
-# Machines: a shutdown or restart waits up to 30 s for running machines to be saved (docs/VIRTUALIZATION.md 6.1)
-install -D -m 644 packaging/systemd/logind-lordos-machines.conf "$PKG/usr/lib/systemd/logind.conf.d/lordos-machines.conf"
-# Machines: shared memory (a machine with a shared folder or the transfer folder) gets 2 MB pages where it asks for them;
-# only "advise", so tmpfs and /dev/shm don't change (docs/VIRTUALIZATION.md 3.7.2; migration 011 applies it on upgrade)
-install -D -m 644 packaging/systemd/tmpfiles-lordos-thp.conf "$PKG/usr/lib/tmpfiles.d/lordos-thp.conf"
+# (0.8.9.6.3) Machines' shutdown delay (logind.conf.d/lordos-machines.conf) and shared memory pages (tmpfiles.d/lordos-thp.conf)
+# are lordos-machines'
 # remote login (SSH) defaults, read only once openssh-server is installed (docs/REMOTE.md)
 install -D -m 644 tools/iso/rootfs/etc/ssh/sshd_config.d/10-lordos.conf "$PKG/etc/ssh/sshd_config.d/10-lordos.conf"
 # a process may only trace its own descendants: a restricted Linux app must not take over an
@@ -530,9 +479,10 @@ install -m 644 tools/boot/plymouth/lordos/lordos.plymouth tools/boot/plymouth/lo
 install -d "$PKG/usr/share/grub/themes/lordos"
 install -m 644 tools/iso/grub/lordos/theme.txt tools/iso/grub/lordos/*.png tools/iso/grub/lordos/*.pf2 \
     "$PKG/usr/share/grub/themes/lordos/"
-# LordOS GTK3 themes (the settings portal picks them by light/dark)
+# LordOS GTK themes (the settings portal picks them by light/dark and the running style's button look, round or flat:
+# server/src/ui/gtktheme.h)
 install -d "$PKG/usr/share/themes"
-cp -r assets/gtk/LordOS assets/gtk/LordOS-dark "$PKG/usr/share/themes/"
+cp -r assets/gtk/LordOS assets/gtk/LordOS-dark assets/gtk/Flat assets/gtk/Flat-dark "$PKG/usr/share/themes/"
 find "$PKG/usr/share/themes" -type d -exec chmod 755 {} +; find "$PKG/usr/share/themes" -type f -exec chmod 644 {} +
 # GTK's defaults where the session can't give its own: the window buttons of apps that draw their
 # title bar (#52; docs/WAYLAND.md). GLib's dpkg trigger compiles the schema override.
@@ -635,8 +585,19 @@ Files: usr/lib/lordos/assets/geo/cities.tsv
 Copyright: GeoNames (https://www.geonames.org)
 License: CC-BY-4.0
  The weather widget's offline list of cities, reduced from GeoNames' cities15000 by tools/geo/fetch-cities.sh.
+
+Files: usr/lib/lordos/bin/lord-upscale
+Copyright: 2017 Tencent (ncnn); The Khronos Group Inc. and others (glslang)
+License: BSD-3-Clause and others
+ ncnn (https://github.com/Tencent/ncnn, the release tools/upscale/fetch-ncnn.sh pins) and the glslang it carries
+ are linked statically into lord-upscale, unmodified. Their full license texts: usr/share/doc/lordos/ncnn/LICENSE.txt
+ (BSD-3-Clause, with the notices of the code ncnn includes) and usr/share/doc/lordos/ncnn/glslang-LICENSE.txt.
 C
 chmod 644 "$D/copyright"
+if [ -x "$L/bin/lord-upscale" ]; then
+    install -D -m 644 third_party/ncnn/LICENSE.txt "$D/ncnn/LICENSE.txt"
+    install -m 644 third_party/ncnn/glslang/LICENSE.txt "$D/ncnn/glslang-LICENSE.txt"
+fi
 install -m 644 server/src/bench/fonts/OFL.txt "$D/OFL-Noto.txt"
 printf 'lordos (%s) trixie; urgency=medium\n\n  * Package built by tools/iso/mkdeb.sh.\n\n -- LordOS <lord.basex@gmail.com>  %s\n' \
     "$VERSION" "$(date -R)" | gzip -9n > "$D/changelog.gz"
@@ -662,6 +623,9 @@ if [ -x "$L/bin/lord-ocr" ]; then OCRDEPS=", libtesseract5, tesseract-ocr-eng"; 
 # lord-tts: Vulkan's loader (the GPU is optional, the CPU always works), OpenMP and the C++ runtime
 TTSDEPS=""
 if [ -x "$L/bin/lord-tts" ]; then TTSDEPS=", libvulkan1, libgomp1, libstdc++6"; fi
+# lord-upscale: the C++ runtime (ncnn is linked in, with its own OpenMP); Vulkan's loader is dlopen'd (the processor
+# works without it), so it is the same libvulkan1 as lord-tts's
+if [ -x "$L/bin/lord-upscale" ]; then case "$TTSDEPS" in *libstdc++6*) ;; *) TTSDEPS="$TTSDEPS, libstdc++6, libvulkan1" ;; esac; fi
 CASTDEPS=""
 if [ -x "$L/bin/lord-screencast" ]; then CASTDEPS=", libpipewire-0.3-0t64"; fi
 MEDIADEPS=""
@@ -700,8 +664,8 @@ Architecture: ${DEB_ARCH:-$(dpkg --print-architecture)}
 Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
 Depends: libc6 (>= 2.38), libwayland-server0 (>= 1.22), libwayland-client0 (>= 1.22), libxkbcommon0 (>= 1.5), libcrypt1, libssl3t64 | libssl3, ca-certificates, passwd, procps, xkb-data, libfreerdp3-3, libfreerdp-client3-3, libwinpr3-3, fuse3, openssh-client, openssl, polkitd, pkexec$HWDATADEPS$RCLONEDEPS$GPUDEPS$DOCDEPS$OCRDEPS$TTSDEPS$MEDIADEPS$CASTDEPS$RTCDEPS
-Breaks: lordos-web (<< $VERSION)
-Recommends: qemu-guest-agent, pipewire-pulse, wireplumber, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS
+Breaks: lordos-web (<< $VERSION), lordos-themes (<< $VERSION), lordos-machines (<< $VERSION), lordos-databases (<< $VERSION)
+Recommends: lordos-themes, lordos-machines, lordos-databases, qemu-guest-agent, pipewire-pulse, wireplumber, logrotate, wpasupplicant, openvpn, fonts-noto-core, fonts-noto-color-emoji, fonts-dejavu-core, locales, tzdata, sudo, cups, cups-client, avahi-daemon, libnss-mdns, mesa-va-drivers, bluez, libspa-0.2-bluetooth, power-profiles-daemon, systemd-timesyncd, shared-mime-info, gsettings-desktop-schemas, xwayland, pci.ids, usb.ids, curl, wget, rsync, screen, htop, vim, mc, tcpdump, bind9-dnsutils, net-tools, fdisk, rfkill, jq, whiptail, zstd$OCRRECS$MICROCODERECS$FIRMWARERECS$TOOLKITRECS
 Section: x11
 Priority: optional
 Protected: yes
@@ -710,7 +674,7 @@ Description: desktop environment for Debian GNU/Linux, built from scratch
  LordOS is a desktop environment for Debian GNU/Linux with its own display
  server and Wayland compositor written in C (DRM/KMS, evdev) and the
  interface in React on its own engine.
- It includes the native apps, the themes, the login screen and the
+ It includes the native apps, the Flow desktop, the login screen and the
  lordos.service service (lord-sessiond) that starts it on tty1. Remote desktop
  (browser, port 5673) ships turned off.
 C

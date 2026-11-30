@@ -9,11 +9,14 @@ static int mark(Node *n, int *marked, int max, int *k) {
     return 0;
 }
 
-static int walk(Node *n, int depth, int *marked, int max, int *k) {
+/* lent: under the root of the window the person lent to the agent taking it (hands_grant): its person-only surfaces
+ * (handsDeny 'person', 2) show; handsDeny true never does */
+static int walk(Node *n, int depth, int lent, int *marked, int max, int *k) {
     if (!n) return 0;
     if (depth > 4096) return -1;                    /* deeper than any real tree: refused */
-    if (n->hands_deny) return mark(n, marked, max, k);
-    for (Node *c = n->first; c; c = c->next) if (walk(c, depth + 1, marked, max, k)) return -1;
+    lent = lent || n->hands_grant;
+    if (n->hands_deny && !(n->hands_deny == 2 && lent)) return mark(n, marked, max, k);
+    for (Node *c = n->first; c; c = c->next) if (walk(c, depth + 1, lent, marked, max, k)) return -1;
     return 0;
 }
 
@@ -26,7 +29,7 @@ int hands_mark_nodes(Node *root, Node *(*get)(int id), const int *black, int nbl
     for (Node *l = root ? root->first : NULL; l && !bad; l = l->next) {
         if (l->s.z_index >= HANDS_SYSTEM_Z) {
             for (Node *c = l->first; c && !bad; c = c->next) bad = mark(c, marked, max, &k);
-        } else bad = walk(l, 0, marked, max, &k);
+        } else bad = walk(l, 0, 0, marked, max, &k);
     }
     for (int i = 0; i < nblack && !bad; i++) {
         Node *b = get(black[i]);

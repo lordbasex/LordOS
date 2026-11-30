@@ -123,11 +123,25 @@ static void apply_keyboard(const char *json, size_t len) {
     json_free(&d);
 }
 
+/* Hands (sec/broker.h brokersrv_hands_settle): the session asks for the boxes again after an AI agent's input; the
+ * app loop answers it (app/appclient.c hands_sync), never JS */
+static uint32_t hands_sync_want;
+uint32_t js_broker_hands_sync_take(void) { uint32_t s = hands_sync_want; hands_sync_want = 0; return s; }
+
 static void dispatch_event(const char *buf, size_t n) {
     const char *nul = memchr(buf, 0, n);
     if (!nul) return;
     const char *kind = buf, *json = nul + 1;
     size_t jl = n - (size_t)(json - buf);
+    if (!strcmp(kind, "hands-sync")) {
+        JDoc d;
+        if (!json_parse(json, jl, &d, NULL, 0)) {
+            double s = json_num(d.root, "seq", 0);
+            if (s >= 1 && s <= 999999) hands_sync_want = (uint32_t)s;
+            json_free(&d);
+        }
+        return;
+    }
     if (!strcmp(kind, "cam")) { js_brokercam_event(json, jl); return; }     /* camera frames (js_brokercam.c) */
     if (!strcmp(kind, "mail")) { js_brokermail_chunk(json, jl); return; }  /* lord-maild replies (js_brokermail.c) */
     if (!strcmp(kind, "keyboard")) { apply_keyboard(json, jl); return; }

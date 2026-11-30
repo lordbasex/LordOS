@@ -3,9 +3,10 @@
  * Messages are built here, never by JS: headers are encoded (RFC 2047/2231), bodies go out as
  * quoted-printable, attachments as base64 read from the fds lord-server opened for the files the
  * user picked. Submission is on 465 (implicit TLS) or 587 (STARTTLS, required), with AUTH PLAIN
- * or LOGIN. One sender thread serves every account, plus the "send later" outbox. */
+ * or LOGIN, or AUTH XOAUTH2 for a Microsoft sign-in account (oauth.h, oauthm.c). One sender thread serves every account, plus the "send later" outbox. */
 #include "maild.h"
 #include "mime.h"
+#include "oauth.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -201,13 +202,41 @@ static int smtp_cmd(Conn *c, char *text, size_t tcap, const char *fmt, const cha
     return smtp_reply(c, text, tcap, NULL, 0);
 }
 
+/* XOAUTH2 over this connection (oauth.h xo_smtp) */
+static int xs_send(void *u, const char *s, size_t n) { return conn_write((Conn *)u, s, n); }
+static char *xs_line(void *u, size_t *n) { return conn_line((Conn *)u, n, 4096); }
+static int smtp_xoauth2(Conn *c, const char *user, const char *token, char *text, size_t tcap) {
+    size_t bl;
+    char *blob = xoauth2_blob(user, token, &bl);
+    if (!blob) { snprintf(text, tcap, "bad token"); return 1; }
+    char ej[256];
+    XoIo io = { c, xs_send, xs_line };
+    int r = xo_smtp(&io, blob, text, tcap, ej, sizeof ej);
+    explicit_bzero(blob, bl);
+    free(blob);
+    return r;
+}
+
+/* Microsoft sign-in: the bearer token only goes to Microsoft's SMTP servers over STARTTLS (required) with the system's
+ * certificate check (oauth.h oauth_ms_server_ok; no certificate trusted by hand). Checked before the token is fetched
+ * and again right before AUTH XOAUTH2. */
+static int oauth_server_ok(const Server *s, const char *pin) {
+    return s->sec == SEC_STARTTLS && !pin[0] && oauth_ms_server_ok(1, s->host, s->port, OAUTH_TLS_STARTTLS);
+}
+
 int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, char *err, size_t ecap) {
+    int oauth = !strcmp(a->auth, "oauth2");
     pthread_mutex_lock(&G);
-    char *pw = a->password ? strdup(a->password) : NULL;
+    char *pw = !oauth && a->password ? strdup(a->password) : NULL;
     Server s = a->smtp;
     char pin[96];
     snprintf(pin, sizeof pin, "%s", a->pin_smtp);
     pthread_mutex_unlock(&G);
+    if (oauth) {
+        if (!oauth_server_ok(&s, pin)) { snprintf(err, ecap, "oauth-server"); return -2; }
+        int t = oauth_access(a, NULL, &pw, err, ecap);
+        if (t) return t == -1 ? -1 : -2;
+    }
     if (!pw) { snprintf(err, ecap, "no-password"); return -2; }
     if (s.sec == SEC_NONE || !s.host[0]) { free(pw); snprintf(err, ecap, s.host[0] ? "insecure" : "no SMTP server"); return -1; }
     TlsInfo ti;
@@ -242,6 +271,26 @@ int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const 
         conn_printf(c, "EHLO lordos\r\n");
         if (smtp_reply(c, text, sizeof text, caps, sizeof caps) != 250) { snprintf(err, ecap, "EHLO: %s", text); goto out; }
     }
+    if (oauth) {
+        /* the connection went through STARTTLS above (SEC_STARTTLS is required here) */
+        if (!oauth_server_ok(&s, pin)) { snprintf(err, ecap, "oauth-server"); r = -2; goto out; }
+        int x = smtp_xoauth2(c, a->user, pw, text, sizeof text);
+        if (x == 1) {
+            /* refused: once more with a fresh token, on the same connection */
+            char *t2 = NULL;
+            int t = oauth_access(a, pw, &t2, err, ecap);
+            if (t) { r = t == -1 ? -1 : -2; goto out; }
+            explicit_bzero(pw, strlen(pw));
+            free(pw);
+            pw = t2;
+            x = smtp_xoauth2(c, a->user, pw, text, sizeof text);
+        }
+        if (x) {
+            if (x > 0) { snprintf(err, ecap, "oauth-mailbox: %s", text); oauth_mailbox_refused(a, "smtp", text); r = -2; }
+            else snprintf(err, ecap, "auth: %s", text);
+            goto out;
+        }
+    } else
     /* AUTH PLAIN (or LOGIN) */
     {
         size_t ul = strlen(a->user), pl = strlen(pw);

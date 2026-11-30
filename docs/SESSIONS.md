@@ -85,8 +85,12 @@ watching, it goes back to the GPU on its own. It was like that in M7 too.
      Control" node (`input_is_system_keys` in `server/src/inputkind.h`). The session doesn't grab these, because
      logind reads the power key from the same `gpio-keys` node, and passes on only the keys
      `keygrab_system_key` lists (volume, mute, player, brightness, keyboard light, Print Screen), never
-     `KEY_POWER`. A "Power Button" (power key only) or a "Video Bus" (brightness only, which the kernel's ACPI
-     video driver may change by itself) is still left alone. What logind does with the power key is Settings →
+     `KEY_POWER`. A "Power Button" (power key only) is still left alone. Since issue #298 a laptop's ACPI "Video
+     Bus" (brightness keys only) is one too, because with the panel's own backlight (`intel_backlight`,
+     `amdgpu_bl0`) the kernel only reports those keys; it stays closed where the kernel's ACPI video driver steps the
+     brightness itself (`video.brightness_switch_enabled=Y` and an `acpi_video*` backlight,
+     `input_kernel_steps_brightness`), and the same brightness press from the keyboard and the Video Bus within
+     100 ms counts once (`input_brightness_echo`). What logind does with the power key is Settings →
      Energy's choice; on a tablet (SMBIOS chassis 30 or 32) a tap sleeps and a 5 s hold shuts down by default,
      elsewhere a press shuts down (SETTINGS.md, "Power button and lid").
 2. **It passes them to the session** with `RP_DISPLAY`, over its socket (`SCM_RIGHTS`). The
@@ -246,7 +250,7 @@ an admin helper. Its runtime is in `/run/lordos/greeter` and its home in
   - the keyboard, if the system has several (`/etc/default/keyboard`);
   - Restart and Shut Down. If there are open sessions, they ask for confirmation.
 - A wrong password shakes the field. After many attempts, it asks you to wait.
-- **Its scale (#242, in development after 0.8.9.5-beta):** each display opens at its recommended scale, except the one
+- **Its scale (#242, since 0.8.9.6):** each display opens at its recommended scale, except the one
   an administrator chose in Settings → Displays → "Use this scale on the login screen", which opens at that scale for
   every user (`/var/lib/lordos/greeter-scale`, `LORD_MAIN_SCALE`; only an administrator's session may change it, checked
   by lord-sessiond as root; see `docs/DISPLAYS.md`, "The login screen's scale"). The lock screen is this same login
@@ -672,7 +676,7 @@ session. Everything that changes something goes through closed `admin.c` actions
   cycle with several real monitors was exercised on one PC with a Radeon RX 580 (amdgpu) and three monitors:
   it brought 0.8.8.6's login screen on the chosen main display and 0.8.8.7's hand-off with a black frame and
   CLOSEFB, so DisplayPort monitors keep their signal across lock, logout and login. Sessions on real hardware are
-  known from 31 machines ([HARDWARE-REPORT.md](HARDWARE-REPORT.md)): Intel graphics from Ironlake to Whiskey Lake,
+  known from 32 machines ([HARDWARE-REPORT.md](HARDWARE-REPORT.md)): Intel graphics from Ironlake to Whiskey Lake,
   Skylake, Tiger Lake (one of them a hybrid laptop with an NVIDIA card), a Raptor Lake Iris Xe, Cherry Trail, Braswell and Gemini Lake, five AMD generations (TeraScale 2 to RDNA 4), laptop panels, four laptops
   with an external monitor, two monitors at 120 Hz (RX 7800 XT), an NVIDIA RTX 3060 on the proprietary driver, drawn
   with the CPU, a GTX 1070 on the proprietary driver, composed on the GPU, and an RTX 5070 Ti on NVIDIA's open kernel modules. Untested: nouveau and NVK, AMD integrated graphics,

@@ -99,7 +99,35 @@ const char *vm_field_type(const VEntry *e, const char *type) {
 
 static int hidden_type(const char *t) { return t && (!strcmp(t, "hidden") || !strcmp(t, "totp") || !strcmp(t, "pin")); }
 
+static char *raw_of(const Vj *j, int tok, const char *def);
+
+int vm_owner_sealed(const char *owner) {
+    return owner && !strcmp(owner, "mail-oauth");
+}
+
+/* x.kr.owner of an "x" object (JSON text) is a sealed owner */
+static int x_sealed(const char *x, size_t n) {
+    if (!x || !n) return 0;
+    Vj j;
+    if (vj_parse(&j, x, n)) return 0;
+    char owner[72] = "";
+    int kr = vj_get(&j, 0, "kr");
+    if (vj_type(&j, kr) == VJ_OBJ) vj_getsbuf(&j, kr, "owner", owner, sizeof owner);
+    vj_free(&j);
+    return vm_owner_sealed(owner);
+}
+
+int vm_ui_sealed(const Vj *j, int tok) {
+    int x = vj_type(j, tok) == VJ_OBJ ? vj_get(j, tok, "x") : -1;
+    if (vj_type(j, x) != VJ_OBJ) return 0;
+    char *raw = raw_of(j, x, "{}");
+    int r = raw && x_sealed(raw, strlen(raw));
+    sm_free(raw);
+    return r;
+}
+
 void vm_refresh(VEntry *e) {
+    e->sealed = e->x ? x_sealed(e->x, strlen(e->x)) : 0;
     VjB b;
     vb_init(&b);
     vb_raw(&b, e->title ? e->title : "");
@@ -423,6 +451,7 @@ void vm_list_json(VjB *b, const VModel *m) {
     char tmp[64];
     for (int i = 0; i < m->n; i++) {
         const VEntry *e = m->e[i];
+        if (e->sealed) continue;                    /* lord-server's own items: never listed */
         vb_sep(b);
         vb_open(b, '{');
         vb_ks(b, "id", e->id);
@@ -464,7 +493,7 @@ void vm_search_json(VjB *b, const VModel *m, const char *q, int max) {
     int found = 0;
     for (int i = 0; i < m->n && found < max; i++) {
         const char *s = m->e[i]->fold;
-        if (!s) continue;
+        if (!s || m->e[i]->sealed) continue;
         int ok = 1;
         for (int w = 0; w < nw && ok; w++) if (!strstr(s, words[w])) ok = 0;
         if (!ok) continue;

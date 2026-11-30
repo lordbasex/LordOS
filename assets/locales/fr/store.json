@@ -372,5 +372,16 @@
   "settings.webManage": "Profils, autorisations et espace de chaque app web",
   "settings.flathubOff": "Désactiver Flathub dans la Boutique. Les apps installées depuis Flathub restent.",
   "updates.qemuTitle": "Des machines suspendues pourraient ne pas reprendre après cette mise à jour ({count})",
-  "updates.qemuText": "Cette mise à jour change QEMU, et une session enregistrée par une version de QEMU peut ne pas se charger dans une autre. Éteignez ces machines d'abord, ou choisissez Reprendre quand même ou Abandonner l'état enregistré au démarrage."
+  "updates.qemuText": "Cette mise à jour change QEMU, et une session enregistrée par une version de QEMU peut ne pas se charger dans une autre. Éteignez ces machines d'abord, ou choisissez Reprendre quand même ou Abandonner l'état enregistré au démarrage.",
+  "native.aiImage.name": "Outils d’image IA de LordOS",
+  "native.aiImage.summary": "Agrandissez vos images quatre fois avec du détail (Real-ESRGAN), directement sur votre ordinateur.",
+  "native.machines.name": "Machines",
+  "native.machines.summary": "D'autres systèmes d'exploitation dans des fenêtres, chaque machine dans son propre bac à sable.",
+  "native.databases.name": "Bases de données",
+  "native.databases.summary": "Un client MySQL et MariaDB : favoris, structure, contenu, requêtes et une console, chaque connexion dans son propre bac à sable.",
+  "native.cat.system": "Système",
+  "native.cat.development": "Développement",
+  "native.cat.media": "Médias",
+  "native.cat.voice": "Voix",
+  "native.machinesRunning": "Une machine virtuelle est en marche. Éteignez-la dans Machines avant de supprimer l'app : supprimer n'arrête jamais une machine en marche."
 }

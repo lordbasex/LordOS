@@ -86,7 +86,7 @@ function PermSection({ perm, glyph, color }) {
     <Section icon={<PermBadge glyph={glyph} color={color} />} title={tr(`privacy.perm.${perm}`)} footer={tr(`privacy.permHint.${perm}`)}>
       {apps.map(([id, name]) => (
         <SettingRow key={id} label={name} hint={BY_IDENTITY.has(perm) ? shortcutsWhoText(id) || undefined : undefined}>
-          <Segmented small value={perms.get(id, perm)} onChange={(s) => perms.set(id, perm, s)}
+          <Segmented small final value={perms.get(id, perm)} onChange={(s) => perms.set(id, perm, s)}
             options={permChoices(perms.builtinDefault(id, perm)).map((k) => [k, tr(LABEL[k])])} />
         </SettingRow>
       ))}
@@ -118,7 +118,7 @@ function ShareSection({ perm }) {
     <Section icon={<PermBadge glyph="▣" color="#ff453a" />} title={tr(`privacy.perm.${perm}`)} footer={tr(`privacy.permHint.${perm}`)}>
       {list.map((g) => (
         <SettingRow key={g.id} label={g.id.replace(/^(desktop|lpk|flatpak):/, '')} hint={g.exe}>
-          <Segmented value={g.state} onChange={(v) => share.set(g.id, perm, v, g.exe)}
+          <Segmented final value={g.state} onChange={(v) => share.set(g.id, perm, v, g.exe)}
             options={[['allow', tr('privacy.allowShort')], ['ask', tr('privacy.askShort')], ['deny', tr('privacy.denyShort')]]} />
         </SettingRow>
       ))}

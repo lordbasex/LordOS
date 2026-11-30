@@ -102,5 +102,7 @@
   "lists.name.scam": "Oplichtingssites",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Verborgen cryptomining",
-  "lists.name.attackers": "Aanvallende adressen"
+  "lists.name.attackers": "Aanvallende adressen",
+  "lists.name.netapi-phishing": "Phishing- en oplichtingssites (dagelijks bijgewerkt)",
+  "lists.name.netapi-attackers": "Aanvallende adressen (laatste 48 uur)"
 }

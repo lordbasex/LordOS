@@ -14,7 +14,11 @@ export const accents = {
   grafito: '#5f6b7a',
 };
 
-export const wallpapers = lordosWallpapers;
+// Luna's own picture (theme.json "wallpaper": { "id" }) is Paper hills from LordOS's wallpaper catalog; its 1080p copy is
+// bundled here, so it shows while Settings → Wallpaper hasn't downloaded the catalog's (sdk/wallpapers.js findWallpaper)
+export const wallpapers = [...lordosWallpapers,
+  { id: 'abstract-07-paper-hills', category: 'luna', name: 'Paper hills', src: 'assets/paper-hills.jpg', thumb: 'assets/thumbs/paper-hills.jpg',
+    variants: [{ w: 1920, h: 1080, src: 'assets/paper-hills.jpg' }] }];
 
 export function makeTheme({ mode, accent }) {
   const dark = mode === 'dark';
@@ -46,6 +50,7 @@ export function makeTheme({ mode, accent }) {
     buttonBorder: true,
     popupBg: dark ? '#2a2f38' : '#ffffff',
     gtkButtons: ':minimize,maximize,close',
+    gtkButtonStyle: 'round',     // its raised, colored buttons are nearer GTK's LordOS theme than the flat one
     scrollThumb: dark ? '#4a5260' : '#c3d3fd', scrollThumbHover: dark ? '#5c6575' : '#b0c6fb',
     scrollThumbBorder: dark ? '#23272e' : '#ffffff', scrollRadius: 3,
     // richer tokens (sdk/theme.js): soft toolbars, raised buttons, a border per state

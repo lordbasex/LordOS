@@ -102,5 +102,7 @@
   "lists.name.scam": "詐騙網站",
   "lists.name.ransomware": "勒索軟體",
   "lists.name.cryptomining": "隱藏的加密貨幣挖礦",
-  "lists.name.attackers": "攻擊來源位址"
+  "lists.name.attackers": "攻擊來源位址",
+  "lists.name.netapi-phishing": "網路釣魚與詐騙網站(每日更新)",
+  "lists.name.netapi-attackers": "攻擊來源位址(最近 48 小時)"
 }

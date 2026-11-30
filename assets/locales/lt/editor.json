@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Eiti į eilutę…",
   "cmd.indent": "Didinti įtrauką",
   "cmd.language": "Kalba…",
+  "cmd.wrap": "Laužyti ilgas eilutes",
   "cmd.moveDown": "Perkelti eilutę žemyn",
   "cmd.moveUp": "Perkelti eilutę aukštyn",
   "cmd.new": "Naujas",

@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lordos.org/themes/catalog.schema.json",
+  "title": "LordOS desktop styles catalog",
+  "description": "lordos.org/themes/catalog.json: every desktop style LordOS lists, official and community. Signed by the LordOS release key (catalog.json.sig, base64 Ed25519 over the exact bytes). Design: docs/design/THEMES-CATALOG.md. Written by tools/themes-catalog.mjs, which validates against this file; lord-server's C parser enforces the same limits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "kind", "sequence", "updated", "expires", "categories", "themes"],
+  "properties": {
+    "format": { "const": 1 },
+    "kind": { "const": "lordos-themes-catalog", "description": "Binds the signature to this purpose: a signed code manifest or SHA256SUMS can never pass as a catalog." },
+    "sequence": { "type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Raised by one at every publication. A client refuses a catalog whose sequence is lower than the highest it has accepted, and one with the same sequence but other bytes." },
+    "updated": { "$ref": "#/$defs/timestamp", "description": "When the catalog was generated (UTC)." },
+    "expires": { "$ref": "#/$defs/timestamp", "description": "After this a client still uses the copy but says it may be out of date (freeze protection). The tool sets updated + 90 days." },
+    "categories": {
+      "type": "array", "minItems": 1, "maxItems": 32,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "name": { "$ref": "#/$defs/text40" }
+        }
+      }
+    },
+    "themes": {
+      "type": "array", "minItems": 1, "maxItems": 256,
+      "items": { "$ref": "#/$defs/theme" }
+    },
+    "revoked": {
+      "type": "array", "maxItems": 256,
+      "description": "Community theme archives withdrawn after review. A LordOS that installed one of these (by sha256) turns it off and tells the person why.",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "sha256", "reason"],
+        "properties": {
+          "id": { "$ref": "#/$defs/themeId" },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "reason": { "enum": ["security", "broken", "license", "author-request"] }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": { "type": "string", "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$" },
+    "slug": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+    "themeId": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,25}$", "description": "The theme's folder id: lord-themec takes [A-Za-z0-9_-]{1,26}; the catalog narrows it to lowercase." },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){0,5}(-[0-9A-Za-z.]{1,20})?(\\+[0-9A-Za-z.]{1,20})?$", "maxLength": 40 },
+    "lordosVersion": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+){1,5}$" },
+    "line80": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$" },
+    "langs": {
+      "description": "LordOS's 35 interface languages (assets/locales). en, es and pt are required; the others fall back to English in Appearance.",
+      "type": "string",
+      "enum": ["en", "es", "pt", "fr", "it", "lt", "id", "ja", "de", "hi", "ms", "bn", "zh-Hans", "zh-Hant", "uk", "pl", "ar", "vi", "sv", "el", "nl", "tr", "hu", "fa", "ru", "ro", "fi", "ur", "bg", "ko", "th", "az", "ca", "fil", "sw"]
+    },
+    "text40": {
+      "type": "object", "required": ["en", "es", "pt"], "propertyNames": { "$ref": "#/$defs/langs" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$" }
+    },
+    "text280": {
+      "type": "object", "required": ["en", "es", "pt"], "propertyNames": { "$ref": "#/$defs/langs" },
+      "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 280, "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$" }
+    },
+    "points": {
+      "type": "object", "required": ["en", "es", "pt"], "propertyNames": { "$ref": "#/$defs/langs" },
+      "additionalProperties": {
+        "type": "array", "minItems": 1, "maxItems": 5,
+        "items": { "type": "string", "minLength": 1, "maxLength": 90, "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$" }
+      }
+    },
+    "githubUrl": { "type": "string", "maxLength": 300, "pattern": "^https://github\\.com/lordbasex/LordOS-themes-(official|community)/[A-Za-z0-9._/@+-]+$" },
+    "image": {
+      "type": "object", "additionalProperties": false, "required": ["url", "size", "sha256"],
+      "properties": {
+        "url": { "type": "string", "maxLength": 300, "pattern": "^https://raw\\.githubusercontent\\.com/lordbasex/LordOS-themes-(official|community)/[0-9a-f]{40}/[a-z0-9_-]+/screenshots/(dark|light)\\.(png|jpg)$", "description": "Pinned to a commit, so the bytes never change under the hash." },
+        "size": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "galleryImage": {
+      "type": "object", "additionalProperties": false, "required": ["url", "size", "sha256"],
+      "properties": {
+        "url": { "type": "string", "maxLength": 300, "pattern": "^https://raw\\.githubusercontent\\.com/lordbasex/LordOS-themes-(official|community)/[0-9a-f]{40}/[a-z0-9_-]+/screenshots/(dark|light)-[1-8]\\.(png|jpg)$", "description": "Pinned to a commit, so the bytes never change under the hash." },
+        "size": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "official", "author", "license", "version", "minLordOS", "categories", "description", "points", "shots", "repo"],
+      "properties": {
+        "id": { "$ref": "#/$defs/themeId" },
+        "name": { "$ref": "#/$defs/line80" },
+        "official": { "type": "boolean", "description": "true: made by LordOS, comes with LordOS (no zip). false: a community theme, installed from its zip and run with the restricted API." },
+        "author": { "$ref": "#/$defs/line80" },
+        "organization": { "type": "string", "minLength": 1, "maxLength": 60, "pattern": "^[^\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]+$" },
+        "license": { "type": "string", "maxLength": 120, "pattern": "^[A-Za-z0-9.+-]+( (OR|AND|WITH) [A-Za-z0-9.+-]+){0,3}$" },
+        "version": { "$ref": "#/$defs/version" },
+        "minLordOS": { "$ref": "#/$defs/lordosVersion" },
+        "categories": { "type": "array", "minItems": 1, "maxItems": 6, "uniqueItems": true, "items": { "$ref": "#/$defs/slug" } },
+        "description": { "$ref": "#/$defs/text280" },
+        "points": { "$ref": "#/$defs/points" },
+        "wallpaper": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,47}$", "description": "The id in LordOS's wallpaper catalog (assets/wallpapers/index.json or motion.json) the theme uses while the person hasn't chosen one: theme.json \"wallpaper\": { \"id\" }." },
+        "sketch": { "type": "array", "maxItems": 6, "uniqueItems": true, "items": { "enum": ["menubar", "dock", "taskbar", "rail", "pills", "frame"] }, "description": "theme.json's sketch flags, for drawn previews." },
+        "shots": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "dark": { "$ref": "#/$defs/image" }, "light": { "$ref": "#/$defs/image" } }
+        },
+        "gallery": {
+          "type": "object", "additionalProperties": false,
+          "description": "(0.8.9.6.3, additive) More real screenshots per mode for lordos.org/themes/: screenshots/<mode>-<n>.(png|jpg), n counting from 1 in order. lord-server checks them and leaves them out of Appearance's copy; shots stays the cover.",
+          "properties": {
+            "dark": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/galleryImage" } },
+            "light": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/galleryImage" } }
+          }
+        },
+        "repo": { "$ref": "#/$defs/githubUrl" },
+        "zip": {
+          "type": "object", "additionalProperties": false, "required": ["url", "size", "sha256"],
+          "properties": {
+            "url": { "type": "string", "maxLength": 300, "pattern": "^https://github\\.com/lordbasex/LordOS-themes-community/releases/download/[a-z0-9_-]+-[0-9A-Za-z.+-]+/[a-z0-9_-]+-[0-9A-Za-z.+-]+\\.zip$" },
+            "size": { "type": "integer", "minimum": 22, "maximum": 33554432, "description": "lord-themec takes at most 32 MB." },
+            "sha256": { "$ref": "#/$defs/sha256" }
+          }
+        }
+      }
+    }
+  }
+}

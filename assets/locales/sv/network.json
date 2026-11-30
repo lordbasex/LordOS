@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} – Ansluten",
   "wifi.connect": "Anslut",
   "wifi.notInRange": "Inte inom räckhåll",
-  "wifi.knownFooter": "LordOS ansluter själv till ett sparat nätverk när det är inom räckhåll. Glöm tar bort nätverket och dess lösenord från den här datorn."
+  "wifi.knownFooter": "LordOS ansluter själv till ett sparat nätverk när det är inom räckhåll. Glöm tar bort nätverket och dess lösenord från den här datorn.",
+  "wifi.joinHidden": "Anslut till dolt nätverk…",
+  "wifi.hiddenTitle": "Anslut till ett dolt nätverk",
+  "wifi.hiddenHint": "Ett dolt nätverk sänder inte ut sitt namn. Skriv namnet exakt som det är inställt i routern, inklusive versaler.",
+  "wifi.ssid": "Nätverksnamn",
+  "wifi.security": "Säkerhet",
+  "wifi.secNone": "Ingen",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "dolt",
+  "wifi.errSsidEmpty": "Skriv nätverkets namn.",
+  "wifi.errSsidChars": "Nätverksnamnet innehåller tecken som inte kan användas.",
+  "wifi.errSsidLong": "Nätverksnamnet är för långt: högst 32 byte (å, ä, ö och emoji tar mer än en).",
+  "wifi.errSecurity": "Välj nätverkets säkerhet.",
+  "wifi.errPassChars": "Lösenordet innehåller tecken som inte kan användas.",
+  "wifi.errPassShort": "Lösenordet måste ha minst 8 tecken.",
+  "wifi.errPassLong": "Lösenordet är för långt för den här säkerheten."
 }

@@ -20,6 +20,7 @@ assets/locales/*.tgz
 /logs/
 /code-manifest.json
 /code-manifest.sig
+/code-manifest.d/
 /assets/hwreport/snapshot.json.sig
 # the desktop imager's builds (desktop/imager, docs/IMAGER.md)
 desktop/imager/target/
@@ -30,4 +31,5 @@ HANDOFF.md
 themes/*/theme.vm-e2e.bundle.js
 themes/*/code-manifest.vm-e2e.json
 third_party/audiocpp/
+third_party/ncnn/
 themes/*/theme.bundle.js.map

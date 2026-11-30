@@ -23,6 +23,7 @@
 #include "../media/imgops.h"
 #include "../doc/doc.h"
 #include "../doc/proto.h"
+#include "../upscale/upsproto.h"
 #include "../sec/json.h"
 #include "../sec/perms.h"
 #include "../sec/restrict.h"
@@ -614,6 +615,174 @@ static JSValue f_ocr(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     return o;
 }
 
+/* ---- image upscaling (docs/AI.md "Image"; AGENTS.md "lord-upscale", approved 2026-11-28) ----
+ * The pixels of a decoded picture (lord.media.image, lord-media's MW_IMAGE) go to the confined lord-upscale helper in a
+ * sealed memfd, with the models folder as a read-only fd; never a path. One session (one helper process) per job, at
+ * most UPS_JOBS at once; cancelling closes the session (the helper is killed). The answer is checked against what was
+ * asked (ups_check_reply: exactly the size ups_out_size gives) before it becomes a picture again. */
+#define UPS_MODELS_DIR "/usr/share/lordos/ai/esrgan"
+#define UPS_JOBS 2
+static struct { int sid; UpsReq q; char app[MEDIA_APP_MAX]; int agent; } ups_jobs[UPS_JOBS];
+
+/* the model's two files: regular, root's, writable by nobody else (what the package installed) */
+static int ups_model_installed(int model) {
+    const char *f[2] = { ups_model_param(model), ups_model_bin(model) };
+    for (int i = 0; i < 2; i++) {
+        char p[256];
+        struct stat st;
+        if (!f[i]) return 0;
+        snprintf(p, sizeof p, "%s/%s", UPS_MODELS_DIR, f[i]);
+        if (lstat(p, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0 || (st.st_mode & 022) || st.st_size < 1) return 0;
+    }
+    return 1;
+}
+
+/* upscaleModels() → the installed models' names (["x4plus", "x4plus-anime"]), [] when the helper itself is missing */
+static JSValue f_upscale_models(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    JSValue a = JS_NewArray(c);
+    uint32_t n = 0;
+    if (!doc_upscale_available())
+        for (int m = 1; m < UPS_MODEL_COUNT; m++) if (ups_model_installed(m)) JS_SetPropertyUint32(c, a, n++, JS_NewString(c, ups_model_name(m)));
+    return a;
+}
+
+/* upscaleSize(width, height) → { width, height } of the result, or null when the picture is too large or empty */
+static JSValue f_upscale_size(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int w = argc > 1 ? arg_int_in(c, argv[0], 1, 1 << 20, 0) : 0, h = argc > 1 ? arg_int_in(c, argv[1], 1, 1 << 20, 0) : 0;
+    int ow, oh;
+    if (!w || !h || ups_out_size(w, h, &ow, &oh)) return JS_NULL;
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "width", JS_NewInt32(c, ow));
+    JS_SetPropertyStr(c, o, "height", JS_NewInt32(c, oh));
+    return o;
+}
+
+/* upscale(id, model, { cpu }) → { sid, req } of a lord-upscale request (the SDK waits for it: media.upscale). cpu: true
+ * keeps the job on the processor (else the GPU's render nodes are in its sandbox and it uses Vulkan when it can). */
+static JSValue f_upscale(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    MediaSrc *s = argc >= 2 ? media_src_get(arg_id(c, argv[0])) : NULL;
+    if (s && !media_src_exportable(s)) return js_throw_code(c, "media.protectedWindow", NULL);
+    if (agent_capture(c, s)) return JS_EXCEPTION;
+    if (!s || !s->px || (s->kind != SK_CAPTURE && s->kind != SK_IMAGE) || s->w < 1 || s->h < 1) return js_throw_code(c, "media.invalidArguments", NULL);
+    const char *name = JS_ToCString(c, argv[1]);
+    int model = ups_model_id(name);
+    if (name) JS_FreeCString(c, name);
+    if (!model) return js_throw_code(c, "media.invalidArguments", NULL);
+    if (!ups_model_installed(model)) return js_throw_code(c, "media.upscaleNoModel", NULL);
+    UpsReq q = { .w = s->w, .h = s->h, .model = model };
+    if (ups_out_size(s->w, s->h, &q.out_w, &q.out_h)) return js_throw_code(c, "media.upscaleTooLarge", NULL);
+    int slot = -1;
+    for (int i = 0; i < UPS_JOBS && slot < 0; i++) if (ups_jobs[i].sid <= 0 || !doc_alive(ups_jobs[i].sid)) slot = i;
+    if (slot < 0) return js_throw_code(c, "media.upscaleBusy", NULL);
+    if (ups_jobs[slot].sid > 0) doc_close(ups_jobs[slot].sid);
+    ups_jobs[slot].sid = 0;
+    JSValueConst o = argc > 2 ? argv[2] : JS_UNDEFINED;
+    int cpu = 0, gpu = 0;
+    if (JS_IsObject(o)) { JSValue v = JS_GetPropertyStr(c, o, "cpu"); cpu = JS_ToBool(c, v) > 0; JS_FreeValue(c, v); }
+    for (int i = 128; !cpu && !gpu && i < 136; i++) {      /* a render node: the job may use the GPU */
+        char p[32];
+        snprintf(p, sizeof p, "/dev/dri/renderD%d", i);
+        gpu = !access(p, F_OK);
+    }
+    int dir = open(UPS_MODELS_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dir < 0) return js_throw_code(c, "media.upscaleNoModel", NULL);
+    DocInitFd init = { dir, "ro" };
+    int sid = doc_session(gpu ? "upscale-gpu" : "upscale", &init, 1);
+    if (sid <= 0) return js_throw_code(c, "media.upscaleUnavailable", NULL);
+    char json[160];
+    size_t jl = ups_format_request(&q, json, sizeof json);
+    int fd = jl ? media_memfd_from_pixels(s->px, s->w, s->h) : -1;
+    if (fd < 0) { doc_close(sid); return js_throw_code(c, "media.captureFailed", NULL); }
+    /* no deadline of its own: killed when a tile takes over a minute (doc.c's idle deadline, renewed by each DR_PROG) */
+    int req = doc_request(sid, DQ_UPSCALE, json, jl, &fd, 1, 0, 0);
+    if (req <= 0) { doc_close(sid); return js_throw_code(c, "media.upscaleUnavailable", NULL); }
+    ups_jobs[slot].sid = sid;
+    ups_jobs[slot].q = q;
+    ups_jobs[slot].agent = s->agent_cap;
+    snprintf(ups_jobs[slot].app, sizeof ups_jobs[slot].app, "%s", s->app);
+    JSValue r = JS_NewObject(c);
+    JS_SetPropertyStr(c, r, "sid", JS_NewInt32(c, sid));
+    JS_SetPropertyStr(c, r, "req", JS_NewInt32(c, req));
+    JS_SetPropertyStr(c, r, "width", JS_NewInt32(c, q.out_w));
+    JS_SetPropertyStr(c, r, "height", JS_NewInt32(c, q.out_h));
+    return r;
+}
+
+static int ups_job_of(int sid) {
+    for (int i = 0; i < UPS_JOBS; i++) if (sid > 0 && ups_jobs[i].sid == sid) return i;
+    return -1;
+}
+
+/* upscaleTake(sid, image, data) → { id, backend, device } — the helper's answer (the doc image handle and the JSON of its
+ * "img" event) checked and made a new picture; the session is closed. null when the answer isn't what was asked. */
+static JSValue f_upscale_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t sid = 0, img = 0;
+    if (argc < 3 || JS_ToInt32(c, &sid, argv[0]) || JS_ToInt32(c, &img, argv[1])) return JS_NULL;
+    int j = ups_job_of(sid);
+    if (j < 0) { if (img > 0) doc_image_release(img); return JS_NULL; }
+    JSValue str = JS_JSONStringify(c, argv[2], JS_UNDEFINED, JS_UNDEFINED);
+    const char *data = JS_IsString(str) ? JS_ToCString(c, str) : NULL;
+    char backend[16] = "", device[96] = "";
+    int ok = data && !ups_check_reply(data, strlen(data), &ups_jobs[j].q, backend, sizeof backend);
+    if (ok && !strcmp(backend, "vulkan")) {              /* the device's name: the same closed set of characters */
+        JDoc d = { 0 };
+        const char *dv = !json_parse(data, strlen(data), &d, NULL, 0) ? json_str(d.root, "device") : NULL;
+        size_t k = 0;
+        for (; dv && dv[k] && k < 80; k++) {
+            char ch = dv[k];
+            device[k] = isalnum((unsigned char)ch) || strchr(" .-_+/()", ch) ? ch : '?';
+        }
+        device[k] = 0;
+        json_free(&d);
+    }
+    if (data) JS_FreeCString(c, data);
+    JS_FreeValue(c, str);
+    MediaSrc *n = NULL;
+    if (ok) {
+        int w = 0, h = 0;
+        const uint32_t *px = doc_image_lock(img, &w, &h);
+        if (px && w == ups_jobs[j].q.out_w && h == ups_jobs[j].q.out_h && (n = media_src_new(SK_CAPTURE, ups_jobs[j].app))) {
+            n->px = malloc((size_t)w * h * 4);
+            if (!n->px) { media_src_close(n); n = NULL; }
+            else {
+                memcpy(n->px, px, (size_t)w * h * 4);
+                n->w = w;
+                n->h = h;
+                n->opaque = 1;
+                for (size_t i = 0; i < (size_t)w * h && n->opaque; i++) n->opaque = n->px[i] >> 24 == 255;
+                n->agent_cap = ups_jobs[j].agent;
+                n->frame_seq = 1;
+            }
+        }
+        doc_image_unlock();
+    }
+    if (img > 0) doc_image_release(img);
+    doc_close(sid);
+    ups_jobs[j].sid = 0;
+    if (!n) return JS_NULL;
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "id", JS_NewInt32(c, n->id));
+    JS_SetPropertyStr(c, o, "backend", JS_NewString(c, backend));
+    JS_SetPropertyStr(c, o, "device", JS_NewString(c, device));
+    return o;
+}
+
+/* upscaleCancel(sid): the job stops (its helper is killed) */
+static JSValue f_upscale_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t sid = 0;
+    if (argc < 1 || JS_ToInt32(c, &sid, argv[0])) return JS_FALSE;
+    int j = ups_job_of(sid);
+    if (j < 0) return JS_FALSE;
+    doc_close(sid);
+    ups_jobs[j].sid = 0;
+    return JS_TRUE;
+}
+
 /* rotate(id, quarterTurns) → id of a new picture turned clockwise (-3..3). */
 static JSValue f_rotate(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
@@ -1011,6 +1180,11 @@ static const JSCFunctionListEntry media_funcs[] = {
     JS_CFUNC_DEF("ocr", 2, f_ocr),
     JS_CFUNC_DEF("resize", 3, f_resize),
     JS_CFUNC_DEF("rotate", 2, f_rotate),
+    JS_CFUNC_DEF("upscaleModels", 0, f_upscale_models),
+    JS_CFUNC_DEF("upscaleSize", 2, f_upscale_size),
+    JS_CFUNC_DEF("upscale", 3, f_upscale),
+    JS_CFUNC_DEF("upscaleTake", 3, f_upscale_take),
+    JS_CFUNC_DEF("upscaleCancel", 1, f_upscale_cancel),
     JS_CFUNC_DEF("annotate", 3, f_annotate),
     JS_CFUNC_DEF("saveImage", 3, f_save_image),
     JS_CFUNC_DEF("copyImage", 1, f_copy_image),

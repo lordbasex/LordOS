@@ -1,0 +1,347 @@
+{
+  "format": 1,
+  "kind": "lordos-themes-catalog",
+  "sequence": 1,
+  "updated": "2026-11-28T16:41:59Z",
+  "expires": "2027-02-26T16:41:59Z",
+  "categories": [
+    {
+      "id": "familiar",
+      "name": {
+        "en": "Familiar",
+        "es": "Conocidos",
+        "pt": "Conhecidos"
+      }
+    },
+    {
+      "id": "productivity",
+      "name": {
+        "en": "Productivity",
+        "es": "Productividad",
+        "pt": "Produtividade"
+      }
+    },
+    {
+      "id": "minimal",
+      "name": {
+        "en": "Minimal",
+        "es": "Minimalistas",
+        "pt": "Minimalistas"
+      }
+    },
+    {
+      "id": "retro",
+      "name": {
+        "en": "Retro",
+        "es": "Retro",
+        "pt": "Retrô"
+      }
+    },
+    {
+      "id": "anime",
+      "name": {
+        "en": "Anime",
+        "es": "Anime",
+        "pt": "Anime"
+      }
+    }
+  ],
+  "themes": [
+    {
+      "id": "default",
+      "name": "Flow",
+      "official": true,
+      "author": "Federico Pereira",
+      "organization": "IPERFEX",
+      "license": "MIT",
+      "version": "0.8.9.6.2",
+      "minLordOS": "0.8.9.6.2",
+      "categories": [
+        "familiar"
+      ],
+      "description": {
+        "en": "A menu bar on top and a Dock at the bottom, with soft glass and rounded corners. Open it and you already know how to use it.",
+        "es": "Una barra de menús arriba y un Dock abajo, con vidrio suave y esquinas redondeadas. Lo abrís y ya sabés usarlo.",
+        "pt": "Uma barra de menus em cima e um Dock embaixo, com vidro suave e cantos arredondados. Você abre e já sabe usar."
+      },
+      "points": {
+        "en": [
+          "A Dock that magnifies, with each app's actions",
+          "An app launcher and the Control Center",
+          "Snap windows to the edges of the screen"
+        ],
+        "es": [
+          "Un Dock con lupa y las acciones de cada app",
+          "Un lanzador de apps y el Centro de control",
+          "Ventanas que se acomodan en los bordes de la pantalla"
+        ],
+        "pt": [
+          "Um Dock com ampliação e as ações de cada app",
+          "Um lançador de apps e a Central de controle",
+          "Janelas que se encaixam nas bordas da tela"
+        ]
+      },
+      "wallpaper": "lumo-celestial",
+      "sketch": [
+        "menubar",
+        "dock"
+      ],
+      "shots": {
+        "dark": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow/screenshots/dark.png",
+          "size": 1106278,
+          "sha256": "0b8f2efd94e1fa72a93a1d77bf956106b2db740bf4e33cf20e1aa15e01fce8b0"
+        }
+      },
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/flow"
+    },
+    {
+      "id": "classic",
+      "name": "Classic",
+      "official": true,
+      "author": "Federico Pereira",
+      "organization": "IPERFEX",
+      "license": "MIT",
+      "version": "0.8.9.6.2",
+      "minLordOS": "0.8.9.6.2",
+      "categories": [
+        "familiar"
+      ],
+      "description": {
+        "en": "Everything in one bar at the bottom: the start menu with search, your open windows and quick settings.",
+        "es": "Todo en una barra abajo: el menú de inicio con búsqueda, tus ventanas abiertas y los ajustes rápidos.",
+        "pt": "Tudo numa barra embaixo: o menu iniciar com busca, suas janelas abertas e as configurações rápidas."
+      },
+      "points": {
+        "en": [
+          "A start menu with search",
+          "Quick settings by the clock",
+          "A taskbar on every display"
+        ],
+        "es": [
+          "Un menú de inicio con búsqueda",
+          "Ajustes rápidos junto al reloj",
+          "Una barra de tareas en cada pantalla"
+        ],
+        "pt": [
+          "Um menu iniciar com busca",
+          "Configurações rápidas ao lado do relógio",
+          "Uma barra de tarefas em cada tela"
+        ]
+      },
+      "wallpaper": "royal-waves",
+      "sketch": [
+        "taskbar"
+      ],
+      "shots": {
+        "dark": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/classic/screenshots/dark.png",
+          "size": 1162378,
+          "sha256": "127c49e258b23271416b262aa6f1f37a168ebdb53ce46361650dba731256297b"
+        }
+      },
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/classic"
+    },
+    {
+      "id": "workspaces",
+      "name": "Workspaces",
+      "official": true,
+      "author": "Federico Pereira",
+      "organization": "IPERFEX",
+      "license": "MIT",
+      "version": "0.8.9.6.2",
+      "minLordOS": "0.8.9.6.2",
+      "categories": [
+        "productivity"
+      ],
+      "description": {
+        "en": "Your work is not a pile of windows: it's a set of things you're doing. Each activity has its own apps and layout.",
+        "es": "Tu trabajo no es una pila de ventanas: es un conjunto de cosas que estás haciendo. Cada actividad tiene sus apps y su disposición.",
+        "pt": "Seu trabalho não é uma pilha de janelas: é um conjunto de coisas que você está fazendo. Cada atividade tem seus apps e seu layout."
+      },
+      "points": {
+        "en": [
+          "Up to nine activities, each with its own apps",
+          "Six layouts per display, every screen its own",
+          "Widgets that read nothing while you can't see them"
+        ],
+        "es": [
+          "Hasta nueve actividades, cada una con sus apps",
+          "Seis disposiciones por pantalla, cada una la suya",
+          "Widgets que no leen nada mientras no los ves"
+        ],
+        "pt": [
+          "Até nove atividades, cada uma com seus apps",
+          "Seis layouts por tela, cada tela com o seu",
+          "Widgets que não leem nada enquanto você não os vê"
+        ]
+      },
+      "wallpaper": "cyberpunk-panorama",
+      "sketch": [
+        "rail",
+        "pills",
+        "frame"
+      ],
+      "shots": {
+        "dark": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/workspaces/screenshots/dark.png",
+          "size": 999003,
+          "sha256": "4ed325bb036d030bc7827c0b54128a7082ebd9d944124b36ec8cbd4d013b1a31"
+        }
+      },
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/workspaces"
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "official": true,
+      "author": "Federico Pereira",
+      "organization": "IPERFEX",
+      "license": "MIT",
+      "version": "0.8.9.6.2",
+      "minLordOS": "0.8.9.6.2",
+      "categories": [
+        "retro",
+        "familiar"
+      ],
+      "description": {
+        "en": "A tribute to the desktops of 2001, with original art: blue title bars with rounded tops, a green start button on a blue taskbar, and Files with a task pane.",
+        "es": "Un homenaje a los escritorios de 2001, con arte original: barras de título azules con la parte de arriba redondeada, un botón de inicio verde en una barra de tareas azul y Archivos con un panel de tareas.",
+        "pt": "Uma homenagem aos desktops de 2001, com arte original: barras de título azuis com o topo arredondado, um botão iniciar verde numa barra de tarefas azul e o Arquivos com um painel de tarefas."
+      },
+      "points": {
+        "en": [
+          "Blue title bars with rounded tops",
+          "A green start button on a blue taskbar",
+          "Files with a task pane"
+        ],
+        "es": [
+          "Barras de título azules con la parte de arriba redondeada",
+          "Un botón de inicio verde en una barra de tareas azul",
+          "Archivos con un panel de tareas"
+        ],
+        "pt": [
+          "Barras de título azuis com o topo arredondado",
+          "Um botão iniciar verde numa barra de tarefas azul",
+          "O Arquivos com um painel de tarefas"
+        ]
+      },
+      "wallpaper": "abstract-07-paper-hills",
+      "sketch": [
+        "taskbar",
+        "frame"
+      ],
+      "shots": {
+        "dark": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-official/26fe231484241a5f2d178b3c2dabec673f7a49ce/luna/screenshots/dark.png",
+          "size": 68888,
+          "sha256": "d49f973b1f061c688086d61abc254e7ad2a343392e6a4789774267e0e9e5dfb1"
+        }
+      },
+      "repo": "https://github.com/lordbasex/LordOS-themes-official/tree/26fe231484241a5f2d178b3c2dabec673f7a49ce/luna"
+    },
+    {
+      "id": "celeste",
+      "name": "Celeste",
+      "official": false,
+      "author": "u/ExcuseOutside4981",
+      "license": "MIT",
+      "version": "1.0.0",
+      "minLordOS": "0.8.9.6.3",
+      "categories": [
+        "anime",
+        "minimal"
+      ],
+      "description": {
+        "en": "A frame around the screen with a side bar and drawers that slide out of its edges. Inspired by Caelestia Shell.",
+        "es": "Un marco alrededor de la pantalla con una barra lateral y cajones que salen de sus bordes. Inspirado en Caelestia Shell.",
+        "pt": "Uma moldura em volta da tela com uma barra lateral e gavetas que deslizam das bordas. Inspirado no Caelestia Shell."
+      },
+      "points": {
+        "en": [
+          "A side bar with your running apps and the clock",
+          "Drawers on the edges: dashboard, launcher and notifications",
+          "Five colour schemes and four surfaces"
+        ],
+        "es": [
+          "Una barra lateral con tus apps abiertas y el reloj",
+          "Cajones en los bordes: panel, lanzador y notificaciones",
+          "Cinco esquemas de color y cuatro superficies"
+        ],
+        "pt": [
+          "Uma barra lateral com seus apps abertos e o relógio",
+          "Gavetas nas bordas: painel, lançador e notificações",
+          "Cinco esquemas de cores e quatro superfícies"
+        ]
+      },
+      "wallpaper": "anime-15-shooting-stars",
+      "sketch": [
+        "rail",
+        "frame"
+      ],
+      "shots": {},
+      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/a27853a64e34b0955b73e174ebed198444908e44/celeste",
+      "zip": {
+        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/celeste-1.0.0/celeste-1.0.0.zip",
+        "size": 86037,
+        "sha256": "5a15b7e608e370f8bc6a10591de4106c8fa9fd659484be4eb64abeb29184cff1"
+      }
+    },
+    {
+      "id": "meridian",
+      "name": "Meridian",
+      "official": false,
+      "author": "TarsiusDev",
+      "organization": "TarsiusDev",
+      "license": "MIT",
+      "version": "1.1.1",
+      "minLordOS": "0.8.9.6.2",
+      "categories": [
+        "minimal"
+      ],
+      "description": {
+        "en": "A dock-free desktop: one floating island at the top with the launcher, minimized windows, now playing and quick settings.",
+        "es": "Un escritorio sin Dock: una isla flotante arriba con el lanzador, las ventanas minimizadas, lo que suena y los ajustes rápidos.",
+        "pt": "Um desktop sem Dock: uma ilha flutuante no topo com o lançador, as janelas minimizadas, o que está tocando e as configurações rápidas."
+      },
+      "points": {
+        "en": [
+          "One island on every display, no Dock",
+          "A launcher with keyboard and right-to-left support",
+          "A calm teal-on-slate palette, in dark and light"
+        ],
+        "es": [
+          "Una isla en cada pantalla, sin Dock",
+          "Un lanzador que se usa con el teclado y de derecha a izquierda",
+          "Una paleta tranquila verde azulado sobre pizarra, en oscuro y claro"
+        ],
+        "pt": [
+          "Uma ilha em cada tela, sem Dock",
+          "Um lançador que funciona com o teclado e da direita para a esquerda",
+          "Uma paleta calma verde-azulado sobre ardósia, no escuro e no claro"
+        ]
+      },
+      "sketch": [
+        "menubar"
+      ],
+      "shots": {
+        "dark": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/0000000000000000000000000000000000000000/meridian/screenshots/dark.png",
+          "size": 569156,
+          "sha256": "4725561c6b84619e0608d74dc1719488089406a378ba0678f4e39884ded19e2c"
+        },
+        "light": {
+          "url": "https://raw.githubusercontent.com/lordbasex/LordOS-themes-community/0000000000000000000000000000000000000000/meridian/screenshots/light.png",
+          "size": 738342,
+          "sha256": "84b3d46c23e309925052fa9d8ec9620160349fd13eb486c0d7a0bf21ffe11662"
+        }
+      },
+      "repo": "https://github.com/lordbasex/LordOS-themes-community/tree/0000000000000000000000000000000000000000/meridian",
+      "zip": {
+        "url": "https://github.com/lordbasex/LordOS-themes-community/releases/download/meridian-1.1.1/meridian-1.1.1.zip",
+        "size": 1093204,
+        "sha256": "483a129d07ed971f4eb442f19d1700174c0b301ec88ba3edf49ea0dc12de22e0"
+      }
+    }
+  ]
+}

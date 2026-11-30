@@ -14,7 +14,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 if (!process.argv[2]) { console.error('usage: idle_rerender_scene.mjs OUT_DIR'); process.exit(2); }
 const outDir = path.resolve(process.argv[2]);
-const ORDER = (process.env.ORDER || 'default,classic,celeste,luna,workspaces,default').split(',');
+const ORDER = (process.env.ORDER || 'default,classic,luna,workspaces,default').split(',');
 const appsPlugin = {
   name: 'lordos-apps',
   setup(b) {

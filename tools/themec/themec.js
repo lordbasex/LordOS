@@ -27,6 +27,14 @@
   const LANGUAGES = ['ar', 'az', 'bg', 'bn', 'ca', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
     'lt', 'ms', 'nl', 'pl', 'pt', 'ro', 'ru', 'sv', 'sw', 'th', 'tr', 'uk', 'ur', 'vi', 'zh-Hans', 'zh-Hant'];
   const CAPABILITIES = ['wifi', 'bluetooth', 'sound', 'battery', 'brightness', 'media', 'notifications'];
+  // (0.8.9.6.3) theme.json "supports": the LordOS settings a theme follows (sdk/thememeta.js SUPPORTS, the same list:
+  // server/tests/theme_supports_test.mjs compares them). A name this LordOS doesn't know is only a warning: a theme made
+  // for a newer one still installs, and Settings drops the name.
+  const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
+    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu'];
+  // (0.8.9.6.3) theme.json "windowMenu": { "opener": [...], "linuxMenuRow": false } (sdk/windowmenumodel.js OPENERS): where
+  // the theme opens the window menu. An opener this LordOS doesn't know is only a warning, as for "supports".
+  const OPENERS = ['icon', 'titlebarRightClick', 'altSpace', 'button', 'menuBar'];
   const THEME_ID = /^[A-Za-z0-9_-]{1,26}$/;
   const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
   const CODE_EXT = ['.js', '.jsx'];
@@ -679,6 +687,33 @@
       else for (const c of m.capabilities) if (!CAPABILITIES.includes(c)) err('capabilities', `"capabilities": "${String(c).slice(0, 40)}" is not one of ${CAPABILITIES.join(', ')}`);
     }
     if (m.minLordOS !== undefined && (typeof m.minLordOS !== 'string' || !/^[0-9]{1,5}(\.[0-9]{1,5}){1,5}$/.test(m.minLordOS))) err('minLordOS', '"minLordOS": a LordOS version such as "0.8.9.6.2"');
+    if (m.mode !== undefined && m.mode !== 'light' && m.mode !== 'dark') err('mode', '"mode": "light" or "dark", the mode the theme starts in');
+    if (m.windowButtonsDefault !== undefined && m.windowButtonsDefault !== 'left' && m.windowButtonsDefault !== 'right') {
+      err('windowButtonsDefault', '"windowButtonsDefault": "left" or "right", where its window buttons go when the person didn\'t choose');
+    }
+    if (m.supports !== undefined) {
+      if (!Array.isArray(m.supports) || m.supports.length > 32 || m.supports.some((x) => typeof x !== 'string' || !/^[A-Za-z]{1,32}$/.test(x))) {
+        err('supports', `"supports": a list of names such as ${SUPPORTS.slice(0, 3).join(', ')}`);
+      } else {
+        for (const x of m.supports) if (!SUPPORTS.includes(x)) add('warning', 'manifest.supports', 'theme.json', null, `"supports": "${x}" is not one of ${SUPPORTS.join(', ')}; Settings ignores it`);
+      }
+    }
+    if (m.windowMenu !== undefined) {
+      const wmn = m.windowMenu;
+      if (!wmn || typeof wmn !== 'object' || Array.isArray(wmn)) err('windowMenu', '"windowMenu": an object such as { "opener": ["icon", "altSpace"], "linuxMenuRow": false }');
+      else {
+        for (const k of Object.keys(wmn)) if (k !== 'opener' && k !== 'linuxMenuRow') add('warning', 'manifest.windowMenu', 'theme.json', null, `"windowMenu": "${k.slice(0, 40)}" is not one of opener, linuxMenuRow; LordOS ignores it`);
+        if (wmn.opener !== undefined) {
+          if (!Array.isArray(wmn.opener) || wmn.opener.length > 16 || wmn.opener.some((x) => typeof x !== 'string' || !/^[A-Za-z]{1,32}$/.test(x))) {
+            err('windowMenu', `"windowMenu": "opener" is a list of names such as ${OPENERS.slice(0, 3).join(', ')}`);
+          } else {
+            for (const x of wmn.opener) if (!OPENERS.includes(x)) add('warning', 'manifest.windowMenu', 'theme.json', null, `"windowMenu": opener "${x}" is not one of ${OPENERS.join(', ')}; LordOS ignores it`);
+          }
+        }
+        if (wmn.linuxMenuRow !== undefined && typeof wmn.linuxMenuRow !== 'boolean') err('windowMenu', '"windowMenu": "linuxMenuRow" is true or false');
+        if (!Array.isArray(m.supports) || !m.supports.includes('windowMenu')) add('warning', 'manifest.windowMenu', 'theme.json', null, '"windowMenu" does nothing without "windowMenu" in "supports"');
+      }
+    }
     void id;
     return m;
   }
@@ -879,5 +914,5 @@
     };
   }
 
-  G.LordThemec = Object.freeze({ compile, transform: (src, file, names) => transform(src, file, resolver(new Set(names || []))), scan, VERSION, CAPABILITIES, LIMITS });
+  G.LordThemec = Object.freeze({ compile, transform: (src, file, names) => transform(src, file, resolver(new Set(names || []))), scan, VERSION, CAPABILITIES, SUPPORTS, OPENERS, LIMITS });
 })(globalThis);

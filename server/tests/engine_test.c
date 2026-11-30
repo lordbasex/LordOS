@@ -28,6 +28,8 @@
 #include "sound/spectrum.h"
 #include "ui/unicode.h"
 #include "media/media_int.h"
+#include "hands/hands.h"
+#include "hands/handscur.h"
 
 /* ---- stubs for what paint.c reaches outside the UI engine ---- */
 /* the terminal (test_drag_exact): a dark box with a cursor block; where it was painted is noted in
@@ -1511,6 +1513,98 @@ static void test_minimize_damage(void) {
  * Monitor): the moving dots over it no longer repaint it and its blur margin every frame, in either
  * damage mode, and every frame still matches a full repaint while the window on top moves away,
  * turns translucent, is removed and comes back, and while the hidden one moves. */
+/* The agent's cursor (hands/handscur.c, docs/HANDS.md "The agent's cursor") stays while the Hands session does: after
+ * its last action it dims once to its idle look and then sits still where it acted, with no timer, no frame and no damage
+ * however long it waits; the person's turn dims it more; the session's end fades it out and hides it; a new shell that
+ * registers its nodes again gets it back as it was. Every frame painted in part equals a full repaint. */
+static int hc_frame(Node *root, int w, int h, int *nrects) {
+    float area = 0;
+    layout_root(root, (float)w, (float)h);
+    int rc = paint_partial(root, w, h, nrects, &area);
+    int where = 0, worst = rc < 0 ? 999 : full_differs(root, w, h, &where);
+    CHECK(rc >= 0 && worst <= 1, "agent cursor: a partial frame differs from a full repaint by %d (rc %d)", worst, rc);
+    return area > 0;
+}
+static Node *hc_nodes(Node *root, Node **ring) {
+    Node *cr = view(root);
+    ss(cr, "position", "absolute");
+    sn(cr, "left", -1000); sn(cr, "top", -1000); sn(cr, "width", 240); sn(cr, "height", 72);
+    ss(cr, "display", "none");
+    ss(cr, "pointerEvents", "none");
+    sn(cr, "zIndex", HANDSCUR_Z);
+    *ring = box_in(cr, HANDSCUR_TIP - 5, HANDSCUR_TIP - 5, 10, 10, 0xff8b5cf6);
+    sn(*ring, "opacity", 0);
+    box_in(cr, HANDSCUR_TIP, HANDSCUR_TIP, 17, 17, 0xff8b5cf6);      /* the arrow */
+    return cr;
+}
+static void test_hands_cursor_persist(void) {
+    enum { W = 640, H = 400 };
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "backgroundColor", 0xff1c1c1e);
+    box_in(root, 100, 100, 300, 200, 0xff2a2a2c);                    /* a window */
+    Node *ring = NULL, *cr = hc_nodes(root, &ring);
+    render(root, W, H);
+    CHECK(handscur_set(cr->id, ring->id) == 0 && handscur_state() == HANDSCUR_HIDDEN, "agent cursor: the shell's nodes taken, hidden");
+    int n = 0;
+    double t = 1000;
+    handscur_event(HANDS_CUR_CLICK, 200, 150, 0, 0, t);
+    hc_frame(root, W, H, &n);
+    CHECK(handscur_state() == HANDSCUR_ACTIVE && !cr->s.display_none && cr->s.opacity == 1 && n > 0, "agent cursor: shown where it clicked");
+    CHECK(hit_test(root, 200 + 5, 150 + 5) != cr && hit_test(root, 200 + 5, 150 + 5)->parent != cr, "agent cursor: never hit");
+    /* the ripple, then nothing to do until it goes idle: one wake-up, no frames */
+    for (; t < 1000 + 600; t += 16) { handscur_tick(t); hc_frame(root, W, H, &n); }
+    double d = handscur_timeout(t);
+    CHECK(d > 3000 && d <= HANDSCUR_IDLE_MS, "agent cursor: after the ripple it sleeps until its idle time (%.0f ms)", d);
+    t = 1000 + HANDSCUR_IDLE_MS;
+    int fade_frames = 0;
+    for (int i = 0; i < 60; i++, t += 16) { handscur_tick(t); fade_frames += hc_frame(root, W, H, &n); }
+    CHECK(handscur_state() == HANDSCUR_IDLE && !cr->s.display_none && fabsf(cr->s.opacity - (float)HANDSCUR_IDLE_OPACITY) < 0.01f,
+          "agent cursor: idle, dimmed a little, still on the screen (opacity %.2f)", cr->s.opacity);
+    CHECK(fade_frames > 0 && fade_frames <= 8, "agent cursor: its dimming is a few steps (%d frames)", fade_frames);
+    CHECK(cr->ax == 200 - HANDSCUR_TIP && cr->ay == 150 - HANDSCUR_TIP, "agent cursor: at its last spot (%.0f, %.0f)", cr->ax, cr->ay);
+    /* idle for ten minutes: no timer, no damage, still there */
+    int idle_damage = 0;
+    CHECK(handscur_timeout(t) < 0, "agent cursor: idle needs no timer");
+    for (int i = 0; i < 600; i++) { t += 1000; handscur_tick(t); idle_damage += hc_frame(root, W, H, &n); }
+    CHECK(idle_damage == 0 && handscur_timeout(t) < 0 && handscur_state() == HANDSCUR_IDLE && !cr->s.display_none,
+          "agent cursor: ten idle minutes later still drawn, with no damage (%d frames repainted)", idle_damage);
+    /* the person's turn: dimmer, at its spot, then static */
+    handscur_event(HANDS_CUR_REST, 0, 0, 0, 0, t);
+    for (int i = 0; i < 40; i++, t += 16) { handscur_tick(t); hc_frame(root, W, H, &n); }
+    CHECK(handscur_state() == HANDSCUR_REST && fabsf(cr->s.opacity - (float)HANDSCUR_REST_OPACITY) < 0.01f && handscur_timeout(t) < 0 &&
+          cr->ax == 200 - HANDSCUR_TIP, "agent cursor: the person's turn dims it at its spot (opacity %.2f)", cr->s.opacity);
+    /* the agent again */
+    handscur_event(HANDS_CUR_MOVE, 260, 180, 0, 0, t);
+    hc_frame(root, W, H, &n);
+    CHECK(handscur_state() == HANDSCUR_ACTIVE && cr->s.opacity == 1 && cr->ax == 260 - HANDSCUR_TIP, "agent cursor: opaque again where it moved");
+    /* a new shell (a theme switch) registers new nodes: the cursor back where it was */
+    node_destroy(cr);
+    hc_frame(root, W, H, &n);
+    handscur_tick(t);
+    Node *ring2 = NULL, *cr2 = hc_nodes(root, &ring2);
+    CHECK(handscur_set(cr2->id, ring2->id) == 0, "agent cursor: a new shell's nodes taken");
+    hc_frame(root, W, H, &n);
+    CHECK(handscur_state() == HANDSCUR_ACTIVE && !cr2->s.display_none && cr2->ax == 260 - HANDSCUR_TIP && n > 0, "agent cursor: back in the new shell");
+    /* the session ends: it fades out, then is gone, and nothing more to do */
+    handscur_event(HANDS_CUR_HIDE, 0, 0, 0, 0, t);
+    CHECK(handscur_state() == HANDSCUR_LEAVING && handscur_timeout(t) == 16, "agent cursor: the session's end fades it out");
+    for (int i = 0; i < 40; i++, t += 16) { handscur_tick(t); hc_frame(root, W, H, &n); }
+    CHECK(handscur_state() == HANDSCUR_HIDDEN && cr2->s.display_none && handscur_timeout(t) < 0, "agent cursor: gone after Stop");
+    hc_frame(root, W, H, &n);
+    CHECK(n == 0, "agent cursor: no damage once gone");
+    /* hidden while no shell was up: a new shell doesn't bring it back */
+    handscur_event(HANDS_CUR_MOVE, 100, 100, 0, 0, t);
+    node_destroy(cr2);
+    handscur_event(HANDS_CUR_HIDE, 0, 0, 0, 0, t);
+    Node *ring3 = NULL, *cr3 = hc_nodes(root, &ring3);
+    CHECK(handscur_set(cr3->id, ring3->id) == 0 && handscur_state() == HANDSCUR_HIDDEN && cr3->s.display_none,
+          "agent cursor: a session that ended while no shell was up stays ended");
+    ui.root = NULL;
+    node_destroy(root);
+}
+
 static void test_hidden_blur_damage(void) {
     enum { W = 640, H = 400, DOTS = 16 };
     for (int mode = 0; mode < 2; mode++) {
@@ -3983,7 +4077,7 @@ static void test_image_wallpaper_thumb(void) {
 
 static void test_image_cache(void) {
     ui_reset();
-    const char *wall = "../assets/wallpapers/lumo/lordos-lumo-aurora.jpg";     /* 1672 x 941 */
+    const char *wall = "../assets/wallpapers/lumo/lordos-lumo-aurora.jpg";     /* 1920 x 1080 since 0.8.9.6.3 (was 1672 x 941) */
     char real[PATH_MAX];
     if (!realpath(wall, real)) { printf("image cache: skipped (no %s)\n", wall); return; }
     int tw, th;
@@ -4090,14 +4184,14 @@ static void test_image_cache(void) {
         image_cache_stats(&n, &idle, &b);
         if (b > peak) peak = b;
     }
-    CHECK(made == 24 && peak <= b0 + IMG_IDLE_BYTES + 128 * 72 * 4, "24 full pictures of 6 MB shown and closed: at most %u MB idle (peak %zu MB)",
+    CHECK(made == 24 && peak <= b0 + IMG_IDLE_BYTES + 128 * 72 * 4, "24 full pictures of 8 MB shown and closed: at most %u MB idle (peak %zu MB)",
           IMG_IDLE_BYTES >> 20, peak >> 20);
     /* one still shown is never dropped */
     Node *keep = node_new(NODE_IMAGE);
     keep->img = image_get(link[0]);
     for (int i = 1; i < made; i++) { Image *t = image_get(link[i]); image_release(t); }
     if (keep->img) image_size(keep->img, &w, &h);
-    CHECK(keep->img && w == 1672 && h == 941, "a picture still shown keeps its pixels: %dx%d", w, h);
+    CHECK(keep->img && w == 1920 && h == 1080, "a picture still shown keeps its pixels: %dx%d", w, h);
     node_destroy(keep);
     for (int i = 0; i < made; i++) unlink(link[i]);
     rmdir(dir);
@@ -4858,6 +4952,7 @@ int main(int argc, char **argv) {
     test_text_child_damage();
     test_minimize_damage();
     test_hidden_blur_damage();
+    test_hands_cursor_persist();
     test_gpu_cover();
     test_motion_blur_refresh();
     test_gpu_frost();

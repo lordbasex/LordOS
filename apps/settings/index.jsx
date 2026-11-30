@@ -2,7 +2,7 @@
 // icons, and the open page under a title bar) plus the appearance, language and region,
 // keyboard, themes and session pages. The other pages are in their own files; all of them are built
 // from ./ui.jsx (docs/DESIGN.md, "Settings"); the wallpaper page is ./WallpaperGallery.jsx.
-import { settingsPageDenied } from '../../sdk/handsdeny.js';
+import { settingsPageDeny } from '../../sdk/handsdeny.js';
 import { BatterySettings } from './Battery.jsx';
 import {
   View, Text, useTheme, useSettings, shortcutList, shortcutsRev, themes, session, keyboard, admin, languages, setLanguage, useLocale,
@@ -23,15 +23,12 @@ import { ClipboardSettings } from './Clipboard.jsx';
 import { PrivacySettings } from './Privacy.jsx';
 import { PrintersSettings } from './Printers.jsx';
 import { TrackpadSettings } from './Trackpad.jsx';
-import { WindowPrefs } from './WindowPrefs.jsx';
 import { DockSettings } from './Dock.jsx';
-import { ThemeOptions, ThemeParts } from './ThemeExtras.jsx';
-import { ThemeGallery } from './ThemeGallery.jsx';   // Desktop style: the gallery of themes (docs/THEMES-PLAN.md, stage 1)
+import { Appearance } from './Appearance.jsx';   // (0.8.9.6.3) Appearance: the styles gallery, the catalog, each style's page
 import { WallpaperGallery } from './WallpaperGallery.jsx';
 import { subPage, placeOf, splitPlace } from './subpage.js';   // Wallpaper: the gallery (0.8.9.6.2)
 import { SwitcherSettings } from './Switcher.jsx';
 import { GlobalShortcutsSettings } from './GlobalShortcuts.jsx';
-import { BrowserFrameSettings } from './BrowserFrame.jsx';
 // hardware pages (docs/SETTINGS.md)
 import { DisplaysSettings } from './Displays.jsx';
 import { BluetoothSettings } from './Bluetooth.jsx';
@@ -46,7 +43,7 @@ import { WebAppsSettings } from './WebApps.jsx';
 import { FlatpakSettings } from './Flatpak.jsx';
 import { FirmwareSettings } from './Firmware.jsx';
 import { GpusSettings, anyGpus } from './Gpus.jsx';
-import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp, shade } from './ui.jsx';
+import { Stack, Section, SettingRow, ValueRow, Badge, Note, Message, Actions, PopUp } from './ui.jsx';
 import { foldSearch, sectionWords } from './searchmodel.js';
 
 export function Icon({ size: s }) {
@@ -88,77 +85,7 @@ function SearchList({ items, value, onPick, placeholder, height = 180 }) {
 }
 
 // ---- appearance ----
-
-// A small picture of a window in light or dark mode (the Appearance tiles).
-function ModeThumb({ mode, accent }) {
-  const dark = mode === 'dark';
-  const line = dark ? '#4a4a50' : '#d8d8de';
-  return (
-    <View style={{ width: 84, height: 56, borderRadius: 7, overflow: 'hidden', direction: 'ltr',
-      background: dark ? 'linear-gradient(160deg, #2b2d4a, #121218)' : 'linear-gradient(160deg, #cfe0ff, #eef1f7)' }}>
-      <View style={{ position: 'absolute', left: 10, top: 10, right: 10, bottom: -6, borderRadius: 5,
-        backgroundColor: dark ? '#2c2c30' : '#ffffff', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>
-        <View style={{ flexDirection: 'row', gap: 3, padding: 4 }}>
-          {['#ff5f57', '#febc2e', '#28c840'].map((c) => <View key={c} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: c }} />)}
-        </View>
-        <View style={{ marginLeft: 6, height: 4, borderRadius: 2, backgroundColor: accent, width: 26 }} />
-        <View style={{ marginLeft: 6, marginTop: 4, height: 3, borderRadius: 2, backgroundColor: line, width: 40 }} />
-        <View style={{ marginLeft: 6, marginTop: 3, height: 3, borderRadius: 2, backgroundColor: line, width: 32 }} />
-      </View>
-    </View>
-  );
-}
-
-function Appearance() {
-  const t = useTheme();
-  const { t: tr } = useLocale();
-  const [s, set] = useSettings();
-  return (
-    <Stack>
-      <ThemeGallery />
-      <ThemeOptions theme={themes.info()} />
-      <ThemeParts />
-      <Section title={tr('settings.mode')}>
-        <View style={{ flexDirection: 'row', gap: spacing.xxl, paddingVertical: spacing.m, justifyContent: 'center' }}>
-          {[['dark', tr('settings.dark')], ['light', tr('settings.light')]].map(([id, label]) => (
-            <View key={id} onClick={() => set({ mode: id })} style={{ alignItems: 'center', gap: 6 }}>
-              <View style={{ padding: 2, borderRadius: 10, border: `2px solid ${s.mode === id ? t.accent : 'transparent'}` }}>
-                <ModeThumb mode={id} accent={t.accent} />
-              </View>
-              <Text style={{ fontSize: typeScale.callout, fontWeight: s.mode === id ? 600 : 400, color: t.text }}>{label}</Text>
-            </View>
-          ))}
-        </View>
-      </Section>
-      <Section>
-        <SettingRow label={tr('shell.cc.accent')}>
-          <View style={{ flexDirection: 'row', gap: spacing.s, direction: 'ltr' }}>
-            {Object.entries(t.accents || {}).map(([name, c]) => (
-              <View key={name} onClick={() => set({ accent: name })} style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
-                background: `linear-gradient(180deg, ${shade(c, 1.15)}, ${c})`, boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }}>
-                {(s.accent || t.accentName) === name ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' }} /> : null}
-              </View>
-            ))}
-          </View>
-        </SettingRow>
-        <SettingRow label={tr('settings.effects')} hint={tr('settings.effectsHint')}>
-          <Toggle small on={s.effects} onChange={(effects) => set({ effects })} />
-        </SettingRow>
-        <SettingRow label={tr('settings.reduceMotion')} hint={tr('settings.reduceMotionHint')}>
-          <Toggle small on={!!s.reduceMotion} onChange={(reduceMotion) => set({ reduceMotion })} />
-        </SettingRow>
-      </Section>
-      <Section footer={tr('settings.scrollBarsHint')}>
-        <SettingRow label={tr('settings.scrollBars')}>
-          <PopUp width={170} value={s.scrollBars || 'auto'} onChange={(scrollBars) => set({ scrollBars })}
-            options={[['auto', tr('settings.scrollBarsAuto')], ['scrolling', tr('settings.scrollBarsScrolling')], ['always', tr('settings.scrollBarsAlways')]]} />
-        </SettingRow>
-      </Section>
-      <WindowPrefs />
-      <BrowserFrameSettings />
-    </Stack>
-  );
-}
+// (0.8.9.6.3) a gallery of desktop styles with a page of settings per style: ./Appearance.jsx
 
 // ---- language and region ----
 
@@ -659,7 +586,8 @@ export default function Settings() {
   const homeSkin = useSkin('settings', 'home');
   const [atHomeState, setAtHome] = useState(() => !args?.section);
   const atHome = !!homeSkin && atHomeState;
-  const denied = settingsPageDenied(section);   // a person-only page: out of an AI agent's reach (sdk/handsdeny.js)
+  // a person-only page: out of an AI agent's reach (sdk/handsdeny.js); 'person' when the person may lend it to one agent
+  const denied = settingsPageDeny(section);
   const setSection = (s) => { lastSection = s; setSectionState(s); setAtHome(false); subPage.set(null); if (side.narrow) side.close(); };
   // the mouse's back and forward buttons (#234) walk sections and a section's sub-pages (subpage.js: Wallpaper's collections)
   const sub = useStore(subPage);
@@ -721,7 +649,7 @@ export default function Settings() {
       {atHome ? <View style={{ flex: 1, minWidth: 0 }}><SkinRegion app="settings" region="home" model={vm} /></View> : (
       // a person-only page (sdk/handsdeny.js): the whole content column is handsDeny, its header (Cloud's Add Account)
       // included, and so are its sheets below (security scan 0.8.9.6.2, F4)
-      <View handsDeny={denied || undefined} style={{ flex: 1, minWidth: 0 }}>
+      <View handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ flex: 1, minWidth: 0 }}>
         <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: pad }}>
           <Hairline edge="bottom" />
           {side.narrow ? <SidebarToggle small shown={side.shown} onClick={side.toggle} /> : null}
@@ -731,9 +659,10 @@ export default function Settings() {
         </View>
         <ScrollView resetKey={placeOf(section, sub)} style={{ flex: 1 }}>
           <View style={{ paddingHorizontal: pad, paddingTop: side.narrow ? spacing.l : spacing.xl, alignItems: 'center' }}>
-            {/* Cloud's account page has two columns, Wallpaper and AI are galleries: they take a wider column on wide windows */}
-            <View handsDeny={denied || undefined} style={{ width: '100%', maxWidth: section === 'cloud' ? 980 : section === 'wallpaper' || section === 'ai' ? 1180 : 680 }}>
+            {/* Cloud's account page has two columns, Wallpaper, AI and (0.8.9.6.3) Appearance are galleries: they take a wider column on wide windows */}
+            <View handsDeny={denied} handsSurface={denied ? `settings:${section}` : undefined} style={{ width: '100%', maxWidth: section === 'cloud' ? 980 : section === 'wallpaper' || section === 'ai' || section === 'appearance' ? 1180 : 680 }}>
               <Body page={section === 'network' || section === 'cloud' || section === 'ai' ? args?.page : undefined}
+                sheet={section === 'cloud' ? args?.sheet : undefined} nonce={section === 'cloud' ? args?.nonce : undefined}
                 alert={section === 'ai' ? args?.alert : undefined} />
             </View>
           </View>

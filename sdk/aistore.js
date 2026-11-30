@@ -14,18 +14,20 @@
 //   voice  the lordos-voice-* packages (sdk/voicecatalog.js), per language
 //   eye    Tesseract (the confined lord-ocr helper) and Debian's tesseract-ocr-<lang> language data
 //   ear    Whisper (whisper.cpp): coming soon, its facts only
-//   img    Real-ESRGAN: coming soon, its facts only (it made the 4K wallpapers, off LordOS)
+//   img    Real-ESRGAN in the confined lord-upscale helper (sdk/upscale.js; 0.8.9.6.3), its two models as the
+//          lordos-ai-esrgan-x4 and lordos-ai-esrgan-x4-anime packages; Files' ✨ Lumo → Enhance image uses them
 //   hands  the agent's tools (Hands, docs/HANDS.md): lordos-mcp and org.lordos.Hands1, for Claude Code today and Lumo's
 //          own agent later; always there, on only when the person turns it on for a session
 
 import { VOICES, SOURCE_LICENSES, hasVoice } from './voicecatalog.js';
+import { UPSCALE_PACKAGES } from './upscalemodel.js';
 
 export const CAPS = ['brain', 'ear', 'voice', 'eye', 'img'];
 // each capability's colour (the mockup's tokens) and its icon in assets/ai/icons/ (<name>-96.png, white)
 export const CAP_COLOR = { brain: '#e04f86', ear: '#2bb3c0', voice: '#7c5cff', eye: '#f2994a', img: '#3ccf8e' };
 export const CAP_ICON = { brain: 'brain', ear: 'ear', voice: 'voice', eye: 'eye', img: 'image', hands: 'hand' };
 // capabilities with nothing inside LordOS yet
-export const CAP_SOON = new Set(['ear', 'img']);
+export const CAP_SOON = new Set(['ear']);
 
 // Lumo's pieces, in the order of a conversation; cap: the capability that makes the piece (hands: none, it is part of LordOS)
 export const PIECES = [
@@ -43,7 +45,7 @@ export const FUNCTIONS = [
   { id: 'files', level: 0 }, { id: 'apps', level: 1 }, { id: 'machines', level: 1 }, { id: 'settings', level: 1 }, { id: 'system', level: 2 },
 ];
 
-// ---- the models that are not inside LordOS yet: their real facts, no install ----
+// ---- the Ear's models are not inside LordOS yet: their real facts, no install ----
 
 // whisper.cpp's ggml models (huggingface.co/ggerganov/whisper.cpp), MIT; memory as whisper.cpp's README lists it
 export const EAR_MODELS = [
@@ -51,11 +53,15 @@ export const EAR_MODELS = [
   { id: 'whisper-small', name: 'Whisper Small', bytes: 487601967, ramMb: 852, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-small.bin', recommended: true },
   { id: 'whisper-turbo', name: 'Whisper Large v3 Turbo', bytes: 574041195, ramMb: 0, license: 'MIT', source: 'ggerganov/whisper.cpp · ggml-large-v3-turbo-q5_0.bin' },
 ];
-// Real-ESRGAN (github.com/xinntao/Real-ESRGAN, BSD-3-Clause); the x4 model made LordOS's 4K wallpapers
+// Real-ESRGAN (github.com/xinntao/Real-ESRGAN, BSD-3-Clause); the x4 model made LordOS's 4K wallpapers. model: the id
+// lord-upscale knows (sdk/upscalemodel.js), package: the Debian package that installs it; bytes: its installed size
+// (the ncnn conversion in half precision, tools/upscale/build-model-debs.sh)
 export const IMAGE_MODELS = [
-  { id: 'esrgan-x4', name: 'Real-ESRGAN x4', bytes: 67040989, ramMb: 0, license: 'BSD-3-Clause', source: 'xinntao/Real-ESRGAN · RealESRGAN_x4plus', recommended: true, compare: true },
-  { id: 'esrgan-x4-anime', name: 'Real-ESRGAN x4 Anime', bytes: 17938799, ramMb: 0, license: 'BSD-3-Clause', source: 'xinntao/Real-ESRGAN · RealESRGAN_x4plus_anime_6B', compare: true },
-];
+  { id: 'esrgan-x4', model: 'x4plus', name: 'Real-ESRGAN x4', bytes: 33522564, ramMb: 0, license: 'BSD-3-Clause', source: 'xinntao/Real-ESRGAN · RealESRGAN_x4plus', recommended: true, compare: true },
+  { id: 'esrgan-x4-anime', model: 'x4plus-anime', name: 'Real-ESRGAN x4 Anime', bytes: 8969394, ramMb: 0, license: 'BSD-3-Clause', source: 'xinntao/Real-ESRGAN · RealESRGAN_x4plus_anime_6B', compare: true },
+].map((m) => ({ ...m, package: UPSCALE_PACKAGES[m.model] }));
+// a package Settings may ask pkg-install / pkg-remove for on the Image page: one of these, nothing else
+export const imagePackageOk = (name) => IMAGE_MODELS.some((m) => m.package === name);
 
 // ---- Vision: Tesseract's language data, one Debian package per LordOS interface language ----
 
@@ -154,10 +160,16 @@ export function eyeEntries(ocrReady, installed) {
 const soonEntry = (cap) => (m) => ({ id: `${cap}:${m.id}`, cap, kind: 'soon', name: m.name, bytes: m.bytes, ramMb: m.ramMb, license: m.license,
   source: m.source, state: 'soon', recommended: !!m.recommended, compare: !!m.compare });
 export const earEntries = () => EAR_MODELS.map(soonEntry('ear'));
-export const imageEntries = () => IMAGE_MODELS.map(soonEntry('img'));
+// installed: the model ids lord-upscale finds (upscaleModels(): their files in /usr/share/lordos/ai/esrgan)
+export const imageEntries = (installed = []) => {
+  const have = new Set(installed || []);
+  return IMAGE_MODELS.map((m) => ({ id: `img:${m.id}`, cap: 'img', kind: 'upscale', name: m.name, model: m.model, package: m.package, bytes: m.bytes,
+    ramMb: m.ramMb, license: m.license, source: m.source, state: have.has(m.model) ? 'installed' : 'cloud', recommended: !!m.recommended, compare: !!m.compare }));
+};
 
 // ---- Lumo's pieces ----
 
+// Image (Real-ESRGAN) is a capability but not one of Lumo's pieces: it never counts for the pieces or the pose.
 // entries: every entry; a piece is ready when a model of its capability is installed (the brain: a model and the
 // engine); the Hands when they are turned on (Settings → AI → Hands, docs/HANDS.md: opts.handsOn; before 0.8.9.6.2 they
 // were ✓ even when off, BUG-3 of the QA); the Ear doesn't exist yet

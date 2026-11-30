@@ -8,6 +8,16 @@
  * /usr/bin/pkexec here is lord-pkexec, which asks this file to register for the process that called
  * it, waits for the answer and execs the real pkexec, with the same pid and arguments.
  *
+ * Who gets it (approved by the maintainer 2026-11-29, issue #293). lord-pkexec asks for its caller when there is no
+ * terminal, or when pkexec's own text prompt was turned off (--disable-internal-agent); that registration ends a few
+ * seconds after its request does. The launcher's child asks for itself ("keep <pid>") right before it becomes a
+ * Linux app (apps.c launch), so an app that asks polkit over D-Bus (udisks, NetworkManager, PackageKit…) gets this
+ * prompt, for the process's life; polkit finds an agent for a D-Bus caller by its process, so the process the
+ * launcher started is covered, not the ones it starts in turn (those reach it through pkexec). Every registration is
+ * of a process of this user and of this desktop session (pk_ask_ok); polkit's other kind, an agent for a logind
+ * session, can't work: LordOS's processes are in no session logind knows. And a request is answered only for a
+ * process registered here, with the app (its root-owned scope) and the action shown.
+ *
  * The password. Keys of this computer's keyboards reach pkagent_key before anything else, so they
  * never enter JavaScript, an input method or a Wayland client's keyboard. A process in group input
  * can still read /dev/input itself, as with any password typed in this session (docs/PRIVACY.md).
@@ -24,6 +34,7 @@
 
 #include <ctype.h>
 #include <errno.h>
+#include <time.h>
 #include <fcntl.h>
 #include <linux/input-event-codes.h>
 #include <pwd.h>
@@ -47,7 +58,10 @@
 #define HELPER      "/usr/lib/polkit-1/polkit-agent-helper-1"
 #define SOCK_NAME   "lordos-pkagent.sock"
 #define MAX_REQ     4                   /* waiting requests; a fifth is refused */
-#define MAX_REG     64                  /* registered processes */
+#define MAX_REG     256                 /* registered processes: each app the launcher started, lord-pkexec's callers */
+#define MAX_CONN    8                   /* asks waiting for polkitd's answer (launches at once, pkexec) */
+#define ONCE_MS     120000              /* lord-pkexec's registration when no request came (polkit already said yes) */
+#define AFTER_MS    5000                /* and after its request ended: polkitd is done with the agent by then */
 #define MAX_TRIES   3
 
 typedef enum { ST_ASK, ST_CHECK } State;
@@ -57,6 +71,8 @@ typedef struct {
     DMsg call;                          /* owned: the reply goes when it ends */
     char cookie[128], user[64];
     char action[128], message[400], who[128], comm[32];
+    unsigned subject;                   /* the registered process it is for (pk_reg_find) */
+    unsigned long long subject_start;
     int tries;
 } Req;
 
@@ -78,10 +94,19 @@ static int helper_in = -1, helper_out = -1, sent;
 static char line[2048];
 static size_t line_n;
 
-static int lsn = -1, conn = -1;
+static int lsn = -1;
+static struct { int fd; unsigned gen; } conns[MAX_CONN];
 static unsigned conn_gen;
-static struct { unsigned pid; unsigned long long start; } reg[MAX_REG];
+static PkReg reg[MAX_REG];
 static int nreg;
+
+static void request_ended(unsigned pid, unsigned long long start);
+
+static long long now_ms(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
 
 static int is_held(int c) { return c >= 0 && c <= KEY_MAX && (held[c / 8] >> (c % 8) & 1); }
 static void set_held(int c, int v) {
@@ -165,6 +190,7 @@ static int helper_start(const Req *r) {
 /* ---- ending a request ---- */
 
 static void pop(void) {
+    request_ended(q[0].subject, q[0].subject_start);
     dbus_msg_free(&q[0].call);
     memmove(&q[0], &q[1], sizeof q[0] * (size_t)(nq - 1));
     nq--;
@@ -279,6 +305,7 @@ void pkagent_cancel(int id) {
     if (!nq) return;
     if (q[0].id == id) { finish(0); return; }
     for (int i = 1; i < nq; i++) if (q[i].id == id) {
+        request_ended(q[i].subject, q[i].subject_start);
         dbus_error(sysbus_conn(), &q[i].call, E_CANCELLED, "cancelled");
         dbus_msg_free(&q[i].call);
         memmove(&q[i], &q[i + 1], sizeof q[0] * (size_t)(nq - i - 1));
@@ -290,6 +317,8 @@ void pkagent_cancel(int id) {
 /* ---- polkit's calls ---- */
 
 static void copy(char *out, size_t n, const char *in) { pk_clean(out, n, in); }
+static unsigned long long start_of(unsigned pid);
+static void reg_call(const char *member, unsigned pid, unsigned long long start, SbReply cb, void *ctx, int *sent_ok);
 
 static int begin(DMsg *m) {
     if (!m->sig || strcmp(m->sig, "sssa{ss}sa(sa{sv})")) { dbus_error(sysbus_conn(), m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments"); return 1; }
@@ -338,10 +367,21 @@ static int begin(DMsg *m) {
     }
     snprintf(r.cookie, sizeof r.cookie, "%s", cookie);
     snprintf(r.user, sizeof r.user, "%s", pw->pw_name);
-    if (subject) {
+    /* only for a process registered here, still the same one (pid and start time), and only with what it is shown by:
+     * the action, and the app or at least the program; otherwise nobody could tell who asks */
+    unsigned long long sstart = subject ? start_of(subject) : 0;
+    if (pk_reg_find(reg, nreg, subject, sstart) < 0 || !r.action[0]) {
+        dbus_error(sysbus_conn(), m, E_CANCELLED, "not a process LordOS answers for");
+        return 1;
+    }
+    r.subject = subject;
+    r.subject_start = sstart;
+    {
         char id[100];
-        /* the scope is root-owned: an app can't claim another's name */
-        if (appid_of_pid(subject, id, sizeof id) == 0) copy(r.who, sizeof r.who, id);
+        /* the scope is root-owned: an app can't claim another's name. An app that moved itself into the user's
+         * service manager (Chrome) is told by its lineage (appid.h), and only as an app */
+        if (appid_of_pid(subject, id, sizeof id) == 0 ||
+            (appid_of_lineage(subject, id, sizeof id) == 0 && strncmp(id, "lordos", 6))) copy(r.who, sizeof r.who, id);
         char p[40];
         snprintf(p, sizeof p, "/proc/%u/comm", subject);
         int fd = open(p, O_RDONLY | O_CLOEXEC);
@@ -351,6 +391,11 @@ static int begin(DMsg *m) {
             close(fd);
             if (n > 0) { c[n] = 0; copy(r.comm, sizeof r.comm, c); }
         }
+    }
+    if (!r.who[0] && !r.comm[0]) {
+        request_ended(subject, sstart);
+        dbus_error(sysbus_conn(), m, E_CANCELLED, "the asking process can't be named");
+        return 1;
     }
     r.id = next_id++;
     r.call = *m;
@@ -384,7 +429,12 @@ static int on_call(DMsg *m) {
 static void on_owner(const char *name, const char *who) {
     (void)name;
     snprintf(owner, sizeof owner, "%s", who);
-    nreg = 0;                               /* polkitd forgot them */
+    /* polkitd forgot them: lord-pkexec's are dropped (its pkexec failed already), the apps' registered again */
+    for (int i = 0; i < nreg; ) {
+        if (!reg[i].keep || !who[0] || start_of(reg[i].pid) != reg[i].start) { reg[i] = reg[--nreg]; continue; }
+        reg_call("RegisterAuthenticationAgent", reg[i].pid, reg[i].start, NULL, NULL, NULL);
+        i++;
+    }
     while (nq) {
         if (nq == 1) helper_stop();
         dbus_error(sysbus_conn(), &q[nq - 1].call, E_CANCELLED, "polkit went away");
@@ -395,7 +445,7 @@ static void on_owner(const char *name, const char *who) {
     show();
 }
 
-/* ---- registering a process (lord-pkexec) ---- */
+/* ---- registering a process (lord-pkexec, the launcher) ---- */
 
 static void put_subject(DBuf *b, unsigned pid, unsigned long long start) {
     dw_struct(b);
@@ -419,92 +469,151 @@ static unsigned long long start_of(unsigned pid) {
     return pk_stat_start(s);
 }
 
+static void reg_call(const char *member, unsigned pid, unsigned long long start, SbReply cb, void *ctx, int *sent_ok) {
+    DBuf b;
+    dw_init(&b);
+    put_subject(&b, pid, start);
+    if (!strcmp(member, "RegisterAuthenticationAgent")) dw_str(&b, locale_name);
+    dw_str(&b, AGENT_PATH);
+    int ok = sysbus_call(POLKIT, POLKIT_PATH, POLKIT_IF, member,
+                         !strcmp(member, "RegisterAuthenticationAgent") ? "(sa{sv})ss" : "(sa{sv})s", &b, cb, ctx) != 0;
+    dw_free(&b);
+    if (sent_ok) *sent_ok = ok;
+}
+
+static void unreg(int i) {
+    reg_call("UnregisterAuthenticationAgent", reg[i].pid, reg[i].start, NULL, NULL, NULL);
+    reg[i] = reg[--nreg];
+}
+
+static int waiting_for(int i) {
+    for (int k = 0; k < nq; k++) if (q[k].subject == reg[i].pid && q[k].subject_start == reg[i].start) return 1;
+    return 0;
+}
+
+/* the processes gone (or replaced: another start time), and lord-pkexec's whose time is up */
 static void sweep(void) {
+    long long now = now_ms();
     for (int i = 0; i < nreg; ) {
-        if (start_of(reg[i].pid) == reg[i].start) { i++; continue; }
-        DBuf b;
-        dw_init(&b);
-        put_subject(&b, reg[i].pid, reg[i].start);
-        dw_str(&b, AGENT_PATH);
-        sysbus_call(POLKIT, POLKIT_PATH, POLKIT_IF, "UnregisterAuthenticationAgent", "(sa{sv})s", &b, NULL, NULL);
-        dw_free(&b);
-        reg[i] = reg[--nreg];
+        int gone = start_of(reg[i].pid) != reg[i].start;
+        int done = !reg[i].keep && now >= reg[i].until_ms && !waiting_for(i);
+        if (gone || done) unreg(i); else i++;
     }
 }
 
-static void answer(const char *s) {
-    if (conn < 0) return;
-    (void)!send(conn, s, strlen(s), MSG_NOSIGNAL | MSG_DONTWAIT);
-    close(conn);
-    conn = -1;
+static void request_ended(unsigned pid, unsigned long long start) {
+    int i = pk_reg_find(reg, nreg, pid, start);
+    if (i < 0 || reg[i].keep) return;
+    if (reg[i].asks > 0) reg[i].asks--;
+    if (!reg[i].asks) reg[i].until_ms = now_ms() + AFTER_MS;
 }
 
-typedef struct { unsigned pid, gen; unsigned long long start; } Pend;
+static void conn_close(int k) {
+    if (conns[k].fd >= 0) close(conns[k].fd);
+    conns[k].fd = -1;
+}
+
+static void answer(int k, const char *s) {
+    if (conns[k].fd < 0) return;
+    (void)!send(conns[k].fd, s, strlen(s), MSG_NOSIGNAL | MSG_DONTWAIT);
+    conn_close(k);
+}
+
+typedef struct { unsigned pid, gen; int keep; unsigned long long start; } Pend;
+
+static void counted(int i, int keep) {
+    if (keep) { reg[i].keep = 1; return; }
+    if (reg[i].keep) return;
+    reg[i].asks++;
+    reg[i].until_ms = now_ms() + ONCE_MS;
+}
 
 static void registered(const DMsg *m, void *ctx) {
     Pend *p = ctx;
     int ok = m && m->type == DBUS_RETURN;
-    if (ok && nreg < MAX_REG) { reg[nreg].pid = p->pid; reg[nreg].start = p->start; nreg++; }
-    if (p->gen == conn_gen) answer(ok ? "ok" : "no");
+    if (ok) {
+        int i = pk_reg_find(reg, nreg, p->pid, p->start);
+        if (i < 0 && nreg < MAX_REG) { i = nreg++; reg[i] = (PkReg){ p->pid, p->start, 0, 0, 0 }; }
+        if (i >= 0) counted(i, p->keep); else ok = 0;
+    }
+    for (int k = 0; k < MAX_CONN; k++) if (conns[k].fd >= 0 && conns[k].gen == p->gen) answer(k, ok ? "ok" : "no");
     free(p);
 }
 
-static void conn_read(void) {
+static int read_text(const char *path, char *out, size_t n) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    ssize_t r = fd >= 0 ? read(fd, out, n - 1) : -1;
+    if (fd >= 0) close(fd);
+    if (r <= 0) return -1;
+    out[r] = 0;
+    return 0;
+}
+
+#ifdef PKAGENT_TEST
+int pkagent_test_in_session(unsigned pid);          /* the test's own rule: it runs in no LordOS session */
+static int in_session(unsigned pid) { return pkagent_test_in_session(pid); }
+#else
+/* lord-server's own cgroup tree (apps' scopes, the Terminal's, its own) or the user's service manager, where some apps
+ * move themselves; never a login session such as ssh or a text console, whose commands are no business of the screen */
+static int in_session(unsigned pid) {
+    char p[40], cg[1024], who[128];
+    snprintf(p, sizeof p, "/proc/%u/cgroup", pid);
+    if (read_text(p, cg, sizeof cg)) return 0;
+    char *l = strstr(cg, "0::");
+    if (!l || (l != cg && l[-1] != '\n')) return 0;
+    l += 3;
+    l[strcspn(l, "\n")] = 0;
+    return appid_session_owner(l, who, sizeof who) >= 0 || appid_in_user_manager(l);
+}
+#endif
+
+static void conn_read(int k) {
+    int c = conns[k].fd;
     char b[32];
-    ssize_t n = recv(conn, b, sizeof b - 1, MSG_DONTWAIT);
+    ssize_t n = recv(c, b, sizeof b - 1, MSG_DONTWAIT);
     if (n < 0 && errno == EAGAIN) return;
-    if (n <= 0) { close(conn); conn = -1; return; }
+    if (n <= 0) { conn_close(k); return; }
     b[n] = 0;
     struct ucred cr;
     socklen_t l = sizeof cr;
-    if (getsockopt(conn, SOL_SOCKET, SO_PEERCRED, &cr, &l) || cr.uid != me) { answer("no"); return; }
-    char *e;
-    unsigned long want = strtoul(b, &e, 10);
-    if (e == b || *e) { answer("no"); return; }
-    /* itself or its parent, of the same user: nobody registers for a process it doesn't relate to */
-    unsigned pid = (unsigned)want;
-    char p[40];
-    snprintf(p, sizeof p, "/proc/%u", pid);
+    unsigned pid;
+    int keep;
+    if (getsockopt(c, SOL_SOCKET, SO_PEERCRED, &cr, &l) || pk_parse_ask(b, &pid, &keep)) { answer(k, "no"); return; }
+    char p[40], sp[1024];
     struct stat s;
-    if (stat(p, &s) || s.st_uid != me) { answer("no"); return; }
-    if (pid != (unsigned)cr.pid) {
-        char sp[1024];
-        snprintf(p, sizeof p, "/proc/%d/stat", cr.pid);
-        int fd = open(p, O_RDONLY | O_CLOEXEC);
-        ssize_t r = fd >= 0 ? read(fd, sp, sizeof sp - 1) : -1;
-        if (fd >= 0) close(fd);
-        if (r <= 0) { answer("no"); return; }
-        sp[r] = 0;
+    unsigned ppid = 0;
+    snprintf(p, sizeof p, "/proc/%d/stat", cr.pid);
+    if (!read_text(p, sp, sizeof sp)) {
         const char *cp = strrchr(sp, ')');
-        unsigned ppid = 0;
-        if (!cp || sscanf(cp + 1, " %*c %u", &ppid) != 1 || ppid != pid) { answer("no"); return; }
+        if (!cp || sscanf(cp + 1, " %*c %u", &ppid) != 1) ppid = 0;
     }
+    /* itself or (lord-pkexec) its parent, of the same user and this session: nobody registers for a process it doesn't
+     * relate to, nor for one of another user, nor from a login that isn't this desktop */
+    snprintf(p, sizeof p, "/proc/%u", pid);
+    if (stat(p, &s) || !pk_ask_ok((unsigned)me, (unsigned)cr.uid, (unsigned)s.st_uid, pid, (unsigned)cr.pid, ppid, keep,
+                                  in_session(pid))) { answer(k, "no"); return; }
     unsigned long long start = start_of(pid);
-    if (!start) { answer("no"); return; }
+    if (!start) { answer(k, "no"); return; }
     sweep();
-    for (int i = 0; i < nreg; i++) if (reg[i].pid == pid && reg[i].start == start) { answer("ok"); return; }
-    if (nreg >= MAX_REG) { answer("no"); return; }
+    int i = pk_reg_find(reg, nreg, pid, start);
+    if (i >= 0) { counted(i, keep); answer(k, "ok"); return; }
+    if (nreg >= MAX_REG) { answer(k, "no"); return; }
     Pend *pd = malloc(sizeof *pd);
-    if (!pd) { answer("no"); return; }
-    *pd = (Pend){ pid, conn_gen, start };
-    DBuf d;
-    dw_init(&d);
-    put_subject(&d, pid, start);
-    dw_str(&d, locale_name);
-    dw_str(&d, AGENT_PATH);
-    if (!sysbus_call(POLKIT, POLKIT_PATH, POLKIT_IF, "RegisterAuthenticationAgent", "(sa{sv})ss", &d, registered, pd)) {
-        free(pd);
-        answer("no");
-    }
-    dw_free(&d);
+    if (!pd) { answer(k, "no"); return; }
+    *pd = (Pend){ pid, conns[k].gen, keep, start };
+    int ok;
+    reg_call("RegisterAuthenticationAgent", pid, start, registered, pd, &ok);
+    if (!ok) { free(pd); answer(k, "no"); }
 }
 
 static void conn_accept(void) {
     int c = accept4(lsn, NULL, NULL, SOCK_CLOEXEC | SOCK_NONBLOCK);
     if (c < 0) return;
-    if (conn >= 0) close(conn);             /* one at a time: a client that hangs loses its place */
-    conn = c;
-    conn_gen++;
+    int k = 0, oldest = 0;
+    for (; k < MAX_CONN && conns[k].fd >= 0; k++) if (conns[k].gen < conns[oldest].gen) oldest = k;
+    if (k == MAX_CONN) { conn_close(oldest); k = oldest; }  /* full: the longest waiting loses its place */
+    conns[k].fd = c;
+    conns[k].gen = ++conn_gen;
 }
 
 /* ---- start and the main loop ---- */
@@ -524,6 +633,7 @@ void pkagent_start(PkEmit e) {
     umask(um);
     if (bad) { close(s); return; }
     lsn = s;
+    for (int k = 0; k < MAX_CONN; k++) conns[k].fd = -1;
     const char *lang = getenv("LANG");
     snprintf(locale_name, sizeof locale_name, "%s", lang && *lang ? lang : "C");
     sysbus_on_call(on_call);
@@ -535,18 +645,25 @@ int pkagent_pollfds(struct pollfd *p, int max) {
     int n = 0;
     if (!on) return 0;
     if (n < max) p[n++] = (struct pollfd){ lsn, POLLIN, 0 };
-    if (conn >= 0 && n < max) p[n++] = (struct pollfd){ conn, POLLIN, 0 };
     if (helper_out >= 0 && n < max) p[n++] = (struct pollfd){ helper_out, POLLIN, 0 };
+    for (int k = 0; k < MAX_CONN && n < max; k++) if (conns[k].fd >= 0) p[n++] = (struct pollfd){ conns[k].fd, POLLIN, 0 };
     return n;
 }
 
 void pkagent_dispatch(const struct pollfd *p, int n) {
     for (int i = 0; i < n; i++) {
         if (!p[i].revents) continue;
-        if (p[i].fd == lsn) conn_accept();
-        else if (p[i].fd == conn) conn_read();
-        else if (p[i].fd == helper_out) helper_read();
+        if (p[i].fd == lsn) { conn_accept(); continue; }
+        if (p[i].fd == helper_out) { helper_read(); continue; }
+        for (int k = 0; k < MAX_CONN; k++) if (conns[k].fd >= 0 && conns[k].fd == p[i].fd) { conn_read(k); break; }
     }
 }
 
-void pkagent_tick(void) { reap(); }
+void pkagent_tick(void) {
+    reap();
+    static long long next;
+    long long now = now_ms();
+    if (!on || !nreg || now < next) return;
+    next = now + 2000;                      /* gone processes and lord-pkexec's past their time, every 2 s at most */
+    sweep();
+}

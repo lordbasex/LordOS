@@ -72,8 +72,12 @@ void portal_shot_saved(int tag, int ok, const char *path);
 #define PNOTE_BASE 0x40000000u
 void portal_note_closed(uint32_t nid);
 void portal_note_action(uint32_t nid, const char *key);
-/* From JS (lord.portal.set): mode, accent (0..1), GNOME accent name and GTK button order. */
-void portal_set(int dark, const double rgb[3], const char *accent_name, const char *button_layout);
+/* a notification button's target (approved 2026-11-28): well-formed UTF-8 without control characters, at most
+ * 256 bytes; 1 when it is one (used by the parser; exported for build/portal-cast-test) */
+int portal_note_target_ok(const char *s, size_t n);
+/* From JS (lord.portal.set): mode, accent (0..1), GNOME accent name, GTK button order and the look of the style's
+ * window buttons ("round" or "flat", gtktheme.h; anything else or NULL is round). */
+void portal_set(int dark, const double rgb[3], const char *accent_name, const char *button_layout, const char *button_style);
 /* What portal_set gave GTK (the GTK 3 theme, the title bar buttons, the interface font, the icon theme), for the
  * X window manager's XSETTINGS (wl/xwm.c): GTK 3 on X11 reads only those. Static strings of portal.c. */
 void portal_gtk_values(const char **theme, const char **button_layout, const char **font, const char **icons);

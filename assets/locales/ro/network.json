@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Conectat",
   "wifi.connect": "Conectează",
   "wifi.notInRange": "În afara razei",
-  "wifi.knownFooter": "LordOS se conectează singur la o rețea salvată când este în rază. Uită elimină rețeaua și parola ei de pe acest computer."
+  "wifi.knownFooter": "LordOS se conectează singur la o rețea salvată când este în rază. Uită elimină rețeaua și parola ei de pe acest computer.",
+  "wifi.joinHidden": "Conectare la o rețea ascunsă…",
+  "wifi.hiddenTitle": "Conectare la o rețea ascunsă",
+  "wifi.hiddenHint": "O rețea ascunsă nu își difuzează numele. Scrie numele exact cum este setat în router, inclusiv majusculele.",
+  "wifi.ssid": "Numele rețelei",
+  "wifi.security": "Securitate",
+  "wifi.secNone": "Niciuna",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "ascunsă",
+  "wifi.errSsidEmpty": "Scrie numele rețelei.",
+  "wifi.errSsidChars": "Numele rețelei conține caractere care nu pot fi folosite.",
+  "wifi.errSsidLong": "Numele rețelei este prea lung: cel mult 32 de octeți (literele cu diacritice și emoji ocupă mai mult de unul).",
+  "wifi.errSecurity": "Alege securitatea rețelei.",
+  "wifi.errPassChars": "Parola conține caractere care nu pot fi folosite.",
+  "wifi.errPassShort": "Parola trebuie să aibă cel puțin 8 caractere.",
+  "wifi.errPassLong": "Parola este prea lungă pentru această securitate."
 }

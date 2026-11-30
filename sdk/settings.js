@@ -3,9 +3,12 @@ import { useRef, useSyncExternalStore } from 'react';
 import { createStore, useStore } from './store.js';
 import { markExistingUser } from './firststartmodel.js';
 import { withWidgetCities } from './weathermodel.js';
+import { moveRetiredTheme } from './themesmovedmodel.js';
 
 const DEFAULTS = {
   mode: 'dark',          // 'dark' | 'light'
+  modeAuto: false,       // 0.8.9.6.3, Settings → Appearance → Mode → Automatic: dark from sunset to sunrise (sdk/automode.js); new key, no migration
+  themeModes: {},        // 0.8.9.6.3, the mode last used in each theme, by id: themes.use brings it back, else the theme's theme.json "mode" (sdk/thememeta.js themeModePatch); new key, no migration
   accent: null,          // 0.8.9: null = the theme's default (azul; Workspaces: rosa, to go with its wallpaper), migration 7
   effects: true,         // transparency with blur
   reduceMotion: false,   // decorative animations off (Settings → Appearance)
@@ -53,10 +56,13 @@ const DEFAULTS = {
   pickerView: null,           // 0.8.8.3, the system file dialog's List / Thumbnails: { files, images } (sdk/filepickermodel.js viewFor)
   sessionSaved: null,         // { clean, windows } what was open; written by sessionrestore.jsx only
   bluetoothOff: false,        // 0.8.8.6 (#75), the user's last Bluetooth switch: applied again at login (btpowermodel.js)
-  windowButtons: 'auto',      // 0.8.8.7 (#58), Settings → Desktop & Dock → Title bars: 'auto' | 'left' | 'right' (windowbuttons.js)
+  windowButtons: 'auto',      // 0.8.8.7 (#58), Settings → Desktop & Dock → Title bars: 'auto' | 'left' | 'right' (windowbuttons.js); since 0.8.9.6.3 the side of a style with no choice of its own
+  windowButtonsByTheme: {},   // 0.8.9.6.3, Style settings → Windows → Window buttons: 'left' | 'right' by theme id (windowbuttons.js windowButtonsFor); new key, no migration
   windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration
   windowDragModifier: 'off',  // (#219) Settings → Appearance → Window options: 'off' | 'super' | 'alt', the key held to move or resize a window from anywhere in it (moddragmodel.js); new key, no migration
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration
+  linuxMenuRow: {},           // 0.8.9.6.3, the window menu's "Show LordOS's menu row in this app": { <app key>: true } for the Linux apps
+                              // that keep LordOS's row in a theme that declares "windowMenu" (windowmenumodel.js); new key, no migration
   windowSnap: true,           // 0.8.8.10 (#182), Settings → Desktop & Dock → Windows: dragging a window to an edge snaps it (snap.js snapAllowed); new key, no migration
   x11Scaling: 'self',         // 0.8.8.8, Settings → Displays → X11 apps: 'self' (they scale themselves, sharp) | 'lordos' (wayland.js)
   appsOff: [],                // 0.8.8.8, Store → Installed → Deactivate: built-in apps turned off (appsoff.js, appsoffmodel.js)
@@ -78,7 +84,7 @@ const DEFAULTS = {
 // meaning of a setting, it appends [schema, (settings) => newSettings] here. Each runs once per user,
 // in order, when the session loads the file; "schema" records the last one applied. The system-wide
 // migrations (as root) are the lordos package's (packaging/migrations).
-export const SETTINGS_SCHEMA = 9;
+export const SETTINGS_SCHEMA = 10;
 // A Terminal key mapping that sends what a US keyboard's key types anyway (keys.js names keys by their
 // US position): on a US keyboard it does nothing, on any other it types the wrong character. The iTerm2
 // importer made them from keypad entries before 0.8.8.6 ("-" typed "/" on a Latin American keyboard).
@@ -134,7 +140,14 @@ const MIGRATIONS = [
   }],
   [9, withWidgetCities],  // 0.8.9.1 (#193): each weather widget keeps its own city (opts.city); the one it showed, the
                           // shared settings.weather.city, becomes its own, so choosing one on another widget never moves it
+  [10, (s) => moveRetiredTheme(s, userThemeInstalled)], // 0.8.9.6.3: Celeste left LordOS (a community theme now): its
+                          // users get Flow, everything else kept, and one notification (themesmovedmodel.js,
+                          // themeswitch.jsx noticeMovedTheme); not someone who installed the community Celeste already
 ];
+// a theme the person installed from a file (lord.themes.list's user entries; none without lord.themes, as in tests)
+function userThemeInstalled(id) {
+  try { return typeof lord !== 'undefined' && !!lord.themes && lord.themes.list().some((t) => t && t.id === id && t.user === true); } catch (e) { return false; }
+}
 export function migrateSettings(s) {
   let out = s;
   for (const [to, fn] of MIGRATIONS) if ((out.schema || 0) < to) out = { ...fn(out), schema: to };

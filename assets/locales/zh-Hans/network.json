@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — 已连接",
   "wifi.connect": "连接",
   "wifi.notInRange": "不在范围内",
-  "wifi.knownFooter": "已保存的网络在范围内时，LordOS 会自动加入。“忽略”会从这台电脑上删除该网络及其密码。"
+  "wifi.knownFooter": "已保存的网络在范围内时，LordOS 会自动加入。“忽略”会从这台电脑上删除该网络及其密码。",
+  "wifi.joinHidden": "加入隐藏网络…",
+  "wifi.hiddenTitle": "加入隐藏网络",
+  "wifi.hiddenHint": "隐藏网络不会广播自己的名称。请完全按照路由器上的设置输入名称，包括大小写。",
+  "wifi.ssid": "网络名称",
+  "wifi.security": "安全性",
+  "wifi.secNone": "无",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "隐藏",
+  "wifi.errSsidEmpty": "请输入网络名称。",
+  "wifi.errSsidChars": "网络名称包含无法使用的字符。",
+  "wifi.errSsidLong": "网络名称太长：最多 32 字节（汉字和表情符号每个占多个字节）。",
+  "wifi.errSecurity": "请选择网络的安全性。",
+  "wifi.errPassChars": "密码包含无法使用的字符。",
+  "wifi.errPassShort": "密码至少需要 8 个字符。",
+  "wifi.errPassLong": "对于此安全性，密码太长。"
 }

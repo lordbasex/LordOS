@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Połączono",
   "wifi.connect": "Połącz",
   "wifi.notInRange": "Poza zasięgiem",
-  "wifi.knownFooter": "LordOS sam łączy się z zapisaną siecią, gdy jest w zasięgu. Zapomnij usuwa sieć i jej hasło z tego komputera."
+  "wifi.knownFooter": "LordOS sam łączy się z zapisaną siecią, gdy jest w zasięgu. Zapomnij usuwa sieć i jej hasło z tego komputera.",
+  "wifi.joinHidden": "Połącz z ukrytą siecią…",
+  "wifi.hiddenTitle": "Połącz z ukrytą siecią",
+  "wifi.hiddenHint": "Ukryta sieć nie rozgłasza swojej nazwy. Wpisz nazwę dokładnie tak, jak ustawiono ją w routerze, łącznie z wielkimi literami.",
+  "wifi.ssid": "Nazwa sieci",
+  "wifi.security": "Zabezpieczenia",
+  "wifi.secNone": "Brak",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "ukryta",
+  "wifi.errSsidEmpty": "Wpisz nazwę sieci.",
+  "wifi.errSsidChars": "Nazwa sieci zawiera znaki, których nie można użyć.",
+  "wifi.errSsidLong": "Nazwa sieci jest za długa: najwyżej 32 bajty (polskie litery i emoji zajmują więcej niż jeden).",
+  "wifi.errSecurity": "Wybierz zabezpieczenia sieci.",
+  "wifi.errPassChars": "Hasło zawiera znaki, których nie można użyć.",
+  "wifi.errPassShort": "Hasło musi mieć co najmniej 8 znaków.",
+  "wifi.errPassLong": "Hasło jest za długie dla tych zabezpieczeń."
 }

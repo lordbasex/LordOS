@@ -479,6 +479,7 @@ export default function Store() {
   const natCats = useMemo(() => nativeCats(nat.items), [nat.items]);
   const subCounts = src === 'debian' ? counts : src === 'flathub' ? fhCounts : src === 'web' ? webCounts : src === 'lordos' ? natCats.counts : null;
   const subCats = src === 'lordos' ? natCats.cats : CATS;
+  const subCatKey = src === 'lordos' ? 'store.native.cat.' : 'store.cat.';   // Apps LordOS's own categories (lordosmodel.js)
   // All: how many apps the origin shows (a Flathub app may be in several categories, so not the categories' sum)
   const fhTotal = useFlathubTotal();
   const subTotal = src === 'flathub' ? fhTotal : src === 'lordos' ? nat.items.length : subCounts ? CATS.reduce((a, c) => a + (subCounts[c] || 0), 0) : 0;
@@ -644,7 +645,7 @@ export default function Store() {
     // handsDeny: installing and removing software is the person's own; an AI agent never uses the Store (docs/HANDS.md)
     <View handsDeny style={{ flex: 1, flexDirection: 'row' }}>
       {side.narrow ? null : <SkinRegion app="store" region="sidebar" model={vm}>{sidebar}</SkinRegion>}
-      {subCounts && !app && !side.narrow ? <OriginColumn sub={sub} cats={subCats} counts={subCounts} total={subTotal} mine={mineCount} onPick={pickSub} /> : null}
+      {subCounts && !app && !side.narrow ? <OriginColumn sub={sub} cats={subCats} counts={subCounts} total={subTotal} mine={mineCount} onPick={pickSub} catKey={subCatKey} /> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <SkinRegion app="store" region="toolbar" model={vm}>
         <Toolbar>
@@ -659,7 +660,7 @@ export default function Store() {
         </SkinRegion>
         <EndsContext.Provider value={ends}>
         <ScrollView scrollRef={scroll} onScroll={ends.check} resetKey={app ? `app:${app.native ? 'native' : app.flathub ? 'flathub' : app.web ? 'web' : app.ai ? 'ai' : 'deb'}:${app.name}` : listKey} style={{ flex: 1, paddingHorizontal: side.narrow ? 16 : 24, paddingTop: side.narrow ? 14 : 20 }}>
-          {subCounts && !app && side.narrow ? <OriginChips sub={sub} cats={subCats} counts={subCounts} onPick={pickSub} /> : null}
+          {subCounts && !app && side.narrow ? <OriginChips sub={sub} cats={subCats} counts={subCounts} onPick={pickSub} catKey={subCatKey} /> : null}
           {file && <InstallFile path={file} onDone={(cancel) => cancel && setFile(null)} />}
           {body}
           <View style={{ height: 24 }} />

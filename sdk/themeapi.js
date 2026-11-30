@@ -19,10 +19,12 @@ import * as SDK from './index.js';
 import { apps as hostApps } from '@lordos/apps';
 import { addListener as rtAddListener, keyboardLayer, setHostGuard, setRootErrorHandler, onCommit, THEME_OWNED } from '@lordos/runtime';
 import { LAYERS } from './layers.js';
+import { themeChild } from './themechildmodel.js';
 import { themeHearsKeys } from './themekeysmodel.js';
 import { createThemeFocus, themeFocusBlocked } from './themefocusmodel.js';
 import { dialogStack } from './dialogkeys.js';
 import { captureCornerAlways } from './capturestatus.jsx';
+import { flatpakListed } from './apps.js';
 
 const { createElement: h } = React;
 
@@ -256,7 +258,7 @@ function themePropsRaw(p, host, depth = 0) {
     try { v = p[k]; } catch (e) { continue; }
     if (k === 'ref') o.ref = wrapRef(v);
     else if (k === 'src' && host) { if (srcOk(v)) o.src = v; }
-    else if (k === 'children') o.children = cleanNodeRaw(v, depth);
+    else if (k === 'children') o.children = themeChild(v, { host, clean: (x) => cleanNodeRaw(x, depth), wrap: wrapCallback });
     else o[k] = sanitizeRaw(v, depth);
   }
   if (host) o.lordThemeOwned = THEME_OWNED;     // a prop React copies (it drops symbol keys); its value can't be forged
@@ -294,8 +296,11 @@ function typeFor(type) {
 // facade's (an app's) gets sanitized props
 function themeCreateElement(type, props, ...children) {
   if (typeof type === 'string') throw new TypeError('a community theme draws with View, Text and Image from @lordos/sdk');
-  const kids = children.map((c) => cleanChildren(c));
-  if (typeof type === 'function' && (facadeTypes.has(type) || realmOf(type) === 2)) return h(type, props, ...kids);
+  // a function child is a render prop (themechildmodel.js): the theme's own component or the facade's gets it as it is,
+  // any other component wrapped like every other function prop
+  const own = typeof type === 'function' && (facadeTypes.has(type) || realmOf(type) === 2);
+  const kids = children.map((c) => themeChild(c, { own, clean: cleanChildren, wrap: wrapCallback }));
+  if (own) return h(type, props, ...kids);
   // LordOS's own components (an app's), untrusted functions, and object or symbol types (a context's Provider,
   // memo, forwardRef, Fragment, Suspense): sanitized props
   return h(typeof type === 'function' ? typeFor(type) : type, themeProps(props, false), ...kids);
@@ -379,7 +384,17 @@ const noteData = (n) => (n && typeof n === 'object' ? Object.freeze({
   id: n.id, app: n.app, title: n.title, body: n.body, time: n.time, icon: typeof n.icon === 'string' ? n.icon : undefined,
   urgency: n.urgency, sticky: !!n.sticky, read: !!n.read,
 }) : n);
-const notesData = (l) => (Array.isArray(l) ? Object.freeze(l.map(noteData)) : []);
+// one frozen copy per history array (the store replaces the array on every change): useStore(notifyHistory) reads it with
+// useSyncExternalStore, whose snapshot must be the same object until the store changes, or React re-renders forever
+// (minified error #185: a community theme with a notification centre was taken off at its first frame; 0.8.9.6.3)
+const NO_NOTES = Object.freeze([]);
+const notesCopies = new WeakMap();
+const notesData = (l) => {
+  if (!Array.isArray(l)) return NO_NOTES;
+  let c = notesCopies.get(l);
+  if (!c) { c = Object.freeze(l.map(noteData)); notesCopies.set(l, c); }
+  return c;
+};
 
 // ---- settings: read everything, write only the theme's own options and a few appearance keys ----
 const WRITABLE = /^(mode|accent|effects|reduceTransparency|dock[A-Z][A-Za-z]*|menuBar[A-Za-z]*|taskbar[A-Za-z]*)$/;
@@ -544,6 +559,7 @@ const COMPONENTS = ['View', 'Text', 'Image', 'ScrollView', 'TextInput', 'SearchF
 const FUNCTIONS = ['t', 'tOptional', 'appName', 'formatDate', 'formatTime', 'formatNumber', 'formatBytes', 'weekdayName', 'monthName',
   'monthWeeks', 'weekStartFor', 'direction', 'textDirection', 'useLocale', 'useWindows', 'getApp', 'windowTitle',
   'windowIcon', 'windowAccent', 'windowMenuItems', 'windowMenuTiling', 'alwaysOnTopItem', 'moveToDesktopItems', 'appMenuItems',
+  'systemMenuItems', 'openWindowMenu', 'useLinuxMenuRow', 'linuxMenuRowShown', 'ownMenusWindow',
   'useAppMenus', 'useMenusWithSpeech', 'appGroup', 'appSettingsItem', 'hideApp', 'hideOthers', 'cycleAppWindows', 'launchApp',
   'useLauncherApps', 'refreshApps', 'appCategory', 'compareNames', 'groupApps', 'groupKey', 'groupRows', 'useDockEntries',
   'dockActivate', 'dockMenu', 'dockPrefs', 'dockIdOf', 'beginDockDrag', 'registerDockTarget', 'trashMenu', 'useTrash', 'openTrash',
@@ -577,7 +593,24 @@ function exportValue(name, v) {
     return (...a) => { const r = v(...a.map((x) => sanitizeIn(x))); return typeof r === 'function' ? componentForTheme(r, 'Icon') : toTheme(r); };
   }
   if (typeof v === 'function') return (...a) => toTheme(v(...a.map((x) => sanitizeIn(x))));
+  // (0.8.9.6.3) LordOS's data in the list (flowDesktopKeys, classicDesktopKeys, lordosWallpapers): a frozen copy, never
+  // LordOS's own array, which the theme could change for the rest of the session (Settings → Wallpaper reads
+  // lordosWallpapers). Plain data as snapshot makes it; a shortcut table keeps its functions as they were (frozenCopy:
+  // snapshot's wrappers of them made React's host guard take the theme off). A store goes through readOnly in makeThemeSdk
+  if (v && typeof v === 'object' && !isStore(v)) return hasFunction(v) ? frozenCopy(v) : snapshot(v);
   return v;
+}
+const FLATPAK_ID = /^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)+$/;   // apps.c fpak_id_ok checks it again
+const isStore = (v) => !!v && typeof v === 'object' && typeof v.get === 'function' && typeof v.subscribe === 'function';
+// a shortcut table (flowDesktopKeys): plain arrays and objects copied and frozen, its functions LordOS's as before (the
+// shortcut dispatcher takes them back through sanitizeIn and runs them tainted); never LordOS's own array
+const hasFunction = (v, d = 0) => d < 4 && (typeof v === 'function' || (!!v && typeof v === 'object' && Object.values(v).some((x) => hasFunction(x, d + 1))));
+function frozenCopy(v, d = 0) {
+  if (v === null || typeof v !== 'object' || d > 4) return v;
+  const proto = Object.getPrototypeOf(v);
+  if (!Array.isArray(v) && proto !== Object.prototype && proto !== null) return v;
+  const c = Array.isArray(v) ? v.map((x) => frozenCopy(x, d + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, frozenCopy(x, d + 1)]));
+  return Object.freeze(c);
 }
 
 export function makeThemeSdk({ id, caps }) {
@@ -585,6 +618,26 @@ export function makeThemeSdk({ id, caps }) {
   const sdk = {};
   for (const n of COMPONENTS) if (SDK[n] !== undefined) sdk[n] = exportValue(n, SDK[n]);
   for (const n of FUNCTIONS) if (SDK[n] !== undefined) sdk[n] = exportValue(n, SDK[n]);
+  // (0.8.9.6.3, approved by the maintainer on 2026-11-28) LordOS's own stores in that list (desktopList, activeDesktop,
+  // statusItems, widgetPicker, guestAppsMode) reach the theme only as read-only views (get and subscribe, as every other
+  // store here): never the store itself, whose set changed LordOS's state from the theme's code (guestAppsMode.set(true),
+  // statusItems.set([...])). Read through readOnly, useStore sees one frozen copy per state (snapshot), so React never
+  // re-renders forever either (minified error #185). The widget picker opens with openWidgetPicker below.
+  for (const n of FUNCTIONS) if (isStore(SDK[n])) sdk[n] = readOnly(SDK[n]);
+  // (0.8.9.6.3, approved on 2026-11-28) the theme's "Add widget": one closed action, no arguments: LordOS's own picker
+  // opens on the display under the pointer, as a theme's desktop menu opens it (widgetPicker.set({ display }))
+  sdk.openWidgetPicker = () => { SDK.widgetPicker.set({ display: SDK.pointerDisplay() || SDK.mainDisplay() }); };
+  // (0.8.9.6.3, approved by the maintainer on 2026-11-28; Meridian, #275) Hands, read-only: whether the input being
+  // handled now is an AI agent's (lord.hands.injecting), so a theme can leave an agent's click alone as LordOS's own
+  // surfaces do. Nothing else of lord.hands (status, stop, grants, the turn) reaches a theme
+  sdk.hands = Object.freeze({ injecting: () => { try { return lord.hands.injecting() === true; } catch (e) { return false; } } });
+  // (0.8.9.6.3, approved on 2026-11-28) launchFlatpak(appId): at parity with launchPackage, an installed Flatpak app
+  // the shell lists, by its id only: no arguments, files or URIs (never launchFlatpakWith). lord-server checks again
+  // (apps.c launch_flatpak: the id, the installation, the app's restrictions); true when it started
+  sdk.launchFlatpak = (appId) => {
+    if (typeof appId !== 'string' || appId.length > 255 || !FLATPAK_ID.test(appId) || !flatpakListed(appId)) return false;
+    try { return lord.apps.launchFlatpak(appId) === true; } catch (e) { return false; }
+  };
   for (const [cap, names] of Object.entries(CAPABILITY)) {
     for (const n of names) {
       if (SDK[n] === undefined) continue;
@@ -652,8 +705,9 @@ export function makeThemeSdk({ id, caps }) {
     sdk.useNotifications = () => notesData(SDK.useNotifications());
     sdk.clearNotifyHistory = () => {};          // read-only: the history is the person's (Settings, LordOS's own centre)
   } else {
-    sdk.notifyHistory = Object.freeze({ get: () => [], subscribe: () => () => {} });
-    sdk.useNotifications = () => [];
+    sdk.notifyHistory = Object.freeze({ get: () => NO_NOTES, subscribe: () => () => {} });
+    sdkStores.add(sdk.notifyHistory);
+    sdk.useNotifications = () => NO_NOTES;
     sdk.clearNotifyHistory = () => {};
   }
   sdk.startShell = (el) => startThemeShell(el);

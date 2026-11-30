@@ -12,6 +12,7 @@
  * GLib watches: GTK 3 also changes live (without dconf or running gsettings). */
 #include "portal.h"
 #include "portalcheck.h"
+#include "gtktheme.h"
 #include "gshort.h"
 #include "webask.h"
 #include "writebus.h"
@@ -1937,9 +1938,12 @@ void portal_color_chosen(int id, const CastSource *src, int x, int y) {
  * (the bus's GetConnectionUnixProcessID, appid_of_pid: "flatpak:<id>"); anyone else is refused, and so is an app with
  * the firewall's "no notifications". The notification is the same "notify" event the Notifications server sends
  * (hw/notifyd.c, sdk/hardware.jsx linuxNotify) with the verified Flatpak id, so the shell names it and draws the icon
- * of that app's own installed export: the "icon" the app sends is read past, as are every target, sound and
- * category. Title and body are plain text, cut; at most three buttons, plain labels whose action names are kept here
- * and come back only through ActionInvoked to that app's connection (the shell answers with an index, never a name).
+ * of that app's own installed export: the "icon" the app sends is read past, as are every sound, category and the
+ * default action's target. Title and body are plain text, cut; at most three buttons, plain labels whose action names
+ * are kept here and come back only through ActionInvoked to that app's connection (the shell answers with an index,
+ * never a name). Each button may carry one string target (approved by the maintainer 2026-11-28: GNOME Clocks' "Stop"):
+ * at most NOTE_TARGET_MAX bytes of valid UTF-8 without control characters, else the button is dropped; it stays here,
+ * is never shown or put in the shell's event, and goes back only as ActionInvoked's parameter to that same connection.
  * Ids above PNOTE_BASE in lord.notifyd are this portal's (js_hw.c). Tests: build/portal-cast-test. */
 #define NOTE_IFACE "org.freedesktop.portal.Notification"
 #define NOTE_VERSION 1
@@ -1950,14 +1954,17 @@ void portal_color_chosen(int id, const CastSource *src, int x, int y) {
 #define NOTE_BODY_MAX 2048
 #define NOTE_LABEL_MAX 96
 #define NOTE_BUTTONS 3
+#define NOTE_TARGET_MAX 256         /* a button's target, in bytes (approved 2026-11-28) */
 
 typedef struct {
     char id[NOTE_ID_MAX + 1], title[NOTE_TITLE_MAX + 1], body[NOTE_BODY_MAX + 1], def[NOTE_ID_MAX + 1];
     char label[NOTE_BUTTONS][NOTE_LABEL_MAX + 1], act[NOTE_BUTTONS][NOTE_ID_MAX + 1];
+    char tgt[NOTE_BUTTONS][NOTE_TARGET_MAX + 1]; int has_tgt[NOTE_BUTTONS];
     int nbtn, urgency;
 } PNote;
 typedef struct { int used; uint32_t nid; char app[FW_APP_MAX], sender[96], id[NOTE_ID_MAX + 1], def[NOTE_ID_MAX + 1];
-                 char act[NOTE_BUTTONS][NOTE_ID_MAX + 1]; int nbtn; double at; } NoteLive;
+                 char act[NOTE_BUTTONS][NOTE_ID_MAX + 1], tgt[NOTE_BUTTONS][NOTE_TARGET_MAX + 1];
+                 int has_tgt[NOTE_BUTTONS], nbtn; double at; } NoteLive;
 static NoteLive notes[NOTE_MAX];
 static struct { uint32_t serial; char sender[96]; PNote n; } npend[NOTE_PENDING];
 static uint32_t note_seq;
@@ -1967,6 +1974,22 @@ static int note_word(const char *s) {
     size_t n = s ? strlen(s) : 0;
     if (!n || n > NOTE_ID_MAX) return 0;
     for (; *s; s++) if (!((*s >= 'a' && *s <= 'z') || (*s >= 'A' && *s <= 'Z') || (*s >= '0' && *s <= '9') || *s == '.' || *s == '_' || *s == ':' || *s == '-')) return 0;
+    return 1;
+}
+/* a button's target: 0..NOTE_TARGET_MAX bytes of well-formed UTF-8 (shortest forms, no surrogates, at most
+ * U+10FFFF) with no control character (C0, DEL, C1); 1 when it is one */
+int portal_note_target_ok(const char *s, size_t n) {
+    if (!s || n > NOTE_TARGET_MAX || strlen(s) != n) return 0;
+    const unsigned char *p = (const unsigned char *)s, *e = p + n;
+    while (p < e) {
+        unsigned c = *p, len = c < 0x80 ? 1 : (c & 0xe0) == 0xc0 ? 2 : (c & 0xf0) == 0xe0 ? 3 : (c & 0xf8) == 0xf0 ? 4 : 0;
+        if (!len || (size_t)(e - p) < len) return 0;
+        uint32_t cp = len == 1 ? c : len == 2 ? c & 0x1f : len == 3 ? c & 0x0f : c & 0x07;
+        for (unsigned i = 1; i < len; i++) { if ((p[i] & 0xc0) != 0x80) return 0; cp = cp << 6 | (p[i] & 0x3f); }
+        if ((len == 2 && cp < 0x80) || (len == 3 && cp < 0x800) || (len == 4 && cp < 0x10000) || cp > 0x10ffff ||
+            (cp >= 0xd800 && cp <= 0xdfff) || cp < 0x20 || (cp >= 0x7f && cp <= 0x9f)) return 0;
+        p += len;
+    }
     return 1;
 }
 /* plain text: control characters (but new lines in a body) become spaces, cut at max bytes on a character boundary */
@@ -1980,7 +2003,8 @@ static void note_text(const char *in, char *out, size_t max, int lines) {
 }
 
 /* AddNotification's arguments, strictly: id, then a{sv} with title, body, priority, default-action and buttons (each
- * a{sv} with label and action); anything else is skipped by its signature. 0, or -1 (not the shape the spec gives). */
+ * a{sv} with label, action and an optional string target: a button whose target isn't a string portal_note_target_ok takes is
+ * dropped); anything else is skipped by its signature. 0, or -1 (not the shape the spec gives). */
 static int portal_note_parse(const DMsg *m, PNote *n) {
     memset(n, 0, sizeof *n);
     n->urgency = 1;
@@ -2006,7 +2030,8 @@ static int portal_note_parse(const DMsg *m, PNote *n) {
         } else if (!strcmp(k, "buttons") && !strcmp(sig, "aa{sv}")) {
             size_t be = dr_arr(&r, 4);
             while (!r.err && dr_more(&r, be)) {
-                char label[NOTE_LABEL_MAX + 1] = "", act[NOTE_ID_MAX + 1] = "";
+                char label[NOTE_LABEL_MAX + 1] = "", act[NOTE_ID_MAX + 1] = "", tgt[NOTE_TARGET_MAX + 1] = "";
+                int has_tgt = 0, bad_tgt = 0;
                 size_t de = dr_arr(&r, 8);
                 while (!r.err && dr_more(&r, de)) {
                     dr_struct(&r);
@@ -2014,11 +2039,20 @@ static int portal_note_parse(const DMsg *m, PNote *n) {
                     if (r.err || !bk || !bs) return -1;
                     if (!strcmp(bk, "label") && !strcmp(bs, "s")) note_text(dr_str(&r, NULL), label, NOTE_LABEL_MAX, 0);
                     else if (!strcmp(bk, "action") && !strcmp(bs, "s")) { const char *v = dr_str(&r, NULL); if (note_word(v)) snprintf(act, sizeof act, "%s", v); }
-                    else dr_skip(&r, bs);
+                    else if (!strcmp(bk, "target")) {
+                        if (strcmp(bs, "s")) { dr_skip(&r, bs); bad_tgt = 1; continue; }
+                        uint32_t tn = 0;
+                        const char *v = dr_str(&r, &tn);
+                        if (r.err) return -1;
+                        if (has_tgt || !portal_note_target_ok(v, tn)) bad_tgt = 1;
+                        else { memcpy(tgt, v, tn); tgt[tn] = 0; has_tgt = 1; }
+                    } else dr_skip(&r, bs);
                 }
-                if (label[0] && act[0] && n->nbtn < NOTE_BUTTONS) {
+                if (label[0] && act[0] && !bad_tgt && n->nbtn < NOTE_BUTTONS) {
                     memcpy(n->label[n->nbtn], label, sizeof label);
                     memcpy(n->act[n->nbtn], act, sizeof act);
+                    memcpy(n->tgt[n->nbtn], tgt, sizeof tgt);
+                    n->has_tgt[n->nbtn] = has_tgt;
                     n->nbtn++;
                 }
             }
@@ -2059,7 +2093,12 @@ static void note_show(const char *sender, const PNote *n, unsigned pid) {
     snprintf(l->sender, sizeof l->sender, "%s", sender);
     snprintf(l->def, sizeof l->def, "%s", n->def);
     l->nbtn = n->nbtn;
-    for (int i = 0; i < n->nbtn; i++) snprintf(l->act[i], sizeof l->act[i], "%s", n->act[i]);
+    for (int i = 0; i < NOTE_BUTTONS; i++) {
+        int on = i < n->nbtn;
+        snprintf(l->act[i], sizeof l->act[i], "%s", on ? n->act[i] : "");
+        snprintf(l->tgt[i], sizeof l->tgt[i], "%s", on ? n->tgt[i] : "");
+        l->has_tgt[i] = on && n->has_tgt[i];
+    }
     l->at = (double)time(NULL);
     HBuf j = { 0 };
     hb_printf(&j, "{\"actions\":[");
@@ -2139,14 +2178,17 @@ void portal_note_closed(uint32_t nid) {
     NoteLive *l = note_by_nid(nid);
     if (l) l->used = 0;
 }
-/* the person clicked: "default" or a button's index ("0".."2"); ActionInvoked(app_id, id, action, []) to that app's
- * connection only */
+/* the person clicked: "default" or a button's index ("0".."2"); ActionInvoked(app_id, id, action, [target]) to that
+ * app's connection only (the parameter holds the button's own target, if it has one; else it is empty) */
 void portal_note_action(uint32_t nid, const char *key) {
     NoteLive *l = note_by_nid(nid);
     if (!l || !key || !up) return;
-    const char *act = NULL;
+    const char *act = NULL, *tgt = NULL;
     if (!strcmp(key, "default")) act = l->def[0] ? l->def : NULL;
-    else if (key[0] >= '0' && key[0] < '0' + l->nbtn && !key[1]) act = l->act[key[0] - '0'];
+    else if (key[0] >= '0' && key[0] < '0' + l->nbtn && !key[1]) {
+        act = l->act[key[0] - '0'];
+        if (l->has_tgt[key[0] - '0']) tgt = l->tgt[key[0] - '0'];
+    }
     if (act) {
         DBuf b;
         dw_init(&b);
@@ -2154,6 +2196,7 @@ void portal_note_action(uint32_t nid, const char *key) {
         dw_str(&b, l->id);
         dw_str(&b, act);
         size_t a = dw_arr_begin(&b, 1);
+        if (tgt) { dw_variant(&b, "s"); dw_str(&b, tgt); }
         dw_arr_end(&b, a);
         DHdr h = { .type = DBUS_SIGNAL, .path = OBJ_PATH, .iface = NOTE_IFACE, .member = "ActionInvoked", .dest = l->sender, .sig = "sssav" };
         dbus_send(&conn, &h, &b);
@@ -2589,6 +2632,19 @@ static void keyfile_write(void) {
 static int theme_installed(const char *name) {
     char p[256];
     struct stat st;
+    if (gtk_theme_flat_name(name)) {        /* only the copy the lordos package installs (gtktheme.h) */
+        snprintf(p, sizeof p, "/usr/share/themes/%s/gtk-3.0/gtk.css", name);
+        if (stat(p, &st)) return 0;
+        snprintf(p, sizeof p, "/usr/share/themes/%s/index.theme", name);
+        int fd = open(p, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (fd < 0) return 0;
+        char text[GTK_THEME_INDEX_MAX + 1];
+        ssize_t n = read(fd, text, GTK_THEME_INDEX_MAX);
+        close(fd);
+        if (n <= 0) return 0;
+        text[n] = 0;
+        return gtk_theme_ours(text, name);
+    }
     snprintf(p, sizeof p, "/usr/share/themes/%s/gtk-3.0/gtk.css", name);
     if (!stat(p, &st)) return 1;
     const char *home = getenv("HOME");
@@ -2618,7 +2674,7 @@ void portal_gtk_values(const char **theme, const char **button_layout, const cha
     *icons = ICON_THEME;
 }
 
-void portal_set(int is_dark, const double rgb[3], const char *accent_name, const char *button_layout) {
+void portal_set(int is_dark, const double rgb[3], const char *accent_name, const char *button_layout, const char *button_style) {
     int old_dark = dark;
     double old[3] = { acc[0], acc[1], acc[2] };
     char old_name[16], old_buttons[64], old_theme[64];
@@ -2629,9 +2685,9 @@ void portal_set(int is_dark, const double rgb[3], const char *accent_name, const
     for (int i = 0; i < 3; i++) acc[i] = rgb[i] < 0 ? 0 : rgb[i] > 1 ? 1 : rgb[i];
     if (accent_name) snprintf(acc_name, sizeof acc_name, "%s", accent_name);
     if (button_layout) snprintf(buttons, sizeof buttons, "%s", button_layout);
-    /* GTK 3: our own theme if installed (assets/gtk), otherwise Adwaita */
-    const char *t = dark ? "LordOS-dark" : "LordOS";
-    snprintf(gtk_theme, sizeof gtk_theme, "%s", theme_installed(t) ? t : dark ? "Adwaita-dark" : "Adwaita");
+    /* GTK 3: our own theme for the style's button look if installed (assets/gtk), else LordOS(-dark), else Adwaita;
+     * button_style only selects one of gtktheme.h's fixed names */
+    snprintf(gtk_theme, sizeof gtk_theme, "%s", gtk_theme_pick(dark, gtk_button_style(button_style), theme_installed));
     if (old_dark != dark) { changed(0); changed(3); }
     if (memcmp(old, acc, sizeof old)) changed(1);
     if (strcmp(old_name, acc_name)) changed(4);

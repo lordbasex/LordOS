@@ -690,7 +690,9 @@ previous one is kept with its date: `lordos-live-0.7.0-amd64-20261016-1529.iso` 
 
 `build.sh` steps:
 1. `mkdeb.sh`: the LordOS package; (0.8.7) `mkdeb-hwdata.sh`: `lordos-hwdata_<date>_all.deb`, the signed
-   tested-hardware snapshot it depends on (installed together with it in step 3).
+   tested-hardware snapshot it depends on (installed together with it in step 3); (0.8.9.6.3) `mkdeb-themes.sh`:
+   `lordos-themes_<version>_all.deb`, Classic, Workspaces and Luna with their own signed manifest (a Recommends,
+   installed by name in step 3).
 2. `debootstrap --variant=minbase` of trixie, with main, contrib, non-free and non-free-firmware.
 3. `apt-get install --no-install-recommends` of the list above and the LordOS package.
 4. Configuration:
@@ -728,6 +730,7 @@ sudo apt-get install -y --no-install-recommends debootstrap squashfs-tools xorri
   libswresample-dev libva-dev libsrtp2-dev libusrsctp-dev libtesseract-dev libpipewire-0.3-dev libsystemd-dev \
   clang cmake glslc libvulkan-dev spirv-headers python3
 sh tools/tts/fetch-audiocpp.sh          # audio.cpp for lord-tts, at its pinned commit (network)
+sh tools/upscale/fetch-ncnn.sh          # ncnn for lord-upscale, its pinned release, SHA-256 checked (network)
 ```
 
 Since 0.8.8.7, `tools/iso/mkdeb.sh` refuses to build the package when any helper is missing (`lord-media`, `lord-doc`,
@@ -741,6 +744,7 @@ Where the table says `make` skips a helper, the build goes on without it, and `m
 | `libssl-dev` | compiling `lord-sessiond` (remote desktop TLS), `lord-maild` (Mail) and, since 0.8.5, `lord-fetch` (the blocklists) and `lord-tls` (the package engine's HTTPS); without it, `make` builds only lord-server and `mkdeb.sh` refuses |
 | `libpoppler-glib-dev`, `libarchive-dev` | compiling `lord-doc` (PDF and archives); without them `make` skips it, and a package left without it (`ALLOW_MISSING`) has no PDF viewer |
 | `cmake`, `glslc`, `libvulkan-dev`, `spirv-headers` | compiling `lord-tts` (since 0.8.8.6: text to speech, `say`; docs/VOICE.md) with audio.cpp from `tools/tts/fetch-audiocpp.sh`: Pocket TTS, ggml's CPU kernels for every x86-64 generation and its Vulkan backend. Without them, or without the source, `make` skips it; in a package left without it (`ALLOW_MISSING`), `say` says speech isn't installed. The package then depends on `libvulkan1`, `libgomp1` and `libstdc++6`; no voice model is installed |
+| `cmake`, `g++`, `unzip` | compiling `lord-upscale` (Real-ESRGAN, "Enhance image (×4)"; docs/AI.md "Image") with ncnn from `tools/upscale/fetch-ncnn.sh` (its pinned release's full source, SHA-256 checked; glslang and ncnn's own Vulkan header come in it, so no Vulkan development package is needed). Without the source `make` skips it; the package then depends on `libstdc++6` and `libvulkan1`; no model is installed (`lordos-ai-esrgan-x4`, `lordos-ai-esrgan-x4-anime`) |
 | `libpipewire-0.3-dev` | compiling `lord-screencast` (since 0.8.8.8: a screen or a window shared with a Linux app, the ScreenCast portal); without it `make` skips it, and in a package left without it (`ALLOW_MISSING`) the portal offers no source types. The package then depends on `libpipewire-0.3-0t64` |
 | `libtesseract-dev` | compiling `lord-ocr` (since 0.8.8.6: Screenshots' "copy the text"); without it `make` skips it, and in a package left without it (`ALLOW_MISSING`) Screenshots says text recognition isn't available. The package then depends on `libtesseract5` and `tesseract-ocr-eng`, and recommends Spanish, Portuguese, French and Italian |
 | `libavcodec-dev`, `libavformat-dev`, `libavutil-dev`, `libswscale-dev`, `libswresample-dev` | compiling `lord-media` (video, photos, camera, recorder); without them `make` skips it and `mkdeb.sh` refuses the package |

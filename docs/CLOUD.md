@@ -139,6 +139,7 @@ JavaScript has no way to reach the socket. `lord-server` (`server/src/cloud/`) i
 | `pause(id)`, `resume(id)`, `bwlimit(up, down)` | `core/bwlimit`, VFS flags | numbers in range |
 | `keep(id, path)`, `free(id, path)` | section 7 | path inside the account's mount |
 | `restart()` | systemctl restart of the unit | none |
+| `cryptDraft(id, folder, opts)`, `exportKit(target, path, labels)`, `addCrypt(name, { confirmed })`, `cryptDrop()` | `config/create` (crypt), through the parent's mount for the folder | section 20: the folder inside the account, the names options, a passphrase's length; the kit's path with `lord.fs`'s write rules, never a cloud folder |
 
 Files themselves are read and written through the mount, with `lord.fs` and its usual rules (`fsops_allowed`), not through rc.
 `core/command`, `config/dump`, `config/show`, `operations/*` outside the list, `rc/*` and `options/set` are never called; a test
@@ -194,7 +195,7 @@ first design, kept for the groups:
   Koofr, Storj, and Seafile.
 - **Object storage**: S3 and every S3-compatible service rclone lists (access key, secret, region, endpoint), Backblaze B2, Azure
   Blob, Google Cloud Storage, Swift.
-- **Encrypted folder** (rclone `crypt`) on top of any account: section 10.
+- **Encrypted folder** (rclone `crypt`) on top of any account: section 20 (Backups' own use of `crypt` is section 10).
 
 Providers rclone supports that need a command line or a local browser on another machine, or that rclone marks experimental, are
 not offered.
@@ -465,7 +466,7 @@ The choice stays while the session runs. With one account chosen, **Show in File
 account; with none or several, Show in Files opens `~/Cloud`. `recentRows(…, only)`, `toggleOnly`, `liveOnly` and
 `panelAction` in `sdk/cloudmodel.js` decide it (`cloud_model_test.mjs`).
 
-In development after 0.8.9.5-beta (#244), the panel lists the files moving now under **Moving now**, between the accounts
+Since 0.8.9.6 (#244), the panel lists the files moving now under **Moving now**, between the accounts
 and Recent: an arrow (up or down), the file's name, cut with an ellipsis, and its percentage on the end side (the left in
 a right-to-left language), at most four, then "and N more". It follows the accounts chosen for Recent. lord-server's state
 gives each account a `moving` list (`state_json` in `server/src/cloud/cloud.c`): rclone's `core/stats` `transferring[]`
@@ -1238,3 +1239,69 @@ answer on GitHub and in Settings is the same.
   Google's change to the Photos Library API in 2025, an app such as rclone sees only the photos and albums it uploaded
   itself, so the person's existing library doesn't show. Not marked verified. Google Takeout or the provider's own site
   are the way to a whole library.
+
+## 20. Encrypted folders (since 0.8.9.6.3, #265)
+
+The design, approved by the maintainer on 2026-11-28 with every recommended answer, is
+[docs/design/CLOUD-ENCRYPTION.md](design/CLOUD-ENCRYPTION.md); this section is what phase 1 built.
+
+- **Where.** Settings → Cloud → an account → **New Encrypted Folder…** (the box "Encrypted Folder" on the account's page),
+  Add Account's **Encrypted folder** tile (with an account to choose), and Files' sidebar menu on an account, which only
+  opens that Settings sheet (`args: { section: 'cloud', page: id, sheet: 'encrypt' }`). The sheet is `EncryptSheet` in
+  `apps/settings/Cloud.jsx`, inside CloudSheets' handsDeny box.
+- **Three calls.** `cloud.cryptDraft(parentId, folder, { names, encoding?, passphrase?, salt? })` looks at the folder through
+  the parent's mount (`crypt_probe`: missing or empty → new; every file read starting with `RCLONE\0\0` → an encrypted folder
+  already, `cloud.cryptExisting` until its passphrase is given; anything else → `cloud.cryptNotEmpty`) and makes the key
+  (32 random bytes as Crockford base32 in groups of 4) and a salt (16 bytes) unless a passphrase was given (12 characters
+  at least for a new folder, `cloud.cryptWeak`). `cloud.exportKit('draft' | id, path, labels)` writes the recovery kit;
+  `cloud.addCrypt(name, { confirmed })` makes the folder in the account and the account, only after the kit
+  (`cloud.kitFirst`; with the person's own passphrase "I have it written down" is enough). One draft at a time, 30 minutes
+  (`cloud.draftGone`), wiped when used, dropped (`cryptDrop`) or replaced. `cloud.add` of kind `crypt` is refused
+  (`cloud.badKind`), so no new key can go over an existing folder's; an encrypted folder has no Sign In Again.
+- **The kit** is plain text, 0600, written by `lord-server` (`cloud_kit_text` in `cloud_pure.c`, `job_kit` in `cloud.c`) at a
+  path the person chose in the file dialog, with `lord.fs`'s write rules and never under `~/Cloud` or on a network mount
+  (`cloud.kitInCloud`). At creation it has the key and salt and rclone's `config create … --obscure` command; for an
+  existing folder (Save Recovery Kit… on its page) the rclone.conf section with the obscured values from its keyring item
+  and "rclone reveal". Its texts come from the catalogs (`kitLabels`); values that would break a line are left out.
+- **What changed for every account.** `show_mapping`, `no_data_encryption`, `pass_bad_blocks` and `strict_names` are refused
+  (`cloud_option_refused`). An encrypted folder never offers links (`linksSupported` false, `cloud.linkEncrypted`) or a
+  website; `token_check` skips it. `bring_up_all` brings the accounts up before their encrypted folders (`cloud.parentDown`
+  while the account isn't in rclone); turning an account off turns its encrypted folders off (`offReason: 'parentOff'`)
+  and on again with it; removing it answers `{ error: 'hasEncrypted', names }` until `withEncrypted`, then removes both
+  (nothing in the cloud is deleted). The state of an encrypted folder has `parent`, `cryptFolder`, `cryptNames` and
+  `cryptEncoding`, never its key.
+- **A fix found by its tests.** A wireless mouse's or keyboard's battery (`/sys/class/power_supply/*/scope` "Device")
+  made Cloud and Backups believe the computer ran on battery, so a desktop with a Logitech mouse paused every account
+  (`on_battery` in `cloud.c` and `backup.c`).
+- **The kit in a shell** (security review): the `config create` line's folder, passphrase and salt are each one
+  single-quoted word (`kit_shq`); a folder with a line break, a control character, `..` or a trailing space (rclone.conf
+  drops it) makes no kit, and `cryptDraft` refuses a folder ending in white space; obscured values must be base64url.
+- **Hands, again in lord-server:** `cryptDraft`, `exportKit`, `addCrypt` and `remove(id, { withEncrypted })` answer
+  `cloud.personOnly` while Hands is injecting (`cloud_person_gate`), besides `hands_native_guard` and the handsDeny box.
+- **Tests.** `cloud_test` `t_crypt` (key text, name lengths against the measured table, passphrase rule, probe rules, the
+  kit's text), `cloud_model_test.mjs` (the model's encrypted-folder helpers), and `tests/cloud_crypt_integration.sh` (in
+  `make test` when lordos-rclone and fuse3 are there): 50 checks against `rclone serve webdav`, among them that the server
+  only ever has encrypted names and contents, that no key is in rclone.conf, any file of `~/.config/lordos/cloud`, rclone's
+  command line or environment, and that a plain rclone opens the folder with nothing but the kit (both forms).
+- **Phase 2: Import Encrypted Folder…** (approved 2026-11-29). `lord.cloud.kitRead(path)` reads the kit the person chose
+  (`fsops_resolve_readable`, `O_NOFOLLOW`, a regular file of at most `CLOUD_KIT_MAX` bytes) and `cloud_kit_parse`
+  (`cloud_pure.c`) reads it strictly, never running it: the first line "LordOS Cloud — …", LF or CRLF (a lone CR
+  refused), no NUL or control character; the one `  rclone config create lordos-crypt crypt` line, made of single-quoted
+  words, `\'` and bare words of `[A-Za-z0-9_=:./-]`, ending in `--obscure`, with only `remote=provider:<folder>`, the three
+  name options, `password` and `password2`, each once; the one `[lordos-crypt]` section with only `type = crypt`, those
+  options and base64url obscured passwords; the `LordOS-Kit: 1; provider: <kind>` line (written since phase 2); the
+  two forms must agree, every other line is prose and ignored, and any other `[section]` or `  rclone` line refuses the
+  kit (`cloud.kitBad`, `cloud.kitTooBig`). Its answer names the folder, the options, the kind, the name in Files and
+  the accounts of that kind (`cloud.kitNoAccount` without one: nothing kept); the key waits in the draft.
+  `importCrypt(parentId, name)` checks the kind (`cloud.kitWrongProvider`), that the folder there is an encrypted folder
+  (`cloud.kitFolderMissing`), and the key (`crypt_verify`): a crypt remote of its own in rclone's memory, deleted after,
+  must list names when the plain folder has entries (with names encrypted), and the smallest file of up to four
+  listings (at most 64 MB) must decrypt through `operations/hashsumfile` with `download` (a new entry of the closed rc
+  table, reads only); `cloud.kitWrongKey` otherwise, `cloud.kitCantVerify` when it can't be told. The same check runs
+  for a folder opened with a typed passphrase. An obscured key goes to `config/create` with `noObscure`
+  (`sec_obscured`). `deleteKit()` deletes only the file `kitRead` read, if it is still that inode, a regular file and a
+  kit, overwriting it first (`cloud.kitGone`). All three are on `hands_native_guard`'s list and behind
+  `cloud_person_gate`. Tests: `t_kit_parse` in `cloud_test` (round trips, CRLF, 35 bad kits, a 20,000-round fuzz) and
+  `cloud_crypt_integration.sh`'s machine B (70 checks in all).
+- **Still not done** (design 8): Files' name-length check before a copy (`cryptNameFits` is in the model), the "made
+  without a salt" line for folders made before, and the Raspberry Pi 5 throughput (to measure).

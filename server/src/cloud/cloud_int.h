@@ -38,6 +38,7 @@ typedef struct {
     /* this run of rclone */
     int configured, mounted, held;  /* held: Pause is holding its uploads back */
     int locked;                     /* 1 keyring locked, 2 no keyring */
+    int sec_obscured;               /* this add's secrets are rclone's obscured form already (an imported kit, #265) */
     int fresh_tried;
     char sess[400];                 /* the last session summary logged (cloud_session_summary) */                /* a refused saved session was dropped once this run (mount_acc) */
     char err[96];                   /* a cloud.* code, or "" */

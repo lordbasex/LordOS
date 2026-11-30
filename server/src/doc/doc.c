@@ -46,7 +46,7 @@ typedef struct Req {
 
 typedef struct {
     int state, sid;
-    char mode[8];
+    char mode[16];
     pid_t pid;
     int sock;
     DocInitFd init[DOC_INIT_FDS];
@@ -72,7 +72,7 @@ static int next_sid = 1, next_req = 1, next_handle = 1, pending;
 static JBuf events;
 static pid_t reap[64];
 static int nreap;
-static char helper[PATH_MAX], ocr_helper[PATH_MAX];
+static char helper[PATH_MAX], ocr_helper[PATH_MAX], upscale_helper[PATH_MAX];
 
 static double now_ms(void) {
     struct timespec t;
@@ -134,6 +134,15 @@ int doc_ocr_available(void) {
     if (!ocr_helper[0] && helper_path(ocr_helper, sizeof ocr_helper, "lord-ocr")) return -1;
     return helper_ok(ocr_helper);
 }
+
+/* lord-upscale: the same helper loop with ncnn and Real-ESRGAN only (h_upscale.c), for sessions of mode "upscale" (the
+ * processor) and "upscale-gpu" (the render nodes in its sandbox too) */
+int doc_upscale_available(void) {
+    if (!upscale_helper[0] && helper_path(upscale_helper, sizeof upscale_helper, "lord-upscale")) return -1;
+    return helper_ok(upscale_helper);
+}
+
+static int is_upscale(const char *mode) { return !strcmp(mode, "upscale") || !strcmp(mode, "upscale-gpu"); }
 
 /* ---- events ---- */
 
@@ -205,12 +214,13 @@ static int spawn(Sess *s) {
     const char *assets = getenv("LORD_DOC_FONTS");
     if (assets) { snprintf(fenv, sizeof fenv, "LORD_DOC_FONTS=%s", assets); envp[ne++] = fenv; }
     if (getenv("LORD_DOC_DEBUG")) envp[ne++] = "LORD_DOC_DEBUG=1";
-    int ocr = !strcmp(s->mode, "ocr");
+    int ocr = !strcmp(s->mode, "ocr"), ups = is_upscale(s->mode);
     if (ocr) envp[ne++] = "OMP_THREAD_LIMIT=1";       /* Tesseract's OpenMP: one thread is plenty for a selection */
+    if (ups) envp[ne++] = "MESA_SHADER_CACHE_DISABLE=true";   /* the home folder is out of its reach anyway */
     envp[ne] = NULL;
-    char *argv[] = { ocr ? "lord-ocr" : "lord-doc", NULL };
+    char *argv[] = { ocr ? "lord-ocr" : ups ? "lord-upscale" : "lord-doc", NULL };
     pid_t pid;
-    int r = posix_spawn(&pid, ocr ? ocr_helper : helper, &fa, &at, argv, envp);
+    int r = posix_spawn(&pid, ocr ? ocr_helper : ups ? upscale_helper : helper, &fa, &at, argv, envp);
     posix_spawn_file_actions_destroy(&fa);
     posix_spawnattr_destroy(&at);
     close(sv[1]);
@@ -229,7 +239,8 @@ static int spawn(Sess *s) {
     for (int i = 0; i < s->ninit; i++) { close(s->init[i].fd); s->init[i].fd = -1; }
     s->ninit = 0;
     char j[48];
-    int n = snprintf(j, sizeof j, "{\"mode\":\"%s\"}", s->mode);
+    int n = ups ? snprintf(j, sizeof j, "{\"mode\":\"upscale\",\"gpu\":%s}", strcmp(s->mode, "upscale-gpu") ? "false" : "true")
+                : snprintf(j, sizeof j, "{\"mode\":\"%s\"}", s->mode);
     if (doc_send(s->sock, DQ_INIT_GO, 0, j, (size_t)n, NULL, 0)) return -1;
     s->state = S_INIT;
     s->deadline = now_ms() + SPAWN_MS;
@@ -438,7 +449,7 @@ static void *manager(void *arg) {
 
 static int ensure_started(void) {
     if (started) return 0;
-    if (doc_available() && doc_ocr_available()) return -1;
+    if (doc_available() && doc_ocr_available() && doc_upscale_available()) return -1;
     wakefd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (wakefd < 0) return -1;
     sigset_t all, old;
@@ -455,7 +466,7 @@ static int ensure_started(void) {
 /* ---- API ---- */
 
 int doc_session(const char *mode, DocInitFd *fds, int n) {
-    if (strcmp(mode, "ocr") ? doc_available() : doc_ocr_available()) {     /* that mode's helper is missing */
+    if (!strcmp(mode, "ocr") ? doc_ocr_available() : is_upscale(mode) ? doc_upscale_available() : doc_available()) {   /* missing */
         for (int i = 0; i < n; i++) close(fds[i].fd);
         return -1;
     }

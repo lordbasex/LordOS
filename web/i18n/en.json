@@ -197,6 +197,7 @@
       "webapps": "Web apps"
     },
     "upcoming": "Coming in {v} (in development)",
+    "optional": "Optional from {v}: installed from the Store (in development)",
     "thirdpartyNote": "Open source apps and suites from other projects that we think are worth having. LordOS does not make them: the Store installs each one from its maker, from the maker's signed repository with the key LordOS pins or from the maker's own package kept with a pinned checksum, and they get the same firewall and permissions as any other Linux app.",
     "by": "By {v}",
     "website": "Website",
@@ -222,6 +223,7 @@
     "released": "Released"
   },
   "navExplore": "Explore",
+  "navStyles": "Styles",
   "navRaspberry": "Raspberry Pi",
   "explore": {
     "kicker": "Apps and screenshots",
@@ -453,81 +455,66 @@
     "eyebrow": "One system · many faces",
     "title1": "We didn't copy a desktop.",
     "title2": "We built the engine to create many.",
-    "lead": "LordOS draws its own desktop: a display server, a compositor and an interface engine of its own, written for it. That's why it doesn't have just one face. Pick the one that fits how you work and switch live, without logging out: your windows and apps stay.",
-    "tabs": "The faces of LordOS",
-    "since": "Since {v}",
-    "newIn": "New in {v}",
-    "coming": "Coming",
-    "who": "Who it's for:",
-    "prev": "Previous face",
-    "next": "Next face",
-    "items": {
-      "flow": {
-        "name": "Flow",
-        "kicker": "Familiar from the first minute",
-        "lead": "A menu bar on top and a Dock at the bottom, with soft glass and rounded corners. Open it and you already know how to use it.",
-        "points": [
-          "A Dock that magnifies, with each app's actions",
-          "An app launcher and the Control Center",
-          "Snap windows to the edges of the screen"
-        ],
-        "who": "anyone who wants to start working without learning anything new.",
-        "cta": "Meet Flow",
-        "alt": "Flow: the menu bar on top, the Dock at the bottom and apps open"
-      },
-      "classic": {
-        "name": "Classic",
-        "kicker": "Taskbar and start menu",
-        "lead": "Everything in one bar at the bottom: the start menu with search, your open windows and quick settings.",
-        "points": [
-          "A start menu with search",
-          "Quick settings by the clock",
-          "A taskbar on every display"
-        ],
-        "who": "anyone coming from a desktop with a taskbar who wants to feel at home.",
-        "cta": "Meet Classic",
-        "alt": "Classic: the start menu open over the taskbar"
-      },
-      "workspaces": {
-        "name": "Workspaces",
-        "kicker": "Organized by activities",
-        "lead": "Your work is not a pile of windows: it's a set of things you're doing. Each activity has its own apps and layout.",
-        "points": [
-          "Up to nine activities, each with its own apps",
-          "Six layouts per display, every screen its own",
-          "Widgets that read nothing while you can't see them"
-        ],
-        "who": "anyone who works with many windows, or with two or three monitors.",
-        "cta": "Meet Workspaces",
-        "alt": "Workspaces: the Context Spine, the activity strip and widgets over the Cyberpunk City HD panorama"
-      }
-    },
-    "nextFace": {
-      "name": "Your next face",
-      "placeholder": "Your next face goes here",
-      "lead": "Every LordOS desktop is a theme on the same engine. More will come, and one of them can come from your idea.",
-      "cta": "Propose yours"
-    },
-    "facts": [
-      [
-        "One engine, every face",
-        "The same compositor, the same interface engine and the same apps in every desktop."
-      ],
-      [
-        "Switch live",
-        "In Settings → Appearance, without logging out: your open windows come back."
-      ],
-      [
-        "Your choice, no nudging",
-        "At first start the three come in a random order, and none is marked as recommended."
-      ],
-      [
-        "Built for LordOS",
-        "A display server and an engine of its own in C, on Debian and Wayland, without X11, without wlroots and without another project's desktop underneath."
-      ]
-    ],
-    "closeQ": "What would your ideal desktop look like?",
-    "closeLink": "Tell us on GitHub",
-    "closeEnd": ": that's how the next face starts."
+    "lead": "Pick the desktop style that fits how you work and switch live, without logging out: your windows and apps stay. The official styles come with LordOS; the community's install from Settings → Appearance.",
+    "label": "Desktop styles",
+    "slide": "{i} of {n}",
+    "prev": "Previous style",
+    "next": "Next style",
+    "pause": "Pause the slideshow",
+    "play": "Play the slideshow",
+    "official": "Official",
+    "community": "Community",
+    "by": "by {a}",
+    "seeAll": "See all styles",
+    "tryLive": "See screenshots"
+  },
+  "themes": {
+    "metaTitle": "Desktop styles — LordOS",
+    "metaDescription": "Every LordOS desktop style, official and from the community: real screenshots of each one in dark and light, and how to install it.",
+    "kicker": "Desktop styles",
+    "title": "Choose the face of your LordOS",
+    "lead": "The official styles come with LordOS. The community ones install from Settings → Appearance. See each one here first, in real screenshots, dark and light.",
+    "tryLabel": "The selected style",
+    "mode": "Mode",
+    "dark": "Dark",
+    "light": "Light",
+    "gallery": "gallery",
+    "galleryOf": "{name}: screenshots",
+    "shotsOf": "{mode} screenshots",
+    "shotN": "{name} · {mode} · {i} of {n}",
+    "shotMode": "{name} · {mode}",
+    "openFull": "Open it full size",
+    "prevShot": "Previous screenshot",
+    "nextShot": "Next screenshot",
+    "search": "Search styles",
+    "searchPh": "Search: retro, minimal, side bar…",
+    "filters": "Filter",
+    "all": "All",
+    "official": "Official",
+    "community": "Community",
+    "catsTitle": "Categories",
+    "gridAll": "All styles",
+    "count1": "1 style",
+    "countN": "{n} styles",
+    "none": "No style matches your search.",
+    "by": "by {a}",
+    "comes": "Comes with LordOS",
+    "install": "Install in LordOS",
+    "installHow": "Download the .zip, then in LordOS open Settings → Appearance → Install from a File… and choose it. LordOS checks the source, builds it and asks you before it runs. Installing {name} straight from Appearance, without the download, is in development.",
+    "download": "Download .zip",
+    "github": "View on GitHub",
+    "wallpaper": "Wallpaper",
+    "version": "Version",
+    "needs": "LordOS {v} or later",
+    "license": "License",
+    "categories": "Categories",
+    "communityNote": "A community style: LordOS didn't make it. It checks the source and builds it when you install it, and it runs isolated, without access to your files, your passwords or administrator actions.",
+    "officialNote": "An official style, made and signed by LordOS.",
+    "peek": "See it",
+    "makeTitle": "Do you make your own style?",
+    "makeText": "Use the theme kit, try it on your LordOS and send it with a pull request to LordOS-themes-community. Once it is approved, it shows up here and in everyone's Settings → Appearance.",
+    "makeCta": "How to publish a style",
+    "shotAlt": "{name} in dark and light mode, with an app window open",
+    "shotNote": "Drawn preview"
   }
 }

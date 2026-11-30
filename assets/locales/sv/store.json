@@ -372,5 +372,16 @@
   "settings.webManage": "Profiler, behörigheter och utrymme för varje webbapp",
   "settings.flathubOff": "Stäng av Flathub i Butik. Apparna du installerade därifrån finns kvar.",
   "updates.qemuTitle": "Maskiner i viloläge kanske inte kan återupptas efter den här uppdateringen ({count})",
-  "updates.qemuText": "Den här uppdateringen ändrar QEMU, och en session som en QEMU-version sparat kanske inte läses in av en annan. Stäng av de maskinerna först, eller välj Återuppta ändå eller Släng sparat tillstånd när de startar."
+  "updates.qemuText": "Den här uppdateringen ändrar QEMU, och en session som en QEMU-version sparat kanske inte läses in av en annan. Stäng av de maskinerna först, eller välj Återuppta ändå eller Släng sparat tillstånd när de startar.",
+  "native.aiImage.name": "LordOS AI-bildverktyg",
+  "native.aiImage.summary": "Förstora bilder fyra gånger med detaljer (Real-ESRGAN), direkt på din dator.",
+  "native.machines.name": "Maskiner",
+  "native.machines.summary": "Andra operativsystem i fönster, varje maskin i sin egen sandlåda.",
+  "native.databases.name": "Databaser",
+  "native.databases.summary": "En klient för MySQL och MariaDB: favoriter, struktur, innehåll, frågor och en konsol, varje anslutning i sin egen sandlåda.",
+  "native.cat.system": "System",
+  "native.cat.development": "Utveckling",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Röst",
+  "native.machinesRunning": "En virtuell maskin körs. Stäng av den i Maskiner innan du tar bort appen: borttagning stoppar aldrig en maskin som körs."
 }

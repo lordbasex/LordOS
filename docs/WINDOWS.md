@@ -460,9 +460,50 @@ Window and Help menus (its in-window menu strip, since it has no menu bar).
   never lord-server itself; an X11 window is only asked to close (every X11 app shares Xwayland); a
   built-in app that runs in the session closes without its close guard.
 
+## The window menu: Linux apps, one menu bar (0.8.9.6.3)
+
+A Linux app (GTK/GNOME, Qt/KDE, Electron, XWayland, Flatpak or .deb: every window LordOS frames that isn't one of its
+own, `ownMenusWindow` in `sdk/windowmenumodel.js`) has its own menus. Until 0.8.9.6.3 every theme with menus in its
+windows added LordOS's own row under its title bar (Edit with Speech, Window, Help), so LibreOffice showed two rows of
+menus. In a theme that declares `windowMenu` (theme.json `supports`; every official theme, Celeste and Meridian) that
+row is gone for Linux apps, and what it offered is in one **window menu** (`systemMenuItems`, `sdk/windowmenu.js`):
+
+- Classic, Luna, Workspaces, Celeste, Meridian (`flavor: 'windows'`, Windows' system menu): Restore, Move, Size,
+  Minimize, Maximize; Snap › (the zones and arrangements of the Window menu's Move & Resize, while Settings →
+  Appearance → Window options shows tiling options); Move to another display › (with several); Move to Desktop ›
+  (Workspaces: Move to another activity ›, Move to group ›, Snap window…, Pin to this activity, Tile or Float); Always
+  on Top; Speech › (a Linux app's selection, while reading aloud is on and the row is hidden); **Show LordOS's menu row
+  in this app**; Close Alt+F4.
+- Flow (`flavor: 'mac'`): its menu bar shows the app's name and one **Window** menu, without Help: Minimize, Zoom,
+  Move, Size, Tiling ›, Move to ‹display›, Move to Desktop ›, Always on Top, Speech ›, the row checkbox, Close Window.
+
+**Move** and **Size** work from the keyboard, as a system menu's do: the arrows move the window, or its end and bottom
+edges, 24 px a press (4 with Shift), inside the work area and never under the app's minimum; Enter or a click keeps it
+and Escape puts it back (`startKeyMove`, `sdk/windowmenuui.jsx` `KeyMoveOverlay`, `keyStep`). The checkbox is
+remembered per app (`settings.linuxMenuRow`, by the app's launcher key, `linuxRowPatch`; a new key, no migration): an
+app that needs LordOS's row gets it back, and only that app.
+
+**Openers.** The app's icon in the title bar (Classic, Luna, Workspaces and Celeste; a Linux app's shows a small ▾, and a
+double click on Luna's closes the window), a right click on the title bar, Workspaces' ⋯ beside the window buttons (a
+Linux app's window), Meridian's ≡, Flow's menu bar, **Alt+Space** in every theme (`sdk/shortcuts.js`; lord-server keeps
+it from a Linux app in every key table, `server/src/wl/keygrab.c`; the Terminal keeps it, as it keeps Ctrl+Space), and
+a client-side title bar's `xdg_toplevel.show_window_menu` (a GNOME header bar, Chrome's tab strip: `wl.c` `top_menu`
+→ `sdk/wayland.js` `'menu'` → `wm.showWindowMenu`), at the point it asks. Every opener sets `w.windowMenu` (`{ x, y,
+keys }`, `openWindowMenu`); the theme draws it with its own menu (Classic's, Workspaces' and Luna's open real
+submenus beside their row, `nested`), keyboard navigable (`sdk/menunav.js`), opened from the keyboard with its first
+row lit, and mirrored in right-to-left languages. A theme that doesn't declare `windowMenu` keeps LordOS's row as
+before; Alt+Space on one of its framed windows opens the SDK's own menu (`WindowMenuFallback`, `windowMenuRoute`).
+LordOS's own apps (and web apps, whose only menus are LordOS's) keep their menus unchanged.
+
+Tests: `server/tests/window_menu_model_test.mjs` (the rule, the entries, the checkbox, the routing, the anchor, the
+keyboard Move and Size, each official theme.json and frame), `build/keygrab-test` (Alt+Space), and the headless scene
+`tests/app_scene_headless.sh linux_window_menu_scene OUT <theme>` (an office window drawing its own menu bar,
+`build/deco-client office`: one row of menus, Alt+Space, Snap's submenu from the keyboard, the checkbox, and a header
+bar's `show_window_menu`).
+
 ## Always on top (since 0.8.9.5)
 
-A window can be kept over every normal window, in every theme (Flow, Classic, Workspaces, Celeste),
+A window can be kept over every normal window, in every theme (Flow, Classic, Workspaces, Luna),
 because the rule is in the SDK (`sdk/desktopmodel.js`, `stackOrder`):
 
 - **Stacking and focus are apart.** The window list (`windows` in `sdk/windows.js`) is the order the windows were
@@ -482,7 +523,7 @@ because the rule is in the SDK (`sdk/desktopmodel.js`, `stackOrder`):
   always-on-top window is over every normal window, never over a fullscreen one or the shell. Their behaviour didn't
   change.
 - **The person** turns it on and off with **Always on Top** (`shell.window.alwaysOnTop`, `alwaysOnTopItem`,
-  `wm.toggleAbove`): in the Window menu (`windowMenuItems`: Flow's menu bar, Classic's and Celeste's
+  `wm.toggleAbove`): in the Window menu (`windowMenuItems`: Flow's menu bar, Classic's and Luna's
   in-window menus, Workspaces' window strip) and in every theme's title-bar menu (the right click on the bar, or on
   an app's own bar, `w.windowMenu`), checked while it is on. Turning it on also brings the window forward.
 - **Apps**: `wm.setLayer(id, 'above' | 'below' | null)`, `wm.layer(id)`, `wm.isAbove(id)`.
@@ -514,7 +555,7 @@ per user in `settings.json` (new keys with defaults, no migration) and apply at 
 (`sdk/windowshell.jsx`), which now also returns `size` and `px(n)`. Every theme's `Window.jsx` draws its title bar's
 height, its buttons, their glyphs and their hit areas through `px`: Flow's bar 40 → 50 → 60 px and lights 13 → 16 →
 20 px, Classic's bar 34 → 43 → 51 px and buttons 44 × 34 → 55 × 43 → 66 × 51 px, Workspaces' bar 36 → 45 → 54
-px and buttons 28 → 35 → 42 px, Celeste's bar 38 → 48 → 57 px and lights 13 → 16 → 20 px. Normal returns each
+px and buttons 28 → 35 → 42 px. Normal returns each
 length exactly as the theme wrote it, so nothing is redrawn differently: `tests/window_requests_scene.mjs` compares a
 fingerprint of every title bar node's style, with nothing saved, against the one taken from the frames before the
 setting existed, in each theme. The window manager learns the new frame through `configureWindows({ chrome })`, which
@@ -555,7 +596,7 @@ resizes it from the corner nearest the pointer, in LordOS's windows and in Linux
 ### Show tiling options in the window menu (`windowMenuTiling`)
 
 On by default. Off, the Window menu (`sdk/windowmenu.js`: Flow's menu bar, the in-window menus of Classic,
-Workspaces and Celeste) leaves out **Move & Resize** (halves, quarters, thirds, arrangements, previous size),
+Workspaces and Luna) leaves out **Move & Resize** (halves, quarters, thirds, arrangements, previous size),
 Classic's title bar menu leaves out Snap Left, Snap Right and Snap Layouts, and Workspaces' leaves out its
 layout flyout. Dragging a window to an edge is still Desktop & Dock → Windows' own switch, and Classic's maximize
 button still opens its layouts on hover.

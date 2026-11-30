@@ -88,12 +88,28 @@ static void hdr_copy(const char *line, const char *name, char *out, size_t cap) 
     out[l] = 0;
 }
 
+int http_has_header(const char *headers, const char *name) {
+    size_t n = name ? strlen(name) : 0;
+    if (!headers || !n) return 0;
+    for (const char *p = headers; *p; ) {
+        if (!strncasecmp(p, name, n) && p[n] == ':') return 1;
+        const char *nl = strchr(p, '\n');
+        if (!nl) break;
+        p = nl + 1;
+    }
+    return 0;
+}
+
 int http_request(Conn *c, const char *method, const char *host, const char *path, const char *extra, const char *body, size_t blen,
                  size_t max_body, int deadline_ms, HttpResp *out) {
     memset(out, 0, sizeof *out);
     double end = now_ms() + (deadline_ms > 0 ? deadline_ms : 60000);
-    if (conn_printf(c, "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: LordOS-Mail/1.0\r\nAccept-Encoding: identity\r\n%sContent-Length: %zu\r\n\r\n",
-                    method, path, host, extra ? extra : "", body ? blen : 0)) return -1;
+    /* the defaults only when the caller doesn't send its own: a header twice (lord-fetch's "User-Agent") is a 400
+     * "Invalid Header" from some servers (GitHub's release-asset host, 0.8.9.6.3) */
+    const char *ua = http_has_header(extra, "User-Agent") ? "" : "User-Agent: LordOS-Mail/1.0\r\n";
+    const char *ae = http_has_header(extra, "Accept-Encoding") ? "" : "Accept-Encoding: identity\r\n";
+    if (conn_printf(c, "%s %s HTTP/1.1\r\nHost: %s\r\n%s%s%sContent-Length: %zu\r\n\r\n",
+                    method, path, host, ua, ae, extra ? extra : "", body ? blen : 0)) return -1;
     if (body && blen && conn_write(c, body, blen)) return -1;
     size_t ll;
     char *line = conn_line(c, &ll, 8192);

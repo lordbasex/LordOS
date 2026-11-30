@@ -5,6 +5,9 @@
 #define LORD_INPUTKIND_H
 #include <linux/input-event-codes.h>
 #include <limits.h>
+#include <dirent.h>
+#include <stdio.h>
+#include <string.h>
 
 #define IK_BIT(bits, n) (((bits)[(n) / (sizeof(unsigned long) * CHAR_BIT)] >> ((n) % (sizeof(unsigned long) * CHAR_BIT))) & 1UL)
 
@@ -32,12 +35,57 @@ static inline int input_system_key(int code) {
  * (gpio-keys from soc_button_array, on a Chuwi Hi12 or a Teclast X98 Pro) or a keyboard's separate "Consumer
  * Control" node. It is NOT grabbed: the same gpio-keys node often carries KEY_POWER, which logind must keep
  * reading; and only input_system_key codes are passed on, so the power key never reaches the desktop twice. A
- * "Power Button" (KEY_POWER only) or a "Video Bus" (brightness only, which the kernel's ACPI video driver may
- * already act on) isn't one. Keyboards, mice and tablets are checked first: a device that is one of them stays one. */
+ * "Power Button" (KEY_POWER only) isn't one. A laptop's ACPI "Video Bus" (brightness keys only) is one (issue #298):
+ * with the panel's own backlight (intel_backlight, amdgpu_bl0) the kernel registers no acpi_video backlight and only
+ * reports the keys, and on many laptops (a Dell Inspiron 15 3511, Acer netbooks) that node is the only one that
+ * sends them; input.c leaves it closed where the kernel steps the brightness itself (input_kernel_steps_brightness).
+ * Keyboards, mice and tablets are checked first: a device that is one of them stays one. */
 static inline int input_is_system_keys(const unsigned long *ev, const unsigned long *keys) {
     if (!IK_BIT(ev, EV_KEY) || IK_BIT(keys, KEY_A) || IK_BIT(keys, BTN_LEFT) || IK_BIT(keys, BTN_TOUCH)) return 0;
     return IK_BIT(keys, KEY_VOLUMEUP) || IK_BIT(keys, KEY_VOLUMEDOWN) || IK_BIT(keys, KEY_MUTE) ||
-           IK_BIT(keys, KEY_PLAYPAUSE) || IK_BIT(keys, KEY_NEXTSONG) || IK_BIT(keys, KEY_PREVIOUSSONG);
+           IK_BIT(keys, KEY_PLAYPAUSE) || IK_BIT(keys, KEY_NEXTSONG) || IK_BIT(keys, KEY_PREVIOUSSONG) ||
+           IK_BIT(keys, KEY_BRIGHTNESSUP) || IK_BIT(keys, KEY_BRIGHTNESSDOWN);
+}
+
+/* A system-keys device whose only desktop keys are the brightness ones: an ACPI "Video Bus". */
+static inline int input_is_brightness_only(const unsigned long *ev, const unsigned long *keys) {
+    return input_is_system_keys(ev, keys) && !IK_BIT(keys, KEY_VOLUMEUP) && !IK_BIT(keys, KEY_VOLUMEDOWN) &&
+           !IK_BIT(keys, KEY_MUTE) && !IK_BIT(keys, KEY_PLAYPAUSE) && !IK_BIT(keys, KEY_NEXTSONG) &&
+           !IK_BIT(keys, KEY_PREVIOUSSONG);
+}
+
+/* Does the kernel step the brightness itself on a Video Bus key? Only when its ACPI video driver switches on hotkeys
+ * (video.brightness_switch_enabled=Y, Debian's default) AND it owns a backlight (an acpi_video* in
+ * <sys>/class/backlight); then the desktop stepping it too would move two notches per press, so input.c leaves that
+ * node closed, as before #298. <sys> is "/sys", or a test's fake tree. */
+static inline int input_kernel_steps_brightness(const char *sys) {
+    char p[256];
+    snprintf(p, sizeof p, "%s/module/video/parameters/brightness_switch_enabled", sys);
+    FILE *f = fopen(p, "re");
+    if (!f) return 0;
+    int c = fgetc(f);
+    fclose(f);
+    if (c != 'Y' && c != 'y' && c != '1') return 0;
+    snprintf(p, sizeof p, "%s/class/backlight", sys);
+    DIR *d = opendir(p);
+    if (!d) return 0;
+    int found = 0;
+    for (struct dirent *e; !found && (e = readdir(d));) found = strncmp(e->d_name, "acpi_video", 10) == 0;
+    closedir(d);
+    return found;
+}
+
+/* The same brightness key pressed on two devices within 100 ms is one press: a laptop whose keyboard and Video Bus
+ * both report it (issue #298). Returns 1 when this press (value 1) is the echo to drop; *last_* remember the last
+ * one taken. Repeats and releases are left to the caller. */
+#define INPUT_DUP_MS 100
+static inline int input_brightness_echo(int code, int dev, long long now_ms, int *last_code, int *last_dev, long long *last_ms) {
+    if (code != KEY_BRIGHTNESSUP && code != KEY_BRIGHTNESSDOWN) return 0;
+    if (*last_code == code && *last_dev != dev && now_ms - *last_ms >= 0 && now_ms - *last_ms < INPUT_DUP_MS) return 1;
+    *last_code = code;
+    *last_dev = dev;
+    *last_ms = now_ms;
+    return 0;
 }
 
 /* What a system-keys device passes on: reports and input_system_key keys, never KEY_POWER (logind's) or a tablet's

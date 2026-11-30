@@ -137,7 +137,9 @@ but booting it there is untested (see "Models").
   rendering). lord-server is compiled with `GPU=1`.
 - **The same LordOS package as the ISO.** Built by `tools/iso/mkdeb.sh` with `DEB_ARCH=arm64`, installed with
   the same `lordos-hwdata` package (0.8.7, `tools/iso/mkdeb-hwdata.sh`, `Architecture: all`: the signed
-  tested-hardware snapshot it depends on).
+  tested-hardware snapshot it depends on) and (0.8.9.6.3) the same `lordos-themes` (`tools/iso/mkdeb-themes.sh`:
+  Classic, Workspaces and Luna, which it recommends; built and checked inside the arm64 build chroot when
+  `server/build` is compiled there).
 - **Partitions:** MBR, in the layout Raspberry Pi Imager and the firmware expect:
 
   | Partition | Size | What it holds |

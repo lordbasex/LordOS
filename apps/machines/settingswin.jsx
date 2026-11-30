@@ -233,7 +233,7 @@ function Profiles({ host, gpus }) {
       {sel.id !== def ? <Btn label={tr('machines.set.prof.makeDefault')} onClick={() => setDefaults({ profile: sel.id })} /> : null}
       {!sel.builtin ? <>
         <Btn label={tr('machines.set.prof.edit')} onClick={() => setEdit({ profile: sel })} />
-        <Btn danger label={tr('machines.set.prof.delete')} onClick={() => setDel(sel)} />
+        <Btn danger final label={tr('machines.set.prof.delete')} onClick={() => setDel(sel)} />
       </> : null}
     </View>
     <ProfileValues pr={sel} host={host} gpus={gpus} />
@@ -818,7 +818,7 @@ function SystemEdit({ start, host, profiles, taken, onClose, onSave, onDelete })
         {errs.length ? <Text style={{ fontSize: 13, color: '#ff453a', textAlign: 'start' }}>{errs.map((e) => tr(`machines.set.sys.err.${e}`)).join(' ')}</Text> : null}
       </ScrollView>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: 1, borderColor: p.line }}>
-        {onDelete ? <Pill danger label={tr('machines.set.prof.delete')} onClick={onDelete} /> : null}
+        {onDelete ? <Pill danger final label={tr('machines.set.prof.delete')} onClick={onDelete} /> : null}
         <View style={{ flex: 1 }} />
         <Pill label={tr('machines.cancel')} onClick={onClose} />
         <Pill primary label={tr('machines.set.sys.save')} disabled={!!hash} onClick={save} />

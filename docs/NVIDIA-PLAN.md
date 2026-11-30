@@ -30,7 +30,9 @@ an RTX 3070 Ti on 550.163.01, saw some apps' windows not show on NVIDIA's driver
 - **Send a compatibility report** (any card): `lord.sysinfo.gpuReport()` builds a plain-text report in C
   (`server/src/sysreport/gpureport.c`) from world-readable files only: the cards (PCI ids, pci.ids names, kernel driver,
   boot display, render node), **which card draws the desktop** (the DRM card lord-server holds open), NVIDIA's module
-  (loaded, version, open or proprietary kernel modules), `nvidia-drm` `modeset` and `fbdev`, `nouveau` loaded, CUDA's
+  (loaded, version, open or proprietary kernel modules), `nvidia-drm` `modeset` and `fbdev` (its parameters are
+  root's only, mode 0400: read as the person they are "module loaded, setting not readable" when
+  `/sys/module/nvidia_drm` exists, never "not loaded"; #291), `nouveau` loaded, CUDA's
   userspace (`libcuda.so.1`, `nvidia-smi`, `/dev/nvidia-uvm`), Mesa's version (from `libgallium-<version>.so`), the
   Vulkan ICDs with their API version, VA-API and VDPAU drivers, OpenCL vendors, Secure Boot, the kernel's lockdown
   mode, only the graphics options of the kernel command line, and this session's composition (`gpu`/`cpu`/…, the GPU

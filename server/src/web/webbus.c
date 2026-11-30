@@ -46,12 +46,29 @@ static WebTagIds tag_ids;              /* this run's tags, in the order they cam
 static unsigned long long closed_tag;   /* the tag WebKit withdrew last (webpage_tag_key: memory only) */
 static double closed_ms = -1;
 
+/* Page notifications the page or WebKit already withdrew (the chat was read, the call ended): the person may still click
+ * one in LordOS's notification centre, which keeps it. WebKit has no object for it any more, so that click only brings
+ * the app's window forward (QA of 0.8.9.6.2: a click on such a WhatsApp notification in the centre did nothing). Ids
+ * only, the last GONE_NOTES; the activation token that comes with the click is kept for the one it names. */
+#define GONE_NOTES 64
+static guint32 gone[GONE_NOTES];
+static int gone_next;
+static guint32 gone_tok_id;
+static char gone_tok[256];
+
+static void note_gone(guint32 id) { if (id) { gone[gone_next] = id; gone_next = (gone_next + 1) % GONE_NOTES; } }
+static int note_was(guint32 id) {
+    for (int i = 0; id && i < GONE_NOTES; i++) if (gone[i] == id) return 1;
+    return 0;
+}
+
 static Note *note_by_id(guint32 id) {
     for (int i = 0; i < MAX_NOTES; i++) if (notes[i].id == id && notes[i].n) return &notes[i];
     return NULL;
 }
 
 static void note_drop(Note *nt) {
+    note_gone(nt->id);
     if (nt->n) g_object_unref(nt->n);
     memset(nt, 0, sizeof *nt);
 }
@@ -64,12 +81,18 @@ static void on_notify_signal(GDBusConnection *c, const char *sender, const char 
         g_variant_get(p, "(u&s)", &id, &tok);
         Note *nt = note_by_id(id);
         if (nt && tok) snprintf(nt->token, sizeof nt->token, "%s", tok);
+        else if (tok && note_was(id)) { gone_tok_id = id; snprintf(gone_tok, sizeof gone_tok, "%s", tok); }
     } else if (!strcmp(sig, "ActionInvoked") && g_variant_is_of_type(p, G_VARIANT_TYPE("(us)"))) {
         const char *action = NULL;
         g_variant_get(p, "(u&s)", &id, &action);
         if (id && id == web->inspect_note) { web_inspect_open(web); return; }
         Note *nt = note_by_id(id);
-        if (!nt) return;
+        if (!nt) {
+            if (!note_was(id)) return;
+            web_show(web, gone_tok_id == id ? gone_tok : "");
+            gone_tok_id = 0; gone_tok[0] = 0;
+            return;
+        }
         char token[sizeof nt->token];
         snprintf(token, sizeof token, "%s", nt->token);
         WebKitNotification *n = g_object_ref(nt->n);

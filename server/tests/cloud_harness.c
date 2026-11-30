@@ -145,6 +145,34 @@ int main(void) {
         else if (!strcmp(cmd, "about") && a1) { cloud_refresh_about(a1); out(strdup("{\"ok\":true}")); }
         else if (!strcmp(cmd, "website") && a1) { char *w = cloud_website(a1); if (w) { printf("\"%s\"\n", w); fflush(stdout); free(w); } else out(NULL); }
         else if (!strcmp(cmd, "options") && a1) { char opts[4096]; snprintf(opts, sizeof opts, "%s%s%s", a1, rest ? " " : "", rest ? rest : ""); out(cloud_set_options(opts)); }
+        else if (!strcmp(cmd, "cryptdraft") && a1) {     /* cryptdraft PARENT-ID FOLDER OPTS-JSON */
+            char *folder = strtok(NULL, " "), *opts = folder ? folder + strlen(folder) + 1 : NULL;
+            int req = 0;
+            if (!opts) out(strdup("{\"error\":\"usage\"}"));
+            else { char *r = cloud_crypt_draft(a1, folder, opts, &req); later(r, req); }
+        } else if (!strcmp(cmd, "kit") && a1) {          /* kit draft|ID PATH LABELS-JSON (lord.cloud's fd: the harness opens it) */
+            char *path = strtok(NULL, " "), *labels = path ? path + strlen(path) + 1 : NULL;
+            int fd = path ? open(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0600) : -1;
+            int req = 0;
+            if (fd < 0) out(strdup("{\"error\":\"usage\"}"));
+            else { char *r = cloud_export_kit(a1, fd, labels, &req); later(r, req); }
+        } else if (!strcmp(cmd, "addcrypt") && a1) {     /* addcrypt NAME [confirmed] */
+            int req = 0;
+            char *r = cloud_add_crypt(a1, rest && !strcmp(rest, "confirmed"), &req);
+            later(r, req);
+        } else if (!strcmp(cmd, "kitload") && a1) {      /* kitload PATH: what lord.cloud.kitRead does with the file */
+            int fd = open(a1, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+            struct stat st;
+            static char kb[CLOUD_KIT_MAX + 2];
+            ssize_t n = fd >= 0 && !fstat(fd, &st) ? read(fd, kb, sizeof kb) : -1;
+            if (fd >= 0) close(fd);
+            if (n < 0) out(strdup("{\"error\":\"usage\"}"));
+            else if (n > CLOUD_KIT_MAX) out(strdup("{\"error\":\"cloud.kitTooBig\"}"));
+            else { char real[4096]; out(cloud_kit_load(kb, (size_t)n, realpath(a1, real) ? real : a1, st.st_dev, st.st_ino)); }
+        } else if (!strcmp(cmd, "import") && a1 && rest) { int req = 0; char *r = cloud_import_crypt(a1, rest, &req); later(r, req); }
+        else if (!strcmp(cmd, "kitdelete")) out(cloud_kit_delete());
+        else if (!strcmp(cmd, "cryptdrop")) { cloud_crypt_drop(); out(strdup("{\"ok\":true}")); }
+        else if (!strcmp(cmd, "removeall") && a1) out(cloud_remove(a1, CLOUD_RM_ENCRYPTED | CLOUD_RM_DISCARD));
         else if (!strcmp(cmd, "secret") && a1) { char *s = NULL; out(k_get(a1, &s) ? strdup("null") : s); }
         else if (!strcmp(cmd, "wait") && a1) {
             /* until the state has this text (spaces as '+') or the seconds pass */

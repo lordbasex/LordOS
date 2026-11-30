@@ -102,5 +102,7 @@
   "lists.name.scam": "Измамни сайтове",
   "lists.name.ransomware": "Рансъмуер",
   "lists.name.cryptomining": "Скрито копаене на криптовалута",
-  "lists.name.attackers": "Атакуващи адреси"
+  "lists.name.attackers": "Атакуващи адреси",
+  "lists.name.netapi-phishing": "Фишинг и измамни сайтове (обновява се ежедневно)",
+  "lists.name.netapi-attackers": "Атакуващи адреси (последните 48 часа)"
 }

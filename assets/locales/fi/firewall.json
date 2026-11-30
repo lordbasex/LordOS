@@ -102,5 +102,7 @@
   "lists.name.scam": "Huijaussivustot",
   "lists.name.ransomware": "Kiristysohjelmat",
   "lists.name.cryptomining": "Piilotettu kryptolouhinta",
-  "lists.name.attackers": "Hyökkäävät osoitteet"
+  "lists.name.attackers": "Hyökkäävät osoitteet",
+  "lists.name.netapi-phishing": "Tietojenkalastelu- ja huijaussivustot (päivitetään päivittäin)",
+  "lists.name.netapi-attackers": "Hyökkäävät osoitteet (viimeiset 48 tuntia)"
 }

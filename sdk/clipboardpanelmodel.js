@@ -6,6 +6,8 @@
 //   rowWindow(y, h, rowH, count, pad)       the rows in sight (and a few around) of up to 500 entries, and the space of the rest
 //   hoverGate()                             { key(), move(x, y), allow() }: a row under the pointer takes the selection only
 //                                           when the pointer itself moved since the arrow keys did (GitHub #203, #204)
+//   quickPanelSpot(box, d, w, gap, margin)  where the quick panel opens under (or above) the bar's clipboard icon (#288)
+//   clipItemState(settings)                 { shown, saved }: whether the bar's clipboard icon shows and its dot (#288)
 //
 // The full panel used to draw a window of 16 rows around the selection and select a row when the pointer entered it: with
 // the pointer resting on the list, each arrow key moved the window, a new row slid under the still pointer and took the
@@ -50,4 +52,26 @@ export function hoverGate() {
     },
     allow: () => !keyed,
   };
+}
+
+// The quick panel opened from the bar's clipboard icon (sdk/clipstatus.jsx, GitHub #288) opens next to it instead of near
+// the top of the display: below the icon when the bar is in the top half of the display (Flow's menu bar), above it when
+// the bar is at the bottom (a Classic or Luna taskbar), centred on the icon and kept `margin` inside the display.
+// box: the icon's [x, y, w, h]; d: its display { x, y, w, h }; w: the panel's width. The result is relative to the
+// display: { left, top } or { left, bottom }; null without a box or a display.
+export function quickPanelSpot(box, d, w, gap = 6, margin = 8) {
+  if (!Array.isArray(box) || box.length < 4 || !d || !(d.w > 0) || !(d.h > 0)) return null;
+  const [x, y, bw, bh] = box;
+  const below = y + bh / 2 < d.y + d.h / 2;
+  const left = Math.round(Math.max(margin, Math.min(d.w - w - margin, x + bw / 2 - d.x - w / 2)));
+  return below ? { left, top: Math.round(y - d.y + bh + gap) } : { left, bottom: Math.round(d.y + d.h - y + gap) };
+}
+
+// The bar's clipboard icon: off unless the person turned it on (Settings → Clipboard, or Settings → Desktop & Dock →
+// Menu Bar; both write settings.menuBar.clipboard), so a bar looks as it did before #288. `saved` is false when the
+// history is kept in memory only (Settings → Clipboard → Save history off): the icon then carries a dot.
+export function clipItemState(s) {
+  const bar = s && typeof s.menuBar === 'object' && s.menuBar ? s.menuBar : {};
+  const clip = s && typeof s.clipboard === 'object' && s.clipboard ? s.clipboard : {};
+  return { shown: bar.clipboard === true, saved: clip.save !== false };
 }

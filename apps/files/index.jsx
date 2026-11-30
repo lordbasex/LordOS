@@ -9,6 +9,7 @@ import {
   useDisks, admin, systemInfo, lan, shortcutTaken, useSettings, cloudModel, cloud, errorText, useCloud, formatNumber, Button, openUrl,
   wayland, linuxAppFor, shortAppName, unmountedDisks, diskRelease, statusText, useSidebar, SidebarToggle, SidebarOverlay,
   ConfirmDialog, Checkbox, setDefaultProvider, openExtOf, openHintsFor, slowClick, DOUBLE_CLICK_MS, SkinRegion, useSkinned,
+  FlatpakFolderSheets, grantFolder, flatpakFoldersModel, compareNames,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FolderGlyph, TAG_COLORS, TrashGlyph, DriveGlyph, EntryIcon } from './glyphs.jsx';
@@ -17,13 +18,13 @@ import { IconView, ListView, ColumnView, GalleryView } from './views.jsx';
 import { ContextMenu, QuickLook, InfoPanel, Confirm } from './panels.jsx';
 import { loadEntries, sortEntries, groupEntries, sameLoc, userDirs, LIST_CAP } from './locations.js';
 import {
-  fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
+  fsVersion, bump, fileClipboard, copyFiles, cutFiles, paste, pastePlan, canPaste, transfer, transferAsking, freeName, jobState, jobErrors, jobsWaiting, cancelJob, tagStore, toggleTag, moveTags,
   openersFor, openEntry,
 } from './ops.js';
 import { archiveVersion, archiveState, extractEntry, extractHere, compress, isArchiveFile } from './archive.js';
 import { NetGlyph, isShareFs, shareTitle, rememberHostName, ConnectSheet, RemoteSheet, useLan, hostEntries, lanStatus, netStatus, hostName, placeEntry } from './network.jsx';
 import { connectedEntries, netGroups } from './netplaces.js';
-import { GoToFolder, ConnectServer, FilesSettings } from './dialogs.jsx';
+import { GoToFolder, ConnectServer, FilesSettings, ConflictDialog } from './dialogs.jsx';
 import { parseAddress, sshLine, hostAddress, looksDav, davOf } from './connect.js';
 import { filesPrefs, setPrefs, useFilesPrefs, columnsOf, noteFolder, noteServer, noteOrigin, originOf, togglePin, addFavoriteFolder, removeFavoriteFolder, viewFor, viewKey, folderViewsWith, clampSide } from './prefs.js';
 import { ZOOM_MIN, ZOOM_MAX, ZOOM_VIEWS, zoomOf, zoomWith, iconColumns } from './viewprefs.js';
@@ -35,6 +36,7 @@ import { pasteAsk } from './clipfiles.js';
 import { useCloudFiles, CloudSection, TransfersPill, footerLine, cloudMenuItems, ShareSheet, CloudInfo, OfflineDialog } from './cloud.jsx';
 import { createRemoteDirs } from './remotedirs.js';
 import { createDnd, DropHot, DropSideItem, FavDropSlot, DragGhost } from './dnd.jsx';
+import { imageMenuItems } from './imageactions.js';
 
 export function Icon({ size: s }) {
   return (
@@ -342,6 +344,13 @@ export default function Files() {
   const cf = useCloudFiles(useMemo(() => flat.map((e) => e.path), [flat]));
   const curDir = baseLoc.type === 'dir' ? baseLoc.path : null;
   const curAcc = curDir ? cf.accountOf(curDir) : null;
+  // a name already taken where items are copied or moved (#263): the dialog asks, one conflict at a time (conflicts.js);
+  // stable functions, so the drag and drop listeners set up once use them too
+  const [conflict, setConflict] = useState(null);          // { c, resolve, all }
+  const conflictOpts = useRef(null);
+  conflictOpts.current = { canReplace: (p) => !cf.accountOf(p), t: tr };      // a cloud account's Trash deletes
+  const askConflict = useRef((c) => new Promise((resolve) => setConflict({ c, resolve, all: false }))).current;
+  const send = useRef((paths, dir, move, known) => transferAsking(paths, dir, move, known, askConflict, conflictOpts.current)).current;
   // outside the home folder and the user's disks a folder is only browsed (lord.fs reads there but
   // doesn't write): the actions that change it are left out
   // on a slow folder that is asked off the thread too, with the space left (rdirs' folders: fs.isRemote)
@@ -506,6 +515,9 @@ export default function Files() {
   const askDelete = (paths = selPaths) => setConfirm({ text: tr('files.confirm.delete', { count: paths.length }), detail: tr('files.confirm.cantUndo'), ok: tr('files.menu.deleteNow'), destructive: true,
     run: () => { for (const p of paths) { try { fs.removeFromTrash(p); } catch (err) { report(err); } } bump(); } });
   const askEmpty = () => {
+    // emptying the Trash is the person's own (Hands: the skin's button and the menu included; fs.emptyTrash is refused
+    // natively to an agent's input too)
+    if (typeof lord !== 'undefined' && lord.hands?.injecting?.()) return;
     const run = () => { fs.emptyTrash(); bump(); };
     if (!prefs.warnEmptyTrash) { run(); return; }
     setConfirm({ text: tr('files.confirm.empty'), detail: tr('files.confirm.cantUndo'), ok: tr('files.menu.emptyTrash'), destructive: true, run });
@@ -561,7 +573,9 @@ export default function Files() {
   const toTrash = (paths = selPaths) => {
     if (paths.length && blocked()) return;
     if (!paths.length || readOnly || loc.type === 'network') return;
-    if (loc.type === 'trash') { askDelete(paths); return; }
+    // deleting from the Trash for good is the person's own: never an AI agent's key or click (Hands; lord-server also
+    // refuses fs.removeFromTrash to an agent's input)
+    if (loc.type === 'trash') { if (typeof lord !== 'undefined' && lord.hands?.injecting?.()) return; askDelete(paths); return; }
     // Cloud (docs/CLOUD.md 17.2): what is in a cloud account is deleted there, after asking, and never moved into a
     // .Trash folder inside the cloud; it goes to the provider's own trash where it has one, so Restore isn't offered
     const split = cloudModel.splitTrash(paths, cf.accounts);
@@ -633,12 +647,12 @@ export default function Files() {
     if (!wDir) return;
     const c = pastePlan();
     const ask = pasteAsk(c);
-    if (!ask) { paste(wDir, knownNames(wDir), c); return; }
+    if (!ask) { paste(wDir, knownNames(wDir), c, askConflict, conflictOpts.current); return; }
     const dir = wDir;
     const app = shortAppName(linuxAppFor(ask.from)) || ask.from || tr('files.confirm.pasteAnotherApp');
     const lines = [...ask.names, ...(ask.more ? [tr('files.confirm.pasteMore', { count: formatNumber(ask.more) })] : [])];
     setConfirm({ text: tr('files.confirm.pasteFrom', { count: ask.count, app }), detail: lines.join('\n'), ok: tr('files.menu.paste'), cautious: true,
-      run: () => paste(dir, knownNames(dir), c) });
+      run: () => paste(dir, knownNames(dir), c, askConflict, conflictOpts.current) });
   };
   // a provider for a file no app here opens, or the person's choice that starts a machine first (ops.js openEntry):
   // asked, with "Always open .ext files with …" when offerAlways
@@ -776,7 +790,7 @@ export default function Files() {
         const into = dropOf(e.target);
         let mine = false;
         for (let n = e.target; n && !mine; n = n.parent) mine = n === root.current;
-        if (mine && into && into !== 'fav:' && into !== 'trash:') wayland.takeDrop((paths) => transfer(paths, into, false, knownNames(into)));
+        if (mine && into && into !== 'fav:' && into !== 'trash:') wayland.takeDrop((paths) => send(paths, into, false, knownNames(into)));
         return;
       }
       if (!p.moved) return;
@@ -789,18 +803,24 @@ export default function Files() {
       if (target === 'fav:') { p.paths.forEach(addFavorite); return; }
       if (p.favOnly || !target || p.paths.includes(target)) return;      // a mounted volume is never moved
       if (target === 'trash:') { trashRef.current(p.paths); return; }       // (cloud paths are asked about and deleted there)
-      transfer(p.paths, target, !e.alt, knownNames(target));
+      send(p.paths, target, !e.alt, knownNames(target));
     });
     return () => { mv(); up(); };
   }, []);
 
   // ---- context menus ----
+  // "Let a Flatpak app save here…" (docs/FLATPAK.md, "Folders an app may change"): a local folder, with Flatpak apps
+  // installed; the app is picked and the answer confirmed in a person-only sheet (sdk/flatpakfolders.jsx), lord-server
+  // checks the folder again
+  const fpApps = flatpakFoldersModel.flatpakApps(launcherApps, compareNames);
+  const flatpakFolderItem = (dir) => (fpApps.length && dir && dir.startsWith('/') && !fs.isRemote(dir) && loc.type !== 'trash' && loc.type !== 'archive'
+    ? [{ label: tr('flathub.folders.menu'), onClick: () => { grantFolder(dir, fpApps); } }] : []);
   const tagSwatches = (paths) => ({ swatches: Object.entries(TAG_COLORS).map(([color, hex]) => ({ color, hex, on: paths.every((p) => (tags[p] || []).includes(color)), onClick: () => toggleTag(paths, color) })) });
   function itemMenu(e) {
     const paths = selected.has(e.path) ? selPaths : [e.path];
     const list = selected.has(e.path) ? sel : [e];
     if (loc.type === 'trash') {
-      return [{ label: tr('files.menu.restore'), onClick: () => restore(paths) }, { label: tr('files.menu.deleteNow'), danger: true, onClick: () => askDelete(paths) }, '-',
+      return [{ label: tr('files.menu.restore'), onClick: () => restore(paths) }, { label: tr('files.menu.deleteNow'), danger: true, final: true, onClick: () => askDelete(paths) }, '-',
         { label: tr('files.menu.quickLook'), hint: '␣', onClick: () => setQuick(true) }, { label: tr('files.menu.getInfo'), hint: '❖I', onClick: () => setInfo(true) }];
     }
     if (e.netWay) return [{ label: tr('files.net.connect'), onClick: () => open(e) }];
@@ -838,8 +858,10 @@ export default function Files() {
     const here = wDir && (colItems || listItems) ? fs.parent(e.path) || wDir : wDir;
     return [
       { label: tr('files.menu.open'), hint: '❖↓', onClick: () => openSel(list) },
-      ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }] : []),
+      ...(e.dir ? [prefs.favoriteFolders.some((f) => f.path === e.path) ? { label: tr('files.fav.remove'), onClick: () => removeFavoriteFolder(e.path) } : { label: tr('files.fav.add'), onClick: () => addFavorite(e.path) }, { label: tr('files.menu.openTab'), onClick: () => newTabAt({ type: 'dir', path: e.path }) }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal(e.path) }, ...flatpakFolderItem(e.path)] : []),
       ...(!e.dir && (openers.length || hints.length) ? [{ label: tr('files.menu.openWith'), submenu: openWithItems(e, openers) }] : []),
+      // pictures: ✨ Lumo (Enhance image ×4) and Quick actions (wallpaper, rotate); apps/files/imageactions.js
+      ...(() => { const ir = !e.arc && !e.trash ? imageMenuItems(list, { writable: !!wDir, say: setMsg, changed: bump }) : []; return ir.length ? ['-', ...ir] : []; })(),
       ...(() => { const ci = cloudMenuItems(list, cf, { onShare: setSharing, onMsg: setMsg }); return ci.length ? ['-', ...ci] : []; })(),
       '-',
       { label: tr('files.menu.trash'), hint: '❖⌫', onClick: () => toTrash(paths), disabled: readOnly && !roWhy },
@@ -870,7 +892,7 @@ export default function Files() {
         { label: tr('files.net.allDevices'), checked: !!prefs.netAllDevices, onClick: () => setPrefs({ netAllDevices: !prefs.netAllDevices }) }, '-',
         { label: tr('files.menu.view'), submenu: viewItems }];
     }
-    if (loc.type === 'trash') return [{ label: tr('files.menu.emptyTrash'), danger: true, onClick: askEmpty, disabled: !entries.length }, '-', { label: tr('files.menu.view'), submenu: viewItems }];
+    if (loc.type === 'trash') return [{ label: tr('files.menu.emptyTrash'), danger: true, final: true, onClick: askEmpty, disabled: !entries.length }, '-', { label: tr('files.menu.view'), submenu: viewItems }];
     return [
       // on the empty space: the folder shown (the selection the click cleared doesn't count); the last column's in columns
       ...(wDir || roWhy ? [{ label: tr('files.menu.newFolder'), hint: '❖⇧N', onClick: () => newFolder(null, shownView === 'columns' ? undefined : curDir) }, { label: tr('files.menu.paste'), hint: 'Ctrl+V', onClick: doPaste, disabled: !canPaste(clip) }, '-'] : []),
@@ -879,7 +901,7 @@ export default function Files() {
       { label: tr('files.menu.groupBy'), submenu: groupItems },
       '-',
       { label: tr('files.menu.showHidden'), hint: '❖⇧.', checked: hidden, onClick: () => setHidden((h) => !h) },
-      ...(curDir ? [{ label: tr('files.menu.getInfo'), onClick: () => { setSelected(new Set()); setInfo(true); } }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal() }] : []),
+      ...(curDir ? [{ label: tr('files.menu.getInfo'), onClick: () => { setSelected(new Set()); setInfo(true); } }, { label: tr('files.menu.openTerminal'), onClick: () => openTerminal() }, ...flatpakFolderItem(curDir)] : []),
     ];
   }
   const onContext = (e, ev) => {
@@ -1140,7 +1162,9 @@ export default function Files() {
         <CloudSection t={t} accounts={cf.accounts} hidden={userSettings.cloudHidden || []} sideSel={(p) => sideSel(dirLoc(p))} navigate={(p) => navigate(dirLoc(p))} dnd={dnd}
           onContext={(ev, it) => { ev.stopPropagation?.(); const at = local(ev); setMenu({ x: at.x, y: at.y, items: [
             { label: tr('files.menu.openTab'), onClick: () => newTabAt(dirLoc(it.path)) },
-            { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) }] }); }} />
+            { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
+            // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
+            ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
         <SideTitle t={t}>{tr('files.locations')}</SideTitle>
         {side('home') && <DropSideItem dnd={dnd} t={t} label={tr('files.place.home')} icon={<PlaceGlyph ch="⌂" t={t} />} selected={sideSel(homeLoc())} onClick={() => navigate(homeLoc())}
           drop={{ dropPath: fs.home() }} />}
@@ -1408,6 +1432,11 @@ export default function Files() {
           ) : null}
         </ConfirmDialog>
       )}
+      {conflict && (
+        <ConflictDialog ask={conflict} onAll={(v) => setConflict((k) => (k ? { ...k, all: v } : k))}
+          onAnswer={(answer) => { const k = conflict; setConflict(null); k.resolve({ answer, all: k.all }); }} />
+      )}
+      <FlatpakFolderSheets />
       {confirm && <Confirm text={confirm.text} detail={confirm.detail} okLabel={confirm.ok} destructive={!!confirm.destructive} cautious={!!confirm.cautious} onCancel={() => setConfirm(null)} onOk={() => { const c = confirm; setConfirm(null); c.run(); }} />}
       {sheet === 'goto' && <GoToFolder start={curDir ? `${curDir}/` : ''} onClose={() => setSheet(null)} onGo={(p) => { setSheet(null); navigate(dirLoc(p)); }} />}
       {sheet === 'connect' && <ConnectServer onClose={() => setSheet(null)} onConnect={connectTo} onBrowse={() => { setSheet(null); navigate({ type: 'network' }); }} />}

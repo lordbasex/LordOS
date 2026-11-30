@@ -29,6 +29,13 @@ export function readMeta(dir) {
       if (typeof j.notes === 'string') meta.notes = j.notes.slice(0, 4000);
       if (['ask', 'suspend', 'shutdown', 'keep'].includes(j.onClose)) meta.onClose = j.onClose;
       if (typeof j.keepAwake === 'boolean') meta.keepAwake = j.keepAwake;
+      // Configure → Startup and shutdown: close the window when the machine stops (GitHub #267). Not read back before
+      // 0.8.9.6.3, so the switch fell back to off at once and every other write dropped it
+      if (typeof j.closeOnStop === 'boolean') meta.closeOnStop = j.closeOnStop;
+      // "Pause while I'm away" (Configure → Startup and shutdown, model.js): the same mistake, the switch never stayed on
+      if (typeof j.autoPause === 'boolean') meta.autoPause = j.autoPause;
+      // how a clone was made (clone.jsx): kept so writes don't drop it
+      if (typeof j.cloneKind === 'string' && /^[a-z]{1,16}$/.test(j.cloneKind)) meta.cloneKind = j.cloneKind;
       if (typeof j.appsMode === 'boolean') meta.appsMode = j.appsMode;      // apps mode (7.2): the machine's window opens in it
       // the profile it was made with: LordOS's ('productivity'…) or the person's own ('u-…', profiles.js)
       if (typeof j.profile === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(j.profile)) meta.profile = j.profile;

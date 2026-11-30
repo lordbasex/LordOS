@@ -10,6 +10,8 @@
  *   bind(node, image) / release(image)   lord-server hands a sealed memfd with the pixels
  *   attachmentFd(rel)      → read-only fd of a cached attachment (Mail; to save it), or -1
  *   openAttachment(rel, name)   the session opens it with the user's apps (Mail)
+ *   oauthStart(acct, text) / oauthCancel(acct)   Microsoft sign-in for one account (Mail; mail/mailoauth.h): "" when
+ *                          it started, else a short code ("account", "helper", "browser", "hands"); never a URL
  *   cacheDir()             "" (this process cannot read the cache)
  *   appMode                true
  *
@@ -269,6 +271,28 @@ static JSValue f_open_attachment(JSContext *c, JSValueConst t, int argc, JSValue
     return JS_NewBool(c, ok);
 }
 
+/* "oauth\0start\0acct\0text" | "oauth\0cancel\0acct" */
+static JSValue oauth_call(JSContext *c, int argc, JSValueConst *argv, const char *what) {
+    const char *acct = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *text = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    char req[700];
+    int k = acct ? snprintf(req, sizeof req, "%s%c%.32s%c%.512s", what, 0, acct, 0, text ? text : "") : -1;
+    if (acct) JS_FreeCString(c, acct);
+    if (text) JS_FreeCString(c, text);
+    if (k <= 0 || (size_t)k >= sizeof req) return JS_NewString(c, "account");
+    int st = BST_ERROR;
+    char *out = NULL;
+    uint32_t ol = 0;
+    int r = verb_rpc("oauth", req, (size_t)k, NULL, 0, &st, &out, &ol);
+    char code[24] = "";
+    if (r || st != BST_OK) snprintf(code, sizeof code, "%.*s", out && ol && ol < 24 ? (int)ol : 0, out ? out : "");
+    if ((r || st != BST_OK) && !code[0]) snprintf(code, sizeof code, "%s", st == BST_DENIED ? "denied" : "helper");
+    free(out);
+    return JS_NewString(c, code);
+}
+static JSValue f_oauth_start(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; return oauth_call(c, argc, argv, "start"); }
+static JSValue f_oauth_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; return oauth_call(c, argc > 1 ? 1 : argc, argv, "cancel"); }
+
 static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available), JS_CFUNC_DEF("start", 0, f_start),
     JS_CFUNC_DEF("request", 2, f_request), JS_CFUNC_DEF("poll", 0, f_poll), JS_CFUNC_DEF("pending", 0, f_pending),
@@ -276,6 +300,7 @@ static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("allowImages", 1, f_allow_images), JS_CFUNC_DEF("bind", 2, f_bind), JS_CFUNC_DEF("release", 1, f_release),
     JS_CFUNC_DEF("cacheDir", 0, f_cache_dir), JS_CFUNC_DEF("attachmentFd", 1, f_attachment_fd),
     JS_CFUNC_DEF("openAttachment", 2, f_open_attachment),
+    JS_CFUNC_DEF("oauthStart", 2, f_oauth_start), JS_CFUNC_DEF("oauthCancel", 1, f_oauth_cancel),
 };
 
 void js_brokermail_register(JSContext *c, JSValue lord, const char *app_id) {

@@ -31,10 +31,19 @@ if echo "$files" | grep -q '^lordos_.*\.deb$' && ! echo "$files" | grep -q '^lor
     exit 1
 fi
 # since 0.8.8.5 lordos depends on lordos-rclone (docs/CLOUD.md 3.1), one per architecture: install.sh takes it from here too
-for d in $(echo "$files" | grep '^lordos_.*_[a-z0-9]*\.deb$' || true); do
+for d in $(echo "$files" | grep '^lordos_[0-9][^_]*_[a-z0-9]*\.deb$' || true); do
     a=${d##*_}; a=${a%.deb}
     if ! echo "$files" | grep -q "^lordos-rclone_.*_$a\.deb\$" && [ "${ALLOW_NO_RCLONE:-0}" != 1 ]; then
         echo "no lordos-rclone_<version>_$a.deb in $dir for $d (tools/iso/mkdeb-rclone.sh), or ALLOW_NO_RCLONE=1 if that lordos doesn't depend on it" >&2
+        exit 1
+    fi
+done
+# since 0.8.9.6.3 Classic, Workspaces and Luna are lordos-themes, which lordos recommends and install.sh takes from here:
+# one lordos-themes_<version>[+t<N>]_all.deb for the lordos debs of the release (docs/RELEASING.md, "lordos-themes")
+for d in $(echo "$files" | grep '^lordos_[0-9][^_]*_[a-z0-9]*\.deb$' || true); do
+    v=${d#lordos_}; v=${v%_*}
+    if ! echo "$files" | grep -q "^lordos-themes_$v\(+t[0-9]*\)\{0,1\}_all\.deb\$" && [ "${ALLOW_NO_THEMES:-0}" != 1 ]; then
+        echo "no lordos-themes_${v}_all.deb in $dir for $d (tools/iso/mkdeb-themes.sh), or ALLOW_NO_THEMES=1 if that lordos still carries its themes" >&2
         exit 1
     fi
 done

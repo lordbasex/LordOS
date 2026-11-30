@@ -1,4 +1,4 @@
-# Settings → Artificial intelligence (0.8.9.6.2, in development)
+# Settings → Artificial intelligence (since 0.8.9.6.2)
 
 The AI page of Settings is a store around **Lumo**, built like the wallpaper gallery (cards, filters with counts,
 capability pages with a breadcrumb, a sheet per model). Code: `apps/settings/AI.jsx`; the pure part, tested by
@@ -29,7 +29,7 @@ system's dialog). Notes, Programs, Log audit, Sentinela, Files, Apps and windows
 (`apps/settings/Sentinela.jsx`, [SENTINELA.md](SENTINELA.md)); the others are marked "coming soon" (no toggles that
 do nothing).
 
-## Writing: ✨ AI on selected text (in development)
+## Writing: ✨ AI on selected text (since 0.8.9.6.2)
 
 Approved by the maintainer on 2026-11-26. With text selected in a LordOS text field (`TextInput`, `TextArea`, Notes,
 Mail's body), the right-click menu shows **✨ AI ▸ Correct spelling and grammar · Improve writing · Make it shorter ·
@@ -164,10 +164,12 @@ works, and its actions.
 - **Vision**: Tesseract (included: Screenshots' "copy the text") and one card per interface language: Debian 13's
   `tesseract-ocr-<lang>` data, installed and removed with the package engine (`pkg-install` / `pkg-remove`, an
   administrator, only names of `OCR_LANGS`). Try it: *Read a picture…* (lord-media decodes it, lord-ocr reads it).
-- **Ear** (Whisper Base, Small, Large v3 Turbo: ggml sizes 148, 488 and 574 MB, MIT) and **Image** (Real-ESRGAN x4 and
-  x4 Anime, ~64 and ~17 MB, BSD-3-Clause; the x4 model made LordOS's 4K wallpapers, off LordOS): **coming soon**, their
-  facts only, no install button. Image's sheet shows a before-and-after crop (`assets/ai/esrgan-compare.jpg`). Both
-  need a new helper, and that needs the maintainer's security approval first.
+- **Ear** (Whisper Base, Small, Large v3 Turbo: ggml sizes 148, 488 and 574 MB, MIT): **coming soon**, its facts only,
+  no install button; it needs a new helper, and that needs the maintainer's security approval first.
+- **Image** (since 0.8.9.6.3, approved by the maintainer on 2026-11-28; "Image: Real-ESRGAN ×4" below): Real-ESRGAN x4
+  and x4 Anime (BSD-3-Clause), installed and removed as the packages `lordos-ai-esrgan-x4` (33.5 MB) and
+  `lordos-ai-esrgan-x4-anime` (9.0 MB) with the package engine (`pkg-install` / `pkg-remove`, an administrator). Its
+  sheet shows a before-and-after crop (`assets/ai/esrgan-compare.jpg`) and *Try it: Enhance a picture…*.
 
 ## The bottom
 
@@ -232,6 +234,81 @@ against 26.7 s cold). Generating inside the sandbox: about 98 tokens/s on Vulkan
 
 Not tested yet: CUDA (no NVIDIA card here; `llama.cpp-cuda` is written, not built: it needs Docker and NVIDIA's
 repository on the build machine), Intel and NVIDIA cards through Vulkan, and the Raspberry Pi's V3D.
+
+## Image: Real-ESRGAN ×4 (since 0.8.9.6.3)
+
+Approved by the maintainer on 2026-11-28 (AGENTS.md "lord-upscale"). A picture is enlarged four times by
+[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause), on the graphics card through Vulkan or on the
+processor, without network, in a confined helper.
+
+- **Where.** Files: right-click a picture → **✨ Lumo ▸ Enhance image (×4)** (the general model, photos) and **Enhance
+  image (×4, anime)** (drawings, anime), each only when its model is installed; with none, **Get AI image tools…** opens
+  Settings → AI → Image. The result is saved next to the original as `<name> (×4).png` (then `<name> (×4) 2.png`…;
+  `sdk/upscalemodel.js` `enhancedName`), never over it; a notification shows the progress with Cancel, and its action
+  opens the new file. Settings → AI → Image's sheet has *Try it: Enhance a picture…*. The same menu has a non-AI
+  **Quick actions ▸ Set as desktop wallpaper · Rotate left · Rotate right** on pictures. Enhance works on one picture
+  (png, jpeg, webp, bmp, tiff, heic, avif; never a GIF, which may move) in a folder Files can write; the wallpaper is
+  Settings' own-picture path (`addWallpaperImage`, person-only under Hands); rotation (up to 50 pictures) writes a new
+  file through lord-media, sends the original to the Trash and takes its name, so it can be undone from the Trash
+  (other formats than PNG and JPEG get a rotated PNG copy). The notification's progress bar is
+  `notify({ progress })` and `updateNotification(id, patch)` (`sdk/notify.js`). The Store's LordOS apps shop has an
+  "AI image tools" card that opens Settings → AI → Image. `sdk/upscale.js` (`enhanceImage`), `sdk/upscalemodel.js`
+  (`imageMenu`), `apps/files/imageactions.js`, `server/tests/upscale_model_test.mjs` (37 checks).
+- **The path of the pixels.** lord-media decodes the file (`lord.media.image`, turned upright by its orientation);
+  lord-server copies the pixels into a sealed memfd and starts `lord-upscale` (`lord.media.upscale`), one process per
+  job, at most two at once, with the models folder `/usr/share/lordos/ai/esrgan` as a read-only directory fd; the
+  helper answers the enlarged pixels in a sealed memfd; lord-server takes them only when they are exactly the size it
+  asked for (`lord.media.upscaleTake`, `ups_check_reply`) and lord-media encodes the PNG into a new file
+  (`O_EXCL`, renamed with `RENAME_NOREPLACE`). Cancel kills the helper (`lord.media.upscaleCancel`). No pixel goes
+  through JavaScript.
+- **The helper.** `lord-upscale` (`server/src/doc/h_upscale.c` on lord-doc's helper loop) is the only binary that links
+  **ncnn** (BSD-3-Clause), statically, at the release `tools/upscale/fetch-ncnn.sh` pins by SHA-256 (Debian 13 has no
+  ncnn; `server/mk/upscale.mk` builds it with Vulkan through ncnn's own loader, which dlopens `libvulkan.so.1`, and its
+  own OpenMP runtime: the package needs only `libstdc++6`). Its sandbox: no network, no sockets, no exec, threads only,
+  Landlock read-only `/usr` and the models fd, nothing writable, a 3 GB memory cap, nice 10. On the GPU it adds only
+  the render nodes (`/dev/dri/renderD*`, never `card*`) with DRM ioctls, `/dev/dri`'s names and the parts of `/sys`
+  and `/etc/vulkan` Mesa reads, as lord-tts and lord-llm: a Vulkan driver opens the render node by path itself, so it
+  can't be handed an fd as lord-media's VA-API is. The device is the first discrete card, then an integrated one;
+  llvmpipe is never used (ncnn's own CPU path is faster). A card that fails sends the job to the processor once.
+- **Limits** (`src/upscale/upsproto.h`). The input is at most 4096 pixels a side and Full HD's area (2,073,600 pixels):
+  Real-ESRGAN is for small pictures. The network always enlarges 4×; the result is then scaled down with an exact
+  area filter to at most **3840 × 2160's area** (and 7680 a side), **for both models**: 960 × 540 → 3840 × 2160 (the
+  whole 4×), 1920 × 1080 → 3840 × 2160, 640 × 480 → 2560 × 1920. Why not 8K for the anime model: the result travels
+  through lord-server and lord-media to become a PNG, and an 8K picture is 133 MB at each step (33 MB at 4K); 4K is the
+  largest screen LordOS supports, which is what the wallpapers and screenshots it is for are shown on; and an 8K PNG of
+  a drawing is 50 to 100 MB on disk. The request (`{"w","h","model","tile","threads"}`) is parsed strictly on both
+  sides: no unknown field, whole numbers only, the memfd sealed and large enough (`build/upscale-proto-test` fuzzes it,
+  300,000 inputs). Tiles of 200 pixels on a card with 1.9 GB or more (100, 64, 32 below, as upstream's
+  realesrgan-ncnn-vulkan), 128 on the processor, each read with 10 pixels of its neighbours so the seams don't show;
+  alpha is enlarged bilinearly and the colour premultiplied again.
+- **The models** are their own packages (`tools/upscale/build-model-debs.sh`, docs/RELEASING.md "AI image models"):
+  upstream's own release files `RealESRGAN_x4plus.pth` (v0.1.0, SHA-256 `4fa0d389…82f1`) and
+  `RealESRGAN_x4plus_anime_6B.pth` (v0.2.2.4, `f872d837…99da`), converted to ncnn's format with half-float weights by
+  `tools/upscale/esrgan2ncnn.py`. Upstream converts with PyTorch (`torch.load`, `pytorch2onnx.py`, `onnx2ncnn`); ours
+  writes the same RRDBNet graph without PyTorch and reads the `.pth` (a Python pickle) with an unpickler that knows
+  only the three things a state dict holds, so no code from the file runs. Each converted model is checked against a
+  NumPy forward pass of the original weights written from the network's description
+  (`server/tests/upscale_model_check.py`): mean difference 0.02 of an 8-bit level, at most 1, for both. The prebuilt
+  realesrgan-ncnn-vulkan program is never used.
+- **Tests.** `build/upscale-proto-test` (in `make test`: 64 checks and the fuzz); `tests/upscale_test.sh` (in `make test`
+  when ncnn's source is there: a small random RRDBNet converted and run through the real helper on the processor
+  against NumPy, 11 refusals, the confinement on the processor and on the GPU after a real job, 41 checks; with the
+  models installed, a picture through each).
+
+### Measured (2026-11-28, the development PC)
+
+Intel Core i9-10900 (10 cores, 20 threads), AMD Radeon RX 580 8 GB (RADV, Mesa 25.0.7), Debian 13, ncnn 20261020.
+A 1920 × 1080 picture (Cyberpunk City's Heart of the City) enlarged to 7680 × 4320 and brought to 3840 × 2160, the
+helper's own time (model loading and Vulkan's start included), `build/upscale-run`:
+
+| Model | RX 580, Vulkan (200-pixel tiles) | Processor, 16 threads (128-pixel tiles) |
+|---|---|---|
+| x4plus (23 blocks) | **32.1 s** | 550 s (9 min 10 s) |
+| x4plus-anime (6 blocks) | **10.6 s** | 146 s (2 min 26 s) |
+
+The processor and the card give the same picture to within 2 levels of 8 (mean 0.07). Not tested yet: NVIDIA and
+Intel cards, the Raspberry Pi (ncnn builds for arm64; its V3D has no Vulkan compute ncnn uses well, so it would run on
+the processor), and the whole path on an installed system (the packages are not published yet).
 
 ## Pages and links
 

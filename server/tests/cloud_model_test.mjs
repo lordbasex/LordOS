@@ -76,6 +76,10 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
   eq('uploading', M.stateLine(acc('1', 'A', { state: 'syncing', up: { files: 1, bytes: 100, done: 40, name: 'Budget 2027.ods' } })), { key: 'cloud.state.uploading', vars: { name: 'Budget 2027.ods', pct: 40 }, tone: 'busy' });
   eq('syncing count', M.stateLine(acc('1', 'A', { state: 'syncing', up: { files: 2 }, down: { files: 1 } })).vars.count, 3);
   eq('waiting', [M.stateLine(acc('1', 'A', { state: 'offline', up: { files: 4 } })).key, M.stateLine(acc('1', 'A', { state: 'paused' })).key], ['cloud.state.offlineWaiting', 'cloud.state.paused']);
+  // #297: paused by the battery says so, with or without changes waiting; Pause and Pause All stay "Paused"
+  eq('paused on battery', [M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'battery' })).key, M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'battery', up: { files: 2 } })).key],
+    ['cloud.state.pausedBattery', 'cloud.state.pausedBatteryWaiting']);
+  eq('paused by the person', [M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'all' })).key, M.stateLine(acc('1', 'A', { state: 'paused', pausedBy: 'self' })).key], ['cloud.state.paused', 'cloud.state.paused']);
   eq('signin warns', M.stateLine(acc('1', 'A', { state: 'signin' })).tone, 'warn');
   const accs = [acc('1', 'A', { up: { files: 1 }, down: { files: 2 } }), acc('2', 'B', { up: { files: 3 } })];
   eq('transfers', [M.transfers(accs), M.transfers(accs, '2'), M.transfers([])], [{ down: 2, up: 4 }, { down: 0, up: 3 }, { down: 0, up: 0 }]);
@@ -606,8 +610,15 @@ eq('labels', M.statusGlyph({ st: 'kept' }).key, 'cloud.status.kept');
     M.shortLabel('When set forces the usage of the ssh-agent.', 'key_use_agent'), M.shortLabel('SSH host to connect to.\n\nE.g. "example.com".', 'host'),
     M.shortLabel('', 'odd'), M.shortLabel('Path to PEM-encoded private key file (leave blank or set key-use-agent to use ssh-agent).', 'key_file')],
     ['Raw PEM-encoded private key', 'When set forces the usage of the ssh-agent', 'SSH host to connect to', 'odd', 'Path to PEM-encoded private key file']);
-  eq('only a password is masked (Sensitive host and user stay plain)', [M.fieldInput(F('host', { secret: true, isPassword: false })).input, M.fieldInput(F('user', { secret: true, isPassword: false })).input,
-    M.fieldInput(F('pass', { secret: true, isPassword: true })).input, M.fieldInput(F('pass', { secret: true })).input, M.fieldInput(F('host', { secret: true })).input], ['text', 'text', 'password', 'password', 'text']);
+  eq('a password is masked, Sensitive host, port, user and domain stay plain', [M.fieldInput(F('host', { secret: true, isPassword: false })).input, M.fieldInput(F('user', { secret: true, isPassword: false })).input,
+    M.fieldInput(F('pass', { secret: true, isPassword: true })).input, M.fieldInput(F('pass', { secret: true })).input, M.fieldInput(F('host', { secret: true })).input,
+    M.fieldInput(F('port', { secret: true, isPassword: false })).input, M.fieldInput(F('domain', { secret: true, isPassword: false })).input, M.fieldInput(F('apple_id', { secret: true, isPassword: false })).input], ['text', 'text', 'password', 'password', 'text', 'text', 'text', 'text']);
+  // (security scan 0.8.9.6.3, F3) every other Sensitive option is a credential: masked, so Hands' reader and screenshots
+  // never show it to an agent in a lent Settings → Cloud window
+  const sens = ['secret_access_key', 'access_key_id', 'key', 'account', 'bearer_token', 'sas_url', 'client_secret', 'token'];
+  eq('every Sensitive credential is masked', sens.map((n) => M.fieldInput(F(n, { secret: true, isPassword: false })).input), sens.map(() => 'password'));
+  eq('a masked one even with rclone\'s examples (no menu that shows it)', M.fieldInput(F('key', { secret: true, isPassword: false, examples: ['a', 'b'] })).input, 'password');
+  eq('a field that is no secret stays as it was', [M.fieldInput(F('endpoint')).input, M.fieldInput(F('region', { examples: ['us', 'eu'] })).input], ['text', 'choice']);
   eq('switches, menus, numbers', [M.fieldInput(F('a', { type: 'bool' })).input, M.fieldInput(F('a', { default: 'false' })).input, M.fieldInput(F('a', { examples: ['x', 'y', 'z'] })),
     M.fieldInput(F('a', { type: 'int' })).input], ['bool', 'bool', { input: 'choice', options: ['x', 'y', 'z'] }, 'number']);
   const sftp = { kind: 'sftp', fields: ['host', 'user', 'port', 'pass', 'key_pem', 'key_file', 'key_file_pass', 'pubkey', 'key_use_agent', 'use_insecure_cipher', 'disable_hashcheck', 'ssh'].map((n) => F(n, { required: n === 'host' })) };
@@ -852,6 +863,40 @@ eq('known issue: others have none', [M.knownIssue('onedrive'), M.knownIssue(''),
   eq('chosen color: not from the palette, ignored', M.accountColor(accs, 'a'), M.ACCOUNT_COLORS[0]);
   M.setChosenColors(null);
   eq('chosen color: none, the order rule again', M.accountColor(accs, 'b'), M.ACCOUNT_COLORS[1]);
+}
+
+// encrypted folders (#265, docs/design/CLOUD-ENCRYPTION.md)
+{
+  const w = acc('cw', 'Work', { mounted: true });
+  const c = acc('cc', 'Private', { kind: 'crypt', parent: 'cw', cryptFolder: 'Encrypted', cryptNames: 'standard', cryptEncoding: 'base64', linksSupported: false, mounted: true });
+  const accs = [w, c];
+  eq('crypt: isCrypt', [M.isCrypt(c), M.isCrypt(w), M.isCrypt(null)], [true, false, false]);
+  eq('crypt: its parent', M.parentOf(c, accs).id, 'cw');
+  eq('crypt: a plain account has no parent', M.parentOf(w, accs), null);
+  eq('crypt: the encrypted folders in an account', M.cryptChildren(w, accs).map((a) => a.id), ['cc']);
+  eq('crypt: offered on a live account, not on an encrypted folder, off or paused', [M.encryptOffered(w), M.encryptOffered(c), M.encryptOffered({ ...w, disabled: true }), M.encryptOffered({ ...w, paused: true })], [true, false, false, false]);
+  const tr = (k, v) => (k === 'cloud.crypt.defaultName' ? `${v.name} (Encrypted)` : k);
+  eq('crypt: default name', M.cryptDefaultName(w, accs, tr), 'Work (Encrypted)');
+  eq('crypt: default name taken gets a number', M.cryptDefaultName(w, [...accs, acc('x', 'work (encrypted)')], tr), 'Work (Encrypted) 2');
+  eq('crypt: folder checks', ['Encrypted', 'A/B', '', '/x', 'x/', 'a//b', '../x', 'a/./b', 'a\u0001'].map(M.cryptFolderProblem), [null, null, 'empty', 'bad', 'bad', 'bad', 'bad', 'bad', 'bad']);
+  eq('crypt: passphrase checks', [M.passProblem('short'), M.passProblem('twelve chars', 'twelve chars'), M.passProblem('twelve chars', 'twelve charz'), M.passProblem('ññññññññññññ')], ['short', null, 'mismatch', null]);
+  eq('crypt: strength', ['abc', 'abcdefghijkl', 'abcdefghijK1', 'abcdefghijklmnop', 'correct horse battery staple'].map(M.passStrength), [0, 1, 3, 3, 4]);
+  // the lengths measured with rclone 1.75.2 (the same formula as cloud_pure.c, tested there too)
+  eq('crypt: name lengths', [M.cryptNameLen('base32', 100), M.cryptNameLen('base32', 143), M.cryptNameLen('base64', 175), M.cryptNameLen('base32768', 143)], [180, 231, 235, 231]);
+  eq('crypt: longest names', [M.cryptNameMax('base32'), M.cryptNameMax('base64'), M.cryptNameMax('base32768')], [143, 175, 143]);
+  eq('crypt: a name fits by its UTF-8 bytes', [M.cryptNameFits('a'.repeat(143)), M.cryptNameFits('a'.repeat(144)), M.cryptNameFits('日'.repeat(47)), M.cryptNameFits('日'.repeat(48))], [true, false, true, false]);
+  eq('crypt: off with its account', M.offLine({ ...c, disabled: true, offReason: 'parentOff' }).key, 'cloud.off.reasonParent');
+  const d = M.accountDetails(c, [], accs);
+  eq('crypt: Details say where and how names are kept, never a key', d.filter((r) => r.label.startsWith('cloud.crypt')).map((r) => [r.label, r.value || r.key]),
+    [['cloud.crypt.details.stored', 'Work › Encrypted'], ['cloud.crypt.details.names', 'cloud.crypt.names.standard']]);
+  eq('crypt: no link in the menu', M.cloudMenu([c.mount + '/a.txt'], { single: true, linksSupported: c.linksSupported }).some((x) => x.id === 'copyLink'), false);
+  const cat = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales/en/cloud.json'), 'utf8'));
+  const errs = JSON.parse(fs.readFileSync(path.join(root, 'assets/locales/en/errors.json'), 'utf8'));
+  const keys = ['off.reasonParent', ...Object.values(M.CRYPT_NAMES).map((k) => k.slice(6)), 'crypt.details.names', 'crypt.details.stored', 'crypt.defaultName',
+    ...[0, 1, 2, 3, 4].map((i) => `crypt.strength.${i}`), ...Object.keys(M.CRYPT_NAMES).map((k) => `crypt.namesHelp.${k}`)];
+  eq('crypt: every text the model and the sheet name is in the catalog', keys.filter((k) => !(k in cat)), []);
+  eq('crypt: every error code lord-server answers is in errors.json', ['cloud.kitBad', 'cloud.kitTooBig', 'cloud.kitNoAccount', 'cloud.kitWrongKey', 'cloud.kitCantVerify', 'cloud.kitFolderMissing', 'cloud.kitWrongProvider', 'cloud.kitGone', 'cloud.personOnly', 'cloud.parentDown', 'cloud.cryptNotEmpty', 'cloud.cryptExisting', 'cloud.cryptWeak', 'cloud.cryptCantLook',
+    'cloud.cryptCantMake', 'cloud.kitFirst', 'cloud.kitFailed', 'cloud.kitProtected', 'cloud.kitInCloud', 'cloud.draftGone', 'cloud.linkEncrypted'].filter((k) => !(k in errs)), []);
 }
 
 console.log(`cloud model: ${ok} checks ${process.exitCode ? 'with failures' : 'passed'}`);

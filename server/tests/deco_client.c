@@ -8,7 +8,10 @@
  *
  *   WAYLAND_DISPLAY=wayland-0 build/deco-client            (prints ok/FAIL per check, exit 1 on a failure)
  *   WAYLAND_DISPLAY=wayland-0 build/deco-client hold 6     (then keeps a mapped window and switches
- *                                                           its mode every 1.5 s, to watch the theme) */
+ *                                                           its mode every 1.5 s, to watch the theme)
+ *   WAYLAND_DISPLAY=wayland-0 build/deco-client csd 30     (one window with its own frame for 30 s: its corners)
+ *   WAYLAND_DISPLAY=wayland-0 build/deco-client office 90 40  (an office window with the theme's frame and its own menu
+ *                                                           bar, and at 40 s a header-bar window asking for the window menu) */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,6 +38,7 @@ static struct wl_shm *shm;
 static struct xdg_wm_base *wmbase;
 static struct zxdg_decoration_manager_v1 *decm;
 static struct wl_proxy *kdem;
+static struct wl_seat *seat;
 static int fails, checks;
 
 static void check(const char *what, long got, long want) {
@@ -50,6 +54,7 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t name, const char
     else if (!strcmp(iface, xdg_wm_base_interface.name)) wmbase = wl_registry_bind(r, name, &xdg_wm_base_interface, ver < 5 ? ver : 5);
     else if (!strcmp(iface, zxdg_decoration_manager_v1_interface.name)) decm = wl_registry_bind(r, name, &zxdg_decoration_manager_v1_interface, 1);
     else if (!strcmp(iface, kde_mgr_interface.name)) kdem = wl_registry_bind(r, name, &kde_mgr_interface, 1);
+    else if (!strcmp(iface, wl_seat_interface.name) && !seat) seat = wl_registry_bind(r, name, &wl_seat_interface, 1);
 }
 static void reg_remove(void *d, struct wl_registry *r, uint32_t n) { (void)d; (void)r; (void)n; }
 static const struct wl_registry_listener reg_l = { reg_global, reg_remove };
@@ -116,6 +121,44 @@ static void draw(Win *w, int csd) {
     wl_surface_commit(w->surf);
 }
 
+/* An office suite's window, as LibreOffice draws it inside the theme's frame (tests/linux_window_menu_scene): its own
+ * menu bar (a light row with a dark mark per menu), a toolbar, and a page on grey. No text: the marks are the menus. */
+static void draw_office(Win *w) {
+    int W = w->w > 0 ? w->w : 900, H = w->h > 0 ? w->h : 560, stride = W * 4, size = stride * H;
+    int fd = memfd_create("deco-client", MFD_CLOEXEC);
+    if (fd < 0 || ftruncate(fd, size) < 0) { perror("memfd"); exit(2); }
+    uint32_t *px = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (px == MAP_FAILED) { perror("mmap"); exit(2); }
+    static const int menu_w[] = { 34, 30, 26, 40, 44, 36, 30, 52, 40, 30 };      /* File, Edit, View, Insert… Help */
+    for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++) {
+            uint32_t c = 0xffe9e8e5u;                                          /* the grey around the page */
+            if (y < 26) {
+                c = 0xfff4f3f1u;                                               /* the app's own menu bar */
+                int mx = 14;
+                for (size_t i = 0; i < sizeof menu_w / sizeof menu_w[0]; i++) {
+                    if (x >= mx && x < mx + menu_w[i] && y >= 10 && y < 16) c = 0xff5a5a5au;
+                    mx += menu_w[i] + 16;
+                }
+            } else if (y < 27) c = 0xffd6d4cfu;
+            else if (y < 61) {
+                c = 0xfffafafau;                                               /* the toolbar: square buttons */
+                if (y >= 34 && y < 54 && x >= 12 && ((x - 12) % 30) < 20 && x < 12 + 30 * 18) c = 0xffc9d6ea;
+            } else if (y < 62) c = 0xffd6d4cfu;
+            else if (x >= W / 2 - 230 && x < W / 2 + 230 && y >= 90 && y < H - 10) c = 0xffffffffu;   /* the page */
+            px[y * W + x] = c;
+        }
+    struct wl_shm_pool *pool = wl_shm_create_pool(shm, fd, size);
+    struct wl_buffer *b = wl_shm_pool_create_buffer(pool, 0, W, H, stride, WL_SHM_FORMAT_XRGB8888);
+    wl_shm_pool_destroy(pool);
+    close(fd);
+    munmap(px, (size_t)size);
+    wl_surface_attach(w->surf, b, 0, 0);
+    wl_surface_damage(w->surf, 0, 0, W, H);
+    wl_surface_commit(w->surf);
+}
+
+static const char *next_app_id;            /* the app id the next window gets (deco-client by default) */
 static Win *new_window(struct wl_display *dpy, const char *title) {
     Win *w = calloc(1, sizeof *w);
     w->mode = -1;
@@ -125,7 +168,7 @@ static Win *new_window(struct wl_display *dpy, const char *title) {
     w->top = xdg_surface_get_toplevel(w->xs);
     xdg_toplevel_add_listener(w->top, &top_l, w);
     xdg_toplevel_set_title(w->top, title);
-    xdg_toplevel_set_app_id(w->top, "deco-client");
+    xdg_toplevel_set_app_id(w->top, next_app_id ? next_app_id : "deco-client");
     if (decm) {
         w->deco = zxdg_decoration_manager_v1_get_toplevel_decoration(decm, w->top);
         zxdg_toplevel_decoration_v1_add_listener(w->deco, &deco_l, w);
@@ -150,6 +193,64 @@ int main(int argc, char **argv) {
     if (kdem) { wl_proxy_add_listener(kdem, (void (**)(void))kde_mgr_listener, NULL); wl_display_roundtrip(dpy); }
     check("KDE default mode is server", kde_default, KDE_SERVER);
     if (!decm) return 1;
+
+    /* csd SECS: one window that draws its own frame (square, opaque, a blue bar), kept for SECS and drawn again at
+     * each new size: what the theme makes of its corners (tests/window_corners_scene) */
+    if (argc >= 3 && !strcmp(argv[1], "csd")) {
+        Win *c = new_window(dpy, "deco-client CSD");
+        zxdg_toplevel_decoration_v1_set_mode(c->deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+        wl_display_roundtrip(dpy);
+        draw(c, 1);
+        wl_display_roundtrip(dpy);
+        int w = c->w, h = c->h;
+        for (int i = 0; i < atoi(argv[2]) * 10 && !c->closed; i++) {
+            sleep_ms(100);
+            wl_display_roundtrip(dpy);
+            if (c->w != w || c->h != h) { w = c->w; h = c->h; draw(c, 1); wl_display_roundtrip(dpy); }
+        }
+        wl_display_disconnect(dpy);
+        return 0;
+    }
+
+    /* office SECS MENU_AT: (tests/linux_window_menu_scene) an office suite's window with the theme's frame and its own
+     * menu bar (app id libreoffice-writer), and after MENU_AT seconds a window with its own title bar (a GNOME header
+     * bar) that asks for the window menu at (60, 18) of its surface, as a right click on a header bar does
+     * (xdg_toplevel.show_window_menu). Both kept for SECS, drawn again at each new size. */
+    if (argc >= 4 && !strcmp(argv[1], "office")) {
+        next_app_id = "libreoffice-writer";
+        Win *o = new_window(dpy, "Untitled 1 - LibreOffice Writer");
+        zxdg_toplevel_decoration_v1_set_mode(o->deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE);
+        wl_display_roundtrip(dpy);
+        if (o->w <= 0) { o->w = 900; o->h = 560; }
+        draw_office(o);
+        wl_display_roundtrip(dpy);
+        Win *c = NULL;
+        int ow = o->w, oh = o->h, cw = 0, ch = 0, asked = 0, menu_at = atoi(argv[3]) * 10;
+        for (int i = 0; i < atoi(argv[2]) * 10 && !o->closed; i++) {
+            sleep_ms(100);
+            wl_display_roundtrip(dpy);
+            if (o->w != ow || o->h != oh) { ow = o->w; oh = o->h; draw_office(o); wl_display_roundtrip(dpy); }
+            if (!c && i >= menu_at - 40) {          /* the header-bar window comes 4 s before it asks */
+                next_app_id = "org.gnome.TextEditor";
+                c = new_window(dpy, "Text Editor");
+                zxdg_toplevel_decoration_v1_set_mode(c->deco, ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE);
+                wl_display_roundtrip(dpy);
+                draw(c, 1);
+                wl_display_roundtrip(dpy);
+                cw = c->w; ch = c->h;
+            }
+            if (c && !c->closed && (c->w != cw || c->h != ch)) { cw = c->w; ch = c->h; draw(c, 1); wl_display_roundtrip(dpy); }
+            if (c && !asked && i >= menu_at && seat) {
+                xdg_toplevel_show_window_menu(c->top, seat, c->serial, 60, 18);
+                wl_display_roundtrip(dpy);
+                printf("asked for the window menu at 60,18\n");
+                fflush(stdout);
+                asked = 1;
+            }
+        }
+        wl_display_disconnect(dpy);
+        return 0;
+    }
 
     /* before mapping */
     Win *a = new_window(dpy, "deco-client A");

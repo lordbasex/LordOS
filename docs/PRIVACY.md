@@ -280,9 +280,10 @@ stays the session user, and the only privileged program is polkit's own setuid h
 | Step | What happens |
 |---|---|
 | The app runs `pkexec` | `/usr/bin/pkexec` is `lord-pkexec`, no privilege and no secret (the real one, diverted, is `/usr/bin/pkexec.distrib`) |
-| | It asks `lord-server`, on `$XDG_RUNTIME_DIR/lordos-pkagent.sock` (mode 0600, `SO_PEERCRED`), to answer for its parent, then becomes the real pkexec with the same pid, arguments and environment |
-| | `lord-server` accepts only the caller itself or the caller's parent, of the same user, and calls polkit's `RegisterAuthenticationAgent` for that process and start time |
-| polkit calls `BeginAuthentication` | Only from the bus name that owns `org.freedesktop.PolicyKit1`. The session draws the prompt in the `system` layer |
+| | With no terminal, or with `--disable-internal-agent` among pkexec's own options (0.8.9.6.3), it asks `lord-server`, on `$XDG_RUNTIME_DIR/lordos-pkagent.sock` (mode 0600, `SO_PEERCRED`), to answer for its parent, then becomes the real pkexec with the same pid, arguments and environment. From a terminal without that option it asks nothing: pkexec's own text prompt answers |
+| | `lord-server` accepts only the caller itself or the caller's parent, of the same user and of this desktop session (`pk_ask_ok`), and calls polkit's `RegisterAuthenticationAgent` for that process and start time. This registration ends 5 s after its request does (2 minutes if none came) |
+| An app the launcher starts | Right before the exec, the launcher's child asks the same socket for itself (`keep <pid>`, `hw/pkclient.c`): registered for that process's life, so an app that asks polkit over D-Bus gets this prompt too (0.8.9.6.3) |
+| polkit calls `BeginAuthentication` | Only from the bus name that owns `org.freedesktop.PolicyKit1`, and only for a process registered here (pid and start time, `pk_reg_find`) with an action id. The session draws the prompt in the `system` layer |
 | The password is typed | See below |
 | Enter | `lord-server` starts `/usr/lib/polkit-1/polkit-agent-helper-1`, writes the cookie and, when PAM asks, the password, once, to its stdin. The helper checks it and tells polkitd by itself |
 
@@ -293,6 +294,23 @@ A logind session of the user doesn't help while the apps stay there, and moving 
 `user.slice` would move the firewall's BPF attachment, the Monitor and every scope. The process-scoped registration is polkit's
 own (`pkttyagent --process` uses it). It has one effect worth knowing: such a process is not "active" for
 polkit, so `allow_active` actions still ask, as they did. Nothing changes for what didn't use an agent.
+
+**Who gets it (approved on 2026-11-29, [#293](https://github.com/lordbasex/LordOS/issues/293)).** Three kinds of process,
+all of this user and of this desktop session (lord-server's cgroup tree: the apps' scopes, the Terminal's, its own; or the
+user's own service manager, where some apps move themselves). A login that isn't this desktop, such as ssh or a text
+console, is refused: its commands are no business of the screen.
+
+- pkexec's caller when there is no terminal (an app's menu item).
+- pkexec's caller in a terminal when pkexec was told `--disable-internal-agent`: that option turns its own text prompt
+  off, so before 0.8.9.6.3 nothing answered ("No authentication agent found"). The options are read as pkexec reads
+  them (`pkexecargs.c`): only before the program, never the program's own arguments.
+- A Linux app the launcher starts (not a restricted one, whose view has no session sockets, nor a Flatpak app): udisks2,
+  NetworkManager, PackageKit and the rest see a D-Bus caller, and polkit finds the agent for it by that caller's process.
+  So the process the launcher started is covered; what it starts in turn is not, unless it goes through pkexec. polkit's
+  other kind of registration, an agent for a logind session, can't help: LordOS's processes are in no session logind knows.
+
+Nothing else changed: the same prompt, the same keys, the same refusals. No admin action, D-Bus policy or root helper was
+added. When polkitd restarts, the apps' registrations are made again; lord-pkexec's are dropped (their pkexec already failed).
 
 **What the prompt says.** The app's name comes from the root-owned scope of the process that asked
 (`appid_of_pid`), which an app can't claim; a process outside any app scope shows its command name, which it chose itself. The message,
@@ -314,11 +332,12 @@ control, bidi and invisible characters, so a command line can't reorder itself.
 - An account with no password (the live system, the OVA's setup session) answers with Enter. An Enter on an empty field costs no try.
 - Three wrong passwords end the request; Esc or Cancel at any time.
 
-**What it doesn't cover.** A process of the session that keeps group `input` can read `/dev/input` itself, so this prompt keeps keys away from Wayland clients and JavaScript, not from such a process. Programs that ask polkit directly over D-Bus, without pkexec (a disk mount through
-udisks2, for example), still find no agent: only pkexec passes through `lord-pkexec`. An app with the
+**What it doesn't cover.** A process of the session that keeps group `input` can read `/dev/input` itself, so this prompt keeps keys away from Wayland clients and JavaScript, not from such a process. A program that asks polkit directly over D-Bus
+finds this agent only when the launcher started that very process (above); a program started from a terminal, a child an
+app starts, a D-Bus-activated service or a Flatpak app still finds none. An app with the
 "no access to your files" or a device restriction runs in a user namespace, where setuid programs have no effect, so
 pkexec fails there as it always did. A remote viewer sees the prompt and the number of dots. `pkexec` in a terminal is
-left alone: it finds the terminal and uses its own text prompt. As on any desktop, an app running as you
+left alone unless told `--disable-internal-agent`: it finds the terminal and uses its own text prompt. As on any desktop, an app running as you
 can draw a window that looks like a prompt: this one is above every window, and the password belongs in it only when you
 asked for what it names.
 
@@ -509,7 +528,8 @@ its own section (see connections per app, locate them on the map) through
 (Since 0.8.9.5, 2026-11-22; before it, a green dot for the camera, an orange one for the microphone and a red pill per screen
 share.) While anything captures the screen, the camera or the microphone, a **green pill** stays by the clock in every
 theme (where `<PrivacyIndicators />` is: Flow's menu bar, the Classic taskbar — also on the side, where the
-other status items are left out — Workspaces' status cluster and Celeste's bar). Its glyph says what, system-wide:
+other status items are left out — Workspaces' status cluster and Luna's taskbar). A community theme can't hide it: with one, the pill is always in
+each display's corner. Its glyph says what, system-wide:
 
 | Captured now | Glyph |
 |---|---|
@@ -786,7 +806,9 @@ theme, language and RTL, and Monitor and the firewall all work as for any isolat
   *Open*, a Dock quick action, a link from another app) reaches the process as an `open` broker event
   (`lord.broker.openArgs`, `brokersrv_open_args`): now if it runs, or right after it starts. Args are a
   JSON object of at most 16 KiB; `BOP_SYS_OPEN` from an app only reaches Mail, Calendar, Contacts
-  and Reminders, with at most 1.5 KiB and never a `path`.
+  and Reminders, with at most 1.5 KiB and never a `path`. (0.8.9.6.3) A launch to Mail whose args carry `guidePage`
+  is Mail's app-password guide: the session opens that key's fixed address from its own table
+  (`sdk/mailguidemodel.js`) in the default browser, or nothing; the app never names an address (docs/MAIL.md).
 - **Time zone and text.** The app reads the local time zone before the sandbox (`tzset()`), so
   dates are local; `lord.measureText` is available in app processes (Mail's body editor).
 - **Process name.** The app process is named after its id (`PR_SET_NAME`), so `ps` and Monitor

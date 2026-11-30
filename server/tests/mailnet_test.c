@@ -1,10 +1,11 @@
 /* mailnet_test.c — lord-maild's wire readers against hostile servers (docs/MAIL.md): HTTP chunk
  * sizes and Content-Length (overflow, garbage, negative), header limits, IMAP literal sizes near
- * SIZE_MAX, and lines that never end. Everything runs over a local socketpair: no network and a
+ * SIZE_MAX, and lines that never end; and a fake OAuth token server (Microsoft sign-in, oauthnet.c). Everything runs over a local socketpair: no network and a
  * global alarm, so `make test` can never hang on it. */
 #include "mail/http.h"
 #include "mail/imapio.h"
 #include "mail/net.h"
+#include "mail/oauthnet.h"
 
 #include <signal.h>
 #include <stdint.h>
@@ -139,6 +140,42 @@ int main(void) {
     CHECK(resp == NULL);
     conn_close(c);
     while (waitpid(-1, NULL, WNOHANG) > 0) {}
+
+    /* a fake token endpoint (oauthnet.c): success, an error answer, a server error, garbage, a huge answer */
+    {
+        OauthTok t;
+        char err[64];
+        char ok[512], grant[512];
+        const char *okb = "{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"EwB4A8l6\",\"refresh_token\":\"M.C507_BAY.0.U.-Cq*a!\"}";
+        snprintf(ok, sizeof ok, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %zu\r\n\r\n%s", strlen(okb), okb);
+        Conn *c = serve(ok, strlen(ok), NULL, 0);
+        CHECK(oauth_token_http(c, "login.example", "/common/oauth2/v2.0/token", "grant_type=x", 12, &t, err, sizeof err) == 0 &&
+              t.access && !strcmp(t.access, "EwB4A8l6") && t.refresh && !strcmp(t.refresh, "M.C507_BAY.0.U.-Cq*a!") && t.expires_in == 3599);
+        oauth_tok_free(&t);
+        conn_close(c);
+        const char *gb = "{\"error\":\"invalid_grant\",\"error_description\":\"AADSTS70008: expired\",\"error_codes\":[70008]}";
+        snprintf(grant, sizeof grant, "HTTP/1.1 400 Bad Request\r\nContent-Length: %zu\r\n\r\n%s", strlen(gb), gb);
+        c = serve(grant, strlen(grant), NULL, 0);
+        CHECK(oauth_token_http(c, "login.example", "/t", "x", 1, &t, err, sizeof err) == 1 && !strcmp(t.error, "invalid_grant") && !strcmp(t.aadsts, "AADSTS70008") && !t.access);
+        conn_close(c);
+        const char *five = "HTTP/1.1 503 Service Unavailable\r\nContent-Length: 2\r\n\r\n{}";
+        c = serve(five, strlen(five), NULL, 0);
+        CHECK(oauth_token_http(c, "login.example", "/t", "x", 1, &t, err, sizeof err) == -1 && !t.access);
+        conn_close(c);
+        const char *tok500 = "HTTP/1.1 500 Oops\r\nContent-Length: 47\r\n\r\n{\"access_token\":\"leak\",\"token_type\":\"Bearer\"}  ";
+        c = serve(tok500, strlen(tok500), NULL, 0);
+        CHECK(oauth_token_http(c, "login.example", "/t", "x", 1, &t, err, sizeof err) == -1 && !t.access);   /* a token with a 500: not taken */
+        conn_close(c);
+        const char *junk = "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nnot json!";
+        c = serve(junk, strlen(junk), NULL, 0);
+        CHECK(oauth_token_http(c, "login.example", "/t", "x", 1, &t, err, sizeof err) == -1);
+        conn_close(c);
+        const char *huge = "HTTP/1.1 200 OK\r\nContent-Length: 999999999\r\n\r\n{";
+        c = serve(huge, strlen(huge), NULL, 0);
+        CHECK(oauth_token_http(c, "login.example", "/t", "x", 1, &t, err, sizeof err) == -1 && !strcmp(err, "too-big"));
+        conn_close(c);
+        while (waitpid(-1, NULL, WNOHANG) > 0) {}
+    }
     printf("mailnet-test: %d/%d checks ok\n", checks - fails, checks);
     return fails ? 1 : 0;
 }

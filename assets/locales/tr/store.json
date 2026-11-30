@@ -372,5 +372,16 @@
   "settings.webManage": "Her web uygulamasının profilleri, izinleri ve kapladığı alan",
   "settings.flathubOff": "Mağaza’da Flathub’ı kapat. Ondan yüklediğiniz uygulamalar kalır.",
   "updates.qemuTitle": "Askıya alınmış makineler bu güncellemeden sonra devam etmeyebilir ({count})",
-  "updates.qemuText": "Bu güncelleme QEMU'yu değiştiriyor ve bir QEMU sürümünün kaydettiği oturum başka bir sürümde yüklenmeyebilir. Önce o makineleri kapatın ya da başlarken Yine de devam et veya Kayıtlı durumu at seçeneğini seçin."
+  "updates.qemuText": "Bu güncelleme QEMU'yu değiştiriyor ve bir QEMU sürümünün kaydettiği oturum başka bir sürümde yüklenmeyebilir. Önce o makineleri kapatın ya da başlarken Yine de devam et veya Kayıtlı durumu at seçeneğini seçin.",
+  "native.aiImage.name": "LordOS yapay zekâ görüntü araçları",
+  "native.aiImage.summary": "Resimleri ayrıntılarıyla dört kat büyütün (Real-ESRGAN), doğrudan kendi bilgisayarınızda.",
+  "native.machines.name": "Sanal Makineler",
+  "native.machines.summary": "Pencerelerde başka işletim sistemleri, her makine kendi korumalı alanında.",
+  "native.databases.name": "Veritabanları",
+  "native.databases.summary": "MySQL ve MariaDB istemcisi: sık kullanılanlar, yapı, içerik, sorgular ve bir konsol, her bağlantı kendi korumalı alanında.",
+  "native.cat.system": "Sistem",
+  "native.cat.development": "Geliştirme",
+  "native.cat.media": "Medya",
+  "native.cat.voice": "Ses",
+  "native.machinesRunning": "Bir sanal makine çalışıyor. Kaldırmadan önce Sanal Makineler içinde kapatın: kaldırmak çalışan bir makineyi asla durdurmaz."
 }

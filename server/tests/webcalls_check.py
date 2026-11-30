@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """webcalls_check.py — web apps' calls and Chrome identity on the real engine (docs/WEBAPPS.md, "Calls").
 
-    python3 -I tests/webcalls_check.py build/webcalls-check [--webrtc] [--dip] [--swnotify]
+    python3 -I tests/webcalls_check.py build/webcalls-check [--webrtc] [--dip] [--swnotify] [--bare-engine]
 
 Serves pages on 127.0.0.1 (a secure context, as Chrome and WebKit treat loopback) and loads each in
 build/webcalls-check (tests/webcalls_check.c: a WebKit view set up as lord-web sets up a Chrome profile):
@@ -27,6 +27,17 @@ build/webcalls-check (tests/webcalls_check.c: a WebKit view set up as lord-web s
              received track encoded and decodes it only in the pipeline of the element that plays it, so a track no
              element plays decodes nothing and its inbound-rtp stats have no framesDecoded. The call log shows the
              connection, its states and codecs
+  preview    (--webrtc) what a call page shows besides the received video, with WebKit's mock camera and microphone:
+             its own camera in muted <video> elements given their srcObject before they are laid out (the whole
+             camera+microphone stream; the camera track alone; the camera track while an RTCPeerConnection sends it),
+             and a loopback call's received stream, audio and video together, in a muted <video> as a messaging web
+             app's call window plays it; each must show frames (requestVideoFrameCallback). WPE WebKit 2.54 suspended
+             such a muted MediaStream <video> before it was laid out and never resumed it (no frame at all: the call
+             window's own tile and the other side's video stayed empty, 2026-11-28); lord-web turns that suspension off
+             (webcalls_engine_env), LordOS's build +4.3 fixes it in the engine. --bare-engine: without lord-web's switch
+             (WEBCALLS_BARE_ENGINE=1), so only the engine's own fix passes. The received audio-and-video stream
+             stops after 1 to 5 frames when the tracks were sending a few seconds before the call was negotiated,
+             on +4.2 and +4.3 alike: still open, so it is printed as "open", not failed
 
   swnotify   (--swnotify: an engine with lordos-sw-notifications.patch, +4.2; needs dbus-run-session) a page's service
              worker calls registration.showNotification, under a session bus of its own with webcalls-check's own
@@ -58,6 +69,7 @@ WEBRTC = "--webrtc" in sys.argv
 # wrong codec) still fails.
 NO_NETWORK_KNOWN = "--no-network-known" in sys.argv
 DIP = "--dip" in sys.argv
+BARE = "--bare-engine" in sys.argv
 SWNOTIFY = "--swnotify" in sys.argv
 MAJOR = None
 
@@ -215,6 +227,46 @@ async function call(prefer) {
 })();
 </script>"""
 
+# what a call window shows (docs/WEBAPPS.md "Calls"): its own camera and the received stream in muted <video> elements
+# whose srcObject is set before they are laid out, each element's frames counted as it presents them
+PREVIEW_PAGE = b"""<!doctype html><title>preview</title><body><script>
+const shown = (stream) => new Promise(done => {
+  const v = document.createElement('video'); v.muted = true; v.autoplay = true; v.playsInline = true; v.width = 160; v.height = 120;
+  v.srcObject = stream;                       // before the element is in the document, as a call page builds its tiles
+  document.body.appendChild(v);
+  let n = 0;
+  const f = () => { n++; v.requestVideoFrameCallback(f); };
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(f);
+  v.play().catch(() => {});
+  setTimeout(() => { const r = { shown: n, width: v.videoWidth, height: v.videoHeight, readyState: v.readyState }; v.srcObject = null; v.remove(); done(r); }, 3000);
+});
+(async () => {
+  const out = {};
+  try {
+    const cam = await navigator.mediaDevices.getUserMedia({ audio: true, video: { width: 640, height: 480 } });
+    out.stream = await shown(cam);
+    out.camera = await shown(new MediaStream(cam.getVideoTracks()));
+    const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+    a.onicecandidate = e => { if (e.candidate) b.addIceCandidate(e.candidate); };
+    b.onicecandidate = e => { if (e.candidate) a.addIceCandidate(e.candidate); };
+    let remote = null;
+    b.ontrack = e => { remote = e.streams[0]; };
+    cam.getTracks().forEach(t => a.addTrack(t, cam));
+    out.sending = await shown(new MediaStream(cam.getVideoTracks()));
+    const offer = await a.createOffer(); await a.setLocalDescription(offer); await b.setRemoteDescription(offer);
+    const answer = await b.createAnswer(); await b.setLocalDescription(answer); await a.setRemoteDescription(answer);
+    const t0 = performance.now();
+    while (b.connectionState !== 'connected' && performance.now() - t0 < 15000) await new Promise(f => setTimeout(f, 100));
+    out.connected = b.connectionState;
+    out.received = remote ? await shown(remote) : { error: 'no remote stream' };
+    out.receivedTracks = remote ? remote.getTracks().map(t => t.kind).sort().join('+') : '';
+    a.close(); b.close(); cam.getTracks().forEach(t => t.stop());
+  } catch (e) { out.error = e.name + ': ' + e.message; }
+  await fetch('/report/preview', { method: 'POST', body: JSON.stringify(out) });
+  document.title = 'done';
+})();
+</script>"""
+
 # a service worker that shows the notifications a page asks for (after a delay, if asked: the page may be gone by then)
 # and reports its notificationclick (title, tag, body, its window clients and what clients.focus() gave) to /report/swclick-<tag>
 SW_JS = b"""self.addEventListener('install', () => self.skipWaiting());
@@ -304,6 +356,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.page(SAB_PAGE)
         elif self.path == "/page/loopback":
             self.page(LOOPBACK_PAGE)
+        elif self.path == "/page/preview":
+            self.page(PREVIEW_PAGE)
         elif self.path == "/page/dip":
             self.page(DIP_PAGE.replace(b"XORIGIN", b"'http://127.0.0.1:%d'" % xport), DIP_HEADERS)
         elif self.path == "/page/soap":
@@ -386,6 +440,8 @@ def run(path, secs=40, mock=False, swnotify=False):
     env = dict(os.environ)
     if mock:
         env["WEBCALLS_MOCK_CAPTURE"] = "1"
+    if BARE:
+        env["WEBCALLS_BARE_ENGINE"] = "1"
     home = tempfile.mkdtemp(prefix="webcalls-home-")
     env.update(HOME=home, XDG_CACHE_HOME=home + "/.cache", XDG_DATA_HOME=home + "/.local/share", XDG_CONFIG_HOME=home + "/.config")
     cmd = [CHECK, "http://127.0.0.1:%d%s" % (port, path), str(secs)]
@@ -634,3 +690,27 @@ for c in calls:
         if bad in c:
             fail("call log line with %r: %s" % (bad, c))
 ok("call log: %d lines, no SDP, candidate or address: %s" % (len(calls), " | ".join(c[len("webcall: "):] for c in calls[:12])))
+
+# ---- preview: a call window's own camera and the received stream, muted <video> elements ----
+run("/page/preview", 60, mock=True)
+pv = reports.get("/report/preview") or fail("no report from the preview page")
+print("     preview%s:" % (" (bare engine)" if BARE else ""), json.dumps(pv, sort_keys=True))
+if pv.get("error"):
+    fail("preview: %s" % pv["error"])
+if pv.get("connected") != "connected":
+    fail("preview: the loopback call didn't connect: %r" % pv)
+if pv.get("receivedTracks") != "audio+video":
+    fail("preview: the received stream has %r, not audio and video" % pv.get("receivedTracks"))
+for k, what in (("stream", "the camera and microphone stream"), ("camera", "the camera track alone"),
+                ("sending", "the camera track an RTCPeerConnection sends"), ("received", "the received audio and video stream")):
+    r = pv.get(k) or {}
+    if k == "received" and ((r.get("shown") or 0) < 10 or not r.get("width")):
+        # still open on +4.3 (docs/WEBAPPS.md "Calls", "A call's videos"): the received track's decoder in the WebRTC
+        # pipeline stops while a player has its audio and video together, and goes on when that player is gone.
+        # Reported, not failed, until it is fixed; the received video track alone is checked by the loopback above
+        print("open preview: %s showed %d frames (known engine bug, docs/WEBAPPS.md \"A call's videos\")" % (what, r.get("shown") or 0))
+        continue
+    if (r.get("shown") or 0) < 10 or not r.get("width"):
+        fail("preview: %s in a muted <video> showed no frames: %r%s" % (what, r, "" if BARE else
+             " (lord-web's switch is on: webcalls_engine_env)"))
+    ok("preview: %s in a muted <video>: %d frames shown at %dx%d in 3 s" % (what, r["shown"], r["width"], r["height"]))

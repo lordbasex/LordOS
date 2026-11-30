@@ -1,7 +1,7 @@
 // Compose.jsx — the compose window: From, To/Cc/Bcc with autocomplete (Contacts and people you
-// wrote to), subject, a body in rich text (formatting buttons and a live preview), markdown or
+// wrote to), subject, a body in rich text (formatting buttons, drawn in place in one area), markdown (with a side preview) or
 // plain text, attachments, signature, drafts saved to the server, send now or later.
-import { View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, wm, fs, mailRequest, mailAccounts, contacts, useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel } from '@lordos/sdk';
+import { View, Text, useTheme, useAppWindow, Button, TextInput, Segmented, ScrollView, Markdown, FilePicker, t, wm, fs, mailRequest, mailAccounts, contacts, useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, accountNames } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
 import { mdToHtml, mdToText } from './md.js';
@@ -95,6 +95,7 @@ export function Compose({ draft: initial }) {
   const th = useTheme();
   const { id: wid } = useAppWindow();
   const accounts = mailAccounts.list().filter((a) => a.kind === 'mail');
+  const fromNames = accountNames(accounts);
   const [d, setD] = useState(() => {
     const acct = initial?.acct && accounts.some((a) => a.id === initial.acct) ? initial.acct : accounts[0]?.id;
     const a = accounts.find((x) => x.id === acct);
@@ -180,7 +181,7 @@ export function Compose({ draft: initial }) {
 
   const tomorrow8 = () => { const x = new Date(); x.setDate(x.getDate() + 1); x.setHours(8, 0, 0, 0); return +x; };
   const monday8 = () => { const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); x.setHours(8, 0, 0, 0); return +x; };
-  const colors = { text: th.text, dim: th.textDim, heading: th.text, code: th.accent, accent: th.accent, selection: `${th.accent}55`, caret: th.accent,
+  const colors = { text: th.text, dim: th.textDim, heading: th.text, code: th.accent, accent: th.accent, italic: th.mode === 'dark' ? '#d9cffb' : '#5b4aa3', selection: `${th.accent}55`, caret: th.accent,
     popupBg: th.windowBg, popupText: th.text, border: th.separator };
   const fmtOpts = [['rich', t('mail.compose.rich')], ['markdown', t('mail.compose.markdown')], ['plain', t('mail.compose.plain')]];
   const wrapSel = (a, b = a) => ed.current?.wrap?.(a, b) ?? ed.current?.insert?.(`${a}${b}`);
@@ -214,11 +215,9 @@ export function Compose({ draft: initial }) {
       {accounts.length > 1 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12 }}>
           <Text style={{ width: 54, fontSize: 12, color: th.textDim }}>{t('mail.compose.from')}</Text>
-          {accounts.map((a) => (
-            <View key={a.id} onClick={() => set({ acct: a.id })} style={{ paddingHorizontal: 8, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: a.id === d.acct ? th.accent : th.control }}>
-              <Text style={{ fontSize: 12, color: a.id === d.acct ? '#fff' : th.text }}>{a.email}</Text>
-            </View>
-          ))}
+          {/* one compact pop-up: the chosen account's name and address (sdk/mailnamemodel.js), the others in its list */}
+          <Dropdown small width={380} value={d.acct} onChange={(acct) => set({ acct })}
+            options={accounts.map((a) => { const nm = fromNames.get(a.id) || a.email; return [a.id, nm && nm !== a.email ? `${nm} <${a.email}>` : a.email]; })} />
         </View>
       )}
       {accounts.length > 1 && <Line th={th} />}
@@ -247,12 +246,12 @@ export function Compose({ draft: initial }) {
           <ToolButton label="🔗" onClick={() => ed.current?.link?.()} />
           <ToolButton label="</>" onClick={() => wrapSel('`')} />
           <View style={{ flex: 1 }} />
-          {d.format === 'rich' && <Button small plain label={preview ? t('mail.compose.hidePreview') : t('mail.compose.showPreview')} onClick={() => setPreview(!preview)} />}
+          {d.format === 'markdown' && <Button small plain label={preview ? t('mail.compose.hidePreview') : t('mail.compose.showPreview')} onClick={() => setPreview(!preview)} />}
         </View>
       )}
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View ref={bodyBox} style={{ flex: 1 }}>
-          <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0}
+          <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0} rich={d.format === 'rich'}
             onContextMenu={(e) => {
               const api = ed.current;
               const base = [
@@ -277,8 +276,9 @@ export function Compose({ draft: initial }) {
             bounds={{ w: bodyBox.current ? lord.getLayout(bodyBox.current.id)[2] : 600, h: bodyBox.current ? lord.getLayout(bodyBox.current.id)[3] : 400 }}
             onReplace={(txt) => { const api = ed.current; if (!api || api.textNow().slice(job.range[0], job.range[1]) !== job.text) return false; api.replaceRange(job.range[0], job.range[1], txt); return true; }} />}
         </View>
-        {d.format === 'rich' && preview && <View style={{ width: 1, backgroundColor: th.separator }} />}
-        {d.format === 'rich' && preview && (
+        {/* the side preview: Markdown only (rich text is drawn in place, BodyEditor rich) */}
+        {d.format === 'markdown' && preview && <View style={{ width: 1, backgroundColor: th.separator }} />}
+        {d.format === 'markdown' && preview && (
           <View style={{ flex: 1, backgroundColor: th.mode === 'dark' ? '#00000022' : '#f7f7f7' }}>
             <ScrollView style={{ flex: 1 }}><View style={{ padding: 14 }}><Markdown source={d.body} width={360} /></View></ScrollView>
           </View>

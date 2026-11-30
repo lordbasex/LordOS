@@ -128,6 +128,11 @@ int ts_record_parse(const char *text, size_t len, TsRecord *r) {
         const JVal *caps = json_get(doc.root, "caps");
         if (caps && caps->type == J_ARR)
             for (const JVal *c = caps->kid; c; c = c->next) if (c->type == J_STR) r->caps |= ts_cap_bit(c->str);
+        const char *src = json_str(doc.root, "source"), *zsha = json_str(doc.root, "zipSha256");
+        if (src && (!strcmp(src, "file") || !strcmp(src, "catalog"))) snprintf(r->source, sizeof r->source, "%s", src);
+        if (zsha && strlen(zsha) == 64 && strspn(zsha, "0123456789abcdef") == 64) memcpy(r->zip_sha256, zsha, 65);
+        double seq = json_num(doc.root, "catalogSeq", 0);
+        r->catalog_seq = seq >= 1 && seq <= 4294967295.0 && seq == (double)(uint32_t)seq ? (uint32_t)seq : 0;
     }
     json_free(&doc);
     return ok ? 0 : -1;
@@ -141,9 +146,17 @@ size_t ts_record_format(const TsRecord *r, char *out, size_t n) {
     size_t cl = 0;
     for (unsigned i = 0; i < NCAPS; i++)
         if (r->caps & (1u << i)) cl += (size_t)snprintf(caps + cl, sizeof caps - cl, "%s\"%s\"", cl ? "," : "", CAPS[i]);
+    /* (0.8.9.6.3) the source, the zip's SHA-256 and the catalog's sequence only when known (a record of 0.8.9.6.2 reads
+     * and writes back the same fields) */
+    char extra[160] = "";
+    int src_ok = !strcmp(r->source, "file") || !strcmp(r->source, "catalog");
+    int sha_ok = strlen(r->zip_sha256) == 64 && strspn(r->zip_sha256, "0123456789abcdef") == 64;
+    snprintf(extra, sizeof extra, "%s%s%s%s%s%s", src_ok ? ",\"source\":\"" : "", src_ok ? r->source : "", src_ok ? "\"" : "",
+             sha_ok ? ",\"zipSha256\":\"" : "", sha_ok ? r->zip_sha256 : "", sha_ok ? "\"" : "");
+    if (r->catalog_seq) snprintf(extra + strlen(extra), sizeof extra - strlen(extra), ",\"catalogSeq\":%u", r->catalog_seq);
     int w = snprintf(out, n, "{\"v\":1,\"id\":\"%s\",\"sha256\":\"%s\",\"author\":%s,\"version\":%s,\"caps\":[%s],"
-                     "\"trusted\":%s,\"crashes\":%d,\"failed\":%s,\"installed\":%lld}\n",
-                     r->id, r->sha256, a, v, caps, r->trusted ? "true" : "false", r->crashes, f, r->installed);
+                     "\"trusted\":%s,\"crashes\":%d,\"failed\":%s,\"installed\":%lld%s}\n",
+                     r->id, r->sha256, a, v, caps, r->trusted ? "true" : "false", r->crashes, f, r->installed, extra);
     return w > 0 && (size_t)w < n ? (size_t)w : 0;
 }
 

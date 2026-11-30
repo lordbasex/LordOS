@@ -206,11 +206,14 @@ EOF
     run "net-test wifi-saved" build/net-test wifi-saved
     run "net-test wireless" build/net-test wireless
     run "net-test wifi-status" build/net-test wifi-status
+    run "net-test wifi-hidden" build/net-test wifi-hidden
     run "pkg-test" build/pkg-test
     # (0.8.8.9) lordos + lordos-web updated together: the engine's dpkg order against a real dpkg in a throwaway root
     if have dpkg && have dpkg-deb; then run "pkg-breaks-dpkg-test (lordos + lordos-web, dpkg --root)" sh tests/pkg_breaks_dpkg_test.sh
     else skip "pkg-breaks-dpkg-test" "dpkg and dpkg-deb"; fi
     run "fsops-test" build/fsops-test
+    # Mail's Microsoft sign-in: lord-oauthcb's request parser (cases + fuzz) and the binary over loopback
+    run "oauthcb-test (lord-oauthcb parser, fuzz, loopback end to end)" build/oauthcb-test
     run "portal-check-test" build/portal-check-test
     if have dbus-run-session; then run "portal-gs-test (GlobalShortcuts over a private bus)" dbus-run-session -- build/portal-gs-test
     else skip "portal-gs-test" "dbus-run-session"; fi
@@ -250,10 +253,13 @@ EOF
     run "install-plan-test" build/install-plan-test
     # the firewall rule sheet's parser (sdk/fwrule.js) against the same cases as build/fwdest-test
     if have node; then run "remotecert-test (sdk/remotecert.js)" node tests/remotecert_test.mjs; fi
+    if have node; then run "flatpak-folders-model-test (sdk/flatpakfoldersmodel.js)" node tests/flatpak_folders_model_test.mjs; fi
     if have node; then run "remotedesk-test (sdk/remotedeskmodel.js)" node tests/remotedesk_test.mjs; fi
     if have node; then run "store-subscribers-test (sdk/store.js: one failing subscriber skips none)" node tests/store_subscribers_test.mjs; fi
     if have node; then run "monitor-denied-test (Monitor → Network: Recently denied, every direction)" node tests/monitor_denied_test.mjs; fi
     if have node; then run "place-model-test (sdk/placemodel.js)" node tests/place_model_test.mjs; fi
+    if have node; then run "window-corners-test (sdk/cornermodel.js, a frame's corners)" node tests/window_corners_test.mjs; fi
+    if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
     if have node; then run "hands-deny-test (sdk/handsdeny.js, the surfaces an agent never reaches)" node tests/hands_deny_test.mjs; fi
     # Hands end to end: lordos-mcp --headless against a private desktop (Notes import, a permission prompt, the banner's Stop)
@@ -271,8 +277,16 @@ EOF
     if have node; then run "browserframe-notes-test (sdk/browserframe.js, #222)" node tests/browserframe_notes_test.mjs; fi
     if have node; then run "menubar-model-test (sdk/menubarmodel.js, sdk/ticker.js)" node tests/menubar_model_test.mjs; fi
     if have node; then run "themes-sync-test (tools/themes-sync.mjs: themes/<id> is the pinned LordOS-themes commit)" node tests/themes_sync_test.mjs; fi
+    if have node; then run "codesig-pkgs-test (lordos-themes: codesig.c's package table = tools/code-manifest.mjs, no overlap)" node tests/codesig_pkgs_test.mjs; fi
+    sh tests/sign_code_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "sign-code-test (tools/release/sign-code.sh and sign-themes.sh with a throwaway key)" ;;
+        77) skip "sign-code-test" "openssl with Ed25519 and node" ;;
+        *) bad "sign-code-test (tools/release/sign-code.sh, sign-themes.sh)"; cat "$T/out" ;;
+    esac
     if have node; then run "editor-scrollbar-test (apps/editor/scrollbar.js)" node tests/editor_scrollbar_test.mjs; fi
     if have node; then run "editor-recent-test (apps/editor/recent.js, File → Open Recent, #113)" node tests/editor_recent_test.mjs; fi
+    if have node; then run "editor-wrap-test (apps/editor/wrapmodel.js, View → Wrap Long Lines, #264)" node tests/editor_wrap_test.mjs; fi
     if have node; then run "backup-model-test (apps/backup/model.js exclusions, FilePicker cloud={false}, #200)" node tests/backup_model_test.mjs; fi
     if have node; then run "mem-figure-test (sdk/memfigure.js)" node tests/mem_figure_test.mjs; fi
     if have node; then run "openwith-model-test (sdk/openwithmodel.js, Files' Open with providers)" node tests/openwith_model_test.mjs; fi
@@ -280,10 +294,23 @@ EOF
     if have node; then run "vm-xfer-test (apps/machines/xfer.js, apps/files/quarantine.js: the file copy panel, files from a machine)" node tests/vm_xfer_test.mjs; fi
     if have node; then run "guest-apps-test (sdk/guestappsmodel.js, guest apps in the launcher)" node tests/guest_apps_test.mjs; fi
     if have node; then run "theme-gallery-test (sdk/themegallery.js, Settings → Appearance)" node tests/theme_gallery_test.mjs; fi
+    if have node; then run "theme-mode-test (theme.json mode: the mode follows the theme, sdk/thememeta.js themeModePatch)" node tests/theme_mode_test.mjs; fi
+    if have node; then run "theme-supports-test (theme.json \"supports\": what Settings shows per style; the hero's Preview)" node tests/theme_supports_test.mjs; fi
+    if have node; then run "theme-catalog-model-test (sdk/themecatalog.js: Settings → Appearance's gallery with the verified styles catalog)" node tests/theme_catalog_model_test.mjs; fi
+    # lord-upscale end to end on the processor (a converted random model against NumPy), its refusals and its sandbox
+    # (also on the GPU when there is a render node); skipped without the ncnn source (tools/upscale/fetch-ncnn.sh)
+    sh tests/upscale_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "upscale-test (lord-upscale: Real-ESRGAN on ncnn, refusals, confinement)" ;;
+        77) skip "upscale-test" "build/lord-upscale (sh tools/upscale/fetch-ncnn.sh; make) and python3-numpy" ;;
+        *) bad "upscale-test (lord-upscale: Real-ESRGAN on ncnn, refusals, confinement)" ;;
+    esac
+    if have node; then run "themes-catalog-test (tools/themes-catalog.mjs: lordos.org/themes/catalog.json, its schema and checks)" node tests/themes_catalog_test.mjs; fi
     if have node; then run "themec-test (tools/themec/themec.js: the community theme compiler and its checks)" node tests/themec_test.mjs; fi
     if have node; then run "power-model-test (sdk/powermodel.js: a countdown a community theme started never confirms)" node tests/power_model_test.mjs; fi
     if have node; then run "theme-keys-model-test (sdk/themekeysmodel.js: a theme never hears keys LordOS takes)" node tests/theme_keys_model_test.mjs; fi
     if have node; then run "theme-focus-model-test (sdk/themefocusmodel.js: a theme's text focus is its own, never LordOS's)" node tests/theme_focus_model_test.mjs; fi
+    if have node; then run "theme-child-model-test (sdk/themechildmodel.js: a render prop reaches a community theme's own component)" node tests/theme_child_model_test.mjs; fi
     if have node; then run "gpu-report-test (sdk/gpureport.js, Settings → Graphics cards' compatibility report)" node tests/gpu_report_test.mjs; fi
     if have node; then run "toolkit-pkgs-test (the toolkit audit's bindings and Qt theme in both images and the Recommends)" node tests/toolkit_pkgs_test.mjs; fi
     if have node; then run "iso-firmware-test (tools/iso/build.sh firmware list vs the Store map, #227)" node tests/iso_firmware_test.mjs; fi
@@ -304,7 +331,8 @@ EOF
     if have node; then run "kbinhibit-model-test (sdk/kbinhibitmodel.js)" node tests/kbinhibit_model_test.mjs; fi
     if have node; then run "windowbuttons-test (sdk/windowbuttons.js)" node tests/windowbuttons_test.mjs; fi
     if have node; then run "moddrag-model-test (sdk/moddragmodel.js, sdk/windowbuttons.js size and tiling, #151, #219)" node tests/moddrag_model_test.mjs; fi
-    if have node; then run "celeste-model-test (themes/celeste/model.js)" node tests/celeste_model_test.mjs; fi
+    if have node; then run "themes-moved-test (sdk/themesmovedmodel.js: Celeste left LordOS in 0.8.9.6.3)" node tests/themes_moved_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "theme-wallpaper-test (theme.json wallpaper.id: each theme's own default picture, sdk/wallpapers.js)" node tests/theme_wallpaper_test.mjs; else skip "theme-wallpaper-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "login-model-test (sdk/loginmodel.js)" node tests/login_model_test.mjs; fi
     if have node; then run "diskplaces-test (sdk/diskplaces.js, #122)" node tests/diskplaces_test.mjs; fi
     if have node; then run "jsx-undeclared-test (every JSX component is declared, #174)" node tests/jsx_undeclared_test.mjs; fi
@@ -452,6 +480,28 @@ EOF
         0) ok "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)" ;;
         77) skip "theme-switch-fails" "build/lord-server (make)" ;;
         *) bad "theme-switch-fails (tests/theme_switch_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # (0.8.9.6.3) lordos-themes installed, missing, refused, not installed, built for another lordos: Flow always starts
+    sh tests/themes_split_headless.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "themes-split (tests/themes_split_headless.sh, headless lord-server, the lordos-themes package)" ;;
+        77) skip "themes-split" "build/lord-server (make)" ;;
+        *) bad "themes-split (tests/themes_split_headless.sh, headless lord-server)"; cat "$T/out" ;;
+    esac
+    # (0.8.9.6.3) lordos and lordos-themes built from this tree: no file in both, the control fields, dpkg's upgrade
+    sh tests/mkdeb_themes_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mkdeb-themes (tests/mkdeb_themes_test.sh: lordos and lordos-themes, no overlap, dpkg upgrade)" ;;
+        77) skip "mkdeb-themes" "dpkg-deb, build/lord-server and npm run build" ;;
+        *) bad "mkdeb-themes (tests/mkdeb_themes_test.sh)"; cat "$T/out" ;;
+    esac
+    # (0.8.9.6.3) the optional apps' packages, lordos-machines and lordos-databases, built from this tree with lordos: no file
+    # in two packages, the control fields, dpkg's upgrade from a lordos that had them, --check-code, the maintainer scripts
+    sh tests/mkdeb_optional_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "mkdeb-optional (tests/mkdeb_optional_test.sh: lordos, lordos-machines, lordos-databases, no overlap, dpkg upgrade)" ;;
+        77) skip "mkdeb-optional" "dpkg-deb, build/lord-server, the Machines helpers and npm run build" ;;
+        *) bad "mkdeb-optional (tests/mkdeb_optional_test.sh)"; cat "$T/out" ;;
     esac
     # a quiet desktop stays quiet in every desktop and after five switches: a window's spinning title draws only that
     # window, never every window, widget, bar and Dock icon (BUG-9 of the 0.8.9.6.2 QA)
@@ -647,8 +697,16 @@ EOF
     # a browser sign-in against a stand-in rclone: a second account, a drive that can't be opened, none (#87)
     if have python3 && [ -x build/cloud-harness ]; then run "cloud-signin-fake (src/cloud, OneDrive's drive choice, turning accounts off)" sh tests/cloud_signin_fake.sh build
     else skip "cloud-signin-fake" "python3 and build/cloud-harness"; fi
+    # encrypted folders (#265) against rclone's own WebDAV server: names and contents encrypted, the kit read by a plain rclone
+    if have python3 && have fusermount3 && [ -x build/cloud-harness ] && [ -x /usr/lib/lordos/rclone/rclone ]; then
+        run "cloud-crypt-integration (src/cloud, encrypted folders and their recovery kit)" sh tests/cloud_crypt_integration.sh build /usr/lib/lordos/rclone/rclone
+    else skip "cloud-crypt-integration" "python3, fusermount3, build/cloud-harness and lordos-rclone"; fi
     if have node; then run "mail-foldertree-test (apps/mail)" node tests/mail_foldertree_test.mjs; fi
     if have node; then run "mail-auth-model-test (sdk/mailauthmodel.js)" node tests/mail_auth_model_test.mjs; fi
+    if have node; then run "mail-oauth-model-test (sdk/mailoauthmodel.js)" node tests/mail_oauth_model_test.mjs; fi
+    if have node; then run "mail-guide-model-test (sdk/mailguidemodel.js)" node tests/mail_guide_model_test.mjs; fi
+    if have node; then run "mail-name-model-test (sdk/mailnamemodel.js)" node tests/mail_name_model_test.mjs; fi
+    if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
     if have node; then run "balance-model-test (apps/settings/balance.js)" node tests/balance_model_test.mjs; fi
     # the lock around a system sleep (sdk/idlemodel.js, issue #36)
     if have node; then run "idle-model-test (sdk/idlemodel.js)" node tests/idle_model_test.mjs
@@ -691,6 +749,7 @@ EOF
     run "wallpaper-admin-test (wallpaper-get keeps a picture as .jpg and a video as .mp4, wallpaper-remove, still cat:<id>, the shipped catalog)" build/wallpaper-admin-test
     if have node; then run "wallpaper-gallery-test (sdk/wallpapergallery.js, Settings → Wallpaper)" node tests/wallpaper_gallery_test.mjs; else skip "wallpaper-gallery-test" node; fi
     if have node; then run "ai-store-test (sdk/aistore.js, Settings → Artificial intelligence)" node tests/ai_store_test.mjs; else skip "ai-store-test" node; fi
+    if have node; then run "upscale-model-test (sdk/upscalemodel.js, Files' ✨ Lumo and Quick actions menu)" node tests/upscale_model_test.mjs; else skip "upscale-model-test" node; fi
     if have node; then run "settings-search-test (apps/settings/searchmodel.js: AI by its functions, every page by its row labels, in every language)" node tests/settings_search_test.mjs; else skip "settings-search-test" node; fi
     if have node; then run "locale-dates-test (no toLocaleString() without a locale in apps, sdk, themes)" node tests/locale_dates_test.mjs; else skip "locale-dates-test" node; fi
     if have node; then run "admin-sync-test (sdk/adminsyncmodel.js: a mirrored setting's admin action once per choice, no retry storm)" node tests/admin_sync_test.mjs; else skip "admin-sync-test" node; fi
@@ -738,6 +797,7 @@ EOF
     if have node; then run "gtk-defaults-test (assets/gtk, #52)" node tests/gtk_defaults_test.mjs; fi
     if have node; then run "dock-model-test (sdk/dockmodel.js)" node tests/dock_model_test.mjs
     else skip "dock-model-test" "node"; fi
+    if have node; then run "machines-meta-keys-test (apps/machines/meta.js reads back every key it writes, #267)" node tests/machines_meta_keys_test.mjs; fi
     # (0.8.8.8) deactivated LordOS apps: the core list, the setting, launcher/search, default apps, Open With, VMs, mail pauses
     if have node; then run "apps-off-model-test (sdk/appsoffmodel.js)" node tests/apps_off_model_test.mjs
     else skip "apps-off-model-test" "node"; fi
@@ -837,6 +897,9 @@ EOF
     # a paste of many items: the copies past lord-server's job slots wait their turn (apps/files/jobqueue.js, GitHub #104)
     if have node; then run "files-jobqueue-test (apps/files/jobqueue.js)" node tests/files_jobqueue_test.mjs
     else skip "files-jobqueue-test" "node"; fi
+    # a name already taken where items go: the answers offered and what each does (apps/files/conflicts.js, #263)
+    if have node; then run "files-conflicts-test (apps/files/conflicts.js, #263)" node tests/files_conflicts_test.mjs
+    else skip "files-conflicts-test" "node"; fi
     # the column view: what is picked in a deeper column is selected, Select All takes its column (apps/files/colview.js, GitHub #100, #170)
     if have node; then run "files-colview-test (apps/files/colview.js)" node tests/files_colview_test.mjs
     else skip "files-colview-test" "node"; fi
@@ -928,6 +991,8 @@ EOF
     if have node; then run "store-installed-test (apps/store/installedmodel.js)" node tests/store_installed_test.mjs
     else skip "store-installed-test" "node"; fi
     # (after 0.8.9.5) Store → Apps LordOS, LordOS's own store (apps/store/lordosmodel.js, assets/store/lordos-apps.json)
+    if have node; then run "optional-apps-test (sdk/optionalappsmodel.js, the optional apps' manifests, cards and packages)" node tests/optional_apps_test.mjs
+    else skip "optional-apps-test" "node"; fi
     if have node; then run "store-lordos-test (apps/store/lordosmodel.js)" node tests/store_lordos_test.mjs
     else skip "store-lordos-test" "node"; fi
     # (0.8.7) what the live ISO opens by itself, the "Check this computer" boot entry and the menu's height
@@ -1059,6 +1124,11 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "list-scene (sdk/lists.jsx, sdk/controls.jsx)" node tests/focus_scene_test.mjs list_scene.mjs
     else skip "list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (security scan 0.8.9.6.3, F1/F2) in a lent window, an agent's keys never change a final Segmented, Settings pop-up,
+    # Dropdown or menu item (the mark on the focusable node; a list opened by the person's pointer never chooses its key)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "hands-final-keys-scene (sdk/components.jsx Segmented, sdk/controls.jsx, apps/settings/ui.jsx PopUp, sdk/focus.js agentRefused)" node tests/focus_scene_test.mjs hands_final_keys_scene.mjs
+    else skip "hands-final-keys-scene" "node and the repository's node_modules (npm install)"; fi
     # (security) a key typed while another window, a full-screen window's neighbour or a system prompt has the keyboard
     # never reaches a virtual machine's guest (wm.hasKeyboard, AppHost, apps/machines/model.js guestKeys)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
@@ -1085,6 +1155,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-startmenu-categories-scene (themes/classic StartMenu, sdk/appgroupsmodel.js)" node tests/classic_startmenu_power_test.mjs classic_startmenu_categories_scene.mjs
     else skip "classic-startmenu-categories-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.3) Classic's start menu shows the person's photo from Settings → Users (useSelfAccount), else initials
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "classic-startmenu-photo-scene (themes/classic StartMenu, sdk/system.js useSelfAccount)" node tests/classic_startmenu_power_test.mjs classic_startmenu_photo_scene.mjs
+    else skip "classic-startmenu-photo-scene" "node and the repository's node_modules (npm install)"; fi
     # (#159) a mouse's back and forward buttons go to the Linux app, never to the desktop's own press handlers
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "side-buttons-test (runtime/events.js)" node tests/side_buttons_test.mjs
@@ -1248,6 +1322,10 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "files-drag-scene (apps/files/dnd.jsx)" node tests/menubar_test.mjs files_drag_scene.mjs
     else skip "files-drag-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#263) Files: a name already taken where an item is dragged asks; Replace trashes the one there first, Escape cancels
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "files-conflict-scene (apps/files/conflicts.js, dialogs.jsx)" node tests/menubar_test.mjs files_conflict_scene.mjs
+    else skip "files-conflict-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.8.6) Classic's taskbar on every display: three monitors, panels on the clicked bar's display, one timer
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "classic-taskbar-test (themes/classic on every display, sdk/dock.js drop targets)" node tests/classic_taskbar_test.mjs
@@ -1271,6 +1349,13 @@ EOF
             run "shortcuts-list-scene-$th (sdk/shortcuts.js shortcutList over themes/$th)" node tests/workspaces_test.mjs shortcuts_list_scene.mjs "$th"
         done
     else skip "shortcuts-list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (0.8.9.6.3) Machines and Databases as optional apps: missing, out of the launcher and offered from the Store; installed
+    # during the session, back (sdk/optionalapps.js)
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic workspaces; do
+            run "optional-apps-scene-$th (sdk/optionalapps.js over themes/$th)" node tests/workspaces_test.mjs optional_apps_scene.mjs "$th"
+        done
+    else skip "optional-apps-scene" "node and the repository's node_modules (npm install)"; fi
     # (ws170 QA BUG-28) the menu bar's search gets every key typed in it, and lists the recent files with nothing typed
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         for th in default classic; do
@@ -1283,15 +1368,21 @@ EOF
             run "hands-names-scene-$th (accessible names over themes/$th)" node tests/workspaces_test.mjs hands_names_scene.mjs "$th"
         done
     else skip "hands-names-scene" "node and the repository's node_modules (npm install)"; fi
+    # Hands' "pass the turn" (Handoff): the banner's Your turn card, handsDeny, the agent's words cut, Done and Stop
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        for th in default classic; do
+            run "hands-turn-scene-$th (sdk/hands.jsx HandsBanner's turn over themes/$th)" node tests/workspaces_test.mjs hands_turn_scene.mjs "$th"
+        done
+    else skip "hands-turn-scene" "node and the repository's node_modules (npm install)"; fi
     # always on top in every theme: drawing order apart from the keyboard, the window menu's item, skip pager
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
-        for th in default classic workspaces celeste; do
+        for th in default classic workspaces; do
             run "always-on-top-scene-$th (sdk/desktopmodel.js stackOrder over themes/$th)" node tests/workspaces_test.mjs always_on_top_scene.mjs "$th"
         done
     else skip "always-on-top-scene" "node and the repository's node_modules (npm install)"; fi
     # (#151, #219) title bar sizes, ❖ + drag anywhere in a window, the Window menu's tiling switch, in every theme
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
-        for th in default classic workspaces celeste; do
+        for th in default classic workspaces; do
             run "window-requests-scene-$th (sdk/moddrag.js, sdk/windowbuttons.js over themes/$th)" node tests/workspaces_test.mjs window_requests_scene.mjs "$th"
         done
     else skip "window-requests-scene" "node and the repository's node_modules (npm install)"; fi
@@ -1431,7 +1522,7 @@ EOF
     else skip "hb_compare.py" "python3 with uharfbuzz (pip install uharfbuzz) and fonts-noto-core/fonts-noto-cjk"; fi
     # Files' slow second click that renames in place (sdk/slowclick.js), driven as a mouse in a headless lord-server, in
     # every desktop: the icon, list and column views, and the clicks that must not rename (about a minute each)
-    for th in default classic workspaces celeste; do
+    for th in default classic workspaces; do
         SCENE_TIMEOUT=300 sh tests/app_scene_headless.sh files_slowrename_scene "$T/scene" "$th" >"$T/out" 2>&1
         case $? in
             0) ok "files-slowrename-scene $th (tests/files_slowrename_scene, headless lord-server)" ;;
@@ -1440,7 +1531,7 @@ EOF
         esac
     done
     # (0.8.9.6.1) Files' rename field takes the name's place without moving the icon grid, in every desktop and view
-    for th in default classic workspaces celeste; do
+    for th in default classic workspaces; do
         SCENE_TIMEOUT=100 sh tests/app_scene_headless.sh files_renamelayout_scene "$T/scene" "$th" >"$T/out" 2>&1
         case $? in
             0) ok "files-renamelayout-scene $th (tests/files_renamelayout_scene, headless lord-server)" ;;

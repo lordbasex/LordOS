@@ -13,6 +13,7 @@
   "cmd.gotoLine": "লাইনে যান…",
   "cmd.indent": "ইনডেন্ট",
   "cmd.language": "ভাষা…",
+  "cmd.wrap": "লম্বা লাইন মোড়ানো",
   "cmd.moveDown": "লাইন নিচে সরান",
   "cmd.moveUp": "লাইন উপরে সরান",
   "cmd.new": "নতুন",

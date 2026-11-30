@@ -22,6 +22,13 @@
  *     node marked handsDeny (Settings → AI → Hands, the theme-trust sheet), the lock screen or the greeter (another
  *     process: Hands1 is never served there);
  *   - rate limits per kind of call; every call logged as a line of closed words (never text, names or values).
+ *   - Handoff (2026-11-28, docs/HANDS.md "Passing the turn"): an agent may hand the turn to the person for a step only
+ *     they may do; until the person's "Done, continue" (lord.hands.resume, person-only), the step's end seen in what the
+ *     shell knows of the window, Stop or the timeout, every call of every client but Handoff is refused
+ *     (HANDS_E_TURN): no input, no read, no picture.
+ *   - a lent window (2026-11-28, approved by the maintainer as a security exception, docs/HANDS.md "Preparing a window"):
+ *     the person's own tap may lend one person-only window to the agent that asked (Handoff2); only that agent, only
+ *     there, never its passwords, prompts, handsDeny true nodes or final controls (handsFinal), never Enter there.
  *
  * The input it injects goes through the normal path (hit test, focus, Wayland clients) tagged as the agent's: lord-server
  * counts it (hands_ai_events) and the shell can tell (lord.hands.injecting()). It is never /dev/uinput or evdev.
@@ -56,6 +63,32 @@
 #define HANDS_REPEAT_MAX  20
 #define HANDS_SCROLL_MAX  30
 #define HANDS_LOG_MAX     400       /* AppLog lines */
+/* Handoff (docs/HANDS.md "Passing the turn"): the agent's message to the person, how long the turn lasts at most and how
+ * long one Handoff call waits before it answers "waiting" (lordos-mcp calls it again until the turn ends) */
+#define HANDS_TURN_MSG_MAX    240       /* bytes of the agent's message, one line, plain text */
+#define HANDS_TURN_DEFAULT_S  600
+#define HANDS_TURN_MAX_S      3600
+#define HANDS_TURN_POLL_MS    20000
+#define HANDS_TURN_LOOK_MS    500       /* how often the window is looked at for the end of the person's step */
+#define HANDS_TURN_SETTLE_MS  2000      /* changes in the first moments are the agent's last action settling */
+/* Handoff2 (2026-11-28, docs/HANDS.md "Passing the turn"): the message as numbered steps, a marker on the control the
+ * person must press, a small picture of the window with the marker on it, and asking the person to lend the window */
+#define HANDS_TURN_STEPS      6         /* lines (steps) of the agent's message at most */
+#define HANDS_TURN_LINE_MAX   160       /* bytes of one step */
+#define HANDS_TURN_TEXT_MAX   1000      /* bytes of Handoff2's whole message (steps joined by line breaks) */
+#define HANDS_TURN_F_LEND     1u        /* Handoff2 flags: ask the person to lend the window ("Let Claude prepare this window") */
+#define HANDS_TURN_F_PICTURE  2u        /* show a picture of the window (as the agent may see it) with the marker drawn on it */
+#define HANDS_TURN_F_ALL      3u
+#define HANDS_PIC_MAXDIM      360       /* the picture's longest side */
+#define HANDS_MARK_R          26.0      /* a marker on a bare point: its radius */
+/* A lent window (2026-11-28, approved by the maintainer; docs/HANDS.md "Preparing a window", AGENTS.md): the person's tap on
+ * "Let Claude prepare this window" lends one person-only window to the agent that asked, for HANDS_GRANT_S (renewable by
+ * the person), until the window closes or shows another person-only surface, Stop, the panic key, the lock, the switch,
+ * or the person takes it back. Inside it the agent reads, sees and acts; never on a password field, a prompt, a node
+ * handsDeny true, or a control marked final (handsFinal), and never Enter (a form's submit) or a shortcut there. */
+#define HANDS_GRANT_S         900
+#define HANDS_GRANT_ROOTS     12        /* the lent window's frame, its sheets, menus and pop-ups */
+#define HANDS_GRANT_KEY_MAX   256       /* what person-only surfaces it shows (the shell's "grant" key) */
 
 /* D-Bus error names (handsbus.c); their message is one closed word */
 #define HANDS_ERR_OFF      "org.lordos.Hands1.Error.Off"         /* Settings → AI → Hands is off */
@@ -68,6 +101,7 @@
 #define HANDS_ERR_NOTFOUND "org.lordos.Hands1.Error.NotFound"    /* no such window or ref (any more) */
 #define HANDS_ERR_FAILED   "org.lordos.Hands1.Error.Failed"
 #define HANDS_ERR_BUSY     "org.lordos.Hands1.Error.Busy"        /* too many clients */
+#define HANDS_ERR_TURN     "org.lordos.Hands1.Error.PersonsTurn" /* an agent handed the turn to the person: only wait */
 #define HANDS_ERR_ACCESS   "org.freedesktop.DBus.Error.AccessDenied"
 #define HANDS_ERR_ARGS     "org.freedesktop.DBus.Error.InvalidArgs"
 
@@ -78,13 +112,23 @@ enum {
     HANDS_E_BUSY = -11,
     HANDS_E_PENDING = -12,      /* never sent: a human-mode action runs over the next frames, its answer comes through
                                  * the done callback (hands_on_done) */
+    HANDS_E_TURN = -13,         /* it is the person's turn (Handoff): no agent may read, click, type or take a picture */
 };
 
 /* why a place or a field was refused (HANDS_E_REFUSED's word) */
 enum {
     HANDS_WHY_NONE = 0, HANDS_WHY_SYSTEM, HANDS_WHY_PROTECTED, HANDS_WHY_PASSWORD, HANDS_WHY_DENIED_NODE,
     HANDS_WHY_ALLOWLIST, HANDS_WHY_PROMPT, HANDS_WHY_LOCKED, HANDS_WHY_POINTER_LOCK, HANDS_WHY_OUTSIDE,
-    HANDS_WHY_OBSCURED, HANDS_WHY_NOT_EDITABLE, HANDS_WHY_DIALOG, HANDS_WHY_SENSITIVE_CLIP, HANDS_WHY_COUNT,
+    HANDS_WHY_OBSCURED, HANDS_WHY_NOT_EDITABLE, HANDS_WHY_DIALOG, HANDS_WHY_SENSITIVE_CLIP,
+    HANDS_WHY_FINAL,            /* "final-action": a control marked final (handsFinal): only the person presses it */
+    HANDS_WHY_GRANT_KEY,        /* "grant-key": Enter or a shortcut in a lent window (a form's submit is the person's) */
+    HANDS_WHY_NOT_GRANTABLE,    /* "not-grantable": the window can't be lent (not a person-only surface the person may lend) */
+    HANDS_WHY_MARK_WINDOW,      /* "outside-window": a marker on something that isn't the turn's window */
+    HANDS_WHY_SETTLING,         /* "app-settling": an isolated app hasn't said yet where its person-only surfaces are after
+                                 * the agent's last input (BOP_HANDS_MARKS's ack, brokersrv_hands_settle): fail closed */
+    HANDS_WHY_GRANT_ENDED,      /* "grant-ended": the lent window changed (another person-only page), closed or timed out
+                                 * in the middle of the agent's action: the action stops there (security scan 0.8.9.6.3 F4) */
+    HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
 
@@ -92,7 +136,7 @@ const char *hands_why_word(int why);       /* "system-layer", "protected", "pass
 enum {
     HANDS_C_HELLO = 0, HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_POINTER, HANDS_C_SCROLL,
     HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_SHOT, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE,
-    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_COUNT,
+    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2, HANDS_C_COUNT,
 };
 const char *hands_call_word(int call);
 
@@ -117,7 +161,35 @@ int hands_mode_of(const char *s);           /* "human", "machine", "default" or 
 const char *hands_mode_word(int mode);
 
 /* the agent cursor's visual events (HandsHost.cursor) */
-enum { HANDS_CUR_MOVE = 1, HANDS_CUR_CLICK, HANDS_CUR_FLASH, HANDS_CUR_PULSE, HANDS_CUR_HIDE };
+/* (REST: the person's turn, it stays dimmed at its spot; HIDE: the session ended, it fades out) */
+enum { HANDS_CUR_MOVE = 1, HANDS_CUR_CLICK, HANDS_CUR_FLASH, HANDS_CUR_PULSE, HANDS_CUR_HIDE, HANDS_CUR_REST };
+
+/* Handoff's detection hint (docs/HANDS.md "Passing the turn"): what ends the person's turn besides their Done button.
+ * auto: the window closed, its title changed, a person-only surface in it or a dialog or system prompt that was up went
+ * away; closed: only the window closing; title: its title changing (or it closing); surface: a person-only surface, a
+ * dialog or a prompt going away (or it closing); none: only the button (or the timeout) */
+enum { HANDS_HINT_AUTO = 0, HANDS_HINT_CLOSED, HANDS_HINT_TITLE, HANDS_HINT_SURFACE, HANDS_HINT_NONE };
+int hands_hint_of(const char *s);           /* "", "auto", "closed", "title", "surface", "none"; -1 otherwise */
+/* why a turn was detected as over */
+enum { HANDS_TD_NONE = 0, HANDS_TD_CLOSED, HANDS_TD_TITLE, HANDS_TD_SURFACE, HANDS_TD_DIALOG, HANDS_TD_PROMPT, HANDS_TD_COUNT };
+const char *hands_td_word(int td);          /* "window-closed", "title-changed", "surface-closed", "dialog-closed", … */
+/* one look at what a turn waits on (the shell's "turn": only what the shell already knows of windows, never their
+ * content): the window gone, its title, whether it shows a person-only surface (handsDeny, protected, a person-only
+ * app), the dialog that owns the keyboard (its node, 0 none), a system prompt up */
+typedef struct {
+    int valid, gone, person_only, dialog, prompt;
+    char title[257];
+} HandsLook;
+/* what changed from base to now that ends the turn under hint: HANDS_TD_*, or HANDS_TD_NONE */
+int hands_turn_change(int hint, const HandsLook *base, const HandsLook *now);
+/* the agent's message for the person: hands_text_ok one line, spaces collapsed, at most HANDS_TURN_MSG_MAX bytes cut on a
+ * character; 0, or -1 nothing left */
+int hands_clean_message(const char *in, char *out, size_t n);
+/* Handoff2's message: at most HANDS_TURN_STEPS lines, each cleaned as hands_clean_message (HANDS_TURN_LINE_MAX bytes),
+ * empty ones dropped, joined by '\n', at most HANDS_TURN_TEXT_MAX bytes; 0, or -1 nothing left or too many lines */
+int hands_clean_steps(const char *in, char *out, size_t n);
+/* the picture's marker: an amber ring of radius r (and a dark edge) around (cx, cy) on an RGB picture */
+void hands_pic_ring(uint8_t *rgb, int w, int h, double cx, double cy, double r);
 
 /* the clients' kinds, the only thing of a client's name that reaches a log line */
 enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_LUMO };
@@ -154,6 +226,9 @@ int  hands_chord(const char *s, HandsChord *c);  /* 0, or -1 not a chord the age
 /* chords separated by spaces ("ctrl+a Delete"): at most 8; 0 each into c[], their count in *n */
 int  hands_chords(const char *s, HandsChord *c, int max, int *n);
 int  hands_paste_chord(const HandsChord *c);  /* Ctrl/Super+V, Ctrl+Shift+V, Shift+Insert */
+/* a key in a lent window (hands_node_flags HANDS_NF_LENT): never Enter (a form's submit) nor a shortcut but select all,
+ * copy, cut, paste, undo and redo; with a dialog of the lent window owning the keyboard only Escape and Tab. 1 allowed. */
+int hands_lent_chord_ok(const HandsChord *c, int dialog);
 
 /* a token bucket: at most `burst` at once, `per_s` a second after that */
 typedef struct { double tokens, last; int init; } HandsBucket;
@@ -161,6 +236,10 @@ int  hands_rate_take(HandsBucket *b, double now_ms, double per_s, double burst);
 
 /* "hands: <kind> <call>[ <action>] <result>[ <why>]" — words only from the closed tables */
 size_t hands_log_line(char *out, size_t n, int kind, int call, int action, int result, int why);
+
+/* what a node is to an agent beyond its place (HandsHost.node_flags): a control marked final (handsFinal true, or 'auto'
+ * inside a person-only surface), reached only through the lent window (a handsDeny 'person' surface under its root) */
+enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2 };
 
 /* ---- the host: what lord-server's main.c and js.c do for it ---- */
 
@@ -199,10 +278,20 @@ typedef struct {
     double (*now)(void);                            /* ms, monotonic */
     int  (*clip_sensitive)(void);                   /* the clipboard holds a secret (Passwords' copy): no agent paste */
     /* the agent's cursor (HANDS_CUR_*): where it is now (MOVE), a ripple where it clicks, a flash where a machine-mode
-     * action lands, a pulse at a field it types into (x, y, w, h: its box, 0 0 0 0 unknown), gone (HIDE). May be NULL. */
+     * action lands, a pulse at a field it types into (x, y, w, h: its box, 0 0 0 0 unknown), dimmed at its spot for the
+     * person's turn (REST), gone at the session's end (HIDE). It stays while the session does. May be NULL. */
     void (*cursor)(int what, double x, double y, double w, double h);
     /* where the person's pointer is (the first glide starts there): 1, or 0 unknown. May be NULL. */
     int  (*pointer_at)(double *x, double *y);
+    /* HANDS_NF_* of a node (0 none or unknown). May be NULL (nothing final, nothing lent). */
+    int  (*node_flags)(int node);
+    /* the lent window's roots (its frame, sheets, menus and pop-ups) for the agent's call now; n 0 none: under them a
+     * handsDeny 'person' surface is the agent's to read, see and act on (hands_node_place, handsmark.c). May be NULL. */
+    void (*grant_mark)(const int *nodes, int n);
+    /* Handoff2's picture: a window's capture as the agent's screenshot (the same black areas), RGB (malloc'd), at most
+     * maxdim on its longest side; meta as shot's. NULL on failure. May be NULL. */
+    uint8_t *(*pic)(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
+                    const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
@@ -223,6 +312,35 @@ void hands_panic(void);
 void hands_away(void);
 /* a physical key, click or move (on_input): the agent waits HANDS_YIELD_MS */
 void hands_person_input(void);
+/* Handoff: the person's "Done, continue" in the banner (lord.hands.resume, refused natively to an agent's input: hands.c
+ * hands_native_guard). Ends the turn as done; the person's own yield (HANDS_YIELD_MS) is cleared, since they handed the
+ * turn back themselves. 0, or -1 no turn. */
+int  hands_resume(void);
+/* Handoff2 with a marker: the person's own primary press at (x, y), logical desktop pixels (main.c's dispatch_pointer,
+ * for presses from their mouse, touchpad, touch screen, tablet, a remote viewer or the test hooks; never one delivered
+ * for an agent). Inside the marker's box it marks the turn "pressed": the ring goes, the card says so, and the turn's
+ * answer carries "pressed":true. It never ends the turn (a press may open a dialog or need more steps). */
+void hands_person_click(double x, double y);
+/* the banner's eye (lord.hands.hideCursor, person-only like resume): the agent's cursor fades out now (it was idle or at
+ * rest) and shows again by itself at the agent's next action (status "cursor": "shown" | "hidden" | "none"). 0, or -1
+ * (refused while the agent's input is delivered, or no cursor shown) */
+int  hands_cursor_hide(void);
+int  hands_turn_on(void);                   /* a turn is the person's now */
+/* the person's tap on "Let Claude prepare this window" in the Your turn card (lord.hands.grant, refused natively to an
+ * agent's input like resume): lends the window the turn names (or, when it named none, the one in front now) to the
+ * agent whose turn it is, and ends the turn as granted. 0, -1 no turn asking for it, -2 that window can't be lent. */
+int  hands_grant_accept(void);
+/* (0.8.9.6.3) a turn with app (handoff's app, docs/HANDS.md "Preparing a window"): the card's "Open <app> and let <agent>
+ * prepare it" opened that app or Settings page at the person's press (the shell, sdk/hands.jsx); this lends the window it
+ * opened, only when it is that app's (or shows exactly that page). Person-only like hands_grant_accept (lord.hands.grant
+ * with the window's id). 0, -1 no such turn, -2 that window can't be lent (not yet laid out: the shell tries again) */
+int  hands_grant_accept_window(const char *opened);
+int  hands_grant_renew(void);               /* the person's "+15 min" (lord.hands.renew, person-only): 0, or -1 none */
+void hands_grant_revoke(void);              /* the person's "Take back" (lord.hands.revoke) */
+int  hands_grant_on(void);                  /* a window is lent now */
+/* the turn's picture (Handoff2 with HANDS_TURN_F_PICTURE): RGB, its size; NULL none. Borrowed until the turn changes. */
+const uint8_t *hands_turn_picture(int *w, int *h, unsigned *seq);
+
 /* Settings → AI → Hands → Agent motion (HANDS_MODE_HUMAN or _MACHINE) and Settings' reduce motion: the live desktop's
  * default for a client that chose none. On the QA desktop the default stays machine. */
 void hands_motion(int mode, int reduce);
@@ -283,7 +401,9 @@ int  hands_admin_word(const char *action);            /* its index in that close
 size_t hands_admin_line(char *out, size_t n, int kind, const char *action, int ok, int origin);
 void hands_admin_log(const char *action, int ok, int origin);
 unsigned long hands_ai_events(void);
-/* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events"} for the shell */
+/* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","cursor":"shown"|"hidden"|"none","turn":null|{"bus","name",
+ * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"}}
+ * for the shell */
 char *hands_status_json(void);
 
 /* ---- a bus client (handsbus.c) ---- */
@@ -303,11 +423,13 @@ typedef struct {
     char window[HANDS_ID_MAX + 1], ref[16], app[HANDS_ID_MAX + 1];
     int filter, depth, action, dir, amount, repeat;
     int mode;                                   /* SetMode: HANDS_MODE_* */
+    int hint;                                   /* Handoff: HANDS_HINT_*; amount its timeout in seconds, window its window */
+    unsigned flags;                             /* Handoff2: HANDS_TURN_F_*; ref the marker's ref, x y its point (-1 none) */
     double x, y, x2, y2, w, h;
     int shot;
     uint32_t display;
     int maxdim;
-    char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath (borrowed) */
+    char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath, Handoff's message (borrowed) */
     size_t text_len;
 } HandsReq;
 /* HANDS_E_PENDING: a human-mode action began; its answer comes through hands_on_done's callback (r's text is copied) */

@@ -412,18 +412,25 @@ export function dockMenu(e, opts = {}) {
 
 // ---- the Trash (always the last Dock item) ----
 // Full or empty, from ~/.local/share/Trash/files: a stat every 2 s while some Dock shows it (its
-// mtime changes when something goes in or out), and the whole list (disks' trashes too) only when
-// it changed or every 30 s. Never a busy loop.
+// mtime changes when something goes in or out), and whether any trash (disks' trashes too) holds
+// something only when it changed or every 30 s, on lord-server's workers (fs.trashFull: never the
+// whole list with every folder's size, which held the desktop for 13.7 s once, #291). Never a busy
+// loop, and one question at a time.
 export const trashState = createStore({ full: false });
-let trashSubs = 0, trashTimer = 0, trashMtime = null, trashTicks = 0;
+let trashSubs = 0, trashTimer = 0, trashMtime = null, trashTicks = 0, trashAsking = false, trashAgain = false;
 function trashCheck(force) {
   let m = 0;
   try { m = fs.stat(`${fs.home()}/.local/share/Trash/files`).mtime || 0; } catch (err) { m = 0; }
   if (!force && m === trashMtime && trashTicks++ % 15) return;
   trashMtime = m;
-  let full = false;
-  try { full = fs.trashList().length > 0; } catch (err) { full = false; }
-  if (full !== trashState.get().full) trashState.set({ full });
+  if (trashAsking) { trashAgain = true; return; }
+  trashAsking = true;
+  const settle = (full) => {
+    trashAsking = false;
+    if (full !== trashState.get().full) trashState.set({ full });
+    if (trashAgain) { trashAgain = false; trashCheck(true); }
+  };
+  fs.trashFull().then((full) => settle(!!full), () => settle(false));
 }
 export function useTrash() {
   useEffect(() => {

@@ -44,7 +44,11 @@ char *cloud_cancel_measure(const char *id, int *req);
 char *cloud_delete(const char *const *paths, int n, int *req);
 char *cloud_search(const char *path, const char *needle, int *req);   /* { hits: [{ path, dir, size, mtime }], complete } */  /* only strictly under ~/Cloud/<account>, through the mount */
 void  cloud_set_assets(const char *dir);                        /* where cloud/providers.json is (the verified kinds) */
-char *cloud_remove(const char *id, int discard_pending);
+/* flags: CLOUD_RM_DISCARD removes with changes waiting; CLOUD_RM_ENCRYPTED also removes the encrypted folders in it (without
+ * it: { error: "hasEncrypted", names }) */
+#define CLOUD_RM_DISCARD 1
+#define CLOUD_RM_ENCRYPTED 2
+char *cloud_remove(const char *id, int flags);
 char *cloud_rename(const char *id, const char *name);
 void  cloud_refresh_about(const char *id);                      /* also retries an account that isn't connected */
 void  cloud_retry(const char *id);                              /* accounts not connected try again; NULL: all */
@@ -67,6 +71,23 @@ char *cloud_set_options(const char *json);                      /* {ok} | {error
  * ({ error: "busy", files, open, moving } while files are open, waiting or moving), CS_WAIT_IDLE, CS_FORCE */
 char *cloud_set_enabled(const char *id, int on, int how);
 void  cloud_restart(void);
+/* Encrypted folders (docs/design/CLOUD-ENCRYPTION.md): a draft for <folder> of account parent (opts { names, encoding,
+ * passphrase?, salt? }: without a passphrase lord-server makes the key) → { req } → { ok, existing, made, names, encoding }
+ * | { error }; the recovery kit written to fd (taken: closed) for "draft" or an encrypted folder's id → { req } → { ok };
+ * the account made from the draft (confirmed: the person has their own passphrase written down) → { req } → { id }. */
+char *cloud_crypt_draft(const char *parent, const char *folder, const char *opts_json, int *req);
+char *cloud_export_kit(const char *target, int fd, const char *labels_json, int *req);
+char *cloud_add_crypt(const char *name, int confirmed, int *req);
+void  cloud_crypt_drop(void);
+void  cloud_crypt_unbusy(void);
+/* Phase 2 (Import Encrypted Folder…): a recovery kit's text (read by lord.cloud from the file the person chose; real, dev
+ * and ino name that file for cloud_kit_delete) → { ok, accounts, folder, names, encoding, kind, name } | { error }, its key
+ * kept in the draft; the folder opened in account parent after its key was checked → { req } → { id } | { error };
+ * the kit file deleted (only that one) → { ok } | { error } */
+#include <sys/types.h>
+char *cloud_kit_load(const char *text, size_t n, const char *real, dev_t dev, ino_t ino);
+char *cloud_import_crypt(const char *parent, const char *name, int *req);
+char *cloud_kit_delete(void);
 const char *cloud_log_name(void);                               /* ~/.cache/lordos/<this>, shown by Logs */
 
 #endif

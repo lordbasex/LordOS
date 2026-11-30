@@ -2,8 +2,8 @@
 
 LordOS builds its own WPE WebKit for Debian 13 (trixie) and publishes it in the LordOS APT repository, next to its
 exact source. Maintainer's decision of 2026-11-23, for [#142](https://github.com/lordbasex/LordOS/issues/142)
-(ROADMAP, "Before 1.0": lord-web on the new WPE API). In development: the packages are built and tested, not yet
-published; the latest release, 0.8.9.5-beta, still uses Debian's 2.48. The current build is `2.54.3-1~lordos13+2`
+(ROADMAP, "Before 1.0": lord-web on the new WPE API). Published since 0.8.9.6 for amd64 and arm64 (0.8.9.5-beta and earlier
+used Debian's 2.48). The published build is `2.54.3-1~lordos13+2`
 (WPEPlatform's DRM backend off, maintainer's decision of 2026-11-24; `+1`, with it on, was never published).
 
 ## Why
@@ -90,6 +90,13 @@ network process, connected in 300 to 400 ms, Opus with VP8 and Opus with H.264, 
 each in 4 s; TURN URLs with `?transport=` accepted. Against Chrome and a public meeting server: WEBAPPS.md, "Calls".
 Not published; arm64 not built yet.
 
+Results of `+4.3` on amd64 (2026-11-28; `+4.2` plus `lordos-mediastream-player-suspend.patch`, librice
+`0.4.3-1~lordos13+1` from `EXTRA_DEBS`, `TMPFS=48G`, 16 jobs): `dpkg-buildpackage` 1729 s; lintian 0 errors, 6 warnings.
+The test chroot passes (`TEST_ONLY=1` after the received-stream case became "open"): `tests/webcalls_check.py --webrtc
+--dip --swnotify --bare-engine` with the loopback (VP8, VP9, H.264: 59 to 67 frames shown in 4 s) and the preview's
+three camera cases (56 to 58 frames shown in 3 s; 0 on `+4.2` without lord-web's switch). Built only: nothing signed,
+published or installed.
+
 Results of `+4.2` on amd64 (2026-11-26; `+4.1` plus `lordos-sw-notifications.patch`, librice `0.4.3-1~lordos13+1`
 from `EXTRA_DEBS`, built from a `git archive` snapshot of `feat/web-calls`): `dpkg-buildpackage` 1775 s (16 jobs);
 lintian 0 errors, 6 warnings; `libwpewebkit-2.0-1` 32.7 MB as `+4.1`; 930 of 930 symbols of 2.48 kept, 1345 exported
@@ -124,6 +131,7 @@ All in `backport()` of `tools/pkg/wpewebkit-chroot.sh`; a change that stops appl
 | `debian/patches/lordos-sharedarraybuffer-coi.patch` (`+3`) | SharedArrayBuffer only in a web process made for cross-origin-isolated documents (COOP `same-origin` + COEP `require-corp`): WebKit already gives such a document a process of its own (`CrossOriginMode::Isolated`, `WebProcessProxy::shouldEnableSharedArrayBuffer()`), but only its Cocoa launcher turned SharedArrayBuffer on there; the patch does the same in the GLib launcher (`JSC_useSharedArrayBuffer=1` in that process's environment only, removed from every other's). Before it WPE never had SharedArrayBuffer, and a messaging web app requires it for calls. Checked by `tests/webcalls_check.py`: a plain page never has it, before or after an isolated one in the same view |
 | `debian/patches/lordos-document-isolation-policy.patch` (`+4.1`) | A messaging web app makes its page cross-origin isolated with **Document-Isolation-Policy** (DIP), which WebKit doesn't implement, next to COOP `same-origin-allow-popups`: without it the page had no SharedArrayBuffer and offered no calls. A document with DIP `isolate-and-require-corp` (or `-credentialless`), an enforced COEP `require-corp` and COOP `unsafe-none` or `same-origin-allow-popups` gets WebKit's own isolation, as if its COOP were `same-origin`. "Document-Isolation-Policy (since `+4.1`)" below |
 | `debian/patches/lordos-sw-notifications.patch` (`+4.2`) | A service worker's notification (`registration.showNotification`, which messaging and chat web apps use) has no page, so WebKit's GLib port sent it to `org.freedesktop.Notifications` itself and lord-web never saw it: no LordOS sound rule, no `silent`, no window brought forward on a click. It now goes to the `show-notification` signal of a view of the worker's network session whose page has the worker's origin, like a page's notification; with no such view, D-Bus as before. A worker's `clients.focus()` emits the view's `lordos-focus-from-service-worker`. "Service-worker notifications (since `+4.2`)" below |
+| `debian/patches/lordos-mediastream-player-suspend.patch` (`+4.3`) | WebKit's own fix 327013@main (2026-11-17), backported: the GStreamer player is a MediaStream player from the start of its pipeline (`isMediaStreamPlayer()` checks `m_streamPrivate`, set first), so a muted `<video>` of a call isn't suspended before it is laid out (and then never resumed: no frame), and its video sink gets no QoS and max-lateness. "A call's videos (since `+4.3`)" below |
 | `debian/control`: `Maintainer: LordOS`, `Uploaders` removed | Bugs in this build come to LordOS, not to Debian. Debian's WebKit team stays credited in the changelog and `debian/copyright` (not as `XSBC-Original-Maintainer`: Debian's lintian doesn't know that field) |
 | `debian/changelog`: entry `<version>~lordos13+<n>` for `trixie`, dated one second after the Debian entry it follows | The backport's version, below Debian's own. A fixed date (later than Debian's, as lintian requires) is the build's `SOURCE_DATE_EPOCH`, so building the same version again gives the same `.debian.tar.xz` |
 
@@ -299,6 +307,37 @@ call log's page line ends `DIP isolate-and-require-corp`; COOP `same-origin-allo
 without COEP, are not isolated and have no SharedArrayBuffer in the page or its worker; a plain page afterwards still
 has none. lord-web's page line now ends `, DIP <word>`: `none`, `isolate-and-require-corp`,
 `isolate-and-credentialless` or `other` (`webcall_dip_word`, from the main frame's response, never the header's text).
+
+## A call's videos (since `+4.3`)
+
+**The problem** (the maintainer's video calls in a messaging web app on `+4.2`, 2026-11-28): the other person saw our
+camera, but our call window's own tile and the other person's video showed nothing ([WEBAPPS.md](WEBAPPS.md), "Calls",
+"A call's videos"). `MediaPlayerPrivateGStreamer::isMediaStreamPlayer()` reads `m_source` or `m_url`, and both are set
+after `createGSTPlayBin()`. During pipeline creation a MediaStream player is therefore handled as a file player:
+
+- `managePlayerSuspend()` suspends a muted video player not visible in the viewport (every `<video>` before its first
+  layout, and a call page sets `srcObject` before that). A suspended player saves `play()` for later
+  (`Play (state change saved due to suspend)` in GStreamer's log) and resumes only from `setViewportVisibility()` or
+  `managePlayerSuspend()`, which both return at once for a MediaStream player: the pipeline stays `PAUSED`, the live
+  source pushes nothing, the element stays at readyState 0.
+- `createVideoSink()` turns on QoS with a 100 ms max-lateness on its video sink, meant for file playback (upstream:
+  it "halves the frame rate of capture tracks").
+
+**The fix** is WebKit's own (327013@main, bug 331962, reviewed by Philippe Normand): `isMediaStreamPlayer()` also
+returns true when `m_streamPrivate` is set, which `load(MediaStreamPrivate&)` does first. Three lines; WebKit's main
+branch keeps the GStreamer player (only its GStreamer WebRTC backend was removed), so the change is the same there.
+
+**lord-web until `+4.3` is everywhere:** `WEBKIT_GST_ALLOW_PLAYBACK_OF_INVISIBLE_VIDEOS=1` in its web processes'
+environment (`webcalls_engine_env`): the same suspension turned off by WebKit's own switch, for every player. It brings
+back the camera tiles on `+4.2`. To be removed once `lordos-web` depends on `+4.3`.
+
+**The test:** `tests/webcalls_check.py --webrtc` checks, with WebKit's mock camera and microphone, that four muted
+`<video>` elements given their `srcObject` before layout show frames (the camera with its microphone, the camera alone,
+the camera an `RTCPeerConnection` sends, and a loopback call's received audio-and-video stream); `--bare-engine`
+leaves lord-web's switch out, so only the engine's fix makes it pass. `wpewebkit-chroot.sh`'s test runs it with
+`--bare-engine`. On `+4.2` (2026-11-28, the maintainer's PC): with the switch the three camera cases show 53 to 59
+frames in 3 s; with `--bare-engine` they show 0 (readyState 0). The fourth, the received stream, shows 1 to 5 on `+4.2`
+and `+4.3` alike and is printed as "open", not failed (WEBAPPS.md, "Calls", "A call's videos": still open).
 
 ## Service-worker notifications (since `+4.2`)
 

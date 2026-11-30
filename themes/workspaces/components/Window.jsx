@@ -10,10 +10,15 @@
 // the theme's window menu where it asks for one (w.windowMenu). Moving and resizing are lord-server's (<WindowShell>,
 // wm.beginMove); a maximized window is dragged out of its place by JS. Memoized: a window redraws only when its own
 // entry in the window list changes (index.jsx keeps the tokens object stable).
+// (0.8.9.6.3, "Linux apps: one menu bar") The window menu (sdk/windowmenu.js systemMenuItems, with Workspaces' own
+// rows: tile or float, Move to another activity ›, Move to group ›, Snap layouts, Pin to this activity) opens from the
+// app's icon in the title bar, a right click on it, Alt+Space and a Linux app's own bar (w.windowMenu). A Linux app's
+// window gets no strip of LordOS's menus: its icon shows a small ▾ and a ⋯ button beside the window buttons opens the
+// same menu, for whoever doesn't know the icon can be pressed ("Show LordOS's menu row in this app" brings the strip back).
 import {
   View, Text, addListener, wm, AppHost, windowTitle, windowAccent, WindowShell, windowIcon, useMenusWithSpeech, getApp, appGroup, windowMenuItems, alwaysOnTopItem,
   solidOver, useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, desktopList, desktopName, activeDesktop, useStore, SeamCover, t as tr,
-  buttonSizeScale, windowMenuTiling, settings,
+  buttonSizeScale, windowMenuTiling, settings, systemMenuItems, openWindowMenu, useLinuxMenuRow, ownMenusWindow, linuxMenuKey, direction,
 } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MinimizeGlyph, MaximizeGlyph, RestoreGlyph, CloseGlyph, LockGlyph, ActivityIcon } from '../glyphs.jsx';
@@ -21,7 +26,7 @@ import { flyout, FLYOUT_DELAY } from './SnapTargets.jsx';
 import { Menu } from '../../classic/components/Menu.jsx';
 import { setFloating, isFloating } from '../tiler.js';
 import { tween, EASE } from '../motion.js';
-import { launchOrigin, activities, windowGroups, moveWindowToGroup } from '../state.js';
+import { launchOrigin, activities, windowGroups, moveWindowToGroup, activityOf, pinToggle } from '../state.js';
 
 export const TITLE_H = 36;          // at the normal size: px(TITLE_H) is the bar now (useWindowButtons)
 export const MENU_H = 26;
@@ -95,6 +100,20 @@ function FrameButton({ t, focused, onClick, danger, children, label, onHover, si
   );
 }
 
+// ⋯ beside the window buttons: the window menu (a Linux app's window without LordOS's strip)
+function MoreButton({ t, focused, onClick, anchor, size = 'normal' }) {
+  const [hover, setHover] = useState(false);
+  const k = buttonSizeScale(size), b = Math.round(BTN * k);
+  return (
+    <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
+      style={{ width: b, height: b, borderRadius: b / 2, alignItems: 'center', justifyContent: 'center', opacity: focused || hover ? 1 : 0.6,
+        backgroundColor: hover ? t.hover : 'transparent' }}>
+      <Text style={{ fontSize: Math.round(15 * k), lineHeight: b, color: t.text }}>⋯</Text>
+    </View>
+  );
+}
+
 // The activities a window can move to (and a new one), for its title bar's menu.
 function moveItems(win) {
   const list = desktopList.get();
@@ -110,10 +129,35 @@ function groupItems(win) {
     .filter((g) => g.id !== cur).map((g) => ({ label: g.name, onClick: () => moveWindowToGroup(win.id, g.id) }));
 }
 
+// The app's icon at the start of the title (the window menu under it); a Linux app's window without LordOS's strip
+// shows a small ▾ beside it
+function TitleIcon({ t, Icon, win, anchor, onOpen, open, mark }) {
+  const [hover, setHover] = useState(false);
+  return (
+    <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={onOpen} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 2, height: 24, paddingHorizontal: mark ? 5 : 3, borderRadius: 7,
+        backgroundColor: hover || open ? t.hover : 'transparent' }}>
+      {Icon ? <Icon size={16} /> : <View style={{ width: 16, height: 16 }} />}
+      {mark ? <Text style={{ fontSize: 9, color: t.textDim }}>▾</Text> : null}
+    </View>
+  );
+}
+
+// Pin to this activity: the app opens with the activity (its pins, state.js); only an app that can be launched again
+function pinItem(win) {
+  const key = linuxMenuKey(win);
+  if (!key || key.startsWith('linux:') || key.startsWith('vm:') || win.desktop == null) return null;
+  const pins = activityOf(win.desktop).pins || [];
+  return { label: tr('shell.ws.window.pin'), checked: pins.includes(key), onClick: () => pinToggle(win.desktop, key) };
+}
+
 export const Window = memo(function Window({ win, t, focused, app, tight, leaving = false, locked = false }) {
   const drag = useRef(null);
   const geo = wm.frame(win);
-  const [menu, setMenu] = useState(null);
+  const iconRef = useRef(null), moreRef = useRef(null);
+  const row = useLinuxMenuRow(win);
+  const linuxNoRow = ownMenusWindow(win) && !row;
   const { atStart, order: buttonOrder, size, px } = useWindowButtons(false);
   const bar = px(TITLE_H), btn = px(BTN);
   // on a locked display (the frame's padlock): only minimize, no move, resize or window menu (the SDK refuses them too)
@@ -163,26 +207,31 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
   };
   useEffect(() => () => clearTimeout(flyTimer.current), []);
   const shadow = focused ? t.shadow : t.shadowSoft;
-  const items = (extra) => [
+  // the window menu (w.windowMenu): the SDK's system menu with Workspaces' own rows, its activities in place of desktops
+  const wmenu = win.windowMenu;
+  const items = () => systemMenuItems(win.id, { flavor: 'windows', desktops: false, extra: [
     floating
       ? { label: tr('shell.ws.window.tile'), onClick: () => setFloating(win.id, false) }
       : { label: tr('shell.ws.window.float'), onClick: () => setFloating(win.id, true) },
-    { label: tr('shell.ws.layout.move'), submenu: moveItems(win) },
+    ...(moveItems(win).length ? [{ label: tr('shell.ws.layout.move'), submenu: moveItems(win) }] : []),
     ...(groupItems(win).length ? [{ label: tr('shell.ws.group.moveTo'), submenu: groupItems(win) }] : []),
     // the layout flyout from the window menu too: for Linux apps that draw their own maximize button (Chrome)
-    ...(locked || !windowMenuTiling(settings.get()) ? [] : [{ label: tr('shell.ws.snapfly.open'), onClick: () => { const m = menu || win.windowMenu; flyout.set({ id: win.id, x: m ? m.x : win.x + 40, y: m ? m.y : win.y + 40, at: 'point' }); } }]),
-    '-',
-    ...(extra || []),
-    { label: tr('shell.classic.minimize'), onClick: () => wm.minimize(win.id) },
-    win.maximized ? { label: tr('shell.classic.restore'), onClick: () => wm.toggleMaximize(win.id) } : { label: tr('shell.classic.maximize'), onClick: () => wm.toggleMaximize(win.id) },
-    alwaysOnTopItem(win.id),
-    '-',
-    { label: tr('shell.classic.close'), hint: 'Alt+F4', onClick: () => wm.close(win.id) },
-  ];
+    ...(locked || !windowMenuTiling(settings.get()) ? [] : [{ label: tr('shell.ws.snapfly.open'), onClick: () => { const m = win.windowMenu; flyout.set({ id: win.id, x: m ? m.x : win.x + 40, y: m ? m.y : win.y + 40, at: 'point' }); } }]),
+    pinItem(win),
+  ].filter(Boolean) });
+  const systemMenu = wmenu && !locked ? (
+    <Menu t={t} x={wmenu.x} y={wmenu.y} nested keys={!!wmenu.keys} width={270} onClose={() => wm.closeWindowMenu(win.id)} items={items()} />
+  ) : null;
+  // under a node of the title bar (the icon, the ⋯ button): at its start, or its end in right-to-left
+  const menuUnder = (ref, end) => {
+    const n = ref.current;
+    if (!n) { openWindowMenu(win.id); return; }
+    const [x, y, w, h] = lord.getLayout(n.id);
+    openWindowMenu(win.id, { x: (direction() === 'rtl') !== !!end ? x + w : x, y: y + h + 4 });
+  };
 
   const group = useStore(activities, (m) => { const a = m[win.desktop]; return a ? `${a.icon}|${a.color}` : ''; });
   if (win.args?.csd || app.ownFrame) {
-    const wmenu = win.windowMenu;
     return (
       // the same 12 px corners as the theme's own frames, on all four: a Linux app that draws its own bar (Chrome)
       // rounds only its top ones, or none (the content is cut to the window's geometry, its shadow is outside it)
@@ -195,7 +244,7 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
             {atStart ? <View style={{ flex: 1, pointerEvents: 'none' }} /> : null}
           </View>
         ) : null}
-        {wmenu && !locked && <Menu t={t} x={wmenu.x} y={wmenu.y} onClose={() => wm.closeWindowMenu(win.id)} items={items()} />}
+        {systemMenu}
       </WindowShell>
     );
   }
@@ -220,7 +269,15 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
         <View style={{ width: btn, height: btn, alignItems: 'center', justifyContent: 'center', opacity: 0.55 }}><LockGlyph color={t.textDim} size={px(12)} /></View>
       </View>
     )
-    : <View style={{ flexDirection: 'row', gap: px(4) }}>{order.map(button)}</View>;
+    : (
+      <View style={{ flexDirection: 'row', gap: px(4) }}>
+        {/* ⋯: the window menu, for a Linux app's window without LordOS's strip (next to the buttons, on their outer side's
+            other end) */}
+        {linuxNoRow && !atStart ? <MoreButton t={t} focused={focused} size={size} anchor={moreRef} onClick={() => menuUnder(moreRef, true)} /> : null}
+        {order.map(button)}
+        {linuxNoRow && atStart ? <MoreButton t={t} focused={focused} size={size} anchor={moreRef} onClick={() => menuUnder(moreRef, false)} /> : null}
+      </View>
+    );
   // a maximized window fills the group frame's work area, inside its margins: it keeps its rounded corners
   const flat = !!win.fullscreen;
   const border = focused ? t.windowBorder : t.separator;
@@ -233,7 +290,7 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
         if (e.button || locked) return;
         if (!wm.beginMove(win.id)) drag.current = { x0: e.x, y0: e.y, rel: geo.w ? (e.x - geo.x) / geo.w : 0.5, moving: false };
       }}
-        onDoubleClick={() => { if (!locked) wm.toggleMaximize(win.id); }} onContextMenu={(e) => { if (!locked) setMenu({ x: e.x, y: e.y }); }}
+        onDoubleClick={() => { if (!locked) wm.toggleMaximize(win.id); }} onContextMenu={(e) => { if (!locked) openWindowMenu(win.id, { x: e.x, y: e.y }); }}
         style={{ height: bar, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, gap: 8, backgroundColor: focused ? t.titleBg : t.titleBgBlur }}>
         {/* a transparent app: under the bar and the next one's first row, so their edges let nothing through (GitHub #162) */}
         {app.transparent ? <SeamCover color={focused ? t.titleBg : t.titleBgBlur} /> : null}
@@ -243,7 +300,8 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
             <ActivityIcon icon={gIcon} color="#ffffff" bg={gColor} size={9} />
           </View>
         ) : null}
-        {Icon ? <Icon size={16} /> : null}
+        {locked ? (Icon ? <Icon size={16} /> : null)
+          : <TitleIcon t={t} Icon={Icon} win={win} anchor={iconRef} onOpen={() => menuUnder(iconRef, false)} open={!!wmenu} mark={linuxNoRow} />}
         <Text style={{ flex: 1, fontSize: 12.5, fontWeight: focused ? 600 : 500, color: focused ? t.text : t.textDim, whiteSpace: 'nowrap', textOverflow: 'ellipsis', textAlign: 'start' }}>{windowTitle(win)}</Text>
         {tight ? <View title={tr('shell.ws.layout.tight')} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#E59A12' }} /> : null}
         {atStart ? <View style={{ width: 4 }} /> : buttons}
@@ -251,7 +309,7 @@ export const Window = memo(function Window({ win, t, focused, app, tight, leavin
       <AppMenuStrip t={t} win={win} focused={focused} transparent={!!app.transparent} />
       <View style={{ flex: 1 }}><AppHost id={win.id} focused={focused} /></View>
       {windowAccent(win) ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: windowAccent(win), pointerEvents: 'none' }} /> : null}
-      {menu && <Menu t={t} x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={items()} />}
+      {systemMenu}
     </WindowShell>
   );
 });

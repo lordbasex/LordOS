@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Aller à la ligne…",
   "cmd.indent": "Augmenter le retrait",
   "cmd.language": "Langage…",
+  "cmd.wrap": "Renvoyer les longues lignes à la ligne",
   "cmd.moveDown": "Déplacer la ligne vers le bas",
   "cmd.moveUp": "Déplacer la ligne vers le haut",
   "cmd.new": "Nouveau",

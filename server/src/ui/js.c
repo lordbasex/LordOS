@@ -670,7 +670,26 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
         n->protect = JS_ToBool(c, argv[2]) ? 1 : 0;     /* protected window (wm.setProtected) */
         node_invalidate(n);
     } else if (n && key && !strcmp(key, "handsDeny")) {
-        n->hands_deny = JS_ToBool(c, argv[2]) ? 1 : 0;  /* out of an AI agent's reach (hands/hands.h) */
+        /* out of an AI agent's reach (hands/hands.h): 'person' a person-only surface the person may lend for one window
+         * (2); any other true value never (1) */
+        int lend = 0;
+        if (JS_IsString(argv[2])) {
+            const char *v = JS_ToCString(c, argv[2]);
+            lend = v && !strcmp(v, "person");
+            if (v) JS_FreeCString(c, v);
+            n = arg_node(c, argv[0]);
+        }
+        if (n) n->hands_deny = lend ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+    } else if (n && key && !strcmp(key, "handsFinal")) {
+        /* the final step's control (Restore, Delete…): never an agent's click or key; 'auto' only in a person-only surface */
+        int aut = 0;
+        if (JS_IsString(argv[2])) {
+            const char *v = JS_ToCString(c, argv[2]);
+            aut = v && !strcmp(v, "auto");
+            if (v) JS_FreeCString(c, v);
+            n = arg_node(c, argv[0]);
+        }
+        if (n) n->hands_final = aut ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "surface") && n->type == NODE_SURFACE) {
         int32_t id = 0;                     /* window of a Wayland app (wl/wl.c) */
         if (JS_IsNumber(argv[2])) JS_ToInt32(c, &id, argv[2]);

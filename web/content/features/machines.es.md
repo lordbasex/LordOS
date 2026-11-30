@@ -2,6 +2,8 @@
 
 **Máquinas** (Machines) corre otros sistemas en ventanas de tu escritorio de LordOS, a velocidad nativa con KVM donde el hardware lo permite. Salió en la **0.8.8.5** (alfa): tarjetas de descarga para Debian, Ubuntu, Fedora y Kali que comprueban las firmas de sus fabricantes y pueden instalar sin preguntas, instantáneas, clones, migración desde otras apps de virtualización y, desde la 0.8.8.7, carpetas compartidas.
 
+**Opcional desde la 0.8.9.6.3.** Máquinas es una app opcional: un sistema nuevo la instala desde Tienda → Apps de LordOS, el paquete lordos-machines con sus programas, mientras que uno actualizado desde la 0.8.9.6.2 la conserva. Hasta que se instala, la búsqueda la ofrece como "Instalar desde la Tienda" y la carpeta de una máquina en Archivos pide instalarla. Quitarla se rechaza mientras corre una máquina y nunca toca tus máquinas de la carpeta Machines.
+
 **Nuevo en la 0.8.9.5 y la 0.8.9.6.** Casi todo lo que sigue llegó en la **0.8.9.5**; la **0.8.9.6** suma máquinas cifradas, los dispositivos USB y la cámara de esta computadora, el grupo Whonix (Tor) y un aislamiento más estricto (abajo). Trae máquinas con Windows 11, las herramientas de LordOS para Windows, un portapapeles que solo se mueve cuando pegás, transferencias de archivos rápidas en los dos sentidos, el modo apps, sonido y micrófono, redes de verdad, 3D para máquinas Linux y la imagen a la velocidad completa del invitado.
 
 [[shot:0]]
@@ -47,7 +49,7 @@ Una máquina se trata como no confiable: un programa adentro podría leer tu por
 ## Archivos para adentro y para afuera
 
 - **Arrastrá archivos a la ventana de una máquina** desde Archivos: llegan a la carpeta Descargas de la persona que inició sesión en el invitado, con una línea de progreso, y reciben su nombre solo cuando coinciden su tamaño y su SHA-256.
-- **Una carpeta de transferencia para cada máquina**, `~/Machines/Transfer/<nombre>`, rápida en los dos sentidos. Una máquina Linux la tiene en `/mnt/LordOS` y como carpeta `LordOS` en cada home; una máquina con Windows la recibe como unidad, preparada sola después de una instalación desatendida.
+- **Una carpeta de transferencia para cada máquina**, `~/Machines/Transfer/<nombre>`, rápida en los dos sentidos. Una máquina Linux la tiene en `/media/<persona>/LordOS` y como carpeta `LordOS` en cada home, con escritura también desde Archivos de un invitado LordOS; una máquina con Windows la recibe como unidad, preparada sola después de una instalación desatendida.
 - **Abrir con una máquina.** En Archivos, clic derecho en un documento o un programa → Abrir con → la máquina: arranca o se reanuda si hace falta, el archivo se copia adentro y se abre ahí con su app de siempre, y un programa corre en su propia ventana de LordOS. Podés elegir abrir siempre un tipo de archivo con una máquina.
 - **Soltar en una app.** Los archivos soltados en una ventana del modo apps van a esa ventana: a la carpeta que muestra, a una app que acepta archivos o a su portapapeles.
 

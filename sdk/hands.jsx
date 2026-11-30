@@ -13,6 +13,9 @@
 //   region {x, y, w, h}              whether a region shows some of an allowed window or a surface tied to one
 //   blackout                         the nodes an allowlisted screenshot paints black (other apps' windows, the Dock…)
 //   open {app}, openPath {path}, close {window}, log {app, pattern, max}
+//   turn {window, front}             Handoff (docs/HANDS.md "Passing the turn"): what lord-server watches while it is the
+//                                    person's turn: the window gone, its title, whether it shows a person-only surface,
+//                                    the dialog that owns the keyboard, a system prompt up. Never what is in them.
 // Each op gets the allowlist ("allow") from lord-server and applies it. The tree never holds the system band, a
 // handsDeny node or a password's value (handsmodel.js).
 //
@@ -21,15 +24,17 @@
 //                     and the program path it reports (not verified: same-user programs can't be told apart), This
 //                     session / Deny. One prompt per connection, answered only by the person's real input.
 //   <HandsBanner />   in the agent layer (105, above every layer a theme draws in), on every display while an agent is
-//                     connected: "<client> is using your computer" and Stop. Ctrl+Alt+Esc stops every agent too.
+//                     connected: "<client> is using your computer" and Stop. Ctrl+Alt+Esc stops every agent too. While
+//                     an agent has handed the turn to the person (Handoff): "Your turn", the agent's message as its own
+//                     words, "Done, continue" (lord.hands.resume, refused to an agent's input) and Stop.
 //   <HandsCursor />   the agent's own cursor (docs/HANDS.md "The agent's cursor"): a violet arrow labelled with the name
 //                     the client gave, "· reported", in a layer of its own below the system band (99.5), built once out
 //                     of React's sight; lord-server moves it from C (server/src/hands/handscur.h). It also tells
 //                     lord-server Settings → AI → Hands → Agent motion and reduce motion.
 // Settings → AI → Hands turns it on for this session (lord.hands.serve; nothing on disk turns it on) and keeps the
 // allowlist the person chose in settings.hands.allow.
-import { createElement as h, Fragment, useEffect } from 'react';
-import { View, Text, screen, hostRoots, instanceOf, overlayTree } from '@lordos/runtime';
+import { createElement as h, Fragment, useEffect, useRef, useState } from 'react';
+import { View, Text, Image, screen, hostRoots, instanceOf, overlayTree, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
 import { settings } from './settings.js';
@@ -40,10 +45,12 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget,
 } from './handsmodel.js';
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
-import { appDenied } from './handsdeny.js';
+import { appDenied, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
+import { sound } from './sound.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -80,15 +87,15 @@ export function answerHands(bus, yes) { const a = api(); if (a) { try { a.answer
 export function refreshHands() {
   const a = api();
   if (!a) return;
-  try { const st = a.status(); if (st) handsStatus.set(st); } catch (e) { /* older lord-server */ }
+  try { const st = a.status(); if (st) { setLentWindow(st.grant && st.grant.window, st.grant && st.grant.key); handsStatus.set(st); } } catch (e) { /* older lord-server */ }
 }
 
 globalThis.__lordHandsEvent = (json) => {
   let e;
   try { e = JSON.parse(json); } catch (err) { return; }
-  if (e.t === 'clients' && e.status) handsStatus.set(e.status);
+  if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window, e.status.grant && e.status.grant.key); handsStatus.set(e.status); }
   else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
-  else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z_ -]+$/.test(e.line)) console.log(e.line);
+  else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z0-9_ -]+$/.test(e.line)) console.log(e.line);   // closed words and numbers (a grant's)
 };
 
 // ---- the tree ----
@@ -118,10 +125,12 @@ function instAllowed(inst, allow) {
   if (z === 20 || z === 50 || z === 60) { const f = frontWindow(); return !!f && allowed(allow, appOfId(f)); }
   return false;
 }
-// the node, or one it is inside, is protected, denied, a secret field, or in the system band
-const deniedOrProtected = (inst) => {
+// the node, or one it is inside, is protected, denied (a person-only surface only when not in the window lent to this
+// agent: lent, its id; and one of the surfaces the person lent with it: key, lord-server's grantKey), a secret field, or
+// in the system band
+const deniedOrProtected = (inst, lent, key) => {
+  if (reachUp(inst, lent, key).reach === 'never') return true;
   for (let n = inst, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
-    if (own(n.props, 'protected') || own(n.props, 'handsDeny')) return true;
     const st = own(n.props, 'accessibilityState');
     if (st && own(st, 'secure') === true) return true;
     if (n.isContainer) return (n.layer || 0) >= SYSTEM_Z;
@@ -182,12 +191,12 @@ const OPS = {
     const r = rootsFor(a.window || '', a.allow);
     if (r.error) return r;
     const f = textFocusBox();
-    return { text: serializeTree(r.roots, { box: boxOf, refs, filter: a.filter, depth: a.depth, focused: (n) => n === f }).text };
+    return { text: serializeTree(r.roots, { box: boxOf, refs, filter: a.filter, depth: a.depth, focused: (n) => n === f, lent: a.grant, lentKey: a.grantKey }).text };
   },
   find(a) {
     const r = rootsFor(a.window || '', a.allow);
     if (r.error) return r;
-    return { text: findNodes(r.roots, a.query, { box: boxOf, refs }).text || '' };
+    return { text: findNodes(r.roots, a.query, { box: boxOf, refs, lent: a.grant, lentKey: a.grantKey }).text || '' };
   },
   resolve(a) {
     const n = refs.nodeOf(a.ref);
@@ -196,8 +205,8 @@ const OPS = {
     const b = boxOf(n);
     if (!b) return { error: 'not-found' };
     const st = own(n.props, 'accessibilityState');
-    const secure = deniedOrProtected(n) || !!(st && own(st, 'secure') === true);
-    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure };
+    const secure = deniedOrProtected(n, a.grant, a.grantKey) || !!(st && own(st, 'secure') === true);
+    return { node: n.id, x: b[0], y: b[1], w: b[2], h: b[3], secure, final: reachUp(n, a.grant, a.grantKey).final };
   },
   target(a) {
     const inst = a.node ? instanceOf(a.node) : null;
@@ -213,15 +222,17 @@ const OPS = {
     const fi = f ? frameInst(f) : null;
     const held = [box, kf].filter((n) => n && !n.deleted);
     // a person-only app in front (sdk/handsdeny.js), or its frame in a denied place: no key, whatever holds the focus
-    const frontDenied = !!(f && appDenied(appOfId(f))) || !!(fi && deniedOrProtected(fi));
-    const secure = held.some(deniedOrProtected) || frontDenied || !!(f && wm.get(f)?.protected);
+    // (the window the person lent to this agent: its person-only surfaces are the agent's to type into, docs/HANDS.md)
+    const lentFront = !!f && a.grant === f && appLendable(appOfId(f));
+    const frontDenied = !!(f && appDenied(appOfId(f)) && !lentFront) || !!(fi && deniedOrProtected(fi, a.grant, a.grantKey));
+    const secure = held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)) || frontDenied || !!(f && wm.get(f)?.protected);
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
     // band), or one whose root isn't known, refuses every key (fail closed)
     let dialog = false, dialogNode = 0;
     if (dialogStack.owner() !== null) {
       const dn = dialogStack.ownerNode();
-      dialog = !dn || dn.deleted || deniedOrProtected(dn);
+      dialog = !dn || dn.deleted || deniedOrProtected(dn, a.grant, a.grantKey);
       dialogNode = dn && !dn.deleted && typeof dn.id === 'number' ? dn.id : 0;
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
@@ -234,7 +245,8 @@ const OPS = {
     if (!n) return { error: 'not-found' };
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const st = own(n.props, 'accessibilityState');
-    if (deniedOrProtected(n) || (st && own(st, 'secure') === true)) return { error: 'password' };
+    if (deniedOrProtected(n, a.grant, a.grantKey) || (st && own(st, 'secure') === true)) return { error: 'password' };
+    if (reachUp(n, a.grant, a.grantKey).final) return { error: 'final-action' };      // the final step's control: the person's
     const set = own(n.props, 'handsSetValue');
     if (typeof set !== 'function') return { error: 'not-editable' };
     try { if (set(String(a.value)) === false) return { error: 'not-editable' }; } catch (e) { return { error: 'not-editable' }; }
@@ -327,6 +339,84 @@ const OPS = {
   // close_window and open_app wait for it to happen (hands.c PH_WAIT): the window is gone; how many nodes its tree has
   // now (0 before its frame and content are laid out). Only for the window the agent itself just closed or opened.
   gone(a) { return { gone: !wm.get(String(a.window || '')) }; },
+  // Handoff: one look at what the person's turn waits on. Only what the shell knows of the window (there, its title, a
+  // person-only surface in it) and of the desktop (the dialog that owns the keyboard, a system prompt); no content, no
+  // tree. front: no window named, the one in front then (its id goes back).
+  turn(a) {
+    let dialog = 0;
+    if (dialogStack.owner() !== null) {
+      const dn = dialogStack.ownerNode();
+      dialog = dn && !dn.deleted && typeof dn.id === 'number' && dn.id > 0 ? dn.id : -1;
+    }
+    const prompt = hostRoots().some((r) => (r.z === 100 || r.z === 120) && r.node && !!r.node.first);
+    const id = String(a.window || (a.front ? frontWindow() || '' : ''));
+    if (!id) return { window: '', gone: false, title: '', personOnly: false, dialog, prompt };
+    const w = wm.get(id);
+    if (!w) return { window: id, gone: true, dialog, prompt };
+    if (!allowed(a.allow, appOfWindow(w))) return { error: 'allowlist' };
+    const fi = frameInst(id);
+    // a person-only app, a protected window, or a handsDeny / protected / secret node shown in it (a person-only Settings
+    // page, a password field, a destructive confirmation): counted, never read
+    let personOnly = !!appDenied(appOfWindow(w)) || !!w.protected || !!(fi && deniedOrProtected(fi));
+    let seen = 0;
+    const walk = (n, d) => {
+      if (!n || d > 64 || personOnly || ++seen > 5000) return;
+      const st = own(n.props, 'accessibilityState');
+      if (own(n.props, 'protected') || own(n.props, 'handsDeny') || (st && own(st, 'secure') === true)) { personOnly = true; return; }
+      for (let c = n.first; c; c = c.next) walk(c, d + 1);
+    };
+    if (fi) walk(fi, 0);
+    for (const n of windowSurfaces(id)) walk(n, 0);
+    return { window: id, gone: false, title: String(windowTitle(w) || '').slice(0, 256), personOnly, dialog, prompt };
+  },
+  // the window a node belongs to (a marker must be on the turn's own window: hands.c turn_marker): its frame's (lordWin),
+  // or the window a menu, sheet or pop-up is tied to (handsWin)
+  owner(a) {
+    for (let n = a.node ? instanceOf(a.node) : null, d = 0; n && d < 4096; n = n.parent || n.host || null, d++) {
+      const w = own(n.props, 'lordWin') || own(n.props, 'handsWin');
+      if (typeof w === 'string' && w) return { window: w };
+      if (n.isContainer) break;
+    }
+    return { window: '' };
+  },
+  // A lent window (docs/HANDS.md "Preparing a window"): whether this window can be lent now (it shows a person-only surface
+  // the person may lend: handsDeny 'person'; never a protected window or an app that is never lent), what those surfaces
+  // are (key: when it changes, another page shows, and the grant ends), and its roots (frame, sheets, menus, pop-ups).
+  // front: the window in front (the person opened it after the agent asked). Nothing of what is in it.
+  grant(a) {
+    const id = String(a.window || (a.front ? frontWindow() || '' : ''));
+    const w = id ? wm.get(id) : null;
+    if (!w) return { window: id, gone: true, lendable: false };
+    const app = appOfWindow(w);
+    if (!allowed(a.allow, app) || w.minimized) return { window: id, gone: false, lendable: false };
+    // the outer frame (lordWin, where a person-only app's handsDeny is), never the inner node below it: lord-server lends
+    // what is under the roots it marks, so a root under that handsDeny lent nothing (ws186 QA, a lent Backups window)
+    const frame = (wm.shellNode && wm.shellNode(id)) || wm.frameNode(id);
+    const fi = frame ? instanceOf(frame) : null;
+    const surfaces = windowSurfaces(id);
+    const keys = new Set();
+    let seen = 0;
+    const walk = (n, d) => {
+      if (!n || d > 200 || ++seen > 20000 || hardDenied(n) || own(n.props, 'protected')) return;
+      if (softDenied(n)) { const k = own(n.props, 'handsSurface'); keys.add(typeof k === 'string' && /^[a-z0-9:_-]{1,64}$/.test(k) ? k : 'surface'); }
+      for (let c = n.first; c; c = c.next) walk(c, d + 1);
+    };
+    if (fi) walk(fi, 0);
+    for (const n of surfaces) walk(n, 0);
+    // the frame itself, or what holds it, never handsDeny true; an app that is person-only must be one the person may lend
+    const hard = !!w.protected || (appDenied(app) && !appLendable(app)) || !fi || reachUp(fi, id).reach === 'never';
+    const sheets = (wm.sheetNodes ? wm.sheetNodes(id) : []).filter((n) => typeof n === 'number' && n > 0);
+    const nodes = [frame, ...sheets, ...surfaces.map((n) => n.id)].filter((n) => typeof n === 'number' && n > 0).slice(0, 12);
+    return { window: id, app, gone: false, lendable: !hard && keys.size > 0 && nodes.length > 0, key: [...keys].sort().join(' ').slice(0, 256), nodes };
+  },
+  // (0.8.9.6.3) handoff's app: which lendable person-only app or Settings page the agent named (its id), never opened
+  // here: the card opens it at the person's press (openLendTarget). Nothing else of it goes back.
+  lendApp(a) {
+    const id = lendTarget(lendTargets(), a.app, settingsNames());
+    if (!id) return { error: 'not-found' };
+    if (!allowed(a.allow, id.split(':')[0])) return { error: 'allowlist' };
+    return { app: id };
+  },
   ready(a) {
     let id = String(a.window || '');
     const l = launches.get(id);
@@ -439,24 +529,311 @@ function PromptBtn({ label, primary, onClick }) {
     h(Text, { style: { fontSize: 13, fontWeight: 600, color: '#fff' } }, label));
 }
 
-// one pill at the top of every display while an agent is connected and granted
+// the banner's eye (0.8.9.6.3): the person hides the agent's idle cursor (lord.hands.hideCursor, refused to an agent's
+// input); lord-server shows it again by itself at the agent's next action and says so (status cursor 'shown')
+export function hideHandsCursor() { const a = api(); if (a && typeof a.hideCursor === 'function') { try { a.hideCursor(); } catch (e) { /* refused */ } } refreshHands(); }
+// an eye drawn with views: open while the cursor shows, crossed out while the person hid it
+function EyeGlyph({ off, color }) {
+  return h(View, { style: { width: 16, height: 16, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' } },
+    h(View, { style: { width: 15, height: 9, borderRadius: 5, border: `1.5px solid ${color}`, alignItems: 'center', justifyContent: 'center' } },
+      h(View, { style: { width: 4, height: 4, borderRadius: 2, backgroundColor: color } })),
+    off ? h(View, { style: { position: 'absolute', width: 17, height: 1.5, backgroundColor: color, transform: 'rotate(-40deg)' } }) : null);
+}
+function CursorEye({ hidden, who }) {
+  const [hover, setHover] = useState(false);
+  const label = hidden ? t('hands.banner.cursorHidden', { client: who }) : t('hands.banner.hideCursor', { client: who });
+  return h(View, { onClick: hidden ? undefined : hideHandsCursor, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
+    accessibilityRole: 'button', accessibilityLabel: label,
+    style: { width: 28, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center',
+      backgroundColor: hover && !hidden ? 'rgba(255,255,255,0.32)' : 'rgba(255,255,255,0.18)' } },
+  h(EyeGlyph, { off: hidden, color: '#ffffff' }),
+  hover ? h(View, { style: { position: 'absolute', top: 30, end: 0, width: 260, paddingVertical: 5, paddingHorizontal: 9, borderRadius: 7,
+    backgroundColor: 'rgba(30,20,40,0.95)', pointerEvents: 'none' } },
+  h(Text, { style: { fontSize: 11, color: '#ffffff', textAlign: 'start', lineHeight: 1.3 } }, label)) : null);
+}
+
+// one pill at the top of every display while an agent is connected and granted (with the lent window, if any: whose,
+// how long, Take back and +15 min); a card of its own while the agent has handed the turn to the person. Its eye hides
+// the agent's idle cursor until its next action (the person's only).
 export function HandsBanner() {
   const st = useStore(handsStatus);
+  useStore(windows);
   const active = (st.clients || []).filter((c) => c.state === 'granted');
+  const turn = st.turn && typeof st.turn === 'object' && active.find((c) => c.bus === st.turn.bus) ? st.turn : null;
+  const grant = st.grant && typeof st.grant === 'object' && active.find((c) => c.bus === st.grant.bus) ? st.grant : null;
+  // the person's attention once, when the turn becomes theirs
+  const turnKey = turn ? `${turn.bus}|${turn.message}` : '';
+  useEffect(() => {
+    if (turnKey) { try { sound.play('chime'); } catch (e) { /* no sound */ } }
+  }, [turnKey]);
+  // the lent window's time left, counted down between lord-server's word (it ends it itself at 0)
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!grant) return undefined;
+    const id = setInterval(() => tick((n) => n + 1), 15000);
+    return () => clearInterval(id);
+  }, [grant ? grant.id : 0]);
   if (!active.length) return null;
   const who = [...new Set(active.map(clientName))].join(', ');
   const ds = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height }];
-  return h(Fragment, null, ds.map((d) => h(View, {
+  // (0.8.9.6.3) the person's turn: the pill stays (it is what says Hands is on), waiting, with Stop; the card below it
+  // carries the turn and the lent window's line
+  const waiting = turn ? clientName(active.find((c) => c.bus === turn.bus)) : '';
+  const pillGrant = turn ? null : grant;
+  const lentTitle = pillGrant ? cut(String(windowTitle(wm.get(pillGrant.window)) || pillGrant.window), 40) : '';
+  return h(Fragment, null, turn ? h(HandsTurn, { turn, grant, client: waiting }) : null, ds.map((d) => h(View, {
     key: d.id, handsDeny: true,
-    style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - 210, width: 420, height: 34, flexDirection: 'row', alignItems: 'center',
-      gap: 10, paddingHorizontal: 14, borderRadius: 17, backgroundColor: 'rgba(191,90,242,0.95)', boxShadow: '0 6px 18px rgba(0,0,0,0.35)' },
+    style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - (pillGrant ? 300 : 230), width: pillGrant ? 600 : 460, gap: 4,
+      paddingVertical: pillGrant ? 6 : 0, borderRadius: 17, backgroundColor: 'rgba(191,90,242,0.95)', boxShadow: '0 6px 18px rgba(0,0,0,0.35)' },
   },
-  h(View, { style: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' } }),
-  h(Text, { style: { flex: 1, fontSize: 12, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' } },
-    t('hands.banner.using', { client: who })),
-  h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' } }, t('hands.banner.panic')),
-  h(View, { onClick: stopHands, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
-    h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop'))))));
+  h(View, { style: { height: 34, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14 } },
+    h(View, { style: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#fff' } }),
+    h(Text, { style: { flex: 1, fontSize: 12, fontWeight: 600, color: '#fff', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', textAlign: 'start' } },
+      turn ? t('hands.banner.waiting', { client: cut(waiting, 40) }) : t('hands.banner.using', { client: who })),
+    h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.8)', whiteSpace: 'nowrap' } }, t('hands.banner.panic')),
+    st.cursor === 'shown' || st.cursor === 'hidden' ? h(CursorEye, { hidden: st.cursor === 'hidden', who }) : null,
+    h(View, { onClick: stopHands, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: '#fff' } },
+      h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#6b21a8' } }, t('hands.banner.stop')))),
+  pillGrant ? h(GrantLine, { grant: pillGrant, title: lentTitle, client: clientName(active.find((c) => c.bus === pillGrant.bus)), dark: false }) : null)));
+}
+
+// the lent window, said plainly, with the person's Take back and +15 min (lord.hands.revoke, lord.hands.renew)
+export function revokeGrant() { const a = api(); if (a && typeof a.revoke === 'function') { try { a.revoke(); } catch (e) { /* gone */ } } refreshHands(); }
+export function renewGrant() { const a = api(); if (a && typeof a.renew === 'function') { try { a.renew(); } catch (e) { /* refused */ } } refreshHands(); }
+function GrantLine({ grant, title, client, dark }) {
+  const mins = Math.max(1, Math.ceil(Math.max(0, Number(grant.left) || 0) / 60));
+  const fg = dark ? '#2b2110' : '#ffffff';
+  return h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, minHeight: 26 } },
+    h(Text, { style: { flex: 1, fontSize: 12, color: '#ffffff', textAlign: 'start', lineHeight: 1.3 } },
+      `${t('hands.grant.preparing', { client: cut(client, 40), title })} · ${t('hands.grant.left', { minutes: mins })}`),
+    h(View, { onClick: renewGrant, style: { paddingHorizontal: 10, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' } },
+      h(Text, { style: { fontSize: 12, fontWeight: 600, color: '#ffffff', whiteSpace: 'nowrap' } }, t('hands.grant.renew'))),
+    h(View, { onClick: revokeGrant, style: { paddingHorizontal: 12, height: 24, borderRadius: 12, justifyContent: 'center', backgroundColor: dark ? AMBER : '#ffffff' } },
+      h(Text, { style: { fontSize: 12, fontWeight: 700, color: dark ? fg : '#6b21a8', whiteSpace: 'nowrap' } }, t('hands.grant.revoke'))));
+}
+
+// Handoff: the person's turn. Amber, not the working pill's violet, so it reads as a different state at a glance. The
+// agent's message is its own words, plain text, as numbered steps, cut, under a line that says whose they are; nothing
+// in it can look like LordOS's own text. "Done, continue" hands the turn back (lord.hands.resume, refused natively to an
+// agent's input; the agent can't reach this layer anyway, and it can't click or type at all while the turn is the
+// person's). One card, on the display of the marked control or of the step's window (else the main one), never over the
+// marker; the person can drag it anywhere (kept for the session). The marker: a pulsing amber ring above everything on
+// the control to press, taking no clicks. When the person's own press lands on it (lord-server's word, turn.pressed: their
+// input only, never an agent's), the ring there flashes once and fades, the same pulsing ring moves to the card's Done and
+// the card says so: the turn still ends only on their Done (or a detection), never by itself. "Let Claude prepare this
+// window" (Handoff2 asking to lend it): the person's own tap (lord.hands.grant, refused to an agent's input).
+const AMBER = '#ffb020';
+const CARD_W = 520;
+// where the person dragged the card (this session): display id → {x, y} on that display, and 'cur' → the display they
+// dragged it to during this turn (a new turn starts on the marked control's display again, at its remembered place)
+const cardAt = new Map();
+const PILL_H = 40;                        // the pill's height from the display's top: the card starts below it
+export function resumeHands() { const a = api(); if (a && typeof a.resume === 'function') { try { a.resume(); } catch (e) { /* refused or gone */ } } refreshHands(); }
+export function grantHands(win) {
+  const a = api();
+  let r = -1;
+  if (a && typeof a.grant === 'function') { try { r = win ? a.grant(win) : a.grant(); } catch (e) { r = -1; } }
+  refreshHands();
+  return r;
+}
+// (0.8.9.6.3) handoff's app: the lendable person-only apps and Settings pages, with the names the person sees
+const settingsNames = () => { const x = getApp('settings'); return ['Settings', x ? appName(x) : ''].filter(Boolean); };
+function lendTargets() {
+  const out = LENDABLE_APPS.map((id) => { const x = getApp(id); return { id, names: [x ? appName(x) : '', x && x.name].filter(Boolean) }; });
+  for (const p of LENDABLE_SETTINGS) out.push({ id: `settings:${p}`, names: [t(`settings.section.${p}`)].filter((n) => n && n !== `settings.section.${p}`) });
+  return out;
+}
+// what the card calls it: "Backups", "Settings › Network"
+export function lendTargetName(id) {
+  const s = String(id || '');
+  if (s.startsWith('settings:')) { const x = getApp('settings'); return `${x ? appName(x) : 'Settings'} › ${t(`settings.section.${s.slice(9)}`)}`; }
+  const x = getApp(s);
+  return x ? appName(x) : s;
+}
+// the person's press on "Open <app> and let <agent> prepare it": LordOS opens it (never the agent), then lends that
+// window as soon as it is laid out (lord.hands.grant with its id: lord-server checks it is that app's, or that page's)
+export function openLendTarget(id, done) {
+  const s = String(id || '');
+  if (!LENDABLE_APPS.includes(s) && !(s.startsWith('settings:') && LENDABLE_SETTINGS.includes(s.slice(9)))) { done(-1); return; }
+  let win = null;
+  try { win = s.startsWith('settings:') ? wm.open('settings', { args: { section: s.slice(9), nonce: Date.now() } }) : wm.open(s); } catch (e) { win = null; }
+  if (!win) { done(-2); return; }
+  let tries = 0;
+  const step = () => {
+    const r = grantHands(win);
+    if (r === -2 && ++tries < 25) { setTimeout(step, 160); return; }      // not laid out yet: a few frames more (4 s at most)
+    done(r);
+  };
+  setTimeout(step, 60);
+}
+// the agent's steps: its lines, at most 6, each cut; a number of its own before each when there are several
+export function turnSteps(message) {
+  const lines = String(message || '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 6);
+  return lines.map((l) => cut(lines.length > 1 ? l.replace(/^\(?\d{1,2}[.)]\s+/, '') : l, 140));
+}
+const inside = (d, x, y) => x >= d.x && x < d.x + d.w && y >= d.y && y < d.y + d.h;
+// the display a point is on, else the nearest one (a point in the gap beside a shorter display)
+export function displayAt(ds, x, y) {
+  const list = ds.length ? ds : [{ id: 0, x: 0, y: 0, w: 1280, h: 800 }];
+  const hit = list.find((d) => inside(d, x, y));
+  if (hit) return hit;
+  const dist = (d) => Math.hypot(Math.max(d.x - x, 0, x - (d.x + d.w)), Math.max(d.y - y, 0, y - (d.y + d.h)));
+  return list.reduce((a, b) => (dist(b) < dist(a) ? b : a));
+}
+// a drag of the card to (x, y): kept for the display under the card's top middle, wherever that is
+export function cardDragTo(ds, at, x, y, w) {
+  const d = displayAt(ds, x + Math.round((w || CARD_W) / 2), y + 10);
+  at.set(d.id, { x, y });
+  at.set('cur', d.id);
+  return d;
+}
+const meets = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+// where the card goes: its display, the person's place for it there or the top middle, moved off the marker
+export function cardPlace(ds, { mark, win, h: ch, at }) {
+  const list = ds.length ? ds : [{ id: 0, x: 0, y: 0, w: 1280, h: 800 }];
+  const main = list.find((d) => d.main) || list[0];
+  const mc = mark ? [mark.x + mark.w / 2, mark.y + mark.h / 2] : null;
+  const wc = win ? [win.x + win.w / 2, win.y + win.h / 2] : null;
+  const cur = at && at.get ? list.find((x) => x.id === at.get('cur')) : null;
+  const d = cur || (mc && list.find((x) => inside(x, mc[0], mc[1]))) || (wc && list.find((x) => inside(x, wc[0], wc[1]))) || main;
+  const w = Math.min(CARD_W, d.w - 24);
+  const clamp = (p) => ({ x: Math.max(d.x, Math.min(d.x + d.w - w, p.x)), y: Math.max(d.y, Math.min(d.y + d.h - Math.min(ch, d.h), p.y)) });
+  const kept = at && at.get ? at.get(d.id) : null;
+  if (kept) return { display: d, w, ...clamp(kept) };
+  let p = { x: d.x + Math.round((d.w - w) / 2), y: d.y + PILL_H + 8 };
+  if (mark) {
+    const m = { x: mark.x - 28, y: mark.y - 28, w: mark.w + 56, h: mark.h + 56 };
+    const tries = [p, { x: p.x, y: d.y + d.h - ch - 12 }, { x: d.x + 12, y: p.y }, { x: d.x + d.w - w - 12, y: p.y },
+      { x: d.x + 12, y: d.y + d.h - ch - 12 }, { x: d.x + d.w - w - 12, y: d.y + d.h - ch - 12 }];
+    p = tries.find((q) => !meets({ ...clamp(q), w, h: ch }, m)) || tries[1];
+  }
+  return { display: d, w, ...clamp(p) };
+}
+// the pulse: on and off every 650 ms (the marker, and the ring on Done once the marked control was pressed)
+function usePulse() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const id = setInterval(() => setOn((v) => !v), 650);
+    return () => clearInterval(id);
+  }, []);
+  return on;
+}
+// the "taken" flash where the marker was: a filled ring that fades out in about half a second, then nothing
+function TurnTaken({ mark }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setStep((n) => n + 1), 90);
+    return () => clearInterval(id);
+  }, []);
+  if (step >= 6) return null;
+  const pad = 8, a = 1 - step / 6;
+  const bw = Math.max(mark.w, 20) + 2 * pad, bh = Math.max(mark.h, 20) + 2 * pad;
+  return h(View, { handsDeny: true, style: { position: 'absolute', left: mark.x + mark.w / 2 - bw / 2, top: mark.y + mark.h / 2 - bh / 2,
+    width: bw, height: bh, borderRadius: Math.min(bw, bh) / 2, opacity: a, pointerEvents: 'none',
+    border: `4px solid ${AMBER}`, backgroundColor: 'rgba(255,176,32,0.35)' } });
+}
+// the ring on the card's Done after the marked control was pressed: the same pulsing amber ring, around the button
+function DoneRing() {
+  const on = usePulse();
+  return h(View, { style: { position: 'absolute', left: -7, top: -7, right: -7, bottom: -7, borderRadius: 21, pointerEvents: 'none',
+    border: `${on ? 4 : 3}px solid ${AMBER}`, boxShadow: `0 0 12px rgba(255,176,32,${on ? 0.8 : 0.45})` } });
+}
+function TurnMarker({ mark }) {
+  const on = usePulse();
+  const pad = 8, ring = on ? 4 : 3;
+  const bw = Math.max(mark.w, 20) + 2 * pad, bh = Math.max(mark.h, 20) + 2 * pad;
+  const x = mark.x + mark.w / 2 - bw / 2, y = mark.y + mark.h / 2 - bh / 2;
+  return h(View, { handsDeny: true, style: { position: 'absolute', left: x - 6, top: y - 6, width: bw + 12, height: bh + 12, pointerEvents: 'none' } },
+    h(View, { style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: Math.min(bw, bh) / 2 + 6,
+      border: `2px solid rgba(255,176,32,${on ? 0.55 : 0.2})`, pointerEvents: 'none' } }),
+    h(View, { style: { position: 'absolute', left: 6, top: 6, width: bw, height: bh, borderRadius: Math.min(bw, bh) / 2,
+      border: `${ring}px solid ${AMBER}`, boxShadow: '0 0 12px rgba(255,176,32,0.8)', pointerEvents: 'none' } }));
+}
+function HandsTurn({ turn, grant, client }) {
+  const [, moved] = useState(0);
+  const drag = useRef(null);
+  const [pic, setPic] = useState(null);
+  const ds = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height, main: true }];
+  const steps = turnSteps(turn.message);
+  const mark = turn.mark && typeof turn.mark === 'object' && [turn.mark.x, turn.mark.y, turn.mark.w, turn.mark.h].every(Number.isFinite) ? turn.mark : null;
+  // the picture: lord-server's own capture of the window with the marker on it (never anything the agent sent)
+  useEffect(() => {
+    const a = api();
+    if (!turn.picture || !a || typeof a.turnPicture !== 'function') { setPic(null); return; }
+    try { setPic(a.turnPicture()); } catch (e) { setPic(null); }
+  }, [turn.picture]);
+  // the window to lend: the step's, or (none named) the one in front when the person taps
+  const lendId = turn.lend && !turn.lendFront && !turn.app ? turn.window : null;
+  const lendWin = lendId ? wm.get(lendId) : null;
+  const win = turn.window ? wm.get(turn.window) : null;
+  const pw = pic ? Math.min(pic.width, CARD_W - 40) : 0, ph = pic ? Math.round(pic.height * (pw / Math.max(1, pic.width))) : 0;
+  const ch = 132 + steps.length * 19 + (mark ? 26 : 0) + (ph ? ph + 8 : 0) + (turn.lend ? 64 : 0) + (grant ? 30 : 0);
+  const place = cardPlace(ds, { mark, win: win ? shownFrame(win) : null, h: ch, at: cardAt });
+  useEffect(() => {
+    const offMove = addListener('pointermove', (e) => {
+      const g = drag.current;
+      if (!g) return;
+      // to any display: the one under the card's top middle takes it (clamped there)
+      const sd = screen.displays.length ? screen.displays : [{ id: 0, x: 0, y: 0, w: screen.width, h: screen.height, main: true }];
+      cardDragTo(sd, cardAt, g.x + e.x - g.px, g.y + e.y - g.py, g.w);
+      moved((n) => n + 1);
+    });
+    const offUp = addListener('pointerup', () => { drag.current = null; });
+    return () => { offMove(); offUp(); };
+  }, []);
+  // a new turn: on the marked control's (or the window's) display again, not where the last one was dragged to
+  useEffect(() => { cardAt.delete('cur'); }, [`${turn.bus}|${turn.message}`]);
+  const [failed, setFailed] = useState(false);
+  const onGrant = () => { if (grantHands() === -2) setFailed(true); };
+  const [opening, setOpening] = useState(false);
+  const appId = typeof turn.app === 'string' && turn.app ? turn.app : '';
+  const appLabel = appId ? cut(lendTargetName(appId), 40) : '';
+  const onOpenApp = () => { if (opening) return; setOpening(true); openLendTarget(appId, (r) => { setOpening(false); if (r !== 0) setFailed(true); }); };
+  const lentTitle = grant ? cut(String(windowTitle(wm.get(grant.window)) || grant.window), 40) : '';
+  const pressed = !!(mark && turn.pressed === true);
+  return h(Fragment, null,
+    mark && !pressed ? h(TurnMarker, { mark }) : null,
+    mark && pressed ? h(TurnTaken, { mark }) : null,
+    h(View, {
+      handsDeny: true,
+      style: { position: 'absolute', top: place.y, left: place.x, width: place.w, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
+        borderRadius: 14, backgroundColor: '#2b2110', border: `2px solid ${AMBER}`, boxShadow: '0 10px 30px rgba(0,0,0,0.5)' },
+    },
+    // the header: the handle the person drags the card by
+    h(View, { onMouseDown: (e) => { drag.current = { x: place.x, y: place.y, w: place.w, px: e.x, py: e.y }; },
+      style: { flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'move' } },
+      h(View, { style: { width: 10, height: 10, borderRadius: 5, backgroundColor: AMBER } }),
+      h(Text, { style: { flex: 1, fontSize: 14, fontWeight: 700, color: AMBER, textAlign: 'start' } }, t('hands.turn.title')),
+      h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', whiteSpace: 'nowrap' } }, t('hands.banner.panic'))),
+    h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'start' } }, t('hands.turn.from', { client: cut(client, 48) })),
+    h(View, { style: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, gap: 3, backgroundColor: 'rgba(255,255,255,0.08)' } },
+      ...steps.map((l, i) => h(Text, { key: i, style: { fontSize: 13, color: '#ffffff', textAlign: 'start', lineHeight: 1.35 } },
+        steps.length > 1 ? `${i + 1}. ${l}` : l))),
+    pic && ph ? h(Image, { pixels: pic, accessibilityLabel: t('hands.turn.picture'),
+      style: { width: pw, height: ph, borderRadius: 6, alignSelf: 'center', border: '1px solid rgba(255,255,255,0.2)' } }) : null,
+    // the agent's request, said as its own (the ring is drawn by LordOS, the ask is the agent's)
+    mark ? h(Text, { style: { fontSize: 13, fontWeight: 700, color: AMBER, textAlign: 'start' } },
+      pressed ? t('hands.turn.pressed') : t('hands.turn.markedBy', { client: cut(client, 40) })) : null,
+    h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.7)', textAlign: 'start', lineHeight: 1.35 } }, t('hands.turn.paused')),
+    // lending: a named window by its title; none named, the one the person brings to the front (named only when they
+    // press, never the one in front now: often the agent's own terminal); an app, LordOS opens it at their press
+    turn.lend ? h(View, { style: { gap: 4, marginTop: 2 } },
+      h(Text, { style: { fontSize: 11, color: 'rgba(255,255,255,0.75)', textAlign: 'start', lineHeight: 1.35 } },
+        failed ? (appId ? t('hands.turn.openAppFail', { app: appLabel }) : t('hands.turn.grantFail'))
+          : appId ? t('hands.turn.openAppNote', { client: cut(client, 40), app: appLabel })
+            : turn.lendFront ? t('hands.turn.grantNoteFront', { client: cut(client, 40) })
+              : t('hands.turn.grantNote', { client: cut(client, 40), title: cut(String(lendWin ? windowTitle(lendWin) : '') || '—', 40) })),
+      h(View, { onClick: appId ? onOpenApp : onGrant, style: { alignSelf: 'flex-start', paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center',
+        border: `1px solid ${AMBER}`, backgroundColor: 'rgba(255,176,32,0.15)', opacity: opening ? 0.6 : 1 } },
+        h(Text, { style: { fontSize: 12, fontWeight: 700, color: AMBER } },
+          appId ? t('hands.turn.openApp', { client: cut(client, 32), app: appLabel }) : t('hands.turn.grant', { client: cut(client, 32) })))) : null,
+    grant ? h(GrantLine, { grant, title: lentTitle, client, dark: true }) : null,
+    h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: pressed ? 8 : 2, marginEnd: pressed ? 6 : 0 } },
+      h(View, { onClick: stopHands, style: { paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' } },
+        h(Text, { style: { fontSize: 12, fontWeight: 600, color: '#ffffff' } }, t('hands.banner.stop'))),
+      h(View, { onClick: resumeHands, style: { paddingHorizontal: 16, height: 28, borderRadius: 14, justifyContent: 'center', backgroundColor: AMBER } },
+        pressed ? h(DoneRing, null) : null,
+        h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#2b2110' } }, t('hands.turn.done'))))));
 }
 
 // The agent's cursor: built once, out of React's sight, then only lord-server moves it. Violet arrow (a rounded tip at the

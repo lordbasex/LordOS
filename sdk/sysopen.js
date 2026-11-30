@@ -12,12 +12,17 @@
 //   revealPath(path)               Files on the folder that holds path
 //   openFolder(path)               Files on the folder itself (Machines' Open Transfer Folder)
 //   "launch" broker event          one of these apps opens another one with args (no paths).
+//   openGuidePage(key)             one of Mail's app-password pages (sdk/mailguidemodel.js) in the default browser. An
+//                                  isolated app has no lord.apps.launchUri: it asks the session with a "launch" to Mail
+//                                  carrying only { guidePage: key }, and the session opens that key's fixed address from
+//                                  its own table, never an address the app sends (anything else is dropped).
 import { wm, getApp } from './windows.js';
 import * as fs from './fs.js';
 import { defaultOpenerId, defaultFor, nativeOf } from './defaults.js';
 import { events as calendarEvents } from './calendar.js';
 import { books as addressBooks, contacts } from './contacts.js';
 import { runsCode } from './runscode.js';
+import { guidePageUrl } from './mailguidemodel.js';
 
 export const revealPath = (path) => wm.open('files', { new: true, args: { path: fs.parent(path), select: fs.basename(path), nonce: Date.now() } });
 export const openFolder = (path) => wm.open('files', { new: true, args: { path, nonce: Date.now() } });
@@ -72,13 +77,25 @@ export function openFileWithApps(path, name, opts = {}) {
   return revealPath(path);
 }
 
+// Mail's app-password guide: the page for that key, or false (no browser, or not one of the guide's pages)
+export function openGuidePage(key) {
+  if (!guidePageUrl(key)) return false;
+  if (typeof lord !== 'undefined' && typeof lord.appId === 'string' && lord.broker && typeof lord.broker.openApp === 'function') {
+    try { return !!lord.broker.openApp('mail', JSON.stringify({ guidePage: key }), false); } catch (e) { return false; }
+  }
+  return openUrl(guidePageUrl(key));
+}
+
 // the session side (privacy.js forwards these broker events here)
 const SYSTEM_APPS = ['mail', 'calendar', 'contacts', 'reminders'];
 if (typeof globalThis !== 'undefined') {
   globalThis.__lordSysOpen = (kind, data) => {
     if (!data) return;
     if (kind === 'mailopen' && typeof data.path === 'string') openFileWithApps(data.path, data.name, { untrusted: true });
-    else if (kind === 'launch' && SYSTEM_APPS.includes(data.app) && getApp(data.app)) {
+    else if (kind === 'launch' && data.app === 'mail' && data.args && typeof data.args === 'object' && 'guidePage' in data.args) {
+      const url = guidePageUrl(data.args.guidePage);      // only the guide's own fixed pages; the window doesn't open
+      if (url) openUrl(url);
+    } else if (kind === 'launch' && SYSTEM_APPS.includes(data.app) && getApp(data.app)) {
       const args = data.args && typeof data.args === 'object' ? data.args : {};
       wm.open(data.app, data.new ? { new: true, args } : { args });
     }

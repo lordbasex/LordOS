@@ -50,6 +50,22 @@ top of the SDK: it doesn't use CodeMirror or Monaco, nor vendored TextMate gramm
   opened or saved, newest first, kept in `settings.json` as `editor.recent` (`apps/editor/recent.js`).
   A file that is not there now is greyed out, and one that is gone when chosen leaves the list. Two
   files with the same name show their folder. *Clear menu* empties the list.
+- **Soft wrap (GitHub #264, since 0.8.9.6.3):** View → **Wrap Long Lines**, off by default (the editor
+  behaves as before: one row per line and the horizontal scroll bar). The choice is remembered per user
+  (`settings.json` `editor.wrap`). With it on, a long line wraps at the window's width at the last space or tab that fits
+  (a word longer than the row is cut between characters, never inside a surrogate pair or before a combining mark), the
+  horizontal bar goes away, and:
+  - ↑ ↓ and Page Up/Down move by visual row, keeping the caret's x inside the row;
+  - Home and End go to the start or end of the visual row, and a second press to the logical line's (Home then
+    toggles between the indentation and column 1 as before);
+  - a click, a drag, the selection, the find bar's matches, the current-line band (all rows of the line) and the caret
+    follow the rows; the line number is drawn once, on the line's first row; Go to Line (❖L) scrolls to the line's
+    first row;
+  - no caret affinity: an offset at a break belongs to the row it starts, so End (and ↓) on a row followed by another
+    stop just before the row's last character (usually the space it broke at);
+  - tabs keep the logical line's tab stops on every row; right-to-left text breaks in logical order and each row is
+    drawn by the text engine as an unwrapped line was;
+  - ⌥drag column selection stays by logical line.
 - **App menus** (in the theme's bar; in Classic, since 0.8.5, in a strip under the window's title
   bar): File, Edit, View and Go, with their shortcuts.
 - **Input methods:** the editor registers with `ime.attach`, so Japanese, Chinese and Korean
@@ -113,6 +129,12 @@ on the theme's mode.
   - **columns:** computed with the width of one cell, measured with `lord.measureText`; wide
     characters (CJK, emoji) are measured for real;
   - **direction:** the text area uses `direction: 'ltr'` even when the UI is in Arabic or Hebrew.
+- `wrapmodel.js` — soft wrap, pure (`server/tests/editor_wrap_test.mjs`): `wrapBreaks` gives where each visual
+  row of a line starts (a printable-ASCII line is broken by arithmetic over cells and `lastIndexOf`; anything else
+  character by character with `lord.measureText` widths), and `createWrapIndex` keeps each line's breaks and a prefix
+  sum of rows: a sync after an edit wraps again only the lines whose text changed (also when lines were inserted or
+  removed above), a new width or tab size wraps them all, and a visual row is found by binary search. Only the visual
+  rows in sight (plus 6 above and below) are drawn.
 - `index.jsx` — the window: tabs, project, search, dialogs, menus and status bar.
 
 For the editor, these were added to the system:
@@ -143,9 +165,15 @@ For the editor, these were added to the system:
   lord-server; `/tmp/qjsrun` on the VM): multiple cursors, grouped undo, position mapping, CRLF,
   «modified» after undo, and the language states.
 
+- **Soft wrap (Node, `editor_wrap_test.mjs`):** indexing a 10,000-line file (1 line in 7 a 230-character comment, at
+  60 columns: 14,288 rows) took 4.7 ms, and re-indexing after an edit 0.7 ms. In the headless scene
+  (`tests/app_scene_headless.sh editor_wrap_scene`, the real engine on the CPU path) a 10,000-line file with long
+  comments, strings, Arabic and CJK opens wrapped, ↓ moves by visual row, End stops at the row and then the line, and
+  Go to Line reaches line 9001 (en and ar).
+
 ## Pending
 
-- Soft wrap, code folding and a minimap.
+- Code folding and a minimap.
 - TextMate `.tmLanguage` grammars, bundles and snippets with tab stops.
 - Find in the whole project.
 - Encodings other than UTF-8.

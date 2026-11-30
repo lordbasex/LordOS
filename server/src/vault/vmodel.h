@@ -32,6 +32,7 @@ typedef struct {
     char *x;                  /* extra JSON (object): keyring data, etc. */
     char *fold;               /* search text (lowercase, no accents) */
     uint8_t pwhash[16];       /* BLAKE2b of the password (to find duplicates); all zero if none */
+    int sealed;               /* a keyring item of a sealed owner (vm_owner_sealed), from x.kr.owner (vm_refresh) */
 } VEntry;
 
 typedef struct {
@@ -54,7 +55,14 @@ int   vm_remove(VModel *m, const char *id);               /* delete permanently 
 void  vm_entry_free(VEntry *e);
 const char *vm_field(const VEntry *e, const char *key);   /* value of the first field with that key */
 const char *vm_field_type(const VEntry *e, const char *type);   /* value of the first field of that type */
-void  vm_refresh(VEntry *e);                              /* recomputes fold and pwhash */
+void  vm_refresh(VEntry *e);                              /* recomputes fold, pwhash and sealed */
+/* Sealed keyring owners (docs/PASSWORDS.md "Sealed items"): items only lord-server's own C code reaches, by their exact
+ * owner (keyring.c). No app, no admin request, no share, no listing and no generic vault operation sees them; the
+ * generic operations of the vault (list, get, reveal, save, search, export, report…) skip them (vault.c). Today one:
+ * "mail-oauth", Mail's Microsoft sign-in refresh tokens (src/mail/mailoauth.c). */
+int   vm_owner_sealed(const char *owner);
+/* whether the UI JSON entry at tok would be a sealed item (its "x".kr.owner) */
+int   vm_ui_sealed(const Vj *j, int tok);
 void  vm_new_id(char out[33]);
 
 /* JSON of an entry (for the UI). reveal: 0 = hidden fields without value ("has":true),

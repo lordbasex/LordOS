@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Connectada",
   "wifi.connect": "Connecta",
   "wifi.notInRange": "Fora d’abast",
-  "wifi.knownFooter": "LordOS s’uneix tot sol a una xarxa desada quan és a l’abast. Oblida elimina la xarxa i la seva contrasenya d’aquest ordinador."
+  "wifi.knownFooter": "LordOS s’uneix tot sol a una xarxa desada quan és a l’abast. Oblida elimina la xarxa i la seva contrasenya d’aquest ordinador.",
+  "wifi.joinHidden": "Connecta't a una xarxa oculta…",
+  "wifi.hiddenTitle": "Connecta't a una xarxa oculta",
+  "wifi.hiddenHint": "Una xarxa oculta no anuncia el seu nom. Escriu el nom exactament com està configurat al router, majúscules incloses.",
+  "wifi.ssid": "Nom de la xarxa",
+  "wifi.security": "Seguretat",
+  "wifi.secNone": "Cap",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "oculta",
+  "wifi.errSsidEmpty": "Escriu el nom de la xarxa.",
+  "wifi.errSsidChars": "El nom de la xarxa té caràcters que no es poden fer servir.",
+  "wifi.errSsidLong": "El nom de la xarxa és massa llarg: com a màxim 32 bytes (les lletres accentuades i els emojis n'ocupen més d'un).",
+  "wifi.errSecurity": "Tria la seguretat de la xarxa.",
+  "wifi.errPassChars": "La contrasenya té caràcters que no es poden fer servir.",
+  "wifi.errPassShort": "La contrasenya necessita almenys 8 caràcters.",
+  "wifi.errPassLong": "La contrasenya és massa llarga per a aquesta seguretat."
 }

@@ -16,7 +16,8 @@
 //   speechItems(getText)     [speechMenu(getText), '-'], or [] when it is off: to spread into a menu's items
 //   speechMenu(getText)      the Speech submenu (Start Speaking, Stop Speaking, Save as Audio…) for an Edit menu or a
 //                            context menu; null when reading aloud is off in Settings → AI
-//   useMenusWithSpeech(wid)  an app's menus, and for a Linux app's window an Edit menu with Speech (its own selection)
+//   useMenusWithSpeech(wid)  an app's menus, and for a Linux app's window an Edit menu with Speech (its own selection);
+//                            none in a theme that declares "windowMenu" (sdk/linuxmenurow.js): its own menus are the row
 //   voiceSettings()          Settings → AI → Voice: { enabled, shortcut, player, liveSpeech }, all on by default
 //
 // A Linux app's selection is its primary selection: lord-server reads it (lord.voice.speakSelection, holdSelection) and
@@ -30,6 +31,7 @@ import { windowAppName } from './apps.js';
 import { userDirs } from './media.js';
 import { voiceLabel, langOf } from './voicecatalog.js';
 import { webEditMenu } from './webapps.js';
+import { linuxMenuRowShown } from './linuxmenurow.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.voice) || null;
 // for a text too short to tell its language (say_language in server/src/tts/saytext.c): the interface's
@@ -250,12 +252,16 @@ export function speechItems(getText) {
 export function useMenusWithSpeech(wid) {
   const menus = useAppMenus(wid);
   useStore(settings, (s) => s.voice);    // Settings → AI turns it on and off
+  useStore(settings, (s) => s.linuxMenuRow);   // the window menu's "Show LordOS's menu row in this app"
   return menusWithSpeech(wid, menus);
 }
 // the same, read once (no subscription): win is the window, or { id, args } of one about to open (sdk/wayland.js sizes
 // a Linux window's frame by whether a theme's menu strip will show these)
 export function menusWithSpeech(wid, menus = appMenus.get()[wid] || null, win = wm.get(wid)) {
   if (!isLinux(wid)) return menus;
+  // (0.8.9.6.3) a Linux app's own menus are its only row in a theme that declares "windowMenu": Speech is in the
+  // window menu instead (sdk/windowmenu.js systemMenuItems), unless the person brought the row back for this app
+  if (win && !linuxMenuRowShown(win)) return menus;
   const sp = speechMenu(null);
   const edit = webEditMenu(win);
   if (!sp && !edit) return menus;

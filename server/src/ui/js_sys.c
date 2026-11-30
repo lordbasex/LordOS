@@ -50,6 +50,7 @@
 #include "../wl/drmlease.h"
 #include "../keyboard.h"
 #include "../fsops.h"
+#include "../fplent.h"
 #include "../fsasync.h"
 #include "../uilangenv.h"
 #include "../doc/wire.h"
@@ -1510,6 +1511,21 @@ static JSValue f_fs_trash_list(JSContext *c, JSValueConst this_val, int argc, JS
     return a.arr;
 }
 
+/* lord.fs.trashFullAsync() → req: whether any trash holds something, on an fsasync.c worker (the Dock's icon, #291);
+ * the answer comes as __lordFsReply(req, { full }) */
+static char *trash_full_job(const char *arg) {
+    (void)arg;
+    const char *j = fstrash_any() ? "{\"full\":true}" : "{\"full\":false}";
+    return strdup(j);
+}
+static JSValue f_fs_trash_full_async(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    char err[256] = "";
+    int req = fsasync_submit_fn(trash_full_job, "", err, sizeof err);
+    if (req < 0) return js_throw_line(c, err);
+    return JS_NewInt32(c, req);
+}
+
 static JSValue trash_id_op(JSContext *c, JSValueConst arg, int (*op)(const char *, char *, size_t)) {
     const char *id = JS_ToCString(c, arg);
     if (!id) return JS_EXCEPTION;
@@ -1877,6 +1893,7 @@ static const JSCFunctionListEntry fs_funcs[] = {
     JS_CFUNC_DEF("jobForget", 1, f_fs_job_forget),
     JS_CFUNC_DEF("trash", 1, f_fs_trash),
     JS_CFUNC_DEF("trashList", 0, f_fs_trash_list),
+    JS_CFUNC_DEF("trashFullAsync", 0, f_fs_trash_full_async),
     JS_CFUNC_DEF("restore", 1, f_fs_restore),
     JS_CFUNC_DEF("removeFromTrash", 1, f_fs_trash_remove),
     JS_CFUNC_DEF("emptyTrash", 0, f_fs_trash_empty),
@@ -2674,6 +2691,37 @@ static JSValue f_apps_launch_flatpak_with(JSContext *c, JSValueConst this_val, i
     return JS_NewBool(c, ok);
 }
 
+/* "Open with" through a lent copy (fplent.h): lord.apps.lentPending() → [{ token, app, name, folder }] (copies that
+ * couldn't be put back, also those of an earlier run); lentRecover(token) queues putting one back (a kept version when the
+ * original changed), lentDiscard(token) sending the copy to the Trash (true queued; a failure comes as the event); lentLabel(template) the kept version's name, "{name}" and
+ * "{app}" once each (sdk/flatpaklent.js, from t()). Nothing here names a path: only tokens lord-server made. */
+static JSValue f_apps_lent_pending(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    char *j = malloc(64 * 1024);
+    if (!j || fplent_pending_json(j, 64 * 1024) < 0) { free(j); return JS_NewArray(c); }
+    JSValue v = JS_ParseJSON(c, j, strlen(j), "<lent>");
+    free(j);
+    return v;
+}
+static JSValue lent_token_call(JSContext *c, int argc, JSValueConst *argv, int (*fn)(const char *)) {
+    const char *t = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int ok = t && fn(t) == 0;
+    if (t) JS_FreeCString(c, t);
+    return JS_NewBool(c, ok);
+}
+static JSValue f_apps_lent_recover(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    return lent_token_call(c, argc, argv, fplent_recover);
+}
+static JSValue f_apps_lent_discard(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    return lent_token_call(c, argc, argv, fplent_discard);
+}
+static JSValue f_apps_lent_label(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    return lent_token_call(c, argc, argv, fplent_set_label);
+}
+
 /* lord.apps.launchUri(id, uri): a vnc:// or rdp:// address for a Linux app that declares the scheme. */
 static JSValue f_apps_launch_uri(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
     (void)this_val; (void)argc;
@@ -2986,6 +3034,10 @@ static const JSCFunctionListEntry apps_funcs[] = {
     JS_CFUNC_DEF("flatpak", 1, f_apps_flatpak),
     JS_CFUNC_DEF("launchFlatpak", 1, f_apps_launch_flatpak),
     JS_CFUNC_DEF("launchFlatpakWith", 2, f_apps_launch_flatpak_with),
+    JS_CFUNC_DEF("lentPending", 0, f_apps_lent_pending),
+    JS_CFUNC_DEF("lentRecover", 1, f_apps_lent_recover),
+    JS_CFUNC_DEF("lentDiscard", 1, f_apps_lent_discard),
+    JS_CFUNC_DEF("lentLabel", 1, f_apps_lent_label),
     JS_CFUNC_DEF("launchUri", 2, f_apps_launch_uri),
     JS_CFUNC_DEF("actions", 2, f_apps_actions),
     JS_CFUNC_DEF("launchAction", 2, f_apps_launch_action),

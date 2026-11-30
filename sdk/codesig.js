@@ -1,7 +1,8 @@
 // codesig.js — verified system code (docs/SIGNING.md, "Verified system code").
 //
 //   codeStatus() → { state: 'verified' | 'development' | 'invalid' | 'unchecked', signed, release,
-//                    version, files, ms, reason, refused: [{ path, reason }] }
+//                    version, files, ms, reason, refused: [{ path, reason }],
+//                    packages: [{ name, version, signed, files, refused, reason }] }   (0.8.9.6.3, lordos-themes)
 //   reportRefusedCode()   one notification for each LordOS component that lord-server refused to load
 //                         because it no longer matches the signed manifest (called by startShell)
 //
@@ -12,7 +13,7 @@ import { wm } from './windows.js';
 
 export function codeStatus() {
   try { if (typeof lord.code?.status === 'function') return lord.code.status(); } catch (e) { /* app mode */ }
-  return { state: 'unchecked', signed: false, release: false, version: '', files: 0, ms: 0, reason: '', refused: [] };
+  return { state: 'unchecked', signed: false, release: false, version: '', files: 0, ms: 0, reason: '', refused: [], packages: [] };
 }
 
 export function reportRefusedCode() {

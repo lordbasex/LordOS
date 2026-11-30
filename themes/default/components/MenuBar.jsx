@@ -9,7 +9,7 @@
 // With a menu open, the pointer on another title opens that one (sdk/menunav.js barHover; #190). Every item takes the
 // bar's whole height, so the pointer pushed against the top of the display is on it (Fitts's law; #190: the 22 px
 // items, centered in the 28 px bar, left the top 3 px of the display on the bar itself, where a click did nothing).
-import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems } from '@lordos/sdk';
+import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -76,6 +76,12 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
   const appRefs = useRef({});
   const app = focused ? getApp(focused) : null;
   const extra = useMenusWithSpeech(focused) || [];
+  // (0.8.9.6.3, "Linux apps: one menu bar") a Linux app has its own menus in its window: the bar keeps its name and one
+  // menu, Window, with the window's options (sdk/windowmenu.js systemMenuItems), unless the person brought LordOS's
+  // menus back for that app (its window menu's "Show LordOS's menu row in this app")
+  const focusWin = focused ? wm.get(focused) : null;
+  const rowShown = useLinuxMenuRow(focusWin);
+  const linuxOnly = !!focusWin && ownMenusWindow(focusWin) && !rowShown;
   // Menu position: below the item that opened it (from its right edge in Arabic/Hebrew).
   const anchorX = (ref) => {
     if (!ref?.current) return direction() === 'rtl' ? area.x + area.w - 6 : area.x + 6;
@@ -91,7 +97,7 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
   const dim = !active;
   const close = () => setOpen(null);
   // the menus in the bar's order, for ← and → (keys: opened from the keyboard, its first row highlighted)
-  const order = ['logo', 'app', ...extra.map((m, i) => `app${i}`), 'window', 'help'];
+  const order = ['logo', 'app', ...extra.map((m, i) => `app${i}`), 'window', ...(linuxOnly ? [] : ['help'])];
   const refOf = (name) => refs[name] || { current: appRefs.current[name] };
   const step = (dir) => setOpen((o) => {
     if (!o) return o;
@@ -131,7 +137,7 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
     // the app menu under the app's name (About, Settings…, Hide, Quit; sdk/appcontrol.js)
     app: { items: app ? appMenuItems(focused) : [{ label: tr('shell.menu.about'), onClick: () => wm.open('about') }] },
     // Minimize, Zoom, Fill, Center, Move & Resize, Move to <display>, the open windows (sdk/windowmenu.js)
-    window: { items: windowMenuItems(app ? focused : null) },
+    window: { items: linuxOnly ? systemMenuItems(focused, { flavor: 'mac' }) : windowMenuItems(app ? focused : null) },
     help: { items: [
       ...(focused ? webHelpItems(focused) : []),
       ...(getApp('help') ? [{ label: tr('shell.help.open'), onClick: () => wm.open('help') }, { label: tr('shell.help.tour'), onClick: () => help.startTour() }, '-'] : []),
@@ -162,7 +168,7 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
           );
         })}
         <BarItem t={t} active={open?.name === 'window'} anchorRef={refs.window} onClick={() => toggle('window', refs.window)} onEnter={() => slide('window', refs.window)}><Label t={t} dim={dim}>{tr('shell.menu.window')}</Label></BarItem>
-        <BarItem t={t} active={open?.name === 'help'} anchorRef={refs.help} onClick={() => toggle('help', refs.help)} onEnter={() => slide('help', refs.help)}><Label t={t} dim={dim}>{tr('shell.menu.help')}</Label></BarItem>
+        {linuxOnly ? null : <BarItem t={t} active={open?.name === 'help'} anchorRef={refs.help} onClick={() => toggle('help', refs.help)} onEnter={() => slide('help', refs.help)}><Label t={t} dim={dim}>{tr('shell.menu.help')}</Label></BarItem>}
         <View style={{ flex: 1 }} />
         {bar.keyboard ? (
           <BarItem t={t} onClick={() => keyboard.next()}>

@@ -6086,6 +6086,47 @@ int wl_text_caret(float *x, float *y, float *w, float *h) {
     *h = (float)in[3];
     return 1;
 }
+/* Hands (docs/HANDS.md): an isolated LordOS app's window has no node tree here; its own engine tells the broker where its
+ * handsDeny and protected nodes are (BOP_HANDS_MARKS). Before they are asked, the agent's input the app hasn't taken yet
+ * is sent to it and it says its boxes again (brokersrv_hands_settle): what the agent's last click or key opened counts.
+ * 0 free, 1 handsDeny, 2 protected, -1 not settled in time. */
+#define HANDS_SETTLE_MS 250
+static int hands_settle(struct wl_client *c) {
+    int pid = (int)client_pid(c);
+    if (!brokersrv_is_app_pid(pid)) return 0;
+    /* its input first: the sync after it finds it waiting. A socket that can't take more (the app isn't reading) may
+     * leave some of it in libwayland's buffer: then it can't be settled (fail closed). Flushed twice, so what a read
+     * between the two made room for goes too, and the socket must still have room after. */
+    int fd = wl_client_get_fd(c);
+    for (int i = 0; i < 2; i++) {
+        wl_client_flush(c);
+        struct pollfd p = { .fd = fd, .events = POLLOUT };
+        if (poll(&p, 1, 0) != 1 || !(p.revents & POLLOUT) || (p.revents & (POLLERR | POLLHUP))) return -1;
+    }
+    return brokersrv_hands_settle(pid, HANDS_SETTLE_MS) ? -1 : pid;
+}
+int wl_hands_isolated_point(float x, float y, struct Node *hit) {
+    if (!dpy) return 0;
+    float lx = 0, ly = 0, ox, oy;
+    Surf *t = surface_under(x, y, hit, &lx, &ly), *top = toplevel_of(t);
+    if (!top || !top->client) return 0;
+    int pid = hands_settle(top->client);
+    if (pid <= 0) return pid;
+    /* after the settle (its handling may have moved or closed the window): where the point is in it now */
+    t = surface_under(x, y, hit, &lx, &ly);
+    top = toplevel_of(t);
+    if (!top || !top->client || (int)client_pid(top->client) != pid || !origin(top, &ox, &oy)) return 1;
+    return brokersrv_hands_point(pid, x - ox, y - oy);
+}
+/* the window with the keyboard is an isolated app's: 1 a handsDeny surface is open in it, 2 a protected node shows, -1 not
+ * settled in time */
+int wl_hands_isolated_keys(void) {
+    Surf *top = dpy ? toplevel_of(key_focus) : NULL;
+    if (!top || !top->client) return 0;
+    int pid = hands_settle(top->client);
+    if (pid <= 0) return pid;
+    return brokersrv_hands_keys(pid);
+}
 int wl_focus_protected(void) {
     Surf *top = dpy ? toplevel_of(key_focus) : NULL;
     return top && node_protected(top->node);
@@ -6746,6 +6787,33 @@ static int dmabuf_usable(Dmabuf *d) {
     return dm_linear(d) || (!gpu_active() && gpu_format_known(&d->d));
 }
 
+/* A dmabuf refused because the desktop is composed on the CPU (#291): the app that made it on its GPU usually stops on
+ * the protocol error ("could not import"). The import isn't changed; the shell is told once per session, with why the
+ * GPU path didn't start, the card's kernel driver and NVIDIA's driver version when its module is loaded, and decides
+ * whether to say so (sdk/gpureport.js importNotice: NVIDIA's driver whose GPU surface couldn't be made). */
+static void import_refused_cpu(const GpuDmabuf *g) {
+    static int told;
+    if (told) return;
+    told = 1;
+    GpuInfo gi;
+    gpu_info(&gi);
+    char ver[32] = "";
+    FILE *f = fopen("/sys/module/nvidia/version", "re");
+    if (f) {
+        if (!fgets(ver, sizeof ver, f)) ver[0] = 0;
+        fclose(f);
+    }
+    for (char *q = ver; *q; q++) if (!((*q >= '0' && *q <= '9') || *q == '.')) { *q = 0; break; }
+    char why[24], drv[40], json[200];
+    json_str(why, sizeof why, gi.why ? gi.why : "");
+    json_str(drv, sizeof drv, gi.driver ? gi.driver : "");
+    snprintf(json, sizeof json, "{\"why\":\"%s\",\"driver\":\"%s\",\"nvidia\":\"%s\",\"fourcc\":%u,\"modifier\":\"0x%llx\"}",
+             why, drv, ver, g->fourcc, (unsigned long long)g->modifier);
+    fprintf(stderr, "wayland: a GPU buffer refused on the CPU path (%s, driver %s%s%s): GPU apps may stop (#291)\n",
+            gi.why ? gi.why : "", gi.driver ? gi.driver : "", ver[0] ? " " : "", ver);
+    emit_id(0, "importrefused", json);
+}
+
 static void params_create_common(struct wl_client *c, struct wl_resource *r, uint32_t buffer_id, int32_t w, int32_t h,
                                  uint32_t format, uint32_t flags) {
     Params *p = wl_resource_get_user_data(r);
@@ -6787,6 +6855,7 @@ static void params_create_common(struct wl_client *c, struct wl_resource *r, uin
     }
     d->refs = 1;
     if (flags || !dmabuf_usable(d)) {
+        if (!flags && !gpu_active()) import_refused_cpu(&d->d);
         dm_unref(d);
         if (buffer_id) wl_resource_post_error(r, ZWP_LINUX_BUFFER_PARAMS_V1_ERROR_INVALID_WL_BUFFER, "could not import");
         else zwp_linux_buffer_params_v1_send_failed(r);

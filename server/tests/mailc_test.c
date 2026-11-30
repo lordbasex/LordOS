@@ -12,9 +12,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
 static int fails, checks;
 #define CHECK(c) do { checks++; if (!(c)) { fails++; fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); } } while (0)
+#define CHECKS(a, b) do { checks++; if (strcmp((a), (b))) { fails++; fprintf(stderr, "FAIL %s:%d: \"%s\" != \"%s\"\n", __FILE__, __LINE__, (a), (b)); } } while (0)
 
 static int pub(const char *ip) {
     struct sockaddr_storage ss;
@@ -34,6 +36,62 @@ static int pub(const char *ip) {
 /* The event queue (issue #18): lord-maild's replies are re-validated before JS sees them. A message
  * view nests as deep as the HTML tree (HTML_JSON_DEPTH), broken JSON becomes an error the waiter
  * sees, and a reply that would overflow the queue becomes "too-big" without spoiling the queue. */
+/* mail_save_config (in a temporary HOME): a sign-in account only on Microsoft's servers, and the keyring items a change
+ * makes stale go (mailc.h MAIL_FORGET_*) */
+static char forgot[512];
+static void on_forget(const char *acct, int what) {
+    size_t l = strlen(forgot);
+    snprintf(forgot + l, sizeof forgot - l, "%s:%d;", acct, what);
+}
+
+#define MS_IMAP "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993,\"security\":\"ssl\"}"
+#define MS_SMTP "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}"
+#define MS_ACCT(id, user, smtp) "{\"id\":\"" id "\",\"kind\":\"mail\",\"user\":\"" user "\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\"," MS_IMAP "," smtp "}"
+#define PW_ACCT(id) "{\"id\":\"" id "\",\"kind\":\"mail\",\"user\":\"x@example.com\",\"imap\":{\"host\":\"imap.example.com\",\"port\":993}}"
+
+static int save(const char *j) { return mail_save_config(j, strlen(j)); }
+
+static void test_save_config(void) {
+    char home[] = "/tmp/mailc-test-XXXXXX";
+    if (!mkdtemp(home)) { CHECK(0); return; }
+    setenv("HOME", home, 1);
+    mail_set_oauth_hooks(NULL, NULL, on_forget);
+    CHECK(save("{\"accounts\":[" MS_ACCT("a", "ana@outlook.com", MS_SMTP) "," PW_ACCT("b") "," PW_ACCT("c") "]}") == 0);
+    CHECK(!strcmp(forgot, ""));
+    /* refused: the token would go to another server, without TLS, or past a certificate trusted by hand */
+    CHECK(save("{\"accounts\":[{\"id\":\"a\",\"kind\":\"mail\",\"user\":\"ana@outlook.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+               "\"imap\":{\"host\":\"imap.evil.example\",\"port\":993,\"security\":\"ssl\"}," MS_SMTP "}]}") == 1);
+    CHECK(save("{\"accounts\":[" MS_ACCT("a", "ana@outlook.com", "\"smtp\":{\"host\":\"smtp.evil.example\",\"port\":587,\"security\":\"starttls\"}") "]}") == 1);
+    CHECK(save("{\"accounts\":[" MS_ACCT("a", "ana@outlook.com", "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"none\"}") "]}") == 1);
+    CHECK(save("{\"accounts\":[{\"id\":\"a\",\"kind\":\"mail\",\"user\":\"ana@outlook.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+               MS_IMAP "," MS_SMTP ",\"trust\":{\"imap\":\"AA:BB\"}}]}") == 1);
+    CHECK(save("{\"accounts\":[{\"id\":\"a\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"google\"," MS_IMAP "," MS_SMTP "}]}") == 1);
+    CHECK(!strcmp(forgot, ""));                                   /* nothing refused touched the keyring */
+    MailAcctInfo ai;
+    CHECK(mail_account_info("a", &ai) == 0 && ai.servers_ok && !strcmp(ai.bind, "ana@outlook.com\noutlook.office365.com:993:1\nsmtp-mail.outlook.com:587:2"));
+    /* a light change (the name) keeps the sign-in */
+    CHECK(save("{\"accounts\":[{\"name\":\"Ana\",\"id\":\"a\",\"kind\":\"mail\",\"user\":\"ana@outlook.com\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+               MS_IMAP "," MS_SMTP "}," PW_ACCT("b") "," PW_ACCT("c") "]}") == 0);
+    CHECK(!strcmp(forgot, ""));
+    /* another SMTP server of Microsoft's: the token's binding changed, so it goes; b switches to the sign-in: its password goes */
+    CHECK(save("{\"accounts\":[" MS_ACCT("a", "ana@outlook.com", "\"smtp\":{\"host\":\"smtp.office365.com\",\"port\":587,\"security\":\"starttls\"}") ","
+               MS_ACCT("b", "beto@outlook.com", MS_SMTP) "," PW_ACCT("c") "]}") == 0);
+    CHECKS(forgot, "a:1;b:2;");
+    forgot[0] = 0;
+    /* a back to a password (its sign-in goes), b removed (its sign-in goes), c unchanged */
+    CHECK(save("{\"accounts\":[" PW_ACCT("a") "," PW_ACCT("c") "]}") == 0);
+    CHECKS(forgot, "a:1;b:1;");
+    forgot[0] = 0;
+    CHECK(mail_account_info("a", &ai) == 0 && !strcmp(ai.auth, "password"));
+    mail_set_oauth_hooks(NULL, NULL, NULL);
+    char p[600];
+    snprintf(p, sizeof p, "%s/.config/lordos/mail/accounts.json", home); unlink(p);
+    snprintf(p, sizeof p, "%s/.config/lordos/mail", home); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config/lordos", home); rmdir(p);
+    snprintf(p, sizeof p, "%s/.config", home); rmdir(p);
+    rmdir(home);
+}
+
 static void test_events(void) {
     JBuf q;
     jb_init(&q);
@@ -120,6 +178,28 @@ int main(void) {
     CHECK(!mail_endpoint_allowed(cfg, n, "example.com", 993));
     CHECK(mail_endpoint_allowed(cfg, n, "caldav.icloud.com", 443));
     CHECK(mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 443));     /* discovery redirect */
+    /* Microsoft sign-in: the fixed token endpoint, only while an account uses it, only on 443 */
+    CHECK(!mail_endpoint_allowed(cfg, n, "login.microsoftonline.com", 443));
+    {
+        const char *ms = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+                         "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}]}";
+        CHECK(mail_endpoint_allowed(ms, strlen(ms), "login.microsoftonline.com", 443));
+        CHECK(!mail_endpoint_allowed(ms, strlen(ms), "login.microsoftonline.com", 80));
+        CHECK(!mail_endpoint_allowed(ms, strlen(ms), "evil.microsoftonline.com", 443));
+        const char *pw = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"password\",\"oauth\":\"microsoft\"}]}";
+        CHECK(!mail_endpoint_allowed(pw, strlen(pw), "login.microsoftonline.com", 443));
+        const char *other = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"evil.example.com\"}]}";
+        CHECK(!mail_endpoint_allowed(other, strlen(other), "evil.example.com", 443) && !mail_endpoint_allowed(other, strlen(other), "login.microsoftonline.com", 443));
+        /* a sign-in account pointed at an attacker's server: none of its servers, and not the token endpoint either */
+        const char *evil = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\","
+                           "\"imap\":{\"host\":\"imap.evil.example\",\"port\":993},"
+                           "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}]}";
+        CHECK(!mail_endpoint_allowed(evil, strlen(evil), "imap.evil.example", 993));
+        CHECK(!mail_endpoint_allowed(evil, strlen(evil), "smtp-mail.outlook.com", 587));
+        CHECK(!mail_endpoint_allowed(evil, strlen(evil), "login.microsoftonline.com", 443));
+    }
+    test_save_config();
     CHECK(!mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 80));
     CHECK(!mail_endpoint_allowed(cfg, n, "icloud.com.evil.net", 443));
     CHECK(!mail_endpoint_allowed(cfg, n, "evilicloud.com", 443));

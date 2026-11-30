@@ -7,16 +7,16 @@ import { View, Text, addListener, displayAt } from '@lordos/runtime';
 import { useEffect, useRef, useState } from 'react';
 import { useTheme, popupBg, stateBorder, bevelStyle } from './theme.js';
 import { PackIcon } from './appskins.jsx';
-import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus } from './components.jsx';
+import { TextInput, ScrollView, useAppWindow, hasTextFocus, clearTextFocus, finalOf } from './components.jsx';
 import { wm } from './windows.js';
 import { useStore } from './store.js';
-import { dialogStack, dialogKey, defaultButton, keyOwner } from './dialogkeys.js';
+import { dialogStack, dialogKey, choiceKey, defaultButton, keyOwner } from './dialogkeys.js';
 import { direction, t as tr } from './i18n.js';
 import { Lumo } from './mascot.js';
 import { optionIndex } from './handsmodel.js';
 import { Overlay, shellLayers } from './layers.js';
 import { menuStep, within } from './focusmodel.js';
-import { focusRingColor, useFocusScope, keyFocused, onFocusMove } from './focus.js';
+import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } from './focus.js';
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
 import { typeAhead, matchIndex, TYPE_MS } from './menunav.js';
 import { findChar } from './listmodel.js';
@@ -91,7 +91,7 @@ function TooltipBubble({ text, end, top, bottom }) {
 // accessibilityLabel: what a screen reader says for an icon-only button (the Store's update icon); its tooltip otherwise.
 // iconName: the icon's name in a style pack (appskinmodel.js TOOLBAR_ICONS: 'back', 'forward', 'up', …); the pack's
 // icon is drawn instead of `icon` when the theme brings one.
-export function ToolbarButton({ icon, iconName, label, title, onClick, active, disabled, small, iconSize, color, style, onKeyDown, focusable = true, accessibilityLabel }) {
+export function ToolbarButton({ icon, iconName, label, title, onClick, active, disabled, small, iconSize, color, style, onKeyDown, focusable = true, accessibilityLabel, final }) {
   const t = useTheme();
   const { id: winId } = useAppWindow();
   const ref = useRef(null);
@@ -101,7 +101,7 @@ export function ToolbarButton({ icon, iconName, label, title, onClick, active, d
   const fg = disabled ? t.textDim : active ? t.accent : color || t.text;
   return (
     <View ref={ref} onClick={() => { tipLeave(); if (!disabled) onClick?.(); }} focusable={focusable && !disabled} onKeyDown={onKeyDown}
-      accessibilityRole="button" accessibilityState={{ disabled: !!disabled, selected: !!active }}
+      accessibilityRole="button" accessibilityState={{ disabled: !!disabled, selected: !!active }} handsFinal={finalOf(final)}
       accessibilityLabel={accessibilityLabel || (label ? undefined : title)}
       onFocus={tipEnter} onBlur={tipLeave} onMouseEnter={() => { setHover(true); tipEnter(); }} onMouseLeave={() => { setHover(false); tipLeave(); }}
       style={[{ height: h, minWidth: h, paddingHorizontal: label ? 8 : 0, borderRadius: t.controlRadiusSmall, flexDirection: 'row', gap: 6,
@@ -203,6 +203,7 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
   const { id: winId } = useAppWindow();
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(-1);            // the item the keyboard is on
+  const rowNodes = useRef([]);                   // the open menu's rows (by item index), for the Hands check above
   useEffect(() => { if (!open) setLit(-1); }, [open]);
   const skip = (i) => !items[i] || items[i] === '-' || items[i].disabled;
   const keys = useRef(null);
@@ -218,6 +219,8 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { setLit((i) => menuStep(items.length, i, e.key === 'ArrowDown' ? 1 : -1, skip)); return true; }
     if (e.key === 'Enter' || e.key === ' ') {
       const it = lit >= 0 && !skip(lit) ? items[lit] : null;
+      // a final item (Delete, Restore…) is never an agent's key: its row is checked as a click on it would be
+      if (it && agentRefused(rowNodes.current[lit])) return true;
       setOpen(false);
       it?.onClick?.();
       return true;
@@ -254,7 +257,8 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
             minWidth, paddingVertical: 5, paddingHorizontal: 5, borderRadius: t.menuRadius, backgroundColor: popupBg(t),
             border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {items.map((it, i) => (it === '-' ? <View key={`s${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: t.separator }} />
-              : <MenuRow key={it.label} it={it} lit={lit === i} onHover={() => setLit(-1)} onDone={() => setOpen(false)} />))}
+              : <MenuRow key={it.label} it={it} lit={lit === i} onHover={() => setLit(-1)} onDone={() => setOpen(false)}
+                nodeRef={(n) => { rowNodes.current[i] = n; }} />))}
           </View>
         </Overlay>
       )}
@@ -263,13 +267,13 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
 }
 
 // lit: the keyboard is on it (as a hover); onHover: the pointer came onto it
-function MenuRow({ it, onDone, lit: keyed, onHover }) {
+function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
   const t = useTheme();
   const [hover, setHover] = useState(false);
   const lit = (hover || keyed) && !it.disabled;
   const on = lit && t.menuHighlight !== 'subtle';     // 'subtle' (a theme token): a light fill, the text keeps its color
   return (
-    <View onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem"
+    <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={finalOf(it.final, it.danger || it.destructive)}
       accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: it.detail ? 40 : 24, paddingHorizontal: 8, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
         backgroundColor: on ? t.accent : lit ? t.hover : 'transparent', opacity: it.disabled ? 0.4 : 1 }}>
@@ -373,7 +377,9 @@ export function FormRow({ label, children, labelWidth, minHeight = 36 }) {
 // handsDeny: the answer is the person's own, never an AI agent's (docs/HANDS.md): a click on it, and any key while it has
 // the keyboard, are refused to an agent. Every destructive confirmation is (an irreversible action is the person's);
 // others pass handsDeny for a trust, an install or a removal, a permission, a sign-out.
-export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCancel, destructive, cautious, area, children, handsDeny }) {
+// final: its OK is the final step inside a person-only surface or a lent window by default (Hands; a destructive one is
+// the person's alone anyway); true everywhere, false never
+export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCancel, destructive, cautious, area, children, handsDeny, final }) {
   const t = useTheme();
   const { id: win, focused } = useAppWindow();
   const token = useRef({}).current;
@@ -416,7 +422,60 @@ export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCan
         {children || null}
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.m }}>
           <DialogButton t={t} label={cancelLabel || tr('shell.dialog.cancel')} onClick={onCancel} isDefault={dflt === 'cancel'} ring={owner && focus === 'cancel'} />
-          <DialogButton t={t} label={okLabel} onClick={onOk} primary destructive={destructive} isDefault={dflt === 'ok'} ring={owner && focus === 'ok'} />
+          <DialogButton t={t} label={okLabel} onClick={onOk} primary destructive={destructive} isDefault={dflt === 'ok'} ring={owner && focus === 'ok'} final={finalOf(final, true)} />
+        </View>
+      </View>
+    </View>
+  );
+}
+// A dialog of more than two answers, drawn and keyed like ConfirmDialog (sdk/dialogkeys.js choiceKey): Files' "already
+// exists" (Replace, Keep Both, Skip, Merge; #263). choices: [{ id, label, primary, destructive }] in the order drawn
+// after Cancel; dflt: the id Enter presses (a safe one); onChoose(id); onCancel (Escape, Cancel, a click outside).
+// The buttons wrap onto more lines when they don't fit (long translations).
+export function ChoiceDialog({ title, detail, choices, dflt, onChoose, onCancel, cancelLabel, area, children, handsDeny }) {
+  const t = useTheme();
+  const { id: win, focused } = useAppWindow();
+  const token = useRef({}).current;
+  const [focus, setFocus] = useState(dflt);
+  const owner = useStore(dialogStack, (list) => keyOwner(list) === token);
+  const latest = useRef(null);
+  latest.current = { onChoose, onCancel, buttons: ['cancel', ...choices.map((c) => c.id)], focus, dflt };
+  const root = useRef(null);
+  useEffect(() => {
+    dialogStack.open(token, win, focused);
+    dialogStack.setNode(token, root.current);
+    if (dialogStack.owner() === token) clearTextFocus();
+    return () => dialogStack.close(token);
+  }, []);
+  useEffect(() => { dialogStack.setFocused(token, focused); }, [focused]);
+  useEffect(() => { setFocus(dflt); }, [dflt, choices.map((c) => c.id).join(' ')]);
+  const personalRef = useRef(!!handsDeny);
+  personalRef.current = !!handsDeny;
+  useEffect(() => addListener('keydown', (e) => {
+    if (dialogStack.owner() !== token || hasTextFocus()) return;
+    if (personalRef.current && typeof lord !== 'undefined' && typeof lord.hands?.injecting === 'function' && lord.hands.injecting()) return;
+    const p = latest.current;
+    const r = choiceKey(e, p);
+    if (r) dialogStack.take(e);
+    if (r?.focus) setFocus(r.focus);
+    else if (r?.press === 'cancel') p.onCancel();
+    else if (r?.press) p.onChoose(r.press);
+  }), []);
+  const a = area || { x: 0, y: 0, w: undefined, h: undefined };
+  return (
+    <View ref={root} handsDeny={!!handsDeny} onClick={onCancel} style={{ position: 'absolute', left: a.x, top: a.y, ...(a.w ? { width: a.w, height: a.h } : { right: 0, bottom: 0 }),
+      backgroundColor: 'rgba(0,0,0,0.3)', alignItems: 'center', justifyContent: 'center' }}>
+      <View onClick={(e) => e.stopPropagation()} style={{ width: 480, maxWidth: '92%', padding: spacing.xl, gap: spacing.s, borderRadius: t.groupRadius + 2, backgroundColor: t.windowBg,
+        border: `1px solid ${t.separator}`, boxShadow: '0 14px 36px rgba(0,0,0,0.45)' }}>
+        <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text, textAlign: 'start' }}>{title}</Text>
+        {detail ? <Text style={{ fontSize: typeScale.body, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{detail}</Text> : null}
+        {children || null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: spacing.s, marginTop: spacing.m }}>
+          <DialogButton t={t} label={cancelLabel || tr('shell.dialog.cancel')} onClick={onCancel} isDefault={dflt === 'cancel'} ring={owner && focus === 'cancel'} />
+          {choices.map((c) => (
+            <DialogButton key={c.id} t={t} label={c.label} onClick={() => onChoose(c.id)} primary={!!c.primary} destructive={!!c.destructive}
+              isDefault={dflt === c.id} ring={owner && focus === c.id} />
+          ))}
         </View>
       </View>
     </View>
@@ -425,12 +484,12 @@ export function ConfirmDialog({ title, detail, okLabel, cancelLabel, onOk, onCan
 // isDefault: the button Enter presses, with an accent edge and a heavier label (a filled accent
 // button already reads as the default); ring: the keyboard focus, drawn while the dialog has the keys, as the
 // focus ring of the other controls (sdk/focus.js: 2 px, 1 px outside the button, the theme's focusRing color)
-function DialogButton({ t, label, onClick, primary, destructive, isDefault, ring }) {
+function DialogButton({ t, label, onClick, primary, destructive, isDefault, ring, final }) {
   const [hover, setHover] = useState(false);
   const bg = primary ? (destructive ? '#e5483f' : t.accent) : t.control;
   const edge = primary ? null : isDefault ? { border: `1px solid ${t.accent}` } : t.buttonBorder ? { border: `1px solid ${t.separator}` } : null;
   return (
-    <View onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} handsFinal={final}
       style={{ height: controlSize.regular, paddingHorizontal: 14, borderRadius: t.controlRadius, justifyContent: 'center', alignItems: 'center',
         backgroundColor: bg, opacity: hover ? 0.85 : 1, ...edge }}>
       <Text style={{ fontSize: typeScale.body, fontWeight: isDefault ? 600 : 500, color: primary ? '#fff' : t.text, whiteSpace: 'nowrap' }}>{label}</Text>
@@ -589,10 +648,10 @@ const DROP_ROW = 24, DROP_ROWS = 12;
 // (shown when no option has the value), small, disabled. A Tab stop: Space, Enter, ↓ and ↑ open it on the current
 // choice; then ↓ ↑, Home and End move, Enter or Space chooses, Escape closes it and Tab closes it and goes on.
 // Typing a name (closed or open) goes to the next choice that starts with it.
-export function Dropdown({ value, options, onChange, width = 180, placeholder, small, disabled, focusable = true }) {
+export function Dropdown({ value, options, onChange, width = 180, placeholder, small, disabled, focusable = true, final }) {
   const t = useTheme();
   const { id: winId } = useAppWindow();
-  const btn = useRef(null), list = useRef(null), scroll = useRef(null);
+  const btn = useRef(null), list = useRef(null), scroll = useRef(null), trig = useRef(null);
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(-1);
   const typed = useRef(null);
@@ -612,13 +671,15 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
     if (ch) {
       typed.current = typeAhead(searching ? typed.current : null, ch, now);
       const i = matchIndex(L.options.map((o) => ({ label: String(o[1] ?? '') })), L.open ? L.lit : L.current, typed.current.buf);
-      if (i >= 0) { if (L.open) setLit(i); else choose(i); }
+      if (i >= 0) { if (L.open) setLit(i); else if (!agentRefused(trig.current)) choose(i); }
       return true;
     }
     const r = dropdownKey(e, { open: L.open, lit: L.lit, current: L.current, count: L.options.length });
     if (!r) return false;
     typed.current = null;
-    if (r.choose != null) { choose(r.choose); return true; }
+    // the trigger carries the rows' final mark: an agent's key never chooses from a final list (opened by the person's
+    // pointer, the list takes the keys as a listener with no node focused)
+    if (r.choose != null) { if (!agentRefused(trig.current)) choose(r.choose); return true; }
     setOpen(r.open);
     if (r.lit != null) setLit(r.lit);
     return !r.pass;
@@ -640,7 +701,7 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
     const on = lit === i;
     const fill = on && t.menuHighlight !== 'subtle';
     return (
-      <View key={String(v)} onClick={() => choose(i)} onMouseEnter={() => setLit(i)} accessibilityRole="option" accessibilityState={{ selected: v === value }}
+      <View key={String(v)} onClick={() => choose(i)} onMouseEnter={() => setLit(i)} accessibilityRole="option" accessibilityState={{ selected: v === value }} handsFinal={finalOf(final)}
         style={{ height: DROP_ROW, paddingHorizontal: 8, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
           backgroundColor: fill ? t.accent : on ? t.hover : 'transparent' }}>
         <Text style={{ width: 12, fontSize: 11, color: fill ? '#fff' : t.text }}>{v === value ? '✓' : ''}</Text>
@@ -650,9 +711,9 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
   });
   return (
     <View ref={btn} style={{ width }}>
-      <View onClick={disabled ? undefined : () => setOpen((o) => !o)} focusable={focusable && !disabled} onKeyDown={keys}
+      <View ref={trig} onClick={disabled ? undefined : () => setOpen((o) => !o)} focusable={focusable && !disabled} onKeyDown={keys}
         // Hands: a pop-up; set_value picks an option by its value or its label
-        accessibilityRole="combobox" accessibilityValue={String(cur ?? '')} accessibilityState={{ disabled: !!disabled, expanded: open }}
+        accessibilityRole="combobox" accessibilityValue={String(cur ?? '')} accessibilityState={{ disabled: !!disabled, expanded: open }} handsFinal={finalOf(final)}
         handsSetValue={(want) => {
           const i = optionIndex(latest.current.options, want);
           if (i < 0) return false;
@@ -680,12 +741,12 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
 
 // A check box with its label: checked, onChange(checked), label, disabled, mixed (some of what it stands for: a dash).
 // A Tab stop: Space (and Enter) flips it, as a click on the box or the label.
-export function Checkbox({ checked, onChange, label, disabled, mixed, focusable = true }) {
+export function Checkbox({ checked, onChange, label, disabled, mixed, focusable = true, final }) {
   const t = useTheme();
   const on = !!checked || !!mixed;
   return (
     <View onClick={disabled ? undefined : () => onChange?.(!checked)} focusable={focusable && !disabled}
-      accessibilityRole="checkbox" accessibilityState={{ checked: mixed ? 'mixed' : !!checked, disabled: !!disabled }}
+      accessibilityRole="checkbox" accessibilityState={{ checked: mixed ? 'mixed' : !!checked, disabled: !!disabled }} handsFinal={finalOf(final)}
       handsSetValue={disabled ? undefined : (v) => { const want = /^(1|true|on|yes|checked)$/i.test(String(v)); if (want !== !!checked) onChange?.(want); return true; }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: disabled ? 0.45 : 1, borderRadius: 4 }}>
       <View style={{ width: 14, height: 14, borderRadius: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.accent : t.control,

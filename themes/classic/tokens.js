@@ -49,6 +49,7 @@ export function makeTheme({ mode, accent, effects }) {
     buttonBorder: true,
     popupBg: dark ? '#2b2b30' : '#fafafb',
     gtkButtons: ':minimize,maximize,close',     // GTK apps: buttons on the right, like this frame
+    gtkButtonStyle: 'flat',                    // and flat like its own (Flat, sdk/windowbuttons.js)
     // overlay scroll bars (sdk/components.jsx ScrollView): a squarer, solid thumb with a hairline
     scrollThumb: dark ? '#55555c' : '#a9a9b1', scrollThumbHover: dark ? '#6a6a72' : '#8e8e97',
     scrollThumbBorder: dark ? '#202024' : '#fbfbfc', scrollRadius: 2,

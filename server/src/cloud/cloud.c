@@ -103,7 +103,7 @@ static long long seen_done;          /* newest completed_at already in recent */
 typedef struct Link { struct Link *next; char id[16]; char *rel, *url; long long expires, made; } Link;
 static Link *links;
 
-enum { J_RETRY = 100, J_ADDLATE, J_OFF };
+enum { J_RETRY = 100, J_ADDLATE, J_OFF, J_DRAFT, J_KIT, J_CRYPTADD };
 enum { J_PROVIDERS = 1, J_ADD, J_REMOVE, J_RENAME, J_ABOUT, J_LINK, J_UNLINK, J_RESTART, J_OPTIONS, J_PAUSE, J_SIGNIN, J_STOP,
        J_ANSWER, J_TRASH, J_MEASURE, J_CANCEL_MEASURE };
 typedef struct Job { struct Job *next; int type, req, flag; char id[16]; char *a, *b, *c, *d; } Job;
@@ -190,6 +190,16 @@ static void cpy(char *d, size_t n, const char *s) { cl_pf(d, n, "%s", s ? s : ""
 
 static void kv_clear(Params *p) { for (int i = 0; i < p->n; i++) wipe_free(p->kv[i].val); p->n = 0; }
 static const char *kv_get(const Params *p, const char *k) { for (int i = 0; i < p->n; i++) if (!strcmp(p->kv[i].key, k)) return p->kv[i].val; return NULL; }
+
+/* an encrypted folder (docs/design/CLOUD-ENCRYPTION.md): rclone's crypt over "<parent id>:<folder>" */
+static int is_crypt(const Acc *a) { return a && a->k && !strcmp(a->k->kind, "crypt"); }
+/* its parent account, with cl_mu held; NULL when it has none any more */
+static Acc *crypt_parent(const Acc *a) {
+    char id[16], folder[CLOUD_REL_MAX + 1];
+    const char *r = is_crypt(a) ? kv_get(&a->p, "remote") : NULL;
+    if (!r || cloud_crypt_remote(r, id, sizeof id, folder, sizeof folder)) return NULL;
+    return cl_find(id);
+}
 static int kv_set(Params *p, const char *k, const char *v) {
     if (!cloud_key_ok(k) || !cloud_value_ok(v)) return -1;
     for (int i = 0; i < p->n; i++) if (!strcmp(p->kv[i].key, k)) { char *d = strdup(v); if (!d) return -1; wipe_free(p->kv[i].val); p->kv[i].val = d; return 0; }
@@ -237,31 +247,7 @@ int cl_paused(const Acc *a) { return a->paused || opt.pause_all || (opt.pause_ba
 
 /* ---- battery (same rule as Backups) ---- */
 
-static int small_read(const char *p, char *out, size_t n) {
-    int fd = open(p, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return -1;
-    ssize_t k = read(fd, out, n - 1);
-    close(fd);
-    if (k < 0) return -1;
-    out[k] = 0;
-    out[strcspn(out, "\n")] = 0;
-    return 0;
-}
-static int on_battery(void) {
-    DIR *d = opendir("/sys/class/power_supply");
-    if (!d) return 0;
-    int dis = 0, mains = 0;
-    for (struct dirent *e; (e = readdir(d)); ) {
-        if (e->d_name[0] == '.') continue;
-        char p[320], v[64];
-        cl_pf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name);
-        if (small_read(p, v, sizeof v)) continue;
-        if (!strcmp(v, "Battery")) { cl_pf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name); if (!small_read(p, v, sizeof v) && !strcmp(v, "Discharging")) dis = 1; }
-        else if (!strcmp(v, "Mains") || !strcmp(v, "USB") || !strcmp(v, "USB_C")) { cl_pf(p, sizeof p, "/sys/class/power_supply/%s/online", e->d_name); if (!small_read(p, v, sizeof v) && !strcmp(v, "1")) mains = 1; }
-    }
-    closedir(d);
-    return dis && !mains;
-}
+static int on_battery(void) { return cloud_power_on_battery("/sys/class/power_supply"); }
 
 /* ---- the files in ~/.config/lordos/cloud ---- */
 
@@ -927,7 +913,8 @@ static void emit_kind(JBuf *b, int *first, const CloudKind *k, const JVal *pv, K
         jb_str(b, help ? help : "");
         jb_printf(b, ",\"secret\":%s,\"required\":%s,\"default\":", secret ? "true" : "false", json_bool(o, "Required", 0) ? "true" : "false");
         jb_str(b, secret ? "" : def ? def : "");
-        /* (interface, 2026-11-06) only a password is masked: Sensitive (a host, a user) stays plain text; the type for switches */
+        /* secret (IsPassword or Sensitive) above, and isPassword: the form masks every secret but a host, a port, a user or a
+         * domain (sdk/cloudmodel.js fieldInput, security scan 0.8.9.6.3 F3); the type for switches */
         jb_printf(b, ",\"isPassword\":%s,\"type\":", json_bool(o, "IsPassword", 0) ? "true" : "false");
         jb_str(b, json_str(o, "Type") ? json_str(o, "Type") : "string");
         jb_raw(b, ",\"examples\":[");
@@ -1169,7 +1156,8 @@ static int create_remote_q(Acc *a, const char *secret_json, int fresh, char *msg
         json_free(&sd);
     }
     ct_params(a, &b, &first);                   /* its own known_hosts and accepted certificate, never from JS */
-    jb_printf(&b, "},\"opt\":{\"nonInteractive\":true,%s}}", fresh ? "\"obscure\":true" : "\"noObscure\":true");
+    /* an imported kit's rclone.conf section gives the key already obscured (#265 phase 2): never obscured twice */
+    jb_printf(&b, "},\"opt\":{\"nonInteractive\":true,%s}}", fresh && !a->sec_obscured ? "\"obscure\":true" : "\"noObscure\":true");
     JDoc d;
     int st = b.oom ? -1 : rcj(fresh == 2 ? RCM_UPDATE : RCM_CREATE, b.p, &d, msg, mn, RC_LONG);
     explicit_bzero(b.p, b.n);
@@ -1250,7 +1238,8 @@ static void check_links(Acc *a) {
     JDoc d;
     if (rcj(RCM_FSINFO, body, &d, NULL, 0, RC_SHORT) == 200 && d.root) {
         const JVal *f = json_get(d.root, "Features");
-        a->links_supported = json_bool(f, "PublicLink", 0);
+        /* an encrypted folder's link would hand out the encrypted file: never offered (CLOUD-ENCRYPTION.md 3.5) */
+        a->links_supported = is_crypt(a) ? 0 : json_bool(f, "PublicLink", 0);
         /* S3's CleanUp removes unfinished multipart uploads: not a trash to empty */
         a->trash_supported = json_bool(f, "CleanUp", 0) && !presigned(a);
         /* nanoseconds; rclone's "not supported" is a huge number: modtimes then don't count */
@@ -1306,6 +1295,7 @@ static void poll_paused(Acc *a, int off) {
 static void acc_off(Acc *a, const char *reason, int keep_session);
 static void post_reply(int req, char *json);
 static char *err_json(const char *code);
+static void draft_added(const Acc *a, int ok);
 static int drop_session(Acc *a, const char *msg) {
     if (a->fresh_tried || strcmp(a->k->type, "iclouddrive") || !strstr(msg, "requestPCS")) return 0;
     a->fresh_tried = 1;
@@ -1379,6 +1369,16 @@ static void bring_up_config(Acc *a) {
 /* brings an account up in this rclone: secrets from the keyring, config/create, mount */
 static void bring_up(Acc *a) {
     if (a->disabled) return;                    /* turned off: rclone never hears of it */
+    if (is_crypt(a) && !a->configured) {
+        /* an encrypted folder needs its account in this rclone first (bring_up_all gives the accounts first) */
+        pthread_mutex_lock(&cl_mu);
+        Acc *p = crypt_parent(a);
+        int ready = p && !p->disabled && p->configured;
+        if (!ready) { cpy(a->err, sizeof a->err, "cloud.parentDown"); a->retry_at = time(NULL) + 10; }
+        else if (!strcmp(a->err, "cloud.parentDown")) a->err[0] = 0;
+        pthread_mutex_unlock(&cl_mu);
+        if (!ready) { cl_changed(); return; }
+    }
     /* #194: paused by the person (Pause, Pause All): nothing goes to its provider, not even a mount, until Resume */
     if (!cloud_bring_up_ok(a->paused || opt.pause_all, 0, 0)) return;
     a->retry_at = time(NULL) + 30;
@@ -1408,6 +1408,12 @@ static void bring_up(Acc *a) {
     else cl_changed();
 }
 
+/* every account, the encrypted folders after the accounts they sit on */
+static void bring_up_all(void) {
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used && is_crypt(&cl_acc[i]) == pass) bring_up(&cl_acc[i]);
+}
+
 /* What rclone changed in an account's secrets, in memory, goes to the keyring: an OAuth token it refreshed, and also
  * the session a password provider keeps (iCloud's cookies and trust token, updated after the code from a device and
  * on later sign-ins). Only OAuth accounts were read back, so an iCloud account came up after a restart of rclone (a
@@ -1417,6 +1423,8 @@ static void token_check(Acc *a) {
     char msg[128];
     a->tok_at = time(NULL);
     if (!a->configured) return;
+    /* an encrypted folder's secrets never change: a write-back is only one more chance to harm the only copy of its key */
+    if (is_crypt(a)) return;
     char *sec = split_remote(a, msg, sizeof msg);        /* a->p stays as it was if config/get fails */
     if (!sec) return;
     if (fnv(sec) == a->tok_hash) { wipe_free(sec); return; }
@@ -1433,7 +1441,17 @@ static void token_check(Acc *a) {
  * and its changes waiting in the cache all stay: turned on, it is given to rclone and mounted as at a start, and what
  * waited goes up. */
 static void acc_off(Acc *a, const char *reason, int keep_session) {
-    if (reason && reason[0]) fprintf(stderr, "cloud: %s: the provider asks for a new sign-in at the start of the session: turned off, its settings and sign-in kept\n", a->id);
+    /* its encrypted folders go first: they use this account's remote in rclone (CLOUD-ENCRYPTION.md 4.3) */
+    for (int i = 0; i < ACC_MAX; i++) {
+        Acc *c = &cl_acc[i];
+        pthread_mutex_lock(&cl_mu);
+        int child = c->used && c != a && !c->disabled && is_crypt(c) && crypt_parent(c) == a;
+        if (child) { c->disabled = 1; c->off_wait = 0; }
+        pthread_mutex_unlock(&cl_mu);
+        if (child) acc_off(c, CLOUD_OFF_PARENT, keep_session);
+    }
+    if (reason && !strcmp(reason, CLOUD_OFF_PARENT)) fprintf(stderr, "cloud: %s: turned off with its account, its settings and key kept\n", a->id);
+    else if (reason && reason[0]) fprintf(stderr, "cloud: %s: the provider asks for a new sign-in at the start of the session: turned off, its settings and sign-in kept\n", a->id);
     else fprintf(stderr, "cloud: %s: turned off, its settings and sign-in kept\n", a->id);
     if (keep_session && a->configured && a->mounted) token_check(a);
     pthread_mutex_lock(&cl_mu);
@@ -1474,6 +1492,11 @@ static void acc_off(Acc *a, const char *reason, int keep_session) {
 /* on again, with cl_mu held: as a first start, but the person asked for it, so a provider that wants a new sign-in says so */
 static void turn_on(Acc *a) {
     if (!a->disabled && !a->off_wait) return;
+    /* the encrypted folders turned off with it come back with it */
+    for (int i = 0; i < ACC_MAX; i++) {
+        Acc *c = &cl_acc[i];
+        if (c->used && c != a && c->disabled && !strcmp(c->off_reason, CLOUD_OFF_PARENT) && crypt_parent(c) == a) turn_on(c);
+    }
     a->disabled = a->off_wait = 0;
     a->off_reason[0] = a->err[0] = a->message[0] = 0;
     a->starting = a->fresh_tried = 0;
@@ -1555,6 +1578,7 @@ static char *err_msg_json(const char *code, const char *msg) {
 
 /* the setup of an account didn't take: a new one goes away, an existing one stays as it was with the error */
 static void add_failed(Acc *a, int req, const char *code, const char *msg) {
+    draft_added(a, 0);
     /* which field the person should look at */
     if (!strcmp(code, "cloud.badAddress") || !strcmp(code, "cloud.unreachable") || !strcmp(code, "cloud.certUntrusted"))
         add_field = kv_get(&a->p, "url") ? "url" : kv_get(&a->p, "endpoint") ? "endpoint" : kv_get(&a->p, "host") ? "host" : NULL;
@@ -1709,6 +1733,7 @@ static void add_step(Acc *a, int req, int r, char *q, const char *msg) {
     a->pend_sec = a->pend_tsec = NULL;
     pthread_mutex_unlock(&cl_mu);
     finish_new(a);
+    draft_added(a, 1);
     if (req) {
         char b[64];
         cl_pf(b, sizeof b, "{\"id\":\"%s\"}", a->id);
@@ -2627,7 +2652,7 @@ static void check_daemon(void) {
     dmn.crash[0] = now;
     if (nlive() && !daemon_start()) {
         dmn.restarts++;
-        for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) bring_up(&cl_acc[i]);
+        bring_up_all();
     }
     cl_changed();
 }
@@ -2747,9 +2772,23 @@ static char *state_json(int light) {
         }
         if (a->srv_port > 0) { jb_raw(&b, "],\"host\":"); jb_str(&b, a->srv_host); jb_printf(&b, ",\"port\":%d", a->srv_port); }
         else jb_raw(&b, "],\"host\":null,\"port\":null");
-        jb_printf(&b, ",\"linksSupported\":%s,\"trashSupported\":%s,\"measuring\":%s,\"emptyingTrash\":%s,\"configuring\":%s,\"paused\":%s,\"ownClient\":%s}",
+        if (is_crypt(a)) {
+            /* an encrypted folder: the account it is in and how its names are kept, never its key */
+            char pid[16], fo[CLOUD_REL_MAX + 1];
+            const char *rm = kv_get(&a->p, "remote"), *fe = kv_get(&a->p, "filename_encryption"), *en = kv_get(&a->p, "filename_encoding");
+            if (rm && !cloud_crypt_remote(rm, pid, sizeof pid, fo, sizeof fo)) { jb_raw(&b, ",\"parent\":"); jb_str(&b, pid); jb_raw(&b, ",\"cryptFolder\":"); jb_str(&b, fo); }
+            jb_raw(&b, ",\"cryptNames\":");
+            jb_str(&b, fe && cloud_crypt_names_ok(fe) ? fe : "standard");
+            jb_raw(&b, ",\"cryptEncoding\":");
+            jb_str(&b, en && cloud_crypt_encoding_ok(en) ? en : "base32");
+        }
+        jb_printf(&b, ",\"linksSupported\":%s,\"trashSupported\":%s,\"measuring\":%s,\"emptyingTrash\":%s,\"configuring\":%s,\"paused\":%s,\"ownClient\":%s",
                   a->links_supported > 0 ? "true" : "false", a->trash_supported > 0 ? "true" : "false", a->rcjob_kind == 'm' ? "true" : "false",
                   a->rcjob_kind == 't' ? "true" : "false", a->pending_req || a->new_acc ? "true" : "false", a->paused ? "true" : "false", a->own_client ? "true" : "false");
+        /* #297: why it's paused, so the menu and Settings can say "Paused on battery" */
+        jb_raw(&b, ",\"pausedBy\":");
+        jb_str(&b, cloud_pause_reason(a->paused, opt.pause_all, opt.pause_batt, on_batt));
+        jb_raw(&b, "}");
     }
     jb_raw(&b, "],\"signin\":");
     if (si.on) {
@@ -2877,6 +2916,12 @@ static void rcjob_poll(Acc *a) {
     cl_changed();
 }
 
+static void job_draft(Job *j);
+static void job_kit(Job *j);
+static void job_crypt_add(Job *j);
+static void draft_added(const Acc *a, int ok);
+static int crypt_probe(const char *path);
+
 static void do_job(Job *j) {
     switch (j->type) {
     case J_PROVIDERS: {
@@ -2949,7 +2994,7 @@ static void do_job(Job *j) {
         daemon_stop();
         dmn.error[0] = 0;
         memset(dmn.crash, 0, sizeof dmn.crash);
-        if (nlive() && !daemon_start()) { dmn.restarts++; for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) bring_up(&cl_acc[i]); }
+        if (nlive() && !daemon_start()) { dmn.restarts++; bring_up_all(); }
         cl_changed();
         break;
     case J_OPTIONS: {
@@ -2959,6 +3004,9 @@ static void do_job(Job *j) {
         break;
     }
     case J_SIGNIN: if (!ensure_daemon() && !nkinfo) free(load_providers()); break;
+    case J_DRAFT: job_draft(j); break;
+    case J_KIT: job_kit(j); break;
+    case J_CRYPTADD: job_crypt_add(j); break;
     default: break;
     }
 }
@@ -2967,7 +3015,7 @@ static void *worker(void *arg) {
     (void)arg;
     if (nlive() && !ensure_daemon()) {
         free(load_providers());
-        for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used) bring_up(&cl_acc[i]);
+        bring_up_all();
     }
     long long next_tick = 0, next_slow = 0;
     int ticks = 0;
@@ -3063,6 +3111,8 @@ static void *worker(void *arg) {
                 int b = on_battery();
                 if (b != on_batt) {
                     on_batt = b;
+                    /* #297: in the log, so a report says why every account showed Paused */
+                    if (opt.pause_batt) fprintf(stderr, "cloud: %s\n", b ? "on battery: syncing paused (Settings > Cloud > Pause on battery)" : "on power again: syncing resumed");
                     /* back on power: as a resume, each account is listed once before the keeper walks it (#85) */
                     pthread_mutex_lock(&cl_mu);
                     for (int i = 0; !b && opt.pause_batt && i < ACC_MAX; i++) if (cl_acc[i].used && cl_acc[i].mounted) { cl_acc[i].check_at = 0; cl_acc[i].keeper_wait = 1; }
@@ -3326,6 +3376,10 @@ void cloud_cancel_signin(const char *id) {
 }
 
 char *cloud_add(const char *kind, const char *name, const char *fields, const char *account_id, int *req) {
+    /* an encrypted folder is made only through cloud_crypt_draft and cloud_add_crypt: its key from LordOS, a kit first, and
+     * never a new key over an existing folder's (which would make its files unreadable) */
+    *req = 0;
+    if (kind && !strcmp(kind, "crypt")) return err_json("cloud.badKind");
     return add_impl(kind, name, fields, account_id, req, 0);
 }
 
@@ -3377,6 +3431,8 @@ static char *add_impl(const char *kind, const char *name, const char *fields, co
         int f = -1;
         for (int i = 0; i < ki->n; i++) if (!strcmp(ki->name[i], x->key)) f = i;
         const char *v = x->type == J_STR ? x->str : NULL;
+        /* an encrypted folder's name encoding (an advanced option of rclone's, chosen in New Encrypted Folder) */
+        if (f < 0 && !strcmp(k->kind, "crypt") && !strcmp(x->key, "filename_encoding") && cloud_crypt_encoding_ok(v)) { kv_set(&np, x->key, v); continue; }
         if (f < 0 || !v || !cloud_value_ok(v)) {
             JBuf e;
             jb_init(&e);
@@ -3452,17 +3508,34 @@ out:
     return res;
 }
 
-char *cloud_remove(const char *id, int discard) {
+char *cloud_remove(const char *id, int flags) {
+    int discard = flags & CLOUD_RM_DISCARD;
     pthread_mutex_lock(&cl_mu);
     Acc *a = cl_find(id);
     if (!a) { pthread_mutex_unlock(&cl_mu); return err_json("cloud.notFound"); }
-    if (a->nq && !discard) {
+    /* the encrypted folders in this account go with it, after the person was told which (CLOUD-ENCRYPTION.md 4.3) */
+    Acc *kids[ACC_MAX];
+    int nk = 0, waiting = a->nq;
+    for (int i = 0; i < ACC_MAX; i++) if (cl_acc[i].used && &cl_acc[i] != a && is_crypt(&cl_acc[i]) && crypt_parent(&cl_acc[i]) == a) { kids[nk++] = &cl_acc[i]; waiting += cl_acc[i].nq; }
+    if (nk && !(flags & CLOUD_RM_ENCRYPTED)) {
+        JBuf b;
+        jb_init(&b);
+        jb_raw(&b, "{\"error\":\"hasEncrypted\",\"names\":[");
+        for (int i = 0; i < nk; i++) { if (i) jb_raw(&b, ","); jb_str(&b, kids[i]->name); }
+        jb_raw(&b, "]}");
+        pthread_mutex_unlock(&cl_mu);
+        return b.oom ? (jb_free(&b), err_json("cloud.failed")) : b.p;
+    }
+    if (waiting && !discard) {
         char b[64];
-        cl_pf(b, sizeof b, "{\"error\":\"pending\",\"files\":%d}", a->nq);
+        cl_pf(b, sizeof b, "{\"error\":\"pending\",\"files\":%d}", waiting);
         pthread_mutex_unlock(&cl_mu);
         return strdup(b);
     }
+    char ids[ACC_MAX][16];
+    for (int i = 0; i < nk; i++) cpy(ids[i], sizeof ids[i], kids[i]->id);
     pthread_mutex_unlock(&cl_mu);
+    for (int i = 0; i < nk; i++) { Job *j = new_job(J_REMOVE, ids[i], NULL, NULL); if (j) push_job(j); }
     Job *j = new_job(J_REMOVE, id, NULL, NULL);
     if (j) push_job(j);
     return strdup("{\"ok\":true}");
@@ -3548,11 +3621,12 @@ static char *link_req(const char *path, const char *expire, int *req, int unlink
     if (!unlink && cloud_expire(expire, arg, sizeof arg, &secs)) return err_json("cloud.badExpire");
     pthread_mutex_lock(&cl_mu);
     Acc *a = cl_find_name(name);
-    int sup = a ? a->links_supported : 0;
+    int sup = a ? a->links_supported : 0, crypt = is_crypt(a);
     char id[16] = "";
     if (a) cpy(id, sizeof id, a->id);
     pthread_mutex_unlock(&cl_mu);
     if (!a) return err_json("cloud.notFound");
+    if (crypt) return err_json("cloud.linkEncrypted");
     if (sup == 0) return err_json("unsupported");
     Job *j = new_job(unlink ? J_UNLINK : J_LINK, id, rel, expire);
     if (!j) return err_json("cloud.failed");
@@ -3676,3 +3750,600 @@ char *cloud_set_enabled(const char *id, int on, int how) {
 }
 
 void cloud_restart(void) { Job *j = new_job(J_RESTART, "", NULL, NULL); if (j) push_job(j); }
+
+/* ---- Encrypted folders (docs/design/CLOUD-ENCRYPTION.md, #265) ----
+ * New Encrypted Folder in three steps, so the recovery kit exists before the first file goes up:
+ *   cloud_crypt_draft   looks at the folder chosen in the account (through its mount: empty, an encrypted folder already,
+ *                       or ordinary files, refused) and makes the key (getrandom) unless the person gave a passphrase;
+ *   cloud_export_kit    writes the kit for the draft (or for an existing encrypted folder, from its keyring item);
+ *   cloud_add_crypt     makes the account: only after the kit was written, or for a person's own passphrase after they
+ *                       said they have it written down.
+ * One draft at a time, for DRAFT_MS; its key lives only here (wiped when used, dropped, replaced or old) and never goes
+ * to JS. Afterwards the key is in the account's keyring item like any account's password. */
+#define DRAFT_MS (30LL * 60 * 1000)
+static struct {
+    int on, made, existing, kit_saved;
+    int imported, obscured;                 /* phase 2: read from a kit; its key is rclone's obscured form */
+    long long at;
+    char parent[16], folder[CLOUD_REL_MAX + 1], names[12], enc[12], acc[16], kind[24];
+    char *pass, *salt;
+} dr;
+/* the kit file an import read, for Delete Kit File: only that file, while it is still the same one */
+static struct { int on; dev_t dev; ino_t ino; char path[PATH_MAX]; } kitf;
+
+static void draft_wipe(void) {               /* cl_mu held */
+    wipe_free(dr.pass);
+    wipe_free(dr.salt);
+    explicit_bzero(&dr, sizeof dr);
+}
+
+static int draft_live(void) {                /* cl_mu held */
+    if (dr.on && mono_ms() - dr.at > DRAFT_MS) draft_wipe();
+    return dr.on;
+}
+
+/* the account an encrypted folder's add made: done (the key is in its keyring item now) or failed (the draft stays) */
+static void draft_added(const Acc *a, int ok) {
+    pthread_mutex_lock(&cl_mu);
+    if (dr.on && dr.acc[0] && !strcmp(dr.acc, a->id)) { if (ok) draft_wipe(); else dr.acc[0] = 0; }
+    pthread_mutex_unlock(&cl_mu);
+}
+
+/* a folder's top (and, when it has no file of its own, up to 3 of its folders): entries, files read, rclone crypt's */
+static void probe_dir(const char *dir, int depth, int *entries, int *files, int *magic) {
+    DIR *d = opendir(dir);
+    if (!d) { if (!depth) (*entries)++; (*files)++; return; }    /* can't tell: never taken for empty or encrypted */
+    char subs[3][PATH_MAX];
+    int ns = 0, seen = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) && seen < 64) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        seen++;
+        if (!depth) (*entries)++;
+        char p[PATH_MAX];
+        if (cl_pf(p, sizeof p, "%s/%s", dir, e->d_name) >= (int)sizeof p) { (*files)++; continue; }
+        struct stat st;
+        if (lstat(p, &st)) { (*files)++; continue; }
+        if (S_ISDIR(st.st_mode)) { if (!depth && ns < 3) cpy(subs[ns++], sizeof subs[0], p); continue; }
+        if (!S_ISREG(st.st_mode)) { (*files)++; continue; }
+        if (*files >= 3) continue;
+        (*files)++;
+        unsigned char h[8];
+        int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+        ssize_t n = fd >= 0 ? read(fd, h, sizeof h) : -1;
+        if (fd >= 0) close(fd);
+        if (n == (ssize_t)sizeof h && cloud_crypt_magic_ok(h, sizeof h)) (*magic)++;
+    }
+    closedir(d);
+    if (!depth && !*files) for (int i = 0; i < ns; i++) probe_dir(subs[i], 1, entries, files, magic);
+}
+
+/* CLOUD_CRYPT_NEW (missing or empty), _EXISTING or _PLAIN; -1 when it can't be looked at */
+static int crypt_probe(const char *path) {
+    struct stat st;
+    if (stat(path, &st)) return errno == ENOENT ? CLOUD_CRYPT_NEW : -1;
+    if (!S_ISDIR(st.st_mode)) return CLOUD_CRYPT_PLAIN;
+    int entries = 0, files = 0, magic = 0;
+    probe_dir(path, 0, &entries, &files, &magic);
+    return cloud_crypt_classify(entries, files, magic);
+}
+
+static char *made_key(size_t bytes) {
+    unsigned char r[32];
+    char t[80];
+    if (bytes > sizeof r || getrandom(r, bytes, 0) != (ssize_t)bytes) { explicit_bzero(r, sizeof r); return NULL; }
+    int bad = cloud_crypt_key_text(r, bytes, t, sizeof t);
+    explicit_bzero(r, sizeof r);
+    char *k = bad ? NULL : strdup(t);
+    explicit_bzero(t, sizeof t);
+    return k;
+}
+
+char *cloud_crypt_draft(const char *parent, const char *folder, const char *opts, int *req) {
+    *req = 0;
+    if (!cloud_available()) return err_json("cloud.unavailable");
+    /* not ending in white space: rclone.conf would drop it, and the kit's section would name another folder */
+    if (!folder || !folder[0] || !cloud_rel_ok(folder) || strlen(folder) > 512 || isspace((unsigned char)folder[strlen(folder) - 1])) return err_json("cloud.badPath");
+    JDoc d;
+    if (!opts || json_parse(opts, strlen(opts), &d, NULL, 0) || d.root->type != J_OBJ) { if (opts && d.root) json_free(&d); return err_json("cloud.badArgument"); }
+    const char *names = json_str(d.root, "names"), *enc = json_str(d.root, "encoding"), *pass = json_str(d.root, "passphrase"), *salt = json_str(d.root, "salt");
+    int bad = (names && !cloud_crypt_names_ok(names)) || (enc && enc[0] && !cloud_crypt_encoding_ok(enc)) ||
+              (pass && pass[0] && !cloud_value_ok(pass)) || (pass && strlen(pass) > CLOUD_CRYPT_PASS_MAX) ||
+              (salt && salt[0] && !cloud_value_ok(salt)) || (salt && strlen(salt) > CLOUD_CRYPT_PASS_MAX);
+    json_free(&d);
+    if (bad) return err_json("cloud.badArgument");
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = parent ? cl_find(parent) : NULL;
+    const char *why = !a ? "cloud.notFound" : is_crypt(a) ? "cloud.badKind" : a->disabled ? "cloud.parentDown" : NULL;
+    pthread_mutex_unlock(&cl_mu);
+    if (why) return err_json(why);
+    Job *j = new_job(J_DRAFT, parent, folder, opts);
+    if (!j) return err_json("cloud.failed");
+    j->req = *req = next_req();
+    push_job(j);
+    return NULL;
+}
+
+void cloud_crypt_drop(void) {
+    pthread_mutex_lock(&cl_mu);
+    draft_wipe();
+    pthread_mutex_unlock(&cl_mu);
+}
+
+static void job_draft(Job *j) {
+    char path[PATH_MAX], type[64] = "";
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = cl_find(j->id);
+    int mounted = a && a->mounted && !a->disabled;
+    if (a) { cl_pf(path, sizeof path, "%s/%s/%s", cl_root, a->name, j->a ? j->a : ""); cpy(type, sizeof type, a->k->type); }
+    pthread_mutex_unlock(&cl_mu);
+    if (!a) { post_reply(j->req, err_json("cloud.notFound")); return; }
+    if (!mounted) { post_reply(j->req, err_json("cloud.parentDown")); return; }
+    int kind = crypt_probe(path);
+    if (kind < 0) { post_reply(j->req, err_json("cloud.cryptCantLook")); return; }
+    if (kind == CLOUD_CRYPT_PLAIN) { post_reply(j->req, err_json("cloud.cryptNotEmpty")); return; }
+    JDoc d;
+    if (!j->b || json_parse(j->b, strlen(j->b), &d, NULL, 0)) { post_reply(j->req, err_json("cloud.badArgument")); return; }
+    const char *names = json_str(d.root, "names"), *enc = json_str(d.root, "encoding"), *pass = json_str(d.root, "passphrase"), *salt = json_str(d.root, "salt");
+    int own = pass && pass[0];
+    char *res = NULL, *k = NULL, *sl = NULL;
+    if (kind == CLOUD_CRYPT_EXISTING && !own) res = err_json("cloud.cryptExisting");      /* its own key: the sheet asks for it */
+    else if (kind == CLOUD_CRYPT_NEW && own && !cloud_crypt_pass_ok(pass)) res = err_json("cloud.cryptWeak");
+    else {
+        k = own ? strdup(pass) : made_key(32);
+        /* a salt always for a new folder (rclone's own when empty is the same for every rclone user); an existing one's as given */
+        sl = salt && salt[0] ? strdup(salt) : kind == CLOUD_CRYPT_NEW ? made_key(16) : strdup("");
+        if (!k || !sl) res = err_json("cloud.failed");
+    }
+    if (!res) {
+        pthread_mutex_lock(&cl_mu);
+        draft_wipe();
+        dr.on = 1;
+        dr.at = mono_ms();
+        dr.made = !own;
+        dr.existing = kind == CLOUD_CRYPT_EXISTING;
+        cpy(dr.parent, sizeof dr.parent, j->id);
+        cpy(dr.folder, sizeof dr.folder, j->a);
+        cpy(dr.names, sizeof dr.names, names && cloud_crypt_names_ok(names) ? names : "standard");
+        cpy(dr.enc, sizeof dr.enc, enc && cloud_crypt_encoding_ok(enc) ? enc : cloud_crypt_encoding_for(type));
+        dr.pass = k;
+        dr.salt = sl;
+        k = sl = NULL;
+        JBuf b;
+        jb_init(&b);
+        jb_printf(&b, "{\"ok\":true,\"existing\":%s,\"made\":%s,\"names\":", dr.existing ? "true" : "false", dr.made ? "true" : "false");
+        jb_str(&b, dr.names);
+        jb_raw(&b, ",\"encoding\":");
+        jb_str(&b, dr.enc);
+        jb_raw(&b, "}");
+        pthread_mutex_unlock(&cl_mu);
+        res = b.oom ? (jb_free(&b), err_json("cloud.failed")) : b.p;
+    }
+    wipe_free(k);
+    wipe_free(sl);
+    json_free(&d);
+    post_reply(j->req, res);
+}
+
+char *cloud_export_kit(const char *target, int fd, const char *labels, int *req) {
+    *req = 0;
+    if (fd < 0) return err_json("cloud.kitFailed");
+    pthread_mutex_lock(&cl_mu);
+    int ok = target && (!strcmp(target, "draft") ? draft_live() : is_crypt(cl_find(target)));
+    pthread_mutex_unlock(&cl_mu);
+    if (!ok) { close(fd); return err_json(target && !strcmp(target, "draft") ? "cloud.draftGone" : "cloud.notFound"); }
+    Job *j = new_job(J_KIT, target, labels && strlen(labels) < 16384 ? labels : NULL, NULL);
+    if (!j) { close(fd); return err_json("cloud.failed"); }
+    j->flag = fd;
+    j->req = *req = next_req();
+    push_job(j);
+    return NULL;
+}
+
+static int write_all(int fd, const char *p, size_t n) {
+    while (n) {
+        ssize_t w = write(fd, p, n);
+        if (w < 0 && errno == EINTR) continue;
+        if (w <= 0) return -1;
+        p += w;
+        n -= (size_t)w;
+    }
+    return 0;
+}
+
+static void job_kit(Job *j) {
+    int fd = j->flag, draft = !strcmp(j->id, "draft");
+    char name[CLOUD_NAME_MAX + 1] = "", parent[CLOUD_NAME_MAX + 1] = "", provider[96] = "", folder[CLOUD_REL_MAX + 1] = "", names[12] = "standard", enc[12] = "base32";
+    char kind[24] = "";
+    char *pass = NULL, *salt = NULL, *opass = NULL, *osalt = NULL, *sec = NULL;
+    const char *err = NULL;
+    pthread_mutex_lock(&cl_mu);
+    if (draft) {
+        if (!draft_live()) err = "cloud.draftGone";
+        else {
+            Acc *p = cl_find(dr.parent);
+            if (!p) err = "cloud.notFound";
+            else {
+                cpy(parent, sizeof parent, p->name);
+                cpy(provider, sizeof provider, p->k->label);
+                cpy(kind, sizeof kind, p->k->kind);
+                cpy(folder, sizeof folder, dr.folder);
+                cpy(names, sizeof names, dr.names);
+                cpy(enc, sizeof enc, dr.enc);
+                /* the name it will have in Files, as the sheet has it now */
+                JDoc ld;
+                if (j->a && !json_parse(j->a, strlen(j->a), &ld, NULL, 0)) {
+                    const char *nm = json_str(ld.root, "name");
+                    if (nm && cloud_name_ok(nm)) cpy(name, sizeof name, nm);
+                    json_free(&ld);
+                }
+                pass = dr.pass ? strdup(dr.pass) : NULL;
+                salt = dr.salt ? strdup(dr.salt) : NULL;
+            }
+        }
+    } else {
+        Acc *a = cl_find(j->id);
+        char pid[16];
+        const char *rm = a ? kv_get(&a->p, "remote") : NULL;
+        if (!is_crypt(a) || !rm || cloud_crypt_remote(rm, pid, sizeof pid, folder, sizeof folder)) err = "cloud.notFound";
+        else {
+            Acc *p = cl_find(pid);
+            cpy(name, sizeof name, a->name);
+            cpy(parent, sizeof parent, p ? p->name : pid);
+            cpy(provider, sizeof provider, p ? p->k->label : "");
+            cpy(kind, sizeof kind, p ? p->k->kind : "");
+            const char *fe = kv_get(&a->p, "filename_encryption"), *en = kv_get(&a->p, "filename_encoding");
+            if (fe && cloud_crypt_names_ok(fe)) cpy(names, sizeof names, fe);
+            if (en && cloud_crypt_encoding_ok(en)) cpy(enc, sizeof enc, en);
+        }
+    }
+    pthread_mutex_unlock(&cl_mu);
+    if (!err && !draft) {
+        /* the item as rclone obscured it: plain rclone reads those (and "rclone reveal" shows them) */
+        int r = secrets ? secrets->get(j->id, &sec) : 1;
+        JDoc d;
+        if (r == -2) err = "cloud.keyringLocked";
+        else if (r || !sec || json_parse(sec, strlen(sec), &d, NULL, 0)) err = "cloud.kitFailed";
+        else {
+            const char *x = json_str(d.root, "password"), *y = json_str(d.root, "password2");
+            opass = x ? strdup(x) : NULL;
+            osalt = y ? strdup(y) : NULL;
+            json_free(&d);
+            if (!opass) err = "cloud.kitFailed";
+        }
+    }
+    char *text = NULL;
+    if (!err) {
+        char host[128] = "", date[32] = "";
+        gethostname(host, sizeof host - 1);
+        time_t now = time(NULL);
+        struct tm tm;
+        if (localtime_r(&now, &tm)) strftime(date, sizeof date, "%Y-%m-%d", &tm);
+        CloudKit k = { .name = name, .parent = parent, .folder = folder, .provider = provider, .names = names,
+                       .encoding = enc, .made_on = host, .date = date, .pass = pass, .salt = salt, .opass = opass, .osalt = osalt, .kind = kind };
+        text = cloud_kit_text(&k, j->a);
+        if (!text || write_all(fd, text, strlen(text)) || fsync(fd)) err = "cloud.kitFailed";
+    }
+    if (err && fd >= 0 && ftruncate(fd, 0)) { /* nothing more to do: the error says it */ }
+    if (fd >= 0) close(fd);
+    j->flag = -1;
+    wipe_free(text);
+    wipe_free(pass);
+    wipe_free(salt);
+    wipe_free(opass);
+    wipe_free(osalt);
+    wipe_free(sec);
+    if (!err && draft) {
+        pthread_mutex_lock(&cl_mu);
+        if (draft_live()) dr.kit_saved = 1;
+        pthread_mutex_unlock(&cl_mu);
+    }
+    post_reply(j->req, err ? err_json(err) : strdup("{\"ok\":true}"));
+}
+
+char *cloud_add_crypt(const char *name, int confirmed, int *req) {
+    *req = 0;
+    if (!cloud_available()) return err_json("cloud.unavailable");
+    if (!cloud_name_ok(name)) return err_json("cloud.badName");
+    pthread_mutex_lock(&cl_mu);
+    const char *why = !draft_live() ? "cloud.draftGone" : dr.acc[0] ? "cloud.settingUp" : !name_free(name, NULL) ? "cloud.nameTaken" :
+                      !dr.kit_saved && (dr.made || !confirmed) ? "cloud.kitFirst" : !cl_find(dr.parent) ? "cloud.notFound" : NULL;
+    if (why) { pthread_mutex_unlock(&cl_mu); return err_json(why); }
+    char remote[CLOUD_REL_MAX + 32];
+    cl_pf(remote, sizeof remote, "%s:%s", dr.parent, dr.folder);
+    JBuf b;
+    jb_init(&b);
+    jb_raw(&b, "{\"remote\":");
+    jb_str(&b, remote);
+    jb_raw(&b, ",\"filename_encryption\":");
+    jb_str(&b, dr.names);
+    jb_printf(&b, ",\"directory_name_encryption\":\"%s\"", strcmp(dr.names, "off") ? "true" : "false");
+    jb_raw(&b, ",\"filename_encoding\":");
+    jb_str(&b, dr.enc);
+    jb_raw(&b, ",\"password\":");
+    jb_str(&b, dr.pass ? dr.pass : "");
+    if (dr.salt && dr.salt[0]) { jb_raw(&b, ",\"password2\":"); jb_str(&b, dr.salt); }
+    jb_raw(&b, "}");
+    cpy(dr.acc, sizeof dr.acc, "-");                /* being made: one add at a time */
+    char parent[16];
+    cpy(parent, sizeof parent, dr.parent);
+    pthread_mutex_unlock(&cl_mu);
+    if (b.oom) { if (b.p) explicit_bzero(b.p, b.n); jb_free(&b); cloud_crypt_unbusy(); return err_json("cloud.failed"); }
+    Job *j = new_job(J_CRYPTADD, parent, name, b.p);
+    explicit_bzero(b.p, b.n);
+    jb_free(&b);
+    if (!j) { cloud_crypt_unbusy(); return err_json("cloud.failed"); }
+    j->req = *req = next_req();
+    push_job(j);
+    return NULL;
+}
+
+void cloud_crypt_unbusy(void) {
+    pthread_mutex_lock(&cl_mu);
+    if (dr.on && !strcmp(dr.acc, "-")) dr.acc[0] = 0;
+    pthread_mutex_unlock(&cl_mu);
+}
+
+/* Does this key open this encrypted folder? A crypt remote of its own, in rclone's memory only for this check, over the
+ * folder: with names encrypted, a top folder that has entries must list at least one (a wrong key decrypts none); and
+ * one file, the smallest of up to 4 folders' first listings and at most CRYPT_VERIFY_MAX bytes, is read through it
+ * (operations/hashsumfile, download): every block authenticates only with the right key, whatever the names are. NULL
+ * when it does, else cloud.kitWrongKey (or why it couldn't be told). The remote is deleted again in every case. */
+#define CRYPT_VERIFY_MAX (64LL * 1024 * 1024)
+static int verify_list(const char *tmp, const char *rel, char *dirs, size_t dn, int *ndirs, char *file, size_t fn, long long *fsz, int *entries) {
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "{\"fs\":\"%s:\",\"remote\":", tmp);
+    jb_str(&b, rel);
+    jb_raw(&b, "}");
+    JDoc d;
+    char msg[256];
+    int st = b.oom ? -1 : rcj(RCM_LIST, b.p, &d, msg, sizeof msg, 60000);
+    jb_free(&b);
+    if (st != 200 || !d.root) { if (d.root) json_free(&d); return -1; }
+    const JVal *l = json_get(d.root, "list");
+    for (const JVal *x = l && l->type == J_ARR ? l->kid : NULL; x; x = x->next) {
+        const char *path = json_str(x, "Path");
+        if (!path || !cloud_rel_ok(path)) continue;
+        (*entries)++;
+        if (json_bool(x, "IsDir", 0)) {
+            if (*ndirs < 3 && strlen(path) < dn / 4) { cpy(dirs + (size_t)*ndirs * (dn / 4), dn / 4, path); (*ndirs)++; }
+            continue;
+        }
+        long long sz = (long long)json_num(x, "Size", -1);
+        if (sz < 0 || sz > CRYPT_VERIFY_MAX || strlen(path) >= fn) continue;
+        if (!file[0] || sz < *fsz) { cpy(file, fn, path); *fsz = sz; }
+    }
+    json_free(&d);
+    return 0;
+}
+
+static const char *crypt_verify(const char *pid, const char *folder, const char *fpath, const char *names, const char *enc,
+                                const char *pass, const char *salt, int obscured) {
+    char tmp[16], remote[CLOUD_REL_MAX + 32];
+    tmp[0] = 'v';
+    rand_hex(tmp + 1, 4);
+    cl_pf(remote, sizeof remote, "%s:%s", pid, folder);
+    JBuf b;
+    jb_init(&b);
+    jb_raw(&b, "{\"name\":");
+    jb_str(&b, tmp);
+    jb_raw(&b, ",\"type\":\"crypt\",\"parameters\":{\"remote\":");
+    jb_str(&b, remote);
+    jb_raw(&b, ",\"filename_encryption\":");
+    jb_str(&b, names);
+    jb_printf(&b, ",\"directory_name_encryption\":\"%s\",\"filename_encoding\":", strcmp(names, "off") ? "true" : "false");
+    jb_str(&b, enc);
+    jb_raw(&b, ",\"password\":");
+    jb_str(&b, pass);
+    if (salt && salt[0]) { jb_raw(&b, ",\"password2\":"); jb_str(&b, salt); }
+    jb_printf(&b, "},\"opt\":{\"nonInteractive\":true,%s}}", obscured ? "\"noObscure\":true" : "\"obscure\":true");
+    char msg[256];
+    int st = b.oom ? -1 : rcs(RCM_CREATE, b.p, msg, sizeof msg, RC_LONG);
+    if (b.p) explicit_bzero(b.p, b.n);
+    jb_free(&b);
+    if (st != 200) return "cloud.kitCantVerify";
+    /* the plain top folder, through the account's mount: does it hold anything? */
+    int plain = 0;
+    DIR *dd = opendir(fpath);
+    for (struct dirent *e; dd && (e = readdir(dd)); ) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) plain++;
+    if (dd) closedir(dd);
+    char dirs[4 * (CLOUD_REL_MAX + 1)], file[CLOUD_REL_MAX + 1] = "";
+    int ndirs = 0, entries = 0, sub = 0;
+    long long fsz = 0;
+    const char *why = NULL;
+    if (verify_list(tmp, "", dirs, sizeof dirs, &ndirs, file, sizeof file, &fsz, &entries)) why = "cloud.kitCantVerify";
+    else if (!strcmp(names, "standard") && plain > 0 && entries == 0) why = "cloud.kitWrongKey";   /* no name decrypted */
+    for (int i = 0; !why && !file[0] && i < ndirs && sub < 3; i++, sub++) {
+        char d[CLOUD_REL_MAX + 1];
+        cpy(d, sizeof d, dirs + (size_t)i * (sizeof dirs / 4));
+        int n2 = 0, e2 = 0;
+        verify_list(tmp, d, dirs, 0, &n2, file, sizeof file, &fsz, &e2);
+    }
+    if (!why && file[0]) {
+        JBuf h;
+        jb_init(&h);
+        jb_printf(&h, "{\"fs\":\"%s:\",\"remote\":", tmp);
+        jb_str(&h, file);
+        jb_raw(&h, ",\"hashType\":\"md5\",\"download\":true}");
+        JDoc hd;
+        int hs = h.oom ? -1 : rcj(RCM_HASHSUMFILE, h.p, &hd, msg, sizeof msg, 300000);
+        jb_free(&h);
+        /* a wrong key: rclone answers an error ("failed to authenticate decrypted block") or no hash */
+        const char *sum = hs == 200 && hd.root ? json_str(hd.root, "hash") : NULL;
+        const JVal *arr = hs == 200 && hd.root ? json_get(hd.root, "hashsum") : NULL;
+        int okh = (sum && sum[0]) || (arr && arr->type == J_ARR && arr->kid);
+        if (hd.root) json_free(&hd);
+        if (!okh) why = hs > 0 && hs != 200 && !strstr(msg, "authenticate") && !strstr(msg, "bad password") ? "cloud.kitCantVerify" : "cloud.kitWrongKey";
+    } else if (!why && strcmp(names, "standard")) why = "cloud.kitCantVerify";   /* scrambled or plain names and no file to read */
+    char body[64];
+    cl_pf(body, sizeof body, "{\"name\":\"%s\"}", tmp);
+    rcs(RCM_DELETE, body, NULL, 0, RC_SHORT);
+    return why;
+}
+
+/* makes the folder in the account (through its mount: every part of a folder chosen deeper), then the account */
+static void job_crypt_add(Job *j) {
+    char path[PATH_MAX], folder[CLOUD_REL_MAX + 1], names[12], enc[12];
+    char *pass = NULL, *salt = NULL;
+    pthread_mutex_lock(&cl_mu);
+    Acc *p = cl_find(j->id);
+    int up = p && p->mounted && !p->disabled, existing = dr.existing, obscured = dr.obscured;
+    if (p) cl_pf(path, sizeof path, "%s/%s", cl_root, p->name);
+    cpy(folder, sizeof folder, dr.folder);
+    cpy(names, sizeof names, dr.names);
+    cpy(enc, sizeof enc, dr.enc);
+    if (existing) { pass = dr.pass ? strdup(dr.pass) : NULL; salt = strdup(dr.salt ? dr.salt : ""); }
+    pthread_mutex_unlock(&cl_mu);
+    if (!up) { wipe_free(pass); wipe_free(salt); cloud_crypt_unbusy(); post_reply(j->req, err_json(p ? "cloud.parentDown" : "cloud.notFound")); return; }
+    if (existing) {
+        /* phase 2: an encrypted folder already, opened with its own key (typed, or from its kit): the folder must be one
+         * and the key must open it (a name and a file decrypted through rclone) before anything is saved; never made */
+        char fp[PATH_MAX * 2];
+        cl_pf(fp, sizeof fp, "%s/%s", path, folder);
+        int kind = crypt_probe(fp);
+        const char *why = kind == CLOUD_CRYPT_NEW ? "cloud.kitFolderMissing" : kind == CLOUD_CRYPT_PLAIN ? "cloud.cryptNotEmpty" :
+                          kind < 0 ? "cloud.cryptCantLook" : !pass ? "cloud.kitBad" : NULL;
+        if (!why && ensure_daemon()) why = "cloud.notRunning";
+        if (!why) why = crypt_verify(j->id, folder, fp, names, enc, pass, salt, obscured);
+        wipe_free(pass);
+        wipe_free(salt);
+        if (why) { cloud_crypt_unbusy(); post_reply(j->req, err_json(why)); return; }
+        if (!nkinfo) free(load_providers());
+        int r2 = 0;
+        char *res = add_impl("crypt", j->a, j->b, NULL, &r2, j->req);
+        if (res) { cloud_crypt_unbusy(); post_reply(j->req, res); return; }
+        pthread_mutex_lock(&cl_mu);
+        Acc *a = cl_find_name(j->a);
+        if (a) a->sec_obscured = obscured;          /* before its J_ADD runs (this thread, next job) */
+        if (dr.on && a) cpy(dr.acc, sizeof dr.acc, a->id);
+        pthread_mutex_unlock(&cl_mu);
+        return;
+    }
+    size_t l = strlen(path);
+    int bad = 0;
+    for (char *q = folder; !bad && *q; ) {
+        char *e = strchr(q, '/');
+        size_t n = e ? (size_t)(e - q) : strlen(q);
+        if (l + 1 + n >= sizeof path) { bad = 1; break; }
+        path[l++] = '/';
+        memcpy(path + l, q, n);
+        l += n;
+        path[l] = 0;
+        if (mkdir(path, 0700) && errno != EEXIST) bad = 1;
+        q += n + (e ? 1 : 0);
+    }
+    if (bad) { cloud_crypt_unbusy(); post_reply(j->req, err_json("cloud.cryptCantMake")); return; }
+    if (ensure_daemon()) { cloud_crypt_unbusy(); post_reply(j->req, err_json("cloud.notRunning")); return; }
+    if (!nkinfo) free(load_providers());
+    int r2 = 0;
+    char *res = add_impl("crypt", j->a, j->b, NULL, &r2, j->req);
+    if (res) { cloud_crypt_unbusy(); post_reply(j->req, res); return; }
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = cl_find_name(j->a);
+    if (dr.on && a) cpy(dr.acc, sizeof dr.acc, a->id);
+    pthread_mutex_unlock(&cl_mu);
+}
+
+/* ---- phase 2: Import Encrypted Folder… (a recovery kit read back) ---- */
+
+char *cloud_kit_load(const char *text, size_t n, const char *real, dev_t dev, ino_t ino) {
+    CloudKitParsed *k = calloc(1, sizeof *k);
+    if (!k) return err_json("cloud.failed");
+    const char *why = NULL;
+    if (cloud_kit_parse(text, n, k, &why)) { free(k); return err_json(why ? why : "cloud.kitBad"); }
+    JBuf b;
+    jb_init(&b);
+    pthread_mutex_lock(&cl_mu);
+    /* the accounts it can be in: of the kit's kind, else (an older kit) any account that isn't an encrypted folder */
+    int any = 0;
+    jb_raw(&b, "{\"ok\":true,\"accounts\":[");
+    for (int i = 0; i < ACC_MAX; i++) {
+        Acc *a = &cl_acc[i];
+        if (!a->used || is_crypt(a) || (k->kind[0] && strcmp(a->k->kind, k->kind))) continue;
+        if (any++) jb_raw(&b, ",");
+        jb_str(&b, a->id);
+    }
+    jb_raw(&b, "],\"folder\":");
+    jb_str(&b, k->folder);
+    jb_raw(&b, ",\"names\":");
+    jb_str(&b, k->names);
+    jb_raw(&b, ",\"encoding\":");
+    jb_str(&b, k->enc);
+    jb_raw(&b, ",\"kind\":");
+    jb_str(&b, k->kind);
+    jb_raw(&b, ",\"name\":");
+    jb_str(&b, k->name);
+    jb_raw(&b, "}");
+    char *res = NULL;
+    if (!any) res = err_json("cloud.kitNoAccount");     /* add the provider's account first: nothing is kept */
+    else {
+        draft_wipe();
+        dr.on = 1;
+        dr.at = mono_ms();
+        dr.existing = dr.imported = dr.kit_saved = 1;
+        dr.made = 0;
+        dr.obscured = !k->pass[0];
+        cpy(dr.folder, sizeof dr.folder, k->folder);
+        cpy(dr.names, sizeof dr.names, k->names);
+        cpy(dr.enc, sizeof dr.enc, k->enc);
+        cpy(dr.kind, sizeof dr.kind, k->kind);
+        dr.pass = strdup(k->pass[0] ? k->pass : k->opass);
+        dr.salt = strdup(k->pass[0] ? k->salt : k->osalt);
+        if (!dr.pass || !dr.salt) { draft_wipe(); res = err_json("cloud.failed"); }
+        else {
+            kitf.on = real != NULL;
+            kitf.dev = dev;
+            kitf.ino = ino;
+            cpy(kitf.path, sizeof kitf.path, real ? real : "");
+        }
+    }
+    pthread_mutex_unlock(&cl_mu);
+    cloud_kit_wipe(k);
+    free(k);
+    if (res || b.oom) { jb_free(&b); return res ? res : err_json("cloud.failed"); }
+    return b.p;
+}
+
+char *cloud_import_crypt(const char *parent, const char *name, int *req) {
+    *req = 0;
+    pthread_mutex_lock(&cl_mu);
+    Acc *a = parent ? cl_find(parent) : NULL;
+    const char *why = !draft_live() || !dr.imported ? "cloud.draftGone" : !a || is_crypt(a) ? "cloud.notFound" : a->disabled ? "cloud.parentDown" :
+                      dr.kind[0] && strcmp(a->k->kind, dr.kind) ? "cloud.kitWrongProvider" : NULL;
+    if (!why) cpy(dr.parent, sizeof dr.parent, a->id);
+    pthread_mutex_unlock(&cl_mu);
+    if (why) return err_json(why);
+    return cloud_add_crypt(name, 1, req);
+}
+
+/* Delete Kit File after an import: only the file that import read, if it is still that file (same device and inode, a
+ * regular file, not a link) and still starts as a kit; its bytes are overwritten first. Nothing else can be named. */
+char *cloud_kit_delete(void) {
+    char path[PATH_MAX];
+    dev_t dev;
+    ino_t ino;
+    pthread_mutex_lock(&cl_mu);
+    int on = kitf.on;
+    cpy(path, sizeof path, kitf.path);
+    dev = kitf.dev;
+    ino = kitf.ino;
+    kitf.on = 0;
+    pthread_mutex_unlock(&cl_mu);
+    if (!on || !path[0]) return err_json("cloud.kitGone");
+    int fd = open(path, O_RDWR | O_NOFOLLOW | O_CLOEXEC);
+    struct stat st;
+    char head[16] = "";
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_dev != dev || st.st_ino != ino || st.st_size > CLOUD_KIT_MAX ||
+        pread(fd, head, 15, 0) != 15 || memcmp(head, "LordOS Cloud ", 13)) {
+        if (fd >= 0) close(fd);
+        return err_json("cloud.kitGone");
+    }
+    char zero[CLOUD_KIT_MAX];
+    memset(zero, 0, sizeof zero);
+    int w = pwrite(fd, zero, (size_t)st.st_size, 0) == (ssize_t)st.st_size;
+    fsync(fd);
+    close(fd);
+    if (!w || unlink(path)) return err_json("cloud.kitGone");
+    return strdup("{\"ok\":true}");
+}

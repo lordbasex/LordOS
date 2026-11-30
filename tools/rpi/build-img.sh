@@ -6,7 +6,10 @@
 #   sudo tools/rpi/build-img.sh [work folder]          # default /var/tmp/lordos-rpi
 #
 # Result: <work>/out/lordos-<version>-rpi5-arm64.img.xz (+ .sha256), lordos_<version>_arm64.deb,
-# lordos-hwdata_<snapshot date>_all.deb (the signed tested-hardware snapshot, which lordos depends on) and
+# lordos-hwdata_<snapshot date>_all.deb (the signed tested-hardware snapshot, which lordos depends on),
+# lordos-themes_<version>_all.deb (Classic, Workspaces and Luna, which lordos recommends; 0.8.9.6.3),
+# lordos-machines_<version>_arm64.deb and lordos-databases_<version>_arm64.deb (the optional apps' programs, for the
+# release and the repository, never installed in the image; 0.8.9.6.3) and
 # lordos-<version>-rpi5-arm64.sources.tsv (the image's source packages, tools/release/image-sources.sh)
 #
 # - On an arm64 host (the Pi 5 itself, an ARM server) everything is native. If server/build/lord-server
@@ -191,6 +194,10 @@ if is_aarch64 server/build/lord-server && is_aarch64 server/build/lord-sessiond;
         echo "build-img.sh: server/build is aarch64 on an $(uname -m) host: set CODE_CHECK_SERVER to a lord-server built for this host from the same tree" >&2; exit 1
     fi
     DEB_ARCH=$ARCH sh tools/iso/mkdeb.sh "$DEB"
+    # (0.8.9.6.3) Architecture: all, checked with the same lord-server (CODE_CHECK_SERVER on another host)
+    THDEB=$(sh tools/iso/mkdeb-themes.sh "$OUT")
+    # (0.8.9.6.3) the optional apps' programs, for the release and the repository; never installed in the image
+    for s in machines databases; do DEB_ARCH=$ARCH sh "tools/iso/mkdeb-$s.sh" "$OUT" > /dev/null; done
 else
     echo "== lord-server: building in an arm64 chroot ($BR)"
     # (re)install the build packages when the chroot is new or lacks some (an older chroot without clang or RDP's headers)
@@ -211,9 +218,10 @@ else
     # shellcheck disable=SC2046
     tar -C "$ROOT" --exclude=server/build --exclude=node_modules -cf - \
         package.json README.md server third_party assets themes tools packaging apt \
-        $(cd "$ROOT" && ls code-manifest.json code-manifest.sig 2>/dev/null) | tar -C "$BR/src/LordOS" -xf -
+        $(cd "$ROOT" && ls -d code-manifest.json code-manifest.sig code-manifest.d 2>/dev/null) | tar -C "$BR/src/LordOS" -xf -
     J=$(nproc)
     sh "$ROOT/tools/tts/fetch-audiocpp.sh" >> "$WORK/build.log" 2>&1 || { echo "build-img.sh: can't fetch audio.cpp (tools/tts/fetch-audiocpp.sh)" >&2; exit 1; }
+    sh "$ROOT/tools/upscale/fetch-ncnn.sh" >> "$WORK/build.log" 2>&1 || { echo "build-img.sh: can't fetch ncnn (tools/upscale/fetch-ncnn.sh)" >&2; exit 1; }
     in_root "$BR" sh -c "cd /src/LordOS && make -C server -j$J GPU=1 RELEASE=${RELEASE:-0} && make -C server build/canvas-test" > "$WORK/build.log" 2>&1 || {
         tail -40 "$WORK/build.log"; exit 1; }
     is_aarch64 "$BR/src/LordOS/server/build/lord-server" || { echo "build-img.sh: the binary is not aarch64" >&2; exit 1; }
@@ -223,8 +231,20 @@ else
     in_root "$BR" sh -c "cd /src/LordOS && DEB_ARCH=$ARCH REQUIRE_SIGNED_CODE=${REQUIRE_SIGNED_CODE:-0} sh tools/iso/mkdeb.sh /tmp/lordos.deb" >> "$WORK/build.log" 2>&1 || {
         tail -20 "$WORK/build.log"; exit 1; }
     cp "$BR/tmp/lordos.deb" "$DEB"
+    # (0.8.9.6.3) lordos-themes, checked there by the lord-server just built (docs/SIGNING.md "Package manifests")
+    in_root "$BR" sh -c "cd /src/LordOS && REQUIRE_SIGNED_CODE=${REQUIRE_SIGNED_CODE:-0} sh tools/iso/mkdeb-themes.sh /tmp" > "$WORK/themes-deb.path" 2>> "$WORK/build.log" || {
+        tail -20 "$WORK/build.log"; exit 1; }
+    THDEB="$OUT/$(basename "$(cat "$WORK/themes-deb.path")")"
+    cp "$BR$(cat "$WORK/themes-deb.path")" "$THDEB"
+    # (0.8.9.6.3) the optional apps' programs, built there for arm64, for the release and the repository (never installed
+    # in the image: docs/PACKAGES.md "Optional LordOS apps")
+    for s in machines databases; do
+        in_root "$BR" sh -c "cd /src/LordOS && DEB_ARCH=$ARCH sh tools/iso/mkdeb-$s.sh /tmp" > "$WORK/$s-deb.path" 2>> "$WORK/build.log" || {
+            tail -20 "$WORK/build.log"; exit 1; }
+        cp "$BR$(cat "$WORK/$s-deb.path")" "$OUT/"
+    done
     # the package must be complete: the documents and media helpers and the firewall's BPF programs
-    for f in lord-doc lord-media lord-ocr lord-tts; do
+    for f in lord-doc lord-media lord-ocr lord-tts lord-upscale; do
         dpkg-deb -c "$DEB" | grep -q "/usr/lib/lordos/bin/$f\$" || { echo "build-img.sh: $f missing from the package (build packages, see $WORK/build.log)" >&2; exit 1; }
     done
     [ -s "$BR/src/LordOS/server/build/gen/np_bpf.h" ] || { echo "build-img.sh: lord-netperm built without its BPF programs (clang)" >&2; exit 1; }
@@ -235,6 +255,7 @@ echo "   $(basename "$DEB") ($(du -h "$DEB" | cut -f1))"
 # the tested-hardware snapshot lordos depends on: the same Architecture: all package as the ISO's
 HWDEB=$(sh tools/iso/mkdeb-hwdata.sh "$OUT")
 echo "   $(basename "$HWDEB")"
+echo "   $(basename "$THDEB")"
 # rclone for Cloud (docs/CLOUD.md 3.1): rclone's signed release binary, repackaged by tools/iso/mkdeb-rclone.sh <folder> <arch>; RCLONE_DEB names it,
 # else the newest lordos-rclone_*_<arch>.deb in the output folder
 RCDEB=${RCLONE_DEB:-$(ls "$OUT"/lordos-rclone_*_"$ARCH".deb 2>/dev/null | sort -V | tail -n 1)}
@@ -315,8 +336,9 @@ in_root "$CH" apt-get install -y -q --no-install-recommends $PKGS_RPI_EXTRA >> "
 cp "$DEB" "$CH/tmp/lordos.deb"
 cp "$HWDEB" "$CH/tmp/lordos-hwdata.deb"
 cp "$RCDEB" "$CH/tmp/lordos-rclone.deb"
-in_root "$CH" apt-get install -y -q --no-install-recommends /tmp/lordos-hwdata.deb /tmp/lordos-rclone.deb /tmp/lordos.deb >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
-rm -f "$CH/tmp/lordos.deb" "$CH/tmp/lordos-hwdata.deb" "$CH/tmp/lordos-rclone.deb"
+cp "$THDEB" "$CH/tmp/lordos-themes.deb"
+in_root "$CH" apt-get install -y -q --no-install-recommends /tmp/lordos-hwdata.deb /tmp/lordos-rclone.deb /tmp/lordos.deb /tmp/lordos-themes.deb >> "$WORK/apt.log" 2>&1 || { tail -30 "$WORK/apt.log"; exit 1; }
+rm -f "$CH/tmp/lordos.deb" "$CH/tmp/lordos-hwdata.deb" "$CH/tmp/lordos-rclone.deb" "$CH/tmp/lordos-themes.deb"
 # the browsers' defaults, the same as the ISO's
 sh "$ROOT/tools/iso/browser-defaults.sh" "$CH"
 

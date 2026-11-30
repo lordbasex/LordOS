@@ -4,13 +4,14 @@ import { render, onScreenChange } from '@lordos/runtime';
 import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { locale, tOptional } from './i18n.js';
-import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, THEME_TEXT_MAX } from './thememeta.js';
+import { cleanThemeMeta, themeNamespace, themeText, themeNeedsNewer, themeModePatch, THEME_TEXT_MAX } from './thememeta.js';
 import { lordosVersion as lordosVersionOf } from './system.js';
 
 export { View, Text, Image, Terminal, Surface, MediaView, screen, addListener, useClock, system, layouts, getLayout, modifiers } from '@lordos/runtime';
 export { displays as screenDisplays, mainDisplay, displayAt, displayFor, mainBox, holdKeyboard } from '@lordos/runtime';
 export { createStore, useStore } from './store.js';
 export { cleanThemeMeta, themeOptions, themeOptionValue, themeOptionPatch, themeAuthor } from './thememeta.js';   // theme.json's sketch and options (0.8.9)
+export { themeSupports, themeHides, SUPPORTS, UNIVERSAL_SETTINGS } from './thememeta.js';   // (0.8.9.6.3) theme.json "supports"
 // (0.8.9.6.2) a community theme's own texts (theme-<id>) and the release it needs (minLordOS)
 export { themeNamespace, themeText, themeLabel, lordosAtLeast, themeNeedsNewer, THEME_TEXT_MAX } from './thememeta.js';
 export { settings, useSettings, useTrackedSettings } from './settings.js';
@@ -64,6 +65,9 @@ export * as notifyTones from './notifytones.js';
 export * as webAppsModel from './webappsmodel.js';
 export * as flathubModel from './flathubmodel.js';
 export * as flathub from './flathub.js';           // Flathub's jobs and state (the Store, Settings → Flatpak)
+// the folders a Flatpak app may change (docs/FLATPAK.md, "Folders an app may change"): asked by Files, listed in Settings
+export { openWithFlatpak, grantFolder, allowFolderFor, flatpakRunning, FlatpakFolderSheets } from './flatpakfolders.jsx';
+export * as flatpakFoldersModel from './flatpakfoldersmodel.js';
 export { compareNames } from './collate.js';
 import { windowIcon as windowIconOf } from './apps.js';
 import { ImeOverlay } from './ime.js';
@@ -97,7 +101,7 @@ export { print, queueName } from './print.js';
 export { emoji, Grid as EmojiGrid, ToneBar as EmojiToneBar } from './emoji.jsx';
 import { PrintDialog } from './printdialog.jsx';
 import { RestorePrompt, startSessionRestore, markThemeSwitch, unmarkThemeSwitch, logOut, themeFellBack } from './sessionrestore.jsx';
-import { ThemeSwitchOverlay, showThemeSwitch, hideThemeSwitch, notifyThemeNotApplied } from './themeswitch.jsx';
+import { ThemeSwitchOverlay, showThemeSwitch, hideThemeSwitch, notifyThemeNotApplied, noticeMovedTheme } from './themeswitch.jsx';
 import { askPower, canPower } from './power.jsx';
 export { PowerDialog, powerAsk, POWER_SECONDS } from './power.jsx';
 import { EmojiPanel } from './emoji.jsx';
@@ -108,6 +112,7 @@ export { browserFrameResult, browserFrameNotes, browserFrameState, browserTabsIn
 import { startBrowserFrame } from './browserframe.js';
 import { startNetStatus } from './netstatus.jsx';
 import { startCleanerStatus } from './cleanerstatus.jsx';
+import { startClipboardStatus } from './clipstatus.jsx';
 import { startCloud } from './cloudstatus.jsx';
 export { errorText, statusText, codeError, parseCode } from './errors.js';
 export { logs } from './logs.js';
@@ -154,7 +159,7 @@ export { overview, OverviewBackdrop, OverviewChrome, openOverview, closeOverview
 export { codeStatus } from './codesig.js';
 import { reportRefusedCode } from './codesig.js';
 export { WindowShell, WINDOW_EDGE, useWindowButtons, titleBarPx, SeamCover } from './windowshell.jsx';
-export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
+export { WINDOW_BUTTON_SIDES, windowButtonsPref, WINDOW_BUTTON_SCREEN_SIDES, windowButtonsFor, windowButtonsShown, windowButtonsSidePatch, WINDOW_BUTTON_SIZES, windowButtonSizePref, buttonSizeScale, scaledBar, windowMenuTiling } from './windowbuttons.js';   // title bar buttons' side (issue #58), size (#151, #219), the Window menu's layouts (#151)
 export { DRAG_MODIFIERS, dragModifierPref } from './moddragmodel.js';   // ❖ or Alt + drag anywhere in a window (#219)
 import { startModDrag } from './moddrag.js';
 import { startStylePack } from './appskins.jsx';
@@ -164,7 +169,7 @@ export { restoreMode, setRestoreMode, restoreBrowsers, setRestoreBrowsers } from
 export { spotlight, spotlightOpen, calc as spotlightCalc, convert as spotlightConvert } from './spotlight.js';
 export { registerSpotlightSource, searchEverything } from './spotlight.js';
 // session notifications, menu bar status items, Clock (alarms) and Help (docs/SYSTEM.md)
-export { notify, dismissNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
+export { notify, dismissNotification, updateNotification, openNotification, useNotifications, notifications, notifyHistory, clearNotifyHistory, NotificationBanner, setBannerPlacement } from './notify.js';
 export { registerStatusItem, StatusItems, statusItems, setStatusPanelPlacer, statusPanelAt, statusPanelRoom } from './statusitems.js';
 export { MoonGlyph, SunGlyph, ContrastGlyph, LayersGlyph, BluetoothGlyph, SignalGlyph } from './quickglyphs.jsx';   // quick settings' glyphs (issue #114)
 export { setBacklight, useBacklight } from './hwkeys.js';   // the Control Center's brightness slider (issue #114)
@@ -184,7 +189,7 @@ import { FirstStart, startFirstStart } from './firststart.jsx';
 import { liveStartWindow } from './livestart.js';
 import { getApp as getAppOf, isLiveSystem as isLiveSystemOf, wm as wmOf, windows as windowsStore } from './windows.js';
 export const windowIcon = (w) => windowIconOf(w, getAppOf);
-export { systemInfo, systemReport, lordosVersion, useSystemInfo, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
+export { systemInfo, systemReport, lordosVersion, useSystemInfo, selfAccount, useSelfAccount, useServerStats, useCpuUsage, memUsedKB, formatBytes, formatDuration } from './system.js';
 export * as fs from './fs.js';
 export { useDirectory } from './fs.js';
 export { ThemeProvider, useTheme, DEFAULT_TOKENS, solidOver } from './theme.js';
@@ -195,6 +200,7 @@ export {
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';
+export { agentRefused } from './focus.js';
 export { slowClick, DOUBLE_CLICK_MS, SLOW_CLICK_MAX_MS, SLOW_CLICK_SLOP } from './slowclick.js';   // the slow second click that renames in place (Files)
 import { FloatingWindows } from './components.jsx';
 // One stacking order for the desktop: <Layer name>, <Overlay anchor> (docs/LAYERS.md)
@@ -204,7 +210,7 @@ export { useNavigateButtons, useVisitHistory, navFor, visitNote, visitStep } fro
 export { placePlayer as placeFloatingBar, rememberPlace as rememberFloatingBar } from './voiceplayermodel.js';
 import { Layer, enableShellLayers } from './layers.js';
 export {
-  ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog,
+  ToolbarButton, ToolbarGroup, Toolbar, ToolbarSpacer, ToolbarDivider, Hairline, MenuButton, SearchField, EmptyState, GroupBox, FormRow, spacing, typeScale, controlSize, ConfirmDialog, ChoiceDialog,
   Dropdown, Checkbox, RadioGroup, Tabs, Popover, Tooltip, ProgressBar, Disclosure, DisclosureGlyph,
 } from './controls.jsx';
 export { CommandBlock } from './codeblock.jsx';   // a command shown as code, with Copy (Settings → AI → Hands)
@@ -213,6 +219,7 @@ export { List, Table, TABLE_HEAD, tableWindow } from './lists.jsx';
 export { media, useMedia, usePlayer, nowPlaying, useNowPlaying, linuxPlayers, useLinuxPlayers, NowPlayingTile, mediaFormatTime, thumbFor, useThumb, userDirs, openMarkup } from './media.js';
 export { useCameras, refreshCameras } from './cameras.js';   // the camera list, made on a worker, again on hotplug
 export * as imageEdit from './imageeditmodel.js';   // the image editor's math (crop presets, resize, redaction; issue #30)
+export { upscaleModels, upscaleSize, enhanceImage, UPSCALE_MODELS, UPSCALE_PACKAGES, enhancedName, imageMenu } from './upscale.js';   // Real-ESRGAN (lord-upscale; docs/AI.md "Image")
 export { disks, useDisks, needsDiskFormats, openDiskFormats } from './disks.js';
 export { unmountedDisks, diskRelease, partMountable, partUnmountable } from './diskplaces.js';
 export { lan } from './lan.js';                                  // Files → Network (docs/FILES.md)
@@ -235,14 +242,16 @@ import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)
 // Databases: MySQL and MariaDB through the sandboxed helper lord-sql (docs/DATABASES.md)
 export { sqlAvailable, sqlRequest, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
-export { mailAvailable, mailRequest, onMailEvent, mailConfig, mailAccounts, mailStatus, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd } from './mail.js';
+export { guideFor, cleanAppPassword } from './mailguidemodel.js';   // Mail's app-password steps per provider
+export { isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, MICROSOFT_SERVERS } from './mailoauthmodel.js';   // Mail's Microsoft sign-in
+export { mailAvailable, mailRequest, onMailEvent, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd } from './mail.js';
 export { calendars, events as calendarEvents, reminders, usePim, usePimQuery, pimRev, startOfDay } from './calendar.js';
 export { FilePicker } from './filepicker.jsx';
 import { PortalFilePrompt } from './filepicker.jsx';
 import { ScreenCastPrompt, ShotOverlay } from './screencast.jsx';
 import { VoicePlayer, VoiceSavePrompt } from './voiceplayer.jsx';
 import { LiveSpeechPanel } from './livespeech.jsx';
-export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp } from './sysopen.js';   // opening files/apps for the isolated system apps
+export { openFileWithApps, openUrl, revealPath, openFolder, openCalendarApp, openGuidePage } from './sysopen.js';   // opening files/apps for the isolated system apps
 export { books as addressBooks, contacts, displayName as contactName, initials as contactInitials, ContactPhoto } from './contacts.js';
 import { startMail } from './mail.js';
 import { startReminders } from './calendar.js';
@@ -253,6 +262,8 @@ export {
   powerProfiles, usePowerProfiles, onPowerProfileResult, bluetooth, useBluetooth, onBluetoothResult, setBluetoothPower, timedate, useTimedate, menuClock, clockPrefs,
   CLOCK_DEFAULTS, applyIdle,
 } from './hardware.jsx';
+import { startAutoMode } from './automode.js';
+import { WindowMenuFallback, KeyMoveOverlay } from './windowmenuui.jsx';
 import { DisplayConfirm, BluetoothPrompt, PolkitPrompt, PortalOpenPrompt, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, WebAppMenu, startHardware } from './hardware.jsx';
 import { GlobalShortcutsPrompt } from './globalshortcuts.jsx';
 export { KeyComboField, useGlobalShortcuts, checkGlobalShortcut, setGlobalShortcut, forgetGlobalShortcuts } from './globalshortcuts.jsx';
@@ -270,6 +281,9 @@ export { registerOpenProvider, registerOpenProviders, openProvidersFor, openHint
 export { appsOff, isAppOff, useAppsOff } from './appsoff.js';
 export { DEACTIVATABLE, CORE_APPS, canDeactivate, isCoreApp, openersAvailable } from './appsoffmodel.js';
 export { deactivateApp, activateApp, offerActivate } from './appsoffactions.js';
+// optional LordOS apps (Machines, Databases): their programs are packages of their own (docs/PACKAGES.md, "Optional LordOS apps")
+export { appInstalled, whenAppInstalled, refreshOptionalApps, installableApps, offerInstall, openStorePage, optionalPresence } from './optionalapps.js';
+export { optionalOf } from './optionalappsmodel.js';
 import { startAppsOff } from './appsoffactions.js';
 // apps mode's guest side: inside a Machines guest, this desktop's windows go to the host one by one (guestwin.js)
 export { guestAppsMode } from './guestwin.js';
@@ -299,7 +313,11 @@ export const themes = {
       // (0.8.9.6.2) installed from a file by the person (docs/THEMES-GUIDE.md "Community themes"): a community theme
       // whatever its theme.json says, confirmed or not, and the capabilities it declared
       ...(t.user === true ? { user: true, community: true, trusted: t.trusted === true, caps: Array.isArray(t.caps) ? t.caps.map(String) : [],
-        author: cleanThemeMeta(meta).author || (typeof t.installedAuthor === 'string' ? t.installedAuthor.slice(0, 80) : '') } : null) };
+        author: cleanThemeMeta(meta).author || (typeof t.installedAuthor === 'string' ? t.installedAuthor.slice(0, 80) : ''),
+        // (0.8.9.6.3) where it came from (a file or the verified styles catalog), its archive's SHA-256, the version
+        // installed, and whether LordOS withdrew it (the catalog's revoked list: lord-server won't start it)
+        source: t.source === 'catalog' ? 'catalog' : 'file', zipSha256: /^[0-9a-f]{64}$/.test(t.zipSha256 || '') ? t.zipSha256 : '',
+        installedVersion: typeof t.installedVersion === 'string' ? t.installedVersion.slice(0, 40) : '', revoked: t.revoked === true } : null) };
   }).filter((t) => !t.hidden),         // the login screen (themes/greeter) can't be chosen
   // (0.8.9.6.2) Install from a file: lord-themec checks and builds the .zip in its sandbox, lord-server installs what it
   // built into the person's themes folder. Resolves with { ok, id, error, why, report } (report: the checks' findings).
@@ -316,6 +334,29 @@ export const themes = {
       setTimeout(poll, 100);
     });
   },
+  // (0.8.9.6.3) Install or Update a community style from the verified desktop styles catalog (docs/design/THEMES-CATALOG.md):
+  // only the id goes to lord-server, which takes the archive's address, size and SHA-256 from the catalog it checked,
+  // downloads it and then does exactly what install(path) does. Resolves like install, with error "network", "hash",
+  // "revoked", "newer", "unknown", "mismatch" or "busy" too; onPhase('download' | 'build') while it runs.
+  installFromCatalog(id, onPhase) {
+    const job = typeof lord.themes.installFromCatalog === 'function' ? lord.themes.installFromCatalog(String(id)) : 0;
+    if (!job) return Promise.resolve({ ok: false, error: 'busy', report: null });
+    return new Promise((resolve) => {
+      const poll = () => {
+        let r = null;
+        try { r = lord.themes.installJob(job); } catch (e) { r = { done: true, ok: false, error: 'start' }; }
+        if (!r || r.done) resolve(r || { ok: false, error: 'start' });
+        else { if (onPhase && r.phase) onPhase(r.phase); setTimeout(poll, 200); }
+      };
+      setTimeout(poll, 100);
+    });
+  },
+  // (0.8.9.6.3) the verified catalog: { catalog (the cleaned copy, or null), busy, error, checked, sequence }
+  catalog: () => { try { return lord.themes.catalog ? lord.themes.catalog() : null; } catch (e) { return null; } },
+  // a check of the catalog: when Appearance's catalog part opens (at most every 6 hours), and forced by Refresh
+  catalogRefresh: (force = false) => { try { return !!lord.themes.catalogRefresh?.(!!force); } catch (e) { return false; } },
+  // a style's screenshot ('dark' | 'light') once it is here and checked against the catalog, else null (fetched now)
+  catalogShot: (id, which) => { try { return lord.themes.catalogShot?.(String(id), which === 'light' ? 'light' : 'dark') || null; } catch (e) { return null; } },
   // the person confirmed "This theme isn't from LordOS…" (only Settings asks; a theme's code can't: js_theme.c)
   trust: (id) => !!lord.themes.trust?.(id),
   // a community theme the watchdog took off may be tried again, or removed
@@ -346,13 +387,17 @@ export const themes = {
     const needs = themeNeedsNewer(entry, release);
     if (needs) { notifyThemeNotApplied({ ...entry, needsLordOS: needs }); return false; }
     markThemeSwitch();
-    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch() });
+    // (0.8.9.6.3) the mode follows the theme: the one it had there before, else the theme's own (Luna: light)
+    let modes = {};
+    try { modes = themeModePatch(before, themes.current() || before.theme || 'default', entry || { id }); } catch (e) { modes = {}; }
+    settings.set({ theme: id, themeReopen: reopen.length ? reopen : null, themeDesktops: desktopsForThemeSwitch(), ...modes });
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     showThemeSwitch(entry?.name || id);
     if (lord.themes.use(id)) return true;
     // not switched (lord-server answered before touching anything): the session goes on in this style
     hideThemeSwitch();
-    settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null });
+    settings.set({ theme: before.theme ?? null, themeReopen: before.themeReopen ?? null, themeDesktops: before.themeDesktops ?? null,
+      mode: before.mode, themeModes: before.themeModes ?? {} });
     unmarkThemeSwitch();
     lord.settings.save(JSON.stringify(settings.get(), null, 2));
     try { entry = themes.list().find((x) => x.id === id) || entry; } catch (e) { /* keep the one read before */ }
@@ -421,6 +466,7 @@ export function startShell(element) {
   // (0.8.9) a new account's first session: choose the desktop (firststart.jsx); "Welcome to LordOS" waits for it
   if (!startFirstStart({ list: themes.list, current: themes.current, use: (id) => themes.use(id), onDone: maybeStartTour })) maybeStartTour();
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
+  startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
@@ -428,6 +474,7 @@ export function startShell(element) {
   startBrowserFrame();                  // "Browsers: tabs in the title bar" left for Chromium to quit (browserframe.js)
   setTimeout(sweepUninstalledGrants, 5000); // a screen-share grant doesn't outlive its app (share.js)
   startCleanerStatus();                 // Cleaner's still item by the clock; its panel reads only while open
+  startClipboardStatus();               // (#288) the clipboard history's icon, off until turned on (clipstatus.jsx)
   startCloud();                         // Cloud's item by the clock (with an account) and its notifications (cloudstatus.jsx)
   startNetStatus();                     // (0.8.5) the menu bar's network item and the blocklists' daily update
   startOsk();                           // the on-screen keyboard (osk.js, docs/ON-SCREEN-KEYBOARD.md)
@@ -436,6 +483,7 @@ export function startShell(element) {
   startWindowMemory();                  // each app reopens where it was (windowmemory.js, docs/WINDOWS.md)
   startSessionRestore();                // the apps that were open come back (sessionrestore.jsx, docs/SESSIONS.md)
   setTimeout(reportRefusedCode, 800);   // "This LordOS component was modified and was not loaded" (docs/SIGNING.md)
+  setTimeout(noticeMovedTheme, 1500);   // (0.8.9.6.3) "Celeste is now a community style…", once (themesmovedmodel.js)
 }
 
 // A screen-share grant doesn't outlive its app, even one removed with dpkg behind the shell's back.
@@ -487,7 +535,7 @@ function LocaleRoot({ children }) {
   return createElement(Fragment, { key: `${lang}|${region}` }, rev ? cloneElement(children, { screenRev: rev }) : children,
     at('floating', FloatingWindows),
     at('overlay', SpotlightPanel, LiveSpeechPanel),
-    at('popover', ClipboardPanel, EmojiPanel),
+    at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay),
     at('modal', PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
     at('system', HandsPrompt, PermissionPrompt, SharePrompt, Powerbox, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
@@ -498,9 +546,13 @@ function LocaleRoot({ children }) {
 export { SlideshowWallpapers, withDownloadedStills, slideSrc, slideshowPrefs, slideshowPatch, slideshowStop, slideshowCategories, SLIDESHOW_EVERY } from './slideshow.jsx';
 export { setLoginStill, setLoginImage, addWallpaperImage, removeWallpaperImage, MotionWallpaper, MOTION_SECTIONS, MOTION_RATES, motionBusy, motionItems, motionThumb, motionPoster, motionDownloads, useCodecs, downloadMotion, removeMotion, fetchCatalogFile, removeCatalogFile, setLoginMotion, variantFor } from './motion.jsx';
 export { userVideoProblem, motionCodecs, MAX_SECONDS } from './motionmodel.js';
-export { lordosWallpapers, userWallpaperName, USER_WALLPAPER_DIR, warmWallpapers, wallpaperSrc, wallpaperThumb, findWallpaper, wallpaperIdFor, wallpaperPatch, displayWallpaperKey, displayLabel, DEFAULT_WALLPAPER, GREETER_WALLPAPER, WALLPAPER_CATEGORIES, STILL_STORE, stillItems, twinItems, withTwinFile, stillThumb, stillStore, stillFiles, refreshStillFiles, downloadedStills } from './wallpapers.js';
+export { lordosWallpapers, userWallpaperName, USER_WALLPAPER_DIR, warmWallpapers, wallpaperSrc, wallpaperThumb, findWallpaper, wallpaperIdFor, themeDefaultWallpaper, themeWallpaperRef, themeWallpaperFor, wallpaperPatch, displayWallpaperKey, displayLabel, DEFAULT_WALLPAPER, GREETER_WALLPAPER, WALLPAPER_CATEGORIES, STILL_STORE, stillItems, twinItems, withTwinFile, stillThumb, stillStore, stillFiles, refreshStillFiles, downloadedStills } from './wallpapers.js';
 export { appGroup, appMenuItems, runningApps, forceQuit, recentItems, storeUpdates, storeUpdatesCount, storeUpdatesChanged, hideApp, hideOthers, toggleShowDesktop, appSettingsItem, webHelpItems, webAppearanceItem, webUserAgentItem } from './appcontrol.js';
-export { windowMenuItems, moveResizeItems, registerWindowMenuItems, alwaysOnTopItem } from './windowmenu.js';
+export { windowMenuItems, moveResizeItems, registerWindowMenuItems, alwaysOnTopItem, systemMenuItems, openWindowMenu, openFocusedWindowMenu, startKeyMove } from './windowmenu.js';
+// (0.8.9.6.3) "Linux apps: one menu bar": LordOS's menu row in a Linux app's window, and the rule behind it
+export { linuxMenuRowShown, useLinuxMenuRow, offersRowToggle, setLinuxMenuRow, linuxMenuKey } from './linuxmenurow.js';
+export { runningTheme } from './runningtheme.js';
+export { windowMenuModel, themeWindowMenu, cleanWindowMenu, ownMenusWindow, windowMenuAnchor, OPENERS as WINDOW_MENU_OPENERS } from './windowmenumodel.js';
 export { setDesktopCount } from './desktops.js';
 // Apps in a small window (a Workspaces tile): the window's width, a breakpoint and a sidebar that hides (sdk/narrow.jsx)
 export { useWindowWidth, useWindowHeight, useNarrow, useSidebar, SidebarToggle, SidebarOverlay, NARROW, MIN_W, MIN_H } from './narrow.jsx';

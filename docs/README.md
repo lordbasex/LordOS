@@ -56,6 +56,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [ON-SCREEN-KEYBOARD.md](ON-SCREEN-KEYBOARD.md) | The on-screen keyboard, for a computer with no physical keyboard |
 | [THEMES-GUIDE.md](THEMES-GUIDE.md) | How to build a LordOS appearance (theme): anatomy, tokens, frames, building, verified code, testing |
 | [THEMES-PLAN.md](THEMES-PLAN.md) | Plan: many appearances, community themes from a file, a theme store with review and signing |
+| [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md) | Design: the one signed catalog of desktop styles (lordos.org/themes/catalog.json), its schema, signing, publishing, the `lordos-themes` package plan |
 | [WORKSPACES.md](WORKSPACES.md) | Workspaces (since 0.8.9): activities, tiling per display, effects styles, performance, what is deferred |
 | [LAYERS.md](LAYERS.md) | The desktop's stacking order: what is drawn and clicked above what |
 | [SPOTLIGHT.md](SPOTLIGHT.md) | Search and the advanced clipboard |
@@ -101,11 +102,11 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [MAIL.md](MAIL.md) | Mail, Calendar, Contacts and Reminders |
 | [CLOUD.md](CLOUD.md) | Cloud: the person's cloud storage accounts (rclone) in Files, Settings and Backups (0.8.8.5) |
 | [DATABASES.md](DATABASES.md) | Databases, the MySQL / MariaDB client: connections, structure, content, queries, import and export |
-| [HANDS.md](HANDS.md) | Hands: an AI agent (Claude Code, Lumo) uses the desktop through `lordos-mcp` and `org.lordos.Hands1`, with consent, a banner, Stop, the panic key, and the system layer and passwords out of reach; in development |
+| [HANDS.md](HANDS.md) | Hands: an AI agent (Claude Code, Lumo) uses the desktop through `lordos-mcp` and `org.lordos.Hands1`, with consent, a banner, Stop, the panic key, and the system layer and passwords out of reach; since 0.8.9.6.2 |
 | [AI.md](AI.md) | Settings → Artificial intelligence: the store around Lumo (its pieces, the brain's functions, the models of each capability) |
 | [VOICE.md](VOICE.md) | Text to speech without the internet (`lord-tts`): voice packages, reading aloud from the desktop |
-| [SENTINELA.md](SENTINELA.md) | Sentinela, the process guard: rules over the Monitor's process list, a local model (llama-server in its sandbox, no network) that explains alerts; in development |
-| [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; in development |
+| [SENTINELA.md](SENTINELA.md) | Sentinela, the process guard: rules over the Monitor's process list, a local model (llama-server in its sandbox, no network) that explains alerts; since 0.8.9.6 |
+| [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; since 0.8.9.6.2 |
 | [MONITOR.md](MONITOR.md) | Monitor: usage, processes, network map and connections, firewall, disk health, cooling |
 | [SYSTEM.md](SYSTEM.md) | Disks, Backups, Logs, Clock and Help |
 | [CLEANER.md](CLEANER.md) | Cleaner: storage and maintenance |

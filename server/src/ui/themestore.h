@@ -42,6 +42,12 @@ typedef struct {
     int crashes;                        /* sessions that ended while it ran, in a row (reset after a healthy minute) */
     char failed[256];                   /* why the watchdog took it off (empty: not failed) */
     long long installed;                /* unix time */
+    /* (0.8.9.6.3) where it came from: "file" (Install from a File…) or "catalog" (the verified desktop styles catalog,
+     * fetch/tcsvc.h), the source zip's SHA-256 (matched against the catalog's revoked list) and, from the catalog, its
+     * sequence; empty / 0 for a theme installed before 0.8.9.6.3 */
+    char source[12];
+    char zip_sha256[65];
+    uint32_t catalog_seq;
 } TsRecord;
 
 int ts_valid_id(const char *id);

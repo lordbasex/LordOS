@@ -372,5 +372,16 @@
   "settings.webManage": "Kunkin verkkosovelluksen profiilit, oikeudet ja tila",
   "settings.flathubOff": "Poista Flathub käytöstä Kaupassa. Siitä asentamasi sovellukset jäävät.",
   "updates.qemuTitle": "Keskeytetyt koneet eivät ehkä jatku tämän päivityksen jälkeen ({count})",
-  "updates.qemuText": "Tämä päivitys muuttaa QEMUa, eikä yhden QEMU-version tallentama istunto välttämättä lataudu toisessa. Sammuta ne koneet ensin tai valitse käynnistyksessä Jatka silti tai Hylkää tallennettu tila."
+  "updates.qemuText": "Tämä päivitys muuttaa QEMUa, eikä yhden QEMU-version tallentama istunto välttämättä lataudu toisessa. Sammuta ne koneet ensin tai valitse käynnistyksessä Jatka silti tai Hylkää tallennettu tila.",
+  "native.aiImage.name": "LordOSin tekoälyn kuvatyökalut",
+  "native.aiImage.summary": "Suurenna kuvia nelinkertaisiksi yksityiskohtia säilyttäen (Real-ESRGAN), suoraan omalla tietokoneellasi.",
+  "native.machines.name": "Koneet",
+  "native.machines.summary": "Muita käyttöjärjestelmiä ikkunoissa, jokainen kone omassa hiekkalaatikossaan.",
+  "native.databases.name": "Tietokannat",
+  "native.databases.summary": "MySQL- ja MariaDB-asiakasohjelma: suosikit, rakenne, sisältö, kyselyt ja konsoli, jokainen yhteys omassa hiekkalaatikossaan.",
+  "native.cat.system": "Järjestelmä",
+  "native.cat.development": "Kehitys",
+  "native.cat.media": "Media",
+  "native.cat.voice": "Puhe",
+  "native.machinesRunning": "Virtuaalikone on käynnissä. Sammuta se sovelluksessa Koneet ennen poistamista: poistaminen ei koskaan pysäytä käynnissä olevaa konetta."
 }

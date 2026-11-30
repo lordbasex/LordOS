@@ -2,6 +2,8 @@
 
 O **Máquinas** (Machines) roda outros sistemas em janelas do seu desktop LordOS, em velocidade nativa com KVM onde o hardware permite. Ele saiu na **0.8.8.5** (alfa): cartões de download para Debian, Ubuntu, Fedora e Kali que conferem as assinaturas dos fabricantes e podem instalar sem perguntas, snapshots, clones, migração de outros apps de virtualização e, desde a 0.8.8.7, pastas compartilhadas.
 
+**Opcional desde a 0.8.9.6.3.** Máquinas é um app opcional: um sistema novo o instala pela Loja → Apps do LordOS, o pacote lordos-machines com seus programas, enquanto um atualizado a partir da 0.8.9.6.2 o mantém. Até ser instalado, a busca o oferece como "Instalar pela Loja" e a pasta de uma máquina no Arquivos pede para instalá-lo. Removê-lo é recusado enquanto uma máquina estiver rodando e nunca toca nas suas máquinas da pasta Machines.
+
 **Novo na 0.8.9.5 e na 0.8.9.6.** Quase tudo o que vem a seguir chegou na **0.8.9.5**; a **0.8.9.6** traz máquinas criptografadas, os dispositivos USB e a câmera deste computador, o grupo Whonix (Tor) e um isolamento mais rígido (abaixo). Traz máquinas com Windows 11, as ferramentas do LordOS para Windows, uma área de transferência que só se move quando você cola, transferências de arquivos rápidas nos dois sentidos, o modo apps, som e microfone, redes de verdade, 3D para máquinas Linux e a imagem na velocidade total do convidado.
 
 [[shot:0]]
@@ -47,7 +49,7 @@ Uma máquina é tratada como não confiável: um programa dentro dela poderia le
 ## Arquivos para dentro e para fora
 
 - **Arraste arquivos para a janela de uma máquina** a partir do Arquivos: eles chegam à pasta Downloads da pessoa conectada no convidado, com uma linha de progresso, e recebem o nome só quando o tamanho e o SHA-256 batem.
-- **Uma pasta de transferência para cada máquina**, `~/Machines/Transfer/<nome>`, rápida nos dois sentidos. Uma máquina Linux a tem em `/mnt/LordOS` e como pasta `LordOS` em cada home; uma máquina com Windows a recebe como unidade, preparada sozinha depois de uma instalação desassistida.
+- **Uma pasta de transferência para cada máquina**, `~/Machines/Transfer/<nome>`, rápida nos dois sentidos. Uma máquina Linux a tem em `/media/<pessoa>/LordOS` e como pasta `LordOS` em cada home, com escrita também pelo Arquivos de um convidado LordOS; uma máquina com Windows a recebe como unidade, preparada sozinha depois de uma instalação desassistida.
 - **Abrir com uma máquina.** No Arquivos, clique com o botão direito num documento ou num programa → Abrir com → a máquina: ela inicia ou é retomada se precisar, o arquivo é copiado para dentro e aberto lá com o app de sempre, e um programa roda na própria janela do LordOS. Você pode escolher abrir sempre um tipo de arquivo com uma máquina.
 - **Soltar num app.** Arquivos soltos numa janela do modo apps vão para essa janela: para a pasta que ela mostra, para um app que aceita arquivos ou para a área de transferência dela.
 

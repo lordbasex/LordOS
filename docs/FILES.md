@@ -88,7 +88,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   already focused window. Only what Rename changes without a notice: never in a read-only folder, the Trash, an
   archive, Applications, the Network page or on a mount point. A key, a double click or the window losing the focus
   cancels a rename that is waiting. The timing rule is the SDK's `sdk/slowclick.js` (pure; `server/tests/slowclick_test.mjs`)
-  for every view that shows files; LordOS's desktops (Flow, Classic, Workspaces, Celeste) don't
+  for every view that shows files; LordOS's desktops (Flow, Classic, Workspaces, Luna) don't
   show files on the desktop, so Files is its only user today. Headless scene: `tests/app_scene_headless.sh
   files_slowrename_scene`.
 - **Copy, cut and paste files:** Files keeps its own list (a cut moves only between Files windows) and
@@ -99,6 +99,19 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   same paths, and only after a sheet asks "Paste N items copied in <app>?" with the first five names
   (Enter cancels) (`docs/WAYLAND.md`, "Clipboard"; `apps/files/clipfiles.js`).
   Copying into the same place duplicates with a free name («notas 2.txt»).
+- **A name already taken asks (since 0.8.9.6.3, #263):** copying, moving, pasting or dropping (from Files
+  or a Linux app) onto a name the folder already has opens a dialog: **Cancel** (nothing is copied: every
+  answer is collected first), **Skip**, **Keep Both** (a free name, as before; Enter), **Replace** (the item
+  there goes to the Trash first, never deleted; not offered in a cloud account's folder, whose Trash deletes,
+  nor when the item there holds what comes) and, for a folder copied onto a folder, **Merge** (what it holds
+  goes into the one there, asking again for each name both have; local folders only, not for a move, where
+  the folder left behind would need removing). **Do the same for the other conflicts** answers the rest
+  where that answer is offered. Not a conflict: Duplicate, a move into its own folder, and two items of one
+  operation with the same name (the second gets a free name). If the item there can't go to the Trash it
+  is kept and that copy left out. `apps/files/conflicts.js` (pure, `tests/files_conflicts_test.mjs`), the
+  dialog `ConflictDialog` (`dialogs.jsx`) on the SDK's `ChoiceDialog` (`sdk/dialogkeys.js` `choiceKey`:
+  Escape cancels, Enter keeps both, Tab and Shift+Tab move round the buttons, Space presses the focused
+  one), scene `tests/files_conflict_scene.mjs`.
 - **Copy and move in the background** (server threads): with progress in the status bar and a
   button to cancel. If something fails, no half-made copies are left. lord-server runs at most 8 copy or
   move jobs at a time; since 0.8.8.8 the items past the free slots wait in Files and start in the order
@@ -106,7 +119,7 @@ drop, color tags and search. Disk operations belong to the server (`server/src/f
   and its ✕ stops the copy in progress and drops the waiting ones.
 - **Drag and drop:** moves to a folder, to the sidebar, to a tab or to the Trash; with ⌥ it
   copies. While dragging you see the icon, the count and a «+» when copying. If a file with that
-  name already exists, a free one is chosen (nothing is overwritten). Since 0.8.8.8 a drag can also
+  name already exists, Files asks (see above; nothing is overwritten). Since 0.8.8.8 a drag can also
   leave Files, and the dragged icon keeps following the pointer into the other app: Terminal (an ssh pane
   uploads what is dropped), Text Editor, Notes, Photos, Player, PDF Viewer, and Linux apps over Wayland drag
   and drop (copy, or move with Shift); files dragged from a Linux app drop into Files (`docs/WAYLAND.md`).
@@ -590,8 +603,6 @@ them only the chosen file's descriptor (`PRIVACY.md`, "Powerbox").
 
 ## Pending
 
-- Ask «Replace?» when pasting or dropping onto a name that already exists: today a free name is
-  chosen.
 - Selection rectangle by dragging on empty space.
 - PDF, video and SVG thumbnails in the icon view (PDF already shows in Quick Preview); app icons per
   file type.

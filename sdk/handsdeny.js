@@ -18,3 +18,14 @@ export const PERSON_ONLY_APPS = Object.freeze(['store', 'passwords', 'backup', '
 
 export const settingsPageDenied = (id) => PERSON_ONLY_SETTINGS.includes(id);
 export const appDenied = (id) => PERSON_ONLY_APPS.includes(String(id || '').split('#')[0]);
+
+// The person-only surfaces the person may lend to an agent for one window (docs/HANDS.md "Preparing a window", approved
+// by the maintainer on 2026-11-28): the agent prepares them, the final control (handsFinal) stays the person's. Only those
+// whose final controls were audited and marked; every other one stays closed (handsDeny true). Passwords and the Store
+// are never lent.
+export const LENDABLE_SETTINGS = Object.freeze(['network', 'cloud', 'webapps', 'users', 'privacy']);
+export const LENDABLE_APPS = Object.freeze(['backup', 'disks']);
+export const appLendable = (id) => LENDABLE_APPS.includes(String(id || '').split('#')[0]);
+// the handsDeny value for a Settings page and an app's window: 'person' (lendable), true (never), undefined (not person-only)
+export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (LENDABLE_SETTINGS.includes(id) ? 'person' : true) : undefined);
+export const appDeny = (id) => (appDenied(id) ? (appLendable(id) ? 'person' : true) : undefined);

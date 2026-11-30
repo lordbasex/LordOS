@@ -43,6 +43,17 @@ static const char TOOLS[] =
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[\"human\",\"machine\",\"default\"]}},\"required\":[\"mode\"]}},"
 "{\"name\":\"read_app_log\",\"description\":\"Read an app's own log lines (its log file, a web app's, or its lines of the shell's log), optionally only those holding a pattern.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"app\":{\"type\":\"string\"},\"pattern\":{\"type\":\"string\"},\"max_lines\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":400}},\"required\":[\"app\"]}},"
+"{\"name\":\"handoff\",\"description\":\"Pass the turn to the person for a step only they may do, then go on by yourself: a sign-in on a web page, typing a password, a person-only page or app (any Refused (hidden-from-agent), Refused (password), Refused (protected-dialog) or Refused (final-action)), a dialog only they may confirm, the final button of a task. Do everything you can first, then call this instead of giving up or asking in the chat. LordOS shows your message in an amber Your turn card on the display of that window (the person can move it), under your name, with Done, continue and Stop, and plays a sound. Write the message as short numbered steps, one per line (at most 6 lines), in the person's language, plain text. point_ref (a ref from read_window or find) or point_coordinate marks the exact control the person must press with a pulsing ring, and the card says to press the marked button: use it for every final button. picture adds a small picture of the window (as you may see it) with that mark on it. grant asks the person to lend you a person-only window (Backups; Settings > Network, Cloud, Web apps, Users, Privacy; Disks): the card shows a Let Claude prepare this window button that only the person can press; if they press it the call returns granted and for up to 15 minutes you may read, see and act in that one window (it ends when the window closes or shows another page, on Stop, or when they take it back). Even then you never reach password fields, prompts or controls marked {final} (Restore, Delete, Connect, Save…), and Enter and shortcuts are refused there: prepare everything, then hand off again with point_ref on the final button. Open the window first (or, with no window_id, ask the person to open it in your steps: the window in front when they press the button is lent). A person-only app or page you can't open yourself (open_app says Refused (hidden-from-agent)): pass app (Backups, Disks, Settings > Network, Cloud, Web apps, Users or Privacy) with grant: true and no window_id: the card's button then says Open <app> and let you prepare it, and when the person presses it LordOS opens it and lends you that window (granted names it). While it is their turn you can't read, click, type or take screenshots. It blocks until the turn ends and says how: done (they pressed Done), granted (they lent you the window), detected (LordOS saw the step end by itself: the window closed, its title changed, or the person-only surface, dialog or prompt in it went away), stopped (they pressed Stop or the panic key: do not go on; ask them in the chat), timeout (no answer in time). After done or detected, look again (read_window or a screenshot) before going on: the step may not be over (a sign-in in two steps); hand the turn over again if it isn't. Never ask the person to tell you or type for you a password, a passphrase or any secret, in the chat or in your message.\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+"\"message\":{\"type\":\"string\",\"description\":\"what the person should do, as short steps one per line (at most 6 lines of 160 bytes), plain text, in the person's language (e.g. Open Backups\\nPress the marked Restore button). Shown numbered as your words, never as LordOS's\"},"
+"\"window_id\":{\"type\":\"string\",\"description\":\"the window the step is in (windows_context's id); default the window in front\"},"
+"\"detect\":{\"type\":\"string\",\"enum\":[\"auto\",\"closed\",\"title\",\"surface\",\"none\"],\"description\":\"what else ends the turn besides the Done button: auto (default: the window closing, its title changing, or a person-only surface, dialog or prompt going away), closed (only the window closing), title (its title changing, e.g. a web page after a sign-in), surface (a person-only page, dialog or prompt going away), none (only Done)\"},"
+"\"timeout\":{\"type\":\"integer\",\"minimum\":10,\"maximum\":3600,\"description\":\"seconds before it ends as timeout (default 600)\"},"
+"\"point_ref\":{\"type\":\"string\",\"description\":\"the ref of the control the person must press (marked on screen with a pulsing ring)\"},"
+"\"point_coordinate\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":2,\"maxItems\":2,\"description\":\"or a point of the last screenshot to mark\"},"
+"\"picture\":{\"type\":\"boolean\",\"description\":\"show a small picture of the window, as you may see it, with the mark on it\"},"
+"\"grant\":{\"type\":\"boolean\",\"description\":\"ask the person to lend you this person-only window to prepare it (they press the button, never you)\"},"
+"\"app\":{\"type\":\"string\",\"description\":\"with grant: true and no window_id: the person-only app or Settings page LordOS opens and lends you when the person presses the card's button (backup, disks, settings:network, settings:cloud, settings:webapps, settings:users, settings:privacy, or its name)\"}},\"required\":[\"message\"]}},"
 "{\"name\":\"record\",\"description\":\"Record what you do as an animated GIF for a QA report: start, then every action adds a frame; stop; export returns the GIF, or with name (a bare file name ending in .gif, no folders) saves it as a new file in ~/Pictures/LordOS QA, the only place lordos-mcp writes.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"export\"]},\"name\":{\"type\":\"string\"}},\"required\":[\"action\"]}}"
 "]}";
@@ -59,11 +70,24 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
     else if (!strcmp(e, HANDS_ERR_ACTIVE)) snprintf(buf, n, "user is active: the person is using the computer right now. Wait a few seconds and try again.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "protected-dialog"))
         snprintf(buf, n, "Refused (protected-dialog): a protected dialog is open; only the person answers it. Ask them.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "final-action"))
+        snprintf(buf, n, "Refused (final-action): this control does the final step (it is marked final); only the person presses it. Prepare everything else, then call handoff with point_ref on it.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-key"))
+        snprintf(buf, n, "Refused (grant-key): in a lent window Enter and shortcuts are the person's (they submit or apply). Type, Tab and click fields only; hand off for the final step.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "not-grantable"))
+        snprintf(buf, n, "Refused (not-grantable): that window can't be lent to an agent. Hand off without grant and tell the person what to do.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-ended"))
+        snprintf(buf, n, "Refused (grant-ended): the lent window changed (another page), closed or its time ran out during your action, so it stopped there and the window is no longer lent. Take a screenshot, then call handoff with grant: true if you still need it.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "app-settling"))
+        snprintf(buf, n, "Refused (app-settling): the app hasn't finished taking your last action yet. Take a screenshot and try again in a moment.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "hidden-from-agent"))
+        snprintf(buf, n, "Refused (hidden-from-agent): a person-only surface. Call handoff (with grant: true if you need to prepare that window; for a person-only app or Settings page you can't open, with app: and grant: true, so the person's press opens it and lends it to you) instead of giving up.");
     else if (!strcmp(e, HANDS_ERR_REFUSED)) snprintf(buf, n, "Refused (%s): LordOS never lets an agent reach that place or field.", w[0] ? w : "refused");
     else if (!strcmp(e, HANDS_ERR_RATE)) snprintf(buf, n, "Too many actions: slow down and try again in a second.");
     else if (!strcmp(e, HANDS_ERR_NOTFOUND)) snprintf(buf, n, "Not found: the window or ref is gone. Read the window again for fresh refs.");
     else if (!strcmp(e, HANDS_ERR_ACCESS)) snprintf(buf, n, "Access denied: LordOS serves only programs of the person's own account.");
     else if (!strcmp(e, HANDS_ERR_ARGS)) snprintf(buf, n, "Invalid arguments.");
+    else if (!strcmp(e, HANDS_ERR_TURN)) snprintf(buf, n, "It is the person's turn (handoff): wait until it ends; nothing can be read or done meanwhile.");
     else if (!strcmp(e, HANDS_ERR_BUSY)) snprintf(buf, n, "Busy: another agent's action is in progress, or too many agents are connected. Try again in a moment.");
     else if (!strcmp(e, "org.freedesktop.DBus.Error.ServiceUnknown") || !strcmp(e, "org.freedesktop.DBus.Error.NameHasNoOwner") ||
              !strcmp(e, "org.freedesktop.DBus.Error.UnknownObject") || !strcmp(e, "org.freedesktop.DBus.Error.UnknownMethod"))
@@ -108,6 +132,38 @@ const char *mcp_empty_text(const char *tool, const char *arg, char *buf, size_t 
     else if (tool && !strcmp(tool, "read_app_log") && e[0]) snprintf(buf, n, "No log lines match \"%s\".", e);
     else if (tool && !strcmp(tool, "read_app_log")) snprintf(buf, n, "No log lines.");
     else snprintf(buf, n, "done");
+    return buf;
+}
+
+const char *mcp_handoff_text(const char *json, char *buf, size_t n) {
+    JDoc d;
+    const char *res = NULL, *why = NULL;
+    double secs = 0;
+    int parsed = json && !json_parse(json, strlen(json), &d, NULL, 0) && d.root && d.root->type == J_OBJ;
+    if (parsed) {
+        res = json_str(d.root, "result");
+        why = json_str(d.root, "reason");
+        secs = json_num(d.root, "seconds", 0);
+    }
+    if (secs < 0 || secs > 1e6) secs = 0;
+    /* the person's own press landed on the marked control before the turn ended (hands.c hands_person_click) */
+    int pressed = parsed && json_bool(d.root, "pressed", 0);
+    if (!res) snprintf(buf, n, "The turn ended (unknown).");
+    else if (!strcmp(res, "done"))
+        snprintf(buf, n, "done: the person pressed Done after %.0f s. Look again (read_window or a screenshot) before going on; hand the turn over again if the step isn't over.", secs);
+    else if (!strcmp(res, "detected"))
+        snprintf(buf, n, "detected (%s): LordOS saw the step end after %.0f s. The person may still be at the keyboard: look again before going on, and hand the turn over again if the step isn't over.",
+                 why && hands_id_ok(why) ? why : "changed", secs);
+    else if (!strcmp(res, "granted") && parsed && json_str(d.root, "window") && hands_id_ok(json_str(d.root, "window")))
+        snprintf(buf, n, "granted: the person lent you window %s (grant %.0f) for %.0f minutes. Read it again now: you may read, see and act in that window only. Password fields, prompts and controls marked {final} stay the person's, and Enter and shortcuts are refused there. Prepare everything, then call handoff with point_ref on the final button.",
+                 json_str(d.root, "window"), json_num(d.root, "grant", 0), json_num(d.root, "minutes", 15));
+    else if (!strcmp(res, "stopped")) snprintf(buf, n, "stopped: the person stopped the agent. Do not go on; ask them in the chat what to do.");
+    else if (!strcmp(res, "timeout")) snprintf(buf, n, "timeout: the person did not finish in time (%.0f s). Ask them in the chat, or hand the turn over again.", secs);
+    else snprintf(buf, n, "The turn ended (unknown).");
+    size_t k = strlen(buf);
+    if (pressed && res && (!strcmp(res, "done") || !strcmp(res, "detected") || !strcmp(res, "timeout")) && k + 1 < n)
+        snprintf(buf + k, n - k, " The person pressed the marked control first.");
+    if (parsed) json_free(&d);
     return buf;
 }
 

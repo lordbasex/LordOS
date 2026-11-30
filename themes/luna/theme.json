@@ -5,5 +5,10 @@
   "email": "fpereira@iperfex.com",
   "organization": "IPERFEX",
   "license": "MIT",
+  "mode": "light",
+  "supports": ["accent", "windowButtonSize", "windowButtonSide", "windowMenuTiling", "snap", "browserTabs", "windowMenu"],
+  "windowMenu": { "opener": ["icon", "titlebarRightClick", "altSpace"], "linuxMenuRow": false },
+  "windowButtonsDefault": "right",
+  "wallpaper": { "id": "abstract-07-paper-hills" },
   "sketch": { "taskbar": true, "frame": true }
 }

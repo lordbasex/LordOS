@@ -4,6 +4,7 @@
 //                       actions: [{ id: 'open', label: 'Open', run: () => wm.open('backup') }],
 //                       sound: true, sticky: false, timeout: 6000 })
 //   dismissNotification(id)
+//   updateNotification(id, { title, body, actions, defaultAction, progress, sticky }, { reshow })   a running job's notification
 //   useNotifications() → the banners on screen; notifyHistory (store) → this session's notifications
 //
 // <NotificationBanner /> is mounted by startShell, so it shows with any theme: at the top, on the
@@ -12,6 +13,9 @@
 // action or the × is pressed. Clicking the banner runs `defaultAction` ({ id, run }: the click on the notification
 // itself, never shown as a button) when there is one, else the first action.
 // The app passes texts already translated (t()). The history lives in memory only.
+// A long job (Files' "Enhance image") shows `progress` (0..1, or null for none) as a thin bar under the message, sticky
+// while it runs, and changes it with updateNotification; a click on a running one's banner does nothing unless it has a
+// defaultAction (its first button is Cancel, never run by a click on the message).
 import { createElement as h, useEffect, useState } from 'react';
 import { View, Text } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
@@ -83,7 +87,9 @@ function fwNotifyBlocked(app) {
   } catch (e) { return false; }
 }
 
-export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null } = {}) {
+const progressOf = (p) => (typeof p === 'number' && Number.isFinite(p) ? Math.max(0, Math.min(1, p)) : null);
+
+export function notify({ app = '', title = '', body = '', actions = [], defaultAction = null, sound: withSound = true, sticky = false, timeout = 6000, onClose, label = '', icon = null, progress = null } = {}) {
   app = String(app);
   const ap = appNotifyPrefs(app);
   remember(app);
@@ -91,8 +97,8 @@ export function notify({ app = '', title = '', body = '', actions = [], defaultA
   const id = seq++;
   const n = { id, app, label: String(label), Icon: typeof icon === 'function' ? icon : null, title: String(title), body: String(body), actions: Array.isArray(actions) ? actions.slice(0, 3) : [],
     defaultAction: defaultAction && typeof defaultAction.run === 'function' ? defaultAction : null,
-    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose };
-  notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions }, ...l].slice(0, HISTORY));
+    sticky: !!sticky || ap.style === 'alert', time: Date.now(), onClose, progress: progressOf(progress), timeout };
+  notifyHistory.set((l) => [{ id, app: n.app, label: n.label, Icon: n.Icon, title: n.title, body: n.body, time: n.time, actions: n.actions, defaultAction: n.defaultAction, progress: n.progress }, ...l].slice(0, HISTORY));
   // Do Not Disturb or "no banner": kept in the history only, without a sound
   if (dndActive() || ap.style === 'none') return id;
   notifications.set((l) => [n, ...l].slice(0, MAX_SHOWN));
@@ -101,6 +107,41 @@ export function notify({ app = '', title = '', body = '', actions = [], defaultA
   // its time is up: the banner goes, the notification stays in the centre with its buttons ('expired', not 'closed')
   if (!n.sticky) timers.set(id, setTimeout(() => dismissNotification(id, 'expired'), Math.max(1500, timeout)));
   return id;
+}
+
+// Changes a notification already given (its texts, buttons, progress, whether it waits): the banner in place when it is
+// on screen, and its entry in the history. A banner that stops being sticky goes after its timeout from then. With
+// reshow, a banner that was closed (or expired) comes back with the new content (a job's end), as notify would show
+// it: not under Do Not Disturb or "no banner", and without a sound. Returns whether the banner is on screen.
+export function updateNotification(id, patch = {}, { reshow = false } = {}) {
+  if (!id || !patch || typeof patch !== 'object') return false;
+  const fix = (x) => {
+    const o = { ...x };
+    if ('title' in patch) o.title = String(patch.title ?? '');
+    if ('body' in patch) o.body = String(patch.body ?? '');
+    if ('actions' in patch) o.actions = Array.isArray(patch.actions) ? patch.actions.slice(0, 3) : [];
+    if ('defaultAction' in patch) o.defaultAction = patch.defaultAction && typeof patch.defaultAction.run === 'function' ? patch.defaultAction : null;
+    if ('progress' in patch) o.progress = progressOf(patch.progress);
+    return o;
+  };
+  const inHistory = notifyHistory.get().find((x) => x.id === id);
+  if (inHistory) notifyHistory.set((l) => l.map((x) => (x.id === id ? fix(x) : x)));
+  let shown = notifications.get().find((x) => x.id === id);
+  if (shown) {
+    const n = fix(shown);
+    if ('sticky' in patch) n.sticky = !!patch.sticky || appNotifyPrefs(n.app).style === 'alert';
+    notifications.set((l) => l.map((x) => (x.id === id ? n : x)));
+    shown = n;
+  } else if (reshow && inHistory) {
+    const ap = appNotifyPrefs(inHistory.app);
+    if (dndActive() || ap.style === 'none') return false;
+    shown = { ...fix(inHistory), sticky: !!patch.sticky || ap.style === 'alert', time: Date.now(), timeout: 6000 };
+    notifications.set((l) => [shown, ...l].slice(0, MAX_SHOWN));
+  } else return false;
+  clearTimeout(timers.get(id));
+  timers.delete(id);
+  if (!shown.sticky) timers.set(id, setTimeout(() => dismissNotification(id, 'expired'), Math.max(1500, shown.timeout || 6000)));
+  return true;
 }
 
 export function dismissNotification(id, reason = 'closed') {
@@ -120,6 +161,21 @@ let placement = 'top';
 export function setBannerPlacement(p) { placement = p === 'bottom' ? 'bottom' : 'top'; }
 export const clearNotifyHistory = () => notifyHistory.set([]);
 
+// A click on a notification in a theme's centre (the history): runs its `defaultAction` (a messaging web app opens that
+// chat, as a click on its banner does) or, with `a`, one of its buttons; it leaves the history and, when its banner is
+// still on screen, the banner goes too. Without a default action a click on the notification itself does nothing
+// (false), so the theme keeps its panel open. (QA of 0.8.9.6.2: a click on WhatsApp's message in Flow's clock panel
+// did nothing; the history didn't even keep the action.)
+export function openNotification(n, a = n?.defaultAction) {
+  if (!n || !a || typeof a.run !== 'function') return false;
+  notifyHistory.set((l) => l.filter((x) => x.id !== n.id));
+  // the action's id as the reason, as runAction does: never 'closed', which would tell a Linux app its notification
+  // was closed (and drop it there) before the click reaches it
+  if (notifications.get().some((x) => x.id === n.id)) dismissNotification(n.id, a.id || 'action');
+  try { a.run(); } catch (e) { console.error('notify:', e); }
+  return true;
+}
+
 function runAction(n, a) {
   dismissNotification(n.id, a.id || 'action');
   try { a.run?.(); } catch (e) { console.error('notify:', e); }
@@ -128,10 +184,12 @@ function runAction(n, a) {
 function Banner({ n, th }) {
   const [hover, setHover] = useState(false);
   const app = n.app ? getApp(n.app) : null;
-  const first = n.defaultAction || n.actions[0];
+  // a running job's first button is Cancel: a click on its message never presses it
+  const first = n.defaultAction || (n.progress == null ? n.actions[0] : null);
+  const running = n.progress != null;
   return h(View, {
     onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false),
-    onClick: () => (first ? runAction(n, first) : dismissNotification(n.id)),
+    onClick: () => (first ? runAction(n, first) : running ? null : dismissNotification(n.id)),
     style: { width: 340, padding: 12, gap: 8, borderRadius: 14, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`,
       boxShadow: '0 10px 30px rgba(0,0,0,0.4)' },
   },
@@ -144,7 +202,10 @@ function Banner({ n, th }) {
         h(Text, { style: { fontSize: 11, color: th.textDim } }, formatTime(new Date(n.time)))),
       h(Text, { style: { fontSize: 13, fontWeight: 700, color: th.text, textAlign: 'start', textOverflow: 'ellipsis', numberOfLines: 2 } }, n.title),
       // a long message (a chat's whole paragraph) is cut to a few lines, more while the pointer is on the banner
-      n.body ? h(Text, { style: { fontSize: 12, color: th.text, lineHeight: 1.35, textAlign: 'start', textOverflow: 'ellipsis', numberOfLines: hover ? BODY_LINES_HOVER : BODY_LINES } }, n.body) : null),
+      n.body ? h(Text, { style: { fontSize: 12, color: th.text, lineHeight: 1.35, textAlign: 'start', textOverflow: 'ellipsis', numberOfLines: hover ? BODY_LINES_HOVER : BODY_LINES } }, n.body) : null,
+      // the job's progress: a thin bar, filled from the start side of the line (a row follows the direction)
+      running ? h(View, { style: { flexDirection: 'row', height: 4, marginTop: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: th.separator } },
+        h(View, { style: { width: `${Math.max(2, Math.round(n.progress * 100))}%`, height: 4, borderRadius: 2, backgroundColor: th.accent } })) : null),
     h(View, {
       onClick: (e) => { e.stopPropagation(); dismissNotification(n.id); },
       style: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: hover ? th.control : 'transparent' },

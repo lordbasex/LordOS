@@ -5,8 +5,8 @@
   "thumb": "thumbs/signature/lordos-crystal-crown.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "signature/lordos-crystal-crown.jpg"
    }
   ],
@@ -18,8 +18,8 @@
   "thumb": "thumbs/signature/lordos-eternal-dawn.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "signature/lordos-eternal-dawn.jpg"
    }
   ],
@@ -31,8 +31,8 @@
   "thumb": "thumbs/signature/lordos-royal-flow.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "signature/lordos-royal-flow.jpg"
    }
   ],
@@ -44,8 +44,8 @@
   "thumb": "thumbs/signature/lordos-royal-waves.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "signature/lordos-royal-waves.jpg"
    }
   ],
@@ -57,8 +57,8 @@
   "thumb": "thumbs/signature/lordos-violet-horizon.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "signature/lordos-violet-horizon.jpg"
    }
   ],
@@ -70,8 +70,8 @@
   "thumb": "thumbs/lumo/lordos-lumo-aurora.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "lumo/lordos-lumo-aurora.jpg"
    }
   ],
@@ -83,8 +83,8 @@
   "thumb": "thumbs/lumo/lordos-lumo-celestial.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "lumo/lordos-lumo-celestial.jpg"
    }
   ],
@@ -96,8 +96,8 @@
   "thumb": "thumbs/cosmos/lordos-event-horizon.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "cosmos/lordos-event-horizon.jpg"
    }
   ],
@@ -109,8 +109,8 @@
   "thumb": "thumbs/cosmos/lordos-infinite-galaxy.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "cosmos/lordos-infinite-galaxy.jpg"
    }
   ],
@@ -122,8 +122,8 @@
   "thumb": "thumbs/cosmos/lordos-solar-odyssey.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "cosmos/lordos-solar-odyssey.jpg"
    }
   ],
@@ -135,8 +135,8 @@
   "thumb": "thumbs/cosmos/lordos-stellar-voyage.jpg",
   "variants": [
    {
-    "w": 1672,
-    "h": 941,
+    "w": 1920,
+    "h": 1080,
     "file": "cosmos/lordos-stellar-voyage.jpg"
    }
   ],

@@ -16,7 +16,9 @@
  *   - the accounts file (which servers lord-maild may reach) and remote-image grants: Mail only,
  *     with the same validation as lord.mail.saveConfig / allowImages;
  *   - attachments: Mail gets a read-only fd of one cached attachment (to save it through the
- *     system dialog) or asks the session to open it (the session opens it with the user's apps).
+ *     system dialog) or asks the session to open it (the session opens it with the user's apps);
+ *   - Microsoft sign-in ("oauth": start / cancel for one account id, mail/mailoauth.h): Mail only, never while an AI
+ *     agent owns the input; the app names the account and nothing else (no URL, host, port or path).
  *
  * Replies and events go back as "mail" events in chunks of at most CHUNK bytes ('C' = more follow,
  * 'F' = last), queued per app and sent without ever blocking the compositor. */
@@ -24,6 +26,7 @@
 #include "json.h"
 #include "../mail/mailc.h"
 #include "../mail/proto.h"
+#include "../mail/mailoauth.h"
 #include "../errcode.h"
 
 #include <errno.h>
@@ -311,6 +314,25 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
         if (r == 1) lerr_set(line, sizeof line, "mail.badAccounts", NULL);
         else lerr_set(line, sizeof line, "sys.writeFailed", "path", mail_config_path(), NULL);
         reply_code(fd, reqid, line);
+        return;
+    }
+    if (!strcmp(verb, "oauth")) {                /* "start\0acct\0page text" | "cancel\0acct" */
+        uint32_t al = 0;
+        const char *acct = rest_of(rest, rl, &al);
+        uint32_t tl = 0;
+        const char *text = al ? rest_of(acct, al, &tl) : "";
+        size_t an = al ? strnlen(acct, al) : 0;
+        if (!rl || !an || an > 32) { reply_code(fd, reqid, "account"); return; }
+        char a[40], tx[513];
+        snprintf(a, sizeof a, "%.*s", (int)an, acct);
+        snprintf(tx, sizeof tx, "%.*s", (int)strnlen(text, tl < 512 ? tl : 512), text);
+        if (!strcmp(rest, "cancel")) { mail_oauth_cancel(a); reply(fd, reqid, BST_OK, NULL); return; }
+        if (strcmp(rest, "start")) { reply(fd, reqid, BST_ERROR, NULL); return; }
+        /* Hands: the sign-in is the person's own (their browser, their account); an agent's input never starts it */
+        if (brokersrv_hands_owns()) { fprintf(stderr, "broker: %s: Microsoft sign-in refused (an AI agent's input, Hands)\n", app); reply_code(fd, reqid, "hands"); return; }
+        char err[32] = "";
+        if (mail_oauth_start(a, tx, err, sizeof err)) { reply_code(fd, reqid, err[0] ? err : "helper"); return; }
+        reply(fd, reqid, BST_OK, NULL);
         return;
     }
     if (!strcmp(verb, "images")) {               /* "url\0url\0…": the remote images of one message */

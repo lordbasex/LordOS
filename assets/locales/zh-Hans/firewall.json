@@ -102,5 +102,7 @@
   "lists.name.scam": "诈骗网站",
   "lists.name.ransomware": "勒索软件",
   "lists.name.cryptomining": "隐蔽的加密货币挖矿",
-  "lists.name.attackers": "攻击者地址"
+  "lists.name.attackers": "攻击者地址",
+  "lists.name.netapi-phishing": "钓鱼和诈骗网站(每日更新)",
+  "lists.name.netapi-attackers": "攻击者地址(最近 48 小时)"
 }

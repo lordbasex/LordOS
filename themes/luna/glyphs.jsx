@@ -139,10 +139,13 @@ export const appIcons = { files: ({ size }) => <FilesAppIcon size={size} /> };
 export function FrameGlyph({ kind, size = 21 }) {
   const s = size, w = Math.max(2, Math.round(s * 0.12));
   if (kind === 'close') {
+    // two bars crossed about the box's centre: an absolute node isn't centred by its parent's alignItems (lord-server's
+    // layout puts it at the top-left corner without insets), so each bar gets its own left and top
+    const d = Math.round(s * 0.5), len = Math.round(s * 0.62), bar = { position: 'absolute', left: (d - len) / 2, top: (d - w) / 2, width: len, height: w, backgroundColor: '#fff' };
     return (
-      <View style={{ width: s * 0.5, height: s * 0.5, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', width: s * 0.62, height: w, backgroundColor: '#fff', transform: 'rotate(45deg)' }} />
-        <View style={{ position: 'absolute', width: s * 0.62, height: w, backgroundColor: '#fff', transform: 'rotate(-45deg)' }} />
+      <View style={{ width: d, height: d }}>
+        <View style={{ ...bar, transform: 'rotate(45deg)' }} />
+        <View style={{ ...bar, transform: 'rotate(-45deg)' }} />
       </View>
     );
   }

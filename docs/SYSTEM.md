@@ -526,6 +526,47 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 | `remove(id)`, `path(id)` | delete a snapshot; its real path for Files |
 | `unlock(passphrase, create)`, `lock()` | encryption |
 
+### Backups from the terminal (`lordos-backup`; since 0.8.9.6.3, approved by the maintainer 2026-11-29)
+
+`/usr/bin/lordos-backup` (`server/src/cli/lordosbackup.c`) does from a terminal what the Backups app does, by asking
+the running session: lord-server's one backup thread does every backup, restore and deletion, so a second engine never
+works on a destination at the same time and nothing needs a lock between the two.
+
+```
+lordos-backup status [--json]                     destination, state, last and next backup, progress, last error
+lordos-backup list [--json]                       the backups, oldest first (the newest with its numbers)
+lordos-backup ls BACKUP [PATH] [--json]           what a backup holds in a folder of the home
+lordos-backup now [--wait]                        back up now; --wait follows it to the end
+lordos-backup stop | pause | resume | lock
+lordos-backup restore BACKUP PATH... [--to DIR] [--replace] [--wait]     1 to 64 files and folders
+lordos-backup delete BACKUP [--yes]
+lordos-backup dest PATH | dest --clear            lordos-backup interval hourly|daily|weekly|manual
+lordos-backup exclude add|remove PATH | exclude list                     lordos-backup battery on|off
+lordos-backup unlock [--create] [--passphrase-stdin]
+```
+
+BACKUP is a backup's name (`2026-11-29-101500`), `latest`, or the unique start of a name. PATH is relative to the
+home folder, `~/…` or an absolute path inside it. A restore keeps a changed file alongside with the same suffix the
+app uses (`backup.restoredSuffix` in the person's language) unless `--replace`. A passphrase is read from the
+controlling terminal with echo off, or one line of standard input with `--passphrase-stdin`; never from the command
+line or the environment. Exit status: 0 done, 1 failed, 2 wrong command, 3 stopped before the end, 4 encrypted and
+locked, 5 no session. `--json` prints `lord.backup`'s own objects (`status` adds `session`, `interval`,
+`pauseOnBattery` and `exclude`; a change prints `{"ok":true}` or `{"ok":false,"code","error"}`). Texts:
+`assets/locales/<lang>/backupcli.json`, plus the app's `backup.json` and `errors.json`.
+
+The channel (`server/src/backup/bkcli.h`, `bkclisrv.c`; AGENTS.md "The lordos-backup command's session channel"):
+`$XDG_RUNTIME_DIR/lordos-backup.sock`, 0600, only in a session's lord-server whose backups run; a peer must have
+lord-server's uid and not be sandboxed (no Flatpak app, nothing in another root or mount, pid or user namespace). One
+request line per connection: a closed set of verbs whose TAB-separated fields are checked as `lord.backup` checks them
+(the snapshot id format, safe relative paths, absolute paths without control characters, the suffix), then handled on
+the main thread by the same `backup_*` calls, with every check they make (the destination's rules, including the
+refusal of the home folder itself, `fsops_allowed` for a restore's target). One answer line: a digit and JSON or an
+error code line. Without a session, `status`, `list`, `ls` and `exclude list` read `~/.config/lordos/backup.json` and
+the destination read-only; every other command says no LordOS session is running.
+
+An AI agent working in a Terminal can use the command: it reaches what the Backups window keeps for the person
+(the window is person-only for Hands). The maintainer accepted this when approving the command.
+
 ### Tests and measurements
 
 `make -C server test` → `build/backup-test` (`server/tests/backup_test.c`), **243 checks**:
@@ -537,6 +578,16 @@ planted `.desktop`, `settings.json`, escapes through a link in the backup and in
 backups, and encryption (sizes, round trips from 0 B to 1 MiB, a tampered byte, missing chunks,
 the wrong key, a wrong passphrase, an encrypted snapshot with hard links, and a restore that
 discards a tampered backup).
+
+`build/bkcli-test` (`server/tests/bkcli_test.c`, ASan and UBSan): every verb of the command's channel and each field's
+limits, the formatter against the parser, answers, the id and path rules against the engine's own on 200,000 random
+strings, the snapshots folder's name parts, the home folder's paths, and 300,000 random and mutated request lines
+(whatever parses formats back to the same bytes). `make -C server e2e-backup-cli` (`server/tests/backup_cli_e2e.py`): a
+headless `lord-server-test` in its own user and mount namespaces (an empty folder over the real home, tmpfs disks as
+destinations) driven only by `lordos-backup`: destinations refused and taken, settings, `now --wait`, `list`, `ls`,
+a restore of two lost files `--wait` (same bytes), keep-alongside and `--replace`, `--to`, hostile lines on the socket,
+a peer from another user namespace refused, `delete`, encryption set up from stdin, locked backups (exit 4), a
+passphrase typed on a terminal without echo, and the read-only answers without a session (70 checks).
 
 Measured on VM 119 (4 vCPU Xeon Silver 4108, virtio disk on SSD), backing up the home folder
 (3.8 GB, 13,436 files) to an ext4 image on a loop device:
@@ -647,7 +698,7 @@ user's ones:
   loses nothing already written, and it ignores SIGTERM for that. The root daemons' lines still go
   to the journal as they were. A child with a log of its own (Linux apps, Xwayland, rclone) writes its
   own output as is, after a stamped "starting …" line from lord-server. lord-web's log is stamped too
-  (since 2026-11-26, *in development*): its own lines and those of the WebKit, GLib and GStreamer
+  (since 0.8.9.6.2): its own lines and those of the WebKit, GLib and GStreamer
   processes it starts (docs/WEBAPPS.md, "The app's log").
 - **The memory report** (0.8.9.1, `mem_report` in `server/src/main.c`). 10 minutes after login, then every 6 hours,
   lord-server writes a few `memory:` lines to `compositor.log`, right after a `malloc_trim(0)`: the process (RSS,
@@ -657,7 +708,10 @@ user's ones:
   how to use them is in `docs/perf/MEMORY-HEAPTRACK.md`. One report is a trim and a few reads of `/proc`.
 - **The previous session.** At login `compositor.log` and `shell.log` become `.prev` (they used to be
   truncated, losing the crash that ended the session). Only this does: `.prev` always means "the
-  previous session", never the overflow of the current one (that is `.old`, below).
+  previous session", never the overflow of the current one (that is `.old`, below). Since 0.8.9.6.3 the two
+  sessions before it are kept too, as `.prev2` and `.prev3` (newest first), so a session that ends at once again
+  and again (the 2026-11-29 backup crash) no longer erases the first one's evidence. The Logs app still shows only
+  `.prev`; the older two are read from the folder. At most about 100 MB per user (3 × 2 files × the 16 MB cap).
 - **Rotation.** `/etc/logrotate.d/lordos` (`packaging/logrotate/lordos`; logrotate is a Recommends)
   rotates only the root daemons' files directly in `/var/log/lordos`: daily, 7 copies, compressed,
   `copytruncate` (the writer is the daemon's `lord-log` child holding the file with `O_APPEND`). Root's

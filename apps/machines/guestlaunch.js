@@ -6,7 +6,7 @@
 // budget, a bridged network's or a vGPU's preparation), turn apps mode on and, once the guest's own fresh list holds that
 // exact token, launch it there (launchGuest: lord.vm.launch sends nothing but a token the guest listed). Nothing on this
 // computer runs a guest's token or name.
-import { createStore, guestLauncherApps, guestLauncherItems, cleanGuestApps, sameGuestApps, appsOff, settings, vmState, vmLibraryChanged, keptGuestItems, shownGuestItems } from '@lordos/sdk';
+import { createStore, guestLauncherApps, guestLauncherItems, cleanGuestApps, sameGuestApps, appsOff, settings, vmState, vmLibraryChanged, keptGuestItems, shownGuestItems, appInstalled, optionalPresence } from '@lordos/sdk';
 import { readMeta, writeMeta, isProtectedMachine } from './meta.js';
 import { unreadableOf, saveDelay } from './model.js';
 
@@ -52,7 +52,7 @@ let lastKey = '';
 // library changed while there are entries (a machine renamed or removed); once at the first login that has nothing kept.
 function show() {
   let items = [];
-  if (has() && !appsOff().includes('machines')) items = shownGuestItems(keptGuestItems(settings.get().guestLauncherKept) || [], vmState.get().active);
+  if (has() && !appsOff().includes('machines') && appInstalled('machines')) items = shownGuestItems(keptGuestItems(settings.get().guestLauncherKept) || [], vmState.get().active);
   const k = keyOf(items);
   if (k === lastKey) return;
   lastKey = k;
@@ -93,5 +93,6 @@ export function startGuestLauncher(openMachine) {
   else show();
   vmState.subscribe(show);
   settings.subscribe(show);           // Machines deactivated or back; the kept entries written
+  optionalPresence.subscribe(show);   // lordos-machines removed during the session: its guests' apps leave the launcher
   vmLibraryChanged.subscribe(() => { if ((keptGuestItems(settings.get().guestLauncherKept) || []).length) refreshGuestLauncher(); });
 }

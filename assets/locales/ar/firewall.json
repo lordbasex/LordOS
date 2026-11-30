@@ -102,5 +102,7 @@
   "lists.name.scam": "مواقع الاحتيال",
   "lists.name.ransomware": "برمجيات الفدية",
   "lists.name.cryptomining": "التعدين الخفي للعملات المشفّرة",
-  "lists.name.attackers": "عناوين مهاجمة"
+  "lists.name.attackers": "عناوين مهاجمة",
+  "lists.name.netapi-phishing": "مواقع التصيّد والاحتيال (تُحدَّث يوميًا)",
+  "lists.name.netapi-attackers": "عناوين مهاجمة (آخر 48 ساعة)"
 }

@@ -2,6 +2,8 @@
 
 **Machines** runs other systems in windows of your LordOS desktop, at native speed with KVM where the hardware allows it. It shipped in **0.8.8.5** (alpha): download cards for Debian, Ubuntu, Fedora and Kali that check their makers' signatures and can install with no questions, snapshots, clones, a migration from other virtualization apps, and since 0.8.8.7 shared folders.
 
+**Optional since 0.8.9.6.3.** Machines is an optional app: a new system installs it from Store → LordOS apps, the lordos-machines package with its programs, while a system updated from 0.8.9.6.2 keeps it. Until it is installed, search offers it as "Install from the Store" and a machine's folder in Files asks to install it. Removing it is refused while a machine runs and never touches your machines in the Machines folder.
+
 **New in 0.8.9.5 and 0.8.9.6.** Most of what follows arrived in **0.8.9.5**; **0.8.9.6** adds encrypted machines, this computer's USB devices and camera, the Whonix (Tor) group and a tighter sandbox (below). It brings Windows 11 machines, the LordOS tools for Windows, a clipboard that only moves when you paste, fast file transfers both ways, apps mode, sound and microphone, real networks, 3D for Linux machines and a picture at the guest's full rate.
 
 [[shot:0]]
@@ -47,7 +49,7 @@ A machine is treated as untrusted: a program inside it could read your clipboard
 ## Files in and out
 
 - **Drag files onto a machine's window** from Files: they land in the Downloads folder of the person signed in to the guest, with a progress line, and get their name only when their size and SHA-256 match.
-- **A transfer folder for each machine**, `~/Machines/Transfer/<name>`, fast both ways. A Linux machine has it at `/mnt/LordOS` and as a `LordOS` folder in each home; a Windows machine gets it as a drive, set up by itself after an unattended install.
+- **A transfer folder for each machine**, `~/Machines/Transfer/<name>`, fast both ways. A Linux machine has it at `/media/<person>/LordOS` and as a `LordOS` folder in each home, writable from a LordOS guest's Files too; a Windows machine gets it as a drive, set up by itself after an unattended install.
 - **Open with a machine.** In Files, right-click a document or a program → Open with → the machine: it starts or resumes if needed, the file is copied in and opened there with its usual app, and a program runs in its own LordOS window. You can choose to always open a kind of file with a machine.
 - **Drop on an app.** Files dropped on an apps mode window go to that window: into the folder it shows, into an app that takes files, or onto its clipboard.
 

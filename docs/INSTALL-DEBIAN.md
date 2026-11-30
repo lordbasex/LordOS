@@ -12,7 +12,7 @@ curl -fsSL https://lordos.org/install.sh | sh
 The script asks before changing anything. It reads the answers from the terminal (`/dev/tty`), so
 this works even though the script itself comes through a pipe.
 
-> **Status (2026-11-23):** the latest release is 0.8.9.5-beta, and the GitHub repository is public, so
+> **Status (2026-11-30):** the latest release is 0.8.9.6.3-beta, and the GitHub repository is public, so
 > the installer can look up and download its release files. Without access to GitHub, use `--deb` with a
 > package you already have (see [Testing](#testing)).
 
@@ -33,7 +33,9 @@ this works even though the script itself comes through a pipe.
 2. **Downloads** `SHA256SUMS` and `lordos_<version>_<arch>.deb` from the GitHub release
    (`https://github.com/lordbasex/LordOS/releases`), by default the latest one, plus the two packages
    `lordos` depends on: `lordos-hwdata_<date>_all.deb` (0.8.7, the signed tested-hardware snapshot) and
-   `lordos-rclone_<version>_<arch>.deb` (0.8.8.5, rclone for Cloud), each checked against `SHA256SUMS`. The latest
+   `lordos-rclone_<version>_<arch>.deb` (0.8.8.5, rclone for Cloud), and (0.8.9.6.3) the one it recommends,
+   `lordos-themes_<version>_all.deb` (Classic, Workspaces and Luna; without it LordOS starts in Flow and only warns),
+   each checked against `SHA256SUMS`. The latest
    release is looked up through the GitHub API; since betas are marked as pre-releases, which
    `releases/latest` skips, it falls back to the newest release of any kind.
 3. **Verifies** the `.deb`'s SHA-256 against `SHA256SUMS`. A mismatch stops everything.

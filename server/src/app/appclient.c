@@ -17,6 +17,7 @@
 #include "../ui/js.h"
 #include "../ui/js_sys.h"
 #include "../ui/js_broker.h"
+#include "../sec/broker.h"
 #include "../canvas.h"
 #include "../keyboard.h"
 #include "../inputkind.h"
@@ -70,6 +71,7 @@ typedef struct {
     int cw, ch, configured, need_render, frame_pending;
     int node;                       /* root node of this window (0 until the app host attaches it) */
     char title[256];
+    char marks[1280];               /* Hands: the last BOP_HANDS_MARKS sent for this window ("" none) */
     Buf bufs[2];
 } AppWin;
 static AppWin wins[MAX_WINS];
@@ -92,6 +94,98 @@ static Node *win_root(const AppWin *w) {
     if (!w) return NULL;
     Node *n = w->node ? node_get(w->node) : NULL;
     return n ? n : w->key == 0 ? ui.root : NULL;
+}
+
+/* ---- Hands (docs/HANDS.md): this window's handsDeny and protected boxes, for the session ----
+ * lord-server sees only the window; an AI agent's click, scroll or key into a handsDeny surface (Mail's account sheets)
+ * or a protected node is refused there only if it knows where they are. Told whenever they change (BOP_HANDS_MARKS),
+ * laid out first, before the frame that shows them and before the next input is read. Too many: the whole window. */
+typedef struct { int n, over; int16_t b[BH_BOXES][4]; uint8_t k[BH_BOXES]; } Marks;
+static int any_marked(const Node *n, int depth) {
+    if (!n || depth > 4096 || n->s.display_none) return 0;
+    if (n->hands_deny || n->protect) return 1;
+    for (const Node *c = n->first; c; c = c->next) if (any_marked(c, depth + 1)) return 1;
+    return 0;
+}
+static void marks_walk(const Node *n, int depth, float cx0, float cy0, float cx1, float cy1, Marks *m) {
+    if (!n || n->s.display_none || m->over) return;
+    if (depth > 4096) { m->over = 1; return; }
+    float x0 = n->ax, y0 = n->ay, x1 = n->ax + n->w, y1 = n->ay + n->h;
+    if (n->hands_deny || n->protect) {
+        float a0 = x0 > cx0 ? x0 : cx0, b0 = y0 > cy0 ? y0 : cy0, a1 = x1 < cx1 ? x1 : cx1, b1 = y1 < cy1 ? y1 : cy1;
+        if (a1 - a0 >= 1 && b1 - b0 >= 1) {
+            if (m->n >= BH_BOXES) { m->over = 1; return; }
+            m->k[m->n] = n->hands_deny ? 1 : 2;
+            m->b[m->n][0] = (int16_t)floorf(a0); m->b[m->n][1] = (int16_t)floorf(b0);
+            m->b[m->n][2] = (int16_t)ceilf(a1 - floorf(a0)); m->b[m->n][3] = (int16_t)ceilf(b1 - floorf(b0));
+            m->n++;
+        }
+        if (n->hands_deny) return;                  /* all of it, whatever is inside */
+    }
+    if (n->s.overflow_hidden) {                     /* what it clips away is not on the screen */
+        if (x0 > cx0) cx0 = x0;
+        if (y0 > cy0) cy0 = y0;
+        if (x1 < cx1) cx1 = x1;
+        if (y1 < cy1) cy1 = y1;
+        if (cx1 <= cx0 || cy1 <= cy0) return;
+    }
+    for (const Node *c = n->first; c; c = c->next) marks_walk(c, depth + 1, cx0, cy0, cx1, cy1, m);
+}
+static void marks_send(AppWin *w, const char *msg) {
+    if (!strcmp(w->marks, msg)) return;
+    int st = BST_ERROR;
+    js_broker_rpc(BOP_HANDS_MARKS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
+    snprintf(w->marks, sizeof w->marks, "%s", msg);
+}
+static void marks_update(AppWin *w) {
+    Node *root = win_root(w);
+    if (!root || w->cw <= 0 || w->ch <= 0) return;
+    char msg[sizeof w->marks];
+    if (!any_marked(root, 0)) {
+        if (!w->marks[0]) return;
+        snprintf(msg, sizeof msg, "%d %d %d 0", w->key, w->cw, w->ch);
+        marks_send(w, msg);
+        w->marks[0] = 0;
+        return;
+    }
+    ui.width = (float)w->cw;
+    ui.height = (float)w->ch;
+    layout_root(root, (float)w->cw, (float)w->ch);
+    Marks m = { 0 };
+    marks_walk(root, 0, 0, 0, (float)w->cw, (float)w->ch, &m);
+    if (m.over) { m.n = 1; m.k[0] = 1; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
+    int o = snprintf(msg, sizeof msg, "%d %d %d %d", w->key, w->cw, w->ch, m.n);
+    for (int i = 0; i < m.n && o > 0 && (size_t)o < sizeof msg; i++)
+        o += snprintf(msg + o, sizeof msg - (size_t)o, " %d %d %d %d %d", m.k[i], m.b[i][0], m.b[i][1], m.b[i][2], m.b[i][3]);
+    if (o <= 0 || (size_t)o >= sizeof msg) snprintf(msg, sizeof msg, "%d %d %d 1 1 0 0 %d %d", w->key, w->cw, w->ch, w->cw, w->ch);
+    marks_send(w, msg);
+}
+
+/* The session asks (brokersrv_hands_settle) after an AI agent's input: it flushed that input to us before asking, so it is
+ * in the Wayland socket now. It is read and run (and what it set off at once: React's commit, a sheet opening), every
+ * window says its boxes again, and only when nothing is left to do (no Wayland input waiting, no broker event queued, no
+ * timer or job due now) is the sync acked: the session's next gated action sees what that input opened. Not idle after a
+ * few rounds: "busy", which the session takes as not settled (the agent's action is refused, fail closed). */
+static void hands_sync(uint32_t seq, int wfd) {
+    int idle = 0;
+    for (int round = 0; round < 8 && !idle; round++) {
+        while (wl_display_prepare_read(dpy) != 0) wl_display_dispatch_pending(dpy);
+        struct pollfd p = { .fd = wfd, .events = POLLIN };
+        if (poll(&p, 1, 0) > 0 && (p.revents & POLLIN)) wl_display_read_events(dpy); else wl_display_cancel_read(dpy);
+        wl_display_dispatch_pending(dpy);
+        int due = 1;
+        for (int i = 0; i < 64; i++) if (js_tick(now_ms()) != 0) { due = 0; break; }
+        if (js_wants_frame()) js_frame(now_ms());
+        for (int i = 0; i < MAX_WINS; i++) if (wins[i].used) { if (ui.dirty) wins[i].need_render = 1; marks_update(&wins[i]); }
+        ui.dirty = 0;
+        struct pollfd q = { .fd = wfd, .events = POLLIN };
+        int more = poll(&q, 1, 0) > 0 && (q.revents & POLLIN);
+        idle = !due && !more && !js_broker_pending() && wl_display_dispatch_pending(dpy) == 0 && !ui.dirty;
+    }
+    char msg[24];
+    snprintf(msg, sizeof msg, "%s %u", idle ? "ack" : "busy", (unsigned)seq);
+    int st = BST_ERROR;
+    js_broker_rpc(BOP_HANDS_MARKS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
 }
 
 /* tell the app host (JS): "close" (the compositor asked), "focus" */
@@ -139,6 +233,7 @@ static void render(AppWin *w) {
     Buf *b = !w->bufs[0].busy ? &w->bufs[0] : !w->bufs[1].busy ? &w->bufs[1] : NULL;
     if (!b || w->cw <= 0 || w->ch <= 0) return;
     if (b->w != w->cw || b->h != w->ch) { if (make_buffer(b, w->cw, w->ch)) return; }
+    marks_update(w);                                /* a resize: the boxes at the new size, before it shows */
     Canvas c;
     canvas_init(&c, b->px, w->cw, w->ch, w->cw);
     ui.width = (float)w->cw;
@@ -235,6 +330,11 @@ static void win_destroy(AppWin *a) {
     wl_surface_destroy(a->surf);
     buf_free(&a->bufs[0]);
     buf_free(&a->bufs[1]);
+    if (a->marks[0]) {                              /* its boxes go with it */
+        char msg[48];
+        snprintf(msg, sizeof msg, "%d 1 1 0", a->key);
+        marks_send(a, msg);
+    }
     a->used = 0;
     int left = 0;
     for (int i = 0; i < MAX_WINS; i++) left += wins[i].used;
@@ -594,7 +694,10 @@ int app_main(const char *id, const char *theme_bundle, const char *fonts) {
             continue;
         }
         /* one node tree for all windows: any change repaints every window (cheap: apps are small) */
-        if (ui.dirty) { for (int i = 0; i < MAX_WINS; i++) if (wins[i].used) wins[i].need_render = 1; ui.dirty = 0; }
+        if (ui.dirty) {
+            for (int i = 0; i < MAX_WINS; i++) if (wins[i].used) { wins[i].need_render = 1; marks_update(&wins[i]); }
+            ui.dirty = 0;
+        }
         /* a window waiting for its frame callback or a free buffer renders when those arrive */
         for (int i = 0; i < MAX_WINS; i++) {
             AppWin *w = &wins[i];
@@ -624,6 +727,8 @@ int app_main(const char *id, const char *theme_bundle, const char *fonts) {
         if (pfd[0].revents & (POLLHUP | POLLERR)) break;
         int rk = keyrepeat_due(&krep, now_ms());
         if (rk >= 0) js_key(rk, 2);
+        uint32_t hs = js_broker_hands_sync_take();
+        if (hs) hands_sync(hs, wfd);
     }
     js_shutdown();
     wl_display_disconnect(dpy);

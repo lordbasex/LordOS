@@ -44,6 +44,10 @@ Ajustes tiene una página **Flatpak** propia: si Flatpak está instalado, si Fla
 
 Las apps de Flathub aparecen en la búsqueda, en el lanzador y en **Abrir con** de Archivos, y las podés fijar en el **Dock**. Tienen el marco de ventana de LordOS, su barra de menú y sus notificaciones con el nombre y el ícono de la propia app.
 
+*Desde la 0.8.9.6.3:* un documento abierto con **Abrir con** desde una carpeta de solo lectura para la app (cualquiera fuera de tus carpetas personales) se le presta como una copia en la carpeta propia de la app, para que apps como LibreOffice puedan guardarlo. LordOS devuelve la versión de la app a su lugar, de forma segura y de una sola vez, cada vez que guarda y cuando se cierra; si el original cambió mientras tanto, te quedás con las dos, con la de la app guardada al lado. La app nunca ve el resto de esa carpeta. Los archivos de carpetas de red o de la nube se siguen abriendo de solo lectura, y LordOS te dice por qué.
+
+*Desde la 0.8.9.6.3:* también puedes dejar que una app **cambie una carpeta** tuya fuera de tus carpetas personales, para que guarde ahí documentos nuevos desde su propio diálogo de Guardar. LordOS lo pregunta la primera vez que abres un archivo de esa carpeta con la app (**Solo este archivo** o **Permitir la carpeta**), o lo eliges en Archivos (**Dejar que una app Flatpak guarde aquí…**) o en **Ajustes → Flatpak**, donde cada app lista las carpetas que puede cambiar y puedes quitarlas. Nunca se ofrecen las carpetas ocultas, las de LordOS, las claves ni tu carpeta personal entera, y los enlaces se rechazan.
+
 [[shot:5]]
 
 [[shot:6]]
@@ -78,7 +82,7 @@ Las descargas del propio Flathub (el catálogo, las instalaciones y las actualiz
 
 Declare lo que declare una app, o lo que pida después un archivo de override:
 
-- **Tu carpeta personal es de solo lectura** para ella, salvo su propia carpeta (`~/.var/app/<id>`) y tus carpetas personales (Documentos, Descargas, Imágenes…). Ningún archivo de inicio, clave ni entrada de autoarranque se puede escribir, crear ni poner en su lugar renombrando.
+- **Tu carpeta personal es de solo lectura** para ella, salvo su propia carpeta (`~/.var/app/<id>`), tus carpetas personales (Documentos, Descargas, Imágenes…) y las carpetas que le permitas cambiar en Ajustes → Flatpak. Ningún archivo de inicio, clave ni entrada de autoarranque se puede escribir, crear ni poner en su lugar renombrando.
 - **Las carpetas propias de LordOS están ocultas**: tus ajustes, las reglas del Firewall, los permisos, los lanzadores y el autoarranque.
 - **El bus de sesión solo a través del proxy filtrante de Flatpak**, y nunca los nombres que corren comandos fuera de la caja de arena (`org.freedesktop.Flatpak`, systemd) o guardan tus contraseñas (el Secret Service), ni ningún comodín que los cubra.
 - **Sin bus del sistema**, y nunca los servicios propios de LordOS para hacerse pasar por ellos.

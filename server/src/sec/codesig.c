@@ -98,9 +98,51 @@ void codesig_free(CodeManifest *m) {
     memset(m, 0, sizeof *m);
 }
 
-int codesig_parse(const char *json, size_t len, const char *sig, size_t siglen, const uint8_t pub[32],
-                  CodeManifest *out, char *err, size_t errlen) {
+/* ---- the packages LordOS ships apart from lordos (0.8.9.6.3, approved by the maintainer on 2026-11-28) ----
+ * Each one may list only paths under themes/<id>/ for the ids given here; nothing in this table comes from a file.
+ * Flow (default) and the login screen (greeter) stay in lordos, so a desktop always starts without any package.
+ * tools/code-manifest.mjs has the same table (PACKAGES); server/tests/codesig_pkgs_test.mjs checks they agree. */
+static const char *const pkg_themes_ids[] = { "classic", "luna", "workspaces" };
+static const struct { const char *name; const char *const *ids; int nids; } pkgs[] = {
+    { "lordos-themes", pkg_themes_ids, (int)(sizeof pkg_themes_ids / sizeof pkg_themes_ids[0]) },
+};
+#define NPKGS ((int)(sizeof pkgs / sizeof pkgs[0]))
+_Static_assert(sizeof pkgs / sizeof pkgs[0] <= CODE_PKGS_MAX, "CODE_PKGS_MAX");
+
+int codesig_pkg_count(void) { return NPKGS; }
+const char *codesig_pkg_name(int pkg) { return pkg >= 0 && pkg < NPKGS ? pkgs[pkg].name : NULL; }
+int codesig_pkg_find(const char *name) {
+    for (int i = 0; name && i < NPKGS; i++) if (!strcmp(pkgs[i].name, name)) return i;
+    return -1;
+}
+int codesig_pkg_owner(const char *rel) {
+    if (!rel || strncmp(rel, "themes/", 7)) return -1;
+    const char *id = rel + 7, *slash = strchr(id, '/');
+    if (!slash || !slash[1]) return -1;
+    size_t n = (size_t)(slash - id);
+    for (int i = 0; i < NPKGS; i++)
+        for (int k = 0; k < pkgs[i].nids; k++)
+            if (strlen(pkgs[i].ids[k]) == n && !memcmp(pkgs[i].ids[k], id, n)) return i;
+    return -1;
+}
+
+/* A version as dpkg writes one: 1..31 of [A-Za-z0-9.+~:-], starting with a digit. */
+static int valid_version(const char *v) {
+    size_t n = v ? strlen(v) : 0;
+    if (!n || n >= 32 || !(v[0] >= '0' && v[0] <= '9')) return 0;
+    for (size_t i = 0; i < n; i++) {
+        char c = v[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '+' ||
+              c == '~' || c == ':' || c == '-')) return 0;
+    }
+    return 1;
+}
+
+/* pkg < 0: code-manifest.json; else the package's own manifest. */
+static int parse_any(const char *json, size_t len, const char *sig, size_t siglen, const uint8_t pub[32], int pkg,
+                     CodeManifest *out, char *err, size_t errlen) {
     memset(out, 0, sizeof *out);
+    if (pkg >= NPKGS) { seterr(err, errlen, "no such package%s", NULL); return -1; }
     if (!json || len == 0 || len > CODE_MANIFEST_MAX) { seterr(err, errlen, "manifest size%s", NULL); return -1; }
     /* the signature first: nothing of an unsigned text is parsed when a signature is expected */
     if (sig) {
@@ -119,6 +161,17 @@ int codesig_parse(const char *json, size_t len, const char *sig, size_t siglen, 
     if (!r || r->type != J_OBJ || json_num(r, "format", 0) != 1) { seterr(err, errlen, "manifest: format is not 1%s", NULL); goto out; }
     if (!kind || strcmp(kind, CODE_KIND)) { seterr(err, errlen, "manifest: kind is not " CODE_KIND "%s", NULL); goto out; }
     if (!ver || strlen(ver) >= sizeof out->version) { seterr(err, errlen, "manifest: bad version%s", NULL); goto out; }
+    if (pkg < 0) {
+        /* a package's manifest never passes as the system's own, even signed by the same key */
+        if (json_get(r, "package") || json_get(r, "lordos")) { seterr(err, errlen, "manifest: a package's manifest is not code-manifest.json%s", NULL); goto out; }
+    } else {
+        const char *pn = json_str(r, "package"), *lv = json_str(r, "lordos");
+        if (!pn || strcmp(pn, pkgs[pkg].name)) { seterr(err, errlen, "manifest: package is not %s", pkgs[pkg].name); goto out; }
+        if (!valid_version(ver)) { seterr(err, errlen, "manifest: bad version%s", NULL); goto out; }
+        if (!valid_version(lv)) { seterr(err, errlen, "manifest: no lordos version it was built with%s", NULL); goto out; }
+        snprintf(out->package, sizeof out->package, "%s", pn);
+        snprintf(out->lordos, sizeof out->lordos, "%s", lv);
+    }
     if (!files || files->type != J_ARR || files->len > CODE_FILES_MAX) { seterr(err, errlen, "manifest: bad file list%s", NULL); goto out; }
     snprintf(out->version, sizeof out->version, "%s", ver);
     out->files = calloc(files->len ? files->len : 1, sizeof *out->files);
@@ -127,6 +180,11 @@ int codesig_parse(const char *json, size_t len, const char *sig, size_t siglen, 
         const char *p = json_str(f, "path"), *h = json_str(f, "sha256");
         const JVal *sz = json_get(f, "size");
         if (f->type != J_OBJ || !p || !valid_rel(p)) { seterr(err, errlen, "manifest: bad path %s", p); goto out; }
+        if (pkg >= 0) {
+            int owner = codesig_pkg_owner(p);
+            if (owner < 0) { if (err && errlen) snprintf(err, errlen, "manifest: claims a core path, %.120s", p); goto out; }
+            if (owner != pkg) { if (err && errlen) snprintf(err, errlen, "manifest: %.120s belongs to %s", p, pkgs[owner].name); goto out; }
+        }
         if (!sz || sz->type != J_NUM || sz->num < 0 || sz->num > CODE_FILE_MAX || sz->num != (double)(uint64_t)sz->num) {
             seterr(err, errlen, "manifest: bad size for %s", p); goto out;
         }
@@ -142,6 +200,16 @@ out:
     json_free(&d);
     if (rc) codesig_free(out);
     return rc;
+}
+
+int codesig_parse(const char *json, size_t len, const char *sig, size_t siglen, const uint8_t pub[32],
+                  CodeManifest *out, char *err, size_t errlen) {
+    return parse_any(json, len, sig, siglen, pub, -1, out, err, errlen);
+}
+int codesig_parse_pkg(const char *json, size_t len, const char *sig, size_t siglen, const uint8_t pub[32], int pkg,
+                      CodeManifest *out, char *err, size_t errlen) {
+    if (pkg < 0 || pkg >= NPKGS) { memset(out, 0, sizeof *out); seterr(err, errlen, "no such package%s", NULL); return -1; }
+    return parse_any(json, len, sig, siglen, pub, pkg, out, err, errlen);
 }
 
 const CodeFile *codesig_find(const CodeManifest *m, const char *rel) {
@@ -173,6 +241,16 @@ typedef struct { FileId m, s; } PairId;
 
 #define CODE_RELOADS_MAX 32         /* manifests replaced in one process; then a log in is needed */
 
+/* One package's manifest pair (code-manifest.d/<package>.json + .sig): the same fields as the core pair's below. */
+typedef struct {
+    CodeManifest *m;                /* in use (NULL: not installed, or refused); read with pkg_cur() */
+    PairId id, tried;
+    double last_try;
+    int refused;                    /* the pair was there but was refused (at login or by the last reload) */
+    char why[128];                  /* why none is in use */
+    char reload_why[96];            /* why the last reload was refused */
+} PkgPair;
+
 static struct {
     CodeState state;
     char root[PATH_MAX];
@@ -191,6 +269,7 @@ static struct {
     double ms;
     CodeRefusal refused[16];
     int nrefused;
+    PkgPair pkg[CODE_PKGS_MAX];
 } cs = { .state = CODE_UNCHECKED, .rootfd = -1 };
 /* codesig_load also runs on the app host's bytecode thread (app/apphost_bc.c), after the state
  * was set up on the main thread: only the time spent and the refusals change, under this lock;
@@ -200,6 +279,7 @@ static pthread_mutex_t cs_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t rl_mu = PTHREAD_MUTEX_INITIALIZER;
 static void add_ms(double dt) { pthread_mutex_lock(&cs_mu); cs.ms += dt; pthread_mutex_unlock(&cs_mu); }
 static CodeManifest *cur(void) { return __atomic_load_n(&cs.m, __ATOMIC_ACQUIRE); }
+static CodeManifest *pkg_cur(int i) { return __atomic_load_n(&cs.pkg[i].m, __ATOMIC_ACQUIRE); }
 
 /* Who may own the manifest pair for a reload: root; and the minimum time between two reads. Only
  * codesig-test (built with LORD_CODESIG_TEST) may change them (codesig_test_policy); lord-server
@@ -287,11 +367,28 @@ static int file_id_eq(const FileId *a, const FileId *b) {
 }
 static int pair_id_eq(const PairId *a, const PairId *b) { return file_id_eq(&a->m, &b->m) && file_id_eq(&a->s, &b->s); }
 
-/* The pair as it is on disk now, without opening it (a link is seen as the link itself). */
-static void pair_id_now(PairId *id) {
+/* The pair as it is on disk now in folder dfd, without opening it (a link is seen as the link itself). */
+static void pair_id_at(int dfd, const char *mname, const char *sname, PairId *id) {
     struct stat st;
-    file_id(&id->m, fstatat(cs.rootfd, CODE_MANIFEST, &st, AT_SYMLINK_NOFOLLOW) ? NULL : &st);
-    file_id(&id->s, fstatat(cs.rootfd, CODE_SIGNATURE, &st, AT_SYMLINK_NOFOLLOW) ? NULL : &st);
+    file_id(&id->m, dfd >= 0 && !fstatat(dfd, mname, &st, AT_SYMLINK_NOFOLLOW) ? &st : NULL);
+    file_id(&id->s, dfd >= 0 && !fstatat(dfd, sname, &st, AT_SYMLINK_NOFOLLOW) ? &st : NULL);
+}
+static void pair_id_now(PairId *id) { pair_id_at(cs.rootfd, CODE_MANIFEST, CODE_SIGNATURE, id); }
+
+/* code-manifest.d under the root folder: never a link (O_NOFOLLOW), only a folder. -1 when there is none. */
+static int open_pkg_dir(void) {
+    return openat(cs.rootfd, CODE_PKG_DIR, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+}
+static void pkg_names(int i, char *mname, char *sname, size_t n) {
+    snprintf(mname, n, "%s.json", pkgs[i].name);
+    snprintf(sname, n, "%s.sig", pkgs[i].name);
+}
+static void pkg_pair_now(int i, PairId *id) {
+    char mn[64], sn[64];
+    pkg_names(i, mn, sn, sizeof mn);
+    int dfd = open_pkg_dir();
+    pair_id_at(dfd, mn, sn, id);
+    if (dfd >= 0) close(dfd);
 }
 
 /* Owned by the trusted owner (root) and not writable by its group or by others. */
@@ -299,8 +396,8 @@ static int owner_ok(const struct stat *st) { return st->st_uid == trusted_uid &&
 
 /* Opens one file of the pair, directly in the root: never a link (O_NOFOLLOW; the name has no '/'),
  * never a FIFO left waiting (O_NONBLOCK; read_fd_st takes only a regular file). */
-static int open_pair_file(const char *name) {
-    return openat(cs.rootfd, name, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NOFOLLOW | O_NONBLOCK);
+static int open_pair_file(int dfd, const char *name) {
+    return openat(dfd, name, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NOFOLLOW | O_NONBLOCK);
 }
 
 /* Reads code-manifest.json and code-manifest.sig from the root folder held open since the login
@@ -309,21 +406,23 @@ static int open_pair_file(const char *name) {
  * NULL when missing (or refused: a link, not a regular file, too big; mwhy says which for the
  * manifest). id gets what was read; *trusted is 1 when the root folder and both files are owned by
  * root and writable by nobody else (a reload needs that; the login check only records it). */
-static void read_pair(char **mtext, size_t *mlen, char **stext, size_t *slen, PairId *id, int *trusted,
-                      char *mwhy, size_t mwhylen) {
+static void read_pair_at(int dfd, const char *mname, const char *sname, char **mtext, size_t *mlen, char **stext,
+                         size_t *slen, PairId *id, int *trusted, char *mwhy, size_t mwhylen) {
     struct stat st, rst;
     *mtext = *stext = NULL;
     *mlen = *slen = 0;
     memset(id, 0, sizeof *id);
-    snprintf(mwhy, mwhylen, "no %s", CODE_MANIFEST);
+    snprintf(mwhy, mwhylen, "no %s", mname);
     int ok = !fstat(cs.rootfd, &rst) && owner_ok(&rst);
-    int fd = open_pair_file(CODE_MANIFEST);
+    /* a package's pair: its folder (code-manifest.d) must be root's and writable by nobody else as well */
+    if (dfd != cs.rootfd) ok = ok && !fstat(dfd, &rst) && owner_ok(&rst);
+    int fd = open_pair_file(dfd, mname);
     if (fd >= 0) {
         if ((*mtext = read_fd_st(fd, CODE_MANIFEST_MAX, mlen, &st))) { file_id(&id->m, &st); ok = ok && owner_ok(&st); }
-        else snprintf(mwhy, mwhylen, "%s is not a regular file within the size limit", CODE_MANIFEST);
+        else snprintf(mwhy, mwhylen, "%s is not a regular file within the size limit", mname);
         close(fd);
-    } else if (errno == ELOOP) snprintf(mwhy, mwhylen, "%s is a link", CODE_MANIFEST);
-    fd = open_pair_file(CODE_SIGNATURE);
+    } else if (errno == ELOOP) snprintf(mwhy, mwhylen, "%s is a link", mname);
+    fd = open_pair_file(dfd, sname);
     if (fd >= 0) {
         if ((*stext = read_fd_st(fd, 4096, slen, &st))) { file_id(&id->s, &st); ok = ok && owner_ok(&st); }
         else ok = 0;                /* there is something, but not a signature that can be read */
@@ -331,12 +430,21 @@ static void read_pair(char **mtext, size_t *mlen, char **stext, size_t *slen, Pa
     } else if (errno != ENOENT) ok = 0;
     *trusted = ok && *mtext;
 }
+static void read_pair(char **mtext, size_t *mlen, char **stext, size_t *slen, PairId *id, int *trusted,
+                      char *mwhy, size_t mwhylen) {
+    read_pair_at(cs.rootfd, CODE_MANIFEST, CODE_SIGNATURE, mtext, mlen, stext, slen, id, trusted, mwhy, mwhylen);
+}
 
 static void reset(void) {
     CodeManifest *m = cur();
     if (m) { codesig_free(m); free(m); }
     for (int i = 0; i < cs.nretired; i++) { codesig_free(cs.retired[i]); free(cs.retired[i]); }
     __atomic_store_n(&cs.m, NULL, __ATOMIC_RELEASE);
+    for (int i = 0; i < NPKGS; i++) {
+        CodeManifest *pm = pkg_cur(i);
+        if (pm) { codesig_free(pm); free(pm); }
+        memset(&cs.pkg[i], 0, sizeof cs.pkg[i]);
+    }
     cs.nretired = 0;
     if (cs.rootfd >= 0) close(cs.rootfd);
     cs.rootfd = -1;
@@ -348,6 +456,56 @@ static void reset(void) {
     cs.nrefused = 0;
     cs.ms = 0;
     cs.state = CODE_UNCHECKED;
+}
+
+static void refuse(const char *rel, const char *why);
+
+/* At login, after the core pair: package i's pair from code-manifest.d, read with the same reader and the same key.
+ * Refused whole (recorded and logged as a modified component; the core state doesn't change) on any problem. */
+static void pkg_login(int i) {
+    PkgPair *p = &cs.pkg[i];
+    char mn[64], sn[64], rel[96], mwhy[96], err[160];
+    pkg_names(i, mn, sn, sizeof mn);
+    snprintf(rel, sizeof rel, CODE_PKG_DIR "/%s", mn);
+    int dfd = open_pkg_dir();
+    if (dfd < 0) {
+        if (errno == ENOENT) { snprintf(p->why, sizeof p->why, "%s is not installed", pkgs[i].name); return; }
+        p->refused = 1;
+        snprintf(p->why, sizeof p->why, CODE_PKG_DIR " is not a folder (or is a link)");
+        refuse(rel, p->why);
+        return;
+    }
+    PairId seen;
+    pair_id_at(dfd, mn, sn, &seen);
+    if (!seen.m.present && !seen.s.present) {
+        close(dfd);
+        p->id = p->tried = seen;
+        snprintf(p->why, sizeof p->why, "%s is not installed", pkgs[i].name);
+        return;
+    }
+    char *mtext, *stext;
+    size_t mlen, slen;
+    int trusted;
+    read_pair_at(dfd, mn, sn, &mtext, &mlen, &stext, &slen, &p->id, &trusted, mwhy, sizeof mwhy);
+    close(dfd);
+    p->tried = p->id;
+    const CodeManifest *core = cur();
+    CodeManifest *m = NULL;
+    if (!mtext) snprintf(p->why, sizeof p->why, "%s", mwhy);
+    else if (!stext && cs.release) snprintf(p->why, sizeof p->why, "unsigned package manifest in a release build");
+    else if (!stext && core->signed_ok) snprintf(p->why, sizeof p->why, "unsigned package manifest next to a signed " CODE_MANIFEST);
+    else if (!(m = calloc(1, sizeof *m))) snprintf(p->why, sizeof p->why, "out of memory");
+    else if (codesig_parse_pkg(mtext, mlen, stext, slen, cs.pub, i, m, err, sizeof err)) { free(m); m = NULL; snprintf(p->why, sizeof p->why, "%.120s", err); }
+    else if (core->signed_ok && !m->signed_ok) { codesig_free(m); free(m); m = NULL; snprintf(p->why, sizeof p->why, "unsigned package manifest"); }
+    free(mtext);
+    free(stext);
+    if (!m) { p->refused = 1; refuse(rel, p->why); return; }
+    __atomic_store_n(&p->m, m, __ATOMIC_RELEASE);
+    p->why[0] = 0;
+    fprintf(stderr, "code: package %s %s (%s, built with LordOS %s), %d files listed\n", pkgs[i].name, m->version,
+            m->signed_ok ? "signed" : "unsigned", m->lordos, m->nfiles);
+    if (m->signed_ok && !trusted)
+        fprintf(stderr, "code: %s's manifest is not owned by root or others can write it: an update under this session needs a new log in\n", pkgs[i].name);
 }
 
 CodeState codesig_init_root(const char *root, const uint8_t pub[32], int release) {
@@ -390,6 +548,15 @@ CodeState codesig_init_root(const char *root, const uint8_t pub[32], int release
     }
     free(mtext);
     free(stext);
+    /* the packages' own manifests, once the core one is in use (without one, a development tree runs unchecked) */
+    if (cs.state != CODE_INVALID && cur()) {
+        for (int i = 0; i < NPKGS; i++) pkg_login(i);
+        /* a path in a package's territory is never decided by code-manifest.json: an entry there is ignored */
+        for (int k = 0; k < cur()->nfiles; k++)
+            if (codesig_pkg_owner(cur()->files[k].path) >= 0)
+                fprintf(stderr, "code: %s lists %s, which belongs to %s: ignored\n", CODE_MANIFEST, cur()->files[k].path,
+                        pkgs[codesig_pkg_owner(cur()->files[k].path)].name);
+    }
 done:
     cs.ms += now_ms() - t0;
     fprintf(stderr, "code: %s (%s%s%s) in %.2f ms, %d files listed\n", codesig_state_name(cs.state), cs.root[0] ? cs.root : "-",
@@ -422,6 +589,16 @@ CodeState codesig_state(void) { return cs.state; }
 const char *codesig_root(void) { return cs.root; }
 const char *codesig_reason(void) { return cs.reason; }
 const CodeManifest *codesig_manifest(void) { return cur(); }
+const CodeManifest *codesig_pkg_manifest(int pkg) { return pkg >= 0 && pkg < NPKGS ? pkg_cur(pkg) : NULL; }
+const char *codesig_pkg_reason(int pkg) { return pkg >= 0 && pkg < NPKGS ? cs.pkg[pkg].why : ""; }
+int codesig_pkg_refused(int pkg) { return pkg >= 0 && pkg < NPKGS && cs.pkg[pkg].refused; }
+int codesig_files_in_use(void) {
+    const CodeManifest *m = cur();
+    int n = 0;
+    for (int k = 0; m && k < m->nfiles; k++) if (codesig_pkg_owner(m->files[k].path) < 0) n++;
+    for (int i = 0; m && i < NPKGS; i++) if (pkg_cur(i)) n += pkg_cur(i)->nfiles;
+    return n;
+}
 unsigned codesig_generation(void) { return __atomic_load_n(&cs.generation, __ATOMIC_ACQUIRE); }
 double codesig_ms(void) { pthread_mutex_lock(&cs_mu); double v = cs.ms; pthread_mutex_unlock(&cs_mu); return v; }
 int codesig_refused_count(void) { pthread_mutex_lock(&cs_mu); int v = cs.nrefused; pthread_mutex_unlock(&cs_mu); return v; }
@@ -491,9 +668,7 @@ int codesig_version_cmp(const char *a, const char *b) {
  * older version. Each pair on disk is read at most once and reads are at least reload_interval_ms
  * apart. 1: a new manifest is in use; 0: nothing to do (unchanged, or not now); -1: refused, the
  * one in use stays (cs.reload_why says why). */
-int codesig_reload(void) {
-    if (cs.state != CODE_VERIFIED || cs.rootfd < 0 || !cur()) return 0;
-    pthread_mutex_lock(&rl_mu);
+static int core_reload_locked(void) {
     int r = 0;
     PairId now;
     pair_id_now(&now);
@@ -537,8 +712,96 @@ int codesig_reload(void) {
     free(mtext);
     free(stext);
 out:
-    pthread_mutex_unlock(&rl_mu);
     return r;
+}
+
+/* Package i's pair, with the core pair's rules: verified session, root-owned files in a root-owned
+ * code-manifest.d nobody else can write, the compiled-in key, the package's territory, never older than the one in
+ * use, each pair read once, reads at least reload_interval_ms apart. A package installed after login is accepted
+ * here the same way. A pair that went away (the package removed) leaves the one in use: its files are gone too. */
+static int pkg_reload_locked(int i) {
+    PkgPair *p = &cs.pkg[i];
+    PairId now;
+    pkg_pair_now(i, &now);
+    double t = now_ms();
+    if (pair_id_eq(&now, &p->id)) { p->reload_why[0] = 0; return 0; }
+    if (pair_id_eq(&now, &p->tried)) return 0;
+    if (p->last_try > 0 && t - p->last_try < reload_interval_ms) return 0;
+    p->tried = now;
+    p->last_try = t;
+    if (!now.m.present && !now.s.present) return 0;
+    char mn[64], sn[64], mwhy[96], err[160];
+    pkg_names(i, mn, sn, sizeof mn);
+    int dfd = open_pkg_dir();
+    if (dfd < 0) return 0;
+    CodeManifest *old = pkg_cur(i), *m = NULL;
+    char *mtext, *stext;
+    size_t mlen, slen;
+    PairId id;
+    int trusted, r = -1;
+    read_pair_at(dfd, mn, sn, &mtext, &mlen, &stext, &slen, &id, &trusted, mwhy, sizeof mwhy);
+    close(dfd);
+    char *w = p->reload_why;
+    size_t wn = sizeof p->reload_why;
+    if (!mtext) snprintf(w, wn, "%s", mwhy);
+    else if (!stext) snprintf(w, wn, "unsigned package manifest");
+    else if (!trusted) snprintf(w, wn, "the manifest is not owned by root or others can write it");
+    else if (cs.nretired >= CODE_RELOADS_MAX) snprintf(w, wn, "too many updates in this session");
+    else if (!(m = calloc(1, sizeof *m))) snprintf(w, wn, "out of memory");
+    else if (codesig_parse_pkg(mtext, mlen, stext, slen, cs.pub, i, m, err, sizeof err)) { free(m); m = NULL; snprintf(w, wn, "%.90s", err); }
+    else if (!m->signed_ok) snprintf(w, wn, "unsigned package manifest");
+    else if (old && codesig_version_cmp(m->version, old->version) < 0)
+        snprintf(w, wn, "version %.20s is older than %.20s", m->version, old->version);
+    else {
+        cs.retired[cs.nretired++] = old;            /* a caller may still hold it (freed at reset); NULL counts too */
+        __atomic_store_n(&p->m, m, __ATOMIC_RELEASE);
+        __atomic_add_fetch(&cs.generation, 1, __ATOMIC_ACQ_REL);
+        p->id = id;
+        p->refused = 0;
+        p->why[0] = w[0] = 0;
+        r = 1;
+        fprintf(stderr, "code: %s's signed manifest changed under this session (%s -> %s, %d files): verified and in use\n",
+                pkgs[i].name, old ? old->version : "none", m->version, m->nfiles);
+        m = NULL;
+    }
+    if (m) { codesig_free(m); free(m); }
+    if (r < 0) fprintf(stderr, "code: %s's manifest changed under this session but was not accepted: %s; %s\n", pkgs[i].name, w,
+                       old ? "the one read before stays" : "its files stay refused");
+    free(mtext);
+    free(stext);
+    return r;
+}
+
+int codesig_reload(void) {
+    if (cs.state != CODE_VERIFIED || cs.rootfd < 0 || !cur()) return 0;
+    pthread_mutex_lock(&rl_mu);
+    int r = core_reload_locked(), any = r > 0, bad = r < 0;
+    for (int i = 0; i < NPKGS; i++) {
+        int k = pkg_reload_locked(i);
+        if (k > 0) any = 1;
+        if (k < 0) bad = 1;
+    }
+    pthread_mutex_unlock(&rl_mu);
+    return any ? 1 : bad ? -1 : 0;
+}
+
+/* rel against the manifest that owns it: a package's territory only against that package's manifest (and only while
+ * it was built with the lordos in use), everything else only against code-manifest.json. 0 if it matches. */
+static int check_rel(int pk, const char *rel, const void *buf, size_t n, char *why, size_t whylen) {
+    if (pk < 0) return codesig_check_buf(cur(), rel, buf, n, why, whylen);
+    const CodeManifest *pm = pkg_cur(pk), *core = cur();
+    if (!pm) {
+        pthread_mutex_lock(&rl_mu);
+        snprintf(why, whylen, "its package's manifest (" CODE_PKG_DIR "/%s.json) is not in use: %.90s", pkgs[pk].name,
+                 cs.pkg[pk].why[0] ? cs.pkg[pk].why : "not installed");
+        pthread_mutex_unlock(&rl_mu);
+        return -1;
+    }
+    if (strcmp(pm->lordos, core->version)) {
+        snprintf(why, whylen, "%s %.31s was built for LordOS %.31s, not %.31s", pkgs[pk].name, pm->version, pm->lordos, core->version);
+        return -1;
+    }
+    return codesig_check_buf(pm, rel, buf, n, why, whylen);
 }
 
 char *codesig_load(const char *path, size_t max, size_t *len, char *why, size_t whylen) {
@@ -579,18 +842,19 @@ char *codesig_load(const char *path, size_t max, size_t *len, char *why, size_t 
         *len = n;
         return buf;
     }
-    int bad = codesig_check_buf(m, rel, buf, n, why, whylen);
+    int pk = codesig_pkg_owner(rel);
+    int bad = check_rel(pk, rel, buf, n, why, whylen);
     if (bad && !reloaded && codesig_reload() > 0) {
         /* the file differs from the manifest in use and a newer signed one just verified: the same
          * bytes are checked once more against it (never read again: what is checked is what runs) */
-        m = cur();
-        bad = codesig_check_buf(m, rel, buf, n, why, whylen);
+        bad = check_rel(pk, rel, buf, n, why, whylen);
     }
     if (bad) {
         pthread_mutex_lock(&rl_mu);
-        if (cs.reload_why[0]) {
+        const char *rw = pk < 0 ? cs.reload_why : cs.pkg[pk].reload_why;
+        if (rw[0]) {
             size_t k = strlen(why);
-            snprintf(why + k, whylen - k, " (the updated manifest was not accepted: %s)", cs.reload_why);
+            snprintf(why + k, whylen - k, " (the updated manifest was not accepted: %s)", rw);
         }
         pthread_mutex_unlock(&rl_mu);
         free(buf);

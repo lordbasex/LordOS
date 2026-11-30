@@ -59,6 +59,9 @@ enum BrokerOp {
                          * the app's own last copy is still on the clipboard, for 3 s after it or until its secret
                          * is cleared (sec/brokerclip.c), never what it holds; "keep" cancels the clearing of its
                          * secret. Refused under the firewall's no-clipboard restriction */
+    BOP_HANDS_MARKS,    /* payload "key w h n (k x y w h)*n": the boxes of window `key` (w x h) that are handsDeny (k 1) or
+                         * protected (k 2), sent before the frame that shows them (app/appclient.c). It only takes an
+                         * AI agent's input away from the app's own window (Hands, brokerhands.c): never a power */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 
@@ -113,6 +116,36 @@ void brokersrv_paste_gesture(const char *app);
 /* Hands: 1 when an isolated app's request op is refused (the keyring, the FIDO key, a secret to the clipboard on an AI
  * agent's input; the clipboard's secret while an agent is connected). Pure, for tests (tests/hands_test.c). */
 int  brokersrv_hands_refuses(int op, int agent_owns, int active, int sensitive);
+/* Hands in an isolated app's own windows (BOP_HANDS_MARKS, docs/HANDS.md): what of a window is handsDeny or protected,
+ * as the app's own engine marked it. Pure, for tests (tests/hands_test.c). */
+#define BH_BOXES 32
+#define BH_WINS 16
+typedef struct { int used, key, w, h, n; int16_t b[BH_BOXES][4]; uint8_t k[BH_BOXES]; } BrokerHandsWin;
+/* 0 and *out filled when the payload is well formed, -1 otherwise (nothing taken) */
+int  brokerhands_parse(const char *p, size_t len, BrokerHandsWin *out);
+/* keeps w in wins[max] (replacing the window of the same key; n 0 forgets it); -1 when there is no room */
+int  brokerhands_store(BrokerHandsWin *wins, int max, const BrokerHandsWin *w);
+/* a point (window coordinates) of one of the app's windows: 0 free, 1 handsDeny, 2 protected. lord-server can't tell which
+ * of the app's windows a box belongs to (its Wayland toplevel and the app's window key aren't tied), so every window's
+ * boxes count (fail closed: a sheet open in one window keeps the same area of the others) */
+int  brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y);
+/* an agent's key to the app: 1 refused while a handsDeny surface is open in any of its windows, 2 while a protected
+ * node shows in one (a password field may hold the keys), 0 else */
+int  brokerhands_keys(const BrokerHandsWin *wins, int max);
+/* "ack N": the app has taken every input sent before sync N and said its boxes (1); "busy N": it couldn't get idle (input
+ * or work still pending), its boxes may be stale (2: not settled, refused); 0 neither; -1 malformed */
+int  brokerhands_ack(const char *p, size_t len, uint32_t *seq);
+/* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
+int  brokersrv_hands_point(int pid, double x, double y);
+int  brokersrv_hands_keys(int pid);
+/* Hands gave input to isolated apps: every one must say its boxes again before the next gated action into it */
+void brokersrv_hands_touch(void);
+/* before a gated action into the app of `pid`: when it has had agent input since its last ack, a sync event is sent (the
+ * caller flushed its Wayland input first) and its broker messages are handled until it acks, at most timeout_ms.
+ * 0 settled (or not an isolated app), -1 not in time (the action is refused: fail closed) */
+int  brokersrv_hands_settle(int pid, int timeout_ms);
+/* 1 when `pid` is an isolated app's process */
+int  brokersrv_is_app_pid(int pid);
 /* The theme publishes its state (type "theme" or "locale", JSON) and it's forwarded live to every
  * isolated app; it's also kept for the ones that start later (BOP_STATE). */
 int  brokersrv_publish(const char *kind, const char *json, size_t len);

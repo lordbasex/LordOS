@@ -174,7 +174,7 @@ development tree), lists the size and SHA-256 of every file LordOS runs as JavaS
 
 | File | What it is |
 |---|---|
-| `themes/<theme>/theme.bundle.js` | the shell, the SDK, the React runtime and **every native app** (they are bundled into each theme), for `default`, `classic` and `greeter` (the login screen) |
+| `themes/<theme>/theme.bundle.js` | the shell, the SDK, the React runtime and **every native app** (they are bundled into each theme), for `default` (Flow) and `greeter` (the login screen); since 0.8.9.6.3 Classic, Workspaces and Luna are listed by the `lordos-themes` package's own manifest instead (below, "Package manifests") |
 | `assets/app-host.bundle.js` | React + SDK of isolated app processes (`lord-server --app <id>`) |
 | `assets/sysapps/<id>/app.js` | system apps that run as their own sandboxed process (Passwords; Mail, Calendar, Contacts and Reminders since 0.8.2; System Information's Sandbox Probe `sysprobe` in 0.8.5) |
 
@@ -204,6 +204,100 @@ but cannot run anything; phase 3 (fs-verity over the whole system image) covers 
 
 `tools/code-manifest.mjs` writes the manifest (deterministic: the same bundles give the same bytes);
 `npm run build` runs it after building, and removes a `code-manifest.sig` that no longer matches.
+
+### Package manifests (0.8.9.6.3)
+
+Approved by the maintainer on 2026-11-28 as a security exception (AGENTS.md, "Package manifests"). Classic,
+Workspaces and Luna ship in their own Debian package, **`lordos-themes`** (`tools/iso/mkdeb-themes.sh`), so a newer
+style can reach installed systems between LordOS releases, like `lordos-hwdata`. Its code is listed by its own
+manifest, signed with **the same release key**:
+
+```
+/usr/lib/lordos/code-manifest.json              lordos: Flow, the login screen, the app hosts, the system apps
+/usr/lib/lordos/code-manifest.sig
+/usr/lib/lordos/code-manifest.d/lordos-themes.json   lordos-themes: themes/{classic,luna,workspaces}/theme.bundle.js
+/usr/lib/lordos/code-manifest.d/lordos-themes.sig
+```
+
+```json
+{
+  "format": 1,
+  "kind": "lordos-system-code",
+  "package": "lordos-themes",
+  "version": "0.8.9.6.3+t1",
+  "lordos": "0.8.9.6.3",
+  "files": [
+    { "path": "themes/classic/theme.bundle.js", "size": 4763211, "sha256": "a30f1fae…" }
+  ]
+}
+```
+
+The rules (`server/src/sec/codesig.c`, `pkgs`, `codesig_parse_pkg`, `pkg_login`, `pkg_reload_locked`, `check_rel`):
+
+- **A fixed table compiled into lord-server** says which packages exist and where each may list code:
+  `lordos-themes` → `themes/<id>/…` for `classic`, `luna` and `workspaces` only. Nothing in a file can add a package,
+  an id or a path. Only `<root>/code-manifest.d/<package>.json` and `.sig` of a package in the table are read; any
+  other file there is ignored. `tools/code-manifest.mjs` (`PACKAGES`) and `tools/iso/lordos-themes.ids` hold the same
+  list, and `server/tests/codesig_pkgs_test.mjs` fails when they differ.
+- **One path, one manifest.** A path in a package's territory is checked only against that package's manifest; every
+  other path only against `code-manifest.json`. An entry of `code-manifest.json` inside a package's territory decides
+  nothing (logged; `--check-code` fails on it).
+- **Refused whole**, recorded as a modified component (`code: REFUSED code-manifest.d/lordos-themes.json: …`, the
+  notification and About name it) and none of its files load, when a package manifest: lists a path outside its
+  territory ("claims a core path", or one of another package's); has no `package` or another package's name; has no
+  `lordos` version or a malformed `version`; has a bad signature, one by another key, or broken base64; is unsigned
+  in a release build, or unsigned next to a signed `code-manifest.json`; is a link, not a regular file, over 1 MB, or
+  its folder `code-manifest.d` is a link or not a folder. **The core state does not change**: Flow, the login screen
+  and the apps keep loading.
+- `code-manifest.json` may never carry `package` or `lordos`: a package's manifest, even well signed, never passes as
+  the system's own (the whole system code is then invalid), and the system's never passes as a package's.
+- **Coupling.** Each theme bundle embeds the SDK, the runtime and the native apps of the tree it was built from. A
+  package's files are checked only while its `lordos` equals the `version` of the `code-manifest.json` in use;
+  otherwise they are refused ("lordos-themes 0.8.9.6.3 was built for LordOS 0.8.9.6.3, not 0.8.9.6.4"). The packages
+  say the same: `lordos-themes` Depends on `lordos (= <version>)` and Replaces/Breaks `lordos (<< <version>)`;
+  `lordos` Recommends `lordos-themes` and Breaks `lordos-themes (<< <version>)`.
+- **Why Flow stays in lordos.** With Flow and the login screen in `lordos` (which is `Protected: yes`), a desktop
+  always starts: without `lordos-themes` (Recommends are optional, it can be removed), with it refused or built for
+  another lordos, or halfway through an upgrade. Moving all four would leave a `lordos` without its recommends with
+  nothing but the recovery screen. The session's fallback already goes to Flow, `Ctrl+Alt+Shift+Backspace`, the
+  community themes' watchdog and the "theme moved" migration all go back to Flow, and lord-sessiond always asks for
+  `themes/default`. A theme chosen in settings that is missing is simply not offered (`lord.themes.list` lists only
+  readable bundles, `chosen_theme` keeps Flow); one that is refused falls back to Flow (`start_theme`); and since
+  0.8.9.6.3 one that fails to start for any other reason (removed between the look and the read, or it threw) starts
+  Flow instead of ending the session (`main.c`).
+- **The policies match the core pair's:**
+
+| `lord-server` build | `code-manifest.json` | Package manifest | Its themes |
+|---|---|---|---|
+| Release | signed, good | signed, good, built for this lordos | load (hashes checked) |
+| Release | signed, good | missing (not installed) | not offered; refused if a bundle is there ("not installed"), Flow runs |
+| Release | signed, good | unsigned, bad signature, outside its territory, not this lordos | refused whole, recorded; Flow runs |
+| Release | missing, unsigned or bad | anything | nothing loads (state "invalid"), as before |
+| Development | signed | unsigned | refused (a verified session never mixes in unsigned code) |
+| Development | unsigned (`npm run build`) | unsigned | hashes checked, load |
+| Development | unsigned | signed | the signature is checked; bad → refused |
+| Development | none | anything | everything loads unchecked, as before |
+
+- **Under a running session**, a package update replaces the pair: it is read again with the core pair's rules
+  (`codesig_reload`): only in a verified session, from `code-manifest.d` under the root folder opened at login, both
+  files and the folder root's and writable by nobody else, signed by the compiled-in key, inside its territory, never
+  an older `version` than the one in use (dpkg's order: `0.8.9.6.3+t1` is newer than `0.8.9.6.3`), each pair read once,
+  reads at least a second apart, and every accepted manifest counts towards the same 32 per session. A package
+  installed after login is accepted the same way; one removed leaves its manifest in use (its files are gone).
+  When the core moves to a new version first (dpkg's order), the package's themes wait, refused, until its own new
+  manifest is read.
+- **Version**: the package's (`<lordos version>`, or `<lordos version>+t<N>` for a rebuild of the same tree with newer
+  themes between releases, `THEMES_SERIAL=N`).
+
+`lord-server --check-code [<folder>]` checks the core pair and every package pair it finds (a refused one fails);
+`--check-code <folder> --package lordos-themes [--require-signed]` checks only that package next to the core
+manifest of the same tree (`mkdeb-themes.sh` does it). `lord.code.status()` gives `files` (every file in use) and
+`packages: [{ name, version, signed, files, refused, reason }]`.
+
+**Signing** is the same step as for the core manifest: `tools/release/sign-code.sh` writes and signs both, with the
+same key. Between releases, `THEMES_SERIAL=<N> tools/release/sign-themes.sh` writes and signs only
+`code-manifest.d/lordos-themes.json` as `+t<N>` and stops if `code-manifest.json` would change (then it is a release).
+See [RELEASING.md](RELEASING.md), "lordos-themes".
 
 ### How lord-server checks it (`server/src/sec/codesig.c`)
 
@@ -328,7 +422,8 @@ noise of the build without the check (727–870 ms against 745–855 ms).
 
 1. On the maintainer's machine: `npm run build`, then `tools/release/sign-code.sh` (regenerates
    `code-manifest.json`, signs it with `~/.config/lordos-release/release-ed25519.key.pem` into
-   `code-manifest.sig` and verifies it against `lordos-release.pub.pem`). The bundles don't depend on
+   `code-manifest.sig` and verifies it against `lordos-release.pub.pem`; since 0.8.9.6.3 the same for
+   `code-manifest.d/lordos-themes.json` into `.sig`). The bundles don't depend on
    the architecture, so one signature serves amd64 and arm64.
    (0.8.7) Then `tools/release/sign-hwsnapshot.sh`: it rebuilds
    `assets/hwreport/snapshot.json` (the tested-hardware catalogue's snapshot, `tools/hwreport/catalog.mjs`) and
@@ -342,7 +437,9 @@ noise of the build without the check (727–870 ms against 745–855 ms).
 2. The tree (with both files) goes to the build VMs; `make -C server RELEASE=1`.
 3. `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb.sh` installs both files into `/usr/lib/lordos/` and runs
    `lord-server --check-code` on the staged tree: the `.deb` is not built if a bundle doesn't match
-   or (release build) the signature is missing. The ISO and the Raspberry Pi image install that `.deb`
+   or (release build) the signature is missing. (0.8.9.6.3) `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb-themes.sh <folder>`
+   does the same for `lordos-themes` (`--check-code --package lordos-themes --require-signed`, next to the tree's
+   signed `code-manifest.json`), and the ISO and the Raspberry Pi image install it with `lordos`. The ISO and the Raspberry Pi image install that `.deb`
    (`tools/rpi/build-img.sh` passes `RELEASE` and `REQUIRE_SIGNED_CODE` to its arm64 chroot), together with
    `lordos-hwdata` from `REQUIRE_SIGNED_CODE=1 tools/iso/mkdeb-hwdata.sh`. An x86-64
    host packaging an `server/build` already compiled for aarch64 can't run that `lord-server`, so it
@@ -355,7 +452,13 @@ See [RELEASING.md](RELEASING.md), step 3.
 
 - `make -C server test` runs `build/codesig-test`: the parser, signatures (good, altered, other key,
   bad encodings, wrong kind), one modified byte, truncation, unlisted files, a link out of the folder,
-  the development and release policies, the SHA-256 vectors on every path and the compiled-in key.
+  the development and release policies, the SHA-256 vectors on every path and the compiled-in key; since 0.8.9.6.3
+  every refusal of a package manifest (each listed above), its policies and its reload; `build/codesig-fuzz` (ASan,
+  UBSan) mutates core and package manifests and checks nothing outside the rules is ever accepted;
+  `tests/codesig_pkgs_test.mjs` (the three tables agree, no overlap), `tests/themes_split_headless.sh` (a headless
+  session with `lordos-themes` installed, missing, refused, not installed and built for another lordos: Flow always
+  runs), `tests/mkdeb_themes_test.sh` (both `.deb`s from the tree, no file in both, the control fields, dpkg's upgrade
+  in a scratch root) and `tests/sign_code_test.sh` (both signing scripts with a throwaway key).
 - A **test build** can trust a throwaway key instead of the release key:
   `make -C server CODE_PUBKEY=<64 hex digits>` (refused together with `RELEASE=1`), and
   `CODE_PUB=test.pub.pem tools/release/sign-code.sh "$PWD" test.key.pem` signs with it. That is how the
@@ -376,5 +479,8 @@ See [RELEASING.md](RELEASING.md), step 3.
 | `packaging/keys/lordos-dev.pub` | development public key |
 | `server/src/sec/codesig.c` | verified system code: the signed manifest and the check of each bundle at load time |
 | `tools/code-manifest.mjs` | writes `code-manifest.json` (run by `npm run build`) |
-| `tools/release/sign-code.sh` | signs it with the release key (maintainer's machine only) |
+| `tools/release/sign-code.sh` | signs it, and the package manifests, with the release key (maintainer's machine only) |
+| `tools/release/sign-themes.sh` | (0.8.9.6.3) signs only `code-manifest.d/lordos-themes.json` as `+t<N>`, between releases |
+| `tools/iso/mkdeb-themes.sh` | (0.8.9.6.3) builds `lordos-themes_<version>_all.deb` and checks it with `lord-server --check-code --package` |
+| `tools/iso/lordos-themes.ids` | (0.8.9.6.3) the theme ids of `lordos-themes`, for the `.deb` builders |
 | `sdk/codesig.js` | the "component was modified" notification and `codeStatus()` for About |

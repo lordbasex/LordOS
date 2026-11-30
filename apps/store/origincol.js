@@ -11,7 +11,8 @@ import { MINE, SETTINGS } from './installedmodel.js';
 // cats: the categories in order, counts: how many apps each (only those with apps are shown), total: All's count,
 // mine: how many apps of this system are installed (shown when > 0). With no category that has apps (Apps LordOS
 // while its list is short, lordosmodel.js) there is no "Categories" heading: Installed, then All (the shop).
-export function OriginColumn({ sub, cats, counts, total, mine, onPick }) {
+// catKey: the categories' texts, `${catKey}<category>` (Apps LordOS: store.native.cat., its own categories).
+export function OriginColumn({ sub, cats, counts, total, mine, onPick, catKey = 'store.cat.' }) {
   const th = useTheme();
   return h(View, { style: { width: 190, backgroundColor: th.sidebarBg } },
     h(Hairline, { edge: 'end' }),
@@ -22,13 +23,13 @@ export function OriginColumn({ sub, cats, counts, total, mine, onPick }) {
       cats.some((c) => counts[c]) ? h(SectionTitle, null, t('store.section.categories')) : h(View, { style: { height: 4 } }),
       h(SidebarItem, { label: t('store.sub.all'), detail: total || null, selected: !sub, onClick: () => onPick(null) }),
       ...cats.filter((c) => counts[c]).map((c) => h(SidebarItem, {
-        key: c, icon: GLYPH[c], label: t(`store.cat.${c}`), detail: counts[c], selected: sub === c, onClick: () => onPick(c),
+        key: c, icon: GLYPH[c], label: t(`${catKey}${c}`), detail: counts[c], selected: sub === c, onClick: () => onPick(c),
       })),
       h(View, { style: { height: 12 } })));
 }
 
 // The narrow window's chips: Installed and Settings first, then All and the categories.
-export function OriginChips({ sub, cats, counts, onPick }) {
+export function OriginChips({ sub, cats, counts, onPick, catKey = 'store.cat.' }) {
   const th = useTheme();
   const chip = (c, label) => h(View, {
     key: c || 'all', onClick: () => onPick(c),
@@ -38,7 +39,7 @@ export function OriginChips({ sub, cats, counts, onPick }) {
     chip(MINE, t('store.page.installed')),
     chip(SETTINGS, t('store.sub.settings')),
     chip(null, t('store.sub.all')),
-    ...cats.filter((c) => counts[c]).map((c) => chip(c, t(`store.cat.${c}`))));
+    ...cats.filter((c) => counts[c]).map((c) => chip(c, t(`${catKey}${c}`))));
 }
 
 // The general Installed page's filters as chips that wrap (All, each system with apps, Deactivated), each with its

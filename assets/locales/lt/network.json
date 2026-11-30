@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} – prisijungta",
   "wifi.connect": "Prisijungti",
   "wifi.notInRange": "Nepasiekiamas",
-  "wifi.knownFooter": "LordOS pats prisijungia prie išsaugoto tinklo, kai jis pasiekiamas. „Pamiršti“ pašalina tinklą ir jo slaptažodį iš šio kompiuterio."
+  "wifi.knownFooter": "LordOS pats prisijungia prie išsaugoto tinklo, kai jis pasiekiamas. „Pamiršti“ pašalina tinklą ir jo slaptažodį iš šio kompiuterio.",
+  "wifi.joinHidden": "Prisijungti prie paslėpto tinklo…",
+  "wifi.hiddenTitle": "Prisijungti prie paslėpto tinklo",
+  "wifi.hiddenHint": "Paslėptas tinklas neskelbia savo pavadinimo. Įveskite pavadinimą tiksliai taip, kaip nustatyta maršrutizatoriuje, įskaitant didžiąsias raides.",
+  "wifi.ssid": "Tinklo pavadinimas",
+  "wifi.security": "Sauga",
+  "wifi.secNone": "Jokios",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "paslėptas",
+  "wifi.errSsidEmpty": "Įveskite tinklo pavadinimą.",
+  "wifi.errSsidChars": "Tinklo pavadinime yra simbolių, kurių negalima naudoti.",
+  "wifi.errSsidLong": "Tinklo pavadinimas per ilgas: daugiausia 32 baitai (lietuviškos raidės ir jaustukai užima daugiau nei vieną).",
+  "wifi.errSecurity": "Pasirinkite tinklo saugą.",
+  "wifi.errPassChars": "Slaptažodyje yra simbolių, kurių negalima naudoti.",
+  "wifi.errPassShort": "Slaptažodis turi būti bent 8 simbolių.",
+  "wifi.errPassLong": "Slaptažodis per ilgas šiai saugai."
 }

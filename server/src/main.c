@@ -32,6 +32,7 @@
 #include "net/net.h"
 #include "disk/disk.h"
 #include "backup/backup.h"
+#include "backup/bkclisrv.h"
 #include "cloud/cloud.h"
 #include "ui/js_cloud.h"
 #include "fsasync.h"
@@ -45,6 +46,8 @@
 #include "canvas.h"
 #include "par.h"
 #include "wdog.h"
+#include "sigwho.h"
+#include <stdatomic.h>
 #include "lord_version.h"
 #include "input.h"
 #include "inputkind.h"
@@ -148,7 +151,7 @@ extern int paint_profile;
 #define MAX_BUTTONS 16
 #define LOGOUT_CLOSE_MS 3000             /* how long the apps get to close at the end of a session */
 
-typedef struct { int down, button; } ButtonEvent;
+typedef struct { int down, button, agent; } ButtonEvent;   /* agent: delivered for a Hands agent (hands_button) */
 
 /* Drag measurement (docs/WINDOWS.md): with a button held and the pointer moving, the frames
  * and the work of each one are counted (pointer JS + layout + paint + present). On
@@ -587,6 +590,8 @@ static void dispatch_pointer(Server *s) {
     for (int i = 0; i < s->nbuttons; i++) {
         if (s->buttons[i].down) s->held |= 1 << s->buttons[i].button;
         else s->held &= ~(1 << s->buttons[i].button);
+        /* Handoff's marker: the person's own primary press on it (never one delivered for an agent; hands.h) */
+        if (s->buttons[i].down && s->buttons[i].button == 0 && !s->buttons[i].agent) hands_person_click(x, y);
     }
     grab_note_pointer(x, y, s->held);           /* antes del "down" en JS: ahí puede empezar un arrastre */
     int gnode = 0, gedges = 0;
@@ -749,7 +754,7 @@ static void remote_button(int button, int down) {
     hands_reclaim(s);
     if (down) hands_person_press();
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
     remote_settle(s);
 }
 
@@ -972,20 +977,61 @@ static int share_restricted(const char *id) { return restrict_blocks(id, FW_R_NO
  * a point or a key would land and refuse the places an agent never reaches. */
 
 /* the system band (sdk/layers.js: system 100, agent 105, input 110, capture 120): HANDS_SYSTEM_Z, handsmark.h */
+/* handsDeny 'person' (2): a person-only surface, reachable only under the root of the window the person lent to this
+ * agent (hands_grant, marked by hands.c for the lent window's agent's calls only; docs/HANDS.md "Preparing a window");
+ * any other handsDeny never */
 static int hands_node_place(const Node *n) {
     if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
+    int soft = 0;
     for (const Node *a = n; a; a = a->parent) {
         if (a->protect) return HANDS_WHY_PROTECTED;
-        if (a->hands_deny) return HANDS_WHY_DENIED_NODE;
+        if (a->hands_deny == 2) soft = 1;
+        else if (a->hands_deny) return HANDS_WHY_DENIED_NODE;
+        if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
         if (a->parent == ui.root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
     }
-    return 0;
+    return soft ? HANDS_WHY_DENIED_NODE : 0;
+}
+/* HANDS_NF_FINAL: marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window: its menus and
+ * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
+static int hands_node_flags(int id) {
+    const Node *n = id > 0 ? node_get(id) : NULL;
+    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0;
+    for (const Node *a = n; a; a = a->parent) {
+        if (a->hands_final == 1) fin = 1;
+        else if (a->hands_final) aut = 1;
+        if (a->hands_deny == 2) soft = 1;
+        if (a->hands_grant) { root = 1; if (soft) lent = 1; }
+    }
+    return ((fin || (aut && (soft || root))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0);
+}
+/* the lent window's roots for the call now (hands.c grant_apply): the marks before are taken off first; by id and serial,
+ * so a node freed and its id reused is never marked */
+static struct { int id; uint64_t serial; } hands_grant_nodes[HANDS_GRANT_ROOTS];
+static int hands_ngrant;
+static void hands_grant_mark(const int *ids, int n) {
+    for (int i = 0; i < hands_ngrant; i++) {
+        Node *x = node_get(hands_grant_nodes[i].id);
+        if (x && x->serial == hands_grant_nodes[i].serial) x->hands_grant = 0;
+    }
+    hands_ngrant = 0;
+    for (int i = 0; ids && i < n && hands_ngrant < HANDS_GRANT_ROOTS; i++) {
+        Node *x = ids[i] > 0 ? node_get(ids[i]) : NULL;
+        if (!x) continue;
+        x->hands_grant = 1;
+        hands_grant_nodes[hands_ngrant].id = x->id;
+        hands_grant_nodes[hands_ngrant++].serial = x->serial;
+    }
 }
 static int hands_place(double x, double y, int *node) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
     *node = t ? t->id : 0;
     if (!t) return pkagent_blocks_injected(1) ? HANDS_WHY_PROMPT : 0;
-    return hands_node_place(t);
+    int w = hands_node_place(t);
+    if (w) return w;
+    /* an isolated app's window: its own handsDeny and protected boxes (BOP_HANDS_MARKS), refused as in the shell's */
+    int iso = wl_hands_isolated_point((float)x, (float)y, t);
+    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : iso < 0 ? HANDS_WHY_SETTLING : 0;
 }
 static int hands_node_place_id(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
@@ -1016,6 +1062,9 @@ static int hands_keys_place(void) {
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;
+        /* an isolated app: a handsDeny surface open in it, a protected node (a password field may hold the keys) */
+        int iso = wl_hands_isolated_keys();
+        if (iso) return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PASSWORD : HANDS_WHY_SETTLING;
     }
     return 0;
 }
@@ -1034,15 +1083,18 @@ static void hands_move(double x, double y) {
         s->rdx = s->rdy = 0;
     }
     s->moved = 1;                           /* a hover over the same place still tells what is under it */
+    brokersrv_hands_touch();
     remote_settle(s);
 }
 static void hands_button(int button, int down) {
     Server *s = remote_server;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    brokersrv_hands_touch();                /* isolated apps say their boxes again before the next action (hands_place) */
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 1 };
     remote_settle(s);
 }
 static void hands_wheel(int dx, int dy) {
     Server *s = remote_server;
+    brokersrv_hands_touch();
     if (dy) { s->wheel += dy; remote_settle(s); }
     if (dx) { tp_route_wheel120(0, dx * 120); tp_route_wheel_flush(); }
 }
@@ -1050,6 +1102,7 @@ static void hands_wheel(int dx, int dy) {
 static void hands_keyev(int code, int value) {
     Server *s = remote_server;
     if (pkagent_blocks_injected(value)) return;
+    brokersrv_hands_touch();
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) s->alt = value != 0;
     if (code == KEY_LEFTMETA || code == KEY_RIGHTMETA) s->meta = value != 0;
@@ -1089,6 +1142,7 @@ static int hands_key(const HandsChord *c) {
  * as share_text_pump does, all at once; a Linux app's field with text input gets it as one input method's commit */
 static int hands_type(const char *t, size_t n) {
     if (!n) return 0;
+    brokersrv_hands_touch();                /* an input method's commit too: isolated apps say their boxes again */
     if (js_text_input_app()) {
         char *z = strndup(t, n);
         if (!z) return HANDS_WHY_NOT_EDITABLE;
@@ -1128,9 +1182,9 @@ static int hands_type(const char *t, size_t n) {
  * an allowlist, marked for the capture and put back; when they can't all be marked, there is no capture (fail closed) */
 static int hands_marked[HANDS_MARK_MAX + HANDS_BLACK_MAX], hands_nmarked;
 static Node *hands_node_get(int id) { return node_get(id); }
-static uint8_t *hands_shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
-                           const int *black, int nblack, const int *also, int nalso, size_t *len, int *iw, int *ih, char *meta, size_t metan) {
-    *len = 0;
+/* an agent's capture as RGB (hands_shot's PNG, Handoff2's picture): the same marks, the same paths */
+static uint8_t *hands_capture(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
+                              const int *black, int nblack, const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
     MediaSrc *m = NULL;
     double lx = 0, ly = 0, lw = remote_server->W, lh = remote_server->H;
     if (hands_mark_nodes(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
@@ -1168,10 +1222,20 @@ static uint8_t *hands_shot(int kind, uint32_t display, int node, double x, doubl
     hands_fit(m->w, m->h, maxdim, kind == HANDS_SHOT_REGION, iw, ih);
     uint8_t *rgb = hands_scale_rgb(m->px, m->w, m->w, m->h, *iw, *ih);
     media_src_close(m);
+    snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":%d,\"height\":%d}", lx, ly, lw, lh, *iw, *ih);
+    return rgb;
+}
+static uint8_t *hands_shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
+                           const int *black, int nblack, const int *also, int nalso, size_t *len, int *iw, int *ih, char *meta, size_t metan) {
+    *len = 0;
+    uint8_t *rgb = hands_capture(kind, display, node, x, y, w, h, maxdim, black, nblack, also, nalso, iw, ih, meta, metan);
     uint8_t *png = rgb ? hands_png(rgb, *iw, *ih, len) : NULL;
     free(rgb);
-    snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":%d,\"height\":%d}", lx, ly, lw, lh, *iw, *ih);
     return png;
+}
+static uint8_t *hands_pic(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
+                          const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
+    return hands_capture(HANDS_SHOT_WINDOW, 0, node, x, y, w, h, maxdim, black, nblack, also, nalso, iw, ih, meta, metan);
 }
 static char *hands_shell(const char *op, const char *json) { return js_hands_call(op, json); }
 static double hands_now(void) { return now_ms(); }
@@ -1186,7 +1250,7 @@ static int hands_pointer_at(double *x, double *y) {
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
-    hands_cursor_ev, hands_pointer_at,
+    hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic,
 };
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }
@@ -1719,7 +1783,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
         /* a pointer lock with a button sink takes them straight, with no hit test (pointerlock.h) */
         if (button >= 0 && ev->value != 2 && ptrlock_button(button, ev->value == 1)) break;
         if (button >= 0 && ev->value != 2 && s->nbuttons < MAX_BUTTONS)
-            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button };
+            s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
         else if (ev->code < BTN_MISC) {
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
             if (keylag_enabled) keylag_rx(ev->value, &ev->time);
@@ -1782,7 +1846,7 @@ static void tablet_mouse_button(Server *s, int button, int down) {
     if (button < 0 || ((tab_emul >> button) & 1) == (unsigned)(down != 0)) return;
     if (down) tab_emul |= 1u << button; else tab_emul &= ~(1u << button);
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
 static void tablet_pen(Server *s, const InputDevice *d, const TabFrame *f) {
     static const InputDevice none = { .fd = -1 };
@@ -1994,7 +2058,7 @@ static void tp_warp(double x, double y) {
 static void tp_button(int button, int down) {
     Server *s = remote_server;
     if (ptrlock_button(button, down)) return;
-    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button };
+    if (s->nbuttons < MAX_BUTTONS) s->buttons[s->nbuttons++] = (ButtonEvent){ down, button, 0 };
 }
 static void tp_position(double *x, double *y, int *w, int *h) {
     Server *s = remote_server;
@@ -3134,17 +3198,22 @@ static int check_apps(void) {
     return bad;
 }
 
-/* lord-server --check-code [root]: checks the signed manifest and every file it lists, the way a
- * session would load them (docs/SIGNING.md, "Verified system code"). Used by tools/iso/mkdeb.sh
- * and for troubleshooting. Exit 0 when everything matches; 1 otherwise; with --require-signed, a
- * development (unsigned) manifest also fails. */
+/* lord-server --check-code [root] [--require-signed] [--package <name>]: checks the signed manifest and every file it
+ * lists, the way a session would load them (docs/SIGNING.md, "Verified system code"), then each package manifest in
+ * code-manifest.d and its files ("Package manifests"). Used by tools/iso/mkdeb.sh and mkdeb-themes.sh, and for
+ * troubleshooting. Exit 0 when everything matches; 1 otherwise; with --require-signed, a development (unsigned)
+ * manifest also fails. --package <name>: only that package (it must be there and accepted), against the core
+ * manifest next to it (mkdeb-themes.sh stages the two together). */
 static int check_code(int argc, char **argv) {
-    const char *root = NULL;
+    const char *root = NULL, *only = NULL;
     int need_signed = codesig_release_build();
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--require-signed")) need_signed = 1;
+        else if (!strcmp(argv[i], "--package") && i + 1 < argc) only = argv[++i];
         else root = argv[i];
     }
+    int want = only ? codesig_pkg_find(only) : -1;
+    if (only && want < 0) { printf("no such package: %s\n", only); return 1; }
     char exe[PATH_MAX], def[PATH_MAX];
     if (!root) {                                    /* next to this binary: <root>/bin/lord-server */
         ssize_t k = readlink("/proc/self/exe", exe, sizeof exe - 1);
@@ -3158,17 +3227,45 @@ static int check_code(int argc, char **argv) {
     const CodeManifest *m = codesig_manifest();
     printf("root: %s\nstate: %s%s%s\nbuild: %s\n", codesig_root(), codesig_state_name(st), codesig_reason()[0] ? " — " : "",
            codesig_reason(), codesig_release_build() ? "release" : "development");
-    int bad = st == CODE_INVALID || !m;
-    for (int i = 0; m && i < m->nfiles; i++) {
+    int bad = st == CODE_INVALID || !m, nfiles = 0;
+    for (int i = 0; !only && m && i < m->nfiles; i++) {
         char path[PATH_MAX * 2], why[160];
+        /* an entry in a package's territory is never used: a stale code-manifest.json, which the package build refuses */
+        int owner = codesig_pkg_owner(m->files[i].path);
+        if (owner >= 0) { printf("FAILED   %s: listed by code-manifest.json but it belongs to %s\n", m->files[i].path, codesig_pkg_name(owner)); bad = 1; continue; }
         snprintf(path, sizeof path, "%s/%s", codesig_root(), m->files[i].path);
         size_t len;
         char *b = codesig_load(path, CODE_FILE_MAX, &len, why, sizeof why);
         printf("%-8s %s%s%s\n", b ? "ok" : "FAILED", m->files[i].path, b ? "" : ": ", b ? "" : why);
         if (!b) bad = 1;
+        nfiles++;
         free(b);
     }
-    printf("%s: %d file(s), %.1f ms\n", bad ? "FAILED" : "ok", m ? m->nfiles : 0, codesig_ms());
+    for (int p = 0; m && st != CODE_INVALID && p < codesig_pkg_count(); p++) {
+        if (only && p != want) continue;
+        const CodeManifest *pm = codesig_pkg_manifest(p);
+        if (!pm) {
+            int refused = codesig_pkg_refused(p);
+            printf("%s package %s: %s\n", refused || only ? "FAILED  " : "-       ", codesig_pkg_name(p), codesig_pkg_reason(p));
+            if (refused || only) bad = 1;
+            continue;
+        }
+        printf("package  %s %s (%s, built with LordOS %s): %d file(s)\n", pm->package, pm->version,
+               pm->signed_ok ? "signed" : "unsigned", pm->lordos, pm->nfiles);
+        if (need_signed && !pm->signed_ok) { printf("FAILED   %s: unsigned\n", pm->package); bad = 1; }
+        for (int i = 0; i < pm->nfiles; i++) {
+            char path[PATH_MAX * 2], why[160];
+            snprintf(path, sizeof path, "%s/%s", codesig_root(), pm->files[i].path);
+            size_t len;
+            char *b = codesig_load(path, CODE_FILE_MAX, &len, why, sizeof why);
+            printf("%-8s %s%s%s\n", b ? "ok" : "FAILED", pm->files[i].path, b ? "" : ": ", b ? "" : why);
+            if (!b) bad = 1;
+            nfiles++;
+            free(b);
+        }
+    }
+    if (need_signed && m && !m->signed_ok) bad = 1;
+    printf("%s: %d file(s), %.1f ms\n", bad ? "FAILED" : "ok", nfiles, codesig_ms());
     return bad ? 1 : 0;
 }
 
@@ -3330,9 +3427,55 @@ static void usage(const char *argv0) {
                     "          " USAGE_HEADLESS " [--timeout s] [--debug] [--profile]\n", argv0);
 }
 
-/* SIGINT or SIGTERM that reached a worker thread: to the main loop's signalfd */
+/* SIGINT, SIGTERM or SIGHUP that reached a worker thread (or SIGHUP, which no thread blocks): who sent it is kept,
+ * with its /proc comm and cmdline read right now (before it can exit), and it goes on to the main loop's signalfd,
+ * SIGHUP as SIGTERM, where it ends the session with a line naming the sender. pthread_kill alone would show
+ * lord-server itself as the sender. Also SIGUSR1/SIGUSR2 on a text console (vt_signal), passed on as they are. */
 static pthread_t loop_thread;
-static void forward_stop(int sig) { pthread_kill(loop_thread, sig); }
+static pid_t loop_pid;                          /* a child forked without exec inherits the handler: not ours there */
+static atomic_int stop_fwd;                     /* the signal kept below, 0 none */
+static int stop_pid;
+static unsigned stop_uid;
+static char stop_comm[SIGWHO_COMM], stop_cmd[SIGWHO_CMD];
+static void forward_stop(int sig, siginfo_t *si, void *uc) {
+    (void)uc;
+    int saved = errno;
+    if (getpid() != loop_pid) { signal(sig, SIG_DFL); raise(sig); errno = saved; return; }
+    if ((sig == SIGINT || sig == SIGTERM || sig == SIGHUP) && !atomic_load(&stop_fwd)) {
+        stop_pid = si && si->si_code <= 0 ? si->si_pid : 0;     /* > 0: the kernel sent it, si_pid means nothing */
+        stop_uid = si ? si->si_uid : 0;
+        sigwho_read(stop_pid, stop_comm, stop_cmd);
+        atomic_store(&stop_fwd, sig);
+    }
+    pthread_kill(loop_thread, sig == SIGHUP ? SIGTERM : sig);
+    errno = saved;
+}
+
+/* A signal whose default action ends the process and that nothing here handles (SIGQUIT, SIGALRM, SIGUSR1/2 off a
+ * text console…): until 0.8.9.6.3 any of them ended the session without a word. Now one line says which and from
+ * whom, then the default action happens as before (SA_RESETHAND, raised again). */
+static void fatal_signal(int sig, siginfo_t *si, void *uc) {
+    (void)uc;
+    int pid = si && si->si_code <= 0 ? si->si_pid : 0;
+    char comm[SIGWHO_COMM], cmd[SIGWHO_CMD], line[512];
+    sigwho_read(pid, comm, cmd);
+    size_t n = sigwho_format(line, sizeof line, (int)getpid(), sig, pid, si ? si->si_uid : 0, comm, cmd,
+                             "its default action ends lord-server, and the session, now");
+    if (write(2, line, n) < 0) {}
+    raise(sig);                                 /* the default action again (SA_RESETHAND), once this returns */
+}
+
+static void fatal_signals_logged(void) {
+    static const int sigs[] = { SIGQUIT, SIGUSR1, SIGUSR2, SIGALRM, SIGVTALRM, SIGPROF, SIGIO, SIGPWR, SIGSTKFLT,
+                                SIGXFSZ, SIGXCPU, SIGSYS };
+    struct sigaction sa = { .sa_sigaction = fatal_signal, .sa_flags = SA_SIGINFO | SA_RESETHAND | SA_ONSTACK };
+    sigemptyset(&sa.sa_mask);
+    for (size_t i = 0; i < sizeof sigs / sizeof *sigs; i++) {
+        struct sigaction cur;
+        /* only where nothing handles it yet: SIGXCPU is par.c's at real time */
+        if (!sigaction(sigs[i], NULL, &cur) && !(cur.sa_flags & SA_SIGINFO) && cur.sa_handler == SIG_DFL) sigaction(sigs[i], &sa, NULL);
+    }
+}
 
 /* (0.8.9.1) one memory report: the process (status, huge pages), glibc's heap (mallinfo2: in use against free
  * but kept), the QuickJS runtime, the image cache, the per-display scenes. Measured right after a malloc_trim. */
@@ -3612,6 +3755,8 @@ int main(int argc, char **argv) {
     if (ok && net_open()) fprintf(stderr, "lord-server: no network notifications (rtnetlink)\n");
     /* Backups: a thread running as the user, nice 19 and idle I/O (backup/backup.c) */
     if (ok && !s.greeter && getenv("HOME") && session_user) backup_start(getenv("HOME"), session_user);
+    /* the lordos-backup command asks this session (backup/bkclisrv.c): $XDG_RUNTIME_DIR/lordos-backup.sock */
+    if (ok && !s.greeter && backup_fd() >= 0 && bkclisrv_start()) fprintf(stderr, "lord-server: no channel for the lordos-backup command\n");
     /* Cloud: rclone rcd on a Unix socket, started when there is an account (cloud/cloud.c, docs/CLOUD.md) */
     if (ok && !s.greeter && getenv("HOME") && session_user && js_cloud_start(getenv("HOME"))) fprintf(stderr, "lord-server: no Cloud\n");
     if (ok && snd_start()) fprintf(stderr, "lord-server: no PipeWire for now (sound); it retries on its own\n");
@@ -3655,7 +3800,19 @@ int main(int argc, char **argv) {
     }
     if (s.greeter) snprintf(first, sizeof first, "%s", theme);
     else chosen_theme(theme, first, sizeof first);
-    if (ok) ok = start_theme(first, s.greeter, current, sizeof current) == 0;
+    if (ok) {
+        int r = start_theme(first, s.greeter, current, sizeof current);
+        /* (0.8.9.6.3) the theme chosen in settings.json didn't start for a reason the code check doesn't cover: a
+         * theme of lordos-themes removed between chosen_theme's look and the read, or one that threw. The theme asked
+         * for (Flow, in lordos itself) instead, as if none had been chosen: a missing theme never ends a session */
+        if (r && strcmp(first, theme)) {
+            fprintf(stderr, "lord-server: the chosen theme %s did not start, starting %s\n", first, theme);
+            js_shutdown();
+            ui_reset();
+            r = start_theme(theme, s.greeter, current, sizeof current);
+        }
+        ok = r == 0;
+    }
     if (ok && !s.greeter) {                  /* the app host as bytecode for isolated apps (app/apphost_bc.c) */
         char host[1200];
         snprintf(host, sizeof host, "%s/app-host.bundle.js", js_sys_assets());
@@ -3676,10 +3833,13 @@ int main(int argc, char **argv) {
     /* the worker threads started before this don't block them, and the default action there would
      * end the process without leaving the loop: the end of a session must always run */
     loop_thread = pthread_self();
-    struct sigaction stop_sa = { .sa_handler = forward_stop, .sa_flags = SA_RESTART };
+    loop_pid = getpid();
+    struct sigaction stop_sa = { .sa_sigaction = forward_stop, .sa_flags = SA_RESTART | SA_SIGINFO };
     sigemptyset(&stop_sa.sa_mask);
     sigaction(SIGINT, &stop_sa, NULL);
     sigaction(SIGTERM, &stop_sa, NULL);
+    sigaction(SIGHUP, &stop_sa, NULL);      /* not blocked: children started without a mask of their own keep getting it */
+    fatal_signals_logged();                 /* before the text-console code below takes SIGUSR1/SIGUSR2 */
     keylag_init(s.greeter);                 /* key latency trace, only with LORD_INPUT_DEBUG=1 (keylag.h) */
     fpipe_init(&fpipe, getenv("LORD_PIPELINE"));
     fprintf(stderr, "lord-server: frame pipeline %s (LORD_PIPELINE: unset or 0 off, 1 while frames are heavy, 2 always)\n",
@@ -3692,7 +3852,7 @@ int main(int argc, char **argv) {
         sigaddset(&vm, SIGUSR1);
         sigaddset(&vm, SIGUSR2);
         sigprocmask(SIG_BLOCK, &vm, NULL);
-        struct sigaction fw = { .sa_handler = forward_stop, .sa_flags = SA_RESTART };   /* a worker thread passes it on */
+        struct sigaction fw = { .sa_sigaction = forward_stop, .sa_flags = SA_RESTART | SA_SIGINFO };   /* a worker thread passes it on */
         sigemptyset(&fw.sa_mask);
         sigaction(SIGUSR1, &fw, NULL);
         sigaction(SIGUSR2, &fw, NULL);
@@ -3703,6 +3863,7 @@ int main(int argc, char **argv) {
     }
 
     double start = now_ms();
+    const char *end_why = NULL;            /* why the loop below ended, for the log */
     /* the watchdog (wdog.h): a stall of this loop never leaves the desktop frozen at real time */
     wdog_start();
     wdog_busy(mono_ns());
@@ -3923,6 +4084,8 @@ int main(int argc, char **argv) {
         cast_tick();
         double cad = cast_timeout();
         if (cad >= 0 && (delay < 0 || cad < delay)) delay = cad;
+        int bcw = bkclisrv_timeout_ms();                /* a lordos-backup peer whose time runs out */
+        if (bcw >= 0 && (delay < 0 || bcw < delay)) delay = bcw;
         double fwd = fswatch_timeout(now_ms());        /* lord.fs.watch: a coalesced call waiting for its 150 ms */
         if (fwd >= 0 && (delay < 0 || fwd < delay)) delay = fwd;
 
@@ -3939,14 +4102,14 @@ int main(int argc, char **argv) {
         for (int i = 0; i < OUT_MAX; i++) if (s.out[i].kms.recover && (wait < 0 || wait > 50)) wait = 50;
         if (timeout_ms > 0) {
             double left = start + timeout_ms - now_ms();
-            if (left <= 0) break;
+            if (left <= 0) { end_why = "the end of --timeout"; break; }
             if (wait < 0 || wait > left) wait = (int)left + 1;
         }
 
         wl_flush();
         mirror_clipboard(term_clipboard(), term_clipboard_gen());
         share_clipboard(term_clipboard(), term_clipboard_gen(), term_clipboard_sensitive());
-        struct pollfd pfd[214 + INPUT_MAX_DEVICES + TERM_MAX];     /* +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test) */
+        struct pollfd pfd[214 + BKCLISRV_FDS + INPUT_MAX_DEVICES + TERM_MAX];     /* +BKCLISRV_FDS the lordos-backup command, +32 brokers of isolated apps, +40 media, +26 machines (their pictures, the state's eventfd, the library's watch, 8 lord-vm pidfds), +40 Spawn helpers, +5 test hooks (lord-server-test) */
         int term_ids[TERM_MAX];
         int n = 0;
         pfd[n++] = (struct pollfd){ K0(&s)->fd, POLLIN, 0 };
@@ -3966,6 +4129,8 @@ int main(int argc, char **argv) {
         if (dkbase >= 0) pfd[n++] = (struct pollfd){ disk_watch_fd(), POLLIN, 0 };
         int bkbase = backup_fd() >= 0 ? n : -1;
         if (bkbase >= 0) pfd[n++] = (struct pollfd){ backup_fd(), POLLIN, 0 };
+        int bcbase = n, nbc = bkclisrv_pollfds(pfd + n, BKCLISRV_FDS);
+        n += nbc;
         int clbase = cloud_fd() >= 0 ? n : -1;
         if (clbase >= 0) pfd[n++] = (struct pollfd){ cloud_fd(), POLLIN, 0 };
         int fabase = fsasync_fd() >= 0 ? n : -1;                 /* lord.fs.*Async answers (Files on slow mounts) */
@@ -4006,7 +4171,7 @@ int main(int argc, char **argv) {
         n += nvm;
         wdog_idle();
         int ready = poll(pfd, n, wait);
-        if (ready < 0 && errno != EINTR) { perror("poll"); break; }
+        if (ready < 0 && errno != EINTR) { perror("poll"); end_why = "poll() failed"; break; }
         loop_wake = mono_ns();                  /* LordBench's frame phases: the next frame starts from here */
         wdog_busy(loop_wake);
         loop_wake_flip = 0;
@@ -4046,11 +4211,24 @@ int main(int argc, char **argv) {
                 }
             }
         }
-        if (pfd[1].revents & POLLIN) {                 /* SIGINT or SIGTERM: who sent it, for the log */
+        if (pfd[1].revents & POLLIN) {                 /* SIGINT, SIGTERM (or SIGHUP, as SIGTERM): who sent it, for the log */
             struct signalfd_siginfo si;
-            if (read(pfd[1].fd, &si, sizeof si) == (ssize_t)sizeof si)
-                fprintf(stderr, "lord-server: %s from pid %u (uid %u): ending the session\n",
-                        si.ssi_signo == SIGTERM ? "SIGTERM" : "SIGINT", si.ssi_pid, si.ssi_uid);
+            if (read(pfd[1].fd, &si, sizeof si) == (ssize_t)sizeof si) {
+                int sig = (int)si.ssi_signo, pid = si.ssi_code <= 0 ? (int)si.ssi_pid : 0;
+                unsigned uid = si.ssi_uid;
+                char comm[SIGWHO_COMM], cmd[SIGWHO_CMD], line[512];
+                int fwd = atomic_exchange(&stop_fwd, 0);
+                if (fwd && pid == (int)getpid()) {     /* passed on by forward_stop: the sender it kept */
+                    sig = fwd;
+                    pid = stop_pid;
+                    uid = stop_uid;
+                    memcpy(comm, stop_comm, sizeof comm);
+                    memcpy(cmd, stop_cmd, sizeof cmd);
+                } else sigwho_read(pid, comm, cmd);
+                sigwho_format(line, sizeof line, (int)getpid(), sig, pid, uid, comm, cmd, "ending the session");
+                fputs(line, stderr);
+            }
+            end_why = "a signal";
             break;
         }
         int vt_moved = vt_sfd >= 0 && (pfd[vt_i].revents & POLLIN);
@@ -4114,6 +4292,7 @@ int main(int argc, char **argv) {
         if (pbase >= 0 && pfd[pbase].revents) portal_dispatch();
         if (snbase >= 0 && pfd[snbase].revents) sni_dispatch();
         if (bkbase >= 0 && pfd[bkbase].revents) backup_dispatch(js_backup_event);
+        bkclisrv_dispatch(pfd + bcbase, nbc);         /* also closes the peers whose time ran out */
         if (clbase >= 0 && pfd[clbase].revents) js_cloud_dispatch();
         if (fabase >= 0 && pfd[fabase].revents) js_fs_dispatch();
         if (fwbase >= 0 && pfd[fwbase].revents) fswatch_read(now_ms());
@@ -4174,6 +4353,9 @@ int main(int argc, char **argv) {
      * so closing the apps and unmounting the cloud folders below happens off the screen instead of behind a frozen
      * desktop for seconds */
     wdog_stop();                          /* closing the apps below may take seconds by design */
+    /* every way out of the loop says which it was (0.8.9.6.3): a session never ends without a line */
+    fprintf(stderr, "lord-server: the session ends: %s\n", end_why ? end_why : ui.quit_requested ? "a log out was asked (the theme or LordOS)"
+                    : s.quit ? "Ctrl+Alt+Backspace" : "the loop ended");
     if (ui.quit_requested) fprintf(stderr, "lord-server: the theme asked to log out\n");
     {   /* the session ended as the person asked, from outside a community theme's reach: lord-sessiond's SIGTERM (log
          * out, shut down, restart, switch user), the physical Ctrl+Alt+Backspace, the end of a --timeout, or LordOS's own

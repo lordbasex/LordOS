@@ -343,6 +343,29 @@ How it works (`sec/brokerkr.c`, `ui/js_vault.c`):
   isolation between two app ids, the prompt denied (and not asked again) and allowed, a desktop owner a package cannot
   reach, a missing item, bad requests, a locked keyring and an app that closed mid-request).
 
+### Sealed items (lord-server's own secrets)
+
+(Since 0.8.9.6.3.) Some keyring items hold a secret that must not reach any app's JS, not even the
+app it serves: today Mail's Microsoft sign-in refresh tokens (owner `mail-oauth`, service `mail-oauth:<id>`,
+docs/MAIL.md "Sign in with Microsoft"). Their owner is **sealed** (`vm_owner_sealed`, `src/vault/vmodel.h`; a fixed
+list in C, nothing a request can add to):
+
+- Only a request of lord-server's own C code reaches them: `vc_request_wait` sends wire kind `VW_SREQ`
+  (`src/vault/vwire.h`), which lord-vault accepts on the system channel only; every request JS writes
+  (`lord.vault.request`, the broker's keyring op, the Passwords app's channel) is `VW_REQ`. A `VW_REQ` naming a sealed
+  owner, or any request naming it with `admin`, gets `bad-owner`.
+- For every other owner the item does not exist: `kr-get`/`kr-del` answer `not-found` (never `not-shared` with the item's
+  id, so there is no consent prompt to share it), `kr-list` leaves it out (admin listings too), `kr-share` refuses it
+  and refuses a sealed owner as the app to share with, and a sealed owner only ever gets its own items (none shared to
+  it). lord-server's broker also refuses an isolated app's request for a `mail-oauth:` service.
+- The generic operations on the keyring vault skip it: `list`, `search`, `get`, `reveal`, `save` (an entry can't be
+  overwritten, unsealed or planted with a sealed owner), `trash`/`purge`/`fav`/`archive`, attachments, `empty-trash`,
+  `export-csv`, the security report, TOTP, QR, a merge from another vault, and Secret Service's `Delete`. So the
+  Passwords app does not show it. The encrypted copy of the whole file (`export-vault`) still holds it, sealed the same
+  way when opened again.
+- Tests: `build/vault-test` (the flag, listing, search, reload) and `build/vault-e2e` (every refusal above, and the item
+  kept and read back by `vc_request_wait`; written but not run yet).
+
 ### Autofill in native apps
 
 `<AutofillButton app service|url|ssid onFill />` is a small 🔑 button next to a login field. It

@@ -166,7 +166,7 @@ export function Snapshots({ dir, name: name0 }) {
           </View>
           <Pill label={tr(cur.note ? 'machines.snap.editNote' : 'machines.snap.addNote')} disabled={!!busy} onClick={() => setNoting({ tag: cur.tag, text: cur.note || '' })} />
           <Pill icon="copy" label={tr('machines.snap.cloneHere')} disabled={!!busy || v.active} onClick={() => setCloning(cur)} />
-          <Pill danger icon="trash" label={tr('machines.snap.delete')} disabled={!!busy} onClick={() => setDel(cur)} />
+          <Pill danger final icon="trash" label={tr('machines.snap.delete')} disabled={!!busy} onClick={() => setDel(cur)} />
           <Pill primary label={tr('machines.snap.goBack')} disabled={!!busy || (!cur.memory && v.active)} onClick={() => { setFirst(!full); setGoBack(cur); }} />
         </View>
       ) : null}
@@ -215,7 +215,7 @@ export function Snapshots({ dir, name: name0 }) {
       {del ? (
         <Sheet title={tr('machines.snap.deleteTitle', { name: del.name })} onCancel={() => setDel(null)} actions={[
           <Btn key="c" label={tr('machines.cancel')} onClick={() => setDel(null)} />,
-          <Btn key="d" danger label={tr('machines.snap.delete')} onClick={() => { const s = del; setDel(null); if (run(lord.vm.snapDelete(dir, s.tag), 'delete')) setSel(null); }} />,
+          <Btn key="d" danger final label={tr('machines.snap.delete')} onClick={() => { const s = del; setDel(null); if (run(lord.vm.snapDelete(dir, s.tag), 'delete')) setSel(null); }} />,
         ]}>
           <Text style={{ fontSize: 13, color: p.dim, textAlign: 'start', lineHeight: 1.5 }}>{tr('machines.snap.deleteText')}</Text>
         </Sheet>

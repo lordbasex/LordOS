@@ -105,5 +105,51 @@ if (!fs.existsSync(IFACE) || !has('gsettings')) {
   }
 }
 
+// The look of the GTK apps' window buttons (0.8.9.6.3): each style's tokens declare gtkButtonStyle, the SDK sends it
+// (sdk/theme.js syncPortal), lord-server only compares it with its list (src/ui/gtktheme.h) and names Flat(-dark)
+// for 'flat', LordOS(-dark) for anything else. Every theme it can name ships in assets/gtk and the package.
+const gh = read('server/src/ui/gtktheme.h');
+const styleOf = (id) => { const m = /gtkButtonStyle:\s*'([^']*)'/.exec(read(`themes/${id}/tokens.js`)); return m && m[1]; };
+eq('Classic: flat like its frame', styleOf('classic'), 'flat');
+eq('Workspaces: flat like its frame', styleOf('workspaces'), 'flat');
+eq('Luna: round', styleOf('luna'), 'round');
+eq('Flow: no look of its own (round)', styleOf('default'), null);
+const wbs = /GTK_BUTTON_STYLES = \[([^\]]*)\]/.exec(read('sdk/windowbuttons.js'));
+eq('the SDK\'s looks', wbs && wbs[1].replace(/\s/g, ''), "'round','flat'");
+eq('gtktheme.h knows "flat" and nothing else by name', (gh.match(/!strcmp\(s, "([a-z]+)"\)/g) || []).length, 1);
+eq('gtktheme.h: flat', /!strcmp\(s, "flat"\)\) return GTK_BTN_FLAT/.test(gh), true);
+eq('sdk/theme.js sends the look', /buttonStyle: gtkButtonStyle\(value\.gtkButtonStyle\)/.test(read('sdk/theme.js')), true);
+eq('js_wm.c reads it as a short lowercase word', /get_word\(c, argv\[0\], "buttonStyle", style, sizeof style, "abcdefghijklmnopqrstuvwxyz"\)/.test(read('server/src/ui/js_wm.c')), true);
+const named = [...new Set([...gh.matchAll(/ "((?:LordOS|Flat)(?:-dark)?)"/g)].map((m) => m[1]))].sort();
+eq('the themes gtktheme.h can name', named, ['Flat', 'Flat-dark', 'LordOS', 'LordOS-dark']);
+for (const name of named) {
+  const dir = `assets/gtk/${name}`;
+  const dark = name.endsWith('-dark');
+  eq(`${name}: index.theme names it`, /\nName=([^\n]*)/.exec(read(`${dir}/index.theme`))?.[1], name);
+  eq(`${name}: index.theme's GtkTheme`, /\nGtkTheme=([^\n]*)/.exec(read(`${dir}/index.theme`))?.[1], name);
+  const g3 = read(`${dir}/gtk-3.0/gtk.css`), g4 = read(`${dir}/gtk-4.0/gtk.css`);
+  eq(`${name}: GTK 3 Adwaita in its mode`, /Adwaita\/(gtk-contained(?:-dark)?)\.css/.exec(g3)?.[1], dark ? 'gtk-contained-dark' : 'gtk-contained');
+  eq(`${name}: GTK 4 default in its mode`, /Default\/(Default-(?:light|dark))\.css/.exec(g4)?.[1], dark ? 'Default-dark' : 'Default-light');
+  eq(`${name}: the LordOS bar's radius`, /decoration \{ border-radius: 12px 12px 0 0; \}/.test(g3), true);
+  // only GTK's own resources: an image file needs gdk-pixbuf's SVG loader (librsvg2-common), not always installed
+  eq(`${name}: no image files`, [...g3.matchAll(/url\("([^"]+)"\)/g), ...g4.matchAll(/url\("([^"]+)"\)/g)].every((m) => m[1].startsWith('resource:///org/gtk/')), true);
+  if (name.includes('Flat')) {
+    // a generic name: the portal takes it only with the lordos package's line (gtktheme.h gtk_theme_ours)
+    eq(`${name}: index.theme has the lordos marker`, read(`${dir}/index.theme`).split('\n').includes(`X-LordOS-Theme=${name}`), true);
+    eq(`${name}: index.theme fits what portal.c reads`, read(`${dir}/index.theme`).length < 2048, true);
+    eq(`${name}: GTK's own icons in the glyph color`, /titlebutton \{[^}]*background-image: none;[^}]*color: @lordos_glyph;[^}]*-gtk-icon-transform: none;/.test(g3), true);
+    eq(`${name}: square buttons`, /titlebutton \{[^}]*border-radius: 0;/.test(g3) && /windowcontrols > button \{[^}]*border-radius: 0;/.test(g4), true);
+    eq(`${name}: close red under the pointer`, /close:hover[^{]*\{\s*background-color: @lordos_close;/.test(g3) && /button\.close:hover \{ background-color: #d83b33;/.test(g4), true);
+    eq(`${name}: dimmed when not in front`, /titlebutton:backdrop \{ opacity: 0\.55; \}/.test(g3) && /button:backdrop \{ opacity: 0\.55; \}/.test(g4), true);
+    // the glyphs read on the bar: dark in light mode, light in dark mode, white on the red close
+    const glyph = /@define-color lordos_glyph (#[0-9a-f]{6});/.exec(g3)?.[1];
+    const lum = (h) => (parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16)) / 3;
+    eq(`${name}: glyphs contrast with the bar`, !!glyph && (lum(glyph) > 128) === dark, true);
+    eq(`${name}: white close on red`, /close:hover[^{]*\{\s*background-color: @lordos_close; color: #ffffff; \}/.test(g3), true);
+  }
+}
+const cp = /\ncp -r ((?:assets\/gtk\/[A-Za-z-]+ )+)"\$PKG\/usr\/share\/themes\/"/.exec(mk);
+eq('mkdeb.sh installs every theme the portal can name', cp && cp[1].trim().split(' ').map((d) => d.slice('assets/gtk/'.length)).sort(), named);
+
 console.log(`gtk-defaults-test: ${okN} ok, ${bad} failed`);
 process.exit(bad ? 1 : 0);

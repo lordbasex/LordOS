@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Conectada",
   "wifi.connect": "Conectar",
   "wifi.notInRange": "Fuera de alcance",
-  "wifi.knownFooter": "LordOS se conecta solo a una red guardada cuando está al alcance. Olvidar borra la red y su contraseña de esta computadora."
+  "wifi.knownFooter": "LordOS se conecta solo a una red guardada cuando está al alcance. Olvidar borra la red y su contraseña de esta computadora.",
+  "wifi.joinHidden": "Conectar a una red oculta…",
+  "wifi.hiddenTitle": "Conectar a una red oculta",
+  "wifi.hiddenHint": "Una red oculta no anuncia su nombre. Escribí el nombre exactamente como está configurado en el router, con mayúsculas incluidas.",
+  "wifi.ssid": "Nombre de la red",
+  "wifi.security": "Seguridad",
+  "wifi.secNone": "Ninguna",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "oculta",
+  "wifi.errSsidEmpty": "Escribí el nombre de la red.",
+  "wifi.errSsidChars": "El nombre de la red tiene caracteres que no se pueden usar.",
+  "wifi.errSsidLong": "El nombre de la red es demasiado largo: como máximo 32 bytes (las letras con tilde y los emoji ocupan más de uno).",
+  "wifi.errSecurity": "Elegí la seguridad de la red.",
+  "wifi.errPassChars": "La contraseña tiene caracteres que no se pueden usar.",
+  "wifi.errPassShort": "La contraseña necesita al menos 8 caracteres.",
+  "wifi.errPassLong": "La contraseña es demasiado larga para esta seguridad."
 }

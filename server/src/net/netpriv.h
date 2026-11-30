@@ -126,7 +126,17 @@ int  wifi_start(const char *ifname);            /* wpa_supplicant + the interfac
 int  wifi_ctrl(const char *ifname, const char *cmd, char *reply, size_t n);
 void wifi_act_scan(const char *ifname);
 int  wifi_status_ssid(const char *status, char *ssid, size_t n);   /* STATUS: joined (1) and to which SSID */
-void wifi_act_connect(const char *ifname, const char *ssid, const char *pass);
+/* net-wifi-connect's optional fourth line: space-separated words from a closed list, each at most once.
+ *   hidden                     the network doesn't broadcast its name (marked "hidden" among the saved ones)
+ *   security=open|wpa2|wpa3|wpa2-wpa3   what the person chose for a network the scan can't describe
+ * No line, or an empty one: WIFI_SEC_AUTO (what the password allows, as for a network picked from the scan). */
+enum { WIFI_SEC_AUTO, WIFI_SEC_OPEN, WIFI_SEC_WPA2, WIFI_SEC_WPA3, WIFI_SEC_MIXED };
+typedef struct { int hidden, sec; } WifiOpts;
+int  wifi_parse_opts(const char *line, WifiOpts *o);          /* 0, or -1 for anything else */
+/* wpa_supplicant's key_mgmt for that security and password length, or NULL when they don't go together. */
+const char *wifi_key_mgmt(int sec, size_t passlen);
+int  wifi_pass_ok(int sec, const char *pass);                 /* 1 when pass is valid for that security */
+void wifi_act_connect(const char *ifname, const char *ssid, const char *pass, const WifiOpts *o);
 enum { WIFI_SAVED_OPEN, WIFI_SAVED_PASS, WIFI_SAVED_PSK };
 int  wifi_saved_kind(const char *keytext);      /* what a saved .key holds (NULL: nothing saved) */
 void wifi_act_disconnect(const char *ifname);

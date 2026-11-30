@@ -107,6 +107,10 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/wl-sessions",   /* Linux apps' window sessions (xdg-session-management): only lord-server (src/wl/xsstore.h) */
                                            "/.config/lordos/sentinela",     /* (0.8.9.6) Sentinela's blocklist (programs ended whenever they start): only lord.sentinela.block/unblock (src/llm/blockwatch.h) */
                                            "/.local/share/lordos/themes",   /* (0.8.9.6.2) community themes: the code LordOS built and the person's confirmation, only lord-server (ui/themestore.c) */
+                                           "/.local/share/lordos/lent",     /* (0.8.9.6.3) where a Flatpak app's lent copy is put back: only lord-server (src/fplent.c) */
+                                           "/.local/share/lordos/themes-catalog", /* (0.8.9.6.3) the verified styles catalog, its rollback state and screenshots: only lord-server (fetch/tcsvc.c) */
+                                           "/.config/lordos/flatpak-folders.json",     /* (0.8.9.6.3) the folders each Flatpak app may change: only the person, through lord.flatpak.allowFolder (src/fpfolders.c) */
+                                           "/.config/lordos/flatpak-folders.json.tmp", /* and the file it is written to first */
                                            NULL };
 
 void fsops_protect_file(int slot, const char *real) {
@@ -632,6 +636,28 @@ void fstrash_list(FsTrashFn fn, void *ud) {
         }
         if (d) closedir(d);
     }
+}
+
+/* Whether any trash holds something: the first name of each one's files/ folder, no sizes and no walk (the Dock's full
+ * or empty icon, issue #291: fstrash_list's sizes walked every trashed folder whole, 13.7 s on the interface's thread on
+ * one computer). Thread-safe (its own list of trashes), so it runs on an fsasync.c worker. */
+int fstrash_any(void) {
+    TrashDirs *t = malloc(sizeof *t);
+    if (!t) return 0;
+    t->n = 0;
+    pathf(t->dirs[t->n++], PATH_MAX, "%s/.local/share/Trash", home);
+    fs_volumes(vol_dir_cb, t);
+    int any = 0;
+    for (int i = 0; i < t->n && !any; i++) {
+        char files[PATH_MAX + 8];
+        pathf(files, sizeof files, "%s/files", t->dirs[i]);
+        DIR *d = opendir(files);
+        struct dirent *e;
+        while (d && !any && (e = readdir(d))) any = strcmp(e->d_name, ".") && strcmp(e->d_name, "..");
+        if (d) closedir(d);
+    }
+    free(t);
+    return any;
 }
 
 /* valid id: a direct child of <trash>/files. Returns the trash and the name. */

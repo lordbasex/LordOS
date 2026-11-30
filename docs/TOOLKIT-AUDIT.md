@@ -36,7 +36,7 @@ Nine combinations, in this order:
 | `qt6-wayland`, `qt6-xcb` | `qt6.py` (PyQt6) | `QT_QPA_PLATFORM=wayland` / `xcb` |
 | `x11-xwayland` | `x11.py` (the X11 core protocol by hand, standard library only) | none |
 
-**Shipped with LordOS** (in development after 0.8.9.6.1, asked for by the maintainer on 2026-11-26). The bindings the
+**Shipped with LordOS** (since 0.8.9.6.2, asked for by the maintainer on 2026-11-26). The bindings the
 harnesses need come with LordOS: `python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-gtk-4.0`, `python3-pyqt5`, `python3-pyqt6`,
 `qtwayland5` and `qt6-wayland`, with `qgnomeplatform-qt5` and `qgnomeplatform-qt6` (Qt's platform theme, below). They
 are in the ISO and the Raspberry Pi image (`PKGS_TOOLKITS` in `tools/iso/build.sh` and `tools/rpi/build-img.sh`; every
@@ -519,9 +519,9 @@ Two real runs of `lordos-testbench --toolkits` from `feat/ta-report`, with this 
   the map event and a `fullscreen` event, also after a theme switch). The same holds for an
   `xdg_toplevel.set_fullscreen` before the first commit. `sdk/wayland.js` sizes a Linux window's frame with the menu
   strip when the theme has one (`chromeInset(chrome, csd, strip)`, `sdk/voice.js` `menusWithSpeech`) on map, on the
-  app's own resize, for a restored window and for a toplevel drag, and Celeste now declares its strip too. With both,
+  app's own resize, for a restored window and for a toplevel drag, and Celeste (then one of LordOS's themes; a community theme since 0.8.9.6.3) declared its strip too. With both,
   the X11 harness passes `fullscreen` (on 1280x800, off 600x400) three runs in a row in Flow, Classic,
-  Workspaces and Celeste on the headless test server; Workspaces failed it before. Sizes window memory
+  Workspaces and Celeste on the headless test server (0.8.9.6.2); Workspaces failed it before. Sizes window memory
   already saved smaller stay as they are (they can't be told from a size the person chose) and no longer shrink.
 - **Smaller (fixed 2026-11-26, above):** the keyboard comes back to a window 60 to 75 ms after one of its child toplevels closes (VM 127). A
   Qt 6 popup the app opens in that gap is closed by Qt when the focus arrives (the harness now waits for it, as a

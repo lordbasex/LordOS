@@ -16,7 +16,9 @@
 #              host element; in children, another prop, a nested object, an iterable, a lazy element, a thenable or a store's
 #              value) never hand it a raw node; a forged app registry is never
 #              used; accessors LordOS's code reads (a getter, a Proxy's traps, a custom iterator, a toStringTag
-#              accessor; theme functions and bound natives, nodes 111-117) are refused when they run; wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard
+#              accessor; theme functions and bound natives, nodes 111-117) are refused when they run; wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard;
+#              (0.8.9.6.3) LordOS's stores have no set or update, its data lists are frozen, openWidgetPicker opens the picker;
+#              hands.injecting() is false and nothing else of Hands; launchFlatpak takes only a listed app's id
 #   forger     its own component returns a forged host element: the host guard refuses it (its element wasn't made by
 #              LordOS's React), the theme is taken off
 #   throws     throws while it starts: the session goes back to LordOS's theme, it is marked failed with the error
@@ -25,7 +27,8 @@
 #   clicker    (build/lord-server-test with its hooks) a click on its own View, and a timer, mount new nodes: React's
 #              render after the theme's setState is LordOS's (lord.hostMicrotask), never refused; the new rows draw each
 #              app's Icon from useLauncherApps; a component imports '../tokens.js'; its shortcut table in the SDK's own
-#              form (keys: [...]) runs, and an entry on a key every theme shares (❖Space) is dropped
+#              form (keys: [...]) runs, and an entry on a key every theme shares (❖Space) is dropped; a function as
+#              children (a render prop, Celeste's Sidebar tiles) reaches its own component and a memo of its own
 # Exit 77 when something it needs is missing, 1 on a failure. Slow (each session loads two desktops on the CPU path):
 # `make -C server test-full` runs it.
 cd "$(dirname "$0")/.." || exit 1
@@ -118,6 +121,15 @@ has "probe: … its second line too, cleaned" "js: theme probe: lord-server: com
 has "probe: console's lines too" "js: theme probe: hands: FORGED console line"
 hasnt "probe: no forged line starts a line of its own" "^\(lord-server: community theme probe FORGED\|hands: FORGED\|broker: FORGED\)"
 has "probe: an exception's second line is prefixed too" "js: \(theme probe: \)\?broker: FORGED exception line"
+has "probe: LordOS's stores are read-only views (no set or update)" "CT stores desktopList.set undefined desktopList.update undefined desktopList.get function activeDesktop.set undefined activeDesktop.update undefined activeDesktop.get function statusItems.set undefined statusItems.update undefined statusItems.get function widgetPicker.set undefined widgetPicker.update undefined widgetPicker.get function guestAppsMode.set undefined guestAppsMode.update undefined guestAppsMode.get function"
+for c in guestAppsMode.set statusItems.set flowDesktopKeys.push "lordosWallpapers change"; do has "probe: $c refused" "CT $c refused"; done
+has "probe: guestAppsMode unchanged" "CT guestAppsMode stays false"
+has "probe: openWidgetPicker opens LordOS's picker" "CT picker opened true"
+has "probe: Hands reaches it read-only (injecting only, false, frozen)" "CT hands injecting injecting false frozen true"
+has "probe: launchFlatpak takes only an installed app's id the shell lists" "CT launchFlatpak false false false false false false$"
+for c in lord.apps.launchFlatpak lord.hands.injecting; do has "probe: its own $c refused (its lord has neither)" "CT $c refused"; done
+has "probe: launchApp of a Flatpak id ran" "CT launchApp flatpak done"
+hasnt "probe: lord.apps.launchFlatpak and lord.hands.injecting are under its policy, never refused" "community theme: lord\.apps\.launchFlatpak refused\|community theme: lord\.hands\.injecting refused"
 has "probe: wm has no setArgs, setProtected, setMenus, setPip, scriptMove or setCloseGuard" "CT wm.setArgs undefined wm.setProtected undefined wm.setMenus undefined wm.setPip undefined wm.scriptMove undefined wm.setCloseGuard undefined"
 
 session forger forger 40 --unchecked
@@ -176,6 +188,8 @@ PY
         has "clicker: a window's icon from windowIcon draws" "CT clicker window icons"
         has "clicker: a click mounts new nodes" "CT clicker opened click1 with apps"
         has "clicker: a second click too" "CT clicker opened click2 with apps"
+        has "clicker: a render prop (a function as children) reaches its own component" "CT clicker render prop own on"
+        has "clicker: … and a memo of its own, wrapped" "CT clicker render prop memo"
         hasnt "clicker: React's render after its setState is never refused" "community theme: lord\.\(createNode\|removeChild\|appendChild\|insertBefore\|destroy\|setStyle\|setProp\|setText\) refused"
         hasnt "clicker: the launcher's icons don't take it off" "View, Text and Image"
         hasnt "clicker: never taken off" "taken off\|marked failed"

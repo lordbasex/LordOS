@@ -28,6 +28,7 @@ import { embassy } from './lib/embassy.mjs';
 import { readReports, buildModel, renderSections } from '../tools/hwreport/catalog.mjs';
 import { validateWeb, validateDetail } from '../tools/gen-wayland-table.mjs';
 import { renderWlconf } from './lib/wlconf.mjs';
+import { loadCatalog, prepareThemes, carousel, themesPageVars, wallpaperFiles } from './lib/themes.mjs';
 
 const WEB = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(WEB, '..');
@@ -168,6 +169,9 @@ const imagerCssUrl = hashed(Buffer.from(imagerCss), 'imager', 'css');
 const waylandCss = minCss(src('wayland.css'));
 const waylandCssUrl = hashed(Buffer.from(waylandCss), 'wayland', 'css');
 const searchJsUrl = hashed(Buffer.from(src('search.js')), 'search', 'js');
+// the desktop styles (web/lib/themes.mjs): the home's carousel and /themes/
+const themesCss = minCss(src('themes.css'));
+const themesCssUrl = hashed(Buffer.from(themesCss), 'themes', 'css');
 // [[PLACEHOLDER]] markers left by the content agents: highlighted when --allow-placeholders, else the build fails
 const ALLOW_PH = process.argv.includes('--allow-placeholders');
 const placeholders = new Map();
@@ -179,6 +183,8 @@ const minJs = (j) => j.split('\n').map((x) => x.trim()).filter((x) => x && !x.st
 const jsSrc = minJs(src('site.js'));
 const jsUrl = hashed(Buffer.from(jsSrc), 'site', 'js');
 const waylandJsUrl = hashed(Buffer.from(minJs(src('wayland.js'))), 'wayland', 'js');
+const themesJsSrc = minJs(src('themes.js'));
+const themesJsUrl = hashed(Buffer.from(themesJsSrc), 'themes', 'js');
 const themeSrc = minJs(src('theme.js'));
 const themeUrl = hashed(Buffer.from(themeSrc), 'theme', 'js');
 
@@ -455,6 +461,7 @@ function head(t, page, over, doc) {
     home: [t.meta.title, t.meta.description],
     explore: [t.explore.metaTitle, t.explore.metaDescription],
     'raspberry-pi': [t.pi.metaTitle, t.pi.metaDescription],
+    themes: [t.themes.metaTitle, t.themes.metaDescription],
   }[page];
   const [title, desc] = meta;
   const ogImage = SITE + '/social-card.png';
@@ -476,7 +483,7 @@ ${alts}
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="${fontExtraBold}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${fontMedium}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="${cssUrl}">${doc ? `\n<link rel="stylesheet" href="${doc === 'home' ? homeCssUrl : doc === 'imager' ? imagerCssUrl : docCssUrl}">` : ''}${doc === 'wayland' ? `\n<link rel="stylesheet" href="${waylandCssUrl}">` : ''}
+<link rel="stylesheet" href="${cssUrl}">${doc && doc !== 'themes' ? `\n<link rel="stylesheet" href="${doc === 'home' ? homeCssUrl : doc === 'imager' ? imagerCssUrl : docCssUrl}">` : ''}${doc === 'home' || doc === 'themes' ? `\n<link rel="stylesheet" href="${themesCssUrl}">` : ''}${doc === 'wayland' ? `\n<link rel="stylesheet" href="${waylandCssUrl}">` : ''}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="LordOS">
 <meta property="og:title" content="${esc(title)}">
@@ -518,6 +525,7 @@ function header(t, page) {
   const links = [
     `<a href="${h('#features')}">${esc(t.navFeatures)}</a>`,
     `<a href="${pageUrl(l, 'explore')}"${cur('explore')}>${esc(t.navExplore)}</a>`,
+    HAS_THEMES ? `<a href="${pageUrl(l, 'themes')}"${cur('themes')}>${esc(t.navStyles)}</a>` : '',
     `<a href="${pageUrl(l, 'raspberry-pi')}"${cur('raspberry-pi')}>${esc(t.navRaspberry)}</a>`,
     HAS_PAPER ? `<a href="${pageUrl(l, 'paper')}"${cur('paper')}>${esc(t.pages.navPaper)}</a>` : '',
     HAS_FAQ ? `<a href="${pageUrl(l, 'faq')}"${cur('faq')}>${esc(t.pages.navFaq)}</a>` : '',
@@ -537,6 +545,7 @@ function header(t, page) {
       ? group(t.navFeatures, [row(h('#features'), t.pages.allFeatures), ...featureList.map((m) => row(pageUrl(l, 'features/' + m.slug), loc(m.title, l), cur('features/' + m.slug)))], page.startsWith('features/'))
       : row(h('#features'), t.navFeatures),
     row(pageUrl(l, 'explore'), t.navExplore, cur('explore')),
+    HAS_THEMES ? row(pageUrl(l, 'themes'), t.navStyles, cur('themes')) : '',
     row(pageUrl(l, 'raspberry-pi'), t.navRaspberry, cur('raspberry-pi')),
     HAS_PAPER ? row(pageUrl(l, 'paper'), t.pages.navPaper, cur('paper')) : '',
     HAS_FAQ ? row(pageUrl(l, 'faq'), t.pages.navFaq, cur('faq')) : '',
@@ -600,7 +609,7 @@ function linkBuilt(href) {
 }
 let _built = null;
 function builtPages() {
-  if (!_built) _built = new Set(['', 'explore', 'raspberry-pi', 'apps', 'gallery', 'about', 'language', ...(HAS_GUIDE ? ['imager'] : []), ...featureList.map((m) => 'features/' + m.slug), ...(HAS_PAPER ? ['paper'] : []), ...(HAS_FAQ ? ['faq'] : []), ...(HAS_HW ? ['hardware'] : []), ...(HAS_WAYLAND ? ['wayland-protocols-table'] : []), ...(HAS_WLCONF ? ['wayland-conformance'] : []), ...guidePages.map((x) => x.slug), ...legalPages.map((x) => 'legal/' + x.slug), ...(legalPages.length ? ['legal', ...LEGAL_MOVED.map((m) => 'legal/' + m[0])] : [])]);
+  if (!_built) _built = new Set(['', 'explore', 'raspberry-pi', ...(HAS_THEMES ? ['themes'] : []), 'apps', 'gallery', 'about', 'language', ...(HAS_GUIDE ? ['imager'] : []), ...featureList.map((m) => 'features/' + m.slug), ...(HAS_PAPER ? ['paper'] : []), ...(HAS_FAQ ? ['faq'] : []), ...(HAS_HW ? ['hardware'] : []), ...(HAS_WAYLAND ? ['wayland-protocols-table'] : []), ...(HAS_WLCONF ? ['wayland-conformance'] : []), ...guidePages.map((x) => x.slug), ...legalPages.map((x) => 'legal/' + x.slug), ...(legalPages.length ? ['legal', ...LEGAL_MOVED.map((m) => 'legal/' + m[0])] : [])]);
   return _built;
 }
 // one-slot language picker: a <details> dropdown of plain links (works without JS; keeps the page)
@@ -669,76 +678,22 @@ function banner() {
   return `<div class="lbar" id="lbar" role="region" aria-label="Language" hidden data-es="${data('es')}" data-pt="${data('pt')}"><p></p><a href="/es/"></a><button type="button"></button></div>`;
 }
 
-// ---------- home: "The faces of LordOS" ----------
-// One entry per desktop theme, in the order the tabs show them. Adding a desktop is one entry here, its texts in
-// web/i18n/{en,es,pt}.json under faces.items.<id> (name, kicker, lead, points, who, cta, alt) and a "## <name>"
-// section on the Desktops page (web/content/features/desktops.*.md), whose heading id is the anchor. `since` is the
-// release that brought it ("New in" while it is the latest release, "Since" after); shots are [light, dark] or one
-// picture; accent colours need 4.5:1 on --night. The "next face" card always goes last.
-const FACES = [
-  { id: 'flow', anchor: 'lord-flow', since: '0.8.0', accent: '#7AA2FF', shots: ['docs/screenshots/desktop-overview-light.png', 'docs/screenshots/desktop-overview-dark.png'] },
-  { id: 'classic', anchor: 'lord-classic', since: '0.8.3', accent: '#5AD1C8', shots: ['docs/screenshots/desktop-classic.png'] },
-  { id: 'workspaces', anchor: 'lord-workspaces', since: '0.8.9', accent: '#FF4F9A', shots: ['docs/screenshots/desktop-workspaces.png'] },
-];
-const FACES_IDEA = `${GITHUB}/issues/new?template=feature_request.yml`;
-
-function faces(t) {
-  const F = t.faces, l = t.lang, page = pageUrl(l, 'features/desktops');
-  const ico = (d0) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d0}"/></svg>`;
-  const nav = `<span class="fc-nav"><button type="button" class="fc-rb fc-prev" aria-label="${esc(F.prev)}">${ico('M15 5l-7 7 7 7')}</button><button type="button" class="fc-rb fc-next" aria-label="${esc(F.next)}">${ico('M9 5l7 7-7 7')}</button></span>`;
-  const img = (f, cls, alt) => {
-    const s1 = webp(r(f), 720), s2 = webp(r(f), 1600);
-    return `<img${cls ? ` class="${cls}"` : ''} src="${s2.url}" srcset="${s1.url} ${s1.w}w, ${s2.url} ${s2.w}w" sizes="(max-width: 900px) 92vw, 700px" width="${s2.w}" height="${s2.h}" alt="${esc(alt)}" loading="lazy" decoding="async">`;
-  };
-  const tabs = [], panels = [];
-  FACES.forEach((f, i) => {
-    const it = F.items[f.id];
-    const tag = (f.since === LATEST_RELEASE ? F.newIn : F.since).replace('{v}', f.since);
-    const shots = f.shots.filter((x) => fs.existsSync(r(x)));
-    if (!shots.length) throw new Error(`faces: no screenshot for ${f.id}`);
-    const pics = shots.length === 2 ? img(shots[0], 'lp-l', it.alt) + img(shots[1], 'lp-d', it.alt) : img(shots[0], '', it.alt);
-    tabs.push(`<button type="button" role="tab" class="fc-tab" id="fc-tab-${f.id}" aria-controls="fc-${f.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" style="--fc:${f.accent}"><span class="fc-dot" aria-hidden="true"></span><span class="fc-tn">${esc(it.name)}</span><span class="fc-ts">${esc(tag)}</span></button>`);
-    panels.push(`<div class="fc-panel" id="fc-${f.id}" role="tabpanel" aria-labelledby="fc-tab-${f.id}" style="--fc:${f.accent}">
-<div class="fc-shot"><div class="fc-mon"><div class="fc-scr">${pics}</div></div><div class="fc-stand" aria-hidden="true"></div></div>
-<div class="fc-txt">
-<p class="fc-kick">${esc(it.kicker)}</p>
-<h3>${esc(it.name)} <span class="fc-tag">${esc(tag)}</span></h3>
-<p class="fc-lead">${esc(it.lead)}</p>
-<ul class="fc-pts">${it.points.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-<p class="fc-who"><strong>${esc(F.who)}</strong> ${esc(it.who)}</p>
-<div class="fc-act"><a class="btn fc-btn" href="${page}#${f.anchor}">${esc(it.cta)}</a>${nav}</div>
-</div>
-</div>`);
-  });
-  const N = F.nextFace;
-  tabs.push(`<button type="button" role="tab" class="fc-tab fc-tab-next" id="fc-tab-next" aria-controls="fc-next" aria-selected="false" tabindex="-1"><span class="fc-dot" aria-hidden="true"></span><span class="fc-tn">${esc(N.name)}</span><span class="fc-ts">${esc(F.coming)}</span></button>`);
-  panels.push(`<div class="fc-panel fc-panel-next" id="fc-next" role="tabpanel" aria-labelledby="fc-tab-next">
-<div class="fc-shot"><div class="fc-mon"><div class="fc-scr fc-empty"><span><span class="fc-plus" aria-hidden="true">+</span>${esc(N.placeholder)}</span></div></div><div class="fc-stand" aria-hidden="true"></div></div>
-<div class="fc-txt">
-<p class="fc-kick">${esc(F.coming)}</p>
-<h3>${esc(N.name)}</h3>
-<p class="fc-lead">${esc(N.lead)}</p>
-<div class="fc-act"><a class="btn fc-btn" href="${FACES_IDEA}" rel="noopener">${esc(N.cta)}</a>${nav}</div>
-</div>
-</div>`);
-  const facts = F.facts.map(([h, x]) => `<li><h3>${esc(h)}</h3><p>${esc(x)}</p></li>`).join('');
-  return `<section id="faces" class="faces" aria-labelledby="faces-h">
-<div class="wrap">
-<div class="fc-head">
-<p class="fc-eyebrow">${esc(F.eyebrow)}</p>
-<h2 id="faces-h" class="h2">${esc(F.title1)} <span>${esc(F.title2)}</span></h2>
-<p class="fc-intro">${esc(F.lead)}</p>
-</div>
-<div class="fc-show" id="faces-show">
-<div class="fc-tabs" role="tablist" aria-label="${esc(F.tabs)}">${tabs.join('')}</div>
-<div class="fc-panels">
-${panels.join('\n')}
-</div>
-</div>
-<ul class="fc-facts">${facts}</ul>
-<p class="fc-close">${esc(F.closeQ)} <a href="${FACES_IDEA}" rel="noopener">${esc(F.closeLink)}</a>${esc(F.closeEnd)}</p>
-</div>
-</section>`;
+// ---------- desktop styles: the home's carousel and /themes/ (web/lib/themes.mjs) ----------
+// Both come from the one catalog, web/content/themes/catalog.json (tools/themes-catalog.mjs; docs/design/THEMES-CATALOG.md).
+// Its signature, when there is one, must verify with the release key; only a signed catalog is published at
+// /themes/catalog.json (tools/web/deploy.sh checks it again), an unsigned fixture only builds the pages.
+const THEMES_CAT = loadCatalog(CONTENT, REPO);
+const HAS_THEMES = !!THEMES_CAT;
+const COMMUNITY_CONTRIBUTING = 'https://github.com/lordbasex/LordOS-themes-community/blob/main/CONTRIBUTING.md';
+let THEMES = [], wallName = () => '';
+if (HAS_THEMES) {
+  const ids = [...new Set(THEMES_CAT.cat.themes.map((x) => x.wallpaper).filter(Boolean))];
+  const walls = await wallpaperFiles(REPO, path.join(CACHE, 'img'), ids);
+  const shell = Object.fromEntries(LANGS.map((l) => [l, JSON.parse(fs.readFileSync(r('assets/locales', l, 'shell.json'), 'utf8'))]));
+  wallName = (id, l) => shell[l][`wallpaper.${id}`] || shell.en[`wallpaper.${id}`] || walls.names[id] || id;
+  THEMES = prepareThemes(THEMES_CAT.cat, { repo: REPO, contentDir: CONTENT, webp, wallFile: (id) => walls.files[id] || null });
+  if (THEMES_CAT.sig) { write('themes/catalog.json', THEMES_CAT.bytes); write('themes/catalog.json.sig', THEMES_CAT.sig); }
+  log(`themes: ${THEMES.length} styles from the catalog (sequence ${THEMES_CAT.cat.sequence}, ${THEMES_CAT.sig ? 'signed: published at /themes/catalog.json' : 'unsigned: pages only'})`);
 }
 
 const countPill = (t, n) => `<span class="n" aria-label="${esc(t.gallery.imagesCount.replace('{n}', n))}">${n}</span>`;
@@ -765,7 +720,7 @@ ${icons}
 }
 
 const PI_ART = JSON.parse(src('pi-art.json'));   // the three drawings (our own, isometric): argon, pi500, pi5
-const tpl = { imager: src('imager.html'), home: src('home.html'), explore: src('explore.html'), raspberry: src('raspberry.html'), notFound: src('404.html'), lightbox: src('lightbox.html'), feature: src('feature.html'), paper: src('paper.html'), legal: src('legal.html'), legalIndex: src('legal-index.html'), faq: src('faq.html'), about: src('about.html'), language: src('language.html'), hardware: src('hardware.html'), guide: src('guide.html'), wayland: src('wayland.html'), wlconf: src('wayland-conformance.html') };
+const tpl = { themes: src('themes.html'), imager: src('imager.html'), home: src('home.html'), explore: src('explore.html'), raspberry: src('raspberry.html'), notFound: src('404.html'), lightbox: src('lightbox.html'), feature: src('feature.html'), paper: src('paper.html'), legal: src('legal.html'), legalIndex: src('legal-index.html'), faq: src('faq.html'), about: src('about.html'), language: src('language.html'), hardware: src('hardware.html'), guide: src('guide.html'), wayland: src('wayland.html'), wlconf: src('wayland-conformance.html') };
 
 for (const l of LANGS) {
   const t = dict[l];
@@ -787,7 +742,7 @@ ${featureList[i] ? `<a class="more" href="${pageUrl(l, 'features/' + featureList
 <div class="show-img">${picture(SHOWCASE_IMG[i], alt, { sizes: '(max-width: 900px) 100vw, 640px' })}</div>
 </div>`).join('\n');
   write(path.join(pageUrl(l, 'home'), 'index.html'), render(tpl.home, {
-    ...common('home', null, 'home'), features, showcase, teaser: teaser(t), faces: faces(t),
+    ...common('home', null, 'home'), features, showcase, teaser: teaser(t), faces: HAS_THEMES ? carousel(THEMES, t, { esc, pageUrl }) : '', themesJs: themesJsUrl,
     vmGuide: pageUrl(l, 'virtual-machine'), reqUrl: pageUrl(l, 'requirements'),
     // straight to the files (downloads.json): update-only releases carry no media (#35)
     ...(() => { const d = `${GITHUB}/releases/download/v${MEDIA_VERSION}${CHANNEL}/`;
@@ -906,6 +861,7 @@ ${featureList[i] ? `<a class="more" href="${pageUrl(l, 'features/' + featureList
 <div class="app-head">${a.iconImg ? `<img src="${a.iconImg.url}" width="56" height="56" alt="" loading="lazy">` : `<span class="app-letter" aria-hidden="true">${esc(name.slice(0, 1))}</span>`}<div><h3>${esc(name)}</h3>${tag ? `<p class="app-tag">${esc(tag)}</p>` : ''}</div></div>
 ${a.vendor ? `<p class="app-by">${esc(t.apps.by.replace('{v}', a.vendor))}${a.homepage ? ` · <a href="${esc(a.homepage)}" rel="noopener">${esc(t.apps.website)}</a>` : ''}</p>` : ''}
 ${a.upcoming ? `<span class="iso soon">${esc(t.apps.upcoming.replace('{v}', a.upcoming))}</span>` : ''}
+${a.optional ? `<span class="iso soon">${esc(t.apps.optional.replace('{v}', a.optional))}</span>` : ''}
 ${a.isolated ? `<span class="iso" title="${esc(t.apps.isolatedTitle)}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>${esc(t.apps.isolated)}</span>` : ''}
 ${feats.length ? `<ul>\n${feats.slice(0, cardCut(feats.length)).map((f) => `<li>${esc(f)}</li>`).join('\n')}\n</ul>` : ''}
 ${feats.length > cardCut(feats.length) ? `<details class="app-more"><summary>${esc(t.apps.more.replace('{n}', feats.length - CARD_FEATURES))}</summary>
@@ -939,6 +895,13 @@ ${[...webapps].sort((x, y) => x.name.localeCompare(y.name, l)).map((w) => `<li c
   }
   // Explore: the apps and the screenshots in one page, each with its own filters (site.js [data-filters])
   const nPill = (n) => `<span class="n">${n}</span>`;
+  // desktop styles
+  if (HAS_THEMES) {
+    write(path.join(pageUrl(l, 'themes'), 'index.html'), render(tpl.themes, {
+      ...common('themes', null, 'themes'), themesJs: themesJsUrl, contributing: COMMUNITY_CONTRIBUTING,
+      ...themesPageVars(THEMES, THEMES_CAT.cat, t, { esc, wallName }),
+    }, t));
+  }
   write(path.join(pageUrl(l, 'explore'), 'index.html'), render(tpl.explore, { ...common('explore', null, true),
     appButtons: appsHtml.appButtons, sections: appsHtml.sections, shotButtons, shots: shotsHtml,
     appsCount: nPill(appsHtml.count), shotsCount: nPill(shots.length) }, t));
@@ -1247,6 +1210,7 @@ ${(c.items || []).map((it) => {
     const idx = [];
     const add = (kind, title, url, text = '') => idx.push([kind, title, url, cut(plain(text))]);
     add('page', t.navExplore, pageUrl(l, 'explore'), t.explore.lead);
+    if (HAS_THEMES) add('page', t.navStyles, pageUrl(l, 'themes'), t.themes.lead);
     add('page', t.pi.title, pageUrl(l, 'raspberry-pi'), `Raspberry Pi 5 Raspberry Pi 500 ${t.pi.lead}`);
     add('page', t.pi.argonTitle, pageUrl(l, 'raspberry-pi') + '#pi-argon', t.pi.argonText);
     add('page', t.pi.benchTitle, pageUrl(l, 'raspberry-pi') + '#pi-bench', `LordBench benchmark ${t.pi.benchLead}`);
@@ -1563,7 +1527,7 @@ if (fs.existsSync(secTxt)) {
   else log('security.txt held back: it still has placeholders');
 }
 write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
-const allPages = [...PAGES, ...featureList.map((m) => 'features/' + m.slug), ...(HAS_PAPER ? ['paper'] : []), ...(HAS_FAQ ? ['faq'] : []), ...(HAS_HW ? ['hardware'] : []), ...(HAS_WAYLAND ? ['wayland-protocols-table'] : []), ...(HAS_WLCONF ? ['wayland-conformance'] : []), 'about', 'language', ...(HAS_GUIDE ? ['imager'] : []), ...legalPages.map((p) => 'legal/' + p.slug), ...(legalPages.length ? ['legal'] : [])];
+const allPages = [...PAGES, ...(HAS_THEMES ? ['themes'] : []), ...featureList.map((m) => 'features/' + m.slug), ...(HAS_PAPER ? ['paper'] : []), ...(HAS_FAQ ? ['faq'] : []), ...(HAS_HW ? ['hardware'] : []), ...(HAS_WAYLAND ? ['wayland-protocols-table'] : []), ...(HAS_WLCONF ? ['wayland-conformance'] : []), 'about', 'language', ...(HAS_GUIDE ? ['imager'] : []), ...legalPages.map((p) => 'legal/' + p.slug), ...(legalPages.length ? ['legal'] : [])];
 const urls = allPages.flatMap((p) => LANGS.map((l) => `  <url>
     <loc>${SITE}${pageUrl(l, p)}</loc>
     <lastmod>${today}</lastmod>
@@ -1600,7 +1564,8 @@ for (const f of html) {
 const jsSize = Buffer.byteLength(jsSrc) + Buffer.byteLength(themeSrc), cssSize = Buffer.byteLength(css);
 if (jsSize > 15 * 1024) throw new Error(`JS is ${jsSize} bytes (limit 15 KB)`);
 if (cssSize > 30 * 1024) throw new Error(`site.css is ${cssSize} bytes (limit 30 KB)`);
-for (const [n, c] of [['doc.css', docCss], ['home.css', homeCss], ['imager.css', imagerCss], ['wayland.css', waylandCss]]) if (c.length > 30 * 1024) throw new Error(`${n} is ${c.length} bytes (limit 30 KB)`);
+if (Buffer.byteLength(themesJsSrc) > 12 * 1024) throw new Error(`themes.js is ${Buffer.byteLength(themesJsSrc)} bytes (limit 12 KB)`);
+for (const [n, c] of [['themes.css', themesCss], ['doc.css', docCss], ['home.css', homeCss], ['imager.css', imagerCss], ['wayland.css', waylandCss]]) if (c.length > 30 * 1024) throw new Error(`${n} is ${c.length} bytes (limit 30 KB)`);
 log(`built ${html.length} pages into web/dist (js ${jsSize} B, css ${cssSize} B, ${shots.length} gallery images, ${apps.length} apps); install.sh byte-identical`);
 
 // ---------- paper PDFs (headless Chromium prints the built page) ----------

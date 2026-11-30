@@ -112,6 +112,72 @@ int main(void) {
     r.opened = "relative/x";
     CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
     r.opened = NULL;
+    /* the folders the person let the app change (fpfolders.h): writable --filesystem each, before the id; a wrong one,
+     * too many, or with the no-files restriction: no command line at all */
+    {
+        static const char *const two[] = { "/home/a/a-validar/qa-flatpak", "/media/a/Disk/Work", NULL };
+        r.folders = two;
+        r.opened = "/home/a/a-validar/qa-flatpak/x.odt";
+        n = fpak_argv(&r, argv, buf, sizeof buf);
+        int id_at = idx(argv, "org.gnome.Calculator");
+        CHECK(n > 0 && idx(argv, "--filesystem=/home/a/a-validar/qa-flatpak") > 0 && idx(argv, "--filesystem=/home/a/a-validar/qa-flatpak") < id_at);
+        CHECK(idx(argv, "--filesystem=/media/a/Disk/Work") > 0 && idx(argv, "--filesystem=/media/a/Disk/Work") < id_at);
+        CHECK(!has(argv, "--filesystem=/home/a/a-validar/qa-flatpak:ro") && !strcmp(argv[n - 1], "/home/a/a-validar/qa-flatpak/x.odt"));
+        r.opened = NULL;
+        static const char *const bad[][2] = { { "/home/a/x:ro", NULL }, { "/home/a/x:create", NULL }, { "relative", NULL },
+                                              { "/", NULL }, { "/home/a//x", NULL }, { "/home/a/./x", NULL }, { "/home/a/../x", NULL },
+                                              { "/home/a/x/", NULL }, { "/home/a/x\ny", NULL }, { "/home/a/\x01", NULL } };
+        for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            const char *one[2] = { bad[i][0], NULL };
+            r.folders = one;
+            CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
+        }
+        const char *many[FPAK_FOLDERS_MAX + 2];
+        char names[FPAK_FOLDERS_MAX + 1][32];
+        for (int i = 0; i <= FPAK_FOLDERS_MAX; i++) { snprintf(names[i], sizeof names[i], "/home/a/f%d", i); many[i] = names[i]; }
+        many[FPAK_FOLDERS_MAX] = NULL;
+        r.folders = many;
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) > 0);              /* FPAK_FOLDERS_MAX fit */
+        r.restricted = FW_R_NO_NETWORK | FW_R_NO_USB | FW_R_NO_BLUETOOTH | FW_R_NO_MIC | FW_R_NO_CAMERA;
+        r.opened = "/home/a/f0/x.odt";
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) > 0);              /* with every other option too */
+        r.restricted = 0;
+        r.opened = NULL;
+        many[FPAK_FOLDERS_MAX] = names[FPAK_FOLDERS_MAX];
+        many[FPAK_FOLDERS_MAX + 1] = NULL;
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);              /* one more doesn't */
+        r.folders = two;
+        r.restricted = FW_R_NO_FILES;
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);              /* no files: never a folder */
+        r.restricted = 0;
+        r.folders = NULL;
+    }
+    /* "Open with" through a lent copy (fplent.h): only a copy in the app's own lent folder, after the id, no --filesystem */
+    {
+        char lent[1024], other[1024];
+        snprintf(lent, sizeof lent, "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/a b.odt", root);
+        r.lent = lent;
+        n = fpak_argv(&r, argv, buf, sizeof buf);
+        CHECK(n > 2 && !strcmp(argv[n - 1], lent) && !strcmp(argv[n - 2], "org.gnome.Calculator"));
+        int fs = 0;
+        for (int i = 0; i < n; i++) if (!strncmp(argv[i], "--filesystem=", 13)) fs = 1;
+        CHECK(!fs);
+        r.opened = "/home/a/x";                                   /* never both */
+        CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
+        r.opened = NULL;
+        static const char *const bad[] = { "%s/.var/app/org.other.App/lordos-lent/0123456789abcdef0123456789abcdef/x",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef/x",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/a/b",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/..",
+                                           "%s/.var/app/org.gnome.Calculator/lordos-lent/0123456789abcdef0123456789abcdef/",
+                                           "%s/.var/app/org.gnome.Calculator/0123456789abcdef0123456789abcdef/x", "/etc/passwd", NULL };
+        for (int i = 0; bad[i]; i++) {
+            snprintf(other, sizeof other, bad[i], root);
+            r.lent = other;
+            CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
+        }
+        r.lent = NULL;
+    }
     r.id = "org.gnome";
     CHECK(fpak_argv(&r, argv, buf, sizeof buf) < 0);
     r.id = "org.gnome.Calculator";
@@ -168,6 +234,28 @@ int main(void) {
         sp.flags = 1u << 12;                                                                  /* an unknown flag */
         CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);
         sp.flags = 0;
+        /* (security scan 0.8.9.6.3, F5) the folders the person let the app change: a Spawn of the app gets them, a
+         * sub-sandbox (SANDBOX: glycin's decoders, zypak's renderers) never; fpspawn.c leaves them out, fpak refuses them */
+        {
+            const char *fo[] = { "/home/a/Projects", NULL };
+            int x11 = r.x11;
+            r.x11 = 0;
+            r.folders = fo;
+            m = fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf);
+            CHECK(m > 0 && has(sargv, "--filesystem=/home/a/Projects") && !has(sargv, "--sandbox"));
+            sp.flags = FPAK_SPAWN_SANDBOX;
+            CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);                     /* a sub-sandbox with folders: refused */
+            sp.sandbox_flags = FPAK_SANDBOX_SHARE_DISPLAY | FPAK_SANDBOX_SHARE_GPU;
+            CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);                     /* whatever else it shares */
+            r.folders = NULL;
+            m = fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf);
+            int fsb = 0, id_s = idx(sargv, "org.gnome.Calculator");
+            for (int i = 0; i < m && i < id_s; i++) if (!strncmp(sargv[i], "--filesystem=", 13)) fsb = 1;
+            CHECK(m > 0 && has(sargv, "--sandbox") && id_s > 0 && !fsb);                         /* without them: no --filesystem at all */
+            sp.flags = 0;
+            sp.sandbox_flags = 0;
+            r.x11 = x11;
+        }
         const char *bad_env[] = { "1X=y", NULL }, *nl_env[] = { "X=a\n--filesystem=host", NULL };
         sp.env = bad_env;
         CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);

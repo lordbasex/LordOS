@@ -1718,7 +1718,8 @@ static void damage_walk(Node *n, int parent_dirty, int visible, int in_layer, Bo
     }
     int vis = visible && !n->s.display_none;
     int dirty = parent_dirty || n->paint_dirty;
-    Box cur = vis ? box_and(screen_box(n), clip) : (Box){0, 0, 0, 0};
+    Box full = vis ? screen_box(n) : (Box){0, 0, 0, 0};
+    Box cur = vis ? box_and(full, clip) : (Box){0, 0, 0, 0};
     dw_cur = n->serial;
     /* its step in paint order (bc_settle): a style change (a zIndex) or a new place among its siblings is unsure */
     uint32_t my_ix = dw_next_ix;
@@ -1754,7 +1755,10 @@ static void damage_walk(Node *n, int parent_dirty, int visible, int in_layer, Bo
     }
     if (in_layer && vis) layer_note_exact(n, dirty);
     if (ord == ORD_AFTER && vis) gdrag_note_after(n, cur);
-    if (dirty || !box_eq(cur, n->prev_box)) {
+    /* GitHub #296: a node wider than its clip that moved inside it (the editor's long lines scrolled sideways) has the
+     * same clipped box as before; its content moved, so what it showed is damaged too, unless it is out of sight */
+    int shifted = cur.x1 > cur.x0 && cur.y1 > cur.y0 && !box_eq(full, n->prev_full);
+    if (dirty || shifted || !box_eq(cur, n->prev_box)) {
         damage_add(n->prev_box);
         damage_add(cur);
         Box moved = { n->prev_box.x0 + layer.gdx, n->prev_box.y0 + layer.gdy, n->prev_box.x1 + layer.gdx, n->prev_box.y1 + layer.gdy };
@@ -1766,6 +1770,7 @@ static void damage_walk(Node *n, int parent_dirty, int visible, int in_layer, Bo
         }
     }
     n->prev_box = cur;
+    n->prev_full = full;
     n->paint_dirty = 0;
     Box inner = clip;
     if (n->s.overflow_hidden) {

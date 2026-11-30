@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
@@ -85,6 +86,14 @@ static void on_crash(int sig, siginfo_t *si, void *uc) {
     if (si && sig != SIGABRT) { o = put_str(b, sizeof b, o, ", address "); o = put_num(b, sizeof b, o, (uintptr_t)si->si_addr, 16); }
     o = put_str(b, sizeof b, o, "), version ");
     o = put_str(b, sizeof b, o, crash_what[0] ? crash_what : "?");
+    /* which thread: a worker's crash (its own alternate stack, thrstack.c) reads differently from the main loop's */
+    char tname[17] = "";
+    prctl(PR_GET_NAME, tname);
+    o = put_str(b, sizeof b, o, ", thread ");
+    o = put_num(b, sizeof b, o, (uintptr_t)syscall(SYS_gettid), 10);
+    o = put_str(b, sizeof b, o, " \"");
+    o = put_str(b, sizeof b, o, tname);
+    o = put_str(b, sizeof b, o, "\"");
     o = put_str(b, sizeof b, o, "; the C stack (innermost first):\n");
     if (write(2, b, o) < 0) {}
     void *f[64];

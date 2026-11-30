@@ -16,6 +16,9 @@ enum {
     MQ_REQ,             /* {"op":…} (+ fds of files to attach / photos) */
     MQ_SOCK,            /* reply to MR_CONNECT: 1 fd, or {"error":"denied"|"dns"|"connect"} */
     MQ_CONFIG,          /* the accounts file changed: {"config":{…}} */
+    /* (Microsoft sign-in, docs/MAIL.md "OAuth") built by lord-server's C code only, never from a JS request: */
+    MQ_OAUTH,           /* {"acct","code","verifier","redirect"}: exchange this authorization code (mail/mailoauth.c) */
+    MQ_TOKEN,           /* {"acct","refresh"} the refresh token read from the keyring, or {"acct","keyring":"none"|"locked"|"missing"|"error"} */
 };
 
 /* lord-maild → lord-server */
@@ -25,6 +28,9 @@ enum {
     MR_EVT,             /* event (id 0): {"ev":"new"|"sync"|"changed"|"need-auth"|"cert"|"error"|…} */
     MR_CONNECT,         /* {"host","port"}: please connect me (id = connect id) */
     MR_IMG,             /* request finished with an image: {"w","h"} + sealed memfd of w*h ARGB32 */
+    /* consumed by lord-server's C code, never forwarded to JS: */
+    MR_NEED_TOKEN,      /* {"acct"}: read this OAuth account's refresh token from the keyring (answer: MQ_TOKEN) */
+    MR_SECRET,          /* {"acct","refresh"}: keep this (new) refresh token in the keyring (lord-server's sealed item "mail-oauth:<id>", mailoauth.c) */
 };
 
 #define MAIL_MAX_ACCOUNTS 32

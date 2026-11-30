@@ -20,6 +20,8 @@
 //                 "Force quit …?" from the Window menu (<WebAppRestartPrompt />); and a notification when lord-server
 //                 restarted one that stopped answering ("webapps-restarted")
 //   timedate      NTP state from timedated (read-only)
+//   flatpak-lent  a document lent to a Flatpak app as a copy ("Open with"): kept versions, failures, recovery
+//                 (flatpaklent.js, server/src/fplent.c)
 //   menuClock(d)  the menu bar clock with the format chosen in Settings → Date & Time
 //
 // Everything arrives as __lordHw(kind, data) from lord-server (ui/js_hw.c): no polling.
@@ -65,6 +67,7 @@ import { linuxCapture, studioUse, cameraUse } from './privacy.js';
 import { studioUseOf } from './studiomodel.js';
 import { cameraUseOf } from './capturemodel.js';
 import { camerasChanged } from './cameras.js';
+import { startFlatpakLent, flatpakLentEvent } from './flatpaklent.js';
 
 const has = (name) => typeof lord !== 'undefined' && lord[name] && typeof lord[name] === 'object';
 const call = (fn, fallback) => { try { return fn(); } catch (e) { return fallback; } };
@@ -943,12 +946,14 @@ globalThis.__lordHw = (kind, data) => {
     case 'notify-close': { const own = fromLinux.get(data?.id); if (own) dismissNotification(own, 'remote'); break; }
     case 'mpris': linuxPlayersChanged(data); break;
     case 'cameras': camerasChanged(); break;              // a camera plugged in or out (kernel uevents: sdk/cameras.js)
+    case 'flatpak-lent': flatpakLentEvent(data); break;   // a Flatpak app's lent copy ("Open with", flatpaklent.js)
     default: break;
   }
 };
 
 // Called once by startShell: Night Light, idle timers and the battery item.
 export function startHardware() {
+  startFlatpakLent();          // copies lent to Flatpak apps that weren't put back (fplent.c)
   if (has('bt')) {
     let btDone = null;
     const btApply = () => {

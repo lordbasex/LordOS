@@ -50,11 +50,11 @@ export function SheetHeader({ title, subtitle, onBack, right }) {
 }
 
 // a round button (back, refresh)
-export function Round({ onClick, children, size = 32, title }) {
+export function Round({ onClick, children, size = 32, title, final }) {
   const p = usePal();
   const [hover, setHover] = useState(false);
   return (
-    <View title={title} onClick={onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View title={title} onClick={onClick} handsFinal={final || undefined} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center',
         backgroundColor: hover ? (p.dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.1)') : (p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)') }}>
       {children}
@@ -62,13 +62,13 @@ export function Round({ onClick, children, size = 32, title }) {
   );
 }
 
-// a pill button: Cancel, Done, Continue
-export function Pill({ label, onClick, primary, disabled, danger, icon }) {
+// a pill button: Cancel, Done, Continue; final: a delete-type action the person presses (Hands, docs/HANDS.md)
+export function Pill({ label, onClick, primary, disabled, danger, icon, final }) {
   const p = usePal();
   const [hover, setHover] = useState(false);
   const bg = primary ? (danger ? '#e5483f' : p.accent) : p.dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.06)';
   return (
-    <View onClick={disabled ? undefined : onClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+    <View onClick={disabled ? undefined : onClick} handsFinal={final || undefined} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{ height: 36, paddingHorizontal: 20, borderRadius: 18, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center',
         backgroundColor: bg, opacity: disabled ? 0.45 : hover ? 0.88 : 1, border: primary ? 'none' : `1px solid ${p.dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` }}>
       {icon ? <Sym name={icon} size={16} color={primary ? '#ffffff' : danger ? '#ff453a' : p.text} /> : null}

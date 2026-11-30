@@ -27,6 +27,13 @@ function usePoll(read, intervalMs) {
 }
 
 export const useSystemInfo = (intervalMs = 5000) => usePoll(systemInfo, intervalMs);
+// The person's own account as Settings → Users shows it (lord.users.list's entry with self): { name, full, uid, admin,
+// color ('#rrggbb' or ''), image (the photo's path, /var/lib/lordos/users/<name>.png, or null) }, or null without the
+// API. A desktop's account button draws image when there is one, as Settings does, else its initials.
+export function selfAccount() {
+  try { return (typeof lord !== 'undefined' && lord.users ? lord.users.list().users || [] : []).find((u) => u.self) || null; } catch (e) { return null; }
+}
+export const useSelfAccount = (intervalMs = 60000) => usePoll(selfAccount, intervalMs);
 // System Information's report (lord.sysinfo, server/src/sysreport; docs/BENCHMARK.md): the hardware,
 // what the kernel made of it and how this session composes the screen. null without the API.
 export function systemReport() {

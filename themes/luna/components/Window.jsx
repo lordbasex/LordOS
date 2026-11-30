@@ -2,8 +2,12 @@
 // the minimize / maximize / close buttons as rounded squares at its end (close in warm red); a thin blue edge around the
 // rest of the window. Under the title bar, an app that has menus gets them in a light strip (File, Edit, View…, then
 // Window and Help), as on a taskbar layout. Moving and resizing are lord-server's (<WindowShell>, wm.beginMove).
-import { View, Text, wm, AppHost, windowTitle, WindowShell, windowIcon, useMenusWithSpeech, getApp, appGroup, windowMenuItems, moveToDesktopItems, alwaysOnTopItem,
-  useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, SeamCover, solidOver, t as tr, buttonSizeScale } from '@lordos/sdk';
+// (0.8.9.6.3, "Linux apps: one menu bar") The window menu is the system menu of 2001 (sdk/windowmenu.js
+// systemMenuItems): one click on the window's icon opens it, a double click on the icon closes the window, and a right
+// click on the title bar, Alt+Space and a Linux app's own bar open it too (w.windowMenu). A Linux app's window gets no
+// strip of LordOS's menus: its own menus are the only row ("Show LordOS's menu row in this app" brings it back).
+import { View, Text, wm, AppHost, windowTitle, WindowShell, windowIcon, useMenusWithSpeech, getApp, appGroup, windowMenuItems,
+  useWindowButtons, addMenuBarKeys, barIndex, webHelpItems, SeamCover, solidOver, t as tr, buttonSizeScale, systemMenuItems, openWindowMenu, direction } from '@lordos/sdk';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Menu } from '../../classic/components/Menu.jsx';
 import { FrameGlyph } from '../glyphs.jsx';
@@ -71,31 +75,46 @@ function FrameButton({ t, kind, focused, onClick, size }) {
   );
 }
 
+// The window's icon: a click opens the system menu under it, a double click closes the window (as in 2001)
+function TitleIcon({ Icon, win, anchor }) {
+  const open = () => {
+    const n = anchor.current;
+    if (!n) { openWindowMenu(win.id); return; }
+    const [x, y, w, h] = lord.getLayout(n.id);
+    openWindowMenu(win.id, { x: direction() === 'rtl' ? x + w : x, y: y + h + 4 });
+  };
+  return (
+    <View ref={anchor} onMouseDown={(e) => e.stopPropagation()} onClick={open} onDoubleClick={() => { wm.closeWindowMenu(win.id); wm.close(win.id); }}
+      accessibilityRole="button" accessibilityLabel={tr('shell.window.menuButton')} title={tr('shell.window.menuButton')}
+      style={{ width: 18, height: 18, alignItems: 'center', justifyContent: 'center' }}>
+      {Icon ? <Icon size={16} /> : null}
+    </View>
+  );
+}
+
 function WindowFrame({ win, t, focused, app, font }) {
   const geo = wm.frame(win);
-  const [menu, setMenu] = useState(null);
-  const flat = win.maximized || !!win.snapped;
+  const iconRef = useRef(null);
+  const flat = win.maximized || !!win.snapped;       // no side and bottom edges then; the top corners stay round (fullscreen: square)
   const { atStart, order, size, px } = useWindowButtons(false);
   const bar = px(TITLE_H);
   const edge = focused ? t.frameEdge : t.frameEdgeBlur;
   const shadow = focused ? t.shadow : '0 4px 12px rgba(0,0,0,0.25)';
-  const items = [
-    { label: tr('shell.classic.restore'), disabled: !win.maximized && !win.snapped, onClick: () => wm.snap(win.id, 'restore') },
-    { label: tr('shell.classic.minimize'), onClick: () => wm.minimize(win.id) },
-    { label: tr('shell.classic.maximize'), disabled: win.maximized, onClick: () => wm.snap(win.id, 'max') },
-    alwaysOnTopItem(win.id),
-    { label: tr('shell.desktops.moveTo'), submenu: moveToDesktopItems(win.id) },
-    '-',
-    { label: tr('shell.classic.close'), hint: 'Alt+F4', onClick: () => wm.close(win.id) },
-  ];
+  // the system menu (w.windowMenu: the icon, a right click on the bar, Alt+Space, a Linux app's own bar)
+  const wmenu = win.windowMenu;
+  const systemMenu = wmenu ? (
+    <Menu t={t} x={wmenu.x} y={wmenu.y} nested keys={!!wmenu.keys} width={250} onClose={() => wm.closeWindowMenu(win.id)}
+      items={systemMenuItems(win.id, { flavor: 'windows' })} />
+  ) : null;
 
-  // a Linux app with its own frame: only its content, with the shadow
+  // a Linux app with its own frame: only its content, with the shadow and the top corners of the theme's frames (Chrome
+  // with its tabs in the title bar was square)
   if (win.args?.csd || app.ownFrame) {
-    const wmenu = win.windowMenu;
+    const top = win.fullscreen ? 0 : 8;
     return (
-      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ boxShadow: shadow }}>
+      <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{ borderTopLeftRadius: top, borderTopRightRadius: top, overflow: 'hidden', boxShadow: shadow }}>
         <AppHost id={win.id} focused={focused} />
-        {wmenu && <Menu t={t} x={wmenu.x} y={wmenu.y} onClose={() => wm.closeWindowMenu(win.id)} items={items} />}
+        {systemMenu}
       </WindowShell>
     );
   }
@@ -105,7 +124,7 @@ function WindowFrame({ win, t, focused, app, font }) {
     : k === 'minimize' ? <FrameButton key={k} t={t} kind="minimize" size={size} focused={focused} onClick={() => wm.minimize(win.id)} />
       : <FrameButton key={k} t={t} kind={win.maximized || win.snapped ? 'restore' : 'maximize'} size={size} focused={focused} onClick={() => wm.toggleMaximize(win.id)} />);
   const buttons = <View style={{ flexDirection: 'row', gap: 2 }}>{order.map(button)}</View>;
-  const round = flat ? 0 : 8;
+  const round = win.fullscreen ? 0 : 8;
   const border = app.transparent ? solidOver(edge, '#000000') : edge;
   return (
     <WindowShell win={win} onMouseDown={() => wm.focus(win.id)} style={{
@@ -113,20 +132,20 @@ function WindowFrame({ win, t, focused, app, font }) {
       backgroundColor: app.transparent ? 'transparent' : t.windowBg,
       borderLeftWidth: flat ? 0 : EDGE, borderRightWidth: flat ? 0 : EDGE, borderBottomWidth: flat ? 0 : EDGE, borderTopWidth: 0, borderColor: border,
     }}>
-      <View onMouseDown={(e) => { if (!e.button) wm.beginMove(win.id); }} onDoubleClick={() => wm.toggleMaximize(win.id)} onContextMenu={(e) => setMenu({ x: e.x, y: e.y })}
+      <View onMouseDown={(e) => { if (!e.button) wm.beginMove(win.id); }} onDoubleClick={() => wm.toggleMaximize(win.id)} onContextMenu={(e) => openWindowMenu(win.id, { x: e.x, y: e.y })}
         style={{ height: bar, flexDirection: 'row', alignItems: 'center', gap: 6, paddingStart: 6, paddingEnd: 5, background: focused ? t.titleBg : t.titleBgBlur }}>
         {app.transparent ? <SeamCover color={focused ? '#0858d6' : '#7c9ee0'} /> : null}
         {/* the gloss: a lighter band along the top of the bar */}
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: Math.round(bar * 0.3), backgroundColor: 'rgba(255,255,255,0.16)', pointerEvents: 'none' }} />
         {atStart ? buttons : null}
-        {Icon ? <Icon size={16} /> : null}
+        <TitleIcon Icon={Icon} win={win} anchor={iconRef} />
         <Text style={{ flex: 1, fontSize: 13, fontWeight: 700, fontFamily: font, color: focused ? t.titleText : t.titleTextBlur, whiteSpace: 'nowrap', textOverflow: 'ellipsis',
           textAlign: 'start' }}>{windowTitle(win)}</Text>
         {atStart ? null : buttons}
       </View>
       <AppMenuStrip t={t} win={win} focused={focused} font={font} />
       <View style={{ flex: 1 }}><AppHost id={win.id} focused={focused} /></View>
-      {menu && <Menu t={t} x={menu.x} y={menu.y} onClose={() => setMenu(null)} items={items} />}
+      {systemMenu}
     </WindowShell>
   );
 }

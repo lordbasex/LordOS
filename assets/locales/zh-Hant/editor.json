@@ -13,6 +13,7 @@
   "cmd.gotoLine": "前往行…",
   "cmd.indent": "增加縮排",
   "cmd.language": "語言…",
+  "cmd.wrap": "自動換行",
   "cmd.moveDown": "下移一行",
   "cmd.moveUp": "上移一行",
   "cmd.new": "新增",

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { stepSel, scrollFor, hoverGate, rowWindow } = await import(path.join(here, '../../sdk/clipboardpanelmodel.js'));
+const { stepSel, scrollFor, hoverGate, rowWindow, quickPanelSpot, clipItemState } = await import(path.join(here, '../../sdk/clipboardpanelmodel.js'));
 
 let n = 0, bad = 0;
 const eq = (name, got, want) => {
@@ -61,6 +61,24 @@ g.key();
 g.key();
 g.move(101, 203);
 eq('again after several keys', g.allow(), true);
+
+// GitHub #288: the bar's clipboard icon. Off unless turned on; a dot when the history is kept in memory only
+eq('no settings: the icon does not show, the history is saved', clipItemState({}), { shown: false, saved: true });
+eq('null settings', clipItemState(null), { shown: false, saved: true });
+eq('turned on', clipItemState({ menuBar: { clipboard: true } }).shown, true);
+eq('only true turns it on', clipItemState({ menuBar: { clipboard: 'yes' } }).shown, false);
+eq('other bar items do not turn it on', clipItemState({ menuBar: { keyboard: true, osk: true } }).shown, false);
+eq('history not saved: the dot', clipItemState({ menuBar: { clipboard: true }, clipboard: { save: false } }), { shown: true, saved: false });
+eq('other clipboard settings keep it saved', clipItemState({ clipboard: { max: 50 } }).saved, true);
+// the quick panel opens next to the icon: under it on a top bar, above it on a bottom taskbar, inside the display
+const d = { x: 0, y: 0, w: 1280, h: 800 };
+eq('Flow\'s menu bar: under the icon, centred on it', quickPanelSpot([900, 0, 26, 28], d, 420), { left: 703, top: 34 });
+eq('near the right edge: kept inside the display', quickPanelSpot([1240, 0, 26, 28], d, 420), { left: 852, top: 34 });
+eq('near the left edge: kept inside too', quickPanelSpot([10, 0, 26, 28], d, 420), { left: 8, top: 34 });
+eq('a taskbar at the bottom: above the icon', quickPanelSpot([1100, 760, 26, 40], d, 420), { left: 852, bottom: 46 });
+eq('a second display: relative to it', quickPanelSpot([2200, 0, 26, 28], { x: 1280, y: 0, w: 1920, h: 1080 }, 420), { left: 723, top: 34 });
+eq('no box: no spot (the panel opens where it always did)', quickPanelSpot(null, d, 420), null);
+eq('no display: no spot', quickPanelSpot([1, 1, 2, 2], null, 420), null);
 
 console.log(bad ? `clipboard-panel-model: ${bad} of ${n} failed` : `clipboard-panel-model: ${n} checks passed`);
 process.exit(bad ? 1 : 0);

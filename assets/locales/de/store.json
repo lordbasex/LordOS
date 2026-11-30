@@ -372,5 +372,16 @@
   "settings.webManage": "Profile, Berechtigungen und Speicherplatz jeder Web-App",
   "settings.flathubOff": "Flathub im Store ausschalten. Die daraus installierten Apps bleiben.",
   "updates.qemuTitle": "Maschinen im Ruhezustand laufen nach diesem Update eventuell nicht weiter ({count})",
-  "updates.qemuText": "Dieses Update ändert QEMU, und eine von einer QEMU-Version gesicherte Sitzung lädt in einer anderen eventuell nicht. Fahre diese Maschinen vorher herunter oder wähle beim Start „Trotzdem fortsetzen“ oder „Gesicherten Zustand verwerfen“."
+  "updates.qemuText": "Dieses Update ändert QEMU, und eine von einer QEMU-Version gesicherte Sitzung lädt in einer anderen eventuell nicht. Fahre diese Maschinen vorher herunter oder wähle beim Start „Trotzdem fortsetzen“ oder „Gesicherten Zustand verwerfen“.",
+  "native.aiImage.name": "LordOS KI-Bildwerkzeuge",
+  "native.aiImage.summary": "Vergrößere Bilder um das Vierfache mit Details (Real-ESRGAN), direkt auf deinem Computer.",
+  "native.machines.name": "Maschinen",
+  "native.machines.summary": "Andere Betriebssysteme in Fenstern, jede Maschine in ihrer eigenen Sandbox.",
+  "native.databases.name": "Datenbanken",
+  "native.databases.summary": "Ein Client für MySQL und MariaDB: Favoriten, Struktur, Inhalt, Abfragen und eine Konsole, jede Verbindung in ihrer eigenen Sandbox.",
+  "native.cat.system": "System",
+  "native.cat.development": "Entwicklung",
+  "native.cat.media": "Medien",
+  "native.cat.voice": "Stimme",
+  "native.machinesRunning": "Eine virtuelle Maschine läuft. Fahre sie unter „Maschinen“ herunter, bevor du es entfernst: Das Entfernen stoppt nie eine laufende Maschine."
 }

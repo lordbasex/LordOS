@@ -102,5 +102,7 @@
   "lists.name.scam": "धोखाधड़ी वाली साइटें",
   "lists.name.ransomware": "रैंसमवेयर",
   "lists.name.cryptomining": "छिपी हुई क्रिप्टो माइनिंग",
-  "lists.name.attackers": "हमला करने वाले पते"
+  "lists.name.attackers": "हमला करने वाले पते",
+  "lists.name.netapi-phishing": "फ़िशिंग और धोखाधड़ी वाली साइटें (रोज़ अपडेट)",
+  "lists.name.netapi-attackers": "हमला करने वाले पते (पिछले 48 घंटे)"
 }

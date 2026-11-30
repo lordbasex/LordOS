@@ -5,7 +5,7 @@
 //
 // Fails (exit 1) when an app in apps/<id>/manifest.json has no "description", or a LordOS program has no text in
 // sdk/programdesc.json "lordos": every build/lord-* that server/Makefile or server/mk/*.mk builds (but the test builds)
-// and every lord-* that tools/iso/mkdeb.sh ships. The texts are English; other languages come for free when the system
+// and every lord-* that tools/iso/mkdeb.sh (and mkdeb-machines.sh, mkdeb-databases.sh) ships. The texts are English; other languages come for free when the system
 // has them (Debian's translations, Comment[lang]) or from "Translate with Lumo".
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,8 +27,11 @@ export function checkDescriptions() {
   const programs = new Set();
   const mk = [path.join(root, 'server/Makefile'), ...fs.readdirSync(path.join(root, 'server/mk')).filter((f) => f.endsWith('.mk')).map((f) => path.join(root, 'server/mk', f))];
   for (const f of mk) for (const m of fs.readFileSync(f, 'utf8').matchAll(/^build\/(lord-[a-z0-9-]+):/gm)) if (!TEST_BUILD.test(m[1])) programs.add(m[1]);
-  const deb = path.join(root, 'tools/iso/mkdeb.sh');
-  if (fs.existsSync(deb)) for (const m of fs.readFileSync(deb, 'utf8').matchAll(/\b(lord-[a-z0-9-]+)\b/g)) if (!TEST_BUILD.test(m[1]) && !/\.(service|socket|timer)$/.test(m[1])) programs.add(m[1]);
+  // lordos and (0.8.9.6.3) the optional apps' packages
+  for (const f of ['mkdeb.sh', 'mkdeb-machines.sh', 'mkdeb-databases.sh']) {
+    const deb = path.join(root, 'tools/iso', f);
+    if (fs.existsSync(deb)) for (const m of fs.readFileSync(deb, 'utf8').matchAll(/\b(lord-[a-z0-9-]+)\b/g)) if (!TEST_BUILD.test(m[1]) && !/\.(service|socket|timer)$/.test(m[1])) programs.add(m[1]);
+  }
   for (const p of [...programs].sort()) {
     const t = desc.lordos?.[p];
     if (typeof t !== 'string' || t.trim().length < 8) problems.push(`${p} (built or shipped) has no description in sdk/programdesc.json "lordos"`);

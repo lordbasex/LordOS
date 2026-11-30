@@ -31,6 +31,8 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <sys/wait.h>
+#include <signal.h>
 
 static int fails, total;
 static void check(int ok, const char *what) { total++; printf("%s: %s\n", ok ? "ok  " : "FAIL", what); if (!ok) fails++; }
@@ -234,6 +236,97 @@ static int agent_owns;                  /* the paste gesture's test sets it */
 int hands_agent_owns_input(void) { return agent_owns; }
 int term_clipboard_sensitive(void) { return 0; }
 
+/* ---- Hands: an isolated app settling after an agent's input (brokersrv_hands_settle, BOP_HANDS_MARKS "ack N") ---- */
+static double mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
+/* the fake app's side: waits for the next "hands-sync" event (at most ms) and returns its number, 0 none */
+static uint32_t app_sync_seq(int ms) {
+    for (double until = mono() + ms / 1000.0; mono() < until;) {
+        struct pollfd p = { .fd = app_end, .events = POLLIN };
+        if (poll(&p, 1, 20) <= 0) continue;
+        BrokerHdr r;
+        char buf[512];
+        struct iovec riov[2] = { { &r, sizeof r }, { buf, sizeof buf - 1 } };
+        struct msghdr rm = { .msg_iov = riov, .msg_iovlen = 2 };
+        ssize_t k = recvmsg(app_end, &rm, MSG_DONTWAIT);
+        if (k < (ssize_t)sizeof r) continue;
+        buf[k - sizeof r] = 0;
+        if (r.op == BOP_EVENT && !strcmp(buf, "hands-sync")) { const char *q = strstr(buf + 11, "\"seq\":"); return q ? (uint32_t)atoi(q + 6) : 0; }
+    }
+    return 0;
+}
+static void app_send(const char *msg) {
+    BrokerHdr h = { .reqid = next_req++, .op = BOP_HANDS_MARKS, .status = BROKER_REQ, .len = (uint32_t)strlen(msg) };
+    struct iovec iov[2] = { { &h, sizeof h }, { (void *)msg, strlen(msg) } };
+    struct msghdr m = { .msg_iov = iov, .msg_iovlen = 2 };
+    if (sendmsg(app_end, &m, MSG_NOSIGNAL) < 0) {}
+}
+/* a fake app process that answers the next sync with "ack N" (or "busy N"), then reads its reply and ends */
+static pid_t app_answers(const char *word) {
+    pid_t c = fork();
+    if (c == 0) {
+        uint32_t seq = app_sync_seq(3000);
+        char msg[32];
+        snprintf(msg, sizeof msg, "%s %u", word, seq);
+        if (seq) app_send(msg);
+        struct pollfd p = { .fd = app_end, .events = POLLIN };
+        poll(&p, 1, 1000);
+        _exit(seq ? 0 : 1);
+    }
+    return c;
+}
+static void hands_settle_tests(void) {
+    int apps0 = brokersrv_count();
+    check(brokersrv_hands_settle(4242, 200) == 0, "settle: no agent input since the last ack: settled at once, nothing sent");
+    check(brokersrv_hands_settle(999, 200) == 0, "settle: not an isolated app's pid: nothing to wait for");
+    /* an app that acks */
+    brokersrv_hands_touch();
+    pid_t c = app_answers("ack");
+    double t0 = mono();
+    int r = brokersrv_hands_settle(4242, 2000);
+    int st = 1;
+    waitpid(c, &st, 0);
+    check(r == 0 && mono() - t0 < 1.5 && WIFEXITED(st) && WEXITSTATUS(st) == 0, "settle: the app acks the sync it was sent: settled");
+    /* busy: refused at once, and the next action sends a new sync */
+    brokersrv_hands_touch();
+    c = app_answers("busy");
+    t0 = mono();
+    r = brokersrv_hands_settle(4242, 2000);
+    waitpid(c, &st, 0);
+    check(r == -1 && mono() - t0 < 1.5, "settle: \"busy N\" (input or work still pending) is not settled: refused");
+    c = app_answers("ack");
+    r = brokersrv_hands_settle(4242, 2000);
+    waitpid(c, &st, 0);
+    check(r == 0, "settle: after busy, the next action asks again with a new sync, and its ack settles");
+    /* a fake app that never acks: the compositor waits once, at most the timeout, then refuses at once */
+    brokersrv_hands_touch();
+    t0 = mono();
+    r = brokersrv_hands_settle(4242, 150);
+    double took = mono() - t0;
+    uint32_t seq = app_sync_seq(200);
+    check(r == -1 && took >= 0.12 && took < 0.6 && seq > 0, "settle: an app that never acks: refused after the timeout (not waiting forever)");
+    t0 = mono();
+    r = brokersrv_hands_settle(4242, 150);
+    check(r == -1 && mono() - t0 < 0.05 && app_sync_seq(50) == 0, "settle: still owing that ack: refused at once, no new wait or sync");
+    char wrong[32];
+    snprintf(wrong, sizeof wrong, "ack %u", seq + 1);
+    app_send(wrong);
+    check(brokersrv_hands_settle(4242, 150) == -1, "settle: an ack of a number never sent settles nothing");
+    char late[32];
+    snprintf(late, sizeof late, "ack %u", seq);
+    app_send(late);
+    check(brokersrv_hands_settle(4242, 150) == 0, "settle: its late ack of that sync, already waiting, settles it");
+    /* a poll's revents gone stale after a settle read the socket: dispatch must not block on an empty socket */
+    while (read_reply() != -1) {}
+    struct pollfd pfd[8];
+    int n = brokersrv_pollfds(pfd, 8);
+    for (int i = 0; i < n; i++) pfd[i].revents = pfd[i].fd == srv_end ? POLLIN : 0;
+    alarm(5);                               /* a blocking read would hang here: the test dies instead of passing */
+    t0 = mono();
+    brokersrv_dispatch(pfd, n);
+    alarm(0);
+    check(mono() - t0 < 0.5 && brokersrv_count() == apps0, "dispatch: POLLIN on an empty socket (stale after a settle) neither blocks nor drops the app");
+}
+
 int main(void) {
     char home[] = "/tmp/broker-restrict-XXXXXX";
     if (!mkdtemp(home)) { perror("mkdtemp"); return 1; }
@@ -413,6 +506,7 @@ int main(void) {
         brokersrv_paste_gesture("mail");
         check(bclip_paste_take("mail", now + 0.1), "the person's Ctrl+V is one");
     }
+    hands_settle_tests();
     printf("%d/%d %s\n", total - fails, total, fails ? "FAILED" : "passed");
     return fails ? 1 : 0;
 }

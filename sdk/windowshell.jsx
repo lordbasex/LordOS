@@ -13,6 +13,7 @@
 // display: none, so it keeps its state; in the overview the window takes its place in the grid.
 import { createElement as h, useEffect, useRef } from 'react';
 import { View } from '@lordos/runtime';
+import { frameRadius } from './cornermodel.js';
 import { useStore } from './store.js';
 import { wm, fxNodes, frameRadii, activeDesktop } from './windows.js';
 import { onDesktop } from './desktopmodel.js';
@@ -20,18 +21,24 @@ import { desktopFx } from './desktops.js';
 import { OverviewCover, OverviewPlaceholder, useOverviewPlace } from './overview.jsx';
 import { settings } from './settings.js';
 import { direction } from './i18n.js';
-import { appDenied } from './handsdeny.js';
-import { windowButtonsPref, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar } from './windowbuttons.js';
+import { appDeny } from './handsdeny.js';
+import { windowButtonsFor, buttonsAtStart, buttonOrder, windowButtonSizePref, scaledBar } from './windowbuttons.js';
+import { runningTheme } from './runningtheme.js';
 
-// Where a title bar's buttons go (Settings → Desktop & Dock → Title bars, issue #58; sdk/windowbuttons.js).
-// themeStart: the theme's own place (Flow true, Classic false). atStart: first in the title bar's row;
+// Where a title bar's buttons go (issue #58; since 0.8.9.6.3 Settings → Appearance → Style settings → Windows, per
+// style: sdk/windowbuttons.js windowButtonsFor). themeStart: the theme's own place (Flow true, Classic false), unless
+// its theme.json says "windowButtonsDefault" (sdk/runningtheme.js); a theme that doesn't declare "windowButtonSide" in
+// "supports" always gets its own place. atStart: first in the title bar's row;
 // order: the buttons in the row's order ('close', 'minimize', 'maximize').
 // size: Settings → Appearance → Window options → Window buttons ('normal', 'large', 'xlarge'; GitHub #151, #219), and px(n) a
 // length of the theme's bar at that size (its height, a button, a glyph, a gap): the hit areas grow with what is drawn.
 export function useWindowButtons(themeStart) {
-  const pref = useStore(settings, windowButtonsPref);      // every window's frame: only these settings, not all of them
+  const me = runningTheme();
+  // every window's frame: only these settings, not all of them
+  const pref = useStore(settings, (s) => windowButtonsFor(s, me.id, me.followsSide));
   const size = useStore(settings, windowButtonSizePref);
-  const atStart = buttonsAtStart(pref, themeStart, direction() === 'rtl');
+  const own = me.buttonsDefault ? me.buttonsDefault === 'left' : themeStart;
+  const atStart = buttonsAtStart(pref, own, direction() === 'rtl');
   return { atStart, order: buttonOrder(atStart), size, px: (n) => scaledBar(n, size) };
 }
 // The same outside React: a theme's chrome for configureWindows (sdk/windows.js), read when a window opens or the app
@@ -66,6 +73,12 @@ const GRIPS = [
   [6, 'nesw-resize', () => ({ left: 0, bottom: 0, width: CORNER, height: CORNER })],
 ];
 
+// The radius the theme's own frames were last drawn with (neither maximized, snapped nor a Linux app's own frame), and
+// each window's radius while it was neither maximized nor snapped (sdk/cornermodel.js).
+let themeRadius;
+const ownRadius = new Map();
+const CORNERS = ['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius'];
+
 // leaving: the theme's minimize effect is drawing the window on its way out.
 export function WindowShell({ win, style, children, onMouseDown, resizable = true, leaving = false }) {
   const geo = wm.frame(win);
@@ -75,22 +88,36 @@ export function WindowShell({ win, style, children, onMouseDown, resizable = tru
   const m = resizable && !win.maximized && !tv ? WINDOW_EDGE : 0;
   const inner = useRef(null);
   if (!inner.current) inner.current = (n) => { if (n && n.id) fxNodes.set(win.id, n.id); else fxNodes.delete(win.id); };
-  const radius = typeof style?.borderRadius === 'number' ? style.borderRadius : 0;
+  // the frame's corners (sdk/cornermodel.js): the theme's radius, a Linux window with its own frame rounded like the
+  // theme's, a maximized or snapped one keeping the style's corners, and fullscreen square. Decided on render: a
+  // style change when the window's state changes, nothing per frame.
+  // A theme that rounds some corners only (Luna's top ones) has chosen: nothing is changed or noted (wm.cornerRadius
+  // stays its borderRadius, which Screenshots rounds all four corners of a window capture with).
+  const given = style?.borderRadius;
+  const base = typeof given === 'number' ? given : 0;
+  const perCorner = !!style && CORNERS.some((k) => k in style);
+  const csd = !!win.args?.csd;
+  const flat = !!(win.maximized || win.snapped || win.fullscreen);
+  if (!flat && !perCorner && typeof given === 'number' && !csd) themeRadius = given;
+  const radius = perCorner ? base : frameRadius({ given, csd, maximized: win.maximized, snapped: win.snapped, fullscreen: win.fullscreen,
+    remembered: ownRadius.get(win.id), themeRadius });
+  if (!flat) ownRadius.set(win.id, radius);
+  const shape = !perCorner && radius !== base ? { borderRadius: radius, overflow: radius > 0 ? 'hidden' : style?.overflow } : null;
   useEffect(() => { frameRadii.set(win.id, radius); }, [win.id, radius]);
-  useEffect(() => () => frameRadii.delete(win.id), [win.id]);
+  useEffect(() => () => { frameRadii.delete(win.id); ownRadius.delete(win.id); }, [win.id]);
   const place = tv ? { transform: `translate(${tv.x - geo.x}px, ${tv.y - geo.y}px) scale(${tv.scale})`, transformOrigin: 'left top' } : fx && here ? fx : null;
   return (
     // the press focuses the window in the capture phase: a sheet, a dialog or a control inside that stops the press still
     // brings its window forward, so the keyboard follows (a Linux window in front kept it while a Settings sheet was typed into)
     // handsDeny: a person-only app's window (sdk/handsdeny.js), its title bar and an isolated or Linux app's surface too
-    <View ref={wm.frameRef(win.id, m)} lordWin={win.id} handsDeny={appDenied(win.app || win.id) || undefined} onMouseDownCapture={tv ? undefined : onMouseDown}
+    <View ref={wm.frameRef(win.id, m)} lordWin={win.id} handsDeny={appDeny(win.app || win.id)} handsSurface={appDeny(win.app || win.id) ? `app:${String(win.app || win.id).split('#')[0]}` : undefined} onMouseDownCapture={tv ? undefined : onMouseDown}
       style={{ position: 'absolute', left: geo.x - m, top: geo.y - m, width: geo.w + 2 * m, height: geo.h + 2 * m, display: here && (!win.minimized || tv || leaving) ? 'flex' : 'none', ...(tv ? { pointerEvents: 'box-none' } : null) }}>
       {/* protected (wm.setProtected, wm.open's `protected`): the whole window, its title bar included, is the protected fill
           in every capture, in its exact box and corners, through the overview's scale and the theme's effects */}
-      <View ref={inner.current} protected={!!win.protected} style={{ position: 'absolute', left: m, top: m, right: m, bottom: m, ...style, ...place }}>
+      <View ref={inner.current} protected={!!win.protected} style={{ position: 'absolute', left: m, top: m, right: m, bottom: m, ...style, ...shape, ...place }}>
         {tv ? h(OverviewPlaceholder, { win, scale: tv.scale }) : null}
         {children}
-        {tv ? h(OverviewCover, { id: win.id, scale: tv.scale, radius: win.maximized ? 0 : 8 }) : null}
+        {tv ? h(OverviewCover, { id: win.id, scale: tv.scale, radius: win.fullscreen ? 0 : 8 }) : null}
       </View>
       {m > 0 && GRIPS.map(([edges, cursor, at]) => (
         <View key={edges} style={{ position: 'absolute', cursor, ...at(m + INSIDE) }}

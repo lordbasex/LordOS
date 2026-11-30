@@ -45,6 +45,7 @@
 #include "vmexport.h"
 #include "vmusb.h"
 #include "vmkboot.h"
+#include "xferguest.h"
 #include "../sec/cgroup.h"
 #include "../sec/json.h"
 #include "../doc/wire.h"
@@ -4915,20 +4916,12 @@ static void id_begin(void) {
 
 /* ---- the transfer folder in the guest (6.7.1) ----
  * At each connection of the agent (and on VAG_TRANSFER) one fixed script says whether the guest has it:
- *   Linux, as root: mounts the tag at /mnt/LordOS (root's own folder: never a path in a person's home) with nosuid,nodev
- *     unless it's mounted already, then, as each person with a home (runuser), adds ~/LordOS, a link to it, when that name
- *     is free. Prints "mounted".
+ *   Linux, as root: XFER_MOUNT_SH (xferguest.h) mounts the tag at /media/<person>/LordOS for each person with a home
+ *     (with nosuid,nodev, in a folder only root can change, never through a link; /mnt/LordOS, root's own, in a guest with no person), moves an
+ *     older guest's /mnt/LordOS over, then, as each person (runuser), adds ~/LordOS, a link to it. Prints "mounted".
  *   Windows, as SYSTEM: the virtio-win guest tools' VirtIO-FS service (VirtioFsSvc) serves it as a drive once WinFsp is
  *     installed: "nosvc" without the service, "nowinfsp" without WinFsp (VAC_XFER_SETUP: VAG_TRANSFER installs it),
  *     otherwise the service is set to start by itself and started: "mounted". */
-static const char XFER_MOUNT_SH[] =
-    "d=/mnt/LordOS; "
-    "if ! mountpoint -q \"$d\"; then "
-    "[ -L \"$d\" ] && { echo 'not a folder' >&2; exit 3; }; "
-    "mkdir -p \"$d\" && mount -t virtiofs -o nosuid,nodev " VM_XFER_TAG " \"$d\" || exit 4; fi; "
-    "getent passwd | awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1}' | while read -r u; do "
-    "runuser -u \"$u\" -- /bin/sh -c '[ -d \"$HOME\" ] && [ ! -e \"$HOME/LordOS\" ] && [ ! -L \"$HOME/LordOS\" ] && ln -s /mnt/LordOS \"$HOME/LordOS\"' "
-    ">/dev/null 2>&1; done; printf mounted";
 static const char XFER_CHECK_PS[] =
     "$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';trap{[Console]::Error.Write($_.Exception.Message);exit 1};"
     "$s=Get-Service VirtioFsSvc -ErrorAction SilentlyContinue;if(-not $s){[Console]::Out.Write('nosvc');exit 0};"
@@ -4950,7 +4943,7 @@ static void xfer_set(int g) {
 }
 static void xfer_begin(void) {
     if (!S.xfer_on || !S.qga_up || !(S.ag_caps & VAC_EXEC) || S.xfer_pid || S.xfer_poll_at) return;
-    int r = S.ag_windows ? fx_exec_ps(XFER_CHECK_PS, AQ_XEXEC) : fx_exec_sh(XFER_MOUNT_SH, NULL, NULL, NULL, AQ_XEXEC);
+    int r = S.ag_windows ? fx_exec_ps(XFER_CHECK_PS, AQ_XEXEC) : fx_exec_sh(XFER_MOUNT_SH, XFER_GUEST_MEDIA, XFER_GUEST_OLD, NULL, AQ_XEXEC);
     if (r) vlog("transfer: the guest agent is busy: the folder is looked at the next time");
     else S.xfer_pid = -1;
 }
@@ -4963,7 +4956,7 @@ static void xfer_reply(int kind, const JVal *root, const JVal *r, int ok) {
     char said[200];
     ag_exec_text(json_str(r, code == 0 ? "out-data" : "err-data"), said, sizeof said);
     int g = code != 0 ? XG_FAILED : !strcmp(said, "mounted") ? XG_MOUNTED : !strcmp(said, "nowinfsp") ? XG_NEEDS_WINFSP : !strcmp(said, "nosvc") ? XG_NO_SERVICE : XG_FAILED;
-    vlog("transfer: %s", g == XG_MOUNTED ? (S.ag_windows ? "the guest's VirtIO-FS service serves the folder" : "the guest has the folder at /mnt/LordOS (~/LordOS)")
+    vlog("transfer: %s", g == XG_MOUNTED ? (S.ag_windows ? "the guest's VirtIO-FS service serves the folder" : "the guest has the folder at /media/<person>/LordOS (~/LordOS)")
                        : g == XG_NEEDS_WINFSP ? "the guest needs WinFsp for the folder (Set Up the Transfer Folder)"
                        : g == XG_NO_SERVICE ? "the guest has no VirtIO-FS service (virtio-win guest tools)" : "the guest couldn't mount the folder");
     if (g == XG_FAILED && said[0]) vlog("transfer: the guest said (%d): %.150s", code, said);
@@ -5520,7 +5513,7 @@ static void ag_install_step(void) {
  * Through the transfer folder (6.7.1), when the guest has it mounted: lord-vm copies the file into the machine's transfer
  * folder on this computer itself (FX_XCOPY: a child process, a reflink where the file system can, else copy_file_range),
  * under a name it makes (.lordos-drop-<16 hex>, O_EXCL, never following a link: the guest can write that folder), then:
- *   Linux:   one fixed script finds the person (as above) and, as that person (runuser), copies /mnt/LordOS/<that name>
+ *   Linux:   one fixed script finds the person (as above) and, as that person (runuser), copies <that person's mount>/<that name>
  *            into a hidden temporary file in their Downloads, moves it to a free name and removes the transfer copy.
  *            Root only checks that the mount is there.
  *   Windows: the private folder as above (it holds only the task's script and result file), and the person's own task
@@ -5551,12 +5544,12 @@ static const char FX_PLACE_SH[] =
     "g=$(id -gn \"$u\") && chown -R -- \"$u:$g\" \"$d\" || { rm -rf -- \"$d\"; exit 4; }; "
     "p=$(runuser -u \"$u\" -- /bin/sh -c \"$3\" lordos-drop \"$d/file\" \"$n\"); r=$?; rm -rf -- \"$d\"; "
     "[ \"$r\" -eq 0 ] || exit \"$r\"; printf '%s' \"$p\"";
-/* as the person, through the transfer folder: $1 the file there (/mnt/LordOS/.lordos-drop-...), $2 its name */
+/* as the person, through the transfer folder: $1 the file there (/media/<person>/LordOS/.lordos-drop-...), $2 its name */
 static const char FX_XMOVE_SH[] =
     "d=\"$1\"; f=\"$1/file\"; n=\"$2\"; z=\"$3\"; h=\"$4\"; t=$(xdg-user-dir DOWNLOAD 2>/dev/null); "
     "if [ -z \"$t\" ] || [ \"$t\" = \"$HOME\" ]; then t=\"$HOME/Downloads\"; fi; "
     "mkdir -p -- \"$t\" || exit 5; "
-    "[ -e \"$HOME/LordOS\" ] || [ -L \"$HOME/LordOS\" ] || ln -s /mnt/LordOS \"$HOME/LordOS\" 2>/dev/null; "
+    "[ -e \"$HOME/LordOS\" ] || [ -L \"$HOME/LordOS\" ] || ln -s \"${d%/*}\" \"$HOME/LordOS\" 2>/dev/null; "
     /* lord-vm's folder and file as it made them: a real folder and a regular file, no link */
     "[ -d \"$d\" ] && [ ! -L \"$d\" ] && [ -f \"$f\" ] && [ ! -L \"$f\" ] || { echo 'the file in the transfer folder is not there' >&2; exit 9; }; "
     "w=$(mktemp -p \"$t\" .lordos-drop.XXXXXXXX) || exit 5; "
@@ -5571,12 +5564,15 @@ static const char FX_XMOVE_SH[] =
 /* as root, through the transfer folder: $1 lord-vm's folder for the file there (.lordos-drop-<hex>), $2 its name, $3
  * FX_XMOVE_SH, $4 its size, $5 its SHA-256. Exit 9: not mounted, or the copy isn't the file (the agent's way follows) */
 static const char FX_XPLACE_SH[] =
-    "s=\"$1\"; n=\"$2\"; mountpoint -q /mnt/LordOS || { echo 'the transfer folder is not mounted' >&2; exit 9; }; "
+    "s=\"$1\"; n=\"$2\"; "
     "u=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$2>=1000 && $2<60000 && $4 ~ /^seat/ {print $3; exit}'); "
     "[ -n \"$u\" ] || u=$(loginctl list-sessions --no-legend 2>/dev/null | awk '$2>=1000 && $2<60000 {print $3; exit}'); "
     "[ -n \"$u\" ] || u=$(getent passwd | awk -F: '$3>=1000 && $3<60000 && $7 !~ /(nologin|false)$/ {print $1; exit}'); "
     "if [ -z \"$u\" ]; then echo 'no account of a person in the guest' >&2; exit 3; fi; "
-    "runuser -u \"$u\" -- /bin/sh -c \"$3\" lordos-drop \"/mnt/LordOS/$s\" \"$n\" \"$4\" \"$5\"";
+    /* the person's own mount (xferguest.h), or root's in a guest that had no person when it was mounted */
+    "x=\"" XFER_GUEST_MEDIA "/$u/LordOS\"; mountpoint -q \"$x\" || x=\"" XFER_GUEST_OLD "\"; "
+    "mountpoint -q \"$x\" || { echo 'the transfer folder is not mounted' >&2; exit 9; }; "
+    "runuser -u \"$u\" -- /bin/sh -c \"$3\" lordos-drop \"$x/$s\" \"$n\" \"$4\" \"$5\"";
 /* Windows, as SYSTEM: WinFsp for the transfer folder (VAG_TRANSFER). %s: the private folder (base64 of UTF-8), then the
  * installer's SHA-256 (hex). Checks the hash and Authenticode signature of the file the agent wrote there, installs it
  * quietly (msiexec), sets the VirtIO-FS service to start by itself and starts it. The folder goes whatever happens */

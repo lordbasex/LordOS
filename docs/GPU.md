@@ -591,7 +591,7 @@ re-import of an EGL-imported buffer was checked by reading the code path, not on
 
 | Protocol | Version | What it does |
 |---|---|---|
-| `zwp_linux_dmabuf_v1` | 4 | The apps' GPU buffers, with feedback: format and modifier table, main render node. With GPU, whatever EGL imports; on the CPU path, only linear ARGB/XRGB8888, which is mapped (`DMA_BUF_IOCTL_SYNC`) and copied. If EGL can't import a linear dmabuf, it's mapped anyway |
+| `zwp_linux_dmabuf_v1` | 4 | The apps' GPU buffers, with feedback: format and modifier table, main render node. With GPU, whatever EGL imports; on the CPU path, only linear ARGB/XRGB8888, which is mapped (`DMA_BUF_IOCTL_SYNC`) and copied. If EGL can't import a linear dmabuf, it's mapped anyway. Any other buffer refused on the CPU path (`could not import`, which usually stops the app) tells the shell once a session (`importrefused`: the GPU start's reason, the card's driver, NVIDIA's version); with NVIDIA's driver whose GPU surface couldn't be made (`no-context`) a notification says GPU apps may close and why (#291, `sdk/gpureport.js` `importNotice`) |
 | `wp_presentation` | 1 | Time and vblank number of the flip that showed each frame (KMS's `flip_ns`/`flip_seq`) |
 | `wp_viewporter` | 1 | Cropping and scaling of a surface (GPU path; the CPU path scales with a bilinear blit since `DISPLAYS.md`) |
 | `zwp_relative_pointer_manager_v1` | 1 | Raw mouse motion, without edges (first-person games) |
@@ -641,7 +641,8 @@ compositing is the GPU's work, and the CPU only uploads what changed in the UI.
   driver, composed on the CPU (#171, 0.8.8.9, no GPU context), a GTX 1070 on the proprietary driver 580.196.11,
   composed on the GPU with NVIDIA's OpenGL ES and smooth (#276, 0.8.9.5), and an RTX 5070 Ti on the open kernel
   modules, smooth, its composition not in the report (#235); a hybrid laptop's GTX 1650 Mobile sits next to the Intel
-  GPU that draws (#274). Mesa's nouveau and NVK are included and untested; NVIDIA's driver is not yet a supported
+  GPU that draws (#274). Mesa's nouveau composes on the GPU on a GT 730 (Kepler), smooth (#283, 0.8.9.6.1, the first
+  report on it); NVK is included and untested; NVIDIA's driver is not yet a supported
   path for GPU composition, though #276 shows it can work. Real AMD and Intel cards compose on the GPU on every reported machine: an RX 580
   every day since 2026-11-07, a FirePro W6150M, an RX 7800 XT, an RX 9060 XT and 19 Intel GPUs from Ironlake to
   Whiskey Lake, two Tiger Lake (#272, #274) and a Raptor Lake Iris Xe (#249) (`HARDWARE-REPORT.md`, "By GPU vendor").

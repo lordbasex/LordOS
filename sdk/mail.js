@@ -14,11 +14,16 @@
 //                                            (setPassword → null once the keyring kept it, else 'locked',
 //                                            'missing' or 'error': the password then lasts this session only)
 //   autoconfig(email)                        our provider table (Gmail, Yahoo and others) or a guess
-//   OAUTH_PROVIDERS                          prepared, disabled until you register a client ID
+//   OAUTH_PROVIDERS                          Microsoft enabled (docs/MAIL.md "OAuth"); Google still needs a client ID
+//   mailAccounts.signIn(id, pageText) / cancelSignIn(id)
+//                                            Microsoft sign-in for an "oauth2" account: lord-server opens the person's
+//                                            browser (mail/mailoauth.c); → '' or an error kind (oauthErrorKey). No URL,
+//                                            token or code ever passes through here.
 //   DAV_PRESETS / davPreset(id)              calendar and contacts services for Add Account (generic, or a provider)
 //   openDavSetup(preset)                     opens Mail's Add Account sheet for calendars and contacts (Calendar, Contacts)
 //   openMailAccounts(acct, { remove })       opens Mail's accounts panel on that account (remove: asks to remove it)
-//   mailStatus (store)                       { accounts: { id: { status, error } }, unread, rev, certs: [] }
+//   mailStatus (store)                       { accounts: { id: { status, error } }, unread, rev, certs: [],
+//                                              oauth: { id: { phase, error, code } }, oauthIssue: { id: 'signin'|'admin'|'mailbox'|'keyring' } }
 //   startMail()                              called by startShell: new-mail notifications, passwords on demand
 import { createStore } from './store.js';
 import { keyring, askKeyringUnlock, onVaultEvent } from './vault.js';
@@ -27,6 +32,8 @@ import { notify } from './notify.js';
 import { t } from './i18n.js';
 import { wm, getApp } from './windows.js';
 import { isAppOff } from './appsoff.js';
+import { isOauthAccount, oauthAfterEvent, oauthIssueAfterEvent } from './mailoauthmodel.js';
+import { accountTitles, accountColor } from './mailnamemodel.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.mail !== 'undefined';
 export const mailAvailable = () => has() && lord.mail.available();
@@ -106,7 +113,21 @@ export const mailConfig = {
   save(cfg) { if (has()) lord.mail.saveConfig(JSON.stringify(cfg, null, 1)); bumpStatus(); },
 };
 
-export const mailStatus = createStore({ accounts: {}, unread: 0, rev: 0, certs: [], authFailed: {} });
+export const mailStatus = createStore({ accounts: {}, unread: 0, rev: 0, certs: [], authFailed: {}, oauth: {}, oauthIssue: {} });
+
+// the Microsoft sign-in's events, in both the session and the isolated Mail (no secret in any of them)
+function trackOauth(ev) {
+  if (ev.ev !== 'oauth' && ev.ev !== 'auth-failed' && ev.ev !== 'need-auth' && ev.ev !== 'status') return;
+  mailStatus.set((s) => {
+    const oauth = oauthAfterEvent(s.oauth, ev), oauthIssue = oauthIssueAfterEvent(s.oauthIssue, ev);
+    if (ev.ev === 'oauth' && ev.phase === 'done' && typeof ev.acct === 'string') {
+      // signed in: the "sign in" marks go, and the account is connecting again (lord-maild's own status follows)
+      return { ...s, oauth, oauthIssue, authFailed: { ...s.authFailed, [ev.acct]: false },
+        accounts: { ...s.accounts, [ev.acct]: { status: 'connecting', error: '' } } };
+    }
+    return oauth === s.oauth && oauthIssue === s.oauthIssue ? s : { ...s, oauth, oauthIssue };
+  });
+}
 const bumpStatus = () => mailStatus.set((s) => ({ ...s, rev: s.rev + 1 }));
 
 const service = (id) => `mail:${id}`;
@@ -115,10 +136,12 @@ const service = (id) => `mail:${id}`;
 // setup sheet does after Edit Details): no old "wrong password" or certificate shown for the new one.
 function forgetStatus(id) {
   mailStatus.set((s) => {
-    const accounts = { ...s.accounts }, authFailed = { ...s.authFailed };
+    const accounts = { ...s.accounts }, authFailed = { ...s.authFailed }, oauth = { ...s.oauth }, oauthIssue = { ...s.oauthIssue };
     delete accounts[id];
     delete authFailed[id];
-    return { ...s, accounts, authFailed, certs: s.certs.filter((c) => c.acct !== id) };
+    delete oauth[id];
+    delete oauthIssue[id];
+    return { ...s, accounts, authFailed, oauth, oauthIssue, certs: s.certs.filter((c) => c.acct !== id) };
   });
 }
 
@@ -198,24 +221,44 @@ export const mailAccounts = {
     mailStatus.set((s) => ({ ...s, certs: s.certs.filter((c) => c.acct !== id) }));
   },
   testSmtp: (id) => mailRequest('send', { acct: id, test: true }),
+  // Microsoft sign-in (docs/MAIL.md "OAuth"): lord-server builds the address, opens the person's default browser and
+  // listens for the answer (lord-oauthcb); this only names the account. pageText: what the browser shows at the end.
+  signIn(id, pageText) {
+    if (!has() || typeof lord.mail.oauthStart !== 'function') return 'helper';
+    if (!isOauthAccount(mailAccounts.get(id))) return 'account';
+    mailStatus.set((s) => ({ ...s, oauth: { ...s.oauth, [id]: { phase: 'browser', error: '', code: '' } } }));
+    let r = 'helper';
+    try { r = String(lord.mail.oauthStart(id, String(pageText || ''))); } catch (e) { r = 'helper'; }
+    if (r) mailStatus.set((s) => ({ ...s, oauth: { ...s.oauth, [id]: { phase: 'error', error: r, code: '' } } }));
+    return r;
+  },
+  cancelSignIn(id) {
+    try { if (has() && typeof lord.mail.oauthCancel === 'function') lord.mail.oauthCancel(id); } catch (e) { /* not running */ }
+  },
 };
 
 // ---- autoconfig: our own provider table (Mozilla ISPDB style, built in, no lookups) ----
+// `guide`: the steps to make its app password (sdk/mailguidemodel.js), shown in the setup sheet.
 
 const PROVIDERS = [
   { domains: ['gmail.com', 'googlemail.com'], name: 'Gmail', imap: { host: 'imap.gmail.com', port: 993, security: 'ssl' },
-    smtp: { host: 'smtp.gmail.com', port: 465, security: 'ssl' }, sentSaved: true, appPassword: 'https://myaccount.google.com/apppasswords', oauth: 'google',
+    smtp: { host: 'smtp.gmail.com', port: 465, security: 'ssl' }, sentSaved: true, guide: 'gmail', oauth: 'google',
     caldav: 'https://apidata.googleusercontent.com/caldav/v2/', davNote: 'oauth' },
   { domains: ['outlook.com', 'hotmail.com', 'live.com', 'msn.com', 'outlook.es', 'hotmail.es'], name: 'Outlook.com',
     imap: { host: 'outlook.office365.com', port: 993, security: 'ssl' }, smtp: { host: 'smtp-mail.outlook.com', port: 587, security: 'starttls' },
-    sentSaved: true, appPassword: 'https://account.live.com/proofs/AppPassword', oauth: 'microsoft' },
+    sentSaved: true, guide: 'outlook', oauth: 'microsoft' },
   { domains: ['yahoo.com', 'ymail.com', 'yahoo.es', 'yahoo.com.ar', 'yahoo.com.br', 'rocketmail.com'], name: 'Yahoo',
     imap: { host: 'imap.mail.yahoo.com', port: 993, security: 'ssl' }, smtp: { host: 'smtp.mail.yahoo.com', port: 465, security: 'ssl' },
-    sentSaved: false, appPassword: 'https://login.yahoo.com/account/security' },
+    sentSaved: false, guide: 'yahoo' },
   { domains: ['icloud.com', 'me.com', 'mac.com'], name: 'iCloud', imap: { host: 'imap.mail.me.com', port: 993, security: 'ssl' },
-    smtp: { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }, sentSaved: false, appPassword: 'https://appleid.apple.com/account/manage',
+    smtp: { host: 'smtp.mail.me.com', port: 587, security: 'starttls' }, sentSaved: false, guide: 'icloud',
     caldav: 'https://caldav.icloud.com/', carddav: 'https://contacts.icloud.com/' },
 ];
+
+// what each account is called (sdk/mailnamemodel.js): its label, else its address (never just "Outlook.com"), and two
+// alike get their addresses. id → title
+export const accountNames = (accounts) => accountTitles(accounts, PROVIDERS.map((p) => p.name));
+export { accountColor };
 
 export function autoconfig(email) {
   const domain = String(email || '').split('@')[1]?.toLowerCase().trim();
@@ -234,7 +277,7 @@ export function autoconfig(email) {
 export const DAV_PRESETS = [
   { id: 'other' },
   { id: 'icloud', name: 'iCloud', caldav: 'https://caldav.icloud.com/', carddav: 'https://contacts.icloud.com/',
-    appPassword: 'https://appleid.apple.com/account/manage', userIsEmail: true },
+    guide: 'icloud', userIsEmail: true },
   { id: 'google', name: 'Google', oauth: 'google', caldav: 'https://apidata.googleusercontent.com/caldav/v2/',
     carddav: 'https://www.googleapis.com/carddav/v1/principals/' },
 ];
@@ -252,15 +295,18 @@ export function openMailAccounts(acct, { remove = false } = {}) {
   wm.open('mail', { args: { accounts: String(acct || ''), remove: !!remove, nonce: Date.now() } });
 }
 
-// OAuth2 (XOAUTH2) is prepared but OFF: large mail providers only hand out tokens to apps whose
-// client ID is registered in their developer consoles. Put yours here and enable it
-// in docs/MAIL.md, "OAuth"; until then these accounts use app passwords.
+// OAuth2 (XOAUTH2): large mail providers only hand out tokens to apps whose client ID is registered in their
+// developer consoles (docs/MAIL.md, "OAuth"). Microsoft is on: LordOS Mail's registered public client, for personal
+// accounts and Microsoft 365 work or school accounts whose administrator approved it. These values are informative:
+// the real ones are fixed in C (server/src/mail/oauth.h), where the address is built; JS never sends one. Google
+// still waits for a registered client and keeps app passwords.
 export const OAUTH_PROVIDERS = {
   google: { enabled: false, clientId: '', authUrl: 'https://accounts.google.com/o/oauth2/v2/auth', tokenUrl: 'https://oauth2.googleapis.com/token',
     scopes: ['https://mail.google.com/', 'https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/carddav'], needs: 'client-id' },
-  microsoft: { enabled: false, clientId: '', authUrl: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize',
-    tokenUrl: 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token',
-    scopes: ['https://outlook.office.com/IMAP.AccessAsUser.All', 'https://outlook.office.com/SMTP.Send', 'offline_access'], needs: 'client-id' },
+  // name, suite: shown as {name} / {suite} in Mail's text (provider names are data, never words in the catalogs)
+  microsoft: { enabled: true, name: 'Microsoft', suite: 'Microsoft 365', clientId: 'c90dd6e7-89e0-4a7d-b87b-f9dd2cd7c157', authUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
+    tokenUrl: 'https://login.microsoftonline.com/common/oauth2/v2.0/token',
+    scopes: ['https://outlook.office.com/IMAP.AccessAsUser.All', 'https://outlook.office.com/SMTP.Send', 'offline_access'] },
 };
 
 // ---- the session side: passwords on demand, notifications, unread count ----
@@ -284,12 +330,16 @@ export function trackMailStatus() {
   if (tracking || !has() || !lord.mail.appMode) return;
   tracking = true;
   onMailEvent(async (ev) => {
+    trackOauth(ev);
     if (ev.ev === 'status') {
       mailStatus.set((s) => ({ ...s, accounts: { ...s.accounts, [ev.acct]: { status: ev.status, error: ev.error } },
         authFailed: authAfterStatus(s.authFailed, ev.acct, ev.status) }));
     } else if (ev.ev === 'cert') mailStatus.set((s) => ({ ...s, certs: [...s.certs.filter((c) => !(c.acct === ev.acct && c.host === ev.host)), ev] }));
     else if (ev.ev === 'auth-failed') mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));
-    else if (ev.ev === 'need-auth') {
+    else if (ev.ev === 'need-auth' && ev.oauth) {
+      // a Microsoft sign-in account: lord-server reads its keyring item itself; nothing to read here
+      if (ev.keyring === 'none') mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));
+    } else if (ev.ev === 'need-auth') {
       // the session answers too (and asks to unlock the keyring); here it only matters whether a
       // password can be read at all. A mark set here goes away with the account's next good status.
       const a = mailAccounts.get(ev.acct);
@@ -350,6 +400,20 @@ async function answerNeedAuth(id) {
   setTimeout(() => { if (waitingKeyring.size) askKeyringUnlock(); }, ASK_AFTER_MS);
 }
 
+// A Microsoft sign-in account whose refresh token lord-server could not read: a locked or missing keyring waits for
+// the unlock (as passwords do, issue #63), then lord-server reads it again (lord.mail.oauthReload). "none": the
+// person signs in again from Mail.
+function answerOauthNeed(ev) {
+  const id = ev.acct;
+  if (ev.keyring === 'none') { mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [id]: true } })); return; }
+  if (ev.keyring !== 'locked' && ev.keyring !== 'missing') return;
+  waitingKeyring.add(id);
+  const trouble = ev.keyring;
+  if (!askUnlock(trouble, unlockAsked)) return;
+  unlockAsked = true;
+  setTimeout(() => { if (waitingKeyring.size) askKeyringUnlock(); }, ASK_AFTER_MS);
+}
+
 export function startMail() {
   if (started || !has() || !lord.mail.available()) return;
   started = true;
@@ -357,6 +421,12 @@ export function startMail() {
   onVaultEvent((ev) => {
     if (ev.ev !== 'unlocked' || ev.v !== 'login') return;
     for (const id of [...waitingKeyring]) {
+      // a Microsoft sign-in account: lord-server reads its item again and hands it to lord-maild (nothing comes here)
+      if (isOauthAccount(mailAccounts.get(id))) {
+        waitingKeyring.delete(id);
+        try { lord.mail.oauthReload(id); } catch (e) { /* not running */ }
+        continue;
+      }
       // the person typed the password in Mail meanwhile: lord-maild already has it
       const st = mailStatus.get().accounts[id]?.status;
       if (st === 'idle' || st === 'sync') waitingKeyring.delete(id);
@@ -364,7 +434,10 @@ export function startMail() {
     }
   });
   onMailEvent(async (ev) => {
-    if (ev.ev === 'need-auth') {
+    trackOauth(ev);
+    if (ev.ev === 'need-auth' && ev.oauth) {
+      answerOauthNeed(ev);
+    } else if (ev.ev === 'need-auth') {
       answerNeedAuth(ev.acct);
     } else if (ev.ev === 'auth-failed') {
       mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));

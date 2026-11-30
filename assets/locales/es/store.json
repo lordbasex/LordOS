@@ -372,5 +372,16 @@
   "settings.webManage": "Perfiles, permisos y espacio de cada app web",
   "settings.flathubOff": "Desactivar Flathub en la Tienda. Las apps que instalaste desde ahí se quedan.",
   "updates.qemuTitle": "Las máquinas suspendidas podrían no reanudarse tras esta actualización ({count})",
-  "updates.qemuText": "Esta actualización cambia QEMU, y una sesión guardada por una versión de QEMU puede no cargarse en otra. Apagá esas máquinas antes, o elegí Reanudar igual o Descartar el estado guardado cuando inicien."
+  "updates.qemuText": "Esta actualización cambia QEMU, y una sesión guardada por una versión de QEMU puede no cargarse en otra. Apagá esas máquinas antes, o elegí Reanudar igual o Descartar el estado guardado cuando inicien.",
+  "native.aiImage.name": "Herramientas de imagen con IA de LordOS",
+  "native.aiImage.summary": "Agrandá imágenes cuatro veces con detalle (Real-ESRGAN), en tu propia computadora.",
+  "native.machines.name": "Máquinas",
+  "native.machines.summary": "Otros sistemas operativos en ventanas, cada máquina en su propio sandbox.",
+  "native.databases.name": "Bases de datos",
+  "native.databases.summary": "Un cliente de MySQL y MariaDB: favoritos, estructura, contenido, consultas y una consola, cada conexión en su propio sandbox.",
+  "native.cat.system": "Sistema",
+  "native.cat.development": "Desarrollo",
+  "native.cat.media": "Multimedia",
+  "native.cat.voice": "Voz",
+  "native.machinesRunning": "Hay una máquina virtual en marcha. Apagala en Máquinas antes de quitarla: quitar nunca detiene una máquina en marcha."
 }

@@ -1,0 +1,179 @@
+# Mail roadmap: the desktop mail app with Lumo
+
+Approved by the maintainer on 2026-11-29: the whole plan, including the "later" items, built in stages.
+The design reference is the mockup "LordOS Mail: correo, calendario y contactos con Lumo"
+(https://claude.ai/artifact/M1QnRVd4JSN1x5RH4L4PT3, 13 screens; private to the maintainer).
+
+Ground rules for every stage:
+
+- **The layout and the behaviour of a classic desktop client (Outlook for macOS), never its identity.**
+  No Microsoft logos, icons, colors or product names. LordOS's own look, accent and fonts.
+- **Lumo is local.** Every Lumo feature uses LordOS's local model (`server/src/llm/`); mail never leaves the
+  computer for it. The fixed rules (signatures, domains, links) work with the model turned off.
+- **Lumo proposes; the person decides.** There are three permission tiers, shown in Settings → Lumo:
+  - **On its own:** read, summarize, sort into Focused/Other, flag scams, suggest replies, search, propose rules.
+  - **Asks first:** move to Trash or Junk, archive in bulk, create or change rules, unsubscribe, mark read in bulk.
+  - **Never:** send, delete forever, empty the Trash, open attachments or links, change accounts or passwords.
+
+  Every Lumo action is logged in "Lumo activity" and can be undone.
+- **Security exceptions are approved one by one** when their stage is designed (listed under each stage), and
+  recorded in AGENTS.md. The approval of this plan is not the approval of those exceptions.
+- **Every stage ships with:**
+  - unit and e2e tests;
+  - strings in all 35 languages;
+  - CHANGELOG, docs/MAIL.md, the paper and the site;
+  - a security review of its diff.
+
+## Stage 1: the shell and the look (10–14 agent-hours)
+
+- **Unified title bar** in the account's accent, with the search field in the middle; it also takes questions for
+  Lumo.
+- **Command bar:** New message, Delete, Archive, Move to, Flag, Mark unread, Sync, More, Summarize inbox, and a
+  toggle for My Day.
+- **Folder pane:**
+  - Favorites, "All accounts", and each account under its label and color dot;
+  - the rail at the bottom: Mail, Calendar, Contacts, Tasks, More.
+- **Message list:**
+  - Focused / Other;
+  - grouped by date;
+  - conversations;
+  - pin, flag with a due date, color categories, importance;
+  - the account's color on each row.
+- **Reading pane** on the right, at the bottom or off; the Lumo summary card sits on top of the message.
+- **My Day:** a month grid plus the agenda and tasks of every account.
+- **Calendar, Contacts and Tasks views** inside Mail's window, through the rail. The standalone Calendar,
+  Contacts and Reminders apps stay.
+- **Accounts:** label, sending name, accent color, icon, signature and notifications per account.
+- **Profiles:** groups of accounts ("Work", "Home") with their own notifications. They can switch by activity or
+  by time.
+- **Settings window** with these sections: General, Accounts, Reading, Composing, Signatures, Spelling &
+  languages, Notifications, Rules, Automatic replies, Privacy & security, Lumo, Calendar, Keyboard shortcuts.
+
+## Stage 2: writing and sending (8–10 agent-hours)
+
+- **A true WYSIWYG rich text editor**, with no visible marks: bold, italic, underline, color, fonts, lists, links,
+  quotes and images. Markdown and plain text stay as modes.
+- **From** as one pop-up showing the account's label, address and color.
+- **Spelling as you type** (lord-spell, system-wide, not AI):
+  - per paragraph language detection;
+  - autocorrect;
+  - a personal dictionary and replacements;
+  - a warning before sending if errors remain.
+- **Signatures:** several per account, with a logo, links, a contact card and social links. One for new messages
+  and one for replies; placed above or below the quote. "Create with Lumo".
+- **Schedule send:**
+  - presets, a date and time, and a time zone;
+  - the Scheduled folder, where a message can be edited, sent now or cancelled;
+  - IMAP accounts: LordOS sends it, at the next start if the computer was off;
+  - Microsoft accounts: the server sends it (see Stage 5).
+- **Undo send:** a delay of 5–30 s.
+- **Templates.**
+- **Follow-ups:** "remind me if nobody answers in N days", optionally re-sending.
+
+## Stage 3: safety (8–12 agent-hours)
+
+- **Scam detector.** A fixed rules engine in C, inside lord-maild, plus Lumo's judgement:
+  - the display name names a brand while the domain doesn't match it. Each person's real sender domains are
+    learned from the mail they already have (e.g. Banco Galicia → galicia.ar);
+  - SPF, DKIM and DMARC failures, read from Authentication-Results and checked again where possible;
+  - lookalike and punycode domains;
+  - a Reply-To that differs from the sender, especially a free mailbox;
+  - link text that doesn't match the link's real address;
+  - risky attachments (.html, .htm, .zip with executables, Office macros);
+  - urgency or threats combined with a request for data or a payment;
+  - the first message ever from this sender.
+
+  Each warning is a banner that shows its reasons. The message's links and attachments are blocked, with
+  "Move to Junk and block", "Report impersonation" and "Show anyway". A sender that passes gets a verified
+  badge.
+- **Tracker blocking:** strip tracking pixels and tracking redirect parameters. Remote images stay blocked
+  until the person allows them.
+- **S/MIME and OpenPGP:** check signatures in place (lord-pgpv). Signing and encrypting the mail you send comes
+  later in this stage.
+- *Security approvals needed:* an optional domain-age lookup (RDAP) for links, which is a new network
+  destination.
+
+## Stage 4: Lumo in Mail (14–18 agent-hours)
+
+- **Summaries** of one message, a thread or the whole inbox ("what's important today"), with suggested actions
+  (reply, create an event, remind me).
+- **The Focused/Other classifier:** local, learns from the person's moves.
+- **Smart replies,** and "answer every question in this mail".
+- **Writing help,** on a selection or the whole draft: correct, improve, shorten, change the tone, translate.
+- **Translation both ways:**
+  - **Reading:** a mail in another language is shown in the system's language (Settings → Language & region),
+    with the original one click away.
+  - **Replying:** the person writes in their own language. The mail goes out in the sender's detected language,
+    with a preview of how it will read and a back-translation to check it.
+  - **The person's own copy:** their own-language version of each sent message is kept locally and never sent,
+    unless they choose "Send both".
+  - **Any pair** of the 35 languages from "Translate to…".
+- **Search that answers questions:**
+  - "how much did I pay for electricity this year";
+  - Lumo shows the filters it used, then the answer;
+  - it searches the local index, offline too.
+- **Rules written in plain words:** Lumo builds the rule and shows it before saving.
+- **Events and tasks found in mail** (appointments, due dates) are offered for Calendar or Tasks.
+- **A suggested send time,** from when the recipient usually answers ("When they'll read it").
+- **The Lumo command panel:**
+  - natural-language control over the mailbox ("delete all the spam", "archive newsletters older than 7 days");
+  - the three permission tiers;
+  - confirmation cards;
+  - the activity log and undo.
+- **Meeting prep:** the mail, files and last conversation with each attendee.
+- *Security approvals needed:* Lumo acting on the mailbox, through closed commands with the permission tiers.
+
+## Stage 5: Microsoft accounts in full (8–10 agent-hours)
+
+- Calendar, contacts and tasks sync through Microsoft Graph. The permissions are already registered:
+  Calendars.ReadWrite and Contacts.ReadWrite.
+- Server-side scheduled send.
+- Automatic replies through the mailbox settings: an inside reply and an outside reply.
+- Server rules where the server can run them.
+- Invitations: send them and answer them.
+- *Security approvals needed:* `graph.microsoft.com:443` for lord-maild, bound to the same sign-in.
+
+## Stage 6: rules, inbox care and voice (8–10 agent-hours)
+
+- **The rules editor:**
+  - conditions, exceptions and actions;
+  - "Test on the last 30 days";
+  - run on new mail or on demand.
+- **Automatic replies for IMAP accounts.**
+- **One-click unsubscribe** (List-Unsubscribe / RFC 8058) from what the person never opens.
+- **Focus mode:** notifications only for Focused, per profile and by schedule.
+- **Voice dictation and read-aloud** with LordOS's speech engines.
+- *Security approvals needed:*
+  - unsubscribe POSTs to the sender's host, a new network destination class;
+  - the microphone for dictation.
+
+## Stage 7: beyond the classic client (12–16 agent-hours)
+
+Approved on 2026-11-29 (RSS feeds were declined):
+
+- **Screener for new senders.** A first message from an unknown sender waits in "To approve". If it is turned
+  down, that sender never reaches the inbox again.
+- **Snooze and Reply later.** Snooze hides a message until a chosen time. Reply later keeps a stack of what
+  needs an answer.
+- **Quick steps:** one button that runs several actions (move to Invoices + mark read + create a task).
+- **Aliases and identities per account,** each with its own signature.
+- **Large attachments through LordOS Cloud:** upload and send a link.
+- **Attachments browser:** every PDF, photo and spreadsheet of every account in one searchable place.
+- **Import and export:** Thunderbird and Apple Mail (mbox, maildir), Outlook (.pst) and .eml, in and out.
+- **Command palette (Ctrl+K)** for keyboard-first use.
+- **VIP senders,** whose mail always notifies, focus mode or not.
+- **A receipts box:** invoices and receipts go to their own place and skip the inbox.
+
+Also approved on 2026-11-29: the items only an operating system can offer.
+- Mail encrypted at rest with a key from LordOS's keyring.
+- Mail, signatures and rules in Backups.
+- Mail ↔ Notes ↔ Tasks links.
+- Lumo meeting prep across Files, Calendar and Notes.
+- Per-account network permission.
+- Focused-mail alerts on the phone.
+
+The encryption at rest and the phone alerts each need their security exception approved first.
+
+Target: 0.8.9.6.4-beta. 0.8.9.6.3-beta ships what already works, without this redesign.
+
+Total: about 68–90 agent-hours, plus about 6–8 for the operating-system items.

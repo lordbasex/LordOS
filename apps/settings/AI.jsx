@@ -14,9 +14,11 @@
 // removed as signed lordos-voice-* packages (sdk/voicemanager.js), the voice used, and the person's own voices
 // (PersonalVoice.jsx, CloneSheet below). The Brain holds the lordos-llm-* models and the engine (sdk/llmcatalog.js),
 // chosen for Sentinela, whose page (Sentinela.jsx) opens from its function card or with { section: 'ai', page:
-// 'sentinela' }. Vision is Tesseract (the confined lord-ocr helper) with Debian's language data. The Ear (Whisper) and
-// Image (Real-ESRGAN) are not inside LordOS yet: their cards show their facts and "coming soon". The pure parts are
-// sdk/aistore.js.
+// 'sentinela' }. Vision is Tesseract (the confined lord-ocr helper) with Debian's language data. Image is Real-ESRGAN in
+// the confined lord-upscale helper (sdk/upscale.js), its two models installed and removed as the lordos-ai-esrgan-*
+// packages, tried on the sheet with "Enhance a picture…" (opened with { section: 'ai', page: 'img' }, as Files' "Get AI
+// image tools…" does). The Ear (Whisper) is not inside LordOS yet: its cards show their facts and "coming soon". The pure
+// parts are sdk/aistore.js.
 import {
   View, Text, Image, Button, Toggle, Segmented, Dropdown, TextInput, SearchField, WindowSheet, useWindowSheetArea, FilePicker, ScrollView, Lumo, useTheme, useLocale,
   tOptional, useSettings, useStore, useKeyboard, direction, media, admin, formatBytes, spacing, typeScale, settings,
@@ -24,11 +26,12 @@ import {
   PREVIEWS_PACKAGE, scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoiceConf, addOwnVoice, removeOwnVoice, ownVoiceName,
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
+  upscaleModels, enhanceImage, openFileWithApps,
   Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
-  CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
+  CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, imagePackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
   eyeEntries, earEntries, imageEntries, lumoState, filterEntries, filterCounts, groupByCap, capCard, modelBytes, sortForPage, voicePage,
   BRAIN_BACKENDS, brainBackend, brainWhere, brainThreads, brainCores,
 } from '../../sdk/aistore.js';
@@ -40,7 +43,7 @@ import { subPage } from './subpage.js';
 const BACKENDS = ['auto', 'cpu', 'gpu'];
 const QUALITIES = ['auto', 'standard', 'hd'];
 const CARD = 200, GAP = 12, FN_CARD = 190;
-const SYS_VOICE = '/usr/share/lordos/voice', LLM_DIR = '/usr/share/lordos/llm';
+const SYS_VOICE = '/usr/share/lordos/voice', LLM_DIR = '/usr/share/lordos/llm', ESRGAN_DIR = '/usr/share/lordos/ai/esrgan';
 const userVoice = () => `${fs.home()}/.local/share/lordos/voice`;
 // the recorded samples (lordos-voice-previews), where say looks for them: the person's voice folder, then the system's
 const hasPreviews = () => [userVoice(), SYS_VOICE].some((root) => { try { return !!fs.stat(`${root}/previews/es/lola.wav`); } catch (e) { return false; } });
@@ -58,6 +61,10 @@ const progressOf = (line) => { const m = /^progress download (\d+) (\d+)/.exec(S
 const ocrNames = (list) => { if (!list.length || !list.every(ocrPackageOk)) throw new Error('not an OCR package'); return list.join(' '); };
 const installOcr = (list, onP) => admin.run('pkg-install', ocrNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
 const removeOcr = (list) => admin.run('pkg-remove', ocrNames(list));
+// Image's models (lordos-ai-esrgan-*), through the same package engine actions: only those packages
+const imageNames = (list) => { if (!list.length || !list.every(imagePackageOk)) throw new Error('not an image model package'); return list.join(' '); };
+const installImage = (list, onP) => admin.run('pkg-install', imageNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
+const removeImage = (list) => admin.run('pkg-remove', imageNames(list));
 
 // The width of a box after layout (the page column narrows with the window), as the wallpaper gallery does.
 function useWidth(ref, fallback) {
@@ -309,7 +316,7 @@ function CapHeader({ cap }) {
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text style={{ fontSize: typeScale.largeTitle, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr(`settings.aiStore.cap.${cap}`)}</Text>
-          {cap === 'ear' || cap === 'img' ? <Tag label={tr('settings.aiStore.tag.soon')} /> : null}
+          {cap === 'ear' ? <Tag label={tr('settings.aiStore.tag.soon')} /> : null}
         </View>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr(`settings.aiStore.tech.${cap}`)}</Text>
         <Text style={{ fontSize: typeScale.callout, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr(`settings.aiStore.capDesc.${cap}`)}</Text>
@@ -339,8 +346,8 @@ function Box({ title, children }) {
   );
 }
 
-// "Try it" where it really works: listen to a voice, ask the brain to translate, read a picture's text, compare a
-// picture before and after; nothing for what is coming soon.
+// "Try it" where it really works: listen to a voice, ask the brain to translate, read a picture's text, enhance a
+// picture (and compare one before and after); nothing for what is coming soon.
 function TryBox({ e, ctx }) {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -416,6 +423,15 @@ function TryBox({ e, ctx }) {
       </Box>
     );
   }
+  const compare = e.compare ? (
+    <Box title={tr('settings.aiStore.try.compare')}>
+      <View style={{ borderRadius: 8, overflow: 'hidden', direction: 'ltr' }}>
+        <Image src="asset:ai/esrgan-compare.jpg" style={{ width: '100%', height: 150, objectFit: 'cover' }} />
+      </View>
+      <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.aiStore.try.compareHint')}</Text>
+    </Box>
+  ) : null;
+  if (e.kind === 'upscale') return <View style={{ gap: 16 }}><EnhanceTry e={e} />{compare}</View>;
   if (e.compare) {
     return (
       <Box title={tr('settings.aiStore.try.compare')}>
@@ -427,6 +443,65 @@ function TryBox({ e, ctx }) {
     );
   }
   return null;
+}
+
+// Image's "Try it": a picture chosen, enhanced with this model by lord-upscale (sdk/upscale.js), the new file saved next
+// to it ("<name> (×4).png", never over anything); its progress, Cancel, and the result's path with Open.
+function EnhanceTry({ e }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [picking, setPicking] = useState(false);
+  const [pct, setPct] = useState(null);           // 0..100 while it runs
+  const [out, setOut] = useState(null);           // { ok, text, path }
+  const job = useRef(null);
+  useEffect(() => () => { job.current?.cancel(); }, []);
+  useEffect(() => { setOut(null); setPct(null); }, [e.id]);
+  const ready = e.state === 'installed';
+  const go = async (p) => {
+    setPicking(false);
+    const path0 = Array.isArray(p) ? p[0] : p;
+    if (!path0 || job.current) return;
+    const path = path0.startsWith('/') ? path0 : `${fs.home()}/${path0}`;
+    setOut(null);
+    setPct(0);
+    const j = enhanceImage('settings', path, e.model, { onProgress: (x) => setPct(Math.floor((x || 0) * 100)) });
+    job.current = j;
+    const r = await j.promise;
+    job.current = null;
+    setPct(null);
+    if (r.ok) {
+      const where = tr(r.backend === 'vulkan' ? 'settings.aiStore.try.enhancedGpu' : 'settings.aiStore.try.enhancedCpu');
+      setOut({ ok: true, path: r.path, text: tr('settings.aiStore.try.enhanced', { path: r.path, size: r.width && r.height ? `${r.width} × ${r.height}` : '?', where }) });
+    } else setOut({ ok: false, text: r.code === 'cancelled' ? tr('settings.aiStore.try.enhanceCancelled') : errorText(r.code || 'media.upscaleFailed') });
+  };
+  return (
+    <Box title={tr('settings.aiStore.try.title')}>
+      <Actions start>
+        <Button small disabled={!ready || pct != null} label={tr('settings.aiStore.try.enhance')} onClick={() => setPicking(true)} />
+        {pct != null ? <Button small label={tr('settings.aiStore.try.cancel')} onClick={() => job.current?.cancel()} /> : null}
+        {out && out.ok ? <Button small label={tr('settings.aiStore.try.open')} onClick={() => openFileWithApps(out.path, fs.basename(out.path))} /> : null}
+      </Actions>
+      {pct != null ? (
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', height: 6, borderRadius: 3, backgroundColor: 'rgba(0,0,0,0.25)', overflow: 'hidden' }}>
+            <View style={{ width: `${Math.max(2, pct)}%`, height: 6, backgroundColor: t.accent }} />
+          </View>
+          <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.try.enhancing', { pct })}</Text>
+        </View>
+      ) : null}
+      <View style={{ minHeight: 36, padding: 9, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.22)' }}>
+        <Text style={{ fontSize: typeScale.caption, color: out ? (out.ok ? t.text : tint.error) : t.textDim, lineHeight: 1.4, textAlign: 'start', userSelect: 'text' }}>
+          {out ? out.text : tr(ready ? 'settings.aiStore.try.enhanceOut' : 'settings.aiStore.try.enhanceNeeds')}</Text>
+      </View>
+      {picking ? (
+        <WindowSheet>
+          <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+            <FilePicker computer title={tr('settings.aiStore.try.enhance')} filter={/\.(png|jpe?g|webp|bmp|tiff?)$/i} onClose={() => setPicking(false)} onPick={go} />
+          </View>
+        </WindowSheet>
+      ) : null}
+    </Box>
+  );
 }
 
 // a picture's text: decoded by lord-media, read by the confined lord-ocr helper (as Screenshots' "copy the text")
@@ -739,7 +814,7 @@ function HandsPage() {
       <Note>{tr('hands.settings.session')}</Note>
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.can')}</Text>
-        {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4'].map(line)}
+        {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'].map(line)}
       </View>
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.never')}</Text>
@@ -802,6 +877,7 @@ export function AISettings({ alert }) {
   const [scan, setScan] = useState(scanVoices);
   const [previews, setPreviews] = useState(hasPreviews);
   const [tess, setTess] = useState(readTess);
+  const [ups, setUps] = useState(upscaleModels);   // Image's models lord-upscale finds
   const [sizes, setSizes] = useState(null);
   const [lang, setLang] = useState(() => (VOICE_LANGS.some((l) => l.id === uiLang) ? uiLang : 'es'));
   const [job, setJob] = useState(null);            // { key, done, total } while a package downloads
@@ -813,7 +889,7 @@ export function AISettings({ alert }) {
   const width = useWidth(pageRef, 680);
   useKeyboard((ev) => { if (ev.key === 'Escape' && view && !sheet) setView(null); });
   const measure = () => {
-    const dirs = { voiceSys: SYS_VOICE, voiceUser: userVoice(), llm: LLM_DIR, ocr: TESSDATA };
+    const dirs = { voiceSys: SYS_VOICE, voiceUser: userVoice(), llm: LLM_DIR, ocr: TESSDATA, esrgan: ESRGAN_DIR };
     Promise.all(Object.entries(dirs).map(([k, p]) => fs.duAsync(p, 4000).then((r) => [k, r && typeof r.size === 'number' ? r.size : 0], () => [k, 0])))
       .then((pairs) => setSizes(Object.fromEntries(pairs)));
   };
@@ -822,7 +898,7 @@ export function AISettings({ alert }) {
   const p = sentinelaPrefs();
   const installedLlm = new Set((eng.models || []).map((m) => m.id));
   const chosen = p.model && installedLlm.has(p.model) ? p.model : null;
-  const rescan = () => { setScan(scanVoices()); setPreviews(hasPreviews()); setTess(readTess()); refreshSentinelaEngine(); measure(); };
+  const rescan = () => { setScan(scanVoices()); setPreviews(hasPreviews()); setTess(readTess()); setUps(upscaleModels()); refreshSentinelaEngine(); measure(); };
   const saveConf = (patch) => { try { setConf(setVoiceConf(patch)); } catch (e) { setMsg({ ok: false, text: e.message }); } };
   const run = async (key, fn) => {
     if (job) return;
@@ -859,7 +935,7 @@ export function AISettings({ alert }) {
     ...earEntries(),
     ...voiceEntries(VOICE_LANGS, scan, conf.voices || {}),
     ...eyeEntries(tess.ready, tess.codes),
-    ...imageEntries(),
+    ...imageEntries(ups),
   ];
   const handsOn = !!useStore(handsStatus).on;
   const lumo = lumoState(entries, { handsOn });
@@ -930,6 +1006,9 @@ export function AISettings({ alert }) {
           rescan();
         } catch (err) { setMsg({ ok: false, text: err.message }); }
       }, { destructive: true, needsIdle: false });
+    } else if (e.kind === 'upscale') {
+      if (e.state === 'installed') add('remove', tr('settings.ai.remove'), () => run(e.id, () => removeImage([e.package])), { destructive: true });
+      else add('get', tr('settings.aiStore.install', { size: formatBytes(e.bytes) }), () => run(e.id, (onP) => installImage([e.package], onP)), { primary: true });
     } else if (e.kind === 'ocrLang') {
       if (e.state === 'installed') add('remove', tr('settings.ai.remove'), () => run(e.id, () => removeOcr([e.package])), { destructive: true });
       else add('get', tr('settings.aiStore.install', { size: formatBytes(e.bytes) }), () => run(e.id, (onP) => installOcr([e.package], onP)), { primary: true });

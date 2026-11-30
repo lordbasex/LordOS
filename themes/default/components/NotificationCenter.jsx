@@ -5,7 +5,7 @@
 import {
   View, Text, ScrollView, Toggle, useStore, notifyHistory, clearNotifyHistory, settings, notifyPrefs, dndActive, useSettings,
   getApp, appName, formatTime, formatDate, monthName, weekdayName, locale, addListener, t as tr, menuBarPrefs, monthWeeks, weekStartFor,
-  openCalendarApp, panelLeft, inBar,
+  openCalendarApp, panelLeft, inBar, openNotification,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 
@@ -18,10 +18,13 @@ function Arrow({ color, dir }) {
   );
 }
 
-function Item({ t, n, onRemove }) {
+// A click on the notification runs its default action (sdk/notify.js openNotification: a messaging web app opens that
+// chat) and closes the panel; its buttons run theirs.
+function Item({ t, n, onRemove, onOpened }) {
   const [hover, setHover] = useState(false);
   return (
     <View onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onClick={() => { if (openNotification(n)) onOpened(); }}
       style={{ padding: 10, paddingEnd: 28, gap: 2, borderRadius: 10, backgroundColor: t.hover, border: `1px solid ${t.separator}` }}>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Text style={{ flex: 1, fontSize: 12, fontWeight: 600, color: t.text, textAlign: 'start', whiteSpace: 'nowrap', textOverflow: 'ellipsis' }}>{n.title}</Text>
@@ -31,7 +34,7 @@ function Item({ t, n, onRemove }) {
       {n.actions?.length ? (
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
           {n.actions.map((a) => (
-            <View key={a.id} onClick={() => { onRemove(); try { a.run?.(); } catch (e) { console.error('notify:', e); } }}
+            <View key={a.id} onClick={(e) => { e.stopPropagation(); if (!openNotification(n, a)) onRemove(); else onOpened(); }}
               style={{ height: 24, paddingHorizontal: 10, borderRadius: 6, justifyContent: 'center', backgroundColor: t.control }}>
               <Text style={{ fontSize: 12, fontWeight: 600, color: t.text }}>{a.label}</Text>
             </View>
@@ -39,7 +42,7 @@ function Item({ t, n, onRemove }) {
         </View>
       ) : null}
       {hover ? (
-        <View onClick={onRemove} style={{ position: 'absolute', top: 8, insetInlineEnd: 6, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
+        <View onClick={(e) => { e.stopPropagation(); onRemove(); }} style={{ position: 'absolute', top: 8, insetInlineEnd: 6, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center',
           backgroundColor: t.control }}>
           <Text style={{ fontSize: 10, color: t.textDim }}>✕</Text>
         </View>
@@ -147,7 +150,7 @@ export function NotificationCenter({ t, top, onClose, area, at = null }) {
                         {app?.Icon ? <app.Icon size={16} /> : null}
                         <Text style={{ fontSize: 12, fontWeight: 600, color: t.textDim, textAlign: 'start' }}>{app ? appName(app) : g.items[0].label || ''}</Text>
                       </View>
-                      {g.items.slice(0, 6).map((n) => <Item key={n.id} t={t} n={n} onRemove={() => remove(n.id)} />)}
+                      {g.items.slice(0, 6).map((n) => <Item key={n.id} t={t} n={n} onRemove={() => remove(n.id)} onOpened={onClose} />)}
                     </View>
                   );
                 })}

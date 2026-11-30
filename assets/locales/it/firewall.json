@@ -102,5 +102,7 @@
   "lists.name.scam": "Siti di truffe",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Mining di criptovalute nascosto",
-  "lists.name.attackers": "Indirizzi di attaccanti"
+  "lists.name.attackers": "Indirizzi di attaccanti",
+  "lists.name.netapi-phishing": "Siti di phishing e truffe (aggiornato ogni giorno)",
+  "lists.name.netapi-attackers": "Indirizzi di attaccanti (ultime 48 ore)"
 }

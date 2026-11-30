@@ -102,5 +102,7 @@
   "lists.name.scam": "Site-uri de înșelătorie",
   "lists.name.ransomware": "Ransomware",
   "lists.name.cryptomining": "Minerit cripto ascuns",
-  "lists.name.attackers": "Adrese atacatoare"
+  "lists.name.attackers": "Adrese atacatoare",
+  "lists.name.netapi-phishing": "Site-uri de phishing și înșelătorii (actualizat zilnic)",
+  "lists.name.netapi-attackers": "Adrese atacatoare (ultimele 48 de ore)"
 }

@@ -6,14 +6,19 @@
 // sdk/menubarmodel.js); everything is on until the user turns it off. Title bars: the side of the window buttons in
 // both themes (sdk/windowbuttons.js, issue #58). Their size, ❖ + drag and the Window menu's tiling options are in
 // Appearance → Window options (WindowPrefs.jsx, #151, #219).
+// (0.8.9.6.3) A style other than Flow and Classic gets only the sections it follows (theme.json "supports",
+// sdk/thememeta.js themeSupports): its own options, the desktops (every style), and the Dock, Menu Bar, Control Center,
+// snapping and title bar sections when it lists dock, menuBar, controlCenter, snap and windowButtonSide.
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
-  spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay, WINDOW_BUTTON_SIDES, windowButtonsPref,
+  spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay,
+  themeSupports, themeHides,
 } from '@lordos/sdk';
 import { useState } from 'react';
-import { Stack, Section, SettingRow, Actions } from './ui.jsx';
+import { Stack, Section, SettingRow, Actions, Note } from './ui.jsx';
 import { DesktopsSection } from './Desktops.jsx';
 import { ThemeOptions } from './ThemeExtras.jsx';
+import { WindowSideRow } from './WindowPrefs.jsx';
 
 // A small picture of the screen with the Dock (or the taskbar) on the chosen side.
 function Preview({ side, t }) {
@@ -108,6 +113,7 @@ function MenuBarSection({ classic }) {
       {row('osk', p.osk, true)}
       {row('bell', p.bell, true)}
       {row('calendar', p.calendar, true)}
+      {row('clipboard', p.clipboard, true)}
     </Section>
   );
 }
@@ -133,22 +139,21 @@ function ControlCenterSection() {
       {row('ccNight')}
       {row('ccBrightness', true)}
       {row('ccLogout', true)}
+      {row('ccMedia', true)}
     </Section>
   );
 }
 
-// Where the close, minimize and maximize buttons go: the theme's own side, the left or the right, in Flow and
-// Classic alike (and for Linux apps that draw their own title bar).
-// plain: a theme other than Flow and Classic (the footers name theirs)
-function WindowsSection({ classic, plain }) {
+// Where the close, minimize and maximize buttons go in the style in use: left or right, remembered per style (0.8.9.6.3:
+// the same row as Appearance → Style settings → Windows, WindowSideRow; Linux apps that draw their own title bar and
+// browsers with their tabs in it follow it too). Nothing when the style doesn't let the person move them.
+function WindowsSection() {
   const { t: tr } = useLocale();
-  const [s, set] = useSettings();
+  const info = themes.info();
+  if (!info || !themeSupports(info, 'windowButtonSide')) return null;
   return (
-    <Section title={tr('settings.dock.windows.title')} footer={plain ? undefined : tr(classic ? 'settings.dock.windows.footerClassic' : 'settings.dock.windows.footer')}>
-      <SettingRow label={tr('settings.dock.windows.buttons')}>
-        <Segmented small appearance="neutral" value={windowButtonsPref(s)} onChange={(windowButtons) => set({ windowButtons })}
-          options={WINDOW_BUTTON_SIDES.map((v) => [v, tr(`settings.dock.windows.${v}`)])} />
-      </SettingRow>
+    <Section title={tr('settings.dock.windows.title')} footer={tr('settings.dock.windows.sideHint')}>
+      <WindowSideRow theme={info} />
     </Section>
   );
 }
@@ -167,49 +172,13 @@ function SnapSection() {
   );
 }
 
-export function DockSettings() {
+// Flow's Dock: its side, size, magnification, hiding and recent apps.
+function DockSections() {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const p = dockPrefs(s);
-  const current = themes.current();
-  const classic = current === 'classic';
-  // (0.8.9) a theme Settings doesn't know by id that brings its own choices (theme.json "options", Workspaces): it
-  // has no Dock or taskbar here; its desktops and the title bars' buttons are the same as everywhere
-  const info = classic || current === 'default' ? null : themes.info();
-  if (info && info.options.length) {
-    return (
-      <Stack>
-        <DesktopsSection tr={tr} />
-        <ThemeOptions theme={info} />
-        <SnapSection />
-        <WindowsSection plain />
-      </Stack>
-    );
-  }
-  if (classic) {
-    return (
-      <Stack>
-        <Section title={tr('settings.dock.taskbar')} footer={`${tr('settings.dock.taskbarHint')} ${tr('settings.dock.sidesHint')}`}>
-          <SidePicker value={p.taskbarPosition} sides={['bottom', 'top', 'left', 'right']} onChange={(v) => set({ taskbarPosition: v })} />
-        </Section>
-        {p.taskbarPosition === 'bottom' || p.taskbarPosition === 'top' ? (
-          <Section>
-            <SettingRow label={tr('settings.dock.taskbarAlign')}>
-              <Segmented small appearance="neutral" value={s.taskbarAlign === 'start' ? 'start' : 'center'} onChange={(taskbarAlign) => set({ taskbarAlign })}
-                options={[['center', tr('settings.dock.alignCenter')], ['start', tr('settings.dock.alignStart')]]} />
-            </SettingRow>
-          </Section>
-        ) : null}
-        <MenuBarSection classic />
-        <SnapSection />
-        <WindowsSection classic />
-        <ResetDock classic />
-      </Stack>
-    );
-  }
   return (
-    <Stack>
-      <DesktopsSection tr={tr} />
+    <>
       <Section title={tr('settings.dock.position')} footer={tr('settings.dock.sidesHint')}>
         <SidePicker value={p.dockPosition} sides={['left', 'bottom', 'right']} onChange={(v) => set({ dockPosition: v })} />
       </Section>
@@ -235,6 +204,63 @@ export function DockSettings() {
           <Toggle small on={p.dockRecents} onChange={(dockRecents) => set({ dockRecents })} />
         </SettingRow>
       </Section>
+    </>
+  );
+}
+
+const PAGE_SUPPORTS = ['dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide'];
+
+export function DockSettings() {
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const p = dockPrefs(s);
+  const current = themes.current();
+  const classic = current === 'classic';
+  // a style Settings doesn't know by id (Workspaces, Luna, a community one): its own choices (theme.json "options"),
+  // the desktops, and only the sections it follows (theme.json "supports", 0.8.9.6.3)
+  const info = classic || current === 'default' ? null : themes.info();
+  if (info) {
+    const has = (k) => themeSupports(info, k);
+    return (
+      <Stack>
+        <DesktopsSection tr={tr} />
+        <ThemeOptions theme={info} />
+        {has('dock') ? <DockSections /> : null}
+        {has('menuBar') ? <MenuBarSection /> : null}
+        {has('controlCenter') ? <ControlCenterSection /> : null}
+        {has('snap') ? <SnapSection /> : null}
+        {has('windowButtonSide') ? <WindowsSection /> : null}
+        {has('dock') ? <ResetDock /> : null}
+        {themeHides(info, PAGE_SUPPORTS).length
+          ? <Note>{tr(Array.isArray(info.supports) ? 'settings.appearance.hiddenSome' : 'settings.appearance.hiddenUndeclared', { name: info.name })}</Note> : null}
+      </Stack>
+    );
+  }
+  if (classic) {
+    return (
+      <Stack>
+        <Section title={tr('settings.dock.taskbar')} footer={`${tr('settings.dock.taskbarHint')} ${tr('settings.dock.sidesHint')}`}>
+          <SidePicker value={p.taskbarPosition} sides={['bottom', 'top', 'left', 'right']} onChange={(v) => set({ taskbarPosition: v })} />
+        </Section>
+        {p.taskbarPosition === 'bottom' || p.taskbarPosition === 'top' ? (
+          <Section>
+            <SettingRow label={tr('settings.dock.taskbarAlign')}>
+              <Segmented small appearance="neutral" value={s.taskbarAlign === 'start' ? 'start' : 'center'} onChange={(taskbarAlign) => set({ taskbarAlign })}
+                options={[['center', tr('settings.dock.alignCenter')], ['start', tr('settings.dock.alignStart')]]} />
+            </SettingRow>
+          </Section>
+        ) : null}
+        <MenuBarSection classic />
+        <SnapSection />
+        <WindowsSection />
+        <ResetDock classic />
+      </Stack>
+    );
+  }
+  return (
+    <Stack>
+      <DesktopsSection tr={tr} />
+      <DockSections />
       <MenuBarSection />
       <ControlCenterSection />
       <SnapSection />

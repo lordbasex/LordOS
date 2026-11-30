@@ -44,6 +44,10 @@ Settings has a **Flatpak** page of its own: whether Flatpak is installed, Flathu
 
 Flathub apps show in search, in the launcher and in Files' **Open With**, and you can keep them in the **Dock**. They get LordOS's window frame, its menu bar and its notifications with the app's own name and icon.
 
+*Since 0.8.9.6.3:* a document opened with **Open With** from a folder that is read-only for the app (anywhere outside your personal folders) is lent to it as a copy in the app's own folder, so apps like LibreOffice can save it. LordOS puts the app's version back in place, safely and all at once, each time it saves and when it closes; if the original changed in the meantime you keep both, with the app's one saved next to it. The app never sees the rest of that folder. Files on network or cloud folders still open read-only, and LordOS tells you why.
+
+*Since 0.8.9.6.3:* you can also let an app **change a folder** of yours outside your personal folders, so it can save new documents there from its own Save dialog. LordOS asks the first time you open a file from that folder with the app (**Only This File** or **Allow the Folder**), or you choose it in Files (**Let a Flatpak App Save Here…**) or in **Settings → Flatpak**, where each app lists the folders it may change and you can remove them. Hidden folders, LordOS's own folders, keys and your whole home folder are never offered, and links are refused.
+
 [[shot:5]]
 
 [[shot:6]]
@@ -78,7 +82,7 @@ Flathub's own downloads (the catalog, installs and updates) are a row of their o
 
 Whatever an app declares, or an override file asks for later:
 
-- **Your home folder is read-only** for it, except its own folder (`~/.var/app/<id>`) and your personal folders (Documents, Downloads, Pictures…). No startup file, key or autostart entry can be written, created or renamed into place.
+- **Your home folder is read-only** for it, except its own folder (`~/.var/app/<id>`), your personal folders (Documents, Downloads, Pictures…) and the folders you let it change in Settings → Flatpak. No startup file, key or autostart entry can be written, created or renamed into place.
 - **LordOS's own folders are hidden**: your settings, Firewall rules, permissions, launchers and autostart.
 - **The session bus only through Flatpak's filtering proxy**, and never the names that run commands outside the sandbox (`org.freedesktop.Flatpak`, systemd) or hold your saved passwords (the Secret Service), nor any wildcard that would cover them.
 - **No system bus**, and never LordOS's own services to impersonate.

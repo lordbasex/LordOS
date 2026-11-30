@@ -10,7 +10,7 @@
 // Desktop is experimental, and on the card that draws this session it shows the session's real composition (on the
 // card's GPU, or by the processor). The free driver stays the default; NVIDIA's own is an opt-in from the Store. "Send a compatibility report" (any card) shows the whole report first
 // (lord.sysinfo.gpuReport(), made and scrubbed in C), then opens the GitHub form filled in (sdk/gpureport.js).
-import { View, Text, ScrollView, useTheme, useLocale, Segmented, Button, Stepper, admin, session, useSystemInfo, spacing, typeScale, openUrl, clipboard, toast, help, lordosVersion } from '@lordos/sdk';
+import { View, Text, ScrollView, useTheme, useLocale, Segmented, Button, Stepper, admin, session, useSystemInfo, spacing, typeScale, openUrl, clipboard, toast, help, lordosVersion, appInstalled } from '@lordos/sdk';
 import { useState } from 'react';
 import { GroupBox, SettingRow, ValueRow, Note, Stack, StatusDot, Actions, tint } from './ui.jsx';
 import { readGpuReport, scrubReport, gpuIssueUrl, cardSummary, driverSummary, isNvidia, reportCard, NVIDIA_ROLES, nvidiaRoleState } from '../../sdk/gpureport.js';
@@ -178,8 +178,9 @@ export function GpusSettings() {
 
   const name = (g) => (g.vendorName ? tr('settings.gpus.name', { vendor: g.vendorName, id: `${hex4(g.vendor)}:${hex4(g.device)}` })
     : tr('settings.gpus.nameUnknown', { id: `${hex4(g.vendor)}:${hex4(g.device)}` }));
-  // a spare iGPU nobody uses: suggested at the top
-  const spare = gpus.find((g) => gpuKind(g) === 'shared' && configured === 'unused');
+  // a spare iGPU nobody uses: suggested at the top, while Machines is installed (an optional app since 0.8.9.6.3: without
+  // lordos-machines nothing would use it; a card already given to Machines can still be set back to Not used below)
+  const spare = appInstalled('machines') ? gpus.find((g) => gpuKind(g) === 'shared' && configured === 'unused') : null;
   const restart = changed || !!r.restart;
 
   return (

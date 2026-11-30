@@ -13,6 +13,7 @@
   "cmd.gotoLine": "Ir para a linha…",
   "cmd.indent": "Aumentar recuo",
   "cmd.language": "Linguagem…",
+  "cmd.wrap": "Quebrar linhas longas",
   "cmd.moveDown": "Descer linha",
   "cmd.moveUp": "Subir linha",
   "cmd.new": "Novo",

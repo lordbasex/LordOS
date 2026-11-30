@@ -12,7 +12,7 @@
 // machine chose to start with the session, and search only when the person types.
 // The decisions are model.js's pure functions (searchMachines, sessionStarts, batteryNotice, awayStep), tested in
 // server/tests/vm_model_test.mjs.
-import { registerSpotlightSource, settings, battery, notify, addListener, t as tr, vmState, vmAnyActive } from '@lordos/sdk';
+import { registerSpotlightSource, settings, battery, notify, addListener, t as tr, vmState, vmAnyActive, appInstalled } from '@lordos/sdk';
 import { openMachine } from './library.jsx';
 import { startPrep, vmRefusal } from './ui.jsx';
 import { readMeta } from './meta.js';
@@ -29,7 +29,7 @@ export function startMachinesTies() {
   if (started) return;
   started = true;
   registerSpotlightSource('machines', (q, query, { fold }) => {
-    if (!has() || q.length < 2) return [];
+    if (!has() || q.length < 2 || !appInstalled('machines')) return [];
     return searchMachines(list(), q, fold).map(({ m, score }) => ({
       key: `machine:${m.id || m.dir}`, score, title: m.name, subtitle: tr('machines.title'), glyph: '▣',
       preview: { kind: 'text', text: tr('machines.search.open', { name: m.name }) }, run: () => openMachine(m),

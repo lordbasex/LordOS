@@ -372,5 +372,16 @@
   "settings.webManage": "Minden webalkalmazás profiljai, engedélyei és helyfoglalása",
   "settings.flathubOff": "A Flathub kikapcsolása az Áruházban. Az onnan telepített alkalmazások megmaradnak.",
   "updates.qemuTitle": "A felfüggesztett gépek a frissítés után talán nem folytatódnak ({count})",
-  "updates.qemuText": "Ez a frissítés módosítja a QEMU-t, és az egyik QEMU-verzió által mentett munkamenet egy másikban nem biztos, hogy betöltődik. Előbb állítsd le ezeket a gépeket, vagy indításkor válaszd a Folytatás mégis vagy a Mentett állapot elvetése lehetőséget."
+  "updates.qemuText": "Ez a frissítés módosítja a QEMU-t, és az egyik QEMU-verzió által mentett munkamenet egy másikban nem biztos, hogy betöltődik. Előbb állítsd le ezeket a gépeket, vagy indításkor válaszd a Folytatás mégis vagy a Mentett állapot elvetése lehetőséget.",
+  "native.aiImage.name": "LordOS MI-képeszközök",
+  "native.aiImage.summary": "Nagyítsa képeit négyszeresére részletgazdagon (Real-ESRGAN), közvetlenül a saját számítógépén.",
+  "native.machines.name": "Gépek",
+  "native.machines.summary": "Más operációs rendszerek ablakokban, minden gép a saját homokozójában.",
+  "native.databases.name": "Adatbázisok",
+  "native.databases.summary": "MySQL- és MariaDB-kliens: kedvencek, szerkezet, tartalom, lekérdezések és konzol, minden kapcsolat a saját homokozójában.",
+  "native.cat.system": "Rendszer",
+  "native.cat.development": "Fejlesztés",
+  "native.cat.media": "Média",
+  "native.cat.voice": "Hang",
+  "native.machinesRunning": "Egy virtuális gép fut. Az eltávolítás előtt állítsa le a(z) Gépek alkalmazásban: az eltávolítás soha nem állít le futó gépet."
 }

@@ -43,8 +43,17 @@ void webcall_set_dip(const char *header);
 const char *webcall_device_class(const char *op, const char *label);
 
 /* 1 while another line may be written at now_s (seconds), counting it; *dropped gets how many were dropped since the
- * last line that went out (to say so once) */
+ * last line that went out (to say so once). Two budgets of WEBCALL_RATE lines a minute each: WEBCALL_BUDGET_STATE for
+ * the peer connections' states (a messaging web app makes about six at a time, each with eight or so changes) and
+ * other lines, WEBCALL_BUDGET_MEDIA for what says whether media flows (each direction's codec, size and frame rate,
+ * the candidate pair, errors, getUserMedia and getDisplayMedia, the capture state, the permission answers), so the
+ * states of many connections can't crowd those out. webcall_rate is the state budget. */
+#define WEBCALL_BUDGET_STATE 0
+#define WEBCALL_BUDGET_MEDIA 1
 int webcall_rate(double now_s, unsigned *dropped);
+int webcall_rate_in(int budget, double now_s, unsigned *dropped);
+/* the budget of one of webcall_line's lines */
+int webcall_line_budget(const char *line);
 
 /* the Client Hints the app's own site asked for, as a line: "client hints asked by the app: sec-ch-ua-arch, ..." (no
  * origin: only the app's own origin is ever recorded, webhints_response) */
@@ -56,7 +65,7 @@ int webcall_hints_site(const char *uri, const char *scope, const char *app_origi
 
 /* lord-web's side (webcall.c, not pure): write one line, rate limited */
 void webcall_log(const char *line);
-/* the same for another kind of line ("notify": webbus.c), sharing the one budget of WEBCALL_RATE lines a minute */
+/* the same for another kind of line ("notify": webbus.c), in the state budget of WEBCALL_RATE lines a minute */
 void webcall_log_as(const char *kind, const char *line);
 void webcall_log_hints(unsigned mask);
 

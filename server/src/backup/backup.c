@@ -12,6 +12,7 @@
  * The time of the last good backup is the newest snapshot on the destination: there is no other
  * state file. The first scheduled backup waits 5 minutes after the session starts. */
 #include "backup.h"
+#include "bkcli.h"
 #include "../errcode.h"
 #include "engine.h"
 #include "vmmeta.h"
@@ -150,6 +151,8 @@ static int valid_dest(const char *in, char *real, size_t n, char *err, size_t en
      * file would be copied again each time), and what was written keeps going up from rclone's queue after the backup
      * is stopped or its destination dropped: thousands of small files for hours, with the provider's rate limits */
     if (fsops_cloud_path(r)) { lerr_set(err, en, "backup.destCloud", NULL); return -1; }
+    /* the home folder (or a folder of it, on its disk) is what is copied: the folder picker saved ~ itself once */
+    if (bk_dest_in_source(r, home)) { lerr_set(err, en, "backup.destInHome", NULL); return -1; }
     if (access(r, W_OK)) { lerr_set(err, en, "backup.destUnwritable", NULL); return -1; }
     snprintf(real, n, "%s", r);
     return 0;
@@ -265,6 +268,10 @@ static int on_battery(void) {
         char p[320], v[64];
         snprintf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name);
         if (read_small(p, v, sizeof v)) continue;
+        /* a wireless mouse's or keyboard's battery (scope Device) is not the computer's (found with #265's tests) */
+        char sc[32];
+        snprintf(p, sizeof p, "/sys/class/power_supply/%s/scope", e->d_name);
+        if (!read_small(p, sc, sizeof sc) && !strcmp(sc, "Device")) continue;
         if (!strcmp(v, "Battery")) {
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name);
             if (!read_small(p, v, sizeof v) && !strcmp(v, "Discharging")) discharging = 1;
@@ -345,6 +352,14 @@ static void do_snapshot(void) {
         emit();
         return;
     }
+    if (bk_dest_in_source(dreal, home)) {
+        /* a destination saved before 0.8.9.6.3 in the home folder itself: no run, and the reason in the app */
+        last.ok = 0;
+        last.when = last_try = time(NULL);
+        snprintf(last_error, sizeof last_error, "backup.destInHome");
+        emit();
+        return;
+    }
     memset(&run, 0, sizeof run);
     run.home = home;
     run.machine = machine;
@@ -396,9 +411,12 @@ static void do_snapshot(void) {
     last.vm_nnames = run.vm_nnames;
     memcpy(last.vm_names, run.vm_busy_names, sizeof last.vm_names);
     snprintf(last.id, sizeof last.id, "%s", r == 0 ? run.id : "");
-    fprintf(stderr, "backup: %s in %.1f s: %llu files, %llu copied (%llu MB), %llu linked, %llu errors%s%s\n",
+    /* the log's level comes from its words (lordlog_level): "errors" only when there were some */
+    char errs[48] = "";
+    if (run.errors) snprintf(errs, sizeof errs, ", %llu errors", (unsigned long long)run.errors);
+    fprintf(stderr, "backup: %s in %.1f s: %llu files, %llu copied (%llu MB), %llu linked%s%s%s\n",
             r == 0 ? "done" : r > 0 ? "interrupted" : "failed", secs, (unsigned long long)run.files, (unsigned long long)run.copied,
-            (unsigned long long)(run.copied_bytes >> 20), (unsigned long long)run.linked, (unsigned long long)run.errors,
+            (unsigned long long)(run.copied_bytes >> 20), (unsigned long long)run.linked, errs,
             r < 0 ? ": " : "", r < 0 ? last_error : "");
     emit();
 }
@@ -472,9 +490,11 @@ static void do_restore(void) {
         rres.nfailed++;
     }
     snprintf(rres.error, sizeof rres.error, "%s", r > 0 ? "backup.interrupted" : o.error);
-    fprintf(stderr, "backup: restored %d item(s) of %s: %llu files, %llu kept alongside, %llu replaced, %llu errors, %d item(s) failed\n",
-            n, id, (unsigned long long)o.files, (unsigned long long)o.kept_both, (unsigned long long)o.replaced,
-            (unsigned long long)o.errors, rres.nfailed);
+    char rerrs[80] = "";
+    if (o.errors || rres.nfailed)
+        snprintf(rerrs, sizeof rerrs, ", %llu errors, %d item(s) failed", (unsigned long long)o.errors, rres.nfailed);
+    fprintf(stderr, "backup: restored %d item(s) of %s: %llu files, %llu kept alongside, %llu replaced%s\n",
+            n, id, (unsigned long long)o.files, (unsigned long long)o.kept_both, (unsigned long long)o.replaced, rerrs);
     free(items);
     for (int i = 0; i < n; i++) free(rels[i]);
     emit();
@@ -601,15 +621,12 @@ static void *thread_main(void *arg) {
 int backup_start(const char *h, const char *u) {
     if (started || !h || !h[0] || !u) return -1;
     if (!realpath(h, home)) return -1;
-    snprintf(user, sizeof user, "%s", u);
-    for (char *p = user; *p; p++) if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-')) *p = '_';
+    /* the snapshots' folder's name, <host>-<user>: the same rules as the lordos-backup command reading it (bkcli.h) */
+    bkcli_user_part(u, user, sizeof user);
     char hn[64] = "lordos";
     gethostname(hn, sizeof hn - 1);
     hn[sizeof hn - 1] = 0;
-    size_t k = 0;
-    for (char *p = hn; *p && k < sizeof host - 1; p++)
-        host[k++] = ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p >= '0' && *p <= '9') || *p == '-') ? *p : '_';
-    host[k] = 0;
+    bkcli_host_part(hn, host, sizeof host);
     if (pathf(cfg_path, sizeof cfg_path, "%s/.config/lordos/backup.json", home)) return -1;
     pthread_condattr_t ca;
     pthread_condattr_init(&ca);
@@ -622,7 +639,7 @@ int backup_start(const char *h, const char *u) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    pthread_attr_setstacksize(&a, 512 << 10);
+    pthread_attr_setstacksize(&a, 1 << 20);           /* the walk takes about 1.3 KB per folder level (engine.c) */
     if (pthread_create(&t, &a, thread_main, NULL)) { close(efd); efd = -1; return -1; }
     started = 1;
     return 0;

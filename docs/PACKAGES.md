@@ -258,7 +258,7 @@ with a featured banner, then the AI shelf and a shelf per category; an app's pag
 (version, size, category, distribution). The hardware suggestions moved to their own page, **For this
 computer** (below). Store → Installed shows each native LordOS app's own version.
 
-**The origins' shape (in development; the latest release is 0.8.9.5; asked by the maintainer on 2026-11-23).** Every
+**The origins' shape (since 0.8.9.6; asked by the maintainer on 2026-11-23).** Every
 package system's section (GNU/Linux apps (Debian), Flathub apps, Web apps (PWA), LordOS apps: one name each, in the
 sidebar, the titles, the search fields and Installed's filters) opens on its shop with nothing above it. Its second
 column is **Installed** (that system's installed apps), **Settings** (`apps/store/sectionsettings.js` and each system's
@@ -269,7 +269,7 @@ that section ("Search Flathub apps"); Discover and Installed search every system
 search to Discover. Sections are `src:debian`, `src:flathub`, `src:web` and `src:lordos`, with `sub` null (the shop),
 a category, `installed` or `settings` (`apps/store/installedmodel.js`).
 
-**LordOS apps, LordOS's own store (in development; the latest release is 0.8.9.5).** Its shop lists LordOS's own
+**LordOS apps, LordOS's own store (since 0.8.9.6).** Its shop lists LordOS's own
 installable apps and components as cards, from `assets/store/lordos-apps.json` (`apps/store/lordosmodel.js` reads and
 checks it: a known `kind`, an id, a package name, an `open` that is an app id or a Store page; a new native app is an
 entry and its two texts, `store.native.<id>.name` and `.summary`, in every language). Kinds: `deb` (a package of
@@ -277,10 +277,55 @@ LordOS's repository: the usual package page, the plan and `pkg-install`), `catal
 own page: Disk Formats, licenses first) and `settings` (installed from Settings: the voices). The first four:
 `lordos-studio-camera`, `lordos-disk-formats`, `lordos-web` and the `lordos-voice-*` models. Studio Camera stays a
 hardware suggestion in For this computer, and Disk Formats stays in Commercial; hardware drivers (NVIDIA and the rest)
-stay in For this computer only, and `lordos-rclone` and `lordos-hwdata` aren't offered (every install has them). Its
+stay in For this computer only, and `lordos-rclone` and `lordos-hwdata` aren't offered (every install has them), nor `lordos-themes` (it comes with `lordos` as a recommendation). Since 0.8.9.6.3 the first two cards are Machines (`lordos-machines`) and Databases (`lordos-databases`), the optional apps (below). Its
 Installed lists the installed items (View, Open) and the installed `.lpk` apps (trust, Restore, Share, Remove, Open);
 the `.lpk` files in the home folder are listed under the shop's cards. Store → Installed lists the items too, under
 the LordOS apps filter. Links open an item's page with `{ page: 'lordos', native: '<id>' }`.
+
+### Optional LordOS apps
+
+(Since 0.8.9.6.3. Approved by the maintainer on 2026-11-29.) **Machines** and
+**Databases** are optional: a new system (the ISO, the Raspberry Pi image, `install.sh` on Debian) doesn't have them,
+and Store → LordOS apps offers each as a card (its own icon, Install, Open, Remove) at the top of the shop.
+
+- **What is optional is the programs, not the app.** `apps/machines` and `apps/databases` stay in every desktop's
+  bundle, verified with `code-manifest.json` like every native app. Their programs are two packages of LordOS's
+  repository: `lordos-machines` (`tools/iso/mkdeb-machines.sh`: `lord-vm`, `lord-vmdisplay`, `lord-vmunpack`,
+  `lord-pgpv`, the `machines`/`lordvm` command and its bash completion, `lord-vm-usb.so`, `lordos-venus-shim.so`, the
+  Guest Tools disc, the Windows guest tools and the GVT-g ROM on amd64, `assets/machines` with the makers' keys, and
+  the logind and tmpfiles settings) and `lordos-databases` (`tools/iso/mkdeb-databases.sh`: `lord-sql`). They are the
+  same files at the same paths `lordos` installed until 0.8.9.6.2; nothing about how they run changed (AGENTS.md:
+  the same helpers, sandboxes, admin actions and checks). `lordos-guest` stays in `lordos`: LordOS as a Machines guest
+  needs it. They carry no JavaScript, so neither has a code manifest; the root parts of Machines (lord-sessiond's
+  scopes, the admin helper's closed `vm-*` and `gpu-*` actions, the firewall's `lordos:machines`) stay in `lordos`, and
+  an action that needs one of the package's files (the download catalog) refuses without it.
+- **The manifest says so:** `"optional": { "package": "lordos-machines", "store": "machines" }` (`store`: its card in
+  `assets/store/lordos-apps.json`), and the app's `index.jsx` exports `available()`: `lord.vm.available()` (lord-vm and
+  lord-vmdisplay next to lord-server, with `bin_path`'s checks) or `lord.sql.available()` (lord-sql, `sql_available`).
+- **Not installed** (`sdk/optionalapps.js`, rules in `sdk/optionalappsmodel.js`): out of the launcher, the Dock (a pin
+  stays and comes back with the package), Hands' `open_app` and session restore; search lists it under Store as
+  "Install from the Store"; `wm.open`/`launchApp` (a `.lordvm` or `.lordgroup` folder in Files, Monitor's "Show in
+  Machines", Cleaner's Machines button, Sentinela) open no window and show a notice with Install, which opens the
+  item's Store page (`{ native: '<id>' }`). An app that is also deactivated asks to install first. Machines'
+  background work (the `machines` command's channel, start with the session, search of the machines, the guests' apps
+  in the launcher, Files' "Open with" a machine) starts only once the package is installed, also when the Store installs
+  it during the session: the Store's job ends with `refreshApps()`, which probes the optional apps again.
+- **Upgrades keep them.** `lordos` `Recommends: lordos-machines, lordos-databases` and `Breaks` their older versions;
+  each `Depends: lordos (= <version>)` and `Replaces`/`Breaks: lordos (<< <version>)`, so dpkg moves the files in either
+  unpack order. The Store's update installs the Recommends a new version adds (`server/src/pkg/resolve.c`
+  `enqueue_new_recommends`), as apt does: every system updated from 0.8.9.6.2 or older gets both, a person who removes
+  one keeps it removed (the next `lordos` recommends it already), and a new system never gets them by an update. The
+  images install no Recommends and don't name them. No migration: no file changes meaning, only owner.
+- **Removing** (the item's page, Remove): refused while a machine runs (the page says why; `prerm` refuses too, for
+  apt). `lordos-machines`' `postrm` deletes root's cache of downloaded installer images and checksum lists
+  (`/var/lib/lordos/machines`) and the kvm udev rule only while it says what LordOS writes, and reloads logind. It never
+  touches a home folder: the machines in `~/Machines`, their settings and keys stay and come back with the package. A
+  graphics card given to Machines in Settings → Graphics cards keeps its role until it is changed there (it needs a
+  restart, so a package removal doesn't change it). Removing `lordos-databases` keeps the favorites
+  (`~/.config/lordos/databases`) and their passwords in the keyring.
+- Tests: `server/tests/mkdeb_optional_test.sh` (the three packages from the tree: no file in two, the control fields,
+  dpkg's upgrade in a scratch root, `--check-code` with both unpacked, the maintainer scripts on a fake root),
+  `optional_apps_test.mjs`, `optional_apps_scene.mjs` (Flow, Classic, Workspaces) and `store_lordos_test.mjs`.
 
 **Web apps in the Store (0.8.8.8).** The Web apps section lists the web app catalog
 (`assets/webapps/catalog.json`, 37 apps), and Discover shows a web apps banner and shelf after the AI

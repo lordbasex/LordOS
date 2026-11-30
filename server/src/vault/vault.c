@@ -448,6 +448,12 @@ static int fido_start(Chan *c, uint32_t id, int kind, int vi, const Vj *j, int o
 
 /* ================= requests ================= */
 
+/* an entry for the generic operations: a sealed keyring item (vmodel.h vm_owner_sealed) is not there for them */
+static VEntry *find_open(const VModel *m, const char *eid) {
+    VEntry *e = vm_find(m, eid);
+    return e && !e->sealed ? e : NULL;
+}
+
 static int vault_of(const Vj *j) {
     int k = vj_get(j, 0, "v");
     return vj_streq(j, k, "login") ? V_LOGIN : V_MAIN;
@@ -671,7 +677,7 @@ static void op_report(Chan *c, uint32_t id, Vault *v, const VMsg *m) {
     for (int i = 0; i < v->m.n; i++) {
         VEntry *e = v->m.e[i];
         const char *pw = vm_field(e, "password");
-        if (e->trash || !pw || !pw[0]) continue;
+        if (e->trash || e->sealed || !pw || !pw[0]) continue;
         double bits;
         int sc = vg_strength(pw, &bits);
         int rank = vg_common_rank(pw);
@@ -692,15 +698,15 @@ static void op_report(Chan *c, uint32_t id, Vault *v, const VMsg *m) {
     static const uint8_t zero[16];
     for (int i = 0; seen && i < v->m.n; i++) {
         VEntry *e = v->m.e[i];
-        if (seen[i] || e->trash || !memcmp(e->pwhash, zero, 16)) continue;
+        if (seen[i] || e->trash || e->sealed || !memcmp(e->pwhash, zero, 16)) continue;
         int cnt = 0;
-        for (int k = i + 1; k < v->m.n; k++) if (!seen[k] && !v->m.e[k]->trash && !memcmp(v->m.e[k]->pwhash, e->pwhash, 16)) cnt++;
+        for (int k = i + 1; k < v->m.n; k++) if (!seen[k] && !v->m.e[k]->trash && !v->m.e[k]->sealed && !memcmp(v->m.e[k]->pwhash, e->pwhash, 16)) cnt++;
         if (!cnt) continue;
         vb_sep(&b);
         vb_open(&b, '[');
         vb_sep(&b); vb_str(&b, e->id);
         for (int k = i + 1; k < v->m.n; k++)
-            if (!seen[k] && !v->m.e[k]->trash && !memcmp(v->m.e[k]->pwhash, e->pwhash, 16)) { seen[k] = 1; vb_sep(&b); vb_str(&b, v->m.e[k]->id); }
+            if (!seen[k] && !v->m.e[k]->trash && !v->m.e[k]->sealed && !memcmp(v->m.e[k]->pwhash, e->pwhash, 16)) { seen[k] = 1; vb_sep(&b); vb_str(&b, v->m.e[k]->id); }
         vb_close(&b, ']');
     }
     free(seen);
@@ -711,7 +717,7 @@ static void op_report(Chan *c, uint32_t id, Vault *v, const VMsg *m) {
     for (int i = 0; i < v->m.n; i++) {
         VEntry *e = v->m.e[i];
         const char *pw = vm_field(e, "password");
-        if (e->trash || !pw || !pw[0]) continue;
+        if (e->trash || e->sealed || !pw || !pw[0]) continue;
         int64_t since = e->pwch ? e->pwch : e->created;
         int days = (int)((now - since) / 86400);
         int limit = e->rotate > 0 ? e->rotate : 365;
@@ -730,7 +736,7 @@ static void op_report(Chan *c, uint32_t id, Vault *v, const VMsg *m) {
         for (int i = 0; i < v->m.n; i++) {
             VEntry *e = v->m.e[i];
             const char *pw = vm_field(e, "password");
-            if (e->trash || !pw || !pw[0]) continue;
+            if (e->trash || e->sealed || !pw || !pw[0]) continue;
             long n = vg_hibp_lookup(hibp, pw);
             if (n < 0) break;
             if (!n) continue;
@@ -758,7 +764,7 @@ static void op_totp(Chan *c, uint32_t id, Vault *v, const Vj *j) {
     vb_open(&b, '[');
     for (int i = 0; i < v->m.n; i++) {
         VEntry *e = v->m.e[i];
-        if (e->trash) continue;
+        if (e->trash || e->sealed) continue;
         if (vj_type(j, ids) == VJ_ARR) {
             int want = 0;
             for (int a = 0, k = ids + 1; a < j->t[ids].count && !want; a++, k = j->t[k].next) if (vj_streq(j, k, e->id)) want = 1;
@@ -808,7 +814,7 @@ static void op_qr(Chan *c, uint32_t id, Vault *v, const Vj *j) {
     vj_getsbuf(j, 0, "id", eid, sizeof eid);
     if (eid[0]) {
         if (!need_unlocked(c, id, v)) { vb_free(&txt); return; }
-        VEntry *e = vm_find(&v->m, eid);
+        VEntry *e = find_open(&v->m, eid);
         if (!e) { vb_free(&txt); reply_err(c, id, "not-found"); return; }
         const char *ssid = vm_field(e, "ssid"), *pw = vm_field(e, "password"), *sec = vm_field(e, "security"), *hid = vm_field(e, "hidden");
         const char *T = !sec || !sec[0] ? "WPA" : (!strncasecmp(sec, "wep", 3) ? "WEP" : !strncasecmp(sec, "none", 4) || !strncasecmp(sec, "open", 4) || !strcmp(sec, "nopass") ? "nopass" : "WPA");
@@ -1003,7 +1009,7 @@ static void op_att(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j, 
     char eid[40] = "", aid[40] = "";
     vj_getsbuf(j, 0, "id", eid, sizeof eid);
     vj_getsbuf(j, 0, "att", aid, sizeof aid);
-    VEntry *e = vm_find(&v->m, eid);
+    VEntry *e = find_open(&v->m, eid);
     if (!e) { reply_err(c, id, "not-found"); return; }
     if (!strcmp(op, "att-add")) {
         if (m->nfds < 1) { reply_err(c, id, "no-file"); return; }
@@ -1257,7 +1263,7 @@ static void op_export_csv(Chan *c, uint32_t id, Vault *v, const VMsg *m) {
     memset(&L, 0, sizeof L);
     for (int i = 0; i < v->m.n; i++) {
         VEntry *e = v->m.e[i];
-        if (e->trash) continue;
+        if (e->trash || e->sealed) continue;
         ImpEntry *ie = imp_add(&L);
         if (!ie) break;
         ie->title = imp_strdup(e->title);
@@ -1357,7 +1363,7 @@ static void op_import_vault(Chan *c, uint32_t id, Vault *v, const Vj *j, const V
     int count = 0;
     for (int i = 0; i < om.n; i++) {
         VEntry *e = om.e[i];
-        if (vm_find(&v->m, e->id)) continue;                   /* already there (same entry) */
+        if (vm_find(&v->m, e->id) || e->sealed) continue;      /* already there (same entry), or a sealed item */
         VjB b; vb_init(&b);
         vm_entry_json(&b, e, 1, 0);
         Vj ej; VEntry *ne = NULL; char err[64];
@@ -1487,7 +1493,8 @@ static void op_slot(Chan *c, uint32_t id, Vault *v, const char *op, const Vj *j,
 
 /* ---- dispatch ---- */
 
-static void handle_request(Chan *c, VMsg *m) {
+/* own: a VW_SREQ on the system channel (lord-server's own C code, never JS; vwire.h) */
+static void handle_request(Chan *c, VMsg *m, int own) {
     Vj j;
     if (vj_parse(&j, m->json, m->len) || vj_type(&j, 0) != VJ_OBJ) { vj_free(&j); reply_err(c, m->id, "bad-json"); return; }
     char op[32] = "";
@@ -1520,14 +1527,14 @@ static void handle_request(Chan *c, VMsg *m) {
         vb_close(&b, '}');
         reply(c, id, &b);
     }
-    else if (keyring_handle(c, id, op, &j)) { /* kr-* */ }
+    else if (keyring_handle(c, id, op, &j, own)) { /* kr-* */ }
     else if (!strcmp(op, "qr")) op_qr(c, id, v, &j);
     else if (!need_unlocked(c, id, v)) { /* replied "locked" */ }
     else if (!strcmp(op, "list")) op_list(c, id, v);
     else if (!strcmp(op, "get")) {
         char eid[40] = "";
         vj_getsbuf(&j, 0, "id", eid, sizeof eid);
-        VEntry *e = vm_find(&v->m, eid);
+        VEntry *e = find_open(&v->m, eid);
         if (!e) reply_err(c, id, "not-found");
         else { VjB b; vb_init(&b); vb_open(&b, '{'); vb_kb(&b, "ok", 1); vb_key(&b, "entry"); vm_entry_json(&b, e, vj_getb(&j, 0, "reveal", 0), vj_getb(&j, 0, "hist", 0)); vb_close(&b, '}'); reply(c, id, &b); }
     }
@@ -1536,7 +1543,7 @@ static void handle_request(Chan *c, VMsg *m) {
         vj_getsbuf(&j, 0, "id", eid, sizeof eid);
         vj_getsbuf(&j, 0, "k", k, sizeof k);
         int idx = (int)vj_getn(&j, 0, "i", 0);
-        VEntry *e = vm_find(&v->m, eid);
+        VEntry *e = find_open(&v->m, eid);
         const char *val = NULL;
         for (int f = 0, seen = 0; e && f < e->nf; f++) if (!strcmp(e->f[f].k, k) && seen++ == idx) { val = e->f[f].v; break; }
         if (!val) reply_err(c, id, "not-found");
@@ -1545,14 +1552,18 @@ static void handle_request(Chan *c, VMsg *m) {
     else if (!strcmp(op, "save")) {
         int et = vj_get(&j, 0, "entry");
         VEntry *e = NULL;
-        char err[64];
-        if (vm_upsert(&v->m, &j, et, &e, err, sizeof err)) reply_err(c, id, err);
+        char err[64], eid[40] = "";
+        if (vj_type(&j, et) == VJ_OBJ) vj_getsbuf(&j, et, "id", eid, sizeof eid);
+        VEntry *cur = eid[0] ? vm_find(&v->m, eid) : NULL;
+        /* a sealed item is neither changed nor made here (only keyring.c's kr-set by its own owner) */
+        if ((cur && cur->sealed) || vm_ui_sealed(&j, et)) reply_err(c, id, "not-found");
+        else if (vm_upsert(&v->m, &j, et, &e, err, sizeof err)) reply_err(c, id, err);
         else after_change(v, c, id, e);
     }
     else if (!strcmp(op, "trash") || !strcmp(op, "restore") || !strcmp(op, "purge") || !strcmp(op, "fav") || !strcmp(op, "archive")) {
         char eid[40] = "";
         vj_getsbuf(&j, 0, "id", eid, sizeof eid);
-        VEntry *e = vm_find(&v->m, eid);
+        VEntry *e = find_open(&v->m, eid);
         if (!e) { reply_err(c, id, "not-found"); vj_free(&j); return; }
         if (!strcmp(op, "purge")) { vm_remove(&v->m, eid); e = NULL; }
         else if (!strcmp(op, "trash")) e->trash = now_s();
@@ -1564,7 +1575,7 @@ static void handle_request(Chan *c, VMsg *m) {
         after_change(v, c, id, e);
     }
     else if (!strcmp(op, "empty-trash")) {
-        for (int i = v->m.n - 1; i >= 0; i--) if (v->m.e[i]->trash) vm_remove(&v->m, v->m.e[i]->id);
+        for (int i = v->m.n - 1; i >= 0; i--) if (v->m.e[i]->trash && !v->m.e[i]->sealed) vm_remove(&v->m, v->m.e[i]->id);
         after_change(v, c, id, NULL);
     }
     else if (!strcmp(op, "set-meta") || !strcmp(op, "set-cats") || !strcmp(op, "set-tags")) {
@@ -1739,7 +1750,8 @@ int main(void) {
                     break;
                 }
                 if (msg.kind == VW_CTL && c->role == ROLE_SYSTEM) handle_ctl(c, &msg);
-                else if (msg.kind == VW_REQ) handle_request(c, &msg);
+                else if (msg.kind == VW_REQ) handle_request(c, &msg, 0);
+                else if (msg.kind == VW_SREQ && c->role == ROLE_SYSTEM) handle_request(c, &msg, 1);
                 vw_msg_free(&msg, &smalloc);
             }
         }

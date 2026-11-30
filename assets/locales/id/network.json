@@ -156,5 +156,22 @@
   "wifi.currentLabel": "{ssid} — Terhubung",
   "wifi.connect": "Hubungkan",
   "wifi.notInRange": "Di luar jangkauan",
-  "wifi.knownFooter": "LordOS bergabung sendiri ke jaringan tersimpan saat berada dalam jangkauan. Lupakan menghapus jaringan dan kata sandinya dari komputer ini."
+  "wifi.knownFooter": "LordOS bergabung sendiri ke jaringan tersimpan saat berada dalam jangkauan. Lupakan menghapus jaringan dan kata sandinya dari komputer ini.",
+  "wifi.joinHidden": "Gabung ke jaringan tersembunyi…",
+  "wifi.hiddenTitle": "Gabung ke jaringan tersembunyi",
+  "wifi.hiddenHint": "Jaringan tersembunyi tidak menyiarkan namanya. Ketik nama persis seperti yang diatur di router, termasuk huruf besar.",
+  "wifi.ssid": "Nama jaringan",
+  "wifi.security": "Keamanan",
+  "wifi.secNone": "Tidak ada",
+  "wifi.secWpa2": "WPA2-Personal",
+  "wifi.secWpa3": "WPA3-Personal",
+  "wifi.secMixed": "WPA2/WPA3-Personal",
+  "wifi.hiddenTag": "tersembunyi",
+  "wifi.errSsidEmpty": "Ketik nama jaringan.",
+  "wifi.errSsidChars": "Nama jaringan berisi karakter yang tidak dapat digunakan.",
+  "wifi.errSsidLong": "Nama jaringan terlalu panjang: paling banyak 32 byte (huruf beraksen dan emoji memakai lebih dari satu).",
+  "wifi.errSecurity": "Pilih keamanan jaringan.",
+  "wifi.errPassChars": "Kata sandi berisi karakter yang tidak dapat digunakan.",
+  "wifi.errPassShort": "Kata sandi perlu setidaknya 8 karakter.",
+  "wifi.errPassLong": "Kata sandi terlalu panjang untuk keamanan ini."
 }

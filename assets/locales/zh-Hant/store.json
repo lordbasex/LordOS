@@ -364,5 +364,16 @@
   "settings.webManage": "每個網頁 App 的設定檔、權限與佔用空間",
   "settings.flathubOff": "在商店中關閉 Flathub。從 Flathub 安裝的 App 會保留。",
   "updates.qemuTitle": "已暫停的虛擬機在此更新後可能無法繼續({count})",
-  "updates.qemuText": "此更新會改變 QEMU,由某個 QEMU 版本儲存的工作階段可能無法在另一個版本中載入。請先關閉這些虛擬機,或在它們啟動時選擇「仍然繼續」或「捨棄儲存的狀態」。"
+  "updates.qemuText": "此更新會改變 QEMU,由某個 QEMU 版本儲存的工作階段可能無法在另一個版本中載入。請先關閉這些虛擬機,或在它們啟動時選擇「仍然繼續」或「捨棄儲存的狀態」。",
+  "native.aiImage.name": "LordOS AI 影像工具",
+  "native.aiImage.summary": "將圖片放大四倍並保留細節（Real-ESRGAN），直接在你的電腦上完成。",
+  "native.machines.name": "虛擬機器",
+  "native.machines.summary": "在視窗中執行其他作業系統，每台機器都在自己的沙箱中。",
+  "native.databases.name": "資料庫",
+  "native.databases.summary": "MySQL 和 MariaDB 用戶端：喜好項目、結構、內容、查詢和主控台，每個連線都在自己的沙箱中。",
+  "native.cat.system": "系統",
+  "native.cat.development": "開發",
+  "native.cat.media": "媒體",
+  "native.cat.voice": "語音",
+  "native.machinesRunning": "有虛擬機器正在執行。移除前請先在「虛擬機器」中將它關機：移除絕不會停止正在執行的機器。"
 }

@@ -2,7 +2,7 @@
 // Artificial intelligence, the store around Lumo. Lumo with its five pieces and "Talk to Lumo" disabled, the search and
 // its filters with counts, "What Lumo can do" (Sentinela's card opens its page), the capabilities as cards, the Voice
 // capability page (reading aloud, the language's models and voices, own voices), a model's sheet, the Brain page and
-// a coming-soon sheet (Image: the before and after), a search. Screenshots of each; run it in Arabic too for right to
+// Image's sheet (Real-ESRGAN: install, Enhance a picture…, the before and after), a search. Screenshots of each; run it in Arabic too for right to
 // left. Lines start with "APP-SCENE".
 (function () {
   const sdk = globalThis.__lordos.require('@lordos/sdk');
@@ -131,7 +131,7 @@
       key('Escape', 1);
       await sleep(800);
     }
-    // Image: coming soon, the before and after
+    // Image: Real-ESRGAN's card, its install and its try
     sdk.wm.open('settings', { args: { section: 'ai', page: 'img', nonce: Date.now() } });
     await sleep(2000);
     const esr = textId('Real-ESRGAN x4');
@@ -139,7 +139,12 @@
       click(esr);
       await sleep(1800);
       const sh = shownTexts();
-      step('Real-ESRGAN sheet: coming soon, before and after, no install', sh.includes(t('state.soon')) && sh.includes(t('try.compare')) && !sh.includes(t('install', { size: '64 MB' })) && !sh.includes(t('install', { size: '64.0 MB' })));
+      // (lord-upscale, 0.8.9.6.3) a real card: installed with its Remove, or downloadable with Install · its size; the
+      // "Enhance a picture…" try and the before and after either way
+      const inst = sdk.upscaleModels().includes('x4plus');
+      step('Real-ESRGAN sheet: its state, install or remove, Enhance a picture, before and after', !sh.includes(t('state.soon'))
+        && sh.includes(t(inst ? 'state.installed' : 'state.cloud')) && (inst || sh.includes(t('install', { size: sdk.formatBytes(32.7e6) })))
+        && sh.includes(t('try.enhance')) && sh.includes(t('try.compare')));
       await shot('image-sheet');
       key('Escape', 1);
       await sleep(800);

@@ -362,7 +362,9 @@ after its id plus a suffix (LibreOffice's `org.libreoffice.LibreOffice.writer.de
 nothing else: they are no apps of their own, and the file opens in the app by its id (ws170 QA BUG-22). Not done in phase 1: Settings →
 Default Apps doesn't offer Flatpak apps (`apps_default_for` reads only Linux apps), and MIME aliases aren't resolved
 for them either (an app that declares `audio/wav` isn't offered for a `.wav`, which the system calls
-`audio/vnd.wave`; the same holds for Linux apps).
+`audio/vnd.wave`; the same holds for Linux apps). Since 0.8.9.6.3 a file whose folder is read-only in the app's view goes
+to the app as a copy in its own `~/.var/app/<id>`, with no `--filesystem` grant, and is put back atomically ("The lent
+folder for Open with", Problem 3's follow-ups).
 
 ## Problem 3: permissions
 
@@ -469,12 +471,12 @@ callers are Linux apps outside Flatpak; none of them identifies a Flatpak app ye
 | Interface | Status | What it does in LordOS |
 |---|---|---|
 | `org.freedesktop.portal.Settings` | served (0.8.6) | dark or light mode, accent, contrast, title bar buttons, GTK 3 theme, fonts and their antialiasing (since 0.8.9.5, "Fonts" below); `SettingChanged` live |
-| `org.freedesktop.portal.FileChooser` | served (version 3 in development; 2 until 0.8.9.5-beta) | `OpenFile`, `SaveFile`: the shell's own file dialog, the answer only to the app that asked |
+| `org.freedesktop.portal.FileChooser` | served (version 3 since 0.8.9.6; 2 until 0.8.9.5-beta) | `OpenFile`, `SaveFile`: the shell's own file dialog, the answer only to the app that asked |
 | `org.freedesktop.portal.OpenURI` | served (version 3; 0.8.8.8) | `OpenURI` (http and https to the default browser, only an address every URL parser reads the same way: printable ASCII, no backslash, no user info, no `%` in the host, a numeric host only as a dotted IPv4, so the question names the host the browser goes to; a `file://` address like `OpenFile`), `OpenFile` and `OpenDirectory` with the file as an fd, used only for its name: it must still name the same file, inside the home folder or the user's disks, outside `fsops_protected`, and opening never takes an executable or a `.desktop` file. Its device, inode and type are kept and checked again right before it opens (`portalcheck.c`), so a file swapped while the question was up is refused. Opened the way LordOS opens everything else (`sdk/sysopen.js`); an app that is not the one with the keyboard (the bus's pid against the focused Wayland client's, or the same app scope) makes the person confirm it first |
 | `org.freedesktop.portal.Inhibit` | served (version 1; 0.8.8.8) | `Inhibit` with the idle or suspend flag counts as the compositor's idle inhibition (`wl_idle_inhibited()`, the screen-off, lock and sleep timers); released by `Request.Close` or when the caller leaves the bus. Logout and user-switch flags are accepted and do nothing; no `CreateMonitor` |
 | `org.freedesktop.portal.GlobalShortcuts` | served (version 1; 0.8.8.8) | `CreateSession`, `BindShortcuts`, `ListShortcuts`; `Activated` and `Deactivated` (press and release, for push-to-talk) and `ShortcutsChanged`, sent only to the connection that opened the session and only while it is bound. Nothing is bound until the person answers LordOS's own sheet; never a ❖ combination or a key LordOS keeps; a bound key goes only to that app. Decisions kept per app scope in `~/.config/lordos/global-shortcuts.json` (`fsops_protected`), changed or forgotten in Settings → Keyboard ([SHORTCUTS.md](SHORTCUTS.md), "Linux apps' global shortcuts") |
 | `org.freedesktop.ScreenSaver` (own bus name) | served (0.8.8.8) | `Inhibit`/`UnInhibit` with a cookie, the same hold, and `GetActive`; released when the caller leaves the bus |
-| `org.freedesktop.portal.Notification` | served (version 1; 0.8.9.6.2, approved by the maintainer 2026-11-27 with limits) | For Flatpak apps only (native apps use `org.freedesktop.Notifications`, `server/src/hw/notifyd.c`): `AddNotification` and `RemoveNotification`. The caller is known only by its root-owned `app-lordos-fp-<id>.scope`; any other caller, and an app with "no notifications", is not shown. The banner is the Notifications server's (same shell code, Settings → Notifications, Do Not Disturb), named and drawn with the icon of the app's own installed export; the `icon` it sends is read past. Title and body as plain text; at most three buttons as plain labels; their action names stay in lord-server and come back only as `ActionInvoked(app_id, id, action, [])` to the connection that added it. No targets, sounds, categories or other methods |
+| `org.freedesktop.portal.Notification` | served (version 1; 0.8.9.6.2, approved by the maintainer 2026-11-27 with limits) | For Flatpak apps only (native apps use `org.freedesktop.Notifications`, `server/src/hw/notifyd.c`): `AddNotification` and `RemoveNotification`. The caller is known only by its root-owned `app-lordos-fp-<id>.scope`; any other caller, and an app with "no notifications", is not shown. The banner is the Notifications server's (same shell code, Settings → Notifications, Do Not Disturb), named and drawn with the icon of the app's own installed export; the `icon` it sends is read past. Title and body as plain text; at most three buttons as plain labels; their action names stay in lord-server and come back only as `ActionInvoked(app_id, id, action, [target])` to the connection that added it. Each button may carry one string `target` (0.8.9.6.3, approved 2026-11-28; GNOME Clocks' alarm Stop): at most 256 bytes of valid UTF-8 without control characters, else the button is dropped; never shown, never in the shell's event, only in that app's `ActionInvoked`. No default-action targets, sounds, categories or other methods |
 | `org.freedesktop.portal.ScreenCast` | served (version 4; 0.8.8.8) | `CreateSession`, `SelectSources` (monitor and window, one or several, the pointer hidden or drawn into the picture; the cursor as metadata isn't offered), `Start` and `OpenPipeWireRemote`, and the `Session` object (`Close`, `Closed`). `Start` shows LordOS's own chooser: the displays and the open windows with a picture of each and the name of the app asking; nothing is shared until the person picks, Cancel answers 1, and an app with "no screen capture" is answered 2 without a question. `persist_mode` gives an app LordOS verified a restore token kept only in memory, valid 10 s and once, revoked by Stop or a lock ("Screenshots and the screen-share token", below); nothing is ever written. The streams come from the sandboxed `lord-screencast` (`server/src/cast/`); the fd `OpenPipeWireRemote` returns is a PipeWire connection that can see only the session's streams. While it runs, the sharing indicator shows it with a Stop; Stop, a lock, the app's `Close` or the app leaving the bus end it. See `WAYLAND.md`, "Sharing a screen or a window" |
 | Documents, Flatpak (sub-sandboxes) | not served | see below and E5 |
 | Screenshot, Camera | never offered | they would hand out the screen or the camera (see A) |
@@ -699,7 +701,7 @@ above, so nothing about where data comes from changed:
   `lord.flatpak.catalog()` gives it as `updated` (seconds). The model ignores a date before 2000, more than a day in
   the future or not a whole number. On the catalog of 2026-11-22 every one of the 3381 x86-64 apps has one.
 
-### Settings in the section's second column (in development; the latest release is 0.8.9.5)
+### Settings in the section's second column (since 0.8.9.6)
 
 Asked by the maintainer on 2026-11-23: the shop opens straight on its banner. The section's description, **Only apps
 verified by Flathub** (with how many it hides), Flathub's rankings, **Refresh** and **Turn off** moved to **Settings**,
@@ -708,7 +710,7 @@ in the title bar, next to the search, whose field says "Search Flathub apps" and
 section is called **Flathub apps** in the sidebar, the titles and Installed's filter. Installed no longer repeats the
 description.
 
-### Installed in the section's second column (in development; the latest release is 0.8.9.5)
+### Installed in the section's second column (since 0.8.9.6)
 
 The maintainer asked on 2026-11-23 that each package system's section open on its shop and keep its installed apps
 apart, the way the Store's own sidebar has Installed among its pages. The section's second column now starts with
@@ -870,6 +872,13 @@ network exceptions:
   a number from a closed list of six paths on `flathub.org:443` only, through the `flathub` connector
   (`lordos-net-flathub.scope`, `lordos:flathub`), no redirect, 1 MB, once a day per list, only app ids back
   ("Rankings from Flathub's API" above).
+- **E11 (approved by the maintainer on 2026-11-29). Folders an app may change**: per app, folders outside the person's
+  own ones that its read-only home view binds writable at launch (and `--filesystem=<folder>`; also for a Spawn of the
+  app, never for a sub-sandbox started with `flatpak-spawn --sandbox`, which gets no folder at all), asked the first time in
+  Files ("Open with", "Let a Flatpak App Save Here…") or added in Settings → Flatpak, kept in
+  `~/.config/lordos/flatpak-folders.json` (protected, written only by lord-server from the person's own answers, every
+  field checked again when read); never the home, a hidden, protected or sensitive folder or an ancestor of one, never a
+  link ("Folders an app may change" below).
 
 Not requested now: **E8**, lord-server serving `org.freedesktop.portal.*` interfaces to Flatpak apps
 (portal option B, identity by cgroup), which gets its own review in a later phase. OpenURI and Inhibit
@@ -1224,9 +1233,160 @@ in every instance), and exactly that is mounted in its running view:
   over it fails with `EBUSY`). "Write limited to that name" is the decision. An app that writes the file in place (most
   GTK and Qt apps through the portal's answer, `fpportal-probe`) saves normally. Not yet measured with a real app that
   renames.
+  For "Open with" such apps get a lent copy instead (below, "The lent folder for Open with").
 
 Tested by `build/sandbox-lend-test` (a fake app, also inside bubblewrap with the grant made after it started) and
 `build/portal-cast-test`; end to end with `build/fpportal-probe` inside a real Flatpak sandbox (below).
+
+### The lent folder for "Open with" (decided 2026-11-28, for 0.8.9.6.3)
+
+Found by the QA of ws174 on the maintainer's PC: a document opened with LibreOffice (Flatpak) from Files' "Open with" in
+a folder outside the person's folders opened read-only. The home is read-only in the app's view but for
+`~/.var/app/<id>`, the person's folders of `user-dirs.dirs` and the opened file itself, and LibreOffice saves by writing
+a temporary file next to the document and renaming it over it, after creating its `.~lock.<name>#` there: neither is
+possible in a read-only folder. Lending the file alone as a bind mount (as the FileChooser does) breaks the rename too
+(`EBUSY` on a mount point). The maintainer chose to lend the document through a folder of the app's own, as Flatpak's
+document portal does, over making the original's folder writable: its other files stay out of the app's reach.
+
+Built in `server/src/fplent.c` (`fplent.h`), with the launcher's side in `apps.c` (`flatpak_needs_lend`) and the command
+line in `fpak.c` (`FpakRun.lent`):
+
+- **When.** "Open with" of a regular file under the home whose folder isn't writable in the app's view (not under
+  `~/.var/app/<id>` or one of the person's folders), that the launcher would lend writable (`apps_grant_ok`: canonical,
+  not protected, not sensitive, no hidden segment), owned by the person, with one name and at most 256 MB. Anything
+  else opens as before: a file in a writable folder in place, outside the home as Flatpak grants, one lent read-only
+  read-only.
+- **The copy.** `lord-server` makes `~/.var/app/<id>/lordos-lent/<token>/<name>` (the token 128 random bits; each step
+  opened with `openat2` and no link on the way, owned by the person; the copy `O_EXCL`, 0600, the original's times) and
+  starts `flatpak run … <id> <that path>` with no `--filesystem` grant at all: Flatpak always gives the app its own
+  `~/.var/app/<id>`. The app never sees the original's folder or a sibling. A second "Open with" of the same file to the
+  same app reuses the copy. LibreOffice's second launch hands the path to the first instance, which sees the same copy
+  (the same real folder in every view of the app).
+- **Putting it back.** The copy's folder is watched with inotify (`IN_CLOSE_WRITE`, `IN_MOVED_TO` on the copy's name).
+  1.5 s after the app's last write, and once more when it exits, the copy is put back: the original's folder is opened
+  again with no link on the way and the policy checked again on its canonical path; a new file `.lordos-lent-<random>.tmp`
+  is written there (`copy_file_range`), given the original's mode and group and `fsync`'d, then exchanged with the
+  original in one `renameat2(RENAME_EXCHANGE)`, and the old file is unlinked only if it is the very one lent (device,
+  inode, size, modification time); otherwise they are exchanged back. Where the exchange isn't supported (vfat) the
+  original is checked once more and replaced by a plain rename. The folder is `fsync`'d. A copy that changes while it is
+  read is read again after the quiet time. The original's `user.*` extended attributes are copied onto the new file where
+  the filesystem has them; ACLs and other namespaces are not.
+- **The original changed meanwhile, or is gone:** both are kept. The app's version is saved next to it as
+  `<name> (from <App>)<.ext>` (`flathub.lent.keptName`, in the person's language; numbered when taken, never over a
+  file: `RENAME_NOREPLACE`), the person gets a notification with **Show**, and the app's later saves go to that file.
+- **When the app exits.** Every instance of a Flatpak app runs in its root-owned `app-lordos-fp-<id>.scope`; the app has
+  exited when that cgroup's `cgroup.events` says `populated 0` (watched with inotify; never process names). A scope that
+  never had a process 60 s after the launch counts as exited. Then the copy, the app's lock and temporary files and the
+  folder are removed (no link followed), and the record.
+- **What else the app saved there goes to the Trash** (found by the ws185 QA, 2026-11-29). An app's own file dialog
+  starts in the document's folder, here the lent folder, which is writable: a "Save As" with another name or format
+  lands next to the copy. Before the folder is removed, every other regular file or folder in it that isn't hidden (the
+  lock file, temporary files), empty, a link or a file with a second name, and is the person's, goes to the person's
+  Trash (`trash_extras`), and the person is told once (event `trashed`, "Files {app} saved next to “{name}” are in the
+  Trash", with **Show**). If one can't go, nothing of the folder is removed. They are never written in the original's
+  folder: only the copy's name is.
+- **When it can't be put back** (the folder became read-only, the disk is full…): the person is told once per failing
+  streak, the copy stays, and the next save tries again. At exit such a copy is kept and offered in a sticky
+  notification: **Recover** (put it back with the same rules, a kept version when the original changed) or **Move to
+  Trash** (the copy, never deleted outright).
+- **Records and crashes.** Each lent copy has a record in `~/.local/share/lordos/lent/<token>` (in `fsops_protected`:
+  no app writes it; Flatpak apps never see `~/.local/share/lordos`): the app, the original's path and what it was, the
+  copy as last put back. At the next start a record whose copy has nothing new (or the same text as the original) is
+  removed silently; the others are offered for recovery as above. A record is checked like anything from outside: the
+  app id, canonical paths under the home, the kept version always in the original's own folder.
+- **Refused, and why it is said:** a file on a network or cloud mount (NFS, SMB, FUSE such as rclone or sshfs, 9p…;
+  only local filesystems whose rename is atomic are accepted) and one over 256 MB open as before, read-only for such
+  apps, with a notification saying why and to copy it to Documents to edit it.
+- **Limits.** Never anything but that one name (or its kept version) is written in the original's folder; never a path
+  the app names; nothing runs with more than `lord-server`'s own user rights (no new privilege, no admin action).
+
+- **Never on the compositor's thread.** The copy for the app, every put-back (the temporary file, `fsync`, the exchange),
+  the scan of old records (which may compare a copy with its original) and the removals run in one worker thread of
+  `lord-server` with a job queue; the main thread only opens, stats and decides (the policy checks that read
+  `lord-server`'s state run there, before a job is queued), and the inotify and cgroup watches stay on it. Results come
+  back through an eventfd in `fplent_fd()` (an epoll fd with the inotify one) and are applied by `fplent_dispatch`. One
+  job per copy at a time: a save noted meanwhile is put back after it. "Open with" therefore starts the app when its copy
+  is ready (`lent_ready` in `apps.c`), not when the person picks it; Recover and Move to Trash are queued too and only a
+  failure comes back (`recover-failed`, `discard-failed`).
+
+Tested by `build/fplent-test` (71 checks: the refusals, the copy alone in its folder, a save put back as a new inode with
+the mode kept and the siblings untouched, the original changed, a put-back that fails and is retried, the app's exit
+with its lock file, a Save As with another name and a folder made in the lent folder sent to the Trash at exit, a failed put-back at exit recovered, a crash with three copies (offered, removed silently, sent to
+the Trash), an invalid record, the reused copy, the name template, a link or a second name swapped in for the copy, a
+launch that never started; with a disk slowed to 100 ms per MB, an 8 MB lend and put-back that return at once while the
+loop keeps turning (81 turns, the longest 0.0 ms, the copy 0.8 s); the original's `user.*` attribute kept), with a fake scope and a fake Flatpak-like app that saves as LibreOffice does, and by
+`build/fpak-test` (the copy's path is the only argument after the id, never with `--filesystem`, and only in that app's
+own lent folder). Not yet checked with LibreOffice itself on a VM.
+
+### Folders an app may change (approved by the maintainer on 2026-11-29, for 0.8.9.6.3)
+
+Found by the ws185 QA on the maintainer's PC: a new LibreOffice (Flatpak) document saved from its Save dialog into a
+folder of the home outside `user-dirs.dirs` failed with "access denied". Not a portal problem: LibreOffice's GTK 3 plugin
+(`libvclplug_gtk3lo.so`, the only one in the Flathub build besides `gen`) uses an in-process `GtkFileChooserDialog`, never
+`GtkFileChooserNative` or `org.freedesktop.portal.FileChooser` (no reference to either in any of its libraries), so it
+browses its own view and writes there directly, and in the view the home is read-only (`home_ro`, E2) but for
+`~/.var/app/<id>`, the person's folders and an opened path: `touch` in such a folder inside the running app's mount
+namespace gave `EROFS`. LordOS sees no request it could answer with a lend.
+
+So the person may let **one app change one more folder**, asked where LordOS does see the intent, and kept in a list
+only the person edits (`server/src/fpfolders.c`, `sdk/flatpakfolders.jsx`):
+
+- **"Open with"** (Files, `openWithFlatpak`): a file whose folder is read-only in the app's view (the case that lends a
+  copy, `lord.flatpak.openFolder` → `ask`), the first time for that app and folder, opens a person-only sheet:
+  "Allow {App} to change the folder "{folder}"?" with **Only This File** (the lent copy, as before; the answer is kept,
+  so it isn't asked again), **Allow the Folder** (added to the list; the app is then launched with the folder bound
+  writable and opens the file in place, no copy) and Cancel. While the app is already running, a new launch hands the
+  file to the running instance, whose view was built without the folder: the file goes through the lent copy first,
+  the folder is added after, and a notification says it applies the next time the app starts. LordOS never restarts the
+  app itself: it can't tell whether a document in it is unsaved.
+- **Files → right click on a folder, or on the background of a folder's view → "Let a Flatpak App Save Here…"**: pick the
+  app (a person-only sheet with the installed Flatpak apps), then the same confirmation (`grantFolder`).
+- **Settings → Flatpak → Apps → the app's page**: "Folders this app may change", with **Add…** (LordOS's own folder
+  picker) and **Remove** (confirmed), each folder that is no longer usable marked "Not available … skipped", and the
+  folders answered with "Only this file", each with **Ask Again**. The whole Flatpak page is person-only and never lent
+  to an AI agent (`sdk/handsdeny.js`: `handsDeny` true).
+
+**Which folders.** `fpf_folder_ok` accepts only a canonical path (`path_canonical`) that is exactly what `realpath` gives
+(no link anywhere on its way), a real folder, inside the home or the user's mounts (`fsops_allowed`) but never the home
+itself nor `/media/<user>` or `/run/media/<user>` themselves, with no element starting with `.` (no hidden folder, and
+so nothing under `~/.config`, `~/.local`, `~/.var/app`, `~/.ssh`…), no `:` (Flatpak's own `--filesystem` syntax) and no
+control character, not protected (`fsops_protected_resolved`: a protected path, or a folder holding one, with every
+protected path resolved) and allowed by the launcher's grant rules (`apps_grant_ok`: the `sensitive` and
+`lend_sensitive` lists, which also refuse every ancestor of those). Why a folder was refused is told to the person
+(`flathub.folders.why.*`).
+
+**The list.** `~/.config/lordos/flatpak-folders.json`
+(`{"version":1,"apps":{"<id>":{"allow":[…],"only":[…]}}}`; at most 16 folders and 64 "Only this file" answers per app),
+in `fsops_protected` with its `.tmp` (no `lord.fs` write; `~/.config/lordos` is hidden from every Flatpak app and
+read-only in its view), written only by lord-server: a new file (`O_EXCL`, `O_NOFOLLOW`, 0600), fsync'd, renamed over
+the old one, in a folder opened with no link that is the person's and nobody else's to write. A file that is a link,
+another user's, group- or world-writable, too large or not JSON is not read and nothing is written over it. Every field
+is checked again when read: an id that isn't a Flatpak id, a path that isn't canonical, a number, a duplicate or an entry
+past the limits is left out. Only three natives change it, `lord.flatpak.allowFolder`, `revokeFolder` and
+`folderFileOnly`, and `hands_native_guard` refuses all three to an AI agent's input; `lord.flatpak` is in neither the
+broker (isolated apps) nor a community theme's realm. Every change logs one line in the compositor log ("fpfolders: <id>
+may now change <folder> (the person's answer)").
+
+**At launch** (`flatpak_folders` in `apps.c`, for an unrestricted or device-restricted app; never with `no-files`), each
+listed folder is checked again (`fpf_list` live: a folder that vanished, became a link or is now protected is skipped
+with a log line), bound writable over the read-only home as the person's folders are (one on a mount outside the home
+is writable in the view already) and given to Flatpak as `--filesystem=<folder>` (`FpakRun.folders`, at most 16, each
+checked again by `fpak_argv`). A Spawn of the same app (E9) gets the same `--filesystem` options, except a sub-sandbox
+(a Spawn with `SANDBOX`, `flatpak-spawn --sandbox`: glycin's image decoders, zypak's renderers), which gets none:
+`--sandbox` starts it with no filesystem, and the person's folders are never handed to the untrusted content it runs
+(`fpspawn.c` leaves the list empty and `fpak_spawn_argv` refuses a sub-sandbox with folders; security scan of
+0.8.9.6.3, F5). No new admin action and no root: everything runs with lord-server's own user rights.
+
+Tested by `build/fpfolders-test` (62 checks: which folders, with a link, a folder through a link, `//`, `/./`, `..`, a
+`/` at the end, a `:`, a newline, a file, a missing folder, outside the home, the home, a hidden folder, `~/.var/app`, a
+folder the grant rules refuse, a folder holding a protected file and its ancestor; the answers and the limit; the file
+read back with bad fields, as a link, group-writable, not JSON, in a list folder that is a link; a folder gone or turned
+into a link skipped at launch and marked unavailable), `build/fpak-test` (`--filesystem` per folder before the id, a
+wrong one or too many or with `no-files` refused), `build/hands-test`, `build/fsops-test`,
+`tests/flatpak_folders_model_test.mjs` (the steps of each answer, running or not) and the headless scene
+`tests/app_scene_headless.sh settings_flatpak_folders_scene` (the sheet in Files, Only This File remembered, the app
+picked and confirmed, Settings' apps and the app's page with a folder gone, Remove, the file on disk, `lord.fs` refused).
+Not yet checked with LibreOffice itself on a VM.
 
 ### Steam (decided 2026-11-22)
 

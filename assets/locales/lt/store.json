@@ -380,5 +380,16 @@
   "settings.webManage": "Kiekvienos žiniatinklio programos profiliai, leidimai ir užimama vieta",
   "settings.flathubOff": "Išjungti Flathub Parduotuvėje. Iš jo įdiegtos programos lieka.",
   "updates.qemuTitle": "Pristabdytos mašinos po šio atnaujinimo gali nebetęsti ({count})",
-  "updates.qemuText": "Šis atnaujinimas keičia QEMU, o vienos QEMU versijos įrašyta sesija gali neįsikelti kitoje. Pirma išjunkite tas mašinas arba paleisdami pasirinkite Vis tiek tęsti arba Atmesti įrašytą būseną."
+  "updates.qemuText": "Šis atnaujinimas keičia QEMU, o vienos QEMU versijos įrašyta sesija gali neįsikelti kitoje. Pirma išjunkite tas mašinas arba paleisdami pasirinkite Vis tiek tęsti arba Atmesti įrašytą būseną.",
+  "native.aiImage.name": "LordOS DI vaizdo įrankiai",
+  "native.aiImage.summary": "Padidinkite paveikslėlius keturis kartus su detalėmis (Real-ESRGAN), tiesiog savo kompiuteryje.",
+  "native.machines.name": "Virtualios mašinos",
+  "native.machines.summary": "Kitos operacinės sistemos languose, kiekviena mašina savo smėlio dėžėje.",
+  "native.databases.name": "Duomenų bazės",
+  "native.databases.summary": "MySQL ir MariaDB klientas: mėgstami, struktūra, turinys, užklausos ir konsolė, kiekvienas ryšys savo smėlio dėžėje.",
+  "native.cat.system": "Sistema",
+  "native.cat.development": "Programavimas",
+  "native.cat.media": "Medija",
+  "native.cat.voice": "Balsas",
+  "native.machinesRunning": "Veikia virtuali mašina. Prieš šalindami išjunkite ją programoje Virtualios mašinos: šalinant veikianti mašina niekada nestabdoma."
 }

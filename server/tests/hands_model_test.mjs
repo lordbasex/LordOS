@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -123,6 +123,15 @@ eq('… by its .desktop Name in English', matchApp(LA, 'Toolkit Audit')?.id, 'de
 eq('… by desktop:<id> and by <id>', [matchApp(LA, 'desktop:lordos-toolkit-audit')?.id, matchApp(LA, 'lordos-toolkit-audit')?.id], ['desktop:lordos-toolkit-audit', 'desktop:lordos-toolkit-audit']);
 eq('… by a word of its name', matchApp(LA, 'toolkits')?.id, 'desktop:lordos-toolkit-audit');
 eq('no app of that name: null', matchApp(LA, 'Calculadora científica'), null);
+// (0.8.9.6.3) handoff's app: only the lendable person-only apps and Settings pages, by id or shown name
+const LT = [{ id: 'backup', names: ['Copias', 'Backups'] }, { id: 'disks', names: ['Discos'] },
+  { id: 'settings:network', names: ['Red', 'Network'] }, { id: 'settings:privacy', names: ['Privacidad'] }];
+eq('lend: an app by id and by name', [lendTarget(LT, 'backup'), lendTarget(LT, 'Copias'), lendTarget(LT, 'copias ')], ['backup', 'backup', 'backup']);
+eq('lend: a Settings page every way', [lendTarget(LT, 'settings:network'), lendTarget(LT, 'Settings > Network'), lendTarget(LT, 'Configuración › Red', ['Configuración']),
+  lendTarget(LT, 'network'), lendTarget(LT, 'Red')], ['settings:network', 'settings:network', 'settings:network', 'settings:network', 'settings:network']);
+eq('lend: nothing else (a page not lendable, another app, an unknown head)', [lendTarget(LT, 'Settings > Session'), lendTarget(LT, 'passwords'),
+  lendTarget(LT, 'Files > Copias'), lendTarget(LT, ''), lendTarget(LT, 'x'.repeat(80))], [null, null, null, null, null]);
+eq('lend: "Settings > Copias" is not the Backups app', lendTarget(LT, 'Settings > Copias'), null);
 eq('an exact id wins over a name', matchApp([{ id: 'x', name: 'notes' }, { id: 'notes', name: 'Notas' }], 'notes')?.id, 'notes');
 eq('log lines that hold the pattern', filterLog('a error 1\nb ok\nc ERROR 2', 'error', 1), 'c ERROR 2');
 
@@ -172,6 +181,67 @@ const texts = Object.values(cat).flatMap((v) => (typeof v === 'string' ? [v] : O
 yes('no text claims a verified identity', texts.every((s) => !/verified|trusted|system program/i.test(s.replace(/not verified/gi, ''))));
 yes('the prompt says the name and program are not verified', /not verified/.test(cat['prompt.reported']));
 yes('the prompt says a program of the account asked', /program running on your account/.test(cat['prompt.title']));
+
+// ---- a lent window (docs/HANDS.md "Preparing a window") ----
+{
+  const ssid = node('view', { accessibilityRole: 'textfield', accessibilityLabel: 'Network name', accessibilityValue: 'Home', onClick: noop }, [], [300, 100, 200, 28]);
+  const pass = node('view', { accessibilityRole: 'textfield', accessibilityLabel: 'Wi-Fi password', accessibilityValue: 'hunter2', protected: true, onClick: noop }, [], [300, 140, 200, 28]);
+  const join = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [text('Join')], [300, 180, 80, 28]);
+  const forget = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: true }, [text('Forget')], [400, 180, 80, 28]);
+  const confirm = node('view', { handsDeny: true }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Erase everything')])]);
+  const page = node('view', { handsDeny: 'person', handsSurface: 'settings:network' }, [ssid, pass, join, forget, confirm], [250, 0, 550, 600]);
+  const sidebar = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto' }, [text('Wallpaper')], [0, 100, 200, 28]);
+  const setWin = node('view', { lordWin: 'settings' }, [sidebar, page], [0, 0, 800, 600]);
+  const other = node('view', { lordWin: 'backup', handsDeny: 'person' }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Restore all')])], [0, 0, 400, 300]);
+  const r2 = [{ node: setWin, z: 0, win: 'settings', title: 'Settings' }, { node: other, z: 0, win: 'backup', title: 'Backups' }];
+  const closed = serializeTree(r2, { box }).text;
+  yes('not lent: the person-only page is not read', !/Network name|Join|Forget/.test(closed) && /Wallpaper/.test(closed));
+  yes('not lent: a person-only app is not read', !/Restore all/.test(closed));
+  const open = serializeTree(r2, { box, lent: 'settings' }).text;
+  yes('lent: its page is read', /Network name/.test(open) && /value="Home"/.test(open));
+  yes('lent: a password never: no value', /protected "Wi-Fi password"/.test(open) && !/hunter2/.test(open));
+  yes('lent: a handsDeny true inside it never', !/Erase everything/.test(open));
+  yes('lent: another person-only window stays closed', !/Restore all/.test(open));
+  yes('lent: the final controls say so', /button "Join" \[ref_\d+\][^\n]*\{final\}/.test(open) && /button "Forget" \[ref_\d+\][^\n]*\{final\}/.test(open));
+  yes('lent: auto-final only inside the lent window or a person-only surface', /button "Wallpaper" \[ref_\d+\][^\n]*\{final\}/.test(open));
+  const notLentWallpaper = serializeTree(r2, { box }).text;
+  yes('a normal window: an auto button is not final', !/Wallpaper[^\n]*\{final\}/.test(notLentWallpaper));
+  yes('find in the lent window', /Join/.test(findNodes(r2, 'Join', { box, lent: 'settings' }).text) && !findNodes(r2, 'Join', { box }).text);
+  setWin.isContainer = false;
+  const up = (n, l) => reachUp(n, l);
+  yes('reachUp: not lent', up(ssid, null).reach === 'never');
+  yes('reachUp: lent', up(ssid, 'settings').reach === 'lent' && !up(ssid, 'settings').final);
+  yes('reachUp: final', up(join, 'settings').final && up(forget, 'settings').final && up(forget, null).reach === 'never');
+  yes('reachUp: a password field never', up(pass, 'settings').reach === 'never');
+  yes('reachUp: a free control', up(sidebar, null).reach === '' && !up(sidebar, null).final && up(sidebar, 'settings').final);
+  // (security scan 0.8.9.6.3, F4) the person lent Settings > Network: the window switched to another person-only page
+  // (Users) is out of reach until lord-server's look ends the grant; the page lent, and a key list naming it, stay reachable
+  yes('reachUp: the page lent, by its key', reachUp(ssid, 'settings', 'settings:network').reach === 'lent');
+  yes('reachUp: another page of the lent window: never', reachUp(ssid, 'settings', 'settings:users').reach === 'never');
+  yes('reachUp: one of several keys lent', reachUp(ssid, 'settings', 'settings:general settings:network').reach === 'lent');
+  const asNetwork = serializeTree(r2, { box, lent: 'settings', lentKey: 'settings:network' }).text;
+  const asUsers = serializeTree(r2, { box, lent: 'settings', lentKey: 'settings:users' }).text;
+  yes('reader: the page lent is read', /Network name/.test(asNetwork) && /value="Home"/.test(asNetwork));
+  yes('reader: a page the person didn\'t lend is not', !/Network name|Join|Forget/.test(asUsers) && /Wallpaper/.test(asUsers));
+  yes('find: nor found there', !findNodes(r2, 'Join', { box, lent: 'settings', lentKey: 'settings:users' }).text);
+}
+
+// a MenuButton's destructive item (sdk/controls.jsx MenuRow: finalOf(it.final, it.danger || it.destructive) → 'auto') in a
+// menu tied to the lent window (handsWin) is final; the same menu of a window that isn't lent is not
+{
+  const src = readFileSync(new URL('../../sdk/controls.jsx', import.meta.url), 'utf8');
+  yes('MenuRow: a destructive item is auto-final', /handsFinal=\{finalOf\(it\.final, it\.danger \|\| it\.destructive\)\}/.test(src));
+  const ctx = readFileSync(new URL('../../sdk/contextmenu.jsx', import.meta.url), 'utf8');
+  yes('ContextMenu: a destructive item is auto-final', /it\.danger \|\| it\.destructive \? 'auto'/.test(ctx));
+  const item = node('view', { accessibilityRole: 'menuitem', onClick: noop, handsFinal: 'auto' }, [text('Remove account')], [300, 300, 160, 24]);
+  const keep = node('view', { accessibilityRole: 'menuitem', onClick: noop }, [text('Rename')], [300, 324, 160, 24]);
+  const pop = node('view', { handsWin: 'settings' }, [item, keep], [300, 300, 160, 48]);
+  const layer = node('view', {}, [pop], [0, 0, 1280, 800]);
+  const lentMenu = serializeTree([{ node: layer, z: 50 }], { box, lent: 'settings' }).text;
+  yes('lent: a destructive menu item says {final}', /menuitem "Remove account" \[ref_\d+\][^\n]*\{final\}/.test(lentMenu) && !/Rename[^\n]*\{final\}/.test(lentMenu));
+  const plainMenu = serializeTree([{ node: layer, z: 50 }], { box }).text;
+  yes('not lent: the same item is not final', /Remove account/.test(plainMenu) && !/Remove account[^\n]*\{final\}/.test(plainMenu));
+}
 
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

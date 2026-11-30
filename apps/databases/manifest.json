@@ -1,6 +1,6 @@
 {
   "id": "databases",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "name": "Databases",
   "description": "A client for MySQL and MariaDB: favorites, structure, content, queries and a console, each connection in its own sandbox",
   "size": [
@@ -16,5 +16,6 @@
   "permissions": [
     "fs:home"
   ],
-  "category": "Development"
+  "category": "Development",
+  "optional": { "package": "lordos-databases", "store": "databases" }
 }

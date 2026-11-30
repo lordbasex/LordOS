@@ -1,13 +1,14 @@
 // ops.js — what the Files windows share: the file clipboard, copy jobs in progress, color tags
 // and opening files with the right app.
 import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, errorText, clipboard, appsOff, openersAvailable, offerActivate,
-  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor } from '@lordos/sdk';
+  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak } from '@lordos/sdk';
 import { kindOf, mimesOf, appOpens, isTextual, isImage, isProgram, isForeignProgram } from './kinds.js';
 import { quarantineBlocks } from './quarantine.js';
 import { pasteFrom, offerable } from './clipfiles.js';
 import { createJobQueue } from './jobqueue.js';
 import { toggledTags, withComment, movedKey } from './tags.js';
 import { freeNameOf } from './names.js';
+import { planTransfer } from './conflicts.js';
 
 // Changes every time something changed on disk (a copy finished, the trash…): the views reload.
 export const fsVersion = createStore(0);
@@ -85,11 +86,48 @@ export function transfer(paths, destDir, move, known) {
   return errors;
 }
 
+// The same, asking when a name is taken (apps/files/conflicts.js, #263): ask(conflict) → Promise<{ answer, all }> is the
+// window's dialog. Every answer comes first, then: each item Replace was chosen for goes to the Trash (never deleted;
+// one that can't be trashed is kept and its copy left out), and the copies start. canReplace(path): false where the
+// Trash would delete it (a cloud account's folder). Merge only between local folders, whose listings are quick.
+// → Promise<{ errors, cancelled }>
+export async function transferAsking(paths, destDir, move, known, ask, { canReplace = () => true, t } = {}) {
+  const local = (p) => !fs.isRemote(p);
+  const isDir = (p) => { if (!local(p)) return false; try { return !!lord.fs.stat(p).dir; } catch (e) { return false; } };
+  const env = {
+    basename: fs.basename, parent: fs.parent, isDir, canReplace,
+    names: (dir) => { try { return lord.fs.list(dir).map((e) => e.name); } catch (e) { return []; } },
+    canMerge: (src, dst) => local(src) && local(dst),
+    free: (taken, name) => freeNameOf(taken, name),
+  };
+  const plan = await planTransfer({ paths, destDir, move, known, env, ask });
+  const errors = [...plan.errors];
+  if (plan.cancelled) return { errors, cancelled: true };
+  const items = [];
+  for (const it of plan.items) {
+    if (it.replace) {
+      try { if (local(it.dst)) fs.trash(it.dst); else await fs.trashAsync(it.dst); } catch (e) {
+        errors.push(t ? t('files.conflict.trashFailed', { name: fs.basename(it.dst) }) : fs.basename(it.dst));
+        continue;
+      }
+    }
+    items.push({ src: it.src, dst: it.dst, move: it.move });
+  }
+  for (const f of queue.add(items)) errors.push(failText(f));
+  watchJobs();
+  if (plan.items.some((it) => it.replace)) bump();
+  if (errors.length) jobErrors.set((e) => [...e, ...errors].slice(-5));
+  return { errors, cancelled: false };
+}
+
 // What a paste brings now (apps/files/clipfiles.js pasteFrom): files from another app are pasted only after the
 // person says yes (pasteAsk), so the window asks first and then passes the same plan to paste.
 export const pastePlan = () => pasteFrom(fileClipboard.get(), outside());
-export function paste(destDir, known, c = pastePlan()) {
+// ask: the window's conflict dialog (transferAsking); without it, a taken name gets a free one (transfer)
+export function paste(destDir, known, c = pastePlan(), ask, opts) {
   if (!c) return;
+  // a cut stays on the clipboard when the person cancels at a conflict
+  if (ask) return transferAsking(c.paths, destDir, c.move, known, ask, opts).then((r) => { if (c.move && !r.cancelled) fileClipboard.set(null); return r; });
   transfer(c.paths, destDir, c.move, known);
   if (c.move) fileClipboard.set(null);
 }
@@ -150,9 +188,10 @@ function openersOf(e, linuxApps, t) {
   const mimes = mimesOf(e, typeof lord.mime !== 'undefined' && lord.mime.guess ? (n) => lord.mime.guess(n) : null);
   for (const a of linuxApps) {
     if (a.kind === 'linux' && mimes.some((m) => appOpens(a.mimeTypes, m))) all.push({ id: a.id, desktopId: a.desktopId, label: a.name, run: () => lord.apps.launchWith(a.desktopId, e.path) });
-    // a Flatpak app sees only that file (lord.apps.launchFlatpakWith lends it with --filesystem, docs/FLATPAK.md)
+    // a Flatpak app sees only that file (lord.apps.launchFlatpakWith lends it with --filesystem, docs/FLATPAK.md); a file
+    // whose folder is read-only in the app's view asks first whether the app may change that folder (openWithFlatpak)
     if (a.kind === 'flatpak' && typeof lord.apps.launchFlatpakWith === 'function' && mimes.some((m) => appOpens(a.mimeTypes, m)))
-      all.push({ id: a.id, label: a.name, run: () => lord.apps.launchFlatpakWith(a.flatpakId, e.path) });
+      all.push({ id: a.id, label: a.name, run: () => { openWithFlatpak({ id: a.flatpakId, name: a.name }, e.path); } });
   }
   const { list: out, off } = openersAvailable(all, appsOff());
   // the default app for this type (Settings → Default Apps, ~/.config/mimeapps.list) goes first,

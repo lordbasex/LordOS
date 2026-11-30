@@ -30,7 +30,7 @@ export function nativeItems(data) {
     out.push({
       id: a.id, kind: a.kind, package: a.kind === 'settings' ? null : a.package, icon: typeof a.icon === 'string' ? a.icon : 'package',
       category: typeof a.category === 'string' && /^[a-z]+$/.test(a.category) ? a.category : null,
-      installed: a.installed === 'voices' ? 'voices' : 'package', open,
+      installed: a.installed === 'voices' || a.installed === 'upscale' ? a.installed : 'package', open,
     });
   }
   return out;
@@ -49,10 +49,12 @@ function openOf(o) {
 export const nameKey = (a) => `store.native.${a.id}.name`;
 export const summaryKey = (a) => `store.native.${a.id}.summary`;
 
-// Whether an entry is installed. probe: { pkg(name) → bool, voices() → bool } (the package index, the voice models).
+// Whether an entry is installed. probe: { pkg(name) → bool, voices() → bool, upscale() → bool } (the package index, the
+// voice models, Real-ESRGAN's models).
 export function isInstalled(a, probe) {
   if (!a || !probe) return false;
   if (a.installed === 'voices') return !!(probe.voices && probe.voices());
+  if (a.installed === 'upscale') return !!(probe.upscale && probe.upscale());
   return !!(a.package && probe.pkg && probe.pkg(a.package));
 }
 export const installedItems = (items, probe) => (items || []).filter((a) => isInstalled(a, probe));

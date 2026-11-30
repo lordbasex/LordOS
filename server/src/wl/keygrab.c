@@ -139,6 +139,9 @@ int keygrab_match(int code, char letter, unsigned mods) {
         if (m == KG_ALT) return tab_alt ? KG_HOLD : KG_PASS;
     }
     if (tab_set && tab_meta && table == classic && letter == 'w' && mods == KG_META) return KG_TAKE;   /* the Overview moves here */
+    /* ⌥Space, the window menu (0.8.9.6.3, sdk/windowmenu.js): in every table and with none, so it opens in every theme,
+     * as it does on other desktops; an app holding the shortcuts (a machine, kbinhibit.c) still gets it */
+    if (mods == KG_ALT && !letter && code == KEY_SPACE) return KG_TAKE;
     for (size_t i = 0; i < count + extra_count; i++) {
         const Grab *g = i < count ? &table[i] : &extra[i - count];
         if (g->mods != mods) continue;

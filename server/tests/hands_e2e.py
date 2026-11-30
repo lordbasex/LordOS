@@ -16,13 +16,34 @@
 #   6. a window that runs off the screen: its screenshot says the part on the desktop, and a zoom at its edge works;
 #      a wallpaper's sheet (Settings → Wallpaper) is in the window's screenshot and a zoom over it works;
 #   7. the agent's cursor in human mode: it shows on the display while it glides and where it clicks, never in the agent's
-#      own screenshot, and the click lands;
+#      own screenshot, and the click lands; it is still drawn where it last acted seconds later (it stays for the whole
+#      session, only dimmed when idle), and is gone after the person's Stop;
 #   8. the agent clicks a theme switch (Settings → Appearance → Classic → Apply): the new shell registers the cursor again
 #      under the agent's input (QA ws168: lord.hands.cursor was refused then), and it shows on the agent's next action;
 #      nothing the new shell's start does is refused as the agent's (BUG-10 of the 0.8.9.6.2 QA).
 #   9. a window's screenshot holds its own open pop-up (Settings → AI → Voice → Language), grown past the window's edge
 #      for it (ws170 QA BUG-17), and set_value picks that pop-up's option by its label;
+#  10. passing the turn (handoff, docs/HANDS.md "Passing the turn"): the banner becomes the amber Your turn card, the
+#      person's click on its "Done, continue" (through the test hooks, as a real pointer) ends it as done and the agent
+#      goes on; a turn nobody answers ends at its timeout;
+#  11. lending a window (docs/HANDS.md "Preparing a window"): Settings → Network is hidden from the agent; handoff with
+#      grant shows "Let Claude prepare this window"; the person's click on it (test hooks, a real pointer) answers granted;
+#      the page is read now, its window's screenshot shows it, a {final} control is refused (final-action), Enter is
+#      refused (grant-key); Take back ends it and the page is hidden again;
+#  12. the marker in a normal window: Files, right click on a file, hover "Move to Trash", handoff with point_ref on it:
+#      the amber ring on the display at the item, one card off it, and the context menu still open after the person's Done;
+#  12 also (0.8.9.6.3): the person's press on the marked item takes
+#      the ring off the item and puts the same pulsing ring on the card's Done, and the turn waits for their Done;
+#  11 also (0.8.9.6.3): open_app on a person-only app is refused; handoff with app: Backups and grant shows "Open Backups
+#      and let … prepare it"; the person's click opens it and lends that window (granted names it), the agent reads it;
+#      in it (ws186 QA) a text field takes set_value and a click, and a {final} button is refused as final-action;
+#  10 also: the violet pill stays during the turn (waiting), above the card;
+#  13. the banner's eye: the person's press hides the agent's idle cursor; the agent's next action shows it again;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
+#  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail, a "linux" window to the agent) takes
+#      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
+#      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
+#      too (the app says its boxes again after the agent's input, before the next action).
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -78,6 +99,17 @@ class Agent:
         t = '\n'.join(c.get('text', '') for c in r['content'] if c['type'] == 'text')
         return ('ERROR: ' if r.get('isError') else '') + t
 
+    def send(self, tool, **args):
+        """a tools/call whose answer is read later (handoff blocks until the person's turn ends)"""
+        self.id += 1
+        self.p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': self.id, 'method': 'tools/call', 'params': {'name': tool, 'arguments': args}}) + '\n')
+        self.p.stdin.flush()
+
+    def answer_text(self):
+        r = json.loads(self.p.stdout.readline())['result']
+        t = '\n'.join(c.get('text', '') for c in r['content'] if c['type'] == 'text')
+        return ('ERROR: ' if r.get('isError') else '') + t
+
     def png(self, **args):
         r = self.call('computer', action='screenshot', **args)
         for c in r['content']:
@@ -117,6 +149,30 @@ def no_leak(text, where):
 def ref(text, pattern):
     m = re.search(pattern + r'[^\n]*?\[(ref_\d+)\]', text)
     return m.group(1) if m else None
+
+
+def scroll_find(a, query, pattern, direction, tries=14, **kw):
+    """(0.8.9.6.3) Appearance is a long gallery: scroll its page until a node matching pattern shows; (find's text, ref)"""
+    t = ''
+    for _ in range(tries):
+        t = a.text('find', window_id='settings', query=query)
+        r = ref(t, pattern)
+        if r:
+            return t, r
+        a.text('computer', action='scroll', coordinate=[690, 420], scroll_direction=direction, scroll_amount=5, **kw)
+        time.sleep(0.4)
+    return t, None
+
+
+def person_click(a, text, pattern):
+    """the person's own click (the test hooks, a real pointer) on the first node whose line matches pattern; True if found"""
+    m = re.search(pattern + r'[^\n]*?\[ref_\d+\][^\n]*? @(\d+),(\d+) (\d+)x(\d+)', text)
+    if not m:
+        return False
+    cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
+    for cmd in (f'ptr {cx} {cy}', 'btn 0 1', 'btn 0 0'):
+        a.hook(cmd)
+    return True
 
 
 def png_rgb(data):
@@ -237,7 +293,15 @@ def permission_prompt():
             cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
             for cmd in (f'ptr {cx} {cy}', 'btn 0 1', 'btn 0 0'):
                 a.hook(cmd)
-        time.sleep(1.5)
+        # the prompt shows within a moment, later on a loaded machine: wait for the agent's screenshot to black it out
+        # (a screenshot changes nothing) before aiming at it, up to 8 s
+        t0 = time.time()
+        while True:
+            time.sleep(0.5)
+            w, h, rows = png_rgb(a.png())
+            mid = rows[h // 4][(w // 2) * 3:(w // 2) * 3 + 3]
+            if (abs(mid[0] - mid[1]) < 8 and abs(mid[1] - mid[2]) < 8 and mid[0] < 80) or time.time() - t0 > 8:
+                break
         c = a.text('computer', action='left_click', coordinate=[640, 250])
         check('Refused (system-layer)' in c, 'a click aimed at the permission prompt is refused')
         k = a.text('computer', action='key', text='Return')
@@ -301,15 +365,26 @@ def trust_dialog():
         t = a.text('find', window_id='settings', query='Appearance')
         a.text('computer', action='left_click', ref=ref(t, r'row "◐ Appearance"'))
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Test Minimal')
-        r = ref(t, r'clickable "Test Minimal')
+        # (0.8.9.6.3) a card selects the style into Appearance's hero; its Apply is final: the agent's click is refused,
+        # the person's own click (the test hooks) opens the trust dialog
+        t, r = scroll_find(a, 'Test Minimal', r'(?:clickable|button) "Test Minimal', 'down')
         check(r is not None, 'its card')
-        a.text('computer', action='left_click', ref=r)
+        # the gallery's length depends on the catalog (the published one adds cards): a card at the page's bottom edge
+        # can be covered, which Hands refuses ("obscured"); scroll it up into the open and look again
+        for _ in range(4):
+            c = a.text('computer', action='left_click', ref=r)
+            if 'obscured' not in c:
+                break
+            a.text('computer', action='scroll', coordinate=[690, 420], scroll_direction='down', scroll_amount=3)
+            time.sleep(0.4)
+            t, r = scroll_find(a, 'Test Minimal', r'(?:clickable|button) "Test Minimal', 'down')
+        check('obscured' not in c, f'its card selected ({c[:60]})')
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Apply button')
-        r = ref(t, r'button "Apply')
-        check(r is not None, 'its page with Apply')
-        a.text('computer', action='left_click', ref=r)
+        t, r = scroll_find(a, 'Apply', r'button "Apply', 'up')
+        check(r is not None, 'its Apply in the hero')
+        c = a.text('computer', action='left_click', ref=r)
+        check('Refused (final-action)' in c, f'the agent\'s click on Apply refused ({c[:80]})')
+        check(person_click(a, t, r'button "Apply'), 'the person presses Apply')
         time.sleep(1.0)
         t = a.text('read_window', window_id='settings')
         cat = json.load(open(os.path.join(ROOT, 'assets/locales/en/settings.json')))
@@ -420,8 +495,13 @@ def zoom_edges():
             check(not z.get('isError'), 'a zoom at its right edge works: ' + next((c['text'] for c in z['content'] if c['type'] == 'text'), '')[:60])
             z = a.call('computer', action='zoom', region=[iw - 100, 40, iw + 300, 240])
             check(not z.get('isError'), 'a zoom running past the edge: the part on the desktop')
-        a.text('computer', action='left_click_drag', start_coordinate=[w['x'] + 200, w['y'] + 16], coordinate=[w['x'] - 220, w['y'] + 16])
+        # the window's screenshot made its image the coordinate space ("Coordinates you give now are pixels of this
+        # image"): a screenshot of the display gives the desktop's back before the drag that brings the window in
+        a.png()
+        d = a.text('computer', action='left_click_drag', start_coordinate=[w['x'] + 200, w['y'] + 16], coordinate=[w['x'] - 220, w['y'] + 16])
         time.sleep(0.8)
+        w = json.loads(a.text('windows_context'))['windows'][0]
+        check(w['x'] + w['w'] <= 1280, f'the window back on the screen ({d}; x {w["x"]} w {w["w"]})')
         t = a.text('find', window_id='settings', query='Wallpaper')
         a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Wallpaper"'))
         time.sleep(1.2)
@@ -440,11 +520,16 @@ def zoom_edges():
         meta = next((c['text'] for c in r['content'] if c['type'] == 'text'), '')
         mm = re.search(r'area at \((\d+), (\d+)\)', meta)
         m2 = re.search(r'button "Download and use[^"]*" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
-        if img and mm and m2:
+        if img and mm and m2 and a.hook('frame output').startswith('ok'):
             w2, h2, rows = png_rgb(img)
-            bx, by = int(m2.group(1)) + 8 - int(mm.group(1)), int(m2.group(2)) + int(m2.group(4)) // 2 - int(mm.group(2))
-            p = px(rows, bx, by)
-            check(p[2] > 200 and p[0] < 80, f'the sheet is in the window\'s screenshot (its blue button {p})')
+            dw, dh, frame = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            gx, gy = int(m2.group(1)) + 8, int(m2.group(2)) + int(m2.group(4)) // 2
+            bx, by = gx - int(mm.group(1)), gy - int(mm.group(2))
+            p, q = px(rows, bx, by), tuple(frame[(gy * dw + gx) * 3:(gy * dw + gx) * 3 + 3])
+            # the button is the theme's accent (a strong colour, not the sheet's grey or the dimmed page behind it), and the
+            # window's screenshot shows it as the display does
+            check(max(p) - min(p) > 80 and all(abs(p[i] - q[i]) < 24 for i in range(3)),
+                  f'the sheet is in the window\'s screenshot (its accent button {p}, on the display {q})')
             ox, oy = int(m2.group(1)) - int(mm.group(1)), int(m2.group(2)) - int(mm.group(2))
             z = a.call('computer', action='zoom', region=[max(0, ox - 100), max(0, oy - 80), ox + 200, oy + 80])
             check(not z.get('isError'), 'a zoom over the sheet works')
@@ -476,6 +561,16 @@ def agent_cursor():
                         n += 1
             return n
         base_all, base_near = violet(0, 60, w, h), violet(tx - 10, ty - 10, tx + 140, ty + 60)
+        # its idle look is dimmer (opacity 0.75): violet-ish over whatever is under it, not the opaque colour
+        def violetish(d, x0, y0, x1, y1):
+            n = 0
+            for y in range(max(0, y0), min(h, y1)):
+                for x in range(max(0, x0), min(w, x1)):
+                    p = d[(y * w + x) * 3:(y * w + x) * 3 + 3]
+                    if p[2] > p[0] + 40 and p[2] > p[1] + 80 and p[0] > p[1] + 15:
+                        n += 1
+            return n
+        loose_near = violetish(d, tx - 10, ty - 10, tx + 140, ty + 60)
         res = {}
         th = threading.Thread(target=lambda: res.setdefault('c', a.text('computer', action='left_click', ref=m.group(1))))
         t0 = time.time()
@@ -511,27 +606,54 @@ def agent_cursor():
         check(a.hook('where') == 'ok 900 650', 'nor for a machine-mode click')
         a.hook('ptr 905 650')                                # the person moves: their pointer from where they left it
         check(a.hook('where') == 'ok 905 650', 'the person\'s next move takes it from where they left it')
+        # it stays: seconds after its last action (past its 4 s idle time and the dimming), still where it clicked
+        time.sleep(6.0)
+        a.hook('ptr 900 650')                                # (a frame for the idle desktop to paint)
+        time.sleep(0.3)
+        a.hook('frame output')
+        w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        idle = violetish(d, tx - 10, ty - 10, tx + 140, ty + 60) - loose_near
+        check(idle > 40, f'6 s after its last action the cursor is still drawn where it acted ({idle} violet pixels)')
+        # the person's Stop on the banner ends the session: the cursor fades out and is gone
+        y = 23
+        row = [d[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
+        purple = [x for x, p in enumerate(row) if p[0] > 150 and p[1] < 130 and p[2] > 190]
+        white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
+        check(bool(white), 'the banner\'s Stop')
+        sx = (white[-1] + max(x for x in white if x > white[-1] - 50)) // 2 if white else w // 2
+        for cmd in (f'ptr {sx} {y}', 'btn 0 1', 'btn 0 0'):
+            a.hook(cmd)
+        time.sleep(1.0)
+        check('stopped the agent' in a.text('windows_context'), 'Stop (the person\'s click) stops the agent')
+        a.hook('ptr 900 650')
+        time.sleep(0.3)
+        a.hook('frame output')
+        w, h, d = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        gone = violetish(d, tx - 10, ty - 10, tx + 140, ty + 60) - loose_near
+        check(gone < 10, f'after Stop the cursor is gone ({gone})')
     finally:
         a.close()
 
 
 def theme_switch_cursor():
-    print('8. a theme switch the agent clicked: its cursor comes back')
+    print('8. a theme switch while the agent is connected: its cursor comes back')
     a = Agent('settings')
     try:
         check('"effective":"human"' in a.text('hands_mode', mode='human'), 'hands_mode human')
         t = a.text('find', window_id='settings', query='Appearance')
         a.text('computer', action='left_click', ref=ref(t, r'row "◐ Appearance"'), mode='machine')
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Classic')
-        r = ref(t, r'clickable "Classic')
+        t, r = scroll_find(a, 'Classic', r'(?:clickable|button) "Classic', 'down', mode='machine')
         check(r is not None, 'the Classic card')
         a.text('computer', action='left_click', ref=r, mode='machine')
         time.sleep(1.0)
-        t = a.text('find', window_id='settings', query='Apply button')
-        r = ref(t, r'button "Apply')
+        t, r = scroll_find(a, 'Apply', r'button "Apply', 'up', mode='machine')
         check(r is not None, 'its Apply')
-        a.text('computer', action='left_click', ref=r, mode='machine')    # the agent's own click switches the desktop
+        # (0.8.9.6.3) Apply is final: the agent's click is refused, the person's switches the desktop while the agent is
+        # connected (its cursor must come back in the new shell)
+        c = a.text('computer', action='left_click', ref=r, mode='machine')
+        check('Refused (final-action)' in c, f'the agent\'s click on Apply refused ({c[:80]})')
+        check(person_click(a, t, r'button "Apply'), 'the person presses Apply')
         ok = False
         for _ in range(40):
             time.sleep(0.5)
@@ -638,21 +760,435 @@ def window_popup():
         a.close()
 
 
+def amber(p):
+    return p[0] > 220 and 140 < p[1] < 200 and p[2] < 90
+
+
+def handoff():
+    print('10. passing the turn (handoff)')
+    a = Agent('notes')
+    try:
+        check(not a.text('windows_context').startswith('ERROR'), 'the agent acts')
+        a.send('handoff', message='Sign in to pCloud, then press Done', detect='none', timeout=60)
+        time.sleep(1.5)
+        check(a.hook('frame output').startswith('ok'), 'the display\'s picture')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+        rows = [y for y in range(0, min(h, 320)) if sum(1 for x in range(w) if amber(at(x, y))) > 30]
+        check(len(rows) > 10, f'the Your turn card is on the display, amber ({len(rows)} rows)')
+        pill = sum(1 for x in range(w) if (lambda p: p[0] > 150 and p[1] < 130 and p[2] > 190)(at(x, 23)))
+        check(pill > 100, f'the violet pill stays during the turn, waiting ({pill} px on its row)')
+        check(not rows or rows[0] > 40, f'the card below the pill (its top at {rows[0] if rows else None})')
+        # "Done, continue": the amber button at the card's bottom right (amber there, not at the card's left side)
+        left = (w - 520) // 2 + 40
+        btn = [y for y in rows if not amber(at(left, y)) and sum(1 for x in range(w // 2, w) if amber(at(x, y))) > 40]
+        bx = by = None
+        if btn:
+            by = btn[len(btn) // 2]
+            xs = [x for x in range(w // 2, w) if amber(at(x, by))]
+            bx = (xs[0] + xs[-1]) // 2
+        check(by is not None, f'its Done, continue button ({bx},{by})')
+        # the person's click on it (a real pointer through the test hooks)
+        for cmd in (f'ptr {bx or w // 2} {by or 100}', 'btn 0 1', 'btn 0 0'):
+            a.hook(cmd)
+        t = a.answer_text()
+        check(t.startswith('done:'), f'the person\'s Done ends the turn as done ({t[:80]})')
+        time.sleep(0.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        rows = [y for y in range(0, min(h, 320)) if sum(1 for x in range(w) if amber(at(x, y))) > 30]
+        check(len(rows) < 3, f'the card is gone ({len(rows)} amber rows)')
+        t = a.text('windows_context')
+        check('"id":"notes"' in t, f'the agent goes on at once ({t[:60]})')
+        # nobody answers: the timeout
+        t0 = time.time()
+        t = a.text('handoff', message='Approve it on your phone', detect='none', timeout=10)
+        check(t.startswith('timeout:') and 9 <= time.time() - t0 <= 25, f'a turn nobody answers ends at its timeout ({t[:60]}, {time.time() - t0:.0f} s)')
+        check(a.text('handoff', message='1\n2\n3\n4\n5\n6\n7').startswith('ERROR'), 'a message of seven steps refused')
+    finally:
+        a.close()
+
+
+def card_rows(px, w, h):
+    at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+    return [y for y in range(h) if sum(1 for x in range(0, w, 2) if amber(at(x, y))) > 15]
+
+
+def card_box(px, w, h):
+    """the Your turn card: its amber border's rows and columns"""
+    at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+    rows = card_rows(px, w, h)
+    if not rows:
+        return None
+    # the card's own rows: from its top border down to its bottom border (its sides are amber on every row between)
+    y0 = rows[0]
+    # its side borders: the columns amber on every row a little below the rounded corners (a lone amber spot beside the
+    # card, such as a window's yellow minimize light, is not a border)
+    ys = range(y0 + 20, min(h, y0 + 40))
+    sides = [x for x in range(w) if all(amber(at(x, y)) for y in ys)]
+    if not sides:
+        return None
+    left = sides[0]
+    y1 = y0 + 20
+    while y1 + 1 < h and any(amber(at(x, y1 + 1)) for x in range(left, left + 3)):
+        y1 += 1
+    return (left, y0, sides[-1], y1 + 14)
+
+
+def dump(a, name):
+    """HANDS_E2E_DUMPDIR: keep the display's last picture as <name>.ppm there (to look at a failure)"""
+    d = os.environ.get('HANDS_E2E_DUMPDIR')
+    if d:
+        shutil.copy(os.path.join(a.dir, 'lordos-test-frame-output.ppm'), os.path.join(d, name + '.ppm'))
+
+
+def click(a, x, y):
+    for cmd in (f'ptr {x} {y}', 'btn 0 1', 'btn 0 0'):
+        a.hook(cmd)
+
+
+def lend_window():
+    print('11. lending a window (handoff grant)')
+    a = Agent('settings')
+    try:
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        r = ref(t, r'row "[^"]*Network"')
+        check(r is not None, 'Settings → Network in the sidebar')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.0)
+        before = a.text('read_window', window_id='settings', filter='interactive')
+        nb = before.count('\n')
+        a.send('handoff', message='Press Let Claude prepare this window', window_id='settings', grant=True, detect='none', timeout=60)
+        time.sleep(1.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+        box = card_box(px, w, h)
+        check(box is not None, f'the Your turn card ({box})')
+        # the lend button: an amber outline at the card's left (Done is at its right)
+        by = None
+        if box:
+            x0 = box[0] + 12
+            lines = [y for y in range(box[1] + 40, box[3] - 4) if sum(1 for x in range(x0, x0 + 180) if amber(at(x, y))) > 120]
+            if lines:
+                grp = [lines[0]]
+                for y in lines[1:]:
+                    if y - grp[-1] > 40:
+                        break
+                    grp.append(y)
+                by = (grp[0] + grp[-1]) // 2
+        check(by is not None, f'its Let Claude prepare this window button (y {by})')
+        click(a, (box[0] + 60) if box else w // 2, by or 200)
+        t = a.answer_text()
+        check(t.startswith('granted:') and 'settings' in t, f'the person\'s click lends it ({t[:90]})')
+        after = a.text('read_window', window_id='settings', filter='interactive')
+        check(after.count('\n') > nb, f'the Network page is read now ({nb} → {after.count(chr(10))} lines)')
+        no_leak(after, 'the lent page')
+        check('hunter' not in after and 'password"' not in after.lower() or 'protected' in after, 'no password value in it')
+        fm = re.search(r'\[(ref_\d+)\][^\n]*\{[^}]*final', after)
+        if fm:
+            c = a.text('computer', action='left_click', ref=fm.group(1))
+            check(c.startswith('ERROR') and 'final-action' in c, f'a final control refused ({c[:80]})')
+        else:
+            print('  skipped: no final control on this headless Network page')
+        tf = re.search(r'textfield [^\n]*\[(ref_\d+)\]', after.split('Search', 1)[-1])
+        if tf:
+            a.text('computer', action='left_click', ref=tf.group(1))
+            k = a.text('computer', action='key', text='Return')
+            check('grant-key' in k, f'Enter in a field of the lent window refused ({k[:60]})')
+        else:
+            print('  skipped: no text field on this headless Network page')
+        st = a.text('windows_context')
+        check(not st.startswith('ERROR'), 'the agent goes on in other windows')
+        # Take back: the pill's white button at its right (a pointer move first: the idle desktop paints a frame for it)
+        a.hook('ptr 640 700')
+        time.sleep(0.4)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        if os.environ.get('HANDS_E2E_DUMP'): shutil.copy(os.path.join(a.dir, 'lordos-test-frame-output.ppm'), os.environ['HANDS_E2E_DUMP'])
+        # the pill's second row (the lent window): Take back is its white button at the right
+        ys = [y for y in range(42, 95) if sum(1 for x in range(w // 2, w) if tuple(at(x, y)) == (255, 255, 255)) > 40]
+        check(bool(ys), 'the pill says the lent window, with Take back')
+        if ys:
+            y = (ys[0] + ys[-1]) // 2
+            xs = [x for x in range(w // 2, w) if tuple(at(x, y)) == (255, 255, 255)]
+            click(a, (xs[0] + xs[-1]) // 2 if xs else w // 2, y)
+            time.sleep(0.8)
+        gone = a.text('read_window', window_id='settings', filter='interactive')
+        check(gone.count('\n') <= nb + 1, f'taken back: the page is hidden again ({gone.count(chr(10))} lines)')
+    finally:
+        a.close()
+
+
+def lend_app():
+    print('11b. a person-only app opened and lent at the person\'s press (handoff app)')
+    a = Agent('notes')
+    try:
+        r = a.text('open_app', app='backup')
+        check(r.startswith('ERROR') and 'hidden-from-agent' in r and 'app:' in r, f'open_app on Backups refused, saying to use handoff app ({r[:90]})')
+        a.send('handoff', message='Press Open Backups and let me prepare it', app='Backups', grant=True, detect='none', timeout=60)
+        time.sleep(1.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        dump(a, 'lend-app')
+        at = lambda x, y: px[(y * w + x) * 3:(y * w + x) * 3 + 3]
+        box = card_box(px, w, h)
+        check(box is not None, f'the Your turn card ({box})')
+        by = None
+        if box:
+            x0 = box[0] + 12
+            lines = [y for y in range(box[1] + 40, box[3] - 4) if sum(1 for x in range(x0, x0 + 180) if amber(at(x, y))) > 120]
+            if lines:
+                grp = [lines[0]]
+                for y in lines[1:]:
+                    if y - grp[-1] > 40:
+                        break
+                    grp.append(y)
+                by = (grp[0] + grp[-1]) // 2
+        check(by is not None, f'its Open Backups button (y {by})')
+        click(a, (box[0] + 60) if box else w // 2, by or 200)
+        t = a.answer_text()
+        m = re.search(r'lent you window (\S+) ', t)
+        check(t.startswith('granted:') and m is not None and m.group(1).startswith('backup'), f'the person\'s click opens Backups and lends it ({t[:90]})')
+        if m:
+            rd = a.text('read_window', window_id=m.group(1), filter='interactive')
+            check(not rd.startswith('ERROR') and rd.count('\n') > 3, f'the lent Backups window is read ({rd.count(chr(10))} lines)')
+            no_leak(rd, 'the lent Backups window')
+            if os.environ.get('HANDS_E2E_SHOW'): print(rd)
+            # (ws186 QA) inside the lent window its non-final controls are the agent's: a plain text field takes
+            # set_value and a click; a {final} control stays the person's (final-action, never hidden-from-agent)
+            tf = re.search(r'textfield [^\n]*\[(ref_\d+)\](?![^\n]*\{[^}\n]*final)', rd)
+            check(tf is not None, 'a text field in the lent Backups window')
+            if tf:
+                sv = a.text('set_value', ref=tf.group(1), value='e2e-backup')
+                check(not sv.startswith('ERROR'), f'set_value on it works ({sv[:80]})')
+                again = a.text('read_window', window_id=m.group(1), filter='interactive')
+                check('value="e2e-backup"' in again, 'the field holds the value now')
+                c = a.text('computer', action='left_click', ref=tf.group(1))
+                check(not c.startswith('ERROR'), f'a click on it works ({c[:80]})')
+            fm = re.search(r'\[(ref_\d+)\][^\n]*\{[^}\n]*final', rd)
+            check(fm is not None, 'a {final} control in the lent Backups window')
+            if fm:
+                c = a.text('computer', action='left_click', ref=fm.group(1))
+                check(c.startswith('ERROR') and 'final-action' in c, f'a final control refused as final-action ({c[:80]})')
+    finally:
+        a.close()
+
+
+def mark_menu():
+    print('12. the marker over an open context menu')
+    a = Agent('files')
+    try:
+        t = a.text('read_window', window_id='', filter='interactive')
+        # the demo home's Downloads folder in the icon grid (not the sidebar's row: x past the sidebar)
+        m = next((mm for mm in re.finditer(r'clickable "(Downloads)" \[(ref_\d+)\] @(\d+),', t) if int(mm.group(3)) > 300), None)
+        check(m is not None, 'a folder in Files')
+        name = m.group(1) if m else ''
+        a.text('computer', action='right_click', ref=m.group(2) if m else 'ref_1')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='', filter='interactive')
+        mt = re.search(r'menuitem "Move to Trash[^"]*"[^\n]*\[(ref_\d+)\][^\n]*@(\d+),(\d+) (\d+)x(\d+)', t)
+        check(mt is not None, 'its context menu, Move to Trash')
+        if not mt:
+            return
+        # the ring only where the agent could click, on the turn's window: never over the banner (the system band)
+        r = a.text('handoff', message='Press the marked button', point_coordinate=[640, 20], detect='none', timeout=10)
+        check(r.startswith('ERROR') and 'Refused' in r, f'a marker over the system band (the banner) refused ({r[:70]})')
+        a.text('computer', action='hover', ref=mt.group(1))
+        x, y, bw, bh = (int(mt.group(i)) for i in range(2, 6))
+        a.send('handoff', message='Press the marked Move to Trash', point_ref=mt.group(1), detect='none', timeout=60)
+        time.sleep(1.5)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        at = lambda x_, y_: px[(y_ * w + x_) * 3:(y_ * w + x_) * 3 + 3]
+        ring = sum(1 for yy in range(max(0, y - 16), min(h, y + bh + 16)) for xx in range(max(0, x - 16), min(w, x + bw + 16)) if amber(at(xx, yy)))
+        check(ring > 60, f'the amber ring at the item ({ring} px)')
+        box = card_box(px, w, h)
+        check(box is not None and not (box[0] < x + bw and box[2] > x and box[1] < y + bh and box[3] > y), f'one card, off the marker ({box})')
+        def done_at(px):
+            # the Done button: the rows holding one amber run 60 to 200 px long (the card's borders are longer or 2 px,
+            # the theme's gold icons shorter); its middle, and how many amber pixels ring it within 12 px outside it
+            atp = lambda x_, y_: px[(y_ * w + x_) * 3:(y_ * w + x_) * 3 + 3]
+            hits = []
+            for yy in range(0, min(h, 500)):
+                run = 0
+                for xx in range(w):
+                    if amber(atp(xx, yy)):
+                        run += 1
+                        continue
+                    if 60 <= run <= 200:
+                        hits.append((yy, xx - run, xx - 1))
+                    run = 0
+            if not hits:
+                return None, None, 0
+            # the blocks of such rows near the lowest one: the ring's edges (once it marks Done) and the button, the tallest
+            blocks = [[hits[-1]]]
+            for r_ in reversed(hits[:-1]):
+                if blocks[-1][-1][0] - r_[0] > 2:
+                    if hits[-1][0] - r_[0] > 70:
+                        break
+                    blocks.append([])
+                blocks[-1].append(r_)
+            blk = max(blocks, key=lambda b: max(q[0] for q in b) - min(q[0] for q in b))
+            y0, y1 = min(r_[0] for r_ in blk), max(r_[0] for r_ in blk)
+            x0, x1 = min(r_[1] for r_ in blk), max(r_[2] for r_ in blk)
+            ring = sum(1 for yy in range(max(0, y0 - 12), min(h, y1 + 13)) for xx in range(max(0, x0 - 12), min(w, x1 + 13))
+                       if not (x0 - 2 <= xx <= x1 + 2 and y0 - 2 <= yy <= y1 + 2) and amber(atp(xx, yy)))
+            return (x0 + x1) // 2, (y0 + y1) // 2, ring
+        dump(a, 'mark-begun')
+        bx0, by0, dsize0 = done_at(px)
+        # (an agent's click can't land meanwhile: every agent call but handoff is refused during the turn, hands-test; and
+        # what is delivered for an agent never counts as the press: hands-test's "marker:" checks)
+        # the person presses the marked item: the menu stayed open when the turn began, so the file goes to the Trash
+        click(a, x + bw // 2, y + bh // 2)
+        time.sleep(1.0)
+        a.hook('frame output')
+        w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+        ring3 = sum(1 for yy in range(max(0, y - 16), min(h, y + bh + 16)) for xx in range(max(0, x - 16), min(w, x + bw + 16)) if amber(at(xx, yy)))
+        check(ring3 < 20, f'the person\'s press: the ring leaves the item ({ring3} px)')
+        dump(a, 'mark-pressed')
+        bx, by, dsize = done_at(px)
+        check(dsize > dsize0 + 150, f'and the same ring now marks Done (amber around it: {dsize0} → {dsize} px)')
+        click(a, bx or w // 2, by or 100)
+        t = a.answer_text()
+        check(t.startswith('done:'), f'the person\'s Done ({t[:60]})')
+        check('pressed the marked control first' in t, f'the answer says the marked control was pressed ({t[-60:]})')
+        t = a.text('read_window', window_id='', filter='all')
+        still = [mm for mm in re.finditer(r'clickable "Downloads" \[ref_\d+\] @(\d+),', t) if int(mm.group(1)) > 300]
+        check(bool(name) and not still, f'the menu stayed open at the turn: the person\'s click on the marked item moved {name} to the Trash')
+    finally:
+        a.close()
+
+
+def cursor_eye():
+    print('13. the banner\'s eye hides the agent\'s idle cursor')
+    a = Agent('monitor')
+    try:
+        a.text('hands_mode', mode='human')
+        a.hook('ptr 900 650')
+        t = a.text('find', window_id='monitor', query='Processes')
+        m = re.search(r'tab "Processes" \[(ref_\d+)\][^@\n]*@(\d+),(\d+) (\d+)x(\d+)', t)
+        check(m is not None, 'a tab to click')
+        if not m:
+            return
+        tx, ty = int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2
+
+        def frame():
+            a.hook('ptr 900 650')
+            time.sleep(0.3)
+            a.hook('frame output')
+            return ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+
+        def violetish(img):
+            w, h, d = img
+            n = 0
+            for y in range(max(0, ty - 10), min(h, ty + 60)):
+                for x in range(max(0, tx - 10), min(w, tx + 140)):
+                    p = d[(y * w + x) * 3:(y * w + x) * 3 + 3]
+                    if p[2] > p[0] + 40 and p[2] > p[1] + 80 and p[0] > p[1] + 15:
+                        n += 1
+            return n
+        base = violetish(frame())
+        time.sleep(3.2)
+        c = a.text('computer', action='left_click', ref=m.group(1))
+        check(not c.startswith('ERROR'), f'the agent clicks ({c[:50]})')
+        img = frame()
+        shown = violetish(img) - base
+        check(shown > 40, f'its cursor rests where it clicked ({shown})')
+        # the eye: the translucent button left of Stop in the banner's row
+        w, h, d = img
+        y = 23
+        row = [d[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
+        purple = [x for x, p in enumerate(row) if p[0] > 150 and p[1] < 130 and p[2] > 190]
+        white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
+        # Stop's left edge: its white run from the right, through the gaps of its own letters (the eye's white glyph, left
+        # of it, is further off)
+        stop_left = None
+        if white:
+            stop_left = white[-1]
+            for x in reversed(white):
+                if stop_left - x > 8:
+                    break
+                stop_left = x
+        check(stop_left is not None, f'the banner\'s Stop (left edge {stop_left})')
+        ex = (stop_left or w // 2) - 10 - 14
+        click(a, ex, y)
+        time.sleep(1.0)
+        hidden = violetish(frame()) - base
+        dump(a, 'eye-hidden')
+        check(hidden < 10, f'the person\'s press on the eye: the idle cursor is gone ({hidden})')
+        check(a.hook('where').startswith('ok'), 'the person\'s pointer is theirs')
+        time.sleep(3.2)                                      # (the person's click above pauses an agent for 3 s)
+        c = a.text('computer', action='left_click', ref=m.group(1))
+        check(not c.startswith('ERROR'), f'the agent acts again ({c[:50]})')
+        back = violetish(frame()) - base
+        check(back > 40, f'its next action shows the cursor again by itself ({back})')
+    finally:
+        a.close()
+
+
+def isolated_deny():
+    print('14. an isolated app\'s handsDeny sheet (Mail\'s Add Account) refuses the agent\'s click and keys')
+    # the isolated app finds its assets from lord-server's folder (build/../assets, as installed): in a source tree they
+    # are one level up, so a link for the run (taken away after) when there is none
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    if not os.path.exists(link):
+        os.symlink('../assets', link)
+        made = True
+    a = Agent('notes')
+    try:
+        a.text('open_app', app='mail')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"linux","title":"Mail"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            if m:
+                win = m
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Mail runs isolated and shows as a linux window')
+        if not win:
+            return
+        time.sleep(1.5)
+        x, y, w, h = (int(win.group(i)) for i in range(2, 6))
+        # its search field (top of the message list) and Add Account (bottom of the sidebar), from the window's corner
+        sx, sy = x + 386, y + 161
+        ax, ay = x + 69, y + h - 21                          # (the row at the sidebar's foot: from the window's bottom)
+        c = a.text('computer', action='left_click', coordinate=[sx, sy])
+        check(not c.startswith('ERROR'), f'a click in Mail\'s search field goes ({c[:80]})')
+        t = a.text('computer', action='type', text='abc')
+        check(not t.startswith('ERROR'), f'typing there goes ({t[:80]})')
+        c = a.text('computer', action='left_click', coordinate=[ax, ay])
+        check(not c.startswith('ERROR'), f'a click on Add Account goes ({c[:80]})')
+        # at once, no wait (security review 1): the app must say what the click opened before the next action is gated
+        t = a.text('computer', action='type', text='first@example.com')
+        check(t.startswith('ERROR') and 'hidden-from-agent' in t, f'typing right after the click that opened the sheet is refused ({t[:90]})')
+        c = a.text('computer', action='left_click', coordinate=[x + w // 2, y + h // 2])
+        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'a click on the Add Account sheet is refused ({c[:90]})')
+        t = a.text('computer', action='type', text='someone@example.com')
+        check(t.startswith('ERROR') and 'hidden-from-agent' in t, f'typing into the sheet is refused ({t[:90]})')
+        k = a.text('computer', action='key', text='Return')
+        check(k.startswith('ERROR') and 'hidden-from-agent' in k, f'a key into the sheet is refused ({k[:90]})')
+        c = a.text('computer', action='left_click', coordinate=[ax, ay])
+        check(c.startswith('ERROR') and 'hidden-from-agent' in c, f'Add Account under the sheet\'s backdrop: refused, not a silent no-op ({c[:90]})')
+    finally:
+        a.close()
+        if made:
+            os.unlink(link)
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
         print('skipped: needs build/lordos-mcp, build/lord-server-test, themes/default/theme.bundle.js, dbus-daemon and node')
         return 77
     os.environ.pop('DBUS_SESSION_BUS_ADDRESS', None)
-    notes_import()
-    permission_prompt()
-    banner_stop()
-    trust_dialog()
-    capture_paths()
-    zoom_edges()
-    agent_cursor()
-    theme_switch_cursor()
-    window_popup()
+    # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
+    only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
+    for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny):
+        if not only or f.__name__ in only:
+            f()
     print(f'hands-e2e: {passes} passed, {fails} failed')
     return 1 if fails else 0
 

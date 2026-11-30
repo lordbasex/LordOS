@@ -11,8 +11,14 @@
  *
  * It runs as the person and links only libc: it never reads the screen, injects input or opens anything itself. Every
  * tool is one or two calls to lord-server, which checks everything (hands/hands.c). Tools: windows_context, open_app,
- * open_path, close_window, read_window, find, computer, set_value, read_app_log, record, hands_mode (src/hands/mcp.c has
- * their schemas). There is no tool that runs code.
+ * open_path, close_window, read_window, find, computer, set_value, read_app_log, record, hands_mode, handoff
+ * (src/hands/mcp.c has their schemas). There is no tool that runs code.
+ *
+ * handoff (docs/HANDS.md "Passing the turn"): the person's turn for a step only they may do (a sign-in, a password, a
+ * person-only page); Handoff answers when it ends or every HANDS_TURN_POLL_MS with "waiting", and this program calls it
+ * again until it ends: done, granted, detected, stopped or timeout. It calls Handoff2 (2026-11-28): the message as up
+ * to 6 steps, the control to mark (point_ref, or point_coordinate mapped back from the last screenshot), a picture of the
+ * window (lord-server takes it), and asking the person to lend the window (grant; docs/HANDS.md "Preparing a window").
  *
  * How the agent's cursor moves (docs/HANDS.md "The agent's cursor"): human or machine, the session's (hands_mode,
  * --mode) or one call's (computer's and set_value's mode), set on lord-server with SetMode before an action when it
@@ -483,6 +489,77 @@ static char *record(const JVal *a) {
     return text_result("action must be start, stop or export.", 1);
 }
 
+/* handoff: blocks until the person's turn ends (lord-server answers "waiting" every HANDS_TURN_POLL_MS: asked again) */
+static char *handoff(const JVal *a) {
+    const char *msg = str_arg(a, "message"), *w = str_arg(a, "window_id"), *det = str_arg(a, "detect"), *pref = str_arg(a, "point_ref");
+    const char *app = str_arg(a, "app");
+    if (app && app[0] && (!hands_text_ok(app, strlen(app), 64, 0) || !json_bool(a, "grant", 0) || (w && w[0])))
+        return text_result("app goes with grant: true and no window_id: a person-only app or Settings page (backup, disks, settings:network…), at most 64 bytes.", 1);
+    char clean[HANDS_TURN_TEXT_MAX + 1];
+    if (!msg || !hands_text_ok(msg, strlen(msg), HANDS_TURN_TEXT_MAX, 1) || hands_clean_steps(msg, clean, sizeof clean))
+        return text_result("message is required: plain text, short steps one per line, at most 6 lines of 160 bytes.", 1);
+    if (w && w[0] && !hands_id_ok(w)) return text_result("window_id must be a window's id from windows_context.", 1);
+    if (pref && pref[0] && !hands_ref_ok(pref)) return text_result("point_ref must be a ref (ref_N) from read_window or find.", 1);
+    /* the marker's point: a point of the last screenshot, back on the desktop as computer's coordinates are */
+    int32_t px = -1, py = -1;
+    const JVal *pc = a ? json_get(a, "point_coordinate") : NULL;
+    if (pc) {
+        if (pc->type != J_ARR || pc->len != 2 || pc->kid->type != J_NUM || pc->kid->next->type != J_NUM || pc->kid->num < 0 || pc->kid->next->num < 0)
+            return text_result("point_coordinate must be [x, y] of the last screenshot.", 1);
+        double lx, ly;
+        mcp_map_point(&last_shot, pc->kid->num, pc->kid->next->num, &lx, &ly);
+        if (!(lx >= 0 && ly >= 0 && lx < 65536 && ly < 65536)) return text_result("point_coordinate is outside the desktop.", 1);
+        px = (int32_t)lx;
+        py = (int32_t)ly;
+    }
+    uint32_t flags = 0;
+    if (a && json_bool(a, "grant", 0)) flags |= HANDS_TURN_F_LEND;
+    if (a && json_bool(a, "picture", 0)) flags |= HANDS_TURN_F_PICTURE;
+    if (det && hands_hint_of(det) < 0) return text_result("detect must be auto, closed, title, surface or none.", 1);
+    double to = a ? json_num(a, "timeout", HANDS_TURN_DEFAULT_S) : HANDS_TURN_DEFAULT_S;
+    if (to < 10 || to > HANDS_TURN_MAX_S) return text_result("timeout must be 10 to 3600 seconds.", 1);
+    char why[256];
+    if (ready(why, sizeof why)) return text_result(why, 1);
+    rec_frame();
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (;;) {
+        DBuf b;
+        dw_init(&b);
+        dw_str(&b, clean);
+        dw_str(&b, w ? w : "");
+        dw_str(&b, det ? det : "");
+        dw_u32(&b, (uint32_t)to);
+        dw_u32(&b, flags);
+        dw_str(&b, pref ? pref : "");
+        dw_i32(&b, px);
+        dw_i32(&b, py);
+        int three = app && app[0];
+        if (three) dw_str(&b, app);
+        char *out = NULL;
+        last_error[0] = 0;
+        int ok = three ? call_s("Handoff3", "sssuusiis", &b, &out, why, sizeof why) : call_s("Handoff2", "sssuusii", &b, &out, why, sizeof why);
+        dw_free(&b);
+        if (!ok) {
+            free(out);
+            if (!strcmp(last_error, HANDS_ERR_STOPPED)) { char t[256]; return text_result(mcp_handoff_text("{\"result\":\"stopped\"}", t, sizeof t), 0); }
+            return text_result(why, 1);
+        }
+        if (out && strstr(out, "\"result\":\"waiting\"")) {
+            free(out);
+            clock_gettime(CLOCK_MONOTONIC, &t1);
+            /* lord-server ends the turn at its timeout; this is only a bound if it never says so */
+            if ((double)(t1.tv_sec - t0.tv_sec) > to + 60) return text_result("timeout: the person did not finish in time. Ask them in the chat.", 0);
+            continue;
+        }
+        char t[512];
+        char *r = text_result(mcp_handoff_text(out, t, sizeof t), 0);
+        free(out);
+        rec_frame();
+        return r;
+    }
+}
+
 static char *tools_call(const JVal *params) {
     const char *name = params ? json_str(params, "name") : NULL;
     const JVal *a = params ? json_get(params, "arguments") : NULL;
@@ -546,6 +623,7 @@ static char *tools_call(const JVal *params) {
         return tool_simple_as("read_app_log", p, "AppLog", app, "su", p ? p : "", mx >= 1 && mx <= HANDS_LOG_MAX ? (unsigned)mx : 100);
     }
     if (!strcmp(name, "record")) return record(a);
+    if (!strcmp(name, "handoff")) return handoff(a);
     if (!strcmp(name, "hands_mode")) {
         const char *m = str_arg(a, "mode");
         int k = m ? hands_mode_of(m) : -1;
@@ -614,7 +692,7 @@ static void handle(const char *line, size_t n) {
         s_add(&s, "{\"protocolVersion\":");
         s_q(&s, pv && strlen(pv) < 32 ? pv : MCP_PROTOCOL);
         s_add(&s, ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"lordos-mcp\",\"version\":\"1.0\"},"
-                  "\"instructions\":\"LordOS desktop tools (Hands). Start with windows_context, then read_window for refs, act with computer or set_value, check with read_window or a screenshot. The person can stop you at any time; respect refusals.\"}");
+                  "\"instructions\":\"LordOS desktop tools (Hands). Start with windows_context, then read_window for refs, act with computer or set_value, check with read_window or a screenshot. The person can stop you at any time; respect refusals. When a step needs the person (a sign-in on a web page, a password, a page, app or dialog LordOS refuses to you, a final button), don't give up or stop: do everything you can, then call handoff with short numbered steps saying what to do and point_ref on the control they must press, and go on by yourself when it returns done or detected. To prepare a person-only window (Backups, Settings > Network and others) call handoff with grant: true; if the person lends it to you, prepare it and hand off again for the final button, which stays theirs. Never ask the person for a password or a secret.\"}");
         reply(id, s.p);
         free(s.p);
     } else if (!strcmp(method, "ping")) reply(id, "{}");
