@@ -55,6 +55,7 @@ static int close_at_once, gone_after, gone_looks, ready_looks, ready_seq[8], ope
 static int turn_gone, turn_person_only, turn_dialog, turn_prompt, turn_err, turn_looks, turn_front_seen;
 static char turn_title[64] = "pCloud - Sign in";
 /* a lent window (the shell's "grant"): what the fake window is now, and what the last calls' args said */
+static int grant_key_arg;                        /* the shell's args named the surfaces lent too (F4 of the 0.8.9.6.3 scan) */
 static int grant_gone, grant_lendable = 1, grant_looks, grant_seen_arg, flags_of[1200], marks_n = -1, marks_first;
 static char grant_key[64] = "settings:network";
 static char owner_win[64] = "settings";          /* the shell's "owner": the window a node belongs to */
@@ -64,6 +65,7 @@ static char *shell(const char *op, const char *json) {
     if (shell_click) hands_person_click(120, 110);
     char b[256];
     if (json && strstr(json, "\"grant\":\"settings\"")) grant_seen_arg++;
+    if (json && strstr(json, "\"grant\":\"settings\",\"grantKey\":\"settings:network\"")) grant_key_arg++;
     if (!strcmp(op, "owner")) { snprintf(b, sizeof b, "{\"window\":\"%s\"}", owner_win); return strdup(b); }
     if (!strcmp(op, "lendApp")) {
         if (json && (strstr(json, "\"Settings > Network\"") || strstr(json, "\"settings:network\""))) return strdup("{\"app\":\"settings:network\"}");
@@ -124,8 +126,12 @@ static void move(double x, double y) {
 static void button(int b, int d) { (void)b; (void)d; buttons++; }
 static void wheel(int dx, int dy) { (void)dx; (void)dy; }
 static int key_refuse;
-static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; return 0; }
-static int type(const char *t, size_t n) { (void)t; typed += (int)n; return 0; }
+/* (F4 of the 0.8.9.6.3 scan) the agent's own input switching the lent window to another person-only page: after this
+ * many keys or typed bytes the shell's "grant" look says settings:users (0: never) */
+static int page_switch_keys, page_switch_typed;
+static void page_switch(int n, int at) { if (at && n >= at) snprintf(grant_key, sizeof grant_key, "settings:users"); }
+static int key(const HandsChord *c) { (void)c; if (key_refuse) return -2; keys++; page_switch(keys, page_switch_keys); return 0; }
+static int type(const char *t, size_t n) { (void)t; typed += (int)n; page_switch(typed, page_switch_typed); return 0; }
 static double shot_x, shot_y, shot_w, shot_h;
 static int shot_nalso, shot_also0;
 static uint8_t *shot(int kind, uint32_t display, int node, double x, double y, double w, double h, int maxdim,
@@ -754,13 +760,15 @@ static void native_guard(void) {
                               "cloud.add", "cloud.answer", "cloud.remove", "cloud.emptyTrash",     /* F4: Settings → Cloud */
                               "cloud.beginSignIn", "cloud.openSignInPage", "cloud.setEnabled", "cloud.link", "cloud.delete",
                               "cloud.cryptDraft", "cloud.exportKit", "cloud.addCrypt",
-                              "cloud.kitRead", "cloud.importCrypt", "cloud.deleteKit" };   /* #265: an encrypted folder's key and kit */
+                              "cloud.kitRead", "cloud.importCrypt", "cloud.deleteKit",     /* #265: an encrypted folder's key and kit */
+                              "webapps.setPermission", "webapps.setUserAgent" };           /* F1 of the 0.8.9.6.3 scan */
     for (size_t i = 0; i < sizeof refused / sizeof refused[0]; i++) CHECK(hands_native_guard(refused[i]) == HANDS_G_REFUSE, "lord.%s refused to an agent", refused[i]);
     CHECK(hands_native_guard("clipboard.get") == HANDS_G_CLIP, "lord.clipboard.get: empty while a secret");
     const char *free_[] = { "fs.list", "term.write", "fw.status", "fw.rules", "perms.get", "vaultx.y", "vault.poll", "vault.available", "admin.available", "hands.status", "themes.list", "term.fillx",
                             "media.saveImage", "media.copyImage", "media.crop", "media.screenshotx",
                             "mail.config", "mail.request", "mail.saveConfigx", "cloud.status", "cloud.list", "cloud.links", "cloud.unlink",
-                            "cloud.cancelSignIn", "cloud.rename", "cloud.pause", "cloud.keep", "cloud.free", "cloud.setOptions" };
+                            "cloud.cancelSignIn", "cloud.rename", "cloud.pause", "cloud.keep", "cloud.free", "cloud.setOptions",
+                            "webapps.list", "webapps.setPermissionx", "webapps.launch" };
     for (size_t i = 0; i < sizeof free_ / sizeof free_[0]; i++) CHECK(hands_native_guard(free_[i]) == HANDS_G_NONE, "lord.%s left alone", free_[i]);
     /* a shell re-mounted by a theme switch the agent clicked registers its cursor again and re-sends the person's motion
      * (QA ws168: the violet cursor never came back): neither is on the closed list; the cursor's nodes are checked in
@@ -1619,7 +1627,8 @@ static void grants(void) {
     hands_pic_ring(rgb, 40, 40, -500, 900, 10);
     hands_pic_ring(NULL, 40, 40, 5, 5, 10);
     CHECK(!strcmp(hands_why_word(HANDS_WHY_FINAL), "final-action") && !strcmp(hands_why_word(HANDS_WHY_GRANT_KEY), "grant-key") &&
-          !strcmp(hands_why_word(HANDS_WHY_NOT_GRANTABLE), "not-grantable"), "the new refusals' words");
+          !strcmp(hands_why_word(HANDS_WHY_NOT_GRANTABLE), "not-grantable") && !strcmp(hands_why_word(HANDS_WHY_GRANT_ENDED), "grant-ended"),
+          "the new refusals' words");
     CHECK(hands_native_guard("hands.grant") == HANDS_G_REFUSE && hands_native_guard("hands.renew") == HANDS_G_REFUSE &&
           hands_native_guard("hands.revoke") == HANDS_G_NONE, "lord.hands.grant and renew refused to an agent's input, revoke never");
 
@@ -1685,13 +1694,16 @@ static void grants(void) {
           strstr(done_out, "\"window\":\"settings\"") && strstr(done_out, "\"minutes\":15"), "grant: the person's tap lends it (%s)", done_out);
     CHECK(!hands_turn_picture(NULL, NULL, NULL), "grant: the picture gone with the turn");
     st = hands_status_json();
-    CHECK(st && strstr(st, "\"grant\":{\"id\":") && strstr(st, "\"window\":\"settings\""), "grant: the banner is told (%s)", st ? st : "");
+    CHECK(st && strstr(st, "\"grant\":{\"id\":") && strstr(st, "\"window\":\"settings\"") && strstr(st, "\"key\":\"settings:network\""),
+          "grant: the banner is told, with the surfaces lent (%s)", st ? st : "");
     free(st);
     /* its agent's calls: the lent window's roots marked, its id in the shell's arguments; another agent's: nothing */
     HandsReq rd = { .call = HANDS_C_READ };
     snprintf(rd.window, sizeof rd.window, "settings");
     grant_seen_arg = 0;
-    CHECK(call(":5.1", &rd, &why) == HANDS_OK && marks_n == 2 && marks_first == 9 && grant_seen_arg > 0, "grant: its agent reads the lent window");
+    grant_key_arg = 0;
+    CHECK(call(":5.1", &rd, &why) == HANDS_OK && marks_n == 2 && marks_first == 9 && grant_seen_arg > 0 && grant_key_arg > 0,
+          "grant: its agent reads the lent window (the shell told which surfaces were lent)");
     grant_seen_arg = 0;
     CHECK(call(":5.2", &rd, &why) == HANDS_OK && marks_n == 0 && grant_seen_arg == 0, "grant: another agent gets nothing of it");
     /* a final control: never clicked, never set, never under the keys; hovered and scrolled over, yes */
@@ -1773,6 +1785,60 @@ static void grants(void) {
     grant_gone = 1;
     CHECK(call(":5.1", &rd, &why) == HANDS_OK && !hands_grant_on() && marks_n == 0, "grant: the window closed: ended");
     grant_gone = 0;
+    /* (security scan 0.8.9.6.3, F4) the agent's own keys switch the lent page (Settings > Network's search: "users"): the
+     * grant is looked at again before every chord and every character, and the action stops at the switch */
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "F4: lent");
+    HandsReq kabc = { .call = HANDS_C_KEY, .text = "a b c", .text_len = 5 };
+    k0 = keys;
+    page_switch_keys = keys + 1;
+    CHECK(call(":5.1", &kabc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_GRANT_ENDED && keys == k0 + 1 && !hands_grant_on(),
+          "F4: key: the first chord switched the page, the next one refused, the grant ended (%d keys)", keys - k0);
+    page_switch_keys = 0;
+    snprintf(grant_key, sizeof grant_key, "settings:network");
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "F4: lent again");
+    HandsReq ttab = { .call = HANDS_C_TYPE, .text = "users\tAlex", .text_len = 10 };
+    t0 = typed;
+    page_switch_typed = typed + 5;
+    CHECK(call(":5.1", &ttab, &why) == HANDS_E_REFUSED && why == HANDS_WHY_GRANT_ENDED && typed == t0 + 5 && !hands_grant_on(),
+          "F4: type: \"users\" switched the page, the Tab and the rest refused (%d typed)", typed - t0);
+    page_switch_typed = 0;
+    snprintf(grant_key, sizeof grant_key, "settings:network");
+    /* the same in human mode: a plan that types for seconds, looked at before every character (and grant_tick runs
+     * while it does) */
+    HandsReq mh = { .call = HANDS_C_MODE, .mode = HANDS_MODE_HUMAN };
+    call(":5.1", &mh, &why);
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "F4: lent, human mode");
+    HandsReq thu = { .call = HANDS_C_TYPE, .text = "users new", .text_len = 9 };
+    t0 = typed;
+    done_n = 0;
+    page_switch_typed = typed + 5;
+    char *hout = NULL;
+    CHECK(hands_call(":5.1", &thu, &hout, NULL, NULL, &why) == HANDS_E_PENDING, "F4: a human-mode typing plan");
+    free(hout);
+    CHECK(run_until_done(5000) && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_GRANT_ENDED && typed == t0 + 5 && !hands_grant_on(),
+          "F4: the plan stopped at the page switch, nothing typed into the new page (%d typed, rc %d why %d)", typed - t0, done_rc, done_why);
+    page_switch_typed = 0;
+    snprintf(grant_key, sizeof grant_key, "settings:network");
+    /* a page change grant_tick sees during a plan's glide (the person's own click on the sidebar): the click never lands */
+    clock_ms += 2000;
+    CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "F4: lent for a click");
+    flags_of[7] = HANDS_NF_LENT;
+    HandsReq hc = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+    b0 = buttons;
+    done_n = 0;
+    hout = NULL;
+    CHECK(hands_call(":5.1", &hc, &hout, NULL, NULL, &why) == HANDS_E_PENDING, "F4: a human-mode click in the lent window");
+    free(hout);
+    snprintf(grant_key, sizeof grant_key, "settings:users");
+    CHECK(run_until_done(5000) && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_GRANT_ENDED && buttons == b0 && !hands_grant_on(),
+          "F4: the page changed while the cursor glided: stopped, nothing pressed (rc %d why %d)", done_rc, done_why);
+    flags_of[7] = 0;
+    snprintf(grant_key, sizeof grant_key, "settings:network");
+    HandsReq mm = { .call = HANDS_C_MODE, .mode = HANDS_MODE_MACHINE };
+    call(":5.1", &mm, &why);
     /* Stop, and the agent leaving */
     clock_ms += 2000;
     CHECK(turn2(":5.1", "Lend me Settings", "settings", HANDS_TURN_F_LEND, "", -1, -1) == HANDS_E_PENDING && hands_grant_accept() == 0, "grant: before Stop");
@@ -1942,6 +2008,7 @@ static void grants(void) {
           "mcp: granted (%s)", t);
     CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "final-action", t, sizeof t), "point_ref"), "mcp: final-action says what to do");
     CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "grant-key", t, sizeof t), "Enter"), "mcp: grant-key");
+    CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "grant-ended", t, sizeof t), "handoff"), "mcp: grant-ended");
     CHECK(strstr(mcp_tools_json(), "\"point_ref\"") && strstr(mcp_tools_json(), "\"grant\"") && strstr(mcp_tools_json(), "\"picture\"") &&
           strstr(mcp_tools_json(), "Never ask the person"), "mcp: handoff's new arguments, and never a password");
 }

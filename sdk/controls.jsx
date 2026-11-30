@@ -16,7 +16,7 @@ import { Lumo } from './mascot.js';
 import { optionIndex } from './handsmodel.js';
 import { Overlay, shellLayers } from './layers.js';
 import { menuStep, within } from './focusmodel.js';
-import { focusRingColor, useFocusScope, keyFocused, onFocusMove } from './focus.js';
+import { focusRingColor, useFocusScope, keyFocused, onFocusMove, agentRefused } from './focus.js';
 import { groupKey, dropdownKey, tipSide, popoverRoom, progressSpan, disclosureDir, chevronGeometry, DISCLOSURE_SIZE, DISCLOSURE_BOX } from './controlmodel.js';
 import { typeAhead, matchIndex, TYPE_MS } from './menunav.js';
 import { findChar } from './listmodel.js';
@@ -203,6 +203,7 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
   const { id: winId } = useAppWindow();
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(-1);            // the item the keyboard is on
+  const rowNodes = useRef([]);                   // the open menu's rows (by item index), for the Hands check above
   useEffect(() => { if (!open) setLit(-1); }, [open]);
   const skip = (i) => !items[i] || items[i] === '-' || items[i].disabled;
   const keys = useRef(null);
@@ -218,6 +219,8 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { setLit((i) => menuStep(items.length, i, e.key === 'ArrowDown' ? 1 : -1, skip)); return true; }
     if (e.key === 'Enter' || e.key === ' ') {
       const it = lit >= 0 && !skip(lit) ? items[lit] : null;
+      // a final item (Delete, Restore…) is never an agent's key: its row is checked as a click on it would be
+      if (it && agentRefused(rowNodes.current[lit])) return true;
       setOpen(false);
       it?.onClick?.();
       return true;
@@ -254,7 +257,8 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
             minWidth, paddingVertical: 5, paddingHorizontal: 5, borderRadius: t.menuRadius, backgroundColor: popupBg(t),
             border: `1px solid ${t.separator}`, boxShadow: '0 10px 30px rgba(0,0,0,0.35)' }}>
             {items.map((it, i) => (it === '-' ? <View key={`s${i}`} style={{ height: 1, marginVertical: 4, marginHorizontal: 6, backgroundColor: t.separator }} />
-              : <MenuRow key={it.label} it={it} lit={lit === i} onHover={() => setLit(-1)} onDone={() => setOpen(false)} />))}
+              : <MenuRow key={it.label} it={it} lit={lit === i} onHover={() => setLit(-1)} onDone={() => setOpen(false)}
+                nodeRef={(n) => { rowNodes.current[i] = n; }} />))}
           </View>
         </Overlay>
       )}
@@ -263,13 +267,13 @@ export function MenuButton({ icon = '⋯', label, title, items, small, onOpenCha
 }
 
 // lit: the keyboard is on it (as a hover); onHover: the pointer came onto it
-function MenuRow({ it, onDone, lit: keyed, onHover }) {
+function MenuRow({ it, onDone, lit: keyed, onHover, nodeRef }) {
   const t = useTheme();
   const [hover, setHover] = useState(false);
   const lit = (hover || keyed) && !it.disabled;
   const on = lit && t.menuHighlight !== 'subtle';     // 'subtle' (a theme token): a light fill, the text keeps its color
   return (
-    <View onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={finalOf(it.final, it.danger || it.destructive)}
+    <View ref={nodeRef} onClick={() => { if (it.disabled) return; onDone(); it.onClick?.(); }} accessibilityRole="menuitem" handsFinal={finalOf(it.final, it.danger || it.destructive)}
       accessibilityState={{ disabled: !!it.disabled, checked: !!it.checked }} onMouseEnter={() => { setHover(true); onHover?.(); }} onMouseLeave={() => setHover(false)}
       style={{ height: it.detail ? 40 : 24, paddingHorizontal: 8, borderRadius: t.menuItemRadius, flexDirection: 'row', alignItems: 'center', gap: 6,
         backgroundColor: on ? t.accent : lit ? t.hover : 'transparent', opacity: it.disabled ? 0.4 : 1 }}>
@@ -647,7 +651,7 @@ const DROP_ROW = 24, DROP_ROWS = 12;
 export function Dropdown({ value, options, onChange, width = 180, placeholder, small, disabled, focusable = true, final }) {
   const t = useTheme();
   const { id: winId } = useAppWindow();
-  const btn = useRef(null), list = useRef(null), scroll = useRef(null);
+  const btn = useRef(null), list = useRef(null), scroll = useRef(null), trig = useRef(null);
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState(-1);
   const typed = useRef(null);
@@ -667,13 +671,15 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
     if (ch) {
       typed.current = typeAhead(searching ? typed.current : null, ch, now);
       const i = matchIndex(L.options.map((o) => ({ label: String(o[1] ?? '') })), L.open ? L.lit : L.current, typed.current.buf);
-      if (i >= 0) { if (L.open) setLit(i); else choose(i); }
+      if (i >= 0) { if (L.open) setLit(i); else if (!agentRefused(trig.current)) choose(i); }
       return true;
     }
     const r = dropdownKey(e, { open: L.open, lit: L.lit, current: L.current, count: L.options.length });
     if (!r) return false;
     typed.current = null;
-    if (r.choose != null) { choose(r.choose); return true; }
+    // the trigger carries the rows' final mark: an agent's key never chooses from a final list (opened by the person's
+    // pointer, the list takes the keys as a listener with no node focused)
+    if (r.choose != null) { if (!agentRefused(trig.current)) choose(r.choose); return true; }
     setOpen(r.open);
     if (r.lit != null) setLit(r.lit);
     return !r.pass;
@@ -705,7 +711,7 @@ export function Dropdown({ value, options, onChange, width = 180, placeholder, s
   });
   return (
     <View ref={btn} style={{ width }}>
-      <View onClick={disabled ? undefined : () => setOpen((o) => !o)} focusable={focusable && !disabled} onKeyDown={keys}
+      <View ref={trig} onClick={disabled ? undefined : () => setOpen((o) => !o)} focusable={focusable && !disabled} onKeyDown={keys}
         // Hands: a pop-up; set_value picks an option by its value or its label
         accessibilityRole="combobox" accessibilityValue={String(cur ?? '')} accessibilityState={{ disabled: !!disabled, expanded: open }} handsFinal={finalOf(final)}
         handsSetValue={(want) => {

@@ -214,6 +214,16 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('reachUp: final', up(join, 'settings').final && up(forget, 'settings').final && up(forget, null).reach === 'never');
   yes('reachUp: a password field never', up(pass, 'settings').reach === 'never');
   yes('reachUp: a free control', up(sidebar, null).reach === '' && !up(sidebar, null).final && up(sidebar, 'settings').final);
+  // (security scan 0.8.9.6.3, F4) the person lent Settings > Network: the window switched to another person-only page
+  // (Users) is out of reach until lord-server's look ends the grant; the page lent, and a key list naming it, stay reachable
+  yes('reachUp: the page lent, by its key', reachUp(ssid, 'settings', 'settings:network').reach === 'lent');
+  yes('reachUp: another page of the lent window: never', reachUp(ssid, 'settings', 'settings:users').reach === 'never');
+  yes('reachUp: one of several keys lent', reachUp(ssid, 'settings', 'settings:general settings:network').reach === 'lent');
+  const asNetwork = serializeTree(r2, { box, lent: 'settings', lentKey: 'settings:network' }).text;
+  const asUsers = serializeTree(r2, { box, lent: 'settings', lentKey: 'settings:users' }).text;
+  yes('reader: the page lent is read', /Network name/.test(asNetwork) && /value="Home"/.test(asNetwork));
+  yes('reader: a page the person didn\'t lend is not', !/Network name|Join|Forget/.test(asUsers) && /Wallpaper/.test(asUsers));
+  yes('find: nor found there', !findNodes(r2, 'Join', { box, lent: 'settings', lentKey: 'settings:users' }).text);
 }
 
 // a MenuButton's destructive item (sdk/controls.jsx MenuRow: finalOf(it.final, it.danger || it.destructive) → 'auto') in a

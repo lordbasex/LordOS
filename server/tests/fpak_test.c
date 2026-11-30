@@ -234,6 +234,28 @@ int main(void) {
         sp.flags = 1u << 12;                                                                  /* an unknown flag */
         CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);
         sp.flags = 0;
+        /* (security scan 0.8.9.6.3, F5) the folders the person let the app change: a Spawn of the app gets them, a
+         * sub-sandbox (SANDBOX: glycin's decoders, zypak's renderers) never; fpspawn.c leaves them out, fpak refuses them */
+        {
+            const char *fo[] = { "/home/a/Projects", NULL };
+            int x11 = r.x11;
+            r.x11 = 0;
+            r.folders = fo;
+            m = fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf);
+            CHECK(m > 0 && has(sargv, "--filesystem=/home/a/Projects") && !has(sargv, "--sandbox"));
+            sp.flags = FPAK_SPAWN_SANDBOX;
+            CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);                     /* a sub-sandbox with folders: refused */
+            sp.sandbox_flags = FPAK_SANDBOX_SHARE_DISPLAY | FPAK_SANDBOX_SHARE_GPU;
+            CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);                     /* whatever else it shares */
+            r.folders = NULL;
+            m = fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf);
+            int fsb = 0, id_s = idx(sargv, "org.gnome.Calculator");
+            for (int i = 0; i < m && i < id_s; i++) if (!strncmp(sargv[i], "--filesystem=", 13)) fsb = 1;
+            CHECK(m > 0 && has(sargv, "--sandbox") && id_s > 0 && !fsb);                         /* without them: no --filesystem at all */
+            sp.flags = 0;
+            sp.sandbox_flags = 0;
+            r.x11 = x11;
+        }
         const char *bad_env[] = { "1X=y", NULL }, *nl_env[] = { "X=a\n--filesystem=host", NULL };
         sp.env = bad_env;
         CHECK(fpak_spawn_argv(&r, &sp, sargv, sbuf, sizeof sbuf) < 0);

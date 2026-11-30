@@ -1,7 +1,7 @@
 // ui.jsx — the building blocks of every Settings page, on top of the SDK's GroupBox (docs/DESIGN.md,
 // "Settings"): a page column, titled sections (inset grouped boxes with hairlines between rows),
 // rows with the control or the value at the trailing edge, form rows, a pop-up button, a page header, badges and notes.
-import { View, Text, useTheme, addListener, GroupBox as InsetBox, spacing, typeScale, createStore, useStore, screen, ScrollView, Overlay, menuStep } from '@lordos/sdk';
+import { View, Text, useTheme, addListener, GroupBox as InsetBox, spacing, typeScale, createStore, useStore, screen, ScrollView, Overlay, menuStep, agentRefused } from '@lordos/sdk';
 import { createElement as h, useEffect, useRef, useState } from 'react';
 
 
@@ -188,6 +188,9 @@ export function PopUp({ value, options, onChange, width = 190, disabled, final }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { popup.set({ lit: menuStep(options.length, p.lit, e.key === 'ArrowDown' ? 1 : -1, skip) }); return true; }
     if (e.key === 'Enter' || e.key === ' ') {
       const o = p.lit >= 0 && !skip(p.lit) ? options[p.lit] : null;
+      // a final pop-up's choice is never an agent's key (opened by the person's pointer, the list takes the keys as a
+      // listener with no node focused; the button carries the final mark)
+      if (o && agentRefused(btn.current)) return true;
       popup.set(null);
       if (o && o[0] !== value) onChange(o[0]);
       return true;
@@ -196,7 +199,9 @@ export function PopUp({ value, options, onChange, width = 190, disabled, final }
   };
   return (
     <View ref={btn} onClick={toggle} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      focusable={!disabled} onKeyDown={(e) => keys.current(e)}
+      // the final mark on the button too: it holds the keys, and the final checks walk up from the focused node, never
+      // down to the list's rows (Claude Security F1)
+      focusable={!disabled} onKeyDown={(e) => keys.current(e)} handsFinal={final ? true : undefined}
       style={{ width, height: 24, paddingHorizontal: 9, borderRadius: t.controlRadiusSmall, flexDirection: 'row', alignItems: 'center', gap: 6,
         backgroundColor: t.control, opacity: disabled ? 0.45 : hover || open ? 0.88 : 1, boxShadow: '0 1px 1px rgba(0,0,0,0.12)',
         ...(t.buttonBorder ? { border: `1px solid ${t.separator}` } : null) }}>

@@ -269,7 +269,10 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   id and serial: `main.c` `hands_grant_mark`) for that agent's calls only and takes the marks off for anyone else's
   (`hands.c` `grant_apply`); the shell's ops get the lent window's id only in that agent's calls. Every other window,
   every other person-only surface and every other agent stay closed.
-- **Never, even lent**: password and passphrase fields and their values (protected, secure: refused before any lending),
+- **Never, even lent**: password and passphrase fields and their values (protected, secure: refused before any lending;
+  in Settings → Cloud every secret option of rclone, `IsPassword` or `Sensitive` such as S3's `secret_access_key`, B2's
+  and Azure's keys or WebDAV's `bearer_token`, is such a field: only a server, port, user, Apple ID or domain stays plain,
+  `sdk/cloudmodel.js` `fieldInput`, 0.8.9.6.3 security scan F3),
   permission and password prompts and everything in the system band, the lock screen, nodes `handsDeny` true inside the
   window (every destructive confirmation), and **final controls**.
 - **Final controls** (`handsFinal`): `final` on `Button`, `Toggle`, `ConfirmDialog`, `Segmented`, `Dropdown`, `Checkbox`,
@@ -281,7 +284,14 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   the SMART tests, a permission's Allow/Ask/Deny, a schedule…). A click (left, double, right), a drag's start,
   `set_value` and a key while it has the focus are refused (`Refused (final-action)`, `HANDS_NF_FINAL` checked natively on
   the ref's node and the node hit, `main.c` `hands_node_flags`); hovering and scrolling over it are not, and the agent
-  points at it with `handoff(point_ref)`. The reader shows `{final}` on it.
+  points at it with `handoff(point_ref)`. The reader shows `{final}` on it. (0.8.9.6.3, security scan F1/F2) The mark
+  sits on the node that takes the keys and the value, not only on what it holds, because every final check walks up
+  from the focused node: a final `Segmented`'s focusable tablist (its arrows, Home and End) and Settings' final `PopUp`
+  button carry it as `Dropdown`'s button does, so an agent's Tab goes past them and its keys on one the person focused
+  are swallowed (`sdk/focus.js`) and refused natively. A list that takes its keys as a listener once the person opened
+  it with the pointer (a `MenuButton`'s menu, a `Dropdown`'s or a Settings pop-up's list, no node focused) never chooses
+  a final item from an agent's ↓ and Space or Enter (`agentRefused`). `lord.webapps.setPermission` and
+  `setUserAgent` are on `hands_native_guard`'s list too, as `perms.set` is.
 - **Final steps outside a lent window too**: emptying the Trash and deleting from it for good refuse an agent's input
   natively (`fs.emptyTrash`, `fs.removeFromTrash`, `clean.emptyTrash` on `hands_native_guard`'s list: Files' Trash and
   its skin's button, the Dock's Trash menu, the Cleaner), and Files ignores an agent's Delete in the Trash and Empty
@@ -294,7 +304,13 @@ such window to **one** agent; the agent fills it in, the person presses its fina
   (Space and Enter would answer it).
 - **It ends** after 15 minutes (`HANDS_GRANT_S`; the person's **+15 min** renews it), when the window closes or shows
   another person-only surface (another Settings page: its key changes), on **Take back**, Stop, the panic key, the lock,
-  the switch or the agent leaving. While it lasts the working pill has a second line: "<client> is preparing “Settings” ·
+  the switch or the agent leaving. (0.8.9.6.3, security scan F4) The window is looked at again before every chord of
+  `key`, every piece of `type`, every character of a human-mode typing plan and before a planned click or value
+  (`grant_recheck`), and the periodic look runs during a plan too: when the agent's own typing switched the window to
+  another page (Settings > Network's search: "users"), the action stops there with `Refused (grant-ended)` and the grant
+  ends, so nothing reaches a page the person didn't lend. The shell lends only the surfaces whose `handsSurface` key is
+  the grant's (`grantKey` in the shell's ops, `key` in the status; `reachUp`, the reader and `find`): another
+  person-only page of the same window stays closed even before lord-server's look. While it lasts the working pill has a second line: "<client> is preparing “Settings” ·
   14 min left", **+15 min**, **Take back**; the card shows the same line during a later turn.
 - **Logged**: `hands: claude grant begun 3`, every call that went through it with the grant's number (`hands: claude
   pointer left_click ok grant 3`), `hands: claude grant renewed 3`, `hands: claude grant ended revoked 3` (or `timeout`,
@@ -555,7 +571,10 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   and a right click, a bare point, `set_value` and a key, hover and scroll allowed, typing allowed and a line break,
   Enter and Ctrl+S refused, a lent dialog's Space refused and Escape allowed, Enter outside it as always, +15 min, Take
   back, the time running out, another page, the window closing, Stop, the agent leaving, and a lent page unmarked in a
-  screenshot while its destructive confirmation stays black.
+  screenshot while its destructive confirmation stays black; (0.8.9.6.3, F4) the agent's own `key` chord, `type` text
+  and human-mode typing switching the lent page stopped at the switch with `grant-ended` and the grant ended, a page
+  change during a click's glide pressing nothing, the shell's ops and the status naming the lent surfaces, and
+  `webapps.setPermission`/`setUserAgent` refused.
 - `build/hands-test` also covers (0.8.9.6.3) the marked press: a press beside the marker's box changing nothing, one in
   it marking the turn pressed without ending it, Done's answer and lordos-mcp's sentence saying so, a press inside a
   shell call made for the agent never counting; the banner's eye: the person's press hiding the cursor, the status
@@ -575,7 +594,13 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   marker's display.
 - `tests/hands_model_test.mjs`: refs stay stable, password values and the system band never appear, `handsDeny` nodes
   are left out, a person-only page read only when lent (never its password's value or a `handsDeny` true inside it, never
-  another person-only window), `{final}`, `reachUp`, the allowlisted blackout per layer, the prompt claims nothing is verified.
+  another person-only window), `{final}`, `reachUp`, the allowlisted blackout per layer, the prompt claims nothing is verified;
+  (0.8.9.6.3) a lent window's other page (a key that isn't the grant's) neither read, found nor reached.
+- `tests/hands_final_keys_scene.mjs` (0.8.9.6.3, `tests/focus_scene_test.mjs`): in a lent person-only page, the final
+  `Segmented`'s tablist and the final Settings `PopUp`'s button carry the mark; the agent's Tab, arrows, Home, End and
+  Space change the plain `Segmented` but never the final one, pop-up, `Dropdown` or menu item; its keys on a final
+  `Segmented` the person focused are swallowed; a final pop-up, `Dropdown` or menu the person opened with the pointer
+  never chooses from the agent's keys, a plain menu item does; the person's own keys still work.
 - `tests/hands_e2e.py` (run by `make test` when the themes are built): `lordos-mcp --headless` with the test hooks:
   Notes' File → Import… of a fixture file (the note exists; a GIF recorded, returned and saved only under a bare name in
   `~/Pictures/LordOS QA` of a temporary HOME); a click and a key aimed at a permission

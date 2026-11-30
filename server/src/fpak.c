@@ -253,6 +253,9 @@ static int build_argv(const FpakRun *r, const FpakSpawn *sp, char **argv, int ma
             return -1;
     }
     if (sp && !fpak_spawn_ok(sp)) return -1;
+    /* (security scan 0.8.9.6.3, F5) a sub-sandbox (Spawn with SANDBOX) gets no folder the person allowed: --sandbox drops
+     * the app's filesystem, and a --filesystem after it would give it back writable to untrusted content */
+    if (sp && (sp->flags & FPAK_SPAWN_SANDBOX) && r->folders && r->folders[0]) return -1;
     int nf = 0;
     for (; r->folders && r->folders[nf]; nf++) {
         const char *f = r->folders[nf];

@@ -30,8 +30,14 @@ export const SYSTEM_Z = 100;
 // the window the person lent to an agent now (lord-server's status().grant.window; sdk/hands.jsx keeps it here): the
 // shell's own key path (sdk/focus.js) lets that agent's keys into its person-only surfaces, never into a final control
 let lentNow = null;
-export const setLentWindow = (id) => { lentNow = typeof id === 'string' && id ? id : null; };
+// key: the person-only surfaces the person lent with it (lord-server's G.key: their handsSurface, sorted, one space between)
+let lentKeyNow = null;
+export const setLentWindow = (id, key) => {
+  lentNow = typeof id === 'string' && id ? id : null;
+  lentKeyNow = lentNow && typeof key === 'string' && key ? key : null;
+};
 export const lentWindow = () => lentNow;
+export const lentKey = () => lentKeyNow;
 export const ROLES = new Set([
   'window', 'button', 'link', 'textfield', 'textarea', 'searchfield', 'checkbox', 'switch', 'radio', 'radiogroup', 'tab',
   'tablist', 'menubar', 'menu', 'menuitem', 'list', 'row', 'listitem', 'combobox', 'option', 'slider', 'spinbutton', 'dialog',
@@ -76,8 +82,15 @@ export const softDenied = (n) => own(n.props, 'handsDeny') === 'person';
 export const hardDenied = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'person'; };
 // the root of the lent window: its frame (lordWin) or one of its sheets, menus and pop-ups (handsWin)
 export const lentRoot = (n, lent) => !!lent && (own(n.props, 'lordWin') === lent || own(n.props, 'handsWin') === lent);
-// out of reach in a walk down the tree: ctx.lent (inside the lent window's root) lends a person-only surface
-const denied = (n, ctx) => hardDenied(n) || (softDenied(n) && !(ctx && ctx.lent));
+// a person-only surface's key, as the shell's grant look names it (sdk/hands.jsx grant)
+export const surfaceKey = (n) => { const k = own(n.props, 'handsSurface'); return typeof k === 'string' && /^[a-z0-9:_-]{1,64}$/.test(k) ? k : 'surface'; };
+// the lent surfaces' keys (a Set), or null: every person-only surface of the lent window (an older lord-server)
+export const keySet = (key) => (typeof key === 'string' && key ? new Set(key.split(' ').filter(Boolean)) : null);
+// (security scan 0.8.9.6.3, F4) a person-only surface of the lent window is lent only when it is one the person lent (its
+// key among the grant's): another page the window switched to stays out of reach until lord-server's look ends the grant
+const surfaceLent = (n, keys) => !keys || keys.has(surfaceKey(n));
+// out of reach in a walk down the tree: ctx.lent (inside the lent window's root) lends a person-only surface the person lent
+const denied = (n, ctx) => hardDenied(n) || (softDenied(n) && !(ctx && ctx.lent && surfaceLent(n, ctx.keys)));
 // a node's handsFinal: true always; 'auto' inside a person-only surface or the lent window
 export const finalHere = (n, ctx) => {
   if (ctx && ctx.fin) return true;
@@ -87,15 +100,17 @@ export const finalHere = (n, ctx) => {
 // The same walking up from a node (its parent, or the container it hangs from): 'never' (protected, handsDeny true, a
 // person-only surface not under the lent window's root), 'lent' (inside a person-only surface of the lent window), ''
 // (free); final: the node or one it is in is marked final there
-export function reachUp(n, lent) {
-  let soft = false, saw = false, fin = false, aut = false, root = false;
+// (lentKey: the surfaces the person lent, lord-server's grant key; a surface on the way that isn't one of them: 'never')
+export function reachUp(n, lent, lentKey) {
+  let soft = false, saw = false, fin = false, aut = false, root = false, other = false;
+  const keys = keySet(lentKey);
   for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {
     if (isProtected(p) || hardDenied(p)) return { reach: 'never', final: false };
     const f = own(p.props, 'handsFinal');
     if (f === true) fin = true;
     else if (f === 'auto') aut = true;
-    if (softDenied(p)) { soft = true; saw = true; }
-    if (lentRoot(p, lent)) { soft = false; root = true; }
+    if (softDenied(p)) { soft = true; saw = true; if (!surfaceLent(p, keys)) other = true; }
+    if (lentRoot(p, lent) && !other) { soft = false; root = true; }
     if (p.isContainer) break;
   }
   return { reach: soft ? 'never' : saw ? 'lent' : '', final: fin || (aut && (saw || root)) };
@@ -190,8 +205,9 @@ function walkTree(roots, opts, visit) {
   const maxDepth = Math.min(Math.max(1, opts.depth || 30), 60);
   let stop = false;
   const lent = typeof opts.lent === 'string' && opts.lent ? opts.lent : null;
+  const keys = lent ? keySet(opts.lentKey) : null;
   const walk = (n, depth, clip, inWin, up) => {
-    const ctx = { lent: up.lent || lentRoot(n, lent), soft: up.soft || softDenied(n) };
+    const ctx = { lent: up.lent || lentRoot(n, lent), soft: up.soft || softDenied(n), keys };
     if (stop || hidden(n) || denied(n, ctx)) return;
     let b = null;
     if (n.type !== 'raw' && n.id) { try { b = box(n); } catch (e) { b = null; } }
@@ -225,14 +241,14 @@ function walkTree(roots, opts, visit) {
     if (!r || !r.node || (r.z || 0) >= SYSTEM_Z) continue;
     if (r.win) {
       // a window's frame (whatever node the theme made it): its line first, its inside below it
-      const rctx = { lent: !!lent && r.win === lent, soft: softDenied(r.node) };
+      const rctx = { lent: !!lent && r.win === lent, soft: softDenied(r.node), keys };
       if (hidden(r.node) || denied(r.node, rctx)) continue;
       let b = null;
       try { b = box(r.node); } catch (e) { b = null; }
       if (visit({ node: r.node, role: 'window', name: clean(r.title || ''), states: [], value: null, box: b, depth: 0, win: r.win }) === false) break;
       if (isProtected(r.node)) continue;
       for (let c = r.node.first; c; c = c.next) walk(c, 1, b && (r.node.style || {}).overflow === 'hidden' ? b : null, r.win, rctx);
-    } else walk(r.node, 0, null, null, { lent: false, soft: false });
+    } else walk(r.node, 0, null, null, { lent: false, soft: false, keys });
     if (stop) break;
   }
 }

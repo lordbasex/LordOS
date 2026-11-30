@@ -185,7 +185,9 @@ export function Segmented({ options, value, onChange, appearance = 'accent', sma
     return true;
   };
   return (
-    <View focusable={focusable && options.length > 0} onKeyDown={onKey} accessibilityRole="tablist"
+    // handsFinal sits on the focusable tablist too: it owns the keys and the setter, and every final check walks up
+    // from the focused node, never down to the segments (Claude Security F1/F2)
+    <View focusable={focusable && options.length > 0} onKeyDown={onKey} accessibilityRole="tablist" handsFinal={finalOf(final)}
       // Hands: set_value picks a segment by its value or its label (sdk/handsmodel.js optionIndex)
       accessibilityValue={String(options.find(([v]) => v === value)?.[1] ?? '')}
       handsSetValue={(want) => { const i = optionIndex(options, want); if (i < 0) return false; if (options[i][0] !== value) onChange(options[i][0]); return true; }}
