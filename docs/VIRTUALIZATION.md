@@ -3331,9 +3331,14 @@ person's own shares are.
     is never answered and starts read-only (even with an allowed folder's nonce copied in: another inode); a Duplicate
     (same id, its own folder) is asked again and its answer is its own; a machine renamed with the machine off (6.26,
     the same folder with its nonce) keeps its answer; a folder deleted and made again at the same path is asked again.
-  - **The quarantine** (`src/vm/xferquar.c`): while an allowed machine runs, one child of lord-vm, forked after
-    lord-vm's own Landlock (so it has exactly lord-vm's rights in the folder and nothing more), watches the folder and
-    each folder in it with inotify, keeping an `O_PATH` descriptor of each watched folder. **Each event is acted on at
+  - **The quarantine** (`src/vm/xferquar.c`): while an allowed machine runs, one child of lord-vm, forked before the
+    folder's writable `virtiofsd` (and before QEMU) and applying lord-vm's own Landlock itself, the same rules lord-vm
+    applies to itself later (so it has exactly lord-vm's rights in the folder and nothing more; a kernel with Landlock
+    that refuses them fails closed), watches the folder and
+    each folder in it with inotify, keeping an `O_PATH` descriptor of each watched folder. The writable `virtiofsd`
+    starts only after the child's first walk (a byte on a pipe, up to 15 s; without it the folder is read-only at that
+    start), so there is no moment at boot when the machine can write unwatched (until 0.8.9.6.4's test builds the child
+    started after QEMU, a short window of a second or two). **Each event is acted on at
     once** (security review of 06c607c48: before, a file could stay executable and unmarked for up to 2 s): a file made,
     written, whose mode changed or that was moved in is put in quarantine through its own folder's descriptor, and a
     folder made or moved in is walked and watched at once. The whole folder is still walked again 250 ms after the last

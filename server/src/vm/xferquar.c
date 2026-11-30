@@ -275,7 +275,9 @@ static int on_event(const struct inotify_event *ev, const char *mname, const cha
     return 0;
 }
 
-int xq_watch(int root, const char *machine_name, const char *machine_id) {
+int xq_watch(int root, const char *machine_name, const char *machine_id) { return xq_watch_ready(root, machine_name, machine_id, -1); }
+
+int xq_watch_ready(int root, const char *machine_name, const char *machine_id, int ready_fd) {
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_term;                     /* no SA_RESTART: poll returns at once */
@@ -292,6 +294,12 @@ int xq_watch(int root, const char *machine_name, const char *machine_id) {
     XqStats st;
     sweep_log(root, machine_name, machine_id, ino, &st);
     if (limits(&st)) { close(ino); return XQ_FAIL; }
+    /* the first walk is done and every folder is watched: lord-vm may start the folder's writable virtiofsd now */
+    if (ready_fd >= 0) {
+        char one = 1;
+        while (write(ready_fd, &one, 1) < 0 && errno == EINTR) {}
+        close(ready_fd);
+    }
     long long first = 0, last = 0;
     int failed = 0;
     while (!stop && !failed) {

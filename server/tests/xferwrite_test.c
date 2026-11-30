@@ -17,6 +17,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -371,6 +372,56 @@ static void test_watch(void) {
     CHECK(mode_of(at("x4/last")) == 0644, "the last walk (%o)", mode_of(at("x4/last")));
 }
 
+/* lord-vm starts the folder's writable virtiofsd only after the watcher's first walk (xq_watch_ready's byte): when the
+ * byte comes, what was there is already in quarantine and the folder is watched, so a write right after it is taken
+ * at once; a watcher that fails before its first walk never sends it */
+static void test_ready(void) {
+    mkdir(at("x12"), 0777);
+    mkdir(at("x12/sub"), 0755);
+    put(at("x12/before"), "x", 0755);
+    put(at("x12/sub/deep"), "x", 0711);
+    int pp[2];
+    CHECK(!pipe(pp), "a pipe");
+    fflush(stdout);
+    pid_t p = fork();
+    if (!p) {
+        close(pp[0]);
+        int root = open(at("x12"), O_PATH | O_DIRECTORY | O_CLOEXEC);
+        _exit(xq_watch_ready(root, "Ready Box", ID2, pp[1]) ? 1 : 0);
+    }
+    close(pp[1]);
+    char one = 0;
+    struct pollfd pf = { pp[0], POLLIN, 0 };
+    int r = poll(&pf, 1, 5000);
+    ssize_t n = r > 0 ? read(pp[0], &one, 1) : -1;
+    CHECK(n == 1 && one == 1, "the ready byte after the first walk (%zd)", n);
+    CHECK(mode_of(at("x12/before")) == 0644 && mode_of(at("x12/sub/deep")) == 0600, "when it comes, what was there is in quarantine (%o %o)",
+          mode_of(at("x12/before")), mode_of(at("x12/sub/deep")));
+    if (xattrs_ok) CHECK(marked(at("x12/before"), "Ready Box"), "and marked");
+    char b2;
+    CHECK(read(pp[0], &b2, 1) == 0, "the pipe is closed after it (one byte, once)");
+    close(pp[0]);
+    put(at("x12/sub/right-after"), "x", 0755);
+    sleep_ms(150);
+    CHECK(mode_of(at("x12/sub/right-after")) == 0644, "a write right after it, in a folder of the first walk: taken at once (%o)", mode_of(at("x12/sub/right-after")));
+    kill(p, SIGTERM);
+    int status = 0;
+    waitpid(p, &status, 0);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0, "the watcher ends with 0 (%d)", status);
+    /* a watcher that fails before its first walk is done (more folders than it can watch) sends nothing */
+    mkdir(at("x13"), 0700);
+    for (int i = 0; i < XQ_WATCHES + 4; i++) { char nm[64]; snprintf(nm, sizeof nm, "x13/d%d", i); mkdir(at(nm), 0700); }
+    CHECK(!pipe(pp), "a pipe");
+    fflush(stdout);
+    p = fork();
+    if (!p) { close(pp[0]); int root = open(at("x13"), O_PATH | O_DIRECTORY); _exit(xq_watch_ready(root, "Box", ID1, pp[1])); }
+    close(pp[1]);
+    n = read(pp[0], &one, 1);
+    close(pp[0]);
+    waitpid(p, &status, 0);
+    CHECK(n == 0 && WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL, "a watcher that fails its first walk: no ready byte, XQ_FAIL (%zd, %d)", n, status);
+}
+
 /* the limits fail closed (the security review of 06c607c48): built here with XQ_ENTRIES 300, XQ_WATCHES 16 */
 static void test_limits(void) {
     XqStats st;
@@ -502,6 +553,7 @@ int main(void) {
     test_mark();
     test_sweep();
     test_watch();
+    test_ready();
     test_limits();
     char cmd[2 * PATH_MAX + 64];
     snprintf(cmd, sizeof cmd, "chmod -R u+rwx '%s' 2>/dev/null; rm -rf '%s'", base, base);

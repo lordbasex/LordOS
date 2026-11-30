@@ -2,7 +2,8 @@
  * the machine"; GitHub #292; approved by the maintainer on 2026-11-29; AGENTS.md "Machines' transfer folder").
  *
  * When the person let a machine write into its transfer folder (xferwrite.h), lord-vm runs one child process for as long
- * as the machine runs (xq_watch, forked after lord-vm's own Landlock, so it has exactly lord-vm's rights there). It
+ * as the machine runs (xq_watch, forked before the folder's writable virtiofsd starts; it applies lord-vm's own Landlock
+ * itself, so it has exactly lord-vm's rights there). It
  * watches the folder and each folder in it with inotify and puts each file in quarantine as soon as its event comes
  * (made, written, its mode changed, moved in; a folder made or moved in is walked at once), and walks the whole folder
  * again a moment after changes as a safety net. Every regular file:
@@ -77,5 +78,9 @@ int xq_xattrs_ok(int root);
  * soon as a limit is reached (xq_failed) or inotify can't be used: lord-vm then stops the folder's virtiofsd. Logs one
  * line on stderr for each walk that changed something and for the reason it fails */
 int xq_watch(int root, const char *machine_name, const char *machine_id);
+/* the same, and once the first walk is done and every folder is watched (before any event is read), one byte on ready_fd,
+ * which is then closed (-1: none). lord-vm forks the watcher before the folder's writable virtiofsd and starts that
+ * virtiofsd only after this byte, so nothing the machine writes comes before the watch (#292) */
+int xq_watch_ready(int root, const char *machine_name, const char *machine_id, int ready_fd);
 
 #endif
