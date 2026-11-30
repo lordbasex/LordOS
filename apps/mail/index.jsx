@@ -702,11 +702,12 @@ function MailMain() {
                   marginTop: 12, marginBottom: folded ? 0 : 2, gap: 6, borderRadius: 6, backgroundColor: onHere ? th.accent : 'transparent' }}>
                   <Disclosure state={folded ? 'closed' : 'open'} color={dimC} onClick={() => toggleAccount(a)} />
                   {dot ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dot }} /> : null}
-                  <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, color: onHere ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{title}</Text>
+                  {/* a long address ends with "…" and leaves room for the unread count after it (QA ws188) */}
+                  <Text style={{ flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: onHere ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{title}</Text>
                   {status === 'sync' || status === 'connecting' ? <Text style={{ fontSize: 10, color: dimC }}>⟳</Text> : null}
                   {bad ? <Text onClick={(e) => { e.stopPropagation?.(); setSheet(st.authFailed[a.id] || status === 'auth' ? (isOauthAccount(a) ? { signin: a.id } : { password: a.id }) : st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : 'accounts'); }}
                     style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
-                  {unread ? <Text style={{ fontSize: 11, fontWeight: 500, color: dimC }}>{String(unread)}</Text> : null}
+                  {unread ? <Text style={{ flexShrink: 0, fontSize: 11, fontWeight: 500, color: dimC }}>{String(unread)}</Text> : null}
                 </View>
                 {tree.map(({ f, depth, kids, open, hidden }) => (
                   <SideRow key={f.name} icon={{ folder: f }} label={folderName(f)} count={hidden.reduce((n, h) => n + folderCount(h), folderCount(f))}
@@ -724,7 +725,7 @@ function MailMain() {
             return (
               <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginHorizontal: 8, marginTop: 16, marginBottom: 4 }}>
                 <Glyph kind="calendar" size={12} color={accountColor(a) || th.textDim} />
-                <Text style={{ flex: 1, fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{names.get(a.id) || a.name}</Text>
+                <Text style={{ flex: 1, flexShrink: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{names.get(a.id) || a.name}</Text>
                 {s2 === 'sync' ? <Text style={{ fontSize: 10, color: th.textDim }}>⟳</Text> : null}
                 {bad ? <Text onClick={() => setSheet(st.certs.find((c) => c.acct === a.id) ? { cert: st.certs.find((c) => c.acct === a.id) } : isOauthAccount(a) ? { signin: a.id } : { password: a.id })} style={{ fontSize: 11, color: '#ff9f0a' }}>⚠</Text> : null}
               </View>
