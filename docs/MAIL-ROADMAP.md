@@ -147,4 +147,29 @@ Ground rules for every stage:
   - unsubscribe POSTs to the sender's host, a new network destination class;
   - the microphone for dictation.
 
-Total: about 56–74 agent-hours.
+## Stage 7: beyond the classic client (12–16 agent-hours)
+
+Approved on 2026-11-29 (RSS feeds were declined):
+
+- **Screener for new senders.** A first message from an unknown sender waits in "To approve". If it is turned
+  down, that sender never reaches the inbox again.
+- **Snooze and Reply later.** Snooze hides a message until a chosen time. Reply later keeps a stack of what
+  needs an answer.
+- **Quick steps:** one button that runs several actions (move to Invoices + mark read + create a task).
+- **Aliases and identities per account,** each with its own signature.
+- **Large attachments through LordOS Cloud:** upload and send a link.
+- **Attachments browser:** every PDF, photo and spreadsheet of every account in one searchable place.
+- **Import and export:** Thunderbird and Apple Mail (mbox, maildir), Outlook (.pst) and .eml, in and out.
+- **Command palette (Ctrl+K)** for keyboard-first use.
+- **VIP senders,** whose mail always notifies, focus mode or not.
+- **A receipts box:** invoices and receipts go to their own place and skip the inbox.
+
+Still to be decided by the maintainer: the items only an operating system can offer.
+- Mail encrypted at rest with a key from LordOS's keyring.
+- Mail, signatures and rules in Backups.
+- Mail ↔ Notes ↔ Tasks links.
+- Lumo meeting prep across Files, Calendar and Notes.
+- Per-account network permission.
+- Focused-mail alerts on the phone.
+
+Total: about 68–90 agent-hours.
