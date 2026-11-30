@@ -514,9 +514,9 @@
     {
       "path": "docs/HANDS.md",
       "what": {
-        "en": "Hands: an AI agent on the desktop (since 0.8.9.6.2), and passing the turn to you for a sign-in (in development)",
-        "es": "Manos: un agente de IA en el escritorio (desde la 0.8.9.6.2), y pasarte el turno para iniciar sesión (en desarrollo)",
-        "pt": "Mãos: um agente de IA no desktop (desde a 0.8.9.6.2), e passar a vez para você entrar numa conta (em desenvolvimento)"
+        "en": "Hands: an AI agent on the desktop (since 0.8.9.6.2), and passing the turn to you for a sign-in (since 0.8.9.6.3)",
+        "es": "Manos: un agente de IA en el escritorio (desde la 0.8.9.6.2), y pasarte el turno para iniciar sesión (desde la 0.8.9.6.3)",
+        "pt": "Mãos: um agente de IA no desktop (desde a 0.8.9.6.2), e passar a vez para você entrar numa conta (desde a 0.8.9.6.3)"
       }
     }
   ]

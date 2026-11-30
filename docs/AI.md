@@ -1,4 +1,4 @@
-# Settings → Artificial intelligence (0.8.9.6.2, in development)
+# Settings → Artificial intelligence (since 0.8.9.6.2)
 
 The AI page of Settings is a store around **Lumo**, built like the wallpaper gallery (cards, filters with counts,
 capability pages with a breadcrumb, a sheet per model). Code: `apps/settings/AI.jsx`; the pure part, tested by
@@ -29,7 +29,7 @@ system's dialog). Notes, Programs, Log audit, Sentinela, Files, Apps and windows
 (`apps/settings/Sentinela.jsx`, [SENTINELA.md](SENTINELA.md)); the others are marked "coming soon" (no toggles that
 do nothing).
 
-## Writing: ✨ AI on selected text (in development)
+## Writing: ✨ AI on selected text (since 0.8.9.6.2)
 
 Approved by the maintainer on 2026-11-26. With text selected in a LordOS text field (`TextInput`, `TextArea`, Notes,
 Mail's body), the right-click menu shows **✨ AI ▸ Correct spelling and grammar · Improve writing · Make it shorter ·
@@ -166,7 +166,7 @@ works, and its actions.
   administrator, only names of `OCR_LANGS`). Try it: *Read a picture…* (lord-media decodes it, lord-ocr reads it).
 - **Ear** (Whisper Base, Small, Large v3 Turbo: ggml sizes 148, 488 and 574 MB, MIT): **coming soon**, its facts only,
   no install button; it needs a new helper, and that needs the maintainer's security approval first.
-- **Image** (in development, approved by the maintainer on 2026-11-28; "Image: Real-ESRGAN ×4" below): Real-ESRGAN x4
+- **Image** (since 0.8.9.6.3, approved by the maintainer on 2026-11-28; "Image: Real-ESRGAN ×4" below): Real-ESRGAN x4
   and x4 Anime (BSD-3-Clause), installed and removed as the packages `lordos-ai-esrgan-x4` (33.5 MB) and
   `lordos-ai-esrgan-x4-anime` (9.0 MB) with the package engine (`pkg-install` / `pkg-remove`, an administrator). Its
   sheet shows a before-and-after crop (`assets/ai/esrgan-compare.jpg`) and *Try it: Enhance a picture…*.
@@ -235,7 +235,7 @@ against 26.7 s cold). Generating inside the sandbox: about 98 tokens/s on Vulkan
 Not tested yet: CUDA (no NVIDIA card here; `llama.cpp-cuda` is written, not built: it needs Docker and NVIDIA's
 repository on the build machine), Intel and NVIDIA cards through Vulkan, and the Raspberry Pi's V3D.
 
-## Image: Real-ESRGAN ×4 (in development)
+## Image: Real-ESRGAN ×4 (since 0.8.9.6.3)
 
 Approved by the maintainer on 2026-11-28 (AGENTS.md "lord-upscale"). A picture is enlarged four times by
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause), on the graphics card through Vulkan or on the

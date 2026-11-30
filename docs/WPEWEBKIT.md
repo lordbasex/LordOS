@@ -2,8 +2,8 @@
 
 LordOS builds its own WPE WebKit for Debian 13 (trixie) and publishes it in the LordOS APT repository, next to its
 exact source. Maintainer's decision of 2026-11-23, for [#142](https://github.com/lordbasex/LordOS/issues/142)
-(ROADMAP, "Before 1.0": lord-web on the new WPE API). In development: the packages are built and tested, not yet
-published; the latest release, 0.8.9.5-beta, still uses Debian's 2.48. The current build is `2.54.3-1~lordos13+2`
+(ROADMAP, "Before 1.0": lord-web on the new WPE API). Published since 0.8.9.6 for amd64 and arm64 (0.8.9.5-beta and earlier
+used Debian's 2.48). The published build is `2.54.3-1~lordos13+2`
 (WPEPlatform's DRM backend off, maintainer's decision of 2026-11-24; `+1`, with it on, was never published).
 
 ## Why

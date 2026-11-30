@@ -813,7 +813,7 @@ What a window with its own bar still gets from LordOS (both themes, `WINDOWS.md`
   theme, so the button stays 16 px and the circle is a 13 px radial gradient inside it; measured on
   the VM: 12–13 px circles, 21 px from center to center, like LordOS's own frame.
 - **GTK 4 / libadwaita (GNOME).** They read the mode, the accent and the button order from
-  **`org.freedesktop.portal.Settings`**, and **`org.freedesktop.portal.FileChooser`** for apps with no file dialog of their own (`OpenFile`, `SaveFile`, version 3 in development after 0.8.9.5-beta, so Chromium and Google Chrome use it instead of their own GTK dialog, checked with Chrome 158 by `tests/chrome_portal_headless.sh`; it said 2 until then so browsers kept theirs; the dialog is the shell's, inside the home folder, and the answer goes only to the app that asked). It also serves **`org.freedesktop.portal.OpenURI`** (`OpenURI` for http and https, `OpenFile` and `OpenDirectory` with the file as an fd: opened the way LordOS opens files, never an executable or a launcher, and asked first when the app is not the one with the keyboard) and **`org.freedesktop.portal.Inhibit`**, plus **`org.freedesktop.ScreenSaver`**'s `Inhibit`/`UnInhibit`: a hold counts as an idle inhibitor and ends when the app lets it go or leaves the bus (docs/FLATPAK.md, "Portals"). **`org.freedesktop.portal.GlobalShortcuts`** gives an app the keys the person chooses in LordOS's sheet (push-to-talk: `Activated` on press, `Deactivated` on release), and those keys then go only to that app (docs/SHORTCUTS.md, "Linux apps' global shortcuts"). lord-server itself serves them all (`server/src/ui/portal.c`)
+  **`org.freedesktop.portal.Settings`**, and **`org.freedesktop.portal.FileChooser`** for apps with no file dialog of their own (`OpenFile`, `SaveFile`, version 3 since 0.8.9.6, so Chromium and Google Chrome use it instead of their own GTK dialog, checked with Chrome 158 by `tests/chrome_portal_headless.sh`; it said 2 until then so browsers kept theirs; the dialog is the shell's, inside the home folder, and the answer goes only to the app that asked). It also serves **`org.freedesktop.portal.OpenURI`** (`OpenURI` for http and https, `OpenFile` and `OpenDirectory` with the file as an fd: opened the way LordOS opens files, never an executable or a launcher, and asked first when the app is not the one with the keyboard) and **`org.freedesktop.portal.Inhibit`**, plus **`org.freedesktop.ScreenSaver`**'s `Inhibit`/`UnInhibit`: a hold counts as an idle inhibitor and ends when the app lets it go or leaves the bus (docs/FLATPAK.md, "Portals"). **`org.freedesktop.portal.GlobalShortcuts`** gives an app the keys the person chooses in LordOS's sheet (push-to-talk: `Activated` on press, `Deactivated` on release), and those keys then go only to that app (docs/SHORTCUTS.md, "Linux apps' global shortcuts"). lord-server itself serves them all (`server/src/ui/portal.c`)
   on the session bus, without xdg-desktop-portal, with Passwords' own D-Bus client
   (`server/src/vault/dbus.c`). Keys:
   - `org.freedesktop.appearance`: `color-scheme`, `accent-color`, `contrast`;
@@ -836,7 +836,7 @@ What a window with its own bar still gets from LordOS (both themes, `WINDOWS.md`
     file, so GTK 3 also changes live.
   - The `LordOS`/`LordOS-dark` theme (`assets/gtk/`, installed in `/usr/share/themes`) is Adwaita
     with LordOS's colors, bar and traffic lights.
-  - **The buttons' look per style** (0.8.9.6.3, in development; the idea and a first version came in #300).
+  - **The buttons' look per style** (since 0.8.9.6.3; the idea and a first version came in #300).
     Each style's tokens declare `gtkButtonStyle`: `round` (Flow, whose frame has traffic lights, and Luna, whose
     raised coloured buttons are nearer them; also the default for a style that says nothing) or `flat` (Classic and
     Workspaces, whose frames draw plain glyphs on the bar). `sdk/theme.js` sends it with the mode and the layout
@@ -871,13 +871,13 @@ What a window with its own bar still gets from LordOS (both themes, `WINDOWS.md`
   follow a theme change to Classic live. `server/tests/gtk_defaults_test.mjs` compiles the
   override next to Debian's schema and checks that it, `settings.ini`, `sdk/theme.js` and `portal.c`
   agree.
-- **XSETTINGS** (in development after 0.8.9.6.1). GTK 3 on X11 (Xwayland) reads neither the portal nor GSettings,
+- **XSETTINGS** (since 0.8.9.6.2). GTK 3 on X11 (Xwayland) reads neither the portal nor GSettings,
   only XSETTINGS, so it stayed light on a dark desktop. LordOS's X window manager (`server/src/wl/xwm.c`) now owns
   `_XSETTINGS_S0` with a window of its own and serves `Net/ThemeName`, `Net/IconThemeName`, `Gtk/DecorationLayout` and
   `Gtk/FontName`, the values the portal gives GTK on Wayland (`portal_gtk_values`), set before the first X app is let in
   and changed live with a new serial (GTK watches the property). `server/src/wl/xsettings.h` builds the property;
   `build/xsettings-test` decodes it the way GTK does.
-- **Qt** (in development after 0.8.9.6.1). Qt 5 has no colour scheme, and Qt 6.8's own `gnome` and generic platform
+- **Qt** (since 0.8.9.6.2). Qt 5 has no colour scheme, and Qt 6.8's own `gnome` and generic platform
   themes don't read the portal's, so Qt apps drew light on a dark desktop. lord-server gives the apps it starts
   `QT_QPA_PLATFORMTHEME=gnome` (`server/src/wl/toolkitenv.h`; a value the person set is kept), which is QGnomePlatform
   (`qgnomeplatform-qt5`, `qgnomeplatform-qt6`, Recommends of the `lordos` package and in both images): an Adwaita

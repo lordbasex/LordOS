@@ -362,7 +362,7 @@ after its id plus a suffix (LibreOffice's `org.libreoffice.LibreOffice.writer.de
 nothing else: they are no apps of their own, and the file opens in the app by its id (ws170 QA BUG-22). Not done in phase 1: Settings →
 Default Apps doesn't offer Flatpak apps (`apps_default_for` reads only Linux apps), and MIME aliases aren't resolved
 for them either (an app that declares `audio/wav` isn't offered for a `.wav`, which the system calls
-`audio/vnd.wave`; the same holds for Linux apps). Since 0.8.9.6.3 (in development) a file whose folder is read-only in the app's view goes
+`audio/vnd.wave`; the same holds for Linux apps). Since 0.8.9.6.3 a file whose folder is read-only in the app's view goes
 to the app as a copy in its own `~/.var/app/<id>`, with no `--filesystem` grant, and is put back atomically ("The lent
 folder for Open with", Problem 3's follow-ups).
 
@@ -471,7 +471,7 @@ callers are Linux apps outside Flatpak; none of them identifies a Flatpak app ye
 | Interface | Status | What it does in LordOS |
 |---|---|---|
 | `org.freedesktop.portal.Settings` | served (0.8.6) | dark or light mode, accent, contrast, title bar buttons, GTK 3 theme, fonts and their antialiasing (since 0.8.9.5, "Fonts" below); `SettingChanged` live |
-| `org.freedesktop.portal.FileChooser` | served (version 3 in development; 2 until 0.8.9.5-beta) | `OpenFile`, `SaveFile`: the shell's own file dialog, the answer only to the app that asked |
+| `org.freedesktop.portal.FileChooser` | served (version 3 since 0.8.9.6; 2 until 0.8.9.5-beta) | `OpenFile`, `SaveFile`: the shell's own file dialog, the answer only to the app that asked |
 | `org.freedesktop.portal.OpenURI` | served (version 3; 0.8.8.8) | `OpenURI` (http and https to the default browser, only an address every URL parser reads the same way: printable ASCII, no backslash, no user info, no `%` in the host, a numeric host only as a dotted IPv4, so the question names the host the browser goes to; a `file://` address like `OpenFile`), `OpenFile` and `OpenDirectory` with the file as an fd, used only for its name: it must still name the same file, inside the home folder or the user's disks, outside `fsops_protected`, and opening never takes an executable or a `.desktop` file. Its device, inode and type are kept and checked again right before it opens (`portalcheck.c`), so a file swapped while the question was up is refused. Opened the way LordOS opens everything else (`sdk/sysopen.js`); an app that is not the one with the keyboard (the bus's pid against the focused Wayland client's, or the same app scope) makes the person confirm it first |
 | `org.freedesktop.portal.Inhibit` | served (version 1; 0.8.8.8) | `Inhibit` with the idle or suspend flag counts as the compositor's idle inhibition (`wl_idle_inhibited()`, the screen-off, lock and sleep timers); released by `Request.Close` or when the caller leaves the bus. Logout and user-switch flags are accepted and do nothing; no `CreateMonitor` |
 | `org.freedesktop.portal.GlobalShortcuts` | served (version 1; 0.8.8.8) | `CreateSession`, `BindShortcuts`, `ListShortcuts`; `Activated` and `Deactivated` (press and release, for push-to-talk) and `ShortcutsChanged`, sent only to the connection that opened the session and only while it is bound. Nothing is bound until the person answers LordOS's own sheet; never a ❖ combination or a key LordOS keeps; a bound key goes only to that app. Decisions kept per app scope in `~/.config/lordos/global-shortcuts.json` (`fsops_protected`), changed or forgotten in Settings → Keyboard ([SHORTCUTS.md](SHORTCUTS.md), "Linux apps' global shortcuts") |
@@ -701,7 +701,7 @@ above, so nothing about where data comes from changed:
   `lord.flatpak.catalog()` gives it as `updated` (seconds). The model ignores a date before 2000, more than a day in
   the future or not a whole number. On the catalog of 2026-11-22 every one of the 3381 x86-64 apps has one.
 
-### Settings in the section's second column (in development; the latest release is 0.8.9.5)
+### Settings in the section's second column (since 0.8.9.6)
 
 Asked by the maintainer on 2026-11-23: the shop opens straight on its banner. The section's description, **Only apps
 verified by Flathub** (with how many it hides), Flathub's rankings, **Refresh** and **Turn off** moved to **Settings**,
@@ -710,7 +710,7 @@ in the title bar, next to the search, whose field says "Search Flathub apps" and
 section is called **Flathub apps** in the sidebar, the titles and Installed's filter. Installed no longer repeats the
 description.
 
-### Installed in the section's second column (in development; the latest release is 0.8.9.5)
+### Installed in the section's second column (since 0.8.9.6)
 
 The maintainer asked on 2026-11-23 that each package system's section open on its shop and keep its installed apps
 apart, the way the Store's own sidebar has Installed among its pages. The section's second column now starts with

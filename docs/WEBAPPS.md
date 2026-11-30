@@ -324,7 +324,7 @@ How it is built (`server/src/web/webwin.c`, `webengine.c`, `webmain.c`):
     rich text editor) undoes; a plain text field can't, from the menu or the keys. What Copy or Cut put in WebKit's pasteboard is offered to the
     session at once (the window may not have the keyboard while the menu is open). The commands are a closed list
     (`webedit.c`), checked on both sides.
-  - **The context menu** (in development; `webmenu.c`, `webedit.c`, `websearch.c`, `webselect.c`; like Chrome's): a
+  - **The context menu** (since 0.8.9.6.2; `webmenu.c`, `webedit.c`, `websearch.c`, `webselect.c`; like Chrome's): a
     right click the page's own listeners (on the element or the document) left alone is reported by the same isolated
     script with what is under the pointer: an editable field, the selection (its text, at most 16384 characters, never
     a password field's), a link's address, an image's, and, in the top frame, a video or audio element with its state
@@ -690,13 +690,13 @@ that was probed.
 - **Where web apps show:** the Web apps section, a banner and a shelf in Discover (the catalog's first apps; "See all"
   opens the section), Discover's search, and their category's page. Every card has a "Web app" tag, so web apps are
   told apart from LordOS apps and Linux apps (`apps/store/webapps.js`).
-- **The section's Settings** (in development; the latest release is 0.8.9.5; asked by the maintainer on
+- **The section's Settings** (since 0.8.9.6; asked by the maintainer on
   2026-11-23): the second column is Installed, **Settings**, then the categories. Settings has what sat above the shop:
   what a web app is, whether LordOS's web engine is installed yet (the first Get installs it), and Settings → Web apps
   for each app's profiles, permissions and space (`WebSettings` in `apps/store/webapps.js`). The shop opens on "Add from
   an address" (an action, so it stays) and the catalog; the search field says "Search web apps" and searches only the
   catalog. Web apps have nothing to fetch, so the title bar has no update icon.
-- **The section's shop and its Installed** (in development; the latest release is 0.8.9.5; asked by the maintainer
+- **The section's shop and its Installed** (since 0.8.9.6; asked by the maintainer
   on 2026-11-23): the Web apps section opens on its shop (the subtitle, "Add from an address" and the catalog's
   cards); its second column starts with **Installed** (with how many are installed), then its categories. Installed
   lists the installed web apps with See more, Manage (Settings → Web apps) and Open, filtered by the search (name or
@@ -1245,7 +1245,7 @@ Notification sound and, when LordOS's sound plays, which one.
   30 s: before, a profile added during the visit showed "none yet" until Settings was opened again, because its folder
   only exists after its first start.
 
-## ✨ AI on a page's selection (in development)
+## ✨ AI on a page's selection (since 0.8.9.6.2)
 
 With text selected in a page, LordOS's menu also shows **✨ AI ▸** (Correct, Improve, Make it shorter, Translate to)
 when Writing is on and a model is installed ([AI.md](AI.md), "Writing"). It is the shell's, never the page's or
@@ -1262,7 +1262,7 @@ too), so it no longer depends on the session's primary selection (ws162); ❖Esc
 selection.
 Tests: `build/webapp-test` (`webai_clean`, a fuzz), `webapps_model_test.mjs` (the row, its place, the text).
 
-## Spelling (in development)
+## Spelling (since 0.8.9.6.2)
 
 lord-web turns on WebKit's own spell checker (`webkit_web_context_set_spell_checking_enabled`; WebKit checks with
 enchant and hunspell's dictionaries) in every text field of the page, underlining misspelled words as the person
@@ -1415,7 +1415,7 @@ When the app's own page (an address inside its `scope`) can't load for lack of n
 - **While hidden:** an app in the background keeps trying, so it is connected again (and its notifications come) by
   the time the network is back.
 
-## The app's log (in development)
+## The app's log (since 0.8.9.6.2)
 
 Each running app writes `web/<app>-<profile>.log` in the user's log folder (`/var/log/lordos/users/<user>/`, docs/SYSTEM.md
 "Log files"; the Store's probe `web/probe.log`): lord-server's `webmgr.c` opens it as lord-web's stderr and writes a stamped
@@ -1437,7 +1437,7 @@ disk itself stalls. The Logs app and `lordos-issue` read these lines like any ot
 `parseLordLog`; an older unstamped line is still shown). Tests: `build/lordlog-test` (`test_stamp`) and
 `tests/logfile_test.mjs`.
 
-## When a web app stops answering (in development)
+## When a web app stops answering (since 0.8.9.6.2)
 
 Reported on 2026-11-26: after the engine hung, opening WhatsApp from the launcher did nothing. A launch of an app that
 runs only asks its lord-web to show its window (`Show`, no answer wanted), and a window hidden in the background maps

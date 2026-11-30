@@ -316,7 +316,7 @@ tools/release/apt-repo.sh build staging <out>/*.deb      # then live, as for any
 
 ## AI image models (Real-ESRGAN)
 
-(In development, approved 2026-11-28; [AI.md](AI.md), "Image".) `lord-upscale` itself ships inside `lordos`; its two
+(Since 0.8.9.6.3, approved 2026-11-28; [AI.md](AI.md), "Image".) `lord-upscale` itself ships inside `lordos`; its two
 models are their own `Architecture: all` packages, published once and again only when upstream's weights or the
 converter change, not with every release:
 
@@ -342,7 +342,7 @@ live repository, Settings → AI → Image's Install says the package isn't avai
 
 ## WPE WebKit (LordOS's backport)
 
-(In development; [WPEWEBKIT.md](WPEWEBKIT.md).) LordOS's own build of Debian's `wpewebkit` for trixie, with
+(Since 0.8.9.6; [WPEWEBKIT.md](WPEWEBKIT.md).) LordOS's own build of Debian's `wpewebkit` for trixie, with
 WPEPlatform. Published when a WebKit security release or a Debian upload needs it, not with every release, and
 **always with its source package**: the binaries are LGPL-2.1+/BSD, and `apt-repo.sh` refuses a `~lordos` rebuild
 whose `.dsc` isn't in the pool.
@@ -414,8 +414,8 @@ LordOS machine, from the **release's tree** (the tag):
 5. **Changelog.** One line under `[Unreleased]` (*lordos-themes <version>+t<N>: <what changed>*); no GitHub release,
    tag or `package.json` change.
 
-The signing scripts were tested only with a throwaway key (`server/tests/sign_code_test.sh`); the first signing with
-the release key is the maintainer's, at 0.8.9.6.3.
+The signing scripts are tested with a throwaway key (`server/tests/sign_code_test.sh`); the release key first signed
+`lordos-themes`' manifest at 0.8.9.6.3.
 
 ## Optional LordOS apps
 

@@ -1,8 +1,8 @@
-# Spelling (in development)
+# Spelling (since 0.8.9.6.2)
 
 LordOS checks spelling in its own text fields as you type: a misspelled word gets a wavy red underline, and a right
 click on it starts the field's menu with suggestions, **Add to dictionary** and **Ignore**. Everything happens on the
-computer; nothing goes online. Approved by the maintainer on 2026-11-26. The latest release is 0.8.9.6.1.
+computer; nothing goes online. Approved by the maintainer on 2026-11-26; since 0.8.9.6.2.
 
 With text selected, the same menu offers **✨ AI ▸** (correct, improve, shorten, translate) when Writing is on: see
 [AI.md](AI.md), "Writing".

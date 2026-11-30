@@ -78,7 +78,7 @@ any of them: texts, links, colors, code, paths and images. For each entry it sto
 and the time.
 
 - **❖V, quick panel:** the latest items, with search. Enter, click or 1–9 choose.
-- **The icon by the clock (GitHub #288, 0.8.9.6.3, in development):** optional and **off by default**, so a bar
+- **The icon by the clock (GitHub #288, since 0.8.9.6.3):** optional and **off by default**, so a bar
   looks as it did; turned on with **Settings → Clipboard → Show the clipboard in the menu bar** or **Settings → Desktop &
   Dock → Menu Bar (Taskbar) → Clipboard** (both write `settings.menuBar.clipboard`). It is an SDK status item
   (`sdk/clipstatus.jsx`, registered with `registerStatusItem`), so it shows in every theme that draws `<StatusItems />`:

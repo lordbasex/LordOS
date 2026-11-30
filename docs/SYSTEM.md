@@ -526,7 +526,7 @@ With Monocypher 4.0.2 (vendored in `third_party/monocypher`, the same copy Passw
 | `remove(id)`, `path(id)` | delete a snapshot; its real path for Files |
 | `unlock(passphrase, create)`, `lock()` | encryption |
 
-### Backups from the terminal (`lordos-backup`; in development, approved by the maintainer 2026-11-29)
+### Backups from the terminal (`lordos-backup`; since 0.8.9.6.3, approved by the maintainer 2026-11-29)
 
 `/usr/bin/lordos-backup` (`server/src/cli/lordosbackup.c`) does from a terminal what the Backups app does, by asking
 the running session: lord-server's one backup thread does every backup, restore and deletion, so a second engine never
@@ -698,7 +698,7 @@ user's ones:
   loses nothing already written, and it ignores SIGTERM for that. The root daemons' lines still go
   to the journal as they were. A child with a log of its own (Linux apps, Xwayland, rclone) writes its
   own output as is, after a stamped "starting …" line from lord-server. lord-web's log is stamped too
-  (since 2026-11-26, *in development*): its own lines and those of the WebKit, GLib and GStreamer
+  (since 0.8.9.6.2): its own lines and those of the WebKit, GLib and GStreamer
   processes it starts (docs/WEBAPPS.md, "The app's log").
 - **The memory report** (0.8.9.1, `mem_report` in `server/src/main.c`). 10 minutes after login, then every 6 hours,
   lord-server writes a few `memory:` lines to `compositor.log`, right after a `malloc_trim(0)`: the process (RSS,

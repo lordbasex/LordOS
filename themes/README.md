@@ -9,7 +9,7 @@ their own. `lord-server` runs the theme with QuickJS and paints it with its C en
 | `default` | Flow | menu bar, dock with magnification, app launcher, Control Center |
 | `classic` | Classic | a centered taskbar, start menu with search, tray with quick settings and notifications, window snapping and the SDK's Overview (0.8.3) |
 | `workspaces` | Workspaces | activities with their own apps and layouts, a Context Spine, tiling per display, Search and a Control Center, three effects styles (Opaque, Translucent, Crystal); see [`docs/WORKSPACES.md`](../docs/WORKSPACES.md) |
-| `luna` | Luna (in development) | a tribute to the desktops of 2001, with its own style pack and app skins |
+| `luna` | Luna (since 0.8.9.6.2) | a tribute to the desktops of 2001, with its own style pack and app skins |
 | `greeter` | (the login screen) | not a desktop style; part of LordOS, never synced |
 
 Themes have names of their own, never "Lord …" (`tools/brand-check.mjs` refuses one), and each `theme.json` names

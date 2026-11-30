@@ -50,7 +50,7 @@ top of the SDK: it doesn't use CodeMirror or Monaco, nor vendored TextMate gramm
   opened or saved, newest first, kept in `settings.json` as `editor.recent` (`apps/editor/recent.js`).
   A file that is not there now is greyed out, and one that is gone when chosen leaves the list. Two
   files with the same name show their folder. *Clear menu* empties the list.
-- **Soft wrap (GitHub #264, 0.8.9.6.3, in development):** View → **Wrap Long Lines**, off by default (the editor
+- **Soft wrap (GitHub #264, since 0.8.9.6.3):** View → **Wrap Long Lines**, off by default (the editor
   behaves as before: one row per line and the horizontal scroll bar). The choice is remembered per user
   (`settings.json` `editor.wrap`). With it on, a long line wraps at the window's width at the last space or tab that fits
   (a word longer than the row is cut between characters, never inside a surrogate pair or before a combining mark), the

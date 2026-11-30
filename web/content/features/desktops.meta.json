@@ -47,9 +47,9 @@
     {
       "file": "docs/screenshots/desktop-luna.png",
       "caption": {
-        "en": "Luna: blue title bars, the green Start button and its own wallpaper, Paper hills (in development for 0.8.9.6.3).",
-        "es": "Luna: barras de título azules, el botón Inicio verde y su propio fondo, Paper hills (en desarrollo para 0.8.9.6.3).",
-        "pt": "Luna: barras de título azuis, o botão Iniciar verde e seu próprio papel de parede, Paper hills (em desenvolvimento para 0.8.9.6.3)."
+        "en": "Luna: blue title bars, the green Start button and its own wallpaper, Paper hills (since 0.8.9.6.3).",
+        "es": "Luna: barras de título azules, el botón Inicio verde y su propio fondo, Paper hills (desde la 0.8.9.6.3).",
+        "pt": "Luna: barras de título azuis, o botão Iniciar verde e seu próprio papel de parede, Paper hills (desde a 0.8.9.6.3)."
       }
     }
   ],

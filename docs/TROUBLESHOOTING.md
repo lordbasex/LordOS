@@ -37,7 +37,7 @@ log and every package file; without it (or with `--no-root`) the report is short
 **Read the file before posting it**, since issues are public, and paste it in the issue form's **Logs** box
 ([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
-Since 0.8.9.6.1 (in development) the report has a **Wayland and X11** section, collected as you before the password is
+Since 0.8.9.6.1 the report has a **Wayland and X11** section, collected as you before the password is
 asked: `lordos-testbench --globals` against LordOS's protocol table (offered, missing, older; the globals only some
 clients get, such as `xwayland_shell_v1`, say so), the `xwayland` package's version, the variables that choose an
 app's backend (`WAYLAND_DISPLAY` and `DISPLAY` only as set or unset; `XDG_SESSION_TYPE`, `GDK_BACKEND`,

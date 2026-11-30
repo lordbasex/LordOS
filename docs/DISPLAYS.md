@@ -347,7 +347,7 @@ it in `/var/lib/lordos/main-display` and starts the login screen with `LORD_MAIN
 If that connector isn't connected, the first connected one is the main display, as before. It goes by
 connector because identical monitors can report the same EDID serial.
 
-### The login screen's scale (#242, in development after 0.8.9.5-beta)
+### The login screen's scale (#242, since 0.8.9.6)
 
 The login screen has no `displays.json`, so each display opened at its recommended scale: a 15.6" 1080p panel at
 125 % while its desktop was set to 100 %, a jump on every login and every lock. Settings → Displays now has **Use this

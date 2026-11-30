@@ -1,4 +1,4 @@
-# Hands: an AI agent uses the LordOS desktop (in development)
+# Hands: an AI agent uses the LordOS desktop (since 0.8.9.6.2)
 
 **Hands** (Manos) lets an AI agent use the LordOS desktop the way **Claude in Chrome** lets Claude use a browser: it
 reads the windows, clicks, types, scrolls and takes screenshots. It is for **Claude Code** today and for **Lumo**'s own

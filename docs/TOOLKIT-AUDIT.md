@@ -36,7 +36,7 @@ Nine combinations, in this order:
 | `qt6-wayland`, `qt6-xcb` | `qt6.py` (PyQt6) | `QT_QPA_PLATFORM=wayland` / `xcb` |
 | `x11-xwayland` | `x11.py` (the X11 core protocol by hand, standard library only) | none |
 
-**Shipped with LordOS** (in development after 0.8.9.6.1, asked for by the maintainer on 2026-11-26). The bindings the
+**Shipped with LordOS** (since 0.8.9.6.2, asked for by the maintainer on 2026-11-26). The bindings the
 harnesses need come with LordOS: `python3-gi`, `gir1.2-gtk-3.0`, `gir1.2-gtk-4.0`, `python3-pyqt5`, `python3-pyqt6`,
 `qtwayland5` and `qt6-wayland`, with `qgnomeplatform-qt5` and `qgnomeplatform-qt6` (Qt's platform theme, below). They
 are in the ISO and the Raspberry Pi image (`PKGS_TOOLKITS` in `tools/iso/build.sh` and `tools/rpi/build-img.sh`; every
