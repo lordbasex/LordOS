@@ -131,6 +131,59 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `mail_pane_model_test`, `mail_list_model_test`, `mail_prefs_model_test`, `mail_name_model_test` (the icon), the
     node scenes `mail_window_scene` (26 checks) and `mail_list10k_scene`, and the headless scene `mail_window_scene`
     (Flow dark, Classic light, Arabic). Not yet tried with a real account on the dev VM.
+### Changed
+
+- **Machines: a machine writes into its transfer folder only after you allow it, and what it writes is quarantined**
+  (#292, approved by the maintainer on 2026-11-29; [docs/VIRTUALIZATION.md](docs/VIRTUALIZATION.md) 6.7.1, "Writing
+  from the machine"). Until 0.8.9.6.3 every machine with a transfer folder could write into it without being asked.
+  Now the folder's `virtiofsd` runs with `--readonly` unless you allowed that machine. The first time a machine with the
+  transfer folder starts from its window, a question names it: **Read Only** (the default) or **Allow Writing**; Cancel
+  starts nothing and asks again. The question is person-only: it is `handsDeny`, and `lord.vm.setTransferWrite`, the
+  only way to record the answer, is on Hands' closed list of natives refused to an AI agent's input
+  (`hands_native_guard`). Configure → Sharing has a new row, "The machine may write in it" (Ask, Read only, Read and
+  write), for changing it later; it applies from the next start. The answers are kept in
+  `~/.config/lordos/machines-transfer.json` (`server/src/vm/xferwrite.c`), each for one machine id *in one machine
+  folder on this computer*: its device, its inode and a random nonce lord-server writes into the folder when you answer
+  (`transfer-grant`, 64 hex digits, 0600), since an id can be imported. An export never includes the nonce and an
+  import refuses the file, so an imported machine, or a crafted export carrying the id of a machine you allowed, starts
+  read-only (even with an allowed folder's nonce copied in: another inode); a folder made again at the same path is
+  asked again; a Duplicate is asked again; a machine renamed with the machine off keeps its answer. The list is in `fsops_protected` with its `.tmp` and written only by lord-server (0600, `O_EXCL|O_NOFOLLOW` through a
+  descriptor of its folder, fsync, rename, one audit line per answer); a list that is a link, another user's, group- or
+  world-writable, too large, not JSON or of another version is never read (every machine stays read-only) nor written
+  over. lord-vm reads it at each start; a start that isn't from the window (the `machines` command, a group's Gateway,
+  autostart) of a machine never answered is read-only. While an allowed machine runs, one child of `lord-vm`, forked
+  after lord-vm's own Landlock and holding only the folder's descriptors, watches the folder with inotify and puts each
+  file in quarantine as soon as its event comes (made, written, its mode changed, moved in; a folder made or moved in is
+  walked at once), with a walk of the whole folder a moment later as a safety net (`server/src/vm/xferquar.c`): every
+  regular file loses its exec, set-user-ID, set-group-ID and
+  sticky bits and gets the marks a file sent with Send to LordOS has (`user.lordos.quarantine`, `user.lordos.from`,
+  `user.lordos.machine`, `user.xdg.origin.url`), so Files shows "From <machine>" and never opens a program, installer,
+  package or desktop entry from there with a double click; a file already marked keeps its marks. The guest can't
+  remove the marks (the folder's `virtiofsd` has no `--xattr`). Anything in a writable transfer folder counts as the
+  machine's, a file you put there too. The walk never follows a link and never leaves the folder (`openat` with
+  `O_NOFOLLOW` from the folder's descriptor, changes through an `O_PATH` descriptor of the very file checked; links,
+  FIFOs, sockets and devices left alone). A folder the guest made unreadable (mode 000, 0300) gets u+rx back through an
+  `O_PATH` descriptor and is walked at once, and a watched folder moved deeper gets its new depth. It fails closed: a
+  walk past 200,000 entries or 64 levels, a folder that can't be read even then, a folder that can't be watched (past
+  4,096, or inotify's own limit), no inotify, or not enough file descriptors ends the child, and whenever the child
+  can't start or ends while the machine runs, lord-vm kills and reaps the folder's `virtiofsd` first, the machine's
+  window says the transfer folder stopped working (the log says why), and only then one last walk runs, in every state
+  (also when the share's `virtiofsd` or QEMU already ended in the same moment, which skipped it before); at a stop, too,
+  the `virtiofsd` is gone before the last walk. Before a writable start, a probe checks that the folder's file system
+  keeps user xattrs; where it doesn't, the folder stays read-only and the window says why (one new string). The
+  installed `virtiofsd` (1.13) has no option that masks the guest's mode bits, so the quarantine takes them. The list
+  keying, the immediate quarantine, the fail-closed limits, unreadable folders, the order of the last walk and the
+  nonce come from two security reviews of earlier versions of this change. Existing
+  machines are read-only for the guest after the update until you answer at their next start from the window. No new
+  helper, no root action, no change to any sandbox. New strings in all 35 languages, and the transfer folder's note in
+  Configure now says the machine writes only if you allow it. Tests: `build/xferwrite-test` (124 checks, in
+  `tests/run_suites.sh`: the list and its refusals, an import carrying an allowed id read-only even with the nonce
+  copied in, a Duplicate asked again, the nonce tampered with no longer counting, the quarantine within 150 ms of an
+  event, folders of mode 000 and 0300, links in and out, `..` and names with `/` refused, each limit failing closed
+  including a watched folder moved too deep and too few descriptors, the xattr probe, the watcher under lord-vm's
+  Landlock), `build/hands-test`, `build/fsops-test`, and
+  `tests/vm_share_boot.sh` (24 checks with a Debian 13 guest under KVM: allowed, then read-only).
+
 
 ### Fixed
 

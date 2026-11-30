@@ -46,6 +46,8 @@
 #include "vmusb.h"
 #include "vmkboot.h"
 #include "xferguest.h"
+#include "xferquar.h"
+#include "xferwrite.h"
 #include "../sec/cgroup.h"
 #include "../sec/json.h"
 #include "../doc/wire.h"
@@ -1163,6 +1165,10 @@ static struct {
     int xfer_on, xfer_dfd, xfer_guest;
     char xfer_path[PATH_MAX];
     long xfer_pid;
+    /* the guest may write into it (#292): the person's answer in ~/.config/lordos/machines-transfer.json (xferwrite.h),
+     * read at this start; read-only (virtiofsd --readonly) otherwise. xq_pid: the quarantine child (xferquar.h) */
+    int xfer_rw;
+    pid_t xq_pid;
     long ptr_pid;                           /* the pointer's script (PTR_PS): its guest-exec pid, -1 asked; done this run */
     long long ptr_poll_at;
     int ptr_done, lag_pointer;
@@ -1482,7 +1488,7 @@ static int sh_on(int i) { return (i >= 0 && i < S.m.n_shares) || (i == VM_SHARES
 static int sh_count(void) { return S.m.n_shares + (S.xfer_on ? 1 : 0); }
 static const char *sh_tag(int i) { return i == VM_SHARES ? VM_XFER_TAG : S.m.share_tag[i]; }
 static const char *sh_path(int i) { return i == VM_SHARES ? S.xfer_path : S.m.share_path[i]; }
-static int sh_rw(int i) { return i == VM_SHARES ? 1 : S.m.share_rw[i]; }
+static int sh_rw(int i) { return i == VM_SHARES ? S.xfer_rw : S.m.share_rw[i]; }
 
 static void awake_update(void);
 static void send_to(int ci, const VmMsg *m, int fd) {
@@ -2398,6 +2404,8 @@ static int xfer_prepare(const char *lib, char *err, size_t errlen) {
     return 0;
 }
 
+static void notice_all(int kind, int code, const char *text);
+
 /* every share's folder, checked again now (it may have become a link or moved since it was chosen), then its virtiofsd */
 static int start_shares(void) {
     if (!file_exists(VIRTIOFSD)) { fail_start("virtiofsd isn't installed (shared folders)"); return -1; }
@@ -2413,6 +2421,20 @@ static int start_shares(void) {
         if (i == VM_SHARES) {
             /* the transfer folder: made here when it isn't there, checked as the machine's own (xfer_prepare) */
             if (xfer_prepare(lib, err, sizeof err)) { fail_start("the transfer folder: %s", err); return -1; }
+            /* writable only when the person said so for this machine (#292): never asked, or "Read Only", is read-only */
+            int xw = xw_state(S.m.id, S.dir);
+            S.xfer_rw = xw == XW_WRITE;
+            /* the quarantine needs the marks: a file system without user xattrs keeps the folder read-only (the exec bits
+             * alone aren't enough), and the window says why (VMN_SHARE_LOST, code 2). virtiofsd (1.13) has no option that
+             * masks the guest's mode bits (--translate-uid/-gid only map ids), so the quarantine does it */
+            if (S.xfer_rw && !xq_xattrs_ok(S.xfer_dfd)) {
+                S.xfer_rw = 0;
+                vlog("transfer: the folder's file system keeps no user xattrs: read-only for the machine although the person allowed writing (the quarantine can't mark files there)");
+                notice_all(VMN_SHARE_LOST, 2, sh_tag(VM_SHARES));
+            }
+            vlog("transfer: %s", xw == XW_WRITE ? "the machine may write into it (the person's answer): what it writes is quarantined"
+                                 : xw == XW_READ ? "read-only for the machine (the person's answer)"
+                                 : "read-only for the machine (not asked yet: asked at a start from the machine's window)");
         } else if (vm_share_allowed(S.m.share_path[i], home, pw->pw_name, lib, err, sizeof err)) { fail_start("shared folder %s: %s", S.m.share_tag[i], err); return -1; }
         S.vfs_q[i] = spawn_virtiofsd(i, err, sizeof err);
         if (S.vfs_q[i] < 0) { fail_start("shared folder %s: %s", sh_tag(i), err); return -1; }
@@ -8330,6 +8352,75 @@ static void unattended_done(void) {
     vlog("unattended: the installer's files and the seed disk are removed, the ISO is out of the drive: the next start is the installed system");
 }
 
+/* ---- the transfer folder's quarantine (#292, xferquar.h) ----
+ * When the machine may write into its transfer folder, one child of lord-vm forked after lord-vm's own Landlock (so it
+ * can do exactly what lord-vm may do there, and nothing else) watches the folder and puts what comes in in quarantine:
+ * no exec bits, marked as the machine's. It holds only the folder's descriptor (3), the log (2) and /dev/null; it dies
+ * with lord-vm (PR_SET_PDEATHSIG) and on SIGTERM walks the folder one last time. */
+/* the guest's write is taken away first, at once: the transfer folder's virtiofsd killed and reaped (so nothing the
+ * machine writes can land after the walk that follows). notice: say so in the machine's window (VMN_SHARE_LOST) */
+static void xfer_revoke(int notice) {
+    pid_t v = S.vfs[VM_SHARES];
+    if (v <= 0) return;
+    kill(v, SIGKILL);
+    waitpid(v, NULL, 0);
+    S.vfs[VM_SHARES] = 0;
+    vlog("transfer: the folder's virtiofsd %d is stopped: the machine can't write there any more", (int)v);
+    if (notice) notice_all(VMN_SHARE_LOST, 1, sh_tag(VM_SHARES));
+}
+
+/* the quarantine's child: final 0 the watcher (xq_watch, for as long as the machine runs), 1 one last walk after the
+ * watcher failed and the folder's virtiofsd was stopped. Same rights and descriptors either way */
+static pid_t xq_spawn(int final) {
+    pid_t parent = getpid();
+    pid_t p = fork();
+    if (p == 0) {
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
+        if (getppid() != parent) _exit(0);
+        sigset_t none;
+        sigemptyset(&none);
+        sigprocmask(SIG_SETMASK, &none, NULL);
+        for (int k = 1; k < 32; k++) if (k != SIGKILL && k != SIGSTOP) signal(k, SIG_DFL);
+        int null = open("/dev/null", O_RDWR | O_CLOEXEC);
+        if (null >= 0) dup2(null, 0);
+        if (null >= 0) dup2(null, 1);
+        if (log_fd >= 0) dup2(log_fd, 2);
+        if (dup2(S.xfer_dfd, 3) != 3) _exit(1);
+        syscall(SYS_close_range, 4, ~0u, 0);
+        if (final) { XqStats st; _exit(xq_sweep(3, S.m.name, S.m.id, -1, &st) ? 1 : 0); }
+        _exit(xq_watch(3, S.m.name, S.m.id));
+    }
+    return p;
+}
+
+static void xq_start(void) {
+    if (!S.xfer_on || !S.xfer_rw || S.xfer_dfd < 0 || S.xq_pid > 0) return;
+    pid_t p = xq_spawn(0);
+    if (p < 0) {
+        /* never writable without the quarantine: the folder goes from the machine until its next start */
+        vlog("transfer: no quarantine child (%s): the folder is taken from the machine until it starts again", strerror(errno));
+        xfer_revoke(1);
+        return;
+    }
+    S.xq_pid = p;
+    vlog("transfer: quarantine child %d watches the folder (no exec bits, marked as this machine's)", (int)p);
+}
+/* the machine is off: the guest's write taken away first (its virtiofsd killed and reaped), then the child's last walk,
+ * up to 5 s */
+static void xq_stop(void) {
+    if (S.xq_pid <= 0) return;
+    xfer_revoke(0);
+    kill(S.xq_pid, SIGTERM);
+    for (int k = 0; k < 100; k++) {
+        if (waitpid(S.xq_pid, NULL, WNOHANG) == S.xq_pid) { S.xq_pid = 0; return; }
+        struct timespec t = { 0, 50 * 1000000L };
+        nanosleep(&t, NULL);
+    }
+    kill(S.xq_pid, SIGKILL);
+    waitpid(S.xq_pid, NULL, 0);
+    S.xq_pid = 0;
+}
+
 static int vfs_index(pid_t p) { for (int i = 0; i <= VM_SHARES; i++) if (p > 0 && S.vfs[i] == p) return i; return -1; }
 
 static void reap(void) {
@@ -8359,6 +8450,17 @@ static void reap(void) {
                 /* the machine's window says so (VMN_SHARE_LOST): nothing reconnects a vhost-user device QEMU lost */
                 notice_all(VMN_SHARE_LOST, k == VM_SHARES, sh_tag(k));
             }
+        } else if (p > 0 && p == S.xq_pid) {
+            S.xq_pid = 0;
+            vlog("transfer: the quarantine child ended (%s %d%s)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status),
+                 WIFEXITED(status) && WEXITSTATUS(status) == XQ_FAIL ? ": a limit reached, see above" : "");
+            /* never writable without it: the write is taken away first (killed and reaped; a no-op when its virtiofsd
+             * already ended, or QEMU did), then one last walk of what came in until then, by a child of the same rights.
+             * Always, whatever state the machine and the share are in: a virtiofsd reaped earlier in this same loop, or a
+             * QEMU that ended first, must not skip the walk (security review of 0377e59d9) */
+            xfer_revoke(!S.qemu_done);
+            pid_t f = xq_spawn(1);
+            vlog("transfer: %s", f > 0 ? "a last quarantine walk of the folder" : "no last quarantine walk (it is done at the next start)");
         } else if (p == S.tpm) {
             S.tpm = 0;
             vlog("tpm: swtpm exited (%s %d)", WIFEXITED(status) ? "status" : "signal", WIFEXITED(status) ? WEXITSTATUS(status) : WTERMSIG(status));
@@ -9131,9 +9233,11 @@ static int cmd_start(const char *dir, int argc, char **argv) {
         if (S.net_unix_fd < 0) S.net_unix_fd = open("/proc/self/net/unix", O_RDONLY | O_CLOEXEC);
         S.sandbox |= vm_jail_self(S.dir, S.rundir, S.xfer_on && S.xfer_dfd >= 0 ? S.xfer_path : NULL);
         vlog("lord-vm: own Landlock %s", S.sandbox & VMS_SUPERVISOR_LANDLOCK ? "applied (machine folder only)" : "not available");
+        xq_start();
         VmMsg i = info_msg();
         for (int k = 0; k < MAX_CLIENTS; k++) send_to(k, &i, -1);
         loop();
+        xq_stop();
     }
     if (S.sock_path[0]) unlink(S.sock_path);
     vlog("lord-vm: done (%s, %s)", STATE_NAME[S.state], REASON_NAME[S.reason]);

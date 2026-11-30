@@ -6,7 +6,7 @@
 import {
   View, Text, Image, MediaView, Segmented, ScrollView, fs, FilePicker, Toggle, Terminal, Overlay, term, addListener, media, screen, openFileWithApps, useAppWindow, useWindowState, useStore, wm, windows, clipboard, notify, revealPath, openFolder,
   inhibitShortcuts, useNarrow, requestPermission, markDeviceUse, useFilesDrop, FilesDropHint, admin, t as tr, useSound, microphones,
-  hasTextFocus, settings, useWindowsOutOfSight, displayFor, workAreaOf, direction,
+  hasTextFocus, settings, useWindowsOutOfSight, displayFor, workAreaOf, direction, ChoiceDialog,
 } from '@lordos/sdk';
 import CATALOG from '../../assets/machines/systems.json';
 import { useEffect, useRef, useState } from 'react';
@@ -627,6 +627,10 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       if (b && !b.ok) { setOver({ b, m, plan: budgetPlan(b, lord.vm.list(), m), waiting: '' }); return; }
     }
     setOver(null);
+    // the transfer folder (6.7.1, #292): may this machine write into it? Asked the first time it starts from its window,
+    // a person-only question (handsDeny; lord.vm.setTransferWrite is refused to an agent's input). Not answered: read-only
+    if (!active && m.transfer && lord.vm.transferWrite && lord.vm.transferWrite(dir) === 'ask') { setXferAsk({ name: m.name, opts }); return; }
+    setXferAsk(null);
     // a Whonix Workstation's ▶ starts its Gateway first and waits for it, as the library and the CLI do (BUG-N: started
     // alone and its Gateway after, the link came up with no traffic)
     const gwDone = gatewayUp.delete(dir);
@@ -667,6 +671,16 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   beginRef.current = begin;
   // a start the budget refused: { b, m, plan, waiting } (waiting: the name of the machine being suspended for it)
   const [over, setOver] = useState(null);
+  // the transfer folder's first question (#292): { name, opts } until the person answers; Cancel starts nothing
+  const [xferAsk, setXferAsk] = useState(null);
+  const xferAnswer = (state) => {
+    const a = xferAsk;
+    let ok = false;
+    try { ok = !!lord.vm.setTransferWrite(dir, state); } catch (e) { ok = false; }
+    setXferAsk(null);
+    if (!ok) { setErr(vmRefusal(tr('machines.cfg.refused'))); return; }
+    beginRef.current(a?.opts);
+  };
   useEffect(() => {
     if (!over?.waiting) return undefined;
     // the start goes on once the suspend freed enough; a suspend that fails or takes longer than BUDGET_WAIT_MS says so
@@ -884,7 +898,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
   const noticeText = !st?.notice ? '' : st.notice === 'recovered' ? tr('machines.win.recovered')
     : st.notice === 'network-back' ? tr('machines.win.netBack', { s: (Math.max(0, st.noticeCode || 0) / 1000).toFixed(1) })
     : st.notice === 'identity' ? tr(st.noticeCode === 1 ? 'machines.win.identityName' : 'machines.win.identityDone')
-    : st.notice === 'share-lost' ? (st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
+    : st.notice === 'share-lost' ? (st.noticeCode === 2 ? tr('machines.win.transferNoMarks') : st.noticeCode === 1 ? tr('machines.win.transferLost') : tr('machines.win.shareLost', { folder: st.noticeText || '' }))
     : /reconnecting/.test(st.noticeText || '') ? tr('machines.win.netReconnecting') : tr('machines.win.netLost');
   const v = startPhase(sid, st, starting) === 'starting' && st ? stateView('starting') : stateView(st?.state, st?.reason);
   const a0 = actionsFor(sid ? st?.state : 'stopped');
@@ -1682,6 +1696,11 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       ) : null}
       {card}
       {failed}
+      {xferAsk && !card ? (
+        <ChoiceDialog handsDeny title={tr('machines.xferAsk.title', { name: xferAsk.name })} detail={tr('machines.xferAsk.text', { name: xferAsk.name })}
+          choices={[{ id: 'read', label: tr('machines.xferAsk.read') }, { id: 'write', label: tr('machines.xferAsk.write'), primary: true }]} dflt="read"
+          onChoose={xferAnswer} onCancel={() => setXferAsk(null)} cancelLabel={tr('machines.cancel')} />
+      ) : null}
       {!card && !failed && !appsActive ? <ClipAskBar ask={askBar} onAnswer={askAnswer} top={(full ? 0 : BAR) + 12} /> : null}
       {!card && !failed && gwBar?.bar ? (
         <View style={{ position: 'absolute', left: 0, right: 0, top: (full ? 0 : BAR) + 12, alignItems: 'center' }}>

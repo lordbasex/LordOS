@@ -49,7 +49,7 @@ A machine is treated as untrusted: a program inside it could read your clipboard
 ## Files in and out
 
 - **Drag files onto a machine's window** from Files: they land in the Downloads folder of the person signed in to the guest, with a progress line, and get their name only when their size and SHA-256 match.
-- **A transfer folder for each machine**, `~/Machines/Transfer/<name>`, fast both ways. A Linux machine has it at `/media/<person>/LordOS` and as a `LordOS` folder in each home, writable from a LordOS guest's Files too; a Windows machine gets it as a drive, set up by itself after an unattended install.
+- **A transfer folder for each machine**, `~/Machines/Transfer/<name>`, fast both ways. A Linux machine has it at `/media/<person>/LordOS` and as a `LordOS` folder in each home, writable from a LordOS guest's Files too; a Windows machine gets it as a drive, set up by itself after an unattended install. *In development* (after 0.8.9.6.3, #292): a machine writes into it only after you allow it the first time it starts from its window (remembered per machine; read-only until then), and what it writes is quarantined: nothing can run as a program here, and Files marks each file as coming from that machine.
 - **Open with a machine.** In Files, right-click a document or a program → Open with → the machine: it starts or resumes if needed, the file is copied in and opened there with its usual app, and a program runs in its own LordOS window. You can choose to always open a kind of file with a machine.
 - **Drop on an app.** Files dropped on an apps mode window go to that window: into the folder it shows, into an app that takes files, or onto its clipboard.
 

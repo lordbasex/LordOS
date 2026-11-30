@@ -300,6 +300,10 @@ int main(void) {
     CHECK(fsops_protected(a));
     path(a, ".config/lordos/flatpak-folders.json.tmp");
     CHECK(fsops_protected(a));
+    path(a, ".config/lordos/machines-transfer.json");    /* (0.8.9.6.4, #292) which machines may write into their transfer folder */
+    CHECK(fsops_protected(a));
+    path(a, ".config/lordos/machines-transfer.json.tmp");
+    CHECK(fsops_protected(a));
 
     /* a parent of a protected path can't be trashed, renamed, moved or restored over: that would take
      * the protected path with it, or bring a crafted one in */
