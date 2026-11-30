@@ -1858,6 +1858,20 @@ static void test_focus(void) {
     CHECK(focus_is_focused(0, "stranger@spam.example", &s));
     CHECK(!focus_is_focused(FOCUS_BULK, "news@shop.example", &s));
     CHECK(focus_is_focused(FOCUS_BULK, "Ana@x.org", &s));
+    {   /* (stage 4) what the person taught: moved to Focused, moved to Other; Other wins */
+        FocusSet yes, no;
+        focus_set_init(&yes); focus_set_init(&no);
+        focus_set_add(&yes, "News@Shop.example");
+        focus_set_add(&no, "ana@x.org");
+        focus_set_add(&no, "both@x.org");
+        focus_set_add(&yes, "both@x.org");
+        CHECK(focus_decide(FOCUS_BULK, "news@shop.example", &s, &yes, &no));
+        CHECK(!focus_decide(0, "Ana@x.org", &s, &yes, &no));
+        CHECK(!focus_decide(FOCUS_BULK, "both@x.org", &s, &yes, &no));
+        CHECK(focus_decide(0, "stranger@spam.example", &s, &yes, &no) == focus_is_focused(0, "stranger@spam.example", &s));
+        CHECK(!focus_decide(FOCUS_BULK, "other@shop.example", &s, NULL, NULL));
+        focus_set_free(&yes); focus_set_free(&no);
+    }
     CHECK(!focus_is_focused(FOCUS_BULK, "ana@x.org", NULL));
     CHECK(focus_is_focused(FOCUS_PRIO_LOW, "", &s));
     /* many addresses: it grows, and stops at FOCUS_SET_MAX */

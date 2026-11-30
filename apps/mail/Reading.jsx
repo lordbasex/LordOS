@@ -8,6 +8,7 @@ import { Sheet } from './Setup.jsx';
 import { listDate, fullDate, addrShort, formatSize, openPath, revealPath, safeName } from './util.js';
 import { banner as safetyBanner, blocks as safetyBlocks, trackerNote, signedState, verifiedText } from './safetymodel.js';
 import { MessageLumo, langName } from './Lumo.jsx';
+import { WhenChip, AddWhenSheet, MeetingPrepSheet } from './LumoPanel.jsx';
 import { useMailLumo } from './lumostore.js';
 import { findOwnCopy } from './lumomodel.js';
 
@@ -20,6 +21,7 @@ function Invite({ msg }) {
   const [inv, setInv] = useState(null);
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
+  const [prep, setPrep] = useState(false);
   useEffect(() => {
     let live = true;
     setInv(null); setDone('');
@@ -63,6 +65,8 @@ function Invite({ msg }) {
             </View>
           )}
       {done.startsWith('error:') ? <Text style={{ fontSize: 12, color: '#ff453a' }}>{done.slice(6)}</Text> : null}
+      {!isCancel ? <Text onClick={() => setPrep(true)} style={{ fontSize: 12, color: th.accent, textAlign: 'start' }}>{`✦ ${t('mail.lumo.prep')}`}</Text> : null}
+      {prep ? <MeetingPrepSheet event={ev} onClose={() => setPrep(false)} /> : null}
     </View>
   );
 }
@@ -195,7 +199,8 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
   const th = useTheme();
   const lumoPrefs = useMailLumo();
   const [translated, setTranslated] = useState(null);     // Lumo's translation shown instead of the original
-  useEffect(() => { setTranslated(null); }, [msg.uid, msg.folder, msg.acct]);
+  const [when, setWhen] = useState(null);                 // a date found in it, offered for Calendar or Tasks
+  useEffect(() => { setTranslated(null); setWhen(null); }, [msg.uid, msg.folder, msg.acct]);
   const own = findOwnCopy(lumoPrefs.own, msg);
   const [remote, setRemote] = useState(false);
   const sender = msg.from?.[0]?.email?.toLowerCase() || '';
@@ -262,6 +267,8 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
       )}
       {own ? <OwnCopy copy={own} /> : null}
       <MessageLumo msg={msg} thread={thread} onTranslated={setTranslated} onReply={onReply} />
+      {!msg.invite ? <View style={{ flexDirection: 'row' }}><WhenChip msg={msg} onOffer={setWhen} /></View> : null}
+      {when ? <AddWhenSheet msg={msg} when={when} onClose={() => setWhen(null)} /> : null}
       {msg.invite ? <Invite msg={msg} /> : null}
       <Attachments msg={msg} blocked={blocked} />
       {translated ? <TextView text={translated.text} onLink={link} width={width} />

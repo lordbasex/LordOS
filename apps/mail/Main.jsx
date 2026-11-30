@@ -24,7 +24,8 @@ import { FolderPane, Rail } from './Pane.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
 import { InboxSummarySheet } from './Lumo.jsx';
-import { mailLumo } from './lumostore.js';
+import { LumoPanel } from './LumoPanel.jsx';
+import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
 import { needsTranslation } from './lumomodel.js';
 
 // the language a reply to msg goes out in, when Lumo should translate it (Settings → Lumo, and the sender's language
@@ -62,6 +63,7 @@ export function MailMain() {
   const { id: wid, args, focused } = useAppWindow();
   const st = useStore(mailStatus);
   const prefs = useMailPrefs();
+  const lumoPrefs = useMailLumo();             // Lumo: Focused / Other as taught (lumo.json)
   const [rail, setRail] = useWindowState('rail', 'mail');
   const [folders, setFolders] = useState([]);
   const [src, setSrc] = useState({ kind: 'unified', folder: 'inbox' });
@@ -410,6 +412,7 @@ export function MailMain() {
       ]} />
       <ToolbarSpacer />
       {lumo ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} onClick={() => setSheet('lumoInbox')} /> : null}
+      <ToolbarButton icon="✦" label={wide ? t('mail.lumo.panel') : undefined} title={t('mail.lumo.panel')} onClick={() => setSheet('lumoPanel')} />
       <ToolbarButton icon={<RailGlyph kind="panel" size={16} color={prefs.myDay ? th.accent : th.text} />} active={prefs.myDay} title={t('mail.myDay.title')}
         onClick={() => setMailPref('myDay', !prefs.myDay)} />
     </Toolbar>
@@ -423,7 +426,7 @@ export function MailMain() {
   // the account's color on each row, when more than one account shows
   const inView = scope ? accounts.filter((a) => scope.includes(a.id)) : accounts;
   const colors = inView.length > 1 ? new Map(inView.map((a) => [a.id, accountColor(a)]).filter(([, c]) => c)) : null;
-  const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf };
+  const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf, focusYes: lumoPrefs.focusYes, focusNo: lumoPrefs.focusNo };
 
   const rowMenu = (it, e) => {
     const [x0, y0] = rootRef.current ? lord.getLayout(rootRef.current.id) : [0, 0];
@@ -436,6 +439,10 @@ export function MailMain() {
       { label: t('mail.archive'), onClick: () => act.archive(it) },
       { label: t('mail.junk'), onClick: () => act.junk(it) },
       { label: t('mail.delete'), danger: true, onClick: () => act.remove(it) },
+      // Focused / Other learns from these moves (lumo.json; lord-maild applies them to the split)
+      ...(tabs && it.email ? ['-', prefs.tab === 'other'
+        ? { label: t('mail.lumo.toFocused', { tab: t('mail.tab.focused') }), onClick: () => { teachFocused(it.email, true); setListRev((v) => v + 1); } }
+        : { label: t('mail.lumo.toOther', { tab: t('mail.tab.other') }), onClick: () => { teachFocused(it.email, false); setListRev((v) => v + 1); } }] : []),
     ] });
   };
 
@@ -531,6 +538,11 @@ export function MailMain() {
       {typeof sheet === 'object' && sheet?.signin && <SignInAgain acct={sheet.signin} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
       {sheet === 'lumoInbox' && <InboxSummarySheet scope={scope} onClose={() => setSheet(null)} />}
+      {sheet === 'lumoPanel' && (
+        <LumoPanel scope={scope} specialName={specialName} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)}
+          folderNamed={(acct, name) => { const n = String(name || '').toLowerCase(); const f = acctFolders(acct).find((x) => x.name.toLowerCase() === n || String(x.display || '').toLowerCase() === n || folderName(x).toLowerCase() === n); return f?.name || ''; }}
+          onOpen={(it) => { setSheet(null); openItem(it); }} />
+      )}
       {typeof sheet === 'object' && sheet?.menu === 'labels' && (
         <Sheet width={280}>
           <Text style={{ fontSize: 14, fontWeight: 700, color: th.text }}>{t('mail.category')}</Text>

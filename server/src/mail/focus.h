@@ -31,5 +31,8 @@ void focus_set_add_list(FocusSet *s, const char *list);
 
 /* Focused (1) or Other (0): bulk mail from a sender not in `known` is Other. */
 int focus_is_focused(uint32_t hints, const char *from_email, const FocusSet *known);
+/* (Mail roadmap stage 4) The same, after what the person taught it: a sender in `no` (they moved its mail to Other) is
+ * Other, one in `yes` (moved to Focused) is Focused, whatever the headers say; `no` wins. Either set may be NULL. */
+int focus_decide(uint32_t hints, const char *from_email, const FocusSet *known, const FocusSet *yes, const FocusSet *no);
 
 #endif

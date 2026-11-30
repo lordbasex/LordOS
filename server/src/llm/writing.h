@@ -1,7 +1,7 @@
 /* writing.h — "✨ AI" on selected text (docs/AI.md "Writing", docs/SPELLING.md): the fixed request for each action and
  * the engine's streamed answer, read strictly. Pure (tests/llm_engine_test.c); engine.c sends and reads.
  *
- * Only these actions exist (eleven since 0.8.9.6.4, the six below for Mail), each with its texts fixed here: correct spelling and grammar, improve the writing, make
+ * Only these actions exist (twelve since 0.8.9.6.4, the seven below for Mail), each with its texts fixed here: correct spelling and grammar, improve the writing, make
  * it shorter, translate into one language of a closed list, and (0.8.9.6.4) write an email signature from details. A short system text says the text is data; each user
  * message holds the task, then the text between two markers with a random nonce; one or two fixed worked examples go
  * first as earlier turns (a small model copied the text back without them, ws164). The answer is streamed (OpenAI's
@@ -18,7 +18,7 @@
 
 enum { WR_FIX = 1, WR_IMPROVE, WR_SHORTER, WR_TRANSLATE, WR_SIGNATURE,
        /* Mail's Lumo (roadmap stage 4, 0.8.9.6.4): the text is a message, a thread or a list of messages, always data */
-       WR_SUMMARY, WR_INBOX, WR_REPLIES, WR_ANSWER, WR_FORMAL, WR_FRIENDLY };
+       WR_SUMMARY, WR_INBOX, WR_REPLIES, WR_ANSWER, WR_FORMAL, WR_FRIENDLY, WR_ASK };
 
 /* "fix", "improve", "shorter", "translate", "signature" → WR_*, else 0. "signature" (0.8.9.6.4, Mail's "Create with
  * Lumo"): a short email signature written from the details the person typed (name, role, company…), never a reply */
@@ -27,7 +27,9 @@ int wr_action(const char *name);
  * messages, what matters today, in the target language), "replies" (three short replies, one per line, in the
  * message's language), "answer" (a reply that answers every question in the message), "formal" and "friendly" (the
  * text in another tone). The answer is only text: the app never turns it into a command. */
-/* 1 when the action takes a target language (translate, summary, inbox), else 0 */
+/* "ask": the person's question and the emails the search found, numbered; Lumo answers from those only, in the target
+ * language, naming the numbers it used. */
+/* 1 when the action takes a target language (translate, summary, inbox, ask), else 0 */
 int wr_has_target(int action);
 /* 1 when target fits the action: an interface language for wr_has_target's, "" for the rest */
 int wr_target_ok(int action, const char *target);

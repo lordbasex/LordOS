@@ -2,7 +2,7 @@
 // inbox), how its answers are read (only as text), the language of a message, translation pieces and the own copies.
 // From server/: node tests/mail_lumo_model_test.mjs
 import assert from 'node:assert/strict';
-import { ownText, messageText, threadText, inboxLines, bullets, replyOptions, detectLang, chunks, needsTranslation, ownCopies, baseLang, findOwnCopy, normalizeLumo, ownRange,
+import { ownText, messageText, threadText, inboxLines, bullets, replyOptions, detectLang, chunks, needsTranslation, ownCopies, baseLang, findOwnCopy, normalizeLumo, ownRange, teachFocus,
   LUMO_MAX, OWN_MAX } from '../../apps/mail/lumomodel.js';
 
 let n = 0;
@@ -92,9 +92,16 @@ const own = ownCopies({}, 'k1', { lang: 'es', text: 'Hola, te mando el informe.'
 eq(findOwnCopy(own, { acct: 'a1', subject: 'RE: report', to: [{ email: 'ann@x.example' }], date: 1000000 + 60000 })?.text, 'Hola, te mando el informe.', 'found: same account, subject and recipient, a minute later');
 eq(findOwnCopy(own, { acct: 'a2', subject: 'Re: Report', to: [{ email: 'ann@x.example' }], date: 1000000 }), null, 'another account: none');
 eq(findOwnCopy(own, { acct: 'a1', subject: 'Re: Report', to: [{ email: 'ann@x.example' }], date: 1000000 + 3600000 }), null, 'an hour apart: none');
-eq(normalizeLumo({ translateRead: 'bogus', replyInTheirs: false, own: 'x' }), { v: 1, translateRead: 'auto', replyInTheirs: false, smartReplies: true, own: {} }, 'lumo.json normalized');
+eq(normalizeLumo({ translateRead: 'bogus', replyInTheirs: false, own: 'x' }), { v: 1, translateRead: 'auto', replyInTheirs: false, smartReplies: true, own: {}, focusYes: [], focusNo: [], activity: [] }, 'lumo.json normalized');
 const draft = '\nThanks, see you Thursday.\n\n-- \nAna\n\nOn Mon, Ana wrote:\n> Can we meet?';
 eq(ownRange(draft, 'On Mon, Ana wrote:', draft.indexOf('-- ')), [1, 26], 'own words: up to the signature');
 eq(draft.slice(...ownRange(draft, 'On Mon, Ana wrote:', -1)), 'Thanks, see you Thursday.\n\n-- \nAna', 'no signature: up to the quote header');
 eq(ownRange('\n\nOn Mon, Ana wrote:\n> x', 'On Mon, Ana wrote:'), null, 'nothing written yet');
+let fp = normalizeLumo({ focusYes: ['A@x.example', 'bad', 'a@x.example'], focusNo: ['news@shop.example'] });
+eq([fp.focusYes, fp.focusNo], [['a@x.example'], ['news@shop.example']], 'focus lists: valid, lower case, once');
+fp = teachFocus(fp, 'News@Shop.example', true);
+eq([fp.focusYes, fp.focusNo], [['news@shop.example', 'a@x.example'], []], 'moved to Focused: out of Other');
+fp = teachFocus(fp, 'a@x.example', false);
+eq([fp.focusYes, fp.focusNo], [['news@shop.example'], ['a@x.example']], 'moved to Other');
+eq(teachFocus(fp, 'not an address', true), fp, 'no address: nothing learned');
 console.log(`mail-lumo-model-test: ${n} ok`);

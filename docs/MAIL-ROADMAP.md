@@ -138,6 +138,17 @@ for its own approval.
 
 ## Stage 4: Lumo in Mail (14–18 agent-hours)
 
+**Progress (branch `feat/mail-stage4`, in development; docs/MAIL.md "Lumo in Mail"):** built and tested headless
+(`tests/mail_lumo_scene`): summaries of a message, a conversation and today's inbox; a mail in another language shown in
+the reader's; replies sent in the sender's language with a preview, a back-translation, Send Both and the own copy kept
+locally (any pair of the 35 languages from Send in Another Language); suggested replies and Answer Every Question; writing
+help (correct, improve, shorten, more formal, friendlier); Focused / Other learning from the person's moves; the search
+that answers questions (the words searched for, the messages, then the answer, offline); dates found in mail offered for
+Calendar or Tasks; "When they'll read it"; the command panel with the three tiers, confirmation cards, Lumo activity and
+Undo (the exception "Lumo acting on the mailbox" was approved by the maintainer on 2026-11-30); meeting prep. Not done
+yet: rules written in plain words (they need stage 6's rules), commands beyond the six closed ones, and a check on a
+real model and mailbox.
+
 - **Summaries** of one message, a thread or the whole inbox ("what's important today"), with suggested actions
   (reply, create an event, remind me).
 - **The Focused/Other classifier:** local, learns from the person's moves.

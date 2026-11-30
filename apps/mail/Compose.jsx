@@ -27,6 +27,7 @@ import { sigFor, sigById, addTemplate } from './sigmodel.js';
 import { FOLLOW_DAYS, followDue } from './schedulemodel.js';
 import { replaceWord, closeSuggestion, paragraphLanguages, languageAt } from './autocorrect.js';
 import { lumoComposeItems, LanguageSheet, SendInBar, TranslateSendSheet, langName } from './Lumo.jsx';
+import { useUsualHour, SendTimeHint } from './LumoPanel.jsx';
 import { ownRange, messageText, baseLang } from './lumomodel.js';
 import { keepOwnCopy } from './lumostore.js';
 import {
@@ -333,6 +334,8 @@ export function Compose({ draft: initial }) {
     chooseLanguage: () => setSheet('sendIn'),
   };
   const lumoItems = lumoComposeItems(lumoApi);
+  // "When they'll read it": the hour the first recipient usually writes back (Schedule Send at it, the person's click)
+  const usual = useUsualHour(d.to.length === 1 ? d.to[0].email : '');
   // checks, then the request: now (with Undo send it waits in the outbox), or at sendAt
   const send = async (sendAt, { skipSpell = false, translated = null } = {}) => {
     setErr('');
@@ -605,6 +608,7 @@ export function Compose({ draft: initial }) {
             {misspelled() > 0 ? <Text style={{ fontSize: 12, color: '#ff6961' }}>{`● ${t('mail.spell.count', { count: misspelled() })}`}</Text> : null}
             {langNow ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.spell.lang', { lang: tagName(langNow) })}</Text> : null}
             <View style={{ flex: 1 }} />
+            {!busy && !held ? <SendTimeHint hour={usual} onSchedule={(at) => send(at)} /> : null}
             <Text style={{ fontSize: 12, color: th.textDim }}>{busy || (savedAt ? t('mail.compose.savedAt', { time: formatTime(new Date(savedAt)) }) : '')}</Text>
           </>
         )}

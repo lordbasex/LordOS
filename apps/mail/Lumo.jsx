@@ -138,8 +138,8 @@ export function MessageLumo({ msg, thread, onTranslated, onReply }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
         {chip(`✦ ${t((thread || []).length > 1 ? 'mail.lumo.summarizeThread' : 'mail.lumo.summarize')}`, summarize, !!sum)}
         {from && !tr && prefs.translateRead !== 'off' ? chip(t('mail.lumo.translateFrom', { lang: langName(from) }), translate) : null}
-        {prefs.smartReplies ? chip(t('mail.lumo.smartReplies'), replies, !!rep && !rep.answering) : null}
-        {chip(t('mail.lumo.answerAll'), answer, !!rep?.answering)}
+        {prefs.smartReplies && onReply ? chip(t('mail.lumo.smartReplies'), replies, !!rep && !rep.answering) : null}
+        {onReply ? chip(t('mail.lumo.answerAll'), answer, !!rep?.answering) : null}
       </View>
       {tr ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -303,8 +303,8 @@ export function TranslateSendSheet({ own, to, onSend, onCancel }) {
       <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 1.4, textAlign: 'start' }}>{t('mail.lumo.ownCopyHint')}</Text>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
         <Button label={t('mail.lumo.edit')} onClick={onCancel} />
-        <Button label={t('mail.lumo.sendBoth')} disabled={!ok} onClick={() => onSend({ text: st.text, both: true })} />
-        <Button primary label={t('mail.compose.send')} disabled={!ok} onClick={() => onSend({ text: st.text, both: false })} />
+        <Button final label={t('mail.lumo.sendBoth')} disabled={!ok} onClick={() => onSend({ text: st.text, both: true })} />
+        <Button primary final label={t('mail.compose.send')} disabled={!ok} onClick={() => onSend({ text: st.text, both: false })} />
       </View>
     </Sheet>
   );
@@ -333,6 +333,12 @@ export function LumoSettings() {
         <FormRow label={t('mail.lumo.set.own', { count: Object.keys(p.own || {}).length })}>
           <Button small label={t('mail.lumo.set.ownClear')} disabled={!Object.keys(p.own || {}).length} onClick={() => mailLumo.set((x) => ({ ...x, own: {} }))} />
         </FormRow>
+      </GroupBox>
+      <GroupBox>
+        <View style={{ gap: 6, padding: 4 }}>
+          <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('mail.lumo.set.tiers')}</Text>
+          {['own', 'ask', 'never'].map((k) => <Text key={k} style={{ fontSize: 12, lineHeight: 1.4, color: th.text, textAlign: 'start' }}>{t(`mail.lumo.set.tiers.${k}`, { focused: t('mail.tab.focused'), other: t('mail.tab.other') })}</Text>)}
+        </View>
       </GroupBox>
       <Text style={{ fontSize: 11, color: th.textDim, lineHeight: 1.4, textAlign: 'start' }}>{t('mail.lumo.local')}</Text>
     </>

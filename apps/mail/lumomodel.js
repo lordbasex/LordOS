@@ -218,7 +218,30 @@ export function normalizeLumo(raw) {
     replyInTheirs: r.replyInTheirs !== false,                                          // offer to send in the sender's
     smartReplies: r.smartReplies !== false,
     own: ownCopies(r.own, '', null),
+    // Focused / Other as the person taught it (Move to Focused / Other on a message): sender addresses, newest first
+    focusYes: emailList(r.focusYes), focusNo: emailList(r.focusNo),
+    // the command panel's log (commandmodel.js logActivity): what Lumo did, with what undoes it
+    activity: (Array.isArray(r.activity) ? r.activity : []).filter((e) => e && typeof e === 'object' && typeof e.verb === 'string').slice(0, 100),
   };
+}
+
+export const FOCUS_LEARN_MAX = 2000;
+const emailOk = (e) => typeof e === 'string' && e.length < 255 && /^[^\s@]+@[^\s@]+$/.test(e);
+function emailList(l) {
+  const out = [];
+  for (const e of Array.isArray(l) ? l : []) {
+    const x = String(e || '').trim().toLowerCase();
+    if (emailOk(x) && !out.includes(x)) out.push(x);
+    if (out.length >= FOCUS_LEARN_MAX) break;
+  }
+  return out;
+}
+// the person moved a sender's mail to Focused (yes) or Other: it goes into that list and out of the other
+export function teachFocus(p, email, focused) {
+  const x = String(email || '').trim().toLowerCase();
+  if (!emailOk(x)) return p;
+  const yes = (p.focusYes || []).filter((e) => e !== x), no = (p.focusNo || []).filter((e) => e !== x);
+  return focused ? { ...p, focusYes: emailList([x, ...yes]), focusNo: no } : { ...p, focusYes: yes, focusNo: emailList([x, ...no]) };
 }
 
 // The own copy of a sent message: same account, subject and first recipient, sent within ten minutes of it
