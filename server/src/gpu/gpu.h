@@ -49,6 +49,9 @@ GpuTex *gpu_tex_pixels(GpuTex *t, const uint32_t *px, int w, int h, int opaque);
 /* Only the rect r of px changed: uploaded alone into the live texture of the same size (else all of px, as above). */
 GpuTex *gpu_tex_pixels_rect(GpuTex *t, const uint32_t *px, int w, int h, int opaque, Rect r);
 GpuTex *gpu_tex_dmabuf(const GpuDmabuf *d);
+/* Drawn opaque (its 4th byte is never alpha) or not; a dmabuf's import decides it from its fourcc, which a machine's
+ * scanout (an A format whose 4th byte means nothing, vm/vmpixel.h) overrides */
+void    gpu_tex_set_opaque(GpuTex *t, int opaque);
 void    gpu_tex_free(GpuTex *t);
 int     gpu_tex_width(const GpuTex *t);       /* 0 for NULL */
 
@@ -182,6 +185,9 @@ void gpu_draw(GpuTex *t, float dx, float dy, float dw, float dh,
 /* The same with each corner's texture point given (texture pixels: top-left, top-right, bottom-left, bottom-right as x, y
  * pairs): a turned or flipped buffer (wl_surface.set_buffer_transform) drawn upright. */
 void gpu_draw_uv(GpuTex *t, float dx, float dy, float dw, float dh, const float uv[8], Rect clip, float opacity);
+/* clip (physical px of the display being drawn) filled with one premultiplied ARGB color, replacing what is there: a
+ * machine's picture with no texture at that moment keeps an opaque place (vm/vmpixel.h, GitHub #305) */
+void gpu_fill(Rect clip, uint32_t argb);
 
 /* Frosted glass over a GPU picture (docs/MOVING-WALLPAPERS.md, "The frosted surfaces over the video"): what of t lies under
  * the box (bx, by, bw × bh, a rounded rectangle of radius rad; physical px of the output being drawn), blurred as

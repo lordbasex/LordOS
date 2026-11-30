@@ -36,6 +36,7 @@ int  gpu_device(dev_t *dev) { (void)dev; return -1; }
 GpuTex *gpu_tex_pixels(GpuTex *t, const uint32_t *px, int w, int h, int opaque) { (void)t; (void)px; (void)w; (void)h; (void)opaque; return NULL; }
 GpuTex *gpu_tex_pixels_rect(GpuTex *t, const uint32_t *px, int w, int h, int opaque, Rect r) { (void)t; (void)px; (void)w; (void)h; (void)opaque; (void)r; return NULL; }
 GpuTex *gpu_tex_dmabuf(const GpuDmabuf *d) { (void)d; return NULL; }
+void gpu_tex_set_opaque(GpuTex *t, int opaque) { (void)t; (void)opaque; }
 void gpu_tex_free(GpuTex *t) { (void)t; }
 int  gpu_tex_width(const GpuTex *t) { (void)t; return 0; }
 int  gpu_tex_current(const GpuTex *t) { (void)t; return 0; }
@@ -84,6 +85,7 @@ void gpu_draw(GpuTex *t, float dx, float dy, float dw, float dh, float sx, float
 void gpu_draw_uv(GpuTex *t, float dx, float dy, float dw, float dh, const float uv[8], Rect c, float o) {
     (void)t; (void)dx; (void)dy; (void)dw; (void)dh; (void)uv; (void)c; (void)o;
 }
+void gpu_fill(Rect c, uint32_t argb) { (void)c; (void)argb; }
 int  gpu_scanout(const GpuDmabuf *d, void (*done)(void *), void *data) { (void)d; (void)done; (void)data; return -1; }
 int  gpu_scanout_tear(const GpuDmabuf *d, void (*done)(void *), void *data, int tear) { (void)d; (void)done; (void)data; (void)tear; return -1; }
 int  gpu_flip_torn(void) { return 0; }
@@ -873,6 +875,8 @@ static EGLImageKHR import_image(const GpuDmabuf *d, int with_mod) {
 
 int gpu_tex_width(const GpuTex *t) { return t ? t->w : 0; }
 
+void gpu_tex_set_opaque(GpuTex *t, int opaque) { if (t) t->opaque = opaque != 0; }
+
 void gpu_tex_free(GpuTex *t) {
     if (!t) return;
     if (G.on && t->gen == G.gen) {          /* a stale one's GL name may now be someone else's */
@@ -1380,6 +1384,22 @@ void gpu_draw_uv(GpuTex *t, float dx, float dy, float dw, float dh, const float 
     glEnableVertexAttribArray(0);
     glEnableVertexAttribArray(1);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glDisable(GL_SCISSOR_TEST);
+}
+
+void gpu_fill(Rect clip, uint32_t argb) {
+    if (!G.on || !G.cur) return;
+    const int W = G.cur->W, H = G.cur->H;           /* the display being drawn, as gpu_draw_uv */
+    if (clip.x0 < 0) clip.x0 = 0;
+    if (clip.y0 < 0) clip.y0 = 0;
+    if (clip.x1 > W) clip.x1 = W;
+    if (clip.y1 > H) clip.y1 = H;
+    if (clip.x1 <= clip.x0 || clip.y1 <= clip.y0) return;
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(clip.x0, H - clip.y1, clip.x1 - clip.x0, clip.y1 - clip.y0);
+    glClearColor((float)((argb >> 16) & 255) / 255.0f, (float)((argb >> 8) & 255) / 255.0f, (float)(argb & 255) / 255.0f,
+                 (float)(argb >> 24) / 255.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
 }
 

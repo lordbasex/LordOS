@@ -201,6 +201,12 @@ test: build/vmdamage-test
 build/vmdamage-test: tests/vmdamage_test.c src/vm/vmdamage.h src/vm/vmproto.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmdamage_test.c
+# a machine's picture is composited opaque: every format, and a backing when it has no texture (vmpixel.h, GitHub #305)
+test: build/vmpixel-test
+build/vmpixel-test: tests/vmpixel_test.c src/vm/vmpixel.h src/vm/vmproto.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/vmpixel_test.c
+	./$@ || { rm -f $@; exit 1; }
 # direct kernel boot's checks (vmkboot.h, schema 23): the command line and a kernel's start, with a random pass
 test: build/vmkboot-test
 build/vmkboot-test: tests/vmkboot_test.c src/vm/vmkboot.h

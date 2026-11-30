@@ -4837,18 +4837,26 @@ static void fs_box(float *x, float *y, float *sx, float *sy) {
 }
 
 /* A media node's GPU picture, as noted by wl_paint_media; its texture is looked up now (the source may have a newer one,
- * or none: then nothing is drawn, and the hole shows what is below until the next paint) */
+ * or none: then the hole shows what is below until the next paint, except a machine's picture, whose place is filled
+ * with its window's background so the window never turns see-through while the guest changes its display mode,
+ * vm/vmpixel.h, GitHub #305) */
 static void draw_media(const Draw *d) {
     int flip = 0;
     GpuTex *t = media_gpu_tex(d->media, &flip);
-    if (!t) return;
+    Rect p = d->sx == 1 && d->sy == 1
+        ? (Rect){ (int)floorf(PVX(d->x)), (int)floorf(PVY(d->y)), (int)ceilf(PVX(d->x) + d->mw * paint_view.k), (int)ceilf(PVY(d->y) + d->mh * paint_view.k) }
+        : tf_pixels(d->x, d->y, d->mw * d->sx, d->mh * d->sy);
+    if (!t) {
+        uint32_t bg = media_gpu_backing(d->media);
+        if (bg && d->op >= 0.999f) gpu_fill(rect_and(p, phys_rect(d->clip)), bg);
+        return;
+    }
     float sy = d->msy, sh = d->msh;
     if (flip) { sy = d->msy + d->msh; sh = -d->msh; }     /* the texture's first row is the picture's bottom */
     if (d->sx == 1 && d->sy == 1) {
         gpu_draw(t, PVX(d->x), PVY(d->y), d->mw * paint_view.k, d->mh * paint_view.k, d->msx, sy, d->msw, sh, phys_rect(d->clip), d->op);
         return;
     }
-    Rect p = tf_pixels(d->x, d->y, d->mw * d->sx, d->mh * d->sy);
     gpu_draw(t, (float)p.x0, (float)p.y0, (float)(p.x1 - p.x0), (float)(p.y1 - p.y0), d->msx, sy, d->msw, sh, phys_rect(d->clip), d->op);
 }
 

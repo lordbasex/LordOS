@@ -38,6 +38,9 @@ void media_paint_note(Canvas *c, int handle, int node, float x, float y, float w
 /* GPU path: the texture a media source's picture is now (wl.c draws it below the UI), NULL if none; *flip: its first
  * row is the picture's bottom */
 struct GpuTex *media_gpu_tex(int id, int *flip);
+/* GPU path: what fills a source's place when media_gpu_tex has nothing to draw: an opaque color for a machine's
+ * picture (vm/vmpixel.h, GitHub #305), 0 (nothing) for anything else */
+uint32_t media_gpu_backing(int id);
 /* GPU path: a picture drawn by the GPU changed and nothing else did: the boxes (logical px: x0, y0, x1, y1) of the nodes
  * to present again since the last take, at most max; how many (main.c) */
 int  media_present_take(float (*b)[4], int max);

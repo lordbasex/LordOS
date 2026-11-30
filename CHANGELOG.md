@@ -36,6 +36,21 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   refuses to build the arm64 `lordos-machines` there.
 - **docs/RELEASING.md: `tools/upscale/fetch-ncnn.sh` before `make -C server RELEASE=1`** on each build VM: without its
   pinned ncnn `lord-upscale` is not built and `mkdeb.sh` refuses the package.
+- **Machines: the machine's window no longer turns see-through while the guest changes its display mode** (#305). On
+  a desktop composed by the GPU, just before a guest's login screen, at logout and after the password, the window
+  showed what was behind it. Two causes, both on the GPU path only: a 3D (virgl) machine's picture is a dmabuf whose
+  fourcc may be `ARGB8888`/`ABGR8888`, and its texture was drawn with that 4th byte as alpha, which a guest leaves at 0
+  in a fresh buffer (the console between boot and greeter, a greeter's first frames); and in the moments the picture
+  had no texture at all (a new size from the guest, a dmabuf torn down, QEMU's 2D "Display output is not active"
+  placeholder taking over), the hole the UI leaves for it showed what was below. A screen recording composes on the
+  CPU, which already forced alpha 255 (`MediaSrc.xrgb`), so the reporter's video showed black there instead. Now a
+  machine's picture is always opaque: every format it may come in, X and A alike, is drawn opaque
+  (`gpu_tex_set_opaque` on the imported dmabuf, `server/src/ui/js_vm.c` `db_read`), and when it has no texture to
+  draw, its place is filled with the window's own black (`gpu_fill` from `server/src/wl/wl.c` `draw_media`, through
+  `media_gpu_backing`) until the next frame. Only machines' pictures get the fill (a moving wallpaper is unchanged),
+  only at full opacity, and inside the place the picture already had: no new damage or repaint. The decisions are in
+  the pure `server/src/vm/vmpixel.h`; `vmpixel-test` (new) checks every format, the backing and a mode change frame by
+  frame, and `mview-test` gained a check that a new picture before its first frame paints opaque black.
 
 ## [0.8.9.6.3-beta] - 2026-11-30
 
