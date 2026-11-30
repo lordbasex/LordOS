@@ -6,6 +6,10 @@
 #include "html.h"
 #include "http.h"
 #include "ical.h"
+#include "scam.h"
+#include "rdap.h"
+#include "mailsigp.h"
+#include "urlclean.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -208,6 +212,220 @@ static int find_parts(const MimeMsg *mm, int *html, int *plain, int *cal) {
     return 0;
 }
 
+/* ---- scam warnings (scam.h) ---- */
+
+#define SCAN_TEXT 65536
+#define LINK_HOSTS 60                 /* distinct link hosts checked for lookalikes */
+#define ZIP_SCAN_MAX (30u << 20)
+
+/* the distinct hosts of the links in a sanitized tree's JSON ("links":[{"h":"…"},…]; html.h) */
+static int link_hosts_of(const char *j, char **out, int max) {
+    const char *p = strstr(j, ",\"links\":[");
+    int n = 0;
+    if (!p) return 0;
+    p += 10;
+    while (*p == '{' && n < max) {
+        if (strncmp(p, "{\"h\":\"", 6)) break;
+        const char *s = p + 6, *e = s;
+        while (*e && *e != '"') { if (*e == '\\' && e[1]) e++; e++; }
+        if (!*e) break;
+        char url[2048];
+        size_t k = 0;
+        for (const char *x = s; x < e && k + 1 < sizeof url; x++) { if (*x == '\\' && x + 1 < e) x++; url[k++] = *x; }
+        url[k] = 0;
+        char host[256];
+        html_url_host(url, host, sizeof host);
+        int dup = !host[0];
+        for (int i = 0; i < n && !dup; i++) if (!strcmp(out[i], host)) dup = 1;
+        if (!dup) { out[n] = strdup(host); if (out[n]) n++; }
+        /* the rest of this link object */
+        int depth = 0;
+        const char *q = p;
+        for (; *q; q++) {
+            if (*q == '"') { q++; while (*q && *q != '"') { if (*q == '\\' && q[1]) q++; q++; } if (!*q) break; continue; }
+            if (*q == '{') depth++;
+            else if (*q == '}' && --depth == 0) { q++; break; }
+        }
+        p = q;
+        if (*p == ',') p++;
+    }
+    return n;
+}
+
+typedef struct { char **names; int n, cap; } Names;
+static void name_add(void *u, const char *nm) {
+    Names *l = u;
+    if (l->n >= l->cap) return;
+    l->names[l->n] = strdup(nm);
+    if (l->names[l->n]) l->n++;
+}
+
+static void safety_json(JBuf *b, Account *a, Folder *f, uint32_t uid, Open *o, const char *h, size_t hl, const HtmlStats *st,
+                        const char *text, size_t tlen, const char *const *hosts, int nhosts) {
+    ScamIn in;
+    memset(&in, 0, sizeof in);
+    in.hdr = h; in.hlen = hl;
+    in.acct_host = a->imap.host;
+    MimeAddr *from = calloc(1, sizeof *from), *rt = calloc(8, sizeof *rt);
+    if (!from || !rt) { free(from); free(rt); return; }
+    char *v = mime_header_dup(h, hl, "From");
+    if (v) { if (strlen(v) > 4000) v[4000] = 0; mime_addrs(v, from, 1); free(v); }
+    in.from_name = from->name; in.from_email = from->email;
+    const char *rts[8];
+    v = mime_header_dup(h, hl, "Reply-To");
+    if (v) { if (strlen(v) > 4000) v[4000] = 0; in.nreply_to = mime_addrs(v, rt, 8); free(v); }
+    for (int i = 0; i < in.nreply_to; i++) rts[i] = rt[i].email;
+    in.reply_to = rts;
+    char subj[1000] = "";
+    v = mime_header_dup(h, hl, "Subject");
+    if (v) { if (strlen(v) > 4000) v[4000] = 0; mime_decode_words(v, subj, sizeof subj); free(v); }
+    in.subject = subj;
+    in.text = text; in.tlen = text ? tlen : 0;
+    in.link_warn = st->warn;
+    in.link_hosts = hosts; in.nlink_hosts = nhosts;
+    /* attachments, and the names inside ZIP archives */
+    char *atts[64], *inner[200];
+    Names an = { atts, 0, 64 }, inn = { inner, 0, 200 };
+    for (int i = 0; i < o->mm->nparts; i++) {
+        const MimePart *p = &o->mm->parts[i];
+        if (!is_attachment(p) || !p->filename[0]) continue;
+        name_add(&an, p->filename);
+        size_t fl = strlen(p->filename);
+        int zip = (fl > 4 && !strcasecmp(p->filename + fl - 4, ".zip")) || !strcmp(p->subtype, "zip") || !strcmp(p->subtype, "x-zip-compressed");
+        if (zip && p->blen <= ZIP_SCAN_MAX && inn.n < inn.cap) {
+            size_t n = 0;
+            unsigned char *d = (unsigned char *)mime_decode_body(p, &n);
+            if (d) scam_zip_names(d, n, inn.cap - inn.n, name_add, &inn);
+            free(d);
+        }
+    }
+    in.att_names = (const char *const *)atts; in.natt = an.n;
+    in.inner_names = (const char *const *)inner; in.ninner = inn.n;
+    ScamHist hist;
+    pthread_mutex_lock(&G);
+    store_scam_history(from->email, from->name, f, uid, &hist);
+    pthread_mutex_unlock(&G);
+    in.sender_known = hist.known;
+    in.sender_seen = hist.seen;
+    in.brand_learned = hist.brand_learned;
+    in.usual_domain = hist.usual;
+    in.familiar = (const char *const *)hist.familiar; in.nfamiliar = hist.nfamiliar;
+    ScamOut out;
+    scam_check(&in, &out);
+    /* the optional domain age (rdap.h): the sender's domain and the links' ones, unless the person already corresponds
+     * with them or they are a brand's own; the answers come from the cache, the rest go back as "rdapPending" for Mail
+     * to ask (the "rdap" request), never looked up while the message opens */
+    char pend[RDAP_MAX_DOMAINS][96];
+    int npend = 0;
+    if (rdap_on && (out.level >= 1 || (out.reasons & SCAM_FIRST))) {     /* only a suspicious or new sender's message */
+        char cand[RDAP_MAX_DOMAINS][96];
+        int nc = 0;
+        if (out.domain[0] && nc < RDAP_MAX_DOMAINS) snprintf(cand[nc++], 96, "%.95s", out.domain);
+        for (int i = 0; i < nhosts && nc < RDAP_MAX_DOMAINS; i++) {
+            char bd[96];
+            url_base_domain(hosts[i], bd, sizeof bd);
+            int dup = !bd[0];
+            for (int k = 0; k < nc && !dup; k++) if (!strcmp(cand[k], bd)) dup = 1;
+            if (!dup) snprintf(cand[nc++], 96, "%.95s", bd);
+        }
+        int64_t now = time(NULL);
+        for (int k = 0; k < nc; k++) {
+            if (!rdap_domain_ok(cand[k])) continue;
+            int skip = 0;
+            for (int i = 0; i < hist.nfamiliar && !skip; i++) if (!strcmp(hist.familiar[i], cand[k])) skip = 1;
+            if (skip) continue;
+            int64_t reg;
+            if (!rdap_cached(cand[k], &reg)) { snprintf(pend[npend++], 96, "%.95s", cand[k]); continue; }
+            if (reg > 0 && now - reg < (int64_t)RDAP_YOUNG_DAYS * 86400 && !out.young[0]) {
+                snprintf(out.young, sizeof out.young, "%.95s", cand[k]);
+                scam_add(&out, SCAM_NEW_DOMAIN, -1);
+            }
+        }
+    }
+    /* stage 4: Lumo's judgement goes here, through scam_add(&out, SCAM_LUMO, weight) */
+    scam_json(b, &out);
+    if (npend) {
+        jb_raw(b, ",\"rdapPending\":[");
+        for (int k = 0; k < npend; k++) { if (k) jb_raw(b, ","); jb_str(b, pend[k]); }
+        jb_raw(b, "]");
+    }
+    store_scam_history_free(&hist);
+    for (int i = 0; i < an.n; i++) free(atts[i]);
+    for (int i = 0; i < inn.n; i++) free(inner[i]);
+    free(from);
+    free(rt);
+}
+
+static Open *open_for(uint32_t id, const JVal *args);
+
+/* ---- signatures (mailsigd.c, docs/MAIL.md "Signatures") ---- */
+
+/* a signed message: OpenPGP or S/MIME multipart/signed (the signed part and the signature), S/MIME signed-data (one
+ * part), or a clearsigned OpenPGP text; 1 with the kind, the mode and the parts' indexes */
+static int sig_detect(const MimeMsg *mm, int *kind, int *mode, int *pa, int *pb) {
+    for (int i = 0; i < mm->nparts; i++) {
+        const MimePart *p = &mm->parts[i];
+        if (!strcmp(p->type, "multipart") && !strcmp(p->subtype, "signed")) {
+            char proto[80] = "";
+            char ct[600];
+            if (mime_header(p->hdr, p->hlen, "Content-Type", ct, sizeof ct)) mime_param(ct, "protocol", proto, sizeof proto);
+            for (char *c = proto; *c; c++) *c = (char)tolower((unsigned char)*c);
+            int k = !strcmp(proto, "application/pgp-signature") ? MAILSIG_PGP :
+                    !strcmp(proto, "application/pkcs7-signature") || !strcmp(proto, "application/x-pkcs7-signature") ? MAILSIG_SMIME : 0;
+            int a = -1, b = -1;
+            for (int j = i + 1; j < mm->nparts; j++) if (mm->parts[j].parent == i) { if (a < 0) a = j; else { b = j; break; } }
+            if (k && a >= 0 && b >= 0) { *kind = k; *mode = MAILSIG_DETACHED; *pa = a; *pb = b; return 1; }
+        }
+        if (!strcmp(p->type, "application") && (!strcmp(p->subtype, "pkcs7-mime") || !strcmp(p->subtype, "x-pkcs7-mime"))) {
+            char ct[600], st[40] = "";
+            if (mime_header(p->hdr, p->hlen, "Content-Type", ct, sizeof ct)) mime_param(ct, "smime-type", st, sizeof st);
+            for (char *c = st; *c; c++) *c = (char)tolower((unsigned char)*c);
+            if (!strcmp(st, "signed-data")) { *kind = MAILSIG_SMIME; *mode = MAILSIG_OPAQUE; *pa = i; *pb = -1; return 1; }
+        }
+        if (!strcmp(p->type, "text") && !strcmp(p->subtype, "plain") && !is_attachment(p) && p->blen > 34 && p->blen < (4u << 20)) {
+            size_t n;
+            char *t = mime_decode_body(p, &n);
+            static const char head[] = "-----BEGIN PGP SIGNED MESSAGE-----";
+            const char *x = t;
+            while (x && (*x == ' ' || *x == '\r' || *x == '\n')) x++;
+            int clear = x && !strncmp(x, head, sizeof head - 1);
+            free(t);
+            if (clear) { *kind = MAILSIG_PGP; *mode = MAILSIG_CLEAR; *pa = i; *pb = -1; return 1; }
+        }
+    }
+    return 0;
+}
+
+int msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **data, size_t *dl, char **sig, size_t *sl) {
+    *data = *sig = NULL;
+    *dl = *sl = 0;
+    pthread_mutex_lock(&open_mu);
+    Open *o = open_for(id, args);
+    if (!o) { pthread_mutex_unlock(&open_mu); return -1; }
+    int a, b;
+    if (!sig_detect(o->mm, kind, mode, &a, &b)) { pthread_mutex_unlock(&open_mu); reply_err(id, "not-signed", ""); return -1; }
+    const MimePart *pa = &o->mm->parts[a];
+    if (*mode == MAILSIG_DETACHED) {
+        /* the signed part exactly as sent, with CRLF line ends (RFC 1847, 3156, 8551) */
+        size_t n = (size_t)(pa->body + pa->blen - pa->hdr);
+        if (n <= MAILSIG_DATA_MAX) *data = mailsig_crlf(pa->hdr, n, dl);
+        *sig = mime_decode_body(&o->mm->parts[b], sl);
+        if (*sig && *sl > MAILSIG_SIG_MAX) { free(*sig); *sig = NULL; }
+    } else if (*mode == MAILSIG_OPAQUE) {
+        *data = mime_decode_body(pa, dl);
+    } else {
+        *data = mime_decode_body(pa, dl);
+    }
+    pthread_mutex_unlock(&open_mu);
+    if (!*data || (*mode == MAILSIG_DETACHED && !*sig) || *dl > MAILSIG_DATA_MAX) {
+        free(*data); free(*sig);
+        *data = *sig = NULL;
+        reply_err(id, "too-big", "");
+        return -1;
+    }
+    return 0;
+}
+
 void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
     char rel[800];
     pthread_mutex_lock(&G);
@@ -257,6 +475,12 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
               flags & F_ANSWERED ? "true" : "false", o->len);
     int hi, pi, ci;
     find_parts(o->mm, &hi, &pi, &ci);
+    char *scan_text = NULL;
+    size_t scan_len = 0;
+    HtmlStats st;
+    memset(&st, 0, sizeof st);
+    char *link_hosts[LINK_HOSTS];
+    int nlink_hosts = 0;
     if (pi >= 0) {
         size_t tl;
         char *t = mime_part_text(&o->mm->parts[pi], &tl);
@@ -264,13 +488,13 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
         /* by length: a NUL byte in the body must not cut the text short (jb_strn writes it as U+FFFD) */
         jb_raw(&b, ",\"text\":"); jb_strn(&b, t ? t : "", t ? tl : 0);
         jb_printf(&b, ",\"flowed\":%s", strcasestr(o->mm->parts[pi].hdr, "format=flowed") && o->mm->parts[pi].hlen ? "true" : "false");
+        if (t) { scan_len = tl < SCAN_TEXT ? tl : SCAN_TEXT; scan_text = malloc(scan_len + 1); if (scan_text) { memcpy(scan_text, t, scan_len); scan_text[scan_len] = 0; } }
         free(t);
     }
     if (hi >= 0) {
         size_t tl;
         char *t = mime_part_text(&o->mm->parts[hi], &tl);
         if (t) {
-            HtmlStats st;
             for (int i = 0; i < o->ndata; i++) free((void *)o->data[i].p);
             for (int i = 0; i < o->nremote; i++) free(o->remote[i]);
             o->ndata = o->nremote = 0;
@@ -279,6 +503,7 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
             if (j) {
                 jb_raw(&b, ",\"html\":");
                 jb_raw(&b, j);
+                nlink_hosts = link_hosts_of(j, link_hosts, LINK_HOSTS);
                 /* remember the remote URLs for the image requests */
                 const char *r = strstr(j, ",\"remote\":[");
                 if (r) {
@@ -304,6 +529,7 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
                 size_t xl;
                 char *x = html_to_text(t, tl, &xl);
                 jb_raw(&b, ",\"text\":"); jb_strn(&b, x ? x : "", x ? xl : 0);
+                if (x && !scan_text) { scan_len = xl < SCAN_TEXT ? xl : SCAN_TEXT; scan_text = malloc(scan_len + 1); if (scan_text) { memcpy(scan_text, x, scan_len); scan_text[scan_len] = 0; } }
                 free(x);
             }
             free(t);
@@ -330,6 +556,15 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
         jb_printf(&b, ",\"inline\":%s}", !strcmp(p->disposition, "inline") || (p->cid[0] && strcmp(p->disposition, "attachment")) ? "true" : "false");
     }
     jb_raw(&b, "]");
+    safety_json(&b, a, f, uid, o, h, hl, &st, scan_text, scan_len, (const char *const *)link_hosts, nlink_hosts);
+    free(scan_text);
+    for (int i = 0; i < nlink_hosts; i++) free(link_hosts[i]);
+    {
+        int sk, sm, sa, sb;
+        if (sig_detect(o->mm, &sk, &sm, &sa, &sb))
+            jb_printf(&b, ",\"sig\":{\"kind\":\"%s\",\"mode\":\"%s\"}", sk == MAILSIG_SMIME ? "smime" : "pgp",
+                      sm == MAILSIG_CLEAR ? "clear" : sm == MAILSIG_OPAQUE ? "opaque" : "detached");
+    }
     if (ci >= 0) {
         jb_printf(&b, ",\"invite\":{\"idx\":%d,\"method\":", ci);
         jb_str(&b, o->mm->parts[ci].method);
@@ -424,6 +659,10 @@ void msg_attachment(uint32_t id, const JVal *args) {
 /* ---- remote images ---- */
 
 int https_get(const char *url, char **body, size_t *blen, size_t max, char *err, size_t ecap) {
+    return https_get_accept(url, "image/png,image/jpeg,image/gif,image/bmp", body, blen, max, err, ecap);
+}
+
+int https_get_accept(const char *url, const char *accept, char **body, size_t *blen, size_t max, char *err, size_t ecap) {
     char cur[2048];
     snprintf(cur, sizeof cur, "%s", url);
     for (int hop = 0; hop < 4; hop++) {                 /* at most 3 redirects */
@@ -439,7 +678,9 @@ int https_get(const char *url, char **body, size_t *blen, size_t max, char *err,
         TlsInfo ti;
         if (tls && conn_tls(c, NULL, &ti)) { snprintf(err, ecap, "%s", ti.code ? "cert" : "tls"); conn_close(c); return -1; }
         HttpResp r;
-        int rc = http_request(c, "GET", host, path, "Accept: image/png,image/jpeg,image/gif,image/bmp\r\nConnection: close\r\n", NULL, 0, max, IMG_DEADLINE_MS, &r);
+        char hdrs[200];
+        snprintf(hdrs, sizeof hdrs, "Accept: %s\r\nConnection: close\r\n", accept);
+        int rc = http_request(c, "GET", host, path, hdrs, NULL, 0, max, IMG_DEADLINE_MS, &r);
         conn_close(c);
         if (rc) { snprintf(err, ecap, rc == -2 ? "too-big" : "http"); return -1; }
         if (r.status >= 300 && r.status < 400 && r.location[0]) {

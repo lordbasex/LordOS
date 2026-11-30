@@ -506,7 +506,7 @@ static void hex_fpr(const uint8_t *f, char out[41]) { hex_encode(f, 20, out); }
  * text one (0x01). Returns the number of good signatures from keyring keys; -1 when a packet is malformed or a known
  * key's signature doesn't verify; 0 when none is from a usable key (the reason in err). */
 static int verify_packets(const PgpKeyring *kr, const uint8_t *raw, size_t rawlen, int64_t now, const char *bin, size_t binlen,
-                          const char *canon, size_t canonlen, char *err, size_t errlen) {
+                          const char *canon, size_t canonlen, char *err, size_t errlen, char *who) {
     int good = 0, bad = 0, unknown = 0;
     size_t pos = 0;
     Pkt pk;
@@ -552,6 +552,7 @@ static int verify_packets(const PgpKeyring *kr, const uint8_t *raw, size_t rawle
             lerr_set(why, sizeof why, "pkg.pgp.badSignature", "key", fpr, NULL);
             continue;
         }
+        if (who && !good) memcpy(who, fpr, 41);
         good++;
     }
     if (r < 0) { lerr_set(err, errlen, "pkg.pgp.malformed", NULL); return -1; }
@@ -566,6 +567,12 @@ static int verify_packets(const PgpKeyring *kr, const uint8_t *raw, size_t rawle
 
 int pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, int64_t now,
                            char **body, size_t *body_len, char *err, size_t errlen) {
+    return pgp_verify_clearsigned_who(kr, msg, len, now, body, body_len, err, errlen, NULL);
+}
+
+int pgp_verify_clearsigned_who(const PgpKeyring *kr, const char *msg, size_t len, int64_t now,
+                               char **body, size_t *body_len, char *err, size_t errlen, char *clear_who) {
+    if (clear_who) clear_who[0] = 0;
     static const char head[] = "-----BEGIN PGP SIGNED MESSAGE-----";
     static const char sighead[] = "-----BEGIN PGP SIGNATURE-----";
     *body = NULL;
@@ -621,7 +628,7 @@ int pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, in
     long rawlen = dearmor(sig, (size_t)(endmark - sig), &raw);
     if (rawlen < 0) { free(text); free(canon); lerr_set(err, errlen, "pkg.pgp.badEncoding", NULL); return -1; }
 
-    int good = verify_packets(kr, raw, (size_t)rawlen, now, text, tl, canon, cl, err, errlen);
+    int good = verify_packets(kr, raw, (size_t)rawlen, now, text, tl, canon, cl, err, errlen, clear_who);
     free(raw);
     free(canon);
     if (good <= 0) { free(text); return good; }
@@ -632,7 +639,13 @@ int pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, in
 
 int pgp_verify_detached(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
                         char *err, size_t errlen) {
+    return pgp_verify_detached_who(kr, data, len, sig, siglen, now, err, errlen, NULL);
+}
+
+int pgp_verify_detached_who(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
+                            char *err, size_t errlen, char *who) {
     err[0] = 0;
+    if (who) who[0] = 0;
     uint8_t *raw = NULL;
     long rawlen;
     if (siglen >= 5 && !memcmp(sig, "-----", 5)) {
@@ -655,7 +668,7 @@ int pgp_verify_detached(const PgpKeyring *kr, const char *data, size_t len, cons
         if (data[i] == '\n' && (!i || data[i - 1] != '\r')) canon[cl++] = '\r';
         canon[cl++] = data[i];
     }
-    int good = verify_packets(kr, raw, (size_t)rawlen, now, data, len, canon, cl, err, errlen);
+    int good = verify_packets(kr, raw, (size_t)rawlen, now, data, len, canon, cl, err, errlen, who);
     free(raw);
     free(canon);
     return good;

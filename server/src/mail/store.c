@@ -5,7 +5,11 @@
 #include "mime.h"
 #include "proto.h"
 #include "focus.h"
+#include "scam.h"
+#include "urlclean.h"
 
+#include <ctype.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -809,4 +813,144 @@ void store_thread_json(JBuf *b, const JVal *args) {
     }
     jb_raw(b, "]}");
     free(e);
+}
+
+/* ---- the person's history with a sender, for the scam warnings (scam.h; G held) ---- */
+
+typedef struct { char dom[96]; int n; int64_t lo, hi; int wrote; } DomCount;
+#define HIST_DOMS 4096
+
+static DomCount *dom_slot(DomCount *t, const char *dom) {
+    uint64_t h = 1469598103934665603ull;
+    for (const char *c = dom; *c; c++) { h ^= (unsigned char)*c; h *= 1099511628211ull; }
+    for (size_t i = 0; i < HIST_DOMS; i++) {
+        DomCount *s = &t[(h + i) % HIST_DOMS];
+        if (!s->dom[0]) { snprintf(s->dom, sizeof s->dom, "%s", dom); s->lo = INT64_MAX; s->hi = INT64_MIN; return s; }
+        if (!strcmp(s->dom, dom)) return s;
+    }
+    return NULL;                                     /* full: the rest are not counted */
+}
+
+static void dom_seen(DomCount *t, const char *email, int64_t date, int wrote) {
+    const char *at = email ? strrchr(email, '@') : NULL;
+    if (!at || !at[1]) return;
+    char host[256], base[96];
+    size_t n = 0;
+    for (const char *c = at + 1; *c && *c != '>' && *c != ' ' && *c != ',' && n + 1 < sizeof host; c++) host[n++] = (char)tolower((unsigned char)*c);
+    host[n] = 0;
+    url_base_domain(host, base, sizeof base);
+    if (!base[0]) return;
+    DomCount *s = dom_slot(t, base);
+    if (!s) return;
+    if (wrote) { s->wrote = 1; return; }
+    s->n++;
+    if (date < s->lo) s->lo = date;
+    if (date > s->hi) s->hi = date;
+}
+
+static void list_wrote(DomCount *t, FocusSet *known, const char *list) {
+    if (!list) return;
+    focus_set_add_list(known, list);
+    const char *p = list;
+    for (int g = 0; *p && g < 200; g++) {
+        const char *e = p + strcspn(p, ",");
+        char one[300];
+        size_t l = (size_t)(e - p) < sizeof one - 1 ? (size_t)(e - p) : sizeof one - 1;
+        memcpy(one, p, l);
+        one[l] = 0;
+        dom_seen(t, one, 0, 1);
+        p = *e ? e + 1 : e;
+    }
+}
+
+static int dom_familiar(const DomCount *s) { return s->wrote || (s->n >= 3 && s->hi - s->lo >= 86400); }
+
+void store_scam_history(const char *email, const char *name, const Folder *cur, uint32_t cur_uid, ScamHist *h) {
+    memset(h, 0, sizeof *h);
+    if (!email || !*email) return;
+    DomCount *t = calloc(HIST_DOMS, sizeof *t);
+    if (!t) return;
+    char base[96] = "", fname[200] = "";
+    {
+        const char *at = strrchr(email, '@');
+        char host[256];
+        size_t n = 0;
+        for (const char *c = at ? at + 1 : ""; *c && n + 1 < sizeof host; c++) host[n++] = (char)tolower((unsigned char)*c);
+        host[n] = 0;
+        url_base_domain(host, base, sizeof base);
+    }
+    if (name && strlen(name) >= 4) scam_fold(name, fname, sizeof fname, NULL);
+    int brand = scam_brand_match(name);
+    int brand_n = 0;
+    int64_t brand_lo = INT64_MAX, brand_hi = INT64_MIN;
+    struct { char dom[96]; int n; } nd[8];
+    int nnd = 0;
+    FocusSet known;
+    focus_set_init(&known);
+    pim_contact_emails(&known);
+    long budget = 300000;                            /* messages looked at, at most */
+    for (int i = 0; i < naccounts && budget > 0; i++) {
+        Account *a = accounts[i];
+        if (!a || a->stop || strcmp(a->kind, "mail")) continue;
+        FolderList *fl = store_folders(a);
+        for (int k = 0; fl && k < fl->n && budget > 0; k++) {
+            Folder *f = fl->f[k];
+            int sent = !strcmp(f->special, "sent") || !strcmp(f->special, "drafts");
+            int skip = !strcmp(f->special, "junk") || !strcmp(f->special, "trash");
+            for (int m = 0; m < f->n && budget > 0; m++, budget--) {
+                const Msg *x = &f->msgs[m];
+                if (f == cur && x->uid == cur_uid) continue;
+                if (sent) { if (!strcmp(f->special, "sent")) { list_wrote(t, &known, x->to); list_wrote(t, &known, x->cc); } continue; }
+                if (skip || (x->flags & F_JUNK) || !x->from_email) continue;
+                if (x->flags & F_ANSWERED) { focus_set_add(&known, x->from_email); dom_seen(t, x->from_email, 0, 1); }
+                dom_seen(t, x->from_email, x->date, 0);
+                if (!strcasecmp(x->from_email, email)) h->seen++;
+                if (fname[0] && x->from_name) {
+                    char xf[200];
+                    scam_fold(x->from_name, xf, sizeof xf, NULL);
+                    if (!strcmp(xf, fname)) {
+                        const char *at = strrchr(x->from_email, '@');
+                        char hb[96] = "";
+                        if (at) url_base_domain(at + 1, hb, sizeof hb);
+                        int j = 0;
+                        while (j < nnd && strcmp(nd[j].dom, hb)) j++;
+                        if (j == nnd && nnd < 8) { snprintf(nd[nnd].dom, sizeof nd[nnd].dom, "%s", hb); nd[nnd++].n = 0; }
+                        if (j < nnd) nd[j].n++;
+                    }
+                }
+                if (brand >= 0 && base[0]) {
+                    const char *at = strrchr(x->from_email, '@');
+                    char hb[96] = "";
+                    if (at) { char lo[256]; size_t n = 0; for (const char *c = at + 1; *c && n + 1 < sizeof lo; c++) lo[n++] = (char)tolower((unsigned char)*c); lo[n] = 0; url_base_domain(lo, hb, sizeof hb); }
+                    if (!strcmp(hb, base) && scam_brand_match(x->from_name) == brand) {
+                        brand_n++;
+                        if (x->date < brand_lo) brand_lo = x->date;
+                        if (x->date > brand_hi) brand_hi = x->date;
+                    }
+                }
+            }
+        }
+    }
+    h->known = focus_set_has(&known, email);
+    focus_set_free(&known);
+    DomCount *self = base[0] ? dom_slot(t, base) : NULL;
+    h->brand_learned = brand >= 0 && ((brand_n >= 3 && brand_hi - brand_lo >= 86400) || (self && self->wrote));
+    /* this name's usual domain: one with three messages or more, while this domain never sent it one */
+    int best = -1, mine = 0;
+    for (int j = 0; j < nnd; j++) { if (!strcmp(nd[j].dom, base)) mine = nd[j].n; else if (nd[j].n >= 3 && (best < 0 || nd[j].n > nd[best].n)) best = j; }
+    if (best >= 0 && !mine) snprintf(h->usual, sizeof h->usual, "%s", nd[best].dom);
+    /* the familiar domains */
+    int cap = 0;
+    for (size_t i = 0; i < HIST_DOMS; i++) if (t[i].dom[0] && dom_familiar(&t[i])) cap++;
+    if (cap > SCAM_HIST_FAMILIAR) cap = SCAM_HIST_FAMILIAR;
+    h->familiar = cap ? calloc((size_t)cap, sizeof *h->familiar) : NULL;
+    for (size_t i = 0; h->familiar && i < HIST_DOMS && h->nfamiliar < cap; i++)
+        if (t[i].dom[0] && dom_familiar(&t[i])) h->familiar[h->nfamiliar++] = strdup(t[i].dom);
+    free(t);
+}
+
+void store_scam_history_free(ScamHist *h) {
+    for (int i = 0; i < h->nfamiliar; i++) free(h->familiar[i]);
+    free(h->familiar);
+    memset(h, 0, sizeof *h);
 }

@@ -455,6 +455,19 @@
           }
         },
         {
+          "id": "mail-scam-warnings",
+          "q": {
+            "en": "How does Mail warn me about scam emails?",
+            "es": "¿Cómo me avisa Mail de los correos de estafa?",
+            "pt": "Como o Mail me avisa sobre e-mails de golpe?"
+          },
+          "a": {
+            "en": "In development for 0.8.9.6.4 (Mail roadmap stage 3). Every message you open is checked on your computer by fixed rules, with nothing sent anywhere: a display name that names a brand while the mail comes from another domain, look-alike or mixed-alphabet domains, SPF, DKIM or DMARC failures reported by your own provider, replies that go to a free mailbox, links that show one site and go to another, risky attachments such as pages, programs or documents with macros, and urgency together with a request for data or money. A banner lists the reasons. When the message is likely a scam, its links and attachments stay blocked until you choose *Show Anyway*; you can also move it to Junk and block the sender, whose later mail goes to Junk by itself. Senders that pass every check get a *Verified* badge. Links also lose their tracking parameters.",
+            "es": "En desarrollo para la 0.8.9.6.4 (etapa 3 de la hoja de ruta de Correo). Cada mensaje que abrís se revisa en tu computadora con reglas fijas, sin enviar nada a ningún lado: un nombre visible que nombra una marca mientras el correo viene de otro dominio, dominios parecidos o con alfabetos mezclados, fallas de SPF, DKIM o DMARC que informa tu propio proveedor, respuestas que van a un buzón gratuito, enlaces que muestran un sitio y llevan a otro, adjuntos riesgosos como páginas, programas o documentos con macros, y urgencia junto con un pedido de datos o dinero. Un aviso lista las razones. Cuando el mensaje probablemente es una estafa, sus enlaces y adjuntos quedan bloqueados hasta que elijas *Mostrar igual*; también podés moverlo a correo no deseado y bloquear al remitente, cuyo correo siguiente va solo a correo no deseado. Los remitentes que pasan todas las pruebas llevan la insignia *Verificado*. Los enlaces además pierden sus parámetros de rastreo.",
+            "pt": "Em desenvolvimento para a 0.8.9.6.4 (etapa 3 do roteiro do E-mail). Cada mensagem que você abre é verificada no seu computador por regras fixas, sem enviar nada a lugar nenhum: um nome de exibição que cita uma marca enquanto o e-mail vem de outro domínio, domínios parecidos ou com alfabetos misturados, falhas de SPF, DKIM ou DMARC informadas pelo seu próprio provedor, respostas que vão para uma caixa gratuita, links que mostram um site e levam a outro, anexos arriscados como páginas, programas ou documentos com macros, e urgência junto com pedido de dados ou dinheiro. Um aviso lista os motivos. Quando a mensagem provavelmente é golpe, os links e anexos ficam bloqueados até você escolher *Mostrar mesmo assim*; você também pode movê-la para o lixo eletrônico e bloquear o remetente, cujos próximos e-mails vão sozinhos para o lixo eletrônico. Remetentes que passam em todas as verificações ganham o selo *Verificado*. Os links também perdem os parâmetros de rastreamento."
+          }
+        },
+        {
           "id": "mail-microsoft-signin",
           "q": {
             "en": "Can I sign in to Outlook.com, Hotmail or Microsoft 365 with my Microsoft account?",

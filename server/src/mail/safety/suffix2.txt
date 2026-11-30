@@ -1,0 +1,4 @@
+# Public suffixes with two labels: a domain under one of these has three labels of its own (bancogalicia.com.ar).
+com.ar gob.ar gov.ar org.ar net.ar edu.ar com.br gov.br org.br net.br com.mx gob.mx org.mx com.uy gub.uy com.co gov.co
+com.pe gob.pe com.py com.bo com.ec gob.ec com.ve co.uk org.uk gov.uk ac.uk com.au net.au gov.au co.nz co.jp
+co.in com.cn com.tr co.za com.es gob.es com.pt com.sg com.hk co.kr com.tw

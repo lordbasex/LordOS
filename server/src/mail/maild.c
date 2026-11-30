@@ -82,6 +82,7 @@ void reply_err(uint32_t id, const char *code, const char *detail) {
 }
 
 void channel_send(uint32_t op, const char *json, size_t len) { send_raw(op, 0, json, len, NULL, 0); }
+void channel_send_fds(uint32_t op, uint32_t id, const char *json, size_t len, const int *fds, int nfds) { send_raw(op, id, json, len, fds, nfds); }
 
 void send_event(JBuf *b) {
     if (!b->oom && b->p) send_raw(MR_EVT, 0, b->p, b->n, NULL, 0);
@@ -238,6 +239,7 @@ int fs_write(const char *rel, const void *data, size_t len) {
 
 int fs_exists(const char *rel) { struct stat st; return fstatat(cache_fd, rel, &st, AT_SYMLINK_NOFOLLOW) == 0; }
 int fs_unlink(const char *rel) { return unlinkat(cache_fd, rel, 0); }
+int fs_open_dir(const char *rel) { return openat(cache_fd, rel, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW); }
 
 /* Files only: the sandbox lets us create folders but not remove them (no REMOVE_DIR). */
 int fs_rmtree(const char *rel) {
@@ -370,7 +372,20 @@ static void cal_pick_from(const JVal *o, Account *a) {
     }
 }
 
+FocusSet blocked_senders;
+
 void accounts_apply_config(const JVal *cfg) {
+    rdap_on = json_bool(cfg, "rdapLookups", 0);
+    {
+        const JVal *bl = json_get(cfg, "blockedSenders");
+        pthread_mutex_lock(&G);
+        focus_set_free(&blocked_senders);
+        focus_set_init(&blocked_senders);
+        int k = 0;
+        for (const JVal *e = bl && bl->type == J_ARR ? bl->kid : NULL; e && k < MAIL_BLOCKED_MAX; e = e->next, k++)
+            if (e->type == J_STR && e->len < 256) focus_set_add(&blocked_senders, e->str);
+        pthread_mutex_unlock(&G);
+    }
     const JVal *acc = json_get(cfg, "accounts");
     int seen[MAIL_MAX_ACCOUNTS * 2] = { 0 };
     /* Mail deactivated (Store → Installed, sdk/appsoffactions.js): its accounts' workers stop, but the
@@ -546,12 +561,34 @@ static uint32_t *uids_of(const JVal *args, int *n) {
 
 /* Requests that may wait on the network run on their own thread: the main thread is the one
  * that receives lord-server's answers (connections included), so it must never block. */
-typedef struct { uint32_t id; char *json; size_t len; } Bg;
+typedef struct { uint32_t id; char *json; size_t len; int *running; } Bg;
 static void *bg_image(void *arg) {
     Bg *b = arg;
     JDoc d;
     if (!json_parse(b->json, b->len, &d, NULL, 0)) { msg_image(b->id, d.root); json_free(&d); }
     else reply_err(b->id, "bad-json", "");
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
+static void *bg_sig(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) { sig_verify_request(b->id, d.root); json_free(&d); }
+    else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
+static void *bg_rdap(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) { rdap_request(b->id, d.root); json_free(&d); }
+    else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
     free(b->json);
     free(b);
     return NULL;
@@ -591,6 +628,37 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             else { free(bg->json); free(bg); reply_err(id, "busy", ""); }
         } else { free(bg); reply_err(id, "memory", ""); }
     }
+    else if (!strcmp(op, "rdap")) {
+        /* domain age (rdapd.c): on its own thread, at most two at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_rdap, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "sig-verify")) {
+        /* signatures (mailsigd.c): waits for lord-server, so on its own thread, at most two at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_sig, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "key-import")) key_import(id, args, fds, nfds);
+    else if (!strcmp(op, "key-list")) key_list(id);
+    else if (!strcmp(op, "key-remove")) key_remove(id, args);
     else if (!strcmp(op, "invite")) msg_invite(id, args);
     else if (!strcmp(op, "invite-respond")) msg_invite_respond(id, args);
     else if (!strcmp(op, "autocomplete")) {
@@ -755,6 +823,7 @@ int main(void) {
         switch (q.h.op) {
         case MQ_REQ: handle_request(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_SOCK: on_sock(&q); break;
+        case MQ_SIGRES: sig_on_result(q.h.id, q.json, q.len); break;
         case MQ_OAUTH: case MQ_TOKEN: {
             /* from lord-server's own code only (mail/mailoauth.c); a JS request is always MQ_REQ */
             JDoc d;

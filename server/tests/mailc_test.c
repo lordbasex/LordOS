@@ -178,6 +178,18 @@ int main(void) {
     CHECK(!mail_endpoint_allowed(cfg, n, "example.com", 993));
     CHECK(mail_endpoint_allowed(cfg, n, "caldav.icloud.com", 443));
     CHECK(mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 443));     /* discovery redirect */
+    /* domain age (rdap.h): the bootstrap's RDAP servers, only with "rdapLookups": true, only on 443 */
+    CHECK(!mail_endpoint_allowed(cfg, n, "rdap.verisign.com", 443));
+    {
+        const char *rc = "{\"rdapLookups\":true,\"accounts\":[]}";
+        CHECK(mail_endpoint_allowed(rc, strlen(rc), "rdap.verisign.com", 443));
+        CHECK(mail_endpoint_allowed(rc, strlen(rc), "RDAP.Verisign.com", 443));
+        CHECK(!mail_endpoint_allowed(rc, strlen(rc), "rdap.verisign.com", 80));
+        CHECK(!mail_endpoint_allowed(rc, strlen(rc), "evil.example", 443));
+        CHECK(!mail_endpoint_allowed(rc, strlen(rc), "verisign.com", 443));
+        const char *off = "{\"rdapLookups\":false,\"accounts\":[]}";
+        CHECK(!mail_endpoint_allowed(off, strlen(off), "rdap.verisign.com", 443));
+    }
     /* Microsoft sign-in: the fixed token endpoint, only while an account uses it, only on 443 */
     CHECK(!mail_endpoint_allowed(cfg, n, "login.microsoftonline.com", 443));
     {

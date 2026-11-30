@@ -48,6 +48,13 @@ int  pgp_verify_clearsigned(const PgpKeyring *kr, const char *msg, size_t len, i
 int  pgp_verify_detached(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
                          char *err, size_t errlen);
 
+/* The same two, also giving the fingerprint (40 hex digits) of the first key whose signature verified in who[41]
+ * ("" when none did): Mail's signature badges (mail/mailsig.c). */
+int  pgp_verify_clearsigned_who(const PgpKeyring *kr, const char *msg, size_t len, int64_t now,
+                                char **body, size_t *body_len, char *err, size_t errlen, char *who);
+int  pgp_verify_detached_who(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
+                             char *err, size_t errlen, char *who);
+
 /* Keeps only the primary keys whose fingerprint (40 hex digits, any case) is one of fprs, with their subkeys; returns
  * how many primary keys are left. The other keys can't verify anything afterwards. */
 int  pgp_keyring_pin(PgpKeyring *kr, const char *const *fprs, int nfprs);

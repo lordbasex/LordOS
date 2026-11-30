@@ -1,5 +1,6 @@
 /* html.c — see html.h. Lenient tokenizer + tree building in a single pass. */
 #include "html.h"
+#include "urlclean.h"
 #include "html_entities.h"
 #include "../doc/wire.h"
 
@@ -459,7 +460,7 @@ static char *decode_attr(const char *v, size_t n) {
 
 typedef struct { char tag[16]; IStyle is; int frame; int list_n, ordered; } Open;
 typedef struct { int kids; char kind; } Frame;
-typedef struct { char *href; Buf text; int warn; } Link;
+typedef struct { char *href; char *orig; Buf text; int warn; } Link;  /* orig: the link before url_clean() */
 
 typedef struct {
     JBuf out;
@@ -969,6 +970,12 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
                 size_t o2 = 0;
                 for (char *c = l->href; *c; c++) if ((unsigned char)*c > 0x20 && *c != 0x7f) l->href[o2++] = *c;
                 l->href[o2] = 0;
+                /* the real address: redirectors unwrapped and tracking parameters removed (urlclean.h); never fetched */
+                if (strncasecmp(l->href, "mailto:", 7)) {
+                    char *c = url_clean(l->href, &h->st.tparams, &h->st.redirects);
+                    if (c && strcmp(c, l->href) && href_ok(c)) { l->orig = l->href; l->href = c; }
+                    else free(c);
+                }
                 h->cur.link = h->nlinks;
                 h->cur_link = h->nlinks;
                 h->nlinks++;
@@ -1188,6 +1195,7 @@ char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, H
         if (l) jb_raw(&h->out, ",");
         jb_raw(&h->out, "{\"h\":");
         jb_str(&h->out, h->links[l].href);
+        if (h->links[l].orig) { jb_raw(&h->out, ",\"o\":"); jb_str(&h->out, h->links[l].orig); }
         if (h->links[l].warn) {
             jb_raw(&h->out, ",\"w\":");
             jb_str(&h->out, html_link_warning(h->links[l].text.p ? h->links[l].text.p : "", h->links[l].href));
@@ -1196,10 +1204,11 @@ char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, H
         }
         jb_raw(&h->out, "}");
         free(h->links[l].href);
+        free(h->links[l].orig);
         free(h->links[l].text.p);
     }
-    jb_printf(&h->out, "],\"stats\":{\"remote\":%d,\"trackers\":%d,\"warn\":%d,\"cid\":%d,\"data\":%d,\"nodes\":%d,\"truncated\":%d}}",
-              h->st.remote, h->st.trackers, h->st.warn, h->st.cid, h->st.data, h->st.nodes, h->st.truncated);
+    jb_printf(&h->out, "],\"stats\":{\"remote\":%d,\"trackers\":%d,\"warn\":%d,\"cid\":%d,\"data\":%d,\"nodes\":%d,\"truncated\":%d,\"tparams\":%d,\"redirects\":%d}}",
+              h->st.remote, h->st.trackers, h->st.warn, h->st.cid, h->st.data, h->st.nodes, h->st.truncated, h->st.tparams, h->st.redirects);
     free(h->run.p);
     if (stats) *stats = h->st;
     /* data: points into the decoded copies: copy them before freeing */

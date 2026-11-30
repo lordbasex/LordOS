@@ -105,6 +105,16 @@ approved by the maintainer on 2026-11-30 for every system app). Not yet: social-
 
 ## Stage 3: safety (8–12 agent-hours)
 
+**Progress (branch `feat/mail-stage3`, in development; docs/MAIL.md "Scam warnings", "Trackers in links"):** the fixed
+rules engine in lord-maild with every rule below, the person's history read from the mail cache, the banner with its
+reasons and buttons, blocked links and attachments, Show Anyway, blocked senders moved to Junk, local impersonation
+reports, the verified badge, and tracking parameters and redirectors removed from links, built and tested headless
+(`mail-test` "scam", `mail-safety-model-test`). Lumo's judgement waits for stage 4 (`scam_add(…, SCAM_LUMO, …)`).
+Approved on 2026-11-30 and built on the same branch: the optional domain-age lookup over RDAP ("Domain age"), and checking
+received OpenPGP and S/MIME signatures in the new sandboxed helper `lord-mailsig` ("Signatures"; an opaque S/MIME
+message's content is not shown yet). Signing and encrypting sent mail is designed in `docs/MAIL-SIGN-ENCRYPT.md` and waits
+for its own approval.
+
 - **Scam detector.** A fixed rules engine in C, inside lord-maild, plus Lumo's judgement:
   - the display name names a brand while the domain doesn't match it. Each person's real sender domains are
     learned from the mail they already have (e.g. Banco Galicia → galicia.ar);

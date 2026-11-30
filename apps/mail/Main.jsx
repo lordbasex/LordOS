@@ -4,6 +4,7 @@
 // Other, date sections, conversations) and the reading pane on the right, at the bottom or off, and the My Day panel.
 // The rail's Calendar, Contacts and Tasks are the Calendar, Contacts and Reminders apps' own views, drawn in this window
 // over the same lord-maild requests Mail already makes (no new broker request); the standalone apps stay.
+import { withShown, withBlocked, withReport } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, useNavigateButtons, useKeyboard, useWindowState, Button, t, wm,
   Toolbar, ToolbarButton, ToolbarSpacer, ToolbarDivider, SearchField, Hairline, MenuButton, Segmented, ContextMenu, direction, textDirection,
@@ -129,6 +130,14 @@ export function MailMain() {
     try {
       const m = await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid });
       setMsg(m);
+      // the optional domain age (Settings → Privacy & Security): lord-maild looks up the domains it had no answer for,
+      // then the message is judged again (docs/MAIL.md "Domain age")
+      if (m.rdapPending?.length && mailConfig.get().rdapLookups) {
+        mailRequest('rdap', { domains: m.rdapPending.slice(0, 10) })
+          .then(() => mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid }))
+          .then((m2) => setMsg((cur) => (cur && cur.uid === m2.uid && cur.folder === m2.folder && cur.acct === m2.acct ? { ...cur, safety: m2.safety } : cur)))
+          .catch(() => {});
+      }
       if (it.n > 1 && it.tk) {
         const r = await mailRequest('thread', { acct: it.acct, tk: it.tk }).catch(() => ({ items: [] }));
         setThread(r.items || []);
@@ -244,13 +253,28 @@ export function MailMain() {
 
   const onLink = (link) => {
     if (!link?.h) return;
-    if (/^mailto:/i.test(link.h)) {
+    if (/^mailto:/i.test(link.h) && !link.blocked) {
       const [addr, qs] = link.h.slice(7).split('?');
       const subj = /(?:^|&)subject=([^&]*)/i.exec(qs || '');
       compose({ to: [{ name: '', email: decodeURIComponent(addr) }], subject: subj ? decodeURIComponent(subj[1]) : '' });
       return;
     }
     setSheet({ link });
+  };
+
+  // the scam warning's buttons (safetymodel.js): every choice goes into the accounts file
+  const onSafety = {
+    show: (m) => { mailConfig.save(withShown(mailConfig.get(), m)); setCfg(mailConfig.get()); },
+    junkBlock: async (m) => {
+      mailConfig.save(withBlocked(mailConfig.get(), m.from?.[0]?.email));
+      setCfg(mailConfig.get());
+      await act.junk({ acct: m.acct, folder: m.folder, uid: m.uid });
+    },
+    report: async (m) => {
+      mailConfig.save(withReport(mailConfig.get(), m, Date.now()));
+      setCfg(mailConfig.get());
+      await act.junk({ acct: m.acct, folder: m.folder, uid: m.uid });
+    },
   };
 
   const trustSender = (email) => {
@@ -446,9 +470,9 @@ export function MailMain() {
             ) : null}
             {thread.length > 1 ? thread.filter((x) => !(x.folder === msg.folder && x.uid === msg.uid)).map((x) => (
               <ThreadItem key={`${x.folder}|${x.uid}`} it={x} expanded={expanded[`${x.folder}|${x.uid}`]} onToggle={() => setExpanded((e) => ({ ...e, [`${x.folder}|${x.uid}`]: !e[`${x.folder}|${x.uid}`] }))}
-                width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} />
+                width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
             )) : null}
-            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} />
+            <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
           </View>
         </ScrollView>
       ) : (

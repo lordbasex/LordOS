@@ -1,4 +1,4 @@
-// Reading.jsx — the reading pane's parts: a message (its header, the remote-images and deceptive-links banners, an
+// Reading.jsx — the reading pane's parts: a message (its header, the scam warning, the remote-images and deceptive-links banners, an
 // invitation, the attachments, the body as our own views), the other messages of its conversation, and the sheet a
 // link opens (there is no web engine in Mail; the address is shown and can be copied).
 import { View, Text, useTheme, Button, t, wm, fs, monthName, formatDate, formatTime, textDirection, mailRequest, isolatedPim, saveFile, clipboard } from '@lordos/sdk';
@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HtmlView, TextView } from './HtmlView.jsx';
 import { Sheet } from './Setup.jsx';
 import { listDate, fullDate, addrShort, formatSize, openPath, revealPath, safeName } from './util.js';
+import { banner as safetyBanner, blocks as safetyBlocks, trackerNote } from './safetymodel.js';
 
 function Banner({ color, children }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: color }}>{children}</View>;
@@ -63,7 +64,7 @@ function Invite({ msg }) {
   );
 }
 
-function Attachments({ msg }) {
+function Attachments({ msg, blocked }) {
   const th = useTheme();
   const [busy, setBusy] = useState(null);
   const atts = (msg.atts || []).filter((a) => !(a.inline && a.cid && msg.html));
@@ -107,11 +108,11 @@ function Attachments({ msg }) {
           border: `1px solid ${th.separator}`, maxWidth: 360, flexShrink: 1, minWidth: 0 }}>
           <DocGlyph name={a.name} type={a.type} />
           <View style={{ flex: 1, minWidth: 40 }}>
-            <Text onClick={() => open(a)} style={{ fontSize: 12, fontWeight: 500, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{safeName(a.name)}</Text>
+            <Text onClick={() => { if (!blocked) open(a); }} style={{ fontSize: 12, fontWeight: 500, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{safeName(a.name)}</Text>
             <Text style={{ fontSize: 11, color: th.textDim }}>{busy === a.idx ? t('mail.working') : formatSize(a.size)}</Text>
           </View>
-          <Button small plain label={t('mail.att.open')} onClick={() => open(a)} />
-          <Button small plain label={t('mail.att.save')} onClick={() => save(a)} />
+          <Button small plain label={t('mail.att.open')} disabled={blocked} onClick={() => open(a)} />
+          <Button small plain label={t('mail.att.save')} disabled={blocked} onClick={() => save(a)} />
         </View>
       ))}
     </View>
@@ -131,7 +132,59 @@ function DocGlyph({ name, type }) {
   );
 }
 
-export function MessageView({ msg, width, onLink, cfg, onTrustSender, collapsed, onExpand }) {
+// The scam warning: why, and what the person can do. While it is "danger" and not shown anyway, the message's links
+// and attachments are blocked (safetymodel.js).
+function SafetyBanner({ warn, onSafety, msg }) {
+  const th = useTheme();
+  const danger = warn.level === 'danger';
+  return (
+    <View style={{ gap: 6, padding: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: danger ? '#ff453a26' : '#ff9f0a33', border: `1px solid ${danger ? '#ff453a88' : '#ff9f0a88'}` }}>
+      <Text style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{`⚠ ${t(danger ? 'mail.safety.dangerTitle' : 'mail.safety.cautionTitle')}`}</Text>
+      {warn.reasons.map((r) => (
+        <Text key={r.code} style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{`• ${t(`mail.safety.r.${r.code}`, r.params)}`}</Text>
+      ))}
+      {danger && !warn.shown ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.safety.blockedHint')}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <Button small destructive label={t('mail.safety.junkBlock')} onClick={() => onSafety?.junkBlock(msg)} />
+        <Button small label={t('mail.safety.report')} onClick={() => onSafety?.report(msg)} />
+        {danger && !warn.shown ? <Button small plain label={t('mail.safety.show')} onClick={() => onSafety?.show(msg)} /> : null}
+      </View>
+    </View>
+  );
+}
+
+// A signed message's badge (docs/MAIL.md "Signatures"): lord-mailsig checks it when the message opens, in its sandbox.
+function SignedBadge({ msg }) {
+  const th = useTheme();
+  const [res, setRes] = useState(null);
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setRes(null); setMore(false);
+    if (msg.sig) mailRequest('sig-verify', { acct: msg.acct, folder: msg.folder, uid: msg.uid }).then((r) => { if (live) setRes(r.sig || { status: 'error' }); }).catch(() => { if (live) setRes({ status: 'error' }); });
+    return () => { live = false; };
+  }, [msg.uid, msg.folder, msg.acct]);
+  if (!msg.sig) return null;
+  const kind = msg.sig.kind === 'smime' ? 'S/MIME' : 'OpenPGP';
+  const from = (msg.from?.[0]?.email || '').toLowerCase();
+  let text, color;
+  if (!res) { text = t('mail.signed.checking'); color = th.textDim; }
+  else if (res.status === 'valid' || res.status === 'unknown') {
+    const other = res.email && from && res.email !== from;
+    if (other) { text = `⚠ ${t('mail.signed.notSender', { email: res.email })}`; color = '#ff9f0a'; }
+    else if (res.status === 'valid') { text = `✓ ${res.email ? t('mail.signed.validBy', { email: res.email, kind }) : t('mail.signed.valid', { kind })}`; color = '#30a46c'; }
+    else { text = t(msg.sig.kind === 'smime' ? 'mail.signed.unknownSmime' : 'mail.signed.unknownPgp'); color = th.textDim; }
+  } else if (res.status === 'invalid') { text = `⚠ ${t('mail.signed.invalid')}`; color = '#ff453a'; }
+  else { text = t('mail.signed.error'); color = th.textDim; }
+  return (
+    <View style={{ gap: 2 }}>
+      <Text onClick={() => setMore((v) => !v)} style={{ fontSize: 12, color, textAlign: 'start' }}>{text}</Text>
+      {more && res?.id ? <Text style={{ fontSize: 11, color: th.textDim, fontFamily: 'monospace', textAlign: 'start' }}>{t('mail.signed.fingerprint', { id: res.id.toUpperCase().replace(/(.{4})/g, '$1 ').trim() })}</Text> : null}
+    </View>
+  );
+}
+
+export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, collapsed, onExpand }) {
   const th = useTheme();
   const [remote, setRemote] = useState(false);
   const sender = msg.from?.[0]?.email?.toLowerCase() || '';
@@ -145,6 +198,10 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, collapsed,
   const from = msg.from?.[0] || {};
   const nRemote = msg.html?.stats?.remote || 0, nTrackers = msg.html?.stats?.trackers || 0;
   const warns = (msg.html?.links || []).filter((l) => l.w);
+  const warn = safetyBanner(cfg, msg);
+  const blocked = safetyBlocks(cfg, msg);
+  const tracks = trackerNote(msg);
+  const link = (l) => onLink(blocked ? { ...l, blocked: true } : l);
   if (collapsed) {
     return (
       <View onClick={onExpand} style={{ paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, backgroundColor: th.control, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -163,6 +220,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, collapsed,
         <View style={{ flex: 1, gap: 2, overflow: 'hidden' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <Text style={{ flex: 1, fontSize: 14, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden' }}>{from.name || from.email}</Text>
+            {msg.safety?.verified ? <View style={{ paddingHorizontal: 7, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: '#30a46c33' }}><Text style={{ fontSize: 11, color: th.text }}>{`✓ ${t('mail.safety.verified')}`}</Text></View> : null}
             {width > 420 ? <Text style={{ fontSize: 11, color: th.textDim, whiteSpace: 'nowrap' }}>{fullDate(msg.date)}</Text> : null}
           </View>
           {from.name ? <Text style={{ fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden' }}>{from.email}</Text> : null}
@@ -171,33 +229,36 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, collapsed,
           {width > 420 ? null : <Text style={{ fontSize: 11, color: th.textDim }}>{fullDate(msg.date)}</Text>}
         </View>
       </View>
+      <SignedBadge msg={msg} />
       <View style={{ height: 1, backgroundColor: th.separator }} />
+      {warn ? <SafetyBanner warn={warn} onSafety={onSafety} msg={msg} /> : null}
       {nRemote > 0 && !showRemote && (
         <Banner color={th.control}>
-          <Text style={{ fontSize: 12, color: th.text, flex: 1 }}>{t('mail.images.blocked', { count: nRemote })}{nTrackers ? ` ${t('mail.images.trackers', { count: nTrackers })}` : ''}</Text>
+          <Text style={{ fontSize: 12, color: th.text, flex: 1 }}>{t('mail.images.blocked', { count: nRemote })}{nTrackers ? ` ${t('mail.images.trackers', { count: nTrackers })}` : ''}{tracks.params + tracks.redirects ? ` ${t('mail.trackers.links', { count: tracks.params + tracks.redirects })}` : ''}</Text>
           <Button small label={t('mail.images.load')} onClick={() => setRemote(true)} />
           <Button small plain label={t('mail.images.always')} onClick={() => { onTrustSender(sender); setRemote(true); }} />
         </Banner>
       )}
+      {!(nRemote > 0 && !showRemote) && tracks.params + tracks.redirects > 0 ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.trackers.links', { count: tracks.params + tracks.redirects })}</Text> : null}
       {warns.length > 0 && (
         <Banner color="#ff9f0a33">
           <Text style={{ fontSize: 12, color: th.text, flex: 1 }}>{`⚠ ${t('mail.links.warning', { count: warns.length })}`}</Text>
         </Banner>
       )}
       {msg.invite ? <Invite msg={msg} /> : null}
-      <Attachments msg={msg} />
-      {msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={onLink} text={msg.text} />
-        : <TextView text={msg.text} onLink={onLink} width={width} />}
+      <Attachments msg={msg} blocked={blocked} />
+      {msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={link} text={msg.text} />
+        : <TextView text={msg.text} onLink={link} width={width} />}
       {msg.unsubscribe ? <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.unsubscribeHint')}</Text> : null}
     </View>
   );
 }
 
-export function ThreadItem({ it, expanded, onToggle, width, onLink, cfg, onTrustSender }) {
+export function ThreadItem({ it, expanded, onToggle, width, onLink, cfg, onTrustSender, onSafety }) {
   const th = useTheme();
   const [m, setM] = useState(null);
   useEffect(() => { if (expanded && !m) mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid }).then(setM).catch(() => {}); }, [expanded]);
-  if (expanded && m) return <View style={{ gap: 6 }}><Text onClick={onToggle} style={{ fontSize: 11, color: th.accent }}>{t('mail.thread.collapse')}</Text><MessageView msg={m} width={width} onLink={onLink} cfg={cfg} onTrustSender={onTrustSender} /></View>;
+  if (expanded && m) return <View style={{ gap: 6 }}><Text onClick={onToggle} style={{ fontSize: 11, color: th.accent }}>{t('mail.thread.collapse')}</Text><MessageView msg={m} width={width} onLink={onLink} cfg={cfg} onTrustSender={onTrustSender} onSafety={onSafety} /></View>;
   return (
     <View onClick={onToggle} style={{ paddingVertical: 9, paddingHorizontal: 12, borderRadius: 8, backgroundColor: th.control, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap' }}>{it.from || it.email}</Text>
@@ -217,11 +278,13 @@ export function LinkSheet({ link, onClose }) {
     <Sheet width={500}>
       <Text style={{ fontSize: 16, fontWeight: 700, color: link.w ? '#ff453a' : th.text }}>{link.w ? t('mail.links.deceptiveTitle') : t('mail.links.title')}</Text>
       {link.w ? <Text style={{ fontSize: 13, color: th.text }}>{t('mail.links.deceptiveBody', { shown: (link.txt || '').trim(), host })}</Text> : null}
+      {link.blocked ? <Text style={{ fontSize: 13, color: '#ff453a' }}>{t('mail.safety.linkBlocked')}</Text> : null}
       <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control }}><Text style={{ fontSize: 12, color: th.text, fontFamily: 'monospace' }}>{link.h}</Text></View>
+      {link.o ? <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.trackers.cleaned')}</Text> : null}
       <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.links.noBrowser')}</Text>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
         <Button label={t('mail.close')} onClick={onClose} />
-        <Button primary={!link.w} label={t('mail.links.copy')} onClick={() => { clipboard.set(link.h); onClose(); }} />
+        {link.blocked ? null : <Button primary={!link.w} label={t('mail.links.copy')} onClick={() => { clipboard.set(link.h); onClose(); }} />}
       </View>
     </Sheet>
   );

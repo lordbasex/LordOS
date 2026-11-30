@@ -1,0 +1,5 @@
+# Query parameters that only track who clicked (removed from links; docs/MAIL.md "Trackers"). A name ending in * is a
+# prefix. Matched without case.
+utm_* fbclid gclid gclsrc dclid gbraid wbraid msclkid yclid twclid ttclid li_fat_id igshid mc_cid mc_eid
+_hsenc _hsmi __hssc __hstc __hsfp hsctatracking mkt_tok oly_anon_id oly_enc_id vero_id vero_conv _ga _gl
+s_cid icid ncid ref_src wickedid rb_clickid sc_cid trk trkcampaign mbid ml_subscriber ml_subscriber_hash

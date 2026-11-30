@@ -39,6 +39,7 @@ void reply_done(uint32_t id, JBuf *b);              /* frees b */
 void reply_err(uint32_t id, const char *code, const char *detail);
 void send_event(JBuf *b);                           /* frees b */
 void channel_send(uint32_t op, const char *json, size_t len);   /* MR_NEED_TOKEN / MR_SECRET (oauthm.c) */
+void channel_send_fds(uint32_t op, uint32_t id, const char *json, size_t len, const int *fds, int nfds);   /* MR_SIGCHECK */
 void reply_image(uint32_t id, const uint32_t *argb, int w, int h);
 /* Asks lord-server for a TCP connection; returns a connected fd or -1 (why: denied/dns/connect). */
 int  net_connect(const char *host, int port, char *why, size_t wcap);
@@ -54,6 +55,7 @@ char *fs_read(const char *rel, size_t *len, size_t max);
 int  fs_write(const char *rel, const void *data, size_t len);      /* atomic (tmp + rename) */
 int  fs_exists(const char *rel);
 int  fs_unlink(const char *rel);
+int  fs_open_dir(const char *rel);                                  /* a folder of the cache, to list (or -1) */
 int  fs_rmtree(const char *rel);
 /* safe file/dir name component from any text (no '/', no leading '.') */
 void fs_safe_name(const char *in, char *out, size_t cap);
@@ -111,6 +113,10 @@ Account *acct_get(const char *id);
 void accounts_apply_config(const JVal *cfg);        /* (re)creates workers */
 void acct_set_password(Account *a, const char *pw);
 void acct_status(Account *a, const char *status, const char *err);   /* + event */
+/* The senders the person blocked (the config's "blockedSenders", at most MAIL_BLOCKED_MAX, G held): their new mail in the
+ * Inbox goes to Junk after each sync (docs/MAIL.md "Scam warnings"). */
+#define MAIL_BLOCKED_MAX 5000
+extern FocusSet blocked_senders;
 
 /* ---- Microsoft sign-in (oauthm.c, docs/MAIL.md "OAuth") ---- */
 enum { OT_NONE = 0, OT_ASKED, OT_MISSING };      /* no refresh token yet / asked lord-server for it / none: sign in */
@@ -198,6 +204,14 @@ void store_remove(Account *a, Folder *f, uint32_t uid);
 void store_clear(Account *a, Folder *f);
 void store_msg_text(Msg *m, const char *body_text);
 void store_reindex(Account *a, Folder *f, Msg *m);        /* after store_msg_text */  /* (re)builds m->text and the search index */
+/* The person's history with a sender, for the scam warnings (scam.h): known (Contacts, written to, answered), other
+ * messages from the address, whether this display name's brand usually writes from this domain, the name's usual other
+ * domain, and the registrable domains the person corresponds with (at most SCAM_HIST_FAMILIAR). G held; looks at
+ * 300,000 messages at most. */
+#define SCAM_HIST_FAMILIAR 1024
+typedef struct { int known, seen, brand_learned; char usual[96]; char **familiar; int nfamiliar; } ScamHist;
+void store_scam_history(const char *email, const char *name, const Folder *cur, uint32_t cur_uid, ScamHist *h);
+void store_scam_history_free(ScamHist *h);
 char *store_body_path(Account *a, Folder *f, uint32_t uid, char *out, size_t cap);
 void store_drop_account(const char *id);
 
@@ -254,6 +268,20 @@ void msg_invite_respond(uint32_t id, const JVal *args);
 char *msg_body_text(const char *raw, size_t len);            /* plain text of a message (search, quoting) */
 void msg_preview(const char *hdr, size_t hlen, const char *part, size_t plen, char *out, size_t cap, int *att);
 int  https_get(const char *url, char **body, size_t *blen, size_t max, char *err, size_t ecap);
+/* the same with another Accept header (RDAP) */
+int  https_get_accept(const char *url, const char *accept, char **body, size_t *blen, size_t max, char *err, size_t ecap);
+/* domain age (rdap.h, rdapd.c): on when the accounts file says "rdapLookups": true */
+extern int rdap_on;
+int  rdap_cached(const char *domain, int64_t *registered);       /* 1 with a fresh answer (registered may be 0: unknown) */
+void rdap_request(uint32_t id, const JVal *args);                 /* "rdap": blocks on the network (its own thread) */
+/* signatures (mailsigd.c, docs/MAIL.md "Signatures") */
+void sig_on_result(uint32_t id, const char *json, size_t len);    /* MQ_SIGRES */
+void sig_verify_request(uint32_t id, const JVal *args);           /* "sig-verify": waits for lord-server (its own thread) */
+void key_import(uint32_t id, const JVal *args, const int *fds, int nfds);
+void key_list(uint32_t id);
+void key_remove(uint32_t id, const JVal *args);
+/* the signed parts of an opened message (msgview.c): 0 with malloc'd copies, or -1 after answering the request */
+int  msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **data, size_t *dl, char **sig, size_t *sl);
 
 /* ---- images (mimg.c, stb_image) ---- */
 uint32_t *img_decode(const unsigned char *data, size_t len, int maxw, int maxh, int *w, int *h);

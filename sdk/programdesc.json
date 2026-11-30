@@ -267,6 +267,7 @@
     "lord-vault": "LordOS's Passwords helper: keeps the password vault encrypted.",
     "lord-maild": "LordOS's Mail helper, in a sandbox: talks to the mail servers.",
     "lord-oauthcb": "LordOS's Mail sign-in helper, in a sandbox: takes the browser's answer to a Microsoft sign-in, on this computer only, for at most 5 minutes.",
+    "lord-mailsig": "LordOS's Mail signature checker, in a sandbox: checks the OpenPGP and S/MIME signatures of mail you receive, with no network.",
     "lord-fetch": "LordOS's download helper, in a sandbox: fetches the weather, the Store's catalogs and other public data.",
     "lord-tls": "LordOS's secure connection helper, in a sandbox: encrypts the connections of other helpers.",
     "lord-upscale": "LordOS's image enhancement helper, in a sandbox: enlarges pictures four times with Real-ESRGAN, on the graphics card or the processor.",

@@ -15,6 +15,9 @@
 #include "mail/oauthpkce.h"
 #include "mail/compose.h"
 #include "mail/outbox.h"
+#include "mail/scam.h"
+#include "mail/urlclean.h"
+#include "mail/rdap.h"
 #include "ui/tzif.h"
 #include "sec/json.h"
 #include "doc/wire.h"
@@ -2310,6 +2313,345 @@ static void test_outbox(void) {
 
 /* `build/mail-test --html-dump FILE`: the sanitizer's JSON tree of an HTML file (tests/mail_html_layout_test.mjs
  * lays the fixtures of tests/mail_html/ out from it; also handy to look at a message's tree by hand). */
+
+/* ---- scam warnings and trackers (scam.c, urlclean.c) ---- */
+
+static char *clean(const char *u, int *p, int *r) { *p = *r = 0; return url_clean(u, p, r); }
+
+static const char *HDR_GMAIL =
+    "Delivered-To: me@gmail.com\r\n"
+    "Received: by 2002:a05:6a10:1:b0:5a:1 with SMTP id x; Mon, 30 Nov 2026 10:00:00 -0800 (PST)\r\n"
+    "Authentication-Results: mx.google.com;\r\n"
+    "       dkim=pass header.i=@paypal.com header.s=pp-dkim1 header.b=AbC;\r\n"
+    "       spf=pass (google.com: domain of service@paypal.com designates 1.2.3.4 as permitted sender) smtp.mailfrom=service@paypal.com;\r\n"
+    "       dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=paypal.com\r\n"
+    "Received: from mx.paypal.com by mx.google.com with ESMTPS id y\r\n"
+    "Authentication-Results: evil.example; dkim=pass header.d=paypal.com; spf=pass; dmarc=pass\r\n"
+    "From: PayPal <service@paypal.com>\r\n"
+    "Subject: Your receipt\r\n";
+
+static void scam_in(ScamIn *in, const char *hdr, const char *name, const char *email) {
+    memset(in, 0, sizeof *in);
+    in->hdr = hdr; in->hlen = hdr ? strlen(hdr) : 0;
+    in->acct_host = "imap.gmail.com";
+    in->from_name = name; in->from_email = email;
+    in->sender_seen = 3;
+}
+
+static int has(const ScamOut *o, uint32_t r) { return (o->reasons & r) != 0; }
+
+static void zip_cb(void *u, const char *n) { char *o = u; if (!o[0]) snprintf(o, 200, "%s", n); }
+
+static void test_scam(void) {
+    int p, r;
+    char *c;
+    /* tracking parameters */
+    c = clean("https://shop.example/item?id=7&utm_source=news&utm_medium=mail&fbclid=XYZ#top", &p, &r);
+    CHECKS(c, "https://shop.example/item?id=7#top"); CHECK(p == 3 && r == 0); free(c);
+    c = clean("https://shop.example/?utm_campaign=x&GCLID=1", &p, &r);
+    CHECKS(c, "https://shop.example/"); CHECK(p == 2); free(c);
+    c = clean("https://shop.example/a?utmost=1&q=2", &p, &r);
+    CHECKS(c, "https://shop.example/a?utmost=1&q=2"); CHECK(p == 0); free(c);
+    c = clean("mailto:a@b.example?subject=utm_source", &p, &r);
+    CHECKS(c, "mailto:a@b.example?subject=utm_source"); free(c);
+    /* redirectors */
+    c = clean("https://www.google.com/url?sa=t&q=https%3A%2F%2Fbank.example%2Flogin%3Futm_source%3Dx&usg=1", &p, &r);
+    CHECKS(c, "https://bank.example/login"); CHECK(r == 1 && p == 1); free(c);
+    c = clean("https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fl.facebook.com%2Fl.php%3Fu%3Dhttps%253A%252F%252Fevil.example%252Fx&data=1", &p, &r);
+    CHECKS(c, "https://evil.example/x"); CHECK(r == 2); free(c);
+    c = clean("https://www.google.com/url?q=javascript:alert(1)", &p, &r);
+    CHECKS(c, "https://www.google.com/url?q=javascript:alert(1)"); CHECK(r == 0); free(c);
+    c = clean("https://www.google.com/url?q=https://a.example/%0d%0aX", &p, &r);
+    CHECK(r == 0); free(c);
+    c = clean("https://notgoogle.com/url?q=https://a.example/", &p, &r);
+    CHECK(r == 0); free(c);
+    c = clean("https://www.google.com/search?q=https://a.example/", &p, &r);
+    CHECK(r == 0); free(c);
+    /* registrable domains */
+    char d[128];
+    url_base_domain("mail.BancoGalicia.com.ar", d, sizeof d); CHECKS(d, "bancogalicia.com.ar");
+    url_base_domain("a.b.example.com.", d, sizeof d); CHECKS(d, "example.com");
+    url_base_domain("com.ar", d, sizeof d); CHECKS(d, "com.ar");
+    url_base_domain("localhost", d, sizeof d); CHECKS(d, "localhost");
+    CHECK(url_host_under("a.paypal.com", "paypal.com") && !url_host_under("evilpaypal.com", "paypal.com"));
+
+    /* folding and lookalikes */
+    int mixed;
+    scam_fold("P\xd0\xb0yP\xd0\xb0l Séc\xe2\x80\x8burity", d, sizeof d, &mixed);
+    CHECKS(d, "paypal security"); CHECK(mixed);
+    scam_host_skeleton("xn--pypal-4ve.com", d, sizeof d, &mixed);
+    CHECKS(d, "paypal.com"); CHECK(mixed);
+    scam_host_skeleton("xn--mnchen-3ya.de", d, sizeof d, &mixed);
+    CHECKS(d, "munchen.de"); CHECK(!mixed);
+    scam_host_skeleton("xn--zzzzzzzzzzzzzzzzzz-", d, sizeof d, &mixed);
+    CHECK(scam_lookalike("paypa1.com", "paypal.com"));
+    CHECK(scam_lookalike("rnicrosoft.com", "microsoft.com"));
+    CHECK(scam_lookalike("amazom.com", "amazon.com"));
+    CHECK(scam_lookalike("paypal-secure.net", "paypal.com"));
+    CHECK(scam_lookalike("xn--pypal-4ve.com", "paypal.com"));
+    CHECK(!scam_lookalike("paypal.com", "paypal.com"));
+    CHECK(!scam_lookalike("paypal.de", "paypal.com"));
+    CHECK(!scam_lookalike("ups.com", "upc.com"));
+    CHECK(!scam_lookalike("example.org", "paypal.com"));
+    CHECK(scam_brand_match("Servicio PayPal") >= 0);
+    CHECK(scam_brand_match("Banco Galicia - Avisos") >= 0);
+    CHECK(scam_brand_match("Ana Gómez") < 0);
+    CHECK(scam_brand_match("Paypalito") < 0);
+
+    /* Authentication-Results */
+    ScamAuth au;
+    CHECK(scam_auth_parse("mx.google.com; dkim=pass header.i=@paypal.com; spf=fail smtp.mailfrom=x@evil.example; dmarc=fail (p=REJECT) header.from=paypal.com", &au));
+    CHECKS(au.authserv, "mx.google.com");
+    CHECK(au.dkim == SCAM_AUTH_PASS && au.spf == SCAM_AUTH_FAIL && au.dmarc == SCAM_AUTH_FAIL);
+    CHECKS(au.dkim_pass[0], "paypal.com"); CHECKS(au.spf_domain, "evil.example");
+    CHECK(scam_auth_parse("example.org 1; none", &au) && !au.spf && !au.dkim);
+    CHECK(scam_auth_parse("(comment) \"quoted.id\"; spf=softfail (x (nested)) smtp.helo=h.example", &au));
+    CHECKS(au.authserv, "quoted.id"); CHECK(au.spf == SCAM_AUTH_SOFTFAIL);
+    CHECK(!scam_auth_parse("", &au) && !scam_auth_parse("   ;", &au));
+    CHECK(scam_auth(HDR_GMAIL, strlen(HDR_GMAIL), "imap.gmail.com", &au) && au.dmarc == SCAM_AUTH_PASS);
+    CHECKS(au.authserv, "mx.google.com");
+    /* only the provider's: a forged field with another authserv-id is ignored */
+    const char *forged = "Received: by mx.provider.example; Mon, 30 Nov 2026\r\nAuthentication-Results: mx.google.com; dmarc=pass\r\n";
+    CHECK(!scam_auth(forged, strlen(forged), "imap.provider.example", &au));
+
+    ScamIn in;
+    ScamOut o;
+    /* a real PayPal receipt: verified */
+    scam_in(&in, HDR_GMAIL, "PayPal", "service@paypal.com");
+    scam_check(&in, &o);
+    CHECK(o.reasons == 0 && o.level == 0 && o.verified);
+    /* the same name from another domain */
+    const char *h2 = "Received: by mx.google.com; x\r\nAuthentication-Results: mx.google.com; spf=pass smtp.mailfrom=evil.example; dkim=none; dmarc=none\r\n";
+    scam_in(&in, h2, "PayPal Service", "service@evil.example");
+    in.sender_seen = 0;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_BRAND) && has(&o, SCAM_FIRST) && o.level == 2 && !o.verified);
+    CHECKS(o.brand, "paypal"); CHECKS(o.domain, "evil.example");
+    /* learned: the brand's mail usually comes from this domain */
+    in.brand_learned = 1; in.sender_seen = 4;
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_BRAND) && o.level == 0);
+    /* known sender: no brand warning */
+    scam_in(&in, NULL, "Apple fan club", "friend@club.example"); in.sender_known = 1;
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_BRAND));
+    /* an address in the display name */
+    scam_in(&in, NULL, "service@paypal.com", "x@evil.example");
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_NAME_EMAIL) && has(&o, SCAM_BRAND) && o.level == 2);
+    scam_in(&in, NULL, "ana@club.example", "ana@club.example");
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_NAME_EMAIL));
+    /* lookalike and punycode senders */
+    scam_in(&in, NULL, "Support", "help@paypa1.com");
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_LOOKALIKE) && o.level == 2); CHECKS(o.like, "paypal.com");
+    scam_in(&in, NULL, "Support", "help@xn--pypal-4ve.com");
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_LOOKALIKE) && has(&o, SCAM_PUNYCODE));
+    scam_in(&in, NULL, "Support", "help@paypal.com.account-check.example");
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_LOOKALIKE));
+    const char *fam[] = { "iperfex.com" };
+    scam_in(&in, NULL, "Federico", "fp@lperfex.com"); in.familiar = fam; in.nfamiliar = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_LOOKALIKE)); CHECKS(o.like, "iperfex.com");
+    scam_in(&in, NULL, "Federico", "fp@iperfex.com"); in.familiar = fam; in.nfamiliar = 1;
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_LOOKALIKE));
+    /* the usual domain of this name */
+    scam_in(&in, NULL, "Contaduría Pérez", "pagos@pagos-online.example"); in.usual_domain = "estudioperez.example";
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_USUAL_DOMAIN) && o.level == 0); CHECKS(o.usual, "estudioperez.example");
+    /* authentication failures (from the provider) */
+    const char *h3 = "Received: by mx.google.com; x\r\nAuthentication-Results: mx.google.com; spf=fail smtp.mailfrom=b.example; dkim=fail header.d=b.example; dmarc=fail header.from=b.example\r\n";
+    scam_in(&in, h3, "Bob", "bob@b.example");
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_SPF) && has(&o, SCAM_DKIM) && has(&o, SCAM_DMARC) && o.level == 2);
+    /* Reply-To */
+    const char *rt1[] = { "claims@gmail.com" };
+    scam_in(&in, NULL, "Seguros", "avisos@seguros.example"); in.reply_to = rt1; in.nreply_to = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_REPLYTO_FREE) && !has(&o, SCAM_REPLYTO) && o.level == 1); CHECKS(o.reply, "gmail.com");
+    const char *rt2[] = { "help@other.example" };
+    scam_in(&in, NULL, "Shop", "news@shop.example"); in.reply_to = rt2; in.nreply_to = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_REPLYTO) && o.level == 0);
+    const char *rt3[] = { "x@news.shop.example" };
+    scam_in(&in, NULL, "Shop", "news@shop.example"); in.reply_to = rt3; in.nreply_to = 1;
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_REPLYTO));
+    /* links */
+    const char *lh[] = { "www.paypal.com.secure.example", "ok.example" };
+    scam_in(&in, NULL, "Shop", "news@shop.example"); in.link_hosts = lh; in.nlink_hosts = 2; in.link_warn = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_LINKS) && has(&o, SCAM_LINK_LOOKALIKE) && o.level == 2);
+    const char *lh2[] = { "www.paypal.com", "news.shop.example" };
+    scam_in(&in, NULL, "Shop", "news@shop.example"); in.link_hosts = lh2; in.nlink_hosts = 2;
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_LINK_LOOKALIKE));
+    /* attachments */
+    const char *a1[] = { "photo.jpg", "Factura.PDF.exe" };
+    scam_in(&in, NULL, "X", "x@x.example"); in.att_names = a1; in.natt = 2;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_ATT_DOUBLE) && o.level == 2); CHECKS(o.att, "Factura.PDF.exe");
+    const char *a2[] = { "report.xlsm" };
+    scam_in(&in, NULL, "X", "x@x.example"); in.att_names = a2; in.natt = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_ATT_MACRO) && o.level == 1);
+    const char *a3[] = { "invoice.htm" };
+    scam_in(&in, NULL, "X", "x@x.example"); in.att_names = a3; in.natt = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_ATT_RISKY));
+    const char *a4[] = { "doc\xe2\x80\xae" "fdp.exe" };
+    scam_in(&in, NULL, "X", "x@x.example"); in.att_names = a4; in.natt = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_ATT_DOUBLE));
+    const char *a5[] = { "notes.pdf", "plan.docx", "a.b.c.txt" };
+    scam_in(&in, NULL, "X", "x@x.example"); in.att_names = a5; in.natt = 3;
+    scam_check(&in, &o);
+    CHECK(o.reasons == 0);
+    /* a ZIP's names: central directory + end record, by hand */
+    unsigned char zip[200];
+    memset(zip, 0, sizeof zip);
+    const char *zn = "setup.exe";
+    size_t zl = strlen(zn), cd = 10;
+    memcpy(zip + cd, "PK\x01\x02", 4);
+    zip[cd + 28] = (unsigned char)zl;
+    memcpy(zip + cd + 46, zn, zl);
+    size_t eo = cd + 46 + zl;
+    memcpy(zip + eo, "PK\x05\x06", 4);
+    zip[eo + 10] = 1;
+    zip[eo + 16] = (unsigned char)cd;
+    char got[200] = "";
+    CHECK(scam_zip_names(zip, eo + 22, 10, zip_cb, got) == 1); CHECKS(got, "setup.exe");
+    const char *inner[] = { got };
+    scam_in(&in, NULL, "X", "x@x.example"); in.inner_names = inner; in.ninner = 1;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_ATT_ARCHIVE));
+    zip[eo + 16] = 190;                                  /* a central directory past the end */
+    got[0] = 0;
+    CHECK(scam_zip_names(zip, eo + 22, 10, zip_cb, got) == 0);
+    zip[eo + 16] = (unsigned char)cd; zip[cd + 28] = 200;  /* a name longer than the archive */
+    CHECK(scam_zip_names(zip, eo + 22, 10, zip_cb, got) == 0);
+    /* urgency with a request, in Spanish, Portuguese and English */
+    static const char *t1 = "Estimado cliente: su cuenta será suspendida en 24 horas. Ingrese su contraseña aquí.";
+    scam_in(&in, NULL, "Banco", "x@x.example"); in.text = t1; in.tlen = strlen(t1); in.subject = "Aviso";
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_URGENT));
+    static const char *t2 = "Sua conta foi bloqueada. Atualize seus dados e a senha imediatamente.";
+    scam_in(&in, NULL, "Banco", "x@x.example"); in.text = t2; in.tlen = strlen(t2);
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_URGENT));
+    scam_in(&in, NULL, "Shop", "x@x.example"); in.subject = "URGENT: verify your account"; in.text = "Act immediately."; in.tlen = 16;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_URGENT));
+    static const char *t3 = "Your payment of $10 was received. Thanks!";
+    scam_in(&in, NULL, "Shop", "x@x.example"); in.text = t3; in.tlen = strlen(t3);
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_URGENT));
+    /* the first message: a hint only */
+    scam_in(&in, NULL, "Ana", "ana@a.example"); in.sender_seen = 0;
+    scam_check(&in, &o);
+    CHECK(has(&o, SCAM_FIRST) && o.level == 0 && o.score == 1);
+    /* hooks for later checks */
+    scam_add(&o, SCAM_LUMO, 5);
+    CHECK(o.level == 2 && has(&o, SCAM_LUMO));
+    scam_add(&o, SCAM_LUMO, 5);
+    CHECK(o.score == 6);
+    CHECKS(scam_code(SCAM_NEW_DOMAIN), "new-domain");
+    /* JSON */
+    JBuf b;
+    jb_init(&b);
+    jb_raw(&b, "{\"x\":1");
+    scam_json(&b, &o);
+    jb_raw(&b, "}");
+    JDoc doc;
+    CHECK(!json_parse(b.p, b.n, &doc, NULL, 0));
+    if (doc.root) { const JVal *sf = json_get(doc.root, "safety"); CHECK(sf && json_str(sf, "level") && !strcmp(json_str(sf, "level"), "danger")); json_free(&doc); }
+    jb_free(&b);
+
+    /* the sanitizer cleans its links and keeps the original */
+    static const char *H = "<a href=\"https://www.google.com/url?q=https%3A%2F%2Fshop.example%2F%3Futm_source%3Dx\">shop</a><a href=\"https://a.example/?fbclid=1\">a</a>";
+    size_t jl;
+    HtmlStats st;
+    char *j = html_sanitize(H, strlen(H), &jl, &st, NULL, NULL);
+    CHECK(j && strstr(j, "{\"h\":\"https://shop.example/\",\"o\":\"https://www.google.com/url?q="));
+    CHECK(j && strstr(j, "{\"h\":\"https://a.example/\",\"o\""));
+    CHECK(st.tparams == 2 && st.redirects == 1);
+    CHECK(j && strstr(j, "\"tparams\":2,\"redirects\":1"));
+    free(j);
+    /* a deceptive link through a redirector is judged on where it really goes */
+    static const char *H2 = "<a href=\"https://www.google.com/url?q=https://evil.example/\">www.bank.example</a>";
+    j = html_sanitize(H2, strlen(H2), &jl, &st, NULL, NULL);
+    CHECK(j && st.warn == 1 && strstr(j, "\"w\":\"deceptive\""));
+    free(j);
+
+    /* domain age (rdap.c) */
+    char ru[512];
+    CHECK(rdap_domain_ok("example.com") && rdap_domain_ok("bancogalicia.com.ar") && rdap_domain_ok("xn--pypal-4ve.com"));
+    CHECK(!rdap_domain_ok("com") && !rdap_domain_ok("Example.com") && !rdap_domain_ok("a..b") && !rdap_domain_ok("-a.com") &&
+          !rdap_domain_ok("a-.com") && !rdap_domain_ok("a.com/x") && !rdap_domain_ok("a b.com") && !rdap_domain_ok(""));
+    CHECK(!rdap_url("example.com", ru, sizeof ru)); CHECKS(ru, "https://rdap.verisign.com/com/v1/domain/example.com");
+    CHECK(!rdap_url("bancogalicia.com.ar", ru, sizeof ru)); CHECKS(ru, "https://rdap.nic.ar/domain/bancogalicia.com.ar");
+    CHECK(rdap_url("example.notatld", ru, sizeof ru) == -1);
+    CHECK(rdap_url("../x.com", ru, sizeof ru) == -1);
+    CHECK(rdap_url("example.com", ru, 20) == -1);
+    CHECK(rdap_host_allowed("rdap.verisign.com") && rdap_host_allowed("RDAP.nic.ar") && !rdap_host_allowed("evil.example") && !rdap_host_allowed(""));
+    CHECK(rdap_date("2024-05-01T10:20:30Z") == 1714558830);
+    CHECK(rdap_date("2024-05-01T12:20:30.123+02:00") == 1714558830);
+    CHECK(rdap_date("2024-05-01T07:20:30-03:00") == 1714558830);
+    CHECK(!rdap_date("2024-13-01T00:00:00Z") && !rdap_date("yesterday") && !rdap_date("2024-05-01") && !rdap_date("2024-05-01T10:20:30Zjunk"));
+    static const char *RD = "{\"objectClassName\":\"domain\",\"ldhName\":\"EXAMPLE.COM\",\"events\":[{\"eventAction\":\"expiration\",\"eventDate\":\"2030-01-01T00:00:00Z\"},"
+                            "{\"eventAction\":\"registration\",\"eventDate\":\"2024-05-01T10:20:30Z\"}]}";
+    CHECK(rdap_registered(RD, strlen(RD)) == 1714558830);
+    CHECK(!rdap_registered("{\"events\":[]}", 13) && !rdap_registered("not json", 8) && !rdap_registered("{\"events\":{}}", 13));
+    for (int it = 0; it < 2000; it++) {
+        size_t ml;
+        char *m = mutate(RD, strlen(RD), &ml);
+        rdap_registered(m, ml);
+        m = realloc(m, ml + 1);
+        m[ml] = 0;
+        rdap_date(m);
+        rdap_url(m, ru, sizeof ru);
+        free(m);
+        checks++;
+    }
+
+    /* fuzz: Authentication-Results, header blocks, URLs, ZIP directories and whole checks */
+    static const char *seeds[] = { "mx.google.com; dkim=pass header.i=@a.example (x(y)) header.s=s; spf=pass smtp.mailfrom=\"q\\\"x\"@b; dmarc=fail",
+        "https://www.google.com/url?q=https%3A%2F%2Fx.example%2F%3Futm_source%3D1&x=%zz", "xn--pypal-4ve.com", "P\xd0\xb0yPal\xe2\x80\xae <a@b>" };
+    for (int it = 0; it < 4000; it++) {
+        const char *sd = seeds[it % 4];
+        size_t ml;
+        char *m = mutate(sd, strlen(sd), &ml);
+        m = realloc(m, ml + 1);
+        m[ml] = 0;
+        ScamAuth fa;
+        scam_auth_parse(m, &fa);
+        int fp, fr;
+        char *u = url_clean(m, &fp, &fr);
+        free(u);
+        char sk[64];
+        scam_host_skeleton(m, sk, sizeof sk, NULL);
+        scam_lookalike(m, "paypal.com");
+        scam_brand_match(m);
+        char hb[2000];
+        snprintf(hb, sizeof hb, "Received: by %s\r\nAuthentication-Results: %s\r\n", m, m);
+        const char *lhm[] = { m };
+        scam_in(&in, hb, m, m); in.reply_to = lhm; in.nreply_to = 1; in.link_hosts = lhm; in.nlink_hosts = 1; in.att_names = lhm; in.natt = 1;
+        in.text = m; in.tlen = ml; in.subject = m;
+        scam_check(&in, &o);
+        unsigned char zb[300];
+        for (size_t k = 0; k < sizeof zb; k++) zb[k] = (unsigned char)rnd();
+        size_t zo = 300 - 22;
+        memcpy(zb + zo, "PK\x05\x06", 4);
+        scam_zip_names(zb, sizeof zb, 50, zip_cb, got);
+        free(m);
+        checks++;
+    }
+}
+
 static int html_dump(const char *path) {
     FILE *f = fopen(path, "rb");
     if (!f) { perror(path); return 2; }
@@ -2335,7 +2677,7 @@ int main(int argc, char **argv) {
     clock_t t0 = clock();
     static const struct { const char *name; void (*fn)(void); } parts[] = {
         { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth }, { "focus", test_focus },
-        { "compose", test_compose }, { "outbox", test_outbox },
+        { "compose", test_compose }, { "outbox", test_outbox }, { "scam", test_scam },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;

@@ -11,6 +11,57 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 ## [Unreleased]
 
 ### Added
+- **Mail: scam warnings, a verified badge and trackers removed from links** (Mail roadmap stage 3, in development, for
+  0.8.9.6.4-beta; docs/MAIL.md "Scam warnings" and "Trackers in links"). No new security exception: no new broker verb,
+  helper, admin action, syscall, library or network destination.
+  - **Fixed rules in `lord-maild`** (`server/src/mail/scam.c`, pure C, run on every message opened): a display name that
+    names a brand while the address isn't on its domains (the brand list is data, `server/src/mail/safety/brands.txt`;
+    the domains a brand's mail already came from are learned from the mail cache); an address of another domain inside
+    the display name; a name that always wrote from another domain; SPF, DKIM and DMARC failures read only from the
+    topmost Authentication-Results of the person's own provider (its authserv-id must belong to the account's IMAP
+    server or to the "by" host of the topmost named Received hop; forged fields are ignored); lookalike domains
+    (skeletons such as `paypa1`, `rnicrosoft`, one letter off, the brand at a hyphen, a brand's domain at the start of a
+    longer host) against the brands and the domains the person corresponds with; punycode mixing Latin with Cyrillic or
+    Greek (an RFC 3492 decoder); a Reply-To to another domain or a free mailbox; deceptive and lookalike links; `.html`,
+    `.svg`, programs, scripts and disk images, Office macro files, double extensions and right-to-left overrides, and
+    programs inside attached ZIPs (central directory only); urgency or threats together with a request for data or
+    money (English, Spanish and Portuguese word lists); the first message from an address. Each reason has a weight:
+    4 or more is danger, 3 caution. The lists are compiled into `safety_data.h` by `tools/gen-mail-safety.mjs`
+    (`--check` runs in `make test`).
+  - **The reading pane** shows a banner with every reason, **Move to Junk and Block Sender**, **Report Impersonation**
+    (moves it to Junk and keeps a note on this computer; nothing is sent) and, for danger, **Show Anyway** (remembered
+    per message). Until then the message's links cannot be copied and its attachments cannot be opened or saved. A
+    sender that passes SPF, DKIM for its own domain and DMARC, with no reason and a domain the person knows, gets a
+    **Verified** badge. Blocked senders are listed in Settings → Privacy & Security; after each sync lord-maild moves
+    their Inbox mail to Junk. The three lists (`scamShown`, `blockedSenders`, `scamReports`) live in the accounts file,
+    which Hands may not change (`apps/mail/safetymodel.js`).
+  - **Trackers in links** (`server/src/mail/urlclean.c`): links through known redirectors (search engines, social networks,
+    mail providers' safe-link wrappers, chat apps, …) are unwrapped to the address they carry, up to three hops, and
+    `utm_*`, `fbclid`, `gclid`, `mc_eid` and other tracking parameters are removed; nothing is fetched. The deceptive
+    link check now looks at the real destination; the link sheet says when tracking was removed, and the counts are
+    shown with the remote-images banner.
+  - **Domain age, optional and off by default** (approved by the maintainer on 2026-11-30; docs/MAIL.md "Domain age"):
+    with Settings → Privacy & Security → *Look up how old link domains are* on, a suspicious message's or a new sender's
+    registrable domains (at most 10, never addresses or paths) are looked up over RDAP at the registry IANA's bootstrap
+    names for their top-level domain (a built-in copy, 1,201 top-level domains and 377 servers,
+    `server/src/mail/rdap_data.h`); a domain registered fewer than 30 days ago adds a reason. The new network
+    destination: lord-server lets lord-maild reach exactly those RDAP servers, on port 443 and public addresses only,
+    while the switch is on (`mailc.c`, `mailc-test`). Answers are cached 7 days (failures 1 day, at most 5,000).
+  - **Signatures of received mail** (approved by the maintainer on 2026-11-30; docs/MAIL.md "Signatures"): a badge
+    under the header says whether an OpenPGP (PGP/MIME or clearsigned) or S/MIME (detached or opaque) signature
+    verifies, with a key the person imported or a certificate that chains to the system's authorities, is from a key or
+    authority Mail doesn't know, was made by someone other than the sender, or doesn't match. The check runs in
+    **`lord-mailsig`**, a new sandboxed helper (`sandbox_apply_helper`, 64 MB, no network, files, exec, clone or
+    sockets; only memfds from lord-server, one answer line read strictly), with LordOS's own OpenPGP code and OpenSSL's
+    CMS (libcrypto, linked by this helper only). Contacts' public keys are imported in Settings → Privacy & Security.
+    The content of an opaque S/MIME message is not shown yet.
+  - **Signing and encrypting the mail you send: design only** (`docs/MAIL-SIGN-ENCRYPT.md`, waiting for the maintainer's
+    approval): keys in the Passwords vault's new "Mail keys" category, a separate per-job helper for signing and
+    decrypting that gets the key from `lord-vault` through a pipe, the compose pills and recipient chips, the LordOS line
+    inside and the legend outside, header protection (RFC 9788), and the exceptions it needs.
+  - Tests: `mail-test` part "scam" (rules, Authentication-Results, punycode, ZIP directories, URL cleaning, RDAP
+    bootstrap, dates and answers, and fuzz passes, also under ASan/UBSan), `mailc-test` (RDAP hosts),
+    `mailsig-test`, `mail-safety-model-test`, `mail-safety-data-test`. Strings in all 35 languages.
 - **Mail, Calendar and Contacts: choose what an account syncs, and which calendars**
   ([#241](https://github.com/lordbasex/LordOS/issues/241), in development, for 0.8.9.6.4-beta). No new security exception:
   no new broker verb, helper, admin action or network destination.

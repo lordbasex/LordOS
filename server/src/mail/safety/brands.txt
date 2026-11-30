@@ -1,0 +1,46 @@
+# Brands that phishing names in the display name (docs/MAIL.md "Scam warnings"). One brand per line:
+#   name, other name, … = domain domain …
+# Names are matched as whole words in the folded display name (lower case, no accents). The domains are the brand's own
+# registrable domains; their subdomains count. Never a free mailbox's domain (free.txt): anyone can write from those. A domain the person already gets this brand's mail from is learned too.
+# After editing: node tools/gen-mail-safety.mjs (writes server/src/mail/safety_data.h).
+paypal = paypal.com paypal.me paypal-communication.com paypal.com.ar paypal.com.br
+amazon, amazon prime = amazon.com amazon.es amazon.com.br amazon.com.mx amazon.co.uk amazon.de amazon.fr amazon.it amazon.ca amazonses.com primevideo.com
+apple, apple id, icloud, itunes, app store = apple.com
+microsoft, outlook, office 365, microsoft 365, onedrive, hotmail = microsoft.com office.com microsoftonline.com office365.com onmicrosoft.com
+google, gmail, google drive = google.com youtube.com
+netflix = netflix.com
+facebook, meta = facebook.com facebookmail.com meta.com fb.com
+instagram = instagram.com mail.instagram.com facebookmail.com
+whatsapp = whatsapp.com whatsapp.net facebookmail.com
+linkedin = linkedin.com
+dhl = dhl.com dhl.de dhl.es dhl.com.ar dhl.com.br dhl.com.mx dhl.co.uk
+fedex = fedex.com
+ups = ups.com
+correo argentino = correoargentino.com.ar
+correos = correos.es correos.com
+mercado libre, mercadolibre, mercado pago, mercadopago, mercado livre = mercadolibre.com mercadolibre.com.ar mercadolibre.com.mx mercadolibre.com.uy mercadolibre.cl mercadolibre.com.co mercadolivre.com.br mercadopago.com mercadopago.com.ar mercadopago.com.br mercadopago.com.mx
+banco galicia, galicia = bancogalicia.com.ar galicia.ar bancogalicia.com
+banco nacion, banco de la nacion = bna.com.ar
+banco santander, santander = santander.com santander.com.ar santander.es santander.com.br santander.com.mx santander.co.uk
+bbva = bbva.com bbva.com.ar bbva.es bbva.mx
+banco macro = macro.com.ar
+hsbc = hsbc.com hsbc.com.ar hsbc.co.uk hsbc.com.mx
+itau = itau.com.br itau.com.ar itau.com
+bradesco = bradesco.com.br
+nubank, nu bank = nubank.com.br nu.com.mx nu.com.co
+banco do brasil = bb.com.br
+caixa economica = caixa.gov.br
+afip, arca = afip.gob.ar arca.gob.ar
+anses = anses.gob.ar
+agencia tributaria = agenciatributaria.es agenciatributaria.gob.es
+receita federal = receita.fazenda.gov.br gov.br
+dropbox = dropbox.com dropboxmail.com
+docusign = docusign.com docusign.net
+binance = binance.com
+coinbase = coinbase.com
+visa = visa.com
+mastercard = mastercard.com
+american express, amex = americanexpress.com aexp.com
+spotify = spotify.com
+steam = steampowered.com steamcommunity.com
+ebay = ebay.com ebay.es ebay.co.uk ebay.de

@@ -17,6 +17,8 @@
  * data: in links (links may only be http, https and mailto) and everything under display:none.
  * Remote images are not fetched here: they go into "remote" and Mail decides (blocked by default).
  * 1×1 or 2×2 ones (tracking pixels) are counted in "trackers" and never shown.
+ * Links through a known redirector are unwrapped and lose their tracking parameters (urlclean.h); the link as written
+ * is kept in "o".
  * Deceptive links: if the visible text looks like a web address and its domain is not the href's
  * (or the href contains user@, an IP or an odd scheme), the link is emitted with "w". */
 #ifndef LORD_MAIL_HTML_H
@@ -34,7 +36,8 @@
 #define HTML_MAX_REMOTE 200
 #define HTML_MAX_LINKS 1000
 
-typedef struct { int remote, trackers, warn, cid, data, nodes, truncated; } HtmlStats;
+/* tparams: tracking parameters removed from links; redirects: link redirectors unwrapped (urlclean.h) */
+typedef struct { int remote, trackers, warn, cid, data, nodes, truncated, tparams, redirects; } HtmlStats;
 
 /* data: (base64) images found: they point into the input; "d:N" is the Nth one. */
 typedef struct { const char *p; size_t n; char type[16]; } HtmlData;

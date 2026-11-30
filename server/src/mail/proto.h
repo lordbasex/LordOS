@@ -19,6 +19,7 @@ enum {
     /* (Microsoft sign-in, docs/MAIL.md "OAuth") built by lord-server's C code only, never from a JS request: */
     MQ_OAUTH,           /* {"acct","code","verifier","redirect"}: exchange this authorization code (mail/mailoauth.c) */
     MQ_TOKEN,           /* {"acct","refresh"} the refresh token read from the keyring, or {"acct","keyring":"none"|"locked"|"missing"|"error"} */
+    MQ_SIGRES,          /* reply to MR_SIGCHECK: {"status","kind","id","email","reason"} (mailsigp.h), read strictly by lord-server */
 };
 
 /* lord-maild → lord-server */
@@ -31,6 +32,8 @@ enum {
     /* consumed by lord-server's C code, never forwarded to JS: */
     MR_NEED_TOKEN,      /* {"acct"}: read this OAuth account's refresh token from the keyring (answer: MQ_TOKEN) */
     MR_SECRET,          /* {"acct","refresh"}: keep this (new) refresh token in the keyring (lord-server's sealed item "mail-oauth:<id>", mailoauth.c) */
+    MR_SIGCHECK,        /* {"kind":"pgp"|"smime","mode":"detached"|"clear"|"opaque"} + sealed memfds: data, signature, keyring
+                         * (id = check id): lord-server runs lord-mailsig (mailsigc.c) and answers MQ_SIGRES */
 };
 
 #define MAIL_MAX_ACCOUNTS 32

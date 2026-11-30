@@ -1,4 +1,6 @@
 /* mailc.c — see mailc.h. */
+#include "rdap.h"
+#include "mailsigc.h"
 #include "mailc.h"
 #include "../sec/netconn.h"
 #include "proto.h"
@@ -61,6 +63,8 @@ static JBuf events;
 static char helper[PATH_MAX], cfg_path[PATH_MAX], cache_path[PATH_MAX];
 static Allow allow[MAX_ALLOW];
 static int nallow;
+/* domain age (rdap.h): the accounts file says "rdapLookups": true; then the bootstrap's RDAP servers, port 443 only */
+static int rdap_lookups;
 static Grant grants[MAX_GRANT];
 static Img imgs[MAX_IMG];
 static size_t img_bytes;
@@ -193,6 +197,15 @@ static int build_allow(const char *json, size_t len, Allow *list) {
     return n;
 }
 
+static int cfg_rdap(const char *json, size_t len) {
+    if (!json || !len) return 0;
+    JDoc d;
+    if (json_parse(json, len, &d, NULL, 0)) return 0;
+    int on = json_bool(d.root, "rdapLookups", 0);
+    json_free(&d);
+    return on;
+}
+
 static int match(const Allow *list, int n, const char *host, int port) {
     for (int i = 0; i < n; i++) {
         if (list[i].port != port) continue;
@@ -208,7 +221,8 @@ static int match(const Allow *list, int n, const char *host, int port) {
 int mail_endpoint_allowed(const char *config_json, size_t len, const char *host, int port) {
     Allow tmp[MAX_ALLOW];
     int n = build_allow(config_json, len, tmp);
-    return match(tmp, n, host, port);
+    if (match(tmp, n, host, port)) return 1;
+    return port == 443 && cfg_rdap(config_json, len) && rdap_host_allowed(host);
 }
 
 static char *read_config(size_t *len) {
@@ -256,6 +270,7 @@ static int allowed_now(const char *host, int port) {
     int ok = 0;
     pthread_mutex_lock(&mu);
     if (match(allow, nallow, host, port)) ok = 1;
+    if (!ok && rdap_lookups && port == 443 && rdap_host_allowed(host)) ok = 3;
     time_t now = time(NULL);
     for (int k = 0; !ok && k < MAX_GRANT; k++)
         if (grants[k].host[0] && grants[k].until >= now && grants[k].port == port && !strcasecmp(grants[k].host, host)) ok = 2;
@@ -604,12 +619,78 @@ static void on_connect(uint32_t cid, const char *json, size_t len) {
     q->cid = cid;
     snprintf(q->host, sizeof q->host, "%s", host);
     q->port = port;
-    q->image = how == 2;
+    q->image = how == 2 || how == 3;        /* remote images and RDAP servers: public addresses only */
     pthread_t t;
     pthread_attr_t at;
     pthread_attr_init(&at);
     pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
     if (pthread_create(&t, &at, connector, q)) { free(q); send_msg(MQ_SOCK, cid, "{\"error\":\"connect\"}", -1); }
+    pthread_attr_destroy(&at);
+}
+
+/* ---- signature checks (mailsigc.c): lord-maild's sealed memfds go to lord-mailsig, never read here ---- */
+
+typedef struct { uint32_t id; int kind, mode, fds[3]; } SigReq;
+static int sig_running;
+
+static void *sig_thread(void *arg) {
+    SigReq *q = arg;
+    char helper[PATH_MAX];
+    MailSigAnswer a;
+    int content = -1;
+    if (mailsig_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); a.status = MAILSIG_ERROR; snprintf(a.reason, sizeof a.reason, "helper"); }
+    else mailsig_run(helper, q->kind, q->mode, (int64_t)time(NULL), q->fds[0], q->fds[1], q->fds[2], &a, &content);
+    /* the content of an opaque message is not shown yet (docs/MAIL.md "Signatures"): only the answer goes back */
+    if (content >= 0) close(content);
+    char j[MAILSIG_LINE_MAX + 128];
+    mailsig_answer_json(&a, j, sizeof j);
+    send_msg(MQ_SIGRES, q->id, j, -1);
+    for (int i = 0; i < 3; i++) if (q->fds[i] >= 0) close(q->fds[i]);
+    free(q);
+    __atomic_sub_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);
+    return NULL;
+}
+
+static void on_sigcheck(DocMsg *m) {
+    JDoc d;
+    int kind = 0, mode = 0, keys = 0;
+    if (m->json && !json_parse(m->json, m->len, &d, NULL, 0)) {
+        const char *k = json_str(d.root, "kind"), *md = json_str(d.root, "mode");
+        kind = k && !strcmp(k, "pgp") ? MAILSIG_PGP : k && !strcmp(k, "smime") ? MAILSIG_SMIME : 0;
+        mode = md && !strcmp(md, "detached") ? MAILSIG_DETACHED : md && !strcmp(md, "clear") ? MAILSIG_CLEAR : md && !strcmp(md, "opaque") ? MAILSIG_OPAQUE : 0;
+        keys = json_bool(d.root, "keys", 0);
+        json_free(&d);
+    }
+    int want = 1 + (mode == MAILSIG_DETACHED) + (keys ? 1 : 0);
+    SigReq *q = kind && mode && m->nfds == want && __atomic_load_n(&sig_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
+    if (!q) {
+        char j[MAILSIG_LINE_MAX + 128];
+        MailSigAnswer a = { .status = MAILSIG_ERROR };
+        snprintf(a.reason, sizeof a.reason, "request");
+        mailsig_answer_json(&a, j, sizeof j);
+        send_msg(MQ_SIGRES, m->h.id, j, -1);
+        return;
+    }
+    q->id = m->h.id;
+    q->kind = kind;
+    q->mode = mode;
+    int k = 0;
+    q->fds[0] = m->fds[k]; m->fds[k++] = -1;
+    q->fds[1] = mode == MAILSIG_DETACHED ? (k++, m->fds[k - 1]) : -1;
+    if (mode == MAILSIG_DETACHED) m->fds[k - 1] = -1;
+    q->fds[2] = keys ? m->fds[k] : -1;
+    if (keys) m->fds[k] = -1;
+    __atomic_add_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, sig_thread, q)) {
+        __atomic_sub_fetch(&sig_running, 1, __ATOMIC_ACQ_REL);
+        for (int i = 0; i < 3; i++) if (q->fds[i] >= 0) close(q->fds[i]);
+        free(q);
+        send_msg(MQ_SIGRES, m->h.id, "{\"status\":\"error\",\"reason\":\"busy\"}", -1);
+    }
     pthread_attr_destroy(&at);
 }
 
@@ -650,6 +731,7 @@ static void *loop(void *arg) {
         case MR_ERR: ev_push((int)m.h.id, "err", m.json, m.len); break;
         case MR_EVT: ev_push(0, "evt", m.json, m.len); break;
         case MR_CONNECT: on_connect(m.h.id, m.json, m.len); break;
+        case MR_SIGCHECK: on_sigcheck(&m); break;
         /* OAuth (mail/mailoauth.c): never forwarded to JS; the secret is wiped here */
         case MR_NEED_TOKEN: if (hook_need_token && m.json) hook_need_token(m.json, m.len); break;
         case MR_SECRET:
@@ -739,8 +821,10 @@ int mail_start(void) {
     if (e) { close(sv[0]); close(dfd); return -1; }
     size_t clen;
     char *cfg = read_config(&clen);
+    int rl = cfg_rdap(cfg, clen);
     pthread_mutex_lock(&mu);
     nallow = build_allow(cfg, clen, allow);
+    rdap_lookups = rl;
     pthread_mutex_unlock(&mu);
     char zone[128];
     local_zone(zone, sizeof zone);
@@ -867,8 +951,10 @@ int mail_save_config(const char *j, size_t len) {
 void mail_reload_config(void) {
     size_t clen;
     char *cfg = read_config(&clen);
+    int rl = cfg_rdap(cfg, clen);
     pthread_mutex_lock(&mu);
     nallow = build_allow(cfg, clen, allow);
+    rdap_lookups = rl;
     int r = running;
     pthread_mutex_unlock(&mu);
     if (r) {

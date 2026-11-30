@@ -814,6 +814,36 @@ static int run_move(Imap *im, Job *j, const char *dest) {
     return r;
 }
 
+/* the Inbox's mail from a blocked sender goes to Junk (maild.h blocked_senders) */
+static void junk_blocked(Account *a) {
+    pthread_mutex_lock(&G);
+    Folder *in = store_folder(a, "INBOX", 0), *junk = special_folder(a, "junk");
+    uint32_t *uids = NULL;
+    int n = 0;
+    char to[512] = "";
+    if (in && junk && junk != in && blocked_senders.n) {
+        snprintf(to, sizeof to, "%s", junk->name);
+        uids = malloc(sizeof *uids * (size_t)(in->n ? in->n : 1));
+        for (int i = 0; uids && i < in->n; i++)
+            if (in->msgs[i].from_email && focus_set_has(&blocked_senders, in->msgs[i].from_email)) uids[n++] = in->msgs[i].uid;
+    }
+    pthread_mutex_unlock(&G);
+    if (!n) { free(uids); return; }
+    Job *j = job_new(J_MOVE, 0, 2);
+    JBuf b;
+    jb_init(&b);
+    jb_raw(&b, "{\"to\":");
+    jb_str(&b, to);
+    jb_raw(&b, "}");
+    if (!j || b.oom) { free(uids); jb_free(&b); if (j) job_free(j); return; }
+    snprintf(j->folder, sizeof j->folder, "INBOX");
+    j->uids = uids;
+    j->nuids = n;
+    j->arg = b.p;
+    j->arglen = b.n;
+    job_push(a, j);
+}
+
 static void run_job(Imap *im, Job *j) {
     Account *a = im->a;
     JDoc d;
@@ -862,6 +892,7 @@ static void run_job(Imap *im, Job *j) {
             for (int i = in ? in->n - 1 : -1; i >= 0 && np < 40; i--) if (!in->msgs[i].body && in->msgs[i].size < (2u << 20)) pre[np++] = in->msgs[i].uid;
             pthread_mutex_unlock(&G);
             for (int i = 0; i < np; i++) { Job *pj = job_new(J_FETCH_BODY, 0, 0); if (pj) { snprintf(pj->folder, sizeof pj->folder, "INBOX"); pj->uid = pre[i]; job_push(a, pj); } }
+            junk_blocked(a);
         }
         break;
     }

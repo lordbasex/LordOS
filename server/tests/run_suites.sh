@@ -723,6 +723,8 @@ EOF
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi
+    if have node; then run "mail-safety-model-test (apps/mail/safetymodel.js, scam warnings)" node tests/mail_safety_model_test.mjs; fi
+    if have node; then run "mail-safety-data-test (server/src/mail/safety_data.h up to date)" node ../tools/gen-mail-safety.mjs --check; fi
     # (0.8.9.6.4) the HTML table model over the synthetic newsletters of tests/mail_html/ (needs build/mail-test)
     if have node; then run "mail-html-layout-test (apps/mail/htmllayout.js)" node tests/mail_html_layout_test.mjs; fi
     if have node; then run "balance-model-test (apps/settings/balance.js)" node tests/balance_model_test.mjs; fi

@@ -129,7 +129,7 @@ for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
          lord-upscale:"tools/upscale/fetch-ncnn.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
-         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
+         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
          lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
@@ -281,6 +281,10 @@ fi
 # lord-maild: IMAP/SMTP/CalDAV/CardDAV with TLS for Mail (docs/MAIL.md); lord-server only launches the one in its own folder
 [ -x server/build/lord-maild ] && install -m 755 server/build/lord-maild "$L/bin/lord-maild"
 [ -x "$L/bin/lord-maild" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-maild" 2>/dev/null || true; }
+# lord-mailsig: Mail's checker of received OpenPGP and S/MIME signatures, in its sandbox (docs/MAIL.md "Signatures");
+# lord-server only starts the one in its own folder
+[ -x server/build/lord-mailsig ] && install -m 755 server/build/lord-mailsig "$L/bin/lord-mailsig"
+[ -x "$L/bin/lord-mailsig" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-mailsig" 2>/dev/null || true; }
 # lord-oauthcb: the loopback listener of Mail's Microsoft sign-in (docs/MAIL.md "OAuth"); lord-server only starts its own
 [ -x server/build/lord-oauthcb ] && install -m 755 server/build/lord-oauthcb "$L/bin/lord-oauthcb"
 [ -x "$L/bin/lord-oauthcb" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-oauthcb" 2>/dev/null || true; }

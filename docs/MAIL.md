@@ -14,6 +14,7 @@ run in one sandboxed helper process, **`lord-maild`**.
 | Local cache (Maildir-like) and offline index; 10,000-message folder opens from the cache | **done** (list of 10,000: ~20 ms per window, see Measurements) |
 | Conversations (References / In-Reply-To / subject), unified inbox, flags, 6 color categories | **done** |
 | HTML mail rendered by our own sanitizer into native views; remote images blocked; tracking pixels removed; deceptive links flagged | **done** (sanitizer fuzzed; `mail-test` 47,395 checks) |
+| Scam warnings (fixed rules in `lord-maild`: brand names, SPF/DKIM/DMARC from the person's provider, lookalike and mixed-alphabet domains, Reply-To, deceptive links, risky attachments, urgency with a request, first message), the verified badge, blocked senders; tracking parameters removed from links and redirectors unwrapped (Mail roadmap stage 3) | **done** headless (in development; `mail-test` scam part, `mail-safety-model-test`); not tried with a real account |
 | Attachments (open with the app Files would use, save to Downloads), inline `cid:` and `data:` images | **done** |
 | Compose: rich text edited in place (no marks; HTML + plain text, inline pictures), markdown, plain text; several signatures per account; templates; autocorrect; drafts on the server; Undo send; schedule send with a time zone and the Scheduled folder; follow-ups (Mail roadmap stage 2) | **done** headless (in development); not tried with a real account |
 | Invitations (.ics in mail): Accept / Maybe / Decline, event added to Calendar, iTIP REPLY sent to the organizer | **done** (REPLY delivered to the organizer's mailbox) |
@@ -67,6 +68,9 @@ run in one sandboxed helper process, **`lord-maild`**.
   SMTP `host:port`, each DAV URL's `host:port`, and — for CalDAV/CardDAV discovery redirects inside
   the same provider (for example `pNN-caldav.icloud.com`) — other hosts of the same domain on port 443.
   So a malicious message that takes over `lord-maild` still cannot talk to anything else.
+- **RDAP servers** (in development, off by default): while Settings → Privacy & Security → *Look up how old link
+  domains are* is on, the registries' RDAP servers of IANA's built-in bootstrap, on port 443 and public addresses only
+  (see "Domain age"). A taken-over `lord-maild` could then reach those few hundred registry hosts and nothing else.
 - **Remote images** are the only other endpoints, and only after the user presses *Load Images*
   (or trusts the sender): `lord.mail.allowImages(urls)` grants those `http(s)` hosts on ports 80/443
   for ten minutes, and the connector then refuses every resolved address that is not public
@@ -75,7 +79,8 @@ run in one sandboxed helper process, **`lord-maild`**.
   to (no DNS rebinding). Redirects (at most 3) go through the same check; each image is capped at
   5 MB and 20 s. Tested by `build/mailc-test`.
 - **OpenSSL** is linked only by `lord-maild`, `lord-sessiond` and, since 0.8.5, `lord-fetch` (the blocklist
-  downloader) and `lord-tls` (the package engine's HTTPS) and, since 0.8.8.7, `lord-sql` (Databases); see `ARCHITECTURE.md`.
+  downloader) and `lord-tls` (the package engine's HTTPS) and, since 0.8.8.7, `lord-sql` (Databases), and (in development)
+  `lord-mailsig` (libcrypto: received S/MIME signatures); see `ARCHITECTURE.md`.
   `lord-server` never links it.
 - **The compositor never waits**: requests are asynchronous (`lord.mail.poll()`), and inside
   `lord-maild` network work runs on account threads, never on the thread that reads the channel.
@@ -354,6 +359,116 @@ synthetic newsletters of `server/tests/mail_html/`) lays the tree out for the pa
   showed "bad-json" ([#18](https://github.com/lordbasex/LordOS/issues/18)). A reply too large for
   the queue (16 MB) arrives as `too-big` ("This message is too large to show here") and never
   spoils the other events.
+
+### Scam warnings (Mail roadmap stage 3, in development)
+
+`lord-maild` judges every message it opens with fixed rules (`server/src/mail/scam.c`, pure C, no network, no new
+library; the lists are data in `server/src/mail/safety/`, compiled into `safety_data.h` by `tools/gen-mail-safety.mjs`).
+They work with Lumo's model turned off; stage 4 adds Lumo's judgement through `scam_add()`.
+
+| Reason | Rule | Weight |
+|---|---|---|
+| `brand` | The display name names a brand (`safety/brands.txt`: banks, shops, couriers, tax offices, …) and the address is not on one of its domains, nor on a domain this brand's mail already came from (three messages on two days or more, or one the person wrote to), nor from a sender the person knows | 4 (3 when DMARC passed) |
+| `name-email` | The display name holds an address of another domain (`"service@paypal.com" <x@evil>`) | 4 |
+| `usual-domain` | The same display name wrote three times or more from another domain and never from this one | 2 |
+| `spf`, `dkim`, `dmarc` | A failure in the trusted Authentication-Results (below) | 1, 1, 3 |
+| `lookalike` | The sender's registrable domain imitates a brand's or one the person corresponds with: the same once decoded and folded (`xn--pypal-4ve.com`), the same skeleton (`paypa1`, `rnicrosoft`), one letter away for names of six letters or more, the brand at a hyphen (`paypal-secure`), or a brand's domain at the start of a longer host (`paypal.com.secure-login.net`) | 4 |
+| `punycode` | The sender's domain mixes Latin with Cyrillic or Greek letters | 3 |
+| `replyto`, `replyto-free` | Replies go to another domain; to a free mailbox (`safety/free.txt`) when the sender isn't one | 1, 3 |
+| `links`, `link-lookalike` | Links whose text names another site (the sanitizer's deceptive links); a link to a lookalike or mixed-alphabet domain | 3, 3 |
+| `att-risky`, `att-macro`, `att-double`, `att-archive` | `.html`, `.svg`, programs, scripts and disk images; Office files with macros; a document extension before a risky one, or a right-to-left override in the name; a program inside an attached ZIP (its central directory is read, at most 200 names, archives up to 30 MB) | 3, 3, 4, 3 |
+| `urgent` | Urgency or a threat together with a request for data or money, in the subject and the first 64 KiB of text (`safety/phrases.txt`, English, Spanish and Portuguese, folded) | 2 |
+| `first` | The first message from this address (never a warning by itself) | 1 |
+| `new-domain` | A domain registered fewer than 30 days ago (the optional lookup below) | 2 |
+| `sig-bad`, `lumo` | Reserved for signature checks and stage 4 | 3, 2 |
+
+The weights add up: 4 or more is **danger**, 3 is **caution**. The reading pane shows a banner with every reason
+(`apps/mail/safetymodel.js`), and the buttons **Move to Junk and Block Sender**, **Report Impersonation** and, for danger,
+**Show Anyway**. While a danger message is not shown anyway its links cannot be copied (the sheet says why) and its
+attachments cannot be opened or saved. Show Anyway is remembered per message (its Message-ID, at most 500). A report
+moves the message to Junk and is kept on this computer (`scamReports`, at most 200): nothing is sent anywhere. Blocked
+senders (`blockedSenders`, at most 5,000) are listed in Settings → Privacy & Security; after each sync `lord-maild`
+moves their Inbox mail to Junk. All three lists are in the accounts file, which Hands may not change
+(`sec/brokermail.c`).
+
+A sender is **verified** (a badge by the name) when SPF, DKIM for its own domain and DMARC all pass, no reason fired,
+and the domain is one the person knows for it (the brand's own or learned, a known sender, two earlier messages, or a
+domain they correspond with).
+
+**Authentication-Results.** Only the topmost field whose authserv-id belongs to the person's provider counts: the
+registrable domain of the account's IMAP server, or of the "by" host of the topmost Received field that names a host
+(the provider's own hop; Gmail's internal hops say `by 2002:…`, an address, and are skipped). RFC 8601 §5 has the
+receiving server delete fields with its own authserv-id that arrive with the message, so the sender cannot forge that
+one; any other field is ignored. When none matches, authentication is unknown: no reason, no badge. A provider that does
+not strip forged fields would weaken this rule; it is the documented choice.
+
+**The person's history** is read from the mail cache when the message opens (`store_scam_history`, at most 300,000
+messages): Contacts, the recipients of the Sent folders, answered senders, earlier mail from the address and from each
+registrable domain. Junk and Trash do not count. Nothing new is stored for it.
+
+### Domain age (optional, off by default)
+
+Settings → Privacy & Security → **Look up how old link domains are** (the accounts file's `rdapLookups`, which Hands may
+not change). When it is on and a message is suspicious (caution or danger) or comes from a new sender, `lord-maild` lists
+the registrable domains of its sender and links (at most 10; the ones the person corresponds with are skipped) that it
+has no fresh answer for in `rdapPending`; Mail then asks for them (`{"op":"rdap","domains":[…]}`, on its own thread, two
+at a time) and opens the message again. Nothing is looked up while a message opens.
+
+- **The new network destination.** Each domain's registry, over RDAP (RFC 9082/9083): `GET
+  https://<server>/domain/<registrable domain>` with `Accept: application/rdap+json`. The server is the one IANA's
+  bootstrap names for the domain's top-level domain; a copy of the bootstrap is built in (`server/src/mail/safety/
+  rdap-dns.json` → `rdap_data.h`, 1,201 top-level domains, 377 servers; `node tools/gen-mail-safety.mjs --fetch-rdap`
+  refreshes it before a release). `lord-server` lets `lord-maild` reach exactly those hosts, on port 443 and public
+  addresses only, and only while the switch is on (`mailc.c` `allowed_now`, `mail_endpoint_allowed`; `mailc-test`).
+  A redirect to any other host is refused there.
+- **What is sent.** Only the registrable domain (`bancogalicia.com.ar`, never `www.…`, an address, a path, the message
+  or the account). The registry sees the computer's address and which domains were asked about.
+- **What comes back.** The answer's `registration` event (`rdap.c` `rdap_registered`, bounded to 256 KiB, strict JSON);
+  a domain registered fewer than 30 days ago adds the reason `new-domain` (weight 2) and names it.
+- **Cache.** `rdap/cache` in Mail's cache folder: at most 5,000 domains, an answer kept 7 days, a failure or an answer
+  without a date 1 day; the oldest check goes first when it is full.
+
+### Signatures (in development, Mail roadmap stage 3)
+
+A received message signed with OpenPGP (PGP/MIME `multipart/signed`, RFC 3156, or a clearsigned text) or S/MIME
+(`multipart/signed` with `application/pkcs7-signature`, or opaque `application/pkcs7-mime; smime-type=signed-data`,
+RFC 8551) shows a badge under its header: **✓ Signed by …** (green), **Signed with a key you don't have** / **with a
+certificate this computer doesn't trust** (grey), **⚠ Signed by someone else, not the sender** (the certificate's address
+is not the From address), **⚠ The signature doesn't match** (red), or **could not be checked**. A click shows the key's
+fingerprint (or the certificate's SHA-256).
+
+- **Who checks.** Not `lord-maild` and not `lord-server`: **`lord-mailsig`** (`server/src/mail/mailsig.c`), a sandboxed
+  helper started by `lord-server` for one check (`mailsigc.c`) from the fixed path next to it, with no arguments and an
+  empty environment. It gets only descriptors: the request line (fd 0), the signed data, the signature and the person's
+  OpenPGP keys as sealed memfds that `lord-maild` made (fds 3–5), the system's CA bundle opened read-only by
+  `lord-server` (fd 6) and an empty memfd for an opaque message's content (fd 7); it answers one line on fd 1. It
+  applies `sandbox_apply_helper` (scope `lordos-mailsig`, 64 MB, no extra syscalls: no network, no files, no exec, no
+  clone, no sockets) before reading any of them, and `alarm(20)`. `lord-server` reads the answer strictly
+  (`mailsig_answer_parse`: four fixed words, a lower-case hex id of the right length, an address of plain characters, a
+  short code) and kills the helper after it.
+- **OpenPGP** is checked with LordOS's own code (`pkg/pgp.c`, as for APT and Machines): v4 RSA and Ed25519 signatures
+  with SHA-256/512. Keys come only from **Settings → Privacy & Security → Contacts' OpenPGP keys** (`.asc` files picked in
+  the system's file dialog, kept in Mail's cache folder `keys/`, at most 200), and are read as untrusted: a key whose
+  self-signatures do not verify checks nothing. No key server is ever asked; keys in mail are not imported by themselves.
+- **S/MIME** is checked with OpenSSL's CMS: first the signature against the certificate it carries (changed → invalid),
+  then the chain against the system's authorities at the current time with the S/MIME signing purpose (no chain →
+  "doesn't trust"). Opaque signed messages are verified, but their content is not shown yet.
+- **The protocol**: `{"op":"sig-verify","acct","folder","uid"}` (Mail asks when a message whose JSON has `"sig"` opens);
+  `lord-maild` sends `MR_SIGCHECK` with the memfds and waits up to 30 s for `MQ_SIGRES`; at most two checks at a time in
+  each. Keys: `key-import` (with the file's fd), `key-list`, `key-remove`.
+- Tests: `build/mailsig-test` (the strict answer reader with a 20,000-round fuzz; then the helper on OpenPGP messages
+  signed by `gpg` — detached and clearsigned, with and without the key, changed — and S/MIME messages signed by `openssl`
+  with a test authority — detached and opaque, valid, no authority, changed, junk), under ASan and UBSan.
+
+### Trackers in links
+
+Every http(s) link the sanitizer keeps is cleaned (`server/src/mail/urlclean.c`): a link through a known redirector
+(`safety/redirectors.txt`: Google's `/url?q=`, Facebook's `l.php?u=`, Outlook's Safe Links, …) is unwrapped to the
+http(s) address in its parameter, up to three times, and query parameters that only track the click
+(`safety/tracking.txt`: `utm_*`, `fbclid`, `gclid`, `mc_eid`, …) are removed. Nothing is fetched. The link as written is
+kept in the tree (`"o"`), the deceptive-link check looks at the real destination, and the counts (`tparams`,
+`redirects`) are shown next to the remote-images banner. A parameter that is not an http(s) address, or that decodes to
+a control character, leaves the link as it was.
 
 ### Compose
 
@@ -895,7 +1010,7 @@ SPECIAL-USE (`docs/VM-SETUP.md`), with `example.test` test data only; unit tests
 - New calendars and address books are created locally (no `MKCALENDAR`/`MKCOL` on the server).
 - The rich text editor draws italic in a tint (the engine has no italic face); the sent HTML is real `<i>`. Its mouse x is
   left to right, as the Markdown editor's.
-- No S/MIME or OpenPGP; no QRESYNC (expunges are found with `UID SEARCH ALL`); no POP3; no
+- Received OpenPGP and S/MIME signatures are checked (in development, "Signatures"), but an opaque S/MIME message's content is not shown yet (its signature is checked; the content stays an attachment); signing and encrypting the mail you send is designed only (`MAIL-SIGN-ENCRYPT.md`), and encrypted mail is not decrypted; no QRESYNC (expunges are found with `UID SEARCH ALL`); no POP3; no
   sieve/filters; no full-text search on the server (the local index covers what is cached).
 - Charsets: the 8-bit families, UTF-16/32; CJK multibyte charsets (GB2312, Shift_JIS, EUC-KR,
   Big5, ISO-2022-JP) are shown as replacement characters unless they are valid UTF-8.

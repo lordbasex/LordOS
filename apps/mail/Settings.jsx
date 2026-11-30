@@ -6,9 +6,10 @@
 // Hands: Accounts (labels, colors, sending names, profiles, which account notifies) and Privacy & security (whose remote
 // images load) are the person's own (handsDeny), like the accounts panel; lord-server's broker refuses an agent's
 // change to those fields of the accounts file anyway (brokermail.c, security scan 0.8.9.6.2 F3).
+import { withoutBlocked } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
-  mailConfig, mailAccounts, mailStatus, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
+  mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
   MAX_MAIL_PROFILES,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -255,6 +256,52 @@ function Notifications() {
 }
 
 function Privacy() {
+  return <View style={{ gap: 16 }}><Trusted /><Blocked /><DomainAge /><PgpKeys /></View>;
+}
+
+// the OpenPGP public keys lord-mailsig checks signed mail with (lord-maild's keys/ folder; docs/MAIL.md "Signatures")
+function PgpKeys() {
+  const th = useTheme();
+  const [keys, setKeys] = useState(null);
+  const [err, setErr] = useState('');
+  const load = () => mailRequest('key-list', {}).then((r) => setKeys(r.keys || [])).catch(() => setKeys([]));
+  useEffect(() => { load(); }, []);
+  const add = async () => {
+    setErr('');
+    let f = null;
+    try { f = pickFileFd(); } catch (e) { setErr(e.message); }
+    if (!f) return;
+    try { await mailRequest('key-import', { name: f.name }, { files: [f] }); load(); }
+    catch (e) { setErr(e.code === 'not-a-key' || e.message === 'not-a-key' ? t('mail.settings.keysNotKey') : e.message); }
+    closeFileFd(f);
+  };
+  return (
+    <GroupBox title={t('mail.settings.keys')} footer={t('mail.settings.keysHint')}>
+      {(keys || []).map((k) => (
+        <FormRow key={k.id} label={k.name}>
+          <Button small label={t('mail.settings.forget')} onClick={() => mailRequest('key-remove', { id: k.id }).then(load).catch(() => {})} />
+        </FormRow>
+      ))}
+      {keys && !keys.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.settings.keysNone')}</Text></View> : null}
+      {err ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{err}</Text> : null}
+      {isolatedPim() ? <FormRow label=""><Button small label={t('mail.settings.keysImport')} onClick={add} /></FormRow> : null}
+    </GroupBox>
+  );
+}
+
+// the optional domain-age lookup (rdap.h): off by default; it sends only a link's registrable domain to the registry
+function DomainAge() {
+  const cfg = useCfg();
+  return (
+    <GroupBox title={t('mail.settings.rdap')} footer={t('mail.settings.rdapHint')}>
+      <FormRow label={t('mail.settings.rdapSwitch')}>
+        <Toggle on={!!cfg.rdapLookups} onChange={(v) => saveCfg((c) => { const n = { ...c }; if (v) n.rdapLookups = true; else delete n.rdapLookups; return n; })} />
+      </FormRow>
+    </GroupBox>
+  );
+}
+
+function Trusted() {
   const th = useTheme();
   const cfg = useCfg();
   const senders = cfg.trustedSenders || [];
@@ -265,6 +312,24 @@ function Privacy() {
           <Button small label={t('mail.settings.forget')} onClick={() => saveCfg((c) => ({ ...c, trustedSenders: (c.trustedSenders || []).filter((x) => x !== s) }))} />
         </FormRow>
       )) : <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.settings.trustedNone')}</Text></View>}
+    </GroupBox>
+  );
+}
+
+// the senders blocked from a scam warning (their new mail goes to Junk) and the impersonations reported (safetymodel.js)
+function Blocked() {
+  const th = useTheme();
+  const cfg = useCfg();
+  const list = cfg.blockedSenders || [];
+  const reports = (cfg.scamReports || []).length;
+  return (
+    <GroupBox title={t('mail.settings.blocked')} footer={reports ? t('mail.settings.reports', { count: reports }) : t('mail.settings.blockedHint')}>
+      {list.length ? list.slice(-200).reverse().map((s) => (
+        <FormRow key={s} label={s}>
+          <Button small label={t('mail.settings.unblock')} onClick={() => saveCfg((c) => withoutBlocked(c, s))} />
+        </FormRow>
+      )) : <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.settings.blockedNone')}</Text></View>}
+      {reports ? <FormRow label={t('mail.settings.reportsClear')}><Button small label={t('mail.settings.clear')} onClick={() => saveCfg((c) => ({ ...c, scamReports: [] }))} /></FormRow> : null}
     </GroupBox>
   );
 }
