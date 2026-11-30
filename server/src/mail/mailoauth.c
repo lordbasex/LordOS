@@ -1,5 +1,6 @@
 /* mailoauth.c — see mailoauth.h. */
 #include "mailoauth.h"
+#include "mailkeys.h"
 #include "mailc.h"
 #include "oauth.h"
 #include "oauthpkce.h"
@@ -495,4 +496,5 @@ void mail_oauth_init(void) {
     if (inited) return;
     inited = 1;
     mail_set_oauth_hooks(on_need_token, on_secret, on_forget);
+    mailkeys_init();                    /* Mail's keys (mailkeys.c): their hooks too */
 }

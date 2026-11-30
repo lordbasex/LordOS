@@ -332,6 +332,8 @@ static void send_job(Job *j, Account *a, const JVal *m) {
     int natt = 0;
     char *raw = compose_message_n(a, m, j->fds, j->nfds, &rl, msgid, sizeof msgid, &natt, err, sizeof err);
     if (!raw) { reply_err(j->req, "compose", err); return; }
+    /* signed and/or encrypted now, at Send (cryptod.c): what is kept for later is already the final message */
+    if (crypto_transform(a, m, &raw, &rl, err, sizeof err)) { free(raw); reply_err(j->req, "crypto", err); return; }
     if (hold || at > now + 20000) {
         if (at < 1) at = now;
         int id = -1;

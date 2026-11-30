@@ -13,6 +13,7 @@ import {
 } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
 import { GeneratorSheet } from './Generator.jsx';
+import { MailKeyPanel, isMailKey } from './MailKeys.jsx';
 
 const HIDDEN = new Set(['hidden', 'totp', 'pin']);
 const DAY = 86400;
@@ -272,7 +273,10 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
   const dueIn = e.rotate && ageDays != null ? e.rotate - ageDays : null;
   const seen = {};
   const compact = paneW < 420;
-  const fields = e.f.map((f) => { const i = seen[f.k] = (seen[f.k] ?? -1) + 1; return <FieldRow key={`${f.k}-${i}`} v={v} entry={e} f={f} index={i} />; });
+  const mailKey = isMailKey(e);
+  /* one of Mail's keys: its private key never shows (MailKeyPanel), its public key is copied, not listed */
+  const fields = e.f.filter((f) => !mailKey || (f.k !== 'private_key' && f.k !== 'public_key'))
+    .map((f) => { const i = seen[f.k] = (seen[f.k] ?? -1) + 1; return <FieldRow key={`${f.k}-${i}`} v={v} entry={e} f={f} index={i} />; });
   return (
     <ScrollView style={{ flex: 1 }}>
       <View ref={boxRef} style={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, gap: 16 }}>
@@ -290,7 +294,7 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
             {e.title ? <IconButton glyph="⧉" tip={t('passwords.copyTitle')} onClick={() => copyText(e.title, t('passwords.edit.title'))} /> : null}
             {v === 'main' && <IconButton glyph={e.fav ? '★' : '☆'} active={e.fav} color={e.fav ? '#ffb300' : undefined}
               tip={e.fav ? t('passwords.unfav') : t('passwords.fav')} onClick={() => act('fav', { on: !e.fav })} />}
-            {!e.trash && <Button primary label={t('passwords.edit.button')} onClick={() => onEdit(e)} />}
+            {!e.trash && !mailKey && <Button primary label={t('passwords.edit.button')} onClick={() => onEdit(e)} />}
           </View>
         </View>
         {e.trash ? <Warning>{t('passwords.trash.inTrash')}</Warning> : null}
@@ -305,6 +309,7 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
           </View>
         )}
         {fields.length ? <Group>{fields}</Group> : null}
+        {mailKey ? <MailKeyPanel e={e} onChanged={load} /> : null}
         {(e.cat === 'wifi' || b?.id === 'wifi') && (
           <View style={{ gap: 10, alignItems: 'flex-start' }}>
             <Button small label={qr ? t('passwords.wifi.hideQr') : t('passwords.wifi.showQr')} onClick={async () => {
@@ -328,13 +333,13 @@ export function EntryView({ v, id, onEdit, onDeleted }) {
               backgroundColor: th.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.025)' }}><Markdown source={e.notes} width={Math.max(160, paneW - 74)} /></View>
           </View>
         ) : null}
-        {v === 'main' && !e.trash && <Attachments v={v} entry={e} onChanged={load} />}
+        {v === 'main' && !e.trash && !mailKey && <Attachments v={v} entry={e} onChanged={load} />}
         <History v={v} entry={e} />
         <Text style={{ fontSize: 11, color: th.textDim }}>
           {t('passwords.dates', { created: formatDate(new Date(e.created * 1000)), modified: `${formatDate(new Date(e.modified * 1000))} ${formatTime(new Date(e.modified * 1000))}` })}
         </Text>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', paddingTop: 12, borderTopWidth: 1, borderTopColor: th.separator }}>
-          {v === 'main' && !e.trash && <Button small label={e.arch ? t('passwords.unarchive') : t('passwords.archive')} onClick={() => act('archive', { on: !e.arch })} />}
+          {v === 'main' && !e.trash && !mailKey && <Button small label={e.arch ? t('passwords.unarchive') : t('passwords.archive')} onClick={() => act('archive', { on: !e.arch })} />}
           {!e.trash && v === 'main' && <Button small destructive label={t('passwords.trash.move')} onClick={() => act('trash')} />}
           {e.trash ? <Button small label={t('passwords.trash.restore')} onClick={() => act('restore')} /> : null}
           {(e.trash || v === 'login') ? <Button small destructive label={t('passwords.trash.purge')} onClick={() => act('purge')} /> : null}

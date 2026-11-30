@@ -10,7 +10,7 @@ import {
   hasTextFocus, direction, wm, t, vaultAvailable, ContextMenu, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
 } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { app, req, refreshStatus, wireEvents, reloadLogin, keepCopy, toast, errorText } from './api.js';
+import { app, req, refreshStatus, wireEvents, reload, reloadLogin, keepCopy, toast, errorText } from './api.js';
 import { allCategories, builtinById, catName } from './templates.js';
 import { CatIcon, EntryIcon, Overlays } from './ui.jsx';
 import { Glyph } from './glyphs.jsx';
@@ -19,6 +19,7 @@ import { EntryView, EntryEditor, tagColor, copyMenuItems } from './Detail.jsx';
 import { SecurityView, CodesView } from './Security.jsx';
 import { GeneratorSheet } from './Generator.jsx';
 import { SettingsSheet, ImportSheet, ExportSheet, CategorySheet, TagSheet } from './Settings.jsx';
+import { MailKeyImportSheet } from './MailKeys.jsx';
 import { compareNames } from '../../sdk/collate.js';
 
 // ---- the app icon: a padlock with three dots, our own ----
@@ -118,6 +119,7 @@ function Sidebar({ sel, onSel, issues, onNewCat, onEditCat, onEditTag }) {
         ))}
         <View style={{ marginTop: 8 }}><SectionTitle>{t('passwords.side.system')}</SectionTitle></View>
         <SideRow icon="person" label={t('passwords.side.login')} count={st.login.entries.length} selected={sel === 'login'} onClick={() => { reloadLogin(); onSel('login'); }} />
+        <SideRow icon="mail" label={t('passwords.side.mailkeys')} count={st.entries.filter((e) => e.cat === 'mailkeys' && !e.trash).length} selected={sel === 'cat:mailkeys'} onClick={() => onSel('cat:mailkeys')} />
         <SideRow icon="trash" label={t('passwords.side.trash')} count={st.entries.filter((e) => e.trash).length} selected={sel === 'trash'} onClick={() => onSel('trash')} />
       </View>
     </ScrollView>
@@ -301,7 +303,8 @@ export default function Passwords() {
       hint={list.length ? t('passwords.pickHint') : t('passwords.emptyHint')} />;
   }
 
-  const canAdd = sel !== 'login' && sel !== 'trash';
+  const canAdd = sel !== 'login' && sel !== 'trash' && sel !== 'cat:mailkeys';
+  const mailKeys = sel === 'cat:mailkeys';
   const detail1 = single && !fullPane && !!(cur || editing);   // one pane at a time, showing the item
   const toggle = side.narrow ? <SidebarToggle small shown={side.shown} onClick={side.toggle} /> : null;
   const sidebar = (
@@ -339,6 +342,7 @@ export default function Passwords() {
               <ToolbarButton small label={sort === 'title' ? t('passwords.list.sortName') : t('passwords.list.sortDate')} color={th.textDim}
                 title={t('passwords.list.sortHint')} onClick={() => setSort(sort === 'title' ? 'modified' : 'title')} />
               {canAdd && <ToolbarButton icon="+" iconSize={17} title={t('passwords.menu.new')} onClick={newEntry} />}
+              {mailKeys && <ToolbarButton icon="+" iconSize={17} title={t('passwords.mailkeys.import')} onClick={() => setSheet('mailkey-import')} />}
             </View>
             {sel === 'login' && <Text style={{ fontSize: 11, color: th.textDim, paddingHorizontal: 16, paddingBottom: 8, lineHeight: 15 }}>{t('passwords.login.hint')}</Text>}
             {sel === 'trash' && list.length > 0 && <View style={{ paddingHorizontal: 16, paddingBottom: 8, alignItems: 'flex-start' }}>
@@ -372,6 +376,7 @@ export default function Passwords() {
       {sheet === 'settings' && <SettingsSheet onClose={() => setSheet(null)} />}
       {sheet === 'import' && <ImportSheet onClose={() => setSheet(null)} />}
       {sheet === 'export' && <ExportSheet onClose={() => setSheet(null)} />}
+      {sheet === 'mailkey-import' && <MailKeyImportSheet onClose={() => { setSheet(null); reload(); }} />}
       {sheet === 'cat' && <CategorySheet cat={sheetArg} onClose={() => setSheet(null)} />}
       {sheet === 'tag' && <TagSheet tag={sheetArg} onClose={() => setSheet(null)} />}
       <Overlays />

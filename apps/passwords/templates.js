@@ -39,6 +39,9 @@ export const BUILTIN = [
 export const SYSTEM_CATS = [
   { id: 'keyring', icon: 'lock', color: '#8e8e93', fields: [F('service'), F('username'), F('password', 'hidden')] },
   { id: 'secrets', icon: 'key', color: '#8e8e93', fields: [F('url', 'url'), F('username'), F('password', 'hidden')] },
+  // Mail's keys (docs/MAIL-SIGN-ENCRYPT.md): only lord-vault's mailkey verbs make them; never edited here
+  { id: 'mailkeys', icon: 'mail', color: '#5e5ce6', fields: [F('account', 'email'), F('mk_kind'), F('mk_fingerprint'), F('mk_created', 'date'), F('mk_expires', 'date'),
+    F('public_key', 'text', { multiline: true }), F('private_key', 'hidden')] },
 ];
 
 export const FIELD_TYPES = ['text', 'hidden', 'url', 'date', 'number', 'email', 'totp', 'file', 'pin', 'multiline'];

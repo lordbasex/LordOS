@@ -153,6 +153,13 @@ export function t(key, vars) {
   return fill(v, vars);
 }
 
+// The English text of a key, whatever the interface language (a line that must also be read by people who don't share
+// it, e.g. Mail's legend outside an encrypted message)
+export function tEnglish(key, vars) {
+  const v = lookup(FALLBACK, key);
+  return fill(v === undefined || typeof v === 'object' ? key : v, vars);
+}
+
 // Translation if it exists, or null (for strings with their own fallback, e.g. theme.json).
 export function tOptional(key, vars) {
   return find(key)[0] === undefined ? null : t(key, vars);

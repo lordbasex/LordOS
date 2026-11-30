@@ -15,6 +15,7 @@ import {
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { useMailPrefs, setMailPref } from './prefs.js';
+import { cryptoError } from './Reading.jsx';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
@@ -28,6 +29,7 @@ export const SECTIONS = [
   { id: 'spelling', Comp: Spelling },
   { id: 'notifications', Comp: Notifications },
   { id: 'privacy', Comp: Privacy, handsDeny: true },
+  { id: 'security', Comp: Security, handsDeny: true },
   { id: 'shortcuts', Comp: Shortcuts },
 ];
 
@@ -256,7 +258,73 @@ function Notifications() {
 }
 
 function Privacy() {
-  return <View style={{ gap: 16 }}><Trusted /><Blocked /><DomainAge /><PgpKeys /></View>;
+  return <View style={{ gap: 16 }}><Trusted /><Blocked /><DomainAge /></View>;
+}
+
+// Signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md): the person's keys live in Passwords → System → Mail keys; Mail sees
+// only their public parts. Creating one is the person's own action (handsDeny, and lord-server gives the one-job grant).
+function Security() {
+  return <View style={{ gap: 16 }}><MailKeys /><SendChoices /><PgpKeys /></View>;
+}
+
+const shortFpr = (id) => (id.length === 40 ? `${id.slice(0, 4)} … ${id.slice(-4)}` : `${id.slice(0, 8)}…`).toUpperCase();
+
+function MailKeys() {
+  const th = useTheme();
+  const cfg = useCfg();
+  const accts = (cfg.accounts || []).filter((a) => (a.kind || 'mail') === 'mail' && a.email);
+  const [keys, setKeys] = useState(null);
+  const [acct, setAcct] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const load = () => mailRequest('crypto-keys', {}).then((r) => setKeys(r.keys || [])).catch((e) => { setKeys([]); setMsg(cryptoError(e)); });
+  useEffect(() => { load(); }, []);
+  const a = accts.find((x) => x.id === acct) || accts[0];
+  const create = async () => {
+    if (!a) return;
+    setBusy(true); setMsg('');
+    try { await mailRequest('crypto-create', { acct: a.id, name: a.name && a.name !== a.email ? a.name : '', days: 730 }); setMsg(t('mail.crypto.created')); load(); }
+    catch (e) { setMsg(cryptoError(e)); }
+    setBusy(false);
+  };
+  const list = (keys || []).filter((k) => !k.trash);
+  return (
+    <GroupBox title={t('mail.crypto.keysTitle')} footer={t('mail.crypto.keysHint')}>
+      {list.map((k) => (
+        <FormRow key={k.eid} label={`${k.kind === 'smime' ? 'S/MIME' : 'OpenPGP'} · ${k.email}`}>
+          <Text style={{ fontSize: 12, color: k.revoked ? '#ff453a' : th.textDim, fontFamily: 'monospace' }}>
+            {k.revoked ? t('mail.crypto.revoked') : `${shortFpr(k.id)}${k.expires ? ` · ${t('mail.crypto.expires', { date: new Date(k.expires * 1000).toLocaleDateString() })}` : ''}`}
+          </Text>
+        </FormRow>
+      ))}
+      {keys && !list.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.crypto.noKeys')}</Text></View> : null}
+      {accts.length > 1 ? (
+        <FormRow label={t('mail.crypto.account')}>
+          <Segmented small value={a?.id} onChange={setAcct} options={accts.slice(0, 4).map((x) => [x.id, x.email])} />
+        </FormRow>
+      ) : null}
+      <FormRow label="">
+        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+          <Button small primary handsDeny final disabled={busy || !a} label={busy ? t('mail.crypto.creating') : t('mail.crypto.create')} onClick={create} />
+        </View>
+      </FormRow>
+      <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.crypto.importHint')}</Text>
+      {msg ? <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{msg}</Text> : null}
+    </GroupBox>
+  );
+}
+
+function SendChoices() {
+  const p = useMailPrefs();
+  const row = (k, label) => <FormRow label={t(label)}><Toggle on={!!p[k]} onChange={(v) => setMailPref(k, v)} /></FormRow>;
+  return (
+    <GroupBox title={t('mail.crypto.whenSending')} footer={t('mail.crypto.brandHint')}>
+      {row('signAll', 'mail.crypto.signAll')}
+      {row('encryptWhenAll', 'mail.crypto.encryptWhenAll')}
+      {row('attachKey', 'mail.crypto.attachKey')}
+      {row('brandLine', 'mail.crypto.brandLine')}
+    </GroupBox>
+  );
 }
 
 // the OpenPGP public keys lord-mailsig checks signed mail with (lord-maild's keys/ folder; docs/MAIL.md "Signatures")

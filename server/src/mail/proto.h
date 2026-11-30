@@ -20,6 +20,8 @@ enum {
     MQ_OAUTH,           /* {"acct","code","verifier","redirect"}: exchange this authorization code (mail/mailoauth.c) */
     MQ_TOKEN,           /* {"acct","refresh"} the refresh token read from the keyring, or {"acct","keyring":"none"|"locked"|"missing"|"error"} */
     MQ_SIGRES,          /* reply to MR_SIGCHECK: {"status","kind","id","email","reason"} (mailsigp.h), read strictly by lord-server */
+    MQ_CRYPTORES,       /* reply to MR_CRYPTO: {"ans":{…}} (mailprivp.h, read strictly by lord-server) or {"keys":[…]} / {"pub":…}
+                         * / {"error":…}, + the job's output as a sealed memfd */
 };
 
 /* lord-maild → lord-server */
@@ -34,6 +36,9 @@ enum {
     MR_SECRET,          /* {"acct","refresh"}: keep this (new) refresh token in the keyring (lord-server's sealed item "mail-oauth:<id>", mailoauth.c) */
     MR_SIGCHECK,        /* {"kind":"pgp"|"smime","mode":"detached"|"clear"|"opaque"} + sealed memfds: data, signature, keyring
                          * (id = check id): lord-server runs lord-mailsig (mailsigc.c) and answers MQ_SIGRES */
+    MR_CRYPTO,          /* {"job","acct",…} + sealed memfds (input, public keys, arguments): a job of lord-mailpriv with the
+                         * account's key from the vault (mailkeys.c, docs/MAIL-SIGN-ENCRYPT.md). A job that uses a private key runs
+                         * only on a grant the person's own action in Mail gave (Send, Decrypt, Create Key); answer MQ_CRYPTORES */
 };
 
 #define MAIL_MAX_ACCOUNTS 32

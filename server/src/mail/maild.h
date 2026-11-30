@@ -278,6 +278,17 @@ void rdap_request(uint32_t id, const JVal *args);                 /* "rdap": blo
 void sig_on_result(uint32_t id, const char *json, size_t len);    /* MQ_SIGRES */
 void sig_verify_request(uint32_t id, const JVal *args);           /* "sig-verify": waits for lord-server (its own thread) */
 void key_import(uint32_t id, const JVal *args, const int *fds, int nfds);
+/* the person's public keys for lord-mailpriv: every imported OpenPGP key (smime 0) or certificate (smime 1), one after the
+ * other, as a sealed memfd (mailsigd.c) */
+int  mail_pubkeys_fd(int smime);
+/* signing and encrypting (cryptod.c, docs/MAIL-SIGN-ENCRYPT.md) */
+void crypto_on_result(uint32_t id, const char *json, size_t len, int *fds, int nfds);   /* MQ_CRYPTORES */
+void crypto_request(uint32_t id, const char *op, const JVal *args);   /* crypto-keys / crypto-create / crypto-lookup (own thread) */
+/* the composed message *raw signed and/or encrypted as the send request's "crypto" asks (replaces *raw); 0 ok (also when it
+ * asks for nothing), -1 with err */
+int  crypto_transform(Account *a, const JVal *m, char **raw, size_t *rl, char *err, size_t ecap);
+int  crypto_decrypt(Account *a, int smime, const char *cipher, size_t cl, char **plain, size_t *pl, char **ans, char *err, size_t ecap);
+void msg_decrypt(uint32_t id, const JVal *args);                   /* "decrypt" (own thread) */
 void key_list(uint32_t id);
 void key_remove(uint32_t id, const JVal *args);
 /* the signed parts of an opened message (msgview.c): 0 with malloc'd copies, or -1 after answering the request */
