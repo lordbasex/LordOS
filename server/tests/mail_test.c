@@ -18,6 +18,8 @@
 #include "mail/scam.h"
 #include "mail/urlclean.h"
 #include "mail/rdap.h"
+#include "mail/sigdetect.h"
+#include "mail/mailsigp.h"
 #include "ui/tzif.h"
 #include "sec/json.h"
 #include "doc/wire.h"
@@ -2413,6 +2415,29 @@ static void test_scam(void) {
     /* only the provider's: a forged field with another authserv-id is ignored */
     const char *forged = "Received: by mx.provider.example; Mon, 30 Nov 2026\r\nAuthentication-Results: mx.google.com; dmarc=pass\r\n";
     CHECK(!scam_auth(forged, strlen(forged), "imap.provider.example", &au));
+    /* the Received "by" clause, parsed (not a substring): comments, quoted strings, address literals */
+    char rb[200];
+    scam_received_by("from a.example (by evil.example) by MX.Provider.example with ESMTPS id 1; date", rb, sizeof rb); CHECKS(rb, "mx.provider.example");
+    scam_received_by("from by.example (helo) by mx2.provider.example (\"by x.example\"); date", rb, sizeof rb); CHECKS(rb, "mx2.provider.example");
+    scam_received_by("by 2002:a05:6a10:1:b0 with SMTP id x", rb, sizeof rb); CHECKS(rb, "");
+    scam_received_by("from x by [10.0.0.1] with SMTP", rb, sizeof rb); CHECKS(rb, "");
+    scam_received_by("from standby.example with SMTP; date", rb, sizeof rb); CHECKS(rb, "");
+    scam_received_by("from a (b (c) by evil.example) by mx.ok.example", rb, sizeof rb); CHECKS(rb, "mx.ok.example");
+    /* exact authserv-id only: a subdomain, a longer name or another field below the provider's hop never counts */
+    const char *sub = "Authentication-Results: evil.mx.provider.example; dmarc=pass\r\nReceived: from a by mx.provider.example; d\r\n";
+    CHECK(!scam_auth(sub, strlen(sub), "imap.other.example", &au));
+    const char *longer = "Authentication-Results: mx.provider.example.evil; dmarc=pass\r\nReceived: from a by mx.provider.example; d\r\n";
+    CHECK(!scam_auth(longer, strlen(longer), "imap.other.example", &au));
+    const char *below = "Received: from a by mx.provider.example; d\r\nAuthentication-Results: mx.provider.example; dmarc=pass\r\n";
+    CHECK(!scam_auth(below, strlen(below), "imap.other.example", &au));
+    const char *exact = "Authentication-Results: MX.provider.example; dmarc=fail\r\nReceived: from a by mx.provider.example; d\r\n";
+    CHECK(scam_auth(exact, strlen(exact), "imap.other.example", &au) && au.dmarc == SCAM_AUTH_FAIL);
+    /* only the topmost one counts: a second, lower field from the sender changes nothing */
+    const char *two = "Authentication-Results: mx.provider.example; dmarc=fail\r\nAuthentication-Results: mx.provider.example; dmarc=pass\r\nReceived: from a by mx.provider.example; d\r\n";
+    CHECK(scam_auth(two, strlen(two), "imap.other.example", &au) && au.dmarc == SCAM_AUTH_FAIL);
+    /* the provider's known authserv-id (exact IMAP host) */
+    const char *gm = "Authentication-Results: mx.google.com; dmarc=pass\r\nReceived: from a by mail-x.google.example; d\r\n";
+    CHECK(scam_auth(gm, strlen(gm), "imap.gmail.com", &au) && !scam_auth(gm, strlen(gm), "imap.gmail.com.evil.example", &au));
 
     ScamIn in;
     ScamOut o;
@@ -2421,7 +2446,7 @@ static void test_scam(void) {
     scam_check(&in, &o);
     CHECK(o.reasons == 0 && o.level == 0 && o.verified);
     /* the same name from another domain */
-    const char *h2 = "Received: by mx.google.com; x\r\nAuthentication-Results: mx.google.com; spf=pass smtp.mailfrom=evil.example; dkim=none; dmarc=none\r\n";
+    const char *h2 = "Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=evil.example; dkim=none; dmarc=none\r\nReceived: from a.example by mx.google.com; x\r\n";
     scam_in(&in, h2, "PayPal Service", "service@evil.example");
     in.sender_seen = 0;
     scam_check(&in, &o);
@@ -2464,7 +2489,7 @@ static void test_scam(void) {
     scam_check(&in, &o);
     CHECK(has(&o, SCAM_USUAL_DOMAIN) && o.level == 0); CHECKS(o.usual, "estudioperez.example");
     /* authentication failures (from the provider) */
-    const char *h3 = "Received: by mx.google.com; x\r\nAuthentication-Results: mx.google.com; spf=fail smtp.mailfrom=b.example; dkim=fail header.d=b.example; dmarc=fail header.from=b.example\r\n";
+    const char *h3 = "Authentication-Results: mx.google.com; spf=fail smtp.mailfrom=b.example; dkim=fail header.d=b.example; dmarc=fail header.from=b.example\r\nReceived: from b.example by mx.google.com; x\r\n";
     scam_in(&in, h3, "Bob", "bob@b.example");
     scam_check(&in, &o);
     CHECK(has(&o, SCAM_SPF) && has(&o, SCAM_DKIM) && has(&o, SCAM_DMARC) && o.level == 2);
@@ -2586,6 +2611,49 @@ static void test_scam(void) {
     j = html_sanitize(H2, strlen(H2), &jl, &st, NULL, NULL);
     CHECK(j && st.warn == 1 && strstr(j, "\"w\":\"deceptive\""));
     free(j);
+
+    /* which part a signature covers (sigdetect.c): never a whole-message badge for a part next to unsigned ones */
+    {
+        static const char *ROOT_SIGNED =
+            "Content-Type: multipart/signed; protocol=\"application/pgp-signature\"; micalg=pgp-sha256; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nsigned text\r\n--S\r\nContent-Type: application/pgp-signature\r\n\r\nSIG\r\n--S--\r\n";
+        static const char *WRAPPED =
+            "Content-Type: multipart/mixed; boundary=\"M\"\r\n\r\n--M\r\nContent-Type: text/plain\r\n\r\nUNSIGNED: pay to account X\r\n"
+            "--M\r\nContent-Type: multipart/signed; protocol=\"application/pgp-signature\"; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nsigned text\r\n--S\r\nContent-Type: application/pgp-signature\r\n\r\nSIG\r\n--S--\r\n--M--\r\n";
+        static const char *THREE =
+            "Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; boundary=\"S\"\r\n\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nsigned\r\n--S\r\nContent-Type: application/pkcs7-signature\r\n\r\nSIG\r\n"
+            "--S\r\nContent-Type: text/plain\r\n\r\nextra, unsigned\r\n--S--\r\n";
+        static const char *CLEAR = "Content-Type: text/plain\r\n\r\n\r\n-----BEGIN PGP SIGNED MESSAGE-----\r\nHash: SHA256\r\n\r\nhi\r\n"
+            "-----BEGIN PGP SIGNATURE-----\r\n\r\nAAAA\r\n-----END PGP SIGNATURE-----\r\n  \r\n";
+        static const char *CLEAR_TAIL = "Content-Type: text/plain\r\n\r\n-----BEGIN PGP SIGNED MESSAGE-----\r\nHash: SHA256\r\n\r\nhi\r\n"
+            "-----BEGIN PGP SIGNATURE-----\r\n\r\nAAAA\r\n-----END PGP SIGNATURE-----\r\nP.S. unsigned: pay to account X\r\n";
+        static const char *CLEAR_HEAD = "Content-Type: text/plain\r\n\r\nunsigned first line\r\n-----BEGIN PGP SIGNED MESSAGE-----\r\nHash: SHA256\r\n\r\nhi\r\n"
+            "-----BEGIN PGP SIGNATURE-----\r\n\r\nAAAA\r\n-----END PGP SIGNATURE-----\r\n";
+        static const char *OPAQUE = "Content-Type: application/pkcs7-mime; smime-type=signed-data; name=smime.p7m\r\nContent-Transfer-Encoding: base64\r\n\r\nMIAG\r\n";
+        static const char *PLAIN = "Content-Type: text/plain\r\n\r\nnothing signed\r\n";
+        MimeMsg *mm = malloc(sizeof *mm);
+        int k, md, pa, pb;
+        mime_parse(ROOT_SIGNED, strlen(ROOT_SIGNED), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && k == MAILSIG_PGP && md == MAILSIG_DETACHED && pa == 1 && pb == 2);
+        mime_parse(WRAPPED, strlen(WRAPPED), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_PART);
+        mime_parse(THREE, strlen(THREE), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_PART && k == MAILSIG_SMIME);
+        mime_parse(CLEAR, strlen(CLEAR), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && md == MAILSIG_CLEAR);
+        mime_parse(CLEAR_TAIL, strlen(CLEAR_TAIL), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        mime_parse(CLEAR_HEAD, strlen(CLEAR_HEAD), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        mime_parse(OPAQUE, strlen(OPAQUE), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == SIGD_WHOLE && md == MAILSIG_OPAQUE);
+        mime_parse(PLAIN, strlen(PLAIN), mm);
+        CHECK(mime_sig_detect(mm, &k, &md, &pa, &pb) == 0);
+        CHECK(!mime_clearsigned_alone("-----BEGIN PGP SIGNED MESSAGE-----\nx\n-----END PGP SIGNATURE-----\n-----BEGIN PGP SIGNED MESSAGE-----\ny\n-----END PGP SIGNATURE-----\n", 136));
+        free(mm);
+    }
 
     /* domain age (rdap.c) */
     char ru[512];

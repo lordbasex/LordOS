@@ -86,3 +86,21 @@ export function trackerNote(msg) {
   const n = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
   return { pixels: n(st.trackers), params: n(st.tparams), redirects: n(st.redirects) };
 }
+
+// A signed message's badge (Reading.jsx SignedBadge; docs/MAIL.md "Signatures"): { key, params, tone } where tone is
+// 'ok' | 'warn' | 'bad' | 'dim'. "valid" only when lord-mailsig named the From address itself among the key's certified
+// user IDs or the certificate's addresses, and only for a signature over the whole message (sig.whole).
+export function signedState(msg, res) {
+  if (!msg?.sig) return null;
+  const kind = msg.sig.kind === 'smime' ? 'S/MIME' : 'OpenPGP';
+  const from = email(msg.from?.[0]?.email);
+  const signer = email(res?.email);
+  if (!res) return { key: 'mail.signed.checking', params: {}, tone: 'dim' };
+  if (res.status === 'invalid') return { key: 'mail.signed.invalid', params: {}, tone: 'bad' };
+  if (res.status === 'unknown') return { key: msg.sig.kind === 'smime' ? 'mail.signed.unknownSmime' : 'mail.signed.unknownPgp', params: {}, tone: 'dim' };
+  if (res.status !== 'valid') return { key: 'mail.signed.error', params: {}, tone: 'dim' };
+  if (!signer) return { key: 'mail.signed.noAddress', params: {}, tone: 'warn' };
+  if (!from || signer !== from) return { key: 'mail.signed.notSender', params: { email: signer }, tone: 'warn' };
+  if (msg.sig.whole !== true) return { key: 'mail.signed.partOnly', params: { email: signer }, tone: 'dim' };
+  return { key: 'mail.signed.validBy', params: { email: signer, kind }, tone: 'ok' };
+}

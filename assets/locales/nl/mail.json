@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Opzoeken hoe oud linkdomeinen zijn",
   "settings.rdapHint": "Standaard uit. Als het aan staat, vraagt Mail het register van elk domein (via RDAP, met de lijst van registerservers van IANA) wanneer de domeinen van een verdacht bericht of een nieuwe afzender zijn geregistreerd, en waarschuwt voor domeinen van enkele dagen oud. Alleen de domeinnaam wordt verstuurd, nooit het adres, het bericht of wie je bent.",
   "signed.checking": "Handtekening controleren…",
-  "signed.valid": "Ondertekend ({kind})",
   "signed.validBy": "Ondertekend door {email} ({kind})",
   "signed.notSender": "Ondertekend door {email}, niet door de afzender",
   "signed.unknownPgp": "Ondertekend met een OpenPGP-sleutel die je niet hebt",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Mail controleert ondertekende berichten met deze openbare sleutels. Een sleutel telt pas nadat je hem hier hebt geïmporteerd.",
   "settings.keysNone": "Nog geen sleutel.",
   "settings.keysImport": "Openbare sleutel importeren…",
-  "settings.keysNotKey": "Dat bestand is geen openbare OpenPGP-sleutel (.asc)."
+  "settings.keysNotKey": "Dat bestand is geen openbare OpenPGP-sleutel (.asc).",
+  "signed.noAddress": "Ondertekend, maar de sleutel noemt geen adres van de afzender",
+  "signed.partOnly": "Alleen een deel van dit bericht is ondertekend (door {email}); de rest niet"
 }

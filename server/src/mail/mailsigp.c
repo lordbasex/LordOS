@@ -10,22 +10,43 @@ static const char *const KIND[] = { "", "pgp", "smime" };
 static const char *const MODE[] = { "", "detached", "clear", "opaque" };
 static const char *const STATUS[] = { "", "valid", "unknown", "invalid", "error" };
 
-int mailsig_request_parse(const char *line, int *kind, int *mode, int64_t *now) {
-    char k[8], m[10];
+int mailsig_email_norm(const char *in, char *out, size_t cap) {
+    if (!cap) return 0;
+    out[0] = 0;
+    size_t n = in ? strlen(in) : 0;
+    if (!n || n > 254 || n >= cap) return 0;
+    int at = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)in[i];
+        if (c == '@') at++;
+        else if (!(isalnum(c) || c == '.' || c == '_' || c == '%' || c == '+' || c == '-')) { out[0] = 0; return 0; }
+        out[i] = (char)tolower(c);
+    }
+    out[n] = 0;
+    if (at != 1 || out[0] == '@' || out[n - 1] == '@') { out[0] = 0; return 0; }
+    return 1;
+}
+
+int mailsig_request_parse(const char *line, int *kind, int *mode, int64_t *now, char *from, size_t fcap) {
+    char k[8], m[10], f[260];
     long long t;
     char extra;
-    if (!line || sscanf(line, "%7s %9s %lld%c", k, m, &t, &extra) != 4 || extra != '\n') return -1;
+    if (!line || sscanf(line, "%7s %9s %lld %259s%c", k, m, &t, f, &extra) != 5 || extra != '\n') return -1;
     *kind = !strcmp(k, "pgp") ? MAILSIG_PGP : !strcmp(k, "smime") ? MAILSIG_SMIME : 0;
     *mode = !strcmp(m, "detached") ? MAILSIG_DETACHED : !strcmp(m, "clear") ? MAILSIG_CLEAR : !strcmp(m, "opaque") ? MAILSIG_OPAQUE : 0;
     if (!*kind || !*mode || t <= 0) return -1;
     if (*kind == MAILSIG_SMIME && *mode == MAILSIG_CLEAR) return -1;
     if (*kind == MAILSIG_PGP && *mode == MAILSIG_OPAQUE) return -1;
+    if (strcmp(f, "-") && !mailsig_email_norm(f, from, fcap)) return -1;
+    if (!strcmp(f, "-") && fcap) from[0] = 0;
     *now = t;
     return 0;
 }
 
-void mailsig_request_line(int kind, int mode, int64_t now, char *out, size_t cap) {
-    snprintf(out, cap, "%s %s %lld\n", KIND[kind == MAILSIG_SMIME ? 2 : 1], MODE[mode >= 1 && mode <= 3 ? mode : 1], (long long)now);
+void mailsig_request_line(int kind, int mode, int64_t now, const char *from, char *out, size_t cap) {
+    char f[256];
+    snprintf(out, cap, "%s %s %lld %s\n", KIND[kind == MAILSIG_SMIME ? 2 : 1], MODE[mode >= 1 && mode <= 3 ? mode : 1], (long long)now,
+             mailsig_email_norm(from, f, sizeof f) ? f : "-");
 }
 
 static int hexid(const char *s) {

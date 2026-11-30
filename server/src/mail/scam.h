@@ -9,11 +9,13 @@
  * banner, nothing blocked), less is nothing. A sender that passes SPF, DKIM and DMARC for its own domain, with no reason
  * against it and a domain the person already knows for it, is "verified".
  *
- * Authentication-Results: only the topmost field whose authserv-id belongs to the person's own provider counts. The
- * provider is the registrable domain of the account's IMAP server or of the "by" host of the topmost Received field
- * (the last hop, which only the provider writes). RFC 8601 §5 makes the receiving server delete fields carrying its
- * own authserv-id that arrive with the message, so a sender cannot forge that one; fields with any other authserv-id
- * (a sender can write anything) are ignored. When none matches, authentication is "unknown": no reason, no badge. */
+ * Authentication-Results: only the provider's own field counts. Reading top down, the fields above the first Received
+ * whose "by" clause names a host (and that Received itself) were written by the person's provider, since nothing can be
+ * added above them after delivery; the topmost Authentication-Results among them counts only when its authserv-id is
+ * exactly that host, or exactly the known authserv-id of the account's provider (a short fixed table by IMAP server,
+ * e.g. imap.gmail.com → mx.google.com). Every field below came with the message and is ignored (a sender can write
+ * anything there). RFC 8601 §5 also has the receiving server delete fields with its own authserv-id. When nothing
+ * matches, authentication is "unknown": no reason, no badge. */
 #ifndef LORD_MAIL_SCAM_H
 #define LORD_MAIL_SCAM_H
 
@@ -102,6 +104,8 @@ const char *scam_code(uint32_t reason);
 int  scam_auth(const char *hdr, size_t hlen, const char *acct_host, ScamAuth *out);
 /* One Authentication-Results value; 0 when it has no authserv-id. */
 int  scam_auth_parse(const char *value, ScamAuth *out);
+/* the host a Received field's "by" clause names (lower case), or "" (none, an address literal) */
+void scam_received_by(const char *value, char *out, size_t cap);
 
 /* The brand a display name names (an index), or -1; is a registrable domain this brand's own? */
 int  scam_brand_match(const char *display_name);

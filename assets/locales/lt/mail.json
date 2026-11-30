@@ -609,7 +609,6 @@
   "settings.rdapSwitch": "Tikrinti nuorodų domenų amžių",
   "settings.rdapHint": "Pagal numatytuosius nustatymus išjungta. Įjungus, Paštas klausia kiekvieno domeno registro (per RDAP, pagal IANA registrų serverių sąrašą), kada buvo užregistruoti įtartino laiško ar naujo siuntėjo domenai, ir įspėja apie vos kelių dienų senumo. Siunčiamas tik domeno vardas, niekada adresas, laiškas ar kas jūs esate.",
   "signed.checking": "Tikrinamas parašas…",
-  "signed.valid": "Pasirašyta ({kind})",
   "signed.validBy": "Pasirašė {email} ({kind})",
   "signed.notSender": "Pasirašė {email}, o ne siuntėjas",
   "signed.unknownPgp": "Pasirašyta OpenPGP raktu, kurio neturite",
@@ -621,5 +620,7 @@
   "settings.keysHint": "Paštas tikrina pasirašytus laiškus šiais viešaisiais raktais. Raktas galioja tik jį čia importavus.",
   "settings.keysNone": "Raktų dar nėra.",
   "settings.keysImport": "Importuoti viešąjį raktą…",
-  "settings.keysNotKey": "Šis failas nėra OpenPGP viešasis raktas (.asc)."
+  "settings.keysNotKey": "Šis failas nėra OpenPGP viešasis raktas (.asc).",
+  "signed.noAddress": "Pasirašyta, bet raktas nenurodo nė vieno siuntėjo adreso",
+  "signed.partOnly": "Pasirašyta tik dalis laiško ({email}); likusi dalis – ne"
 }

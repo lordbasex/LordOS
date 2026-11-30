@@ -63,7 +63,7 @@ static int keyring_fd(void) {
 }
 
 /* one check through lord-server; the answer's JSON into out (or an error JSON) */
-static void sig_check(int kind, int mode, const char *data, size_t dl, const char *sig, size_t sl, char *out, size_t cap) {
+static void sig_check(int kind, int mode, const char *from, const char *data, size_t dl, const char *sig, size_t sl, char *out, size_t cap) {
     snprintf(out, cap, "{\"status\":\"error\",\"reason\":\"helper\"}");
     int fds[3] = { doc_memfd("lord-maild-signed", data, dl), mode == MAILSIG_DETACHED ? doc_memfd("lord-maild-sig", sig, sl) : -1,
                    kind == MAILSIG_PGP ? keyring_fd() : -1 };
@@ -77,10 +77,14 @@ static void sig_check(int kind, int mode, const char *data, size_t dl, const cha
     if (slot >= 0 && ok) { id = next_id++; if (!id) id = next_id++; spend[slot] = (SPend){ id, 0, "" }; }
     pthread_mutex_unlock(&smu);
     if (id) {
-        char j[96];
-        snprintf(j, sizeof j, "{\"kind\":\"%s\",\"mode\":\"%s\",\"keys\":%s}", kind == MAILSIG_SMIME ? "smime" : "pgp",
-                 mode == MAILSIG_CLEAR ? "clear" : mode == MAILSIG_OPAQUE ? "opaque" : "detached", fds[2] >= 0 ? "true" : "false");
-        channel_send_fds(MR_SIGCHECK, id, j, strlen(j), send, nf);
+        JBuf j;
+        jb_init(&j);
+        jb_printf(&j, "{\"kind\":\"%s\",\"mode\":\"%s\",\"keys\":%s,\"from\":", kind == MAILSIG_SMIME ? "smime" : "pgp",
+                  mode == MAILSIG_CLEAR ? "clear" : mode == MAILSIG_OPAQUE ? "opaque" : "detached", fds[2] >= 0 ? "true" : "false");
+        jb_str(&j, from ? from : "");
+        jb_raw(&j, "}");
+        if (!j.oom) channel_send_fds(MR_SIGCHECK, id, j.p, j.n, send, nf);
+        jb_free(&j);
         struct timespec dlm;
         clock_gettime(CLOCK_REALTIME, &dlm);
         dlm.tv_sec += 30;
@@ -97,11 +101,11 @@ static void sig_check(int kind, int mode, const char *data, size_t dl, const cha
 /* {"op":"sig-verify","acct","folder","uid"} (its own thread) */
 void sig_verify_request(uint32_t id, const JVal *args) {
     int kind, mode;
-    char *data = NULL, *sig = NULL;
+    char *data = NULL, *sig = NULL, from[256];
     size_t dl = 0, sl = 0;
-    if (msg_sig_parts(id, args, &kind, &mode, &data, &dl, &sig, &sl)) return;     /* it answered */
+    if (msg_sig_parts(id, args, &kind, &mode, &data, &dl, &sig, &sl, from, sizeof from)) return;     /* it answered */
     char res[MAILSIG_LINE_MAX + 128];
-    sig_check(kind, mode, data, dl, sig, sl, res, sizeof res);
+    sig_check(kind, mode, from, data, dl, sig, sl, res, sizeof res);
     free(data);
     free(sig);
     JBuf b;

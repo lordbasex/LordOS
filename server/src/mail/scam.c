@@ -564,52 +564,69 @@ static int next_field(const char *h, size_t hl, size_t *pos, char *name, size_t 
     return 0;
 }
 
+/* The host a Received field's "by" clause names (RFC 5322 3.6.7, RFC 5321 4.4): the word after the word "by", outside
+ * comments and quoted strings, lower case; "" when there is none or it is an address literal. */
+void scam_received_by(const char *v, char *out, size_t cap) {
+    out[0] = 0;
+    const char *p = v;
+    int next_is_host = 0;
+    for (int guard = 0; guard < 64 && *p; guard++) {
+        p = cfws(p);
+        if (!*p || *p == ';') break;
+        char w[256];
+        const char *q = token(p, w, sizeof w, ";");
+        if (q == p) { p++; continue; }                /* a stray character */
+        p = q;
+        if (next_is_host) {
+            if (w[0] == '[' || strchr(w, ':')) return;  /* [1.2.3.4], 2002:a05:… */
+            const char *ld = strrchr(w, '.');
+            if (!ld || !isalpha((unsigned char)ld[1])) return;
+            for (const char *c = w; *c; c++) if (!isalnum((unsigned char)*c) && *c != '.' && *c != '-') return;
+            cpy(out, cap, w);
+            return;
+        }
+        if (!strcmp(w, "by")) next_is_host = 1;
+    }
+}
+
+/* authserv-ids a provider writes that are not its inbound host's name, by the account's IMAP server (exact names) */
+static const struct { const char *imap; const char *authserv; } PROVIDER_AUTHSERV[] = {
+    { "imap.gmail.com", "mx.google.com" },
+    { "imap.googlemail.com", "mx.google.com" },
+};
+
 int scam_auth(const char *hdr, size_t hl, const char *acct_host, ScamAuth *out) {
     memset(out, 0, sizeof *out);
     if (!hdr) return 0;
-    char trust[2][128] = { "", "" };
-    if (acct_host) { char lo[256]; scam_fold(acct_host, lo, sizeof lo, NULL); url_base_domain(lo, trust[0], sizeof trust[0]); }
+    char provider[128] = "";
+    if (acct_host) {
+        char lo[256];
+        cpy(lo, sizeof lo, acct_host);
+        for (char *c = lo; *c; c++) *c = (char)tolower((unsigned char)*c);
+        for (size_t i = 0; i < sizeof PROVIDER_AUTHSERV / sizeof PROVIDER_AUTHSERV[0]; i++)
+            if (!strcmp(lo, PROVIDER_AUTHSERV[i].imap)) cpy(provider, sizeof provider, PROVIDER_AUTHSERV[i].authserv);
+    }
+    /* Top down, the fields above (and with) the first Received that names its host were written by the person's
+     * provider: nothing can be added above them once the message arrived. The topmost Authentication-Results among them
+     * counts, and only when its authserv-id is exactly that host or the provider's known one; everything below came with
+     * the message and is ignored. */
     size_t pos = 0;
-    char name[64];
+    char name[64], by[200] = "";
     char *v;
-    /* the "by" host of the topmost Received that names one (Gmail's internal hops say "by 2002:a05:…", an address) */
-    int nrec = 0;
+    ScamAuth first;
+    int have = 0, nrec = 0;
     while (next_field(hdr, hl, &pos, name, sizeof name, &v)) {
-        int rec = !strcasecmp(name, "Received") && nrec++ < 10;
-        if (rec) {
-            char low[600];
-            size_t n = 0;
-            for (const char *c = v; *c && n + 1 < sizeof low; c++) low[n++] = (char)tolower((unsigned char)*c);
-            low[n] = 0;
-            const char *by = strstr(low, " by ");
-            const char *hs = by ? by + 4 : !strncmp(low, "by ", 3) ? low + 3 : NULL;
-            if (hs) {
-                char host[200];
-                token(hs, host, sizeof host, ";");
-                const char *ld = strrchr(host, '.');
-                if (strchr(host, ':') || !ld || !isalpha((unsigned char)ld[1])) rec = 0;   /* an address, not a name */
-                else url_base_domain(host, trust[1], sizeof trust[1]);
-            } else rec = 0;
-        }
-        free(v);
-        if (rec) break;
-    }
-    pos = 0;
-    while (next_field(hdr, hl, &pos, name, sizeof name, &v)) {
-        if (!strcasecmp(name, "Authentication-Results")) {
-            ScamAuth a;
-            if (scam_auth_parse(v, &a)) {
-                char base[128];
-                url_base_domain(a.authserv, base, sizeof base);
-                if (base[0] && ((trust[0][0] && !strcmp(base, trust[0])) || (trust[1][0] && !strcmp(base, trust[1])))) {
-                    *out = a;
-                    free(v);
-                    return 1;
-                }
-            }
+        if (!strcasecmp(name, "Authentication-Results") && !have) {
+            if (scam_auth_parse(v, &first)) have = 1;
+        } else if (!strcasecmp(name, "Received")) {
+            scam_received_by(v, by, sizeof by);
+            if (by[0] || ++nrec >= 10) { free(v); break; }
         }
         free(v);
     }
+    if (!have) return 0;
+    for (char *c = first.authserv; *c; c++) *c = (char)tolower((unsigned char)*c);
+    if ((by[0] && !strcmp(first.authserv, by)) || (provider[0] && !strcmp(first.authserv, provider))) { *out = first; return 1; }
     return 0;
 }
 

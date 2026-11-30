@@ -53,11 +53,18 @@ static void test_lines(void) {
     /* request */
     int k, m;
     int64_t now;
-    CHECK(!mailsig_request_parse("pgp detached 1700000000\n", &k, &m, &now) && k == MAILSIG_PGP && m == MAILSIG_DETACHED && now == 1700000000);
-    CHECK(mailsig_request_parse("pgp opaque 1\n", &k, &m, &now) && mailsig_request_parse("smime clear 1\n", &k, &m, &now));
-    CHECK(mailsig_request_parse("pgp detached 1", &k, &m, &now) && mailsig_request_parse("pgp detached -1\n", &k, &m, &now));
-    mailsig_request_line(MAILSIG_SMIME, MAILSIG_OPAQUE, 42, line, sizeof line);
-    CHECK(!strcmp(line, "smime opaque 42\n"));
+    char from[256];
+    CHECK(!mailsig_request_parse("pgp detached 1700000000 Ana@X.example\n", &k, &m, &now, from, sizeof from) && k == MAILSIG_PGP &&
+          m == MAILSIG_DETACHED && now == 1700000000 && !strcmp(from, "ana@x.example"));
+    CHECK(!mailsig_request_parse("pgp detached 1 -\n", &k, &m, &now, from, sizeof from) && !from[0]);
+    CHECK(mailsig_request_parse("pgp opaque 1 -\n", &k, &m, &now, from, sizeof from) && mailsig_request_parse("smime clear 1 -\n", &k, &m, &now, from, sizeof from));
+    CHECK(mailsig_request_parse("pgp detached 1 -", &k, &m, &now, from, sizeof from) && mailsig_request_parse("pgp detached -1 -\n", &k, &m, &now, from, sizeof from));
+    CHECK(mailsig_request_parse("pgp detached 1\n", &k, &m, &now, from, sizeof from));
+    CHECK(mailsig_request_parse("pgp detached 1 a\"b@x\n", &k, &m, &now, from, sizeof from) && mailsig_request_parse("pgp detached 1 a@b@c\n", &k, &m, &now, from, sizeof from));
+    mailsig_request_line(MAILSIG_SMIME, MAILSIG_OPAQUE, 42, "Bo@Y.example", line, sizeof line);
+    CHECK(!strcmp(line, "smime opaque 42 bo@y.example\n"));
+    mailsig_request_line(MAILSIG_PGP, MAILSIG_CLEAR, 42, "x y@z", line, sizeof line);
+    CHECK(!strcmp(line, "pgp clear 42 -\n"));
     /* CRLF */
     size_t cl;
     char *c = mailsig_crlf("a\nb\r\nc\n", 7, &cl);
@@ -127,12 +134,13 @@ static int sealed_file(const char *name) {
     return fd;
 }
 
+static const char *run_from = "";
 static MailSigAnswer run(const char *helper, int kind, int mode, const char *data, const char *sig, const char *keys, const char *ca, int *content) {
     int df = sealed_file(data), sf = sig ? sealed_file(sig) : -1, kf = keys ? sealed_file(keys) : -1, cf = -1;
     if (ca) { char p[512]; snprintf(p, sizeof p, "%s/%s", tmp, ca); cf = open(p, O_RDONLY | O_CLOEXEC); }
     else if (kind == MAILSIG_SMIME) cf = sealed("", 0);
     MailSigAnswer a;
-    mailsig_run_ca(helper, kind, mode, (int64_t)time(NULL), df, sf, kf, cf, &a, content);
+    mailsig_run_ca(helper, kind, mode, (int64_t)time(NULL), run_from, df, sf, kf, cf, &a, content);
     if (getenv("MAILSIG_DEBUG")) fprintf(stderr, "  %s/%s → %d %s %s %s\n", data, sig ? sig : "-", a.status, a.reason, a.id, a.email);
     if (df >= 0) close(df);
     if (sf >= 0) close(sf);
@@ -146,6 +154,9 @@ static const char *DATA = "Content-Type: text/plain; charset=utf-8\r\n\r\nHello,
 static void test_pgp(const char *helper) {
     if (sh("command -v gpg >/dev/null 2>&1")) { printf("  pgp: skipped: needs gpg\n"); return; }
     if (sh("cd %s && mkdir -m 700 g && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key 'Test <t@sig.example>' ed25519 sign never >/dev/null 2>&1", tmp, tmp) ||
+        sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --quick-add-uid t@sig.example 'Old <old@sig.example>' >/dev/null 2>&1", tmp, tmp) ||
+        sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --quick-add-uid t@sig.example 'Second <Two@Sig.example>' >/dev/null 2>&1", tmp, tmp) ||
+        sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --quick-revoke-uid t@sig.example 'Old <old@sig.example>' >/dev/null 2>&1", tmp, tmp) ||
         sh("cd %s && GNUPGHOME=%s/g gpg --batch --armor --export t@sig.example > pub.asc 2>/dev/null", tmp, tmp) ||
         sh("cd %s && GNUPGHOME=%s/g gpg --batch --with-colons --fingerprint t@sig.example 2>/dev/null | awk -F: '/^fpr/{print tolower($10); exit}' > fpr", tmp, tmp) ||
         sh("cd %s && GNUPGHOME=%s/g gpg --batch --pinentry-mode loopback --passphrase '' --armor --detach-sign -o data.sig data 2>/dev/null", tmp, tmp) ||
@@ -161,8 +172,22 @@ static void test_pgp(const char *helper) {
     snprintf(p, sizeof p, "%s/fpr", tmp);
     char *fpr = slurp_file(p, &n);
     if (fpr && n && fpr[n - 1] == '\n') fpr[n - 1] = 0;
+    run_from = "t@sig.example";
     MailSigAnswer a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data.sig", "pub.asc", NULL, NULL);
-    CHECK(a.status == MAILSIG_VALID && fpr && !strcmp(a.id, fpr));
+    CHECK(a.status == MAILSIG_VALID && fpr && !strcmp(a.id, fpr) && !strcmp(a.email, "t@sig.example"));
+    /* the address that matches From, among the key's certified user IDs (case folded) */
+    run_from = "two@sig.example";
+    a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data.sig", "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_VALID && !strcmp(a.email, "two@sig.example"));
+    /* a revoked user ID names nobody: From old@ gets another address back, so Mail warns "not the sender" */
+    run_from = "old@sig.example";
+    a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data.sig", "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_VALID && a.email[0] && strcmp(a.email, "old@sig.example"));
+    /* someone else's From: the key's own address comes back, never the From */
+    run_from = "boss@bank.example";
+    a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data.sig", "pub.asc", NULL, NULL);
+    CHECK(a.status == MAILSIG_VALID && a.email[0] && strcmp(a.email, "boss@bank.example"));
+    run_from = "t@sig.example";
     a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "data", "data.sig", NULL, NULL, NULL);
     CHECK(a.status == MAILSIG_UNKNOWN);
     a = run(helper, MAILSIG_PGP, MAILSIG_DETACHED, "changed", "data.sig", "pub.asc", NULL, NULL);
@@ -189,8 +214,13 @@ static void test_smime(const char *helper) {
         printf("  smime: skipped: openssl could not make the test certificates\n");
         return;
     }
+    run_from = "ana@sig.example";
     MailSigAnswer a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "data", "data.p7s", NULL, "ca.pem", NULL);
     CHECK(a.status == MAILSIG_VALID && strlen(a.id) == 64 && !strcmp(a.email, "ana@sig.example"));
+    run_from = "boss@bank.example";
+    a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "data", "data.p7s", NULL, "ca.pem", NULL);
+    CHECK(a.status == MAILSIG_VALID && !strcmp(a.email, "ana@sig.example"));       /* not the From: Mail warns */
+    run_from = "ana@sig.example";
     a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "data", "data.p7s", NULL, NULL, NULL);       /* no authority */
     CHECK(a.status == MAILSIG_UNKNOWN && !strcmp(a.email, "ana@sig.example"));
     a = run(helper, MAILSIG_SMIME, MAILSIG_DETACHED, "changed", "data.p7s", NULL, "ca.pem", NULL);

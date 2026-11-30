@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Consulta l'antiguitat dels dominis dels enllaços",
   "settings.rdapHint": "Desactivat per defecte. Si l'actives, el Correu pregunta al registre de cada domini (per RDAP, amb la llista de servidors de registre de la IANA) quan es van registrar els dominis d'un missatge sospitós o d'un remitent nou, i avisa dels que tenen pocs dies. Només s'envia el nom del domini, mai l'adreça, el missatge ni qui ets.",
   "signed.checking": "Comprovant la signatura…",
-  "signed.valid": "Signat ({kind})",
   "signed.validBy": "Signat per {email} ({kind})",
   "signed.notSender": "Signat per {email}, no pel remitent",
   "signed.unknownPgp": "Signat amb una clau OpenPGP que no tens",
@@ -609,5 +608,7 @@
   "settings.keysHint": "El Correu comprova els missatges signats amb aquestes claus públiques. Una clau només compta després d'importar-la aquí.",
   "settings.keysNone": "Encara no hi ha cap clau.",
   "settings.keysImport": "Importa una clau pública…",
-  "settings.keysNotKey": "Aquest fitxer no és una clau pública OpenPGP (.asc)."
+  "settings.keysNotKey": "Aquest fitxer no és una clau pública OpenPGP (.asc).",
+  "signed.noAddress": "Signat, però la clau no indica cap adreça del remitent",
+  "signed.partOnly": "Només una part d'aquest missatge està signada (per {email}); la resta no"
 }

@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Alter von Link-Domains nachschlagen",
   "settings.rdapHint": "Standardmäßig aus. Eingeschaltet fragt Mail die Registry jeder Domain (über RDAP, mit der Serverliste der IANA), wann die Domains einer verdächtigen Nachricht oder eines neuen Absenders registriert wurden, und warnt vor wenigen Tage alten. Gesendet wird nur der Domainname, nie die Adresse, die Nachricht oder wer du bist.",
   "signed.checking": "Signatur wird geprüft …",
-  "signed.valid": "Signiert ({kind})",
   "signed.validBy": "Signiert von {email} ({kind})",
   "signed.notSender": "Signiert von {email}, nicht vom Absender",
   "signed.unknownPgp": "Mit einem OpenPGP-Schlüssel signiert, den du nicht hast",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Mail prüft signierte Nachrichten mit diesen öffentlichen Schlüsseln. Ein Schlüssel zählt erst, nachdem du ihn hier importiert hast.",
   "settings.keysNone": "Noch kein Schlüssel.",
   "settings.keysImport": "Öffentlichen Schlüssel importieren …",
-  "settings.keysNotKey": "Diese Datei ist kein öffentlicher OpenPGP-Schlüssel (.asc)."
+  "settings.keysNotKey": "Diese Datei ist kein öffentlicher OpenPGP-Schlüssel (.asc).",
+  "signed.noAddress": "Signiert, aber der Schlüssel nennt keine Adresse des Absenders",
+  "signed.partOnly": "Nur ein Teil dieser Nachricht ist signiert (von {email}); der Rest nicht"
 }

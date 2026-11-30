@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "Semak umur domain pautan",
   "settings.rdapHint": "Dimatikan secara lalai. Apabila dihidupkan, Mel bertanya kepada pendaftar setiap domain (melalui RDAP, dengan senarai pelayan pendaftar IANA) bila domain mesej yang mencurigakan atau pengirim baharu didaftarkan, dan memberi amaran tentang yang baru berusia beberapa hari. Hanya nama domain dihantar, bukan alamat, mesej atau siapa anda.",
   "signed.checking": "Menyemak tandatangan…",
-  "signed.valid": "Ditandatangani ({kind})",
   "signed.validBy": "Ditandatangani oleh {email} ({kind})",
   "signed.notSender": "Ditandatangani oleh {email}, bukan oleh pengirim",
   "signed.unknownPgp": "Ditandatangani dengan kunci OpenPGP yang anda tiada",
@@ -597,5 +596,7 @@
   "settings.keysHint": "Mel menyemak mesej bertandatangan dengan kunci awam ini. Kunci hanya dikira selepas anda mengimportnya di sini.",
   "settings.keysNone": "Belum ada kunci.",
   "settings.keysImport": "Import Kunci Awam…",
-  "settings.keysNotKey": "Fail itu bukan kunci awam OpenPGP (.asc)."
+  "settings.keysNotKey": "Fail itu bukan kunci awam OpenPGP (.asc).",
+  "signed.noAddress": "Ditandatangani, tetapi kunci tidak menyebut sebarang alamat pengirim",
+  "signed.partOnly": "Hanya sebahagian mesej ini ditandatangani (oleh {email}); selebihnya tidak"
 }

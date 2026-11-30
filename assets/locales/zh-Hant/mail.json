@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "查詢連結網域的註冊時間",
   "settings.rdapHint": "預設關閉。開啟後，郵件會透過 RDAP（使用 IANA 的註冊伺服器清單）向各網域的註冊管理機構查詢可疑郵件或新寄件者的網域何時註冊，並對僅註冊幾天的網域發出警告。只傳送網域名稱，絕不傳送位址、郵件內容或你的身分。",
   "signed.checking": "正在檢查簽章…",
-  "signed.valid": "已簽章（{kind}）",
   "signed.validBy": "由 {email} 簽章（{kind}）",
   "signed.notSender": "由 {email} 簽章，而非寄件者",
   "signed.unknownPgp": "使用你沒有的 OpenPGP 金鑰簽章",
@@ -597,5 +596,7 @@
   "settings.keysHint": "郵件使用這些公開金鑰檢查已簽章的郵件。金鑰只有在此匯入後才會生效。",
   "settings.keysNone": "還沒有金鑰。",
   "settings.keysImport": "匯入公開金鑰…",
-  "settings.keysNotKey": "該檔案不是 OpenPGP 公開金鑰（.asc）。"
+  "settings.keysNotKey": "該檔案不是 OpenPGP 公開金鑰（.asc）。",
+  "signed.noAddress": "已簽章，但金鑰中沒有寄件者的任何位址",
+  "signed.partOnly": "此郵件只有一部分已簽章（{email}），其餘部分沒有"
 }

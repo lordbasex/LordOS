@@ -630,7 +630,7 @@ static void on_connect(uint32_t cid, const char *json, size_t len) {
 
 /* ---- signature checks (mailsigc.c): lord-maild's sealed memfds go to lord-mailsig, never read here ---- */
 
-typedef struct { uint32_t id; int kind, mode, fds[3]; } SigReq;
+typedef struct { uint32_t id; int kind, mode, fds[3]; char from[256]; } SigReq;
 static int sig_running;
 
 static void *sig_thread(void *arg) {
@@ -639,7 +639,7 @@ static void *sig_thread(void *arg) {
     MailSigAnswer a;
     int content = -1;
     if (mailsig_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); a.status = MAILSIG_ERROR; snprintf(a.reason, sizeof a.reason, "helper"); }
-    else mailsig_run(helper, q->kind, q->mode, (int64_t)time(NULL), q->fds[0], q->fds[1], q->fds[2], &a, &content);
+    else mailsig_run(helper, q->kind, q->mode, (int64_t)time(NULL), q->from, q->fds[0], q->fds[1], q->fds[2], &a, &content);
     /* the content of an opaque message is not shown yet (docs/MAIL.md "Signatures"): only the answer goes back */
     if (content >= 0) close(content);
     char j[MAILSIG_LINE_MAX + 128];
@@ -654,7 +654,9 @@ static void *sig_thread(void *arg) {
 static void on_sigcheck(DocMsg *m) {
     JDoc d;
     int kind = 0, mode = 0, keys = 0;
+    char from[256] = "";
     if (m->json && !json_parse(m->json, m->len, &d, NULL, 0)) {
+        mailsig_email_norm(json_str(d.root, "from"), from, sizeof from);   /* anything else: "" ("-" for the helper) */
         const char *k = json_str(d.root, "kind"), *md = json_str(d.root, "mode");
         kind = k && !strcmp(k, "pgp") ? MAILSIG_PGP : k && !strcmp(k, "smime") ? MAILSIG_SMIME : 0;
         mode = md && !strcmp(md, "detached") ? MAILSIG_DETACHED : md && !strcmp(md, "clear") ? MAILSIG_CLEAR : md && !strcmp(md, "opaque") ? MAILSIG_OPAQUE : 0;
@@ -672,6 +674,7 @@ static void on_sigcheck(DocMsg *m) {
         return;
     }
     q->id = m->h.id;
+    snprintf(q->from, sizeof q->from, "%s", from);
     q->kind = kind;
     q->mode = mode;
     int k = 0;

@@ -3,7 +3,7 @@
  *
  * lord-server (mail/mailsigc.c) starts it from the fixed path next to it, with no arguments and an empty environment,
  * for one check, and gives it only descriptors:
- *   fd 0  the request line (mailsigp.h): "<pgp|smime> <detached|clear|opaque> <unix time>\n"
+ *   fd 0  the request line (mailsigp.h): "<pgp|smime> <detached|clear|opaque> <unix time> <From address|->\n"
  *   fd 3  the signed data: the first part of a multipart/signed (CRLF lines), a clearsigned text, or an opaque
  *         S/MIME message's DER (sealed memfd, at most 32 MB)
  *   fd 4  the detached signature (sealed memfd, at most 512 KB; empty otherwise)
@@ -87,7 +87,7 @@ static int fail(int status, const char *reason) {
 
 /* ---- OpenPGP ---- */
 
-static int check_pgp(int mode, int64_t now, const char *data, size_t dl, const char *sig, size_t sl, const char *keys, size_t kl) {
+static int check_pgp(int mode, int64_t now, const char *from, const char *data, size_t dl, const char *sig, size_t sl, const char *keys, size_t kl) {
     PgpKeyring kr = { 0 };
     if (kl && pgp_keyring_add_untrusted(&kr, keys, kl, now)) { /* keys that don't parse are simply not there */ }
     char err[160], who[41];
@@ -98,14 +98,21 @@ static int check_pgp(int mode, int64_t now, const char *data, size_t dl, const c
         r = pgp_verify_clearsigned_who(&kr, data, dl, now, &body, &bl, err, sizeof err, who);
         free(body);
     } else r = pgp_verify_detached_who(&kr, data, dl, sig, sl, now, err, sizeof err, who);
-    pgp_keyring_free(&kr);
     MailSigAnswer a = { .kind = MAILSIG_PGP };
     if (r > 0) {
         a.status = MAILSIG_VALID;
         for (int i = 0; i < 40; i++) a.id[i] = (char)(who[i] >= 'A' && who[i] <= 'F' ? who[i] + 32 : who[i]);
         a.id[40] = 0;
+        /* the address the key vouches for: the From address if it is one of its certified user IDs, else the first */
+        const PgpKey *k = pgp_keyring_find(&kr, a.id);
+        for (int i = 0; k && i < k->nemails; i++) {
+            if (from[0] && !strcmp(k->emails[i], from)) { snprintf(a.email, sizeof a.email, "%s", from); break; }
+            if (!a.email[0]) snprintf(a.email, sizeof a.email, "%s", k->emails[i]);
+        }
+        pgp_keyring_free(&kr);
         return say(&a);
     }
+    pgp_keyring_free(&kr);
     if (r == 0) {
         /* no key of the person's could check it (or theirs is expired, revoked or not for signing) */
         a.status = MAILSIG_UNKNOWN;
@@ -116,7 +123,7 @@ static int check_pgp(int mode, int64_t now, const char *data, size_t dl, const c
 
 /* ---- S/MIME ---- */
 
-static void signer_info(CMS_ContentInfo *cms, MailSigAnswer *a) {
+static void signer_info(CMS_ContentInfo *cms, const char *from, MailSigAnswer *a) {
     STACK_OF(X509) *signers = CMS_get0_signers(cms);
     X509 *c = signers && sk_X509_num(signers) > 0 ? sk_X509_value(signers, 0) : NULL;
     if (c) {
@@ -124,20 +131,20 @@ static void signer_info(CMS_ContentInfo *cms, MailSigAnswer *a) {
         unsigned int ml = 0;
         if (X509_digest(c, EVP_sha256(), md, &ml) && ml == 32)
             for (unsigned i = 0; i < 32; i++) snprintf(a->id + i * 2, 3, "%02x", md[i]);
+        /* the certificate's addresses: the From address if it is one of them, else the first */
         STACK_OF(OPENSSL_STRING) *em = X509_get1_email(c);
-        if (em && sk_OPENSSL_STRING_num(em) > 0) {
-            const char *e = sk_OPENSSL_STRING_value(em, 0);
-            if (e && strlen(e) < sizeof a->email) {
-                snprintf(a->email, sizeof a->email, "%s", e);
-                for (char *p = a->email; *p; p++) if (*p >= 'A' && *p <= 'Z') *p = (char)(*p + 32);
-            }
+        for (int i = 0; em && i < sk_OPENSSL_STRING_num(em); i++) {
+            char e[256];
+            if (!mailsig_email_norm(sk_OPENSSL_STRING_value(em, i), e, sizeof e)) continue;
+            if (from[0] && !strcmp(e, from)) { snprintf(a->email, sizeof a->email, "%s", e); break; }
+            if (!a->email[0]) snprintf(a->email, sizeof a->email, "%s", e);
         }
         X509_email_free(em);
     }
     sk_X509_free(signers);
 }
 
-static int check_smime(int mode, int64_t now, const char *data, size_t dl, const char *sig, size_t sl, const char *ca, size_t cl) {
+static int check_smime(int mode, int64_t now, const char *from, const char *data, size_t dl, const char *sig, size_t sl, const char *ca, size_t cl) {
     const char *der = mode == MAILSIG_OPAQUE ? data : sig;
     size_t derl = mode == MAILSIG_OPAQUE ? dl : sl;
     const unsigned char *p = (const unsigned char *)der;
@@ -159,7 +166,7 @@ static int check_smime(int mode, int64_t now, const char *data, size_t dl, const
     /* 1. the signature over the content, by the certificate it carries (no chain yet) */
     int intact = CMS_verify(cms, NULL, store, in, out, CMS_BINARY | CMS_NO_SIGNER_CERT_VERIFY) == 1;
     ERR_clear_error();
-    if (intact) signer_info(cms, &a);      /* the signers are known once CMS_verify found their certificates */
+    if (intact) signer_info(cms, from, &a);      /* the signers are known once CMS_verify found their certificates */
     int r;
     if (!intact) r = fail(MAILSIG_INVALID, "bad-signature");
     else {
@@ -205,7 +212,7 @@ int main(int argc, char **argv) {
     };
     sandbox_apply_helper(&cfg);
 
-    char req[80];
+    char req[400];
     size_t rn = 0;
     while (rn < sizeof req - 1) {
         ssize_t r = read(0, req + rn, 1);
@@ -216,7 +223,8 @@ int main(int argc, char **argv) {
     req[rn] = 0;
     int kind, mode;
     int64_t now;
-    if (mailsig_request_parse(req, &kind, &mode, &now)) return fail(MAILSIG_ERROR, "request");
+    char from[256];
+    if (mailsig_request_parse(req, &kind, &mode, &now, from, sizeof from)) return fail(MAILSIG_ERROR, "request");
 
     size_t dl = 0, sl = 0, kl = 0, cl = 0;
     char *data = slurp(3, MAILSIG_DATA_MAX, &dl);
@@ -225,8 +233,8 @@ int main(int argc, char **argv) {
     char *ca = kind == MAILSIG_SMIME ? slurp(6, MAILSIG_CA_MAX, &cl) : NULL;
     int r;
     if (!data || (mode == MAILSIG_DETACHED && !sig) || (kind == MAILSIG_PGP && !keys) || (kind == MAILSIG_SMIME && !ca)) r = fail(MAILSIG_ERROR, "too-large");
-    else if (kind == MAILSIG_PGP) r = check_pgp(mode, now, data, dl, sig, sl, keys, kl);
-    else r = check_smime(mode, now, data, dl, sig, sl, ca, cl);
+    else if (kind == MAILSIG_PGP) r = check_pgp(mode, now, from, data, dl, sig, sl, keys, kl);
+    else r = check_smime(mode, now, from, data, dl, sig, sl, ca, cl);
     free(data); free(sig); free(keys); free(ca);
     return r;
 }

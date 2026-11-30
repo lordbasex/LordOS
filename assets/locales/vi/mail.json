@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "Tra cứu tuổi của tên miền trong liên kết",
   "settings.rdapHint": "Tắt theo mặc định. Khi bật, Thư hỏi cơ quan đăng ký của từng tên miền (qua RDAP, theo danh sách máy chủ đăng ký của IANA) xem tên miền của thư đáng ngờ hoặc người gửi mới được đăng ký khi nào, và cảnh báo những tên miền chỉ mới vài ngày. Chỉ tên miền được gửi đi, không bao giờ gửi địa chỉ, thư hay danh tính của bạn.",
   "signed.checking": "Đang kiểm tra chữ ký…",
-  "signed.valid": "Đã ký ({kind})",
   "signed.validBy": "Được ký bởi {email} ({kind})",
   "signed.notSender": "Được ký bởi {email}, không phải người gửi",
   "signed.unknownPgp": "Được ký bằng khóa OpenPGP bạn không có",
@@ -597,5 +596,7 @@
   "settings.keysHint": "Thư kiểm tra thư đã ký bằng các khóa công khai này. Một khóa chỉ có hiệu lực sau khi bạn nhập vào đây.",
   "settings.keysNone": "Chưa có khóa nào.",
   "settings.keysImport": "Nhập khóa công khai…",
-  "settings.keysNotKey": "Tệp đó không phải khóa công khai OpenPGP (.asc)."
+  "settings.keysNotKey": "Tệp đó không phải khóa công khai OpenPGP (.asc).",
+  "signed.noAddress": "Đã ký, nhưng khóa không nêu địa chỉ nào của người gửi",
+  "signed.partOnly": "Chỉ một phần thư được ký (bởi {email}); phần còn lại thì không"
 }

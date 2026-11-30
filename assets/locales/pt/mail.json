@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Consultar a idade dos domínios dos links",
   "settings.rdapHint": "Desativado por padrão. Ativado, o E-mail pergunta ao registro de cada domínio (por RDAP, com a lista de servidores de registro da IANA) quando os domínios de uma mensagem suspeita ou de um remetente novo foram registrados, e avisa dos que têm poucos dias. Só o nome do domínio é enviado, nunca o endereço, a mensagem ou quem você é.",
   "signed.checking": "Verificando a assinatura…",
-  "signed.valid": "Assinado ({kind})",
   "signed.validBy": "Assinado por {email} ({kind})",
   "signed.notSender": "Assinado por {email}, não pelo remetente",
   "signed.unknownPgp": "Assinado com uma chave OpenPGP que você não tem",
@@ -609,5 +608,7 @@
   "settings.keysHint": "O E-mail verifica as mensagens assinadas com estas chaves públicas. Uma chave só vale depois que você a importa aqui.",
   "settings.keysNone": "Nenhuma chave ainda.",
   "settings.keysImport": "Importar chave pública…",
-  "settings.keysNotKey": "Esse arquivo não é uma chave pública OpenPGP (.asc)."
+  "settings.keysNotKey": "Esse arquivo não é uma chave pública OpenPGP (.asc).",
+  "signed.noAddress": "Assinado, mas a chave não indica nenhum endereço do remetente",
+  "signed.partOnly": "Só uma parte desta mensagem está assinada (por {email}); o resto não"
 }

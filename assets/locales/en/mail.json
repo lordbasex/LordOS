@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Look up how old link domains are",
   "settings.rdapHint": "Off by default. When on, Mail asks each domain's registry (over RDAP, through IANA's list of registry servers) when the domains of a suspicious message or a new sender were registered, and warns about ones only days old. Only the domain name is sent, never the address, the message or who you are.",
   "signed.checking": "Checking the signature…",
-  "signed.valid": "Signed ({kind})",
   "signed.validBy": "Signed by {email} ({kind})",
   "signed.notSender": "Signed by {email}, not by the sender",
   "signed.unknownPgp": "Signed with an OpenPGP key you don't have",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Mail checks signed messages with these public keys. A key counts only after you import it here.",
   "settings.keysNone": "No key yet.",
   "settings.keysImport": "Import Public Key…",
-  "settings.keysNotKey": "That file is not an OpenPGP public key (.asc)."
+  "settings.keysNotKey": "That file is not an OpenPGP public key (.asc).",
+  "signed.noAddress": "Signed, but the key names none of the sender's addresses",
+  "signed.partOnly": "Only a part of this message is signed (by {email}); the rest is not"
 }

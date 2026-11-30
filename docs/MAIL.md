@@ -395,12 +395,15 @@ A sender is **verified** (a badge by the name) when SPF, DKIM for its own domain
 and the domain is one the person knows for it (the brand's own or learned, a known sender, two earlier messages, or a
 domain they correspond with).
 
-**Authentication-Results.** Only the topmost field whose authserv-id belongs to the person's provider counts: the
-registrable domain of the account's IMAP server, or of the "by" host of the topmost Received field that names a host
-(the provider's own hop; Gmail's internal hops say `by 2002:…`, an address, and are skipped). RFC 8601 §5 has the
-receiving server delete fields with its own authserv-id that arrive with the message, so the sender cannot forge that
-one; any other field is ignored. When none matches, authentication is unknown: no reason, no badge. A provider that does
-not strip forged fields would weaken this rule; it is the documented choice.
+**Authentication-Results.** Only the provider's own field counts. Reading the header top down, the fields above the
+first Received whose "by" clause names a host (parsed word by word, outside comments and quoted strings; Gmail's
+internal hops say `by 2002:…`, an address, and are passed over) were written by the person's provider: nothing can be
+added above them after delivery. The topmost Authentication-Results among them counts only when its authserv-id is
+exactly that host, or exactly the known authserv-id of the account's provider (a short fixed table by IMAP server:
+`imap.gmail.com` → `mx.google.com`). Every field below came with the message and is ignored, whatever it says; a longer
+or shorter name (`evil.mx.provider.example`, `mx.provider.example.evil`) never matches. When nothing matches,
+authentication is unknown: no reason, no badge. RFC 8601 §5 also has the receiving server delete fields with its own
+authserv-id that arrive with the message.
 
 **The person's history** is read from the mail cache when the message opens (`store_scam_history`, at most 300,000
 messages): Contacts, the recipients of the Sent folders, answered senders, earlier mail from the address and from each
@@ -432,14 +435,25 @@ at a time) and opens the message again. Nothing is looked up while a message ope
 
 A received message signed with OpenPGP (PGP/MIME `multipart/signed`, RFC 3156, or a clearsigned text) or S/MIME
 (`multipart/signed` with `application/pkcs7-signature`, or opaque `application/pkcs7-mime; smime-type=signed-data`,
-RFC 8551) shows a badge under its header: **✓ Signed by …** (green), **Signed with a key you don't have** / **with a
-certificate this computer doesn't trust** (grey), **⚠ Signed by someone else, not the sender** (the certificate's address
-is not the From address), **⚠ The signature doesn't match** (red), or **could not be checked**. A click shows the key's
-fingerprint (or the certificate's SHA-256).
+RFC 8551) shows a badge under its header (`apps/mail/safetymodel.js` `signedState`):
+
+- **✓ Signed by <address>** (green) only when the signature verifies, the key or certificate vouches for the **From
+  address itself** (an OpenPGP user ID with a verified self-certification and no verified revocation, or one of the
+  certificate's addresses; compared case-insensitively), and the signature covers **the whole message**;
+- **⚠ Signed by <address>, not by the sender** or **⚠ the key names none of the sender's addresses** otherwise;
+- **Only a part of this message is signed** when the signed part sits next to unsigned ones (`sigdetect.c`: only a
+  root multipart/signed, a root opaque S/MIME message, or a single clearsigned text with nothing but blank space around
+  its armor vouch for the whole message, so unsigned text can never borrow the badge);
+- **Signed with a key you don't have** / **with a certificate this computer doesn't trust** (grey), **⚠ The signature
+  doesn't match** (red), or **could not be checked**.
+
+A click shows the key's fingerprint (or the certificate's SHA-256). `lord-mailsig` gets the message's From address in its
+request line and answers with that address when the key or certificate names it, otherwise with the first address it
+names.
 
 - **Who checks.** Not `lord-maild` and not `lord-server`: **`lord-mailsig`** (`server/src/mail/mailsig.c`), a sandboxed
   helper started by `lord-server` for one check (`mailsigc.c`) from the fixed path next to it, with no arguments and an
-  empty environment. It gets only descriptors: the request line (fd 0), the signed data, the signature and the person's
+  empty environment. It gets only descriptors: the request line (fd 0: kind, mode, time and the From address), the signed data, the signature and the person's
   OpenPGP keys as sealed memfds that `lord-maild` made (fds 3–5), the system's CA bundle opened read-only by
   `lord-server` (fd 6) and an empty memfd for an opaque message's content (fd 7); it answers one line on fd 1. It
   applies `sandbox_apply_helper` (scope `lordos-mailsig`, 64 MB, no extra syscalls: no network, no files, no exec, no

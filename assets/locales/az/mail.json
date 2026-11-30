@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Keçid domenlərinin yaşını yoxla",
   "settings.rdapHint": "Defolt olaraq söndürülüb. Aktiv olduqda Poçt şübhəli məktubun və ya yeni göndərənin domenlərinin nə vaxt qeydiyyatdan keçdiyini hər domenin reyestrindən (RDAP ilə, IANA-nın reyestr serverləri siyahısı vasitəsilə) soruşur və cəmi bir neçə günlük olanlar barədə xəbərdarlıq edir. Yalnız domen adı göndərilir, heç vaxt ünvan, məktub və ya kim olduğunuz yox.",
   "signed.checking": "İmza yoxlanılır…",
-  "signed.valid": "İmzalanıb ({kind})",
   "signed.validBy": "{email} tərəfindən imzalanıb ({kind})",
   "signed.notSender": "Göndərən deyil, {email} tərəfindən imzalanıb",
   "signed.unknownPgp": "Sizdə olmayan OpenPGP açarı ilə imzalanıb",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Poçt imzalı məktubları bu açıq açarlarla yoxlayır. Açar yalnız burada idxal edildikdən sonra nəzərə alınır.",
   "settings.keysNone": "Hələ açar yoxdur.",
   "settings.keysImport": "Açıq açarı idxal et…",
-  "settings.keysNotKey": "Bu fayl OpenPGP açıq açarı (.asc) deyil."
+  "settings.keysNotKey": "Bu fayl OpenPGP açıq açarı (.asc) deyil.",
+  "signed.noAddress": "İmzalanıb, amma açar göndərənin heç bir ünvanını göstərmir",
+  "signed.partOnly": "Məktubun yalnız bir hissəsi imzalanıb ({email}); qalanı yox"
 }

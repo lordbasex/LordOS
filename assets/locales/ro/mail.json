@@ -609,7 +609,6 @@
   "settings.rdapSwitch": "Verifică vechimea domeniilor din linkuri",
   "settings.rdapHint": "Dezactivat implicit. Activat, Mail întreabă registrul fiecărui domeniu (prin RDAP, cu lista de servere de registru a IANA) când au fost înregistrate domeniile unui mesaj suspect sau ale unui expeditor nou și avertizează despre cele vechi de câteva zile. Se trimite doar numele domeniului, niciodată adresa, mesajul sau cine sunteți.",
   "signed.checking": "Se verifică semnătura…",
-  "signed.valid": "Semnat ({kind})",
   "signed.validBy": "Semnat de {email} ({kind})",
   "signed.notSender": "Semnat de {email}, nu de expeditor",
   "signed.unknownPgp": "Semnat cu o cheie OpenPGP pe care nu o aveți",
@@ -621,5 +620,7 @@
   "settings.keysHint": "Mail verifică mesajele semnate cu aceste chei publice. O cheie contează doar după ce o importați aici.",
   "settings.keysNone": "Nicio cheie încă.",
   "settings.keysImport": "Importă cheie publică…",
-  "settings.keysNotKey": "Fișierul nu este o cheie publică OpenPGP (.asc)."
+  "settings.keysNotKey": "Fișierul nu este o cheie publică OpenPGP (.asc).",
+  "signed.noAddress": "Semnat, dar cheia nu indică nicio adresă a expeditorului",
+  "signed.partOnly": "Doar o parte a mesajului este semnată (de {email}); restul nu"
 }

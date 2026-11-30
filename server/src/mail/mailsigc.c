@@ -56,12 +56,12 @@ static int usable(int fd, size_t max) {
     return lseek(fd, 0, SEEK_SET) == 0;
 }
 
-int mailsig_run(const char *helper, int kind, int mode, int64_t now, int data_fd, int sig_fd, int keys_fd,
+int mailsig_run(const char *helper, int kind, int mode, int64_t now, const char *from, int data_fd, int sig_fd, int keys_fd,
                 MailSigAnswer *ans, int *content_fd) {
-    return mailsig_run_ca(helper, kind, mode, now, data_fd, sig_fd, keys_fd, -1, ans, content_fd);
+    return mailsig_run_ca(helper, kind, mode, now, from, data_fd, sig_fd, keys_fd, -1, ans, content_fd);
 }
 
-int mailsig_run_ca(const char *helper, int kind, int mode, int64_t now, int data_fd, int sig_fd, int keys_fd, int ca_fd,
+int mailsig_run_ca(const char *helper, int kind, int mode, int64_t now, const char *from, int data_fd, int sig_fd, int keys_fd, int ca_fd,
                    MailSigAnswer *ans, int *content_fd) {
     memset(ans, 0, sizeof *ans);
     ans->status = MAILSIG_ERROR;
@@ -116,8 +116,8 @@ int mailsig_run_ca(const char *helper, int kind, int mode, int64_t now, int data
         if (e) { pid = 0; goto done; }
     }
     {
-        char req[80];
-        mailsig_request_line(kind, mode, now, req, sizeof req);
+        char req[400];
+        mailsig_request_line(kind, mode, now, from, req, sizeof req);
         if (write(inp[1], req, strlen(req)) != (ssize_t)strlen(req)) goto done;
         close(inp[1]); inp[1] = -1;
         char line[MAILSIG_LINE_MAX + 2];

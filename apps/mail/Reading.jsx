@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { HtmlView, TextView } from './HtmlView.jsx';
 import { Sheet } from './Setup.jsx';
 import { listDate, fullDate, addrShort, formatSize, openPath, revealPath, safeName } from './util.js';
-import { banner as safetyBanner, blocks as safetyBlocks, trackerNote } from './safetymodel.js';
+import { banner as safetyBanner, blocks as safetyBlocks, trackerNote, signedState } from './safetymodel.js';
 
 function Banner({ color, children }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: color }}>{children}</View>;
@@ -165,17 +165,9 @@ function SignedBadge({ msg }) {
     return () => { live = false; };
   }, [msg.uid, msg.folder, msg.acct]);
   if (!msg.sig) return null;
-  const kind = msg.sig.kind === 'smime' ? 'S/MIME' : 'OpenPGP';
-  const from = (msg.from?.[0]?.email || '').toLowerCase();
-  let text, color;
-  if (!res) { text = t('mail.signed.checking'); color = th.textDim; }
-  else if (res.status === 'valid' || res.status === 'unknown') {
-    const other = res.email && from && res.email !== from;
-    if (other) { text = `⚠ ${t('mail.signed.notSender', { email: res.email })}`; color = '#ff9f0a'; }
-    else if (res.status === 'valid') { text = `✓ ${res.email ? t('mail.signed.validBy', { email: res.email, kind }) : t('mail.signed.valid', { kind })}`; color = '#30a46c'; }
-    else { text = t(msg.sig.kind === 'smime' ? 'mail.signed.unknownSmime' : 'mail.signed.unknownPgp'); color = th.textDim; }
-  } else if (res.status === 'invalid') { text = `⚠ ${t('mail.signed.invalid')}`; color = '#ff453a'; }
-  else { text = t('mail.signed.error'); color = th.textDim; }
+  const st = signedState(msg, res);
+  const color = { ok: '#30a46c', warn: '#ff9f0a', bad: '#ff453a', dim: th.textDim }[st.tone];
+  const text = `${st.tone === 'ok' ? '✓ ' : st.tone === 'warn' || st.tone === 'bad' ? '⚠ ' : ''}${t(st.key, st.params)}`;
   return (
     <View style={{ gap: 2 }}>
       <Text onClick={() => setMore((v) => !v)} style={{ fontSize: 12, color, textAlign: 'start' }}>{text}</Text>

@@ -19,6 +19,10 @@ typedef struct {
     int64_t created, expires;           /* expires 0: never */
     int revoked, can_sign, primary;
     int bound;                          /* a self-signature (primary) or binding (subkey) was read; verified if untrusted */
+    /* (untrusted keyrings only) the addresses of the user IDs with a verified certification and no verified
+     * revocation, lower case; a subkey gets its primary key's */
+    char emails[4][128];
+    int nemails;
 } PgpKey;
 
 typedef struct {
@@ -54,6 +58,9 @@ int  pgp_verify_clearsigned_who(const PgpKeyring *kr, const char *msg, size_t le
                                 char **body, size_t *body_len, char *err, size_t errlen, char *who);
 int  pgp_verify_detached_who(const PgpKeyring *kr, const char *data, size_t len, const char *sig, size_t siglen, int64_t now,
                              char *err, size_t errlen, char *who);
+
+/* The key with this fingerprint (40 hex digits, any case), or NULL. */
+const PgpKey *pgp_keyring_find(const PgpKeyring *kr, const char *fpr_hex);
 
 /* Keeps only the primary keys whose fingerprint (40 hex digits, any case) is one of fprs, with their subkeys; returns
  * how many primary keys are left. The other keys can't verify anything afterwards. */

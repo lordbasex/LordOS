@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Tarkista linkkien verkkotunnusten ikä",
   "settings.rdapHint": "Oletuksena pois päältä. Kun asetus on päällä, Posti kysyy kunkin verkkotunnuksen rekisteriltä (RDAP:llä, IANAn rekisteripalvelinluettelon kautta), milloin epäilyttävän viestin tai uuden lähettäjän verkkotunnukset rekisteröitiin, ja varoittaa vain päivien ikäisistä. Vain verkkotunnuksen nimi lähetetään, ei koskaan osoitetta, viestiä tai tietoa siitä, kuka olet.",
   "signed.checking": "Tarkistetaan allekirjoitusta…",
-  "signed.valid": "Allekirjoitettu ({kind})",
   "signed.validBy": "Allekirjoittanut {email} ({kind})",
   "signed.notSender": "Allekirjoittanut {email}, ei lähettäjä",
   "signed.unknownPgp": "Allekirjoitettu OpenPGP-avaimella, jota sinulla ei ole",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Posti tarkistaa allekirjoitetut viestit näillä julkisilla avaimilla. Avain lasketaan vasta, kun tuot sen tänne.",
   "settings.keysNone": "Ei vielä avaimia.",
   "settings.keysImport": "Tuo julkinen avain…",
-  "settings.keysNotKey": "Tiedosto ei ole OpenPGP-julkinen avain (.asc)."
+  "settings.keysNotKey": "Tiedosto ei ole OpenPGP-julkinen avain (.asc).",
+  "signed.noAddress": "Allekirjoitettu, mutta avain ei mainitse yhtään lähettäjän osoitetta",
+  "signed.partOnly": "Vain osa viestistä on allekirjoitettu ({email}); muu osa ei"
 }

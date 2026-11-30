@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Consultar la antigüedad de los dominios de los enlaces",
   "settings.rdapHint": "Desactivado por defecto. Si lo activás, Correo le pregunta al registro de cada dominio (por RDAP, con la lista de servidores de registro de la IANA) cuándo se registraron los dominios de un mensaje sospechoso o de un remitente nuevo, y avisa de los que tienen pocos días. Solo se envía el nombre del dominio, nunca la dirección, el mensaje ni quién sos.",
   "signed.checking": "Comprobando la firma…",
-  "signed.valid": "Firmado ({kind})",
   "signed.validBy": "Firmado por {email} ({kind})",
   "signed.notSender": "Firmado por {email}, no por el remitente",
   "signed.unknownPgp": "Firmado con una clave OpenPGP que no tenés",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Correo comprueba los mensajes firmados con estas claves públicas. Una clave cuenta solo después de importarla acá.",
   "settings.keysNone": "Todavía no hay claves.",
   "settings.keysImport": "Importar clave pública…",
-  "settings.keysNotKey": "Ese archivo no es una clave pública OpenPGP (.asc)."
+  "settings.keysNotKey": "Ese archivo no es una clave pública OpenPGP (.asc).",
+  "signed.noAddress": "Firmado, pero la clave no nombra ninguna dirección del remitente",
+  "signed.partOnly": "Solo una parte de este mensaje está firmada (por {email}); el resto no"
 }

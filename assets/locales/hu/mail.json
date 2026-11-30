@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Hivatkozások tartományai korának lekérdezése",
   "settings.rdapHint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolva a Levelezés megkérdezi az egyes tartományok nyilvántartóját (RDAP-on, az IANA nyilvántartó-szerverlistája alapján), mikor jegyezték be egy gyanús üzenet vagy új feladó tartományait, és figyelmeztet a csak néhány naposakra. Csak a tartománynév kerül elküldésre, soha a cím, az üzenet vagy az Ön kiléte.",
   "signed.checking": "Az aláírás ellenőrzése…",
-  "signed.valid": "Aláírva ({kind})",
   "signed.validBy": "Aláírta: {email} ({kind})",
   "signed.notSender": "Aláírta: {email}, nem a feladó",
   "signed.unknownPgp": "Olyan OpenPGP-kulccsal aláírva, amely nincs meg Önnek",
@@ -609,5 +608,7 @@
   "settings.keysHint": "A Levelezés ezekkel a nyilvános kulcsokkal ellenőrzi az aláírt üzeneteket. Egy kulcs csak az itteni importálás után számít.",
   "settings.keysNone": "Még nincs kulcs.",
   "settings.keysImport": "Nyilvános kulcs importálása…",
-  "settings.keysNotKey": "Ez a fájl nem OpenPGP nyilvános kulcs (.asc)."
+  "settings.keysNotKey": "Ez a fájl nem OpenPGP nyilvános kulcs (.asc).",
+  "signed.noAddress": "Aláírva, de a kulcs nem nevezi meg a feladó egyik címét sem",
+  "signed.partOnly": "Az üzenetnek csak egy része aláírt ({email}); a többi nem"
 }

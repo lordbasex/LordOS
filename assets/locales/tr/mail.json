@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Bağlantıdaki alan adlarının yaşını sorgula",
   "settings.rdapHint": "Varsayılan olarak kapalı. Açıkken Posta, şüpheli bir iletinin ya da yeni bir göndericinin alan adlarının ne zaman kaydedildiğini her alan adının kayıt kuruluşuna (RDAP ile, IANA'nın kayıt sunucuları listesiyle) sorar ve yalnızca birkaç günlük olanlar için uyarır. Yalnızca alan adı gönderilir; adres, ileti ya da kim olduğunuz asla gönderilmez.",
   "signed.checking": "İmza denetleniyor…",
-  "signed.valid": "İmzalı ({kind})",
   "signed.validBy": "{email} tarafından imzalandı ({kind})",
   "signed.notSender": "Gönderen değil, {email} tarafından imzalandı",
   "signed.unknownPgp": "Sizde olmayan bir OpenPGP anahtarıyla imzalanmış",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Posta imzalı iletileri bu ortak anahtarlarla denetler. Bir anahtar ancak buraya içe aktardıktan sonra geçerli olur.",
   "settings.keysNone": "Henüz anahtar yok.",
   "settings.keysImport": "Ortak Anahtarı İçe Aktar…",
-  "settings.keysNotKey": "Bu dosya bir OpenPGP ortak anahtarı (.asc) değil."
+  "settings.keysNotKey": "Bu dosya bir OpenPGP ortak anahtarı (.asc) değil.",
+  "signed.noAddress": "İmzalı, ancak anahtar gönderenin hiçbir adresini içermiyor",
+  "signed.partOnly": "Bu iletinin yalnızca bir bölümü imzalı ({email}); geri kalanı değil"
 }

@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "查询链接域名的注册时间",
   "settings.rdapHint": "默认关闭。开启后，邮件会通过 RDAP（使用 IANA 的注册服务器列表）向各域名的注册局查询可疑邮件或新发件人的域名何时注册，并对仅注册几天的域名发出警告。只发送域名，绝不发送地址、邮件内容或你的身份。",
   "signed.checking": "正在检查签名…",
-  "signed.valid": "已签名（{kind}）",
   "signed.validBy": "由 {email} 签名（{kind}）",
   "signed.notSender": "由 {email} 签名，而非发件人",
   "signed.unknownPgp": "使用你没有的 OpenPGP 密钥签名",
@@ -597,5 +596,7 @@
   "settings.keysHint": "邮件使用这些公钥检查已签名的邮件。密钥只有在此导入后才会生效。",
   "settings.keysNone": "还没有密钥。",
   "settings.keysImport": "导入公钥…",
-  "settings.keysNotKey": "该文件不是 OpenPGP 公钥（.asc）。"
+  "settings.keysNotKey": "该文件不是 OpenPGP 公钥（.asc）。",
+  "signed.noAddress": "已签名，但密钥中没有发件人的任何地址",
+  "signed.partOnly": "此邮件只有一部分已签名（{email}），其余部分没有"
 }

@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "Periksa usia domain tautan",
   "settings.rdapHint": "Mati secara bawaan. Jika aktif, Email menanyakan kepada registri setiap domain (lewat RDAP, dengan daftar server registri IANA) kapan domain dari pesan mencurigakan atau pengirim baru didaftarkan, lalu memperingatkan domain yang baru berumur beberapa hari. Hanya nama domain yang dikirim, tidak pernah alamat, pesan, atau identitas Anda.",
   "signed.checking": "Memeriksa tanda tangan…",
-  "signed.valid": "Ditandatangani ({kind})",
   "signed.validBy": "Ditandatangani oleh {email} ({kind})",
   "signed.notSender": "Ditandatangani oleh {email}, bukan oleh pengirim",
   "signed.unknownPgp": "Ditandatangani dengan kunci OpenPGP yang tidak Anda miliki",
@@ -597,5 +596,7 @@
   "settings.keysHint": "Email memeriksa pesan bertanda tangan dengan kunci publik ini. Kunci baru berlaku setelah Anda mengimpornya di sini.",
   "settings.keysNone": "Belum ada kunci.",
   "settings.keysImport": "Impor Kunci Publik…",
-  "settings.keysNotKey": "Berkas itu bukan kunci publik OpenPGP (.asc)."
+  "settings.keysNotKey": "Berkas itu bukan kunci publik OpenPGP (.asc).",
+  "signed.noAddress": "Ditandatangani, tetapi kunci tidak menyebut alamat pengirim mana pun",
+  "signed.partOnly": "Hanya sebagian pesan ini yang ditandatangani (oleh {email}); sisanya tidak"
 }

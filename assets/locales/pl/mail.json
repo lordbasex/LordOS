@@ -613,7 +613,6 @@
   "settings.rdapSwitch": "Sprawdzaj wiek domen w linkach",
   "settings.rdapHint": "Domyślnie wyłączone. Po włączeniu Poczta pyta rejestr każdej domeny (przez RDAP, według listy serwerów rejestrów IANA), kiedy zarejestrowano domeny podejrzanej wiadomości lub nowego nadawcy, i ostrzega przed tymi sprzed kilku dni. Wysyłana jest tylko nazwa domeny, nigdy adres, wiadomość ani to, kim jesteś.",
   "signed.checking": "Sprawdzanie podpisu…",
-  "signed.valid": "Podpisano ({kind})",
   "signed.validBy": "Podpisano przez {email} ({kind})",
   "signed.notSender": "Podpisano przez {email}, a nie przez nadawcę",
   "signed.unknownPgp": "Podpisano kluczem OpenPGP, którego nie masz",
@@ -625,5 +624,7 @@
   "settings.keysHint": "Poczta sprawdza podpisane wiadomości tymi kluczami publicznymi. Klucz liczy się dopiero po zaimportowaniu go tutaj.",
   "settings.keysNone": "Nie ma jeszcze kluczy.",
   "settings.keysImport": "Importuj klucz publiczny…",
-  "settings.keysNotKey": "Ten plik nie jest kluczem publicznym OpenPGP (.asc)."
+  "settings.keysNotKey": "Ten plik nie jest kluczem publicznym OpenPGP (.asc).",
+  "signed.noAddress": "Podpisano, ale klucz nie wskazuje żadnego adresu nadawcy",
+  "signed.partOnly": "Podpisana jest tylko część wiadomości (przez {email}); reszta nie"
 }

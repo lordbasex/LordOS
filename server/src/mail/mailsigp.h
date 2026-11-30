@@ -2,7 +2,8 @@
  * writes to lord-mailsig, the one answer line it writes back, and how lord-server reads that line strictly before
  * anything of it reaches lord-maild or Mail. Used by lord-mailsig (mailsig.c), lord-server (mailsigc.c) and the tests.
  *
- * Request (fd 0):  "<kind> <mode> <unix time>\n"   kind pgp | smime, mode detached | clear | opaque
+ * Request (fd 0):  "<kind> <mode> <unix time> <from>\n"   kind pgp | smime, mode detached | clear | opaque; from: the
+ *                  message's From address (lower case, plain characters) or "-"
  * Answer (fd 1):   "valid <kind> <id> <email>\n"   the signature verifies with a key the person has (pgp) or a
  *                                                  certificate that chains to the system's authorities (smime)
  *                  "unknown <kind> <id> <email>\n" it is intact, but the key is not in the person's keyring (pgp) or
@@ -10,7 +11,9 @@
  *                  "invalid <reason>\n"            it does not verify (changed, or made with another key)
  *                  "error <reason>\n"              it could not be checked (malformed, too large, unsupported)
  * <id> is the signing key's 40-hex-digit OpenPGP fingerprint, or the SHA-256 of the signer's certificate (64 hex
- * digits), or "-"; <email> the certificate's (or "-"); <reason> a short code [a-z-]. */
+ * digits), or "-"; <email> an address the key vouches for (an OpenPGP user ID with a verified self-certification and no
+ * verified revocation, or one of the certificate's addresses): the From address when it is one of them, else the first,
+ * else "-"; <reason> a short code [a-z-]. Mail shows "valid" only when <email> is the From address. */
 #ifndef LORD_MAIL_MAILSIGP_H
 #define LORD_MAIL_MAILSIGP_H
 
@@ -36,8 +39,10 @@ typedef struct {
 } MailSigAnswer;
 
 /* the request line; 0 ok */
-int  mailsig_request_parse(const char *line, int *kind, int *mode, int64_t *now);
-void mailsig_request_line(int kind, int mode, int64_t now, char *out, size_t cap);
+int  mailsig_request_parse(const char *line, int *kind, int *mode, int64_t *now, char *from, size_t fcap);
+void mailsig_request_line(int kind, int mode, int64_t now, const char *from, char *out, size_t cap);
+/* a plain address (letters, digits, . _ % + - and one @), lower-cased into out; 0 when it isn't one */
+int  mailsig_email_norm(const char *in, char *out, size_t cap);
 /* the answer line (written by the helper) */
 void mailsig_answer_line(const MailSigAnswer *a, char *out, size_t cap);
 /* read strictly: 0 ok; -1 anything else (unknown words, characters outside the allowed sets, wrong lengths, junk) */

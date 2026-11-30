@@ -1,6 +1,6 @@
 // mail_safety_model_test.mjs — apps/mail/safetymodel.js: the scam warning banner, Show anyway, blocked senders, reports.
 import assert from 'node:assert/strict';
-import { safetyKey, isShown, blocks, banner, withShown, withBlocked, withoutBlocked, withReport, trackerNote, MAX_SHOWN, MAX_BLOCKED, MAX_REPORTS, REASON_ORDER } from '../../apps/mail/safetymodel.js';
+import { signedState, safetyKey, isShown, blocks, banner, withShown, withBlocked, withoutBlocked, withReport, trackerNote, MAX_SHOWN, MAX_BLOCKED, MAX_REPORTS, REASON_ORDER } from '../../apps/mail/safetymodel.js';
 
 let n = 0;
 const ok = (c, m) => { assert.ok(c, m); n++; };
@@ -43,4 +43,17 @@ eq(rr.scamReports.length, MAX_REPORTS, 'reports bounded');
 eq(trackerNote({ html: { stats: { trackers: 2, tparams: 5, redirects: 1 } } }), { pixels: 2, params: 5, redirects: 1 }, 'tracker note');
 eq(trackerNote({ html: { stats: { trackers: -1, tparams: 'x' } } }), { pixels: 0, params: 0, redirects: 0 }, 'bad stats are 0');
 ok(REASON_ORDER.length === 21, 'every reason code of scam.h has a place');
+// signatures: valid only for the From address and the whole message
+const sm = (whole, email, status = 'valid') => signedState({ sig: { kind: 'pgp', whole }, from: [{ email: 'Ana@X.example' }] }, { status, email });
+eq(sm(true, 'ana@x.example').key, 'mail.signed.validBy', 'valid: From address, whole message');
+eq(sm(true, 'ANA@x.example').tone, 'ok', 'address case folded');
+eq(sm(true, 'boss@bank.example').key, 'mail.signed.notSender', 'another address: not the sender');
+eq(sm(true, '').key, 'mail.signed.noAddress', 'no address: never valid');
+eq(sm(true, undefined).tone, 'warn', 'missing address: warning');
+eq(sm(false, 'ana@x.example').key, 'mail.signed.partOnly', 'a signed part: never the whole message');
+eq(sm(undefined, 'ana@x.example').key, 'mail.signed.partOnly', 'scope unknown: a part');
+eq(sm(true, 'ana@x.example', 'invalid').tone, 'bad', 'invalid');
+eq(sm(true, 'ana@x.example', 'unknown').key, 'mail.signed.unknownPgp', 'unknown key');
+eq(signedState({ sig: { kind: 'smime', whole: true }, from: [] }, { status: 'valid', email: 'a@b.example' }).key, 'mail.signed.notSender', 'no From: not valid');
+eq(signedState({ uid: 1 }, null), null, 'not signed');
 console.log(`mail-safety-model-test: ${n} checks ok`);

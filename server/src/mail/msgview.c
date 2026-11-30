@@ -9,6 +9,7 @@
 #include "scam.h"
 #include "rdap.h"
 #include "mailsigp.h"
+#include "sigdetect.h"
 #include "urlclean.h"
 
 #include <ctype.h>
@@ -360,44 +361,11 @@ static Open *open_for(uint32_t id, const JVal *args);
 
 /* ---- signatures (mailsigd.c, docs/MAIL.md "Signatures") ---- */
 
-/* a signed message: OpenPGP or S/MIME multipart/signed (the signed part and the signature), S/MIME signed-data (one
- * part), or a clearsigned OpenPGP text; 1 with the kind, the mode and the parts' indexes */
-static int sig_detect(const MimeMsg *mm, int *kind, int *mode, int *pa, int *pb) {
-    for (int i = 0; i < mm->nparts; i++) {
-        const MimePart *p = &mm->parts[i];
-        if (!strcmp(p->type, "multipart") && !strcmp(p->subtype, "signed")) {
-            char proto[80] = "";
-            char ct[600];
-            if (mime_header(p->hdr, p->hlen, "Content-Type", ct, sizeof ct)) mime_param(ct, "protocol", proto, sizeof proto);
-            for (char *c = proto; *c; c++) *c = (char)tolower((unsigned char)*c);
-            int k = !strcmp(proto, "application/pgp-signature") ? MAILSIG_PGP :
-                    !strcmp(proto, "application/pkcs7-signature") || !strcmp(proto, "application/x-pkcs7-signature") ? MAILSIG_SMIME : 0;
-            int a = -1, b = -1;
-            for (int j = i + 1; j < mm->nparts; j++) if (mm->parts[j].parent == i) { if (a < 0) a = j; else { b = j; break; } }
-            if (k && a >= 0 && b >= 0) { *kind = k; *mode = MAILSIG_DETACHED; *pa = a; *pb = b; return 1; }
-        }
-        if (!strcmp(p->type, "application") && (!strcmp(p->subtype, "pkcs7-mime") || !strcmp(p->subtype, "x-pkcs7-mime"))) {
-            char ct[600], st[40] = "";
-            if (mime_header(p->hdr, p->hlen, "Content-Type", ct, sizeof ct)) mime_param(ct, "smime-type", st, sizeof st);
-            for (char *c = st; *c; c++) *c = (char)tolower((unsigned char)*c);
-            if (!strcmp(st, "signed-data")) { *kind = MAILSIG_SMIME; *mode = MAILSIG_OPAQUE; *pa = i; *pb = -1; return 1; }
-        }
-        if (!strcmp(p->type, "text") && !strcmp(p->subtype, "plain") && !is_attachment(p) && p->blen > 34 && p->blen < (4u << 20)) {
-            size_t n;
-            char *t = mime_decode_body(p, &n);
-            static const char head[] = "-----BEGIN PGP SIGNED MESSAGE-----";
-            const char *x = t;
-            while (x && (*x == ' ' || *x == '\r' || *x == '\n')) x++;
-            int clear = x && !strncmp(x, head, sizeof head - 1);
-            free(t);
-            if (clear) { *kind = MAILSIG_PGP; *mode = MAILSIG_CLEAR; *pa = i; *pb = -1; return 1; }
-        }
-    }
-    return 0;
-}
+static int sig_detect(const MimeMsg *mm, int *kind, int *mode, int *pa, int *pb) { return mime_sig_detect(mm, kind, mode, pa, pb); }
 
-int msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **data, size_t *dl, char **sig, size_t *sl) {
+int msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **data, size_t *dl, char **sig, size_t *sl, char *from, size_t fcap) {
     *data = *sig = NULL;
+    if (fcap) from[0] = 0;
     *dl = *sl = 0;
     pthread_mutex_lock(&open_mu);
     Open *o = open_for(id, args);
@@ -405,6 +373,18 @@ int msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **da
     int a, b;
     if (!sig_detect(o->mm, kind, mode, &a, &b)) { pthread_mutex_unlock(&open_mu); reply_err(id, "not-signed", ""); return -1; }
     const MimePart *pa = &o->mm->parts[a];
+    {
+        /* the message's From address: the helper names the key's address that matches it */
+        const char *h;
+        const char *bd;
+        size_t hl, bl;
+        mime_split(o->raw, o->len, &h, &hl, &bd, &bl);
+        char *v = mime_header_dup(h, hl, "From");
+        MimeAddr *ad = v ? calloc(1, sizeof *ad) : NULL;
+        if (v && ad) { if (strlen(v) > 4000) v[4000] = 0; if (mime_addrs(v, ad, 1) == 1 && fcap) snprintf(from, fcap, "%s", ad->email); }
+        free(ad);
+        free(v);
+    }
     if (*mode == MAILSIG_DETACHED) {
         /* the signed part exactly as sent, with CRLF line ends (RFC 1847, 3156, 8551) */
         size_t n = (size_t)(pa->body + pa->blen - pa->hdr);
@@ -560,10 +540,10 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
     free(scan_text);
     for (int i = 0; i < nlink_hosts; i++) free(link_hosts[i]);
     {
-        int sk, sm, sa, sb;
-        if (sig_detect(o->mm, &sk, &sm, &sa, &sb))
-            jb_printf(&b, ",\"sig\":{\"kind\":\"%s\",\"mode\":\"%s\"}", sk == MAILSIG_SMIME ? "smime" : "pgp",
-                      sm == MAILSIG_CLEAR ? "clear" : sm == MAILSIG_OPAQUE ? "opaque" : "detached");
+        int sk, sm, sa, sb, scope = sig_detect(o->mm, &sk, &sm, &sa, &sb);
+        if (scope)
+            jb_printf(&b, ",\"sig\":{\"kind\":\"%s\",\"mode\":\"%s\",\"whole\":%s}", sk == MAILSIG_SMIME ? "smime" : "pgp",
+                      sm == MAILSIG_CLEAR ? "clear" : sm == MAILSIG_OPAQUE ? "opaque" : "detached", scope == SIGD_WHOLE ? "true" : "false");
     }
     if (ci >= 0) {
         jb_printf(&b, ",\"invite\":{\"idx\":%d,\"method\":", ci);

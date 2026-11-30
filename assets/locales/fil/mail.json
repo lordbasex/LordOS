@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Alamin kung gaano katanda ang mga domain ng link",
   "settings.rdapHint": "Naka-off bilang default. Kapag naka-on, tinatanong ng Mail ang registry ng bawat domain (sa RDAP, gamit ang listahan ng IANA ng mga registry server) kung kailan nairehistro ang mga domain ng kahina-hinalang mensahe o bagong nagpadala, at nagbababala sa mga ilang araw pa lang. Pangalan lang ng domain ang ipinapadala, hindi kailanman ang address, ang mensahe o kung sino ka.",
   "signed.checking": "Sinusuri ang lagda…",
-  "signed.valid": "May lagda ({kind})",
   "signed.validBy": "Nilagdaan ni {email} ({kind})",
   "signed.notSender": "Nilagdaan ni {email}, hindi ng nagpadala",
   "signed.unknownPgp": "Nilagdaan gamit ang OpenPGP key na wala sa iyo",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Sinusuri ng Mail ang mga mensaheng may lagda gamit ang mga public key na ito. Bibilang lang ang isang key kapag na-import mo na rito.",
   "settings.keysNone": "Wala pang key.",
   "settings.keysImport": "I-import ang Public Key…",
-  "settings.keysNotKey": "Hindi OpenPGP public key (.asc) ang file na iyon."
+  "settings.keysNotKey": "Hindi OpenPGP public key (.asc) ang file na iyon.",
+  "signed.noAddress": "May lagda, pero walang address ng nagpadala ang key",
+  "signed.partOnly": "Bahagi lang ng mensaheng ito ang may lagda (ni {email}); ang iba ay wala"
 }

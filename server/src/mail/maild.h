@@ -281,7 +281,7 @@ void key_import(uint32_t id, const JVal *args, const int *fds, int nfds);
 void key_list(uint32_t id);
 void key_remove(uint32_t id, const JVal *args);
 /* the signed parts of an opened message (msgview.c): 0 with malloc'd copies, or -1 after answering the request */
-int  msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **data, size_t *dl, char **sig, size_t *sl);
+int  msg_sig_parts(uint32_t id, const JVal *args, int *kind, int *mode, char **data, size_t *dl, char **sig, size_t *sl, char *from, size_t fcap);
 
 /* ---- images (mimg.c, stb_image) ---- */
 uint32_t *img_decode(const unsigned char *data, size_t len, int maxw, int maxh, int *w, int *h);

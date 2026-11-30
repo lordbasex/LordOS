@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "링크 도메인의 등록 시기 조회",
   "settings.rdapHint": "기본적으로 꺼져 있습니다. 켜면 메일이 의심스러운 메시지나 새 발신자의 도메인이 언제 등록되었는지 각 도메인의 등록 기관(RDAP, IANA의 등록 서버 목록 사용)에 묻고, 며칠밖에 되지 않은 도메인을 경고합니다. 도메인 이름만 보내며 주소, 메시지, 사용자 정보는 보내지 않습니다.",
   "signed.checking": "서명 확인 중…",
-  "signed.valid": "서명됨({kind})",
   "signed.validBy": "{email}이(가) 서명함({kind})",
   "signed.notSender": "발신자가 아닌 {email}이(가) 서명함",
   "signed.unknownPgp": "가지고 있지 않은 OpenPGP 키로 서명됨",
@@ -597,5 +596,7 @@
   "settings.keysHint": "메일은 이 공개 키로 서명된 메시지를 확인합니다. 키는 여기서 가져온 후에만 사용됩니다.",
   "settings.keysNone": "아직 키가 없습니다.",
   "settings.keysImport": "공개 키 가져오기…",
-  "settings.keysNotKey": "이 파일은 OpenPGP 공개 키(.asc)가 아닙니다."
+  "settings.keysNotKey": "이 파일은 OpenPGP 공개 키(.asc)가 아닙니다.",
+  "signed.noAddress": "서명되었지만 키에 발신자 주소가 없습니다",
+  "signed.partOnly": "이 메시지의 일부만 서명되었습니다({email}). 나머지는 서명되지 않았습니다"
 }

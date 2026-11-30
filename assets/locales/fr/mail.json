@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Vérifier l'âge des domaines des liens",
   "settings.rdapHint": "Désactivé par défaut. Activé, Mail demande au registre de chaque domaine (via RDAP, avec la liste des serveurs de registre de l'IANA) quand les domaines d'un message suspect ou d'un nouvel expéditeur ont été enregistrés, et signale ceux qui n'ont que quelques jours. Seul le nom de domaine est envoyé, jamais l'adresse, le message ni votre identité.",
   "signed.checking": "Vérification de la signature…",
-  "signed.valid": "Signé ({kind})",
   "signed.validBy": "Signé par {email} ({kind})",
   "signed.notSender": "Signé par {email}, pas par l'expéditeur",
   "signed.unknownPgp": "Signé avec une clé OpenPGP que vous n'avez pas",
@@ -609,5 +608,7 @@
   "settings.keysHint": "Mail vérifie les messages signés avec ces clés publiques. Une clé ne compte qu'après son importation ici.",
   "settings.keysNone": "Aucune clé pour l'instant.",
   "settings.keysImport": "Importer une clé publique…",
-  "settings.keysNotKey": "Ce fichier n'est pas une clé publique OpenPGP (.asc)."
+  "settings.keysNotKey": "Ce fichier n'est pas une clé publique OpenPGP (.asc).",
+  "signed.noAddress": "Signé, mais la clé ne mentionne aucune adresse de l'expéditeur",
+  "signed.partOnly": "Seule une partie de ce message est signée (par {email}) ; le reste ne l'est pas"
 }

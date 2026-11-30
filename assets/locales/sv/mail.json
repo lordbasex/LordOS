@@ -597,7 +597,6 @@
   "settings.rdapSwitch": "Slå upp hur gamla länkarnas domäner är",
   "settings.rdapHint": "Av som standard. När det är på frågar E-post varje domäns register (via RDAP, med IANA:s lista över registerservrar) när domänerna i ett misstänkt meddelande eller från en ny avsändare registrerades, och varnar för sådana som bara är några dagar gamla. Bara domännamnet skickas, aldrig adressen, meddelandet eller vem du är.",
   "signed.checking": "Kontrollerar signaturen…",
-  "signed.valid": "Signerad ({kind})",
   "signed.validBy": "Signerad av {email} ({kind})",
   "signed.notSender": "Signerad av {email}, inte av avsändaren",
   "signed.unknownPgp": "Signerad med en OpenPGP-nyckel du inte har",
@@ -609,5 +608,7 @@
   "settings.keysHint": "E-post kontrollerar signerade meddelanden med de här offentliga nycklarna. En nyckel räknas först när du har importerat den här.",
   "settings.keysNone": "Inga nycklar än.",
   "settings.keysImport": "Importera offentlig nyckel…",
-  "settings.keysNotKey": "Filen är ingen offentlig OpenPGP-nyckel (.asc)."
+  "settings.keysNotKey": "Filen är ingen offentlig OpenPGP-nyckel (.asc).",
+  "signed.noAddress": "Signerad, men nyckeln anger ingen av avsändarens adresser",
+  "signed.partOnly": "Bara en del av meddelandet är signerad (av {email}); resten är det inte"
 }

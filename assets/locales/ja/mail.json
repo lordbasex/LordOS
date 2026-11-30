@@ -585,7 +585,6 @@
   "settings.rdapSwitch": "リンク先ドメインの登録時期を調べる",
   "settings.rdapHint": "既定ではオフです。オンにすると、メールは不審なメッセージや新しい送信者のドメインがいつ登録されたかを、各ドメインのレジストリ（RDAP、IANAのレジストリサーバー一覧を使用）に問い合わせ、登録から数日しか経っていないものを警告します。送るのはドメイン名だけで、アドレスやメッセージ、あなたの情報は送りません。",
   "signed.checking": "署名を確認しています…",
-  "signed.valid": "署名済み（{kind}）",
   "signed.validBy": "{email} が署名（{kind}）",
   "signed.notSender": "送信者ではなく {email} が署名",
   "signed.unknownPgp": "持っていない OpenPGP 鍵で署名されています",
@@ -597,5 +596,7 @@
   "settings.keysHint": "メールは署名付きメッセージをこれらの公開鍵で確認します。鍵はここで読み込んだ後にだけ使われます。",
   "settings.keysNone": "まだ鍵はありません。",
   "settings.keysImport": "公開鍵を読み込む…",
-  "settings.keysNotKey": "そのファイルは OpenPGP 公開鍵（.asc）ではありません。"
+  "settings.keysNotKey": "そのファイルは OpenPGP 公開鍵（.asc）ではありません。",
+  "signed.noAddress": "署名されていますが、鍵に送信者のアドレスがありません",
+  "signed.partOnly": "このメッセージの一部だけが署名されています（{email}）。残りは署名されていません"
 }

@@ -262,6 +262,35 @@ static int self_sig_time_ok(const Sig *s, const PgpKey *k, int64_t now) {
  * self-signatures count, a primary key without one is dropped, a subkey without a verified binding (0x18) is dropped,
  * and a subkey may sign only when its newest binding says so (key flag 0x02) and carries a verified back-signature
  * (0x19) made by the subkey itself. */
+/* the address of a user ID ("Ana <ana@example.org>" or "ana@example.org"), lower case, into out; 0 when it has none */
+static int uid_email(const uint8_t *u, size_t n, char *out, size_t cap) {
+    const uint8_t *lt = NULL, *gt = NULL;
+    for (size_t i = 0; i < n; i++) { if (u[i] == '<') lt = u + i; else if (u[i] == '>' && lt) gt = u + i; }
+    const uint8_t *s = u, *e = u + n;
+    if (lt && gt && gt > lt) { s = lt + 1; e = gt; }
+    size_t l = (size_t)(e - s);
+    if (!l || l >= cap) return 0;
+    int at = 0;
+    for (size_t i = 0; i < l; i++) {
+        uint8_t c = s[i];
+        if (c == '@') at++;
+        if (c <= 0x20 || c >= 0x7f || c == '"' || c == '\\' || c == '<' || c == '>' || c == ',') return 0;
+        out[i] = (char)(c >= 'A' && c <= 'Z' ? c + 32 : c);
+    }
+    out[l] = 0;
+    return at == 1 && out[0] != '@' && out[l - 1] != '@';
+}
+
+static void email_add(PgpKey *k, const char *e) {
+    for (int i = 0; i < k->nemails; i++) if (!strcmp(k->emails[i], e)) return;
+    if (k->nemails < 4) snprintf(k->emails[k->nemails++], sizeof k->emails[0], "%s", e);
+}
+
+static void email_drop(PgpKey *k, const char *e) {
+    for (int i = 0; i < k->nemails; i++)
+        if (!strcmp(k->emails[i], e)) { memmove(k->emails[i], k->emails[i + 1], sizeof k->emails[0] * (size_t)(k->nemails - i - 1)); k->nemails--; return; }
+}
+
 static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict, int64_t now) {
     uint8_t *buf;
     long n;
@@ -286,10 +315,16 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
     const uint8_t *pkb = NULL, *skb = NULL, *uid = NULL;    /* bodies of the primary key, the subkey, the user ID */
     size_t pkl = 0, skl = 0, uidl = 0;
     int uidtag = 0;
+    char revoked[8][128];                               /* revoked user IDs' addresses of the current primary key */
+    int nrevoked = 0;
     while ((r = next_packet(buf, (size_t)n, &pos, &p)) > 0) {
         if (p.tag == 6 || p.tag == 14) {
             PgpKey k;
-            if (p.tag == 6) primary = -1;
+            if (p.tag == 6) {
+                if (primary >= 0) for (int i = 0; i < nrevoked; i++) email_drop(&kr->keys[primary], revoked[i]);
+                nrevoked = 0;
+                primary = -1;
+            }
             cur = -1;
             uid = NULL;
             if (p.tag == 14 && primary < 0) continue;      /* subkey without a valid primary */
@@ -318,7 +353,17 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
                 if (s.type == 0x20) {
                     if (!strict || !rev_checkable(&s) || (self_sig_ok(pk, &s, pkb, pkl, NULL, 0, 0, NULL, 0) && s.created >= k->created))
                         k->revoked = 1;
+                } else if (s.type == 0x30 && strict && uid && uidtag == 13) {
+                    /* a user ID revoked by its own key: its address no longer names the key */
+                    char e[128];
+                    if (nrevoked < 8 && self_sig_ok(pk, &s, pkb, pkl, NULL, 0, uidtag, uid, uidl) && uid_email(uid, uidl, e, sizeof e))
+                        snprintf(revoked[nrevoked++], sizeof revoked[0], "%s", e);
                 } else if ((s.type >= 0x10 && s.type <= 0x13) || s.type == 0x1f) {
+                    if (strict && s.type != 0x1f && uid && uidtag == 13 && self_sig_time_ok(&s, k, now) &&
+                        self_sig_ok(pk, &s, pkb, pkl, NULL, 0, uidtag, uid, uidl)) {
+                        char e[128];
+                        if (uid_email(uid, uidl, e, sizeof e)) email_add(k, e);
+                    }
                     if (s.created >= best_self &&
                         (!strict || (self_sig_time_ok(&s, k, now) && (s.type == 0x1f || uid) &&
                                      self_sig_ok(pk, &s, pkb, pkl, NULL, 0, uidtag, s.type == 0x1f ? NULL : uid, uidl)))) {
@@ -352,6 +397,7 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
         if (primary >= 0 && kr->keys[primary].revoked)
             for (int i = primary; i < kr->n; i++) kr->keys[i].revoked = 1;
     }
+    if (primary >= 0) for (int i = 0; i < nrevoked; i++) email_drop(&kr->keys[primary], revoked[i]);
     if (strict) {
         /* drop what no verified signature vouches for; a subkey lives no longer than its primary key */
         int w = first, keep = 0;
@@ -361,6 +407,8 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
             if (k.primary) { keep = k.bound; if (keep) { kr->keys[w] = k; pk = &kr->keys[w++]; } continue; }
             if (!keep || !k.bound) continue;
             if (pk->expires && (!k.expires || k.expires > pk->expires)) k.expires = pk->expires;
+            memcpy(k.emails, pk->emails, sizeof k.emails);
+            k.nemails = pk->nemails;
             kr->keys[w++] = k;
         }
         kr->n = w;
@@ -369,6 +417,16 @@ static int keyring_add(PgpKeyring *kr, const char *data, size_t len, int strict,
 }
 
 int pgp_keyring_add_mem(PgpKeyring *kr, const char *data, size_t len) { return keyring_add(kr, data, len, 0, 0); }
+
+const PgpKey *pgp_keyring_find(const PgpKeyring *kr, const char *fpr_hex) {
+    if (!fpr_hex || strlen(fpr_hex) != 40) return NULL;
+    for (int i = 0; i < kr->n; i++) {
+        char h[41];
+        hex_encode(kr->keys[i].fpr, 20, h);
+        if (!strcasecmp(h, fpr_hex)) return &kr->keys[i];
+    }
+    return NULL;
+}
 
 int pgp_keyring_add_untrusted(PgpKeyring *kr, const char *data, size_t len, int64_t now) { return keyring_add(kr, data, len, 1, now); }
 
