@@ -93,8 +93,8 @@
     },
     {
      "path": "index.jsx",
-     "size": 17729,
-     "sha256": "2a514494713a10f0aaefcdb4f3262f4337cf858171124f2f03f518eae5cde476"
+     "size": 17820,
+     "sha256": "4fd77168e229bf87dcb82518d11577c8cda6588708f7b58a0d3586ab89c000f5"
     },
     {
      "path": "minimize.js",
@@ -248,8 +248,8 @@
     },
     {
      "path": "components/StartMenu.jsx",
-     "size": 22116,
-     "sha256": "438f5b6dba2fb7e2704f7009fe289e139a8ecb4678da7a7b1ca7dbe94d6dba06"
+     "size": 22261,
+     "sha256": "e0720b1f206023b588358bf92ea37559ca27ae3f7529b5b8bbd008ef4fbd311f"
     },
     {
      "path": "components/Taskbar.jsx",
@@ -443,8 +443,8 @@
     },
     {
      "path": "components/Search.jsx",
-     "size": 9120,
-     "sha256": "72d88ef150eedc9c438c3ceb8da6568e4b6c27952f0d023b957e436e9cd2367b"
+     "size": 9270,
+     "sha256": "f1c6925cff6c6f0d0bcb7ff8e564f04db970d2f93e48fe26d430b64c7540844d"
     },
     {
      "path": "components/ShortcutsHelp.jsx",
@@ -683,8 +683,8 @@
     },
     {
      "path": "components/StartMenu.jsx",
-     "size": 9548,
-     "sha256": "ba8e31f27583dfd58956423a2aee61dcdf62cfb730f40a467f5dafcb027f245f"
+     "size": 9689,
+     "sha256": "599ac73d780116ae9f36e929ee0cd51978dc6dd54ebeb2fe61109c1d328fa978"
     },
     {
      "path": "components/Taskbar.jsx",

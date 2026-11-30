@@ -6,6 +6,8 @@
 // sdk/menubarmodel.js); everything is on until the user turns it off. Title bars: the side of the window buttons in
 // both themes (sdk/windowbuttons.js, issue #58). Their size, ❖ + drag and the Window menu's tiling options are in
 // Appearance → Window options (WindowPrefs.jsx, #151, #219).
+// App launcher (0.8.9.6.4, every style): terminal programs in the launcher's grid (settings.launcherTerminalApps,
+// sdk/launchergridmodel.js), off by default.
 // (0.8.9.6.3) A style other than Flow and Classic gets only the sections it follows (theme.json "supports",
 // sdk/thememeta.js themeSupports): its own options, the desktops (every style), and the Dock, Menu Bar, Control Center,
 // snapping and title bar sections when it lists dock, menuBar, controlCenter, snap and windowButtonSide.
@@ -209,6 +211,20 @@ function DockSections() {
   );
 }
 
+// App launcher: whether terminal programs (fish, htop, mc, xterm, foot…) show in the launcher's grid. Off, they still open
+// from the Dock and Open with, and the system search finds them.
+function LauncherSection() {
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  return (
+    <Section title={tr('settings.dock.launcher')}>
+      <SettingRow label={tr('settings.dock.launcherTerminal')} hint={tr('settings.dock.launcherTerminalHint')}>
+        <Toggle small on={s.launcherTerminalApps === true} onChange={(launcherTerminalApps) => set({ launcherTerminalApps })} />
+      </SettingRow>
+    </Section>
+  );
+}
+
 const PAGE_SUPPORTS = ['dock', 'menuBar', 'controlCenter', 'snap', 'windowButtonSide'];
 
 export function DockSettings() {
@@ -227,6 +243,7 @@ export function DockSettings() {
         <DesktopsSection tr={tr} />
         <ThemeOptions theme={info} />
         {has('dock') ? <DockSections /> : null}
+        <LauncherSection />
         {has('menuBar') ? <MenuBarSection /> : null}
         {has('controlCenter') ? <ControlCenterSection /> : null}
         {has('snap') ? <SnapSection /> : null}
@@ -251,6 +268,7 @@ export function DockSettings() {
             </SettingRow>
           </Section>
         ) : null}
+        <LauncherSection />
         <MenuBarSection classic />
         <SnapSection />
         <WindowsSection />
@@ -262,6 +280,7 @@ export function DockSettings() {
     <Stack>
       <DesktopsSection tr={tr} />
       <DockSections />
+      <LauncherSection />
       <MenuBarSection />
       <ControlCenterSection />
       <SnapSection />

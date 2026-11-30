@@ -58,6 +58,7 @@ const AppTile = memo(function AppTile({ t, a, selected, onPick, onMenu }) {
 export function Search({ t, display, onClose, isOnChrome }) {
   const box = useRef(null);
   const apps = useLauncherApps();
+  const gridApps = useLauncherApps({ grid: true });   // the Apps view: terminal programs only when Settings → Desktop & Dock turns them on
   const [query, setQuery] = useState('');
   const [sel, setSel] = useState(0);
   useStore(searchEverything.version());
@@ -80,7 +81,7 @@ export function Search({ t, display, onClose, isOnChrome }) {
     if (!isOnChrome(e.x, e.y)) onClose();
   }), []);
   useEffect(() => setSel(0), [query]);
-  const sorted = useMemo(() => [...apps].sort((a, b) => compareNames(a.name, b.name)), [apps]);
+  const sorted = useMemo(() => [...gridApps].sort((a, b) => compareNames(a.name, b.name)), [gridApps]);
   const sections = useMemo(() => (query.trim() ? searchEverything.results(query, apps) : []), [query, apps]);
   const flat = query.trim() ? sections.flatMap((s) => s.items.map((it) => ({ it, sec: s.id }))) : sorted.map((a) => ({ app: a }));
   const pick = (entry, e) => {

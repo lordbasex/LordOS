@@ -60,6 +60,8 @@ const DEFAULTS = {
   bluetoothOff: false,        // 0.8.8.6 (#75), the user's last Bluetooth switch: applied again at login (btpowermodel.js)
   windowButtons: 'auto',      // 0.8.8.7 (#58), Settings → Desktop & Dock → Title bars: 'auto' | 'left' | 'right' (windowbuttons.js); since 0.8.9.6.3 the side of a style with no choice of its own
   windowButtonsByTheme: {},   // 0.8.9.6.3, Style settings → Windows → Window buttons: 'left' | 'right' by theme id (windowbuttons.js windowButtonsFor); new key, no migration
+  launcherTerminalApps: false, // 0.8.9.6.4, Settings → Desktop & Dock → App launcher: terminal programs (Terminal=true entries, other
+                              // terminal emulators) in the launcher's grid (sdk/launchergridmodel.js); off by default; new key, no migration
   windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration
   windowDragModifier: 'off',  // (#219) Settings → Appearance → Window options: 'off' | 'super' | 'alt', the key held to move or resize a window from anywhere in it (moddragmodel.js); new key, no migration
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration

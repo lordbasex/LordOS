@@ -65,6 +65,7 @@ function FootButton({ t, font, label, color, onClick }) {
 export function StartMenu({ t, font, display, barH, onClose }) {
   const [s] = useSettings();
   const apps = useLauncherApps();
+  const gridApps = useLauncherApps({ grid: true });   // All apps: terminal programs only when Settings → Desktop & Dock turns them on
   const info = useSystemInfo(60000);
   const [all, setAll] = useState(false);
   const byId = new Map(apps.map((a) => [a.id, a]));
@@ -105,7 +106,7 @@ export function StartMenu({ t, font, display, barH, onClose }) {
           <View style={{ flex: 1, backgroundColor: t.startLeft }}>
             <ScrollView style={{ flex: 1 }}>
               <View style={{ paddingVertical: 6 }}>
-                {(all ? apps : pins).map((a) => (
+                {(all ? gridApps : pins).map((a) => (
                   <Row key={a.id} t={t} font={font} size={all ? 18 : 28} bold={!all && pins[0] === a} label={a.name || appName(a)} onClick={openApp(a)}
                     icon={a.Icon ? <a.Icon size={all ? 18 : 28} /> : null} />
                 ))}
