@@ -13,6 +13,7 @@
  *   oauthStart(acct, text) / oauthCancel(acct)   Microsoft sign-in for one account (Mail; mail/mailoauth.h): "" when
  *                          it started, else a short code ("account", "helper", "browser", "hands"); never a URL
  *   cacheDir()             "" (this process cannot read the cache)
+ *   cloudAccounts() / cloudLink(json, fd) / localSearch(q) / jobTake(id)   Mail stage 7 (mail/mailxjobs.h): {ok, text}
  *   appMode                true
  *
  * The process has no network and no access to ~/.local/share/lordos/mail or the accounts file. */
@@ -293,6 +294,48 @@ static JSValue oauth_call(JSContext *c, int argc, JSValueConst *argv, const char
 static JSValue f_oauth_start(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; return oauth_call(c, argc, argv, "start"); }
 static JSValue f_oauth_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; return oauth_call(c, argc > 1 ? 1 : argc, argv, "cancel"); }
 
+/* Mail stage 7 (mail/mailxjobs.h): {ok, text} of one of the closed verbs "cloudaccounts", "cloudlink" (json and one fd,
+ * or none with "att"), "localsearch" (the query) and "xtake" (a job id: "" while it runs) */
+static JSValue x_call(JSContext *c, const char *verb, const char *rest, size_t rl, int fd) {
+    int st = BST_ERROR, fds[1] = { fd };
+    char *out = NULL;
+    uint32_t ol = 0;
+    int r = verb_rpc(verb, rest, rl, fd >= 0 ? fds : NULL, fd >= 0 ? 1 : 0, &st, &out, &ol);
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "ok", JS_NewBool(c, !r && st == BST_OK));
+    if (!r && st != BST_OK && (!out || !ol)) JS_SetPropertyStr(c, o, "text", JS_NewString(c, st == BST_DENIED ? "denied" : "failed"));
+    else JS_SetPropertyStr(c, o, "text", JS_NewStringLen(c, out ? out : "", out && ol < (1u << 20) ? ol : 0));
+    free(out);
+    return o;
+}
+static JSValue f_cloud_accounts(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) { (void)t; (void)argc; (void)argv; return x_call(c, "cloudaccounts", "", 0, -1); }
+static JSValue f_cloud_link(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t n = 0;
+    const char *j = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    int32_t fd = -1;
+    if (argc > 1 && JS_IsNumber(argv[1])) JS_ToInt32(c, &fd, argv[1]);
+    JSValue v = j && n <= 4096 ? x_call(c, "cloudlink", j, n, fd) : x_call(c, "cloudlink", "", 0, -1);
+    if (j) JS_FreeCString(c, j);
+    return v;
+}
+static JSValue f_local_search(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t n = 0;
+    const char *q = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &n, argv[0]) : NULL;
+    JSValue v = x_call(c, "localsearch", q ? q : "", q && n <= 200 ? n : 0, -1);
+    if (q) JS_FreeCString(c, q);
+    return v;
+}
+static JSValue f_job_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    char s[16];
+    int k = snprintf(s, sizeof s, "%d", id);
+    return x_call(c, "xtake", s, (size_t)k, -1);
+}
+
 static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available), JS_CFUNC_DEF("start", 0, f_start),
     JS_CFUNC_DEF("request", 2, f_request), JS_CFUNC_DEF("poll", 0, f_poll), JS_CFUNC_DEF("pending", 0, f_pending),
@@ -301,6 +344,8 @@ static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("cacheDir", 0, f_cache_dir), JS_CFUNC_DEF("attachmentFd", 1, f_attachment_fd),
     JS_CFUNC_DEF("openAttachment", 2, f_open_attachment),
     JS_CFUNC_DEF("oauthStart", 2, f_oauth_start), JS_CFUNC_DEF("oauthCancel", 1, f_oauth_cancel),
+    JS_CFUNC_DEF("cloudAccounts", 0, f_cloud_accounts), JS_CFUNC_DEF("cloudLink", 2, f_cloud_link),
+    JS_CFUNC_DEF("localSearch", 1, f_local_search), JS_CFUNC_DEF("jobTake", 1, f_job_take),
 };
 
 void js_brokermail_register(JSContext *c, JSValue lord, const char *app_id) {

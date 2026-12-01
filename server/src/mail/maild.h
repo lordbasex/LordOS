@@ -171,6 +171,10 @@ int  imp_run(Account *a, Job *j, int (*append)(void *u, const char *msg, size_t 
 int  imp_export_one(int fd, int eml, const char *raw, size_t len, const char *from, int64_t date);
 void imp_progress_export(const char *acct, uint64_t n, int done, const char *err);
 void att_list_json(JBuf *b, const char *q, int max);   /* the attachments browser (G held) */
+/* Mail stage 7 while Mail is closed (toolsd.c): its lists, the Inbox's new mail by them, and Snooze's timer */
+void tools_start(void);
+void tools_set(uint32_t id, const JVal *args);
+void tools_on_inbox(Account *a);                        /* after an Inbox sync (G not held) */
 void att_list_json_in(JBuf *b, Account *const *accts, int nacc, const char *q, int max);   /* attlist.c, pure */
 
 /* ---- mail cache (store.c) ---- */

@@ -6,6 +6,9 @@
 //     at start);
 //   - quick steps run their closed list of actions on the selected message.
 // Display and sorting choices only: no security meaning; lord-maild does the moves through its usual requests.
+// While Mail is closed too: every change of the lists goes to lord-maild ("tools-set", server/src/mail/toolsd.c), which
+// then sorts the Inbox's new mail and wakes the snoozed messages itself; once it has said so, this runner stands aside and
+// only drops what lord-maild woke ("tools-woke").
 import { mailRequest, onMailEvent, t, useStore, reminders, wm } from '@lordos/sdk';
 import { fileStore } from './store.js';
 import { normalizeTools, arrivalAction, addAddr, dropAddr, dueSnoozes, normEmail } from './toolsmodel.js';
@@ -37,7 +40,23 @@ async function junkOf(acct) {
 
 const move = (acct, folder, uid, to) => mailRequest('move', { acct, folder, uids: [uid], to }).catch(() => {});
 
+let serverTools = false;          // lord-maild keeps the lists and runs them (toolsd.c)
+let sentKey = '';
+function sendTools() {
+  const v = mailTools.get();
+  const key = JSON.stringify(v);
+  if (key === sentKey) return;
+  sentKey = key;
+  ensureFolders().catch(() => {});
+  mailRequest('tools-set', { tools: v }).then((r) => { serverTools = !!r?.server; }).catch(() => { serverTools = false; sentKey = ''; });
+}
+
 async function onArrival(ev) {
+  if (ev.ev === 'tools-woke') {
+    setTools((v) => ({ ...v, snoozed: v.snoozed.filter((x) => !(x.acct === ev.acct && x.until === ev.until && (x.subject || '') === (ev.subject || ''))) }));
+    return;
+  }
+  if (serverTools) return;
   if (ev.ev !== 'new' || !isInbox(ev.folder) || !Array.isArray(ev.msgs)) return;
   const tools = mailTools.get();
   for (const m of ev.msgs) {
@@ -93,6 +112,7 @@ export async function snooze(it, until) {
 }
 
 async function wake() {
+  if (serverTools) return;
   const due = dueSnoozes(mailTools.get(), Date.now());
   for (const s of due) {
     try {
@@ -127,6 +147,8 @@ export function startTools() {
   if (started) return;
   started = true;
   onMailEvent((ev) => { onArrival(ev).catch(() => {}); });
+  sendTools();
+  mailTools.subscribe?.(() => sendTools());
   setTimeout(() => { wake().catch(() => {}); }, 5000);
   setInterval(() => { wake().catch(() => {}); }, 60000);
 }
@@ -149,4 +171,15 @@ export function toNote(it, text = '') {
   if (!it?.uid) return;
   const body = `# ${String(it.subject || t('mail.noSubject')).replace(/[\r\n]+/g, ' ')}\n\n${String(it.from || it.email || '')}\n\n[${t('mail.notes.openInMail')}](${mailLink(it)})\n\n${String(text).slice(0, 15000)}\n`;
   wm.open('notes', { args: { create: { body }, nonce: Date.now() } });
+}
+
+// lord-maild only moves mail to folders Mail already made: the screener's and the receipts' are made when they are on
+async function ensureFolders() {
+  const v = mailTools.get();
+  if (!v.screener && !v.receipts) return;
+  const r = await mailRequest('folders', {}).catch(() => null);
+  for (const a of r?.accounts || []) {
+    if (v.screener) await toolFolder(a.id, 'screen');
+    if (v.receipts) await toolFolder(a.id, 'receipts');
+  }
 }

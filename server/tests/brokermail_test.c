@@ -78,6 +78,22 @@ int mail_image_fd(int owner, int handle, int *w, int *h) { (void)owner; (void)ha
 void mail_image_release_as(int owner, int handle) { (void)owner; (void)handle; }
 int mail_save_config(const char *json, size_t len) { snprintf(saved, sizeof saved, "%.*s", (int)len, json); return strstr(saved, "password") ? 1 : 0; }
 void mail_allow_hosts(const char *const *urls, int n, int seconds) { (void)urls; (void)seconds; images_n = n; }
+/* Mail stage 7's jobs (mail/mailxjobs.c): what the broker hands them */
+static int cl_calls, cl_owner, sr_calls, drop_owner_seen;
+static char cl_args[512], sr_q[256];
+int mailx_cloud_start(int owner, int src, const char *acct, const char *folder, const char *name, const char *expire, char *code, size_t cn) {
+    (void)code; (void)cn;
+    cl_calls++; cl_owner = owner;
+    struct stat st;
+    int fl = fcntl(src, F_GETFL);
+    snprintf(cl_args, sizeof cl_args, "%s|%s|%s|%s|%d|%d", acct, folder, name, expire, (fl & O_ACCMODE) == O_RDONLY, !fstat(src, &st) && S_ISREG(st.st_mode));
+    close(src);
+    return 7;
+}
+int mailx_search_start(int owner, const char *q, char *code, size_t cn) { (void)owner; (void)code; (void)cn; sr_calls++; snprintf(sr_q, sizeof sr_q, "%s", q); return 8; }
+char *mailx_take(int owner, int id) { (void)owner; return id == 7 ? strdup("{\"url\":\"https://x.test/s\",\"expires\":null}") : NULL; }
+void mailx_drop_owner(int owner) { drop_owner_seen = owner; }
+char *mailx_cloud_accounts(void) { return strdup("[{\"name\":\"Drive\",\"links\":1}]"); }
 
 /* ---- helpers ---- */
 static uint32_t reqid;
@@ -300,7 +316,54 @@ int main(void) {
     check(sysopen(0, "calendar", 0, "[1,2]") == BST_DENIED, "args must be an object");
     check(sysopen(5, "mail", 0, "{}") == BST_DENIED, "a user package cannot open them");
 
+    /* Mail stage 7 (mail/mailxjobs.h): a large attachment through the cloud, meeting prep's local search */
+    {
+        const char *cj = "{\"account\":\"Drive\",\"folder\":\"Mail attachments\",\"name\":\"big.zip\",\"expire\":\"7d\"}";
+        char pth[PATH_MAX + 64];
+        snprintf(pth, sizeof pth, "%s/big.zip", home);
+        { int w = open(pth, O_WRONLY | O_CREAT | O_TRUNC, 0600); if (w >= 0) { if (write(w, "zip", 3) < 0) { /* checked below */ } close(w); } }
+        int ro = open(pth, O_RDONLY | O_CLOEXEC);
+        cl_calls = 0;
+        check(call(0, "cloudlink", cj, strlen(cj), &ro, 1) == BST_OK && cl_calls == 1 && cl_owner == 1 &&
+              !strcmp(cl_args, "Drive|Mail attachments|big.zip|7d|1|1") && !strcmp(last_reply, "7"), "cloud link: one read-only file the person picked");
+        int rw = open(pth, O_RDWR | O_CLOEXEC);
+        check(call(0, "cloudlink", cj, strlen(cj), &rw, 1) == BST_ERROR && cl_calls == 1 && !strcmp(last_reply, "badFile"), "cloud link: a writable fd is refused");
+        int op = open(pth, O_PATH | O_CLOEXEC);
+        check(call(0, "cloudlink", cj, strlen(cj), &op, 1) == BST_ERROR && cl_calls == 1, "cloud link: an O_PATH fd is refused");
+        int dirfd = open(home, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        check(call(0, "cloudlink", cj, strlen(cj), &dirfd, 1) == BST_ERROR && cl_calls == 1, "cloud link: a folder is refused");
+        int two[2] = { open(pth, O_RDONLY | O_CLOEXEC), open(pth, O_RDONLY | O_CLOEXEC) };
+        check(call(0, "cloudlink", cj, strlen(cj), two, 2) == BST_ERROR && cl_calls == 1, "cloud link: one file only");
+        check(call(0, "cloudlink", cj, strlen(cj), NULL, 0) == BST_ERROR && cl_calls == 1, "cloud link: no file, no link");
+        const char *aj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"report.pdf\",\"expire\":\"never\",\"att\":\"att/acct/7-1/report.pdf\"}";
+        check(call(0, "cloudlink", aj, strlen(aj), NULL, 0) == BST_OK && cl_calls == 2 && strstr(cl_args, "|1|1"), "cloud link: Mail's own cached attachment");
+        const char *lj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"x\",\"expire\":\"7d\",\"att\":\"att/acct/7-1/link\"}";
+        check(call(0, "cloudlink", lj, strlen(lj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: a symlink in the cache is refused");
+        const char *tj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"x\",\"expire\":\"7d\",\"att\":\"att/../../secret.txt\"}";
+        check(call(0, "cloudlink", tj, strlen(tj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: no path out of the cache");
+        int ro2 = open(pth, O_RDONLY | O_CLOEXEC);
+        check(call(0, "cloudlink", aj, strlen(aj), &ro2, 1) == BST_ERROR && cl_calls == 2, "cloud link: att and a file together are refused");
+        int ro3 = open(pth, O_RDONLY | O_CLOEXEC);
+        agent_owns = 1;
+        check(call(0, "cloudlink", cj, strlen(cj), &ro3, 1) == BST_ERROR && cl_calls == 2 && strstr(last_reply, "hands"), "Hands: cloud link refused on an agent's input");
+        check(call(0, "localsearch", "budget", 6, NULL, 0) == BST_ERROR && sr_calls == 0, "Hands: local search refused on an agent's input");
+        agent_owns = 0;
+        int ro4 = open(pth, O_RDONLY | O_CLOEXEC);
+        check(call(1, "cloudlink", cj, strlen(cj), &ro4, 1) == BST_DENIED && cl_calls == 2, "cloud link: Mail only (not Calendar)");
+        check(call(1, "localsearch", "budget", 6, NULL, 0) == BST_DENIED && sr_calls == 0, "local search: Mail only");
+        check(call(0, "localsearch", "budget 2026", 11, NULL, 0) == BST_OK && sr_calls == 1 && !strcmp(sr_q, "budget 2026") && !strcmp(last_reply, "8"), "local search: the person's query");
+        check(call(0, "localsearch", "bud\0get", 7, NULL, 0) == BST_ERROR && sr_calls == 1, "local search: a NUL in the query is refused");
+        char longq[260];
+        memset(longq, 'a', 201);
+        check(call(0, "localsearch", longq, 201, NULL, 0) == BST_ERROR && sr_calls == 1, "local search: at most 200 bytes");
+        check(call(0, "xtake", "7", 1, NULL, 0) == BST_OK && strstr(last_reply, "\"url\""), "take: the job's answer");
+        check(call(0, "xtake", "9", 1, NULL, 0) == BST_OK && !last_reply[0], "take: \"\" while it runs");
+        check(call(0, "cloudaccounts", "", 0, NULL, 0) == BST_OK && strstr(last_reply, "Drive"), "cloud accounts: names only");
+        check(call(2, "cloudaccounts", "", 0, NULL, 0) == BST_DENIED, "cloud accounts: Mail only");
+    }
+
     brokermail_conn_closed(0);
+    check(drop_owner_seen == 1, "a closed connection drops its jobs");
     if (last_fd >= 0) close(last_fd);
     char cmd[PATH_MAX + 32];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", home);

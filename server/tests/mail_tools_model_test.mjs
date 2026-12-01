@@ -1,6 +1,6 @@
 // mail_tools_model_test.mjs — Mail's stage 7 tools (apps/mail/toolsmodel.js)
 import { linkTarget } from '../../apps/notes/links.js';
-import { normalizeTools, normEmail, addAddr, dropAddr, isReceipt, arrivalAction, snoozePresets, dueSnoozes, quickStepOk, paletteMatch, MAX_ADDRS } from '../../apps/mail/toolsmodel.js';
+import { normalizeTools, normEmail, addAddr, dropAddr, isReceipt, arrivalAction, snoozePresets, dueSnoozes, quickStepOk, paletteMatch, MAX_ADDRS, prepText } from '../../apps/mail/toolsmodel.js';
 
 let n = 0, bad = 0;
 const ok = (c, m) => { n++; if (!c) { bad++; console.log(`FAIL ${m}`); } };
@@ -43,5 +43,12 @@ const lk = linkTarget('lordos-mail:a1/42/INBOX%2FWork');
 ok(lk.kind === 'mail' && lk.acct === 'a1' && lk.uid === 42 && lk.folder === 'INBOX/Work', 'mail link parsed');
 ok(linkTarget('lordos-mail:a1/0/INBOX').kind === 'blocked' && linkTarget('lordos-mail:../42/x').kind === 'blocked' && linkTarget('lordos-mail:a/1/%0a').kind === 'blocked', 'bad mail links blocked');
 ok(quickStepOk({ name: 'x', actions: [{ do: 'task' }] }), 'task action');
+// meeting prep's text: the meeting, its mail and only the ticked files, one line each, bounded
+{
+  const txt = prepText({ title: 'Budget\nreview' }, [{ from: 'Ana', subject: 'Numbers', preview: 'see\u0007 attached' }], [{ path: 'Notes/plan/nota.md', excerpt: 'Q3 budget' }]);
+  ok(txt.split('\n').length === 3 && txt.startsWith('Meeting: Budget review') && txt.includes('File Notes/plan/nota.md: Q3 budget') && !txt.includes('\u0007'), 'prep text');
+  const big = prepText({ title: 'x' }, Array.from({ length: 50 }, () => ({ subject: 's'.repeat(500) })), Array.from({ length: 50 }, () => ({ path: 'p', excerpt: 'e'.repeat(500) })));
+  ok(big.length <= 12000 && (big.match(/^Mail:/gm) || []).length === 12, 'prep text bounded');
+}
 console.log(`mail-tools-model-test: ${n - bad}/${n} ok`);
 process.exit(bad ? 1 : 0);

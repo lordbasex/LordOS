@@ -3178,6 +3178,49 @@ void cloud_stop(void) {
 
 int cloud_fd(void) { return efd_push; }
 
+/* ---- Mail's large attachments (mail/mailcloud.c, Mail stage 7) ----
+ * A reply lord-server's own C code asked for (cloud_link from mailcloud.c) is claimed before JS sees it. */
+static int (*claim_fn)(int req, const char *json);
+void cloud_set_claim(int (*fn)(int req, const char *json)) { claim_fn = fn; }
+
+/* the accounts Mail may put an attachment in: turned on, mounted, not encrypted, links not known to be unsupported.
+ * [{"name","links"}] (links: 1 supported, -1 not known yet); only names, nothing else of the account */
+char *cloud_mail_accounts(void) {
+    JBuf b;
+    jb_init(&b);
+    jb_raw(&b, "[");
+    int first = 1;
+    pthread_mutex_lock(&cl_mu);
+    for (int i = 0; cl_running && i < ACC_MAX; i++) {
+        const Acc *a = &cl_acc[i];
+        if (!a->used || a->disabled || !a->configured || !a->mounted || is_crypt(a) || a->links_supported == 0) continue;
+        jb_raw(&b, first ? "{\"name\":" : ",{\"name\":");
+        first = 0;
+        jb_str(&b, a->name);
+        jb_printf(&b, ",\"links\":%d}", a->links_supported > 0 ? 1 : -1);
+    }
+    pthread_mutex_unlock(&cl_mu);
+    jb_raw(&b, "]");
+    return b.oom ? (jb_free(&b), NULL) : b.p;
+}
+
+/* where an attachment for account `name` goes: its mount (cl_root/<name>), only for an account cloud_mail_accounts lists.
+ * 0, or -1 with a code */
+int cloud_mail_target(const char *name, char *mount, size_t n, char *code, size_t cn) {
+    const char *c = NULL;
+    if (!name || !cloud_name_ok(name)) c = "cloud.badPath";
+    pthread_mutex_lock(&cl_mu);
+    const Acc *a = c ? NULL : cl_find_name(name);
+    if (!c && (!cl_running || !a)) c = "cloud.notFound";
+    else if (!c && is_crypt(a)) c = "cloud.linkEncrypted";
+    else if (!c && a->links_supported == 0) c = "unsupported";
+    else if (!c && (a->disabled || !a->configured || !a->mounted)) c = "cloud.notMounted";
+    if (!c) { int w = cl_pf(mount, n, "%s/%s", cl_root, a->name); if (w < 0 || (size_t)w >= n) c = "cloud.badPath"; }
+    pthread_mutex_unlock(&cl_mu);
+    if (c) { snprintf(code, cn, "%s", c); return -1; }
+    return 0;
+}
+
 void cloud_dispatch(void (*push)(const char *), void (*reply)(int, const char *), int (*open_url)(const char *)) {
     uint64_t v;
     ssize_t r = read(efd_push, &v, sizeof v);
@@ -3195,7 +3238,7 @@ void cloud_dispatch(void (*push)(const char *), void (*reply)(int, const char *)
     while (rs) { Reply *n = rs->next; rs->next = rev; rev = rs; rs = n; }
     for (Reply *x = rev; x; ) {
         Reply *n = x->next;
-        if (reply && x->json) reply(x->req, x->json);
+        if (x->json && !(claim_fn && claim_fn(x->req, x->json)) && reply) reply(x->req, x->json);
         free(x->json);
         free(x);
         x = n;

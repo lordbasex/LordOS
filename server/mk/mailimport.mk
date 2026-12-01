@@ -29,3 +29,15 @@ build/attlist-test: tests/attlist_test.c src/mail/attlist.c src/mail/maild.h src
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/attlist_test.c src/mail/attlist.c src/doc/wire.c src/sec/json.c -lpthread -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/attlist-test
+# Mail stage 7's cloud link and local search, their pure core (src/mail/mailx.c): rules, the copy, the walk
+build/mailx-test: tests/mailx_test.c src/mail/mailx.c src/mail/mailx.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/mailx_test.c src/mail/mailx.c
+	./$@ || { rm -f $@; exit 1; }
+test: build/mailx-test
+# Mail stage 7's arrival rules in C (src/mail/toolsp.c), the twin of apps/mail/toolsmodel.js
+build/toolsp-test: tests/toolsp_test.c src/mail/toolsp.c src/mail/toolsp.h src/mail/focus.c src/mail/focus.h src/mail/mime.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/toolsp_test.c src/mail/toolsp.c src/mail/focus.c src/mail/mime.c -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/toolsp-test

@@ -921,6 +921,7 @@ static void run_job(Imap *im, Job *j) {
             pthread_mutex_unlock(&G);
             for (int i = 0; i < np; i++) { Job *pj = job_new(J_FETCH_BODY, 0, 0); if (pj) { snprintf(pj->folder, sizeof pj->folder, "INBOX"); pj->uid = pre[i]; job_push(a, pj); } }
             junk_blocked(a);
+            tools_on_inbox(a);
         }
         break;
     }
@@ -1204,6 +1205,7 @@ void *mail_worker(void *arg) {
             Folder *in = store_folder(a, "INBOX", 0);
             pthread_mutex_unlock(&G);
             if (in && sync_folder(&im, in) < 0) { conn_close(im.c); im.c = NULL; }
+            else if (in) tools_on_inbox(a);
         }
     }
     if (im.c) imap_close(&im);

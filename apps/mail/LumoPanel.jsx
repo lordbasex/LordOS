@@ -9,11 +9,12 @@
 //
 // Also here: the dates found in a message (offered for Calendar or Tasks), "When they'll read it" for a reply, and meeting
 // prep for an invitation. None of them changes anything without the person's click.
-import { View, Text, useTheme, t, Button, TextInput, Spinner, ScrollView, Dropdown, writingReady, useLocale, mailRequest, formatDate, formatTime, calendars, calendarEvents, reminders, wm } from '@lordos/sdk';
+import { View, Text, useTheme, t, Button, TextInput, Spinner, ScrollView, Dropdown, writingReady, useLocale, mailRequest, formatDate, formatTime, calendars, calendarEvents, reminders, wm, Checkbox, mailLocalSearch } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Sheet } from './Setup.jsx';
 import { parseOrder, matches, undoOf, findMoved, findWhen, usualHour, nextAt, MATCH_MAX } from './commandmodel.js';
-import { baseLang, LUMO_MAX } from './lumomodel.js';
+import { baseLang, LUMO_MAX, bullets } from './lumomodel.js';
+import { prepText } from './toolsmodel.js';
 import { lumoAsk } from './Lumo.jsx';
 import { useMailLumo, addActivity, markUndone } from './lumostore.js';
 import { listDate } from './util.js';
@@ -295,9 +296,61 @@ export function MeetingPrepSheet({ event, onClose }) {
             </View>
           )) : <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.lumo.prepNone')}</Text>}
           {st.files ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.lumo.prepFiles', { count: st.files })}</Text> : null}
+          <LocalPrep event={event} mails={st.list} />
         </>
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Button label={t('mail.close')} onClick={onClose} /></View>
     </Sheet>
+  );
+}
+
+// Mail stage 7: meeting prep across the person's files and notes. lord-server searches the home folder for the meeting's
+// title (server/src/mail/mailxjobs.h: names and short excerpts, never a file Mail can open); only the ones the person ticks
+// go into Lumo's local prompt, fenced as data like every mail text. The search and Prepare are the person's (handsDeny).
+function LocalPrep({ event, mails }) {
+  const th = useTheme();
+  const { lang } = useLocale();
+  const [st, setSt] = useState({ phase: 'idle', hits: [], picked: {}, list: [], error: '' });
+  const search = () => {
+    setSt((o) => ({ ...o, phase: 'searching', error: '' }));
+    mailLocalSearch(String(event.title || '').slice(0, 200))
+      .then((r) => setSt((o) => ({ ...o, phase: 'found', hits: (r.hits || []).slice(0, 30), picked: {} })))
+      .catch((e) => setSt((o) => ({ ...o, phase: 'idle', error: t('mail.lumo.prepSearchFailed', { code: e.code || 'failed' }) })));
+  };
+  const prepare = () => {
+    const text = prepText(event, mails, st.hits.filter((h, i) => st.picked[i]));
+    setSt((o) => ({ ...o, phase: 'preparing', list: [] }));
+    const j = lumoAsk('summary', baseLang(lang) || 'en', text, (x) => { if (x.phase === 'writing') setSt((o) => ({ ...o, list: bullets(x.text) })); });
+    j.promise.then((x) => setSt((o) => ({ ...o, phase: 'done', list: bullets(x) }))).catch(() => setSt((o) => ({ ...o, phase: 'found', error: t('mail.lumo.prepFailed') })));
+  };
+  return (
+    <View handsDeny style={{ gap: 6, marginTop: 6 }}>
+      {st.phase === 'idle' ? <View style={{ flexDirection: 'row' }}><Button small handsDeny label={t('mail.lumo.prepSearch')} onClick={search} /></View> : null}
+      {st.phase === 'searching' ? <Spinner size={14} /> : null}
+      {st.phase !== 'idle' && st.phase !== 'searching' ? (
+        st.hits.length ? (
+          <>
+            <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.lumo.prepPick')}</Text>
+            <ScrollView style={{ maxHeight: 180 }}>
+              {st.hits.map((h, i) => (
+                <View key={`${h.path}`} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 3 }}>
+                  <Checkbox checked={!!st.picked[i]} onChange={(v) => setSt((o) => ({ ...o, picked: { ...o.picked, [i]: v } }))} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{h.path}</Text>
+                    {h.excerpt ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{h.excerpt}</Text> : null}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+          </>
+        ) : <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.lumo.prepNoHits')}</Text>
+      ) : null}
+      {st.phase === 'found' || st.phase === 'done' ? (
+        <View style={{ flexDirection: 'row' }}><Button small primary handsDeny disabled={!writingReady()} label={t('mail.lumo.prepPrepare')} onClick={prepare} /></View>
+      ) : null}
+      {st.phase === 'preparing' && !st.list.length ? <Spinner size={14} /> : null}
+      {st.list.map((b, i) => <Text key={i} style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{`• ${b}`}</Text>)}
+      {st.error ? <Text style={{ fontSize: 12, color: '#d64545', textAlign: 'start' }}>{st.error}</Text> : null}
+    </View>
   );
 }

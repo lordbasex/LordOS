@@ -32,6 +32,7 @@
 #include "../mail/mailkeys.h"
 #include "../sec/json.h"
 #include "../fsops.h"
+#include "../mail/mailxjobs.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -281,6 +282,85 @@ static JSValue f_oauth_reload(JSContext *c, JSValueConst t, int argc, JSValueCon
     return JS_UNDEFINED;
 }
 
+/* ---- Mail stage 7 (mail/mailxjobs.h; approved by the maintainer on 2026-11-30): the cloud link and meeting prep's local
+ * search, the same {ok, text} as the isolated Mail's (js_brokermail.c). In the session a file is a path: the person's
+ * own (inside the user's roots, not followed through a symlink) or a cached attachment ("att" from Mail's cache) */
+static JSValue x_result(JSContext *c, int ok, const char *text) {
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "ok", JS_NewBool(c, ok));
+    JS_SetPropertyStr(c, o, "text", JS_NewString(c, text ? text : ""));
+    return o;
+}
+static JSValue x_id(JSContext *c, int id, const char *code) {
+    char s[48];
+    if (id > 0) snprintf(s, sizeof s, "%d", id); else snprintf(s, sizeof s, "%s", code[0] ? code : "failed");
+    return x_result(c, id > 0, s);
+}
+static JSValue f_cloud_accounts(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    char *a = mailx_cloud_accounts();
+    JSValue v = x_result(c, a != NULL, a ? a : "failed");
+    free(a);
+    return v;
+}
+/* a read-only fd of real (resolved, a regular file inside the user's roots or under the cache's att/), or -1 */
+static int x_open_ro(const char *path, int att) {
+    char real[PATH_MAX], base[PATH_MAX + 8];
+    if (!path || !realpath(path, real)) return -1;
+    if (att) {
+        char cache[PATH_MAX];
+        if (!realpath(mail_cache_path(), cache) || snprintf(base, sizeof base, "%s/att/", cache) >= (int)sizeof base || strncmp(real, base, strlen(base))) return -1;
+    } else if (!fsops_allowed(real)) return -1;
+    int f = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+    struct stat st;
+    if (f >= 0 && (fstat(f, &st) || !S_ISREG(st.st_mode))) { close(f); f = -1; }
+    return f;
+}
+static JSValue f_cloud_link(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_agent_owns_input()) return x_result(c, 0, "hands.refused");
+    size_t n = 0, pl = 0;
+    const char *j = arg_str(c, argc, argv, 0, &n), *path = arg_str(c, argc, argv, 1, &pl);
+    char code[48] = "sys.badArgument";
+    int id = -1;
+    JDoc d;
+    if (j && n <= 4096 && !json_parse(j, n, &d, NULL, 0)) {
+        const JVal *o = d.root && d.root->type == J_OBJ ? d.root : NULL;
+        const char *acct = o ? json_str(o, "account") : NULL, *folder = o ? json_str(o, "folder") : NULL;
+        const char *name = o ? json_str(o, "name") : NULL, *expire = o ? json_str(o, "expire") : NULL, *att = o ? json_str(o, "att") : NULL;
+        char ap[PATH_MAX * 2];
+        int src = -1;
+        if (att && !path && !strncmp(att, "att/", 4) && !strstr(att, "..") && snprintf(ap, sizeof ap, "%s/%s", mail_cache_path(), att) < (int)sizeof ap) src = x_open_ro(ap, 1);
+        else if (!att && path) src = x_open_ro(path, 0);
+        if (src < 0) snprintf(code, sizeof code, "badFile");
+        else if (acct && folder && name && expire) id = mailx_cloud_start(MX_OWNER_SESSION, src, acct, folder, name, expire, code, sizeof code);
+        else close(src);
+        json_free(&d);
+    }
+    if (j) JS_FreeCString(c, j);
+    if (path) JS_FreeCString(c, path);
+    return x_id(c, id, code);
+}
+static JSValue f_local_search(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_agent_owns_input()) return x_result(c, 0, "hands.refused");
+    size_t n = 0;
+    const char *q = arg_str(c, argc, argv, 0, &n);
+    char code[48] = "badQuery";
+    int id = q && n <= 200 && strlen(q) == n ? mailx_search_start(MX_OWNER_SESSION, q, code, sizeof code) : -1;
+    if (q) JS_FreeCString(c, q);
+    return x_id(c, id, code);
+}
+static JSValue f_job_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (argc > 0) JS_ToInt32(c, &id, argv[0]);
+    char *r = mailx_take(MX_OWNER_SESSION, id);
+    JSValue v = x_result(c, 1, r ? r : "");
+    free(r);
+    return v;
+}
+
 static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("start", 0, f_start),
@@ -296,10 +376,15 @@ static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("oauthStart", 2, f_oauth_start),
     JS_CFUNC_DEF("oauthCancel", 1, f_oauth_cancel),
     JS_CFUNC_DEF("oauthReload", 1, f_oauth_reload),
+    JS_CFUNC_DEF("cloudAccounts", 0, f_cloud_accounts),
+    JS_CFUNC_DEF("cloudLink", 2, f_cloud_link),
+    JS_CFUNC_DEF("localSearch", 1, f_local_search),
+    JS_CFUNC_DEF("jobTake", 1, f_job_take),
 };
 
 void js_mail_register(JSContext *c, JSValue lord) {
     mail_oauth_init();                 /* the token hooks, before lord-maild starts */
+    mailx_init();                      /* Mail stage 7: cloud_link replies for the cloud link jobs */
     JSValue o = JS_NewObject(c);
     JS_SetPropertyFunctionList(c, o, mail_funcs, sizeof mail_funcs / sizeof mail_funcs[0]);
     JS_SetPropertyStr(c, lord, "mail", o);

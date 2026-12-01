@@ -825,6 +825,8 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             Job *j = job_new(J_CREATE_FOLDER, id, 7);
             if (j) { snprintf(j->folder, sizeof j->folder, "%s", name); job_push(a, j); }
         } else if (a) reply_err(id, "bad-name", "");
+    } else if (!strcmp(op, "tools-set")) {
+        tools_set(id, args);                       /* Mail stage 7: its screener, receipts and Snooze lists (toolsd.c) */
     } else if (!strcmp(op, "attachments")) {
         /* Mail stage 7: the attachments browser, from the cache */
         pthread_mutex_lock(&G);
@@ -930,6 +932,7 @@ int main(void) {
     }
     sender_start();                 /* after the accounts: it runs the outbox right away */
     cc_migrate_start();             /* seals what an older version left in plain text */
+    tools_start();                  /* Mail stage 7: the screener, receipts and Snooze while Mail is closed */
     doc_msg_free(&m);
     JBuf ready;
     jb_init(&ready);
