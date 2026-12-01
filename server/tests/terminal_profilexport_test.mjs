@@ -273,4 +273,38 @@ eq(ruleScore('root@*', { user: 'ana', host: 'desk', cwd: '/', home: '/home/ana' 
   const g = importGuard(p, { here: desk });
   eq([g.profile.rules, g.refused], ['root@*\n~/prod/**', ['ana@', '/home/ana', '~']], 'only the rules that are about somewhere else come in');
 }
+
+// ---- a rule that names this user or this computer and still takes most sessions opened here ----
+// (these passed before: they don't match other users, so the "anyone" nets never saw them)
+for (const r of ['ana@desk:~/**', 'ana@:~/*/**', 'desk:/home/ana/**', 'ana@:~/**', 'ana@desk:~/*', 'desk:~/*', 'ana@*:~/**', '*@desk:/home/ana/**', 'ana@:/home/ana/*',
+  'desk:/**', 'ana@:/**', 'ana@desk:/*/**', 'an*@de*:~/**', 'ana@desk:/home/*/**', 'ana@:~/*', '/home/ana/*', '/home/ana/**', '/home/ana/*/**'])
+  ok(ruleMatchesAll(r, desk), `refused here, it takes this person's sessions: ${JSON.stringify(r)}`);
+// a named folder, or another machine or user, is still a rule
+for (const r of ['ana@desk:~/prod/**', 'ana@:~/prod', 'desk:/srv/**', 'ana@web1:~/**', 'root@desk:~/**', 'bea@:~/**', 'ana@:/srv/*', 'desk:~/work/*/src', '/home/ana/prod/**'])
+  ok(!ruleMatchesAll(r, desk), `taken: ${JSON.stringify(r)}`);
+// the guard: such a rule never comes in, even on a look-only profile
+{
+  const p = readExport(JSON.stringify({ format: FORMAT, version: 1, profiles: [{ id: 'k2', name: 'K2', rules: 'ana@desk:~/**\ndesk:/home/ana/**\nana@desk:~/prod/**' }] })).profiles[0];
+  const g = importGuard(p, { here: desk });
+  eq([g.profile.rules, g.refused], ['ana@desk:~/prod/**', ['ana@desk:~/**', 'desk:/home/ana/**']], 'only the rule about one folder comes in');
+}
+// made-up rules again, now with this user and this computer in them: whatever the switch's own scoring says fits this
+// person at home, in any folder inside it, or some levels below it, is refused. (The folder names here are not the
+// check's own probes, and no rule can spell them: a rule fits them only through wildcards.)
+{
+  const alphabet = ['*', '**', '~', '/', '@', ':', 'ana', 'desk', 'home', '?', 'an', 'de', 'srv', '/home/ana', '~/'];
+  let seed = 11, home0 = 0, child = 0, deep = 0, bad = null;
+  const rnd = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
+  const at = (rule, cwd) => ruleScore(rule, { ...desk, cwd }) > 0;
+  for (let i = 0; i < 12000 && !bad; i++) {
+    const rule = Array.from({ length: 1 + rnd(6) }, () => alphabet[rnd(alphabet.length)]).join('');
+    const h = at(rule, '/home/ana'), c = at(rule, '/home/ana/qq1'), d = at(rule, '/home/ana/qq1/rr2/ss3') && at(rule, '/home/ana/tt4/uu5');
+    if (h) home0++;
+    if (c) child++;
+    if (d) deep++;
+    if ((h || c || d) && !ruleMatchesAll(rule, desk)) bad = rule;
+  }
+  ok(!bad, `fits this person's sessions but passed: ${JSON.stringify(bad)}`);
+  ok(home0 > 100 && child > 100 && deep > 100, `12000 made-up rules, enough of each kind tried (home ${home0}, a child ${child}, deep ${deep})`);
+}
 console.log(`terminal-profilexport-test: ${n} checks passed`);

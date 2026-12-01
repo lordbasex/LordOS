@@ -228,8 +228,9 @@ const DEEP_PATHS = (home) => ['/zq7probe/deep/er', '/srv/www', '/var/lib/zq7/pro
 // Whether a rule from a file would put its profile on sessions the person never chose it for. here: this computer
 // { home, user, host } (made-up ones when not given). The rule is read by autorules.js, as autoProfile reads it.
 //   1. by its shape: every part it has is only wildcards (and, in a path, slashes and a leading ~)
-//   2. by what it matches: a new tab here (this user, this computer, the home folder); or, for any user and host, the
-//      home folder or '/', or two of another home, a second one, '/root' and '/tmp'; or every folder further down
+//   2. by what it matches: a new tab here (this user, this computer, the home folder), any folder inside the home
+//      folder or every folder below it for this user here; or, for any user and host, the home folder or '/', or two
+//      of another home, a second one, '/root' and '/tmp'; or every folder further down
 // A rule the Terminal can't read at all never matches, and is not one.
 export function ruleMatchesAll(rule, here = {}) {
   let r;
@@ -244,6 +245,13 @@ export function ruleMatchesAll(rule, here = {}) {
   // 2. what it matches (the same scoring the switch uses)
   const fits = (ctx) => ruleScore(rule, { home, ...ctx }) > 0;
   if (fits({ user, host, cwd: home })) return true;                         // a new tab on this computer
+  // the same person on this computer a step or more into the home folder: any child of it, or every folder below it
+  // (a rule may name this user or this host and still be one that is on for most sessions opened here)
+  const local = (cwd) => fits({ user, host, cwd });
+  if (r.path) {
+    const deep = DEEP_PATHS(home);
+    if (local(`${home}/zq7child`) || deep.every(local) || deep.filter((x) => x.startsWith(`${home}/`)).every(local)) return true;
+  }
   const anyone = (cwd) => PROBE_NAMES.every((u) => PROBE_NAMES.every((h) => fits({ user: u, host: h, cwd })));
   if (r.path && START_PATHS(home).some(anyone)) return true;                // the home folder or '/', whoever and wherever
   if (r.path && OTHER_STARTS.filter(anyone).length >= 2) return true;       // homes in general (/home/*), top folders (/*)
