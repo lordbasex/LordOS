@@ -489,6 +489,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
     insertDoc: (piece) => { const r = docInsertCaret(doc, lo, hi, piece); if (r.doc !== doc) commit(r.doc, r.caret, r.caret); },
     replaceDoc: (d, caret = null) => { const c = caret == null ? Math.min(sel.b, d.text.length) : caret; commit(d, c, c); },
     insertImage: (key) => { const d = docEdit(doc, lo, hi, OBJ, intern(doc, { ...typingStyle(doc, lo), img: key })); commit(d, lo + 1, lo + 1); },
+    select: (a, b = a) => { const n = text.length, c = (v) => Math.max(0, Math.min(n, v | 0)); take(); setSel({ a: c(a), b: c(b) }); },
     focus: () => take(), hasSelection: () => hi > lo, cut, copy, paste: () => paste(true), selectAll: () => { take(); setSel({ a: 0, b: text.length }); },
     toggle, format, link: setLink, linkAt: () => (lo === hi ? linkAt(lo) : { a: lo, b: hi, text: text.slice(lo, hi), href: rangeValue(doc, lo, hi, 'a') || '' }),
     list: (kind) => paraOp((d, a2, b2) => toggleList(d, a2, b2, kind)), quote: () => paraOp(toggleQuote),

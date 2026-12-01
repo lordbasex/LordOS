@@ -703,6 +703,7 @@ export function Compose({ draft: initial }) {
       link: () => (rich ? setSheet({ link: ed.current?.linkAt?.() || null }) : ed.current?.link?.()),
       signatureItems: () => sigItems, templatesItems: () => tplItems,
       sendLater: () => setSheet('schedule'), saveDraft: () => saveDraft(), setFormat: switchFormat, openSettings, sendOne,
+      from: () => (account ? { name: account.name && account.name !== account.email ? account.name : '', email: account.email } : null),
       docHtml: () => { const p = payload(dRef.current); return { html: p.args.html || '', text: p.args.text || '' }; },
       // text at the caret in every body mode (the emoji picker, mail merge's fields)
       insertText: (text) => { const a = ed.current; if (!a || !text) return; if (a.insertText) a.insertText(String(text)); else a.insert?.(String(text)); setTimeout(() => ed.current?.focus?.(), 0); },

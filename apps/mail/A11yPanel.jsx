@@ -25,16 +25,19 @@ function select(ed, a, b) {
 export function A11yPanel({ ctx, onClose }) {
   const th = useTheme();
   const ed = ctx.ed;
+  // the editor's handle is made again on each of its draws: the one of now, for anything done after a selection settles
+  const now = () => ctx.edRef?.current || ctx.ed;
+  const after = (fn) => setTimeout(() => { fn(now()); setTimeout(() => again(), 0); }, 40);
   const [tick, setTick] = useState(0);
   const [alt, setAlt] = useState(null);                // { f, text }: the description being typed for a picture
   const [doc, setDoc] = useState(() => ed?.docNow?.() || ctx.d.doc || null);
   const findings = checkDraft({ subject: ctx.d.subject, doc });
   const counts = countBySeverity(findings);
   const again = (d = null) => { setDoc(d || ed?.docNow?.() || ctx.d.doc || null); setTick(tick + 1); };
-  const show = (f) => { onClose(); if (f.a < 0) { ctx.actions?.focusSubject?.(); return; } select(ed, f.a, f.b); ctx.focus?.(); };
+  const show = (f) => { onClose(); if (f.a < 0) { ctx.actions?.focusSubject?.(); return; } select(now(), f.a, f.b); ctx.focus?.(); };
   const fix = (f) => {
     if (f.fix.type === 'alt') { setAlt({ f, text: '' }); return; }
-    if (f.fix.type === 'tableHeader') { select(ed, f.a, f.a); ed.tableOp('header', f.fix.table); setTimeout(() => again(), 0); return; }
+    if (f.fix.type === 'tableHeader') { select(now(), f.a, f.a); after((e) => e?.tableOp?.('header')); return; }
     const d = fixDoc(doc, f);
     if (!d) return;
     if (ed?.replaceDoc) ed.replaceDoc(d, Math.max(0, Math.min(f.a, d.text.length)));
@@ -44,10 +47,9 @@ export function A11yPanel({ ctx, onClose }) {
   const saveAlt = () => {
     const text = alt.text.trim();
     if (!text) return;
-    select(ed, alt.f.a, alt.f.b);
-    ed.imageAlt(text, alt.f.fix.img);
+    select(now(), alt.f.a, alt.f.a + 1);            // the picture itself: imageAlt works on the selected one
+    after((e) => e?.imageAlt?.(text));
     setAlt(null);
-    setTimeout(() => again(), 0);
   };
   return (
     <Sheet width={520}>
