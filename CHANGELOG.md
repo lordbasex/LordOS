@@ -725,6 +725,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail: mail laid out around a centered row is centered, and cards drawn with the border longhands have their
+  border** (maintainer's report on 0.8.9.6.4~ws200, Google's "Security alert" beside Gmail's own view). Two gaps of the
+  HTML layout: `<tr align="center">` gave its alignment to nothing (only a cell's own `align` counted), so the table
+  inside sat at the start edge; and a border written as `border-style` + `border-width` + `border-color`, or with the
+  widths `thin`, `medium`, `thick`, was dropped (only the `border: 1px solid #ccc` form was read). Fixture
+  `tests/mail_html/row-centered-card.html`, two checks in `mail-html-layout-test`.
+- **Mail: the add-account sheet says "Connected" as soon as the account is in and downloading** (same report): it kept
+  saying "Connecting to the server…" and offering Remove Account for the minutes a large mailbox takes to download.
+- **Hands: an isolated app's person-only areas are black in an agent's screenshot** (found by the Hands QA of
+  0.8.9.6.4~ws200; see docs/HANDS.md): input there was already refused, but the capture showed them.
 - **Mail: Mercado Libre's own mail is no longer called a scam** (Hands QA of 0.8.9.6.4~ws200). A brand's country domain
   that starts with another of its domains (`mercadolibre.com.ar` and `mercadolibre.com`) was taken for "the brand's
   domain at the start of a longer host", because the list was read in order and the search answered before reaching the
