@@ -342,6 +342,14 @@ int main(void) {
         check(call(0, "cloudlink", lj, strlen(lj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: a symlink in the cache is refused");
         const char *tj = "{\"account\":\"Drive\",\"folder\":\"\",\"name\":\"x\",\"expire\":\"7d\",\"att\":\"att/../../secret.txt\"}";
         check(call(0, "cloudlink", tj, strlen(tj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: no path out of the cache");
+        {   /* a symlinked middle part that stays inside att/ (realpath accepts it): still refused, nothing is followed */
+            char mid[PATH_MAX + 64], tgt[PATH_MAX + 64];
+            snprintf(tgt, sizeof tgt, "%s/att/acct/7-1", cache);
+            snprintf(mid, sizeof mid, "%s/att/acct/mid", cache);
+            if (symlink(tgt, mid)) { /* the check below fails */ }
+            const char *mj = "{\"account\":\"c1\",\"folder\":\"\",\"name\":\"r.pdf\",\"expire\":\"7d\",\"att\":\"att/acct/mid/report.pdf\"}";
+            check(call(0, "cloudlink", mj, strlen(mj), NULL, 0) == BST_ERROR && cl_calls == 2, "cloud link: a symlinked middle part of the path is refused");
+        }
         int ro2 = open(pth, O_RDONLY | O_CLOEXEC);
         check(call(0, "cloudlink", aj, strlen(aj), &ro2, 1) == BST_ERROR && cl_calls == 2, "cloud link: att and a file together are refused");
         int ro3 = open(pth, O_RDONLY | O_CLOEXEC);

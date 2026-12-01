@@ -323,19 +323,31 @@ static JSValue f_cloud_accounts(JSContext *c, JSValueConst t, int argc, JSValueC
     free(a);
     return v;
 }
-/* a read-only fd of real (resolved, a regular file), or -1. The person's own file: inside the user's roots, readable by
- * Files' rules, not in a protected folder and with no dot-file or dot-folder on its path (settings, LordOS's and Mail's
- * data and caches, the vault); or Mail's own cached attachment under the cache's att/ */
+/* a read-only fd of a regular file with one name, or -1. Never a check and then an open by path: the file is opened
+ * with no symlink followed on any part of the way (mx_open_beneath), and the checks run on what was opened.
+ *  - att: Mail's own cached attachment, "att/…" under the cache's att folder;
+ *  - else the person's own file: its resolved path opened from "/", then the opened descriptor's own path must be inside
+ *    the user's roots, readable by Files' rules, not in a protected folder and with no dot-file or dot-folder on it
+ *    (settings, LordOS's and Mail's data and caches, the vault). */
 static int x_open_ro(const char *path, int att) {
-    char real[PATH_MAX], base[PATH_MAX + 8];
-    if (!path || !realpath(path, real)) return -1;
-    if (att) {
-        char cache[PATH_MAX];
-        if (!realpath(mail_cache_path(), cache) || snprintf(base, sizeof base, "%s/att/", cache) >= (int)sizeof base || strncmp(real, base, strlen(base))) return -1;
-    } else if (!fsops_allowed(real) || !fsops_readable(real) || fsops_protected_resolved(real) || !mx_path_plain(real)) return -1;
-    int f = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
-    struct stat st;
-    if (f >= 0 && (fstat(f, &st) || !S_ISREG(st.st_mode))) { close(f); f = -1; }
+    if (!path) return -1;
+    if (att) {                                   /* path is "att/…", already without ".." */
+        char dirp[PATH_MAX];
+        if (strncmp(path, "att/", 4) || snprintf(dirp, sizeof dirp, "%s/att", mail_cache_path()) >= (int)sizeof dirp) return -1;
+        int dir = open(dirp, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        if (dir < 0) return -1;
+        int f = mx_open_beneath(dir, path + 4);
+        close(dir);
+        return f;
+    }
+    char real[PATH_MAX], got[PATH_MAX];
+    if (!realpath(path, real) || real[0] != '/' || !real[1]) return -1;
+    int root = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (root < 0) return -1;
+    int f = mx_open_beneath(root, real + 1);     /* a part swapped for a link since realpath: refused */
+    close(root);
+    if (f < 0) return -1;
+    if (mx_fd_path(f, got, sizeof got) || !fsops_allowed(got) || !fsops_readable(got) || fsops_protected_resolved(got) || !mx_path_plain(got)) { close(f); return -1; }
     return f;
 }
 static JSValue f_cloud_link(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -350,9 +362,8 @@ static JSValue f_cloud_link(JSContext *c, JSValueConst t, int argc, JSValueConst
         const JVal *o = d.root && d.root->type == J_OBJ ? d.root : NULL;
         const char *acct = o ? json_str(o, "account") : NULL, *folder = o ? json_str(o, "folder") : NULL;
         const char *name = o ? json_str(o, "name") : NULL, *expire = o ? json_str(o, "expire") : NULL, *att = o ? json_str(o, "att") : NULL;
-        char ap[PATH_MAX * 2];
         int src = -1;
-        if (att && !path && !strncmp(att, "att/", 4) && !strstr(att, "..") && snprintf(ap, sizeof ap, "%s/%s", mail_cache_path(), att) < (int)sizeof ap) src = x_open_ro(ap, 1);
+        if (att && !path && !strncmp(att, "att/", 4) && !strstr(att, "..")) src = x_open_ro(att, 1);
         else if (!att && path) src = x_open_ro(path, 0);
         if (src < 0) snprintf(code, sizeof code, "badFile");
         else if (acct && folder && name && expire) id = mailx_cloud_start(MX_OWNER_SESSION, src, acct, folder, name, expire, code, sizeof code);

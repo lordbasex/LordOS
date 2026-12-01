@@ -70,6 +70,39 @@ int main(void) {
     CHECK(!mx_folder_ok(NULL), "NULL");
 
     /* a path the session's Mail may share */
+    {   /* mx_open_beneath: what is opened is what is checked; no link on any part of the way */
+        char d[] = "/tmp/mxob-XXXXXX";
+        CHECK(mkdtemp(d) != NULL, "a folder for mx_open_beneath");
+        char p1[256];
+        snprintf(p1, sizeof p1, "%s/a", d); mkdir(p1, 0700);
+        snprintf(p1, sizeof p1, "%s/a/b", d); mkdir(p1, 0700);
+        snprintf(p1, sizeof p1, "%s/out", d); mkdir(p1, 0700);
+        snprintf(p1, sizeof p1, "%s/a/b/f.txt", d); { int f = open(p1, O_WRONLY | O_CREAT, 0600); if (f >= 0) { if (write(f, "hi", 2) != 2) {} close(f); } }
+        snprintf(p1, sizeof p1, "%s/out/secret", d); { int f = open(p1, O_WRONLY | O_CREAT, 0600); if (f >= 0) close(f); }
+        char l[256], t[256];
+        snprintf(l, sizeof l, "%s/a/mid", d); snprintf(t, sizeof t, "%s/out", d); CHECK(!symlink(t, l), "a symlinked middle part");
+        snprintf(l, sizeof l, "%s/a/b/link.txt", d); snprintf(t, sizeof t, "%s/out/secret", d); CHECK(!symlink(t, l), "a symlinked file");
+        snprintf(l, sizeof l, "%s/a/b/hard.txt", d); snprintf(t, sizeof t, "%s/out/secret", d); CHECK(!link(t, l), "a hard link");
+        snprintf(l, sizeof l, "%s/a/b/fifo", d); CHECK(!mkfifo(l, 0600), "a fifo");
+        int dir = open(d, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        int f = mx_open_beneath(dir, "a/b/f.txt");
+        char got[512] = "", want[512];
+        snprintf(want, sizeof want, "%s/a/b/f.txt", d);
+        CHECK(f >= 0 && !mx_fd_path(f, got, sizeof got) && !strcmp(got, want), "a plain file opens, and its path is the one asked for");
+        CHECK(f >= 0 && (fcntl(f, F_GETFL) & O_ACCMODE) == O_RDONLY, "read-only");
+        if (f >= 0) close(f);
+        CHECK(mx_open_beneath(dir, "a/mid/secret") < 0, "a symlinked middle part is refused");
+        CHECK(mx_open_beneath(dir, "a/b/link.txt") < 0, "a symlink as the file is refused");
+        CHECK(mx_open_beneath(dir, "a/b/hard.txt") < 0 && mx_open_beneath(dir, "out/secret") < 0, "a file with a second name is refused");
+        CHECK(mx_open_beneath(dir, "a/b/fifo") < 0 && mx_open_beneath(dir, "a/b") < 0, "a fifo or a folder is refused");
+        CHECK(mx_open_beneath(dir, "../x") < 0 && mx_open_beneath(dir, "a/../a/b/f.txt") < 0 && mx_open_beneath(dir, "/etc/passwd") < 0
+              && mx_open_beneath(dir, "a//b/f.txt") < 0 && mx_open_beneath(dir, "a/b/") < 0 && mx_open_beneath(dir, "") < 0 && mx_open_beneath(-1, "a") < 0,
+              "\"..\", an absolute path, an empty part: refused");
+        if (dir >= 0) close(dir);
+        char cmd[300];
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", d);
+        if (system(cmd)) {}
+    }
     CHECK(mx_path_plain("/home/u/Docs/report.pdf"), "a plain path");
     CHECK(!mx_path_plain("/home/u/.config/lordos/settings.json"), "a dot-folder on the way");
     CHECK(!mx_path_plain("/home/u/.local/share/lordos/mail/accounts.json"), "Mail's own data");

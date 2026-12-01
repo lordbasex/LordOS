@@ -1178,7 +1178,10 @@ refused to every app by the broker), read by lord-server (`mailcache.c`) and han
   `build/brokermail-test` the verbs (fd types, the cache path, Hands, Mail only).
 - For Mail in the session (not the default), a file to share comes as a path: lord-server takes it only when it resolves inside
   the user's roots, is readable by Files' rules, is not in a protected folder and has no dot-file or dot-folder on its path
-  (`ui/js_mail.c` `x_open_ro`, `mx_path_plain`).
+  (`ui/js_mail.c` `x_open_ro`, `mx_path_plain`). The file is never checked and then opened by path: it is opened with no
+  symlink followed on any part of the way (`mx_open_beneath`: openat2 with RESOLVE_BENEATH, NO_SYMLINKS and
+  NO_MAGICLINKS), must be a regular file with a single name, and the rules are applied to the opened descriptor's own
+  path. Mail's cached attachment is opened the same way, relative to the cache's `att/` folder, in the broker too.
 - Each of these runs as a job lord-server keeps for the connection that started it (at most eight at a time, two cloud links and
   one search per connection; `xtake` gives its answer once; a link whose reply never comes is given up after ten minutes).
 

@@ -32,6 +32,14 @@ void mx_name_clean(const char *in, char *out, size_t n);
  * ~/.local or ~/.cache: LordOS's and Mail's own settings, data and caches live there). 1 if so */
 int mx_path_plain(const char *real);
 
+/* a read-only fd of dir/rel, where no part of rel is a symlink or leaves dir (openat2 RESOLVE_BENEATH | NO_SYMLINKS |
+ * NO_MAGICLINKS; on a kernel without it, one openat(O_NOFOLLOW) per part), and the file is a regular file with one
+ * name (no hard link). rel: relative, no empty, "." or ".." part. Never a check and then an open by path: what was
+ * opened is what is checked. -1 otherwise */
+int mx_open_beneath(int dir, const char *rel);
+/* the path a descriptor was opened at (/proc/self/fd), for checking only, never to open again. 0, or -1 */
+int mx_fd_path(int fd, char *out, size_t n);
+
 /* copies src (a read-only regular file, read from offset 0, at most max bytes) into root/folder/name, making the folders
  * (mode 0700) and never following a symlink; a name already there gets " (2)", " (3)"… before its extension (never
  * overwritten). rel gets "folder/final name". 0, or -1 with a short code: "badFolder", "badFile", "tooLarge",

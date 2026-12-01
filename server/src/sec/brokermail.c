@@ -330,8 +330,12 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
             int have = 0;
             for (int i = 0; i < nfds; i++) if (fds[i] >= 0) have++;
             if (att && !have) {                    /* Mail's own cached attachment */
-                char real[PATH_MAX];
-                if (!attachment_path(att, strlen(att), real, sizeof real)) src = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+                /* opened with no link followed on any part of the way, not checked and then opened by path */
+                char real[PATH_MAX], dirp[PATH_MAX];
+                if (!attachment_path(att, strlen(att), real, sizeof real) && snprintf(dirp, sizeof dirp, "%s/att", mail_cache_path()) < (int)sizeof dirp) {
+                    int dir = open(dirp, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+                    if (dir >= 0) { src = mx_open_beneath(dir, att + 4); close(dir); }
+                }
             } else if (!att && have == 1) {        /* a file the person picked */
                 for (int i = 0; i < nfds; i++) if (fds[i] >= 0) { src = fds[i]; fds[i] = -1; }
             }

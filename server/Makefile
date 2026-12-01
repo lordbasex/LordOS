@@ -827,9 +827,9 @@ build/brokervoice-test: tests/brokervoice_test.c src/sec/brokervoice.c src/sec/b
 	./$@ || { rm -f $@; exit 1; }
 # lord-maild for the isolated system apps (src/sec/brokermail.c): who may ask what, files, Mail-only verbs
 test: build/brokermail-test
-build/brokermail-test: tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c src/mail/mailgate.c src/mail/unsubgate.c src/mail/unsub.c $(wildcard src/sec/*.h src/mail/*.h)
+build/brokermail-test: tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c src/mail/mailgate.c src/mail/unsubgate.c src/mail/unsub.c src/mail/mailx.c $(wildcard src/sec/*.h src/mail/*.h)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c src/mail/mailgate.c src/mail/unsubgate.c src/mail/unsub.c -lpthread
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=c11 -o $@ tests/brokermail_test.c src/sec/brokermail.c src/sec/json.c src/mail/mailgate.c src/mail/unsubgate.c src/mail/unsub.c src/mail/mailx.c -lpthread
 	./$@ || { rm -f $@; exit 1; }
 # tests/launch_cli.c: the real Linux app launcher outside the desktop, for tests/fwlinux/files.sh
 # (built by `make test`, run by that script in the VM)

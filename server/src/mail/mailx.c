@@ -8,11 +8,13 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <linux/openat2.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 
 /* length of the valid UTF-8 character at p (≤ n bytes), 0 if invalid */
@@ -92,6 +94,49 @@ int mx_path_plain(const char *real) {
     if (!real || real[0] != '/') return 0;
     for (const char *p = real; *p; p++) if (p[0] == '/' && p[1] == '.') return 0;   /* a dot-file or a dot-folder on the way */
     return !strstr(real, "//");
+}
+
+int mx_open_beneath(int dir, const char *rel) {
+    if (dir < 0 || !rel || !*rel || rel[0] == '/' || strlen(rel) >= PATH_MAX) return -1;
+    for (const char *p = rel; *p;) {            /* no empty, "." or ".." part */
+        const char *e = strchr(p, '/');
+        size_t l = e ? (size_t)(e - p) : strlen(p);
+        if (!l || (l == 1 && p[0] == '.') || (l == 2 && p[0] == '.' && p[1] == '.')) return -1;
+        p += l + (e ? 1 : 0);
+        if (e && !*p) return -1;
+    }
+    struct open_how how;
+    memset(&how, 0, sizeof how);
+    how.flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK;
+    how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
+    int f = (int)syscall(SYS_openat2, dir, rel, &how, sizeof how);
+    if (f < 0 && errno == ENOSYS) {             /* an older kernel: part by part, no link followed */
+        char buf[PATH_MAX];
+        snprintf(buf, sizeof buf, "%s", rel);
+        int cur = dup(dir);
+        char *save = NULL;
+        for (char *part = strtok_r(buf, "/", &save); part && cur >= 0;) {
+            char *next = strtok_r(NULL, "/", &save);
+            int nf = openat(cur, part, (next ? O_DIRECTORY | O_PATH : O_RDONLY | O_NONBLOCK) | O_CLOEXEC | O_NOFOLLOW);
+            close(cur);
+            cur = nf;
+            part = next;
+        }
+        f = cur;
+    }
+    struct stat st;
+    if (f >= 0 && (fstat(f, &st) || !S_ISREG(st.st_mode) || st.st_nlink != 1)) { close(f); f = -1; }
+    if (f >= 0) { int fl = fcntl(f, F_GETFL); if (fl >= 0) fcntl(f, F_SETFL, fl & ~O_NONBLOCK); }
+    return f;
+}
+
+int mx_fd_path(int fd, char *out, size_t n) {
+    char proc[64];
+    snprintf(proc, sizeof proc, "/proc/self/fd/%d", fd);
+    ssize_t l = n ? readlink(proc, out, n - 1) : -1;
+    if (l <= 0 || (size_t)l >= n - 1) return -1;
+    out[l] = 0;
+    return out[0] == '/' && !strstr(out, " (deleted)") ? 0 : -1;
 }
 
 static void set_code(char *code, size_t cn, const char *c) { if (code && cn) snprintf(code, cn, "%s", c); }
