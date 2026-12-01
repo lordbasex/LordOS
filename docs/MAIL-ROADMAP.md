@@ -205,6 +205,12 @@ real model and mailbox.
 
 Approved on 2026-11-29 (RSS feeds were declined):
 
+**Progress (2026-11-30, branch `feat/mail-stage7`, in development):** built: the screener, snooze and reply later, quick steps
+(without "create a task"), identities, import and export (mbox, .eml, Outlook .pst through the sandboxed `lord-mailimport`,
+approved 2026-11-30), the command palette, VIP senders, the receipts box, the cache encrypted at rest (approved 2026-11-30), the
+per-account network permission. Not built yet: large attachments through LordOS Cloud, the attachments browser, Mail ↔ Notes ↔
+Tasks links, meeting prep across Files and Notes, Mail in Backups' own list. Phone alerts were declined on 2026-11-30.
+
 - **Screener for new senders.** A first message from an unknown sender waits in "To approve". If it is turned
   down, that sender never reaches the inbox again.
 - **Snooze and Reply later.** Snooze hides a message until a chosen time. Reply later keeps a stack of what

@@ -941,6 +941,65 @@ real model and mailbox. Tests: `tests/mail_lumo_model_test.mjs`, `tests/mail_lum
 (`focus_decide`), `tests/llm_engine_test.c` (the Mail actions, an injected order kept inside the fence),
 `tests/mail_lumo_scene` (screenshots, run in es).
 
+## Beyond the classic client
+
+Mail roadmap stage 7 (in development, branch `feat/mail-stage7`).
+
+### Import and export
+
+Settings → Import & export takes an mbox file (Thunderbird, Apple Mail), one `.eml` message (also a Maildir folder's messages, one
+at a time) or an Outlook `.pst` into a folder of an account, and writes a folder out as an mbox (mboxrd: every `^>*From ` line
+quoted once more) or one message as `.eml`.
+
+- **`lord-mailimport`** (`server/src/mail/mailimport.c`, the parsers in `mailimpp.c`; approved by the maintainer on 2026-11-30)
+  reads the file. lord-server (`mailimpc.c`) starts it from the fixed path next to it with no arguments, an empty environment and
+  only descriptors: fd 0 the request `"<mbox|eml|pst> <cursor> <max bytes>\n"`, fd 1 one answer line (`ok <count> <skipped> <next>
+  <0|1>` or `error <code>`, read strictly by `mi_answer_parse`), fd 2 `/dev/null`, fd 3 the file read-only (it maps it), fd 4 an
+  empty memfd for the frames. It calls `sandbox_apply_helper` (scope `lordos-mailimport`, 512 MB, no extra syscalls) before
+  reading anything and sets `alarm(120)`.
+- The person's file reaches lord-maild with the "import" request (js_mail.c opens it read-only; the broker takes only an
+  ordinary read-only descriptor, never `O_PATH`). lord-server notes that file (`mail_import_note`: device, inode and its own
+  read-only copy) and later runs the helper only on its own copy of a noted file (`mail_import_take`), never on the descriptor
+  lord-maild sends back, and never reopens anything through `/proc`.
+- lord-maild asks for one chunk at a time (`MR_IMPORT` → `MQ_IMPORTRES`, at most 32 MB of frames, a sealed memfd), reads only the
+  frames (`"M <len> <folder as hex|->\n"` + the message + `"\n"`, `mi_frame_next`) and appends each message (`\Seen`) to the
+  chosen folder with IMAP APPEND. Progress comes as `import` events.
+- PST: the Unicode format (`wVer` 23) with no encryption or the default "compressible" one ([MS-PST] 5.1, the table in
+  `pst_permute.h`); the node and block B-trees, XBLOCK/XXBLOCK data trees, sub-node trees, the heap on node and property
+  contexts. Each mail item (`IPM.Note`, `IPM.Post`, `REPORT.*`) becomes an RFC 5322 message: its transport headers when it has
+  them (else From, To, Cc, Subject, Date and Message-ID from its properties), the plain and HTML bodies and its attachments.
+  Contacts, appointments and other items are skipped and counted. ANSI (`wVer` 14/15) and 4K (`wVer` 36) files and "cyclic"
+  encryption are refused (`pst-version`, `pst-encryption`).
+- Limits: a message ≤ 64 MB (bigger ones are skipped and counted), a file ≤ 64 GB, depth limits on every tree.
+
+### The cache, encrypted
+
+Every file lord-maild writes through `fs_write` (indexes, raw messages, calendars, contacts, the outbox, keys) is sealed
+(`cachecrypt.c`): `"LMC1"`, a random 12-byte nonce, the AES-256-GCM ciphertext and its tag, with the file's path in the cache as
+additional data. The key is 32 random bytes in the session keyring, owner `mail-cache` (sealed in lord-vault like `mail-oauth`,
+refused to every app by the broker), read by lord-server (`mailcache.c`) and handed to lord-maild at start in a sealed memfd.
+
+- **Encrypted:** an older plain file is sealed the first time it is read, and a background pass seals the rest at start.
+- **Locked** (the keyring was locked or didn't answer): sealed files can't be read and nothing is written in plain text; the
+  cache lives in memory for that session and is synced again from the servers.
+- **Plain:** a system with no keyring at all keeps the cache as before.
+- Not sealed: `att/` (an attachment the person opened: another program reads it by its path).
+
+### Sorting, identities, network
+
+- **Screener:** with it on, a first message in an inbox from an address not approved goes to the screener's folder ("To
+  Approve" in the person's language); its menu has Approve sender (back to the inbox, approved from then on) and Block sender
+  (to Junk, and everything after it). Turning it on approves the senders of the last 500 messages of each inbox.
+- **Receipts box:** invoices and receipts (their subject or a billing sender) go to their own folder. **VIP senders** skip both.
+- **Snooze** (later today, tomorrow morning, this weekend, next week) moves a message to the Snoozed folder and back to the inbox,
+  unread, when the time comes. **Reply later** keeps a list (the ⋯ menu). **Quick steps** run up to six actions in order.
+- These run in the Mail app (`apps/mail/tools.js`, the rules in `toolsmodel.js`, kept in `tools.json`): while Mail is closed new
+  mail stays where it arrived.
+- **Command palette** (Ctrl+K): the commands, the quick steps and every folder.
+- **Identities** (Settings → Identities): other From addresses per account, in the accounts file (`aliases`); lord-maild uses one
+  only when it is in that account's list (`smtp.c`), and the envelope sender stays the account's address.
+- **Network per account:** with `networkOff`, lord-server's connector allows none of the account's servers (`mailc.c`).
+
 ## Calendar, Reminders and Contacts
 
 Kept by `lord-maild` too (`server/src/mail/pim.c`), so they work with every app closed and are
