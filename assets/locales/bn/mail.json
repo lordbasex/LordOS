@@ -1400,5 +1400,8 @@
   "labels.def.scam": "প্রতারণা",
   "labels.def.spam": "স্প্যাম",
   "settings.section.labels": "লেবেল",
-  "lumo.cmd.label": "{folder} লেবেল দেওয়া হয়েছে ({count})"
+  "lumo.cmd.label": "{folder} লেবেল দেওয়া হয়েছে ({count})",
+  "action.failed": "সার্ভার এই পরিবর্তনটি করেনি, তাই Mail এটিকে আগের মতো করে দিয়েছে: {reason}",
+  "action.failedPlain": "সার্ভার এই পরিবর্তনটি করেনি, তাই Mail এটিকে আগের মতো করে দিয়েছে।",
+  "action.failedOffline": "সংযোগ নেই: পরিবর্তনটি হয়নি এবং Mail এটিকে আগের মতো করে দিয়েছে।"
 }

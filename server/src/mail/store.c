@@ -122,8 +122,8 @@ Msg *store_add(Account *a, Folder *f, const Msg *src) {
     Msg *ex = store_msg(f, src->uid);
     if (ex) {
         uint64_t old = ex->flags;
-        ex->flags = src->flags;
-        if ((old ^ ex->flags) & F_SEEN) f->unread += (ex->flags & F_SEEN) ? -1 : 1;
+        ex->flags = (src->flags & ~(uint64_t)F_LEAVING) | (old & F_LEAVING);       /* on its way out: still (store_leaving) */
+        if (((old ^ ex->flags) & F_SEEN) && !(old & F_LEAVING)) f->unread += (ex->flags & F_SEEN) ? -1 : 1;
         f->dirty = 1; f->version++;
         return ex;
     }
@@ -139,6 +139,7 @@ Msg *store_add(Account *a, Folder *f, const Msg *src) {
     memmove(&f->msgs[pos + 1], &f->msgs[pos], (size_t)(f->n - pos) * sizeof *f->msgs);
     Msg *m = &f->msgs[pos];
     *m = *src;
+    m->flags &= ~(uint64_t)F_LEAVING;                   /* never from a file or the server */
     m->from_name = sdup(src->from_name); m->from_email = sdup(src->from_email); m->to = sdup(src->to); m->cc = sdup(src->cc);
     m->subject = sdup(src->subject); m->msgid = sdup(src->msgid); m->inreplyto = sdup(src->inreplyto); m->refs = sdup(src->refs);
     m->preview = sdup(src->preview);
@@ -157,7 +158,7 @@ Msg *store_add(Account *a, Folder *f, const Msg *src) {
 void store_remove(Account *a, Folder *f, uint32_t uid) {
     Msg *m = store_msg(f, uid);
     if (!m) return;
-    if (!(m->flags & F_SEEN)) f->unread--;
+    if (!(m->flags & (F_SEEN | F_LEAVING))) f->unread--;        /* a leaving one was taken off the count when it left */
     if (m->doc > 0) search_remove(m->doc - 1);
     char rel[700];
     char name[32];
@@ -170,6 +171,20 @@ void store_remove(Account *a, Folder *f, uint32_t uid) {
     f->n--;
     f->dirty = 1;
     f->version++;
+}
+
+/* A move or a delete was asked for (on) or the server did not do it (off): the messages leave every list and the
+ * folder's unread count at once, or come back. The folder's unread count is of the messages that are neither read nor
+ * leaving. Nothing is written: the mark lives in memory only (store_save leaves it out). */
+int store_leaving(Folder *f, const uint32_t *uids, int n, int on) {
+    int changed = f ? msgs_leaving(f->msgs, f->n, uids, n, on, &f->unread) : 0;
+    if (changed) f->version++;
+    return changed;
+}
+
+/* The bodies worth having before the person asks (jobq.c msgs_neighbours). */
+int store_neighbours(Folder *f, uint32_t uid, uint32_t max_size, uint32_t *out, int max) {
+    return f ? msgs_neighbours(f->msgs, f->n, uid, max_size, out, max) : 0;
 }
 
 void store_clear(Account *a, Folder *f) {
@@ -198,7 +213,7 @@ void store_save(Account *a, Folder *f) {
     jb_init(&b);
     for (int i = 0; i < f->n; i++) {
         Msg *m = &f->msgs[i];
-        jb_printf(&b, "%u\t%llu\t%lld\t%u\t%u\t%u\t", m->uid, (unsigned long long)m->flags, (long long)m->date, m->size, m->att, m->body);
+        jb_printf(&b, "%u\t%llu\t%lld\t%u\t%u\t%u\t", m->uid, (unsigned long long)(m->flags & ~(uint64_t)F_LEAVING), (long long)m->date, m->size, m->att, m->body);
         put_field(&b, m->from_name); jb_raw(&b, "\t");
         put_field(&b, m->from_email); jb_raw(&b, "\t");
         put_field(&b, m->to); jb_raw(&b, "\t");
@@ -518,7 +533,7 @@ static int scope_folder(const Scope *sc, const Folder *f) { return sc->special[0
 static int focus_filter(const char *filter) { return filter && (!strcmp(filter, "focused") || !strcmp(filter, "other")); }
 
 static int filter_ok(const Msg *m, const char *filter, int label, const FocusSet *known, const FocusSet *yes, const FocusSet *no) {
-    if (m->flags & F_DELETED) return 0;
+    if (m->flags & F_GONE) return 0;
     if (label && !(m->flags & label_bit(label))) return 0;
     if (!filter || !*filter || !strcmp(filter, "all")) return 1;
     if (!strcmp(filter, "unread")) return !(m->flags & F_SEEN);
@@ -748,7 +763,7 @@ void store_search_json(JBuf *b, const JVal *args) {
         if (hits[i].acct < 0 || hits[i].acct >= naccounts || !accounts[hits[i].acct] || accounts[hits[i].acct]->stop) continue;
         if (acct && *acct && strcmp(accounts[hits[i].acct]->id, acct)) continue;
         Msg *m = store_msg(hits[i].f, hits[i].uid);
-        if (!m || (m->flags & F_DELETED)) continue;
+        if (!m || (m->flags & F_GONE)) continue;
         ents[ne++] = (Ent){ hits[i].acct, hits[i].f, m, 0 };
     }
     if (ents) qsort(ents, (size_t)ne, sizeof *ents, cmp_ent);
@@ -823,7 +838,7 @@ void store_thread_json(JBuf *b, const JVal *args) {
         Folder *f = fl->f[k];
         if (!strcmp(f->special, "trash") || !strcmp(f->special, "junk") || !strcmp(f->special, "all")) continue;
         for (int m = 0; m < f->n; m++) {
-            if (f->msgs[m].flags & F_DELETED) continue;
+            if (f->msgs[m].flags & F_GONE) continue;
             uint64_t key = thread_key(&f->msgs[m]) ^ ((uint64_t)ai << 56);
             if (key != want) continue;
             if (n == cap) { cap = cap ? cap * 2 : 16; Ent *ne = realloc(e, (size_t)cap * sizeof *ne); if (!ne) break; e = ne; }

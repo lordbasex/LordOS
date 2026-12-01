@@ -121,7 +121,7 @@ void unsub_suggest_request(uint32_t id, const JVal *args) {
         Folder *in = store_folder(a, "INBOX", 0);
         for (int k = 0; in && k < in->n; k++) {
             const Msg *m = &in->msgs[k];
-            if (!(m->flags & F_BULK) || m->date < since || !m->from_email || !*m->from_email || (m->flags & F_DELETED)) continue;
+            if (!(m->flags & F_BULK) || m->date < since || !m->from_email || !*m->from_email || (m->flags & F_GONE)) continue;
             rows[n++] = (Row){ m->from_email, m->from_name ? m->from_name : "", a->id, in->name, m->uid, m->date, (m->flags & F_SEEN) != 0 };
         }
     }

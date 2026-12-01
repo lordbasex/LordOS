@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Измама",
   "labels.def.spam": "Спам",
   "settings.section.labels": "Етикети",
-  "lumo.cmd.label": "С етикет {folder} ({count})"
+  "lumo.cmd.label": "С етикет {folder} ({count})",
+  "action.failed": "Сървърът не направи тази промяна, затова Mail я върна както беше: {reason}",
+  "action.failedPlain": "Сървърът не направи тази промяна, затова Mail я върна както беше.",
+  "action.failedOffline": "Няма връзка: промяната не беше направена и Mail я върна както беше."
 }

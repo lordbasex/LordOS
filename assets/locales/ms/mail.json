@@ -1388,5 +1388,8 @@
   "labels.def.scam": "Penipuan",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Label",
-  "lumo.cmd.label": "Dilabel sebagai {folder} ({count})"
+  "lumo.cmd.label": "Dilabel sebagai {folder} ({count})",
+  "action.failed": "Pelayan tidak membuat perubahan itu, jadi Mail mengembalikannya seperti asal: {reason}",
+  "action.failedPlain": "Pelayan tidak membuat perubahan itu, jadi Mail mengembalikannya seperti asal.",
+  "action.failedOffline": "Tiada sambungan: perubahan tidak dibuat dan Mail mengembalikannya seperti asal."
 }

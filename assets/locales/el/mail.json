@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Απάτη",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Ετικέτες",
-  "lumo.cmd.label": "Με ετικέτα {folder} ({count})"
+  "lumo.cmd.label": "Με ετικέτα {folder} ({count})",
+  "action.failed": "Ο διακομιστής δεν έκανε αυτή την αλλαγή, οπότε το Mail την αναίρεσε: {reason}",
+  "action.failedPlain": "Ο διακομιστής δεν έκανε αυτή την αλλαγή, οπότε το Mail την αναίρεσε.",
+  "action.failedOffline": "Χωρίς σύνδεση: η αλλαγή δεν έγινε και το Mail την αναίρεσε."
 }

@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Arnaque",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Étiquettes",
-  "lumo.cmd.label": "Étiquetés {folder} ({count})"
+  "lumo.cmd.label": "Étiquetés {folder} ({count})",
+  "action.failed": "Le serveur n’a pas fait ce changement, Mail l’a donc remis comme avant : {reason}",
+  "action.failedPlain": "Le serveur n’a pas fait ce changement, Mail l’a donc remis comme avant.",
+  "action.failedOffline": "Pas de connexion : le changement n’a pas été fait et Mail l’a remis comme avant."
 }

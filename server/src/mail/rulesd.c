@@ -147,7 +147,7 @@ static int run_on(Account *a, const Rule *rs, int n, uint32_t from_uid, uint32_t
     for (int i = in ? in->n - 1 : -1; i >= 0 && looked < RULES_SCAN_MAX; i--) {
         const Msg *m = &in->msgs[i];
         if (max_uid && m->uid > *max_uid) *max_uid = m->uid;
-        if (m->uid < from_uid || (m->flags & F_DELETED)) continue;
+        if (m->uid < from_uid || (m->flags & F_GONE)) continue;
         looked++;
         hits += decide(rs, n, m, &p, cap, tr && tr != in ? tr->name : NULL, junk[0] ? junk : NULL, in->name, ar ? ar->name : NULL);
     }
@@ -245,7 +245,7 @@ void rules_test_request(uint32_t id, const JVal *args) {
         Folder *in = store_folder(a, "INBOX", 0);
         for (int k = in ? in->n - 1 : -1; k >= 0; k--) {
             const Msg *m = &in->msgs[k];
-            if (m->date < since || (m->flags & F_DELETED)) continue;
+            if (m->date < since || (m->flags & F_GONE)) continue;
             RuleMsg rm;
             rmsg(m, &rm);
             if (!rule_match(&r, &rm)) continue;

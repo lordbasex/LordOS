@@ -1388,5 +1388,8 @@
   "labels.def.scam": "사기",
   "labels.def.spam": "스팸",
   "settings.section.labels": "레이블",
-  "lumo.cmd.label": "{folder} 레이블 지정됨({count})"
+  "lumo.cmd.label": "{folder} 레이블 지정됨({count})",
+  "action.failed": "서버가 이 변경을 하지 않아 Mail이 원래대로 되돌렸습니다: {reason}",
+  "action.failedPlain": "서버가 이 변경을 하지 않아 Mail이 원래대로 되돌렸습니다.",
+  "action.failedOffline": "연결되지 않음: 변경되지 않았고 Mail이 원래대로 되돌렸습니다."
 }

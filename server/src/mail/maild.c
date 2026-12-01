@@ -310,8 +310,49 @@ Job *job_new(int kind, uint32_t req, int prio) {
     return j;
 }
 
+static void changed_event(Account *a, const char *folder) {
+    JBuf e;
+    jb_init(&e);
+    jb_raw(&e, "{\"ev\":\"changed\",\"acct\":"); jb_str(&e, a->id);
+    jb_raw(&e, ",\"folder\":"); jb_str(&e, folder);
+    jb_raw(&e, "}");
+    send_event(&e);
+}
+
+/* The server did what the job asked: what the request changed in the cache stays. */
+void job_done(Job *j) { if (j) j->pending = JP_NONE; }
+
+/* A job that ends without the server having done it (refused, offline, dropped from the queue): the cache goes back
+ * to what it was, so a message that left the list returns and a flag that changed changes back. G not held. */
+static void job_undo(Job *j) {
+    Account *a = j->acct;
+    if (!j->pending || !a) return;
+    pthread_mutex_lock(&G);
+    Folder *f = a->stop ? NULL : store_folder(a, j->folder, 0);
+    int changed = 0;
+    if (f && j->pending == JP_LEAVING) changed = store_leaving(f, j->uids, j->nuids, 0);
+    else if (f && j->pending == JP_FLAGS && j->fold) {
+        for (int k = 0; k < j->nuids; k++) {
+            Msg *m = store_msg(f, j->uids[k]);
+            if (!m) continue;
+            uint64_t nf = (m->flags & ~j->fmask) | (j->fold[k] & j->fmask);
+            if (nf == m->flags) continue;
+            if (((nf ^ m->flags) & F_SEEN) && !(m->flags & F_LEAVING)) f->unread += (nf & F_SEEN) ? -1 : 1;
+            m->flags = nf;
+            f->dirty = 1; f->version++;
+            changed++;
+        }
+        if (changed) store_save(a, f);
+    }
+    pthread_mutex_unlock(&G);
+    j->pending = JP_NONE;
+    if (changed) changed_event(a, j->folder);
+}
+
 void job_free(Job *j) {
     if (!j) return;
+    job_undo(j);
+    free(j->fold);
     for (int i = 0; i < j->nfds; i++) if (j->fds[i] >= 0) close(j->fds[i]);
     free(j->uids);
     free(j->arg);
@@ -328,6 +369,15 @@ void job_push(Account *a, Job *j) {
     pthread_mutex_unlock(&a->qmu);
     uint64_t one = 1;
     if (write(a->wake, &one, sizeof one) < 0) { /* already signalled */ }
+}
+
+/* ---- what a long sync lets through (the rule: jobq.c) ---- */
+
+Job *job_take_urgent(Account *a, int min_prio, int with_sync) {
+    pthread_mutex_lock(&a->qmu);
+    Job *j = job_take(&a->jobs, min_prio, with_sync);
+    pthread_mutex_unlock(&a->qmu);
+    return j;
 }
 
 Job *job_pop(Account *a) {
@@ -820,10 +870,20 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             j->nuids = n;
             j->arg = strndup(json, len);
             j->arglen = len;
+            /* a move or a delete: the messages leave every list right away (F_LEAVING); the server does it after, and
+             * if it doesn't, job_free puts them back */
+            if (j->kind != J_FLAGS) {
+                pthread_mutex_lock(&G);
+                Folder *f = store_folder(a, folder, 0);
+                int left = f ? store_leaving(f, uids, n, 1) : 0;
+                pthread_mutex_unlock(&G);
+                if (left) { j->acct = a; j->pending = JP_LEAVING; changed_event(a, folder); }
+            }
             /* flags change locally right away: the list updates without waiting for the server */
             if (j->kind == J_FLAGS) {
                 pthread_mutex_lock(&G);
                 Folder *f = store_folder(a, folder, 0);
+                j->fold = f ? calloc((size_t)n, sizeof *j->fold) : NULL;
                 const JVal *add = json_get(args, "add"), *rem = json_get(args, "remove");
                 static const struct { const char *n; uint32_t bit; } fl[] = {
                     { "seen", F_SEEN }, { "flagged", F_FLAGGED }, { "answered", F_ANSWERED }, { "forwarded", F_FORWARDED }, { "junk", F_JUNK },
@@ -832,6 +892,7 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
                     Msg *m = store_msg(f, uids[k]);
                     if (!m) continue;
                     uint64_t old = m->flags;
+                    if (j->fold) j->fold[k] = old;
                     /* "label1".."label38": the labels (labels.h) */
                     for (const JVal *x = add && add->type == J_ARR ? add->kid : NULL; x; x = x->next) {
                         if (x->type != J_STR) continue;
@@ -843,17 +904,17 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
                         for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (!strcmp(x->str, fl[q].n)) m->flags &= ~(uint64_t)fl[q].bit;
                         m->flags &= ~label_bit(label_slot(x->str, strlen(x->str)));
                     }
-                    if ((old ^ m->flags) & F_SEEN) f->unread += (m->flags & F_SEEN) ? -1 : 1;
-                    if (old != m->flags) { f->dirty = 1; f->version++; }
+                    if (((old ^ m->flags) & F_SEEN) && !(old & F_LEAVING)) f->unread += (m->flags & F_SEEN) ? -1 : 1;
+                    if (old != m->flags) { f->dirty = 1; f->version++; j->fmask |= old ^ m->flags; }
                 }
                 if (f) store_save(a, f);
                 pthread_mutex_unlock(&G);
-                JBuf e;
-                jb_init(&e);
-                jb_raw(&e, "{\"ev\":\"changed\",\"acct\":"); jb_str(&e, a->id);
-                jb_raw(&e, ",\"folder\":"); jb_str(&e, folder);
-                jb_raw(&e, "}");
-                send_event(&e);
+                /* undone by job_free if the server never takes it (refused, offline). Not the labels and the pin: where
+                 * the mailbox keeps no keywords they are this computer's own and need no server (imap.c
+                 * server_flags_mask), and that is only known with the mailbox selected */
+                j->fmask &= F_SEEN | F_FLAGGED | F_ANSWERED | F_FORWARDED | F_JUNK;
+                if (j->fold && j->fmask) { j->acct = a; j->pending = JP_FLAGS; }
+                changed_event(a, folder);
             }
             job_push(a, j);
         } else if (a) reply_err(id, "no-folder", "");

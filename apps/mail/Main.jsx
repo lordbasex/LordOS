@@ -30,7 +30,8 @@ import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
 import { useLabels, nameOf, LabelChip, labelMenuItems, LabelLumoSheet, startLabels, setMailFront, mailLabels } from './Labels.jsx';
-import { messageMenu, bySlot, rowMarks, isSuspectSlot, trustSender } from './labelsmodel.js';
+import { messageMenu, bySlot, rowMarks, isSuspectSlot, trustSender as trustLabelSender } from './labelsmodel.js';
+import { successor, sameMessage, failure } from './actionmodel.js';
 import { InboxSummarySheet } from './Lumo.jsx';
 import { LumoPanel } from './LumoPanel.jsx';
 import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
@@ -209,7 +210,35 @@ export function MailMain() {
   const acctFolders = (acct) => folders.find((a) => a.id === acct)?.folders || [];
   const specialOf = (acct, name) => acctFolders(acct).find((f) => f.name === name)?.special || '';
   const specialName = (acct, sp) => acctFolders(acct).find((f) => f.special === sp)?.name;
-  const after = () => { setSel(null); setMsg(null); setListRev((v) => v + 1); };
+  // ---- changes of the mailbox, shown at once (actionmodel.js) ----
+  // lord-maild changes its cache when it takes the request and tells the server after, so nothing here waits for the
+  // answer: the list is read again right away and the next message opens. If the server doesn't make the change
+  // lord-maild puts its cache back and answers with why: the list is read again and the reason shown over it.
+  const [notice, setNotice] = useState('');
+  const noticeTimer = useRef(null);
+  useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current); }, []);
+  const failed = (e) => {
+    const f = failure(e);
+    setNotice(t(f.key, f.args));
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => { noticeTimer.current = null; setNotice(''); }, 9000);
+    setListRev((v) => v + 1);
+    loadFolders();
+  };
+  // → a promise of whether the server made the change (never rejected)
+  const change = (op, args) => {
+    const p = mailRequest(op, args).then(() => true, (e) => { failed(e); return false; });
+    setListRev((v) => v + 1);
+    return p;
+  };
+  // a message (or its conversation) leaves its folder: out of the list now, and the next one takes its place
+  const leave = (it, op, args) => {
+    const mine = it === sel || sameMessage(it, sel);
+    const next = mine ? successor(listApi.current?.neighbour, selKey) : null;
+    const p = change(op, args);
+    if (mine) { if (next) openItem(next); else { setSel(null); setMsg(null); } }
+    return p;
+  };
   const act = {
     reply: () => msg && compose(replyDraft(msg, 'reply')),
     // Lumo's reply (a smart reply, "answer every question", or the summary's Reply): its text at the top of the draft, and
@@ -238,27 +267,23 @@ export function MailMain() {
       let to = specialName(tg.acct, 'archive');
       if (!to) { await mailRequest('create-folder', { acct: tg.acct, name: 'Archive' }).catch(() => {}); to = 'Archive'; }
       if (to === tg.folder) return;
-      await mailRequest('move', { ...tg, to }).catch(() => {});
-      after();
+      return leave(it, 'move', { ...tg, to });
     },
-    move: async (to, it = sel) => {
-      const tg = targets(it); if (!tg || !to || to === tg.folder) return;
-      await mailRequest('move', { ...tg, to }).catch(() => {});
-      after();
+    move: (to, it = sel) => {
+      const tg = targets(it); if (!tg || !to || to === tg.folder) return undefined;
+      return leave(it, 'move', { ...tg, to });
     },
-    remove: async (it = sel) => {
-      const tg = targets(it); if (!tg) return;
-      const next = it === sel ? listApi.current?.neighbour(selKey, 1) : null;
-      await mailRequest('delete', tg).catch(() => {});
-      setListRev((v) => v + 1);
-      if (next) openItem(next.it); else if (it === sel) { setSel(null); setMsg(null); }
+    remove: (it = sel) => {
+      const tg = targets(it); if (!tg) return undefined;
+      return leave(it, 'delete', tg);
     },
-    flag: async (it = sel, on = !(it?.anyFlag || it?.flagged)) => {
-      const tg = targets(it); if (!tg) return;
-      await mailRequest('flag', { ...tg, ...(on ? { add: ['flagged'] } : { remove: ['flagged'] }) }).catch(() => {});
+    // the marks: the row and the reading pane show them at once; a refusal puts them back
+    flag: (it = sel, on = !(it?.anyFlag || it?.flagged)) => {
+      const tg = targets(it); if (!tg) return undefined;
+      const p = change('flag', { ...tg, ...(on ? { add: ['flagged'] } : { remove: ['flagged'] }) });
       if (!on) setMailDue(dueKey(it), null);
       if (it === sel) setSel({ ...sel, anyFlag: on, flagged: on });
-      setListRev((v) => v + 1);
+      return p.then((ok) => { if (!ok) setSel((x) => (sameMessage(x, it) ? { ...x, anyFlag: !on, flagged: !on } : x)); return ok; });
     },
     due: async (ms, it = sel) => {
       if (!it) return;
@@ -266,30 +291,32 @@ export function MailMain() {
       if (ms && !(it.anyFlag || it.flagged)) await act.flag(it, true);
       else setListRev((v) => v + 1);
     },
-    pin: async (it = sel) => {
-      const tg = targets(it); if (!tg) return;
+    pin: (it = sel) => {
+      const tg = targets(it); if (!tg) return undefined;
       const on = !it.pinned;
-      await mailRequest('flag', { ...tg, ...(on ? { add: ['pinned'] } : { remove: ['pinned'] }) }).catch(() => {});
+      const p = change('flag', { ...tg, ...(on ? { add: ['pinned'] } : { remove: ['pinned'] }) });
       if (it === sel) setSel({ ...sel, pinned: on });
-      setListRev((v) => v + 1);
+      return p.then((ok) => { if (!ok) setSel((x) => (sameMessage(x, it) ? { ...x, pinned: !on } : x)); return ok; });
     },
-    unread: async (it = sel) => {
-      const tg = targets(it); if (!tg) return;
+    unread: (it = sel) => {
+      const tg = targets(it); if (!tg) return undefined;
       const unread = it.unreadN !== undefined ? it.unreadN > 0 : !it.seen;
-      await mailRequest('flag', { ...tg, ...(unread ? { add: ['seen'] } : { remove: ['seen'] }) }).catch(() => {});
+      return change('flag', { ...tg, ...(unread ? { add: ['seen'] } : { remove: ['seen'] }) });
     },
-    label: async (l, it = sel) => {
-      const tg = targets(it); if (!tg) return;
+    label: (l, it = sel) => {
+      const tg = targets(it); if (!tg) return undefined;
       const has = (it.labels || []).includes(l);
-      await mailRequest('flag', { ...tg, ...(has ? { remove: [`label${l}`] } : { add: [`label${l}`] }) }).catch(() => {});
+      const p = change('flag', { ...tg, ...(has ? { remove: [`label${l}`] } : { add: [`label${l}`] }) });
       // taking Scam or Spam off says the sender is fine: Lumo never puts those two on their mail again (labelsmodel.js)
-      if (has && it.email && isSuspectSlot(mailLabels.get(), l)) mailLabels.set((x) => trustSender(x, it.email));
-      if (it === sel) setSel({ ...sel, labels: has ? sel.labels.filter((x) => x !== l) : [...(sel.labels || []), l] });
+      if (has && it.email && isSuspectSlot(mailLabels.get(), l)) mailLabels.set((x) => trustLabelSender(x, it.email));
+      // (a label stays on this computer when the server refuses it: lord-maild doesn't undo labels, so nothing to put back)
+      if (it === sel) setSel({ ...sel, labels: has ? (sel.labels || []).filter((x) => x !== l) : [...(sel.labels || []).filter((x) => x !== l), l] });
+      return p;
     },
-    junk: async (it = sel) => {
-      const tg = targets(it); if (!tg) return;
+    junk: (it = sel) => {
+      const tg = targets(it); if (!tg) return undefined;
       const to = specialName(tg.acct, 'junk');
-      if (to && to !== tg.folder) { await mailRequest('move', { ...tg, to }).catch(() => {}); after(); }
+      return to && to !== tg.folder ? leave(it, 'move', { ...tg, to }) : undefined;
     },
     sync: () => mailRequest('sync', {}).catch(() => {}),
   };
@@ -547,6 +574,12 @@ export function MailMain() {
         <Text style={{ flex: 1, fontSize: tabs ? 12 : 15, fontWeight: tabs ? 500 : 600, color: tabs ? th.textDim : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: tabs ? 'end' : 'start' }}>{listTitle}</Text>
       </View>
       <View style={{ height: 1, backgroundColor: th.separator }} />
+      {/* a change the server didn't make: said here, over the list it was put back in (click to dismiss) */}
+      {notice ? (
+        <View accessibilityRole="alert" onClick={() => setNotice('')} style={{ marginHorizontal: 8, marginTop: 6, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 8, backgroundColor: '#ff9f0a33' }}>
+          <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{notice}</Text>
+        </View>
+      ) : null}
       {!mailAvailable() ? <Text style={{ margin: 16, fontSize: 13, color: th.textDim }}>{t('mail.unavailable')}</Text>
         : noAccounts ? (
           <View style={{ margin: 18, gap: 10 }}>

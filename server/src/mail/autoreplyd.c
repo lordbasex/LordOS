@@ -183,7 +183,7 @@ void autoreply_after_sync(Account *a) {
         cand = calloc(AR_PER_SYNC, sizeof *cand);
         for (int i = 0; cand && seen && i < in->n && nc < AR_PER_SYNC; i++) {
             const Msg *m = &in->msgs[i];
-            if (m->uid <= mark || (m->flags & F_DELETED) || away_has(m->uid, AWAY_DISCARD)) continue;
+            if (m->uid <= mark || (m->flags & F_GONE) || away_has(m->uid, AWAY_DISCARD)) continue;
             AutoReplyMsg am = { m->from_email, m->to, m->cc, m->date, (m->flags & F_BULK) != 0, (m->flags & F_NOAUTO) != 0,
                                 (m->flags & F_JUNK) != 0, c.known_only && m->from_email && focus_set_has(&known, m->from_email) };
             if (!autoreply_should(&c, &am, own, now, seen_last(seen, sn, m->from_email))) continue;

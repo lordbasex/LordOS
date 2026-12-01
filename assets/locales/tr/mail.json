@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Dolandırıcılık",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Etiketler",
-  "lumo.cmd.label": "{folder} olarak etiketlendi ({count})"
+  "lumo.cmd.label": "{folder} olarak etiketlendi ({count})",
+  "action.failed": "Sunucu bu değişikliği yapmadı, bu yüzden Mail onu eski haline getirdi: {reason}",
+  "action.failedPlain": "Sunucu bu değişikliği yapmadı, bu yüzden Mail onu eski haline getirdi.",
+  "action.failedOffline": "Bağlantı yok: değişiklik yapılmadı ve Mail onu eski haline getirdi."
 }

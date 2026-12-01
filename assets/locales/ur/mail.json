@@ -1400,5 +1400,8 @@
   "labels.def.scam": "دھوکا",
   "labels.def.spam": "اسپام",
   "settings.section.labels": "لیبل",
-  "lumo.cmd.label": "{folder} کا لیبل لگایا گیا ({count})"
+  "lumo.cmd.label": "{folder} کا لیبل لگایا گیا ({count})",
+  "action.failed": "سرور نے یہ تبدیلی نہیں کی، اس لیے Mail نے اسے پہلے جیسا کر دیا: {reason}",
+  "action.failedPlain": "سرور نے یہ تبدیلی نہیں کی، اس لیے Mail نے اسے پہلے جیسا کر دیا۔",
+  "action.failedOffline": "کنکشن نہیں ہے: تبدیلی نہیں ہوئی اور Mail نے اسے پہلے جیسا کر دیا۔"
 }

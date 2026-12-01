@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Estafa",
   "labels.def.spam": "Brossa",
   "settings.section.labels": "Etiquetes",
-  "lumo.cmd.label": "Etiquetats com a {folder} ({count})"
+  "lumo.cmd.label": "Etiquetats com a {folder} ({count})",
+  "action.failed": "El servidor no ha fet aquest canvi, així que Mail l’ha deixat com estava: {reason}",
+  "action.failedPlain": "El servidor no ha fet aquest canvi, així que Mail l’ha deixat com estava.",
+  "action.failedOffline": "Sense connexió: el canvi no s’ha fet i Mail l’ha deixat com estava."
 }

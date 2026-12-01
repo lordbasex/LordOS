@@ -23,6 +23,7 @@
 #include "mail/rules.h"
 #include "mail/autoreply.h"
 #include "mail/unsub.h"
+#include "mail/maild.h"
 #include "ui/tzif.h"
 #include "sec/json.h"
 #include "doc/wire.h"
@@ -3337,6 +3338,111 @@ static void test_unsub(void) {
     }
 }
 
+/* ---- a mailbox that answers at once (jobq.c): what a long sync lets through, the prefetches a newer one replaces,
+ * the messages on their way out and the bodies fetched ahead ---- */
+static Job *qjob(int kind, int prio, uint32_t req, uint32_t uid) {
+    Job *j = calloc(1, sizeof *j);
+    j->kind = kind; j->prio = prio; j->req = req; j->uid = uid;
+    return j;
+}
+/* as maild.c's job_push: higher priority first, the same priority in order */
+static void qpush(Job **head, Job *j) {
+    Job **p = head;
+    while (*p && (*p)->prio >= j->prio) p = &(*p)->next;
+    j->next = *p;
+    *p = j;
+}
+static int qlen(Job *h) { int n = 0; for (; h; h = h->next) n++; return n; }
+
+static void test_jobq(void) {
+    /* the queue of an account in the middle of its first sync: routine work, a folder the person opened, a body near
+     * what they read, and three things they did */
+    Job *q = NULL;
+    Job *sync_all = qjob(J_SYNC_ALL, 1, 0, 0), *rules = qjob(J_MOVE, 2, 0, 0), *bg = qjob(J_FETCH_BODY, 0, 0, 7);
+    Job *folder = qjob(J_SYNC_FOLDER, JOB_URGENT, 0, 0), *near = qjob(J_FETCH_BODY, JOB_PREFETCH, 0, 41);
+    Job *del = qjob(J_DELETE, 8, 11, 0), *flag = qjob(J_FLAGS, 8, 12, 0), *open = qjob(J_FETCH_BODY, 9, 13, 40);
+    qpush(&q, sync_all); qpush(&q, rules); qpush(&q, bg); qpush(&q, folder); qpush(&q, near); qpush(&q, del); qpush(&q, flag); qpush(&q, open);
+    CHECK(qlen(q) == 8 && q == open);
+    CHECK(job_is_sync(J_SYNC_ALL) && job_is_sync(J_SYNC_FOLDER) && job_is_sync(J_IMPORT) && job_is_sync(J_EXPORT) && job_is_sync(J_DAV_SYNC));
+    CHECK(!job_is_sync(J_FETCH_BODY) && !job_is_sync(J_DELETE) && !job_is_sync(J_MOVE) && !job_is_sync(J_FLAGS) && !job_is_sync(J_SEND) && !job_is_sync(J_APPEND_DRAFT));
+    /* inside a job run in the middle of a sync (depth 1): only what never syncs a folder, from JOB_INTERACTIVE up, in
+     * the queue's order; the folder sync and the prefetch stay */
+    CHECK(job_take(&q, JOB_INTERACTIVE, 0) == open && open->next == NULL);
+    CHECK(job_take(&q, JOB_INTERACTIVE, 0) == del);
+    CHECK(job_take(&q, JOB_INTERACTIVE, 0) == flag);
+    CHECK(job_take(&q, JOB_INTERACTIVE, 0) == NULL && qlen(q) == 5);
+    /* the worker's own sync (depth 0): everything urgent, the folder the person opened first (queued first), then the
+     * body near what they read; never the routine jobs, whatever is asked */
+    CHECK(job_take(&q, JOB_URGENT, 0) == near);             /* without syncs: the folder is skipped, not taken */
+    qpush(&q, near);
+    CHECK(job_take(&q, JOB_URGENT, 1) == folder);
+    CHECK(job_take(&q, JOB_URGENT, 1) == near);
+    CHECK(job_take(&q, JOB_URGENT, 1) == NULL && qlen(q) == 3 && q == rules);
+    CHECK(job_take(NULL, 0, 1) == NULL);
+    Job *empty = NULL;
+    CHECK(job_take(&empty, 0, 1) == NULL);
+    /* an urgent job that arrives while the others ran goes before the routine ones, and is found */
+    Job *send = qjob(J_SEND, 9, 20, 0);
+    qpush(&q, send);
+    CHECK(q == send && job_take(&q, JOB_URGENT, 0) == send && q == rules);
+    /* the person opens another message: the bodies queued near the earlier one leave the queue; the one a request
+     * waits for, the background ones and every other job stay */
+    Job *n1 = qjob(J_FETCH_BODY, JOB_PREFETCH, 0, 50), *n2 = qjob(J_FETCH_BODY, JOB_PREFETCH, 0, 51), *asked = qjob(J_FETCH_BODY, 9, 30, 52);
+    qpush(&q, n1); qpush(&q, asked); qpush(&q, n2); qpush(&q, folder);
+    Job *dropped = NULL;
+    CHECK(job_drop_prefetch(&q, &dropped) == 2 && qlen(dropped) == 2 && qlen(q) == 5);
+    int kept_asked = 0, kept_bg = 0, kept_folder = 0, kept_prefetch = 0;
+    for (Job *x = q; x; x = x->next) { kept_asked |= x == asked; kept_bg |= x == bg; kept_folder |= x == folder; kept_prefetch |= x == n1 || x == n2; }
+    CHECK(kept_asked && kept_bg && kept_folder && !kept_prefetch);
+    CHECK(job_drop_prefetch(&q, &dropped) == 0 && job_drop_prefetch(NULL, &dropped) == 0);
+    /* the order survived all of it: priorities never go up along the queue */
+    int sorted = 1;
+    for (Job *x = q; x && x->next; x = x->next) if (x->prio < x->next->prio) sorted = 0;
+    CHECK(sorted);
+    while (q) { Job *nx = q->next; free(q); q = nx; }
+    while (dropped) { Job *nx = dropped->next; free(dropped); dropped = nx; }
+    free(open); free(del); free(flag); free(near); free(send);
+
+    /* messages on their way out: hidden like deleted ones (F_GONE), the unread count follows, twice changes nothing,
+     * and coming back restores both */
+    Msg m[6];
+    memset(m, 0, sizeof m);
+    for (int i = 0; i < 6; i++) { m[i].uid = (uint32_t)(10 + i * 2); m[i].size = 1000; }     /* uids 10 12 14 16 18 20 */
+    m[0].flags = F_SEEN; m[3].flags = F_SEEN | F_FLAGGED;
+    int unread = 4;
+    uint32_t out_uids[] = { 12, 16, 99 };
+    CHECK(msgs_leaving(m, 6, out_uids, 3, 1, &unread) == 2 && unread == 3);     /* 12 was unread, 16 read, 99 isn't there */
+    CHECK((m[1].flags & F_GONE) && (m[3].flags & F_GONE) && !(m[0].flags & F_GONE) && (m[3].flags & F_FLAGGED));
+    CHECK(msgs_leaving(m, 6, out_uids, 3, 1, &unread) == 0 && unread == 3);
+    /* read while it was leaving (the flag arrives from the server): coming back counts it as read */
+    m[1].flags |= F_SEEN;
+    CHECK(msgs_leaving(m, 6, out_uids, 3, 0, &unread) == 2 && unread == 3 && !(m[1].flags & F_LEAVING) && !(m[3].flags & F_LEAVING));
+    m[1].flags &= ~(uint64_t)F_SEEN;
+    CHECK(msgs_leaving(m, 6, out_uids, 3, 0, &unread) == 0);
+    CHECK(msgs_leaving(NULL, 0, out_uids, 3, 1, &unread) == 0 && msgs_leaving(m, 6, NULL, 3, 1, NULL) == 0);
+    uint32_t one[] = { 12 };
+    CHECK(msgs_leaving(m, 6, one, 1, 1, NULL) == 1 && (m[1].flags & F_LEAVING));    /* no count asked for */
+    CHECK(msgs_leaving(m, 6, one, 1, 0, NULL) == 1);
+    /* a deleted message is gone too, and the mark is none of the bits a server or a file may set */
+    CHECK((F_GONE & F_DELETED) && (F_GONE & F_LEAVING) && !(F_LEAVING & (F_SEEN | F_FLAGGED | F_ANSWERED | F_DELETED | F_DRAFT | F_FORWARDED | F_JUNK | F_PINNED | F_BULK | F_PRIO_HIGH | F_PRIO_LOW | F_NOAUTO)));
+    for (int k = 1; k <= MAIL_LABELS; k++) CHECK(!(label_bit(k) & F_LEAVING));
+
+    /* the bodies fetched ahead beside the message opened: the one below first (the older uid), then the one above,
+     * then further down; never one already here, on its way out, or too big; never more than asked */
+    uint32_t nb[8];
+    CHECK(msgs_neighbours(m, 6, 16, 4096, nb, 4) == 4 && nb[0] == 14 && nb[1] == 18 && nb[2] == 12 && nb[3] == 10);
+    CHECK(msgs_neighbours(m, 6, 16, 4096, nb, 8) == 5 && nb[4] == 20);
+    m[2].body = 1; m[4].size = 9000; m[1].flags |= F_LEAVING;
+    CHECK(msgs_neighbours(m, 6, 16, 4096, nb, 8) == 2 && nb[0] == 10 && nb[1] == 20);
+    m[0].flags |= F_DELETED;
+    CHECK(msgs_neighbours(m, 6, 16, 4096, nb, 8) == 1 && nb[0] == 20);
+    CHECK(msgs_neighbours(m, 6, 10, 1u << 20, nb, 8) == 0);      /* at the oldest end: only upward, and 12 is leaving, 14 is here */
+    CHECK(msgs_neighbours(m, 6, 20, 1u << 20, nb, 8) == 2 && nb[0] == 18 && nb[1] == 16);      /* at the newest end: only downward */
+    CHECK(msgs_neighbours(m, 6, 15, 4096, nb, 8) == 0 && msgs_neighbours(m, 6, 99, 4096, nb, 8) == 0);     /* not a message of the folder */
+    CHECK(msgs_neighbours(m, 6, 16, 4096, nb, 0) == 0 && msgs_neighbours(NULL, 0, 16, 4096, nb, 8) == 0);
+    CHECK(msgs_neighbours(m, 1, 10, 4096, nb, 8) == 0);
+}
+
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "--html-dump")) return html_dump(argv[2]);
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
@@ -3344,7 +3450,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } parts[] = {
         { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth }, { "focus", test_focus },
         { "compose", test_compose }, { "outbox", test_outbox }, { "scam", test_scam },
-        { "rules", test_rules }, { "autorep", test_autoreply }, { "unsub", test_unsub },
+        { "rules", test_rules }, { "autorep", test_autoreply }, { "unsub", test_unsub }, { "jobq", test_jobq },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;

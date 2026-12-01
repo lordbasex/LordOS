@@ -62,9 +62,9 @@
   const pubKeys = [];
   globalThis.__mailFake = { reqs, msgs, cfg: () => cfg, outbox: () => outbox, recovery, fail, cryptoKeys, pubKeys };
   const view = (a) => {
-    let list = msgs;
+    let list = msgs.filter((m) => !m.leaving);         // on their way out: in no list, as lord-maild's F_LEAVING
     const f = String(a.folder || '');
-    if (f.startsWith('*')) { const sp = f.slice(1); list = sp === 'inbox' ? list : []; if (Array.isArray(a.accts)) list = list.filter((m) => a.accts.includes(m.acct)); }
+    if (f.startsWith('*')) { const sp = f.slice(1); list = sp === 'inbox' ? list.filter((m) => m.folder === 'INBOX') : []; if (Array.isArray(a.accts)) list = list.filter((m) => a.accts.includes(m.acct)); }
     else list = list.filter((m) => m.acct === a.acct && m.folder === f);
     const known = (m) => sentTo.has(m.email) || msgs.some((x) => x.answered && x.email === m.email);
     if (a.filter === 'unread') list = list.filter((m) => !m.seen);
@@ -99,10 +99,36 @@
     if (op === 'todo-list') return { todos: [{ uid: 't1', list: 'r1', color: '#30d158', title: 'Pay the power bill', due: t0 + D + 9 * H, dueAllDay: false, done: false, prio: 0 },
       { uid: 't2', list: 'r1', color: '#30d158', title: 'Send the signed form', due: t0 + 15 * H, dueAllDay: false, done: false, prio: 1 }] };
     if (op === 'flag') {
+      // changed at once, as lord-maild's cache; a refusal (fail.refuse, or a held answer released with ok false) puts
+      // every message's marks back
+      const before = [];
       for (const u of a.uids || []) { const m = msgs.find((x) => x.acct === a.acct && x.uid === u); if (!m) continue;
+        before.push([m, m.seen, m.flagged, m.pinned]);
         for (const k of a.add || []) { if (k === 'seen') m.seen = true; if (k === 'flagged') m.flagged = true; if (k === 'pinned') m.pinned = true; }
         for (const k of a.remove || []) { if (k === 'seen') m.seen = false; if (k === 'flagged') m.flagged = false; if (k === 'pinned') m.pinned = false; } }
-      return { ok: true };
+      const finish = (ok) => {
+        if (ok) return { ok: true };
+        for (const [m, seen, flagged, pinned] of before) { m.seen = seen; m.flagged = flagged; m.pinned = pinned; }
+        events.push({ ev: 'changed', acct: a.acct, folder: a.folder });
+        return { error: 'server', detail: fail.refusalText || 'NO [CANNOT] The mailbox is read-only' };
+      };
+      if ((fail.hold || []).includes(op)) return { held: finish };
+      return finish(!(fail.refuse || []).includes(op));
+    }
+    // a move or a delete as lord-maild does it: the messages leave every list when the request is taken and the server
+    // is told after. fail.hold lists the operations whose answer waits (as behind a long sync) until
+    // __mailFake.release(ok) sends it: ok false is the server's refusal, and the messages come back.
+    if (op === 'delete' || op === 'move') {
+      const gone = msgs.filter((m) => m.acct === a.acct && m.folder === a.folder && (a.uids || []).includes(m.uid));
+      for (const m of gone) m.leaving = true;
+      events.push({ ev: 'changed', acct: a.acct, folder: a.folder });
+      const finish = (ok) => {
+        for (const m of gone) { delete m.leaving; if (ok) { if (op === 'move') m.folder = a.to; else msgs.splice(msgs.indexOf(m), 1); } }
+        events.push({ ev: 'changed', acct: a.acct, folder: a.folder });
+        return ok ? { ok: true } : { error: fail.refusal || 'server', detail: fail.refusalText || 'NO [CANNOT] The mailbox is read-only' };
+      };
+      if ((fail.hold || []).includes(op)) return { held: finish };
+      return finish(!(fail.refuse || []).includes(op));
     }
     // Mail stage 2: the outbox (Undo send, schedule send), follow-ups, time zones, pictures
     if (op === 'draft') return fail.draft ? { error: fail.draft, message: fail.draft } : { ok: true, uid: 500 + reqs.length };
@@ -150,9 +176,18 @@
   function ymd(d) { const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
   let nextId = 1;
   const queue = [];
+  // the answers that wait (fail.hold): release(ok) sends the oldest one
+  const held = [];
+  globalThis.__mailFake.held = held;
+  globalThis.__mailFake.release = (ok = true) => { const f = held.shift(); if (f) f(ok); return !!f; };
   lord.mail = {
     available: () => true, start: () => true, appMode: false,
-    request: (json) => { const a = JSON.parse(json); const id = nextId++; reqs.push(a); const r = reply(a.op, a); queue.push(r && r.error ? { id, type: 'err', data: r } : { id, type: 'ok', data: r }); return id; },
+    request: (json) => {
+      const a = JSON.parse(json); const id = nextId++; reqs.push(a); const r = reply(a.op, a);
+      const answer = (x) => queue.push(x && x.error ? { id, type: 'err', data: x } : { id, type: 'ok', data: x });
+      if (r && r.held) held.push((ok) => answer(r.held(ok))); else answer(r);
+      return id;
+    },
     poll: () => [...queue.splice(0), ...events.splice(0).map((data) => ({ type: 'evt', data }))],
     config: () => JSON.stringify(cfg),
     saveConfig: (s) => { cfg = JSON.parse(s); },

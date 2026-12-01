@@ -738,6 +738,7 @@ EOF
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
     if have node; then run "mail-labels-model-test (apps/mail/labelsmodel.js: labels, the message menu, Lumo's closed-list answer, spoken alerts)" node tests/mail_labels_model_test.mjs; fi
+    if have node; then run "mail-action-model-test (apps/mail/actionmodel.js: the message that takes the place of one that leaves, a refusal's words)" node tests/mail_action_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi
     if have node; then run "mail-ribbon-model-test (apps/mail/ribbon/ribbonmodel.js: the compose ribbon's layouts, overflow and options)" node tests/mail_ribbon_model_test.mjs; fi
@@ -1121,6 +1122,7 @@ EOF
         # (Mail roadmap stage 1) Mail's window over a made-up lord-maild, its Settings window, and the 10,000-message list
         run "mail-window-scene (apps/mail/Main.jsx, Settings.jsx)" node tests/textfield_menu_test.mjs mail_window_scene.mjs
         run "mail-layout-scene (apps/mail/layoutmodel.js, Splitter.jsx, Grid.jsx: resizable panes, the hidden folder pane, the grid)" node tests/textfield_menu_test.mjs mail_layout_scene.mjs
+        run "mail-fluid-scene (apps/mail/Main.jsx, actionmodel.js: delete, archive and the marks shown before the server answers, a refusal put back and said)" node tests/textfield_menu_test.mjs mail_fluid_scene.mjs
         run "mail-list10k-scene (apps/mail/List.jsx)" node tests/textfield_menu_test.mjs mail_list10k_scene.mjs
         # (0.8.9.6.4) a menu button at the bottom of an isolated app's window (Mail's "…" under the rail) opens upward
         run "menu-flip-scene (sdk/controls.jsx MenuButton)" node tests/textfield_menu_test.mjs menu_flip_scene.mjs

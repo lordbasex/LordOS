@@ -1388,5 +1388,8 @@
   "labels.def.scam": "诈骗",
   "labels.def.spam": "垃圾邮件",
   "settings.section.labels": "标签",
-  "lumo.cmd.label": "已标记为 {folder}（{count}）"
+  "lumo.cmd.label": "已标记为 {folder}（{count}）",
+  "action.failed": "服务器没有执行这项更改，因此 Mail 已将其恢复原状：{reason}",
+  "action.failedPlain": "服务器没有执行这项更改，因此 Mail 已将其恢复原状。",
+  "action.failedOffline": "没有连接：更改未执行，Mail 已将其恢复原状。"
 }
