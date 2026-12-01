@@ -30,7 +30,18 @@ export function estimateWidth(text, fs, bold, mono) {
   return n * fs * per;
 }
 
-const isInline = (n) => n.t === 'x' || n.t === 'br' || (n.t === 'img' && !n.d && !n.a) || (n.t === 'blk' && n.s?.ib);
+// a float (float:left, <table align="left">: the "ghost table" columns of Mailchimp and the hybrid builders) flows like an
+// inline-block: beside the next one while they fit, under it when they don't
+const isFloat = (n) => (n.t === 'blk' || n.t === 'tbl') && !!n.s?.fl;
+const isInline = (n) => n.t === 'x' || n.t === 'br' || (n.t === 'img' && !n.d && !n.a) || (n.t === 'blk' && n.s?.ib) || isFloat(n);
+const side = (v) => Math.max(0, Math.min(200, num(v)));
+// text-transform, applied before anything is measured
+function transform(x, tt) {
+  if (!tt || !x) return x;
+  if (tt === 'u') return x.toUpperCase();
+  if (tt === 'l') return x.toLowerCase();
+  return x.replace(/(^|[\s\-(¿¡"'«])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+}
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const pads = (s) => (Array.isArray(s?.p) ? s.p.map((x) => Math.max(0, Math.min(200, num(x)))) : null);
 const lineHeight = (s, fs) => (s?.lh ? Math.max(s.lh, 1) : s?.lm ? (fs * s.lm) / 100 : Math.round(fs * 1.3));
@@ -69,7 +80,7 @@ export function createLayout(doc, env) {
     if (t) return t;
     const s = n.s || {};
     const fs = s.fs || DEFAULT_FS;
-    const x = typeof n.x === 'string' ? n.x : '';
+    const x = transform(typeof n.x === 'string' ? n.x : '', s.tt);
     const parts = s.nr ? [x] : x.split(/(?<= )/);
     t = parts.filter((p) => p.length).map((p) => {
       const sp = p.endsWith(' ');
@@ -95,7 +106,7 @@ export function createLayout(doc, env) {
         }
         continue;
       }
-      const [a, b] = n.t === 'img' ? imgIntr(n) : blockIntr(n);
+      const [a, b] = n.t === 'img' ? imgIntr(n) : n.t === 'tbl' ? tableIntr(n) : blockIntr(n);
       min = Math.max(min, chunk + a);
       chunk = 0;
       line += b;
@@ -105,7 +116,8 @@ export function createLayout(doc, env) {
 
   function imgIntr(n) {
     if (n.wp) return [0, 0];
-    const w = num(n.w) || (n.h ? num(n.h) : 60);
+    let w = num(n.w) || (n.h ? num(n.h) : 60);
+    if (n.mw) w = Math.min(w, num(n.mw));
     return [w, w];
   }
 
@@ -124,7 +136,7 @@ export function createLayout(doc, env) {
 
   function boxExtra(s, mk) {
     const p = pads(s);
-    return (p ? p[1] + p[3] : 0) + (s?.bw ? Math.min(8, num(s.bw)) * 2 : 0) + (s?.bl ? Math.min(8, num(s.bl)) : 0) + (mk ? 20 : 0);
+    return (p ? p[1] + p[3] : 0) + (s?.bw ? Math.min(8, num(s.bw)) * 2 : 0) + (s?.bl ? Math.min(8, num(s.bl)) : 0) + (s?.br ? Math.min(8, num(s.br)) : 0) + (mk ? 20 : 0);
   }
 
   function blockIntr(n) {
@@ -135,7 +147,7 @@ export function createLayout(doc, env) {
     else if (s.w && !s.wp) { const w = Math.max(num(s.w), num(s.nw)); r = [w, w]; }
     else {
       const [a, b] = listIntr(n.c);
-      const x = boxExtra(s, n.mk);
+      const x = boxExtra(s, n.mk) + side(s.ml) + side(s.mr);
       r = [a + x, b + x];
       if (s.mw) r = [Math.min(r[0], s.mw), Math.min(r[1], s.mw)];
       if (s.nw) r = [Math.max(r[0], s.nw), Math.max(r[1], s.nw)];
@@ -152,18 +164,35 @@ export function createLayout(doc, env) {
     const cp = Math.max(0, Math.min(30, num(n.cp)));
     const rows = (n.c || []).filter((r) => r.t === 'tr' && r.c?.length).map((r) => ({ node: r, cells: r.c.filter((c) => c.t === 'td') }));
     let ncols = 0;
+    // rowspan: the columns a cell from a row above still holds are skipped by the rows under it (they stay empty
+    // there: the cell is drawn in its first row), so every column keeps its place
+    let held = [];                              // per column: rows it is still taken for
     for (const r of rows) {
       let k = 0;
-      r.cells = r.cells.map((c) => { const span = Math.max(1, Math.min(50, c.cs || 1)); const o = { node: c, col: k, span }; k += span; return o; });
-      ncols = Math.max(ncols, k);
+      const gaps = [], next = held.map((v) => Math.max(0, v - 1));
+      const skip = () => { const a = k; while (held[k] > 0) k++; if (k > a) gaps.push({ col: a, span: k - a }); };
+      r.cells = r.cells.map((c) => {
+        skip();
+        const span = Math.max(1, Math.min(50, c.cs || 1));
+        const o = { node: c, col: k, span };
+        const rs = Math.max(1, Math.min(50, c.rs || 1));
+        if (rs > 1) for (let i = k; i < k + span && i < 200; i++) next[i] = rs - 1;
+        k += span;
+        return o;
+      });
+      skip();
+      r.gaps = gaps;
+      held = next;
+      ncols = Math.max(ncols, Math.min(k, 200));
     }
     for (const r of rows) for (const c of r.cells) {
       const cs = c.node.s || {};
       const p = pads(cs) || [cp, cp, cp, cp];
       c.pad = p;
-      c.extra = p[1] + p[3] + (cs.bw ? Math.min(8, num(cs.bw)) * 2 : s.ba ? 2 : 0) + (cs.bl ? Math.min(8, num(cs.bl)) : 0);
+      c.extra = p[1] + p[3] + (cs.bw ? Math.min(8, num(cs.bw)) * 2 : s.ba ? 2 : 0) + (cs.bl ? Math.min(8, num(cs.bl)) : 0) + (cs.br ? Math.min(8, num(cs.br)) : 0);
     }
-    g = { rows, ncols, cols: null, sp: Math.max(0, Math.min(30, num(s.sp))), border: s.bw ? Math.min(8, num(s.bw)) : 0, cellBorder: !!s.ba };
+    const tp = pads(s) || [0, 0, 0, 0];           // a table's own padding (it counts inside its width)
+    g = { rows, ncols, cols: null, sp: Math.max(0, Math.min(30, num(s.sp))), border: s.bw ? Math.min(8, num(s.bw)) : 0, cellBorder: !!s.ba, pad: tp, padH: Math.min(120, tp[1] + tp[3]) };
     grids.set(n, g);
     return g;
   }
@@ -211,7 +240,7 @@ export function createLayout(doc, env) {
     if (r) return r;
     const s = n.s || {};
     const g = metrics(n);
-    const chrome = g.sp * (g.cols.length + 1) + g.border * 2;
+    const chrome = g.sp * (g.cols.length + 1) + g.border * 2 + g.padH;
     const min = g.cols.reduce((a, c) => a + c.min, 0) + chrome;
     const max = g.cols.reduce((a, c) => a + Math.max(c.max, c.fixed), 0) + chrome;
     if (s.w && !s.wp) { const w = Math.max(num(s.w), min); r = [Math.min(w, s.mw || w), Math.min(w, s.mw || w)]; }
@@ -248,6 +277,9 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
     if (s?.bt) { st.borderTopWidth = Math.min(8, num(s.bt)); st.borderTopColor = rgba(s.btc, env.dim); }
     if (s?.bl) { st.borderLeftWidth = Math.min(8, num(s.bl)); st.borderLeftColor = rgba(s.blc, env.dim); }
     if (s?.bb) { st.borderBottomWidth = Math.min(8, num(s.bb)); st.borderBottomColor = rgba(s.bbc, env.dim); }
+    if (s?.br) { st.borderRightWidth = Math.min(8, num(s.br)); st.borderRightColor = rgba(s.brc, env.dim); }
+    if (s?.ml) st.marginLeft = side(s.ml);
+    if (s?.mr) st.marginRight = side(s.mr);
     if (s?.mt) st.marginTop = Math.min(60, num(s.mt));
     if (s?.mb) st.marginBottom = Math.min(60, num(s.mb));
     if (s?.h) st.minHeight = Math.min(2000, num(s.h));
@@ -271,7 +303,20 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
 
   // ia: inherited alignment { a: text-align 's'|'c'|'e'|'j', ca: where tables and sized blocks go }
   function layNode(n, avail, ia) {
-    if (n.t === 'hr') return box({ height: 1, backgroundColor: env.dim, opacity: 0.4, marginTop: 8, marginBottom: 8, alignSelf: 'stretch' }, []);
+    if (n.t === 'hr') {
+      // <hr size color width align>, or one drawn with CSS (border-top / height / background); else a thin rule
+      const s = n.s;
+      if (!s) return box({ height: 1, backgroundColor: env.dim, opacity: 0.4, marginTop: 8, marginBottom: 8, alignSelf: 'stretch' }, []);
+      const line = s.bt || s.bb || s.bw;
+      const color = s.bg || (s.bt ? s.btc : s.bb ? s.bbc : s.bw ? s.bc : null);
+      const w = usedWidth(s, avail);
+      const st = { height: Math.max(1, Math.min(40, num(s.h) || Math.min(8, num(line)) || 1)), backgroundColor: rgba(color, env.dim),
+        marginTop: s.mt !== undefined ? Math.min(60, num(s.mt)) : 8, marginBottom: s.mb !== undefined ? Math.min(60, num(s.mb)) : 8 };
+      if (!color) st.opacity = 0.4;
+      if (w !== null) { st.width = w; st.alignSelf = s.ac || s.a === 'c' || (!s.a && ia.ca === 'c') ? 'center' : s.a === 'e' ? 'flex-end' : s.a === 's' ? 'flex-start' : 'center'; }
+      else st.alignSelf = 'stretch';
+      return box(st, []);
+    }
     if (n.t === 'img') {
       const im = layImg(n, avail);
       const a = n.a === 'c' || ia.ca === 'c' || ia.a === 'c' ? 'center' : n.a === 'e' || ia.ca === 'e' || ia.a === 'e' ? 'flex-end' : 'flex-start';
@@ -289,6 +334,9 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
       const [a, b] = blockIntr(n);
       shrink = Math.min(Math.max(a, b), avail);
     }
+    // margin-left / -right: the block's place and width inside what is left
+    const mh = side(s.ml) + side(s.mr);
+    if (mh && avail - mh >= 40) avail -= mh;
     const w = usedWidth(s, avail, shrink);
     const p = pads(s);
     const inner = Math.max(1, (w ?? avail) - boxExtra(s, n.mk));
@@ -311,8 +359,10 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
     let w = n.wp ? (avail * Math.min(100, n.wp)) / 100 : num(n.w) || 0;
     let h = num(n.h) || 0;
     if (w && h && n.w && !n.wp) h = (h * w) / n.w;
+    if (w && h && n.wp && n.rw) h = (h * w) / n.rw;               // height:auto with both attributes: the shape kept
+    if (n.mw && w > n.mw) { if (h) h = (h * n.mw) / w; w = num(n.mw); }
     if (w > avail) { if (h) h = (h * avail) / w; w = avail; }
-    if (!w) w = h ? Math.min(avail, h) : Math.min(avail, 200);     // unknown: the picture's own size decides later
+    if (!w) w = Math.min(n.mw || avail, h ? Math.min(avail, h) : Math.min(avail, 200));     // unknown: the picture's own size decides later
     count++;
     return { k: 'i', node: n, w, h: h || 0, avail, link: n.l >= 0 ? env.links[n.l] : undefined };
   }
@@ -368,9 +418,10 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
       // an atomic box: an inline image or an inline-block
       // (a line may break before and after it, as browsers do around inline-blocks and images)
       flushChunk();
-      const b = n.t === 'img' ? layImg(n, avail) : layBlock(n, avail, ia, true);
+      const b = n.t === 'img' ? layImg(n, avail) : n.t === 'tbl' ? layTable(n, avail, ia) : layBlock(n, avail, ia, true);
+      if (!b) continue;                                 // a table with no cells
       const bw = n.t === 'img' ? b.w : b.st.width ?? Math.min(blockIntr(n)[1], avail);
-      chunk.push({ t: 'b', box: b, w: bw, node: n });
+      chunk.push({ t: 'b', box: b, w: bw + side(n.s?.ml) + side(n.s?.mr), node: n });
       cw += bw; cwFit = cw;
       flushChunk();
     }
@@ -379,12 +430,14 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
     if (!lines.length) return null;
     const justify = ia.a === 'c' ? 'center' : ia.a === 'e' ? 'flex-end' : 'flex-start';
     let prevLink = null;
+    // a line of floats alone starts at the start edge whatever the text's alignment (a float is not text)
+    const floatsOnly = (ln) => ln.length > 0 && ln.every((it) => it.t === 'b' && isFloat(it.node));
     const rows = lines.map((ln) => {
       const kids = [];
       let last = null, maxLh = 0;
       for (const it of ln) {
         if (it.t === 'b') {
-          const va = it.node.s?.va || (it.node.t === 'img' ? 'b' : 't');
+          const va = isFloat(it.node) ? 't' : it.node.s?.va || (it.node.t === 'img' ? 'b' : 't');
           kids.push(it.node.t === 'img' ? it.box : { ...it.box, st: { ...it.box.st, alignSelf: va === 'm' ? 'center' : va === 'b' ? 'flex-end' : 'flex-start' } });
           last = null;
           continue;
@@ -404,7 +457,7 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
         kids.push(last);
       }
       for (const k of kids) if (k.k === 't') delete k.node;
-      return box({ flexDirection: 'row', justifyContent: justify, alignItems: 'flex-end', minHeight: maxLh || undefined }, kids);
+      return box({ flexDirection: 'row', justifyContent: floatsOnly(ln) ? 'flex-start' : justify, alignItems: 'flex-end', minHeight: maxLh || undefined }, kids);
     });
     if (rows.length === 1) { rows[0].st.alignSelf = 'stretch'; return rows[0]; }
     return box({ flexDirection: 'column', alignSelf: 'stretch' }, rows);
@@ -455,6 +508,8 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
     const g = grid(n);
     const ncols = g.ncols;
     if (!ncols) return null;
+    const mh = side(s.ml) + side(s.mr);
+    if (mh && avail - mh >= 40) avail -= mh;
     let tw = usedWidth(s, avail);
     const known = tw !== null && ncols === 1;      // one column of a known width: nothing to measure
     if (!known) {
@@ -464,8 +519,9 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
       else tw = Math.min(avail, Math.max(tw, Math.min(tmin, avail)));
     }
     // cellspacing never takes more than a quarter of the table
-    const sp = Math.min(g.sp, Math.max(0, (tw - g.border * 2) / (ncols + 1) / 4));
-    const content = Math.max(0, tw - sp * (ncols + 1) - g.border * 2);
+    const padH = Math.min(g.padH, tw / 4);
+    const sp = Math.min(g.sp, Math.max(0, (tw - g.border * 2 - padH) / (ncols + 1) / 4));
+    const content = Math.max(0, tw - sp * (ncols + 1) - g.border * 2 - padH);
     const widths = known ? [content] : distribute(g.cols, content);
     const layRow = (r) => {
       const rs = r.node.s || {};
@@ -485,8 +541,17 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
         if (g.cellBorder && !cs.bw) { st.borderWidth = 1; st.borderColor = rgba(s.bc, env.dim); }
         return box(st, layList(c.node.c, inner, kia));
       });
+      // the columns a rowspan above holds: an empty box of their width, in their place
+      for (const gp of r.gaps || []) {
+        let gw = sp * (gp.span - 1);
+        for (let i = gp.col; i < gp.col + gp.span && i < ncols; i++) gw += widths[i];
+        const at = r.cells.findIndex((c) => c.col > gp.col);
+        cells.splice(at < 0 ? cells.length : at + (cells.length - r.cells.length), 0, box({ width: Math.max(0, gw) }, []));
+      }
       // a row shorter than the grid keeps the place of its missing cells
-      const used = r.cells.length ? r.cells[r.cells.length - 1].col + r.cells[r.cells.length - 1].span : 0;
+      const lastCell = r.cells.length ? r.cells[r.cells.length - 1].col + r.cells[r.cells.length - 1].span : 0;
+      const lastGap = r.gaps?.length ? r.gaps[r.gaps.length - 1].col + r.gaps[r.gaps.length - 1].span : 0;
+      const used = Math.max(lastCell, lastGap);
       const st = { flexDirection: 'row', gap: sp || undefined };
       if (rs.bg) st.backgroundColor = rgba(rs.bg, undefined);
       if (rs.h) st.minHeight = Math.min(2000, num(rs.h));
@@ -504,7 +569,12 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
       } };
     });
     const st = decor(s, { width: tw, flexDirection: 'column', alignSelf: place(s, ia.ca) });
-    if (sp) { st.gap = sp; st.padding = sp; }
+    if (sp) st.gap = sp;
+    if (padH || g.pad[0] || g.pad[2]) {
+      const k = g.padH ? padH / g.padH : 0;
+      st.paddingTop = sp + Math.min(60, g.pad[0]); st.paddingBottom = sp + Math.min(60, g.pad[2]);
+      st.paddingLeft = sp + g.pad[3] * k; st.paddingRight = sp + g.pad[1] * k;
+    } else if (sp) st.padding = sp;
     return box(st, rows);
   }
 

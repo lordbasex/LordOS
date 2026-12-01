@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Weekly digest</title>
+<style type="text/css">
+  /* a newsletter that keeps its look in the head, as Gmail supports */
+  body { margin: 0; padding: 0; background-color: #eef1f5; }
+  table { border-collapse: collapse; }
+  p { margin: 0 0 12px 0; line-height: 22px; }
+  h1 { font-size: 30px; font-weight: normal; margin: 0 0 8px; }
+  a { color: #0b5fff; text-decoration: none; }
+  .wrapper { width: 100%; background-color: #eef1f5; }
+  .container { width: 560px; margin-left: auto; margin-right: auto; background: #ffffff; border-radius: 8px; }
+  .container td.pad { padding: 24px 32px; }
+  .kicker { text-transform: uppercase; font-size: 11px; color: #6b7280; }
+  .btn { display: inline-block; padding: 12px 28px; background-color: #0b5fff; color: #ffffff; border-radius: 6px; text-transform: uppercase; }
+  #footer p { font-size: 11px; color: #888888 }
+  .preheader { display: none !important; }
+  .mobile-only { display: none; }
+  td > .direct { color: #aa0000; }
+  .note { border-left-width: 4px; border-left-style: solid; border-left-color: #f59e0b; padding: 8px 12px; margin-left: 20px; }
+  .imp { color: #008800 !important; }
+  .card:hover { background: #000000; }
+  u + .body .gmail-fix { display: none; }
+  a[href^="tel"] { color: #ff0000; }
+  @media only screen and (max-width: 600px) {
+    .container { width: 100% !important; }
+    .mobile-only { display: block !important; }
+    .desktop-only { display: none !important; }
+  }
+  @media (prefers-color-scheme: dark) { .container { background: #111111 !important; } }
+  @media screen { .screen-rule { font-weight: bold; } }
+  @font-face { font-family: 'Brand'; src: url(https://fonts.example/brand.woff2); }
+  @import url("https://cdn.example/extra.css");
+</style>
+</head>
+<body class="body">
+<div class="preheader">PREHEADER-SECRET in a class</div>
+<table class="wrapper" cellpadding="0" cellspacing="0" role="presentation"><tr><td>
+  <table class="container" cellpadding="0" cellspacing="0" role="presentation">
+    <tr><td class="pad">
+      <p class="kicker">Weekly digest</p>
+      <h1>Sheet heading</h1>
+      <p>A paragraph with <a href="https://news.example/story">a sheet link</a> in it.</p>
+      <p class="mobile-only">MOBILE-ONLY-TEXT</p>
+      <p class="desktop-only">Desktop text stays</p>
+      <span class="direct">Direct child</span>
+      <p><span class="direct">Nested not</span></p>
+      <p class="imp" style="color:#0000ff">Important wins</p>
+      <p class="screen-rule">Screen rule</p>
+      <div class="note">A note with a bar</div>
+      <p class="gmail-fix">Gmail fix stays</p>
+      <p style="margin:16px 0 0"><a class="btn" href="https://news.example/read">Read more</a></p>
+    </td></tr>
+    <tr><td class="pad" id="footer"><p>Footer line, 1 Example Street</p></td></tr>
+  </table>
+</td></tr></table>
+</body>
+</html>

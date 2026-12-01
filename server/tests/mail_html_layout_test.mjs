@@ -54,7 +54,7 @@ const texts = (b) => [...walk(b)].filter(([x]) => x.k === 't').map(([x]) => x.tx
 // the line rows of the paragraph holding a text
 const linesWith = (root, re) => { const [seg, row] = find(root, (b) => b.k === 't' && re.test(b.txt)); return { seg, row }; };
 
-const FIX = ['meli', 'hybrid', 'receipt', 'mjml', 'foundation', 'deep'];
+const FIX = ['meli', 'hybrid', 'receipt', 'mjml', 'foundation', 'deep', 'row-centered-card', 'conf-style-sheet', 'conf-outlook-word', 'conf-ghost-columns', 'conf-social-digest', 'conf-lists-quotes'];
 const W900 = 872, W600 = 572, W360 = 332;
 const docs = {};
 for (const k of FIX) {
@@ -252,6 +252,107 @@ for (const k of FIX) {
   check('row-centered card: the card has its thin border from the longhands', !!card, '');
   const [tbl] = find(r.root, (b) => b.k === 'v' && b.st.width === 516);
   check('row-centered card: the 516 px table is centered by its row\'s align', tbl && tbl.st.alignSelf === 'center', tbl && JSON.stringify(tbl.st));
+}
+
+// ---- the conformance corpus (0.8.9.6.4): the structures of the big senders and mail builders, each a synthetic fixture
+// with the layout the HTML and CSS rules give it (docs/MAIL.md "What the HTML engine supports") ----
+const top = (root, b) => {            // the x of a box's start edge inside root: the sum of what its ancestors put before it
+  const pathTo = (n, acc) => { if (n === b) return acc; if (n.lazy) n = n.lazy(); if (n.k !== 'v') return null; for (const k of n.kids) { const r = pathTo(k, [...acc, n]); if (r) return r; } return null; };
+  return pathTo(root, []);
+};
+const one = (root, txt) => find(root, (b) => b.k === 't' && b.txt.includes(txt))[0];
+const boxOf = (root, pred) => find(root, (b) => b.k === 'v' && pred(b))[0];
+const has = (b, txt) => b.k === 'v' && texts(b).includes(txt);
+
+{   // <style> in the head: classes, ids, descendants, children, !important, :link; @media for small screens not applied
+  const doc = docs['conf-style-sheet'], r = createLayout(doc, env(doc)).at(W900);
+  const all = texts(r.root);
+  check('style sheet: .preheader{display:none} and .mobile-only{display:none} hide, the small-screen @media does not show them', !all.includes('PREHEADER') && !all.includes('MOBILE-ONLY-TEXT') && all.includes('Desktop text stays'));
+  const card = boxOf(r.root, (b) => b.st.width === 560 && b.st.backgroundColor === '#ffffff');
+  check('style sheet: .container{width:560px;margin-left:auto;margin-right:auto} is 560 px and centered (not 100% from the @media)', card && card.st.alignSelf === 'center' && card.st.borderRadius === 8, card && JSON.stringify(card.st));
+  const cell = boxOf(r.root, (b) => b.st.paddingLeft === 32 && b.st.paddingTop === 24);
+  check('style sheet: ".container td.pad" pads the cells (a descendant with a compound)', !!cell);
+  const k = one(r.root, 'WEEKLY DIGEST');
+  check('style sheet: .kicker is uppercase, 11 px, gray', k && k.st.fontSize === 11 && k.st.color === '#6b7280', k && JSON.stringify(k.st));
+  const h1 = one(r.root, 'Sheet heading');
+  check('style sheet: h1{font-size:30px;font-weight:normal} beats the heading default', h1 && h1.st.fontSize === 30 && !h1.st.fontWeight, h1 && JSON.stringify(h1.st));
+  const link = one(r.root, 'a sheet link');
+  check('style sheet: a{color;text-decoration:none} colors the link and takes its underline', link && link.st.color === '#0b5fff' && link.u === false, link && JSON.stringify([link.st.color, link.u]));
+  check('style sheet: "td > .direct" holds for the child only', one(r.root, 'Direct child')?.st.color === '#aa0000' && one(r.root, 'Nested not')?.st.color !== '#aa0000');
+  check('style sheet: !important beats the style attribute', one(r.root, 'Important wins')?.st.color === '#008800');
+  check('style sheet: "@media screen" holds, "u + .body .x" and "a[href^=tel]" are dropped whole', one(r.root, 'Screen rule')?.st.fontWeight === 700 && !!one(r.root, 'Gmail fix stays'));
+  const note = boxOf(r.root, (b) => b.st.borderLeftWidth === 4 && has(b, 'A note with a bar'));
+  check('style sheet: border-left-width/-style/-color make the bar, margin-left:20px moves the block', note && note.st.borderLeftColor === '#f59e0b' && note.st.marginLeft === 20, note && JSON.stringify(note.st));
+  const btn = boxOf(r.root, (b) => b.link && has(b, 'READ MORE'));
+  check('style sheet: .btn is a box as wide as its uppercase text plus its padding', btn && btn.st.backgroundColor === '#0b5fff' && Math.abs(btn.st.width - (estimateWidth('READ MORE', 14, false) + 56)) < 1.5, btn && JSON.stringify(btn.st));
+  const foot = one(r.root, 'Footer line');
+  check('style sheet: "#footer p" (an id, then a descendant)', foot && foot.st.fontSize === 11 && foot.st.color === '#888888');
+  const p = boxOf(r.root, (b) => b.st.marginBottom === 12 && has(b, 'A paragraph with'));
+  check('style sheet: p{margin:0 0 12px} replaces the paragraph\'s default margins', p && !p.st.marginTop);
+}
+{   // Word / Outlook: MsoNormal with no paragraph gaps, the non-mso branch of the conditional comments, a grid with rowspan
+  const doc = docs['conf-outlook-word'], r = createLayout(doc, env(doc)).at(W900);
+  const all = texts(r.root);
+  check('outlook: the VML button of <!--[if mso]> is not shown, the <!--[if !mso]><!--> one is', !all.includes('VML-ONLY-BUTTON') && all.includes('Abrir informe'));
+  const p = boxOf(r.root, (b) => b.kids.some((k) => k.k === 't' && k.txt.includes('Hola equipo')) || (b.kids.length === 1 && has(b, 'Hola equipo') && b.st.flexDirection === 'column'));
+  const para = find(r.root, (b) => b.k === 'v' && b.st.flexDirection === 'column' && b.kids.length === 1 && texts(b) === 'Hola equipo:')[0];
+  check('outlook: p.MsoNormal{margin:0cm} leaves no gap between paragraphs (Word\'s single spacing)', !!para && !para.st.marginTop && !para.st.marginBottom, para && JSON.stringify(para.st) + (p ? '' : ''));
+  const t = one(r.root, 'Hola equipo');
+  check('outlook: 11pt is 15 px', t && t.st.fontSize === 15);
+  const rows = [...walk(r.root)].map(([b]) => b).filter((b) => b.row);
+  const r1 = rows.find((x) => has(x, 'Ventas')), r2 = rows.find((x) => has(x, 'Soporte'));
+  check('outlook: the rowspan cell keeps its column: the second row starts with an empty box as wide as "Area"', r1 && r2 && r1.kids.length === 3 && r2.kids.length === 3 && !r2.kids[0].kids.length && Math.abs(r2.kids[0].st.width - r1.kids[0].st.width) < 0.6, r2 && JSON.stringify(r2.kids.map((k) => k.st.width)));
+  check('outlook: "Soporte" sits under "Ventas"', r1 && r2 && Math.abs(r1.kids[1].st.width - r2.kids[1].st.width) < 0.6);
+  const c2 = r1 && r1.kids[1];
+  check('outlook: "border:solid windowtext 1.0pt; border-left:none" draws the other three sides', c2 && c2.st.borderTopWidth === 1 && c2.st.borderRightWidth === 1 && c2.st.borderBottomWidth === 1 && !c2.st.borderLeftWidth && !c2.st.borderWidth, c2 && JSON.stringify(c2.st));
+  const tbl = boxOf(r.root, (b) => b.kids.length === 2 && b.kids.every((k) => k.row) && has(b, 'Ventas'));
+  check('outlook: border="1" with style="border:none" draws no table border and no cell borders of its own', tbl && !tbl.st.borderWidth);
+}
+{   // Mailchimp's columns ("ghost tables") and floats; margins with auto
+  const doc = docs['conf-ghost-columns'];
+  const r = createLayout(doc, env(doc)).at(W900);
+  const line = boxOf(r.root, (b) => b.st.flexDirection === 'row' && b.kids.length === 2 && has(b.kids[0], 'LEFT-COLUMN') && has(b.kids[1], 'RIGHT-COLUMN'));
+  check('ghost columns: two <table align="left" width="299"> sit side by side in the 600 px body', line && line.kids[0].st.width === 299 && line.kids[1].st.width === 299 && line.st.justifyContent === 'flex-start', line && JSON.stringify(line.kids.map((k) => k.st.width)));
+  const fl = boxOf(r.root, (b) => b.st.flexDirection === 'row' && b.kids.length === 2 && has(b.kids[0], 'FLOAT-A') && has(b.kids[1], 'FLOAT-B'));
+  check('ghost columns: two float:left halves (from a class) side by side', fl && Math.abs(fl.kids[0].st.width - fl.kids[1].st.width) < 0.6 && fl.kids[0].st.width > 200);
+  const narrow = createLayout(doc, env(doc)).at(W360);
+  const stacked = boxOf(narrow.root, (b) => b.st.flexDirection === 'row' && b.kids.length === 2 && has(b.kids[0], 'LEFT-COLUMN') && has(b.kids[1], 'RIGHT-COLUMN'));
+  check('ghost columns: in a narrow pane the columns go one under the other', !stacked);
+  const pr = boxOf(r.root, (b) => b.st.width === 160 && has(b, 'PUSHED-RIGHT'));
+  check('margins: margin-left:auto alone pushes the table to the end edge', pr && pr.st.alignSelf === 'flex-end');
+  const ac = boxOf(r.root, (b) => b.st.width === 200 && has(b, 'AUTO-CENTER')), dc = boxOf(r.root, (b) => b.st.width === 240 && has(b, 'DIV-CENTER'));
+  check('margins: margin:0 auto and margin-left/right:auto center a table and a sized div', ac && ac.st.alignSelf === 'center' && dc && dc.st.alignSelf === 'center');
+  const wc = boxOf(r.root, (b) => b.st.width === 180 && has(b, 'WEBKIT-CENTER'));
+  check('margins: text-align:-webkit-center centers the table inside (what <center> means)', wc && wc.st.alignSelf === 'center');
+}
+{   // a social network's digest: a centered 420 px column, cards (picture, text, button), a menu list, rules
+  const doc = docs['conf-social-digest'], r = createLayout(doc, env(doc)).at(W900);
+  const col = boxOf(r.root, (b) => b.st.width === 420 && has(b, 'People you may know'));
+  check('digest: the 420 px column is centered by <tr align="center">', col && col.st.alignSelf === 'center');
+  const nav = boxOf(r.root, (b) => b.st.flexDirection === 'row' && b.kids.length === 3 && has(b.kids[0], 'Home') && has(b.kids[2], 'Profile'));
+  check('digest: ul.nav{list-style:none} with inline-block items is one line with no markers', !!nav && !texts(r.root).includes('•'));
+  const rows = [...walk(r.root)].map(([b]) => b).filter((b) => b.row && b.kids.length === 3 && has(b, 'Example'));
+  check('digest: each card is picture | text | button, the picture cell 64 px and the button cell 90 px', rows.length === 2 && rows.every((x) => x.kids[0].st.width === 64 && x.kids[2].st.width === 90 && Math.abs(x.kids[1].st.width - (420 - 64 - 90)) < 0.6), JSON.stringify(rows.map((x) => x.kids.map((k) => k.st.width))));
+  check('digest: ".card td" gets its bottom rule from border-bottom-width/-style/-color', rows.length === 2 && rows.every((x) => x.kids.every((k) => k.st.borderBottomWidth === 1 && k.st.borderBottomColor === '#e5e7eb')));
+  const btn = boxOf(r.root, (b) => b.link && texts(b) === 'View');
+  check('digest: the button is a box at the end of its cell', btn && btn.st.backgroundColor === '#fe2c55');
+  const img = [...walk(r.root)].map(([b]) => b).find((b) => b.k === 'i' && b.node.alt === 'Wide');
+  check('digest: width:100% with height:auto keeps the 840×420 picture\'s shape: 420×210', img && img.w === 420 && img.h === 210, img && `${img.w}x${img.h}`);
+  const hr1 = boxOf(r.root, (b) => b.st.height === 2 && b.st.backgroundColor === '#fe2c55');
+  check('digest: <hr style="border:0;border-top:2px solid #fe2c55;margin:16px 0"> is a 2 px line of that color with its margins', hr1 && hr1.st.marginTop === 16 && hr1.st.alignSelf === 'stretch');
+  const hr2 = boxOf(r.root, (b) => b.st.height === 4 && b.st.backgroundColor === '#00aa00');
+  check('digest: <hr width="50%" size="4" color align="left">', hr2 && hr2.st.width === 210 && hr2.st.alignSelf === 'flex-start', hr2 && JSON.stringify(hr2.st));
+}
+{   // lists and quotes
+  const doc = docs['conf-lists-quotes'], r = createLayout(doc, env(doc)).at(W900);
+  const marks = [...walk(r.root)].map(([b]) => b).filter((b) => b.k === 't' && b.st.width === 14).map((b) => b.txt);
+  check('lists: start, value, type="a", upper-roman, a bullet, and none for list-style:none', JSON.stringify(marks) === JSON.stringify(['4.', '5.', '9.', 'a.', 'b.', 'I.', 'II.', 'III.', 'IV.', '•']), JSON.stringify(marks));
+  const nw = one(r.root, 'NOWRAP CELL');
+  check('lists: <td nowrap> keeps its text on one line', nw && nw.txt === 'NOWRAP CELL one line');
+  const q = boxOf(r.root, (b) => b.st.borderLeftWidth === 1 && has(b, 'Quoted text'));
+  check('quotes: Gmail\'s blockquote keeps its own 1 px bar and its ex paddings', q && q.st.borderLeftColor === '#cccccc' && q.st.paddingLeft === 7 && q.st.marginLeft === 5, q && JSON.stringify(q.st));
+  const in2 = boxOf(r.root, (b) => b.st.marginLeft === 40 && has(b, 'Indented without a bar'));
+  check('quotes: border:none takes the default bar off, margin-left indents', in2 && !in2.st.borderLeftWidth);
 }
 
 process.exit(fails ? 1 : 0);

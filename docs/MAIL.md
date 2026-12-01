@@ -304,7 +304,7 @@ builds a small tree in JSON — blocks, layout tables (rows, cells, widths, colo
 alignment), text runs (bold, monospace, color, size, background, underline/strike), images and
 links — and `apps/mail/HtmlView.jsx` draws it with View/Text/Image. Common newsletter markup
 (nested tables for layout, inline styles, `bgcolor`, `align`, `<font>`, lists, quotes) renders
-close to the intent; anything else degrades to text. Always dropped: `script`, `style`, `iframe`,
+close to the intent; anything else degrades to text. Always dropped: `script`, `iframe`,
 `object`, `embed`, `form` controls, `svg`, `math`, media, comments, `<!DOCTYPE>`, every `on*`
 attribute, CSS `url()`/`expression()`, links that are not `http`, `https` or `mailto` (`javascript:`
 with any spacing or entities included), relative/`file:` images, and everything under
@@ -338,6 +338,47 @@ synthetic newsletters of `server/tests/mail_html/`) lays the tree out for the pa
   `tests/app_scene_headless.sh mail_html_scene OUT default` and `SCENE_SIZE=1600x2400`).
 - Nothing the layout produces can leave the message: no position or negative margin comes from the message, every width clamped to
   the pane, heights ≤ 2,000 px, margins ≤ 60 px, spacing ≤ 30 px, and the paper clips its content.
+
+**The message's own style sheets (0.8.9.6.4).** A `<style>` element is never shown and never run; its text is read
+as a sheet by the sanitizer, in a closed subset, and its declarations go through the same code as a `style=""`
+attribute (the same closed list of properties; `url()` never fetched, `expression()` and `javascript` dropped):
+
+- **Selectors**: a tag, `.class`, `#id`, their compounds (`td.a.b`, `p#x`), `*`, the descendant (`.a td`) and child
+  (`td > b`) combinators, comma lists; `:link` and `:visited` count as the element. A selector with anything else
+  (attribute tests, `+`, `~`, `:hover`, `:not()`, `::before`…) is dropped whole.
+- **The cascade**: presentational attributes, then the sheets' rules by specificity (id, class, tag) and order, then
+  `style=""`, then the sheets' `!important` declarations.
+- **At-rules**: an `@media` block is read only when it holds for a wide screen: no `max-width`,
+  `max-device-width`, `print`, `prefers-color-scheme` or the like; Mail's pane is laid out as a desktop one, the same
+  way at every window size (so `.mobile-only{display:none}` hides and the small-screen rules never apply). The same
+  for `<style media="…">`. `@import`, `@font-face`, `@page`, `@supports` and every other at-rule are skipped.
+- **Limits**: 256 KB of sheet text per message, 512 selectors, 4 compounds and 3 classes per selector, names up to
+  39 bytes, 1 KB of declarations per rule, 48 rules per element, and 24 million selector tests per message (past
+  them the sheets stop applying; the text is still all there). A sheet applies to the elements after it; one inside
+  a hidden element is not read.
+
+**What the HTML engine supports (0.8.9.6.4).** Checked by the conformance corpus of `server/tests/mail_html/`
+(synthetic messages built like the big senders' and the mail builders': Google's account mail, Word/Outlook, MJML,
+Foundation, Mailchimp's "ghost table" columns, the fluid-hybrid templates, receipts, a social network's digest,
+Gmail's quotes). The expected layout of each comes from the HTML and CSS rules (CSS 2.1 tables, HTML's
+presentational hints, the quirks mail relies on), with WebKit's behaviour as the reference where they leave room.
+
+| Area | Supported | Not supported (how it degrades) |
+|---|---|---|
+| Structure | blocks, paragraphs, headings, lists, quotes, `pre`, `hr`, tables, `center`, `font`, Outlook's `<o:p>` and conditional comments (the non-mso branch shows, VML never) | forms and their controls, `svg`, `math`, media, `iframe`, `object` (dropped) |
+| Style sheets | `<style>` in the head or body, the subset above | attribute selectors, sibling combinators, pseudo-classes and -elements, small-screen and dark `@media` (their rules don't apply) |
+| Text | size, bold, italic (a tint), underline, strike, monospace, color, background, `line-height`, `white-space`, `text-transform`, `text-align` (also `-webkit-center`), link colors and `text-decoration:none` | font families other than monospace, `letter-spacing`, `text-indent`, `text-shadow`, sub/superscript position (smaller text only), `direction` |
+| Boxes | `width`, `max-width`, `min-width`, `height` as a minimum, `padding`, `margin` top/bottom (≤ 60 px), `margin-left`/`-right` (≤ 200 px, `auto` to center or push to the end), `border` and each side (shorthand, `-width`/`-style`/`-color`, `thin`/`medium`/`thick`, `none` taking a side off), `border-radius`, background color | background images (the color of a `background` shorthand stays), `box-shadow`, `position`, negative margins, `transform`, `opacity` other than hiding, dashed/dotted (drawn solid) |
+| Placement | `align` on tables, rows, cells and blocks, `<center>`, `margin:0 auto`, floats (`float:left`, `<table align="left">`: side by side while they fit, then stacked), `float:right`/`<table align="right">` at the end edge, `display:inline-block` columns and buttons | text wrapping around a float or an `<img align>`, `display:flex`/`grid`/`table-cell`, `clear` |
+| Tables | automatic, fixed and percentage column widths, `colspan`, `rowspan` (the cell keeps its columns in the rows under it; drawn in its first row), `cellpadding`, `cellspacing`/`border-spacing`/`border-collapse`, `valign`, `nowrap`, row heights, row and cell colors, `<table border>`, a table's own padding | `<col>`/`<colgroup>` widths, `table-layout:fixed`, `caption-side`, a rowspan cell's height across its rows |
+| Lists | `ol` (`start`, `type`, `<li value>`; decimal, lower/upper alpha and roman), `ul`, `list-style:none`, nested lists | `list-style-image`, `list-style-position`, circle/square (a bullet) |
+| Pictures | `width`/`height` attributes and CSS, percentages, `max-width`, `height:auto` (the shape kept), `display:block`, tracking pixels dropped | `object-fit`, `<picture>`/`srcset`, image maps, `hspace`/`vspace` |
+| Rules | `<hr>` with `size`, `color`, `width`, `align`, or drawn with CSS (`border-top`, `height`, `background`) | — |
+| Hidden text | `display:none`, `visibility:hidden`, `mso-hide:all`, `opacity:0`, zero height with `overflow:hidden`, `font-size:0`, the `hidden` attribute | — |
+
+Known differences from Gmail's web view: a background image is not drawn (a message whose light text depends on one
+is read on the paper's color), text does not flow around floated pictures, web fonts are never fetched, small-screen
+`@media` rules never apply even in a narrow pane, and a sheet placed after the elements it styles doesn't reach them.
 
 - **Remote images** are not requested when the message opens: a banner says how many were
   blocked, with *Load Images* (this message) and *Always from this sender* (stored in the accounts
