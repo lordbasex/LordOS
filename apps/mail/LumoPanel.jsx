@@ -9,7 +9,7 @@
 //
 // Also here: the dates found in a message (offered for Calendar or Tasks), "When they'll read it" for a reply, and meeting
 // prep for an invitation. None of them changes anything without the person's click.
-import { View, Text, useTheme, t, Button, TextInput, Spinner, ScrollView, Dropdown, writingReady, useLocale, mailRequest, formatDate, formatTime, calendars, calendarEvents, reminders, wm } from '@lordos/sdk';
+import { View, Text, useTheme, t, Button, TextInput, Spinner, ScrollView, Dropdown, writingReady, useLocale, mailRequest, mailConfig, formatDate, formatTime, calendars, calendarEvents, reminders, wm } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { Sheet } from './Setup.jsx';
 import { parseOrder, matches, undoOf, findMoved, findWhen, usualHour, nextAt, MATCH_MAX } from './commandmodel.js';
@@ -17,6 +17,8 @@ import { baseLang, LUMO_MAX } from './lumomodel.js';
 import { lumoAsk } from './Lumo.jsx';
 import { useMailLumo, addActivity, markUndone } from './lumostore.js';
 import { listDate } from './util.js';
+import { rulesOf, newRule, saveRule, removeRule, describeRule } from './rulesmodel.js';
+import { UnsubscribeSheet } from './Care.jsx';
 
 const dest = { trash: 'trash', junk: 'junk', archive: 'archive' };
 
@@ -61,6 +63,7 @@ async function run(cmd, res, { specialName, folderNamed }) {
 
 async function undo(entry) {
   for (const step of undoOf(entry) || []) {
+    if (step.op === 'rule-remove') { mailConfig.save(removeRule(mailConfig.get(), step.id)); continue; }
     if (step.op === 'flag') { await mailRequest('flag', step.args); continue; }
     const r = await mailRequest('list', { acct: step.acct, folder: step.folder, threaded: false, filter: 'all', offset: 0, count: MATCH_MAX });
     const back = findMoved(r.items || [], step.keys);
@@ -80,6 +83,14 @@ export function LumoPanel({ scope, specialName, folderNamed, onOpen, onDone, onC
   const ready = !!writingReady();
   const go = async () => {
     const order = parseOrder(q);
+    // (stage 6) a rule in plain words: shown, tested on the last 30 days, saved only by the person's click
+    if (order.kind === 'command' && order.verb === 'rule') {
+      const rule = { ...order.rule, id: newRule(rulesOf(mailConfig.get())).id, name: q.trim().slice(0, 80) };
+      setSt({ kind: 'rule', rule, phase: 'testing' });
+      try { const r = await mailRequest('rules-test', { rule, days: 30 }); setSt({ kind: 'rule', rule, phase: 'confirm', count: r.count || 0 }); }
+      catch (e) { setSt({ kind: 'rule', rule, phase: 'confirm', count: null }); }
+      return;
+    }
     if (order.kind === 'command') {
       setSt({ kind: 'command', cmd: order, phase: 'finding' });
       try { const res = await resolve(order, scope); setSt({ kind: 'command', cmd: order, phase: 'confirm', res }); } catch (e) { setSt({ kind: 'error' }); }
@@ -113,6 +124,14 @@ export function LumoPanel({ scope, specialName, folderNamed, onOpen, onDone, onC
     setSt({ ...st, phase: 'running' });
     try { const entry = await run(cmd, res, { specialName, folderNamed }); addActivity(entry); setSt({ kind: 'did', entry }); onDone?.(); } catch (e) { setSt({ kind: 'error' }); }
   };
+  const saveTheRule = () => {
+    const res = saveRule(mailConfig.get(), st.rule);
+    if (!res.ok) { setSt({ kind: 'error' }); return; }
+    mailConfig.save(res.cfg);
+    const entry = { at: Date.now(), verb: 'rule', to: describeRule(st.rule, t).slice(0, 160), count: 0, ruleId: st.rule.id };
+    addActivity(entry);
+    setSt({ kind: 'did', entry });
+  };
   const doUndo = async (entry) => { try { await undo(entry); markUndone(entry.at); onDone?.(); } catch (e) { setSt({ kind: 'error' }); } };
   const row = (it, i) => (
     <View key={`${it.acct}|${it.folder}|${it.uid}`} onClick={onOpen ? () => onOpen(it) : undefined} style={{ flexDirection: 'row', gap: 8, paddingVertical: 4 }}>
@@ -137,11 +156,36 @@ export function LumoPanel({ scope, specialName, folderNamed, onOpen, onDone, onC
             <Button primary label={t('mail.lumo.go')} disabled={!q.trim()} onClick={go} />
           </View>
           {!st ? <Text style={{ fontSize: 12, color: th.textDim, lineHeight: 1.45, textAlign: 'start' }}>{t('mail.lumo.examples')}</Text> : null}
-          {st?.kind === 'unclear' ? box(<Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{t('mail.lumo.unclear')}</Text>) : null}
+          {st?.kind === 'unclear' ? box(<Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{t(st.why ? 'mail.rules.wordsUnclear' : 'mail.lumo.unclear')}</Text>) : null}
           {st?.kind === 'never' ? box(<Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{t(`mail.lumo.never.${st.why}`)}</Text>, 'bad') : null}
           {st?.kind === 'error' ? box(<Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{t('mail.lumo.failed')}</Text>, 'bad') : null}
+          {st?.kind === 'rule' ? box(
+            <>
+              <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{t('mail.rules.new')}</Text>
+              <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{describeRule(st.rule, t)}</Text>
+              {st.phase === 'testing' ? <Spinner size={13} /> : st.count != null ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.rules.tested', { count: st.count })}</Text> : null}
+              <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.lumo.ruleHint')}</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                <Button label={t('mail.cancel')} onClick={() => setSt(null)} />
+                <Button primary final handsDeny label={t('mail.compose.save')} disabled={st.phase === 'testing'} onClick={saveTheRule} />
+              </View>
+            </>) : null}
+          {st?.kind === 'command' && st.cmd.verb === 'unsubscribe' && st.phase === 'confirm' ? box(
+            <>
+              <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{st.res.total ? t('mail.lumo.cmd.unsubscribe', { folder: st.res.sample[0]?.from || st.cmd.where.from, count: st.res.total }) : t('mail.lumo.nothingFound')}</Text>
+              {st.res.sample.slice(0, 3).map((it) => row(it))}
+              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                <Button label={t('mail.cancel')} onClick={() => setSt(null)} />
+                {st.res.total ? <Button primary handsDeny label={t('mail.unsub.btn')} onClick={() => setSt({ ...st, phase: 'sheet' })} /> : null}
+              </View>
+            </>) : null}
+          {st?.kind === 'command' && st.cmd.verb === 'unsubscribe' && st.phase === 'sheet' ? (
+            <UnsubscribeSheet target={{ acct: st.res.sample[0].acct, folder: st.res.sample[0].folder, uid: st.res.sample[0].uid, name: st.res.sample[0].from, email: st.res.sample[0].email }}
+              onDone={() => addActivity({ at: Date.now(), verb: 'unsubscribe', to: st.res.sample[0].from || st.res.sample[0].email || '', count: 0 })}
+              onClose={() => setSt(null)} />
+          ) : null}
           {st?.kind === 'command' && st.phase === 'finding' ? <Spinner size={14} /> : null}
-          {st?.kind === 'command' && (st.phase === 'confirm' || st.phase === 'running') ? box(
+          {st?.kind === 'command' && st.cmd.verb !== 'unsubscribe' && (st.phase === 'confirm' || st.phase === 'running') ? box(
             <>
               <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{st.res.total ? verbLine(st.cmd, st.res.total) : t('mail.lumo.nothingFound')}</Text>
               {st.res.sample.map((it) => row(it))}

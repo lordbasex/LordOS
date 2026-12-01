@@ -115,6 +115,9 @@
     if (op === 'outbox-reschedule') { const x = outbox.find((y) => y.id === a.id); if (x) x.sendAt = a.sendAt; events.push({ ev: 'outbox-changed' }); return { ok: true }; }
     if (op === 'outbox-open') { const x = outbox.find((y) => y.id === a.id); return x ? { src: x.src || null, env: { subject: x.subject, to: x.to.map((email) => ({ email })), cc: [], bcc: [] }, atts: [] } : { error: 'not-found' }; }
     if (op === 'followups') return { items: follow };
+    // (stage 6) the lists never opened, and a rule's test
+    if (op === 'unsub-suggest') return { items: [{ email: 'news@shop.example', name: 'Shop News', acct: cfg.accounts.find((x) => x.kind === 'mail')?.id || 'a1', folder: 'INBOX', uid: 9, count: 12 }] };
+    if (op === 'rules-test') return { items: [], count: 0, days: 30 };
     if (op === 'tz-zones') return { zones: ['America/Argentina/Buenos_Aires', 'Europe/Madrid', 'Asia/Tokyo'], local: 'America/Argentina/Buenos_Aires' };
     if (op === 'tz') { const w = a.wall; const utc = new Date(w.y, w.mo - 1, w.d, w.h, w.mi).getTime(); return { utc, offset: -new Date(utc).getTimezoneOffset() * 60, zone: a.zone || 'America/Argentina/Buenos_Aires' }; }
     if (op === 'image-file' || op === 'sig-image') return { image: 0, w: 160, h: 60 };

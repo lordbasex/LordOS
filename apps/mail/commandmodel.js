@@ -4,19 +4,23 @@
 // mail text ever reaches parseOrder. What it can do is a closed list, each with its tier:
 //
 //   on its own   read, summarize, sort into Focused / Other, flag scams, suggest replies, search (no command needed)
-//   asks first   move to Trash or Junk, archive in bulk, move to a folder, mark read or unread in bulk (COMMANDS)
+//   asks first   move to Trash or Junk, archive in bulk, move to a folder, mark read or unread in bulk, and (stage 6)
+//                create a rule written in plain words, unsubscribe from a sender's list (COMMANDS)
 //   never        send, delete forever, empty the Trash, open attachments or links, change accounts or passwords (NEVER)
 //
 // A command shows a confirmation card with what it found; only the person's click runs it, and the activity log keeps
 // what to undo (undoOf). Anything else typed is a question for Lumo's search (questionOf).
 //
-//   parseOrder(text, now)            { kind: 'command', verb, to?, where } | { kind: 'never', why } | { kind: 'unclear' }
+//   parseOrder(text, now)            { kind: 'command', verb, to?, where } | { kind: 'command', verb: 'rule', rule }
+//                                    | { kind: 'command', verb: 'unsubscribe', where: { from } } | { kind: 'never', why } | { kind: 'unclear' }
 //                                    | { kind: 'question', terms, since }
 //   matches(items, where, now)       the list items the command applies to
 //   undoOf(entry)                    the requests that put things back, or null
 //   ACTIVITY_MAX, logActivity(list, entry)
 
-export const COMMANDS = ['trash', 'junk', 'archive', 'move', 'read', 'unread'];
+import { isRuleOrder, parseRuleWords } from './rulesmodel.js';
+
+export const COMMANDS = ['trash', 'junk', 'archive', 'move', 'read', 'unread', 'rule', 'unsubscribe'];
 export const NEVER = ['send', 'forever', 'emptyTrash', 'open', 'account'];
 export const TIERS = { own: ['read', 'summarize', 'sort', 'scams', 'suggest', 'search'], ask: COMMANDS, never: NEVER };
 export const ACTIVITY_MAX = 100;
@@ -61,10 +65,25 @@ function fromOf(raw, s) {
   return who.length >= 2 && who.length <= 80 ? who : '';
 }
 
+// "unsubscribe from X", "desuscribime de X", "darme de baja de X", "cancelar la suscripción de X", "descadastrar de X"
+const UNSUB = '(unsubscribe|desuscribi(?:me|rme)|desuscribir|desuscribete|darme de baja|dame de baja|dar de baja|cancela(?:r)? (?:la |mi )?suscripcion|cancelar (?:a |minha )?inscricao|descadastra(?:r|r-me|-me)?|sair da lista)';
+
 export function parseOrder(text, now = Date.now()) {
   const raw = String(text || '').trim().slice(0, 300);
   if (!raw) return { kind: 'unclear' };
   const s = fold(raw).replace(/\s+/g, ' ');
+  // (stage 6) unsubscribing: the sender's list (one sender, by its name or address); never "send" or "open" on its own
+  if (has(s, UNSUB)) {
+    const m = new RegExp(`${UNSUB}\\s+(?:from|de|del|da|do|dos|das|a|al)?\\s*(?:the\\s+|la\\s+|el\\s+|los\\s+|las\\s+|o\\s+|a\\s+)?(?:newsletter\\s+(?:de|of|from)\\s+|boletin\\s+de\\s+|lista\\s+de\\s+)?(.+)$`, 'u').exec(s);
+    const who = m ? m[m.length - 1].trim().replace(/[.!?]+$/, '').replace(/\s+(newsletters?|boletin(?:es)?|boletim|emails?|correos?|mails?|list|lista)$/, '').trim() : '';
+    return who.length >= 2 && who.length <= 80 ? { kind: 'command', verb: 'unsubscribe', where: { folder: 'inbox', filter: 'all', olderDays: 0, today: false, from: who } } : { kind: 'unclear' };
+  }
+  // (stage 6) a rule written in plain words: read by fixed rules (rulesmodel.js); the card shows it before it is saved
+  if (isRuleOrder(raw)) {
+    if (has(s, 'send|reply|answer|forward|responde|responder|contesta|contestar|reenvia|reenviar|encaminha|encaminhar|forever|para siempre|permanentemente')) return { kind: 'never', why: has(s, 'forever|para siempre|permanentemente') ? 'forever' : 'send' };
+    const r = parseRuleWords(raw);
+    return r.rule ? { kind: 'command', verb: 'rule', rule: r.rule } : { kind: 'unclear', why: r.error };
+  }
   const verb = (VERBS.find(([, re]) => new RegExp(re, 'u').test(s)) || [])[0];
   // the "never" list first: an order that also asks for one of those isn't run at all
   for (const [why, re] of NEVER_RULES) {
@@ -123,7 +142,11 @@ export function logActivity(list, entry) {
 // What puts it back: flags are reversed; a move is undone by finding the messages in the folder they went to (by date,
 // sender and subject: a move gives them new numbers) and moving them back. null: nothing to undo.
 export function undoOf(entry) {
-  if (!entry || entry.undone || !Array.isArray(entry.groups)) return null;
+  if (!entry || entry.undone) return null;
+  // (stage 6) a rule Lumo saved is taken out again; an unsubscribe can't be taken back (the list's server has it)
+  if (entry.verb === 'rule') return entry.ruleId ? [{ op: 'rule-remove', id: entry.ruleId }] : null;
+  if (entry.verb === 'unsubscribe') return null;
+  if (!Array.isArray(entry.groups)) return null;
   if (entry.verb === 'read' || entry.verb === 'unread') {
     return entry.groups.map((g) => ({ op: 'flag', args: { acct: g.acct, folder: g.from, uids: g.uids, ...(entry.verb === 'read' ? { remove: ['seen'] } : { add: ['seen'] }) } }));
   }

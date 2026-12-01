@@ -11,6 +11,7 @@ import { MessageLumo, langName } from './Lumo.jsx';
 import { WhenChip, AddWhenSheet, MeetingPrepSheet } from './LumoPanel.jsx';
 import { useMailLumo } from './lumostore.js';
 import { findOwnCopy } from './lumomodel.js';
+import { UnsubscribeLine, ReadAloud } from './Care.jsx';
 
 function Banner({ color, children }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: color }}>{children}</View>;
@@ -317,6 +318,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
         </Banner>
       )}
       {own ? <OwnCopy copy={own} /> : null}
+      <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><ReadAloud text={translated ? translated.text : shownText || msg.text || ''} /></View>
       <MessageLumo msg={msg} thread={thread} onTranslated={setTranslated} onReply={onReply} />
       {!msg.invite ? <View style={{ flexDirection: 'row' }}><WhenChip msg={msg} onOffer={setWhen} /></View> : null}
       {when ? <AddWhenSheet msg={msg} when={when} onClose={() => setWhen(null)} /> : null}
@@ -325,7 +327,7 @@ export function MessageView({ msg, width, onLink, cfg, onTrustSender, onSafety, 
       {translated ? <TextView text={translated.text} onLink={link} width={width} />
         : msg.html ? <HtmlView doc={msg.html} msg={{ acct: msg.acct, folder: msg.folder, uid: msg.uid }} remote={showRemote} width={width} onLink={link} text={msg.text} />
         : <TextView text={shownText} onLink={link} width={width} />}
-      {msg.unsubscribe ? <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.unsubscribeHint')}</Text> : null}
+      <UnsubscribeLine msg={msg} />
     </View>
   );
 }

@@ -189,6 +189,12 @@ real model and mailbox.
 
 ## Stage 6: rules, inbox care and voice (8–10 agent-hours)
 
+**In development (2026-11-30, branch feat/mail-stage6):** the rules editor (conditions, exceptions, actions, Test on the
+Last 30 Days, on new mail or Run Now, a rule written in words), automatic replies for IMAP accounts, one-click
+unsubscribe and Inbox Care, focus mode, Read Aloud, and Lumo's `rule` and `unsubscribe` commands are built. Dictation
+waits for a speech recognition engine (none in LordOS yet); Read Aloud isn't offered while Mail runs isolated. Both
+approvals given on 2026-11-30. Details in docs/MAIL.md, "Rules, inbox care and voice".
+
 - **The rules editor:**
   - conditions, exceptions and actions;
   - "Test on the last 30 days";

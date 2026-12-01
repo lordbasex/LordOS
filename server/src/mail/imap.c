@@ -429,7 +429,8 @@ static time_t internaldate(const IVal *v) {
     return mime_date(d);
 }
 
-typedef struct { Account *a; Folder *f; uint32_t old_uidnext; int added, fresh; JBuf news; int nnews; } FetchCtx;
+/* (stage 6) known / nfocused: Focused or Other for each new message's notice (focus mode, sdk/mailfocusmodel.js) */
+typedef struct { Account *a; Folder *f; uint32_t old_uidnext; int added, fresh; JBuf news; int nnews; int fknown, nfocused; FocusSet known; } FetchCtx;
 
 static void addr_list_text(const char *raw, char *out, size_t cap) {
     char dec[2048];
@@ -487,6 +488,7 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
         if (hint & FOCUS_BULK) m.flags |= F_BULK;
         if (hint & FOCUS_PRIO_HIGH) m.flags |= F_PRIO_HIGH;
         if (hint & FOCUS_PRIO_LOW) m.flags |= F_PRIO_LOW;
+        if (hint & FOCUS_NOAUTO) m.flags |= F_NOAUTO;
     }
     m.size = (uint32_t)iv_num(imap_fetch_item(list, "RFC822.SIZE"), 0);
     char from_name[512] = "", from_email[512] = "", to[1024] = "", cc[1024] = "", subject[1024] = "", msgid[512] = "", irt[512] = "";
@@ -521,13 +523,22 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
     store_add(fc->a, fc->f, &m);
     fc->added++;
     pthread_mutex_unlock(&G);
+    /* (stage 6) whether it is Focused, for focus mode's notices: the fixed rules against the people the person knows */
+    int focused = 0;
+    if (is_new && fc->fresh && uid >= fc->old_uidnext && !(m.flags & F_SEEN)) {
+        pthread_mutex_lock(&G);
+        if (!fc->fknown) { focus_set_init(&fc->known); store_known_senders(&fc->known); fc->fknown = 1; }
+        focused = focus_decide(m.flags & F_BULK ? FOCUS_BULK : 0, from_email, &fc->known, NULL, NULL);
+        pthread_mutex_unlock(&G);
+        if (focused) fc->nfocused++;
+    }
     /* new mail notification: new since the last sync, unread, recent */
     if (is_new && fc->fresh && uid >= fc->old_uidnext && !(m.flags & F_SEEN) && m.date > time(NULL) - 86400 && fc->nnews < 5) {
         if (fc->nnews) jb_raw(&fc->news, ",");
         jb_raw(&fc->news, "{\"from\":"); jb_str(&fc->news, from_name[0] ? from_name : from_email);
         jb_raw(&fc->news, ",\"subject\":"); jb_str(&fc->news, subject);
         jb_raw(&fc->news, ",\"preview\":"); jb_str(&fc->news, preview);
-        jb_printf(&fc->news, ",\"uid\":%u}", uid);
+        jb_printf(&fc->news, ",\"uid\":%u,\"focused\":%s}", uid, focused ? "true" : "false");
         fc->nnews++;
     } else if (is_new && fc->fresh && uid >= fc->old_uidnext && !(m.flags & F_SEEN)) fc->nnews++;
     free(refs);
@@ -640,7 +651,7 @@ static int sync_folder(Imap *im, Folder *f) {
         char set[CHUNK * 12];
         imap_uidset(chunk, n, set, sizeof set);
         rc = cmd(im, on_fetch, &fc, "UID FETCH %s (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO "
-                                    "REFERENCES CONTENT-TYPE CONTENT-TRANSFER-ENCODING LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED "
+                                    "REFERENCES CONTENT-TYPE CONTENT-TRANSFER-ENCODING LIST-UNSUBSCRIBE LIST-ID PRECEDENCE AUTO-SUBMITTED RETURN-PATH X-AUTO-RESPONSE-SUPPRESS "
                                     "X-PRIORITY IMPORTANCE PRIORITY)] BODY.PEEK[TEXT]<0.2048>)", set);
         if (rc < 0) break;
         pthread_mutex_lock(&G);
@@ -683,12 +694,13 @@ static int sync_folder(Imap *im, Folder *f) {
         jb_raw(&b, "{\"ev\":\"new\",\"acct\":"); jb_str(&b, a->id);
         jb_raw(&b, ",\"name\":"); jb_str(&b, a->name[0] ? a->name : a->email);
         jb_raw(&b, ",\"folder\":"); jb_str(&b, f->name);
-        jb_printf(&b, ",\"count\":%d,\"msgs\":[", fc.nnews);
+        jb_printf(&b, ",\"count\":%d,\"focusedCount\":%d,\"msgs\":[", fc.nnews, fc.nfocused);
         if (fc.news.p) jb_raw(&b, fc.news.p);
         jb_raw(&b, "]}");
         send_event(&b);
     }
     jb_free(&fc.news);
+    if (fc.fknown) focus_set_free(&fc.known);
     return rc < 0 ? -1 : 0;
 }
 
@@ -893,6 +905,9 @@ static void run_job(Imap *im, Job *j) {
             pthread_mutex_unlock(&G);
             for (int i = 0; i < np; i++) { Job *pj = job_new(J_FETCH_BODY, 0, 0); if (pj) { snprintf(pj->folder, sizeof pj->folder, "INBOX"); pj->uid = pre[i]; job_push(a, pj); } }
             junk_blocked(a);
+            /* (Mail roadmap stage 6) the person's rules and automatic replies for what just came */
+            rules_after_sync(a);
+            autoreply_after_sync(a);
         }
         break;
     }

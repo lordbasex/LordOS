@@ -12,7 +12,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum { FOCUS_BULK = 1, FOCUS_PRIO_HIGH = 2, FOCUS_PRIO_LOW = 4 };
+enum { FOCUS_BULK = 1, FOCUS_PRIO_HIGH = 2, FOCUS_PRIO_LOW = 4,
+       FOCUS_NOAUTO = 8 };   /* (stage 6) Return-Path <> or X-Auto-Response-Suppress all/oof/autoreply: no automatic reply */
 
 /* The hints in a message's header block (only the fields named above, plus X-Priority, Importance and Priority):
  * FOCUS_BULK, and FOCUS_PRIO_HIGH or FOCUS_PRIO_LOW (X-Priority 1–2 / 4–5, Importance high / low, Priority urgent /

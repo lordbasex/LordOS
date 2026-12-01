@@ -941,6 +941,83 @@ real model and mailbox. Tests: `tests/mail_lumo_model_test.mjs`, `tests/mail_lum
 (`focus_decide`), `tests/llm_engine_test.c` (the Mail actions, an injected order kept inside the fence),
 `tests/mail_lumo_scene` (screenshots, run in es).
 
+## Rules, inbox care and voice (Mail roadmap stage 6, in development)
+
+Approved by the maintainer on 2026-11-30, with two security exceptions: one-click unsubscribe (a POST to a list's
+server) and the microphone for dictation.
+
+### Rules
+
+Settings → Rules (`apps/mail/Care.jsx`, `rulesmodel.js`; lord-maild `server/src/mail/rules.c`, `rulesd.c`). A rule has
+conditions (From, To or Cc, Subject, Text, Anywhere, Has attachments, Comes from a mailing list; contains, is, is from
+the domain, doesn't contain), exceptions, "all" or "any", and actions: move to a folder, Trash, Junk (one place), mark
+as read, flag, label, stop here. Rules live in the accounts file (`"rules"`, at most 100, 8 conditions each) and only
+the Inbox is looked at.
+
+- **On new mail:** after each Inbox sync lord-maild runs the rules marked "new" on the messages that came since the last
+  time (a mark per account in `rules/<acct>`; the first time only sets it, so old mail is left alone).
+- **Run Now:** the rules marked "manual" (or one rule's Run) over the whole Inbox, at most 20,000 messages.
+- **Test on the Last 30 Days** (`rules-test`): what a rule would catch, listed, without doing anything.
+- **Write a rule in words:** "mail from bills@power.com goes to the folder Bills" is read by fixed rules in Spanish,
+  English and Portuguese (`parseRuleWords`, never the model) and opens in the editor to check before saving. Lumo's
+  command panel takes the same words ("regla: …", "rule: …", "regra: …") as its closed command `rule`: the card shows the
+  rule and how many messages of the last 30 days it would catch; only the person's Save (final, person-only) stores it,
+  and Lumo activity's Undo removes it.
+- A rule never sends, forwards, replies or deletes for good: Trash only where the account has a Trash folder.
+- Matching folds ASCII letters only; "Text" is the start of the message lord-maild keeps (its preview).
+
+### Automatic replies (IMAP accounts)
+
+Settings → Automatic Replies (`autoreply.c`, `autoreplyd.c`): on/off, subject (empty: "Auto: " and the original
+subject), the person's text, from and until dates, how many days before the same person gets another (1–30, 4), and
+"only to people I know". Microsoft accounts keep theirs on the server (roadmap stage 5).
+
+After each Inbox sync lord-maild answers what came since the last look, at most 20 per sync, never:
+
+- to mail from a list or a program (List-Id, List-Unsubscribe, Precedence bulk/list/junk, Auto-Submitted other than
+  "no"), to mail that asks for none (Return-Path `<>`, X-Auto-Response-Suppress all/oof/autoreply), to Junk;
+- to no-reply, mailer-daemon, postmaster, bounce or list -request/-owner addresses, or to the person's own address;
+- to mail that doesn't name the person in To or Cc (a list or a Bcc), or older than two days, or that came before the
+  replies were turned on;
+- twice to the same person within the chosen days (`autoreply/<acct>`, at most 5,000 senders).
+
+The reply carries `Auto-Submitted: auto-replied` (RFC 3834), In-Reply-To and References, and is not kept in Sent.
+Known limit: like every vacation responder, a forged From can make it answer someone who didn't write; the limits above
+(to the person's own address only, once per sender, no lists) keep that small.
+
+### Unsubscribe
+
+Under a message from a list, **Unsubscribe…** (and Settings → Inbox Care, the lists whose mail the person never opened
+in 90 days: at least 4 messages, none read). Approved by the maintainer on 2026-11-30.
+
+- **One click (RFC 8058):** when the message has `List-Unsubscribe-Post: List-Unsubscribe=One-Click` and an https URI,
+  the sheet names its host and the person's **Unsubscribe** (final, person-only) makes the only request Mail ever sends
+  to a list's server: `POST` with the fixed body `List-Unsubscribe=One-Click`, no cookies, at most 16 KB read back,
+  15 s, no redirect followed. lord-server gives lord-maild one connection to that host on port 443 for 60 s, only for
+  Mail's own request (an AI agent's input gets none: `mail/unsubgate.c`), and its connector refuses any address that
+  isn't public (judged on the resolved address). lord-maild POSTs only when the message's own List-Unsubscribe names
+  that same host (`unsubd.c`). The URL must be https on port 443 with no user@ (`unsub.c unsub_url_ok`).
+- **By mail:** a `mailto:` URI opens the compose window to that address (one address; subject and body from the URI;
+  other fields ignored). The person sends it.
+- **A web page** (https without the Post field): Mail shows the address to copy; it opens no browser.
+- Lumo's command panel: "unsubscribe from X" / "desuscribime de X" finds X's newest message and opens the same sheet.
+
+### Focus mode
+
+Settings → Notifications → Focus Mode (`sdk/mailfocusmodel.js`): while it is on, only Focused mail notifies; Other
+stays in its list, silent. Always or on a schedule (days and hours, past midnight too), for every account
+(`"focusMode"`) or a profile (`"focusProfiles"`, which wins while that profile is active). lord-maild marks each new
+message's notice Focused or not (the fixed rules against the people the person knows); what the person taught Lumo
+stays in Mail's own list.
+
+### Read Aloud and dictation
+
+- **Read Aloud** above a message reads it (or its translation) with LordOS's voice (`sdk/voice.js`, docs/VOICE.md) when
+  Mail runs in the session. Mail as an isolated app has no `lord.voice` yet (a broker verb for system apps would need
+  its own approval), so the button isn't shown there.
+- **Dictation:** the microphone was approved for it, but LordOS has no speech recognition engine yet (the Ear, Whisper,
+  is "coming soon" in Settings → AI). There is no Dictate button until there is one.
+
 ## Calendar, Reminders and Contacts
 
 Kept by `lord-maild` too (`server/src/mail/pim.c`), so they work with every app closed and are

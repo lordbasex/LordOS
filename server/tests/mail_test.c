@@ -20,6 +20,9 @@
 #include "mail/rdap.h"
 #include "mail/sigdetect.h"
 #include "mail/mailsigp.h"
+#include "mail/rules.h"
+#include "mail/autoreply.h"
+#include "mail/unsub.h"
 #include "ui/tzif.h"
 #include "sec/json.h"
 #include "doc/wire.h"
@@ -2776,6 +2779,199 @@ static int html_dump(const char *path) {
     return 0;
 }
 
+/* ---- Mail roadmap stage 6: rules, automatic replies, unsubscribe ---- */
+
+static int rule_from_json(const char *j, Rule *r) {
+    JDoc d;
+    if (json_parse(j, strlen(j), &d, NULL, 0)) return -2;
+    int x = rule_parse(d.root, r);
+    json_free(&d);
+    return x;
+}
+
+static void test_rules(void) {
+    Rule r;
+    /* valid rules */
+    CHECK(!rule_from_json("{\"id\":\"r1\",\"if\":[{\"field\":\"from\",\"op\":\"domain\",\"value\":\"Luz.com\"}],\"do\":{\"move\":\"Facturas\",\"read\":true}}", &r));
+    CHECK(r.on && r.when == RW_NEW && r.all && r.nc == 1 && (r.act & RA_MOVE) && (r.act & RA_READ) && !strcmp(r.folder, "Facturas"));
+    CHECKS(r.c[0].value, "luz.com");
+    RuleMsg m = { "Edenor", "avisos@mail.luz.com", "yo@x.org", "", "Tu factura", "Vence el 10", 1, 0 };
+    CHECK(rule_match(&r, &m));
+    RuleMsg m2 = { "", "luz.com.evil.org@x.ru", "", "", "", "", 0, 0 };
+    CHECK(!rule_match(&r, &m2));                                   /* the domain, not a substring */
+    RuleMsg m3 = { "", "a@fakeluz.com", "", "", "", "", 0, 0 };
+    CHECK(!rule_match(&r, &m3));                                   /* a subdomain needs the dot */
+    RuleMsg m4 = { "", "a@luz.com", "", "", "", "", 0, 0 };
+    CHECK(rule_match(&r, &m4));
+    /* any / exceptions / not */
+    CHECK(!rule_from_json("{\"id\":\"r2\",\"match\":\"any\",\"when\":[\"new\",\"manual\"],\"if\":[{\"field\":\"subject\",\"value\":\"promo\"},{\"field\":\"list\"}],"
+                          "\"unless\":[{\"field\":\"from\",\"op\":\"is\",\"value\":\"jefe@trabajo.com\"}],\"do\":{\"junk\":true}}", &r));
+    CHECK(!r.all && r.when == (RW_NEW | RW_MANUAL) && r.nx == 1 && (r.act & RA_JUNK));
+    RuleMsg p1 = { "", "x@y.com", "", "", "Gran PROMO", "", 0, 0 };
+    CHECK(rule_match(&r, &p1));
+    RuleMsg p2 = { "", "jefe@trabajo.com", "", "", "promo", "", 0, 1 };
+    CHECK(!rule_match(&r, &p2));
+    RuleMsg p3 = { "", "x@y.com", "", "", "hola", "", 0, 1 };
+    CHECK(rule_match(&r, &p3));                                    /* a list's mail */
+    CHECK(!rule_from_json("{\"id\":\"r3\",\"if\":[{\"field\":\"body\",\"op\":\"not\",\"value\":\"urgente\"}],\"do\":{\"label\":3}}", &r));
+    CHECK(r.label == 3 && (r.act & RA_LABEL));
+    RuleMsg b1 = { "", "a@b.c", "", "", "", "algo urgente", 0, 0 };
+    CHECK(!rule_match(&r, &b1));
+    /* refused: no condition, no action, two places, a bad field / op / id / value, label out of range, a control character */
+    static const char *const bad[] = {
+        "{\"id\":\"x\",\"if\":[],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"trash\":true,\"junk\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"move\":\"A\",\"trash\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"cc\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"subject\",\"op\":\"domain\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"op\":\"regex\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"a b\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"  \"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\\u0001b\"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"label\":7}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"move\":\"\"}}",
+        "{\"id\":\"x\",\"when\":[\"always\"],\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"forward\":\"x@y.com\"}}",
+        "[]", "\"rule\"",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++) { int x = rule_from_json(bad[i], &r); CHECK(x != 0); }
+    /* a list: duplicates and invalid ones dropped, at most max */
+    JDoc d;
+    const char *list = "[{\"id\":\"a\",\"if\":[{\"field\":\"att\"}],\"do\":{\"flag\":true}},{\"id\":\"a\",\"if\":[{\"field\":\"att\"}],\"do\":{\"read\":true}},"
+                       "{\"id\":\"b\",\"if\":[],\"do\":{}},{\"id\":\"c\",\"if\":[{\"field\":\"to\",\"op\":\"is\",\"value\":\"yo@x.org\"}],\"do\":{\"read\":true}}]";
+    CHECK(!json_parse(list, strlen(list), &d, NULL, 0));
+    Rule rs[4];
+    CHECK(rules_parse(d.root, rs, 4) == 2);
+    RuleMsg t1 = { "", "a@b.c", "Ana <ana@x.org>, yo@x.org", "", "", "", 0, 0 };
+    CHECK(rule_match(&rs[1], &t1));
+    RuleMsg t2 = { "", "a@b.c", "noyo@x.org", "", "", "", 0, 0 };
+    CHECK(!rule_match(&rs[1], &t2));
+    CHECK(rules_parse(d.root, rs, 1) == 1);
+    json_free(&d);
+    /* fuzz: random JSON-ish rule texts never crash and anything accepted has a condition and an action */
+    unsigned seed = 7;
+    const char *frag[] = { "{", "}", "[", "]", ",", ":", "\"id\"", "\"r1\"", "\"if\"", "\"do\"", "\"field\"", "\"from\"", "\"value\"", "\"x\"", "\"move\"", "true", "\"unless\"", "\"op\"", "\"domain\"", "3" };
+    for (int it = 0; it < 4000; it++) {
+        char buf[600];
+        size_t o = 0;
+        int n = 1 + (int)((seed = seed * 1103515245 + 12345) >> 16) % 40;
+        for (int k = 0; k < n && o < sizeof buf - 20; k++) o += (size_t)snprintf(buf + o, sizeof buf - o, "%s", frag[((seed = seed * 1103515245 + 12345) >> 16) % 20]);
+        buf[o] = 0;
+        if (!rule_from_json(buf, &r)) CHECK(r.nc > 0 && r.act != 0);
+    }
+}
+
+static void test_autoreply(void) {
+    int64_t now = 1800000000;
+    AutoReplyCfg c = { 1, 4, 0, now - 86400, now + 86400 * 10 };
+    AutoReplyMsg m = { "ana@cliente.com", "Yo <yo@x.org>", "", now - 600, 0, 0, 0, 0 };
+    CHECK(autoreply_should(&c, &m, "yo@x.org", now, 0));
+    CHECK(!autoreply_should(&c, &m, "yo@x.org", now, now - 3600));               /* answered an hour ago */
+    CHECK(autoreply_should(&c, &m, "yo@x.org", now, now - 5 * 86400));            /* 5 days > 4 */
+    AutoReplyMsg x = m; x.bulk = 1; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.noauto = 1; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.junk = 1; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.to = "lista@grupo.org"; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));     /* not named: a list or Bcc */
+    x = m; x.to = "noyo@x.org"; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.cc = "a@b.c, yo@x.org"; x.to = ""; CHECK(autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.from_email = "yo@x.org"; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.date = now - 3 * 86400; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));     /* old mail */
+    x = m; x.date = now - 2 * 86400 + 60; c.from = now - 3600; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0)); c.from = now - 86400;
+    x = m; x.from_email = "a b@c.d"; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    x = m; x.from_email = "a@c.d\r\nBcc: z@z"; CHECK(!autoreply_should(&c, &x, "yo@x.org", now, 0));
+    AutoReplyCfg off = c; off.on = 0; CHECK(!autoreply_should(&off, &m, "yo@x.org", now, 0));
+    AutoReplyCfg late = c; late.from = now + 60; CHECK(!autoreply_should(&late, &m, "yo@x.org", now, 0));
+    AutoReplyCfg ended = c; ended.until = now - 60; CHECK(!autoreply_should(&ended, &m, "yo@x.org", now, 0));
+    AutoReplyCfg kn = c; kn.known_only = 1; CHECK(!autoreply_should(&kn, &m, "yo@x.org", now, 0));
+    x = m; x.known = 1; CHECK(autoreply_should(&kn, &x, "yo@x.org", now, 0));
+    static const char *const robots[] = { "no-reply@x.com", "noreply@x.com", "do_not_reply@x.com", "MAILER-DAEMON@x.com", "postmaster@x.com",
+                                          "bounces+123@x.com", "lista-request@x.org", "lista-owner@x.org", "owner-lista@x.org", "", "sinarroba" };
+    for (size_t i = 0; i < sizeof robots / sizeof robots[0]; i++) CHECK(autoreply_robot(robots[i]));
+    CHECK(!autoreply_robot("ana@x.com"));
+    CHECK(!autoreply_robot("replyto@x.com"));
+    /* the hints lord-maild reads from the headers */
+    const char *h1 = "Return-Path: <>\r\nFrom: x@y.z\r\n";
+    CHECK(focus_header_hints(h1, strlen(h1)) & FOCUS_NOAUTO);
+    const char *h2 = "X-Auto-Response-Suppress: DR, OOF, AutoReply\r\n";
+    CHECK(focus_header_hints(h2, strlen(h2)) & FOCUS_NOAUTO);
+    const char *h3 = "Return-Path: <bounce@x.com>\r\nX-Auto-Response-Suppress: DR\r\n";
+    CHECK(!(focus_header_hints(h3, strlen(h3)) & FOCUS_NOAUTO));
+}
+
+static void test_unsub(void) {
+    UnsubInfo u;
+    CHECK(!unsub_parse("<mailto:baja@lista.com?subject=unsubscribe>, <https://lista.com/u/abc?x=1>", "List-Unsubscribe=One-Click", &u));
+    CHECKS(u.https, "https://lista.com/u/abc?x=1");
+    CHECKS(u.mailto, "mailto:baja@lista.com?subject=unsubscribe");
+    CHECK(u.one_click);
+    CHECK(!unsub_parse("<https://lista.com/u>", NULL, &u) && !u.one_click);
+    CHECK(!unsub_parse("<https://lista.com/u>", "  List-Unsubscribe=One-Click \r\n", &u) && u.one_click);
+    CHECK(!unsub_parse("<https://lista.com/u>", "List-Unsubscribe=One-Click&evil=1", &u) && !u.one_click);
+    CHECK(!unsub_parse("<http://lista.com/u>, <mailto:a@b.c>", "List-Unsubscribe=One-Click", &u) && !u.https[0] && !u.one_click && u.mailto[0]);
+    CHECK(unsub_parse("<javascript:alert(1)>", NULL, &u));
+    CHECK(unsub_parse("", NULL, &u));
+    CHECK(unsub_parse(NULL, NULL, &u));
+    CHECK(unsub_parse("https://no-brackets.com/u", NULL, &u));
+    /* a folded value */
+    CHECK(!unsub_parse("<https://lista.com/u/\r\n abc>", "List-Unsubscribe=One-Click", &u));
+    CHECKS(u.https, "https://lista.com/u/abc");
+    /* URLs: https on 443 only, no user@, a proper host */
+    char h[300], p[1100];
+    CHECK(!unsub_url_ok("https://Lista.COM/u?a=1#frag", h, sizeof h, p, sizeof p));
+    CHECKS(h, "lista.com");
+    CHECKS(p, "/u?a=1");
+    CHECK(!unsub_url_ok("https://lista.com:443", h, sizeof h, p, sizeof p));
+    CHECKS(p, "/");
+    CHECK(!unsub_url_ok("https://lista.com?x", h, sizeof h, p, sizeof p));
+    CHECKS(p, "/?x");
+    CHECK(!unsub_url_ok("https://[2001:db8::1]/u", h, sizeof h, p, sizeof p));
+    CHECKS(h, "[2001:db8::1]");
+    CHECK(!unsub_url_ok("https://[2001:db8::1]:443/u", h, sizeof h, p, sizeof p));
+    static const char *const badu[] = {
+        "http://lista.com/u", "https://lista.com:8443/u", "https://lista.com:80/u", "https://user@lista.com/u", "https://a:b@lista.com/u",
+        "https:///u", "https://lista..com/u", "https://-lista.com/u", "https://lista.com./u", "https://lis ta.com/u", "https://lista.com/u x",
+        "https://lista.com/\r\nHost: evil", "https://lista_com/u", "https://lista.com\\@evil.com/", "ftp://lista.com", "https://[zz::1]/u",
+        "https://lista.com:/u", "https://lista.com:0443/u",
+    };
+    for (size_t i = 0; i < sizeof badu / sizeof badu[0]; i++) CHECK(unsub_url_ok(badu[i], h, sizeof h, p, sizeof p));
+    char longu[1300];
+    memset(longu, 'a', sizeof longu - 1);
+    memcpy(longu, "https://x.com/", 14);
+    longu[sizeof longu - 1] = 0;
+    CHECK(unsub_url_ok(longu, h, sizeof h, p, sizeof p));
+    /* mailto */
+    char a[256], sj[300], bd[600];
+    CHECK(!unsub_mailto("mailto:baja%40lista.com?subject=Baja%20por%20favor&body=hola%0D%0Achau&cc=evil@x.com", a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+    CHECKS(a, "baja@lista.com");
+    CHECKS(sj, "Baja por favor");
+    CHECKS(bd, "hola\r\nchau");
+    CHECK(unsub_mailto("mailto:a@b.c,d@e.f", a, sizeof a, sj, sizeof sj, bd, sizeof bd));            /* one address only */
+    CHECK(unsub_mailto("mailto:a@b.c?subject=x%0d%0aBcc:%20z@z", a, sizeof a, sj, sizeof sj, bd, sizeof bd));    /* no line breaks in the subject */
+    CHECK(unsub_mailto("mailto:a@b.c?subject=%zz", a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+    CHECK(unsub_mailto("mailto:a@b.c?body=%00", a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+    CHECK(unsub_mailto("mailto:sinarroba", a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+    CHECK(unsub_mailto("mailto:<a@b.c>", a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+    CHECK(unsub_mailto("https://x", a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+    /* hosts as lord-server's grant takes them */
+    CHECK(unsub_host_ok("lista.com") && unsub_host_ok("a-b.c0.org") && unsub_host_ok("[::1]"));
+    CHECK(!unsub_host_ok("") && !unsub_host_ok("Lista.com") && !unsub_host_ok("a..b") && !unsub_host_ok("a b") && !unsub_host_ok("a/b") && !unsub_host_ok(NULL));
+    /* fuzz: random header values never crash; anything kept is an https URL that passes the check, or a mailto */
+    unsigned seed = 99;
+    const char *frag[] = { "<", ">", ",", " ", "https://", "mailto:", "a@b.c", "lista.com", "/u", "?", "%", "%41", "@", ":", "443", "\r\n ", "[", "]", "x", "#" };
+    for (int it = 0; it < 20000; it++) {
+        char buf[400];
+        size_t o = 0;
+        int n = 1 + (int)((seed = seed * 1103515245 + 12345) >> 16) % 30;
+        for (int k = 0; k < n && o < sizeof buf - 12; k++) o += (size_t)snprintf(buf + o, sizeof buf - o, "%s", frag[((seed = seed * 1103515245 + 12345) >> 16) % 20]);
+        buf[o] = 0;
+        if (!unsub_parse(buf, "List-Unsubscribe=One-Click", &u)) {
+            if (u.https[0]) CHECK(!unsub_url_ok(u.https, h, sizeof h, p, sizeof p));
+            if (u.mailto[0]) CHECK(!unsub_mailto(u.mailto, a, sizeof a, sj, sizeof sj, bd, sizeof bd));
+        }
+    }
+}
+
 int main(int argc, char **argv) {
     if (argc == 3 && !strcmp(argv[1], "--html-dump")) return html_dump(argv[2]);
     alarm(300);                 /* never hang a `make test`: SIGALRM kills a runaway parser */
@@ -2783,6 +2979,7 @@ int main(int argc, char **argv) {
     static const struct { const char *name; void (*fn)(void); } parts[] = {
         { "imap", test_imap }, { "folder", test_folders }, { "mime", test_mime }, { "html", test_html }, { "xml", test_xml }, { "ical", test_ical }, { "vcard", test_vcard }, { "dav", test_dav }, { "view", test_view }, { "oauth", test_oauth }, { "focus", test_focus },
         { "compose", test_compose }, { "outbox", test_outbox }, { "scam", test_scam },
+        { "rules", test_rules }, { "autorep", test_autoreply }, { "unsub", test_unsub },
     };
     for (size_t i = 0; i < sizeof parts / sizeof parts[0]; i++) {
         int before = fails;

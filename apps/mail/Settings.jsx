@@ -18,6 +18,7 @@ import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 import { LumoSettings } from './Lumo.jsx';
+import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
 export const SECTIONS = [
@@ -29,6 +30,10 @@ export const SECTIONS = [
   { id: 'templates', Comp: Templates },
   { id: 'spelling', Comp: Spelling },
   { id: 'notifications', Comp: Notifications },
+  // (stage 6) the accounts file's rules and automatic replies: lord-server refuses an AI agent's change to them
+  { id: 'rules', Comp: Rules, handsDeny: true },
+  { id: 'autoReplies', Comp: AutoReplies, handsDeny: true },
+  { id: 'inbox', Comp: InboxCare, handsDeny: true },
   { id: 'privacy', Comp: Privacy, handsDeny: true },
   { id: 'security', Comp: Security, handsDeny: true },
   { id: 'lumo', Comp: LumoSettings },
@@ -255,6 +260,7 @@ function Notifications() {
           {profiles.map((p) => <Toggled key={p.id} label={p.name || t('mail.profiles.untitled')} on={p.notify} onChange={(v) => saveCfg((c) => updateMailProfile(c, p.id, { notify: v }))} />)}
         </GroupBox>
       ) : null}
+      <FocusMode />
     </>
   );
 }

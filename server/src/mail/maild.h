@@ -155,7 +155,8 @@ enum { F_SEEN = 1, F_FLAGGED = 2, F_ANSWERED = 4, F_DELETED = 8, F_DRAFT = 16, F
        F_LABEL1 = 256,              /* $label1..$label6 → F_LABEL1 << 0..5 */
        F_PINNED = 1u << 14,         /* $Pinned: kept on top of its list (Mail roadmap stage 1) */
        /* from the headers when the message arrives, never from or to the server (focus.h): never cleared by FLAGS */
-       F_BULK = 1u << 16, F_PRIO_HIGH = 1u << 17, F_PRIO_LOW = 1u << 18 };
+       F_BULK = 1u << 16, F_PRIO_HIGH = 1u << 17, F_PRIO_LOW = 1u << 18,
+       F_NOAUTO = 1u << 19          /* (stage 6) asks for no automatic reply (focus.h FOCUS_NOAUTO) */ };
 #define F_LABELS (63u << 8)
 
 typedef struct {
@@ -213,6 +214,8 @@ typedef struct { int known, seen, brand_learned; char usual[96]; char **familiar
 void store_scam_history(const char *email, const char *name, const Folder *cur, uint32_t cur_uid, ScamHist *h);
 void store_scam_history_free(ScamHist *h);
 char *store_body_path(Account *a, Folder *f, uint32_t uid, char *out, size_t cap);
+/* (stage 6) Contacts, everyone the person wrote to and the senders they answered (focus.h; G held) */
+void store_known_senders(FocusSet *s);
 void store_drop_account(const char *id);
 
 /* JSON for the UI */
@@ -269,6 +272,16 @@ char *msg_body_text(const char *raw, size_t len);            /* plain text of a 
 void msg_preview(const char *hdr, size_t hlen, const char *part, size_t plen, char *out, size_t cap, int *att);
 int  https_get(const char *url, char **body, size_t *blen, size_t max, char *err, size_t ecap);
 /* the same with another Accept header (RDAP) */
+/* ---- Mail roadmap stage 6: rules (rulesd.c), automatic replies (autoreplyd.c), unsubscribe (unsubd.c) ---- */
+void rules_on_config(const JVal *cfg);
+void rules_after_sync(Account *a);
+void rules_run_request(uint32_t id, const JVal *args);
+void rules_test_request(uint32_t id, const JVal *args);
+void autoreply_on_config(const JVal *cfg);
+void autoreply_after_sync(Account *a);
+int  msg_unsub_headers(uint32_t id, const JVal *args, char **lu, char **post);
+void unsub_request(uint32_t id, const JVal *args);           /* "unsubscribe" (on its own thread) */
+void unsub_suggest_request(uint32_t id, const JVal *args);   /* "unsub-suggest" */
 int  https_get_accept(const char *url, const char *accept, char **body, size_t *blen, size_t max, char *err, size_t ecap);
 /* domain age (rdap.h, rdapd.c): on when the accounts file says "rdapLookups": true */
 extern int rdap_on;

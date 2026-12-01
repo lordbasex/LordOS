@@ -12,6 +12,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Rules, inbox care and voice in Mail, in development (Mail roadmap stage 6; approved by the maintainer on 2026-11-30,
+  docs/MAIL.md "Rules, inbox care and voice").**
+  - **Rules** (Settings → Rules): conditions (From, To or Cc, Subject, Text, Anywhere, attachments, mailing list; contains,
+    is, domain, doesn't contain), exceptions, all/any, and actions (move, Trash, Junk, mark read, flag, label, stop). lord-maild
+    runs them on the Inbox's new mail after each sync (`server/src/mail/rules.c`, `rulesd.c`; old mail is left alone) or with
+    Run Now; **Test on the Last 30 Days** lists what a rule would catch without doing anything. A rule written in words
+    ("mail from bills@power.com goes to the folder Bills", es/en/pt) is read by fixed rules (`apps/mail/rulesmodel.js`),
+    never the model. Rules never send, forward or delete for good.
+  - **Automatic replies for IMAP accounts** (Settings → Automatic Replies; `autoreply.c`, `autoreplyd.c`): the person's own
+    text, dates, once per sender every N days, optionally only to people they know; never to lists, automatic mail
+    (List-Id, Precedence, Auto-Submitted, Return-Path `<>`, X-Auto-Response-Suppress), no-reply / mailer-daemon / list
+    addresses, Junk, mail that doesn't name the person in To or Cc, or old mail; sent with `Auto-Submitted: auto-replied`.
+  - **One-click unsubscribe** (RFC 8058; a new network destination class, approved): Unsubscribe… under a list's message and
+    Settings → Inbox Care (lists never opened in 90 days). The person's press makes one fixed `POST` to the host the message's
+    List-Unsubscribe names: lord-server grants that host once, on port 443, for 60 s, never on an AI agent's input
+    (`server/src/mail/unsubgate.c`), and connects only to a public address; no redirect followed. A `mailto:` unsubscribe opens
+    the compose window; a web page is shown as an address to copy.
+  - **Focus mode** (Settings → Notifications): only Focused mail notifies, always or on a schedule, for every account or per
+    profile (`sdk/mailfocusmodel.js`); lord-maild marks each new-mail notice Focused or not.
+  - **Read Aloud** above a message (when Mail runs in the session; not yet in the isolated Mail). Dictation is approved but
+    waits for a speech recognition engine, which LordOS doesn't have yet.
+  - **Lumo's commands** `rule` (a rule in words, shown and tested before the person saves it; Undo removes it) and
+    `unsubscribe` ("unsubscribe from X" opens the same sheet).
+  - Tests: `build/mail-test` (rules, automatic replies, List-Unsubscribe parsing and fuzzing), `build/brokermail-test` (the
+    unsubscribe grant and its refusal on an agent's input), `tests/mail_rules_model_test.mjs` (rules, rules in words, the new
+    commands, focus mode). Strings in all 35 languages.
 - **Signing and encrypting mail, in development (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**
   Mail signs, encrypts and decrypts with OpenPGP (RFC 9580 v4, PGP/MIME RFC 3156) and S/MIME (RFC 8551), with the keys kept
   in **Passwords → System → Mail keys**:

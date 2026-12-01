@@ -1,5 +1,6 @@
 /* mailc.c — see mailc.h. */
 #include "rdap.h"
+#include "unsubgate.h"
 #include "mailsigc.h"
 #include "mailc.h"
 #include "../sec/netconn.h"
@@ -272,6 +273,8 @@ static int allowed_now(const char *host, int port) {
     pthread_mutex_lock(&mu);
     if (match(allow, nallow, host, port)) ok = 1;
     if (!ok && rdap_lookups && port == 443 && rdap_host_allowed(host)) ok = 3;
+    /* (stage 6) a one-click unsubscribe the person just pressed: that host, port 443, once (unsubgate.c) */
+    if (!ok && unsub_take_grant(host, port)) ok = 4;
     time_t now = time(NULL);
     for (int k = 0; !ok && k < MAX_GRANT; k++)
         if (grants[k].host[0] && grants[k].until >= now && grants[k].port == port && !strcasecmp(grants[k].host, host)) ok = 2;
@@ -620,7 +623,7 @@ static void on_connect(uint32_t cid, const char *json, size_t len) {
     q->cid = cid;
     snprintf(q->host, sizeof q->host, "%s", host);
     q->port = port;
-    q->image = how == 2 || how == 3;        /* remote images and RDAP servers: public addresses only */
+    q->image = how == 2 || how == 3 || how == 4;     /* remote images, RDAP servers, unsubscribe: public addresses only */
     pthread_t t;
     pthread_attr_t at;
     pthread_attr_init(&at);

@@ -365,6 +365,22 @@ static void safety_json(JBuf *b, Account *a, Folder *f, uint32_t uid, Open *o, c
 
 static Open *open_for(uint32_t id, const JVal *args);
 
+/* (stage 6, unsubd.c) a cached message's List-Unsubscribe and List-Unsubscribe-Post (malloc'd, NULL when absent);
+ * -1 when the message isn't there (already answered) */
+int msg_unsub_headers(uint32_t id, const JVal *args, char **lu, char **post) {
+    *lu = *post = NULL;
+    pthread_mutex_lock(&open_mu);
+    Open *o = open_for(id, args);
+    if (!o) { pthread_mutex_unlock(&open_mu); return -1; }
+    const char *h, *bd;
+    size_t hl, bl;
+    mime_split(o->raw, o->len, &h, &hl, &bd, &bl);
+    *lu = mime_header_dup(h, hl, "List-Unsubscribe");
+    *post = mime_header_dup(h, hl, "List-Unsubscribe-Post");
+    pthread_mutex_unlock(&open_mu);
+    return 0;
+}
+
 /* ---- signatures (mailsigd.c, docs/MAIL.md "Signatures") ---- */
 
 static int sig_detect(const MimeMsg *mm, int *kind, int *mode, int *pa, int *pb) { return mime_sig_detect(mm, kind, mode, pa, pb); }
