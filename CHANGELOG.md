@@ -729,7 +729,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   supplier's real invoice came labelled Scam and Spam by "Lumo analyses new mail"). Removing either label from a message
   (the Labels submenu) remembers the sender's address, on this computer, with the labels (`labels.json`, at most 500
   addresses); Lumo's automatic labels never put Scam or Spam on that sender's mail again, and still apply the others
-  (`labelsmodel.js` `trustSender`, `dropSuspect`). 9 new checks in `mail-labels-model-test`.
+  (`labelsmodel.js` `trustSender`, `dropSuspect`). A From address can be forged, so the two labels are left out only when
+  lord-maild's own rules found nothing in that message (its safety verdict is `none`); with a warning, or no verdict,
+  what Lumo said stays. 14 new checks in `mail-labels-model-test`.
 - **Mail: the attachments list, Reply Later and the quick steps show their titles** (Hands QA of ws203): they had no
   text color and were black on a dark window.
 - **Mail: mail laid out around a centered row is centered, and cards drawn with the border longhands have their

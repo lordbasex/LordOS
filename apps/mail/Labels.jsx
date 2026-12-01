@@ -15,7 +15,7 @@ import { Sheet } from './Setup.jsx';
 import { addActivity } from './lumostore.js';
 import {
   normalizeLabels, labelName, bySlot, shown, labelFlag, addLabel, renameLabel, recolorLabel, moveLabel, removeLabel, setLabelFlag, COLORS, MAX_SLOT,
-  lumoList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, isSuspectSlot, trustSender,
+  lumoList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, needsSafety, isSuspectSlot, trustSender,
 } from './labelsmodel.js';
 
 const legacy = () => { try { return mailConfig.get()?.categories || null; } catch (e) { return null; } };
@@ -234,6 +234,17 @@ function sayAlerts() {
   try { if (st.speak && speakAvailable()) speak(sentence); } catch (e) { /* no voice */ }
 }
 
+// Scam and Spam are left out for a sender the person cleared, but only when lord-maild's own rules found nothing in this
+// message (a forged From, failed authentication, lookalike domains or links: msgview.c safety). The From address alone
+// can be forged, so a message those rules warn about, or one that can't be checked, keeps what Lumo said.
+async function clearedSlots(it, slots) {
+  const st = mailLabels.get();
+  if (!needsSafety(slots, st, it.email)) return slots;
+  let level = '';
+  try { level = (await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid }))?.safety?.level || ''; } catch (e) { level = ''; }
+  return dropSuspect(slots, st, it.email, level);
+}
+
 async function classifyNew() {
   if (running) return;
   const st0 = mailLabels.get();
@@ -248,7 +259,8 @@ async function classifyNew() {
     for (const it of p.todo) {
       if (!mailLabels.get().lumoNew) break;
       let slots = [];
-      try { slots = dropSuspect(autoSlots(await lumoPropose(it, true), mailLabels.get()), mailLabels.get(), it.email); } catch (e) { break; }      // the model is busy or gone: next time
+      try { slots = autoSlots(await lumoPropose(it, true), mailLabels.get()); } catch (e) { break; }
+      slots = await clearedSlots(it, slots);      // the model is busy or gone: next time
       if (!slots.length) continue;
       for (const s of slots) await setLabel(it, s, true);
       done.push({ it, slots });

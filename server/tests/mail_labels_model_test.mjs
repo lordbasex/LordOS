@@ -169,8 +169,14 @@ const tr = (k, v = {}) => (TR[k] || '').replace(/\{(\w+)\}/g, (_, n) => String(v
   eq(M.suspectSlots(st), [19, 20], 'Scam and Spam are the suspect labels');
   st = M.trustSender(st, ' Facturacion@Proveedor.example ');
   ok(M.isTrusted(st, 'facturacion@proveedor.example') && !M.isTrusted(st, 'otro@proveedor.example'), 'the address, folded, and only it');
-  eq(M.dropSuspect([19, 20, 12], st, 'FACTURACION@proveedor.example'), [12], 'Scam and Spam dropped for a cleared sender, Invoices kept');
-  eq(M.dropSuspect([19, 12], st, 'evil@example.com'), [19, 12], 'another sender keeps what Lumo said');
+  eq(M.dropSuspect([19, 20, 12], st, 'FACTURACION@proveedor.example', 'none'), [12], 'Scam and Spam dropped for a cleared sender, Invoices kept');
+  eq(M.dropSuspect([19, 12], st, 'evil@example.com', 'none'), [19, 12], 'another sender keeps what Lumo said');
+  // the From address can be forged: only a message lord-maild's own rules found nothing in
+  eq(M.dropSuspect([19, 12], st, 'facturacion@proveedor.example', 'danger'), [19, 12], 'a cleared address on a message the rules warn about: Scam stays');
+  eq(M.dropSuspect([19], st, 'facturacion@proveedor.example', 'caution'), [19], 'caution too');
+  eq(M.dropSuspect([19], st, 'facturacion@proveedor.example', ''), [19], 'no verdict (not downloaded, offline): Scam stays');
+  eq(M.dropSuspect([19], st, 'facturacion@proveedor.example'), [19], 'nor without asking');
+  ok(M.needsSafety([19, 12], st, 'facturacion@proveedor.example') && !M.needsSafety([12], st, 'facturacion@proveedor.example') && !M.needsSafety([19], st, 'evil@example.com'), 'the verdict is asked only when it decides something');
   eq(M.trustSender(st, 'not an address').trusted.length, 1, 'junk is not an address');
   const round = M.normalizeLabels(JSON.parse(JSON.stringify(st)), null);
   eq(round.trusted, ['facturacion@proveedor.example'], 'kept in the file');

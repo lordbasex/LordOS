@@ -117,8 +117,12 @@ export function trustSender(st, email) {
   const rest = (st.trusted || []).filter((x) => x !== v);
   return { ...st, trusted: [...rest, v].slice(-TRUSTED_MAX) };
 }
-// what Lumo proposed, without Scam and Spam for a sender the person cleared
-export const dropSuspect = (slots, st, email) => (isTrusted(st, email) ? (slots || []).filter((s) => !isSuspectSlot(st, s)) : slots || []);
+// a cleared sender for whom Lumo proposed Scam or Spam: the message's own safety verdict decides (Labels.jsx asks it)
+export const needsSafety = (slots, st, email) => isTrusted(st, email) && (slots || []).some((s) => isSuspectSlot(st, s));
+// what Lumo proposed, without Scam and Spam for a sender the person cleared, and only when lord-maild's rules found
+// nothing in the message (safety: 'none'). The From address can be forged: with 'caution', 'danger' or no verdict at
+// all, everything Lumo said stays.
+export const dropSuspect = (slots, st, email, safety) => (isTrusted(st, email) && safety === 'none' ? (slots || []).filter((s) => !isSuspectSlot(st, s)) : slots || []);
 
 // tr(key) → the text, or '' when there is none
 export function labelName(l, tr) {
