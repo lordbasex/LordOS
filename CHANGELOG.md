@@ -725,6 +725,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail: deleting, archiving and marking a message happen at once, and a long sync no longer makes a click wait**
+  (maintainer's report on 0.8.9.6.4~ws203: "deleting a mail takes a few seconds, it isn't immediate as in other
+  clients"; docs/MAIL.md "Changes shown at once"). Three causes, three changes:
+  - **The window no longer waits for the server.** Delete, Archive, Move, Junk, Flag, Pin, Read / Unread and the labels
+    are asked for and shown: the row leaves the list (three panes and the grid) and the next message opens, with the
+    answer still on its way. lord-maild marks a message that is moved or deleted as leaving when it takes the request
+    (`F_LEAVING`, in memory only: out of every list, search, conversation and unread count) and changes flags in its
+    cache as before; the job that tells the server carries what it changed, and when it ends without the server having
+    done it (refused, offline, dropped) `job_free` puts the cache back and the window says why over the list
+    (`mail.action.failed`, `…failedOffline`, `…failedPlain`, in the 35 languages). Before, a refused flag stayed
+    changed on this computer until the next full sync, and with CONDSTORE possibly for good.
+  - **A sync lets every waiting click through between two batches**, in place and on the same connection
+    (`drain_urgent`), and then goes on from where it was. It used to stop reading the folder at the next batch, run one
+    waiting job only between two folders, and leave the folder half read until the next sync.
+  - **A move or a delete answers before the destination folder is read again** (it synced Trash or Archive first).
+  - **Bodies ahead of the click:** the 25 newest of the Inbox right after the Inbox (before the other folders), what IDLE
+    just announced (up to 8), 60 more after a full sync (it was 40, all after every folder), and the messages beside
+    the one being opened (up to 4, 512 KB each; only the last neighbourhood stays queued).
+  - Tests: `jobq` in `mail-test`, `mail-action-model-test` (17 checks), `mail-fluid-scene` (25 checks). Not measured
+    against a real server.
 - **Mail: taking Scam or Spam off a message clears its sender for Lumo** (maintainer's report on 0.8.9.6.4~ws203: a
   supplier's real invoice came labelled Scam and Spam by "Lumo analyses new mail"). Removing either label from a message
   (the Labels submenu) remembers the sender's address, on this computer, with the labels (`labels.json`, at most 500

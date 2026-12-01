@@ -1412,5 +1412,8 @@
   "labels.def.scam": "Шахрайство",
   "labels.def.spam": "Спам",
   "settings.section.labels": "Мітки",
-  "lumo.cmd.label": "Позначено міткою {folder} ({count})"
+  "lumo.cmd.label": "Позначено міткою {folder} ({count})",
+  "action.failed": "Сервер не виконав цю зміну, тому Mail повернув усе як було: {reason}",
+  "action.failedPlain": "Сервер не виконав цю зміну, тому Mail повернув усе як було.",
+  "action.failedOffline": "Немає з’єднання: зміну не виконано, і Mail повернув усе як було."
 }

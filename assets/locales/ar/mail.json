@@ -1448,5 +1448,8 @@
   "labels.def.scam": "احتيال",
   "labels.def.spam": "بريد مزعج",
   "settings.section.labels": "التصنيفات",
-  "lumo.cmd.label": "صُنِّفت ضمن {folder} ({count})"
+  "lumo.cmd.label": "صُنِّفت ضمن {folder} ({count})",
+  "action.failed": "لم ينفّذ الخادم هذا التغيير، لذا أعاده Mail كما كان: {reason}",
+  "action.failedPlain": "لم ينفّذ الخادم هذا التغيير، لذا أعاده Mail كما كان.",
+  "action.failedOffline": "لا يوجد اتصال: لم يُنفَّذ التغيير وأعاده Mail كما كان."
 }

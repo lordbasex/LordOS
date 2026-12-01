@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Scam",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Mga label",
-  "lumo.cmd.label": "Nilagyan ng label na {folder} ({count})"
+  "lumo.cmd.label": "Nilagyan ng label na {folder} ({count})",
+  "action.failed": "Hindi ginawa ng server ang pagbabagong iyon, kaya ibinalik ito ng Mail sa dati: {reason}",
+  "action.failedPlain": "Hindi ginawa ng server ang pagbabagong iyon, kaya ibinalik ito ng Mail sa dati.",
+  "action.failedOffline": "Walang koneksyon: hindi nagawa ang pagbabago at ibinalik ito ng Mail sa dati."
 }

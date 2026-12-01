@@ -1400,5 +1400,8 @@
   "labels.def.scam": "Oplichting",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Labels",
-  "lumo.cmd.label": "Gelabeld als {folder} ({count})"
+  "lumo.cmd.label": "Gelabeld als {folder} ({count})",
+  "action.failed": "De server heeft die wijziging niet doorgevoerd, dus Mail heeft haar teruggedraaid: {reason}",
+  "action.failedPlain": "De server heeft die wijziging niet doorgevoerd, dus Mail heeft haar teruggedraaid.",
+  "action.failedOffline": "Geen verbinding: de wijziging is niet doorgevoerd en Mail heeft haar teruggedraaid."
 }

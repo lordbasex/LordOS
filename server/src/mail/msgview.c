@@ -638,6 +638,8 @@ static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, cons
     reply_done(id, &b);
 }
 
+#define OPEN_AHEAD 4                        /* bodies fetched ahead beside the message opened */
+#define OPEN_AHEAD_BYTES (512u << 10)       /* each at most this big: one never holds a click for long */
 void msg_open_json(uint32_t id, const JVal *args) {
     Account *a = acct_get(json_str(args, "acct"));
     const char *folder = json_str(args, "folder");
@@ -648,14 +650,34 @@ void msg_open_json(uint32_t id, const JVal *args) {
     Folder *f = store_folder(a, folder, 0);
     Msg *m = f ? store_msg(f, uid) : NULL;
     int cached = m && m->body;
+    /* what the person is likely to open next: the messages beside this one, fetched ahead (below) */
+    uint32_t near[OPEN_AHEAD];
+    int nnear = m && !strcmp(a->kind, "mail") ? store_neighbours(f, uid, OPEN_AHEAD_BYTES, near, OPEN_AHEAD) : 0;
     pthread_mutex_unlock(&G);
     if (!m) { reply_err(id, "not-found", ""); return; }
-    if (cached) { msg_open_cached(id, a, f, uid); return; }
-    Job *j = job_new(J_FETCH_BODY, id, 9);
-    if (!j) { reply_err(id, "memory", ""); return; }
-    snprintf(j->folder, sizeof j->folder, "%s", folder);
-    j->uid = uid;
-    job_push(a, j);
+    if (cached) msg_open_cached(id, a, f, uid);
+    else {
+        Job *j = job_new(J_FETCH_BODY, id, 9);
+        if (!j) { reply_err(id, "memory", ""); return; }
+        snprintf(j->folder, sizeof j->folder, "%s", folder);
+        j->uid = uid;
+        job_push(a, j);
+    }
+    /* Only the neighbourhood of the last message opened waits: the ones queued for an earlier one are dropped, so
+     * someone going fast down a list never leaves a trail of downloads behind. Small messages only, after every job
+     * a person waits for (JOB_PREFETCH is the lowest of the urgent ones) and inside a running sync like them. */
+    Job *old = NULL;
+    pthread_mutex_lock(&a->qmu);
+    job_drop_prefetch(&a->jobs, &old);
+    pthread_mutex_unlock(&a->qmu);
+    while (old) { Job *nx = old->next; job_free(old); old = nx; }
+    for (int i = 0; i < nnear; i++) {
+        Job *pj = job_new(J_FETCH_BODY, 0, JOB_PREFETCH);
+        if (!pj) break;
+        snprintf(pj->folder, sizeof pj->folder, "%s", folder);
+        pj->uid = near[i];
+        job_push(a, pj);
+    }
 }
 
 /* {"op":"decrypt","acct","folder","uid"} (its own thread; cryptod.c): the message decrypted by lord-mailpriv with the

@@ -1388,5 +1388,8 @@
   "labels.def.scam": "詐欺",
   "labels.def.spam": "スパム",
   "settings.section.labels": "ラベル",
-  "lumo.cmd.label": "ラベル {folder} を付けました（{count}）"
+  "lumo.cmd.label": "ラベル {folder} を付けました（{count}）",
+  "action.failed": "サーバーがこの変更を行わなかったため、Mail は元に戻しました: {reason}",
+  "action.failedPlain": "サーバーがこの変更を行わなかったため、Mail は元に戻しました。",
+  "action.failedOffline": "接続がありません: 変更は行われず、Mail は元に戻しました。"
 }

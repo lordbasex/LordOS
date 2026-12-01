@@ -39,6 +39,7 @@ typedef struct {
     uint32_t exists;
     char text[512];                 /* text of the last tagged reply */
     char code[128];                 /* [CODE] of the last tagged reply */
+    int depth;                      /* jobs running inside a sync (drain_urgent): 0 the worker's own job */
 } Imap;
 
 static int has_cap(const Imap *im, const char *cap) {
@@ -473,7 +474,7 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
             uint64_t own = server_flags_mask(im);
             uint64_t nf = (m->flags & ~own) | (parse_flags(flags) & own);
             if (nf != m->flags) {
-                if ((nf ^ m->flags) & F_SEEN) fc->f->unread += (nf & F_SEEN) ? -1 : 1;
+                if (((nf ^ m->flags) & F_SEEN) && !(m->flags & F_LEAVING)) fc->f->unread += (nf & F_SEEN) ? -1 : 1;
                 m->flags = nf;
                 fc->f->dirty = 1;
                 fc->f->version++;
@@ -622,6 +623,8 @@ static void folder_event(Account *a, Folder *f, const char *ev) {
     send_event(&b);
 }
 
+static int drain_urgent(Imap *im);
+
 static int sync_folder(Imap *im, Folder *f) {
     Account *a = im->a;
     if (f->noselect) return 0;
@@ -658,11 +661,20 @@ static int sync_folder(Imap *im, Folder *f) {
     memset(&fc, 0, sizeof fc);
     fc.a = a; fc.f = f; fc.old_uidnext = old_next; fc.fresh = known && !strcmp(f->special, "inbox");
     jb_init(&fc.news);
-    int rc = 0;
-    for (size_t off = 0; want && off < nw && !a->stop; off += CHUNK) {
-        size_t n = nw - off < CHUNK ? nw - off : CHUNK;
+    int rc = 0, gone = 0;
+    size_t off = 0;
+    char fname[512];
+    snprintf(fname, sizeof fname, "%s", f->name);
+    for (; want && off < nw && !a->stop; off += CHUNK) {
+        size_t n = nw - off < CHUNK ? nw - off : CHUNK, k = 0;
         uint32_t chunk[CHUNK];
-        for (size_t i = 0; i < n; i++) chunk[i] = want[off + n - 1 - i];      /* ascending for a compact set */
+        /* ascending for a compact set; without what a job run in between already brought (the same folder synced
+         * because the person opened it) */
+        pthread_mutex_lock(&G);
+        for (size_t i = 0; i < n; i++) if (!store_msg(f, want[off + n - 1 - i])) chunk[k++] = want[off + n - 1 - i];
+        pthread_mutex_unlock(&G);
+        if (!k) continue;
+        n = k;
         char set[CHUNK * 12];
         imap_uidset(chunk, n, set, sizeof set);
         rc = cmd(im, on_fetch, &fc, "UID FETCH %s (UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID IN-REPLY-TO "
@@ -673,13 +685,25 @@ static int sync_folder(Imap *im, Folder *f) {
         store_save(a, f);
         pthread_mutex_unlock(&G);
         folder_event(a, f, "changed");
-        /* a waiting job (opening a message) goes first */
-        pthread_mutex_lock(&a->qmu);
-        int urgent = a->jobs && a->jobs->prio >= 5;
-        pthread_mutex_unlock(&a->qmu);
-        if (urgent) break;
+        /* what the person waits for (opening a message, a delete, a flag, a send, another folder they opened) runs
+         * now, between two batches, and this sync goes on after: a mailbox of thousands of messages never makes a
+         * click wait for more than the batch in flight */
+        if (drain_urgent(im)) {
+            /* a job run in between may have read the folder list again (a new folder): is this one still there? */
+            pthread_mutex_lock(&G);
+            int there = store_folder(a, fname, 0) == f;
+            pthread_mutex_unlock(&G);
+            if (!there) { gone = 1; break; }
+            if (select_folder(im, f->name, NULL, 0)) { rc = -1; break; }
+        }
     }
-    int complete = !want || fc.added >= (int)nw || rc < 0 ? (rc >= 0) : 0;
+    if (gone) {                                             /* nothing of it is left to finish */
+        free(want); free(s.u);
+        jb_free(&fc.news);
+        if (fc.fknown) focus_set_free(&fc.known);
+        return 0;
+    }
+    int complete = rc >= 0 && (!want || off >= nw);         /* every batch asked for (not stopped half way) */
     free(want);
     /* flags of what we already had */
     if (rc >= 0 && cached) {
@@ -837,6 +861,28 @@ static void reply_ok(uint32_t req, const char *extra) {
     reply_done(req, &b);
 }
 
+/* is a job of at least that priority waiting? */
+static int job_waiting(Account *a, int min_prio) {
+    pthread_mutex_lock(&a->qmu);
+    int w = a->jobs && a->jobs->prio >= min_prio;
+    pthread_mutex_unlock(&a->qmu);
+    return w;
+}
+
+/* One folder to read again, after the jobs someone waits for and before the routine ones; once per folder. */
+#define JOB_AFTER_URGENT (JOB_URGENT - 1)
+static void queue_folder_sync(Account *a, const char *name) {
+    pthread_mutex_lock(&a->qmu);
+    int queued = 0;
+    for (Job *q = a->jobs; q && !queued; q = q->next) queued = q->kind == J_SYNC_FOLDER && !strcmp(q->folder, name);
+    pthread_mutex_unlock(&a->qmu);
+    if (queued) return;
+    Job *s = job_new(J_SYNC_FOLDER, 0, JOB_AFTER_URGENT);
+    if (!s) return;
+    snprintf(s->folder, sizeof s->folder, "%s", name);
+    job_push(a, s);
+}
+
 static int run_move(Imap *im, Job *j, const char *dest) {
     Account *a = im->a;
     pthread_mutex_lock(&G);
@@ -871,8 +917,14 @@ static int run_move(Imap *im, Job *j, const char *dest) {
         store_save(a, f);
         Folder *df = dest ? store_folder(a, dest, 0) : NULL;
         pthread_mutex_unlock(&G);
+        job_done(j);                    /* gone for good: nothing for job_free to put back */
         folder_event(a, f, "changed");
-        if (df) sync_folder(im, df);
+        /* the answer first: the person's next click doesn't wait for the other folder to be read again */
+        reply_ok(j->req, NULL);
+        j->req = 0;
+        /* the destination shows what arrived: now when nobody waits, else as its own job right after them */
+        if (df && im->depth == 0 && !job_waiting(a, JOB_URGENT)) sync_folder(im, df);
+        else if (df) queue_folder_sync(a, df->name);
     }
     return r;
 }
@@ -931,6 +983,65 @@ static void junk_blocked(Account *a) {
     job_push(a, j);
 }
 
+static void run_job(Imap *im, Job *j);
+
+static int conn_dead(const Imap *im) {
+    const char *e = im->c ? conn_error(im->c) : "closed";
+    return e[0] && (strstr(e, "closed") || strstr(e, "timeout") || strstr(e, "write"));
+}
+
+/* Between two batches of a sync, and between two folders: the waiting jobs someone looks at run now, on this same
+ * connection (one connection per account: providers count them), and the sync goes on after. The worker's own sync
+ * (depth 0) lets through everything from JOB_URGENT up, a folder the person opened included; inside such a job (depth
+ * 1) only the ones that sync nothing themselves; deeper, nothing: the nesting ends there. → how many ran. */
+static int drain_urgent(Imap *im) {
+    if (im->depth >= 2) return 0;
+    int ran = 0;
+    while (!im->a->stop && !conn_dead(im)) {
+        Job *j = job_take_urgent(im->a, im->depth ? JOB_INTERACTIVE : JOB_URGENT, im->depth == 0);
+        if (!j) break;
+        im->depth++;
+        run_job(im, j);
+        im->depth--;
+        job_free(j);
+        ran++;
+    }
+    return ran;
+}
+
+/* The newest bodies of a folder that are not downloaded yet (at most `max`, each under PREFETCH_MAX_BYTES). now 1:
+ * fetched here, one by one, letting the urgent jobs through between two; now 0: queued as the lowest jobs. */
+#define PREFETCH_FIRST 25                   /* in a full sync, right after the Inbox */
+#define PREFETCH_NEW 8                      /* after IDLE said new mail came */
+#define PREFETCH_QUEUED 60                  /* after a full sync, as the lowest jobs */
+#define PREFETCH_MAX_BYTES (2u << 20)
+static void prefetch_newest(Imap *im, Folder *f, int max, int now) {
+    Account *a = im->a;
+    uint32_t pre[PREFETCH_QUEUED];
+    int np = 0;
+    char fname[512];
+    snprintf(fname, sizeof fname, "%s", f->name);
+    if (max > PREFETCH_QUEUED) max = PREFETCH_QUEUED;
+    pthread_mutex_lock(&G);
+    for (int i = f->n - 1; i >= 0 && np < max; i--)
+        if (!f->msgs[i].body && !(f->msgs[i].flags & F_GONE) && f->msgs[i].size < PREFETCH_MAX_BYTES) pre[np++] = f->msgs[i].uid;
+    pthread_mutex_unlock(&G);
+    for (int i = 0; i < np && !a->stop; i++) {
+        if (!now) {
+            Job *pj = job_new(J_FETCH_BODY, 0, 0);
+            if (pj) { snprintf(pj->folder, sizeof pj->folder, "%s", f->name); pj->uid = pre[i]; job_push(a, pj); }
+            continue;
+        }
+        pthread_mutex_lock(&G);
+        if (store_folder(a, fname, 0) != f) { pthread_mutex_unlock(&G); return; }    /* gone with a job run in between */
+        Msg *m = store_msg(f, pre[i]);
+        int want = m && !m->body && !(m->flags & F_GONE);
+        pthread_mutex_unlock(&G);
+        if (want && fetch_body(im, f, pre[i], NULL, NULL) == -1) return;       /* the connection: the sync ends by itself */
+        drain_urgent(im);
+    }
+}
+
 static void run_job(Imap *im, Job *j) {
     Account *a = im->a;
     JDoc d;
@@ -960,25 +1071,21 @@ static void run_job(Imap *im, Job *j) {
             Folder *f = store_folder(a, names[i], 0);
             pthread_mutex_unlock(&G);
             if (f && sync_folder(im, f) < 0) { r = -1; break; }
-            /* let urgent jobs through between folders */
-            pthread_mutex_lock(&a->qmu);
-            Job *urgent = a->jobs && a->jobs->prio >= 5 ? a->jobs : NULL;
-            if (urgent) a->jobs = urgent->next;
-            pthread_mutex_unlock(&a->qmu);
-            if (urgent) { run_job(im, urgent); job_free(urgent); }
+            /* let every urgent job through between folders (and between a folder's batches: sync_folder) */
+            drain_urgent(im);
+            /* the newest of the Inbox are what the person opens first: their bodies now, before the other folders */
+            if (f && !strcmp(f->special, "inbox")) prefetch_newest(im, f, PREFETCH_FIRST, 1);
         }
         free(names);
         if (r >= 0) {
             a->last_sync = time(NULL);
             a->initial_done = 1;
-            /* download the newest bodies of the inbox for offline reading and full-text search */
+            /* more of the Inbox's newest bodies, for offline reading and full-text search: queued below everything
+             * else, one job each, so anything the person does goes before the next one */
             pthread_mutex_lock(&G);
             Folder *in = store_folder(a, "INBOX", 0);
-            uint32_t pre[40];
-            int np = 0;
-            for (int i = in ? in->n - 1 : -1; i >= 0 && np < 40; i--) if (!in->msgs[i].body && in->msgs[i].size < (2u << 20)) pre[np++] = in->msgs[i].uid;
             pthread_mutex_unlock(&G);
-            for (int i = 0; i < np; i++) { Job *pj = job_new(J_FETCH_BODY, 0, 0); if (pj) { snprintf(pj->folder, sizeof pj->folder, "INBOX"); pj->uid = pre[i]; job_push(a, pj); } }
+            if (in) prefetch_newest(im, in, PREFETCH_QUEUED, 0);
             junk_blocked(a);
             /* (Mail roadmap stage 6) the person's rules and automatic replies for what just came */
             after_inbox_sync(a);
@@ -1028,14 +1135,14 @@ static void run_job(Imap *im, Job *j) {
         if (!r && rem[0]) r = cmd(im, NULL, NULL, "UID STORE %s -FLAGS.SILENT (%s)", set, rem);
         free(set);
         if (r > 0) { if (j->req) reply_err(j->req, "server", im->text); r = 0; break; }
-        if (!r) reply_ok(j->req, NULL);
+        if (!r) { job_done(j); reply_ok(j->req, NULL); }
         break;
     }
     case J_MOVE: {
         const char *to = json_str(args, "to");
         if (!to) { reply_err(j->req, "no-target", ""); break; }
-        r = run_move(im, j, to);
-        if (r > 0) { reply_err(j->req, "server", im->text); r = 0; } else if (!r) reply_ok(j->req, NULL);
+        r = run_move(im, j, to);            /* answers by itself when it is done */
+        if (r > 0) { reply_err(j->req, "server", im->text); r = 0; }
         break;
     }
     case J_DELETE: {
@@ -1046,7 +1153,7 @@ static void run_job(Imap *im, Job *j) {
         if (trash && trash != f) snprintf(tname, sizeof tname, "%s", trash->name);
         pthread_mutex_unlock(&G);
         r = run_move(im, j, tname[0] && !json_bool(args, "permanent", 0) ? tname : NULL);
-        if (r > 0) { reply_err(j->req, "server", im->text); r = 0; } else if (!r) reply_ok(j->req, NULL);
+        if (r > 0) { reply_err(j->req, "server", im->text); r = 0; }
         break;
     }
     case J_CREATE_FOLDER: {
@@ -1269,7 +1376,14 @@ void *mail_worker(void *arg) {
             Folder *in = store_folder(a, "INBOX", 0);
             pthread_mutex_unlock(&G);
             if (in && sync_folder(&im, in) < 0) { conn_close(im.c); im.c = NULL; }
-            else if (in) after_inbox_sync(a);
+            else if (in) {
+                after_inbox_sync(a);
+                /* what just arrived is what gets opened next: its body now, so the click finds it here */
+                pthread_mutex_lock(&G);
+                in = store_folder(a, "INBOX", 0);
+                pthread_mutex_unlock(&G);
+                if (in) prefetch_newest(&im, in, PREFETCH_NEW, 1);
+            }
         }
     }
     if (im.c) imap_close(&im);

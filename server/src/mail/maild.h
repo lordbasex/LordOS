@@ -153,12 +153,29 @@ typedef struct Job {
     char *arg;                      /* JSON or text */
     size_t arglen;
     int fds[15]; int nfds;
+    /* what the request already changed in the cache, before the server did (the list shows it at once): undone by
+     * job_free when the job ends without the server having done it (refused, offline, dropped) */
+    struct Account *acct;           /* whose cache (set with `pending`) */
+    int pending;                    /* JP_LEAVING: `uids` of `folder` are marked F_LEAVING; JP_FLAGS: their flags changed */
+    uint64_t fmask, *fold;          /* JP_FLAGS: the bits the request touched, and each uid's flags before it */
     struct Job *next;
 } Job;
+enum { JP_NONE = 0, JP_LEAVING = 1, JP_FLAGS = 2 };
+/* The queue's rule for a long sync (imap.c): between two batches it runs, in place, the waiting jobs someone is
+ * looking at. JOB_URGENT: a job the person waits for (a folder they opened and above); JOB_INTERACTIVE: one that never
+ * syncs a folder itself (open, flag, move, delete, a draft, a send), safe to run inside any sync. */
+#define JOB_URGENT 5
+#define JOB_INTERACTIVE 6
+#define JOB_PREFETCH 5              /* a body fetched ahead near what the person opened: with the urgent ones, last of them */
+int job_is_sync(int kind);
+Job *job_take(Job **head, int min_prio, int with_sync);      /* the first waiting job of at least that priority (jobq.c) */
+Job *job_take_urgent(Account *a, int min_prio, int with_sync);
+int job_drop_prefetch(Job **head, Job **dropped);            /* the queued prefetches out of the queue (jobq.c); → how many */
 enum { J_SYNC_ALL = 1, J_SYNC_FOLDER, J_FETCH_BODY, J_FLAGS, J_MOVE, J_DELETE, J_APPEND_DRAFT, J_EXPUNGE_DRAFT,
        J_SEND, J_DAV_SYNC, J_DAV_PUT, J_DAV_DELETE, J_DAV_COLLECTION, J_TEST, J_IMAGE, J_CREATE_FOLDER,
        J_IMPORT, J_EXPORT };   /* Mail stage 7: import (mailimpd.c, lord-mailimport) and export */
 void job_push(Account *a, Job *j);                 /* takes ownership */
+void job_done(Job *j);                              /* the server did it: nothing to undo */
 Job *job_new(int kind, uint32_t req, int prio);
 void job_free(Job *j);
 Job *job_pop(Account *a);
@@ -195,7 +212,12 @@ enum { F_SEEN = 1, F_FLAGGED = 2, F_ANSWERED = 4, F_DELETED = 8, F_DRAFT = 16, F
        F_PINNED = 1u << 14,         /* $Pinned: kept on top of its list (Mail roadmap stage 1) */
        /* from the headers when the message arrives, never from or to the server (focus.h): never cleared by FLAGS */
        F_BULK = 1u << 16, F_PRIO_HIGH = 1u << 17, F_PRIO_LOW = 1u << 18,
-       F_NOAUTO = 1u << 19          /* (stage 6) asks for no automatic reply (focus.h FOCUS_NOAUTO) */ };
+       F_NOAUTO = 1u << 19,         /* (stage 6) asks for no automatic reply (focus.h FOCUS_NOAUTO) */
+       /* on its way out: a move or a delete was asked for and the server hasn't done it yet. Only in memory (never in
+        * the index file, never from or to the server). Hidden from every list and count like a deleted message, so
+        * the person sees it leave at once; store_leaving puts it back when the server refuses. */
+       F_LEAVING = 1u << 20 };
+#define F_GONE ((uint64_t)(F_DELETED | F_LEAVING))
 
 typedef struct {
     uint32_t uid;
@@ -240,6 +262,10 @@ void store_save_folders(Account *a);
 Msg *store_msg(Folder *f, uint32_t uid);
 Msg *store_add(Account *a, Folder *f, const Msg *m); /* copies strings */
 void store_remove(Account *a, Folder *f, uint32_t uid);
+int  store_leaving(Folder *f, const uint32_t *uids, int n, int on);     /* F_LEAVING on or off (G held); → how many changed */
+int  store_neighbours(Folder *f, uint32_t uid, uint32_t max_size, uint32_t *out, int max);   /* bodies worth fetching ahead (G held) */
+int  msgs_leaving(Msg *msgs, int n, const uint32_t *uids, int nuids, int on, int *unread);          /* jobq.c, pure */
+int  msgs_neighbours(const Msg *msgs, int n, uint32_t uid, uint32_t max_size, uint32_t *out, int max);
 void store_clear(Account *a, Folder *f);
 void store_msg_text(Msg *m, const char *body_text);
 void store_reindex(Account *a, Folder *f, Msg *m);        /* after store_msg_text */  /* (re)builds m->text and the search index */

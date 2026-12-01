@@ -1388,5 +1388,8 @@
   "labels.def.scam": "Lừa đảo",
   "labels.def.spam": "Spam",
   "settings.section.labels": "Nhãn",
-  "lumo.cmd.label": "Đã gắn nhãn {folder} ({count})"
+  "lumo.cmd.label": "Đã gắn nhãn {folder} ({count})",
+  "action.failed": "Máy chủ không thực hiện thay đổi đó nên Mail đã đưa về như cũ: {reason}",
+  "action.failedPlain": "Máy chủ không thực hiện thay đổi đó nên Mail đã đưa về như cũ.",
+  "action.failedOffline": "Không có kết nối: thay đổi chưa được thực hiện và Mail đã đưa về như cũ."
 }

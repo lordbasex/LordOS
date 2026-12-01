@@ -245,18 +245,99 @@ then each folder, inbox first:
    folder's cache. If nothing changed, nothing else is sent.
 2. `UID SEARCH ALL` → messages gone from the server leave the cache.
 3. New messages, **newest first**, in chunks of 250: flags, size, the header fields shown in the
-   list and the first 2 KB of the body for the preview. The list updates after each chunk, and a
-   waiting request (opening a message) goes ahead of the rest.
+   list and the first 2 KB of the body for the preview. The list updates after each chunk, and what
+   someone waits for runs between two chunks ("Changes shown at once" below).
 4. Flags of the cached messages: `CHANGEDSINCE` with CONDSTORE, otherwise all flags (or the last
    2,000 for very large folders).
-5. The bodies of the 40 newest inbox messages are downloaded for offline reading and search; any
-   other body is downloaded when opened.
+5. Bodies ahead of the click ("Changes shown at once" below): the newest of the Inbox, what just
+   arrived, and the messages beside the one being read. Any other body is downloaded when opened.
 
 Then the worker waits in **IDLE** on the inbox (refreshed every 25 minutes; without IDLE it polls
 every 5 minutes). A new message interrupts the IDLE, the inbox syncs, and new unread messages
 become a notification ("2 new messages", with Open). UI requests (open, flags, move, delete,
 drafts) interrupt the IDLE through an eventfd. Every 15 minutes all folders sync again. Gmail's
 "All Mail" is not synced in the background.
+
+#### Changes shown at once (0.8.9.6.4, in development)
+
+Reported by the maintainer on 0.8.9.6.4~ws203: deleting a message took seconds, and nothing moved
+until the server had answered. Three things made it so, and each is gone.
+
+**The window does not wait for the server.** Delete, Archive, Move, Junk, Flag, Pin, Read / Unread
+and the labels are asked for and not waited for (`apps/mail/Main.jsx` `change` and `leave`,
+`actionmodel.js`): the list is read again at once and, when the message that left was the open one,
+the next one down the list opens (the one above when it was the last). It works because lord-maild
+changes **its cache when it takes the request**, before the server is told:
+
+- a flag, the pin or a label changes in the cache (as before);
+- a message that is moved or deleted gets the mark `F_LEAVING` (`maild.h`; `store_leaving`, `jobq.c`):
+  it is in no list, search, conversation or unread count from that moment, like a deleted message
+  (`F_GONE`), and nothing is written for it: the mark lives in memory only and never goes to the
+  server or into the index file.
+
+The job that tells the server carries what it changed (`Job.pending`, the uids, each one's flags
+before). When the server has done it the change is final. When the job ends any other way (the
+server refuses, the connection is gone, the queue is dropped because the account is offline)
+`job_free` puts the cache back: the message returns to its list and its folder's unread count, the
+flags go back (read, flagged, answered, forwarded, junk; the labels and the pin stay, because where
+a mailbox keeps no keywords they are this computer's own and need no server), and a `changed` event
+says so. The request is then answered with the error, and the
+window says it over the list, in one line: no connection has its own words, anything else shows the
+server's text as one clean line of at most 160 characters. Nothing is queued for later: a change
+made offline is undone and said, never kept as if it had happened.
+
+**A long sync lets clicks through.** One connection per account stays the rule (providers count
+them), and a sync of thousands of messages used to stop at the next chunk and run **one** waiting
+job only **between two folders**, leaving the folder half read until the next sync. Now, between two
+chunks and between two folders, `drain_urgent` (`imap.c`) runs **every** waiting job someone looks
+at, in place, on the same connection, and the sync selects its folder again and goes on from where
+it was (`job_take`, `jobq.c`: the queue is by priority, so the search ends at the first routine
+job):
+
+| What waits | Priority | Runs inside the worker's own sync | Runs inside a folder sync the person asked for |
+|---|---|---|---|
+| Send, save a draft, open a message | 9 | yes | yes |
+| Flag, move, delete | 8 | yes | yes |
+| Create a folder | 7 | yes | yes |
+| A copy for Sent, the sender's marks | 6 | yes | yes |
+| A folder the person opened; a body beside the one being read | 5 | yes | no |
+| Rules, import, export, the routine sync, queued bodies | 0–4 | no | no |
+
+The nesting ends there: a job run inside a job run inside a sync lets nothing through. A job run
+in between may have read the folder list again (a new folder), so the sync looks its folder up
+again before going on and stops quietly if it is gone. The wait for a click during a first sync is
+now the chunk in flight (250 headers) instead of the rest of the folder plus the flags of everything
+cached.
+
+A move or a delete also **answers before the destination folder is read again** (it used to sync
+Trash or Archive first, a whole `SELECT` + `UID SEARCH` + fetch): the destination is read right
+after when nobody waits, else as its own job (`JOB_AFTER_URGENT`, once per folder) behind the
+urgent ones.
+
+**Bodies are here before the click**, without downloading a mailbox nobody reads:
+
+- the 25 newest of the Inbox that are not downloaded, right after the Inbox in a full sync and
+  before the other folders (they used to wait for every folder), one by one, with the urgent jobs let
+  through between two;
+- up to 8 of what IDLE just announced, after the rules ran;
+- up to 60 more of the Inbox's newest after a full sync, as the lowest jobs in the queue (it was 40);
+- when a message is opened, the messages **beside it** in its folder: the one below, the one above,
+  then two more below and one above (`msgs_neighbours`: reading goes down a list more than up), at
+  most 4, each at most 512 KB, not downloaded and not on their way out. Only the neighbourhood of the
+  **last** message opened waits: the ones queued for an earlier one leave the queue
+  (`job_drop_prefetch`), so going fast down a list leaves no trail of downloads.
+
+Every body is at most 2 MB when fetched ahead (512 KB beside the open message); a bigger one is
+downloaded when opened, as before.
+
+Not done: a second connection for interactive work (not needed with the yield, and some providers
+allow few); changes kept while offline and sent later; Lumo's commands, the rules and the screener
+still wait for the server (they are not something a person watches row by row).
+
+Tests: `jobq` in `mail-test` (the queue's rule, the dropped prefetches, the leaving mark and the
+unread count, the neighbours); `mail-action-model-test`; `mail-fluid-scene` (the window over a fake
+lord-maild that holds its answers back and refuses: delete, archive, read / unread, the three panes
+and the grid). Not measured against a real server yet.
 
 **Paused (0.8.8.8).** With Mail deactivated in Store → Installed (PACKAGES.md, "Store →
 Installed"), the accounts file carries `"mailPaused": true` and `accounts_apply_config` stops the mail
