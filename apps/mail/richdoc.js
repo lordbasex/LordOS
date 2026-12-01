@@ -6,10 +6,19 @@
 //   sty    one style index per UTF-16 unit, into table
 //   table  the styles, interned and append-only (a copy of a document shares it):
 //            b bold, i italic, u underline, s strike, c color '#rrggbb', h highlight '#rrggbb', f font ('sans' | 'brand' |
-//            'mono'), z size ('small' | 'normal' | 'large' | 'huge'), a link (http, https or mailto), img a picture's key,
+//            'mono'), z size ('small' | 'normal' | 'large' | 'huge', or a number of points from 8 to 72), sub / sup
+//            (one or the other), a link (http, https or mailto), img a picture's key and alt its description,
 //            sig the character belongs to the signature (so changing account or signature swaps exactly it)
 //   paras  one object per paragraph: l list ('ul' | 'ol'), d indent level (0–4), q quote, hd heading (1–3), al alignment
-//          ('start' | 'center' | 'end')
+//          ('start' | 'center' | 'end' | 'justify'), ls line spacing (1.15 | 1.5 | 2), dir direction ('ltr' | 'rtl')
+//
+// A table has no object of its own: each of its cells is one paragraph, in row order, that carries
+//   tb the table's number in the document, tr and tc its row and column, tn the number of columns, th (first row only)
+//      a header row
+// so a cell holds one paragraph of text, the cells of a table are consecutive paragraphs, and every function here keeps
+// that grid whole: docEdit never merges or splits a cell (a line break typed in a cell is a space; a deletion that
+// crosses cells empties them), and fixTables takes the table marks off anything that is not a complete grid. At most
+// TABLE_COLS columns and TABLE_ROWS rows.
 //
 // What goes out: docToHtml (our own HTML from the document: nothing typed passes through as HTML) and docToText (the
 // text/plain alternative). docSerialize / docParse keep a document in drafts, templates, signatures and the outbox, and
@@ -22,9 +31,24 @@ export const FONTS = ['sans', 'brand', 'mono'];
 export const SIZES = ['small', 'normal', 'large', 'huge'];
 export const SIZE_PX = { small: 12, normal: 14, large: 18, huge: 24 };
 export const HEADING_PX = { 1: 22, 2: 18, 3: 16 };
-export const ALIGNS = ['start', 'center', 'end'];
+export const ALIGNS = ['start', 'center', 'end', 'justify'];
+export const LINE_SPACINGS = [1, 1.15, 1.5, 2];
+export const SIZE_STEPS = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
+export const SIZE_PT = { small: 9, normal: 10.5, large: 13.5, huge: 18 };
+export const TABLE_COLS = 20, TABLE_ROWS = 200;
 export const TEXT_MAX = 500000;
-const STYLE_KEYS = ['b', 'i', 'u', 's', 'c', 'h', 'f', 'z', 'a', 'img', 'sig'];
+const STYLE_KEYS = ['b', 'i', 'u', 's', 'c', 'h', 'f', 'z', 'sub', 'sup', 'a', 'img', 'alt', 'sig'];
+// the character formats the format painter carries (not a link, a picture or the signature mark)
+export const PAINT_KEYS = ['b', 'i', 'u', 's', 'c', 'h', 'f', 'z', 'sub', 'sup'];
+// a size (a name or a number of points) in the editor's pixels and in points
+export const sizePx = (z) => (typeof z === 'number' ? Math.round((z * 4 / 3) * 10) / 10 : SIZE_PX[z] || 14);
+export const sizePt = (z) => (typeof z === 'number' ? z : SIZE_PT[z] || SIZE_PT.normal);
+// the next size up (by > 0) or down among SIZE_STEPS, from any size
+export function sizeStep(z, by) {
+  const cur = sizePt(z);
+  if (by > 0) return SIZE_STEPS.find((x) => x > cur) || SIZE_STEPS[SIZE_STEPS.length - 1];
+  return [...SIZE_STEPS].reverse().find((x) => x < cur) || SIZE_STEPS[0];
+}
 const COLOR = /^#[0-9a-f]{6}$/;
 const IMG_KEY = /^[A-Za-z0-9._:-]{1,80}$/;
 
@@ -52,8 +76,15 @@ function cleanStyle(o) {
   for (const k of ['c', 'h']) if (typeof o[k] === 'string' && COLOR.test(o[k].toLowerCase())) s[k] = o[k].toLowerCase();
   if (FONTS.includes(o.f) && o.f !== 'sans') s.f = o.f;
   if (SIZES.includes(o.z) && o.z !== 'normal') s.z = o.z;
+  else if (typeof o.z === 'number' && Number.isFinite(o.z) && o.z >= 8 && o.z <= 72) s.z = Math.round(o.z * 2) / 2;
+  if (o.sub === true) s.sub = true;
+  else if (o.sup === true) s.sup = true;
   if (typeof o.a === 'string' && safeHref(o.a)) s.a = safeHref(o.a);
-  if (typeof o.img === 'string' && IMG_KEY.test(o.img)) s.img = o.img;
+  if (typeof o.img === 'string' && IMG_KEY.test(o.img)) {
+    s.img = o.img;
+    // eslint-disable-next-line no-control-regex
+    if (typeof o.alt === 'string' && o.alt.trim()) s.alt = o.alt.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
+  }
   return s;
 }
 const styleKey = (s) => STYLE_KEYS.filter((k) => s[k] !== undefined).map((k) => `${k}=${s[k]}`).join('|');
@@ -66,9 +97,63 @@ function cleanPara(o) {
   if (o.q === true) p.q = true;
   if ([1, 2, 3].includes(o.hd)) p.hd = o.hd;
   if (ALIGNS.includes(o.al) && o.al !== 'start') p.al = o.al;
+  if (LINE_SPACINGS.includes(o.ls) && o.ls !== 1) p.ls = o.ls;
+  if (o.dir === 'ltr' || o.dir === 'rtl') p.dir = o.dir;
+  if (Number.isInteger(o.tb) && o.tb > 0 && Number.isInteger(o.tn) && o.tn >= 1 && o.tn <= TABLE_COLS
+    && Number.isInteger(o.tc) && o.tc >= 0 && o.tc < o.tn && Number.isInteger(o.tr) && o.tr >= 0 && o.tr < TABLE_ROWS) {
+    p.tb = o.tb; p.tr = o.tr; p.tc = o.tc; p.tn = o.tn;
+    if (o.th === true) p.th = true;
+    delete p.l; delete p.d; delete p.q; delete p.hd;          // a cell is plain text: no list, indent, quote or heading
+  }
   return p;
 }
-const paraKey = (p) => ['l', 'd', 'q', 'hd', 'al'].filter((k) => p[k] !== undefined).map((k) => `${k}=${p[k]}`).join('|');
+const PARA_KEYS = ['l', 'd', 'q', 'hd', 'al', 'ls', 'dir', 'tb', 'tr', 'tc', 'tn', 'th'];
+const paraKey = (p) => PARA_KEYS.filter((k) => p[k] !== undefined).map((k) => `${k}=${p[k]}`).join('|');
+const plainPara = (p) => { const o = { ...p }; delete o.tb; delete o.tr; delete o.tc; delete o.tn; delete o.th; return o; };
+
+// ---- tables ----
+
+// The paragraphs with every table a whole grid: a run of consecutive cells of one table whose columns go 0…tn-1 over
+// and over keeps its marks (rows renumbered from 0, tables renumbered from 1, the header mark on the first row only when
+// its first cell has it); any other cell becomes a plain paragraph. { paras, lost }: lost counts the cells that did.
+export function fixTables(paras) {
+  const out = paras.map((p) => p || {});
+  let id = 0, lost = 0;
+  for (let i = 0; i < out.length;) {
+    if (!out[i].tb) { i++; continue; }
+    let j = i + 1;
+    while (j < out.length && out[j].tb === out[i].tb) j++;
+    const tn = out[i].tn, n = j - i;
+    let ok = Number.isInteger(tn) && tn >= 1 && tn <= TABLE_COLS && n % tn === 0 && n / tn <= TABLE_ROWS;
+    for (let k = i; ok && k < j; k++) if (out[k].tn !== tn || out[k].tc !== (k - i) % tn) ok = false;
+    if (ok) {
+      id += 1;
+      const head = out[i].th === true;
+      for (let k = i; k < j; k++) {
+        const r = Math.floor((k - i) / tn);
+        const p = { ...plainPara(out[k]), tb: id, tr: r, tc: (k - i) % tn, tn };
+        delete p.l; delete p.d; delete p.q; delete p.hd;
+        if (head && r === 0) p.th = true;
+        out[k] = p;
+      }
+    } else { for (let k = i; k < j; k++) out[k] = plainPara(out[k]); lost += n; }
+    i = j;
+  }
+  return { paras: out, lost };
+}
+// the tables of a document: [{ id, first (its first cell's paragraph), rows, cols, header }]
+export function tablesOf(doc) {
+  const out = [];
+  for (let i = 0; i < doc.paras.length;) {
+    const p = doc.paras[i];
+    if (!p || !p.tb) { i++; continue; }
+    let j = i + 1;
+    while (j < doc.paras.length && doc.paras[j].tb === p.tb) j++;
+    out.push({ id: p.tb, first: i, rows: (j - i) / p.tn, cols: p.tn, header: p.th === true });
+    i = j;
+  }
+  return out;
+}
 
 function newTable() {
   const table = [{}];
@@ -87,6 +172,24 @@ export function intern(doc, style) {
 }
 
 export function emptyDoc() { return { text: '', sty: [], table: newTable(), paras: [{}] }; }
+
+// a document as its paragraphs [{ t, s, p }] and back (the table marks made whole again)
+function explode(doc) {
+  return paraRanges(doc.text).map(([a, b], i) => ({ t: doc.text.slice(a, b), s: doc.sty.slice(a, b), p: doc.paras[i] || {} }));
+}
+function implode(doc, arr) {
+  if (!arr.length) arr = [{ t: '', s: [], p: {} }];
+  let text = '';
+  const sty = [];
+  arr.forEach((x, i) => { if (i) { text += '\n'; sty.push(0); } text += x.t; for (const k of x.s) sty.push(k); });
+  return { text, sty, table: doc.table, paras: fixTables(arr.map((x) => x.p)).paras };
+}
+// where paragraph li starts
+export function paraStart(doc, li) {
+  let off = 0;
+  for (let i = 0; i < li; i++) { const n = doc.text.indexOf('\n', off); if (n < 0) return doc.text.length; off = n + 1; }
+  return off;
+}
 
 const countNl = (s, a = 0, b = s.length) => { let n = 0; for (let i = a; i < b; i++) if (s.charCodeAt(i) === 10) n++; return n; };
 export const lineOf = (doc, off) => countNl(doc.text, 0, Math.max(0, Math.min(off, doc.text.length)));
@@ -107,14 +210,28 @@ export function docEdit(doc, a, b, ins, sid = 0) {
   a = Math.max(0, Math.min(a, doc.text.length));
   b = Math.max(a, Math.min(b, doc.text.length));
   ins = String(ins || '').replace(/\r\n?/g, '\n');
+  const la = countNl(doc.text, 0, a), lb = la + countNl(doc.text, a, b);
+  const pa = doc.paras[la] || {}, pb = doc.paras[lb] || {};
+  // a table's grid stays whole: inside a cell a line break is a space; a range that starts or ends in a cell and
+  // crosses paragraphs empties what it covers, paragraph by paragraph, instead of merging them
+  if (pa.tb) ins = ins.replace(/\n/g, ' ');
+  if (la !== lb && (pa.tb || pb.tb)) {
+    if (doc.text.length - (b - a) + ins.length > TEXT_MAX) return doc;
+    let d = doc;
+    const lines = paraRanges(doc.text);
+    for (let i = lb; i >= la; i--) {
+      const x = Math.max(a, lines[i][0]), y = Math.min(b, lines[i][1]);
+      if (y > x) d = docEdit(d, x, y, '', sid);
+    }
+    return ins ? docEdit(d, a, a, ins, sid) : d;
+  }
   const text = doc.text.slice(0, a) + ins + doc.text.slice(b);
   if (text.length > TEXT_MAX) return doc;
   const fill = new Array(ins.length).fill(sid);
   const sty = doc.sty.slice(0, a).concat(fill, doc.sty.slice(b));
-  const la = countNl(doc.text, 0, a), lb = la + countNl(doc.text, a, b);
   const k = countNl(ins);
   const base = doc.paras[la] || {};
-  const cont = { ...base };
+  const cont = plainPara(base);
   delete cont.hd;
   const added = [];
   for (let i = 0; i < k; i++) added.push({ ...cont });
@@ -129,7 +246,7 @@ export function typingStyle(doc, off) {
   if (off > 0 && doc.text[off - 1] !== '\n') s = styleOf(doc, off - 1);
   else if (off < doc.text.length && doc.text[off] !== '\n') s = styleOf(doc, off);
   const o = { ...s };
-  delete o.a; delete o.img; delete o.sig;
+  delete o.a; delete o.img; delete o.alt; delete o.sig;
   return o;
 }
 
@@ -145,6 +262,8 @@ export function docFormat(doc, a, b, patch) {
     if (nw === undefined) {
       const s = { ...doc.table[old] };
       for (const [k, v] of Object.entries(patch)) { if (v === false || v === null || v === undefined) delete s[k]; else s[k] = v; }
+      if (patch.sub === true) delete s.sup;
+      if (patch.sup === true) delete s.sub;
       nw = intern(doc, s);
       memo.set(old, nw);
     }
@@ -201,13 +320,61 @@ export function docSlice(doc, a, b) {
   piece.text = text;
   piece.sty = doc.sty.slice(a, b).map((i) => intern(piece, doc.table[i]));
   const la = lineOf(doc, a);
-  piece.paras = doc.paras.slice(la, la + countNl(text) + 1).map((p) => ({ ...p }));
+  piece.paras = fixTables(doc.paras.slice(la, la + countNl(text) + 1).map((p) => ({ ...p }))).paras;
   return piece;
+}
+// [a, b) grown to whole rows when it covers more than one cell of one table (what Copy takes: a piece that is a table)
+export function tableRowsRange(doc, a, b) {
+  const la = lineOf(doc, a), lb = lineOf(doc, Math.max(a, b));
+  const pa = doc.paras[la] || {}, pb = doc.paras[lb] || {};
+  if (la === lb || !pa.tb || pa.tb !== pb.tb) return [a, b];
+  const s = paraStart(doc, la - pa.tc);
+  const last = lb + (pb.tn - 1 - pb.tc);
+  const e0 = paraStart(doc, last);
+  const nl = doc.text.indexOf('\n', e0);
+  return [s, nl < 0 ? doc.text.length : nl];
 }
 
 // piece inserted in place of [a, b): its formatting kept; its paragraphs after the first keep theirs
-export function docInsert(doc, a, b, piece, extra = null) {
+export function docInsert(doc, a, b, piece, extra = null) { return docInsertCaret(doc, a, b, piece, extra).doc; }
+// the same, with where the caret goes after it: { doc, caret }. A piece with a table goes in as paragraphs of its own
+// (a table never shares a line with text); into a cell it goes in as its plain text; a table past the limits is refused.
+export function docInsertCaret(doc, a, b, piece, extra = null) {
+  if (piece.paras.some((p) => p && p.tb)) {
+    const fixed = fixTables(piece.paras);
+    if (fixed.lost) return { doc, caret: b };
+    const la0 = lineOf(doc, a), lb0 = lineOf(doc, Math.max(a, b));
+    if ((doc.paras[la0] || {}).tb || (doc.paras[lb0] || {}).tb) {
+      const flat = piece.text.replace(/\n/g, ' ');
+      const d0 = docEdit(doc, a, b, flat, intern(doc, typingStyle(doc, a)));
+      return { doc: d0, caret: d0 === doc ? b : a + flat.length };
+    }
+    if (doc.text.length - (b - a) + piece.text.length + 2 > TEXT_MAX) return { doc, caret: b };
+    const d0 = docEdit(doc, a, b, '', 0);
+    const arr = explode(d0);
+    const li = lineOf(d0, a), k = a - paraStart(d0, li);
+    const cur = arr[li];
+    const before = { t: cur.t.slice(0, k), s: cur.s.slice(0, k), p: cur.p };
+    const afterP = plainPara(cur.p);
+    delete afterP.hd;
+    const after = { t: cur.t.slice(k), s: cur.s.slice(k), p: before.t ? afterP : cur.p };
+    const base = tablesOf(d0).reduce((m, t) => Math.max(m, t.id), 0);
+    const memo = new Map();
+    const mid = explode({ ...piece, paras: fixed.paras }).map((x) => ({
+      t: x.t,
+      s: x.s.map((src) => { let v = memo.get(src); if (v === undefined) { v = intern(d0, extra ? { ...piece.table[src], ...extra } : piece.table[src]); memo.set(src, v); } return v; }),
+      p: x.p.tb ? { ...x.p, tb: x.p.tb + base } : { ...x.p },
+    }));
+    const head = before.t ? [before] : [];
+    const out = implode(d0, [...arr.slice(0, li), ...head, ...mid, after, ...arr.slice(li + 1)]);
+    return { doc: out, caret: paraStart(out, li + head.length + mid.length) };
+  }
+  return { doc: docInsertPlain(doc, a, b, piece, extra), caret: a + piece.text.length };
+}
+function docInsertPlain(doc, a, b, piece, extra) {
   let d = docEdit(doc, a, b, piece.text, 0);
+  if (d === doc && piece.text) return doc;
+  const cell = !!((doc.paras[lineOf(doc, a)] || {}).tb || (doc.paras[lineOf(doc, Math.max(a, b))] || {}).tb);
   const sty = d.sty.slice();
   const memo = new Map();
   for (let i = 0; i < piece.text.length; i++) {
@@ -216,6 +383,7 @@ export function docInsert(doc, a, b, piece, extra = null) {
     if (k === undefined) { k = intern(d, extra ? { ...piece.table[src], ...extra } : piece.table[src]); memo.set(src, k); }
     sty[a + i] = k;
   }
+  if (cell) return { ...d, sty };                 // in a cell the piece's line breaks became spaces: no paragraph to set
   const la = lineOf(doc, a);
   const paras = d.paras.slice();
   for (let i = 1; i < piece.paras.length; i++) paras[la + i] = { ...piece.paras[i] };
@@ -224,6 +392,88 @@ export function docInsert(doc, a, b, piece, extra = null) {
   if (ls === a && (a === doc.text.length || doc.text[a] === '\n') && piece.paras[0]) paras[la] = { ...piece.paras[0] };
   d = { ...d, sty, paras };
   return d;
+}
+
+// ---- a table's own edits ----
+
+// the table the offset is in: { id, first, rows, cols, header, r, c } or null
+export function tableAt(doc, off) {
+  const li = lineOf(doc, off);
+  const p = doc.paras[li];
+  if (!p || !p.tb) return null;
+  const first = li - p.tr * p.tn - p.tc;
+  let n = 0;
+  while (first + n < doc.paras.length && doc.paras[first + n].tb === p.tb) n++;
+  return { id: p.tb, first, rows: n / p.tn, cols: p.tn, header: doc.paras[first].th === true, r: p.tr, c: p.tc };
+}
+// the offsets [start, end] of the text of cell (r, c) of table t
+export function cellRange(doc, t, r, c) {
+  const s = paraStart(doc, t.first + r * t.cols + c);
+  const e = doc.text.indexOf('\n', s);
+  return [s, e < 0 ? doc.text.length : e];
+}
+// A new table of rows × cols empty cells at off, on paragraphs of its own, with a plain paragraph after it.
+// { doc, caret } (the caret in the first cell), or null: inside a table, or past the limits.
+export function docInsertTable(doc, off, rows, cols, { header = false } = {}) {
+  if (!Number.isInteger(rows) || !Number.isInteger(cols) || rows < 1 || cols < 1 || rows > TABLE_ROWS || cols > TABLE_COLS) return null;
+  if (tableAt(doc, off) || doc.text.length + rows * cols + 2 > TEXT_MAX) return null;
+  const arr = explode(doc);
+  const li = lineOf(doc, off), k = off - paraStart(doc, li);
+  const cur = arr[li];
+  const before = { t: cur.t.slice(0, k), s: cur.s.slice(0, k), p: cur.p };
+  const afterP = { ...cur.p };
+  delete afterP.hd;
+  const after = { t: cur.t.slice(k), s: cur.s.slice(k), p: before.t ? afterP : cur.p };
+  const id = tablesOf(doc).reduce((m, t) => Math.max(m, t.id), 0) + 1;
+  const cells = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ t: '', s: [], p: { tb: id, tr: r, tc: c, tn: cols, ...(header && r === 0 ? { th: true } : {}) } });
+  const head = before.t ? [before] : [];
+  const out = implode(doc, [...arr.slice(0, li), ...head, ...cells, after, ...arr.slice(li + 1)]);
+  return { doc: out, caret: paraStart(out, li + head.length) };
+}
+export const TABLE_OPS = ['rowAbove', 'rowBelow', 'colLeft', 'colRight', 'delRow', 'delCol', 'delTable', 'header'];
+// One edit of the table at off. { doc, caret }, or null (not in a table, an unknown op, or past the limits).
+export function docTableOp(doc, off, op) {
+  const t = tableAt(doc, off);
+  if (!t || !TABLE_OPS.includes(op)) return null;
+  const arr = explode(doc);
+  let grid = [];
+  for (let r = 0; r < t.rows; r++) grid.push(arr.slice(t.first + r * t.cols, t.first + (r + 1) * t.cols));
+  const blank = () => ({ t: '', s: [], p: { tb: t.id } });
+  let { r, c } = t;
+  let header = t.header;
+  if (op === 'rowAbove' || op === 'rowBelow') {
+    if (t.rows >= TABLE_ROWS) return null;
+    const at = op === 'rowAbove' ? r : r + 1;
+    grid.splice(at, 0, Array.from({ length: t.cols }, blank));
+    r = at;
+  } else if (op === 'colLeft' || op === 'colRight') {
+    if (t.cols >= TABLE_COLS) return null;
+    const at = op === 'colLeft' ? c : c + 1;
+    grid.forEach((row) => row.splice(at, 0, blank()));
+    c = at;
+  } else if (op === 'delRow') {
+    grid.splice(r, 1);
+    r = Math.min(r, grid.length - 1);
+  } else if (op === 'delCol') {
+    grid.forEach((row) => row.splice(c, 1));
+    if (!grid[0].length) grid = [];
+    c = Math.min(c, t.cols - 2);
+  } else if (op === 'delTable') grid = [];
+  else if (op === 'header') header = !header;
+  const cols = grid.length ? grid[0].length : 0;
+  const cells = [];
+  grid.forEach((row, ri) => row.forEach((x, ci) => {
+    const p = { ...plainPara(x.p), tb: t.id, tr: ri, tc: ci, tn: cols };
+    if (header && ri === 0) p.th = true;
+    cells.push({ t: x.t, s: x.s, p });
+  }));
+  const rest = arr.slice(t.first + t.rows * t.cols);
+  // a document never ends in (or is only) what was a table: a plain paragraph stays where it was
+  const tail = !cells.length && !rest.length && !t.first ? [{ t: '', s: [], p: {} }] : [];
+  const out = implode(doc, [...arr.slice(0, t.first), ...cells, ...tail, ...rest]);
+  const caret = cells.length ? paraStart(out, t.first + r * cols + c) : Math.min(paraStart(out, t.first), out.text.length);
+  return { doc: out, caret };
 }
 
 // ---- the signature inside a message ----
@@ -333,7 +583,35 @@ export function docFromMarkdown(md) {
   });
   // the fence lines of a code block are marks: their empty paragraphs go
   d = { ...d, text, sty, paras: paras.length ? paras : [{}] };
-  return d;
+  return mdTables(d);
+}
+// Pipe tables ("| a | b |" lines, the second one a rule of dashes) become tables.
+function mdTables(d) {
+  const arr = explode(d);
+  const isRow = (x) => x && !x.p.l && !x.p.q && !x.p.hd && /^\|.*\|\s*$/.test(x.t);
+  const isRule = (x) => isRow(x) && /^\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(x.t);
+  const out = [];
+  let id = 0, any = false;
+  for (let i = 0; i < arr.length; i++) {
+    if (!(isRow(arr[i]) && isRule(arr[i + 1]))) { out.push(arr[i]); continue; }
+    let j = i + 2;
+    while (isRow(arr[j]) && !isRule(arr[j])) j++;
+    const split = (x) => {
+      const cells = [];
+      const end = x.t.replace(/\s+$/, '').length;
+      let a = 1;
+      for (let k = 1; k < end; k++) if (x.t[k] === '|') { cells.push([a, k]); a = k + 1; }
+      return cells.map(([s0, e0]) => { let s = s0, e = e0; while (s < e && x.t[s] === ' ') s++; while (e > s && x.t[e - 1] === ' ') e--; return { t: x.t.slice(s, e), s: x.s.slice(s, e) }; });
+    };
+    const rowsIn = [arr[i], ...arr.slice(i + 2, j)].map(split);
+    const cols = rowsIn[0].length;
+    if (cols < 1 || cols > TABLE_COLS || rowsIn.length > TABLE_ROWS || rowsIn.some((r) => r.length !== cols)) { out.push(arr[i]); continue; }
+    id += 1;
+    any = true;
+    rowsIn.forEach((r, ri) => r.forEach((c, ci) => out.push({ t: c.t, s: c.s, p: { tb: id, tr: ri, tc: ci, tn: cols, ...(ri === 0 ? { th: true } : {}) } })));
+    i = j - 1;
+  }
+  return any ? implode(d, out) : d;
 }
 
 const mdEsc = (s) => s.replace(/([\\*_~`[\]])/g, '\\$1');
@@ -341,6 +619,7 @@ const mdEsc = (s) => s.replace(/([\\*_~`[\]])/g, '\\$1');
 export function docToMarkdown(doc) {
   const out = [];
   const num = [];
+  let row = '';
   paraRanges(doc.text).forEach(([a, b], li) => {
     const p = doc.paras[li] || {};
     let line = '';
@@ -359,6 +638,14 @@ export function docToMarkdown(doc) {
       line += t;
       i = j;
     }
+    if (p.tb) {
+      // a pipe table: one line per row, the rule after the first
+      const cell = line.replace(/\|/g, '¦');
+      row = `${p.tc ? row : '|'} ${cell} |`;
+      if (p.tc === p.tn - 1) { out.push(row); if (p.tr === 0) out.push(`|${' --- |'.repeat(p.tn)}`); }
+      num.length = 0;
+      return;
+    }
     const pad = '  '.repeat(p.d || 0);
     if (p.l === 'ol') { const lvl = p.d || 0; num[lvl] = (num[lvl] || 0) + 1; num.length = lvl + 1; line = `${pad}${num[lvl]}. ${line}`; } else num.length = 0;
     if (p.l === 'ul') line = `${pad}- ${line}`;
@@ -376,6 +663,7 @@ export function docToMarkdown(doc) {
 export function docToText(doc, { imgName = null } = {}) {
   const out = [];
   const num = [];
+  let grid = [];
   paraRanges(doc.text).forEach(([a, b], li) => {
     const p = doc.paras[li] || {};
     let line = '';
@@ -384,10 +672,27 @@ export function docToText(doc, { imgName = null } = {}) {
       let j = i + 1;
       while (j < b && doc.sty[j] === doc.sty[i]) j++;
       let t = doc.text.slice(i, j);
-      if (s.img) t = t.split('').map(() => `[${(imgName && imgName(s.img)) || 'image'}]`).join('');
+      if (s.img) t = t.split('').map(() => `[${s.alt || (imgName && imgName(s.img)) || 'image'}]`).join('');
       else if (s.a && !s.a.startsWith('mailto:') && t.trim() !== s.a) t = `${t} <${s.a}>`;
       line += t;
       i = j;
+    }
+    if (p.tb) {
+      // a table: its rows with the columns lined up (a column at most 40 wide), a rule under a header row
+      if (p.tr === 0 && p.tc === 0) grid = [];
+      if (p.tc === 0) grid.push([]);
+      grid[grid.length - 1].push(line);
+      const lastCell = p.tc === p.tn - 1 && !((doc.paras[li + 1] || {}).tb === p.tb);
+      if (lastCell) {
+        const w = [];
+        for (let c = 0; c < p.tn; c++) w.push(Math.min(40, Math.max(1, ...grid.map((r) => [...r[c]].length))));
+        grid.forEach((r, ri) => {
+          out.push(r.map((x, c) => (c < p.tn - 1 ? x + ' '.repeat(Math.max(0, w[c] - [...x].length)) : x)).join(' | ').trimEnd());
+          if (ri === 0 && (doc.paras[li - (grid.length * p.tn - 1)] || {}).th) out.push(w.map((n) => '-'.repeat(n)).join('-+-'));
+        });
+      }
+      num.length = 0;
+      return;
     }
     const pad = '   '.repeat(p.d || 0);
     if (p.l === 'ol') { const lvl = p.d || 0; num[lvl] = (num[lvl] || 0) + 1; num.length = lvl + 1; line = `${pad}${num[lvl]}. ${line}`; } else num.length = 0;
@@ -410,14 +715,16 @@ function runHtml(doc, a, b, img) {
     let t;
     if (s.img) {
       const m = img ? img(s.img) : null;
-      t = m && m.cid ? `<img src="cid:${esc(m.cid)}" alt="${esc(m.name || '')}"${m.w ? ` width="${Math.round(m.w)}"` : ''}${m.h ? ` height="${Math.round(m.h)}"` : ''} style="max-width:100%">`.repeat(j - i) : '';
+      t = m && m.cid ? `<img src="cid:${esc(m.cid)}" alt="${esc(s.alt || m.name || '')}"${m.w ? ` width="${Math.round(m.w)}"` : ''}${m.h ? ` height="${Math.round(m.h)}"` : ''} style="max-width:100%">`.repeat(j - i) : '';
     } else t = esc(doc.text.slice(i, j)).replace(/ {2}/g, ' &nbsp;');
     const css = [];
     if (s.c) css.push(`color:${s.c}`);
     if (s.h) css.push(`background-color:${s.h}`);
     if (s.f) css.push(`font-family:${FONT_CSS[s.f]}`);
-    if (s.z) css.push(`font-size:${SIZE_PX[s.z]}px`);
+    if (s.z) css.push(typeof s.z === 'number' ? `font-size:${s.z}pt` : `font-size:${SIZE_PX[s.z]}px`);
     if (t && css.length) t = `<span style="${css.join(';')}">${t}</span>`;
+    if (t && s.sub) t = `<sub>${t}</sub>`;
+    if (t && s.sup) t = `<sup>${t}</sup>`;
     if (t && s.b) t = `<b>${t}</b>`;
     if (t && s.i) t = `<i>${t}</i>`;
     if (t && s.u) t = `<u>${t}</u>`;
@@ -445,7 +752,23 @@ export function docToHtml(doc, { img = null } = {}) {
       inQuote = !!p.q;
     }
     const inner = runHtml(doc, a, b, img) || '<br>';
-    const align = p.al ? `text-align:${p.al === 'end' ? 'right' : p.al};` : '';
+    // 'start' and 'end' follow the paragraph's direction; line-height is the message's 1.45 times the spacing
+    const rtl = p.dir === 'rtl';
+    const align = (p.al ? `text-align:${p.al === 'end' ? (rtl ? 'left' : 'right') : p.al};` : '') + (p.ls ? `line-height:${Math.round(1.45 * p.ls * 100) / 100};` : '');
+    const dir = p.dir ? ` dir="${p.dir}"` : '';
+    if (p.tb) {
+      if (p.tr === 0 && p.tc === 0) {
+        closeLists();
+        if (inQuote) { out.push('</blockquote>'); inQuote = false; }
+        out.push('<table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;border:1px solid #c8c8c8;width:100%;table-layout:fixed">');
+      }
+      if (p.tc === 0) out.push('<tr>');
+      const tag = p.th ? 'th' : 'td';
+      out.push(`<${tag}${dir} style="border:1px solid #c8c8c8;padding:4px 8px;vertical-align:top;${p.th ? 'background-color:#f0f0f0;font-weight:bold;' : ''}${align || (p.th ? 'text-align:left;' : '')}">${inner === '<br>' ? '&nbsp;' : inner}</${tag}>`);
+      if (p.tc === p.tn - 1) out.push('</tr>');
+      if (p.tc === p.tn - 1 && (doc.paras[li + 1] || {}).tb !== p.tb) out.push('</table>');
+      return;
+    }
     if (p.l) {
       const d = p.d || 0;
       const tag = p.l;
@@ -456,13 +779,13 @@ export function docToHtml(doc, { img = null } = {}) {
         out.push(`<${tag} style="margin:0;padding-left:24px">`);
         open.push({ tag, d: nd });
       }
-      out.push(`<li${align ? ` style="${align}"` : ''}>${inner}</li>`);
+      out.push(`<li${dir}${align ? ` style="${align}"` : ''}>${inner}</li>`);
       return;
     }
     closeLists();
     const pad = p.d ? `margin-left:${p.d * 24}px;` : '';
-    if (p.hd) out.push(`<h${p.hd} style="margin:0;${pad}${align}font-size:${HEADING_PX[p.hd]}px">${inner}</h${p.hd}>`);
-    else out.push(`<div${pad || align ? ` style="${pad}${align}"` : ''}>${inner}</div>`);
+    if (p.hd) out.push(`<h${p.hd}${dir} style="margin:0;${pad}${align}font-size:${HEADING_PX[p.hd]}px">${inner}</h${p.hd}>`);
+    else out.push(`<div${dir}${pad || align ? ` style="${pad}${align}"` : ''}>${inner}</div>`);
   });
   closeLists();
   if (inQuote) out.push('</blockquote>');
@@ -508,11 +831,12 @@ export function docParse(o) {
   }
   if (sty.length !== text.length) return docFromText(text);
   // a picture's style only on its own character, never on letters
-  for (let i = 0; i < text.length; i++) if (d.table[sty[i]].img && text[i] !== OBJ) { const s = { ...d.table[sty[i]] }; delete s.img; sty[i] = intern(d, s); }
+  for (let i = 0; i < text.length; i++) if (d.table[sty[i]].img && text[i] !== OBJ) { const s = { ...d.table[sty[i]] }; delete s.img; delete s.alt; sty[i] = intern(d, s); }
   const n = countNl(text) + 1;
   const paras = [];
   for (let i = 0; i < n; i++) paras.push(cleanPara(Array.isArray(o.p) ? o.p[i] : null));
-  return { text, sty, table: d.table, paras };
+  // a table that isn't a whole grid, or is past the limits, is kept as plain paragraphs: no text is lost
+  return { text, sty, table: d.table, paras: fixTables(paras).paras };
 }
 
 export const docIsEmpty = (doc) => !doc.text.replace(/[\s￼]/g, '') && !docImages(doc).length;
