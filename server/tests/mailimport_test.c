@@ -294,9 +294,12 @@ static int tmpfile_with(const void *d, size_t n) {
     char path[] = "/tmp/lordos-mailimport-test-XXXXXX";
     int fd = mkstemp(path);
     if (fd < 0) return -1;
+    if (write(fd, d, n) != (ssize_t)n) { close(fd); unlink(path); return -1; }
+    /* lord-mailimport takes only a read-only descriptor, as the person's file dialog gives */
+    int ro = open(path, O_RDONLY | O_CLOEXEC);
+    close(fd);
     unlink(path);
-    if (write(fd, d, n) != (ssize_t)n) { close(fd); return -1; }
-    return fd;
+    return ro;
 }
 
 static const char *helper_bin;

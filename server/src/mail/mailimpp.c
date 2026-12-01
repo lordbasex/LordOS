@@ -267,7 +267,7 @@ static const uint8_t PST_I[256] = {
 #define SUB_MAX 8192
 #define MSGS_MAX 2000000u
 
-typedef struct { const uint8_t *f; size_t n; int crypt; uint64_t nbt, bbt; int bad; } Pst;
+typedef struct { const uint8_t *f; size_t n; int crypt; uint64_t nbt, bbt; int bad; uint32_t visits; } Pst;
 
 static uint16_t u16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static uint32_t u32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -336,7 +336,8 @@ static int nbt_find(Pst *P, uint32_t nid, NEnt *out) {
 
 /* every leaf entry of the NBT whose type is a normal message (0x04), in order */
 static int nbt_walk(Pst *P, uint64_t at, int depth, NEnt **v, uint32_t *n, uint32_t *cap) {
-    if (depth >= DEPTH_MAX) { P->bad = 1; return -1; }
+    /* a looping tree (a child pointing back up) ends here, not after 20^10 pages */
+    if (depth >= DEPTH_MAX || ++P->visits > 200000) { P->bad = 1; return -1; }
     const uint8_t *g = page(P, at, 0x81);
     if (!g) return -1;
     int c = g[488], lvl = g[491], esz = g[490];
