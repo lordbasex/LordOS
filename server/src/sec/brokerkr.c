@@ -152,6 +152,7 @@ void brokerkr_handle(int conn, int fd, uint32_t reqid, const char *app, char *pa
     /* lord-server's own sealed items (Mail's Microsoft sign-in, vault/vmodel.h vm_owner_sealed): lord-vault keeps them
      * from every app anyway; their service names are not an app's to use either */
     else if (!strncmp(service, "mail-oauth:", 11) || !strncmp(app, "mail-oauth", 10)) bad = "keyring.badRequest";
+    else if (!strncmp(service, "mail-cache", 10) || !strncmp(app, "mail-cache", 10)) bad = "keyring.badRequest";
     else if (!r) bad = "keyring.busy";
     if (bad) {
         brokersrv_reply(fd, reqid, BST_ERROR, bad, (uint32_t)strlen(bad), -1);

@@ -6,5 +6,9 @@
   "cancel": "Avbryt",
   "up": "Upp",
   "name": "Namn",
-  "folder": "Mapp"
+  "folder": "Mapp",
+  "pick.title": "{app} sökte efter ”{query}” i dina filer",
+  "pick.body": "Markera vad {app} får läsa. Den får bara de namn och utdrag du markerar här, inget av resten.",
+  "pick.none": "Inget hittades. {app} får inte veta något mer.",
+  "pick.share": "Dela markerade ({count})"
 }

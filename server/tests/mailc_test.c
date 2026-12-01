@@ -7,6 +7,7 @@
 #include "sec/json.h"
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -178,6 +179,36 @@ int main(void) {
     CHECK(!mail_endpoint_allowed(cfg, n, "example.com", 993));
     CHECK(mail_endpoint_allowed(cfg, n, "caldav.icloud.com", 443));
     CHECK(mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 443));     /* discovery redirect */
+    {
+        /* Mail stage 7: lord-mailimport runs only on a file an "import" request handed over, never through O_PATH */
+        char p1[] = "/tmp/lordos-mailc-imp-XXXXXX", p2[] = "/tmp/lordos-mailc-imp2-XXXXXX";
+        int f1 = mkstemp(p1), f2 = mkstemp(p2);
+        CHECK(f1 >= 0 && f2 >= 0);
+        CHECK(!mail_import_known(f1));
+        mail_import_note(f1);                   /* mkstemp's descriptor can write: never noted */
+        int r1 = open(p1, O_RDONLY | O_CLOEXEC), pa = open(p1, O_PATH | O_CLOEXEC);
+        CHECK(!mail_import_known(r1));
+        mail_import_note(r1);
+        CHECK(mail_import_known(r1));
+        CHECK(mail_import_known(pa));          /* only names the noted file: lord-server reads its own copy */
+        CHECK(!mail_import_known(f2));
+        int rw = open(p1, O_RDWR | O_CLOEXEC);
+        int own = mail_import_take(rw);         /* a writable copy from lord-maild: lord-server's own read-only one */
+        CHECK(own >= 0 && (fcntl(own, F_GETFL) & O_ACCMODE) == O_RDONLY);
+        if (own >= 0) close(own);
+        mail_import_note(rw);                   /* a writable descriptor is never noted */
+        mail_import_note(pa);                   /* nor an O_PATH one */
+        CHECK(!mail_import_known(f2));
+        close(rw);
+        close(r1); close(pa); close(f1); close(f2); unlink(p1); unlink(p2);
+    }
+    {
+        /* Mail stage 7: an account whose network permission is off reaches none of its servers */
+        const char *off = "{\"accounts\":[{\"id\":\"a\",\"kind\":\"mail\",\"networkOff\":true,\"imap\":{\"host\":\"imap.example.com\",\"port\":993},"
+                          "\"smtp\":{\"host\":\"smtp.example.com\",\"port\":587}}]}";
+        CHECK(!mail_endpoint_allowed(off, strlen(off), "imap.example.com", 993));
+        CHECK(!mail_endpoint_allowed(off, strlen(off), "smtp.example.com", 587));
+    }
     /* domain age (rdap.h): the bootstrap's RDAP servers, only with "rdapLookups": true, only on 443 */
     CHECK(!mail_endpoint_allowed(cfg, n, "rdap.verisign.com", 443));
     {

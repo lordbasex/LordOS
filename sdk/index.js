@@ -95,6 +95,7 @@ export { StudioPanel, StudioWindow, MicModePanel, studioAvailable, openStudioApp
 export { captureRows, captureGlyph, captureSummary, rowStops } from './capturemodel.js';
 import { PermissionPrompt } from './privacy.js';
 import { Powerbox } from './powerbox.jsx';
+import { MailPickPrompt } from './mailpick.jsx';
 export { openFile, saveFile, Powerbox } from './powerbox.jsx';
 // documents and printing (M9): PDF, archives, fonts, print dialog and emoji
 export { docAvailable, DocImage, releaseImage, releaseBlob, saveBlob, fontInfo, fontSample, fontGrid, decodeImage, convertImage, makeTextPdf, makeImagePdf, pdfThumb, warmDocs } from './doc.js';
@@ -250,7 +251,7 @@ import { KeyringPrompt } from './vault.js';
 export { sqlAvailable, sqlRequest, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
 export { guideFor, cleanAppPassword } from './mailguidemodel.js';   // Mail's app-password steps per provider
 export { isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, MICROSOFT_SERVERS } from './mailoauthmodel.js';   // Mail's Microsoft sign-in
-export { mailAvailable, mailRequest, onMailEvent, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd } from './mail.js';
+export { mailAvailable, mailRequest, onMailEvent, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';
 export { profilesOf as mailProfiles, activeProfile as activeMailProfile, scopeAccounts as mailScopeAccounts, addProfile as addMailProfile,
   updateProfile as updateMailProfile, removeProfile as removeMailProfile, switchProfile as switchMailProfile, notifyAllowed as mailNotifyAllowed, MAX_PROFILES as MAX_MAIL_PROFILES } from './mailprofilesmodel.js';
 export { focusModeOf as mailFocusModeOf, focusActive as mailFocusActive, setFocusMode as setMailFocusMode, cleanFocusMode as cleanMailFocusMode } from './mailfocusmodel.js';
@@ -550,7 +551,7 @@ function LocaleRoot({ children }) {
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay),
     at('modal', PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
-    at('system', HandsPrompt, PermissionPrompt, SharePrompt, Powerbox, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
+    at('system', HandsPrompt, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
     at('agent', HandsBanner, HandsCursor),
     at('input', OskPanel, ImeOverlay, ThemeSwitchOverlay));   // the style changing: over everything (themeswitch.jsx)
 }

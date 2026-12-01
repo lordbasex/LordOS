@@ -21,6 +21,7 @@ import { RichEditor } from './RichEditor.jsx';
 import { InlinePicture, pictureFileOk } from './Pictures.jsx';
 import { ScheduleSheet, whenText } from './Schedule.jsx';
 import { Sheet } from './Setup.jsx';
+import { CloudLinkSheet, LARGE_ATTACHMENT } from './CloudLink.jsx';
 import { FormatBar, ToolButton, LinkSheet } from './FormatBar.jsx';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
@@ -247,6 +248,7 @@ export function Compose({ draft: initial }) {
   const [sheet, setSheet] = useState(null);           // 'schedule' | 'follow' | 'template' | { link } | 'spell'
   const [savedAt, setSavedAt] = useState(0);
   const [held, setHeld] = useState(null);             // { id, until }: Undo send
+  const [cloudFor, setCloudFor] = useState(null);     // Mail stage 7: the attachment being sent as a cloud link
   const [, tick] = useState(0);
   const [fmt, setFmt] = useState(null);               // the editor's formatting at the caret (the toolbar's state)
   const [caret, setCaret] = useState(0);
@@ -297,7 +299,7 @@ export function Compose({ draft: initial }) {
   // ---- what is sent ----
   const payload = (x = d) => {
     const base = {
-      acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject,
+      acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject, ...(x.fromEmail ? { fromEmail: x.fromEmail } : {}),
       ...(x.inReplyTo ? { inReplyTo: x.inReplyTo } : {}), ...(x.references ? { references: x.references } : {}),
       ...(x.original ? { original: x.original } : {}),
       ...(x.draftUid ? { draftUid: x.draftUid, draftFolder: x.draftFolder } : {}),
@@ -554,6 +556,11 @@ export function Compose({ draft: initial }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12 }}>
           <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.from')}</Text>
           <FromPicker accounts={accounts} value={d.acct} onChange={changeAccount} />
+          {/* an identity of this account (Mail stage 7, Settings → Identities) */}
+          {Array.isArray(account?.aliases) && account.aliases.length ? (
+            <Dropdown small width={200} value={d.fromEmail || ''} onChange={(v) => set({ fromEmail: v })}
+              options={[['', account.email], ...account.aliases.map((a) => [a.email, a.name ? `${a.name} <${a.email}>` : a.email])]} />
+          ) : null}
           <View style={{ flex: 1 }} />
           {d.followUp ? (
             <View onClick={() => setSheet('follow')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: `${th.accent}33` }}>
@@ -656,11 +663,31 @@ export function Compose({ draft: initial }) {
             <View key={attKey(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, height: 28, borderRadius: 8, backgroundColor: th.control }}>
               <Text style={{ fontSize: 12, color: th.text }}>{`📄 ${attName(p)}`}</Text>
               <Text style={{ fontSize: 11, color: th.textDim }}>{formatSize(attSize(p))}</Text>
+              {attSize(p) > LARGE_ATTACHMENT ? <Button small handsDeny label={t('mail.cloud.asLink')} onClick={() => setCloudFor(p)} /> : null}
               <Text onClick={() => { closeFileFd(p); set({ attachments: d.attachments.filter((x) => x !== p) }); }} style={{ fontSize: 11, color: th.textDim }}>✕</Text>
             </View>
           ))}
         </View>
       )}
+      {cloudFor ? (
+        <CloudLinkSheet file={cloudFor} name={attName(cloudFor)} onCancel={() => setCloudFor(null)}
+          onDone={(line) => {
+            // the link goes at the end of the person's own words (above the quote and the signature); the file leaves the message
+            const p = cloudFor;
+            setCloudFor(null);
+            setD((x) => {
+              dirty.current = true;
+              const txt = x.format === 'rich' ? x.doc.text : x.body;
+              const r = ownRange(txt, x.quote?.head || '', x.format === 'rich' ? (sigRange(x.doc)?.[0] ?? -1) : txt.indexOf('\n-- \n'));
+              const at = r ? r[1] : txt.length;
+              const put = `\n${line}\n`;
+              const attachments = x.attachments.filter((y) => y !== p);
+              if (x.format === 'rich') return { ...x, attachments, doc: docEdit(x.doc, at, at, put, 0) };
+              return { ...x, attachments, body: `${x.body.slice(0, at)}${put}${x.body.slice(at)}` };
+            });
+            closeFileFd(p);
+          }} />
+      ) : null}
       {held ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, height: 36, backgroundColor: `${th.accent}33` }}>
           <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{t('mail.compose.sendingIn', { count: left })}</Text>

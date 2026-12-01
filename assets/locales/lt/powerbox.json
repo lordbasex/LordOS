@@ -6,5 +6,9 @@
   "cancel": "Atšaukti",
   "up": "Aukštyn",
   "name": "Pavadinimas",
-  "folder": "Aplankas"
+  "folder": "Aplankas",
+  "pick.title": "{app} ieškojo „{query}“ jūsų failuose",
+  "pick.body": "Pažymėkite, ką {app} gali skaityti. Ji gaus tik čia pažymėtus pavadinimus ir ištraukas, nieko daugiau.",
+  "pick.none": "Nieko nerasta. {app} daugiau nieko nesužinos.",
+  "pick.share": "Bendrinti pažymėtus ({count})"
 }

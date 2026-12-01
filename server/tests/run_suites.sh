@@ -737,6 +737,7 @@ EOF
     if have node; then run "mail-lumo-model-test (apps/mail/lumomodel.js, Lumo in Mail)" node tests/mail_lumo_model_test.mjs; fi
     if have node; then run "mail-lumo-command-test (apps/mail/commandmodel.js, the Lumo command panel)" node tests/mail_lumo_command_test.mjs; fi
     if have node; then run "mail-rules-model-test (apps/mail/rulesmodel.js, sdk/mailfocusmodel.js: rules, unsubscribe and focus mode)" node tests/mail_rules_model_test.mjs; fi
+    if have node; then run "mail-tools-model-test (apps/mail/toolsmodel.js, Mail stage 7: screener, receipts, snooze, quick steps, palette)" node tests/mail_tools_model_test.mjs; fi
     if have node; then run "mail-safety-data-test (server/src/mail/safety_data.h up to date)" node ../tools/gen-mail-safety.mjs --check; fi
     # (0.8.9.6.4) the HTML table model over the synthetic newsletters of tests/mail_html/ (needs build/mail-test)
     if have node; then run "mail-html-layout-test (apps/mail/htmllayout.js)" node tests/mail_html_layout_test.mjs; fi

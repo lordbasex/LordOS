@@ -6,5 +6,9 @@
   "cancel": "Annuleer",
   "up": "Omhoog",
   "name": "Naam",
-  "folder": "Map"
+  "folder": "Map",
+  "pick.title": "{app} heeft je bestanden doorzocht op “{query}”",
+  "pick.body": "Vink aan wat {app} mag lezen. Het krijgt alleen de namen en fragmenten die je hier aanvinkt, niets van de rest.",
+  "pick.none": "Er is niets gevonden. {app} krijgt verder niets te horen.",
+  "pick.share": "Selectie delen ({count})"
 }

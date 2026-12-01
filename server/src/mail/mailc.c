@@ -2,6 +2,9 @@
 #include "rdap.h"
 #include "unsubgate.h"
 #include "mailsigc.h"
+#include "mailimpc.h"
+#include "mailcache.h"
+#pragma weak mail_cache_key
 #include "mailc.h"
 #include "../sec/netconn.h"
 #include "proto.h"
@@ -186,6 +189,8 @@ static int build_allow(const char *json, size_t len, Allow *list) {
     for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; a; a = a->next) {
         /* a sign-in account pointed at servers other than Microsoft's gets nothing (lord-maild refuses it too) */
         if (!oauth_account_ok(a)) continue;
+        /* the account's network permission (Mail stage 7, Settings → Accounts): off, none of its servers is reached */
+        if (json_bool(a, "networkOff", 0)) continue;
         allow_server(list, &n, json_get(a, "imap"));
         allow_server(list, &n, json_get(a, "smtp"));
         allow_url(list, &n, json_str(a, "url"));          /* CalDAV/CardDAV accounts */
@@ -708,6 +713,59 @@ static void on_sigcheck(DocMsg *m) {
     pthread_attr_destroy(&at);
 }
 
+/* ---- import (mailimpc.c, Mail stage 7): the person's file goes to lord-mailimport, one chunk per request ---- */
+
+typedef struct { uint32_t id; int fmt, fd; uint64_t cursor, max; } ImpReq;
+static int imp_running;
+
+static void *imp_thread(void *arg) {
+    ImpReq *q = arg;
+    char helper[PATH_MAX];
+    MiResult a;
+    int frames = -1;
+    if (mailimp_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); snprintf(a.error, sizeof a.error, "helper"); }
+    else mailimp_run(helper, q->fmt, q->cursor, q->max, q->fd, &a, &frames);
+    char j[MI_LINE_MAX + 96];
+    if (a.error[0]) snprintf(j, sizeof j, "{\"error\":\"%s\"}", a.error);     /* [a-z-] only (mi_answer_parse) */
+    else snprintf(j, sizeof j, "{\"count\":%llu,\"skipped\":%llu,\"next\":%llu,\"done\":%s}", (unsigned long long)a.count,
+                  (unsigned long long)a.skipped, (unsigned long long)a.next, a.done ? "true" : "false");
+    send_msg(MQ_IMPORTRES, q->id, j, frames);
+    if (frames >= 0) close(frames);
+    close(q->fd);
+    free(q);
+    __atomic_sub_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+    return NULL;
+}
+
+static void on_import(DocMsg *m) {
+    JDoc d;
+    int fmt = 0;
+    double cur = -1, max = 0;
+    if (m->json && !json_parse(m->json, m->len, &d, NULL, 0)) {
+        fmt = (int)json_num(d.root, "fmt", 0);
+        cur = json_num(d.root, "cursor", -1);
+        max = json_num(d.root, "max", 0);
+        json_free(&d);
+    }
+    ImpReq *q = (fmt == MI_MBOX || fmt == MI_EML || fmt == MI_PST) && cur >= 0 && cur < 9.0e15 && max >= 1 && max <= MI_CHUNK_MAX &&
+                m->nfds == 1 && __atomic_load_n(&imp_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
+    int own = q ? mail_import_take(m->fds[0]) : -1;
+    if (!q || own < 0) { free(q); send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"request\"}", -1); return; }
+    *q = (ImpReq){ m->h.id, fmt, own, (uint64_t)cur, (uint64_t)max };
+    __atomic_add_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, imp_thread, q)) {
+        __atomic_sub_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+        close(q->fd);
+        free(q);
+        send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"busy\"}", -1);
+    }
+    pthread_attr_destroy(&at);
+}
+
 /* ---- the helper process ---- */
 
 static void *loop(void *arg) {
@@ -746,6 +804,7 @@ static void *loop(void *arg) {
         case MR_EVT: ev_push(0, "evt", m.json, m.len); break;
         case MR_CONNECT: on_connect(m.h.id, m.json, m.len); break;
         case MR_SIGCHECK: on_sigcheck(&m); break;
+        case MR_IMPORT: on_import(&m); break;
         case MR_CRYPTO:
             /* Mail's keys (mailkeys.c): it takes the descriptors it keeps */
             if (hook_crypto) hook_crypto(m.h.id, m.json, m.len, m.fds, m.nfds);
@@ -853,9 +912,20 @@ int mail_start(void) {
     jb_raw(&b, cfg ? cfg : "{}");
     jb_raw(&b, ",\"zone\":");
     jb_str(&b, zone);
+    /* the cache key (mailcache.c, Mail stage 7): a sealed memfd lord-maild reads once; without it, why not */
+    uint8_t ck[32];
+    int kr = mail_cache_key ? mail_cache_key(ck) : MC_NOKEYRING, kfd = -1;     /* weak: the test programs have no keyring */
+    if (kr == MC_KEY) {
+        kfd = memfd_create("lord-maild-cachekey", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+        if (kfd >= 0 && (write(kfd, ck, sizeof ck) != (ssize_t)sizeof ck || fcntl(kfd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL))) { close(kfd); kfd = -1; }
+    }
+    explicit_bzero(ck, sizeof ck);
+    if (kfd < 0) { jb_raw(&b, ",\"cacheKey\":"); jb_str(&b, kr == MC_NOKEYRING ? "none" : "locked"); }
     jb_raw(&b, "}");
     free(cfg);
-    int ok = !b.oom && doc_send(sv[0], MQ_INIT, 0, b.p, b.n, &dfd, 1) == 0;
+    int ifds[2] = { dfd, kfd };
+    int ok = !b.oom && doc_send(sv[0], MQ_INIT, 0, b.p, b.n, ifds, kfd >= 0 ? 2 : 1) == 0;
+    if (kfd >= 0) close(kfd);
     jb_free(&b);
     close(dfd);
     if (!ok) { close(sv[0]); kill(pid, SIGKILL); waitpid(pid, NULL, 0); return -1; }
@@ -873,8 +943,62 @@ int mail_start(void) {
 
 int mail_request(const char *json, size_t len, int *fds, int nfds) { return mail_request_as(0, json, len, fds, nfds); }
 
+/* ---- the files the person handed to an import (Mail stage 7): lord-mailimport reads only one of these ----
+ * lord-maild's MR_IMPORT names its file by descriptor; lord-server runs the helper on it only when that same file (device
+ * and inode, an ordinary read descriptor) came in an "import" request from Mail (js_mail.c or the broker) in the last day.
+ * So a compromised lord-maild can't make lord-server read anything else for it. */
+#define IMP_KNOWN 16
+typedef struct { dev_t dev; ino_t ino; double at; int fd; } ImpKnown;
+static ImpKnown imp_known[IMP_KNOWN] = { [0 ... IMP_KNOWN - 1] = { .fd = -1 } };
+static int imp_known_next;
+static pthread_mutex_t imp_mu = PTHREAD_MUTEX_INITIALIZER;
+
+/* an ordinary read-only descriptor of a regular file (never O_PATH, never one that can write) */
+static int imp_fd_plain(int fd, struct stat *st) {
+    int fl = fcntl(fd, F_GETFL);
+    return fl >= 0 && !(fl & O_PATH) && (fl & O_ACCMODE) == O_RDONLY && !fstat(fd, st) && S_ISREG(st->st_mode);
+}
+
+/* keeps lord-server's own copy of the descriptor the person's request brought */
+void mail_import_note(int fd) {
+    struct stat st;
+    if (fd < 0 || !imp_fd_plain(fd, &st)) return;
+    int own = fcntl(fd, F_DUPFD_CLOEXEC, 3);
+    if (own < 0) return;
+    pthread_mutex_lock(&imp_mu);
+    ImpKnown *k = &imp_known[imp_known_next];
+    if (k->fd >= 0) close(k->fd);
+    *k = (ImpKnown){ st.st_dev, st.st_ino, now_ms(), own };
+    imp_known_next = (imp_known_next + 1) % IMP_KNOWN;
+    pthread_mutex_unlock(&imp_mu);
+}
+
+/* the file lord-maild names, when it is one the person handed over in the last day: a new descriptor of lord-server's
+ * own copy (never the one lord-maild sent); -1 otherwise */
+int mail_import_take(int fd) {
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode)) return -1;
+    int r = -1;
+    double now = now_ms();
+    pthread_mutex_lock(&imp_mu);
+    for (int i = 0; i < IMP_KNOWN && r < 0; i++)
+        if (imp_known[i].fd >= 0 && now - imp_known[i].at < 86400e3 && imp_known[i].dev == st.st_dev && imp_known[i].ino == st.st_ino)
+            r = fcntl(imp_known[i].fd, F_DUPFD_CLOEXEC, 3);
+    pthread_mutex_unlock(&imp_mu);
+    return r;
+}
+int mail_import_known(int fd) { int r = mail_import_take(fd); if (r >= 0) close(r); return r >= 0; }
+
 int mail_request_as(int owner, const char *json, size_t len, int *fds, int nfds) {
     if (owner < 0 || owner > MAIL_OWNERS || mail_start()) { for (int i = 0; i < nfds; i++) close(fds[i]); return -1; }
+    if (nfds == 1 && json && len < 4096) {
+        JDoc rd;
+        if (!json_parse(json, len, &rd, NULL, 0)) {
+            const char *op = json_str(rd.root, "op");
+            if (op && !strcmp(op, "import")) mail_import_note(fds[0]);
+            json_free(&rd);
+        }
+    }
     pthread_mutex_lock(&mu);
     if (owner > 0) {
         int slot = -1;

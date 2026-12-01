@@ -6,5 +6,9 @@
   "cancel": "Batal",
   "up": "Naik",
   "name": "Nama",
-  "folder": "Folder"
+  "folder": "Folder",
+  "pick.title": "{app} mencari “{query}” di file Anda",
+  "pick.body": "Centang apa yang boleh dibaca {app}. Aplikasi hanya menerima nama dan kutipan yang Anda centang di sini, tidak yang lain.",
+  "pick.none": "Tidak ada yang ditemukan. {app} tidak diberi tahu apa pun lagi.",
+  "pick.share": "Bagikan yang Dipilih ({count})"
 }

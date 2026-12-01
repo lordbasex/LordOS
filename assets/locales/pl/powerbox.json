@@ -6,5 +6,9 @@
   "cancel": "Anuluj",
   "up": "W górę",
   "name": "Nazwa",
-  "folder": "Folder"
+  "folder": "Folder",
+  "pick.title": "{app} przeszukał Twoje pliki pod kątem „{query}”",
+  "pick.body": "Zaznacz, co {app} może przeczytać. Otrzyma tylko zaznaczone tutaj nazwy i fragmenty, nic z reszty.",
+  "pick.none": "Nic nie znaleziono. {app} nie dowie się niczego więcej.",
+  "pick.share": "Udostępnij zaznaczone ({count})"
 }

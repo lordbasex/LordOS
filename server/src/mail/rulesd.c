@@ -71,15 +71,15 @@ static int decide(const Rule *rs, int n, const Msg *m, Plan *p, int cap, const c
     if (d.read && !(m->flags & F_SEEN)) ul_add(&p->seen, m->uid, cap);
     if (d.flag && !(m->flags & F_FLAGGED)) ul_add(&p->flag, m->uid, cap);
     for (int k = 0; k < 6; k++) if ((d.labels & (1 << k)) && !(m->flags & (F_LABEL1 << k))) ul_add(&p->label[k], m->uid, cap);
-    if (d.place == RA_TRASH && trash) ul_add(&p->trash, m->uid, cap);
-    else if (d.place == RA_JUNK && junk) ul_add(&p->junk, m->uid, cap);
+    if (d.place == RA_TRASH && trash) { ul_add(&p->trash, m->uid, cap); away_add(m->uid, AWAY_MOVED | AWAY_DISCARD); }
+    else if (d.place == RA_JUNK && junk) { ul_add(&p->junk, m->uid, cap); away_add(m->uid, AWAY_MOVED | AWAY_DISCARD); }
     else if (d.place == RA_MOVE && d.folder && strcmp(d.folder, inbox)) {
         /* "Archive" (a rule written in words) is the account's own archive folder when it has one */
         const char *to = arch && !strcmp(d.folder, "Archive") ? arch : d.folder;
         int k = 0;
         while (k < p->nmv && strcmp(p->mv[k].to, to)) k++;
         if (k == p->nmv && p->nmv < 16) { snprintf(p->mv[k].to, sizeof p->mv[k].to, "%s", to); p->nmv++; }
-        if (k < p->nmv) ul_add(&p->mv[k].l, m->uid, cap);
+        if (k < p->nmv) { ul_add(&p->mv[k].l, m->uid, cap); away_add(m->uid, AWAY_MOVED); }
     }
     return 1;
 }

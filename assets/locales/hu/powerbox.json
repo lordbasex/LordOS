@@ -6,5 +6,9 @@
   "cancel": "Mégse",
   "up": "Fel",
   "name": "Név",
-  "folder": "Mappa"
+  "folder": "Mappa",
+  "pick.title": "A(z) {app} erre keresett a fájljaidban: „{query}”",
+  "pick.body": "Jelöld be, mit olvashat a(z) {app}. Csak az itt bejelölt neveket és részleteket kapja meg, a többiből semmit.",
+  "pick.none": "Nincs találat. A(z) {app} semmi mást nem tud meg.",
+  "pick.share": "Kijelöltek megosztása ({count})"
 }

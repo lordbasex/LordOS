@@ -38,6 +38,18 @@ char *compose_message_n(Account *a, const JVal *m, int *fds, int nfds, size_t *o
     char name[160], email[256];
     snprintf(name, sizeof name, "%s", a->full_name);
     snprintf(email, sizeof email, "%s", a->email);
+    /* an identity (Mail stage 7): only one of the account's own aliases from the accounts file */
+    const char *want = json_str(m, "fromEmail");
+    for (const char *l = a->aliases; want && *want && *l;) {
+        const char *tab = strchr(l, '\t'), *nl = tab ? strchr(tab, '\n') : NULL;
+        if (!tab || !nl) break;
+        if ((size_t)(nl - tab - 1) == strlen(want) && !strncasecmp(tab + 1, want, strlen(want))) {
+            snprintf(name, sizeof name, "%.*s", (int)(tab - l), l);
+            snprintf(email, sizeof email, "%.*s", (int)(nl - tab - 1), tab + 1);
+            break;
+        }
+        l = nl + 1;
+    }
     pthread_mutex_unlock(&G);
     return compose_build(name, email, m, fds, nfds, sig_load, NULL, time(NULL), olen, msgid, mcap, natt, err, ecap);
 }

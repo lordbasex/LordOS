@@ -30,6 +30,8 @@
 #include "../mail/mailoauth.h"
 #include "../mail/mailkeys.h"
 #include "../mail/unsubgate.h"
+#include "../mail/mailx.h"
+#include "../mail/mailxjobs.h"
 #include "../errcode.h"
 
 #include <errno.h>
@@ -167,6 +169,19 @@ static int file_ok(int fd) {
     return 1;
 }
 
+static int import_ok(int fd) {
+    struct stat st;
+    int fl = fcntl(fd, F_GETFL);
+    if (fl < 0 || (fl & O_PATH) || (fl & O_ACCMODE) != O_RDONLY || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > ((off_t)64 << 30)) return 0;
+    return 1;
+}
+
+static int export_ok(int fd) {
+    struct stat st;
+    int fl = fcntl(fd, F_GETFL);
+    return fl >= 0 && !(fl & O_PATH) && (fl & O_ACCMODE) != O_RDONLY && !fstat(fd, &st) && S_ISREG(st.st_mode);
+}
+
 static int ensure_owner(int conn, int fd, int role) {
     if (conn < 0 || conn >= MAX_CONN) return -1;
     if (mc[conn].owner > 0) return mc[conn].owner;
@@ -269,9 +284,13 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
             free(mem); close_fds(fds, nfds); reply_code(fd, reqid, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument"); return;
         }
         int files[15], nf = 0;
+        /* Mail stage 7: import takes one readable file of any mailbox size, export one writable file (both picked in the
+         * system file dialog; lord-maild reads the import only through lord-mailimport's frames) */
+        int imp = role == ROLE_MAIL && !strcmp(op, "import"), exp = role == ROLE_MAIL && !strcmp(op, "export");
         for (int i = first; i < nfds; i++) {
             if (fds[i] < 0) continue;
-            if (nf >= 15 || !op_takes_files(op) || !file_ok(fds[i])) {
+            if (nf >= 15 || (!imp && !exp && !op_takes_files(op)) || ((imp || exp) && nf >= 1) ||
+                !(imp ? import_ok(fds[i]) : exp ? export_ok(fds[i]) : file_ok(fds[i]))) {
                 free(mem); close_fds(fds, nfds);
                 for (int k = 0; k < nf; k++) close(files[k]);
                 reply_code(fd, reqid, "fs.outsideHome");
@@ -287,6 +306,49 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
         char s[16];
         snprintf(s, sizeof s, "%d", id);
         reply(fd, reqid, id > 0 ? BST_OK : BST_ERROR, s);
+        return;
+    }
+    /* Mail stage 7 (approved by the maintainer on 2026-11-30; mail/mailxjobs.h): a large attachment through LordOS Cloud.
+     * rest = {"account","folder","name","expire"[,"att"]}: one read-only regular file Mail holds (the fd from the system
+     * file dialog, or "att": its own cached attachment), copied into that folder of that cloud account, then its public
+     * link. The person's own action: never on an AI agent's input */
+    if (!strcmp(verb, "cloudlink")) {
+        if (role != ROLE_MAIL) { close_fds(fds, nfds); reply(fd, reqid, BST_DENIED, NULL); return; }
+        if (brokersrv_hands_owns()) {
+            close_fds(fds, nfds);
+            fprintf(stderr, "broker: %s: cloud link refused (an AI agent's input, Hands)\n", app);
+            reply_code(fd, reqid, "hands.refused");
+            return;
+        }
+        JDoc d;
+        int src = -1;
+        char code[40] = "sys.badArgument";
+        if (rl && rl <= 4096 && !json_parse(rest, rl, &d, NULL, 0)) {
+            const JVal *o = d.root && d.root->type == J_OBJ ? d.root : NULL;
+            const char *acct = o ? json_str(o, "account") : NULL, *folder = o ? json_str(o, "folder") : NULL;
+            const char *name = o ? json_str(o, "name") : NULL, *expire = o ? json_str(o, "expire") : NULL, *att = o ? json_str(o, "att") : NULL;
+            int have = 0;
+            for (int i = 0; i < nfds; i++) if (fds[i] >= 0) have++;
+            if (att && !have) {                    /* Mail's own cached attachment */
+                char real[PATH_MAX];
+                if (!attachment_path(att, strlen(att), real, sizeof real)) src = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+            } else if (!att && have == 1) {        /* a file the person picked */
+                for (int i = 0; i < nfds; i++) if (fds[i] >= 0) { src = fds[i]; fds[i] = -1; }
+            }
+            struct stat st;
+            int fl = src >= 0 ? fcntl(src, F_GETFL) : -1;
+            if (src >= 0 && (fl < 0 || (fl & O_PATH) || (fl & O_ACCMODE) != O_RDONLY || fstat(src, &st) || !S_ISREG(st.st_mode))) { close(src); src = -1; code[0] = 0; }
+            if (src < 0) snprintf(code, sizeof code, "badFile");
+            int id = src >= 0 && acct && folder && name && expire ? mailx_cloud_start(conn + 1, src, acct, folder, name, expire, code, sizeof code) : -1;
+            if (src >= 0 && !(acct && folder && name && expire)) close(src);
+            json_free(&d);
+            close_fds(fds, nfds);
+            if (id > 0) { char s[16]; snprintf(s, sizeof s, "%d", id); reply(fd, reqid, BST_OK, s); return; }
+            reply_code(fd, reqid, code);
+            return;
+        }
+        close_fds(fds, nfds);
+        reply_code(fd, reqid, code);
         return;
     }
     /* the other verbs take no files */
@@ -372,6 +434,39 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
         reply(fd, reqid, BST_OK, NULL);
         return;
     }
+    if (!strcmp(verb, "cloudaccounts")) {           /* Mail stage 7: the cloud accounts' names only */
+        char *a = mailx_cloud_accounts();
+        reply(fd, reqid, a ? BST_OK : BST_ERROR, a);
+        free(a);
+        return;
+    }
+    /* Mail stage 7, meeting prep: rest = the query (≤ 200 bytes). The hits never come back here: lord-server shows them
+     * to the person in the session's own sheet (mail/mailxjobs.c, sdk/mailpick.jsx), and "xtake" answers only the name and
+     * excerpt of the ones ticked there. One search and sheet at a time per connection, one every few seconds */
+    if (!strcmp(verb, "localsearch")) {
+        if (brokersrv_hands_owns()) {
+            fprintf(stderr, "broker: %s: local search refused (an AI agent's input, Hands)\n", app);
+            reply_code(fd, reqid, "hands.refused");
+            return;
+        }
+        char q[LF_QUERY_MAX + 1], code[40] = "";
+        size_t ql = strnlen(rest, rl);
+        if (ql != rl || ql > LF_QUERY_MAX) { reply_code(fd, reqid, "badQuery"); return; }
+        memcpy(q, rest, ql);
+        q[ql] = 0;
+        int id = mailx_search_start(conn + 1, q, code, sizeof code);
+        if (id <= 0) { reply_code(fd, reqid, code[0] ? code : "failed"); return; }
+        char s[16];
+        snprintf(s, sizeof s, "%d", id);
+        reply(fd, reqid, BST_OK, s);
+        return;
+    }
+    if (!strcmp(verb, "xtake")) {                   /* a cloud link's or a search's answer: "" while it runs */
+        char *r = mailx_take(conn + 1, atoi(rest));
+        reply(fd, reqid, BST_OK, r ? r : "");
+        free(r);
+        return;
+    }
     if (!strcmp(verb, "att") || !strcmp(verb, "open")) {
         /* "att": rest = relative path → read-only fd. "open": rest = "path\0name" → the session opens it */
         size_t pl = strnlen(rest, rl);
@@ -422,6 +517,7 @@ void brokermail_sys_open(int conn, int fd, uint32_t reqid, const char *app, char
 void brokermail_conn_closed(int conn) {
     if (conn < 0 || conn >= MAX_CONN) return;
     if (mc[conn].owner > 0) mail_owner_close(mc[conn].owner);
+    mailx_drop_owner(conn + 1);
     free(mc[conn].out);
     memset(&mc[conn], 0, sizeof mc[conn]);
 }

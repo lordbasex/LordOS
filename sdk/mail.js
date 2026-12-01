@@ -101,6 +101,50 @@ export function mailRequest(op, args = {}, { files } = {}) {
   });
 }
 
+// ---- Mail stage 7 (server/src/mail/mailxjobs.h): a large attachment through LordOS Cloud, meeting prep's local search ----
+// lord-server runs each as a job and answers {url, expires} | {hits: [{name, excerpt}]} (only what the person ticked in the
+// session's own sheet, sdk/mailpick.jsx; {hits: [], cancelled: true} otherwise); an Error with .code otherwise.
+function xjob(r, maxMs) {
+  if (!r || !r.ok) return Promise.reject(Object.assign(new Error(r?.text || 'failed'), { code: r?.text || 'failed' }));
+  const id = Number(r.text);
+  if (!(id > 0)) return Promise.reject(Object.assign(new Error('failed'), { code: 'failed' }));
+  const t0 = Date.now();
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      let a;
+      try { a = lord.mail.jobTake(id); } catch (e) { a = null; }
+      if (a && a.ok && a.text) {
+        let v = null;
+        try { v = JSON.parse(a.text); } catch (e) { v = null; }
+        if (v && !v.error) resolve(v); else reject(Object.assign(new Error(v?.error || 'failed'), { code: v?.error || 'failed' }));
+        return;
+      }
+      if (Date.now() - t0 > maxMs) { reject(Object.assign(new Error('timeout'), { code: 'timeout' })); return; }
+      setTimeout(tick, 400);
+    };
+    setTimeout(tick, 200);
+  });
+}
+// the cloud accounts Mail may put an attachment in: [{ name, links }] (names only)
+export function mailCloudAccounts() {
+  if (!has() || typeof lord.mail.cloudAccounts !== 'function') return [];
+  try { const r = lord.mail.cloudAccounts(); const v = r && r.ok ? JSON.parse(r.text || '[]') : []; return Array.isArray(v) ? v : []; } catch (e) { return []; }
+}
+// file: a path (in the session) or { fd } (the isolated Mail); or none with att (Mail's own cached attachment)
+export function mailCloudLink({ account, folder = '', name, expire = '7d', att } = {}, file) {
+  if (!has() || typeof lord.mail.cloudLink !== 'function') return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  const json = JSON.stringify({ account, folder, name, expire, ...(att ? { att } : {}) });
+  let r;
+  try { r = lord.mail.cloudLink(json, file && typeof file === 'object' ? file.fd : file); } catch (e) { r = null; }
+  return xjob(r, 6 * 3600 * 1000);
+}
+export function mailLocalSearch(q) {
+  if (!has() || typeof lord.mail.localSearch !== 'function') return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  let r;
+  try { r = lord.mail.localSearch(String(q || '').slice(0, 200)); } catch (e) { r = null; }
+  return xjob(r, 11 * 60 * 1000);     // the person answers the session's sheet (given up after ten minutes)
+}
+
 export function onMailEvent(fn) {
   startSlow();
   listeners.add(fn);

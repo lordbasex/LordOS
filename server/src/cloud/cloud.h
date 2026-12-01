@@ -63,6 +63,10 @@ int   cloud_read_would_block(const char *path);
 void  cloud_keep(const char *const *paths, int n, int keep);
 char *cloud_free(const char *const *paths, int n);
 char *cloud_link(const char *path, const char *expire, int *req);
+/* Mail's large attachments (mail/mailcloud.c, Mail stage 7): a reply whose req fn claims (returns 1) never reaches JS */
+void  cloud_set_claim(int (*fn)(int req, const char *json));
+char *cloud_mail_accounts(void);                               /* [{name, links}] of the accounts Mail may use */
+int   cloud_mail_target(const char *name, char *mount, size_t n, char *code, size_t cn);   /* 0: its mount */
 char *cloud_unlink(const char *path, int *req);
 char *cloud_links(const char *id);
 void  cloud_pause(const char *id, int pause);                   /* id NULL: every account */

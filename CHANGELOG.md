@@ -100,6 +100,42 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `build/mail-test` (rules, automatic replies, List-Unsubscribe parsing and fuzzing), `build/brokermail-test` (the
     unsubscribe grant and its refusal on an agent's input), `tests/mail_rules_model_test.mjs` (rules, rules in words, the new
     commands, focus mode). Strings in all 35 languages.
+- **Mail beyond the classic client, in development (Mail roadmap stage 7; `docs/MAIL.md` "Beyond the classic client").**
+  - **Import and export:** mbox files, single `.eml` files (also a Maildir folder's messages) and `.pst` mailbox files
+    (the Unicode format, unencrypted or with its default "compressible" encoding) go into any folder of an account. A new sandboxed
+    helper, `lord-mailimport` (no network, no files, no exec; `server/src/mail/mailimport.c`, `mailimpp.c`), reads the file and
+    hands lord-maild only frames of messages, one chunk of up to 32 MB at a time; lord-server runs it only on a read-only file an
+    "import" request from Mail handed over, with its own copy of that descriptor. A folder exports as an mbox (mboxrd).
+    `build/mailimport-test` (57 checks, ASan/UBSan, a synthetic encrypted PST, fuzzing) and `build/cachecrypt-test`.
+  - **The cache encrypted at rest:** every file lord-maild keeps (indexes, messages, calendars, contacts, the outbox) is sealed with
+    AES-256-GCM under a key kept in the session keyring (sealed owner `mail-cache`, refused to every app); the file's path is bound
+    in. An older plain cache is sealed in the background at the first start. With the keyring locked nothing is written in plain
+    text (the cache lives in memory for that session); Settings → Import & export says which state it is in. Opened attachments
+    (`att/`) stay plain: another program reads them by path.
+  - **Sorting:** the screener (a first message from an unknown sender waits in "To Approve"; Approve or Block from its menu), the
+    receipts box, VIP senders, Snooze (later today, tomorrow, this weekend, next week; the message comes back unread), Reply later,
+    and quick steps (read, unread, flag, archive, move, junk, in order) from a row's menu.
+  - **The command palette (Ctrl+K):** every command, quick step and folder, filtered as you type.
+  - **Identities:** other From addresses per account (Settings → Identities); lord-maild uses one only when it is in that account's
+    list in the accounts file. **A network switch per account**: off, lord-server reaches none of its servers.
+  - **Attachments browser**, **Add to Tasks** and **Add to Notes** on a message (a link back that Notes opens in Mail), and Add to
+    Tasks as a quick-step action. Mail's files are already in Backups (the home folder).
+  - **Large attachments as a link through LordOS Cloud** (approved by the maintainer on 2026-11-30): an attachment over 25 MB offers
+    Send as a Link; the person picks a cloud account, a folder and how long the link lasts, lord-server copies the file into that
+    folder of the account (no symlink followed, never overwritten) and puts its public link in the message. A closed broker verb
+    for the isolated Mail (`cloudlink`; one read-only file Mail holds; refused on an AI agent's input); no new network destination.
+  - **Meeting prep across Files and Notes** (approved the same day): Search Files and Notes finds names and short excerpts in the
+    home folder (no symlink, dot-folder, `Machines` or other filesystem; Files' protected folders left out; at most 20,000 files and
+    30 hits). What it finds is shown by the session itself, in its own sheet (like the system file dialog), never by Mail: Mail
+    gets only the name and excerpt of the hits the person ticks there, and nothing when the sheet is cancelled. A closed broker
+    verb (`localsearch`), one search at a time, one every three seconds.
+  - **The screener, blocked senders, the receipts box and Snooze now work while Mail is closed:** lord-maild keeps Mail's lists in its
+    sealed cache and sorts the Inbox's new mail and wakes snoozed messages itself (`server/src/mail/toolsd.c`, the rules in C in
+    `toolsp.c`).
+  - Tests: `build/mailx-test` (70 checks), `build/mailxjobs-test` (22), `build/toolsp-test` (23), `build/attlist-test` (14, the attachments browser's list), 16
+    new cases in `build/brokermail-test`, and meeting prep's text in `mail-tools-model-test`.
+  - Not done: phone alerts (declined); ANSI and 4K PST files and PST "cyclic" encryption are refused with a clear error.
+
 - **Signing and encrypting mail, in development (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**
   Mail signs, encrypts and decrypts with OpenPGP (RFC 9580 v4, PGP/MIME RFC 3156) and S/MIME (RFC 8551), with the keys kept
   in **Passwords → System → Mail keys**:

@@ -536,6 +536,7 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
     if (is_new && fc->fresh && uid >= fc->old_uidnext && !(m.flags & F_SEEN) && m.date > time(NULL) - 86400 && fc->nnews < 5) {
         if (fc->nnews) jb_raw(&fc->news, ",");
         jb_raw(&fc->news, "{\"from\":"); jb_str(&fc->news, from_name[0] ? from_name : from_email);
+        jb_raw(&fc->news, ",\"email\":"); jb_str(&fc->news, from_email);
         jb_raw(&fc->news, ",\"subject\":"); jb_str(&fc->news, subject);
         jb_raw(&fc->news, ",\"preview\":"); jb_str(&fc->news, preview);
         jb_printf(&fc->news, ",\"uid\":%u,\"focused\":%s}", uid, focused ? "true" : "false");
@@ -745,6 +746,33 @@ static int fetch_body(Imap *im, Folder *f, uint32_t uid) {
     return ok ? 0 : -1;
 }
 
+/* ---- import and export (Mail stage 7, mailimpd.c) ---- */
+
+typedef struct { Imap *im; char folder[512]; } ImpCtx;
+
+/* one imported message appended (\Seen) to the chosen folder: 0 ok, 1 refused, -1 offline */
+static int imp_append(void *u, const char *msg, size_t ml) {
+    ImpCtx *c = u;
+    Imap *im = c->im;
+    int lit;
+    char *q = imap_quote(c->folder, im->literalplus, &lit);
+    if (!q) return 1;
+    int tag = ++im->tag;
+    if (im->literalplus) conn_printf(im->c, "A%04d APPEND %s (\\Seen) {%zu+}\r\n", tag, q, ml);
+    else {
+        conn_printf(im->c, "A%04d APPEND %s (\\Seen) {%zu}\r\n", tag, q, ml);
+        size_t ll;
+        char *plus = read_raw(im, &ll);
+        int go = plus && plus[0] == '+';
+        free(plus);
+        if (!go) { free(q); int r = wait_tag(im, tag, NULL, NULL); return r < 0 ? -1 : 1; }
+    }
+    free(q);
+    if (conn_write(im->c, msg, ml) || conn_write(im->c, "\r\n", 2)) return -1;
+    int r = wait_tag(im, tag, NULL, NULL);
+    return r < 0 ? -1 : r > 0 ? 1 : 0;
+}
+
 /* ---- jobs ---- */
 
 static const char *flag_atom(const char *n) {
@@ -827,6 +855,30 @@ static int run_move(Imap *im, Job *j, const char *dest) {
 }
 
 /* the Inbox's mail from a blocked sender goes to Junk (maild.h blocked_senders) */
+
+/* Sorting after an Inbox sync, in one order wherever the sync came from (a full sync or IDLE's notice): the person's
+ * rules first (their own word wins), then the screener / receipts / blocked list on what the rules left in the Inbox,
+ * and automatic replies last, so nothing that was just sent to Trash, Junk or the screener is answered. Each step keeps
+ * its own per-account mark, so running them again finds nothing new. */
+#define AWAY_MAX 4096
+static _Thread_local struct { uint32_t uid; int how; } away[AWAY_MAX];
+static _Thread_local int naway;
+void away_clear(void) { naway = 0; }
+void away_add(uint32_t uid, int how) {
+    for (int i = 0; i < naway; i++) if (away[i].uid == uid) { away[i].how |= how; return; }
+    if (naway < AWAY_MAX) { away[naway].uid = uid; away[naway].how = how; naway++; }
+}
+int away_has(uint32_t uid, int how) {
+    for (int i = 0; i < naway; i++) if (away[i].uid == uid) return (away[i].how & how) != 0;
+    return 0;
+}
+static void after_inbox_sync(Account *a) {
+    away_clear();
+    rules_after_sync(a);
+    tools_on_inbox(a);
+    autoreply_after_sync(a);
+    away_clear();
+}
 static void junk_blocked(Account *a) {
     pthread_mutex_lock(&G);
     Folder *in = store_folder(a, "INBOX", 0), *junk = special_folder(a, "junk");
@@ -906,8 +958,7 @@ static void run_job(Imap *im, Job *j) {
             for (int i = 0; i < np; i++) { Job *pj = job_new(J_FETCH_BODY, 0, 0); if (pj) { snprintf(pj->folder, sizeof pj->folder, "INBOX"); pj->uid = pre[i]; job_push(a, pj); } }
             junk_blocked(a);
             /* (Mail roadmap stage 6) the person's rules and automatic replies for what just came */
-            rules_after_sync(a);
-            autoreply_after_sync(a);
+            after_inbox_sync(a);
         }
         break;
     }
@@ -1041,6 +1092,56 @@ static void run_job(Imap *im, Job *j) {
         } else if (r > 0) { reply_err(j->req, "append", im->text); r = 0; }
         break;
     }
+    case J_IMPORT: {
+        ImpCtx c = { .im = im };
+        snprintf(c.folder, sizeof c.folder, "%s", j->folder);
+        r = imp_run(a, j, imp_append, &c);
+        pthread_mutex_lock(&G);
+        Folder *df = store_folder(a, j->folder, 0);
+        pthread_mutex_unlock(&G);
+        if (r == 0 && df) sync_folder(im, df);
+        if (r < 0) r = 0;       /* already answered */
+        break;
+    }
+    case J_EXPORT: {
+        /* the folder's messages (or the uids asked), each fetched once if not cached, into the person's file */
+        pthread_mutex_lock(&G);
+        Folder *f = store_folder(a, j->folder, 0);
+        int n = 0;
+        uint32_t *uids = NULL;
+        if (f && j->nuids) { uids = malloc((size_t)j->nuids * sizeof *uids); if (uids) { memcpy(uids, j->uids, (size_t)j->nuids * sizeof *uids); n = j->nuids; } }
+        else if (f && f->n) { uids = malloc((size_t)f->n * sizeof *uids); if (uids) for (int i = 0; i < f->n; i++) uids[n++] = f->msgs[i].uid; }
+        pthread_mutex_unlock(&G);
+        int eml = args && json_str(args, "format") && !strcmp(json_str(args, "format"), "eml");
+        if (!f || j->nfds != 1 || (eml && n != 1)) { free(uids); reply_err(j->req, "bad-request", ""); break; }
+        uint64_t done = 0;
+        const char *err = NULL;
+        for (int i = 0; i < n && !err; i++) {
+            pthread_mutex_lock(&G);
+            Msg *m = store_msg(f, uids[i]);
+            int have_b = m && m->body;
+            char from[256] = "";
+            int64_t date = m ? m->date : 0;
+            if (m && m->from_email) snprintf(from, sizeof from, "%s", m->from_email);
+            pthread_mutex_unlock(&G);
+            if (!m) continue;
+            if (!have_b && fetch_body(im, f, uids[i])) continue;
+            char rel[800];
+            size_t rl;
+            store_body_path(a, f, uids[i], rel, sizeof rel);
+            char *raw = fs_read(rel, &rl, 64u << 20);
+            if (!raw) continue;
+            if (imp_export_one(j->fds[0], eml, raw, rl, from, date)) err = "write";
+            else done++;
+            free(raw);
+            if (done % 200 == 0) imp_progress_export(a->id, done, 0, NULL);
+        }
+        free(uids);
+        imp_progress_export(a->id, done, 1, err);
+        if (err) reply_err(j->req, "export", err);
+        else { char extra[64]; snprintf(extra, sizeof extra, ",\"count\":%llu", (unsigned long long)done); reply_ok(j->req, extra); }
+        break;
+    }
     default: break;
     }
     if (r < 0 && j->req && j->kind != J_FETCH_BODY) reply_err(j->req, "offline", im->c ? conn_error(im->c) : "connection lost");
@@ -1141,6 +1242,7 @@ void *mail_worker(void *arg) {
             Folder *in = store_folder(a, "INBOX", 0);
             pthread_mutex_unlock(&G);
             if (in && sync_folder(&im, in) < 0) { conn_close(im.c); im.c = NULL; }
+            else if (in) after_inbox_sync(a);
         }
     }
     if (im.c) imap_close(&im);

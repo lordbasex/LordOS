@@ -20,6 +20,7 @@ import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx'
 import { LumoSettings } from './Lumo.jsx';
 import { MsSettings } from './MsSettings.jsx';
 import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
+import { Sorting, Transfer, AccountExtras } from './Tools.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
 export const SECTIONS = [
@@ -39,8 +40,17 @@ export const SECTIONS = [
   { id: 'security', Comp: Security, handsDeny: true },
   { id: 'lumo', Comp: LumoSettings },
   { id: 'microsoft', Comp: MsSettings, handsDeny: true },        // stage 5: Microsoft Graph (MsSettings.jsx)
+  // Mail stage 7: sorting (screener, receipts, VIP, quick steps), identities and network per account, import & export
+  { id: 'sorting', Comp: Sorting },
+  { id: 'identities', Comp: Identities, handsDeny: true },
+  { id: 'transfer', Comp: Transfer, handsDeny: true },
   { id: 'shortcuts', Comp: Shortcuts },
 ];
+
+function Identities() {
+  useCfg();
+  return mailAccounts.list().filter((a) => a.kind === 'mail').map((a) => <AccountExtras key={a.id} acct={a.id} />);
+}
 
 // provider names are data, never words in the catalogs ({name}, {suite}: Settings → Microsoft's title)
 const SECTION_ARGS = { name: 'Microsoft', suite: 'Microsoft 365' };

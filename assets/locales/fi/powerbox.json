@@ -6,5 +6,9 @@
   "cancel": "Peruuta",
   "up": "Ylös",
   "name": "Nimi",
-  "folder": "Kansio"
+  "folder": "Kansio",
+  "pick.title": "{app} haki tiedostoistasi: ”{query}”",
+  "pick.body": "Valitse, mitä {app} saa lukea. Se saa vain tässä valitsemasi nimet ja otteet, ei mitään muuta.",
+  "pick.none": "Mitään ei löytynyt. {app} ei saa tietää muuta.",
+  "pick.share": "Jaa valitut ({count})"
 }

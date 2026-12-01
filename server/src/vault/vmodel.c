@@ -102,7 +102,7 @@ static int hidden_type(const char *t) { return t && (!strcmp(t, "hidden") || !st
 static char *raw_of(const Vj *j, int tok, const char *def);
 
 int vm_owner_sealed(const char *owner) {
-    return owner && !strcmp(owner, "mail-oauth");
+    return owner && (!strcmp(owner, "mail-oauth") || !strcmp(owner, "mail-cache"));
 }
 
 /* x.kr.owner of an "x" object (JSON text) is a sealed owner */

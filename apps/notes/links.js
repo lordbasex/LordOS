@@ -18,6 +18,9 @@ export function linkTarget(url) {
   const raw = String(url == null ? '' : url).trim();
   if (!raw || raw.length > 1024 || CONTROL.test(raw)) return { kind: 'blocked' };
   if (/^https?:\/\/[^\s/]/i.test(raw)) return { kind: 'web', url: raw };
+  // a message in Mail (Mail ↔ Notes, Mail stage 7): lordos-mail:<account>/<uid>/<folder>; only opens Mail at it
+  const m = /^lordos-mail:([A-Za-z0-9_-]{1,39})\/([1-9][0-9]{0,9})\/(.{1,500})$/.exec(raw);
+  if (m) { let folder = m[3]; try { folder = decodeURIComponent(m[3]); } catch (e) { return { kind: 'blocked' }; } return CONTROL.test(folder) ? { kind: 'blocked' } : { kind: 'mail', acct: m[1], uid: Number(m[2]), folder }; }
   // any other scheme (a letter, then letters, digits, + - . and a colon), and protocol-relative //host
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('//')) return { kind: 'blocked' };
   let name = raw;

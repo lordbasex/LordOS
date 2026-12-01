@@ -27,6 +27,9 @@ import { InboxSummarySheet } from './Lumo.jsx';
 import { LumoPanel } from './LumoPanel.jsx';
 import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
 import { needsTranslation } from './lumomodel.js';
+import { startTools, useTools, toggleVip, toggleLater, isLater, snooze, screen, runQuickStep, toTask, toNote } from './tools.js';
+import { snoozePresets } from './toolsmodel.js';
+import { Palette, LaterList, AttachmentsSheet } from './Tools.jsx';
 
 // the language a reply to msg goes out in, when Lumo should translate it (Settings → Lumo, and the sender's language
 // isn't the person's); '' otherwise
@@ -64,6 +67,8 @@ export function MailMain() {
   const st = useStore(mailStatus);
   const prefs = useMailPrefs();
   const lumoPrefs = useMailLumo();             // Lumo: Focused / Other as taught (lumo.json)
+  const tools = useTools();                  // Mail stage 7: screener, VIP, snooze, reply later, quick steps (tools.json)
+  useEffect(() => { startTools(); }, []);
   const [rail, setRail] = useWindowState('rail', 'mail');
   const [folders, setFolders] = useState([]);
   const [src, setSrc] = useState({ kind: 'unified', folder: 'inbox' });
@@ -313,6 +318,7 @@ export function MailMain() {
     if (m && b === 'j') { act.forward(); return true; }
     if (m && b === 'e') { act.archive(); return true; }
     if (m && b === ',') { openSettings(); return true; }
+    if (m && b === 'k') { setSheet('palette'); return true; }
     if (!m && (e.key === 'Delete' || (e.key === 'Backspace' && e.meta))) { act.remove(); return true; }
     if (!m && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && selKey) { const n = listApi.current?.neighbour(selKey, e.key === 'ArrowDown' ? 1 : -1); if (n) openItem(n.it); return true; }
     return false;
@@ -408,6 +414,9 @@ export function MailMain() {
         { label: sel?.pinned ? t('mail.unpin') : t('mail.pin'), disabled: !sel, onClick: () => act.pin() },
         { label: t('mail.category'), disabled: !sel, onClick: () => setSheet({ menu: 'labels' }) },
         { label: t('mail.junk'), disabled: !sel, onClick: () => act.junk() }, '-',
+        { label: t('mail.later.title'), onClick: () => setSheet('later') },
+        { label: t('mail.attachments.title'), onClick: () => setSheet('attachments') },
+        { label: t('mail.palette.title'), onClick: () => setSheet('palette') }, '-',
         { label: t('mail.settings.title'), onClick: () => openSettings() },
       ]} />
       <ToolbarSpacer />
@@ -428,6 +437,30 @@ export function MailMain() {
   const colors = inView.length > 1 ? new Map(inView.map((a) => [a.id, accountColor(a)]).filter(([, c]) => c)) : null;
   const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf, focusYes: lumoPrefs.focusYes, focusNo: lumoPrefs.focusNo };
 
+  const snoozeItems = (it) => {
+    const p = snoozePresets(Date.now());
+    const go = (ms) => snooze(it, ms).then(() => { if (it === sel) { setSel(null); setMsg(null); } setListRev((v) => v + 1); });
+    return [
+      { label: t('mail.snooze.later'), onClick: () => go(p.later) },
+      { label: t('mail.snooze.tomorrow'), onClick: () => go(p.tomorrow) },
+      { label: t('mail.snooze.weekend'), onClick: () => go(p.weekend) },
+      { label: t('mail.snooze.nextWeek'), onClick: () => go(p.nextWeek) },
+    ];
+  };
+  const quick = (st, it) => runQuickStep(st, it, { archive: (x) => act.archive(x) }).then(() => setListRev((v) => v + 1));
+  // the command palette's list (Ctrl+K): the commands, the quick steps and every folder
+  const paletteCommands = () => [
+    { label: t('mail.compose.newMessage'), run: () => compose() },
+    { label: t('mail.reply'), run: act.reply }, { label: t('mail.replyAll'), run: act.replyAll }, { label: t('mail.forward'), run: act.forward },
+    { label: t('mail.archive'), run: () => act.archive() }, { label: t('mail.delete'), run: () => act.remove() },
+    { label: t('mail.markUnread'), run: () => act.unread() }, { label: t('mail.junk'), run: () => act.junk() },
+    { label: t('mail.menu.sync'), run: act.sync }, { label: t('mail.later.title'), run: () => setSheet('later') }, { label: t('mail.attachments.title'), run: () => setSheet('attachments') },
+    { label: t('mail.lumo.panel'), run: () => setSheet('lumoPanel') }, { label: t('mail.settings.title'), run: () => openSettings() },
+    ...(sel ? tools.steps.map((st) => ({ label: t('mail.palette.step', { name: st.name }), run: () => quick(st, sel) })) : []),
+    ...(sel ? [{ label: t('mail.snooze.tomorrow'), run: () => snoozeItems(sel)[1].onClick() }, { label: isLater(tools, sel) ? t('mail.later.remove') : t('mail.later.add'), run: () => toggleLater(sel) }] : []),
+    ...accounts.filter((a) => a.kind === 'mail').flatMap((a) => acctFolders(a.id).map((f) => ({ label: t('mail.palette.goTo', { folder: folderName(f), account: a.name || a.email }), run: () => go({ kind: 'folder', acct: a.id, folder: f.name }) }))),
+  ];
+
   const rowMenu = (it, e) => {
     const [x0, y0] = rootRef.current ? lord.getLayout(rootRef.current.id) : [0, 0];
     setCtx({ x: (e?.x ?? x0) - x0, y: (e?.y ?? y0) - y0, items: [
@@ -438,7 +471,17 @@ export function MailMain() {
       { label: t('mail.moveTo'), submenu: moveItems(it) }, '-',
       { label: t('mail.archive'), onClick: () => act.archive(it) },
       { label: t('mail.junk'), onClick: () => act.junk(it) },
-      { label: t('mail.delete'), danger: true, onClick: () => act.remove(it) },
+      { label: t('mail.delete'), danger: true, onClick: () => act.remove(it) }, '-',
+      // Mail stage 7 (tools.js): snooze, reply later, VIP, quick steps and the screener's answer
+      { label: t('mail.snooze.title'), submenu: snoozeItems(it) },
+      { label: isLater(tools, it) ? t('mail.later.remove') : t('mail.later.add'), onClick: () => toggleLater(it) },
+      { label: t('mail.tasks.add'), onClick: () => toTask(it) },
+      { label: t('mail.notes.add'), onClick: () => toNote(it, it === sel && msg ? msg.text || '' : it.preview || '') },
+      ...(it.email ? [{ label: tools.vip.includes(String(it.email).toLowerCase()) ? t('mail.vip.remove') : t('mail.vip.add'), onClick: () => toggleVip(it.email) }] : []),
+      ...(tools.steps.length ? [{ label: t('mail.tools.steps'), submenu: tools.steps.map((st) => ({ label: st.name, onClick: () => quick(st, it) })) }] : []),
+      ...(it.email && tools.folders?.[it.acct]?.screen === it.folder ? ['-',
+        { label: t('mail.screen.approve'), onClick: () => screen(it, true).then(() => setListRev((v) => v + 1)) },
+        { label: t('mail.screen.block'), danger: true, onClick: () => screen(it, false).then(() => setListRev((v) => v + 1)) }] : []),
       // Focused / Other learns from these moves (lumo.json; lord-maild applies them to the split)
       ...(tabs && it.email ? ['-', prefs.tab === 'other'
         ? { label: t('mail.lumo.toFocused', { tab: t('mail.tab.focused') }), onClick: () => { teachFocused(it.email, true); setListRev((v) => v + 1); } }
@@ -538,6 +581,9 @@ export function MailMain() {
       {typeof sheet === 'object' && sheet?.signin && <SignInAgain acct={sheet.signin} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
       {sheet === 'lumoInbox' && <InboxSummarySheet scope={scope} onClose={() => setSheet(null)} />}
+      {sheet === 'palette' && <Sheet width={560}><Palette commands={paletteCommands()} onClose={() => setSheet(null)} /></Sheet>}
+      {sheet === 'attachments' && <Sheet width={600}><AttachmentsSheet onClose={() => setSheet(null)} onOpen={(x) => openItem(x)} /></Sheet>}
+      {sheet === 'later' && <Sheet width={520}><LaterList onClose={() => setSheet(null)} onOpen={(x) => openItem({ ...x, email: '' })} /></Sheet>}
       {sheet === 'lumoPanel' && (
         <LumoPanel scope={scope} specialName={specialName} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)}
           folderNamed={(acct, name) => { const n = String(name || '').toLowerCase(); const f = acctFolders(acct).find((x) => x.name.toLowerCase() === n || String(x.display || '').toLowerCase() === n || folderName(x).toLowerCase() === n); return f?.name || ''; }}

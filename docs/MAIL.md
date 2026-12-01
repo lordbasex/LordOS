@@ -1077,6 +1077,110 @@ stays in Mail's own list.
   listens until Stop or two minutes, and writes what was said at the caret, in the interface's language, with
   lord-stt (Whisper, on this computer; docs/VOICE.md "Dictation"). It needs a Whisper model (Settings → AI → Ear).
   Mail gets the text, never the audio; an AI agent can't start it (handsDeny, and lord-server refuses it).
+## Beyond the classic client
+
+Mail roadmap stage 7 (in development, branch `feat/mail-stage7`).
+
+### Import and export
+
+Settings → Import & export takes an mbox file (Thunderbird, Apple Mail), one `.eml` message (also a Maildir folder's messages, one
+at a time) or an Outlook `.pst` into a folder of an account, and writes a folder out as an mbox (mboxrd: every `^>*From ` line
+quoted once more) or one message as `.eml`.
+
+- **`lord-mailimport`** (`server/src/mail/mailimport.c`, the parsers in `mailimpp.c`; approved by the maintainer on 2026-11-30)
+  reads the file. lord-server (`mailimpc.c`) starts it from the fixed path next to it with no arguments, an empty environment and
+  only descriptors: fd 0 the request `"<mbox|eml|pst> <cursor> <max bytes>\n"`, fd 1 one answer line (`ok <count> <skipped> <next>
+  <0|1>` or `error <code>`, read strictly by `mi_answer_parse`), fd 2 `/dev/null`, fd 3 the file read-only (it maps it), fd 4 an
+  empty memfd for the frames. It calls `sandbox_apply_helper` (scope `lordos-mailimport`, 512 MB, no extra syscalls) before
+  reading anything and sets `alarm(120)`.
+- The person's file reaches lord-maild with the "import" request (js_mail.c opens it read-only; the broker takes only an
+  ordinary read-only descriptor, never `O_PATH`). lord-server notes that file (`mail_import_note`: device, inode and its own
+  read-only copy) and later runs the helper only on its own copy of a noted file (`mail_import_take`), never on the descriptor
+  lord-maild sends back, and never reopens anything through `/proc`.
+- lord-maild asks for one chunk at a time (`MR_IMPORT` → `MQ_IMPORTRES`, at most 32 MB of frames, a sealed memfd), reads only the
+  frames (`"M <len> <folder as hex|->\n"` + the message + `"\n"`, `mi_frame_next`) and appends each message (`\Seen`) to the
+  chosen folder with IMAP APPEND. Progress comes as `import` events.
+- PST: the Unicode format (`wVer` 23) with no encryption or the default "compressible" one ([MS-PST] 5.1, the table in
+  `pst_permute.h`); the node and block B-trees, XBLOCK/XXBLOCK data trees, sub-node trees, the heap on node and property
+  contexts. Each mail item (`IPM.Note`, `IPM.Post`, `REPORT.*`) becomes an RFC 5322 message: its transport headers when it has
+  them (else From, To, Cc, Subject, Date and Message-ID from its properties), the plain and HTML bodies and its attachments.
+  Contacts, appointments and other items are skipped and counted. ANSI (`wVer` 14/15) and 4K (`wVer` 36) files and "cyclic"
+  encryption are refused (`pst-version`, `pst-encryption`).
+- Limits: a message ≤ 64 MB (bigger ones are skipped and counted), a file ≤ 64 GB, depth limits on every tree.
+
+### The cache, encrypted
+
+Every file lord-maild writes through `fs_write` (indexes, raw messages, calendars, contacts, the outbox, keys) is sealed
+(`cachecrypt.c`): `"LMC1"`, a random 12-byte nonce, the AES-256-GCM ciphertext and its tag, with the file's path in the cache as
+additional data. The key is 32 random bytes in the session keyring, owner `mail-cache` (sealed in lord-vault like `mail-oauth`,
+refused to every app by the broker), read by lord-server (`mailcache.c`) and handed to lord-maild at start in a sealed memfd.
+
+- **Encrypted:** an older plain file is sealed the first time it is read, and a background pass seals the rest at start.
+- **Locked** (the keyring was locked or didn't answer): sealed files can't be read and nothing is written in plain text; the
+  cache lives in memory for that session and is synced again from the servers.
+- **Plain:** a system with no keyring at all keeps the cache as before.
+- Not sealed: `att/` (an attachment the person opened: another program reads it by its path).
+
+### Sorting, identities, network
+
+- **Screener:** with it on, a first message in an inbox from an address not approved goes to the screener's folder ("To
+  Approve" in the person's language); its menu has Approve sender (back to the inbox, approved from then on) and Block sender
+  (to Junk, and everything after it). Turning it on approves the senders of the last 500 messages of each inbox.
+- **Receipts box:** invoices and receipts (their subject or a billing sender) go to their own folder. **VIP senders** skip both.
+- **Snooze** (later today, tomorrow morning, this weekend, next week) moves a message to the Snoozed folder and back to the inbox,
+  unread, when the time comes. **Reply later** keeps a list (the ⋯ menu). **Quick steps** run up to six actions in order.
+- These lists live in the Mail app (`apps/mail/tools.js`, the rules in `toolsmodel.js`, kept in `tools.json`), and every change
+  goes to lord-maild too (`tools-set`, `server/src/mail/toolsd.c`), so they run **while Mail is closed**: lord-maild keeps them in
+  its own sealed cache file (`tools.json` there), and after each Inbox sync moves the new mail (uids above a per-account mark: the
+  mail already there when it first sees the lists stays) by the same rules in C (`toolsp.c`, `build/toolsp-test`): a blocked
+  sender's to Junk, an unknown sender's to the screener's folder, a receipt to the receipts folder (only into folders Mail already
+  made; Mail makes them when the screener or the receipts box is turned on). Once a minute it brings each due snoozed message back
+  to the Inbox, unread (found in the Snoozed folder by subject and date), and tells Mail (`tools-woke`), which drops it from its
+  list. Once lord-maild has taken the lists, the app's own runner stands aside. Sorting only: no security meaning.
+- **Command palette** (Ctrl+K): the commands, the quick steps and every folder.
+- **Identities** (Settings → Identities): other From addresses per account, in the accounts file (`aliases`); lord-maild uses one
+  only when it is in that account's list (`smtp.c`), and the envelope sender stays the account's address.
+- **Network per account:** with `networkOff`, lord-server's connector allows none of the account's servers (`mailc.c`).
+- **Attachments browser** (the ⋯ menu, the palette): every cached message with attachments across the accounts, newest first,
+  searched by subject or sender (lord-maild's `attachments` request, from the cache; Trash and Junk left out).
+- **Mail ↔ Notes ↔ Tasks:** a message's menu has Add to Tasks (a reminder in the first task list, titled by the subject, with the
+  sender and a link back) and Add to Notes (Notes opens a new note with the subject, the sender, the text and the link). The link
+  is `lordos-mail:<account>/<uid>/<folder>`; Notes opens it only as Mail at that message (`apps/notes/links.js`, a well-formed link
+  only), never anything else. Quick steps can Add to Tasks too.
+- **Backups:** Mail's files are inside the home folder Backups already copies: the accounts file, `appdata/mail/` (signatures,
+  templates, prefs, `tools.json`, `lumo.json`) and the cache (sealed; its key stays in the keyring and is not copied as a file).
+  A restored cache that can't be opened with the keyring's key is synced again from the servers.
+- **Large attachments through LordOS Cloud** (approved by the maintainer on 2026-11-30): an attachment over 25 MB in the compose
+  window offers **Send as a Link** (the person's own button, handsDeny and final). The person picks one of their cloud accounts
+  (only names are shown: accounts turned on, mounted, not encrypted, whose provider makes links), a folder (default "Mail
+  Attachments") and how long the link lasts (1, 7 or 30 days, or never). The isolated Mail's broker verb `cloudlink`
+  (`sec/brokermail.c`; `ui/js_mail.c` for Mail in the session) takes one read-only, non-`O_PATH` regular file Mail holds (the fd
+  from the system file dialog, or its own cached attachment by its `att/` path, no symlink, nothing outside the cache) and is
+  refused while an AI agent owns the input. lord-server (`mail/mailxjobs.c`, on a thread) copies it into that folder inside the
+  account's own mount (`mail/mailx.c` `mx_copy_into`: the folders made with no symlink followed, the file created new, never
+  overwritten, at most 4 GB), then makes its public link with the cloud code's `cloud_link`; only `{url, expires}` goes back, and
+  the link replaces the attachment in the message. No new network destination: the account's existing rclone remote uploads it.
+- **Meeting prep across Files and Notes** (approved by the maintainer on 2026-11-30): the meeting prep sheet has **Search Files
+  and Notes** (handsDeny). The broker verb `localsearch` (a query of 2 to 200 bytes, refused on an AI agent's input) makes
+  lord-server walk the home folder (`lf_search` in `mail/mailx.c`, on a thread): no symlink, no dot-file or dot-folder (the
+  vault, the keyring, `.local`, `.config`), no `Machines`, no other filesystem (cloud mounts, drives), every path vetted by
+  `fsops_allowed` and `fsops_protected`, at most 20,000 files visited, names of any file and the words of text files (`.md`,
+  `.txt`, `.markdown`, `.org`, `.csv`) of at most 1 MB; at most 30 hits.
+  **Mail never receives what was found.** A "person's click" inside Mail is only Mail's word, so the hits stay in lord-server,
+  which shows them in the session's own sheet (`sdk/mailpick.jsx`, drawn by the shell like the system file dialog; handsDeny,
+  and lord-server refuses an answer on an AI agent's input): "Mail searched your files for …", each hit with its path and
+  excerpt and a checkbox. Only the ticked hits' `{name, excerpt}` go back to Mail (no path); Cancel, nothing ticked, ten minutes
+  without an answer or Mail closing answer `{hits: [], cancelled: true}` and nothing else. A search with no match shows the sheet
+  too, so Mail can't learn what exists by asking. One search and sheet at a time per connection, and at most one every three
+  seconds. What comes back goes, with the meeting's mail, into Lumo's local summary (fenced data, `prepText` in
+  `toolsmodel.js`). `build/mailx-test` checks the walk (symlinks in and out, dot-folders, the veto, the bounds),
+  `build/mailxjobs-test` that nothing reaches the owner before the choice and only the ticked hits after it,
+  `build/brokermail-test` the verbs (fd types, the cache path, Hands, Mail only).
+- For Mail in the session (not the default), a file to share comes as a path: lord-server takes it only when it resolves inside
+  the user's roots, is readable by Files' rules, is not in a protected folder and has no dot-file or dot-folder on its path
+  (`ui/js_mail.c` `x_open_ro`, `mx_path_plain`).
+- Each of these runs as a job lord-server keeps for the connection that started it (at most eight at a time, two cloud links and
+  one search per connection; `xtake` gives its answer once; a link whose reply never comes is given up after ten minutes).
 
 ## Calendar, Reminders and Contacts
 

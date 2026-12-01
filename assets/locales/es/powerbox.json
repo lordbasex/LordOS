@@ -6,5 +6,9 @@
   "cancel": "Cancelar",
   "up": "Subir",
   "name": "Nombre",
-  "folder": "Carpeta"
+  "folder": "Carpeta",
+  "pick.title": "{app} buscó «{query}» en tus archivos",
+  "pick.body": "Marcá lo que {app} puede leer. Recibe solo los nombres y fragmentos que marques acá, nada del resto.",
+  "pick.none": "No se encontró nada. A {app} no se le dice nada más.",
+  "pick.share": "Compartir lo marcado ({count})"
 }

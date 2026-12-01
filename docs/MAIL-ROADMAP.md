@@ -215,6 +215,12 @@ with their approvals of 2026-11-30. Details in docs/MAIL.md, "Rules, inbox care 
 
 Approved on 2026-11-29 (RSS feeds were declined):
 
+**Progress (2026-11-30, branch `feat/mail-stage7`, in development):** built: the screener, snooze and reply later, quick steps
+(without "create a task"), identities, import and export (mbox, .eml, Outlook .pst through the sandboxed `lord-mailimport`,
+approved 2026-11-30), the command palette, VIP senders, the receipts box, the cache encrypted at rest (approved 2026-11-30), the
+per-account network permission. Also built: the attachments browser, Mail ↔ Notes ↔ Tasks links, Mail in Backups (its files are in the
+home folder). Not built: large attachments through LordOS Cloud and meeting prep across Files and Notes (each needs a broker verb). Phone alerts were declined on 2026-11-30.
+
 - **Screener for new senders.** A first message from an unknown sender waits in "To approve". If it is turned
   down, that sender never reaches the inbox again.
 - **Snooze and Reply later.** Snooze hides a message until a chosen time. Reply later keeps a stack of what
