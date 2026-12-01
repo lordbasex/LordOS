@@ -61,6 +61,8 @@ check('the signature migrated from the accounts file', mailSignatures.get().list
 check('the reply starts with the signature and the quote', allText().includes('Ana Pérez · Work') && allText().includes('On Monday Nimbus wrote:') && allText().includes('Can we talk tomorrow?'));
 check('no visible marks in the text', !/\*\*|^> /m.test(allText()));
 check('the formatting bar', shown('B') && shown('I') && shown('U') && shown(mailEn['fmt.font.sans']));
+// (Settings → Security redesign) an account with no key still shows the Signed / Encrypted pills, dimmed, with where to make one
+check('no key yet: the pills are there, dimmed, and say how to get one', shown(mailEn['sec.composeNoKey']) && shown(`🔒 ${mailEn['crypto.encryptedPill']}`) && shown(mailEn['crypto.signedPill'].replace('{proto}', 'OpenPGP')));
 
 // ---- typing: autocorrect, bold, list ----
 await type('hello teh ');

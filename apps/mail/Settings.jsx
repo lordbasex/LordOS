@@ -10,12 +10,13 @@ import { withoutBlocked } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
-  MAX_MAIL_PROFILES, formatDate,
+  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
 import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
+import { accountKeyState, howSteps, expiresSoon, shortFingerprint, shareKeyBody, isArmoredPublicKey } from './cryptomodel.js';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 import { LumoSettings } from './Lumo.jsx';
 import { MsSettings } from './MsSettings.jsx';
@@ -293,96 +294,209 @@ function Privacy() {
 
 // Signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md): the person's keys live in Passwords → System → Mail keys; Mail sees
 // only their public parts. Creating one is the person's own action (handsDeny, and lord-server gives the one-job grant).
+// The page (maintainer's report on ws196: "I don't understand the procedure"): how it works in three steps with what is
+// done, one card per account with the one action that fits, what each sending choice means, and the contacts' keys.
 function Security() {
-  return <View style={{ gap: 16 }}><MailKeys /><SendChoices /><PgpKeys /></View>;
-}
-
-const shortFpr = (id) => (id.length === 40 ? `${id.slice(0, 4)} … ${id.slice(-4)}` : `${id.slice(0, 8)}…`).toUpperCase();
-
-function MailKeys() {
-  const th = useTheme();
   const cfg = useCfg();
   const accts = (cfg.accounts || []).filter((a) => (a.kind || 'mail') === 'mail' && a.email);
-  const [keys, setKeys] = useState(null);
-  const [acct, setAcct] = useState('');
+  const [keys, setKeys] = useState(null);           // the person's keys (public parts), null while loading
+  const [contacts, setContacts] = useState(null);   // the contacts' public keys
+  const [err, setErr] = useState(null);             // { text, locked }
+  const loadKeys = () => mailRequest('crypto-keys', {}).then((r) => { setKeys(r.keys || []); setErr(null); })
+    .catch((e) => { setKeys([]); setErr({ text: cryptoError(e), locked: cryptoCode(e) === 'locked' }); });
+  const loadContacts = () => mailRequest('key-list', {}).then((r) => setContacts(r.keys || [])).catch(() => setContacts([]));
+  useEffect(() => { loadKeys(); loadContacts(); }, []);
+  const states = accts.map((a) => accountKeyState(keys, a.email));
+  return (
+    <View style={{ gap: 16 }}>
+      <HowItWorks done={howSteps(states, (contacts || []).length)} />
+      <MailKeys accts={accts} states={states} loaded={!!keys} err={err} onErr={setErr} reload={loadKeys} />
+      <SendChoices />
+      <PgpKeys keys={contacts} reload={loadContacts} />
+    </View>
+  );
+}
+
+const cryptoCode = (e) => (e && (e.code === 'decrypt' || e.code === 'crypto') ? e.message : e?.code || e?.message || '');
+const keyDate = (secs) => formatDate(new Date(secs * 1000), 'numeric');        // with the year
+
+function HowItWorks({ done }) {
+  const th = useTheme();
+  return (
+    <GroupBox title={t('mail.sec.how')}>
+      {[1, 2, 3].map((n) => (
+        <View key={n} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 7 }}>
+          <View style={{ width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: done[n - 1] ? '#30a46c' : th.hover }}>
+            <Text style={{ fontSize: 11, fontWeight: 700, color: done[n - 1] ? '#fff' : th.textDim }}>{done[n - 1] ? '✓' : String(n)}</Text>
+          </View>
+          <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{t(`mail.sec.how${n}`)}</Text>
+        </View>
+      ))}
+    </GroupBox>
+  );
+}
+
+// The locked keyring: the reason and a button that opens Passwords, where the person unlocks it (Mail is an isolated app:
+// the system's unlock prompt belongs to the session, and Mail has no way to raise it). While the note shows, the page
+// asks again every few seconds, so it clears by itself once Passwords is open.
+function LockedNote({ err, reload }) {
+  useEffect(() => {
+    if (!err || !err.locked) return undefined;
+    const id = setInterval(reload, 3000);
+    return () => clearInterval(id);
+  }, [err && err.locked]);
+  if (!err) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
+      <Text style={{ flex: 1, fontSize: 12, color: '#ff9f0a', textAlign: 'start' }}>{err.text}</Text>
+      {err.locked ? <Button small label={t('mail.sec.unlock', { app: t('apps.passwords') })} onClick={() => wm.open('passwords')} /> : null}
+    </View>
+  );
+}
+
+function MailKeys({ accts, states, loaded, err, onErr, reload }) {
+  const th = useTheme();
+  return (
+    <GroupBox title={t('mail.crypto.keysTitle')} footer={`${t('mail.crypto.keysHint')} ${t('mail.crypto.importHint')}`}>
+      <LockedNote err={err} reload={reload} />
+      {!accts.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.sec.noAccounts')}</Text></View> : null}
+      {loaded ? accts.map((a, i) => <KeyCard key={a.id} a={a} st={states[i]} reload={reload} onErr={onErr} />) : null}
+    </GroupBox>
+  );
+}
+
+// One account: its state in plain words, the key it uses, and the one action that fits (Create, or the key's menu)
+function KeyCard({ a, st, reload, onErr }) {
+  const th = useTheme();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
-  const load = () => mailRequest('crypto-keys', {}).then((r) => setKeys(r.keys || [])).catch((e) => { setKeys([]); setMsg(cryptoError(e)); });
-  useEffect(() => { load(); }, []);
-  const a = accts.find((x) => x.id === acct) || accts[0];
+  const [ask, setAsk] = useState(false);
+  const [note, setNote] = useState('');
+  const k = st.current;
   const create = async () => {
-    if (!a) return;
-    setBusy(true); setMsg('');
-    try { await mailRequest('crypto-create', { acct: a.id, name: a.name && a.name !== a.email ? a.name : '', days: 730 }); setMsg(t('mail.crypto.created')); load(); }
-    catch (e) { setMsg(cryptoError(e)); }
+    setAsk(false); setBusy(true); setNote('');
+    try {
+      await mailRequest('crypto-create', { acct: a.id, name: a.name && a.name !== a.email ? a.name : '', days: 730 });
+      setNote(t('mail.crypto.created')); onErr(null); reload();
+    } catch (e) {
+      if (cryptoCode(e) === 'locked') onErr({ text: cryptoError(e), locked: true }); else setNote(cryptoError(e));
+    }
     setBusy(false);
   };
-  const list = (keys || []).filter((k) => !k.trash);
+  const pub = k && isArmoredPublicKey(k.pub) ? k.pub : '';
+  const menu = k ? [
+    ...(pub ? [
+      { label: t('mail.sec.shareMail'), onClick: () => wm.open('mail', { new: true, args: { compose: { acct: a.id, kind: 'new', format: 'plain', subject: t('mail.sec.shareSubject'), body: shareKeyBody(t('mail.sec.shareIntro'), pub), noSignature: true } } }) },
+      { label: t('mail.sec.shareCopy'), onClick: () => { try { clipboard.set(pub); setNote(t('mail.sec.copied')); } catch (e) { setNote(String(e.message || e)); } } },
+      '-',
+    ] : []),
+    { label: t('mail.sec.showPasswords', { app: t('apps.passwords') }), onClick: () => wm.open('passwords') },
+    { label: t('mail.sec.createNew'), onClick: () => setAsk(true) },
+  ] : [];
+  const proto = (x) => (x.kind === 'smime' ? 'S/MIME' : 'OpenPGP');
+  const soon = expiresSoon(k);
   return (
-    <GroupBox title={t('mail.crypto.keysTitle')} footer={t('mail.crypto.keysHint')}>
-      {list.map((k) => (
-        <FormRow key={k.eid} label={`${k.kind === 'smime' ? 'S/MIME' : 'OpenPGP'} · ${k.email}`}>
-          <Text style={{ fontSize: 12, color: k.revoked ? '#ff453a' : th.textDim, fontFamily: 'monospace' }}>
-            {k.revoked ? t('mail.crypto.revoked') : `${shortFpr(k.id)}${k.expires ? ` · ${t('mail.crypto.expires', { date: formatDate(new Date(k.expires * 1000)) })}` : ''}`}
-          </Text>
-        </FormRow>
-      ))}
-      {keys && !list.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.crypto.noKeys')}</Text></View> : null}
-      {accts.length > 1 ? (
-        <FormRow label={t('mail.crypto.account')}>
-          <Segmented small value={a?.id} onChange={setAcct} options={accts.slice(0, 4).map((x) => [x.id, x.email])} />
-        </FormRow>
-      ) : null}
-      <FormRow label="">
-        <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-          <Button small primary handsDeny final disabled={busy || !a} label={busy ? t('mail.crypto.creating') : t('mail.crypto.create')} onClick={create} />
+    <View style={{ paddingVertical: 10, gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: accountColor(a) || th.textDim }} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{a.email}</Text>
+          <Text style={{ fontSize: 12, color: st.state === 'ready' ? '#30a46c' : st.state === 'none' ? th.textDim : '#ff9f0a', textAlign: 'start' }}>{t(`mail.sec.state.${st.state}`)}</Text>
         </View>
-      </FormRow>
-      <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.crypto.importHint')}</Text>
-      {msg ? <Text style={{ fontSize: 12, color: th.text, textAlign: 'start' }}>{msg}</Text> : null}
-    </GroupBox>
+        {k ? <MenuButton small items={menu} title={a.email} />
+          : <Button small primary handsDeny final disabled={busy} label={busy ? t('mail.crypto.creating') : t('mail.crypto.create')} onClick={create} />}
+      </View>
+      {k ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 20 }}>
+          <Text style={{ fontSize: 12, color: th.textDim, fontFamily: 'monospace' }}>{`${proto(k)} · ${shortFingerprint(k.id)}`}</Text>
+          {k.expires ? <Text style={{ fontSize: 12, color: soon ? '#ff9f0a' : th.textDim }}>{t('mail.sec.validUntil', { date: keyDate(k.expires) })}</Text> : null}
+        </View>
+      ) : null}
+      {st.older.length ? (
+        <View style={{ marginLeft: 20, gap: 2 }}>
+          <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.sec.older')}</Text>
+          {st.older.map((o) => (
+            <Text key={o.eid || o.id} style={{ fontSize: 11, color: th.textDim, textAlign: 'start', fontFamily: 'monospace' }}>
+              {`${proto(o)} · ${shortFingerprint(o.id)}  ·  ${o.revoked ? t('mail.crypto.revoked') : o.expires ? t('mail.sec.validUntil', { date: keyDate(o.expires) }) : ''}`}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {note ? <Text style={{ fontSize: 12, color: th.text, textAlign: 'start', marginLeft: 20 }}>{note}</Text> : null}
+      {ask ? (
+        <ConfirmDialog handsDeny final cautious title={t('mail.sec.newTitle', { email: a.email })} detail={t('mail.sec.newDetail', { app: t('apps.passwords') })}
+          okLabel={t('mail.sec.newOk')} onOk={create} onCancel={() => setAsk(false)} />
+      ) : null}
+    </View>
   );
 }
 
 function SendChoices() {
+  const th = useTheme();
   const p = useMailPrefs();
-  const row = (k, label) => <FormRow label={t(label)}><Toggle on={!!p[k]} onChange={(v) => setMailPref(k, v)} /></FormRow>;
+  const row = (k, label, hint) => (
+    <View style={{ paddingVertical: 2 }}>
+      <FormRow label={t(label)}><Toggle on={!!p[k]} onChange={(v) => setMailPref(k, v)} /></FormRow>
+      <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start', marginBottom: 6, marginRight: 60 }}>{t(hint)}</Text>
+    </View>
+  );
   return (
-    <GroupBox title={t('mail.crypto.whenSending')} footer={t('mail.crypto.brandHint')}>
-      {row('signAll', 'mail.crypto.signAll')}
-      {row('encryptWhenAll', 'mail.crypto.encryptWhenAll')}
-      {row('attachKey', 'mail.crypto.attachKey')}
-      {row('brandLine', 'mail.crypto.brandLine')}
+    <GroupBox title={t('mail.crypto.whenSending')}>
+      {row('signAll', 'mail.crypto.signAll', 'mail.sec.signHint')}
+      {row('encryptWhenAll', 'mail.crypto.encryptWhenAll', 'mail.sec.encryptHint')}
+      {row('attachKey', 'mail.crypto.attachKey', 'mail.sec.attachHint')}
+      {row('brandLine', 'mail.crypto.brandLine', 'mail.crypto.brandHint')}
     </GroupBox>
   );
 }
 
-// the OpenPGP public keys lord-mailsig checks signed mail with (lord-maild's keys/ folder; docs/MAIL.md "Signatures")
-function PgpKeys() {
+// the public keys of the people the person writes to (lord-maild's keys/ folder; docs/MAIL.md "Signatures"): what
+// lord-mailsig checks signed mail with and what a message is encrypted to
+function PgpKeys({ keys, reload }) {
   const th = useTheme();
-  const [keys, setKeys] = useState(null);
   const [err, setErr] = useState('');
-  const load = () => mailRequest('key-list', {}).then((r) => setKeys(r.keys || [])).catch(() => setKeys([]));
-  useEffect(() => { load(); }, []);
+  const [drop, setDrop] = useState(null);
+  const failed = (e) => setErr(e.code === 'not-a-key' || e.message === 'not-a-key' ? t('mail.settings.keysNotKey') : e.message);
   const add = async () => {
     setErr('');
     let f = null;
     try { f = pickFileFd(); } catch (e) { setErr(e.message); }
     if (!f) return;
-    try { await mailRequest('key-import', { name: f.name }, { files: [f] }); load(); }
-    catch (e) { setErr(e.code === 'not-a-key' || e.message === 'not-a-key' ? t('mail.settings.keysNotKey') : e.message); }
+    try { await mailRequest('key-import', { name: f.name }, { files: [f] }); reload(); }
+    catch (e) { failed(e); }
     closeFileFd(f);
+  };
+  const paste = async () => {
+    setErr('');
+    let txt = '';
+    try { txt = String(clipboard.get() || ''); } catch (e) { /* no clipboard */ }
+    if (!isArmoredPublicKey(txt)) { setErr(t('mail.sec.pasteNone')); return; }
+    try { await mailRequest('key-import', { name: 'clipboard.asc', data: txt }); reload(); }
+    catch (e) { failed(e); }
   };
   return (
     <GroupBox title={t('mail.settings.keys')} footer={t('mail.settings.keysHint')}>
       {(keys || []).map((k) => (
         <FormRow key={k.id} label={k.name}>
-          <Button small label={t('mail.settings.forget')} onClick={() => mailRequest('key-remove', { id: k.id }).then(load).catch(() => {})} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Text style={{ fontSize: 12, color: th.textDim }}>{`${k.kind === 'smime' ? 'S/MIME' : 'OpenPGP'}${k.added ? ` · ${t('mail.sec.added', { date: formatDate(new Date(k.added), 'numeric') })}` : ''}`}</Text>
+            <Button small label={t('mail.settings.forget')} onClick={() => setDrop(k)} />
+          </View>
         </FormRow>
       ))}
-      {keys && !keys.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.settings.keysNone')}</Text></View> : null}
+      {keys && !keys.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.sec.contactsEmpty')}</Text></View> : null}
       {err ? <Text style={{ fontSize: 12, color: '#ff453a', textAlign: 'start' }}>{err}</Text> : null}
-      {isolatedPim() ? <FormRow label=""><Button small label={t('mail.settings.keysImport')} onClick={add} /></FormRow> : null}
+      {isolatedPim() ? (
+        <FormRow label="">
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            <Button small label={t('mail.sec.paste')} onClick={paste} />
+            <Button small label={t('mail.settings.keysImport')} onClick={add} />
+          </View>
+        </FormRow>
+      ) : null}
+      {drop ? (
+        <ConfirmDialog destructive title={t('mail.sec.dropTitle', { name: drop.name })} detail={t('mail.sec.dropDetail')} okLabel={t('mail.settings.forget')}
+          onOk={() => { const id = drop.id; setDrop(null); mailRequest('key-remove', { id }).then(reload).catch(() => {}); }} onCancel={() => setDrop(null)} />
+      ) : null}
     </GroupBox>
   );
 }

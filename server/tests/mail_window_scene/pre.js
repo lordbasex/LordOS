@@ -57,7 +57,10 @@
   // (drafts never lose text) the recovery copies lord-maild keeps, and switches to make a save fail
   const recovery = new Map();
   const fail = { draft: '', recovery: false };
-  globalThis.__mailFake = { reqs, msgs, cfg: () => cfg, outbox: () => outbox, recovery, fail };
+  // (Settings → Security) the person's keys as lord-vault lists them (public parts) and the contacts' public keys
+  const cryptoKeys = [];
+  const pubKeys = [];
+  globalThis.__mailFake = { reqs, msgs, cfg: () => cfg, outbox: () => outbox, recovery, fail, cryptoKeys, pubKeys };
   const view = (a) => {
     let list = msgs;
     const f = String(a.folder || '');
@@ -121,6 +124,16 @@
     if (op === 'outbox-send-now') { const i = outbox.findIndex((x) => x.id === a.id); if (i >= 0) outbox.splice(i, 1); events.push({ ev: 'outbox-changed' }); return { ok: true }; }
     if (op === 'outbox-reschedule') { const x = outbox.find((y) => y.id === a.id); if (x) x.sendAt = a.sendAt; events.push({ ev: 'outbox-changed' }); return { ok: true }; }
     if (op === 'outbox-open') { const x = outbox.find((y) => y.id === a.id); return x ? { src: x.src || null, env: { subject: x.subject, to: x.to.map((email) => ({ email })), cc: [], bcc: [] }, atts: [] } : { error: 'not-found' }; }
+    if (op === 'crypto-keys') return { keys: [...cryptoKeys] };
+    if (op === 'crypto-create') {
+      const acc = cfg.accounts.find((x) => x.id === a.acct);
+      const n = cryptoKeys.length + 1;
+      cryptoKeys.push({ eid: `e${n}`, kind: 'pgp', id: String(n).repeat(40).slice(0, 40), email: acc.email, created: 1900000000 + n, expires: 1963072000, revoked: false, trash: false,
+        pub: '-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nmQ==\n-----END PGP PUBLIC KEY BLOCK-----\n' });
+      return { ok: true };
+    }
+    if (op === 'key-list') return { keys: [...pubKeys] };
+    if (op === 'key-remove') { const i = pubKeys.findIndex((k) => k.id === a.id); if (i >= 0) pubKeys.splice(i, 1); return { ok: true }; }
     if (op === 'followups') return { items: follow };
     // (stage 6) the lists never opened, and a rule's test
     if (op === 'unsub-suggest') return { items: [{ email: 'news@shop.example', name: 'Shop News', acct: cfg.accounts.find((x) => x.kind === 'mail')?.id || 'a1', folder: 'INBOX', uid: 9, count: 12 }] };

@@ -109,4 +109,32 @@ await clickText(mailEn['settings.section.inbox'], () => shown('Shop News'));
 check('Inbox Care: a list never opened, with Unsubscribe', shown('Shop News') && shown(mailEn['unsub.btn']), [...fake.reqs].filter((r) => r.op === 'unsub-suggest').length + ' unsub-suggest');
 await clickText(mailEn['settings.section.autoReplies'], () => shown(mailEn['auto.on']));
 check('Automatic Replies: the IMAP account\'s settings', shown(mailEn['auto.on']) && shown(mailEn['auto.knownOnly']));
+// ---- Settings → Security: how it works, one card per account, Create asks before a second key ----
+const S = (k, v = {}) => Object.entries(v).reduce((x, [a, b]) => x.replace(`{${a}}`, b), mailEn[k]);
+const count = (s) => nodes(s).length;
+fake.pubKeys.push({ id: 'abcdef0123456789', kind: 'pgp', name: 'Bob <bob@x.example>', added: Date.UTC(2026, 10, 30) });
+await clickText(mailEn['settings.section.security'], () => shown(mailEn['sec.how']));
+await flush();
+check('Security: how it works, three steps', shown(mailEn['sec.how']) && shown(mailEn['sec.how1']) && shown(mailEn['sec.how2']) && shown(mailEn['sec.how3']));
+check('Security: a card per account, both without a key, each with Create', shown('ana@work.example') && shown('ana@home.example') && count(mailEn['sec.state.none']) === 2 && count(mailEn['crypto.create']) === 2,
+  `${count(mailEn['sec.state.none'])} none, ${count(mailEn['crypto.create'])} create`);
+check('Security: only step 3 is done (a contact key is there, no key of the person\'s yet)', count('✓') === 1, String(count('✓')));
+check('Security: every sending choice says what it does', shown(mailEn['sec.signHint']) && shown(mailEn['sec.encryptHint']) && shown(mailEn['sec.attachHint']) && shown(mailEn['crypto.brandHint']));
+check('Security: a contact key with its date (and the year)', shown('Bob <bob@x.example>') && [...texts.values()].some((x) => String(x).includes('2026')));
+await clickText(mailEn['crypto.create'], () => fake.reqs.some((r) => r.op === 'crypto-create'));
+await flush(); await flush();
+const made = fake.reqs.filter((r) => r.op === 'crypto-create');
+check('Create: one request, for the first account', made.length === 1 && made[0].acct === 'w1' && made[0].days === 730, JSON.stringify(made));
+check('the card is ready, with the fingerprint and the end date with its year', count(mailEn['sec.state.ready']) === 1 && count(mailEn['sec.state.none']) === 1 && count(mailEn['crypto.create']) === 1
+  && shown('OpenPGP · 1111 1111 … 1111 1111') && [...texts.values()].some((x) => String(x).includes('2032')), [...texts.values()].filter((x) => /1111|2032/.test(String(x))).join(' | '));
+check('steps 1 and 2 are done now', count('✓') === 3);
+// the key's menu (the last ⋯ on screen): Create a New Key… asks first, and only OK makes the second key
+for (let k = count('⋯') - 1; k >= 0 && !shown(mailEn['sec.createNew']); k--) await clickText('⋯', () => shown(mailEn['sec.createNew']), k);
+check('the key\'s menu: share by mail, copy, show in Passwords, create a new one', shown(mailEn['sec.shareMail']) && shown(mailEn['sec.shareCopy']) && shown(mailEn['sec.createNew']));
+await clickText(mailEn['sec.createNew'], () => shown(S('sec.newTitle', { email: 'ana@work.example' })));
+check('a second key is asked about, never made silently', shown(S('sec.newTitle', { email: 'ana@work.example' })) && fake.reqs.filter((r) => r.op === 'crypto-create').length === 1);
+await clickText(mailEn['sec.newOk'], () => fake.reqs.filter((r) => r.op === 'crypto-create').length === 2);
+await flush(); await flush();
+check('after OK: the new key is the one used and the old one is listed as older', fake.reqs.filter((r) => r.op === 'crypto-create').length === 2 && shown(mailEn['sec.older'])
+  && shown('OpenPGP · 2222 2222 … 2222 2222') && count(mailEn['sec.state.ready']) === 1);
 process.exit(0);

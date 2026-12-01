@@ -12,7 +12,7 @@ import {
   useKeyboard, isolatedPim, pickFileFd, closeFileFd, ContextMenu, editorMenuRows, WritingPanel, Dropdown, MenuButton, ConfirmDialog, Checkbox,
   accountNames, accountColor, spellLangs, spellSuggest, formatTime, direction, tEnglish, writingReady, locale,
 } from '@lordos/sdk';
-import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendText, cryptoRequest } from './cryptomodel.js';
+import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendText, cryptoRequest, sendErrorKey } from './cryptomodel.js';
 import { cryptoError } from './Reading.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
@@ -316,6 +316,7 @@ export function Compose({ draft: initial }) {
   const [own, setOwn] = useState({ pgp: null, smime: null });
   const [cr, setCr] = useState({ kind: null, sign: false, encrypt: false });
   const [ks, setKs] = useState({});
+  const [keysKnown, setKeysKnown] = useState(false);     // the keys were read: "no key" is then a fact, not a failure
   useEffect(() => {
     let live = true;
     mailRequest('crypto-keys', {}).then((r) => {
@@ -323,7 +324,8 @@ export function Compose({ draft: initial }) {
       const o = accountKeys(r.keys || [], account?.email);
       setOwn(o);
       setCr(cryptoDefaults(prefs, o));
-    }).catch(() => { if (live) { setOwn({ pgp: null, smime: null }); setCr({ kind: null, sign: false, encrypt: false }); } });
+      setKeysKnown(true);
+    }).catch(() => { if (live) { setOwn({ pgp: null, smime: null }); setCr({ kind: null, sign: false, encrypt: false }); setKeysKnown(false); } });
     return () => { live = false; };
   }, [d.acct]);
   const rcptKey = [...d.to, ...d.cc, ...d.bcc].map((a) => a.email.toLowerCase()).join(',');
@@ -504,7 +506,7 @@ export function Compose({ draft: initial }) {
       if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
       setBusy(r.scheduled ? t('mail.compose.scheduledFor', { when: whenText(sendAt || Date.now()) }) : t('mail.compose.sent'));
       setTimeout(() => wm.close(wid), r.scheduled ? 1400 : 600);
-    } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.code === 'crypto' || e.code === 'hands.refused' ? cryptoError(e) : e.message}`); }
+    } catch (e) { setBusy(''); setErr(`${t('mail.compose.failed')} ${e.code === 'crypto' || e.code === 'hands.refused' ? cryptoError(e) : sendErrorKey(e.code) ? t(sendErrorKey(e.code), { reason: e.message && e.message !== e.code ? e.message : '?' }) : e.message}`); }
   };
   // Undo send: the countdown, then the window closes (the message is lord-maild's: it goes even if the window closes)
   useEffect(() => {
@@ -697,6 +699,16 @@ export function Compose({ draft: initial }) {
           {own.pgp && own.smime ? (
             <Segmented small options={[['pgp', 'OpenPGP'], ['smime', 'S/MIME']]} value={cr.kind} onChange={(kind) => setCr((c) => ({ ...c, kind }))} />
           ) : null}
+        </View>
+      ) : keysKnown && account ? (
+        /* no key for this account yet: the same pills, dimmed, lead to Settings → Security where one is made */
+        <View onClick={() => wm.open('mail', { new: true, args: { settings: 'security' } })} accessibilityRole="button" accessibilityLabel={t('mail.sec.composeNoKey')}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12 }}>
+          <View style={{ flexDirection: 'row', gap: 8, opacity: 0.55 }}>
+            <Pill th={th} on={false} color="#0a6fd8" label={t('mail.crypto.signedPill', { proto: 'OpenPGP' })} />
+            <Pill th={th} on={false} color="#30a46c" label={`🔒 ${t('mail.crypto.encryptedPill')}`} />
+          </View>
+          <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: th.accent, textAlign: 'start' }}>{t('mail.sec.composeNoKey')}</Text>
         </View>
       ) : null}
       {missing.length ? (

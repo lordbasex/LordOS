@@ -85,6 +85,35 @@ category "Mail keys"** (`mailkeys`, next to `keyring` and `secrets` in `apps/pas
 
 ## Settings → Security (Mail)
 
+**The page as built (2026-12-01, after the maintainer's first try: "I don't understand the procedure";
+`apps/mail/Settings.jsx` `Security`, the pure part in `cryptomodel.js`):**
+
+- **How it works**, three numbered steps in plain words, each with a check mark once it is true (`howSteps`): create a
+  key for your account, once; signing then works with anyone; to encrypt you need the other person's public key, and
+  they need yours.
+- **One card per mail account** (`accountKeyState`): the address with its color, its state in words ("No key yet: you
+  can't sign or read encrypted mail" / "Ready to sign and to receive encrypted mail" / out of date / revoked), the key
+  Mail uses (the newest usable one, OpenPGP before S/MIME, as Compose chooses) with its fingerprint and its end date with
+  the year, and the keys it still keeps under "Older keys, kept to open old mail". The one action that fits: **Create
+  OpenPGP Key** when there is none, otherwise a menu: **Send My Public Key by Mail** (a new plain-text message from that
+  account with the armored public key in it), **Copy My Public Key**, **Show in Passwords**, **Create a New Key…**.
+  A second key is never made silently (`createNeedsConfirm`): the dialog says the new one is used from now on and the
+  old one stays in Passwords. Mail deletes no key.
+- **A locked keyring** shows the reason with **Open Passwords**; the page asks again every 3 s until it opens. Mail is an
+  isolated app and cannot raise the session's unlock prompt itself.
+- **When sending**: each switch has a line saying what it does (signing proves it is yours and anyone can still read it;
+  encrypting needs every recipient's public key; Autocrypt sends your public key along).
+- **Contacts' keys**: what goes there and why when it is empty; each key with its kind and the date it was added;
+  **Paste Key from Clipboard** (only an armored public key block, `isArmoredPublicKey`) next to Import; Remove asks.
+  lord-maild's `key-list` gives a key's file name and date only, so the address, fingerprint and expiry of a contact's
+  key are not shown yet (that needs a change in lord-maild).
+- **In the compose window** an account with no key shows the Signed / Encrypted pills dimmed with "This account has no
+  key yet: create one to sign and encrypt"; a click opens this page. A send that fails says why in a sentence
+  (`sendErrorKey`: "outbox" is the message not being saved on this computer).
+
+The design it follows:
+
+
 - **Create an OpenPGP Key…** for an account: Ed25519 + Curve25519, expiry in 2 years (changeable), made inside
   `lord-mailpriv`, the secret part written straight into the vault through the same pipe in the other direction
   (lord-mailpriv → lord-vault), the public part shown with its fingerprint.
