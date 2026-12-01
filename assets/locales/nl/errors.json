@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "De sleutel kon niet worden gecontroleerd: de map kon niet worden gelezen. Probeer het opnieuw als het account verbonden is.",
   "cloud.kitFolderMissing": "Dit account heeft geen versleutelde map op de plek uit de kit. Kies het account waarin de map staat.",
   "cloud.kitWrongProvider": "De map van de kit staat in een ander soort account.",
-  "cloud.kitGone": "Het kitbestand is er niet meer, of het is gewijzigd."
+  "cloud.kitGone": "Het kitbestand is er niet meer, of het is gewijzigd.",
+  "voice.failed": "De tekst kon niet worden voorgelezen",
+  "voice.dictateBusy": "Er loopt al een ander dictaat. Stop dat eerst.",
+  "voice.dictateNoModel": "Dicteren heeft een Whisper-model nodig: Instellingen → AI → Oor",
+  "voice.dictateRestricted": "Een beperking blokkeert de microfoon",
+  "voice.dictateFailed": "Dicteren kon niet starten"
 }

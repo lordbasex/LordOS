@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "No s’ha pogut comprovar la clau: no s’ha pogut llegir la carpeta. Torna-ho a provar quan el compte estigui connectat.",
   "cloud.kitFolderMissing": "Aquest compte no té cap carpeta xifrada al lloc del kit. Tria el compte on és la carpeta.",
   "cloud.kitWrongProvider": "La carpeta del kit és en un altre tipus de compte.",
-  "cloud.kitGone": "El fitxer del kit ja no hi és, o s’ha modificat."
+  "cloud.kitGone": "El fitxer del kit ja no hi és, o s’ha modificat.",
+  "voice.failed": "No s'ha pogut llegir el text en veu alta",
+  "voice.dictateBusy": "Hi ha un altre dictat en curs. Atura'l primer.",
+  "voice.dictateNoModel": "El dictat necessita un model Whisper: Configuració → IA → Orella",
+  "voice.dictateRestricted": "Una restricció bloqueja el micròfon",
+  "voice.dictateFailed": "No s'ha pogut començar el dictat"
 }

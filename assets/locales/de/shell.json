@@ -980,5 +980,13 @@
   "window.keyMove": "Mit den Pfeiltasten verschieben (Umschalt: kleine Schritte). Eingabe zum Beenden, Esc zum Abbrechen",
   "window.keySize": "Mit den Pfeiltasten die Größe ändern (Umschalt: kleine Schritte). Eingabe zum Beenden, Esc zum Abbrechen",
   "shortcuts.windowMenu": "Fenstermenü öffnen",
-  "ws.window.pin": "An diese Aktivität anheften"
+  "ws.window.pin": "An diese Aktivität anheften",
+  "voice.dictate.noPermission": "Das Diktat braucht die Erlaubnis, das Mikrofon zu nutzen",
+  "voice.dictate.hands": "Nur du kannst ein Diktat starten: nie die Eingabe eines KI-Agenten",
+  "voice.dictate.noModel": "Das Diktat braucht ein Whisper-Modell: Einstellungen → KI → Ohr",
+  "voice.dictate.busy": "Ein anderes Diktat läuft",
+  "voice.dictate.restricted": "Eine Einschränkung blockiert das Mikrofon",
+  "voice.dictate.noMicrophone": "Kein Mikrofon verfügbar",
+  "voice.dictate.timeout": "Das Aufschreiben des Diktats hat zu lange gedauert",
+  "voice.dictate.failed": "Das Diktat konnte nicht aufgeschrieben werden"
 }

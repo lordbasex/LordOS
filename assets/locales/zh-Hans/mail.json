@@ -918,5 +918,10 @@
   "unsub.none": "这封邮件没有提供退订方式。",
   "unsub.notCached": "请先打开这封邮件，Mail 才能读取它。",
   "voice.read": "朗读",
-  "voice.stop": "停止"
+  "voice.stop": "停止",
+  "dictate.start": "听写",
+  "dictate.stop": "停止",
+  "dictate.listening": "正在聆听… {time}",
+  "dictate.transcribing": "正在写出…",
+  "dictate.cancel": "取消"
 }

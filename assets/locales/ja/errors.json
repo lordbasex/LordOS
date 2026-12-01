@@ -999,5 +999,10 @@
   "cloud.kitCantVerify": "キーを確認できませんでした。フォルダを読み取れませんでした。アカウントが接続されたらもう一度試してください。",
   "cloud.kitFolderMissing": "このアカウントには、キットが示す場所に暗号化フォルダがありません。フォルダがあるアカウントを選んでください。",
   "cloud.kitWrongProvider": "キットのフォルダは別の種類のアカウントにあります。",
-  "cloud.kitGone": "キットのファイルがもう存在しないか、変更されています。"
+  "cloud.kitGone": "キットのファイルがもう存在しないか、変更されています。",
+  "voice.failed": "テキストを読み上げられませんでした",
+  "voice.dictateBusy": "別の音声入力が進行中です。先に停止してください。",
+  "voice.dictateNoModel": "音声入力には Whisper モデルが必要です：設定 → AI → 耳",
+  "voice.dictateRestricted": "制限によりマイクがブロックされています",
+  "voice.dictateFailed": "音声入力を開始できませんでした"
 }

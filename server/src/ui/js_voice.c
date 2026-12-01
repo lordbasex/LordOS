@@ -21,11 +21,28 @@
  *   lord.voice.levels()                 → an array of SAY_BANDS numbers 0–255, how loud each band of what is heard now
  *                                         is (the player's wave), or null when nothing is
  *
- * Only in the session's context: an isolated app has no lord.voice (js_broker.c doesn't offer it). */
+ *
+ * Dictation (docs/VOICE.md "Dictation", 0.8.9.6.4; the microphone for dictation approved by the maintainer on 2026-11-30):
+ *   lord.voice.dictateAvailable()       → lord-stt and a Whisper model are installed
+ *   lord.voice.dictateModels()          → the Whisper models installed (["whisper-small", …])
+ *   lord.voice.dictateStart(app, lang)  → true, or throws: app is the built-in app whose microphone permission counts
+ *                                         (it must be allowed: the system's prompt first, sdk requestPermission), lang
+ *                                         "auto" or Whisper's code. Refused while an AI agent owns the input (hands.refused)
+ *   lord.voice.dictateStop()            → true when it was listening: what was heard becomes text (lord-stt)
+ *   lord.voice.dictateCancel()
+ *   lord.voice.dictateState()           → { state: idle|listening|transcribing|done|error|busy, seconds, max, level, error }
+ *   lord.voice.dictateTake()            → { text, lang } once when done, else null
+ *
+ * In the session's context; an isolated system app gets the same names over the broker (js_brokervoice.c). */
 #include "js_voice.h"
 #include "js_sys.h"
 #include "../tts/speak.h"
 #include "../wl/wl.h"
+#include "../stt/dictate.h"
+#include "../stt/sttproto.h"
+#include "../sec/perms.h"
+#include "../hands/hands.h"
+#include "js_err.h"
 
 #include <limits.h>
 #include <stdlib.h>
@@ -164,6 +181,64 @@ static JSValue f_levels(JSContext *c, JSValueConst this_val, int argc, JSValueCo
     return a;
 }
 
+/* ---- dictation ---- */
+
+static JSValue parsed(JSContext *c, char *j) {
+    if (!j) return JS_NULL;
+    JSValue v = JS_ParseJSON(c, j, strlen(j), "<dictate>");
+    explicit_bzero(j, strlen(j));
+    free(j);
+    if (JS_IsException(v)) { JS_FreeValue(c, JS_GetException(c)); return JS_NULL; }
+    return v;
+}
+
+static JSValue f_dictate_available(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    return JS_NewBool(c, dictate_available());
+}
+
+static JSValue f_dictate_models(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    JSValue v = parsed(c, dictate_models_json());
+    return JS_IsNull(v) ? JS_NewArray(c) : v;
+}
+
+static JSValue f_dictate_start(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    if (hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);   /* an agent never turns on a microphone */
+    const char *app = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *lang = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    JSValue ret = JS_TRUE;
+    const char *code = NULL;
+    if (!app || !lang || !*app || strlen(app) > 63 || !stt_lang_ok(lang)) ret = js_throw_code(c, "sys.badArgument", NULL);
+    else if (perm_get_builtin(app, PERM_MICROPHONE) != PERM_ALLOW) ret = js_throw_code(c, "media.denied.microphone", "app", app, NULL);
+    else if (dictate_start(DICTATE_SESSION, app, 0, lang, NULL, &code)) ret = js_throw_code(c, code ? code : "voice.dictateFailed", NULL);
+    if (app) JS_FreeCString(c, app);
+    if (lang) JS_FreeCString(c, lang);
+    return ret;
+}
+
+static JSValue f_dictate_stop(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    return JS_NewBool(c, !dictate_stop(DICTATE_SESSION));
+}
+
+static JSValue f_dictate_cancel(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)c; (void)this_val; (void)argc; (void)argv;
+    dictate_cancel(DICTATE_SESSION);
+    return JS_UNDEFINED;
+}
+
+static JSValue f_dictate_state(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    return parsed(c, dictate_state_json(DICTATE_SESSION));
+}
+
+static JSValue f_dictate_take(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val; (void)argc; (void)argv;
+    return parsed(c, dictate_take(DICTATE_SESSION));
+}
+
 static const JSCFunctionListEntry voice_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("speak", 3, f_speak),
@@ -177,6 +252,13 @@ static const JSCFunctionListEntry voice_funcs[] = {
     JS_CFUNC_DEF("stop", 0, f_stop),
     JS_CFUNC_DEF("state", 0, f_state),
     JS_CFUNC_DEF("levels", 0, f_levels),
+    JS_CFUNC_DEF("dictateAvailable", 0, f_dictate_available),
+    JS_CFUNC_DEF("dictateModels", 0, f_dictate_models),
+    JS_CFUNC_DEF("dictateStart", 2, f_dictate_start),
+    JS_CFUNC_DEF("dictateStop", 0, f_dictate_stop),
+    JS_CFUNC_DEF("dictateCancel", 0, f_dictate_cancel),
+    JS_CFUNC_DEF("dictateState", 0, f_dictate_state),
+    JS_CFUNC_DEF("dictateTake", 0, f_dictate_take),
 };
 
 void js_voice_register(JSContext *c, JSValue lord) {

@@ -973,5 +973,13 @@
   "window.keyMove": "Alih dengan kekunci anak panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
   "window.keySize": "Ubah saiz dengan kekunci anak panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
   "shortcuts.windowMenu": "Buka menu tetingkap",
-  "ws.window.pin": "Semat pada aktiviti ini"
+  "ws.window.pin": "Semat pada aktiviti ini",
+  "voice.dictate.noPermission": "Imlak memerlukan kebenaran untuk menggunakan mikrofon",
+  "voice.dictate.hands": "Hanya anda boleh memulakan imlak: tidak sekali-kali input ejen AI",
+  "voice.dictate.noModel": "Imlak memerlukan model Whisper: Tetapan → AI → Telinga",
+  "voice.dictate.busy": "Imlak lain sedang berjalan",
+  "voice.dictate.restricted": "Satu sekatan menyekat mikrofon",
+  "voice.dictate.noMicrophone": "Tiada mikrofon tersedia",
+  "voice.dictate.timeout": "Menulis imlak mengambil masa terlalu lama",
+  "voice.dictate.failed": "Imlak tidak dapat ditulis"
 }

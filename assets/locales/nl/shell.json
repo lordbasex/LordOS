@@ -980,5 +980,13 @@
   "window.keyMove": "Verplaats met de pijltjestoetsen (Shift: kleine stappen). Enter om te stoppen, Esc om te annuleren",
   "window.keySize": "Wijzig de grootte met de pijltjestoetsen (Shift: kleine stappen). Enter om te stoppen, Esc om te annuleren",
   "shortcuts.windowMenu": "Het venstermenu openen",
-  "ws.window.pin": "Aan deze activiteit vastmaken"
+  "ws.window.pin": "Aan deze activiteit vastmaken",
+  "voice.dictate.noPermission": "Dicteren heeft toestemming nodig om de microfoon te gebruiken",
+  "voice.dictate.hands": "Alleen jij kunt een dictaat starten: nooit de invoer van een AI-agent",
+  "voice.dictate.noModel": "Dicteren heeft een Whisper-model nodig: Instellingen → AI → Oor",
+  "voice.dictate.busy": "Er loopt al een ander dictaat",
+  "voice.dictate.restricted": "Een beperking blokkeert de microfoon",
+  "voice.dictate.noMicrophone": "Geen microfoon beschikbaar",
+  "voice.dictate.timeout": "Het uitschrijven van het dictaat duurde te lang",
+  "voice.dictate.failed": "Het dictaat kon niet worden uitgeschreven"
 }

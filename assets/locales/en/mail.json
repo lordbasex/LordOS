@@ -930,5 +930,10 @@
   "unsub.none": "This message offers no way to unsubscribe.",
   "unsub.notCached": "Open the message first so Mail can read it.",
   "voice.read": "Read Aloud",
-  "voice.stop": "Stop"
+  "voice.stop": "Stop",
+  "dictate.start": "Dictate",
+  "dictate.stop": "Stop",
+  "dictate.listening": "Listening… {time}",
+  "dictate.transcribing": "Writing it down…",
+  "dictate.cancel": "Cancel"
 }

@@ -71,6 +71,11 @@ enum BrokerOp {
                          * model, ui/writebus.h writebus_model_now): payload "status" | "start\0action\0target\0text" →
                          * job id | "peek\0id" | "take\0id" | "cancel\0id" (the connection's own jobs only). Never a model
                          * or a prompt of the app's. See sec/brokerspell.c, docs/AI.md */
+    BOP_VOICE,          /* (system apps only, 0.8.9.6.4) reading aloud and dictation (sec/brokervoice.c): payload "available" |
+                         * "speak\0lang\0text" | "stop" | "pause\0[01]" | "replay" | "state" | "levels" (the connection's own
+                         * reading only) | "dictate-start\0lang" (the microphone permission, no AI agent on the input) |
+                         * "dictate-stop" | "dictate-cancel" | "dictate-state" | "dictate-take" (its own dictation only). The app
+                         * gets text, never audio. See docs/VOICE.md */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 

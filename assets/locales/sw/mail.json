@@ -930,5 +930,10 @@
   "unsub.none": "Ujumbe huu hautoi njia ya kujiondoa.",
   "unsub.notCached": "Fungua ujumbe kwanza ili Mail iweze kuusoma.",
   "voice.read": "Soma kwa sauti",
-  "voice.stop": "Simamisha"
+  "voice.stop": "Simamisha",
+  "dictate.start": "Imla",
+  "dictate.stop": "Simamisha",
+  "dictate.listening": "Inasikiliza… {time}",
+  "dictate.transcribing": "Inaandika…",
+  "dictate.cancel": "Ghairi"
 }

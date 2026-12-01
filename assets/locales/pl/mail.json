@@ -946,5 +946,10 @@
   "unsub.none": "Ta wiadomość nie daje możliwości wypisania się.",
   "unsub.notCached": "Najpierw otwórz wiadomość, aby Mail mógł ją odczytać.",
   "voice.read": "Czytaj na głos",
-  "voice.stop": "Zatrzymaj"
+  "voice.stop": "Zatrzymaj",
+  "dictate.start": "Dyktuj",
+  "dictate.stop": "Zatrzymaj",
+  "dictate.listening": "Słucham… {time}",
+  "dictate.transcribing": "Zapisywanie…",
+  "dictate.cancel": "Anuluj"
 }

@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Avainta ei voitu tarkistaa: kansiota ei voitu lukea. Yritä uudelleen, kun tili on yhdistetty.",
   "cloud.kitFolderMissing": "Tällä tilillä ei ole salattua kansiota paketin osoittamassa paikassa. Valitse tili, jossa kansio on.",
   "cloud.kitWrongProvider": "Paketin kansio on toisenlaisella tilillä.",
-  "cloud.kitGone": "Pakettitiedostoa ei enää ole, tai sitä on muutettu."
+  "cloud.kitGone": "Pakettitiedostoa ei enää ole, tai sitä on muutettu.",
+  "voice.failed": "Tekstiä ei voitu lukea ääneen",
+  "voice.dictateBusy": "Toinen sanelu on käynnissä. Pysäytä se ensin.",
+  "voice.dictateNoModel": "Sanelu tarvitsee Whisper-mallin: Asetukset → Tekoäly → Korva",
+  "voice.dictateRestricted": "Rajoitus estää mikrofonin",
+  "voice.dictateFailed": "Sanelua ei voitu aloittaa"
 }

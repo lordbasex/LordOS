@@ -25,6 +25,7 @@
 #include "../sec/json.h"
 #include "streamurl.h"
 #include "mstudio.h"
+#include "../stt/dictate.h"
 #include "../vm/vmpixel.h"
 
 #include <dirent.h>
@@ -955,11 +956,14 @@ void media_reap(void) {
     if (workers[0].deadline || workers[1].deadline) worker_overdue(now_ms());
     if (nzombies) reap();
     mstudio_tick();                             /* LordOS Studio's loopback: its lord-studio, the camera, the readers */
+    dictate_tick();                             /* a dictation's microphone into its buffer (stt/dictate.c) */
 }
 double media_reap_timeout(void) {
     double d = nzombies ? 100 : -1, t = now_ms();
     double st = mstudio_timeout();
     if (st >= 0 && (d < 0 || st < d)) d = st;
+    double dt = dictate_timeout();
+    if (dt >= 0 && (d < 0 || dt < d)) d = dt;
     for (int bg = 0; bg < 2; bg++)
         if (workers[bg].cur && workers[bg].deadline) {
             double left = workers[bg].deadline - t;

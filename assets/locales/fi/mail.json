@@ -930,5 +930,10 @@
   "unsub.none": "Tämä viesti ei tarjoa tapaa perua tilausta.",
   "unsub.notCached": "Avaa viesti ensin, jotta Mail voi lukea sen.",
   "voice.read": "Lue ääneen",
-  "voice.stop": "Pysäytä"
+  "voice.stop": "Pysäytä",
+  "dictate.start": "Sanele",
+  "dictate.stop": "Pysäytä",
+  "dictate.listening": "Kuunnellaan… {time}",
+  "dictate.transcribing": "Kirjoitetaan…",
+  "dictate.cancel": "Peruuta"
 }

@@ -930,5 +930,10 @@
   "unsub.none": "Questo messaggio non offre modi per annullare l'iscrizione.",
   "unsub.notCached": "Apri prima il messaggio così Mail può leggerlo.",
   "voice.read": "Leggi ad alta voce",
-  "voice.stop": "Ferma"
+  "voice.stop": "Ferma",
+  "dictate.start": "Detta",
+  "dictate.stop": "Ferma",
+  "dictate.listening": "In ascolto… {time}",
+  "dictate.transcribing": "Trascrizione…",
+  "dictate.cancel": "Annulla"
 }

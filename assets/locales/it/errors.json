@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Impossibile verificare la chiave: non è stato possibile leggere la cartella. Riprova quando l’account è collegato.",
   "cloud.kitFolderMissing": "Questo account non ha una cartella cifrata nella posizione indicata dal kit. Scegli l’account in cui si trova la cartella.",
   "cloud.kitWrongProvider": "La cartella del kit si trova in un altro tipo di account.",
-  "cloud.kitGone": "Il file del kit non c’è più, oppure è stato modificato."
+  "cloud.kitGone": "Il file del kit non c’è più, oppure è stato modificato.",
+  "voice.failed": "Impossibile leggere il testo ad alta voce",
+  "voice.dictateBusy": "È in corso un'altra dettatura. Fermala prima.",
+  "voice.dictateNoModel": "La dettatura richiede un modello Whisper: Impostazioni → IA → Orecchio",
+  "voice.dictateRestricted": "Una restrizione blocca il microfono",
+  "voice.dictateFailed": "Impossibile avviare la dettatura"
 }

@@ -57,6 +57,10 @@ int  brokermail_wants_write(int conn);                         /* output queued 
 void brokerspell_handle(int conn, int fd, uint32_t reqid, int op, char *payload, uint32_t len);
 void brokerspell_conn_closed(int conn);
 
+/* ---- brokervoice.c: reading aloud and dictation for the isolated system apps (BOP_VOICE) ---- */
+void brokervoice_handle(int conn, int fd, uint32_t reqid, char *payload, uint32_t len);
+void brokervoice_conn_closed(int conn);
+
 /* ---- brokercam.c: the camera of isolated apps ---- */
 void brokercam_handle(int conn, int fd, uint32_t reqid, const char *payload, uint32_t len);
 int  brokercam_pick_result(uint32_t reqid, const char *path);   /* 1 if it was a camera save */

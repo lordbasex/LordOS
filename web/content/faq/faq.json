@@ -1278,6 +1278,19 @@
           }
         },
         {
+          "id": "dictation",
+          "q": {
+            "en": "Can I dictate instead of typing?",
+            "es": "¿Puedo dictar en vez de escribir?",
+            "pt": "Posso ditar em vez de digitar?"
+          },
+          "a": {
+            "en": "In development, for 0.8.9.6.4: Mail's compose window has a Dictate button. Press it, speak, press Stop, and what you said is written at the cursor, in your interface's language. It runs Whisper on your computer, without the internet, in a sandboxed helper (lord-stt): LordOS owns the microphone only while it listens and Mail gets the text, never the audio. It needs a Whisper model, downloaded in Settings → AI → Ear (Base 148 MB, Small 488 MB or Large v3 Turbo 574 MB). An AI agent can never start it.",
+            "es": "En desarrollo, para la 0.8.9.6.4: la ventana de redacción de Correo tiene un botón Dictar. Lo tocás, hablás, tocás Detener, y lo que dijiste queda escrito donde está el cursor, en el idioma de tu interfaz. Usa Whisper en tu computadora, sin internet, en un auxiliar aislado (lord-stt): LordOS tiene el micrófono solo mientras escucha y Correo recibe el texto, nunca el audio. Necesita un modelo Whisper, que se descarga en Ajustes → Inteligencia artificial → Oído (Base 148 MB, Small 488 MB o Large v3 Turbo 574 MB). Un agente de IA nunca puede empezarlo.",
+            "pt": "Em desenvolvimento, para a 0.8.9.6.4: a janela de escrita do E-mail tem um botão Ditar. Você toca, fala, toca Parar, e o que disse fica escrito onde está o cursor, no idioma da sua interface. Usa o Whisper no seu computador, sem internet, num auxiliar isolado (lord-stt): o LordOS tem o microfone só enquanto escuta e o E-mail recebe o texto, nunca o áudio. Precisa de um modelo Whisper, baixado em Ajustes → Inteligência artificial → Ouvido (Base 148 MB, Small 488 MB ou Large v3 Turbo 574 MB). Um agente de IA nunca pode iniciá-lo."
+          }
+        },
+        {
           "id": "personal-voice",
           "q": {
             "en": "Can it speak with my own voice?",

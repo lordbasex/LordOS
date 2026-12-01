@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "A kulcsot nem sikerült ellenőrizni: a mappát nem sikerült beolvasni. Próbálja újra, amikor a fiók csatlakozik.",
   "cloud.kitFolderMissing": "Ebben a fiókban nincs titkosított mappa a csomagban megadott helyen. Válassza ki a fiókot, amelyben a mappa van.",
   "cloud.kitWrongProvider": "A csomag mappája egy másik fajta fiókban van.",
-  "cloud.kitGone": "A csomagfájl már nincs ott, vagy módosították."
+  "cloud.kitGone": "A csomagfájl már nincs ott, vagy módosították.",
+  "voice.failed": "Nem sikerült felolvasni a szöveget",
+  "voice.dictateBusy": "Egy másik diktálás folyamatban van. Előbb állítsd le.",
+  "voice.dictateNoModel": "A diktáláshoz Whisper-modell kell: Beállítások → MI → Fül",
+  "voice.dictateRestricted": "Egy korlátozás letiltja a mikrofont",
+  "voice.dictateFailed": "Nem sikerült elindítani a diktálást"
 }

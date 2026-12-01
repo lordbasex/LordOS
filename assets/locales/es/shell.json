@@ -980,5 +980,13 @@
   "window.keyMove": "Mové con las flechas (Mayús: pasos cortos). Intro para terminar, Esc para cancelar",
   "window.keySize": "Cambiá el tamaño con las flechas (Mayús: pasos cortos). Intro para terminar, Esc para cancelar",
   "shortcuts.windowMenu": "Abrir el menú de la ventana",
-  "ws.window.pin": "Fijar en esta actividad"
+  "ws.window.pin": "Fijar en esta actividad",
+  "voice.dictate.noPermission": "El dictado necesita permiso para usar el micrófono",
+  "voice.dictate.hands": "Solo vos podés empezar un dictado: nunca la entrada de un agente de IA",
+  "voice.dictate.noModel": "El dictado necesita un modelo Whisper: Ajustes → Inteligencia artificial → Oído",
+  "voice.dictate.busy": "Hay otro dictado en curso",
+  "voice.dictate.restricted": "Una restricción bloquea el micrófono",
+  "voice.dictate.noMicrophone": "No hay micrófono disponible",
+  "voice.dictate.timeout": "Escribir el dictado tardó demasiado",
+  "voice.dictate.failed": "No se pudo escribir el dictado"
 }

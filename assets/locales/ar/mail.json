@@ -978,5 +978,10 @@
   "unsub.none": "لا تقدّم هذه الرسالة طريقة لإلغاء الاشتراك.",
   "unsub.notCached": "افتح الرسالة أولًا ليتمكن Mail من قراءتها.",
   "voice.read": "اقرأ بصوت عالٍ",
-  "voice.stop": "إيقاف"
+  "voice.stop": "إيقاف",
+  "dictate.start": "إملاء",
+  "dictate.stop": "إيقاف",
+  "dictate.listening": "يستمع… {time}",
+  "dictate.transcribing": "تجري الكتابة…",
+  "dictate.cancel": "إلغاء"
 }

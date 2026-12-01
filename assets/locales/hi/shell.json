@@ -980,5 +980,13 @@
   "window.keyMove": "तीर कुंजियों से ले जाएँ (Shift: छोटे कदम)। पूरा करने के लिए Enter, रद्द करने के लिए Esc",
   "window.keySize": "तीर कुंजियों से आकार बदलें (Shift: छोटे कदम)। पूरा करने के लिए Enter, रद्द करने के लिए Esc",
   "shortcuts.windowMenu": "विंडो मेनू खोलें",
-  "ws.window.pin": "इस गतिविधि में पिन करें"
+  "ws.window.pin": "इस गतिविधि में पिन करें",
+  "voice.dictate.noPermission": "डिक्टेशन के लिए माइक्रोफ़ोन इस्तेमाल करने की अनुमति चाहिए",
+  "voice.dictate.hands": "डिक्टेशन सिर्फ़ आप शुरू कर सकते हैं: कभी किसी AI एजेंट का इनपुट नहीं",
+  "voice.dictate.noModel": "डिक्टेशन के लिए Whisper मॉडल चाहिए: सेटिंग्स → AI → कान",
+  "voice.dictate.busy": "एक और डिक्टेशन चल रहा है",
+  "voice.dictate.restricted": "एक प्रतिबंध माइक्रोफ़ोन को रोक रहा है",
+  "voice.dictate.noMicrophone": "कोई माइक्रोफ़ोन उपलब्ध नहीं",
+  "voice.dictate.timeout": "डिक्टेशन लिखने में बहुत समय लगा",
+  "voice.dictate.failed": "डिक्टेशन नहीं लिखा जा सका"
 }

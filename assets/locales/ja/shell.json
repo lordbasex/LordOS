@@ -973,5 +973,13 @@
   "window.keyMove": "矢印キーで移動（Shift: 小さく）。Enter で完了、Esc で取り消し",
   "window.keySize": "矢印キーでサイズ変更（Shift: 小さく）。Enter で完了、Esc で取り消し",
   "shortcuts.windowMenu": "ウインドウメニューを開く",
-  "ws.window.pin": "このアクティビティに固定"
+  "ws.window.pin": "このアクティビティに固定",
+  "voice.dictate.noPermission": "音声入力にはマイクの使用許可が必要です",
+  "voice.dictate.hands": "音声入力を開始できるのはあなただけです。AI エージェントの入力では開始できません",
+  "voice.dictate.noModel": "音声入力には Whisper モデルが必要です：設定 → AI → 耳",
+  "voice.dictate.busy": "別の音声入力が進行中です",
+  "voice.dictate.restricted": "制限によりマイクがブロックされています",
+  "voice.dictate.noMicrophone": "利用できるマイクがありません",
+  "voice.dictate.timeout": "音声入力の書き起こしに時間がかかりすぎました",
+  "voice.dictate.failed": "音声入力を書き起こせませんでした"
 }

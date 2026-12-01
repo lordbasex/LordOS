@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Não foi possível verificar a chave: a pasta não pôde ser lida. Tente de novo quando a conta estiver conectada.",
   "cloud.kitFolderMissing": "Esta conta não tem uma pasta criptografada no local do kit. Escolha a conta em que a pasta está.",
   "cloud.kitWrongProvider": "A pasta do kit está em outro tipo de conta.",
-  "cloud.kitGone": "O arquivo do kit não está mais lá, ou foi alterado."
+  "cloud.kitGone": "O arquivo do kit não está mais lá, ou foi alterado.",
+  "voice.failed": "Não foi possível ler o texto em voz alta",
+  "voice.dictateBusy": "Há outro ditado em andamento. Pare-o primeiro.",
+  "voice.dictateNoModel": "O ditado precisa de um modelo Whisper: Ajustes → Inteligência artificial → Ouvido",
+  "voice.dictateRestricted": "Uma restrição bloqueia o microfone",
+  "voice.dictateFailed": "Não foi possível iniciar o ditado"
 }

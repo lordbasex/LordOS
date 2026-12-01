@@ -1001,5 +1001,10 @@
   "cloud.kitCantVerify": "Nepavyko patikrinti rakto: nepavyko perskaityti aplanko. Bandykite dar kartą, kai paskyra bus prijungta.",
   "cloud.kitFolderMissing": "Šioje paskyroje nėra šifruoto aplanko rinkinyje nurodytoje vietoje. Pasirinkite paskyrą, kurioje yra aplankas.",
   "cloud.kitWrongProvider": "Rinkinio aplankas yra kitos rūšies paskyroje.",
-  "cloud.kitGone": "Rinkinio failo ten nebėra arba jis buvo pakeistas."
+  "cloud.kitGone": "Rinkinio failo ten nebėra arba jis buvo pakeistas.",
+  "voice.failed": "Nepavyko perskaityti teksto balsu",
+  "voice.dictateBusy": "Vyksta kitas diktavimas. Pirmiausia jį sustabdykite.",
+  "voice.dictateNoModel": "Diktavimui reikia Whisper modelio: Nustatymai → DI → Ausis",
+  "voice.dictateRestricted": "Apribojimas blokuoja mikrofoną",
+  "voice.dictateFailed": "Nepavyko pradėti diktavimo"
 }

@@ -987,5 +987,13 @@
   "window.keyMove": "Perkelkite rodyklių klavišais (Shift: maži žingsniai). Enter – baigti, Esc – atšaukti",
   "window.keySize": "Keiskite dydį rodyklių klavišais (Shift: maži žingsniai). Enter – baigti, Esc – atšaukti",
   "shortcuts.windowMenu": "Atverti lango meniu",
-  "ws.window.pin": "Prisegti prie šios veiklos"
+  "ws.window.pin": "Prisegti prie šios veiklos",
+  "voice.dictate.noPermission": "Diktavimui reikia leidimo naudoti mikrofoną",
+  "voice.dictate.hands": "Diktavimą galite pradėti tik jūs: niekada DI agento įvestis",
+  "voice.dictate.noModel": "Diktavimui reikia Whisper modelio: Nustatymai → DI → Ausis",
+  "voice.dictate.busy": "Vyksta kitas diktavimas",
+  "voice.dictate.restricted": "Apribojimas blokuoja mikrofoną",
+  "voice.dictate.noMicrophone": "Nėra prieinamo mikrofono",
+  "voice.dictate.timeout": "Diktavimo užrašymas užtruko per ilgai",
+  "voice.dictate.failed": "Nepavyko užrašyti diktavimo"
 }

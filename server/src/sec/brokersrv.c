@@ -371,6 +371,7 @@ static void drop(AppConn *a) {
     brokerkr_conn_closed((int)(a - apps));
     brokermail_conn_closed((int)(a - apps));
     brokerspell_conn_closed((int)(a - apps));
+    brokervoice_conn_closed((int)(a - apps));
     /* its open prompts and pickers die with it: their fd may be reused by another app */
     for (int i = 0; i < MAX_PENDING; i++) {
         if (pend[i].used && pend[i].fd == a->fd) pend[i].used = 0;
@@ -821,6 +822,9 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     case BOP_SPELL:
     case BOP_WRITING:
         brokerspell_handle((int)(a - apps), fd, h->reqid, (int)h->op, payload, h->len);
+        break;
+    case BOP_VOICE:
+        brokervoice_handle((int)(a - apps), fd, h->reqid, payload, h->len);
         break;
     default:
         send_reply(fd, h->reqid, BST_ERROR, NULL, 0);

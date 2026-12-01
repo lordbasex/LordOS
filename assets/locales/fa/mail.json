@@ -930,5 +930,10 @@
   "unsub.none": "این پیام راهی برای لغو اشتراک ندارد.",
   "unsub.notCached": "اول پیام را باز کنید تا Mail بتواند آن را بخواند.",
   "voice.read": "بلند خواندن",
-  "voice.stop": "توقف"
+  "voice.stop": "توقف",
+  "dictate.start": "دیکته",
+  "dictate.stop": "توقف",
+  "dictate.listening": "در حال شنیدن… {time}",
+  "dictate.transcribing": "در حال نوشتن…",
+  "dictate.cancel": "لغو"
 }

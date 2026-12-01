@@ -930,5 +930,10 @@
   "unsub.none": "Walang paraan para mag-unsubscribe sa mensaheng ito.",
   "unsub.notCached": "Buksan muna ang mensahe para mabasa ito ng Mail.",
   "voice.read": "Basahin nang malakas",
-  "voice.stop": "Ihinto"
+  "voice.stop": "Ihinto",
+  "dictate.start": "Mag-dictate",
+  "dictate.stop": "Ihinto",
+  "dictate.listening": "Nakikinig… {time}",
+  "dictate.transcribing": "Isinusulat…",
+  "dictate.cancel": "Kanselahin"
 }

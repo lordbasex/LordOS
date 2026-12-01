@@ -980,5 +980,13 @@
   "window.keyMove": "Mozgassa a nyílbillentyűkkel (Shift: kis lépések). Enter a befejezéshez, Esc a megszakításhoz",
   "window.keySize": "Méretezze a nyílbillentyűkkel (Shift: kis lépések). Enter a befejezéshez, Esc a megszakításhoz",
   "shortcuts.windowMenu": "Az ablakmenü megnyitása",
-  "ws.window.pin": "Rögzítés ehhez a tevékenységhez"
+  "ws.window.pin": "Rögzítés ehhez a tevékenységhez",
+  "voice.dictate.noPermission": "A diktáláshoz engedély kell a mikrofon használatára",
+  "voice.dictate.hands": "Csak te indíthatsz diktálást: soha egy MI-ügynök bevitele",
+  "voice.dictate.noModel": "A diktáláshoz Whisper-modell kell: Beállítások → MI → Fül",
+  "voice.dictate.busy": "Egy másik diktálás folyamatban van",
+  "voice.dictate.restricted": "Egy korlátozás letiltja a mikrofont",
+  "voice.dictate.noMicrophone": "Nincs elérhető mikrofon",
+  "voice.dictate.timeout": "A diktálás leírása túl sokáig tartott",
+  "voice.dictate.failed": "Nem sikerült leírni a diktálást"
 }

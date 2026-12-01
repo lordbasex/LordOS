@@ -47,6 +47,33 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     `graphgate.h`, `server/mk/msgraph.mk`, `apps/mail/MsSettings.jsx`, `apps/mail/msmodel.js`; tests
     `build/graph-test` (converters, links, rules, replies, scheduled send, a fuzz loop; ASan in `make mail-asan`),
     cases in `build/mailc-test` and `build/brokermail-test`, and `tests/mail_ms_model_test.mjs`.
+- **Dictation with Whisper, in development (approved by the maintainer on 2026-11-30; docs/VOICE.md "Dictation").**
+  - **Mail's Dictate** (compose window, next to the subject; `apps/mail/Dictate.jsx`): asks for Mail's microphone
+    permission with the system's prompt, listens until Stop or two minutes, and writes what was said at the caret in the
+    interface's language, with a space and a capital letter where a sentence needs them (`sdk/dictatemodel.js`
+    `insertDictation`). The button is person-only (handsDeny).
+  - **lord-server owns the microphone** (`server/src/stt/dictate.c`): its own capture stream (`media/maudio.c`, the
+    privacy indicator on), open only while listening, resampled to 16 kHz in its memory, wiped as soon as the text is
+    written; one dictation at a time in the session; refused while an AI agent owns the input, refused or stopped by a
+    microphone restriction (`FW_R_NO_MIC`).
+  - **`lord-stt`** (`server/src/stt/lordstt.c`, `server/mk/stt.mk`): a new sandboxed helper, the only binary that links
+    whisper.cpp (v1.9.5, pinned by `tools/stt/fetch-whispercpp.sh`; CPU, every x86-64 variant as a ggml module in
+    `/usr/lib/lordos/lib/stt`). One job per run, only descriptors: the request line, the model read-only, the audio as a
+    sealed memfd of floats, an empty memfd for the text; `sandbox_apply_helper` (scope `lordos-stt`, 3 GB) and
+    `alarm(300)` before it reads anything; lord-server reads its one answer line strictly (`src/stt/sttproto.c`) and
+    cleans the text again.
+  - **Settings → AI → Ear** is no longer "coming soon": Whisper Base (148 MB), Small (488 MB, recommended) and Large v3
+    Turbo (574 MB) install and remove as the `lordos-ai-whisper-*` packages (`tools/stt/build-model-debs.sh`: whisper.cpp's
+    own files at a pinned Hugging Face revision, size and SHA-256 checked, each run through lord-stt on whisper.cpp's
+    sample before it is packaged); the Ear counts as one of Lumo's pieces when a model is installed.
+  - **Reading aloud in isolated system apps** (`BOP_VOICE`, `server/src/sec/brokervoice.c`, `server/src/ui/js_brokervoice.c`):
+    `lord.voice` speak, stop, pause, replay, state and levels over the broker, each about the reading that app started
+    only, plus dictation's verbs; a third-party app is refused. Mail's Read Aloud now shows in the isolated Mail too.
+  - Strings in all 35 languages (errors, shell, mail, settings). Tests: `stt-proto-test` (967 checks, the lines fuzzed
+    200,000 times), `brokervoice-test` (55), `dictate_model_test.mjs` (74), `ai_store_test.mjs` (the Ear),
+    `stt_test.sh` (whisper.cpp's sample heard through the real helper with a model, every refusal, the sandbox of a
+    running lord-stt). Not tested yet with a microphone in a real Mail session.
+
 - **Rules, inbox care and voice in Mail, in development (Mail roadmap stage 6; approved by the maintainer on 2026-11-30,
   docs/MAIL.md "Rules, inbox care and voice").**
   - **Rules** (Settings → Rules): conditions (From, To or Cc, Subject, Text, Anywhere, attachments, mailing list; contains,

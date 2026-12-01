@@ -987,5 +987,13 @@
   "window.keyMove": "Перемещайте стрелками (Shift: мелкие шаги). Enter — готово, Esc — отмена",
   "window.keySize": "Меняйте размер стрелками (Shift: мелкие шаги). Enter — готово, Esc — отмена",
   "shortcuts.windowMenu": "Открыть меню окна",
-  "ws.window.pin": "Закрепить в этой активности"
+  "ws.window.pin": "Закрепить в этой активности",
+  "voice.dictate.noPermission": "Для диктовки нужно разрешение на микрофон",
+  "voice.dictate.hands": "Начать диктовку можете только вы: никогда ввод ИИ-агента",
+  "voice.dictate.noModel": "Для диктовки нужна модель Whisper: Настройки → ИИ → Уши",
+  "voice.dictate.busy": "Идёт другая диктовка",
+  "voice.dictate.restricted": "Ограничение блокирует микрофон",
+  "voice.dictate.noMicrophone": "Нет доступного микрофона",
+  "voice.dictate.timeout": "Запись диктовки заняла слишком много времени",
+  "voice.dictate.failed": "Не удалось записать диктовку"
 }

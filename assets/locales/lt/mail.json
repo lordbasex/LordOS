@@ -942,5 +942,10 @@
   "unsub.none": "Šis laiškas nesiūlo būdo atsisakyti prenumeratos.",
   "unsub.notCached": "Pirmiausia atidarykite laišką, kad Mail galėtų jį perskaityti.",
   "voice.read": "Skaityti garsiai",
-  "voice.stop": "Sustabdyti"
+  "voice.stop": "Sustabdyti",
+  "dictate.start": "Diktuoti",
+  "dictate.stop": "Stabdyti",
+  "dictate.listening": "Klausomasi… {time}",
+  "dictate.transcribing": "Užrašoma…",
+  "dictate.cancel": "Atšaukti"
 }

@@ -918,5 +918,10 @@
   "unsub.none": "Pesan ini tidak menawarkan cara berhenti berlangganan.",
   "unsub.notCached": "Buka pesan dulu agar Mail dapat membacanya.",
   "voice.read": "Bacakan",
-  "voice.stop": "Berhenti"
+  "voice.stop": "Berhenti",
+  "dictate.start": "Dikte",
+  "dictate.stop": "Berhenti",
+  "dictate.listening": "Mendengarkan… {time}",
+  "dictate.transcribing": "Menulis…",
+  "dictate.cancel": "Batal"
 }

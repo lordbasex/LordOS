@@ -973,5 +973,13 @@
   "window.keyMove": "ย้ายด้วยปุ่มลูกศร (Shift: ทีละน้อย) Enter เพื่อเสร็จ, Esc เพื่อยกเลิก",
   "window.keySize": "ปรับขนาดด้วยปุ่มลูกศร (Shift: ทีละน้อย) Enter เพื่อเสร็จ, Esc เพื่อยกเลิก",
   "shortcuts.windowMenu": "เปิดเมนูหน้าต่าง",
-  "ws.window.pin": "ปักหมุดในกิจกรรมนี้"
+  "ws.window.pin": "ปักหมุดในกิจกรรมนี้",
+  "voice.dictate.noPermission": "การบอกให้พิมพ์ต้องได้รับอนุญาตให้ใช้ไมโครโฟน",
+  "voice.dictate.hands": "มีเพียงคุณที่เริ่มการบอกให้พิมพ์ได้: ไม่ใช่อินพุตของเอเจนต์ AI",
+  "voice.dictate.noModel": "การบอกให้พิมพ์ต้องใช้โมเดล Whisper: การตั้งค่า → AI → หู",
+  "voice.dictate.busy": "มีการบอกให้พิมพ์อื่นกำลังทำงานอยู่",
+  "voice.dictate.restricted": "ข้อจำกัดบล็อกไมโครโฟน",
+  "voice.dictate.noMicrophone": "ไม่มีไมโครโฟน",
+  "voice.dictate.timeout": "การเขียนคำที่บอกใช้เวลานานเกินไป",
+  "voice.dictate.failed": "ไม่สามารถเขียนคำที่บอกได้"
 }

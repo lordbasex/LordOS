@@ -918,5 +918,10 @@
   "unsub.none": "Thư này không có cách hủy đăng ký.",
   "unsub.notCached": "Hãy mở thư trước để Mail có thể đọc.",
   "voice.read": "Đọc to",
-  "voice.stop": "Dừng"
+  "voice.stop": "Dừng",
+  "dictate.start": "Đọc chính tả",
+  "dictate.stop": "Dừng",
+  "dictate.listening": "Đang nghe… {time}",
+  "dictate.transcribing": "Đang chép…",
+  "dictate.cancel": "Hủy"
 }

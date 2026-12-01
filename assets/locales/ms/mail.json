@@ -918,5 +918,10 @@
   "unsub.none": "Mesej ini tidak menawarkan cara untuk berhenti melanggan.",
   "unsub.notCached": "Buka mesej dahulu supaya Mail dapat membacanya.",
   "voice.read": "Baca dengan kuat",
-  "voice.stop": "Henti"
+  "voice.stop": "Henti",
+  "dictate.start": "Imlak",
+  "dictate.stop": "Henti",
+  "dictate.listening": "Mendengar… {time}",
+  "dictate.transcribing": "Menulis…",
+  "dictate.cancel": "Batal"
 }

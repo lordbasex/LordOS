@@ -980,5 +980,13 @@
   "window.keyMove": "Move with the arrow keys (Shift: small steps). Enter to finish, Esc to cancel",
   "window.keySize": "Resize with the arrow keys (Shift: small steps). Enter to finish, Esc to cancel",
   "shortcuts.windowMenu": "Open the window menu",
-  "ws.window.pin": "Pin to this activity"
+  "ws.window.pin": "Pin to this activity",
+  "voice.dictate.noPermission": "Dictation needs permission to use the microphone",
+  "voice.dictate.hands": "Only you can start dictation: an AI agent's input never can",
+  "voice.dictate.noModel": "Dictation needs a Whisper model: Settings → AI → Ear",
+  "voice.dictate.busy": "Another dictation is in progress",
+  "voice.dictate.restricted": "The microphone is blocked by a restriction",
+  "voice.dictate.noMicrophone": "No microphone available",
+  "voice.dictate.timeout": "Writing down the dictation took too long",
+  "voice.dictate.failed": "Couldn't write down the dictation"
 }

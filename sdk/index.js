@@ -35,6 +35,8 @@ export { speak, stopSpeaking, pauseSpeaking, replaySpeaking, closePlayer, saveSp
 export { VOICE_LANGS, VOICES, voiceLabel, voicePackage, modelPackage, hasVoice, PREVIEWS_PACKAGE } from './voicecatalog.js';
 export { parseWav, levelDb, quietEnough, roomCheck, takeName, trimSilence, joinPhrases, phraseDone } from './voicerecmodel.js';
 export { scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoiceConf, addOwnVoice, removeOwnVoice, ownVoiceName } from './voicemanager.js';
+export { dictation, dictationAvailable, dictationModels, startDictation, stopDictation, cancelDictation } from './dictation.js';   // speaking instead of typing (lord-stt; docs/VOICE.md "Dictation")
+export { dictateLang, dictateView, dictateClock, insertDictation, dictateErrorKey, DICTATE_MAX_SECONDS } from './dictatemodel.js';
 // Sentinela, the process guard (docs/SENTINELA.md): its models, its rules and its session service
 export { LLM_MODELS, ENGINE_PACKAGE, llmModel, packagesForModel, llmPackageOk } from './llmcatalog.js';
 export { TRIGGERS, ACTIONS, SENTINELA_DEFAULTS, factLines, presentAlert, INVESTIGATE_ACTIONS, RISKS } from './sentinelamodel.js';

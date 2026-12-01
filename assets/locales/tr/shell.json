@@ -980,5 +980,13 @@
   "window.keyMove": "Ok tuşlarıyla taşıyın (Shift: küçük adımlar). Bitirmek için Enter, iptal için Esc",
   "window.keySize": "Ok tuşlarıyla boyutlandırın (Shift: küçük adımlar). Bitirmek için Enter, iptal için Esc",
   "shortcuts.windowMenu": "Pencere menüsünü aç",
-  "ws.window.pin": "Bu etkinliğe sabitle"
+  "ws.window.pin": "Bu etkinliğe sabitle",
+  "voice.dictate.noPermission": "Dikte için mikrofonu kullanma izni gerekir",
+  "voice.dictate.hands": "Dikteyi yalnızca siz başlatabilirsiniz: asla bir YZ ajanının girdisi değil",
+  "voice.dictate.noModel": "Dikte için bir Whisper modeli gerekir: Ayarlar → Yapay Zekâ → Kulak",
+  "voice.dictate.busy": "Başka bir dikte sürüyor",
+  "voice.dictate.restricted": "Bir kısıtlama mikrofonu engelliyor",
+  "voice.dictate.noMicrophone": "Kullanılabilir mikrofon yok",
+  "voice.dictate.timeout": "Diktenin yazılması çok uzun sürdü",
+  "voice.dictate.failed": "Dikte yazılamadı"
 }

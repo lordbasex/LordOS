@@ -980,5 +980,13 @@
   "window.keyMove": "Mova com as setas (Shift: passos curtos). Enter para terminar, Esc para cancelar",
   "window.keySize": "Redimensione com as setas (Shift: passos curtos). Enter para terminar, Esc para cancelar",
   "shortcuts.windowMenu": "Abrir o menu da janela",
-  "ws.window.pin": "Fixar nesta atividade"
+  "ws.window.pin": "Fixar nesta atividade",
+  "voice.dictate.noPermission": "O ditado precisa de permissão para usar o microfone",
+  "voice.dictate.hands": "Só você pode iniciar um ditado: nunca a entrada de um agente de IA",
+  "voice.dictate.noModel": "O ditado precisa de um modelo Whisper: Ajustes → Inteligência artificial → Ouvido",
+  "voice.dictate.busy": "Há outro ditado em andamento",
+  "voice.dictate.restricted": "Uma restrição bloqueia o microfone",
+  "voice.dictate.noMicrophone": "Nenhum microfone disponível",
+  "voice.dictate.timeout": "Escrever o ditado demorou demais",
+  "voice.dictate.failed": "Não foi possível escrever o ditado"
 }

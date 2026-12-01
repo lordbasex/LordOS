@@ -999,5 +999,10 @@
   "cloud.kitCantVerify": "無法檢查金鑰：無法讀取資料夾。請在帳號連線後再試一次。",
   "cloud.kitFolderMissing": "此帳號中，復原套件所指的位置沒有加密資料夾。請選擇資料夾所在的帳號。",
   "cloud.kitWrongProvider": "復原套件的資料夾位於另一種類型的帳號中。",
-  "cloud.kitGone": "復原套件檔案已不在原處，或已被修改。"
+  "cloud.kitGone": "復原套件檔案已不在原處，或已被修改。",
+  "voice.failed": "無法朗讀文字",
+  "voice.dictateBusy": "另一個聽寫正在進行。請先停止它。",
+  "voice.dictateNoModel": "聽寫需要一個 Whisper 模型：設定 → AI → 耳朵",
+  "voice.dictateRestricted": "某項限制封鎖了麥克風",
+  "voice.dictateFailed": "無法開始聽寫"
 }

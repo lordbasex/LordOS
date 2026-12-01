@@ -195,9 +195,9 @@ real model and mailbox.
 
 **In development (2026-11-30, branch feat/mail-stage6):** the rules editor (conditions, exceptions, actions, Test on the
 Last 30 Days, on new mail or Run Now, a rule written in words), automatic replies for IMAP accounts, one-click
-unsubscribe and Inbox Care, focus mode, Read Aloud, and Lumo's `rule` and `unsubscribe` commands are built. Dictation
-waits for a speech recognition engine (none in LordOS yet); Read Aloud isn't offered while Mail runs isolated. Both
-approvals given on 2026-11-30. Details in docs/MAIL.md, "Rules, inbox care and voice".
+unsubscribe and Inbox Care, focus mode, Read Aloud, and Lumo's `rule` and `unsubscribe` commands are built. Dictate (lord-stt,
+Whisper; docs/VOICE.md "Dictation") and Read Aloud in the isolated Mail (`BOP_VOICE`) followed on branch feat/voice-stt,
+with their approvals of 2026-11-30. Details in docs/MAIL.md, "Rules, inbox care and voice".
 
 - **The rules editor:**
   - conditions, exceptions and actions;

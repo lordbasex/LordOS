@@ -980,5 +980,13 @@
   "window.keyMove": "Hamisha kwa vitufe vya mishale (Shift: hatua ndogo). Enter kumaliza, Esc kughairi",
   "window.keySize": "Badilisha ukubwa kwa vitufe vya mishale (Shift: hatua ndogo). Enter kumaliza, Esc kughairi",
   "shortcuts.windowMenu": "Fungua menyu ya dirisha",
-  "ws.window.pin": "Bandika kwenye shughuli hii"
+  "ws.window.pin": "Bandika kwenye shughuli hii",
+  "voice.dictate.noPermission": "Imla inahitaji ruhusa ya kutumia maikrofoni",
+  "voice.dictate.hands": "Ni wewe tu unayeweza kuanza imla: kamwe si ingizo la wakala wa AI",
+  "voice.dictate.noModel": "Imla inahitaji modeli ya Whisper: Mipangilio → AI → Sikio",
+  "voice.dictate.busy": "Imla nyingine inaendelea",
+  "voice.dictate.restricted": "Kizuizi kinazuia maikrofoni",
+  "voice.dictate.noMicrophone": "Hakuna maikrofoni",
+  "voice.dictate.timeout": "Kuandika imla kulichukua muda mrefu mno",
+  "voice.dictate.failed": "Imla haikuweza kuandikwa"
 }

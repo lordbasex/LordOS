@@ -930,5 +930,10 @@
   "unsub.none": "Aquest missatge no ofereix cap manera de donar-se de baixa.",
   "unsub.notCached": "Obriu primer el missatge perquè Mail el pugui llegir.",
   "voice.read": "Llegeix en veu alta",
-  "voice.stop": "Atura"
+  "voice.stop": "Atura",
+  "dictate.start": "Dictar",
+  "dictate.stop": "Atura",
+  "dictate.listening": "Escoltant… {time}",
+  "dictate.transcribing": "Escrivint…",
+  "dictate.cancel": "Cancel·la"
 }

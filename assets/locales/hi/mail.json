@@ -930,5 +930,10 @@
   "unsub.none": "इस संदेश में सदस्यता छोड़ने का कोई तरीका नहीं है।",
   "unsub.notCached": "पहले संदेश खोलें ताकि Mail उसे पढ़ सके।",
   "voice.read": "ज़ोर से पढ़ें",
-  "voice.stop": "रोकें"
+  "voice.stop": "रोकें",
+  "dictate.start": "डिक्टेट करें",
+  "dictate.stop": "रोकें",
+  "dictate.listening": "सुन रहा है… {time}",
+  "dictate.transcribing": "लिख रहा है…",
+  "dictate.cancel": "रद्द करें"
 }

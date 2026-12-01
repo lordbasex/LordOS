@@ -1001,5 +1001,10 @@
   "cloud.kitCantVerify": "Nie udało się sprawdzić klucza: nie udało się odczytać folderu. Spróbuj ponownie, gdy konto będzie połączone.",
   "cloud.kitFolderMissing": "To konto nie ma zaszyfrowanego folderu w miejscu wskazanym w zestawie. Wybierz konto, na którym jest folder.",
   "cloud.kitWrongProvider": "Folder z zestawu jest na koncie innego rodzaju.",
-  "cloud.kitGone": "Pliku zestawu już tam nie ma albo został zmieniony."
+  "cloud.kitGone": "Pliku zestawu już tam nie ma albo został zmieniony.",
+  "voice.failed": "Nie udało się odczytać tekstu na głos",
+  "voice.dictateBusy": "Trwa inne dyktowanie. Najpierw je zatrzymaj.",
+  "voice.dictateNoModel": "Dyktowanie wymaga modelu Whisper: Ustawienia → AI → Ucho",
+  "voice.dictateRestricted": "Ograniczenie blokuje mikrofon",
+  "voice.dictateFailed": "Nie udało się rozpocząć dyktowania"
 }

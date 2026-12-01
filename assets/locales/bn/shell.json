@@ -980,5 +980,13 @@
   "window.keyMove": "তীর কী দিয়ে সরান (Shift: ছোট ধাপ)। শেষ করতে Enter, বাতিল করতে Esc",
   "window.keySize": "তীর কী দিয়ে আকার বদলান (Shift: ছোট ধাপ)। শেষ করতে Enter, বাতিল করতে Esc",
   "shortcuts.windowMenu": "উইন্ডো মেনু খুলুন",
-  "ws.window.pin": "এই কার্যকলাপে পিন করুন"
+  "ws.window.pin": "এই কার্যকলাপে পিন করুন",
+  "voice.dictate.noPermission": "ডিক্টেশনের জন্য মাইক্রোফোন ব্যবহারের অনুমতি লাগবে",
+  "voice.dictate.hands": "শুধু আপনিই ডিক্টেশন শুরু করতে পারেন: কখনো কোনো AI এজেন্টের ইনপুট নয়",
+  "voice.dictate.noModel": "ডিক্টেশনের জন্য একটি Whisper মডেল লাগবে: সেটিংস → AI → কান",
+  "voice.dictate.busy": "আরেকটি ডিক্টেশন চলছে",
+  "voice.dictate.restricted": "একটি বিধিনিষেধ মাইক্রোফোন আটকে রেখেছে",
+  "voice.dictate.noMicrophone": "কোনো মাইক্রোফোন নেই",
+  "voice.dictate.timeout": "ডিক্টেশন লিখতে খুব বেশি সময় লাগল",
+  "voice.dictate.failed": "ডিক্টেশন লেখা গেল না"
 }

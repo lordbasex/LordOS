@@ -918,5 +918,10 @@
   "unsub.none": "このメッセージには配信停止の方法がありません。",
   "unsub.notCached": "Mail が読めるように、先にメッセージを開いてください。",
   "voice.read": "読み上げ",
-  "voice.stop": "停止"
+  "voice.stop": "停止",
+  "dictate.start": "音声入力",
+  "dictate.stop": "停止",
+  "dictate.listening": "聞き取り中… {time}",
+  "dictate.transcribing": "書き起こし中…",
+  "dictate.cancel": "キャンセル"
 }

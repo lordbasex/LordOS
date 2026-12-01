@@ -918,5 +918,10 @@
   "unsub.none": "ข้อความนี้ไม่มีวิธียกเลิกการรับ",
   "unsub.notCached": "เปิดข้อความก่อนเพื่อให้ Mail อ่านได้",
   "voice.read": "อ่านออกเสียง",
-  "voice.stop": "หยุด"
+  "voice.stop": "หยุด",
+  "dictate.start": "บอกให้พิมพ์",
+  "dictate.stop": "หยุด",
+  "dictate.listening": "กำลังฟัง… {time}",
+  "dictate.transcribing": "กำลังเขียน…",
+  "dictate.cancel": "ยกเลิก"
 }

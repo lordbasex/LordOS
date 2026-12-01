@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Açar yoxlanıla bilmədi: qovluq oxuna bilmədi. Hesab qoşulanda yenidən cəhd edin.",
   "cloud.kitFolderMissing": "Bu hesabda dəstin göstərdiyi yerdə şifrələnmiş qovluq yoxdur. Qovluğun olduğu hesabı seçin.",
   "cloud.kitWrongProvider": "Dəstin qovluğu başqa növ hesabdadır.",
-  "cloud.kitGone": "Dəst faylı artıq orada deyil və ya dəyişdirilib."
+  "cloud.kitGone": "Dəst faylı artıq orada deyil və ya dəyişdirilib.",
+  "voice.failed": "Mətni səsli oxumaq mümkün olmadı",
+  "voice.dictateBusy": "Başqa diktə davam edir. Əvvəlcə onu dayandırın.",
+  "voice.dictateNoModel": "Diktə üçün Whisper modeli lazımdır: Parametrlər → Süni intellekt → Qulaq",
+  "voice.dictateRestricted": "Məhdudiyyət mikrofonu bloklayır",
+  "voice.dictateFailed": "Diktəni başlatmaq mümkün olmadı"
 }

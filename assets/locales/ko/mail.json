@@ -918,5 +918,10 @@
   "unsub.none": "이 메시지에는 구독 해지 방법이 없습니다.",
   "unsub.notCached": "Mail이 읽을 수 있도록 먼저 메시지를 여세요.",
   "voice.read": "소리 내어 읽기",
-  "voice.stop": "중지"
+  "voice.stop": "중지",
+  "dictate.start": "받아쓰기",
+  "dictate.stop": "중지",
+  "dictate.listening": "듣는 중… {time}",
+  "dictate.transcribing": "적는 중…",
+  "dictate.cancel": "취소"
 }

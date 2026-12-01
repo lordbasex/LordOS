@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "No se pudo comprobar la clave: no se pudo leer la carpeta. Probá de nuevo cuando la cuenta esté conectada.",
   "cloud.kitFolderMissing": "Esta cuenta no tiene una carpeta cifrada en el lugar del kit. Elegí la cuenta donde está la carpeta.",
   "cloud.kitWrongProvider": "La carpeta del kit está en otro tipo de cuenta.",
-  "cloud.kitGone": "El archivo del kit ya no está, o fue modificado."
+  "cloud.kitGone": "El archivo del kit ya no está, o fue modificado.",
+  "voice.failed": "No se pudo leer el texto en voz alta",
+  "voice.dictateBusy": "Hay otro dictado en curso. Detenelo primero.",
+  "voice.dictateNoModel": "El dictado necesita un modelo Whisper: Ajustes → Inteligencia artificial → Oído",
+  "voice.dictateRestricted": "Una restricción bloquea el micrófono",
+  "voice.dictateFailed": "No se pudo empezar el dictado"
 }
