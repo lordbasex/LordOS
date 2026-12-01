@@ -987,5 +987,13 @@
   "window.keyMove": "Przesuwaj strzałkami (Shift: małe kroki). Enter, aby zakończyć, Esc, aby anulować",
   "window.keySize": "Zmieniaj rozmiar strzałkami (Shift: małe kroki). Enter, aby zakończyć, Esc, aby anulować",
   "shortcuts.windowMenu": "Otwórz menu okna",
-  "ws.window.pin": "Przypnij do tej aktywności"
+  "ws.window.pin": "Przypnij do tej aktywności",
+  "voice.dictate.noPermission": "Dyktowanie wymaga zgody na użycie mikrofonu",
+  "voice.dictate.hands": "Tylko ty możesz rozpocząć dyktowanie: nigdy wejście agenta AI",
+  "voice.dictate.noModel": "Dyktowanie wymaga modelu Whisper: Ustawienia → AI → Ucho",
+  "voice.dictate.busy": "Trwa inne dyktowanie",
+  "voice.dictate.restricted": "Ograniczenie blokuje mikrofon",
+  "voice.dictate.noMicrophone": "Brak dostępnego mikrofonu",
+  "voice.dictate.timeout": "Zapisywanie dyktowania trwało zbyt długo",
+  "voice.dictate.failed": "Nie udało się zapisać dyktowania"
 }

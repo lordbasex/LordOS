@@ -849,5 +849,10 @@
   "unsub.none": "Това съобщение не предлага начин за отписване.",
   "unsub.notCached": "Първо отворете съобщението, за да може Mail да го прочете.",
   "voice.read": "Прочети на глас",
-  "voice.stop": "Спри"
+  "voice.stop": "Спри",
+  "dictate.start": "Диктувай",
+  "dictate.stop": "Спри",
+  "dictate.listening": "Слуша… {time}",
+  "dictate.transcribing": "Записва…",
+  "dictate.cancel": "Отказ"
 }

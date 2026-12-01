@@ -861,5 +861,10 @@
   "unsub.none": "Acest mesaj nu oferă nicio cale de dezabonare.",
   "unsub.notCached": "Deschideți mai întâi mesajul ca Mail să-l poată citi.",
   "voice.read": "Citește cu voce tare",
-  "voice.stop": "Oprește"
+  "voice.stop": "Oprește",
+  "dictate.start": "Dictează",
+  "dictate.stop": "Oprește",
+  "dictate.listening": "Ascultă… {time}",
+  "dictate.transcribing": "Se transcrie…",
+  "dictate.cancel": "Anulează"
 }

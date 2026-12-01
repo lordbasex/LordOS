@@ -980,5 +980,13 @@
   "window.keyMove": "Siirrä nuolinäppäimillä (Vaihto: pienet askeleet). Enter lopettaa, Esc peruu",
   "window.keySize": "Muuta kokoa nuolinäppäimillä (Vaihto: pienet askeleet). Enter lopettaa, Esc peruu",
   "shortcuts.windowMenu": "Avaa ikkunavalikko",
-  "ws.window.pin": "Kiinnitä tähän toimintaan"
+  "ws.window.pin": "Kiinnitä tähän toimintaan",
+  "voice.dictate.noPermission": "Sanelu tarvitsee luvan käyttää mikrofonia",
+  "voice.dictate.hands": "Vain sinä voit aloittaa sanelun: ei koskaan tekoälyagentin syöte",
+  "voice.dictate.noModel": "Sanelu tarvitsee Whisper-mallin: Asetukset → Tekoäly → Korva",
+  "voice.dictate.busy": "Toinen sanelu on käynnissä",
+  "voice.dictate.restricted": "Rajoitus estää mikrofonin",
+  "voice.dictate.noMicrophone": "Mikrofonia ei ole saatavilla",
+  "voice.dictate.timeout": "Sanelun kirjoittaminen kesti liian kauan",
+  "voice.dictate.failed": "Sanelua ei voitu kirjoittaa"
 }

@@ -973,5 +973,13 @@
   "window.keyMove": "Di chuyển bằng phím mũi tên (Shift: bước nhỏ). Enter để xong, Esc để hủy",
   "window.keySize": "Đổi kích thước bằng phím mũi tên (Shift: bước nhỏ). Enter để xong, Esc để hủy",
   "shortcuts.windowMenu": "Mở menu cửa sổ",
-  "ws.window.pin": "Ghim vào hoạt động này"
+  "ws.window.pin": "Ghim vào hoạt động này",
+  "voice.dictate.noPermission": "Đọc chính tả cần quyền dùng micrô",
+  "voice.dictate.hands": "Chỉ bạn mới bắt đầu được đọc chính tả: không bao giờ là đầu vào của tác nhân AI",
+  "voice.dictate.noModel": "Đọc chính tả cần một mô hình Whisper: Cài đặt → AI → Tai",
+  "voice.dictate.busy": "Một lần đọc chính tả khác đang chạy",
+  "voice.dictate.restricted": "Một hạn chế đang chặn micrô",
+  "voice.dictate.noMicrophone": "Không có micrô",
+  "voice.dictate.timeout": "Việc chép lại lời đọc mất quá lâu",
+  "voice.dictate.failed": "Không thể chép lại lời đọc"
 }

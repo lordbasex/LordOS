@@ -999,5 +999,10 @@
   "cloud.kitCantVerify": "无法检查密钥：无法读取文件夹。请在账户连接后重试。",
   "cloud.kitFolderMissing": "此账户中，恢复包所指的位置没有加密文件夹。请选择文件夹所在的账户。",
   "cloud.kitWrongProvider": "恢复包的文件夹位于另一种类型的账户中。",
-  "cloud.kitGone": "恢复包文件已不在原处，或已被修改。"
+  "cloud.kitGone": "恢复包文件已不在原处，或已被修改。",
+  "voice.failed": "无法朗读文本",
+  "voice.dictateBusy": "另一个听写正在进行。请先停止它。",
+  "voice.dictateNoModel": "听写需要一个 Whisper 模型：设置 → AI → 耳朵",
+  "voice.dictateRestricted": "某项限制阻止了麦克风",
+  "voice.dictateFailed": "无法开始听写"
 }

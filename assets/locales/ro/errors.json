@@ -1001,5 +1001,10 @@
   "cloud.kitCantVerify": "Cheia nu a putut fi verificată: dosarul nu a putut fi citit. Încercați din nou când contul este conectat.",
   "cloud.kitFolderMissing": "Acest cont nu are un dosar criptat în locul indicat de kit. Alegeți contul în care se află dosarul.",
   "cloud.kitWrongProvider": "Dosarul kitului se află într-un alt tip de cont.",
-  "cloud.kitGone": "Fișierul kitului nu mai este acolo sau a fost modificat."
+  "cloud.kitGone": "Fișierul kitului nu mai este acolo sau a fost modificat.",
+  "voice.failed": "Textul nu a putut fi citit cu voce tare",
+  "voice.dictateBusy": "O altă dictare este în curs. Oprește-o mai întâi.",
+  "voice.dictateNoModel": "Dictarea are nevoie de un model Whisper: Setări → IA → Ureche",
+  "voice.dictateRestricted": "O restricție blochează microfonul",
+  "voice.dictateFailed": "Dictarea nu a putut porni"
 }

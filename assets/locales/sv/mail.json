@@ -849,5 +849,10 @@
   "unsub.none": "Det här meddelandet erbjuder inget sätt att avsluta prenumerationen.",
   "unsub.notCached": "Öppna meddelandet först så att Mail kan läsa det.",
   "voice.read": "Läs upp",
-  "voice.stop": "Stoppa"
+  "voice.stop": "Stoppa",
+  "dictate.start": "Diktera",
+  "dictate.stop": "Stoppa",
+  "dictate.listening": "Lyssnar… {time}",
+  "dictate.transcribing": "Skriver ut…",
+  "dictate.cancel": "Avbryt"
 }

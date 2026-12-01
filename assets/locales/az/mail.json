@@ -849,5 +849,10 @@
   "unsub.none": "Bu məktub abunəlikdən çıxmaq yolu təklif etmir.",
   "unsub.notCached": "Mail oxuya bilsin deyə əvvəlcə məktubu açın.",
   "voice.read": "Ucadan oxu",
-  "voice.stop": "Dayandır"
+  "voice.stop": "Dayandır",
+  "dictate.start": "Diktə et",
+  "dictate.stop": "Dayandır",
+  "dictate.listening": "Dinlənilir… {time}",
+  "dictate.transcribing": "Yazılır…",
+  "dictate.cancel": "Ləğv et"
 }

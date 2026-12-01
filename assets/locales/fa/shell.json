@@ -980,5 +980,13 @@
   "window.keyMove": "با کلیدهای جهت جابه‌جا کنید (Shift: گام‌های کوچک). Enter برای پایان، Esc برای لغو",
   "window.keySize": "با کلیدهای جهت اندازه را تغییر دهید (Shift: گام‌های کوچک). Enter برای پایان، Esc برای لغو",
   "shortcuts.windowMenu": "باز کردن منوی پنجره",
-  "ws.window.pin": "سنجاق به این فعالیت"
+  "ws.window.pin": "سنجاق به این فعالیت",
+  "voice.dictate.noPermission": "دیکته به اجازه‌ی استفاده از میکروفون نیاز دارد",
+  "voice.dictate.hands": "فقط شما می‌توانید دیکته را شروع کنید: هرگز ورودی یک عامل هوش مصنوعی",
+  "voice.dictate.noModel": "دیکته به یک مدل Whisper نیاز دارد: تنظیمات ← هوش مصنوعی ← گوش",
+  "voice.dictate.busy": "دیکته‌ی دیگری در جریان است",
+  "voice.dictate.restricted": "یک محدودیت میکروفون را مسدود کرده است",
+  "voice.dictate.noMicrophone": "میکروفونی در دسترس نیست",
+  "voice.dictate.timeout": "نوشتن دیکته خیلی طول کشید",
+  "voice.dictate.failed": "نوشتن دیکته ممکن نشد"
 }

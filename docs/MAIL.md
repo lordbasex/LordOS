@@ -1012,11 +1012,12 @@ stays in Mail's own list.
 
 ### Read Aloud and dictation
 
-- **Read Aloud** above a message reads it (or its translation) with LordOS's voice (`sdk/voice.js`, docs/VOICE.md) when
-  Mail runs in the session. Mail as an isolated app has no `lord.voice` yet (a broker verb for system apps would need
-  its own approval), so the button isn't shown there.
-- **Dictation:** the microphone was approved for it, but LordOS has no speech recognition engine yet (the Ear, Whisper,
-  is "coming soon" in Settings → AI). There is no Dictate button until there is one.
+- **Read Aloud** above a message reads it (or its translation) with LordOS's voice (`sdk/voice.js`, docs/VOICE.md),
+  in the session and, since the broker's `BOP_VOICE` (approved 2026-11-30), in the isolated Mail too.
+- **Dictate** (compose window, next to the subject; `apps/mail/Dictate.jsx`): asks for Mail's microphone permission,
+  listens until Stop or two minutes, and writes what was said at the caret, in the interface's language, with
+  lord-stt (Whisper, on this computer; docs/VOICE.md "Dictation"). It needs a Whisper model (Settings → AI → Ear).
+  Mail gets the text, never the audio; an AI agent can't start it (handsDeny, and lord-server refuses it).
 
 ## Calendar, Reminders and Contacts
 

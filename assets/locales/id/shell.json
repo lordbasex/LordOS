@@ -973,5 +973,13 @@
   "window.keyMove": "Pindahkan dengan tombol panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
   "window.keySize": "Ubah ukuran dengan tombol panah (Shift: langkah kecil). Enter untuk selesai, Esc untuk batal",
   "shortcuts.windowMenu": "Buka menu jendela",
-  "ws.window.pin": "Sematkan ke aktivitas ini"
+  "ws.window.pin": "Sematkan ke aktivitas ini",
+  "voice.dictate.noPermission": "Dikte memerlukan izin untuk memakai mikrofon",
+  "voice.dictate.hands": "Hanya Anda yang dapat memulai dikte: tidak pernah masukan agen AI",
+  "voice.dictate.noModel": "Dikte memerlukan model Whisper: Pengaturan → AI → Telinga",
+  "voice.dictate.busy": "Dikte lain sedang berjalan",
+  "voice.dictate.restricted": "Sebuah pembatasan memblokir mikrofon",
+  "voice.dictate.noMicrophone": "Tidak ada mikrofon",
+  "voice.dictate.timeout": "Menulis dikte memakan waktu terlalu lama",
+  "voice.dictate.failed": "Dikte tidak dapat ditulis"
 }

@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Ufunguo haukuweza kukaguliwa: folda haikuweza kusomwa. Jaribu tena akaunti ikiwa imeunganishwa.",
   "cloud.kitFolderMissing": "Akaunti hii haina folda iliyosimbwa mahali palipoonyeshwa na kifurushi. Chagua akaunti ambamo folda iko.",
   "cloud.kitWrongProvider": "Folda ya kifurushi iko katika aina nyingine ya akaunti.",
-  "cloud.kitGone": "Faili ya kifurushi haipo tena, au imebadilishwa."
+  "cloud.kitGone": "Faili ya kifurushi haipo tena, au imebadilishwa.",
+  "voice.failed": "Maandishi hayakuweza kusomwa kwa sauti",
+  "voice.dictateBusy": "Imla nyingine inaendelea. Isimamishe kwanza.",
+  "voice.dictateNoModel": "Imla inahitaji modeli ya Whisper: Mipangilio → AI → Sikio",
+  "voice.dictateRestricted": "Kizuizi kinazuia maikrofoni",
+  "voice.dictateFailed": "Imla haikuweza kuanza"
 }

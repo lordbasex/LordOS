@@ -1008,5 +1008,13 @@
   "window.keyMove": "انقل بمفاتيح الأسهم (Shift: خطوات صغيرة). Enter للإنهاء، Esc للإلغاء",
   "window.keySize": "غيّر الحجم بمفاتيح الأسهم (Shift: خطوات صغيرة). Enter للإنهاء، Esc للإلغاء",
   "shortcuts.windowMenu": "فتح قائمة النافذة",
-  "ws.window.pin": "التثبيت في هذا النشاط"
+  "ws.window.pin": "التثبيت في هذا النشاط",
+  "voice.dictate.noPermission": "يحتاج الإملاء إلى إذن باستخدام الميكروفون",
+  "voice.dictate.hands": "أنت وحدك من يبدأ الإملاء: لا يبدؤه أبدًا إدخال وكيل ذكاء اصطناعي",
+  "voice.dictate.noModel": "يحتاج الإملاء إلى نموذج Whisper: الإعدادات ← الذكاء الاصطناعي ← الأذن",
+  "voice.dictate.busy": "يجري إملاء آخر",
+  "voice.dictate.restricted": "قيد يحظر الميكروفون",
+  "voice.dictate.noMicrophone": "لا يتوفر ميكروفون",
+  "voice.dictate.timeout": "استغرقت كتابة الإملاء وقتًا طويلًا",
+  "voice.dictate.failed": "تعذّرت كتابة الإملاء"
 }

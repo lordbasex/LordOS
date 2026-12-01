@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Hindi masuri ang key: hindi mabasa ang folder. Subukan ulit kapag nakakonekta ang account.",
   "cloud.kitFolderMissing": "Walang naka-encrypt na folder ang account na ito sa lugar na nakasaad sa kit. Piliin ang account kung nasaan ang folder.",
   "cloud.kitWrongProvider": "Nasa ibang uri ng account ang folder ng kit.",
-  "cloud.kitGone": "Wala na roon ang kit file, o binago ito."
+  "cloud.kitGone": "Wala na roon ang kit file, o binago ito.",
+  "voice.failed": "Hindi mabasa nang malakas ang teksto",
+  "voice.dictateBusy": "May isa pang dictation na tumatakbo. Ihinto muna iyon.",
+  "voice.dictateNoModel": "Kailangan ng dictation ang isang Whisper model: Mga Setting → AI → Tainga",
+  "voice.dictateRestricted": "May restriksyong humaharang sa mikropono",
+  "voice.dictateFailed": "Hindi masimulan ang dictation"
 }

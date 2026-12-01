@@ -999,5 +999,10 @@
   "cloud.kitCantVerify": "Không thể kiểm tra khóa: không đọc được thư mục. Hãy thử lại khi tài khoản đã kết nối.",
   "cloud.kitFolderMissing": "Tài khoản này không có thư mục mã hóa ở vị trí ghi trong bộ khôi phục. Hãy chọn tài khoản chứa thư mục.",
   "cloud.kitWrongProvider": "Thư mục của bộ khôi phục nằm trong một loại tài khoản khác.",
-  "cloud.kitGone": "Tệp bộ khôi phục không còn ở đó, hoặc đã bị thay đổi."
+  "cloud.kitGone": "Tệp bộ khôi phục không còn ở đó, hoặc đã bị thay đổi.",
+  "voice.failed": "Không thể đọc to văn bản",
+  "voice.dictateBusy": "Một lần đọc chính tả khác đang chạy. Hãy dừng nó trước.",
+  "voice.dictateNoModel": "Đọc chính tả cần một mô hình Whisper: Cài đặt → AI → Tai",
+  "voice.dictateRestricted": "Một hạn chế đang chặn micrô",
+  "voice.dictateFailed": "Không thể bắt đầu đọc chính tả"
 }

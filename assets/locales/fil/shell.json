@@ -980,5 +980,13 @@
   "window.keyMove": "Ilipat gamit ang arrow keys (Shift: maliliit na hakbang). Enter para tapusin, Esc para kanselahin",
   "window.keySize": "Baguhin ang laki gamit ang arrow keys (Shift: maliliit na hakbang). Enter para tapusin, Esc para kanselahin",
   "shortcuts.windowMenu": "Buksan ang menu ng window",
-  "ws.window.pin": "I-pin sa activity na ito"
+  "ws.window.pin": "I-pin sa activity na ito",
+  "voice.dictate.noPermission": "Kailangan ng dictation ang pahintulot na gamitin ang mikropono",
+  "voice.dictate.hands": "Ikaw lang ang makakapagsimula ng dictation: hindi kailanman ang input ng isang AI agent",
+  "voice.dictate.noModel": "Kailangan ng dictation ang isang Whisper model: Mga Setting → AI → Tainga",
+  "voice.dictate.busy": "May isa pang dictation na tumatakbo",
+  "voice.dictate.restricted": "May restriksyong humaharang sa mikropono",
+  "voice.dictate.noMicrophone": "Walang available na mikropono",
+  "voice.dictate.timeout": "Masyadong natagalan ang pagsulat ng dictation",
+  "voice.dictate.failed": "Hindi maisulat ang dictation"
 }

@@ -980,5 +980,13 @@
   "window.keyMove": "Преместете със стрелките (Shift: малки стъпки). Enter за край, Esc за отказ",
   "window.keySize": "Преоразмерете със стрелките (Shift: малки стъпки). Enter за край, Esc за отказ",
   "shortcuts.windowMenu": "Отваряне на менюто на прозореца",
-  "ws.window.pin": "Закачане към тази дейност"
+  "ws.window.pin": "Закачане към тази дейност",
+  "voice.dictate.noPermission": "Диктовката изисква разрешение за микрофона",
+  "voice.dictate.hands": "Само вие можете да започнете диктовка: никога въвеждане от ИИ агент",
+  "voice.dictate.noModel": "Диктовката изисква модел Whisper: Настройки → ИИ → Ухо",
+  "voice.dictate.busy": "Тече друга диктовка",
+  "voice.dictate.restricted": "Ограничение блокира микрофона",
+  "voice.dictate.noMicrophone": "Няма наличен микрофон",
+  "voice.dictate.timeout": "Записването на диктовката отне твърде дълго",
+  "voice.dictate.failed": "Диктовката не можа да бъде записана"
 }

@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Impossible de vérifier la clé : le dossier n’a pas pu être lu. Réessayez quand le compte sera connecté.",
   "cloud.kitFolderMissing": "Ce compte n’a pas de dossier chiffré à l’emplacement indiqué par le kit. Choisissez le compte où se trouve le dossier.",
   "cloud.kitWrongProvider": "Le dossier du kit se trouve dans un autre type de compte.",
-  "cloud.kitGone": "Le fichier du kit n’est plus là, ou il a été modifié."
+  "cloud.kitGone": "Le fichier du kit n’est plus là, ou il a été modifié.",
+  "voice.failed": "Impossible de lire le texte à voix haute",
+  "voice.dictateBusy": "Une autre dictée est en cours. Arrêtez-la d'abord.",
+  "voice.dictateNoModel": "La dictée a besoin d'un modèle Whisper : Réglages → IA → Oreille",
+  "voice.dictateRestricted": "Une restriction bloque le microphone",
+  "voice.dictateFailed": "Impossible de démarrer la dictée"
 }

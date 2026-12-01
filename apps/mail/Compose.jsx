@@ -16,6 +16,7 @@ import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendT
 import { cryptoError } from './Reading.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
+import { DictateButton } from './Dictate.jsx';
 import { RichEditor } from './RichEditor.jsx';
 import { InlinePicture, pictureFileOk } from './Pictures.jsx';
 import { ScheduleSheet, whenText } from './Schedule.jsx';
@@ -596,6 +597,7 @@ export function Compose({ draft: initial }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 12 }}>
         <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.subject')}</Text>
         <View style={{ flex: 1 }}><TextInput value={d.subject} onChange={(subject) => set({ subject })} style={{ backgroundColor: 'transparent', borderWidth: 0 }} /></View>
+        <DictateButton edRef={ed} onError={setErr} />
       </View>
       <Line th={th} />
       {sendIn ? <SendInBar to={sendIn} onChange={() => setSheet('sendIn')} onOff={() => setSendIn('')} /> : null}

@@ -127,7 +127,7 @@ missing=""
 for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libva-dev" \
          lord-stream:"libavcodec-dev libavformat-dev" lord-studio:"libavcodec-dev libavformat-dev" \
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
-         lord-upscale:"tools/upscale/fetch-ncnn.sh" \
+         lord-upscale:"tools/upscale/fetch-ncnn.sh" lord-stt:"tools/stt/fetch-whispercpp.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
          lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
          lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
@@ -142,7 +142,7 @@ done
 # development tools, lord-web in its own package): 0.8.9.6.2's ws171 left lord-themec out, and Settings → Appearance →
 # Install from a file failed on every installed system. A new helper fails the package until it has a line.
 NOT_SHIPPED=" bpf2c clip-offers gpu-contention lan-list lan-scan lbcorpus lock-seat lord-llm-abi5 lord-llm-norule lord-media-encfail
- lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido upscale-run vm-link-tool
+ lord-media-hwfall lordos-fetch lordos-guest-asan lordvm-dev lord-web mkguestiso seat-cycle softfido stt-run upscale-run vm-link-tool
  vm-net-cli-dummy wl-globals moddrag-x11 xpopup-x11 "
 unlisted=""
 for b in $(grep -ohE '^build/[A-Za-z0-9_.-]+:' server/Makefile server/mk/*.mk | sed 's|^build/||; s|:$||' |
@@ -246,6 +246,17 @@ install -m 755 server/build/lord-llm "$L/bin/lord-llm"
 # lordos-ai-esrgan-x4-anime install them (Settings -> AI -> Image, the Store; tools/upscale/build-model-debs.sh)
 [ -x server/build/lord-upscale ] && install -m 755 server/build/lord-upscale "$L/bin/lord-upscale"
 [ -x "$L/bin/lord-upscale" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-upscale" 2>/dev/null || true; }
+# lord-stt (approved 2026-11-30; docs/VOICE.md "Dictation"): Whisper in its sandbox, the only binary that links
+# whisper.cpp and its ggml (tools/stt/fetch-whispercpp.sh's pinned commit), with those libraries and ggml's CPU backend
+# modules in lib/stt. No model ships here: lordos-ai-whisper-base, -small and -turbo install them (Settings -> AI -> Ear;
+# tools/stt/build-model-debs.sh)
+if [ -x server/build/lord-stt ]; then
+    install -m 755 server/build/lord-stt "$L/bin/lord-stt"
+    "$STRIP" --strip-unneeded "$L/bin/lord-stt" 2>/dev/null || true
+    mkdir -p "$L/lib/stt"
+    cp -P server/build/lib/stt/*.so* "$L/lib/stt/"
+    for f in "$L"/lib/stt/*.so*; do [ -L "$f" ] || { chmod 644 "$f"; "$STRIP" --strip-unneeded "$f" 2>/dev/null || true; }; done
+fi
 # DEBUG_SYMBOLS=1 (test packages): the symbols of lord-server and lord-sessiond, kept next to the package as
 # <output>.debug/<name>.debug (objcopy --only-keep-debug; never inside the .deb). A crash report's
 # "lord-server(+0x2c45e7)" (src/wdog.h) or the kernel's "segfault ... in lord-server[2c45e7,...]" then resolves with

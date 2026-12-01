@@ -980,5 +980,13 @@
   "window.keyMove": "Sposta con le frecce (Maiusc: passi piccoli). Invio per finire, Esc per annullare",
   "window.keySize": "Ridimensiona con le frecce (Maiusc: passi piccoli). Invio per finire, Esc per annullare",
   "shortcuts.windowMenu": "Apri il menu della finestra",
-  "ws.window.pin": "Fissa in questa attività"
+  "ws.window.pin": "Fissa in questa attività",
+  "voice.dictate.noPermission": "La dettatura richiede il permesso di usare il microfono",
+  "voice.dictate.hands": "Solo tu puoi avviare una dettatura: mai l'input di un agente di IA",
+  "voice.dictate.noModel": "La dettatura richiede un modello Whisper: Impostazioni → IA → Orecchio",
+  "voice.dictate.busy": "È in corso un'altra dettatura",
+  "voice.dictate.restricted": "Una restrizione blocca il microfono",
+  "voice.dictate.noMicrophone": "Nessun microfono disponibile",
+  "voice.dictate.timeout": "La trascrizione della dettatura ha richiesto troppo tempo",
+  "voice.dictate.failed": "Impossibile trascrivere la dettatura"
 }

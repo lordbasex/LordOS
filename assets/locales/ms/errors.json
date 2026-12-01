@@ -999,5 +999,10 @@
   "cloud.kitCantVerify": "Kunci tidak dapat disemak: folder tidak dapat dibaca. Cuba lagi apabila akaun disambungkan.",
   "cloud.kitFolderMissing": "Akaun ini tiada folder tersulit di lokasi yang dinyatakan dalam kit. Pilih akaun tempat folder berada.",
   "cloud.kitWrongProvider": "Folder kit berada dalam jenis akaun yang lain.",
-  "cloud.kitGone": "Fail kit sudah tiada di situ, atau ia telah diubah."
+  "cloud.kitGone": "Fail kit sudah tiada di situ, atau ia telah diubah.",
+  "voice.failed": "Teks tidak dapat dibacakan",
+  "voice.dictateBusy": "Imlak lain sedang berjalan. Hentikannya dahulu.",
+  "voice.dictateNoModel": "Imlak memerlukan model Whisper: Tetapan → AI → Telinga",
+  "voice.dictateRestricted": "Satu sekatan menyekat mikrofon",
+  "voice.dictateFailed": "Imlak tidak dapat dimulakan"
 }

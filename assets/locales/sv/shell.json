@@ -980,5 +980,13 @@
   "window.keyMove": "Flytta med piltangenterna (Skift: små steg). Retur för att avsluta, Esc för att avbryta",
   "window.keySize": "Ändra storlek med piltangenterna (Skift: små steg). Retur för att avsluta, Esc för att avbryta",
   "shortcuts.windowMenu": "Öppna fönstermenyn",
-  "ws.window.pin": "Fäst i den här aktiviteten"
+  "ws.window.pin": "Fäst i den här aktiviteten",
+  "voice.dictate.noPermission": "Diktering behöver tillstånd att använda mikrofonen",
+  "voice.dictate.hands": "Bara du kan starta en diktering: aldrig en AI-agents inmatning",
+  "voice.dictate.noModel": "Diktering behöver en Whisper-modell: Inställningar → AI → Öra",
+  "voice.dictate.busy": "En annan diktering pågår",
+  "voice.dictate.restricted": "En begränsning blockerar mikrofonen",
+  "voice.dictate.noMicrophone": "Ingen mikrofon tillgänglig",
+  "voice.dictate.timeout": "Det tog för lång tid att skriva ut dikteringen",
+  "voice.dictate.failed": "Dikteringen kunde inte skrivas ut"
 }

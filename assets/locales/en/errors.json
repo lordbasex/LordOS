@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "The key couldn't be checked: the folder couldn't be read. Try again when the account is connected.",
   "cloud.kitFolderMissing": "This account has no encrypted folder at the kit's place. Choose the account the folder is in.",
   "cloud.kitWrongProvider": "The kit's folder is in another kind of account.",
-  "cloud.kitGone": "The kit file is no longer there, or it was changed."
+  "cloud.kitGone": "The kit file is no longer there, or it was changed.",
+  "voice.failed": "Couldn't read the text aloud",
+  "voice.dictateBusy": "Another dictation is in progress. Stop it first.",
+  "voice.dictateNoModel": "Dictation needs a Whisper model: Settings → AI → Ear",
+  "voice.dictateRestricted": "The microphone is blocked by a restriction",
+  "voice.dictateFailed": "Couldn't start dictation"
 }

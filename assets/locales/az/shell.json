@@ -980,5 +980,13 @@
   "window.keyMove": "Ox düymələri ilə köçürün (Shift: kiçik addımlar). Bitirmək üçün Enter, ləğv etmək üçün Esc",
   "window.keySize": "Ox düymələri ilə ölçünü dəyişin (Shift: kiçik addımlar). Bitirmək üçün Enter, ləğv etmək üçün Esc",
   "shortcuts.windowMenu": "Pəncərə menyusunu aç",
-  "ws.window.pin": "Bu fəaliyyətə bərkid"
+  "ws.window.pin": "Bu fəaliyyətə bərkid",
+  "voice.dictate.noPermission": "Diktə üçün mikrofondan istifadə icazəsi lazımdır",
+  "voice.dictate.hands": "Diktəni yalnız siz başlada bilərsiniz: heç vaxt Sİ agentinin girişi yox",
+  "voice.dictate.noModel": "Diktə üçün Whisper modeli lazımdır: Parametrlər → Süni intellekt → Qulaq",
+  "voice.dictate.busy": "Başqa diktə davam edir",
+  "voice.dictate.restricted": "Məhdudiyyət mikrofonu bloklayır",
+  "voice.dictate.noMicrophone": "Mikrofon yoxdur",
+  "voice.dictate.timeout": "Diktənin yazılması çox uzun çəkdi",
+  "voice.dictate.failed": "Diktəni yazmaq mümkün olmadı"
 }

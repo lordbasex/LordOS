@@ -987,5 +987,13 @@
   "window.keyMove": "Переміщуйте стрілками (Shift: малі кроки). Enter — готово, Esc — скасувати",
   "window.keySize": "Змінюйте розмір стрілками (Shift: малі кроки). Enter — готово, Esc — скасувати",
   "shortcuts.windowMenu": "Відкрити меню вікна",
-  "ws.window.pin": "Закріпити в цій активності"
+  "ws.window.pin": "Закріпити в цій активності",
+  "voice.dictate.noPermission": "Для диктовки потрібен дозвіл на мікрофон",
+  "voice.dictate.hands": "Почати диктовку можете лише ви: ніколи введення ШІ-агента",
+  "voice.dictate.noModel": "Для диктовки потрібна модель Whisper: Налаштування → ШІ → Вуха",
+  "voice.dictate.busy": "Триває інша диктовка",
+  "voice.dictate.restricted": "Обмеження блокує мікрофон",
+  "voice.dictate.noMicrophone": "Немає доступного мікрофона",
+  "voice.dictate.timeout": "Запис диктовки тривав надто довго",
+  "voice.dictate.failed": "Не вдалося записати диктовку"
 }

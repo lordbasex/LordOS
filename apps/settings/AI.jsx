@@ -17,8 +17,9 @@
 // 'sentinela' }. Vision is Tesseract (the confined lord-ocr helper) with Debian's language data. Image is Real-ESRGAN in
 // the confined lord-upscale helper (sdk/upscale.js), its two models installed and removed as the lordos-ai-esrgan-*
 // packages, tried on the sheet with "Enhance a picture…" (opened with { section: 'ai', page: 'img' }, as Files' "Get AI
-// image tools…" does). The Ear (Whisper) is not inside LordOS yet: its cards show their facts and "coming soon". The pure
-// parts are sdk/aistore.js.
+// image tools…" does). The Ear is Whisper in the confined lord-stt helper (0.8.9.6.4; docs/VOICE.md "Dictation"), its
+// three models installed and removed as the lordos-ai-whisper-* packages; Mail's Dictate uses the first installed of
+// small, turbo and base. The pure parts are sdk/aistore.js.
 import {
   View, Text, Image, Button, Toggle, Segmented, Dropdown, TextInput, SearchField, WindowSheet, useWindowSheetArea, FilePicker, ScrollView, Lumo, useTheme, useLocale,
   tOptional, useSettings, useStore, useKeyboard, direction, media, admin, formatBytes, spacing, typeScale, settings,
@@ -26,12 +27,12 @@ import {
   PREVIEWS_PACKAGE, scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoiceConf, addOwnVoice, removeOwnVoice, ownVoiceName,
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
-  upscaleModels, enhanceImage, openFileWithApps,
+  upscaleModels, enhanceImage, openFileWithApps, dictationModels,
   Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
-  CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, imagePackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
+  CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, imagePackageOk, earPackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
   eyeEntries, earEntries, imageEntries, lumoState, filterEntries, filterCounts, groupByCap, capCard, modelBytes, sortForPage, voicePage,
   BRAIN_BACKENDS, brainBackend, brainWhere, brainThreads, brainCores,
 } from '../../sdk/aistore.js';
@@ -65,6 +66,10 @@ const removeOcr = (list) => admin.run('pkg-remove', ocrNames(list));
 const imageNames = (list) => { if (!list.length || !list.every(imagePackageOk)) throw new Error('not an image model package'); return list.join(' '); };
 const installImage = (list, onP) => admin.run('pkg-install', imageNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
 const removeImage = (list) => admin.run('pkg-remove', imageNames(list));
+// the Ear's models (lordos-ai-whisper-*), the same way: only those packages
+const earNames = (list) => { if (!list.length || !list.every(earPackageOk)) throw new Error('not a dictation model package'); return list.join(' '); };
+const installEar = (list, onP) => admin.run('pkg-install', earNames(list), (l) => { const p = progressOf(l); if (p && onP) onP(p); });
+const removeEar = (list) => admin.run('pkg-remove', earNames(list));
 
 // The width of a box after layout (the page column narrows with the window), as the wallpaper gallery does.
 function useWidth(ref, fallback) {
@@ -316,7 +321,6 @@ function CapHeader({ cap }) {
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text style={{ fontSize: typeScale.largeTitle, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr(`settings.aiStore.cap.${cap}`)}</Text>
-          {cap === 'ear' ? <Tag label={tr('settings.aiStore.tag.soon')} /> : null}
         </View>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr(`settings.aiStore.tech.${cap}`)}</Text>
         <Text style={{ fontSize: typeScale.callout, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr(`settings.aiStore.capDesc.${cap}`)}</Text>
@@ -878,6 +882,7 @@ export function AISettings({ alert }) {
   const [previews, setPreviews] = useState(hasPreviews);
   const [tess, setTess] = useState(readTess);
   const [ups, setUps] = useState(upscaleModels);   // Image's models lord-upscale finds
+  const [ears, setEars] = useState(dictationModels);   // the Ear's models lord-stt finds
   const [sizes, setSizes] = useState(null);
   const [lang, setLang] = useState(() => (VOICE_LANGS.some((l) => l.id === uiLang) ? uiLang : 'es'));
   const [job, setJob] = useState(null);            // { key, done, total } while a package downloads
@@ -898,7 +903,7 @@ export function AISettings({ alert }) {
   const p = sentinelaPrefs();
   const installedLlm = new Set((eng.models || []).map((m) => m.id));
   const chosen = p.model && installedLlm.has(p.model) ? p.model : null;
-  const rescan = () => { setScan(scanVoices()); setPreviews(hasPreviews()); setTess(readTess()); setUps(upscaleModels()); refreshSentinelaEngine(); measure(); };
+  const rescan = () => { setScan(scanVoices()); setPreviews(hasPreviews()); setTess(readTess()); setUps(upscaleModels()); setEars(dictationModels()); refreshSentinelaEngine(); measure(); };
   const saveConf = (patch) => { try { setConf(setVoiceConf(patch)); } catch (e) { setMsg({ ok: false, text: e.message }); } };
   const run = async (key, fn) => {
     if (job) return;
@@ -932,7 +937,7 @@ export function AISettings({ alert }) {
 
   const entries = [
     ...brainEntries(LLM_MODELS, eng, chosen),
-    ...earEntries(),
+    ...earEntries(ears),
     ...voiceEntries(VOICE_LANGS, scan, conf.voices || {}),
     ...eyeEntries(tess.ready, tess.codes),
     ...imageEntries(ups),
@@ -1006,6 +1011,9 @@ export function AISettings({ alert }) {
           rescan();
         } catch (err) { setMsg({ ok: false, text: err.message }); }
       }, { destructive: true, needsIdle: false });
+    } else if (e.kind === 'stt') {
+      if (e.state === 'installed') add('remove', tr('settings.ai.remove'), () => run(e.id, () => removeEar([e.package])), { destructive: true });
+      else add('get', tr('settings.aiStore.install', { size: formatBytes(e.bytes) }), () => run(e.id, (onP) => installEar([e.package], onP)), { primary: true });
     } else if (e.kind === 'upscale') {
       if (e.state === 'installed') add('remove', tr('settings.ai.remove'), () => run(e.id, () => removeImage([e.package])), { destructive: true });
       else add('get', tr('settings.aiStore.install', { size: formatBytes(e.bytes) }), () => run(e.id, (onP) => installImage([e.package], onP)), { primary: true });

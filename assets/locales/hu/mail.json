@@ -849,5 +849,10 @@
   "unsub.none": "Ez az üzenet nem kínál leiratkozási lehetőséget.",
   "unsub.notCached": "Előbb nyisd meg az üzenetet, hogy a Mail el tudja olvasni.",
   "voice.read": "Felolvasás",
-  "voice.stop": "Leállítás"
+  "voice.stop": "Leállítás",
+  "dictate.start": "Diktálás",
+  "dictate.stop": "Leállítás",
+  "dictate.listening": "Figyel… {time}",
+  "dictate.transcribing": "Leírás…",
+  "dictate.cancel": "Mégse"
 }

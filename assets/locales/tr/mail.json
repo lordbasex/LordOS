@@ -849,5 +849,10 @@
   "unsub.none": "Bu ileti abonelikten çıkma yolu sunmuyor.",
   "unsub.notCached": "Mail'in okuyabilmesi için önce iletiyi açın.",
   "voice.read": "Sesli oku",
-  "voice.stop": "Durdur"
+  "voice.stop": "Durdur",
+  "dictate.start": "Dikte et",
+  "dictate.stop": "Durdur",
+  "dictate.listening": "Dinleniyor… {time}",
+  "dictate.transcribing": "Yazılıyor…",
+  "dictate.cancel": "İptal"
 }

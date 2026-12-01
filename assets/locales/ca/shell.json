@@ -980,5 +980,13 @@
   "window.keyMove": "Mou amb les fletxes (Maj: passos curts). Retorn per acabar, Esc per cancel·lar",
   "window.keySize": "Canvia la mida amb les fletxes (Maj: passos curts). Retorn per acabar, Esc per cancel·lar",
   "shortcuts.windowMenu": "Obre el menú de la finestra",
-  "ws.window.pin": "Fixa en aquesta activitat"
+  "ws.window.pin": "Fixa en aquesta activitat",
+  "voice.dictate.noPermission": "El dictat necessita permís per fer servir el micròfon",
+  "voice.dictate.hands": "Només tu pots començar un dictat: mai l'entrada d'un agent d'IA",
+  "voice.dictate.noModel": "El dictat necessita un model Whisper: Configuració → IA → Orella",
+  "voice.dictate.busy": "Hi ha un altre dictat en curs",
+  "voice.dictate.restricted": "Una restricció bloqueja el micròfon",
+  "voice.dictate.noMicrophone": "No hi ha cap micròfon disponible",
+  "voice.dictate.timeout": "Escriure el dictat ha trigat massa",
+  "voice.dictate.failed": "No s'ha pogut escriure el dictat"
 }

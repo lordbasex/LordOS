@@ -980,5 +980,13 @@
   "window.keyMove": "Déplacez avec les flèches (Maj : petits pas). Entrée pour terminer, Échap pour annuler",
   "window.keySize": "Redimensionnez avec les flèches (Maj : petits pas). Entrée pour terminer, Échap pour annuler",
   "shortcuts.windowMenu": "Ouvrir le menu de la fenêtre",
-  "ws.window.pin": "Épingler à cette activité"
+  "ws.window.pin": "Épingler à cette activité",
+  "voice.dictate.noPermission": "La dictée a besoin de l'autorisation d'utiliser le microphone",
+  "voice.dictate.hands": "Vous seul pouvez lancer une dictée : jamais l'entrée d'un agent d'IA",
+  "voice.dictate.noModel": "La dictée a besoin d'un modèle Whisper : Réglages → IA → Oreille",
+  "voice.dictate.busy": "Une autre dictée est en cours",
+  "voice.dictate.restricted": "Une restriction bloque le microphone",
+  "voice.dictate.noMicrophone": "Aucun microphone disponible",
+  "voice.dictate.timeout": "La transcription de la dictée a pris trop de temps",
+  "voice.dictate.failed": "Impossible de transcrire la dictée"
 }

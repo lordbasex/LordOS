@@ -849,5 +849,10 @@
   "unsub.none": "Diese Nachricht bietet keine Möglichkeit zum Abmelden.",
   "unsub.notCached": "Öffne die Nachricht zuerst, damit Mail sie lesen kann.",
   "voice.read": "Vorlesen",
-  "voice.stop": "Stopp"
+  "voice.stop": "Stopp",
+  "dictate.start": "Diktieren",
+  "dictate.stop": "Stopp",
+  "dictate.listening": "Hört zu… {time}",
+  "dictate.transcribing": "Wird aufgeschrieben…",
+  "dictate.cancel": "Abbrechen"
 }

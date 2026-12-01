@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Nyckeln kunde inte kontrolleras: mappen kunde inte läsas. Försök igen när kontot är anslutet.",
   "cloud.kitFolderMissing": "Det här kontot har ingen krypterad mapp på paketets plats. Välj kontot som mappen finns i.",
   "cloud.kitWrongProvider": "Paketets mapp finns i en annan sorts konto.",
-  "cloud.kitGone": "Paketfilen finns inte längre, eller så har den ändrats."
+  "cloud.kitGone": "Paketfilen finns inte längre, eller så har den ändrats.",
+  "voice.failed": "Texten kunde inte läsas upp",
+  "voice.dictateBusy": "En annan diktering pågår. Stoppa den först.",
+  "voice.dictateNoModel": "Diktering behöver en Whisper-modell: Inställningar → AI → Öra",
+  "voice.dictateRestricted": "En begränsning blockerar mikrofonen",
+  "voice.dictateFailed": "Dikteringen kunde inte starta"
 }

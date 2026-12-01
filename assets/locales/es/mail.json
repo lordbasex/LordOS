@@ -849,5 +849,10 @@
   "unsub.none": "Este mensaje no ofrece forma de desuscribirse.",
   "unsub.notCached": "Abrí primero el mensaje para que Mail pueda leerlo.",
   "voice.read": "Leer en voz alta",
-  "voice.stop": "Detener"
+  "voice.stop": "Detener",
+  "dictate.start": "Dictar",
+  "dictate.stop": "Detener",
+  "dictate.listening": "Escuchando… {time}",
+  "dictate.transcribing": "Escribiendo…",
+  "dictate.cancel": "Cancelar"
 }

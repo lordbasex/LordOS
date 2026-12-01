@@ -311,6 +311,15 @@ EOF
         77) skip "upscale-test" "build/lord-upscale (sh tools/upscale/fetch-ncnn.sh; make) and python3-numpy" ;;
         *) bad "upscale-test (lord-upscale: Real-ESRGAN on ncnn, refusals, confinement)" ;;
     esac
+    if have node; then run "dictate-model-test (sdk/dictatemodel.js: Mail's Dictate, where the heard words go)" node tests/dictate_model_test.mjs; fi
+    # lord-stt end to end (whisper.cpp's sample, when a Whisper model is installed or LORDOS_STT_MODEL names one), its
+    # refusals and its sandbox; skipped without the whisper.cpp source (tools/stt/fetch-whispercpp.sh)
+    sh tests/stt_test.sh >"$T/out" 2>&1
+    case $? in
+        0) ok "stt-test (lord-stt: Whisper on whisper.cpp, refusals, confinement)" ;;
+        77) skip "stt-test" "build/lord-stt (sh tools/stt/fetch-whispercpp.sh; make)" ;;
+        *) bad "stt-test (lord-stt: Whisper on whisper.cpp, refusals, confinement)" ;;
+    esac
     if have node; then run "themes-catalog-test (tools/themes-catalog.mjs: lordos.org/themes/catalog.json, its schema and checks)" node tests/themes_catalog_test.mjs; fi
     if have node; then run "themec-test (tools/themec/themec.js: the community theme compiler and its checks)" node tests/themec_test.mjs; fi
     if have node; then run "power-model-test (sdk/powermodel.js: a countdown a community theme started never confirms)" node tests/power_model_test.mjs; fi

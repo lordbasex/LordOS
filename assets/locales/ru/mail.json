@@ -861,5 +861,10 @@
   "unsub.none": "В этом сообщении нет способа отписаться.",
   "unsub.notCached": "Сначала откройте сообщение, чтобы Mail мог его прочитать.",
   "voice.read": "Прочитать вслух",
-  "voice.stop": "Остановить"
+  "voice.stop": "Остановить",
+  "dictate.start": "Диктовать",
+  "dictate.stop": "Стоп",
+  "dictate.listening": "Слушаю… {time}",
+  "dictate.transcribing": "Записываю…",
+  "dictate.cancel": "Отмена"
 }

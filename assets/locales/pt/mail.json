@@ -849,5 +849,10 @@
   "unsub.none": "Esta mensagem não oferece um jeito de cancelar a inscrição.",
   "unsub.notCached": "Abra a mensagem primeiro para o Mail poder lê-la.",
   "voice.read": "Ler em voz alta",
-  "voice.stop": "Parar"
+  "voice.stop": "Parar",
+  "dictate.start": "Ditar",
+  "dictate.stop": "Parar",
+  "dictate.listening": "Ouvindo… {time}",
+  "dictate.transcribing": "Escrevendo…",
+  "dictate.cancel": "Cancelar"
 }

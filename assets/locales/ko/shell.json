@@ -973,5 +973,13 @@
   "window.keyMove": "화살표 키로 이동(Shift: 작은 단계). Enter로 완료, Esc로 취소",
   "window.keySize": "화살표 키로 크기 조정(Shift: 작은 단계). Enter로 완료, Esc로 취소",
   "shortcuts.windowMenu": "창 메뉴 열기",
-  "ws.window.pin": "이 활동에 고정"
+  "ws.window.pin": "이 활동에 고정",
+  "voice.dictate.noPermission": "받아쓰기에는 마이크 사용 권한이 필요합니다",
+  "voice.dictate.hands": "받아쓰기는 사용자만 시작할 수 있습니다: AI 에이전트의 입력으로는 절대 안 됩니다",
+  "voice.dictate.noModel": "받아쓰기에는 Whisper 모델이 필요합니다: 설정 → AI → 귀",
+  "voice.dictate.busy": "다른 받아쓰기가 진행 중입니다",
+  "voice.dictate.restricted": "제한으로 마이크가 차단되었습니다",
+  "voice.dictate.noMicrophone": "사용 가능한 마이크가 없습니다",
+  "voice.dictate.timeout": "받아쓰기를 적는 데 너무 오래 걸렸습니다",
+  "voice.dictate.failed": "받아쓰기를 적을 수 없습니다"
 }

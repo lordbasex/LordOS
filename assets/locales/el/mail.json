@@ -849,5 +849,10 @@
   "unsub.none": "Αυτό το μήνυμα δεν προσφέρει τρόπο κατάργησης συνδρομής.",
   "unsub.notCached": "Ανοίξτε πρώτα το μήνυμα για να μπορέσει να το διαβάσει το Mail.",
   "voice.read": "Ανάγνωση φωναχτά",
-  "voice.stop": "Διακοπή"
+  "voice.stop": "Διακοπή",
+  "dictate.start": "Υπαγόρευση",
+  "dictate.stop": "Διακοπή",
+  "dictate.listening": "Ακούει… {time}",
+  "dictate.transcribing": "Καταγραφή…",
+  "dictate.cancel": "Ακύρωση"
 }

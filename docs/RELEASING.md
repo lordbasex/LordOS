@@ -355,6 +355,31 @@ version's date is `SOURCE_DATE_EPOCH`). It needs `curl`, `python3-numpy` and `dp
 signed only by the repository's index, like every LordOS package, on the maintainer's LordOS. Until they are in the
 live repository, Settings → AI → Image's Install says the package isn't available.
 
+## AI dictation models (Whisper)
+
+(Since 0.8.9.6.4, approved 2026-11-30; [VOICE.md](VOICE.md), "Dictation".) `lord-stt` itself ships inside `lordos`; the
+three Whisper models are their own `Architecture: all` packages, published once and again only when the pinned files
+change:
+
+| Package | Installs | Size installed |
+|---|---|---|
+| `lordos-ai-whisper-base` | `/usr/share/lordos/ai/whisper/ggml-base.bin` | 148 MB |
+| `lordos-ai-whisper-small` | `/usr/share/lordos/ai/whisper/ggml-small.bin` (recommended) | 488 MB |
+| `lordos-ai-whisper-turbo` | `/usr/share/lordos/ai/whisper/ggml-large-v3-turbo-q5_0.bin` | 574 MB |
+
+```sh
+sh tools/stt/fetch-whispercpp.sh && make -C server build/lord-stt build/stt-run   # the check needs the helper
+sh tools/stt/build-model-debs.sh <work> <out> <YYYY.MM.DD>   # whisper.cpp's files (size and SHA-256 pinned), checked
+tools/release/apt-repo.sh build staging <out>/lordos-ai-whisper-*_<YYYY.MM.DD>_all.deb
+tools/release/apt-repo.sh publish staging && tools/release/apt-repo.sh verify staging
+# on the VM: Settings → AI → Ear → Install (an administrator), Mail → New → Dictate; then the same with live
+```
+
+`build-model-debs.sh` downloads from huggingface.co/ggerganov/whisper.cpp at a pinned revision, refuses a file whose size
+or SHA-256 isn't the pinned one, runs each through the real lord-stt on whisper.cpp's sample (it must hear "ask not what
+your country"), and builds reproducibly. It needs `curl` and `dpkg-deb`. Until the packages are in the live repository,
+Settings → AI → Ear's Install says the package isn't available.
+
 ## WPE WebKit (LordOS's backport)
 
 (Since 0.8.9.6; [WPEWEBKIT.md](WPEWEBKIT.md).) LordOS's own build of Debian's `wpewebkit` for trixie, with

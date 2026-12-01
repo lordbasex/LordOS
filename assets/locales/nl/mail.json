@@ -849,5 +849,10 @@
   "unsub.none": "Dit bericht biedt geen manier om af te melden.",
   "unsub.notCached": "Open eerst het bericht zodat Mail het kan lezen.",
   "voice.read": "Voorlezen",
-  "voice.stop": "Stoppen"
+  "voice.stop": "Stoppen",
+  "dictate.start": "Dicteren",
+  "dictate.stop": "Stop",
+  "dictate.listening": "Luistert… {time}",
+  "dictate.transcribing": "Uitschrijven…",
+  "dictate.cancel": "Annuleren"
 }

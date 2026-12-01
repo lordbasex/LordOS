@@ -849,5 +849,10 @@
   "unsub.none": "এই বার্তায় সদস্যতা ছাড়ার কোনো উপায় নেই।",
   "unsub.notCached": "আগে বার্তাটি খুলুন যাতে Mail পড়তে পারে।",
   "voice.read": "জোরে পড়ুন",
-  "voice.stop": "থামান"
+  "voice.stop": "থামান",
+  "dictate.start": "ডিক্টেট করুন",
+  "dictate.stop": "থামান",
+  "dictate.listening": "শুনছে… {time}",
+  "dictate.transcribing": "লিখছে…",
+  "dictate.cancel": "বাতিল"
 }

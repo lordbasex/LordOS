@@ -19,7 +19,7 @@
 typedef struct MAudio MAudio;
 struct MAmb;                    /* mambient.c: a moving wallpaper's player */
 
-enum { SK_NONE = 0, SK_PLAYER, SK_CAMERA, SK_IMAGE, SK_CAPTURE, SK_SCREENREC, SK_AUDIOREC, SK_STREAM, SK_M3U };   /* SK_M3U: lord-stream's channel list */
+enum { SK_NONE = 0, SK_PLAYER, SK_CAMERA, SK_IMAGE, SK_CAPTURE, SK_SCREENREC, SK_AUDIOREC, SK_STREAM, SK_M3U, SK_DICTATE };   /* SK_M3U: lord-stream's channel list; SK_DICTATE: a dictation's microphone (stt/dictate.c) */
 
 /* How a source is shown in its node. */
 typedef struct {

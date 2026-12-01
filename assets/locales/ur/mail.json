@@ -849,5 +849,10 @@
   "unsub.none": "اس پیغام میں رکنیت ختم کرنے کا کوئی طریقہ نہیں۔",
   "unsub.notCached": "پہلے پیغام کھولیں تاکہ Mail اسے پڑھ سکے۔",
   "voice.read": "بلند آواز سے پڑھیں",
-  "voice.stop": "روکیں"
+  "voice.stop": "روکیں",
+  "dictate.start": "املا کریں",
+  "dictate.stop": "روکیں",
+  "dictate.listening": "سن رہا ہے… {time}",
+  "dictate.transcribing": "لکھا جا رہا ہے…",
+  "dictate.cancel": "منسوخ کریں"
 }

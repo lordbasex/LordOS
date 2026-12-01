@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Der Schlüssel konnte nicht geprüft werden: Der Ordner konnte nicht gelesen werden. Versuche es erneut, wenn das Konto verbunden ist.",
   "cloud.kitFolderMissing": "Dieses Konto hat keinen verschlüsselten Ordner an der Stelle aus dem Paket. Wähle das Konto, in dem der Ordner liegt.",
   "cloud.kitWrongProvider": "Der Ordner des Pakets liegt in einer anderen Art von Konto.",
-  "cloud.kitGone": "Die Paketdatei ist nicht mehr da, oder sie wurde verändert."
+  "cloud.kitGone": "Die Paketdatei ist nicht mehr da, oder sie wurde verändert.",
+  "voice.failed": "Der Text konnte nicht vorgelesen werden",
+  "voice.dictateBusy": "Ein anderes Diktat läuft. Beende es zuerst.",
+  "voice.dictateNoModel": "Das Diktat braucht ein Whisper-Modell: Einstellungen → KI → Ohr",
+  "voice.dictateRestricted": "Eine Einschränkung blockiert das Mikrofon",
+  "voice.dictateFailed": "Das Diktat konnte nicht gestartet werden"
 }

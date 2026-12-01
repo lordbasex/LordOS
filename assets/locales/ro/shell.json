@@ -987,5 +987,13 @@
   "window.keyMove": "Mută cu tastele săgeți (Shift: pași mici). Enter pentru a termina, Esc pentru a anula",
   "window.keySize": "Redimensionează cu tastele săgeți (Shift: pași mici). Enter pentru a termina, Esc pentru a anula",
   "shortcuts.windowMenu": "Deschide meniul ferestrei",
-  "ws.window.pin": "Fixează în această activitate"
+  "ws.window.pin": "Fixează în această activitate",
+  "voice.dictate.noPermission": "Dictarea are nevoie de permisiunea de a folosi microfonul",
+  "voice.dictate.hands": "Doar tu poți porni o dictare: niciodată intrarea unui agent AI",
+  "voice.dictate.noModel": "Dictarea are nevoie de un model Whisper: Setări → IA → Ureche",
+  "voice.dictate.busy": "O altă dictare este în curs",
+  "voice.dictate.restricted": "O restricție blochează microfonul",
+  "voice.dictate.noMicrophone": "Niciun microfon disponibil",
+  "voice.dictate.timeout": "Transcrierea dictării a durat prea mult",
+  "voice.dictate.failed": "Dictarea nu a putut fi transcrisă"
 }

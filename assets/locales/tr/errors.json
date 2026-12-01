@@ -1000,5 +1000,10 @@
   "cloud.kitCantVerify": "Anahtar denetlenemedi: klasör okunamadı. Hesap bağlandığında yeniden deneyin.",
   "cloud.kitFolderMissing": "Bu hesapta setin gösterdiği yerde şifreli klasör yok. Klasörün bulunduğu hesabı seçin.",
   "cloud.kitWrongProvider": "Setin klasörü başka türde bir hesapta.",
-  "cloud.kitGone": "Set dosyası artık orada değil ya da değiştirilmiş."
+  "cloud.kitGone": "Set dosyası artık orada değil ya da değiştirilmiş.",
+  "voice.failed": "Metin sesli okunamadı",
+  "voice.dictateBusy": "Başka bir dikte sürüyor. Önce onu durdurun.",
+  "voice.dictateNoModel": "Dikte için bir Whisper modeli gerekir: Ayarlar → Yapay Zekâ → Kulak",
+  "voice.dictateRestricted": "Bir kısıtlama mikrofonu engelliyor",
+  "voice.dictateFailed": "Dikte başlatılamadı"
 }
