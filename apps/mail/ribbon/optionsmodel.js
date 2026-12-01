@@ -17,7 +17,8 @@ export function normalizeOptions(o) {
   const show = x.show && typeof x.show === 'object' && !Array.isArray(x.show) ? x.show : {};
   const out = { importance: IMPORTANCE.includes(x.importance) ? x.importance : null, replyTo: typeof x.replyTo === 'string' ? x.replyTo : '', show: {} };
   for (const k of FLAGS) out[k] = x[k] === true;
-  for (const k of FIELDS) out.show[k] = show[k] === true;
+  // From is drawn unless the person hid it; the others only when asked for
+  for (const k of FIELDS) out.show[k] = k === 'from' ? show[k] !== false : show[k] === true;
   return out;
 }
 

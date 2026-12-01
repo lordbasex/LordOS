@@ -5,7 +5,7 @@ let fails = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { fails++; console.log('FAIL', m); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
 
-const EMPTY = { importance: null, replyTo: '', show: { cc: false, bcc: false, from: false, replyTo: false }, readReceipt: false, deliveryReceipt: false, noReactions: false };
+const EMPTY = { importance: null, replyTo: '', show: { cc: false, bcc: false, from: true, replyTo: false }, readReceipt: false, deliveryReceipt: false, noReactions: false };
 for (const bad of [undefined, null, 7, 'x', [], [1], { importance: 'urgent', readReceipt: 'true', noReactions: 1, replyTo: 7, show: 'all', other: 1 }]) eq(normalizeOptions(bad), EMPTY, 'normalize hostile');
 eq(normalizeOptions({ importance: 'low', readReceipt: true, show: { bcc: true, x: true } }), { ...EMPTY, importance: 'low', readReceipt: true, show: { ...EMPTY.show, bcc: true } }, 'normalize keeps the known');
 

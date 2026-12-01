@@ -798,7 +798,7 @@ export function Compose({ draft: initial }) {
       {/* Reply-To (the ribbon's Options: d.options.show.replyTo): where the answers go when it isn't the From address */}
       {replyToShown ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 12 }}>
-          <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.ribbon.core.replyTo')}</Text>
+          <Text style={{ minWidth: 54, marginInlineEnd: 8, fontSize: 12, color: th.textDim, textAlign: 'start', whiteSpace: 'nowrap' }}>{t('mail.ribbon.core.replyTo')}</Text>
           <View style={{ flex: 1 }}>
             <TextInput value={d.options?.replyTo || ''} onChange={(replyTo) => set({ options: { ...normOptions(d.options), replyTo } })} spellCheck={false} writing={false}
               accessibilityLabel={t('mail.ribbon.core.replyTo')} style={{ backgroundColor: 'transparent', borderWidth: 0 }} />
