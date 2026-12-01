@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Korosta vetämällä.",
   "ribbon.draw.hint.eraser": "Pyyhi veto vetämällä sen yli.",
   "ribbon.draw.hint.select": "Valitse veto napsauttamalla; siirrä sitä vetämällä.",
-  "ribbon.draw.hint.lasso": "Valitse vedot piirtämällä silmukka niiden ympärille."
+  "ribbon.draw.hint.lasso": "Valitse vedot piirtämällä silmukka niiden ympärille.",
+  "layout.title": "Asettelu",
+  "layout.hint": "Kolme ruutua, viesti luettelon alla, luettelo sarakeruudukkona tai ei lukuruutua. Muuta ruudun leveyttä vetämällä sen reunasta; kaksoisnapsauta reunaa palauttaaksesi oletusleveyden.",
+  "layout.grid": "Luettelo (sarakkeet)",
+  "layout.hidePane": "Piilota kansioruutu",
+  "layout.showPane": "Näytä kansioruutu",
+  "layout.prev": "Edellinen viesti",
+  "layout.next": "Seuraava viesti",
+  "layout.resizePane": "Muuta kansioruudun leveyttä",
+  "layout.resizeList": "Muuta viestiluettelon leveyttä",
+  "layout.resizeColumn": "Muuta sarakkeen leveyttä",
+  "layout.col.from": "Lähettäjä",
+  "layout.col.subject": "Aihe",
+  "layout.col.received": "Vastaanotettu",
+  "layout.sortLimit": "Lajittelu tämän sarakkeen mukaan toimii enintään {n} viestillä. Uusimmat näytetään ensin."
 }

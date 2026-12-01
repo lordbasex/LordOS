@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Vurgulamak için sürükleyin.",
   "ribbon.draw.hint.eraser": "Silmek için bir çizginin üzerinden sürükleyin.",
   "ribbon.draw.hint.select": "Seçmek için bir çizgiye tıklayın; taşımak için sürükleyin.",
-  "ribbon.draw.hint.lasso": "Seçmek için çizgilerin çevresine bir halka çizin."
+  "ribbon.draw.hint.lasso": "Seçmek için çizgilerin çevresine bir halka çizin.",
+  "layout.title": "Düzen",
+  "layout.hint": "Üç bölme, ileti listenin altında, liste sütun ızgarası olarak veya okuma bölmesi olmadan. Genişliğini değiştirmek için bir bölmenin kenarını sürükleyin; varsayılan genişlik için kenara çift tıklayın.",
+  "layout.grid": "Liste (sütunlar)",
+  "layout.hidePane": "Klasör bölmesini gizle",
+  "layout.showPane": "Klasör bölmesini göster",
+  "layout.prev": "Önceki ileti",
+  "layout.next": "Sonraki ileti",
+  "layout.resizePane": "Klasör bölmesinin genişliğini değiştir",
+  "layout.resizeList": "İleti listesinin genişliğini değiştir",
+  "layout.resizeColumn": "Sütun genişliğini değiştir",
+  "layout.col.from": "Kimden",
+  "layout.col.subject": "Konu",
+  "layout.col.received": "Alındı",
+  "layout.sortLimit": "Bu sütuna göre sıralama en fazla {n} iletiyle çalışır. En yeniler önce gösterilir."
 }

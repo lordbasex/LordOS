@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Drag to highlight.",
   "ribbon.draw.hint.eraser": "Drag over a stroke to erase it.",
   "ribbon.draw.hint.select": "Click a stroke to select it; drag it to move it.",
-  "ribbon.draw.hint.lasso": "Draw a loop around the strokes to select them."
+  "ribbon.draw.hint.lasso": "Draw a loop around the strokes to select them.",
+  "layout.title": "Layout",
+  "layout.hint": "Three panes, the message below the list, the list as a grid of columns, or no reading pane. Drag a pane's edge to resize it; double-click the edge for its default width.",
+  "layout.grid": "List (Columns)",
+  "layout.hidePane": "Hide Folder Pane",
+  "layout.showPane": "Show Folder Pane",
+  "layout.prev": "Previous Message",
+  "layout.next": "Next Message",
+  "layout.resizePane": "Resize the folder pane",
+  "layout.resizeList": "Resize the message list",
+  "layout.resizeColumn": "Resize the column",
+  "layout.col.from": "From",
+  "layout.col.subject": "Subject",
+  "layout.col.received": "Received",
+  "layout.sortLimit": "Sorting by this column works with up to {n} messages. Newest first is shown."
 }

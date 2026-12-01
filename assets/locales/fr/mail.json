@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Faites glisser pour surligner.",
   "ribbon.draw.hint.eraser": "Faites glisser sur un trait pour l’effacer.",
   "ribbon.draw.hint.select": "Cliquez sur un trait pour le sélectionner ; faites-le glisser pour le déplacer.",
-  "ribbon.draw.hint.lasso": "Tracez une boucle autour des traits pour les sélectionner."
+  "ribbon.draw.hint.lasso": "Tracez une boucle autour des traits pour les sélectionner.",
+  "layout.title": "Disposition",
+  "layout.hint": "Trois volets, le message sous la liste, la liste en grille de colonnes ou sans volet de lecture. Faites glisser le bord d'un volet pour le redimensionner ; double-cliquez sur le bord pour sa largeur par défaut.",
+  "layout.grid": "Liste (colonnes)",
+  "layout.hidePane": "Masquer le volet des dossiers",
+  "layout.showPane": "Afficher le volet des dossiers",
+  "layout.prev": "Message précédent",
+  "layout.next": "Message suivant",
+  "layout.resizePane": "Redimensionner le volet des dossiers",
+  "layout.resizeList": "Redimensionner la liste des messages",
+  "layout.resizeColumn": "Redimensionner la colonne",
+  "layout.col.from": "De",
+  "layout.col.subject": "Objet",
+  "layout.col.received": "Reçu",
+  "layout.sortLimit": "Le tri par cette colonne fonctionne jusqu'à {n} messages. Les plus récents sont affichés en premier."
 }

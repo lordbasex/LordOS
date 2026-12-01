@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Trascina per evidenziare.",
   "ribbon.draw.hint.eraser": "Trascina su un tratto per cancellarlo.",
   "ribbon.draw.hint.select": "Fai clic su un tratto per selezionarlo; trascinalo per spostarlo.",
-  "ribbon.draw.hint.lasso": "Disegna un cappio intorno ai tratti per selezionarli."
+  "ribbon.draw.hint.lasso": "Disegna un cappio intorno ai tratti per selezionarli.",
+  "layout.title": "Layout",
+  "layout.hint": "Tre riquadri, il messaggio sotto l'elenco, l'elenco come griglia di colonne o nessun riquadro di lettura. Trascina il bordo di un riquadro per ridimensionarlo; doppio clic sul bordo per la larghezza predefinita.",
+  "layout.grid": "Elenco (colonne)",
+  "layout.hidePane": "Nascondi riquadro cartelle",
+  "layout.showPane": "Mostra riquadro cartelle",
+  "layout.prev": "Messaggio precedente",
+  "layout.next": "Messaggio successivo",
+  "layout.resizePane": "Ridimensiona il riquadro delle cartelle",
+  "layout.resizeList": "Ridimensiona l'elenco dei messaggi",
+  "layout.resizeColumn": "Ridimensiona la colonna",
+  "layout.col.from": "Da",
+  "layout.col.subject": "Oggetto",
+  "layout.col.received": "Ricevuto",
+  "layout.sortLimit": "L'ordinamento per questa colonna funziona fino a {n} messaggi. Vengono mostrati prima i più recenti."
 }

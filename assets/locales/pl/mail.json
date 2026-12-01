@@ -1187,5 +1187,19 @@
   "ribbon.draw.hint.highlighter": "Przeciągnij, aby zakreślić.",
   "ribbon.draw.hint.eraser": "Przeciągnij po kresce, aby ją wymazać.",
   "ribbon.draw.hint.select": "Kliknij kreskę, aby ją zaznaczyć; przeciągnij, aby ją przesunąć.",
-  "ribbon.draw.hint.lasso": "Narysuj pętlę wokół kresek, aby je zaznaczyć."
+  "ribbon.draw.hint.lasso": "Narysuj pętlę wokół kresek, aby je zaznaczyć.",
+  "layout.title": "Układ",
+  "layout.hint": "Trzy panele, wiadomość pod listą, lista jako siatka kolumn lub bez panelu czytania. Przeciągnij krawędź panelu, aby zmienić jego szerokość; kliknij dwukrotnie krawędź, aby przywrócić domyślną.",
+  "layout.grid": "Lista (kolumny)",
+  "layout.hidePane": "Ukryj panel folderów",
+  "layout.showPane": "Pokaż panel folderów",
+  "layout.prev": "Poprzednia wiadomość",
+  "layout.next": "Następna wiadomość",
+  "layout.resizePane": "Zmień szerokość panelu folderów",
+  "layout.resizeList": "Zmień szerokość listy wiadomości",
+  "layout.resizeColumn": "Zmień szerokość kolumny",
+  "layout.col.from": "Od",
+  "layout.col.subject": "Temat",
+  "layout.col.received": "Odebrano",
+  "layout.sortLimit": "Sortowanie według tej kolumny działa dla maksymalnie {n} wiadomości. Najnowsze są wyświetlane jako pierwsze."
 }

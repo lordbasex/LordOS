@@ -1159,5 +1159,19 @@
   "ribbon.draw.hint.highlighter": "Kéo để đánh dấu.",
   "ribbon.draw.hint.eraser": "Kéo qua một nét để xóa nó.",
   "ribbon.draw.hint.select": "Bấm vào một nét để chọn; kéo để di chuyển.",
-  "ribbon.draw.hint.lasso": "Vẽ một vòng quanh các nét để chọn chúng."
+  "ribbon.draw.hint.lasso": "Vẽ một vòng quanh các nét để chọn chúng.",
+  "layout.title": "Bố cục",
+  "layout.hint": "Ba ngăn, thư nằm dưới danh sách, danh sách dạng lưới cột, hoặc không có ngăn đọc. Kéo cạnh của ngăn để đổi chiều rộng; bấm đúp vào cạnh để về chiều rộng mặc định.",
+  "layout.grid": "Danh sách (cột)",
+  "layout.hidePane": "Ẩn ngăn thư mục",
+  "layout.showPane": "Hiện ngăn thư mục",
+  "layout.prev": "Thư trước",
+  "layout.next": "Thư tiếp theo",
+  "layout.resizePane": "Đổi chiều rộng ngăn thư mục",
+  "layout.resizeList": "Đổi chiều rộng danh sách thư",
+  "layout.resizeColumn": "Đổi chiều rộng cột",
+  "layout.col.from": "Từ",
+  "layout.col.subject": "Chủ đề",
+  "layout.col.received": "Đã nhận",
+  "layout.sortLimit": "Sắp xếp theo cột này hoạt động với tối đa {n} thư. Thư mới nhất được hiển thị trước."
 }

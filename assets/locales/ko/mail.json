@@ -1159,5 +1159,19 @@
   "ribbon.draw.hint.highlighter": "드래그하여 강조합니다.",
   "ribbon.draw.hint.eraser": "획 위로 드래그하여 지웁니다.",
   "ribbon.draw.hint.select": "획을 클릭하여 선택하고 드래그하여 옮깁니다.",
-  "ribbon.draw.hint.lasso": "획 둘레에 고리를 그려 선택합니다."
+  "ribbon.draw.hint.lasso": "획 둘레에 고리를 그려 선택합니다.",
+  "layout.title": "레이아웃",
+  "layout.hint": "세 개의 창, 목록 아래에 메시지, 열 격자 형태의 목록, 또는 읽기 창 없음. 창의 가장자리를 드래그해 너비를 바꾸고, 가장자리를 두 번 클릭하면 기본 너비로 돌아갑니다.",
+  "layout.grid": "목록(열)",
+  "layout.hidePane": "폴더 창 숨기기",
+  "layout.showPane": "폴더 창 표시",
+  "layout.prev": "이전 메시지",
+  "layout.next": "다음 메시지",
+  "layout.resizePane": "폴더 창 너비 변경",
+  "layout.resizeList": "메시지 목록 너비 변경",
+  "layout.resizeColumn": "열 너비 변경",
+  "layout.col.from": "보낸 사람",
+  "layout.col.subject": "제목",
+  "layout.col.received": "받은 날짜",
+  "layout.sortLimit": "이 열 기준 정렬은 메시지 {n}개까지 작동합니다. 최신순으로 표시됩니다."
 }

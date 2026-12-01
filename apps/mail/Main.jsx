@@ -2,6 +2,8 @@
 // desktop mail client with LordOS's own look. A title band in the account's color with the search field in the middle,
 // the command bar, the folder pane with its rail (Mail, Calendar, Contacts, Tasks, More), the message list (Focused /
 // Other, date sections, conversations) and the reading pane on the right, at the bottom or off, and the My Day panel.
+// The folder pane and the list are resized by their edge and the folder pane hides (layoutmodel.js, Splitter.jsx); the
+// "List" layout shows the messages as a full-width grid of columns (Grid.jsx).
 // The rail's Calendar, Contacts and Tasks are the Calendar, Contacts and Reminders apps' own views, drawn in this window
 // over the same lord-maild requests Mail already makes (no new broker request); the standalone apps stay.
 import { withShown, withBlocked, withReport } from './safetymodel.js';
@@ -11,13 +13,16 @@ import {
   mailRequest, onMailEvent, mailStatus, mailConfig, mailAccounts, mailAvailable, useSidebar, useNarrow, SidebarToggle, SidebarOverlay,
   accountNames, accountColor, mailProfiles, mailScopeAccounts, switchMailProfile, writingReady, ScrollView, isolatedPim, locale,
 } from '@lordos/sdk';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, SignInAgain, Sheet } from './Setup.jsx';
 import { toggleCollapsed } from './foldertree.js';
-import { CATEGORY_COLORS, categoryName, folderName, safeName } from './util.js';
+import { CATEGORY_COLORS, categoryName, folderName, safeName, listDate } from './util.js';
 import { Glyph, RailGlyph } from './glyphs.jsx';
 import { MessageView, ThreadItem, LinkSheet } from './Reading.jsx';
 import { MessageList, useSize } from './List.jsx';
+import { MessageGrid } from './Grid.jsx';
+import { Splitter, SplitGhost } from './Splitter.jsx';
+import { panes, sideMin, listMin, estimate } from './layoutmodel.js';
 import { ScheduledList, useOutbox } from './Scheduled.jsx';
 import { scheduledRows } from './schedulemodel.js';
 import { FolderPane, Rail } from './Pane.jsx';
@@ -36,7 +41,7 @@ import { Palette, LaterList, AttachmentsSheet } from './Tools.jsx';
 // isn't the person's); '' otherwise
 const lumoReplyLang = (msg) => (mailLumo.get().replyInTheirs ? needsTranslation(msg.text || '', locale.get().lang) : '');
 import { focusApplies } from './listmodel.js';
-import { useMailPrefs, setMailPref, setMailDue } from './prefs.js';
+import { useMailPrefs, setMailPref, setMailDue, setMailSize } from './prefs.js';
 import { dueKey, dueOf, duePresets } from './prefsmodel.js';
 import CalendarApp from '../calendar/index.jsx';
 import ContactsApp from '../contacts/index.jsx';
@@ -90,14 +95,27 @@ export function MailMain() {
   const rootRef = useRef(null);
   const { w: rootW, h: rootH } = useSize(rootRef, 400);
   const listApi = useRef(null);
-  const compact = rootW > 100 && rootW < 1000;          // narrower panes in small windows
-  const sideW = compact ? 200 : 220, listW = compact ? 290 : 330;
   const accounts = cfg.accounts.filter((a) => a.kind === 'mail');
   const names = accountNames(cfg.accounts);
   const profiles = mailProfiles(cfg);
   const scope = mailScopeAccounts(cfg);
   const side = useSidebar(SIDE_AT);
-  const single = useNarrow(ONE_AT) || prefs.reading === 'off';
+  // the panes' widths (layoutmodel.js): the person's, per window size class, inside bounds whose minimums are measured
+  // from what a row has to show (the longest standard folder; an avatar, a sender, the marks and the date)
+  const lang = locale.get().lang;
+  const mins = useMemo(() => {
+    const measure = (s, size, weight) => { try { return lord.measureText(s, size, weight); } catch (e) { return estimate(s, size, weight); } };
+    const rows = ['mail.unread', 'mail.flagged', ...['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash', 'scheduled'].map((f) => `mail.folder.${f}`)].map((k) => t(k));
+    return { side: sideMin(rows, measure), list: listMin(measure, listDate(new Date(2000, 10, 28).getTime())) };
+  }, [lang]);
+  const L = panes({ rootW, reading: prefs.reading, sizes: prefs.sizes, sideMin: mins.side, listMin: mins.list, myDay: prefs.myDay && rootW >= MYDAY_AT, narrow: side.narrow });
+  const sideW = L.side, listW = L.list;
+  // the folder pane hides behind its button: the overlay's in a small window, else for good (kept per size class)
+  const paneShown = side.narrow ? side.shown : !L.sideHidden;
+  const togglePane = () => (side.narrow ? side.toggle() : setMailSize('sideHidden', L.cls, !L.sideHidden));
+  const narrow1 = useNarrow(ONE_AT);
+  const gridOn = L.grid && !narrow1;                    // the list as a grid of columns (the cards where it doesn't fit)
+  const single = narrow1 || prefs.reading === 'off' || prefs.reading === 'grid';
   const [opened, setOpened] = useState(false);          // one pane at a time: the message instead of the list
   // the mouse's back and forward buttons (GitHub #234), where the window shows one pane at a time
   useNavigateButtons((d) => { if (single) setOpened(d === 'forward' && !!sel); });
@@ -320,6 +338,7 @@ export function MailMain() {
     if (m && b === 'e') { act.archive(); return true; }
     if (m && b === ',') { openSettings(); return true; }
     if (m && b === 'k') { setSheet('palette'); return true; }
+    if (m && b === 'b') { togglePane(); return true; }
     if (!m && (e.key === 'Delete' || (e.key === 'Backspace' && e.meta))) { act.remove(); return true; }
     if (!m && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && selKey) { const n = listApi.current?.neighbour(selKey, e.key === 'ArrowDown' ? 1 : -1); if (n) openItem(n.it); return true; }
     return false;
@@ -342,7 +361,9 @@ export function MailMain() {
   const viewItems = [
     { label: t('mail.view.right'), checked: prefs.reading === 'right', onClick: () => setMailPref('reading', 'right') },
     { label: t('mail.view.bottom'), checked: prefs.reading === 'bottom', onClick: () => setMailPref('reading', 'bottom') },
-    { label: t('mail.view.off'), checked: prefs.reading === 'off', onClick: () => setMailPref('reading', 'off') }, '-',
+    { label: t('mail.view.off'), checked: prefs.reading === 'off', onClick: () => setMailPref('reading', 'off') },
+    { label: t('mail.layout.grid'), checked: prefs.reading === 'grid', onClick: () => setMailPref('reading', 'grid') }, '-',
+    { label: paneShown ? t('mail.layout.hidePane') : t('mail.layout.showPane'), hint: '❖B', onClick: togglePane }, '-',
     { label: t('mail.settings.focused'), checked: prefs.focused, onClick: () => setMailPref('focused', !prefs.focused) },
     { label: t('mail.settings.threaded'), checked: prefs.threaded, onClick: () => setMailPref('threaded', !prefs.threaded) },
     { label: t('mail.myDay.title'), checked: prefs.myDay, onClick: () => setMailPref('myDay', !prefs.myDay) },
@@ -393,12 +414,15 @@ export function MailMain() {
   const viewAcct = src.kind === 'folder' ? src.acct : scope && scope.length === 1 ? scope[0] : null;
   const band = accountColor(accounts.find((a) => a.id === viewAcct)) || th.accent;
   const reading1 = single && opened && !!sel;   // one pane at a time, showing the message
+  const step = (d) => { const n = selKey ? listApi.current?.neighbour(selKey, d) : null; if (n) openItem(n.it); };
   const wide = rootW >= 1180;                   // the command bar's labels
   const lumo = !!writingReady();                // Summarize Inbox (Lumo.jsx): only where Lumo can write
   const commandBar = (
     <Toolbar style={{ gap: 2, paddingHorizontal: 8 }}>
-      {side.narrow ? <SidebarToggle shown={side.shown} onClick={side.toggle} /> : null}
+      <SidebarToggle shown={paneShown} onClick={togglePane} />
       {reading1 ? <ToolbarButton icon={direction() === 'rtl' ? '›' : '‹'} iconSize={20} title={t('files.menu.back')} onClick={() => setOpened(false)} /> : null}
+      {reading1 ? <ToolbarButton icon="↑" title={t('mail.layout.prev')} onClick={() => step(-1)} /> : null}
+      {reading1 ? <ToolbarButton icon="↓" title={t('mail.layout.next')} onClick={() => step(1)} /> : null}
       <Button primary small icon="✎" label={t('mail.compose.newMessage')} onClick={() => compose()} style={{ marginHorizontal: 4 }} />
       <ToolbarButton icon={<Glyph kind="trash" size={16} color={th.text} />} label={wide ? t('mail.delete') : undefined} title={t('mail.delete')} disabled={!sel} onClick={() => act.remove()} />
       <ToolbarButton icon={<Glyph kind="archive" size={16} color={th.text} />} label={wide ? t('mail.archive') : undefined} title={t('mail.archive')} disabled={!sel} onClick={() => act.archive()} />
@@ -508,8 +532,11 @@ export function MailMain() {
             <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.noAccounts')}</Text>
             <Button primary label={t('mail.addAccount')} onClick={() => setSheet('setup')} />
           </View>
-        ) : src.kind === 'scheduled' ? <ScheduledList outbox={outbox} /> : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs}
-          onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />}
+        ) : src.kind === 'scheduled' ? <ScheduledList outbox={outbox} />
+          : gridOn ? <MessageGrid src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs} width={L.bodyW}
+            onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />
+          : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs}
+            onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />}
     </View>
   );
   const readingPane = (style) => (
@@ -555,7 +582,18 @@ export function MailMain() {
         {readingPane({ height: Math.max(180, Math.round((rootH - 90) * 0.55)) })}
       </View>
     );
-  } else body = <View style={{ flex: 1, flexDirection: 'row', minWidth: 0 }}>{listCol({ width: listW })}{readingPane({ flex: 1, minWidth: 0 })}</View>;
+  } else {
+    body = (
+      <View style={{ flex: 1, flexDirection: 'row', minWidth: 0 }}>
+        {listCol({ width: listW })}
+        {/* the handle between the list and the message: on the message's start edge (the list's scroll bar is on its end) */}
+        <View style={{ flex: 1, minWidth: 0, flexDirection: 'row' }}>
+          {readingPane({ flex: 1, minWidth: 0 })}
+          <Splitter at="start" width={listW} bounds={L.listB} label={t('mail.layout.resizeList')} onCommit={(w) => setMailSize('listW', L.cls, w)} />
+        </View>
+      </View>
+    );
+  }
 
   const views = { calendar: CalendarApp, contacts: ContactsApp, tasks: RemindersApp };
   const View2 = views[rail];
@@ -565,12 +603,19 @@ export function MailMain() {
       {rail === 'mail' ? commandBar : null}
       {rail === 'mail' ? <RecoveredDrafts /> : null}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <Rail rail={rail} onRail={setRail} more={railMore} />
-        {View2 || side.narrow ? null : pane}
+        {/* the Mail icon again, in Mail: the folder pane hides and comes back */}
+        <Rail rail={rail} onRail={(k) => (k === 'mail' && rail === 'mail' ? togglePane() : setRail(k))} more={railMore} />
+        {View2 || side.narrow || L.sideHidden ? null : (
+          <View style={{ width: sideW, flexDirection: 'row' }}>
+            {pane}
+            <Splitter width={sideW} bounds={L.sideB} label={t('mail.layout.resizePane')} onCommit={(w) => setMailSize('sideW', L.cls, w)} />
+          </View>
+        )}
         {View2 ? <View style={{ flex: 1, minWidth: 0 }}><View2 /></View> : body}
         {rail === 'mail' && prefs.myDay && rootW >= MYDAY_AT ? <MyDay onOpen={setRail} /> : null}
       </View>
       {rail === 'mail' && side.narrow && side.shown ? <SidebarOverlay width={sideW} top={80} onClose={side.close}>{pane}</SidebarOverlay> : null}
+      <SplitGhost rootX={rootRef.current ? lord.getLayout(rootRef.current.id)[0] : 0} top={40} />
       {ctx ? <ContextMenu x={ctx.x} y={ctx.y} items={ctx.items} onClose={() => setCtx(null)} bounds={{ w: rootW, h: rootH }} /> : null}
       {sheet === 'setup' && <AccountSetup onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} />}
       {sheet && sheet.setup === 'dav' && <AccountSetup kind="dav" preset={sheet.preset} onClose={() => { setSheet(null); setCfg(mailConfig.get()); loadFolders(); }} />}

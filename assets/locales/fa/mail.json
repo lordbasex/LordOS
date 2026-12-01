@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "برای برجسته کردن بکشید.",
   "ribbon.draw.hint.eraser": "برای پاک کردن، روی خط بکشید.",
   "ribbon.draw.hint.select": "برای انتخاب روی خط کلیک کنید؛ برای جابه‌جایی بکشید.",
-  "ribbon.draw.hint.lasso": "برای انتخاب، دور خط‌ها حلقه بکشید."
+  "ribbon.draw.hint.lasso": "برای انتخاب، دور خط‌ها حلقه بکشید.",
+  "layout.title": "چیدمان",
+  "layout.hint": "سه قاب، پیام زیر فهرست، فهرست به‌صورت جدول ستونی، یا بدون قاب خواندن. برای تغییر پهنا لبهٔ قاب را بکشید؛ برای پهنای پیش‌فرض روی لبه دوبار کلیک کنید.",
+  "layout.grid": "فهرست (ستون‌ها)",
+  "layout.hidePane": "پنهان کردن قاب پوشه‌ها",
+  "layout.showPane": "نمایش قاب پوشه‌ها",
+  "layout.prev": "پیام قبلی",
+  "layout.next": "پیام بعدی",
+  "layout.resizePane": "تغییر پهنای قاب پوشه‌ها",
+  "layout.resizeList": "تغییر پهنای فهرست پیام‌ها",
+  "layout.resizeColumn": "تغییر پهنای ستون",
+  "layout.col.from": "از",
+  "layout.col.subject": "موضوع",
+  "layout.col.received": "دریافت",
+  "layout.sortLimit": "مرتب‌سازی بر اساس این ستون تا {n} پیام کار می‌کند. تازه‌ترین‌ها ابتدا نشان داده می‌شوند."
 }

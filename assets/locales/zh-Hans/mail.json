@@ -1159,5 +1159,19 @@
   "ribbon.draw.hint.highlighter": "拖动即可标记。",
   "ribbon.draw.hint.eraser": "在笔画上拖动即可擦除。",
   "ribbon.draw.hint.select": "点按笔画以选择；拖动以移动。",
-  "ribbon.draw.hint.lasso": "围绕笔画画一个圈以选择它们。"
+  "ribbon.draw.hint.lasso": "围绕笔画画一个圈以选择它们。",
+  "layout.title": "布局",
+  "layout.hint": "三栏、邮件在列表下方、列表显示为多列网格，或不显示阅读窗格。拖动窗格边缘可调整宽度；双击边缘恢复默认宽度。",
+  "layout.grid": "列表（多列）",
+  "layout.hidePane": "隐藏文件夹窗格",
+  "layout.showPane": "显示文件夹窗格",
+  "layout.prev": "上一封邮件",
+  "layout.next": "下一封邮件",
+  "layout.resizePane": "调整文件夹窗格宽度",
+  "layout.resizeList": "调整邮件列表宽度",
+  "layout.resizeColumn": "调整列宽",
+  "layout.col.from": "发件人",
+  "layout.col.subject": "主题",
+  "layout.col.received": "收到时间",
+  "layout.sortLimit": "按此列排序最多支持 {n} 封邮件。当前按最新优先显示。"
 }

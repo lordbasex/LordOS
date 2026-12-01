@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Arrastrá para resaltar.",
   "ribbon.draw.hint.eraser": "Arrastrá sobre un trazo para borrarlo.",
   "ribbon.draw.hint.select": "Hacé clic en un trazo para seleccionarlo; arrastralo para moverlo.",
-  "ribbon.draw.hint.lasso": "Dibujá un lazo alrededor de los trazos para seleccionarlos."
+  "ribbon.draw.hint.lasso": "Dibujá un lazo alrededor de los trazos para seleccionarlos.",
+  "layout.title": "Diseño",
+  "layout.hint": "Tres paneles, el mensaje debajo de la lista, la lista como grilla de columnas o sin panel de lectura. Arrastrá el borde de un panel para cambiarle el ancho; doble clic en el borde vuelve al ancho original.",
+  "layout.grid": "Lista (columnas)",
+  "layout.hidePane": "Ocultar panel de carpetas",
+  "layout.showPane": "Mostrar panel de carpetas",
+  "layout.prev": "Mensaje anterior",
+  "layout.next": "Mensaje siguiente",
+  "layout.resizePane": "Cambiar el ancho del panel de carpetas",
+  "layout.resizeList": "Cambiar el ancho de la lista de mensajes",
+  "layout.resizeColumn": "Cambiar el ancho de la columna",
+  "layout.col.from": "De",
+  "layout.col.subject": "Asunto",
+  "layout.col.received": "Recibido",
+  "layout.sortLimit": "Ordenar por esta columna funciona con hasta {n} mensajes. Se muestran los más nuevos primero."
 }

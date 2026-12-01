@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Vurğulamaq üçün sürükləyin.",
   "ribbon.draw.hint.eraser": "Silmək üçün xəttin üzərindən sürükləyin.",
   "ribbon.draw.hint.select": "Seçmək üçün xəttə klikləyin; yerini dəyişmək üçün sürükləyin.",
-  "ribbon.draw.hint.lasso": "Seçmək üçün xətlərin ətrafına halqa çəkin."
+  "ribbon.draw.hint.lasso": "Seçmək üçün xətlərin ətrafına halqa çəkin.",
+  "layout.title": "Düzüm",
+  "layout.hint": "Üç panel, mesaj siyahının altında, siyahı sütun toru kimi və ya oxu paneli olmadan. Enini dəyişmək üçün panelin kənarını sürükləyin; standart en üçün kənara iki dəfə klikləyin.",
+  "layout.grid": "Siyahı (sütunlar)",
+  "layout.hidePane": "Qovluq panelini gizlət",
+  "layout.showPane": "Qovluq panelini göstər",
+  "layout.prev": "Əvvəlki mesaj",
+  "layout.next": "Növbəti mesaj",
+  "layout.resizePane": "Qovluq panelinin enini dəyiş",
+  "layout.resizeList": "Mesaj siyahısının enini dəyiş",
+  "layout.resizeColumn": "Sütunun enini dəyiş",
+  "layout.col.from": "Kimdən",
+  "layout.col.subject": "Mövzu",
+  "layout.col.received": "Alınıb",
+  "layout.sortLimit": "Bu sütuna görə sıralama ən çox {n} mesajla işləyir. Əvvəlcə ən yenilər göstərilir."
 }

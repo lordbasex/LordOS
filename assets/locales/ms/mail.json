@@ -1159,5 +1159,19 @@
   "ribbon.draw.hint.highlighter": "Seret untuk menyerlahkan.",
   "ribbon.draw.hint.eraser": "Seret di atas coretan untuk memadamnya.",
   "ribbon.draw.hint.select": "Klik coretan untuk memilihnya; seret untuk mengalihkannya.",
-  "ribbon.draw.hint.lasso": "Lukis gelung di sekeliling coretan untuk memilihnya."
+  "ribbon.draw.hint.lasso": "Lukis gelung di sekeliling coretan untuk memilihnya.",
+  "layout.title": "Susun atur",
+  "layout.hint": "Tiga anak tetingkap, mesej di bawah senarai, senarai sebagai grid lajur, atau tanpa anak tetingkap bacaan. Seret tepi anak tetingkap untuk mengubah lebarnya; klik dua kali pada tepi untuk lebar lalai.",
+  "layout.grid": "Senarai (lajur)",
+  "layout.hidePane": "Sembunyikan anak tetingkap folder",
+  "layout.showPane": "Tunjukkan anak tetingkap folder",
+  "layout.prev": "Mesej sebelumnya",
+  "layout.next": "Mesej seterusnya",
+  "layout.resizePane": "Ubah lebar anak tetingkap folder",
+  "layout.resizeList": "Ubah lebar senarai mesej",
+  "layout.resizeColumn": "Ubah lebar lajur",
+  "layout.col.from": "Daripada",
+  "layout.col.subject": "Subjek",
+  "layout.col.received": "Diterima",
+  "layout.sortLimit": "Isihan mengikut lajur ini berfungsi sehingga {n} mesej. Yang terbaharu ditunjukkan dahulu."
 }

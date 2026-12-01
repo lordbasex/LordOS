@@ -9,7 +9,8 @@ assert.equal(normalizePrefs({ v: 0 }).v, PREFS_VERSION);
 const p = normalizePrefs({ v: 1, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', extra: 1 });
 assert.deepEqual(p, { v: 2, reading: 'bottom', focused: false, tab: 'other', myDay: true, threaded: false, markRead: 'never', compose: 'plain', due: {},
   undoSend: 10, autocorrect: true, capitalize: true, warnSpelling: true, replacements: [],
-  signAll: false, encryptWhenAll: false, attachKey: false, brandLine: true, appearance: 'system' }, 'version 1 → 2: the stage 2 choices start with their defaults');
+  signAll: false, encryptWhenAll: false, attachKey: false, brandLine: true, appearance: 'system',
+  sizes: { sideW: {}, listW: {}, sideHidden: {}, gridCols: {}, gridSort: { key: 'date', dir: 'desc' } } }, 'version 1 → 2: the stage 2 choices start with their defaults');
 // stage 2's choices, validated
 const q2 = normalizePrefs({ v: 2, undoSend: 30, autocorrect: false, capitalize: false, warnSpelling: false,
   replacements: [{ from: 'teh', to: 'the' }, { from: 'TEH', to: 'x' }, { from: 'two words', to: 'x' }, { from: 'a', to: 'a' }, { from: 'b' }, 7] });

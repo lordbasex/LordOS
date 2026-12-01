@@ -1159,5 +1159,19 @@
   "ribbon.draw.hint.highlighter": "ドラッグしてマーカーを引きます。",
   "ribbon.draw.hint.eraser": "線の上をドラッグして消します。",
   "ribbon.draw.hint.select": "線をクリックして選択し、ドラッグして移動します。",
-  "ribbon.draw.hint.lasso": "線を囲むように輪を描いて選択します。"
+  "ribbon.draw.hint.lasso": "線を囲むように輪を描いて選択します。",
+  "layout.title": "レイアウト",
+  "layout.hint": "3 ペイン、リストの下にメッセージ、列のグリッド表示のリスト、または閲覧ペインなし。ペインの端をドラッグすると幅を変更できます。端をダブルクリックすると既定の幅に戻ります。",
+  "layout.grid": "リスト（列）",
+  "layout.hidePane": "フォルダペインを隠す",
+  "layout.showPane": "フォルダペインを表示",
+  "layout.prev": "前のメッセージ",
+  "layout.next": "次のメッセージ",
+  "layout.resizePane": "フォルダペインの幅を変更",
+  "layout.resizeList": "メッセージリストの幅を変更",
+  "layout.resizeColumn": "列の幅を変更",
+  "layout.col.from": "差出人",
+  "layout.col.subject": "件名",
+  "layout.col.received": "受信日時",
+  "layout.sortLimit": "この列での並べ替えは {n} 件までのメッセージで使えます。新しい順に表示しています。"
 }

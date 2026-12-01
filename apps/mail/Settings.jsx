@@ -10,7 +10,7 @@ import { withoutBlocked } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
-  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard,
+  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, Dropdown,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
@@ -91,7 +91,21 @@ function General() {
             options={[['system', t('mail.settings.appearance.system')], ['light', t('mail.settings.appearance.light')], ['dark', t('mail.settings.appearance.dark')]]} />
         </FormRow>
       </GroupBox>
+      {/* the window's layout (layoutmodel.js): three panes, the message below, the list as a grid, or no reading pane */}
+      <GroupBox footer={t('mail.layout.hint')}>
+        <FormRow label={t('mail.layout.title')}>
+          <LayoutChoice value={p.reading} />
+        </FormRow>
+      </GroupBox>
     </>
+  );
+}
+
+// the layouts, also in the window's View menu (Main.jsx)
+function LayoutChoice({ value }) {
+  return (
+    <Dropdown small width={260} value={value} onChange={(v) => setMailPref('reading', v)}
+      options={[['right', t('mail.view.right')], ['bottom', t('mail.view.bottom')], ['grid', t('mail.layout.grid')], ['off', t('mail.view.off')]]} />
   );
 }
 
@@ -100,8 +114,7 @@ function Reading() {
   return (
     <GroupBox>
       <FormRow label={t('mail.settings.readingPane')}>
-        <Segmented small value={p.reading} onChange={(v) => setMailPref('reading', v)}
-          options={[['right', t('mail.view.right')], ['bottom', t('mail.view.bottom')], ['off', t('mail.view.off')]]} />
+        <LayoutChoice value={p.reading} />
       </FormRow>
       <Toggled label={t('mail.settings.threaded')} on={p.threaded} onChange={(v) => setMailPref('threaded', v)} />
       <FormRow label={t('mail.settings.markRead')}>

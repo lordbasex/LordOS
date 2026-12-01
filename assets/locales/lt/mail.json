@@ -1183,5 +1183,19 @@
   "ribbon.draw.hint.highlighter": "Vilkite, kad paryškintumėte.",
   "ribbon.draw.hint.eraser": "Vilkite per brūkšnį, kad jį ištrintumėte.",
   "ribbon.draw.hint.select": "Spustelėkite brūkšnį, kad jį pažymėtumėte; vilkite, kad perkeltumėte.",
-  "ribbon.draw.hint.lasso": "Apibrėžkite brūkšnius kilpa, kad juos pažymėtumėte."
+  "ribbon.draw.hint.lasso": "Apibrėžkite brūkšnius kilpa, kad juos pažymėtumėte.",
+  "layout.title": "Išdėstymas",
+  "layout.hint": "Trys skydeliai, laiškas po sąrašu, sąrašas kaip stulpelių tinklelis arba be skaitymo skydelio. Vilkite skydelio kraštą, kad pakeistumėte plotį; dukart spustelėkite kraštą, kad grąžintumėte numatytąjį.",
+  "layout.grid": "Sąrašas (stulpeliai)",
+  "layout.hidePane": "Slėpti aplankų skydelį",
+  "layout.showPane": "Rodyti aplankų skydelį",
+  "layout.prev": "Ankstesnis laiškas",
+  "layout.next": "Kitas laiškas",
+  "layout.resizePane": "Keisti aplankų skydelio plotį",
+  "layout.resizeList": "Keisti laiškų sąrašo plotį",
+  "layout.resizeColumn": "Keisti stulpelio plotį",
+  "layout.col.from": "Nuo",
+  "layout.col.subject": "Tema",
+  "layout.col.received": "Gauta",
+  "layout.sortLimit": "Rikiavimas pagal šį stulpelį veikia iki {n} laiškų. Pirmiausia rodomi naujausi."
 }

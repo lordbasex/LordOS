@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Arraste para destacar.",
   "ribbon.draw.hint.eraser": "Arraste sobre um traço para apagá-lo.",
   "ribbon.draw.hint.select": "Clique em um traço para selecioná-lo; arraste para movê-lo.",
-  "ribbon.draw.hint.lasso": "Desenhe um laço em volta dos traços para selecioná-los."
+  "ribbon.draw.hint.lasso": "Desenhe um laço em volta dos traços para selecioná-los.",
+  "layout.title": "Layout",
+  "layout.hint": "Três painéis, a mensagem abaixo da lista, a lista como grade de colunas ou sem painel de leitura. Arraste a borda de um painel para redimensioná-lo; clique duas vezes na borda para voltar à largura padrão.",
+  "layout.grid": "Lista (colunas)",
+  "layout.hidePane": "Ocultar painel de pastas",
+  "layout.showPane": "Mostrar painel de pastas",
+  "layout.prev": "Mensagem anterior",
+  "layout.next": "Próxima mensagem",
+  "layout.resizePane": "Redimensionar o painel de pastas",
+  "layout.resizeList": "Redimensionar a lista de mensagens",
+  "layout.resizeColumn": "Redimensionar a coluna",
+  "layout.col.from": "De",
+  "layout.col.subject": "Assunto",
+  "layout.col.received": "Recebido",
+  "layout.sortLimit": "Ordenar por esta coluna funciona com até {n} mensagens. As mais recentes aparecem primeiro."
 }

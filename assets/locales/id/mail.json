@@ -1159,5 +1159,19 @@
   "ribbon.draw.hint.highlighter": "Seret untuk menyorot.",
   "ribbon.draw.hint.eraser": "Seret di atas goresan untuk menghapusnya.",
   "ribbon.draw.hint.select": "Klik goresan untuk memilihnya; seret untuk memindahkannya.",
-  "ribbon.draw.hint.lasso": "Gambar lingkaran di sekeliling goresan untuk memilihnya."
+  "ribbon.draw.hint.lasso": "Gambar lingkaran di sekeliling goresan untuk memilihnya.",
+  "layout.title": "Tata letak",
+  "layout.hint": "Tiga panel, pesan di bawah daftar, daftar sebagai kisi kolom, atau tanpa panel baca. Seret tepi panel untuk mengubah lebarnya; klik dua kali tepinya untuk lebar bawaan.",
+  "layout.grid": "Daftar (kolom)",
+  "layout.hidePane": "Sembunyikan panel folder",
+  "layout.showPane": "Tampilkan panel folder",
+  "layout.prev": "Pesan sebelumnya",
+  "layout.next": "Pesan berikutnya",
+  "layout.resizePane": "Ubah lebar panel folder",
+  "layout.resizeList": "Ubah lebar daftar pesan",
+  "layout.resizeColumn": "Ubah lebar kolom",
+  "layout.col.from": "Dari",
+  "layout.col.subject": "Subjek",
+  "layout.col.received": "Diterima",
+  "layout.sortLimit": "Pengurutan menurut kolom ini berfungsi hingga {n} pesan. Yang terbaru ditampilkan lebih dulu."
 }

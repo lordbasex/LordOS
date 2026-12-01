@@ -1171,5 +1171,19 @@
   "ribbon.draw.hint.highlighter": "Sleep om te markeren.",
   "ribbon.draw.hint.eraser": "Sleep over een streek om die te wissen.",
   "ribbon.draw.hint.select": "Klik op een streek om die te selecteren; sleep om te verplaatsen.",
-  "ribbon.draw.hint.lasso": "Teken een lus om de streken om ze te selecteren."
+  "ribbon.draw.hint.lasso": "Teken een lus om de streken om ze te selecteren.",
+  "layout.title": "Indeling",
+  "layout.hint": "Drie deelvensters, het bericht onder de lijst, de lijst als kolommenraster of geen leesvenster. Sleep de rand van een deelvenster om de breedte te wijzigen; dubbelklik op de rand voor de standaardbreedte.",
+  "layout.grid": "Lijst (kolommen)",
+  "layout.hidePane": "Mappenvenster verbergen",
+  "layout.showPane": "Mappenvenster tonen",
+  "layout.prev": "Vorig bericht",
+  "layout.next": "Volgend bericht",
+  "layout.resizePane": "Breedte van het mappenvenster wijzigen",
+  "layout.resizeList": "Breedte van de berichtenlijst wijzigen",
+  "layout.resizeColumn": "Kolombreedte wijzigen",
+  "layout.col.from": "Van",
+  "layout.col.subject": "Onderwerp",
+  "layout.col.received": "Ontvangen",
+  "layout.sortLimit": "Sorteren op deze kolom werkt met maximaal {n} berichten. De nieuwste staan bovenaan."
 }
