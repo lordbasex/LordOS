@@ -12,6 +12,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Mail's own HTML engine reads the message's style sheets and lays out what the big senders build** (maintainer's
+  decision of 2026-12-01: keep our engine and no web engine for bodies, learning from WebKit's behaviour and the HTML
+  and CSS rules; docs/MAIL.md "The message's own style sheets" and "What the HTML engine supports"). In development.
+  - **`<style>` sheets, a closed subset** (`server/src/mail/html.c`). Before, a `<style>` element was dropped whole, so
+    a newsletter that keeps its look in the head lost it, Word's `p.MsoNormal{margin:0}` left double-spaced paragraphs,
+    and a `.mobile-only{display:none}` block showed twice. Now the sanitizer reads the sheets: a tag, `.class`, `#id`,
+    compounds, `*`, descendant and child combinators, comma lists, `:link`/`:visited`; the cascade (attributes, rules
+    by specificity and order, `style=""`, then `!important`); `@media` only when it holds for a wide screen (the pane
+    is laid out as a desktop one at every size), every other at-rule skipped. Declarations go through the same closed
+    list of properties as a `style=""` attribute: nothing is fetched or run. Limits: 256 KB of sheet text, 512
+    selectors, 4 compounds and 3 classes per selector, 1 KB of declarations per rule, 48 rules per element, 24 million
+    selector tests per message.
+  - **Floats**: `float:left` and `<table align="left">` (Mailchimp's columns, the "ghost tables") sit side by side while
+    they fit and stack in a narrow pane; `float:right` goes to the end edge.
+  - **Tables**: `rowspan` (the cell keeps its columns in the rows under it, so the columns stay aligned), `<td nowrap>`,
+    a table's own padding, `border="1"` taken off by `border:none`.
+  - **Borders**: `border-right`, each side's `-width`/`-style`/`-color` longhands, a style keyword alone
+    (`border:solid`), and a side taken off a border (`border:1pt solid; border-left:none`, Word's grids).
+  - **Margins**: `margin-left`/`margin-right` in px (an indented block, Gmail's quotes) and `auto` (both: centered; the
+    left one alone: pushed to the end edge); `ex` and `ch` units.
+  - **Text**: `text-transform`, `text-align:-webkit-center`/`-moz-center`, `font-size` `smaller`/`larger`/`xx-small`;
+    a heading or a `<th>` no longer forces its default size or weight over the sheet's.
+  - **Lists**: `<ol start type>`, `<li value>`, `list-style-type` (decimal, alpha, roman) and `list-style:none`.
+  - **Rules and pictures**: `<hr size color width align>` and one drawn with CSS; `height:auto` keeps a picture's shape
+    when CSS changes its width (`img{max-width:100%;height:auto}`), `max-width` in px, CSS `height`.
+  - **Outlook**: `<!-->` and `<!--->` are whole comments, so `<!--[if !mso]><!-->` shows its content.
+  - **The conformance corpus**: five new synthetic fixtures in `server/tests/mail_html/` (`conf-style-sheet`,
+    `conf-outlook-word`, `conf-ghost-columns`, `conf-social-digest`, `conf-lists-quotes`) with 64 new layout checks in
+    `mail-html-layout-test` (146 in all) and `test_html_conformance` in `mail-test`: the cascade, the limits (20,000
+    rules, a 2 MB sheet, 300,000 elements against 600 four-compound rules, each in bounded time), twelve hostile sheets
+    and a 6,000-round fuzz; every fixture is fuzzed too.
 - **Mail's Settings window looks like LordOS's Settings** (maintainer's request on 2026-12-01 on 0.8.9.6.4~ws199): the
   sidebar has a search field, its sections in five groups and a colored icon tile per section; the page has a title
   bar with the section's icon and a centered column (720 px at most). The search reads each section's name and the

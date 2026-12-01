@@ -503,7 +503,8 @@ static void test_html_table_model(void) {
     CHECK(j && !strstr(j, "\"l\":"));                   /* the javascript: link box has no link */
     free(j);
     /* the synthetic newsletters: valid, their preheaders hidden, their tracking pixel dropped */
-    static const char *const fx[] = { "meli", "hybrid", "receipt", "mjml", "foundation", "deep" };
+    static const char *const fx[] = { "meli", "hybrid", "receipt", "mjml", "foundation", "deep", "row-centered-card", "conf-style-sheet",
+                                      "conf-outlook-word", "conf-ghost-columns", "conf-social-digest", "conf-lists-quotes" };
     for (size_t k = 0; k < sizeof fx / sizeof fx[0]; k++) {
         char path[64];
         snprintf(path, sizeof path, "tests/mail_html/%s.html", fx[k]);
@@ -535,6 +536,159 @@ static void test_html_table_model(void) {
         free(j);
         free(m);
     }
+}
+
+typedef struct { char *p; size_t n, cap; } TBuf;
+static void tput(TBuf *b, const char *d, size_t n) {
+    if (b->n + n + 1 > b->cap) { size_t c = b->cap ? b->cap * 2 : 4096; while (c < b->n + n + 1) c *= 2; char *np = realloc(b->p, c); if (!np) return; b->p = np; b->cap = c; }
+    memcpy(b->p + b->n, d, n);
+    b->n += n;
+    b->p[b->n] = 0;
+}
+static double now_s(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9; }
+
+/* 0.8.9.6.4, the conformance pass: the message's own <style> sheets (a closed subset, bounded), floats, rowspan, the
+ * border sides, margins with auto, text-transform, list markers, <hr>'s attributes, height:auto on pictures, Outlook's
+ * conditional comments; then hostile sheets and a fuzz. */
+static void test_html_conformance(void) {
+    HtmlStats st;
+    size_t n;
+    const char *seed =
+        "<html><head><title>t</title><style>\n"
+        "/* c */ p{margin:0;color:#111111} .a{color:#222222} p.a{color:#333333} #x{color:#444444} div .deep span{color:#555555}\n"
+        "td>b{color:#666666} .imp{color:#777777!important} a:link{color:#888888} a:hover{color:#999999}\n"
+        ".up{text-transform:uppercase} .hid{display:none} .ml{margin-left:auto;margin-right:auto;width:200px}\n"
+        "@media (max-width:600px){ .a{color:#abcdef} .hid{display:block} }\n"
+        "@media screen{ .scr{font-weight:bold} }\n"
+        "@import url(https://evil.example/x.css); @font-face{font-family:x;src:url(https://evil.example/f.woff)}\n"
+        ".bad{background:url(https://evil.example/t.png) #010203; color:expression(alert(1)); behavior:url(x.htc)}\n"
+        "ul.none{list-style:none} .fl{float:left;width:50%} .brd{border-right:2px solid #0000ff;border-top-style:dashed;border-top-color:#00ff00}\n"
+        "</style></head><body>"
+        "<p>plain</p><p class=\"a\">cls</p><p id=\"x\" class=\"a\">ident</p><div><i class=\"deep\"><span>desc</span></i></div>"
+        "<table><tr><td><b>child</b><i><b>grand</b></i></td></tr></table>"
+        "<p class=\"imp\" style=\"color:#000001\">imp</p><a href=\"https://ok.example/\">lnk</a>"
+        "<p class=\"up\">up</p><p class=\"hid\">HIDDEN-BY-SHEET</p><div class=\"ml\">mid</div><p class=\"scr\">scr</p><div class=\"bad\">bad</div>"
+        "<ul class=\"none\"><li>nomark</li></ul><ol start=\"7\" type=\"A\"><li>seven</li><li value=\"30\">thirty</li></ol>"
+        "<div class=\"fl\">f1</div><div class=\"fl\">f2</div><table align=\"left\" width=\"100\"><tr><td rowspan=\"2\" colspan=\"2\">rs</td></tr></table>"
+        "<div class=\"brd\">sides</div><hr size=\"3\" color=\"#ff0000\" width=\"40%\"><td nowrap>nw</td>"
+        "<img src=\"cid:a\" width=\"400\" height=\"200\" style=\"width:100%;height:auto;max-width:300px\">"
+        "<!--[if mso]><p>MSO-ONLY</p><![endif]--><!--[if !mso]><!--><p>not-mso</p><!--<![endif]-->"
+        "<style>.late{color:#fedcba}</style><p class=\"late\">late</p></body></html>";
+    char *j = html_sanitize(seed, strlen(seed), &n, &st, NULL, NULL);
+    CHECK(j && json_ok(j, n));
+#define RUN(txt, style) (j && strstr(j, "{\"t\":\"x\",\"x\":\"" txt "\",\"s\":{\"_\":0" style))
+    CHECK(RUN("plain", ",\"c\":\"#111111\""));                   /* a tag */
+    CHECK(RUN("cls", ",\"c\":\"#333333\""));                     /* p.a over .a over p, whatever the order */
+    CHECK(RUN("ident", ",\"c\":\"#444444\""));                   /* an id over a class */
+    CHECK(RUN("desc", ",\"i\":1,\"c\":\"#555555\""));            /* a descendant, three compounds */
+    CHECK(RUN("child", ",\"b\":1,\"c\":\"#666666\"") && RUN("grand", ",\"b\":1,\"i\":1}"));   /* td > b: the child only */
+    CHECK(RUN("imp", ",\"c\":\"#777777\""));                     /* !important over style="" */
+    CHECK(j && strstr(j, "\"c\":\"#888888\"") && !strstr(j, "#999999"));     /* a:link is the link; a:hover is not ours */
+    CHECK(RUN("up", ",\"c\":\"#111111\",\"tt\":\"u\""));
+    CHECK(j && !strstr(j, "HIDDEN-BY-SHEET") && !strstr(j, "#abcdef"));      /* display:none from a class; the small-screen @media ignored */
+    CHECK(j && strstr(j, "\"ac\":1") && strstr(j, "\"w\":200"));              /* margin-left/right:auto */
+    CHECK(RUN("scr", ",\"b\":1"));                               /* @media screen holds */
+    CHECK(j && strstr(j, "\"bg\":\"#010203\"") && !strstr(j, "evil.example") && !strstr(j, "expression") && !strstr(j, "alert") && !strstr(j, ".htc"));
+    CHECK(j && strstr(j, "\"x\":\"nomark\"") && !strstr(j, "\"mk\":\"\\u2022\"") && !strstr(j, "\"mk\":\"•\""));   /* list-style:none */
+    CHECK(j && strstr(j, "\"mk\":\"G.\"") && strstr(j, "\"mk\":\"AD.\""));     /* start=7 type=A; value=30 */
+    CHECK(j && strstr(j, "\"wp\":50,\"fl\":1") && strstr(j, "\"w\":100,\"fl\":1"));
+    CHECK(j && strstr(j, "\"cs\":2,\"rs\":2"));
+    CHECK(j && strstr(j, "\"bt\":3") && strstr(j, "\"btc\":\"#00ff00\"") && strstr(j, "\"br\":2") && strstr(j, "\"brc\":\"#0000ff\""));
+    CHECK(j && strstr(j, "{\"t\":\"hr\",\"s\":{\"_\":0,\"bg\":\"#ff0000\",\"wp\":40,\"h\":3}}"));
+    CHECK(RUN("nw", ",\"c\":\"#111111\",\"nr\":1") || RUN("nw", ",\"nr\":1"));
+    CHECK(j && strstr(j, "\"wp\":100,\"h\":200,\"rw\":400,\"mw\":300"));      /* height:auto: the shape goes with the layout */
+    CHECK(j && !strstr(j, "MSO-ONLY") && strstr(j, "not-mso"));
+    CHECK(RUN("late", ",\"c\":\"#fedcba\""));                    /* a sheet in the body, for what comes after it */
+    CHECK(j && !strstr(j, "@import") && !strstr(j, "font-face") && !strstr(j, "{margin"));   /* a sheet's text is never text */
+    free(j);
+    /* a sheet that is not for a screen, one inside something hidden, and a rule placed after its element */
+    const char *not_applied =
+        "<head><style media=\"print\">p{color:#aa0001}</style><style media=\"screen and (max-width:480px)\">p{color:#aa0002}</style></head>"
+        "<div style=\"display:none\"><style>p{color:#aa0003}</style></div><p>early</p><style>p{color:#aa0004}</style>";
+    j = html_sanitize(not_applied, strlen(not_applied), &n, &st, NULL, NULL);
+    CHECK(j && json_ok(j, n) && strstr(j, "{\"t\":\"x\",\"x\":\"early\"}") && !strstr(j, "#aa000"));
+    free(j);
+    /* limits: 20,000 rules (512 kept), a 2 MB sheet (256 KB read), selectors and declarations over their caps, braces
+     * and comments that never close: always valid JSON, the document's text still there, and in bounded time */
+    {
+        TBuf b = { 0 };
+        tput(&b, "<style>", 7);
+        for (int i = 0; i < 20000; i++) { char r[64]; int k = snprintf(r, sizeof r, ".c%d{color:#%06x}", i, i); tput(&b, r, (size_t)k); }
+        tput(&b, "</style><p class=\"c1 c511 c19999\">many</p>", 43);
+        double t0 = now_s();
+        j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n) && strstr(j, "many") && !strstr(j, "#004e1f"));          /* rule 19999 was never kept */
+        CHECK(j && strstr(j, "\"c\":\"#0001ff\""));                                       /* rule 511 was */
+        CHECK(now_s() - t0 < 2.0);
+        free(j);
+        free(b.p);
+    }
+    {
+        TBuf b = { 0 };
+        tput(&b, "<style>", 7);
+        for (int i = 0; i < 60000; i++) tput(&b, "p{color:#123456;margin:0}\n        ", 34);    /* about 2 MB */
+        tput(&b, "</style>", 8);
+        for (int i = 0; i < 3000; i++) tput(&b, "<p class=\"a b c\">x</p>", 22);
+        double t0 = now_s();
+        j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n) && strstr(j, "#123456"));
+        CHECK(now_s() - t0 < 3.0);
+        free(j);
+        free(b.p);
+    }
+    {   /* millions of selector tests: 512 rules of four compounds against 300,000 nested-then-flat elements. The
+         * matching stops at its budget (the text is all there, the late elements just unstyled) and the time stays bounded */
+        TBuf b = { 0 };
+        tput(&b, "<style>", 7);
+        for (int i = 0; i < 600; i++) { char r[80]; int k = snprintf(r, sizeof r, "u i s .k%d{color:#%06x}", i, 0x700000 + i); tput(&b, r, (size_t)k); }
+        tput(&b, "</style><u><i><s>", 17);
+        for (int i = 0; i < 300000; i++) tput(&b, "<b class=\"k1\">y</b>", 20);
+        tput(&b, "<p>END-OF-DOC</p>", 17);
+        double t0 = now_s();
+        j = html_sanitize(b.p, b.n, &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n) && strstr(j, "#700001") && (strstr(j, "END-OF-DOC") || st.truncated));
+        CHECK(now_s() - t0 < 4.0);
+        free(j);
+        free(b.p);
+    }
+    static const char *const hostile[] = {
+        "<style>a b c d e{color:#bad001} .aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa{color:#bad002} p.a.b.c.d{color:#bad003}"
+        " #i#j{color:#bad004} >p{color:#bad005} p>{color:#bad006} p+p{color:#bad007} p~p{color:#bad008} p[x]{color:#bad009} p::before{color:#bad00a}"
+        " p:not(.x){color:#bad00b} *{color:#600d01}</style><a><b><c><d><e>deep</e></d></c></b></a><p class=\"a b c d\" id=\"i\">p</p><p>q</p>",
+        "<style>p{color:#111111",                                                   /* never closed: block, element, document */
+        "<style>/* never closed p{color:#bad00c}</style><p>x</p>",
+        "<style>@media screen{@media screen{@media screen{@media screen{p{color:#bad00d}}}}}</style><p>x</p>",
+        "<style>}}}}{{{{;;;;@@@@{{}}p{color:#600d02}</style><p>x</p>",
+        "<style>p{color:#600d03;;;;:;:;:;;;margin:;:0;padding}</style><p>x</p>",
+        "<style>p{w:(((((((((((;color:#bad00e}</style><p>x</p>",
+        "<style><!-- p{color:#600d04} --></style><p>x</p>",
+        "<style>p{position:fixed;top:-9999px;left:-9999px;z-index:99999;width:99999px;height:99999px;margin-left:-500px;margin-right:9000px;border-right:99px solid}</style><p>x</p>",
+        "<style>P.A, DIV#B > SPAN.C{COLOR:#600D05;TEXT-TRANSFORM:UPPERCASE}</style><P CLASS=\"a\">x</P>",
+        "<head><style>p{color:#600d06}</head></style><body><p>x</p>",
+        "<head><style>p{color:#600d07}<body><p>x</p>",
+    };
+    for (size_t k = 0; k < sizeof hostile / sizeof hostile[0]; k++) {
+        j = html_sanitize(hostile[k], strlen(hostile[k]), &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n));
+        CHECK(j && !strstr(j, "#bad0"));                /* nothing outside the subset, over a cap or inside a broken piece applied */
+        if (k == 8) CHECK(j && !strstr(j, ":99999") && strstr(j, "\"w\":4000") && strstr(j, "\"mr\":200") && strstr(j, "\"br\":8") && !strstr(j, "\"ml\""));
+        if (k == 9) CHECK(j && strstr(j, "#600d05") && strstr(j, "\"tt\":\"u\""));
+        free(j);
+    }
+    j = html_sanitize(hostile[0], strlen(hostile[0]), &n, &st, NULL, NULL);
+    CHECK(j && strstr(j, "#600d01"));                   /* the universal selector did apply */
+    free(j);
+    /* the fuzz: the seed and every hostile sheet, mutated */
+    for (int it = 0; it < 6000; it++) {
+        const char *src = it % 3 == 0 ? seed : hostile[(size_t)it % (sizeof hostile / sizeof hostile[0])];
+        size_t fl;
+        char *m = mutate(src, strlen(src), &fl);
+        j = html_sanitize(m, fl, &n, &st, NULL, NULL);
+        CHECK(j && json_ok(j, n));
+        free(j);
+        free(m);
+    }
+#undef RUN
 }
 
 static void test_html(void) {
@@ -629,6 +783,7 @@ static void test_html(void) {
     free(b);
 
     test_html_table_model();
+    test_html_conformance();
 
     size_t tl;
     char *txt = html_to_text("<p>Hola&nbsp;<b>Ana</b></p><script>x()</script><div>chau</div>", 63, &tl);

@@ -201,6 +201,7 @@ static int parse_len(const char *v, double base, double *px, int *pct) {
     if (*e == '%') *pct = 1;
     else if (!strncasecmp(e, "pt", 2)) x *= 4.0 / 3.0;
     else if (!strncasecmp(e, "em", 2) || !strncasecmp(e, "rem", 3)) x *= base;
+    else if (!strncasecmp(e, "ex", 2) || !strncasecmp(e, "ch", 2)) x *= base * 0.5;      /* Gmail's quotes: margin 0 0 0 .8ex, padding-left 1ex */
     else if (!strncasecmp(e, "pc", 2)) x *= 16;
     else if (!strncasecmp(e, "in", 2)) x *= 96;
     else if (!strncasecmp(e, "cm", 2)) x *= 37.8;
@@ -234,6 +235,8 @@ typedef struct {
     unsigned nowrap : 1;    /* white-space: nowrap */
     unsigned nounder : 1;   /* text-decoration: none given (a link drawn without its underline) */
     double lh, lhm;         /* line-height: px, or a multiple of the font size (0 = normal) */
+    char tt;                /* text-transform: 0, 'u' uppercase, 'l' lowercase, 'c' capitalize (the layout applies it) */
+    char lst;               /* list-style-type of the list items inside: 0 the list's own, 'n' none, '1', 'a', 'A', 'i', 'I', 'd' disc */
 } IStyle;
 
 typedef struct {
@@ -262,6 +265,15 @@ typedef struct {
     int float_e;                /* <table align="right"> */
     int border_attr;            /* <table border="1">: every cell has a border too (CSS border on a table does not) */
     double sp; int has_sp;      /* cellspacing / border-spacing */
+    /* 0.8.9.6.4, the conformance pass (tests/mail_html/): what the corpus of mail builders needed */
+    double br; uint32_t brc; int has_br;    /* border-right */
+    int s_style[4], s_width[4];             /* border-<side>-style seen (1; -1 none) / -width given: top, right, bottom, left */
+    int no_bl;                              /* border / border-left: none given: a blockquote keeps no default bar */
+    int side_none[4];                       /* border-<side>: none after a border: that side is taken off it (border_norm) */
+    double ml, mr; int ml_auto, mr_auto;    /* margin-left / -right (px, or auto) */
+    int fl;                                 /* float:left, <table align="left">: beside the next one when they fit (ghost columns) */
+    int set_fs, set_fw;                     /* the element's own CSS gave a font size / weight: no tag default over it */
+    int h_auto;                             /* height:auto: an image keeps its shape whatever its height attribute says */
 } BStyle;
 
 static int sw(const char *a, const char *b) { return !strncasecmp(a, b, strlen(b)); }
@@ -321,7 +333,8 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             }
         }
         else if (!strcmp(prop, "min-width") && parse_len(val, base, &px, &pct) && !pct && px > 0) { bs->nw = px; bs->has_nw = 1; }
-        else if ((!strcmp(prop, "height") || !strcmp(prop, "min-height")) && parse_len(val, base, &px, &pct) && !pct && px > 0) { bs->h = px; bs->has_h = 1; }
+        else if (!strcmp(prop, "height") && !strcasecmp(val, "auto")) { bs->h_auto = 1; bs->has_h = 0; }
+        else if ((!strcmp(prop, "height") || !strcmp(prop, "min-height")) && parse_len(val, base, &px, &pct) && !pct && px > 0) { bs->h = px; bs->has_h = 1; bs->h_auto = 0; }
         else if (!strcmp(prop, "border-collapse") && !strcasecmp(val, "collapse") && !bs->has_sp) { bs->sp = 0; bs->has_sp = 1; }
         else if (!strcmp(prop, "border-spacing") && parse_len(val, base, &px, &pct) && !pct && px >= 0) { bs->sp = px; bs->has_sp = 1; }
         else if (!strcmp(prop, "visibility") && !strcasecmp(val, "hidden")) bs->hidden = 1;
@@ -331,14 +344,21 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
         else if ((!strcmp(prop, "max-height") || !strcmp(prop, "height")) && parse_len(val, base, &px, &pct) && px <= 0) zero_height = 1;
         else if (!strcmp(prop, "color") && parse_color(val, &c)) { is->color = c; is->has_color = 1; }
         else if ((!strcmp(prop, "background-color") || !strcmp(prop, "background")) && bg_color(prop, val, &c)) { bs->bg = c; bs->has_bg = 1; is->bg = c; is->has_bg = 0; }
-        else if (!strcmp(prop, "font-weight")) { is->b = (sw(val, "bold") || sw(val, "bolder") || hnum(val, 0, 1000, 400) >= 600) ? 1 : 0; }
+        else if (!strcmp(prop, "font-weight")) { bs->set_fw = 1; is->b = (sw(val, "bold") || sw(val, "bolder") || hnum(val, 0, 1000, 400) >= 600) ? 1 : 0; }
         else if (!strcmp(prop, "font-style")) is->i = sw(val, "italic") || sw(val, "oblique");
         else if (!strcmp(prop, "text-decoration") || !strcmp(prop, "text-decoration-line")) {
             if (strcasestr(val, "none")) { is->u = 0; is->st = 0; is->nounder = 1; }
             if (strcasestr(val, "underline")) { is->u = 1; is->nounder = 0; }
             if (strcasestr(val, "line-through")) is->st = 1;
-        } else if (!strcmp(prop, "font-family")) is->mono = strcasestr(val, "mono") || strcasestr(val, "courier") || strcasestr(val, "consolas");
+        } else if (!strcmp(prop, "text-transform")) is->tt = sw(val, "upper") ? 'u' : sw(val, "lower") ? 'l' : sw(val, "capital") ? 'c' : 0;
+        else if (!strcmp(prop, "list-style") || !strcmp(prop, "list-style-type")) {
+            is->lst = strcasestr(val, "none") ? 'n' : strcasestr(val, "decimal") ? '1' : strcasestr(val, "lower-alpha") || strcasestr(val, "lower-latin") ? 'a' :
+                      strcasestr(val, "upper-alpha") || strcasestr(val, "upper-latin") ? 'A' : strcasestr(val, "lower-roman") ? 'i' : strcasestr(val, "upper-roman") ? 'I' :
+                      (strcasestr(val, "disc") || strcasestr(val, "circle") || strcasestr(val, "square")) ? 'd' : is->lst;
+        } else if (!strcmp(prop, "float")) { if (sw(val, "left")) bs->fl = 1; else if (sw(val, "right")) bs->float_e = 1; else if (sw(val, "none")) { bs->fl = 0; bs->float_e = 0; } }
+        else if (!strcmp(prop, "font-family")) is->mono = strcasestr(val, "mono") || strcasestr(val, "courier") || strcasestr(val, "consolas");
         else if (!strcmp(prop, "font-size")) {
+            bs->set_fs = 1;
             /* font-size 0 hides only the element's own text, as in a browser: e-mail builders (MJML, Mercado Pago's)
              * set it on every layout cell to drop the gaps between inline blocks, and the text inside sets its own
              * size again. It used to hide the whole element: the message showed nothing (0.8.9.6.3~ws187 QA) */
@@ -350,14 +370,20 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             else if (!strcasecmp(val, "large")) { is->fs = 18; is->zero = 0; } else if (!strcasecmp(val, "x-large")) { is->fs = 24; is->zero = 0; }
             else if (!strcasecmp(val, "xx-large")) { is->fs = 32; is->zero = 0; }
             else if (!strcasecmp(val, "medium")) { is->fs = 15; is->zero = 0; }
+            else if (!strcasecmp(val, "xx-small")) { is->fs = 9; is->zero = 0; }
+            else if (!strcasecmp(val, "smaller")) { is->fs = base * 0.85 < 8 ? 8 : base * 0.85; is->zero = 0; }
+            else if (!strcasecmp(val, "larger")) { is->fs = base * 1.2 > 48 ? 48 : base * 1.2; is->zero = 0; }
         } else if (!strcmp(prop, "font")) {
+            bs->set_fs = 1;
             /* shorthand: only weight and size */
             if (strcasestr(val, "bold")) is->b = 1;
             if (strcasestr(val, "italic")) is->i = 1;
             const char *p = val;
             while (*p) { if (isdigit((unsigned char)*p) && parse_len(p, base, &px, &pct) && !pct && px >= 6) { is->fs = px > 48 ? 48 : px; is->zero = 0; break; } while (*p && *p != ' ') p++; while (*p == ' ') p++; }
         } else if (!strcmp(prop, "text-align")) {
-            bs->align = sw(val, "center") ? 'c' : (sw(val, "right") || sw(val, "end")) ? 'e' : sw(val, "justify") ? 'j' : 's';
+            /* -webkit-center / -moz-center: what <center> and align="center" mean (blocks and tables centered too) */
+            if (strcasestr(val, "-center")) { bs->align = 'c'; bs->calign = 'c'; }
+            else bs->align = sw(val, "center") ? 'c' : (sw(val, "right") || sw(val, "end")) ? 'e' : sw(val, "justify") ? 'j' : 's';
         } else if (!strcmp(prop, "white-space")) { is->pre = sw(val, "pre"); is->nowrap = sw(val, "nowrap"); }
         else if (!strncmp(prop, "padding", 7)) {
             double v[4];
@@ -381,31 +407,70 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
                 for (char *t = strtok(tmp, " "); t && k < 4; t = strtok(NULL, " ")) tok[k++] = t;
                 if (!k) continue;
                 const char *top = tok[0], *right = k > 1 ? tok[1] : top, *bot = k > 2 ? tok[2] : top, *left = k > 3 ? tok[3] : right;
-                if (!strcasecmp(right, "auto") && !strcasecmp(left, "auto")) bs->self_center = 1;
+                bs->ml_auto = !strcasecmp(left, "auto"); bs->mr_auto = !strcasecmp(right, "auto");
+                bs->ml = parse_len(left, base, &px, &pct) && !pct && px > 0 ? px : 0;
+                bs->mr = parse_len(right, base, &px, &pct) && !pct && px > 0 ? px : 0;
                 if (parse_len(top, base, &px, &pct) && !pct) { bs->mt = px > 0 ? px : 0; bs->has_mt = 1; }
                 if (parse_len(bot, base, &px, &pct) && !pct) { bs->mb = px > 0 ? px : 0; bs->has_mb = 1; }
+            } else if (!strcmp(prop, "margin-left") || !strcmp(prop, "margin-right")) {
+                int left = prop[7] == 'l', au = !strcasecmp(val, "auto");
+                double v = !au && parse_len(val, base, &px, &pct) && !pct && px > 0 ? px : 0;
+                if (left) { bs->ml_auto = au; bs->ml = v; } else { bs->mr_auto = au; bs->mr = v; }
             } else if (!strcmp(prop, "margin-top") && parse_len(val, base, &px, &pct) && !pct) { bs->mt = px > 0 ? px : 0; bs->has_mt = 1; }
             else if (!strcmp(prop, "margin-bottom") && parse_len(val, base, &px, &pct) && !pct) { bs->mb = px > 0 ? px : 0; bs->has_mb = 1; }
         } else if (!strcmp(prop, "width") && parse_len(val, base, &px, &pct) && px > 0) { bs->w = px; bs->wpct = pct; bs->has_w = 1; }
         else if (!strcmp(prop, "max-width") && parse_len(val, base, &px, &pct) && px > 0) { bs->mw = pct && px > 100 ? 100 : px; bs->mwpct = pct; bs->has_mw = 1; }
-        else if (!strcmp(prop, "border") || !strcmp(prop, "border-left") || !strcmp(prop, "border-top") || !strcmp(prop, "border-bottom")) {
-            double w = 0; uint32_t col = 0x999999ff; int none = strcasestr(val, "none") != NULL;
+        else if (!strcmp(prop, "border") || !strcmp(prop, "border-left") || !strcmp(prop, "border-top") || !strcmp(prop, "border-bottom") || !strcmp(prop, "border-right")) {
+            double w = 0; uint32_t col = 0x999999ff; int none = strcasestr(val, "none") != NULL || strcasestr(val, "hidden") != NULL;
+            int given = 0;
             const char *p = val;
             while (*p) {
-                if (isdigit((unsigned char)*p)) { parse_len(p, base, &w, &pct); }
-                else if (!strncasecmp(p, "thin", 4)) w = 1;         /* the width keywords (Google's mail: "thin solid #dadce0") */
-                else if (!strncasecmp(p, "medium", 6)) w = 3;
-                else if (!strncasecmp(p, "thick", 5)) w = 5;
+                if (isdigit((unsigned char)*p) || (*p == '.' && isdigit((unsigned char)p[1]))) { parse_len(p, base, &w, &pct); given = 1; }
+                else if (!strncasecmp(p, "thin", 4)) { w = 1; given = 1; }      /* the width keywords (Google's mail: "thin solid #dadce0") */
+                else if (!strncasecmp(p, "medium", 6)) { w = 3; given = 1; }
+                else if (!strncasecmp(p, "thick", 5)) { w = 5; given = 1; }
+                else if (!strncasecmp(p, "solid", 5) || !strncasecmp(p, "dashed", 6) || !strncasecmp(p, "dotted", 6) || !strncasecmp(p, "double", 6)) { if (!given) w = 3; }
                 else if (*p == '#' || !strncasecmp(p, "rgb", 3) || isalpha((unsigned char)*p)) parse_color(p, &col);
                 while (*p && *p != ' ') { if (*p == '(') { while (*p && *p != ')') p++; } if (*p) p++; }
                 while (*p == ' ') p++;
             }
-            if (none || w <= 0) continue;
+            if (none || w <= 0) {
+                /* border:none / border:0 takes away what an attribute or an earlier rule gave (<table border="1" style="border:0">) */
+                if (!strcmp(prop, "border")) { bs->has_border = bs->has_bt = bs->has_bb = bs->has_bl = bs->has_br = 0; bs->border_attr = 0; bs->no_bl = 1; }
+                else if (prop[7] == 'l') { bs->has_bl = 0; bs->no_bl = 1; bs->side_none[3] = 1; }
+                else if (prop[7] == 't') { bs->has_bt = 0; bs->side_none[0] = 1; }
+                else if (prop[7] == 'b') { bs->has_bb = 0; bs->side_none[2] = 1; }
+                else { bs->has_br = 0; bs->side_none[1] = 1; }
+                continue;
+            }
+            if (w < 1) w = 1;
             if (w > 8) w = 8;
-            if (!strcmp(prop, "border-left")) { bs->bl = w; bs->blc = col; bs->has_bl = 1; }
-            else if (!strcmp(prop, "border")) { bs->bw = w; bs->bc = col; bs->has_border = 1; }
-            else if (!strcmp(prop, "border-top")) { bs->bt = w; bs->btc = col; bs->has_bt = 1; }
-            else if (!strcmp(prop, "border-bottom")) { bs->bb = w; bs->bbc = col; bs->has_bb = 1; }
+            if (!strcmp(prop, "border-left")) { bs->bl = w; bs->blc = col; bs->has_bl = 1; bs->side_none[3] = 0; }
+            else if (!strcmp(prop, "border")) { bs->bw = w; bs->bc = col; bs->has_border = 1; memset(bs->side_none, 0, sizeof bs->side_none); }
+            else if (!strcmp(prop, "border-top")) { bs->bt = w; bs->btc = col; bs->has_bt = 1; bs->side_none[0] = 0; }
+            else if (!strcmp(prop, "border-bottom")) { bs->bb = w; bs->bbc = col; bs->has_bb = 1; bs->side_none[2] = 0; }
+            else { bs->br = w; bs->brc = col; bs->has_br = 1; bs->side_none[1] = 0; }
+        } else if (!strncmp(prop, "border-top-", 11) || !strncmp(prop, "border-right-", 13) || !strncmp(prop, "border-bottom-", 14) || !strncmp(prop, "border-left-", 12)) {
+            /* one side's longhands (border-bottom-width:1px; border-bottom-style:solid; border-bottom-color:#eee), any order */
+            int side = prop[7] == 't' ? 0 : prop[7] == 'r' ? 1 : prop[7] == 'b' ? 2 : 3;
+            const char *part = strrchr(prop, '-') + 1;
+            double *bw[4] = { &bs->bt, &bs->br, &bs->bb, &bs->bl };
+            uint32_t *bc[4] = { &bs->btc, &bs->brc, &bs->bbc, &bs->blc };
+            int *has[4] = { &bs->has_bt, &bs->has_br, &bs->has_bb, &bs->has_bl };
+            if (!strcmp(part, "style")) bs->s_style[side] = (sw(val, "none") || sw(val, "hidden")) ? -1 : 1;
+            else if (!strcmp(part, "width")) {
+                double w = sw(val, "thin") ? 1 : sw(val, "medium") ? 3 : sw(val, "thick") ? 5 : 0;
+                if (w <= 0 && !(parse_len(val, base, &w, &pct) && !pct)) w = 0;
+                if (w > 0) { *bw[side] = w > 8 ? 8 : w < 1 ? 1 : w; bs->s_width[side] = 1; }
+                else if (isdigit((unsigned char)val[0])) { *has[side] = 0; bs->s_style[side] = -1; if (side == 3) bs->no_bl = 1; }     /* 0 */
+            } else if (!strcmp(part, "color")) { uint32_t col; if (parse_color(val, &col)) *bc[side] = col; else continue; }
+            else continue;                              /* border-top-left-radius and the like */
+            if (bs->s_style[side] == 1) {
+                if (!bs->s_width[side] && !*has[side]) *bw[side] = 3;
+                if (!*has[side] && !*bc[side]) *bc[side] = 0x999999ff;
+                *has[side] = 1;
+                bs->side_none[side] = 0;
+            } else if (bs->s_style[side] == -1) { *has[side] = 0; bs->side_none[side] = 1; if (side == 3) bs->no_bl = 1; }
         } else if (!strcmp(prop, "border-style") || !strcmp(prop, "border-width") || !strcmp(prop, "border-color")) {
             /* the longhands, in any order (Google's cards: border-style:solid;border-width:thin;border-color:#dadce0):
              * a style other than none makes the border, medium wide unless a width is given; one value for the four sides */
@@ -416,11 +481,24 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
                 if (w > 0) { bs->bw = w > 8 ? 8 : w; bs->b_width = 1; }
             } else { uint32_t col; if (parse_color(val, &col)) bs->bc = col; else continue; }
             if (bs->b_style == 1) { if (!bs->b_width && !bs->has_border) bs->bw = 3; if (!bs->has_border && prop[7] != 'c' && !bs->bc) bs->bc = 0x999999ff; bs->has_border = 1; }
-            else if (bs->b_style == -1) bs->has_border = 0;
+            else if (bs->b_style == -1) { bs->has_border = 0; bs->border_attr = 0; bs->no_bl = 1; }
         } else if (!strcmp(prop, "border-radius") && parse_len(val, base, &px, &pct) && !pct) bs->radius = px > 40 ? 40 : px;
         else if (!strcmp(prop, "vertical-align")) bs->valign = sw(val, "middle") ? 'm' : sw(val, "bottom") ? 'b' : 't';
     }
     if (overflow_hidden && zero_height) bs->hidden = 1;
+    /* margin-left:auto with margin-right:auto centers; auto on the left alone pushes to the end edge */
+    if (bs->ml_auto && bs->mr_auto) bs->self_center = 1;
+    else if (bs->ml_auto) bs->float_e = 1;
+}
+
+/* a border with one side taken off (Word's cells: "border:solid 1pt; border-left:none") becomes its other sides */
+static void border_norm(BStyle *bs) {
+    if (!bs->has_border || !(bs->side_none[0] || bs->side_none[1] || bs->side_none[2] || bs->side_none[3])) return;
+    double *bw[4] = { &bs->bt, &bs->br, &bs->bb, &bs->bl };
+    uint32_t *bc[4] = { &bs->btc, &bs->brc, &bs->bbc, &bs->blc };
+    int *has[4] = { &bs->has_bt, &bs->has_br, &bs->has_bb, &bs->has_bl };
+    for (int i = 0; i < 4; i++) if (!bs->side_none[i] && !*has[i]) { *bw[i] = bs->bw; *bc[i] = bs->bc; *has[i] = 1; }
+    bs->has_border = 0;
 }
 
 /* ---- tags ---- */
@@ -448,6 +526,16 @@ static int kind_of(const char *t) {
 /* ---- attributes ---- */
 
 #define MAX_ATTRS 32
+#define CSS_MAX_BYTES (256u << 10)      /* of <style> text read in one message */
+#define CSS_MAX_RULES 512               /* selectors kept (a comma list counts each) */
+#define CSS_MAX_DECL 1024               /* bytes of one rule's declarations kept */
+#define CSS_MAX_COMPOUNDS 4
+#define CSS_MAX_CLASSES 3
+#define CSS_NAME_CAP 40
+#define CSS_CLS_CAP 120
+#define CSS_MAX_MATCH 48                /* rules applied to one element */
+#define CSS_MAX_WORK 24000000ul         /* selector tests in one message: past it the sheets stop applying (a hostile
+                                         * message can't buy seconds of matching with millions of tiny elements) */
 typedef struct { char name[24]; const char *v; size_t vn; char *dec; } Attr;
 
 static const char *attr(Attr *a, int n, const char *name) {
@@ -473,7 +561,20 @@ static char *decode_attr(const char *v, size_t n) {
 
 /* ---- the builder ---- */
 
-typedef struct { char tag[16]; IStyle is; int frame; int list_n, ordered; } Open;
+typedef struct { char tag[16]; IStyle is; int frame; int list_n, ordered; char cls[CSS_CLS_CAP]; char id[CSS_NAME_CAP]; } Open;
+
+/* ---- the message's own style sheets (<style>), a closed subset ----
+ * Newsletters and Word's mail keep part of their look in <style>: p.MsoNormal{margin:0}, .btn{...}, .mobile-only
+ * {display:none}. The sanitizer reads them with hard limits and applies the declarations through apply_css, the same
+ * closed list of properties as a style="" attribute (no url() fetched, no expression). Selectors: a tag, .class, #id,
+ * their compounds (td.a.b, p#x), the descendant and child combinators and comma lists; :link and :visited count as the
+ * plain element. A selector with anything else (attribute tests, +, ~, any other pseudo-class or element) is dropped
+ * whole: its rule simply doesn't apply. At-rules: @media blocks are read only when they hold for a wide screen (no
+ * max-width, max-device-width, print or dark preference): Mail's pane is laid out as a desktop one; every other
+ * at-rule (@import, @font-face, @page, @supports…) is skipped. A sheet applies to the elements after it. */
+typedef struct { char tag[16]; char id[CSS_NAME_CAP]; char cls[CSS_MAX_CLASSES][CSS_NAME_CAP]; int ncls; char comb; } CssComp;   /* comb: ' ' or '>' to the one before */
+typedef struct { CssComp c[CSS_MAX_COMPOUNDS]; int n, spec, decl; } CssRule;
+typedef struct { char *norm, *imp; } CssDecl;
 typedef struct { int kids; char kind; } Frame;
 typedef struct { char *href; char *orig; Buf text; int warn; } Link;  /* orig: the link before url_clean() */
 
@@ -495,7 +596,236 @@ typedef struct {
     uint32_t root_bg; int has_root_bg;
     HtmlData *data; int ndata;
     int colors;
+    CssRule *css; int ncss;
+    CssDecl *cdecl; int ncdecl;
+    size_t css_bytes;
+    unsigned long css_work;
 } H;
+
+/* ---- style sheets: parsing ---- */
+
+static int css_name_char(unsigned char c) { return isalnum(c) || c == '-' || c == '_' || c >= 0x80; }
+
+/* one selector (no comma) → r; 0 when it uses anything outside the subset (the rule is then not kept for it) */
+static int css_selector(const char *p, const char *end, CssRule *r) {
+    memset(r, 0, sizeof *r);
+    char comb = 0;
+    int ids = 0, classes = 0, tags = 0;
+    while (p < end) {
+        while (p < end && isspace((unsigned char)*p)) { p++; if (r->n && !comb) comb = ' '; }
+        if (p >= end) break;
+        if (*p == '>') { if (!r->n) return 0; comb = '>'; p++; continue; }
+        if (r->n >= CSS_MAX_COMPOUNDS) return 0;
+        CssComp *c = &r->c[r->n];
+        c->comb = r->n ? (comb ? comb : ' ') : 0;
+        comb = 0;
+        int any = 0;
+        if (*p == '*') { p++; any = 1; }
+        else if (isalpha((unsigned char)*p)) {
+            size_t k = 0;
+            while (p < end && css_name_char((unsigned char)*p)) { if (k + 1 >= sizeof c->tag) return 0; c->tag[k++] = (char)tolower((unsigned char)*p); p++; }
+            c->tag[k] = 0;
+            tags++; any = 1;
+        }
+        while (p < end && (*p == '.' || *p == '#' || *p == ':')) {
+            char kind = *p++;
+            if (kind == ':') {                  /* :link and :visited are the element itself; any other pseudo: not ours */
+                size_t l = (size_t)(end - p) >= 7 && !strncasecmp(p, "visited", 7) ? 7 : (size_t)(end - p) >= 4 && !strncasecmp(p, "link", 4) ? 4 : 0;
+                if (!l || (p + l < end && (css_name_char((unsigned char)p[l]) || p[l] == '('))) return 0;
+                p += l; any = 1;
+                continue;
+            }
+            char name[CSS_NAME_CAP];
+            size_t k = 0;
+            while (p < end && css_name_char((unsigned char)*p)) { if (k + 1 >= sizeof name) return 0; name[k++] = (char)tolower((unsigned char)*p); p++; }
+            if (!k) return 0;
+            name[k] = 0;
+            if (kind == '#') { if (c->id[0]) return 0; memcpy(c->id, name, k + 1); ids++; }
+            else { if (c->ncls >= CSS_MAX_CLASSES) return 0; memcpy(c->cls[c->ncls++], name, k + 1); classes++; }
+            any = 1;
+        }
+        if (!any) return 0;                     /* [attr], +, ~, a stray character */
+        if (p < end && !isspace((unsigned char)*p) && *p != '>') return 0;
+        r->n++;
+    }
+    if (!r->n || comb == '>') return 0;
+    r->spec = ids * 100 + classes * 10 + tags;
+    return 1;
+}
+
+/* a block's declarations, the !important ones apart (they are applied after the element's own style="") */
+static void css_split(const char *d, const char *end, char *norm, char *imp, size_t cap) {
+    size_t nn = 0, ni = 0;
+    while (d < end) {
+        const char *a = d;
+        int par = 0;
+        while (d < end && (par || *d != ';')) { if (*d == '(') par++; else if (*d == ')' && par) par--; d++; }
+        const char *e = d;
+        if (d < end) d++;
+        while (a < e && isspace((unsigned char)*a)) a++;
+        while (e > a && isspace((unsigned char)e[-1])) e--;
+        size_t l = (size_t)(e - a);
+        if (!l || !memchr(a, ':', l)) continue;
+        int important = 0;
+        for (const char *q = a; q + 10 <= e; q++) if (*q == '!' && !strncasecmp(q, "!important", 10)) { important = 1; break; }
+        char *to = important ? imp : norm;
+        size_t *n = important ? &ni : &nn;
+        if (*n + l + 2 > cap) continue;
+        memcpy(to + *n, a, l);
+        to[*n + l] = ';';
+        *n += l + 1;
+    }
+    norm[nn] = 0;
+    imp[ni] = 0;
+}
+
+/* does an @media query hold for Mail's pane? It is laid out as a wide screen: anything for a narrow one, for print or
+ * for a dark preference doesn't (the same answer every time, whatever the window's width) */
+static int css_media_ok(const char *q, const char *end) {
+    char t[200];
+    size_t n = 0;
+    if ((size_t)(end - q) >= sizeof t) return 0;
+    for (; q < end; q++) t[n++] = (char)tolower((unsigned char)*q);
+    t[n] = 0;
+    static const char *const no[] = { "max-width", "max-device-width", "max-height", "max-device-height", "print", "prefers-color-scheme", "prefers-reduced",
+                                      "speech", "orientation", "hover", "pointer", "not ", "aural", "tty", "handheld", NULL };
+    for (int i = 0; no[i]; i++) if (strstr(t, no[i])) return 0;
+    return 1;
+}
+
+static void css_rules(H *h, const char *p, const char *end, int depth) {
+    while (p < end && h->ncss < CSS_MAX_RULES) {
+        while (p < end && (isspace((unsigned char)*p) || *p == ';' || *p == '}')) p++;
+        if (p >= end) break;
+        const char *sel = p;
+        while (p < end && *p != '{' && *p != ';' && *p != '}') p++;
+        if (p >= end) break;
+        if (*p != '{') { p++; continue; }               /* "@import …;" or a stray piece */
+        const char *sel_end = p++;
+        const char *b = p;
+        int d = 1;
+        while (p < end && d) { if (*p == '{') d++; else if (*p == '}') d--; if (d) p++; }
+        const char *b_end = p;
+        if (p < end) p++;
+        if (*sel == '@') {
+            if (depth < 2 && sel_end - sel > 6 && !strncasecmp(sel, "@media", 6) && css_media_ok(sel + 6, sel_end)) css_rules(h, b, b_end, depth + 1);
+            continue;
+        }
+        char norm[CSS_MAX_DECL], imp[CSS_MAX_DECL];
+        css_split(b, b_end, norm, imp, sizeof norm);
+        if (!norm[0] && !imp[0]) continue;
+        int di = -1;
+        for (const char *q = sel; q <= sel_end && h->ncss < CSS_MAX_RULES;) {
+            const char *e = q;
+            while (e < sel_end && *e != ',') e++;
+            CssRule r;
+            if (css_selector(q, e, &r)) {
+                if (di < 0) {
+                    CssDecl *nd = realloc(h->cdecl, (size_t)(h->ncdecl + 1) * sizeof *nd);
+                    if (!nd) return;
+                    h->cdecl = nd;
+                    nd[h->ncdecl].norm = norm[0] ? strdup(norm) : NULL;
+                    nd[h->ncdecl].imp = imp[0] ? strdup(imp) : NULL;
+                    di = h->ncdecl++;
+                }
+                CssRule *nr = realloc(h->css, (size_t)(h->ncss + 1) * sizeof *nr);
+                if (!nr) return;
+                h->css = nr;
+                r.decl = di;
+                nr[h->ncss++] = r;
+            }
+            q = e + 1;
+        }
+    }
+}
+
+/* the text of one <style>: comments and the "<!--" "-->" wrappers out, then its rules (within the message's budget) */
+static void css_parse(H *h, const char *s, size_t n) {
+    if (h->css_bytes >= CSS_MAX_BYTES || h->ncss >= CSS_MAX_RULES) return;
+    if (n > CSS_MAX_BYTES - h->css_bytes) n = CSS_MAX_BYTES - h->css_bytes;
+    h->css_bytes += n;
+    char *t = malloc(n + 1);
+    if (!t) return;
+    size_t o = 0;
+    for (size_t i = 0; i < n;) {
+        if (s[i] == '/' && i + 1 < n && s[i + 1] == '*') {
+            i += 2;
+            while (i + 1 < n && !(s[i] == '*' && s[i + 1] == '/')) i++;
+            i = i + 1 < n ? i + 2 : n;
+            t[o++] = ' ';
+            continue;
+        }
+        if (i + 3 < n && !memcmp(s + i, "<!--", 4)) { i += 4; continue; }
+        if (i + 2 < n && !memcmp(s + i, "-->", 3)) { i += 3; continue; }
+        unsigned char c = (unsigned char)s[i++];
+        t[o++] = c < 0x20 ? ' ' : (char)c;
+    }
+    t[o] = 0;
+    css_rules(h, t, t + o, 0);
+    free(t);
+}
+
+/* ---- style sheets: matching ---- */
+
+/* an element's classes as " a b c " (lowercase) and its id, for the selectors */
+static void css_ident(Attr *a, int na, char *cls, size_t ccap, char *id, size_t icap) {
+    size_t o = 0;
+    cls[o++] = ' ';
+    const char *v = attr(a, na, "class");
+    for (; v && *v && o + 2 < ccap; v++) {
+        if (isspace((unsigned char)*v)) { if (cls[o - 1] != ' ') cls[o++] = ' '; }
+        else cls[o++] = (char)tolower((unsigned char)*v);
+    }
+    if (cls[o - 1] != ' ') cls[o++] = ' ';
+    cls[o] = 0;
+    size_t k = 0;
+    v = attr(a, na, "id");
+    for (; v && *v && k + 1 < icap; v++) if (!isspace((unsigned char)*v)) id[k++] = (char)tolower((unsigned char)*v);
+    id[k] = 0;
+}
+
+static int css_comp_match(const CssComp *c, const char *tag, const char *cls, const char *id) {
+    if (c->tag[0] && strcmp(c->tag, tag)) return 0;
+    if (c->id[0] && strcmp(c->id, id)) return 0;
+    for (int i = 0; i < c->ncls; i++) {
+        char nd[CSS_NAME_CAP + 3];
+        snprintf(nd, sizeof nd, " %s ", c->cls[i]);
+        if (!strstr(cls, nd)) return 0;
+    }
+    return 1;
+}
+
+static int css_rule_match(H *h, const CssRule *r, const char *tag, const char *cls, const char *id) {
+    if (!css_comp_match(&r->c[r->n - 1], tag, cls, id)) return 0;
+    int at = h->nopen;                              /* the ancestors are open[0 .. at-1] */
+    for (int k = r->n - 2; k >= 0; k--) {
+        char comb = r->c[k + 1].comb;
+        int found = -1;
+        for (int j = at - 1; j >= 0; j--) {
+            const Open *o = &h->open[j];
+            h->css_work++;
+            if (css_comp_match(&r->c[k], o->tag, o->cls, o->id)) { found = j; break; }
+            if (comb == '>') break;
+        }
+        if (found < 0) return 0;
+        at = found;
+    }
+    return 1;
+}
+
+/* the rules that hold for an element, least specific first and in the sheet's order among equals (the cascade) */
+static int css_collect(H *h, const char *tag, const char *cls, const char *id, int *m) {
+    int n = 0;
+    if (h->css_work > CSS_MAX_WORK) return 0;
+    h->css_work += (unsigned long)h->ncss;
+    for (int i = 0; i < h->ncss && n < CSS_MAX_MATCH; i++) {
+        if (!css_rule_match(h, &h->css[i], tag, cls, id)) continue;
+        int k = n++;
+        while (k > 0 && h->css[m[k - 1]].spec > h->css[i].spec) { m[k] = m[k - 1]; k--; }
+        m[k] = i;
+    }
+    return n;
+}
 
 static void frame_sep(H *h) {
     Frame *f = &h->fr[h->nfr - 1];
@@ -505,7 +835,7 @@ static void frame_sep(H *h) {
 static int istyle_eq(const IStyle *a, const IStyle *b) {
     return a->b == b->b && a->i == b->i && a->u == b->u && a->st == b->st && a->mono == b->mono && a->has_color == b->has_color &&
            (!a->has_color || a->color == b->color) && a->fs == b->fs && a->link == b->link && a->has_bg == b->has_bg && (!a->has_bg || a->bg == b->bg) &&
-           a->nowrap == b->nowrap && a->lh == b->lh && a->lhm == b->lhm && a->nounder == b->nounder;
+           a->nowrap == b->nowrap && a->lh == b->lh && a->lhm == b->lhm && a->nounder == b->nounder && a->tt == b->tt;
 }
 
 static void color_json(JBuf *o, const char *k, uint32_t c) {
@@ -520,7 +850,7 @@ static void flush_run(H *h) {
     jb_raw(&h->out, "{\"t\":\"x\",\"x\":");
     jb_strn(&h->out, h->run.p, h->run.n);
     IStyle *s = &h->run_st;
-    if (s->b || s->i || s->u || s->st || s->mono || s->has_color || s->fs > 0 || s->has_bg || s->nowrap || s->lh > 0 || s->lhm > 0 || (s->nounder && s->link >= 0)) {
+    if (s->b || s->i || s->u || s->st || s->mono || s->has_color || s->fs > 0 || s->has_bg || s->nowrap || s->lh > 0 || s->lhm > 0 || (s->nounder && s->link >= 0) || s->tt) {
         jb_raw(&h->out, ",\"s\":{\"_\":0");
         if (s->b) jb_raw(&h->out, ",\"b\":1");
         if (s->i) jb_raw(&h->out, ",\"i\":1");
@@ -531,6 +861,7 @@ static void flush_run(H *h) {
         if (s->has_bg) color_json(&h->out, "bg", s->bg);
         if (s->fs > 0) jb_printf(&h->out, ",\"fs\":%d", (int)(s->fs + 0.5));
         if (s->nowrap) jb_raw(&h->out, ",\"nr\":1");
+        if (s->tt) jb_printf(&h->out, ",\"tt\":\"%c\"", s->tt);
         if (s->nounder && s->link >= 0) jb_raw(&h->out, ",\"nu\":1");
         if (s->lh > 0) jb_printf(&h->out, ",\"lh\":%d", (int)(s->lh + 0.5));
         else if (s->lhm > 0) jb_printf(&h->out, ",\"lm\":%d", (int)(s->lhm * 100 + 0.5));
@@ -584,8 +915,8 @@ static void bstyle_json(H *h, const BStyle *b, const IStyle *is) {
     if (b->self_center) jb_raw(o, ",\"ac\":1");
     if (b->has_bg) { color_json(o, "bg", b->bg); h->colors = 1; }
     if (b->has_pad) jb_printf(o, ",\"p\":[%d,%d,%d,%d]", (int)b->pad[0], (int)b->pad[1], (int)b->pad[2], (int)b->pad[3]);
-    if (b->mt > 0) jb_printf(o, ",\"mt\":%d", (int)(b->mt > 60 ? 60 : b->mt));
-    if (b->mb > 0) jb_printf(o, ",\"mb\":%d", (int)(b->mb > 60 ? 60 : b->mb));
+    if (b->mt >= 1) jb_printf(o, ",\"mt\":%d", (int)(b->mt > 60 ? 60 : b->mt));
+    if (b->mb >= 1) jb_printf(o, ",\"mb\":%d", (int)(b->mb > 60 ? 60 : b->mb));
     if (b->has_w) jb_printf(o, b->wpct ? ",\"wp\":%d" : ",\"w\":%d", (int)(b->w > 4000 ? 4000 : b->w));
     if (b->has_mw) jb_printf(o, b->mwpct ? ",\"mwp\":%d" : ",\"mw\":%d", (int)(b->mw > 4000 ? 4000 : b->mw));
     if (b->has_nw) jb_printf(o, ",\"nw\":%d", (int)(b->nw > 4000 ? 4000 : b->nw));
@@ -599,6 +930,10 @@ static void bstyle_json(H *h, const BStyle *b, const IStyle *is) {
     if (b->has_sp && b->sp > 0) jb_printf(o, ",\"sp\":%d", (int)(b->sp > 30 ? 30 : b->sp));
     if (b->has_border) { jb_printf(o, ",\"bw\":%d", (int)(b->bw + 0.5) ? (int)(b->bw + 0.5) : 1); color_json(o, "bc", b->bc); }
     if (b->has_bl) { jb_printf(o, ",\"bl\":%d", (int)(b->bl + 0.5) ? (int)(b->bl + 0.5) : 1); color_json(o, "blc", b->blc); }
+    if (b->has_br) { jb_printf(o, ",\"br\":%d", (int)(b->br + 0.5) ? (int)(b->br + 0.5) : 1); color_json(o, "brc", b->brc); }
+    if (b->ml >= 1) jb_printf(o, ",\"ml\":%d", (int)(b->ml > 200 ? 200 : b->ml));
+    if (b->mr >= 1) jb_printf(o, ",\"mr\":%d", (int)(b->mr > 200 ? 200 : b->mr));
+    if (b->fl && !b->float_e && !b->self_center) jb_raw(o, ",\"fl\":1");
     if (b->radius > 0) jb_printf(o, ",\"r\":%d", (int)b->radius);
     if (b->valign) jb_printf(o, ",\"va\":\"%c\"", b->valign);
     if (is && is->pre) jb_raw(o, ",\"pre\":1");
@@ -800,8 +1135,18 @@ static void do_img(H *h, Attr *a, int na, const BStyle *bs) {
     const char *ws = attr(a, na, "width"), *hs = attr(a, na, "height");
     if (ws && parse_len(ws, 14, &px, &pct)) { w = px; wpct = pct; }
     if (hs && parse_len(hs, 14, &px, &pct) && !pct) hh = px;
+    double aw = !wpct ? w : 0;                  /* the width attribute in px: what the height attribute goes with */
     if (bs->has_w) { w = bs->w; wpct = bs->wpct; }
-    if (!wpct && ((ws && w <= 2 && hs && hh <= 2) || (ws && w == 0) || (hs && hh == 0))) { h->st.trackers++; return; }
+    if (bs->has_h) hh = bs->h;                  /* CSS over the attribute */
+    if (!wpct && ((ws && w <= 2 && hs && hh <= 2) || (ws && w == 0) || (hs && hh == 0) || (bs->has_w && bs->has_h && w <= 2 && hh <= 2))) { h->st.trackers++; return; }
+    /* height:auto (every newsletter's "img{max-width:100%;height:auto}"): the picture keeps its shape. With both
+     * attributes the shape is known: the height follows a width CSS changed, and "rw" lets the layout do the same
+     * for a percentage; with no such pair the height is the picture's own */
+    double rw = 0;
+    if (bs->h_auto) {
+        if (aw > 0 && hh > 0) { if (wpct) rw = aw; else if (bs->has_w && w > 0) hh = hh * w / aw; }
+        else if (bs->has_w || wpct) hh = 0;
+    }
     char ref[32];
     if (!strncasecmp(src, "cid:", 4)) { h->st.cid++; ref[0] = 0; }
     else if (!strncasecmp(src, "http://", 7) || !strncasecmp(src, "https://", 8)) {
@@ -836,6 +1181,8 @@ static void do_img(H *h, Attr *a, int na, const BStyle *bs) {
     }
     if (w > 0) jb_printf(&h->out, wpct ? ",\"wp\":%d" : ",\"w\":%d", (int)(w > 4000 ? 4000 : w));
     if (hh > 0) jb_printf(&h->out, ",\"h\":%d", (int)(hh > 4000 ? 4000 : hh));
+    if (rw > 0) jb_printf(&h->out, ",\"rw\":%d", (int)(rw > 4000 ? 4000 : rw));
+    if (bs->has_mw && !bs->mwpct && bs->mw >= 1) jb_printf(&h->out, ",\"mw\":%d", (int)(bs->mw > 4000 ? 4000 : bs->mw));
     const char *alt = attr(a, na, "alt");
     if (alt && *alt) { char t[200]; snprintf(t, sizeof t, "%s", alt); jb_raw(&h->out, ",\"alt\":"); jb_str(&h->out, t); }
     if (h->cur.link >= 0) jb_printf(&h->out, ",\"l\":%d", h->cur.link);
@@ -843,6 +1190,28 @@ static void do_img(H *h, Attr *a, int na, const BStyle *bs) {
     if (bs->display == 'b') jb_raw(&h->out, ",\"d\":1");          /* display:block: on a line of its own */
     jb_raw(&h->out, "}");
     h->line_start = 0;
+}
+
+/* a list item's marker: 3. / c. / C. / iii. / III. */
+static void list_marker(char kind, int n, char *out, size_t cap) {
+    if ((kind == 'a' || kind == 'A') && n >= 1 && n <= 18278) {
+        char t[8]; int k = 0;
+        for (int v = n; v > 0; v = (v - 1) / 26) t[k++] = (char)((kind == 'a' ? 'a' : 'A') + (v - 1) % 26);
+        size_t o = 0;
+        while (k > 0 && o + 2 < cap) out[o++] = t[--k];
+        out[o++] = '.'; out[o] = 0;
+        return;
+    }
+    if ((kind == 'i' || kind == 'I') && n >= 1 && n <= 3999) {
+        static const int val[] = { 1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1 };
+        static const char *const lo[] = { "m", "cm", "d", "cd", "c", "xc", "l", "xl", "x", "ix", "v", "iv", "i" };
+        size_t o = 0;
+        int v = n;
+        for (int i = 0; i < 13; i++) while (v >= val[i]) { for (const char *c = lo[i]; *c && o + 2 < cap; c++) out[o++] = (char)(kind == 'I' ? toupper((unsigned char)*c) : *c); v -= val[i]; }
+        out[o++] = '.'; out[o] = 0;
+        return;
+    }
+    snprintf(out, cap, "%d.", n);
 }
 
 /* Legacy presentational attributes (bgcolor, align, width…) */
@@ -853,7 +1222,11 @@ static void legacy_attrs(Attr *a, int na, IStyle *is, BStyle *bs, const char *ta
     double px; int pct;
     if ((v = attr(a, na, "bgcolor")) && parse_color(v, &c)) { bs->bg = c; bs->has_bg = 1; }
     if ((v = attr(a, na, "align"))) {
-        if (!strcmp(tag, "table") || !strcmp(tag, "img")) { if (!strcasecmp(v, "center")) bs->self_center = 1; else if (!strcasecmp(v, "right") && !strcmp(tag, "table")) bs->float_e = 1; }
+        if (!strcmp(tag, "table") || !strcmp(tag, "img")) {
+            if (!strcasecmp(v, "center")) bs->self_center = 1;
+            else if (!strcasecmp(v, "right") && !strcmp(tag, "table")) bs->float_e = 1;
+            else if (!strcasecmp(v, "left") && !strcmp(tag, "table")) bs->fl = 1;        /* a float: Mailchimp's columns, "ghost tables" */
+        }
         else {
             bs->align = !strcasecmp(v, "center") ? 'c' : !strcasecmp(v, "right") ? 'e' : !strcasecmp(v, "justify") ? 'j' : 's';
             /* the attribute (not CSS text-align) also centers the tables inside, as every mail client does */
@@ -880,6 +1253,16 @@ static void legacy_attrs(Attr *a, int na, IStyle *is, BStyle *bs, const char *ta
     }
     if (!strcmp(tag, "body") && (v = attr(a, na, "text")) && parse_color(v, &c)) { is->color = c; is->has_color = 1; }
     if ((v = attr(a, na, "hidden"))) bs->hidden = 1;
+    if ((!strcmp(tag, "td") || !strcmp(tag, "th")) && attr(a, na, "nowrap")) is->nowrap = 1;
+    if (!strcmp(tag, "hr")) {
+        if ((v = attr(a, na, "size")) && hnum(v, 0, 40, 0) > 0) { bs->h = hnum(v, 0, 40, 0); bs->has_h = 1; }
+        if ((v = attr(a, na, "color")) && parse_color(v, &c)) { bs->bg = c; bs->has_bg = 1; }
+    }
+    if ((!strcmp(tag, "ol") || !strcmp(tag, "ul") || !strcmp(tag, "li")) && (v = attr(a, na, "type")) && *v) {
+        if (!strcasecmp(v, "none")) is->lst = 'n';
+        else if (!strcasecmp(v, "disc") || !strcasecmp(v, "circle") || !strcasecmp(v, "square")) is->lst = 'd';
+        else if (!v[1] && (*v == '1' || *v == 'a' || *v == 'A' || *v == 'i' || *v == 'I')) is->lst = *v;
+    }
 }
 
 static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
@@ -913,9 +1296,18 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     memset(&bs, 0, sizeof bs);
     /* a link is underlined unless it says otherwise itself: a cell's text-decoration:none doesn't reach it (CSS) */
     if (!strcmp(tag, "a")) h->cur.nounder = 0;
+    /* every list starts with its own kind of marker (the browser's sheet: ol decimal, ul disc), then what it says */
+    if (!strcmp(tag, "ol") || !strcmp(tag, "ul") || !strcmp(tag, "menu")) h->cur.lst = 0;
     legacy_attrs(a, na, &h->cur, &bs, tag);
+    /* the cascade: presentational attributes, the sheets' rules by specificity, style="", then the sheets' !important */
+    char cls[CSS_CLS_CAP], eid[CSS_NAME_CAP];
+    css_ident(a, na, cls, sizeof cls, eid, sizeof eid);
+    int cm[CSS_MAX_MATCH], ncm = h->ncss ? css_collect(h, tag, cls, eid, cm) : 0;
+    for (int k = 0; k < ncm; k++) { const char *d = h->cdecl[h->css[cm[k]].decl].norm; if (d) apply_css(d, strlen(d), &h->cur, &bs); }
     const char *style = attr(a, na, "style");
     if (style) apply_css(style, strlen(style), &h->cur, &bs);
+    for (int k = 0; k < ncm; k++) { const char *d = h->cdecl[h->css[cm[k]].decl].imp; if (d) apply_css(d, strlen(d), &h->cur, &bs); }
+    border_norm(&bs);
 
     if (bs.hidden || kind == K_DROP) {
         h->cur = saved;
@@ -932,7 +1324,7 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     }
 
     /* per-tag styles */
-    if (!strcmp(tag, "b") || !strcmp(tag, "strong") || (!strcmp(tag, "th") && !(style && strcasestr(style, "font-weight")))) h->cur.b = 1;
+    if (((!strcmp(tag, "b") || !strcmp(tag, "strong") || !strcmp(tag, "th")) && !bs.set_fw)) h->cur.b = 1;
     else if (!strcmp(tag, "i") || !strcmp(tag, "em") || !strcmp(tag, "cite") || !strcmp(tag, "var") || !strcmp(tag, "dfn")) h->cur.i = 1;
     else if (!strcmp(tag, "u") || !strcmp(tag, "ins")) h->cur.u = 1;
     else if (!strcmp(tag, "s") || !strcmp(tag, "strike") || !strcmp(tag, "del")) h->cur.st = 1;
@@ -942,12 +1334,12 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     else if (!strcmp(tag, "big")) h->cur.fs = (saved.fs > 0 ? saved.fs : 14) * 1.2;
     else if (tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6' && !tag[2]) {
         static const int hs[] = { 24, 20, 17, 15, 14, 13 };
-        h->cur.b = 1;
-        if (!style || !strcasestr(style, "font-size")) h->cur.fs = hs[tag[1] - '1'];
+        if (!bs.set_fw) h->cur.b = 1;
+        if (!bs.set_fs) h->cur.fs = hs[tag[1] - '1'];
         if (!bs.has_mt) bs.mt = 10;
         if (!bs.has_mb) bs.mb = 6;
     } else if (!strcmp(tag, "p")) { if (!bs.has_mt) bs.mt = 6; if (!bs.has_mb) bs.mb = 6; }
-    else if (!strcmp(tag, "blockquote")) { if (!bs.has_bl) { bs.bl = 3; bs.blc = 0x88888888; bs.has_bl = 1; } if (!bs.has_pad) { bs.pad[3] = 10; bs.has_pad = 1; } bs.mt = bs.mt > 0 ? bs.mt : 4; bs.mb = bs.mb > 0 ? bs.mb : 4; }
+    else if (!strcmp(tag, "blockquote")) { if (!bs.has_bl && !bs.no_bl) { bs.bl = 3; bs.blc = 0x88888888; bs.has_bl = 1; } if (!bs.has_pad) { bs.pad[3] = 10; bs.has_pad = 1; } bs.mt = bs.mt > 0 ? bs.mt : 4; bs.mb = bs.mb > 0 ? bs.mb : 4; }
     else if (!strcmp(tag, "center")) { bs.align = 'c'; bs.calign = 'c'; }
     else if (!strcmp(tag, "ul") || !strcmp(tag, "ol") || !strcmp(tag, "menu") || !strcmp(tag, "dd")) { if (!bs.has_pad) { bs.pad[3] = 22; bs.has_pad = 1; } }
 
@@ -966,7 +1358,13 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     }
     if (!strcmp(tag, "hr")) {
         block_break(h);
-        if (h->st.nodes++ < HTML_MAX_NODES) { frame_sep(h); jb_raw(&h->out, "{\"t\":\"hr\"}"); }
+        if (h->st.nodes++ < HTML_MAX_NODES) {
+            frame_sep(h);
+            jb_raw(&h->out, "{\"t\":\"hr\"");
+            /* <hr size color width align>, or drawn with CSS (border:0; border-top:1px solid #eee; height; background) */
+            if (bs.has_w || bs.has_h || bs.has_bg || bs.has_bt || bs.has_bb || bs.has_border || bs.align || bs.self_center || bs.has_mt || bs.has_mb) bstyle_json(h, &bs, NULL);
+            jb_raw(&h->out, "}");
+        }
         h->cur = saved;
         return;
     }
@@ -1003,8 +1401,10 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
     snprintf(o->tag, sizeof o->tag, "%s", tag);
     o->is = saved;
     o->frame = 0;
-    o->list_n = 0;
+    { const char *st = !strcmp(tag, "ol") ? attr(a, na, "start") : NULL; o->list_n = st ? hnum(st, -9999, 99999, 1) - 1 : 0; }
     o->ordered = !strcmp(tag, "ol");
+    snprintf(o->cls, sizeof o->cls, "%s", cls);
+    snprintf(o->id, sizeof o->id, "%s", eid);
     if (kind == K_BLOCK && (!strcmp(tag, "table") || !strcmp(tag, "tr") || !strcmp(tag, "td") || !strcmp(tag, "th"))) bs.display = 0;
     /* a link or a span drawn as a box (display:inline-block or block with a padding, a background, a border or a
      * size): the buttons of newsletters ("<a style="display:inline-block;padding:14px 32px;background:#3483fa">").
@@ -1025,13 +1425,25 @@ static void open_tag(H *h, const char *tag, Attr *a, int na, int selfclose) {
         } else if (!strcmp(tag, "tr")) t = "tr";
         else if (!strcmp(tag, "td") || !strcmp(tag, "th")) {
             t = "td";
-            const char *cs = attr(a, na, "colspan");
-            if (cs && hnum(cs, 1, 50, 1) > 1) snprintf(extra, sizeof extra, ",\"cs\":%d", hnum(cs, 1, 50, 1));
+            const char *cs = attr(a, na, "colspan"), *rs = attr(a, na, "rowspan");
+            int k = 0;
+            if (cs && hnum(cs, 1, 50, 1) > 1) k = snprintf(extra, sizeof extra, ",\"cs\":%d", hnum(cs, 1, 50, 1));
+            if (rs && hnum(rs, 1, 50, 1) > 1) snprintf(extra + k, sizeof extra - (size_t)k, ",\"rs\":%d", hnum(rs, 1, 50, 1));
         } else if (!strcmp(tag, "li")) {
             int lst = find_open(h, "ol", STOP_LIST);
             int ul = find_open(h, "ul", STOP_LIST);
-            if (lst > ul) { h->open[lst].list_n++; snprintf(extra, sizeof extra, ",\"mk\":\"%d.\"", h->open[lst].list_n); }
-            else snprintf(extra, sizeof extra, ",\"mk\":\"•\"");
+            int in = lst > ul ? lst : ul;
+            char kind = h->cur.lst;                 /* the list's (inherited) or the item's own */
+            int ordered = in >= 0 && (kind ? kind != 'd' && kind != 'n' : lst > ul);
+            if (kind == 'n') { /* list-style:none: a menu or a layout list, no marker */ }
+            else if (ordered) {
+                const char *val = attr(a, na, "value");
+                if (val && *val) h->open[in].list_n = hnum(val, -9999, 99999, 1) - 1;
+                h->open[in].list_n++;
+                char mk[24];
+                list_marker(kind ? kind : '1', h->open[in].list_n, mk, sizeof mk);
+                snprintf(extra, sizeof extra, ",\"mk\":\"%s\"", mk);
+            } else snprintf(extra, sizeof extra, ",\"mk\":\"•\"");
         }
         o->frame = open_frame(h, t, &bs, extra[0] ? extra : NULL);
     }
@@ -1054,6 +1466,38 @@ static void close_tag(H *h, const char *tag) {
 /* ---- tokenizer ---- */
 
 static int name_char(unsigned char c) { return isalnum(c) || c == '-' || c == '_' || c == ':'; }
+
+/* the end of a raw element that starts at i (just after its open tag): returns where to go on (after </tag>) and
+ * *content_end, where its text ends */
+static size_t raw_end(const char *s, size_t len, size_t i, const char *tag, size_t tn, size_t *content_end) {
+    size_t e = i;
+    for (;;) {
+        const char *lt = memchr(s + e, '<', len - e);
+        if (!lt) { *content_end = len; return len; }
+        e = (size_t)(lt - s);
+        if (e + 2 + tn <= len && s[e + 1] == '/' && !strncasecmp(s + e + 2, tag, tn) && (e + 2 + tn == len || !name_char((unsigned char)s[e + 2 + tn]))) {
+            *content_end = e;
+            const char *gt = memchr(s + e, '>', len - e);
+            return gt ? (size_t)(gt - s) + 1 : len;
+        }
+        e++;
+    }
+}
+
+/* <style media="…">: only a sheet for every screen (css_media_ok's rule) */
+static int style_media_ok(const char *media) {
+    if (!media || !*media) return 1;
+    return css_media_ok(media, media + strlen(media));
+}
+static int head_style_ok(const char *tagtext, size_t n) {
+    char t[240];
+    if (n >= sizeof t) return 0;
+    for (size_t i = 0; i < n; i++) t[i] = (char)tolower((unsigned char)tagtext[i]);
+    t[n] = 0;
+    const char *m = strstr(t, "media");
+    if (!m) return 1;
+    return css_media_ok(m + 5, t + n);
+}
 
 char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, HtmlData *data, int *ndata) {
     H *h = calloc(1, sizeof *h);
@@ -1101,6 +1545,9 @@ char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, H
         }
         /* comments, doctype, CDATA, instructions */
         if (i + 3 < len && !memcmp(s + i, "<!--", 4)) {
+            /* "<!-->" and "<!--->" are whole (empty) comments: Outlook's "<!--[if !mso]><!-->" ends with one */
+            if (i + 4 < len && s[i + 4] == '>') { i += 5; continue; }
+            if (i + 5 < len && s[i + 4] == '-' && s[i + 5] == '>') { i += 6; continue; }
             const char *e = NULL;
             for (size_t k = i + 4; k + 2 < len + 0 && k + 3 <= len; k++) if (s[k] == '-' && s[k + 1] == '-' && s[k + 2] == '>') { e = s + k; break; }
             i = e ? (size_t)(e - s) + 3 : len;
@@ -1112,6 +1559,7 @@ char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, H
             continue;
         }
         int closing = i + 1 < len && s[i + 1] == '/';
+        size_t k0tag = i;
         size_t k = i + 1 + (size_t)closing;
         if (k >= len || !isalpha((unsigned char)s[k])) {
             /* stray "<": it is text */
@@ -1174,24 +1622,22 @@ char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, H
             } else if (!closing && !strcmp(top->tag, "head") && !strcmp(tag, "body")) {
                 h->nopen--;                         /* unclosed <head> */
                 open_tag(h, tag, at, na, selfclose);
+            } else if (!closing && !strcmp(top->tag, "head") && tag_is(tag, T_RAW)) {
+                /* <head>'s raw elements: <title> and <script> skipped whole, <style> read as a sheet. Its attributes
+                 * were not kept while skipping: a media="…" one is looked for in the tag's own text */
+                size_t ce;
+                size_t e = raw_end(s, len, i, tag, tn, &ce);
+                if (!strcmp(tag, "style") && head_style_ok(s + k0tag, i - k0tag)) css_parse(h, s + i, ce - i);
+                i = e;
             }
             continue;
         }
         if (closing) { close_tag(h, tag); continue; }
         if (tag_is(tag, T_RAW)) {
-            /* skip up to </tag> without interpreting anything */
-            size_t e = i;
-            for (;;) {
-                const char *lt = memchr(s + e, '<', len - e);
-                if (!lt) { e = len; break; }
-                e = (size_t)(lt - s);
-                if (e + 2 + tn <= len && s[e + 1] == '/' && !strncasecmp(s + e + 2, tag, tn) && (e + 2 + tn == len || !name_char((unsigned char)s[e + 2 + tn]))) {
-                    const char *gt = memchr(s + e, '>', len - e);
-                    e = gt ? (size_t)(gt - s) + 1 : len;
-                    break;
-                }
-                e++;
-            }
+            /* skip up to </tag> without interpreting anything; a <style>'s text is read as a sheet (css_parse) */
+            size_t ce;
+            size_t e = raw_end(s, len, i, tag, tn, &ce);
+            if (!strcmp(tag, "style") && style_media_ok(attr(at, na, "media"))) css_parse(h, s + i, ce - i);
             i = e;
             continue;
         }
@@ -1238,6 +1684,9 @@ char *html_sanitize(const char *s, size_t len, size_t *olen, HtmlStats *stats, H
     }
     for (size_t k2 = 0; k2 < nkeep; k2++) free(keep[k2]);
     free(keep);
+    for (int c2 = 0; c2 < h->ncdecl; c2++) { free(h->cdecl[c2].norm); free(h->cdecl[c2].imp); }
+    free(h->cdecl);
+    free(h->css);
     char *r = h->out.oom ? NULL : h->out.p;
     if (olen) *olen = r ? h->out.n : 0;
     if (!r) jb_free(&h->out);
