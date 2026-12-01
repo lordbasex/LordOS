@@ -5,8 +5,8 @@ import { View, Text, useTheme, t, Dropdown, MenuButton, Popover, Button, TextInp
 import { useRef, useState } from 'react';
 import { Sheet } from './Setup.jsx';
 
-const PALETTE = ['#000000', '#5f6368', '#9aa0a6', '#ffffff', '#d93025', '#e8710a', '#f9ab00', '#188038', '#1a73e8', '#7b1fa2', '#c2185b', '#00897b'];
-const HIGHLIGHTS = ['#fff176', '#a5d6a7', '#90caf9', '#f48fb1', '#ffcc80', '#e0e0e0'];
+export const PALETTE = ['#000000', '#5f6368', '#9aa0a6', '#ffffff', '#d93025', '#e8710a', '#f9ab00', '#188038', '#1a73e8', '#7b1fa2', '#c2185b', '#00897b'];
+export const HIGHLIGHTS = ['#fff176', '#a5d6a7', '#90caf9', '#f48fb1', '#ffcc80', '#e0e0e0'];
 export function ToolButton({ label, onClick, hint, bold, strike, under, italic, active, color, width }) {
   const th = useTheme();
   return (
@@ -22,7 +22,7 @@ export function ToolButton({ label, onClick, hint, bold, strike, under, italic, 
 }
 
 // the swatches of a text color or highlight; null is "automatic" (none)
-function Swatches({ colors, onPick }) {
+export function Swatches({ colors, onPick }) {
   const th = useTheme();
   return (
     <View style={{ gap: 6, padding: 4 }}>

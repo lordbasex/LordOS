@@ -23,6 +23,8 @@ export const READING = ['right', 'bottom', 'off'];
 export const MARK_READ = ['delay', 'open', 'never'];
 export const COMPOSE = ['rich', 'markdown', 'plain'];
 export const APPEARANCE = ['system', 'light', 'dark'];
+export const RIBBON = ['simple', 'classic'];
+export const RIBBON_TABS = ['message', 'insert', 'format', 'draw', 'options'];
 
 export const PREFS_DEFAULTS = Object.freeze({
   v: PREFS_VERSION,
@@ -47,6 +49,9 @@ export const PREFS_DEFAULTS = Object.freeze({
   brandLine: true,           // "Encrypted with … · Sent with LordOS Mail — lordos.org" inside encrypted mail
   // Mail's own mode, whatever the system's (sdk/appearancemodel.js): 'system' follows it
   appearance: 'system',      // 'system' | 'light' | 'dark'
+  // the compose window's ribbon (ribbon/Ribbon.jsx): the one-row bar or the classic ribbon, and the tab last shown
+  ribbon: 'simple',          // 'simple' | 'classic'
+  ribbonTab: 'message',      // 'message' | 'insert' | 'format' | 'draw' | 'options'
 });
 
 // [version, (prefs) => prefs]: each runs once, in order, when the file is older
@@ -86,6 +91,8 @@ export function normalizePrefs(raw) {
     attachKey: typeof p.attachKey === 'boolean' ? p.attachKey : PREFS_DEFAULTS.attachKey,
     brandLine: typeof p.brandLine === 'boolean' ? p.brandLine : PREFS_DEFAULTS.brandLine,
     appearance: pick(p.appearance, APPEARANCE, PREFS_DEFAULTS.appearance),
+    ribbon: pick(p.ribbon, RIBBON, PREFS_DEFAULTS.ribbon),
+    ribbonTab: pick(p.ribbonTab, RIBBON_TABS, PREFS_DEFAULTS.ribbonTab),
   };
 }
 

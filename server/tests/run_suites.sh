@@ -735,6 +735,7 @@ EOF
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi
+    if have node; then run "mail-ribbon-model-test (apps/mail/ribbon/ribbonmodel.js: the compose ribbon's layouts, overflow and options)" node tests/mail_ribbon_model_test.mjs; fi
     if have node; then run "mail-safety-model-test (apps/mail/safetymodel.js, scam warnings)" node tests/mail_safety_model_test.mjs; fi
     if have node; then run "mail-crypto-model-test (apps/mail/cryptomodel.js, signing and encrypting)" node tests/mail_crypto_model_test.mjs; fi
     if have node; then run "mail-lumo-model-test (apps/mail/lumomodel.js, Lumo in Mail)" node tests/mail_lumo_model_test.mjs; fi
@@ -1114,6 +1115,8 @@ EOF
         run "menu-flip-scene (sdk/controls.jsx MenuButton)" node tests/textfield_menu_test.mjs menu_flip_scene.mjs
         # (Mail roadmap stage 2) compose: rich text, Undo send, schedule send, the Scheduled folder, signatures, templates, spelling
         run "mail-compose-scene (apps/mail/Compose.jsx, RichEditor.jsx, Scheduled.jsx, SettingsWrite.jsx)" node tests/textfield_menu_test.mjs mail_compose_scene.mjs
+        # (0.8.9.6.4) the compose ribbon: the one-row bar, the classic ribbon with tabs and groups, Markdown mode, the options
+        run "mail-ribbon-scene (apps/mail/ribbon/Ribbon.jsx, core.jsx, Compose.jsx)" node tests/textfield_menu_test.mjs mail_ribbon_scene.mjs
         # (0.8.9.6.4~ws196) a second press in Mail's body took the keys from it: Backspace, Delete and typing over a selection
         run "mail-editor-keys-scene (sdk/components.jsx keepTextFocus, apps/mail/RichEditor.jsx, BodyEditor.jsx)" node tests/textfield_menu_test.mjs mail_editor_keys_scene.mjs
         # a draft never loses text: the copy on this computer, the server, a failed save, closing, what Mail offers when it opens
