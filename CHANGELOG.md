@@ -725,6 +725,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail: Mercado Libre's own mail is no longer called a scam** (Hands QA of 0.8.9.6.4~ws200). A brand's country domain
+  that starts with another of its domains (`mercadolibre.com.ar` and `mercadolibre.com`) was taken for "the brand's
+  domain at the start of a longer host", because the list was read in order and the search answered before reaching the
+  brand's own entry. `brand_in_host` (`server/src/mail/scam.c`) now checks every own domain first. New case in
+  `mail-test`.
+- **Mail compose: From stays shown when another header row is switched on, and "Reply-To" is one line** (same QA).
+  Showing Reply-To from the ribbon's Options hid the From row (a row never asked for counted as hidden) and its label
+  wrapped in the 54 px column.
 - **Hands: an isolated app's person-only pages are black in an agent's screenshot** (found in the Hands QA of
   0.8.9.6.4~ws200; docs/HANDS.md "Screenshots of the system band…"). Mail, Calendar, Contacts and the other isolated
   apps run in their own process, so lord-server has no nodes of theirs to mark: an agent's click, scroll and keys into
