@@ -105,7 +105,15 @@ static int oauth_server_ok(const Server *s, const char *pin) {
     return s->sec == SEC_STARTTLS && !pin[0] && oauth_ms_server_ok(1, s->host, s->port, OAUTH_TLS_STARTTLS);
 }
 
+static int smtp_send_dsn(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, int dsn, char *err, size_t ecap);
+
 int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, char *err, size_t ecap) {
+    return smtp_send_dsn(a, from, rcpt, nrcpt, msg, len, 0, err, ecap);
+}
+
+/* dsn: the person asked for a delivery receipt. Where the server offers DSN (RFC 3461) every recipient gets
+ * NOTIFY=SUCCESS,FAILURE,DELAY and the report returns the headers only; where it doesn't, the message goes as usual. */
+static int smtp_send_dsn(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, int dsn, char *err, size_t ecap) {
     int oauth = !strcmp(a->auth, "oauth2");
     pthread_mutex_lock(&G);
     char *pw = !oauth && a->password ? strdup(a->password) : NULL;
@@ -199,11 +207,12 @@ int smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const 
     if (!msg) { r = 0; goto out; }          /* a login test */
     {
         char line[600];
-        snprintf(line, sizeof line, "MAIL FROM:<%s>%s", from, strcasestr(caps, "SIZE") ? "" : "");
+        int use_dsn = dsn && compose_smtp_cap(caps, "DSN");
+        snprintf(line, sizeof line, "MAIL FROM:<%s>%s", from, use_dsn ? " RET=HDRS" : "");
         if (smtp_cmd(c, text, sizeof text, "%s", line) != 250) { snprintf(err, ecap, "MAIL FROM: %s", text); goto out; }
         int okr = 0;
         for (int i = 0; i < nrcpt; i++) {
-            snprintf(line, sizeof line, "RCPT TO:<%s>", rcpt[i]);
+            snprintf(line, sizeof line, "RCPT TO:<%s>%s", rcpt[i], use_dsn ? " NOTIFY=SUCCESS,FAILURE,DELAY" : "");
             int code = smtp_cmd(c, text, sizeof text, "%s", line);
             if (code == 250 || code == 251) okr++;
             else { snprintf(err, ecap, "%s: %s", rcpt[i], text); goto out; }
@@ -289,7 +298,7 @@ int mail_deliver(Account *a, const JVal *m, const char *raw, size_t rl, char *er
     pthread_mutex_lock(&G);
     snprintf(from, sizeof from, "%s", a->email);
     pthread_mutex_unlock(&G);
-    int r = smtp_send(a, from, rcpt, nr, raw, rl, err, ecap);
+    int r = smtp_send_dsn(a, from, rcpt, nr, raw, rl, compose_wants_dsn(m), err, ecap);
     if (r) return r;
     if (!a->sent_saved && !json_bool(m, "noSent", 0)) imap_append_sent(a, raw, rl);
     /* the message we answered or forwarded */

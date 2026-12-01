@@ -723,6 +723,7 @@ EOF
     if have node; then run "mail-name-model-test (sdk/mailnamemodel.js)" node tests/mail_name_model_test.mjs; fi
     if have node; then run "mail-services-model-test (sdk/mailservicesmodel.js, #241)" node tests/mail_services_model_test.mjs; fi
     if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
+    if have node; then run "mail-ribbon-options-test (apps/mail/ribbon/optionsmodel.js, the compose ribbon's options)" node tests/mail_ribbon_options_test.mjs; fi
     if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
     if have node; then run "mail-draw-model-test (apps/mail/drawmodel.js, the Draw tab)" node tests/mail_draw_model_test.mjs; fi
     if have node; then run "mail-a11y-model-test (apps/mail/a11ymodel.js, emlmodel.js: the accessibility checker and the draft as a file)" node tests/mail_a11y_model_test.mjs; fi

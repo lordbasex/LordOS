@@ -18,6 +18,11 @@
 
 /* An address we put in a header or an envelope: ≤ 254 bytes, one '@', no space, control, <>,;"\ */
 int compose_email_ok(const char *e);
+/* The message asks for a delivery receipt (m.options.deliveryReceipt of a send request, or "dsn" of an outbox entry's
+ * env): mail_deliver then asks the server for one, where it offers DSN (RFC 3461). */
+int compose_wants_dsn(const JVal *m);
+/* EHLO's answer (lines ending in LF) offers the keyword kw (a line's whole first word, case-insensitive) */
+int compose_smtp_cap(const char *caps, const char *kw);
 /* A Content-ID we generate parts with: ^[A-Za-z0-9._-]{1,64}$ */
 int compose_cid_ok(const char *cid);
 /* A stored signature image: ^[0-9a-f]{16}\.(png|jpg|gif)$ */
@@ -31,7 +36,8 @@ void sigimg_name(const unsigned char *d, size_t n, const char *ext, char *out, s
 typedef char *(*ComposeSigLoad)(const char *id, size_t *n, void *u);
 
 /* The whole message. m: the send/draft request (to, cc, subject, text, html, calendar, calendarMethod, inReplyTo,
- * references, attachments[i] = {name, type, cid?} for fds[i], sigImages = [{cid, id}]). msgid gets "<rand@domain>".
+ * references, attachments[i] = {name, type, cid?} for fds[i], sigImages = [{cid, id}], options = {importance,
+ * readReceipt, noReactions, replyTo}: compose.c options_hdrs). msgid gets "<rand@domain>".
  * natt (optional) gets the number of real (not inline) attachments. NULL + err on a refusal. */
 char *compose_build(const char *full_name, const char *email, const JVal *m, const int *fds, int nfds,
                     ComposeSigLoad sig, void *su, time_t now, size_t *olen, char *msgid, size_t mcap,
