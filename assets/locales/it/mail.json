@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Troppe persone (al massimo {rows}).",
   "ribbon.merge.err.tooManyCols": "Troppe colonne (al massimo {cols}).",
   "ribbon.merge.err.quote": "Una virgoletta non viene mai chiusa.",
-  "ribbon.merge.err.file": "Impossibile leggere il file."
+  "ribbon.merge.err.file": "Impossibile leggere il file.",
+  "layout.title": "Layout",
+  "layout.hint": "Tre riquadri, il messaggio sotto l'elenco, l'elenco come griglia di colonne o nessun riquadro di lettura. Trascina il bordo di un riquadro per ridimensionarlo; doppio clic sul bordo per la larghezza predefinita.",
+  "layout.grid": "Elenco (colonne)",
+  "layout.hidePane": "Nascondi riquadro cartelle",
+  "layout.showPane": "Mostra riquadro cartelle",
+  "layout.prev": "Messaggio precedente",
+  "layout.next": "Messaggio successivo",
+  "layout.resizePane": "Ridimensiona il riquadro delle cartelle",
+  "layout.resizeList": "Ridimensiona l'elenco dei messaggi",
+  "layout.resizeColumn": "Ridimensiona la colonna",
+  "layout.col.from": "Da",
+  "layout.col.subject": "Oggetto",
+  "layout.col.received": "Ricevuto",
+  "layout.sortLimit": "L'ordinamento per questa colonna funziona fino a {n} messaggi. Vengono mostrati prima i più recenti."
 }

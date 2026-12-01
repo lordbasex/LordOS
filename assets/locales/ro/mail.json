@@ -1326,5 +1326,19 @@
   "ribbon.merge.err.tooManyRows": "Prea multe persoane (cel mult {rows}).",
   "ribbon.merge.err.tooManyCols": "Prea multe coloane (cel mult {cols}).",
   "ribbon.merge.err.quote": "Un semn de ghilimele nu este închis.",
-  "ribbon.merge.err.file": "Fișierul nu a putut fi citit."
+  "ribbon.merge.err.file": "Fișierul nu a putut fi citit.",
+  "layout.title": "Aspect",
+  "layout.hint": "Trei panouri, mesajul sub listă, lista ca grilă de coloane sau fără panou de citire. Trageți marginea unui panou pentru a-l redimensiona; dublu clic pe margine pentru lățimea implicită.",
+  "layout.grid": "Listă (coloane)",
+  "layout.hidePane": "Ascunde panoul de dosare",
+  "layout.showPane": "Arată panoul de dosare",
+  "layout.prev": "Mesajul anterior",
+  "layout.next": "Mesajul următor",
+  "layout.resizePane": "Redimensionează panoul de dosare",
+  "layout.resizeList": "Redimensionează lista de mesaje",
+  "layout.resizeColumn": "Redimensionează coloana",
+  "layout.col.from": "De la",
+  "layout.col.subject": "Subiect",
+  "layout.col.received": "Primit",
+  "layout.sortLimit": "Sortarea după această coloană funcționează cu cel mult {n} mesaje. Cele mai noi sunt afișate primele."
 }

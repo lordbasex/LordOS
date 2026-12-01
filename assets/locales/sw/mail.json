@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Watu ni wengi mno (wasizidi {rows}).",
   "ribbon.merge.err.tooManyCols": "Safu wima ni nyingi mno (zisizidi {cols}).",
   "ribbon.merge.err.quote": "Kuna alama ya nukuu isiyofungwa.",
-  "ribbon.merge.err.file": "Faili halikuweza kusomwa."
+  "ribbon.merge.err.file": "Faili halikuweza kusomwa.",
+  "layout.title": "Mpangilio",
+  "layout.hint": "Vidirisha vitatu, ujumbe chini ya orodha, orodha kama gridi ya safu wima, au bila kidirisha cha kusoma. Buruta ukingo wa kidirisha kubadilisha upana wake; bofya mara mbili ukingo kurudisha upana wa kawaida.",
+  "layout.grid": "Orodha (safu wima)",
+  "layout.hidePane": "Ficha kidirisha cha folda",
+  "layout.showPane": "Onyesha kidirisha cha folda",
+  "layout.prev": "Ujumbe uliotangulia",
+  "layout.next": "Ujumbe unaofuata",
+  "layout.resizePane": "Badilisha upana wa kidirisha cha folda",
+  "layout.resizeList": "Badilisha upana wa orodha ya ujumbe",
+  "layout.resizeColumn": "Badilisha upana wa safu wima",
+  "layout.col.from": "Kutoka",
+  "layout.col.subject": "Mada",
+  "layout.col.received": "Imepokelewa",
+  "layout.sortLimit": "Kupanga kwa safu wima hii hufanya kazi kwa ujumbe usiozidi {n}. Mpya zaidi huonyeshwa kwanza."
 }

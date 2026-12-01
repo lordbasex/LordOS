@@ -1330,5 +1330,19 @@
   "ribbon.merge.err.tooManyRows": "Za dużo osób (najwyżej {rows}).",
   "ribbon.merge.err.tooManyCols": "Za dużo kolumn (najwyżej {cols}).",
   "ribbon.merge.err.quote": "Cudzysłów nie został zamknięty.",
-  "ribbon.merge.err.file": "Nie udało się odczytać pliku."
+  "ribbon.merge.err.file": "Nie udało się odczytać pliku.",
+  "layout.title": "Układ",
+  "layout.hint": "Trzy panele, wiadomość pod listą, lista jako siatka kolumn lub bez panelu czytania. Przeciągnij krawędź panelu, aby zmienić jego szerokość; kliknij dwukrotnie krawędź, aby przywrócić domyślną.",
+  "layout.grid": "Lista (kolumny)",
+  "layout.hidePane": "Ukryj panel folderów",
+  "layout.showPane": "Pokaż panel folderów",
+  "layout.prev": "Poprzednia wiadomość",
+  "layout.next": "Następna wiadomość",
+  "layout.resizePane": "Zmień szerokość panelu folderów",
+  "layout.resizeList": "Zmień szerokość listy wiadomości",
+  "layout.resizeColumn": "Zmień szerokość kolumny",
+  "layout.col.from": "Od",
+  "layout.col.subject": "Temat",
+  "layout.col.received": "Odebrano",
+  "layout.sortLimit": "Sortowanie według tej kolumny działa dla maksymalnie {n} wiadomości. Najnowsze są wyświetlane jako pierwsze."
 }

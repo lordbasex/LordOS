@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Masyadong maraming tao (hanggang {rows} lang).",
   "ribbon.merge.err.tooManyCols": "Masyadong maraming column (hanggang {cols} lang).",
   "ribbon.merge.err.quote": "May panipi na hindi naisara.",
-  "ribbon.merge.err.file": "Hindi mabasa ang file."
+  "ribbon.merge.err.file": "Hindi mabasa ang file.",
+  "layout.title": "Layout",
+  "layout.hint": "Tatlong pane, ang mensahe sa ibaba ng listahan, ang listahan bilang grid ng mga column, o walang reading pane. I-drag ang gilid ng pane para baguhin ang lapad nito; i-double-click ang gilid para sa default na lapad.",
+  "layout.grid": "Listahan (mga column)",
+  "layout.hidePane": "Itago ang pane ng mga folder",
+  "layout.showPane": "Ipakita ang pane ng mga folder",
+  "layout.prev": "Nakaraang mensahe",
+  "layout.next": "Susunod na mensahe",
+  "layout.resizePane": "Baguhin ang lapad ng pane ng mga folder",
+  "layout.resizeList": "Baguhin ang lapad ng listahan ng mensahe",
+  "layout.resizeColumn": "Baguhin ang lapad ng column",
+  "layout.col.from": "Mula kay",
+  "layout.col.subject": "Paksa",
+  "layout.col.received": "Natanggap",
+  "layout.sortLimit": "Gumagana ang pag-uuri ayon sa column na ito hanggang {n} mensahe. Ipinapakita muna ang pinakabago."
 }

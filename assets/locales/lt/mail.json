@@ -1326,5 +1326,19 @@
   "ribbon.merge.err.tooManyRows": "Per daug žmonių (daugiausia {rows}).",
   "ribbon.merge.err.tooManyCols": "Per daug stulpelių (daugiausia {cols}).",
   "ribbon.merge.err.quote": "Kabutės neuždarytos.",
-  "ribbon.merge.err.file": "Nepavyko perskaityti failo."
+  "ribbon.merge.err.file": "Nepavyko perskaityti failo.",
+  "layout.title": "Išdėstymas",
+  "layout.hint": "Trys skydeliai, laiškas po sąrašu, sąrašas kaip stulpelių tinklelis arba be skaitymo skydelio. Vilkite skydelio kraštą, kad pakeistumėte plotį; dukart spustelėkite kraštą, kad grąžintumėte numatytąjį.",
+  "layout.grid": "Sąrašas (stulpeliai)",
+  "layout.hidePane": "Slėpti aplankų skydelį",
+  "layout.showPane": "Rodyti aplankų skydelį",
+  "layout.prev": "Ankstesnis laiškas",
+  "layout.next": "Kitas laiškas",
+  "layout.resizePane": "Keisti aplankų skydelio plotį",
+  "layout.resizeList": "Keisti laiškų sąrašo plotį",
+  "layout.resizeColumn": "Keisti stulpelio plotį",
+  "layout.col.from": "Nuo",
+  "layout.col.subject": "Tema",
+  "layout.col.received": "Gauta",
+  "layout.sortLimit": "Rikiavimas pagal šį stulpelį veikia iki {n} laiškų. Pirmiausia rodomi naujausi."
 }

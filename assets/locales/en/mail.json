@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Too many people (at most {rows}).",
   "ribbon.merge.err.tooManyCols": "Too many columns (at most {cols}).",
   "ribbon.merge.err.quote": "A quotation mark is never closed.",
-  "ribbon.merge.err.file": "The file could not be read."
+  "ribbon.merge.err.file": "The file could not be read.",
+  "layout.title": "Layout",
+  "layout.hint": "Three panes, the message below the list, the list as a grid of columns, or no reading pane. Drag a pane's edge to resize it; double-click the edge for its default width.",
+  "layout.grid": "List (Columns)",
+  "layout.hidePane": "Hide Folder Pane",
+  "layout.showPane": "Show Folder Pane",
+  "layout.prev": "Previous Message",
+  "layout.next": "Next Message",
+  "layout.resizePane": "Resize the folder pane",
+  "layout.resizeList": "Resize the message list",
+  "layout.resizeColumn": "Resize the column",
+  "layout.col.from": "From",
+  "layout.col.subject": "Subject",
+  "layout.col.received": "Received",
+  "layout.sortLimit": "Sorting by this column works with up to {n} messages. Newest first is shown."
 }

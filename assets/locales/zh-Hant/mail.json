@@ -1302,5 +1302,19 @@
   "ribbon.merge.err.tooManyRows": "人數太多（最多 {rows}）。",
   "ribbon.merge.err.tooManyCols": "欄數太多（最多 {cols}）。",
   "ribbon.merge.err.quote": "有一個引號沒有關閉。",
-  "ribbon.merge.err.file": "無法讀取該檔案。"
+  "ribbon.merge.err.file": "無法讀取該檔案。",
+  "layout.title": "版面配置",
+  "layout.hint": "三欄、郵件在列表下方、列表顯示為多欄格線，或不顯示閱讀窗格。拖曳窗格邊緣可調整寬度；按兩下邊緣可恢復預設寬度。",
+  "layout.grid": "列表（多欄）",
+  "layout.hidePane": "隱藏檔案夾窗格",
+  "layout.showPane": "顯示檔案夾窗格",
+  "layout.prev": "上一封郵件",
+  "layout.next": "下一封郵件",
+  "layout.resizePane": "調整檔案夾窗格寬度",
+  "layout.resizeList": "調整郵件列表寬度",
+  "layout.resizeColumn": "調整欄寬",
+  "layout.col.from": "寄件者",
+  "layout.col.subject": "主旨",
+  "layout.col.received": "收到時間",
+  "layout.sortLimit": "依此欄排序最多支援 {n} 封郵件。目前依最新優先顯示。"
 }

@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "بہت زیادہ لوگ (زیادہ سے زیادہ {rows})۔",
   "ribbon.merge.err.tooManyCols": "بہت زیادہ کالم (زیادہ سے زیادہ {cols})۔",
   "ribbon.merge.err.quote": "ایک واوین بند نہیں کیا گیا۔",
-  "ribbon.merge.err.file": "فائل پڑھی نہیں جا سکی۔"
+  "ribbon.merge.err.file": "فائل پڑھی نہیں جا سکی۔",
+  "layout.title": "ترتیب",
+  "layout.hint": "تین خانے، پیغام فہرست کے نیچے، فہرست کالموں کے جال کی صورت میں، یا پڑھنے کے خانے کے بغیر۔ چوڑائی بدلنے کے لیے خانے کا کنارہ گھسیٹیں؛ طے شدہ چوڑائی کے لیے کنارے پر دو بار کلک کریں۔",
+  "layout.grid": "فہرست (کالم)",
+  "layout.hidePane": "فولڈر کا خانہ چھپائیں",
+  "layout.showPane": "فولڈر کا خانہ دکھائیں",
+  "layout.prev": "پچھلا پیغام",
+  "layout.next": "اگلا پیغام",
+  "layout.resizePane": "فولڈر کے خانے کی چوڑائی بدلیں",
+  "layout.resizeList": "پیغامات کی فہرست کی چوڑائی بدلیں",
+  "layout.resizeColumn": "کالم کی چوڑائی بدلیں",
+  "layout.col.from": "منجانب",
+  "layout.col.subject": "موضوع",
+  "layout.col.received": "موصول ہوا",
+  "layout.sortLimit": "اس کالم کے لحاظ سے ترتیب زیادہ سے زیادہ {n} پیغامات تک کام کرتی ہے۔ تازہ ترین پہلے دکھائے جاتے ہیں۔"
 }

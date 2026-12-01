@@ -1302,5 +1302,19 @@
   "ribbon.merge.err.tooManyRows": "사람이 너무 많습니다(최대 {rows}).",
   "ribbon.merge.err.tooManyCols": "열이 너무 많습니다(최대 {cols}).",
   "ribbon.merge.err.quote": "닫히지 않은 따옴표가 있습니다.",
-  "ribbon.merge.err.file": "파일을 읽을 수 없습니다."
+  "ribbon.merge.err.file": "파일을 읽을 수 없습니다.",
+  "layout.title": "레이아웃",
+  "layout.hint": "세 개의 창, 목록 아래에 메시지, 열 격자 형태의 목록, 또는 읽기 창 없음. 창의 가장자리를 드래그해 너비를 바꾸고, 가장자리를 두 번 클릭하면 기본 너비로 돌아갑니다.",
+  "layout.grid": "목록(열)",
+  "layout.hidePane": "폴더 창 숨기기",
+  "layout.showPane": "폴더 창 표시",
+  "layout.prev": "이전 메시지",
+  "layout.next": "다음 메시지",
+  "layout.resizePane": "폴더 창 너비 변경",
+  "layout.resizeList": "메시지 목록 너비 변경",
+  "layout.resizeColumn": "열 너비 변경",
+  "layout.col.from": "보낸 사람",
+  "layout.col.subject": "제목",
+  "layout.col.received": "받은 날짜",
+  "layout.sortLimit": "이 열 기준 정렬은 메시지 {n}개까지 작동합니다. 최신순으로 표시됩니다."
 }

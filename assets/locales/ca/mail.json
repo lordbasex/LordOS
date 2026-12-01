@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Massa persones (com a màxim {rows}).",
   "ribbon.merge.err.tooManyCols": "Massa columnes (com a màxim {cols}).",
   "ribbon.merge.err.quote": "Hi ha una cometa que no es tanca mai.",
-  "ribbon.merge.err.file": "No s’ha pogut llegir el fitxer."
+  "ribbon.merge.err.file": "No s’ha pogut llegir el fitxer.",
+  "layout.title": "Disseny",
+  "layout.hint": "Tres panells, el missatge sota la llista, la llista com a graella de columnes o sense panell de lectura. Arrossegueu la vora d'un panell per canviar-ne l'amplada; feu doble clic a la vora per tornar a l'amplada per defecte.",
+  "layout.grid": "Llista (columnes)",
+  "layout.hidePane": "Amaga el panell de carpetes",
+  "layout.showPane": "Mostra el panell de carpetes",
+  "layout.prev": "Missatge anterior",
+  "layout.next": "Missatge següent",
+  "layout.resizePane": "Canvia l'amplada del panell de carpetes",
+  "layout.resizeList": "Canvia l'amplada de la llista de missatges",
+  "layout.resizeColumn": "Canvia l'amplada de la columna",
+  "layout.col.from": "De",
+  "layout.col.subject": "Assumpte",
+  "layout.col.received": "Rebut",
+  "layout.sortLimit": "Ordenar per aquesta columna funciona amb un màxim de {n} missatges. Es mostren primer els més nous."
 }

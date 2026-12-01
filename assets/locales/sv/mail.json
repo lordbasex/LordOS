@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "För många personer (högst {rows}).",
   "ribbon.merge.err.tooManyCols": "För många kolumner (högst {cols}).",
   "ribbon.merge.err.quote": "Ett citattecken stängs aldrig.",
-  "ribbon.merge.err.file": "Filen kunde inte läsas."
+  "ribbon.merge.err.file": "Filen kunde inte läsas.",
+  "layout.title": "Layout",
+  "layout.hint": "Tre paneler, meddelandet under listan, listan som ett rutnät med kolumner eller ingen läsruta. Dra i kanten på en panel för att ändra bredden; dubbelklicka på kanten för standardbredden.",
+  "layout.grid": "Lista (kolumner)",
+  "layout.hidePane": "Dölj mappanelen",
+  "layout.showPane": "Visa mappanelen",
+  "layout.prev": "Föregående meddelande",
+  "layout.next": "Nästa meddelande",
+  "layout.resizePane": "Ändra mappanelens bredd",
+  "layout.resizeList": "Ändra meddelandelistans bredd",
+  "layout.resizeColumn": "Ändra kolumnens bredd",
+  "layout.col.from": "Från",
+  "layout.col.subject": "Ämne",
+  "layout.col.received": "Mottaget",
+  "layout.sortLimit": "Sortering efter den här kolumnen fungerar med upp till {n} meddelanden. De nyaste visas först."
 }

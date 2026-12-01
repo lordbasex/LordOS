@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Demasiadas personas (como máximo {rows}).",
   "ribbon.merge.err.tooManyCols": "Demasiadas columnas (como máximo {cols}).",
   "ribbon.merge.err.quote": "Hay una comilla que nunca se cierra.",
-  "ribbon.merge.err.file": "No se pudo leer el archivo."
+  "ribbon.merge.err.file": "No se pudo leer el archivo.",
+  "layout.title": "Diseño",
+  "layout.hint": "Tres paneles, el mensaje debajo de la lista, la lista como grilla de columnas o sin panel de lectura. Arrastrá el borde de un panel para cambiarle el ancho; doble clic en el borde vuelve al ancho original.",
+  "layout.grid": "Lista (columnas)",
+  "layout.hidePane": "Ocultar panel de carpetas",
+  "layout.showPane": "Mostrar panel de carpetas",
+  "layout.prev": "Mensaje anterior",
+  "layout.next": "Mensaje siguiente",
+  "layout.resizePane": "Cambiar el ancho del panel de carpetas",
+  "layout.resizeList": "Cambiar el ancho de la lista de mensajes",
+  "layout.resizeColumn": "Cambiar el ancho de la columna",
+  "layout.col.from": "De",
+  "layout.col.subject": "Asunto",
+  "layout.col.received": "Recibido",
+  "layout.sortLimit": "Ordenar por esta columna funciona con hasta {n} mensajes. Se muestran los más nuevos primero."
 }

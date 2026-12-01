@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Zu viele Personen (höchstens {rows}).",
   "ribbon.merge.err.tooManyCols": "Zu viele Spalten (höchstens {cols}).",
   "ribbon.merge.err.quote": "Ein Anführungszeichen wird nie geschlossen.",
-  "ribbon.merge.err.file": "Die Datei konnte nicht gelesen werden."
+  "ribbon.merge.err.file": "Die Datei konnte nicht gelesen werden.",
+  "layout.title": "Layout",
+  "layout.hint": "Drei Bereiche, die Nachricht unter der Liste, die Liste als Spaltenraster oder kein Lesebereich. Ziehe den Rand eines Bereichs, um seine Breite zu ändern; ein Doppelklick auf den Rand stellt die Standardbreite wieder her.",
+  "layout.grid": "Liste (Spalten)",
+  "layout.hidePane": "Ordnerbereich ausblenden",
+  "layout.showPane": "Ordnerbereich einblenden",
+  "layout.prev": "Vorherige Nachricht",
+  "layout.next": "Nächste Nachricht",
+  "layout.resizePane": "Breite des Ordnerbereichs ändern",
+  "layout.resizeList": "Breite der Nachrichtenliste ändern",
+  "layout.resizeColumn": "Spaltenbreite ändern",
+  "layout.col.from": "Von",
+  "layout.col.subject": "Betreff",
+  "layout.col.received": "Erhalten",
+  "layout.sortLimit": "Das Sortieren nach dieser Spalte funktioniert mit bis zu {n} Nachrichten. Die neuesten werden zuerst angezeigt."
 }

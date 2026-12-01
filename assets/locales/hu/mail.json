@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Túl sok személy (legfeljebb {rows}).",
   "ribbon.merge.err.tooManyCols": "Túl sok oszlop (legfeljebb {cols}).",
   "ribbon.merge.err.quote": "Egy idézőjel nincs lezárva.",
-  "ribbon.merge.err.file": "A fájlt nem sikerült beolvasni."
+  "ribbon.merge.err.file": "A fájlt nem sikerült beolvasni.",
+  "layout.title": "Elrendezés",
+  "layout.hint": "Három panel, az üzenet a lista alatt, a lista oszloprácsként vagy olvasópanel nélkül. Húzza egy panel szélét az átméretezéshez; kattintson duplán a szélére az alapértelmezett szélességhez.",
+  "layout.grid": "Lista (oszlopok)",
+  "layout.hidePane": "Mappapanel elrejtése",
+  "layout.showPane": "Mappapanel megjelenítése",
+  "layout.prev": "Előző üzenet",
+  "layout.next": "Következő üzenet",
+  "layout.resizePane": "A mappapanel átméretezése",
+  "layout.resizeList": "Az üzenetlista átméretezése",
+  "layout.resizeColumn": "Az oszlop átméretezése",
+  "layout.col.from": "Feladó",
+  "layout.col.subject": "Tárgy",
+  "layout.col.received": "Érkezett",
+  "layout.sortLimit": "Az e oszlop szerinti rendezés legfeljebb {n} üzenettel működik. A legújabbak jelennek meg elöl."
 }

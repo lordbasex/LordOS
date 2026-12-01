@@ -1362,5 +1362,19 @@
   "ribbon.merge.err.tooManyRows": "عدد الأشخاص كبير جدًا ({rows} على الأكثر).",
   "ribbon.merge.err.tooManyCols": "عدد الأعمدة كبير جدًا ({cols} على الأكثر).",
   "ribbon.merge.err.quote": "هناك علامة اقتباس لم تُغلق.",
-  "ribbon.merge.err.file": "تعذّرت قراءة الملف."
+  "ribbon.merge.err.file": "تعذّرت قراءة الملف.",
+  "layout.title": "التخطيط",
+  "layout.hint": "ثلاثة أجزاء، الرسالة أسفل القائمة، القائمة كشبكة أعمدة، أو بدون جزء القراءة. اسحب حافة أي جزء لتغيير عرضه، وانقر نقرًا مزدوجًا على الحافة للعودة إلى العرض الافتراضي.",
+  "layout.grid": "قائمة (أعمدة)",
+  "layout.hidePane": "إخفاء جزء المجلدات",
+  "layout.showPane": "إظهار جزء المجلدات",
+  "layout.prev": "الرسالة السابقة",
+  "layout.next": "الرسالة التالية",
+  "layout.resizePane": "تغيير عرض جزء المجلدات",
+  "layout.resizeList": "تغيير عرض قائمة الرسائل",
+  "layout.resizeColumn": "تغيير عرض العمود",
+  "layout.col.from": "من",
+  "layout.col.subject": "الموضوع",
+  "layout.col.received": "تاريخ الاستلام",
+  "layout.sortLimit": "الفرز حسب هذا العمود يعمل مع ما لا يزيد على {n} رسالة. تُعرض الأحدث أولًا."
 }

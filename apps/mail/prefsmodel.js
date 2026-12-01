@@ -7,6 +7,7 @@
 //   PREFS_VERSION                   the file's version; normalizePrefs migrates older ones (MIGRATIONS below)
 //   normalizePrefs(raw)             a complete, valid object from whatever the file held (junk → the defaults)
 //   setPref(prefs, key, value)      one choice, validated
+//   setSize(prefs, kind, cls, v)    one of the panes' sizes (sideW, listW, sideHidden per size class; gridCols; gridSort)
 //   dueKey(it)                      the key of a list item's (or a conversation's) due date
 //   setDue(prefs, key, ms | null)   at most MAX_DUE dates; the oldest go first
 //   dueOf(prefs, it)                ms or null
@@ -15,11 +16,12 @@
 
 import { normalizeReplacements } from './autocorrect.js';
 import { UNDO_CHOICES } from './schedulemodel.js';
+import { LAYOUTS, normalizeSizes } from './layoutmodel.js';
 
 export const PREFS_VERSION = 2;
 export const MAX_DUE = 2000;
 
-export const READING = ['right', 'bottom', 'off'];
+export const READING = LAYOUTS;             // 'right' | 'bottom' | 'off' | 'grid' (layoutmodel.js)
 export const MARK_READ = ['delay', 'open', 'never'];
 export const COMPOSE = ['rich', 'markdown', 'plain'];
 export const APPEARANCE = ['system', 'light', 'dark'];
@@ -28,7 +30,8 @@ export const RIBBON_TABS = ['message', 'insert', 'format', 'draw', 'options'];
 
 export const PREFS_DEFAULTS = Object.freeze({
   v: PREFS_VERSION,
-  reading: 'right',          // the reading pane: on the right, at the bottom, or off (a message opens in place of the list)
+  reading: 'right',          // the layout: the reading pane on the right, at the bottom, off (a message opens in place of
+                             // the list), or 'grid' (the list as full-width columns, a message in its place)
   focused: true,             // Focused / Other on the inbox views
   tab: 'focused',            // the one shown: 'focused' | 'other'
   myDay: false,              // the My Day panel at the end of the window
@@ -52,6 +55,8 @@ export const PREFS_DEFAULTS = Object.freeze({
   // the compose window's ribbon (ribbon/Ribbon.jsx): the one-row bar or the classic ribbon, and the tab last shown
   ribbon: 'simple',          // 'simple' | 'classic'
   ribbonTab: 'message',      // 'message' | 'insert' | 'format' | 'draw' | 'options'
+  // the panes' widths, the hidden folder pane and the grid's columns and sort, per window size class (layoutmodel.js)
+  sizes: normalizeSizes(null),
 });
 
 // [version, (prefs) => prefs]: each runs once, in order, when the file is older
@@ -93,12 +98,23 @@ export function normalizePrefs(raw) {
     appearance: pick(p.appearance, APPEARANCE, PREFS_DEFAULTS.appearance),
     ribbon: pick(p.ribbon, RIBBON, PREFS_DEFAULTS.ribbon),
     ribbonTab: pick(p.ribbonTab, RIBBON_TABS, PREFS_DEFAULTS.ribbonTab),
+    sizes: normalizeSizes(p.sizes),
   };
 }
 
 export function setPref(prefs, key, value) {
   if (key === 'due' || key === 'v' || !(key in PREFS_DEFAULTS)) return prefs;
   return normalizePrefs({ ...prefs, [key]: value });
+}
+
+// kind: 'sideW' | 'listW' | 'sideHidden' (cls: the window's size class), 'gridCols' (cls: the column), 'gridSort' (v: the sort)
+export function setSize(prefs, kind, cls, v) {
+  const sizes = prefs.sizes || normalizeSizes(null);
+  if (kind === 'gridSort') return normalizePrefs({ ...prefs, sizes: { ...sizes, gridSort: v } });
+  if (!['sideW', 'listW', 'sideHidden', 'gridCols'].includes(kind) || typeof cls !== 'string') return prefs;
+  const part = { ...sizes[kind] };
+  if (v == null) delete part[cls]; else part[cls] = v;
+  return normalizePrefs({ ...prefs, sizes: { ...sizes, [kind]: part } });
 }
 
 export const dueKey = (it) => (it && it.acct != null && it.folder != null && it.uid != null ? `${it.acct}|${it.folder}|${it.uid}` : '');

@@ -1302,5 +1302,19 @@
   "ribbon.merge.err.tooManyRows": "人数が多すぎます（最大 {rows}）。",
   "ribbon.merge.err.tooManyCols": "列が多すぎます（最大 {cols}）。",
   "ribbon.merge.err.quote": "引用符が閉じられていません。",
-  "ribbon.merge.err.file": "ファイルを読み込めませんでした。"
+  "ribbon.merge.err.file": "ファイルを読み込めませんでした。",
+  "layout.title": "レイアウト",
+  "layout.hint": "3 ペイン、リストの下にメッセージ、列のグリッド表示のリスト、または閲覧ペインなし。ペインの端をドラッグすると幅を変更できます。端をダブルクリックすると既定の幅に戻ります。",
+  "layout.grid": "リスト（列）",
+  "layout.hidePane": "フォルダペインを隠す",
+  "layout.showPane": "フォルダペインを表示",
+  "layout.prev": "前のメッセージ",
+  "layout.next": "次のメッセージ",
+  "layout.resizePane": "フォルダペインの幅を変更",
+  "layout.resizeList": "メッセージリストの幅を変更",
+  "layout.resizeColumn": "列の幅を変更",
+  "layout.col.from": "差出人",
+  "layout.col.subject": "件名",
+  "layout.col.received": "受信日時",
+  "layout.sortLimit": "この列での並べ替えは {n} 件までのメッセージで使えます。新しい順に表示しています。"
 }

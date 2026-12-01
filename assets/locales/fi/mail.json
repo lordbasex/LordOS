@@ -1314,5 +1314,19 @@
   "ribbon.merge.err.tooManyRows": "Liian monta henkilöä (enintään {rows}).",
   "ribbon.merge.err.tooManyCols": "Liian monta saraketta (enintään {cols}).",
   "ribbon.merge.err.quote": "Lainausmerkkiä ei suljeta.",
-  "ribbon.merge.err.file": "Tiedostoa ei voitu lukea."
+  "ribbon.merge.err.file": "Tiedostoa ei voitu lukea.",
+  "layout.title": "Asettelu",
+  "layout.hint": "Kolme ruutua, viesti luettelon alla, luettelo sarakeruudukkona tai ei lukuruutua. Muuta ruudun leveyttä vetämällä sen reunasta; kaksoisnapsauta reunaa palauttaaksesi oletusleveyden.",
+  "layout.grid": "Luettelo (sarakkeet)",
+  "layout.hidePane": "Piilota kansioruutu",
+  "layout.showPane": "Näytä kansioruutu",
+  "layout.prev": "Edellinen viesti",
+  "layout.next": "Seuraava viesti",
+  "layout.resizePane": "Muuta kansioruudun leveyttä",
+  "layout.resizeList": "Muuta viestiluettelon leveyttä",
+  "layout.resizeColumn": "Muuta sarakkeen leveyttä",
+  "layout.col.from": "Lähettäjä",
+  "layout.col.subject": "Aihe",
+  "layout.col.received": "Vastaanotettu",
+  "layout.sortLimit": "Lajittelu tämän sarakkeen mukaan toimii enintään {n} viestillä. Uusimmat näytetään ensin."
 }

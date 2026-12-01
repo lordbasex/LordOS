@@ -739,6 +739,7 @@ EOF
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi
     if have node; then run "mail-ribbon-model-test (apps/mail/ribbon/ribbonmodel.js: the compose ribbon's layouts, overflow and options)" node tests/mail_ribbon_model_test.mjs; fi
+    if have node; then run "mail-layout-model-test (apps/mail/layoutmodel.js: the panes' sizes, the layouts, the grid)" node tests/mail_layout_model_test.mjs; fi
     if have node; then run "mail-safety-model-test (apps/mail/safetymodel.js, scam warnings)" node tests/mail_safety_model_test.mjs; fi
     if have node; then run "mail-crypto-model-test (apps/mail/cryptomodel.js, signing and encrypting)" node tests/mail_crypto_model_test.mjs; fi
     if have node; then run "mail-lumo-model-test (apps/mail/lumomodel.js, Lumo in Mail)" node tests/mail_lumo_model_test.mjs; fi
@@ -1114,6 +1115,7 @@ EOF
         run "backup-pickers-scene (apps/backup/index.jsx, FilePicker cloud={false})" node tests/textfield_menu_test.mjs backup_pickers_scene.mjs
         # (Mail roadmap stage 1) Mail's window over a made-up lord-maild, its Settings window, and the 10,000-message list
         run "mail-window-scene (apps/mail/Main.jsx, Settings.jsx)" node tests/textfield_menu_test.mjs mail_window_scene.mjs
+        run "mail-layout-scene (apps/mail/layoutmodel.js, Splitter.jsx, Grid.jsx: resizable panes, the hidden folder pane, the grid)" node tests/textfield_menu_test.mjs mail_layout_scene.mjs
         run "mail-list10k-scene (apps/mail/List.jsx)" node tests/textfield_menu_test.mjs mail_list10k_scene.mjs
         # (0.8.9.6.4) a menu button at the bottom of an isolated app's window (Mail's "…" under the rail) opens upward
         run "menu-flip-scene (sdk/controls.jsx MenuButton)" node tests/textfield_menu_test.mjs menu_flip_scene.mjs

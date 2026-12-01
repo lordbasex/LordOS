@@ -1302,5 +1302,19 @@
   "ribbon.merge.err.tooManyRows": "Quá nhiều người (tối đa {rows}).",
   "ribbon.merge.err.tooManyCols": "Quá nhiều cột (tối đa {cols}).",
   "ribbon.merge.err.quote": "Có dấu ngoặc kép chưa được đóng.",
-  "ribbon.merge.err.file": "Không đọc được tệp."
+  "ribbon.merge.err.file": "Không đọc được tệp.",
+  "layout.title": "Bố cục",
+  "layout.hint": "Ba ngăn, thư nằm dưới danh sách, danh sách dạng lưới cột, hoặc không có ngăn đọc. Kéo cạnh của ngăn để đổi chiều rộng; bấm đúp vào cạnh để về chiều rộng mặc định.",
+  "layout.grid": "Danh sách (cột)",
+  "layout.hidePane": "Ẩn ngăn thư mục",
+  "layout.showPane": "Hiện ngăn thư mục",
+  "layout.prev": "Thư trước",
+  "layout.next": "Thư tiếp theo",
+  "layout.resizePane": "Đổi chiều rộng ngăn thư mục",
+  "layout.resizeList": "Đổi chiều rộng danh sách thư",
+  "layout.resizeColumn": "Đổi chiều rộng cột",
+  "layout.col.from": "Từ",
+  "layout.col.subject": "Chủ đề",
+  "layout.col.received": "Đã nhận",
+  "layout.sortLimit": "Sắp xếp theo cột này hoạt động với tối đa {n} thư. Thư mới nhất được hiển thị trước."
 }
