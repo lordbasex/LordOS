@@ -1,0 +1,132 @@
+// tools.js — Mail's stage 7 tools (docs/MAIL.md "Beyond the classic client"): the file (tools.json in Mail's data folder,
+// toolsmodel.js has the rules) and what runs while Mail is open:
+//   - new inbox mail: a blocked sender's goes to Junk, an unknown sender's waits in the screener's folder, invoices and
+//     receipts go to their folder (arrivalAction);
+//   - Snooze moves a message to its folder and back to the inbox, unread, when its time comes (checked every minute and
+//     at start);
+//   - quick steps run their closed list of actions on the selected message.
+// Display and sorting choices only: no security meaning; lord-maild does the moves through its usual requests.
+import { mailRequest, onMailEvent, t, useStore } from '@lordos/sdk';
+import { fileStore } from './store.js';
+import { normalizeTools, arrivalAction, addAddr, dropAddr, dueSnoozes, normEmail } from './toolsmodel.js';
+
+export const mailTools = fileStore('tools.json', 'mailTools', normalizeTools);
+export const useTools = () => useStore(mailTools);
+export const setTools = (fn) => mailTools.set((v) => normalizeTools(fn(v)));
+
+const isInbox = (folder) => String(folder || '').toUpperCase() === 'INBOX';
+
+// the folder this tool keeps for an account, made (in the person's language) the first time
+export async function toolFolder(acct, kind) {
+  const have = mailTools.get().folders?.[acct]?.[kind];
+  if (have) return have;
+  const name = t(`mail.tools.folder.${kind}`);
+  await mailRequest('create-folder', { acct, name }).catch(() => {});
+  setTools((v) => ({ ...v, folders: { ...v.folders, [acct]: { ...(v.folders?.[acct] || {}), [kind]: name } } }));
+  return name;
+}
+
+async function junkOf(acct) {
+  try {
+    const r = await mailRequest('folders', {});
+    const a = (r.accounts || []).find((x) => x.id === acct);
+    const j = (a?.folders || []).find((f) => f.special === 'junk');
+    return j ? j.name : 'Junk';
+  } catch (e) { return 'Junk'; }
+}
+
+const move = (acct, folder, uid, to) => mailRequest('move', { acct, folder, uids: [uid], to }).catch(() => {});
+
+async function onArrival(ev) {
+  if (ev.ev !== 'new' || !isInbox(ev.folder) || !Array.isArray(ev.msgs)) return;
+  const tools = mailTools.get();
+  for (const m of ev.msgs) {
+    const what = arrivalAction(tools, m);
+    if (!what || !Number.isInteger(m.uid)) continue;
+    const to = what === 'block' ? await junkOf(ev.acct) : await toolFolder(ev.acct, what === 'screen' ? 'screen' : 'receipts');
+    await move(ev.acct, ev.folder, m.uid, to);
+  }
+}
+
+// the screener's answer for a sender: approved mail goes back to the inbox; turned down, to Junk from now on
+export async function screen(it, approve) {
+  const e = normEmail(it?.email);
+  if (!e) return;
+  setTools((v) => ({ ...v, approved: approve ? addAddr(v.approved, e) : dropAddr(v.approved, e), blocked: approve ? dropAddr(v.blocked, e) : addAddr(v.blocked, e) }));
+  await move(it.acct, it.folder, it.uid, approve ? 'INBOX' : await junkOf(it.acct));
+}
+
+// when the screener is turned on, the senders already in the inbox are known
+export async function seedApproved(accts) {
+  const found = [];
+  for (const acct of accts) {
+    try {
+      const r = await mailRequest('list', { acct, folder: 'INBOX', threaded: false, filter: 'all', offset: 0, count: 500 });
+      for (const it of r.items || []) if (it.email) found.push(it.email);
+    } catch (e) { /* offline: they pass the screener once */ }
+  }
+  setTools((v) => ({ ...v, screener: true, approved: found.reduce(addAddr, v.approved) }));
+}
+
+export function toggleVip(email) {
+  const e = normEmail(email);
+  if (!e) return;
+  setTools((v) => ({ ...v, vip: v.vip.includes(e) ? dropAddr(v.vip, e) : addAddr(v.vip, e) }));
+}
+
+export function toggleLater(it) {
+  if (!it?.uid) return;
+  setTools((v) => {
+    const has = v.later.some((x) => x.acct === it.acct && x.folder === it.folder && x.uid === it.uid);
+    return { ...v, later: has ? v.later.filter((x) => !(x.acct === it.acct && x.folder === it.folder && x.uid === it.uid))
+      : [...v.later, { acct: it.acct, folder: it.folder, uid: it.uid, subject: it.subject || '', from: it.from || it.email || '', date: it.date || 0 }] };
+  });
+}
+export const isLater = (tools, it) => !!it && tools.later.some((x) => x.acct === it.acct && x.folder === it.folder && x.uid === it.uid);
+
+// Snooze: into the account's Snoozed folder; found there again by date and subject when the time comes
+export async function snooze(it, until) {
+  if (!it?.uid) return;
+  const to = await toolFolder(it.acct, 'snoozed');
+  await move(it.acct, it.folder, it.uid, to);
+  setTools((v) => ({ ...v, snoozed: [...v.snoozed, { acct: it.acct, folder: to, uid: it.uid, subject: it.subject || '', from: it.from || '', until, date: it.date || 0 }] }));
+}
+
+async function wake() {
+  const due = dueSnoozes(mailTools.get(), Date.now());
+  for (const s of due) {
+    try {
+      const r = await mailRequest('list', { acct: s.acct, folder: s.folder, threaded: false, filter: 'all', offset: 0, count: 500 });
+      const hit = (r.items || []).find((x) => (x.subject || '') === s.subject && (!s.date || x.date === s.date));
+      if (hit) {
+        await mailRequest('flag', { acct: s.acct, folder: s.folder, uids: [hit.uid], remove: ['seen'] }).catch(() => {});
+        await move(s.acct, s.folder, hit.uid, 'INBOX');
+      }
+    } catch (e) { continue; }      /* offline: tried again in a minute */
+    setTools((v) => ({ ...v, snoozed: v.snoozed.filter((x) => x !== s && !(x.acct === s.acct && x.uid === s.uid && x.until === s.until)) }));
+  }
+}
+
+// quick steps: the closed actions (toolsmodel.js QUICK_ACTIONS) on one message, in order
+export async function runQuickStep(step, it, { archive, task } = {}) {
+  if (!it) return;
+  const base = { acct: it.acct, folder: it.folder, uids: [it.uid] };
+  for (const a of step.actions) {
+    if (a.do === 'read') await mailRequest('flag', { ...base, add: ['seen'] }).catch(() => {});
+    else if (a.do === 'unread') await mailRequest('flag', { ...base, remove: ['seen'] }).catch(() => {});
+    else if (a.do === 'flag') await mailRequest('flag', { ...base, add: ['flagged'] }).catch(() => {});
+    else if (a.do === 'task' && task) await task(it);
+    else if (a.do === 'junk') { await move(it.acct, it.folder, it.uid, await junkOf(it.acct)); return; }
+    else if (a.do === 'archive' && archive) { await archive(it); return; }
+    else if (a.do === 'move' && a.folder !== it.folder) { await move(it.acct, it.folder, it.uid, a.folder); return; }
+  }
+}
+
+let started = false;
+export function startTools() {
+  if (started) return;
+  started = true;
+  onMailEvent((ev) => { onArrival(ev).catch(() => {}); });
+  setTimeout(() => { wake().catch(() => {}); }, 5000);
+  setInterval(() => { wake().catch(() => {}); }, 60000);
+}

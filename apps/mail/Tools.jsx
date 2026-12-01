@@ -1,0 +1,228 @@
+// Tools.jsx — Mail's stage 7 screens (docs/MAIL.md "Beyond the classic client"): Settings → Sorting (screener, receipts,
+// VIP senders, quick steps), Settings → Import & export (and the cache's state), the identities and the network
+// permission of each account, the command palette (Ctrl+K) and the Reply later list.
+import {
+  View, Text, useTheme, t, Button, TextInput, Toggle, GroupBox, FormRow, Dropdown, mailRequest, mailAccounts, onMailEvent, isolatedPim,
+  pickFileFd, closeFileFd, ScrollView,
+} from '@lordos/sdk';
+import { useEffect, useState } from 'react';
+import { useTools, setTools, seedApproved, toggleVip } from './tools.js';
+import { QUICK_ACTIONS, paletteMatch, normEmail } from './toolsmodel.js';
+
+// product names go in as parameters (tools/brand-check.mjs): the formats are theirs
+const BRANDS = { appleMail: 'Apple Mail', outlook: 'Outlook' };
+const mailAccts = () => { try { return mailAccounts.list().filter((a) => a.kind === 'mail'); } catch (e) { return []; } };
+
+function Toggled({ label, on, onChange, detail }) {
+  const th = useTheme();
+  return (
+    <FormRow label={label}>
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <Toggle on={on} onChange={onChange} />
+        {detail ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'end' }}>{detail}</Text> : null}
+      </View>
+    </FormRow>
+  );
+}
+
+function AddrList({ list, onRemove, empty }) {
+  const th = useTheme();
+  if (!list.length) return <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{empty}</Text>;
+  return list.slice(-200).map((e) => (
+    <View key={e} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
+      <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{e}</Text>
+      <Button small label={t('mail.tools.remove')} onClick={() => onRemove(e)} />
+    </View>
+  ));
+}
+
+export function Sorting() {
+  const tools = useTools();
+  const [vip, setVip] = useState('');
+  const [name, setName] = useState('');
+  const [what, setWhat] = useState('read');
+  const [folder, setFolder] = useState('');
+  const addStep = () => {
+    const actions = what === 'move' ? [{ do: 'move', folder: folder.trim() }] : [{ do: what }];
+    if (!name.trim() || (what === 'move' && !folder.trim())) return;
+    setTools((v) => ({ ...v, steps: [...v.steps, { id: `s${Date.now()}`, name: name.trim(), actions }] }));
+    setName(''); setFolder('');
+  };
+  const addToStep = (id) => {
+    const a = what === 'move' ? { do: 'move', folder: folder.trim() } : { do: what };
+    if (what === 'move' && !folder.trim()) return;
+    setTools((v) => ({ ...v, steps: v.steps.map((s) => (s.id === id && s.actions.length < 6 ? { ...s, actions: [...s.actions, a] } : s)) }));
+  };
+  const actName = (a) => (a.do === 'move' ? t('mail.tools.step.moveTo', { folder: a.folder }) : t(`mail.tools.step.${a.do}`));
+  return (
+    <>
+      <GroupBox footer={t('mail.tools.screenerHint')}>
+        <Toggled label={t('mail.tools.screener')} on={tools.screener}
+          onChange={(v) => (v ? seedApproved(mailAccts().map((a) => a.id)) : setTools((x) => ({ ...x, screener: false })))} />
+        <Toggled label={t('mail.tools.receipts')} on={tools.receipts} onChange={(v) => setTools((x) => ({ ...x, receipts: v }))} detail={t('mail.tools.receiptsHint')} />
+      </GroupBox>
+      <GroupBox title={t('mail.tools.blocked')}>
+        <AddrList list={tools.blocked} empty={t('mail.tools.none')} onRemove={(e) => setTools((x) => ({ ...x, blocked: x.blocked.filter((y) => y !== e) }))} />
+      </GroupBox>
+      <GroupBox title={t('mail.tools.vip')} footer={t('mail.tools.vipHint')}>
+        <AddrList list={tools.vip} empty={t('mail.tools.none')} onRemove={toggleVip} />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+          <TextInput value={vip} onChange={setVip} placeholder={t('mail.tools.address')} style={{ flex: 1 }} />
+          <Button label={t('mail.tools.add')} disabled={!normEmail(vip)} onClick={() => { toggleVip(vip); setVip(''); }} />
+        </View>
+      </GroupBox>
+      <GroupBox title={t('mail.tools.steps')} footer={t('mail.tools.stepsHint')}>
+        {tools.steps.map((s) => (
+          <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
+            <Text style={{ width: 140, fontSize: 13, fontWeight: 600, textAlign: 'start' }}>{s.name}</Text>
+            <Text style={{ flex: 1, fontSize: 12, textAlign: 'start' }}>{s.actions.map(actName).join(' → ')}</Text>
+            <Button small label={t('mail.tools.addAction')} onClick={() => addToStep(s.id)} />
+            <Button small label={t('mail.tools.remove')} onClick={() => setTools((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) }))} />
+          </View>
+        ))}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
+          <TextInput value={name} onChange={setName} placeholder={t('mail.tools.stepName')} style={{ width: 160 }} />
+          <Dropdown value={what} onChange={setWhat} options={QUICK_ACTIONS.map((a) => [a, a === 'move' ? t('mail.tools.step.move') : t(`mail.tools.step.${a}`)])} />
+          {what === 'move' ? <TextInput value={folder} onChange={setFolder} placeholder={t('mail.tools.folderName')} style={{ width: 160 }} /> : null}
+          <Button label={t('mail.tools.newStep')} disabled={!name.trim()} onClick={addStep} />
+        </View>
+      </GroupBox>
+    </>
+  );
+}
+
+// Import & export: the person's file comes from the system dialog (isolated Mail) or a path (in the session)
+export function Transfer() {
+  const th = useTheme();
+  const accts = mailAccts();
+  const [acct, setAcct] = useState(accts[0]?.id || '');
+  const [folder, setFolder] = useState('INBOX');
+  const [fmt, setFmt] = useState('mbox');
+  const [path, setPath] = useState('');
+  const [busy, setBusy] = useState('');
+  const [note, setNote] = useState('');
+  const [cache, setCache] = useState('');
+  useEffect(() => {
+    mailRequest('status').then((s) => setCache(s.cache || '')).catch(() => {});
+    return onMailEvent((ev) => {
+      if ((ev.ev === 'import' || ev.ev === 'export') && ev.acct === acct) {
+        setNote(ev.error ? t('mail.transfer.failed', { error: ev.error }) : t(`mail.transfer.${ev.ev}Progress`, { count: ev.count, skipped: ev.skipped || 0 }));
+        if (ev.done) setBusy('');
+      }
+    });
+  }, [acct]);
+  const file = (save) => {
+    if (!isolatedPim()) return path.trim() ? path.trim() : null;
+    if (save) { const r = lord.broker.pick(true, fmt === 'eml' ? 'message.eml' : 'mail.mbox'); return r ? { fd: r.fd } : null; }
+    return pickFileFd();
+  };
+  const go = async (op) => {
+    const f = file(op === 'export');
+    if (!f || !acct) return;
+    setBusy(op); setNote('');
+    try {
+      const r = await mailRequest(op, { acct, folder, format: op === 'export' ? 'mbox' : fmt }, { files: [f] });
+      setNote(t(`mail.transfer.${op}Done`, { count: r.count || 0, skipped: r.skipped || 0 }));
+    } catch (e) { setNote(t('mail.transfer.failed', { error: e.message })); }
+    setBusy('');
+    if (typeof f === 'object') closeFileFd(f);
+  };
+  return (
+    <>
+      <GroupBox footer={t('mail.transfer.hint', BRANDS)}>
+        <FormRow label={t('mail.transfer.account')}><Dropdown value={acct} onChange={setAcct} options={accts.map((a) => [a.id, a.name || a.email])} /></FormRow>
+        <FormRow label={t('mail.transfer.folder')}><TextInput value={folder} onChange={setFolder} style={{ width: 220 }} /></FormRow>
+        <FormRow label={t('mail.transfer.format')}>
+          <Dropdown value={fmt} onChange={setFmt} options={[['mbox', t('mail.transfer.mbox', BRANDS)], ['eml', t('mail.transfer.eml')], ['pst', t('mail.transfer.pst', BRANDS)]]} />
+        </FormRow>
+        {!isolatedPim() ? <FormRow label={t('mail.transfer.path')}><TextInput value={path} onChange={setPath} style={{ width: 260 }} /></FormRow> : null}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+          <Button primary label={t('mail.transfer.import')} disabled={!!busy || !acct} onClick={() => go('import')} />
+          <Button label={t('mail.transfer.export')} disabled={!!busy || !acct} onClick={() => go('export')} />
+        </View>
+        {note ? <Text style={{ fontSize: 12, color: th.textDim, marginTop: 6, textAlign: 'start' }}>{note}</Text> : null}
+      </GroupBox>
+      <GroupBox title={t('mail.transfer.cacheTitle')}>
+        <Text style={{ fontSize: 13, color: th.text, textAlign: 'start' }}>{cache ? t(`mail.transfer.cache.${cache}`) : '…'}</Text>
+      </GroupBox>
+    </>
+  );
+}
+
+// an account's identities (other From addresses, each with its name) and its network permission (Settings → Accounts)
+export function AccountExtras({ acct }) {
+  const th = useTheme();
+  const a = mailAccounts.get(acct);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  if (!a) return null;
+  const aliases = Array.isArray(a.aliases) ? a.aliases : [];
+  const save = (patch) => mailAccounts.update(acct, patch).catch(() => {});
+  return (
+    <GroupBox title={t('mail.identities.title', { account: a.name || a.email })} footer={t('mail.identities.hint')}>
+      {aliases.map((x) => (
+        <View key={x.email} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
+          <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{x.name ? `${x.name} <${x.email}>` : x.email}</Text>
+          <Button small label={t('mail.tools.remove')} onClick={() => save({ aliases: aliases.filter((y) => y.email !== x.email) })} />
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+        <TextInput value={name} onChange={setName} placeholder={t('mail.identities.name')} style={{ width: 150 }} />
+        <TextInput value={email} onChange={setEmail} placeholder={t('mail.tools.address')} style={{ flex: 1 }} />
+        <Button label={t('mail.tools.add')} disabled={!normEmail(email) || aliases.length >= 20}
+          onClick={() => { save({ aliases: [...aliases.filter((y) => y.email !== normEmail(email)), { name: name.trim().slice(0, 150), email: normEmail(email) }] }); setName(''); setEmail(''); }} />
+      </View>
+      <Toggled label={t('mail.network.label')} on={!a.networkOff} onChange={(v) => save({ networkOff: !v })} detail={t('mail.network.hint')} />
+    </GroupBox>
+  );
+}
+
+// the command palette (Ctrl+K): every command and folder, filtered as you type; Enter runs the first
+export function Palette({ commands, onClose }) {
+  const th = useTheme();
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const list = paletteMatch(commands, q);
+  const run = (c) => { onClose(); if (c) c.run(); };
+  return (
+    <View style={{ width: 520, maxHeight: 460, backgroundColor: th.windowBg, borderRadius: 12, padding: 10, gap: 6 }}>
+      <TextInput autoFocus value={q} onChange={(v) => { setQ(v); setI(0); }} placeholder={t('mail.palette.placeholder')}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { setI((x) => Math.min(x + 1, list.length - 1)); return true; }
+          if (e.key === 'ArrowUp') { setI((x) => Math.max(x - 1, 0)); return true; }
+          if (e.key === 'Enter') { run(list[i]); return true; }
+          if (e.key === 'Escape') { onClose(); return true; }
+          return false;
+        }} />
+      <ScrollView style={{ maxHeight: 400 }}>
+        {list.map((c, k) => (
+          <View key={`${c.label}${k}`} onClick={() => run(c)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, backgroundColor: k === i ? th.accent : 'transparent' }}>
+            <Text style={{ fontSize: 13, color: k === i ? '#fff' : th.text, textAlign: 'start' }}>{c.label}</Text>
+          </View>
+        ))}
+        {!list.length ? <Text style={{ fontSize: 13, color: th.textDim, padding: 10 }}>{t('mail.palette.nothing')}</Text> : null}
+      </ScrollView>
+    </View>
+  );
+}
+
+// Reply later: the messages put aside, newest first; a click opens one
+export function LaterList({ onOpen, onClose }) {
+  const th = useTheme();
+  const tools = useTools();
+  return (
+    <View style={{ width: 480, maxHeight: 460, backgroundColor: th.windowBg, borderRadius: 12, padding: 14, gap: 8 }}>
+      <Text style={{ fontSize: 16, fontWeight: 700, textAlign: 'start' }}>{t('mail.later.title')}</Text>
+      <ScrollView style={{ maxHeight: 360 }}>
+        {tools.later.slice().reverse().map((x) => (
+          <View key={`${x.acct}|${x.folder}|${x.uid}`} onClick={() => { onClose(); onOpen(x); }} style={{ paddingVertical: 6 }}>
+            <Text style={{ fontSize: 13, fontWeight: 600, textAlign: 'start' }}>{x.subject || t('mail.noSubject')}</Text>
+            <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{x.from}</Text>
+          </View>
+        ))}
+        {!tools.later.length ? <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.later.empty')}</Text> : null}
+      </ScrollView>
+      <Button label={t('mail.tools.close')} onClick={onClose} />
+    </View>
+  );
+}

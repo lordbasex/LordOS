@@ -296,7 +296,7 @@ export function Compose({ draft: initial }) {
   // ---- what is sent ----
   const payload = (x = d) => {
     const base = {
-      acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject,
+      acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject, ...(x.fromEmail ? { fromEmail: x.fromEmail } : {}),
       ...(x.inReplyTo ? { inReplyTo: x.inReplyTo } : {}), ...(x.references ? { references: x.references } : {}),
       ...(x.original ? { original: x.original } : {}),
       ...(x.draftUid ? { draftUid: x.draftUid, draftFolder: x.draftFolder } : {}),
@@ -553,6 +553,11 @@ export function Compose({ draft: initial }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12 }}>
           <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.from')}</Text>
           <FromPicker accounts={accounts} value={d.acct} onChange={changeAccount} />
+          {/* an identity of this account (Mail stage 7, Settings → Identities) */}
+          {Array.isArray(account?.aliases) && account.aliases.length ? (
+            <Dropdown small width={200} value={d.fromEmail || ''} onChange={(v) => set({ fromEmail: v })}
+              options={[['', account.email], ...account.aliases.map((a) => [a.email, a.name ? `${a.name} <${a.email}>` : a.email])]} />
+          ) : null}
           <View style={{ flex: 1 }} />
           {d.followUp ? (
             <View onClick={() => setSheet('follow')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: `${th.accent}33` }}>

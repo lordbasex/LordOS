@@ -18,6 +18,7 @@ import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 import { LumoSettings } from './Lumo.jsx';
+import { Sorting, Transfer, AccountExtras } from './Tools.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
 export const SECTIONS = [
@@ -32,8 +33,17 @@ export const SECTIONS = [
   { id: 'privacy', Comp: Privacy, handsDeny: true },
   { id: 'security', Comp: Security, handsDeny: true },
   { id: 'lumo', Comp: LumoSettings },
+  // Mail stage 7: sorting (screener, receipts, VIP, quick steps), identities and network per account, import & export
+  { id: 'sorting', Comp: Sorting },
+  { id: 'identities', Comp: Identities, handsDeny: true },
+  { id: 'transfer', Comp: Transfer, handsDeny: true },
   { id: 'shortcuts', Comp: Shortcuts },
 ];
+
+function Identities() {
+  useCfg();
+  return mailAccounts.list().filter((a) => a.kind === 'mail').map((a) => <AccountExtras key={a.id} acct={a.id} />);
+}
 
 function useCfg() {
   useStore(mailStatus);                 // saving bumps it (sdk/mail.js), so every section reads the file again
