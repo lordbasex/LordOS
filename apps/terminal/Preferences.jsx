@@ -5,6 +5,7 @@
 import {
   View, Text, TextInput, TextArea, Toggle, Segmented, Stepper, Slider, Button, ScrollView, SidebarItem, Hairline, GroupBox, ToolbarButton, ToolbarGroup, SearchField, Overlay,
   useStore, useTheme, fs, spacing, typeScale, FilePicker, revealPath, errorText, formatNumber, DisclosureGlyph, useSidebar, SidebarToggle, SidebarOverlay, t as T,
+  ContextMenu, Checkbox,
 } from '@lordos/sdk';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { PRESETS, DEFAULT_PROFILE, terminalSettings, saveTerminalSettings, schemeOf, allSchemes, newProfileId, profileName, profileGroups } from './profiles.js';
@@ -16,6 +17,9 @@ import { compareNames } from '../../sdk/collate.js';
 import { cleanForward } from './forwards.js';
 import { TRIGGER_ACTIONS, triggerPreview, previewLine } from './triggers.js';
 import { parseTags, tagsText, programExitOf, PROGRAM_EXIT } from './profilefields.js';
+import { isExport, readExport, exportDoc, serializeExport, exportName, idsWithTag, cleanProfile, conflictsOf, mergeImport, importGuard, importSummary, profileActs, cleanScheme, activeKey, activeTrigger } from './profilexport.js';
+import { commandToForm, applyForm, formErrors, STRICT_VALUES } from './sshform.js';
+import { knownKeyAction } from './keydefaults.js';
 
 // Functions (not constants): the texts depend on the language in force when drawing.
 const SECTIONS = () => [
@@ -241,11 +245,23 @@ function readImport(path) {
   const text = fs.read(rel);
   // a LordTerminal export (or a terminal.json): its profiles, schemes and key mappings as they are
   if (/^\s*\{/.test(text)) {
+    let raw = null;
+    try { raw = JSON.parse(text); } catch (e) { raw = null; }
+    // an export of profiles (profilexport.js): refused whole when it is not one, too big or from a newer version
+    if (isExport(raw)) {
+      const r = readExport(text);
+      return { kind: 'lordos', profiles: r.profiles, schemes: r.schemes, keyMap: [], warnings: [], defaultGuid: null };
+    }
     let data = null;
     try { data = parseConfig(text); } catch (e) { data = null; }
+    // a whole terminal.json: its profiles through the same checks as an export's, its schemes and key mappings
     if (data && Array.isArray(data.profiles)) {
-      return { kind: 'lordos', profiles: data.profiles.filter((x) => x && x.id).map((x) => ({ ...DEFAULT_PROFILE, ...x })),
-        schemes: Object.entries(data.schemes || {}).map(([id, sc]) => ({ ...sc, id })), keyMap: Array.isArray(data.keyMap) ? data.keyMap : [],
+      return { kind: 'lordos', profiles: data.profiles.filter((x) => x && x.id).map(cleanProfile).filter(Boolean),
+        schemes: Object.entries(data.schemes && typeof data.schemes === 'object' ? data.schemes : {}).slice(0, 200)
+          .map(([id, sc]) => { const c = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? cleanScheme(sc) : null; return c ? { ...c, id } : null; }).filter(Boolean),
+        keyMap: (Array.isArray(data.keyMap) ? data.keyMap : []).slice(0, 500)
+          .filter((m) => m && typeof m === 'object' && typeof m.combo === 'string' && m.combo && knownKeyAction(m.action))
+          .map((m) => ({ combo: m.combo.slice(0, 64), action: m.action.slice(0, 64), param: typeof m.param === 'string' ? m.param.slice(0, 2000) : '' })),
         warnings: [], defaultGuid: null };
     }
   }
@@ -255,13 +271,13 @@ function readImport(path) {
 // What an imported profile would type into a shell by itself or on a key (security scan F1): its initial text, its
 // 'send' triggers and its key mappings that send text. Each is said in the import list, and such a profile never
 // replaces the default one or becomes it.
-const TYPING_KEYS = new Set(['text', 'escape', 'hex']);
-const typingKey = (m) => !!m && TYPING_KEYS.has(m.action);
+// (profilexport.js says which key mappings and triggers act by themselves; the same answer for this list and the summary)
+const typingKey = activeKey;
 function typesInto(p) {
   const out = [];
   const init = String(p.initialText || '').trim();
   if (init) out.push(T('terminal.prefs.import.types', { text: init.slice(0, 60) }));
-  const sends = (p.triggers || []).filter((x) => x && x.action === 'send');
+  const sends = (p.triggers || []).filter(activeTrigger);
   if (sends.length) out.push(T('terminal.prefs.import.sends', { count: sends.length, text: String(sends[0].param || '').slice(0, 40) }));
   const keys = (p.keyMap || []).filter(typingKey);
   if (keys.length) out.push(T('terminal.prefs.import.typingKeys', { count: keys.length }));
@@ -320,6 +336,10 @@ function ImportPanel({ t, onClose, onDone }) {
   const [error, setError] = useState(null);
   const [pick, setPick] = useState({});
   const [withKeys, setWithKeys] = useState(false);   // global key mappings that type text: only when asked
+  const [mode, setMode] = useState('both');          // a profile that is already here: 'skip' | 'replace' | 'both'
+  const [keepRules, setKeepRules] = useState(false); // the switching rules of profiles that type or send text: only when asked
+  // this computer, for the rules a file may not bring (one that would match a new tab here)
+  const [here] = useState(() => { try { const i = lord.system.info() || {}; return { home: fs.home(), user: i.user || '', host: i.hostname || '' }; } catch (e) { return {}; } });
   const [files] = useState(candidates);
   const load = (p) => {
     setPath(p);
@@ -327,16 +347,29 @@ function ImportPanel({ t, onClose, onDone }) {
       const r = readImport(p);
       setResult(r);
       setError(null);
-      setPick(Object.fromEntries(r.profiles.map((x) => [x.id, true])));
-    } catch (e) { setResult(null); setError(e.message || String(e)); }
+      setPick(Object.fromEntries(r.profiles.map((x, k) => [k, true])));
+    } catch (e) {
+      setResult(null);
+      const c = String(e.code || '');
+      setError(c.startsWith('profiles.') ? T(`terminal.prefs.import.err.${c === 'profiles.newer' ? 'newer' : c === 'profiles.tooBig' || c === 'profiles.tooMany' ? 'tooBig' : 'corrupt'}`) : e.message || String(e));
+    }
   };
   const apply = (makeDefault) => {
     const cfg = terminalSettings();
     let profiles = [...cfg.profiles];
     let defaultProfile = cfg.defaultProfile;
-    let added = 0;
-    for (const np of result.profiles) {
-      if (!pick[np.id]) continue;
+    let added = 0, skipped = 0, first = null;
+    // every imported profile, whatever the file: no rule that matches everything, and no switching rule at all on a
+    // profile that types or sends text unless the person ticked it (profilexport.js importGuard)
+    const guarded = result.profiles.map((x) => importGuard(x, { keepRules, here }).profile);
+    // our own files: what is already here (the same id, the same name) is skipped, replaced or kept beside, as chosen
+    if (result.kind === 'lordos') {
+      const m = mergeImport(profiles, defaultProfile, guarded, { mode, newId: newProfileId, types: (x) => typesInto(x).length > 0,
+        pick: Object.fromEntries(result.profiles.map((x, k) => [k, !!pick[k]])) });
+      profiles = m.profiles; added = m.added + m.replaced; skipped = m.skipped; first = m.first;
+    }
+    for (const [k, np] of (result.kind === 'lordos' ? [] : guarded).entries()) {
+      if (!pick[k]) continue;
       // the same iTerm2 profile, or (a LordTerminal export) the same profile id: replaced, not duplicated
       let i = np.itermGuid ? profiles.findIndex((x) => x.itermGuid === np.itermGuid) : -1;
       if (i < 0 && result.kind === 'lordos') i = profiles.findIndex((x) => x.id === np.id);
@@ -349,6 +382,7 @@ function ImportPanel({ t, onClose, onDone }) {
       if (i >= 0) profiles[i] = prof; else profiles.push(prof);
       // a profile that types a command when it opens never becomes the default: every new tab would run it
       if (makeDefault && np.itermGuid && np.itermGuid === result.defaultGuid && !types) defaultProfile = prof.id;
+      first = first || prof.id;
       added++;
     }
     const schemes = { ...(cfg.schemes || {}) };
@@ -359,9 +393,13 @@ function ImportPanel({ t, onClose, onDone }) {
     const keyMap = [...(cfg.keyMap || []).filter((m) => !incoming.some((k) => k.combo === m.combo)), ...incoming];
     saveTerminalSettings({ profiles, defaultProfile, schemes, keyMap });
     reconfigureAll();
-    onDone(T('terminal.prefs.import.done', { p: added, s: result.schemes.length, k: incoming.length }),
-      result.profiles.find((x) => pick[x.id])?.id);
+    onDone(`${T('terminal.prefs.import.done', { p: added, s: result.schemes.length, k: incoming.length })}${skipped ? ` ${T('terminal.prefs.import.skipped', { count: skipped })}` : ''}`, first);
   };
+  const taken = result ? result.profiles.filter((x, k) => pick[k]) : [];
+  const clash = result && result.kind === 'lordos' ? conflictsOf(terminalSettings().profiles, result.profiles).filter((id, k) => id && pick[k]).length : 0;
+  const sum = importSummary(taken, { keepRules, here });
+  const runs = sum.runs;
+  const anyDropped = importSummary(taken, { here }).dropped > 0;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: t.windowBg, padding: spacing.xl, gap: spacing.m }}>
       <View style={{ gap: spacing.xs }}>
@@ -386,16 +424,25 @@ function ImportPanel({ t, onClose, onDone }) {
             {result && (
               <>
                 {result.profiles.length > 0 && <Heading t={t} top={0}>{T('terminal.prefs.import.profiles', { count: result.profiles.length })}</Heading>}
-                {result.profiles.map((p) => {
+                {runs > 0 && <Text style={{ fontSize: 12, color: '#ff9f0a', lineHeight: 1.45, marginBottom: spacing.s, textAlign: 'start' }}>{T('terminal.prefs.import.runs', { count: runs })}</Text>}
+                {sum.switches > 0 && <Text style={{ fontSize: 12, color: '#ff9f0a', lineHeight: 1.45, marginBottom: spacing.s, textAlign: 'start' }}>{T('terminal.prefs.import.switches', { count: sum.switches })}</Text>}
+                {result.profiles.map((p, k) => {
                   const s = schemeOf(p);
+                  const g = importGuard(p, { keepRules, here });
+                  const acts = profileActs(g.profile);
+                  const cut = (list) => { const x = list.join(' ; '); return x.length > 90 ? `${x.slice(0, 89)}…` : x; };
                   return (
-                    <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 32 }}>
-                      <Toggle small on={!!pick[p.id]} onChange={(v) => setPick({ ...pick, [p.id]: v })} />
+                    <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 32 }}>
+                      <Toggle small on={!!pick[k]} onChange={(v) => setPick({ ...pick, [k]: v })} />
                       <View style={{ width: 54, height: 20, borderRadius: 4, backgroundColor: s.bg, flexDirection: 'row', gap: 1, padding: 3 }}>
                         {s.ansi.slice(1, 7).map((c, i) => <View key={i} style={{ flex: 1, backgroundColor: c, borderRadius: 1 }} />)}
                       </View>
                       <Text style={{ fontSize: 13, color: t.text }}>{profileName(p)}{p.itermGuid && p.itermGuid === result.defaultGuid ? '  ★' : ''}</Text>
                       {typesInto(p).map((w, i) => <Text key={i} style={{ fontSize: 11, color: '#ff9f0a' }}>{w}</Text>)}
+                      {acts.rules.length > 0 && <Text style={{ fontSize: 11, color: '#ff9f0a' }}>{T('terminal.prefs.import.rule', { rules: cut(acts.rules) })}</Text>}
+                      {g.refused.length > 0 && <Text style={{ fontSize: 11, color: t.textDim }}>{T('terminal.prefs.import.ruleAll', { rules: cut(g.refused) })}</Text>}
+                      {g.dropped.length > 0 && <Text style={{ fontSize: 11, color: t.textDim }}>{T('terminal.prefs.import.rulesOff')}</Text>}
+                      {acts.forwards > 0 && <Text style={{ fontSize: 11, color: '#ff9f0a' }}>{T('terminal.prefs.import.forwards', { count: acts.forwards })}</Text>}
                       <Text style={{ fontSize: 11, color: t.textDim }}>{[`${p.font || 'JetBrains Mono'} ${p.fontSize} pt`, p.ligatures && T('terminal.prefs.import.ligatures'), p.triggers.length && T('terminal.prefs.import.triggers', { count: p.triggers.length }), p.keyMap.length && T('terminal.prefs.import.keys', { count: p.keyMap.length })].filter(Boolean).join(' · ')}</Text>
                     </View>
                   );
@@ -412,6 +459,19 @@ function ImportPanel({ t, onClose, onDone }) {
                 )}
                 {result.warnings.length > 0 && <Heading t={t}>{T('terminal.prefs.import.warnings')}</Heading>}
                 {result.warnings.map((w, i) => <Text key={i} style={{ fontSize: 12, color: t.textDim, lineHeight: 1.5 }}>• {w}</Text>)}
+                {(anyDropped || keepRules) && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, marginTop: spacing.m }}>
+                    <Toggle small on={keepRules} onChange={setKeepRules} />
+                    <Text style={{ fontSize: 12, color: '#ff9f0a', flex: 1, textAlign: 'start' }}>{T('terminal.prefs.import.keepRules')}</Text>
+                  </View>
+                )}
+                {clash > 0 && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: spacing.m }}>
+                    <Text style={{ fontSize: 12, color: t.text, textAlign: 'start' }}>{T('terminal.prefs.import.conflict', { count: clash })}</Text>
+                    <Segmented small value={mode} onChange={setMode}
+                      options={[['skip', T('terminal.prefs.import.skip')], ['replace', T('terminal.prefs.import.replace')], ['both', T('terminal.prefs.import.both')]]} />
+                  </View>
+                )}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, marginTop: spacing.m, justifyContent: 'flex-end' }}>
                   {result.defaultGuid && <Button label={T('terminal.prefs.import.doDefault')} onClick={() => apply(true)} />}
                   <Button label={T('terminal.prefs.import.do')} primary onClick={() => apply(false)} />
@@ -493,6 +553,102 @@ function ConfigFileSection({ t, onImport, onNotice, pick }) {
   );
 }
 
+// ---- "send text at start": the command, or an ssh connection's form over it (sshform.js) ----
+
+const CANT = ['lines', 'notSsh', 'shell', 'remote'];
+const cantText = (reason) => T('terminal.prefs.start.cant', { why: T(`terminal.prefs.start.why.${CANT.includes(reason) ? reason : 'other'}`) });
+
+// The Form | Command switch, at the form's top end. The profile keeps the command either way; the form is a view of it,
+// so a command the form can't show faithfully stays a command, and the switch says why.
+function StartSwitch({ t, p, set, onNotice }) {
+  const conv = commandToForm(p.initialText);
+  const mode = p.startMode === 'form' && conv.ok ? 'form' : 'command';
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: spacing.xs }}>
+      <Segmented small value={mode} options={[['form', T('terminal.prefs.start.form')], ['command', T('terminal.prefs.start.command')]]}
+        onChange={(v) => {
+          if (v === 'form' && !conv.ok) { onNotice(cantText(conv.reason)); return; }
+          onNotice(null);
+          set({ startMode: v });
+        }} />
+    </View>
+  );
+}
+
+function StartForm({ t, p, set, pickKey }) {
+  const conv = commandToForm(p.initialText);
+  // what is being typed while it doesn't make a command yet (a host still empty, a port half written): the saved
+  // command changes as soon as the fields are valid again
+  const [draft, setDraft] = useState(null);          // { id, base, form }
+  const live = draft && draft.id === p.id && draft.base === p.initialText ? draft.form : null;
+  const f = live || conv.form;
+  const errs = live ? formErrors(live) : [];
+  const change = (patch) => {
+    const next = { ...f, ...patch };
+    const r = applyForm(conv.parts, next);
+    if (r.ok) { setDraft(null); set({ initialText: r.text }); } else setDraft({ id: p.id, base: p.initialText, form: next });
+  };
+  const bad = (...codes) => codes.some((c) => errs.includes(c));
+  const mark = (on) => (on ? { borderWidth: 1, borderColor: '#ff453a' } : null);
+  const opt = (id, label, control, note) => (
+    <View style={{ gap: 3, paddingVertical: 2 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, minHeight: 26, direction: 'ltr' }}>
+        <Checkbox checked={f[id].on} onChange={(on) => change({ [id]: { ...f[id], on } })} label={label} />
+        {f[id].on ? control : null}
+      </View>
+      {note ? <Text style={{ fontSize: typeScale.caption, color: '#ff9f0a', lineHeight: 1.4, textAlign: 'start' }}>{note}</Text> : null}
+    </View>
+  );
+  const val = (id, patch) => change({ [id]: { ...f[id], ...patch } });
+  return (
+    <>
+      <Field t={t} label={T('terminal.prefs.ssh.protocol')}><Segmented small value="ssh" options={[['ssh', 'SSH']]} onChange={() => {}} /></Field>
+      <Field t={t} label={T('terminal.prefs.ssh.user')}>
+        <TextInput spellCheck={false} value={f.user} placeholder="root" onChange={(v) => change({ user: v.trim() })} style={{ width: 200, ...mark(bad('userBad')) }} />
+      </Field>
+      <Field t={t} label={T('terminal.prefs.ssh.host')}>
+        <TextInput spellCheck={false} value={f.host} placeholder="server.example.com" onChange={(v) => change({ host: v.trim() })} style={{ width: 240, ...mark(bad('host', 'hostBad')) }} />
+        <Text style={{ fontSize: 12, color: t.textDim }}>{T('terminal.prefs.ssh.port')}</Text>
+        <TextInput spellCheck={false} value={f.port} placeholder="22" onChange={(v) => change({ port: v.replace(/\D/g, '').slice(0, 5) })} style={{ width: 70, ...mark(bad('port')) }} />
+      </Field>
+      <Field t={t} label={T('terminal.prefs.ssh.auth')} note={f.auth === 'ask' ? T('terminal.prefs.ssh.askNote') : null}>
+        <Segmented small value={f.auth} onChange={(v) => change({ auth: v })} options={[['key', T('terminal.prefs.ssh.key')], ['ask', T('terminal.prefs.ssh.ask')]]} />
+      </Field>
+      {f.auth === 'key' && (
+        <Field t={t} label={T('terminal.prefs.ssh.keyFile')}>
+          <TextInput spellCheck={false} value={f.keyFile} placeholder="~/.ssh/id_ed25519" onChange={(v) => change({ keyFile: v })} style={{ flex: 1, minWidth: 200, maxWidth: 360, ...mark(bad('keyFile', 'keyBad')) }} />
+          <Button small label={T('terminal.prefs.ssh.choose')} onClick={() => pickKey((path) => change({ auth: 'key', keyFile: path }))} />
+        </Field>
+      )}
+      <Field t={t} label={T('terminal.prefs.ssh.options')}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          {opt('strict', 'StrictHostKeyChecking',
+            <Picker t={t} width={130} value={String(f.strict.value).toLowerCase()} options={STRICT_VALUES.map((v) => [v, v])} onChange={(value) => val('strict', { value })} />,
+            f.strict.on && String(f.strict.value).toLowerCase() === 'no' ? T('terminal.prefs.ssh.strictNote') : null)}
+          {opt('knownHosts', 'UserKnownHostsFile',
+            <TextInput spellCheck={false} value={f.knownHosts.value} placeholder="/dev/null" onChange={(value) => val('knownHosts', { value })} style={{ width: 220, ...mark(bad('knownHosts')) }} />)}
+          {opt('aliveInterval', 'ServerAliveInterval', (
+            <>
+              <TextInput spellCheck={false} value={f.aliveInterval.value} placeholder="60" onChange={(v) => val('aliveInterval', { value: v.replace(/\D/g, '').slice(0, 5) })} style={{ width: 70, ...mark(bad('aliveInterval')) }} />
+              <Text style={{ fontSize: 12, color: t.textDim }}>{T('terminal.prefs.ssh.seconds')}</Text>
+            </>
+          ))}
+          {opt('aliveCount', 'ServerAliveCountMax',
+            <TextInput spellCheck={false} value={f.aliveCount.value} placeholder="3" onChange={(v) => val('aliveCount', { value: v.replace(/\D/g, '').slice(0, 4) })} style={{ width: 70, ...mark(bad('aliveCount')) }} />)}
+        </View>
+      </Field>
+      <Field t={t} label={T('terminal.prefs.ssh.other')} note={T('terminal.prefs.ssh.otherNote')}>
+        <TextInput spellCheck={false} value={f.other} placeholder="-A -o Compression=yes" onChange={(v) => change({ other: v })} style={{ flex: 1, minWidth: 220, maxWidth: 460, fontFamily: 'monospace', ...mark(bad('other')) }} />
+      </Field>
+      <Field t={t} label={T('terminal.prefs.start.command')} note={errs.length ? T('terminal.prefs.ssh.bad') : null}>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: 12, fontFamily: 'monospace', color: errs.length ? '#ff9f0a' : t.textDim, lineHeight: 1.45, direction: 'ltr', textAlign: 'left' }}>
+          {String(p.initialText || '').trim() || '—'}
+        </Text>
+      </Field>
+    </>
+  );
+}
+
 // ---- preferences ----
 
 export function Preferences({ wid, onClose }) {
@@ -508,6 +664,10 @@ export function Preferences({ wid, onClose }) {
   const [query, setQuery] = useState('');
   const [closed, setClosed] = useState({});          // tag → folded in the list
   const [notice, setNotice] = useState(null);
+  const [oops, setOops] = useState(null);            // what could not be done (an export that failed, a command that stays text)
+  const [marked, setMarked] = useState([]);          // the profiles ticked with Ctrl or Shift, for Export Selected and Remove
+  const [menu, setMenu] = useState(null);            // { x, y, items }: a row's, a tag's or Other Actions' menu
+  const root = useRef(null), actionsBtn = useRef(null);
   const pane = useRef(null);
   const paneW = useWidth(pane);
   const narrow = paneW > 0 && paneW < 480;          // the form stacks its labels
@@ -529,11 +689,47 @@ export function Preferences({ wid, onClose }) {
     save([...cfg.profiles, np]);
     setSel(id);
   };
-  const removeProfile = () => {
-    if (cfg.profiles.length < 2) return;
-    const rest = cfg.profiles.filter((x) => x.id !== p.id);
-    save(rest, { defaultProfile: cfg.defaultProfile === p.id ? rest[0].id : cfg.defaultProfile });
-    setSel(rest[0].id);
+  // ids: the profiles to remove (one always stays)
+  const removeProfiles = (ids) => {
+    const gone = new Set(ids);
+    let rest = cfg.profiles.filter((x) => !gone.has(x.id));
+    if (!rest.length) rest = [cfg.profiles[0]];
+    if (rest.length === cfg.profiles.length) return;
+    save(rest, { defaultProfile: rest.some((x) => x.id === cfg.defaultProfile) ? cfg.defaultProfile : rest[0].id });
+    setMarked([]);
+    if (!rest.some((x) => x.id === p.id)) setSel(rest[0].id);
+  };
+  const removeProfile = () => removeProfiles([p.id]);
+  // Export: these profiles (null: all of them) as a file Import reads back (profilexport.js), where the person says
+  const exportProfiles = (ids, name) => {
+    const doc = exportDoc(cfg, ids);
+    if (!doc.profiles.length) return;
+    setFilePick({ kind: 'export', name: name || exportName(''), then: (raw) => {
+      try {
+        lord.termconf.exportTo(homePath(raw), serializeExport(doc));
+        setOops(null);
+        setNotice(T('terminal.prefs.exp.done', { count: doc.profiles.length, path: shortPath(homePath(raw)) }));
+      } catch (e) { setNotice(null); setOops(errorText(e)); }
+    } });
+  };
+  // the list's selection: a plain click picks one; Ctrl adds or takes one; Shift takes all from the picked one to this
+  const clickProfile = (x, e, order) => {
+    if (e && (e.ctrl || e.meta)) {
+      const base = marked.length ? marked : [p.id];
+      setMarked(base.includes(x.id) ? base.filter((id) => id !== x.id) : [...base, x.id]);
+      return;
+    }
+    if (e && e.shift) {
+      const a = order.indexOf(p.id), b = order.indexOf(x.id);
+      if (a >= 0 && b >= 0) { setMarked([...new Set(order.slice(Math.min(a, b), Math.max(a, b) + 1))]); return; }
+    }
+    setMarked([]);
+    setSel(x.id);
+    if (sb.narrow) sb.close();
+  };
+  const openMenu = (x, y, items) => {
+    const r = root.current ? lord.getLayout(root.current.id) : [0, 0, 4000, 4000];
+    setMenu({ x: x - r[0], y: y - r[1], w: r[2], h: r[3], items });
   };
   const saveShortcut = (action, combos) => {
     const cur = bindings();
@@ -562,6 +758,7 @@ export function Preferences({ wid, onClose }) {
   const body = {
     general: (
       <>
+        <StartSwitch t={t} p={p} set={set} onNotice={(m) => { setNotice(null); setOops(m); }} />
         <Field t={t} label={T('terminal.prefs.name')}><TextInput value={p.name} onChange={(v) => set({ name: v })} style={{ width: 240 }} /></Field>
         <Field t={t} label={T('terminal.prefs.tags')} note={T('terminal.prefs.tagsNote')}>
           <TagsField key={p.id} tags={p.tags} onChange={(tags) => set({ tags })} style={{ width: 240 }} />
@@ -577,10 +774,14 @@ export function Preferences({ wid, onClose }) {
         {p.workingDir === 'custom' && (
           <Field t={t} label={T('terminal.prefs.folder')}><TextInput value={p.customDir} placeholder="~/proyectos" onChange={(v) => set({ customDir: v })} style={{ width: 240 }} /></Field>
         )}
+        {p.startMode === 'form' && commandToForm(p.initialText).ok ? (
+          <StartForm key={p.id} t={t} p={p} set={set} pickKey={(then) => setFilePick({ kind: 'key', then: (raw) => then(shortPath(homePath(raw))) })} />
+        ) : (
         <Field t={t} label={T('terminal.prefs.initialText')} note={T('terminal.prefs.initialTextNote')}>
           <TextArea key={p.id} value={String(p.initialText || '').replace(/\\n/g, '\n')} placeholder={T('terminal.prefs.initialTextPh')}
             onChange={(v) => set({ initialText: v })} minRows={3} style={{ flex: 1, minWidth: 240, maxWidth: 460 }} />
         </Field>
+        )}
         <Field t={t} label={T('terminal.prefs.badge')} note={T('terminal.prefs.badgeNote')}>
           <TextInput value={p.badge} placeholder={T('terminal.prefs.badgePh')} onChange={(v) => set({ badge: v })} style={{ width: 200 }} />
         </Field>
@@ -786,6 +987,40 @@ export function Preferences({ wid, onClose }) {
 
   const groups = profileGroups(cfg.profiles, query);
   const tagsOf = (x) => (Array.isArray(x.tags) ? x.tags.filter((g) => typeof g === 'string' && g.trim()) : []);
+  const allTags = [...new Set(cfg.profiles.flatMap(tagsOf))].sort(compareNames);
+  // what Export Selected, and Remove from a menu, act on: the ticked profiles, or the one shown
+  const chosen = marked.filter((id) => cfg.profiles.some((x) => x.id === id));
+  const picked = chosen.length ? chosen : [p.id];
+  const tagItem = (tag) => { const ids = idsWithTag(cfg.profiles, tag); return { label: T('terminal.prefs.exp.tag', { count: ids.length, tag }), onClick: () => exportProfiles(ids, exportName(tag)) }; };
+  // a profile's menu (x: the one under the pointer; with several ticked and x among them, they go together)
+  const profileItems = (x) => {
+    const many = chosen.length > 1 && chosen.includes(x.id);
+    const ids = many ? chosen : [x.id];
+    return [
+      many ? { label: T('terminal.prefs.exp.selected', { count: ids.length }), onClick: () => exportProfiles(ids) }
+        : { label: T('terminal.prefs.exp.one'), onClick: () => exportProfiles(ids, exportName(profileName(x))) },
+      '-',
+      { label: T('terminal.prefs.duplicate'), disabled: many, onClick: () => addProfile(x) },
+      { label: T('terminal.prefs.useDefault'), disabled: many || cfg.defaultProfile === x.id, onClick: () => save(cfg.profiles, { defaultProfile: x.id }) },
+      '-',
+      { label: many ? T('terminal.prefs.removeSelected', { count: ids.length }) : T('terminal.prefs.remove'), danger: true,
+        disabled: cfg.profiles.length - ids.length < 1, onClick: () => removeProfiles(ids) },
+    ];
+  };
+  // Other Actions, under the list (as iTerm2's): import, the exports, and what the buttons beside it do
+  const otherItems = () => [
+    { label: T('terminal.prefs.importBtn'), onClick: () => setImporting(true) },
+    '-',
+    { label: T('terminal.prefs.exp.all'), onClick: () => exportProfiles(null) },
+    { label: T('terminal.prefs.exp.selected', { count: picked.length }), onClick: () => exportProfiles(picked, picked.length === 1 ? exportName(profileName(p)) : null) },
+    { label: T('terminal.prefs.exp.byTag'), disabled: !allTags.length, submenu: allTags.map(tagItem) },
+    '-',
+    { label: T('terminal.prefs.duplicate'), onClick: () => addProfile(p) },
+    { label: T('terminal.prefs.useDefault'), disabled: cfg.defaultProfile === p.id, onClick: () => save(cfg.profiles, { defaultProfile: p.id }) },
+    { label: picked.length > 1 ? T('terminal.prefs.removeSelected', { count: picked.length }) : T('terminal.prefs.remove'), danger: true,
+      disabled: cfg.profiles.length - picked.length < 1, onClick: () => removeProfiles(picked) },
+  ];
+  const order = groups.flatMap((g) => (g.tag !== null && !query && closed[g.tag] ? [] : g.items.map((x) => x.id)));
   const sidebar = (
     <>
       <View style={{ padding: 10 }}>
@@ -798,15 +1033,17 @@ export function Preferences({ wid, onClose }) {
             return (
               <View key={g.tag ?? ''}>
                 {g.tag !== null && (
-                  <View onClick={() => setClosed((c) => ({ ...c, [g.tag]: !shut }))} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 6, marginTop: 4 }}>
+                  <View onClick={() => setClosed((c) => ({ ...c, [g.tag]: !shut }))} onContextMenu={(e) => { e.stopPropagation?.(); openMenu(e.x, e.y, [tagItem(g.tag)]); }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 26, paddingHorizontal: 6, marginTop: 4 }}>
                     <DisclosureGlyph open={!shut} color={t.textDim} />
                     <Text style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 600, color: t.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{g.tag.toUpperCase()}</Text>
                     <Text style={{ fontSize: 11, color: t.textDim }}>{g.items.length}</Text>
                   </View>
                 )}
                 {!shut && g.items.map((x) => (
-                  <View key={x.id} style={{ paddingLeft: g.tag !== null ? 10 : 0 }}>
-                    <SidebarItem label={profileName(x)} detail={x.id === cfg.defaultProfile ? '★' : null} selected={x.id === p.id} onClick={() => { setSel(x.id); if (sb.narrow) sb.close(); }} />
+                  <View key={x.id} style={{ paddingLeft: g.tag !== null ? 10 : 0 }} onContextMenu={(e) => { e.stopPropagation?.(); openMenu(e.x, e.y, profileItems(x)); }}>
+                    <SidebarItem label={profileName(x)} detail={x.id === cfg.defaultProfile ? '★' : null} selected={chosen.length ? chosen.includes(x.id) : x.id === p.id}
+                      onClick={(e) => clickProfile(x, e, order)} />
                   </View>
                 ))}
               </View>
@@ -823,12 +1060,15 @@ export function Preferences({ wid, onClose }) {
         </ToolbarGroup>
         <ToolbarButton small icon="⧉" title={T('terminal.prefs.duplicate')} onClick={() => addProfile(p)} />
         <View style={{ flex: 1 }} />
-        <Button small plain label={T('terminal.prefs.importBtn')} onClick={() => setImporting(true)} />
+        <View ref={actionsBtn}>
+          <Button small plain label={`⚙ ${T('terminal.prefs.actions')} ▾`}
+            onClick={() => { const b = actionsBtn.current ? lord.getLayout(actionsBtn.current.id) : [0, 0, 0, 0]; openMenu(b[0], b[1], otherItems()); }} />
+        </View>
       </View>
     </>
   );
   return (
-    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: t.windowBg, flexDirection: 'row' }}>
+    <View ref={root} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: t.windowBg, flexDirection: 'row' }}>
       {!sb.narrow && (
       <View style={{ width: narrowWin ? 200 : 250, backgroundColor: t.sidebarBg }}>
         <Hairline edge="end" />
@@ -849,6 +1089,11 @@ export function Preferences({ wid, onClose }) {
         {notice && (
           <View style={{ marginHorizontal: spacing.xl, marginTop: spacing.m, paddingHorizontal: spacing.m, paddingVertical: spacing.s, borderRadius: 8, backgroundColor: 'rgba(50,215,75,0.16)' }}>
             <Text style={{ fontSize: typeScale.callout, color: t.text, textAlign: 'start' }}>{notice}</Text>
+          </View>
+        )}
+        {oops && (
+          <View onClick={() => setOops(null)} style={{ marginHorizontal: spacing.xl, marginTop: spacing.m, paddingHorizontal: spacing.m, paddingVertical: spacing.s, borderRadius: 8, backgroundColor: 'rgba(255,159,10,0.16)' }}>
+            <Text style={{ fontSize: typeScale.callout, color: t.text, lineHeight: 1.45, textAlign: 'start' }}>{oops}</Text>
           </View>
         )}
         <ScrollView style={{ flex: 1 }}>
@@ -873,11 +1118,16 @@ export function Preferences({ wid, onClose }) {
           onSave={(d) => { const list = p.triggers || []; set({ triggers: trSheet.index < 0 ? [...list, d] : list.map((x, j) => (j === trSheet.index ? d : x)) }); setTrSheet(null); }} />
         </Narrow.Provider>
       )}
-      {filePick && (
-        <FilePicker mode="save" modal askReplace={filePick.kind === 'export'} name={filePick.kind === 'export' ? 'terminal-profiles.json' : 'terminal.json'}
+      {filePick && filePick.kind === 'key' && (
+        <FilePicker mode="open" modal start=".ssh" title={T('terminal.prefs.ssh.keyFile')}
+          onClose={() => setFilePick(null)} onPick={(x) => { const { then } = filePick; setFilePick(null); then(x); }} />
+      )}
+      {filePick && filePick.kind !== 'key' && (
+        <FilePicker mode="save" modal askReplace={filePick.kind === 'export'} name={filePick.kind === 'export' ? filePick.name || 'terminal-profiles.json' : 'terminal.json'}
           title={T(filePick.kind === 'export' ? 'terminal.prefs.file.exportTitle' : 'terminal.prefs.file.chooseTitle')}
           onClose={() => setFilePick(null)} onPick={(x) => { const { then } = filePick; setFilePick(null); then(x); }} />
       )}
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} bounds={{ w: menu.w, h: menu.h }} onClose={() => setMenu(null)} />}
       {importing && (
         <ImportPanel t={t} onClose={() => setImporting(false)}
           onDone={(msg, first) => { setImporting(false); setNotice(msg); if (first) setSel(cfg.profiles.find((x) => x.id === first) ? first : terminalSettings().profiles.find((x) => x.id === first)?.id || sel); }} />
