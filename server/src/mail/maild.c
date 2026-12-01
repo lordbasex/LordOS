@@ -191,12 +191,15 @@ int fs_mkdirs(const char *rel) {
     return mkdirat(cache_fd, tmp, 0700) && errno != EEXIST ? -1 : 0;
 }
 
+static pthread_mutex_t fs_mu = PTHREAD_MUTEX_INITIALIZER;     /* fs_write and the sealing of an older plain file */
+static int fs_write_raw(const char *rel, const void *data, size_t len);
+
 char *fs_read(const char *rel, size_t *len, size_t max) {
     *len = 0;
     int fd = openat(cache_fd, rel, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) return NULL;
     struct stat st;
-    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || (size_t)st.st_size > max) { close(fd); return NULL; }
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || (size_t)st.st_size > max + CC_OVERHEAD) { close(fd); return NULL; }
     char *b = malloc((size_t)st.st_size + 1);
     if (!b) { close(fd); return NULL; }
     size_t got = 0;
@@ -207,11 +210,41 @@ char *fs_read(const char *rel, size_t *len, size_t max) {
     }
     close(fd);
     b[got] = 0;
+    if (!cc_excluded(rel) && cc_is_sealed(b, got)) {
+        /* sealed (cachecrypt.c): opens only with this session's key, and only under its own name */
+        size_t pl;
+        if (cc_open(rel, b, got, &pl)) { free(b); return NULL; }
+        got = pl;
+    } else if (!cc_excluded(rel) && cc_mode() == CC_KEY && got) {
+        /* written in plain text by an older version: sealed now, unless something wrote it meanwhile */
+        pthread_mutex_lock(&fs_mu);
+        struct stat now;
+        if (!fstatat(cache_fd, rel, &now, AT_SYMLINK_NOFOLLOW) && now.st_ino == st.st_ino && now.st_dev == st.st_dev) fs_write_raw(rel, b, got);
+        pthread_mutex_unlock(&fs_mu);
+    }
+    if (got > max) { explicit_bzero(b, got); free(b); return NULL; }
     *len = got;
     return b;
 }
 
 int fs_write(const char *rel, const void *data, size_t len) {
+    pthread_mutex_lock(&fs_mu);
+    int r = fs_write_raw(rel, data, len);
+    pthread_mutex_unlock(&fs_mu);
+    return r;
+}
+
+static int fs_write_raw(const char *rel, const void *data, size_t len) {
+    char *sealed = NULL;
+    if (!cc_excluded(rel)) {
+        if (cc_mode() == CC_LOCKED) return -1;      /* never plain text while the keyring is locked */
+        if (cc_mode() == CC_KEY) {
+            size_t sl;
+            if (!(sealed = cc_seal(rel, data, len, &sl))) return -1;
+            data = sealed;
+            len = sl;
+        }
+    }
     char tmp[1100];
     static unsigned seq;
     snprintf(tmp, sizeof tmp, "%s.%u.%u.tmp", rel, (unsigned)getpid(), __atomic_add_fetch(&seq, 1, __ATOMIC_RELAXED));
@@ -223,16 +256,17 @@ int fs_write(const char *rel, const void *data, size_t len) {
         char *sl = strrchr(dir, '/');
         if (sl) { *sl = 0; fs_mkdirs(dir); }
         fd = openat(cache_fd, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
-        if (fd < 0) return -1;
+        if (fd < 0) { free(sealed); return -1; }
     }
     const char *p = data;
     size_t off = 0;
     while (off < len) {
         ssize_t w = write(fd, p + off, len - off);
-        if (w <= 0) { if (w < 0 && errno == EINTR) continue; close(fd); unlinkat(cache_fd, tmp, 0); return -1; }
+        if (w <= 0) { if (w < 0 && errno == EINTR) continue; close(fd); unlinkat(cache_fd, tmp, 0); free(sealed); return -1; }
         off += (size_t)w;
     }
     close(fd);
+    free(sealed);
     if (renameat(cache_fd, tmp, cache_fd, rel)) { unlinkat(cache_fd, tmp, 0); return -1; }
     return 0;
 }
@@ -538,7 +572,9 @@ static void status_json(JBuf *b) {
         jb_printf(b, ",\"hasPassword\":%s,\"lastSync\":%lld}", a->password || a->refresh ? "true" : "false", (long long)a->last_sync * 1000);
     }
     pthread_mutex_unlock(&G);
-    jb_raw(b, "]}");
+    jb_raw(b, "],\"cache\":");
+    jb_str(b, cc_state());
+    jb_raw(b, "}");
 }
 
 /* ---- requests ---- */
@@ -778,6 +814,28 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             Job *j = job_new(J_CREATE_FOLDER, id, 7);
             if (j) { snprintf(j->folder, sizeof j->folder, "%s", name); job_push(a, j); }
         } else if (a) reply_err(id, "bad-name", "");
+    } else if (!strcmp(op, "import") || !strcmp(op, "export")) {
+        /* Mail stage 7 (mailimpd.c): the person's file comes as the one fd; import reads it only through lord-mailimport */
+        Account *a = req_acct(id, args);
+        const char *folder = json_str(args, "folder");
+        int imp = !strcmp(op, "import");
+        const char *fmt = json_str(args, "format");
+        int ok = a && folder && *folder && strlen(folder) < 500 && nfds == 1 && fds[0] >= 0 &&
+                 (imp ? imp_format(fmt) != 0 : (!fmt || !strcmp(fmt, "mbox") || !strcmp(fmt, "eml")));
+        int nu = 0;
+        uint32_t *uids = ok && !imp ? uids_of(args, &nu) : NULL;
+        Job *j = ok ? job_new(imp ? J_IMPORT : J_EXPORT, id, 2) : NULL;
+        if (!j) { free(uids); if (a) reply_err(id, ok ? "memory" : "bad-request", ""); }
+        else {
+            j->arg = strndup(json, len);
+            j->arglen = len;
+            j->fds[j->nfds++] = fds[0];
+            fds[0] = -1;
+            j->uids = uids;
+            j->nuids = nu;
+            snprintf(j->folder, sizeof j->folder, "%s", folder);
+            job_push(a, j);
+        }
     } else if (!strcmp(op, "alarms")) {
         double from = json_num(args, "from", 0) / 1000, to = json_num(args, "to", 0) / 1000;
         pim_alarms_json(&b, (int64_t)from, (int64_t)to);
@@ -826,12 +884,26 @@ int main(void) {
     if (net_init()) { fprintf(stderr, "lord-maild: TLS init failed\n"); return 3; }
     tzset();
     DocMsg m;
-    if (doc_recv(SOCK, &m) || m.h.op != MQ_INIT || m.nfds != 1) { fprintf(stderr, "lord-maild: bad start\n"); return 4; }
+    if (doc_recv(SOCK, &m) || m.h.op != MQ_INIT || m.nfds < 1 || m.nfds > 2) { fprintf(stderr, "lord-maild: bad start\n"); return 4; }
     cache_fd = m.fds[0];
     m.fds[0] = -1;
     JDoc init;
     int have_init = m.json && !json_parse(m.json, m.len, &init, NULL, 0);
     if (have_init) ic_set_local_zone(json_str(init.root, "zone"));
+    {
+        /* the cache key (cachecrypt.c): 32 bytes in a sealed memfd, or "cacheKey":"locked"|"none" */
+        uint8_t key[32];
+        int got = 0;
+        if (m.nfds == 2 && m.fds[1] >= 0) {
+            ssize_t r = pread(m.fds[1], key, sizeof key, 0);
+            got = r == (ssize_t)sizeof key;
+            close(m.fds[1]);
+            m.fds[1] = -1;
+        }
+        const char *ck = have_init ? json_str(init.root, "cacheKey") : NULL;
+        cc_init(got ? CC_KEY : ck && !strcmp(ck, "none") ? CC_PLAIN : CC_LOCKED, got ? key : NULL);
+        explicit_bzero(key, sizeof key);
+    }
     enter_sandbox();
     pim_init();
     if (have_init) {
@@ -840,6 +912,7 @@ int main(void) {
         json_free(&init);
     }
     sender_start();                 /* after the accounts: it runs the outbox right away */
+    cc_migrate_start();             /* seals what an older version left in plain text */
     doc_msg_free(&m);
     JBuf ready;
     jb_init(&ready);
@@ -854,6 +927,7 @@ int main(void) {
         case MQ_SOCK: on_sock(&q); break;
         case MQ_SIGRES: sig_on_result(q.h.id, q.json, q.len, q.nfds >= 1 ? &q.fds[0] : NULL); break;
         case MQ_CRYPTORES: crypto_on_result(q.h.id, q.json, q.len, q.fds, q.nfds); break;
+        case MQ_IMPORTRES: imp_on_result(q.h.id, q.json, q.len, q.fds, q.nfds); break;
         case MQ_OAUTH: case MQ_TOKEN: {
             /* from lord-server's own code only (mail/mailoauth.c); a JS request is always MQ_REQ */
             JDoc d;

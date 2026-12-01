@@ -22,6 +22,8 @@ enum {
     MQ_SIGRES,          /* reply to MR_SIGCHECK: {"status","kind","id","email","reason"} (mailsigp.h), read strictly by lord-server */
     MQ_CRYPTORES,       /* reply to MR_CRYPTO: {"ans":{…}} (mailprivp.h, read strictly by lord-server) or {"keys":[…]} / {"pub":…}
                          * / {"error":…}, + the job's output as a sealed memfd */
+    MQ_IMPORTRES,       /* reply to MR_IMPORT: {"count","skipped","next","done"} or {"error"} (mailimpp.h, read strictly by
+                         * lord-server) + a sealed memfd of frames */
 };
 
 /* lord-maild → lord-server */
@@ -39,6 +41,8 @@ enum {
     MR_CRYPTO,          /* {"job","acct",…} + sealed memfds (input, public keys, arguments): a job of lord-mailpriv with the
                          * account's key from the vault (mailkeys.c, docs/MAIL-SIGN-ENCRYPT.md). A job that uses a private key runs
                          * only on a grant the person's own action in Mail gave (Send, Decrypt, Create Key); answer MQ_CRYPTORES */
+    MR_IMPORT,          /* {"fmt":1|2|3,"cursor","max"} + the file the person chose to import (id = import id): lord-server
+                         * runs lord-mailimport for one chunk (mailimpc.c) and answers MQ_IMPORTRES */
 };
 
 #define MAIL_MAX_ACCOUNTS 32

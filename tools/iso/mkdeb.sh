@@ -129,7 +129,7 @@ for h in lord-media:"libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
          lord-doc:"libpoppler-glib-dev libarchive-dev" lord-ocr:"libtesseract-dev" lord-tts:"tools/tts/fetch-audiocpp.sh" \
          lord-upscale:"tools/upscale/fetch-ncnn.sh" \
          lord-screencast:"libpipewire-0.3-dev" \
-         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
+         lord-vault:"" lord-maild:"" lord-oauthcb:"" lord-mailsig:"" lord-mailpriv:"" lord-mailimport:"" lord-bench:"" lord-clean:"" lord-lan:"" lord-fetch:"" lord-hidpp:"" lord-nvgpu:"" lord-spell:"" lord-appstream:"" \
          lord-tls:"" lord-sftp:"" lord-llm:"" lordos-guest:"" lord-themec:""; do
     b=${h%%:*}; need=${h#*:}
     [ -x "server/build/$b" ] && continue
@@ -285,6 +285,10 @@ fi
 # lord-server only starts the one in its own folder
 [ -x server/build/lord-mailsig ] && install -m 755 server/build/lord-mailsig "$L/bin/lord-mailsig"
 [ -x "$L/bin/lord-mailsig" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-mailsig" 2>/dev/null || true; }
+# lord-mailimport: reads the mailbox files the person imports into Mail (mbox, .eml, Outlook .pst), in its sandbox
+# (docs/MAIL.md "Import and export")
+[ -x server/build/lord-mailimport ] && install -m 755 server/build/lord-mailimport "$L/bin/lord-mailimport"
+[ -x "$L/bin/lord-mailimport" ] && { "$STRIP" --strip-unneeded "$L/bin/lord-mailimport" 2>/dev/null || true; }
 # lord-mailpriv: the only program that uses Mail's private keys (signing, encrypting, decrypting, key files), one job per run
 # in its sandbox (docs/MAIL-SIGN-ENCRYPT.md); lord-server only starts the one in its own folder
 [ -x server/build/lord-mailpriv ] && install -m 755 server/build/lord-mailpriv "$L/bin/lord-mailpriv"

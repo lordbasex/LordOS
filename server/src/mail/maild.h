@@ -144,11 +144,31 @@ typedef struct Job {
     struct Job *next;
 } Job;
 enum { J_SYNC_ALL = 1, J_SYNC_FOLDER, J_FETCH_BODY, J_FLAGS, J_MOVE, J_DELETE, J_APPEND_DRAFT, J_EXPUNGE_DRAFT,
-       J_SEND, J_DAV_SYNC, J_DAV_PUT, J_DAV_DELETE, J_DAV_COLLECTION, J_TEST, J_IMAGE, J_CREATE_FOLDER };
+       J_SEND, J_DAV_SYNC, J_DAV_PUT, J_DAV_DELETE, J_DAV_COLLECTION, J_TEST, J_IMAGE, J_CREATE_FOLDER,
+       J_IMPORT, J_EXPORT };   /* Mail stage 7: import (mailimpd.c, lord-mailimport) and export */
 void job_push(Account *a, Job *j);                 /* takes ownership */
 Job *job_new(int kind, uint32_t req, int prio);
 void job_free(Job *j);
 Job *job_pop(Account *a);
+
+/* ---- the cache encrypted at rest (cachecrypt.c, docs/MAIL.md "The cache, encrypted") ---- */
+enum { CC_PLAIN = 0, CC_KEY = 1, CC_LOCKED = 2 };
+#define CC_OVERHEAD 32                              /* "LMC1" + nonce 12 + tag 16 */
+void  cc_init(int mode, const uint8_t *key);
+int   cc_mode(void);
+const char *cc_state(void);                         /* "encrypted" | "locked" | "plain" */
+int   cc_excluded(const char *rel);
+int   cc_is_sealed(const char *b, size_t n);
+char *cc_seal(const char *rel, const void *data, size_t n, size_t *out);
+int   cc_open(const char *rel, char *b, size_t n, size_t *out);
+void  cc_migrate_start(void);
+
+/* ---- import and export (mailimpd.c, docs/MAIL.md "Import and export") ---- */
+void imp_on_result(uint32_t id, const char *json, size_t len, int *fds, int nfds);     /* MQ_IMPORTRES */
+int  imp_format(const char *s);                     /* "mbox" "eml" "pst" → MI_*, else 0 */
+int  imp_run(Account *a, Job *j, int (*append)(void *u, const char *msg, size_t len), void *u);
+int  imp_export_one(int fd, int eml, const char *raw, size_t len, const char *from, int64_t date);
+void imp_progress_export(const char *acct, uint64_t n, int done, const char *err);
 
 /* ---- mail cache (store.c) ---- */
 enum { F_SEEN = 1, F_FLAGGED = 2, F_ANSWERED = 4, F_DELETED = 8, F_DRAFT = 16, F_FORWARDED = 32, F_JUNK = 64,

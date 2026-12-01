@@ -165,6 +165,19 @@ static int file_ok(int fd) {
     return 1;
 }
 
+static int import_ok(int fd) {
+    struct stat st;
+    int fl = fcntl(fd, F_GETFL);
+    if (fl < 0 || (fl & O_ACCMODE) == O_WRONLY || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > ((off_t)64 << 30)) return 0;
+    return 1;
+}
+
+static int export_ok(int fd) {
+    struct stat st;
+    int fl = fcntl(fd, F_GETFL);
+    return fl >= 0 && (fl & O_ACCMODE) != O_RDONLY && !fstat(fd, &st) && S_ISREG(st.st_mode);
+}
+
 static int ensure_owner(int conn, int fd, int role) {
     if (conn < 0 || conn >= MAX_CONN) return -1;
     if (mc[conn].owner > 0) return mc[conn].owner;
@@ -256,9 +269,13 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
             free(mem); close_fds(fds, nfds); reply_code(fd, reqid, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument"); return;
         }
         int files[15], nf = 0;
+        /* Mail stage 7: import takes one readable file of any mailbox size, export one writable file (both picked in the
+         * system file dialog; lord-maild reads the import only through lord-mailimport's frames) */
+        int imp = role == ROLE_MAIL && !strcmp(op, "import"), exp = role == ROLE_MAIL && !strcmp(op, "export");
         for (int i = first; i < nfds; i++) {
             if (fds[i] < 0) continue;
-            if (nf >= 15 || !op_takes_files(op) || !file_ok(fds[i])) {
+            if (nf >= 15 || (!imp && !exp && !op_takes_files(op)) || ((imp || exp) && nf >= 1) ||
+                !(imp ? import_ok(fds[i]) : exp ? export_ok(fds[i]) : file_ok(fds[i]))) {
                 free(mem); close_fds(fds, nfds);
                 for (int k = 0; k < nf; k++) close(files[k]);
                 reply_code(fd, reqid, "fs.outsideHome");

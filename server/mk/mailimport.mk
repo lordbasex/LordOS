@@ -1,0 +1,25 @@
+# Mail's import (docs/MAIL.md "Import and export"; approved by the maintainer on 2026-11-30, Mail roadmap stage 7):
+# lord-mailimport, the sandboxed reader of mbox, .eml and Outlook .pst files. No network, no files: lord-server gives it
+# the person's file read-only and an empty memfd, and reads its one answer line strictly (mailimpc.c).
+LORD_MAILIMPORT_SRC := src/mail/mailimport.c src/mail/mailimpp.c src/sec/sandbox.c src/sec/cgroup.c src/sec/json.c
+build/lord-mailimport: $(LORD_MAILIMPORT_SRC) src/mail/mailimpp.h src/mail/pst_permute.h src/sec/sandbox.h src/sec/cgroup.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(LORD_MAILIMPORT_SRC) -lpthread
+	chmod g-w $@
+all: build/lord-mailimport
+test: build/mailimport-test
+# the parsers under ASan/UBSan (mbox, .eml, synthetic .pst files, the request/answer lines and the frames), a fuzz pass
+# of every one, then lord-mailimport itself through mailimpc.c
+build/mailimport-test: tests/mailimport_test.c src/mail/mailimpp.c src/mail/mailimpc.c src/mail/mailimpp.h src/mail/mailimpc.h build/lord-mailimport
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/mailimport_test.c src/mail/mailimpp.c src/mail/mailimpc.c
+	./$@ build/lord-mailimport || { rm -f $@; exit 1; }
+
+# Mail's cache at rest (cachecrypt.c, Mail stage 7): AES-256-GCM with the path bound in, under ASan/UBSan
+build/cachecrypt-test: tests/cachecrypt_test.c src/mail/cachecrypt.c src/mail/maild.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/cachecrypt_test.c src/mail/cachecrypt.c $(shell pkg-config --libs openssl) -lpthread
+	./$@ || { rm -f $@; exit 1; }
+ifeq ($(MAILNET),1)
+test: build/cachecrypt-test
+endif

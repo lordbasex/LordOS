@@ -733,6 +733,33 @@ static int fetch_body(Imap *im, Folder *f, uint32_t uid) {
     return ok ? 0 : -1;
 }
 
+/* ---- import and export (Mail stage 7, mailimpd.c) ---- */
+
+typedef struct { Imap *im; char folder[512]; } ImpCtx;
+
+/* one imported message appended (\Seen) to the chosen folder: 0 ok, 1 refused, -1 offline */
+static int imp_append(void *u, const char *msg, size_t ml) {
+    ImpCtx *c = u;
+    Imap *im = c->im;
+    int lit;
+    char *q = imap_quote(c->folder, im->literalplus, &lit);
+    if (!q) return 1;
+    int tag = ++im->tag;
+    if (im->literalplus) conn_printf(im->c, "A%04d APPEND %s (\\Seen) {%zu+}\r\n", tag, q, ml);
+    else {
+        conn_printf(im->c, "A%04d APPEND %s (\\Seen) {%zu}\r\n", tag, q, ml);
+        size_t ll;
+        char *plus = read_raw(im, &ll);
+        int go = plus && plus[0] == '+';
+        free(plus);
+        if (!go) { free(q); int r = wait_tag(im, tag, NULL, NULL); return r < 0 ? -1 : 1; }
+    }
+    free(q);
+    if (conn_write(im->c, msg, ml) || conn_write(im->c, "\r\n", 2)) return -1;
+    int r = wait_tag(im, tag, NULL, NULL);
+    return r < 0 ? -1 : r > 0 ? 1 : 0;
+}
+
 /* ---- jobs ---- */
 
 static const char *flag_atom(const char *n) {
@@ -1024,6 +1051,56 @@ static void run_job(Imap *im, Job *j) {
             snprintf(extra, sizeof extra, ",\"uid\":%llu", nu);
             reply_ok(j->req, extra);
         } else if (r > 0) { reply_err(j->req, "append", im->text); r = 0; }
+        break;
+    }
+    case J_IMPORT: {
+        ImpCtx c = { .im = im };
+        snprintf(c.folder, sizeof c.folder, "%s", j->folder);
+        r = imp_run(a, j, imp_append, &c);
+        pthread_mutex_lock(&G);
+        Folder *df = store_folder(a, j->folder, 0);
+        pthread_mutex_unlock(&G);
+        if (r == 0 && df) sync_folder(im, df);
+        if (r < 0) r = 0;       /* already answered */
+        break;
+    }
+    case J_EXPORT: {
+        /* the folder's messages (or the uids asked), each fetched once if not cached, into the person's file */
+        pthread_mutex_lock(&G);
+        Folder *f = store_folder(a, j->folder, 0);
+        int n = 0;
+        uint32_t *uids = NULL;
+        if (f && j->nuids) { uids = malloc((size_t)j->nuids * sizeof *uids); if (uids) { memcpy(uids, j->uids, (size_t)j->nuids * sizeof *uids); n = j->nuids; } }
+        else if (f && f->n) { uids = malloc((size_t)f->n * sizeof *uids); if (uids) for (int i = 0; i < f->n; i++) uids[n++] = f->msgs[i].uid; }
+        pthread_mutex_unlock(&G);
+        int eml = args && json_str(args, "format") && !strcmp(json_str(args, "format"), "eml");
+        if (!f || j->nfds != 1 || (eml && n != 1)) { free(uids); reply_err(j->req, "bad-request", ""); break; }
+        uint64_t done = 0;
+        const char *err = NULL;
+        for (int i = 0; i < n && !err; i++) {
+            pthread_mutex_lock(&G);
+            Msg *m = store_msg(f, uids[i]);
+            int have_b = m && m->body;
+            char from[256] = "";
+            int64_t date = m ? m->date : 0;
+            if (m && m->from_email) snprintf(from, sizeof from, "%s", m->from_email);
+            pthread_mutex_unlock(&G);
+            if (!m) continue;
+            if (!have_b && fetch_body(im, f, uids[i])) continue;
+            char rel[800];
+            size_t rl;
+            store_body_path(a, f, uids[i], rel, sizeof rel);
+            char *raw = fs_read(rel, &rl, 64u << 20);
+            if (!raw) continue;
+            if (imp_export_one(j->fds[0], eml, raw, rl, from, date)) err = "write";
+            else done++;
+            free(raw);
+            if (done % 200 == 0) imp_progress_export(a->id, done, 0, NULL);
+        }
+        free(uids);
+        imp_progress_export(a->id, done, 1, err);
+        if (err) reply_err(j->req, "export", err);
+        else { char extra[64]; snprintf(extra, sizeof extra, ",\"count\":%llu", (unsigned long long)done); reply_ok(j->req, extra); }
         break;
     }
     default: break;

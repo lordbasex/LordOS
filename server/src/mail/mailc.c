@@ -1,6 +1,9 @@
 /* mailc.c — see mailc.h. */
 #include "rdap.h"
 #include "mailsigc.h"
+#include "mailimpc.h"
+#include "mailcache.h"
+#pragma weak mail_cache_key
 #include "mailc.h"
 #include "../sec/netconn.h"
 #include "proto.h"
@@ -700,6 +703,59 @@ static void on_sigcheck(DocMsg *m) {
     pthread_attr_destroy(&at);
 }
 
+/* ---- import (mailimpc.c, Mail stage 7): the person's file goes to lord-mailimport, one chunk per request ---- */
+
+typedef struct { uint32_t id; int fmt, fd; uint64_t cursor, max; } ImpReq;
+static int imp_running;
+
+static void *imp_thread(void *arg) {
+    ImpReq *q = arg;
+    char helper[PATH_MAX];
+    MiResult a;
+    int frames = -1;
+    if (mailimp_helper_path(helper, sizeof helper)) { memset(&a, 0, sizeof a); snprintf(a.error, sizeof a.error, "helper"); }
+    else mailimp_run(helper, q->fmt, q->cursor, q->max, q->fd, &a, &frames);
+    char j[MI_LINE_MAX + 96];
+    if (a.error[0]) snprintf(j, sizeof j, "{\"error\":\"%s\"}", a.error);     /* [a-z-] only (mi_answer_parse) */
+    else snprintf(j, sizeof j, "{\"count\":%llu,\"skipped\":%llu,\"next\":%llu,\"done\":%s}", (unsigned long long)a.count,
+                  (unsigned long long)a.skipped, (unsigned long long)a.next, a.done ? "true" : "false");
+    send_msg(MQ_IMPORTRES, q->id, j, frames);
+    if (frames >= 0) close(frames);
+    close(q->fd);
+    free(q);
+    __atomic_sub_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+    return NULL;
+}
+
+static void on_import(DocMsg *m) {
+    JDoc d;
+    int fmt = 0;
+    double cur = -1, max = 0;
+    if (m->json && !json_parse(m->json, m->len, &d, NULL, 0)) {
+        fmt = (int)json_num(d.root, "fmt", 0);
+        cur = json_num(d.root, "cursor", -1);
+        max = json_num(d.root, "max", 0);
+        json_free(&d);
+    }
+    ImpReq *q = (fmt == MI_MBOX || fmt == MI_EML || fmt == MI_PST) && cur >= 0 && cur < 9.0e15 && max >= 1 && max <= MI_CHUNK_MAX &&
+                m->nfds == 1 && __atomic_load_n(&imp_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
+    if (!q) { send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"request\"}", -1); return; }
+    *q = (ImpReq){ m->h.id, fmt, m->fds[0], (uint64_t)cur, (uint64_t)max };
+    m->fds[0] = -1;
+    __atomic_add_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+    pthread_t t;
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    if (pthread_create(&t, &at, imp_thread, q)) {
+        __atomic_sub_fetch(&imp_running, 1, __ATOMIC_ACQ_REL);
+        close(q->fd);
+        free(q);
+        send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"busy\"}", -1);
+    }
+    pthread_attr_destroy(&at);
+}
+
 /* ---- the helper process ---- */
 
 static void *loop(void *arg) {
@@ -738,6 +794,7 @@ static void *loop(void *arg) {
         case MR_EVT: ev_push(0, "evt", m.json, m.len); break;
         case MR_CONNECT: on_connect(m.h.id, m.json, m.len); break;
         case MR_SIGCHECK: on_sigcheck(&m); break;
+        case MR_IMPORT: on_import(&m); break;
         case MR_CRYPTO:
             /* Mail's keys (mailkeys.c): it takes the descriptors it keeps */
             if (hook_crypto) hook_crypto(m.h.id, m.json, m.len, m.fds, m.nfds);
@@ -845,9 +902,20 @@ int mail_start(void) {
     jb_raw(&b, cfg ? cfg : "{}");
     jb_raw(&b, ",\"zone\":");
     jb_str(&b, zone);
+    /* the cache key (mailcache.c, Mail stage 7): a sealed memfd lord-maild reads once; without it, why not */
+    uint8_t ck[32];
+    int kr = mail_cache_key ? mail_cache_key(ck) : MC_NOKEYRING, kfd = -1;     /* weak: the test programs have no keyring */
+    if (kr == MC_KEY) {
+        kfd = memfd_create("lord-maild-cachekey", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+        if (kfd >= 0 && (write(kfd, ck, sizeof ck) != (ssize_t)sizeof ck || fcntl(kfd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL))) { close(kfd); kfd = -1; }
+    }
+    explicit_bzero(ck, sizeof ck);
+    if (kfd < 0) { jb_raw(&b, ",\"cacheKey\":"); jb_str(&b, kr == MC_NOKEYRING ? "none" : "locked"); }
     jb_raw(&b, "}");
     free(cfg);
-    int ok = !b.oom && doc_send(sv[0], MQ_INIT, 0, b.p, b.n, &dfd, 1) == 0;
+    int ifds[2] = { dfd, kfd };
+    int ok = !b.oom && doc_send(sv[0], MQ_INIT, 0, b.p, b.n, ifds, kfd >= 0 ? 2 : 1) == 0;
+    if (kfd >= 0) close(kfd);
     jb_free(&b);
     close(dfd);
     if (!ok) { close(sv[0]); kill(pid, SIGKILL); waitpid(pid, NULL, 0); return -1; }

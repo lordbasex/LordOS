@@ -72,6 +72,29 @@ static int open_user_file(const char *path) {
     return fd;
 }
 
+/* Mail stage 7 (docs/MAIL.md "Import and export"): the file to import may be as large as a mailbox (read only by
+ * lord-mailimport); the export's file is the person's new destination, created or truncated, never a protected path. */
+#define IMPORT_MAX ((off_t)64 << 30)
+static int open_import_file(const char *path) {
+    char real[PATH_MAX];
+    if (!path || !path[0] || fsops_resolve_readable(path, real, NULL) || !fsops_allowed(real)) return -1;
+    int fd = open(real, O_RDONLY | O_CLOEXEC | O_NOCTTY | O_NONBLOCK);
+    if (fd < 0) return -1;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > IMPORT_MAX) { close(fd); return -1; }
+    fcntl(fd, F_SETFL, 0);
+    return fd;
+}
+static int open_export_file(const char *path) {
+    char real[PATH_MAX];
+    if (!path || !path[0] || fsops_resolve_target(path, real, sizeof real, NULL, 0, NULL)) return -1;
+    int fd = open(real, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC | O_NOCTTY | O_NOFOLLOW, 0600);
+    if (fd < 0) return -1;
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode)) { close(fd); return -1; }
+    return fd;
+}
+
 static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     return JS_NewBool(c, mail_available() == 0);
@@ -95,7 +118,10 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         JS_FreeCString(c, j);
         return js_throw_code(c, "sys.badArgument", NULL);
     }
+    char opn[40];
+    snprintf(opn, sizeof opn, "%s", json_str(d.root, "op"));
     json_free(&d);
+    int imp = !strcmp(opn, "import"), exp = !strcmp(opn, "export");
     int fds[15], nfds = 0;
     if (argc > 1 && JS_IsArray(c, argv[1])) {
         JSValue lv = JS_GetPropertyStr(c, argv[1], "length");
@@ -107,7 +133,7 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
             JSValue pv = JS_GetPropertyUint32(c, argv[1], (uint32_t)i);
             const char *p = JS_IsString(pv) ? JS_ToCString(c, pv) : NULL;
             JS_FreeValue(c, pv);
-            int fd = open_user_file(p);
+            int fd = imp ? open_import_file(p) : exp ? open_export_file(p) : open_user_file(p);
             if (p) JS_FreeCString(c, p);
             if (fd < 0) {
                 for (int k = 0; k < nfds; k++) close(fds[k]);
