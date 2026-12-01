@@ -345,7 +345,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     week), Read / Unread, Sync, More (Reply, Reply All, Forward, Pin, Category, Move to Junk, Settings), Summarize Inbox
     (shown switched off, only where Lumo can write, until Stage 4) and a My Day toggle.
   - **The folder pane:** a profile switcher, Favorites, **All Accounts** (Inbox, Sent and Drafts over every account of
-    the active profile), each account under its label and color dot, the categories, and **a rail** at the bottom:
+    the active profile), each account under its label and color dot, the categories; beside it **a rail**, a column at the start edge of the window in every view:
     Mail, Calendar, Contacts, Tasks and More. **Calendar, Contacts and Tasks open inside Mail's window**, drawn by the
     standalone apps' own components over the lord-maild requests Mail could already make (no new broker verb or
     capability); the standalone apps stay.

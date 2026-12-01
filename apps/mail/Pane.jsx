@@ -1,6 +1,6 @@
 // Pane.jsx — the folder pane (Mail roadmap stage 1): the profile switcher, Favorites, "All accounts" (Inbox, Sent, Drafts
 // over every account of the active profile), each account under its label and color dot with its folder tree, the
-// calendar and contacts accounts, the categories, and the rail at the bottom (Mail, Calendar, Contacts, Tasks, More).
+// calendar and contacts accounts and the categories; and the rail (Mail, Calendar, Contacts, Tasks, More) beside it.
 import { View, Text, useTheme, t, ScrollView, Hairline, Dropdown, MenuButton, direction, isOauthAccount, accountColor, davAccountBase, paneServiceRows, Disclosure as SdkDisclosure } from '@lordos/sdk';
 import { useState } from 'react';
 import { folderTree, accountUnread } from './foldertree.js';
@@ -51,9 +51,9 @@ export function SideRow({ icon, label, count, selected, onClick, indent = 0, dim
 const UNIFIED_ICON = { scheduled: '🕘', inbox: { kind: 'tray' }, sent: { folder: { special: 'sent' } }, drafts: { folder: { special: 'drafts' } } };
 const FAV_ICON = { unread: '●', flagged: '⚑' };
 
-// The rail: the views of Mail's window, then More (a menu). vertical: a column at the start edge (the Calendar,
-// Contacts and Tasks views, where the folder pane makes room for theirs).
-export function Rail({ rail, onRail, more, vertical }) {
+// The rail: the views of Mail's window, then More (a menu), a column at the window's start edge in every view (Mail's
+// folder pane, or the Calendar, Contacts and Tasks views' own sidebar, comes next to it).
+export function Rail({ rail, onRail, more }) {
   const th = useTheme();
   const items = RAIL.map((k) => {
     const on = rail === k;
@@ -65,9 +65,8 @@ export function Rail({ rail, onRail, more, vertical }) {
     );
   });
   return (
-    <View accessibilityRole="tablist" style={vertical ? { width: 52, alignItems: 'center', gap: 6, paddingTop: 10, backgroundColor: th.sidebarBg }
-      : { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', paddingHorizontal: 6 }}>
-      <Hairline edge={vertical ? 'end' : 'top'} />
+    <View accessibilityRole="tablist" style={{ width: 52, alignItems: 'center', gap: 6, paddingTop: 10, backgroundColor: th.sidebarBg }}>
+      <Hairline edge="end" />
       {items}
       <MenuButton icon={<RailGlyph kind="more" size={18} />} title={t('mail.rail.more')} items={more} />
     </View>
@@ -77,7 +76,7 @@ export function Rail({ rail, onRail, more, vertical }) {
 // folders: lord-maild's accounts with their folders; cfg: Mail's accounts file; names: id → title; scope: the active
 // profile's account ids (null: every account); profiles: [{ id, name }] and the active one's id.
 export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profiles, profile, onProfile, onToggleAccount, onToggleFolder, onSheet,
-  rail, onRail, more, width, fill, scheduled = 0 }) {
+  onRail, width, fill, scheduled = 0 }) {
   const th = useTheme();
   const rtl = direction() === 'rtl';
   const accounts = cfg.accounts.filter((a) => a.kind === 'mail');
@@ -165,7 +164,6 @@ export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profile
           ))}
         </View>
       </ScrollView>
-      <Rail rail={rail} onRail={onRail} more={more} />
     </View>
   );
 }

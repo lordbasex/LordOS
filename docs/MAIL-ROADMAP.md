@@ -52,7 +52,7 @@ and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Sched
   toggle for My Day.
 - **Folder pane:**
   - Favorites, "All accounts", and each account under its label and color dot;
-  - the rail at the bottom: Mail, Calendar, Contacts, Tasks, More.
+  - the rail, a column at the start edge of the window in every view: Mail, Calendar, Contacts, Tasks, More.
 - **Message list:**
   - Focused / Other;
   - grouped by date;

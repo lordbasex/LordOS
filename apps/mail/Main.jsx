@@ -385,7 +385,7 @@ export function MailMain() {
   const pane = (
     <FolderPane scheduled={nScheduled} folders={folders} cfg={cfg} st={st} src={src} onSrc={go} names={names} scope={scope} profiles={profiles} profile={cfg.profile}
       onProfile={setProfile} onToggleAccount={toggleAccount} onToggleFolder={toggleFolder} onSheet={setSheet}
-      rail={rail} onRail={setRail} more={railMore} width={sideW} fill={side.narrow} />
+      onRail={setRail} width={sideW} fill={side.narrow} />
   );
 
   // the band's color: the account in view, else the theme's accent
@@ -563,7 +563,8 @@ export function MailMain() {
       <TitleBand color={band} q={q} onQ={onQ} onCancel={() => { setQ(''); setSrc({ kind: 'unified', folder: 'inbox' }); }} />
       {rail === 'mail' ? commandBar : null}
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        {View2 ? <Rail vertical rail={rail} onRail={setRail} more={railMore} /> : side.narrow ? null : pane}
+        <Rail rail={rail} onRail={setRail} more={railMore} />
+        {View2 || side.narrow ? null : pane}
         {View2 ? <View style={{ flex: 1, minWidth: 0 }}><View2 /></View> : body}
         {rail === 'mail' && prefs.myDay && rootW >= MYDAY_AT ? <MyDay onOpen={setRail} /> : null}
       </View>
