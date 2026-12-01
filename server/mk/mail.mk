@@ -49,7 +49,7 @@ mail-asan: build/mailnet-test-asan
 # lord-maild: the sandboxed helper (IMAP, SMTP, CalDAV, CardDAV). With lord-sessiond, the only
 # binary that links OpenSSL; built when its headers are there (MAILNET).
 LMD_SRC := src/mail/maild.c src/mail/store.c src/mail/search.c src/mail/imap.c src/mail/imapio.c src/mail/smtp.c \
-           src/mail/msgview.c src/mail/rdapd.c src/mail/mailsigd.c src/mail/mailsigp.c src/mail/mailimpd.c src/mail/mailimpp.c src/mail/cachecrypt.c src/mail/cryptod.c src/mail/outboxd.c src/mail/http.c src/mail/dav.c src/mail/pim.c src/mail/net.c src/mail/snpf.c $(MAIL_PARSE) \
+           src/mail/msgview.c src/mail/rdapd.c src/mail/mailsigd.c src/mail/mailsigp.c src/mail/mailimpd.c src/mail/attlist.c src/mail/mailimpp.c src/mail/cachecrypt.c src/mail/cryptod.c src/mail/outboxd.c src/mail/http.c src/mail/dav.c src/mail/pim.c src/mail/net.c src/mail/snpf.c $(MAIL_PARSE) \
            src/mail/oauth.c src/mail/oauthm.c src/mail/oauthnet.c \
            src/doc/wire.c src/sec/json.c src/sec/sandbox.c src/sec/cgroup.c src/ui/tzif.c
 ifeq ($(MAILNET),1)

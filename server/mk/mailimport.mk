@@ -23,3 +23,9 @@ build/cachecrypt-test: tests/cachecrypt_test.c src/mail/cachecrypt.c src/mail/ma
 ifeq ($(MAILNET),1)
 test: build/cachecrypt-test
 endif
+# the attachments browser's list (Mail stage 7, src/mail/attlist.c), pure over stubbed folders
+build/attlist-test: tests/attlist_test.c src/mail/attlist.c src/mail/maild.h src/doc/wire.c src/sec/json.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/attlist_test.c src/mail/attlist.c src/doc/wire.c src/sec/json.c -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/attlist-test
