@@ -669,17 +669,26 @@ export function Compose({ draft: initial }) {
   const replyToShown = !!show.replyTo || !!d.options?.replyTo;
   // One copy of a draft like `d` through the normal send path, without this window's draft, Undo send or closing: mail
   // merge sends each person's copy with it. Signed and encrypted as this message is set to be.
-  const sendOne = async (x0) => {
+  // One copy of the draft with a patch over it (mail merge): the normal send path, without closing the window or
+  // changing the draft. opts.encrypt (only given when Encrypted is on): this copy encrypted, or signed only.
+  const sendOne = async (x0, opts = {}) => {
     const x = { ...dRef.current, ...x0 };
     const all = [...x.to, ...x.cc, ...x.bcc];
     if (!all.length) throw new Error(t('mail.compose.noRecipients'));
     const bad = all.find((a) => !emailOk(a.email));
     if (bad) throw new Error(t('mail.compose.badAddress', { addr: bad.email }));
     const p = payload(x);
-    const crypto = cryptoRequest(cr, prefs, legendText(t, tEnglish, locale.get().lang));
+    const crc = typeof opts.encrypt === 'boolean' ? { ...cr, encrypt: opts.encrypt } : cr;
+    const crypto = cryptoRequest(crc, prefs, legendText(t, tEnglish, locale.get().lang));
     if (crypto?.encrypt && prefs.brandLine) p.args = withBrand(p.args, t, cr.kind);
     const { draftUid, draftFolder, ...args } = p.args;
-    return mailRequest('send', crypto ? { ...args, crypto } : args, { files: p.files });
+    await mailRequest('send', crypto ? { ...args, crypto } : args, { files: p.files });
+    return { ok: true };
+  };
+  const keysFor = async (emails) => {
+    const list = [...new Set((emails || []).map((e) => String(e).toLowerCase()))];
+    const r = await mailRequest('crypto-lookup', { acct: dRef.current.acct, kind: cr.kind, emails: list });
+    return keyStates(list, r.has);
   };
   // What a ribbon command works with (ribbon/registry.js describes it). The editor's handle is read when it is used:
   // it changes with every draw of the editor.
@@ -702,7 +711,8 @@ export function Compose({ draft: initial }) {
       attach: () => pick('attach'), picture: () => pick('picture'),
       link: () => (rich ? setSheet({ link: ed.current?.linkAt?.() || null }) : ed.current?.link?.()),
       signatureItems: () => sigItems, templatesItems: () => tplItems,
-      sendLater: () => setSheet('schedule'), saveDraft: () => saveDraft(), setFormat: switchFormat, openSettings, sendOne,
+      sendLater: () => setSheet('schedule'), saveDraft: () => saveDraft(), setFormat: switchFormat, openSettings, sendOne, keysFor,
+      draftNow: () => dRef.current, editorNow: () => ed.current,
       from: () => (account ? { name: account.name && account.name !== account.email ? account.name : '', email: account.email } : null),
       docHtml: () => { const p = payload(dRef.current); return { html: p.args.html || '', text: p.args.text || '' }; },
       // text at the caret in every body mode (the emoji picker, mail merge's fields)
