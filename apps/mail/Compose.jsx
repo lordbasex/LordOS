@@ -29,6 +29,7 @@ import { LinkSheet } from './FormatBar.jsx';
 import { Ribbon } from './ribbon/Ribbon.jsx';
 import { normOptions, formatOf } from './ribbon/ribbonmodel.js';
 import { requestOptions } from './ribbon/optionsmodel.js';
+import { recipientName, recipientLabel, recipientSuggestions } from './recipientmodel.js';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
 import { mailPrefs, useMailPrefs, setMailPref } from './prefs.js';
@@ -92,10 +93,10 @@ function Recipients({ label, list, onChange, autoFocus, locks }) {
   useEffect(() => {
     let live = true;
     if (q.trim().length < 1) { setSugg([]); return undefined; }
-    contacts.autocomplete(q.trim()).then((r) => { if (live) { setSugg(r.filter((x) => !list.some((y) => y.email.toLowerCase() === x.email.toLowerCase())).slice(0, 8)); setI(0); } }).catch(() => {});
+    contacts.autocomplete(q.trim()).then((r) => { if (live) { setSugg(recipientSuggestions(q, r, list)); setI(0); } }).catch(() => { if (live) setSugg(recipientSuggestions(q, [], list)); });
     return () => { live = false; };
   }, [q]);
-  const add = (a) => { if (a?.email && emailOk(a.email)) onChange([...list, a]); setQ(''); setSugg([]); };
+  const add = (a) => { if (a?.email && emailOk(a.email)) onChange([...list, { ...a, name: recipientName(a) }]); setQ(''); setSugg([]); };
   return (
     <View style={{ zIndex: sugg.length ? 20 : 1 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: 12 }}>
@@ -103,7 +104,7 @@ function Recipients({ label, list, onChange, autoFocus, locks }) {
       <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, paddingVertical: 4 }}>
         {list.map((a, k) => (
           <View key={a.email + k} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: emailOk(a.email) ? th.control : '#ff453a55' }}>
-            <Text style={{ fontSize: 12, color: th.text }}>{a.name || a.email}</Text>
+            <Text accessibilityLabel={a.email} style={{ fontSize: 12, color: th.text }}>{recipientLabel(a)}</Text>
             {locks ? <Text style={{ fontSize: 10, color: locks[a.email.toLowerCase()] ? '#30a46c' : '#ff9f0a' }}>{locks[a.email.toLowerCase()] ? '🔒' : t('mail.crypto.noKeyChip')}</Text> : null}
             <Text onClick={() => onChange(list.filter((_, j) => j !== k))} style={{ fontSize: 11, color: th.textDim }}>✕</Text>
           </View>
@@ -125,7 +126,7 @@ function Recipients({ label, list, onChange, autoFocus, locks }) {
           boxShadow: '0 10px 26px rgba(0,0,0,0.35)', zIndex: 30 }}>
           {sugg.map((s, k) => (
             <View key={s.email} onMouseDown={(e) => { e.stopPropagation?.(); add(s); }} style={{ padding: 6, borderRadius: 6, backgroundColor: k === i ? th.accent : 'transparent' }}>
-              <Text style={{ fontSize: 13, color: k === i ? '#fff' : th.text, textAlign: 'start' }}>{s.name || s.email}</Text>
+              <Text style={{ fontSize: 13, color: k === i ? '#fff' : th.text, textAlign: 'start' }}>{recipientName(s) || s.email}</Text>
               <Text style={{ fontSize: 11, color: k === i ? '#ffffffcc' : th.textDim, textAlign: 'start' }}>{`${s.email}${s.src === 'contacts' ? ` · ${t('mail.compose.fromContacts')}` : ''}`}</Text>
             </View>
           ))}

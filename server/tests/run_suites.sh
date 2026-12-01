@@ -738,6 +738,7 @@ EOF
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
     if have node; then run "mail-labels-model-test (apps/mail/labelsmodel.js: labels, the message menu, Lumo's closed-list answer, spoken alerts)" node tests/mail_labels_model_test.mjs; fi
+    if have node; then run "mail-recipient-model-test (apps/mail/recipientmodel.js: the typed address wins, a name that looks like an address is never shown)" node tests/mail_recipient_model_test.mjs; fi
     if have node; then run "mail-action-model-test (apps/mail/actionmodel.js: the message that takes the place of one that leaves, a refusal's words)" node tests/mail_action_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi

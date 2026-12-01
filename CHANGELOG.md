@@ -756,6 +756,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
+  (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another
+  person's address and bounced). Three things made it possible: the suggestions list opens over the Subject row, so a
+  click meant for Subject chose its first row; that row was somebody else's address remembered with the name
+  "name <the address typed>"; and a chip showed only the name. Now a complete address typed by the person is always
+  the first suggestion, exactly as typed; a name with `@`, `<` or `>` in it is dropped, in the window and by lord-maild
+  when it writes the To, Cc and Bcc headers; and a chip always shows the address, alone or after the name
+  (`apps/mail/recipientmodel.js`, `compose.c`). New `mail-recipient-model-test` (13 checks).
 - **Mail: deleting, archiving and marking a message happen at once, and a long sync no longer makes a click wait**
   (maintainer's report on 0.8.9.6.4~ws203: "deleting a mail takes a few seconds, it isn't immediate as in other
   clients"; docs/MAIL.md "Changes shown at once"). Three causes, three changes:

@@ -77,7 +77,11 @@ static void addr_hdr(JBuf *b, const char *name, const JVal *list) {
     for (const JVal *x = list->kid; x; x = x->next) {
         const char *e = json_str(x, "email");
         if (!compose_email_ok(e)) continue;
-        char *f = mime_format_addr(json_str(x, "name"), e);
+        /* a name that looks like an address is not written: "a@b.example" <other@elsewhere.example> shows the wrong
+         * address to whoever reads the header (the compose window drops it too: apps/mail/recipientmodel.js) */
+        const char *nm = json_str(x, "name");
+        if (nm && strpbrk(nm, "@<>")) nm = NULL;
+        char *f = mime_format_addr(nm, e);
         if (!f) continue;
         if (first) { jb_raw(b, name); jb_raw(b, ": "); }
         else jb_raw(b, ",\r\n ");
