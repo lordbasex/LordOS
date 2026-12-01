@@ -16,7 +16,6 @@ import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendT
 import { cryptoError } from './Reading.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
-import { DictateButton } from './Dictate.jsx';
 import { RichEditor } from './RichEditor.jsx';
 import { InlinePicture, pictureFileOk } from './Pictures.jsx';
 import { ScheduleSheet, whenText } from './Schedule.jsx';
@@ -26,10 +25,12 @@ import { HtmlView } from './HtmlView.jsx';
 import { dueSaves, recoveryEntry, worthKeeping } from './draftmodel.js';
 import { claimSlot, releaseSlot, putRecovery, dropRecovery } from './draftstore.js';
 import { originalOf, originalText, withOriginal, previewTree, packOriginal, unpackOriginal } from './quotemodel.js';
-import { FormatBar, ToolButton, LinkSheet } from './FormatBar.jsx';
+import { LinkSheet } from './FormatBar.jsx';
+import { Ribbon } from './ribbon/Ribbon.jsx';
+import { normOptions, formatOf } from './ribbon/ribbonmodel.js';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
-import { mailPrefs } from './prefs.js';
+import { mailPrefs, useMailPrefs, setMailPref } from './prefs.js';
 import { mailSignatures, mailTemplates } from './store.js';
 import { sigFor, sigById, addTemplate } from './sigmodel.js';
 import { FOLLOW_DAYS, followDue } from './schedulemodel.js';
@@ -272,7 +273,9 @@ export function Compose({ draft: initial }) {
     // the original of a reply or a forward with its look (HTML mode only; a scheduled message opened again brings its own)
     const orig = format !== 'rich' ? null : initial?.src ? unpackOriginal(src.orig) : originalOf(initial?.quote, initial?.original);
     return { ...base, acct, format, orig, body: format === 'rich' ? '' : startBody(initial, acct, sigs, format), doc: format === 'rich' ? startDoc(initial, acct, sigs, !!orig) : emptyDoc(),
-      sigId: startSigId(initial, acct, sigs), pics: initial?.pics || {}, followUp: src.followUp || null };
+      sigId: startSigId(initial, acct, sigs), pics: initial?.pics || {}, followUp: src.followUp || null,
+      // importance, receipts, reactions, Reply-To (ribbon/options.jsx): kept with the draft, read by lord-maild
+      options: normOptions(src.options || initial?.options) };
   });
   const [imgs, setImgs] = useState({});              // picture key → its drawn size
   const [showCc, setShowCc] = useState(!!(initial?.cc?.length || initial?.bcc?.length || initial?.src?.cc?.length || initial?.src?.bcc?.length));
@@ -281,6 +284,7 @@ export function Compose({ draft: initial }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [sheet, setSheet] = useState(null);           // 'schedule' | 'follow' | 'template' | { link } | 'spell'
+  const [ribbonSheet, setRibbonSheet] = useState(null);     // a sheet a ribbon command opened (ctx.sheet)
   const [savedAt, setSavedAt] = useState(0);
   const [held, setHeld] = useState(null);             // { id, until }: Undo send
   const [cloudFor, setCloudFor] = useState(null);     // Mail stage 7: the attachment being sent as a cloud link
@@ -310,6 +314,7 @@ export function Compose({ draft: initial }) {
   const dRef = useRef(d);
   dRef.current = d;
   const prefs = mailPrefs.get();
+  const view = useMailPrefs();                           // the ribbon's layout and tab (drawn again when they change)
   const account = accounts.find((a) => a.id === d.acct);
   // signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md): the account's keys (public parts), this message's choice, and
   // which recipients have a public key
@@ -352,6 +357,7 @@ export function Compose({ draft: initial }) {
       ...(x.inReplyTo ? { inReplyTo: x.inReplyTo } : {}), ...(x.references ? { references: x.references } : {}),
       ...(x.original ? { original: x.original } : {}),
       ...(x.draftUid ? { draftUid: x.draftUid, draftFolder: x.draftFolder } : {}),
+      options: normOptions(x.options),
     };
     const meta = x.attachments.map((p) => ({ name: attName(p) }));
     const files = [...x.attachments];
@@ -376,7 +382,7 @@ export function Compose({ draft: initial }) {
   // this window's own state, kept with a scheduled message so Edit opens it as it was written
   const srcOf = (cids, x = d) => ({
     v: 1, format: x.format, acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject, kind: x.kind, sigId: x.sigId,
-    inReplyTo: x.inReplyTo, references: x.references, original: x.original, followUp: x.followUp,
+    inReplyTo: x.inReplyTo, references: x.references, original: x.original, followUp: x.followUp, options: normOptions(x.options),
     ...(x.format === 'rich' ? { doc: docSerialize(x.doc), cids, ...(x.orig ? { orig: packOriginal(x.orig) } : {}) } : { body: x.body }),
   });
 
@@ -558,7 +564,8 @@ export function Compose({ draft: initial }) {
   const bodyCommand = (b) => { if (b === 's') saveDraft(); else if (b === 'enter') send(); };
 
   // ---- formats, signatures, templates ----
-  const switchFormat = (format) => {
+  const switchFormat = (f0) => {
+    const format = formatOf(f0);                 // 'md' is Markdown
     if (format === d.format) return;
     // leaving HTML mode: the original goes into the text, quoted as these modes always had it
     if (d.format === 'rich') set({ format, orig: null, body: `${format === 'plain' ? docToText(d.doc) : docToMarkdown(d.doc)}${d.orig ? `\n\n${originalText(d.orig)}` : ''}` });
@@ -634,7 +641,6 @@ export function Compose({ draft: initial }) {
     italic: th.mode === 'dark' ? '#d9cffb' : '#5b4aa3', selection: `${th.accent}55`, caret: th.accent, quoteBar: th.separator,
     popupBg: th.windowBg, popupText: th.text, border: th.separator };
   const fmtOpts = [['rich', t('mail.compose.rich')], ['markdown', t('mail.compose.markdown')], ['plain', t('mail.compose.plain')]];
-  const wrapSel = (a, b = a) => ed.current?.wrap?.(a, b) ?? ed.current?.insert?.(`${a}${b}`);
   const doFmt = (fn) => { fn(ed.current); setTimeout(() => ed.current?.focus?.(), 0); };
   const accountSigs = sigs.list;
   const sigItems = [
@@ -655,6 +661,53 @@ export function Compose({ draft: initial }) {
     { label: d.followUp ? t('mail.follow.on', { count: d.followUp.days }) : t('mail.follow.menu'), checked: !!d.followUp, onClick: () => setSheet('follow') },
   ];
   const left = held ? Math.max(0, Math.ceil((held.until - Date.now()) / 1000)) : 0;
+  // which header rows are drawn: the person's own choice in the ribbon's Options (d.options.show), or what the message has
+  const show = d.options?.show || {};
+  const fromShown = accounts.length > 0 && show.from !== false;
+  const ccShown = show.cc != null ? !!show.cc || d.cc.length > 0 : showCc;
+  const bccShown = show.bcc != null ? !!show.bcc || d.bcc.length > 0 : showCc;
+  const replyToShown = !!show.replyTo || !!d.options?.replyTo;
+  // One copy of a draft like `d` through the normal send path, without this window's draft, Undo send or closing: mail
+  // merge sends each person's copy with it. Signed and encrypted as this message is set to be.
+  const sendOne = async (x0) => {
+    const x = { ...dRef.current, ...x0 };
+    const all = [...x.to, ...x.cc, ...x.bcc];
+    if (!all.length) throw new Error(t('mail.compose.noRecipients'));
+    const bad = all.find((a) => !emailOk(a.email));
+    if (bad) throw new Error(t('mail.compose.badAddress', { addr: bad.email }));
+    const p = payload(x);
+    const crypto = cryptoRequest(cr, prefs, legendText(t, tEnglish, locale.get().lang));
+    if (crypto?.encrypt && prefs.brandLine) p.args = withBrand(p.args, t, cr.kind);
+    const { draftUid, draftFolder, ...args } = p.args;
+    return mailRequest('send', crypto ? { ...args, crypto } : args, { files: p.files });
+  };
+  // What a ribbon command works with (ribbon/registry.js describes it). The editor's handle is read when it is used:
+  // it changes with every draw of the editor.
+  const rich = d.format === 'rich';
+  const openSettings = (section) => wm.open('mail', { new: true, args: { settings: section || 'general' } });
+  const ribbonCtx = {
+    get ed() { return rich ? ed.current : null; },
+    get md() { return d.format === 'markdown' ? ed.current : null; },
+    get body() { return ed.current; },
+    edRef: ed, fmt: rich ? fmt : null, d, set, format: d.format, th,
+    sheet: (node) => setRibbonSheet(node || null),
+    say: (text) => { setBusy(text); setTimeout(() => setBusy((b) => (b === text ? '' : b)), 2500); },
+    fail: (text) => setErr(text || ''),
+    focus: () => ed.current?.focus?.(),
+    view: { preview, togglePreview: () => setPreview((v) => !v) },
+    crypto: { kind: cr.kind, sign: cr.sign, encrypt: cr.encrypt, hasKey: !!cr.kind,
+      toggleSign: () => setCr((c) => ({ ...c, sign: !c.sign })), toggleEncrypt: () => setCr((c) => ({ ...c, encrypt: !c.encrypt })),
+      openSecurity: () => openSettings('security') },
+    actions: {
+      attach: () => pick('attach'), picture: () => pick('picture'),
+      link: () => (rich ? setSheet({ link: ed.current?.linkAt?.() || null }) : ed.current?.link?.()),
+      signatureItems: () => sigItems, templatesItems: () => tplItems,
+      sendLater: () => setSheet('schedule'), saveDraft: () => saveDraft(), setFormat: switchFormat, openSettings, sendOne,
+      docHtml: () => { const p = payload(dRef.current); return { html: p.args.html || '', text: p.args.text || '' }; },
+      // text at the caret in every body mode (the emoji picker, mail merge's fields)
+      insertText: (text) => { const a = ed.current; if (!a || !text) return; if (a.insertText) a.insertText(String(text)); else a.insert?.(String(text)); setTimeout(() => ed.current?.focus?.(), 0); },
+    },
+  };
   return (
     <View style={{ flex: 1, backgroundColor: th.windowBg }}>
       {/* toolbar */}
@@ -673,7 +726,7 @@ export function Compose({ draft: initial }) {
       </View>
       <Line th={th} />
       {/* headers */}
-      {accounts.length > 0 && (
+      {fromShown && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12 }}>
           <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.from')}</Text>
           <FromPicker accounts={accounts} value={d.acct} onChange={changeAccount} />
@@ -690,7 +743,7 @@ export function Compose({ draft: initial }) {
           ) : null}
         </View>
       )}
-      {accounts.length > 0 && <Line th={th} />}
+      {fromShown && <Line th={th} />}
       {cr.kind ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 34, paddingHorizontal: 12 }}>
           <Pill th={th} on={cr.sign} color="#0a6fd8" label={t('mail.crypto.signedPill', { proto: cr.kind === 'smime' ? 'S/MIME' : 'OpenPGP' })}
@@ -724,36 +777,29 @@ export function Compose({ draft: initial }) {
         </View>
       ) : null}
       <Recipients label={t('mail.compose.to')} list={d.to} onChange={(to) => set({ to })} autoFocus={!d.to.length} locks={cr.encrypt ? ks : null} />
-      {showCc ? (
-        <>
-          <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} locks={cr.encrypt ? ks : null} />
-          <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} locks={cr.encrypt ? ks : null} />
-        </>
-      ) : (
-        <Text onClick={() => setShowCc(true)} style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 14, top: accounts.length > 0 ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
-      )}
+      {ccShown ? <Recipients label={t('mail.compose.cc')} list={d.cc} onChange={(cc) => set({ cc })} locks={cr.encrypt ? ks : null} /> : null}
+      {bccShown ? <Recipients label={t('mail.compose.bcc')} list={d.bcc} onChange={(bcc) => set({ bcc })} locks={cr.encrypt ? ks : null} /> : null}
+      {!ccShown && !bccShown ? (
+        <Text onClick={() => { setShowCc(true); if (show.cc != null || show.bcc != null) set({ options: { ...normOptions(d.options), show: { ...show, cc: true, bcc: true } } }); }}
+          style={{ position: 'absolute', [direction() === 'rtl' ? 'left' : 'right']: 14, top: fromShown ? 88 : 54, fontSize: 12, color: th.accent, zIndex: 25 }}>{t('mail.compose.ccBcc')}</Text>
+      ) : null}
+      {/* Reply-To (the ribbon's Options: d.options.show.replyTo): where the answers go when it isn't the From address */}
+      {replyToShown ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 12 }}>
+          <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.ribbon.core.replyTo')}</Text>
+          <View style={{ flex: 1 }}>
+            <TextInput value={d.options?.replyTo || ''} onChange={(replyTo) => set({ options: { ...normOptions(d.options), replyTo } })} spellCheck={false} writing={false}
+              accessibilityLabel={t('mail.ribbon.core.replyTo')} style={{ backgroundColor: 'transparent', borderWidth: 0 }} />
+          </View>
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 12 }}>
         <Text style={{ width: 54, fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.compose.subject')}</Text>
         <View style={{ flex: 1 }}><TextInput value={d.subject} onChange={(subject) => set({ subject })} style={{ backgroundColor: 'transparent', borderWidth: 0 }} /></View>
-        <DictateButton edRef={ed} onError={setErr} />
       </View>
       <Line th={th} />
       {sendIn ? <SendInBar to={sendIn} onChange={() => setSheet('sendIn')} onOff={() => setSendIn('')} /> : null}
-      {d.format === 'rich' && <FormatBar api={ed} fmt={fmt} onLink={() => setSheet({ link: ed.current?.linkAt?.() || null })} onPicture={() => pick('picture')} />}
-      {d.format === 'markdown' && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, height: 36 }}>
-          <ToolButton label="B" bold onClick={() => wrapSel('**')} />
-          <ToolButton label="I" onClick={() => wrapSel('*')} />
-          <ToolButton label="S" strike onClick={() => wrapSel('~~')} />
-          <ToolButton label="• ≡" onClick={() => ed.current?.list?.('bullet')} />
-          <ToolButton label="1. ≡" onClick={() => ed.current?.list?.('num')} />
-          <ToolButton label="❝" onClick={() => ed.current?.quote?.()} />
-          <ToolButton label="🔗" onClick={() => ed.current?.link?.()} />
-          <ToolButton label="</>" onClick={() => wrapSel('`')} />
-          <View style={{ flex: 1 }} />
-          <Button small plain label={preview ? t('mail.compose.hidePreview') : t('mail.compose.showPreview')} onClick={() => setPreview(!preview)} />
-        </View>
-      )}
+      <Ribbon ctx={ribbonCtx} layout={view.ribbon} tab={view.ribbonTab} onLayout={(v) => setMailPref('ribbon', v)} onTab={(v) => setMailPref('ribbonTab', v)} />
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <View ref={bodyBox} style={{ flex: 1 }}>
           {d.format === 'rich' ? (
@@ -857,6 +903,7 @@ export function Compose({ draft: initial }) {
       )}
       {sheet === 'template' && <NameSheet title={t('mail.tpl.saveTitle')} value={d.subject} onCancel={() => setSheet(null)} onDone={(name) => { setSheet(null); saveTemplate(name); }} />}
       {sheet && typeof sheet === 'object' && 'link' in sheet && <LinkSheet link={sheet.link} onCancel={() => setSheet(null)} onDone={(href, label) => { setSheet(null); doFmt((a) => a?.link(href, label)); }} />}
+      {ribbonSheet}
       {sheet && typeof sheet === 'object' && 'spell' in sheet && (
         <ConfirmDialog title={t('mail.spell.warnTitle', { count: misspelled() })} detail={t('mail.spell.warnDetail')} okLabel={t('mail.spell.sendAnyway')} cancelLabel={t('mail.spell.review')}
           onCancel={() => { setSheet(null); ed.current?.focus?.(); }} onOk={() => { const at = sheet.spell; setSheet(null); send(at || undefined, { skipSpell: true }); }} />
