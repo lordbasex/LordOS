@@ -28,6 +28,7 @@ import { originalOf, originalText, withOriginal, previewTree, packOriginal, unpa
 import { LinkSheet } from './FormatBar.jsx';
 import { Ribbon } from './ribbon/Ribbon.jsx';
 import { normOptions, formatOf } from './ribbon/ribbonmodel.js';
+import { requestOptions } from './ribbon/optionsmodel.js';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
 import { mailPrefs, useMailPrefs, setMailPref } from './prefs.js';
@@ -357,7 +358,7 @@ export function Compose({ draft: initial }) {
       ...(x.inReplyTo ? { inReplyTo: x.inReplyTo } : {}), ...(x.references ? { references: x.references } : {}),
       ...(x.original ? { original: x.original } : {}),
       ...(x.draftUid ? { draftUid: x.draftUid, draftFolder: x.draftFolder } : {}),
-      options: normOptions(x.options),
+      ...(requestOptions(x.options) ? { options: requestOptions(x.options) } : {}),
     };
     const meta = x.attachments.map((p) => ({ name: attName(p) }));
     const files = [...x.attachments];
