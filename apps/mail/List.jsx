@@ -96,7 +96,7 @@ function Row({ it, selected, onClick, onRightClick, acctColor, due, now, labels,
             {it.n > 1 ? <View style={{ minWidth: 18, height: 15, paddingHorizontal: 5, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? 'rgba(255,255,255,0.22)' : th.control }}><Text style={{ fontSize: 10, fontWeight: 600, color: fg }}>{String(it.n)}</Text></View> : null}
             {it.att ? <Text style={{ fontSize: 12, color: dim }}>⧉</Text> : null}
             {marks.snoozed ? <Text accessibilityLabel={t('mail.snooze.title')} style={{ fontSize: 11, color: dim }}>◷</Text> : null}
-            {marks.vip ? <Text accessibilityLabel={t('mail.msgmenu.favSender')} style={{ fontSize: 11, color: selected ? '#fff' : '#ffd60a' }}>★</Text> : null}
+            {marks.vip ? <Text accessibilityLabel={t('mail.tools.vip')} style={{ fontSize: 11, color: selected ? '#fff' : '#ffd60a' }}>★</Text> : null}
             {marks.pinned ? <RailGlyph kind="pin" size={11} color={selected ? '#fff' : th.accent} /> : null}
             {marks.flagged ? <Text style={{ fontSize: 11, color: selected ? '#fff' : '#ff9f0a' }}>⚑</Text> : null}
             <Text style={{ fontSize: 11, color: dim, whiteSpace: 'nowrap' }}>{listDate(it.date)}</Text>

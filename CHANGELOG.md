@@ -37,7 +37,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Lists**: `<ol start type>`, `<li value>`, `list-style-type` (decimal, alpha, roman) and `list-style:none`.
   - **Rules and pictures**: `<hr size color width align>` and one drawn with CSS; `height:auto` keeps a picture's shape
     when CSS changes its width (`img{max-width:100%;height:auto}`), `max-width` in px, CSS `height`.
-  - **Outlook**: `<!-->` and `<!--->` are whole comments, so `<!--[if !mso]><!-->` shows its content.
+  - **Mail written by a word processor**: `<!-->` and `<!--->` are whole comments, so `<!--[if !mso]><!-->` shows its content.
   - **The conformance corpus**: five new synthetic fixtures in `server/tests/mail_html/` (`conf-style-sheet`,
     `conf-outlook-word`, `conf-ghost-columns`, `conf-social-digest`, `conf-lists-quotes`) with 64 new layout checks in
     `mail-html-layout-test` (146 in all) and `test_html_conformance` in `mail-test`: the cascade, the limits (20,000
@@ -97,7 +97,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **Pin** keeps a message at the top of its list. **Labels** have a name, a color and an icon; up to 38. The
     defaults: Sales, Leads, New contact, Customers, Suppliers, Invoices and payments, Support, Personal,
     Newsletters, Notifications, To do, Waiting for reply, Scam, Spam. Settings → Labels adds, renames, recolors and
-    removes them. Where the server keeps keywords they sync as IMAP keywords; where it doesn't (Outlook.com), pins and
+    removes them. Where the server keeps keywords they sync as IMAP keywords; where it doesn't (some large providers), pins and
     labels are kept on this computer.
   - **Lumo labels a message** on request (the closed command `label` in `server/src/llm/writing.c`: Lumo answers with
     one of the label names it was given, nothing else).
