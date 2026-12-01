@@ -2052,6 +2052,91 @@ static void test_compose(void) {
     CHECK(!compose_json("{\"text\":\"x\"}", nofd, 1, &natt, err, &len));
     close(fds[0]);
     close(fds[1]);
+
+    /* the ribbon's options (compose.c options_hdrs): fixed header text, the sender's own address for the read receipt */
+    {
+#define HAS(m, s) (m && strstr(m, s) != NULL)
+        char *m = compose_json("{\"to\":[{\"email\":\"b@example.org\"}],\"subject\":\"s\",\"text\":\"x\",\"options\":{\"importance\":\"high\","
+                               "\"readReceipt\":true,\"deliveryReceipt\":true,\"noReactions\":true,\"replyTo\":\"reply@example.net\","
+                               "\"show\":{\"cc\":true},\"other\":[1,2]}}", NULL, 0, &natt, err, &len);
+        CHECK(HAS(m, "\r\nImportance: high\r\n") && HAS(m, "\r\nX-Priority: 1 (Highest)\r\n"));
+        CHECK(HAS(m, "\r\nDisposition-Notification-To: <ana@example.org>\r\n"));
+        CHECK(HAS(m, "\r\nx-ms-reactions: disallow\r\n") && HAS(m, "\r\nReply-To: <reply@example.net>\r\n"));
+        /* the headers are in the header block, before the body, and the message still parses */
+        const char *body = m ? strstr(m, "\r\n\r\n") : NULL;
+        CHECK(body && strstr(m, "Reply-To:") < body && strstr(m, "Importance:") < body && strstr(m, "x-ms-reactions:") < body);
+        CHECK(m && !strstr(m, "deliveryReceipt") && !strstr(m, "Return-Receipt-To"));      /* the delivery receipt is SMTP's, not a header */
+        if (m && body) {
+            char hv[200];
+            size_t hl = (size_t)(body - m) + 2;
+            CHECK(mime_header(m, hl, "Reply-To", hv, sizeof hv) && !strcmp(hv, "<reply@example.net>"));
+            CHECK(mime_header(m, hl, "Disposition-Notification-To", hv, sizeof hv) && !strcmp(hv, "<ana@example.org>"));
+            CHECK(mime_header(m, hl, "Importance", hv, sizeof hv) && !strcmp(hv, "high"));
+            CHECK(mime_header(m, hl, "x-ms-reactions", hv, sizeof hv) && !strcmp(hv, "disallow"));
+        }
+        free(m);
+        m = compose_json("{\"to\":[{\"email\":\"b@example.org\"}],\"text\":\"x\",\"options\":{\"importance\":\"low\"}}", NULL, 0, &natt, err, &len);
+        CHECK(HAS(m, "\r\nImportance: low\r\nX-Priority: 5 (Lowest)\r\n") && !HAS(m, "Disposition-Notification-To") && !HAS(m, "x-ms-reactions") && !HAS(m, "Reply-To"));
+        free(m);
+        /* nothing asked, nothing written; and values of the wrong type or shape write nothing */
+        static const char *const none[] = {
+            "{\"text\":\"x\"}", "{\"text\":\"x\",\"options\":null}", "{\"text\":\"x\",\"options\":[]}", "{\"text\":\"x\",\"options\":\"importance\"}",
+            "{\"text\":\"x\",\"options\":{}}",
+            "{\"text\":\"x\",\"options\":{\"importance\":\"urgent\",\"readReceipt\":\"true\",\"noReactions\":1,\"replyTo\":7}}",
+            "{\"text\":\"x\",\"options\":{\"importance\":true,\"readReceipt\":null,\"noReactions\":\"yes\",\"replyTo\":[\"a@b.c\"]}}",
+            "{\"text\":\"x\",\"options\":{\"importance\":\"HIGH\",\"readReceipt\":false,\"noReactions\":false,\"replyTo\":\"\"}}",
+            "{\"text\":\"x\",\"options\":{\"importance\":\"high\\r\\nBcc: x@y.z\"}}",
+            /* an automatic reply never carries them */
+            "{\"text\":\"x\",\"autoReply\":true,\"options\":{\"importance\":\"high\",\"readReceipt\":true,\"noReactions\":true,\"replyTo\":\"a@b.c\"}}",
+        };
+        for (size_t i = 0; i < sizeof none / sizeof none[0]; i++) {
+            m = compose_json(none[i], NULL, 0, &natt, err, &len);
+            CHECK(m && !strstr(m, "Importance:") && !strstr(m, "X-Priority:") && !strstr(m, "Disposition-Notification-To:") && !strstr(m, "x-ms-reactions:") &&
+                  !strstr(m, "Reply-To:") && !strstr(m, "Bcc:"));
+            free(m);
+        }
+        /* Reply-To: one address that passes compose_email_ok, or nothing; no header smuggled in */
+        static const char *const badrt[] = {
+            "a@b.c\\r\\nBcc: evil@x.y", "a@b.c\\nX-Evil: 1", "a@b.c, d@e.f", "a b@c.d", "<a@b.c>", "a@b@c", "noat", "a@b.c\\u0007", "\\\"a\\\"@b.c", "a@b.c;d@e.f",
+            "a@b.c\\t", " a@b.c", "a@b.c\\\\",
+        };
+        for (size_t i = 0; i < sizeof badrt / sizeof badrt[0]; i++) {
+            char js[400];
+            snprintf(js, sizeof js, "{\"text\":\"x\",\"options\":{\"replyTo\":\"%s\",\"readReceipt\":true}}", badrt[i]);
+            m = compose_json(js, NULL, 0, &natt, err, &len);
+            CHECK(m && !strstr(m, "Reply-To:") && !strstr(m, "Bcc:") && !strstr(m, "X-Evil") && !strstr(m, "evil@"));
+            /* the read receipt is the sender's own address whatever the request says */
+            CHECK(HAS(m, "\r\nDisposition-Notification-To: <ana@example.org>\r\n"));
+            free(m);
+        }
+        {
+            char js[700], longa[320];
+            memset(longa, 'a', 300);
+            memcpy(longa + 300, "@b.c", 5);
+            snprintf(js, sizeof js, "{\"text\":\"x\",\"options\":{\"replyTo\":\"%s\"}}", longa);
+            m = compose_json(js, NULL, 0, &natt, err, &len);
+            CHECK(m && !strstr(m, "Reply-To:"));
+            free(m);
+        }
+        /* the delivery receipt: asked by the request's options or by an outbox entry's "dsn", strictly a true */
+        static const struct { const char *js; int want; } dsn[] = {
+            { "{\"options\":{\"deliveryReceipt\":true}}", 1 }, { "{\"dsn\":true}", 1 }, { "{}", 0 }, { "{\"options\":{\"deliveryReceipt\":false}}", 0 },
+            { "{\"options\":{\"deliveryReceipt\":\"true\"}}", 0 }, { "{\"options\":{\"deliveryReceipt\":1}}", 0 }, { "{\"options\":[true]}", 0 },
+            { "{\"dsn\":\"yes\"}", 0 }, { "{\"dsn\":1}", 0 }, { "{\"options\":null,\"dsn\":null}", 0 }, { "{\"deliveryReceipt\":true}", 0 },
+        };
+        for (size_t i = 0; i < sizeof dsn / sizeof dsn[0]; i++) {
+            JDoc d;
+            CHECK(!json_parse(dsn[i].js, strlen(dsn[i].js), &d, NULL, 0));
+            CHECK(compose_wants_dsn(d.root) == dsn[i].want);
+            json_free(&d);
+        }
+        /* ... and only where EHLO offers DSN as a keyword of its own */
+        CHECK(compose_smtp_cap("smtp.example Hello\r\nSIZE 157286400\r\nDSN\r\nAUTH LOGIN XOAUTH2\r\n", "DSN"));
+        CHECK(compose_smtp_cap("x\r\ndsn\r\n", "DSN") && compose_smtp_cap("DSN", "DSN") && compose_smtp_cap("a\nDSN extra\n", "DSN"));
+        CHECK(!compose_smtp_cap("smtp.example Hello\r\nSIZE 1\r\nAUTH LOGIN\r\n", "DSN") && !compose_smtp_cap("", "DSN"));
+        CHECK(!compose_smtp_cap("x\r\nDSNX\r\nXDSN\r\nAUTH DSN\r\n", "DSN") && !compose_smtp_cap("mail.dsn.example Hello\r\n", "DSN"));
+#undef HAS
+    }
 }
 
 /* ---- the outbox and follow-ups (outbox.c) ---- */
@@ -2083,6 +2168,21 @@ static void test_outbox(void) {
     CHECK(outbox_entry_write(&b, "w1", 1800000000000.0, "<x@y>", rq.root, raw, sizeof raw - 1, json_get(rq.root, "src"), 1, 0) == 0);
     OutboxEntry e;
     CHECK(outbox_entry_parse(b.p, b.n, &e) == 0);
+    /* the ribbon's delivery receipt is kept with a held message, and only when it was asked */
+    CHECK(e.doc.mem && !compose_wants_dsn(e.env));
+    {
+        const char *rq2 = "{\"to\":[{\"email\":\"a@example.org\"}],\"subject\":\"s\",\"options\":{\"deliveryReceipt\":true,\"importance\":\"high\"}}";
+        JDoc r2;
+        JBuf b2;
+        OutboxEntry e2;
+        jb_init(&b2);
+        CHECK(!json_parse(rq2, strlen(rq2), &r2, NULL, 0));
+        CHECK(outbox_entry_write(&b2, "w1", 1, "<x@y>", r2.root, raw, sizeof raw - 1, NULL, 1, 0) == 0);
+        CHECK(outbox_entry_parse(b2.p, b2.n, &e2) == 0);
+        if (e2.doc.mem) { CHECK(compose_wants_dsn(e2.env) && json_bool(e2.env, "dsn", 0) == 1 && !json_get(e2.env, "options")); outbox_entry_free(&e2); }
+        json_free(&r2);
+        jb_free(&b2);
+    }
     if (e.doc.mem) {
         CHECKS(e.acct, "w1");
         CHECK(e.send_at == 1800000000000.0 && e.hold && e.atts == 0 && e.rawlen == sizeof raw - 1 && !memcmp(e.raw, raw, e.rawlen));

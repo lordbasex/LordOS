@@ -124,6 +124,7 @@ static void env_extras(JBuf *b, const JVal *m) {
         jb_str(b, df);
     }
     if (json_bool(m, "noSent", 0)) jb_raw(b, ",\"noSent\":true");
+    if (compose_wants_dsn(m)) jb_raw(b, ",\"dsn\":true");        /* the ribbon's delivery receipt, asked at the SMTP step */
     const JVal *fu = json_get(m, "followUp");
     double due = json_num(fu, "due", 0);
     if (fu && fu->type == J_OBJ && ms_ok(json_get(fu, "due"))) jb_printf(b, ",\"followUp\":{\"due\":%.0f,\"resend\":%s}", floor(due), json_bool(fu, "resend", 0) ? "true" : "false");

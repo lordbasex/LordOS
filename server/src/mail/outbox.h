@@ -4,7 +4,7 @@
  *
  * Files under the cache folder:
  *   outbox/<n>.json      {"acct","sendAt"(ms),"msgid","hold","atts","env":{subject,to,cc,bcc,original,draftUid,
- *                         draftFolder,noSent,followUp},"src":{…}?,"raw":"…"}       n in [0, OUTBOX_MAX)
+ *                         draftFolder,noSent,dsn,followUp},"src":{…}?,"raw":"…"}       n in [0, OUTBOX_MAX)
  *   followup/<n>.json    {"acct","msgid","subject","to":["a@b"],"due"(ms),"resend","env":{to,cc,bcc}?}
  *   followup/<n>.eml     the delivered message, when resend                         n in [0, FOLLOWUP_MAX) */
 #ifndef LORD_MAIL_OUTBOX_H

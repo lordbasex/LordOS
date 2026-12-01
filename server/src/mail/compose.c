@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/random.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -85,6 +86,44 @@ static void addr_hdr(JBuf *b, const char *name, const JVal *list) {
         first = 0;
     }
     if (!first) jb_raw(b, "\r\n");
+}
+
+/* The compose ribbon's options (Mail: Importance, receipts, reactions, Reply-To): m.options =
+ * { importance: "high" | "low", readReceipt: bool, deliveryReceipt: bool, noReactions: bool, replyTo: "a@b" }.
+ * Every value is checked here and only fixed header text or an address that passed compose_email_ok is written: a
+ * value of another type, an unknown importance or a bad address writes nothing, and unknown keys are ignored. The
+ * read-receipt request names the sender's own address (the From line's), never one from the request. */
+static const JVal *options_of(const JVal *m) {
+    const JVal *o = json_get(m, "options");
+    return o && o->type == J_OBJ ? o : NULL;
+}
+
+int compose_wants_dsn(const JVal *m) {
+    const JVal *o = options_of(m);
+    return json_bool(m, "dsn", 0) == 1 || (o && json_bool(o, "deliveryReceipt", 0) == 1);
+}
+
+/* EHLO's answer (its lines one after another, each ending in LF) offers kw: a line's whole first word, in any case */
+int compose_smtp_cap(const char *caps, const char *kw) {
+    size_t kl = strlen(kw);
+    for (const char *l = caps; l && *l;) {
+        if (!strncasecmp(l, kw, kl) && (l[kl] == '\r' || l[kl] == '\n' || l[kl] == ' ' || !l[kl])) return 1;
+        l = strchr(l, '\n');
+        if (l) l++;
+    }
+    return 0;
+}
+
+static void options_hdrs(JBuf *b, const char *email, const JVal *m) {
+    const JVal *o = options_of(m);
+    if (!o) return;
+    const char *rt = json_str(o, "replyTo");
+    if (rt && compose_email_ok(rt)) jb_printf(b, "Reply-To: <%s>\r\n", rt);
+    const char *imp = json_str(o, "importance");
+    if (imp && !strcmp(imp, "high")) jb_raw(b, "Importance: high\r\nX-Priority: 1 (Highest)\r\n");
+    else if (imp && !strcmp(imp, "low")) jb_raw(b, "Importance: low\r\nX-Priority: 5 (Lowest)\r\n");
+    if (json_bool(o, "readReceipt", 0) == 1) jb_printf(b, "Disposition-Notification-To: <%s>\r\n", email);
+    if (json_bool(o, "noReactions", 0) == 1) jb_raw(b, "x-ms-reactions: disallow\r\n");
 }
 
 static void text_part(JBuf *b, const char *type, const char *text, const char *extra_params) {
@@ -230,6 +269,7 @@ char *compose_build(const char *full_name, const char *email, const JVal *m, con
     if (irt && *irt && !strpbrk(irt, "\r\n")) jb_printf(&b, "In-Reply-To: %.*s\r\n", 998, irt);
     if (refs && *refs && !strpbrk(refs, "\r\n")) jb_printf(&b, "References: %.*s\r\n", 3000, refs);
     jb_raw(&b, "MIME-Version: 1.0\r\nX-Mailer: LordOS Mail\r\n");
+    if (!json_bool(m, "autoReply", 0)) options_hdrs(&b, email, m);
     /* (stage 6) an automatic reply says so (RFC 3834), so the other side's software doesn't answer it */
     if (json_bool(m, "autoReply", 0)) jb_raw(&b, "Auto-Submitted: auto-replied\r\nX-Auto-Response-Suppress: All\r\n");
     char bm[64], br[64], ba[64];
