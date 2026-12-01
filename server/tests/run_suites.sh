@@ -745,6 +745,7 @@ EOF
     if have node; then run "mail-lumo-command-test (apps/mail/commandmodel.js, the Lumo command panel)" node tests/mail_lumo_command_test.mjs; fi
     if have node; then run "mail-rules-model-test (apps/mail/rulesmodel.js, sdk/mailfocusmodel.js: rules, unsubscribe and focus mode)" node tests/mail_rules_model_test.mjs; fi
     if have node; then run "mail-tools-model-test (apps/mail/toolsmodel.js, Mail stage 7: screener, receipts, snooze, quick steps, palette)" node tests/mail_tools_model_test.mjs; fi
+    if have node; then run "mail-merge-model-test (apps/mail/mergemodel.js, the ribbon's mail merge: CSV, placeholders, copies, the run)" node tests/mail_merge_model_test.mjs; fi
     if have node; then run "mail-safety-data-test (server/src/mail/safety_data.h up to date)" node ../tools/gen-mail-safety.mjs --check; fi
     # (0.8.9.6.4) the HTML table model over the synthetic newsletters of tests/mail_html/ (needs build/mail-test)
     if have node; then run "mail-html-layout-test (apps/mail/htmllayout.js)" node tests/mail_html_layout_test.mjs; fi
@@ -1127,6 +1128,7 @@ EOF
         # a draft never loses text: the copy on this computer, the server, a failed save, closing, what Mail offers when it opens
         run "mail-draft-scene (apps/mail/Compose.jsx, Recovered.jsx, draftstore.js)" node tests/textfield_menu_test.mjs mail_draft_scene.mjs
         run "mail-draw-scene (apps/mail/DrawCanvas.jsx, ribbon/draw.jsx: the drawing canvas)" node tests/textfield_menu_test.mjs mail_draw_scene.mjs
+        run "mail-merge-scene (apps/mail/MailMerge.jsx, ribbon/merge.jsx: the mail merge sheet)" node tests/textfield_menu_test.mjs mail_merge_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore
         run "backup-restore-scene (apps/backup/index.jsx, sdk Button)" node tests/textfield_menu_test.mjs backup_restore_scene.mjs
     else skip "notes-editor-scene" "node and the repository's node_modules (npm install)"; fi
