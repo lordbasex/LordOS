@@ -12,6 +12,80 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Mail: the compose ribbon, with everything a mail editor is expected to have** (maintainer's request on 2026-12-01
+  after trying 0.8.9.6.4~ws196: "the bar has the basics; it lacks tables and a lot of things people use"; docs/MAIL.md
+  "The compose ribbon"). In development.
+  - **Two layouts, chosen with "Change layout":** the Single-line bar (one row, the most used commands, the rest
+    behind "More commands") and the Classic ribbon (tabs: Message, Insert, Format text, Draw, Options). The choice is
+    kept per user. Every command
+    is one object in `apps/mail/ribbon/registry.js` (id, tab, group, kind, enabled, active, run), so both layouts and
+    the overflow menu draw the same list.
+  - **Tables** in HTML mode: a size picker (up to 20 columns by 200 rows), insert and delete rows and columns, header
+    row, delete table; Tab moves between cells. One paragraph per cell, equal column widths. Sent as a real `<table>`.
+  - **More formats:** subscript, superscript, grow and shrink the font, justify, line spacing, text direction, clear
+    formats and the format painter.
+  - **Emoji picker** with search, **quick parts** (pieces of text kept on this computer and inserted by name), and
+    pictures with their **alternative text**.
+  - **Draw:** a canvas with pen, highlighter and eraser, colors and widths, undo; Save as Picture works. Inserting the
+    drawing straight into the message waits for a broker verb that is not approved yet.
+  - **Check Accessibility:** a panel that lists what would be hard to read with a screen reader or low vision
+    (pictures without alternative text, low-contrast and very small text, tables without a header row, long bare
+    addresses, among others, `apps/mail/a11ymodel.js`), selects the place of each and fixes the mechanical ones.
+  - **Download** the draft as `.eml`, `.html` or `.txt`. Print is shown disabled: isolated apps have no printing yet.
+  - **Mail merge:** one message per person of a pasted list (rows of a spreadsheet or CSV), with fields in the
+    subject and text, a replacement for empty cells, a preview per person and a count to confirm before sending; with
+    Encrypted on, people whose key Mail doesn't have are held back. Choosing a CSV file is not possible from the isolated app
+    yet; paste works.
+  - **Options:** Importance high or low (`Importance`, `X-Priority`), ask for a read receipt
+    (`Disposition-Notification-To`, always the account's own address), ask for a delivery receipt (SMTP DSN, when the
+    server offers it), no reactions (`x-ms-reactions: disallow`), Reply-To, and which header rows show (Cc, Bcc,
+    Reply-To). Mail never answers a read-receipt request by itself.
+  - Tests: `mail-ribbon-model-test`, `mail-ribbon-insert-test`, `mail-ribbon-options-test`, `mail-a11y-model-test`,
+    `mail-draw-model-test`, `mail-merge-model-test`, and the scenes `mail-ribbon-scene`, `mail-editor-table-scene`,
+    `mail-draw-scene`, `mail-merge-scene`.
+- **Mail: panes you can size and hide, and a second layout** (maintainer's request on 2026-12-01; docs/MAIL.md "Panes
+  and layouts"). The folder pane and the message list are resized by dragging their edge; each has a minimum computed
+  from what it has to show (the folder pane's longest standard row; the list's avatar, sender, marks and date), not a
+  fixed number. The folder pane hides and comes back with a button. Settings → General → Appearance → Layout chooses
+  **Three panes** (as before) or **List (Columns)**: one grid with columns for marks, sender, subject and preview,
+  labels, attachment and date; columns resize, and a click on a header sorts. Tests: `mail-layout-model-test`,
+  `mail-layout-scene`.
+- **Mail: the rail of icons stays at the side in the Mail view** (maintainer's request: "as in Calendar"). Mail,
+  Calendar, Contacts, Tasks and "…" are a 52 px column in every view; the folder pane sits beside it.
+- **Mail: pin, flag, labels, and Lumo labelling new mail** (maintainer's requests on 2026-12-01; docs/MAIL.md "Labels").
+  In development.
+  - **The message menu** (right click, the row's "…" and the reading pane) is one list everywhere
+    (`labelsmodel.js` `messageMenu`): Reply, Reply All, Forward, Archive, Move, Move to Focused / Other, Flag, Labels,
+    Pin, Snooze and the rest. Under the pointer a row shows quick buttons for flag, pin, archive and
+    delete.
+  - **Pin** keeps a message at the top of its list. **Labels** have a name, a color and an icon; up to 38. The
+    defaults: Sales, Leads, New contact, Customers, Suppliers, Invoices and payments, Support, Personal,
+    Newsletters, Notifications, To do, Waiting for reply, Scam, Spam. Settings → Labels adds, renames, recolors and
+    removes them. Where the server keeps keywords they sync as IMAP keywords; where it doesn't (Outlook.com), pins and
+    labels are kept on this computer.
+  - **Lumo labels a message** on request (the closed command `label` in `server/src/llm/writing.c`: Lumo answers with
+    one of the label names it was given, nothing else).
+  - **Settings → Labels → "Lumo analyses new mail"**, off by default: with Lumo's model installed, each message that
+    arrives is given to Lumo once and gets the labels ticked "Lumo applies it". It runs on this computer while Mail is
+    open or minimized. Scam and Spam only mark the message: nothing is moved or deleted.
+  - **A spoken alert for chosen labels ("Tell me aloud"):** with Mail minimized, when new mail got one of the labels
+    you ticked, LordOS's voice says how many arrived and under which labels. The
+    sentence never contains the sender, the subject or the text of a message.
+  - Tests: `mail-labels-model-test` and new cases in `mail-test` and `mail-window-scene`.
+- **Terminal: export profiles, "Other actions" and an SSH form** (maintainer's request on 2026-12-01; docs/TERMINAL.md
+  "Exporting and importing profiles" and "The SSH form").
+  - **Export** the selected profiles, every profile, or every profile with a tag (right click on the tag). The file is
+    JSON (`"format": "lordos-terminal-profiles", "version": 1`); Import takes it back in the same place as before, and
+    refuses what it doesn't know: unknown fields are dropped, rules and key actions are checked against the lists of
+    what a profile may hold.
+  - **Other actions** under the profile list gathers import, export and the actions on the selected profiles. An
+    import says how many of its profiles run a command when opened, and asks what to do with the ones already here
+    (skip, replace, keep both).
+  - **Form | Command** switch at the top of a profile's General page (Command is the default, as before). The form has
+    protocol, user, host, port, sign-in (ask for the password or an SSH key file) and the options StrictHostKeyChecking, UserKnownHostsFile, ServerAliveInterval
+    and ServerAliveCountMax; it writes the same command line the Command mode shows, switching mode saves what was
+    typed, and a command the form has no field for (a pipe, a remote command, more than one line) stays as text. The form keeps no password: the Passwords bar offers it as before.
+  - Tests: `terminal-sshform-test`, `terminal-profilexport-test`, `terminal-prefs-scene`.
 - **Mail: a reply keeps the original's look, the mode is called HTML, and Mail has its own Appearance** (maintainer's
   requests on 2026-12-01 after trying 0.8.9.6.4~ws196; docs/MAIL.md "The original, as it looked" and "Appearance").
   - **Reply, Reply All and Forward in HTML mode keep the original as it looked.** Before, the original was flattened to
