@@ -33,7 +33,15 @@ void cc_init(int m, const uint8_t *key) {
     else explicit_bzero(K, sizeof K);
 }
 
-int cc_mode(void) { return mode; }
+/* the key that came late (MQ_CACHEKEY): only out of CC_LOCKED, the key before the mode */
+int cc_unlock(int m, const uint8_t *key) {
+    if (mode != CC_LOCKED || (m != CC_KEY && m != CC_PLAIN) || (m == CC_KEY && !key)) return -1;
+    if (m == CC_KEY) memcpy(K, key, 32);
+    __atomic_store_n(&mode, m, __ATOMIC_SEQ_CST);
+    return 0;
+}
+
+int cc_mode(void) { return __atomic_load_n(&mode, __ATOMIC_SEQ_CST); }
 const char *cc_state(void) { return mode == CC_KEY ? "encrypted" : mode == CC_LOCKED ? "locked" : "plain"; }
 
 int cc_excluded(const char *rel) { return !strncmp(rel, "att/", 4); }

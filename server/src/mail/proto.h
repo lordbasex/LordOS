@@ -24,6 +24,9 @@ enum {
                          * / {"error":…}, + the job's output as a sealed memfd */
     MQ_IMPORTRES,       /* reply to MR_IMPORT: {"count","skipped","next","done"} or {"error"} (mailimpp.h, read strictly by
                          * lord-server) + a sealed memfd of frames */
+    MQ_CACHEKEY,        /* the cache key that could not come with MQ_INIT (the keyring was locked or not answering yet):
+                         * {} + the key's sealed memfd, or {"cacheKey":"none"}; from lord-server's own code only, and
+                         * taken only by a lord-maild whose cache is still locked */
 };
 
 /* lord-maild → lord-server */

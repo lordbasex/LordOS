@@ -455,6 +455,7 @@ static int enc_detect(const MimeMsg *mm, int *part) {
 }
 
 static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, Open *o);
+static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, char *raw, size_t len);
 
 void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
     char rel[800];
@@ -468,6 +469,22 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
     size_t len;
     char *raw = fs_read(rel, &len, (size_t)64 << 20);
     if (!raw) { reply_err(id, "not-cached", ""); return; }
+    open_raw(id, a, f, uid, fname, flags, raw, len);
+}
+
+/* A message that was downloaded but could not be kept (imap.c fetch_body: the cache's key hasn't come yet): shown from
+ * memory, as the open message it becomes. raw (NUL-terminated) is taken. */
+void msg_open_mem(uint32_t id, Account *a, Folder *f, uint32_t uid, char *raw, size_t len) {
+    pthread_mutex_lock(&G);
+    Msg *meta = store_msg(f, uid);
+    uint32_t flags = meta ? meta->flags : 0;
+    char fname[512];
+    snprintf(fname, sizeof fname, "%s", f->name);
+    pthread_mutex_unlock(&G);
+    open_raw(id, a, f, uid, fname, flags, raw, len);
+}
+
+static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, char *raw, size_t len) {
     pthread_mutex_lock(&open_mu);
     Open *o = open_find(a->id, fname, uid);
     if (!o) {

@@ -110,7 +110,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **The cache encrypted at rest:** every file lord-maild keeps (indexes, messages, calendars, contacts, the outbox) is sealed with
     AES-256-GCM under a key kept in the session keyring (sealed owner `mail-cache`, refused to every app); the file's path is bound
     in. An older plain cache is sealed in the background at the first start. With the keyring locked nothing is written in plain
-    text (the cache lives in memory for that session); Settings → Import & export says which state it is in. Opened attachments
+    text (the cache lives in memory); lord-server keeps asking the keyring and hands the key over as soon as it opens, and a
+    message opened meanwhile is downloaded and shown from memory (maintainer's report on ws196: lord-maild started 3 s after the
+    login, before the keyring opened, stayed locked for the whole session and answered "not downloaded yet and the server can't be
+    reached" for every new message). Settings → Import & export says which state it is in. Opened attachments
     (`att/`) stay plain: another program reads them by path.
   - **Sorting:** the screener (a first message from an unknown sender waits in "To Approve"; Approve or Block from its menu), the
     receipts box, VIP senders, Snooze (later today, tomorrow, this weekend, next week; the message comes back unread), Reply later,

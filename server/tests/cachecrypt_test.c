@@ -50,6 +50,19 @@ int main(void) {
     cc_init(CC_KEY, k);
     char *s2 = cc_seal("acct/f/x/index", msg, n, &sl);
     CHECK(s2 && memcmp(s, s2, sl), "fresh nonce");
+    free(c);
+    /* the key that comes late (MQ_CACHEKEY): only out of "locked", and then what an earlier session sealed opens */
+    CHECK(cc_unlock(CC_KEY, k2) && cc_unlock(CC_PLAIN, NULL), "a late key changes nothing once there is a key");
+    cc_init(CC_PLAIN, NULL);
+    CHECK(cc_unlock(CC_KEY, k) && !strcmp(cc_state(), "plain"), "nor a plain cache");
+    cc_init(CC_LOCKED, NULL);
+    CHECK(cc_unlock(CC_KEY, NULL) && cc_unlock(CC_LOCKED, NULL) && !strcmp(cc_state(), "locked"), "locked: no key, no unlock");
+    CHECK(!cc_unlock(CC_KEY, k) && !strcmp(cc_state(), "encrypted"), "locked: the late key unlocks");
+    c = malloc(sl + 1);
+    memcpy(c, s, sl);
+    CHECK(!cc_open("acct/f/x/index", c, sl, &pl) && pl == n && !memcmp(c, msg, n), "and opens what was sealed before");
+    cc_init(CC_LOCKED, NULL);
+    CHECK(!cc_unlock(CC_PLAIN, NULL) && !strcmp(cc_state(), "plain"), "locked: \"no keyring\" makes it plain");
     free(s); free(s2); free(c);
     printf("cachecrypt-test: %d/%d checks passed\n", checks - fails, checks);
     return fails ? 1 : 0;

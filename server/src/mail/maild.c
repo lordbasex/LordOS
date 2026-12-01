@@ -1007,6 +1007,35 @@ int main(void) {
             if (q.json) explicit_bzero(q.json, q.len);
             break;
         }
+        case MQ_CACHEKEY: {
+            /* from lord-server's own code only (mailc.c): the cache key that wasn't there at the start. Until it comes
+             * nothing is written, so no message body can be kept; with it every account syncs again. */
+            uint8_t key[32];
+            int got = q.nfds == 1 && q.fds[0] >= 0 && pread(q.fds[0], key, sizeof key, 0) == (ssize_t)sizeof key, none = 0;
+            JDoc d;
+            if (!got && q.json && !json_parse(q.json, q.len, &d, NULL, 0)) {
+                const char *ck = json_str(d.root, "cacheKey");
+                none = ck && !strcmp(ck, "none");
+                json_free(&d);
+            }
+            if ((got || none) && !cc_unlock(got ? CC_KEY : CC_PLAIN, got ? key : NULL)) {
+                pthread_mutex_lock(&G);
+                for (int i = 0; i < naccounts; i++) {
+                    Account *a = accounts[i];
+                    if (!a || a->stop) continue;
+                    Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : J_SYNC_ALL, 0, 1);
+                    if (j) job_push(a, j);
+                }
+                pthread_mutex_unlock(&G);
+                JBuf b;
+                jb_init(&b);
+                jb_raw(&b, "{\"ev\":\"cache\",\"state\":"); jb_str(&b, cc_state());
+                jb_raw(&b, "}");
+                send_event(&b);
+            }
+            explicit_bzero(key, sizeof key);
+            break;
+        }
         case MQ_CONFIG: {
             JDoc d;
             if (q.json && !json_parse(q.json, q.len, &d, NULL, 0)) {

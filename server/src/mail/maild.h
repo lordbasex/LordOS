@@ -166,6 +166,7 @@ Job *job_pop(Account *a);
 enum { CC_PLAIN = 0, CC_KEY = 1, CC_LOCKED = 2 };
 #define CC_OVERHEAD 32                              /* "LMC1" + nonce 12 + tag 16 */
 void  cc_init(int mode, const uint8_t *key);
+int   cc_unlock(int mode, const uint8_t *key);       /* out of CC_LOCKED only (MQ_CACHEKEY); 0 done */
 int   cc_mode(void);
 const char *cc_state(void);                         /* "encrypted" | "locked" | "plain" */
 int   cc_excluded(const char *rel);
@@ -307,6 +308,7 @@ int  smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const
 /* ---- opening a message (msgview.c) ---- */
 void msg_open_json(uint32_t id, const JVal *args);           /* may queue a body fetch */
 void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid);
+void msg_open_mem(uint32_t id, Account *a, Folder *f, uint32_t uid, char *raw, size_t len);   /* not kept on disk; raw taken */
 void msg_attachment(uint32_t id, const JVal *args);
 void msg_image(uint32_t id, const JVal *args);
 void msg_invite(uint32_t id, const JVal *args);

@@ -858,6 +858,42 @@ static int mkdirs(const char *p, mode_t mode) {
     return mkdir(tmp, mode) && errno != EEXIST ? -1 : 0;
 }
 
+/* The cache key that could not go with MQ_INIT (the keyring was locked, or lord-vault wasn't answering yet, as right
+ * after the login): asked again, every 2 s for the first minute and every 15 s after that, and sent as MQ_CACHEKEY.
+ * Until then lord-maild writes nothing (never plain text), so it can't keep a message's body. One thread per start of
+ * lord-maild; it ends with the key, with "no keyring", or when that lord-maild is gone. */
+static pthread_mutex_t ck_mu = PTHREAD_MUTEX_INITIALIZER;
+static unsigned ck_gen;
+
+static int cache_key_fd(const uint8_t ck[32]) {
+    int kfd = memfd_create("lord-maild-cachekey", MFD_CLOEXEC | MFD_ALLOW_SEALING);
+    if (kfd >= 0 && (write(kfd, ck, 32) != 32 || fcntl(kfd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL))) { close(kfd); kfd = -1; }
+    return kfd;
+}
+
+static void *cache_key_loop(void *arg) {
+    unsigned gen = (unsigned)(uintptr_t)arg;
+    for (int n = 0;; n++) {
+        struct timespec ts = { n < 30 ? 2 : 15, 0 };
+        nanosleep(&ts, NULL);
+        pthread_mutex_lock(&ck_mu);
+        int stale = gen != ck_gen;
+        pthread_mutex_unlock(&ck_mu);
+        pthread_mutex_lock(&mu);
+        int run = running;
+        pthread_mutex_unlock(&mu);
+        if (stale || !run) return NULL;
+        uint8_t ck[32];
+        int kr = mail_cache_key(ck), sent = -1;
+        if (kr == MC_KEY) {
+            int kfd = cache_key_fd(ck);
+            if (kfd >= 0) { sent = send_msg(MQ_CACHEKEY, 0, "{}", kfd); close(kfd); }
+        } else if (kr == MC_NOKEYRING) sent = send_msg(MQ_CACHEKEY, 0, "{\"cacheKey\":\"none\"}", -1);
+        explicit_bzero(ck, sizeof ck);
+        if (!sent) return NULL;
+    }
+}
+
 int mail_start(void) {
     pthread_mutex_lock(&mu);
     int r = running;
@@ -915,11 +951,9 @@ int mail_start(void) {
     /* the cache key (mailcache.c, Mail stage 7): a sealed memfd lord-maild reads once; without it, why not */
     uint8_t ck[32];
     int kr = mail_cache_key ? mail_cache_key(ck) : MC_NOKEYRING, kfd = -1;     /* weak: the test programs have no keyring */
-    if (kr == MC_KEY) {
-        kfd = memfd_create("lord-maild-cachekey", MFD_CLOEXEC | MFD_ALLOW_SEALING);
-        if (kfd >= 0 && (write(kfd, ck, sizeof ck) != (ssize_t)sizeof ck || fcntl(kfd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL))) { close(kfd); kfd = -1; }
-    }
+    if (kr == MC_KEY) kfd = cache_key_fd(ck);
     explicit_bzero(ck, sizeof ck);
+    int key_later = kfd < 0 && kr != MC_NOKEYRING;
     if (kfd < 0) { jb_raw(&b, ",\"cacheKey\":"); jb_str(&b, kr == MC_NOKEYRING ? "none" : "locked"); }
     jb_raw(&b, "}");
     free(cfg);
@@ -938,6 +972,13 @@ int mail_start(void) {
     running = 1;
     pthread_mutex_unlock(&mu);
     if (pthread_create(&thread, NULL, loop, NULL)) { pthread_mutex_lock(&mu); running = 0; pthread_mutex_unlock(&mu); return -1; }
+    pthread_mutex_lock(&ck_mu);
+    unsigned gen = ++ck_gen;
+    pthread_mutex_unlock(&ck_mu);
+    if (key_later) {
+        pthread_t kt;
+        if (!pthread_create(&kt, NULL, cache_key_loop, (void *)(uintptr_t)gen)) pthread_detach(kt);
+    }
     return 0;
 }
 

@@ -717,7 +717,9 @@ static void on_body(Imap *im, IResp *r, void *u) {
     if (b && b->type == IV_STR && !bc->raw) { bc->raw = malloc(b->n + 1); if (bc->raw) { memcpy(bc->raw, b->s, b->n); bc->raw[b->n] = 0; bc->len = b->n; } }
 }
 
-static int fetch_body(Imap *im, Folder *f, uint32_t uid) {
+/* 0 kept; 1 no such message; -1 the connection; -2 downloaded but not kept (the cache refuses to write: its key hasn't
+ * come yet, or the disk): then the message is handed to *keep when the caller asked, to be shown from memory. */
+static int fetch_body(Imap *im, Folder *f, uint32_t uid, char **keep, size_t *keep_len) {
     if (select_folder(im, f->name, NULL, 0)) return -1;
     BodyCtx bc = { 0 };
     int r = cmd(im, on_body, &bc, "UID FETCH %u (BODY.PEEK[])", uid);
@@ -742,8 +744,9 @@ static int fetch_body(Imap *im, Folder *f, uint32_t uid) {
     store_save(im->a, f);
     pthread_mutex_unlock(&G);
     free(text);
-    free(bc.raw);
-    return ok ? 0 : -1;
+    if (!ok && keep) { *keep = bc.raw; *keep_len = bc.len; }
+    else free(bc.raw);
+    return ok ? 0 : -2;
 }
 
 /* ---- import and export (Mail stage 7, mailimpd.c) ---- */
@@ -976,12 +979,16 @@ static void run_job(Imap *im, Job *j) {
         int have_body = m && m->body;
         pthread_mutex_unlock(&G);
         if (!f || !m) { if (j->req) reply_err(j->req, "not-found", ""); break; }
-        if (!have_body) r = fetch_body(im, f, j->uid);
+        char *mem = NULL;
+        size_t mem_len = 0;
+        if (!have_body) r = fetch_body(im, f, j->uid, j->req ? &mem : NULL, &mem_len);
         if (j->req) {
             if (r == 0) msg_open_cached(j->req, a, f, j->uid);
-            else reply_err(j->req, r < 0 ? "offline" : "not-found", im->text);
+            else if (r == -2 && mem) { msg_open_mem(j->req, a, f, j->uid, mem, mem_len); mem = NULL; }
+            else reply_err(j->req, r == -1 ? "offline" : r == -2 ? "store" : "not-found", im->text);
         }
-        if (r > 0) r = 0;
+        free(mem);
+        if (r > 0 || r == -2) r = 0;            /* not the connection's fault */
         break;
     }
     case J_FLAGS: {
@@ -1125,7 +1132,7 @@ static void run_job(Imap *im, Job *j) {
             if (m && m->from_email) snprintf(from, sizeof from, "%s", m->from_email);
             pthread_mutex_unlock(&G);
             if (!m) continue;
-            if (!have_b && fetch_body(im, f, uids[i])) continue;
+            if (!have_b && fetch_body(im, f, uids[i], NULL, NULL)) continue;
             char rel[800];
             size_t rl;
             store_body_path(a, f, uids[i], rel, sizeof rel);
