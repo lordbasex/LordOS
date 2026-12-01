@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo-nun funksiyaları: {list} və Monitordakı “Lumo ilə araşdır”",
   "brain.tryNeeds": "Sınamaq üçün Yazı və ya Sentinela-nı yandırın.",
   "panel.tip4b": "İpucu: Qwen3 4B modeli 1.7B-dən daha yaxşı təkmilləşdirir və tərcümə edir (Parametrlər → Süni intellekt → Beyin).",
-  "settings.terminal": "Terminalda da var: lumo correct \"mətn\", lumo translate en \"mətn\" (lumo --help)."
+  "settings.terminal": "Terminalda da var: lumo correct \"mətn\", lumo translate en \"mətn\" (lumo --help).",
+  "action.formal": "Daha rəsmi et",
+  "action.friendly": "Daha səmimi et",
+  "action.answer": "Hər suala cavab ver"
 }

@@ -26,5 +26,8 @@
   "brain.usedBy": "ฟังก์ชันของ Lumo: {list} และ “ตรวจสอบด้วย Lumo” ใน Monitor",
   "brain.tryNeeds": "หากต้องการลอง ให้เปิดการเขียนหรือ Sentinela",
   "panel.tip4b": "เคล็ดลับ: โมเดล Qwen3 4B ปรับปรุงและแปลได้ดีกว่า 1.7B (การตั้งค่า → AI → สมอง)",
-  "settings.terminal": "ใช้ในเทอร์มินัลได้ด้วย: lumo correct \"ข้อความ\", lumo translate en \"ข้อความ\" (lumo --help)"
+  "settings.terminal": "ใช้ในเทอร์มินัลได้ด้วย: lumo correct \"ข้อความ\", lumo translate en \"ข้อความ\" (lumo --help)",
+  "action.formal": "ทำให้เป็นทางการขึ้น",
+  "action.friendly": "ทำให้เป็นกันเองขึ้น",
+  "action.answer": "ตอบทุกคำถาม"
 }

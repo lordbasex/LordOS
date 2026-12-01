@@ -500,7 +500,12 @@ typedef struct {
     const char *ids[64]; int nids;  /* unified: only these accounts (0: all) */
     int threaded, label;
     const char *filter;             /* all, unread, flagged, att, focused, other */
+    /* (stage 4) the senders the person moved to Focused / to Other (the app's lumo.json, Lumo.jsx): at most
+     * FOCUS_LEARN_MAX addresses each, and their hash in the view's key */
+    const JVal *fyes, *fno;
+    uint64_t fh;
 } Scope;
+#define FOCUS_LEARN_MAX 2000
 
 static int scope_acct(const Scope *sc, const Account *a) {
     if (!a || a->stop || strcmp(a->kind, "mail")) return 0;
@@ -512,7 +517,7 @@ static int scope_acct(const Scope *sc, const Account *a) {
 static int scope_folder(const Scope *sc, const Folder *f) { return sc->special[0] ? !strcmp(f->special, sc->special) : !strcmp(f->name, sc->folder); }
 static int focus_filter(const char *filter) { return filter && (!strcmp(filter, "focused") || !strcmp(filter, "other")); }
 
-static int filter_ok(const Msg *m, const char *filter, int label, const FocusSet *known) {
+static int filter_ok(const Msg *m, const char *filter, int label, const FocusSet *known, const FocusSet *yes, const FocusSet *no) {
     if (m->flags & F_DELETED) return 0;
     if (label && !(m->flags & (F_LABEL1 << (label - 1)))) return 0;
     if (!filter || !*filter || !strcmp(filter, "all")) return 1;
@@ -521,7 +526,7 @@ static int filter_ok(const Msg *m, const char *filter, int label, const FocusSet
     if (!strcmp(filter, "att")) return m->att != 0;
     if (focus_filter(filter)) {
         if (m->flags & F_PINNED) return !strcmp(filter, "focused");         /* a pinned message is always in Focused */
-        int fo = focus_is_focused(m->flags & F_BULK ? FOCUS_BULK : 0, m->from_email, known);
+        int fo = focus_decide(m->flags & F_BULK ? FOCUS_BULK : 0, m->from_email, known, yes, no);
         return !strcmp(filter, "focused") ? fo : !fo;
     }
     return 1;
@@ -586,8 +591,8 @@ static int build_view(const Scope *sc) {
     /* a long list of accounts: its hash (a truncated key could name two lists) */
     uint64_t ih = 1469598103934665603ull;
     for (int i = 0; i < sc->nids; i++) for (const char *c = sc->ids[i]; ; c++) { ih ^= (unsigned char)*c; ih *= 1099511628211ull; if (!*c) break; }
-    snprintf(key, sizeof key, "%s|%s|%s|%d|%s|%d|%016llx", sc->acct ? sc->acct : "", sc->folder ? sc->folder : "", sc->special, sc->threaded,
-             sc->filter ? sc->filter : "", sc->label, (unsigned long long)ih);
+    snprintf(key, sizeof key, "%s|%s|%s|%d|%s|%d|%016llx|%016llx", sc->acct ? sc->acct : "", sc->folder ? sc->folder : "", sc->special, sc->threaded,
+             sc->filter ? sc->filter : "", sc->label, (unsigned long long)ih, (unsigned long long)sc->fh);
     uint64_t ver = versions(sc);
     if (!strcmp(view.key, key) && view.ver == ver && view.e) return 0;
     free(view.e); free(view.g);
@@ -601,9 +606,19 @@ static int build_view(const Scope *sc) {
     }
     view.e = malloc((size_t)(cap ? cap : 1) * sizeof *view.e);
     if (!view.e) return -1;
-    FocusSet known;
+    FocusSet known, yes, no;
     focus_set_init(&known);
-    if (focus_filter(sc->filter)) known_senders(&known);
+    focus_set_init(&yes);
+    focus_set_init(&no);
+    if (focus_filter(sc->filter)) {
+        known_senders(&known);
+        int k = 0;
+        for (const JVal *x = sc->fyes && sc->fyes->type == J_ARR ? sc->fyes->kid : NULL; x && k < FOCUS_LEARN_MAX; x = x->next, k++)
+            if (x->type == J_STR && x->len < 255) focus_set_add(&yes, x->str);
+        k = 0;
+        for (const JVal *x = sc->fno && sc->fno->type == J_ARR ? sc->fno->kid : NULL; x && k < FOCUS_LEARN_MAX; x = x->next, k++)
+            if (x->type == J_STR && x->len < 255) focus_set_add(&no, x->str);
+    }
     for (int i = 0; i < naccounts; i++) {
         Account *a = accounts[i];
         if (!scope_acct(sc, a)) continue;
@@ -611,10 +626,12 @@ static int build_view(const Scope *sc) {
         for (int k = 0; fl && k < fl->n; k++) {
             Folder *f = fl->f[k];
             if (!scope_folder(sc, f)) continue;
-            for (int m = 0; m < f->n; m++) if (filter_ok(&f->msgs[m], sc->filter, sc->label, &known)) view.e[view.n++] = (Ent){ i, f, &f->msgs[m], 0 };
+            for (int m = 0; m < f->n; m++) if (filter_ok(&f->msgs[m], sc->filter, sc->label, &known, &yes, &no)) view.e[view.n++] = (Ent){ i, f, &f->msgs[m], 0 };
         }
     }
     focus_set_free(&known);
+    focus_set_free(&yes);
+    focus_set_free(&no);
     qsort(view.e, (size_t)view.n, sizeof *view.e, cmp_view);
     view.g = malloc((size_t)(view.n ? view.n : 1) * sizeof *view.g);
     if (!view.g) return -1;
@@ -676,6 +693,16 @@ void store_list_json(JBuf *b, const JVal *args) {
     sc.filter = json_str(args, "filter");
     sc.label = (int)json_num(args, "label", 0);
     if (sc.label < 0 || sc.label > 6) sc.label = 0;
+    sc.fyes = json_get(args, "focusYes");
+    sc.fno = json_get(args, "focusNo");
+    sc.fh = 1469598103934665603ull;
+    for (int w = 0; w < 2; w++) {
+        const JVal *l = w ? sc.fno : sc.fyes;
+        sc.fh = (sc.fh ^ (uint64_t)(w + 1)) * 1099511628211ull;
+        int k = 0;
+        for (const JVal *x = l && l->type == J_ARR ? l->kid : NULL; x && k < FOCUS_LEARN_MAX; x = x->next, k++)
+            if (x->type == J_STR && x->len < 255) for (const char *c = x->str; ; c++) { sc.fh ^= (unsigned char)*c; sc.fh *= 1099511628211ull; if (!*c) break; }
+    }
     int off = (int)json_num(args, "offset", 0), cnt = (int)json_num(args, "count", 60);
     if (off < 0) off = 0;
     if (cnt < 1) cnt = 1;

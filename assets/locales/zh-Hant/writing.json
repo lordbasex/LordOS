@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo 的功能：{list}，以及監視器的「用 Lumo 調查」",
   "brain.tryNeeds": "若要試用，請開啟寫作或 Sentinela。",
   "panel.tip4b": "提示：Qwen3 4B 模型的改寫和翻譯效果比 1.7B 更好（設定 → AI → 大腦）。",
-  "settings.terminal": "也可在終端機中使用：lumo correct \"文字\"、lumo translate en \"文字\"（lumo --help）。"
+  "settings.terminal": "也可在終端機中使用：lumo correct \"文字\"、lumo translate en \"文字\"（lumo --help）。",
+  "action.formal": "更正式",
+  "action.friendly": "更親切",
+  "action.answer": "回答每個問題"
 }

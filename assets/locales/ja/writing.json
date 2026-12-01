@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo の機能: {list}、そしてモニタの「Lumo で調べる」",
   "brain.tryNeeds": "試すには「文章作成」または Sentinela をオンにしてください。",
   "panel.tip4b": "ヒント: Qwen3 4B モデルは 1.7B よりも上手に改善・翻訳します（設定 → AI → 脳）。",
-  "settings.terminal": "ターミナルでも使えます: lumo correct \"テキスト\"、lumo translate en \"テキスト\"（lumo --help）。"
+  "settings.terminal": "ターミナルでも使えます: lumo correct \"テキスト\"、lumo translate en \"テキスト\"（lumo --help）。",
+  "action.formal": "よりフォーマルに",
+  "action.friendly": "より親しみやすく",
+  "action.answer": "すべての質問に答える"
 }

@@ -94,7 +94,7 @@ rt.render(h(rt.View, { style: { width: 900, height: 640 } }, h(MailSettings, { i
 await flush();
 const secs = ['general', 'accounts', 'reading', 'composing', 'signatures', 'notifications', 'privacy', 'shortcuts'];
 check('Settings lists its sections', secs.every((s) => shown(mailEn[`settings.section.${s}`])), secs.filter((s) => !shown(mailEn[`settings.section.${s}`])).join(','));
-check('no section without content yet (Rules, Lumo, Automatic replies)', !shown('Rules') && !shown('Lumo') && !shown('Automatic replies'));
+check('no section without content yet (Rules, Automatic replies); Lumo has its own (stage 4)', !shown('Rules') && shown('Lumo') && !shown('Automatic replies'));
 await clickText(mailEn['settings.section.accounts'], () => shown(mailEn['settings.sendingName']));
 check('Accounts: label, sending name, color, notifications', shown(mailEn['accounts.label']) && shown(mailEn['settings.sendingName']) && shown(mailEn['accounts.color']) && shown(mailEn['settings.notifyAccount']));
 check('Accounts: profiles', shown(mailEn['profiles.title']) && shown(mailEn['profiles.add']));

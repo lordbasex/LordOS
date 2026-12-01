@@ -26,6 +26,8 @@
 # clipboard_item_scene (0.8.9.6.3, #288: the optional clipboard icon in the bar: off by default, on, the quick panel next to it,
 # its menu, the question before clearing, the dot when the history is not saved; run it with every official theme) and
 # editor_wrap_scene (0.8.9.6.3, #264: the Text Editor's View → Wrap Long Lines over a 10 000-line file; en and ar).
+# mail_lumo_scene (Mail roadmap stage 4: Lumo in Mail over a made-up lord-maild and a made-up model: a mail translated, its summary,
+# suggested replies, Ask Lumo's confirmation card, Undo, Lumo activity, a refused order, a question, Settings → Lumo; run it in es).
 # backup_item_scene (0.8.9.6.4: Backups' item by the clock: off by default, idle and still, its menu with Back Up Now final for
 # Hands, the arrow turning while a backup runs and nothing else repainted, the error badge, Reduce motion's pulse; every theme).
 # files_sidebar_headless_scene (#303: Files' sidebar and folder glyphs: the home folder in three views, a Favorite's and the

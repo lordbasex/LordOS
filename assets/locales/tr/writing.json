@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo’nun işlevleri: {list} ve Monitör’deki “Lumo ile incele”",
   "brain.tryNeeds": "Denemek için Yazma’yı veya Sentinela’yı açın.",
   "panel.tip4b": "İpucu: Qwen3 4B modeli 1.7B’den daha iyi iyileştirir ve çevirir (Ayarlar → Yapay Zekâ → Beyin).",
-  "settings.terminal": "Terminalde de: lumo correct \"metin\", lumo translate en \"metin\" (lumo --help)."
+  "settings.terminal": "Terminalde de: lumo correct \"metin\", lumo translate en \"metin\" (lumo --help).",
+  "action.formal": "Daha resmî yap",
+  "action.friendly": "Daha samimi yap",
+  "action.answer": "Her soruyu yanıtla"
 }

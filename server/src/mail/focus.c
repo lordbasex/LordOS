@@ -123,3 +123,9 @@ int focus_is_focused(uint32_t hints, const char *from_email, const FocusSet *kno
     if (!(hints & FOCUS_BULK)) return 1;
     return known && focus_set_has(known, from_email);
 }
+
+int focus_decide(uint32_t hints, const char *from_email, const FocusSet *known, const FocusSet *yes, const FocusSet *no) {
+    if (no && focus_set_has(no, from_email)) return 0;
+    if (yes && focus_set_has(yes, from_email)) return 1;
+    return focus_is_focused(hints, from_email, known);
+}

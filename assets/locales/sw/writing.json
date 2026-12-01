@@ -26,5 +26,8 @@
   "brain.usedBy": "Kazi za Lumo: {list}, na “Chunguza kwa Lumo” ya Monitor",
   "brain.tryNeeds": "Ili kuijaribu, washa Uandishi au Sentinela.",
   "panel.tip4b": "Kidokezo: modeli ya Qwen3 4B huboresha na kutafsiri vizuri zaidi kuliko 1.7B (Mipangilio → AI → Ubongo).",
-  "settings.terminal": "Pia kwenye terminal: lumo correct \"maandishi\", lumo translate en \"maandishi\" (lumo --help)."
+  "settings.terminal": "Pia kwenye terminal: lumo correct \"maandishi\", lumo translate en \"maandishi\" (lumo --help).",
+  "action.formal": "Fanya iwe rasmi zaidi",
+  "action.friendly": "Fanya iwe ya kirafiki zaidi",
+  "action.answer": "Jibu kila swali"
 }

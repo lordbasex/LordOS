@@ -26,5 +26,8 @@
   "brain.usedBy": "Lumo funkciói: {list}, valamint a Monitor „Vizsgálat Lumóval” funkciója",
   "brain.tryNeeds": "A kipróbáláshoz kapcsolja be az Írást vagy a Sentinelát.",
   "panel.tip4b": "Tipp: a Qwen3 4B modell jobban javít és fordít, mint az 1.7B (Beállítások → MI → Agy).",
-  "settings.terminal": "Terminálban is: lumo correct \"szöveg\", lumo translate en \"szöveg\" (lumo --help)."
+  "settings.terminal": "Terminálban is: lumo correct \"szöveg\", lumo translate en \"szöveg\" (lumo --help).",
+  "action.formal": "Legyen hivatalosabb",
+  "action.friendly": "Legyen barátságosabb",
+  "action.answer": "Minden kérdés megválaszolása"
 }

@@ -26,5 +26,8 @@
   "brain.usedBy": "Funcțiile lui Lumo: {list} și „Investighează cu Lumo” din Monitor",
   "brain.tryNeeds": "Pentru a-l încerca, activați Scriere sau Sentinela.",
   "panel.tip4b": "Sfat: modelul Qwen3 4B îmbunătățește și traduce mai bine decât 1.7B (Setări → IA → Creierul).",
-  "settings.terminal": "Și într-un terminal: lumo correct \"text\", lumo translate en \"text\" (lumo --help)."
+  "settings.terminal": "Și într-un terminal: lumo correct \"text\", lumo translate en \"text\" (lumo --help).",
+  "action.formal": "Fă-l mai formal",
+  "action.friendly": "Fă-l mai prietenos",
+  "action.answer": "Răspunde la fiecare întrebare"
 }

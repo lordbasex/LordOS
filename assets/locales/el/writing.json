@@ -26,5 +26,8 @@
   "brain.usedBy": "Οι λειτουργίες του Lumo: {list} και το «Διερεύνηση με το Lumo» της Παρακολούθησης",
   "brain.tryNeeds": "Για να το δοκιμάσετε, ενεργοποιήστε τη Γραφή ή το Sentinela.",
   "panel.tip4b": "Συμβουλή: το μοντέλο Qwen3 4B βελτιώνει και μεταφράζει καλύτερα από το 1.7B (Ρυθμίσεις → Τεχνητή νοημοσύνη → Εγκέφαλος).",
-  "settings.terminal": "Και σε τερματικό: lumo correct \"κείμενο\", lumo translate en \"κείμενο\" (lumo --help)."
+  "settings.terminal": "Και σε τερματικό: lumo correct \"κείμενο\", lumo translate en \"κείμενο\" (lumo --help).",
+  "action.formal": "Πιο επίσημο",
+  "action.friendly": "Πιο φιλικό",
+  "action.answer": "Απάντηση σε κάθε ερώτηση"
 }

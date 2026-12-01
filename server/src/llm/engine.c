@@ -1087,10 +1087,10 @@ int llm_submit_translate(const char *model, const char *system, const char *text
 int llm_submit_write(const char *model, const char *action, const char *target, const char *text) {
     int a = wr_action(action);
     size_t tl = text ? strlen(text) : 0;
-    if (!llm_model_id_ok(model) || !a || tl == 0 || tl > LLM_WRITE_MAX || (a == WR_TRANSLATE && !wr_language(target))) { errno = EINVAL; return -1; }
+    if (!llm_model_id_ok(model) || !a || tl == 0 || tl > LLM_WRITE_MAX || !wr_target_ok(a, target ? target : "")) { errno = EINVAL; return -1; }
     Job j = { .kind = J_WRITE, .action = a };
     snprintf(j.model, sizeof j.model, "%s", model);
-    if (a == WR_TRANSLATE) snprintf(j.target, sizeof j.target, "%s", target);
+    if (wr_has_target(a)) snprintf(j.target, sizeof j.target, "%s", target);
     j.user = strdup(text);
     if (!j.user) { errno = ENOMEM; return -1; }
     int id = submit(&j);

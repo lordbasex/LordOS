@@ -26,5 +26,8 @@
   "brain.usedBy": "Функції Lumo: {list}, а також «Дослідити з Lumo» в Моніторі",
   "brain.tryNeeds": "Щоб спробувати, увімкніть «Письмо» або Sentinela.",
   "panel.tip4b": "Порада: модель Qwen3 4B покращує й перекладає краще, ніж 1.7B (Налаштування → ШІ → Мозок).",
-  "settings.terminal": "Також у терміналі: lumo correct \"текст\", lumo translate en \"текст\" (lumo --help)."
+  "settings.terminal": "Також у терміналі: lumo correct \"текст\", lumo translate en \"текст\" (lumo --help).",
+  "action.formal": "Зробити офіційнішим",
+  "action.friendly": "Зробити дружнішим",
+  "action.answer": "Відповісти на кожне запитання"
 }

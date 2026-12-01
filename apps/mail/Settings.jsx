@@ -17,6 +17,7 @@ import { CATEGORY_COLORS } from './util.js';
 import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
+import { LumoSettings } from './Lumo.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
 export const SECTIONS = [
@@ -30,6 +31,7 @@ export const SECTIONS = [
   { id: 'notifications', Comp: Notifications },
   { id: 'privacy', Comp: Privacy, handsDeny: true },
   { id: 'security', Comp: Security, handsDeny: true },
+  { id: 'lumo', Comp: LumoSettings },
   { id: 'shortcuts', Comp: Shortcuts },
 ];
 

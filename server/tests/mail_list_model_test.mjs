@@ -25,6 +25,10 @@ const specialOf = (acct, folder) => (folder === 'INBOX' ? 'inbox' : '');
 assert.deepEqual(listArgs({ kind: 'unified' }, { focused: true, tab: 'focused', bounds: b, count: 40 }),
   { op: 'list', folder: '*inbox', threaded: true, filter: 'focused', offset: 0, count: 40, bounds: b.map((x) => x.ms) });
 assert.equal(listArgs({ kind: 'unified' }, { focused: true, tab: 'other' }).filter, 'other');
+// (stage 4) what the person taught Focused / Other goes with the request, only where the split applies
+assert.deepEqual(listArgs({ kind: 'unified' }, { focused: true, tab: 'other', focusYes: ['a@x.example'], focusNo: [] }).focusYes, ['a@x.example']);
+assert.equal(listArgs({ kind: 'unified', filter: 'unread' }, { focused: true, focusYes: ['a@x.example'] }).focusYes, undefined);
+assert.equal(listArgs({ kind: 'unified' }, { focused: true, tab: 'focused', focusYes: [], focusNo: [] }).focusYes, undefined);
 assert.equal(listArgs({ kind: 'unified' }, { focused: false, tab: 'other' }).filter, 'all');
 // a profile: only its accounts
 assert.deepEqual(listArgs({ kind: 'unified', folder: 'sent' }, { scope: ['a1'] }).accts, ['a1']);

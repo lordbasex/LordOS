@@ -468,6 +468,19 @@
           }
         },
         {
+          "id": "mail-lumo",
+          "q": {
+            "en": "What can Lumo do in Mail, and can it change my mailbox on its own?",
+            "es": "¿Qué puede hacer Lumo en Correo, y puede cambiar mi buzón por su cuenta?",
+            "pt": "O que o Lumo pode fazer no E-mail, e ele pode mudar minha caixa sozinho?"
+          },
+          "a": {
+            "en": "In development for 0.8.9.6.4 (Mail roadmap stage 4). Lumo runs only on your computer: it summarizes a message, a conversation or today's inbox, shows a mail in another language in yours, suggests replies, answers questions about your mail from the local index, and lets you reply in the sender's language after you see the translation. It can also archive, move, mark read or move to Trash or Junk when you ask in Ask Lumo, but only after a card shows you what it found and you press the button yourself; every action can be undone in Lumo activity. It never sends mail, deletes anything for good, empties the Trash, opens attachments or links, or changes accounts and passwords, and nothing written inside a message can give it an order.",
+            "es": "En desarrollo para la 0.8.9.6.4 (etapa 4 de la hoja de ruta de Correo). Lumo corre solo en tu computadora: resume un mensaje, una conversación o la bandeja de hoy, te muestra en tu idioma un correo escrito en otro, sugiere respuestas, responde preguntas sobre tu correo desde el índice local y te deja responder en el idioma del remitente después de ver la traducción. También puede archivar, mover, marcar como leído o mandar a la Papelera o a No deseado cuando se lo pedís en Preguntale a Lumo, pero solo después de que una tarjeta te muestre lo que encontró y vos aprietes el botón; todo se puede deshacer en Actividad de Lumo. Nunca envía correo, borra nada para siempre, vacía la Papelera, abre adjuntos o enlaces ni cambia cuentas o contraseñas, y nada de lo que diga un mensaje puede darle una orden.",
+            "pt": "Em desenvolvimento para a 0.8.9.6.4 (etapa 4 do roteiro do E-mail). O Lumo roda só no seu computador: resume uma mensagem, uma conversa ou a caixa de hoje, mostra no seu idioma um e-mail escrito em outro, sugere respostas, responde perguntas sobre seus e-mails pelo índice local e deixa você responder no idioma do remetente depois de ver a tradução. Ele também pode arquivar, mover, marcar como lido ou mandar para a Lixeira ou o Lixo eletrônico quando você pede em Pergunte ao Lumo, mas só depois que um cartão mostra o que ele encontrou e você aperta o botão; tudo pode ser desfeito na Atividade do Lumo. Ele nunca envia e-mails, apaga nada para sempre, esvazia a Lixeira, abre anexos ou links nem muda contas ou senhas, e nada escrito numa mensagem pode lhe dar uma ordem."
+          }
+        },
+        {
           "id": "mail-microsoft-signin",
           "q": {
             "en": "Can I sign in to Outlook.com, Hotmail or Microsoft 365 with my Microsoft account?",
