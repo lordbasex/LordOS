@@ -556,12 +556,15 @@ int graph_invite_respond(uint32_t id, Account *a, const char *ics, size_t len, c
     char method[24];
     int n = ical_events(ics, len, &ev, method, sizeof method);
     if (n <= 0) return 0;
-    char gid[GRAPH_ID_MAX + 1];
+    char gid[GRAPH_ID_MAX + 1], stored[256];
     pthread_mutex_lock(&G);
-    int found = pim_g_find_event(a->id, ev[0].uid, gid, sizeof gid);
+    int found = pim_g_find_event(a->id, ev[0].uid, gid, sizeof gid, stored, sizeof stored);
     pthread_mutex_unlock(&G);
+    /* only a REQUEST from the stored event's own organizer answers it on the server (a forged invitation that reuses a
+     * real event's UID goes the local way, as any other invitation) */
+    int match = found && graph_invite_matches(method, ev[0].organizer, stored);
     ical_events_free(ev, n);
-    if (!found) return 0;
+    if (!match) return 0;
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"acct\":"); jb_str(&b, a->id);

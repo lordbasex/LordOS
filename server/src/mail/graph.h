@@ -66,6 +66,7 @@ void pim_g_push_free(GraphPush *p, int n);
  * next delta brings the server's), or refused (the server's version is fetched again: clean and no ETag) */
 void pim_g_pushed(const char *id, const char *uid, int del, int ok, const char *new_gid, const char *etag, int drop);
 /* finds an event by UID in the account's Graph calendars: its Graph id in gid. 1 found. */
-int  pim_g_find_event(const char *acct, const char *uid, char *gid, size_t cap);
+/* organizer: the stored event's ORGANIZER address ("" when none) */
+int  pim_g_find_event(const char *acct, const char *uid, char *gid, size_t cap, char *organizer, size_t ocap);
 
 #endif

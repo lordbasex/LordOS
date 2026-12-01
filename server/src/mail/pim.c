@@ -1728,13 +1728,20 @@ void pim_g_pushed(const char *id, const char *uid, int del, int ok, const char *
     save_meta(c);
 }
 
-int pim_g_find_event(const char *acct, const char *uid, char *gid, size_t cap) {
+int pim_g_find_event(const char *acct, const char *uid, char *gid, size_t cap, char *organizer, size_t ocap) {
+    if (ocap) organizer[0] = 0;
     if (!uid || !*uid) return 0;
     for (int i = 0; i < ncolls; i++) {
         Coll *c = colls[i];
         if (strcmp(c->acct, acct) || !is_graph(c) || c->kind != 'c' || c->off) continue;
         Item *it = item_get(c, uid);
-        if (it && !strncmp(it->href, GRAPH_HREF_PREFIX, sizeof GRAPH_HREF_PREFIX - 1)) { scopy(gid, cap, it->href + sizeof GRAPH_HREF_PREFIX - 1); return 1; }
+        if (it && !strncmp(it->href, GRAPH_HREF_PREFIX, sizeof GRAPH_HREF_PREFIX - 1)) {
+            scopy(gid, cap, it->href + sizeof GRAPH_HREF_PREFIX - 1);
+            const IcEvent *e = it->nev ? &it->ev[0] : NULL;
+            for (int k = 0; k < it->nev; k++) if (!it->ev[k].recurrence_id) { e = &it->ev[k]; break; }
+            if (e) scopy(organizer, ocap, e->organizer);
+            return 1;
+        }
     }
     return 0;
 }

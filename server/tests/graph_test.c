@@ -436,6 +436,16 @@ static void test_send(void) {
     CHECK(!graph_mime_plain(enc, strlen(enc)));
     CHECK(graph_mime_plain(body_only, strlen(body_only)));
     CHECK(!graph_mime_plain("", 0));
+    /* an invitation answered through the server only from the stored event's own organizer */
+    CHECK(graph_invite_matches("REQUEST", "ana@contoso.com", "ana@contoso.com"));
+    CHECK(graph_invite_matches("request", "mailto:Ana@Contoso.com", "ana@contoso.com"));
+    CHECK(!graph_invite_matches("REQUEST", "mallory@evil.example", "ana@contoso.com"));
+    CHECK(!graph_invite_matches("", "ana@contoso.com", "ana@contoso.com"));
+    CHECK(!graph_invite_matches(NULL, "ana@contoso.com", "ana@contoso.com"));
+    CHECK(!graph_invite_matches("CANCEL", "ana@contoso.com", "ana@contoso.com"));
+    CHECK(!graph_invite_matches("REQUEST", "", ""));
+    CHECK(!graph_invite_matches("REQUEST", "ana@contoso.com", ""));
+    CHECK(!graph_invite_matches("REQUEST", "ana@contoso.com,x@y", "ana@contoso.com,x@y"));
     CHECKS(graph_respond_verb("ACCEPTED"), "accept");
     CHECKS(graph_respond_verb("TENTATIVE"), "tentativelyAccept");
     CHECK(graph_respond_verb("NEEDS-ACTION") == NULL);

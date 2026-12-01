@@ -1087,3 +1087,17 @@ const char *graph_respond_verb(const char *ps) {
     if (!strcmp(ps, "TENTATIVE")) return "tentativelyAccept";
     return NULL;
 }
+
+static const char *addr_only(const char *a) {
+    while (a && (*a == ' ' || *a == '\t')) a++;
+    if (a && !strncasecmp(a, "mailto:", 7)) a += 7;
+    return a ? a : "";
+}
+
+int graph_invite_matches(const char *method, const char *invite_organizer, const char *stored_organizer) {
+    if (!method || strcasecmp(method, "REQUEST")) return 0;
+    const char *a = addr_only(invite_organizer), *b = addr_only(stored_organizer);
+    if (!*a || !*b || !strchr(a, '@') || strlen(a) > 254) return 0;
+    for (const char *p = a; *p; p++) if ((unsigned char)*p <= 0x20 || *p == '<' || *p == '>' || *p == '"' || *p == ',') return 0;
+    return !strcasecmp(a, b);
+}

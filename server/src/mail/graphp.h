@@ -145,6 +145,10 @@ int  graph_defer_json(JBuf *b, int64_t when, const JVal *bcc);
 int  graph_mime_plain(const char *raw, size_t n);
 
 /* ---- invitations ---- */
+/* May an invitation from a message be answered through the server's copy of the event (the same UID in a Graph
+ * calendar)? Only an iTIP REQUEST whose ORGANIZER is the stored event's organizer (case-insensitive address, "mailto:"
+ * dropped): a forged invitation that reuses a real event's UID never answers somebody else's meeting. 1 yes. */
+int  graph_invite_matches(const char *method, const char *invite_organizer, const char *stored_organizer);
 /* "ACCEPTED" | "DECLINED" | "TENTATIVE" → "accept" | "decline" | "tentativelyAccept" (NULL otherwise) */
 const char *graph_respond_verb(const char *partstat);
 
