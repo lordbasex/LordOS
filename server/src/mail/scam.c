@@ -374,9 +374,13 @@ static int lookalike_any(const char *base, const ScamIn *in, FamLooks *fl, char 
 /* a brand's domain as the start of a longer host: paypal.com.secure-login.net */
 static int brand_in_host(const char *host, const char *base, char *like, size_t cap) {
     if (!host || !base[0]) return 0;
+    /* a brand's own domain first, whatever its place in the list: mercadolibre.com.ar starts with mercadolibre.com and
+     * is Mercado Libre's own (QA of 0.8.9.6.4~ws200: its mail was called a scam) */
+    for (size_t b = 0; b < sizeof SAFETY_BRANDS / sizeof SAFETY_BRANDS[0]; b++)
+        for (const char *d = SAFETY_BRANDS[b].domains; *d; d += strlen(d) + 1)
+            if (url_host_under(base, d)) return 0;
     for (size_t b = 0; b < sizeof SAFETY_BRANDS / sizeof SAFETY_BRANDS[0]; b++)
         for (const char *d = SAFETY_BRANDS[b].domains; *d; d += strlen(d) + 1) {
-            if (url_host_under(base, d)) return 0;
             size_t dl = strlen(d);
             for (const char *f = strstr(host, d); f; f = strstr(f + 1, d))
                 if ((f == host || f[-1] == '.') && f[dl] == '.') { cpy(like, cap, d); return 1; }

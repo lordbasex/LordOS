@@ -2641,10 +2641,17 @@ static void test_scam(void) {
 
     ScamIn in;
     ScamOut o;
+    const char *h2x = "Authentication-Results: mx.google.com; spf=none; dkim=none; dmarc=none\r\nReceived: from a.example by mx.google.com; x\r\n";
     /* a real PayPal receipt: verified */
     scam_in(&in, HDR_GMAIL, "PayPal", "service@paypal.com");
     scam_check(&in, &o);
     CHECK(o.reasons == 0 && o.level == 0 && o.verified);
+    /* a brand's own country domain that starts with another of its domains (mercadolibre.com.ar and mercadolibre.com):
+     * never a lookalike (QA of 0.8.9.6.4~ws200: Mercado Libre's mail was called a scam) */
+    scam_in(&in, h2x, "Mercado Libre", "no-reply@mercadolibre.com.ar");
+    in.sender_seen = 0;
+    scam_check(&in, &o);
+    CHECK(!has(&o, SCAM_LOOKALIKE) && !has(&o, SCAM_LINK_LOOKALIKE));
     /* the same name from another domain */
     const char *h2 = "Authentication-Results: mx.google.com; spf=pass smtp.mailfrom=evil.example; dkim=none; dmarc=none\r\nReceived: from a.example by mx.google.com; x\r\n";
     scam_in(&in, h2, "PayPal Service", "service@evil.example");
