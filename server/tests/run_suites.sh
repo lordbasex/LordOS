@@ -729,6 +729,7 @@ EOF
     if have node; then run "appearance-model-test (sdk/appearancemodel.js, an app in a mode of its own)" node tests/appearance_model_test.mjs; fi
     if have node; then run "mail-autocorrect-test (apps/mail/autocorrect.js)" node tests/mail_autocorrect_test.mjs; fi
     if have node; then run "mail-sig-model-test (apps/mail/sigmodel.js, schedulemodel.js)" node tests/mail_sig_model_test.mjs; fi
+    if have node; then run "mail-ribbon-insert-test (apps/mail/quickpartsmodel.js, emojimodel.js: quick parts, emoji, the table grid)" node tests/mail_ribbon_insert_test.mjs; fi
     if have node; then run "mail-siglumo-test (apps/mail/siglumomodel.js, Create with Lumo)" node tests/mail_siglumo_test.mjs; fi
     # Mail roadmap stage 1: profiles, the folder pane, the list's sections and Mail's view file
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
