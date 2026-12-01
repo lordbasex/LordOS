@@ -2254,6 +2254,49 @@ static void test_outbox(void) {
     double due;
     int resend;
     CHECK(!followup_req_ok(json_get(fq.root, "ok"), now, &due, &resend) && due == 1764547200000.0 && resend == 1);
+    {
+        /* recovery copies (outbox.h): the slot, the entry re-serialized, and the list read back strictly */
+        JDoc rd;
+        const char *rq2 = "{\"a\":{\"slot\":3,\"data\":{\"v\":1,\"subject\":\"Hi \\\"you\\\"\",\"doc\":{\"t\":\"text\"},\"n\":[1,2.5,true,null]}},"
+                          "\"b\":{\"slot\":16},\"c\":{\"slot\":-1},\"d\":{\"slot\":1.5},\"e\":{\"slot\":\"2\"},\"f\":{},\"g\":{\"slot\":0,\"data\":[1]},\"h\":{\"slot\":15,\"data\":\"x\"}}";
+        CHECK(!json_parse(rq2, strlen(rq2), &rd, NULL, 0));
+        CHECK(recover_slot(json_get(rd.root, "a")) == 3 && recover_slot(json_get(rd.root, "h")) == 15 && recover_slot(json_get(rd.root, "g")) == 0);
+        static const char *bads[] = { "b", "c", "d", "e", "f" };
+        for (size_t i = 0; i < sizeof bads / sizeof bads[0]; i++) CHECK(recover_slot(json_get(rd.root, bads[i])) == -1);
+        JBuf rb;
+        jb_init(&rb);
+        CHECK(recover_entry_write(&rb, json_get(json_get(rd.root, "a"), "data")) == 0);
+        CHECK(rb.p && !strcmp(rb.p, "{\"v\":1,\"subject\":\"Hi \\\"you\\\"\",\"doc\":{\"t\":\"text\"},\"n\":[1,2.5,true,null]}"));
+        JBuf rl;
+        jb_init(&rl);
+        int first = 1;
+        CHECK(recover_entry_list(&rl, &first, 3, rb.p, rb.n) == 0 && first == 0);
+        CHECK(recover_entry_list(&rl, &first, 5, rb.p, rb.n) == 0);
+        CHECK(recover_entry_list(&rl, &first, 6, "[1,2]", 5) == -1 && recover_entry_list(&rl, &first, 6, "{\"a\":", 5) == -1);
+        CHECK(recover_entry_list(&rl, &first, 6, "", 0) == -1 && recover_entry_list(&rl, &first, 16, rb.p, rb.n) == -1 && recover_entry_list(&rl, &first, -1, rb.p, rb.n) == -1);
+        char want[600];
+        snprintf(want, sizeof want, "{\"slot\":3,\"data\":%s},{\"slot\":5,\"data\":%s}", rb.p, rb.p);
+        CHECK(rl.p && !strcmp(rl.p, want));
+        jb_free(&rl);
+        jb_free(&rb);
+        jb_init(&rb);
+        CHECK(recover_entry_write(&rb, json_get(json_get(rd.root, "g"), "data")) == -3);
+        CHECK(recover_entry_write(&rb, json_get(json_get(rd.root, "h"), "data")) == -3 && recover_entry_write(&rb, NULL) == -3);
+        jb_free(&rb);
+        json_free(&rd);
+        size_t big = RECOVER_MAX + 100;
+        char *s = malloc(big + 32);
+        memcpy(s, "{\"t\":\"", 6);
+        memset(s + 6, 'a', big);
+        memcpy(s + 6 + big, "\"}", 3);
+        JDoc sd;
+        CHECK(!json_parse(s, strlen(s), &sd, NULL, 0));
+        jb_init(&rb);
+        CHECK(recover_entry_write(&rb, sd.root) == -2);
+        jb_free(&rb);
+        json_free(&sd);
+        free(s);
+    }
     static const char *const badf[] = { "past", "far", "rs", "nodue", "str", "arr", "none" };
     for (size_t i = 0; i < sizeof badf / sizeof badf[0]; i++) CHECK(followup_req_ok(json_get(fq.root, badf[i]), now, &due, &resend) == -1);
     json_free(&fq);

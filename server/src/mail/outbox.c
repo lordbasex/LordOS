@@ -374,3 +374,37 @@ char *followup_rewrite(const char *raw, size_t n, const char *newid, const char 
     *olen = b.n;
     return b.p;
 }
+
+/* ---- recovery copies ---- */
+
+int recover_slot(const JVal *args) {
+    const JVal *v = json_get(args, "slot");
+    if (!v || v->type != J_NUM || v->num != (double)(int)v->num) return -1;
+    int s = (int)v->num;
+    return s >= 0 && s < RECOVER_SLOTS ? s : -1;
+}
+
+int recover_entry_write(JBuf *b, const JVal *data) {
+    if (!data || data->type != J_OBJ) return -3;
+    size_t before = b->n;
+    if (jv_write(b, data, 1)) return -3;
+    if (b->oom) return -1;
+    if (b->n - before > RECOVER_MAX) return -2;
+    return 0;
+}
+
+int recover_entry_list(JBuf *out, int *first, int slot, const char *raw, size_t len) {
+    if (!raw || !len || len > RECOVER_MAX || slot < 0 || slot >= RECOVER_SLOTS) return -1;
+    JDoc d;
+    if (json_parse(raw, len, &d, NULL, 0)) return -1;
+    int r = -1;
+    if (d.root && d.root->type == J_OBJ) {
+        size_t mark = out->n;
+        if (!*first) jb_raw(out, ",");
+        jb_printf(out, "{\"slot\":%d,\"data\":", slot);
+        if (!jv_write(out, d.root, 1)) { jb_raw(out, "}"); *first = 0; r = 0; }
+        else { out->n = mark; if (out->p) out->p[mark] = 0; }
+    }
+    json_free(&d);
+    return r;
+}

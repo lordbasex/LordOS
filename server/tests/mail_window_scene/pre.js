@@ -54,7 +54,10 @@
   }
   const sentTo = new Set(['olga@friends.example', 'team@nimbus.example']);
   const reqs = [];
-  globalThis.__mailFake = { reqs, msgs, cfg: () => cfg, outbox: () => outbox };
+  // (drafts never lose text) the recovery copies lord-maild keeps, and switches to make a save fail
+  const recovery = new Map();
+  const fail = { draft: '', recovery: false };
+  globalThis.__mailFake = { reqs, msgs, cfg: () => cfg, outbox: () => outbox, recovery, fail };
   const view = (a) => {
     let list = msgs;
     const f = String(a.folder || '');
@@ -99,6 +102,10 @@
       return { ok: true };
     }
     // Mail stage 2: the outbox (Undo send, schedule send), follow-ups, time zones, pictures
+    if (op === 'draft') return fail.draft ? { error: fail.draft, message: fail.draft } : { ok: true, uid: 500 + reqs.length };
+    if (op === 'recovery-put') { if (fail.recovery) return { error: 'store' }; recovery.set(a.slot, JSON.parse(JSON.stringify(a.data))); return { ok: true }; }
+    if (op === 'recovery-del') { recovery.delete(a.slot); return { ok: true }; }
+    if (op === 'recovery-list') return { items: [...recovery].map(([slot, data]) => ({ slot, data })) };
     if (op === 'send') {
       const msgid = `<fake${reqs.length}@work.example>`;
       if (a.hold || (a.sendAt && a.sendAt > Date.now() + 20000)) {

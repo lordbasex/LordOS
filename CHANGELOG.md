@@ -12,6 +12,45 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Mail: a reply keeps the original's look, the mode is called HTML, and Mail has its own Appearance** (maintainer's
+  requests on 2026-12-01 after trying 0.8.9.6.4~ws196; docs/MAIL.md "The original, as it looked" and "Appearance").
+  - **Reply, Reply All and Forward in HTML mode keep the original as it looked.** Before, the original was flattened to
+    text inside the editor: a table became one cell per line, a list a bullet and its text on separate lines, a link
+    "[ address ]". Now the editor holds only your own words and the signature, and **Original message** under it shows
+    the original with the reading pane's own view (remote pictures are not loaded there), with Hide / Show and Remove.
+    What is sent is written again from the safe tree lord-maild's sanitizer made of the original
+    (`apps/mail/quotemodel.js`), never the original's own HTML: only known tags, every text and attribute escaped,
+    colors only as hex, numbers clamped, links only the cleaned http, https and mailto ones; scripts, styles, forms,
+    event handlers, tracking pixels and hidden text stay out. The text/plain alternative quotes the original with `>`
+    as before. A remote picture keeps its address; a picture that came inside the original (`cid:`, `data:`) is not
+    sent again and shows as its description, in the compose window too. An original that is too large (600,000
+    characters of tree, 1.5 million of HTML, or more than the outbox keeps with a held message) or has no HTML is
+    quoted as text as before. Drafts, Undo send, Send Later (Edit brings the original back), signing and encrypting
+    carry it. Markdown and plain text keep the plain quote. Tests: `mail-quote-model-test` (44 checks) and 14 new
+    checks in `mail-compose-scene`.
+  - **The compose mode "Rich Text" is now "HTML"** in every language: the normal view of a mail, beside Markdown and
+    Plain Text.
+  - **Settings → General → Appearance: System, Light or Dark.** Mail's windows (the main one with Calendar, Contacts
+    and Tasks, compose, Settings) in the chosen mode whatever the system uses; System follows it. It is a new SDK piece
+    any app can use (`AppAppearance`, `sdk/appearancemodel.js`: the theme's accent and shapes with LordOS's neutral
+    colors of that mode, `appearance-model-test`, 12 checks). The window's frame, title bar and menu bar belong to the
+    desktop's theme and keep the system's mode.
+- **Mail: drafts never lose text** (maintainer's request on 2026-12-01; docs/MAIL.md "Drafts never lose text"). A
+  compose window saved its draft on the server every 30 s, on ❖S and when it closed; nothing was saved in the first
+  30 s, a save that failed (offline, the server refusing) said nothing, and closing did not wait for the save.
+  - **A copy on this computer 1.5 s after you stop typing** (at least every 5 s while you type on): the window's own
+    state, kept by lord-maild in its cache as `recovery/<slot>` (new requests `recovery-put`, `recovery-list`,
+    `recovery-del`; 16 slots, 3 MB each), sealed with the cache's key like every other file of it. No new folder, no
+    new permission.
+  - **The draft on the server 8 s after the last change** (at least every 30 s), one save at a time; when the server
+    has everything the copy is dropped, as when the message is sent.
+  - **A failed save is shown** in the status line with its reason, and the copy is written at once; if the copy can't
+    be written either, the line says the text is only in the window.
+  - **Closing waits for the save** (the copy first, then the server; at most 6 s, with the copy kept).
+  - **When Mail opens, the drafts that never reached the server are offered** above the list: Open continues one in a
+    compose window, Discard asks once more. Attachments and pictures are not kept in a copy; the offer says so.
+  - **❖S and ❖⏎ work while the body has the keys** (they only worked with no text field focused).
+  - Tests: `mail-draft-model-test` (26 checks), `mail-draft-scene` (25 checks), the recovery entries in `mail-test`.
 - **Microsoft accounts in full in Mail, in development (Mail roadmap stage 5; docs/MAIL.md "Microsoft accounts in full",
   approved by the maintainer on 2026-11-30: `graph.microsoft.com:443` for lord-maild, bound to the account's sign-in).**
   A Microsoft sign-in account (Outlook.com or Microsoft 365) can turn on **Settings → Microsoft Accounts → Sync with
@@ -581,6 +620,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail and Notes: Backspace, Delete and typing over a selection work after the mouse was used in the text**
+  (maintainer's report on 0.8.9.6.4~ws196, in a reply: "with text selected, Backspace doesn't delete the selection,
+  Delete and a space do nothing"). The editing was right; the editor no longer had the keys. An app's own text field
+  takes the keys on a press, and the SDK takes them from it on a press anywhere else; a press on the field that
+  already had them counted as "anywhere else", so every second press in the body (placing the caret, then dragging a
+  selection; the second press of a double click) left the keys with nobody until the next press. `keepTextFocus`
+  (sdk/components.jsx) marks such a press as the field's own; Mail's HTML, Markdown and plain text bodies and Notes'
+  editor use it. `mail-editor-keys-scene`: 24 checks, 9 of them fail without the fix.
 - **Mail: newsletters and receipts laid out the way mail clients lay them out, and a long one no longer freezes Mail**
   (maintainer's report, ws190: a marketplace's "your seller sent you a message" notification on a dark desktop had its
   600 px card off center, its columns collapsed, the product title and the headline wrapped into a narrow column, the

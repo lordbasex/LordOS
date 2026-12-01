@@ -3,10 +3,11 @@
 // My Day (Main.jsx); compose windows (Compose.jsx) and the Settings window (Settings.jsx). Everything comes from the
 // sandboxed helper lord-maild (docs/MAIL.md): IMAP with IDLE, SMTP, a local cache with an offline search index, and
 // HTML turned into our own views without running anything.
-import { View, useAppWindow, registerDockActions, trackMailStatus } from '@lordos/sdk';
+import { View, useAppWindow, registerDockActions, trackMailStatus, AppAppearance } from '@lordos/sdk';
 import { Compose } from './Compose.jsx';
 import { MailMain } from './Main.jsx';
 import { MailSettings } from './Settings.jsx';
+import { useMailPrefs } from './prefs.js';
 
 // ---- icon: an envelope on a blue tile (our own drawing) ----
 
@@ -30,9 +31,15 @@ export function Icon({ size: s }) {
 export default function Mail() {
   const { args } = useAppWindow();
   trackMailStatus();                      // only in its own process (lord.mail.appMode)
-  if (args?.compose) return <Compose draft={typeof args.compose === 'object' ? args.compose : {}} />;
-  if (args?.settings) return <MailSettings initial={typeof args.settings === 'string' ? args.settings : 'general'} />;
-  return <MailMain />;
+  // Settings → General → Appearance: Mail light or dark whatever the system's mode, in every window of it
+  const { appearance } = useMailPrefs();
+  return (
+    <AppAppearance appearance={appearance}>
+      {args?.compose ? <Compose draft={typeof args.compose === 'object' ? args.compose : {}} />
+        : args?.settings ? <MailSettings initial={typeof args.settings === 'string' ? args.settings : 'general'} />
+          : <MailMain />}
+    </AppAppearance>
+  );
 }
 
 // The Dock's quick action: New Message (a compose window; sdk/dock.js).

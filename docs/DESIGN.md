@@ -330,7 +330,8 @@ with the `modal` prop while it is shown. Ctrl+Tab and ⌥Tab stay the apps' and 
 - **Text fields:** a `TextInput` reached with Tab has its text selected (the first key replaces it), a `TextArea`
   keeps its caret; both take every key while they have them and let Tab go to the next control, unless they are in
   a `FormFields` (Tab then goes round its fields, as before) or the field's own `onKeyDown` used Tab (completing an
-  address). An app's own text field (`takeTextFocus`: Notes, Mail's body) keeps Tab.
+  address). An app's own text field (`takeTextFocus`: Notes, Mail's body) keeps Tab; on a press while it already
+  has the keys it calls `keepTextFocus(token)`, or the press counts as a click elsewhere and takes the keys from it.
 - **Apps that want Tab** call `e.preventDefault()` in their key handler: the Terminal (the shell completes), the Text
   Editor (it indents), a virtual machine's screen and console, the remote desktop, the Databases completion list, the
   Imager's own focus and the Overview do. Tab moves the focus only after every listener had the key.

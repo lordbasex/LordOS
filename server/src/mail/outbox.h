@@ -90,4 +90,17 @@ int  followup_entry_write(JBuf *b, const char *acct, const char *msgid, const JV
  * NULL otherwise. malloc. */
 char *followup_rewrite(const char *raw, size_t n, const char *newid, const char *date, const char *orig, size_t *olen);
 
+/* ---- recovery copies: what a compose window holds, kept on this computer until its draft is on the server ----
+ * (docs/MAIL.md "Drafts never lose text"). At most RECOVER_SLOTS of them, each the compose window's own state as one
+ * JSON object, re-serialized here; lord-maild keeps them as recovery/<slot> in its cache, sealed like the rest. */
+#define RECOVER_SLOTS 16
+#define RECOVER_MAX   ((size_t)3 << 20)
+/* a request's "slot": 0 … RECOVER_SLOTS-1, or -1 */
+int recover_slot(const JVal *args);
+/* the entry's text from a request's "data": 0 ok, -1 memory, -2 too big, -3 not an object */
+int recover_entry_write(JBuf *b, const JVal *data);
+/* appends {"slot":N,"data":{…}} (after a comma when *first is 0) from a stored entry read strictly: 0 ok, -1 not an
+ * entry (nothing appended) */
+int recover_entry_list(JBuf *out, int *first, int slot, const char *raw, size_t len);
+
 #endif

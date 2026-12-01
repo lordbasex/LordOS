@@ -8,10 +8,11 @@
 import React from 'react';
 import * as rt from '@lordos/runtime';
 import { enableShellLayers } from '../../sdk/layers.js';
+import * as sdk from '@lordos/sdk';
 import { Compose } from '../../apps/mail/Compose.jsx';
 import { MailSettings } from '../../apps/mail/Settings.jsx';
 import { ScheduledList, useOutbox } from '../../apps/mail/Scheduled.jsx';
-import { setMailPref } from '../../apps/mail/prefs.js';
+import { setMailPref, mailPrefs } from '../../apps/mail/prefs.js';
 import { mailTemplates, mailSignatures } from '../../apps/mail/store.js';
 import { addTemplate } from '../../apps/mail/sigmodel.js';
 import { docFromText } from '../../apps/mail/richdoc.js';
@@ -134,4 +135,74 @@ await clickText(mailEn['settings.section.templates'], () => shown('Weekly report
 check('Templates: the saved one', shown('Weekly report'));
 await clickText(mailEn['settings.section.spelling'], () => shown(mailEn['spell.replacements']), -1);
 check('Spelling: autocorrect, capitals and the replacements', shown(mailEn['spell.autocorrect']) && shown(mailEn['spell.capitalize']) && shown('teh') && shown('the'));
+
+// ---- a reply to an HTML message keeps the original's look (quotemodel.js) ----
+const cell = (x, s) => ({ t: 'td', ...(s ? { s } : {}), c: [{ t: 'x', x }] });
+const tree = { v: 1, colors: 1, remote: ['https://img.example/logo.png'], links: [{ h: 'https://example.org/rates' }], stats: { nodes: 9 },
+  blocks: [{ t: 'blk', c: [{ t: 'x', x: 'Rates from October', s: { _: 0, b: 1, fs: 18 } }] },
+    { t: 'tbl', cp: 4, s: { _: 0, sp: 0 }, c: [{ t: 'tr', c: [cell('Market'), cell('USD')] }, { t: 'tr', c: [cell('Ecuador'), cell('$0.0113')] }] },
+    { t: 'blk', c: [{ t: 'x', x: 'See the table', l: 0 }, { t: 'img', src: 'cid:chart', alt: 'Chart' }, { t: 'img', src: 'r:0', w: 80, h: 20, alt: 'Logo' }] }] };
+const replyHtml = { ...reply, subject: 'Re: Rates', quote: { head: 'On Tuesday TechXpert wrote:', text: 'Rates from October\nMarket USD\nEcuador $0.0113', quoted: true, html: tree } };
+const before = fake.reqs.length;
+await show(replyHtml);
+check('HTML mode: the original in a block of its own, as it looked', shown(mailEn['compose.original']) && shown(mailEn['compose.original.remove']) && shown('Ecuador') && shown('$0.0113') && shown('Rates from October'));
+check('not flattened into the editor as quoted text', !allText().includes('Market USD') && shown(mailEn['compose.rich']) && mailEn['compose.rich'] === 'HTML');
+check('a picture that is not sent again shows as its description', shown('[Chart]'));
+check('no remote picture is asked for while writing', !fake.reqs.slice(before).some((r) => r.op === 'image' && String(r.src).startsWith('r:')), JSON.stringify(fake.reqs.slice(before).filter((r) => r.op === 'image')));
+await type('thanks');
+const sentRates = () => [...fake.reqs].reverse().find((r) => r.op === 'send' && r.subject === 'Re: Rates');
+await clickText(`➤ ${mailEn['compose.send']}`, () => !!sentRates(), -1);
+const s3 = sentRates();
+check('the HTML that is sent: own words, the header line, then the original as a table inside a blockquote',
+  s3 && /hanks/.test(s3.html) && s3.html.indexOf('hanks') < s3.html.indexOf('On Tuesday TechXpert wrote:') && /<blockquote[^>]*><div[^>]*>.*<table .*<td[^>]*>Ecuador<\/td><td[^>]*>\$0\.0113<\/td>.*<\/blockquote>$/.test(s3.html),
+  s3 && s3.html.slice(0, 600));
+check('its link is the cleaned one, its remote picture keeps its address, the inline one is its description',
+  s3 && s3.html.includes('<a href="https://example.org/rates">See the table</a>') && s3.html.includes('<img src="https://img.example/logo.png" alt="Logo" width="80" height="20"') && s3.html.includes('[Chart]') && !s3.html.includes('cid:chart'));
+check('the plain text alternative quotes it as before', s3 && /hanks/.test(s3.text) && /On Tuesday TechXpert wrote:\n> Rates from October\n> Market USD\n> Ecuador \$0\.0113/.test(s3.text), s3 && JSON.stringify(s3.text));
+check('Undo send keeps the original with the message (its src, for Edit)', s3 && s3.src && s3.src.orig && typeof s3.src.orig.tree === 'string' && JSON.parse(s3.src.orig.tree).blocks.length === 3 && s3.src.orig.head === 'On Tuesday TechXpert wrote:');
+// a scheduled message opened again (Edit) brings its original back
+const e0 = nodes('Ecuador').length;
+await show({ src: JSON.parse(JSON.stringify(s3.src)) });
+check('Edit of a held or scheduled message shows the original again', nodes('Ecuador').length === e0 + 1, `${nodes('Ecuador').length} ${e0}`);
+// folded away, then taken out of the message (texts of the windows shown before stay in the test's table: counted)
+const count = (x) => nodes(x).length;
+const O = mailEn['compose.original'];
+let c0 = count('Ecuador'), c1 = count(mailEn['compose.original.show']);
+await clickText(mailEn['compose.original.hide'], () => count('Ecuador') < c0, -1);
+check('Hide folds it away', count('Ecuador') === c0 - 1 && count(mailEn['compose.original.show']) === c1 + 1, `${count('Ecuador')} ${c0}`);
+c0 = count(O);
+await clickText(mailEn['compose.original.remove'], () => count(O) < c0, -1);
+check('Remove takes the original out', count(O) === c0 - 1, `${count(O)} ${c0}`);
+// Markdown and plain text keep the plain quote; leaving HTML mode moves the original into the text
+await show(replyHtml);
+c0 = count(O);
+await clickText(mailEn['compose.plain'], () => count(O) < c0, -1);
+check('leaving HTML mode: the original becomes quoted text', count(O) === c0 - 1 && allText().includes('> Ecuador $0.0113'), `${count(O)} ${c0}`);
+setMailPref('compose', 'plain');
+await flush();
+c0 = count(O);
+await show({ ...replyHtml, body: `\n\nOn Tuesday TechXpert wrote:\n> Only as plain text` });
+check('a reply started in plain text is quoted as text', count(O) === c0 && allText().includes('> Only as plain text'));
+setMailPref('compose', 'rich');
+await flush();
+// a message with no HTML is quoted in the editor, as before
+c0 = count(O); c1 = count('Can we talk tomorrow?');
+await show(reply);
+check('no HTML in the original: quoted in the editor as before', count(O) === c0 && count('Can we talk tomorrow?') > c1, `${count(O)} ${c0}`);
+
+// ---- Settings → General → Appearance ----
+rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'general' })));
+await flush();
+check('General: Appearance with System, Light and Dark', shown(mailEn['settings.appearance']) && shown(mailEn['settings.appearance.system']) && shown(mailEn['settings.appearance.light']) && shown(mailEn['settings.appearance.dark']));
+await clickText(mailEn['settings.appearance.light'], () => mailPrefs.get().appearance === 'light', -1);
+check('choosing Light is kept', mailPrefs.get().appearance === 'light', mailPrefs.get().appearance);
+// the SDK's AppAppearance (what Mail's windows are wrapped in, index.jsx): the tokens a window draws with
+const Probe = ({ tag }) => { const th = sdk.useTheme(); return h(rt.Text, null, `${tag}:${th.mode}:${th.windowBg}:${th.accent}`); };
+const outer = sdk.DEFAULT_TOKENS;
+rt.render(h(rt.View, { key: ++key0 }, ['system', 'light', 'dark'].map((a) => h(sdk.AppAppearance, { key: a, appearance: a }, h(Probe, { tag: a })))));
+await flush();
+check('AppAppearance: system keeps the theme, light and dark draw in their own mode with the theme\'s accent',
+  shown(`system:${outer.mode}:${outer.windowBg}:${outer.accent}`) && shown(`light:light:#ffffff:${outer.accent}`) && shown(`dark:dark:${outer.windowBg}:${outer.accent}`),
+  [...texts.values()].filter((x) => /^(system|light|dark):/.test(String(x))).join(' '));
+setMailPref('appearance', 'system');
 process.exit(0);

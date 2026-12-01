@@ -199,7 +199,7 @@ Display choices with no security meaning, versioned (`v`, `apps/mail/prefsmodel.
 `mail_prefs_model_test.mjs`): the reading pane, Focused / Other and the tab shown, My Day, conversations, when a message
 is marked as read (after a moment, right away, never), the format of a new message (rich, markdown, plain), and the due
 dates of flagged messages (a flag is on the server; its due date is this computer's, by account, folder and UID, at
-most 2,000). Isolated, Mail keeps it in its own data folder (`~/.local/share/lordos/appdata/mail/prefs.json`, through
+most 2,000), and Mail's **appearance** (below). Isolated, Mail keeps it in its own data folder (`~/.local/share/lordos/appdata/mail/prefs.json`, through
 `lord.fs`, the only folder it may write); run in the theme's process (a test scene) it lives in `settings.mailView`.
 
 ### Settings window
@@ -513,6 +513,16 @@ kept in the tree (`"o"`), the deceptive-link check looks at the real destination
 `redirects`) are shown next to the remote-images banner. A parameter that is not an http(s) address, or that decodes to
 a control character, leaves the link as it was.
 
+### Appearance
+
+Settings → General → **Appearance**: System (the default: Mail follows the system's mode), Light or Dark (maintainer's
+request, 2026-12-01). Every window of Mail (the main one with its Calendar, Contacts and Tasks views, compose windows,
+Settings) is then drawn in that mode whatever the system uses. It is the SDK's `AppAppearance`
+(`sdk/appearancemodel.js`, `appearance_model_test.mjs`), which any app can use: the theme's own tokens (accent, shapes,
+radii) with LordOS's neutral colors of the chosen mode in place of the theme's, given to the app's tree by a nested
+`ThemeProvider` that never speaks for the desktop (no new broker verb: the app only changes how it draws itself). The
+window's frame, its title bar and the menu bar are drawn by the desktop's theme and keep the system's mode.
+
 ### Compose
 
 *Rich text, signatures, templates, Undo send, schedule send and follow-ups: in development (Mail roadmap stage 2,
@@ -532,6 +542,45 @@ a control character, leaves the link as it was.
   with >, a link as "text <address>"). A picture in the text goes as an inline part (multipart/related, `Content-ID`).
 - **Markdown** (the Notes editor, monospaced, with a side preview) and **plain text** stay as modes. Switching converts
   the body (`docToMarkdown`, `docFromMarkdown`).
+
+**The keys after the mouse** (maintainer's report on 0.8.9.6.4~ws196: with text selected in a reply, Backspace did
+not delete the selection and neither Delete nor a typed space worked). The editing was right; the body no longer had
+the keys. A field of an app's own takes them with `takeTextFocus` on a press, and the SDK takes them away on a press
+anywhere else; a press on the field that already had them was counted as "anywhere else", so every second press in
+the body (placing the caret and then dragging a selection, or the second press of a double click) left the keys with
+nobody. `keepTextFocus(token)` (sdk/components.jsx) now marks such a press as the field's own; Mail's two editors and
+Notes' use it. `mail_editor_keys_scene` presses, drags and double-clicks in the HTML, Markdown and plain text bodies
+and then checks Backspace, Delete and a space over the selection (24 checks; 9 fail without the fix).
+
+The mode switch names the first one **HTML** in every language (it is the normal view of a mail; "Rich Text" before
+0.8.9.6.4), then Markdown and Plain Text.
+
+**The original, as it looked** (maintainer's request, 2026-12-01; `apps/mail/quotemodel.js`,
+`mail_quote_model_test.mjs`). A reply, a reply to all or a forward written in HTML mode keeps the original message's
+look: tables stay tables, lists stay lists, colors, sizes and links stay. Before, the original was flattened to its
+text inside the editor (one table cell per line, a link as "[ address ]").
+
+- The editor holds only the person's own words (and the signature). Under it, **Original message** shows the original
+  with the same `HtmlView` over the same safe tree the reading pane draws (remote pictures are not loaded there), with
+  **Hide** / **Show** (folded away, it still goes) and **Remove** (it is taken out of the message).
+- What is sent is never the original's own HTML. `treeToHtml` writes it again from the sanitizer's tree
+  (`server/src/mail/html.h`): only `div span a img br hr ul ol li table tbody tr td`, every text and attribute escaped,
+  styles made only from the tree's known keys (colors only as `#rrggbb` / `#rrggbbaa`, numbers clamped), links only
+  the cleaned http, https and mailto addresses the sanitizer kept. What the sanitizer took out stays out: scripts,
+  styles, forms, event handlers, tracking pixels, hidden text. The HTML part is the person's words, the header line
+  ("On …, … wrote:" or the forward's header lines), then the original in a `blockquote` (as it was in a forward); the
+  `text/plain` alternative quotes the original's text with `>` as before.
+- Pictures: a remote one keeps its address (the recipient's mail program decides whether to load it, as ours does). A
+  picture that came inside the original (`cid:`) or as `data:` is not sent again: its description stands in for it,
+  and the compose window shows the same (`previewTree`), so what is seen is what goes.
+- Bounds: a tree over 600,000 characters, HTML over 1.5 million, nesting past 120 levels, or more than the outbox can
+  keep with a held or scheduled message (`QUOTE_MAX_STORED`, under `OUTBOX_SRC_MAX`) is quoted as text in the editor,
+  as before. So is an original with no HTML.
+- Drafts, Undo send, Send Later (Edit opens the message with its original again: it travels in the outbox entry's
+  `src`), signing and encrypting take the message with the original like any other HTML body. Markdown and plain text
+  keep the plain quote; leaving HTML mode moves the original into the text, quoted.
+- Not done: the original's inline pictures are not attached again (they show as their description); the signature
+  always goes above the original in HTML mode (the "below the quote" choice applies to the text quote).
 
 **Signatures** (Settings → Signatures, `sigmodel.js`, Mail's `signatures.json`): as many as you like, each a rich text
 document with pictures or a logo, links and a contact card (the account's sending name and address); for each account one
@@ -584,8 +633,32 @@ In-Reply-To set to the original (`followup-resent`). They work with Mail closed.
 - **Attachments**: the file sheet lists the home folder; `lord-server` opens the files (same
   rules as `lord.fs`) and passes the fds; `lord-maild` reads them (25 MB each, 35 MB per message, inline pictures
   included).
-- **Drafts** are saved to the server's Drafts folder (❖S, and every 30 s while there are changes;
-  the previous version is replaced), and the draft is removed when the message is sent. ❖⏎ sends.
+- **Drafts** are saved to the server's Drafts folder (the previous version is replaced), and the draft is removed
+  when the message is sent. ❖S saves now and ❖⏎ sends, also while the body has the keys (before 0.8.9.6.4 they only
+  worked with no text field focused: a field keeps the keys from the window's own listener, so the editors now pass
+  them on).
+- **Drafts never lose text** (maintainer's request, 2026-12-01; `apps/mail/draftmodel.js`, `draftstore.js`,
+  `Recovered.jsx`; `mail_draft_model_test.mjs`, `mail_draft_scene`). Before, nothing was saved for the first 30 s, a
+  save that failed said nothing, and closing the window did not wait for the save.
+  - **A copy on this computer** is written 1.5 s after the person stops typing (at least every 5 s while typing on):
+    the compose window's own state (format, account, recipients, subject, the document or the body, the original's
+    block), kept by lord-maild as `recovery/<slot>` in its cache (requests `recovery-put`, `recovery-list`,
+    `recovery-del`; at most 16 slots and 3 MB each, re-serialized by lord-maild, read back strictly), **sealed like
+    the rest of the cache**. No new folder and no new permission: it is the same helper and the same cache. Files are
+    not kept (an attachment or a picture is a descriptor of this session): the copy counts them and the offer says so.
+  - **The draft on the server** follows 8 s after the last change (at least every 30 s while typing on), one save at
+    a time; a change made while a save runs stays unsaved for the next one. When the server has everything, the copy
+    is dropped; so it is when the message is sent or goes to the outbox.
+  - **A failed save is shown** in the status line: "The draft was not saved on the server. A copy is kept on this
+    computer." with the reason, and the copy is written at once; it is tried again after the next pause. If the copy
+    can't be written either (the cache has no key yet, the disk), the line says the text is only in the window.
+  - **Closing waits**: the copy is written first, then the server save runs and the window closes when it ends, or
+    after 6 s with the copy kept. If neither could keep the text the window stays and says so; closing again closes.
+  - **When Mail opens**, the copies no open compose window owns are offered above the list ("Drafts that were not
+    saved on the server"): Open continues the draft in a compose window (same slot; it goes to the server and the copy
+    is dropped), Discard asks once more. An untouched window keeps nothing.
+  - Not covered: the text of the last 1.5 s before a crash or a power cut; attachments and pictures of a recovered
+    draft (they must be added again); a copy while the cache is locked (lord-maild writes nothing then).
 - Sent messages are appended to Sent unless the server files them itself (Gmail and some other large providers). The
   original gets `\Answered` or `$Forwarded`.
 
@@ -1267,7 +1340,8 @@ Operations of `lord-maild` (`server/src/mail/maild.c`): `status`, `auth`, `folde
 `move`, `delete`, `create-folder`, `send` (also `{test:true}` to check SMTP; `hold`, `sendAt`, `src`, `followUp`,
 `attachments[].cid`, `sigImages`), `draft`, `sync`, `outbox`, `outbox-cancel`, `outbox-send-now`, `outbox-reschedule`,
 `outbox-open`, `followups`, `followup-cancel`, `replied`, `tz`, `tz-zones`, `image-file` and `sig-image-put` (each takes one
-file the person picked), `sig-image`, `sig-image-del` (stage 2),
+file the person picked), `sig-image`, `sig-image-del` (stage 2), `recovery-put` `{slot, data}`, `recovery-list`,
+`recovery-del` `{slot}` (a draft's copy on this computer),
 `autocomplete`, `alarms`, and `cal-*`, `ev-*`, `todo-*`, `book-*`, `contact-*`.
 
 ## Tests
