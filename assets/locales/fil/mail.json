@@ -934,6 +934,7 @@
   "dictate.start": "Mag-dictate",
   "dictate.stop": "Ihinto",
   "dictate.listening": "Nakikinig… {time}",
+  "dictate.listeningWriting": "Nakikinig… {time} · Isinusulat…",
   "dictate.transcribing": "Isinusulat…",
   "dictate.cancel": "Kanselahin",
   "tools.folder.screen": "Aaprubahan",

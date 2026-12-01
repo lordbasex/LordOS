@@ -922,6 +922,7 @@
   "dictate.start": "Imlak",
   "dictate.stop": "Henti",
   "dictate.listening": "Mendengar… {time}",
+  "dictate.listeningWriting": "Mendengar… {time} · Menulis…",
   "dictate.transcribing": "Menulis…",
   "dictate.cancel": "Batal",
   "tools.folder.screen": "Untuk diluluskan",

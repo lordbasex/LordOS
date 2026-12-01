@@ -934,6 +934,7 @@
   "dictate.start": "Dikte et",
   "dictate.stop": "Durdur",
   "dictate.listening": "Dinleniyor… {time}",
+  "dictate.listeningWriting": "Dinleniyor… {time} · Yazılıyor…",
   "dictate.transcribing": "Yazılıyor…",
   "dictate.cancel": "İptal",
   "tools.folder.screen": "Onay bekleyenler",

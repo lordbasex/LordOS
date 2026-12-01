@@ -21,7 +21,21 @@ eq('junk', dictateLang('X1'), 'auto');
 // the button's state
 eq('idle by default', dictateView(null).phase, 'idle');
 eq('unavailable', dictateView({ state: 'listening' }, false).phase, 'unavailable');
-eq('listening', dictateView({ state: 'listening', seconds: 3.4, max: 120, level: 57.6 }), { phase: 'listening', seconds: 3.4, level: 58, left: 117, error: '' });
+eq('listening', dictateView({ state: 'listening', seconds: 3.4, max: 120, level: 57.6 }), { phase: 'listening', seconds: 3.4, level: 58, left: 117, error: '', ready: false, working: false });
+// pieces: one is written down while listening goes on (working), one waits to be taken (ready)
+eq('a piece being written', dictateView({ state: 'listening', seconds: 9, max: 120, working: true }).working, true);
+eq('a piece ready', dictateView({ state: 'listening', seconds: 9, max: 120, ready: true }).ready, true);
+eq('only true counts', [dictateView({ state: 'listening', ready: 1 }).ready, dictateView({ state: 'listening', working: 'yes' }).working], [false, false]);
+eq('idle never works', dictateView({ state: 'idle', working: true }).working, false);
+eq('the limit is two minutes', DICTATE_MAX_SECONDS, 120);
+// pieces arrive one after another at the caret: spaced, and capitalised only where a sentence starts
+{
+  let text = '';
+  for (const piece of ['Hola Diana.', 'te escribo por el presupuesto', 'Mañana lo mando.']) text = insertDictation(text, '', piece).text;
+  eq('three pieces', text, 'Hola Diana. Te escribo por el presupuesto Mañana lo mando.');
+  const mid = insertDictation('Antes ', ' después', 'en el medio');
+  eq('a piece in the middle of a line', mid.text, 'Antes en el medio después');
+}
 eq('an unknown state is idle', dictateView({ state: 'hacked' }).phase, 'idle');
 eq('level clamped', [dictateView({ state: 'listening', level: 900 }).level, dictateView({ state: 'listening', level: -4 }).level], [100, 0]);
 eq('error carries its code', dictateView({ state: 'error', error: 'timeout' }).error, 'timeout');

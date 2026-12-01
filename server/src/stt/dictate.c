@@ -2,6 +2,7 @@
 #include "dictate.h"
 #include "sttproto.h"
 #include "sttrun.h"
+#include "sttseg.h"
 #include "../media/media_int.h"
 #include "../media/aring.h"
 #include "../sec/restrict.h"
@@ -21,6 +22,10 @@ static const char *const STATE_NAME[] = { "idle", "listening", "transcribing", "
 
 #define DEADLINE_MS (5L * 60 * 1000)
 #define BUILTIN_FWID "lordos"
+#define QUEUE_MAX 8                     /* pieces waiting for lord-stt (a slow processor): listening stops there */
+
+/* a piece of the dictation (sttseg.c cut it at a pause), waiting for lord-stt */
+typedef struct Piece { struct Piece *next; size_t n; float pcm[]; } Piece;
 
 static struct {
     int state, owner, pkg;
@@ -29,27 +34,41 @@ static struct {
     ARingHdr *ring;                     /* our own mapping of its ring; we are its only reader */
     size_t ring_len;
     SttResampler rs;
-    float *pcm;                         /* STT_MAX_SAMPLES at 16 kHz */
-    size_t n;
+    SttSeg *seg;                        /* what is being heard, cut into pieces at the pauses (the main loop's) */
+    size_t heard_samples;               /* everything heard, for the timer and the limit */
     double started, last_restrict;
     volatile double finished;           /* when the last one became done or error: an untaken result expires */
     void (*on_mic)(const char *app, int on);
-    /* the worker's */
+    /* shared with the worker (mu) */
     pthread_t th;
     int th_live;
     volatile int cancel;
-    char *text;                         /* STT_TEXT_MAX + 1 */
+    Piece *q_head, *q_tail;             /* the pieces in the order they were said */
+    int queued, working;                /* how many wait; one is with lord-stt */
+    int closing;                        /* the microphone is closed: the worker ends when the queue is empty */
+    int failed;                         /* the worker met an error while listening: the main loop closes the microphone */
+    char *text;                         /* STT_TEXT_MAX + 1: the pieces written down and not taken yet */
     char heard[STT_LANG_MAX], error[STT_CODE_MAX];
 } D = { .state = D_IDLE, .owner = -1 };
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 
 static double now_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }
 
+/* the state: the main loop changes it, and the worker when it finishes (transcribing → done or error) */
+static int state_now(void) { pthread_mutex_lock(&mu); int s = D.state; pthread_mutex_unlock(&mu); return s; }
+static void state_set(int s) { pthread_mutex_lock(&mu); D.state = s; pthread_mutex_unlock(&mu); }
+
+static void piece_free(Piece *p) { if (p) { explicit_bzero(p->pcm, p->n * sizeof(float)); free(p); } }
+
+/* everything heard and not written down yet is wiped (mu held, or no worker) */
 static void wipe_pcm(void) {
-    if (D.pcm) { explicit_bzero(D.pcm, STT_MAX_SAMPLES * sizeof(float)); free(D.pcm); }
-    D.pcm = NULL;
-    D.n = 0;
+    if (D.seg) { explicit_bzero(D.seg, sizeof *D.seg); free(D.seg); }
+    D.seg = NULL;
+    while (D.q_head) { Piece *p = D.q_head; D.q_head = p->next; piece_free(p); }
+    D.q_tail = NULL;
+    D.queued = 0;
 }
 static void wipe_text(void) {
     if (D.text) { explicit_bzero(D.text, STT_TEXT_MAX + 1); free(D.text); }
@@ -80,37 +99,68 @@ char *dictate_models_json(void) {
     return o;
 }
 
-/* the worker: lord-stt on what was heard; then the audio is wiped */
+/* the worker: lord-stt on each piece in the order it was said; a piece's audio is wiped as soon as lord-stt answered,
+ * its text is added to what the app takes (dictate_take). It ends when the microphone is closed and nothing waits. */
 static void *work(void *arg) {
     (void)arg;
     char helper[4096];
     char *text = malloc(STT_TEXT_MAX + 1);
-    SttAnswer a;
-    memset(&a, 0, sizeof a);
-    int ok = 0;
-    if (!text) snprintf(a.code, sizeof a.code, "memory");
-    else if (stt_helper_path(helper, sizeof helper)) snprintf(a.code, sizeof a.code, "no-helper");
-    else {
-        int fd = stt_model_open(STT_MODEL_DIR, NULL);
-        if (fd < 0) snprintf(a.code, sizeof a.code, "no-model");
+    for (;;) {
+        pthread_mutex_lock(&mu);
+        while (!D.q_head && !D.closing && !D.cancel) pthread_cond_wait(&cv, &mu);
+        if (D.cancel || !D.q_head) { pthread_mutex_unlock(&mu); break; }
+        Piece *p = D.q_head;
+        D.q_head = p->next;
+        if (!D.q_head) D.q_tail = NULL;
+        D.queued--;
+        D.working = 1;
+        pthread_mutex_unlock(&mu);
+        SttAnswer a;
+        memset(&a, 0, sizeof a);
+        int ok = 0;
+        if (!text) snprintf(a.code, sizeof a.code, "memory");
+        else if (stt_helper_path(helper, sizeof helper)) snprintf(a.code, sizeof a.code, "no-helper");
         else {
-            long cpus = sysconf(_SC_NPROCESSORS_ONLN);
-            int threads = cpus > 8 ? 8 : cpus < 1 ? 1 : (int)cpus;
-            ok = !stt_run(helper, fd, D.lang, threads, D.pcm, D.n, text, STT_TEXT_MAX + 1, &a, DEADLINE_MS, &D.cancel) && a.ok;
-            close(fd);
+            int fd = stt_model_open(STT_MODEL_DIR, NULL);
+            if (fd < 0) snprintf(a.code, sizeof a.code, "no-model");
+            else {
+                long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+                int threads = cpus > 8 ? 8 : cpus < 1 ? 1 : (int)cpus;
+                ok = !stt_run(helper, fd, D.lang, threads, p->pcm, p->n, text, STT_TEXT_MAX + 1, &a, DEADLINE_MS, &D.cancel) && a.ok;
+                close(fd);
+            }
         }
+        piece_free(p);
+        pthread_mutex_lock(&mu);
+        D.working = 0;
+        if (D.cancel) { pthread_mutex_unlock(&mu); break; }
+        if (ok) {
+            if (text[0] && !stt_text_is_filler(text) && D.text) {
+                size_t have = strlen(D.text), add = strlen(text);
+                if (have + add + 2 <= STT_TEXT_MAX) {
+                    if (have) D.text[have++] = ' ';
+                    memcpy(D.text + have, text, add + 1);
+                }
+            }
+            snprintf(D.heard, sizeof D.heard, "%s", a.lang);
+        } else {
+            /* what was written down so far can still be taken; nothing more is heard */
+            snprintf(D.error, sizeof D.error, "%s", a.code[0] ? a.code : "failed");
+            D.failed = 1;
+            while (D.q_head) { Piece *x = D.q_head; D.q_head = x->next; piece_free(x); }
+            D.q_tail = NULL;
+            D.queued = 0;
+            if (D.state == D_TRANSCRIBING) { D.state = D_ERROR; D.finished = now_ms(); }
+            pthread_mutex_unlock(&mu);
+            break;
+        }
+        pthread_mutex_unlock(&mu);
+        if (text) explicit_bzero(text, STT_TEXT_MAX + 1);
     }
     pthread_mutex_lock(&mu);
-    wipe_pcm();
-    D.finished = now_ms();
-    if (D.cancel) { if (text) { explicit_bzero(text, STT_TEXT_MAX + 1); free(text); } }
-    else if (ok) { D.text = text; snprintf(D.heard, sizeof D.heard, "%s", a.lang); D.state = D_DONE; }
-    else {
-        if (text) { explicit_bzero(text, STT_TEXT_MAX + 1); free(text); }
-        snprintf(D.error, sizeof D.error, "%s", a.code[0] ? a.code : "failed");
-        D.state = D_ERROR;
-    }
+    if (!D.cancel && !D.failed && D.state == D_TRANSCRIBING) { D.state = D_DONE; D.finished = now_ms(); }
     pthread_mutex_unlock(&mu);
+    if (text) { explicit_bzero(text, STT_TEXT_MAX + 1); free(text); }
     return NULL;
 }
 
@@ -118,7 +168,7 @@ static void *work(void *arg) {
 static int worker_idle(void) {
     if (!D.th_live) return 1;
     pthread_mutex_lock(&mu);
-    int running = D.state == D_TRANSCRIBING;
+    int running = D.state == D_TRANSCRIBING || D.state == D_LISTENING;
     pthread_mutex_unlock(&mu);
     if (running) return 0;
     pthread_join(D.th, NULL);
@@ -131,20 +181,23 @@ int dictate_start(int owner, const char *app, int pkg, const char *lang, void (*
     if (!code) code = &dummy;
     *code = "sys.badArgument";
     if (!app || !*app || strlen(app) >= sizeof D.app || !stt_lang_ok(lang)) return -1;
-    if (!worker_idle() || D.state == D_LISTENING) { *code = "voice.dictateBusy"; return -1; }
+    if (!worker_idle() || state_now() == D_LISTENING) { *code = "voice.dictateBusy"; return -1; }
     /* a result another owner never took is dropped after a minute (its window closed while it was being written) */
-    if (D.state != D_IDLE && D.owner != owner && now_ms() - D.finished < 60000) { *code = "voice.dictateBusy"; return -1; }
+    if (state_now() != D_IDLE && D.owner != owner && now_ms() - D.finished < 60000) { *code = "voice.dictateBusy"; return -1; }
     if (!dictate_available()) { *code = "voice.dictateNoModel"; return -1; }
     if (pkg ? restrict_blocks_pkg(app, FW_R_NO_MIC) : restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC)) { *code = "voice.dictateRestricted"; return -1; }
     pthread_mutex_lock(&mu);
     wipe_text();
     wipe_pcm();
     D.error[0] = D.heard[0] = 0;
+    D.closing = D.failed = D.working = 0;
     pthread_mutex_unlock(&mu);
-    D.pcm = calloc(STT_MAX_SAMPLES, sizeof(float));
-    if (!D.pcm) { *code = "sys.outOfMemory"; return -1; }
+    D.seg = malloc(sizeof *D.seg);
+    D.text = calloc(1, STT_TEXT_MAX + 1);
+    if (!D.seg || !D.text) { wipe_pcm(); wipe_text(); *code = "sys.outOfMemory"; return -1; }
+    stt_seg_init(D.seg);
     D.src = media_src_new(SK_DICTATE, app);
-    if (!D.src) { wipe_pcm(); *code = "media.tooMany"; return -1; }
+    if (!D.src) { wipe_pcm(); wipe_text(); *code = "media.tooMany"; return -1; }
     int ring = -1;
     D.src->mic = maudio_open(1, app, "Dictation", "", &ring);
     void *m = MAP_FAILED;
@@ -156,6 +209,7 @@ int dictate_start(int owner, const char *app, int pkg, const char *lang, void (*
         media_src_close(D.src);
         D.src = NULL;
         wipe_pcm();
+        wipe_text();
         *code = "rec.noMicrophone";
         return -1;
     }
@@ -163,6 +217,7 @@ int dictate_start(int owner, const char *app, int pkg, const char *lang, void (*
     D.ring_len = len;
     maudio_mic_drain(D.src->mic);       /* nothing from before the button */
     memset(&D.rs, 0, sizeof D.rs);
+    D.heard_samples = 0;
     D.owner = owner;
     D.pkg = pkg;
     snprintf(D.app, sizeof D.app, "%s", app);
@@ -170,66 +225,87 @@ int dictate_start(int owner, const char *app, int pkg, const char *lang, void (*
     D.on_mic = on_mic;
     D.cancel = 0;
     D.started = D.last_restrict = now_ms();
-    D.state = D_LISTENING;
+    state_set(D_LISTENING);
+    if (pthread_create(&D.th, NULL, work, NULL)) {
+        mic_close();
+        state_set(D_IDLE);
+        D.owner = -1;
+        wipe_pcm();
+        wipe_text();
+        *code = "sys.outOfMemory";
+        return -1;
+    }
+    D.th_live = 1;
     if (on_mic) on_mic(app, 1);
     fprintf(stderr, "dictate: %s listening (%s)\n", app, lang);
     *code = NULL;
     return 0;
 }
 
-/* what the microphone wrote since the last look, into the buffer */
+/* a piece ended (sttseg.c): it waits for lord-stt, in order */
+static void on_piece(void *u, const float *pcm, size_t n) {
+    (void)u;
+    if (n < STT_MIN_SAMPLES) return;
+    Piece *p = malloc(sizeof *p + n * sizeof(float));
+    if (!p) return;
+    p->next = NULL;
+    p->n = n;
+    memcpy(p->pcm, pcm, n * sizeof(float));
+    pthread_mutex_lock(&mu);
+    if (D.failed || D.cancel) { pthread_mutex_unlock(&mu); piece_free(p); return; }
+    if (D.q_tail) D.q_tail->next = p; else D.q_head = p;
+    D.q_tail = p;
+    D.queued++;
+    pthread_cond_signal(&cv);
+    pthread_mutex_unlock(&mu);
+    fprintf(stderr, "dictate: %s a piece of %.1f s\n", D.app, (double)n / STT_RATE);
+}
+
+/* what the microphone wrote since the last look, through the segmenter */
 static void drain(void) {
-    if (!D.ring) return;
+    if (!D.ring || !D.seg) return;
     int16_t buf[4096];
+    float f[4096 / 3 + 2];
     for (;;) {
         size_t got = ar_read(D.ring, buf, sizeof buf) / sizeof(int16_t);
         if (!got) break;
-        D.n += stt_resample(&D.rs, buf, got, D.pcm + D.n, STT_MAX_SAMPLES - D.n);
+        size_t k = stt_resample(&D.rs, buf, got, f, sizeof f / sizeof f[0]);
+        D.heard_samples += k;
+        stt_seg_feed(D.seg, f, k, on_piece, NULL);
     }
+    explicit_bzero(buf, sizeof buf);
+    explicit_bzero(f, sizeof f);
 }
 
+/* the microphone closes; what was said since the last pause is the last piece, and the worker finishes the queue */
 static void begin_transcribe(void) {
     drain();
     mic_close();
-    if (D.n < STT_MIN_SAMPLES) {
-        wipe_pcm();
-        D.text = calloc(1, STT_TEXT_MAX + 1);
-        snprintf(D.heard, sizeof D.heard, "%s", strcmp(D.lang, "auto") ? D.lang : "en");
-        D.state = D.text ? D_DONE : D_ERROR;
-        D.finished = now_ms();
-        if (!D.text) snprintf(D.error, sizeof D.error, "memory");
-        return;
-    }
-    D.state = D_TRANSCRIBING;
-    D.cancel = 0;
-    if (pthread_create(&D.th, NULL, work, NULL)) {
-        wipe_pcm();
-        D.state = D_ERROR;
-        D.finished = now_ms();
-        snprintf(D.error, sizeof D.error, "thread");
-        return;
-    }
-    D.th_live = 1;
-    fprintf(stderr, "dictate: %s transcribing %.1f s\n", D.app, (double)D.n / STT_RATE);
+    if (D.seg) stt_seg_flush(D.seg, on_piece, NULL);
+    pthread_mutex_lock(&mu);
+    if (D.seg) { explicit_bzero(D.seg, sizeof *D.seg); free(D.seg); D.seg = NULL; }
+    if (D.failed) { D.state = D_ERROR; D.finished = now_ms(); }
+    else { D.state = D_TRANSCRIBING; D.closing = 1; pthread_cond_signal(&cv); }
+    pthread_mutex_unlock(&mu);
+    fprintf(stderr, "dictate: %s stopped after %.1f s\n", D.app, (double)D.heard_samples / STT_RATE);
 }
 
 int dictate_stop(int owner) {
-    if (D.owner != owner || D.state != D_LISTENING) return -1;
+    if (D.owner != owner || state_now() != D_LISTENING) return -1;
     begin_transcribe();
     return 0;
 }
 
 void dictate_cancel(int owner) {
     if (D.owner != owner) return;
-    if (D.state == D_LISTENING) mic_close();
+    if (state_now() == D_LISTENING) mic_close();
     pthread_mutex_lock(&mu);
-    int was = D.state;
     D.cancel = 1;
-    if (was != D_TRANSCRIBING) { wipe_pcm(); wipe_text(); }
     D.state = D_IDLE;
     D.error[0] = 0;
+    pthread_cond_signal(&cv);
     pthread_mutex_unlock(&mu);
-    if (was == D_TRANSCRIBING && D.th_live) { pthread_join(D.th, NULL); D.th_live = 0; }   /* stt_run sees cancel within 0.2 s */
+    if (D.th_live) { pthread_join(D.th, NULL); D.th_live = 0; }       /* stt_run sees cancel within 0.2 s */
     pthread_mutex_lock(&mu);
     wipe_pcm();
     wipe_text();
@@ -237,19 +313,20 @@ void dictate_cancel(int owner) {
     D.owner = -1;
 }
 
-void dictate_owner_gone(int owner) { if (D.owner == owner && D.state != D_IDLE) dictate_cancel(owner); }
+void dictate_owner_gone(int owner) { if (D.owner == owner && state_now() != D_IDLE) dictate_cancel(owner); }
 
 char *dictate_state_json(int owner) {
-    char *o = malloc(160);
+    char *o = malloc(240);
     if (!o) return NULL;
     pthread_mutex_lock(&mu);
     int st = D.state;
-    if (st != D_IDLE && D.owner != owner) { pthread_mutex_unlock(&mu); snprintf(o, 160, "{\"state\":\"busy\"}"); return o; }
-    double secs = (double)D.n / STT_RATE;
-    size_t tail = STT_RATE / 10;
-    int level = st == D_LISTENING && D.n ? stt_level(D.pcm + (D.n > tail ? D.n - tail : 0), D.n > tail ? tail : D.n) : 0;
-    snprintf(o, 160, "{\"state\":\"%s\",\"seconds\":%.1f,\"max\":%d,\"level\":%d,\"error\":\"%s\"}", STATE_NAME[st], secs, STT_MAX_SECONDS,
-             level, st == D_ERROR ? D.error : "");
+    if (st != D_IDLE && D.owner != owner) { pthread_mutex_unlock(&mu); snprintf(o, 240, "{\"state\":\"busy\"}"); return o; }
+    double secs = (double)D.heard_samples / STT_RATE;
+    int level = st == D_LISTENING && D.seg ? D.seg->level : 0;
+    /* ready: a piece is written down and waits for dictate_take; working: a piece is with lord-stt or waits for it */
+    snprintf(o, 240, "{\"state\":\"%s\",\"seconds\":%.1f,\"max\":%d,\"level\":%d,\"ready\":%s,\"working\":%s,\"error\":\"%s\"}", STATE_NAME[st],
+             st == D_IDLE ? 0.0 : secs, DICTATE_MAX_SECONDS, level, D.text && D.text[0] ? "true" : "false",
+             st != D_IDLE && (D.working || D.queued) ? "true" : "false", st == D_ERROR ? D.error : "");
     pthread_mutex_unlock(&mu);
     return o;
 }
@@ -270,14 +347,17 @@ static size_t json_str(char *o, size_t cap, const char *s) {
 
 char *dictate_take(int owner) {
     pthread_mutex_lock(&mu);
-    if (D.owner != owner || D.state != D_DONE || !D.text) { pthread_mutex_unlock(&mu); return NULL; }
-    size_t cap = strlen(D.text) * 6 + 64;
+    int final = D.state == D_DONE;
+    if (D.owner != owner || D.state == D_IDLE || !D.text || (!D.text[0] && !final)) { pthread_mutex_unlock(&mu); return NULL; }
+    size_t cap = strlen(D.text) * 6 + 96;
     char *o = malloc(cap);
     if (o) {
         size_t k = (size_t)snprintf(o, cap, "{\"text\":");
         k += json_str(o + k, cap - k, D.text);
-        snprintf(o + k, cap - k, ",\"lang\":\"%s\"}", D.heard);
+        snprintf(o + k, cap - k, ",\"lang\":\"%s\",\"final\":%s}", D.heard[0] ? D.heard : strcmp(D.lang, "auto") ? D.lang : "en", final ? "true" : "false");
     }
+    explicit_bzero(D.text, STT_TEXT_MAX + 1);          /* taken: not kept here */
+    if (!final) { pthread_mutex_unlock(&mu); return o; }
     wipe_text();
     D.state = D_IDLE;
     pthread_mutex_unlock(&mu);
@@ -287,9 +367,22 @@ char *dictate_take(int owner) {
 }
 
 void dictate_tick(void) {
-    if (D.state != D_LISTENING) return;
+    if (state_now() != D_LISTENING) return;
     drain();
     double t = now_ms();
+    pthread_mutex_lock(&mu);
+    int failed = D.failed, backlog = D.queued;
+    pthread_mutex_unlock(&mu);
+    if (failed) {
+        /* lord-stt failed on a piece: nothing more is heard (what was written down before can still be taken) */
+        mic_close();
+        pthread_mutex_lock(&mu);
+        wipe_pcm();
+        D.state = D_ERROR;
+        D.finished = t;
+        pthread_mutex_unlock(&mu);
+        return;
+    }
     if (t - D.last_restrict > 500) {
         D.last_restrict = t;
         int blocked = D.pkg ? restrict_blocks_pkg(D.app, FW_R_NO_MIC) : restrict_blocks(BUILTIN_FWID, FW_R_NO_MIC);
@@ -297,7 +390,13 @@ void dictate_tick(void) {
             fprintf(stderr, "dictate: %s stopped (%s)\n", D.app, blocked ? "a restriction" : "the microphone failed");
             mic_close();
             pthread_mutex_lock(&mu);
+            D.cancel = 1;                               /* the worker drops what it has */
+            pthread_cond_signal(&cv);
+            pthread_mutex_unlock(&mu);
+            if (D.th_live) { pthread_join(D.th, NULL); D.th_live = 0; }
+            pthread_mutex_lock(&mu);
             wipe_pcm();
+            D.cancel = 0;
             D.state = D_ERROR;
             D.finished = t;
             snprintf(D.error, sizeof D.error, "%s", blocked ? "restricted" : "microphone");
@@ -305,7 +404,10 @@ void dictate_tick(void) {
             return;
         }
     }
-    if (D.n >= STT_MAX_SAMPLES) begin_transcribe();       /* the limit: what was said so far is written */
+    /* the limits: a whole dictation's length, a long silence (the microphone isn't left open), a processor that can't
+     * keep up. What was said so far is written. */
+    if (D.heard_samples >= (size_t)STT_RATE * DICTATE_MAX_SECONDS || backlog >= QUEUE_MAX ||
+        (D.seg && stt_seg_idle_ms(D.seg) >= DICTATE_SILENCE_STOP_MS)) begin_transcribe();
 }
 
-double dictate_timeout(void) { return D.state == D_LISTENING ? 100 : -1; }
+double dictate_timeout(void) { return state_now() == D_LISTENING ? 100 : -1; }

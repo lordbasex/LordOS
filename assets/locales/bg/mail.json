@@ -934,6 +934,7 @@
   "dictate.start": "Диктувай",
   "dictate.stop": "Спри",
   "dictate.listening": "Слуша… {time}",
+  "dictate.listeningWriting": "Слуша… {time} · Записва…",
   "dictate.transcribing": "Записва…",
   "dictate.cancel": "Отказ",
   "tools.folder.screen": "За одобрение",

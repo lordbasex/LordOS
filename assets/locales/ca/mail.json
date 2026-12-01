@@ -934,6 +934,7 @@
   "dictate.start": "Dictar",
   "dictate.stop": "Atura",
   "dictate.listening": "Escoltant… {time}",
+  "dictate.listeningWriting": "Escoltant… {time} · Escrivint…",
   "dictate.transcribing": "Escrivint…",
   "dictate.cancel": "Cancel·la",
   "tools.folder.screen": "Per aprovar",

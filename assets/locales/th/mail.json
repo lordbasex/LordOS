@@ -922,6 +922,7 @@
   "dictate.start": "บอกให้พิมพ์",
   "dictate.stop": "หยุด",
   "dictate.listening": "กำลังฟัง… {time}",
+  "dictate.listeningWriting": "กำลังฟัง… {time} · กำลังเขียน…",
   "dictate.transcribing": "กำลังเขียน…",
   "dictate.cancel": "ยกเลิก",
   "tools.folder.screen": "รออนุมัติ",

@@ -934,6 +934,7 @@
   "dictate.start": "Sanele",
   "dictate.stop": "Pysäytä",
   "dictate.listening": "Kuunnellaan… {time}",
+  "dictate.listeningWriting": "Kuunnellaan… {time} · Kirjoitetaan…",
   "dictate.transcribing": "Kirjoitetaan…",
   "dictate.cancel": "Peruuta",
   "tools.folder.screen": "Hyväksyttävät",

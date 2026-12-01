@@ -922,6 +922,7 @@
   "dictate.start": "받아쓰기",
   "dictate.stop": "중지",
   "dictate.listening": "듣는 중… {time}",
+  "dictate.listeningWriting": "듣는 중… {time} · 적는 중…",
   "dictate.transcribing": "적는 중…",
   "dictate.cancel": "취소",
   "tools.folder.screen": "승인 대기",

@@ -934,6 +934,7 @@
   "dictate.start": "Diktieren",
   "dictate.stop": "Stopp",
   "dictate.listening": "Hört zu… {time}",
+  "dictate.listeningWriting": "Hört zu… {time} · Wird aufgeschrieben…",
   "dictate.transcribing": "Wird aufgeschrieben…",
   "dictate.cancel": "Abbrechen",
   "tools.folder.screen": "Zu genehmigen",

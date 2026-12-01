@@ -1,6 +1,6 @@
 // dictation.js — speaking instead of typing (docs/VOICE.md "Dictation", 0.8.9.6.4). lord.voice.dictate* opens
 // lord-server's own microphone stream only between Dictate and Stop, keeps what it hears in lord-server's memory and has
-// the confined lord-stt helper (Whisper) write it down; the app gets the text, never the audio. In an isolated system
+// the confined lord-stt helper (Whisper) write it down piece by piece, at each pause; the app gets the text, never the audio. In an isolated system
 // app the same names go over the broker (BOP_VOICE). Before the microphone opens, the app's microphone permission is
 // asked with the system's prompt (privacy.js requestPermission). An AI agent never turns it on (lord-server refuses
 // while one owns the input). Pure parts: dictatemodel.js.
@@ -21,31 +21,39 @@ export function dictationModels() { try { return api()?.dictateModels ? api().di
 let timer = null, onText = null, owner = '';
 const stopWatch = () => { clearInterval(timer); timer = null; };
 
+// A piece that is written down is taken at once, while listening goes on (lord-server cuts the dictation at the pauses);
+// the last one comes with final.
 function poll() {
   const v = api();
   if (!v) return;
   let st = null;
   try { st = v.dictateState(); } catch (e) { st = { state: 'error', error: 'failed' }; }
   const view = dictateView(st);
-  dictation.set(view);
-  if (view.phase === 'done') {
-    stopWatch();
+  let final = false;
+  if (view.ready || view.phase === 'done') {
     let got = null;
     try { got = v.dictateTake(); } catch (e) { got = null; }
-    if (!inApp() && owner) markDeviceUse(owner, 'microphone', false);
-    const cb = onText;
-    onText = null;
-    dictation.set(dictateView({ state: 'idle' }));
-    if (cb && got && typeof got.text === 'string') cb({ text: got.text, lang: String(got.lang || '') });
-  } else if (view.phase === 'error' || view.phase === 'idle') {
+    final = view.phase === 'done' || !!(got && got.final);
+    if (onText && got && typeof got.text === 'string' && got.text) onText({ text: got.text, lang: String(got.lang || ''), final });
+  }
+  if (final) {
     stopWatch();
     if (!inApp() && owner) markDeviceUse(owner, 'microphone', false);
     onText = null;
+    dictation.set(dictateView({ state: 'idle' }));
+    return;
   }
+  dictation.set({ ...view, ready: false });
+  if (view.phase === 'error' || view.phase === 'idle') {
+    stopWatch();
+    if (!inApp() && owner) markDeviceUse(owner, 'microphone', false);
+    onText = null;
+  } else if (view.phase !== 'listening' && !inApp() && owner) markDeviceUse(owner, 'microphone', false);   // it stopped by itself
 }
 
 // Starts a dictation for app (the built-in app whose microphone permission counts, e.g. 'mail'); locale: the language
-// spoken (the interface's by default). cb({ text, lang }) gets what was heard when it is written down. Resolves to
+// spoken (the interface's by default). cb({ text, lang, final }) gets each piece as it is written down: one per pause
+// while the person speaks, and the rest after Stop. Resolves to
 // { ok: true } or { ok: false, key } with the message key (voice.dictate.*) to show.
 export async function startDictation(app, locale, cb) {
   const v = api();

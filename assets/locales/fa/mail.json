@@ -934,6 +934,7 @@
   "dictate.start": "دیکته",
   "dictate.stop": "توقف",
   "dictate.listening": "در حال شنیدن… {time}",
+  "dictate.listeningWriting": "در حال شنیدن… {time} · در حال نوشتن…",
   "dictate.transcribing": "در حال نوشتن…",
   "dictate.cancel": "لغو",
   "tools.folder.screen": "در انتظار تأیید",

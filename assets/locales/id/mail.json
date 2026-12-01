@@ -922,6 +922,7 @@
   "dictate.start": "Dikte",
   "dictate.stop": "Berhenti",
   "dictate.listening": "Mendengarkan… {time}",
+  "dictate.listeningWriting": "Mendengarkan… {time} · Menulis…",
   "dictate.transcribing": "Menulis…",
   "dictate.cancel": "Batal",
   "tools.folder.screen": "Perlu disetujui",

@@ -7,7 +7,7 @@
  *               state() → { speaking, paused, saving, exit }   levels() → [16] | null
  *               dictateAvailable() → bool   dictateStart(lang) → true, or throws its code (media.denied.microphone,
  *               hands.refused, voice.dictateNoModel, voice.dictateBusy, rec.noMicrophone…)   dictateStop() → bool
- *               dictateCancel()   dictateState() → { state, seconds, max, level, error }   dictateTake() → { text, lang } | null
+ *               dictateCancel()   dictateState() → { state, seconds, max, level, ready, working, error }   dictateTake() → { text, lang, final } | null
  *               appMode true */
 #include "js_broker.h"
 #include "js_err.h"

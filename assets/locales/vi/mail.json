@@ -922,6 +922,7 @@
   "dictate.start": "Đọc chính tả",
   "dictate.stop": "Dừng",
   "dictate.listening": "Đang nghe… {time}",
+  "dictate.listeningWriting": "Đang nghe… {time} · Đang chép…",
   "dictate.transcribing": "Đang chép…",
   "dictate.cancel": "Hủy",
   "tools.folder.screen": "Chờ duyệt",

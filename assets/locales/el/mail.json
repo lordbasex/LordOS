@@ -934,6 +934,7 @@
   "dictate.start": "Υπαγόρευση",
   "dictate.stop": "Διακοπή",
   "dictate.listening": "Ακούει… {time}",
+  "dictate.listeningWriting": "Ακούει… {time} · Καταγραφή…",
   "dictate.transcribing": "Καταγραφή…",
   "dictate.cancel": "Ακύρωση",
   "tools.folder.screen": "Προς έγκριση",

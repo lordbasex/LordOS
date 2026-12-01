@@ -946,6 +946,7 @@
   "dictate.start": "Dictează",
   "dictate.stop": "Oprește",
   "dictate.listening": "Ascultă… {time}",
+  "dictate.listeningWriting": "Ascultă… {time} · Se transcrie…",
   "dictate.transcribing": "Se transcrie…",
   "dictate.cancel": "Anulează",
   "tools.folder.screen": "De aprobat",
