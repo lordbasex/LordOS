@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "sekunder",
   "prefs.ssh.other": "Andra alternativ",
   "prefs.ssh.otherNote": "Endast ssh-alternativ, till exempel -A eller -o Compression=yes",
-  "prefs.ssh.bad": "Kontrollera de markerade fälten: det sparade kommandot har inte ändrats än."
+  "prefs.ssh.bad": "Kontrollera de markerade fälten: det sparade kommandot har inte ändrats än.",
+  "prefs.import.switches": "{count} av profilerna slår på sig själva genom en regel (en användare, en värd eller en mapp). Reglerna visas nedan.",
+  "prefs.import.rule": "slås på vid: {rules}",
+  "prefs.import.ruleAll": "regeln utelämnas, den matchar allt: {rules}",
+  "prefs.import.rulesOff": "dess regler utelämnas: den skriver eller skickar text",
+  "prefs.import.keepRules": "Behåll reglerna för profiler som skriver eller skickar text (de skulle agera i sessioner du aldrig öppnat med dem)",
+  "prefs.import.forwards": "portvidarebefordringar: {count}"
 }

@@ -633,5 +633,11 @@
   "prefs.ssh.seconds": "sek.",
   "prefs.ssh.other": "Kitos parinktys",
   "prefs.ssh.otherNote": "Tik ssh parinktys, pvz., -A arba -o Compression=yes",
-  "prefs.ssh.bad": "Patikrinkite pažymėtus laukus: įrašyta komanda dar nepasikeitė."
+  "prefs.ssh.bad": "Patikrinkite pažymėtus laukus: įrašyta komanda dar nepasikeitė.",
+  "prefs.import.switches": "Profilių, kurie įsijungia patys pagal taisyklę (naudotojas, mazgas ar aplankas): {count}. Jų taisyklės rodomos žemiau.",
+  "prefs.import.rule": "įsijungia: {rules}",
+  "prefs.import.ruleAll": "taisyklė praleista, ji atitinka viską: {rules}",
+  "prefs.import.rulesOff": "jo taisyklės praleistos: jis renka arba siunčia tekstą",
+  "prefs.import.keepRules": "Palikti profilių, kurie renka ar siunčia tekstą, taisykles (jos veiktų seansuose, kurių jais neatidarėte)",
+  "prefs.import.forwards": "prievadų peradresavimai: {count}"
 }

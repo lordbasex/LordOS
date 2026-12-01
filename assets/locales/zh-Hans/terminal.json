@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "秒",
   "prefs.ssh.other": "其他选项",
   "prefs.ssh.otherNote": "仅限 ssh 选项，例如 -A 或 -o Compression=yes",
-  "prefs.ssh.bad": "请检查标出的栏位：已存储的命令尚未更改。"
+  "prefs.ssh.bad": "请检查标出的栏位：已存储的命令尚未更改。",
+  "prefs.import.switches": "其中 {count} 个描述文件会按规则(用户、主机或文件夹)自行启用。它们的规则显示在下方。",
+  "prefs.import.rule": "启用条件：{rules}",
+  "prefs.import.ruleAll": "规则未采用，它匹配所有情况：{rules}",
+  "prefs.import.rulesOff": "其规则未采用：它会输入或发送文本",
+  "prefs.import.keepRules": "保留会输入或发送文本的描述文件的规则(它们会在你从未用其打开的会话中起作用)",
+  "prefs.import.forwards": "端口转发：{count}"
 }

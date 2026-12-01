@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "segons",
   "prefs.ssh.other": "Altres opcions",
   "prefs.ssh.otherNote": "Només opcions de ssh, com ara -A o -o Compression=yes",
-  "prefs.ssh.bad": "Reviseu els camps marcats: l’ordre desada encara no ha canviat."
+  "prefs.ssh.bad": "Reviseu els camps marcats: l’ordre desada encara no ha canviat.",
+  "prefs.import.switches": "{count} d’aquests perfils s’activen sols per una regla (un usuari, un amfitrió o una carpeta). Les regles es mostren a sota.",
+  "prefs.import.rule": "s’activa a: {rules}",
+  "prefs.import.ruleAll": "regla descartada, coincideix amb tot: {rules}",
+  "prefs.import.rulesOff": "les seves regles es descarten: escriu o envia text",
+  "prefs.import.keepRules": "Conserva les regles dels perfils que escriuen o envien text (actuarien en sessions que no heu obert mai amb ells)",
+  "prefs.import.forwards": "reenviaments de port: {count}"
 }

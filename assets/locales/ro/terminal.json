@@ -633,5 +633,11 @@
   "prefs.ssh.seconds": "secunde",
   "prefs.ssh.other": "Alte opțiuni",
   "prefs.ssh.otherNote": "Doar opțiuni ssh, precum -A sau -o Compression=yes",
-  "prefs.ssh.bad": "Verifică câmpurile marcate: comanda salvată nu s-a schimbat încă."
+  "prefs.ssh.bad": "Verifică câmpurile marcate: comanda salvată nu s-a schimbat încă.",
+  "prefs.import.switches": "{count} dintre aceste profiluri se activează singure printr-o regulă (un utilizator, o gazdă sau un dosar). Regulile lor apar mai jos.",
+  "prefs.import.rule": "se activează la: {rules}",
+  "prefs.import.ruleAll": "regulă omisă, se potrivește cu orice: {rules}",
+  "prefs.import.rulesOff": "regulile lui sunt omise: tastează sau trimite text",
+  "prefs.import.keepRules": "Păstrează regulile profilurilor care tastează sau trimit text (ar acționa în sesiuni pe care nu le-ai deschis cu ele)",
+  "prefs.import.forwards": "redirecționări de porturi: {count}"
 }

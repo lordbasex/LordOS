@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "Sekunden",
   "prefs.ssh.other": "Weitere Optionen",
   "prefs.ssh.otherNote": "Nur ssh-Optionen, etwa -A oder -o Compression=yes",
-  "prefs.ssh.bad": "Prüfe die markierten Felder: Der gespeicherte Befehl ist noch unverändert."
+  "prefs.ssh.bad": "Prüfe die markierten Felder: Der gespeicherte Befehl ist noch unverändert.",
+  "prefs.import.switches": "{count} dieser Profile schalten sich per Regel selbst ein (Benutzer, Host oder Ordner). Ihre Regeln stehen unten.",
+  "prefs.import.rule": "schaltet sich ein bei: {rules}",
+  "prefs.import.ruleAll": "Regel verworfen, sie passt auf alles: {rules}",
+  "prefs.import.rulesOff": "seine Regeln werden verworfen: Es tippt oder sendet Text",
+  "prefs.import.keepRules": "Regeln von Profilen behalten, die Text tippen oder senden (sie würden in Sitzungen wirken, die du nie damit geöffnet hast)",
+  "prefs.import.forwards": "Portweiterleitungen: {count}"
 }

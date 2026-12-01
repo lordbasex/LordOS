@@ -17,7 +17,7 @@ import { compareNames } from '../../sdk/collate.js';
 import { cleanForward } from './forwards.js';
 import { TRIGGER_ACTIONS, triggerPreview, previewLine } from './triggers.js';
 import { parseTags, tagsText, programExitOf, PROGRAM_EXIT } from './profilefields.js';
-import { isExport, readExport, exportDoc, serializeExport, exportName, idsWithTag, cleanProfile, commandCount, conflictsOf, mergeImport } from './profilexport.js';
+import { isExport, readExport, exportDoc, serializeExport, exportName, idsWithTag, cleanProfile, conflictsOf, mergeImport, importGuard, importSummary, profileActs, cleanScheme } from './profilexport.js';
 import { commandToForm, applyForm, formErrors, STRICT_VALUES } from './sshform.js';
 
 // Functions (not constants): the texts depend on the language in force when drawing.
@@ -256,7 +256,11 @@ function readImport(path) {
     // a whole terminal.json: its profiles through the same checks as an export's, its schemes and key mappings
     if (data && Array.isArray(data.profiles)) {
       return { kind: 'lordos', profiles: data.profiles.filter((x) => x && x.id).map(cleanProfile).filter(Boolean),
-        schemes: Object.entries(data.schemes || {}).map(([id, sc]) => ({ ...sc, id })), keyMap: Array.isArray(data.keyMap) ? data.keyMap : [],
+        schemes: Object.entries(data.schemes && typeof data.schemes === 'object' ? data.schemes : {}).slice(0, 200)
+          .map(([id, sc]) => { const c = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? cleanScheme(sc) : null; return c ? { ...c, id } : null; }).filter(Boolean),
+        keyMap: (Array.isArray(data.keyMap) ? data.keyMap : []).slice(0, 500)
+          .filter((m) => m && typeof m === 'object' && typeof m.combo === 'string' && m.combo && typeof m.action === 'string')
+          .map((m) => ({ combo: m.combo.slice(0, 64), action: m.action.slice(0, 64), param: typeof m.param === 'string' ? m.param.slice(0, 2000) : '' })),
         warnings: [], defaultGuid: null };
     }
   }
@@ -332,6 +336,7 @@ function ImportPanel({ t, onClose, onDone }) {
   const [pick, setPick] = useState({});
   const [withKeys, setWithKeys] = useState(false);   // global key mappings that type text: only when asked
   const [mode, setMode] = useState('both');          // a profile that is already here: 'skip' | 'replace' | 'both'
+  const [keepRules, setKeepRules] = useState(false); // the switching rules of profiles that type or send text: only when asked
   const [files] = useState(candidates);
   const load = (p) => {
     setPath(p);
@@ -351,13 +356,16 @@ function ImportPanel({ t, onClose, onDone }) {
     let profiles = [...cfg.profiles];
     let defaultProfile = cfg.defaultProfile;
     let added = 0, skipped = 0, first = null;
+    // every imported profile, whatever the file: no rule that matches everything, and no switching rule at all on a
+    // profile that types or sends text unless the person ticked it (profilexport.js importGuard)
+    const guarded = result.profiles.map((x) => importGuard(x, { keepRules }).profile);
     // our own files: what is already here (the same id, the same name) is skipped, replaced or kept beside, as chosen
     if (result.kind === 'lordos') {
-      const m = mergeImport(profiles, defaultProfile, result.profiles, { mode, newId: newProfileId, types: (x) => typesInto(x).length > 0,
+      const m = mergeImport(profiles, defaultProfile, guarded, { mode, newId: newProfileId, types: (x) => typesInto(x).length > 0,
         pick: Object.fromEntries(result.profiles.map((x, k) => [k, !!pick[k]])) });
       profiles = m.profiles; added = m.added + m.replaced; skipped = m.skipped; first = m.first;
     }
-    for (const [k, np] of (result.kind === 'lordos' ? [] : result.profiles).entries()) {
+    for (const [k, np] of (result.kind === 'lordos' ? [] : guarded).entries()) {
       if (!pick[k]) continue;
       // the same iTerm2 profile, or (a LordTerminal export) the same profile id: replaced, not duplicated
       let i = np.itermGuid ? profiles.findIndex((x) => x.itermGuid === np.itermGuid) : -1;
@@ -386,7 +394,9 @@ function ImportPanel({ t, onClose, onDone }) {
   };
   const taken = result ? result.profiles.filter((x, k) => pick[k]) : [];
   const clash = result && result.kind === 'lordos' ? conflictsOf(terminalSettings().profiles, result.profiles).filter((id, k) => id && pick[k]).length : 0;
-  const runs = commandCount(taken);
+  const sum = importSummary(taken, { keepRules });
+  const runs = sum.runs;
+  const anyDropped = importSummary(taken).dropped > 0;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: t.windowBg, padding: spacing.xl, gap: spacing.m }}>
       <View style={{ gap: spacing.xs }}>
@@ -412,8 +422,12 @@ function ImportPanel({ t, onClose, onDone }) {
               <>
                 {result.profiles.length > 0 && <Heading t={t} top={0}>{T('terminal.prefs.import.profiles', { count: result.profiles.length })}</Heading>}
                 {runs > 0 && <Text style={{ fontSize: 12, color: '#ff9f0a', lineHeight: 1.45, marginBottom: spacing.s, textAlign: 'start' }}>{T('terminal.prefs.import.runs', { count: runs })}</Text>}
+                {sum.switches > 0 && <Text style={{ fontSize: 12, color: '#ff9f0a', lineHeight: 1.45, marginBottom: spacing.s, textAlign: 'start' }}>{T('terminal.prefs.import.switches', { count: sum.switches })}</Text>}
                 {result.profiles.map((p, k) => {
                   const s = schemeOf(p);
+                  const g = importGuard(p, { keepRules });
+                  const acts = profileActs(g.profile);
+                  const cut = (list) => { const x = list.join(' ; '); return x.length > 90 ? `${x.slice(0, 89)}…` : x; };
                   return (
                     <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 32 }}>
                       <Toggle small on={!!pick[k]} onChange={(v) => setPick({ ...pick, [k]: v })} />
@@ -422,6 +436,10 @@ function ImportPanel({ t, onClose, onDone }) {
                       </View>
                       <Text style={{ fontSize: 13, color: t.text }}>{profileName(p)}{p.itermGuid && p.itermGuid === result.defaultGuid ? '  ★' : ''}</Text>
                       {typesInto(p).map((w, i) => <Text key={i} style={{ fontSize: 11, color: '#ff9f0a' }}>{w}</Text>)}
+                      {acts.rules.length > 0 && <Text style={{ fontSize: 11, color: '#ff9f0a' }}>{T('terminal.prefs.import.rule', { rules: cut(acts.rules) })}</Text>}
+                      {g.refused.length > 0 && <Text style={{ fontSize: 11, color: t.textDim }}>{T('terminal.prefs.import.ruleAll', { rules: cut(g.refused) })}</Text>}
+                      {g.dropped.length > 0 && <Text style={{ fontSize: 11, color: t.textDim }}>{T('terminal.prefs.import.rulesOff')}</Text>}
+                      {acts.forwards > 0 && <Text style={{ fontSize: 11, color: '#ff9f0a' }}>{T('terminal.prefs.import.forwards', { count: acts.forwards })}</Text>}
                       <Text style={{ fontSize: 11, color: t.textDim }}>{[`${p.font || 'JetBrains Mono'} ${p.fontSize} pt`, p.ligatures && T('terminal.prefs.import.ligatures'), p.triggers.length && T('terminal.prefs.import.triggers', { count: p.triggers.length }), p.keyMap.length && T('terminal.prefs.import.keys', { count: p.keyMap.length })].filter(Boolean).join(' · ')}</Text>
                     </View>
                   );
@@ -438,6 +456,12 @@ function ImportPanel({ t, onClose, onDone }) {
                 )}
                 {result.warnings.length > 0 && <Heading t={t}>{T('terminal.prefs.import.warnings')}</Heading>}
                 {result.warnings.map((w, i) => <Text key={i} style={{ fontSize: 12, color: t.textDim, lineHeight: 1.5 }}>• {w}</Text>)}
+                {(anyDropped || keepRules) && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, marginTop: spacing.m }}>
+                    <Toggle small on={keepRules} onChange={setKeepRules} />
+                    <Text style={{ fontSize: 12, color: '#ff9f0a', flex: 1, textAlign: 'start' }}>{T('terminal.prefs.import.keepRules')}</Text>
+                  </View>
+                )}
                 {clash > 0 && (
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: spacing.m }}>
                     <Text style={{ fontSize: 12, color: t.text, textAlign: 'start' }}>{T('terminal.prefs.import.conflict', { count: clash })}</Text>

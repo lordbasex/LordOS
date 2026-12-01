@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "sekunde",
   "prefs.ssh.other": "Chaguo nyingine",
   "prefs.ssh.otherNote": "Chaguo za ssh pekee, kama -A au -o Compression=yes",
-  "prefs.ssh.bad": "Kagua sehemu zilizowekwa alama: amri iliyohifadhiwa bado haijabadilika."
+  "prefs.ssh.bad": "Kagua sehemu zilizowekwa alama: amri iliyohifadhiwa bado haijabadilika.",
+  "prefs.import.switches": "Wasifu {count} kati ya hizi hujiwasha zenyewe kwa kanuni (mtumiaji, seva pangishi au folda). Kanuni zake zinaonyeshwa hapa chini.",
+  "prefs.import.rule": "hujiwasha kwenye: {rules}",
+  "prefs.import.ruleAll": "kanuni imeachwa, inalingana na kila kitu: {rules}",
+  "prefs.import.rulesOff": "kanuni zake zimeachwa: huandika au hutuma maandishi",
+  "prefs.import.keepRules": "Weka kanuni za wasifu zinazoandika au kutuma maandishi (zingetenda katika vipindi ambavyo hukuvifungua nazo)",
+  "prefs.import.forwards": "usambazaji wa vituo: {count}"
 }

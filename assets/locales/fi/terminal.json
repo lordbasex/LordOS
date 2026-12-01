@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "sekuntia",
   "prefs.ssh.other": "Muut asetukset",
   "prefs.ssh.otherNote": "Vain ssh-asetuksia, kuten -A tai -o Compression=yes",
-  "prefs.ssh.bad": "Tarkista merkityt kentät: tallennettu komento ei ole vielä muuttunut."
+  "prefs.ssh.bad": "Tarkista merkityt kentät: tallennettu komento ei ole vielä muuttunut.",
+  "prefs.import.switches": "{count} näistä profiileista kytkeytyy itse päälle säännöllä (käyttäjä, isäntä tai kansio). Säännöt näkyvät alla.",
+  "prefs.import.rule": "kytkeytyy päälle: {rules}",
+  "prefs.import.ruleAll": "sääntö jätetty pois, se täsmää kaikkeen: {rules}",
+  "prefs.import.rulesOff": "sen säännöt jätetään pois: se kirjoittaa tai lähettää tekstiä",
+  "prefs.import.keepRules": "Säilytä tekstiä kirjoittavien tai lähettävien profiilien säännöt (ne toimisivat istunnoissa, joita et avannut niillä)",
+  "prefs.import.forwards": "porttiohjaukset: {count}"
 }

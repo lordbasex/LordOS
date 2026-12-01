@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "秒",
   "prefs.ssh.other": "其他選項",
   "prefs.ssh.otherNote": "僅限 ssh 選項，例如 -A 或 -o Compression=yes",
-  "prefs.ssh.bad": "請檢查標示的欄位：已儲存的指令尚未更改。"
+  "prefs.ssh.bad": "請檢查標示的欄位：已儲存的指令尚未更改。",
+  "prefs.import.switches": "其中 {count} 個描述檔會依規則(使用者、主機或檔案夾)自行啟用。它們的規則顯示在下方。",
+  "prefs.import.rule": "啟用條件：{rules}",
+  "prefs.import.ruleAll": "規則未採用，它符合所有情況：{rules}",
+  "prefs.import.rulesOff": "其規則未採用：它會輸入或傳送文字",
+  "prefs.import.keepRules": "保留會輸入或傳送文字的描述檔的規則(它們會在你從未用其打開的工作階段中作用)",
+  "prefs.import.forwards": "連接埠轉送：{count}"
 }

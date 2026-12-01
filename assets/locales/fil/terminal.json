@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "segundo",
   "prefs.ssh.other": "Iba pang opsyon",
   "prefs.ssh.otherNote": "Mga opsyon lang ng ssh, gaya ng -A o -o Compression=yes",
-  "prefs.ssh.bad": "Suriin ang mga minarkahang field: hindi pa nagbabago ang naka-save na command."
+  "prefs.ssh.bad": "Suriin ang mga minarkahang field: hindi pa nagbabago ang naka-save na command.",
+  "prefs.import.switches": "{count} sa mga profile na ito ang kusang gumagana dahil sa isang rule (user, host, o folder). Nasa ibaba ang mga rule nila.",
+  "prefs.import.rule": "gumagana sa: {rules}",
+  "prefs.import.ruleAll": "hindi kinuha ang rule, tumutugma ito sa lahat: {rules}",
+  "prefs.import.rulesOff": "hindi kinuha ang mga rule nito: nagta-type o nagpapadala ito ng teksto",
+  "prefs.import.keepRules": "Panatilihin ang mga rule ng mga profile na nagta-type o nagpapadala ng teksto (kikilos ang mga ito sa mga session na hindi mo binuksan gamit ang mga ito)",
+  "prefs.import.forwards": "mga port forward: {count}"
 }

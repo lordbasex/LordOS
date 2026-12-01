@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "초",
   "prefs.ssh.other": "기타 옵션",
   "prefs.ssh.otherNote": "-A 또는 -o Compression=yes 같은 ssh 옵션만",
-  "prefs.ssh.bad": "표시된 필드를 확인하세요. 저장된 명령은 아직 바뀌지 않았습니다."
+  "prefs.ssh.bad": "표시된 필드를 확인하세요. 저장된 명령은 아직 바뀌지 않았습니다.",
+  "prefs.import.switches": "이 중 {count}개 프로파일은 규칙(사용자, 호스트 또는 폴더)에 따라 스스로 켜집니다. 규칙은 아래에 표시됩니다.",
+  "prefs.import.rule": "켜지는 조건: {rules}",
+  "prefs.import.ruleAll": "모든 것과 일치하여 제외한 규칙: {rules}",
+  "prefs.import.rulesOff": "텍스트를 입력하거나 보내므로 규칙을 제외합니다",
+  "prefs.import.keepRules": "텍스트를 입력하거나 보내는 프로파일의 규칙 유지(그 프로파일로 열지 않은 세션에서도 동작합니다)",
+  "prefs.import.forwards": "포트 전달: {count}"
 }

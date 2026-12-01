@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "seconden",
   "prefs.ssh.other": "Andere opties",
   "prefs.ssh.otherNote": "Alleen ssh-opties, zoals -A of -o Compression=yes",
-  "prefs.ssh.bad": "Controleer de gemarkeerde velden: het bewaarde commando is nog niet gewijzigd."
+  "prefs.ssh.bad": "Controleer de gemarkeerde velden: het bewaarde commando is nog niet gewijzigd.",
+  "prefs.import.switches": "{count} van deze profielen schakelen zichzelf in via een regel (een gebruiker, een host of een map). Hun regels staan hieronder.",
+  "prefs.import.rule": "schakelt in bij: {rules}",
+  "prefs.import.ruleAll": "regel weggelaten, die past op alles: {rules}",
+  "prefs.import.rulesOff": "de regels zijn weggelaten: het typt of verstuurt tekst",
+  "prefs.import.keepRules": "Regels behouden van profielen die tekst typen of versturen (ze zouden werken in sessies die je er nooit mee hebt geopend)",
+  "prefs.import.forwards": "poortdoorsturingen: {count}"
 }

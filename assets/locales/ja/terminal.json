@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "秒",
   "prefs.ssh.other": "その他のオプション",
   "prefs.ssh.otherNote": "-A や -o Compression=yes などのsshオプションのみ",
-  "prefs.ssh.bad": "印の付いた項目を確認してください。保存されたコマンドはまだ変わっていません。"
+  "prefs.ssh.bad": "印の付いた項目を確認してください。保存されたコマンドはまだ変わっていません。",
+  "prefs.import.switches": "このうち{count}件のプロファイルは、ルール(ユーザー、ホスト、フォルダ)によって自動的に有効になります。ルールは下に表示されます。",
+  "prefs.import.rule": "有効になる条件: {rules}",
+  "prefs.import.ruleAll": "すべてに一致するため除外したルール: {rules}",
+  "prefs.import.rulesOff": "テキストを入力または送信するため、ルールは除外されます",
+  "prefs.import.keepRules": "テキストを入力または送信するプロファイルのルールを残す(そのプロファイルで開いていないセッションでも動作します)",
+  "prefs.import.forwards": "ポート転送: {count}"
 }

@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "seconds",
   "prefs.ssh.other": "Other options",
   "prefs.ssh.otherNote": "Only ssh options, such as -A or -o Compression=yes",
-  "prefs.ssh.bad": "Check the marked fields: the saved command has not changed yet."
+  "prefs.ssh.bad": "Check the marked fields: the saved command has not changed yet.",
+  "prefs.import.switches": "{count} of these profiles turn themselves on by a rule (a user, a host or a folder). Their rules are shown below.",
+  "prefs.import.rule": "turns on at: {rules}",
+  "prefs.import.ruleAll": "rule left out, it matches everything: {rules}",
+  "prefs.import.rulesOff": "its rules are left out: it types or sends text",
+  "prefs.import.keepRules": "Keep the rules of profiles that type or send text (they would act in sessions you never opened with them)",
+  "prefs.import.forwards": "port forwards: {count}"
 }

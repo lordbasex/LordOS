@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "giây",
   "prefs.ssh.other": "Tuỳ chọn khác",
   "prefs.ssh.otherNote": "Chỉ các tuỳ chọn ssh, ví dụ -A hoặc -o Compression=yes",
-  "prefs.ssh.bad": "Kiểm tra các trường được đánh dấu: lệnh đã lưu chưa thay đổi."
+  "prefs.ssh.bad": "Kiểm tra các trường được đánh dấu: lệnh đã lưu chưa thay đổi.",
+  "prefs.import.switches": "{count} hồ sơ trong số này tự bật theo một quy tắc (người dùng, máy chủ hoặc thư mục). Quy tắc của chúng hiển thị bên dưới.",
+  "prefs.import.rule": "tự bật tại: {rules}",
+  "prefs.import.ruleAll": "quy tắc bị bỏ, nó khớp với mọi thứ: {rules}",
+  "prefs.import.rulesOff": "các quy tắc của nó bị bỏ: nó gõ hoặc gửi văn bản",
+  "prefs.import.keepRules": "Giữ quy tắc của các hồ sơ gõ hoặc gửi văn bản (chúng sẽ hoạt động trong những phiên bạn chưa từng mở bằng chúng)",
+  "prefs.import.forwards": "chuyển tiếp cổng: {count}"
 }

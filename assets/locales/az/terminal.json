@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "saniyə",
   "prefs.ssh.other": "Digər seçimlər",
   "prefs.ssh.otherNote": "Yalnız ssh seçimləri, məsələn -A və ya -o Compression=yes",
-  "prefs.ssh.bad": "İşarələnmiş sahələri yoxlayın: saxlanmış əmr hələ dəyişməyib."
+  "prefs.ssh.bad": "İşarələnmiş sahələri yoxlayın: saxlanmış əmr hələ dəyişməyib.",
+  "prefs.import.switches": "Bu profillərdən {count} ədədi qayda ilə (istifadəçi, host və ya qovluq) özü işə düşür. Qaydaları aşağıda göstərilir.",
+  "prefs.import.rule": "burada işə düşür: {rules}",
+  "prefs.import.ruleAll": "qayda götürülmədi, hər şeyə uyğun gəlir: {rules}",
+  "prefs.import.rulesOff": "qaydaları götürülmədi: mətn yazır və ya göndərir",
+  "prefs.import.keepRules": "Mətn yazan və ya göndərən profillərin qaydalarını saxla (onlarla açmadığınız sessiyalarda da işləyərdilər)",
+  "prefs.import.forwards": "port yönləndirmələri: {count}"
 }

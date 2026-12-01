@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "segundos",
   "prefs.ssh.other": "Otras opciones",
   "prefs.ssh.otherNote": "Solo opciones de ssh, como -A o -o Compression=yes",
-  "prefs.ssh.bad": "Revisá los campos marcados: el comando guardado todavía no cambió."
+  "prefs.ssh.bad": "Revisá los campos marcados: el comando guardado todavía no cambió.",
+  "prefs.import.switches": "{count} de estos perfiles se activan solos por una regla (un usuario, un host o una carpeta). Sus reglas se muestran abajo.",
+  "prefs.import.rule": "se activa en: {rules}",
+  "prefs.import.ruleAll": "regla descartada, coincide con todo: {rules}",
+  "prefs.import.rulesOff": "sus reglas se descartan: escribe o envía texto",
+  "prefs.import.keepRules": "Conservar las reglas de los perfiles que escriben o envían texto (actuarían en sesiones que nunca abriste con ellos)",
+  "prefs.import.forwards": "reenvíos de puertos: {count}"
 }

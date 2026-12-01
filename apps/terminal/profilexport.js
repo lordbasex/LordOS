@@ -193,3 +193,90 @@ export function mergeImport(existing, defaultProfile, incoming, { mode = 'both',
   });
   return { profiles, added, replaced, skipped, first };
 }
+
+// ---- what an imported profile does by itself ----
+//
+// A profile is not only a look. Its start text is typed when a tab opens with it; its 'send' triggers type into the
+// shell when a line matches; its key mappings can type text on a key; its forwards open local ports when its ssh
+// connects. And its rules (automatic profile switching, state.js autoProfile) put it on a session by themselves, when
+// the user, the host or the folder matches: the session then runs that profile's triggers, key mappings and forwards
+// (not its start text, which is typed only when a tab opens). So a file's profile with a rule that matches everything
+// and a trigger that sends text would type into every session without ever being opened.
+//
+// Hence, on import: a rule that matches everything is never taken; the rules of a profile that types or sends text are
+// left out unless the person asks to keep them; and whatever stays is counted and shown before anything comes in.
+
+const TYPING = new Set(['text', 'escape', 'hex']);
+export const typingKey = (m) => !!m && TYPING.has(m.action);
+export const ruleLines = (rules) => String(rules || '').split('\n').map((r) => r.trim()).filter(Boolean);
+
+const globRe = (pat, slash) => new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000')
+  .replace(/\*/g, slash ? '[^/]*' : '.*').replace(/\u0000/g, '.*')}$`);
+const PROBE_NAMES = ['zq7probe', 'a', 'srv-01.example.net', 'x_y'];
+// folders some levels down, anywhere and under the home folder: a path rule that takes all of one kind is everywhere
+const PROBE_PATHS = (home) => ['/zq7probe/deep/er', '/srv/www', '/var/lib/zq7/probe', `${home}/zq7probe/deep/er`, `${home}/zq7probe/src`];
+const HOME = '/home/zq7home';
+
+// Whether a rule would match any session: every part it has (user, host, path) matches every probe, read as
+// state.js's autoProfile reads it. A rule the Terminal can't read at all (it never matches) is not one.
+export function ruleMatchesAll(rule) {
+  const r = String(rule || '').trim();
+  if (!r) return false;
+  try {
+    let u = null, h = null, path = null;
+    if (r.startsWith('/') || r.startsWith('~')) path = r;
+    else {
+      const [who, p] = r.split(':');
+      path = p || null;
+      if (who.includes('@')) [u, h] = who.split('@'); else h = who;
+    }
+    if (!u && !h && !path) return false;
+    if (u && !PROBE_NAMES.every((x) => globRe(u).test(x))) return false;
+    if (h && !PROBE_NAMES.every((x) => globRe(h).test(x))) return false;
+    if (path) {
+      const re = globRe(path.replace(/^~(?=\/|$)/, HOME), true);
+      const all = PROBE_PATHS(HOME);
+      // every path anywhere, or every path under the home folder
+      if (!all.every((x) => re.test(x)) && !all.filter((x) => x.startsWith(`${HOME}/`)).every((x) => re.test(x))) return false;
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+// What a profile does by itself: { types (its start text), sends (triggers that type), keys (key mappings that type),
+// forwards (enabled ones), rules: [its rules], active (it types or sends text, by itself or on a key) }
+export function profileActs(p) {
+  const types = String(p?.initialText || '').trim();
+  const sends = (p?.triggers || []).filter((x) => x && x.action === 'send' && x.enabled !== false).length;
+  const keys = (p?.keyMap || []).filter(typingKey).length;
+  const forwards = (p?.forwards || []).filter((x) => x && x.enabled !== false).length;
+  return { types, sends, keys, forwards, rules: ruleLines(p?.rules), active: !!types || sends > 0 || keys > 0 };
+}
+
+// An imported profile as it may come in: { profile, refused: [rules that match everything, never taken],
+// dropped: [rules left out because the profile types or sends text] }. keepRules: the person asked to keep those.
+export function importGuard(p, { keepRules = false } = {}) {
+  const acts = profileActs(p);
+  const refused = acts.rules.filter(ruleMatchesAll);
+  let rules = acts.rules.filter((r) => !ruleMatchesAll(r));
+  let dropped = [];
+  if (acts.active && !keepRules) { dropped = rules; rules = []; }
+  return { profile: { ...p, rules: rules.join('\n') }, refused, dropped };
+}
+
+// The import panel's summary over the profiles to take in: how many turn themselves on by a rule, type a command when
+// opened, send text from a trigger or a key, and open port forwards
+export function importSummary(profiles, opts = {}) {
+  const out = { switches: 0, runs: 0, sends: 0, keys: 0, forwards: 0, refused: 0, dropped: 0 };
+  for (const p of profiles || []) {
+    const g = importGuard(p, opts), a = profileActs(g.profile);
+    if (a.rules.length) out.switches++;
+    if (a.types) out.runs++;
+    if (a.sends) out.sends++;
+    if (a.keys) out.keys++;
+    if (a.forwards) out.forwards++;
+    if (g.refused.length) out.refused++;
+    if (g.dropped.length) out.dropped++;
+  }
+  return out;
+}

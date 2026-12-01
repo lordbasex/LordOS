@@ -666,5 +666,11 @@
   "prefs.ssh.seconds": "ثوانٍ",
   "prefs.ssh.other": "خيارات أخرى",
   "prefs.ssh.otherNote": "خيارات ssh فقط، مثل ‎-A أو ‎-o Compression=yes",
-  "prefs.ssh.bad": "راجع الحقول المعلَّمة: الأمر المحفوظ لم يتغيّر بعد."
+  "prefs.ssh.bad": "راجع الحقول المعلَّمة: الأمر المحفوظ لم يتغيّر بعد.",
+  "prefs.import.switches": "عدد ملفات التعريف التي تُفعَّل تلقائيًا بقاعدة (مستخدم أو مضيف أو مجلد): {count}. قواعدها معروضة أدناه.",
+  "prefs.import.rule": "يُفعَّل عند: {rules}",
+  "prefs.import.ruleAll": "قاعدة مستبعدة لأنها تطابق كل شيء: {rules}",
+  "prefs.import.rulesOff": "قواعده مستبعدة: إنه يكتب نصًّا أو يرسله",
+  "prefs.import.keepRules": "الاحتفاظ بقواعد ملفات التعريف التي تكتب نصًّا أو ترسله (ستعمل في جلسات لم تفتحها بها قط)",
+  "prefs.import.forwards": "إعادات توجيه المنافذ: {count}"
 }

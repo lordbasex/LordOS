@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "másodperc",
   "prefs.ssh.other": "Egyéb beállítások",
   "prefs.ssh.otherNote": "Csak ssh-beállítások, például -A vagy -o Compression=yes",
-  "prefs.ssh.bad": "Ellenőrizd a megjelölt mezőket: a mentett parancs még nem változott."
+  "prefs.ssh.bad": "Ellenőrizd a megjelölt mezőket: a mentett parancs még nem változott.",
+  "prefs.import.switches": "E profilok közül {count} magától bekapcsol egy szabály alapján (felhasználó, gép vagy mappa). A szabályaik lent láthatók.",
+  "prefs.import.rule": "bekapcsol itt: {rules}",
+  "prefs.import.ruleAll": "kihagyott szabály, mindenre illik: {rules}",
+  "prefs.import.rulesOff": "a szabályai kimaradnak: szöveget gépel vagy küld",
+  "prefs.import.keepRules": "A szöveget gépelő vagy küldő profilok szabályainak megtartása (olyan munkamenetekben is hatnának, amelyeket nem velük nyitottál)",
+  "prefs.import.forwards": "porttovábbítások: {count}"
 }

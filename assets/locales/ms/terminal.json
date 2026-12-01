@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "saat",
   "prefs.ssh.other": "Pilihan lain",
   "prefs.ssh.otherNote": "Hanya pilihan ssh, seperti -A atau -o Compression=yes",
-  "prefs.ssh.bad": "Semak medan yang ditanda: arahan yang disimpan belum berubah."
+  "prefs.ssh.bad": "Semak medan yang ditanda: arahan yang disimpan belum berubah.",
+  "prefs.import.switches": "{count} daripada profil ini aktif sendiri melalui peraturan (pengguna, hos atau folder). Peraturannya ditunjukkan di bawah.",
+  "prefs.import.rule": "aktif pada: {rules}",
+  "prefs.import.ruleAll": "peraturan tidak diambil, sepadan dengan semuanya: {rules}",
+  "prefs.import.rulesOff": "peraturannya tidak diambil: profil ini menaip atau menghantar teks",
+  "prefs.import.keepRules": "Kekalkan peraturan profil yang menaip atau menghantar teks (ia akan bertindak dalam sesi yang tidak pernah anda buka dengannya)",
+  "prefs.import.forwards": "pemajuan port: {count}"
 }

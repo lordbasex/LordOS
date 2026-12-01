@@ -633,5 +633,11 @@
   "prefs.ssh.seconds": "sekund",
   "prefs.ssh.other": "Inne opcje",
   "prefs.ssh.otherNote": "Tylko opcje ssh, na przykład -A lub -o Compression=yes",
-  "prefs.ssh.bad": "Sprawdź oznaczone pola: zapisane polecenie jeszcze się nie zmieniło."
+  "prefs.ssh.bad": "Sprawdź oznaczone pola: zapisane polecenie jeszcze się nie zmieniło.",
+  "prefs.import.switches": "Profile włączające się same przez regułę (użytkownik, host lub folder): {count}. Ich reguły widać poniżej.",
+  "prefs.import.rule": "włącza się dla: {rules}",
+  "prefs.import.ruleAll": "reguła pominięta, pasuje do wszystkiego: {rules}",
+  "prefs.import.rulesOff": "jego reguły pominięto: wpisuje lub wysyła tekst",
+  "prefs.import.keepRules": "Zachowaj reguły profili, które wpisują lub wysyłają tekst (działałyby w sesjach, których nigdy nimi nie otwarto)",
+  "prefs.import.forwards": "przekierowania portów: {count}"
 }

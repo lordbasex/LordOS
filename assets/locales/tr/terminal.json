@@ -622,5 +622,11 @@
   "prefs.ssh.seconds": "saniye",
   "prefs.ssh.other": "Diğer seçenekler",
   "prefs.ssh.otherNote": "Yalnızca ssh seçenekleri, örneğin -A veya -o Compression=yes",
-  "prefs.ssh.bad": "İşaretli alanları denetleyin: kayıtlı komut henüz değişmedi."
+  "prefs.ssh.bad": "İşaretli alanları denetleyin: kayıtlı komut henüz değişmedi.",
+  "prefs.import.switches": "Bu profillerden {count} tanesi bir kuralla (kullanıcı, ana makine veya klasör) kendiliğinden devreye girer. Kuralları aşağıda gösterilir.",
+  "prefs.import.rule": "şurada devreye girer: {rules}",
+  "prefs.import.ruleAll": "kural alınmadı, her şeyle eşleşiyor: {rules}",
+  "prefs.import.rulesOff": "kuralları alınmadı: metin yazıyor veya gönderiyor",
+  "prefs.import.keepRules": "Metin yazan veya gönderen profillerin kurallarını koru (onlarla hiç açmadığınız oturumlarda da etkili olurlar)",
+  "prefs.import.forwards": "port yönlendirmeleri: {count}"
 }

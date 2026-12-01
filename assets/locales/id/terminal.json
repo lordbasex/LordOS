@@ -611,5 +611,11 @@
   "prefs.ssh.seconds": "detik",
   "prefs.ssh.other": "Opsi lain",
   "prefs.ssh.otherNote": "Hanya opsi ssh, misalnya -A atau -o Compression=yes",
-  "prefs.ssh.bad": "Periksa kolom yang ditandai: perintah tersimpan belum berubah."
+  "prefs.ssh.bad": "Periksa kolom yang ditandai: perintah tersimpan belum berubah.",
+  "prefs.import.switches": "{count} dari profil ini aktif sendiri lewat aturan (pengguna, host, atau folder). Aturannya ditampilkan di bawah.",
+  "prefs.import.rule": "aktif pada: {rules}",
+  "prefs.import.ruleAll": "aturan tidak diambil, cocok dengan semuanya: {rules}",
+  "prefs.import.rulesOff": "aturannya tidak diambil: profil ini mengetik atau mengirim teks",
+  "prefs.import.keepRules": "Pertahankan aturan profil yang mengetik atau mengirim teks (profil itu akan bertindak di sesi yang tidak pernah Anda buka dengannya)",
+  "prefs.import.forwards": "penerusan port: {count}"
 }
