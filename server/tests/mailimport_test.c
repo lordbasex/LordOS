@@ -299,7 +299,11 @@ static int tmpfile_with(const void *d, size_t n) {
     return fd;
 }
 
+static const char *helper_bin;
+static const char *path_or(const char *p) { (void)p; return helper_bin; }
+
 static void helper(const char *path) {
+    helper_bin = path;
     if (!path || access(path, X_OK)) { printf("skipped: needs lord-mailimport\n"); return; }
     int fd = tmpfile_with(MBOX, sizeof MBOX - 1);
     MiResult a;
@@ -340,6 +344,19 @@ static void helper(const char *path) {
     CHECK(!rc && a.count == 1 && a.skipped == 1, "helper pst (rc %d err %s)", rc, a.error);
     if (frames >= 0) close(frames);
     close(fd);
+    {
+        /* an O_PATH or write-only descriptor is never read (no reopening through /proc) */
+        char path[] = "/tmp/lordos-mailimport-path-XXXXXX";
+        int w = mkstemp(path);
+        if (w >= 0 && write(w, MBOX, sizeof MBOX - 1) == (ssize_t)(sizeof MBOX - 1)) {
+            int op = open(path, O_PATH | O_CLOEXEC), wo = open(path, O_WRONLY | O_CLOEXEC);
+            CHECK(op >= 0 && mailimp_run(path_or(path), MI_MBOX, 0, 1000, op, &a, &frames) && !strcmp(a.error, "request") && frames < 0, "O_PATH fd refused");
+            CHECK(wo >= 0 && mailimp_run(path_or(path), MI_MBOX, 0, 1000, wo, &a, &frames) && !strcmp(a.error, "request"), "write-only fd refused");
+            if (op >= 0) close(op);
+            if (wo >= 0) close(wo);
+        }
+        if (w >= 0) { close(w); unlink(path); }
+    }
     fd = tmpfile_with("garbage", 7);
     rc = mailimp_run(path, MI_PST, 0, 1000, fd, &a, &frames);
     CHECK(rc && !strcmp(a.error, "format") && frames < 0, "helper refuses garbage");

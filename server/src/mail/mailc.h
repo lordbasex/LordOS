@@ -90,4 +90,8 @@ void  mail_emit_event(const char *json);
 typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; int servers_ok; char bind[1200]; } MailAcctInfo;
 int   mail_account_info(const char *id, MailAcctInfo *out);
 
+/* Mail stage 7: the files handed to an "import" request (mail_request_as notes them); MR_IMPORT runs only on one of them */
+void  mail_import_note(int fd);
+int   mail_import_known(int fd);
+
 #endif

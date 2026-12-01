@@ -7,6 +7,7 @@
 #include "sec/json.h"
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -178,6 +179,19 @@ int main(void) {
     CHECK(!mail_endpoint_allowed(cfg, n, "example.com", 993));
     CHECK(mail_endpoint_allowed(cfg, n, "caldav.icloud.com", 443));
     CHECK(mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 443));     /* discovery redirect */
+    {
+        /* Mail stage 7: lord-mailimport runs only on a file an "import" request handed over, never through O_PATH */
+        char p1[] = "/tmp/lordos-mailc-imp-XXXXXX", p2[] = "/tmp/lordos-mailc-imp2-XXXXXX";
+        int f1 = mkstemp(p1), f2 = mkstemp(p2);
+        CHECK(f1 >= 0 && f2 >= 0);
+        CHECK(!mail_import_known(f1));
+        mail_import_note(f1);
+        int r1 = open(p1, O_RDONLY | O_CLOEXEC), pa = open(p1, O_PATH | O_CLOEXEC);
+        CHECK(mail_import_known(r1));
+        CHECK(!mail_import_known(pa));
+        CHECK(!mail_import_known(f2));
+        close(r1); close(pa); close(f1); close(f2); unlink(p1); unlink(p2);
+    }
     {
         /* Mail stage 7: an account whose network permission is off reaches none of its servers */
         const char *off = "{\"accounts\":[{\"id\":\"a\",\"kind\":\"mail\",\"networkOff\":true,\"imap\":{\"host\":\"imap.example.com\",\"port\":993},"

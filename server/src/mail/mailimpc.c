@@ -46,12 +46,12 @@ int mailimp_run(const char *helper, int fmt, uint64_t cursor, uint64_t max, int 
         snprintf(ans->error, sizeof ans->error, "request");
         return -1;
     }
-    /* the helper reads the file from its own descriptor (no shared offset) */
-    char proc[64];
-    snprintf(proc, sizeof proc, "/proc/self/fd/%d", file_fd);
-    int ro = open(proc, O_RDONLY | O_CLOEXEC);
-    struct stat st2;
-    if (ro < 0 || fstat(ro, &st2) || st2.st_ino != st.st_ino || st2.st_dev != st.st_dev) { if (ro >= 0) close(ro); return -1; }
+    /* never reopened (a reopen could read what the sender couldn't): an ordinary read descriptor, duplicated; the
+     * helper maps it, so the shared offset doesn't matter */
+    int fl = fcntl(file_fd, F_GETFL);
+    if (fl < 0 || (fl & O_PATH) || (fl & O_ACCMODE) == O_WRONLY) { snprintf(ans->error, sizeof ans->error, "request"); return -1; }
+    int ro = fcntl(file_fd, F_DUPFD_CLOEXEC, 3);
+    if (ro < 0) return -1;
     int out = memfd_create("lord-mailimport-out", MFD_CLOEXEC | MFD_ALLOW_SEALING);
     int inp[2] = { -1, -1 }, outp[2] = { -1, -1 }, rc = -1;
     pid_t pid = 0;

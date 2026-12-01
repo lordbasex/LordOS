@@ -740,7 +740,7 @@ static void on_import(DocMsg *m) {
         json_free(&d);
     }
     ImpReq *q = (fmt == MI_MBOX || fmt == MI_EML || fmt == MI_PST) && cur >= 0 && cur < 9.0e15 && max >= 1 && max <= MI_CHUNK_MAX &&
-                m->nfds == 1 && __atomic_load_n(&imp_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
+                m->nfds == 1 && mail_import_known(m->fds[0]) && __atomic_load_n(&imp_running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *q) : NULL;
     if (!q) { send_msg(MQ_IMPORTRES, m->h.id, "{\"error\":\"request\"}", -1); return; }
     *q = (ImpReq){ m->h.id, fmt, m->fds[0], (uint64_t)cur, (uint64_t)max };
     m->fds[0] = -1;
@@ -935,8 +935,52 @@ int mail_start(void) {
 
 int mail_request(const char *json, size_t len, int *fds, int nfds) { return mail_request_as(0, json, len, fds, nfds); }
 
+/* ---- the files the person handed to an import (Mail stage 7): lord-mailimport reads only one of these ----
+ * lord-maild's MR_IMPORT names its file by descriptor; lord-server runs the helper on it only when that same file (device
+ * and inode, an ordinary read descriptor) came in an "import" request from Mail (js_mail.c or the broker) in the last day.
+ * So a compromised lord-maild can't make lord-server read anything else for it. */
+#define IMP_KNOWN 16
+typedef struct { dev_t dev; ino_t ino; double at; } ImpKnown;
+static ImpKnown imp_known[IMP_KNOWN];
+static int imp_known_next;
+static pthread_mutex_t imp_mu = PTHREAD_MUTEX_INITIALIZER;
+
+static int imp_fd_plain(int fd, struct stat *st) {
+    int fl = fcntl(fd, F_GETFL);
+    return fl >= 0 && !(fl & O_PATH) && (fl & O_ACCMODE) != O_WRONLY && !fstat(fd, st) && S_ISREG(st->st_mode);
+}
+
+void mail_import_note(int fd) {
+    struct stat st;
+    if (fd < 0 || !imp_fd_plain(fd, &st)) return;
+    pthread_mutex_lock(&imp_mu);
+    imp_known[imp_known_next] = (ImpKnown){ st.st_dev, st.st_ino, now_ms() };
+    imp_known_next = (imp_known_next + 1) % IMP_KNOWN;
+    pthread_mutex_unlock(&imp_mu);
+}
+
+int mail_import_known(int fd) {
+    struct stat st;
+    if (fd < 0 || !imp_fd_plain(fd, &st)) return 0;
+    int ok = 0;
+    double now = now_ms();
+    pthread_mutex_lock(&imp_mu);
+    for (int i = 0; i < IMP_KNOWN && !ok; i++)
+        ok = imp_known[i].at > 0 && now - imp_known[i].at < 86400e3 && imp_known[i].dev == st.st_dev && imp_known[i].ino == st.st_ino;
+    pthread_mutex_unlock(&imp_mu);
+    return ok;
+}
+
 int mail_request_as(int owner, const char *json, size_t len, int *fds, int nfds) {
     if (owner < 0 || owner > MAIL_OWNERS || mail_start()) { for (int i = 0; i < nfds; i++) close(fds[i]); return -1; }
+    if (nfds == 1 && json && len < 4096) {
+        JDoc rd;
+        if (!json_parse(json, len, &rd, NULL, 0)) {
+            const char *op = json_str(rd.root, "op");
+            if (op && !strcmp(op, "import")) mail_import_note(fds[0]);
+            json_free(&rd);
+        }
+    }
     pthread_mutex_lock(&mu);
     if (owner > 0) {
         int slot = -1;
