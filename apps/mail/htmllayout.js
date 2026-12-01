@@ -476,7 +476,9 @@ const place = (s, calign) => (s?.ac ? 'center' : s?.fe ? 'flex-end' : calign ===
         const p = c.pad;
         cw = Math.min(cw, tw);
         const inner = Math.max(1, cw - c.extra);
-        const kia = { a: cs.a || ia.a, ca: cs.ca || (cs.a ? null : ia.ca) };
+        // a row's align (<tr align="center">, Google's mail) is its cells' unless a cell says its own
+        const ra = rs.a || ia.a, rca = rs.ca || (rs.a ? null : ia.ca);
+        const kia = { a: cs.a || ra, ca: cs.ca || (cs.a ? null : rca) };
         const st = decor(cs, { width: cw, flexDirection: 'column', paddingTop: p[0], paddingRight: p[1], paddingBottom: p[2], paddingLeft: p[3],
           justifyContent: cs.va === 't' ? 'flex-start' : cs.va === 'b' ? 'flex-end' : 'center' });
         if (cs.r) st.overflow = 'hidden';

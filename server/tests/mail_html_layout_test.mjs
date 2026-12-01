@@ -243,4 +243,15 @@ for (const k of FIX) {
   check('hostile sizes: every box stays within the message width', ok);
 }
 
+// ---- a card in a centered row (the shape of Google's account mail): <tr align="center"> places the table inside its
+// cell, and the card's border comes from the longhands border-style / border-width:thin / border-color ----
+{
+  const { doc } = dump(path.join(here, 'mail_html', 'row-centered-card.html'));
+  const r = createLayout(doc, env(doc)).at(W900);
+  const [card] = find(r.root, (b) => b.k === 'v' && b.st.borderRadius === 8 && b.st.borderWidth === 1);
+  check('row-centered card: the card has its thin border from the longhands', !!card, '');
+  const [tbl] = find(r.root, (b) => b.k === 'v' && b.st.width === 516);
+  check('row-centered card: the 516 px table is centered by its row\'s align', tbl && tbl.st.alignSelf === 'center', tbl && JSON.stringify(tbl.st));
+}
+
 process.exit(fails ? 1 : 0);

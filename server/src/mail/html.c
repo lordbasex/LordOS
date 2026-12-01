@@ -246,6 +246,7 @@ typedef struct {
     double w; int wpct, has_w;
     double mw; int has_mw;
     double bw; uint32_t bc; int has_border;
+    int b_style, b_width;       /* border-style seen (1; -1 none) and border-width given: the longhands make a border together */
     double bl; uint32_t blc; int has_bl;
     double radius;
     int valign;                 /* 't','m','b' */
@@ -392,6 +393,9 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             const char *p = val;
             while (*p) {
                 if (isdigit((unsigned char)*p)) { parse_len(p, base, &w, &pct); }
+                else if (!strncasecmp(p, "thin", 4)) w = 1;         /* the width keywords (Google's mail: "thin solid #dadce0") */
+                else if (!strncasecmp(p, "medium", 6)) w = 3;
+                else if (!strncasecmp(p, "thick", 5)) w = 5;
                 else if (*p == '#' || !strncasecmp(p, "rgb", 3) || isalpha((unsigned char)*p)) parse_color(p, &col);
                 while (*p && *p != ' ') { if (*p == '(') { while (*p && *p != ')') p++; } if (*p) p++; }
                 while (*p == ' ') p++;
@@ -402,6 +406,17 @@ static void apply_css(const char *css, size_t n, IStyle *is, BStyle *bs) {
             else if (!strcmp(prop, "border")) { bs->bw = w; bs->bc = col; bs->has_border = 1; }
             else if (!strcmp(prop, "border-top")) { bs->bt = w; bs->btc = col; bs->has_bt = 1; }
             else if (!strcmp(prop, "border-bottom")) { bs->bb = w; bs->bbc = col; bs->has_bb = 1; }
+        } else if (!strcmp(prop, "border-style") || !strcmp(prop, "border-width") || !strcmp(prop, "border-color")) {
+            /* the longhands, in any order (Google's cards: border-style:solid;border-width:thin;border-color:#dadce0):
+             * a style other than none makes the border, medium wide unless a width is given; one value for the four sides */
+            if (prop[7] == 's') bs->b_style = (sw(val, "none") || sw(val, "hidden")) ? -1 : 1;
+            else if (prop[7] == 'w') {
+                double w = sw(val, "thin") ? 1 : sw(val, "medium") ? 3 : sw(val, "thick") ? 5 : 0;
+                if (w <= 0 && !(parse_len(val, base, &w, &pct) && !pct)) w = 0;
+                if (w > 0) { bs->bw = w > 8 ? 8 : w; bs->b_width = 1; }
+            } else { uint32_t col; if (parse_color(val, &col)) bs->bc = col; else continue; }
+            if (bs->b_style == 1) { if (!bs->b_width && !bs->has_border) bs->bw = 3; if (!bs->has_border && prop[7] != 'c' && !bs->bc) bs->bc = 0x999999ff; bs->has_border = 1; }
+            else if (bs->b_style == -1) bs->has_border = 0;
         } else if (!strcmp(prop, "border-radius") && parse_len(val, base, &px, &pct) && !pct) bs->radius = px > 40 ? 40 : px;
         else if (!strcmp(prop, "vertical-align")) bs->valign = sw(val, "middle") ? 'm' : sw(val, "bottom") ? 'b' : 't';
     }
