@@ -129,3 +129,6 @@ export function cutsOf(dates, bounds) {
   }
   return out;
 }
+
+// what a row shows (its marks and its label chips) and its quick buttons: labelsmodel.js, for every layout of the list
+export { rowMarks, HOVER_ACTIONS } from './labelsmodel.js';
