@@ -342,7 +342,8 @@ Toggle, Checkbox, RadioGroup, Tabs, Segmented, Dropdown, TextInput, TextArea, Sl
 what a node does (a click handler or `focusable`: `clickable`). A Linux app's window is one `app` line: it has no tree in
 LordOS; take a screenshot of it. An isolated `.lpk` app runs in its own process: the same. Its `handsDeny` and
 protected nodes are still out of reach: the app's engine tells lord-server their boxes, window by window, before the frame
-that shows them (`BOP_HANDS_MARKS`, `app/appclient.c`, `sec/brokerhands.c`), and a click, scroll or drag there is refused
+that shows them (`BOP_HANDS_MARKS`, `app/appclient.c`, `sec/brokerhands.c`); they are black in every screenshot the agent
+takes (0.8.9.6.4; "painted solid black" below), and a click, scroll or drag there is refused
 (`hidden-from-agent`, `protected`), as is every key while a `handsDeny` surface (Mail's account sheets) or a protected
 node is open in the app with the keyboard (`hidden-from-agent`, `password`). lord-server can't tell which of the app's
 windows a box is in: every window's boxes count. After an agent's input, the next action into the app waits (at most
@@ -489,6 +490,18 @@ Screenshots of the system band and `handsDeny` nodes are painted solid black ove
 `hands_black`, not `protect`, for the length of the capture); when not everything can be marked, there is no screenshot.
 A window's screenshot is refused only when the window itself is protected: a protected node inside it (a password field)
 is painted as the protected fill and the rest is shown.
+
+**An isolated app's window** (Mail, Calendar, Contacts and the other `lord-server --app` apps) has no nodes in
+lord-server, so nothing of it can be marked: its `handsDeny` and protected boxes (`BOP_HANDS_MARKS`) are painted black
+by the compositor right after the window is painted (`server/src/wl/wl.c` `hands_app_black`, in the same capture paths:
+a display, a window, a region and its saved full-resolution copy, the handoff picture), so a window above it is not
+touched. Before the capture every isolated app with a window says its boxes again (`wl_hands_capture_prepare`, the same
+`hands-sync` as before an agent's input); one that doesn't answer in time has its windows and menus painted black whole.
+Which of the app's windows a box is in isn't known, so every window's boxes are painted in each of its windows, cut to
+the window (`brokerhands_rects`); the part of one of its menus that lies over a box is black too. An isolated app in full
+screen with any box showing is black whole (its picture is scaled). A window the person lent to the agent changes
+nothing here: an isolated app's boxes are never lent. Screenshots' own capture for the person is not an agent's and
+shows everything, as before.
 
 ### Threat model
 

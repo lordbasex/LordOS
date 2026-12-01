@@ -62,6 +62,7 @@ int  wl_test_xwl(void);                /* build/lord-server-test only: a connect
 int  wl_text_caret(float *x, float *y, float *w, float *h);
 int  wl_focus_protected(void);
 int  wl_hands_isolated_point(float x, float y, struct Node *hit);   /* Hands: an isolated app's handsDeny (1) or protected (2) box there, -1 not settled */
+void wl_hands_capture_prepare(void); /* Hands: before an agent's capture: every isolated app with a window says its boxes again (one that doesn't: its windows black) */
 int  wl_hands_isolated_keys(void);    /* Hands: the isolated app with the keyboard shows a handsDeny (1) or protected (2) node, -1 not settled */          /* is that app's window a protected one? */
 int  wl_textinput_secret(void);         /* its focused field said it is a password, a PIN or hidden text (text-input-v3) */
 const char *wl_focus_app(void);         /* the isolated app with the keyboard, or NULL */

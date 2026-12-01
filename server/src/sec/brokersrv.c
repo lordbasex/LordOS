@@ -320,6 +320,10 @@ int brokersrv_hands_keys(int pid) {
     int i = slot_of_pid(pid);
     return i < 0 ? 0 : brokerhands_keys(hmarks[i], BH_WINS);
 }
+int brokersrv_hands_rects(int pid, double ox, double oy, double cx, double cy, double cw, double ch, float out[][4], int outmax) {
+    int i = slot_of_pid(pid);
+    return i < 0 ? 0 : brokerhands_rects(hmarks[i], BH_WINS, ox, oy, cx, cy, cw, ch, out, outmax);
+}
 int brokersrv_is_app_pid(int pid) { return slot_of_pid(pid) >= 0; }
 void brokersrv_hands_touch(void) { for (int i = 0; i < MAX_APPS; i++) if (apps[i].used) apps[i].hs_touched = 1; }
 

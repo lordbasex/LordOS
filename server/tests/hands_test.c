@@ -871,6 +871,42 @@ static void native_guard(void) {
     CHECK(!brokersrv_hands_refuses(BOP_KEYRING, 0, 1, 0), "the person's own keyring use goes, an agent connected or not");
     CHECK(brokersrv_hands_refuses(BOP_CLIP_GET, 0, 1, 1) && !brokersrv_hands_refuses(BOP_CLIP_GET, 0, 0, 1) && !brokersrv_hands_refuses(BOP_CLIP_GET, 1, 1, 0),
           "the clipboard's secret to an app: never while an agent is connected; its ordinary text: yes");
+    /* the same boxes in an agent's screenshot (ws200 QA: Mail → Settings → Security, a handsDeny page, was readable in a
+     * window screenshot): each box moved to where the window is drawn and cut to the part of it that shows; every window's
+     * boxes in each window; too many for the caller's room: -1 (the whole window black) */
+    {
+        BrokerHandsWin wins[BH_WINS], w;
+        float r[8][4];
+        memset(wins, 0, sizeof wins);
+        CHECK(brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 900, 600, r, 8) == 0, "no boxes: nothing of the window is black");
+        const char *page = "2 900 600 2 1 230 40 670 560 2 300 200 200 30";
+        CHECK(!brokerhands_parse(page, strlen(page), &w) && !brokerhands_store(wins, BH_WINS, &w), "Settings' page and a protected field");
+        int n = brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 900, 600, r, 8);
+        CHECK(n == 2 && r[0][0] == 330 && r[0][1] == 90 && r[0][2] == 670 && r[0][3] == 560, "the handsDeny page at the window's place on the desktop");
+        CHECK(n == 2 && r[1][0] == 400 && r[1][1] == 250 && r[1][2] == 200 && r[1][3] == 30, "the protected field too (kind 2)");
+        /* the window runs off the right edge of the screen: only 500 points of it show */
+        n = brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 500, 600, r, 8);
+        CHECK(n == 2 && r[0][0] == 330 && r[0][2] == 270 && r[1][0] == 400 && r[1][2] == 200, "cut to what of the window shows");
+        /* a part of the window with no box in it (a menu over the sidebar): nothing */
+        CHECK(brokerhands_rects(wins, BH_WINS, 100, 50, 110, 60, 200, 30, r, 8) == 0, "a part outside every box: no black");
+        /* a part that crosses a box's edge: only the overlap */
+        n = brokerhands_rects(wins, BH_WINS, 100, 50, 300, 80, 100, 100, r, 8);
+        CHECK(n == 1 && r[0][0] == 330 && r[0][1] == 90 && r[0][2] == 70 && r[0][3] == 90, "a part across the page's corner: the overlap");
+        /* negative origin (the window dragged past the top left corner) */
+        n = brokerhands_rects(wins, BH_WINS, -300, -100, 0, 0, 600, 500, r, 8);
+        CHECK(n == 2 && r[0][0] == 0 && r[0][1] == 0 && r[0][2] == 600 && r[0][3] == 500 && r[1][0] == 0 && r[1][1] == 100 && r[1][2] == 200,
+              "a window partly off the top left: the boxes cut at the desktop's edge");
+        const char *other = "5 400 300 1 1 0 0 400 300";
+        CHECK(!brokerhands_parse(other, strlen(other), &w) && !brokerhands_store(wins, BH_WINS, &w), "another window's sheet");
+        CHECK(brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 900, 600, r, 8) == 3, "every window's boxes count in each window");
+        CHECK(brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 900, 600, r, 2) == -1, "no room for all of them: -1, the caller paints the whole window");
+        CHECK(brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 0, 600, r, 8) == 0 && brokerhands_rects(NULL, BH_WINS, 0, 0, 0, 0, 10, 10, r, 8) == 0,
+              "nothing to paint in: nothing");
+        const char *gone = "2 900 600 0", *gone2 = "5 400 300 0";
+        CHECK(!brokerhands_parse(gone, strlen(gone), &w) && !brokerhands_store(wins, BH_WINS, &w) && !brokerhands_parse(gone2, strlen(gone2), &w) &&
+              !brokerhands_store(wins, BH_WINS, &w) && brokerhands_rects(wins, BH_WINS, 100, 50, 100, 50, 900, 600, r, 8) == 0,
+              "the page left: the window shows whole again");
+    }
     /* an isolated app's own handsDeny and protected boxes (BOP_HANDS_MARKS, ws187 QA: an agent typed into Mail's
      * account sheet, which lord-server couldn't see): a point in a handsDeny box refuses, a protected one too, keys refuse
      * while any box shows, every window's boxes count, a bad message is refused whole */

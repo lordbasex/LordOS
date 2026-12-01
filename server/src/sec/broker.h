@@ -146,12 +146,21 @@ int  brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y);
 /* an agent's key to the app: 1 refused while a handsDeny surface is open in any of its windows, 2 while a protected
  * node shows in one (a password field may hold the keys), 0 else */
 int  brokerhands_keys(const BrokerHandsWin *wins, int max);
+/* An agent's screenshot (hands_capture): the boxes to paint black in one of the app's windows. Every window's boxes (as
+ * brokerhands_point: which window a box is in isn't known), moved to where this window is drawn (ox, oy: the desktop point
+ * of its window coordinate 0,0) and cut to what of the window shows (cx, cy, cw, ch, desktop points); a box with nothing
+ * left inside is dropped. → how many were written to out[][4] = { x, y, w, h }, or -1 when they don't all fit in outmax
+ * (the caller then paints the whole window black: fail closed). */
+int  brokerhands_rects(const BrokerHandsWin *wins, int max, double ox, double oy, double cx, double cy, double cw, double ch,
+                       float out[][4], int outmax);
 /* "ack N": the app has taken every input sent before sync N and said its boxes (1); "busy N": it couldn't get idle (input
  * or work still pending), its boxes may be stale (2: not settled, refused); 0 neither; -1 malformed */
 int  brokerhands_ack(const char *p, size_t len, uint32_t *seq);
 /* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
 int  brokersrv_hands_point(int pid, double x, double y);
 int  brokersrv_hands_keys(int pid);
+/* brokerhands_rects over the boxes of the isolated app whose process is `pid` (0 boxes when it is no isolated app) */
+int  brokersrv_hands_rects(int pid, double ox, double oy, double cx, double cy, double cw, double ch, float out[][4], int outmax);
 /* Hands gave input to isolated apps: every one must say its boxes again before the next gated action into it */
 void brokersrv_hands_touch(void);
 /* before a gated action into the app of `pid`: when it has had agent input since its last ack, a sync event is sent (the

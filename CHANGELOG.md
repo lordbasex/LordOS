@@ -725,6 +725,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Hands: an isolated app's person-only pages are black in an agent's screenshot** (found in the Hands QA of
+  0.8.9.6.4~ws200; docs/HANDS.md "Screenshots of the system band…"). Mail, Calendar, Contacts and the other isolated
+  apps run in their own process, so lord-server has no nodes of theirs to mark: an agent's click, scroll and keys into
+  their `handsDeny` and protected boxes were refused (`BOP_HANDS_MARKS`), but a screenshot showed them. Mail → Settings
+  → Security, Accounts, Privacy & Security and the account sheets could be read in a window, display or region
+  capture (never clicked or typed into). Now the compositor paints every box the app reported solid black right after
+  the window, in every agent capture path (a display, a window, a region and its saved copy, the handoff picture),
+  and the part of the app's menus over a box; before the capture each isolated app says its boxes again, and one that
+  doesn't answer in time is black whole, as is one in full screen with a box showing. Which window a box is in isn't
+  known, so every window's boxes are painted in each of the app's windows. Screenshots' own capture for the person is
+  unchanged. `server/src/wl/wl.c` (`wl_hands_capture_prepare`, `hands_app_black`), `sec/brokerhands.c`
+  (`brokerhands_rects`), `main.c` (`hands_capture`); 13 new checks in `hands-test`.
 - **Mail and Notes: Backspace, Delete and typing over a selection work after the mouse was used in the text**
   (maintainer's report on 0.8.9.6.4~ws196, in a reply: "with text selected, Backspace doesn't delete the selection,
   Delete and a space do nothing"). The editing was right; the editor no longer had the keys. An app's own text field

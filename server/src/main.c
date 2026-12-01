@@ -1187,6 +1187,8 @@ static uint8_t *hands_capture(int kind, uint32_t display, int node, double x, do
                               const int *black, int nblack, const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan) {
     MediaSrc *m = NULL;
     double lx = 0, ly = 0, lw = remote_server->W, lh = remote_server->H;
+    /* isolated apps say their handsDeny and protected boxes again (wl.c paints them black in this capture) */
+    wl_hands_capture_prepare();
     if (hands_mark_nodes(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
         fprintf(stderr, "lord-server: Hands: a screenshot refused: not everything it must hide could be hidden\n");
         return NULL;

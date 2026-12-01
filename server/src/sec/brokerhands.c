@@ -74,6 +74,28 @@ int brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y) {
     }
     return why;
 }
+int brokerhands_rects(const BrokerHandsWin *wins, int max, double ox, double oy, double cx, double cy, double cw, double ch,
+                      float out[][4], int outmax) {
+    if (!wins || !out || outmax < 0 || !(cw > 0) || !(ch > 0)) return 0;
+    int n = 0;
+    for (int i = 0; i < max; i++) {
+        const BrokerHandsWin *w = &wins[i];
+        if (!w->used) continue;
+        for (int j = 0; j < w->n && j < BH_BOXES; j++) {
+            if (w->k[j] != 1 && w->k[j] != 2) continue;
+            double x0 = ox + w->b[j][0], y0 = oy + w->b[j][1], x1 = x0 + w->b[j][2], y1 = y0 + w->b[j][3];
+            if (x0 < cx) x0 = cx;
+            if (y0 < cy) y0 = cy;
+            if (x1 > cx + cw) x1 = cx + cw;
+            if (y1 > cy + ch) y1 = cy + ch;
+            if (!(x1 > x0) || !(y1 > y0)) continue;
+            if (n >= outmax) return -1;
+            out[n][0] = (float)x0; out[n][1] = (float)y0; out[n][2] = (float)(x1 - x0); out[n][3] = (float)(y1 - y0);
+            n++;
+        }
+    }
+    return n;
+}
 int brokerhands_keys(const BrokerHandsWin *wins, int max) {
     if (!wins) return 0;
     int why = 0;

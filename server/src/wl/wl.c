@@ -4728,6 +4728,61 @@ int wl_draws_meet(Rect r) {
     return 0;
 }
 
+/* Hands (docs/HANDS.md "Not in an agent's screenshot"): an isolated app's handsDeny and protected boxes
+ * (BOP_HANDS_MARKS) are painted black in an agent's capture, as lord-server's own marked nodes are (hands/handsmark.c).
+ * wl_hands_capture_prepare (before the capture) has every such app say its boxes again, as an agent's input does; one that
+ * doesn't answer in time has its windows and menus painted black whole (hc_late). */
+#define HC_LATE_MAX 32
+static int hc_late[HC_LATE_MAX], hc_nlate, hc_all;
+static pid_t client_pid(struct wl_client *c);
+static int hands_settle(struct wl_client *c);
+void wl_hands_capture_prepare(void) {
+    hc_nlate = hc_all = 0;
+    if (!dpy) return;
+    struct wl_client *cl[HC_LATE_MAX];
+    int ncl = 0;
+    for (int i = 0; i < MAX_SURF; i++) {
+        Surf *s = surfs[i];
+        if (!s || !s->client || s->role != R_TOPLEVEL || !brokersrv_is_app_pid((int)client_pid(s->client))) continue;
+        int seen = 0;
+        for (int k = 0; k < ncl && !seen; k++) seen = cl[k] == s->client;
+        if (seen) continue;
+        if (ncl >= HC_LATE_MAX) { hc_all = 1; break; }      /* more apps than can be asked: all of them black */
+        cl[ncl++] = s->client;
+    }
+    for (int k = 0; k < ncl; k++) {
+        int pid = (int)client_pid(cl[k]);
+        if (hands_settle(cl[k]) < 0) hc_late[hc_nlate++] = pid;
+    }
+}
+static int hc_is_late(int pid) {
+    if (hc_all) return 1;
+    for (int i = 0; i < hc_nlate; i++) if (hc_late[i] == pid) return 1;
+    return 0;
+}
+/* 1 when anything of this app's window must be hidden from an agent's capture (a box, or boxes that may be stale) */
+static int hands_app_hidden(Surf *top) {
+    if (!paint_capture_mode || !paint_hands_capture || !top || !top->client) return 0;
+    int pid = (int)client_pid(top->client);
+    if (!brokersrv_is_app_pid(pid)) return 0;
+    return hc_is_late(pid) || brokersrv_hands_keys(pid) != 0;
+}
+static void hands_black_rect(Canvas *c, float x, float y, float w, float h) {
+    float x0 = floorf(PVX(x)), y0 = floorf(PVY(y));
+    canvas_rrect(c, x0, y0, ceilf(PVX(x + w)) - x0, ceilf(PVY(y + h)) - y0, 0, 0xff000000u);
+}
+/* over what was just painted of `top`'s window (or one of its menus): its app's boxes, with the window's 0,0 at (ox, oy),
+ * inside the part (x, y, w, h) that was painted. The canvas clip is the caller's. */
+static void hands_app_black(Canvas *c, Surf *top, float ox, float oy, float x, float y, float w, float h) {
+    if (!paint_capture_mode || !paint_hands_capture || !top || !top->client || w <= 0 || h <= 0) return;
+    int pid = (int)client_pid(top->client);
+    if (!brokersrv_is_app_pid(pid)) return;
+    static float r[BH_WINS * BH_BOXES][4];
+    int n = hc_is_late(pid) ? -1 : brokersrv_hands_rects(pid, ox, oy, x, y, w, h, r, BH_WINS * BH_BOXES);
+    if (n < 0) { hands_black_rect(c, x, y, w, h); return; }
+    for (int i = 0; i < n; i++) hands_black_rect(c, r[i][0], r[i][1], r[i][2], r[i][3]);
+}
+
 void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, float op) {
     Surf *s = find(id);
     if (!s || s->role != R_TOPLEVEL) return;
@@ -4745,6 +4800,7 @@ void wl_paint(Canvas *c, int id, int node, float x, float y, float w, float h, f
     Rect clip = tfv.on ? box : rect_and(node_clip(node), box);  /* node_clip is the untransformed tree's */
     Rect old = canvas_push_clip(c, PVX(x), PVY(y), w * paint_view.k, h * paint_view.k);
     paint_tree(c, s, x - s->gx, y - s->gy, op, clip);
+    hands_app_black(c, s, x - s->gx, y - s->gy, x, y, w, h);    /* an agent's capture: the app's person-only boxes */
     canvas_set_clip(c, old);
 }
 
@@ -4767,6 +4823,12 @@ void wl_paint_popups(Canvas *c) {
             continue;
         }
         paint_tree(c, popups[i], x, y, 1, (Rect){ -65536, -65536, 65536, 65536 });
+        /* an isolated app's menu: the part of it over one of the app's person-only boxes (window coordinates) */
+        float tx, ty;
+        if (top && top != popups[i] && paint_capture_mode && paint_hands_capture) {
+            if (origin(top, &tx, &ty)) hands_app_black(c, top, tx, ty, x, y, (float)popups[i]->lw, (float)popups[i]->lh);
+            else if (hands_app_hidden(top)) hands_black_rect(c, x, y, (float)popups[i]->lw, (float)popups[i]->lh);
+        }
     }
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
@@ -5003,10 +5065,17 @@ void wl_paint_fullscreen(Canvas *out) {
     Rect oc = out->clip;
     canvas_set_clip(out, rect_and(oc, (Rect){ (int)floorf(PVX(fx)), (int)floorf(PVY(fy)), (int)ceilf(PVX(fx + fw)), (int)ceilf(PVY(fy + fh)) }));
     blit_tree(out, fs_surf, x, y, sx, sy);
+    /* an agent's capture of an isolated app in full screen with a person-only box showing: its picture is scaled, so the
+     * boxes aren't mapped: the whole of it black, and its menus */
+    int hid = hands_app_hidden(fs_surf);
+    if (hid) hands_black_rect(out, fx, fy, fw, fh);
     canvas_set_clip(out, oc);
     for (int i = 0; i < npopups; i++) {
         float px, py;
-        if (origin(popups[i], &px, &py)) paint_tree(out, popups[i], px, py, 1, (Rect){ -65536, -65536, 65536, 65536 });
+        if (!origin(popups[i], &px, &py)) continue;
+        paint_tree(out, popups[i], px, py, 1, (Rect){ -65536, -65536, 65536, 65536 });
+        Surf *pt = toplevel_of(popups[i]);
+        if (pt == fs_surf ? hid : hands_app_hidden(pt)) hands_black_rect(out, px, py, (float)popups[i]->lw, (float)popups[i]->lh);
     }
     float ix, iy;
     Surf *icon = dnd_icon_at(&ix, &iy);
