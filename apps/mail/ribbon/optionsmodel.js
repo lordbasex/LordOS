@@ -5,6 +5,8 @@
 // lord-maild checks every value again and writes the headers itself (server/src/mail/compose.c options_hdrs); `show`
 // is only the compose window's (which fields it draws) and is never sent.
 
+import { utf8Length } from '../../../sdk/utf8.js';
+
 export const IMPORTANCE = ['high', 'low'];
 export const FLAGS = ['readReceipt', 'deliveryReceipt', 'noReactions'];
 export const FIELDS = ['cc', 'bcc', 'from', 'replyTo'];
@@ -22,7 +24,7 @@ export function normalizeOptions(o) {
 // the same address rule as lord-maild's compose_email_ok: at most 254 bytes, one '@' with something on both sides, no
 // space, control character or <>,;"\
 export function replyToOk(e) {
-  if (typeof e !== 'string' || !e || new TextEncoder().encode(e).length > 254) return false;
+  if (typeof e !== 'string' || !e || utf8Length(e) > 254) return false;
   const at = e.indexOf('@');
   if (at <= 0 || at === e.length - 1 || e.indexOf('@', at + 1) >= 0) return false;
   for (const ch of e) { const c = ch.codePointAt(0); if (c <= 0x20 || c === 0x7f || '<>,;"\\'.includes(ch)) return false; }
