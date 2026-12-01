@@ -190,3 +190,23 @@ int rule_match(const Rule *r, const RuleMsg *m) {
     for (int i = 0; i < r->nx; i++) if (cond_match(&r->x[i], m)) return 0;
     return 1;
 }
+
+int rules_decide(const Rule *rs, int n, const RuleMsg *m, RuleDecision *d) {
+    memset(d, 0, sizeof *d);
+    int hits = 0;
+    for (int i = 0; i < n; i++) {
+        const Rule *r = &rs[i];
+        if (!rule_match(r, m)) continue;
+        hits++;
+        if (r->act & RA_READ) d->read = 1;
+        if (r->act & RA_FLAG) d->flag = 1;
+        if ((r->act & RA_LABEL) && r->label >= 1 && r->label <= 6) d->labels |= 1 << (r->label - 1);
+        if (!d->place) {
+            if (r->act & RA_TRASH) d->place = RA_TRASH;
+            else if (r->act & RA_JUNK) d->place = RA_JUNK;
+            else if (r->act & RA_MOVE) { d->place = RA_MOVE; d->folder = r->folder; }
+        }
+        if (r->stop) break;
+    }
+    return hits;
+}

@@ -42,16 +42,17 @@ static void rmsg(const Msg *m, RuleMsg *r) {
 }
 
 /* What the rules decided for one account's Inbox: uids per action */
-typedef struct { uint32_t *u; int n; } UList;
+typedef struct { uint32_t *u; int n, cap; } UList;
 typedef struct {
     UList seen, flag, label[6], trash, junk;
     struct { char to[512]; UList l; } mv[16];
     int nmv;
 } Plan;
 
+/* at most cap uids: decide() adds a message to a list once, so cap (the Inbox's size) is never passed */
 static void ul_add(UList *l, uint32_t uid, int cap) {
-    if (!l->u) l->u = malloc(sizeof *l->u * (size_t)(cap > 0 ? cap : 1));
-    if (l->u) l->u[l->n++] = uid;
+    if (!l->u) { l->cap = cap > 0 ? cap : 1; l->u = malloc(sizeof *l->u * (size_t)l->cap); }
+    if (l->u && l->n < l->cap) l->u[l->n++] = uid;
 }
 
 static void plan_free(Plan *p) {
@@ -60,32 +61,27 @@ static void plan_free(Plan *p) {
     for (int i = 0; i < p->nmv; i++) free(p->mv[i].l.u);
 }
 
-/* the rules in rs (in order) for one message: its actions into the plan; 1 if one matched */
+/* the rules in rs (in order) for one message: its actions into the plan, each list at most once (rules.c
+ * rules_decide); 1 if one matched */
 static int decide(const Rule *rs, int n, const Msg *m, Plan *p, int cap, const char *trash, const char *junk, const char *inbox, const char *arch) {
     RuleMsg rm;
     rmsg(m, &rm);
-    int place = 0, any = 0;
-    for (int i = 0; i < n; i++) {
-        const Rule *r = &rs[i];
-        if (!rule_match(r, &rm)) continue;
-        any = 1;
-        if ((r->act & RA_READ) && !(m->flags & F_SEEN)) ul_add(&p->seen, m->uid, cap);
-        if ((r->act & RA_FLAG) && !(m->flags & F_FLAGGED)) ul_add(&p->flag, m->uid, cap);
-        if ((r->act & RA_LABEL) && r->label >= 1 && r->label <= 6 && !(m->flags & (F_LABEL1 << (r->label - 1)))) ul_add(&p->label[r->label - 1], m->uid, cap);
-        /* the first rule that sends it somewhere decides where */
-        if (!place && (r->act & RA_TRASH) && trash) { ul_add(&p->trash, m->uid, cap); place = 1; }
-        else if (!place && (r->act & RA_JUNK) && junk) { ul_add(&p->junk, m->uid, cap); place = 1; }
-        else if (!place && (r->act & RA_MOVE) && strcmp(r->folder, inbox)) {
-            /* "Archive" (a rule written in words) is the account's own archive folder when it has one */
-            const char *to = arch && !strcmp(r->folder, "Archive") ? arch : r->folder;
-            int k = 0;
-            while (k < p->nmv && strcmp(p->mv[k].to, to)) k++;
-            if (k == p->nmv && p->nmv < 16) { snprintf(p->mv[k].to, sizeof p->mv[k].to, "%s", to); p->nmv++; }
-            if (k < p->nmv) { ul_add(&p->mv[k].l, m->uid, cap); place = 1; }
-        }
-        if (r->stop) break;
+    RuleDecision d;
+    if (!rules_decide(rs, n, &rm, &d)) return 0;
+    if (d.read && !(m->flags & F_SEEN)) ul_add(&p->seen, m->uid, cap);
+    if (d.flag && !(m->flags & F_FLAGGED)) ul_add(&p->flag, m->uid, cap);
+    for (int k = 0; k < 6; k++) if ((d.labels & (1 << k)) && !(m->flags & (F_LABEL1 << k))) ul_add(&p->label[k], m->uid, cap);
+    if (d.place == RA_TRASH && trash) ul_add(&p->trash, m->uid, cap);
+    else if (d.place == RA_JUNK && junk) ul_add(&p->junk, m->uid, cap);
+    else if (d.place == RA_MOVE && d.folder && strcmp(d.folder, inbox)) {
+        /* "Archive" (a rule written in words) is the account's own archive folder when it has one */
+        const char *to = arch && !strcmp(d.folder, "Archive") ? arch : d.folder;
+        int k = 0;
+        while (k < p->nmv && strcmp(p->mv[k].to, to)) k++;
+        if (k == p->nmv && p->nmv < 16) { snprintf(p->mv[k].to, sizeof p->mv[k].to, "%s", to); p->nmv++; }
+        if (k < p->nmv) ul_add(&p->mv[k].l, m->uid, cap);
     }
-    return any;
+    return 1;
 }
 
 static void push_flags(Account *a, UList *l, const char *flag) {

@@ -53,4 +53,10 @@ int rules_parse(const JVal *arr, Rule *out, int max);
 int rule_parse(const JVal *o, Rule *r);
 int rule_match(const Rule *r, const RuleMsg *m);
 
+/* What the rules (in order) do to one message, at most once each, however many rules match: read, flag, the labels
+ * (bit k-1 for label k), and one place (the first rule that sends it somewhere: RA_MOVE with its folder, RA_TRASH or
+ * RA_JUNK; 0 none). Returns how many rules matched. */
+typedef struct { int read, flag, labels, place; const char *folder; } RuleDecision;
+int rules_decide(const Rule *rs, int n, const RuleMsg *m, RuleDecision *d);
+
 #endif

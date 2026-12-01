@@ -2849,6 +2849,26 @@ static void test_rules(void) {
     CHECK(!rule_match(&rs[1], &t2));
     CHECK(rules_parse(d.root, rs, 1) == 1);
     json_free(&d);
+    /* many rules matching one message: each action once (rulesd.c adds a message to a list once per action) */
+    {
+        static Rule many[RULES_MAX];
+        char j[400];
+        int nm = 0;
+        for (int i = 0; i < RULES_MAX; i++) {
+            snprintf(j, sizeof j, "{\"id\":\"m%d\",\"if\":[{\"field\":\"subject\",\"value\":\"x\"}],\"do\":{\"read\":true,\"flag\":true,\"label\":%d,%s}}",
+                     i, 1 + i % 6, i % 3 == 0 ? "\"trash\":true" : i % 3 == 1 ? "\"junk\":true" : "\"move\":\"F\"");
+            if (!rule_from_json(j, &many[nm])) nm++;
+        }
+        CHECK(nm == RULES_MAX);
+        RuleMsg mm = { "", "a@b.c", "", "", "xxx", "", 0, 0 };
+        RuleDecision dd;
+        CHECK(rules_decide(many, nm, &mm, &dd) == RULES_MAX);
+        CHECK(dd.read == 1 && dd.flag == 1 && dd.labels == 63 && dd.place == RA_TRASH);
+        many[0].stop = 1;
+        CHECK(rules_decide(many, nm, &mm, &dd) == 1 && dd.labels == 1);
+        RuleMsg none = { "", "a@b.c", "", "", "zzz", "", 0, 0 };
+        CHECK(rules_decide(many, nm, &none, &dd) == 0 && !dd.place && !dd.read);
+    }
     /* fuzz: random JSON-ish rule texts never crash and anything accepted has a condition and an action */
     unsigned seed = 7;
     const char *frag[] = { "{", "}", "[", "]", ",", ":", "\"id\"", "\"r1\"", "\"if\"", "\"do\"", "\"field\"", "\"from\"", "\"value\"", "\"x\"", "\"move\"", "true", "\"unless\"", "\"op\"", "\"domain\"", "3" };
