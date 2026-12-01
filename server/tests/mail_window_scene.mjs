@@ -92,12 +92,21 @@ check('Mail\'s view file keeps the choices', mailPrefs.get().reading === 'bottom
 // ---- the Settings window ----
 rt.render(h(rt.View, { style: { width: 900, height: 640 } }, h(MailSettings, { initial: 'general' })));
 await flush();
-const secs = ['general', 'accounts', 'reading', 'composing', 'signatures', 'notifications', 'privacy', 'shortcuts'];
+const secs = ['general', 'accounts', 'reading', 'composing', 'signatures', 'notifications', 'rules', 'autoReplies', 'inbox', 'privacy', 'shortcuts'];
 check('Settings lists its sections', secs.every((s) => shown(mailEn[`settings.section.${s}`])), secs.filter((s) => !shown(mailEn[`settings.section.${s}`])).join(','));
-check('no section without content yet (Rules, Automatic replies); Lumo has its own (stage 4)', !shown('Rules') && shown('Lumo') && !shown('Automatic replies'));
+check('Rules, Automatic Replies and Inbox Care (stage 6); Lumo has its own (stage 4)', shown('Rules') && shown('Lumo') && shown('Automatic Replies') && shown('Inbox Care'));
 await clickText(mailEn['settings.section.accounts'], () => shown(mailEn['settings.sendingName']));
 check('Accounts: label, sending name, color, notifications', shown(mailEn['accounts.label']) && shown(mailEn['settings.sendingName']) && shown(mailEn['accounts.color']) && shown(mailEn['settings.notifyAccount']));
 check('Accounts: profiles', shown(mailEn['profiles.title']) && shown(mailEn['profiles.add']));
 await clickText(mailEn['settings.section.privacy'], () => shown('news@shop.example'));
 check('Privacy: the senders whose images load', shown('news@shop.example'));
+// (stage 6) Rules: the editor's buttons and the rule in words; Notifications: focus mode; Inbox Care: the never-opened lists
+await clickText(mailEn['settings.section.rules'], () => shown(mailEn['rules.words']));
+check('Rules: New Rule, Run Now, a rule in words', shown(mailEn['rules.new']) && shown(mailEn['rules.runNow']) && shown(mailEn['rules.words']) && shown(mailEn['rules.none']));
+await clickText(mailEn['settings.section.notifications'], () => shown(mailEn['focus.title']));
+check('Notifications: focus mode', shown(mailEn['focus.title']) && shown(mailEn['focus.on']));
+await clickText(mailEn['settings.section.inbox'], () => shown('Shop News'));
+check('Inbox Care: a list never opened, with Unsubscribe', shown('Shop News') && shown(mailEn['unsub.btn']), [...fake.reqs].filter((r) => r.op === 'unsub-suggest').length + ' unsub-suggest');
+await clickText(mailEn['settings.section.autoReplies'], () => shown(mailEn['auto.on']));
+check('Automatic Replies: the IMAP account\'s settings', shown(mailEn['auto.on']) && shown(mailEn['auto.knownOnly']));
 process.exit(0);

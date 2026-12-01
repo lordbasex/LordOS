@@ -34,7 +34,7 @@ for (const [s, why] of [['empty the trash', 'emptyTrash'], ['vaciá la papelera'
   eq(P(s), { kind: 'never', why }, `never: ${s}`);
 }
 eq(P('send all the newsletters to spam').verb, 'junk', '"send … to spam" is a move, not sending');
-ok(COMMANDS.length === 6 && NEVER.length === 5, 'the closed lists');
+ok(COMMANDS.length === 8 && NEVER.length === 5, 'the closed lists (stage 6 adds rule and unsubscribe)');
 
 // ---- questions ----
 const q = P('how much did I pay for electricity this year?');

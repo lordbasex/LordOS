@@ -29,6 +29,7 @@
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
 #include "../mail/mailkeys.h"
+#include "../mail/unsubgate.h"
 #include "../errcode.h"
 
 #include <errno.h>
@@ -258,6 +259,12 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
          * give the one-job grants lord-mailpriv's jobs need, and an AI agent's input gives none */
         const char *kcode = NULL;
         if (role == ROLE_MAIL && mailkeys_gate(j, jl, brokersrv_hands_owns(), &kcode)) {
+            fprintf(stderr, "broker[%s]: mail request '%s' refused (%s)\n", app, op, kcode ? kcode : "?");
+            free(mem); close_fds(fds, nfds); reply_code(fd, reqid, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument"); return;
+        }
+        /* (stage 6) a one-click unsubscribe is the person's own press: it lets lord-maild reach that one host once
+         * (mail/unsubgate.c); an AI agent's input gives no grant and is refused */
+        if (role == ROLE_MAIL && unsub_gate(j, jl, brokersrv_hands_owns(), &kcode)) {
             fprintf(stderr, "broker[%s]: mail request '%s' refused (%s)\n", app, op, kcode ? kcode : "?");
             free(mem); close_fds(fds, nfds); reply_code(fd, reqid, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument"); return;
         }

@@ -377,6 +377,8 @@ FocusSet blocked_senders;
 
 void accounts_apply_config(const JVal *cfg) {
     rdap_on = json_bool(cfg, "rdapLookups", 0);
+    rules_on_config(cfg);              /* (stage 6) rulesd.c */
+    autoreply_on_config(cfg);          /* (stage 6) autoreplyd.c */
     {
         const JVal *bl = json_get(cfg, "blockedSenders");
         pthread_mutex_lock(&G);
@@ -626,6 +628,17 @@ static void *bg_rdap(void *arg) {
     return NULL;
 }
 
+static void *bg_unsub(void *arg) {
+    Bg *b = arg;
+    JDoc d;
+    if (!json_parse(b->json, b->len, &d, NULL, 0)) { unsub_request(b->id, d.root); json_free(&d); }
+    else reply_err(b->id, "bad-json", "");
+    __atomic_sub_fetch(b->running, 1, __ATOMIC_ACQ_REL);
+    free(b->json);
+    free(b);
+    return NULL;
+}
+
 static void handle_request(uint32_t id, const char *json, size_t len, int *fds, int nfds) {
     JDoc d;
     char perr[96];
@@ -701,6 +714,23 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
         } else { free(bg); reply_err(id, "busy", ""); }
     }
+    else if (!strcmp(op, "unsubscribe")) {
+        /* (stage 6) unsubd.c: the POST waits for the network, so on its own thread, at most two at a time */
+        static int running;
+        Bg *bg = __atomic_load_n(&running, __ATOMIC_ACQUIRE) < 2 ? malloc(sizeof *bg) : NULL;
+        pthread_t th;
+        if (bg && (bg->json = strndup(json, len))) {
+            bg->id = id;
+            bg->len = len;
+            bg->running = &running;
+            __atomic_add_fetch(&running, 1, __ATOMIC_ACQ_REL);
+            if (!pthread_create(&th, NULL, bg_unsub, bg)) pthread_detach(th);
+            else { __atomic_sub_fetch(&running, 1, __ATOMIC_ACQ_REL); free(bg->json); free(bg); reply_err(id, "busy", ""); }
+        } else { free(bg); reply_err(id, "busy", ""); }
+    }
+    else if (!strcmp(op, "unsub-suggest")) unsub_suggest_request(id, args);
+    else if (!strcmp(op, "rules-test")) rules_test_request(id, args);
+    else if (!strcmp(op, "rules-run")) rules_run_request(id, args);
     else if (!strcmp(op, "key-import")) key_import(id, args, fds, nfds);
     else if (!strcmp(op, "key-list")) key_list(id);
     else if (!strcmp(op, "key-remove")) key_remove(id, args);

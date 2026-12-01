@@ -7,6 +7,7 @@
 #include "sec/broker_int.h"
 #include "mail/mailc.h"
 #include "mail/mailkeys.h"
+#include "mail/unsubgate.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -337,6 +338,25 @@ int main(void) {
         agent_owns = 0;
         check(req(0, "{\"op\":\"ms-rule-save\",\"acct\":\"a1\",\"rule\":{}}", NULL, 0) == BST_OK, "the person's own change goes to lord-maild");
     }
+
+    /* (stage 6) one-click unsubscribe: the person's press grants that host once; an agent's input none */
+    agent_owns = 0;
+    int rq = req_count;
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"post\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5,\"host\":\"lista.com\"}", NULL, 0) == BST_OK && req_count == rq + 1,
+          "unsubscribe: the person's request goes to lord-maild");
+    check(!unsub_take_grant("lista.com", 80) && !unsub_take_grant("otra.com", 443), "unsubscribe: no grant for another host or port");
+    check(unsub_take_grant("lista.com", 443), "unsubscribe: the granted host on 443");
+    check(!unsub_take_grant("lista.com", 443), "unsubscribe: used once");
+    agent_owns = 1;
+    rq = req_count;
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"post\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5,\"host\":\"lista.com\"}", NULL, 0) != BST_OK && req_count == rq
+          && !unsub_take_grant("lista.com", 443), "unsubscribe: an AI agent's input is refused and grants nothing");
+    agent_owns = 0;
+    rq = req_count;
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"post\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5,\"host\":\"Evil Host\"}", NULL, 0) != BST_OK && req_count == rq,
+          "unsubscribe: a malformed host is refused");
+    check(req(0, "{\"op\":\"unsubscribe\",\"mode\":\"info\",\"acct\":\"a\",\"folder\":\"INBOX\",\"uid\":5}", NULL, 0) == BST_OK && !unsub_take_grant("lista.com", 443),
+          "unsubscribe info: no grant");
     printf("brokermail-test: %d/%d ok\n", total - fails, total);
     return fails ? 1 : 0;
 }

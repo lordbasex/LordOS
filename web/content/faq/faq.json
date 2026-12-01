@@ -494,6 +494,19 @@
           }
         },
         {
+          "id": "mail-rules",
+          "q": {
+            "en": "Does Mail have rules, automatic replies and one-click unsubscribe?",
+            "es": "¿Correo tiene reglas, respuestas automáticas y desuscribirse con un clic?",
+            "pt": "O E-mail tem regras, respostas automáticas e cancelar inscrição com um clique?"
+          },
+          "a": {
+            "en": "In development for 0.8.9.6.4 (Mail roadmap stage 6). Rules move, flag or mark new mail as read as it arrives, and you can test a rule on the last 30 days before saving it or write it in words. IMAP accounts send your own automatic replies while you're away, once per sender and never to mailing lists, automatic mail or no-reply addresses. Unsubscribe sends one fixed request to the list's own server, only when you press the button, and Mail never opens a browser. Rules and replies never send anything else, forward mail or delete it for good.",
+            "es": "En desarrollo para la 0.8.9.6.4 (etapa 6 de la hoja de ruta de Correo). Las reglas mueven, marcan con bandera o marcan como leído el correo nuevo al llegar, y podés probar una regla con los últimos 30 días antes de guardarla o escribirla con palabras. Las cuentas IMAP envían tus propias respuestas automáticas mientras no estás, una vez por remitente y nunca a listas de correo, correo automático ni direcciones no-reply. Desuscribirse envía un único pedido fijo al servidor de la lista, solo cuando tocás el botón, y Correo nunca abre un navegador. Las reglas y respuestas nunca envían otra cosa, reenvían correo ni borran para siempre.",
+            "pt": "Em desenvolvimento para a 0.8.9.6.4 (etapa 6 do roteiro do E-mail). As regras movem, sinalizam ou marcam como lido o e-mail novo quando chega, e dá para testar uma regra com os últimos 30 dias antes de salvar ou escrevê-la com palavras. As contas IMAP enviam suas próprias respostas automáticas enquanto você está fora, uma vez por remetente e nunca para listas de e-mail, e-mail automático ou endereços no-reply. Cancelar a inscrição envia um único pedido fixo ao servidor da lista, só quando você toca no botão, e o E-mail nunca abre um navegador. Regras e respostas nunca enviam outra coisa, encaminham e-mails nem apagam para sempre."
+          }
+        },
+        {
           "id": "mail-microsoft-signin",
           "q": {
             "en": "Can I sign in to Outlook.com, Hotmail or Microsoft 365 with my Microsoft account?",

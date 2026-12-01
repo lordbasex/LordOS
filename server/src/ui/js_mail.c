@@ -30,6 +30,7 @@
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
 #include "../hands/hands.h"
+#include "../mail/unsubgate.h"
 #include "../mail/mailkeys.h"
 #include "../sec/json.h"
 #include "../fsops.h"
@@ -132,6 +133,12 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     /* Mail's keys (mail/mailkeys.c): the person's Send signed / encrypted, Decrypt and Create Key give one-job grants */
     const char *kcode = NULL;
     if (mailkeys_gate(j, len, hands_agent_owns_input(), &kcode)) {
+        for (int k = 0; k < nfds; k++) close(fds[k]);
+        JS_FreeCString(c, j);
+        return js_throw_code(c, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument", NULL);
+    }
+    /* (stage 6) a one-click unsubscribe: the person's press lets lord-maild reach that host once (mail/unsubgate.c) */
+    if (unsub_gate(j, len, hands_agent_owns_input(), &kcode)) {
         for (int k = 0; k < nfds; k++) close(fds[k]);
         JS_FreeCString(c, j);
         return js_throw_code(c, kcode && !strcmp(kcode, "hands") ? "hands.refused" : "sys.badArgument", NULL);

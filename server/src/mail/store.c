@@ -552,6 +552,9 @@ static void known_senders(FocusSet *s) {
     }
 }
 
+/* (stage 6) the same set for lord-maild's other modules: new-mail notices and automatic replies (G held) */
+void store_known_senders(FocusSet *s) { known_senders(s); }
+
 /* the view sorts pinned messages first, then newest first */
 static int cmp_view(const void *x, const void *y) {
     const Ent *a = x, *b = y;

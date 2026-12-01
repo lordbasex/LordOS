@@ -36,6 +36,7 @@ import { isAppOff } from './appsoff.js';
 import { isOauthAccount, oauthAfterEvent, oauthIssueAfterEvent } from './mailoauthmodel.js';
 import { accountTitles, accountColor } from './mailnamemodel.js';
 import { notifyAllowed } from './mailprofilesmodel.js';
+import { noticeOf } from './mailfocusmodel.js';
 import { davBaseName, migrateDavAccounts, linkedAccounts } from './mailservicesmodel.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.mail !== 'undefined';
@@ -483,6 +484,10 @@ export function startMail() {
       refreshCounts();
       // Mail's switch, the account's own, and the active profile's (sdk/mailprofilesmodel.js)
       if (!notifyAllowed(mailConfig.get(), ev.acct)) return;
+      // (stage 6) focus mode: only Focused mail notifies while it is on (sdk/mailfocusmodel.js)
+      const nt = noticeOf(ev, mailConfig.get());
+      if (!nt.count) return;
+      ev = { ...ev, count: nt.count, msgs: nt.msgs };
       const one = ev.msgs?.[0];
       if (ev.count === 1 && one) {
         notify({ app: 'mail', title: one.from, body: one.subject || t('mail.noSubject'), timeout: 8000,

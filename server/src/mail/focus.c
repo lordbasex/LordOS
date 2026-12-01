@@ -27,6 +27,9 @@ uint32_t focus_header_hints(const char *h, size_t hl) {
     if (header_low(h, hl, "List-Id", v, sizeof v) && v[0]) f |= FOCUS_BULK;
     if (header_low(h, hl, "Precedence", v, sizeof v) && (!strcmp(v, "bulk") || !strcmp(v, "list") || !strcmp(v, "junk"))) f |= FOCUS_BULK;
     if (header_low(h, hl, "Auto-Submitted", v, sizeof v) && v[0] && strncmp(v, "no", 2)) f |= FOCUS_BULK;
+    /* (Mail roadmap stage 6) mail that asks for no automatic reply: a bounce's empty Return-Path, Exchange's suppress list */
+    if (header_low(h, hl, "Return-Path", v, sizeof v) && (!strcmp(v, "<>") || !strcmp(v, "< >"))) f |= FOCUS_NOAUTO;
+    if (header_low(h, hl, "X-Auto-Response-Suppress", v, sizeof v) && (strstr(v, "all") || strstr(v, "oof") || strstr(v, "autoreply"))) f |= FOCUS_NOAUTO;
     /* importance: the first field that says something wins (X-Priority, then Importance, then Priority) */
     if (header_low(h, hl, "X-Priority", v, sizeof v) && v[0] >= '1' && v[0] <= '5') {
         if (v[0] <= '2') f |= FOCUS_PRIO_HIGH; else if (v[0] >= '4') f |= FOCUS_PRIO_LOW;
