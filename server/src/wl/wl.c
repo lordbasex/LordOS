@@ -4750,6 +4750,9 @@ void wl_hands_capture_prepare(void) {
         if (ncl >= HC_LATE_MAX) { hc_all = 1; break; }      /* more apps than can be asked: all of them black */
         cl[ncl++] = s->client;
     }
+    /* every app is asked afresh, whether or not input reached it since its last answer: the boxes a capture hides are
+     * never older than the capture (security review of 3fb9dcf0a) */
+    brokersrv_hands_touch();
     for (int k = 0; k < ncl; k++) {
         int pid = (int)client_pid(cl[k]);
         if (hands_settle(cl[k]) < 0) hc_late[hc_nlate++] = pid;
