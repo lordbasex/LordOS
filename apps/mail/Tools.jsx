@@ -37,6 +37,7 @@ function AddrList({ list, onRemove, empty }) {
 }
 
 export function Sorting() {
+  const th = useTheme();
   const tools = useTools();
   const [vip, setVip] = useState('');
   const [name, setName] = useState('');
@@ -74,8 +75,8 @@ export function Sorting() {
       <GroupBox title={t('mail.tools.steps')} footer={t('mail.tools.stepsHint')}>
         {tools.steps.map((s) => (
           <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
-            <Text style={{ width: 140, fontSize: 13, fontWeight: 600, textAlign: 'start' }}>{s.name}</Text>
-            <Text style={{ flex: 1, fontSize: 12, textAlign: 'start' }}>{s.actions.map(actName).join(' → ')}</Text>
+            <Text style={{ width: 140, fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{s.name}</Text>
+            <Text style={{ flex: 1, fontSize: 12, color: th.text, textAlign: 'start' }}>{s.actions.map(actName).join(' → ')}</Text>
             <Button small label={t('mail.tools.addAction')} onClick={() => addToStep(s.id)} />
             <Button small label={t('mail.tools.remove')} onClick={() => setTools((x) => ({ ...x, steps: x.steps.filter((y) => y.id !== s.id) }))} />
           </View>
@@ -212,11 +213,11 @@ export function LaterList({ onOpen, onClose }) {
   const tools = useTools();
   return (
     <View style={{ width: 480, maxHeight: 460, backgroundColor: th.windowBg, borderRadius: 12, padding: 14, gap: 8 }}>
-      <Text style={{ fontSize: 16, fontWeight: 700, textAlign: 'start' }}>{t('mail.later.title')}</Text>
+      <Text style={{ fontSize: 16, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t('mail.later.title')}</Text>
       <ScrollView style={{ maxHeight: 360 }}>
         {tools.later.slice().reverse().map((x) => (
           <View key={`${x.acct}|${x.folder}|${x.uid}`} onClick={() => { onClose(); onOpen(x); }} style={{ paddingVertical: 6 }}>
-            <Text style={{ fontSize: 13, fontWeight: 600, textAlign: 'start' }}>{x.subject || t('mail.noSubject')}</Text>
+            <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start' }}>{x.subject || t('mail.noSubject')}</Text>
             <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{x.from}</Text>
           </View>
         ))}
@@ -239,14 +240,14 @@ export function AttachmentsSheet({ onOpen, onClose }) {
   }, [q]);
   return (
     <View style={{ width: 560, gap: 8 }}>
-      <Text style={{ fontSize: 16, fontWeight: 700, textAlign: 'start' }}>{t('mail.attachments.title')}</Text>
+      <Text style={{ fontSize: 16, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t('mail.attachments.title')}</Text>
       <TextInput autoFocus value={q} onChange={setQ} placeholder={t('mail.attachments.search')} />
       <ScrollView style={{ maxHeight: 380 }}>
         {(items || []).map((x) => (
           <View key={`${x.acct}|${x.folder}|${x.uid}`} onClick={() => { onClose(); onOpen(x); }} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6 }}>
             <Text style={{ fontSize: 14 }}>📎</Text>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ fontSize: 13, fontWeight: 600, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{x.subject || t('mail.noSubject')}</Text>
+              <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{x.subject || t('mail.noSubject')}</Text>
               <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{x.from || x.email}</Text>
             </View>
           </View>
