@@ -973,6 +973,49 @@ int outbox_handle(uint32_t id, const char *op, const JVal *args, int *fds, int n
         jb_init(&b);
         jb_printf(&b, "{\"ok\":true,\"removed\":%s}", had ? "true" : "false");
         reply_done(id, &b);
+    } else if (!strcmp(op, "recovery-put")) {
+        /* a compose window's state, kept here until its draft is on the server (outbox.h "recovery copies") */
+        int slot = recover_slot(args);
+        if (slot < 0) { reply_err(id, "bad-slot", ""); return 1; }
+        JBuf b;
+        jb_init(&b);
+        int r = recover_entry_write(&b, json_get(args, "data"));
+        if (r) { jb_free(&b); reply_err(id, r == -2 ? "too-big" : r == -3 ? "bad-data" : "memory", ""); return 1; }
+        char rel[32];
+        snprintf(rel, sizeof rel, "recovery/%d", slot);
+        /* the cache refuses to write while its key hasn't come (cachecrypt.c): Mail then says the copy is not kept */
+        int w = fs_write(rel, b.p, b.n);
+        if (b.p) explicit_bzero(b.p, b.n);
+        jb_free(&b);
+        if (w) reply_err(id, "store", "");
+        else { JBuf o; jb_init(&o); jb_raw(&o, "{\"ok\":true}"); reply_done(id, &o); }
+    } else if (!strcmp(op, "recovery-del")) {
+        int slot = recover_slot(args);
+        if (slot < 0) { reply_err(id, "bad-slot", ""); return 1; }
+        char rel[32];
+        snprintf(rel, sizeof rel, "recovery/%d", slot);
+        fs_unlink(rel);
+        JBuf o;
+        jb_init(&o);
+        jb_raw(&o, "{\"ok\":true}");
+        reply_done(id, &o);
+    } else if (!strcmp(op, "recovery-list")) {
+        JBuf b;
+        jb_init(&b);
+        jb_raw(&b, "{\"items\":[");
+        int first = 1;
+        for (int slot = 0; slot < RECOVER_SLOTS; slot++) {
+            char rel[32];
+            snprintf(rel, sizeof rel, "recovery/%d", slot);
+            size_t len;
+            char *raw = fs_read(rel, &len, RECOVER_MAX);
+            if (!raw) continue;
+            recover_entry_list(&b, &first, slot, raw, len);
+            explicit_bzero(raw, len);
+            free(raw);
+        }
+        jb_raw(&b, "]}");
+        reply_done(id, &b);
     } else return 0;
     return 1;
 }

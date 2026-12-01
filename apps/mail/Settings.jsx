@@ -83,6 +83,13 @@ function General() {
       <GroupBox>
         <Toggled label={t('mail.settings.myDay')} on={p.myDay} onChange={(v) => setMailPref('myDay', v)} />
       </GroupBox>
+      {/* Mail light or dark whatever the system's mode (sdk AppAppearance, index.jsx) */}
+      <GroupBox footer={t('mail.settings.appearanceHint')}>
+        <FormRow label={t('mail.settings.appearance')}>
+          <Segmented small value={p.appearance} onChange={(v) => setMailPref('appearance', v)}
+            options={[['system', t('mail.settings.appearance.system')], ['light', t('mail.settings.appearance.light')], ['dark', t('mail.settings.appearance.dark')]]} />
+        </FormRow>
+      </GroupBox>
     </>
   );
 }

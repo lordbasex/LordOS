@@ -2,7 +2,7 @@
 // one caret with selection, undo, and markdown shortcuts (Ctrl+B, Ctrl+I, Ctrl+K, lists). It is
 // the editor of the Notes app (apps/notes/NoteEditor.jsx), kept as a copy because apps cannot
 // import each other; the font is monospaced so every width is measured once per character.
-import { View, Text, ime, clipboard, takeTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { richStyles, richWeight, B, I, S, C, M, L, H, Q } from './richmodel.js';
 
@@ -274,6 +274,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
       if (k === 'ArrowUp' || k === 'Home') return moveTo(0, e.shift);
       if (k === 'ArrowDown' || k === 'End') return moveTo(text.length, e.shift);
       if (k === 'Backspace') return lo === hi ? replace(wordLeft(lo), lo, '', 'edit') : replace(lo, hi, '', 'edit');
+      if (k === 'Enter') { onCommand?.('enter', e.shift); return undefined; }      // Ctrl+Enter: the window's (Mail sends)
       if (b) onCommand?.(b, e.shift);
       return undefined;
     }
@@ -330,7 +331,7 @@ export function BodyEditor({ value, onChange, size = 14, colors, onPasteImage, e
     link: () => { if (hi > lo) { const s = text.slice(lo, hi); replace(lo, hi, `[${s}](https://)`, 'edit', lo + s.length + 3); } else replace(lo, hi, '[](https://)', 'edit', lo + 1); },
   };
   const take = () => {
-    if (textFocusOwner() === token) return;
+    if (textFocusOwner() === token) { keepTextFocus(token); return; }      // a press on the field that has the keys keeps them
     takeTextFocus(token, (e) => st.current.onKey(e), () => setFocusState(textFocusOwner() === token));
     setFocusState(true);
   };

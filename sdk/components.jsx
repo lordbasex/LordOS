@@ -499,6 +499,10 @@ export function takeTextFocus(token, handler, onChange) {
   focusedNow = true;
   setFocus(token);
 }
+// A press inside a custom field that already has the keys: it keeps them. Without this the press counted as a click
+// elsewhere (the listener above) and the field lost the keys on every second press: placing the caret and then
+// dragging a selection left Backspace, Delete and typing with nowhere to go (Mail's body, 0.8.9.6.4~ws196).
+export function keepTextFocus(token) { if (focused === token) focusedNow = true; }
 export function releaseTextFocus(token, onChange) {
   if (onChange) focusSubs.delete(onChange);
   handlers.delete(token);

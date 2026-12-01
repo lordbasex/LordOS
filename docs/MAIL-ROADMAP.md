@@ -86,6 +86,15 @@ approved by the maintainer on 2026-11-30 for every system app). Not yet: social-
 
 - **A true WYSIWYG rich text editor**, with no visible marks: bold, italic, underline, color, fonts, lists, links,
   quotes and images. Markdown and plain text stay as modes.
+- **A reply keeps the original's look** (2026-12-01, the maintainer's request after ws196): in HTML mode the original
+  message shows under the editor as it looked and is sent as HTML written again from the sanitizer's safe tree
+  (docs/MAIL.md "The original, as it looked"). The mode is named **HTML** instead of "Rich Text".
+- **Drafts never lose text** (2026-12-01): a sealed copy on this computer 1.5 s after the last key, the server draft
+  after 8 s, a failed save shown, closing waits, and what never reached the server is offered when Mail opens
+  (docs/MAIL.md "Drafts never lose text"). Backspace, Delete and typing over a selection work after the mouse was used
+  in the body (the second press took the keys from it).
+- **Appearance** (2026-12-01): Settings → General → System / Light / Dark for Mail's own windows (docs/MAIL.md
+  "Appearance").
 - **From** as one pop-up showing the account's label, address and color.
 - **Spelling as you type** (lord-spell, system-wide, not AI):
   - per paragraph language detection;

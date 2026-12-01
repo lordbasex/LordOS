@@ -5,7 +5,7 @@
 //
 // The engine has no italic face: italic text is drawn in a tint (the HTML that is sent has real <i>). The editor's mouse
 // x is left to right (direction: 'ltr'), as BodyEditor's.
-import { View, Text, ime, clipboard, takeTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
+import { View, Text, ime, clipboard, takeTextFocus, keepTextFocus, releaseTextFocus, textFocusOwner, addListener, requestPermission, useTheme, useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   docEdit, docFormat, intern, typingStyle, rangeHas, rangeValue, toggleList, toggleQuote, indent as indentDoc, docPara, docSlice, docInsert,
@@ -321,6 +321,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
       if (k === 'ArrowUp' || k === 'Home') return moveTo(0, e.shift);
       if (k === 'ArrowDown' || k === 'End') return moveTo(text.length, e.shift);
       if (k === 'Backspace') return lo === hi ? replace(wordLeft(lo), lo, '', 'edit') : replace(lo, hi, '', 'edit');
+      if (k === 'Enter') { onCommand?.('enter', e.shift); return undefined; }      // Ctrl+Enter: the window's (Mail sends)
       if (b) onCommand?.(b, e.shift);
       return undefined;
     }
@@ -369,7 +370,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   };
   st.current.caret = caretRect;
   const take = () => {
-    if (textFocusOwner() === token) return;
+    if (textFocusOwner() === token) { keepTextFocus(token); return; }      // a press on the field that has the keys keeps them
     takeTextFocus(token, (e) => st.current.onKey(e), () => setFocusState(textFocusOwner() === token));
     setFocusState(true);
   };

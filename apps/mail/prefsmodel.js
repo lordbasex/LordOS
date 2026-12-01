@@ -22,6 +22,7 @@ export const MAX_DUE = 2000;
 export const READING = ['right', 'bottom', 'off'];
 export const MARK_READ = ['delay', 'open', 'never'];
 export const COMPOSE = ['rich', 'markdown', 'plain'];
+export const APPEARANCE = ['system', 'light', 'dark'];
 
 export const PREFS_DEFAULTS = Object.freeze({
   v: PREFS_VERSION,
@@ -44,6 +45,8 @@ export const PREFS_DEFAULTS = Object.freeze({
   encryptWhenAll: false,     // encrypt when every recipient has a public key
   attachKey: false,          // the account's OpenPGP public key in an Autocrypt header
   brandLine: true,           // "Encrypted with … · Sent with LordOS Mail — lordos.org" inside encrypted mail
+  // Mail's own mode, whatever the system's (sdk/appearancemodel.js): 'system' follows it
+  appearance: 'system',      // 'system' | 'light' | 'dark'
 });
 
 // [version, (prefs) => prefs]: each runs once, in order, when the file is older
@@ -82,6 +85,7 @@ export function normalizePrefs(raw) {
     encryptWhenAll: typeof p.encryptWhenAll === 'boolean' ? p.encryptWhenAll : PREFS_DEFAULTS.encryptWhenAll,
     attachKey: typeof p.attachKey === 'boolean' ? p.attachKey : PREFS_DEFAULTS.attachKey,
     brandLine: typeof p.brandLine === 'boolean' ? p.brandLine : PREFS_DEFAULTS.brandLine,
+    appearance: pick(p.appearance, APPEARANCE, PREFS_DEFAULTS.appearance),
   };
 }
 

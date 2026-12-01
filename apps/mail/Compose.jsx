@@ -14,7 +14,7 @@ import {
 } from '@lordos/sdk';
 import { accountKeys, cryptoDefaults, keyStates, missingKeys, withBrand, legendText, cryptoRequest } from './cryptomodel.js';
 import { cryptoError } from './Reading.jsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BodyEditor } from './BodyEditor.jsx';
 import { DictateButton } from './Dictate.jsx';
 import { RichEditor } from './RichEditor.jsx';
@@ -22,6 +22,10 @@ import { InlinePicture, pictureFileOk } from './Pictures.jsx';
 import { ScheduleSheet, whenText } from './Schedule.jsx';
 import { Sheet } from './Setup.jsx';
 import { CloudLinkSheet, LARGE_ATTACHMENT } from './CloudLink.jsx';
+import { HtmlView } from './HtmlView.jsx';
+import { dueSaves, recoveryEntry, worthKeeping } from './draftmodel.js';
+import { claimSlot, releaseSlot, putRecovery, dropRecovery } from './draftstore.js';
+import { originalOf, originalText, withOriginal, previewTree, packOriginal, unpackOriginal } from './quotemodel.js';
 import { FormatBar, ToolButton, LinkSheet } from './FormatBar.jsx';
 import { mdToHtml, mdToText } from './md.js';
 import { formatSize } from './util.js';
@@ -191,10 +195,11 @@ function FollowSheet({ value, onCancel, onDone }) {
 
 // The rich text body a draft starts with: what it brought (a mailto's body), the quoted original of a reply (or the
 // forwarded one as it was) under its header line, and the account's signature for new messages or for replies.
-function startDoc(initial, acct, sigs) {
+// keepLook: the original keeps its look in a block of its own under the editor (quotemodel.js), so it is not quoted here.
+function startDoc(initial, acct, sigs, keepLook = false) {
   if (initial?.src?.doc) return docParse(initial.src.doc);
   let d = initial?.quote ? emptyDoc() : docFromText(initial?.body || '');
-  if (initial?.quote) {
+  if (initial?.quote && !keepLook) {
     d = docEdit(d, 0, 0, `\n\n${initial.quote.head}\n`, 0);
     const q = docFromText(initial.quote.text || '', { quote: !!initial.quote.quoted });
     d = docInsert(d, d.text.length, d.text.length, q);
@@ -222,6 +227,34 @@ function startBody(initial, acct, sigs, format) {
   return initial?.lead ? `${String(initial.lead)}${body}` : body;
 }
 
+// The original message of a reply or a forward, as it looked in the reading pane (the same HtmlView over the same safe
+// tree; remote pictures stay blocked here), under the editor: it is sent after the person's own words. It can be folded
+// away, or taken out of the message.
+function OriginalBlock({ orig, onRemove }) {
+  const th = useTheme();
+  const [shown, setShown] = useState(true);
+  const head = orig.head.split('\n')[orig.quoted ? 0 : 1] || orig.head.split('\n')[0] || '';
+  const shownTree = useMemo(() => previewTree(orig.html), [orig.html]);
+  return (
+    <View accessibilityLabel={t('mail.compose.original')} style={{ flex: shown ? 1.3 : undefined, minHeight: shown ? 120 : undefined }}>
+      <Line th={th} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 32, paddingHorizontal: 12, backgroundColor: th.sidebarBg }}>
+        <Text style={{ fontSize: 12, fontWeight: 600, color: th.text }}>{t('mail.compose.original')}</Text>
+        <Text style={{ flex: 1, minWidth: 0, fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{head}</Text>
+        <Button small label={shown ? t('mail.compose.original.hide') : t('mail.compose.original.show')} onClick={() => setShown(!shown)} />
+        <Button small label={t('mail.compose.original.remove')} onClick={onRemove} />
+      </View>
+      {shown ? (
+        <ScrollView style={{ flex: 1 }}>
+          <View style={{ padding: 12 }}>
+            <HtmlView doc={shownTree} msg={orig.msg || { acct: '', folder: '', uid: 0 }} remote={false} width={600} onLink={() => {}} text={orig.text} />
+          </View>
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
 // draft = { acct, to, cc, bcc, subject, body, format, kind, quote, inReplyTo, references, original, attachments: [path], src, draftUid, draftFolder }
 export function Compose({ draft: initial }) {
   const th = useTheme();
@@ -236,7 +269,9 @@ export function Compose({ draft: initial }) {
     const base = { to: [], cc: [], bcc: [], subject: '', attachments: [], ...initial, ...(initial?.src ? { to: src.to || [], cc: src.cc || [], bcc: src.bcc || [], subject: src.subject || '',
       inReplyTo: src.inReplyTo, references: src.references, original: src.original, kind: src.kind } : {}) };
     delete base.src;
-    return { ...base, acct, format, body: format === 'rich' ? '' : startBody(initial, acct, sigs, format), doc: format === 'rich' ? startDoc(initial, acct, sigs) : emptyDoc(),
+    // the original of a reply or a forward with its look (HTML mode only; a scheduled message opened again brings its own)
+    const orig = format !== 'rich' ? null : initial?.src ? unpackOriginal(src.orig) : originalOf(initial?.quote, initial?.original);
+    return { ...base, acct, format, orig, body: format === 'rich' ? '' : startBody(initial, acct, sigs, format), doc: format === 'rich' ? startDoc(initial, acct, sigs, !!orig) : emptyDoc(),
       sigId: startSigId(initial, acct, sigs), pics: initial?.pics || {}, followUp: src.followUp || null };
   });
   const [imgs, setImgs] = useState({});              // picture key → its drawn size
@@ -261,7 +296,19 @@ export function Compose({ draft: initial }) {
   // or "Send in…"); '' none. Translated only at Send, after the person sees it (TranslateSendSheet).
   const [sendIn, setSendIn] = useState(() => (initial?.replyLang && writingReady() ? String(initial.replyLang) : ''));
   const cidSalt = useRef(rndHex()).current;
-  const set = (patch) => { dirty.current = true; setD((x) => ({ ...x, ...patch })); };
+  // ---- the draft never loses text (draftmodel.js): what changed and which save has it ----
+  const sv = useRef({ changedAt: 0, localAt: 0, serverAt: 0, unsavedSince: 0, unsyncedSince: 0, saving: false, pending: null, slot: null, closing: false, force: false }).current;
+  const [draftErr, setDraftErr] = useState(null);       // { kept, reason }: the last save on the server failed
+  const touch = () => {
+    const now = Date.now();
+    dirty.current = true;
+    sv.changedAt = Math.max(now, sv.changedAt + 1);
+    if (!sv.unsavedSince) sv.unsavedSince = now;
+    if (!sv.unsyncedSince) sv.unsyncedSince = now;
+  };
+  const set = (patch) => { touch(); setD((x) => ({ ...x, ...patch })); };
+  const dRef = useRef(d);
+  dRef.current = d;
   const prefs = mailPrefs.get();
   const account = accounts.find((a) => a.id === d.acct);
   // signing and encrypting (docs/MAIL-SIGN-ENCRYPT.md): the account's keys (public parts), this message's choice, and
@@ -319,29 +366,75 @@ export function Compose({ draft: initial }) {
       if (k.startsWith('sig:')) { cids[k] = cid; sigImages.push({ cid, id: k.slice(4) }); } else if (x.pics[k]) { cids[k] = cid; files.push(x.pics[k].file); meta.push({ name: x.pics[k].name, cid }); }
     });
     const nameOf = (k) => (x.pics[k]?.name || (k.startsWith('sig:') ? t('mail.sig.logo') : ''));
-    const html = docToHtml(x.doc, { img: (k) => (cids[k] ? { cid: cids[k], name: nameOf(k), w: imgs[k]?.w, h: imgs[k]?.h } : null) });
-    const text = docToText(x.doc, { imgName: nameOf });
+    // the original, as it looked, goes after the person's own words (quotemodel.js: written again from the safe tree)
+    const { html, text } = withOriginal(docToHtml(x.doc, { img: (k) => (cids[k] ? { cid: cids[k], name: nameOf(k), w: imgs[k]?.w, h: imgs[k]?.h } : null) }),
+      docToText(x.doc, { imgName: nameOf }), x.orig);
     return { args: { ...base, text, html, attachments: meta, ...(sigImages.length ? { sigImages } : {}) }, files, cids };
   };
   // this window's own state, kept with a scheduled message so Edit opens it as it was written
   const srcOf = (cids, x = d) => ({
     v: 1, format: x.format, acct: x.acct, to: x.to, cc: x.cc, bcc: x.bcc, subject: x.subject, kind: x.kind, sigId: x.sigId,
     inReplyTo: x.inReplyTo, references: x.references, original: x.original, followUp: x.followUp,
-    ...(x.format === 'rich' ? { doc: docSerialize(x.doc), cids } : { body: x.body }),
+    ...(x.format === 'rich' ? { doc: docSerialize(x.doc), cids, ...(x.orig ? { orig: packOriginal(x.orig) } : {}) } : { body: x.body }),
   });
 
-  const saveDraft = async (quiet) => {
-    if (!d.acct) return;
+  // The copy on this computer (lord-maild's cache, sealed: draftstore.js): a moment after the person stops typing, and
+  // whenever a save on the server fails. true: the copy has everything written so far.
+  const keepLocal = async () => {
+    const at = sv.changedAt, x = dRef.current;
+    const entry = recoveryEntry(srcOf({}, x), { at: Date.now(), draftUid: x.draftUid || 0, draftFolder: x.draftFolder || '',
+      attachments: x.attachments.length, pictures: Object.keys(x.pics || {}).length });
+    if (!worthKeeping(entry)) { sv.localAt = at; sv.unsavedSince = 0; return true; }
     try {
-      const p = payload();
-      const r = await mailRequest('draft', { ...p.args, replace: d.draftUid || 0, format: d.format }, { files: p.files });
-      dirty.current = false;
-      if (r.uid) setD((x) => ({ ...x, draftUid: r.uid, draftFolder: x.draftFolder || 'Drafts' }));
-      setSavedAt(Date.now());
-      if (!quiet) { setBusy(t('mail.compose.draftSaved')); setTimeout(() => setBusy(''), 1500); }
-    } catch (e) { if (!quiet) setErr(e.message); }
+      if (sv.slot == null) sv.slot = await claimSlot(null);
+      await putRecovery(sv.slot, entry);
+      sv.localAt = Math.max(sv.localAt, at);
+      sv.unsavedSince = sv.changedAt > at ? Date.now() : 0;
+      return true;
+    } catch (e) { return false; }
   };
-  useEffect(() => { const id = setInterval(() => { if (dirty.current && !held) saveDraft(true); }, 30000); return () => clearInterval(id); }, [d, held]);
+  const dropLocal = () => { if (sv.slot != null) dropRecovery(sv.slot); sv.localAt = sv.changedAt; sv.unsavedSince = 0; };
+  // The draft on the account's server. One save at a time; a change made while it runs stays unsaved. A failure is
+  // shown in the status line (never silent) and the copy on this computer is made at once. true: saved.
+  const saveDraft = (quiet) => {
+    if (!dRef.current.acct) return Promise.resolve(false);
+    if (sv.saving && sv.pending) return sv.pending;
+    sv.saving = true;
+    const at = sv.changedAt, x = dRef.current;
+    sv.pending = (async () => {
+      try {
+        const p = payload(x);
+        const r = await mailRequest('draft', { ...p.args, replace: x.draftUid || 0, format: x.format }, { files: p.files });
+        sv.serverAt = Math.max(sv.serverAt, at);
+        if (sv.changedAt === at) { dirty.current = false; sv.unsyncedSince = 0; dropLocal(); } else sv.unsyncedSince = Date.now();
+        if (r.uid) setD((y) => ({ ...y, draftUid: r.uid, draftFolder: y.draftFolder || 'Drafts' }));
+        setDraftErr(null);
+        setSavedAt(Date.now());
+        if (!quiet) { setBusy(t('mail.compose.draftSaved')); setTimeout(() => setBusy(''), 1500); }
+        return true;
+      } catch (e) {
+        const kept = await keepLocal();
+        sv.unsyncedSince = Date.now();           // tried again after SERVER_MAX_MS, or sooner after the next pause
+        setDraftErr({ kept, reason: e.message || e.code || '' });
+        return false;
+      } finally { sv.saving = false; sv.pending = null; }
+    })();
+    return sv.pending;
+  };
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (held || sv.closing) return;
+      const due = dueSaves(sv, Date.now());
+      if (due.local) keepLocal();
+      if (due.server) saveDraft(true);
+    }, 500);
+    return () => clearInterval(id);
+  }, [held]);
+  // a copy Mail offered when it opened (Main.jsx RecoveredDrafts): it keeps its slot, and goes to the server soon
+  useEffect(() => {
+    if (Number.isInteger(initial?.recoverSlot)) { claimSlot(initial.recoverSlot).then((slot) => { sv.slot = slot; }); touch(); sv.localAt = sv.changedAt; sv.unsavedSince = 0; }
+    return () => { if (sv.slot != null) releaseSlot(sv.slot); };
+  }, []);
 
   const misspelled = () => (ed.current?.spellCount ? ed.current.spellCount() : 0);
   // ---- Lumo (Lumo.jsx) ----
@@ -402,6 +495,10 @@ export function Compose({ draft: initial }) {
     try {
       const r = await mailRequest('send', { ...p.args, ...extra, ...follow }, { files: p.files });
       dirty.current = false;
+      sv.serverAt = sv.changedAt;                // it is lord-maild's now (sent, or in its outbox): no draft, no copy
+      sv.unsyncedSince = 0;
+      dropLocal();
+      setDraftErr(null);
       // the person's own words stay on this computer (Settings → Lumo), found again by account, subject and recipient
       if (translated) keepOwnCopy(`o${Date.now()}`, { lang: translated.mine, text: translated.own, at: sendAt || Date.now(), acct: d.acct, subject: d.subject, to: d.to[0]?.email || '' });
       if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
@@ -418,14 +515,33 @@ export function Compose({ draft: initial }) {
   const undoSend = async () => {
     const h = held;
     if (!h) return;
-    try { await mailRequest('outbox-cancel', { id: h.id }); setHeld(null); dirty.current = true; setBusy(t('mail.compose.undone')); setTimeout(() => setBusy(''), 1500); } catch (e) { setHeld(null); setErr(t('mail.compose.tooLate')); }
+    try { await mailRequest('outbox-cancel', { id: h.id }); setHeld(null); touch(); setBusy(t('mail.compose.undone')); setTimeout(() => setBusy(''), 1500); } catch (e) { setHeld(null); setErr(t('mail.compose.tooLate')); }
   };
 
   useEffect(() => {
+    // Closing waits for the draft: the copy on this computer first (it is what survives if Mail goes before the server
+    // answers), then the server; the window closes when the save ends, or after 6 s with the copy kept. If neither
+    // could keep the text the window stays and says so; closing it again then closes it.
     wm.setCloseGuard?.(wid, () => {
-      if (!dirty.current || held) return true;
-      saveDraft(true);
-      return true;
+      if (sv.force || held || !dirty.current || sv.changedAt <= sv.serverAt) return true;
+      if (sv.closing) return false;
+      sv.closing = true;
+      setBusy(t('mail.compose.draftSaving'));
+      const local = keepLocal();
+      let done = false;
+      const finish = async (saved) => {
+        if (done) return;
+        done = true;
+        const kept = saved || await local;
+        if (kept) { sv.force = true; wm.close(wid); return; }
+        sv.closing = false;
+        sv.force = true;                         // the person was told: the next close goes through
+        setBusy('');
+        setDraftErr({ kept: false, reason: '' });
+      };
+      saveDraft(true).then(finish, () => finish(false));
+      setTimeout(() => finish(false), 6000);
+      return false;
     });
   }, [wid, d, held]);
 
@@ -436,11 +552,14 @@ export function Compose({ draft: initial }) {
     if (m && b === 's') { saveDraft(); return true; }
     return false;
   });
+  // the same two while the body has the keys (a text field keeps them from useKeyboard): Ctrl+S saved nothing there
+  const bodyCommand = (b) => { if (b === 's') saveDraft(); else if (b === 'enter') send(); };
 
   // ---- formats, signatures, templates ----
   const switchFormat = (format) => {
     if (format === d.format) return;
-    if (d.format === 'rich') set({ format, body: format === 'plain' ? docToText(d.doc) : docToMarkdown(d.doc) });
+    // leaving HTML mode: the original goes into the text, quoted as these modes always had it
+    if (d.format === 'rich') set({ format, orig: null, body: `${format === 'plain' ? docToText(d.doc) : docToMarkdown(d.doc)}${d.orig ? `\n\n${originalText(d.orig)}` : ''}` });
     else if (format === 'rich') set({ format, doc: d.format === 'plain' ? docFromText(d.body) : docFromMarkdown(d.body) });
     else set({ format });
   };
@@ -629,11 +748,11 @@ export function Compose({ draft: initial }) {
             <RichEditor doc={d.doc} onChange={(doc) => set({ doc })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} imgs={imgs} autocorrect={autocorrect}
               onSel={(a) => { setCaret(a); setFmt(ed.current?.state?.() || null); }}
               renderImage={(k, w, h) => <InlinePicture k={k} pic={d.pics[k]} w={w} h={h} onSize={(key, sz) => setImgs((m) => (m[key] && m[key].w === sz.w ? m : { ...m, [key]: sz }))} />}
-              onLinkRequest={(link) => setSheet({ link })} onPasteImage={() => pick('picture')}
+              onLinkRequest={(link) => setSheet({ link })} onPasteImage={() => pick('picture')} onCommand={bodyCommand}
               onContextMenu={(e) => openMenu(e)} />
           ) : (
             <BodyEditor value={d.body} onChange={(body) => set({ body })} colors={colors} apiRef={ed} autoFocus={!!d.to.length} padding={14} caret={0}
-              onContextMenu={(e) => openMenu(e)} />
+              onCommand={bodyCommand} onContextMenu={(e) => openMenu(e)} />
           )}
           {ctx && (
             <ContextMenu x={ctx.x} y={ctx.y} onClose={() => setCtx(null)} items={ctx.items}
@@ -657,6 +776,7 @@ export function Compose({ draft: initial }) {
           </View>
         )}
       </View>
+      {d.format === 'rich' && d.orig ? <OriginalBlock orig={d.orig} onRemove={() => set({ orig: null })} /> : null}
       {d.attachments.length > 0 && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 10 }}>
           {d.attachments.map((p) => (
@@ -676,7 +796,7 @@ export function Compose({ draft: initial }) {
             const p = cloudFor;
             setCloudFor(null);
             setD((x) => {
-              dirty.current = true;
+              touch();
               const txt = x.format === 'rich' ? x.doc.text : x.body;
               const r = ownRange(txt, x.quote?.head || '', x.format === 'rich' ? (sigRange(x.doc)?.[0] ?? -1) : txt.indexOf('\n-- \n'));
               const at = r ? r[1] : txt.length;
@@ -702,7 +822,11 @@ export function Compose({ draft: initial }) {
             {langNow ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.spell.lang', { lang: tagName(langNow) })}</Text> : null}
             <View style={{ flex: 1 }} />
             {!busy && !held ? <SendTimeHint hour={usual} onSchedule={(at) => send(at)} /> : null}
-            <Text style={{ fontSize: 12, color: th.textDim }}>{busy || (savedAt ? t('mail.compose.savedAt', { time: formatTime(new Date(savedAt)) }) : '')}</Text>
+            {draftErr && !busy ? (
+              <Text accessibilityRole="alert" style={{ fontSize: 12, color: draftErr.kept ? '#ff9f0a' : '#ff453a', textAlign: 'end' }}>
+                {t(draftErr.kept ? 'mail.compose.draftFailed' : 'mail.compose.draftFailedBoth')}{draftErr.reason ? ` (${draftErr.reason})` : ''}
+              </Text>
+            ) : <Text style={{ fontSize: 12, color: th.textDim }}>{busy || (savedAt ? t('mail.compose.savedAt', { time: formatTime(new Date(savedAt)) }) : '')}</Text>}
           </>
         )}
       </View>

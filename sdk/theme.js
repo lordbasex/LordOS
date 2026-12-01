@@ -5,6 +5,7 @@ import { settings } from './settings.js';
 import { createStore, useStore } from './store.js';
 import { windowButtonsFor, gtkButtonLayout, gtkButtonStyle } from './windowbuttons.js';
 import { runningTheme } from './runningtheme.js';
+import { appearanceTokens } from './appearancemodel.js';
 
 // Minimal tokens every theme must provide (see themes/README.md).
 export const DEFAULT_TOKENS = {
@@ -141,6 +142,13 @@ export function sameTokens(a, b, depth = 0) {
 }
 
 export const useTheme = () => useContext(ThemeContext);
+
+// An app in a mode of its own (appearancemodel.js): its windows' content drawn light or dark whatever the system's mode,
+// or as the system ('system', the tokens untouched). Always a provider, so changing the choice never remounts the app.
+export function AppAppearance({ appearance, children }) {
+  const th = useContext(ThemeContext);
+  return createElement(ThemeProvider, { tokens: appearanceTokens(th, appearance) }, children);
+}
 
 // A translucent line color (rgba) laid over an opaque one (#rrggbb), as one opaque color. A window of an
 // app with a transparent background (the Terminal) has nothing behind its border and title separator,

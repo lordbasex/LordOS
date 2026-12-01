@@ -21,6 +21,7 @@ import { MessageList, useSize } from './List.jsx';
 import { ScheduledList, useOutbox } from './Scheduled.jsx';
 import { scheduledRows } from './schedulemodel.js';
 import { FolderPane, Rail } from './Pane.jsx';
+import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
 import { InboxSummarySheet } from './Lumo.jsx';
@@ -562,6 +563,7 @@ export function MailMain() {
     <View ref={rootRef} style={{ flex: 1, backgroundColor: th.windowBg }}>
       <TitleBand color={band} q={q} onQ={onQ} onCancel={() => { setQ(''); setSrc({ kind: 'unified', folder: 'inbox' }); }} />
       {rail === 'mail' ? commandBar : null}
+      {rail === 'mail' ? <RecoveredDrafts /> : null}
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <Rail rail={rail} onRail={setRail} more={railMore} />
         {View2 || side.narrow ? null : pane}
