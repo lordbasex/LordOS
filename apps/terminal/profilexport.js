@@ -13,6 +13,8 @@
 import { DEFAULT_PROFILE } from './profiledefaults.js';
 import { parseTags, tagsText, PROGRAM_EXIT } from './profilefields.js';
 import { TRIGGER_ACTIONS } from './triggers.js';
+import { knownKeyAction, activeKey } from './keydefaults.js';
+import { parseRule, ruleScore } from './autorules.js';
 
 export const FORMAT = 'lordos-terminal-profiles';
 export const VERSION = 1;
@@ -42,7 +44,8 @@ export function cleanScheme(s) {
 const ACTIONS = TRIGGER_ACTIONS.map((a) => a.id);
 const cleanTrigger = (x) => (x && typeof x === 'object' && typeof x.regex === 'string' && x.regex && ACTIONS.includes(x.action)
   ? { regex: str(x.regex, 1000), action: x.action, param: str(x.param, 2000, ''), ...(x.enabled === false ? { enabled: false } : {}) } : null);
-const cleanKey = (x) => (x && typeof x === 'object' && typeof x.combo === 'string' && x.combo && typeof x.action === 'string' && x.action
+// (an action this version doesn't know is dropped: it can't be said what it would do)
+const cleanKey = (x) => (x && typeof x === 'object' && typeof x.combo === 'string' && x.combo && knownKeyAction(x.action)
   ? { combo: str(x.combo, 64), action: str(x.action, 64), param: str(x.param, 2000, '') } : null);
 // a forward as forwards.js's cleanForward takes it (that file needs the running Terminal, so the rule is repeated here)
 const FWD_HOST = /^[A-Za-z0-9._:-]{1,253}$/;
@@ -206,59 +209,64 @@ export function mergeImport(existing, defaultProfile, incoming, { mode = 'both',
 // Hence, on import: a rule that matches everything is never taken; the rules of a profile that types or sends text are
 // left out unless the person asks to keep them; and whatever stays is counted and shown before anything comes in.
 
-const TYPING = new Set(['text', 'escape', 'hex']);
-export const typingKey = (m) => !!m && TYPING.has(m.action);
+export { activeKey };
+export const typingKey = activeKey;                  // (its old name)
+// A trigger's actions that only show or mark something in its own tab. Every other one (send types into the shell,
+// attention brings the window to the front), and any added later, is active.
+export const INERT_TRIGGER_ACTIONS = new Set(['bell', 'highlight', 'mark', 'stop', 'capture', 'notify', 'title']);
+export const activeTrigger = (x) => !!x && x.enabled !== false && !INERT_TRIGGER_ACTIONS.has(x.action);
 export const ruleLines = (rules) => String(rules || '').split('\n').map((r) => r.trim()).filter(Boolean);
 
-const globRe = (pat, slash) => new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000')
-  .replace(/\*/g, slash ? '[^/]*' : '.*').replace(/\u0000/g, '.*')}$`);
+const WILD = /^[*?]*$/;
 const PROBE_NAMES = ['zq7probe', 'a', 'srv-01.example.net', 'x_y'];
-// folders some levels down, anywhere and under the home folder: a path rule that takes all of one kind is everywhere
-const PROBE_PATHS = (home) => ['/zq7probe/deep/er', '/srv/www', '/var/lib/zq7/probe', `${home}/zq7probe/deep/er`, `${home}/zq7probe/src`];
-const HOME = '/home/zq7home';
+const PROBE_HOME = '/home/zq7home';
+// where sessions usually are: the folder a new tab starts in and its like, and folders some levels down
+const START_PATHS = (home) => [home, '/'];
+const OTHER_STARTS = [PROBE_HOME, '/home/zq7other', '/root', '/tmp'];
+const DEEP_PATHS = (home) => ['/zq7probe/deep/er', '/srv/www', '/var/lib/zq7/probe', `${home}/zq7probe/deep/er`, `${home}/zq7probe/src`];
 
-// Whether a rule would match any session: every part it has (user, host, path) matches every probe, read as
-// state.js's autoProfile reads it. A rule the Terminal can't read at all (it never matches) is not one.
-export function ruleMatchesAll(rule) {
-  const r = String(rule || '').trim();
-  if (!r) return false;
-  try {
-    let u = null, h = null, path = null;
-    if (r.startsWith('/') || r.startsWith('~')) path = r;
-    else {
-      const [who, p] = r.split(':');
-      path = p || null;
-      if (who.includes('@')) [u, h] = who.split('@'); else h = who;
-    }
-    if (!u && !h && !path) return false;
-    if (u && !PROBE_NAMES.every((x) => globRe(u).test(x))) return false;
-    if (h && !PROBE_NAMES.every((x) => globRe(h).test(x))) return false;
-    if (path) {
-      const re = globRe(path.replace(/^~(?=\/|$)/, HOME), true);
-      const all = PROBE_PATHS(HOME);
-      // every path anywhere, or every path under the home folder
-      if (!all.every((x) => re.test(x)) && !all.filter((x) => x.startsWith(`${HOME}/`)).every((x) => re.test(x))) return false;
-    }
-    return true;
-  } catch (e) { return false; }
+// Whether a rule from a file would put its profile on sessions the person never chose it for. here: this computer
+// { home, user, host } (made-up ones when not given). The rule is read by autorules.js, as autoProfile reads it.
+//   1. by its shape: every part it has is only wildcards (and, in a path, slashes and a leading ~)
+//   2. by what it matches: a new tab here (this user, this computer, the home folder); or, for any user and host, the
+//      home folder or '/', or two of another home, a second one, '/root' and '/tmp'; or every folder further down
+// A rule the Terminal can't read at all never matches, and is not one.
+export function ruleMatchesAll(rule, here = {}) {
+  let r;
+  try { r = parseRule(rule); } catch (e) { return false; }
+  if (!r || (!r.u && !r.h && !r.path)) return false;
+  const home = typeof here.home === 'string' && here.home.startsWith('/') ? here.home.replace(/\/+$/, '') || '/' : PROBE_HOME;
+  const user = here.user || 'zq7user', host = here.host || 'zq7host';
+  // 1. the shape
+  const wild = (x) => x == null || WILD.test(x);
+  const wildPath = (x) => x == null || /^~?[*?/]*$/.test(x);
+  if (wild(r.u) && wild(r.h) && wildPath(r.path)) return true;
+  // 2. what it matches (the same scoring the switch uses)
+  const fits = (ctx) => ruleScore(rule, { home, ...ctx }) > 0;
+  if (fits({ user, host, cwd: home })) return true;                         // a new tab on this computer
+  const anyone = (cwd) => PROBE_NAMES.every((u) => PROBE_NAMES.every((h) => fits({ user: u, host: h, cwd })));
+  if (r.path && START_PATHS(home).some(anyone)) return true;                // the home folder or '/', whoever and wherever
+  if (r.path && OTHER_STARTS.filter(anyone).length >= 2) return true;       // homes in general (/home/*), top folders (/*)
+  if (r.path ? DEEP_PATHS(home).every(anyone) || DEEP_PATHS(home).filter((x) => x.startsWith(`${home}/`)).every(anyone) : anyone(home)) return true;
+  return false;
 }
 
-// What a profile does by itself: { types (its start text), sends (triggers that type), keys (key mappings that type),
-// forwards (enabled ones), rules: [its rules], active (it types or sends text, by itself or on a key) }
+// What a profile does by itself: { types (its start text), sends (triggers that act: activeTrigger), keys (key mappings
+// that act: activeKey), forwards (enabled ones), rules: [its rules], active (any of the first three) }
 export function profileActs(p) {
   const types = String(p?.initialText || '').trim();
-  const sends = (p?.triggers || []).filter((x) => x && x.action === 'send' && x.enabled !== false).length;
-  const keys = (p?.keyMap || []).filter(typingKey).length;
+  const sends = (p?.triggers || []).filter(activeTrigger).length;
+  const keys = (p?.keyMap || []).filter(activeKey).length;
   const forwards = (p?.forwards || []).filter((x) => x && x.enabled !== false).length;
   return { types, sends, keys, forwards, rules: ruleLines(p?.rules), active: !!types || sends > 0 || keys > 0 };
 }
 
 // An imported profile as it may come in: { profile, refused: [rules that match everything, never taken],
 // dropped: [rules left out because the profile types or sends text] }. keepRules: the person asked to keep those.
-export function importGuard(p, { keepRules = false } = {}) {
+export function importGuard(p, { keepRules = false, here = {} } = {}) {
   const acts = profileActs(p);
-  const refused = acts.rules.filter(ruleMatchesAll);
-  let rules = acts.rules.filter((r) => !ruleMatchesAll(r));
+  const refused = acts.rules.filter((r) => ruleMatchesAll(r, here));
+  let rules = acts.rules.filter((r) => !ruleMatchesAll(r, here));
   let dropped = [];
   if (acts.active && !keepRules) { dropped = rules; rules = []; }
   return { profile: { ...p, rules: rules.join('\n') }, refused, dropped };

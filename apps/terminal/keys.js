@@ -10,6 +10,9 @@
 //     'ignore' o el nombre de una acción. Las del perfil ganan a las globales, y ambas a los atajos.
 import { createStore, t } from '@lordos/sdk';
 import { terminalSettings } from './profiles.js';
+import { DEFAULT_BINDINGS, ACTION_IDS } from './keydefaults.js';
+
+export { DEFAULT_BINDINGS, ACTION_IDS };
 
 const CODE_KEYS = {
   2: '1', 3: '2', 4: '3', 5: '4', 6: '5', 7: '6', 8: '7', 9: '8', 10: '9', 11: '0', 12: '-', 13: '=',
@@ -32,72 +35,6 @@ export function comboOf(e) {
   return parts.join('+');
 }
 
-export const DEFAULT_BINDINGS = {
-  newTab: ['Super+t', 'Ctrl+Shift+t'],
-  newWindow: ['Super+n', 'Ctrl+Shift+n'],
-  duplicate: ['Super+Shift+t'],
-  closePane: ['Super+w', 'Ctrl+Shift+w'],
-  closeTab: ['Super+Shift+w'],
-  splitRight: ['Super+d', 'Ctrl+Shift+d'],
-  splitDown: ['Super+Shift+d', 'Ctrl+Shift+e'],
-  nextPane: ['Super+]', 'Ctrl+Alt+]'],
-  prevPane: ['Super+[', 'Ctrl+Alt+['],
-  paneLeft: ['Super+Alt+ArrowLeft', 'Ctrl+Alt+ArrowLeft'],
-  paneRight: ['Super+Alt+ArrowRight', 'Ctrl+Alt+ArrowRight'],
-  paneUp: ['Super+Alt+ArrowUp', 'Ctrl+Alt+ArrowUp'],
-  paneDown: ['Super+Alt+ArrowDown', 'Ctrl+Alt+ArrowDown'],
-  nextTab: ['Super+Shift+]', 'Ctrl+Tab', 'Ctrl+PageDown'],
-  prevTab: ['Super+Shift+[', 'Ctrl+Shift+Tab', 'Ctrl+PageUp'],
-  find: ['Super+f', 'Ctrl+Shift+f'],
-  findNext: ['Super+g'],
-  findPrev: ['Super+Shift+g'],
-  copy: ['Super+c', 'Ctrl+Shift+c'],
-  paste: ['Super+v', 'Ctrl+Shift+v', 'Shift+Insert'],
-  pasteHistory: ['Super+Shift+h'],
-  selectAll: ['Super+a', 'Ctrl+Shift+a'],
-  selectOutput: ['Super+Shift+a'],
-  clearBuffer: ['Super+k', 'Ctrl+Shift+k'],
-  zoomIn: ['Super+=', 'Super+Shift+=', 'Ctrl+Shift+='],
-  zoomOut: ['Super+-', 'Ctrl+Shift+-'],
-  zoomReset: ['Super+0', 'Ctrl+Shift+0'],
-  maximizePane: ['Super+Shift+Enter'],
-  fullscreen: ['Super+Enter'],
-  prevMark: ['Super+Shift+ArrowUp'],
-  nextMark: ['Super+Shift+ArrowDown'],
-  setMark: ['Super+Shift+m'],
-  scrollTop: ['Super+Home', 'Shift+Home'],
-  scrollBottom: ['Super+End', 'Shift+End'],
-  scrollPageUp: ['Super+PageUp', 'Shift+PageUp'],
-  scrollPageDown: ['Super+PageDown', 'Shift+PageDown'],
-  scrollLineUp: ['Super+ArrowUp', 'Ctrl+Shift+ArrowUp'],
-  scrollLineDown: ['Super+ArrowDown', 'Ctrl+Shift+ArrowDown'],
-  broadcast: ['Super+Alt+i'],
-  autocomplete: ['Super+;'],
-  composer: ['Super+Shift+.'],
-  openQuickly: ['Super+Shift+o'],
-  openProfiles: ['Super+o'],
-  filesMode: ['Super+Shift+f'],
-  preferences: ['Super+,'],
-  toolbelt: ['Super+Shift+b'],
-  timestamps: ['Super+Shift+e'],
-  editTitle: ['Super+i'],
-  reset: ['Super+r'],
-  copyMode: ['Super+Shift+c'],
-  instantReplay: ['Super+Alt+b'],
-  commandHistory: ['Super+Shift+;'],
-  undoClose: ['Super+z'],
-  alertNextMark: ['Super+Alt+a'],
-  equalize: ['Super+Alt+='],
-  paneToTab: ['Super+Alt+t'],
-  moveTabLeft: ['Super+Shift+ArrowLeft'],
-  moveTabRight: ['Super+Shift+ArrowRight'],
-  logSession: ['Super+Alt+l'],
-  exportText: ['Super+s'],
-  pasteOneLine: ['Super+Alt+v'],
-  pasteEscaped: ['Super+Shift+v'],
-  saveArrangement: ['Super+Shift+s'],
-  restoreArrangement: ['Super+Shift+r'],
-};
 
 // Atajos vigentes: los de fábrica con los cambios del usuario.
 export function bindings() {
@@ -157,7 +94,6 @@ export const keyCapture = createStore(null);   // { onCombo(combo) } mientras se
 
 // Nombre de una acción en el idioma de la interfaz (catálogo terminal.action.*).
 export const actionLabel = (id) => t(`terminal.action.${id}`);
-export const ACTION_IDS = Object.keys(DEFAULT_BINDINGS);
 
 // Texto para los menús: el primer atajo de la acción.
 const SYMBOLS = { Super: '❖', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',

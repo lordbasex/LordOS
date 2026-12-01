@@ -4,6 +4,7 @@
 import { createStore, wm, term, clipboard, windows as wmWindows, workArea, errorText, t as T } from '@lordos/sdk';
 import { getProfile, terminalSettings, saveTerminalSettings, toConfig, profileName } from './profiles.js';
 import { initialKeys, programExitOf } from './profilefields.js';
+import { ruleScore } from './autorules.js';
 import { screenSnapshot, freshLines } from './triggers.js';
 import { dupKind, sshFallback, dupTitle, baseTitle } from './dupmodel.js';
 
@@ -643,29 +644,7 @@ function autoProfile(sid, cwd, wid) {
   const [hu, hh] = (m.host || '').includes('@') ? m.host.split('@') : [null, m.host || ''];
   const user = hu || (!hh || hh === localHost ? localInfo.user : '');
   const host = hh || localHost;
-  const glob = (pat, slash) => new RegExp(`^${pat.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000')
-    .replace(/\*/g, slash ? '[^/]*' : '.*').replace(/\u0000/g, '.*')}$`);
-  const score = (rule) => {
-    const r = rule.trim();
-    if (!r) return 0;
-    try {
-      let u = null, h = null, path = null;
-      if (r.startsWith('/') || r.startsWith('~')) path = r;
-      else {
-        const [who, p] = r.split(':');
-        path = p || null;
-        if (who.includes('@')) [u, h] = who.split('@'); else h = who;
-      }
-      let s = 0;
-      if (u) { if (!glob(u).test(user)) return 0; s += 2; }
-      if (h) { if (!glob(h).test(host)) return 0; s += 1; }
-      if (path) {
-        if (!cwd || !glob(path.replace(/^~(?=\/|$)/, home), true).test(cwd)) return 0;
-        s += 4;
-      }
-      return s;
-    } catch (e) { return 0; }
-  };
+  const score = (rule) => ruleScore(rule, { user, host, cwd, home });
   let match = null, best = 0;
   for (const p of terminalSettings().profiles)
     for (const r of (p.rules || '').split('\n')) { const s = score(r); if (s > best) { best = s; match = p; } }

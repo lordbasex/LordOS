@@ -17,8 +17,9 @@ import { compareNames } from '../../sdk/collate.js';
 import { cleanForward } from './forwards.js';
 import { TRIGGER_ACTIONS, triggerPreview, previewLine } from './triggers.js';
 import { parseTags, tagsText, programExitOf, PROGRAM_EXIT } from './profilefields.js';
-import { isExport, readExport, exportDoc, serializeExport, exportName, idsWithTag, cleanProfile, conflictsOf, mergeImport, importGuard, importSummary, profileActs, cleanScheme } from './profilexport.js';
+import { isExport, readExport, exportDoc, serializeExport, exportName, idsWithTag, cleanProfile, conflictsOf, mergeImport, importGuard, importSummary, profileActs, cleanScheme, activeKey, activeTrigger } from './profilexport.js';
 import { commandToForm, applyForm, formErrors, STRICT_VALUES } from './sshform.js';
+import { knownKeyAction } from './keydefaults.js';
 
 // Functions (not constants): the texts depend on the language in force when drawing.
 const SECTIONS = () => [
@@ -259,7 +260,7 @@ function readImport(path) {
         schemes: Object.entries(data.schemes && typeof data.schemes === 'object' ? data.schemes : {}).slice(0, 200)
           .map(([id, sc]) => { const c = /^[A-Za-z0-9_-]{1,64}$/.test(id) ? cleanScheme(sc) : null; return c ? { ...c, id } : null; }).filter(Boolean),
         keyMap: (Array.isArray(data.keyMap) ? data.keyMap : []).slice(0, 500)
-          .filter((m) => m && typeof m === 'object' && typeof m.combo === 'string' && m.combo && typeof m.action === 'string')
+          .filter((m) => m && typeof m === 'object' && typeof m.combo === 'string' && m.combo && knownKeyAction(m.action))
           .map((m) => ({ combo: m.combo.slice(0, 64), action: m.action.slice(0, 64), param: typeof m.param === 'string' ? m.param.slice(0, 2000) : '' })),
         warnings: [], defaultGuid: null };
     }
@@ -270,13 +271,13 @@ function readImport(path) {
 // What an imported profile would type into a shell by itself or on a key (security scan F1): its initial text, its
 // 'send' triggers and its key mappings that send text. Each is said in the import list, and such a profile never
 // replaces the default one or becomes it.
-const TYPING_KEYS = new Set(['text', 'escape', 'hex']);
-const typingKey = (m) => !!m && TYPING_KEYS.has(m.action);
+// (profilexport.js says which key mappings and triggers act by themselves; the same answer for this list and the summary)
+const typingKey = activeKey;
 function typesInto(p) {
   const out = [];
   const init = String(p.initialText || '').trim();
   if (init) out.push(T('terminal.prefs.import.types', { text: init.slice(0, 60) }));
-  const sends = (p.triggers || []).filter((x) => x && x.action === 'send');
+  const sends = (p.triggers || []).filter(activeTrigger);
   if (sends.length) out.push(T('terminal.prefs.import.sends', { count: sends.length, text: String(sends[0].param || '').slice(0, 40) }));
   const keys = (p.keyMap || []).filter(typingKey);
   if (keys.length) out.push(T('terminal.prefs.import.typingKeys', { count: keys.length }));
@@ -337,6 +338,8 @@ function ImportPanel({ t, onClose, onDone }) {
   const [withKeys, setWithKeys] = useState(false);   // global key mappings that type text: only when asked
   const [mode, setMode] = useState('both');          // a profile that is already here: 'skip' | 'replace' | 'both'
   const [keepRules, setKeepRules] = useState(false); // the switching rules of profiles that type or send text: only when asked
+  // this computer, for the rules a file may not bring (one that would match a new tab here)
+  const [here] = useState(() => { try { const i = lord.system.info() || {}; return { home: fs.home(), user: i.user || '', host: i.hostname || '' }; } catch (e) { return {}; } });
   const [files] = useState(candidates);
   const load = (p) => {
     setPath(p);
@@ -358,7 +361,7 @@ function ImportPanel({ t, onClose, onDone }) {
     let added = 0, skipped = 0, first = null;
     // every imported profile, whatever the file: no rule that matches everything, and no switching rule at all on a
     // profile that types or sends text unless the person ticked it (profilexport.js importGuard)
-    const guarded = result.profiles.map((x) => importGuard(x, { keepRules }).profile);
+    const guarded = result.profiles.map((x) => importGuard(x, { keepRules, here }).profile);
     // our own files: what is already here (the same id, the same name) is skipped, replaced or kept beside, as chosen
     if (result.kind === 'lordos') {
       const m = mergeImport(profiles, defaultProfile, guarded, { mode, newId: newProfileId, types: (x) => typesInto(x).length > 0,
@@ -394,9 +397,9 @@ function ImportPanel({ t, onClose, onDone }) {
   };
   const taken = result ? result.profiles.filter((x, k) => pick[k]) : [];
   const clash = result && result.kind === 'lordos' ? conflictsOf(terminalSettings().profiles, result.profiles).filter((id, k) => id && pick[k]).length : 0;
-  const sum = importSummary(taken, { keepRules });
+  const sum = importSummary(taken, { keepRules, here });
   const runs = sum.runs;
-  const anyDropped = importSummary(taken).dropped > 0;
+  const anyDropped = importSummary(taken, { here }).dropped > 0;
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: t.windowBg, padding: spacing.xl, gap: spacing.m }}>
       <View style={{ gap: spacing.xs }}>
@@ -425,7 +428,7 @@ function ImportPanel({ t, onClose, onDone }) {
                 {sum.switches > 0 && <Text style={{ fontSize: 12, color: '#ff9f0a', lineHeight: 1.45, marginBottom: spacing.s, textAlign: 'start' }}>{T('terminal.prefs.import.switches', { count: sum.switches })}</Text>}
                 {result.profiles.map((p, k) => {
                   const s = schemeOf(p);
-                  const g = importGuard(p, { keepRules });
+                  const g = importGuard(p, { keepRules, here });
                   const acts = profileActs(g.profile);
                   const cut = (list) => { const x = list.join(' ; '); return x.length > 90 ? `${x.slice(0, 89)}…` : x; };
                   return (

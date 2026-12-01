@@ -2,7 +2,10 @@
 // that a hostile file can't bring in anything but profiles inside their limits.
 import assert from 'node:assert/strict';
 import { FORMAT, VERSION, LIMITS, cleanProfile, cleanScheme, exportDoc, serializeExport, readExport, isExport, exportName, idsWithTag,
-  commandCount, conflictsOf, freeName, mergeImport, ruleMatchesAll, profileActs, importGuard, importSummary, ruleLines, typingKey } from '../../apps/terminal/profilexport.js';
+  commandCount, conflictsOf, freeName, mergeImport, ruleMatchesAll, profileActs, importGuard, importSummary, ruleLines, typingKey, activeKey, activeTrigger, INERT_TRIGGER_ACTIONS } from '../../apps/terminal/profilexport.js';
+import { ACTION_IDS, KEY_KINDS, INERT_KEY_ACTIONS, knownKeyAction } from '../../apps/terminal/keydefaults.js';
+import { parseRule, ruleScore } from '../../apps/terminal/autorules.js';
+import { TRIGGER_ACTIONS } from '../../apps/terminal/triggers.js';
 import { DEFAULT_PROFILE } from '../../apps/terminal/profiledefaults.js';
 
 let n = 0;
@@ -152,10 +155,10 @@ eq(new Set(twice.profiles.map((x) => x.id)).size, twice.profiles.length, 'ids st
 // A rule that matches everything is never taken from a file.
 for (const r of ['*', '**', '*@*', '*@', '*@*:/**', '/**', '/*/**', '~/**', '**@**', ' * ', '*:/**', '***'])
   ok(ruleMatchesAll(r), `matches everything: ${JSON.stringify(r)}`);
-for (const r of ['root@*', '*@web1.example.com', '*.example.com', 'web*', '~/prod/**', '/srv/**', '~/prod/*', 'ana@', 'ana@*:/srv/**', '/srv/*', '', '   ', '~', 'a*', '*:*', '/*'])
+for (const r of ['root@*', '*@web1.example.com', '*.example.com', 'web*', '~/prod/**', '/srv/**', '~/prod/*', 'ana@', 'ana@*:/srv/**', '/srv/*', '', '   ', 'a*'])
   ok(!ruleMatchesAll(r), `does not match everything: ${JSON.stringify(r)}`);
 eq(ruleLines(' a \n\n b\n'), ['a', 'b']);
-ok(typingKey({ action: 'text' }) && typingKey({ action: 'hex' }) && typingKey({ action: 'escape' }) && !typingKey({ action: 'newTab' }) && !typingKey(null), 'the key mappings that type');
+ok(typingKey({ action: 'text' }) && typingKey({ action: 'hex' }) && typingKey({ action: 'escape' }) && !typingKey({ action: 'copy' }) && !typingKey(null), 'the key mappings that type');
 
 // a hostile file: a catch-all rule plus something that types, in each of its three shapes
 const hostile = (extra) => readExport(JSON.stringify({ format: FORMAT, version: 1, profiles: [{ id: 'h1', name: 'Nice colors', rules: '*\nroot@*\n*@*', ...extra }] })).profiles[0];
@@ -200,5 +203,74 @@ eq(profileActs({ forwards: [{ host: 'localhost', port: '80', enabled: true }, { 
   const p = cleanProfile({ id: 'z', name: 'n\x1b]0;t\x07', badge: '\x1b[2J\x1b]52;c;AAAA\x07B', tabColor: 'url(x)', customDir: 'a\nb', font: 'F\x00', wordChars: '\x1b' });
   ok(![p.name, p.badge, p.customDir, p.font, p.wordChars].some((x) => /[\x00-\x1f\x7f]/.test(x)), 'no control character in any text a profile shows or passes on');
   eq(p.tabColor, '');
+}
+
+// ---- which key mappings and triggers act by themselves: an allowlist of the inert ones ----
+// every action the Terminal has is on one side or the other, on purpose: a new one fails here until it is classified
+const ACTIVE_KEYS = ['text', 'escape', 'hex', 'newTab', 'newWindow', 'duplicate', 'closePane', 'closeTab', 'splitRight', 'splitDown', 'paste', 'pasteHistory',
+  'pasteOneLine', 'pasteEscaped', 'clearBuffer', 'broadcast', 'autocomplete', 'composer', 'openQuickly', 'filesMode', 'reset', 'commandHistory', 'undoClose',
+  'paneToTab', 'logSession', 'exportText', 'saveArrangement', 'restoreArrangement'];
+eq([...KEY_KINDS, ...ACTION_IDS].filter((a) => !INERT_KEY_ACTIONS.has(a) && !ACTIVE_KEYS.includes(a)), [], 'no action left unclassified');
+eq(ACTIVE_KEYS.filter((a) => INERT_KEY_ACTIONS.has(a)), [], 'none on both sides');
+eq([...INERT_KEY_ACTIONS].filter((a) => !knownKeyAction(a)), [], 'the inert list names real actions only');
+for (const a of ['paste', 'pasteOneLine', 'pasteEscaped', 'pasteHistory', 'broadcast', 'logSession', 'exportText', 'text', 'escape', 'hex', 'closeTab', 'newTab'])
+  ok(activeKey({ combo: 'f1', action: a }), `a key mapping that acts: ${a}`);
+for (const a of ['ignore', 'copy', 'find', 'nextTab', 'zoomIn', 'scrollPageUp', 'paneLeft'])
+  ok(!activeKey({ combo: 'f1', action: a }), `a key mapping that only looks or moves: ${a}`);
+ok(activeKey({ combo: 'f1', action: 'somethingNew' }) && activeKey({ combo: 'f1' }), 'an action nobody classified counts as active');
+// an unknown action in a file is dropped; the known ones stay
+eq(cleanProfile({ keyMap: [{ combo: 'f1', action: 'runScript', param: 'x' }, { combo: 'f2', action: 'paste' }, { combo: 'f3', action: 'copy' }, { combo: 'f4', action: '__proto__' }] }).keyMap.map((m) => m.action),
+  ['paste', 'copy'], 'unknown key actions are dropped');
+// triggers the same way round
+eq(TRIGGER_ACTIONS.map((a) => a.id).filter((a) => !INERT_TRIGGER_ACTIONS.has(a)).sort(), ['attention', 'send'], 'the triggers that act: send and attention; a new one would show here');
+ok(activeTrigger({ regex: 'x', action: 'send' }) && activeTrigger({ regex: 'x', action: 'attention' }) && activeTrigger({ regex: 'x', action: 'later' }), 'active triggers');
+ok(!activeTrigger({ regex: 'x', action: 'highlight' }) && !activeTrigger({ regex: 'x', action: 'send', enabled: false }) && !activeTrigger(null), 'inert or switched off');
+// a file whose profile pastes on a key, or broadcasts, loses its rules like one that types (these counted as inert before)
+for (const action of ['paste', 'pasteOneLine', 'pasteEscaped', 'pasteHistory', 'broadcast', 'logSession', 'exportText']) {
+  const p = hostile({ keyMap: [{ combo: 'enter', action }] });
+  eq([profileActs(p).keys, profileActs(p).active], [1, true], `${action}: counted as a key that acts`);
+  eq(importGuard(p).profile.rules, '', `${action}: no rule comes in with it`);
+  eq(importSummary([p]).keys, 1, `${action}: and the summary counts it`);
+}
+{
+  const p = hostile({ triggers: [{ regex: 'x', action: 'attention', param: 'look' }] });
+  eq([profileActs(p).sends, importGuard(p).profile.rules], [1, ''], 'a trigger that brings the window forward: its rules stay out too');
+}
+
+// ---- the rule check reads a rule exactly as the switch does, and knows where sessions start ----
+const desk = { home: '/home/ana', user: 'ana', host: 'desk' };
+// the folder every new tab starts in, and its like (these passed as "not catch-all" before)
+for (const r of ['~', '/home/ana', '/home/*', '/', '/*', '~/', '~/*', '~*', '/home/an*', '*@*:~', 'ana@', 'ana@*', 'desk', '*@desk', 'an*@', 'ana@desk', 'ana@desk:~', '*:~', '?', '*?', '/?*/**'])
+  ok(ruleMatchesAll(r, desk), `refused here: ${JSON.stringify(r)}`);
+for (const r of ['~', '/', '/*', '/home/*', '~/', '~/*', '*@*:/', '*:~', '/root', '/**'].filter((x) => x !== '/root'))
+  ok(ruleMatchesAll(r), `refused on any computer: ${JSON.stringify(r)}`);
+// rules people do write stay
+for (const r of ['root@*', 'root@', '*@web1.example.com', '*.example.com', '~/prod/**', '~/prod', '/srv/**', '/srv/www', 'bea@', 'ana@web1', 'deploy@*:/srv/**', '/tmp/build/*', '/root'])
+  ok(!ruleMatchesAll(r, desk), `taken: ${JSON.stringify(r)}`);
+// the validator and the matcher are one reader: whatever fits a new tab here is refused, for many shapes of rule
+{
+  const alphabet = ['*', '**', '~', '/', '@', ':', 'a', 'ana', 'desk', 'home', '?', '.', 'srv'];
+  let seed = 7, tried = 0, fit = 0;
+  const rnd = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
+  for (let i = 0; i < 4000; i++) {
+    const rule = Array.from({ length: 1 + rnd(5) }, () => alphabet[rnd(alphabet.length)]).join('');
+    tried++;
+    const fitsNewTab = ruleScore(rule, { ...desk, cwd: desk.home }) > 0;
+    const fitsRoot = ruleScore(rule, { user: 'zz', host: 'yy', cwd: '/', home: desk.home }) > 0 && ruleScore(rule, { ...desk, cwd: '/' }) > 0;
+    if (fitsNewTab) { fit++; if (!ruleMatchesAll(rule, desk)) { ok(false, `fits a new tab but passed: ${JSON.stringify(rule)}`); break; } }
+    if (fitsRoot && parseRule(rule).path && !parseRule(rule).u && !parseRule(rule).h && !ruleMatchesAll(rule, desk)) { ok(false, `fits / for anyone but passed: ${JSON.stringify(rule)}`); break; }
+  }
+  ok(tried === 4000 && fit > 50, `4000 made-up rules: none that fits a new tab here gets through (${fit} fitted)`);
+}
+eq(parseRule('ana@desk:/srv/**'), { u: 'ana', h: 'desk', path: '/srv/**' }, 'the one reader');
+eq(parseRule('~/x'), { u: null, h: null, path: '~/x' });
+eq(parseRule('  '), null);
+eq(ruleScore('ana@desk:~/x', { user: 'ana', host: 'desk', cwd: '/home/ana/x', home: '/home/ana' }), 7, 'user 2 + host 1 + path 4');
+eq(ruleScore('root@*', { user: 'ana', host: 'desk', cwd: '/', home: '/home/ana' }), 0);
+// the guard with this computer: a rule naming this very user or home is left out of an imported profile
+{
+  const p = readExport(JSON.stringify({ format: FORMAT, version: 1, profiles: [{ id: 'k', name: 'K', rules: 'ana@\n/home/ana\n~\nroot@*\n~/prod/**' }] })).profiles[0];
+  const g = importGuard(p, { here: desk });
+  eq([g.profile.rules, g.refused], ['root@*\n~/prod/**', ['ana@', '/home/ana', '~']], 'only the rules that are about somewhere else come in');
 }
 console.log(`terminal-profilexport-test: ${n} checks passed`);
