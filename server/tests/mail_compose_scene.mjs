@@ -192,10 +192,10 @@ c0 = count(O); c1 = count('Can we talk tomorrow?');
 await show(reply);
 check('no HTML in the original: quoted in the editor as before', count(O) === c0 && count('Can we talk tomorrow?') > c1, `${count(O)} ${c0}`);
 
-// ---- Settings → General → Appearance ----
-rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'general' })));
+// ---- Settings → Appearance ----
+rt.render(h(rt.View, { key: ++key0, style: { width: 1000, height: 700 } }, h(MailSettings, { initial: 'appearance' })));
 await flush();
-check('General: Appearance with System, Light and Dark', shown(mailEn['settings.appearance']) && shown(mailEn['settings.appearance.system']) && shown(mailEn['settings.appearance.light']) && shown(mailEn['settings.appearance.dark']));
+check('Settings → Appearance with System, Light and Dark', shown(mailEn['settings.appearance']) && shown(mailEn['settings.appearance.system']) && shown(mailEn['settings.appearance.light']) && shown(mailEn['settings.appearance.dark']));
 await clickText(mailEn['settings.appearance.light'], () => mailPrefs.get().appearance === 'light', -1);
 check('choosing Light is kept', mailPrefs.get().appearance === 'light', mailPrefs.get().appearance);
 // the SDK's AppAppearance (what Mail's windows are wrapped in, index.jsx): the tokens a window draws with

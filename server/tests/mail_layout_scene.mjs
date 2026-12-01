@@ -150,8 +150,8 @@ setMailPref('reading', 'right');
 await settle();
 check('three panes again: the cards and the handle before the message', !shown(mailEn['layout.col.from']) && labelled(mailEn['layout.resizeList']).length === 1);
 
-// ---- Settings → General: the layout ----
-rt.render(h(rt.View, { style: { width: 900, height: 700 } }, h(MailSettings, { initial: 'general' })));
+// ---- Settings → Appearance: the layout ----
+rt.render(h(rt.View, { style: { width: 900, height: 700 } }, h(MailSettings, { initial: 'appearance' })));
 await settle();
 check('Settings offers the layout', shown(mailEn['layout.title']) && [...texts.values()].some((x) => String(x) === mailEn['view.right']));
 process.exit(0);

@@ -12,6 +12,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Mail's Settings window looks like LordOS's Settings** (maintainer's request on 2026-12-01 on 0.8.9.6.4~ws199): the
+  sidebar has a search field, its sections in five groups and a colored icon tile per section; the page has a title
+  bar with the section's icon and a centered column (720 px at most). The search reads each section's name and the
+  names of some of its settings. **Appearance is its own section** (light, dark or system, and the layout), no longer
+  inside General, where it was hard to find.
 - **Mail: the compose ribbon, with everything a mail editor is expected to have** (maintainer's request on 2026-12-01
   after trying 0.8.9.6.4~ws196: "the bar has the basics; it lacks tables and a lot of things people use"; docs/MAIL.md
   "The compose ribbon"). In development.
@@ -46,7 +51,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Mail: panes you can size and hide, and a second layout** (maintainer's request on 2026-12-01; docs/MAIL.md "Panes
   and layouts"). The folder pane and the message list are resized by dragging their edge; each has a minimum computed
   from what it has to show (the folder pane's longest standard row; the list's avatar, sender, marks and date), not a
-  fixed number. The folder pane hides and comes back with a button. Settings → General → Appearance → Layout chooses
+  fixed number. The folder pane hides and comes back with a button. Settings → Appearance → Layout chooses
   **Three panes** (as before) or **List (Columns)**: one grid with columns for marks, sender, subject and preview,
   labels, attachment and date; columns resize, and a click on a header sorts. Tests: `mail-layout-model-test`,
   `mail-layout-scene`.
@@ -104,7 +109,7 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     checks in `mail-compose-scene`.
   - **The compose mode "Rich Text" is now "HTML"** in every language: the normal view of a mail, beside Markdown and
     Plain Text.
-  - **Settings → General → Appearance: System, Light or Dark.** Mail's windows (the main one with Calendar, Contacts
+  - **Settings → Appearance: System, Light or Dark.** Mail's windows (the main one with Calendar, Contacts
     and Tasks, compose, Settings) in the chosen mode whatever the system uses; System follows it. It is a new SDK piece
     any app can use (`AppAppearance`, `sdk/appearancemodel.js`: the theme's accent and shapes with LordOS's neutral
     colors of that mode, `appearance-model-test`, 12 checks). The window's frame, title bar and menu bar belong to the

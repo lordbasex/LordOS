@@ -10,10 +10,11 @@ import { withoutBlocked } from './safetymodel.js';
 import {
   View, Text, useTheme, useStore, useAppWindow, t, wm, ScrollView, Hairline, Button, TextInput, TextArea, Toggle, Segmented, Checkbox, GroupBox, FormRow,
   mailConfig, mailAccounts, mailStatus, mailRequest, pickFileFd, closeFileFd, isolatedPim, accountNames, accountColor, accountInitials, mailProfiles, addMailProfile, updateMailProfile, removeMailProfile,
-  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, Dropdown,
+  MAX_MAIL_PROFILES, formatDate, MenuButton, ConfirmDialog, clipboard, Dropdown, SidebarItem, SearchField,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
+import { Glyph, RailGlyph, RibbonIcon } from './glyphs.jsx';
 import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
 import { accountKeyState, howSteps, expiresSoon, shortFingerprint, shareKeyBody, isArmoredPublicKey } from './cryptomodel.js';
@@ -24,31 +25,46 @@ import { MsSettings } from './MsSettings.jsx';
 import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
 import { Sorting, Transfer, AccountExtras } from './Tools.jsx';
 
-// the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
-export const SECTIONS = [
-  { id: 'general', Comp: General },
-  { id: 'accounts', Comp: Accounts, handsDeny: true },
-  { id: 'reading', Comp: Reading },
-  { id: 'composing', Comp: Composing },
-  { id: 'signatures', Comp: Signatures },
-  { id: 'templates', Comp: Templates },
-  { id: 'spelling', Comp: Spelling },
-  { id: 'notifications', Comp: Notifications },
-  // (stage 6) the accounts file's rules and automatic replies: lord-server refuses an AI agent's change to them
-  { id: 'rules', Comp: Rules, handsDeny: true },
-  { id: 'autoReplies', Comp: AutoReplies, handsDeny: true },
-  { id: 'inbox', Comp: InboxCare, handsDeny: true },
-  { id: 'privacy', Comp: Privacy, handsDeny: true },
-  { id: 'security', Comp: Security, handsDeny: true },
-  { id: 'labels', Comp: LabelsSettings },                       // labels, what Lumo applies by itself and what is said aloud
-  { id: 'lumo', Comp: LumoSettings },
-  { id: 'microsoft', Comp: MsSettings, handsDeny: true },        // stage 5: Microsoft Graph (MsSettings.jsx)
-  // Mail stage 7: sorting (screener, receipts, VIP, quick steps), identities and network per account, import & export
-  { id: 'sorting', Comp: Sorting },
-  { id: 'identities', Comp: Identities, handsDeny: true },
-  { id: 'transfer', Comp: Transfer, handsDeny: true },
-  { id: 'shortcuts', Comp: Shortcuts },
+// the sections there are today, in the sidebar's groups (as LordOS's Settings draws its own): a stage that brings a
+// section adds its row here. icon: [tile color, glyph (a character) or a drawing from glyphs.jsx]; label: another
+// catalog key than mail.settings.section.<id>; words: catalog keys the search also reads.
+export const GROUPS = [
+  [
+    { id: 'general', Comp: General, icon: ['#8e8e93', 'i'], words: ['mail.settings.focused', 'mail.settings.myDay'] },
+    { id: 'appearance', Comp: Appearance, label: 'mail.settings.appearance', icon: ['#3a3a3c', '◐'],
+      words: ['mail.settings.appearance.light', 'mail.settings.appearance.dark', 'mail.layout.title', 'mail.layout.grid', 'mail.view.right', 'mail.view.bottom'] },
+    { id: 'notifications', Comp: Notifications, icon: ['#ff453a', '◉'] },
+    { id: 'shortcuts', Comp: Shortcuts, icon: ['#8e8e93', '⌨'] },
+  ],
+  [
+    { id: 'accounts', Comp: Accounts, handsDeny: true, icon: ['#0a84ff', (c) => <RailGlyph kind="mail" size={13} color={c} />], words: ['mail.settings.sendingName'] },
+    { id: 'microsoft', Comp: MsSettings, handsDeny: true, icon: ['#0a84ff', '◫'] },        // stage 5: Microsoft Graph (MsSettings.jsx)
+    { id: 'identities', Comp: Identities, handsDeny: true, icon: ['#5e5ce6', (c) => <RailGlyph kind="contacts" size={13} color={c} />] },
+    { id: 'transfer', Comp: Transfer, handsDeny: true, icon: ['#30b0c7', '⇄'] },
+  ],
+  [
+    { id: 'reading', Comp: Reading, icon: ['#30b0c7', (c) => <RibbonIcon kind="preview" size={13} color={c} />] },
+    { id: 'composing', Comp: Composing, icon: ['#0a84ff', (c) => <RibbonIcon kind="styles" size={13} color={c} />] },
+    { id: 'signatures', Comp: Signatures, icon: ['#ff9f0a', (c) => <RibbonIcon kind="sign" size={13} color={c} />] },
+    { id: 'templates', Comp: Templates, icon: ['#bf5af2', (c) => <RibbonIcon kind="copy" size={13} color={c} />] },
+    { id: 'spelling', Comp: Spelling, icon: ['#30b0c7', 'A'] },
+  ],
+  [
+    // (stage 6) the accounts file's rules and automatic replies: lord-server refuses an AI agent's change to them
+    { id: 'rules', Comp: Rules, handsDeny: true, icon: ['#ff9f0a', (c) => <RibbonIcon kind="bullets" size={13} color={c} />] },
+    { id: 'autoReplies', Comp: AutoReplies, handsDeny: true, icon: ['#30d158', '↩'] },
+    { id: 'inbox', Comp: InboxCare, handsDeny: true, icon: ['#32ade6', (c) => <Glyph kind="tray" size={13} color={c} />] },
+    // Mail stage 7: sorting (screener, receipts, VIP, quick steps)
+    { id: 'sorting', Comp: Sorting, icon: ['#5e5ce6', '⇅'] },
+    { id: 'labels', Comp: LabelsSettings, icon: ['#ff375f', '◆'], words: ['mail.labels.lumoNew', 'mail.labels.speak', 'mail.labels.auto'] },   // labels, what Lumo applies by itself and what is said aloud
+    { id: 'lumo', Comp: LumoSettings, icon: ['#bf5af2', '✦'] },
+  ],
+  [
+    { id: 'privacy', Comp: Privacy, handsDeny: true, icon: ['#0a84ff', (c) => <RibbonIcon kind="lock" size={13} color={c} />] },
+    { id: 'security', Comp: Security, handsDeny: true, icon: ['#30d158', (c) => <RibbonIcon kind="sign" size={13} color={c} />] },
+  ],
 ];
+export const SECTIONS = GROUPS.flat();
 
 function Identities() {
   useCfg();
@@ -86,6 +102,14 @@ function General() {
       <GroupBox>
         <Toggled label={t('mail.settings.myDay')} on={p.myDay} onChange={(v) => setMailPref('myDay', v)} />
       </GroupBox>
+    </>
+  );
+}
+
+function Appearance() {
+  const p = useMailPrefs();
+  return (
+    <>
       {/* Mail light or dark whatever the system's mode (sdk AppAppearance, index.jsx) */}
       <GroupBox footer={t('mail.settings.appearanceHint')}>
         <FormRow label={t('mail.settings.appearance')}>
@@ -582,25 +606,58 @@ export function MailSettings({ initial }) {
   useEffect(() => { wm.setTitle(wid, t('mail.settings.title')); }, []);
   const sec = SECTIONS.find((s) => s.id === cur) || SECTIONS[0];
   const Comp = sec.Comp;
+  const [query, setQuery] = useState('');
+  const q = fold(query.trim());
+  const groups = GROUPS.map((g) => g.filter((s) => fold(sectionWords(s)).includes(q))).filter((g) => g.length);
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: th.windowBg }}>
-      <View style={{ width: 210, backgroundColor: th.sidebarBg, paddingHorizontal: 10, paddingTop: 12, gap: 1 }}>
+      <View style={{ width: 230, backgroundColor: th.sidebarBg, paddingTop: 12 }}>
         <Hairline edge="end" />
-        {SECTIONS.map((s) => (
-          <View key={s.id} onClick={() => setCur(s.id)} accessibilityRole="tab" accessibilityState={{ selected: s.id === cur }}
-            style={{ height: 28, paddingHorizontal: 10, borderRadius: 6, justifyContent: 'center', backgroundColor: s.id === cur ? th.accent : 'transparent' }}>
-            <Text style={{ fontSize: 13, color: s.id === cur ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{t(`mail.settings.section.${s.id}`, SECTION_ARGS)}</Text>
-          </View>
-        ))}
-      </View>
-      <View handsDeny={sec.handsDeny || undefined} handsSurface={sec.handsDeny ? `mail:settings:${sec.id}` : undefined} style={{ flex: 1, minWidth: 0 }}>
-        <ScrollView style={{ flex: 1 }}>
-          <View style={{ padding: 22, gap: 14 }}>
-            <Text style={{ fontSize: 20, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t(`mail.settings.section.${sec.id}`, SECTION_ARGS)}</Text>
-            <Comp />
+        <View style={{ paddingHorizontal: 10 }}>
+          <SearchField value={query} onChange={setQuery} placeholder={t('mail.search.placeholder')} onSubmit={() => groups[0] && setCur(groups[0][0].id)} />
+        </View>
+        <ScrollView style={{ flex: 1, marginTop: 8 }}>
+          <View style={{ paddingHorizontal: 10, paddingBottom: 12 }}>
+            {groups.map((g, i) => (
+              <View key={g[0].id} style={{ gap: 1, marginTop: i ? 12 : 0 }}>
+                {g.map((s) => (
+                  <SidebarItem key={s.id} label={sectionLabel(s)} selected={s.id === cur} onClick={() => setCur(s.id)} icon={<SectionTile icon={s.icon} />} />
+                ))}
+              </View>
+            ))}
+            {!groups.length ? <Text style={{ fontSize: 13, color: th.textDim, margin: 8, textAlign: 'start' }}>{t('mail.search.none')}</Text> : null}
           </View>
         </ScrollView>
       </View>
+      <View handsDeny={sec.handsDeny || undefined} handsSurface={sec.handsDeny ? `mail:settings:${sec.id}` : undefined} style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ height: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 24 }}>
+          <Hairline edge="bottom" />
+          <SectionTile icon={sec.icon} size={24} />
+          <Text style={{ flex: 1, minWidth: 0, fontSize: 17, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{sectionLabel(sec)}</Text>
+        </View>
+        <ScrollView resetKey={sec.id} style={{ flex: 1 }}>
+          <View style={{ paddingHorizontal: 24, paddingTop: 20, paddingBottom: 24, alignItems: 'center' }}>
+            <View style={{ width: '100%', maxWidth: 720, gap: 14 }}>
+              <Comp />
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+    </View>
+  );
+}
+
+const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const sectionLabel = (s) => t(s.label || `mail.settings.section.${s.id}`, SECTION_ARGS);
+// what the sidebar's search reads of a section: its name and a few of its settings' names
+const sectionWords = (s) => [sectionLabel(s), ...(s.words || []).map((k) => String(t(k)).replace(/\{[^}]*\}/g, ' '))].join(' ');
+
+// a section's icon: a rounded tile of its color with a white glyph, as in LordOS's Settings
+function SectionTile({ icon, size = 20 }) {
+  const [color, g] = icon || ['#8e8e93', ''];
+  return (
+    <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.28), backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      {typeof g === 'string' ? <Text style={{ fontSize: Math.round(size * 0.6), fontWeight: 600, color: '#fff', textAlign: 'center', lineHeight: size }}>{g}</Text> : g('#fff')}
     </View>
   );
 }

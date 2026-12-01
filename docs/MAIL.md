@@ -515,7 +515,7 @@ a control character, leaves the link as it was.
 
 ### Appearance
 
-Settings → General → **Appearance**: System (the default: Mail follows the system's mode), Light or Dark (maintainer's
+Settings → **Appearance**: System (the default: Mail follows the system's mode), Light or Dark (maintainer's
 request, 2026-12-01). Every window of Mail (the main one with its Calendar, Contacts and Tasks views, compose windows,
 Settings) is then drawn in that mode whatever the system uses. It is the SDK's `AppAppearance`
 (`sdk/appearancemodel.js`, `appearance_model_test.mjs`), which any app can use: the theme's own tokens (accent, shapes,
