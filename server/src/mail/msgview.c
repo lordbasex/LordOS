@@ -454,15 +454,15 @@ static int enc_detect(const MimeMsg *mm, int *part) {
     return 0;
 }
 
-static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, Open *o);
-static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, char *raw, size_t len);
+static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint64_t flags, Open *o);
+static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint64_t flags, char *raw, size_t len);
 
 void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
     char rel[800];
     pthread_mutex_lock(&G);
     store_body_path(a, f, uid, rel, sizeof rel);
     Msg *meta = store_msg(f, uid);
-    uint32_t flags = meta ? meta->flags : 0;
+    uint64_t flags = meta ? meta->flags : 0;
     char fname[512];
     snprintf(fname, sizeof fname, "%s", f->name);
     pthread_mutex_unlock(&G);
@@ -477,14 +477,14 @@ void msg_open_cached(uint32_t id, Account *a, Folder *f, uint32_t uid) {
 void msg_open_mem(uint32_t id, Account *a, Folder *f, uint32_t uid, char *raw, size_t len) {
     pthread_mutex_lock(&G);
     Msg *meta = store_msg(f, uid);
-    uint32_t flags = meta ? meta->flags : 0;
+    uint64_t flags = meta ? meta->flags : 0;
     char fname[512];
     snprintf(fname, sizeof fname, "%s", f->name);
     pthread_mutex_unlock(&G);
     open_raw(id, a, f, uid, fname, flags, raw, len);
 }
 
-static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, char *raw, size_t len) {
+static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint64_t flags, char *raw, size_t len) {
     pthread_mutex_lock(&open_mu);
     Open *o = open_find(a->id, fname, uid);
     if (!o) {
@@ -502,7 +502,7 @@ static void open_raw(uint32_t id, Account *a, Folder *f, uint32_t uid, const cha
 }
 
 /* the message's view for Mail; open_mu held, released here */
-static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint32_t flags, Open *o) {
+static void render_locked(uint32_t id, Account *a, Folder *f, uint32_t uid, const char *fname, uint64_t flags, Open *o) {
     const char *h, *bd;
     size_t hl, bl;
     mime_split(o->raw, o->len, &h, &hl, &bd, &bl);
@@ -738,7 +738,7 @@ void msg_decrypt(uint32_t id, const JVal *args) {
     pthread_mutex_lock(&G);
     Folder *f = store_folder(a, folder, 0);
     Msg *meta = f ? store_msg(f, (uint32_t)u) : NULL;
-    uint32_t flags = meta ? meta->flags : 0;
+    uint64_t flags = meta ? meta->flags : 0;
     char fname[512];
     snprintf(fname, sizeof fname, "%s", f ? f->name : folder);
     pthread_mutex_unlock(&G);

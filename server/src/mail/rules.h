@@ -8,7 +8,7 @@
  *     "when":["new","manual"], "match":"all"|"any",
  *     "if":[ { "field":"from"|"to"|"subject"|"body"|"any"|"att"|"list", "op":"contains"|"is"|"domain"|"not", "value":"…" } ],
  *     "unless":[ … the same … ],
- *     "do":{ "move":"<folder>" | absent, "trash":true, "junk":true, "read":true, "flag":true, "label":1..6, "stop":true } }
+ *     "do":{ "move":"<folder>" | absent, "trash":true, "junk":true, "read":true, "flag":true, "label":1..38, "stop":true } }
  *
  * Only Inbox mail is looked at. Matching folds ASCII case only; "body" is the start of the text lord-maild keeps (the
  * preview). Actions are only what the person could do with the mouse: move, Trash (never delete forever), Junk, mark
@@ -54,9 +54,10 @@ int rule_parse(const JVal *o, Rule *r);
 int rule_match(const Rule *r, const RuleMsg *m);
 
 /* What the rules (in order) do to one message, at most once each, however many rules match: read, flag, the labels
- * (bit k-1 for label k), and one place (the first rule that sends it somewhere: RA_MOVE with its folder, RA_TRASH or
+ * (labels.h label_bit(k) for label k), and one place (the first rule that sends it somewhere: RA_MOVE with its folder, RA_TRASH or
  * RA_JUNK; 0 none). Returns how many rules matched. */
-typedef struct { int read, flag, labels, place; const char *folder; } RuleDecision;
+#include "labels.h"
+typedef struct { int read, flag; uint64_t labels; int place; const char *folder; } RuleDecision;
 int rules_decide(const Rule *rs, int n, const RuleMsg *m, RuleDecision *d);
 
 #endif

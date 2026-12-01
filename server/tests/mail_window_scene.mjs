@@ -11,6 +11,7 @@ import { enableShellLayers } from '../../sdk/layers.js';
 import { MailMain } from '../../apps/mail/Main.jsx';
 import { MailSettings } from '../../apps/mail/Settings.jsx';
 import { setMailPref, mailPrefs } from '../../apps/mail/prefs.js';
+import { mailLabels } from '../../apps/mail/Labels.jsx';
 import mailEn from '../../assets/locales/en/mail.json';
 import calEn from '../../assets/locales/en/calendar.json';
 import remEn from '../../assets/locales/en/reminders.json';
@@ -34,6 +35,9 @@ const clickText = async (s, done, k = 0) => { let n = nodes(s)[k]; for (let i = 
 const lastList = () => [...fake.reqs].reverse().find((r) => r.op === 'list');
 
 enableShellLayers();
+// (labels) the default labels share words with this scene's accounts and sections ("Personal", "Notifications"): out of
+// the folder pane until the labels' own checks at the end
+mailLabels.set((x) => ({ ...x, labels: x.labels.map((l) => ({ ...l, pane: false })) }));
 setMailPref('reading', 'right');
 setMailPref('myDay', false);
 await flush();
@@ -137,4 +141,19 @@ await clickText(mailEn['sec.newOk'], () => fake.reqs.filter((r) => r.op === 'cry
 await flush(); await flush();
 check('after OK: the new key is the one used and the old one is listed as older', fake.reqs.filter((r) => r.op === 'crypto-create').length === 2 && shown(mailEn['sec.older'])
   && shown('OpenPGP · 2222 2222 … 2222 2222') && count(mailEn['sec.state.ready']) === 1);
+// ---- labels (labelsmodel.js): Settings → Labels, the folder pane's list, a click asks for that label's mail ----
+await clickText(mailEn['settings.section.labels'], () => shown(mailEn['labels.hint']), count(mailEn['settings.section.labels']) - 1);
+await flush();
+check('Labels: the section, its columns and the defaults by name', shown(mailEn['labels.hint']) && shown(mailEn['labels.inList']) && shown(mailEn['labels.auto']) && shown(mailEn['labels.speak'])
+  && shown(mailEn['labels.def.leads']) && shown(mailEn['labels.def.scam']) && shown(mailEn['labels.def.invoices']), [...texts.values()].filter((x) => /Lead|Scam/.test(String(x))).join('|'));
+check('Labels: the six old colors are there too (kept for the mail that has them)', shown(mailEn['cat.1']) && shown(mailEn['cat.6']));
+check('Labels: Lumo on new mail is offered only with a model (none here: it says so)', !shown(`✦ ${mailEn['labels.lumoNew']}`) && shown(mailEn['lumo.off']));
+const before = count(mailEn['labels.def.leads']);
+mailLabels.set((x) => ({ ...x, labels: x.labels.map((l) => ({ ...l, pane: !!l.key && !/^c\d$/.test(l.key) })) }));
+await flush();
+check('the folder pane lists the labels', count(mailEn['labels.def.leads']) === before + 1 && shown(mailEn['labels.title']), `${before} → ${count(mailEn['labels.def.leads'])}`);
+fake.reqs.length = 0;
+await clickText(mailEn['labels.def.leads'], () => fake.reqs.some((r) => r.op === 'list' && r.label === 8), count(mailEn['labels.def.leads']) - 1);
+await flush();
+check('a click on a label lists its mail in every Inbox (slot 8)', fake.reqs.some((r) => r.op === 'list' && r.label === 8), JSON.stringify(lastList()));
 process.exit(0);

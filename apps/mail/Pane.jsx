@@ -4,7 +4,9 @@
 import { View, Text, useTheme, t, ScrollView, Hairline, Dropdown, MenuButton, direction, isOauthAccount, accountColor, davAccountBase, paneServiceRows, Disclosure as SdkDisclosure } from '@lordos/sdk';
 import { useState } from 'react';
 import { folderTree, accountUnread } from './foldertree.js';
-import { CATEGORY_COLORS, categoryName, folderName } from './util.js';
+import { folderName } from './util.js';
+import { useLabels, nameOf, LabelGlyph } from './Labels.jsx';
+import { shown as shownLabels } from './labelsmodel.js';
 import { Glyph, FolderIcon, RailGlyph } from './glyphs.jsx';
 import { favoriteRows, unifiedRows, paneAccounts, sameSrc, RAIL } from './panemodel.js';
 
@@ -78,6 +80,7 @@ export function Rail({ rail, onRail, more }) {
 export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profiles, profile, onProfile, onToggleAccount, onToggleFolder, onSheet,
   onRail, width, fill, scheduled = 0 }) {
   const th = useTheme();
+  const labels = useLabels();
   const rtl = direction() === 'rtl';
   const accounts = cfg.accounts.filter((a) => a.kind === 'mail');
   const shown = paneAccounts(folders, scope);
@@ -157,10 +160,11 @@ export function FolderPane({ folders, cfg, st, src, onSrc, names, scope, profile
               </View>
             ));
           })}
-          <Caption>{t('mail.categories')}</Caption>
-          {CATEGORY_COLORS.map((c, i) => (
-            <SideRow key={c} icon={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c }} />} label={categoryName(i + 1, cfg)}
-              selected={src.kind === 'unified' && src.label === i + 1} onClick={() => go({ kind: 'unified', label: i + 1 })} />
+          {/* the labels (labels.json): a click lists that label's mail in every account's Inbox */}
+          <Caption>{t('mail.labels.title')}</Caption>
+          {shownLabels(labels).map((l) => (
+            <SideRow key={l.slot} icon={<LabelGlyph icon={l.icon} color={l.color} size={13} />} label={nameOf(l)}
+              selected={src.kind === 'unified' && src.label === l.slot} onClick={() => go({ kind: 'unified', label: l.slot })} />
           ))}
         </View>
       </ScrollView>

@@ -44,6 +44,9 @@ IVal *imap_fetch_item(IVal *list, const char *key);
 /* Copies a string/atom value (NIL → "") into out; returns length. */
 size_t iv_copy(const IVal *v, char *out, size_t cap);
 /* Response code number from an "[CODE n]" atom anywhere in the response (e.g. UIDVALIDITY). */
+/* 1 when the response is a SELECT's "[PERMANENTFLAGS (… \*)]": the mailbox keeps keywords the client makes up (the
+ * labels and the pin); 0 when it carries PERMANENTFLAGS without \*; -1 when it isn't that response */
+int   imap_keywords_ok(const IResp *r);
 int   imap_code_num(const IResp *r, const char *code, unsigned long long *out);
 
 /* IMAP quoted string for a command, or a literal "{n}\r\n…" when needed. The caller frees.

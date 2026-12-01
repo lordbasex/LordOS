@@ -14,7 +14,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { AccountSetup, AccountsPanel, CertDialog, PasswordPrompt, SignInAgain, Sheet } from './Setup.jsx';
 import { toggleCollapsed } from './foldertree.js';
-import { CATEGORY_COLORS, categoryName, folderName, safeName } from './util.js';
+import { categoryName, folderName, safeName } from './util.js';
 import { Glyph, RailGlyph } from './glyphs.jsx';
 import { MessageView, ThreadItem, LinkSheet } from './Reading.jsx';
 import { MessageList, useSize } from './List.jsx';
@@ -24,6 +24,8 @@ import { FolderPane, Rail } from './Pane.jsx';
 import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
+import { useLabels, nameOf, LabelChip, labelMenuItems, LabelLumoSheet, startLabels, setMailFront } from './Labels.jsx';
+import { messageMenu, bySlot, rowMarks } from './labelsmodel.js';
 import { InboxSummarySheet } from './Lumo.jsx';
 import { LumoPanel } from './LumoPanel.jsx';
 import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
@@ -69,7 +71,10 @@ export function MailMain() {
   const prefs = useMailPrefs();
   const lumoPrefs = useMailLumo();             // Lumo: Focused / Other as taught (lumo.json)
   const tools = useTools();                  // Mail stage 7: screener, VIP, snooze, reply later, quick steps (tools.json)
-  useEffect(() => { startTools(); }, []);
+  useEffect(() => { startTools(); startLabels(); }, []);
+  // (labels) spoken alerts are for when Mail is not the window in front
+  useEffect(() => { setMailFront(focused); }, [focused]);
+  const labelsSt = useLabels();
   const [rail, setRail] = useWindowState('rail', 'mail');
   const [folders, setFolders] = useState([]);
   const [src, setSrc] = useState({ kind: 'unified', folder: 'inbox' });
@@ -413,7 +418,7 @@ export function MailMain() {
         { label: t('mail.replyAll'), disabled: !msg, onClick: act.replyAll },
         { label: t('mail.forward'), disabled: !msg, onClick: act.forward }, '-',
         { label: sel?.pinned ? t('mail.unpin') : t('mail.pin'), disabled: !sel, onClick: () => act.pin() },
-        { label: t('mail.category'), disabled: !sel, onClick: () => setSheet({ menu: 'labels' }) },
+        { label: t('mail.labels.title'), disabled: !sel, onClick: () => setSheet({ menu: 'labels' }) },
         { label: t('mail.junk'), disabled: !sel, onClick: () => act.junk() }, '-',
         { label: t('mail.later.title'), onClick: () => setSheet('later') },
         { label: t('mail.attachments.title'), onClick: () => setSheet('attachments') },
@@ -429,7 +434,7 @@ export function MailMain() {
   );
 
   const listTitle = src.kind === 'scheduled' ? t('mail.folder.scheduled') : src.kind === 'search' ? t('mail.search.results', { q: src.q }) : src.kind === 'unified'
-    ? (src.label ? categoryName(src.label, cfg) : src.filter === 'unread' ? t('mail.unread') : src.filter === 'flagged' ? t('mail.flagged')
+    ? (src.label ? nameOf(bySlot(labelsSt, src.label)) || categoryName(src.label, cfg) : src.filter === 'unread' ? t('mail.unread') : src.filter === 'flagged' ? t('mail.flagged')
       : src.folder && src.folder !== 'inbox' ? t(`mail.folder.${src.folder}`) : t('mail.unifiedInbox'))
     : folderName(acctFolders(src.acct).find((f) => f.name === src.folder) || { display: src.folder || '' });
   const tabs = prefs.focused && focusApplies(src, specialOf);
@@ -462,33 +467,47 @@ export function MailMain() {
     ...accounts.filter((a) => a.kind === 'mail').flatMap((a) => acctFolders(a.id).map((f) => ({ label: t('mail.palette.goTo', { folder: folderName(f), account: a.name || a.email }), run: () => go({ kind: 'folder', acct: a.id, folder: f.name }) }))),
   ];
 
+  // A message's actions (labelsmodel.js messageMenu: one list, in one order), drawn by the row's menu, the reading
+  // pane's "⋯" and the row's quick buttons.
+  const extraOf = (it) => ({ later: isLater(tools, it), vip: !!it.email && tools.vip.includes(String(it.email).toLowerCase()),
+    snoozed: (tools.snoozed || []).some((x) => x.acct === it.acct && x.uid === it.uid) });
+  const menuItems = (it, open = false) => {
+    const ex = extraOf(it);
+    const relabel = (slot, on) => { if (it === sel) setSel((x) => (x ? { ...x, labels: on ? [...(x.labels || []), slot] : (x.labels || []).filter((y) => y !== slot) } : x)); setListRev((v) => v + 1); };
+    const refresh = (p) => Promise.resolve(p).then(() => setListRev((v) => v + 1));
+    const made = {
+      reply: { label: t('mail.reply'), onClick: act.reply }, replyAll: { label: t('mail.replyAll'), onClick: act.replyAll }, forward: { label: t('mail.forward'), onClick: act.forward },
+      archive: { label: t('mail.archive'), onClick: () => act.archive(it) },
+      move: { label: t('mail.moveTo'), submenu: moveItems(it) },
+      // Focused / Other learns from these moves (lumo.json; lord-maild applies them to the split)
+      toFocused: { label: t('mail.lumo.toFocused', { tab: t('mail.tab.focused') }), onClick: () => { teachFocused(it.email, true); setListRev((v) => v + 1); } },
+      toOther: { label: t('mail.lumo.toOther', { tab: t('mail.tab.other') }), onClick: () => { teachFocused(it.email, false); setListRev((v) => v + 1); } },
+      flag: { label: t('mail.flag'), submenu: flagItems(it) },
+      labels: { label: t('mail.labels.title'), submenu: labelMenuItems(it, labelsSt, { onChange: relabel, onLumo: () => setSheet({ lumoLabel: [it === sel && msg ? { ...it, text: msg.text || '' } : it] }), onManage: () => openSettings('labels') }) },
+      pin: { label: t('mail.pin'), onClick: () => act.pin(it) }, unpin: { label: t('mail.unpin'), onClick: () => act.pin(it) },
+      snooze: { label: t('mail.snooze.title'), submenu: snoozeItems(it) },
+      later: { label: t('mail.later.add'), onClick: () => toggleLater(it) }, laterRemove: { label: t('mail.later.remove'), onClick: () => toggleLater(it) },
+      task: { label: t('mail.tasks.add'), onClick: () => toTask(it) },
+      note: { label: t('mail.notes.add'), onClick: () => toNote(it, it === sel && msg ? msg.text || '' : it.preview || '') },
+      markRead: { label: t('mail.msgmenu.markRead'), onClick: () => refresh(act.unread(it)) }, markUnread: { label: t('mail.msgmenu.markUnread'), onClick: () => refresh(act.unread(it)) },
+      vipAdd: { label: t('mail.msgmenu.favAdd'), onClick: () => toggleVip(it.email) }, vipRemove: { label: t('mail.msgmenu.favRemove'), onClick: () => toggleVip(it.email) },
+      steps: { label: t('mail.tools.steps'), submenu: tools.steps.map((st2) => ({ label: st2.name, onClick: () => quick(st2, it) })) },
+      screenApprove: { label: t('mail.screen.approve'), onClick: () => refresh(screen(it, true)) },
+      screenBlock: { label: t('mail.screen.block'), onClick: () => refresh(screen(it, false)) },
+      junk: { label: t('mail.msgmenu.junk'), onClick: () => act.junk(it) },
+      // the scam report of the reading pane's warning (safetymodel.js): kept on this computer, the message goes to Junk
+      scam: { label: t('mail.msgmenu.scam'), onClick: () => onSafety.report({ acct: it.acct, folder: it.folder, uid: it.uid, subject: it.subject, date: it.date, from: [{ name: it.from || '', email: it.email || '' }] }) },
+      delete: { label: t('mail.delete'), onClick: () => act.remove(it) },
+    };
+    return messageMenu(it, { open, tabs: tabs && it.email ? prefs.tab : '', vip: ex.vip, later: ex.later, steps: tools.steps.length > 0,
+      screen: !!it.email && tools.folders?.[it.acct]?.screen === it.folder, junkFolder: specialOf(it.acct, it.folder) === 'junk' })
+      .map((m) => (m === '-' ? '-' : { ...made[m.id], ...(m.danger ? { danger: true } : {}) })).filter((m) => m === '-' || m.label);
+  };
   const rowMenu = (it, e) => {
     const [x0, y0] = rootRef.current ? lord.getLayout(rootRef.current.id) : [0, 0];
-    setCtx({ x: (e?.x ?? x0) - x0, y: (e?.y ?? y0) - y0, items: [
-      { label: it.pinned ? t('mail.unpin') : t('mail.pin'), onClick: () => act.pin(it) },
-      { label: t('mail.flag'), submenu: flagItems(it) },
-      { label: t('mail.markUnread'), onClick: () => act.unread(it) },
-      { label: t('mail.category'), submenu: CATEGORY_COLORS.map((c, i) => ({ label: categoryName(i + 1, cfg), dot: c, checked: (it.labels || []).includes(i + 1), onClick: () => act.label(i + 1, it) })) },
-      { label: t('mail.moveTo'), submenu: moveItems(it) }, '-',
-      { label: t('mail.archive'), onClick: () => act.archive(it) },
-      { label: t('mail.junk'), onClick: () => act.junk(it) },
-      { label: t('mail.delete'), danger: true, onClick: () => act.remove(it) }, '-',
-      // Mail stage 7 (tools.js): snooze, reply later, VIP, quick steps and the screener's answer
-      { label: t('mail.snooze.title'), submenu: snoozeItems(it) },
-      { label: isLater(tools, it) ? t('mail.later.remove') : t('mail.later.add'), onClick: () => toggleLater(it) },
-      { label: t('mail.tasks.add'), onClick: () => toTask(it) },
-      { label: t('mail.notes.add'), onClick: () => toNote(it, it === sel && msg ? msg.text || '' : it.preview || '') },
-      ...(it.email ? [{ label: tools.vip.includes(String(it.email).toLowerCase()) ? t('mail.vip.remove') : t('mail.vip.add'), onClick: () => toggleVip(it.email) }] : []),
-      ...(tools.steps.length ? [{ label: t('mail.tools.steps'), submenu: tools.steps.map((st) => ({ label: st.name, onClick: () => quick(st, it) })) }] : []),
-      ...(it.email && tools.folders?.[it.acct]?.screen === it.folder ? ['-',
-        { label: t('mail.screen.approve'), onClick: () => screen(it, true).then(() => setListRev((v) => v + 1)) },
-        { label: t('mail.screen.block'), danger: true, onClick: () => screen(it, false).then(() => setListRev((v) => v + 1)) }] : []),
-      // Focused / Other learns from these moves (lumo.json; lord-maild applies them to the split)
-      ...(tabs && it.email ? ['-', prefs.tab === 'other'
-        ? { label: t('mail.lumo.toFocused', { tab: t('mail.tab.focused') }), onClick: () => { teachFocused(it.email, true); setListRev((v) => v + 1); } }
-        : { label: t('mail.lumo.toOther', { tab: t('mail.tab.other') }), onClick: () => { teachFocused(it.email, false); setListRev((v) => v + 1); } }] : []),
-    ] });
+    setCtx({ x: (e?.x ?? x0) - x0, y: (e?.y ?? y0) - y0, items: menuItems(it, false) });
   };
+  const onQuick = (kind, it) => (kind === 'flag' ? act.flag(it) : kind === 'pin' ? act.pin(it) : kind === 'archive' ? act.archive(it) : act.remove(it));
 
   const noAccounts = !accounts.length;
   const listCol = (style) => (
@@ -508,7 +527,7 @@ export function MailMain() {
             <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.noAccounts')}</Text>
             <Button primary label={t('mail.addAccount')} onClick={() => setSheet('setup')} />
           </View>
-        ) : src.kind === 'scheduled' ? <ScheduledList outbox={outbox} /> : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs}
+        ) : src.kind === 'scheduled' ? <ScheduledList outbox={outbox} /> : <MessageList src={src} opts={listOpts} rev={listRev} selected={selKey} api={listApi} colors={colors} prefs={prefs} labels={labelsSt} extraOf={extraOf} onQuick={onQuick}
           onSelect={(it) => { setOpened(true); return openItem(it); }} onMenu={rowMenu} />}
     </View>
   );
@@ -523,10 +542,11 @@ export function MailMain() {
               <ToolbarButton small icon="↩" title={t('mail.reply')} onClick={act.reply} />
               <ToolbarButton small icon="⇇" title={t('mail.replyAll')} onClick={act.replyAll} />
               <ToolbarButton small icon="↪" title={t('mail.forward')} onClick={act.forward} />
+              {sel ? <MenuButton small icon="⋯" title={t('mail.msgmenu.more')} items={menuItems(sel, true)} /> : null}
             </View>
             {(sel?.labels || []).length ? (
               <View style={{ flexDirection: 'row', gap: 6 }}>
-                {sel.labels.map((l) => <View key={l} style={{ paddingHorizontal: 8, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: `${CATEGORY_COLORS[l - 1]}44` }}><Text style={{ fontSize: 11, color: th.text }}>{categoryName(l, cfg)}</Text></View>)}
+                {rowMarks(sel, labelsSt).chips.map((c) => <LabelChip key={c.slot} chip={c} />)}
               </View>
             ) : null}
             {thread.length > 1 ? thread.filter((x) => !(x.folder === msg.folder && x.uid === msg.uid)).map((x) => (
@@ -592,18 +612,21 @@ export function MailMain() {
           folderNamed={(acct, name) => { const n = String(name || '').toLowerCase(); const f = acctFolders(acct).find((x) => x.name.toLowerCase() === n || String(x.display || '').toLowerCase() === n || folderName(x).toLowerCase() === n); return f?.name || ''; }}
           onOpen={(it) => { setSheet(null); openItem(it); }} />
       )}
-      {typeof sheet === 'object' && sheet?.menu === 'labels' && (
-        <Sheet width={280}>
-          <Text style={{ fontSize: 14, fontWeight: 700, color: th.text }}>{t('mail.category')}</Text>
-          {CATEGORY_COLORS.map((c, i) => (
-            <View key={c} onClick={() => { act.label(i + 1); setSheet(null); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 6 }}>
-              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: c }} />
-              <Text style={{ flex: 1, fontSize: 13, color: th.text }}>{categoryName(i + 1, cfg)}</Text>
-              {(sel?.labels || []).includes(i + 1) ? <Text style={{ color: th.accent }}>✓</Text> : null}
+      {typeof sheet === 'object' && sheet?.menu === 'labels' && sel && (
+        <Sheet width={300}>
+          <Text style={{ fontSize: 14, fontWeight: 700, color: th.text }}>{t('mail.labels.title')}</Text>
+          {labelMenuItems(sel, labelsSt, { onChange: (slot, on) => { setSel((x) => (x ? { ...x, labels: on ? [...(x.labels || []), slot] : (x.labels || []).filter((y) => y !== slot) } : x)); setListRev((v) => v + 1); } }).filter((m) => m !== '-').map((m) => (
+            <View key={m.label} onClick={m.onClick} accessibilityRole="checkbox" accessibilityLabel={m.label} accessibilityState={{ checked: !!m.checked }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: 6 }}>
+              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: m.dot }} />
+              <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{m.label}</Text>
+              {m.checked ? <Text style={{ color: th.accent }}>✓</Text> : null}
             </View>
           ))}
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Button label={t('mail.close')} onClick={() => setSheet(null)} /></View>
         </Sheet>
+      )}
+      {typeof sheet === 'object' && sheet?.lumoLabel && (
+        <LabelLumoSheet items={sheet.lumoLabel} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)} />
       )}
     </View>
   );

@@ -19,6 +19,7 @@ import { cryptoError } from './Reading.jsx';
 import { accountKeyState, howSteps, expiresSoon, shortFingerprint, shareKeyBody, isArmoredPublicKey } from './cryptomodel.js';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 import { LumoSettings } from './Lumo.jsx';
+import { LabelsSettings } from './Labels.jsx';
 import { MsSettings } from './MsSettings.jsx';
 import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
 import { Sorting, Transfer, AccountExtras } from './Tools.jsx';
@@ -39,6 +40,7 @@ export const SECTIONS = [
   { id: 'inbox', Comp: InboxCare, handsDeny: true },
   { id: 'privacy', Comp: Privacy, handsDeny: true },
   { id: 'security', Comp: Security, handsDeny: true },
+  { id: 'labels', Comp: LabelsSettings },                       // labels, what Lumo applies by itself and what is said aloud
   { id: 'lumo', Comp: LumoSettings },
   { id: 'microsoft', Comp: MsSettings, handsDeny: true },        // stage 5: Microsoft Graph (MsSettings.jsx)
   // Mail stage 7: sorting (screener, receipts, VIP, quick steps), identities and network per account, import & export

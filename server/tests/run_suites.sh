@@ -735,6 +735,7 @@ EOF
     # Mail roadmap stage 1: profiles, the folder pane, the list's sections and Mail's view file
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
+    if have node; then run "mail-labels-model-test (apps/mail/labelsmodel.js: labels, the message menu, Lumo's closed-list answer, spoken alerts)" node tests/mail_labels_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
     if have node; then run "mail-prefs-model-test (apps/mail/prefsmodel.js)" node tests/mail_prefs_model_test.mjs; fi
     if have node; then run "mail-safety-model-test (apps/mail/safetymodel.js, scam warnings)" node tests/mail_safety_model_test.mjs; fi

@@ -23,6 +23,7 @@
 #define LORD_MAIL_MAILD_H
 
 #include "focus.h"
+#include "labels.h"
 #include <pthread.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -190,16 +191,15 @@ void att_list_json_in(JBuf *b, Account *const *accts, int nacc, const char *q, i
 
 /* ---- mail cache (store.c) ---- */
 enum { F_SEEN = 1, F_FLAGGED = 2, F_ANSWERED = 4, F_DELETED = 8, F_DRAFT = 16, F_FORWARDED = 32, F_JUNK = 64,
-       F_LABEL1 = 256,              /* $label1..$label6 → F_LABEL1 << 0..5 */
+       F_LABEL1 = 256,              /* $label1..$label6 → F_LABEL1 << 0..5; the other labels: labels.h label_bit (bits 32..63) */
        F_PINNED = 1u << 14,         /* $Pinned: kept on top of its list (Mail roadmap stage 1) */
        /* from the headers when the message arrives, never from or to the server (focus.h): never cleared by FLAGS */
        F_BULK = 1u << 16, F_PRIO_HIGH = 1u << 17, F_PRIO_LOW = 1u << 18,
        F_NOAUTO = 1u << 19          /* (stage 6) asks for no automatic reply (focus.h FOCUS_NOAUTO) */ };
-#define F_LABELS (63u << 8)
 
 typedef struct {
     uint32_t uid;
-    uint32_t flags;
+    uint64_t flags;                 /* F_*, and the labels' bits (labels.h) */
     int64_t date;
     uint32_t size;
     uint16_t att;                   /* has attachments */

@@ -35,6 +35,7 @@ typedef struct {
     char caps[4096];
     int idle, condstore, move, uidplus, literalplus, special_use, sasl_ir, auth_plain;
     char selected[512];
+    int keywords;                   /* the selected mailbox keeps the labels' and the pin's keywords (PERMANENTFLAGS \*) */
     uint32_t exists;
     char text[512];                 /* text of the last tagged reply */
     char code[128];                 /* [CODE] of the last tagged reply */
@@ -406,8 +407,15 @@ static int sync_folder_list(Imap *im) {
 
 /* ---- messages ---- */
 
-static uint32_t parse_flags(const IVal *list) {
-    uint32_t f = 0;
+/* The flags the server owns: when the mailbox keeps no keywords (Outlook.com), the labels and the pin are this
+ * computer's own and a FLAGS from the server never clears them. */
+static uint64_t server_flags_mask(const Imap *im) {
+    uint64_t m = F_SEEN | F_FLAGGED | F_ANSWERED | F_DELETED | F_DRAFT | F_FORWARDED | F_JUNK;
+    return im->keywords ? m | F_LABELS | F_PINNED : m;
+}
+
+static uint64_t parse_flags(const IVal *list) {
+    uint64_t f = 0;
     for (const IVal *k = list && list->type == IV_LIST ? list->kid : NULL; k; k = k->next) {
         if (iv_is(k, "\\Seen")) f |= F_SEEN;
         else if (iv_is(k, "\\Flagged")) f |= F_FLAGGED;
@@ -417,7 +425,7 @@ static uint32_t parse_flags(const IVal *list) {
         else if (iv_is(k, "$Forwarded") || iv_is(k, "Forwarded")) f |= F_FORWARDED;
         else if (iv_is(k, "$Junk") || iv_is(k, "Junk")) f |= F_JUNK;
         else if (iv_is(k, "$Pinned")) f |= F_PINNED;
-        else if (k->type == IV_ATOM && k->n == 7 && !strncasecmp(k->s, "$label", 6) && k->s[6] >= '1' && k->s[6] <= '6') f |= F_LABEL1 << (k->s[6] - '1');
+        else if (k->type == IV_ATOM && k->n >= 7 && k->s[0] == '$') f |= label_bit(label_slot(k->s, k->n));
     }
     return f;
 }
@@ -462,7 +470,8 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
         pthread_mutex_lock(&G);
         Msg *m = store_msg(fc->f, uid);
         if (m && flags) {
-            uint32_t nf = (m->flags & ~(uint32_t)(F_SEEN | F_FLAGGED | F_ANSWERED | F_DELETED | F_DRAFT | F_FORWARDED | F_JUNK | F_LABELS | F_PINNED)) | parse_flags(flags);
+            uint64_t own = server_flags_mask(im);
+            uint64_t nf = (m->flags & ~own) | (parse_flags(flags) & own);
             if (nf != m->flags) {
                 if ((nf ^ m->flags) & F_SEEN) fc->f->unread += (nf & F_SEEN) ? -1 : 1;
                 m->flags = nf;
@@ -519,7 +528,10 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
     m.from_name = from_name; m.from_email = from_email; m.to = to; m.cc = cc; m.subject = subject;
     m.msgid = msgid; m.inreplyto = irt; m.refs = refs ? refs : (char *)""; m.preview = preview;
     pthread_mutex_lock(&G);
-    int is_new = !store_msg(fc->f, uid);
+    const Msg *had = store_msg(fc->f, uid);
+    int is_new = !had;
+    /* a message we already had keeps the labels and the pin that are only this computer's */
+    if (had) { uint64_t loc = (F_LABELS | F_PINNED) & ~server_flags_mask(im); m.flags = (m.flags & ~loc) | (had->flags & loc); }
     store_add(fc->a, fc->f, &m);
     fc->added++;
     pthread_mutex_unlock(&G);
@@ -572,9 +584,10 @@ static int cmp_u32(const void *a, const void *b) { uint32_t x = *(const uint32_t
 typedef struct { uint32_t uidvalidity, uidnext; uint64_t hms; int nomodseq; } SelInfo;
 
 static void on_select(Imap *im, IResp *r, void *u) {
-    (void)im;
     SelInfo *si = u;
     unsigned long long v;
+    int kw = imap_keywords_ok(r);
+    if (kw >= 0) im->keywords = kw;
     if (imap_code_num(r, "UIDVALIDITY", &v)) si->uidvalidity = (uint32_t)v;
     if (imap_code_num(r, "UIDNEXT", &v)) si->uidnext = (uint32_t)v;
     if (imap_code_num(r, "HIGHESTMODSEQ", &v)) si->hms = v;
@@ -590,6 +603,7 @@ static int select_folder(Imap *im, const char *name, SelInfo *si, int readonly) 
     char *q = imap_quote(name, im->literalplus, &lit);
     if (!q) return -1;
     im->exists = 0;
+    im->keywords = 0;               /* until this mailbox's PERMANENTFLAGS says \* */
     int r = cmd(im, on_select, si, "%s %s%s", readonly ? "EXAMINE" : "SELECT", q, im->condstore ? " (CONDSTORE)" : "");
     free(q);
     if (r == 0) snprintf(im->selected, sizeof im->selected, "%s", name);
@@ -781,19 +795,25 @@ static int imp_append(void *u, const char *msg, size_t ml) {
 static const char *flag_atom(const char *n) {
     static const struct { const char *n, *a; } t[] = {
         { "seen", "\\Seen" }, { "flagged", "\\Flagged" }, { "answered", "\\Answered" }, { "forwarded", "$Forwarded" }, { "junk", "$Junk" },
-        { "label1", "$label1" }, { "label2", "$label2" }, { "label3", "$label3" }, { "label4", "$label4" }, { "label5", "$label5" }, { "label6", "$label6" },
         { "pinned", "$Pinned" },
     };
     for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) if (!strcmp(n, t[i].n)) return t[i].a;
     return NULL;
 }
 
-static void flags_text(const JVal *arr, char *out, size_t cap) {
+/* The flags of a request as IMAP atoms. keywords 0: the mailbox keeps none, so the labels and the pin stay out (they
+ * are kept on this computer: maild.c already set them in the store). */
+static void flags_text(const JVal *arr, char *out, size_t cap, int keywords) {
     size_t o = 0;
     out[0] = 0;
     for (const JVal *x = arr && arr->type == J_ARR ? arr->kid : NULL; x; x = x->next) {
-        const char *a = x->type == J_STR ? flag_atom(x->str) : NULL;
-        if (a && o + strlen(a) + 2 < cap) o += (size_t)snprintf(out + o, cap - o, "%s%s", o ? " " : "", a);
+        if (x->type != J_STR) continue;
+        char lab[16];
+        const char *a = flag_atom(x->str);
+        int k = a ? 0 : label_slot(x->str, strlen(x->str));
+        if (k) { snprintf(lab, sizeof lab, "$label%d", k); a = lab; }
+        if (!a || (!keywords && (k || !strcmp(a, "$Pinned")))) continue;
+        if (o + strlen(a) + 2 < cap) o += (size_t)snprintf(out + o, cap - o, "%s%s", o ? " " : "", a);
     }
 }
 
@@ -996,14 +1016,14 @@ static void run_job(Imap *im, Job *j) {
         Folder *f = store_folder(a, j->folder, 0);
         pthread_mutex_unlock(&G);
         if (!f) { if (j->req) reply_err(j->req, "no-folder", ""); break; }
-        char add[256], rem[256];
-        flags_text(json_get(args, "add"), add, sizeof add);
-        flags_text(json_get(args, "remove"), rem, sizeof rem);
+        char add[512], rem[512];
         qsort(j->uids, (size_t)j->nuids, sizeof *j->uids, cmp_u32);
         char *set = malloc((size_t)j->nuids * 12 + 16);
         if (!set) break;
         imap_uidset(j->uids, (size_t)j->nuids, set, (size_t)j->nuids * 12 + 16);
         r = select_folder(im, f->name, NULL, 0);
+        flags_text(json_get(args, "add"), add, sizeof add, im->keywords);
+        flags_text(json_get(args, "remove"), rem, sizeof rem, im->keywords);
         if (!r && add[0]) r = cmd(im, NULL, NULL, "UID STORE %s +FLAGS.SILENT (%s)", set, add);
         if (!r && rem[0]) r = cmd(im, NULL, NULL, "UID STORE %s -FLAGS.SILENT (%s)", set, rem);
         free(set);
