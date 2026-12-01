@@ -49,7 +49,7 @@ int mailimp_run(const char *helper, int fmt, uint64_t cursor, uint64_t max, int 
     /* never reopened (a reopen could read what the sender couldn't): an ordinary read descriptor, duplicated; the
      * helper maps it, so the shared offset doesn't matter */
     int fl = fcntl(file_fd, F_GETFL);
-    if (fl < 0 || (fl & O_PATH) || (fl & O_ACCMODE) == O_WRONLY) { snprintf(ans->error, sizeof ans->error, "request"); return -1; }
+    if (fl < 0 || (fl & O_PATH) || (fl & O_ACCMODE) != O_RDONLY) { snprintf(ans->error, sizeof ans->error, "request"); return -1; }
     int ro = fcntl(file_fd, F_DUPFD_CLOEXEC, 3);
     if (ro < 0) return -1;
     int out = memfd_create("lord-mailimport-out", MFD_CLOEXEC | MFD_ALLOW_SEALING);

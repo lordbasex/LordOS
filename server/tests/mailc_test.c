@@ -185,11 +185,21 @@ int main(void) {
         int f1 = mkstemp(p1), f2 = mkstemp(p2);
         CHECK(f1 >= 0 && f2 >= 0);
         CHECK(!mail_import_known(f1));
-        mail_import_note(f1);
+        mail_import_note(f1);                   /* mkstemp's descriptor can write: never noted */
         int r1 = open(p1, O_RDONLY | O_CLOEXEC), pa = open(p1, O_PATH | O_CLOEXEC);
+        CHECK(!mail_import_known(r1));
+        mail_import_note(r1);
         CHECK(mail_import_known(r1));
         CHECK(!mail_import_known(pa));
         CHECK(!mail_import_known(f2));
+        int rw = open(p1, O_RDWR | O_CLOEXEC);
+        int own = mail_import_take(rw);         /* a writable copy from lord-maild: lord-server's own read-only one */
+        CHECK(own >= 0 && (fcntl(own, F_GETFL) & O_ACCMODE) == O_RDONLY);
+        if (own >= 0) close(own);
+        mail_import_note(rw);                   /* a writable descriptor is never noted */
+        mail_import_note(pa);                   /* nor an O_PATH one */
+        CHECK(!mail_import_known(f2));
+        close(rw);
         close(r1); close(pa); close(f1); close(f2); unlink(p1); unlink(p2);
     }
     {

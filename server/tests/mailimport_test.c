@@ -352,6 +352,9 @@ static void helper(const char *path) {
             int op = open(path, O_PATH | O_CLOEXEC), wo = open(path, O_WRONLY | O_CLOEXEC);
             CHECK(op >= 0 && mailimp_run(path_or(path), MI_MBOX, 0, 1000, op, &a, &frames) && !strcmp(a.error, "request") && frames < 0, "O_PATH fd refused");
             CHECK(wo >= 0 && mailimp_run(path_or(path), MI_MBOX, 0, 1000, wo, &a, &frames) && !strcmp(a.error, "request"), "write-only fd refused");
+            int rw = open(path, O_RDWR | O_CLOEXEC);
+            CHECK(rw >= 0 && mailimp_run(path_or(path), MI_MBOX, 0, 1000, rw, &a, &frames) && !strcmp(a.error, "request"), "read-write fd refused");
+            if (rw >= 0) close(rw);
             if (op >= 0) close(op);
             if (wo >= 0) close(wo);
         }

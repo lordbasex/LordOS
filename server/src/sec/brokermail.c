@@ -168,14 +168,14 @@ static int file_ok(int fd) {
 static int import_ok(int fd) {
     struct stat st;
     int fl = fcntl(fd, F_GETFL);
-    if (fl < 0 || (fl & O_ACCMODE) == O_WRONLY || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > ((off_t)64 << 30)) return 0;
+    if (fl < 0 || (fl & O_PATH) || (fl & O_ACCMODE) != O_RDONLY || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size > ((off_t)64 << 30)) return 0;
     return 1;
 }
 
 static int export_ok(int fd) {
     struct stat st;
     int fl = fcntl(fd, F_GETFL);
-    return fl >= 0 && (fl & O_ACCMODE) != O_RDONLY && !fstat(fd, &st) && S_ISREG(st.st_mode);
+    return fl >= 0 && !(fl & O_PATH) && (fl & O_ACCMODE) != O_RDONLY && !fstat(fd, &st) && S_ISREG(st.st_mode);
 }
 
 static int ensure_owner(int conn, int fd, int role) {

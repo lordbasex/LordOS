@@ -93,5 +93,6 @@ int   mail_account_info(const char *id, MailAcctInfo *out);
 /* Mail stage 7: the files handed to an "import" request (mail_request_as notes them); MR_IMPORT runs only on one of them */
 void  mail_import_note(int fd);
 int   mail_import_known(int fd);
+int   mail_import_take(int fd);              /* lord-server's own read-only copy of that file, or -1 */
 
 #endif
