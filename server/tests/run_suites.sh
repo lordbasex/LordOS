@@ -1119,6 +1119,8 @@ EOF
         run "mail-compose-scene (apps/mail/Compose.jsx, RichEditor.jsx, Scheduled.jsx, SettingsWrite.jsx)" node tests/textfield_menu_test.mjs mail_compose_scene.mjs
         # (0.8.9.6.4~ws196) a second press in Mail's body took the keys from it: Backspace, Delete and typing over a selection
         run "mail-editor-keys-scene (sdk/components.jsx keepTextFocus, apps/mail/RichEditor.jsx, BodyEditor.jsx)" node tests/textfield_menu_test.mjs mail_editor_keys_scene.mjs
+        # (the compose ribbon) tables in Mail's rich text editor, the new formats, the format painter and a picture's description
+        run "mail-editor-table-scene (apps/mail/RichEditor.jsx, richdoc.js)" node tests/textfield_menu_test.mjs mail_editor_table_scene.mjs
         # a draft never loses text: the copy on this computer, the server, a failed save, closing, what Mail offers when it opens
         run "mail-draft-scene (apps/mail/Compose.jsx, Recovered.jsx, draftstore.js)" node tests/textfield_menu_test.mjs mail_draft_scene.mjs
         run "mail-draw-scene (apps/mail/DrawCanvas.jsx, ribbon/draw.jsx: the drawing canvas)" node tests/textfield_menu_test.mjs mail_draw_scene.mjs
