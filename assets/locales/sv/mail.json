@@ -848,7 +848,6 @@
   "cloud.until": "(länken gäller till {date})",
   "lumo.prepSearch": "Sök i Filer och Anteckningar",
   "lumo.prepSearchFailed": "Sökningen slutfördes inte ({code}).",
-  "lumo.prepPick": "Välj vad Lumo får läsa:",
   "lumo.prepNoHits": "Inget hittades i dina filer eller anteckningar.",
   "lumo.prepPrepare": "Förbered med Lumo",
   "lumo.prepFailed": "Lumo kunde inte förbereda mötet."

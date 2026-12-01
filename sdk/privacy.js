@@ -91,6 +91,9 @@ if (typeof globalThis !== 'undefined') {
         if (typeof globalThis.__lordApplyAppMenus === 'function') globalThis.__lordApplyAppMenus(data.app);
       } else if (kind === 'pick') {
         if (typeof globalThis.__lordBrokerPick === 'function') globalThis.__lordBrokerPick(data.reqid, data.app, data.save, data.suggest);
+      } else if (kind === 'mailpick') {
+        // Mail's local search (meeting prep): lord-server's hits for the person to tick, in the shell's own sheet (mailpick.jsx)
+        if (typeof globalThis.__lordMailPick === 'function') globalThis.__lordMailPick(data);
       } else if (kind === 'mailopen' || kind === 'launch') {
         // an isolated system app asked the session to open an attachment or another app; lord-server
         // checked it (sec/brokermail.c), sdk/sysopen.js does it

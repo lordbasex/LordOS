@@ -848,7 +848,6 @@
   "cloud.until": "(لنک {date} تک درست ہے)",
   "lumo.prepSearch": "فائلوں اور نوٹس میں تلاش کریں",
   "lumo.prepSearchFailed": "تلاش مکمل نہیں ہوئی ({code})۔",
-  "lumo.prepPick": "منتخب کریں کہ Lumo کیا پڑھ سکتا ہے:",
   "lumo.prepNoHits": "آپ کی فائلوں یا نوٹس میں کچھ نہیں ملا۔",
   "lumo.prepPrepare": "Lumo کے ساتھ تیاری کریں",
   "lumo.prepFailed": "Lumo میٹنگ کی تیاری نہیں کر سکا۔"

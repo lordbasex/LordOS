@@ -69,6 +69,14 @@ int main(void) {
     CHECK(mx_folder_ok("a/b/c/d/e/f"), "six deep");
     CHECK(!mx_folder_ok(NULL), "NULL");
 
+    /* a path the session's Mail may share */
+    CHECK(mx_path_plain("/home/u/Docs/report.pdf"), "a plain path");
+    CHECK(!mx_path_plain("/home/u/.config/lordos/settings.json"), "a dot-folder on the way");
+    CHECK(!mx_path_plain("/home/u/.local/share/lordos/mail/accounts.json"), "Mail's own data");
+    CHECK(!mx_path_plain("/home/u/Docs/.hidden"), "a dot-file");
+    CHECK(!mx_path_plain("/home/u/.ssh/id_ed25519"), "~/.ssh");
+    CHECK(!mx_path_plain("relative/x") && !mx_path_plain(NULL) && !mx_path_plain("/a//b"), "not a resolved path");
+
     /* names */
     char nm[MX_NAME_MAX + 1];
     mx_name_clean("report.pdf", nm, sizeof nm);

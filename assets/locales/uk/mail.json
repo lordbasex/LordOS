@@ -860,7 +860,6 @@
   "cloud.until": "(посилання дійсне до {date})",
   "lumo.prepSearch": "Шукати у Файлах і Нотатках",
   "lumo.prepSearchFailed": "Пошук не завершено ({code}).",
-  "lumo.prepPick": "Виберіть, що може прочитати Lumo:",
   "lumo.prepNoHits": "У ваших файлах і нотатках нічого не знайдено.",
   "lumo.prepPrepare": "Підготувати з Lumo",
   "lumo.prepFailed": "Lumo не вдалося підготувати зустріч."

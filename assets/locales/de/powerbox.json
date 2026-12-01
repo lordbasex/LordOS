@@ -6,5 +6,9 @@
   "cancel": "Abbrechen",
   "up": "Nach oben",
   "name": "Name",
-  "folder": "Ordner"
+  "folder": "Ordner",
+  "pick.title": "{app} hat deine Dateien nach „{query}“ durchsucht",
+  "pick.body": "Markiere, was {app} lesen darf. Es erhält nur die hier markierten Namen und Auszüge, nichts vom Rest.",
+  "pick.none": "Nichts gefunden. {app} erfährt nichts weiter.",
+  "pick.share": "Auswahl teilen ({count})"
 }

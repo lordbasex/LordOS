@@ -836,7 +836,6 @@
   "cloud.until": "(liên kết có hiệu lực đến {date})",
   "lumo.prepSearch": "Tìm trong Tệp và Ghi chú",
   "lumo.prepSearchFailed": "Tìm kiếm chưa hoàn tất ({code}).",
-  "lumo.prepPick": "Chọn những gì Lumo được đọc:",
   "lumo.prepNoHits": "Không tìm thấy gì trong tệp hoặc ghi chú của bạn.",
   "lumo.prepPrepare": "Chuẩn bị với Lumo",
   "lumo.prepFailed": "Lumo không thể chuẩn bị cuộc họp."

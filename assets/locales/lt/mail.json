@@ -860,7 +860,6 @@
   "cloud.until": "(nuoroda galioja iki {date})",
   "lumo.prepSearch": "Ieškoti Failuose ir Užrašuose",
   "lumo.prepSearchFailed": "Paieška nebaigta ({code}).",
-  "lumo.prepPick": "Pasirinkite, ką Lumo gali skaityti:",
   "lumo.prepNoHits": "Jūsų failuose ar užrašuose nieko nerasta.",
   "lumo.prepPrepare": "Paruošti su Lumo",
   "lumo.prepFailed": "Lumo nepavyko paruošti susitikimo."

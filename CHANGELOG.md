@@ -38,11 +38,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     for the isolated Mail (`cloudlink`; one read-only file Mail holds; refused on an AI agent's input); no new network destination.
   - **Meeting prep across Files and Notes** (approved the same day): Search Files and Notes finds names and short excerpts in the
     home folder (no symlink, dot-folder, `Machines` or other filesystem; Files' protected folders left out; at most 20,000 files and
-    30 hits); only what the person ticks goes into Lumo's local summary. A closed broker verb (`localsearch`).
+    30 hits). What it finds is shown by the session itself, in its own sheet (like the system file dialog), never by Mail: Mail
+    gets only the name and excerpt of the hits the person ticks there, and nothing when the sheet is cancelled. A closed broker
+    verb (`localsearch`), one search at a time, one every three seconds.
   - **The screener, blocked senders, the receipts box and Snooze now work while Mail is closed:** lord-maild keeps Mail's lists in its
     sealed cache and sorts the Inbox's new mail and wakes snoozed messages itself (`server/src/mail/toolsd.c`, the rules in C in
     `toolsp.c`).
-  - Tests: `build/mailx-test` (64 checks), `build/toolsp-test` (23), `build/attlist-test` (14, the attachments browser's list), 16
+  - Tests: `build/mailx-test` (70 checks), `build/mailxjobs-test` (22), `build/toolsp-test` (23), `build/attlist-test` (14, the attachments browser's list), 16
     new cases in `build/brokermail-test`, and meeting prep's text in `mail-tools-model-test`.
   - Not done: phone alerts (declined); ANSI and 4K PST files and PST "cyclic" encryption are refused with a clear error.
 

@@ -836,7 +836,6 @@
   "cloud.until": "（链接有效期至 {date}）",
   "lumo.prepSearch": "在文件和备忘录中搜索",
   "lumo.prepSearchFailed": "搜索未完成（{code}）。",
-  "lumo.prepPick": "选择 Lumo 可以读取的内容：",
   "lumo.prepNoHits": "在你的文件或备忘录中没有找到任何内容。",
   "lumo.prepPrepare": "用 Lumo 准备",
   "lumo.prepFailed": "Lumo 无法准备会议。"

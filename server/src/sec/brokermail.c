@@ -427,7 +427,10 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
         free(a);
         return;
     }
-    if (!strcmp(verb, "localsearch")) {             /* Mail stage 7, meeting prep: rest = the query (≤ 200 bytes) */
+    /* Mail stage 7, meeting prep: rest = the query (≤ 200 bytes). The hits never come back here: lord-server shows them
+     * to the person in the session's own sheet (mail/mailxjobs.c, sdk/mailpick.jsx), and "xtake" answers only the name and
+     * excerpt of the ones ticked there. One search and sheet at a time per connection, one every few seconds */
+    if (!strcmp(verb, "localsearch")) {
         if (brokersrv_hands_owns()) {
             fprintf(stderr, "broker: %s: local search refused (an AI agent's input, Hands)\n", app);
             reply_code(fd, reqid, "hands.refused");

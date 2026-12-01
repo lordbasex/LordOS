@@ -848,7 +848,6 @@
   "cloud.until": "(ο σύνδεσμος ισχύει έως {date})",
   "lumo.prepSearch": "Αναζήτηση σε Αρχεία και Σημειώσεις",
   "lumo.prepSearchFailed": "Η αναζήτηση δεν ολοκληρώθηκε ({code}).",
-  "lumo.prepPick": "Επιλέξτε τι μπορεί να διαβάσει ο Lumo:",
   "lumo.prepNoHits": "Δεν βρέθηκε τίποτα στα αρχεία ή στις σημειώσεις σας.",
   "lumo.prepPrepare": "Προετοιμασία με τον Lumo",
   "lumo.prepFailed": "Ο Lumo δεν μπόρεσε να προετοιμάσει τη συνάντηση."

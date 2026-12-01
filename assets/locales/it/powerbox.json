@@ -6,5 +6,9 @@
   "cancel": "Annulla",
   "up": "Su",
   "name": "Nome",
-  "folder": "Cartella"
+  "folder": "Cartella",
+  "pick.title": "{app} ha cercato «{query}» nei tuoi file",
+  "pick.body": "Seleziona ciò che {app} può leggere. Riceve solo i nomi e gli estratti selezionati qui, nulla del resto.",
+  "pick.none": "Non è stato trovato nulla. A {app} non viene detto altro.",
+  "pick.share": "Condividi selezionati ({count})"
 }

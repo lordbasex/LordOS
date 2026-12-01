@@ -848,7 +848,6 @@
   "cloud.until": "(keçid {date} tarixinədək etibarlıdır)",
   "lumo.prepSearch": "Fayllar və Qeydlərdə axtar",
   "lumo.prepSearchFailed": "Axtarış tamamlanmadı ({code}).",
-  "lumo.prepPick": "Lumo-nun nəyi oxuya biləcəyini seçin:",
   "lumo.prepNoHits": "Fayllarınızda və ya qeydlərinizdə heç nə tapılmadı.",
   "lumo.prepPrepare": "Lumo ilə hazırla",
   "lumo.prepFailed": "Lumo görüşü hazırlaya bilmədi."

@@ -836,7 +836,6 @@
   "cloud.until": "(링크 유효 기간: {date}까지)",
   "lumo.prepSearch": "파일 및 메모에서 검색",
   "lumo.prepSearchFailed": "검색이 끝나지 않았습니다({code}).",
-  "lumo.prepPick": "Lumo가 읽을 수 있는 항목을 선택하세요:",
   "lumo.prepNoHits": "파일이나 메모에서 아무것도 찾지 못했습니다.",
   "lumo.prepPrepare": "Lumo로 준비",
   "lumo.prepFailed": "Lumo가 회의를 준비하지 못했습니다."

@@ -848,7 +848,6 @@
   "cloud.until": "(връзката е валидна до {date})",
   "lumo.prepSearch": "Търсене във Файлове и Бележки",
   "lumo.prepSearchFailed": "Търсенето не завърши ({code}).",
-  "lumo.prepPick": "Изберете какво може да чете Lumo:",
   "lumo.prepNoHits": "Нищо не е намерено във файловете или бележките ви.",
   "lumo.prepPrepare": "Подготовка с Lumo",
   "lumo.prepFailed": "Lumo не успя да подготви срещата."

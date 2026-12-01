@@ -896,7 +896,6 @@
   "cloud.until": "(الرابط صالح حتى {date})",
   "lumo.prepSearch": "البحث في الملفات والملاحظات",
   "lumo.prepSearchFailed": "لم يكتمل البحث ({code}).",
-  "lumo.prepPick": "اختر ما يمكن لـ Lumo قراءته:",
   "lumo.prepNoHits": "لم يُعثر على شيء في ملفاتك أو ملاحظاتك.",
   "lumo.prepPrepare": "التحضير مع Lumo",
   "lumo.prepFailed": "تعذّر على Lumo تحضير الاجتماع."

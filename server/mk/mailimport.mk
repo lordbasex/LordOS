@@ -41,3 +41,9 @@ build/toolsp-test: tests/toolsp_test.c src/mail/toolsp.c src/mail/toolsp.h src/m
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/toolsp_test.c src/mail/toolsp.c src/mail/focus.c src/mail/mime.c -lm
 	./$@ || { rm -f $@; exit 1; }
 test: build/toolsp-test
+# Mail stage 7's local search: the hits stay in lord-server until the person ticks them in the session's own sheet
+build/mailxjobs-test: tests/mailxjobs_test.c src/mail/mailxjobs.c src/mail/mailx.c src/mail/mailxjobs.h src/mail/mailx.h src/cloud/cloud_pure.c src/doc/wire.c src/sec/json.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/mailxjobs_test.c src/mail/mailxjobs.c src/mail/mailx.c src/cloud/cloud_pure.c src/doc/wire.c src/sec/json.c -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+test: build/mailxjobs-test

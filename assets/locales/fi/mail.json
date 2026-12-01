@@ -848,7 +848,6 @@
   "cloud.until": "(linkki voimassa {date} asti)",
   "lumo.prepSearch": "Hae Tiedostoista ja Muistiinpanoista",
   "lumo.prepSearchFailed": "Haku ei valmistunut ({code}).",
-  "lumo.prepPick": "Valitse, mitä Lumo saa lukea:",
   "lumo.prepNoHits": "Tiedostoistasi tai muistiinpanoistasi ei löytynyt mitään.",
   "lumo.prepPrepare": "Valmistele Lumon kanssa",
   "lumo.prepFailed": "Lumo ei voinut valmistella kokousta."

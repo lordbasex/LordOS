@@ -848,7 +848,6 @@
   "cloud.until": "(লিংক {date} পর্যন্ত বৈধ)",
   "lumo.prepSearch": "ফাইল ও নোটে খুঁজুন",
   "lumo.prepSearchFailed": "খোঁজা শেষ হয়নি ({code})।",
-  "lumo.prepPick": "Lumo কী পড়তে পারবে তা বেছে নিন:",
   "lumo.prepNoHits": "আপনার ফাইল বা নোটে কিছু পাওয়া যায়নি।",
   "lumo.prepPrepare": "Lumo-র সাথে প্রস্তুত করুন",
   "lumo.prepFailed": "Lumo মিটিং প্রস্তুত করতে পারেনি।"

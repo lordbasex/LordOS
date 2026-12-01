@@ -836,7 +836,6 @@
   "cloud.until": "（リンクの有効期限: {date}）",
   "lumo.prepSearch": "ファイルとメモを検索",
   "lumo.prepSearchFailed": "検索が完了しませんでした（{code}）。",
-  "lumo.prepPick": "Lumoが読めるものを選んでください:",
   "lumo.prepNoHits": "ファイルやメモに見つかりませんでした。",
   "lumo.prepPrepare": "Lumoで準備",
   "lumo.prepFailed": "Lumoは会議を準備できませんでした。"

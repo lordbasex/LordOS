@@ -848,7 +848,6 @@
   "cloud.until": "(may bisa ang link hanggang {date})",
   "lumo.prepSearch": "Maghanap sa Mga File at Tala",
   "lumo.prepSearchFailed": "Hindi natapos ang paghahanap ({code}).",
-  "lumo.prepPick": "Piliin kung ano ang puwedeng basahin ni Lumo:",
   "lumo.prepNoHits": "Walang nakita sa iyong mga file o tala.",
   "lumo.prepPrepare": "Ihanda kasama si Lumo",
   "lumo.prepFailed": "Hindi naihanda ni Lumo ang pulong."

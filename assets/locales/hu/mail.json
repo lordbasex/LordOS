@@ -848,7 +848,6 @@
   "cloud.until": "(a hivatkozás érvényes: {date})",
   "lumo.prepSearch": "Keresés a Fájlokban és a Jegyzetekben",
   "lumo.prepSearchFailed": "A keresés nem fejeződött be ({code}).",
-  "lumo.prepPick": "Válaszd ki, mit olvashat Lumo:",
   "lumo.prepNoHits": "Semmi sem található a fájljaidban vagy a jegyzeteidben.",
   "lumo.prepPrepare": "Előkészítés Lumóval",
   "lumo.prepFailed": "Lumo nem tudta előkészíteni a megbeszélést."

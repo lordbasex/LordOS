@@ -848,7 +848,6 @@
   "cloud.until": "(link geldig tot {date})",
   "lumo.prepSearch": "Zoeken in Bestanden en Notities",
   "lumo.prepSearchFailed": "De zoekopdracht is niet voltooid ({code}).",
-  "lumo.prepPick": "Kies wat Lumo mag lezen:",
   "lumo.prepNoHits": "Niets gevonden in je bestanden of notities.",
   "lumo.prepPrepare": "Voorbereiden met Lumo",
   "lumo.prepFailed": "Lumo kon de vergadering niet voorbereiden."

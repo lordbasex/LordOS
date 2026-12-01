@@ -28,6 +28,10 @@ int mx_folder_ok(const char *folder);
  * "attachment" when nothing is left. Always writes a valid name */
 void mx_name_clean(const char *in, char *out, size_t n);
 
+/* a resolved path the session's Mail may share: absolute, with no part that starts with '.' (no dot-file, no ~/.config,
+ * ~/.local or ~/.cache: LordOS's and Mail's own settings, data and caches live there). 1 if so */
+int mx_path_plain(const char *real);
+
 /* copies src (a read-only regular file, read from offset 0, at most max bytes) into root/folder/name, making the folders
  * (mode 0700) and never following a symlink; a name already there gets " (2)", " (3)"… before its extension (never
  * overwritten). rel gets "folder/final name". 0, or -1 with a short code: "badFolder", "badFile", "tooLarge",

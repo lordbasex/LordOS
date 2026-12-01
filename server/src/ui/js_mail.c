@@ -33,6 +33,7 @@
 #include "../sec/json.h"
 #include "../fsops.h"
 #include "../mail/mailxjobs.h"
+#include "../mail/mailx.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -303,14 +304,16 @@ static JSValue f_cloud_accounts(JSContext *c, JSValueConst t, int argc, JSValueC
     free(a);
     return v;
 }
-/* a read-only fd of real (resolved, a regular file inside the user's roots or under the cache's att/), or -1 */
+/* a read-only fd of real (resolved, a regular file), or -1. The person's own file: inside the user's roots, readable by
+ * Files' rules, not in a protected folder and with no dot-file or dot-folder on its path (settings, LordOS's and Mail's
+ * data and caches, the vault); or Mail's own cached attachment under the cache's att/ */
 static int x_open_ro(const char *path, int att) {
     char real[PATH_MAX], base[PATH_MAX + 8];
     if (!path || !realpath(path, real)) return -1;
     if (att) {
         char cache[PATH_MAX];
         if (!realpath(mail_cache_path(), cache) || snprintf(base, sizeof base, "%s/att/", cache) >= (int)sizeof base || strncmp(real, base, strlen(base))) return -1;
-    } else if (!fsops_allowed(real)) return -1;
+    } else if (!fsops_allowed(real) || !fsops_readable(real) || fsops_protected_resolved(real) || !mx_path_plain(real)) return -1;
     int f = open(real, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     struct stat st;
     if (f >= 0 && (fstat(f, &st) || !S_ISREG(st.st_mode))) { close(f); f = -1; }
@@ -351,6 +354,30 @@ static JSValue f_local_search(JSContext *c, JSValueConst t, int argc, JSValueCon
     if (q) JS_FreeCString(c, q);
     return x_id(c, id, code);
 }
+/* localPickResolve(id, [indices] | null): the person's answer in the session's own sheet for a local search (sdk/mailpick.jsx,
+ * the "mailpick" shell event): only the ticked hits are answered to Mail; null cancels. Never on an AI agent's input */
+static JSValue f_local_pick_resolve(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (argc < 1 || JS_ToInt32(c, &id, argv[0])) return JS_FALSE;
+    if (hands_agent_owns_input()) return JS_FALSE;
+    int idx[64], n = 0;
+    int cancelled = argc < 2 || !JS_IsArray(c, argv[1]);
+    if (!cancelled) {
+        int32_t len = 0;
+        JSValue lv = JS_GetPropertyStr(c, argv[1], "length");
+        JS_ToInt32(c, &len, lv);
+        JS_FreeValue(c, lv);
+        for (int i = 0; i < len && n < 64; i++) {
+            JSValue e = JS_GetPropertyUint32(c, argv[1], (uint32_t)i);
+            int32_t v = -1;
+            if (JS_IsNumber(e) && !JS_ToInt32(c, &v, e) && v >= 0) idx[n++] = v;
+            JS_FreeValue(c, e);
+        }
+    }
+    mailx_pick_resolve(id, idx, n, cancelled);
+    return JS_TRUE;
+}
 static JSValue f_job_take(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t id = 0;
@@ -380,6 +407,7 @@ static const JSCFunctionListEntry mail_funcs[] = {
     JS_CFUNC_DEF("cloudLink", 2, f_cloud_link),
     JS_CFUNC_DEF("localSearch", 1, f_local_search),
     JS_CFUNC_DEF("jobTake", 1, f_job_take),
+    JS_CFUNC_DEF("localPickResolve", 2, f_local_pick_resolve),
 };
 
 void js_mail_register(JSContext *c, JSValue lord) {

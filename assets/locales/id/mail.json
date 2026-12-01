@@ -836,7 +836,6 @@
   "cloud.until": "(tautan berlaku sampai {date})",
   "lumo.prepSearch": "Cari di File dan Catatan",
   "lumo.prepSearchFailed": "Pencarian tidak selesai ({code}).",
-  "lumo.prepPick": "Pilih apa yang boleh dibaca Lumo:",
   "lumo.prepNoHits": "Tidak ada yang ditemukan di file atau catatan Anda.",
   "lumo.prepPrepare": "Siapkan dengan Lumo",
   "lumo.prepFailed": "Lumo tidak dapat menyiapkan rapat."

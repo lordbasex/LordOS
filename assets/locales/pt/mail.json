@@ -848,7 +848,6 @@
   "cloud.until": "(link válido até {date})",
   "lumo.prepSearch": "Buscar em Arquivos e Notas",
   "lumo.prepSearchFailed": "A busca não terminou ({code}).",
-  "lumo.prepPick": "Escolha o que o Lumo pode ler:",
   "lumo.prepNoHits": "Nada encontrado nos seus arquivos ou notas.",
   "lumo.prepPrepare": "Preparar com o Lumo",
   "lumo.prepFailed": "O Lumo não conseguiu preparar a reunião."

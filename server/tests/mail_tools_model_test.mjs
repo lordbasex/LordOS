@@ -45,9 +45,9 @@ ok(linkTarget('lordos-mail:a1/0/INBOX').kind === 'blocked' && linkTarget('lordos
 ok(quickStepOk({ name: 'x', actions: [{ do: 'task' }] }), 'task action');
 // meeting prep's text: the meeting, its mail and only the ticked files, one line each, bounded
 {
-  const txt = prepText({ title: 'Budget\nreview' }, [{ from: 'Ana', subject: 'Numbers', preview: 'see\u0007 attached' }], [{ path: 'Notes/plan/nota.md', excerpt: 'Q3 budget' }]);
-  ok(txt.split('\n').length === 3 && txt.startsWith('Meeting: Budget review') && txt.includes('File Notes/plan/nota.md: Q3 budget') && !txt.includes('\u0007'), 'prep text');
-  const big = prepText({ title: 'x' }, Array.from({ length: 50 }, () => ({ subject: 's'.repeat(500) })), Array.from({ length: 50 }, () => ({ path: 'p', excerpt: 'e'.repeat(500) })));
+  const txt = prepText({ title: 'Budget\nreview' }, [{ from: 'Ana', subject: 'Numbers', preview: 'see\u0007 attached' }], [{ name: 'nota.md', excerpt: 'Q3 budget' }]);
+  ok(txt.split('\n').length === 3 && txt.startsWith('Meeting: Budget review') && txt.includes('File nota.md: Q3 budget') && !txt.includes('\u0007'), 'prep text');
+  const big = prepText({ title: 'x' }, Array.from({ length: 50 }, () => ({ subject: 's'.repeat(500) })), Array.from({ length: 50 }, () => ({ name: 'p', excerpt: 'e'.repeat(500) })));
   ok(big.length <= 12000 && (big.match(/^Mail:/gm) || []).length === 12, 'prep text bounded');
 }
 console.log(`mail-tools-model-test: ${n - bad}/${n} ok`);

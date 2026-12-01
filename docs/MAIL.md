@@ -1025,14 +1025,24 @@ refused to every app by the broker), read by lord-server (`mailcache.c`) and han
   overwritten, at most 4 GB), then makes its public link with the cloud code's `cloud_link`; only `{url, expires}` goes back, and
   the link replaces the attachment in the message. No new network destination: the account's existing rclone remote uploads it.
 - **Meeting prep across Files and Notes** (approved by the maintainer on 2026-11-30): the meeting prep sheet has **Search Files
-  and Notes** (handsDeny). The broker verb `localsearch` (≤ 200 bytes, refused on an AI agent's input) makes lord-server walk the
-  home folder (`mx`/`lf_search` in `mail/mailx.c`, on a thread): no symlink, no dot-file or dot-folder (the vault, the keyring,
-  `.local`, `.config`), no `Machines`, no other filesystem (cloud mounts, drives), every path vetted by `fsops_allowed` and
-  `fsops_protected`, at most 20,000 files visited, names of any file and the words of text files (`.md`, `.txt`, `.markdown`,
-  `.org`, `.csv`) of at most 1 MB; at most 30 hits of `{name, path from home, excerpt ≤ 300 characters}`. Mail gets no
-  descriptor and no folder; only the hits the person ticks go, with the meeting's mail, into Lumo's local summary (fenced data,
-  `prepText` in `toolsmodel.js`). `build/mailx-test` checks the copy and the walk (symlinks in and out, dot-folders, the veto, the
-  bounds), `build/brokermail-test` the verbs (fd types, the cache path, Hands, Mail only).
+  and Notes** (handsDeny). The broker verb `localsearch` (a query of 2 to 200 bytes, refused on an AI agent's input) makes
+  lord-server walk the home folder (`lf_search` in `mail/mailx.c`, on a thread): no symlink, no dot-file or dot-folder (the
+  vault, the keyring, `.local`, `.config`), no `Machines`, no other filesystem (cloud mounts, drives), every path vetted by
+  `fsops_allowed` and `fsops_protected`, at most 20,000 files visited, names of any file and the words of text files (`.md`,
+  `.txt`, `.markdown`, `.org`, `.csv`) of at most 1 MB; at most 30 hits.
+  **Mail never receives what was found.** A "person's click" inside Mail is only Mail's word, so the hits stay in lord-server,
+  which shows them in the session's own sheet (`sdk/mailpick.jsx`, drawn by the shell like the system file dialog; handsDeny,
+  and lord-server refuses an answer on an AI agent's input): "Mail searched your files for …", each hit with its path and
+  excerpt and a checkbox. Only the ticked hits' `{name, excerpt}` go back to Mail (no path); Cancel, nothing ticked, ten minutes
+  without an answer or Mail closing answer `{hits: [], cancelled: true}` and nothing else. A search with no match shows the sheet
+  too, so Mail can't learn what exists by asking. One search and sheet at a time per connection, and at most one every three
+  seconds. What comes back goes, with the meeting's mail, into Lumo's local summary (fenced data, `prepText` in
+  `toolsmodel.js`). `build/mailx-test` checks the walk (symlinks in and out, dot-folders, the veto, the bounds),
+  `build/mailxjobs-test` that nothing reaches the owner before the choice and only the ticked hits after it,
+  `build/brokermail-test` the verbs (fd types, the cache path, Hands, Mail only).
+- For Mail in the session (not the default), a file to share comes as a path: lord-server takes it only when it resolves inside
+  the user's roots, is readable by Files' rules, is not in a protected folder and has no dot-file or dot-folder on its path
+  (`ui/js_mail.c` `x_open_ro`, `mx_path_plain`).
 - Each of these runs as a job lord-server keeps for the connection that started it (at most eight at a time, two cloud links and
   one search per connection; `xtake` gives its answer once; a link whose reply never comes is given up after ten minutes).
 

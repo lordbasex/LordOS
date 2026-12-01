@@ -848,7 +848,6 @@
   "cloud.until": "(enllaç vàlid fins al {date})",
   "lumo.prepSearch": "Cerca a Fitxers i Notes",
   "lumo.prepSearchFailed": "La cerca no ha acabat ({code}).",
-  "lumo.prepPick": "Tria què pot llegir el Lumo:",
   "lumo.prepNoHits": "No s’ha trobat res als teus fitxers ni a les teves notes.",
   "lumo.prepPrepare": "Prepara amb el Lumo",
   "lumo.prepFailed": "El Lumo no ha pogut preparar la reunió."

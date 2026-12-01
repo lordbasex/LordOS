@@ -860,7 +860,6 @@
   "cloud.until": "(link valabil până la {date})",
   "lumo.prepSearch": "Caută în Fișiere și Notițe",
   "lumo.prepSearchFailed": "Căutarea nu s-a terminat ({code}).",
-  "lumo.prepPick": "Alege ce poate citi Lumo:",
   "lumo.prepNoHits": "Nu s-a găsit nimic în fișierele sau notițele tale.",
   "lumo.prepPrepare": "Pregătește cu Lumo",
   "lumo.prepFailed": "Lumo nu a putut pregăti întâlnirea."

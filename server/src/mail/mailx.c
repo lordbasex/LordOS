@@ -88,6 +88,12 @@ void mx_name_clean(const char *in, char *out, size_t n) {
     if (!out[0]) snprintf(out, n, "attachment");
 }
 
+int mx_path_plain(const char *real) {
+    if (!real || real[0] != '/') return 0;
+    for (const char *p = real; *p; p++) if (p[0] == '/' && p[1] == '.') return 0;   /* a dot-file or a dot-folder on the way */
+    return !strstr(real, "//");
+}
+
 static void set_code(char *code, size_t cn, const char *c) { if (code && cn) snprintf(code, cn, "%s", c); }
 
 /* "base (k).ext" */

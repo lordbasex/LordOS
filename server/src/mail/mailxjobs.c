@@ -9,6 +9,7 @@
 #include "../fsops.h"
 #include "../sec/json.h"
 #include "../doc/wire.h"
+#include "../sec/broker_int.h"
 
 #include <fcntl.h>
 #include <limits.h>
@@ -20,7 +21,7 @@
 #include <unistd.h>
 
 enum { K_FREE, K_CLOUD, K_SEARCH };
-enum { S_COPY, S_LINK, S_DONE };
+enum { S_COPY, S_LINK, S_PICK, S_DONE };   /* S_PICK: a search's hits wait for the person's choice in the session's sheet */
 
 typedef struct {
     int kind, state, id, owner, req, src;
@@ -28,6 +29,8 @@ typedef struct {
     char acct[CLOUD_NAME_MAX + 1], folder[MX_FOLDER_MAX + 1], name[MX_NAME_MAX + 1], expire[8];
     char q[LF_QUERY_MAX + 1];
     char *result;                  /* the answer, once done */
+    LfHit *hits;                   /* a search's hits: they stay in lord-server; Mail gets only the ticked ones */
+    int nhits, announced;
 } Job;
 
 static Job jobs[MX_JOBS];
@@ -46,6 +49,9 @@ static char *err_json(const char *code) {
 /* mu held */
 static void finish(Job *j, char *res) {
     if (!res) res = err_json("failed");
+    free(j->hits);
+    j->hits = NULL;
+    j->nhits = 0;
     if (j->owner < 0) { free(res); memset(j, 0, sizeof *j); j->src = -1; return; }   /* its owner went away */
     free(j->result);
     j->result = res;
@@ -134,30 +140,85 @@ static void *search_thread(void *arg) {
     LfHit *hits = calloc(LF_HITS_MAX, sizeof *hits);
     const char *home = getenv("HOME");
     int n = hits && home ? lf_search(home, q, hits, LF_HITS_MAX, LF_FILES_MAX, vetoed, NULL) : -1;
-    JBuf b;
-    jb_init(&b);
-    if (n < 0) jb_raw(&b, "{\"error\":\"fs.failed\"}");
-    else {
-        jb_raw(&b, "{\"hits\":[");
-        for (int i = 0; i < n; i++) {
-            jb_raw(&b, i ? ",{\"name\":" : "{\"name\":");
-            jb_str(&b, hits[i].name);
-            jb_raw(&b, ",\"path\":");
-            jb_str(&b, hits[i].rel);
-            jb_raw(&b, ",\"excerpt\":");
-            jb_str(&b, hits[i].excerpt);
-            jb_raw(&b, "}");
-        }
-        jb_raw(&b, "]}");
-    }
-    free(hits);
     pthread_mutex_lock(&mu);
     j = NULL;
     for (int i = 0; i < MX_JOBS && !j; i++) if (jobs[i].id == id && jobs[i].kind == K_SEARCH) j = &jobs[i];
-    if (j) finish(j, b.oom ? (jb_free(&b), NULL) : b.p);
-    else jb_free(&b);
+    if (!j || j->owner < 0 || n < 0) {
+        if (j) finish(j, err_json("fs.failed"));
+        free(hits);
+    } else {
+        /* the hits never go to Mail from here: the session's own sheet shows them to the person (mailx_take announces
+         * it), and only the ones ticked there are answered (mailx_pick_resolve) */
+        j->hits = hits;
+        j->nhits = n;
+        j->announced = 0;
+        j->t0 = time(NULL);
+        j->state = S_PICK;
+    }
     pthread_mutex_unlock(&mu);
     return NULL;
+}
+
+/* mu held, the main thread: the session's sheet for a search's hits ("mailpick", sdk/mailpick.jsx). Trusted UI drawn by
+ * the shell, like the system file dialog: Mail never sees a hit the person didn't tick there */
+static void pick_announce(Job *j) {
+    JBuf b;
+    jb_init(&b);
+    jb_printf(&b, "{\"id\":%d,\"app\":\"mail\",\"query\":", j->id);
+    jb_str(&b, j->q);
+    jb_raw(&b, ",\"hits\":[");
+    for (int i = 0; i < j->nhits; i++) {
+        jb_raw(&b, i ? ",{\"name\":" : "{\"name\":");
+        jb_str(&b, j->hits[i].name);
+        jb_raw(&b, ",\"path\":");
+        jb_str(&b, j->hits[i].rel);
+        jb_raw(&b, ",\"excerpt\":");
+        jb_str(&b, j->hits[i].excerpt);
+        jb_raw(&b, "}");
+    }
+    jb_raw(&b, "]}");
+    if (!b.oom) brokersrv_shell_event("mailpick", b.p);
+    jb_free(&b);
+    j->announced = 1;
+}
+
+/* mu held, the main thread: the sheet goes away (Mail closed, or nobody answered) and the search answers nothing */
+static void pick_close(Job *j, int tell_shell) {
+    if (tell_shell && j->announced) {
+        char ev[64];
+        snprintf(ev, sizeof ev, "{\"id\":%d,\"closed\":true}", j->id);
+        brokersrv_shell_event("mailpick", ev);
+    }
+    finish(j, strdup("{\"hits\":[],\"cancelled\":true}"));
+}
+
+/* the person's answer in the session's sheet (ui/js_mail.c, the desktop's own context only): the ticked hits' name and
+ * excerpt are all Mail gets; cancelled (or nothing ticked) answers no hit at all */
+void mailx_pick_resolve(int id, const int *idx, int n, int cancelled) {
+    pthread_mutex_lock(&mu);
+    Job *j = NULL;
+    for (int i = 0; i < MX_JOBS && !j; i++) if (jobs[i].kind == K_SEARCH && jobs[i].state == S_PICK && jobs[i].id == id && jobs[i].announced) j = &jobs[i];
+    if (j && (cancelled || n <= 0)) pick_close(j, 0);
+    else if (j) {
+        JBuf b;
+        jb_init(&b);
+        jb_raw(&b, "{\"hits\":[");
+        char seen[LF_HITS_MAX] = { 0 };
+        int out = 0;
+        for (int k = 0; k < n && k < LF_HITS_MAX; k++) {
+            int i = idx[k];
+            if (i < 0 || i >= j->nhits || seen[i]) continue;
+            seen[i] = 1;
+            jb_raw(&b, out++ ? ",{\"name\":" : "{\"name\":");
+            jb_str(&b, j->hits[i].name);
+            jb_raw(&b, ",\"excerpt\":");
+            jb_str(&b, j->hits[i].excerpt);
+            jb_raw(&b, "}");
+        }
+        jb_raw(&b, "]}");
+        finish(j, b.oom ? (jb_free(&b), NULL) : b.p);
+    }
+    pthread_mutex_unlock(&mu);
 }
 
 /* mu held: a free slot, if the owner may start one more of this kind */
@@ -167,6 +228,7 @@ static Job *slot(int owner, int kind, int per_owner) {
     time_t now = time(NULL);
     for (int i = 0; i < MX_JOBS; i++)
         if (jobs[i].kind == K_CLOUD && jobs[i].state == S_LINK && now - jobs[i].t0 > 600) finish(&jobs[i], err_json("cloud.linkFailed"));
+        else if (jobs[i].kind == K_SEARCH && jobs[i].state == S_PICK && now - jobs[i].t0 > 600) pick_close(&jobs[i], 1);
     for (int i = 0; i < MX_JOBS; i++) {
         if (jobs[i].kind == K_FREE) { if (!free_slot) free_slot = &jobs[i]; continue; }
         if (jobs[i].owner == owner && jobs[i].kind == kind && jobs[i].state != S_DONE) mine++;
@@ -211,8 +273,17 @@ int mailx_search_start(int owner, const char *q, char *code, size_t cn) {
     char qq[LF_QUERY_MAX + 1];
     if (!lf_query_ok(q, qq, sizeof qq)) { snprintf(code, cn, "badQuery"); return -1; }
     pthread_mutex_lock(&mu);
+    /* one search (and its sheet) at a time per owner, and at most one every MX_SEARCH_GAP seconds */
+    static struct { int owner; time_t at; } last[16];
+    time_t now = time(NULL);
+    int li = -1, oldest = 0;
+    for (int i = 0; i < 16; i++) { if (last[i].owner == owner) li = i; if (last[i].at < last[oldest].at) oldest = i; }
+    if (li >= 0 && now - last[li].at < MX_SEARCH_GAP) { pthread_mutex_unlock(&mu); snprintf(code, cn, "busy"); return -1; }
     Job *j = slot(owner, K_SEARCH, 1);
     if (!j) { pthread_mutex_unlock(&mu); snprintf(code, cn, "busy"); return -1; }
+    if (li < 0) li = oldest;
+    last[li].owner = owner;
+    last[li].at = now;
     memset(j, 0, sizeof *j);
     j->kind = K_SEARCH; j->state = S_COPY; j->owner = owner; j->src = -1; j->id = ++seq > 0 ? seq : (seq = 1);
     snprintf(j->q, sizeof j->q, "%s", qq);
@@ -228,6 +299,8 @@ char *mailx_take(int owner, int id) {
     for (int i = 0; i < MX_JOBS && !j; i++) if (jobs[i].kind != K_FREE && jobs[i].id == id && jobs[i].owner == owner) j = &jobs[i];
     char *r = NULL;
     if (!j) r = err_json("unknown");
+    else if (j->state == S_PICK && !j->announced) pick_announce(j);     /* the main thread: the sheet opens */
+    else if (j->state == S_PICK && time(NULL) - j->t0 > 600) pick_close(j, 1);
     else if (j->state == S_DONE) { r = j->result; j->result = NULL; memset(j, 0, sizeof *j); }
     pthread_mutex_unlock(&mu);
     return r;
@@ -237,7 +310,8 @@ void mailx_drop_owner(int owner) {
     pthread_mutex_lock(&mu);
     for (int i = 0; i < MX_JOBS; i++) {
         if (jobs[i].kind == K_FREE || jobs[i].owner != owner) continue;
-        if (jobs[i].state == S_DONE) { free(jobs[i].result); memset(&jobs[i], 0, sizeof jobs[i]); }
+        if (jobs[i].state == S_PICK) { pick_close(&jobs[i], 1); free(jobs[i].result); memset(&jobs[i], 0, sizeof jobs[i]); }
+        else if (jobs[i].state == S_DONE) { free(jobs[i].result); memset(&jobs[i], 0, sizeof jobs[i]); }
         else jobs[i].owner = -1;   /* still running: its thread frees it when it ends */
     }
     pthread_mutex_unlock(&mu);

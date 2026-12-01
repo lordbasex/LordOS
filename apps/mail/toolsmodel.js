@@ -125,11 +125,11 @@ export function paletteMatch(items, q) {
 }
 
 // Mail stage 7, meeting prep: the text Lumo's summary reads — the meeting, the recent mail with its people and only the
-// file excerpts the person ticked. Plain data (llm/writing.c fences it); every part bounded.
+// file excerpts the person ticked in the session's sheet (name and excerpt; Mail never has their paths). Plain data (llm/writing.c fences it); every part bounded.
 export function prepText(event, mails, hits) {
   const cut = (s, n) => String(s || '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, n);
   const lines = [`Meeting: ${cut(event?.title, 200)}`];
   for (const m of (Array.isArray(mails) ? mails : []).slice(0, 12)) lines.push(`Mail: ${cut(m.from || m.email, 120)} — ${cut(m.subject, 200)} — ${cut(m.preview, 300)}`);
-  for (const h of (Array.isArray(hits) ? hits : []).slice(0, 30)) lines.push(`File ${cut(h.path, 300)}: ${cut(h.excerpt, 300)}`);
+  for (const h of (Array.isArray(hits) ? hits : []).slice(0, 30)) lines.push(`File ${cut(h.name, 300)}: ${cut(h.excerpt, 300)}`);
   return lines.join('\n').slice(0, 12000);
 }

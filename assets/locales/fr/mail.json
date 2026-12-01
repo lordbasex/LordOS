@@ -848,7 +848,6 @@
   "cloud.until": "(lien valable jusqu’au {date})",
   "lumo.prepSearch": "Chercher dans Fichiers et Notes",
   "lumo.prepSearchFailed": "La recherche n’a pas abouti ({code}).",
-  "lumo.prepPick": "Choisissez ce que Lumo peut lire :",
   "lumo.prepNoHits": "Rien trouvé dans vos fichiers ou vos notes.",
   "lumo.prepPrepare": "Préparer avec Lumo",
   "lumo.prepFailed": "Lumo n’a pas pu préparer la réunion."

@@ -836,7 +836,6 @@
   "cloud.until": "(ลิงก์ใช้ได้ถึง {date})",
   "lumo.prepSearch": "ค้นหาในไฟล์และโน้ต",
   "lumo.prepSearchFailed": "การค้นหาไม่เสร็จ ({code})",
-  "lumo.prepPick": "เลือกสิ่งที่ Lumo อ่านได้:",
   "lumo.prepNoHits": "ไม่พบสิ่งใดในไฟล์หรือโน้ตของคุณ",
   "lumo.prepPrepare": "เตรียมกับ Lumo",
   "lumo.prepFailed": "Lumo เตรียมการประชุมไม่ได้"

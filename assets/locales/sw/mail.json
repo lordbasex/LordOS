@@ -848,7 +848,6 @@
   "cloud.until": "(kiungo ni halali hadi {date})",
   "lumo.prepSearch": "Tafuta katika Faili na Madokezo",
   "lumo.prepSearchFailed": "Utafutaji haukukamilika ({code}).",
-  "lumo.prepPick": "Chagua kile Lumo anaweza kusoma:",
   "lumo.prepNoHits": "Hakuna kilichopatikana katika faili au madokezo yako.",
   "lumo.prepPrepare": "Andaa na Lumo",
   "lumo.prepFailed": "Lumo hakuweza kuandaa mkutano."

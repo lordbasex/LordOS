@@ -6,5 +6,9 @@
   "cancel": "Hủy",
   "up": "Lên",
   "name": "Tên",
-  "folder": "Thư mục"
+  "folder": "Thư mục",
+  "pick.title": "{app} đã tìm “{query}” trong tệp của bạn",
+  "pick.body": "Đánh dấu những gì {app} được đọc. Ứng dụng chỉ nhận tên và đoạn trích bạn đánh dấu ở đây, không nhận phần còn lại.",
+  "pick.none": "Không tìm thấy gì. {app} không được biết thêm gì.",
+  "pick.share": "Chia sẻ mục đã chọn ({count})"
 }

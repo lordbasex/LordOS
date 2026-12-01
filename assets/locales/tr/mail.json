@@ -848,7 +848,6 @@
   "cloud.until": "(bağlantı {date} tarihine kadar geçerli)",
   "lumo.prepSearch": "Dosyalar ve Notlar’da ara",
   "lumo.prepSearchFailed": "Arama tamamlanmadı ({code}).",
-  "lumo.prepPick": "Lumo’nun neyi okuyabileceğini seçin:",
   "lumo.prepNoHits": "Dosyalarınızda veya notlarınızda hiçbir şey bulunamadı.",
   "lumo.prepPrepare": "Lumo ile hazırla",
   "lumo.prepFailed": "Lumo toplantıyı hazırlayamadı."
