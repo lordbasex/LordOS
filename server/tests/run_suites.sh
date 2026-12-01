@@ -724,6 +724,7 @@ EOF
     if have node; then run "mail-services-model-test (sdk/mailservicesmodel.js, #241)" node tests/mail_services_model_test.mjs; fi
     if have node; then run "mail-rich-model-test (apps/mail/richmodel.js)" node tests/mail_rich_model_test.mjs; fi
     if have node; then run "mail-richdoc-test (apps/mail/richdoc.js)" node tests/mail_richdoc_test.mjs; fi
+    if have node; then run "mail-draw-model-test (apps/mail/drawmodel.js, the Draw tab)" node tests/mail_draw_model_test.mjs; fi
     if have node; then run "mail-draft-model-test (apps/mail/draftmodel.js, a draft never loses text)" node tests/mail_draft_model_test.mjs; fi
     if have node; then run "mail-quote-model-test (apps/mail/quotemodel.js, a reply keeps the original's look)" node tests/mail_quote_model_test.mjs; fi
     if have node; then run "appearance-model-test (sdk/appearancemodel.js, an app in a mode of its own)" node tests/appearance_model_test.mjs; fi
