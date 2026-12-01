@@ -1119,6 +1119,7 @@ EOF
         run "mail-editor-keys-scene (sdk/components.jsx keepTextFocus, apps/mail/RichEditor.jsx, BodyEditor.jsx)" node tests/textfield_menu_test.mjs mail_editor_keys_scene.mjs
         # a draft never loses text: the copy on this computer, the server, a failed save, closing, what Mail offers when it opens
         run "mail-draft-scene (apps/mail/Compose.jsx, Recovered.jsx, draftstore.js)" node tests/textfield_menu_test.mjs mail_draft_scene.mjs
+        run "mail-draw-scene (apps/mail/DrawCanvas.jsx, ribbon/draw.jsx: the drawing canvas)" node tests/textfield_menu_test.mjs mail_draw_scene.mjs
         # (#231) Backups' restore browser: a file's icon isn't an empty check box, a long name ends with … on Restore
         run "backup-restore-scene (apps/backup/index.jsx, sdk Button)" node tests/textfield_menu_test.mjs backup_restore_scene.mjs
     else skip "notes-editor-scene" "node and the repository's node_modules (npm install)"; fi
