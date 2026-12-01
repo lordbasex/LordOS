@@ -1024,6 +1024,9 @@ EOF
     # (0.8.8.8) "Send text at start" runs its last line too; the tags as one field (apps/terminal/profilefields.js)
     if have node; then run "terminal-profilefields-test (apps/terminal/profilefields.js)" node tests/terminal_profilefields_test.mjs
     else skip "terminal-profilefields-test" "node"; fi
+    # Preferences: profiles as a file (export all, by tag, selected; import with its checks) and the ssh form over a command
+    if have node; then run "terminal-profilexport-test (apps/terminal/profilexport.js)" node tests/terminal_profilexport_test.mjs; fi
+    if have node; then run "terminal-sshform-test (apps/terminal/sshform.js)" node tests/terminal_sshform_test.mjs; fi
     # (0.8.9.6.4) Duplicate Connection / Duplicate Tab: the tab menu for ssh, local and dead-master tabs (apps/terminal/dupmodel.js)
     if have node; then run "terminal-dup-test (apps/terminal/dupmodel.js)" node tests/terminal_dup_test.mjs
     else skip "terminal-dup-test" "node"; fi
@@ -1277,6 +1280,7 @@ EOF
     # (0.8.9.6.2) the Terminal with its tab bar, status bar and context menu stubbed: no skin action types into a session
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "terminal-skin-scene (apps/terminal regions, sdk/appskins.jsx)" node tests/menubar_test.mjs terminal_skin_scene.mjs
+        run "terminal-prefs-scene (apps/terminal/Preferences.jsx: Other Actions, the Form | Command switch)" node tests/textfield_menu_test.mjs terminal_prefs_scene.mjs
     else skip "terminal-skin-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Text Editor with its toolbar, tabs, status bar and context menu stubbed: the text is never a skin's
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
