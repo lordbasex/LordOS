@@ -201,8 +201,11 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
     const h = st.current.h - padding * 2;
     setScroll((t) => (r.y < t ? r.y : r.y + r.h > t + h ? r.y + r.h - h : t));
   };
+  // st.current.live: what the last commit of this turn made, until the next draw: a second call of the handle in the same
+  // turn (insertTable, then tableOp('header')) works on it, and the two are one step to undo
   const commit = (next, a, b = a, kind = 'edit') => {
-    pushUndo(kind);
+    if (!st.current.live) pushUndo(kind);
+    st.current.live = { doc: next, a, b };
     onChange(next);
     setSel({ a, b });
     setBlink(true);
@@ -264,8 +267,8 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
     format(patch);
   };
   // ---- tables ----
-  const tableHere = () => tableAt(doc, sel.b);
-  const tableDo = (op) => { const r = docTableOp(doc, sel.b, op); if (!r) return false; commit(r.doc, r.caret); return true; };
+  const tableHere = () => { const cur = st.current.live; return cur ? tableAt(cur.doc, cur.b) : tableAt(doc, sel.b); };
+  const tableDo = (op) => { const cur = st.current.live; const r = docTableOp(cur ? cur.doc : doc, cur ? cur.b : sel.b, op); if (!r) return false; commit(r.doc, r.caret); return true; };
   // to cell number n of the table (its text selected, as Tab does in a word processor); past the last one a row is added
   const goCell = (t, n, col = 0) => {
     if (n < 0) return;
@@ -447,6 +450,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   st.current.paste = pasteNow;
   st.current.docNow = doc;
   st.current.caretNow = sel.b;
+  st.current.live = null;
   const caretRect = () => {
     if (!area.current) return null;
     const [ax, ay] = lord.getLayout(area.current.id);
@@ -466,7 +470,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
     const p = doc.paras[lineOf(doc, lo)] || {};
     const one = hi === lo + 1 && text[lo] === OBJ ? styleOf(doc, lo) : null;
     return { b: !!v('b'), i: !!v('i'), u: !!v('u'), s: !!v('s'), c: v('c'), h: v('h'), f: v('f') || 'sans', z: v('z') || 'normal', a: lo === hi ? linkAt(lo)?.href : v('a'),
-      sub: !!v('sub'), sup: !!v('sup'), l: p.l, q: !!p.q, al: p.al || 'start', hd: p.hd || 0, ls: p.ls || 1, dir: p.dir || null, inTable: !!p.tb,
+      sub: !!v('sub'), sup: !!v('sup'), l: p.l, q: !!p.q, al: p.al || 'start', hd: p.hd || 0, ls: p.ls || 1, dir: p.dir || null, inTable: !!p.tb, tableHeader: !!p.tb && !!tableAt(doc, lo)?.header,
       img: one && one.img ? { key: one.img, alt: one.alt || '' } : null, painter: !!st.current.painter };
   };
   // the format painter: the character formats in PAINT_KEYS, all of them (what the source doesn't have is cleared)
