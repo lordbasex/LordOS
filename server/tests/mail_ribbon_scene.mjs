@@ -74,7 +74,7 @@ await flush();
 const dr = lastOp('draft');
 check('Bold from the ribbon: what is typed next is bold', !!dr && /<(b|strong)\b|font-weight/.test(dr.args?.html || dr.html || ''), JSON.stringify(dr?.args?.html || dr?.html || '').slice(0, 200));
 const sent = dr?.args?.options || dr?.options;
-check('the message\'s options go with the draft, at their defaults', JSON.stringify(sent) === JSON.stringify({ importance: null, readReceipt: false, deliveryReceipt: false, noReactions: false, replyTo: '' }), JSON.stringify(sent));
+check('at their defaults the message\'s options say nothing, so the draft request carries none', !!dr && sent === undefined, JSON.stringify(sent));
 await key('a', 'a', ctrl);
 clip.text = '';
 await clickText(M('compose.cut'), () => clip.text !== '');
