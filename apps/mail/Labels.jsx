@@ -15,7 +15,7 @@ import { Sheet } from './Setup.jsx';
 import { addActivity } from './lumostore.js';
 import {
   normalizeLabels, labelName, bySlot, shown, labelFlag, addLabel, renameLabel, recolorLabel, moveLabel, removeLabel, setLabelFlag, COLORS, MAX_SLOT,
-  lumoList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY,
+  lumoList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, isSuspectSlot, trustSender,
 } from './labelsmodel.js';
 
 const legacy = () => { try { return mailConfig.get()?.categories || null; } catch (e) { return null; } };
@@ -89,7 +89,12 @@ export function labelMenuItems(it, st, { onChange, onLumo, onManage } = {}) {
   const have = it?.labels || [];
   const rows = shown(st).concat(st.labels.filter((l) => !l.pane && have.includes(l.slot)));
   return [
-    ...rows.map((l) => ({ label: nameOf(l), dot: l.color, checked: have.includes(l.slot), onClick: () => { const on = !have.includes(l.slot); setLabel(it, l.slot, on).then(() => onChange?.(l.slot, on)); } })),
+    ...rows.map((l) => ({ label: nameOf(l), dot: l.color, checked: have.includes(l.slot), onClick: () => {
+      const on = !have.includes(l.slot);
+      // the person takes Scam or Spam off: its sender is fine from now on (labelsmodel.js trustSender)
+      if (!on && it?.email && isSuspectSlot(mailLabels.get(), l.slot)) mailLabels.set((x) => trustSender(x, it.email));
+      setLabel(it, l.slot, on).then(() => onChange?.(l.slot, on));
+    } })),
     ...(rows.length ? ['-'] : []),
     ...(onLumo ? [{ label: `✦ ${t('mail.labels.lumo')}`, onClick: onLumo }] : []),
     ...(onManage ? [{ label: t('mail.labels.manage'), onClick: onManage }] : []),
@@ -243,7 +248,7 @@ async function classifyNew() {
     for (const it of p.todo) {
       if (!mailLabels.get().lumoNew) break;
       let slots = [];
-      try { slots = autoSlots(await lumoPropose(it, true), mailLabels.get()); } catch (e) { break; }      // the model is busy or gone: next time
+      try { slots = dropSuspect(autoSlots(await lumoPropose(it, true), mailLabels.get()), mailLabels.get(), it.email); } catch (e) { break; }      // the model is busy or gone: next time
       if (!slots.length) continue;
       for (const s of slots) await setLabel(it, s, true);
       done.push({ it, slots });

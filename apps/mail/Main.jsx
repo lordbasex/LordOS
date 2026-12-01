@@ -29,8 +29,8 @@ import { FolderPane, Rail } from './Pane.jsx';
 import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
-import { useLabels, nameOf, LabelChip, labelMenuItems, LabelLumoSheet, startLabels, setMailFront } from './Labels.jsx';
-import { messageMenu, bySlot, rowMarks } from './labelsmodel.js';
+import { useLabels, nameOf, LabelChip, labelMenuItems, LabelLumoSheet, startLabels, setMailFront, mailLabels } from './Labels.jsx';
+import { messageMenu, bySlot, rowMarks, isSuspectSlot, trustSender } from './labelsmodel.js';
 import { InboxSummarySheet } from './Lumo.jsx';
 import { LumoPanel } from './LumoPanel.jsx';
 import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
@@ -282,6 +282,8 @@ export function MailMain() {
       const tg = targets(it); if (!tg) return;
       const has = (it.labels || []).includes(l);
       await mailRequest('flag', { ...tg, ...(has ? { remove: [`label${l}`] } : { add: [`label${l}`] }) }).catch(() => {});
+      // taking Scam or Spam off says the sender is fine: Lumo never puts those two on their mail again (labelsmodel.js)
+      if (has && it.email && isSuspectSlot(mailLabels.get(), l)) mailLabels.set((x) => trustSender(x, it.email));
       if (it === sel) setSel({ ...sel, labels: has ? sel.labels.filter((x) => x !== l) : [...(sel.labels || []), l] });
     },
     junk: async (it = sel) => {

@@ -93,8 +93,32 @@ export function normalizeLabels(raw, legacy = null) {
     if (n >= 2000 || k.length > 700 || !Number.isInteger(m[k]) || m[k] < 0 || m[k] > 4294967295) continue;
     marks[k] = m[k]; n++;
   }
-  return { v: 1, labels, lumoNew: !first && raw.lumoNew === true, speak: first ? true : raw.speak !== false, marks };
+  return { v: 1, labels, lumoNew: !first && raw.lumoNew === true, speak: first ? true : raw.speak !== false, marks, trusted: cleanTrusted(first ? [] : raw.trusted) };
 }
+
+// ---- senders the person cleared (maintainer's request, 2026-12-01: a supplier's real invoice came labelled Scam and
+// Spam) ---- Taking a Scam or Spam label off a message says its sender is fine: Lumo never puts those two on that
+// sender's mail again. Kept with the labels, on this computer; addresses only.
+export const SUSPECT_KEYS = ['scam', 'spam'];
+export const TRUSTED_MAX = 500;
+const cleanEmail = (e) => { const v = typeof e === 'string' ? e.trim().toLowerCase() : ''; return v.length >= 3 && v.length <= 254 && v.indexOf('@') > 0 && !/[\s<>,;"\\]/.test(v) ? v : ''; };
+function cleanTrusted(raw) {
+  const out = [];
+  for (const e of Array.isArray(raw) ? raw : []) { const v = cleanEmail(e); if (v && !out.includes(v) && out.length < TRUSTED_MAX) out.push(v); }
+  return out;
+}
+export const suspectSlots = (st) => (st?.labels || []).filter((l) => SUSPECT_KEYS.includes(l.key)).map((l) => l.slot);
+export const isSuspectSlot = (st, slot) => suspectSlots(st).includes(slot);
+export const isTrusted = (st, email) => { const v = cleanEmail(email); return !!v && (st?.trusted || []).includes(v); };
+// the newest last; the oldest goes when the list is full
+export function trustSender(st, email) {
+  const v = cleanEmail(email);
+  if (!v || !st) return st;
+  const rest = (st.trusted || []).filter((x) => x !== v);
+  return { ...st, trusted: [...rest, v].slice(-TRUSTED_MAX) };
+}
+// what Lumo proposed, without Scam and Spam for a sender the person cleared
+export const dropSuspect = (slots, st, email) => (isTrusted(st, email) ? (slots || []).filter((s) => !isSuspectSlot(st, s)) : slots || []);
 
 // tr(key) → the text, or '' when there is none
 export function labelName(l, tr) {

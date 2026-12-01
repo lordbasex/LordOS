@@ -163,5 +163,21 @@ const tr = (k, v = {}) => (TR[k] || '').replace(/\{(\w+)\}/g, (_, n) => String(v
   eq(M.alertSentence([{ slot: 99, n: 1 }, { slot: 8, n: 0 }, { slot: 8, n: 'x' }], st, tr), '', 'no label, no count: silence');
   eq(M.alertSentence([{ slot: 19, n: 3 }], st, tr), 'Hola, llegó correo importante: 3 posibles estafas.', 'Scam says "possible scam"');
 }
+{   // senders the person cleared: Scam and Spam never again from Lumo, the other labels still
+  let st = M.normalizeLabels(null, null);
+  eq(st.trusted, [], 'nobody cleared at first');
+  eq(M.suspectSlots(st), [19, 20], 'Scam and Spam are the suspect labels');
+  st = M.trustSender(st, ' Facturacion@Proveedor.example ');
+  ok(M.isTrusted(st, 'facturacion@proveedor.example') && !M.isTrusted(st, 'otro@proveedor.example'), 'the address, folded, and only it');
+  eq(M.dropSuspect([19, 20, 12], st, 'FACTURACION@proveedor.example'), [12], 'Scam and Spam dropped for a cleared sender, Invoices kept');
+  eq(M.dropSuspect([19, 12], st, 'evil@example.com'), [19, 12], 'another sender keeps what Lumo said');
+  eq(M.trustSender(st, 'not an address').trusted.length, 1, 'junk is not an address');
+  const round = M.normalizeLabels(JSON.parse(JSON.stringify(st)), null);
+  eq(round.trusted, ['facturacion@proveedor.example'], 'kept in the file');
+  eq(M.normalizeLabels({ ...st, trusted: ['a@b.example', 'A@B.example', 7, 'x y@z', '<a@b>'] }, null).trusted, ['a@b.example'], 'a hostile file: only clean addresses, once');
+  let full = st;
+  for (let i = 0; i < M.TRUSTED_MAX + 5; i++) full = M.trustSender(full, `u${i}@many.example`);
+  ok(full.trusted.length === M.TRUSTED_MAX && full.trusted.at(-1) === `u${M.TRUSTED_MAX + 4}@many.example`, 'at most 500, the oldest go');
+}
 console.log(`mail-labels-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

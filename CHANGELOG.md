@@ -725,6 +725,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Mail: taking Scam or Spam off a message clears its sender for Lumo** (maintainer's report on 0.8.9.6.4~ws203: a
+  supplier's real invoice came labelled Scam and Spam by "Lumo analyses new mail"). Removing either label from a message
+  (the Labels submenu) remembers the sender's address, on this computer, with the labels (`labels.json`, at most 500
+  addresses); Lumo's automatic labels never put Scam or Spam on that sender's mail again, and still apply the others
+  (`labelsmodel.js` `trustSender`, `dropSuspect`). 9 new checks in `mail-labels-model-test`.
+- **Mail: the attachments list, Reply Later and the quick steps show their titles** (Hands QA of ws203): they had no
+  text color and were black on a dark window.
 - **Mail: mail laid out around a centered row is centered, and cards drawn with the border longhands have their
   border** (maintainer's report on 0.8.9.6.4~ws200, Google's "Security alert" beside Gmail's own view). Two gaps of the
   HTML layout: `<tr align="center">` gave its alignment to nothing (only a cell's own `align` counted), so the table
