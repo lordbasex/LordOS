@@ -6,7 +6,8 @@
 // whole). From and Received are resized by their edge. A message opens in place of the grid (Main.jsx).
 import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CATEGORY_COLORS, listDate } from './util.js';
+import { listDate } from './util.js';
+import { rowMarks } from './labelsmodel.js';
 import { RailGlyph } from './glyphs.jsx';
 import { useSize } from './List.jsx';
 import { dateBounds, listArgs, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf } from './listmodel.js';
@@ -34,7 +35,7 @@ function HeadCell({ label, width, sort, k, align = 'start', children }) {
   );
 }
 
-function GridRow({ it, cols, selected, onClick, onDoubleClick, onRightClick, acctColor }) {
+function GridRow({ it, cols, selected, onClick, onDoubleClick, onRightClick, acctColor, labels }) {
   const th = useTheme();
   if (!it) return <View style={{ height: GROW }} />;
   const unread = it.unreadN !== undefined ? it.unreadN > 0 : !it.seen;
@@ -61,7 +62,7 @@ function GridRow({ it, cols, selected, onClick, onDoubleClick, onRightClick, acc
         <Text style={{ flex: 1, fontSize: 12, color: dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{String(it.preview || '').replace(/\s+/g, ' ')}</Text>
       </View>
       <View style={{ width: cols.labels, flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, overflow: 'hidden' }}>
-        {(it.labels || []).slice(0, 4).map((l) => <View key={l} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[l - 1], border: selected ? '1px solid #fff' : 'none' }} />)}
+        {rowMarks(it, labels).chips.slice(0, 4).map((c) => <View key={c.slot} accessibilityLabel={c.name || undefined} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.color, border: selected ? '1px solid #fff' : 'none' }} />)}
       </View>
       <View style={{ width: cols.att, alignItems: 'center' }}>{it.att ? <Text style={{ fontSize: 12, color: dim }}>⧉</Text> : null}</View>
       <Text style={{ width: cols.date, paddingHorizontal: 10, fontSize: 12, color: dim, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'end' }}>{listDate(it.date)}</Text>
@@ -70,7 +71,7 @@ function GridRow({ it, cols, selected, onClick, onDoubleClick, onRightClick, acc
 }
 
 // the same props as MessageList (List.jsx), plus width (the grid's own) and onOpen (a double click)
-export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu, colors, prefs, api, width }) {
+export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu, colors, prefs, api, width, labels }) {
   const th = useTheme();
   const box = useRef(null);
   const { h } = useSize(box);
@@ -172,7 +173,7 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
     const key = it ? keyOf(it) : `ph${v.i}`;
     rows.push(
       <View key={key} style={{ position: 'absolute', left: 0, right: 0, top: GHEAD + v.top - yy }}>
-        <GridRow it={it} cols={cols} selected={!!it && selected === key} onClick={() => it && onSelect(it, v.i)} onDoubleClick={() => it && onOpen?.(it)}
+        <GridRow it={it} cols={cols} labels={labels} selected={!!it && selected === key} onClick={() => it && onSelect(it, v.i)} onDoubleClick={() => it && onOpen?.(it)}
           onRightClick={(e) => it && onMenu(it, e)} acctColor={it ? colors?.get(it.acct) || '' : ''} />
         <View style={{ position: 'absolute', bottom: 0, height: 1, left: 0, right: 0, backgroundColor: th.separator, opacity: 0.6 }} />
       </View>,

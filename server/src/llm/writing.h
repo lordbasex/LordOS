@@ -18,7 +18,7 @@
 
 enum { WR_FIX = 1, WR_IMPROVE, WR_SHORTER, WR_TRANSLATE, WR_SIGNATURE,
        /* Mail's Lumo (roadmap stage 4, 0.8.9.6.4): the text is a message, a thread or a list of messages, always data */
-       WR_SUMMARY, WR_INBOX, WR_REPLIES, WR_ANSWER, WR_FORMAL, WR_FRIENDLY, WR_ASK };
+       WR_SUMMARY, WR_INBOX, WR_REPLIES, WR_ANSWER, WR_FORMAL, WR_FRIENDLY, WR_ASK, WR_LABEL };
 
 /* "fix", "improve", "shorter", "translate", "signature" → WR_*, else 0. "signature" (0.8.9.6.4, Mail's "Create with
  * Lumo"): a short email signature written from the details the person typed (name, role, company…), never a reply */

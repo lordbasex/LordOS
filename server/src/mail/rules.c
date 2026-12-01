@@ -100,7 +100,7 @@ int rule_parse(const JVal *o, Rule *r) {
     if (json_bool(d, "read", 0)) r->act |= RA_READ;
     if (json_bool(d, "flag", 0)) r->act |= RA_FLAG;
     double lb = json_num(d, "label", 0);
-    if (lb) { if (lb < 1 || lb > 6 || lb != (int)lb) return -1; r->act |= RA_LABEL; r->label = (int)lb; }
+    if (lb) { if (lb < 1 || lb > MAIL_LABELS || lb != (int)lb) return -1; r->act |= RA_LABEL; r->label = (int)lb; }
     r->stop = json_bool(d, "stop", 0);
     /* one place to go: a move, Trash or Junk, not two */
     int places = !!(r->act & RA_MOVE) + !!(r->act & RA_TRASH) + !!(r->act & RA_JUNK);
@@ -200,7 +200,7 @@ int rules_decide(const Rule *rs, int n, const RuleMsg *m, RuleDecision *d) {
         hits++;
         if (r->act & RA_READ) d->read = 1;
         if (r->act & RA_FLAG) d->flag = 1;
-        if ((r->act & RA_LABEL) && r->label >= 1 && r->label <= 6) d->labels |= 1 << (r->label - 1);
+        if (r->act & RA_LABEL) d->labels |= label_bit(r->label);
         if (!d->place) {
             if (r->act & RA_TRASH) d->place = RA_TRASH;
             else if (r->act & RA_JUNK) d->place = RA_JUNK;

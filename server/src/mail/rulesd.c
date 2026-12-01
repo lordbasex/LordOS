@@ -44,7 +44,7 @@ static void rmsg(const Msg *m, RuleMsg *r) {
 /* What the rules decided for one account's Inbox: uids per action */
 typedef struct { uint32_t *u; int n, cap; } UList;
 typedef struct {
-    UList seen, flag, label[6], trash, junk;
+    UList seen, flag, label[MAIL_LABELS], trash, junk;
     struct { char to[512]; UList l; } mv[16];
     int nmv;
 } Plan;
@@ -57,7 +57,7 @@ static void ul_add(UList *l, uint32_t uid, int cap) {
 
 static void plan_free(Plan *p) {
     free(p->seen.u); free(p->flag.u); free(p->trash.u); free(p->junk.u);
-    for (int i = 0; i < 6; i++) free(p->label[i].u);
+    for (int i = 0; i < MAIL_LABELS; i++) free(p->label[i].u);
     for (int i = 0; i < p->nmv; i++) free(p->mv[i].l.u);
 }
 
@@ -70,7 +70,7 @@ static int decide(const Rule *rs, int n, const Msg *m, Plan *p, int cap, const c
     if (!rules_decide(rs, n, &rm, &d)) return 0;
     if (d.read && !(m->flags & F_SEEN)) ul_add(&p->seen, m->uid, cap);
     if (d.flag && !(m->flags & F_FLAGGED)) ul_add(&p->flag, m->uid, cap);
-    for (int k = 0; k < 6; k++) if ((d.labels & (1 << k)) && !(m->flags & (F_LABEL1 << k))) ul_add(&p->label[k], m->uid, cap);
+    for (int k = 0; k < MAIL_LABELS; k++) if ((d.labels & label_bit(k + 1)) && !(m->flags & label_bit(k + 1))) ul_add(&p->label[k], m->uid, cap);
     if (d.place == RA_TRASH && trash) { ul_add(&p->trash, m->uid, cap); away_add(m->uid, AWAY_MOVED | AWAY_DISCARD); }
     else if (d.place == RA_JUNK && junk) { ul_add(&p->junk, m->uid, cap); away_add(m->uid, AWAY_MOVED | AWAY_DISCARD); }
     else if (d.place == RA_MOVE && d.folder && strcmp(d.folder, inbox)) {
@@ -97,7 +97,7 @@ static void push_flags(Account *a, UList *l, const char *flag) {
     /* the list shows it at once, as the person's own clicks do */
     pthread_mutex_lock(&G);
     Folder *f = store_folder(a, "INBOX", 0);
-    uint32_t bit = !strcmp(flag, "seen") ? F_SEEN : !strcmp(flag, "flagged") ? F_FLAGGED : !strncmp(flag, "label", 5) ? F_LABEL1 << (flag[5] - '1') : 0;
+    uint64_t bit = !strcmp(flag, "seen") ? F_SEEN : !strcmp(flag, "flagged") ? F_FLAGGED : label_bit(label_slot(flag, strlen(flag)));
     for (int i = 0; f && bit && i < j->nuids; i++) {
         Msg *m = store_msg(f, j->uids[i]);
         if (!m || (m->flags & bit)) continue;
@@ -128,7 +128,7 @@ static void plan_push(Account *a, Plan *p, const char *junk) {
     /* flags first: a move gives the messages new numbers */
     push_flags(a, &p->seen, "seen");
     push_flags(a, &p->flag, "flagged");
-    for (int i = 0; i < 6; i++) { char f[8]; snprintf(f, sizeof f, "label%d", i + 1); push_flags(a, &p->label[i], f); }
+    for (int i = 0; i < MAIL_LABELS; i++) { char f[12]; snprintf(f, sizeof f, "label%d", i + 1); push_flags(a, &p->label[i], f); }
     push_move(a, &p->trash, NULL, 1);
     if (junk && *junk) push_move(a, &p->junk, junk, 0);
     for (int i = 0; i < p->nmv; i++) push_move(a, &p->mv[i].l, p->mv[i].to, 0);

@@ -144,7 +144,7 @@ static void writing_pure(void) {
     /* (0.8.9.6.4) Mail's Lumo actions: fixed names, a target only where it belongs, the mail fenced last as data */
     CHECK(wr_action("summary") == WR_SUMMARY && wr_action("inbox") == WR_INBOX && wr_action("replies") == WR_REPLIES &&
           wr_action("answer") == WR_ANSWER && wr_action("formal") == WR_FORMAL && wr_action("friendly") == WR_FRIENDLY &&
-          wr_action("ask") == WR_ASK && wr_action("move") == 0 && wr_action("delete") == 0 && wr_action("summary ") == 0, "Mail's actions are a closed list");
+          wr_action("ask") == WR_ASK && wr_action("label") == WR_LABEL && !wr_has_target(WR_LABEL) && wr_target_ok(WR_LABEL, "") && wr_action("move") == 0 && wr_action("delete") == 0 && wr_action("summary ") == 0, "Mail's actions are a closed list");
     CHECK(wr_has_target(WR_SUMMARY) && wr_has_target(WR_INBOX) && wr_has_target(WR_TRANSLATE) && wr_has_target(WR_ASK) && !wr_has_target(WR_REPLIES) &&
           wr_target_ok(WR_SUMMARY, "es") && !wr_target_ok(WR_SUMMARY, "") && !wr_target_ok(WR_SUMMARY, "xx") &&
           wr_target_ok(WR_REPLIES, "") && !wr_target_ok(WR_REPLIES, "es") && !wr_target_ok(WR_FIX, NULL), "Mail's targets");

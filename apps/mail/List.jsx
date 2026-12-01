@@ -2,13 +2,16 @@
 // scroll, so 10,000 conversations scroll like 10), with the pinned conversations first and date sections (Today,
 // Yesterday, This week, This month, Older) drawn from lord-maild's counts (listmodel.js). Each row: the sender's
 // initials, the account's color, unread, the conversation's size, attachment, pin, flag and its due date, importance,
-// categories and the preview.
+// labels and the preview. Under the pointer a row shows its quick buttons (flag, pin, archive, delete): the same
+// actions as the message menu (labelsmodel.js messageMenu).
 import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CATEGORY_COLORS, listDate } from './util.js';
+import { listDate } from './util.js';
 import { RailGlyph } from './glyphs.jsx';
 import { dateBounds, listArgs, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf } from './listmodel.js';
 import { dueOf, dueState } from './prefsmodel.js';
+import { rowMarks, HOVER_ACTIONS } from './labelsmodel.js';
+import { LabelChip } from './Labels.jsx';
 
 export const ROW = 84;            // sender, subject and two lines of preview
 const HEAD = 26;                  // a section's header
@@ -34,16 +37,46 @@ export function useSize(ref, every = 250) {
   return sz;
 }
 
-function Row({ it, selected, onClick, onRightClick, acctColor, due, now }) {
+// A quick button of a row: a small drawn mark, so it reads the same in every language
+function QuickButton({ kind, on, onClick }) {
   const th = useTheme();
+  const c = kind === 'delete' ? '#ff453a' : on ? th.accent : th.text;
+  const line = 1.5;
+  const shape = kind === 'flag' ? (
+    <View style={{ width: 12, height: 13, direction: 'ltr' }}>
+      <View style={{ position: 'absolute', left: 1, top: 0, width: line, height: 13, backgroundColor: c }} />
+      <View style={{ position: 'absolute', left: 2, top: 1, width: 9, height: 6, borderRadius: 1, backgroundColor: on ? c : 'transparent', border: `${line}px solid ${c}` }} />
+    </View>
+  ) : kind === 'pin' ? <RailGlyph kind="pin" size={14} color={c} />
+    : kind === 'archive' ? (
+      <View style={{ width: 13, height: 12, gap: 1, alignItems: 'center' }}>
+        <View style={{ width: 13, height: 4, borderRadius: 1, border: `${line}px solid ${c}` }} />
+        <View style={{ width: 11, height: 7, borderRadius: 1, borderWidth: line, borderTopWidth: 0, borderColor: c, alignItems: 'center' }}><View style={{ width: 4, height: line, marginTop: 1, backgroundColor: c }} /></View>
+      </View>
+    ) : (
+      <View style={{ width: 12, height: 13, alignItems: 'center', gap: 1 }}>
+        <View style={{ width: 12, height: line, backgroundColor: c }} />
+        <View style={{ width: 9, height: 10, borderBottomLeftRadius: 2, borderBottomRightRadius: 2, borderWidth: line, borderTopWidth: 0, borderColor: c }} />
+      </View>
+    );
+  return (
+    <View onClick={(e) => { e.stopPropagation?.(); onClick(); }} onMouseDown={(e) => e.stopPropagation?.()} accessibilityRole="button" accessibilityLabel={t({ flag: 'mail.flag', pin: 'mail.pin', archive: 'mail.archive', delete: 'mail.delete' }[kind])}
+      style={{ width: 26, height: 24, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: th.control }}>{shape}</View>
+  );
+}
+
+function Row({ it, selected, onClick, onRightClick, acctColor, due, now, labels, extra, onQuick }) {
+  const th = useTheme();
+  const [hover, setHover] = useState(false);
   if (!it) return <View style={{ height: ROW }} />;
+  const marks = rowMarks(it, labels, extra);
   const unread = it.unreadN !== undefined ? it.unreadN > 0 : !it.seen;
   const fg = selected ? '#fff' : th.text, dim = selected ? 'rgba(255,255,255,0.8)' : th.textDim;
   const rtl = direction() === 'rtl';
   const ds = due ? dueState(due, now) : null;
   const name = it.from || it.email || t('mail.unknownSender');
   return (
-    <View onClick={onClick} onContextMenu={onRightClick} style={{ height: ROW, paddingHorizontal: 6, paddingVertical: 2 }}>
+    <View onClick={onClick} onContextMenu={onRightClick} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ height: ROW, paddingHorizontal: 6, paddingVertical: 2 }}>
       <View style={{ flex: 1, flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 8, gap: 8, borderRadius: 7, overflow: 'hidden',
         backgroundColor: selected ? th.accent : 'transparent' }}>
         {/* the account's color, on the row's start edge */}
@@ -62,12 +95,15 @@ function Row({ it, selected, onClick, onRightClick, acctColor, due, now }) {
             <Text style={{ flex: 1, fontSize: 13, fontWeight: unread ? 600 : 500, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</Text>
             {it.n > 1 ? <View style={{ minWidth: 18, height: 15, paddingHorizontal: 5, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? 'rgba(255,255,255,0.22)' : th.control }}><Text style={{ fontSize: 10, fontWeight: 600, color: fg }}>{String(it.n)}</Text></View> : null}
             {it.att ? <Text style={{ fontSize: 12, color: dim }}>⧉</Text> : null}
-            {it.pinned ? <RailGlyph kind="pin" size={11} color={selected ? '#fff' : th.accent} /> : null}
-            {(it.anyFlag || it.flagged) ? <Text style={{ fontSize: 11, color: selected ? '#fff' : '#ff9f0a' }}>⚑</Text> : null}
+            {marks.snoozed ? <Text accessibilityLabel={t('mail.snooze.title')} style={{ fontSize: 11, color: dim }}>◷</Text> : null}
+            {marks.vip ? <Text accessibilityLabel={t('mail.msgmenu.favSender')} style={{ fontSize: 11, color: selected ? '#fff' : '#ffd60a' }}>★</Text> : null}
+            {marks.pinned ? <RailGlyph kind="pin" size={11} color={selected ? '#fff' : th.accent} /> : null}
+            {marks.flagged ? <Text style={{ fontSize: 11, color: selected ? '#fff' : '#ff9f0a' }}>⚑</Text> : null}
             <Text style={{ fontSize: 11, color: dim, whiteSpace: 'nowrap' }}>{listDate(it.date)}</Text>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 17 }}>
-            {(it.labels || []).map((l) => <View key={l} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: CATEGORY_COLORS[l - 1], border: selected ? '1px solid #fff' : 'none' }} />)}
+            {marks.chips.slice(0, 2).map((c) => <LabelChip key={c.slot} chip={c} selected={selected} compact />)}
+            {marks.chips.length > 2 ? <Text style={{ fontSize: 10, color: dim }}>{`+${marks.chips.length - 2}`}</Text> : null}
             {it.answered ? <Text style={{ fontSize: 11, color: dim }}>↩</Text> : null}
             <Text style={{ flex: 1, fontSize: 12, fontWeight: unread ? 600 : 400, color: fg, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.subject || t('mail.noSubject')}</Text>
             {ds && (it.anyFlag || it.flagged) ? (
@@ -78,6 +114,11 @@ function Row({ it, selected, onClick, onRightClick, acctColor, due, now }) {
           </View>
           <Text style={{ fontSize: 12, color: dim, overflow: 'hidden', height: 32, lineHeight: 16, numberOfLines: 2 }}>{it.preview}</Text>
         </View>
+        {hover && onQuick ? (
+          <View style={{ position: 'absolute', bottom: 6, [rtl ? 'left' : 'right']: 8, flexDirection: 'row', gap: 4, padding: 2, borderRadius: 8, backgroundColor: selected ? th.accent : th.windowBg }}>
+            {HOVER_ACTIONS.map((k) => <QuickButton key={k} kind={k} on={k === 'flag' ? marks.flagged : k === 'pin' ? marks.pinned : false} onClick={() => onQuick(k, it)} />)}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -94,7 +135,9 @@ function SectionHead({ k, top }) {
 
 // src: the list's source; opts: { scope, focused, tab, threaded, specialOf } (listArgs); rev changes after a change.
 // colors: account id → its color (only when more than one account shows). prefs: Mail's view file (due dates).
-export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors, prefs, api }) {
+// labels: Mail's labels (labels.json); extraOf(it) → { snoozed, later, vip } (the marks lord-maild doesn't know);
+// onQuick(kind, it): a row's quick button.
+export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors, prefs, api, labels, extraOf, onQuick }) {
   const th = useTheme();
   const box = useRef(null);
   const { h } = useSize(box);
@@ -157,7 +200,7 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
     rows.push(
       <View key={key} style={{ position: 'absolute', left: 0, right: 0, top: v.top - yy }}>
         <Row it={it} selected={!!it && selected === key} onClick={() => it && onSelect(it, v.i)} onRightClick={(e) => it && onMenu(it, e)}
-          acctColor={it ? colors?.get(it.acct) || '' : ''} due={it ? dueOf(prefs, it) : null} now={now} />
+          acctColor={it ? colors?.get(it.acct) || '' : ''} due={it ? dueOf(prefs, it) : null} now={now} labels={labels} extra={it && extraOf ? extraOf(it) : undefined} onQuick={onQuick} />
         <View style={{ position: 'absolute', bottom: 0, height: 1, [rtl ? 'right' : 'left']: 54, [rtl ? 'left' : 'right']: 14, backgroundColor: th.separator }} />
       </View>,
     );

@@ -827,16 +827,22 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
                 const JVal *add = json_get(args, "add"), *rem = json_get(args, "remove");
                 static const struct { const char *n; uint32_t bit; } fl[] = {
                     { "seen", F_SEEN }, { "flagged", F_FLAGGED }, { "answered", F_ANSWERED }, { "forwarded", F_FORWARDED }, { "junk", F_JUNK },
-                    { "label1", F_LABEL1 }, { "label2", F_LABEL1 << 1 }, { "label3", F_LABEL1 << 2 }, { "label4", F_LABEL1 << 3 }, { "label5", F_LABEL1 << 4 }, { "label6", F_LABEL1 << 5 },
                     { "pinned", F_PINNED } };
                 for (int k = 0; f && k < n; k++) {
                     Msg *m = store_msg(f, uids[k]);
                     if (!m) continue;
-                    uint32_t old = m->flags;
-                    for (const JVal *x = add && add->type == J_ARR ? add->kid : NULL; x; x = x->next)
-                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (x->type == J_STR && !strcmp(x->str, fl[q].n)) m->flags |= fl[q].bit;
-                    for (const JVal *x = rem && rem->type == J_ARR ? rem->kid : NULL; x; x = x->next)
-                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (x->type == J_STR && !strcmp(x->str, fl[q].n)) m->flags &= ~fl[q].bit;
+                    uint64_t old = m->flags;
+                    /* "label1".."label38": the labels (labels.h) */
+                    for (const JVal *x = add && add->type == J_ARR ? add->kid : NULL; x; x = x->next) {
+                        if (x->type != J_STR) continue;
+                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (!strcmp(x->str, fl[q].n)) m->flags |= fl[q].bit;
+                        m->flags |= label_bit(label_slot(x->str, strlen(x->str)));
+                    }
+                    for (const JVal *x = rem && rem->type == J_ARR ? rem->kid : NULL; x; x = x->next) {
+                        if (x->type != J_STR) continue;
+                        for (size_t q = 0; q < sizeof fl / sizeof fl[0]; q++) if (!strcmp(x->str, fl[q].n)) m->flags &= ~(uint64_t)fl[q].bit;
+                        m->flags &= ~label_bit(label_slot(x->str, strlen(x->str)));
+                    }
                     if ((old ^ m->flags) & F_SEEN) f->unread += (m->flags & F_SEEN) ? -1 : 1;
                     if (old != m->flags) { f->dirty = 1; f->version++; }
                 }

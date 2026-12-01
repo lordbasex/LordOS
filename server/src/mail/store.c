@@ -121,7 +121,7 @@ void store_reindex(Account *a, Folder *f, Msg *m) { index_msg(a, f, m); }
 Msg *store_add(Account *a, Folder *f, const Msg *src) {
     Msg *ex = store_msg(f, src->uid);
     if (ex) {
-        uint32_t old = ex->flags;
+        uint64_t old = ex->flags;
         ex->flags = src->flags;
         if ((old ^ ex->flags) & F_SEEN) f->unread += (ex->flags & F_SEEN) ? -1 : 1;
         f->dirty = 1; f->version++;
@@ -198,7 +198,7 @@ void store_save(Account *a, Folder *f) {
     jb_init(&b);
     for (int i = 0; i < f->n; i++) {
         Msg *m = &f->msgs[i];
-        jb_printf(&b, "%u\t%u\t%lld\t%u\t%u\t%u\t", m->uid, m->flags, (long long)m->date, m->size, m->att, m->body);
+        jb_printf(&b, "%u\t%llu\t%lld\t%u\t%u\t%u\t", m->uid, (unsigned long long)m->flags, (long long)m->date, m->size, m->att, m->body);
         put_field(&b, m->from_name); jb_raw(&b, "\t");
         put_field(&b, m->from_email); jb_raw(&b, "\t");
         put_field(&b, m->to); jb_raw(&b, "\t");
@@ -259,9 +259,9 @@ static void load_folder(Account *a, Folder *f) {
         line = nl ? nl + 1 : NULL;
         Msg m;
         memset(&m, 0, sizeof m);
-        unsigned long long date;
-        unsigned uid, flags, size, att, body;
-        if (sscanf(p, "%u\t%u\t%llu\t%u\t%u\t%u\t", &uid, &flags, &date, &size, &att, &body) != 6) continue;
+        unsigned long long date, flags;             /* flags: 32 bits in an index written before the labels grew */
+        unsigned uid, size, att, body;
+        if (sscanf(p, "%u\t%llu\t%llu\t%u\t%u\t%u\t", &uid, &flags, &date, &size, &att, &body) != 6) continue;
         int bad = 0;
         for (int k = 0; k < 6; k++) { char *t = strchr(p, '\t'); if (!t) { bad = 1; break; } p = t + 1; }
         if (bad) continue;
@@ -447,12 +447,12 @@ static int cmp_ent(const void *x, const void *y) {
     return a->m->uid > b->m->uid ? -1 : a->m->uid < b->m->uid ? 1 : 0;
 }
 
-static void flags_json(JBuf *b, uint32_t f) {
+static void flags_json(JBuf *b, uint64_t f) {
     jb_printf(b, ",\"seen\":%s,\"flagged\":%s,\"answered\":%s,\"forwarded\":%s,\"draft\":%s", f & F_SEEN ? "true" : "false",
               f & F_FLAGGED ? "true" : "false", f & F_ANSWERED ? "true" : "false", f & F_FORWARDED ? "true" : "false", f & F_DRAFT ? "true" : "false");
     jb_raw(b, ",\"labels\":[");
     int first = 1;
-    for (int i = 0; i < 6; i++) if (f & (F_LABEL1 << i)) { jb_printf(b, "%s%d", first ? "" : ",", i + 1); first = 0; }
+    for (int k = 1; k <= MAIL_LABELS; k++) if (f & label_bit(k)) { jb_printf(b, "%s%d", first ? "" : ",", k); first = 0; }
     jb_raw(b, "]");
     if (f & F_PINNED) jb_raw(b, ",\"pinned\":true");
     if (f & F_BULK) jb_raw(b, ",\"bulk\":true");
@@ -519,7 +519,7 @@ static int focus_filter(const char *filter) { return filter && (!strcmp(filter, 
 
 static int filter_ok(const Msg *m, const char *filter, int label, const FocusSet *known, const FocusSet *yes, const FocusSet *no) {
     if (m->flags & F_DELETED) return 0;
-    if (label && !(m->flags & (F_LABEL1 << (label - 1)))) return 0;
+    if (label && !(m->flags & label_bit(label))) return 0;
     if (!filter || !*filter || !strcmp(filter, "all")) return 1;
     if (!strcmp(filter, "unread")) return !(m->flags & F_SEEN);
     if (!strcmp(filter, "flagged")) return (m->flags & F_FLAGGED) != 0;
@@ -695,7 +695,7 @@ void store_list_json(JBuf *b, const JVal *args) {
     sc.threaded = json_bool(args, "threaded", 1);
     sc.filter = json_str(args, "filter");
     sc.label = (int)json_num(args, "label", 0);
-    if (sc.label < 0 || sc.label > 6) sc.label = 0;
+    if (sc.label < 0 || sc.label > MAIL_LABELS) sc.label = 0;
     sc.fyes = json_get(args, "focusYes");
     sc.fno = json_get(args, "focusNo");
     sc.fh = 1469598103934665603ull;

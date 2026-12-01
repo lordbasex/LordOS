@@ -147,6 +147,12 @@ export function undoOf(entry) {
   if (entry.verb === 'rule') return entry.ruleId ? [{ op: 'rule-remove', id: entry.ruleId }] : null;
   if (entry.verb === 'unsubscribe') return null;
   if (!Array.isArray(entry.groups)) return null;
+  // (labels) what Lumo labelled: the label comes off again
+  if (entry.verb === 'label') {
+    const slot = entry.slot;
+    if (!Number.isInteger(slot) || slot < 1 || slot > 38) return null;
+    return entry.groups.map((g) => ({ op: 'flag', args: { acct: g.acct, folder: g.from, uids: g.uids, remove: [`label${slot}`] } }));
+  }
   if (entry.verb === 'read' || entry.verb === 'unread') {
     return entry.groups.map((g) => ({ op: 'flag', args: { acct: g.acct, folder: g.from, uids: g.uids, ...(entry.verb === 'read' ? { remove: ['seen'] } : { add: ['seen'] }) } }));
   }

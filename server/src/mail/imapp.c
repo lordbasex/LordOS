@@ -184,6 +184,24 @@ size_t iv_copy(const IVal *v, char *out, size_t cap) {
     return n;
 }
 
+static int iv_has_star(const IVal *v, int depth) {
+    for (; v; v = v->next) {
+        if (v->type == IV_ATOM && v->n >= 2 && memmem(v->s, v->n, "\\*", 2)) return 1;
+        if (v->type == IV_LIST && depth < 4 && iv_has_star(v->kid, depth + 1)) return 1;
+    }
+    return 0;
+}
+
+int imap_keywords_ok(const IResp *r) {
+    for (const IVal *v = r ? r->first : NULL; v; v = v->next) {
+        if (v->type != IV_ATOM || v->n < 15 || strncasecmp(v->s, "[PERMANENTFLAGS", 15)) continue;
+        /* the code is one atom up to its "]" on some paths and an atom followed by the list on others: both read */
+        if (memmem(v->s, v->n, "\\*", 2)) return 1;
+        return iv_has_star(v->next, 0);
+    }
+    return -1;
+}
+
 int imap_code_num(const IResp *r, const char *code, unsigned long long *out) {
     size_t cl = strlen(code);
     for (const IVal *v = r->first; v; v = v->next) {

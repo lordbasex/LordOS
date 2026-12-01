@@ -95,6 +95,33 @@ static void test_imap(void) {
     CHECK(imap_code_num(&r, "HIGHESTMODSEQ", &v) && v == 99);
     CHECK(!imap_code_num(&r, "UIDNEXT", &v));
     CHECKS(r.tag, "a3");
+    CHECK(imap_keywords_ok(&r) == -1);
+    /* (labels) does the mailbox keep the keywords a client makes up? PERMANENTFLAGS with or without \* */
+    {
+        static const struct { const char *l; int want; } pf[] = {
+            { "* OK [PERMANENTFLAGS (\\Answered \\Flagged \\Deleted \\Seen \\Draft \\*)] Flags permitted.\r\n", 1 },
+            { "* OK [PERMANENTFLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft $MDNSent)] Permanent flags\r\n", 0 },
+            { "* OK [PERMANENTFLAGS ()] No permanent flags permitted\r\n", 0 },
+            { "* FLAGS (\\Answered \\Flagged \\Deleted \\Seen \\Draft)\r\n", -1 },
+            { "* OK [UIDNEXT 12] a subject that says \\* means nothing\r\n", -1 },
+        };
+        for (size_t i = 0; i < sizeof pf / sizeof pf[0]; i++) {
+            IResp pr;
+            CHECK(imap_parse(pf[i].l, strlen(pf[i].l), &pr) == 0);
+            CHECK(imap_keywords_ok(&pr) == pf[i].want);
+            imap_resp_free(&pr);
+        }
+    }
+    /* (labels) slots 1..38: 1..6 keep the old colors' bits, the rest live above bit 31; names are strict */
+    {
+        uint64_t all = 0;
+        for (int k = 1; k <= MAIL_LABELS; k++) { CHECK(label_bit(k) && !(all & label_bit(k))); all |= label_bit(k); }
+        CHECK(all == F_LABELS && label_bit(1) == 256 && label_bit(6) == 8192 && label_bit(7) == (uint64_t)1 << 32 && !label_bit(0) && !label_bit(39) && !label_bit(-1));
+        CHECK(!(F_LABELS & (1u << 14)) && !(F_LABELS & 0xFFu) && !(F_LABELS & (0xFu << 16)));        /* never the pin, a system flag or a hint */
+        CHECK(label_slot("label1", 6) == 1 && label_slot("label38", 7) == 38 && label_slot("$label12", 8) == 12 && label_slot("$Label6", 7) == 6);
+        CHECK(!label_slot("label0", 6) && !label_slot("label39", 7) && !label_slot("label07", 7) && !label_slot("label1x", 7) && !label_slot("label", 5) &&
+              !label_slot("label-1", 7) && !label_slot("labels1", 7) && !label_slot("label123", 8) && !label_slot("$$label1", 8) && !label_slot("", 0));
+    }
     imap_resp_free(&r);
 
     const char *l3 = "* LIST (\\HasNoChildren \\Sent) \"/\" \"Enviados &AOk-xito\"\r\n";
@@ -2985,7 +3012,7 @@ static void test_rules(void) {
         "{\"id\":\"a b\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
         "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"  \"}],\"do\":{\"read\":true}}",
         "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\\u0001b\"}],\"do\":{\"read\":true}}",
-        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"label\":7}}",
+        "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"label\":39}}",
         "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"move\":\"\"}}",
         "{\"id\":\"x\",\"when\":[\"always\"],\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"read\":true}}",
         "{\"id\":\"x\",\"if\":[{\"field\":\"from\",\"value\":\"a\"}],\"do\":{\"forward\":\"x@y.com\"}}",
@@ -3019,9 +3046,9 @@ static void test_rules(void) {
         RuleMsg mm = { "", "a@b.c", "", "", "xxx", "", 0, 0 };
         RuleDecision dd;
         CHECK(rules_decide(many, nm, &mm, &dd) == RULES_MAX);
-        CHECK(dd.read == 1 && dd.flag == 1 && dd.labels == 63 && dd.place == RA_TRASH);
+        CHECK(dd.read == 1 && dd.flag == 1 && dd.labels == ((uint64_t)63 << 8) && dd.place == RA_TRASH);
         many[0].stop = 1;
-        CHECK(rules_decide(many, nm, &mm, &dd) == 1 && dd.labels == 1);
+        CHECK(rules_decide(many, nm, &mm, &dd) == 1 && dd.labels == label_bit(1));
         RuleMsg none = { "", "a@b.c", "", "", "zzz", "", 0, 0 };
         CHECK(rules_decide(many, nm, &none, &dd) == 0 && !dd.place && !dd.read);
     }
