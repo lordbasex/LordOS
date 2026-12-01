@@ -131,7 +131,9 @@ function useAccountResult(id) {
   if (!id) return null;
   if (cert) return 'cert';
   if (authFailed || s === 'auth') return 'auth';
-  if (s === 'idle') return 'ok';
+  // signed in: resting, or already downloading the mailbox (a big one stays in 'sync' for minutes; the sheet said
+  // "Connecting…" and offered Remove Account all that time: maintainer's report on 0.8.9.6.4~ws200)
+  if (s === 'idle' || s === 'sync') return 'ok';
   if (s === 'offline') return 'offline';
   return 'working';
 }
