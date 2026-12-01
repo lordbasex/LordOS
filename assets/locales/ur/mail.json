@@ -950,6 +950,7 @@
   "dictate.start": "املا کریں",
   "dictate.stop": "روکیں",
   "dictate.listening": "سن رہا ہے… {time}",
+  "dictate.listeningWriting": "سن رہا ہے… {time} · لکھا جا رہا ہے…",
   "dictate.transcribing": "لکھا جا رہا ہے…",
   "dictate.cancel": "منسوخ کریں",
   "tools.folder.screen": "منظوری کے منتظر",

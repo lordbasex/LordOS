@@ -1148,7 +1148,8 @@ stays in Mail's own list.
   in the session and, since the broker's `BOP_VOICE` (approved 2026-11-30), in the isolated Mail too.
 - **Dictate** (compose window, next to the subject; `apps/mail/Dictate.jsx`): asks for Mail's microphone permission,
   listens until Stop or two minutes, and writes what was said at the caret, in the interface's language, with
-  lord-stt (Whisper, on this computer; docs/VOICE.md "Dictation"). It needs a Whisper model (Settings → AI → Ear).
+  lord-stt (Whisper, on this computer; docs/VOICE.md "Dictation"). The text comes piece by piece, at each pause of
+  about a second, while listening goes on; the button says so. It needs a Whisper model (Settings → AI → Ear).
   Mail gets the text, never the audio; an AI agent can't start it (handsDeny, and lord-server refuses it).
 ## Beyond the classic client
 

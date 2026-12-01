@@ -28,10 +28,12 @@
  *   lord.voice.dictateStart(app, lang)  → true, or throws: app is the built-in app whose microphone permission counts
  *                                         (it must be allowed: the system's prompt first, sdk requestPermission), lang
  *                                         "auto" or Whisper's code. Refused while an AI agent owns the input (hands.refused)
- *   lord.voice.dictateStop()            → true when it was listening: what was heard becomes text (lord-stt)
+ *   lord.voice.dictateStop()            → true when it was listening: what was said since the last pause is written too
  *   lord.voice.dictateCancel()
- *   lord.voice.dictateState()           → { state: idle|listening|transcribing|done|error|busy, seconds, max, level, error }
- *   lord.voice.dictateTake()            → { text, lang } once when done, else null
+ *   lord.voice.dictateState()           → { state: idle|listening|transcribing|done|error|busy, seconds, max, level, ready, working, error }
+ *                                         (ready: text waits for dictateTake; working: a piece is being written down)
+ *   lord.voice.dictateTake()            → { text, lang, final } the pieces written since the last take (while listening too;
+ *                                         a piece per pause, stt/sttseg.c), final with the last; null when there is none yet
  *
  * In the session's context; an isolated system app gets the same names over the broker (js_brokervoice.c). */
 #include "js_voice.h"

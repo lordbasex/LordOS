@@ -91,6 +91,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     permission with the system's prompt, listens until Stop or two minutes, and writes what was said at the caret in the
     interface's language, with a space and a capital letter where a sentence needs them (`sdk/dictatemodel.js`
     `insertDictation`). The button is person-only (handsDeny).
+  - **The text appears while you speak** (maintainer's request on ws196: Dictate felt like a recording written down only
+    at Stop). lord-server cuts what it hears at the pauses (`server/src/stt/sttseg.c`: 20 ms frames against the room's
+    noise floor; a piece ends after 1.2 s of quiet, or at 28 s at the quietest point of its last 6 s) and lord-stt
+    writes each piece while the microphone goes on listening; Mail inserts each one at the caret as it comes and the
+    button says "Listening… · Writing it down…" meanwhile. Quiet, noise, a click and the lines Whisper writes for audio
+    with no words never reach the draft. Stop writes what was said since the last pause; listening also stops after
+    90 s without a word. Same helper, sandbox, permission and broker verbs: `dictate-state` gained `ready` and
+    `working`, `dictate-take` gives the pieces since the last take with `final` on the last. Each piece's audio is wiped
+    when lord-stt has answered. Tests: `stt-seg-test` (33 checks, ASan/UBSan), `stt-run --pieces` in `stt_test.sh`,
+    `dictate_model_test.mjs` (81).
   - **lord-server owns the microphone** (`server/src/stt/dictate.c`): its own capture stream (`media/maudio.c`, the
     privacy indicator on), open only while listening, resampled to 16 kHz in its memory, wiped as soon as the text is
     written; one dictation at a time in the session; refused while an AI agent owns the input, refused or stopped by a

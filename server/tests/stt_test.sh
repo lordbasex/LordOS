@@ -22,6 +22,12 @@ if [ -n "$MODEL" ] && [ -f "$SAMPLE" ]; then
     check "the sample is heard (auto)" 'head -1 "$T/jfk.out" | grep -qx "ok en" && grep -qi "ask not what your country" "$T/jfk.out"'
     build/stt-run build/lord-stt "$MODEL" "$SAMPLE" en 2 > "$T/jfk2.out" 2>&1
     check "the sample is heard (en, 2 threads)" 'grep -qi "your country" "$T/jfk2.out"'
+    # as a dictation: the sample twice with two seconds of room noise between, cut at the pauses (sttseg.c), each
+    # piece written down as it ends, in order
+    build/stt-run --pieces 2 build/lord-stt "$MODEL" "$SAMPLE" en 4 > "$T/pieces.out" 2>&1
+    check "said twice with a pause: at least two pieces" '[ "$(sed -n "s/^pieces //p" "$T/pieces.out")" -ge 2 ]'
+    check "both sayings are written, in order" '[ "$(grep -c "^piece .*[Yy]our country" "$T/pieces.out")" -ge 2 ] && ! grep -q "^error" "$T/pieces.out"'
+    check "the first piece came before the second saying started" 'awk "/^piece 1 /{ok = (\$3 + \$4 < 14.5)} END{exit !ok}" "$T/pieces.out"'
 else
     echo "skip transcription (no Whisper model: LORDOS_STT_MODEL=<ggml file> or the lordos-ai-whisper-* packages)"
     MODEL=$T/fake.bin

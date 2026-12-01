@@ -1,6 +1,7 @@
 // Dictate.jsx — Mail's Dictate button in a compose window (docs/VOICE.md "Dictation", docs/MAIL.md; the microphone for
 // dictation approved by the maintainer on 2026-11-30). Pressing it asks for Mail's microphone permission (the system's
-// prompt), then lord-server listens until Stop (or two minutes) and lord-stt writes what was said at the caret. The
+// prompt), then lord-server listens until Stop and lord-stt writes what was said at the caret piece by piece: at each
+// pause while the person goes on speaking, and the rest at Stop. The
 // microphone is lord-server's, open only while the button says it listens; Mail gets the text, never the audio. The
 // button is person-only (handsDeny): an AI agent never starts a dictation (lord-server refuses it anyway).
 import { View, Text, Button, useStore, useTheme, t, locale, dictation, dictationAvailable, startDictation, stopDictation, cancelDictation,
@@ -40,7 +41,9 @@ export function DictateButton({ edRef, onError }) {
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ff453a', opacity: 0.4 + st.level / 170 }} />
-        <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.dictate.listening', { time: dictateClock(st.seconds) })}</Text>
+        <Text style={{ fontSize: 12, color: st.working ? th.accent : th.textDim, textAlign: 'start' }}>
+          {t(st.working ? 'mail.dictate.listeningWriting' : 'mail.dictate.listening', { time: dictateClock(st.seconds) })}
+        </Text>
         <Button small primary handsDeny label={t('mail.dictate.stop')} onClick={stopDictation} />
         <Button small plain handsDeny label={t('mail.dictate.cancel')} onClick={cancelDictation} />
       </View>

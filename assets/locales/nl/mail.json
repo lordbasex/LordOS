@@ -950,6 +950,7 @@
   "dictate.start": "Dicteren",
   "dictate.stop": "Stop",
   "dictate.listening": "Luistert… {time}",
+  "dictate.listeningWriting": "Luistert… {time} · Uitschrijven…",
   "dictate.transcribing": "Uitschrijven…",
   "dictate.cancel": "Annuleren",
   "tools.folder.screen": "Goed te keuren",

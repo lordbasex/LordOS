@@ -950,6 +950,7 @@
   "dictate.start": "Detta",
   "dictate.stop": "Ferma",
   "dictate.listening": "In ascolto… {time}",
+  "dictate.listeningWriting": "In ascolto… {time} · Trascrizione…",
   "dictate.transcribing": "Trascrizione…",
   "dictate.cancel": "Annulla",
   "tools.folder.screen": "Da approvare",

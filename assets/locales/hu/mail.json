@@ -950,6 +950,7 @@
   "dictate.start": "Diktálás",
   "dictate.stop": "Leállítás",
   "dictate.listening": "Figyel… {time}",
+  "dictate.listeningWriting": "Figyel… {time} · Leírás…",
   "dictate.transcribing": "Leírás…",
   "dictate.cancel": "Mégse",
   "tools.folder.screen": "Jóváhagyandó",

@@ -950,6 +950,7 @@
   "dictate.start": "Diktera",
   "dictate.stop": "Stoppa",
   "dictate.listening": "Lyssnar… {time}",
+  "dictate.listeningWriting": "Lyssnar… {time} · Skriver ut…",
   "dictate.transcribing": "Skriver ut…",
   "dictate.cancel": "Avbryt",
   "tools.folder.screen": "Att godkänna",

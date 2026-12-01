@@ -950,6 +950,7 @@
   "dictate.start": "Imla",
   "dictate.stop": "Simamisha",
   "dictate.listening": "Inasikiliza… {time}",
+  "dictate.listeningWriting": "Inasikiliza… {time} · Inaandika…",
   "dictate.transcribing": "Inaandika…",
   "dictate.cancel": "Ghairi",
   "tools.folder.screen": "Za kuidhinisha",

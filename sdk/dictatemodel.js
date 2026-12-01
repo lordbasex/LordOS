@@ -1,7 +1,7 @@
 // dictatemodel.js — the pure parts of dictation (sdk/dictation.js; docs/VOICE.md "Dictation"), tested by
 // server/tests/dictate_model_test.mjs.
 
-// lord-stt's limit (server/src/stt/sttproto.h STT_MAX_SECONDS)
+// one dictation's limit (server/src/stt/dictate.h DICTATE_MAX_SECONDS)
 export const DICTATE_MAX_SECONDS = 120;
 
 // The language Whisper is asked for: the interface's (es, pt-BR → pt, zh-Hant → zh, fil → tl), or "auto" when it isn't
@@ -15,14 +15,16 @@ export function dictateLang(locale) {
 
 // What the button shows for a dictation state from lord.voice.dictateState():
 //   idle | listening | transcribing | done | error | busy (another window or app is dictating) | unavailable
+// ready: a piece is written down and waits to be taken; working: a piece is being written down while listening goes on
 export function dictateView(st, available = true) {
-  if (!available) return { phase: 'unavailable', seconds: 0, level: 0, left: DICTATE_MAX_SECONDS };
+  if (!available) return { phase: 'unavailable', seconds: 0, level: 0, left: DICTATE_MAX_SECONDS, ready: false, working: false };
   const s = st && typeof st === 'object' ? st : { state: 'idle' };
   const phase = ['idle', 'listening', 'transcribing', 'done', 'error', 'busy'].includes(s.state) ? s.state : 'idle';
   const seconds = Number.isFinite(s.seconds) && s.seconds > 0 ? s.seconds : 0;
   const max = Number.isFinite(s.max) && s.max > 0 ? s.max : DICTATE_MAX_SECONDS;
   const level = Number.isFinite(s.level) ? Math.max(0, Math.min(100, Math.round(s.level))) : 0;
-  return { phase, seconds, level, left: Math.max(0, Math.ceil(max - seconds)), error: phase === 'error' ? String(s.error || '') : '' };
+  return { phase, seconds, level, left: Math.max(0, Math.ceil(max - seconds)), error: phase === 'error' ? String(s.error || '') : '',
+    ready: s.ready === true, working: s.working === true && phase !== 'idle' };
 }
 
 // m:ss for the button's timer

@@ -950,6 +950,7 @@
   "dictate.start": "डिक्टेट करें",
   "dictate.stop": "रोकें",
   "dictate.listening": "सुन रहा है… {time}",
+  "dictate.listeningWriting": "सुन रहा है… {time} · लिख रहा है…",
   "dictate.transcribing": "लिख रहा है…",
   "dictate.cancel": "रद्द करें",
   "tools.folder.screen": "स्वीकृति के लिए",

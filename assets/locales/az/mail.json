@@ -950,6 +950,7 @@
   "dictate.start": "Diktə et",
   "dictate.stop": "Dayandır",
   "dictate.listening": "Dinlənilir… {time}",
+  "dictate.listeningWriting": "Dinlənilir… {time} · Yazılır…",
   "dictate.transcribing": "Yazılır…",
   "dictate.cancel": "Ləğv et",
   "tools.folder.screen": "Təsdiq gözləyənlər",

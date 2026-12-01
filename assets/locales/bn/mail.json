@@ -950,6 +950,7 @@
   "dictate.start": "ডিক্টেট করুন",
   "dictate.stop": "থামান",
   "dictate.listening": "শুনছে… {time}",
+  "dictate.listeningWriting": "শুনছে… {time} · লিখছে…",
   "dictate.transcribing": "লিখছে…",
   "dictate.cancel": "বাতিল",
   "tools.folder.screen": "অনুমোদনের অপেক্ষায়",

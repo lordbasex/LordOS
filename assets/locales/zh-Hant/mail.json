@@ -938,6 +938,7 @@
   "dictate.start": "聽寫",
   "dictate.stop": "停止",
   "dictate.listening": "正在聆聽… {time}",
+  "dictate.listeningWriting": "正在聆聽… {time} · 正在寫出…",
   "dictate.transcribing": "正在寫出…",
   "dictate.cancel": "取消",
   "tools.folder.screen": "待核准",

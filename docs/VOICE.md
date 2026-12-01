@@ -364,10 +364,32 @@ place with a **Dictate** button (`apps/mail/Dictate.jsx`).
 **How it goes.** Dictate asks for the app's microphone permission with the system's prompt (`sdk/privacy.js`
 `requestPermission`; an isolated app's goes over the broker, `BOP_PERM`). Then lord-server opens **its own** microphone
 stream (`media/maudio.c`, as every recording; the privacy indicator shows it) and keeps what it hears in its own memory,
-resampled to 16 kHz (`src/stt/dictate.c`). Stop (or two minutes, `STT_MAX_SECONDS`) closes the microphone and a worker
-thread has lord-stt write it down; the audio is wiped as soon as lord-stt has answered, the text when the app has taken
-it. The app never gets audio, only the text (`lord.voice.dictateTake()`), which `sdk/dictatemodel.js insertDictation`
-puts at the caret with the spaces and the capital letter a sentence needs. One dictation at a time in the whole session.
+resampled to 16 kHz (`src/stt/dictate.c`). The app never gets audio, only the text (`lord.voice.dictateTake()`), which
+`sdk/dictatemodel.js insertDictation` puts at the caret with the spaces and the capital letter a sentence needs. One
+dictation at a time in the whole session.
+
+**Piece by piece.** The text appears while the person speaks, not at Stop: lord-server cuts what it hears at the pauses
+(`src/stt/sttseg.c`, plain C over the samples it already holds; JS never sees audio) and a worker thread has lord-stt
+write each piece down, in order, while the microphone goes on listening. Nothing is lost while a piece is being
+written: the pieces wait in a queue.
+
+- A piece ends when speech is followed by **1.2 s of quiet** (`STT_SEG_PAUSE_MS`). It keeps 0.3 s before its first word
+  and after its last.
+- Speech is a 20 ms frame whose energy is over 3 times the room's noise floor (and never under about −49 dBFS). The
+  floor is measured in the first 0.3 s, falls fast when the room gets quieter, rises slowly with it, and rises fast
+  under a loud sound that has no gap for 2 s (a fan that just started: speech has gaps).
+- A stretch with no pause is cut at **28 s** (`STT_SEG_MAX_SECONDS`; Whisper's window is 30 s), at the quietest point of
+  its last 6 s, and what follows starts the next piece.
+- Quiet, noise and anything with less than 0.2 s of speech never make a piece. A piece whose whole text is one of the
+  lines Whisper writes for audio with no words (subtitle credits, "Thank you for watching") is dropped
+  (`stt_text_is_filler`).
+- `dictateState()` says `working` while a piece is being written and `ready` when text waits; `dictateTake()` then gives
+  `{ text, lang, final }` with the pieces since the last take. Mail's button shows "Listening… · Writing it down…".
+- **Stop** closes the microphone; what was said since the last pause is the last piece (`final`). Listening also stops
+  by itself after **two minutes** (`DICTATE_MAX_SECONDS`, the limit the microphone was approved with: Dictate is
+  pressed again to go on), after 90 s without a word (`DICTATE_SILENCE_STOP_MS`), or when 8 pieces wait (a processor
+  that can't keep up). Each piece's audio is wiped as soon as
+  lord-stt has answered, its text when the app has taken it; Cancel drops everything.
 
 - **The language** is the interface's (`dictateLang`: es, pt-BR → pt, zh-Hant → zh, fil → tl), so Whisper doesn't
   have to guess it from a short phrase; "auto" when the interface's isn't one Whisper knows.
@@ -407,15 +429,19 @@ most one job at a time. Measured with the tiny model on this repository's test s
 about 1 s on an i9-10900 (4 threads).
 
 Tests: `server/tests/stt_proto_test.c` (the lines fuzzed, resampling, level, cleaning, under ASan/UBSan),
+`server/tests/stt_seg_test.c` (the pieces: made-up speech and pauses, a noisy room, a noise that starts later, a click,
+no pause for 65 s, Stop while speaking, any chunk size, samples that aren't numbers, the filler lines),
 `server/tests/brokervoice_test.c` (who is served, each connection's own reading and dictation, the permission,
 restrictions, Hands), `server/tests/dictate_model_test.mjs`, `server/tests/ai_store_test.mjs` (the Ear's cards) and
-`server/tests/stt_test.sh` (whisper.cpp's sample heard through the real helper when a model is installed or
+`server/tests/stt_test.sh` (whisper.cpp's sample heard through the real helper, whole and then twice with a pause
+between through the segmenter as a dictation is, `stt-run --pieces`, when a model is installed or
 `LORDOS_STT_MODEL` names one; every refusal; the sandbox of a running lord-stt: seccomp, no new privileges, no
 capabilities, not dumpable). Build: `sh tools/stt/fetch-whispercpp.sh`, then `make -C server` (`server/mk/stt.mk`;
 needs `cmake`).
 
-Not yet: a live preview while speaking (the text appears at Stop), dictation outside Mail, the GPU, and the Raspberry
-Pi. Not tested yet in a real Mail session with a microphone.
+Not yet: a dictation longer than two minutes (the approved limit; raising `DICTATE_MAX_SECONDS` needs the maintainer),
+words appearing before a pause (a piece is written when its pause comes), the pause's length as a setting, dictation
+outside Mail, the GPU, and the Raspberry Pi. Not tested yet in a real Mail session with a microphone.
 
 ### Reading aloud in isolated system apps
 

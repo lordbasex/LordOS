@@ -950,6 +950,7 @@
   "dictate.start": "Dictate",
   "dictate.stop": "Stop",
   "dictate.listening": "Listening… {time}",
+  "dictate.listeningWriting": "Listening… {time} · Writing it down…",
   "dictate.transcribing": "Writing it down…",
   "dictate.cancel": "Cancel",
   "tools.folder.screen": "To Approve",

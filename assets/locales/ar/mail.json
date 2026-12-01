@@ -998,6 +998,7 @@
   "dictate.start": "إملاء",
   "dictate.stop": "إيقاف",
   "dictate.listening": "يستمع… {time}",
+  "dictate.listeningWriting": "يستمع… {time} · تجري الكتابة…",
   "dictate.transcribing": "تجري الكتابة…",
   "dictate.cancel": "إلغاء",
   "tools.folder.screen": "بانتظار الموافقة",

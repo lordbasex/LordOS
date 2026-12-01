@@ -962,6 +962,7 @@
   "dictate.start": "Diktuoti",
   "dictate.stop": "Stabdyti",
   "dictate.listening": "Klausomasi… {time}",
+  "dictate.listeningWriting": "Klausomasi… {time} · Užrašoma…",
   "dictate.transcribing": "Užrašoma…",
   "dictate.cancel": "Atšaukti",
   "tools.folder.screen": "Patvirtinti",

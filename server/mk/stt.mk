@@ -34,8 +34,8 @@ build/lord-stt: src/stt/lordstt.c src/stt/sttproto.c src/sec/sandbox.c src/sec/c
 
 # lord-server's side: the request and answer lines, the resampling (src/stt/sttproto.c) and dictation (src/stt/dictate.c,
 # src/stt/sttrun.c); no whisper.cpp
-STT_SRV_OBJ := build/obj/stt/sttproto.o build/obj/stt/sttrun.o build/obj/stt/dictate.o
-$(STT_SRV_OBJ): src/stt/sttproto.h src/stt/sttrun.h src/stt/dictate.h
+STT_SRV_OBJ := build/obj/stt/sttproto.o build/obj/stt/sttrun.o build/obj/stt/sttseg.o build/obj/stt/dictate.o
+$(STT_SRV_OBJ): src/stt/sttproto.h src/stt/sttrun.h src/stt/sttseg.h src/stt/dictate.h
 build/lord-server: $(STT_SRV_OBJ)
 
 # the lines' parsers fuzzed (ASan, UBSan), the resampling, the text's cleaning, the models' table (tests/stt_proto_test.c)
@@ -45,11 +45,27 @@ build/stt-proto-test: tests/stt_proto_test.c src/stt/sttproto.c src/stt/sttproto
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/stt_proto_test.c src/stt/sttproto.c -lm
 	./$@ || { rm -f $@; exit 1; }
 
+# a dictation cut into pieces at the pauses (src/stt/sttseg.c): made-up speech and silence, the room's noise, the longest
+# piece, the order, the lines Whisper writes for no words (tests/stt_seg_test.c; ASan, UBSan)
+test: build/stt-seg-test
+build/stt-seg-test: tests/stt_seg_test.c src/stt/sttseg.c src/stt/sttproto.c src/stt/sttseg.h src/stt/sttproto.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/stt_seg_test.c src/stt/sttseg.c src/stt/sttproto.c -lm
+	./$@ || { rm -f $@; exit 1; }
+
+# dictation piece by piece (src/stt/dictate.c) with a made-up microphone ring and a made-up lord-stt: the pieces' order,
+# what is taken and when, Stop, Cancel, the limits, a failing helper, a restriction, the owner (tests/dictate_test.c)
+test: build/dictate-test
+build/dictate-test: tests/dictate_test.c src/stt/dictate.c src/stt/sttseg.c src/stt/sttproto.c src/stt/dictate.h src/stt/sttseg.h src/stt/sttproto.h src/stt/sttrun.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=undefined -o $@ tests/dictate_test.c src/stt/dictate.c src/stt/sttseg.c src/stt/sttproto.c -lpthread -lm
+	./$@ || { rm -f $@; exit 1; }
+
 # lord-stt end to end (tests/stt_test.sh, run by tests/run_suites.sh): a real model and whisper.cpp's sample, the
 # sandbox, and every bad request or descriptor refused
 ifeq ($(STTHELPER),1)
 test: build/lord-stt build/stt-run
 endif
-build/stt-run: tests/stt_run.c src/stt/sttrun.c src/stt/sttproto.c src/stt/sttrun.h src/stt/sttproto.h
+build/stt-run: tests/stt_run.c src/stt/sttrun.c src/stt/sttproto.c src/stt/sttseg.c src/stt/sttrun.h src/stt/sttproto.h src/stt/sttseg.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/stt_run.c src/stt/sttrun.c src/stt/sttproto.c -lpthread -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/stt_run.c src/stt/sttrun.c src/stt/sttproto.c src/stt/sttseg.c -lpthread -lm
