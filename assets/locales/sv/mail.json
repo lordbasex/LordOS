@@ -822,5 +822,12 @@
   "screen.block": "Blockera avsändaren",
   "settings.section.sorting": "Sortering",
   "settings.section.identities": "Identiteter",
-  "settings.section.transfer": "Import och export"
+  "settings.section.transfer": "Import och export",
+  "tools.step.task": "Lägg till i Uppgifter",
+  "notes.openInMail": "Öppna i Mail",
+  "tasks.add": "Lägg till i Uppgifter",
+  "notes.add": "Lägg till i Anteckningar",
+  "attachments.title": "Bilagor",
+  "attachments.search": "Sök på ämne eller avsändare…",
+  "attachments.none": "Inga meddelanden med bilagor."
 }

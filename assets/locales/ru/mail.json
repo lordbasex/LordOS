@@ -834,5 +834,12 @@
   "screen.block": "Заблокировать отправителя",
   "settings.section.sorting": "Сортировка",
   "settings.section.identities": "Личности",
-  "settings.section.transfer": "Импорт и экспорт"
+  "settings.section.transfer": "Импорт и экспорт",
+  "tools.step.task": "Добавить в задачи",
+  "notes.openInMail": "Открыть в Почте",
+  "tasks.add": "Добавить в задачи",
+  "notes.add": "Добавить в заметки",
+  "attachments.title": "Вложения",
+  "attachments.search": "Поиск по теме или отправителю…",
+  "attachments.none": "Нет писем с вложениями."
 }

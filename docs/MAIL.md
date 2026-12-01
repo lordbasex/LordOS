@@ -999,6 +999,22 @@ refused to every app by the broker), read by lord-server (`mailcache.c`) and han
 - **Identities** (Settings → Identities): other From addresses per account, in the accounts file (`aliases`); lord-maild uses one
   only when it is in that account's list (`smtp.c`), and the envelope sender stays the account's address.
 - **Network per account:** with `networkOff`, lord-server's connector allows none of the account's servers (`mailc.c`).
+- **Attachments browser** (the ⋯ menu, the palette): every cached message with attachments across the accounts, newest first,
+  searched by subject or sender (lord-maild's `attachments` request, from the cache; Trash and Junk left out).
+- **Mail ↔ Notes ↔ Tasks:** a message's menu has Add to Tasks (a reminder in the first task list, titled by the subject, with the
+  sender and a link back) and Add to Notes (Notes opens a new note with the subject, the sender, the text and the link). The link
+  is `lordos-mail:<account>/<uid>/<folder>`; Notes opens it only as Mail at that message (`apps/notes/links.js`, a well-formed link
+  only), never anything else. Quick steps can Add to Tasks too.
+- **Backups:** Mail's files are inside the home folder Backups already copies: the accounts file, `appdata/mail/` (signatures,
+  templates, prefs, `tools.json`, `lumo.json`) and the cache (sealed; its key stays in the keyring and is not copied as a file).
+  A restored cache that can't be opened with the keyring's key is synced again from the servers.
+- **When Mail is closed** the screener, the receipts box and snooze wait: they run in the Mail app. Doing them in lord-maild would
+  need no new exception (the lists would go to it in a request and live in its sealed cache), but it is not built yet.
+- **Not built, and what each needs:** *large attachments through LordOS Cloud* needs a new closed broker verb for the isolated
+  Mail (copy one attachment it holds into a cloud account folder and make that file's public link through `cloud_link`); the
+  network is the cloud provider's, already reached by lord-server's cloud code, but an isolated app has no `lord.cloud` today.
+  *Meeting prep across Files and Notes* needs the isolated Mail to search the person's files and notes, which it can't: a new
+  broker verb (a local search returning names and short excerpts, chosen by the person) or running that step in the session.
 
 ## Calendar, Reminders and Contacts
 

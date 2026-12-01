@@ -1,4 +1,5 @@
 // mail_tools_model_test.mjs — Mail's stage 7 tools (apps/mail/toolsmodel.js)
+import { linkTarget } from '../../apps/notes/links.js';
 import { normalizeTools, normEmail, addAddr, dropAddr, isReceipt, arrivalAction, snoozePresets, dueSnoozes, quickStepOk, paletteMatch, MAX_ADDRS } from '../../apps/mail/toolsmodel.js';
 
 let n = 0, bad = 0;
@@ -37,5 +38,10 @@ ok(dueSnoozes(normalizeTools({ snoozed: [{ acct: 'a', folder: 'S', uid: 1, until
 ok(quickStepOk({ name: 'x', actions: [{ do: 'archive' }] }) && !quickStepOk({ name: 'x', actions: [{ do: 'move' }] }) && !quickStepOk({ name: 'x', actions: [] }), 'quick step check');
 const items = [{ label: 'Archive' }, { label: 'Go to Inbox' }, { label: 'New message' }, { label: 'Move to Invoices' }];
 ok(paletteMatch(items, 'inbo')[0].label === 'Go to Inbox' && paletteMatch(items, 'mo inv').length === 1 && paletteMatch(items, '').length === 4, 'palette');
+// Mail ↔ Notes: a note's link back to a message opens only Mail, and only a well-formed one
+const lk = linkTarget('lordos-mail:a1/42/INBOX%2FWork');
+ok(lk.kind === 'mail' && lk.acct === 'a1' && lk.uid === 42 && lk.folder === 'INBOX/Work', 'mail link parsed');
+ok(linkTarget('lordos-mail:a1/0/INBOX').kind === 'blocked' && linkTarget('lordos-mail:../42/x').kind === 'blocked' && linkTarget('lordos-mail:a/1/%0a').kind === 'blocked', 'bad mail links blocked');
+ok(quickStepOk({ name: 'x', actions: [{ do: 'task' }] }), 'task action');
 console.log(`mail-tools-model-test: ${n - bad}/${n} ok`);
 process.exit(bad ? 1 : 0);

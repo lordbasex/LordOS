@@ -822,5 +822,12 @@
   "screen.block": "Göndərəni blokla",
   "settings.section.sorting": "Çeşidləmə",
   "settings.section.identities": "Kimliklər",
-  "settings.section.transfer": "İdxal və ixrac"
+  "settings.section.transfer": "İdxal və ixrac",
+  "tools.step.task": "Tapşırıqlara əlavə et",
+  "notes.openInMail": "Poçtda aç",
+  "tasks.add": "Tapşırıqlara əlavə et",
+  "notes.add": "Qeydlərə əlavə et",
+  "attachments.title": "Qoşmalar",
+  "attachments.search": "Mövzu və ya göndərənə görə axtar…",
+  "attachments.none": "Qoşmalı məktub yoxdur."
 }

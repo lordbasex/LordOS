@@ -15,7 +15,7 @@ export const MAX_ADDRS = 5000;
 export const MAX_SNOOZED = 2000;
 export const MAX_LATER = 500;
 export const MAX_STEPS = 30;
-export const QUICK_ACTIONS = ['read', 'unread', 'flag', 'archive', 'move', 'junk'];
+export const QUICK_ACTIONS = ['read', 'unread', 'flag', 'task', 'archive', 'move', 'junk'];
 
 export const TOOLS_DEFAULTS = Object.freeze({
   v: 1,

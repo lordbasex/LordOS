@@ -810,5 +810,12 @@
   "screen.block": "阻止发件人",
   "settings.section.sorting": "整理",
   "settings.section.identities": "身份",
-  "settings.section.transfer": "导入和导出"
+  "settings.section.transfer": "导入和导出",
+  "tools.step.task": "添加到任务",
+  "notes.openInMail": "在邮件中打开",
+  "tasks.add": "添加到任务",
+  "notes.add": "添加到备忘录",
+  "attachments.title": "附件",
+  "attachments.search": "按主题或发件人搜索…",
+  "attachments.none": "没有带附件的邮件。"
 }

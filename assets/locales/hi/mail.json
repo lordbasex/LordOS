@@ -822,5 +822,12 @@
   "screen.block": "भेजने वाले को ब्लॉक करें",
   "settings.section.sorting": "छँटाई",
   "settings.section.identities": "पहचानें",
-  "settings.section.transfer": "आयात और निर्यात"
+  "settings.section.transfer": "आयात और निर्यात",
+  "tools.step.task": "कार्यों में जोड़ें",
+  "notes.openInMail": "मेल में खोलें",
+  "tasks.add": "कार्यों में जोड़ें",
+  "notes.add": "नोट्स में जोड़ें",
+  "attachments.title": "अटैचमेंट",
+  "attachments.search": "विषय या भेजने वाले से खोजें…",
+  "attachments.none": "अटैचमेंट वाला कोई संदेश नहीं।"
 }

@@ -838,5 +838,12 @@
   "screen.block": "Zablokuj nadawcę",
   "settings.section.sorting": "Sortowanie",
   "settings.section.identities": "Tożsamości",
-  "settings.section.transfer": "Import i eksport"
+  "settings.section.transfer": "Import i eksport",
+  "tools.step.task": "Dodaj do Zadań",
+  "notes.openInMail": "Otwórz w Poczcie",
+  "tasks.add": "Dodaj do Zadań",
+  "notes.add": "Dodaj do Notatek",
+  "attachments.title": "Załączniki",
+  "attachments.search": "Szukaj po temacie lub nadawcy…",
+  "attachments.none": "Brak wiadomości z załącznikami."
 }

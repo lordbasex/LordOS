@@ -810,5 +810,12 @@
   "screen.block": "บล็อกผู้ส่ง",
   "settings.section.sorting": "การจัดเรียง",
   "settings.section.identities": "ตัวตน",
-  "settings.section.transfer": "นำเข้าและส่งออก"
+  "settings.section.transfer": "นำเข้าและส่งออก",
+  "tools.step.task": "เพิ่มในงาน",
+  "notes.openInMail": "เปิดในเมล",
+  "tasks.add": "เพิ่มในงาน",
+  "notes.add": "เพิ่มในโน้ต",
+  "attachments.title": "ไฟล์แนบ",
+  "attachments.search": "ค้นหาตามหัวเรื่องหรือผู้ส่ง…",
+  "attachments.none": "ไม่มีข้อความที่มีไฟล์แนบ"
 }

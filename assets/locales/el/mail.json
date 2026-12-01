@@ -822,5 +822,12 @@
   "screen.block": "Αποκλεισμός αποστολέα",
   "settings.section.sorting": "Ταξινόμηση",
   "settings.section.identities": "Ταυτότητες",
-  "settings.section.transfer": "Εισαγωγή και εξαγωγή"
+  "settings.section.transfer": "Εισαγωγή και εξαγωγή",
+  "tools.step.task": "Προσθήκη στις Εργασίες",
+  "notes.openInMail": "Άνοιγμα στο Mail",
+  "tasks.add": "Προσθήκη στις Εργασίες",
+  "notes.add": "Προσθήκη στις Σημειώσεις",
+  "attachments.title": "Συνημμένα",
+  "attachments.search": "Αναζήτηση με θέμα ή αποστολέα…",
+  "attachments.none": "Δεν υπάρχουν μηνύματα με συνημμένα."
 }

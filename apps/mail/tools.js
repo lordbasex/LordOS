@@ -6,7 +6,7 @@
 //     at start);
 //   - quick steps run their closed list of actions on the selected message.
 // Display and sorting choices only: no security meaning; lord-maild does the moves through its usual requests.
-import { mailRequest, onMailEvent, t, useStore } from '@lordos/sdk';
+import { mailRequest, onMailEvent, t, useStore, reminders, wm } from '@lordos/sdk';
 import { fileStore } from './store.js';
 import { normalizeTools, arrivalAction, addAddr, dropAddr, dueSnoozes, normEmail } from './toolsmodel.js';
 
@@ -115,7 +115,7 @@ export async function runQuickStep(step, it, { archive, task } = {}) {
     if (a.do === 'read') await mailRequest('flag', { ...base, add: ['seen'] }).catch(() => {});
     else if (a.do === 'unread') await mailRequest('flag', { ...base, remove: ['seen'] }).catch(() => {});
     else if (a.do === 'flag') await mailRequest('flag', { ...base, add: ['flagged'] }).catch(() => {});
-    else if (a.do === 'task' && task) await task(it);
+    else if (a.do === 'task') await (task || toTask)(it);
     else if (a.do === 'junk') { await move(it.acct, it.folder, it.uid, await junkOf(it.acct)); return; }
     else if (a.do === 'archive' && archive) { await archive(it); return; }
     else if (a.do === 'move' && a.folder !== it.folder) { await move(it.acct, it.folder, it.uid, a.folder); return; }
@@ -129,4 +129,24 @@ export function startTools() {
   onMailEvent((ev) => { onArrival(ev).catch(() => {}); });
   setTimeout(() => { wake().catch(() => {}); }, 5000);
   setInterval(() => { wake().catch(() => {}); }, 60000);
+}
+
+// Mail ↔ Notes ↔ Tasks (Mail stage 7): a link to the message, which Notes opens back in Mail
+export const mailLink = (it) => `lordos-mail:${it.acct}/${it.uid}/${encodeURIComponent(it.folder)}`;
+
+// a reminder in the first task list, titled by the subject, with the sender and the link in its notes
+export async function toTask(it) {
+  if (!it?.uid) return false;
+  const lists = await reminders.lists().catch(() => []);
+  const list = (lists || []).find((x) => x.todos);
+  if (!list) return false;
+  await reminders.save(list.id, { title: it.subject || t('mail.noSubject'), notes: `${it.from || it.email || ''}\n${mailLink(it)}` });
+  return true;
+}
+
+// a note in Notes with the message's subject, sender and a link back
+export function toNote(it, text = '') {
+  if (!it?.uid) return;
+  const body = `# ${String(it.subject || t('mail.noSubject')).replace(/[\r\n]+/g, ' ')}\n\n${String(it.from || it.email || '')}\n\n[${t('mail.notes.openInMail')}](${mailLink(it)})\n\n${String(text).slice(0, 15000)}\n`;
+  wm.open('notes', { args: { create: { body }, nonce: Date.now() } });
 }

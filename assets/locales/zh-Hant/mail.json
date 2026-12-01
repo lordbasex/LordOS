@@ -810,5 +810,12 @@
   "screen.block": "封鎖寄件者",
   "settings.section.sorting": "整理",
   "settings.section.identities": "身分",
-  "settings.section.transfer": "匯入與匯出"
+  "settings.section.transfer": "匯入與匯出",
+  "tools.step.task": "加入工作",
+  "notes.openInMail": "在郵件中打開",
+  "tasks.add": "加入工作",
+  "notes.add": "加入備忘錄",
+  "attachments.title": "附件",
+  "attachments.search": "依主旨或寄件者搜尋…",
+  "attachments.none": "沒有含附件的郵件。"
 }

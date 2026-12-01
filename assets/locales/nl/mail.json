@@ -822,5 +822,12 @@
   "screen.block": "Afzender blokkeren",
   "settings.section.sorting": "Sorteren",
   "settings.section.identities": "Identiteiten",
-  "settings.section.transfer": "Importeren en exporteren"
+  "settings.section.transfer": "Importeren en exporteren",
+  "tools.step.task": "Toevoegen aan Taken",
+  "notes.openInMail": "Openen in Mail",
+  "tasks.add": "Toevoegen aan Taken",
+  "notes.add": "Toevoegen aan Notities",
+  "attachments.title": "Bijlagen",
+  "attachments.search": "Zoeken op onderwerp of afzender…",
+  "attachments.none": "Geen berichten met bijlagen."
 }

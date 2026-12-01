@@ -822,5 +822,12 @@
   "screen.block": "Absender blockieren",
   "settings.section.sorting": "Sortieren",
   "settings.section.identities": "Identitäten",
-  "settings.section.transfer": "Import und Export"
+  "settings.section.transfer": "Import und Export",
+  "tools.step.task": "Zu Aufgaben hinzufügen",
+  "notes.openInMail": "In Mail öffnen",
+  "tasks.add": "Zu Aufgaben hinzufügen",
+  "notes.add": "Zu Notizen hinzufügen",
+  "attachments.title": "Anhänge",
+  "attachments.search": "Nach Betreff oder Absender suchen…",
+  "attachments.none": "Keine Nachrichten mit Anhängen."
 }

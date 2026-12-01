@@ -113,6 +113,7 @@ function FilePicker({ onPick, onClose, images }) {
 // another scheme or a path elsewhere opens nothing.
 function openLink(slug, url) {
   const target = linkTarget(url);
+  if (target.kind === 'mail') { wm.open('mail', { args: { acct: target.acct, folder: target.folder, uid: target.uid, nonce: Date.now() } }); return true; }
   if (target.kind !== 'file') return false;              // web addresses are shown (there is no browser from Notes)
   const a = attachmentPath(slug, url);
   if (!a) return false;
@@ -394,6 +395,13 @@ export default function Notes() {
   // deleted outside the app show up; a change not saved yet is kept (store.js rescanNotes)
   useEffect(() => { if (focused !== false) { try { rescanNotes(); } catch (e) { console.log(`notes: ${e.message}`); } } }, [focused]);
   useEffect(() => { if (args?.slug) { setSel(args.slug); setMode('read'); } }, [args?.nonce]);
+  // a note made from a message (Mail ↔ Notes, Mail stage 7): its text as given, never more than a note holds
+  useEffect(() => {
+    const c = args?.create;
+    if (!c || typeof c.body !== 'string' || c.body.length > 20000) return;
+    const s = createNote({ body: c.body });
+    setSel(s); setMode('read');
+  }, [args?.nonce]);
   useEffect(() => () => flushAll(), []);
   const needle = q.trim().toLowerCase();
   const shown = list.filter((n) => !needle || `${n.title}\n${n.body}`.toLowerCase().includes(needle));

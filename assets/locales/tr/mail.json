@@ -822,5 +822,12 @@
   "screen.block": "Göndereni engelle",
   "settings.section.sorting": "Sıralama",
   "settings.section.identities": "Kimlikler",
-  "settings.section.transfer": "İçe ve dışa aktarma"
+  "settings.section.transfer": "İçe ve dışa aktarma",
+  "tools.step.task": "Görevlere ekle",
+  "notes.openInMail": "Posta’da aç",
+  "tasks.add": "Görevlere ekle",
+  "notes.add": "Notlara ekle",
+  "attachments.title": "Ekler",
+  "attachments.search": "Konu ya da gönderene göre ara…",
+  "attachments.none": "Ekli ileti yok."
 }

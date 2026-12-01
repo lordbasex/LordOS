@@ -226,3 +226,34 @@ export function LaterList({ onOpen, onClose }) {
     </View>
   );
 }
+
+// the attachments browser: every cached message with attachments, newest first, filtered as you type; a click opens it
+export function AttachmentsSheet({ onOpen, onClose }) {
+  const th = useTheme();
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const id = setTimeout(() => mailRequest('attachments', { q: q.trim(), count: 300 }).then((r) => { if (live) setItems(r.items || []); }).catch(() => { if (live) setItems([]); }), 200);
+    return () => { live = false; clearTimeout(id); };
+  }, [q]);
+  return (
+    <View style={{ width: 560, gap: 8 }}>
+      <Text style={{ fontSize: 16, fontWeight: 700, textAlign: 'start' }}>{t('mail.attachments.title')}</Text>
+      <TextInput autoFocus value={q} onChange={setQ} placeholder={t('mail.attachments.search')} />
+      <ScrollView style={{ maxHeight: 380 }}>
+        {(items || []).map((x) => (
+          <View key={`${x.acct}|${x.folder}|${x.uid}`} onClick={() => { onClose(); onOpen(x); }} style={{ flexDirection: 'row', gap: 10, paddingVertical: 6 }}>
+            <Text style={{ fontSize: 14 }}>📎</Text>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ fontSize: 13, fontWeight: 600, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden' }}>{x.subject || t('mail.noSubject')}</Text>
+              <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{x.from || x.email}</Text>
+            </View>
+          </View>
+        ))}
+        {items && !items.length ? <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.attachments.none')}</Text> : null}
+      </ScrollView>
+      <Button label={t('mail.tools.close')} onClick={onClose} />
+    </View>
+  );
+}

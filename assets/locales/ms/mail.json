@@ -810,5 +810,12 @@
   "screen.block": "Sekat penghantar",
   "settings.section.sorting": "Isihan",
   "settings.section.identities": "Identiti",
-  "settings.section.transfer": "Import dan eksport"
+  "settings.section.transfer": "Import dan eksport",
+  "tools.step.task": "Tambah ke Tugasan",
+  "notes.openInMail": "Buka dalam Mel",
+  "tasks.add": "Tambah ke Tugasan",
+  "notes.add": "Tambah ke Nota",
+  "attachments.title": "Lampiran",
+  "attachments.search": "Cari mengikut subjek atau penghantar…",
+  "attachments.none": "Tiada mesej dengan lampiran."
 }

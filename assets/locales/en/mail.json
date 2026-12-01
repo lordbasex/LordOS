@@ -822,5 +822,12 @@
   "screen.block": "Block sender",
   "settings.section.sorting": "Sorting",
   "settings.section.identities": "Identities",
-  "settings.section.transfer": "Import & export"
+  "settings.section.transfer": "Import & export",
+  "tools.step.task": "Add to Tasks",
+  "notes.openInMail": "Open in Mail",
+  "tasks.add": "Add to Tasks",
+  "notes.add": "Add to Notes",
+  "attachments.title": "Attachments",
+  "attachments.search": "Search by subject or sender…",
+  "attachments.none": "No messages with attachments."
 }

@@ -834,5 +834,12 @@
   "screen.block": "Blochează expeditorul",
   "settings.section.sorting": "Sortare",
   "settings.section.identities": "Identități",
-  "settings.section.transfer": "Import și export"
+  "settings.section.transfer": "Import și export",
+  "tools.step.task": "Adaugă la Sarcini",
+  "notes.openInMail": "Deschide în E-mail",
+  "tasks.add": "Adaugă la Sarcini",
+  "notes.add": "Adaugă la Note",
+  "attachments.title": "Atașamente",
+  "attachments.search": "Caută după subiect sau expeditor…",
+  "attachments.none": "Niciun mesaj cu atașamente."
 }

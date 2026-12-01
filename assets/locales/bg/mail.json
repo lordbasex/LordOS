@@ -822,5 +822,12 @@
   "screen.block": "Блокирай подателя",
   "settings.section.sorting": "Подреждане",
   "settings.section.identities": "Самоличности",
-  "settings.section.transfer": "Внасяне и изнасяне"
+  "settings.section.transfer": "Внасяне и изнасяне",
+  "tools.step.task": "Добави към задачите",
+  "notes.openInMail": "Отвори в Пощата",
+  "tasks.add": "Добави към задачите",
+  "notes.add": "Добави към бележките",
+  "attachments.title": "Прикачени файлове",
+  "attachments.search": "Търсене по тема или подател…",
+  "attachments.none": "Няма писма с прикачени файлове."
 }

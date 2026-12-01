@@ -810,5 +810,12 @@
   "screen.block": "발신자 차단",
   "settings.section.sorting": "정리",
   "settings.section.identities": "ID",
-  "settings.section.transfer": "가져오기 및 내보내기"
+  "settings.section.transfer": "가져오기 및 내보내기",
+  "tools.step.task": "할 일에 추가",
+  "notes.openInMail": "메일에서 열기",
+  "tasks.add": "할 일에 추가",
+  "notes.add": "메모에 추가",
+  "attachments.title": "첨부 파일",
+  "attachments.search": "제목이나 보낸 사람으로 검색…",
+  "attachments.none": "첨부 파일이 있는 메시지가 없습니다."
 }

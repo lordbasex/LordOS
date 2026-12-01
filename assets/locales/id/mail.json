@@ -810,5 +810,12 @@
   "screen.block": "Blokir pengirim",
   "settings.section.sorting": "Penyortiran",
   "settings.section.identities": "Identitas",
-  "settings.section.transfer": "Impor dan ekspor"
+  "settings.section.transfer": "Impor dan ekspor",
+  "tools.step.task": "Tambahkan ke Tugas",
+  "notes.openInMail": "Buka di Email",
+  "tasks.add": "Tambahkan ke Tugas",
+  "notes.add": "Tambahkan ke Catatan",
+  "attachments.title": "Lampiran",
+  "attachments.search": "Cari berdasarkan subjek atau pengirim…",
+  "attachments.none": "Tidak ada pesan dengan lampiran."
 }

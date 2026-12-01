@@ -822,5 +822,12 @@
   "screen.block": "Bloquer l'expéditeur",
   "settings.section.sorting": "Tri",
   "settings.section.identities": "Identités",
-  "settings.section.transfer": "Importer et exporter"
+  "settings.section.transfer": "Importer et exporter",
+  "tools.step.task": "Ajouter aux Tâches",
+  "notes.openInMail": "Ouvrir dans Mail",
+  "tasks.add": "Ajouter aux Tâches",
+  "notes.add": "Ajouter aux Notes",
+  "attachments.title": "Pièces jointes",
+  "attachments.search": "Rechercher par objet ou expéditeur…",
+  "attachments.none": "Aucun message avec pièces jointes."
 }

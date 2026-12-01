@@ -822,5 +822,12 @@
   "screen.block": "بھیجنے والے کو بلاک کریں",
   "settings.section.sorting": "ترتیب",
   "settings.section.identities": "شناختیں",
-  "settings.section.transfer": "درآمد اور برآمد"
+  "settings.section.transfer": "درآمد اور برآمد",
+  "tools.step.task": "کاموں میں شامل کریں",
+  "notes.openInMail": "میل میں کھولیں",
+  "tasks.add": "کاموں میں شامل کریں",
+  "notes.add": "نوٹس میں شامل کریں",
+  "attachments.title": "منسلکات",
+  "attachments.search": "موضوع یا بھیجنے والے سے تلاش کریں…",
+  "attachments.none": "منسلکات والا کوئی پیغام نہیں۔"
 }

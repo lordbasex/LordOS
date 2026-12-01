@@ -834,5 +834,12 @@
   "screen.block": "Užblokuoti siuntėją",
   "settings.section.sorting": "Rūšiavimas",
   "settings.section.identities": "Tapatybės",
-  "settings.section.transfer": "Importas ir eksportas"
+  "settings.section.transfer": "Importas ir eksportas",
+  "tools.step.task": "Pridėti prie Užduočių",
+  "notes.openInMail": "Atverti Pašte",
+  "tasks.add": "Pridėti prie Užduočių",
+  "notes.add": "Pridėti prie Užrašų",
+  "attachments.title": "Priedai",
+  "attachments.search": "Ieškoti pagal temą ar siuntėją…",
+  "attachments.none": "Laiškų su priedais nėra."
 }

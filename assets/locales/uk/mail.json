@@ -834,5 +834,12 @@
   "screen.block": "Заблокувати відправника",
   "settings.section.sorting": "Сортування",
   "settings.section.identities": "Особи",
-  "settings.section.transfer": "Імпорт і експорт"
+  "settings.section.transfer": "Імпорт і експорт",
+  "tools.step.task": "Додати до завдань",
+  "notes.openInMail": "Відкрити в Пошті",
+  "tasks.add": "Додати до завдань",
+  "notes.add": "Додати до нотаток",
+  "attachments.title": "Вкладення",
+  "attachments.search": "Пошук за темою або відправником…",
+  "attachments.none": "Немає листів із вкладеннями."
 }

@@ -822,5 +822,12 @@
   "screen.block": "Bloqueja el remitent",
   "settings.section.sorting": "Ordenació",
   "settings.section.identities": "Identitats",
-  "settings.section.transfer": "Importa i exporta"
+  "settings.section.transfer": "Importa i exporta",
+  "tools.step.task": "Afegeix a Tasques",
+  "notes.openInMail": "Obre a Correu",
+  "tasks.add": "Afegeix a Tasques",
+  "notes.add": "Afegeix a Notes",
+  "attachments.title": "Adjunts",
+  "attachments.search": "Cerca per assumpte o remitent…",
+  "attachments.none": "No hi ha missatges amb adjunts."
 }

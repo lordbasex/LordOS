@@ -170,6 +170,7 @@ int  imp_format(const char *s);                     /* "mbox" "eml" "pst" → MI
 int  imp_run(Account *a, Job *j, int (*append)(void *u, const char *msg, size_t len), void *u);
 int  imp_export_one(int fd, int eml, const char *raw, size_t len, const char *from, int64_t date);
 void imp_progress_export(const char *acct, uint64_t n, int done, const char *err);
+void att_list_json(JBuf *b, const char *q, int max);   /* the attachments browser (G held) */
 
 /* ---- mail cache (store.c) ---- */
 enum { F_SEEN = 1, F_FLAGGED = 2, F_ANSWERED = 4, F_DELETED = 8, F_DRAFT = 16, F_FORWARDED = 32, F_JUNK = 64,

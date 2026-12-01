@@ -30,8 +30,10 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - **The command palette (Ctrl+K):** every command, quick step and folder, filtered as you type.
   - **Identities:** other From addresses per account (Settings → Identities); lord-maild uses one only when it is in that account's
     list in the accounts file. **A network switch per account**: off, lord-server reaches none of its servers.
-  - Not done: phone alerts (declined), large attachments through LordOS Cloud, an attachments browser, Mail ↔ Notes ↔ Tasks links,
-    meeting prep across Files and Notes, Mail in Backups' own list; ANSI and 4K PST files and PST "cyclic" encryption are refused
+  - **Attachments browser**, **Add to Tasks** and **Add to Notes** on a message (a link back that Notes opens in Mail), and Add to
+    Tasks as a quick-step action. Mail's files are already in Backups (the home folder).
+  - Not done: phone alerts (declined), large attachments through LordOS Cloud and meeting prep across Files and Notes (each needs a
+    new broker verb for the isolated Mail, see docs/MAIL.md); ANSI and 4K PST files and PST "cyclic" encryption are refused
     with a clear error. The screener, receipts and snooze run while Mail is open.
 
 - **Signing and encrypting mail, in development (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**

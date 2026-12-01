@@ -810,5 +810,12 @@
   "screen.block": "Chặn người gửi",
   "settings.section.sorting": "Sắp xếp",
   "settings.section.identities": "Danh tính",
-  "settings.section.transfer": "Nhập và xuất"
+  "settings.section.transfer": "Nhập và xuất",
+  "tools.step.task": "Thêm vào Việc cần làm",
+  "notes.openInMail": "Mở trong Thư",
+  "tasks.add": "Thêm vào Việc cần làm",
+  "notes.add": "Thêm vào Ghi chú",
+  "attachments.title": "Tệp đính kèm",
+  "attachments.search": "Tìm theo tiêu đề hoặc người gửi…",
+  "attachments.none": "Không có thư nào có tệp đính kèm."
 }

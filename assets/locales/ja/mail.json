@@ -810,5 +810,12 @@
   "screen.block": "差出人をブロック",
   "settings.section.sorting": "仕分け",
   "settings.section.identities": "ID",
-  "settings.section.transfer": "読み込みと書き出し"
+  "settings.section.transfer": "読み込みと書き出し",
+  "tools.step.task": "タスクに追加",
+  "notes.openInMail": "メールで開く",
+  "tasks.add": "タスクに追加",
+  "notes.add": "メモに追加",
+  "attachments.title": "添付ファイル",
+  "attachments.search": "件名か差出人で検索…",
+  "attachments.none": "添付ファイルのあるメッセージはありません。"
 }

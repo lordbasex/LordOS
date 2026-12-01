@@ -822,5 +822,12 @@
   "screen.block": "مسدود کردن فرستنده",
   "settings.section.sorting": "مرتب‌سازی",
   "settings.section.identities": "هویت‌ها",
-  "settings.section.transfer": "وارد و صادر کردن"
+  "settings.section.transfer": "وارد و صادر کردن",
+  "tools.step.task": "افزودن به کارها",
+  "notes.openInMail": "باز کردن در نامه",
+  "tasks.add": "افزودن به کارها",
+  "notes.add": "افزودن به یادداشت‌ها",
+  "attachments.title": "پیوست‌ها",
+  "attachments.search": "جستجو با موضوع یا فرستنده…",
+  "attachments.none": "پیامی با پیوست نیست."
 }

@@ -822,5 +822,12 @@
   "screen.block": "I-block ang nagpadala",
   "settings.section.sorting": "Pag-aayos",
   "settings.section.identities": "Mga identity",
-  "settings.section.transfer": "Import at export"
+  "settings.section.transfer": "Import at export",
+  "tools.step.task": "Idagdag sa Mga Gawain",
+  "notes.openInMail": "Buksan sa Mail",
+  "tasks.add": "Idagdag sa Mga Gawain",
+  "notes.add": "Idagdag sa Mga Tala",
+  "attachments.title": "Mga attachment",
+  "attachments.search": "Maghanap ayon sa paksa o nagpadala…",
+  "attachments.none": "Walang mensaheng may attachment."
 }

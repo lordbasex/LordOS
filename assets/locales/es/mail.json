@@ -822,5 +822,12 @@
   "screen.block": "Bloquear remitente",
   "settings.section.sorting": "Ordenar",
   "settings.section.identities": "Identidades",
-  "settings.section.transfer": "Importar y exportar"
+  "settings.section.transfer": "Importar y exportar",
+  "tools.step.task": "Agregar a Tareas",
+  "notes.openInMail": "Abrir en Correo",
+  "tasks.add": "Agregar a Tareas",
+  "notes.add": "Agregar a Notas",
+  "attachments.title": "Adjuntos",
+  "attachments.search": "Buscar por asunto o remitente…",
+  "attachments.none": "No hay mensajes con adjuntos."
 }

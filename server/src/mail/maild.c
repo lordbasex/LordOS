@@ -825,6 +825,12 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
             Job *j = job_new(J_CREATE_FOLDER, id, 7);
             if (j) { snprintf(j->folder, sizeof j->folder, "%s", name); job_push(a, j); }
         } else if (a) reply_err(id, "bad-name", "");
+    } else if (!strcmp(op, "attachments")) {
+        /* Mail stage 7: the attachments browser, from the cache */
+        pthread_mutex_lock(&G);
+        att_list_json(&b, json_str(args, "q"), (int)json_num(args, "count", 200));
+        pthread_mutex_unlock(&G);
+        reply_done(id, &b);
     } else if (!strcmp(op, "import") || !strcmp(op, "export")) {
         /* Mail stage 7 (mailimpd.c): the person's file comes as the one fd; import reads it only through lord-mailimport */
         Account *a = req_acct(id, args);

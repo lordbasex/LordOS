@@ -822,5 +822,12 @@
   "screen.block": "Estä lähettäjä",
   "settings.section.sorting": "Lajittelu",
   "settings.section.identities": "Identiteetit",
-  "settings.section.transfer": "Tuonti ja vienti"
+  "settings.section.transfer": "Tuonti ja vienti",
+  "tools.step.task": "Lisää tehtäviin",
+  "notes.openInMail": "Avaa Postissa",
+  "tasks.add": "Lisää tehtäviin",
+  "notes.add": "Lisää muistiinpanoihin",
+  "attachments.title": "Liitteet",
+  "attachments.search": "Hae aiheella tai lähettäjällä…",
+  "attachments.none": "Ei viestejä, joissa on liitteitä."
 }

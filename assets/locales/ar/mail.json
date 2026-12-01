@@ -870,5 +870,12 @@
   "screen.block": "حظر المرسل",
   "settings.section.sorting": "الفرز",
   "settings.section.identities": "الهويات",
-  "settings.section.transfer": "الاستيراد والتصدير"
+  "settings.section.transfer": "الاستيراد والتصدير",
+  "tools.step.task": "إضافة إلى المهام",
+  "notes.openInMail": "فتح في البريد",
+  "tasks.add": "إضافة إلى المهام",
+  "notes.add": "إضافة إلى الملاحظات",
+  "attachments.title": "المرفقات",
+  "attachments.search": "البحث بالموضوع أو المرسل…",
+  "attachments.none": "لا توجد رسائل بمرفقات."
 }

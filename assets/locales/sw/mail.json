@@ -822,5 +822,12 @@
   "screen.block": "Zuia mtumaji",
   "settings.section.sorting": "Upangaji",
   "settings.section.identities": "Utambulisho",
-  "settings.section.transfer": "Ingiza na hamisha nje"
+  "settings.section.transfer": "Ingiza na hamisha nje",
+  "tools.step.task": "Ongeza kwenye Kazi",
+  "notes.openInMail": "Fungua kwenye Barua",
+  "tasks.add": "Ongeza kwenye Kazi",
+  "notes.add": "Ongeza kwenye Madokezo",
+  "attachments.title": "Viambatisho",
+  "attachments.search": "Tafuta kwa kichwa au mtumaji…",
+  "attachments.none": "Hakuna jumbe zenye viambatisho."
 }

@@ -822,5 +822,12 @@
   "screen.block": "প্রেরক ব্লক করুন",
   "settings.section.sorting": "সাজানো",
   "settings.section.identities": "পরিচয়",
-  "settings.section.transfer": "আমদানি ও রপ্তানি"
+  "settings.section.transfer": "আমদানি ও রপ্তানি",
+  "tools.step.task": "কাজে যোগ করুন",
+  "notes.openInMail": "মেলে খুলুন",
+  "tasks.add": "কাজে যোগ করুন",
+  "notes.add": "নোটে যোগ করুন",
+  "attachments.title": "সংযুক্তি",
+  "attachments.search": "বিষয় বা প্রেরক দিয়ে খুঁজুন…",
+  "attachments.none": "সংযুক্তিসহ কোনো বার্তা নেই।"
 }

@@ -822,5 +822,12 @@
   "screen.block": "Feladó letiltása",
   "settings.section.sorting": "Rendezés",
   "settings.section.identities": "Identitások",
-  "settings.section.transfer": "Importálás és exportálás"
+  "settings.section.transfer": "Importálás és exportálás",
+  "tools.step.task": "Hozzáadás a Feladatokhoz",
+  "notes.openInMail": "Megnyitás a Levelezőben",
+  "tasks.add": "Hozzáadás a Feladatokhoz",
+  "notes.add": "Hozzáadás a Jegyzetekhez",
+  "attachments.title": "Mellékletek",
+  "attachments.search": "Keresés tárgy vagy feladó szerint…",
+  "attachments.none": "Nincs melléklettel rendelkező levél."
 }

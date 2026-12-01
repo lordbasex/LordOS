@@ -27,9 +27,9 @@ import { InboxSummarySheet } from './Lumo.jsx';
 import { LumoPanel } from './LumoPanel.jsx';
 import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
 import { needsTranslation } from './lumomodel.js';
-import { startTools, useTools, toggleVip, toggleLater, isLater, snooze, screen, runQuickStep } from './tools.js';
+import { startTools, useTools, toggleVip, toggleLater, isLater, snooze, screen, runQuickStep, toTask, toNote } from './tools.js';
 import { snoozePresets } from './toolsmodel.js';
-import { Palette, LaterList } from './Tools.jsx';
+import { Palette, LaterList, AttachmentsSheet } from './Tools.jsx';
 
 // the language a reply to msg goes out in, when Lumo should translate it (Settings → Lumo, and the sender's language
 // isn't the person's); '' otherwise
@@ -415,6 +415,7 @@ export function MailMain() {
         { label: t('mail.category'), disabled: !sel, onClick: () => setSheet({ menu: 'labels' }) },
         { label: t('mail.junk'), disabled: !sel, onClick: () => act.junk() }, '-',
         { label: t('mail.later.title'), onClick: () => setSheet('later') },
+        { label: t('mail.attachments.title'), onClick: () => setSheet('attachments') },
         { label: t('mail.palette.title'), onClick: () => setSheet('palette') }, '-',
         { label: t('mail.settings.title'), onClick: () => openSettings() },
       ]} />
@@ -453,7 +454,7 @@ export function MailMain() {
     { label: t('mail.reply'), run: act.reply }, { label: t('mail.replyAll'), run: act.replyAll }, { label: t('mail.forward'), run: act.forward },
     { label: t('mail.archive'), run: () => act.archive() }, { label: t('mail.delete'), run: () => act.remove() },
     { label: t('mail.markUnread'), run: () => act.unread() }, { label: t('mail.junk'), run: () => act.junk() },
-    { label: t('mail.menu.sync'), run: act.sync }, { label: t('mail.later.title'), run: () => setSheet('later') },
+    { label: t('mail.menu.sync'), run: act.sync }, { label: t('mail.later.title'), run: () => setSheet('later') }, { label: t('mail.attachments.title'), run: () => setSheet('attachments') },
     { label: t('mail.lumo.panel'), run: () => setSheet('lumoPanel') }, { label: t('mail.settings.title'), run: () => openSettings() },
     ...(sel ? tools.steps.map((st) => ({ label: t('mail.palette.step', { name: st.name }), run: () => quick(st, sel) })) : []),
     ...(sel ? [{ label: t('mail.snooze.tomorrow'), run: () => snoozeItems(sel)[1].onClick() }, { label: isLater(tools, sel) ? t('mail.later.remove') : t('mail.later.add'), run: () => toggleLater(sel) }] : []),
@@ -474,6 +475,8 @@ export function MailMain() {
       // Mail stage 7 (tools.js): snooze, reply later, VIP, quick steps and the screener's answer
       { label: t('mail.snooze.title'), submenu: snoozeItems(it) },
       { label: isLater(tools, it) ? t('mail.later.remove') : t('mail.later.add'), onClick: () => toggleLater(it) },
+      { label: t('mail.tasks.add'), onClick: () => toTask(it) },
+      { label: t('mail.notes.add'), onClick: () => toNote(it, it === sel && msg ? msg.text || '' : it.preview || '') },
       ...(it.email ? [{ label: tools.vip.includes(String(it.email).toLowerCase()) ? t('mail.vip.remove') : t('mail.vip.add'), onClick: () => toggleVip(it.email) }] : []),
       ...(tools.steps.length ? [{ label: t('mail.tools.steps'), submenu: tools.steps.map((st) => ({ label: st.name, onClick: () => quick(st, it) })) }] : []),
       ...(it.email && tools.folders?.[it.acct]?.screen === it.folder ? ['-',
@@ -579,6 +582,7 @@ export function MailMain() {
       {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
       {sheet === 'lumoInbox' && <InboxSummarySheet scope={scope} onClose={() => setSheet(null)} />}
       {sheet === 'palette' && <Sheet width={560}><Palette commands={paletteCommands()} onClose={() => setSheet(null)} /></Sheet>}
+      {sheet === 'attachments' && <Sheet width={600}><AttachmentsSheet onClose={() => setSheet(null)} onOpen={(x) => openItem(x)} /></Sheet>}
       {sheet === 'later' && <Sheet width={520}><LaterList onClose={() => setSheet(null)} onOpen={(x) => openItem({ ...x, email: '' })} /></Sheet>}
       {sheet === 'lumoPanel' && (
         <LumoPanel scope={scope} specialName={specialName} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)}
