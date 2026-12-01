@@ -525,6 +525,7 @@ static void on_fetch(Imap *im, IResp *r, void *u) {
     if (is_new && fc->fresh && uid >= fc->old_uidnext && !(m.flags & F_SEEN) && m.date > time(NULL) - 86400 && fc->nnews < 5) {
         if (fc->nnews) jb_raw(&fc->news, ",");
         jb_raw(&fc->news, "{\"from\":"); jb_str(&fc->news, from_name[0] ? from_name : from_email);
+        jb_raw(&fc->news, ",\"email\":"); jb_str(&fc->news, from_email);
         jb_raw(&fc->news, ",\"subject\":"); jb_str(&fc->news, subject);
         jb_raw(&fc->news, ",\"preview\":"); jb_str(&fc->news, preview);
         jb_printf(&fc->news, ",\"uid\":%u}", uid);

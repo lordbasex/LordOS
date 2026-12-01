@@ -188,6 +188,8 @@ static int build_allow(const char *json, size_t len, Allow *list) {
     for (const JVal *a = acc && acc->type == J_ARR ? acc->kid : NULL; a; a = a->next) {
         /* a sign-in account pointed at servers other than Microsoft's gets nothing (lord-maild refuses it too) */
         if (!oauth_account_ok(a)) continue;
+        /* the account's network permission (Mail stage 7, Settings → Accounts): off, none of its servers is reached */
+        if (json_bool(a, "networkOff", 0)) continue;
         allow_server(list, &n, json_get(a, "imap"));
         allow_server(list, &n, json_get(a, "smtp"));
         allow_url(list, &n, json_str(a, "url"));          /* CalDAV/CardDAV accounts */

@@ -464,6 +464,17 @@ void accounts_apply_config(const JVal *cfg) {
         CPY(tmp.name, json_str(a, "name"));
         CPY(tmp.email, json_str(a, "email"));
         CPY(tmp.full_name, json_str(a, "fullName"));
+        {
+            /* identities: other From addresses of this account, each a name and a plain address */
+            const JVal *al = json_get(a, "aliases");
+            size_t o = 0;
+            for (const JVal *k = al && al->type == J_ARR ? al->kid : NULL; k && o < sizeof tmp.aliases - 600; k = k->next) {
+                const char *an = json_str(k, "name"), *ae = json_str(k, "email");
+                if (!ae || !*ae || strlen(ae) > 254 || strpbrk(ae, " \t\r\n<>\"(),;:\\") || !strchr(ae, '@')) continue;
+                if (an && (strlen(an) > 150 || strpbrk(an, "\t\r\n"))) an = "";
+                o += (size_t)snprintf(tmp.aliases + o, sizeof tmp.aliases - o, "%s\t%s\n", an ? an : "", ae);
+            }
+        }
         CPY(tmp.user, json_str(a, "user"));
         CPY(tmp.auth, json_str(a, "auth") ? json_str(a, "auth") : "password");
         CPY(tmp.oauth, !strcmp(tmp.auth, "oauth2") ? json_str(a, "oauth") : NULL);
@@ -490,7 +501,7 @@ void accounts_apply_config(const JVal *cfg) {
         if (cur && same) {
             /* light changes (name, signature, SMTP): in place */
             pthread_mutex_lock(&G);
-            CPY(cur->name, tmp.name); CPY(cur->email, tmp.email); CPY(cur->full_name, tmp.full_name);
+            CPY(cur->name, tmp.name); CPY(cur->email, tmp.email); CPY(cur->full_name, tmp.full_name); CPY(cur->aliases, tmp.aliases);
             cur->smtp = tmp.smtp; cur->sent_saved = tmp.sent_saved; CPY(cur->pin_smtp, tmp.pin_smtp);
             /* the services or the calendars chosen changed (#241): a sync applies them now, not in 15 minutes */
             int resync = !strcmp(cur->kind, "dav") && (cur->cal != tmp.cal || cur->card != tmp.card || cur->calpick != tmp.calpick ||

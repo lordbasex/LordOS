@@ -75,6 +75,7 @@ struct Account {
     char id[40];
     char kind[8];                   /* "mail" | "dav" */
     char name[128], email[256], full_name[160], user[256];
+    char aliases[2048];             /* identities (Mail stage 7): "name\temail\n" lines, from the accounts file */
     char auth[16];                  /* "password" | "oauth2" (Microsoft sign-in, oauthm.c) */
     char oauth[16];                 /* the provider of an "oauth2" account: "microsoft" */
     Server imap, smtp;

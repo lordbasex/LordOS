@@ -178,6 +178,13 @@ int main(void) {
     CHECK(!mail_endpoint_allowed(cfg, n, "example.com", 993));
     CHECK(mail_endpoint_allowed(cfg, n, "caldav.icloud.com", 443));
     CHECK(mail_endpoint_allowed(cfg, n, "p42-caldav.icloud.com", 443));     /* discovery redirect */
+    {
+        /* Mail stage 7: an account whose network permission is off reaches none of its servers */
+        const char *off = "{\"accounts\":[{\"id\":\"a\",\"kind\":\"mail\",\"networkOff\":true,\"imap\":{\"host\":\"imap.example.com\",\"port\":993},"
+                          "\"smtp\":{\"host\":\"smtp.example.com\",\"port\":587}}]}";
+        CHECK(!mail_endpoint_allowed(off, strlen(off), "imap.example.com", 993));
+        CHECK(!mail_endpoint_allowed(off, strlen(off), "smtp.example.com", 587));
+    }
     /* domain age (rdap.h): the bootstrap's RDAP servers, only with "rdapLookups": true, only on 443 */
     CHECK(!mail_endpoint_allowed(cfg, n, "rdap.verisign.com", 443));
     {
