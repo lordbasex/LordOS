@@ -468,6 +468,19 @@
           }
         },
         {
+          "id": "mail-microsoft",
+          "q": {
+            "en": "Can Mail sync my Microsoft calendar, contacts and To Do, and set my out-of-office reply?",
+            "es": "¿Correo puede sincronizar mi calendario, contactos y To Do de Microsoft, y configurar mi respuesta de ausencia?",
+            "pt": "O E-mail pode sincronizar meu calendário, contatos e To Do da Microsoft, e configurar minha resposta de ausência?"
+          },
+          "a": {
+            "en": "In development for 0.8.9.6.4 (Mail roadmap stage 5). For an Outlook.com or Microsoft 365 account that signs in with Microsoft, turn on Settings → Microsoft Accounts → Sync with Microsoft and allow it in the browser: the calendars, contacts and To Do lists sync both ways into Calendar, Contacts and Reminders, the automatic replies and the inbox's rules on the server are set from Mail, and \"send later\" goes to the server, so the message leaves at its time even with the computer off. Mail talks only to Microsoft's own server for this, and it never makes a rule that forwards your mail.",
+            "es": "En desarrollo para la 0.8.9.6.4 (etapa 5 de la hoja de ruta de Correo). En una cuenta de Outlook.com o Microsoft 365 que inicia sesión con Microsoft, activá Ajustes → Cuentas de Microsoft → Sincronizar con Microsoft y permitilo en el navegador: los calendarios, contactos y listas de To Do se sincronizan en los dos sentidos con Calendario, Contactos y Recordatorios, las respuestas automáticas y las reglas del servidor se configuran desde Correo, y \"enviar más tarde\" lo hace el servidor, así el mensaje sale a su hora aunque la computadora esté apagada. Para esto Correo habla solo con el servidor de Microsoft, y nunca hace una regla que reenvíe tu correo.",
+            "pt": "Em desenvolvimento para a 0.8.9.6.4 (etapa 5 do roteiro do E-mail). Numa conta Outlook.com ou Microsoft 365 que entra com a Microsoft, ative Ajustes → Contas Microsoft → Sincronizar com a Microsoft e permita no navegador: os calendários, contatos e listas do To Do são sincronizados nos dois sentidos com Calendário, Contatos e Lembretes, as respostas automáticas e as regras do servidor são configuradas no E-mail, e \"enviar depois\" fica a cargo do servidor, então a mensagem sai na hora mesmo com o computador desligado. Para isso o E-mail fala só com o servidor da Microsoft, e nunca cria uma regra que encaminhe seus e-mails."
+          }
+        },
+        {
           "id": "mail-lumo",
           "q": {
             "en": "What can Lumo do in Mail, and can it change my mailbox on its own?",

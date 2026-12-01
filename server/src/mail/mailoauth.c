@@ -256,7 +256,7 @@ int mail_oauth_start(const char *acct, const char *text, char *err, size_t ecap)
     char *url = ok ? malloc(URL_MAX) : NULL;
     char redirect[40];
     ok = ok && url && !oauth_redirect_uri(redirect, sizeof redirect, port) &&
-         !oauth_authorize_url(url, URL_MAX, port, state, challenge, ai.email);
+         !oauth_authorize_url_graph(url, URL_MAX, port, state, challenge, ai.email, ai.graph);
     if (!ok) { free(url); close(sv[0]); reap(pid); explicit_bzero(verifier, sizeof verifier); snprintf(err, ecap, "helper"); return -1; }
     if (open_browser(url)) {
         free(url); close(sv[0]); reap(pid); explicit_bzero(verifier, sizeof verifier);

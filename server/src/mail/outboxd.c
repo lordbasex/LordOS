@@ -7,6 +7,7 @@
 #include "maild.h"
 #include "compose.h"
 #include "outbox.h"
+#include "graph.h"
 #include "ical.h"
 #include "mime.h"
 #include "../ui/tzif.h"
@@ -141,6 +142,18 @@ double outbox_run(void) {
         char *t = fs_read(rel, &n, (size_t)64 << 20);
         OutboxEntry e;
         if (!t || outbox_entry_parse(t, n, &e)) { free(t); fs_unlink(rel); odue[k] = 0; continue; }
+        if (json_str(e.doc.root, "server")) {
+            /* handed to the account's Microsoft server, which sends it at its time (graph.c): only the local copy goes */
+            fs_unlink(rel);
+            odue[k] = 0;
+            pthread_mutex_unlock(&omu);
+            sent_event(e.acct, e.msgid ? e.msgid : "", json_str(e.env, "subject"), 1);
+            ev_simple("outbox-changed");
+            pthread_mutex_lock(&omu);
+            outbox_entry_free(&e);
+            free(t);
+            continue;
+        }
         Account *a = acct_get(e.acct);
         if (!a) {
             /* not running (paused, or the accounts are not loaded yet): kept; removing the account drops it */
@@ -473,8 +486,9 @@ static void op_outbox_list(uint32_t id) {
         emails(&b, "to", json_get(e->env, "to"));
         emails(&b, "cc", json_get(e->env, "cc"));
         jb_raw(&b, ",\"msgid\":"); jb_str(&b, e->msgid ? e->msgid : "");
-        jb_printf(&b, ",\"size\":%zu,\"atts\":%d,\"editable\":%s,\"hold\":%s,\"sending\":%s}", e->rawlen, e->atts >= 0 ? e->atts : raw_atts(e->raw, e->rawlen),
-                  e->src ? "true" : "false", e->hold ? "true" : "false", it[i].k == sending ? "true" : "false");
+        jb_printf(&b, ",\"size\":%zu,\"atts\":%d,\"editable\":%s,\"hold\":%s,\"sending\":%s,\"server\":%s}", e->rawlen,
+                  e->atts >= 0 ? e->atts : raw_atts(e->raw, e->rawlen), e->src ? "true" : "false", e->hold ? "true" : "false",
+                  it[i].k == sending ? "true" : "false", json_str(e->doc.root, "server") ? "true" : "false");
         outbox_entry_free(e);
         free(it[i].t);
     }
@@ -483,10 +497,121 @@ static void op_outbox_list(uint32_t id) {
     reply_done(id, &b);
 }
 
+/* ---- entries handed to a Microsoft server (graph.c) ---- */
+
+int outbox_server_candidates(const char *acct, double after, int *ks, int max) {
+    int n = 0;
+    pthread_mutex_lock(&omu);
+    ob_index();
+    for (int k = 0; k < OUTBOX_MAX && n < max; k++) {
+        if (!odue[k] || k == osending || odue[k] < after) continue;
+        char rel[64];
+        ob_rel(k, rel, sizeof rel);
+        size_t l;
+        char *t = fs_read(rel, &l, (size_t)64 << 20);
+        OutboxEntry e;
+        if (t && !outbox_entry_parse(t, l, &e)) {
+            if (!strcmp(e.acct, acct) && !e.hold && !json_str(e.doc.root, "server") && !json_get(e.doc.root, "serverTried")) ks[n++] = k;
+            outbox_entry_free(&e);
+        }
+        free(t);
+    }
+    pthread_mutex_unlock(&omu);
+    return n;
+}
+
+int outbox_server_set(int k, double at, const char *gid, int tried) {
+    if (k < 0 || k >= OUTBOX_MAX) return -1;
+    pthread_mutex_lock(&omu);
+    ob_index();
+    char rel[64];
+    ob_rel(k, rel, sizeof rel);
+    int ok = 0;
+    if (odue[k] && k != osending) {
+        size_t n;
+        char *t = fs_read(rel, &n, (size_t)64 << 20);
+        OutboxEntry e;
+        if (t && !outbox_entry_parse(t, n, &e)) {
+            if (e.send_at == at) {
+                JBuf b;
+                jb_init(&b);
+                jb_raw(&b, "{");
+                int first = 1;
+                for (const JVal *f = e.doc.root->kid; f; f = f->next) {
+                    if (!strcmp(f->key, "server") || !strcmp(f->key, "serverTried")) continue;
+                    if (!first) jb_raw(&b, ",");
+                    first = 0;
+                    jb_str(&b, f->key); jb_raw(&b, ":");
+                    jv_write(&b, f, 1);
+                }
+                if (gid && *gid) { jb_raw(&b, ",\"server\":"); jb_str(&b, gid); }
+                if (tried) jb_raw(&b, ",\"serverTried\":true");
+                jb_raw(&b, "}");
+                ok = !b.oom && fs_write(rel, b.p, b.n) == 0;
+                jb_free(&b);
+            }
+            outbox_entry_free(&e);
+        }
+        free(t);
+    }
+    pthread_mutex_unlock(&omu);
+    if (ok) ev_simple("outbox-changed");
+    return ok ? 0 : -1;
+}
+
+int outbox_server_done(int k, double at) {
+    if (k < 0 || k >= OUTBOX_MAX) return -1;
+    char rel[64], acct[64] = "", msgid[MID_MAX + 1] = "", subject[1000] = "";
+    ob_rel(k, rel, sizeof rel);
+    int ok = 0;
+    pthread_mutex_lock(&omu);
+    ob_index();
+    if (odue[k] && k != osending) {
+        size_t n;
+        char *t = fs_read(rel, &n, (size_t)64 << 20);
+        OutboxEntry e;
+        if (t && !outbox_entry_parse(t, n, &e)) {
+            if (e.send_at == at) {
+                snprintf(acct, sizeof acct, "%s", e.acct);
+                snprintf(msgid, sizeof msgid, "%s", e.msgid ? e.msgid : "");
+                snprintf(subject, sizeof subject, "%s", json_str(e.env, "subject") ? json_str(e.env, "subject") : "");
+                ok = fs_unlink(rel) == 0 || errno == ENOENT;
+                if (ok) odue[k] = 0;
+            }
+            outbox_entry_free(&e);
+        }
+        free(t);
+    }
+    pthread_mutex_unlock(&omu);
+    if (!ok) return -1;
+    sent_event(acct, msgid, subject, 1);
+    ev_simple("outbox-changed");
+    return 0;
+}
+
 /* cancel / send now / reschedule */
 static void op_outbox_change(uint32_t id, const char *op, const JVal *args) {
     int k;
     if (outbox_id_get(args, "id", OUTBOX_MAX, &k)) { reply_err(id, "bad-id", ""); return; }
+    {
+        /* an entry its Microsoft server holds: the server's copy goes first (graph.c), then this runs again */
+        char rel[64], acct[64] = "", gid[GRAPH_ID_MAX + 1] = "";
+        double sat = 0;
+        ob_rel(k, rel, sizeof rel);
+        pthread_mutex_lock(&omu);
+        ob_index();
+        size_t n;
+        char *t = odue[k] ? fs_read(rel, &n, (size_t)64 << 20) : NULL;
+        OutboxEntry e;
+        if (t && !outbox_entry_parse(t, n, &e)) {
+            const char *g = json_str(e.doc.root, "server");
+            if (g && graph_id_ok(g)) { snprintf(gid, sizeof gid, "%s", g); snprintf(acct, sizeof acct, "%s", e.acct); sat = e.send_at; }
+            outbox_entry_free(&e);
+        }
+        free(t);
+        pthread_mutex_unlock(&omu);
+        if (gid[0]) { graph_outbox_change(id, op, args, k, sat, acct, gid); return; }
+    }
     double at = 0;
     if (!strcmp(op, "outbox-reschedule")) {
         at = json_num(args, "sendAt", 0);

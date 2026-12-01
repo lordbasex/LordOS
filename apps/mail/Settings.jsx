@@ -18,6 +18,7 @@ import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
 import { LumoSettings } from './Lumo.jsx';
+import { MsSettings } from './MsSettings.jsx';
 
 // the sections there are today; a stage that brings Rules, Lumo, Calendar… adds its row here
 export const SECTIONS = [
@@ -32,8 +33,12 @@ export const SECTIONS = [
   { id: 'privacy', Comp: Privacy, handsDeny: true },
   { id: 'security', Comp: Security, handsDeny: true },
   { id: 'lumo', Comp: LumoSettings },
+  { id: 'microsoft', Comp: MsSettings, handsDeny: true },        // stage 5: Microsoft Graph (MsSettings.jsx)
   { id: 'shortcuts', Comp: Shortcuts },
 ];
+
+// provider names are data, never words in the catalogs ({name}, {suite}: Settings → Microsoft's title)
+const SECTION_ARGS = { name: 'Microsoft', suite: 'Microsoft 365' };
 
 function useCfg() {
   useStore(mailStatus);                 // saving bumps it (sdk/mail.js), so every section reads the file again
@@ -432,14 +437,14 @@ export function MailSettings({ initial }) {
         {SECTIONS.map((s) => (
           <View key={s.id} onClick={() => setCur(s.id)} accessibilityRole="tab" accessibilityState={{ selected: s.id === cur }}
             style={{ height: 28, paddingHorizontal: 10, borderRadius: 6, justifyContent: 'center', backgroundColor: s.id === cur ? th.accent : 'transparent' }}>
-            <Text style={{ fontSize: 13, color: s.id === cur ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{t(`mail.settings.section.${s.id}`)}</Text>
+            <Text style={{ fontSize: 13, color: s.id === cur ? '#fff' : th.text, whiteSpace: 'nowrap', overflow: 'hidden', textAlign: 'start' }}>{t(`mail.settings.section.${s.id}`, SECTION_ARGS)}</Text>
           </View>
         ))}
       </View>
       <View handsDeny={sec.handsDeny || undefined} handsSurface={sec.handsDeny ? `mail:settings:${sec.id}` : undefined} style={{ flex: 1, minWidth: 0 }}>
         <ScrollView style={{ flex: 1 }}>
           <View style={{ padding: 22, gap: 14 }}>
-            <Text style={{ fontSize: 20, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t(`mail.settings.section.${sec.id}`)}</Text>
+            <Text style={{ fontSize: 20, fontWeight: 700, color: th.text, textAlign: 'start' }}>{t(`mail.settings.section.${sec.id}`, SECTION_ARGS)}</Text>
             <Comp />
           </View>
         </ScrollView>

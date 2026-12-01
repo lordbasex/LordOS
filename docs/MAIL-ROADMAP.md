@@ -186,6 +186,10 @@ real model and mailbox.
 - Server rules where the server can run them.
 - Invitations: send them and answer them.
 - *Security approvals needed:* `graph.microsoft.com:443` for lord-maild, bound to the same sign-in.
+- **Progress (2026-11-30, in development):** approved and built on `feat/mail-stage5` (docs/MAIL.md "Microsoft accounts in
+  full"): calendars, contacts and To Do through Graph's delta queries, uploads, automatic replies, server rules (never a
+  forwarding one), server-side scheduled send and invitations answered on the server. The new Graph permissions must be
+  added to the Entra app registration. Not tested against a real account yet.
 
 ## Stage 6: rules, inbox care and voice (8–10 agent-hours)
 

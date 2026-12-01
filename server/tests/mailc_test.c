@@ -199,6 +199,19 @@ int main(void) {
         CHECK(mail_endpoint_allowed(ms, strlen(ms), "login.microsoftonline.com", 443));
         CHECK(!mail_endpoint_allowed(ms, strlen(ms), "login.microsoftonline.com", 80));
         CHECK(!mail_endpoint_allowed(ms, strlen(ms), "evil.microsoftonline.com", 443));
+        /* Microsoft Graph (stage 5): only for a sign-in mail account the person turned it on for, only on 443 */
+        CHECK(!mail_endpoint_allowed(ms, strlen(ms), "graph.microsoft.com", 443));
+        const char *gr = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"graph\":true,"
+                         "\"imap\":{\"host\":\"outlook.office365.com\",\"port\":993},"
+                         "\"smtp\":{\"host\":\"smtp-mail.outlook.com\",\"port\":587,\"security\":\"starttls\"}}]}";
+        CHECK(mail_endpoint_allowed(gr, strlen(gr), "graph.microsoft.com", 443));
+        CHECK(!mail_endpoint_allowed(gr, strlen(gr), "graph.microsoft.com", 80));
+        CHECK(!mail_endpoint_allowed(gr, strlen(gr), "evil.graph.microsoft.com", 443));
+        CHECK(!mail_endpoint_allowed(gr, strlen(gr), "graph.microsoft.com.evil.example", 443));
+        const char *grpw = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"password\",\"graph\":true,\"imap\":{\"host\":\"imap.x.example\",\"port\":993}}]}";
+        CHECK(!mail_endpoint_allowed(grpw, strlen(grpw), "graph.microsoft.com", 443));
+        const char *grdav = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"dav\",\"auth\":\"oauth2\",\"oauth\":\"microsoft\",\"graph\":true,\"url\":\"https://dav.example/\"}]}";
+        CHECK(!mail_endpoint_allowed(grdav, strlen(grdav), "graph.microsoft.com", 443));
         const char *pw = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"password\",\"oauth\":\"microsoft\"}]}";
         CHECK(!mail_endpoint_allowed(pw, strlen(pw), "login.microsoftonline.com", 443));
         const char *other = "{\"accounts\":[{\"id\":\"o\",\"kind\":\"mail\",\"auth\":\"oauth2\",\"oauth\":\"evil.example.com\"}]}";

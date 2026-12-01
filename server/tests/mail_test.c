@@ -1708,6 +1708,19 @@ static void test_oauth(void) {
     CHECK(oauth_authorize_url(url, sizeof url, 53123, "bad state!", ch, NULL) == -1);
     CHECK(oauth_authorize_url(url, sizeof url, 53123, r1, "short", NULL) == -1);
     CHECK(oauth_authorize_url(url, 100, 53123, r1, ch, NULL) == -1);
+    /* Microsoft Graph (stage 5): the same address asks for consent to Graph too, with offline_access once */
+    CHECK(oauth_authorize_url_graph(url, sizeof url, 53123, r1, ch, "ana@contoso.com", 1) == 0);
+    CHECK(strstr(url, "IMAP.AccessAsUser.All") && strstr(url, "https%3A%2F%2Fgraph.microsoft.com%2FCalendars.ReadWrite") &&
+          strstr(url, "MailboxSettings.ReadWrite") && strstr(url, "Mail.Send"));
+    { const char *o1 = strstr(url, "offline_access"); CHECK(o1 && !strstr(o1 + 1, "offline_access")); }
+    CHECK(oauth_authorize_url_graph(url, sizeof url, 53123, r1, ch, NULL, 0) == 0 && !strstr(url, "graph.microsoft.com"));
+    {
+        size_t fl;
+        char *f = oauth_form_refresh_graph("rt-123", &fl);
+        CHECK(f && strstr(f, "grant_type=refresh_token") && strstr(f, "refresh_token=rt-123") && strstr(f, "graph.microsoft.com%2FTasks.ReadWrite") && !strstr(f, "outlook.office.com"));
+        free(f);
+        CHECK(oauth_form_refresh_graph("bad token", &fl) == NULL);
+    }
     CHECK(oauth_ct_equal(r1, r1) && !oauth_ct_equal(r1, r2) && !oauth_ct_equal("abc", "abcd") && !oauth_ct_equal(NULL, "a"));
 
     /* where the bearer token may go (oauth.h oauth_ms_server_ok): Microsoft's servers, their ports, TLS */

@@ -277,6 +277,12 @@ char *oauth_form_refresh(const char *refresh, size_t *olen) {
     return form(kv, olen);
 }
 
+char *oauth_form_refresh_graph(const char *refresh, size_t *olen) {
+    if (!clean(refresh, OAUTH_TOKEN_MAX)) return NULL;
+    const char *kv[] = { "client_id", OAUTH_MS_CLIENT_ID, "grant_type", "refresh_token", "refresh_token", refresh, "scope", OAUTH_MS_GRAPH_SCOPES, NULL };
+    return form(kv, olen);
+}
+
 /* ---- where the token may go (oauth.h) ---- */
 
 static const struct { int smtp; const char *host; int port, tls; } MS_SERVERS[] = {

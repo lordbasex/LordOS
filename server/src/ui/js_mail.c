@@ -25,6 +25,7 @@
 #include "js_sys.h"
 #include "js_err.h"
 #include "ui.h"
+#include "../mail/graphgate.h"
 #include "../mail/mailc.h"
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
@@ -115,6 +116,17 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
                 return js_throw_code(c, "fs.outsideHome", NULL);
             }
             fds[nfds++] = fd;
+        }
+    }
+    /* Microsoft Graph (mail/graphgate.h): an agent's input never changes the mailbox's automatic replies or server rules */
+    {
+        JDoc od;
+        int refuse = 0;
+        if (!json_parse(j, len, &od, NULL, 0)) { refuse = graph_op_person_only(json_str(od.root, "op")) && hands_agent_owns_input(); json_free(&od); }
+        if (refuse) {
+            for (int k = 0; k < nfds; k++) close(fds[k]);
+            JS_FreeCString(c, j);
+            return js_throw_code(c, "hands.refused", NULL);
         }
     }
     /* Mail's keys (mail/mailkeys.c): the person's Send signed / encrypted, Decrypt and Create Key give one-job grants */

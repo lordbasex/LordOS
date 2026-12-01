@@ -20,6 +20,8 @@ int  oauth_redirect_uri(char *out, size_t cap, int port);
  * scopes, state, code_challenge (S256), login_hint (optional, the address typed in Mail), prompt=select_account.
  * -1 if something is invalid or it doesn't fit. */
 int  oauth_authorize_url(char *out, size_t cap, int port, const char *state, const char *challenge, const char *login_hint);
+/* the same; graph: also ask the person to consent to Graph (OAUTH_MS_GRAPH_SCOPES), for an account with "graph": true */
+int  oauth_authorize_url_graph(char *out, size_t cap, int port, const char *state, const char *challenge, const char *login_hint, int graph);
 /* constant-time comparison of two NUL-terminated strings (lengths are not secret): 1 equal */
 int  oauth_ct_equal(const char *a, const char *b);
 

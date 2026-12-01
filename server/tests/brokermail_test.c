@@ -326,6 +326,17 @@ int main(void) {
         check(req(0, "{\"op\":\"send\",\"acct\":\"a1\",\"crypto\":{\"sign\":\"gpg\"}}", NULL, 0) == BST_OK && !mailkeys_take_grant("a1", MAILKEYS_G_SIGN),
               "an unknown kind gives nothing");
     }
+    /* Microsoft Graph (mail/graphgate.h): the mailbox's automatic replies and server rules are the person's own */
+    {
+        agent_owns = 1;
+        check(req(0, "{\"op\":\"ms-autoreply-set\",\"acct\":\"a1\",\"reply\":{}}", NULL, 0) != BST_OK, "Hands: automatic replies can't be changed");
+        check(req(0, "{\"op\":\"ms-rule-save\",\"acct\":\"a1\",\"rule\":{}}", NULL, 0) != BST_OK, "Hands: a server rule can't be saved");
+        check(req(0, "{\"op\":\"ms-rule-delete\",\"acct\":\"a1\",\"id\":\"R=\"}", NULL, 0) != BST_OK, "Hands: nor removed");
+        check(req(0, "{\"op\":\"ms-rule-enable\",\"acct\":\"a1\",\"id\":\"R=\",\"enabled\":true}", NULL, 0) != BST_OK, "Hands: nor switched on");
+        check(req(0, "{\"op\":\"ms-rules\",\"acct\":\"a1\"}", NULL, 0) == BST_OK, "Hands: reading them is fine");
+        agent_owns = 0;
+        check(req(0, "{\"op\":\"ms-rule-save\",\"acct\":\"a1\",\"rule\":{}}", NULL, 0) == BST_OK, "the person's own change goes to lord-maild");
+    }
     printf("brokermail-test: %d/%d ok\n", total - fails, total);
     return fails ? 1 : 0;
 }

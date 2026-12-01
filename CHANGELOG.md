@@ -12,6 +12,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Microsoft accounts in full in Mail, in development (Mail roadmap stage 5; docs/MAIL.md "Microsoft accounts in full",
+  approved by the maintainer on 2026-11-30: `graph.microsoft.com:443` for lord-maild, bound to the account's sign-in).**
+  A Microsoft sign-in account (Outlook.com or Microsoft 365) can turn on **Settings → Microsoft Accounts → Sync with
+  Microsoft**, or the new checkbox when it is added; a new sign-in in the browser asks the person to consent to Graph too
+  (`OAUTH_MS_GRAPH_SCOPES`: Calendars, Contacts, Tasks, MailboxSettings, Mail.ReadWrite and Mail.Send). Then:
+  - **Calendars, contacts and To Do** sync through Microsoft Graph's delta queries into the same collections the
+    CalDAV/CardDAV accounts use, so Calendar, Contacts, Reminders and Mail's own panes show them unchanged: every
+    occurrence of a calendar on its own (a window of 180 days back and two years ahead, moved every 30 days), contacts
+    with their phones, addresses and birthday, To Do lists with due dates, importance and completion. What the person
+    changes goes up (POST, PATCH, DELETE); a new recurring event goes up with its recurrence and its occurrences come
+    back; a change the server refuses (a read-only calendar) gives way to the server's version. Which calendars sync is
+    chosen as for iCloud (#241); calendars, contacts and To Do turn on and off apart.
+  - **Automatic replies** (inside and outside the organization, always or between two dates) are set on the server,
+    which sends them with the computer off (Settings → Microsoft Accounts).
+  - **Server rules**: the inbox's rules on the server are listed, switched on and off, removed, and made or changed with
+    "From / Subject / Body contains" → move, mark read, delete, stop. Mail never writes a rule that forwards or
+    redirects, and a rule with anything Mail can't show (forwarding, other conditions, exceptions) is "locked": it can be
+    switched off or removed, never rewritten.
+  - **Scheduled send on the server**: "send later" on such an account hands the message to the server (a draft made from
+    the MIME, its deferred send time and Bcc, then sent), so it goes out at its time with the computer off; the Scheduled
+    list marks it, and Cancel / Send Now / Change Time take the server's copy back first (and say so when the server
+    already sent it). Signed or encrypted messages stay on this computer (Exchange would rebuild their MIME).
+  - **Invitations**: an invitation the server already put in the account's calendar is answered there (accept, decline,
+    tentative, which also tells the organizer); an event with attendees saved in a Graph calendar is sent by the server.
+  - **Security**: lord-server allows `graph.microsoft.com:443` only for a Microsoft sign-in mail account with
+    `"graph": true` (`mailc.c`); Graph's access token comes from the account's refresh token, lives in lord-maild's memory
+    and goes only to that host over TLS with the system's certificate check; every link the server returns
+    (`@odata.nextLink`, `@odata.deltaLink`) must be `https://graph.microsoft.com/v1.0/…` or the page is refused
+    (`graph_link_path`); every answer goes through bounded, strict readers (`server/src/mail/graphp.c`) and only becomes
+    text our own iCalendar and vCard parsers read again. An AI agent's input can't change the automatic replies or the
+    server rules (`server/src/mail/graphgate.h`, refused by lord-server; the Settings section is handsDeny).
+  - New: `server/src/mail/graph.c` (lord-maild's client, its own thread), `graphp.c` (the pure part), `graph.h`,
+    `graphgate.h`, `server/mk/msgraph.mk`, `apps/mail/MsSettings.jsx`, `apps/mail/msmodel.js`; tests
+    `build/graph-test` (converters, links, rules, replies, scheduled send, a fuzz loop; ASan in `make mail-asan`),
+    cases in `build/mailc-test` and `build/brokermail-test`, and `tests/mail_ms_model_test.mjs`.
 - **Signing and encrypting mail, in development (Mail roadmap stage 3; `docs/MAIL-SIGN-ENCRYPT.md`, approved by the maintainer on 2026-11-30).**
   Mail signs, encrypts and decrypts with OpenPGP (RFC 9580 v4, PGP/MIME RFC 3156) and S/MIME (RFC 8551), with the keys kept
   in **Passwords → System → Mail keys**:

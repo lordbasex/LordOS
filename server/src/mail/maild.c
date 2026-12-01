@@ -13,6 +13,7 @@
 #include "maild.h"
 #include "oauth.h"
 #include "proto.h"
+#include "graph.h"
 #include "ical.h"
 #include "mime.h"
 #include "../doc/proto.h"
@@ -444,6 +445,9 @@ void accounts_apply_config(const JVal *cfg) {
         CPY(tmp.card_url, !strcmp(tmp.kind, "dav") ? json_str(a, "carddav") : NULL);
         tmp.cal = json_bool(a, "cal", 1);
         tmp.card = json_bool(a, "card", 1);
+        /* Microsoft Graph (graph.c): only a Microsoft sign-in mail account (oauth_account_ok checked its servers above) */
+        tmp.graph = !strcmp(tmp.kind, "mail") && !strcmp(tmp.auth, "oauth2") && tmp.oauth[0] && !strcmp(tmp.oauth, "microsoft") && json_bool(a, "graph", 0);
+        tmp.tasks = json_bool(a, "tasks", 1);
         cal_pick_from(json_get(a, "calendars"), &tmp);
         Account *cur = acct_get(id);
         int same = cur && !strcmp(cur->kind, tmp.kind) && !strcmp(cur->user, tmp.user) && !strcmp(cur->imap.host, tmp.imap.host) &&
@@ -461,11 +465,23 @@ void accounts_apply_config(const JVal *cfg) {
             /* the services or the calendars chosen changed (#241): a sync applies them now, not in 15 minutes */
             int resync = !strcmp(cur->kind, "dav") && (cur->cal != tmp.cal || cur->card != tmp.card || cur->calpick != tmp.calpick ||
                                                        cur->ncalon != tmp.ncalon || memcmp(cur->calon, tmp.calon, sizeof tmp.calon));
+            int gresync = cur->graph != tmp.graph || (tmp.graph && (cur->cal != tmp.cal || cur->card != tmp.card || cur->tasks != tmp.tasks ||
+                                                                     cur->calpick != tmp.calpick || cur->ncalon != tmp.ncalon ||
+                                                                     memcmp(cur->calon, tmp.calon, sizeof tmp.calon)));
+            if (cur->graph && !tmp.graph) {
+                char *ga = cur->graph_access;
+                cur->graph_access = NULL;
+                cur->graph_exp = 0;
+                if (ga) { explicit_bzero(ga, strlen(ga)); free(ga); }
+                pim_g_drop_all(cur->id);              /* G held, as pim.c's glue wants */
+            }
             cur->cal = tmp.cal; cur->card = tmp.card;
+            cur->graph = tmp.graph; cur->tasks = tmp.tasks;
             cur->calpick = tmp.calpick; cur->ncalon = tmp.ncalon;
             memcpy(cur->calon, tmp.calon, sizeof tmp.calon);
             pthread_mutex_unlock(&G);
             if (resync) { Job *j = job_new(J_DAV_SYNC, 0, 1); if (j) job_push(cur, j); }
+            if (gresync) graph_wake();
             for (int i = 0; i < naccounts; i++) if (accounts[i] == cur) seen[i] = 1;
             continue;
         }
@@ -782,6 +798,8 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
         double from = json_num(args, "from", 0) / 1000, to = json_num(args, "to", 0) / 1000;
         pim_alarms_json(&b, (int64_t)from, (int64_t)to);
         reply_done(id, &b);
+    } else if (graph_handle(id, op, args)) {
+        /* Microsoft Graph (graph.c): on its own thread */
     } else if (outbox_handle(id, op, args, fds, nfds)) {
         /* answered there (images on their own thread) */
     } else if (!strncmp(op, "cal-", 4) || !strncmp(op, "ev-", 3) || !strncmp(op, "todo-", 5) || !strncmp(op, "book-", 5) || !strncmp(op, "contact-", 8)) {
@@ -840,6 +858,7 @@ int main(void) {
         json_free(&init);
     }
     sender_start();                 /* after the accounts: it runs the outbox right away */
+    graph_start();                  /* Microsoft Graph (graph.c): syncs the accounts that have it */
     doc_msg_free(&m);
     JBuf ready;
     jb_init(&ready);

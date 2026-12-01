@@ -18,6 +18,7 @@
 #include "xml.h"
 #include "davutil.h"
 #include "mime.h"
+#include "graph.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -264,7 +265,8 @@ static int item_write(Coll *c, Item *it, const char *text, size_t len, int dirty
     if (item_parse(c, it, text, len)) return -1;
     if (dirty && c->acct[0]) {
         it->dirty = DIRTY_PUT;
-        if (!it->href[0]) {
+        /* a Graph collection's new item has no href until the server makes it (graph.c, POST) */
+        if (!it->href[0] && strncmp(c->href, GRAPH_HREF_PREFIX, sizeof GRAPH_HREF_PREFIX - 1)) {
             char safe[200];
             fs_safe_name(it->uid, safe, sizeof safe);
             for (char *p = safe; *p; p++) if (!isalnum((unsigned char)*p) && *p != '-' && *p != '_' && *p != '.') *p = '_';
@@ -290,6 +292,7 @@ static void push_soon(Coll *c) {
     if (!c->acct[0]) return;
     Account *a = acct_get(c->acct);
     if (!a) return;
+    if (!strncmp(c->href, GRAPH_HREF_PREFIX, sizeof GRAPH_HREF_PREFIX - 1)) { graph_wake(); return; }   /* Microsoft Graph (graph.c) */
     Job *j = job_new(J_DAV_SYNC, 0, 5);
     if (j) job_push(a, j);
 }
@@ -1542,5 +1545,207 @@ void pim_dav_sync(Account *a) {
     dav_end(&d);
     a->last_sync = time(NULL);
     acct_status(a, "idle", "");
+    changed_event("all");
+}
+
+/* ---- Microsoft Graph's collections (graph.h; G held by the caller) ----
+ * A Graph collection is one of a Microsoft account's calendars, To Do lists or address books: its href is
+ * "graph:<Graph id>", its id "<account>-<16 hex>" (the hash of "graph:<kind>:<Graph id>", so a calendar the person
+ * checks is named by the same kind of key as a CalDAV one, #241), its items' hrefs "graph:<item id>" and their ETags
+ * Graph's changeKey. */
+
+static int is_graph(const Coll *c) { return !strncmp(c->href, GRAPH_HREF_PREFIX, sizeof GRAPH_HREF_PREFIX - 1); }
+
+int pim_g_colls(const char *acct, GraphCollRef **out) {
+    *out = NULL;
+    int n = 0;
+    GraphCollRef *r = calloc(ncolls ? (size_t)ncolls : 1, sizeof *r);
+    if (!r) return 0;
+    for (int i = 0; i < ncolls; i++) {
+        Coll *c = colls[i];
+        if (strcmp(c->acct, acct) || !is_graph(c)) continue;
+        GraphCollRef *x = &r[n++];
+        scopy(x->id, sizeof x->id, c->id);
+        scopy(x->gid, sizeof x->gid, c->href + sizeof GRAPH_HREF_PREFIX - 1);
+        x->kind = c->kind;
+        x->todos = c->todos && !c->events;
+        x->off = c->off;
+    }
+    *out = r;
+    return n;
+}
+
+int pim_g_coll(const char *acct, const char *gid, char kind, int todos, const char *name, const char *color, int off, char *id) {
+    if (!graph_id_ok(gid)) return -1;
+    char key[GRAPH_ID_MAX + 16], h[17];
+    snprintf(key, sizeof key, "graph:%c:%s", todos ? 't' : kind, gid);
+    fs_hash(key, h);
+    snprintf(id, 80, "%s-%s", acct, h);
+    Coll *c = coll_get(id);
+    if (!c) {
+        c = coll_new(id, kind, acct, name && *name ? name : kind == 'b' ? "Contacts" : todos ? "Tasks" : "Calendar",
+                     color && *color ? color : kind == 'b' ? "#8e8e93" : todos ? "#ff9f0a" : "#0a84ff");
+        if (!c) return -1;
+    } else {
+        if (name && *name) scopy(c->name, sizeof c->name, name);
+        if (color && *color && valid_color(color)) scopy(c->color, sizeof c->color, color);
+    }
+    SNPF(c->href, sizeof c->href, "%s%s", GRAPH_HREF_PREFIX, gid);
+    if (kind == 'c') { c->todos = todos; c->events = !todos; }
+    c->unsup = 0;
+    if (off && !c->off) drop_items(c);
+    if (!off && c->off) c->ctag[0] = 0;
+    c->off = off;
+    c->seen = 1;
+    save_colls();
+    return 0;
+}
+
+void pim_g_seen_begin(const char *acct) {
+    for (int i = 0; i < ncolls; i++) if (!strcmp(colls[i]->acct, acct) && is_graph(colls[i])) colls[i]->seen = 0;
+}
+
+void pim_g_seen(const char *id) { Coll *c = coll_get(id); if (c) c->seen = 1; }
+
+void pim_g_seen_end(const char *acct, int cal, int todo, int book) {
+    for (int i = ncolls - 1; i >= 0; i--) {
+        Coll *c = colls[i];
+        if (strcmp(c->acct, acct) || !is_graph(c) || c->seen) continue;
+        int listed = c->kind == 'b' ? book : (c->todos && !c->events) ? todo : cal;
+        if (!listed) continue;
+        int dirty = 0;
+        for (int k = 0; k < c->n; k++) if (c->items[k].dirty) dirty = 1;
+        if (dirty) c->off = 1;
+        else {
+            char rel[200];
+            coll_dir(c, "delta", rel, sizeof rel);
+            fs_unlink(rel);
+            coll_remove(c);
+        }
+    }
+    save_colls();
+}
+
+void pim_g_reset(const char *id) {
+    Coll *c = coll_get(id);
+    if (!c) return;
+    for (int k = c->n - 1; k >= 0; k--) if (!c->items[k].dirty) item_delete(c, &c->items[k]);
+    save_meta(c);
+}
+
+void pim_g_apply(const char *id, const GraphItem *g) {
+    Coll *c = coll_get(id);
+    if (!c || c->off) return;
+    char href[GRAPH_ID_MAX + 16];
+    snprintf(href, sizeof href, "%s%s", GRAPH_HREF_PREFIX, g->id);
+    Item *it = item_by_href(c, href);
+    if (it && it->dirty) return;                         /* changed here meanwhile: uploaded first */
+    if (g->removed) { if (it) item_delete(c, it); return; }
+    if (!g->text) return;
+    const char *uid = g->uid[0] ? g->uid : g->id;
+    const char *text = g->text;
+    size_t len = g->len;
+    char *own = NULL;
+    Item *other = item_get(c, uid);
+    if (!it && other && !other->dirty && !other->href[0]) { it = other; other = NULL; }   /* uploaded here, kept by the server */
+    if (other && other != it) {
+        /* another item of the collection has this UID (Graph's iCalUId is not always unique): this one is kept under its
+         * Graph id, in its text too, so the two never share an entry or a file */
+        size_t nl;
+        own = dav_set_uid(g->text, g->len, g->id, &nl);
+        if (!own) return;
+        uid = g->id;
+        text = own;
+        len = nl;
+        Item *again = item_get(c, uid);
+        if (again && again != it) { free(own); return; }
+    }
+    if (!it) it = item_new(c, uid);
+    if (!it) { free(own); return; }
+    scopy(it->uid, sizeof it->uid, uid);
+    scopy(it->href, sizeof it->href, href);
+    scopy(it->etag, sizeof it->etag, g->etag);
+    if (item_write(c, it, text, len, 0)) item_delete(c, it);
+    free(own);
+}
+
+void pim_g_saved(void) {
+    for (int i = 0; i < ncolls; i++) if (is_graph(colls[i])) save_meta(colls[i]);
+    changed_event("all");
+}
+
+int pim_g_dirty(const char *id, GraphPush **out) {
+    *out = NULL;
+    Coll *c = coll_get(id);
+    if (!c) return 0;
+    int n = 0;
+    GraphPush *p = calloc(c->n ? (size_t)c->n : 1, sizeof *p);
+    if (!p) return 0;
+    for (int i = 0; i < c->n; i++) {
+        Item *it = &c->items[i];
+        if (!it->dirty) continue;
+        GraphPush *x = &p[n];
+        scopy(x->uid, sizeof x->uid, it->uid);
+        scopy(x->href, sizeof x->href, it->href);
+        scopy(x->file, sizeof x->file, it->file);
+        x->del = it->dirty == DIRTY_DEL;
+        if (x->del && !it->href[0]) { item_delete(c, it); i--; continue; }   /* never uploaded: nothing on the server */
+        if (!x->del) {
+            char rel[200];
+            coll_dir(c, it->file, rel, sizeof rel);
+            x->text = fs_read(rel, &x->len, 16 << 20);
+            if (!x->text) continue;
+        }
+        n++;
+    }
+    save_meta(c);
+    *out = p;
+    return n;
+}
+
+void pim_g_push_free(GraphPush *p, int n) {
+    for (int i = 0; p && i < n; i++) free(p[i].text);
+    free(p);
+}
+
+void pim_g_pushed(const char *id, const char *uid, int del, int ok, const char *new_gid, const char *etag, int drop) {
+    Coll *c = coll_get(id);
+    Item *it = c ? item_get(c, uid) : NULL;
+    if (!it || it->dirty != (del ? DIRTY_DEL : DIRTY_PUT)) return;
+    if (!ok) {
+        /* refused: the server's version wins (a new item that never got there goes) */
+        if (!it->href[0]) item_delete(c, it);
+        else { it->dirty = CLEAN; it->etag[0] = 0; }
+        save_meta(c);
+        return;
+    }
+    if (del || drop) item_delete(c, it);
+    else {
+        it->dirty = CLEAN;
+        if (new_gid && graph_id_ok(new_gid)) SNPF(it->href, sizeof it->href, "%s%s", GRAPH_HREF_PREFIX, new_gid);
+        if (etag) scopy(it->etag, sizeof it->etag, etag);
+    }
+    save_meta(c);
+}
+
+int pim_g_find_event(const char *acct, const char *uid, char *gid, size_t cap) {
+    if (!uid || !*uid) return 0;
+    for (int i = 0; i < ncolls; i++) {
+        Coll *c = colls[i];
+        if (strcmp(c->acct, acct) || !is_graph(c) || c->kind != 'c' || c->off) continue;
+        Item *it = item_get(c, uid);
+        if (it && !strncmp(it->href, GRAPH_HREF_PREFIX, sizeof GRAPH_HREF_PREFIX - 1)) { scopy(gid, cap, it->href + sizeof GRAPH_HREF_PREFIX - 1); return 1; }
+    }
+    return 0;
+}
+
+/* Graph turned off for an account: what its Graph collections kept goes (never anything on the server) */
+void pim_g_drop_all(const char *acct) {
+    for (int i = ncolls - 1; i >= 0; i--) {
+        Coll *c = colls[i];
+        if (strcmp(c->acct, acct) || !is_graph(c)) continue;
+        coll_remove(c);
+    }
+    save_colls();
     changed_event("all");
 }

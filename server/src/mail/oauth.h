@@ -21,6 +21,15 @@
 #define OAUTH_MS_TOKEN_PATH "/common/oauth2/v2.0/token"
 #define OAUTH_MS_CLIENT_ID  "c90dd6e7-89e0-4a7d-b87b-f9dd2cd7c157"
 #define OAUTH_MS_SCOPES     "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send offline_access"
+/* Microsoft Graph (Mail roadmap stage 5, approved by the maintainer on 2026-11-30): calendars, contacts, To Do, the mailbox
+ * settings (automatic replies), server rules and server-side scheduled send, for an account with "graph": true. The
+ * person consents to both resources in one sign-in (the authorize address asks for both); the code is redeemed for the
+ * mail scopes, and Graph's access token comes from the same refresh token with these scopes (graph.c). */
+#define OAUTH_MS_GRAPH_HOST   "graph.microsoft.com"
+#define OAUTH_MS_GRAPH_RES    "https://graph.microsoft.com/Calendars.ReadWrite https://graph.microsoft.com/Contacts.ReadWrite " \
+                              "https://graph.microsoft.com/Tasks.ReadWrite https://graph.microsoft.com/MailboxSettings.ReadWrite " \
+                              "https://graph.microsoft.com/Mail.ReadWrite https://graph.microsoft.com/Mail.Send"
+#define OAUTH_MS_GRAPH_SCOPES OAUTH_MS_GRAPH_RES " offline_access"
 
 #define OAUTH_TOKEN_MAX  16384           /* an access or refresh token, bytes */
 #define OAUTH_CODE_MAX   4096            /* an authorization code */
@@ -70,6 +79,8 @@ const char *oauth_error_kind(const char *error, const char *aadsts);
 /* The form bodies for the token endpoint (application/x-www-form-urlencoded), malloc'd; wipe and free them. */
 char *oauth_form_code(const char *code, const char *verifier, const char *redirect, size_t *olen);
 char *oauth_form_refresh(const char *refresh, size_t *olen);
+/* the same for Graph's access token (OAUTH_MS_GRAPH_SCOPES) */
+char *oauth_form_refresh_graph(const char *refresh, size_t *olen);
 /* percent-encodes s (RFC 3986 unreserved kept) at the end of out (cap bytes in all); -1 if it doesn't fit */
 int   oauth_pct(char *out, size_t cap, const char *s);
 

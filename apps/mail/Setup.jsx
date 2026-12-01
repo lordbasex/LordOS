@@ -2,7 +2,7 @@
 // passwords, manual servers, CalDAV/CardDAV, Microsoft sign-in), the certificate warning, the password prompt, the
 // "sign in again" sheet and the accounts panel. Passwords go to the system keyring (Passwords), never to a file; a
 // Microsoft sign-in happens in the person's own browser and its tokens never reach this app (docs/MAIL.md "OAuth").
-import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
+import { View, Text, useTheme, useStore, Button, TextInput, Segmented, Toggle, Checkbox, ScrollView, t, mailAccounts, mailStatus, mailConfig, autoconfig, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, guideFor, cleanAppPassword, openGuidePage,
   isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, accountNames, accountColor, wm } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { CATEGORY_COLORS } from './util.js';
@@ -201,6 +201,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const [createdAll, setCreatedAll] = useState([]);    // the account, and its calendars and contacts when added along
   const [err, setErr] = useState('');
   const [mode, setMode] = useState('oauth');           // 'oauth' (Microsoft sign-in) or 'password', where both work
+  const [msGraph, setMsGraph] = useState(true);      // stage 5: calendars, contacts and To Do too, through Microsoft Graph
   const result = useAccountResult(created);
   const oauthIssue = useStore(mailStatus).oauthIssue[created];
   const resultError = useStore(mailStatus).accounts[created]?.error || '';
@@ -290,8 +291,8 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
     const c = autoconfig(addr);
     const personal = c && c.known && c.oauth === 'microsoft';
     try {
-      const id = await mailAccounts.add(microsoftAccount({ name: addr, email: addr, fullName: name.trim(),
-        ...(personal ? { imap: c.imap, smtp: c.smtp } : {}) }), null);
+      const id = await mailAccounts.add({ ...microsoftAccount({ name: addr, email: addr, fullName: name.trim(),
+        ...(personal ? { imap: c.imap, smtp: c.smtp } : {}) }), ...(msGraph ? { graph: true, cal: true, card: true, tasks: true } : {}) }, null);
       setCreated(id);
       setCreatedAll([id]);
       setStep('signin');
@@ -340,6 +341,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
             <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 6 }}>
               <Text style={{ fontSize: 12, color: th.text }}>{tm('lead', { provider: typed.name })}</Text>
               <Text style={{ fontSize: 11, color: th.textDim }}>{tm('work')}</Text>
+              <Checkbox checked={msGraph} onChange={setMsGraph} label={t('mail.ms.setupGraph', { name: 'Microsoft' })} />
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
                 <Button plain label={tm('usePassword')} onClick={() => setMode('password')} />
               </View>
@@ -352,6 +354,9 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
               <Text style={{ flex: 1, fontSize: 11, color: th.textDim }}>{tm('m365')}</Text>
               <Button small handsDeny label={tm('signIn')} onClick={signInMs} />
             </View>
+          ) : null}
+          {kind === 'mail' && typed && !typed.known && microsoftOn() ? (
+            <Checkbox checked={msGraph} onChange={setMsGraph} label={t('mail.ms.setupGraph', { name: 'Microsoft' })} />
           ) : null}
           {!davBlocked && !msFirst && <Field label={kind === 'dav' && pre.id !== 'other' ? t('mail.setup.appSpecificPassword') : t('mail.setup.password')}><TextInput value={pw} onChange={setPw} secure onSubmit={next} /></Field>}
           {!davBlocked && !msFirst && <Text style={{ fontSize: 11, color: th.textDim }}>{t('mail.setup.keyringNote')}</Text>}

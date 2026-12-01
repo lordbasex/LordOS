@@ -1,7 +1,8 @@
 // Schedule.jsx — the schedule send sheet (Mail roadmap stage 2; docs/MAIL.md "Schedule send"): presets, a month, a time
 // and a time zone, and a line that says when the message goes and who sends it. lord-maild turns the wall time in that
 // zone into UTC (`tz`); it keeps the message in its outbox and sends it when it is due, with Mail closed too, or at the
-// next start when the computer was off. Microsoft accounts use the same queue until server-side scheduling (Stage 5).
+// next start when the computer was off. A Microsoft account with Graph on (stage 5) hands it to its server instead, which
+// sends it at its time with the computer off (graph.c); without Graph it uses the same queue.
 import { View, Text, useTheme, t, Button, TextInput, Dropdown, formatDate, formatTime, mailRequest, isOauthAccount } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { MiniMonth } from '../calendar/ui.jsx';
@@ -91,7 +92,7 @@ export function ScheduleSheet({ account, initial, onCancel, onSchedule }) {
         <Text style={{ fontSize: 13, color: problem ? '#ff453a' : th.text, textAlign: 'start' }}>
           {problem === 'time' ? t('mail.schedule.badTime') : problem === 'past' ? t('mail.schedule.past') : problem === 'far' ? t('mail.schedule.far') : whenText(utc.utc)}
         </Text>
-        <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{microsoft ? t('mail.schedule.noteMicrosoft') : t('mail.schedule.noteImap')}</Text>
+        <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{microsoft && account.graph ? t('mail.schedule.noteMicrosoftServer', { name: 'Microsoft' }) : microsoft ? t('mail.schedule.noteMicrosoft') : t('mail.schedule.noteImap')}</Text>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
         <Button label={t('mail.close')} onClick={onCancel} />

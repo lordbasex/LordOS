@@ -24,6 +24,7 @@
  * 'F' = last), queued per app and sent without ever blocking the compositor. */
 #include "broker_int.h"
 #include "json.h"
+#include "../mail/graphgate.h"
 #include "../mail/mailc.h"
 #include "../mail/proto.h"
 #include "../mail/mailoauth.h"
@@ -247,6 +248,11 @@ void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *
         if (!op_allowed(role, op)) {
             fprintf(stderr, "broker[%s]: mail request '%s' refused (not this app's)\n", app, op);
             free(mem); close_fds(fds, nfds); reply(fd, reqid, BST_DENIED, NULL); return;
+        }
+        /* Microsoft Graph (mail/graphgate.h): an agent's input never changes the mailbox's automatic replies or server rules */
+        if (role == ROLE_MAIL && graph_op_person_only(op) && brokersrv_hands_owns()) {
+            fprintf(stderr, "broker[%s]: mail request '%s' refused (an AI agent's input, Hands)\n", app, op);
+            free(mem); close_fds(fds, nfds); reply_code(fd, reqid, "hands.refused"); return;
         }
         /* Mail's keys (mail/mailkeys.c): Send signed or encrypted, Decrypt and Create Key are the person's own actions; they
          * give the one-job grants lord-mailpriv's jobs need, and an AI agent's input gives none */

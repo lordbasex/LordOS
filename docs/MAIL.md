@@ -868,6 +868,65 @@ client (Google Cloud Console → APIs & Services → Credentials, "Desktop app",
 "restricted" scope with a yearly security assessment); the same pieces would serve it with its own constants in
 `oauth.h`.
 
+### Microsoft accounts in full (Mail roadmap stage 5, in development)
+
+Approved by the maintainer on 2026-11-30: lord-maild may reach `graph.microsoft.com:443`, bound to the account's own
+Microsoft sign-in. A Microsoft sign-in mail account turns it on with **Settings → Microsoft Accounts → Sync with
+Microsoft** (or the checkbox when the account is added), which writes `"graph": true` and opens the sign-in again: the
+authorize address then asks the person to consent to Graph as well (`oauth.h` `OAUTH_MS_GRAPH_SCOPES`:
+`Calendars.ReadWrite`, `Contacts.ReadWrite`, `Tasks.ReadWrite`, `MailboxSettings.ReadWrite`, `Mail.ReadWrite`,
+`Mail.Send`). The code is still redeemed for the mail scopes; Graph's access token comes from the same refresh token with
+Graph's scopes (`oauthm.c` `oauth_graph_access`). Without that consent (an account that signed in before) Graph answers
+`consent_required`: Mail says "sign in again and allow it" and nothing else changes; an organization that hasn't approved
+the app gets the administrator message.
+
+**Entra registration.** The app registration "LordOS Mail" must list these delegated Microsoft Graph permissions:
+Calendars.ReadWrite, Contacts.ReadWrite, Tasks.ReadWrite, MailboxSettings.ReadWrite, Mail.ReadWrite and Mail.Send (the
+first two were registered with the sign-in; the other four are new for this stage).
+
+What lord-maild does (`server/src/mail/graph.c`, one thread; the pure part in `graphp.c`):
+
+| | How |
+|---|---|
+| Calendars | `GET /me/calendars`, then `/me/calendars/{id}/calendarView/delta` for 180 days back and two years ahead (every occurrence on its own; the window moves every 30 days with a full download). Which calendars sync follows the account's `calendars` choice, as for iCloud (#241). |
+| Contacts | the default folder (`/me/contacts/delta`) and every `/me/contactFolders`, as address books |
+| To Do | `/me/todo/lists` and each list's `tasks/delta`, as reminders lists |
+| Uploads | the local changes of a collection first: POST (new), PATCH (changed), DELETE; a new recurring event goes up with its recurrence (the RRULEs Graph can express: daily, weekly, monthly and yearly by day or by weekday, COUNT or UNTIL) and its local copy goes, the occurrences come back with the next delta; a 4xx gives way to the server's version |
+| Automatic replies | `GET/PATCH /me/mailboxSettings` (`automaticRepliesSetting`): off, on, or between two dates; the inside reply, and the outside one for nobody, contacts or everyone (text, sent as HTML-escaped text) |
+| Server rules | `/me/mailFolders/inbox/messageRules`: list, switch on/off, remove, create and change rules made of senderContains / subjectContains / bodyContains → moveToFolder, markAsRead, markImportance, assignCategories, delete, stopProcessingRules |
+| Scheduled send | a "send later" message due 2 minutes from now or later: `POST /me/messages` with the MIME (base64), `PATCH` its PidTagDeferredSendTime (`SystemTime 0x3FEF`) and Bcc, `POST …/send`; the outbox entry is kept with `"server"` (Scheduled shows "on the Microsoft server"). At its time only the local copy goes. Cancel, Send Now and Change Time first check whether the message is already in Sent Items (then "already sent"), otherwise delete the server's copy and then act on the local one. Signed or encrypted messages, and a message the server refused once, stay on this computer. |
+| Invitations | an invitation whose event the server already put in a Graph calendar is answered with `POST /me/events/{id}/accept|decline|tentativelyAccept` (sendResponse as the person chose); an event with attendees saved in a Graph calendar is sent by the server |
+
+What is kept: the same `pim/` files as CalDAV/CardDAV, a collection's href `graph:<id>`, an item's href `graph:<item id>`
+and its ETag the changeKey; the delta link in `pim/<collection>/delta`. Requests ask for UTC times, text bodies and
+immutable ids (`Prefer`).
+
+Security:
+
+- lord-server's connector allows `graph.microsoft.com:443` only for a Microsoft sign-in mail account (servers checked by
+  `oauth_account_ok`) with `"graph": true`; not for a password account, a calendars account or another host.
+- The access token lives in lord-maild's memory only, is wiped when the account changes or goes, and is sent only in the
+  `Authorization` header of a request to that host over TLS with the system's certificate check (no certificate trusted
+  by hand).
+- The server's answers are hostile input: strict JSON with the depth limit, at most 8 MB per answer and 1,000 items per
+  page, ids limited to `[A-Za-z0-9+/=_-]{1,250}`, text capped, and an event, a task or a contact becomes our own
+  iCalendar or vCard text, read again by `ical.c` and `vcard.c`. A link the server returns is followed only when it is
+  exactly `https://graph.microsoft.com/v1.0/…` with no control byte, space, `#`, `\` or dot segment
+  (`graph_link_path`): a page with any other link is refused whole.
+- Mail never writes a rule that forwards, redirects or deletes for good; a server rule with anything Mail can't show
+  (forwarding, other conditions, exceptions, read-only) is "locked": it can only be switched off or removed.
+- An AI agent's input can't change the automatic replies or the rules: lord-server refuses `ms-autoreply-set`,
+  `ms-rule-save`, `ms-rule-delete` and `ms-rule-enable` while Hands owns the input (`graphgate.h`, in `brokermail.c` and
+  `js_mail.c`), and Settings → Microsoft Accounts is handsDeny.
+
+Requests (`mailRequest`): `ms-state`, `ms-sync`, `ms-autoreply-get`, `ms-autoreply-set` `{reply}`, `ms-folders`,
+`ms-rules`, `ms-rule-save` `{id?, rule}`, `ms-rule-enable` `{id, enabled}`, `ms-rule-delete` `{id}`; events
+`{"ev":"graph","acct","state":"ok"|"consent"|"admin"|"offline"|"wait"}`.
+
+Not done yet: shared and delegated calendars beyond what `/me/calendars` lists, a calendar's own time zone for new events
+(they go up in UTC), contact photos and groups, To Do's steps and reminders, rules on other folders than the Inbox, and a
+test against a real Microsoft account (everything was tested with recorded answers, `build/graph-test`).
+
 ## Lumo in Mail
 
 *In development (Mail roadmap stage 4, branch `feat/mail-stage4`).* Lumo is LordOS's local model: every request goes to

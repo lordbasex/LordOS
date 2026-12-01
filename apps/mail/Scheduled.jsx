@@ -5,6 +5,7 @@ import { View, Text, useTheme, t, Button, ScrollView, ConfirmDialog, mailRequest
 import { useEffect, useState } from 'react';
 import { scheduledRows } from './schedulemodel.js';
 import { ScheduleSheet, whenText } from './Schedule.jsx';
+import { serverHeldText } from './MsSettings.jsx';
 import { compose } from './actions.js';
 
 // the outbox and the follow-ups, kept fresh by lord-maild's outbox-changed and followup-* events
@@ -50,7 +51,7 @@ export function ScheduledList({ outbox }) {
   const [resched, setResched] = useState(null);
   const [cancel, setCancel] = useState(null);
   const [err, setErr] = useState('');
-  const run = (p) => p.then(() => setErr('')).catch((e) => setErr(e.code === 'sending' ? t('mail.sched.sending') : e.message));
+  const run = (p) => p.then(() => setErr('')).catch((e) => setErr(e.code === 'sending' ? t('mail.sched.sending') : e.code === 'server' ? t(e.message === 'sent' ? 'mail.sched.serverSent' : 'mail.sched.serverFailed', { name: 'Microsoft' }) : e.message));
   return (
     <ScrollView style={{ flex: 1 }}>
       <View style={{ padding: 12, gap: 8 }}>
@@ -63,7 +64,7 @@ export function ScheduledList({ outbox }) {
               <Text style={{ fontSize: 13, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{it.subject || t('mail.noSubject')}</Text>
               <Text style={{ fontSize: 12, color: th.textDim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>
                 {t('mail.sched.to', { to: (it.to || []).join(', '), from: names.get(it.acct) || it.account?.email || it.acct })}</Text>
-              <Text style={{ fontSize: 12, color: th.accent, textAlign: 'start' }}>{it.sending ? t('mail.sched.sending') : whenText(it.sendAt)}</Text>
+              <Text style={{ fontSize: 12, color: th.accent, textAlign: 'start' }}>{it.sending ? t('mail.sched.sending') : it.server ? `${whenText(it.sendAt)} · ${serverHeldText()}` : whenText(it.sendAt)}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                 {it.editable ? <Button small label={t('mail.sched.edit')} onClick={() => run(editScheduled(it))} /> : null}
                 <Button small label={t('mail.sched.sendNow')} onClick={() => run(mailRequest('outbox-send-now', { id: it.id }))} />

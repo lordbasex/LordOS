@@ -93,6 +93,12 @@ struct Account {
     char *refresh, *access;
     int64_t access_exp;             /* CLOCK_REALTIME seconds */
     int token_state;                /* OT_* */
+    /* Microsoft Graph (graph.c, Mail roadmap stage 5): "graph": true in the accounts file; tasks: sync To Do (cal and card
+     * above say calendars and contacts). The access token for Graph (G held, memory only) and its state (GRAPH_*) */
+    int graph, tasks;
+    char *graph_access;
+    int64_t graph_exp;
+    int graph_state;
     int need_auth_sent;
     /* worker */
     pthread_t thread;
@@ -127,6 +133,10 @@ int  oauth_access(Account *a, const char *failed, char **tok, char *err, size_t 
 void oauth_on_token(const JVal *args);           /* MQ_TOKEN */
 void oauth_on_code(const JVal *args);            /* MQ_OAUTH: the exchange runs on its own thread */
 void oauth_forget(Account *a);                   /* wipes the tokens (G held) */
+/* Graph's access token (graph.c): the same refresh token, Graph's scopes. 0 ok; -2 the person must sign in again to
+ * consent to Graph (or the organization must approve it: graph_state says which); -4 waiting for the keyring; -1 network */
+enum { GRAPH_OK = 0, GRAPH_CONSENT, GRAPH_ADMIN };
+int  oauth_graph_access(Account *a, const char *failed, char **tok, char *err, size_t ecap);
 /* the server refused a valid token: the organization turned IMAP or SMTP off for the mailbox (an "auth-failed" event) */
 void oauth_mailbox_refused(Account *a, const char *what, const char *text);
 
@@ -256,6 +266,12 @@ void followup_record(Account *a, const char *msgid, const JVal *env, const char 
 void followup_run(void);
 /* outbox, outbox-*, followups, followup-cancel, replied, tz, tz-zones, image-file, sig-image*; 1 if handled */
 int  outbox_handle(uint32_t id, const char *op, const JVal *args, int *fds, int nfds);
+/* Microsoft Graph's scheduled send (graph.c): the account's "send later" entries due after `after` (ms) that no server
+ * holds yet (their slots), and marking one as held by the server (gid; NULL: not any more) when its time is still `at`;
+ * tried: the server refused it once (kept here, never offered again). 0 ok. */
+int  outbox_server_candidates(const char *acct, double after, int *ks, int max);
+int  outbox_server_set(int k, double at, const char *gid, int tried);
+int  outbox_server_done(int k, double at);         /* the server sent it: the local copy goes (a "sent" event) */
 int  smtp_send(Account *a, const char *from, const char **rcpt, int nrcpt, const char *msg, size_t len, char *err, size_t ecap);
 
 /* ---- opening a message (msgview.c) ---- */

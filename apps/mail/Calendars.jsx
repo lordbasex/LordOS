@@ -25,9 +25,11 @@ const sameSet = (a, b) => a.size === b.size && [...a].every((k) => b.has(k));
 
 // acct: a calendars-and-contacts account's id. registerSave(fn): the add-account sheet saves the choice when it closes;
 // without it the list has its own Apply button. maxHeight: of the list.
-export function CalendarPicker({ acct, registerSave, maxHeight = 200 }) {
+// filter: which of the account's collections to list (a Microsoft account lists its calendars, not its To Do lists)
+export function CalendarPicker({ acct, registerSave, maxHeight = 200, filter }) {
   const th = useTheme();
-  const colls = useAccountCalendars(acct);
+  const all = useAccountCalendars(acct);
+  const colls = all && filter ? all.filter(filter) : all;
   const status = useStore(mailStatus).accounts[acct]?.status;
   const a = mailAccounts.get(acct);
   const rows = colls ? calendarRows(colls, a) : [];

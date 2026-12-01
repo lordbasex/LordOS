@@ -192,7 +192,12 @@ static int build_allow(const char *json, size_t len, Allow *list) {
         allow_url(list, &n, json_str(a, "carddav"));
         /* Microsoft sign-in (docs/MAIL.md "OAuth"): the token endpoint, a fixed host, only for an account that uses it */
         const char *au = json_str(a, "auth"), *op = json_str(a, "oauth");
-        if (au && op && !strcmp(au, "oauth2") && !strcmp(op, "microsoft")) add_allow(list, &n, OAUTH_MS_HOST, 443, 0);
+        if (au && op && !strcmp(au, "oauth2") && !strcmp(op, "microsoft")) {
+            add_allow(list, &n, OAUTH_MS_HOST, 443, 0);
+            /* Microsoft Graph (Mail roadmap stage 5, approved 2026-11-30): calendars, contacts, To Do, automatic replies, server
+             * rules and scheduled send, only for a Microsoft sign-in mail account the person turned it on for ("graph") */
+            if (json_bool(a, "graph", 0) && json_str(a, "kind") && !strcmp(json_str(a, "kind"), "mail")) add_allow(list, &n, OAUTH_MS_GRAPH_HOST, 443, 0);
+        }
     }
     json_free(&d);
     return n;
@@ -1025,6 +1030,7 @@ int mail_account_info(const char *id, MailAcctInfo *out) {
             snprintf(out->auth, sizeof out->auth, "%s", json_str(a, "auth") ? json_str(a, "auth") : "password");
             snprintf(out->oauth, sizeof out->oauth, "%s", json_str(a, "oauth") ? json_str(a, "oauth") : "");
             out->servers_ok = oauth_account_ok(a);
+            out->graph = json_bool(a, "graph", 0);
             if (oauth_binding(a, out->bind, sizeof out->bind)) out->servers_ok = 0;
             r = 0;
         }

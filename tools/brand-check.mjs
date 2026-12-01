@@ -38,6 +38,8 @@ const ALLOW = [
   [/^assets\/locales\/sw\/shell\.json$/, '"Safari ya', 'the Swahili word for journey (wallpaper names "Odyssey", "Voyage"), not the browser'],
   [/^assets\/locales\/[a-zA-Z-]+\/machines\.json$/, /^\s*"(win\.[A-Za-z.]+|req\.row\.tpm)": ".*$/m,
     'Machines installs Windows 11 and sends the person to Microsoft\'s own page for it: it has to say their names (docs/VIRTUALIZATION.md 4.3, approved 2026-11-20)'],
+  [/^CHANGELOG\.md$/, /^- \*\*Microsoft accounts in full in Mail[\s\S]*?and `tests\/mail_ms_model_test\.mjs`\.$/m,
+    'Mail syncs calendars, contacts, To Do, automatic replies and rules with Microsoft Graph and has to name it (docs/MAIL.md "Microsoft accounts in full", approved 2026-11-30); the catalogs pass the name as {name}'],
   [/^CHANGELOG\.md$/, /^- \*\*Sign in with Microsoft in Mail[\s\S]*?`build\/brokermail-test` and `tests\/mail_oauth_model_test\.mjs`\.$/m,
     'Mail signs in with Microsoft\'s own account service and has to name it (docs/MAIL.md "Sign in with Microsoft", approved 2026-11-29); the catalogs pass the name as {name}'],
   [/^CHANGELOG\.md$/, /^- \*\*Windows 11 in Machines, ready as it starts\*\*[\s\S]*?^- `lord-vm --sha256 FILE`.*$/m, 'the changelog entry of the Windows 11 card (the same approval)'],

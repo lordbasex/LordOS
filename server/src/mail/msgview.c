@@ -2,6 +2,7 @@
  * the HTML turned into our safe tree (html.c), attachments, inline and remote images, and
  * calendar invitations. The last few opened messages stay parsed for their images. */
 #include "maild.h"
+#include "graph.h"
 #include "mime.h"
 #include "compose.h"
 #include "html.h"
@@ -944,6 +945,8 @@ void msg_invite_respond(uint32_t id, const JVal *args) {
     size_t len;
     char *t = invite_text(id, args, &len);
     if (!t) return;
+    /* a Microsoft account with Graph: an invitation the server already put in its calendar is answered there (graph.c) */
+    if (graph_invite_respond(id, a, t, len, ps, args)) { free(t); return; }
     IcEvent *ev;
     char method[24];
     int n = ical_events(t, len, &ev, method, sizeof method);

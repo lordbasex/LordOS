@@ -87,7 +87,7 @@ int   mail_crypto_reply(uint32_t id, const char *json, int fd);
 /* a broadcast event ({"ev":…}) to the session and to Mail, as if lord-maild had sent it; never a secret */
 void  mail_emit_event(const char *json);
 /* One account of the accounts file, by id. 0 found. servers_ok: oauth_account_ok (oauth.h); bind: oauth_binding. */
-typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; int servers_ok; char bind[1200]; } MailAcctInfo;
+typedef struct { char id[40], kind[8], email[256], user[256], auth[16], oauth[16]; int servers_ok; char bind[1200]; int graph; } MailAcctInfo;
 int   mail_account_info(const char *id, MailAcctInfo *out);
 
 #endif

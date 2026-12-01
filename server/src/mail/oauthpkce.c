@@ -51,6 +51,10 @@ int oauth_redirect_uri(char *out, size_t cap, int port) {
 }
 
 int oauth_authorize_url(char *out, size_t cap, int port, const char *state, const char *challenge, const char *login_hint) {
+    return oauth_authorize_url_graph(out, cap, port, state, challenge, login_hint, 0);
+}
+
+int oauth_authorize_url_graph(char *out, size_t cap, int port, const char *state, const char *challenge, const char *login_hint, int graph) {
     char redir[40];
     if (!cap || oauth_redirect_uri(redir, sizeof redir, port) || !state || !unreserved(state, 16, 128) || !challenge || !unreserved(challenge, 43, 43)) return -1;
     if (login_hint) {
@@ -63,7 +67,7 @@ int oauth_authorize_url(char *out, size_t cap, int port, const char *state, cons
     if (oauth_pct(out, cap, redir)) return -1;
     size_t k = strlen(out);
     if ((size_t)snprintf(out + k, cap - k, "&response_mode=query&scope=") >= cap - k) return -1;
-    if (oauth_pct(out, cap, OAUTH_MS_SCOPES)) return -1;
+    if (oauth_pct(out, cap, graph ? OAUTH_MS_SCOPES " " OAUTH_MS_GRAPH_RES : OAUTH_MS_SCOPES)) return -1;
     k = strlen(out);
     if ((size_t)snprintf(out + k, cap - k, "&state=%s&code_challenge=%s&code_challenge_method=S256&prompt=select_account", state, challenge) >= cap - k) return -1;
     if (login_hint) {
