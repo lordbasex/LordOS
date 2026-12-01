@@ -455,6 +455,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **Mail → Settings → Security says what to do (maintainer's report on ws196: "I don't understand the procedure";
+  `docs/MAIL-SIGN-ENCRYPT.md` "Settings → Security").** The flat key list with an account selector and a lone Create
+  button is now: **How it works** in three plain steps, each ticked once it is true; **one card per account** with its
+  state in words, the key in use (fingerprint and end date with the year), the older keys it keeps, and the one action
+  that fits: Create OpenPGP Key, or a menu with Send My Public Key by Mail, Copy My Public Key, Show in Passwords and
+  Create a New Key…; **a second key for an account is asked about, never made silently** (two presses used to make two
+  keys); a locked keyring gets an **Open Passwords** button and the page retries by itself; every sending switch says
+  what it does; the contacts' keys explain what they are for, show when each was added, can be pasted from the clipboard,
+  and Remove asks first. **In the compose window** an account with no key shows the Signed and Encrypted pills dimmed,
+  leading to this page, instead of nothing; and **a send that fails says why in a sentence** in every language instead of
+  a code ("outbox": the message could not be saved on this computer). 41 new strings in all 35 languages; model tests in
+  `mail_crypto_model_test.mjs` and scene checks in `mail_window_scene.mjs` and `mail_compose_scene.mjs`.
+
 - **Machines: a machine writes into its transfer folder only after you allow it, and what it writes is quarantined**
   (#292, approved by the maintainer on 2026-11-29; [docs/VIRTUALIZATION.md](docs/VIRTUALIZATION.md) 6.7.1, "Writing
   from the machine"). Until 0.8.9.6.3 every machine with a transfer folder could write into it without being asked.

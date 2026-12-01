@@ -64,3 +64,53 @@ export function cryptoRequest(state, prefs, legend) {
   if (state.encrypt && state.kind === 'pgp' && legend) r.legend = legend;
   return r;
 }
+
+// ---- Settings → Security: one card per account ----
+
+const usable = (k, now) => !!k && !k.revoked && !k.trash && (!k.expires || k.expires > now);
+
+// An account's keys for its card: the one Mail uses (the newest usable one; OpenPGP before S/MIME, as accountKeys and
+// cryptoDefaults choose), the others it still keeps (newest first: they still open old mail), and the state in one word:
+// 'ready' | 'none' | 'expired' (keys, none usable, at least one only out of date) | 'revoked' (every one revoked).
+export function accountKeyState(keys, email, now = Date.now() / 1000) {
+  const e = String(email || '').toLowerCase();
+  const mine = (keys || []).filter((k) => k && !k.trash && String(k.email || '').toLowerCase() === e)
+    .sort((a, b) => (b.created || 0) - (a.created || 0));
+  const own = accountKeys(mine, e, now);
+  const current = own.pgp || own.smime || null;
+  const older = mine.filter((k) => k !== current);
+  const state = current ? 'ready' : !mine.length ? 'none' : mine.some((k) => !k.revoked) ? 'expired' : 'revoked';
+  return { current, older, state };
+}
+
+// Create asks first when the account already has a key that works: a second one is never made silently
+export function createNeedsConfirm(st) { return !!(st && st.current); }
+
+// A key is close to its end: 30 days or less (the card says so)
+export function expiresSoon(k, now = Date.now() / 1000) { return !!(k && k.expires && k.expires > now && k.expires - now <= 30 * 86400); }
+
+// "How it works", three steps and whether each is done: (1) a key for one of your accounts, (2) signing, which works as
+// soon as there is one, (3) somebody's public key, to encrypt for them.
+export function howSteps(states, contactKeys) {
+  const ready = (states || []).some((s) => s && s.state === 'ready');
+  return [ready, ready, (contactKeys || 0) > 0];
+}
+
+// 40 hex digits in groups of four, or what there is
+export function shortFingerprint(id) {
+  const s = String(id || '').toUpperCase();
+  return s.length === 40 ? `${s.slice(0, 4)} ${s.slice(4, 8)} … ${s.slice(-8, -4)} ${s.slice(-4)}` : s.length > 16 ? `${s.slice(0, 16)}…` : s;
+}
+
+// The text of "Send my public key": plain text any OpenPGP program reads when it is pasted or imported
+export function shareKeyBody(intro, pub) { return `${String(intro || '').trim()}\n\n${String(pub || '').trim()}\n`; }
+export function isArmoredPublicKey(s) {
+  const x = String(s || '');
+  return /-----BEGIN PGP PUBLIC KEY BLOCK-----[\s\S]+-----END PGP PUBLIC KEY BLOCK-----/.test(x) && !/PRIVATE KEY/.test(x);
+}
+
+// A send that failed, as a sentence: the translation key for lord-maild's code, or null (then the raw reason is shown).
+// "outbox" is the message not being saved on this computer (the outbox file), not the network.
+const SEND_ERRORS = { outbox: 'outbox', 'outbox-full': 'outbox-full', compose: 'compose', offline: 'offline', auth: 'auth', 'src-too-big': 'src-too-big',
+  'bad-time': 'bad-time', 'bad-followup': 'bad-time', 'bad-args': 'bad-args', crash: 'crash', unavailable: 'crash' };
+export function sendErrorKey(code) { const k = Object.hasOwn(SEND_ERRORS, String(code || '')) ? SEND_ERRORS[code] : null; return k ? `mail.sendErr.${k}` : null; }
