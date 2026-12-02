@@ -29,6 +29,7 @@ import { WallpaperGallery } from './WallpaperGallery.jsx';
 import { subPage, placeOf, splitPlace } from './subpage.js';   // Wallpaper: the gallery (0.8.9.6.2)
 import { SwitcherSettings } from './Switcher.jsx';
 import { GlobalShortcutsSettings } from './GlobalShortcuts.jsx';
+import { AppShortcutsSettings } from './AppShortcuts.jsx';
 // hardware pages (docs/SETTINGS.md)
 import { DisplaysSettings } from './Displays.jsx';
 import { BluetoothSettings } from './Bluetooth.jsx';
@@ -417,6 +418,7 @@ function Keyboard() {
       <SpellingSettings />
       <SwitcherSettings tr={tr} />
       <ShortcutsList />
+      <AppShortcutsSettings tr={tr} />
       <GlobalShortcutsSettings tr={tr} />
     </Stack>
   );

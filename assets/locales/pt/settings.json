@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Escura",
   "appearance.viewLight": "Clara",
   "appearance.hiddenSome": "{name} não usa alguns ajustes do LordOS, por isso eles não aparecem aqui.",
-  "appearance.hiddenUndeclared": "{name} não diz quais ajustes do LordOS segue, por isso aqui aparecem só os que todos os estilos seguem."
+  "appearance.hiddenUndeclared": "{name} não diz quais ajustes do LordOS segue, por isso aqui aparecem só os que todos os estilos seguem.",
+  "kb.appshort.title": "Atalhos de apps",
+  "kb.appshort.hint": "Uma combinação de teclas que abre um app ou traz a janela dele para a frente. Use ❖ com Ctrl, Alt ou Shift e mais uma tecla, assim funciona sobre qualquer app.",
+  "kb.appshort.empty": "Ainda não há atalhos de apps.",
+  "kb.appshort.add": "Adicionar atalho…",
+  "kb.appshort.focus": "Trazer a janela para a frente se estiver aberta",
+  "kb.appshort.missing": "{app} não está mais instalado."
 }

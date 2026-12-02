@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Koyu",
   "appearance.viewLight": "Açık",
   "appearance.hiddenSome": "{name}, LordOS'un bazı ayarlarını kullanmıyor; bu yüzden burada gösterilmiyorlar.",
-  "appearance.hiddenUndeclared": "{name}, LordOS'un hangi ayarlarını izlediğini belirtmiyor; bu yüzden burada yalnızca her stilin izlediği ayarlar gösteriliyor."
+  "appearance.hiddenUndeclared": "{name}, LordOS'un hangi ayarlarını izlediğini belirtmiyor; bu yüzden burada yalnızca her stilin izlediği ayarlar gösteriliyor.",
+  "kb.appshort.title": "Uygulama kısayolları",
+  "kb.appshort.hint": "Bir uygulamayı açan veya penceresini öne getiren tuş birleşimi. ❖ tuşunu Ctrl, Alt veya Shift ve bir tuşla birlikte kullan; böylece her uygulamanın üzerinde çalışır.",
+  "kb.appshort.empty": "Henüz uygulama kısayolu yok.",
+  "kb.appshort.add": "Kısayol ekle…",
+  "kb.appshort.focus": "Açıksa penceresini öne getir",
+  "kb.appshort.missing": "{app} artık yüklü değil."
 }

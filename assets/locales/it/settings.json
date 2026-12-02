@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Scura",
   "appearance.viewLight": "Chiara",
   "appearance.hiddenSome": "{name} non usa alcune impostazioni di LordOS, quindi qui non vengono mostrate.",
-  "appearance.hiddenUndeclared": "{name} non dice quali impostazioni di LordOS segue, quindi qui vengono mostrate solo quelle che seguono tutti gli stili."
+  "appearance.hiddenUndeclared": "{name} non dice quali impostazioni di LordOS segue, quindi qui vengono mostrate solo quelle che seguono tutti gli stili.",
+  "kb.appshort.title": "Scorciatoie delle app",
+  "kb.appshort.hint": "Una combinazione di tasti che apre un’app o porta la sua finestra in primo piano. Usa ❖ con Ctrl, Alt o Maiusc e un altro tasto, così funziona sopra qualsiasi app.",
+  "kb.appshort.empty": "Ancora nessuna scorciatoia delle app.",
+  "kb.appshort.add": "Aggiungi scorciatoia…",
+  "kb.appshort.focus": "Porta la sua finestra in primo piano se è aperta",
+  "kb.appshort.missing": "{app} non è più installata."
 }

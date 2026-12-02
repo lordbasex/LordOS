@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Dark",
   "appearance.viewLight": "Light",
   "appearance.hiddenSome": "{name} doesn't use some of LordOS's settings, so they aren't shown here.",
-  "appearance.hiddenUndeclared": "{name} doesn't say which of LordOS's settings it follows, so only the ones every style follows are shown here."
+  "appearance.hiddenUndeclared": "{name} doesn't say which of LordOS's settings it follows, so only the ones every style follows are shown here.",
+  "kb.appshort.title": "App shortcuts",
+  "kb.appshort.hint": "A key combination that opens an app, or brings its window to the front. Use ❖ with Ctrl, Alt or Shift and one more key, so it works over any app.",
+  "kb.appshort.empty": "No app shortcuts yet.",
+  "kb.appshort.add": "Add shortcut…",
+  "kb.appshort.focus": "Bring its window to the front if it is open",
+  "kb.appshort.missing": "{app} is no longer installed."
 }

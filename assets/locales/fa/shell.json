@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "یک محدودیت میکروفون را مسدود کرده است",
   "voice.dictate.noMicrophone": "میکروفونی در دسترس نیست",
   "voice.dictate.timeout": "نوشتن دیکته خیلی طول کشید",
-  "voice.dictate.failed": "نوشتن دیکته ممکن نشد"
+  "voice.dictate.failed": "نوشتن دیکته ممکن نشد",
+  "portalShortcuts.problem.needKeys": "{keys} روی همهٔ برنامه‌ها کار نمی‌کند: از ❖ همراه با Ctrl،‏ Alt یا Shift و یک کلید دیگر استفاده کنید."
 }

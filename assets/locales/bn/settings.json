@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "গাঢ়",
   "appearance.viewLight": "হালকা",
   "appearance.hiddenSome": "{name} LordOS-এর কিছু সেটিং ব্যবহার করে না, তাই সেগুলো এখানে দেখানো হয় না।",
-  "appearance.hiddenUndeclared": "{name} জানায় না যে এটি LordOS-এর কোন সেটিংগুলো মানে, তাই এখানে শুধু সেগুলোই দেখানো হয় যেগুলো সব স্টাইল মানে।"
+  "appearance.hiddenUndeclared": "{name} জানায় না যে এটি LordOS-এর কোন সেটিংগুলো মানে, তাই এখানে শুধু সেগুলোই দেখানো হয় যেগুলো সব স্টাইল মানে।",
+  "kb.appshort.title": "অ্যাপ শর্টকাট",
+  "kb.appshort.hint": "কীগুলোর এমন সমন্বয় যা কোনো অ্যাপ খোলে বা তার উইন্ডো সামনে আনে। ❖-এর সঙ্গে Ctrl, Alt বা Shift এবং আরও একটি কী ব্যবহার করুন, যাতে এটি যেকোনো অ্যাপের ওপরে কাজ করে।",
+  "kb.appshort.empty": "এখনও কোনো অ্যাপ শর্টকাট নেই।",
+  "kb.appshort.add": "শর্টকাট যোগ করুন…",
+  "kb.appshort.focus": "খোলা থাকলে তার উইন্ডো সামনে আনুন",
+  "kb.appshort.missing": "{app} আর ইনস্টল করা নেই।"
 }

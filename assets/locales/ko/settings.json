@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "다크",
   "appearance.viewLight": "라이트",
   "appearance.hiddenSome": "{name}은(는) LordOS의 일부 설정을 사용하지 않으므로 여기에 표시되지 않습니다.",
-  "appearance.hiddenUndeclared": "{name}은(는) 어떤 LordOS 설정을 따르는지 밝히지 않으므로, 여기에는 모든 스타일이 따르는 설정만 표시됩니다."
+  "appearance.hiddenUndeclared": "{name}은(는) 어떤 LordOS 설정을 따르는지 밝히지 않으므로, 여기에는 모든 스타일이 따르는 설정만 표시됩니다.",
+  "kb.appshort.title": "앱 단축키",
+  "kb.appshort.hint": "앱을 열거나 그 창을 앞으로 가져오는 키 조합입니다. ❖를 Ctrl, Alt 또는 Shift와 키 하나와 함께 쓰면 어떤 앱 위에서도 작동합니다.",
+  "kb.appshort.empty": "아직 앱 단축키가 없습니다.",
+  "kb.appshort.add": "단축키 추가…",
+  "kb.appshort.focus": "열려 있으면 창을 앞으로 가져오기",
+  "kb.appshort.missing": "{app}은(는) 더 이상 설치되어 있지 않습니다."
 }

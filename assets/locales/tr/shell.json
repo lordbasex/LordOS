@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "Bir kısıtlama mikrofonu engelliyor",
   "voice.dictate.noMicrophone": "Kullanılabilir mikrofon yok",
   "voice.dictate.timeout": "Diktenin yazılması çok uzun sürdü",
-  "voice.dictate.failed": "Dikte yazılamadı"
+  "voice.dictate.failed": "Dikte yazılamadı",
+  "portalShortcuts.problem.needKeys": "{keys} her uygulamanın üzerinde çalışmaz: ❖ tuşunu Ctrl, Alt veya Shift ve bir tuşla birlikte kullan."
 }

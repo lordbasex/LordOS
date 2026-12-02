@@ -981,5 +981,6 @@
   "voice.dictate.restricted": "Sebuah pembatasan memblokir mikrofon",
   "voice.dictate.noMicrophone": "Tidak ada mikrofon",
   "voice.dictate.timeout": "Menulis dikte memakan waktu terlalu lama",
-  "voice.dictate.failed": "Dikte tidak dapat ditulis"
+  "voice.dictate.failed": "Dikte tidak dapat ditulis",
+  "portalShortcuts.problem.needKeys": "{keys} tidak akan berfungsi di atas semua aplikasi: gunakan ❖ dengan Ctrl, Alt, atau Shift dan satu tombol lagi."
 }

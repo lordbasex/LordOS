@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "ایک پابندی مائیکروفون کو روک رہی ہے",
   "voice.dictate.noMicrophone": "کوئی مائیکروفون دستیاب نہیں",
   "voice.dictate.timeout": "املا لکھنے میں بہت زیادہ وقت لگا",
-  "voice.dictate.failed": "املا نہیں لکھا جا سکا"
+  "voice.dictate.failed": "املا نہیں لکھا جا سکا",
+  "portalShortcuts.problem.needKeys": "{keys} ہر ایپ کے اوپر کام نہیں کرے گا: ❖ کو Ctrl،‏ Alt یا Shift اور ایک اور کلید کے ساتھ استعمال کریں۔"
 }

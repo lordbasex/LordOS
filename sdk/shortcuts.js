@@ -16,6 +16,7 @@
 //   shortcutReserved(combo)   is it one of the shell's at all (whatever `when` says now): a Linux app's
 //                             global shortcut never gets one (sdk/globalshortcuts.jsx)
 //   captureKeys(fn)           while a field records a combination, every key goes to it and runs nothing
+//   setLastShortcut(fn)       who is asked about a key no entry took: the person's app shortcuts (sdk/appshortcuts.js)
 //
 // An entry: { id, keys: ['Meta+Shift+V', …], run, label?, group?, when?, repeat? }. `run` is always a
 // function, called with the key event, and `when(e)` says whether the entry applies now: when it
@@ -184,6 +185,10 @@ export function captureKeys(fn) {
   return () => { if (capture === fn) capture = null; };
 }
 
+// Asked about a pressed key no entry took: fn(e) → true when it ran something (sdk/appshortcuts.js sets it once).
+let lastShortcut = null;
+export function setLastShortcut(fn) { lastShortcut = typeof fn === 'function' ? fn : null; }
+
 const taken = new Set();      // keys whose press was taken: their repeats and release are too
 const repeating = new Set();  // the same, for an entry that runs again while held
 let superAlone = false;
@@ -226,7 +231,13 @@ function filter(e) {
   if (taken.has(e.code)) { if (e.repeat) return true; taken.delete(e.code); }
   const entries = (lookup = lookup || index()).get(`${e.mods}:${keyName(e).toLowerCase()}`);
   const entry = entries?.find((x) => !x.when || x.when(e));
-  if (!entry) return false;
+  if (!entry) {
+    // a key nobody took: the person's own app shortcuts (sdk/appshortcuts.js), asked last so that a theme's key and
+    // LordOS's always win. Its repeats and release are taken with it.
+    if (!lastShortcut || e.repeat || !lastShortcut(e)) return false;
+    taken.add(e.code);
+    return true;
+  }
   (entry.repeat ? repeating : taken).add(e.code);
   entry.run(e);
   return true;

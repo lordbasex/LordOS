@@ -1256,5 +1256,11 @@
   "appearance.viewDark": "Ciemny",
   "appearance.viewLight": "Jasny",
   "appearance.hiddenSome": "{name} nie używa niektórych ustawień LordOS, więc nie są tu pokazywane.",
-  "appearance.hiddenUndeclared": "{name} nie podaje, których ustawień LordOS przestrzega, więc pokazywane są tu tylko te, których przestrzega każdy styl."
+  "appearance.hiddenUndeclared": "{name} nie podaje, których ustawień LordOS przestrzega, więc pokazywane są tu tylko te, których przestrzega każdy styl.",
+  "kb.appshort.title": "Skróty aplikacji",
+  "kb.appshort.hint": "Kombinacja klawiszy, która otwiera aplikację lub przenosi jej okno na wierzch. Użyj ❖ z Ctrl, Alt lub Shift i jeszcze jednym klawiszem, wtedy działa nad każdą aplikacją.",
+  "kb.appshort.empty": "Nie ma jeszcze skrótów aplikacji.",
+  "kb.appshort.add": "Dodaj skrót…",
+  "kb.appshort.focus": "Przenieś jej okno na wierzch, jeśli jest otwarta",
+  "kb.appshort.missing": "Aplikacja {app} nie jest już zainstalowana."
 }

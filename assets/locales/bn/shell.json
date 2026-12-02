@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "একটি বিধিনিষেধ মাইক্রোফোন আটকে রেখেছে",
   "voice.dictate.noMicrophone": "কোনো মাইক্রোফোন নেই",
   "voice.dictate.timeout": "ডিক্টেশন লিখতে খুব বেশি সময় লাগল",
-  "voice.dictate.failed": "ডিক্টেশন লেখা গেল না"
+  "voice.dictate.failed": "ডিক্টেশন লেখা গেল না",
+  "portalShortcuts.problem.needKeys": "{keys} সব অ্যাপের ওপরে কাজ করবে না: ❖-এর সঙ্গে Ctrl, Alt বা Shift এবং আরও একটি কী ব্যবহার করুন।"
 }

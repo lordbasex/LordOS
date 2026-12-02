@@ -981,5 +981,6 @@
   "voice.dictate.restricted": "Satu sekatan menyekat mikrofon",
   "voice.dictate.noMicrophone": "Tiada mikrofon tersedia",
   "voice.dictate.timeout": "Menulis imlak mengambil masa terlalu lama",
-  "voice.dictate.failed": "Imlak tidak dapat ditulis"
+  "voice.dictate.failed": "Imlak tidak dapat ditulis",
+  "portalShortcuts.problem.needKeys": "{keys} tidak akan berfungsi di atas semua aplikasi: gunakan ❖ dengan Ctrl, Alt atau Shift dan satu kekunci lagi."
 }

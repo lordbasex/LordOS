@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "Gelap",
   "appearance.viewLight": "Cerah",
   "appearance.hiddenSome": "{name} tidak menggunakan sesetengah tetapan LordOS, jadi tetapan itu tidak ditunjukkan di sini.",
-  "appearance.hiddenUndeclared": "{name} tidak menyatakan tetapan LordOS yang diikutinya, jadi di sini hanya ditunjukkan tetapan yang diikuti oleh semua gaya."
+  "appearance.hiddenUndeclared": "{name} tidak menyatakan tetapan LordOS yang diikutinya, jadi di sini hanya ditunjukkan tetapan yang diikuti oleh semua gaya.",
+  "kb.appshort.title": "Pintasan aplikasi",
+  "kb.appshort.hint": "Gabungan kekunci yang membuka aplikasi atau membawa tetingkapnya ke hadapan. Gunakan ❖ dengan Ctrl, Alt atau Shift dan satu kekunci lagi supaya ia berfungsi di atas mana-mana aplikasi.",
+  "kb.appshort.empty": "Belum ada pintasan aplikasi.",
+  "kb.appshort.add": "Tambah pintasan…",
+  "kb.appshort.focus": "Bawa tetingkapnya ke hadapan jika ia dibuka",
+  "kb.appshort.missing": "{app} tidak lagi dipasang."
 }

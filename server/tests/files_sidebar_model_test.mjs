@@ -14,6 +14,20 @@ assert.deepEqual(SECTIONS, ['favorites', 'locations', 'cloud', 'tags']);
 assert.equal(new Set(SIDEBAR_ITEMS).size, SIDEBAR_ITEMS.length);
 assert.ok(SIDEBAR_ITEMS.includes('home') && SIDEBAR_ITEMS.includes('trash') && SIDEBAR_ITEMS.includes('tags'));
 
+// #303 point 6: the Tags section is shown unless the person takes it out (a switch of its own in Settings → Sidebar,
+// "Remove from Sidebar" on its title), and comes back the same way
+{
+  const { readFileSync } = await import('node:fs');
+  const src = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
+  assert.match(src('apps/files/prefs.js'), /hiddenSide: \[\],/);                                  // shown by default
+  assert.deepEqual(hideItem([], 'tags'), ['tags']);
+  assert.deepEqual(showItem(['home', 'tags'], 'tags'), ['home']);
+  assert.match(src('apps/files/dialogs.jsx'), /<Line t=\{t\} label=\{placeName\('tags'\)\} on=\{!p\.hiddenSide\.includes\('tags'\)\} onChange=\{\(\) => flip\('hiddenSide', 'tags'\)\} \/>/);
+  const idx = src('apps/files/index.jsx');
+  assert.match(idx, /side\('tags'\) && <View onContextMenu=\{\(ev\) => sideMenu\(ev, \[\{ label: tr\('files\.side\.remove'\), onClick: \(\) => hideSideItem\('tags'\) \}\]\)\}>/);
+  assert.equal((idx.match(/side\('tags'\) &&/g) || []).length, 2);                               // the title and the colors go together
+}
+
 const built = ['recent', 'home', 'apps', 'desktop', 'documents', 'downloads', 'pictures'];
 const favs = ['/home/ana/Work', '/home/ana/Projects'];
 // no order kept: the usual one, the person's folders last

@@ -62,6 +62,8 @@ const DEFAULTS = {
   windowButtonsByTheme: {},   // 0.8.9.6.3, Style settings → Windows → Window buttons: 'left' | 'right' by theme id (windowbuttons.js windowButtonsFor); new key, no migration
   launcherTerminalApps: false, // 0.8.9.6.4, Settings → Desktop & Dock → App launcher: terminal programs (Terminal=true entries, other
                               // terminal emulators) in the launcher's grid (sdk/launchergridmodel.js); off by default; new key, no migration
+  appShortcuts: [],           // 0.8.9.6.4 (#310), Settings → Keyboard → App shortcuts: [{ id, kind, name, keys, focus }] (sdk/appshortcutsmodel.js);
+                              // none until the person adds one; new key, no migration
   windowButtonSize: 'normal', // (#151, #219) Settings → Appearance → Window options: 'normal' | 'large' | 'xlarge', the bar and its buttons (windowbuttons.js); new key, no migration
   windowDragModifier: 'off',  // (#219) Settings → Appearance → Window options: 'off' | 'super' | 'alt', the key held to move or resize a window from anywhere in it (moddragmodel.js); new key, no migration
   windowMenuTiling: true,     // (#151) Settings → Appearance → Window options: the Window menu's tiling layouts (windowmenu.js); new key, no migration

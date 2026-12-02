@@ -200,7 +200,10 @@ export function FilesSettings({ onClose, start }) {
             <View style={{ paddingTop: spacing.m }}><Dim t={t}>{tr('files.favorites')}</Dim></View>
             {sideFavs.map((id) => <Line key={id} t={t} label={placeName(id)} on={!p.hiddenSide.includes(id)} onChange={() => flip('hiddenSide', id)} />)}
             <View style={{ paddingTop: spacing.m }}><Dim t={t}>{tr('files.locations')}</Dim></View>
-            {[...LOCATION_ITEMS, 'tags'].map((id) => <Line key={id} t={t} label={placeName(id)} on={!p.hiddenSide.includes(id)} onChange={() => flip('hiddenSide', id)} />)}
+            {LOCATION_ITEMS.map((id) => <Line key={id} t={t} label={placeName(id)} on={!p.hiddenSide.includes(id)} onChange={() => flip('hiddenSide', id)} />)}
+            {/* #303 point 6: the Tags section, a switch of its own, set apart (it read as the last of the Locations) */}
+            <View style={{ paddingTop: spacing.m }} />
+            <Line t={t} label={placeName('tags')} on={!p.hiddenSide.includes('tags')} onChange={() => flip('hiddenSide', 'tags')} />
             <View style={{ paddingTop: spacing.m }}><Dim t={t}>{tr('files.settings.sidebarOrderHint')}</Dim></View>
             <View style={{ flexDirection: 'row', paddingTop: spacing.xs }}>
               <Button small label={tr('files.settings.sidebarReset')} disabled={!p.sideOrder} onClick={() => setPrefs({ sideOrder: null })} />

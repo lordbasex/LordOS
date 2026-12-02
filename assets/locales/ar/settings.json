@@ -1283,5 +1283,11 @@
   "appearance.viewDark": "داكنة",
   "appearance.viewLight": "فاتحة",
   "appearance.hiddenSome": "لا يستخدم {name} بعض إعدادات LordOS، لذلك لا تظهر هنا.",
-  "appearance.hiddenUndeclared": "لا يذكر {name} أي إعدادات LordOS يتبعها، لذلك تظهر هنا فقط الإعدادات التي تتبعها كل الأنماط."
+  "appearance.hiddenUndeclared": "لا يذكر {name} أي إعدادات LordOS يتبعها، لذلك تظهر هنا فقط الإعدادات التي تتبعها كل الأنماط.",
+  "kb.appshort.title": "اختصارات التطبيقات",
+  "kb.appshort.hint": "مجموعة مفاتيح تفتح تطبيقًا أو تجلب نافذته إلى المقدمة. استخدم ❖ مع Ctrl أو Alt أو Shift ومفتاح آخر، لتعمل فوق أي تطبيق.",
+  "kb.appshort.empty": "لا توجد اختصارات تطبيقات بعد.",
+  "kb.appshort.add": "إضافة اختصار…",
+  "kb.appshort.focus": "اجلب نافذته إلى المقدمة إذا كان مفتوحًا",
+  "kb.appshort.missing": "{app} لم يعد مثبّتًا."
 }

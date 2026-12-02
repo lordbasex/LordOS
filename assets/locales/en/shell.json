@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "The microphone is blocked by a restriction",
   "voice.dictate.noMicrophone": "No microphone available",
   "voice.dictate.timeout": "Writing down the dictation took too long",
-  "voice.dictate.failed": "Couldn't write down the dictation"
+  "voice.dictate.failed": "Couldn't write down the dictation",
+  "portalShortcuts.problem.needKeys": "{keys} would not work over every app: use ❖ with Ctrl, Alt or Shift and one more key."
 }

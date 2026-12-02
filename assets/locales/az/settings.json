@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Tünd",
   "appearance.viewLight": "Açıq",
   "appearance.hiddenSome": "{name} LordOS-un bəzi ayarlarından istifadə etmir, ona görə onlar burada göstərilmir.",
-  "appearance.hiddenUndeclared": "{name} LordOS-un hansı ayarlarına əməl etdiyini bildirmir, ona görə burada yalnız bütün üslubların əməl etdiyi ayarlar göstərilir."
+  "appearance.hiddenUndeclared": "{name} LordOS-un hansı ayarlarına əməl etdiyini bildirmir, ona görə burada yalnız bütün üslubların əməl etdiyi ayarlar göstərilir.",
+  "kb.appshort.title": "Tətbiq qısayolları",
+  "kb.appshort.hint": "Tətbiqi açan və ya pəncərəsini önə gətirən düymə birləşməsi. ❖ düyməsini Ctrl, Alt və ya Shift və daha bir düymə ilə işlədin ki, istənilən tətbiqin üzərində işləsin.",
+  "kb.appshort.empty": "Hələ tətbiq qısayolu yoxdur.",
+  "kb.appshort.add": "Qısayol əlavə et…",
+  "kb.appshort.focus": "Açıqdırsa, pəncərəsini önə gətir",
+  "kb.appshort.missing": "{app} artıq quraşdırılmayıb."
 }

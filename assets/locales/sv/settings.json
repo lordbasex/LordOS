@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Mörk",
   "appearance.viewLight": "Ljus",
   "appearance.hiddenSome": "{name} använder inte vissa av LordOS inställningar, så de visas inte här.",
-  "appearance.hiddenUndeclared": "{name} anger inte vilka av LordOS inställningar den följer, så här visas bara de som alla stilar följer."
+  "appearance.hiddenUndeclared": "{name} anger inte vilka av LordOS inställningar den följer, så här visas bara de som alla stilar följer.",
+  "kb.appshort.title": "Appgenvägar",
+  "kb.appshort.hint": "En tangentkombination som öppnar en app eller lyfter fram dess fönster. Använd ❖ med Ctrl, Alt eller Skift och en tangent till, så fungerar den över vilken app som helst.",
+  "kb.appshort.empty": "Inga appgenvägar ännu.",
+  "kb.appshort.add": "Lägg till genväg…",
+  "kb.appshort.focus": "Lyft fram dess fönster om den är öppen",
+  "kb.appshort.missing": "{app} är inte längre installerad."
 }

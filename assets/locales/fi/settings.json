@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Tumma",
   "appearance.viewLight": "Vaalea",
   "appearance.hiddenSome": "{name} ei käytä joitakin LordOSin asetuksia, joten niitä ei näytetä tässä.",
-  "appearance.hiddenUndeclared": "{name} ei kerro, mitä LordOSin asetuksia se noudattaa, joten tässä näytetään vain ne, joita kaikki tyylit noudattavat."
+  "appearance.hiddenUndeclared": "{name} ei kerro, mitä LordOSin asetuksia se noudattaa, joten tässä näytetään vain ne, joita kaikki tyylit noudattavat.",
+  "kb.appshort.title": "Appien pikanäppäimet",
+  "kb.appshort.hint": "Näppäinyhdistelmä, joka avaa apin tai tuo sen ikkunan eteen. Käytä ❖-näppäintä yhdessä Ctrl-, Alt- tai Vaihto-näppäimen ja yhden muun näppäimen kanssa, niin se toimii minkä tahansa apin päällä.",
+  "kb.appshort.empty": "Appien pikanäppäimiä ei vielä ole.",
+  "kb.appshort.add": "Lisää pikanäppäin…",
+  "kb.appshort.focus": "Tuo ikkuna eteen, jos appi on auki",
+  "kb.appshort.missing": "{app} ei ole enää asennettuna."
 }

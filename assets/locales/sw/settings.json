@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Giza",
   "appearance.viewLight": "Mwanga",
   "appearance.hiddenSome": "{name} haitumii baadhi ya mipangilio ya LordOS, kwa hiyo haionyeshwi hapa.",
-  "appearance.hiddenUndeclared": "{name} haisemi inafuata mipangilio ipi ya LordOS, kwa hiyo hapa inaonyeshwa tu ile ambayo kila mtindo unaifuata."
+  "appearance.hiddenUndeclared": "{name} haisemi inafuata mipangilio ipi ya LordOS, kwa hiyo hapa inaonyeshwa tu ile ambayo kila mtindo unaifuata.",
+  "kb.appshort.title": "Njia za mkato za programu",
+  "kb.appshort.hint": "Mchanganyiko wa vitufe unaofungua programu au kuleta dirisha lake mbele. Tumia ❖ pamoja na Ctrl, Alt au Shift na kitufe kimoja zaidi, ili ifanye kazi juu ya programu yoyote.",
+  "kb.appshort.empty": "Bado hakuna njia za mkato za programu.",
+  "kb.appshort.add": "Ongeza njia ya mkato…",
+  "kb.appshort.focus": "Leta dirisha lake mbele ikiwa imefunguliwa",
+  "kb.appshort.missing": "{app} haijasakinishwa tena."
 }

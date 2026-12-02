@@ -174,7 +174,47 @@ A call app's push-to-talk or a recorder's hotkeys work while another app is in f
   A key can be changed or cleared there, and Forget removes every decision for the app: its open sessions lose their
   keys at once (`ShortcutsChanged` with none) and its next session asks again.
 
+## App shortcuts (0.8.9.6.4, GitHub #310)
+
+**Settings → Keyboard → App shortcuts**: the person's own key combinations, each opening one installed app or bringing
+its window to the front. There are none until the person adds one (`settings.appShortcuts`, `[]` by default), so
+nothing changes for anyone who doesn't.
+
+- **What a shortcut holds.** `{ id, kind, name, keys, focus }` (`sdk/appshortcutsmodel.js`): the app as the launcher
+  lists it (a LordOS app, a packaged app, a Linux `.desktop` app, a Flatpak app, a web app) and the keys. Never a
+  command, an argument or a path, and there is no field to type one in: the app is picked from the launcher's list.
+  A machine's guest app can't be bound (it would start a machine).
+- **Which keys.** ❖ with Ctrl, Alt or Shift, and one more key (`comboProblem`). lord-server gives every ❖
+  combination to the desktop whatever app is in front (`wl.c`), so these work over a Linux app too, and no Linux
+  app's global shortcut can hold one (`GS_LOGO`). ❖ with a key alone is left to the apps (❖C, ❖N, ❖W: Flow sends
+  those to a Linux app as Ctrl). Refused as well: Esc, Tab and Print Screen, ⌃⌥ with Backspace, Delete or F1…F12, a
+  combination LordOS or the theme in use has (`shortcutReserved`), and one another app shortcut has. The field is the
+  one a Linux app's global shortcut uses (`KeyComboField`): Esc stops, Backspace leaves it unassigned.
+- **Who wins.** The dispatcher asks these last (`setLastShortcut` in `sdk/shortcuts.js`): only about a key that no
+  entry of the theme, of a module or of the base took. A shortcut chosen under one theme that another theme uses for
+  itself simply doesn't run there, and its row in Settings says so.
+- **Pressing it.** The app is looked up again in the launcher's list at every press, by id and kind, never by name
+  (`resolveBinding`): one that was removed or turned off opens nothing and a notification says it is no longer
+  installed; its row stays, marked, until the person removes it. With a window open and "Bring its window to the
+  front if it is open" on (the default), the Dock's own activate runs (`dockActivate`: the latest window, on this
+  desktop first); otherwise `launchApp`, the path the Dock and the launcher use. Nothing else can be reached.
+- **In every theme**: the dispatch is the SDK's (`sdk/appshortcuts.js`, started by `startShell`), no theme file knows
+  of it. The login screen never calls `startShell`, and a locked session receives no keys.
+- **Never an AI agent's key.** A key injected by Hands (`lord.hands.injecting`) runs no app shortcut and goes on as if
+  there were none: an agent opens apps through its own `open_app`, with that call's checks, and gets no second way.
+- **Where it is kept.** `~/.config/lordos/settings.json`, which `lord.fs` never writes (`fsops_protected`). A list
+  edited by hand is cleaned when read (`cleanBindings`): an unknown kind, keys that could not have been recorded and
+  any extra field are dropped.
+- **A limit.** An isolated LordOS app in front (Mail, Calendar) also receives a ❖ combination that is not one of
+  lord-server's fixed keys, as it does today for its own ❖ shortcuts; if that app uses the same combination, both
+  happen. Keeping a person's combination from apps altogether would need lord-server to learn it (the tables of
+  `keygrab.c` are fixed at build time on purpose), which is a change to the security rules and was not made.
+
 ## Testing
+
+`tests/app_shortcuts_model_test.mjs` checks the app shortcuts: combinations, the stored list, which app a binding
+means, focus or launch, and the wiring (asked last, every theme, never an agent's key); `tests/app_shortcuts_scene.mjs`
+presses the combinations as lord-server sends them, through the real dispatcher and window manager.
 
 `build/keygrab-test` (`make -C server test`) checks the tables. `build/gshort-test` checks the global shortcuts'
 triggers (valid and invalid ones), the combinations LordOS keeps, a session's states and the store;

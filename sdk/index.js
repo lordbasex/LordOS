@@ -19,7 +19,7 @@ export { t, tOptional, tEnglish, useLocale, locale, languages, preferredLanguage
 export { keyboard } from './keyboard.js';
 export { regionOf, localeOf, regionCountry, languageOfLocale, localeLanguage, regionLanguageCode, regionLabel } from './localename.js';   // glibc region names (installer, Settings)
 export { LANGUAGE_NAMES } from './langnames.js';   // languages not translated yet (Settings → Language & Region)
-export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken, shortcutInBase, addMenuBarKeys } from './shortcuts.js';
+export { useShortcuts, addShortcuts, runShortcut, shortcutList, shortcutsRev, shortcutTaken, shortcutInBase, addMenuBarKeys, comboLabel } from './shortcuts.js';
 export { ContextMenu } from './contextmenu.jsx';
 // spelling and ✨ AI on selected text (docs/SPELLING.md, docs/AI.md "Writing")
 export { spellVersion, spellOn, spellLangs, spellInstalled, spellDefaults, spellRanges, useSpellRanges, spellSuggest, spellAddWord, spellRemoveWord, spellWordsList, spellIgnore } from './spell.js';
@@ -56,6 +56,9 @@ export {
 export { describeProgram, describeApp, saveLumoTranslation, translationKey } from './describe.js';
 export { ShieldGlyph } from './sentinelaglyph.js';
 import { resetShortcuts } from './shortcuts.js';
+import { startAppShortcuts } from './appshortcuts.js';
+export { useAppShortcuts, checkAppShortcut, appShortcutShadowed, addAppShortcut, removeAppShortcut, setAppShortcutKeys, setAppShortcutFocus } from './appshortcuts.js';
+export { pickable as appShortcutPickable, resolveBinding as appShortcutApp, APP_SHORTCUTS_MAX } from './appshortcutsmodel.js';
 export { AppSwitcher, openSwitcher, cycleAppWindows, switcherKeys, switcherGrabs, switcherHold } from './appswitcher.jsx';
 export { switcherPrefs, SWITCHER_DEFAULTS, validColor } from './switchermodel.js';
 export { RemoteDeskApp } from './remotedesk.jsx';
@@ -471,6 +474,7 @@ export function startShell(element) {
   startGuestWin();                      // inside a Machines guest only: apps mode's endpoint (guestwin.js)
   enableShellLayers();                  // menus, popovers and prompts go to their layer (sdk/layers.js)
   resetShortcuts();                     // the dispatcher exists only in the session (sdk/shortcuts.js)
+  startAppShortcuts();                  // (#310) the person's own shortcuts that open an app, asked last (sdk/appshortcuts.js)
   startModDrag();                       // ❖ (or Alt) + drag anywhere in a window moves or resizes it (moddrag.js, #219)
   reopenAfterThemeSwitch();
   render(createElement(LocaleRoot, null, element));

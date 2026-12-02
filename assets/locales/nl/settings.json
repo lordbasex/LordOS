@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Donker",
   "appearance.viewLight": "Licht",
   "appearance.hiddenSome": "{name} gebruikt sommige instellingen van LordOS niet, dus die worden hier niet getoond.",
-  "appearance.hiddenUndeclared": "{name} geeft niet aan welke instellingen van LordOS het volgt, dus hier worden alleen de instellingen getoond die elke stijl volgt."
+  "appearance.hiddenUndeclared": "{name} geeft niet aan welke instellingen van LordOS het volgt, dus hier worden alleen de instellingen getoond die elke stijl volgt.",
+  "kb.appshort.title": "App-sneltoetsen",
+  "kb.appshort.hint": "Een toetscombinatie die een app opent of het venster ervan naar voren haalt. Gebruik ❖ met Ctrl, Alt of Shift en nog een toets, dan werkt ze boven elke app.",
+  "kb.appshort.empty": "Nog geen app-sneltoetsen.",
+  "kb.appshort.add": "Sneltoets toevoegen…",
+  "kb.appshort.focus": "Het venster naar voren halen als de app open is",
+  "kb.appshort.missing": "{app} is niet meer geïnstalleerd."
 }

@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Dunkel",
   "appearance.viewLight": "Hell",
   "appearance.hiddenSome": "{name} verwendet einige Einstellungen von LordOS nicht, daher werden sie hier nicht angezeigt.",
-  "appearance.hiddenUndeclared": "{name} gibt nicht an, welchen Einstellungen von LordOS es folgt, daher werden hier nur die angezeigt, denen jeder Stil folgt."
+  "appearance.hiddenUndeclared": "{name} gibt nicht an, welchen Einstellungen von LordOS es folgt, daher werden hier nur die angezeigt, denen jeder Stil folgt.",
+  "kb.appshort.title": "App-Kurzbefehle",
+  "kb.appshort.hint": "Eine Tastenkombination, die eine App öffnet oder ihr Fenster nach vorn holt. Verwende ❖ mit Strg, Alt oder Umschalt und einer weiteren Taste, dann funktioniert sie über jeder App.",
+  "kb.appshort.empty": "Noch keine App-Kurzbefehle.",
+  "kb.appshort.add": "Kurzbefehl hinzufügen …",
+  "kb.appshort.focus": "Ihr Fenster nach vorn holen, wenn sie geöffnet ist",
+  "kb.appshort.missing": "{app} ist nicht mehr installiert."
 }

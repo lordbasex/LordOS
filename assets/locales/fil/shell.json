@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "May restriksyong humaharang sa mikropono",
   "voice.dictate.noMicrophone": "Walang available na mikropono",
   "voice.dictate.timeout": "Masyadong natagalan ang pagsulat ng dictation",
-  "voice.dictate.failed": "Hindi maisulat ang dictation"
+  "voice.dictate.failed": "Hindi maisulat ang dictation",
+  "portalShortcuts.problem.needKeys": "Hindi gagana ang {keys} sa ibabaw ng lahat ng app: gamitin ang ❖ kasama ang Ctrl, Alt o Shift at isa pang key."
 }

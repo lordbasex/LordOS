@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Madilim",
   "appearance.viewLight": "Maliwanag",
   "appearance.hiddenSome": "Hindi ginagamit ng {name} ang ilang setting ng LordOS, kaya hindi ipinapakita ang mga ito rito.",
-  "appearance.hiddenUndeclared": "Hindi sinasabi ng {name} kung aling mga setting ng LordOS ang sinusunod nito, kaya ang ipinapakita lang dito ay ang mga sinusunod ng lahat ng istilo."
+  "appearance.hiddenUndeclared": "Hindi sinasabi ng {name} kung aling mga setting ng LordOS ang sinusunod nito, kaya ang ipinapakita lang dito ay ang mga sinusunod ng lahat ng istilo.",
+  "kb.appshort.title": "Mga shortcut ng app",
+  "kb.appshort.hint": "Kumbinasyon ng mga key na nagbubukas ng app o dinadala sa harap ang window nito. Gamitin ang ❖ kasama ang Ctrl, Alt o Shift at isa pang key para gumana ito sa ibabaw ng anumang app.",
+  "kb.appshort.empty": "Wala pang shortcut ng app.",
+  "kb.appshort.add": "Magdagdag ng shortcut…",
+  "kb.appshort.focus": "Dalhin sa harap ang window nito kung bukas ito",
+  "kb.appshort.missing": "Hindi na naka-install ang {app}."
 }
