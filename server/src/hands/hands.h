@@ -528,9 +528,11 @@ char *hands_status_json(void);
  * is up), or an error */
 int  hands_hello(const char *bus, const char *name, const char *exe);
 /* (step 3) the same for Hello2: token 1 when the connection presented the grant's token from the installed lordos-mcp
- * (hands/handsgrant.h; handsbus.c checked both): granted with no prompt and of the kind its name gives. Otherwise the
- * kind is "other" whatever the name says, and the person is asked. via: "program=… parent=… tty=…" (handsgrant_peer_line),
- * shown in Settings and written to the action log with the connection, never an identity. */
+ * (hands/handsgrant.h; handsbus.c checked both): granted with no prompt, and of the kind handsbus.c verified (kind:
+ * HANDS_K_CLAUDE when the program that started lordos-mcp is named exactly "claude"; the reported name picks nothing).
+ * Otherwise the kind is "other" and the person is asked. via: "program=… parent=… tty=…" (handsgrant_peer_line) and
+ * parent, the whole path of the program that started it: shown in Settings and written to the action log with the
+ * connection, never an identity by themselves. */
 #define HANDS_VIA_MAX 128
 /* (step 3) Stop stays a kill switch: after any stop (the banner's, the panic key, a lock, Hands turned off) the token is
  * ignored: a new connection asks the person and is "other". hands_hold: that is so now. hands_unhold: the person's "Turn
@@ -540,7 +542,7 @@ int  hands_hello(const char *bus, const char *name, const char *exe);
 int  hands_hold(void);
 int  hands_unhold(void);
 void hands_hold_unlocked(void);
-int  hands_hello_token(const char *bus, const char *name, const char *exe, int token, const char *via);
+int  hands_hello_token(const char *bus, const char *name, const char *exe, int token, int kind, const char *via, const char *parent);
 void hands_gone(const char *bus);           /* left the bus */
 void hands_lost(void);                      /* the bus went away */
 /* 0 when that client may act now (on, granted, not stopped, not throttled for this kind); else HANDS_E_* */

@@ -20,6 +20,7 @@ static struct {
     int has_hash;
     uint8_t hash[32];
     int pending;
+    unsigned gen;                       /* of the change that waits: a yes applies only the one it was given for */
     HandsGrant want;
     double asked_at;
 } S = { .g = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE } } };
@@ -92,6 +93,15 @@ static int spit(const char *dir, const char *name, const char *text) {
     return 0;
 }
 
+/* the grant file's whole text for these values (the one form load() takes): its length, or 0 */
+static size_t grant_text(const HandsGrant *g, const uint8_t *hash, char *out, size_t n) {
+    char hex[65] = "-";
+    if (hash) tohex(hash, 32, hex);
+    int w = snprintf(out, n, "lordos-hands-grant 1\non=%d\nother=%s\nclaude=%s\nlumo=%s\ntoken=%s\n", g->on ? 1 : 0,
+                     hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), hex);
+    return w > 0 && (size_t)w < n ? (size_t)w : 0;
+}
+
 /* the grant file: exactly these six lines, in this order; anything else is "off" (fail closed)
  *   lordos-hands-grant 1 / on=0|1 / other=<level> / claude=<level> / lumo=<level> / token=<64 hex of the SHA-256>|- */
 static void load(void) {
@@ -101,15 +111,18 @@ static void load(void) {
     snprintf(p, sizeof p, "%s/grant", dir);
     if (slurp(p, buf, sizeof buf) <= 0) return;
     char lv[3][16], tok[80];
-    int on = -1, used = 0;
-    if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nlumo=%15[a-z]\ntoken=%79[0-9a-f-]\n%n", &on,
-               lv[0], lv[1], lv[2], tok, &used) != 5 || used <= 0 || buf[used]) return;
+    int on = -1;
+    if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nlumo=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], tok) != 5) return;
     HandsGrant g = { on == 1, { hands_level_of(lv[0]), hands_level_of(lv[1]), hands_level_of(lv[2]) } };
     if ((on != 0 && on != 1) || !g.level[0] || !g.level[1] || !g.level[2]) return;
     uint8_t h[32];
     int has = !unhex(tok, h, 32);
     if (!has && strcmp(tok, "-")) return;
     if (g.on && !has) return;                   /* on without a token was never written by us */
+    /* strictly: the file must be, byte for byte, what store() writes for these values (sscanf alone forgives spaces,
+     * signs and blank lines) */
+    char again[256];
+    if (!grant_text(&g, has ? h : NULL, again, sizeof again) || strcmp(again, buf)) return;
     S.g = g;
     S.has_hash = has && g.on;
     if (S.has_hash) memcpy(S.hash, h, 32);
@@ -151,9 +164,12 @@ int handsgrant_ask(const HandsGrant *w) {
     if (want.on == S.g.on && !memcmp(want.level, S.g.level, sizeof want.level)) return -3;
     S.want = want;
     S.pending = 1;
+    S.gen++;
     S.asked_at = now();
     return 0;
 }
+
+unsigned handsgrant_gen(void) { return handsgrant_pending(NULL, NULL) ? S.gen : 0; }
 
 void handsgrant_cancel(void) { S.pending = 0; }
 
@@ -166,17 +182,37 @@ int handsgrant_pending(HandsGrant *want, int *left_s) {
 }
 
 static int store(const HandsGrant *g, const uint8_t *hash) {
-    char dir[PATH_MAX], hex[65] = "-", text[256];
-    if (dir_of(dir, sizeof dir) || mkdirs(dir)) return -1;
-    if (hash) tohex(hash, 32, hex);
-    snprintf(text, sizeof text, "lordos-hands-grant 1\non=%d\nother=%s\nclaude=%s\nlumo=%s\ntoken=%s\n", g->on,
-             hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), hex);
+    char dir[PATH_MAX], text[256];
+    if (dir_of(dir, sizeof dir) || mkdirs(dir) || !grant_text(g, hash, text, sizeof text)) return -1;
     return spit(dir, "grant", text);
 }
 
-int handsgrant_verified(void) {
+/* (an account with no password: nothing to confirm with) the stored grant may still be turned off or lowered, at once
+ * and without a password, never turned on or raised: 1 applied, 0 nothing to do, -1 not a lowering, -2 not written */
+int handsgrant_lower(const HandsGrant *w) {
     ensure();
-    if (!handsgrant_pending(NULL, NULL) || !S.loaded) return 0;
+    if (!w || !S.loaded) return -1;
+    HandsGrant g = *w;
+    g.on = w->on ? 1 : 0;
+    if (g.on && !S.g.on) return -1;
+    for (int i = 0; i < 3; i++) if (g.level[i] < HANDS_L_READONLY || g.level[i] > S.g.level[i]) return -1;
+    if (g.on == S.g.on && !memcmp(g.level, S.g.level, sizeof g.level)) return 0;
+    S.pending = 0;
+    if (store(&g, g.on && S.has_hash ? S.hash : NULL)) return -2;
+    if (!g.on) {
+        char dir[PATH_MAX], p[PATH_MAX + 16];
+        if (!dir_of(dir, sizeof dir)) { snprintf(p, sizeof p, "%s/token", dir); unlink(p); }
+        S.has_hash = 0;
+        explicit_bzero(S.hash, sizeof S.hash);
+    }
+    S.g = g;
+    if (S.h->apply) S.h->apply(&S.g, 1);
+    return 1;
+}
+
+int handsgrant_verified(unsigned gen) {
+    ensure();
+    if (!handsgrant_pending(NULL, NULL) || !S.loaded || !gen || gen != S.gen) return 0;
     S.pending = 0;
     HandsGrant g = S.want;
     char dir[PATH_MAX], p[PATH_MAX + 16];
@@ -258,26 +294,55 @@ static int exe_base(const char *proc, long pid, char *out, size_t n) {
     return 0;
 }
 
-int handsgrant_peer(const char *proc, long pid, HandsPeer *out) {
-    memset(out, 0, sizeof *out);
-    if (pid <= 0) return -1;
-    if (!proc) proc = "/proc";
+/* /proc/<pid>/stat's parent: its pid, and the terminal's number; 0 unknown */
+static long stat_parent(const char *proc, long pid, long *tty) {
     char p[PATH_MAX], buf[1024];
     snprintf(p, sizeof p, "%s/%ld/stat", proc, pid);
     int fd = open(p, O_RDONLY | O_CLOEXEC);
     ssize_t r = fd >= 0 ? read(fd, buf, sizeof buf - 1) : -1;
     if (fd >= 0) close(fd);
-    if (r <= 0) return -1;
+    if (r <= 0) return 0;
     buf[r] = 0;
     /* "pid (comm) state ppid pgrp session tty_nr …": comm may hold spaces and parentheses, so from the last ')' */
     char *e = strrchr(buf, ')');
-    long ppid = 0, pgrp = 0, sess = 0, tty = 0;
+    long ppid = 0, pgrp = 0, sess = 0, t = 0;
     char state = 0;
-    if (!e || sscanf(e + 1, " %c %ld %ld %ld %ld", &state, &ppid, &pgrp, &sess, &tty) != 5) return -1;
+    if (!e || sscanf(e + 1, " %c %ld %ld %ld %ld", &state, &ppid, &pgrp, &sess, &t) != 5) return 0;
+    if (tty) *tty = t;
+    return ppid > 0 ? ppid : 0;
+}
+
+int handsgrant_peer(const char *proc, long pid, HandsPeer *out) {
+    memset(out, 0, sizeof *out);
+    if (pid <= 0) return -1;
+    if (!proc) proc = "/proc";
+    long tty = 0, ppid = stat_parent(proc, pid, &tty);
+    if (!ppid) return -1;
     exe_base(proc, pid, out->program, sizeof out->program);
-    if (ppid > 1) exe_base(proc, ppid, out->parent, sizeof out->parent);
+    if (ppid > 1) {
+        /* the parent's program: its whole path for the person to see, its base name for the kind and the log. Read, then
+         * the parent looked at again: a process that left in between (its pid given to another) names nobody */
+        char link[PATH_MAX], exe[PATH_MAX];
+        snprintf(link, sizeof link, "%s/%ld/exe", proc, ppid);
+        ssize_t l = readlink(link, exe, sizeof exe - 1);
+        if (l > 0 && stat_parent(proc, pid, NULL) == ppid) {
+            exe[l] = 0;
+            char *del = strstr(exe, " (deleted)");
+            if (del && !del[10]) *del = 0;
+            base_of(exe, out->parent, sizeof out->parent);
+            if (exe[0] == '/' && hands_text_ok(exe, strlen(exe), sizeof out->parent_path - 1, 0)) snprintf(out->parent_path, sizeof out->parent_path, "%s", exe);
+        }
+    }
     handsgrant_tty_name(tty, out->tty, sizeof out->tty);
     return 0;
+}
+
+/* the kind a connection that presented the token has, from what lord-server read itself, never from the name on the
+ * wire: started by a program whose file is named exactly "claude" → Claude Code; anything else → other. Nothing gives
+ * "lumo" yet: Lumo will be lord-server's own client, vouched for there. (A program of the same account can still name
+ * its own file "claude": the limit docs/HANDS.md states; the parent's whole path is shown to the person.) */
+int handsgrant_kind(const HandsPeer *p) {
+    return p && !strcmp(p->parent, "claude") ? HANDS_K_CLAUDE : HANDS_K_OTHER;
 }
 
 size_t handsgrant_peer_line(const HandsPeer *p, char *out, size_t n) {
@@ -286,9 +351,10 @@ size_t handsgrant_peer_line(const HandsPeer *p, char *out, size_t n) {
     return w < 0 ? 0 : (size_t)w < n ? (size_t)w : n - 1;
 }
 
-int handsgrant_program_ok(const char *exe, const char *self) {
-    char me[PATH_MAX];
-    if (!exe || exe[0] != '/') return 0;
+int handsgrant_program_ok(const char *proc, long pid, const char *self) {
+    char me[PATH_MAX], want[PATH_MAX], link[PATH_MAX];
+    if (pid <= 0) return 0;
+    if (!proc) proc = "/proc";
     if (!self) {
         ssize_t l = readlink("/proc/self/exe", me, sizeof me - 1);
         if (l <= 0) return 0;
@@ -297,7 +363,11 @@ int handsgrant_program_ok(const char *exe, const char *self) {
     }
     const char *b = strrchr(self, '/');
     if (!b) return 0;
-    char want[PATH_MAX];
     if ((size_t)snprintf(want, sizeof want, "%.*s/lordos-mcp", (int)(b - self), self) >= sizeof want) return 0;
-    return !strcmp(exe, want);
+    if ((size_t)snprintf(link, sizeof link, "%s/%ld/exe", proc, pid) >= sizeof link) return 0;
+    /* the file the process runs against the installed file itself, by device and inode: a path's text says less (a
+     * replaced file reads "(deleted)", another mount namespace spells it differently) */
+    struct stat a, w;
+    if (stat(link, &a) || stat(want, &w)) return 0;
+    return S_ISREG(a.st_mode) && S_ISREG(w.st_mode) && a.st_dev == w.st_dev && a.st_ino == w.st_ino;
 }

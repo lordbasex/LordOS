@@ -311,7 +311,7 @@ yes('the prompt says a program of the account asked', /program running on your a
 {
   const { grantView, grantChange, shouldServe, peerOf } = await import('../../sdk/handsmodel.js');
   const off = grantView(undefined);
-  eq('grant: nothing known is off, approve, nowhere to confirm', off, { on: false, lockable: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, pending: null });
+  eq('grant: nothing known is off, approve, nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, pending: null });
   const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', lumo: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
   eq('grant: a level that is not one reads as approve', p.levels, { other: 'safe', claude: 'full', lumo: 'approve' });
   eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, left: 123 });
@@ -342,6 +342,13 @@ yes('the prompt says a program of the account asked', /program running on your a
     const onG = { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } };
     eq('prompt: a level change says only that level', confirmLines(onG, { on: true, levels: { other: 'approve', claude: 'safe', lumo: 'approve' } }), [{ kind: 'level', agent: 'claude', level: 'safe' }]);
     eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', lumo: 'full' } }), [{ kind: 'off' }]);
+  }
+  {
+    const { utf8Bytes } = await import('../../sdk/handsmodel.js');
+    eq('utf8: ASCII, two, three and four byte characters', Array.from(utf8Bytes('aé€😀')), [0x61, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x98, 0x80]);
+    eq('utf8: as the platform encodes', Array.from(utf8Bytes('contraseña ✓ 密码')), Array.from(new TextEncoder().encode('contraseña ✓ 密码')));
+    yes('utf8: empty, and bytes that can be wiped', utf8Bytes('').length === 0 && utf8Bytes('x') instanceof Uint8Array);
+    yes('grant: no password and a kept grant are told', grantView({ nopassword: true, stored: true }).nopassword && grantView({ nopassword: true, stored: true }).stored && !grantView({ stored: 1 }).stored);
   }
   eq('peer: lord-server\'s line', peerOf('program=lordos-mcp parent=claude tty=pts/3'), { program: 'lordos-mcp', parent: 'claude', tty: 'pts/3' });
   eq('peer: unknown parts', peerOf('program=lordos-mcp parent=- tty=-'), { program: 'lordos-mcp', parent: '', tty: '' });

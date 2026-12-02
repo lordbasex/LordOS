@@ -799,7 +799,10 @@ export const HANDS_MCP_QA = 'lordos-mcp --headless notes';
 function clientVia(tr, c) {
   const p = handsPeerOf(c.via);
   const parts = [tr(c.token ? 'hands.settings.viaToken' : 'hands.settings.viaPrompt')];
-  if (p.parent) parts.push(tr('hands.settings.viaParent', { program: p.parent }));
+  // the whole path of the program that started it, as lord-server read it: what gives a token connection its kind is
+  // that program's file name, and any program can be named "claude", so the person sees where it really is
+  const parent = typeof c.parent === 'string' && c.parent.startsWith('/') ? c.parent.slice(0, 200) : p.parent;
+  if (parent) parts.push(tr('hands.settings.viaParent', { program: parent }));
   if (p.tty) parts.push(tr('hands.settings.viaTty', { tty: p.tty }));
   return parts.join(' · ');
 }
@@ -849,6 +852,14 @@ function HandsPage() {
         <Toggle on={persist.lockable ? shown.on : !!st.on} onChange={setOn} />
       </View>
       <Note>{tr(persist.lockable ? 'hands.settings.persist' : 'hands.settings.session')}</Note>
+      {persist.nopassword && persist.stored ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
+          {/* the account lost its password after Hands was turned on for good: that grant isn't in force, and turning it
+              off needs no password (lord-server refuses anything but off or lower there) */}
+          <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('errors.users.noPassword')}</Text>
+          <Button small label={tr('cleaner.prefs.off')} onClick={() => { confirmHands({ on: false, levels: persist.levels }); refreshHands(); }} />
+        </View>
+      ) : null}
       {paused ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
           <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.paused')}</Text>

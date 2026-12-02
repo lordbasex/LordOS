@@ -52,7 +52,7 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines, utf8Bytes,
   codeWindowKind,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
@@ -106,8 +106,9 @@ export const HANDS_AGENTS = Object.freeze(['claude', 'lumo', 'other']);
 // QA desktop): { on, lockable, levels: { other, claude, lumo }, pending: null | { on, levels, left } }
 export const handsPersist = (st = handsStatus.get()) => grantView(st && st.persist);
 // asks lord-server for the change: it waits, and LordOS's own prompt (HandsConfirm, in the system band) asks for the
-// login password that applies it. → 0 waiting (the prompt shows), -1 a bad level, -2 nothing to confirm with here, -3
-// nothing would change, -4 refused (an agent's input)
+// login password that applies it. → 0 waiting (the prompt shows), 1 applied at once (an account with no password: only
+// turning a kept grant off or lowering it), -1 a bad level, -2 nothing to confirm with here, -3 nothing would change, -4
+// refused (an agent's input), -5 a password is being checked right now
 export function confirmHands(want) {
   const a = api();
   if (!a || typeof a.confirm !== 'function') return -2;
@@ -127,7 +128,10 @@ export function sendHandsPassword(password) {
   const a = api();
   if (!a || typeof a.confirmPassword !== 'function' || typeof password !== 'string' || !password) return false;
   let sent = false;
-  try { sent = a.confirmPassword(password) === true; } catch (e) { sent = false; }
+  // as bytes: lord-server wipes them where they are once they are on their way to the root helper
+  const bytes = utf8Bytes(password);
+  try { sent = a.confirmPassword(bytes) === true; } catch (e) { sent = false; }
+  bytes.fill(0);
   handsConfirmResult.set(sent ? 'checking' : { result: 'refused', seconds: 0 });
   return sent;
 }

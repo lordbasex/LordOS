@@ -16,6 +16,9 @@ void js_hands_event(const char *json);
 int  js_hands_admin_reply(int id, const char *kind, const char *text);
 /* the account was found to have no password (user-verify said so): nothing can be confirmed in this session */
 int  js_hands_no_password(void);
+/* asks the root helper, once, whether the account has a password at all (no attempt is counted); main.c at the grant's
+ * first load */
+void js_hands_probe_password(void);
 
 /* where a security-state action runs: refused while an AI agent's input set it off (hands.h hands_agent_owns_input) */
 #include "../hands/hands.h"

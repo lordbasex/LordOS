@@ -578,31 +578,54 @@ in place** (the maintainer's decision of 2026-12-02):
    `server/src/users/verify_limit.{c,h}`): one attempt at a time, 2 seconds before a wrong answer's reply, and after 5
    wrong answers in a row no attempt is taken for 5 minutes (the reply is "locked" without the password being looked
    at). A right answer forgets the count. A wrong answer is a line in the system's auth log, without the password.
-5. On a yes, lord-server applies the change that waits (`handsgrant_verified`). A wrong password, the lockout, Cancel
-   and the five minutes running out apply nothing.
+5. On a yes, lord-server applies the change that waits (`handsgrant_verified`), and only that one: each change has a
+   number, taken when the password is sent and given back with the yes, and while an answer is awaited no other change
+   can be asked for nor the waiting one cancelled. A wrong password, the lockout, Cancel and the five minutes running
+   out apply nothing.
+
+The same count guards the other place that tells whether a password is the user's: `user-passwd`'s check of the
+current password goes through the same lock, delay and lockout, so there is one limit on guessing and no second
+oracle. The helper wipes what a request leaves in its read buffer, for every action; lord-server receives the password
+from the shell as bytes (not a string) and wipes them where they are once they are on their way.
 
 The earlier design, a trip through the lock screen with lord-sessiond's "password verified" notice applying the change,
 is gone: the in-place prompt covers every session that has the root helper, and a session without it had no login
 screen either. That notice now only ends a hold that was the screen locking (below).
 
-**An account without a password** has nothing to confirm with: `user-verify` says so, the change is forgotten, and for
-the rest of that session Hands is the session's alone, as described under "Where nothing can confirm" below. The
-persistent grant can't be turned on there; set a password in Settings → Users first.
+**An account without a password** has nothing to confirm with. lord-server learns it when the grant is loaded, by
+asking `user-verify` with no argument: that question counts no attempt and can never be a yes (it answers "no password"
+or a neutral refusal). From then on, in that session, Hands is the session's alone, as described under "Where nothing
+can confirm" below: the persistent grant can't be turned on, and one turned on earlier (the password was removed or
+the account locked since) is **not in force**: its token opens nothing and its ceilings don't apply. Settings says so
+and offers to turn that kept grant off, which needs no password there; lord-server accepts only off or a lower level
+without one (`handsgrant_lower`), never on or a raise. Set a password in Settings → Users to use the grant again.
 
 **The token.** Turning Hands on writes 32 random bytes (64 hex digits) to `~/.local/state/lordos/hands/token` (0600, in
 a 0700 folder that is in `fsops_protected` and out of `fsops_readable`). `lordos-mcp` reads it and presents it with
 `Hello2(name, token)`. lord-server keeps only its SHA-256, with the switch and the three ceilings, in
-`~/.local/state/lordos/hands/grant`, read strictly (six fixed lines; anything else is "off, every level `approve`").
+`~/.local/state/lordos/hands/grant`, read strictly (the file must be, byte for byte, the six lines lord-server writes for its values; anything else is
+"off, every level `approve`").
 A level change keeps the token; turning Hands off deletes it, and turning it on again issues a new one.
 
-**A connection with the right token**, from the `lordos-mcp` installed next to lord-server (the bus's ProcessFD →
-`/proc/<pid>/exe`), is granted with no prompt and is of the kind its name gives (Claude Code, Lumo). **Any other
-connection** (no token, a wrong one, another program presenting the right one) is of the kind `other` whatever it calls
-itself, gets that kind's ceiling, and asks the person with the system prompt as before. For every connection
-lord-server reads the program, its parent program and its controlling terminal (`/proc/<pid>/stat`), shows them in
-Settings → AI → Hands and, when the connection is let in (by the token, or by the person's yes), writes them to the
-action log (`claude connect token program=lordos-mcp parent=claude tty=pts/3`): base names only, for the person to
-see, never an identity. A connection nobody allowed leaves no line.
+**A connection with the right token**, from the `lordos-mcp` installed next to lord-server, is granted with no prompt.
+lord-server holds the process by the bus's ProcessFD (a pidfd), compares the file it runs (`/proc/<pid>/exe`) with the
+installed `lordos-mcp` by device and inode (a path's text says less: a replaced file reads "(deleted)", another mount
+namespace spells it differently) and checks the process is still alive afterwards. **Any other connection** (no token,
+a wrong one, another program presenting the right one) asks the person with the system prompt as before.
+
+**The kind is what lord-server verified, never the name on the wire.** A token connection is `claude` only when the
+program that started `lordos-mcp` (its parent process, read from `/proc`) is a file named exactly `claude`; nothing
+gives `lumo` yet (Lumo will be lord-server's own client, vouched for there); everything else, and every connection
+without the token, is `other`. The name a connection reports ("Claude Code") is a label shown to the person and picks
+no ceiling. For every connection lord-server reads the program, its parent program and its controlling terminal,
+shows them in Settings → AI → Hands (the parent's whole path, so the person sees where that "claude" really is) and,
+when the connection is let in (by the token, or by the person's yes), writes their base names to the action log
+(`claude connect token program=lordos-mcp parent=claude tty=pts/3 ok`). A connection nobody allowed leaves no line.
+
+**A record and a bar, not a wall.** These checks stop a program from simply calling itself Claude or presenting the
+token from its own code. They do not stop a program of the same account that starts the real `lordos-mcp` and speaks
+MCP on its standard input, keeps the socket of one that is running, or names its own file `claude`: it gets what
+`lordos-mcp` gets, at the kind its parent's name gives. Same-user programs are one trust boundary ("Threat model").
 
 **Stopping is never behind the password, and Stop stays a kill switch.** The banner's Stop and the panic key work as
 before. After any stop (Stop, the panic key, the screen locking, Hands paused) the token is **held**: a new connection
@@ -611,7 +634,8 @@ is of the kind `other`, like any connection without a token. The hold ends when 
 in Settings → AI → Hands (`lord.hands.unhold`, the person's only; no password, since the grant never left), their
 **Allow** on a prompt, or, for a stop that was only the screen locking, **their password on the login screen** (the
 person is back; an unlock without a password ends nothing). A Stop or the panic key is never undone by unlocking. A
-new session starts with nothing held.
+new session starts with nothing held. A confirmed change lifts a hold only when it turns Hands on from off; changing a
+level while it is on leaves a Stop in place.
 
 **Where nothing can confirm** (lord-server has no root helper: it wasn't started as a session, as on a developer's
 build; or the account has no password), there is no persistent grant: the switch is for the session, every connection asks (a token left by a grant

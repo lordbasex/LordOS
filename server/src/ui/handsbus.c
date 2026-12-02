@@ -347,8 +347,8 @@ static void done(const char *bus, int call, int rc, int why, const char *out) {
     pend_drop();
 }
 
-static const char *mcp_self;               /* tests: lord-server's own path (NULL: /proc/self/exe) */
-void handsbus_test_self(const char *path) { mcp_self = path; }
+static const char *mcp_self, *mcp_proc;    /* tests: lord-server's own path (NULL: /proc/self/exe) and /proc (NULL) */
+void handsbus_test_self(const char *path, const char *proc) { mcp_self = path; mcp_proc = proc; }
 
 static Caller *caller_of(const char *name);
 static void serve(DConn *c, const DMsg *m) {
@@ -368,10 +368,14 @@ static void serve(DConn *c, const DMsg *m) {
         HandsPeer peer;
         char via[HANDS_VIA_MAX] = "";
         (void)handsgrant_get();                 /* the grant is loaded (and its ceilings told to hands.c) before any connection */
-        if (k && k->pid > 0 && !handsgrant_peer(NULL, k->pid, &peer)) handsgrant_peer_line(&peer, via, sizeof via);
-        int token = k && r.window[0] && handsgrant_program_ok(k->exe, mcp_self) && handsgrant_token_ok(r.window);
-        explicit_bzero(r.window, sizeof r.window);
-        int rc = hands_hello_token(m->sender, r.text, k ? k->exe : "", token, via);
+        int known = k && k->pid > 0 && !handsgrant_peer(mcp_proc, k->pid, &peer);
+        if (known) handsgrant_peer_line(&peer, via, sizeof via);
+        /* the process is held by its pidfd (the bus's ProcessFD): the file it runs is compared by device and inode with
+         * the installed lordos-mcp, and it must still be alive afterwards, so the pid read was its own */
+        int token = k && r.window[0] && k->pidfd >= 0 && handsgrant_program_ok(mcp_proc, k->pid, mcp_self) &&
+                    !syscall(SYS_pidfd_send_signal, k->pidfd, 0, NULL, 0) && handsgrant_token_ok(r.window);
+        explicit_bzero(r.window, sizeof r.window);      /* (the message's own copy is wiped when it is freed: dbus_msg_free) */
+        int rc = hands_hello_token(m->sender, r.text, k ? k->exe : "", token, known ? handsgrant_kind(&peer) : HANDS_K_OTHER, via, known ? peer.parent_path : "");
         if (rc == HANDS_OK || rc == HANDS_E_ASKING) {
             dw_str(&b, rc == HANDS_OK ? "granted" : "asking");
             dbus_reply(c, m, "s", &b);

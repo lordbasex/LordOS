@@ -60,7 +60,13 @@ void handsgrant_cancel(void);
 int  handsgrant_pending(HandsGrant *want, int *left_s);
 /* the root helper said the password the person typed is right: the change waiting is applied. 1 applied, 0 none
  * waiting (or too late), -1 it couldn't be written (nothing changed) */
-int  handsgrant_verified(void);
+int  handsgrant_verified(unsigned gen);
+/* the number of the change that waits (0 none): taken when the password is sent, given back to handsgrant_verified, so a
+ * yes applies only the change the person was shown */
+unsigned handsgrant_gen(void);
+/* an account with no password (nothing to confirm with): the stored grant turned off or lowered at once, never turned
+ * on or raised. 1 applied, 0 nothing to do, -1 not a lowering, -2 not written */
+int  handsgrant_lower(const HandsGrant *want);
 /* the token a connection presented: 1 when Hands is on, a change can be confirmed in this session (lockable) and it
  * is the one issued; constant time over the digest */
 int  handsgrant_token_ok(const char *hex);
@@ -73,6 +79,7 @@ void handsgrant_reload(void);
 typedef struct {
     char program[40];           /* the base name of the process's program, "" unknown */
     char parent[40];            /* its parent's */
+    char parent_path[256];      /* the parent's program, whole, for the person to see ("" unknown) */
     char tty[16];               /* "pts/3", "tty2", "" none */
 } HandsPeer;
 /* reads <proc>/<pid>/stat and the exe links (proc NULL: "/proc"). 0, or -1 nothing known */
@@ -81,5 +88,10 @@ int  handsgrant_peer(const char *proc, long pid, HandsPeer *out);
 void handsgrant_tty_name(long tty_nr, char *out, size_t n);
 /* "program=<p> parent=<p> tty=<t>" with only [A-Za-z0-9._/-] in each; into out */
 size_t handsgrant_peer_line(const HandsPeer *p, char *out, size_t n);
-/* 1 when exe is the lordos-mcp installed next to this lord-server (self: lord-server's own path, NULL: /proc/self/exe) */
-int  handsgrant_program_ok(const char *exe, const char *self);
+/* 1 when the process runs the lordos-mcp file installed next to this lord-server, by device and inode (proc NULL:
+ * "/proc"; self: lord-server's own path, NULL: /proc/self/exe). The caller holds the process by its pidfd. A record and
+ * a bar, not a wall: a program of the same account that starts lordos-mcp and speaks to it gets what it gets. */
+int  handsgrant_program_ok(const char *proc, long pid, const char *self);
+/* the kind of a connection that presented the token: HANDS_K_CLAUDE when its parent's program file is named exactly
+ * "claude", else HANDS_K_OTHER (never from the name it reports; nothing gives HANDS_K_LUMO yet) */
+int  handsgrant_kind(const HandsPeer *p);

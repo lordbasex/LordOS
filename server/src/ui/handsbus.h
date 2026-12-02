@@ -49,7 +49,7 @@ int  handsbus_exe_of_pidfd(int pidfd, char *out, size_t n);
 /* a Flatpak app or its D-Bus proxy (/.flatpak-info, an app-flatpak-* cgroup, xdg-dbus-proxy): 1, or unknowable */
 int  handsbus_sandboxed(long pid);
 /* tests: the path taken as lord-server's own when checking that a token comes from the lordos-mcp next to it */
-void handsbus_test_self(const char *path);
+void handsbus_test_self(const char *path, const char *proc);
 
 /* ---- pure, for tests (tests/hands_test.c and its fuzz) ---- */
 /* The method's arguments into r (strings borrowed from m): 0, or -1 a wrong signature, method or value. */

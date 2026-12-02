@@ -45,7 +45,15 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     helper's socket (never argv or the environment), is never logged and is wiped. Root keeps the limit on guessing per
     user: one attempt at a time, 2 s before a wrong answer, 5 wrong in a row lock it for 5 minutes. Only lord-server's C
     code sends it; `lord.admin.request` refuses it to JavaScript.
-  - **An account without a password** can't keep Hands on: there it is for the session only, as before.
+  - **An account without a password** can't keep Hands on: there it is for the session only, as before. LordOS learns
+    it without counting an attempt; a grant kept from before isn't in force and can be turned off without a password.
+  - **The kind of an agent is verified, not claimed**: a connection with the key is "Claude Code" only when the program
+    that started `lordos-mcp` is a file named exactly `claude`; the reported name is a label. The peer's program is
+    compared with the installed `lordos-mcp` by device and inode. Settings shows the parent program's whole path.
+  - **One limit on guessing**: changing your own password (`user-passwd`) checks the current one under the same count,
+    delay and lockout as `user-verify`.
+  - A password's yes applies only the change it was typed for; the grant file is read byte for byte; password bytes are
+    wiped in the helper's buffer and in lord-server once sent.
   - **Settings → Privacy and Settings → Sharing are out at every level** (the maintainer's decision of 2026-12-02): not
     lent any more, not opened at `full`.
   - **Token**: turning Hands on issues a key in `~/.local/state/lordos/hands/token` (0600); `lordos-mcp` presents it

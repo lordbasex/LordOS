@@ -249,8 +249,9 @@ int hands_kind_of(const char *name) {
     size_t i = 0;
     for (; name[i] && i < HANDS_NAME_MAX; i++) low[i] = (char)((name[i] >= 'A' && name[i] <= 'Z') ? name[i] + 32 : name[i]);
     low[i] = 0;
-    if (strstr(low, "claude")) return HANDS_K_CLAUDE;
-    if (strstr(low, "lumo")) return HANDS_K_LUMO;
+    /* the whole name, never a part of it (a name is a label; on a person's desktop it picks no ceiling: hands_hello_token) */
+    if (!strcmp(low, "claude code") || !strcmp(low, "claude")) return HANDS_K_CLAUDE;
+    if (!strcmp(low, "lumo")) return HANDS_K_LUMO;
     return HANDS_K_OTHER;
 }
 
@@ -741,6 +742,7 @@ typedef struct {
     int asked;                          /* SetLevel: the lower level the connection asked for (HANDS_L_NONE: its ceiling) */
     int token;                          /* it presented the token the person's grant issued (hands_hello_token) */
     char via[HANDS_VIA_MAX];            /* "program=… parent=… tty=…" as handsbus.c read it, "" unknown (shown, never an identity) */
+    char parent[HANDS_EXE_MAX];         /* the whole path of the program that started it, for the person to see, "" unknown */
     unsigned long actions;
 } Client;
 
@@ -1071,6 +1073,8 @@ char *hands_status_json(void) {
         jb_q(&b, hands_level_word(level_of(k)));
         jb_s(&b, k->token ? ",\"token\":true,\"via\":" : ",\"token\":false,\"via\":");
         jb_q(&b, k->via);
+        jb_s(&b, ",\"parent\":");
+        jb_q(&b, k->parent);
         jb_s(&b, "}");
     }
     char e[128];
@@ -1337,12 +1341,12 @@ void hands_qa(int on) {
     tell();
 }
 
-int hands_hello(const char *bus, const char *name, const char *exe) { return hands_hello_token(bus, name, exe, 0, NULL); }
+int hands_hello(const char *bus, const char *name, const char *exe) { return hands_hello_token(bus, name, exe, 0, HANDS_K_OTHER, NULL, NULL); }
 
 /* (step 3 of the Hands plan) token: the connection presented the token of the person's grant from the installed
  * lordos-mcp (handsbus.c checked both): granted with no prompt, and of the kind its name gives. Without it the kind is
  * "other" whatever the name says (a name is anyone's to claim, and the kind picks the ceiling) and the person is asked. */
-int hands_hello_token(const char *bus, const char *name, const char *exe, int token, const char *via) {
+int hands_hello_token(const char *bus, const char *name, const char *exe, int token, int kind, const char *via, const char *parent) {
     if (!bus || !bus[0] || strlen(bus) >= sizeof S.c[0].bus) return HANDS_E_ARGS;
     if (!S.h || !hands_rate_take(&S.hello, now(), 2, 8)) return HANDS_E_RATE;
     if (!S.on) return HANDS_E_OFF;
@@ -1359,7 +1363,11 @@ int hands_hello_token(const char *bus, const char *name, const char *exe, int to
         snprintf(k->name, sizeof k->name, "%s", clean);
         snprintf(k->exe, sizeof k->exe, "%s", exe && exe[0] == '/' && hands_text_ok(exe, strlen(exe), HANDS_EXE_MAX - 1, 0) ? exe : "");
         k->token = token && !S.qa && !S.hold;   /* after a stop the token asks like anyone (hands_hold) */
-        k->kind = (k->token || S.qa) ? hands_kind_of(clean) : HANDS_K_OTHER;
+        /* the kind is what lord-server verified (handsbus.c: the program that started lordos-mcp), never the name the
+         * connection reports: that stays a label for the person. Only the private QA desktop, where every level is the
+         * desktop's own, still words its log by the name */
+        k->kind = S.qa ? hands_kind_of(clean) : k->token && (kind == HANDS_K_CLAUDE || kind == HANDS_K_LUMO) ? kind : HANDS_K_OTHER;
+        snprintf(k->parent, sizeof k->parent, "%s", parent && parent[0] == '/' && hands_text_ok(parent, strlen(parent), HANDS_EXE_MAX - 1, 0) ? parent : "");
         snprintf(k->via, sizeof k->via, "%s", via && hands_text_ok(via, strlen(via), HANDS_VIA_MAX - 1, 0) ? via : "");
         /* without the token every new connection asks: a grant is never a name's */
         k->st = (S.qa || k->token) ? CS_GRANTED : CS_ASKING;

@@ -175,6 +175,9 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     if (JS_IsObject(v) && !hands_qa_mode()) {
         JSValue p = JS_NewObject(c);
         JS_SetPropertyStr(c, p, "on", JS_NewBool(c, g->on && handsgrant_lockable()));
+        /* the account has no password: the grant on disk isn't in force; the page may still turn it off (stored) */
+        JS_SetPropertyStr(c, p, "nopassword", JS_NewBool(c, js_hands_no_password()));
+        JS_SetPropertyStr(c, p, "stored", JS_NewBool(c, g->on));
         JS_SetPropertyStr(c, p, "lockable", JS_NewBool(c, handsgrant_lockable()));
         JS_SetPropertyStr(c, p, "levels", levels_obj(c, g));
         HandsGrant w;
@@ -216,10 +219,30 @@ static JSValue f_cursor(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 }
 
 /* (step 3) the person asks for a change of the grant; lord-sessiond's verified password applies it (handsgrant.h) */
+/* (step 3, the maintainer's option B of 2026-12-02) the in-place password prompt's answer. The person typed their login
+ * password in LordOS's own prompt (system band, protected, handsDeny 'never'); it goes straight to the root helper's
+ * closed action user-verify (admin.c: the socket's argument, never argv or the environment; only yes or no comes back;
+ * the limit on guessing is root's). lord-server keeps no copy: the bytes the shell handed over are wiped in place before
+ * this returns. One attempt at a time, and a yes applies only the change it was typed for: while an answer is awaited
+ * no other change can be asked for or the waiting one forgotten (verify_gen: the change's number, given back to
+ * handsgrant_verified). */
+static int verify_id, probe_id, probed, no_password;
+static unsigned verify_gen;
+int js_hands_no_password(void) { return no_password; }
+
+/* is there a password to confirm with? user-verify with no argument: never a yes, no attempt counted (users_admin.c) */
+void js_hands_probe_password(void) {
+    if (probed || hands_qa_mode() || admin_fd() < 0) return;
+    probed = 1;
+    int id = admin_send("user-verify", "", 0);
+    if (id > 0) probe_id = id;
+}
+
 static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
     if (hands_qa_mode() || argc < 4) return JS_NewInt32(c, -2);
+    if (verify_id > 0) return JS_NewInt32(c, -5);       /* a password is being checked for the change shown: not now */
     HandsGrant w = { JS_ToBool(c, argv[0]) > 0, { 0, 0, 0 } };
     static const int at[3] = { HANDS_K_OTHER, HANDS_K_CLAUDE, HANDS_K_LUMO };
     for (int i = 0; i < 3; i++) {
@@ -227,43 +250,60 @@ static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *a
         w.level[at[i]] = s ? hands_level_of(s) : 0;
         if (s) JS_FreeCString(c, s);
     }
+    /* an account with no password has nothing to confirm with: the stored grant may only be turned off or lowered
+     * there, at once (handsgrant_lower refuses a raise or turning it on). 1 applied */
+    if (no_password) { int r = handsgrant_lower(&w); return JS_NewInt32(c, r == 1 ? 1 : r == 0 ? -3 : -2); }
     return JS_NewInt32(c, handsgrant_ask(&w));
 }
 
-/* (step 3, the maintainer's option B of 2026-12-02) the in-place password prompt's answer. The person typed their login
- * password in LordOS's own prompt (system band, protected, handsDeny 'never'); it goes straight to the root helper's
- * closed action user-verify (admin.c: the socket's argument, never argv or the environment; only yes or no comes back;
- * the limit on guessing is root's). lord-server keeps no copy: the C string is wiped before this returns. On a yes the
- * change the person asked for (handsgrant_ask) is applied. One attempt at a time. */
-static int verify_id, no_password;
-int js_hands_no_password(void) { return no_password; }
-
+/* lord.hands.confirmPassword(bytes): the password as UTF-8 in an ArrayBuffer or a typed array's buffer, so it can be
+ * wiped where it is (a JavaScript string can't be) */
 static JSValue f_confirm_password(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
-    if (argc < 1 || !JS_IsString(argv[0]) || hands_qa_mode() || verify_id > 0 || !handsgrant_pending(NULL, NULL)) return JS_FALSE;
-    size_t len = 0;
-    const char *pw = JS_ToCStringLen(c, &len, argv[0]);
-    if (!pw) return JS_EXCEPTION;
-    char buf[512];
-    int id = -1;
-    if (len > 0 && len < sizeof buf) {
-        memcpy(buf, pw, len);
-        id = admin_send("user-verify", buf, len);
-        explicit_bzero(buf, sizeof buf);
+    if (argc < 1 || hands_qa_mode() || verify_id > 0 || !handsgrant_gen()) return JS_FALSE;
+    size_t len = 0, off = 0, blen = 0, per = 0;
+    uint8_t *p = NULL;
+    JSValue ab = JS_GetTypedArrayBuffer(c, argv[0], &off, &blen, &per);
+    if (!JS_IsException(ab)) {
+        size_t all = 0;
+        uint8_t *base = JS_GetArrayBuffer(c, &all, ab);
+        if (base && per == 1 && off + blen <= all) { p = base + off; len = blen; }
+        JS_FreeValue(c, ab);
+    } else {
+        JS_FreeValue(c, JS_GetException(c));
+        p = JS_GetArrayBuffer(c, &len, argv[0]);
+        if (!p) JS_FreeValue(c, JS_GetException(c));
     }
-    JS_FreeCString(c, pw);
-    if (id > 0) verify_id = id;
+    int id = -1;
+    if (p && len > 0 && len <= 256 && !memchr(p, 0, len)) id = admin_send("user-verify", (const char *)p, len);
+    if (p && len) explicit_bzero(p, len);
+    if (id > 0) { verify_id = id; verify_gen = handsgrant_gen(); }
     return JS_NewBool(c, id > 0);
 }
 
 int js_hands_admin_reply(int id, const char *kind, const char *text) {
+    if (probe_id > 0 && id == probe_id) {
+        if (!strcmp(kind, "LOG")) return 1;
+        probe_id = 0;
+        /* the account has no password (removed or locked since the grant was turned on, or never set): the grant on disk
+         * is not in force in this session, and nothing can be confirmed */
+        if (!strcmp(kind, "ERR") && !strncmp(text, "users.noPassword", 16) && !no_password) {
+            no_password = 1;
+            handsgrant_cancel();
+            handsgrant_refresh();
+            js_hands_event("{\"t\":\"grant\",\"on\":false}");
+        }
+        return 1;
+    }
     if (verify_id <= 0 || id != verify_id) return 0;
     if (!strcmp(kind, "LOG")) return 1;
     verify_id = 0;
+    unsigned gen = verify_gen;
+    verify_gen = 0;
     const char *word = "failed";
     long secs = 0;
-    if (!strcmp(kind, "OK")) word = handsgrant_verified() == 1 ? "ok" : "failed";
+    if (!strcmp(kind, "OK")) word = handsgrant_verified(gen) == 1 ? "ok" : "failed";
     else if (!strncmp(text, "users.wrongPassword", 19)) word = "wrong";
     else if (!strncmp(text, "users.verifyLocked", 18)) {
         word = "locked";
@@ -292,8 +332,11 @@ static JSValue f_unhold(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 
 static JSValue f_confirm_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)c; (void)t; (void)argc; (void)argv;
+    /* while a password is being checked, the change it was typed for neither goes away nor is replaced: the answer
+     * comes within seconds, and Cancel works again then */
+    if (verify_id > 0) return JS_FALSE;
     handsgrant_cancel();
-    return JS_UNDEFINED;
+    return JS_TRUE;
 }
 
 static JSValue f_approve(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

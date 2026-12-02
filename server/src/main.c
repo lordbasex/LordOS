@@ -1286,8 +1286,14 @@ static void grant_apply(const HandsGrant *g, int changed) {
     int in_force = grant_lockable();
     hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
                  in_force ? g->level[HANDS_K_LUMO] : HANDS_L_APPROVE);
-    if (changed && !g->on && hands_on()) hands_serve(0, NULL, 0);
-    if (changed && g->on) hands_unhold();   /* turned on with the password: whatever was stopped before is over */
+    static int was_on = -1;                 /* the grant's switch as last applied (-1: not yet) */
+    if (changed && !g->on && in_force && hands_on()) hands_serve(0, NULL, 0);
+    /* turned on with the password (off → on): whatever was stopped before is over. A level changed while it was on
+     * lifts nothing: a Stop or the panic key stays until the person turns Hands back on */
+    if (changed && g->on && was_on == 0) hands_unhold();
+    was_on = g->on;
+    /* is there a password to confirm with at all? Asked once, at the first load, without burning an attempt */
+    if (!changed) js_hands_probe_password();
     if (changed) js_hands_event(g->on ? "{\"t\":\"grant\",\"on\":true}" : "{\"t\":\"grant\",\"on\":false}");
 }
 static const HandsGrantHost grant_host_impl = { fsops_home, grant_lockable, grant_apply, hands_now };

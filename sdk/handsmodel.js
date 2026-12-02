@@ -537,6 +537,10 @@ export function grantView(p) {
   return {
     on: o.on === true,
     lockable: o.lockable === true,
+    // the account has no password: nothing can be confirmed, and a grant kept from before (stored) isn't in force; the
+    // page may still turn it off
+    nopassword: o.nopassword === true,
+    stored: o.stored === true,
     levels: { other: grantLevel(l.other), claude: grantLevel(l.claude), lumo: grantLevel(l.lumo) },
     pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), lumo: grantLevel(ql.lumo) },
       left: Number.isFinite(q.left) && q.left > 0 ? Math.floor(q.left) : 0 } : null,
@@ -551,6 +555,20 @@ export function grantChange(persist, draft) {
   const rank = (v) => GRANT_LEVELS.indexOf(v);
   return { on: d.on, levels: d.levels, turnsOn: d.on && !p.on, turnsOff: !d.on && p.on,
     raises: ['other', 'claude', 'lumo'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
+}
+// a string as UTF-8 bytes (the password for lord.hands.confirmPassword: bytes lord-server can wipe where they are,
+// which a string never is). A lone surrogate becomes U+FFFD, as TextEncoder does
+export function utf8Bytes(str) {
+  const out = [];
+  for (const ch of String(str)) {
+    let c = ch.codePointAt(0);
+    if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd;
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return Uint8Array.from(out);
 }
 // what the password prompt says is being confirmed, one line each: { kind: 'on' } | { kind: 'off' } |
 // { kind: 'level', agent, level } for every ceiling that changes (all three when Hands is being turned on, since they
