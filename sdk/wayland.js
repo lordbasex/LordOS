@@ -8,7 +8,7 @@
 // menu from the app's own bar arrive as requests from the compositor.
 import { createElement as h, Fragment } from 'react';
 import { View, Text, Surface, addListener, onShellKeyboard, shellHasKeyboard, displayFor, screen, onScreenChange } from '@lordos/runtime';
-import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks } from './windows.js';
+import { windows, wm, registerBuiltinApp, windowChrome, pointerWorkArea, openingArea, getApp, placeLinuxWindow, activeDesktop, overviewShowing, workAreaOf, isWindowLocked, windowLocks, desktopActive } from './windows.js';
 import { followParents, overParent, lateParentFrame } from './dialogmodel.js';
 import { tiledEdges } from './snap.js';
 import { acceptsAppRequest, activationOutcome, keyboardSurface, focusedOn, surfaceState, coveredIds, isNoticeWindow, noticeFrame, NOTICE_MAX_W, NOTICE_MAX_H, ownLayer, layerName } from './desktopmodel.js';
@@ -417,7 +417,7 @@ function sync() {
   }
   sendWorkAreas();
   // search, the launcher, a sheet or a system prompt is open: the keys are LordOS's, not the app's
-  const f = keyboardSurface(list, active, shellHasKeyboard(), surfaceOf);
+  const f = keyboardSurface(list, active, shellHasKeyboard() || desktopActive.get(), surfaceOf);   // the desktop in front: no app
   if (f !== lastFocus) { lastFocus = f; lord.wayland.focus(f, !!f && isTerminalEmulator(focusedOn(list, active))); }
   // the window in front no longer wants attention, however it got there (the one above it closed)
   const top = focusedOn(list, active);
@@ -430,6 +430,7 @@ setTimeout(sendWorkAreas, 0);
 onScreenChange(() => setTimeout(sendWorkAreas, 0));
 activeDesktop.subscribe(sync);
 overviewShowing.subscribe(sync);
+desktopActive.subscribe(sync);
 if (typeof onShellKeyboard === 'function') onShellKeyboard(() => sync());
 
 // X11 apps on HiDPI displays (Settings → Displays, docs/WAYLAND.md "X11 apps on HiDPI displays"): 'self', the

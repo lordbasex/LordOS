@@ -164,6 +164,10 @@ export function keepWindowsInWorkAreas() {
 }
 // Menus of each window: id → [{ label, items: [{ label, hint, onClick, disabled, checked } | '-'] }]
 export const appMenus = createStore({});
+// The desktop itself is in front (a click on the wallpaper, wm.activateDesktop): no window is focused, the menu bar shows
+// LordOS's own menus and the keys go to no app, as the Finder does on a Mac. A window brought forward ends it.
+export const desktopActive = createStore(false);
+let frontWas = null;
 
 // chrome: what the theme's frame adds around the content (borders and title bar), { w, h, menu }, or a function that
 // returns it now (the title bar's height follows Settings → Appearance → Window options → Window buttons, windowbuttons.js);
@@ -456,11 +460,14 @@ export const wm = {
   },
   // To the front of its desktop, and that desktop comes into view.
   focus(id) {
+    if (desktopActive.get()) desktopActive.set(false);
     showDesktopOf(id);
     windows.set((ws) => raiseUnlessTop(ws, id));
   },
   // To the front of its own desktop, whichever is showing.
-  raise: (id) => windows.set((ws) => raiseUnlessTop(ws, id)),
+  raise: (id) => { if (desktopActive.get()) desktopActive.set(false); windows.set((ws) => raiseUnlessTop(ws, id)); },
+  // The desktop comes in front of the windows (a click on the wallpaper): see desktopActive.
+  activateDesktop: () => { if (!desktopActive.get()) desktopActive.set(true); },
   // To another desktop: the window leaves, and the desktop in view stays.
   moveToDesktop(id, desktop) {
     if (desktopList.get().includes(desktop)) patch(id, { desktop });
@@ -546,11 +553,11 @@ export const wm = {
   },
   get: (id) => windows.get().find((w) => w.id === id) || null,
   // The window in front of the showing desktop.
-  focused: () => focusedOn(windows.get(), activeDesktop.get())?.id ?? null,
+  focused: () => (desktopActive.get() ? null : focusedOn(windows.get(), activeDesktop.get())?.id ?? null),
   // Whether the keys typed now are window `id`'s: it is in front of the showing desktop and no shell surface (search,
   // the launcher, a sheet, a system prompt) has the keyboard (desktopmodel.js keyboardWindow). A key listener is the
   // whole session's, so whatever sends keys out of LordOS (Machines' guest) asks this at each key.
-  hasKeyboard: (id) => id != null && keyboardWindow(windows.get(), activeDesktop.get(), typeof shellHasKeyboard === 'function' && shellHasKeyboard()) === id,
+  hasKeyboard: (id) => id != null && keyboardWindow(windows.get(), activeDesktop.get(), desktopActive.get() || (typeof shellHasKeyboard === 'function' && shellHasKeyboard())) === id,
   // Protected window (capture protection, docs/PRIVACY.md "Protected windows"): it looks normal on the screen, and is an
   // opaque neutral fill with a lock in every capture: screenshots, recordings, the remote desktop, screen sharing,
   // portal stills. A window opened protected (wm.open's `protected`, a manifest's "protected") stays so.
@@ -653,9 +660,10 @@ export function useWindows() {
   const list = useStore(windows);
   const desktop = useStore(activeDesktop);
   const overview = useStore(overviewShowing);
+  const deskInFront = useStore(desktopActive);
   // fullscreen and picture-in-picture windows are drawn by the SDK (FloatingWindows)
   const visible = visibleOn(list, desktop);
-  const top = visible.length ? visible[visible.length - 1].id : null;
+  const top = deskInFront || !visible.length ? null : visible[visible.length - 1].id;
   return { windows: list, visible, mounted: mountedOn(list, desktop, overview), focused: top, desktop };
 }
 // The window is out of sight (minimized or on a hidden desktop): what animates in it should stop.
@@ -718,3 +726,9 @@ export const windowTitle = (w) => webTitles(w)?.frame || w?.title || appName(get
 export const windowMenuTitle = (w) => webTitles(w)?.menu || windowTitle(w);
 // The profile's color of a web app's window (#rrggbb), or null: the frame's thin strip and the menu's dot.
 export const windowAccent = (w) => profileHex(webTitles(w)?.color);
+
+// A new window in front (opened, or the one above it closed) takes the front from the desktop.
+windows.subscribe(() => {
+  const f = focusedOn(windows.get(), activeDesktop.get())?.id ?? null;
+  if (f !== frontWas) { frontWas = f; if (desktopActive.get()) desktopActive.set(false); }
+});

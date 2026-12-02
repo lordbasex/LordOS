@@ -28,6 +28,14 @@ its state lives in React: an Editor's text, a Help search and a tour step are st
 costs no paint or layout. A Linux window has its state in its own process and its node goes away, as when it is
 minimized. Something that animates inside an app asks `useWindowHidden(id)`.
 
+**The desktop in front** (`wm.activateDesktop()`, the `desktopActive` store): a click on the wallpaper puts the
+desktop in front of its windows, as the Finder does on a Mac. `focused` and `wm.focused()` are then null, so the
+menu bar shows LordOS's own menus instead of the last app's, and no app has the keyboard (`sync()` in
+`sdk/wayland.js` treats it as the shell's). A window brought forward ends it: a click on it, `wm.focus`,
+`wm.raise`, or a new window in front (opened, or the one above it closed).
+
+![The desktop in front: LordOS's menus in the bar, no window active](desktop-in-front.png)
+
 A window a user quits from the Dock while it is on another desktop may refuse with a close guard (unsaved
 changes): its desktop then comes into view, so the question is seen.
 
