@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog, parseLogLine, filterLogRows,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -805,7 +805,11 @@ function HandsPage() {
   const levels = handsLevelsSaved();
   // the action log (lord.hands.log: the person's own; newest first), read when the page opens and after each change
   const [log, setLog] = useState([]);
-  useEffect(() => { setLog(handsLog().slice(-200).reverse()); }, [st.events, (st.clients || []).length]);
+  const [logWho, setLogWho] = useState('all');
+  useEffect(() => { setLog(handsLog().slice(-400).reverse().map(parseLogLine).filter(Boolean)); }, [st.events, (st.clients || []).length, !!st.on]);
+  const logRows = filterLogRows(log, logWho).slice(0, 200);
+  const whoName = { claude: tr('hands.settings.agentClaude'), lumo: tr('hands.settings.agentLumo'), other: tr('hands.settings.agentOther'), person: tr('hands.settings.logYou') };
+  const logTime = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
   const clients = (st.clients || []).filter((c) => c.state !== 'free');
@@ -879,11 +883,21 @@ function HandsPage() {
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.logTitle')}</Text>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.logHint')}</Text>
         {log.length ? (
-          <ScrollView style={{ maxHeight: 220, borderRadius: 10, backgroundColor: t.control }}>
-            <View style={{ padding: 10, gap: 2, direction: 'ltr' }}>
-              {log.map((l, i) => <Text key={`${i}:${l}`} style={{ fontSize: 11, fontFamily: 'monospace', color: t.textDim, textAlign: 'start' }}>{l}</Text>)}
-            </View>
-          </ScrollView>
+          <View style={{ gap: 6 }}>
+            <Segmented small value={logWho} onChange={setLogWho}
+              options={[['all', tr('hands.settings.logAll')], ['claude', whoName.claude], ['lumo', whoName.lumo], ['other', whoName.other]]} />
+            <ScrollView style={{ maxHeight: 260, borderRadius: 10, backgroundColor: t.control }}>
+              <View style={{ padding: 10, gap: 3 }}>
+                {logRows.map((r, i) => (
+                  <View key={`${i}:${r.time}:${r.what}`} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                    <Text style={{ width: 132, fontSize: 11, fontFamily: 'monospace', color: t.textDim, direction: 'ltr', textAlign: 'start' }}>{logTime(r.time)}</Text>
+                    <Text style={{ width: 96, fontSize: 11, fontWeight: 600, color: r.who === 'person' ? t.accent : t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{whoName[r.who]}</Text>
+                    <Text style={{ flex: 1, fontSize: 11, fontFamily: 'monospace', color: r.ok ? t.textDim : t.danger || '#ff453a', direction: 'ltr', textAlign: 'start' }}>{r.what}</Text>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
         ) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.logEmpty')}</Text>}
       </View>
       <View style={{ gap: 6 }}>

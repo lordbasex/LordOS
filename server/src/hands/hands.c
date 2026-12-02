@@ -1,5 +1,6 @@
 /* hands.c — Hands' state and policy (see hands.h, docs/HANDS.md) */
 #include "hands.h"
+#include "handsev.h"
 #include "handsmotion.h"
 #include "../sec/json.h"
 
@@ -46,6 +47,7 @@ static const struct { int call; const char *word; int risk; } CALLS[] = {
     { HANDS_C_HANDOFF, "handoff", HANDS_R_WRITE },        /* puts a card on the person's screen and pauses every agent */
     { HANDS_C_HANDOFF2, "handoff", HANDS_R_WRITE },
     { HANDS_C_LEVEL, "level", HANDS_R_READ },             /* only ever lowers the connection's own level */
+    { HANDS_C_EVENTS, "events", HANDS_R_READ },           /* closed words about what happened: no content, changes nothing */
 };
 _Static_assert(sizeof CALLS / sizeof CALLS[0] == HANDS_C_COUNT, "every Hands call declares its word and its risk (hands.c CALLS)");
 const char *hands_call_word(int call) { return call >= 0 && call < HANDS_C_COUNT ? CALLS[call].word : "call"; }
@@ -758,6 +760,7 @@ typedef struct {
 
 static struct {
     const HandsHost *h;
+    int ev_quiet;                       /* the Events call answered now found nothing: not logged */
     int on, qa, injecting;
     int shell_depth;                    /* inside a shell call made for the agent (ask, shell_pass) */
     char allow[HANDS_ALLOW_MAX][HANDS_ID_MAX + 1];
@@ -942,6 +945,9 @@ unsigned long hands_ai_events(void) { return S.events; }
 
 static Client *client_of(const char *bus);
 static void tell(void);
+static void ev(const char *kind, const char *detail);
+static void ev_kind(const char *kind, const char *key, const char *word);
+static void audit_person(const char *what, const char *a, const char *b);
 int hands_level_ceiling(int kind) {
     if (S.qa) return S.qa_level >= HANDS_L_READONLY && S.qa_level <= HANDS_L_FULL ? S.qa_level : HANDS_L_APPROVE;
     int c = kind >= 0 && kind <= HANDS_K_LUMO ? S.ceil[kind] : 0;
@@ -991,6 +997,7 @@ static void audit(int kind, int level, int call, int action, int rc, int why) {
     /* a look that was let through leaves no line (an agent reads many times a second: its lines would push the ones
      * that matter out of the bounded log). Kept: every refusal, every input, a connection's name and its level */
     if (rc == HANDS_OK && hands_call_risk(call) == HANDS_R_READ && call != HANDS_C_HELLO && call != HANDS_C_LEVEL) return;
+    if (call == HANDS_C_EVENTS && S.ev_quiet) return;               /* nor a look for events that found none */
     HandsAct a;
     memset(&a, 0, sizeof a);
     a.kind = kind; a.level = level; a.call = call; a.action = action;
@@ -1008,7 +1015,17 @@ static void audit(int kind, int level, int call, int action, int rc, int why) {
 
 void hands_levels(int other, int claude, int lumo) {
     int v[3] = { other, claude, lumo };
-    for (int i = 0; i < 3; i++) S.ceil[i] = v[i] >= HANDS_L_READONLY && v[i] <= HANDS_L_FULL ? v[i] : 0;
+    for (int i = 0; i < 3; i++) {
+        int nv = v[i] >= HANDS_L_READONLY && v[i] <= HANDS_L_FULL ? v[i] : 0, old = S.ceil[i];
+        S.ceil[i] = nv;
+        /* a change of the person's (not the first value at the session's start): told to agents, kept in the log */
+        if (old && nv && old != nv) {
+            char d[HANDSEV_DETAIL];
+            snprintf(d, sizeof d, "agent=%s,level=%s", hands_kind_word(i), hands_level_word(nv));
+            ev("level-changed", d);
+            audit_person("level", hands_kind_word(i), hands_level_word(nv));
+        }
+    }
     tell();
 }
 
@@ -1177,25 +1194,74 @@ static Client *client_of(const char *bus) {
 }
 
 
+/* ---- events (hands.h "events") ---- */
+static void ev(const char *kind, const char *detail) { handsev_emit("hands", kind, detail); }
+static void ev_kind(const char *kind, const char *key, const char *word) {
+    char d[HANDSEV_DETAIL];
+    snprintf(d, sizeof d, "%s=%s", key, word);
+    ev(kind, d);
+}
+/* the person's own doing in the action log (turning Hands on and off, Stop, a ceiling): closed words only */
+static void audit_person(const char *what, const char *a, const char *b) {
+    if (!S.h || !S.h->audit) return;
+    char l[96];
+    snprintf(l, sizeof l, "person hands %s%s%s%s%s", what, a ? " " : "", a ? a : "", b ? " " : "", b ? b : "");
+    S.h->audit(l);
+}
+static const char *const EV_DESKTOP[] = {
+    "window-opened", "window-closed", "window-focused", "window-minimized", "window-restored",
+    "dialog-opened", "dialog-closed", "sheet-opened", "sheet-closed", "prompt-shown", "prompt-gone", "notification",
+};
+int hands_desktop_event_kind(const char *kind) {
+    for (size_t i = 0; kind && i < sizeof EV_DESKTOP / sizeof EV_DESKTOP[0]; i++) if (!strcmp(kind, EV_DESKTOP[i])) return 1;
+    return 0;
+}
+int hands_desktop_event(const char *kind, const char *detail, const char *app, const char *win) {
+    if (!hands_desktop_event_kind(kind)) return -1;
+    if (!S.on) return 1;
+    return handsev_emit_win("desktop", kind, detail && detail[0] ? detail : NULL, app, win);
+}
+/* an event this reader may be told: under an allowlist only Hands' own, the desktop's with no app, and those of an
+ * allowed app (an app's own events carry its id as their source) */
+static int ev_keep(const char *src, const char *app, void *arg) {
+    (void)arg;
+    if (!S.nallow) return 1;
+    const char *id = app && app[0] ? app : (!strcmp(src, "hands") || !strcmp(src, "desktop")) ? NULL : src;
+    if (!id) return 1;
+    for (int i = 0; i < S.nallow; i++) if (!strcmp(S.allow[i], id)) return 1;
+    return 0;
+}
+
 void hands_serve(int on, const char *const *allow, int nallow) {
     int was = S.on;
     S.on = !!on;
+    if (!was && S.on) { handsev_enable(1); ev("on", NULL); audit_person("on", NULL, NULL); }
     S.nallow = 0;
     for (int i = 0; allow && i < nallow && S.nallow < HANDS_ALLOW_MAX; i++)
         if (hands_id_ok(allow[i])) snprintf(S.allow[S.nallow++], sizeof S.allow[0], "%s", allow[i]);
-    if (was && !S.on) hands_stop("off");
-    else tell();
+    if (was && !S.on) {
+        hands_stop("off");
+        handsev_enable(0);              /* nothing is recorded while Hands is off, and nothing kept from before */
+        audit_person("off", NULL, NULL);
+    } else tell();
 }
 
 void hands_answer(const char *bus, int allow) {
     Client *k = client_of(bus);
     if (!k || k->st != CS_ASKING) return;
     k->st = allow ? CS_GRANTED : CS_DENIED;
+    if (allow) ev_kind("agent-connected", "agent", hands_kind_word(k->kind));
     tell();
 }
 
 void hands_stop(const char *why_word) {
-    (void)why_word;
+    {
+        const char *w = why_word && hands_id_ok(why_word) && strlen(why_word) < 24 ? why_word : "stop";
+        int any = 0;
+        for (int i = 0; i < HANDS_CLIENTS; i++) if (S.c[i].st == CS_GRANTED || S.c[i].st == CS_ASKING) any = 1;
+        ev_kind("stopped", "why", w);
+        if (any && strcmp(w, "off")) audit_person("stopped", w, NULL);
+    }
     if (S.P.on) plan_end(HANDS_E_STOPPED, 0, NULL, 1);
     if (A.on) approve_end(HANDS_E_STOPPED, 0, 1);
     if (T.on) turn_end("stopped", 0, 1);
@@ -1212,8 +1278,11 @@ void hands_stop(const char *why_word) {
 }
 
 void hands_panic(void) {
+    int was = S.on;
     S.on = 0;
     hands_stop("panic");
+    handsev_enable(0);                  /* off for the session: nothing recorded, nothing kept */
+    if (was) audit_person("off", "panic", NULL);
 }
 
 void hands_away(void) { if (!S.qa) hands_stop("locked"); }
@@ -1229,7 +1298,7 @@ void hands_person_input(void) {
 
 void hands_qa(int on) {
     S.qa = !!on;
-    if (on) S.on = 1;
+    if (on && !S.on) { S.on = 1; handsev_enable(1); ev("on", NULL); audit_person("on", NULL, NULL); }
     tell();
 }
 
@@ -1251,6 +1320,7 @@ int hands_hello(const char *bus, const char *name, const char *exe) {
         snprintf(k->exe, sizeof k->exe, "%s", exe && exe[0] == '/' && hands_text_ok(exe, strlen(exe), HANDS_EXE_MAX - 1, 0) ? exe : "");
         k->kind = hands_kind_of(clean);
         k->st = S.qa ? CS_GRANTED : CS_ASKING;      /* every new connection asks: a grant is never a name's */
+        if (k->st == CS_GRANTED) ev_kind("agent-connected", "agent", hands_kind_word(k->kind));
         log_call(k->kind, HANDS_C_HELLO, 0, k->st == CS_GRANTED ? HANDS_OK : k->st == CS_DENIED ? HANDS_E_DENIED : HANDS_E_ASKING, 0);
         tell();
     }
@@ -1296,6 +1366,7 @@ void hands_gone(const char *bus) {
     if (T.on && !strcmp(T.bus, bus)) turn_end("stopped", 0, 0);
     if (G.on && !strcmp(G.bus, bus)) grant_end("gone");
     if (!strcmp(T.left_bus, bus)) T.left_bus[0] = 0;
+    if (k->st == CS_GRANTED) ev_kind("agent-left", "agent", hands_kind_word(k->kind));
     memset(k, 0, sizeof *k);
     if (!hands_active()) cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
     tell();
@@ -2362,6 +2433,7 @@ static void turn_end_with(const char *result, int td, const char *extra, int rep
     if (td) snprintf(out, sizeof out, "{\"result\":\"%s\",\"reason\":\"%s\",\"seconds\":%.0f%s}", result, hands_td_word(td), secs < 0 ? 0 : secs, pr);
     else snprintf(out, sizeof out, "{\"result\":\"%s\",\"seconds\":%.0f%s%s%s}", result, secs < 0 ? 0 : secs, pr, extra ? "," : "", extra ? extra : "");
     turn_log(result, td);
+    ev_kind("turn-ended", "result", result);
     char bus[64];
     snprintf(bus, sizeof bus, "%s", T.bus);
     int waiting = T.waiting, call = T.call ? T.call : HANDS_C_HANDOFF;
@@ -2463,6 +2535,7 @@ static int grant_look(const char *window, int front, int *roots, int *nroots, ch
 static void grant_end(const char *why) {
     if (!G.on) return;
     grant_log("ended", why);
+    ev_kind("window-returned", "why", why);
     grant_unmark();
     memset(&G, 0, sizeof G);
     tell();
@@ -2551,6 +2624,7 @@ int hands_grant_accept_window(const char *opened) {
     G.until = G.t0 + 1000.0 * HANDS_GRANT_S;
     G.next = G.t0 + HANDS_TURN_LOOK_MS;
     grant_log("begun", NULL);
+    handsev_emit_win("hands", "window-lent", NULL, NULL, G.window);
     /* the person answered: their yield doesn't hold the agent back now */
     S.person_seen = 0;
     Jb e = { 0 };
@@ -2726,6 +2800,7 @@ static int turn_call(const char *bus, const HandsReq *r, char **out, int *why) {
     T.next = t + HANDS_TURN_LOOK_MS;
     T.poll_until = t + HANDS_TURN_POLL_MS;
     cur(HANDS_CUR_REST, 0, 0, 0, 0);            /* the agent's cursor rests, dimmed at its spot: the screen is the person's */
+    { const Client *tk = client_of(bus); ev_kind("turn-started", "agent", hands_kind_word(tk ? tk->kind : HANDS_K_OTHER)); }
     turn_log("begun", 0);
     tell();
     return HANDS_E_PENDING;
@@ -2980,7 +3055,7 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
      * window closing, a handoff. Its line in the person's log now: it was let through */
     if (rc == HANDS_E_PENDING && !(S.P.on && !strcmp(S.P.bus, bus))) audit(kind, level, r->call, r->action, HANDS_OK, 0);
     if (rc != HANDS_E_PENDING) {
-        log_call(kind, r->call, r->action, rc, *why);
+        if (!(r->call == HANDS_C_EVENTS && S.ev_quiet)) log_call(kind, r->call, r->action, rc, *why);
         if (acts) audit(kind, level, r->call, r->action, rc, *why);
         else {
             /* a read has no target: the last action's (a plan's in progress keeps its own) is not this line's */
@@ -3111,6 +3186,15 @@ static int call_run(const char *bus, const HandsReq *r, char **out, uint8_t **pn
         if (rc == HANDS_E_PENDING) { free(a.p); return rc; }
         break;
     case HANDS_C_LEVEL: rc = hands_set_level(bus, r->mode, out); break;
+    case HANDS_C_EVENTS: {
+        /* what happened since the reader's last number: closed words only (handsev.h), an allowlist's filter applied */
+        unsigned long long l0 = r->after;
+        *out = handsev_since_for(r->after, r->amount > 0 && r->amount <= HANDS_EVENTS_MAX ? r->amount : HANDS_EVENTS_MAX, ev_keep, NULL);
+        rc = *out ? HANDS_OK : HANDS_E_FAILED;
+        /* a poll that found nothing new is not a line of anyone's log (lordos-mcp's wait asks several times a second) */
+        S.ev_quiet = *out && strstr(*out, "\"events\":[]") && l0 <= handsev_last();
+        break;
+    }
     case HANDS_C_MODE: {
         /* the connection's own motion (lordos-mcp's hands_mode, a call's mode): default follows the desktop's */
         if (k) k->mode = r->mode;
@@ -3188,6 +3272,7 @@ static int approve_start(const char *bus, const HandsReq *r) {
     A.id = ++approve_seq;
     A.until = now() + (S.qa && S.qa_wait ? S.qa_wait : HANDS_APPROVE_MS);
     A.on = 1;
+    { Client *ak = client_of(bus); ev_kind("approval-asked", "agent", hands_kind_word(ak ? ak->kind : HANDS_K_OTHER)); }
     tell();
     return 0;
 }
@@ -3201,6 +3286,7 @@ static void approve_end(int rc, int why, int reply) {
     free(A.text);
     memset(&A, 0, sizeof A);
     Client *k = client_of(bus);
+    ev_kind("approval-answered", "answer", rc == HANDS_E_STOPPED ? "stopped" : "no");
     log_call(k ? k->kind : HANDS_K_OTHER, call, action, rc, why);
     unsigned was = S.tr;
     S.tr = tr;
@@ -3220,6 +3306,7 @@ int hands_approve_answer(int id, int allow) {
     if (!allow) { approve_end(HANDS_E_REFUSED, HANDS_WHY_APPROVAL, 1); return 0; }
     A.go = 1;
     A.go_at = now() + HANDS_APPROVE_GO_MS;
+    ev_kind("approval-answered", "answer", "yes");
     tell();                             /* the status no longer shows it: the shell takes the prompt down */
     return 0;
 }

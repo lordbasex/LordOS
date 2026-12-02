@@ -92,5 +92,7 @@
   "settings.logHint": "Az ügynökök minden művelete itt rögzül: ki, mit, hol és hogyan végződött. Az soha, amit begépeltek.",
   "settings.logEmpty": "Még nincs rögzített művelet.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Mind",
+  "settings.logYou": "Ön"
 }

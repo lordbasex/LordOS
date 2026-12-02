@@ -100,5 +100,7 @@
   "settings.logHint": "يُسجَّل هنا كل إجراء يقوم به الوكيل: مَن، وماذا، وأين، وكيف انتهى. ولا يُسجَّل أبدًا ما كُتب.",
   "settings.logEmpty": "لا توجد إجراءات مسجلة بعد.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "الكل",
+  "settings.logYou": "أنت"
 }

@@ -92,5 +92,7 @@
   "settings.logHint": "Всяко действие на агент се записва тук: кой, какво, къде и как е завършило. Никога какво е било въведено.",
   "settings.logEmpty": "Все още няма записани действия.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Всички",
+  "settings.logYou": "Вие"
 }

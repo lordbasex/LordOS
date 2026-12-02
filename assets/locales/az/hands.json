@@ -92,5 +92,7 @@
   "settings.logHint": "Agentin hər əməliyyatı burada qeyd olunur: kim, nə, harada və necə bitdi. Yazılan mətn heç vaxt qeyd olunmur.",
   "settings.logEmpty": "Hələ heç bir əməliyyat qeyd olunmayıb.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Hamısı",
+  "settings.logYou": "Siz"
 }

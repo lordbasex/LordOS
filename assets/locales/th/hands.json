@@ -90,5 +90,7 @@
   "settings.logHint": "การกระทำทุกอย่างของเอเจนต์ถูกบันทึกไว้ที่นี่: ใคร ทำอะไร ที่ไหน และจบอย่างไร ไม่บันทึกสิ่งที่พิมพ์",
   "settings.logEmpty": "ยังไม่มีการกระทำที่บันทึกไว้",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "ทั้งหมด",
+  "settings.logYou": "คุณ"
 }

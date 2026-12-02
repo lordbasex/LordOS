@@ -92,5 +92,7 @@
   "settings.logHint": "Bir aracının her işlemi buraya kaydedilir: kim, ne, nerede ve nasıl sonuçlandı. Yazılan metin asla kaydedilmez.",
   "settings.logEmpty": "Henüz kaydedilmiş işlem yok.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Tümü",
+  "settings.logYou": "Siz"
 }

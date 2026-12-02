@@ -33,6 +33,7 @@ static const char introspect[] =
     "<method name='AppLog'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetMode'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetLevel'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='Events'><arg type='t' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='Handoff'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
     "<arg type='s' direction='out'/></method>"
     "<method name='Handoff2'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
@@ -50,7 +51,7 @@ static const struct { const char *member, *sig; int call; } METHODS[] = {
     { "Scroll", "siisu", HANDS_C_SCROLL }, { "Key", "su", HANDS_C_KEY }, { "Type", "s", HANDS_C_TYPE },
     { "SetValue", "ss", HANDS_C_SETVALUE }, { "Screenshot", "siiiiu", HANDS_C_SHOT }, { "OpenApp", "s", HANDS_C_OPENAPP },
     { "OpenPath", "s", HANDS_C_OPENPATH }, { "CloseWindow", "s", HANDS_C_CLOSE }, { "AppLog", "ssu", HANDS_C_APPLOG },
-    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF }, { "SetLevel", "s", HANDS_C_LEVEL },
+    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF }, { "SetLevel", "s", HANDS_C_LEVEL }, { "Events", "tu", HANDS_C_EVENTS },
     { "Handoff2", "sssuusii", HANDS_C_HANDOFF2 },
     /* (0.8.9.6.3) Handoff2 and the app to open and lend at the person's press (handoff's app) */
     { "Handoff3", "sssuusiis", HANDS_C_HANDOFF2 },
@@ -191,6 +192,15 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         r->text_len = len;
         r->amount = u ? (int)u : 100;
         return 0;
+    case HANDS_C_EVENTS: {
+        /* the events after a sequence number (0: all the ring holds), at most u of them (0: HANDS_EVENTS_MAX) */
+        uint64_t af = dr_u64(&d);
+        u = dr_u32(&d);
+        if (d.err || u > HANDS_EVENTS_MAX) return -1;
+        r->after = af;
+        r->amount = u ? (int)u : HANDS_EVENTS_MAX;
+        return 0;
+    }
     case HANDS_C_LEVEL:
         /* "readonly", "safe", "approve" or "full": the level this connection asks for (hands_set_level: only ever lower) */
         s1 = dr_str(&d, NULL);

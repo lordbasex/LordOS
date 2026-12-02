@@ -92,5 +92,7 @@
   "settings.logHint": "هر کار عامل اینجا ثبت می‌شود: چه کسی، چه کاری، کجا و چگونه پایان یافت. آنچه تایپ شده هرگز ثبت نمی‌شود.",
   "settings.logEmpty": "هنوز کاری ثبت نشده است.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "همه",
+  "settings.logYou": "شما"
 }

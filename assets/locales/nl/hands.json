@@ -92,5 +92,7 @@
   "settings.logHint": "Elke actie van een agent wordt hier vastgelegd: wie, wat, waar en hoe het afliep. Nooit wat er is getypt.",
   "settings.logEmpty": "Nog geen acties vastgelegd.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Alle",
+  "settings.logYou": "Jij"
 }
