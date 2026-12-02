@@ -262,6 +262,7 @@ EOF
     if have node; then run "window-menu-model-test (sdk/windowmenumodel.js, Linux apps: one menu bar)" node tests/window_menu_model_test.mjs; fi
     if have node; then run "launcher-grid-model-test (sdk/launchergridmodel.js, terminal programs off the launcher)" node tests/launcher_grid_model_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
+    if have node; then run "hands-app-model-test (sdk/handsappmodel.js, an isolated app's tree for Hands)" node tests/hands_app_model_test.mjs; fi
     if have node; then run "hands-deny-test (sdk/handsdeny.js, the surfaces an agent never reaches)" node tests/hands_deny_test.mjs; fi
     # Hands end to end: lordos-mcp --headless against a private desktop (Notes import, a permission prompt, the banner's Stop)
     if have python3; then python3 -I tests/hands_e2e.py >"$T/out" 2>&1; rc=$?; if [ $rc = 0 ]; then ok "hands-e2e (lordos-mcp --headless)"; elif [ $rc = 77 ]; then skip "hands-e2e" "npm run build and make"; else bad "hands-e2e (lordos-mcp --headless)"; fi; fi

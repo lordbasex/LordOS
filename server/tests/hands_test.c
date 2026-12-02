@@ -17,6 +17,7 @@
 #include "hands/handsmark.h"
 #include "hands/mcp.h"
 #include "sec/broker.h"
+#include "sec/json.h"
 #include "ui/handsbus.h"
 #include "vault/dbus.h"
 
@@ -60,6 +61,19 @@ static int grant_gone, grant_lendable = 1, grant_looks, grant_seen_arg, flags_of
 static char grant_key[64] = "settings:network";
 static char owner_win[64] = "settings";          /* the shell's "owner": the window a node belongs to */
 static int shell_click;                          /* a press "on the marker" from inside a shell call made for the agent */
+/* an isolated system app's nodes (docs/HANDS.md "Isolated apps"): the shell names one as { app: { node, ref } } and the
+ * host's app_ask answers for the app's own engine */
+static int app_ref, shell_setvalue_app, app_asks;
+static char apps_nodes[64] = "{\"nodes\":[]}", read_args[4096], app_last_ask[512];
+static const char *app_answer, *app_tree;
+static char *app_ask(int node, const char *ask, double *ox, double *oy) {
+    app_asks++;
+    snprintf(app_last_ask, sizeof app_last_ask, "%s", ask);
+    if (ox) *ox = 300;
+    if (oy) *oy = 200;
+    const char *a = strstr(ask, "\"op\":\"tree\"") ? (node == 8 ? NULL : app_tree) : app_answer;
+    return a ? strdup(a) : NULL;
+}
 static char *shell(const char *op, const char *json) {
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
     if (shell_click) hands_person_click(120, 110);
@@ -86,6 +100,9 @@ static char *shell(const char *op, const char *json) {
                       turn_gone ? "true" : "false", turn_title, turn_person_only ? "true" : "false", turn_dialog, turn_prompt ? "true" : "false");
         return strdup(b);
     }
+    if (!strcmp(op, "apps")) { snprintf(b, sizeof b, "%s", apps_nodes); return strdup(b); }
+    if ((!strcmp(op, "read") || !strcmp(op, "find")) && json) snprintf(read_args, sizeof read_args, "%s", json);
+    if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
     else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d}",
@@ -172,7 +189,7 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     return calloc(100 * 50, 3);
 }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -654,6 +671,159 @@ static void pidfds(void) {
 static Node nodes[1200];
 static Node *get(int id) { return id > 0 && id < 1200 ? &nodes[id] : NULL; }
 static void add(Node *p, Node *c) { c->parent = p; if (p->last) { p->last->next = c; c->prev = p->last; } else p->first = c; p->last = c; }
+/* Hands in an isolated system app's own windows (BOP_HANDS_TREE): the wire's shape, and what hands.c does with what the
+ * app's engine answers: a ref is resolved by the app each time (never a remembered box), a stale or covered one is a
+ * typed refusal with nothing pressed, a secret or final control is refused as a native one is, no answer is not settled,
+ * and the tree an app gives reaches the shell as one escaped string */
+static void app_tree_tests(void) {
+    uint32_t seq = 0;
+    const char *js = NULL;
+    size_t jl = 0;
+    const char *ok = "42 {\"e\":[],\"cut\":false}";
+    CHECK(!brokerhands_reply(ok, strlen(ok), &seq, &js, &jl) && seq == 42 && jl == strlen(ok) - 3 && js[0] == '{', "a reply parses: seq %u", seq);
+    static const char *const bad[] = { "", "42", "42 ", "42 []", "42{}", "0 {}", "042 {}", "-1 {}", "1000000 {}", "4 2 {}", "x {}", "42 {} ", "42 {\"a\":1}x",
+                                       "42 {\n}", "42 {\x01}", "42 {\x7f}", "42 {\xc3}", "42 {\xed\xa0\x80}", "42 {\xc0\x80}", "42 {\xf4\x90\x80\x80}", " 42 {}", "42  {}" };
+    for (size_t i = 0; i < sizeof bad / sizeof bad[0]; i++)
+        CHECK(brokerhands_reply(bad[i], strlen(bad[i]), &seq, &js, &jl) == -1, "a malformed reply refused: [%s]", bad[i]);
+    const char nul[] = "42 {\"a\":\"\0\"}";
+    CHECK(brokerhands_reply(nul, sizeof nul - 1, &seq, &js, &jl) == -1, "a NUL inside refused");
+    const char *utf = "7 {\"n\":\"Señor 😀\"}";
+    CHECK(!brokerhands_reply(utf, strlen(utf), &seq, &js, &jl) && seq == 7, "UTF-8 names pass");
+    char *huge = malloc(BH_REPLY_MAX + 16);
+    memset(huge, 'x', BH_REPLY_MAX + 15);
+    memcpy(huge, "5 {\"", 4);
+    huge[BH_REPLY_MAX + 15] = 0;
+    huge[BH_REPLY_MAX] = '}';
+    CHECK(brokerhands_reply(huge, BH_REPLY_MAX + 1, &seq, &js, &jl) == -1, "a reply over the limit refused");
+    huge[BH_REPLY_MAX - 2] = '"'; huge[BH_REPLY_MAX - 1] = '}';
+    CHECK(brokerhands_reply(huge, BH_REPLY_MAX, &seq, &js, &jl) == 0, "one at the limit taken");
+    free(huge);
+    CHECK(brokerhands_reply(NULL, 4, &seq, &js, &jl) == -1 && brokerhands_reply(ok, strlen(ok), NULL, &js, &jl) == -1, "no pointers: refused");
+    /* fuzz: random bytes never read past the payload, and what parses is a seq in range and a JSON object's span */
+    unsigned sd = 99;
+    int took = 0;
+    for (int it = 0; it < 60000; it++) {
+        char buf[96];
+        size_t n = 0;
+        sd = sd * 1103515245u + 12345u;
+        size_t len = (sd >> 16) % sizeof buf;
+        static const char alpha[] = "0123456789 {}\"e:[],\\\x01\xc3\xa9\xff";
+        for (n = 0; n < len; n++) { sd = sd * 1103515245u + 12345u; buf[n] = alpha[(sd >> 16) % (sizeof alpha - 1)]; }
+        if (it % 3 == 0 && len > 6) { memcpy(buf, "12 {", 4); buf[len - 1] = '}'; }
+        if (!brokerhands_reply(buf, len, &seq, &js, &jl)) {
+            took++;
+            if (!(seq >= 1 && seq <= 999999 && js > buf && js + jl == buf + len && js[0] == '{' && js[jl - 1] == '}')) { CHECK(0, "fuzz: a reply taken out of shape"); break; }
+        }
+    }
+    CHECK(took > 100, "fuzz: 60,000 replies, %d well formed taken, none out of shape", took);
+
+    /* hands.c over the fake host */
+    hands_init(&host);
+    hands_qa(1);
+    hands_serve(1, NULL, 0);
+    hands_hello(":4.1", "Claude Code", "");
+    int why = 0;
+    same = 1; place_why = 0; node_why = 0; ref_secure = 0;
+    app_ref = 1;
+    HandsReq p = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT };
+    snprintf(p.ref, sizeof p.ref, "ref_3");
+    int b0 = buttons, m0 = moves;
+    app_answer = "{\"x\":90,\"y\":10,\"w\":80,\"h\":28,\"secure\":false,\"final\":false}";
+    char *out = NULL;
+    uint8_t *png = NULL;
+    size_t pn = 0;
+    int rc = hands_call(":4.1", &p, &out, &png, &pn, &why);
+    CHECK(rc == HANDS_OK && buttons == b0 + 2 && moves > m0, "a click on an app's ref: asked of the app, then through the input path (%d)", rc);
+    CHECK(out && strstr(out, "\"x\":430") && strstr(out, "\"y\":224"), "at the centre of the box the app gave, on the desktop: %s", out ? out : "");
+    CHECK(strstr(app_last_ask, "\"op\":\"resolve\"") && strstr(app_last_ask, "\"ref\":12"), "the app is asked for its own ref: %s", app_last_ask);
+    free(out);
+    clock_ms += 1000;
+    b0 = buttons;
+    app_answer = "{\"error\":\"stale-ref\"}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_STALE && buttons == b0, "a ref the app no longer has: stale-ref, nothing pressed");
+    CHECK(!strcmp(hands_why_word(HANDS_WHY_STALE), "stale-ref"), "its word");
+    app_answer = "{\"error\":\"no-window\"}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_STALE && buttons == b0, "its window is gone: stale-ref");
+    app_answer = "{\"error\":\"obscured\"}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_OBSCURED && buttons == b0, "covered by a sheet of the app: obscured, nothing pressed");
+    app_answer = "{\"error\":\"hidden-from-agent\"}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "now in a person-only surface: hidden-from-agent");
+    app_answer = "{\"x\":90,\"y\":10,\"w\":80,\"h\":28,\"secure\":true,\"final\":false}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && buttons == b0, "a secret field of the app: password");
+    app_answer = "{\"x\":90,\"y\":10,\"w\":80,\"h\":28,\"secure\":false,\"final\":true}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && buttons == b0, "a final control of the app: final-action");
+    HandsReq hv = p;
+    hv.action = HANDS_P_HOVER;
+    CHECK(call(":4.1", &hv, &why) == HANDS_OK && buttons == b0, "hovering it is allowed (nothing pressed)");
+    app_answer = NULL;
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && buttons == b0, "no answer: the app is not settled (fail closed)");
+    app_answer = "not json";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_FAILED && buttons == b0, "an answer that is no JSON: failed, nothing pressed");
+    app_answer = "[1,2]";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_FAILED && buttons == b0, "nor an array");
+    app_answer = "{\"error\":\"run-this\"}";
+    CHECK(call(":4.1", &p, &why) == HANDS_E_FAILED && buttons == b0, "an error word of no list: failed");
+    static const char *const far[] = { "{\"x\":-5,\"y\":10,\"w\":80,\"h\":28}", "{\"x\":90,\"y\":10,\"w\":0,\"h\":28}", "{\"x\":1e9,\"y\":10,\"w\":80,\"h\":28}",
+                                       "{\"x\":90,\"y\":10,\"w\":80,\"h\":1e9}", "{\"y\":10,\"w\":80,\"h\":28}", "{}" };
+    for (size_t i = 0; i < sizeof far / sizeof far[0]; i++) {
+        app_answer = far[i];
+        CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_STALE && buttons == b0, "a box that is none: stale-ref, nothing pressed: %s", far[i]);
+    }
+    /* the point must still hit that very surface (the gate's same_target), whatever box the app gave */
+    app_answer = "{\"x\":90,\"y\":10,\"w\":80,\"h\":28,\"secure\":false,\"final\":false}";
+    same = 0;
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_OBSCURED && buttons == b0, "another window over the app's: obscured");
+    same = 1;
+    place_why = HANDS_WHY_DENIED_NODE;
+    CHECK(call(":4.1", &p, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && buttons == b0, "the app's own marked box there (BOP_HANDS_MARKS): still refused");
+    place_why = 0;
+
+    /* set_value: the app's own engine sets it */
+    HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "Invoice \"42\"", .text_len = 12 };
+    snprintf(sv.ref, sizeof sv.ref, "ref_3");
+    int sv0 = setvalues;
+    shell_setvalue_app = 0;
+    app_answer = "{\"x\":90,\"y\":10,\"w\":80,\"h\":28,\"secure\":false,\"final\":false,\"ok\":true}";
+    CHECK(call(":4.1", &sv, &why) == HANDS_OK && shell_setvalue_app == 1 && setvalues == sv0, "set_value on an app's field: set by the app, not by the shell");
+    CHECK(strstr(app_last_ask, "\"op\":\"setvalue\"") && strstr(app_last_ask, "\"value\":\"Invoice \\\"42\\\"\""), "the value goes as one JSON string: %s", app_last_ask);
+    app_answer = "{\"x\":90,\"y\":10,\"w\":80,\"h\":28,\"secure\":false,\"final\":false}";
+    CHECK(call(":4.1", &sv, &why) == HANDS_E_FAILED, "no ok from the app: failed");
+    app_answer = "{\"error\":\"not-editable\"}";
+    CHECK(call(":4.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NOT_EDITABLE, "not a field: not-editable");
+    app_ref = 0;
+
+    /* read and find: each surface's app is asked for its own tree; the answers go to the shell as escaped strings */
+    snprintf(apps_nodes, sizeof apps_nodes, "{\"nodes\":[7,8,7000000000,-1,\"x\"]}");
+    app_tree = "{\"w\":900,\"h\":600,\"e\":[[1,\"button\",\"x\\\"},{\\\"node\\\":99\",null,\"\",1,1,9,9,5,0]],\"cut\":false}";
+    HandsReq rd = { .call = HANDS_C_READ, .depth = 30 };
+    snprintf(rd.window, sizeof rd.window, "linux#7");
+    int a0 = app_asks;
+    read_args[0] = 0;
+    CHECK(call(":4.1", &rd, &why) == HANDS_OK && app_asks == a0 + 2, "read: the two surfaces asked (%d), junk ids skipped", app_asks - a0);
+    CHECK(strstr(app_last_ask, "\"op\":\"tree\"") && strstr(app_last_ask, "\"filter\":\"all\"") && strstr(app_last_ask, "\"depth\":30"), "asked for the tree: %s", app_last_ask);
+    CHECK(strstr(read_args, ",\"apps\":[{\"node\":7,\"ox\":300") && strstr(read_args, ",\"oy\":200") && strstr(read_args, ",\"r\":\"{"),
+          "the answer reaches the shell with the window's origin: %.110s", read_args);
+    int nodes = 0;
+    for (const char *q = read_args; (q = strstr(q, "{\"node\":")); q++) nodes++;
+    CHECK(nodes == 1, "one entry (the surface with no answer has none), and a name can't forge another: %d", nodes);
+    JDoc d;
+    CHECK(!json_parse(read_args, strlen(read_args), &d, NULL, 0) && d.root && d.root->type == J_OBJ, "the shell's arguments are still one JSON object");
+    json_free(&d);
+    HandsReq fd = { .call = HANDS_C_FIND, .text = "save", .text_len = 4 };
+    read_args[0] = 0;
+    CHECK(call(":4.1", &fd, &why) == HANDS_OK && strstr(read_args, ",\"apps\":["), "find: the same");
+    rd.filter = 1;
+    CHECK(call(":4.1", &rd, &why) == HANDS_OK && strstr(app_last_ask, "\"filter\":\"interactive\""), "filter interactive is asked of the app too");
+    app_tree = NULL;
+    read_args[0] = 0;
+    CHECK(call(":4.1", &rd, &why) == HANDS_OK && !strstr(read_args, "\"apps\""), "no app answers: read as before, the surface one plain line");
+    snprintf(apps_nodes, sizeof apps_nodes, "{\"nodes\":[]}");
+    a0 = app_asks;
+    CHECK(call(":4.1", &rd, &why) == HANDS_OK && app_asks == a0, "no surfaces: nobody asked");
+    hands_gone(":4.1");
+    hands_qa(0);
+}
+
 static void marks(void) {
     for (int i = 0; i < 1200; i++) { memset(&nodes[i], 0, sizeof nodes[i]); nodes[i].id = i; }
     Node *root = &nodes[1], *base = &nodes[2], *sys = &nodes[3];
@@ -2062,6 +2232,7 @@ int main(void) {
     on_bus();
     pidfds();
     marks();
+    app_tree_tests();
     mcp();
     native_guard();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */

@@ -176,6 +176,7 @@ struct Surf {
     Surf *kids[16];
     int nkids;
     int node;                   /* UI node that shows it (windows) */
+    int top_ord;                /* a toplevel: how many toplevels its client made before it (an isolated app's window key) */
     /* content: shm buffer copied into px, or dmabuf in use (GPU path) */
     int content;
     Dmabuf *dmabuf;
@@ -2832,7 +2833,7 @@ static uint32_t input_serial(struct wl_client *c) {
 /* A client that left: its serials stop counting (another one may get the same address). What is known of a
  * client from its connection, looked at once, while its pid is still the one that connected: sandboxed
  * (dndg_pid_sandboxed), and who it is for the keyboard shortcuts (kbi_identity: "" when it can't be told). */
-typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; } ClientInfo;
+typedef struct { struct wl_listener gone; int sandboxed; char who[KBI_ID_MAX]; int ntops; } ClientInfo;
 static struct wl_listener client_created;
 static void dnd_client_gone(struct wl_client *c);
 static pid_t client_pid(struct wl_client *c);
@@ -4110,6 +4111,13 @@ static void xs_toplevel(struct wl_client *c, struct wl_resource *r, uint32_t id)
     wl_resource_set_implementation(t, &toplevel_impl, s, top_gone);
     s->top = t;
     s->role = R_TOPLEVEL;
+    /* the nth toplevel of this client: an isolated app's own window key (app/appclient.c makes one toplevel per window,
+     * keys 0, 1, 2… in that order), so Hands can ask the app about this very window (wl_hands_app_ask) */
+    {
+        struct wl_listener *cl = wl_client_get_destroy_listener(c, client_destroyed);
+        ClientInfo *ci = cl ? wl_container_of(cl, (ClientInfo *)NULL, gone) : NULL;
+        s->top_ord = ci ? ci->ntops++ : -1;
+    }
     s->csd = !s->kde_ssd;                   /* until it asks for server decoration */
     if (!s->app_id[0]) set_app_id(s, c, "");
     send_caps(s);
@@ -6184,6 +6192,37 @@ static int hands_settle(struct wl_client *c) {
         if (poll(&p, 1, 0) != 1 || !(p.revents & POLLOUT) || (p.revents & (POLLERR | POLLHUP))) return -1;
     }
     return brokersrv_hands_settle(pid, HANDS_SETTLE_MS) ? -1 : pid;
+}
+/* Hands reads an isolated system app's own tree (sec/broker.h BOP_HANDS_TREE): the surface a UI node shows is asked,
+ * through its app's broker, about that very window (its ord: the app's window key). The app is settled first (its
+ * input taken, its boxes said again), so the answer is about what the agent's last action left. ask: the inside of a
+ * JSON object ("\"op\":…"). → the app's answer (malloc'd JSON text) and where the window's 0,0 is on the desktop, or
+ * NULL: not an isolated app's window, not settled, no answer. */
+char *wl_hands_app_ask(int node, const char *ask, double *ox, double *oy) {
+    if (!dpy || node <= 0 || !ask) return NULL;
+    Surf *top = NULL;
+    for (int i = 0; i < MAX_SURF && !top; i++) {
+        Surf *s = surfs[i];
+        if (s && s->node == node && s->role == R_TOPLEVEL && s->mapped && s->client) top = s;
+    }
+    if (!top || top->top_ord < 0 || top->client == xwl_client) return NULL;
+    int pid = hands_settle(top->client);
+    if (pid <= 0) return NULL;
+    /* the settle may have closed it */
+    int alive = 0;
+    for (int i = 0; i < MAX_SURF && !alive; i++) alive = surfs[i] == top && top->node == node && top->mapped;
+    float fx = 0, fy = 0;
+    if (!alive || (int)client_pid(top->client) != pid || !origin(top, &fx, &fy)) return NULL;
+    char q[BH_ASK_MAX + 1];
+    int n = snprintf(q, sizeof q, "\"ord\":%d,%s", top->top_ord, ask);
+    if (n <= 0 || (size_t)n >= sizeof q) return NULL;
+    char *out = brokersrv_hands_ask(pid, q, BH_ASK_MS);
+    if (!out) return NULL;
+    /* where it is now (the answer's handling can't have moved it, but a resize may have been waiting) */
+    if (!origin(top, &fx, &fy)) { free(out); return NULL; }
+    if (ox) *ox = fx;
+    if (oy) *oy = fy;
+    return out;
 }
 int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     if (!dpy) return 0;

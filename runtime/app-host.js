@@ -91,10 +91,34 @@ function syncWindows() {
 }
 windows.subscribe(syncWindows);
 
+const roots = new Map();                 // surface key → that window's host instance (the View it is drawn from)
 function attach(id, inst) {
   const k = keys.get(id);
+  if (k != null) { if (inst) roots.set(k, inst); else roots.delete(k); }
   if (AW && inst && k != null) AW.attach(k, inst.id);
 }
+
+// Hands (docs/HANDS.md "Isolated apps"): the session's question about this app's own windows, answered from the same
+// tree the shell's reader walks for a native window (sdk/handsappmodel.js): never a handsDeny or protected node's
+// content. Only called by lord-server's app loop (app/appclient.c hands_ask), for a system app.
+const handsRefs = sdk.handsMakeRefs ? sdk.handsMakeRefs() : null;
+const layoutOf = (inst) => { try { const b = lord.getLayout(inst.id); return Array.isArray(b) && b.length >= 4 ? b : null; } catch (e) { return null; } };
+globalThis.__lordHandsApp = (json) => {
+  if (!handsRefs || !sdk.handsAppAnswer) return '{"error":"no-tree"}';
+  let req = null;
+  try { req = JSON.parse(json); } catch (e) { return '{"error":"bad-request"}'; }
+  handsRefs.prune();
+  const focusBox = (() => { try { return sdk.textFocusBox ? sdk.textFocusBox() : null; } catch (e) { return null; } })();
+  const ans = sdk.handsAppAnswer(req, {
+    root: (ord) => { const r = roots.get(ord); return r && !r.deleted ? r : null; },
+    size: (ord) => { const i = AW && AW.info ? AW.info(ord) : null; return i && i[0] > 0 && i[1] > 0 ? [i[0], i[1]] : null; },
+    box: layoutOf,
+    refs: handsRefs,
+    focused: (n) => !!focusBox && n === focusBox,
+    hit: AW && AW.hit ? (ord, x, y) => { const id = AW.hit(ord, x, y); return id ? runtime.instanceOf(id) : null; } : null,
+  });
+  try { return JSON.stringify(ans); } catch (e) { return '{"error":"no-tree"}'; }
+};
 
 globalThis.__lordBrokerEvent = (kind, data) => {
   if (kind === 'theme' && data) tokens.set(data);

@@ -1249,10 +1249,11 @@ static int hands_pointer_at(double *x, double *y) {
     *y = hands_borrowed ? hands_py : s->cy;
     return 1;
 }
+static char *hands_app_ask(int node, const char *ask, double *ox, double *oy) { return wl_hands_app_ask(node, ask, ox, oy); }
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
-    hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic,
+    hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
 };
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }

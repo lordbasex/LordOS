@@ -340,7 +340,9 @@ selected, expanded, busy, focused), a **value** for fields that aren't secret, a
 Roles come from the SDK's controls (`accessibilityRole`, `accessibilityState`, `accessibilityValue`, set on Button,
 Toggle, Checkbox, RadioGroup, Tabs, Segmented, Dropdown, TextInput, TextArea, Slider, SidebarItem, the menus), else from
 what a node does (a click handler or `focusable`: `clickable`). A Linux app's window is one `app` line: it has no tree in
-LordOS; take a screenshot of it. An isolated `.lpk` app runs in its own process: the same. Its `handsDeny` and
+LordOS; take a screenshot of it. An isolated system app (Mail, Calendar, Contacts and the other `lord-server --app`
+apps of LordOS) is read as a native one: see "Isolated apps" below. A third-party `.lpk` app gives no tree: one `app`
+line. An isolated app's `handsDeny` and
 protected nodes are still out of reach: the app's engine tells lord-server their boxes, window by window, before the frame
 that shows them (`BOP_HANDS_MARKS`, `app/appclient.c`, `sec/brokerhands.c`); they are black in every screenshot the agent
 takes (0.8.9.6.4; "painted solid black" below), and a click, scroll or drag there is refused
@@ -539,6 +541,52 @@ on the login screen): Hands is on and every client granted with no prompt, and t
 ends, and the folder is deleted, when `lordos-mcp` exits. `LORDOS_MCP_SIZE` (e.g. `1920x1080`) and `LORDOS_MCP_LANG`
 change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
 
+### Isolated apps
+
+An isolated system app is another process: lord-server sees its window as one picture. Since 0.8.9.6.4 (in development)
+its own engine answers for it, so `read_window`, `find` and every action by ref work in Mail and the others as they do
+in Notes.
+
+**Who asks.** Only lord-server asks, and only while it serves an agent's call. `hands.c` asks the shell which app
+surfaces the window holds (at most 8), asks each app through the broker (`wl_hands_app_ask` → `brokersrv_hands_ask`: a
+`hands-ask` event the app answers with `BOP_HANDS_TREE`), and hands the answers to the shell's reader as data. The wait
+is in C, outside JavaScript, at most 600 ms per app after the usual settle (`hands-sync`); an app that doesn't answer
+stays one plain `app` line. Only a system app (`brokersrv_conn_system`) is asked or heard, only the answer to the
+question asked (its sequence number) is kept, and an answer nobody asked for is an error. The app can't start
+anything: the verb carries text back, nothing else.
+
+**The wire.** The question is `{"seq":N,"ord":K,"op":…}` (at most 8 KiB), `ord` being which of the app's windows, by
+the order they were made. The answer is `N {…}`: one JSON object, valid UTF-8, no control characters, at most 256 KiB
+(`brokerhands_reply`, `sec/brokerhands.c`). Three questions, a closed list (`sdk/handsappmodel.js`):
+
+| `op` | The app answers |
+|---|---|
+| `tree` | `{w,h,e:[[depth, role, name, value, states, x, y, w, h, ref, flags]…],cut}`: the same walk as the shell's reader (`collectEntries`), so a `handsDeny` subtree, a person-only surface, a hidden node, a protected node's content and a secret field's value never leave the app. At most 1,500 lines and 200 KiB; `cut` says it stopped there |
+| `resolve` | where `ref` is now: `{x,y,w,h,secure,final}`, or `stale-ref` (gone, or not in that window), `hidden-from-agent`, `obscured` (the app's own hit test at its centre reaches something else: a sheet, a menu) |
+| `setvalue` | runs the control's own setter with the checks the shell makes (`password`, `final-action`, `not-editable`), after the same `resolve` |
+
+**What the session believes.** Nothing beyond "this app says this about its own window". `appEntries` checks every
+field again: a role of the closed list (never `window` or `app`), a name and a value cleaned to one line and cut, the
+known states only, `{final}` only from its flag, a `protected` line never with a value, and every box cut to the
+surface the session itself laid out (a box outside it is dropped). A lying app can only describe its own window
+wrongly; it can't put a line elsewhere on the desktop, forge another window's line or reach a native node's ref.
+
+**Refs.** The agent sees ordinary `ref_N`. In the session a ref of an app's control names a stand-in (the surface and
+the app's own ref number; at most 6,000, the oldest go first, all of a surface's when it closes). A ref is never a
+remembered box: every action asks the app again.
+
+**Acting by ref goes through the pointer.** `resolve` gives the control's box now; the click is then the same injected
+pointer event as a click by coordinate, at that box's centre, through the same gate: the point must still hit that very
+surface (another window over it: `obscured`), the app's marked boxes refuse (`hidden-from-agent`, `protected`), a
+secret field is `password`, a `{final}` control is `final-action`. There is no "press this control" message to an app,
+so nothing covered, disabled or person-only can be pressed by naming it. A ref whose control went away, was replaced or
+answers with no usable box is **`Refused (stale-ref)`**: nothing is pressed; read the window again.
+
+**Not covered.** A person-only surface inside an isolated app is never lent (`handoff` with `grant` lends session
+windows only). A third-party `.lpk` app and a Linux or Flatpak app give no tree. An app that changes its layout by
+itself between `resolve` and the press (a timer) is caught only by the hit test and the marked boxes, as a click by
+coordinate is.
+
 ## Code
 
 | Where | What |
@@ -550,6 +598,7 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
 | `server/src/hands/handsmark.c`, `handsimg.c` | what a screenshot hides (fail closed); fitting and PNG |
 | `server/src/ui/js_hands.c` | `lord.hands` (desktop context only: never a community theme's or an isolated app's) |
 | `sdk/handsmodel.js`, `sdk/hands.jsx` | the reader and refs (the lent window, `{final}`, `reachUp`); the shell's answers (`grant`), the prompt, the banner (its Your turn card, the marker, the lent window's line), the agent's cursor |
+| `sdk/handsappmodel.js`, `runtime/app-host.js` (`__lordHandsApp`), `server/src/app/appclient.c` (`hands_ask`), `sec/brokersrv.c` (`brokersrv_hands_ask`), `wl/wl.c` (`wl_hands_app_ask`) | an isolated system app's own tree: the app's answers, the session's checks, the question and its wait |
 | `sdk/handsdeny.js` | the person-only surfaces, and those the person may lend |
 | `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/contextmenu.jsx` | `final` on the controls (`finalOf`, `handsFinal`) |
 | `apps/settings/AI.jsx` | Settings → AI → Hands |
@@ -569,6 +618,12 @@ change the desktop. It needs `dbus-daemon` (Debian's `dbus-daemon` package).
   closed), lordos-mcp's pure parts, the catalog-wallpaper admin allowlist (the allowed actions with valid arguments;
   a person's own picture, other actions, a name with a prefix or a suffix, extra spaces, paths, URLs, a NUL refused) and
   its log line.
+- An isolated app's tree: `build/hands-test` (the reply's shape, hostile and oversized replies, a fuzz; a ref resolved
+  by the app each time; `stale-ref`, `obscured`, `password`, `final-action`, no answer, junk answers and boxes, nothing
+  pressed in each; `set_value` by the app; the answers escaped into the shell's arguments), `tests/hands_app_model_test.mjs`
+  (what never leaves the app, what the session drops or cuts from a lying app, limits, a fuzz of 4,000 answers) and
+  `tests/hands_e2e.py` scenario 15 (Mail isolated: read, find, `set_value`, a click by ref, a replaced control's ref,
+  the Add Account sheet absent from the tree and what it covers refused).
 - `build/hands-test` also covers passing the turn: the hints' and reasons' words, the message cleaned and cut on a
   character, what counts as the end per hint, `Handoff`'s arguments (two lines, a bidi control, 241 bytes, a bad
   window, hint or timeout refused), every call of every client refused as the person's turn (nothing injected, not even

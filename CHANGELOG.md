@@ -12,6 +12,25 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Hands reads and uses LordOS's isolated apps as it does the native ones** (step 1 of the maintainer's Hands plan of
+  2026-12-01; docs/HANDS.md "Isolated apps"). In development. Mail, Calendar, Contacts and the other apps that run in
+  their own process were one picture to an agent: it had to work from screenshots and coordinates. Now `read_window`
+  and `find` return their controls with roles, names, values, states, boxes and refs, under the window's `app` line,
+  and a click, a scroll or `set_value` by ref works on them.
+  - The app's own engine answers lord-server's question (a `hands-ask` event, answered with the new broker verb
+    `BOP_HANDS_TREE`): system apps only, only the answer to the question asked, one JSON object of at most 256 KiB, a
+    wait of at most 600 ms after the usual settle. Three questions, a closed list: `tree`, `resolve`, `setvalue`
+    (`sdk/handsappmodel.js`, `runtime/app-host.js`, `app/appclient.c`, `sec/brokersrv.c`, `sec/brokerhands.c`).
+  - What never leaves the app: a `handsDeny` subtree, a person-only surface, a protected node's content, a secret
+    field's value. What the session never takes on trust: roles, names, states and boxes are checked again and every
+    box is cut to the app's own surface, so an app can only describe its own window.
+  - Acting by ref is still a pointer event: the app says where the control is now and that its own hit test reaches it,
+    and the click goes through the same gate as a click by coordinate (marked boxes, secret fields, `{final}`
+    controls, another window on top). No "press this control" message to an app exists.
+  - A new refusal, `stale-ref`: the control went away or was replaced since the window was read. Nothing is pressed;
+    lordos-mcp tells the agent to read the window again. `read_window`'s description says isolated apps have a tree.
+  - Tests: `hands-test` (689), the new `hands_app_model_test.mjs` (65), `hands_e2e.py` scenario 15 (Mail isolated).
+  - Not covered: lending a person-only surface inside an isolated app, third-party `.lpk` apps, Linux and Flatpak apps.
 - **Mail's own HTML engine reads the message's style sheets and lays out what the big senders build** (maintainer's
   decision of 2026-12-01: keep our engine and no web engine for bodies, learning from WebKit's behaviour and the HTML
   and CSS rules; docs/MAIL.md "The message's own style sheets" and "What the HTML engine supports"). In development.

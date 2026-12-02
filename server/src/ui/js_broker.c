@@ -128,6 +128,19 @@ static void apply_keyboard(const char *json, size_t len) {
 static uint32_t hands_sync_want;
 uint32_t js_broker_hands_sync_take(void) { uint32_t s = hands_sync_want; hands_sync_want = 0; return s; }
 
+/* Hands reads this app's own tree (sec/broker.h BOP_HANDS_TREE): the session's question waits here for the app loop
+ * (app/appclient.c hands_ask), which answers it between two frames; a newer question replaces an unanswered one */
+static char hands_ask_want[BH_ASK_MAX + 64];
+static size_t hands_ask_len;
+size_t js_broker_hands_ask_take(char *out, size_t n) {
+    size_t l = hands_ask_len;
+    if (!l || l + 1 > n) { hands_ask_len = 0; return 0; }
+    memcpy(out, hands_ask_want, l);
+    out[l] = 0;
+    hands_ask_len = 0;
+    return l;
+}
+
 static void dispatch_event(const char *buf, size_t n) {
     const char *nul = memchr(buf, 0, n);
     if (!nul) return;
@@ -140,6 +153,10 @@ static void dispatch_event(const char *buf, size_t n) {
             if (s >= 1 && s <= 999999) hands_sync_want = (uint32_t)s;
             json_free(&d);
         }
+        return;
+    }
+    if (!strcmp(kind, "hands-ask")) {
+        if (jl >= 2 && jl < sizeof hands_ask_want) { memcpy(hands_ask_want, json, jl); hands_ask_len = jl; }
         return;
     }
     if (!strcmp(kind, "cam")) { js_brokercam_event(json, jl); return; }     /* camera frames (js_brokercam.c) */

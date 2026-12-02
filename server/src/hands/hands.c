@@ -14,7 +14,7 @@
 static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
-    "not-grantable", "outside-window", "app-settling", "grant-ended",
+    "not-grantable", "outside-window", "app-settling", "grant-ended", "stale-ref",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
 
@@ -657,6 +657,7 @@ static struct {
     uint32_t seed;
     Plan P;
     int via_grant;                      /* the call now went through the lent window (its log line names the grant) */
+    int ref_final;                      /* resolve: the ref is an isolated app's control its own engine marked final */
     int k_lent, k_dialog;               /* GATE_KEYS: the keys go into the lent window; a dialog of it has the keyboard */
 } S;
 
@@ -1081,6 +1082,97 @@ static int shell_pass(const char *op, Jb *args, char **out, int *why) {
     return code;
 }
 
+/* ---- an isolated system app's own nodes (docs/HANDS.md "Isolated apps") ----
+ * The shell holds only stand-ins for them; where one is now, whether it is covered, secret or final, and setting a
+ * field's value are asked of the app's own engine through the host (the broker, after the app has taken the agent's
+ * last input). No answer: the app is not settled (fail closed). An error word the app gives is one of a closed list. */
+static int app_error(const char *e, int *why) {
+    static const struct { const char *word; int why; } MAP[] = {
+        { "stale-ref", HANDS_WHY_STALE }, { "obscured", HANDS_WHY_OBSCURED }, { "hidden-from-agent", HANDS_WHY_DENIED_NODE },
+        { "password", HANDS_WHY_PASSWORD }, { "final-action", HANDS_WHY_FINAL }, { "not-editable", HANDS_WHY_NOT_EDITABLE },
+        { "no-window", HANDS_WHY_STALE },
+    };
+    for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; i++) if (!strcmp(e, MAP[i].word)) { *why = MAP[i].why; return HANDS_E_REFUSED; }
+    return HANDS_E_FAILED;
+}
+/* the app's answer to one question, parsed: HANDS_OK and d (the caller frees it), or the refusal */
+static int app_ask_doc(int node, const char *ask, JDoc *d, double *ox, double *oy, int *why) {
+    memset(d, 0, sizeof *d);
+    if (node <= 0 || !S.h || !S.h->app_ask) { *why = HANDS_WHY_STALE; return HANDS_E_REFUSED; }
+    char *r = S.h->app_ask(node, ask, ox, oy);
+    if (!r) { *why = HANDS_WHY_SETTLING; return HANDS_E_REFUSED; }
+    int bad = json_parse(r, strlen(r), d, NULL, 0) || !d->root || d->root->type != J_OBJ;
+    free(r);
+    if (bad) { json_free(d); memset(d, 0, sizeof *d); return HANDS_E_FAILED; }
+    const char *e = json_str(d->root, "error");
+    if (!e) return HANDS_OK;
+    int rc = app_error(e, why);
+    json_free(d);
+    memset(d, 0, sizeof *d);
+    return rc;
+}
+static int app_resolve(int node, double ref, double box[4], int *secure, int *final, int *why) {
+    if (!(ref >= 1 && ref <= 999999999) || ref != (double)(long)ref) { *why = HANDS_WHY_STALE; return HANDS_E_REFUSED; }
+    char q[64];
+    snprintf(q, sizeof q, "\"op\":\"resolve\",\"ref\":%ld", (long)ref);
+    JDoc d;
+    double ox = 0, oy = 0;
+    int rc = app_ask_doc(node, q, &d, &ox, &oy, why);
+    if (rc) return rc;
+    double x = json_num(d.root, "x", -1), y = json_num(d.root, "y", -1), w = json_num(d.root, "w", 0), h = json_num(d.root, "h", 0);
+    *secure = json_bool(d.root, "secure", 0);
+    *final = json_bool(d.root, "final", 0);
+    json_free(&d);
+    /* a box inside a window: nothing an app says puts the agent's pointer far from its own surface (the gate then checks
+     * that the point hits that very surface: same_target) */
+    if (!(x >= 0 && y >= 0 && w >= 1 && h >= 1 && x <= 32767 && y <= 32767 && w <= 32767 && h <= 32767)) { *why = HANDS_WHY_STALE; return HANDS_E_REFUSED; }
+    box[0] = ox + x; box[1] = oy + y; box[2] = w; box[3] = h;
+    return HANDS_OK;
+}
+/* read and find: the surfaces of the window that may be an isolated app's (the shell's "apps"), each app's own tree
+ * asked for, and the answers given to the shell as ,"apps":[{"node","ox","oy","r"}] (r: the app's JSON as a string the
+ * shell parses and checks field by field: sdk/handsappmodel.js). A surface with no answer stays one plain `app` line. */
+#define HANDS_APPS_MAX 8
+static void apps_json(Jb *out, const char *window, int interactive, int depth) {
+    if (!S.h || !S.h->app_ask) return;
+    Jb a = { 0 };
+    jb_s(&a, "{\"window\":");
+    jb_q(&a, window);
+    jb_s(&a, ",");
+    allow_json(&a);
+    jb_s(&a, "}");
+    JDoc d;
+    int w = 0;
+    if (ask("apps", &a, &d, &w)) return;
+    int nodes[HANDS_APPS_MAX], n = 0;
+    const JVal *l = json_get(d.root, "nodes");
+    for (const JVal *v = l && l->type == J_ARR ? l->kid : NULL; v && n < HANDS_APPS_MAX; v = v->next)
+        if (v->type == J_NUM && v->num > 0 && v->num < 1e9) nodes[n++] = (int)v->num;
+    json_free(&d);
+    int any = 0;
+    for (int i = 0; i < n; i++) {
+        char q[96];
+        snprintf(q, sizeof q, "\"op\":\"tree\",\"filter\":\"%s\",\"depth\":%d", interactive ? "interactive" : "all",
+                 depth >= 1 && depth <= HANDS_DEPTH_MAX ? depth : 30);
+        double ox = 0, oy = 0;
+        char *r = S.h->app_ask(nodes[i], q, &ox, &oy);
+        if (!r) continue;
+        char t[64];
+        jb_s(out, any ? "," : ",\"apps\":[");
+        snprintf(t, sizeof t, "{\"node\":%d,\"ox\":", nodes[i]);
+        jb_s(out, t);
+        jb_num(out, ox);
+        jb_s(out, ",\"oy\":");
+        jb_num(out, oy);
+        jb_s(out, ",\"r\":");
+        jb_q(out, r);
+        jb_s(out, "}");
+        free(r);
+        any = 1;
+    }
+    if (any) jb_s(out, "]");
+}
+
 /* where a ref is: its node, the centre of its box, and whether it is a secret field */
 static int resolve(const char *ref, int *node, double *x, double *y, double box[4], int *secure, int *why) {
     Jb a = { 0 };
@@ -1090,8 +1182,27 @@ static int resolve(const char *ref, int *node, double *x, double *y, double box[
     allow_json(&a);
     jb_s(&a, "}");
     JDoc d;
+    S.ref_final = 0;
     int r = ask("resolve", &a, &d, why);
     if (r) return r;
+    const JVal *app = json_get(d.root, "app");
+    if (app && app->type == J_OBJ) {
+        /* a node of an isolated system app: its own engine says where it is now (and whether it still is) */
+        int an = (int)json_num(app, "node", 0);
+        double ar = json_num(app, "ref", 0);
+        json_free(&d);
+        double ab[4] = { 0 };
+        int asec = 0, afin = 0;
+        if ((r = app_resolve(an, ar, ab, &asec, &afin, why))) return r;
+        *node = an;
+        if (secure) *secure = asec;
+        S.ref_final = afin;
+        if (ab[2] < 1 || ab[3] < 1) return HANDS_E_NOTFOUND;
+        if (box) { box[0] = ab[0]; box[1] = ab[1]; box[2] = ab[2]; box[3] = ab[3]; }
+        *x = ab[0] + ab[2] / 2;
+        *y = ab[1] + ab[3] / 2;
+        return HANDS_OK;
+    }
     *node = (int)json_num(d.root, "node", 0);
     if (secure) *secure = json_bool(d.root, "secure", 0);
     double bx = json_num(d.root, "x", -1), by = json_num(d.root, "y", -1), bw = json_num(d.root, "w", 0), bh = json_num(d.root, "h", 0);
@@ -1136,6 +1247,7 @@ typedef struct {
     int node;                   /* out: the node hit */
     double bw, bh;              /* out: the ref's box (a glide's target size), 0 a bare point */
     int act;                    /* a click, a drag's start or set_value: never on a control marked final (handsFinal) */
+    int ref_final;              /* the ref is an isolated app's control its own engine marked final */
 } Gate;
 
 /* HANDS_NF_* of a node through the host (0 without one) */
@@ -1258,7 +1370,7 @@ static int gate(int kind, Gate *g, int *why) {
     /* the final step's control (Restore, Delete, Connect…): the person's own press, in a lent window too */
     int fl = nflags(g->ref_node) | nflags(g->node);
     if (fl & HANDS_NF_LENT) S.via_grant = 1;
-    if (g->act && (fl & HANDS_NF_FINAL)) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+    if (g->act && ((fl & HANDS_NF_FINAL) || g->ref_final)) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
     return allowlist_node(g->node, why);
 }
 
@@ -1269,6 +1381,7 @@ static int gate_ref(const char *ref, int pointer, int act, Gate *g, int *why) {
     g->act = act;
     double box[4] = { 0 };
     int rc = resolve(ref, &g->ref_node, &g->x, &g->y, box, &g->secure, why);
+    g->ref_final = S.ref_final;
     g->bw = box[2];
     g->bh = box[3];
     return rc ? rc : gate(GATE_POINT, g, why);
@@ -1460,6 +1573,27 @@ static int do_setvalue(const HandsReq *r, int *why) {
     JDoc d;
     S.injecting = 1;
     rc = ask("setvalue", &a, &d, why);
+    if (!rc) {
+        const JVal *app = json_get(d.root, "app");
+        if (app && app->type == J_OBJ) {
+            /* a field of an isolated system app: its own engine sets it, with its own checks (secret, final, editable) */
+            int an = (int)json_num(app, "node", 0);
+            double ar = json_num(app, "ref", 0);
+            json_free(&d);
+            if (!(ar >= 1 && ar <= 999999999) || ar != (double)(long)ar) { *why = HANDS_WHY_STALE; rc = HANDS_E_REFUSED; }
+            else {
+                Jb q = { 0 };
+                char t[64];
+                snprintf(t, sizeof t, "\"op\":\"setvalue\",\"ref\":%ld,\"value\":", (long)ar);
+                jb_s(&q, t);
+                jb_q(&q, r->text);
+                char *qs = jb_take(&q);
+                rc = qs ? app_ask_doc(an, qs, &d, NULL, NULL, why) : HANDS_E_FAILED;
+                free(qs);
+                if (!rc && !json_bool(d.root, "ok", 0)) { json_free(&d); memset(&d, 0, sizeof d); rc = HANDS_E_FAILED; }
+            }
+        }
+    }
     S.injecting = 0;
     S.last_agent = now();
     S.agent_seq = ++S.seq;
@@ -2470,6 +2604,7 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
         snprintf(t, sizeof t, ",\"filter\":\"%s\",\"depth\":%d,", r->filter ? "interactive" : "all", r->depth);
         jb_s(&a, t);
         allow_json(&a);
+        apps_json(&a, r->window, r->filter, r->depth);
         jb_s(&a, "}");
         rc = shell_pass("read", &a, out, why);
         break;
@@ -2481,6 +2616,7 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
         jb_q(&a, r->text);
         jb_s(&a, ",");
         allow_json(&a);
+        apps_json(&a, r->window, 0, HANDS_DEPTH_MAX);
         jb_s(&a, "}");
         rc = shell_pass("find", &a, out, why);
         break;

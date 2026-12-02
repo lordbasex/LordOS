@@ -49,6 +49,8 @@ typedef struct {
     uint32_t hs_sent, hs_acked, hs_busy; /* Hands: the last sync sent, the last the app acked (BOP_HANDS_MARKS "ack N"), the last it said busy */
     int hs_touched;                     /* Hands gave it input since its last ack */
     int hs_late;                        /* its last sync timed out (or it said busy): refused at once until it acks */
+    uint32_t ha_sent, ha_got;           /* Hands: the last "hands-ask" sent, the last answered (BOP_HANDS_TREE) */
+    char *ha_buf; size_t ha_len;        /* that answer's JSON (malloc'd), until brokersrv_hands_ask takes it */
 } AppConn;
 static AppConn apps[MAX_APPS];
 /* each app's handsDeny and protected boxes, window by window (BOP_HANDS_MARKS, brokerhands.c); cleared with its slot */
@@ -394,6 +396,9 @@ static void drop(AppConn *a) {
     /* los indicadores de esta app se apagan */
     queue_evt("device", "{\"app\":\"%s\",\"off\":true}", a->id);
     if (a->mic) { maudio_close(a->mic); a->mic = NULL; }
+    free(a->ha_buf);
+    a->ha_buf = NULL;
+    a->ha_len = 0;
     close(a->fd);
     a->used = 0;
 }
@@ -708,6 +713,25 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
         }
         send_reply(fd, h->reqid, BST_OK, NULL, 0);
         break;
+    case BOP_HANDS_TREE: {
+        /* a system app's answer to our own question: only the one asked (its seq), only its shape checked here; what it
+         * says is read by the shell as data about that app's own window (sdk/handsappmodel.js) */
+        uint32_t seq = 0;
+        const char *js = NULL;
+        size_t jl = 0;
+        if (!a->sys) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
+        if (brokerhands_reply(payload, h->len, &seq, &js, &jl) || seq != a->ha_sent || a->ha_got == seq) { send_reply(fd, h->reqid, BST_ERROR, NULL, 0); break; }
+        char *copy = malloc(jl + 1);
+        if (!copy) { send_reply(fd, h->reqid, BST_ERROR, NULL, 0); break; }
+        memcpy(copy, js, jl);
+        copy[jl] = 0;
+        free(a->ha_buf);
+        a->ha_buf = copy;
+        a->ha_len = jl;
+        a->ha_got = seq;
+        send_reply(fd, h->reqid, BST_OK, NULL, 0);
+        break;
+    }
     case BOP_HANDS_MARKS: {
         /* the app's own handsDeny and protected boxes: they only take an agent's input away from its window. One that
          * doesn't parse, or doesn't fit, makes the whole window the person's (fail closed) */
@@ -909,6 +933,42 @@ void brokersrv_dispatch(struct pollfd *pfd, int n) {
  * Its Wayland input was flushed by the caller before the sync is sent, so the app finds it waiting when the sync comes
  * (app/appclient.c hands_sync: it reads it, runs it, says its boxes, then acks). Its other messages are answered as usual
  * meanwhile: one of them may be what it waits on. */
+char *brokersrv_hands_ask(int pid, const char *ask, int timeout_ms) {
+    int i = slot_of_pid(pid);
+    if (i < 0 || !ask) return NULL;
+    AppConn *a = &apps[i];
+    size_t al = strlen(ask);
+    if (!a->sys || al > BH_ASK_MAX) return NULL;
+    a->ha_sent = a->ha_sent >= 999999 ? 1 : a->ha_sent + 1;
+    free(a->ha_buf);
+    a->ha_buf = NULL;
+    a->ha_len = 0;
+    char *j = malloc(al + 32);
+    if (!j) return NULL;
+    int n = snprintf(j, al + 32, "{\"seq\":%u%s%s}", a->ha_sent, al ? "," : "", ask);
+    int sent = n > 0 && !send_event(a, "hands-ask", j, (size_t)n);
+    free(j);
+    if (!sent) return NULL;
+    double until = mono_s() + timeout_ms / 1000.0;
+    while (a->used && a->pid == pid && a->ha_got != a->ha_sent) {
+        int left = (int)((until - mono_s()) * 1000);
+        if (left <= 0) break;
+        struct pollfd p = { .fd = a->fd, .events = POLLIN };
+        int r = poll(&p, 1, left);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        if (read_one(a) < 0) break;
+    }
+    if (!(a->used && a->pid == pid && a->ha_got == a->ha_sent && a->ha_buf)) {
+        fprintf(stderr, "broker: %s: Hands' question not answered in time\n", a->used ? a->id : "app");
+        return NULL;
+    }
+    char *out = a->ha_buf;
+    a->ha_buf = NULL;
+    a->ha_len = 0;
+    return out;
+}
+
 int brokersrv_hands_settle(int pid, int timeout_ms) {
     int i = slot_of_pid(pid);
     if (i < 0) return 0;

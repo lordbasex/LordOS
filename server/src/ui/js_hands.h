@@ -7,6 +7,8 @@
 void js_hands_register(JSContext *c, JSValue lord);
 /* the shell's answer to an agent's call (sdk/hands.jsx __lordHands(op, json)): malloc'd JSON, NULL none */
 char *js_hands_call(const char *op, const char *json);
+/* an isolated system app's own answer to Hands' question (__lordHandsApp, runtime/app-host.js); malloc'd, or NULL */
+char *js_hands_app_call(const char *json);
 /* a change for the shell: the clients, a prompt, Stop, a log line (__lordHandsEvent(json)) */
 void js_hands_event(const char *json);
 

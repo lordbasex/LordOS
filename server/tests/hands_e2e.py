@@ -44,6 +44,11 @@
 #      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
 #      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
 #      too (the app says its boxes again after the agent's input, before the next action).
+#  15. (0.8.9.6.4) an isolated system app's own tree: Mail's window is read as a native one (its search field, its
+#      buttons, each with a ref, under the `app` line); set_value sets its search field and a new read shows the value
+#      under the same ref; a click by ref switches to Calendar; with the Add Account sheet (handsDeny) open the sheet's
+#      own fields are not in the tree, and a click or a set_value by ref on what it covers is refused, nothing pressed;
+#      a ref of a window that closed is refused.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1238,6 +1243,106 @@ def isolated_deny():
             os.unlink(link)
 
 
+def isolated_tree():
+    print('15. an isolated system app\'s own tree: read, find, set_value and click by ref in Mail')
+    link = os.path.join(SERVER, 'assets')
+    made = False
+    if not os.path.exists(link):
+        os.symlink('../assets', link)
+        made = True
+    a = Agent('notes')
+    try:
+        a.text('open_app', app='mail')
+        win = None
+        for _ in range(40):
+            m = re.search(r'\{"id":"(linux#\d+)","app":"linux","title":"Mail"', a.text('windows_context'))
+            if m:
+                win = m.group(1)
+                break
+            time.sleep(0.5)
+        check(win is not None, 'Mail runs isolated')
+        if not win:
+            return
+        time.sleep(1.5)
+        ref = lambda t, pat: (re.search(pat, t) or [None, None])[1]
+        t = a.text('read_window', window_id=win)
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print(t)
+        lines = t.split('\n')
+        app_at = next((i for i, l in enumerate(lines) if re.match(r'\s+app \[ref_\d+\]', l)), -1)
+        check(app_at > 0 and app_at + 1 < len(lines) and len(lines[app_at + 1]) - len(lines[app_at + 1].lstrip()) > len(lines[app_at]) - len(lines[app_at].lstrip()),
+              'the app\'s own lines hang under its app line')
+        search = ref(t, r'textfield "Search" \[(ref_\d+)\] value=""')
+        add = ref(t, r'button "Add Account" \[(ref_\d+)\]')
+        cal = ref(t, r'tab "Calendar" \[(ref_\d+)\]')
+        mailtab = ref(t, r'tab "Mail" \[(ref_\d+)\] \{selected\}')
+        check(bool(search and add and cal and mailtab), f'its search field, Add Account and the rail\'s tabs, each with a ref ({search} {add} {cal} {mailtab})')
+        m = re.search(r'button "Add Account" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
+        wm_ = re.search(r'app \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
+        inside = bool(m and wm_) and int(m[1]) >= int(wm_[1]) and int(m[2]) >= int(wm_[2]) and int(m[1]) + int(m[3]) <= int(wm_[1]) + int(wm_[3])
+        check(inside, 'boxes are desktop points inside the app\'s surface')
+        f = a.text('find', query='add account button', window_id=win)
+        check(bool(add) and f.split('\n')[0].startswith(f'button "Add Account" [{add}]'), f'find reaches into the app, same ref ({f[:70]})')
+        if not (search and add and cal and mailtab):
+            return
+        v = a.text('set_value', ref=search, value='invoices 2026', mode='machine')
+        check(not v.startswith('ERROR'), f'set_value on the app\'s search field ({v[:80]})')
+        time.sleep(0.6)
+        t2 = a.text('read_window', window_id=win)
+        check(f'textfield "Search" [{search}] value="invoices 2026"' in t2, 'a new read shows the value, under the same ref')
+        a.text('set_value', ref=search, value='', mode='machine')
+        c = a.text('computer', action='left_click', ref=cal, mode='machine')
+        check(not c.startswith('ERROR'), f'a click by ref on the Calendar tab ({c[:80]})')
+        time.sleep(0.8)
+        t3 = a.text('read_window', window_id=win, filter='interactive')
+        check(bool(re.search(r'tab "Calendar" \[' + cal + r'\] \{selected\}', t3)) and not re.search(r'tab "Mail" \[ref_\d+\] \{selected\}', t3),
+              'Calendar is the selected tab now: the click landed on it')
+        c = a.text('computer', action='left_click', ref=mailtab, mode='machine')
+        time.sleep(0.8)
+        check(not c.startswith('ERROR') and bool(re.search(r'tab "Mail" \[' + mailtab + r'\] \{selected\}', a.text('read_window', window_id=win, filter='interactive'))),
+              'and back to Mail by its ref')
+        # the Add Account sheet is handsDeny: nothing of it in the tree, and what it covers is out of reach by ref too
+        # the message list was built again when Mail came back: its old button is gone, and its ref with it
+        t5 = a.text('read_window', window_id=win)
+        add2 = ref(t5, r'button "Add Account" \[(ref_\d+)\]')
+        search = ref(t5, r'textfield "Search" \[(ref_\d+)\]') or search
+        if os.environ.get('HANDS_E2E_SHOW'):
+            print('add', add, '->', add2)
+        if add2 and add2 != add:
+            c = a.text('computer', action='left_click', ref=add, mode='machine')
+            check(c.startswith('ERROR') and 'stale-ref' in c, f'the ref of a control that was replaced: stale-ref, nothing pressed ({c[:60]})')
+            check('Add a Mail Account' not in a.text('read_window', window_id=win) and bool(re.search(r'button "Add Account" \[' + add2 + r'\]', a.text('read_window', window_id=win))),
+                  'and the sheet did not open')
+        c = a.text('computer', action='left_click', ref=add2 or add, mode='machine')
+        check(not c.startswith('ERROR'), f'a click by ref on Add Account opens the sheet ({c[:80]})')
+        time.sleep(1.0)
+        t4 = a.text('read_window', window_id=win)
+        check('Add a Mail Account' not in t4 and 'App password' not in t4 and 'textfield "Email"' not in t4 and 'Password' not in t4, 'the handsDeny sheet\'s own title and fields are not in the tree')
+        c = a.text('computer', action='left_click', ref=search, mode='machine')
+        check(c.startswith('ERROR') and ('obscured' in c or 'hidden-from-agent' in c), f'a click by ref on what the sheet covers is refused ({c[:90]})')
+        v = a.text('set_value', ref=search, value='x', mode='machine')
+        check(v.startswith('ERROR') and ('obscured' in v or 'hidden-from-agent' in v), f'and set_value by ref too ({v[:90]})')
+        # a ref of a window that is gone
+        a.text('close_window', window_id=win)
+        gone = False
+        for _ in range(20):
+            if win not in a.text('windows_context'):
+                gone = True
+                break
+            time.sleep(0.5)
+        if gone:
+            c = a.text('computer', action='left_click', ref=cal, mode='machine')
+            check(c.startswith('ERROR') and ('stale-ref' in c or 'Not found' in c), f'a ref of the closed window is refused ({c[:90]})')
+        else:
+            # the app keeps its window while its sheet is up: the ref is still refused, for the sheet
+            c = a.text('computer', action='left_click', ref=cal, mode='machine')
+            check(c.startswith('ERROR'), f'the window stayed (its sheet is up): the ref is still refused ({c[:90]})')
+    finally:
+        a.close()
+        if made:
+            os.unlink(link)
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -1247,7 +1352,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')
