@@ -11,7 +11,7 @@ import {
   openOverview, closeOverview, toggleOverview, LevelHud, useStore, notifyHistory, menuBarEveryDisplay, hasBar, displayAt, keepWindowsInWorkAreas,
   snapPreview, titleBarPx,
   guestAppsMode,
-  windowFrameKey, windowAppName,
+  windowFrameKey, windowAppName, minimizedSection, cleanWindowLabel, windowMenuTitle,
 } from '@lordos/sdk';
 import { apps } from '@lordos/apps';
 import { useEffect, useMemo, useRef, useState, Fragment } from 'react';
@@ -187,6 +187,11 @@ function App() {
   const ga = useStore(guestAppsMode);
   const entries = useDockEntries(DOCK_DEFAULT, { recents: dp.dockRecents ? 3 : 0, launcher: { Icon: LaunchpadIcon, onOpen: () => setLaunchpad(true) } });
   const byId = new Map(entries.map((e) => [e.id, e]));
+  // (GitHub #314) minimized windows in their own section of the Dock, when Settings → Desktop & Dock asks for it
+  const minimized = minimizedSection(entries, dp.dockMinimized).map((m) => {
+    const e = byId.get(m.entry), w = e.windows.find((x) => x.id === m.win);
+    return { ...m, Icon: e.Icon, name: cleanWindowLabel(windowMenuTitle(w)) || e.name };
+  });
 
   return (
     <ThemeProvider tokens={t}>
@@ -224,7 +229,8 @@ function App() {
           onContext={(id, at) => byId.has(id) && setDockCtx({ entry: byId.get(id), at })}
           onTrash={openTrash} onTrashContext={(at) => setTrashCtx(at)} trashFull={trash.full}
           position={dp.dockPosition} size={dp.dockSize} magnify={dp.dockMagnify} maxSize={dp.dockMagnifySize}
-          hideMode={dp.dockHide} top={MENU_H} keepOpen={!!dockCtx || !!trashCtx} area={main} />
+          hideMode={dp.dockHide} top={MENU_H} keepOpen={!!dockCtx || !!trashCtx} area={main}
+          minimized={minimized} onRestore={(id) => wm.focus(id)} />
         </Layer>}
         {dockCtx && <DockMenu pos={dp.dockPosition} at={dockCtx.at} onClose={() => setDockCtx(null)} items={dockMenu(byId.get(dockCtx.entry.id) || dockCtx.entry)} />}
         {trashCtx && <DockMenu pos={dp.dockPosition} at={trashCtx} onClose={() => setTrashCtx(null)} items={trashMenu({ onEmpty: () => setAskEmpty(true) })} />}

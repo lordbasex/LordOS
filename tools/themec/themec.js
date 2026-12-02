@@ -31,7 +31,7 @@
   // server/tests/theme_supports_test.mjs compares them). A name this LordOS doesn't know is only a warning: a theme made
   // for a newer one still installs, and Settings drops the name.
   const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu'];
+    'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized'];
   // (0.8.9.6.3) theme.json "windowMenu": { "opener": [...], "linuxMenuRow": false } (sdk/windowmenumodel.js OPENERS): where
   // the theme opens the window menu. An opener this LordOS doesn't know is only a warning, as for "supports".
   const OPENERS = ['icon', 'titlebarRightClick', 'altSpace', 'button', 'menuBar'];
