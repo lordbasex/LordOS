@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync as readSrc } from 'node:fs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const here_dir = () => here;
 const M = await import(path.join(here, '../../apps/machines/model.js'));
 const D = await import(path.join(here, '../../apps/machines/diag.js'));
 const { stateView, offers2d, restartsAgain, offHint, actionsFor, defaultsFor, validateDraft, createRequest, missingFor, letterbox, toPicture, guestSize, refreshRate, wheelSteps, windowTitle, folderOf, memLimit, budgetPlan, budgetLine, failCause, failActions, cardLights, isolationGaps, pipFrame, actualFrame, infoLines, canRun, sensorLines, searchMachines, sessionStarts, atLoginToggle, batteryNotice, awayStep, AWAY_SEC, changedSections, sectionsMatching, systemOf, versionOf, archOf, suggestName, profileSize, usage, summaryOf, doingOf, thumbSrc, closeChoice, snapName, snapSize, cloneMethod, storageRows, storageBar, profileOf, resolutions, agentLines, agentTone, clipTo, clipFrom, soundOf, audible, soundSummary, muteToggle, micLive, micAsk } = M;
@@ -81,6 +82,25 @@ eq('iso ok', validateDraft({ ...good, source: 'iso', path: '/a/debian.ISO' }, pc
 eq('emulated warns', validateDraft({ ...good, arch: 'arm64' }, pc), { ok: true, errors: {}, warnings: ['emulated'], emulated: true });
 eq('no kvm warns', validateDraft(good, { ...pc, kvm: false }).warnings, ['noKvm']);
 eq('bad arch', validateDraft({ ...good, arch: 'riscv64' }, pc).errors.arch, 'arch');
+// hardware virtualization that is here but not allowed to the account yet (GitHub #308): asked for before Create and
+// before a start, never left for lord-vm to fail on
+{
+  const here = { ...pc, kvm: false, kvmDevice: true }, off = { ...pc, kvm: false, kvmDevice: false }, ready = { ...pc, kvmDevice: true };
+  eq('kvm not allowed: the device is there, the account can\'t open it', [M.kvmNotAllowed(here), M.kvmNotAllowed(off), M.kvmNotAllowed(ready), M.kvmNotAllowed(null)], [true, false, false, false]);
+  eq('start gate: a KVM machine waits for the permission', M.kvmGate({ accel: 'kvm' }, here), 'allow');
+  eq('start gate: a KVM machine on a computer with virtualization off', M.kvmGate({ accel: 'kvm' }, off), 'off');
+  eq('start gate: nothing for an emulated machine, a usable KVM, or no host', [M.kvmGate({ accel: 'tcg' }, here), M.kvmGate({ accel: 'kvm' }, ready), M.kvmGate({ accel: 'kvm' }, null), M.kvmGate(null, here)], [null, null, null, null]);
+  eq('create needs: the permission with the packages', M.createNeeds(here, ['passt'], false), { packages: ['passt'], kvm: true });
+  eq('create needs: never the permission for an emulated machine', M.createNeeds(here, [], true), { packages: [], kvm: false });
+  eq('create needs: nothing when KVM works or is off', [M.createNeeds(ready, [], false).kvm, M.createNeeds(off, [], false).kvm], [false, false]);
+  // the app's wiring: the assistant holds Create, the requirements page's button allows it, the window asks before a start
+  const asst = readSrc(path.join(here_dir(), '../../apps/machines/assistant.jsx'), 'utf8'), lib = readSrc(path.join(here_dir(), '../../apps/machines/library.jsx'), 'utf8'),
+    win = readSrc(path.join(here_dir(), '../../apps/machines/vmwindow.jsx'), 'utf8');
+  eq('the assistant holds Create until KVM is allowed', (asst.match(/!missing\.length && !needKvm/g) || []).length, 2);
+  eq('the requirements page allows KVM with its button', /needKvm \? statusText\(await admin\.run\('vm-kvm', ''\)\)/.test(lib) && /\(!missing\.length && !needKvm\)/.test(lib), true);
+  eq('the first-run screen names the missing parts', /side === 'parts'/.test(lib) && /<FirstRun host=\{host\} missing=\{missing\}/.test(lib), true);
+  eq('the window asks before a start', /kvmGate\(m, lord\.vm\.host\(\)\)/.test(win) && /admin\.run\('vm-kvm', ''\)/.test(win), true);
+}
 eq('request import', createRequest(good), { name: 'Debian 13', arch: 'amd64', vcpus: 2, memoryMb: 1024, diskGb: 20, network: 'shared', import: '/home/a/debian.qcow2' });
 eq('request root password', createRequest({ ...good, rootPassword: 'x' }).rootPassword, 'x');
 eq('no root password for an ISO', createRequest({ ...good, source: 'iso', path: '/a.iso', rootPassword: 'x' }).rootPassword, undefined);

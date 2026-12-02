@@ -901,6 +901,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Machines: a first machine no longer fails to start for lack of permission on `/dev/kvm`** (#308). On a computer
+  whose hardware virtualization is there but not yet allowed to the account, the assistant created a KVM machine
+  without a word and its first start ended in lord-vm's "this computer's /dev/kvm can't be opened"; once a machine
+  existed, the only control that allows it (the first-run screen's "Turn On") was gone, and What Machines Needs showed
+  the row "not allowed" with nothing to press. Now:
+  - the assistant's summary asks for it with the missing packages and holds Create until it is allowed (never for an
+    emulated machine); What Machines Needs allows it with its own button, after installing what is missing, through
+    the same closed `vm-kvm` action as before (an access list on `/dev/kvm` now, the `kvm` group from the next login);
+  - a machine's window asks before a start (`kvmGate`): "Hardware virtualization … Allow", then starts; where the
+    computer's virtualization is off it says to turn it on in the firmware setup;
+  - the first-run screen names the missing system parts as its one step first, with a button to their page, so they are
+    not a surprise at the assistant's fourth step;
+  - on a computer with no `/dev/kvm` at all a new machine is made emulated, as the assistant said it would be, instead
+    of a KVM one that can't start (`lord.vm.create`);
+  - lord-vm's own answer says which of the two it is and what to do (`vm_machine_check_host`, `VmHost.kvm_device`).
+  No new admin action, and `vm-kvm` is unchanged. Tests: `vm_model_test.mjs` (the gate, what Create needs, the app's
+  wiring) and `vm-test` (the two answers).
 - **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
   (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another
   person's address and bounced). Three things made it possible: the suggestions list opens over the Subject row, so a

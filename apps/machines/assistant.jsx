@@ -21,7 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import CATALOG from '../../assets/machines/systems.json';
 import { systemsFor, entryOf, listingNames, newest, pickImage, pinnedImage, cardSize, versionIn, progressOf, resumedOf, unattendedOf, checkSetup, hostnameNext, userFor, lordosLang } from './catalog.js';
 import { newKey } from './keyflow.js';
-import { validateDraft, createRequest, missingFor, systemOf, versionOf, archOf, isoArch, suggestName, gfxFor, no3dReason, winfspFor, gvtGpu, defaultCard, detectPlan, dropSource } from './model.js';
+import { validateDraft, createRequest, missingFor, createNeeds, systemOf, versionOf, archOf, isoArch, suggestName, gfxFor, no3dReason, winfspFor, gvtGpu, defaultCard, detectPlan, dropSource } from './model.js';
 import { allProfiles, profileById, builtinProfile, defaultProfileId, onHost, setPatch, shareAbs, DEFAULT_PROFILE } from './profiles.js';
 import { customUnattended, systemState } from './systems.js';
 import { loadProfiles, loadSystems, defaultsOf, profileTitle } from './store.js';
@@ -133,6 +133,8 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
     graphics: arch === host.arch ? gfxFor(size.gfx, host, windows, arch) : '2d' };
   const v = validateDraft(d, host, names);
   const missing = missingFor(host, [arch], { windows });
+  // KVM here but not allowed to this account yet: asked for with the packages, before Create (GitHub #308)
+  const needKvm = createNeeds(host, missing, v.emulated).kvm;
   // a virtio-win guest on arm64 needs a GICv3: on a GICv2 computer (the Pi 5) it is emulated too (4.3, windows.js)
   const winEmu = windows ? windowsEmulatedWhy(host, arch) : '';
   const emulated = arch !== host.arch || !!winEmu;
@@ -436,9 +438,9 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
     onCancel={onClose} onGroup={(dir) => onGroup?.(dir)} />;
   if (source === 'migrate' && path && !picking) return <Migrate host={host} path={path} names={names} onClose={onClose} onDone={() => onClose()} onStart={(m) => onCreated(m)} />;
   const can = grp ? [dl?.phase === 'ready', false, false, false, false][step] : windows ? [win?.mode === 'eval' ? !!evalFile : win?.phase === 'ready', true, !v.errors.name && (!un.on || (setup.ok && plan.ok)),
-    v.ok && !missing.length, false][step]
+    v.ok && !missing.length && !needKvm, false][step]
     : [downloading ? dl?.phase === 'ready' : !!source && !!path && !v.errors.path, true, !v.errors.name && (!unOn || (setup.ok && !!inst)),
-      v.ok && !missing.length && (!downloading || !!inst), false][step];
+      v.ok && !missing.length && !needKvm && (!downloading || !!inst), false][step];
   // the Detect step: only for an installer disc of the person's (a card's image and a disk image know their system)
   const needsDetect = source === 'iso' && !!path && detect?.path === path;
   const onDetect = step === 0 && detectPage && needsDetect;
@@ -681,9 +683,9 @@ export function Assistant({ host, mode, names, groupNames, onClose, onCreated, o
           </View>
         </View>
       ) : null}
-      {missing.length ? (
+      {missing.length || needKvm ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: p.warnBg }}>
-          <Text style={{ flex: 1, fontSize: 13, color: p.text, textAlign: 'start' }}>{tr('machines.new.needs', { list: missing.join(', ') })}</Text>
+          <Text style={{ flex: 1, fontSize: 13, color: p.text, textAlign: 'start' }}>{tr('machines.new.needs', { list: [...missing, ...(needKvm ? [tr('machines.req.row.kvm')] : [])].join(', ') })}</Text>
           <Btn label={tr('machines.req.button')} onClick={() => onNeeds({ arch, windows, unattended: windows ? !!un.on : !!(uo && un.on), name: [sys.name, ver].filter(Boolean).join(' ') })} />
         </View>
       ) : null}
