@@ -3124,7 +3124,8 @@ int hands_approve_showable(const char *t, size_t n) {
 }
 static int approve_start(const char *bus, const HandsReq *r) {
     if (A.on || !S.done) return -1;
-    if (r->call == HANDS_C_TYPE && !hands_approve_showable(r->text, r->text_len)) return -2;
+    /* a key call too: a list of chords that does not fit the prompt whole is never asked for cut */
+    if ((r->call == HANDS_C_TYPE || r->call == HANDS_C_KEY) && !hands_approve_showable(r->text, r->text_len)) return -2;
     memset(&A, 0, sizeof A);
     A.r = *r;
     if (r->text) {
