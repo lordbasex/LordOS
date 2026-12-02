@@ -395,7 +395,7 @@
   "alma.enhanceAnime": "تحسين الصورة (×4، أنمي)",
   "alma.getTools": "الحصول على أدوات الصور بالذكاء الاصطناعي…",
   "alma.working": "جارٍ تحسين {name}…",
-  "alma.workingBody": "يكبّرها Alma أربع مرات باستخدام Real-ESRGAN، على هذا الحاسوب.",
+  "alma.workingBody": "تكبّرها Alma أربع مرات باستخدام Real-ESRGAN، على هذا الحاسوب.",
   "alma.done": "تم تحسين {name}",
   "alma.onGpu": "على بطاقة الرسوميات",
   "alma.onCpu": "على المعالج",

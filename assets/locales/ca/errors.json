@@ -965,7 +965,7 @@
   "sentinela.alma.off": "Sentinela està desactivat. Activa’l a Configuració → IA → Sentinela.",
   "sentinela.alma.noEngine": "El motor del model local no està instal·lat.",
   "sentinela.alma.noModel": "No hi ha cap model local instal·lat per a Sentinela.",
-  "sentinela.alma.rejected": "La resposta de Alma no tenia la forma esperada, així que s’ha descartat.",
+  "sentinela.alma.rejected": "La resposta d’Alma no tenia la forma esperada, així que s’ha descartat.",
   "sentinela.blockRefused": "No es poden bloquejar els programes del mateix LordOS, un intèrpret d’scripts en si ni els programes bàsics del sistema.",
   "sentinela.blockFull": "La llista de bloqueig és plena.",
   "sentinela.notBlocked": "Aquest programa no és a la llista de bloqueig.",

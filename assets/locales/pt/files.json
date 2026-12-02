@@ -363,7 +363,7 @@
   "alma.enhanceAnime": "Melhorar imagem (×4, anime)",
   "alma.getTools": "Obter ferramentas de imagem com IA…",
   "alma.working": "Melhorando {name}…",
-  "alma.workingBody": "O Alma a amplia quatro vezes com o Real-ESRGAN, neste computador.",
+  "alma.workingBody": "A Alma a amplia quatro vezes com o Real-ESRGAN, neste computador.",
   "alma.done": "{name} melhorada",
   "alma.onGpu": "feita na placa de vídeo",
   "alma.onCpu": "feita no processador",

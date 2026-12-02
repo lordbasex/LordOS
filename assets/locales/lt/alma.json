@@ -21,7 +21,7 @@
   "err.off": "✨ DI Rašymas išjungtas. Įjunkite jį skiltyje Nustatymai → DI → Rašymas.",
   "err.noModel": "Neįdiegtas joks DI modelis. Įdiekite jį skiltyje Nustatymai → DI → Smegenys.",
   "err.noEngine": "DI variklis neįdiegtas. Įdiekite jį skiltyje Nustatymai → DI → Smegenys.",
-  "err.noSession": "Alma reikia jūsų LordOS seanso: paleiskite jį terminale savo darbalaukyje.",
+  "err.noSession": "Alma reikia jūsų LordOS seanso: paleiskite ją terminale savo darbalaukyje.",
   "err.busy": "DI variklis užimtas. Bandykite dar kartą po akimirkos.",
   "err.timeout": "Modelis per ilgai neatsakė. Pabandykite trumpesnį tekstą.",
   "err.failed": "Modelis negalėjo atsakyti.",

@@ -21,7 +21,7 @@
   "err.off": "✨ IA Escriptura està desactivada. Activa-la a Configuració → IA → Escriptura.",
   "err.noModel": "No hi ha cap model d’IA instal·lat. Instal·la’n un a Configuració → IA → Cervell.",
   "err.noEngine": "El motor d’IA no està instal·lat. Instal·la’l a Configuració → IA → Cervell.",
-  "err.noSession": "Alma necessita la teva sessió de LordOS: executa’l en un terminal del teu escriptori.",
+  "err.noSession": "Alma necessita la teva sessió de LordOS: executa-la en un terminal del teu escriptori.",
   "err.busy": "El motor d’IA està ocupat. Torna-ho a provar d’aquí a una estona.",
   "err.timeout": "El model ha trigat massa a respondre. Prova amb un text més curt.",
   "err.failed": "El model no ha pogut respondre.",

@@ -21,7 +21,7 @@
   "err.off": "✨ KI Schreiben ist aus. Schalte es unter Einstellungen → KI → Schreiben ein.",
   "err.noModel": "Es ist kein KI-Modell installiert. Installiere eins unter Einstellungen → KI → Gehirn.",
   "err.noEngine": "Die KI-Engine ist nicht installiert. Installiere sie unter Einstellungen → KI → Gehirn.",
-  "err.noSession": "Alma braucht deine LordOS-Sitzung: Starte es in einem Terminal auf deinem Desktop.",
+  "err.noSession": "Alma braucht deine LordOS-Sitzung: Starte sie in einem Terminal auf deinem Desktop.",
   "err.busy": "Die KI-Engine ist beschäftigt. Versuch es gleich noch einmal.",
   "err.timeout": "Das Modell hat zu lange für die Antwort gebraucht. Versuch es mit einem kürzeren Text.",
   "err.failed": "Das Modell konnte nicht antworten.",

@@ -21,7 +21,7 @@
   "err.off": "✨ IA Escritura está desactivada. Activala en Configuración → IA → Escritura.",
   "err.noModel": "No hay ningún modelo de IA instalado. Instalá uno en Configuración → IA → Cerebro.",
   "err.noEngine": "El motor de IA no está instalado. Instalalo en Configuración → IA → Cerebro.",
-  "err.noSession": "Alma necesita tu sesión de LordOS: usalo en una terminal de tu escritorio.",
+  "err.noSession": "Alma necesita tu sesión de LordOS: usala en una terminal de tu escritorio.",
   "err.busy": "El motor de IA está ocupado. Probá de nuevo en un momento.",
   "err.timeout": "El modelo tardó demasiado en responder. Probá con un texto más corto.",
   "err.failed": "El modelo no pudo responder.",

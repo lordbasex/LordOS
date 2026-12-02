@@ -363,7 +363,7 @@
   "alma.enhanceAnime": "تصویر بہتر کریں (×4، اینیمے)",
   "alma.getTools": "اے آئی تصویری ٹولز حاصل کریں…",
   "alma.working": "{name} بہتر کی جا رہی ہے…",
-  "alma.workingBody": "Alma اسے Real-ESRGAN سے چار گنا بڑا کرتا ہے، اسی کمپیوٹر پر۔",
+  "alma.workingBody": "Alma اسے Real-ESRGAN سے چار گنا بڑا کرتی ہے، اسی کمپیوٹر پر۔",
   "alma.done": "{name} بہتر ہو گئی",
   "alma.onGpu": "گرافکس کارڈ پر بنی",
   "alma.onCpu": "پروسیسر پر بنی",

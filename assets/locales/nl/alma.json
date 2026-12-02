@@ -21,7 +21,7 @@
   "err.off": "✨ AI Schrijven staat uit. Zet het aan in Instellingen → AI → Schrijven.",
   "err.noModel": "Er is geen AI-model geïnstalleerd. Installeer er een in Instellingen → AI → Brein.",
   "err.noEngine": "De AI-engine is niet geïnstalleerd. Installeer hem in Instellingen → AI → Brein.",
-  "err.noSession": "Alma heeft je LordOS-sessie nodig: start het in een terminal op je bureaublad.",
+  "err.noSession": "Alma heeft je LordOS-sessie nodig: start haar in een terminal op je bureaublad.",
   "err.busy": "De AI-engine is bezig. Probeer het zo meteen opnieuw.",
   "err.timeout": "Het model deed er te lang over om te antwoorden. Probeer een kortere tekst.",
   "err.failed": "Het model kon niet antwoorden.",

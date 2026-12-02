@@ -4,7 +4,7 @@ El código de LordOS es software libre bajo la licencia MIT, y podés hacer casi
 
 - el nombre **LordOS** y el logotipo (**Lord**OS, en Plus Jakarta Sans);
 - el logo de la corona, el ícono de la app, el símbolo de la corona y sus variantes;
-- **Alma**, el guardián de LordOS, en todas sus poses y dibujos.
+- **Alma**, la guardiana de LordOS, en todas sus poses y dibujos.
 
 Los archivos oficiales y las reglas para usarlos (espacio libre, colores, tamaños mínimos) están en el [kit de marca](https://github.com/lordbasex/LordOS/blob/main/docs/LORDOS-BRAND.md).
 
@@ -23,7 +23,7 @@ Los archivos oficiales y las reglas para usarlos (espacio libre, colores, tamañ
 - **Distribuciones modificadas:** si cambiás LordOS (otros paquetes, código, configuración o marca) y distribuís el resultado, no podés llamarlo LordOS ni usar el logo de la corona ni a Alma sin permiso por escrito.
 - **Uso comercial de la marca:** vender productos con el logo o con Alma, o usarlos en la publicidad de un producto.
 - **Nombres y dominios:** usar "LordOS", o algo que se le parezca hasta confundirse, en el nombre de un producto, empresa, app, distribución o dominio.
-- **Logos modificados o un Alma modificado**, o logos nuevos que los imiten.
+- **Logos modificados o una Alma modificada**, o logos nuevos que los imiten.
 
 ## Forks
 

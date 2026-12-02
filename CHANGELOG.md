@@ -22,6 +22,8 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   command is `alma`. Kept as they were, so nothing a released version wrote stops working: the command `lumo` (a link to
   the new one), `Lumo` and `lumoSource` in `@lordos/sdk` (aliases), and the ids and files of the built-in wallpapers
   `lumo-celestial` and `lumo-aurora` with their category id (keep:lumo).
+  Alma is "she" (the maintainer's decision of 2026-12-02): the texts refer to her in the feminine in the languages
+  that mark gender (articles, pronouns, adjectives, participles and verb forms), on the site and in the brand guide.
 
 - **Settings → Keyboard → App shortcuts** (GitHub #310; docs/SHORTCUTS.md "App shortcuts"). In development.
   A key combination of your own that opens an installed app, or brings its window to the front when it is already
