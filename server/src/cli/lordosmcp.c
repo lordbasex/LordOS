@@ -11,7 +11,7 @@
  *
  * It runs as the person and links only libc: it never reads the screen, injects input or opens anything itself. Every
  * tool is one or two calls to lord-server, which checks everything (hands/hands.c). Tools: windows_context, open_app,
- * open_path, close_window, read_window, find, computer, set_value, read_app_log, record, hands_mode, handoff
+ * open_path, close_window, read_window, find, computer, set_value, read_app_log, events, record, hands_mode, handoff
  * (src/hands/mcp.c has their schemas). There is no tool that runs code.
  *
  * handoff (docs/HANDS.md "Passing the turn"): the person's turn for a step only they may do (a sign-in, a password, a
@@ -319,6 +319,46 @@ static char *tool_simple_as(const char *empty, const char *empty_arg, const char
     free(out);
     return r;
 }
+/* events: what happened since the last one this session was given (or since `after`); with wait, asks again every
+ * EVENTS_POLL_MS until one comes or the time is up (at most 10 s: lord-server keeps nothing waiting for us) */
+#define EVENTS_POLL_MS 250
+static unsigned long long ev_seen;
+static char *events(const JVal *a) {
+    char why[256];
+    if (ready(why, sizeof why)) return text_result(why, 1);
+    const JVal *af = a ? json_get(a, "after") : NULL;
+    unsigned long long after = af && af->type == J_NUM && af->num >= 0 && af->num < 9e15 ? (unsigned long long)af->num : ev_seen;
+    double w = a ? json_num(a, "wait", 0) : 0, mx = a ? json_num(a, "max", 50) : 50;
+    if (!(w > 0)) w = 0;
+    if (w > 10) w = 10;
+    unsigned max = mx >= 1 && mx <= HANDS_EVENTS_MAX ? (unsigned)mx : 50;
+    for (int waited = 0;; waited += EVENTS_POLL_MS) {
+        DBuf b;
+        dw_init(&b);
+        dw_u64(&b, after);
+        dw_u32(&b, max);
+        char *out = NULL;
+        int ok = call_s("Events", "tu", &b, &out, why, sizeof why);
+        dw_free(&b);
+        if (!ok) { free(out); return text_result(why, 1); }
+        int empty = !out || !!strstr(out, "\"events\":[]");
+        JDoc doc;
+        if (out && !json_parse(out, strlen(out), &doc, NULL, 0)) {
+            double last = doc.root ? json_num(doc.root, "last", -1) : -1;
+            /* a filtered event moves `last` on with nothing to show: go on from there */
+            if (last >= 0 && last < 9e15) { if (empty && w > 0) after = (unsigned long long)last; if (!af || (unsigned long long)last > ev_seen) ev_seen = (unsigned long long)last; }
+            json_free(&doc);
+        }
+        if (!empty || waited >= (int)(w * 1000)) {
+            char *r = text_result(out && out[0] ? out : "{\"events\":[]}", 0);
+            free(out);
+            return r;
+        }
+        free(out);
+        sleep_ms(EVENTS_POLL_MS);
+    }
+}
+
 static char *tool_simple(const char *member, const char *arg, const char *sig2, const char *arg2, unsigned u) {
     return tool_simple_as(NULL, NULL, member, arg, sig2, arg2, u);
 }
@@ -676,6 +716,7 @@ static char *tools_call(const JVal *params) {
         if (!app || !hands_name_ok(app)) return text_result("app is required.", 1);
         return tool_simple_as("read_app_log", p, "AppLog", app, "su", p ? p : "", mx >= 1 && mx <= HANDS_LOG_MAX ? (unsigned)mx : 100);
     }
+    if (!strcmp(name, "events")) return events(a);
     if (!strcmp(name, "record")) return record(a);
     if (!strcmp(name, "handoff")) return handoff(a);
     if (!strcmp(name, "hands_mode")) {

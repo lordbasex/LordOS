@@ -95,5 +95,7 @@
   "settings.logHint": "Čia įrašomas kiekvienas agento veiksmas: kas, ką, kur ir kaip baigėsi. Niekada tai, kas buvo įvesta.",
   "settings.logEmpty": "Kol kas veiksmų neįrašyta.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Visi",
+  "settings.logYou": "Jūs"
 }

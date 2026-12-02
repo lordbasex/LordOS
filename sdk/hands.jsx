@@ -57,6 +57,9 @@ import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
 import { sound } from './sound.js';
+import { desktopEvents } from './handseventsmodel.js';
+import { notifications } from './notify.js';
+import { windowSheetCount } from './layers.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -697,6 +700,64 @@ function CursorEye({ hidden, who }) {
     backgroundColor: 'rgba(30,20,40,0.95)', pointerEvents: 'none' } },
   h(Text, { style: { fontSize: 11, color: '#ffffff', textAlign: 'start', lineHeight: 1.3 } }, label)) : null);
 }
+
+// ---- the desktop's events (docs/HANDS.md "Events"; step 4 of the Hands plan) ----
+// While Hands is on and an agent is connected, the shell looks at what it already knows of the desktop (the windows as
+// windows_context lists them, how many dialogs and sheets each has, a system prompt, the banners on screen) and tells
+// lord-server what changed, as closed words (sdk/handseventsmodel.js). Never a title or a text; a person-only or
+// protected window only opens, closes and takes the focus. Nothing is looked at while Hands is off.
+const EVENTS_LOOK_MS = 300;
+const guardedDialog = (d) => {
+  const n = d && d.node;
+  if (!n || n.deleted) return false;
+  return !!(own(n.props, 'handsDeny') || own(n.props, 'protected'));
+};
+function eventsLook() {
+  const front = frontWindow();
+  const dl = dialogStack.get();
+  const st = handsStatus.get();
+  return {
+    windows: windows.get().map((w) => {
+      const app = appOfWindow(w);
+      const mine = dl.filter((d) => d.win === w.id);
+      let sheetCount = 0;
+      try { sheetCount = wm.sheetNodes(w.id).length + windowSheetCount(w.id); } catch (e) { sheetCount = 0; }
+      return { id: w.id, app, focused: w.id === front, minimized: !!w.minimized, kind: kindOf(w), quiet: !!appDenied(app) || !!w.protected,
+        dialogs: mine.length, guarded: mine.some(guardedDialog), sheets: sheetCount };
+    }),
+    desktopDialogs: dl.filter((d) => d.win === null).length,
+    prompt: hostRoots().some((r) => (r.z === 100 || r.z === 120) && r.node && !!r.node.first),
+    notes: notifications.get().map((n) => ({ id: n.id, app: n.app })),
+    noApp: !(Array.isArray(st.allow) && st.allow.length),
+  };
+}
+let eventsPrev = null, eventsTimer = null, eventsUnsub = [];
+function eventsTick() {
+  const a = api();
+  if (!a || typeof a.event !== 'function') return;
+  let next;
+  try { next = eventsLook(); } catch (e) { return; }
+  const list = desktopEvents(eventsPrev, next);
+  eventsPrev = next;
+  for (const e of list) { try { a.event(e.kind, e.detail || '', e.app || '', e.win || ''); } catch (err) { /* an older lord-server */ } }
+}
+function eventsWatch() {
+  const st = handsStatus.get();
+  const want = !!st.on && (st.clients || []).some((c) => c.state === 'granted');
+  if (want && !eventsTimer) {
+    eventsPrev = null;
+    eventsTick();                       // the first look: what is there now is not news
+    eventsTimer = setInterval(eventsTick, EVENTS_LOOK_MS);
+    eventsUnsub = [windows.subscribe(eventsTick), dialogStack.subscribe(eventsTick), notifications.subscribe(eventsTick)];
+  } else if (!want && eventsTimer) {
+    clearInterval(eventsTimer);
+    eventsTimer = null;
+    for (const u of eventsUnsub) { try { u(); } catch (e) { /* gone */ } }
+    eventsUnsub = [];
+    eventsPrev = null;
+  }
+}
+handsStatus.subscribe(eventsWatch);
 
 // one pill at the top of every display while an agent is connected and granted (with the lent window, if any: whose,
 // how long, Take back and +15 min); a card of its own while the agent has handed the turn to the person. Its eye hides

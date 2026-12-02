@@ -91,5 +91,7 @@
   "settings.logHint": "代理程式的每個操作都會記錄在這裡：誰、做了什麼、在哪裡、結果如何。絕不記錄輸入的內容。",
   "settings.logEmpty": "尚無已記錄的操作。",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "全部",
+  "settings.logYou": "你"
 }

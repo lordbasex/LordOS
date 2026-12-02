@@ -93,5 +93,7 @@
   "settings.logHint": "एजेंट की हर कार्रवाई यहाँ दर्ज होती है: किसने, क्या, कहाँ और कैसे समाप्त हुई। जो टाइप किया गया वह कभी नहीं।",
   "settings.logEmpty": "अभी तक कोई कार्रवाई दर्ज नहीं हुई।",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "सभी",
+  "settings.logYou": "आप"
 }

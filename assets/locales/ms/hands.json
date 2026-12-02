@@ -91,5 +91,7 @@
   "settings.logHint": "Setiap tindakan ejen direkodkan di sini: siapa, apa, di mana dan bagaimana ia berakhir. Tidak sekali-kali apa yang ditaip.",
   "settings.logEmpty": "Belum ada tindakan direkodkan.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Semua",
+  "settings.logYou": "Anda"
 }

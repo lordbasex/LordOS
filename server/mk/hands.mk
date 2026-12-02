@@ -24,7 +24,7 @@ build/hands-test: $(HANDS_TEST_SRC) src/ui/handsbus.c $(HANDS_HDR)
 # org.lordos.Hands1, or with --headless starts a private QA desktop (a private dbus-daemon and lord-server --hands-qa).
 # libc only, plus vendored stb_image (PNG, for a recording's GIF). Installed as /usr/lib/lordos/bin/lordos-mcp with
 # /usr/bin/lordos-mcp a link to it (tools/iso/mkdeb.sh).
-LORDOS_MCP_SRC := src/cli/lordosmcp.c src/hands/mcp.c src/hands/mcpimg.c src/hands/hands.c src/hands/handsmotion.c src/hands/handsimg.c src/vault/dbus.c src/sec/json.c
+LORDOS_MCP_SRC := src/cli/lordosmcp.c src/hands/mcp.c src/hands/mcpimg.c src/hands/hands.c src/hands/handsev.c src/hands/handsmotion.c src/hands/handsimg.c src/vault/dbus.c src/sec/json.c
 all: build/lordos-mcp
 build/lordos-mcp: $(LORDOS_MCP_SRC) src/hands/mcp.h src/hands/mcpimg.h $(HANDS_HDR)
 	@mkdir -p build

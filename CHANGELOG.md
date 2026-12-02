@@ -12,6 +12,22 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Hands: events, so an agent learns what happened without a screenshot** (step 4 of the maintainer's Hands plan of
+  2026-12-01; docs/HANDS.md "Events"). In development.
+  - **A new tool, `events(after, wait, max)`** (bus method `Events`, risk `read`, offered at every level): a window
+    opened, closed, got the focus, was minimized or restored; a dialog or a sheet opened or closed in a window; a system
+    prompt is showing or gone; a notification arrived (its app only); and Hands' own: an agent connected or left, Stop, a
+    level changed, an approval asked and answered, the person's turn started and ended, a window lent and returned. With
+    `wait` it returns as soon as an event comes (at most 10 s).
+  - **No content, by construction**: an event is a source, a kind from a closed vocabulary, the window's and the app's
+    ids and a detail of closed words and numbers. `handsev_emit` refuses any other byte, so a title, a notification's
+    words or a dialog's text can't travel in one. A person-only or protected window only opens, closes and takes the
+    focus. Under an app allowlist, other apps' events are not told.
+  - **Only while Hands is on**: the ring (256 events) is emptied when Hands is turned off, and the shell doesn't look at
+    the desktop for events unless Hands is on and an agent is connected.
+  - **The action log reads as one story**: turning Hands on and off, Stop, the panic key and a change of a level are now
+    lines of it (`person hands …`), and Settings → Artificial intelligence → Hands shows it as rows (local time, who,
+    what, refusals in red) with a filter by agent. No call gives the log to an agent.
 - **Hands: every action declares a risk, and each agent has a level** (step 2 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Levels"). In development.
   - **Risk**: one table next to the calls (`hands.c` `CALLS`) says `read` or `write` for each; `danger` comes from where

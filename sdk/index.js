@@ -28,6 +28,7 @@ export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMe
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
   HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog } from './hands.jsx';
+export { parseLogLine, filterLogRows } from './handslogmodel.js';
 import { HandsPrompt, HandsApprove, HandsBanner, HandsCursor } from './hands.jsx';
 // Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';

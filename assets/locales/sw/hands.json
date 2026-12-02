@@ -93,5 +93,7 @@
   "settings.logHint": "Kila kitendo cha wakala hurekodiwa hapa: nani, nini, wapi na kiliishaje. Kamwe si kilichoandikwa.",
   "settings.logEmpty": "Hakuna vitendo vilivyorekodiwa bado.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Zote",
+  "settings.logYou": "Wewe"
 }

@@ -103,10 +103,20 @@ export function useWindowSheetArea() {
 
 // children: nodes, or a function of useWindowSheetArea()'s area. Positioned from the host's top left (0, 0). Outside an
 // app window (a scene rendering a page alone) it falls back to the modal layer.
+// how many <WindowSheet>s each window shows now (Hands' events: "a sheet opened in this window", never what it holds)
+const sheetCounts = new Map();
+export const windowSheetCount = (id) => sheetCounts.get(id) || 0;
+
 export function WindowSheet({ children }) {
   const win = useContext(AppWindowContext);
   const area = useWindowSheetArea();
   const host = win?.overlayHost || null;
+  const wid = host && win?.id != null ? win.id : null;
+  useEffect(() => {
+    if (wid == null) return undefined;
+    sheetCounts.set(wid, (sheetCounts.get(wid) || 0) + 1);
+    return () => { const n = (sheetCounts.get(wid) || 1) - 1; if (n > 0) sheetCounts.set(wid, n); else sheetCounts.delete(wid); };
+  }, [wid]);
   const body = typeof children === 'function' ? children(area) : children;
   if (!host) return win?.id != null ? null : h(Layer, { name: 'modal' }, body);
   return createPortal(h(View, {

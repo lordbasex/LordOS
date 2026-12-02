@@ -93,5 +93,7 @@
   "settings.logHint": "এজেন্টের প্রতিটি কাজ এখানে লেখা থাকে: কে, কী, কোথায় এবং কীভাবে শেষ হলো। যা টাইপ করা হয়েছে তা কখনো নয়।",
   "settings.logEmpty": "এখনো কোনো কাজ লেখা হয়নি।",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "সব",
+  "settings.logYou": "আপনি"
 }
