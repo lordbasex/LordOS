@@ -243,7 +243,7 @@ names, never arguments.
 Field values:
 - `type`: `ethernet`, `wifi`, `wireguard`, `tun`, `bridge`, `loopback`, `other` or the kernel's `kind` (`veth`, `vlan`, `bond`, `dummy`…).
 - `managed`:
-  - `system`: managed by systemd-networkd or ifupdown. LordOS doesn't touch it.
+  - `system`: managed by systemd-networkd, NetworkManager or ifupdown. LordOS doesn't touch it. `manager` says which: `networkd`, `networkmanager`, `ifupdown` (`loopback` for `lo`; empty otherwise).
   - `lordos`: it has a LordOS configuration, or it is a LordOS VPN.
   - `none`: free.
 - Counters: `interfaces()` does a fresh dump on every call, so for live traffic it is enough to call it every one or two seconds.
@@ -608,4 +608,5 @@ Already there: `openssl` (test PKI), systemd-networkd, systemd-resolved and the 
 - **VPN at boot:** a per-VPN "connect automatically" option. Today interfaces, Wi-Fi and the VPNs that were up before a `lord-netd` restart are restored, but not those from before a shutdown.
 - **After waking from sleep:** confirm on a radio that loses its association while asleep (issue #14) that the check notices it and that re-associating, or turning the card off and on, brings it back.
 - **Test `lord-netd` with a real physical NIC and Wi-Fi** on a system installed from the ISO (on VM 119 it was tested with a veth and `lord-sessiond` installed like the `.deb`).
-- **ifupdown:** interfaces in `/etc/network/interfaces` show up as system ones, but `net-manage` doesn't yet know how to take them out of there.
+- **ifupdown and NetworkManager:** their interfaces show up as system ones and `net-manage` can't take them: it answers at once with `net.heldIfupdown` or `net.heldNetworkManager`, which say what the person can do (issue #325), and Settings shows that text instead of the button. Taking them over would mean writing their own configuration (`/etc/network/interfaces`, `/etc/NetworkManager/conf.d`) and telling NetworkManager to reload: a wider root action that needs the maintainer's approval.
+- **A computer installed from the ISO** has none of the three managers and no LordOS package depends on one. An interface LordOS configured falls to "managed by the system" there only when another package installs one (for example `apt install` of an app that Recommends `network-manager`, which then takes every device it sees).

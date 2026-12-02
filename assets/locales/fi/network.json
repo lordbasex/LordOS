@@ -21,7 +21,7 @@
   "status.noAddress": "Ei osoitetta",
   "status.noCable": "Kaapeli irti",
   "status.off": "Pois",
-  "systemManaged": "Järjestelmän hallitsema (systemd-networkd). LordOS näyttää sen mutta ei muuta sitä. Jos annat sen LordOS:n hallintaan, järjestelmä lakkaa määrittämästä sitä: tee näin vain, jos se ei ole yhteys, jonka kautta hallitset tätä tietokonetta etänä.",
+  "systemManaged": "Järjestelmän hallitsema ({manager}). LordOS näyttää sen mutta ei muuta sitä. Jos annat sen LordOS:n hallintaan, järjestelmä lakkaa määrittämästä sitä: tee näin vain, jos se ei ole yhteys, jonka kautta hallitset tätä tietokonetta etänä.",
   "traffic": "Liikenne",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Yhdistetty liitäntä (bond)",

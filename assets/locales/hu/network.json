@@ -21,7 +21,7 @@
   "status.noAddress": "Nincs cím",
   "status.noCable": "A kábel nincs csatlakoztatva",
   "status.off": "Ki",
-  "systemManaged": "A rendszer kezeli (systemd-networkd). A LordOS megjeleníti, de nem módosítja. Ha átadja a LordOS-nek, a rendszer abbahagyja a beállítását: csak akkor tegye meg, ha nem ezt a kapcsolatot használja a számítógép távoli kezeléséhez.",
+  "systemManaged": "A rendszer kezeli ({manager}). A LordOS megjeleníti, de nem módosítja. Ha átadja a LordOS-nek, a rendszer abbahagyja a beállítását: csak akkor tegye meg, ha nem ezt a kapcsolatot használja a számítógép távoli kezeléséhez.",
   "traffic": "Forgalom",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Kötés",

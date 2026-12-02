@@ -21,7 +21,7 @@
   "status.noAddress": "沒有位址",
   "status.noCable": "網路線未連接",
   "status.off": "關閉",
-  "systemManaged": "由系統（systemd-networkd）管理。LordOS 會顯示它，但不會更改它。如果交由 LordOS 管理，系統就會停止設定它：只有在它不是你用來遠端管理這台電腦的連線時才這樣做。",
+  "systemManaged": "由系統（{manager}）管理。LordOS 會顯示它，但不會更改它。如果交由 LordOS 管理，系統就會停止設定它：只有在它不是你用來遠端管理這台電腦的連線時才這樣做。",
   "traffic": "流量",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "聚合（Bond）",

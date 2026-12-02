@@ -21,7 +21,7 @@
   "status.noAddress": "アドレスなし",
   "status.noCable": "ケーブル未接続",
   "status.off": "オフ",
-  "systemManaged": "システム（systemd-networkd）が管理しています。LordOS は表示するだけで変更はしません。LordOS に管理を任せると、システムはこの接続を構成しなくなります。このコンピュータをリモートで管理するのに使っている接続でない場合にのみ行ってください。",
+  "systemManaged": "システム（{manager}）が管理しています。LordOS は表示するだけで変更はしません。LordOS に管理を任せると、システムはこの接続を構成しなくなります。このコンピュータをリモートで管理するのに使っている接続でない場合にのみ行ってください。",
   "traffic": "トラフィック",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "ボンディング",

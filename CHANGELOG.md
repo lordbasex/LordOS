@@ -901,6 +901,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **Settings → Network says who manages an interface, and the hand-over no longer fails in silence** (#325). An
+  interface that another network manager configures was shown as "managed by the system (systemd-networkd or
+  ifupdown)" whoever it was, and "Hand over to LordOS" only knew how to take one from systemd-networkd: for
+  NetworkManager or ifupdown it wrote networkd's file anyway, waited three seconds and answered "still managed by the
+  system (ifupdown?)". Now lord-netd tells which one holds it (`net/state.c` `net_system_manager`: systemd-networkd,
+  NetworkManager or ifupdown; the interface's state carries `manager`), every refusal names it, and the Network pane
+  shows the hand-over button only where it can work. For NetworkManager and ifupdown it says at once that LordOS can't
+  take the interface from them and what to do (remove the `network-manager` package, or the interface's lines in
+  `/etc/network/interfaces`, and restart). A computer installed from the ISO has none of the three, and no LordOS
+  package brings one: an interface changes hands there when another package installs one of them (apt in a terminal
+  takes Recommends; `network-manager` is one for several desktop apps). New test `net-test managers`, from fixture
+  files of the three managers.
+
 - **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
   (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another
   person's address and bounced). Three things made it possible: the suggestions list opens over the Subject row, so a

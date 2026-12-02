@@ -115,5 +115,22 @@ eq('forwarded ports as incoming lines', forwardedRules([{ proto: 'udp', host: 53
   [{ proto: 'tcp', port: 2222, guest: 22, open: 'this-computer' }, { proto: 'udp', port: 5353, guest: 53, open: 'lan' }]);
 eq('no ports', forwardedRules(undefined), []);
 
+// ---- who manages an interface (#325) ----
+{
+  const { ifManagerName, ifHeldBy } = await import('../../sdk/netmodel.js');
+  eq('networkd: its name, and the hand-over can work', [ifManagerName({ manager: 'networkd' }), ifHeldBy({ manager: 'networkd' })], ['systemd-networkd', '']);
+  eq('NetworkManager: named, and LordOS cannot take it', [ifManagerName({ manager: 'networkmanager' }), ifHeldBy({ manager: 'networkmanager' })], ['NetworkManager', 'heldNetworkManager']);
+  eq('ifupdown: named, and LordOS cannot take it', [ifManagerName({ manager: 'ifupdown' }), ifHeldBy({ manager: 'ifupdown' })], ['ifupdown', 'heldIfupdown']);
+  eq('an older lord-netd says nothing: systemd-networkd, the button stays', [ifManagerName({}), ifHeldBy({}), ifHeldBy(undefined)], ['systemd-networkd', '', '']);
+  eq('an unknown word is not a name', [ifManagerName({ manager: '<b>x' }), ifManagerName({ manager: 'toString' }), ifHeldBy({ manager: 'toString' })], ['systemd-networkd', 'systemd-networkd', '']);
+  const { readFileSync } = await import('node:fs');
+  const pane = readFileSync(new URL('../../apps/settings/Network.jsx', import.meta.url), 'utf8');
+  eq('Settings shows the held text instead of a button that can only fail', /\{sys && heldBy\(i\) \? \(\s*(\/\/[^\n]*\n\s*)*<Section title=\{tr\('network\.config'\)\} footer=\{tr\(`errors\.net\.\$\{heldBy\(i\)\}`, \{ name \}\)\} \/>/.test(pane), true);
+  for (const l of ['en', 'es', 'pt']) {
+    const e = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/errors.json`, import.meta.url), 'utf8'));
+    eq(`${l}: the refusals name the manager`, [e['net.systemManaged'].includes('{manager}'), e['net.stillSystem'].includes('{manager}'), e['net.heldNetworkManager'].includes('NetworkManager'), e['net.heldIfupdown'].includes('/etc/network/interfaces')], [true, true, true, true]);
+  }
+}
+
 console.log(`netmodel-test: ${n} checks, ${bad} failed`);
 process.exit(bad ? 1 : 0);

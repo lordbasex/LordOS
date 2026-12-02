@@ -21,7 +21,7 @@
   "status.noAddress": "Brak adresu",
   "status.noCable": "Kabel odłączony",
   "status.off": "Wyłączony",
-  "systemManaged": "Zarządzany przez system (systemd-networkd). LordOS go pokazuje, ale nie zmienia. Jeśli przekażesz go do LordOS, system przestanie go konfigurować: rób to tylko wtedy, gdy nie jest to połączenie, przez które zdalnie zarządzasz tym komputerem.",
+  "systemManaged": "Zarządzany przez system ({manager}). LordOS go pokazuje, ale nie zmienia. Jeśli przekażesz go do LordOS, system przestanie go konfigurować: rób to tylko wtedy, gdy nie jest to połączenie, przez które zdalnie zarządzasz tym komputerem.",
   "traffic": "Ruch",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Agregacja (bond)",

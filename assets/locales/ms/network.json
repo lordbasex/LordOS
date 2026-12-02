@@ -21,7 +21,7 @@
   "status.noAddress": "Tiada alamat",
   "status.noCable": "Kabel tidak dipasang",
   "status.off": "Mati",
-  "systemManaged": "Diurus oleh sistem (systemd-networkd). LordOS menunjukkannya tetapi tidak mengubahnya. Jika anda menyerahkannya kepada LordOS, sistem berhenti mengkonfigurasikannya: lakukan ini hanya jika ia bukan sambungan yang anda gunakan untuk mengurus komputer ini dari jauh.",
+  "systemManaged": "Diurus oleh sistem ({manager}). LordOS menunjukkannya tetapi tidak mengubahnya. Jika anda menyerahkannya kepada LordOS, sistem berhenti mengkonfigurasikannya: lakukan ini hanya jika ia bukan sambungan yang anda gunakan untuk mengurus komputer ini dari jauh.",
   "traffic": "Trafik",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Ikatan",

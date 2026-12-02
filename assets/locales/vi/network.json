@@ -21,7 +21,7 @@
   "status.noAddress": "Không có địa chỉ",
   "status.noCable": "Đã rút cáp",
   "status.off": "Tắt",
-  "systemManaged": "Do hệ thống quản lý (systemd-networkd). LordOS hiển thị nhưng không thay đổi nó. Nếu bạn giao cho LordOS, hệ thống sẽ ngừng cấu hình nó: chỉ làm vậy nếu đây không phải kết nối bạn dùng để quản lý máy tính này từ xa.",
+  "systemManaged": "Do hệ thống quản lý ({manager}). LordOS hiển thị nhưng không thay đổi nó. Nếu bạn giao cho LordOS, hệ thống sẽ ngừng cấu hình nó: chỉ làm vậy nếu đây không phải kết nối bạn dùng để quản lý máy tính này từ xa.",
   "traffic": "Lưu lượng",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

@@ -21,7 +21,7 @@
   "status.noAddress": "Aucune adresse",
   "status.noCable": "Câble débranché",
   "status.off": "Désactivé",
-  "systemManaged": "Gérée par le système (systemd-networkd). LordOS l’affiche mais ne la modifie pas. Si vous la confiez à LordOS, le système cesse de la configurer : ne le faites que si ce n’est pas la connexion que vous utilisez pour administrer cet ordinateur à distance.",
+  "systemManaged": "Gérée par le système ({manager}). LordOS l’affiche mais ne la modifie pas. Si vous la confiez à LordOS, le système cesse de la configurer : ne le faites que si ce n’est pas la connexion que vous utilisez pour administrer cet ordinateur à distance.",
   "traffic": "Trafic",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Agrégat",

@@ -98,7 +98,13 @@ int  kv_get(const char *text, const char *key, int idx, char *out, size_t n);
 
 /* ---- system ---- */
 
-int  managed_by_system(const char *ifname);     /* systemd-networkd or ifupdown manage it */
+int  managed_by_system(const char *ifname);     /* systemd-networkd, NetworkManager or ifupdown manage it */
+/* which one (issue #325): the hand-over and every refusal name it instead of guessing */
+enum { NET_MGR_NONE, NET_MGR_LOOPBACK, NET_MGR_NETWORKD, NET_MGR_NETWORKMANAGER, NET_MGR_IFUPDOWN };
+int  net_system_manager(const char *ifname);
+int  net_system_manager_at(const char *root, int ifindex, const char *ifname);   /* under a root of fixture files (tests) */
+const char *net_manager_name(int m);            /* "systemd-networkd", "NetworkManager", "ifupdown", or "" */
+const char *net_manager_word(int m);            /* "networkd", "networkmanager", "ifupdown", "loopback", or "" */
 int  resolved_active(void);
 /* DNS of an interface (systemd-resolved with resolvectl, or /etc/resolv.conf). domain "~." = everything. */
 /* mode: DNS_PLAIN doesn't touch resolved's "default-route" (DHCP, static); DNS_FULL (full

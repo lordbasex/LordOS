@@ -83,8 +83,11 @@ static int is_physical(const char *ifname) {
 
 static int check_if(const char *ifname, int must_be_free) {
     if (!valid_ifname(ifname) || !rt_ifindex(ifname)) { admin_err("net.unknownInterface", "name", ifname, NULL); return -1; }
-    if (must_be_free && managed_by_system(ifname)) {
-        admin_err("net.systemManaged", "name", ifname, NULL);
+    int mgr = must_be_free ? net_system_manager(ifname) : NET_MGR_NONE;
+    if (mgr == NET_MGR_LOOPBACK) { admin_err("net.unknownInterface", "name", ifname, NULL); return -1; }     /* never one to configure */
+    if (mgr != NET_MGR_NONE) {
+        /* names who holds it (#325): "the system" alone left the person guessing what to hand over */
+        admin_err("net.systemManaged", "name", ifname, "manager", net_manager_name(mgr), NULL);
         return -1;
     }
     return 0;
@@ -517,11 +520,18 @@ void net_act_config(const AdminReq *r, const char *arg, size_t len) {
     free(copy);
 }
 
-/* systemd-networkd stops managing it with a .network that marks it Unmanaged. */
+/* Hands an interface the system manages to LordOS. Only systemd-networkd can be told to let go from here (a .network
+ * that marks it Unmanaged). NetworkManager and ifupdown keep theirs in their own files, which this action doesn't
+ * write: it answers at once with who holds the interface and what the person can do (issue #325: before, it wrote
+ * networkd's file anyway, waited three seconds and said "ifupdown?" whoever it was). */
 void net_act_manage(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)len;
     if (check_if(arg, 0)) return;
-    if (!managed_by_system(arg)) { admin_ok("net.alreadyLordos", "name", arg, NULL); return; }
+    int mgr = net_system_manager(arg);
+    if (mgr == NET_MGR_NONE) { admin_ok("net.alreadyLordos", "name", arg, NULL); return; }
+    if (mgr == NET_MGR_NETWORKMANAGER) { admin_err("net.heldNetworkManager", "name", arg, NULL); return; }
+    if (mgr == NET_MGR_IFUPDOWN) { admin_err("net.heldIfupdown", "name", arg, NULL); return; }
+    if (mgr != NET_MGR_NETWORKD) { admin_err("net.unknownInterface", "name", arg, NULL); return; }      /* lo */
     char path[160];
     snprintf(path, sizeof path, "/etc/systemd/network/00-lordos-%s.network", arg);
     char body[200];
@@ -530,8 +540,17 @@ void net_act_manage(const AdminReq *r, const char *arg, size_t len) {
     char out[256];
     const char *argv[] = { NETWORKCTL, "reload", NULL };
     if (access(NETWORKCTL, X_OK) == 0) admin_run_capture(argv, out, sizeof out);
-    for (int i = 0; i < 30 && managed_by_system(arg); i++) usleep(100000);
-    if (managed_by_system(arg)) { unlink(path); admin_run_capture(argv, out, sizeof out); admin_err("net.stillSystem", "name", arg, NULL); return; }
+    for (int i = 0; i < 30 && net_system_manager(arg) == NET_MGR_NETWORKD; i++) usleep(100000);
+    mgr = net_system_manager(arg);
+    if (mgr == NET_MGR_NETWORKD) {
+        unlink(path);
+        admin_run_capture(argv, out, sizeof out);
+        admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL);
+        return;
+    }
+    /* networkd let go and another manager shows behind it: say so instead of starting a second DHCP client */
+    if (mgr == NET_MGR_NETWORKMANAGER) { admin_err("net.heldNetworkManager", "name", arg, NULL); return; }
+    if (mgr == NET_MGR_IFUPDOWN) { admin_err("net.heldIfupdown", "name", arg, NULL); return; }
     int fd = nl_open(NETLINK_ROUTE, 0);
     if (fd >= 0) { rt_addr_flush(fd, rt_ifindex(arg), AF_INET); close(fd); }
     char *t = load_if_conf(arg);

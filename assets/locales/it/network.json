@@ -21,7 +21,7 @@
   "status.noAddress": "Nessun indirizzo",
   "status.noCable": "Cavo scollegato",
   "status.off": "Disattivata",
-  "systemManaged": "Gestita dal sistema (systemd-networkd). LordOS la mostra ma non la modifica. Se la affidi a LordOS, il sistema smette di configurarla: fallo solo se non è la connessione che usi per gestire questo computer da remoto.",
+  "systemManaged": "Gestita dal sistema ({manager}). LordOS la mostra ma non la modifica. Se la affidi a LordOS, il sistema smette di configurarla: fallo solo se non è la connessione che usi per gestire questo computer da remoto.",
   "traffic": "Traffico",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

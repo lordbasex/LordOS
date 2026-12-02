@@ -21,7 +21,7 @@
   "status.noAddress": "주소 없음",
   "status.noCable": "케이블 연결 안 됨",
   "status.off": "끔",
-  "systemManaged": "시스템(systemd-networkd)이 관리합니다. LordOS는 표시만 하고 변경하지 않습니다. LordOS에 맡기면 시스템은 더 이상 구성하지 않습니다. 이 컴퓨터를 원격으로 관리하는 데 사용하는 연결이 아닌 경우에만 그렇게 하십시오.",
+  "systemManaged": "시스템({manager})이 관리합니다. LordOS는 표시만 하고 변경하지 않습니다. LordOS에 맡기면 시스템은 더 이상 구성하지 않습니다. 이 컴퓨터를 원격으로 관리하는 데 사용하는 연결이 아닌 경우에만 그렇게 하십시오.",
   "traffic": "트래픽",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "본드",
