@@ -182,12 +182,40 @@ For those who boot to a text console and start the desktop by hand:
   administrator's actions, the keyring unlocked, Lock Screen, the apps' cgroups and firewall. The next boot is text
   mode again while the choice stays.
 - **Without lord-sessiond** (`lordos.service` stopped or disabled), or with `startlordos --standalone`, lord-server runs
-  as you on that console (log: `~/.cache/lordos/startlordos.log`); Log Out or Ctrl+Alt+Backspace brings the console
-  back, and Ctrl+Alt+F1…F12 work (lord-server keeps its own console in `VT_PROCESS` mode). With no lord-sessiond behind
-  it there is no Lock Screen, no Switch User, no administrator's actions and no per-app cgroups; Settings → Users says
-  how to leave text mode then (`sudo rm /etc/lordos/text-mode`).
+  as you on that console (log: `~/.cache/lordos/startlordos.log`), its card and input taken from logind ("Without
+  lord-sessiond: logind" below); Log Out or Ctrl+Alt+Backspace brings the console back, and Ctrl+Alt+F1…F12 work
+  (logind switches). With no lord-sessiond behind it there is no Lock Screen, no Switch User, no administrator's
+  actions and no per-app cgroups; Settings → Users says how to leave text mode then (`sudo rm /etc/lordos/text-mode`).
 - Those who want the name `startx`: `alias startx=startlordos` in `~/.bashrc` (a `startx` from the xinit package
   would be X11's).
+
+### Without lord-sessiond: logind
+
+A lord-server that shows itself without lord-sessiond (startlordos `--standalone`, a developer's build, or a
+display manager's session entry on another distribution) takes the card and the input from **systemd-logind**, as
+KWin, Mutter and wlroots do (`hw/logind.c`). It used to open `/dev/dri/card*` and `/dev/input/event*` itself, which
+needs root, or the person in the `input` group: then any program of theirs can read every key typed, in any session.
+
+- **Taking them:** `GetSessionByPID` (this process's session) → `TakeControl(false)` (never a session another
+  compositor controls) → `TakeDevice` for the card and each `/dev/input/event*`. logind opens them as root and hands
+  over fds; the card is already DRM master. They go to `display_attach`, the path lord-sessiond's lent monitor takes,
+  so the session starts with its frame in memory and shows itself when the card comes.
+- **Leaving and coming back:** `PauseDevice` for the card (another console, or Switch User in the display manager)
+  leaves the screen (`display_detach`) and answers `PauseDeviceComplete` for a `pause`; logind revokes the input and
+  drops DRM master itself. `ResumeDevice` brings fresh fds: the card's shows the session again, with the inputs
+  resumed before it, and those resumed after it are added; a keyboard plugged in meanwhile is taken then too.
+- **Ctrl+Alt+F1…F12** asks logind (`Seat.SwitchTo` on `seat/self`), which keeps the console in graphics mode and
+  pauses our devices first; lord-server no longer sets `VT_PROCESS` itself.
+- **fds on the system bus:** only replies to our own calls, and `ResumeDevice` from logind's unique name on our
+  session's path (`sysbus_signal_fds`); every other signal's fds are dropped, as before.
+- **Not root:** the session user is the one running lord-server (before, only `--user` or `SUDO_USER` set it, so a
+  session started as the person made no X socket and X11 apps never opened). The administration helper needs root,
+  so it is there only when lord-server starts with sudo.
+- **`LORD_LOGIND=0`:** the old way (the devices opened directly, `VT_PROCESS`), for a system without logind.
+- **Checked** on CachyOS (systemd-logind, Intel Meteor Lake, a 2880×1800 eDP panel and a 2560×1440 HDMI monitor,
+  26 input nodes), started from a text console and as a session entry in SDDM, with the person **not** in the
+  `input` group: the card and the input come from logind, Ctrl+Alt+F2 to another session and back pauses and
+  resumes them, Xwayland and X11 apps open, Ctrl+Alt+Backspace ends the session.
 
 ### No usable display driver
 

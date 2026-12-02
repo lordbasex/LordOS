@@ -33,6 +33,9 @@ void sysbus_on_call(SbCall fn);
 /* Watch a well-known name: fn is called with its current owner (GetNameOwner) and on every
  * NameOwnerChanged. */
 void sysbus_watch_name(const char *name, SbOwner fn);
+/* Signals bring no fds (dropped), except this one: from that unique name, on that path, with that member (logind's
+ * ResumeDevice for our session, hw/logind.c). The handler dups what it keeps. NULLs: none again. */
+void sysbus_signal_fds(const char *sender, const char *path, const char *member);
 
 /* Reading helpers over a validated body. */
 int16_t  sb_i16(DRd *r);

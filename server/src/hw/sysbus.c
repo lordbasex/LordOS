@@ -6,7 +6,7 @@
 #include <string.h>
 
 #define MAX_PENDING 64
-#define MAX_HANDLERS 8                  /* bt, ppd, timedate, sleeplock, logindlock and lid today */
+#define MAX_HANDLERS 8                  /* bt, ppd, timedate, sleeplock, logindlock, lid and logind today */
 #define MAX_WATCH 8                     /* BlueZ, two power-profiles names, polkit and logind (three times) today */
 
 typedef struct { uint32_t serial; SbReply cb; void *ctx; } Pending;
@@ -19,6 +19,19 @@ static SbSignal signals[MAX_HANDLERS];
 static SbCall calls[MAX_HANDLERS];
 static Watch watches[MAX_WATCH];
 static int nsig, ncall, nwatch;
+/* the one signal that may bring fds (logind's ResumeDevice for our session, hw/logind.c): sender, path, member */
+static char fd_sender[128], fd_path[256], fd_member[32];
+
+void sysbus_signal_fds(const char *sender, const char *path, const char *member) {
+    snprintf(fd_sender, sizeof fd_sender, "%s", sender ? sender : "");
+    snprintf(fd_path, sizeof fd_path, "%s", path ? path : "");
+    snprintf(fd_member, sizeof fd_member, "%s", member ? member : "");
+}
+
+static int fds_allowed(const DMsg *m) {
+    return m->type == DBUS_SIGNAL && fd_sender[0] && fd_path[0] && fd_member[0] && m->sender && m->path && m->member &&
+           !strcmp(m->sender, fd_sender) && !strcmp(m->path, fd_path) && !strcmp(m->member, fd_member);
+}
 
 int sysbus_up(void) { return up; }
 int sysbus_fd(void) { return up ? conn.fd : -1; }
@@ -123,7 +136,8 @@ static void lost(void) {
 }
 
 static void handle(DMsg *m) {
-    if (m->type != DBUS_RETURN) dbus_msg_drop_fds(m);  /* only a reply to our own call may bring fds */
+    /* only a reply to our own call may bring fds, and the one signal allowed (sysbus_signal_fds) */
+    if (m->type != DBUS_RETURN && !fds_allowed(m)) dbus_msg_drop_fds(m);
     if (m->type == DBUS_RETURN || m->type == DBUS_ERROR) {
         for (int i = 0; i < MAX_PENDING; i++)
             if (pending[i].serial && pending[i].serial == m->reply_serial) {

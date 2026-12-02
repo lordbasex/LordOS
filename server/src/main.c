@@ -99,6 +99,7 @@
 #include "hw/pkagent.h"
 #include "hw/sleeplock.h"
 #include "hw/logindlock.h"
+#include "hw/logind.h"
 #include "hw/modes.h"
 #include "hw/uevent.h"
 #include "ui/js_hw.h"
@@ -1615,6 +1616,7 @@ static void display_detach(void) {
 static int vt_tty = -1, vt_sfd = -1, vt_away;
 static char vt_card[64];
 static void vt_request(int n) {
+    if (logind_active()) { logind_switch_to(n); return; }   /* logind switches, pausing our devices first */
     if (vt_tty < 0) {
         char j[48];
         snprintf(j, sizeof j, "{\"a\":\"vt\",\"n\":%d}", n);
@@ -1649,6 +1651,21 @@ static void vt_signal(Server *s) {
         }
     }
 }
+
+/* A standalone session through logind (hw/logind.c, docs/SESSIONS.md "Without lord-sessiond: logind"): the card and
+ * the input come as fds and go when logind pauses them, the same way lord-sessiond lends them (display_attach,
+ * display_detach); logind keeps the console in graphics mode and switches it. LORD_LOGIND=0: the old way (open the
+ * devices ourselves, VT_PROCESS), which needs root or the input group. */
+static int logind_mode;
+static char logind_card[64];
+static void logind_attach(const int *fds, int n) { display_attach(fds, n, 0); }
+static void logind_detach(void) { display_detach(); }
+static void logind_inputs(const int *fds, int n) { remote_input_add(fds, n); }
+static void logind_failed(const char *why) {
+    fprintf(stderr, "lord-server: logind gave no card or input (%s); start with LORD_LOGIND=0 as root or in the input group\n", why);
+    kill(getpid(), SIGTERM);            /* nothing can be shown: the session ends, the console comes back */
+}
+static const LogindHost logind_host = { logind_attach, logind_detach, logind_inputs, logind_failed };
 
 /* Ctrl and Alt as the kernel has them on one keyboard right now (EVIOCGKEY); 0 when it can't be asked */
 /* the community themes' watchdog (community_watch, below): Ctrl+Alt+Shift+Backspace sets rescue */
@@ -3664,6 +3681,15 @@ int main(int argc, char **argv) {
     for (int i = 0; i < OUT_MAX; i++) { s.out[i].kms.fd = -1; s.out[i].gpu = -1; }
     s.cap.kms.fd = -1;
     s.cap.gpu = -1;
+    /* a standalone session on a screen: the card and the input through logind (hw/logind.c), once the system bus is
+     * up; until then the frame is in memory, as a session lord-sessiond hasn't lent the monitor to yet */
+    if (!s.headless && !s.greeter && !(getenv("LORD_LOGIND") && !strcmp(getenv("LORD_LOGIND"), "0"))) {
+        if (card) snprintf(logind_card, sizeof logind_card, "%s", card);
+        else drm_pick_card(logind_card, sizeof logind_card);
+        logind_mode = 1;
+        s.headless = 1;
+        if (s.W <= 0 || s.H <= 0) { s.W = 1280; s.H = 800; }
+    }
     if (s.headless) {
         int w = s.W, h = s.H;
         s.W = s.H = 0;
@@ -3705,11 +3731,19 @@ int main(int argc, char **argv) {
     /* Privileged helper (a closed set of actions: region, time zone, language packs). The
      * login screen has none: what needs root is done by lord-sessiond. */
     const char *session_user = s.greeter ? NULL : user ? user : getenv("SUDO_USER");
-    if (session_user && admin_start(session_user)) fprintf(stderr, "lord-server: no administration helper\n");
+    /* started as the person, not as root (a standalone session through logind): the session is theirs. Without this
+     * no X socket was made (xwl_init) and X11 apps never opened; the admin helper needs root, so none then */
+    static char self_name[64];
+    if (!session_user && !s.greeter && geteuid() != 0) {
+        struct passwd *pw = getpwuid(getuid());
+        if (pw && pw->pw_name && strlen(pw->pw_name) < sizeof self_name) { snprintf(self_name, sizeof self_name, "%s", pw->pw_name); session_user = self_name; }
+    }
+    if (session_user && geteuid() != 0) fprintf(stderr, "lord-server: running as %s, without the administration helper (start with sudo for it)\n", session_user);
+    else if (session_user && admin_start(session_user)) fprintf(stderr, "lord-server: no administration helper\n");
     /* LordOS networking: with lord-sessiond the network belongs to the system (lord-netd brings it
      * up at boot) and net-restore only confirms; without it (a standalone lord-server) this
      * session's helper brings it up (see net_act_restore and docs/NETWORK.md) */
-    else if (session_user) admin_send("net-restore", "", 0);
+    else if (session_user && geteuid() == 0) admin_send("net-restore", "", 0);
     int ok = drop_privileges(user) == 0;
     /* the log folder (lordlog.h): /var/log/lordos/users/<user>, which lord-sessiond made at login, or
      * ~/.cache/lordos; worked out once, here, before anything forks a child that opens a log */
@@ -3721,7 +3755,7 @@ int main(int argc, char **argv) {
         if (nofile_raise(&nf0, &nf1)) fprintf(stderr, "lord-server: the open files' limit stays at %llu\n", (unsigned long long)nf0);
         else if (nf1 != nf0) fprintf(stderr, "lord-server: open files allowed: %llu (was %llu)\n", (unsigned long long)nf1, (unsigned long long)nf0);
     }
-    if (ok && s.headless && getenv("HOME")) {
+    if (ok && s.headless && !logind_mode && getenv("HOME")) {
         /* no terminal: stderr is stamped into compositor.log and shell.log there, the previous
          * session's kept as .prev (a small lord-log child; it outlives a crash, so nothing written is lost) */
         if (lordlog_session_start()) fprintf(stderr, "lord-server: no session log\n");
@@ -3739,6 +3773,10 @@ int main(int argc, char **argv) {
     /* the login screen too, without the bus: its DRM uevents bring a monitor plugged in after boot
      * (a card parked by display_attach) and the other displays */
     if (ok) hw_start(&hw_host, !s.greeter);
+    if (ok && logind_mode && logind_start(logind_card, &logind_host)) {
+        fprintf(stderr, "lord-server: no logind (system bus) to take %s from; start with LORD_LOGIND=0 as root or in the input group\n", logind_card);
+        return 1;
+    }
     if (ok && !s.headless) { display_take_resync(); outputs_apply(&s); }   /* every display, the GPU if it can */
     {
         struct stat st;
