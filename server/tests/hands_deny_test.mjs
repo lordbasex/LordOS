@@ -36,8 +36,8 @@ yes('Sharing, Flatpak, Updates and Session are never lent', ['sharing', 'flatpak
 yes('an ordinary page and app: no handsDeny', settingsPageDeny('appearance') === undefined && appDeny('notes') === undefined);
 // (security scan 0.8.9.6.2, F4) the whole content column of a person-only page, its header included, and Cloud's sheets
 yes('a person-only page: the whole content column is handsDeny (header too)', /<View handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} style=\{\{ flex: 1, minWidth: 0 \}\}>\s*<View style=\{\{ height: 48/.test(settingsSrc));
-yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{denied\} \/>/.test(settingsSrc) &&
-  /<View handsDeny=\{handsDeny \|\| undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
+yes('Cloud\'s sheets are handsDeny never with the page (a sign-in, the recovery kit)', /<CloudSheets handsDeny=\{denied\} \/>/.test(settingsSrc) &&
+  /<View handsDeny=\{handsDeny \? 'never' : undefined\} handsSurface=\{handsDeny \? 'settings:cloud' : undefined\} style=\{\{ position: 'absolute'/.test(readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8')));
 {
   const cloudSrc = readFileSync(`${root}apps/settings/Cloud.jsx`, 'utf8');
   const fn = (name) => cloudSrc.slice(cloudSrc.indexOf(`function ${name}(`), cloudSrc.indexOf('\n}\n', cloudSrc.indexOf(`function ${name}(`)));
@@ -49,8 +49,8 @@ yes('Cloud\'s sheets are handsDeny with the page', /<CloudSheets handsDeny=\{den
 // (F3) Mail's account setup, certificate and password sheets
 {   // every sheet in Mail's setup (account, certificate, password, Microsoft sign-in…) is handsDeny, and there are at least 7
   const src = readFileSync(`${root}apps/mail/Setup.jsx`, 'utf8');
-  const all = (src.match(/<Sheet\b/g) || []).length, denied = (src.match(/<Sheet( width=\{\d+\})? handsDeny>/g) || []).length;
-  yes('Mail\'s setup sheets are handsDeny', all >= 7 && denied === all);
+  const all = (src.match(/<Sheet\b/g) || []).length, denied = (src.match(/<Sheet( width=\{\d+\})? handsDeny="never">/g) || []).length;
+  yes('Mail\'s setup sheets are handsDeny never (a sign-in: no Hands level opens them)', all >= 7 && denied === all);
 }
 {   // (Mail roadmap stage 1) Mail's Settings window: Accounts and Privacy & security are the person's own, as the accounts panel
   const src = readFileSync(`${root}apps/mail/Settings.jsx`, 'utf8');
@@ -78,8 +78,8 @@ yes('Settings → AI → Hands is handsDeny never (its levels and its log too)',
 }
 // the person-only controls outside the denied pages and apps (security scan F1, F5)
 const has = (f, re) => re.test(readFileSync(`${root}${f}`, 'utf8'));
-yes('the Terminal\'s Passwords bar is handsDeny', has('apps/terminal/SecretBar.jsx', /<View handsDeny style/));
-yes('the Terminal\'s save-to-Passwords bar is handsDeny', has('apps/terminal/SaveBar.jsx', /<View handsDeny style/));
+yes('the Terminal\'s Passwords bar is handsDeny never', has('apps/terminal/SecretBar.jsx', /<View handsDeny="never" style/));
+yes('the Terminal\'s save-to-Passwords bar is handsDeny never', has('apps/terminal/SaveBar.jsx', /<View handsDeny="never" style/));
 yes('Monitor\'s per-app firewall switch is handsDeny', has('apps/monitor/Network.jsx', /<View handsDeny onClick=\{\(e\) => \{ e\.stopPropagation\(\); flip\(\); \}\}/));
 yes('the firewall rule sheet is handsDeny', (readFileSync(`${root}apps/monitor/RuleSheet.jsx`, 'utf8').match(/<View handsDeny/g) || []).length === 2);
 yes('the blocklists are handsDeny', has('apps/monitor/Blocklists.jsx', /<View handsDeny style/));
