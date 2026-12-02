@@ -93,5 +93,7 @@
   "settings.logHint": "ایجنٹ کا ہر عمل یہاں درج ہوتا ہے: کس نے، کیا، کہاں اور کیسے ختم ہوا۔ جو ٹائپ کیا گیا وہ کبھی درج نہیں ہوتا۔",
   "settings.logEmpty": "ابھی تک کوئی عمل درج نہیں ہوا۔",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "سب",
+  "settings.logYou": "آپ"
 }

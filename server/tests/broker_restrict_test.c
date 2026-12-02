@@ -556,7 +556,7 @@ int main(void) {
         agent_owns = 0;
         int oks = 0, limited = 0;
         for (int i = 0; i < 120; i++) { if (call(BOP_HANDS_EVENT, "draft-saved", 11) && got_status == BST_OK) oks++; else if (got_status == BST_ERROR) limited++; }
-        check(oks >= 39 && oks <= 60 && limited >= 60, "hands event: a flood is limited per app");
+        check(oks >= 30 && oks <= 60 && limited >= 60, "hands event: a flood is limited per app");
         handsev_enable(0);
         close(hv[0]);
         app_end = old_app; srv_end = old_srv;

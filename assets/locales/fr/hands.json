@@ -93,5 +93,7 @@
   "settings.logHint": "Chaque action d'un agent est consignée ici : qui, quoi, où et comment elle s'est terminée. Jamais ce qui a été saisi.",
   "settings.logEmpty": "Aucune action consignée pour l'instant.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Tous",
+  "settings.logYou": "Vous"
 }

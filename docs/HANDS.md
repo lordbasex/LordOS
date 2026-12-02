@@ -47,6 +47,7 @@ MCP server over stdio; each tool is one or two calls to lord-server's `org.lordo
 | `find` | `find(window_id, query)` | words matched against roles, names and values; the best lines with their refs, or `No matches for "<query>"` (never a bare `done`; `read_app_log` likewise says `No log lines`) |
 | `computer` | `computer(action, …, mode)` | `screenshot` (`display`, `display:<id>`, `window:<id>`), `left_click`, `right_click`, `middle_click`, `double_click`, `triple_click`, `hover` (at a `ref` or a `coordinate`), `left_click_drag` (`start_coordinate` → `coordinate`), `type` (`text`), `key` (`text`: `ctrl+s`, `Return`, `ctrl+a Delete`, the keypad's `KP_0`…`KP_9`, `KP_Add`, `KP_Subtract`, `KP_Multiply`, `KP_Divide`, `KP_Decimal`, `KP_Enter`, `Num_Lock`; `repeat`), `scroll` (`scroll_direction`, `scroll_amount`), `zoom` (`region` [x0, y0, x1, y1]); `save` on `screenshot` and `zoom` (below), `wait` (`duration`, at most 10 s); `mode` `human` or `machine` for this call (below) |
 | `form_input` | `set_value(ref, value, mode)` | a text field or area, a checkbox or switch, a pop-up (`combobox`) or a segmented control (by an option's value or label: exact, then ignoring case and accents, then the one label it starts; never a disabled option), a slider; never a password field |
+| — | `events(after, wait, max)` | what happened on the desktop since the last call, as closed words with no content (below, "Events"); with `wait` (at most 10 s) it returns as soon as an event comes: the way to wait for a window or a dialog without a screenshot |
 | — | `hands_mode(mode)` | `human`, `machine` or `default` for the rest of the session (also `lordos-mcp --mode human\|machine`) |
 | — | `handoff(message, window_id, detect, timeout, point_ref, point_coordinate, picture, grant)` | passes the turn to the person for a step only they may do (a sign-in, a password, a person-only page or dialog, a final button) and blocks until it ends: `done`, `granted`, `detected`, `stopped` or `timeout`; marks the control to press, shows the steps and a picture, and can ask the person to lend a person-only window (below, "Passing the turn" and "Preparing a window") |
 | `read_console_messages` | `read_app_log(app, pattern, max_lines)` | an app's own log: its file in the session's log folder (`apps/<app>.log`, a web app's `web/<app>-*.log`), else its lines of `shell.log`, through `lord.logs` (the Logs app's own access rules) |
@@ -478,6 +479,13 @@ at 256 KiB the file becomes `actions.log.1` and a new one starts. The folder is 
 `fsops_readable`, so no `lord.fs` call reads, changes or deletes it (Files, the editor, an agent through either). The
 person reads it in Settings → AI → Hands (`lord.hands.log`, refused to an agent's input), a page no level opens.
 
+The person's own doing is in the same log, so it reads as one story: `person hands on`, `person hands off`,
+`person hands stopped <stop|panic|locked|failed>` (only when an agent was connected) and `person hands level <agent>
+<level>` (a ceiling changed in Settings). Settings → AI → Hands shows the log as rows (local time, who, what; a line that
+didn't end in `ok` in red) with a filter by agent; the person's own lines stay in every view. An `events` call that
+returned events is a line (`… events read ok`); a look that found nothing is not (lordos-mcp's `wait` asks four times a
+second). No bus method, MCP tool or `lord.fs` call gives the log to an agent.
+
 ### What levels don't cover
 
 - **Who the agent is** comes from the name the connection reports. A program of the person's account that calls itself
@@ -490,6 +498,75 @@ person reads it in Settings → AI → Hands (`lord.hands.log`, refused to an ag
 - **Linux apps other than terminals** are `write`: LordOS can't tell what a click inside one does.
 - **An isolated app's person-only surface at `full`** is not counted as `danger` (lord-server knows its box, not the
   control's flags), though it is logged; while one of its password fields shows, every key into that app is refused.
+
+## Events
+
+Step 4 of the Hands plan (approved by the maintainer on 2026-12-01). An agent used to find out what happened by taking
+a screenshot or reading a tree again. Events tell it in a few bytes: "a window opened", "the dialog closed". They
+complement the tree and never replace it: an event says that something happened, never what a window shows.
+
+### The rules every event follows
+
+- **Only while Hands is on.** `hands_serve` turns the ring on (`handsev_enable`), turning Hands off empties it. Nothing
+  about the desktop is recorded while Hands is off, and the shell doesn't even look (its watcher runs only while Hands is
+  on and an agent is connected).
+- **No content.** An event is `{seq, t, src, kind[, app][, win][, detail]}`: a source (`hands`, `desktop`, or an app's id
+  for its own events), a kind from that source's closed vocabulary, the app's and the window's ids as `windows_context`
+  gives them, and a detail of closed words and numbers (`key=value,key=value`). `handsev_emit` refuses any byte outside
+  `[a-z0-9._:-]` in a source or a kind, outside that plus `= ,` and a space in a detail, and outside
+  `[A-Za-z0-9._:#@+-]` in an id; it never cuts or cleans, it refuses. A window's title, a notification's words, a
+  dialog's text, a sender or a subject can't be put in one, whatever a producer does. The desktop's kinds are checked
+  again against lord-server's own list (`hands_desktop_event`), so the shell can't invent one.
+- **Nothing from inside a person-only place.** A window of a person-only app or a protected window is told to open,
+  close and take the focus, exactly as `windows_context` already lists it; its dialogs and sheets are not told. A dialog
+  only the person answers says `person-only=1` and nothing else.
+- **An allowlist filters them.** With Settings → AI → Hands limited to some apps, an agent is told Hands' own events,
+  the desktop's that name no app, and those of the allowed apps; the rest are skipped and not counted as missed.
+- **Bounded.** A ring of 256 events (`HANDSEV_RING`); older ones are dropped and counted in `missed`. The shell tells at
+  most 48 events per look. Sequence numbers only grow and are never reused in a session.
+
+### The vocabulary
+
+| Source | Kind | Detail | Told by |
+|---|---|---|---|
+| `hands` | `on` | | `hands_serve` |
+| `hands` | `agent-connected`, `agent-left` | `agent=claude\|lumo\|other` | the person's Allow, the connection's end |
+| `hands` | `stopped` | `why=stop\|panic\|locked\|off\|failed` | `hands_stop` |
+| `hands` | `level-changed` | `agent=…,level=readonly\|safe\|approve\|full` | the person's change of a ceiling |
+| `hands` | `approval-asked` | `agent=…` | an `approve`-level call waits for the person |
+| `hands` | `approval-answered` | `answer=yes\|no\|stopped` | their answer, the limit, Stop |
+| `hands` | `turn-started` | `agent=…` | `handoff` |
+| `hands` | `turn-ended` | `result=done\|detected\|granted\|timeout\|stopped…` | the turn's end |
+| `hands` | `window-lent` (`win`), `window-returned` | `why=revoked\|timeout\|gone\|replaced\|stopped…` | a lent window |
+| `desktop` | `window-opened` (`app`, `win`) | `kind=native\|linux\|package` | the shell |
+| `desktop` | `window-closed`, `window-focused`, `window-minimized`, `window-restored` (`app`, `win`) | | the shell |
+| `desktop` | `dialog-opened`, `dialog-closed` (`app`, `win`, or `of=desktop`) | `person-only=1` | the shell's dialog stack |
+| `desktop` | `sheet-opened`, `sheet-closed` (`app`, `win`) | | the window's sheets |
+| `desktop` | `prompt-shown`, `prompt-gone` | | something is in the system band (a permission, password or Hands prompt: black in a screenshot, as before) |
+| `desktop` | `notification` (`app` when its id can be said) | | a banner came on screen |
+| an app's id | that app's own closed words | closed words | step 5 (Mail first), through the broker |
+
+Not told on purpose: titles; what a dialog asks; a notification's title, text or buttons; which person-only Settings page
+is open; anything of the Passwords app beyond its window; key presses, pointer moves or the clipboard; the lock screen
+(locking stops every agent, so there is no one to tell); a banner under Do Not Disturb. An event is not emitted for a
+window whose id is not an id.
+
+### Reading them
+
+`org.lordos.Hands1.Events(t after, u max) → s` (risk `read`, offered at every level, rate-limited with the other reads,
+refused like them before the grant, after Stop and during the person's turn) answers
+
+    {"events":[{"seq":41,"t":123456,"src":"desktop","kind":"window-opened","app":"files","win":"files","detail":"kind=native"}],
+     "last":41,"missed":0,"more":false}
+
+`after` 0 gives all the ring holds; `max` 0 means 100 (the most one call returns; `more` says there are others). The MCP
+tool `events(after, wait, max)` remembers the last number it was given, so a bare `events` continues from there. With
+`wait` (seconds, at most 10) lordos-mcp asks again every 250 ms until an event comes or the time is up; lord-server keeps
+no call waiting. `missed` > 0 means the agent should look at the desktop again.
+
+The shell's side is `sdk/handseventsmodel.js` (pure: two looks at the desktop to a list of events) and the watcher in
+`sdk/hands.jsx`, which takes a look every 300 ms and at each change of the windows, the dialog stack and the banners,
+and gives each event to lord-server through `lord.hands.event(kind, detail, app, win)` (desktop context only).
 
 ## Security model
 
@@ -743,6 +820,15 @@ vocabulary, per app, in one table (`server/src/hands/handsapp.c` `APPS`):
 - **The detail** may only use that kind's keys, each once, at most four; a value is a number within the key's bound or
   one of the key's closed words. A sender, a subject, an address, a file or folder name, a server's error text or typed
   text has nowhere to go. `handsev_emit`'s alphabet (`[a-z0-9._:=,-]`) is checked after, as the last line.
+- **Who caused it** (`by`): a kind that reports a change someone caused has the key `by`, one of `person`, `rule`,
+  `lumo`, `hands`. The app says `person` (the person's own action), `rule` (Mail: an arrival rule, a snooze waking) or
+  `lumo` (Mail: Lumo's labelling and its commands), from the real code path, and leaves it out when it can't tell (a
+  draft saved by itself, a compose window, a message the server took later). `hands` is never the app's to say: an app
+  that sends `by=hands` is refused. lord-server stamps it: when an AI agent's input is the last input
+  (`hands_agent_owns_input`, the same notion that refuses the person-only natives) `by=person` is recorded as
+  `by=hands`, and a kind that has `by` but came without it gets `by=hands`; `rule` and `lumo` keep their word. A closed
+  word, never an id. It is decided at the moment the event is told, so a change the person began that ends after the
+  agent's next input is recorded as `hands`.
 - **Rate**: 20 events a second per app (40 at once); more are refused.
 - **Hands off**: the event is dropped before anything is looked at, the app is answered `off`, and the SDK's sender
   (`sdk/handsevent.js` `handsEvent`) sends nothing more for two seconds.
@@ -763,7 +849,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `sync-started` | `acct` 0–63 | an account began to synchronize |
 | `sync-finished` | `acct` 0–63 | that synchronization ended well |
 | `sync-failed` | `acct` 0–63; `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | an account went offline, needs its sign-in again, or its certificate was refused |
-| `sync-requested` | — | the person or the agent asked for a sync (Mail → Synchronize) |
+| `sync-requested` | `by` | the person or the agent asked for a sync (Mail → Synchronize) |
 | `new-mail` | `acct` 0–63; `count` 0–9999; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | new messages arrived |
 | `view-changed` | `view` `folder`, `unified`, `search`, `scheduled`, `tray`, `other`; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | the list shows another source |
 | `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read (once per source and reload, not per scroll) |
@@ -771,20 +857,20 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `search-finished` | `count` 0–999999 | a search ended, with how many messages |
 | `message-opened` | `attachments` 0–999; `safety` `none`, `caution`, `danger` | the reading pane shows a message |
 | `open-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | a message could not be opened |
-| `messages-moved` | `count` 0–9999; `to` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | messages left their folder for another (Archive and Junk are moves) |
-| `messages-deleted` | `count` 0–9999 | messages were deleted |
-| `messages-marked` | `count` 0–9999; `as` `read`, `unread`, `flagged`, `unflagged`, `labeled`, `unlabeled`, `other` | messages were marked |
-| `change-failed` | `op` `move`, `delete`, `mark`; `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the server refused a move, a delete or a mark: Mail put the list back |
-| `compose-opened` | `mode` `new`, `reply`, `forward`, `draft` | a compose window opened |
-| `compose-closed` | — | a compose window closed |
-| `draft-saved` | — | the draft is on the account's server |
-| `draft-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the draft could not be saved there |
-| `send-held` | `seconds` 0–600 | Send pressed with Undo send on: the message waits that long |
-| `send-scheduled` | — | the message is scheduled for later |
-| `send-accepted` | — | lord-maild took the message to send it now |
-| `send-undone` | — | a held or scheduled message was cancelled |
-| `message-sent` | `acct` 0–63 | the server took the message |
-| `send-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the message was not sent |
+| `messages-moved` | `count` 0–9999; `to` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other`; `by` | messages left their folder for another (Archive and Junk are moves) |
+| `messages-deleted` | `count` 0–9999; `by` | messages were deleted |
+| `messages-marked` | `count` 0–9999; `as` `read`, `unread`, `flagged`, `unflagged`, `labeled`, `unlabeled`, `other`; `by` | messages were marked |
+| `change-failed` | `op` `move`, `delete`, `mark`; `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error`; `by` | the server refused a move, a delete or a mark: Mail put the list back |
+| `compose-opened` | `mode` `new`, `reply`, `forward`, `draft`; `by` | a compose window opened |
+| `compose-closed` | `by` | a compose window closed |
+| `draft-saved` | `by` | the draft is on the account's server |
+| `draft-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error`; `by` | the draft could not be saved there |
+| `send-held` | `seconds` 0–600; `by` | Send pressed with Undo send on: the message waits that long |
+| `send-scheduled` | `by` | the message is scheduled for later |
+| `send-accepted` | `by` | lord-maild took the message to send it now |
+| `send-undone` | `by` | a held or scheduled message was cancelled |
+| `message-sent` | `acct` 0–63; `by` | the server took the message |
+| `send-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error`; `by` | the message was not sent |
 | `dialog-opened` | `id` `palette`, `attachments`, `later`, `labels`, `link`, `lumo-inbox`, `lumo-panel`, `lumo-label`, `other` | a sheet of the main window opened |
 | `dialog-closed` | — | that sheet closed |
 | `settings-page` | `page` `general`, `appearance`, `notifications`, `shortcuts`, `reading`, `composing`, `signatures`, `templates`, `spelling`, `sorting`, `labels`, `lumo` | Mail's Settings shows this page |
@@ -795,7 +881,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 |---|---|---|
 | `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read |
 | `folder-failed` | — | the folder could not be read |
-| `transfer-finished` | `op` `copy`, `move`; `count` 0–9999; `failed` 0–9999 | copies or moves ended |
+| `transfer-finished` | `op` `copy`, `move`; `count` 0–9999; `failed` 0–9999; `by` | copies or moves ended |
 
 **Adding an app or a kind** is a change to `handsapp.c`'s table and to this section, reviewed as a security rule
 (AGENTS.md): only what the app already shows an agent in its tree, as numbers and closed words, and nothing of a
@@ -805,14 +891,16 @@ none of its fixtures' content.
 
 **Not covered.** An event says that something happened, not that the app is right about it: a system app that lies
 only misleads the agent about its own window, with words from its own table. Calendar, Contacts, Reminders, Settings
-and the other apps have no vocabulary yet. Reading events (the bus method and lordos-mcp's tool) is the events bus's
-own part.
+and the other apps have no vocabulary yet. An agent reads them with `events`, like the desktop's ("Events"): an app's events have that app's id as their `src`,
+which the reader checks against the agent's allowlist.
 
 ## Code
 
 | Where | What |
 |---|---|
 | `server/src/hands/hands.c` | state and policy: clients, the gate, rate limits, the calls, the log's words, human mode's actions over frames |
+| `server/src/hands/handsev.c` | the events' ring and alphabets (`handsev_emit`, `handsev_since_for`) |
+| `sdk/handseventsmodel.js`, `sdk/handslogmodel.js` | the desktop's events from two looks; the action log's lines as rows |
 | `server/src/hands/handsmotion.c`, `handscur.c` | human mode's motion (Fitts's law, the curve, typing's pace); the agent's cursor on the screen |
 | `server/src/ui/handsbus.c` | `org.lordos.Hands1`: the uid, the pidfd, the arguments |
 | `server/src/main.c` | the host: where a point or a key lands, the injection, screenshots, the panic key, `--hands-qa` |
@@ -827,6 +915,14 @@ own part.
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |
 
 ## Tests
+
+Events: `tests/hands_test.c` `events()` (the ring: the alphabets' refusals, numbering, `after`, `max` and `more`, the
+wrap and `missed`, off emptying it, 20000 random events leaving clean JSON; Hands' own producers; the call before Hello,
+before the answer, at `readonly`, under an allowlist, after Stop; the log's lines for on, off, Stop and a ceiling; the bus
+method's arguments), `tests/hands_events_model_test.mjs` (the shell's diff: every kind, a person-only window, an id that
+is no id, a storm cut), `tests/hands_log_model_test.mjs` (the log's rows and filter) and scenario 17 of
+`tests/hands_e2e.py` (a window opened, focused and closed and a dialog opened and closed, learnt from events; a wait
+that ends at the person's click and one that ends at its limit; no title in any event; `readonly`; the log).
 
 Levels: `tests/hands_test.c` `levels()` (the risk table, the level × risk matrix, lower-only, the approval's wait, no,
 yes and Stop, the exclusions at `full`, the refusal kinds, the log's redaction and rotation, the tools a level is

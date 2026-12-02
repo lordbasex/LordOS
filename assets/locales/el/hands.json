@@ -93,5 +93,7 @@
   "settings.logHint": "Κάθε ενέργεια ενός πράκτορα καταγράφεται εδώ: ποιος, τι, πού και πώς τελείωσε. Ποτέ ό,τι πληκτρολογήθηκε.",
   "settings.logEmpty": "Δεν έχουν καταγραφεί ενέργειες ακόμη.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Όλα",
+  "settings.logYou": "Εσείς"
 }

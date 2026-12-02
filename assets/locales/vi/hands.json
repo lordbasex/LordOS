@@ -91,5 +91,7 @@
   "settings.logHint": "Mọi thao tác của tác nhân được ghi lại ở đây: ai, làm gì, ở đâu và kết thúc ra sao. Không bao giờ ghi nội dung đã gõ.",
   "settings.logEmpty": "Chưa có thao tác nào được ghi lại.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Tất cả",
+  "settings.logYou": "Bạn"
 }

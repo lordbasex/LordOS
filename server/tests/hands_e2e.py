@@ -54,6 +54,10 @@
 #      approval) and the person's own click on Allow once lets it through; full reads and reaches a person-only Settings
 #      page without a lent window, never the Passwords app, Hands' own page or a permission prompt (kind person-only); the
 #      action log has the lines and none of the typed text.
+#  17. events (docs/HANDS.md "Events"): the agent learns that a window opened, got the focus and closed, and that a sheet
+#      opened and closed in a window, from closed words (events), not from a screenshot; events with wait returns when
+#      the person's own click changes the desktop, and at its limit when nothing happens; no event carries a title or a
+#      text; a readonly connection reads them too; the reads are in the action log, the empty looks are not.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1563,6 +1567,117 @@ def levels():
         a.close()
 
 
+EVENT_KEYS = {'seq', 't', 'src', 'kind', 'app', 'win', 'detail'}
+
+def ev_list(text):
+    """events' answer → (its events, the whole answer), or ([], {}) when it is no JSON"""
+    try:
+        j = json.loads(text)
+        return j.get('events', []), j
+    except ValueError:
+        return [], {}
+
+
+def ev_has(evs, kind, **kw):
+    return any(e.get('kind') == kind and all(e.get(k) == v for k, v in kw.items()) for e in evs)
+
+
+def events():
+    print('17. events: what happened on the desktop, as closed words')
+    a = Agent('notes')
+    try:
+        check('events' in a.tools(), 'the events tool is offered')
+        evs, j = ev_list(a.text('events'))
+        check(ev_has(evs, 'on', src='hands') and any(e.get('kind') == 'agent-connected' and e.get('src') == 'hands' and re.fullmatch(r'agent=(claude|lumo|other)', e.get('detail', '')) for e in evs), f"Hands' own events are there: on, agent-connected ({evs})")
+        seen = list(evs)
+        time.sleep(0.8)                 # the shell's first look (what is there now is not news)
+        a.text('events')
+        t = a.text('open_app', app='files')
+        check(not t.startswith('ERROR'), 'Files opened')
+        evs, j = ev_list(a.text('events', wait=5))
+        seen += evs
+        check(ev_has(evs, 'window-opened', src='desktop', app='files'), f'window-opened for Files, without a screenshot ({evs})')
+        w = next((e.get('win') for e in evs if e.get('kind') == 'window-opened' and e.get('app') == 'files'), '')
+        check(bool(w) and f'"id":"{w}"' in a.text('windows_context'), f"the event's window id is windows_context's ({w})")
+        more, _ = ev_list(a.text('events', wait=1))
+        seen += more
+        check(ev_has(evs + more, 'window-focused', app='files'), 'and it got the focus')
+        # nothing happens: a wait ends at its limit, empty
+        a.text('events')
+        t0 = time.time()
+        evs, j = ev_list(a.text('events', wait=1.5))
+        dt = time.time() - t0
+        check(not evs and 1.3 <= dt < 4, f'a wait with nothing new ends at its limit, empty ({dt:.1f} s, {evs})')
+        # the person's own click on Files' minimize button while the agent waits: the wait ends with what it did
+        t = a.text('read_window', window_id=w, filter='interactive')
+        lights = re.findall(r'clickable \[ref_\d+\] @(\d+),(\d+) 13x13', t)
+        a.send('events', wait=8)
+        time.sleep(0.6)
+        t0 = time.time()
+        if len(lights) >= 2:
+            for cmd in (f'ptr {int(lights[1][0]) + 6} {int(lights[1][1]) + 6}', 'btn 0 1', 'btn 0 0'):
+                a.hook(cmd)
+        evs, j = ev_list(a.answer_text())
+        dt = time.time() - t0
+        more, _ = ev_list(a.text('events', wait=1))
+        seen += evs + more
+        check(len(lights) >= 2 and ev_has(evs + more, 'window-minimized', app='files', win=w) and bool(evs) and dt < 5, f"the person's click on Files' minimize ends the wait ({dt:.1f} s, {evs + more})")
+        check(ev_has(evs + more, 'window-focused', app='notes'), 'and Notes got the focus')
+        time.sleep(3.2)                 # the person's input: the agent waits before it acts again
+        # a sheet in a window: a wallpaper's sheet in Settings → Wallpaper
+        a.text('open_app', app='settings')
+        t = a.text('find', window_id='settings', query='Wallpaper')
+        a.text('computer', action='left_click', ref=ref(t, r'row "[^"]*Wallpaper"'), mode='machine')
+        time.sleep(1.2)
+        t = a.text('find', window_id='settings', query='Abstract')
+        a.text('computer', action='left_click', ref=ref(t, r'clickable "Abstract'), mode='machine')
+        time.sleep(1.2)
+        sw = next(x for x in json.loads(a.text('windows_context'))['windows'] if x['id'] == 'settings')
+        a.text('computer', action='scroll', coordinate=[sw['x'] + sw['w'] * 2 // 3, sw['y'] + sw['h'] * 2 // 3], scroll_direction='down', scroll_amount=5, mode='machine')
+        time.sleep(0.8)
+        t = a.text('find', window_id='settings', query='Autumn lake')
+        a.text('events')
+        c = a.text('computer', action='left_click', ref=ref(t, r'clickable "[^"]*Autumn lake'), mode='machine')
+        evs, j = ev_list(a.text('events', wait=4))
+        seen += evs
+        check(ev_has(evs, 'sheet-opened', app='settings', win='settings'), f"a sheet opened in Settings is told ({evs}; click {c[:80]}; found {t[:200]!r})")
+        check('Autumn' not in json.dumps(evs) and 'Wallpaper' not in json.dumps(evs), 'and nothing of what it shows')
+        a.text('computer', action='key', text='Escape')
+        evs, j = ev_list(a.text('events', wait=4))
+        seen += evs
+        check(ev_has(evs, 'sheet-closed', app='settings', win='settings'), f'and that it closed ({evs})')
+        a.text('events')
+        t = a.text('close_window', window_id=w)
+        evs, j = ev_list(a.text('events', wait=5))
+        seen += evs
+        check(ev_has(evs, 'window-closed', app='files', win=w), f'window-closed for Files ({evs})')
+        # closed words only
+        # an app's own event (docs/HANDS.md "App events"): Files said its folder was read, by the kind of place and a count
+        fl = [e for e in seen if e.get('src') == 'files' and e.get('kind') == 'folder-loaded']
+        check(bool(fl) and all(re.fullmatch(r'count=\d+,place=[a-z]+', e.get('detail', '')) for e in fl), f"Files' folder-loaded reaches the agent, as a count and a kind of place ({fl})")
+        bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('src', '')) or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or
+               not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', '')) or not re.fullmatch(r'[A-Za-z0-9._:#@+-]*', e.get('app', '') + e.get('win', ''))]
+        check(len(seen) >= 6 and not bad, f'every event is a source, a kind, ids and closed words: no title, no text ({len(seen)} events, {bad})')
+        blob = json.dumps(seen)
+        check('Shopping' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any event')
+        no_leak(blob, 'the events')
+        evs, j = ev_list(a.text('events', after=0, max=3))
+        check(len(evs) == 3 and j.get('more') is True, 'after and max: the oldest three, and more is said')
+        log = a.action_log()
+        n_reads = len(re.findall(r' events read ok', log))
+        check(0 < n_reads < 40, f'the reads that found events are in the action log, the empty looks are not ({n_reads} lines)')
+        check(a.text('read_app_log', app='hands').find('actions.log') < 0 and 'action' not in ' '.join(a.tools().keys()), 'no tool returns the action log')
+    finally:
+        a.close()
+    b = Agent('notes', level='readonly')
+    try:
+        check('events' in b.tools(), 'readonly is offered events')
+        evs, j = ev_list(b.text('events'))
+        check(ev_has(evs, 'agent-connected'), f'and reads them ({[e.get("kind") for e in evs]})')
+    finally:
+        b.close()
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -1572,7 +1687,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')

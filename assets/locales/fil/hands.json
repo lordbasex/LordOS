@@ -93,5 +93,7 @@
   "settings.logHint": "Itinatala rito ang bawat kilos ng agent: sino, ano, saan at paano ito natapos. Hindi kailanman ang na-type.",
   "settings.logEmpty": "Wala pang naitalang kilos.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Lahat",
+  "settings.logYou": "Ikaw"
 }

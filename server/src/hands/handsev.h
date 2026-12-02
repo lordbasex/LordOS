@@ -19,6 +19,7 @@
 #define HANDSEV_SRC     48
 #define HANDSEV_KIND    32
 #define HANDSEV_DETAIL  96
+#define HANDSEV_ID      129     /* an app's or a window's id (hands.h HANDS_ID_MAX + 1) */
 
 /* on: start recording; off: stop and empty the ring (sequence numbers keep growing, never reused) */
 void handsev_enable(int on);
@@ -26,10 +27,19 @@ int  handsev_enabled(void);
 /* one event. src and kind: 1..max-1 bytes of [a-z0-9._:-]; detail: NULL or "key=value,key=value" of [a-z0-9._:=,-] and
  * spaces. 0 recorded, 1 not recording, -1 refused (a byte outside the alphabet, empty or too long) */
 int  handsev_emit(const char *src, const char *kind, const char *detail);
+/* the same about a window: app its app's id and win its window's id, each "" / NULL or an id as windows_context gives it
+ * ([A-Za-z0-9._:#@+-], 1..HANDSEV_ID-1 bytes: an id has no space, so it carries no sentence). -1 on any other byte */
+int  handsev_emit_win(const char *src, const char *kind, const char *detail, const char *app, const char *win);
 /* the events after sequence number `after`, oldest first, at most `max`: a malloc'd JSON text
  * {"events":[{"seq":N,"t":ms,"src":"…","kind":"…","detail":"…"}],"last":N,"missed":N} (the caller frees); missed counts
  * events the ring dropped before the reader got to them. NULL on no memory */
 char *handsev_since(unsigned long long after, int max);
+/* the same for one reader: keep (may be NULL: all) says 1 for an event that reader may be told (an allowlist of apps);
+ * an event it may not is skipped and not counted as missed. Events about a window also carry "app" and "win". */
+typedef int (*HandsEvKeep)(const char *src, const char *app, void *arg);
+char *handsev_since_for(unsigned long long after, int max, HandsEvKeep keep, void *arg);
+/* how many events were recorded and how many refused since the start (tests, the QA desktop's check) */
+unsigned long handsev_refused(void);
 /* the last sequence number given (0 before the first event) */
 unsigned long long handsev_last(void);
 /* tests: the clock, in ms (NULL: CLOCK_MONOTONIC) */

@@ -93,5 +93,7 @@
   "settings.logHint": "Varje åtgärd av en agent registreras här: vem, vad, var och hur den slutade. Aldrig vad som skrevs.",
   "settings.logEmpty": "Inga åtgärder registrerade ännu.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Alla",
+  "settings.logYou": "Du"
 }

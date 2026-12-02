@@ -93,5 +93,7 @@
   "settings.logHint": "Cada acción de un agente queda registrada aquí: quién, qué, dónde y cómo terminó. Nunca lo que se escribió.",
   "settings.logEmpty": "Todavía no hay acciones registradas.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Todos",
+  "settings.logYou": "Tú"
 }

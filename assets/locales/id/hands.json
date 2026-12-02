@@ -91,5 +91,7 @@
   "settings.logHint": "Setiap tindakan agen dicatat di sini: siapa, apa, di mana, dan bagaimana hasilnya. Tidak pernah apa yang diketik.",
   "settings.logEmpty": "Belum ada tindakan yang dicatat.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Semua",
+  "settings.logYou": "Anda"
 }

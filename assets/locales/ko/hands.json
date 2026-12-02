@@ -91,5 +91,7 @@
   "settings.logHint": "에이전트의 모든 동작이 여기에 기록됩니다: 누가, 무엇을, 어디서, 어떻게 끝났는지. 입력한 내용은 기록되지 않습니다.",
   "settings.logEmpty": "아직 기록된 동작이 없습니다.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "전체",
+  "settings.logYou": "나"
 }

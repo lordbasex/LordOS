@@ -34,6 +34,10 @@
  *                                  (hands/handsapp.h): only an app, a kind and a detail of the closed table (numbers and
  *                                  closed words); 0 recorded, 1 Hands isn't recording, -1 refused, -2 too many. Not
  *                                  refused to an agent's input: it gives nothing and changes nothing
+ *   lord.hands.event(kind, detail, app, win)  one of the desktop's events for the agents' Events call (step 4; hands.h
+ *                                  "events"): kind a word of the desktop's closed vocabulary, detail closed words and
+ *                                  numbers, app and win ids. Never a title or any text: the alphabets refuse it.
+ *                                  0 recorded, 1 Hands is off, -1 refused
  *
  * lord-server calls the shell back through __lordHands(op, json) (the tree, refs, windows, opening; sdk/hands.jsx) and
  * tells it of changes through __lordHandsEvent(json). */
@@ -213,6 +217,15 @@ static JSValue f_log(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     return a;
 }
 
+static JSValue f_event(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *v[4] = { NULL, NULL, NULL, NULL };
+    for (int i = 0; i < 4 && i < argc; i++) if (JS_IsString(argv[i])) v[i] = JS_ToCString(c, argv[i]);
+    int r = v[0] ? hands_desktop_event(v[0], v[1], v[2], v[3]) : -1;
+    for (int i = 0; i < 4; i++) if (v[i]) JS_FreeCString(c, v[i]);
+    return JS_NewInt32(c, r);
+}
+
 static JSValue f_agent_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     return JS_NewBool(c, hands_agent_open());
@@ -234,6 +247,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("approve", 2, f_approve),
     JS_CFUNC_DEF("log", 0, f_log),
     JS_CFUNC_DEF("agentOpen", 0, f_agent_open),
+    JS_CFUNC_DEF("event", 4, f_event),
     JS_CFUNC_DEF("motion", 2, f_motion),
     JS_CFUNC_DEF("cursor", 2, f_cursor),
     JS_CFUNC_DEF("appEvent", 3, f_app_event),

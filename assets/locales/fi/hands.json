@@ -93,5 +93,7 @@
   "settings.logHint": "Jokainen agentin toimi kirjataan tähän: kuka, mitä, missä ja miten se päättyi. Ei koskaan sitä, mitä kirjoitettiin.",
   "settings.logEmpty": "Toimia ei ole vielä kirjattu.",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "Kaikki",
+  "settings.logYou": "Sinä"
 }

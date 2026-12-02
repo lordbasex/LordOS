@@ -91,5 +91,7 @@
   "settings.logHint": "智能体的每个操作都会记录在此：谁、做了什么、在哪里、结果如何。绝不记录输入的内容。",
   "settings.logEmpty": "尚无已记录的操作。",
   "settings.agentClaude": "Claude Code",
-  "settings.agentLumo": "Lumo"
+  "settings.agentLumo": "Lumo",
+  "settings.logAll": "全部",
+  "settings.logYou": "你"
 }
