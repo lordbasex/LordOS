@@ -51,6 +51,13 @@ void sni_text(const char *in, char *out, size_t n, int mnemonic);
  * index and label of it and of each entry above it), the same for the same entry in a menu the app built again with
  * new ids (fyne.io/systray's apps do, every time they change one label). 0 ok, -1 malformed. */
 int sni_menu_json(DRd *r, HBuf *b, int32_t *ids, uint32_t *keys, int max, int *nids);
+/* The same, also giving the ids of the submenus of the first two levels (up to max_subs, *nsubs their count): an app
+ * menu (sni.c, "App menus") sends each of them AboutToShow, as many apps fill a submenu only then. An entry with a
+ * keyboard shortcut (dbusmenu's "shortcut", its first combination) has "hint": "Ctrl+Shift+S". */
+int sni_menu_json_subs(DRd *r, HBuf *b, int32_t *ids, uint32_t *keys, int max, int *nids, int32_t *subs, int max_subs, int *nsubs);
+/* dbusmenu's "shortcut" (aas): its first combination as text ("Ctrl+Shift+S"), at most n - 1 bytes; "" for none. The
+ * reader ends after the value. */
+void sni_shortcut(DRd *r, char *out, size_t n);
 
 /* The key of entry id in a table sni_menu_json filled: 0 found, -1 not there. */
 int sni_menu_key(const int32_t *ids, const uint32_t *keys, int n, int32_t id, uint32_t *key);

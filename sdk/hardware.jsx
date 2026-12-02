@@ -59,6 +59,7 @@ import { openUrl, openFileWithApps, revealPath } from './sysopen.js';
 import { wm, getApp, windows } from './windows.js';
 import { linuxPlayersChanged, userDirs } from './media.js';
 import { trayEvent } from './trayitems.jsx';
+import { appMenuEvent } from './appmenu.js';
 import { globalShortcutsEvent } from './globalshortcuts.jsx';
 import { castEvent, castNames, unknownAppName } from './screencast.jsx';
 import { castAskerName, shotFreeName, shotStamp } from './screencastmodel.js';
@@ -943,6 +944,7 @@ globalThis.__lordHw = (kind, data) => {
     case 'webapps-restarted': { const title = webRestartedTitle(data); if (title) notify({ app: 'settings', title }); break; }
     case 'notify': linuxNotify(data); break;
     case 'sni': case 'sni-gone': case 'sni-menu': trayEvent(kind, data); break;   // Linux apps' tray icons (trayitems.jsx)
+    case 'appmenu': case 'appmenu-gone': appMenuEvent(kind, data); break;        // X11 apps' menus in the menu bar (appmenu.js)
     case 'notify-close': { const own = fromLinux.get(data?.id); if (own) dismissNotification(own, 'remote'); break; }
     case 'mpris': linuxPlayersChanged(data); break;
     case 'cameras': camerasChanged(); break;              // a camera plugged in or out (kernel uevents: sdk/cameras.js)

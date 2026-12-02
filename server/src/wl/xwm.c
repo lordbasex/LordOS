@@ -38,6 +38,7 @@
 #include "urilist.h"
 #include "dndgate.h"
 #include "xwscale.h"
+#include "../ui/sni.h"
 #include "xsettings.h"
 #include "wl.h"
 #include "../cursor.h"
@@ -433,6 +434,7 @@ static const char *origin_of(uint32_t owner) {
 
 static void get_icon(XWin *w);
 static int sid_of(uint32_t id) { XWin *o = id ? find(id) : NULL; return o && o->managed ? o->sid : 0; }
+int xwm_sid_of(uint32_t id) { return sid_of(id); }
 /* the window it belongs to (WM_TRANSIENT_FOR) and whether it is modal, to wl.c */
 static void tell_parent(XWin *w) { if (w->sid) wlx_set_parent(w->sid, sid_of(w->transient), w->modal); }
 
@@ -456,6 +458,7 @@ static void try_attach(XWin *w) {
         tell_parent(w);
         for (XWin *o = X.wins; o; o = o->next) if (o != w && o->transient == w->id) tell_parent(o);   /* its dialogs */
         get_icon(w);
+        sni_appmenu_attached(w->id, sid);   /* a menu it registered (com.canonical.AppMenu.Registrar) goes to this window */
     }
     if (X.debug) fprintf(stderr, "xwm: 0x%x is surface %d by %s (%s, class %s, _NET_WM_PID %u, %dx%d%s)\n", w->id, sid, w->serial ? "xwayland-shell-v1" : "WL_SURFACE_ID",
                          info.popup ? "popup" : "window", w->cls, w->pid, w->w, w->h, info.csd ? ", own frame" : "");
@@ -463,7 +466,7 @@ static void try_attach(XWin *w) {
 }
 
 static void detach(XWin *w) {
-    if (w->sid) { int sid = w->sid; w->sid = 0; wlx_detach(sid); }
+    if (w->sid) { int sid = w->sid; w->sid = 0; sni_appmenu_detached(sid); wlx_detach(sid); }
     w->surface_res = 0;
     w->serial = 0;
 }

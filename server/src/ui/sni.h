@@ -28,4 +28,11 @@ int  sni_menu_clicked(int id, int32_t entry);
 /* The menu shown for that item closed: new layouts from the app are no longer read. */
 void sni_menu_closed(int id);
 
+/* App menus (com.canonical.AppMenu.Registrar, see sni.c): an X11 app's menu bar, for the theme's menu bar. Its layout
+ * comes as the "appmenu" event {win, xid, items} and goes with "appmenu-gone" {win}. */
+void sni_appmenu_attached(uint32_t xid, int sid);   /* xwm.c: X window xid is LordOS window sid now */
+void sni_appmenu_detached(int sid);                 /* xwm.c: that window is gone (unmapped or destroyed) */
+void sni_appmenu_list(HBuf *b);                     /* the menus of the windows there are, as the events' objects */
+int  sni_appmenu_clicked(uint32_t xid, int32_t entry);   /* an entry was chosen; 0 sent (or once a fresh layout says its id) */
+
 #endif

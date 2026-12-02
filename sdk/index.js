@@ -268,6 +268,7 @@ import { DisplayConfirm, BluetoothPrompt, PolkitPrompt, PortalOpenPrompt, WebApp
 import { GlobalShortcutsPrompt } from './globalshortcuts.jsx';
 export { KeyComboField, useGlobalShortcuts, checkGlobalShortcut, setGlobalShortcut, forgetGlobalShortcuts } from './globalshortcuts.jsx';
 import { startTray } from './trayitems.jsx';
+import { startAppMenus } from './appmenu.js';
 // Settings → Displays: numbering, Identify (a big number on each real display) and magnetic arrangement
 export { identifyDisplays, identifying as identifyingDisplays, IDENTIFY_MS } from './displaysui.jsx';
 import { DisplayIdentify } from './displaysui.jsx';
@@ -468,6 +469,7 @@ export function startShell(element) {
   startHardware();                      // Night Light, idle timers, battery in the menu bar (hardware.jsx)
   startAutoMode();                      // (0.8.9.6.3) Appearance → Mode → Automatic: dark from sunset to sunrise (automode.js)
   startTray();                          // the tray icons of Linux apps next to the status items (trayitems.jsx)
+  startAppMenus();                      // X11 apps' menus in the menu bar (appmenu.js)
   startDiskWatch();                     // notices when a disk gets too hot or its health gets worse
   startSentinela();                     // the process guard, once the person turns it on (docs/SENTINELA.md)
   startVideo();                         // browser video without hardware decoding (video.js, docs/VIDEO.md)

@@ -174,7 +174,7 @@ static void put_entry(DBuf *b, const E *e) {
     if (e->off) { dw_struct(b); dw_str(b, "enabled"); dw_variant(b, "b"); dw_bool(b, 0); }
     if (e->hidden) { dw_struct(b); dw_str(b, "visible"); dw_variant(b, "b"); dw_bool(b, 0); }
     if (e->submenu) { dw_struct(b); dw_str(b, "children-display"); dw_variant(b, "s"); dw_str(b, "submenu"); }
-    /* what we don't read: an icon's bytes, a shortcut, a label of another type */
+    /* what we don't read: an icon's bytes, a label of another type; and a shortcut, read as the entry's "hint" */
     dw_struct(b); dw_str(b, "icon-data"); dw_variant(b, "ay"); dw_bytes(b, (const uint8_t *)"\x89PNG", 4);
     dw_struct(b); dw_str(b, "shortcut"); dw_variant(b, "aas"); { size_t o = dw_arr_begin(b, 4); size_t i = dw_arr_begin(b, 4); dw_str(b, "Control"); dw_str(b, "q"); dw_arr_end(b, i); dw_arr_end(b, o); }
     dw_arr_end(b, a);
@@ -218,6 +218,86 @@ static E *chain(int depth) {
     return e;
 }
 
+/* sni_menu_json_subs: the submenus of the first two levels (the ids an app menu sends AboutToShow) */
+static void t_subs(void) {
+    E deep[] = { { .id = 31, .label = "Deeper" } };
+    E inner[] = { { .id = 21, .label = "Recent", .submenu = 1, .nkids = 1, .kids = deep }, { .id = 22, .label = "Quit" } };
+    E top[] = { { .id = 10, .label = "File", .submenu = 1, .nkids = 2, .kids = inner }, { .id = 20, .label = "Edit", .submenu = 1 } };
+    E root = { .id = 0, .nkids = 2, .kids = top };
+    DBuf b;
+    dw_init(&b);
+    dw_u32(&b, 1);
+    put_entry(&b, &root);
+    DMsg m;
+    int ok = 0, n = 0, ns = 0;
+    int32_t ids[16], subs[8];
+    if (!message("u(ia{sv}av)", &b, &m)) {
+        DRd r;
+        dr_init(&r, &m);
+        dr_u32(&r);
+        HBuf h = { 0 };
+        ok = !sni_menu_json_subs(&r, &h, ids, NULL, 16, &n, subs, 8, &ns);
+        free(hb_take(&h));
+        dbus_msg_free(&m);
+    }
+    dw_free(&b);
+    check(ok && ns == 3 && subs[0] == 10 && subs[1] == 21 && subs[2] == 20, "submenus of the first two levels");
+    check(ok && n == 2 && ids[0] == 31 && ids[1] == 22, "their entries still clickable");
+}
+
+/* sni_shortcut: dbusmenu's aas, its first combination as text */
+static char *shortcut_of(const char *const *keys, int nk, int second) {
+    static char out[16];
+    DBuf b;
+    dw_init(&b);
+    size_t o = dw_arr_begin(&b, 4);
+    size_t i = dw_arr_begin(&b, 4);
+    for (int k = 0; k < nk; k++) dw_str(&b, keys[k]);
+    dw_arr_end(&b, i);
+    if (second) { i = dw_arr_begin(&b, 4); dw_str(&b, "Alt"); dw_str(&b, "x"); dw_arr_end(&b, i); }
+    dw_arr_end(&b, o);
+    DMsg m;
+    out[0] = 0;
+    if (!message("aas", &b, &m)) {
+        DRd r;
+        dr_init(&r, &m);
+        sni_shortcut(&r, out, sizeof out);
+        if (r.err || r.pos != r.len) snprintf(out, sizeof out, "(read error)");
+        dbus_msg_free(&m);
+    }
+    dw_free(&b);
+    return out;
+}
+
+/* separators first or one after another separate nothing: one is kept, and only it counts under SNI_MENU_ITEMS */
+static void t_separators(void) {
+    E kids[SNI_MENU_ITEMS + 8];
+    int k = 0;
+    kids[k++] = (E){ .id = 1, .type = "separator" };        /* first: dropped */
+    kids[k++] = (E){ .id = 2, .label = "Play" };
+    for (int i = 0; i < SNI_MENU_ITEMS + 3; i++) kids[k++] = (E){ .id = 100 + i, .type = "separator" };   /* a run */
+    kids[k++] = (E){ .id = 3, .label = "Stop" };
+    E root = { .id = 0, .nkids = k, .kids = kids };
+    int32_t ids[8];
+    int n = 0;
+    char *j = layout(&root, ids, 8, &n);
+    const char *want = "[{\"id\":2,\"label\":\"Play\",\"enabled\":true,\"hint\":\"Ctrl+Q\"},{\"sep\":true},"
+                       "{\"id\":3,\"label\":\"Stop\",\"enabled\":true,\"hint\":\"Ctrl+Q\"}]";
+    check(j && !strcmp(j, want), "a run of separators is one, and the entry after it is still there");
+    if (j && strcmp(j, want)) printf("  got  %s\n  want %s\n", j, want);
+    check(n == 2 && ids[0] == 2 && ids[1] == 3, "both entries clickable");
+    free(j);
+}
+
+static void t_shortcut(void) {
+    const char *a[] = { "Control", "Shift", "s" };
+    check(!strcmp(shortcut_of(a, 3, 0), "Ctrl+Shift+S"), "Control becomes Ctrl, a letter upper case");
+    check(!strcmp(shortcut_of(a, 3, 1), "Ctrl+Shift+S"), "only the first combination");
+    const char *b[] = { "Control", "Shift", "Super", "Alt", "Delete" };
+    check(!strcmp(shortcut_of(b, 5, 0), "Ctrl+Shift"), "cut at a whole key when it doesn't fit, nothing after it");
+    check(!strcmp(shortcut_of(NULL, 0, 0), ""), "an empty combination");
+}
+
 static void t_menu(void) {
     E sub[] = { { .id = 11, .label = "_Pause" }, { .id = 12, .label = "Resume", .off = 1 } };
     E kids[] = {
@@ -233,12 +313,12 @@ static void t_menu(void) {
     int32_t ids[16];
     int n = 0;
     char *j = layout(&root, ids, 16, &n);
-    const char *want = "[{\"id\":1,\"label\":\"Open Sync\",\"enabled\":true},{\"sep\":true},"
-                       "{\"id\":3,\"label\":\"Sync\",\"enabled\":true,\"sub\":[{\"id\":11,\"label\":\"Pause\",\"enabled\":true},"
-                       "{\"id\":12,\"label\":\"Resume\",\"enabled\":false}]},"
-                       "{\"id\":4,\"label\":\"Notifications\",\"enabled\":true,\"toggle\":\"checkmark\",\"on\":true},"
-                       "{\"id\":6,\"label\":\"BadLabel\",\"enabled\":true},"
-                       "{\"id\":7,\"label\":\"Empty submenu\",\"enabled\":true,\"sub\":[]}]";
+    const char *want = "[{\"id\":1,\"label\":\"Open Sync\",\"enabled\":true,\"hint\":\"Ctrl+Q\"},{\"sep\":true},"
+                       "{\"id\":3,\"label\":\"Sync\",\"enabled\":true,\"hint\":\"Ctrl+Q\",\"sub\":[{\"id\":11,\"label\":\"Pause\",\"enabled\":true,\"hint\":\"Ctrl+Q\"},"
+                       "{\"id\":12,\"label\":\"Resume\",\"enabled\":false,\"hint\":\"Ctrl+Q\"}]},"
+                       "{\"id\":4,\"label\":\"Notifications\",\"enabled\":true,\"toggle\":\"checkmark\",\"on\":true,\"hint\":\"Ctrl+Q\"},"
+                       "{\"id\":6,\"label\":\"BadLabel\",\"enabled\":true,\"hint\":\"Ctrl+Q\"},"
+                       "{\"id\":7,\"label\":\"Empty submenu\",\"enabled\":true,\"hint\":\"Ctrl+Q\",\"sub\":[]}]";
     check(j && !strcmp(j, want), "layout as JSON");
     if (j && strcmp(j, want)) printf("  got  %s\n  want %s\n", j, want);
     free(j);
@@ -368,6 +448,9 @@ int main(void) {
     t_pixmap();
     t_text();
     t_menu();
+    t_subs();
+    t_shortcut();
+    t_separators();
     t_rebuilt();
     t_event();
     printf("sni-test: %d/%d ok\n", total - fails, total);

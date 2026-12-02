@@ -758,6 +758,24 @@ static JSValue f_sni_closed(JSContext *c, JSValueConst t, int argc, JSValueConst
     return JS_UNDEFINED;
 }
 
+/* lord.sni.appMenus(): the menus of X11 apps' windows ({ win, xid, items }, as the "appmenu" event) */
+static JSValue f_sni_appmenus(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    HBuf b = { 0 };
+    sni_appmenu_list(&b);
+    char *j = hb_take(&b);
+    JSValue v = j ? JS_ParseJSON(c, j, strlen(j), "<appmenu>") : JS_NewArray(c);
+    free(j);
+    return v;
+}
+
+/* lord.sni.appMenuClicked(xid, entry): an entry of that window's menu was chosen in the bar */
+static JSValue f_sni_appmenu_clicked(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (argc < 2) return JS_FALSE;
+    return JS_NewBool(c, !sni_appmenu_clicked((uint32_t)arg_int(c, argv[0], 0), arg_int(c, argv[1], -1)));
+}
+
 static const JSCFunctionListEntry sni_funcs[] = {
     JS_CFUNC_DEF("list", 0, f_sni_list),
     JS_CFUNC_DEF("pixels", 1, f_sni_pixels),
@@ -765,6 +783,8 @@ static const JSCFunctionListEntry sni_funcs[] = {
     JS_CFUNC_DEF("menu", 3, f_sni_menu),
     JS_CFUNC_DEF("clicked", 2, f_sni_clicked),
     JS_CFUNC_DEF("closed", 1, f_sni_closed),
+    JS_CFUNC_DEF("appMenus", 0, f_sni_appmenus),
+    JS_CFUNC_DEF("appMenuClicked", 2, f_sni_appmenu_clicked),
 };
 
 static const JSCFunctionListEntry bt_funcs[] = {

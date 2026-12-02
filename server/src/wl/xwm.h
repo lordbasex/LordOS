@@ -21,6 +21,7 @@ typedef struct XWin XWin;
 int  xwm_start(int fd, struct wl_event_loop *loop);    /* the -wm connection; 0 ok (takes the fd) */
 void xwm_stop(void);
 int  xwm_running(void);
+int  xwm_sid_of(uint32_t xid);                  /* the LordOS window (wl.c surface) of managed X window xid, 0 if none */
 
 /* ---- xwm.c, called by wl.c ---- */
 void xwm_surface_created(uint32_t res_id);     /* Xwayland created a wl_surface (WL_SURFACE_ID may wait for it) */

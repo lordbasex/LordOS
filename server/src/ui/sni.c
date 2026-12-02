@@ -13,6 +13,7 @@
 #include "../apps.h"
 #include "../hw/hw.h"
 #include "../vault/dbus.h"
+#include "../wl/xwm.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -65,11 +66,51 @@ static int item_seq;
 static char hosts[MAX_HOSTS][SNI_NAME_MAX];
 static int nhosts;
 
-enum { C_NAME = 1, C_GETALL, C_LAYOUT, C_ACTIVATE, C_RELAYOUT, C_CLICK };
+enum { C_NAME = 1, C_GETALL, C_LAYOUT, C_ACTIVATE, C_RELAYOUT, C_CLICK, C_AM_NAME, C_AM_LAYOUT };
 static struct { uint32_t serial; int kind, item; } calls[MAX_CALLS];
 static int ncalls;
 
 static Item *item_by_id(int id);
+
+/* ---- app menus: com.canonical.AppMenu.Registrar ----
+ * X11 apps that export their menu bar over com.canonical.dbusmenu (Electron, Chromium, Qt, LibreOffice's Qt look, GTK 3
+ * with appmenu-gtk-module) register each X window here; its menus go to the theme's menu bar as the "appmenu" event,
+ * for the LordOS window of that X window (xwm.c tells which one it is, and when). See docs/WAYLAND.md, "App menus". */
+#define REGISTRAR_NAME  "com.canonical.AppMenu.Registrar"
+#define REGISTRAR_PATH  "/com/canonical/AppMenu/Registrar"
+#define MAX_APPMENUS    64
+#define MAX_AM_PER_APP  16              /* windows one connection may register */
+#define AM_SUBS         SNI_MENU_ITEMS  /* submenus sent AboutToShow when the menu is first read (VLC has dozens) */
+#define AM_SHOWN        4               /* layouts shown lately whose entries a click may still come from */
+#define AM_CLICK_TRIES  6               /* layouts a choice waits through for its entry to be there again */
+
+typedef struct {
+    uint32_t xid;                       /* the X window; 0 = a free slot */
+    int sid;                            /* its LordOS window (wl.c surface), 0 while it has none */
+    char dest[SNI_NAME_MAX], path[SNI_NAME_MAX];
+    /* the entries that can be clicked, with their keys (snimodel.h): of the last layout read, and of the last layouts
+     * sent to the bar. A menu opened in the bar shows one of those, and the app may have replaced its ids since: VS Code
+     * builds its menu again, with new ids, as soon as its window loses the keyboard to the bar. */
+    int32_t ids[SNI_MENU_ITEMS], shown_ids[AM_SHOWN][SNI_MENU_ITEMS];
+    uint32_t keys[SNI_MENU_ITEMS], shown_keys[AM_SHOWN][SNI_MENU_ITEMS];
+    int nids, nshown[AM_SHOWN], shown_at;
+    unsigned upd, upd_asked;            /* LayoutUpdated signals seen; their count when the layout was asked */
+    uint32_t asking;                    /* the GetLayout on its way */
+    int ask_again;                      /* the menu changed again while it was */
+    int primed;                         /* its submenus were sent AboutToShow */
+    uint32_t primed_key;                /* which ones (a hash of their ids) */
+    uint32_t click_key;                 /* a choice waiting for a layout that has its entry (the key of it) */
+    int clicking;                       /* layouts it still waits through; 0: none waiting */
+    char *items;                        /* the last layout as JSON (malloc), sent again when the window comes */
+} AppMenu;
+
+static AppMenu appmenus[MAX_APPMENUS];
+static int am_owned;
+
+static AppMenu *am_by_xid(uint32_t xid) {
+    for (int i = 0; xid && i < MAX_APPMENUS; i++) if (appmenus[i].xid == xid) return &appmenus[i];
+    return NULL;
+}
 
 static void call_add(uint32_t serial, int kind, int item) {
     if (!serial) return;
@@ -78,6 +119,8 @@ static void call_add(uint32_t serial, int kind, int item) {
         if (it && it->fetching == calls[0].serial) it->fetching = 0;   /* forgotten: the next New* reads it again */
         Item *mi = calls[0].kind == C_RELAYOUT ? item_by_id(calls[0].item) : NULL;
         if (mi && mi->relaying == calls[0].serial) mi->relaying = 0;   /* forgotten: the next LayoutUpdated asks again */
+        AppMenu *am = calls[0].kind == C_AM_LAYOUT ? am_by_xid((uint32_t)calls[0].item) : NULL;
+        if (am && am->asking == calls[0].serial) am->asking = 0;
         memmove(&calls[0], &calls[1], sizeof calls[0] * (MAX_CALLS - 1));
         ncalls--;
     }
@@ -347,17 +390,281 @@ static const char introspect_xml[] =
     " <interface name=\"org.freedesktop.DBus.Peer\"><method name=\"Ping\"/></interface>\n"
     "</node>\n";
 
+/* ---- app menus ---- */
+
+static const char registrar_xml[] =
+    "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\"\n"
+    " \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n"
+    "<node>\n"
+    " <interface name=\"com.canonical.AppMenu.Registrar\">\n"
+    "  <method name=\"RegisterWindow\"><arg type=\"u\" name=\"windowId\" direction=\"in\"/><arg type=\"o\" name=\"menuObjectPath\" direction=\"in\"/></method>\n"
+    "  <method name=\"UnregisterWindow\"><arg type=\"u\" name=\"windowId\" direction=\"in\"/></method>\n"
+    "  <method name=\"GetMenuForWindow\"><arg type=\"u\" name=\"windowId\" direction=\"in\"/><arg type=\"s\" name=\"service\" direction=\"out\"/><arg type=\"o\" name=\"menuObjectPath\" direction=\"out\"/></method>\n"
+    "  <signal name=\"WindowRegistered\"><arg type=\"u\"/><arg type=\"s\"/><arg type=\"o\"/></signal>\n"
+    "  <signal name=\"WindowUnregistered\"><arg type=\"u\"/></signal>\n"
+    " </interface>\n"
+    " <interface name=\"org.freedesktop.DBus.Introspectable\"><method name=\"Introspect\"><arg type=\"s\" direction=\"out\"/></method></interface>\n"
+    " <interface name=\"org.freedesktop.DBus.Peer\"><method name=\"Ping\"/></interface>\n"
+    "</node>\n";
+
+/* What the theme gets: {"win": its LordOS window, "items": the layout's entries (sni_menu_json)}, or "appmenu-gone" */
+static void am_emit(AppMenu *a) {
+    if (!a->sid || !a->items) return;
+    HBuf b = { 0 };
+    hb_printf(&b, "{\"win\":%d,\"xid\":%u,\"items\":%s}", a->sid, a->xid, a->items);
+    char *j = hb_take(&b);
+    if (j) hw_emit("appmenu", j);
+    free(j);
+}
+
+static void am_emit_gone(int sid) {
+    if (!sid) return;
+    char j[48];
+    snprintf(j, sizeof j, "{\"win\":%d}", sid);
+    hw_emit("appmenu-gone", j);
+}
+
+static void am_drop(AppMenu *a, int tell_bus) {
+    if (tell_bus && am_owned) {
+        DBuf b;
+        dw_init(&b);
+        dw_u32(&b, a->xid);
+        dbus_signal(&conn, REGISTRAR_PATH, REGISTRAR_NAME, "WindowUnregistered", "u", &b);
+        dw_free(&b);
+    }
+    am_emit_gone(a->sid);
+    free(a->items);
+    memset(a, 0, sizeof *a);
+}
+
+static void am_ask(AppMenu *a) {
+    if (a->asking) { a->ask_again = 1; return; }
+    a->ask_again = 0;
+    DBuf b;
+    dw_init(&b);
+    dw_i32(&b, 0);
+    dw_i32(&b, SNI_MENU_DEPTH);
+    size_t arr = dw_arr_begin(&b, 4);
+    dw_arr_end(&b, arr);
+    a->asking = call(a->dest, a->path, MENU_IFACE, "GetLayout", "iias", &b, 1);
+    dw_free(&b);
+    call_add(a->asking, C_AM_LAYOUT, (int)a->xid);
+    a->upd_asked = a->upd;
+    dbus_flush(&conn);
+}
+
+static void am_event(AppMenu *a, int32_t entry) {
+    DBuf b;
+    dw_init(&b);
+    sni_event_body(&b, entry, 0);
+    call(a->dest, a->path, MENU_IFACE, "Event", SNI_EVENT_SIG, &b, 0);
+    dw_free(&b);
+    dbus_flush(&conn);
+}
+
+static void am_got_layout(AppMenu *a, const DMsg *m, int kind) {
+    if (kind == C_AM_LAYOUT && a->asking == m->reply_serial) a->asking = 0;
+    int ok = m->type == DBUS_RETURN && m->sig && !strcmp(m->sig, "u(ia{sv}av)");
+    HBuf b = { 0 };
+    int32_t ids[SNI_MENU_ITEMS], subs[AM_SUBS];
+    uint32_t keys[SNI_MENU_ITEMS];
+    int n = 0, nsubs = 0;
+    if (ok) {
+        DRd r;
+        dr_init(&r, m);
+        dr_u32(&r);                                 /* the layout's revision */
+        ok = !sni_menu_json_subs(&r, &b, ids, keys, SNI_MENU_ITEMS, &n, subs, AM_SUBS, &nsubs);
+    }
+    if (!ok) {
+        free(hb_take(&b));
+        return;
+    }
+    memcpy(a->ids, ids, sizeof ids);
+    memcpy(a->keys, keys, sizeof keys);
+    a->nids = n;
+    char *j = hb_take(&b);
+    /* a choice made in the bar while the app was building its menu again: sent once the entry is there again */
+    if (a->clicking) {
+        int32_t e = sni_menu_find(a->ids, a->keys, a->nids, a->click_key);
+        if (e >= 0) { a->clicking = 0; am_event(a, e); }
+        else if (--a->clicking == 0) fprintf(stderr, "sni: a choice in the menu of X window 0x%x was not found again; not sent\n", a->xid);
+    }
+    /* Open the root and each submenu once, as Electron and VLC fill theirs on AboutToShow, then read it all again: the
+     * first time and whenever the submenus are new ones (Electron builds its whole menu again
+     * with new ids when the app changes it, each submenu empty until it is opened). Not again for the same submenus: an
+     * app that answers AboutToShow with a LayoutUpdated would loop. */
+    uint32_t subs_key = 2166136261u;
+    for (int i = 0; i < nsubs; i++) subs_key = (subs_key ^ (uint32_t)subs[i]) * 16777619u;
+    if (a->primed && a->primed_key != subs_key) a->primed = 0;
+    int priming = !a->primed;
+    /* A layout caught half built is not shown: submenus about to be opened (they fill in a moment), or none with an
+     * entry in it (Electron's menu between being cleared and filled again). The bar keeps the menus it has, so they
+     * don't blink out and back each time the app changes them. */
+    int hollow = (priming && a->items) || (nsubs > 0 && n == 0);
+    if (j && !hollow && (!a->items || strcmp(a->items, j))) {
+        free(a->items);
+        a->items = j;
+        j = NULL;
+        a->shown_at = (a->shown_at + 1) % AM_SHOWN;
+        memcpy(a->shown_ids[a->shown_at], a->ids, sizeof a->ids);
+        memcpy(a->shown_keys[a->shown_at], a->keys, sizeof a->keys);
+        a->nshown[a->shown_at] = a->nids;
+        am_emit(a);
+    }
+    free(j);
+    if (priming) {
+        a->primed = 1;
+        a->primed_key = subs_key;
+        for (int i = -1; i < nsubs; i++) {
+            DBuf s;
+            dw_init(&s);
+            dw_i32(&s, i < 0 ? 0 : subs[i]);
+            call(a->dest, a->path, MENU_IFACE, "AboutToShow", "i", &s, 0);
+            dw_free(&s);
+        }
+        a->ask_again = 1;
+    }
+    if (a->ask_again || a->upd != a->upd_asked) am_ask(a);
+}
+
+static void am_register(const DMsg *m) {
+    DRd r;
+    dr_init(&r, m);
+    uint32_t xid = dr_u32(&r);
+    const char *path = dr_str(&r, NULL);
+    if (r.err || !xid || !dbus_path_valid(path) || strlen(path) >= SNI_NAME_MAX || strlen(m->sender) >= SNI_NAME_MAX) {
+        dbus_error(&conn, m, "org.freedesktop.DBus.Error.InvalidArgs", "window or path");
+        return;
+    }
+    AppMenu *a = am_by_xid(xid);
+    if (a && !strcmp(a->dest, m->sender) && !strcmp(a->path, path)) {   /* again (Electron does at every Show) */
+        reply_empty(m);
+        if (!a->items) am_ask(a);                   /* Electron registers before it exports the menu: read it now */
+        return;
+    }
+    if (a) am_drop(a, 0);                           /* another menu for that window: the new one */
+    int mine = 0, slot = -1;
+    for (int i = 0; i < MAX_APPMENUS; i++) {
+        if (!appmenus[i].xid) { if (slot < 0) slot = i; continue; }
+        if (!strcmp(appmenus[i].dest, m->sender)) mine++;
+    }
+    if (slot < 0 || mine >= MAX_AM_PER_APP) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.LimitsExceeded", "too many windows"); return; }
+    a = &appmenus[slot];
+    memset(a, 0, sizeof *a);
+    a->xid = xid;
+    a->sid = xwm_sid_of(xid);
+    snprintf(a->dest, sizeof a->dest, "%s", m->sender);
+    snprintf(a->path, sizeof a->path, "%s", path);
+    reply_empty(m);
+    DBuf b;
+    dw_init(&b);
+    dw_u32(&b, xid);
+    dw_str(&b, m->sender);
+    dw_str(&b, path);
+    dbus_signal(&conn, REGISTRAR_PATH, REGISTRAR_NAME, "WindowRegistered", "uso", &b);
+    dw_free(&b);
+    am_ask(a);
+}
+
+static void am_method(const DMsg *m) {
+    const char *iface = m->iface ? m->iface : "", *mem = m->member;
+    if (iface[0] && strcmp(iface, REGISTRAR_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownInterface", "interface"); return; }
+    if (!strcmp(mem, "RegisterWindow") && m->sig && !strcmp(m->sig, "uo") && m->sender) { am_register(m); return; }
+    if ((!strcmp(mem, "UnregisterWindow") || !strcmp(mem, "GetMenuForWindow")) && m->sig && !strcmp(m->sig, "u")) {
+        DRd r;
+        dr_init(&r, m);
+        AppMenu *a = am_by_xid(dr_u32(&r));
+        if (!strcmp(mem, "UnregisterWindow")) {
+            if (a && m->sender && !strcmp(a->dest, m->sender)) am_drop(a, 1);   /* only its own */
+            reply_empty(m);
+            return;
+        }
+        if (!a) { dbus_error(&conn, m, "com.canonical.AppMenu.Registrar.WindowNotFound", "no menu for that window"); return; }
+        DBuf b;
+        dw_init(&b);
+        dw_str(&b, a->dest);
+        dw_str(&b, a->path);
+        dbus_reply(&conn, m, "so", &b);
+        dw_free(&b);
+        return;
+    }
+    dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownMethod", "unknown method");
+}
+
+/* The window is on screen now. An app may register it before its menu object is on the bus (Electron does, and the
+ * first GetLayout then fails): with no layout yet, it is read again here. */
+void sni_appmenu_attached(uint32_t xid, int sid) {
+    AppMenu *a = am_by_xid(xid);
+    if (!a) return;
+    if (!a->items && up) am_ask(a);
+    if (a->sid == sid) return;
+    if (a->sid) am_emit_gone(a->sid);
+    a->sid = sid;
+    am_emit(a);
+}
+
+void sni_appmenu_detached(int sid) {
+    for (int i = 0; sid && i < MAX_APPMENUS; i++)
+        if (appmenus[i].xid && appmenus[i].sid == sid) { appmenus[i].sid = 0; am_emit_gone(sid); }
+}
+
+void sni_appmenu_list(HBuf *b) {
+    hb_printf(b, "[");
+    int comma = 0;
+    for (int i = 0; i < MAX_APPMENUS; i++) {
+        AppMenu *a = &appmenus[i];
+        if (!a->xid || !a->sid || !a->items) continue;
+        hb_printf(b, "%s{\"win\":%d,\"xid\":%u,\"items\":%s}", comma ? "," : "", a->sid, a->xid, a->items);
+        comma = 1;
+    }
+    hb_printf(b, "]");
+}
+
+/* As sni_menu_clicked: the entry is found again by its key when the app built its menu anew since it was shown. */
+int sni_appmenu_clicked(uint32_t xid, int32_t entry) {
+    AppMenu *a = am_by_xid(xid);
+    if (!up || !a) return -1;
+    /* the entry is one of the menu the bar shows; its key finds it in the layout read last, where Electron may have
+     * given it another id (it builds its whole menu again, with new ids, whenever the app changes it) */
+    uint32_t key;
+    int found = 0;
+    for (int k = 0; k < AM_SHOWN && !found; k++) {       /* the newest first */
+        int t = (a->shown_at - k + AM_SHOWN) % AM_SHOWN;
+        found = !sni_menu_key(a->shown_ids[t], a->shown_keys[t], a->nshown[t], entry, &key);
+    }
+    if (!found) return -1;
+    int stale = a->upd != a->upd_asked || a->asking;
+    int32_t now = stale ? -1 : sni_menu_find(a->ids, a->keys, a->nids, key);
+    if (now >= 0) { am_event(a, now); return 0; }
+    /* changed since, or caught half built (VS Code builds its menu again as soon as the bar takes the keyboard, its
+     * submenus empty until opened): the choice waits for a layout that has that entry again */
+    a->clicking = AM_CLICK_TRIES;
+    a->click_key = key;
+    a->ask_again = 1;
+    if (!a->asking) am_ask(a);
+    return 0;
+}
+
 static void method(const DMsg *m) {
     const char *iface = m->iface ? m->iface : "", *mem = m->member;
     if (!strcmp(mem, "Ping") && (!iface[0] || !strcmp(iface, "org.freedesktop.DBus.Peer"))) { reply_empty(m); return; }
     if (!strcmp(mem, "Introspect")) {
+        const char *p = m->path ? m->path : "/", *x;
+        if (!strcmp(p, WATCHER_PATH)) x = introspect_xml;
+        else if (!strcmp(p, REGISTRAR_PATH)) x = registrar_xml;
+        else if (!strcmp(p, "/")) x = am_owned ? "<node><node name=\"StatusNotifierWatcher\"/><node name=\"com\"/></node>" : "<node><node name=\"StatusNotifierWatcher\"/></node>";
+        else if (!strcmp(p, "/com")) x = "<node><node name=\"canonical\"/></node>";
+        else if (!strcmp(p, "/com/canonical")) x = "<node><node name=\"AppMenu\"/></node>";
+        else if (!strcmp(p, "/com/canonical/AppMenu")) x = "<node><node name=\"Registrar\"/></node>";
+        else x = "<node/>";
         DBuf b;
         dw_init(&b);
-        dw_str(&b, m->path && !strcmp(m->path, WATCHER_PATH) ? introspect_xml : "<node><node name=\"StatusNotifierWatcher\"/></node>");
+        dw_str(&b, x);
         dbus_reply(&conn, m, "s", &b);
         dw_free(&b);
         return;
     }
+    if (m->path && !strcmp(m->path, REGISTRAR_PATH)) { am_method(m); return; }
     if (!m->path || strcmp(m->path, WATCHER_PATH)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
     if (!strcmp(iface, PROPS_IFACE)) { properties(m); return; }
     if ((!iface[0] || !strcmp(iface, WATCHER_IFACE)) && m->sig && !strcmp(m->sig, "s") && m->sender) {
@@ -441,6 +748,19 @@ static void on_reply(const DMsg *m) {
         } else fprintf(stderr, "sni: %s is already served by another program; no tray icons for Linux apps\n", WATCHER_NAME);
         return;
     }
+    if (kind == C_AM_NAME) {
+        uint32_t res = 0;
+        if (m->type == DBUS_RETURN && m->sig && !strcmp(m->sig, "u")) { DRd r; dr_init(&r, m); res = dr_u32(&r); if (r.err) res = 0; }
+        am_owned = res == 1 || res == 4;
+        if (am_owned) fprintf(stderr, "sni: %s on the session bus (menus of X11 apps in the menu bar)\n", REGISTRAR_NAME);
+        else fprintf(stderr, "sni: %s is already served by another program; X11 apps keep their menus in their windows\n", REGISTRAR_NAME);
+        return;
+    }
+    if (kind == C_AM_LAYOUT) {
+        AppMenu *a = am_by_xid((uint32_t)id);
+        if (a) am_got_layout(a, m, kind);
+        return;
+    }
     Item *it = item_by_id(id);
     if (!it) return;
     if (kind == C_GETALL) {
@@ -467,6 +787,8 @@ static void on_signal(const DMsg *m) {
         /* the connection left, or the name it registered went away (or to another program) */
         for (int i = 0; i < MAX_ITEMS; i++)
             if (items[i].id && (!strcmp(items[i].owner, name) || !strcmp(items[i].dest, name))) item_drop(&items[i]);
+        for (int i = 0; i < MAX_APPMENUS; i++)
+            if (appmenus[i].xid && !strcmp(appmenus[i].dest, name)) am_drop(&appmenus[i], 1);
         for (int i = nhosts; i-- > 0;)
             if (!strcmp(hosts[i], name)) {
                 memmove(hosts[i], hosts[i + 1], sizeof hosts[0] * (size_t)(nhosts - i - 1));
@@ -484,6 +806,12 @@ static void on_signal(const DMsg *m) {
             if (strcmp(it->owner, m->sender) && strcmp(it->dest, m->sender)) continue;
             it->upd++;
             relayout(it);
+        }
+        for (int i = 0; i < MAX_APPMENUS; i++) {
+            AppMenu *a = &appmenus[i];
+            if (!a->xid || strcmp(a->path, m->path) || strcmp(a->dest, m->sender)) continue;
+            a->upd++;
+            am_ask(a);
         }
         return;
     }
@@ -612,6 +940,11 @@ int sni_start(void) {
     dw_u32(&b, 4);                                  /* DBUS_NAME_FLAG_DO_NOT_QUEUE */
     call_add(call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", "su", &b, 1), C_NAME, 0);
     dw_free(&b);
+    dw_init(&b);
+    dw_str(&b, REGISTRAR_NAME);
+    dw_u32(&b, 4);                                  /* DBUS_NAME_FLAG_DO_NOT_QUEUE */
+    call_add(call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", "su", &b, 1), C_AM_NAME, 0);
+    dw_free(&b);
     add_match("type='signal',sender='org.freedesktop.DBus',path='/org/freedesktop/DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged'");
     add_match("type='signal',interface='" ITEM_IFACE "'");
     add_match("type='signal',interface='" MENU_IFACE "'");
@@ -629,7 +962,9 @@ void sni_dispatch(void) {
     if (r < 0 || dbus_flush(&conn) < 0) {
         fprintf(stderr, "sni: the session bus went away\n");
         owned = 0;                                  /* nobody to tell */
+        am_owned = 0;
         for (int i = 0; i < MAX_ITEMS; i++) if (items[i].id) item_drop(&items[i]);
+        for (int i = 0; i < MAX_APPMENUS; i++) if (appmenus[i].xid) am_drop(&appmenus[i], 0);
         dbus_close(&conn);
         conn.fd = -1;
         up = 0;

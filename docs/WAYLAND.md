@@ -1398,6 +1398,62 @@ the icons show next to LordOS's status items in both themes (`sdk/trayitems.jsx`
   `server/tests/tray_model_test.mjs`: which items show, the layout as the SDK's menu, where it opens,
   and on which display. Checked on VM 127 with pasystray (Ayatana) and go-link Desk (fyne.io/systray).
 
+## App menus (`com.canonical.AppMenu.Registrar`)
+
+X11 apps that can put their menu bar in the desktop's global menu bar do it over D-Bus: Electron apps (Visual Studio
+Code, Discord, Obsidian…), Chromium, Qt 5 and Qt 6 with Qt's own platform themes (VLC, KDE apps), LibreOffice with its
+Qt look, and GTK 3 apps with `appmenu-gtk-module`. Each one registers its X window with
+`com.canonical.AppMenu.Registrar` and exports the menu as `com.canonical.dbusmenu`, the same menu protocol as the tray's.
+lord-server serves the registrar itself, on the tray's connection (`server/src/ui/sni.c`, "App menus"), and the theme's
+menu bar shows the app's menus (File, Edit, View…) next to its name, as it shows a LordOS app's; the app then draws no
+menu row in its window. Nothing else is installed for it: no KDE or GNOME component.
+
+| Visual Studio Code (Electron) | VLC (Qt 5) |
+|---|---|
+| ![VS Code's File menu in the bar](appmenu-vscode.png) | ![VLC's Playback menu in the bar](appmenu-vlc.png) |
+
+![Chromium's menus in the bar](appmenu-chromium.png)
+
+- **The registrar.** lord-server owns `com.canonical.AppMenu.Registrar` (`/com/canonical/AppMenu/Registrar`):
+  `RegisterWindow(u windowId, o menuObjectPath)` (the menu is on the caller's connection), `UnregisterWindow` (only the
+  caller's own windows), `GetMenuForWindow` and the `WindowRegistered`/`WindowUnregistered` signals. At most 64
+  windows, 16 per connection. A window registered again with the same menu (Electron does at every `Show`) is kept; with
+  another menu, the new one replaces it. A window leaves when its connection leaves the bus. If another program already
+  owns the name, LordOS leaves it and says so in the log: the apps then keep their menus in their windows.
+- **Which window.** The X window is matched to its LordOS window by the window manager (`xwm_sid_of`,
+  `server/src/wl/xwm.c`), which tells the registrar when the window gets its surface and when it loses it, so a menu
+  registered before the window is on screen (Electron, Qt) goes to it as soon as it shows, and two windows of the same
+  app each have their own.
+- **Reading the menu.** `GetLayout` reads the whole menu (4 levels, 256 entries; the tray's reader,
+  `server/src/ui/snimodel.c`), again on each `LayoutUpdated` and `ItemsPropertiesUpdated`. Electron and VLC fill a
+  submenu only when it is about to show: the first time, and whenever the submenus are new ones (Electron builds its
+  whole menu again, with new ids, each time the app changes it), the root and the submenus of the first two levels get
+  `AboutToShow` and the layout is read once more. Never for the same submenus again: an app that answers
+  `AboutToShow` with a `LayoutUpdated` would loop. A layout caught half built (submenus about to be filled, or none
+  with an entry in it) is not sent to the bar, which keeps the menus it has, so they don't blink while the app
+  rebuilds them. A separator first in a menu or right after another one is dropped and takes no place under the cap
+  (VLC adds one to its Playback menu each time it opens). dbusmenu's `shortcut` shows as the row's hint ("Ctrl+N").
+- **Clicks.** A choice in the bar brings the app's window to the front and, once the menu has closed and the window
+  has the keyboard again, sends `Event(id, "clicked")`: VS Code runs a menu's command in its focused window. The entry
+  is found by its place and label among the last 4 layouts sent to the bar, so an id the app has replaced since (VS
+  Code rebuilds its menu as soon as the bar takes the keyboard) still reaches the entry's new id; when the layout read
+  last doesn't have it yet, the choice waits through up to 6 layouts for it, and the log says when it never comes.
+- **Never waiting.** As with the tray: every call is sent and its answer handled when it comes; an app that hangs
+  only keeps its old menus.
+- **The JS.** `lord.sni.appMenus()` (the menus there are, at the theme's start), `lord.sni.appMenuClicked(xid, entry)`,
+  and the `appmenu` ({ win, xid, items }) and `appmenu-gone` ({ win }) events, only in the desktop's own context.
+  `sdk/appmenu.js` sets them on the window with `wm.setMenus` (`sdk/appmenumodel.js`: the layout as the bar's menus).
+- **X11 only.** Electron and Chromium export their menus only on X11 (Electron needs `libdbusmenu-glib4` to export
+  them), so these apps show their menus in the bar when they run under Xwayland, for example with
+  `--ozone-platform=x11` in their launcher; on Wayland they keep them in their windows. Qt and KDE apps also have a
+  Wayland form (`org_kde_kwin_appmenu`), which lord-server doesn't serve: Qt sends it only through KDE's platform theme.
+  Qt apps with QGnomePlatform (LordOS's `QT_QPA_PLATFORMTHEME=gnome`, `server/src/wl/toolkitenv.h`) don't register
+  their menus, as that theme makes no global menu bar; with Qt's own theme (`QT_QPA_PLATFORMTHEME=` empty) they do.
+- **Tests.** `build/sni-test`: the submenus a layout gives for `AboutToShow`, the shortcut as text, separators in a run
+  under the cap. `server/tests/appmenu_model_test.mjs`: the layout as the bar's menus. Checked in a QEMU VM (installed
+  0.8.9.6.3 with a development build) with Visual Studio Code 1.148 (Electron 43), Chromium and VLC 3.0.24: menus,
+  shortcuts, clicks and an app rebuilding its menu.
+
 ## Sharing a screen or a window (ScreenCast, 0.8.8.8, checked on VM 127)
 
 A browser's video call ("share a window / entire screen"), a recorder or a chat app asks the desktop for a screen or

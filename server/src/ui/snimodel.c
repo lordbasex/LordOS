@@ -117,7 +117,36 @@ typedef struct {
     int32_t *ids;
     uint32_t *keys;
     int max, nids, count;
+    int32_t *subs;                      /* NULL: not wanted */
+    int max_subs, nsubs;
 } Menu;
+
+void sni_shortcut(DRd *r, char *out, size_t n) {
+    size_t o = 0;
+    int first = 1;
+    out[0] = 0;
+    size_t oend = dr_arr(r, 4);
+    while (dr_more(r, oend)) {
+        size_t iend = dr_arr(r, 4);
+        while (dr_more(r, iend)) {
+            const char *k = dr_str(r, NULL);
+            if (r->err) return;
+            if (!first) continue;
+            if (!strcmp(k, "Control")) k = "Ctrl";
+            char part[32];
+            sni_text(k, part, sizeof part, 0);
+            size_t len = strlen(part);
+            if (!len) continue;
+            if (o + (o ? 1 : 0) + len >= n) { first = 0; continue; }   /* doesn't fit: what came before stays */
+            if (o) out[o++] = '+';
+            if (len == 1 && part[0] >= 'a' && part[0] <= 'z') part[0] = (char)(part[0] - 'a' + 'A');
+            memcpy(out + o, part, len);
+            o += len;
+            out[o] = 0;
+        }
+        first = 0;
+    }
+}
 
 /* FNV-1a over an entry's place: its parent's key, its index among its siblings and its label */
 static uint32_t entry_key(uint32_t parent, int index, const char *label) {
@@ -136,7 +165,7 @@ static uint32_t entry_key(uint32_t parent, int index, const char *label) {
 static int entry(DRd *r, Menu *m, int d, int *comma, uint32_t parent, int index) {
     dr_struct(r);
     int32_t id = dr_i32(r);
-    char label[SNI_TEXT_MAX] = "", type[16] = "", toggle[16] = "", display[16] = "";
+    char label[SNI_TEXT_MAX] = "", type[16] = "", toggle[16] = "", display[16] = "", hint[48] = "";
     int enabled = 1, visible = 1, state = 0;
     size_t pend = dr_arr(r, 8);
     while (dr_more(r, pend)) {
@@ -150,12 +179,16 @@ static int entry(DRd *r, Menu *m, int d, int *comma, uint32_t parent, int index)
         else if (!strcmp(key, "enabled") && !strcmp(sig, "b")) enabled = dr_bool(r);
         else if (!strcmp(key, "visible") && !strcmp(sig, "b")) visible = dr_bool(r);
         else if (!strcmp(key, "toggle-state") && !strcmp(sig, "i")) state = dr_i32(r);
+        else if (!strcmp(key, "shortcut") && !strcmp(sig, "aas")) sni_shortcut(r, hint, sizeof hint);
         else dr_skip(r, sig);
     }
     if (r->err) return -1;
     uint32_t key = entry_key(parent, index, label);
     int keep = visible && d <= SNI_MENU_DEPTH && m->count < SNI_MENU_ITEMS;
     int sep = !strcmp(type, "separator");
+    /* a separator first or right after another one separates nothing and takes no place under the cap: VLC adds one
+     * to its Playback menu each time it is about to show it, and after a while they hid the menus after it */
+    if (sep && *comma != 1) keep = 0;
     /* the children: a submenu when there are any (or children-display says so); one past the depth is shown off */
     size_t cend = dr_arr(r, 1);
     int has = dr_more(r, cend) || !strcmp(display, "submenu");
@@ -163,7 +196,7 @@ static int entry(DRd *r, Menu *m, int d, int *comma, uint32_t parent, int index)
     if (keep) {
         m->count++;
         if (*comma) hb_printf(m->b, ",");
-        *comma = 1;
+        *comma = sep ? 2 : 1;                       /* 2: the last one written at this level is a separator */
         if (sep) hb_printf(m->b, "{\"sep\":true}");
         else {
             hb_printf(m->b, "{\"id\":%d,\"label\":", (int)id);
@@ -171,8 +204,10 @@ static int entry(DRd *r, Menu *m, int d, int *comma, uint32_t parent, int index)
             hb_printf(m->b, ",\"enabled\":%s", enabled ? "true" : "false");
             if (!strcmp(toggle, "checkmark") || !strcmp(toggle, "radio"))
                 hb_printf(m->b, ",\"toggle\":\"%s\",\"on\":%s", toggle, state == 1 ? "true" : "false");
+            if (hint[0]) { hb_printf(m->b, ",\"hint\":"); hb_str(m->b, hint); }
         }
     }
+    if (keep && !sep && has && d <= 2 && m->subs && m->nsubs < m->max_subs) m->subs[m->nsubs++] = id;
     if (keep && !sep && has && d < SNI_MENU_DEPTH) hb_printf(m->b, ",\"sub\":[");
     int sub = 0, k = 0;
     while (dr_more(r, cend)) {
@@ -196,8 +231,14 @@ static int entry(DRd *r, Menu *m, int d, int *comma, uint32_t parent, int index)
 }
 
 int sni_menu_json(DRd *r, HBuf *b, int32_t *ids, uint32_t *keys, int max, int *nids) {
-    Menu m = { b, ids, keys, max, 0, 0 };
+    int nsubs;
+    return sni_menu_json_subs(r, b, ids, keys, max, nids, NULL, 0, &nsubs);
+}
+
+int sni_menu_json_subs(DRd *r, HBuf *b, int32_t *ids, uint32_t *keys, int max, int *nids, int32_t *subs, int max_subs, int *nsubs) {
+    Menu m = { b, ids, keys, max, 0, 0, subs, max_subs, 0 };
     *nids = 0;
+    *nsubs = 0;
     dr_struct(r);
     dr_i32(r);                                      /* the root's id */
     size_t pend = dr_arr(r, 8);
@@ -219,6 +260,7 @@ int sni_menu_json(DRd *r, HBuf *b, int32_t *ids, uint32_t *keys, int max, int *n
     }
     hb_printf(b, "]");
     *nids = m.nids;
+    *nsubs = m.nsubs;
     return r->err ? -1 : 0;
 }
 
