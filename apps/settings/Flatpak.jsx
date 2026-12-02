@@ -136,7 +136,7 @@ function AppFolders({ app, onBack }) {
       ) : null}
       {ask ? (
         <Over>{(area) => (
-          <ConfirmDialog area={area} handsDeny title={tr('flathub.folders.removeTitle', { app: app.name, folder: FM.folderName(ask) })}
+          <ConfirmDialog area={area} handsDeny="never" title={tr('flathub.folders.removeTitle', { app: app.name, folder: FM.folderName(ask) })}
             detail={tr('flathub.folders.removeDetail', { app: app.name })} okLabel={tr('flathub.folders.remove')}
             cancelLabel={tr('flathub.folders.cancel')} onOk={remove} onCancel={() => setAsk(null)} />
         )}</Over>

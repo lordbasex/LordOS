@@ -76,7 +76,6 @@
   "prompt.level": "Tahap: {level}",
   "approve.title": "{client} meminta untuk menjalankan sesuatu dalam terminal",
   "approve.terminal": "Ia mahu menghantar ini ke terminal, tempat ia boleh dijalankan sebagai arahan:",
-  "approve.paste": "Ia mahu menampal papan klip ke dalam terminal, tempat ia boleh dijalankan sebagai arahan.",
   "approve.note": "Tanpa jawapan anda dalam satu minit, permintaan ditolak.",
   "approve.allow": "Benarkan sekali",
   "level.readonly": "Baca sahaja",

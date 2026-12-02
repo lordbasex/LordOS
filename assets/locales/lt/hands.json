@@ -80,7 +80,6 @@
   "prompt.level": "Lygis: {level}",
   "approve.title": "{client} prašo ką nors paleisti terminale",
   "approve.terminal": "Jis nori nusiųsti tai į terminalą, kur tai gali būti įvykdyta kaip komanda:",
-  "approve.paste": "Jis nori įklijuoti iškarpinę į terminalą, kur ji gali būti įvykdyta kaip komanda.",
   "approve.note": "Jei neatsakysite per minutę, prašymas bus atmestas.",
   "approve.allow": "Leisti kartą",
   "level.readonly": "Tik skaitymas",

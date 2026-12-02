@@ -76,7 +76,6 @@
   "prompt.level": "Tingkat: {level}",
   "approve.title": "{client} meminta menjalankan sesuatu di terminal",
   "approve.terminal": "Ia ingin mengirim ini ke terminal, tempat ini dapat berjalan sebagai perintah:",
-  "approve.paste": "Ia ingin menempelkan papan klip ke terminal, tempat isinya dapat berjalan sebagai perintah.",
   "approve.note": "Tanpa jawaban Anda dalam satu menit, permintaan ditolak.",
   "approve.allow": "Izinkan sekali",
   "level.readonly": "Hanya baca",

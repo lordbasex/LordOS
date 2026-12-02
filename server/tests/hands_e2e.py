@@ -1444,6 +1444,7 @@ def levels():
         log = a.action_log()
         check(re.search(r' safe type danger app=terminal terminal terminal refused policy policy$', log, re.M) is not None, f'the log says the refused typing was danger, into a terminal ({log[-200:]!r})')
         check(secret not in log and 'plain words' not in log, 'the log never holds what was typed')
+        check(re.search(r' (windows|read|find|screenshot) read ok$', log, re.M) is None, 'a look that was let through leaves no line in the log')
     finally:
         a.close()
     # approve: the person is asked; nobody answering is a no. Then the person's own click on Allow once.
@@ -1462,6 +1463,13 @@ def levels():
         r = a.read()['result']
         check(r.get('isError') and kind(r) == 'approval' and time.time() - t0 >= 5, f'approve with nobody answering: refused, kind approval, after its wait ({r["content"][0]["text"][:70]}, {time.time() - t0:.1f} s)')
         check(blue_button(a) is None, 'the prompt is gone')
+        # (security review) a paste is never asked: the clipboard is not what the prompt would show
+        t0 = time.time()
+        r = a.call('computer', action='key', text='shift+Insert')
+        check(r.get('isError') and kind(r) == 'policy' and time.time() - t0 < 4 and blue_button(a) is None, f'approve: a paste chord into a terminal is refused at once (policy), no prompt ({r["content"][0]["text"][:70]})')
+        r = a.call('computer', action='middle_click', coordinate=[tx, ty])
+        check(r.get('isError') and kind(r) == 'policy' and blue_button(a) is None, 'approve: a middle click on a terminal (a paste) is refused (policy), no prompt')
+        a.call('computer', action='left_click', coordinate=[tx, ty])
         # again, and now the person's click (the test hooks, a real pointer) on Allow once
         a.send('computer', action='type', text='echo approved-by-person')
         time.sleep(1.5)

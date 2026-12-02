@@ -78,7 +78,6 @@
   "prompt.level": "Livello: {level}",
   "approve.title": "{client} chiede di eseguire qualcosa in un terminale",
   "approve.terminal": "Vuole inviare questo a un terminale, dove può essere eseguito come comando:",
-  "approve.paste": "Vuole incollare gli appunti in un terminale, dove possono essere eseguiti come comando.",
   "approve.note": "Senza una tua risposta entro un minuto viene rifiutato.",
   "approve.allow": "Consenti una volta",
   "level.readonly": "Sola lettura",

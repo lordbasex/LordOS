@@ -1697,7 +1697,7 @@ export function MachineWindow({ dir, name: name0, loadvm, followed }) {
       {card}
       {failed}
       {xferAsk && !card ? (
-        <ChoiceDialog handsDeny title={tr('machines.xferAsk.title', { name: xferAsk.name })} detail={tr('machines.xferAsk.text', { name: xferAsk.name })}
+        <ChoiceDialog handsDeny="never" title={tr('machines.xferAsk.title', { name: xferAsk.name })} detail={tr('machines.xferAsk.text', { name: xferAsk.name })}
           choices={[{ id: 'read', label: tr('machines.xferAsk.read') }, { id: 'write', label: tr('machines.xferAsk.write'), primary: true }]} dflt="read"
           onChoose={xferAnswer} onCancel={() => setXferAsk(null)} cancelLabel={tr('machines.cancel')} />
       ) : null}

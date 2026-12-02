@@ -7,7 +7,8 @@
  *
  *     ~/.local/state/lordos/hands/actions.log        (0600, its folder 0700)
  *
- * which outlives Hands being off and the session. Bounded: at HANDSLOG_MAX bytes the file becomes actions.log.1 (the one
+ * which outlives Hands being off and the session. A look that was let through (a read, a screenshot) leaves no line: only
+ * inputs, refusals, a connection's name and its level do, so an agent can't push them out by reading. Bounded: at HANDSLOG_MAX bytes the file becomes actions.log.1 (the one
  * before it is dropped), so at most twice that is kept. The folder is in fsops_protected and out of fsops_readable: no
  * lord.fs call (Files, the editor, an agent through either) reads, changes or deletes it; the person reads it in Settings
  * → Artificial intelligence → Hands (lord.hands.log, refused to an agent's input), a page no level opens.
@@ -23,6 +24,9 @@
 
 /* the log under `home` (the session user's home); NULL or too long: no log. max 0: HANDSLOG_MAX (tests pass a small one) */
 void handslog_open(const char *home, size_t max);
+/* the log's folder with every link on its way followed ("" before it is open or when it can't be made): what lord.fs
+ * must keep closed when ~/.local or ~/.local/state is a link out of the home (fsops_protect_hands) */
+const char *handslog_dir_real(void);
 /* the same, once: the first call with a home opens it (lord-server knows its home only after its JS starts) */
 void handslog_ensure(const char *home);
 /* one line (no newline in it; control bytes are replaced); the time is put before it. 0, or -1 not written */

@@ -178,7 +178,7 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-ended"))
         snprintf(buf, n, "Refused (grant-ended): the lent window changed (another page), closed or its time ran out during your action, so it stopped there and the window is no longer lent. Take a screenshot, then call handoff with grant: true if you still need it.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "policy"))
-        snprintf(buf, n, "Refused (policy): the level the person gave you doesn't allow this. Do not retry and do not look for another way to do it; tell the person what you needed (they set each agent's level in Settings > AI > Hands).");
+        snprintf(buf, n, "Refused (policy): the level the person gave you doesn't allow this. Do not retry and do not look for another way to do it; tell the person what you needed (they set each agent's level in Settings > AI > Hands). One exception you may act on: at the level that asks the person, a terminal takes only typed text or keys that fit the prompt whole (one line of at most 160 bytes) - never a paste (keys, middle click or menu), a click on a terminal's menus, tabs or settings, or set_value there; type the text in short lines instead.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "approval"))
         snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time). Nothing was done. Do not repeat it unless the person asks you to.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "person-only"))

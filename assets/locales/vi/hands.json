@@ -76,7 +76,6 @@
   "prompt.level": "Mức: {level}",
   "approve.title": "{client} yêu cầu chạy một thứ trong cửa sổ dòng lệnh",
   "approve.terminal": "Nó muốn gửi nội dung này tới cửa sổ dòng lệnh, nơi có thể chạy như một lệnh:",
-  "approve.paste": "Nó muốn dán bộ nhớ tạm vào cửa sổ dòng lệnh, nơi có thể chạy như một lệnh.",
   "approve.note": "Nếu bạn không trả lời trong một phút, yêu cầu sẽ bị từ chối.",
   "approve.allow": "Cho phép một lần",
   "level.readonly": "Chỉ đọc",

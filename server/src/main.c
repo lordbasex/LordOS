@@ -1260,7 +1260,7 @@ static int hands_pointer_at(double *x, double *y) {
 }
 static char *hands_app_ask(int node, const char *ask, double *ox, double *oy) { return wl_hands_app_ask(node, ask, ox, oy); }
 /* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
-static void hands_audit(const char *line) { handslog_ensure(fsops_home()); handslog_write(line); }       /* the person's action log (hands/handslog.h) */
+static void hands_audit(const char *line) { handslog_ensure(fsops_home()); fsops_protect_hands(handslog_dir_real()); handslog_write(line); }       /* the person's action log (hands/handslog.h) */
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,

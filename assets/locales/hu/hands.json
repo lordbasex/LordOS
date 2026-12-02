@@ -78,7 +78,6 @@
   "prompt.level": "Szint: {level}",
   "approve.title": "{client} valamit futtatni szeretne egy terminálban",
   "approve.terminal": "Ezt szeretné elküldeni egy terminálba, ahol parancsként lefuthat:",
-  "approve.paste": "A vágólapot szeretné beilleszteni egy terminálba, ahol parancsként lefuthat.",
   "approve.note": "Ha egy percen belül nem válaszol, a kérés elutasításra kerül.",
   "approve.allow": "Engedélyezés egyszer",
   "level.readonly": "Csak olvasás",

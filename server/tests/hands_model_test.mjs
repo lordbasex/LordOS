@@ -284,6 +284,11 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('log: a terminal says only that it is one', describeTarget(term).terminal === true && describeTarget(term).name === '');
   yes('log: a password field says its label, never its value', describeTarget(pw).role === 'textfield' && describeTarget(pw).name === '' );
   yes('log: nothing of a never or protected place', describeTarget(handsBtn).role === '' && describeTarget(prot.first).role === '');
+  { // (security review) a menu item, a tab and a link are often a file's, a folder's or a page's name: role only
+    const mk = (role) => node('view', { accessibilityRole: role, onClick: noop }, [text('report-2026.pdf')], [0, 0, 100, 20]);
+    yes('log: a menu item, a tab and a link say their role, never their name',
+      ['menuitem', 'tab', 'link'].every((r) => { const d = describeTarget(mk(r)); return d.role === r && d.name === ''; }));
+  }
 }
 
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);

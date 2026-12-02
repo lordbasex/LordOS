@@ -568,6 +568,35 @@ int main(void) {
         CHECK(!fsops_name_too_long(NULL));
     }
 
+    /* Hands' action log (hands/handslog.h): closed to lord.fs by its path as written, and by where it really is when
+     * ~/.local/state is a link to a folder elsewhere (security review of the Hands levels) */
+    {
+        char lex[PATH_MAX], out[PATH_MAX + 64], real[PATH_MAX], ln[PATH_MAX], away[] = "/tmp/lord-fsops-handslog-XXXXXX";
+        snprintf(lex, sizeof lex, "%s/.local/state/lordos/hands/actions.log", H);
+        CHECK(fsops_protected(lex) && !fsops_readable(lex));
+        CHECK(mkdtemp(away) != NULL);
+        snprintf(out, sizeof out, "mkdir -p '%s/lordos/hands' '%s/linked' && : > '%s/lordos/hands/actions.log'", away, H, away);
+        if (system(out)) {}
+        snprintf(ln, sizeof ln, "%s/linked/state", H);
+        CHECK(!symlink(away, ln));
+        snprintf(out, sizeof out, "%s/linked/state/lordos/hands", H);
+        CHECK(realpath(out, real) != NULL && strncmp(real, H, strlen(H)) != 0);     /* it really is outside the home */
+        snprintf(out, sizeof out, "%s/actions.log", real);
+        CHECK(fsops_readable(out) && !fsops_protected(out));                        /* the lexical rule alone misses it */
+        fsops_protect_hands(real);
+        CHECK(!fsops_readable(out) && fsops_protected(out) && !fsops_readable(real) && fsops_protected(real));
+        snprintf(out, sizeof out, "%s-other/x", real);
+        CHECK(fsops_readable(out));                                                 /* a sibling with the same prefix is not it */
+        fsops_protect_hands("relative");
+        snprintf(out, sizeof out, "%s/actions.log", real);
+        CHECK(fsops_readable(out));                                                 /* not a path: cleared */
+        fsops_protect_hands(real);
+        fsops_protect_hands(NULL);
+        CHECK(fsops_readable(out) && fsops_protected(lex));                         /* cleared; the written path still holds */
+        snprintf(out, sizeof out, "rm -rf '%s'", away);
+        if (system(out)) {}
+    }
+
     char cmd[300];
     snprintf(cmd, sizeof cmd, "rm -rf '%s'", H);
     if (system(cmd)) {}

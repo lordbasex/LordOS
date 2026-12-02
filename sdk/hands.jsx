@@ -312,10 +312,12 @@ const OPS = {
       out.role = d.role;
       out.name = d.name;
       out.terminal = d.terminal;
-      // a click here may run something in a terminal: a Linux terminal emulator's window (its menus are its own), or a
-      // menu or pop-up of a terminal's window (Paste)
+      // a click or a value set here may run something in a terminal: anything in a terminal's window but the terminal
+      // view itself (a Linux emulator's whole surface, whose menus are its own; LordOS Terminal's tabs and "+", its
+      // preferences' "text sent at start", a profile's command), or a menu or pop-up of a terminal's window (Paste)
       const z = placeOf(inst).z;
-      out.termAct = (inst.type === 'surface' && !!win && terminalWindow(win)) || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
+      out.termAct = (!d.terminal && !!win && terminalWindow(win)) || (inst.type === 'surface' && !!win && terminalWindow(win))
+        || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
     }
     return out;
   },
@@ -346,7 +348,7 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '',
+    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '', win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   setvalue(a) {
@@ -646,24 +648,28 @@ export function HandsPrompt() {
         h(PromptBtn, { primary: true, label: t('hands.prompt.allow'), onClick: () => answerHands(c.bus, true) }))));
 }
 
-// Level `approve`: an agent's action that runs code (typing or pasting into a terminal) waits here for the person. In
-// the system band and 'never': no agent reads, clicks or sees it. Every word is LordOS's own; of the agent only its
-// reported name and, shown as data in a box, the first line of what it would type (cleaned and cut by lord-server).
+// Level `approve`: an agent's action that runs code (typing or pressing keys in a terminal) waits here for the person.
+// In the system band and 'never': no agent reads, clicks or sees it. Every word is LordOS's own; of the agent only its
+// reported name and, shown as data in a box, the whole of what it would type or press (lord-server asks only for what
+// fits whole: one clean line; a paste or a click in a terminal is never asked, hands.c hands_approve_askable), how many
+// times (×N) and the app whose window has the keys (the yes is for that window only).
 export function HandsApprove() {
   const st = useStore(handsStatus);
   const q = st.approve;
   if (!q || typeof q.id !== 'number') return null;
   const who = clientName((st.clients || []).find((x) => x.bus === q.bus));
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
-  const paste = q.call === 'pointer';
+  const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
       h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.approve.title', { client: who })),
       h(Text, { style: { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 } },
-        t(paste ? 'hands.approve.paste' : 'hands.approve.terminal')),
-      !paste && q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
-        h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}`)) : null,
+        t('hands.approve.terminal')),
+      // the app id of the window with the keys: a word of LordOS's own (logApp), shown as data
+      q.app ? h(Text, { style: { fontSize: 11, fontFamily: 'monospace', color: 'rgba(235,235,245,0.7)', textAlign: 'start', direction: 'ltr' } }, `▸ ${String(q.app).slice(0, 64)}`) : null,
+      q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
+        h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}${times}`)) : null,
       h(Text, { style: { fontSize: 11, color: 'rgba(235,235,245,0.55)', textAlign: 'start' } }, t('hands.approve.note')),
       h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
         h(PromptBtn, { label: t('hands.prompt.deny'), onClick: () => approveHands(q.id, false) }),

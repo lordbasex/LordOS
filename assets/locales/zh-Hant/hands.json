@@ -76,7 +76,6 @@
   "prompt.level": "等級：{level}",
   "approve.title": "{client} 要求在終端機中執行內容",
   "approve.terminal": "它想把以下內容傳送到終端機，這些內容可能作為指令執行：",
-  "approve.paste": "它想把剪貼簿貼到終端機，其內容可能作為指令執行。",
   "approve.note": "如果一分鐘內沒有您的回覆，將會被拒絕。",
   "approve.allow": "允許一次",
   "level.readonly": "唯讀",

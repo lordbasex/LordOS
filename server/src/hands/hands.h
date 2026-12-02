@@ -533,6 +533,10 @@ typedef struct {
     char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath, Handoff's message (borrowed) */
     size_t text_len;
 } HandsReq;
+/* a call the level `approve` may ask the person about: text to type or keys to press that the prompt shows whole
+ * (hands_approve_showable), with no paste chord among the keys. Anything else that is danger at that level (a paste, a
+ * click on a terminal's menus or controls, a value set from outside) is refused ("policy"), never asked */
+int  hands_approve_askable(const HandsReq *r);
 /* HANDS_E_PENDING: a human-mode action began; its answer comes through hands_on_done's callback (r's text is copied) */
 int  hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why);
 

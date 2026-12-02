@@ -78,7 +78,6 @@
   "prompt.level": "Səviyyə: {level}",
   "approve.title": "{client} terminalda nəsə icra etmək istəyir",
   "approve.terminal": "O bunu əmr kimi icra oluna biləcəyi terminala göndərmək istəyir:",
-  "approve.paste": "O, mübadilə buferini əmr kimi icra oluna biləcəyi terminala yapışdırmaq istəyir.",
   "approve.note": "Bir dəqiqə ərzində cavab verməsəniz, rədd edilir.",
   "approve.allow": "Bir dəfə icazə ver",
   "level.readonly": "Yalnız oxuma",

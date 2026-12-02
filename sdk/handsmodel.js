@@ -132,7 +132,8 @@ export function reachUp(n, lent, lentKey) {
 // What an agent's action lands on, for the person's action log (hands/handslog.h): the role of the control at n (n's own
 // or the nearest one it is in) and, only for the roles that are controls, its name. Never a row's, a text's or a list
 // item's name (a mail's subject, a file's name), never a value; a terminal says only that it is one.
-const LOG_NAMED = new Set(['button', 'tab', 'menuitem', 'checkbox', 'switch', 'radio', 'link', 'textfield', 'textarea', 'combobox', 'slider']);
+// (not a tab's, a menu item's or a link's: those are often a file's, a folder's or a page's name)
+const LOG_NAMED = new Set(['button', 'checkbox', 'switch', 'radio', 'textfield', 'textarea', 'combobox', 'slider']);
 export function describeTarget(n) {
   // nothing of a place no level opens, wherever in it the node is
   for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {

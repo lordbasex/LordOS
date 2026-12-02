@@ -119,7 +119,8 @@ static void marks_walk(const Node *n, int depth, float cx0, float cy0, float cx1
         float a0 = x0 > cx0 ? x0 : cx0, b0 = y0 > cy0 ? y0 : cy0, a1 = x1 < cx1 ? x1 : cx1, b1 = y1 < cy1 ? y1 : cy1;
         if (a1 - a0 >= 1 && b1 - b0 >= 1) {
             if (m->n >= BH_BOXES) { m->over = 1; return; }
-            m->k[m->n] = n->hands_deny == 3 ? 3 : n->hands_deny ? 1 : 2;
+            /* protected wins over a person-only mark on the same node: `full` opens kind 1, never kind 2 */
+            m->k[m->n] = n->hands_deny == 3 ? 3 : n->protect ? 2 : 1;
             m->b[m->n][0] = (int16_t)floorf(a0); m->b[m->n][1] = (int16_t)floorf(b0);
             m->b[m->n][2] = (int16_t)ceilf(a1 - floorf(a0)); m->b[m->n][3] = (int16_t)ceilf(b1 - floorf(b0));
             m->n++;

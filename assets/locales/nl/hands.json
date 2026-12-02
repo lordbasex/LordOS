@@ -78,7 +78,6 @@
   "prompt.level": "Niveau: {level}",
   "approve.title": "{client} vraagt om iets in een terminal uit te voeren",
   "approve.terminal": "Het wil dit naar een terminal sturen, waar het als opdracht kan worden uitgevoerd:",
-  "approve.paste": "Het wil het klembord in een terminal plakken, waar het als opdracht kan worden uitgevoerd.",
   "approve.note": "Zonder uw antwoord binnen een minuut wordt het geweigerd.",
   "approve.allow": "Eén keer toestaan",
   "level.readonly": "Alleen lezen",

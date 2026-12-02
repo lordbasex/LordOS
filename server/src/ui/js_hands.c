@@ -177,6 +177,9 @@ static JSValue f_levels(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     /* a raise is the person's own (the page is out of every agent's reach): under an agent's input only lower or the same */
     if (hands_delivering() || hands_agent_owns_input())
         for (int i = 0; i < 3; i++) if (v[i] > hands_level_ceiling(i)) return js_throw_code(c, "hands.refused", NULL);
+    /* the shell calls this at every start: the action log's folder is closed to lord.fs from then on, wherever it really is */
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
     hands_levels(v[HANDS_K_OTHER], v[HANDS_K_CLAUDE], v[HANDS_K_LUMO]);
     return JS_UNDEFINED;
 }
@@ -194,6 +197,7 @@ static JSValue f_log(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
     JSValue a = JS_NewArray(c);
     handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
     char *txt = handslog_tail(400, 96 * 1024);
     uint32_t n = 0;
     for (char *s = txt; s && *s;) {

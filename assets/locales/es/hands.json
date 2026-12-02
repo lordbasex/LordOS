@@ -78,7 +78,6 @@
   "prompt.level": "Nivel: {level}",
   "approve.title": "{client} pide ejecutar algo en una terminal",
   "approve.terminal": "Quiere enviar esto a una terminal, donde puede ejecutarse como un comando:",
-  "approve.paste": "Quiere pegar el portapapeles en una terminal, donde puede ejecutarse como un comando.",
   "approve.note": "Si no respondes en un minuto, se rechaza.",
   "approve.allow": "Permitir una vez",
   "level.readonly": "Solo lectura",

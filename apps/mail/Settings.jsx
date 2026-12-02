@@ -37,8 +37,8 @@ export const GROUPS = [
     { id: 'shortcuts', Comp: Shortcuts, icon: ['#8e8e93', '⌨'] },
   ],
   [
-    { id: 'accounts', Comp: Accounts, handsDeny: true, icon: ['#0a84ff', (c) => <RailGlyph kind="mail" size={13} color={c} />], words: ['mail.settings.sendingName'] },
-    { id: 'microsoft', Comp: MsSettings, handsDeny: true, icon: ['#0a84ff', '◫'] },        // stage 5: Microsoft Graph (MsSettings.jsx)
+    { id: 'accounts', Comp: Accounts, handsDeny: 'never', icon: ['#0a84ff', (c) => <RailGlyph kind="mail" size={13} color={c} />], words: ['mail.settings.sendingName'] },
+    { id: 'microsoft', Comp: MsSettings, handsDeny: 'never', icon: ['#0a84ff', '◫'] },        // stage 5: Microsoft Graph (MsSettings.jsx)
     { id: 'identities', Comp: Identities, handsDeny: true, icon: ['#5e5ce6', (c) => <RailGlyph kind="contacts" size={13} color={c} />] },
     { id: 'transfer', Comp: Transfer, handsDeny: true, icon: ['#30b0c7', '⇄'] },
   ],
@@ -61,7 +61,7 @@ export const GROUPS = [
   ],
   [
     { id: 'privacy', Comp: Privacy, handsDeny: true, icon: ['#0a84ff', (c) => <RibbonIcon kind="lock" size={13} color={c} />] },
-    { id: 'security', Comp: Security, handsDeny: true, icon: ['#30d158', (c) => <RibbonIcon kind="sign" size={13} color={c} />] },
+    { id: 'security', Comp: Security, handsDeny: 'never', icon: ['#30d158', (c) => <RibbonIcon kind="sign" size={13} color={c} />] },
   ],
 ];
 export const SECTIONS = GROUPS.flat();
@@ -442,7 +442,7 @@ function KeyCard({ a, st, reload, onErr }) {
           <Text style={{ fontSize: 12, color: st.state === 'ready' ? '#30a46c' : st.state === 'none' ? th.textDim : '#ff9f0a', textAlign: 'start' }}>{t(`mail.sec.state.${st.state}`)}</Text>
         </View>
         {k ? <MenuButton small items={menu} title={a.email} />
-          : <Button small primary handsDeny final disabled={busy} label={busy ? t('mail.crypto.creating') : t('mail.crypto.create')} onClick={create} />}
+          : <Button small primary handsDeny="never" final disabled={busy} label={busy ? t('mail.crypto.creating') : t('mail.crypto.create')} onClick={create} />}
       </View>
       {k ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginLeft: 20 }}>
@@ -462,7 +462,7 @@ function KeyCard({ a, st, reload, onErr }) {
       ) : null}
       {note ? <Text style={{ fontSize: 12, color: th.text, textAlign: 'start', marginLeft: 20 }}>{note}</Text> : null}
       {ask ? (
-        <ConfirmDialog handsDeny final cautious title={t('mail.sec.newTitle', { email: a.email })} detail={t('mail.sec.newDetail', { app: t('apps.passwords') })}
+        <ConfirmDialog handsDeny="never" final cautious title={t('mail.sec.newTitle', { email: a.email })} detail={t('mail.sec.newDetail', { app: t('apps.passwords') })}
           okLabel={t('mail.sec.newOk')} onOk={create} onCancel={() => setAsk(false)} />
       ) : null}
     </View>

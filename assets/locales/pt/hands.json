@@ -78,7 +78,6 @@
   "prompt.level": "Nível: {level}",
   "approve.title": "{client} pede para executar algo em um terminal",
   "approve.terminal": "Ele quer enviar isto a um terminal, onde pode ser executado como um comando:",
-  "approve.paste": "Ele quer colar a área de transferência em um terminal, onde pode ser executada como um comando.",
   "approve.note": "Sem a sua resposta em um minuto, é recusado.",
   "approve.allow": "Permitir uma vez",
   "level.readonly": "Somente leitura",

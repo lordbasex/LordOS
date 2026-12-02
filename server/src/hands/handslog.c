@@ -11,11 +11,13 @@
 #include <time.h>
 #include <unistd.h>
 
-static char dir[PATH_MAX], path[PATH_MAX], old[PATH_MAX];
+static char dir[PATH_MAX], path[PATH_MAX + 16], old[PATH_MAX + 16];
 static size_t cap = HANDSLOG_MAX;
 static unsigned long dropped;
 static long long (*clock_fn)(void);
 static size_t home_len;
+static char real_dir[PATH_MAX];
+static int make_dirs(void);
 
 void handslog_clock(long long (*now)(void)) { clock_fn = now; }
 unsigned long handslog_dropped(void) { return dropped; }
@@ -28,7 +30,12 @@ void handslog_open(const char *home, size_t max) {
     home_len = strlen(home);
     snprintf(path, sizeof path, "%s/actions.log", dir);
     snprintf(old, sizeof old, "%s/actions.log.1", dir);
+    /* where the folder really is (~/.local or ~/.local/state may be a link to another disk): made now, resolved once */
+    real_dir[0] = 0;
+    char r[PATH_MAX];
+    if (!make_dirs() && realpath(dir, r)) snprintf(real_dir, sizeof real_dir, "%s", r);
 }
+const char *handslog_dir_real(void) { return real_dir; }
 
 void handslog_ensure(const char *home) { if (!path[0] && home && home[0] == '/') handslog_open(home, 0); }
 

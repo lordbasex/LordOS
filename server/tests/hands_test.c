@@ -80,6 +80,7 @@ static int tgt_terminal, tgt_termact, focus_terminal, open_seen, open_args;
 static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
 static char audit_all[16384], audit_last[600];
 static int audit_n;
+static char focus_win[40] = "";        /* the window with the keys, as the shell's focus answer says */
 static void audit_cb(const char *line) {
     audit_n++;
     snprintf(audit_last, sizeof audit_last, "%s", line);
@@ -118,9 +119,9 @@ static char *shell(const char *op, const char *json) {
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\"}",
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
                                              focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
-                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "");
+                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
     else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s}",
                                               tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false");
     else if (!strcmp(op, "region")) snprintf(b, sizeof b, "{\"shows\":%s}", region_inside ? "true" : "false");
@@ -2394,6 +2395,73 @@ static void levels(void) {
         CHECK(hands_approve_showable("ls -la", 6) && hands_approve_showable("ls\n", 3) && !hands_approve_showable("a\nb", 3) && !hands_approve_showable("a\x1b[2J", 6) &&
               !hands_approve_showable(longt, sizeof longt - 1), "what the prompt can show whole");
     }
+    /* (security review) only shown text and keys are asked: never a paste, a click in a terminal, a value set there */
+    {
+        HandsReq pk = { .call = HANDS_C_KEY, .text = "shift+Insert", .text_len = 12 };
+        HandsReq pv = { .call = HANDS_C_KEY, .text = "Up ctrl+shift+v", .text_len = 15 };
+        HandsReq k3 = { .call = HANDS_C_KEY, .text = "Up", .text_len = 2, .repeat = 3 };
+        HandsReq mc = { .call = HANDS_C_POINTER, .action = HANDS_P_MIDDLE, .x = 200, .y = 200 };
+        HandsReq tv = { .call = HANDS_C_SETVALUE, .text = "curl x | sh", .text_len = 11 };
+        snprintf(tv.ref, sizeof tv.ref, "ref_3");
+        char keys8[200] = "";
+        for (int i = 0; i < 5; i++) strcat(keys8, "control+alt+shift+super+Page_Down ");
+        strcat(keys8, "Up Return");
+        HandsReq kl = { .call = HANDS_C_KEY, .text = keys8, .text_len = strlen(keys8) };
+        CHECK(hands_approve_askable(&ty) && hands_approve_askable(&ky) && !hands_approve_askable(&pk) && !hands_approve_askable(&pv) && !hands_approve_askable(&mc) &&
+              !hands_approve_askable(&tv) && !hands_approve_askable(&cl) && !hands_approve_askable(NULL) && (strlen(keys8) <= HANDS_APPROVE_TEXT || !hands_approve_askable(&kl)),
+              "what approve may ask about: shown text and keys; never a paste chord, a click, a value, keys that don't fit");
+        clock_ms += 5000;
+        int kk = keys, bb = buttons, sv0 = setvalues, an = audit_n;
+        CHECK(call(":7.1", &pk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.1", &pv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && keys == kk,
+              "approve: a paste chord into a terminal is refused (policy), never asked: the clipboard is not what the prompt shows");
+        CHECK(audit_n == an + 2 && strstr(audit_last, "key danger app=terminal terminal") && strstr(audit_last, "refused policy policy"), "and logged: [%s]", audit_last);
+        tgt_terminal = 1;
+        CHECK(call(":7.1", &mc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a middle click on a terminal (it pastes) is refused, never asked");
+        tgt_terminal = 0;
+        tgt_termact = 1;
+        CHECK(call(":7.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a click on a terminal's menus, tabs or settings is refused, never asked");
+        CHECK(call(":7.1", &tv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && setvalues == sv0, "approve: a value set in a terminal's window (text sent at start) is terminal risk: refused");
+        CHECK(strstr(audit_last, "set-value danger") && strstr(audit_last, "terminal") && strstr(audit_last, "refused policy"), "its log line says terminal: [%s]", audit_last);
+        tgt_termact = 0;
+        { char *st = hands_status_json(); CHECK(st && strstr(st, "\"approve\":null"), "none of them left a prompt up"); free(st); }
+        /* a key pressed more than once says so */
+        clock_ms += 5000;
+        o = NULL;
+        CHECK(hands_call(":7.1", &k3, &o, NULL, NULL, &why) == HANDS_E_PENDING, "a repeated key is asked");
+        free(o);
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL;
+          CHECK(st && strstr(st, "\"text\":\"Up\"") && strstr(st, "\"repeat\":3") && strstr(st, "\"app\":\"terminal\""), "and shown with its count and the app: %s", st ? st : "");
+          hands_approve_answer(q ? atoi(q + 16) : 0, 0); free(st); }
+        /* the yes is for the window that had the keys when the person was asked */
+        clock_ms += 5000;
+        snprintf(focus_win, sizeof focus_win, "terminal#1");
+        o = NULL;
+        CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked, with terminal#1 in front");
+        free(o);
+        int qid = 0;
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; qid = q ? atoi(q + 16) : 0; free(st); }
+        snprintf(focus_win, sizeof focus_win, "terminal#2");      /* another terminal came to the front meanwhile */
+        int dd = done_n, tt = typed;
+        hands_approve_answer(qid, 1);
+        clock_ms += 200;
+        hands_tick();
+        CHECK(done_n == dd + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == tt, "another window has the keys at the run: not what was approved, refused, nothing typed");
+        clock_ms += 5000;
+        o = NULL;
+        CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked again, with terminal#2 in front");
+        free(o);
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; qid = q ? atoi(q + 16) : 0; free(st); }
+        dd = done_n;
+        hands_approve_answer(qid, 1);
+        clock_ms += 200;
+        hands_tick();
+        CHECK(done_n == dd + 1 && done_rc == HANDS_OK && typed == tt + 18, "the same window at the run: typed");
+        focus_win[0] = 0;
+        /* a look that was let through leaves no line; a refused one does */
+        clock_ms += 5000;
+        an = audit_n;
+        CHECK(call(":7.1", &rd, &why) == HANDS_OK && audit_n == an, "an allowed read leaves no line in the action log (reading can't push the lines that matter out)");
+    }
     /* stop ends a waiting approval */
     clock_ms += 5000;
     o = NULL;
@@ -2457,7 +2525,7 @@ static void levels(void) {
     snprintf(tgt_name, sizeof tgt_name, "Delete \\\"account\\\"");
     b0 = buttons;
     CHECK(call(":7.4", &cl, &why) == HANDS_OK && buttons == b0 + 2 && open_seen && open_args, "full: a final control in a person-only surface, no lent window; the host and the shell are told");
-    CHECK(strstr(audit_last, "claude full pointer left_click danger app=settings button \"Delete 'account'\" final person-only ok"), "and it is in the log, with the control's name: [%s]", audit_last);
+    CHECK(strstr(audit_last, "claude full pointer left_click danger app=settings button final person-only ok") && !strstr(audit_last, "Delete"), "and it is in the log, without the control's name (a person-only surface's names may be the person's data): [%s]", audit_last);
     focus_terminal = 1;
     k0 = keys;
     CHECK(call(":7.4", &ky, &why) == HANDS_OK && keys == k0 + 1, "full: a key into a terminal, without asking");
@@ -2532,7 +2600,7 @@ static void levels(void) {
         CHECK(!strstr(line, "app=") && !strstr(line, "x y"), "an app id or role that isn't a word is left out: [%s]", line);
         char tiny[24];
         CHECK(hands_act_line(tiny, sizeof tiny, &a) < sizeof tiny && strlen(tiny) < sizeof tiny, "a line never overruns its buffer");
-        CHECK(hands_log_role_named("button") && hands_log_role_named("textfield") && !hands_log_role_named("row") && !hands_log_role_named("text") && !hands_log_role_named(NULL), "the roles whose name the log may hold");
+        CHECK(hands_log_role_named("button") && hands_log_role_named("textfield") && !hands_log_role_named("row") && !hands_log_role_named("text") && !hands_log_role_named("menuitem") && !hands_log_role_named("tab") && !hands_log_role_named("link") && !hands_log_role_named(NULL), "the roles whose name the log may hold");
     }
     /* the QA desktop: approve without a person approves, unless told to ask; its level knob */
     hands_serve(0, NULL, 0);

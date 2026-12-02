@@ -78,7 +78,6 @@
   "prompt.level": "Nivell: {level}",
   "approve.title": "{client} demana executar alguna cosa en un terminal",
   "approve.terminal": "Vol enviar això a un terminal, on es pot executar com una ordre:",
-  "approve.paste": "Vol enganxar el porta-retalls en un terminal, on es pot executar com una ordre.",
   "approve.note": "Si no respons en un minut, es rebutja.",
   "approve.allow": "Permet una vegada",
   "level.readonly": "Només lectura",

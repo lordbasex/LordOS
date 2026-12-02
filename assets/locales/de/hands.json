@@ -78,7 +78,6 @@
   "prompt.level": "Stufe: {level}",
   "approve.title": "{client} möchte etwas in einem Terminal ausführen",
   "approve.terminal": "Er möchte dies an ein Terminal senden, wo es als Befehl ausgeführt werden kann:",
-  "approve.paste": "Er möchte die Zwischenablage in ein Terminal einfügen, wo sie als Befehl ausgeführt werden kann.",
   "approve.note": "Ohne Ihre Antwort innerhalb einer Minute wird es abgelehnt.",
   "approve.allow": "Einmal erlauben",
   "level.readonly": "Nur lesen",

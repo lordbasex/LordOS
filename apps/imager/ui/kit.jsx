@@ -68,7 +68,7 @@ export function Press({ id, label, role = 'button', onClick, disabled, selected,
 }
 
 // A labelled text field (with its error or hint underneath)
-export function Field({ id, label, value, onChange, placeholder, secure, error, hint, width, suffix, onSubmit, mono }) {
+export function Field({ id, label, value, onChange, placeholder, secure, secret, error, hint, width, suffix, onSubmit, mono }) {
   const t = useTheme();
   const fid = useId(id);
   const f = useFocused(fid);
@@ -79,7 +79,7 @@ export function Field({ id, label, value, onChange, placeholder, secure, error, 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
         <View style={{ width: width || undefined, flex: width ? 0 : 1, borderRadius: t.controlRadius + 2,
           boxShadow: f && !platform.domFocus ? `0 0 0 2px ${t.accent}` : 'none' }}>
-          <TextInput key={f ? `f${f}` : 'n'} autoFocus={!!f} value={value} onChange={onChange} placeholder={placeholder} secure={secure} eye={false}
+          <TextInput key={f ? `f${f}` : 'n'} autoFocus={!!f} value={value} onChange={onChange} placeholder={placeholder} secure={secure} secret={secret} eye={false}
             onSubmit={onSubmit} style={mono ? { fontFamily: 'monospace' } : undefined} {...platform.a11y({ label: label || placeholder, role: 'textbox', invalid: !!error })} />
         </View>
         {suffix ? <Text style={{ fontSize: typeScale.body, color: t.textDim }}>{suffix}</Text> : null}

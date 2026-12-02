@@ -76,7 +76,6 @@
   "prompt.level": "수준: {level}",
   "approve.title": "{client}이(가) 터미널에서 무언가를 실행하려고 합니다",
   "approve.terminal": "다음 내용을 터미널로 보내려고 합니다. 명령으로 실행될 수 있습니다:",
-  "approve.paste": "클립보드를 터미널에 붙여넣으려고 합니다. 명령으로 실행될 수 있습니다.",
   "approve.note": "1분 안에 응답하지 않으면 거부됩니다.",
   "approve.allow": "한 번 허용",
   "level.readonly": "읽기 전용",

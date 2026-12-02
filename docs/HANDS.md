@@ -376,8 +376,10 @@ the key would land, so that is where it is decided (`risk_gate`, after every oth
 
 - **a terminal**: keys or text go to LordOS's Terminal or to a Linux terminal emulator's window (its Wayland app id is a
   known emulator's, or its `.desktop` entry says `TerminalEmulator` or `Terminal=true`); a middle click on a terminal (it
-  pastes); any click on a menu of a terminal's window (Paste) or on a Linux emulator's window (its menus are its own).
-  A plain click on LordOS's Terminal only selects: `write`.
+  pastes); a click anywhere in a terminal's window but on the terminal view itself (a Linux emulator's whole window,
+  whose menus are its own; LordOS Terminal's tabs and "+", its Preferences and Profiles windows) or on one of its menus
+  (Paste); and `SetValue` into any field of a terminal's window (Preferences' "text sent at start" and a profile's
+  command would run later without ever being typed). A plain click on LordOS's terminal view only selects: `write`.
 - **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
   only at `full`, and counted as `danger` there, so the log says so.
 - **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
@@ -404,11 +406,17 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 - **Lowering a ceiling applies at once** to open connections. Raising one is refused while an agent's input is the last
   input (`lord.hands.levels`), and the page that does it is out of every agent's reach.
 - **The approval** (`approve` + `danger`) is LordOS's own prompt in the system band: the agent's reported name, LordOS's
-  own sentence, and the text it would type shown as data. What the person approves is what they saw: a text for a
-  terminal must be one line of at most 160 bytes (its final Enter shows as ⏎), else it is refused without asking. No
+  own sentence, the app whose window has the keys, and what it would type or press shown as data. What the person
+  approves is what they saw, so only what can be shown whole is asked for (`hands_approve_askable`): text to type or a
+  list of keys, one line of at most 160 bytes (a final Enter shows as ⏎, a key pressed more than once as ×N). Everything
+  else that is `danger` at this level is refused as `policy` without asking: longer or multi-line text, a **paste** (a
+  paste chord, a middle click, a terminal's Paste menu: the clipboard is not what the prompt would show), any click on
+  a terminal's menus, tabs or settings, and `SetValue` there. The agent types the text in short lines instead. No
   answer in 60 s, Stop, the lock screen, Hands turned off or the agent leaving: refused. A yes runs that one call,
-  through every gate again, once the prompt is off the screen; it never asks twice. An action that turns `danger`
-  half-way (a Tab moved the keys into a terminal) stops there, refused.
+  through every gate again, once the prompt is off the screen; it never asks twice, and it is for the window that had
+  the keys when the person was asked: if another window has them at the run (it closed, another came to the front), it
+  is refused (`approval`). An action that turns `danger` half-way (a Tab moved the keys into a terminal) stops there,
+  refused.
 - **The catalog admin actions** run only at `full` (they start inside a JS call that can't wait for a prompt).
 - **The QA desktop** (`--hands-qa`): ceiling `approve` for every client, and a `danger` action is approved as its grant is
   (nobody is there). `LORD_HANDS_QA_LEVEL`, `LORD_HANDS_QA_APPROVE=ask` and `LORD_HANDS_QA_APPROVE_MS`, read only with
@@ -418,20 +426,25 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 
 At `full` the agent reads, sees in screenshots and uses, without a lent window: the person-only Settings pages
 (Network, Sharing, Cloud, Privacy, Users, Web apps, Flatpak, Updates, Session), the person-only apps (the Store,
-Backups, Disks, Imager, the installer, Remote Desktop), Mail's account and security pages and sheets, destructive
-confirmations, and controls marked `{final}`. They stay marked in the tree (`{person-only}` on the first lines of such a
+Backups, Disks, Imager, the installer, Remote Desktop), Mail's person-only settings sections (identities, transfer,
+rules, automatic replies, inbox care, privacy), destructive confirmations, and controls marked `{final}`. They stay marked in the tree (`{person-only}` on the first lines of such a
 surface, `{final}` on its final controls), each action there is `danger`, and each goes to the action log. Below `full`
 nothing changed: those places are hidden, a lent window is the way in, and a final control is the person's.
 
 Out at every level, `full` included:
 
 1. **Password fields and protected nodes** (`protected`, a secure text field, Wayland's secret text input), and the
-   clipboard while it holds a secret.
+   clipboard while it holds a secret. A password field whose app shows it in clear on the person's own "Show" stays one
+   (`TextInput`'s `secret`: still protected, without a value, refusing keys and `SetValue`; Imager's passwords).
 2. **The Passwords app** (`handsDeny: 'never'` on its window, `sdk/handsdeny.js` `NEVER_APPS`).
 3. **Every prompt in the system band**: permission, password, keyring, administrator and screen-sharing prompts, Hands'
    own grant and approval prompts, the banner and the Your turn card, and the lock and login screens. Also the
-   permission sheets drawn in a window's layer, marked `'never'`: a Flatpak app's folder questions, Mail's file pick,
-   a community style's trust, a machine's recovery key.
+   surfaces drawn in a window's layer that grant a permission, show a secret, sign in or are a security decision,
+   marked `'never'`: a Flatpak app's folder questions and the removal of one, Mail's file pick, a community style's
+   trust, a machine's recovery key, its "Allow automation" consent and its transfer-folder answers, the Terminal's
+   Passwords and save-to-Passwords bars, Mail's account setup and sign-in sheets and its Accounts, Microsoft and
+   Security settings sections (signing keys), Settings → Cloud's sheets (adding an account, the recovery kit),
+   Monitor's per-app network switch, firewall rule sheet and blocklists, Sentinela's blocklist removal.
 4. **Hands' own switch, levels, allowlist and log**: Settings → AI → Hands is `handsDeny: 'never'`.
 
 `handsDeny` has three values now: `true` and `'person'` (a person-only surface; `'person'` may also be lent) and `'never'`
@@ -468,14 +481,22 @@ step 4 of the plan feeds on the same lines):
 
 `<UTC time> <kind of agent> <level> <call> [<pointer action>] <risk> [app=<id>] [<role> ["<name>"]] [terminal] [final]
 [person-only] [approved] <result> [<refusal word> <kind>]`. Closed words and numbers, the target window's app id, the
-control's role, and its name only for the roles that are controls (button, tab, menuitem, checkbox, switch, radio, link,
-textfield, textarea, combobox, slider), cleaned to one line of 60 bytes. Never typed text, a value, a path, a query, a
-list row's or a text's name (a mail's subject, a file's name), nor anything of a place no level opens. A catalog admin
-action is a line of its own (`<kind> <level> admin <action> danger ok|refused`). `Status` is not logged.
+control's role, and its name only for a closed set of roles (button, checkbox, switch, radio, textfield, textarea,
+combobox, slider), cleaned to one line of 60 bytes. Never typed text, a value, a path, a query, a list row's or a text's
+name (a mail's subject, a file's name), a menu item's, a tab's or a link's name (often a file, a folder or a page), any
+name inside a person-only surface (only that it was one), nor anything of a place no level opens. A button whose label
+an app builds from the person's data would still be named: apps keep such labels out of buttons. A catalog admin
+action is a line of its own (`<kind> <level> admin <action> danger ok|refused`).
+
+What leaves no line: `Status`, and every look that was let through (`Windows`, `ReadWindow`, `Find`, `Screenshot`,
+`AppLog`). An agent reads many times a second, and those lines would push the ones that matter out of a bounded file.
+Kept: every input, every refusal (of a look too), a connection's name (`Hello`) and a lowered level.
 
 It lives in `~/.local/state/lordos/hands/actions.log` (0600, its folder 0700), outlives Hands being off, and is bounded:
 at 256 KiB the file becomes `actions.log.1` and a new one starts. The folder is in `fsops_protected` and out of
-`fsops_readable`, so no `lord.fs` call reads, changes or deletes it (Files, the editor, an agent through either). The
+`fsops_readable`, by the path as written and by where it really is (`fsops_protect_hands`: `~/.local` or
+`~/.local/state` may be a link to another disk), so no `lord.fs` call reads, changes or deletes it (Files, the editor,
+an agent through either). The
 person reads it in Settings → AI → Hands (`lord.hands.log`, refused to an agent's input), a page no level opens.
 
 ### What levels don't cover
@@ -487,7 +508,13 @@ person reads it in Settings → AI → Hands (`lord.hands.log`, refused to an ag
   touches either, but a program running as the person does (a Linux editor an agent drives, a command typed at `full`).
   An agent at `full` can therefore read or erase the log from a terminal; one at `safe` or `approve` that drives a Linux
   app with a file dialog can edit a file of the home folder as before levels.
-- **Linux apps other than terminals** are `write`: LordOS can't tell what a click inside one does.
+- **Linux apps other than terminals** are `write`: LordOS can't tell what a click inside one does (an IDE's built-in
+  terminal takes keys as `write`).
+- **Shell start files** (`~/.bashrc`, `~/.profile`…) are the person's own files and not in `fsops_protected` (protecting
+  them would close them to the person's own editor too): an agent at `safe` that edits one through LordOS's editor has
+  written something that runs later.
+- **A machine's "Allow automation"** is closed by its `'never'` dialog only: the setting travels in the same native as
+  every other machine setting, so `hands_native_guard` has no name of its own for it.
 - **An isolated app's person-only surface at `full`** is not counted as `danger` (lord-server knows its box, not the
   control's flags), though it is logged; while one of its password fields shows, every key into that app is refused.
 

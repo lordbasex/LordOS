@@ -27,6 +27,9 @@ void fsops_protect_file(int slot, const char *real);
  * handed to something outside lord.fs (a machine's writable share) */
 int  fsops_protected_resolved(const char *real);
 const char *fsops_home(void);                  /* the resolved home folder given to fsops_init */
+/* Hands' action log folder as realpath gives it (hands/handslog.h): neither read nor written through lord.fs wherever
+ * a link on its way leads. "" or NULL clears it */
+void fsops_protect_hands(const char *real);
 
 /* rename for lord.fs: refuses a protected path, a parent of one (as source or destination) and an existing target */
 int  fsops_rename(const char *from, const char *to, char *err, size_t errlen);

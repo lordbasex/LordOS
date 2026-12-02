@@ -621,7 +621,7 @@ function spellAt(ranges, value, pos, set) {
 // Where the caret and the selection go comes from the text as drawn (lord.text.carets): in Hebrew or Arabic with numbers
 // or Latin the selection may be several boxes and ← → move on screen, and the caret never stops inside an emoji, a flag
 // or a letter with its accents.
-export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, style, secure, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true }) {
+export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, onKeyDown, autoFocus, style, secure, secret = false, eye, size = 13, selectAll = false, select = null, spellCheck = true, writing: allowWriting = true }) {
   const t = useTheme();
   const win = useContext(AppWindowContext);
   const token = useRef({}).current;
@@ -908,11 +908,13 @@ export function TextInput({ value, onChange, placeholder, onSubmit, onCancel, on
     // screen or an area, recordings, the remote desktop and shared screens, and refuses its window captured alone
     // (paint_capture_until); the maintainer's rule: a password is never captured (GitHub #219 follow-up)
     <View ref={box} onMouseDown={onDown} onDoubleClick={onDouble} onClick={onClick} onContextMenu={onMenu}
-      focusable focusRing={false} onFocus={onKeyFocus} protected={!!secure}
-      // Hands (docs/HANDS.md): a text field with its placeholder as its name and its value, never a password's
-      accessibilityRole="textfield" accessibilityLabel={placeholder || undefined} accessibilityState={{ secure: !!secure }}
-      accessibilityValue={secure ? undefined : value || ''}
-      handsSetValue={secure ? undefined : (v) => { latest.current.onChange?.(String(v)); return true; }}
+      focusable focusRing={false} onFocus={onKeyFocus} protected={!!secure || !!secret}
+      // Hands (docs/HANDS.md): a text field with its placeholder as its name and its value, never a password's. `secret`:
+      // a password field whose app shows it in clear on the person's own "Show" (secure false then): still protected,
+      // still without a value and still a password for an AI agent and every capture, at every Hands level
+      accessibilityRole="textfield" accessibilityLabel={placeholder || undefined} accessibilityState={{ secure: !!secure || !!secret }}
+      accessibilityValue={secure || secret ? undefined : value || ''}
+      handsSetValue={secure || secret ? undefined : (v) => { latest.current.onChange?.(String(v)); return true; }}
       style={[{ height: Math.max(28, size + 15), paddingHorizontal: 10, borderRadius: t.controlRadius, flexDirection: 'row', alignItems: 'center',
         // the cursor goes to the logical end: on the left if the text is Arabic or Hebrew
         direction: secure ? 'ltr' : value ? textDirection(value) : 'inherit',

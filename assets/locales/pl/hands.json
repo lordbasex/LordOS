@@ -80,7 +80,6 @@
   "prompt.level": "Poziom: {level}",
   "approve.title": "{client} prosi o uruchomienie czegoś w terminalu",
   "approve.terminal": "Chce wysłać to do terminala, gdzie może zostać wykonane jako polecenie:",
-  "approve.paste": "Chce wkleić schowek do terminala, gdzie może zostać wykonany jako polecenie.",
   "approve.note": "Bez Twojej odpowiedzi w ciągu minuty prośba zostanie odrzucona.",
   "approve.allow": "Zezwól raz",
   "level.readonly": "Tylko odczyt",

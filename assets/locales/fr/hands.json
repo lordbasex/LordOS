@@ -78,7 +78,6 @@
   "prompt.level": "Niveau : {level}",
   "approve.title": "{client} demande à exécuter quelque chose dans un terminal",
   "approve.terminal": "Il veut envoyer ceci à un terminal, où cela peut s'exécuter comme une commande :",
-  "approve.paste": "Il veut coller le presse-papiers dans un terminal, où il peut s'exécuter comme une commande.",
   "approve.note": "Sans réponse de votre part dans une minute, c'est refusé.",
   "approve.allow": "Autoriser une fois",
   "level.readonly": "Lecture seule",

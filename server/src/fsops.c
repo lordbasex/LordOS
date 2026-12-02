@@ -77,8 +77,16 @@ static int family_match(const char *real, const char *file) {
     return n && !strncmp(real, file, n) && (real[n] == 0 || real[n] == '.');
 }
 
+/* Hands' action log folder where it really is (handslog_dir_real): with ~/.local or ~/.local/state a link to another
+ * disk the lexical path below doesn't match what realpath gave lord.fs */
+static char hands_real[PATH_MAX];
+void fsops_protect_hands(const char *real) {
+    if (!real || real[0] != '/' || snprintf(hands_real, sizeof hands_real, "%s", real) >= (int)sizeof hands_real) hands_real[0] = 0;
+}
+
 int fsops_readable(const char *real) {
     if (family_match(real, pfile[FSOPS_PF_XAUTH])) return 0;       /* the X cookie (xauth.h) */
+    if (hands_real[0] && under(real, hands_real)) return 0;
     /* Hands' action log (hands/handslog.h): the person reads it in Settings → AI → Hands, a page no agent reaches; never
      * through lord.fs (Files, the editor), where an agent's hands could */
     { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && under(real, hl)) return 0; }
@@ -132,6 +140,7 @@ static int pfile_match(const char *real) {
 
 int fsops_protected(const char *real) {
     if (pfile_match(real)) return 1;
+    if (hands_real[0] && under(real, hands_real)) return 1;
     for (int i = 0; protect[i]; i++) {
         char p[PATH_MAX + 64];
         pathf(p, sizeof p, "%s%s", home, protect[i]);
