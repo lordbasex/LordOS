@@ -84,7 +84,18 @@ static void read_edid(int fd, uint32_t conn, KmsOutput *o) {
     o->edid_len = gb.length;
 }
 
+/* GETCONNECTOR with count_modes == 0 makes the kernel probe the connector again (detect, and the EDID read over
+ * DDC: hundreds of ms on HDMI), and kms_outputs runs at every display list (display_list_json, the "display" event),
+ * so each step of the brightness slider probed every monitor several times. The connectors are probed at the first
+ * call and after a DRM uevent (kms_request_probe); in between, their current state is read, as libdrm's
+ * drmModeGetConnectorCurrent does (one dummy mode slot: the kernel doesn't probe). */
+static int probe_pending = 1;
+void kms_request_probe(void) { probe_pending = 1; }
+
 int kms_outputs(int fd, KmsOutput *out, int max) {
+    int probe = probe_pending;
+    probe_pending = 0;
+    struct drm_mode_modeinfo dummy;
     struct drm_mode_card_res res = {0};
     if (xioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res)) return 0;
     uint32_t *conns = calloc(res.count_connectors + 1, 4), *crtcs = calloc(res.count_crtcs + 1, 4);
@@ -98,6 +109,7 @@ int kms_outputs(int fd, KmsOutput *out, int max) {
     if (xioctl(fd, DRM_IOCTL_MODE_GETRESOURCES, &res)) goto out;
     for (uint32_t i = 0; i < res.count_connectors && n < max; i++) {
         struct drm_mode_get_connector c = { .connector_id = conns[i] };
+        if (!probe) { c.count_modes = 1; c.modes_ptr = (uintptr_t)&dummy; }
         if (xioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c)) continue;
         KmsOutput *o = &out[n];
         memset(o, 0, sizeof *o);
@@ -105,6 +117,7 @@ int kms_outputs(int fd, KmsOutput *out, int max) {
         struct drm_mode_modeinfo *modes = nm ? calloc(nm, sizeof *modes) : NULL;
         uint32_t *cencs = calloc(ne + 1, 4);
         c.modes_ptr = (uintptr_t)modes;
+        if (!nm && !probe) { c.count_modes = 1; c.modes_ptr = (uintptr_t)&dummy; }   /* 0 would probe it now */
         c.encoders_ptr = (uintptr_t)cencs;
         c.count_props = 0; c.props_ptr = 0; c.prop_values_ptr = 0;
         if ((nm && !modes) || !cencs || xioctl(fd, DRM_IOCTL_MODE_GETCONNECTOR, &c)) { free(modes); free(cencs); continue; }

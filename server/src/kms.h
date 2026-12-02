@@ -137,6 +137,9 @@ typedef struct {
 /* Every connector of the card (connected or not), with modes and EDID. Free with
  * kms_outputs_free. Returns how many (≤ max). */
 int  kms_outputs(int fd, KmsOutput *out, int max);
+/* The next kms_outputs probes the connectors again (a DRM uevent: a monitor plugged in or out); otherwise it reads
+ * their current state without probing (no EDID read over DDC). */
+void kms_request_probe(void);
 void kms_outputs_free(KmsOutput *o, int n);
 const char *kms_connector_type_name(uint32_t type);        /* "HDMI-A", "eDP", "Virtual"... */
 /* Optional choice for kms_open/kms_attach: which connected output (index in o) and mode. Returns

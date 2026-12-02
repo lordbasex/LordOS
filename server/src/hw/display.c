@@ -806,11 +806,16 @@ void display_attached(void) {
 
 void display_detached(void) { D.off = 0; D.soft = D.soft && D.kelvin != NIGHT_K_MAX; memset(&D.cur, 0, sizeof D.cur); }
 
+/* The backlight changed (a brightness key, the slider, another program): the list carries its value, so the theme
+ * gets it again; no monitor changed, so they are neither probed nor arranged again. */
+void display_backlight_changed(void) { notify_list(); }
+
 static unsigned hotplug_seq;
 unsigned display_hotplug_seq(void) { return hotplug_seq; }
 
 void display_hotplug(void) {
     hotplug_seq++;
+    kms_request_probe();                /* a monitor may have come or gone: probe the connectors again */
     Kms *k = kms();
     if (k) {
         KmsOutput outs[KMS_MAX_OUTPUTS];

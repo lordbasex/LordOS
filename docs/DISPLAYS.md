@@ -184,7 +184,16 @@ Like macOS's "Arrange Displays", with more than one display (extend mode):
 - **Hotplug**: a DRM uevent queues a resync; `main.c` builds the plan (`display_plan`) between
   frames, keeps `out[0]` (it owns the card's fd), opens a head on a free CRTC for a new display
   (`kms_head_open`), modesets the ones that changed and closes the ones that left. A plan
-  identical to the current one does nothing (backlight uevents).
+  identical to the current one does nothing.
+- **Probing**: only a DRM uevent (and the start) makes the kernel probe the connectors again
+  (`kms_request_probe`); every other `kms_outputs` reads their current state, as libdrm's
+  `drmModeGetConnectorCurrent` does. A probe reads each monitor's EDID over DDC, hundreds of ms on
+  HDMI, and `kms_outputs` runs for every display list sent to the theme.
+- **Backlight uevents** (every brightness change: a key, the slider, another program) only send the
+  list again for its backlight value (`display_backlight_changed`): no probe, no resync. They used to
+  go through `display_hotplug`, and on a laptop with an HDMI monitor each step of the brightness
+  slider probed both displays several times and held the main loop for about 2 s; the slider
+  missed the button's release and followed the pointer until the next key.
 - **Unplugging**: the theme gets the new `lord.screen.displays`; the SDK moves windows that are no
   longer on any display to the main one (centered) and keeps the others inside their display's
   work area.
