@@ -78,6 +78,8 @@
   "prompt.level": "Szint: {level}",
   "approve.title": "{client} valamit futtatni szeretne egy terminálban",
   "approve.terminal": "Ezt szeretné elküldeni egy terminálba, ahol parancsként lefuthat:",
+  "approve.titleProgram": "{client} egy parancsokat futtatni képes programba szeretne gépelni",
+  "approve.program": "Ezt egy Linux-alkalmazásnak vagy virtuális gépnek szeretné elküldeni, ahol parancsként lefuthat:",
   "approve.note": "Ha egy percen belül nem válaszol, a kérés elutasításra kerül.",
   "approve.allow": "Engedélyezés egyszer",
   "level.readonly": "Csak olvasás",

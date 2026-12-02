@@ -792,6 +792,7 @@ static struct {
     int agent_level;                    /* the level of the client whose input came last (lord.admin.request) */
     char t_app[HANDS_ID_MAX + 1], t_role[24], t_name[HANDS_LOG_NAME_MAX + 1];   /* the target, for the action log */
     char t_win[HANDS_ID_MAX + 1];       /* the window that has the keys, as the key gate saw it */
+    int gate_end;                       /* the point gated now is where a drag ends (its drop) */
     char a_win[HANDS_ID_MAX + 1];       /* an approved call runs now: the window that had the keys when the person was asked */
 } S;
 
@@ -1550,11 +1551,16 @@ static int allowlist_node(int node, int *why) {
     /* a click that may run something in a terminal: a middle click on one (it pastes), any click on a terminal's menus
      * (Paste) or on a Linux terminal emulator's window (its menus are its own) */
     if (S.cur_call == HANDS_C_POINTER && S.cur_action != HANDS_P_HOVER &&
-        (json_bool(d.root, "termAct", 0) || (S.cur_action == HANDS_P_MIDDLE && json_bool(d.root, "terminal", 0))))
+        (json_bool(d.root, "termAct", 0) || (S.cur_action == HANDS_P_MIDDLE && (json_bool(d.root, "terminal", 0) || json_bool(d.root, "code", 0)))))
         S.tr |= HANDS_TR_TERMINAL;
     /* a value set from outside in a terminal's window (its preferences' "text sent at start", a profile's command): it
      * would run later without ever being typed */
-    if (S.cur_call == HANDS_C_SETVALUE && (json_bool(d.root, "termAct", 0) || json_bool(d.root, "terminal", 0))) S.tr |= HANDS_TR_TERMINAL;
+    if (S.cur_call == HANDS_C_SETVALUE && (json_bool(d.root, "termAct", 0) || json_bool(d.root, "terminal", 0) || json_bool(d.root, "code", 0))) S.tr |= HANDS_TR_TERMINAL;
+    /* a drag that ends on a place that runs what it is given (a terminal, a Linux app's window, a machine's console:
+     * the shell's "code"): the drop is a paste there */
+    if (S.cur_call == HANDS_C_POINTER && S.cur_action == HANDS_P_DRAG && S.gate_end &&
+        (json_bool(d.root, "code", 0) || json_bool(d.root, "terminal", 0) || json_bool(d.root, "termAct", 0)))
+        S.tr |= HANDS_TR_TERMINAL;
     take_word(d.root, "app", S.t_app, sizeof S.t_app);
     take_word(d.root, "role", S.t_role, sizeof S.t_role);
     const char *nm = json_str(d.root, "name");
@@ -1747,6 +1753,13 @@ static int gate_xy(double x, double y, int pointer, int act, Gate *g, int *why) 
     g->act = act;
     return gate(GATE_POINT, g, why);
 }
+/* where a drag ends: what is dropped there is given to that place as a paste is (allowlist_node "drop") */
+static int gate_end(double x, double y, Gate *g, int *why) {
+    S.gate_end = 1;
+    int rc = gate_xy(x, y, 1, 0, g, why);
+    S.gate_end = 0;
+    return rc;
+}
 
 static int do_pointer(const HandsReq *r, char **out, int *why) {
     Gate g, e;
@@ -1755,7 +1768,7 @@ static int do_pointer(const HandsReq *r, char **out, int *why) {
     int act = activates(r);
     int rc = r->ref[0] ? gate_ref(r->ref, 1, act, &g, why) : gate_xy(r->x, r->y, 1, act, &g, why);
     if (rc) return rc;
-    if (r->action == HANDS_P_DRAG && (rc = gate_xy(r->x2, r->y2, 1, 0, &e, why))) return rc;
+    if (r->action == HANDS_P_DRAG && (rc = gate_end(r->x2, r->y2, &e, why))) return rc;
     double x = g.x, y = g.y;
     S.injecting = 1;
     S.h->move(x, y);
@@ -2133,7 +2146,7 @@ static int plan_start(const char *bus, const HandsReq *r, int *why) {
     case HANDS_C_POINTER:
         if (r->action == HANDS_P_MIDDLE && S.h->clip_sensitive && S.h->clip_sensitive()) { *why = HANDS_WHY_SENSITIVE_CLIP; return HANDS_E_REFUSED; }
         rc = r->ref[0] ? gate_ref(r->ref, 1, activates(r), &g, why) : gate_xy(r->x, r->y, 1, activates(r), &g, why);
-        if (!rc && r->action == HANDS_P_DRAG) rc = gate_xy(r->x2, r->y2, 1, 0, &e, why);
+        if (!rc && r->action == HANDS_P_DRAG) rc = gate_end(r->x2, r->y2, &e, why);
         break;
     case HANDS_C_SCROLL: rc = r->ref[0] ? gate_ref(r->ref, 1, 0, &g, why) : gate_xy(r->x, r->y, 1, 0, &g, why); break;
     case HANDS_C_SETVALUE: rc = gate_ref(r->ref, 0, 1, &g, why); break;
@@ -2172,7 +2185,7 @@ static void plan_act(double t) {
     switch (S.P.r.call) {
     case HANDS_C_POINTER:
         if (S.P.r.action == HANDS_P_DRAG) {
-            if ((rc = regate(1, &g, &why)) || (rc = gate_xy(S.P.r.x2, S.P.r.y2, 1, 0, &e, &why))) { plan_end(rc, why, NULL, 1); return; }
+            if ((rc = regate(1, &g, &why)) || (rc = gate_end(S.P.r.x2, S.P.r.y2, &e, &why))) { plan_end(rc, why, NULL, 1); return; }
             S.injecting = 1;
             S.h->move(g.x, g.y);
             S.h->button(0, 1);
@@ -2836,7 +2849,7 @@ static void plan_step(void) {
         return;
     case PH_DRAG: {
         int arrived = hands_glide_at(&S.P.g, t - S.P.t0, &x, &y);
-        if (arrived && (rc = gate_xy(S.P.r.x2, S.P.r.y2, 1, 0, &g, &why))) {
+        if (arrived && (rc = gate_end(S.P.r.x2, S.P.r.y2, &g, &why))) {
             /* the drop's place is refused now: let go where the drag began (allowed when it began) */
             x = S.P.tx;
             y = S.P.ty;

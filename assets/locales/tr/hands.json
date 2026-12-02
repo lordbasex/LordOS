@@ -78,6 +78,8 @@
   "prompt.level": "Düzey: {level}",
   "approve.title": "{client} bir terminalde bir şey çalıştırmak istiyor",
   "approve.terminal": "Bunu, komut olarak çalışabileceği bir terminale göndermek istiyor:",
+  "approve.titleProgram": "{client}, komut çalıştırabilen bir programa yazmak istiyor",
+  "approve.program": "Bunu bir Linux uygulamasına veya sanal makineye göndermek istiyor; orada komut olarak çalışabilir:",
   "approve.note": "Bir dakika içinde yanıt vermezseniz reddedilir.",
   "approve.allow": "Bir kez izin ver",
   "level.readonly": "Salt okunur",

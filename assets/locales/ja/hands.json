@@ -76,6 +76,8 @@
   "prompt.level": "レベル: {level}",
   "approve.title": "{client} がターミナルで何かを実行しようとしています",
   "approve.terminal": "次の内容をターミナルに送ろうとしています。コマンドとして実行される可能性があります:",
+  "approve.titleProgram": "{client} がコマンドを実行できるプログラムに入力しようとしています",
+  "approve.program": "これを Linux アプリまたは仮想マシンに送信しようとしています。そこでコマンドとして実行される可能性があります:",
   "approve.note": "1 分以内に応答しない場合は拒否されます。",
   "approve.allow": "1 回だけ許可",
   "level.readonly": "読み取り専用",

@@ -78,6 +78,8 @@
   "prompt.level": "Kiwango: {level}",
   "approve.title": "{client} inaomba kuendesha kitu kwenye terminali",
   "approve.terminal": "Inataka kutuma hiki kwenye terminali, ambako kinaweza kuendeshwa kama amri:",
+  "approve.titleProgram": "{client} inaomba kuandika kwenye programu inayoweza kuendesha amri",
+  "approve.program": "Inataka kutuma hiki kwa programu ya Linux au mashine pepe, ambapo kinaweza kuendeshwa kama amri:",
   "approve.note": "Usipojibu ndani ya dakika moja, ombi litakataliwa.",
   "approve.allow": "Ruhusu mara moja",
   "level.readonly": "Kusoma tu",

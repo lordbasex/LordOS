@@ -76,6 +76,8 @@
   "prompt.level": "等級：{level}",
   "approve.title": "{client} 要求在終端機中執行內容",
   "approve.terminal": "它想把以下內容傳送到終端機，這些內容可能作為指令執行：",
+  "approve.titleProgram": "{client} 要求在可執行指令的程式中輸入",
+  "approve.program": "它想把以下內容傳送到 Linux App 或虛擬機器，在那裡可能會當作指令執行：",
   "approve.note": "如果一分鐘內沒有您的回覆，將會被拒絕。",
   "approve.allow": "允許一次",
   "level.readonly": "唯讀",

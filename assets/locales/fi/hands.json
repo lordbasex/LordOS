@@ -78,6 +78,8 @@
   "prompt.level": "Taso: {level}",
   "approve.title": "{client} pyytää lupaa suorittaa jotain päätteessä",
   "approve.terminal": "Se haluaa lähettää tämän päätteeseen, jossa se voidaan suorittaa komentona:",
+  "approve.titleProgram": "{client} pyytää lupaa kirjoittaa ohjelmaan, joka voi suorittaa komentoja",
+  "approve.program": "Se haluaa lähettää tämän Linux-sovellukseen tai virtuaalikoneeseen, jossa se voidaan suorittaa komentona:",
   "approve.note": "Jos et vastaa minuutin kuluessa, pyyntö hylätään.",
   "approve.allow": "Salli kerran",
   "level.readonly": "Vain luku",

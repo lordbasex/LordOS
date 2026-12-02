@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -284,6 +284,22 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('log: a terminal says only that it is one', describeTarget(term).terminal === true && describeTarget(term).name === '');
   yes('log: a password field says its label, never its value', describeTarget(pw).role === 'textfield' && describeTarget(pw).name === '' );
   yes('log: nothing of a never or protected place', describeTarget(handsBtn).role === '' && describeTarget(prot.first).role === '');
+  { // (security review) where what is typed may run: every Linux app's and machine's window, fail closed
+    const lin = (appId, extra) => ({ id: 'linux#7', app: 'linux', args: { surface: 7, appId, ...(extra || {}) } });
+    yes('code: an unknown Linux app, an IDE, a terminal emulator and one with no app id all count',
+      ['code', 'com.visualstudio.code', 'org.gnome.terminal', 'some-new-app', ''].every((a) => codeWindowKind(lin(a)) === 'linux'));
+    yes('code: an X11 app counts', codeWindowKind(lin('xterm', { x11: true })) === 'linux');
+    yes('code: a listed browser, by its id or its .desktop name, does not', ['firefox', 'Firefox', 'org.mozilla.firefox.desktop', 'chromium'].every((a) => codeWindowKind(lin(a)) === ''));
+    yes('code: a lookalike id is not the browser', codeWindowKind(lin('firefox-shell')) === 'linux' && codeWindowKind(lin('xfirefox')) === 'linux');
+    yes('code: a LordOS web app and a LordOS package\'s own app do not', codeWindowKind(lin('lordos-web.x.y', { web: { app: 'x' } })) === '' && codeWindowKind(lin('mail', { pkg: true })) === '');
+    yes('code: a machine\'s console, display and guest window count', codeWindowKind({ id: 'machines#vm1', app: 'machines', args: { machine: '/m', name: 'm' } }) === 'vm' &&
+      codeWindowKind({ id: 'machines#h', app: 'machines', args: { head: { dir: '/m', k: 1 } } }) === 'vm' && codeWindowKind({ id: 'machines#g', app: 'machines', args: { guestWin: { dir: '/m', gid: 3 } } }) === 'vm' &&
+      codeWindowKind({ id: 'machines#new', app: 'machines', args: {} }) === 'vm');
+    yes('code: the Machines library, a machine\'s settings, snapshots and storage do not', codeWindowKind({ id: 'machines', app: 'machines' }) === '' &&
+      ['configure', 'snapshots', 'storage', 'settings'].every((k) => codeWindowKind({ id: `machines#${k}`, app: 'machines', args: { [k]: 'x' } }) === ''));
+    yes('code: a native window does not; nothing is nothing', codeWindowKind({ id: 'notes', app: 'notes' }) === '' && codeWindowKind(null) === '');
+    yes('code: the exemption list is short, lower case and holds no terminal', TYPED_SAFE_LINUX_IDS.size <= 20 && [...TYPED_SAFE_LINUX_IDS].every((x) => x === x.toLowerCase() && !/term|konsole|foot|kitty|code|shell/.test(x)));
+  }
   { // (security review) a menu item, a tab and a link are often a file's, a folder's or a page's name: role only
     const mk = (role) => node('view', { accessibilityRole: role, onClick: noop }, [text('report-2026.pdf')], [0, 0, 100, 20]);
     yes('log: a menu item, a tab and a link say their role, never their name',

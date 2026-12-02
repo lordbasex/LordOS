@@ -76,6 +76,8 @@
   "prompt.level": "级别：{level}",
   "approve.title": "{client} 请求在终端中运行内容",
   "approve.terminal": "它想把以下内容发送到终端，这些内容可能作为命令运行：",
+  "approve.titleProgram": "{client} 请求在可运行命令的程序中输入",
+  "approve.program": "它想把以下内容发送到 Linux 应用或虚拟机，在那里可能作为命令运行：",
   "approve.note": "如果一分钟内没有您的答复，将被拒绝。",
   "approve.allow": "允许一次",
   "level.readonly": "只读",

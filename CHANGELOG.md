@@ -33,6 +33,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     into a terminal (keys, middle click, its menu), a click on a terminal's menus, tabs or settings and `set_value`
     there are refused at `approve` and `safe` instead of asked: the clipboard and a field's later effect are not what
     the person would see.
+  - **Linux apps and machines fail closed**: keys, typed text, a paste, a middle click and a drag's drop going to any
+    Linux or X11 app's window or to a machine's window (console, display, guest window) count as going to a terminal
+    (`danger`), because LordOS can't see whether an editor's built-in terminal or a guest's console has the keys. Not
+    counted: LordOS web apps and a short closed list of web browsers (`TYPED_SAFE_LINUX_IDS`). A plain click inside a
+    Linux app stays `write`. The approval says "a program that can run commands" for them (two new strings, 35
+    languages).
   - **Never opened, at any level** (security review of this step): the Terminal's Passwords bars, Mail's account setup
     and sign-in sheets and its Accounts, work-account and Security settings, Settings → Cloud's sheets, a machine's "Allow
     automation" and transfer-folder answers, the firewall's rule sheet, per-app switch and blocklists, Sentinela's
