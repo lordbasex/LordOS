@@ -736,7 +736,7 @@ static void handle(AppConn *a, BrokerHdr *h, char *payload, int *fds, int nfds) 
     case BOP_HANDS_EVENT: {
         /* something that happened in a system app, for Hands' events bus: its own id, its closed table (hands/handsapp.c) */
         if (!a->sys) { send_reply(fd, h->reqid, BST_DENIED, NULL, 0); break; }
-        int r = handsapp_message(HANDSAPP_BROKER, a->id, payload, h->len, mono_s() * 1000.0);
+        int r = handsapp_message(HANDSAPP_BROKER, a->id, payload, h->len, hands_agent_owns_input(), mono_s() * 1000.0);
         if (r == HANDSAPP_OK) send_reply(fd, h->reqid, BST_OK, "on", 2);
         else if (r == HANDSAPP_OFF) send_reply(fd, h->reqid, BST_OK, "off", 3);
         else send_reply(fd, h->reqid, r == HANDSAPP_LIMITED ? BST_ERROR : BST_DENIED, NULL, 0);

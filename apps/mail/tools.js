@@ -38,7 +38,8 @@ async function junkOf(acct) {
   } catch (e) { return 'Junk'; }
 }
 
-const move = (acct, folder, uid, to) => mailRequest('move', { acct, folder, uids: [uid], to }).catch(() => {});
+// by: who moves it, for Hands' events (handseventsmodel.js byOf): 'rule' (an arrival rule, a snooze waking) or 'person'
+const move = (acct, folder, uid, to, by) => mailRequest('move', { acct, folder, uids: [uid], to }, { by }).catch(() => {});
 
 let serverTools = false;          // lord-maild keeps the lists and runs them (toolsd.c)
 let sentKey = '';
@@ -63,7 +64,7 @@ async function onArrival(ev) {
     const what = arrivalAction(tools, m);
     if (!what || !Number.isInteger(m.uid)) continue;
     const to = what === 'block' ? await junkOf(ev.acct) : await toolFolder(ev.acct, what === 'screen' ? 'screen' : 'receipts');
-    await move(ev.acct, ev.folder, m.uid, to);
+    await move(ev.acct, ev.folder, m.uid, to, 'rule');
   }
 }
 
@@ -107,7 +108,7 @@ export const isLater = (tools, it) => !!it && tools.later.some((x) => x.acct ===
 export async function snooze(it, until) {
   if (!it?.uid) return;
   const to = await toolFolder(it.acct, 'snoozed');
-  await move(it.acct, it.folder, it.uid, to);
+  await move(it.acct, it.folder, it.uid, to, 'person');
   setTools((v) => ({ ...v, snoozed: [...v.snoozed, { acct: it.acct, folder: to, uid: it.uid, subject: it.subject || '', from: it.from || '', until, date: it.date || 0 }] }));
 }
 
@@ -119,8 +120,8 @@ async function wake() {
       const r = await mailRequest('list', { acct: s.acct, folder: s.folder, threaded: false, filter: 'all', offset: 0, count: 500 });
       const hit = (r.items || []).find((x) => (x.subject || '') === s.subject && (!s.date || x.date === s.date));
       if (hit) {
-        await mailRequest('flag', { acct: s.acct, folder: s.folder, uids: [hit.uid], remove: ['seen'] }).catch(() => {});
-        await move(s.acct, s.folder, hit.uid, 'INBOX');
+        await mailRequest('flag', { acct: s.acct, folder: s.folder, uids: [hit.uid], remove: ['seen'] }, { by: 'rule' }).catch(() => {});
+        await move(s.acct, s.folder, hit.uid, 'INBOX', 'rule');
       }
     } catch (e) { continue; }      /* offline: tried again in a minute */
     setTools((v) => ({ ...v, snoozed: v.snoozed.filter((x) => x !== s && !(x.acct === s.acct && x.uid === s.uid && x.until === s.until)) }));
@@ -132,11 +133,11 @@ export async function runQuickStep(step, it, { archive, task } = {}) {
   if (!it) return;
   const base = { acct: it.acct, folder: it.folder, uids: [it.uid] };
   for (const a of step.actions) {
-    if (a.do === 'read') await mailRequest('flag', { ...base, add: ['seen'] }).catch(() => {});
-    else if (a.do === 'unread') await mailRequest('flag', { ...base, remove: ['seen'] }).catch(() => {});
-    else if (a.do === 'flag') await mailRequest('flag', { ...base, add: ['flagged'] }).catch(() => {});
+    if (a.do === 'read') await mailRequest('flag', { ...base, add: ['seen'] }, { by: 'person' }).catch(() => {});
+    else if (a.do === 'unread') await mailRequest('flag', { ...base, remove: ['seen'] }, { by: 'person' }).catch(() => {});
+    else if (a.do === 'flag') await mailRequest('flag', { ...base, add: ['flagged'] }, { by: 'person' }).catch(() => {});
     else if (a.do === 'task') await (task || toTask)(it);
-    else if (a.do === 'junk') { await move(it.acct, it.folder, it.uid, await junkOf(it.acct)); return; }
+    else if (a.do === 'junk') { await move(it.acct, it.folder, it.uid, await junkOf(it.acct), 'person'); return; }
     else if (a.do === 'archive' && archive) { await archive(it); return; }
     else if (a.do === 'move' && a.folder !== it.folder) { await move(it.acct, it.folder, it.uid, a.folder); return; }
   }

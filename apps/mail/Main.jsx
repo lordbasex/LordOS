@@ -230,7 +230,7 @@ export function MailMain() {
   };
   // → a promise of whether the server made the change (never rejected)
   const change = (op, args) => {
-    const p = mailRequest(op, args).then(() => true, (e) => { failed(e); return false; });
+    const p = mailRequest(op, args, { by: 'person' }).then(() => true, (e) => { failed(e); return false; });
     setListRev((v) => v + 1);
     return p;
   };
@@ -321,7 +321,7 @@ export function MailMain() {
       const to = specialName(tg.acct, 'junk');
       return to && to !== tg.folder ? leave(it, 'move', { ...tg, to }) : undefined;
     },
-    sync: () => mailRequest('sync', {}).catch(() => {}),
+    sync: () => mailRequest('sync', {}, { by: 'person' }).catch(() => {}),
   };
 
   const onLink = (link) => {

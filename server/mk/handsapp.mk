@@ -1,5 +1,5 @@
 # What an app may tell Hands' events bus (src/hands/handsapp.c, docs/HANDS.md "App events"; step 5 of the Hands plan): the
-# closed vocabulary per app, checked in lord-server for the broker's BOP_HANDS_EVENT and for lord.hands.event. libc only.
+# closed vocabulary per app, checked in lord-server for the broker's BOP_HANDS_EVENT and for lord.hands.appEvent. libc only.
 HANDSAPP_OBJ := build/obj/hands/handsapp.o
 $(HANDSAPP_OBJ): src/hands/handsapp.h src/hands/handsev.h
 build/lord-server: $(HANDSAPP_OBJ)

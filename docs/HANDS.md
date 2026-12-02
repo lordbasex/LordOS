@@ -736,7 +736,7 @@ vocabulary, per app, in one table (`server/src/hands/handsapp.c` `APPS`):
 
 - **The source** is never the app's to say. An isolated system app's event arrives over the broker
   (`BOP_HANDS_EVENT`, system apps only) and its source is the connection's verified app id. An app in the desktop's own
-  process calls `lord.hands.event(app, kind, detail)`; that native exists only in the desktop's own context (a community
+  process calls `lord.hands.appEvent(app, kind, detail)`; that native exists only in the desktop's own context (a community
   theme's restricted `lord` has no `lord.hands`), and an isolated app's id is refused there, as a shell app's id is
   refused over the broker.
 - **The kind** must be one of that app's kinds.
@@ -789,7 +789,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `dialog-closed` | — | that sheet closed |
 | `settings-page` | `page` `general`, `appearance`, `notifications`, `shortcuts`, `reading`, `composing`, `signatures`, `templates`, `spelling`, `sorting`, `labels`, `lumo` | Mail's Settings shows this page |
 
-**Files** (`apps/files/index.jsx`, `ops.js`; an app in the desktop's process, through `lord.hands.event`):
+**Files** (`apps/files/index.jsx`, `ops.js`; an app in the desktop's process, through `lord.hands.appEvent`):
 
 | Kind | Detail | When |
 |---|---|---|
@@ -821,7 +821,7 @@ own part.
 | `sdk/handsmodel.js`, `sdk/hands.jsx` | the reader and refs (the lent window, `{final}`, `reachUp`); the shell's answers (`grant`), the prompt, the banner (its Your turn card, the marker, the lent window's line), the agent's cursor |
 | `sdk/handsappmodel.js`, `runtime/app-host.js` (`__lordHandsApp`), `server/src/app/appclient.c` (`hands_ask`), `sec/brokersrv.c` (`brokersrv_hands_ask`), `wl/wl.c` (`wl_hands_app_ask`) | an isolated system app's own tree: the app's answers, the session's checks, the question and its wait |
 | `sdk/handsdeny.js` | the person-only surfaces, and those the person may lend |
-| `server/src/hands/handsapp.c`, `sec/brokersrv.c` (`BOP_HANDS_EVENT`), `ui/js_broker.c` (`lord.broker.handsEvent`), `ui/js_hands.c` (`lord.hands.event`), `sdk/handsevent.js`, `apps/mail/handsevents.js` | app events: the closed vocabulary and its checks; the two ways in; the SDK's sender; Mail's events |
+| `server/src/hands/handsapp.c`, `sec/brokersrv.c` (`BOP_HANDS_EVENT`), `ui/js_broker.c` (`lord.broker.handsEvent`), `ui/js_hands.c` (`lord.hands.appEvent`), `sdk/handsevent.js`, `apps/mail/handsevents.js` | app events: the closed vocabulary and its checks; the two ways in; the SDK's sender; Mail's events |
 | `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/contextmenu.jsx` | `final` on the controls (`finalOf`, `handsFinal`) |
 | `apps/settings/AI.jsx` | Settings → AI → Hands |
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |

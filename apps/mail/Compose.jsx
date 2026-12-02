@@ -417,7 +417,7 @@ export function Compose({ draft: initial }) {
     sv.pending = (async () => {
       try {
         const p = payload(x);
-        const r = await mailRequest('draft', { ...p.args, replace: x.draftUid || 0, format: x.format }, { files: p.files });
+        const r = await mailRequest('draft', { ...p.args, replace: x.draftUid || 0, format: x.format }, { files: p.files, ...(quiet ? {} : { by: 'person' }) });   // a save by itself has no author
         sv.serverAt = Math.max(sv.serverAt, at);
         if (sv.changedAt === at) { dirty.current = false; sv.unsyncedSince = 0; dropLocal(); } else sv.unsyncedSince = Date.now();
         if (r.uid) setD((y) => ({ ...y, draftUid: r.uid, draftFolder: y.draftFolder || 'Drafts' }));
@@ -506,7 +506,7 @@ export function Compose({ draft: initial }) {
     const extra = sendAt ? { sendAt, src: srcOf(p.cids, x) } : undo ? { hold: true, sendAt: Date.now() + undo * 1000, src: srcOf(p.cids, x) } : {};
     setBusy(t('mail.compose.sending'));
     try {
-      const r = await mailRequest('send', { ...p.args, ...extra, ...follow }, { files: p.files });
+      const r = await mailRequest('send', { ...p.args, ...extra, ...follow }, { files: p.files, by: 'person' });
       dirty.current = false;
       sv.serverAt = sv.changedAt;                // it is lord-maild's now (sent, or in its outbox): no draft, no copy
       sv.unsyncedSince = 0;
@@ -528,7 +528,7 @@ export function Compose({ draft: initial }) {
   const undoSend = async () => {
     const h = held;
     if (!h) return;
-    try { await mailRequest('outbox-cancel', { id: h.id }); setHeld(null); touch(); setBusy(t('mail.compose.undone')); setTimeout(() => setBusy(''), 1500); } catch (e) { setHeld(null); setErr(t('mail.compose.tooLate')); }
+    try { await mailRequest('outbox-cancel', { id: h.id }, { by: 'person' }); setHeld(null); touch(); setBusy(t('mail.compose.undone')); setTimeout(() => setBusy(''), 1500); } catch (e) { setHeld(null); setErr(t('mail.compose.tooLate')); }
   };
 
   useEffect(() => {
@@ -687,7 +687,7 @@ export function Compose({ draft: initial }) {
     const crypto = cryptoRequest(crc, prefs, legendText(t, tEnglish, locale.get().lang));
     if (crypto?.encrypt && prefs.brandLine) p.args = withBrand(p.args, t, cr.kind);
     const { draftUid, draftFolder, ...args } = p.args;
-    await mailRequest('send', crypto ? { ...args, crypto } : args, { files: p.files });
+    await mailRequest('send', crypto ? { ...args, crypto } : args, { files: p.files, by: 'person' });
     return { ok: true };
   };
   const keysFor = async (emails) => {

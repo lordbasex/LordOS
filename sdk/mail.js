@@ -60,7 +60,8 @@ const listeners = new Set();
 let fast = null, slow = null;
 
 // One observer of every finished request and every event of lord-maild (Mail's events for Hands, apps/mail/handsevents.js):
-// told { op, args, ok, data } for a request ({ op, args, ok: false, code } when it failed) and { ev } for an event. It only
+// told { op, args, ok, data, by } for a request ({ op, args, ok: false, code, by } when it failed) and { ev } for an event.
+// by: who the caller says caused it (mailRequest's option: 'person', 'rule' or 'lumo'; not sent to lord-maild). It only
 // watches: what it returns or throws changes nothing.
 let tap = null;
 export const setMailTap = (fn) => { tap = typeof fn === 'function' ? fn : null; };
@@ -82,8 +83,8 @@ function dispatch(m) {
   if (!w) return;
   waiting.delete(m.id);
   const d = m.data || {};
-  if (m.type === 'err' || d.error) { tell({ op: w.op, args: w.args, ok: false, code: d.error || 'error' }); w.reject(Object.assign(new Error(d.detail || d.error || 'error'), { code: d.error || 'error', data: d })); }
-  else { tell({ op: w.op, args: w.args, ok: true, data: d }); w.resolve(d); }
+  if (m.type === 'err' || d.error) { tell({ op: w.op, args: w.args, ok: false, code: d.error || 'error', by: w.by }); w.reject(Object.assign(new Error(d.detail || d.error || 'error'), { code: d.error || 'error', data: d })); }
+  else { tell({ op: w.op, args: w.args, ok: true, data: d, by: w.by }); w.resolve(d); }
 }
 
 function pump() {
@@ -95,7 +96,7 @@ function pump() {
 
 function startSlow() { if (!slow && has()) slow = setInterval(pump, 500); }
 
-export function mailRequest(op, args = {}, { files } = {}) {
+export function mailRequest(op, args = {}, { files, by } = {}) {
   if (!has()) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   let id;
   // a file is a path (in the session) or { fd } (the isolated apps: an fd from the system file dialog)
@@ -105,7 +106,7 @@ export function mailRequest(op, args = {}, { files } = {}) {
   if (id < 0) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   startSlow();
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject, op, args });
+    waiting.set(id, { resolve, reject, op, args, by });
     if (!fast) fast = setInterval(pump, 12);
   });
 }

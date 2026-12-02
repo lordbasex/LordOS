@@ -14,6 +14,9 @@ typedef struct { const char *app; int where; const Kind *kinds; int n; double to
 #define WHY     "why:offline|auth|cert|not-found|refused|too-large|timeout|error"
 #define ROLE    "inbox|sent|drafts|trash|junk|archive|all|flagged|other"
 #define ACCT    "acct:#63"
+/* who caused it: the app says person, rule or lumo (or nothing when it can't tell); `hands` is lord-server's own word,
+ * stamped in handsapp_emit when an AI agent's input is the last input, and refused from an app */
+#define BY      "by:person|rule|lumo|hands"
 
 /* Mail (apps/mail/handsevents.js, handseventsmodel.js). An account is its place in the list (0 the first), never its
  * address; a folder is its role, never its name; a message has no id here. */
@@ -24,7 +27,7 @@ static const Kind MAIL[] = {
     { "sync-started",     ACCT },
     { "sync-finished",    ACCT },
     { "sync-failed",      ACCT " " WHY },
-    { "sync-requested",   "" },
+    { "sync-requested",   BY },
     { "new-mail",         ACCT " count:#9999 folder:" ROLE },
     { "view-changed",     "view:folder|unified|search|scheduled|tray|other folder:" ROLE },
     { "list-loaded",      "count:#999999 view:folder|unified|scheduled|tray|other" },
@@ -32,20 +35,20 @@ static const Kind MAIL[] = {
     { "search-finished",  "count:#999999" },
     { "message-opened",   "attachments:#999 safety:none|caution|danger" },
     { "open-failed",      WHY },
-    { "messages-moved",   "count:#9999 to:" ROLE },
-    { "messages-deleted", "count:#9999" },
-    { "messages-marked",  "count:#9999 as:read|unread|flagged|unflagged|labeled|unlabeled|other" },
-    { "change-failed",    "op:move|delete|mark " WHY },
-    { "compose-opened",   "mode:new|reply|forward|draft" },
-    { "compose-closed",   "" },
-    { "draft-saved",      "" },
-    { "draft-failed",     WHY },
-    { "send-held",        "seconds:#600" },
-    { "send-scheduled",   "" },
-    { "send-accepted",    "" },
-    { "send-undone",      "" },
-    { "message-sent",     ACCT },
-    { "send-failed",      WHY },
+    { "messages-moved",   "count:#9999 to:" ROLE " " BY },
+    { "messages-deleted", "count:#9999" " " BY },
+    { "messages-marked",  "count:#9999 as:read|unread|flagged|unflagged|labeled|unlabeled|other" " " BY },
+    { "change-failed",    "op:move|delete|mark " WHY " " BY },
+    { "compose-opened",   "mode:new|reply|forward|draft" " " BY },
+    { "compose-closed",   BY },
+    { "draft-saved",      BY },
+    { "draft-failed",     WHY " " BY },
+    { "send-held",        "seconds:#600" " " BY },
+    { "send-scheduled",   BY },
+    { "send-accepted",    BY },
+    { "send-undone",      BY },
+    { "message-sent",     ACCT " " BY },
+    { "send-failed",      WHY " " BY },
     { "dialog-opened",    "id:palette|attachments|later|labels|link|lumo-inbox|lumo-panel|lumo-label|other" },
     { "dialog-closed",    "" },
     { "settings-page",    "page:general|appearance|notifications|shortcuts|reading|composing|signatures|templates|spelling|sorting|labels|lumo" },
@@ -56,7 +59,7 @@ static const Kind MAIL[] = {
 static const Kind FILES[] = {
     { "folder-loaded",     "count:#999999 place:folder|home|recent|apps|trash|network|tag|search|archive|other" },
     { "folder-failed",     "" },
-    { "transfer-finished", "op:copy|move count:#9999 failed:#9999" },
+    { "transfer-finished", "op:copy|move count:#9999 failed:#9999" " " BY },
 };
 
 static App APPS[] = {
@@ -128,17 +131,49 @@ static int detail_ok(const Kind *k, const char *d, size_t dn) {
     return 1;
 }
 
+/* the value of `key` in a detail an app sent (already checked), its length in *n; NULL: not there */
+static const char *pair_of(const char *d, const char *key, size_t *n) {
+    size_t kl = strlen(key);
+    for (const char *s = d; s && *s;) {
+        const char *c = strchr(s, ',');
+        size_t len = c ? (size_t)(c - s) : strlen(s);
+        if (len > kl && !memcmp(s, key, kl) && s[kl] == '=') { *n = len - kl - 1; return s + kl + 1; }
+        s = c ? c + 1 : NULL;
+    }
+    return NULL;
+}
+
 int handsapp_check(int where, const char *app, const char *kind, const char *detail) {
     const App *a = app_of(where, app);
     const Kind *k = a ? kind_of(a, kind) : NULL;
     if (!k) return -1;
-    return detail_ok(k, detail ? detail : "", detail ? strlen(detail) : 0) ? 0 : -1;
+    if (!detail_ok(k, detail ? detail : "", detail ? strlen(detail) : 0)) return -1;
+    size_t n = 0;
+    const char *by = detail ? pair_of(detail, "by", &n) : NULL;
+    return by && n == 5 && !memcmp(by, "hands", 5) ? -1 : 0;      /* `hands` is never an app's to say */
 }
 
-int handsapp_emit(int where, const char *app, const char *kind, const char *detail, double now_ms) {
+/* An AI agent's input is the last input: what this kind says was caused is the agent's. "by=person" becomes "by=hands",
+ * and a kind that tells who but came without it gets "by=hands"; a rule's or Lumo's own work keeps its word. → the detail
+ * to record (out, or the one given), NULL when it doesn't fit */
+static const char *stamp(const Kind *k, const char *detail, char *out, size_t n) {
+    size_t wn = 0, vn = 0;
+    if (!spec_key(k->spec, "by", 2, &wn)) return detail;
+    const char *d = detail ? detail : "";
+    const char *by = pair_of(d, "by", &vn);
+    int r;
+    if (!by) r = snprintf(out, n, "%s%sby=hands", d, d[0] ? "," : "");
+    else if (vn == 6 && !memcmp(by, "person", 6)) r = snprintf(out, n, "%.*shands%s", (int)(by - d), d, by + vn);
+    else return detail;
+    return r > 0 && (size_t)r < n ? out : NULL;
+}
+
+int handsapp_emit(int where, const char *app, const char *kind, const char *detail, int agent, double now_ms) {
     if (!handsev_enabled()) return HANDSAPP_OFF;
     App *a = app_of(where, app);
     if (!a || handsapp_check(where, app, kind, detail)) return HANDSAPP_REFUSED;
+    char stamped[HANDSEV_DETAIL];
+    if (agent && !(detail = stamp(kind_of(a, kind), detail, stamped, sizeof stamped))) return HANDSAPP_REFUSED;
     if (!a->primed) { a->primed = 1; a->tokens = HANDSAPP_BURST; a->last = now_ms; }
     double dt = now_ms - a->last;
     if (dt > 0) { a->tokens += dt * HANDSAPP_RATE / 1000.0; a->last = now_ms; }
@@ -149,7 +184,7 @@ int handsapp_emit(int where, const char *app, const char *kind, const char *deta
     return r == 0 ? HANDSAPP_OK : r == 1 ? HANDSAPP_OFF : HANDSAPP_REFUSED;
 }
 
-int handsapp_message(int where, const char *app, const char *msg, size_t len, double now_ms) {
+int handsapp_message(int where, const char *app, const char *msg, size_t len, int agent, double now_ms) {
     if (!handsev_enabled()) return HANDSAPP_OFF;
     if (!msg || !len || len > HANDSAPP_MSG || memchr(msg, 0, len)) return HANDSAPP_REFUSED;
     char buf[HANDSAPP_MSG + 1];
@@ -158,7 +193,7 @@ int handsapp_message(int where, const char *app, const char *msg, size_t len, do
     char *sp = strchr(buf, ' ');
     if (sp && !sp[1]) return HANDSAPP_REFUSED;          /* a space with nothing after it */
     if (sp) *sp = 0;
-    return handsapp_emit(where, app, buf, sp ? sp + 1 : NULL, now_ms);
+    return handsapp_emit(where, app, buf, sp ? sp + 1 : NULL, agent, now_ms);
 }
 
 char *handsapp_table(void) {

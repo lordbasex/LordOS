@@ -540,6 +540,20 @@ int main(void) {
         check(call(BOP_HANDS_EVENT, "folder-loaded count=1", 21) && got_status == BST_DENIED, "hands event: another app's kind is refused");
         check(call(BOP_HANDS_EVENT, NULL, 0) && got_status == BST_DENIED, "hands event: an empty message is refused");
         check(handsev_last() == before, "hands event: none of those reached the ring");
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=2,by=person", 34) && got_status == BST_OK, "hands event: by=person, the person's input last");
+        js = handsev_since(before, 0);
+        check(js && strstr(js, "count=2,by=person"), "hands event: recorded as the person's");
+        free(js);
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=2,by=hands", 33) && got_status == BST_DENIED, "hands event: an app that says by=hands is refused");
+        agent_owns = 1;
+        before = handsev_last();
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=3,by=person", 34) && got_status == BST_OK && call(BOP_HANDS_EVENT, "compose-opened mode=new", 23) && got_status == BST_OK,
+              "hands event: the agent's input last: taken");
+        js = handsev_since(before, 0);
+        check(js && strstr(js, "count=3,by=hands") && strstr(js, "mode=new,by=hands") && !strstr(js, "by=person"), "hands event: lord-server stamps by=hands, replacing person or adding it");
+        free(js);
+        check(call(BOP_HANDS_EVENT, "messages-deleted count=2,by=hands", 33) && got_status == BST_DENIED, "hands event: still refused from the app under the agent's input");
+        agent_owns = 0;
         int oks = 0, limited = 0;
         for (int i = 0; i < 120; i++) { if (call(BOP_HANDS_EVENT, "draft-saved", 11) && got_status == BST_OK) oks++; else if (got_status == BST_ERROR) limited++; }
         check(oks >= 39 && oks <= 60 && limited >= 60, "hands event: a flood is limited per app");

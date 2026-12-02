@@ -53,7 +53,7 @@ function poll() {
   if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));
   if (finished.length) bump();
   // told to Hands' events bus (docs/HANDS.md "App events"): how many copies or moves ended, never their names
-  if (finished.length) handsEvent('files', 'transfer-finished', { op: finished.some((j) => j.move) ? 'move' : 'copy', count: finished.length, failed: finished.filter((j) => j.failed).length });
+  if (finished.length) handsEvent('files', 'transfer-finished', { op: finished.some((j) => j.move) ? 'move' : 'copy', count: finished.length, failed: finished.filter((j) => j.failed).length, by: 'person' });
   jobState.set(running);
   jobsWaiting.set(queue.size());
   if (!running.length && !queue.size() && polling) { clearInterval(polling); polling = null; }

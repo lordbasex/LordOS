@@ -39,7 +39,7 @@ export async function editScheduled(item) {
     const key = a.cid ? byCid.get(a.cid) : null;
     if (key) pics[key] = { file, name: a.name, size: a.size || 0 }; else attachments.push(file);
   }
-  await mailRequest('outbox-cancel', { id: item.id });
+  await mailRequest('outbox-cancel', { id: item.id }, { by: 'person' });
   compose({ acct: item.acct, src, attachments, pics, noSignature: true });
 }
 
@@ -90,7 +90,7 @@ export function ScheduledList({ outbox }) {
         onSchedule={(ms) => { const it = resched; setResched(null); run(mailRequest('outbox-reschedule', { id: it.id, sendAt: ms })); }} />}
       {cancel && <ConfirmDialog destructive title={t('mail.sched.cancelTitle', { subject: cancel.subject || t('mail.noSubject') })} detail={t('mail.sched.cancelDetail')}
         okLabel={t('mail.sched.cancel')} cancelLabel={t('mail.close')} onCancel={() => setCancel(null)}
-        onOk={() => { const it = cancel; setCancel(null); run(mailRequest('outbox-cancel', { id: it.id })); }} />}
+        onOk={() => { const it = cancel; setCancel(null); run(mailRequest('outbox-cancel', { id: it.id }, { by: 'person' })); }} />}
     </ScrollView>
   );
 }

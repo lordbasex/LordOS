@@ -53,6 +53,18 @@ eq(R({ op: 'open', ok: true, data: { safety: { level: 'made-up' } } }), [{ kind:
 for (const op of ['list', 'search', 'folders', 'thread', 'attachment', 'key-list', 'crypto-create', 'rules-run', 'unknown']) eq(R({ op, args: { q: 'secret' }, ok: true, data: {} }), [], `nothing for ${op}`);
 eq(M.requestEvents(st, null), [], 'no request');
 
+// who caused it: only what the caller said, and only person, rule or lumo
+eq(R({ op: 'move', args: { acct: 'a1', uids: [1], to: 'Papelera' }, ok: true, by: 'person' })[0].detail, { count: 1, to: 'trash', by: 'person' }, 'the person moved it');
+eq(R({ op: 'move', args: { acct: 'a1', uids: [1], to: 'Junk' }, ok: true, by: 'rule' })[0].detail.by, 'rule', 'a rule moved it');
+eq(R({ op: 'flag', args: { uids: [1], add: ['label2'] }, ok: true, by: 'lumo' })[0].detail, { count: 1, as: 'labeled', by: 'lumo' }, 'Lumo labelled it');
+eq(R({ op: 'delete', args: { uids: [1] }, ok: false, code: 'offline', by: 'lumo' })[0].detail, { op: 'delete', why: 'offline', by: 'lumo' }, 'a refusal says whose it was');
+eq(R({ op: 'draft', args: {}, ok: true, by: 'person' }), [{ kind: 'draft-saved', detail: { by: 'person' } }], 'the person saved the draft');
+eq(R({ op: 'draft', args: {}, ok: true }), [{ kind: 'draft-saved' }], 'a save by itself: nobody named');
+eq(R({ op: 'send', args: {}, ok: true, data: {}, by: 'person' }), [{ kind: 'send-accepted', detail: { by: 'person' } }], 'the person sent it');
+eq(R({ op: 'sync', args: {}, ok: true, by: 'person' }), [{ kind: 'sync-requested', detail: { by: 'person' } }], 'the person asked for a sync');
+for (const by of ['hands', 'agent', 'Lumo', '3f2a9c1e-uuid', 7, {}, null]) eq(R({ op: 'delete', args: { uids: [1] }, ok: true, by })[0].detail, { count: 1 }, `not the app's to say: ${JSON.stringify(by)}`);
+eq(M.requestEvents(st, { op: 'open', ok: true, data: {}, by: 'person' })[0].detail, { attachments: 0 }, 'opening a message has no author');
+
 // lord-maild's events
 eq(E({ ev: 'status', acct: 'a1', status: 'connecting' }), [{ kind: 'connecting', detail: { acct: 0 } }], 'connecting');
 eq(E({ ev: 'status', acct: 'a1', status: 'sync' }), [{ kind: 'sync-started', detail: { acct: 0 } }], 'a sync started');
@@ -98,6 +110,7 @@ for (const mode of ['new', 'reply', 'forward', 'draft']) all.push({ kind: 'compo
 
 // nothing made above holds anything of the fixtures' content
 const text = JSON.stringify(all.map((e) => [e.kind, eventDetail(e.detail)]));
+ok(!text.includes('by=hands'), 'Mail never says hands');
 for (const secret of ['example', 'Secret', 'Facturas', 'Papelera', 'Archivo', 'password', 'getaddrinfo', '550', 'Hi', 'bob', 'ana', '@'])
   ok(!text.includes(secret), `no content in any event: ${secret}`);
 
@@ -113,6 +126,9 @@ if (existsSync(bin)) {
   let refused = false;
   try { execFileSync(bin, ['--check', 'mail', 'messages-moved', 'to=Facturas'], { stdio: 'ignore' }); } catch (err) { refused = true; }
   ok(refused, 'and refuses a folder\'s own name');
+  refused = false;
+  try { execFileSync(bin, ['--check', 'mail', 'messages-moved', 'count=1,by=hands'], { stdio: 'ignore' }); } catch (err) { refused = true; }
+  ok(refused, 'and by=hands from an app');
 } else console.log('skipped: lord-server\'s table (needs build/handsapp-test)');
 
 console.log(`mail-hands-events-test: ${pass} passed, ${fail} failed`);

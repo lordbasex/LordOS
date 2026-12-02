@@ -10,7 +10,8 @@
 //   roleOf(special, name)      a folder's role from lord-maild's `special` (and INBOX by its name)
 //   whyOf(code)                a failure's closed word
 //   foldersState(accounts)     the 'folders' answer → { acct id → { folder name → role } } (kept by the caller)
-//   requestEvents(st, r)       a finished request ({ op, args, ok, data, code }) → [{ kind, detail }]
+//   requestEvents(st, r)       a finished request ({ op, args, ok, data, code, by }) → [{ kind, detail }]; a change says
+//                              who caused it (`by`: person, rule or lumo) when its caller said so
 //   mailEvents(st, ev)         an event of lord-maild → [{ kind, detail }]; st.status (account id → last status) is updated
 //   viewEvent(st, src)         the list's source → { kind: 'view-changed', detail }
 //   sheetId(sheet)             Main's sheet → a closed id, or '' for one that isn't told (a person-only sheet, none)
@@ -58,7 +59,19 @@ function markedAs(args) {
   return 'other';
 }
 
+// who caused a change, as the caller of mailRequest said it (its `by` option): the person's own action, a rule (an
+// arrival rule, a snooze waking) or Lumo (its labelling, its commands). Anything else, or nothing: not told, rather than
+// guessed. `hands` is never said here: lord-server stamps it when an AI agent's input is the last input.
+const BY = new Set(['person', 'rule', 'lumo']);
+export const byOf = (by) => (BY.has(by) ? { by } : {});
+
 export function requestEvents(st, r) {
+  const who = byOf(r?.by);
+  return requestEvents0(st, r).map((e) => (e.kind === 'message-opened' || e.kind === 'open-failed' ? e : { ...e, detail: { ...(e.detail || {}), ...who } }))
+    .map((e) => (e.detail && !Object.keys(e.detail).length ? { kind: e.kind } : e));
+}
+
+function requestEvents0(st, r) {
   if (!r || typeof r.op !== 'string') return [];
   const { op, args = {}, ok, data = {}, code } = r;
   const why = { why: whyOf(code) };

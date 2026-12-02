@@ -30,7 +30,7 @@
  *   lord.hands.approve(id, yes)    the approval prompt's answer (level approve): the person's only, refused like resume
  *   lord.hands.log()               the action log's last lines (hands/handslog.h), oldest first: the person's only
  *   lord.hands.agentOpen()         the agent whose input came last is at level `full` (sdk/focus.js)
- *   lord.hands.event(app, kind, detail)  something that happened in one of the desktop's own apps, for Hands' events bus
+ *   lord.hands.appEvent(app, kind, detail)  something that happened in one of the desktop's own apps, for Hands' events bus
  *                                  (hands/handsapp.h): only an app, a kind and a detail of the closed table (numbers and
  *                                  closed words); 0 recorded, 1 Hands isn't recording, -1 refused, -2 too many. Not
  *                                  refused to an agent's input: it gives nothing and changes nothing
@@ -218,13 +218,13 @@ static JSValue f_agent_open(JSContext *c, JSValueConst t, int argc, JSValueConst
     return JS_NewBool(c, hands_agent_open());
 }
 
-static JSValue f_event(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+static JSValue f_app_event(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *v[3] = { NULL, NULL, NULL };
     for (int i = 0; i < 3 && i < argc; i++) if (JS_IsString(argv[i])) v[i] = JS_ToCString(c, argv[i]);
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    int r = v[0] && v[1] ? handsapp_emit(HANDSAPP_SHELL, v[0], v[1], v[2], (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6) : HANDSAPP_REFUSED;
+    int r = v[0] && v[1] ? handsapp_emit(HANDSAPP_SHELL, v[0], v[1], v[2], hands_delivering() || hands_agent_owns_input(), (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6) : HANDSAPP_REFUSED;
     for (int i = 0; i < 3; i++) if (v[i]) JS_FreeCString(c, v[i]);
     return JS_NewInt32(c, r);
 }
@@ -236,7 +236,7 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("agentOpen", 0, f_agent_open),
     JS_CFUNC_DEF("motion", 2, f_motion),
     JS_CFUNC_DEF("cursor", 2, f_cursor),
-    JS_CFUNC_DEF("event", 3, f_event),
+    JS_CFUNC_DEF("appEvent", 3, f_app_event),
     JS_CFUNC_DEF("serve", 2, f_serve),
     JS_CFUNC_DEF("answer", 2, f_answer),
     JS_CFUNC_DEF("stop", 0, f_stop),

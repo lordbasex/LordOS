@@ -11,8 +11,9 @@ static int pass, fail;
 
 static double now;
 static double clk(void) { return now; }
-static int emit(const char *app, const char *kind, const char *d) { return handsapp_emit(HANDSAPP_BROKER, app, kind, d, now); }
-static int msg(const char *app, const char *m) { return handsapp_message(HANDSAPP_BROKER, app, m, strlen(m), now); }
+static int emit(const char *app, const char *kind, const char *d) { return handsapp_emit(HANDSAPP_BROKER, app, kind, d, 0, now); }
+static int emit_agent(const char *app, const char *kind, const char *d) { return handsapp_emit(HANDSAPP_BROKER, app, kind, d, 1, now); }
+static int msg(const char *app, const char *m) { return handsapp_message(HANDSAPP_BROKER, app, m, strlen(m), 0, now); }
 static int has(const char *needle) {
     char *j = handsev_since(0, 0);
     int r = j && strstr(j, needle) != NULL;
@@ -49,9 +50,9 @@ int main(int argc, char **argv) {
     /* the app */
     CHECK(emit("calendar", "sync-finished", "acct=0") == HANDSAPP_REFUSED, "an app with no table");
     CHECK(emit("", "sync-finished", NULL) == HANDSAPP_REFUSED && emit(NULL, "sync-finished", NULL) == HANDSAPP_REFUSED, "no app");
-    CHECK(handsapp_emit(HANDSAPP_SHELL, "mail", "sync-finished", "acct=0", now) == HANDSAPP_REFUSED, "an isolated app's name from the shell's side");
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "mail", "sync-finished", "acct=0", 0, now) == HANDSAPP_REFUSED, "an isolated app's name from the shell's side");
     CHECK(emit("files", "folder-loaded", "count=1") == HANDSAPP_REFUSED, "a shell app's name through the broker");
-    CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "folder-loaded", "count=12,place=home", now) == HANDSAPP_OK, "the shell's own app");
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "folder-loaded", "count=12,place=home", 0, now) == HANDSAPP_OK, "the shell's own app");
     CHECK(emit("mail", "folder-loaded", "count=1") == HANDSAPP_REFUSED, "another app's kind");
 
     /* the kind */
@@ -85,18 +86,41 @@ int main(int argc, char **argv) {
     CHECK(emit("mail", "sync-failed", longd) == HANDSAPP_REFUSED, "a long detail");
     CHECK(!has("example.com") && !has("Invoices") && !has("hello") && !has("server said"), "none of it reached the ring");
 
+    /* who caused it: person, rule or lumo are the app's to say; hands is lord-server's */
+    CHECK(emit("mail", "messages-moved", "count=1,to=trash,by=person") == HANDSAPP_OK && has("count=1,to=trash,by=person"), "by=person, the person's own input last");
+    CHECK(emit("mail", "messages-moved", "count=2,by=rule") == HANDSAPP_OK && emit("mail", "messages-marked", "by=lumo") == HANDSAPP_OK, "by=rule and by=lumo");
+    CHECK(emit("mail", "messages-moved", "count=1,by=hands") == HANDSAPP_REFUSED && emit("mail", "messages-moved", "by=hands,count=1") == HANDSAPP_REFUSED
+          && emit("mail", "draft-saved", "by=hands") == HANDSAPP_REFUSED && emit_agent("mail", "draft-saved", "by=hands") == HANDSAPP_REFUSED,
+          "an app that says by=hands is refused, agent or not");
+    CHECK(msg("mail", "messages-deleted count=1,by=hands") == HANDSAPP_REFUSED, "over the broker's message too");
+    CHECK(emit("mail", "messages-moved", "by=agent") == HANDSAPP_REFUSED && emit("mail", "messages-moved", "by=") == HANDSAPP_REFUSED
+          && emit("mail", "messages-moved", "by=3f2a9c1e") == HANDSAPP_REFUSED, "by is one of the closed words, never an id");
+    CHECK(emit("mail", "list-loaded", "count=1,by=person") == HANDSAPP_REFUSED, "a kind that reports no change has no by");
+    CHECK(emit_agent("mail", "messages-moved", "count=3,to=trash,by=person") == HANDSAPP_OK && has("count=3,to=trash,by=hands"), "the agent's input last: by=person is recorded as by=hands");
+    CHECK(emit_agent("mail", "messages-deleted", "by=person,count=4") == HANDSAPP_OK && has("by=hands,count=4"), "wherever the key is");
+    CHECK(emit_agent("mail", "messages-deleted", "count=5") == HANDSAPP_OK && has("count=5,by=hands"), "none said: by=hands is added");
+    CHECK(emit_agent("mail", "compose-closed", NULL) == HANDSAPP_OK && has("\"kind\":\"compose-closed\",\"detail\":\"by=hands\""), "to a kind with no other detail too");
+    CHECK(emit_agent("mail", "messages-moved", "count=6,by=rule") == HANDSAPP_OK && has("count=6,by=rule"), "a rule's work keeps its word under the agent's input");
+    CHECK(emit_agent("mail", "messages-marked", "count=7,by=lumo") == HANDSAPP_OK && has("count=7,by=lumo"), "Lumo's too");
+    CHECK(emit_agent("mail", "list-loaded", "count=8") == HANDSAPP_OK && has("\"detail\":\"count=8\""), "a kind without by is never stamped");
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "transfer-finished", "op=copy,count=2,failed=0,by=person", 1, now) == HANDSAPP_OK && has("op=copy,count=2,failed=0,by=hands"), "the shell's apps the same");
+    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", "send-accepted by=person", 23, 1, now) == HANDSAPP_OK && has("\"kind\":\"send-accepted\",\"detail\":\"by=hands\""), "and the broker's message");
+    CHECK(emit_agent("mail", "new-mail", "acct=63,count=9999,folder=archive") == HANDSAPP_OK, "the longest detail still fits");
+    CHECK(emit_agent("mail", "change-failed", "op=delete,why=not-found,by=person") == HANDSAPP_OK && has("op=delete,why=not-found,by=hands"), "a failure's by");
+    handsapp_reset();
+
     /* the broker's message */
     CHECK(msg("mail", "sync-started acct=2") == HANDSAPP_OK && has("\"kind\":\"sync-started\",\"detail\":\"acct=2\""), "kind and detail");
     CHECK(msg("mail", "compose-closed") == HANDSAPP_OK, "a kind alone");
     CHECK(msg("mail", "sync-started  acct=2") == HANDSAPP_REFUSED && msg("mail", " sync-started") == HANDSAPP_REFUSED && msg("mail", "sync-started ") == HANDSAPP_REFUSED,
           "one space, no more");
-    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", "", 0, now) == HANDSAPP_REFUSED && handsapp_message(HANDSAPP_BROKER, "mail", NULL, 3, now) == HANDSAPP_REFUSED, "an empty message");
-    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", "compose-closed\0x", 16, now) == HANDSAPP_REFUSED, "a NUL inside");
-    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", longd, HANDSAPP_MSG + 1, now) == HANDSAPP_REFUSED, "over the limit");
+    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", "", 0, 0, now) == HANDSAPP_REFUSED && handsapp_message(HANDSAPP_BROKER, "mail", NULL, 3, 0, now) == HANDSAPP_REFUSED, "an empty message");
+    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", "compose-closed\0x", 16, 0, now) == HANDSAPP_REFUSED, "a NUL inside");
+    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", longd, HANDSAPP_MSG + 1, 0, now) == HANDSAPP_REFUSED, "over the limit");
     /* not NUL-terminated: only len bytes are read (ASan sees an overread) */
     char *heap = malloc(14);
     memcpy(heap, "compose-closed", 14);
-    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", heap, 14, now) == HANDSAPP_OK, "len bytes, no terminator needed");
+    CHECK(handsapp_message(HANDSAPP_BROKER, "mail", heap, 14, 0, now) == HANDSAPP_OK, "len bytes, no terminator needed");
     free(heap);
 
     /* the rate limit: per app, a burst then HANDSAPP_RATE a second */
@@ -105,7 +129,7 @@ int main(int argc, char **argv) {
     int ok = 0, limited = 0;
     for (int i = 0; i < 200; i++) { int r = emit("mail", "draft-saved", NULL); if (r == HANDSAPP_OK) ok++; else if (r == HANDSAPP_LIMITED) limited++; }
     CHECK(ok == (int)HANDSAPP_BURST && limited == 200 - ok, "a burst of %d then limited (%d ok, %d limited)", (int)HANDSAPP_BURST, ok, limited);
-    CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "folder-failed", NULL, now) == HANDSAPP_OK, "another app has its own bucket");
+    CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "folder-failed", NULL, 0, now) == HANDSAPP_OK, "another app has its own bucket");
     CHECK(emit("mail", "nonsense", NULL) == HANDSAPP_REFUSED, "a refused one says refused, limited or not");
     now += 1000;
     ok = 0;
@@ -120,7 +144,7 @@ int main(int argc, char **argv) {
 
     /* the table as text: every line is "<app> <kind> …", and every word in it passes handsev's alphabet */
     char *tab = handsapp_table();
-    CHECK(tab && strstr(tab, "mail sync-finished acct:#63\n") && strstr(tab, "mail service-ready\n"), "the table as text");
+    CHECK(tab && strstr(tab, "mail sync-finished acct:#63\n") && strstr(tab, "mail service-ready\n") && strstr(tab, "mail draft-saved by:person|rule|lumo|hands\n"), "the table as text");
     handsev_enable(1);
     handsapp_reset();
     now += 100000;
@@ -133,7 +157,7 @@ int main(int argc, char **argv) {
             lines++;
             now += 1000;
             int where = !strcmp(app, "mail") ? HANDSAPP_BROKER : HANDSAPP_SHELL;
-            if (handsapp_emit(where, app, kind, NULL, now) != HANDSAPP_OK) bad_lines++;
+            if (handsapp_emit(where, app, kind, NULL, 0, now) != HANDSAPP_OK) bad_lines++;
         }
         s = e + 1;
     }
