@@ -81,6 +81,12 @@ enum BrokerOp {
                          * tree as lines an AI agent may read (never a handsDeny subtree, a protected node's content or a
                          * password's value: sdk/handsappmodel.js), where one of its refs is now, or the result of setting a
                          * field's value. It only describes the app's own window: never a power. See docs/HANDS.md */
+    BOP_HANDS_EVENT,    /* (system apps only, 0.8.9.6.4) payload "kind" or "kind key=value,key=value": something that happened in
+                         * the app, for Hands' events bus (hands/handsapp.h). The source is the connection's verified id, never
+                         * the app's to say; the kind and each key and value must be in that app's closed table in lord-server
+                         * (numbers and closed words only: no text, name or address fits); rate-limited per app; dropped
+                         * before it is looked at while Hands isn't recording. → "on" recorded, "off" not recording. It only
+                         * adds a line an AI agent may read: never a power. See docs/HANDS.md "App events" */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 

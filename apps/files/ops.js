@@ -1,7 +1,7 @@
 // ops.js — what the Files windows share: the file clipboard, copy jobs in progress, color tags
 // and opening files with the right app.
 import { bundleFor, createStore, fs, wm, launchApp, archive, defaultOpenerId, nativeOf, errorText, clipboard, appsOff, openersAvailable, offerActivate,
-  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak } from '@lordos/sdk';
+  openProvidersFor, suggestedProviderFor, defaultProviderFor, openHintsFor, openWithFlatpak, handsEvent } from '@lordos/sdk';
 import { kindOf, mimesOf, appOpens, isTextual, isImage, isProgram, isForeignProgram } from './kinds.js';
 import { quarantineBlocks } from './quarantine.js';
 import { pasteFrom, offerable } from './clipfiles.js';
@@ -52,6 +52,8 @@ function poll() {
   const errs = [...finished.filter((j) => j.failed).map((j) => `${fs.basename(j.src)}: ${errorText(j.error)}`), ...failed.map(failText)];
   if (errs.length) jobErrors.set((e) => [...e, ...errs].slice(-5));
   if (finished.length) bump();
+  // told to Hands' events bus (docs/HANDS.md "App events"): how many copies or moves ended, never their names
+  if (finished.length) handsEvent('files', 'transfer-finished', { op: finished.some((j) => j.move) ? 'move' : 'copy', count: finished.length, failed: finished.filter((j) => j.failed).length });
   jobState.set(running);
   jobsWaiting.set(queue.size());
   if (!running.length && !queue.size() && polling) { clearInterval(polling); polling = null; }

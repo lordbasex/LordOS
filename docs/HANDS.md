@@ -725,6 +725,89 @@ windows only). A third-party `.lpk` app and a Linux or Flatpak app give no tree.
 itself between `resolve` and the press (a timer) is caught only by the hit test and the marked boxes, as a click by
 coordinate is.
 
+## App events
+
+An app tells Hands' events bus what happened in it, so an agent reads "the sync finished" or "3 messages moved to the
+trash" instead of taking a screenshot to find out. Events complement the tree; they never replace it, and they are
+recorded only while Hands is on (`handsev_enable`).
+
+**No content, by construction.** An event is a kind and a detail of `key=value` pairs, and lord-server holds the whole
+vocabulary, per app, in one table (`server/src/hands/handsapp.c` `APPS`):
+
+- **The source** is never the app's to say. An isolated system app's event arrives over the broker
+  (`BOP_HANDS_EVENT`, system apps only) and its source is the connection's verified app id. An app in the desktop's own
+  process calls `lord.hands.event(app, kind, detail)`; that native exists only in the desktop's own context (a community
+  theme's restricted `lord` has no `lord.hands`), and an isolated app's id is refused there, as a shell app's id is
+  refused over the broker.
+- **The kind** must be one of that app's kinds.
+- **The detail** may only use that kind's keys, each once, at most four; a value is a number within the key's bound or
+  one of the key's closed words. A sender, a subject, an address, a file or folder name, a server's error text or typed
+  text has nowhere to go. `handsev_emit`'s alphabet (`[a-z0-9._:=,-]`) is checked after, as the last line.
+- **Rate**: 20 events a second per app (40 at once); more are refused.
+- **Hands off**: the event is dropped before anything is looked at, the app is answered `off`, and the SDK's sender
+  (`sdk/handsevent.js` `handsEvent`) sends nothing more for two seconds.
+
+An account is its place in Mail's list (0 the first), never its address. A folder is its role, never its name: a
+folder the person made is `other`. A message has no id. Nothing is said of a person-only surface: Mail's account,
+password, sign-in and certificate sheets and its `accounts`, `microsoft`, `identities`, `transfer`, `rules`, `inbox`,
+`privacy` and `security` Settings pages have no word in the table, so even "it opened" cannot be told.
+
+**Mail** (`apps/mail/handsevents.js`, `handseventsmodel.js`; one observer of lord-maild's answers and events,
+`sdk/mail.js` `setMailTap`, plus the window's own calls):
+
+| Kind | Detail | When |
+|---|---|---|
+| `service-ready` | — | lord-maild started and answers |
+| `service-crashed` | — | lord-maild stopped; Mail restarts it |
+| `connecting` | `acct` 0–63 | an account is connecting to its server |
+| `sync-started` | `acct` 0–63 | an account began to synchronize |
+| `sync-finished` | `acct` 0–63 | that synchronization ended well |
+| `sync-failed` | `acct` 0–63; `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | an account went offline, needs its sign-in again, or its certificate was refused |
+| `sync-requested` | — | the person or the agent asked for a sync (Mail → Synchronize) |
+| `new-mail` | `acct` 0–63; `count` 0–9999; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | new messages arrived |
+| `view-changed` | `view` `folder`, `unified`, `search`, `scheduled`, `tray`, `other`; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | the list shows another source |
+| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read (once per source and reload, not per scroll) |
+| `list-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the list could not be read |
+| `search-finished` | `count` 0–999999 | a search ended, with how many messages |
+| `message-opened` | `attachments` 0–999; `safety` `none`, `caution`, `danger` | the reading pane shows a message |
+| `open-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | a message could not be opened |
+| `messages-moved` | `count` 0–9999; `to` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | messages left their folder for another (Archive and Junk are moves) |
+| `messages-deleted` | `count` 0–9999 | messages were deleted |
+| `messages-marked` | `count` 0–9999; `as` `read`, `unread`, `flagged`, `unflagged`, `labeled`, `unlabeled`, `other` | messages were marked |
+| `change-failed` | `op` `move`, `delete`, `mark`; `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the server refused a move, a delete or a mark: Mail put the list back |
+| `compose-opened` | `mode` `new`, `reply`, `forward`, `draft` | a compose window opened |
+| `compose-closed` | — | a compose window closed |
+| `draft-saved` | — | the draft is on the account's server |
+| `draft-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the draft could not be saved there |
+| `send-held` | `seconds` 0–600 | Send pressed with Undo send on: the message waits that long |
+| `send-scheduled` | — | the message is scheduled for later |
+| `send-accepted` | — | lord-maild took the message to send it now |
+| `send-undone` | — | a held or scheduled message was cancelled |
+| `message-sent` | `acct` 0–63 | the server took the message |
+| `send-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the message was not sent |
+| `dialog-opened` | `id` `palette`, `attachments`, `later`, `labels`, `link`, `lumo-inbox`, `lumo-panel`, `lumo-label`, `other` | a sheet of the main window opened |
+| `dialog-closed` | — | that sheet closed |
+| `settings-page` | `page` `general`, `appearance`, `notifications`, `shortcuts`, `reading`, `composing`, `signatures`, `templates`, `spelling`, `sorting`, `labels`, `lumo` | Mail's Settings shows this page |
+
+**Files** (`apps/files/index.jsx`, `ops.js`; an app in the desktop's process, through `lord.hands.event`):
+
+| Kind | Detail | When |
+|---|---|---|
+| `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read |
+| `folder-failed` | — | the folder could not be read |
+| `transfer-finished` | `op` `copy`, `move`; `count` 0–9999; `failed` 0–9999 | copies or moves ended |
+
+**Adding an app or a kind** is a change to `handsapp.c`'s table and to this section, reviewed as a security rule
+(AGENTS.md): only what the app already shows an agent in its tree, as numbers and closed words, and nothing of a
+surface marked `handsDeny`. `build/handsapp-test` checks the table's refusals and that every kind reaches the ring;
+`tests/mail_hands_events_test.mjs` checks that everything Mail's JS can make is taken by lord-server's table and holds
+none of its fixtures' content.
+
+**Not covered.** An event says that something happened, not that the app is right about it: a system app that lies
+only misleads the agent about its own window, with words from its own table. Calendar, Contacts, Reminders, Settings
+and the other apps have no vocabulary yet. Reading events (the bus method and lordos-mcp's tool) is the events bus's
+own part.
+
 ## Code
 
 | Where | What |
@@ -738,6 +821,7 @@ coordinate is.
 | `sdk/handsmodel.js`, `sdk/hands.jsx` | the reader and refs (the lent window, `{final}`, `reachUp`); the shell's answers (`grant`), the prompt, the banner (its Your turn card, the marker, the lent window's line), the agent's cursor |
 | `sdk/handsappmodel.js`, `runtime/app-host.js` (`__lordHandsApp`), `server/src/app/appclient.c` (`hands_ask`), `sec/brokersrv.c` (`brokersrv_hands_ask`), `wl/wl.c` (`wl_hands_app_ask`) | an isolated system app's own tree: the app's answers, the session's checks, the question and its wait |
 | `sdk/handsdeny.js` | the person-only surfaces, and those the person may lend |
+| `server/src/hands/handsapp.c`, `sec/brokersrv.c` (`BOP_HANDS_EVENT`), `ui/js_broker.c` (`lord.broker.handsEvent`), `ui/js_hands.c` (`lord.hands.event`), `sdk/handsevent.js`, `apps/mail/handsevents.js` | app events: the closed vocabulary and its checks; the two ways in; the SDK's sender; Mail's events |
 | `sdk/components.jsx`, `sdk/controls.jsx`, `sdk/contextmenu.jsx` | `final` on the controls (`finalOf`, `handsFinal`) |
 | `apps/settings/AI.jsx` | Settings → AI → Hands |
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |
@@ -750,6 +834,10 @@ offered), `tests/hands_model_test.mjs` and `hands_deny_test.mjs` (what `full` re
 scenario 16 of `tests/hands_e2e.py` (readonly, safe, approve with nobody answering and with the person's Allow once,
 full on a person-only Settings page, the Passwords app, Hands' own page and a permission prompt, the log's lines).
 
+- `build/handsapp-test` (`make test`, ASan and UBSan): app events: Hands off, a wrong app or side, an unknown kind, a
+  detail that looks like content, the message's shape, the rate limit; `build/broker-restrict-test`: the verb (not a
+  system app, no vocabulary, `off`, the source, a flood); `tests/hands_event_model_test.mjs` (the SDK's sender) and
+  `tests/mail_hands_events_test.mjs` (Mail's events, against lord-server's table).
 - `build/hands-test` (`make test`, ASan and UBSan): the pure checks, the policy against a fake host (the prompt per
   connection, Stop, the panic key, the person's input, the system layer, a covered ref, set-value's gate, keys into a
   password field or a denied focused node, allowlisted screenshots, a window's sheets, a region clipped to the desktop),

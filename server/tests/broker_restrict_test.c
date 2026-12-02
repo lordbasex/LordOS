@@ -20,6 +20,7 @@
 #include "errcode.h"
 
 #include "sec/brokerclip.h"
+#include "hands/handsev.h"
 #include <time.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -511,6 +512,41 @@ int main(void) {
         check(bclip_paste_take("mail", now + 0.1), "the person's Ctrl+V is one");
     }
     hands_settle_tests();
+
+    /* ---- Hands' events bus: what an app may tell it (BOP_HANDS_EVENT, hands/handsapp.c) ---- */
+    {
+        int old_app = app_end, old_srv = srv_end, hv[2];
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_DENIED, "hands event: an app that isn't a system app is refused");
+        brokersrv_set_system(srv_end);
+        handsev_enable(1);
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_DENIED, "hands event: a system app with no vocabulary is refused");
+        if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, hv)) { perror("socketpair"); return 1; }
+        app_end = hv[0]; srv_end = hv[1];
+        brokersrv_add(srv_end, "mail", 4343);
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_DENIED, "hands event: \"mail\" from outside the system packages is refused");
+        brokersrv_set_system(srv_end);
+        handsev_enable(0);
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_OK && got_len == 3 && !memcmp(got, "off", 3), "hands event: Hands not recording → \"off\", nothing kept");
+        check(call(BOP_HANDS_EVENT, "anything at all", 15) && got_status == BST_OK && got_len == 3, "hands event: while off nothing is even looked at");
+        handsev_enable(1);
+        unsigned long long before = handsev_last();
+        check(call(BOP_HANDS_EVENT, "sync-finished acct=0", 20) && got_status == BST_OK && got_len == 2 && !memcmp(got, "on", 2), "hands event: recorded → \"on\"");
+        char *js = handsev_since(before, 0);
+        check(js && strstr(js, "\"src\":\"mail\",\"kind\":\"sync-finished\",\"detail\":\"acct=0\""), "hands event: the source is the connection's own id");
+        free(js);
+        before = handsev_last();
+        check(call(BOP_HANDS_EVENT, "sync-failed acct=ana@example.com", 32) && got_status == BST_DENIED, "hands event: an address where a number goes is refused");
+        check(call(BOP_HANDS_EVENT, "subject Hello", 13) && got_status == BST_DENIED, "hands event: a kind outside Mail's table is refused");
+        check(call(BOP_HANDS_EVENT, "folder-loaded count=1", 21) && got_status == BST_DENIED, "hands event: another app's kind is refused");
+        check(call(BOP_HANDS_EVENT, NULL, 0) && got_status == BST_DENIED, "hands event: an empty message is refused");
+        check(handsev_last() == before, "hands event: none of those reached the ring");
+        int oks = 0, limited = 0;
+        for (int i = 0; i < 120; i++) { if (call(BOP_HANDS_EVENT, "draft-saved", 11) && got_status == BST_OK) oks++; else if (got_status == BST_ERROR) limited++; }
+        check(oks >= 39 && oks <= 60 && limited >= 60, "hands event: a flood is limited per app");
+        handsev_enable(0);
+        close(hv[0]);
+        app_end = old_app; srv_end = old_srv;
+    }
     printf("%d/%d %s\n", total - fails, total, fails ? "FAILED" : "passed");
     return fails ? 1 : 0;
 }

@@ -5,6 +5,7 @@
 // labels and the preview. Under the pointer a row shows its quick buttons (flag, pin, archive, delete): the same
 // actions as the message menu (labelsmodel.js messageMenu).
 import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
+import { sayList, sayListFailed } from './handsevents.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listDate } from './util.js';
 import { RailGlyph } from './glyphs.jsx';
@@ -145,6 +146,7 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
   const [data, setData] = useState({ total: 0, items: new Map(), ver: null, loading: true, pinned: 0, cuts: null });
   const want = useRef(null);
   const lastRev = useRef(rev);
+  const told = useRef('');
   // the bounds change at midnight; checked once a minute
   const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => { const id = setInterval(() => setDay(new Date().toDateString()), 60000); return () => clearInterval(id); }, []);
@@ -171,6 +173,8 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
         const { op, ...args } = base;
         const r = await mailRequest(op, op === 'search' ? args : { ...args, offset: first, count: last - first });
         if (!alive || want.current !== key) return;
+        // told to Hands' events bus once per source and reload, not per scroll (handsevents.js)
+        if (told.current !== `${srcKey}|${rev}`) { told.current = `${srcKey}|${rev}`; sayList(src, op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total); }
         setData((old) => {
           if (op === 'search') {
             // a search comes whole: the profile's accounts only, with its own date sections
@@ -182,7 +186,7 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
           (r.items || []).forEach((it, k) => items.set(first + k, it));
           return { total: r.total, items, ver: r.version, loading: false, src: srcKey, pinned: r.pinned || 0, cuts: Array.isArray(r.cuts) ? r.cuts : null };
         });
-      } catch (e) { if (alive) setData((o) => ({ ...o, loading: false, error: e.code })); }
+      } catch (e) { if (alive) { sayListFailed(e.code); setData((o) => ({ ...o, loading: false, error: e.code })); } }
     };
     const fresh = lastSrc.current !== srcKey;
     lastSrc.current = srcKey;

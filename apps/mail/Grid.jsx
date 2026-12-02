@@ -5,6 +5,7 @@
 // column's header sorts: that needs the whole list here, so it works up to GRID_SORT_MAX messages (a search comes
 // whole). From and Received are resized by their edge. A message opens in place of the grid (Main.jsx).
 import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
+import { sayList, sayListFailed } from './handsevents.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listDate } from './util.js';
 import { rowMarks } from './labelsmodel.js';
@@ -84,6 +85,7 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
   const [all, setAll] = useState(null);                      // { key, list }: the whole list, for a sort done here
   const want = useRef(null);
   const lastRev = useRef(rev);
+  const told = useRef('');
   const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => { const id = setInterval(() => setDay(new Date().toDateString()), 60000); return () => clearInterval(id); }, []);
   const bounds = useMemo(() => dateBounds(Date.now(), 1), [day]);
@@ -139,6 +141,8 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
         const { op, ...args } = base;
         const r = await mailRequest(op, op === 'search' ? args : { ...args, offset: first, count: last - first });
         if (!alive || want.current !== key) return;
+        // told to Hands' events bus once per source and reload, not per scroll (handsevents.js)
+        if (told.current !== `${srcKey}|${rev}`) { told.current = `${srcKey}|${rev}`; sayList(src, op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total); }
         setData((old) => {
           if (op === 'search') {
             const list = (r.items || []).filter((it) => inScope(it, opts.scope));
@@ -148,7 +152,7 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
           (r.items || []).forEach((it, k) => items.set(first + k, it));
           return { total: r.total, items, ver: r.version, loading: false, src: srcKey, pinned: r.pinned || 0, cuts: Array.isArray(r.cuts) ? r.cuts : null };
         });
-      } catch (e) { if (alive) setData((o) => ({ ...o, loading: false, error: e.code })); }
+      } catch (e) { if (alive) { sayListFailed(e.code); setData((o) => ({ ...o, loading: false, error: e.code })); } }
     };
     const fresh = lastSrc.current !== srcKey;
     lastSrc.current = srcKey;

@@ -41,6 +41,7 @@ import { lumoComposeItems, LanguageSheet, SendInBar, TranslateSendSheet, langNam
 import { useUsualHour, SendTimeHint } from './LumoPanel.jsx';
 import { ownRange, messageText, baseLang } from './lumomodel.js';
 import { keepOwnCopy } from './lumostore.js';
+import { sayCompose } from './handsevents.js';
 import {
   emptyDoc, docEdit, docFromText, docFromMarkdown, docToMarkdown, docToText, docToHtml, docSerialize, docParse, docImages, applySignature, docInsert,
   sigRange,
@@ -264,6 +265,8 @@ export function Compose({ draft: initial }) {
   const { id: wid } = useAppWindow();
   const accounts = mailAccounts.list().filter((a) => a.kind === 'mail');
   const sigs = mailSignatures.get();
+  // told to Hands' events bus: a compose window opened (how it started, nothing of the draft) and closed
+  useEffect(() => { sayCompose(true, initial?.src || initial); return () => sayCompose(false); }, []);
   const [d, setD] = useState(() => {
     const src = initial?.src || {};
     const want = src.acct || initial?.acct;

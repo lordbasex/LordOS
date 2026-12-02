@@ -24,6 +24,7 @@ import { LabelsSettings } from './Labels.jsx';
 import { MsSettings } from './MsSettings.jsx';
 import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
 import { Sorting, Transfer, AccountExtras } from './Tools.jsx';
+import { saySettingsPage } from './handsevents.js';
 
 // the sections there are today, in the sidebar's groups (as LordOS's Settings draws its own): a stage that brings a
 // section adds its row here. icon: [tile color, glyph (a character) or a drawing from glyphs.jsx]; label: another
@@ -606,6 +607,8 @@ export function MailSettings({ initial }) {
   useEffect(() => { wm.setTitle(wid, t('mail.settings.title')); }, []);
   const sec = SECTIONS.find((s) => s.id === cur) || SECTIONS[0];
   const Comp = sec.Comp;
+  // told to Hands' events bus: the page shown, unless it is one of the person's own (handsDeny)
+  useEffect(() => { saySettingsPage(sec.id, !!sec.handsDeny); }, [sec.id]);
   const [query, setQuery] = useState('');
   const q = fold(query.trim());
   const groups = GROUPS.map((g) => g.filter((s) => fold(sectionWords(s)).includes(q))).filter((g) => g.length);

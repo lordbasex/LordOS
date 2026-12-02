@@ -59,13 +59,22 @@ const waiting = new Map();
 const listeners = new Set();
 let fast = null, slow = null;
 
+// One observer of every finished request and every event of lord-maild (Mail's events for Hands, apps/mail/handsevents.js):
+// told { op, args, ok, data } for a request ({ op, args, ok: false, code } when it failed) and { ev } for an event. It only
+// watches: what it returns or throws changes nothing.
+let tap = null;
+export const setMailTap = (fn) => { tap = typeof fn === 'function' ? fn : null; };
+const tell = (what) => { if (tap) { try { tap(what); } catch (e) { /* an observer never breaks Mail */ } } };
+
 function dispatch(m) {
   if (m.type === 'evt') {
+    tell({ ev: m.data || {} });
     for (const fn of listeners) { try { fn(m.data || {}); } catch (e) { console.log(`mail: ${e.message}`); } }
     return;
   }
   if (m.type === 'crash') {
     for (const [id, w] of waiting) { waiting.delete(id); w.reject(Object.assign(new Error('crash'), { code: 'crash' })); }
+    tell({ ev: { ev: 'crash' } });
     for (const fn of listeners) { try { fn({ ev: 'crash' }); } catch (e) { /* listener */ } }
     return;
   }
@@ -73,8 +82,8 @@ function dispatch(m) {
   if (!w) return;
   waiting.delete(m.id);
   const d = m.data || {};
-  if (m.type === 'err' || d.error) w.reject(Object.assign(new Error(d.detail || d.error || 'error'), { code: d.error || 'error', data: d }));
-  else w.resolve(d);
+  if (m.type === 'err' || d.error) { tell({ op: w.op, args: w.args, ok: false, code: d.error || 'error' }); w.reject(Object.assign(new Error(d.detail || d.error || 'error'), { code: d.error || 'error', data: d })); }
+  else { tell({ op: w.op, args: w.args, ok: true, data: d }); w.resolve(d); }
 }
 
 function pump() {
@@ -96,7 +105,7 @@ export function mailRequest(op, args = {}, { files } = {}) {
   if (id < 0) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
   startSlow();
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject });
+    waiting.set(id, { resolve, reject, op, args });
     if (!fast) fast = setInterval(pump, 12);
   });
 }
