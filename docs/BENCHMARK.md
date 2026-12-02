@@ -7,7 +7,7 @@
 | **0.8.5 — System Information** | Every piece of hardware detected, what LordOS uses (above all the GPU), the services, the paper's claims checked on this machine, JSON/Markdown reports. |
 | **0.8.6 — LordBench** | Measurements of CPU, memory, GPU, the compositor, video and storage under recorded, reproducible conditions, with versioned results. |
 | **0.8.7 — Community hardware reports** | Publishing reports as GitHub issues, validating them, and a tested-hardware catalogue on lordos.org that the app also reads. Also LordBench's x86 PC reference and hardware video decoding, moved from 0.8.6 (2026-10-29), and GPU drag for the whole drag and the rest of the desktop under load on the Pi 5 (fewer pixels per frame, what slows V3D), moved on 2026-10-30. |
-| **Later — Lumo and AutoTune** | `ROADMAP.md`, "Lumo, the local assistant": explains a report and tunes settings from what the machine measured. |
+| **Later — Alma and AutoTune** | `ROADMAP.md`, "Alma, the local assistant": explains a report and tunes settings from what the machine measured. |
 
 Each claim of the paper, how it is checked today and what is still missing: `PAPER-VALIDATION.md`.
 
@@ -26,7 +26,7 @@ server/src/bench/            LordBench workloads (library)
         │
         ├── lord-server: lord.sysinfo (js_hw.c) → apps/sysinfo        (the app)
         ├── lordos-sysreport  report | fetch | bench [--quick|--full] [--json]  (CLI, runs as the user)
-        └── tests (fake sysfs trees, fixtures) and, later, Lumo's tools
+        └── tests (fake sysfs trees, fixtures) and, later, Alma's tools
 ```
 
 - **`lordos-sysreport`** is an ordinary user command in `/usr/bin` that the user or a test script

@@ -129,8 +129,8 @@ int hands_turn_change(int hint, const HandsLook *base, const HandsLook *now) {
     return HANDS_TD_NONE;
 }
 
-static const char *const KIND[] = { "other", "claude", "lumo" };
-const char *hands_kind_word(int kind) { return kind >= 0 && kind <= HANDS_K_LUMO ? KIND[kind] : "other"; }
+static const char *const KIND[] = { "other", "claude", "alma" };
+const char *hands_kind_word(int kind) { return kind >= 0 && kind <= HANDS_K_ALMA ? KIND[kind] : "other"; }
 
 /* ---- pure checks ---- */
 
@@ -251,7 +251,7 @@ int hands_kind_of(const char *name) {
     low[i] = 0;
     /* the whole name, never a part of it (a name is a label; on a person's desktop it picks no ceiling: hands_hello_token) */
     if (!strcmp(low, "claude code") || !strcmp(low, "claude")) return HANDS_K_CLAUDE;
-    if (!strcmp(low, "lumo")) return HANDS_K_LUMO;
+    if (!strcmp(low, "alma")) return HANDS_K_ALMA;
     return HANDS_K_OTHER;
 }
 
@@ -963,7 +963,7 @@ static void ev_kind(const char *kind, const char *key, const char *word);
 static void audit_person(const char *what, const char *a, const char *b);
 int hands_level_ceiling(int kind) {
     if (S.qa) return S.qa_level >= HANDS_L_READONLY && S.qa_level <= HANDS_L_FULL ? S.qa_level : HANDS_L_APPROVE;
-    int c = kind >= 0 && kind <= HANDS_K_LUMO ? S.ceil[kind] : 0;
+    int c = kind >= 0 && kind <= HANDS_K_ALMA ? S.ceil[kind] : 0;
     return c >= HANDS_L_READONLY && c <= HANDS_L_FULL ? c : HANDS_L_APPROVE;
 }
 static int level_of(const Client *k) { return k ? hands_level_effective(hands_level_ceiling(k->kind), k->asked) : HANDS_L_NONE; }
@@ -1026,8 +1026,8 @@ static void audit(int kind, int level, int call, int action, int rc, int why) {
     if (hands_act_line(line, sizeof line, &a)) S.h->audit(line);
 }
 
-void hands_levels(int other, int claude, int lumo) {
-    int v[3] = { other, claude, lumo };
+void hands_levels(int other, int claude, int alma) {
+    int v[3] = { other, claude, alma };
     for (int i = 0; i < 3; i++) {
         int nv = v[i] >= HANDS_L_READONLY && v[i] <= HANDS_L_FULL ? v[i] : 0, old = S.ceil[i];
         S.ceil[i] = nv;
@@ -1132,9 +1132,9 @@ char *hands_status_json(void) {
     }
     /* the person's ceilings, and the approval waiting for their answer (the prompt: sdk/hands.jsx HandsApprove) */
     char lv[160];
-    snprintf(lv, sizeof lv, ",\"levels\":{\"other\":\"%s\",\"claude\":\"%s\",\"lumo\":\"%s\"},\"approve\":",
+    snprintf(lv, sizeof lv, ",\"levels\":{\"other\":\"%s\",\"claude\":\"%s\",\"alma\":\"%s\"},\"approve\":",
              hands_level_word(hands_level_ceiling(HANDS_K_OTHER)), hands_level_word(hands_level_ceiling(HANDS_K_CLAUDE)),
-             hands_level_word(hands_level_ceiling(HANDS_K_LUMO)));
+             hands_level_word(hands_level_ceiling(HANDS_K_ALMA)));
     jb_s(&b, lv);
     const Client *ac = A.on && !A.go ? client_of(A.bus) : NULL;
     if (!ac) jb_s(&b, "null}");
@@ -1368,7 +1368,7 @@ int hands_hello_token(const char *bus, const char *name, const char *exe, int to
         /* the kind is what lord-server verified (handsbus.c: the program that started lordos-mcp), never the name the
          * connection reports: that stays a label for the person. Only the private QA desktop, where every level is the
          * desktop's own, still words its log by the name */
-        k->kind = S.qa ? hands_kind_of(clean) : k->token && (kind == HANDS_K_CLAUDE || kind == HANDS_K_LUMO) ? kind : HANDS_K_OTHER;
+        k->kind = S.qa ? hands_kind_of(clean) : k->token && (kind == HANDS_K_CLAUDE || kind == HANDS_K_ALMA) ? kind : HANDS_K_OTHER;
         snprintf(k->parent, sizeof k->parent, "%s", parent && parent[0] == '/' && hands_text_ok(parent, strlen(parent), HANDS_EXE_MAX - 1, 0) ? parent : "");
         snprintf(k->via, sizeof k->via, "%s", via && hands_text_ok(via, strlen(via), HANDS_VIA_MAX - 1, 0) ? via : "");
         /* without the token every new connection asks: a grant is never a name's */

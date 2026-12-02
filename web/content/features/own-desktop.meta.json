@@ -11,12 +11,12 @@
     "es": "Su propio servidor gráfico, compositor y motor de interfaz, sobre bases sólidas de Debian y Wayland.",
     "pt": "Servidor gráfico, compositor e motor de interface próprios, sobre bases sólidas de Debian e Wayland."
   },
-  "lumo": {
+  "alma": {
     "pose": "wave",
     "intro": {
-      "en": "Hi, I'm Lumo! Let me show you around the house. Debian and Linux are the foundations; the rooms you live in, from the screen to the windows to the apps, were built for LordOS.",
-      "es": "¡Hola, soy Lumo! Dejame mostrarte la casa. Debian y Linux son los cimientos; las habitaciones donde vivís, de la pantalla a las ventanas y las apps, se hicieron para LordOS.",
-      "pt": "Oi, eu sou o Lumo! Deixa eu te mostrar a casa. Debian e Linux são a fundação; os cômodos onde você vive, da tela às janelas e aos apps, foram feitos para o LordOS."
+      "en": "Hi, I'm Alma! Let me show you around the house. Debian and Linux are the foundations; the rooms you live in, from the screen to the windows to the apps, were built for LordOS.",
+      "es": "¡Hola, soy Alma! Dejame mostrarte la casa. Debian y Linux son los cimientos; las habitaciones donde vivís, de la pantalla a las ventanas y las apps, se hicieron para LordOS.",
+      "pt": "Oi, eu sou o Alma! Deixa eu te mostrar a casa. Debian e Linux são a fundação; os cômodos onde você vive, da tela às janelas e aos apps, foram feitos para o LordOS."
     }
   },
   "screenshots": [

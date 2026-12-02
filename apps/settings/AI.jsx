@@ -1,7 +1,7 @@
-// Settings → Artificial intelligence (0.8.9.6.2): a store around Lumo (docs/AI.md). At the top Lumo with the chain of
+// Settings → Artificial intelligence (0.8.9.6.2): a store around Alma (docs/AI.md). At the top Alma with the chain of
 // its pieces (Ear → Brain → Voice → Eyes → Hands, each ✓ when installed; the Hands when they are turned on) and "Talk
-// to Lumo", disabled until the Ear and Lumo's own agent exist (Hands serves outside agents such as Claude Code); then a
-// search with the filters All, Installed and one per capability (each with its count); "What Lumo can do": the
+// to Alma", disabled until the Ear and Alma's own agent exist (Hands serves outside agents such as Claude Code); then a
+// search with the filters All, Installed and one per capability (each with its count); "What Alma can do": the
 // functions of the one brain with their level (✨ Writing, Sentinela and Hands work today and open their own pages; the
 // others are "coming soon"); the capabilities as cards (Brain, Ear, Voice, Vision, Image; Vision counts its reading
 // languages, Tesseract's OCR data, not models) and one row of each; a
@@ -21,19 +21,19 @@
 // three models installed and removed as the lordos-ai-whisper-* packages; Mail's Dictate uses the first installed of
 // small, turbo and base. The pure parts are sdk/aistore.js.
 import {
-  View, Text, Image, Button, Toggle, Segmented, Dropdown, TextInput, SearchField, WindowSheet, useWindowSheetArea, FilePicker, ScrollView, Lumo, useTheme, useLocale,
+  View, Text, Image, Button, Toggle, Segmented, Dropdown, TextInput, SearchField, WindowSheet, useWindowSheetArea, FilePicker, ScrollView, Alma, useTheme, useLocale,
   tOptional, useSettings, useStore, useKeyboard, direction, media, admin, formatBytes, spacing, typeScale, settings,
   VOICE_DEFAULTS, speakAvailable, previewVoice, tryVoice, player as voicePlayer, VOICE_LANGS, voiceLabel, voicePackage, modelPackage, hasVoice,
   PREVIEWS_PACKAGE, scanVoices, installVoices, removeVoices, packagesFor, voiceConf, setVoiceConf, addOwnVoice, removeOwnVoice, ownVoiceName,
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
-  removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
+  removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
   Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsLog, parseLogLine, filterLogRows,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
   CAPS, CAP_COLOR, CAP_ICON, FUNCTIONS, matchFunctions, llmFunctions, llmTryReady, LEVELS, AI_FILTERS, TESSDATA, ocrPackageOk, imagePackageOk, earPackageOk, tessCodes, ocrLangs, brainEntries, voiceEntries,
-  eyeEntries, earEntries, imageEntries, lumoState, filterEntries, filterCounts, groupByCap, capCard, modelBytes, sortForPage, voicePage,
+  eyeEntries, earEntries, imageEntries, almaState, filterEntries, filterCounts, groupByCap, capCard, modelBytes, sortForPage, voicePage,
   BRAIN_BACKENDS, brainBackend, brainWhere, brainThreads, brainCores,
 } from '../../sdk/aistore.js';
 import { Stack, Section, SettingRow, Note, Actions, tint } from './ui.jsx';
@@ -205,9 +205,9 @@ function Grid({ list, avail, ctx }) {
   );
 }
 
-// ---- the top: Lumo and its pieces ----
+// ---- the top: Alma and its pieces ----
 
-function LumoHero({ st, width }) {
+function AlmaHero({ st, width }) {
   const t = useTheme();
   const { t: tr } = useLocale();
   const narrow = width < 560;
@@ -215,10 +215,10 @@ function LumoHero({ st, width }) {
   return (
     <View style={{ flexDirection: narrow ? 'column' : 'row', alignItems: narrow ? 'flex-start' : 'center', gap: 20, padding: 18, borderRadius: 14,
       border: `1px solid ${t.separator}`, background: t.mode === 'dark' ? 'linear-gradient(135deg, #2c2148, #241d33 55%, #2d1b2b)' : 'linear-gradient(135deg, #ece6ff, #f6f2fb 55%, #fbe9f1)' }}>
-      <Lumo pose={st.pose} size={140} />
+      <Alma pose={st.pose} size={140} />
       <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-        <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.lumo.title')}</Text>
-        <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.aiStore.lumo.sub')}</Text>
+        <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.title')}</Text>
+        <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.aiStore.alma.sub')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
           {st.pieces.map((p, i) => (
             <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -234,17 +234,17 @@ function LumoHero({ st, width }) {
             </View>
           ))}
         </View>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.lumo.ready', { ready: st.ready, total: st.total })}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.alma.ready', { ready: st.ready, total: st.total })}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s, marginTop: 2 }}>
-          <Button primary small disabled={!st.canTalk} label={tr('settings.aiStore.lumo.talk')} onClick={() => {}} />
-          {!st.canTalk ? <Text style={{ flex: 1, minWidth: 200, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.aiStore.lumo.talkSoon')}</Text> : null}
+          <Button primary small disabled={!st.canTalk} label={tr('settings.aiStore.alma.talk')} onClick={() => {}} />
+          {!st.canTalk ? <Text style={{ flex: 1, minWidth: 200, fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.35, textAlign: 'start' }}>{tr('settings.aiStore.alma.talkSoon')}</Text> : null}
         </View>
       </View>
     </View>
   );
 }
 
-// ---- what Lumo can do: the one brain's functions ----
+// ---- what Alma can do: the one brain's functions ----
 
 const fnName = (f, tr) => (f.id === 'sentinela' ? tr('sentinela.name') : f.id === 'writing' ? tr('writing.name') : f.id === 'hands' ? tr('hands.name') : tr(`settings.aiStore.fn.${f.id}`));
 const fnExample = (f, tr) => (f.id === 'writing' ? tr('writing.example') : f.id === 'hands' ? tr('hands.example') : tr(`settings.aiStore.fnExample.${f.id}`));
@@ -387,7 +387,7 @@ function TryBox({ e, ctx }) {
       if (!text.trim() || busy) return;
       setBusy(true);
       setOut('');
-      const r = await translateWithLumo(text.trim(), { model: e.model.id });
+      const r = await translateWithAlma(text.trim(), { model: e.model.id });
       setBusy(false);
       setOut(r.ok ? r.text : errorText(r.error));
     };
@@ -824,7 +824,7 @@ function HandsPage() {
   const shown = draft || { on: persist.on, levels: persist.levels };
   const change = persist.lockable ? handsGrantChange(persist, shown) : null;
   const [refusal, setRefusal] = useState(0);
-  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.lumo]);
+  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.alma]);
   const levels = shown.levels;
   const setOn = (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); };
   const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
@@ -835,7 +835,7 @@ function HandsPage() {
   const [logWho, setLogWho] = useState('all');
   useEffect(() => { setLog(handsLog().slice(-400).reverse().map(parseLogLine).filter(Boolean)); }, [st.events, (st.clients || []).length, !!st.on]);
   const logRows = filterLogRows(log, logWho).slice(0, 200);
-  const whoName = { claude: tr('hands.settings.agentClaude'), lumo: tr('hands.settings.agentLumo'), other: tr('hands.settings.agentOther'), person: tr('hands.settings.logYou') };
+  const whoName = { claude: tr('hands.settings.agentClaude'), alma: tr('hands.settings.agentAlma'), other: tr('hands.settings.agentOther'), person: tr('hands.settings.logYou') };
   const logTime = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
@@ -899,7 +899,7 @@ function HandsPage() {
         {HANDS_AGENTS.map((a) => (
           <View key={a} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>
-              {tr(a === 'claude' ? 'hands.settings.agentClaude' : a === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}</Text>
+              {tr(a === 'claude' ? 'hands.settings.agentClaude' : a === 'alma' ? 'hands.settings.agentAlma' : 'hands.settings.agentOther')}</Text>
             <Segmented small value={levels[a]} onChange={(v) => { if (persist.lockable) setLevel(a, v); }}
               options={HANDS_LEVELS.map((l) => [l, tr(`hands.level.${l}`), !persist.lockable && l !== levels[a]])} />
           </View>
@@ -939,7 +939,7 @@ function HandsPage() {
         {log.length ? (
           <View style={{ gap: 6 }}>
             <Segmented small value={logWho} onChange={setLogWho}
-              options={[['all', tr('hands.settings.logAll')], ['claude', whoName.claude], ['lumo', whoName.lumo], ['other', whoName.other]]} />
+              options={[['all', tr('hands.settings.logAll')], ['claude', whoName.claude], ['alma', whoName.alma], ['other', whoName.other]]} />
             <ScrollView style={{ maxHeight: 260, borderRadius: 10, backgroundColor: t.control }}>
               <View style={{ padding: 10, gap: 3 }}>
                 {logRows.map((r, i) => (
@@ -1041,7 +1041,7 @@ export function AISettings({ alert }) {
     ...imageEntries(ups),
   ];
   const handsOn = !!useStore(handsStatus).on;
-  const lumo = lumoState(entries, { handsOn });
+  const alma = almaState(entries, { handsOn });
 
   // what each sheet offers; a voice of the page's language, model or own voice as the old Voice page did
   const voiceReady = (e) => {
@@ -1188,7 +1188,7 @@ export function AISettings({ alert }) {
     const fnFound = filter === 'all' ? matchFunctions(FUNCTIONS, query, (f) => fnName(f, tr), (f) => fnExample(f, tr)) : [];
     body = (
       <View style={{ gap: 20 }}>
-        <LumoHero st={lumo} width={width} />
+        <AlmaHero st={alma} width={width} />
         <View style={{ gap: 10 }}>
           <SearchField value={query} onChange={setQuery} placeholder={tr('settings.aiStore.search')} style={{ width: '100%' }} />
           <Chips value={filter} onChange={setFilter}

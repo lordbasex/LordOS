@@ -1,7 +1,7 @@
 /* scam.h — Mail's scam warnings, the fixed rules (docs/MAIL.md "Scam warnings"; Mail roadmap stage 3). Pure functions
  * (no I/O, no network, no locks), shared by lord-maild (msgview.c, which fills in the person's history from the mail
- * cache) and tests/mail_test.c. They work with Lumo's model turned off; stage 4 adds the model's judgement through
- * scam_add() (SCAM_LUMO), as later checks do (SCAM_NEW_DOMAIN: a link's domain is days old; SCAM_SIG_BAD: a broken
+ * cache) and tests/mail_test.c. They work with Alma's model turned off; stage 4 adds the model's judgement through
+ * scam_add() (SCAM_ALMA), as later checks do (SCAM_NEW_DOMAIN: a link's domain is days old; SCAM_SIG_BAD: a broken
  * signature).
  *
  * Every rule that fires adds a reason (a bit, a code for the app and a weight). The weights add up to a score: 4 or more
@@ -45,7 +45,7 @@ enum {
     SCAM_FIRST = 1u << 17,          /* the first message ever from this address */
     SCAM_NEW_DOMAIN = 1u << 18,     /* (optional lookup) a link's domain was registered days ago */
     SCAM_SIG_BAD = 1u << 19,        /* a signature that does not verify */
-    SCAM_LUMO = 1u << 20,           /* stage 4: Lumo's judgement */
+    SCAM_ALMA = 1u << 20,           /* stage 4: Alma's judgement */
 };
 #define SCAM_NREASONS 21
 

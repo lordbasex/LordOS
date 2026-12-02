@@ -1,4 +1,4 @@
-// imageactions.js — Files' right-click menu on pictures (docs/AI.md "Image", docs/FILES.md): "✨ Lumo" (Enhance image ×4
+// imageactions.js — Files' right-click menu on pictures (docs/AI.md "Image", docs/FILES.md): "✨ Alma" (Enhance image ×4
 // with Real-ESRGAN in the confined lord-upscale helper, sdk/upscale.js) and "Quick actions" (set as the desktop
 // wallpaper, rotate left or right). Which items show for a selection is sdk/upscalemodel.js imageMenu (pure, tested by
 // server/tests/upscale_model_test.mjs); this file runs them.
@@ -27,11 +27,11 @@ const exists = (p) => { try { fs.stat(p); return true; } catch (e) { return fals
 export function imageMenuItems(list, ctx) {
   const menu = imageMenu(list, { models: upscaleModels(), writable: !!ctx.writable });
   const rows = [];
-  if (menu.lumo) {
-    const sub = menu.lumo.getTools
-      ? [{ label: t('files.lumo.getTools'), onClick: () => wm.open('settings', { args: { section: 'ai', page: 'img' } }) }]
-      : menu.lumo.enhance.map((m) => ({ label: t(m === 'x4plus-anime' ? 'files.lumo.enhanceAnime' : 'files.lumo.enhance'), onClick: () => enhance(list[0].path, m, ctx) }));
-    rows.push({ label: `✨ ${t('files.lumo.menu')}`, submenu: sub });
+  if (menu.alma) {
+    const sub = menu.alma.getTools
+      ? [{ label: t('files.alma.getTools'), onClick: () => wm.open('settings', { args: { section: 'ai', page: 'img' } }) }]
+      : menu.alma.enhance.map((m) => ({ label: t(m === 'x4plus-anime' ? 'files.alma.enhanceAnime' : 'files.alma.enhance'), onClick: () => enhance(list[0].path, m, ctx) }));
+    rows.push({ label: `✨ ${t('files.alma.menu')}`, submenu: sub });
   }
   if (menu.quick) {
     const sub = [];
@@ -57,28 +57,28 @@ function enhance(path, model, ctx) {
       if (id && pct !== last) { last = pct; updateNotification(id, { progress: p || 0 }); }
     },
   });
-  id = notify({ app: APP, title: t('files.lumo.working', { name }), body: t('files.lumo.workingBody'), sticky: true, sound: false, progress: 0,
+  id = notify({ app: APP, title: t('files.alma.working', { name }), body: t('files.alma.workingBody'), sticky: true, sound: false, progress: 0,
     actions: [{ id: 'cancel', label: t('files.cancel'), run: () => job.cancel() }] });
-  if (!id) ctx.say(t('files.lumo.working', { name }));        // notifications off for Files: its status line says it
+  if (!id) ctx.say(t('files.alma.working', { name }));        // notifications off for Files: its status line says it
   job.promise.then((r) => {
     if (r.ok) {
       const out = fs.basename(r.path);
       const open = () => openFileWithApps(r.path, out);
-      const body = [out, r.width && r.height ? `${r.width} × ${r.height}` : '', t(r.backend === 'vulkan' ? 'files.lumo.onGpu' : 'files.lumo.onCpu')].filter(Boolean).join(' · ');
+      const body = [out, r.width && r.height ? `${r.width} × ${r.height}` : '', t(r.backend === 'vulkan' ? 'files.alma.onGpu' : 'files.alma.onCpu')].filter(Boolean).join(' · ');
       ctx.changed();
-      if (id) updateNotification(id, { title: t('files.lumo.done', { name }), body, progress: null, sticky: false,
-        actions: [{ id: 'open', label: t('files.lumo.open'), primary: true, run: open }], defaultAction: { id: 'open', run: open } }, { reshow: true });
-      else ctx.say(`${t('files.lumo.done', { name })} · ${body}`);
+      if (id) updateNotification(id, { title: t('files.alma.done', { name }), body, progress: null, sticky: false,
+        actions: [{ id: 'open', label: t('files.alma.open'), primary: true, run: open }], defaultAction: { id: 'open', run: open } }, { reshow: true });
+      else ctx.say(`${t('files.alma.done', { name })} · ${body}`);
       return;
     }
     if (r.code === 'cancelled') {
-      if (id) updateNotification(id, { title: t('files.lumo.cancelled', { name }), body: '', progress: null, sticky: false, actions: [] });
-      else ctx.say(t('files.lumo.cancelled', { name }));
+      if (id) updateNotification(id, { title: t('files.alma.cancelled', { name }), body: '', progress: null, sticky: false, actions: [] });
+      else ctx.say(t('files.alma.cancelled', { name }));
       return;
     }
     const why = errorText(r.code || 'media.upscaleFailed');
-    if (id) updateNotification(id, { title: t('files.lumo.failed', { name }), body: why, progress: null, sticky: false, actions: [] }, { reshow: true });
-    else ctx.say(`${t('files.lumo.failed', { name })}: ${why}`);
+    if (id) updateNotification(id, { title: t('files.alma.failed', { name }), body: why, progress: null, sticky: false, actions: [] }, { reshow: true });
+    else ctx.say(`${t('files.alma.failed', { name })}: ${why}`);
   });
 }
 

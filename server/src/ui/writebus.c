@@ -1,7 +1,7 @@
-/* writebus.c — org.lordos.Writing1 for the `lumo` command (see writebus.h) */
+/* writebus.c — org.lordos.Writing1 for the `alma` command (see writebus.h) */
 #include "writebus.h"
 #include "../llm/engine.h"
-#include "../llm/lumo.h"
+#include "../llm/alma.h"
 #include "../llm/writing.h"
 #include "../sec/json.h"
 
@@ -14,7 +14,7 @@
 static const char introspect[] =
     "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\" "
     "\"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">"
-    "<node><interface name='" LUMO_BUS_IFACE "'>"
+    "<node><interface name='" ALMA_BUS_IFACE "'>"
     "<method name='Status'><arg type='s' direction='out'/><arg type='s' direction='out'/><arg type='s' direction='out'/></method>"
     "<method name='Start'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='out'/></method>"
     "<method name='Read'><arg type='u' direction='in'/><arg type='s' direction='out'/><arg type='s' direction='out'/></method>"
@@ -138,21 +138,21 @@ static void start(DConn *c, const DMsg *m) {
     uint32_t tl = 0;
     const char *text = dr_str(&r, &tl);
     int a = r.err ? 0 : wr_action(action);
-    if (!a || !wr_target_ok(a, target) || lumo_text_ok(text, tl)) {
+    if (!a || !wr_target_ok(a, target) || alma_text_ok(text, tl)) {
         dbus_error(c, m, "org.freedesktop.DBus.Error.InvalidArgs", "arguments");
         return;
     }
     char model[64];
     const char *why;
     if (writebus_model_now(model, &why)) {
-        dbus_error(c, m, !strcmp(why, "off") ? LUMO_ERR_OFF : !strcmp(why, "no-engine") ? LUMO_ERR_NO_ENGINE : LUMO_ERR_NO_MODEL, why);
+        dbus_error(c, m, !strcmp(why, "off") ? ALMA_ERR_OFF : !strcmp(why, "no-engine") ? ALMA_ERR_NO_ENGINE : ALMA_ERR_NO_MODEL, why);
         return;
     }
     Job *slot = NULL;
     for (int i = 0; i < WRITEBUS_JOBS && !slot; i++) if (!jobs[i].id) slot = &jobs[i];
-    if (!slot) { dbus_error(c, m, LUMO_ERR_BUSY, "busy"); return; }
+    if (!slot) { dbus_error(c, m, ALMA_ERR_BUSY, "busy"); return; }
     int id = llm_submit_write(model, action, wr_has_target(a) ? target : "", text);
-    if (id <= 0) { dbus_error(c, m, errno == EBUSY ? LUMO_ERR_BUSY : "org.freedesktop.DBus.Error.Failed", "not queued"); return; }
+    if (id <= 0) { dbus_error(c, m, errno == EBUSY ? ALMA_ERR_BUSY : "org.freedesktop.DBus.Error.Failed", "not queued"); return; }
     slot->id = id;
     snprintf(slot->owner, sizeof slot->owner, "%s", m->sender);
     DBuf b;
@@ -225,17 +225,17 @@ void writebus_call(DConn *c, const DMsg *m) {
         dw_free(&b);
         return;
     }
-    if (!m->member || (m->iface && strcmp(m->iface, LUMO_BUS_IFACE))) { dbus_error(c, m, "org.freedesktop.DBus.Error.UnknownMethod", "unknown method"); return; }
+    if (!m->member || (m->iface && strcmp(m->iface, ALMA_BUS_IFACE))) { dbus_error(c, m, "org.freedesktop.DBus.Error.UnknownMethod", "unknown method"); return; }
     if (!m->sender || m->sender[0] != ':' || strlen(m->sender) >= sizeof callers[0].name || (m->flags & DBUS_NO_REPLY)) {
         dbus_error(c, m, "org.freedesktop.DBus.Error.InvalidArgs", "caller");
         return;
     }
     Caller *k = caller_of(m->sender);
     if (k && k->st == 2) { serve(c, m); return; }
-    if (k && k->st == 3) { dbus_error(c, m, LUMO_ERR_DENIED, "another user"); return; }
-    if (k) { dbus_error(c, m, LUMO_ERR_BUSY, "one call at a time"); return; }   /* still asking the bus */
+    if (k && k->st == 3) { dbus_error(c, m, ALMA_ERR_DENIED, "another user"); return; }
+    if (k) { dbus_error(c, m, ALMA_ERR_BUSY, "one call at a time"); return; }   /* still asking the bus */
     for (int i = 0; i < WRITEBUS_CALLERS && !k; i++) if (!callers[i].st) k = &callers[i];
-    if (!k) { dbus_error(c, m, LUMO_ERR_BUSY, "too many callers"); return; }
+    if (!k) { dbus_error(c, m, ALMA_ERR_BUSY, "too many callers"); return; }
     /* the caller's uid, from the bus, before its first call is served */
     DBuf b;
     dw_init(&b);
@@ -260,7 +260,7 @@ int writebus_reply(DConn *c, const DMsg *m) {
         k->st = uid == (uint32_t)getuid() ? 2 : 3;
         if (k->has_pend) {
             if (k->st == 2) serve(c, &k->pend);
-            else dbus_error(c, &k->pend, LUMO_ERR_DENIED, "another user");
+            else dbus_error(c, &k->pend, ALMA_ERR_DENIED, "another user");
             dbus_msg_free(&k->pend);
             k->has_pend = 0;
         }

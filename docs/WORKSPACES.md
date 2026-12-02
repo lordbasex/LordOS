@@ -364,7 +364,7 @@ jumps to its end, and the SDK's own desktop slide is off too.
 LordOS; `assets/wallpapers/README.md`). Since 0.8.9 `settings.wallpaper` is `null` until the person chooses one, and
 `null` means the theme's default: theme.json says `"wallpaper": { "default": "cyberpunk-panorama" }` for Settings
 (`sdk/thememeta.js`) and the theme's tokens say the same to the SDK (`defaultWallpaper`; `wallpaperIdFor(s, d, def)`
-and `findWallpaper(list, id, def)` take it). Flow and Classic pass none and keep Lumo Celestial.
+and `findWallpaper(list, id, def)` take it). Flow and Classic pass none and keep Alma Celestial.
 
 - **Migration 5** (`sdk/settings.js`): until 0.8.8 everyone's settings file held `"wallpaper": "lumo-celestial"` (the
   default was saved with the other settings), so a user who never chose cannot be told from one who chose Celestial.

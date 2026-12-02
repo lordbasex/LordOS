@@ -74,7 +74,7 @@ The official desktops (Flow, Classic, Workspaces and Luna) are now developed in 
 
 Go to **Settings → Appearance → Desktop style** and pick another one. The change happens right away, without logging out: your open windows come back, each on its own desktop, and your settings stay.
 
-A few things belong to each desktop. Workspaces starts with a pink accent; Flow and Classic keep blue. Since 0.8.9.6.3, each desktop also has its own wallpaper while you haven't chosen one: Lumo Celestial in Flow, Royal Waves in Classic, the Cyberpunk City HD panorama in Workspaces and Paper hills in Luna (a catalog picture; Luna brings a 1080p copy until Settings → Wallpaper downloads the catalog's). Once you pick an accent or a wallpaper yourself, it stays yours in every desktop. Desktop widgets work in all of them since 0.8.9.
+A few things belong to each desktop. Workspaces starts with a pink accent; Flow and Classic keep blue. Since 0.8.9.6.3, each desktop also has its own wallpaper while you haven't chosen one: Alma Celestial in Flow, Royal Waves in Classic, the Cyberpunk City HD panorama in Workspaces and Paper hills in Luna (a catalog picture; Luna brings a 1080p copy until Settings → Wallpaper downloads the catalog's). Once you pick an accent or a wallpaper yourself, it stays yours in every desktop. Desktop widgets work in all of them since 0.8.9.
 
 ## First start
 

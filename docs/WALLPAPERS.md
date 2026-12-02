@@ -40,7 +40,7 @@ name, which three monitors of one model share. The rules are in `sdk/wallpapermo
 - Removing one of your own pictures sends a display that showed it back to the picture of every display, and the
   picture of every display back to the theme's default.
 - The login screen keeps one picture.
-- **Never chosen** (0.8.9): `settings.wallpaper` is `null` and the theme's default shows: Lumo Celestial in Flow
+- **Never chosen** (0.8.9): `settings.wallpaper` is `null` and the theme's default shows: Alma Celestial in Flow
   and Classic, Cyberpunk City HD's panorama in Workspaces (settings migration 5 turned the saved Celestial
   default into `null`; docs/WORKSPACES.md, "Wallpaper and slideshow").
 - **A slideshow** of a category's still pictures, with a different one on each display if wanted, is Workspaces'

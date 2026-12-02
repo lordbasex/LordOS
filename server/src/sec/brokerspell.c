@@ -1,6 +1,6 @@
 /* brokerspell.c — the spell checker and ✨ AI Writing for the isolated system apps (BOP_SPELL, BOP_WRITING; broker.h,
  * docs/SPELLING.md, docs/AI.md "Writing"). Approved by the maintainer on 2026-11-30 for every system app (Mail first: its
- * compose window's wavy lines and suggestions, its personal dictionary, "Create with Lumo" for a signature).
+ * compose window's wavy lines and suggestions, its personal dictionary, "Create with Alma" for a signature).
  *
  * The same services the desktop's own fields use (lord.spell, js_spell.c; lord.writing, js_sentinela.c), reached through
  * a closed list of verbs, each checked here:
@@ -17,7 +17,7 @@
 #include "json.h"
 #include "../spell/spellsvc.h"
 #include "../llm/engine.h"
-#include "../llm/lumo.h"
+#include "../llm/alma.h"
 #include "../llm/writing.h"
 #include "../ui/writebus.h"
 
@@ -147,7 +147,7 @@ static void write_req(int conn, int fd, uint32_t reqid, char *payload, uint32_t 
         const char *action = part[0], *target = part[1], *text = part[2];
         size_t tl = (size_t)(payload + len - text);
         int a = wr_action(action);
-        if (!a || strlen(text) != tl || !wr_target_ok(a, target) || lumo_text_ok(text, tl)) {
+        if (!a || strlen(text) != tl || !wr_target_ok(a, target) || alma_text_ok(text, tl)) {
             reply(fd, reqid, BST_ERROR, "sys.badArgument");
             return;
         }

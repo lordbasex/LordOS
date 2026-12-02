@@ -1,8 +1,8 @@
 // Labels.jsx — Mail's labels (labelsmodel.js has the rules; docs/MAIL.md "Labels"): the store (labels.json in Mail's own
 // data folder, like the view file: display choices, nothing another program reads), the chip and its icon, the menu's
-// items, Settings → Labels, "Label with Lumo", and Lumo labelling new mail with its spoken alert.
+// items, Settings → Labels, "Label with Alma", and Alma labelling new mail with its spoken alert.
 //
-// Lumo: the mail is data in a fixed request (lord-server's writing.c "label"); the answer is read as numbers of the
+// Alma: the mail is data in a fixed request (lord-server's writing.c "label"); the answer is read as numbers of the
 // person's own list (parseLabelAnswer) and can only ever add a label, which Undo takes off again. Scam and Spam only
 // mark. The spoken alert is a fixed sentence with a count and the label's own name: never anything from a message.
 import {
@@ -12,10 +12,10 @@ import {
 import { useEffect, useState } from 'react';
 import { fileStore } from './store.js';
 import { Sheet } from './Setup.jsx';
-import { addActivity } from './lumostore.js';
+import { addActivity } from './almastore.js';
 import {
   normalizeLabels, labelName, bySlot, shown, labelFlag, addLabel, renameLabel, recolorLabel, moveLabel, removeLabel, setLabelFlag, COLORS, MAX_SLOT,
-  lumoList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, needsSafety, isSuspectSlot, trustSender,
+  almaList, labelRequest, proposals, autoSlots, pending, alertQueue, alertPush, alertTake, alertSentence, MARK_ONLY, dropSuspect, needsSafety, isSuspectSlot, trustSender,
 } from './labelsmodel.js';
 
 const legacy = () => { try { return mailConfig.get()?.categories || null; } catch (e) { return null; } };
@@ -79,14 +79,14 @@ const targets = (it) => {
   const list = it.thread?.length ? it.thread : [{ acct: it.acct, folder: it.folder, uid: it.uid }];
   return { acct: it.acct, folder: it.folder, uids: list.filter((x) => x.folder === it.folder && x.acct === it.acct).map((x) => x.uid) };
 };
-// by: who labels it, for Hands' events (handseventsmodel.js byOf): the person's own menu, or Lumo's labelling
+// by: who labels it, for Hands' events (handseventsmodel.js byOf): the person's own menu, or Alma's labelling
 export async function setLabel(it, slot, on, by = 'person') {
   if (!it || !bySlot(mailLabels.get(), slot)) return;
   await mailRequest('flag', { ...targets(it), ...(on ? { add: [labelFlag(slot)] } : { remove: [labelFlag(slot)] }) }, { by }).catch(() => {});
 }
 
 // The "Labels ▸" submenu of a message. onChange(slot, on) after each change; onManage opens Settings → Labels.
-export function labelMenuItems(it, st, { onChange, onLumo, onManage } = {}) {
+export function labelMenuItems(it, st, { onChange, onAlma, onManage } = {}) {
   const have = it?.labels || [];
   const rows = shown(st).concat(st.labels.filter((l) => !l.pane && have.includes(l.slot)));
   return [
@@ -97,7 +97,7 @@ export function labelMenuItems(it, st, { onChange, onLumo, onManage } = {}) {
       setLabel(it, l.slot, on).then(() => onChange?.(l.slot, on));
     } })),
     ...(rows.length ? ['-'] : []),
-    ...(onLumo ? [{ label: `✦ ${t('mail.labels.lumo')}`, onClick: onLumo }] : []),
+    ...(onAlma ? [{ label: `✦ ${t('mail.labels.alma')}`, onClick: onAlma }] : []),
     ...(onManage ? [{ label: t('mail.labels.manage'), onClick: onManage }] : []),
   ];
 }
@@ -120,7 +120,7 @@ async function stripLabel(slot) {
   }
 }
 
-// ---- Lumo ----
+// ---- Alma ----
 
 const ask = (text) => new Promise((resolve, reject) => {
   const stop = writingRun({ action: 'label', target: '', text }, (s) => {
@@ -130,16 +130,16 @@ const ask = (text) => new Promise((resolve, reject) => {
   if (!stop) reject(new Error('writing.off'));
 });
 
-// One message → the slots Lumo proposes (labels it doesn't have yet). forNew: only the ones ticked "Lumo applies it".
-export async function lumoPropose(it, forNew = false) {
+// One message → the slots Alma proposes (labels it doesn't have yet). forNew: only the ones ticked "Alma applies it".
+export async function almaPropose(it, forNew = false) {
   const st = mailLabels.get();
-  const list = lumoList(st, forNew);
+  const list = almaList(st, forNew);
   if (!list.length) return [];
   const answer = await ask(labelRequest(list, { from: it.from, email: it.email, subject: it.subject, text: it.text, preview: it.preview }, tr));
   return proposals(answer, list, it.labels || []);
 }
 
-// what Lumo did, for the activity list and its Undo (commandmodel.js undoOf, verb 'label')
+// what Alma did, for the activity list and its Undo (commandmodel.js undoOf, verb 'label')
 function logLabelled(done) {
   const by = new Map();
   for (const d of done) for (const s of d.slots) {
@@ -154,8 +154,8 @@ function logLabelled(done) {
   }
 }
 
-// "Label with Lumo" for the chosen messages: what it proposes for each, then Apply.
-export function LabelLumoSheet({ items, onClose, onDone }) {
+// "Label with Alma" for the chosen messages: what it proposes for each, then Apply.
+export function LabelAlmaSheet({ items, onClose, onDone }) {
   const th = useTheme();
   const st = useLabels();
   const [rows, setRows] = useState(() => items.map((it) => ({ it, slots: null, error: false })));
@@ -167,7 +167,7 @@ export function LabelLumoSheet({ items, onClose, onDone }) {
       if (!ready) { setBusy(false); return; }
       for (let i = 0; i < items.length && alive; i++) {
         let slots = [], error = false;
-        try { slots = await lumoPropose(items[i]); } catch (e) { error = true; }
+        try { slots = await almaPropose(items[i]); } catch (e) { error = true; }
         if (!alive) return;
         setRows((r) => r.map((x, k) => (k === i ? { ...x, slots, error } : x)));
       }
@@ -179,22 +179,22 @@ export function LabelLumoSheet({ items, onClose, onDone }) {
   const any = rows.some((r) => r.slots?.length);
   const apply = async () => {
     const done = rows.filter((r) => r.slots?.length);
-    for (const r of done) for (const s of r.slots) await setLabel(r.it, s, true, 'lumo');
+    for (const r of done) for (const s of r.slots) await setLabel(r.it, s, true, 'alma');
     logLabelled(done);
     onDone?.();
     onClose();
   };
   return (
     <Sheet width={480}>
-      <Text style={{ fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' }}>{`✦ ${t('mail.labels.lumo')}`}</Text>
-      {!ready ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.lumo.off')}</Text> : null}
+      <Text style={{ fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' }}>{`✦ ${t('mail.labels.alma')}`}</Text>
+      {!ready ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start' }}>{t('mail.alma.off')}</Text> : null}
       <View style={{ gap: 8, maxHeight: 360, overflow: 'hidden' }}>
         {rows.slice(0, 12).map((r, i) => (
           <View key={`${r.it.acct}|${r.it.folder}|${r.it.uid}`} style={{ gap: 4 }}>
             <Text style={{ fontSize: 12, fontWeight: 600, color: th.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textAlign: 'start' }}>{r.it.subject || t('mail.noSubject')}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
-              {r.slots === null && ready ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.labels.lumoWorking')}</Text> : null}
-              {r.slots && !r.slots.length ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.labels.lumoNone')}</Text> : null}
+              {r.slots === null && ready ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.labels.almaWorking')}</Text> : null}
+              {r.slots && !r.slots.length ? <Text style={{ fontSize: 12, color: th.textDim }}>{t('mail.labels.almaNone')}</Text> : null}
               {(r.slots || []).map((s) => { const l = bySlot(st, s); return l ? <LabelChip key={s} chip={l} onClick={() => toggle(i, s)} /> : null; })}
             </View>
           </View>
@@ -202,13 +202,13 @@ export function LabelLumoSheet({ items, onClose, onDone }) {
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
         <Button label={t('mail.cancel')} onClick={onClose} />
-        <Button primary disabled={busy || !any} label={t('mail.labels.lumoApply')} onClick={apply} />
+        <Button primary disabled={busy || !any} label={t('mail.labels.almaApply')} onClick={apply} />
       </View>
     </Sheet>
   );
 }
 
-// ---- Lumo labels new mail, and says so ----
+// ---- Alma labels new mail, and says so ----
 
 let front = true;                       // Mail's window is the one in front (Main.jsx tells)
 export const setMailFront = (on) => { front = !!on; };
@@ -237,7 +237,7 @@ function sayAlerts() {
 
 // Scam and Spam are left out for a sender the person cleared, but only when lord-maild's own rules found nothing in this
 // message (a forged From, failed authentication, lookalike domains or links: msgview.c safety). The From address alone
-// can be forged, so a message those rules warn about, or one that can't be checked, keeps what Lumo said.
+// can be forged, so a message those rules warn about, or one that can't be checked, keeps what Alma said.
 async function clearedSlots(it, slots) {
   const st = mailLabels.get();
   if (!needsSafety(slots, st, it.email)) return slots;
@@ -249,7 +249,7 @@ async function clearedSlots(it, slots) {
 async function classifyNew() {
   if (running) return;
   const st0 = mailLabels.get();
-  if (!st0.lumoNew || !writingReady()) return;
+  if (!st0.almaNew || !writingReady()) return;
   running = true;
   try {
     // the newest of every Inbox; what is above each folder's mark is new
@@ -258,12 +258,12 @@ async function classifyNew() {
     mailLabels.set((x) => ({ ...x, marks: p.marks }));
     const done = [];
     for (const it of p.todo) {
-      if (!mailLabels.get().lumoNew) break;
+      if (!mailLabels.get().almaNew) break;
       let slots = [];
-      try { slots = autoSlots(await lumoPropose(it, true), mailLabels.get()); } catch (e) { break; }
+      try { slots = autoSlots(await almaPropose(it, true), mailLabels.get()); } catch (e) { break; }
       slots = await clearedSlots(it, slots);      // the model is busy or gone: next time
       if (!slots.length) continue;
-      for (const s of slots) await setLabel(it, s, true, 'lumo');
+      for (const s of slots) await setLabel(it, s, true, 'alma');
       done.push({ it, slots });
       queue = alertPush(queue, slots, mailLabels.get());
     }
@@ -346,9 +346,9 @@ export function LabelsSettings() {
         </View>
         {full ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('mail.labels.full')}</Text> : null}
       </GroupBox>
-      <GroupBox footer={t('mail.labels.lumoNewHint')}>
-        {!ready ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start', padding: 4 }}>{t('mail.lumo.off')}</Text> : (
-          <FormRow label={`✦ ${t('mail.labels.lumoNew')}`}><Toggle on={st.lumoNew} onChange={(v) => set((x) => ({ ...x, lumoNew: !!v }))} /></FormRow>
+      <GroupBox footer={t('mail.labels.almaNewHint')}>
+        {!ready ? <Text style={{ fontSize: 12, color: th.textDim, textAlign: 'start', padding: 4 }}>{t('mail.alma.off')}</Text> : (
+          <FormRow label={`✦ ${t('mail.labels.almaNew')}`}><Toggle on={st.almaNew} onChange={(v) => set((x) => ({ ...x, almaNew: !!v }))} /></FormRow>
         )}
         <FormRow label={t('mail.labels.speak')}><Toggle on={st.speak && voice} disabled={!voice} onChange={(v) => set((x) => ({ ...x, speak: !!v }))} /></FormRow>
         {!voice ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start', padding: 4 }}>{t('mail.labels.noVoice')}</Text> : null}

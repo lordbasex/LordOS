@@ -11,7 +11,7 @@
     "es": "Mirá las conexiones de cada app en un mapa en vivo y después permití, bloqueá o limitá cada app, con reglas que aplica el kernel.",
     "pt": "Veja as conexões de cada app num mapa ao vivo e depois permita, bloqueie ou limite cada app, com regras aplicadas pelo kernel."
   },
-  "lumo": {
+  "alma": {
     "pose": "shield",
     "intro": {
       "en": "This is my favourite room: the map! I watch every app that talks to the internet, and when you say an app may not, I make sure the kernel itself says no.",

@@ -1,6 +1,6 @@
 // monitor_describe_scene.mjs — the scene of tests/menubar_test.mjs monitor_describe_scene.mjs (not run by itself):
-// (0.8.9.6) Monitor → Processes → Get Info's Description and "Investigate with Lumo" (apps/monitor/Describe.jsx) over a
-// stub lord: a package's description in the person's language, an English one marked with "Translate with Lumo", an
+// (0.8.9.6) Monitor → Processes → Get Info's Description and "Investigate with Alma" (apps/monitor/Describe.jsx) over a
+// stub lord: a package's description in the person's language, an English one marked with "Translate with Alma", an
 // unknown program with Sentinela off (a note how to turn it on) and on (the button), the investigation sent for that
 // process only on the click, its answer with the risk and the closed actions, and Blocklist asking first, then asking
 // lord-server to block it and ending it. Prints "ok <name>" or "FAIL <name> <detail>".
@@ -69,21 +69,21 @@ await flush();
 await wait(300);
 await flush();
 check('nothing known: Unknown', shows(monitorEn['desc.unknown']), JSON.stringify(allText()));
-check('Sentinela off: how to turn it on, no button', shows(monitorEn['desc.lumoOff']) && !shows(monitorEn['desc.investigate']));
+check('Sentinela off: how to turn it on, no button', shows(monitorEn['desc.almaOff']) && !shows(monitorEn['desc.investigate']));
 
 // Sentinela on with a local model: the button; the click asks for that process
 engine = true;
 settings.set((s) => ({ ...s, sentinela: { on: true, model: 'qwen3-1.7b' } }));
 await flush();
-check('Sentinela on: Investigate with Lumo', shows(monitorEn['desc.investigate']));
+check('Sentinela on: Investigate with Alma', shows(monitorEn['desc.investigate']));
 await click(monitorEn['desc.investigate']);
 await wait(1500);
 await flush();
 check('the click investigates that process (PID and start time) with the local model', investigations.length === 1 && investigations[0].pid === 800 &&
   investigations[0].st === 9 && investigations[0].model === 'qwen3-1.7b', JSON.stringify(investigations));
 check('the facts only: no command line arguments', investigations[0] && !/--/.test(investigations[0].user));
-check('Lumo\'s answer, its risk and what it read', shows('It mines a cryptocurrency.') && shows(monitorEn['desc.risk.high']) &&
-  shows('Lumo read the shell script (2 KB).'), JSON.stringify(allText()));
+check('Alma\'s answer, its risk and what it read', shows('It mines a cryptocurrency.') && shows(monitorEn['desc.risk.high']) &&
+  shows('Alma read the shell script (2 KB).'), JSON.stringify(allText()));
 check('the closed actions', ['end', 'pause', 'block_network', 'blocklist'].every((a) => shows(monitorEn[`desc.action.${a}`])));
 check('nothing is done by itself', signals.length === 0 && blocks.length === 0);
 await click(monitorEn['desc.action.blocklist']);

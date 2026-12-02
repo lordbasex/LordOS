@@ -20,7 +20,7 @@ export function startHandsEvents() {
       st.roles = foldersState(accounts);
       return;
     }
-    // a message opened is told by the window (sayOpened): Lumo and the rules open messages too, unseen
+    // a message opened is told by the window (sayOpened): Alma and the rules open messages too, unseen
     if (r.op === 'open') return;
     for (const e of requestEvents(st, r)) say(e);
   });

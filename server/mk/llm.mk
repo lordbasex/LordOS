@@ -2,9 +2,9 @@
 # stopped when idle, its answers read on its own thread; facts.c: a process's origin), lord.sentinela
 # (src/ui/js_sentinela.c), and lord-llm, the launcher that puts llama-server in its sandbox (launcher.c, llmjail.c).
 # libc only: the engine is a separate program (LordOS's llama.cpp package), never linked into anything here.
-LLM_SRV_SRC := src/llm/engine.c src/llm/writing.c src/llm/lumo.c src/ui/writebus.c src/llm/facts.c src/llm/evidence.c src/llm/blockwatch.c src/ui/js_sentinela.c
+LLM_SRV_SRC := src/llm/engine.c src/llm/writing.c src/llm/alma.c src/ui/writebus.c src/llm/facts.c src/llm/evidence.c src/llm/blockwatch.c src/ui/js_sentinela.c
 LLM_SRV_OBJ := $(LLM_SRV_SRC:src/%.c=build/obj/%.o)
-$(LLM_SRV_OBJ): src/llm/engine.h src/llm/writing.h src/llm/lumo.h src/ui/writebus.h src/llm/llmjail.h src/llm/blockwatch.h src/ui/js_sentinela.h src/sec/json.h
+$(LLM_SRV_OBJ): src/llm/engine.h src/llm/writing.h src/llm/alma.h src/ui/writebus.h src/llm/llmjail.h src/llm/blockwatch.h src/ui/js_sentinela.h src/sec/json.h
 build/lord-server: $(LLM_SRV_OBJ)
 build/obj/ui/js.o: src/ui/js_sentinela.h
 
@@ -39,19 +39,19 @@ build/writing-real-check: tests/writing_real_check.c src/llm/writing.c src/llm/w
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ tests/writing_real_check.c src/llm/writing.c src/sec/json.c
 
-# the lumo command (src/cli/lumo.c, docs/AI.md "Writing from the terminal"; awaiting the maintainer's approval): ✨ AI
+# the alma command (src/cli/alma.c, docs/AI.md "Writing from the terminal"; awaiting the maintainer's approval): ✨ AI
 # Writing from the terminal through the session's lord-server (org.lordos.Writing1, src/ui/writebus.c). libc only.
-# Installed as /usr/lib/lordos/bin/lumo with /usr/bin/lumo a link to it (tools/iso/mkdeb.sh).
-LUMO_SRC := src/cli/lumo.c src/llm/lumo.c src/llm/writing.c src/cli/mcli.c src/vault/dbus.c src/sec/json.c
-all: build/lumo
-build/lumo: $(LUMO_SRC) src/llm/lumo.h src/llm/writing.h src/cli/mcli.h src/vault/dbus.h src/sec/json.h src/web/weblangid.h
+# Installed as /usr/lib/lordos/bin/alma with /usr/bin/alma a link to it (tools/iso/mkdeb.sh).
+ALMA_SRC := src/cli/alma.c src/llm/alma.c src/llm/writing.c src/cli/mcli.c src/vault/dbus.c src/sec/json.c
+all: build/alma
+build/alma: $(ALMA_SRC) src/llm/alma.h src/llm/writing.h src/cli/mcli.h src/vault/dbus.h src/sec/json.h src/web/weblangid.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(LUMO_SRC)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARN) -std=gnu11 -o $@ $(ALMA_SRC)
 
 # its pure parts and the bus service's (verbs, languages, text checks, the terminal-safe stream, the model picked,
 # Read's states), under ASan and UBSan; then the command against a private bus and a stand-in lord-server
-test: build/lumo-test
-build/lumo-test: build/lumo tests/lumo_test.c src/llm/lumo.c src/llm/writing.c src/ui/writebus.c src/vault/dbus.c src/sec/json.c src/llm/lumo.h src/ui/writebus.h
+test: build/alma-test
+build/alma-test: build/alma tests/alma_test.c src/llm/alma.c src/llm/writing.c src/ui/writebus.c src/vault/dbus.c src/sec/json.c src/llm/alma.h src/ui/writebus.h
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/lumo_test.c src/llm/lumo.c src/llm/writing.c src/ui/writebus.c src/vault/dbus.c src/sec/json.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ tests/alma_test.c src/llm/alma.c src/llm/writing.c src/ui/writebus.c src/vault/dbus.c src/sec/json.c
 	./$@ || { rm -f $@; exit 1; }

@@ -1630,7 +1630,7 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
     mail, denied and confirmation-required paths, and an external security review of the
     design and the code before it ships.
 
-- [ ] **Lumo, the local assistant (after 0.8.7)** — an assistant that
+- [ ] **Alma, the local assistant (after 0.8.7)** — an assistant that
   runs on the machine, talks with the user and uses LordOS only through the closed tools of the
   MCP item above. Input: the maintainer's design notes and the results of a prototype on another system (Qwen3 1.7B and
   4B with llama.cpp; on the test PC the CPU beat the RX 580 offload by 2.5×, so nothing is assumed
@@ -1649,11 +1649,11 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
     actions (level 2) only through existing closed admin actions, with the password typed in a
     system dialog checked by the root side, never in the chat or the model's context. The level is
     LordOS's policy, never something the model declares.
-  - **First demo:** "Lumo, open the calculator" opens it through `lord.apps.launch(id)` with an id
+  - **First demo:** "Alma, open the calculator" opens it through `lord.apps.launch(id)` with an id
     LordOS offered, and the result shown is the launcher's real result.
   - **For the benchmark:** explain a report in plain words, compare it with published community
     reports, suggest what to try (a driver, a setting) and draft the issue text the user sends.
-  - **Tests:** `lumo-agent-bench`, 50–100 scenarios (right tool, valid arguments, unknown tools,
+  - **Tests:** `alma-agent-bench`, 50–100 scenarios (right tool, valid arguments, unknown tools,
     ambiguous requests, consent, admin without rights, real errors, prompt injection through files,
     mail and pages), scored separately from speed; a fast model that misuses tools isn't chosen.
   - **Off by default**, visible while working (menu bar indicator, every call in the Monitor), and

@@ -17,7 +17,7 @@
 #include "webask.h"
 #include "writebus.h"
 #include "handsbus.h"
-#include "../llm/lumo.h"
+#include "../llm/alma.h"
 #include "webalive.h"
 #include "../hw/hw.h"
 #include "../hw/jbuf.h"
@@ -2211,7 +2211,7 @@ static void on_reply(const DMsg *m) {
     if (webalive_reply(m)) return;          /* a lord-web's answer to lord-server's Ping (webalive.h) */
     if (!m->sender || strcmp(m->sender, "org.freedesktop.DBus")) return;
     if (webask_reply(&conn, m)) return;
-    if (writebus_reply(&conn, m)) return;      /* the uid of a `lumo` command's caller (writebus.h) */
+    if (writebus_reply(&conn, m)) return;      /* the uid of a `alma` command's caller (writebus.h) */
     if (handsbus_reply(&conn, m)) return;      /* the uid of an agent's caller (lordos-mcp, handsbus.h) */
     for (int i = 0; i < ngsess; i++) {
         if (gsess[i].known || gsess[i].serial != m->reply_serial) continue;
@@ -2347,9 +2347,9 @@ static void handle(const DMsg *m) {
         webask_call(&conn, m);
         return;
     }
-    /* ✨ AI Writing for the `lumo` command (writebus.h) */
-    if (m->path && !strcmp(m->path, LUMO_BUS_PATH)) {
-        if (!m->dest || strcmp(m->dest, LUMO_BUS_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
+    /* ✨ AI Writing for the `alma` command (writebus.h) */
+    if (m->path && !strcmp(m->path, ALMA_BUS_PATH)) {
+        if (!m->dest || strcmp(m->dest, ALMA_BUS_NAME)) { dbus_error(&conn, m, "org.freedesktop.DBus.Error.UnknownObject", "no such object"); return; }
         writebus_call(&conn, m);
         return;
     }
@@ -2456,7 +2456,7 @@ int portal_start(void) {
     /* with fds: OpenFile and OpenDirectory hand the file over as one */
     if (fd < 0 || dbus_open_fds(&conn, fd, 2000)) { if (fd >= 0) dbus_close(&conn); return -1; }
     int web = own_name(WEBASK_NAME);
-    int writing = own_name(LUMO_BUS_NAME);
+    int writing = own_name(ALMA_BUS_NAME);
     int hands = own_name(HANDS_BUS_NAME);
     if (!own_name(BUS_NAME)) {
         fprintf(stderr, "portal: %s is already served by another program (xdg-desktop-portal); not serving Settings\n", BUS_NAME);
@@ -2481,7 +2481,7 @@ int portal_start(void) {
         fprintf(stderr, "portal: Settings, FileChooser, OpenURI, Inhibit, GlobalShortcuts, ScreenCast, Screenshot and Notification on the session bus%s\n",
                 ss ? ", and " SS_NAME : " (" SS_NAME " is another program's)");
     if (!web) fprintf(stderr, "portal: %s is another program's: web apps can't ask for permissions\n", WEBASK_NAME);
-    if (!writing) fprintf(stderr, "portal: %s is another program's: the lumo command can't write here\n", LUMO_BUS_NAME);
+    if (!writing) fprintf(stderr, "portal: %s is another program's: the alma command can't write here\n", ALMA_BUS_NAME);
     if (!hands) fprintf(stderr, "portal: %s is another program's: no agent can use this desktop (Hands)\n", HANDS_BUS_NAME);
     return 0;
 }

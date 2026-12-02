@@ -1,5 +1,5 @@
-// commandmodel.js — the Lumo command panel's closed commands (Mail roadmap stage 4, approved 2026-11-30: "Lumo acting on
-// the mailbox"), the pure part (server/tests/mail_lumo_command_test.mjs). An order is the PERSON's text, typed in the panel;
+// commandmodel.js — the Alma command panel's closed commands (Mail roadmap stage 4, approved 2026-11-30: "Alma acting on
+// the mailbox"), the pure part (server/tests/mail_alma_command_test.mjs). An order is the PERSON's text, typed in the panel;
 // it is read here by fixed rules in Spanish, English and Portuguese, never by the model, and never from a message: no
 // mail text ever reaches parseOrder. What it can do is a closed list, each with its tier:
 //
@@ -9,7 +9,7 @@
 //   never        send, delete forever, empty the Trash, open attachments or links, change accounts or passwords (NEVER)
 //
 // A command shows a confirmation card with what it found; only the person's click runs it, and the activity log keeps
-// what to undo (undoOf). Anything else typed is a question for Lumo's search (questionOf).
+// what to undo (undoOf). Anything else typed is a question for Alma's search (questionOf).
 //
 //   parseOrder(text, now)            { kind: 'command', verb, to?, where } | { kind: 'command', verb: 'rule', rule }
 //                                    | { kind: 'command', verb: 'unsubscribe', where: { from } } | { kind: 'never', why } | { kind: 'unclear' }
@@ -143,11 +143,11 @@ export function logActivity(list, entry) {
 // sender and subject: a move gives them new numbers) and moving them back. null: nothing to undo.
 export function undoOf(entry) {
   if (!entry || entry.undone) return null;
-  // (stage 6) a rule Lumo saved is taken out again; an unsubscribe can't be taken back (the list's server has it)
+  // (stage 6) a rule Alma saved is taken out again; an unsubscribe can't be taken back (the list's server has it)
   if (entry.verb === 'rule') return entry.ruleId ? [{ op: 'rule-remove', id: entry.ruleId }] : null;
   if (entry.verb === 'unsubscribe') return null;
   if (!Array.isArray(entry.groups)) return null;
-  // (labels) what Lumo labelled: the label comes off again
+  // (labels) what Alma labelled: the label comes off again
   if (entry.verb === 'label') {
     const slot = entry.slot;
     if (!Number.isInteger(slot) || slot < 1 || slot > 38) return null;

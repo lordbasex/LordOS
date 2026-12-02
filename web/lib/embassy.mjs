@@ -1,10 +1,10 @@
-// The /language/ page's picture: Lumo waving in front of an embassy with flagpoles. Our own drawing, built from
+// The /language/ page's picture: Alma waving in front of an embassy with flagpoles. Our own drawing, built from
 // plain shapes: the building follows the site's colours (CSS classes in site.css, light and dark), the flags are
 // simple stripes and discs (decoration only, like the small flag on each language card: a language's own name
 // stays its identifier).
-// lumo is the URL of the 3D mascot waving (build.mjs LUMO.wave: a WebP of the 512 px render of
-// assets/brand/mascot/png/lumo-wave-1024.png). Its raised paw is open, so it cannot hold anything: a small Argentine
-// flag on a stick stands planted on the steps at Lumo's side, the side it waves to, a nod to where LordOS is made.
+// alma is the URL of the 3D mascot waving (build.mjs ALMA.wave: a WebP of the 512 px render of
+// assets/brand/mascot/png/alma-wave-1024.png). Its raised paw is open, so it cannot hold anything: a small Argentine
+// flag on a stick stands planted on the steps at Alma's side, the side it waves to, a nod to where LordOS is made.
 // The flag sways from the stick's foot and waves from the stick (site.css, .lg-hand and .lg-ar).
 
 const W = 56, H = 36;   // one flag
@@ -18,7 +18,7 @@ const FLAGS = [
   stripesV(['#0055A4', '#fff', '#EF4135']),
   stripesH(['#0057B7', '#FFD700']),
 ];
-// the small flag at Lumo's side: light blue, white, light blue, with the sun
+// the small flag at Alma's side: light blue, white, light blue, with the sun
 const HAND = `<rect width="52" height="33" fill="#74ACDF"/><rect y="11" width="52" height="11" fill="#fff"/><circle cx="26" cy="16.5" r="4" fill="#F6B40E"/>`;
 const EDGE = '<path class="lg-edge" d="M0 2Q14-2 28 2T56 2V36Q42 40 28 36T0 36Z"/>';   // a hairline, so a white flag shows on a light page
 const BRAND = `<rect width="${W}" height="${H}" fill="#5B3FE0"/><path d="M17 24 19 13 24 18 28 10 32 18 37 13 39 24z" fill="#fff"/>`;   // a small crown
@@ -27,7 +27,7 @@ const BRAND = `<rect width="${W}" height="${H}" fill="#5B3FE0"/><path d="M17 24 
 const pole = (x, y, flag, i) => `<g class="lg-pole"><rect x="${x - 2}" y="${y}" width="4" height="${360 - y}" rx="2"/><circle cx="${x}" cy="${y - 3}" r="4.5"/></g>
 <g transform="translate(${x + 2} ${y + 2})"><g class="lg-flag lg-f${i}" clip-path="url(#lg-wave)">${flag}${EDGE}</g></g>`;
 
-export function embassy(lumo, alt) {
+export function embassy(alma, alt) {
   const left = [[40, 96], [88, 116], [136, 136]], right = [[478, 136], [522, 116], [566, 96]];
   const poles = [...left, ...right].map(([x, y], i) => pole(x, y, FLAGS[i], i)).join('\n');
   const cols = [212, 252, 370, 410].map((x) => `<rect class="lg-col" x="${x}" y="182" width="18" height="124"/>`).join('');
@@ -50,7 +50,7 @@ ${cols}
 <g class="lg-pole"><rect x="318" y="58" width="4" height="50" rx="2"/><circle cx="320" cy="55" r="4.5"/></g>
 <g transform="translate(322 60)"><g class="lg-flag lg-f6" clip-path="url(#lg-wave)">${BRAND}</g></g>
 ${poles}
-<image href="${lumo}" x="226" y="190" width="184" height="184"/>
+<image href="${alma}" x="226" y="190" width="184" height="184"/>
 <g class="lg-hand"><g transform="rotate(8 412 350)"><rect class="lg-stick" x="410" y="258" width="4.5" height="94" rx="2.25"/>
 <circle class="lg-stick" cx="412.25" cy="257" r="3.4"/>
 <g transform="translate(414 261)"><g class="lg-flag lg-ar">${HAND}<rect class="lg-edge-r" width="52" height="33" fill="none"/></g></g></g></g>

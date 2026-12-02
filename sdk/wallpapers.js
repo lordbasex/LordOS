@@ -26,7 +26,7 @@ export const WALLPAPER_CATEGORIES = ['signature', 'lumo', 'cosmos', 'cyberpunk',
 
 // English fallback for an id: "crystal-crown" → "Crystal Crown", "lumo-celestial" → "Celestial",
 // "cyberpunk-sky-terrace" → "Sky Terrace"
-const englishName = (id) => id.replace(/^(lumo|cyberpunk)-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+const englishName = (id) => id.replace(/^(alma|cyberpunk)-/, '').split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
 
 export const lordosWallpapers = index.map((e) => ({
   id: e.id,
@@ -132,7 +132,7 @@ export const findWallpaper = (list, id, def = themeDefaultWallpaper()) => builti
 // The small image for a picker (falls back to the full one for theme wallpapers without a thumb).
 export const wallpaperThumb = (w) => (w && (w.thumb || w.src)) || null;
 
-// (0.8.9.6.3) Each theme's own picture for someone who never chose one: theme.json "wallpaper": { "id" } (Flow's Lumo
+// (0.8.9.6.3) Each theme's own picture for someone who never chose one: theme.json "wallpaper": { "id" } (Flow's Alma
 // Celestial, Classic's Royal Waves, Workspaces' Cyberpunk City HD panorama, Luna's Paper hills; a community theme's
 // too). A built-in picture by its id; a picture of the catalog (Settings → Wallpaper's collections) as cat:<id>, which
 // shows once it is on this computer (findWallpaper falls back to LordOS's default until then); anything else: none.

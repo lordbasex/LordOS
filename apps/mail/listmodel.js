@@ -43,7 +43,7 @@ export function listArgs(src, opts = {}) {
   const tabbed = opts.focused && focusApplies(src, opts.specialOf);
   const filter = src.filter || (tabbed ? (opts.tab === 'other' ? 'other' : 'focused') : 'all');
   const where = src.kind === 'unified' ? { folder: `*${src.folder || 'inbox'}`, ...(opts.scope ? { accts: opts.scope } : {}) } : { acct: src.acct, folder: src.folder };
-  // Focused / Other as the person taught it (Lumo, lumo.json): only where the split applies
+  // Focused / Other as the person taught it (Alma, alma.json): only where the split applies
   const learned = tabbed && (opts.focusYes?.length || opts.focusNo?.length) ? { focusYes: opts.focusYes || [], focusNo: opts.focusNo || [] } : {};
   return { op: 'list', ...where, ...learned, threaded: opts.threaded !== false, filter, ...(src.label ? { label: src.label } : {}),
     offset: opts.offset || 0, count: opts.count || 60, ...(opts.bounds ? { bounds: opts.bounds.map((b) => b.ms) } : {}) };

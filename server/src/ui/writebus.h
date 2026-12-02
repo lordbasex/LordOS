@@ -1,4 +1,4 @@
-/* writebus.h — ✨ AI Writing for the `lumo` command (docs/AI.md "Writing from the terminal"): org.lordos.Writing1 on the
+/* writebus.h — ✨ AI Writing for the `alma` command (docs/AI.md "Writing from the terminal"): org.lordos.Writing1 on the
  * session bus, served by lord-server on portal.c's connection. Awaiting the maintainer's approval (AGENTS.md).
  *
  *   Status() → (s state, s model, s engine)   state "ready" | "off" (Writing turned off) | "no-model" | "no-engine";
@@ -25,7 +25,7 @@
 #define WRITEBUS_JOBS    4
 #define WRITEBUS_CALLERS 8
 
-/* a call on LUMO_BUS_PATH */
+/* a call on ALMA_BUS_PATH */
 void writebus_call(DConn *c, const DMsg *m);
 /* 1 if m answered one of our uid questions */
 int  writebus_reply(DConn *c, const DMsg *m);
@@ -40,7 +40,7 @@ void writebus_serve(int on, const char *chosen);
  * *why is "ready", "off", "no-engine" or "no-model". Also asked by the isolated system apps' BOP_WRITING (sec/brokerspell.c). */
 int  writebus_model_now(char out[64], const char **why);
 
-/* ---- pure, for tests (tests/lumo_test.c) ---- */
+/* ---- pure, for tests (tests/alma_test.c) ---- */
 /* the model Writing uses: chosen when it is among the installed ids (models_json, llm_models_json's form), else the
  * first; into out (64 bytes). 0, or -1 none. */
 int  writebus_pick_model(const char *models_json, const char *chosen, char out[64]);

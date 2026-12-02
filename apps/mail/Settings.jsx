@@ -1,6 +1,6 @@
 // Settings.jsx — Mail's Settings window (Mail roadmap stage 1): one section per subject, in the order of the roadmap
 // (General, Accounts, Reading, Composing, Signatures, Spelling & languages, Notifications, Rules, Automatic replies,
-// Privacy & security, Lumo, Calendar, Keyboard shortcuts). Only the sections with something to set today are listed: a
+// Privacy & security, Alma, Calendar, Keyboard shortcuts). Only the sections with something to set today are listed: a
 // later stage adds its own row to SECTIONS with its component, never a section that promises what isn't there.
 //
 // Hands: Accounts (labels, colors, sending names, profiles, which account notifies) and Privacy & security (whose remote
@@ -19,7 +19,7 @@ import { useMailPrefs, setMailPref } from './prefs.js';
 import { cryptoError } from './Reading.jsx';
 import { accountKeyState, howSteps, expiresSoon, shortFingerprint, shareKeyBody, isArmoredPublicKey } from './cryptomodel.js';
 import { Composing, Signatures, Templates, Spelling } from './SettingsWrite.jsx';
-import { LumoSettings } from './Lumo.jsx';
+import { AlmaSettings } from './Alma.jsx';
 import { LabelsSettings } from './Labels.jsx';
 import { MsSettings } from './MsSettings.jsx';
 import { Rules, AutoReplies, InboxCare, FocusMode } from './Care.jsx';
@@ -57,8 +57,8 @@ export const GROUPS = [
     { id: 'inbox', Comp: InboxCare, handsDeny: true, icon: ['#32ade6', (c) => <Glyph kind="tray" size={13} color={c} />] },
     // Mail stage 7: sorting (screener, receipts, VIP, quick steps)
     { id: 'sorting', Comp: Sorting, icon: ['#5e5ce6', '⇅'] },
-    { id: 'labels', Comp: LabelsSettings, icon: ['#ff375f', '◆'], words: ['mail.labels.lumoNew', 'mail.labels.speak', 'mail.labels.auto'] },   // labels, what Lumo applies by itself and what is said aloud
-    { id: 'lumo', Comp: LumoSettings, icon: ['#bf5af2', '✦'] },
+    { id: 'labels', Comp: LabelsSettings, icon: ['#ff375f', '◆'], words: ['mail.labels.almaNew', 'mail.labels.speak', 'mail.labels.auto'] },   // labels, what Alma applies by itself and what is said aloud
+    { id: 'alma', Comp: AlmaSettings, icon: ['#bf5af2', '✦'] },
   ],
   [
     { id: 'privacy', Comp: Privacy, handsDeny: true, icon: ['#0a84ff', (c) => <RibbonIcon kind="lock" size={13} color={c} />] },

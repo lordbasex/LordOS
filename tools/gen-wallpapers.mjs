@@ -21,7 +21,7 @@
 // 1920×1080 (Lanczos) and is kept itself as the @<W>x<H> variant, so a 1080p screen never decodes the 4K file. Such a
 // category can set its own quality in ENCODE.
 //
-// A category with ENCODE.twin set (Signature, Lumo, Cosmos since 0.8.9.6.3: 4K pictures enlarged from the 1672×941
+// A category with ENCODE.twin set (Signature, Alma, Cosmos since 0.8.9.6.3: 4K pictures enlarged from the 1672×941
 // originals with Real-ESRGAN by tools/upscale/upscale-wallpapers.py) bundles only the 1920×1080 base, so the package
 // stays small; the 4K file is the catalog twin of the same id (sdk/wallpapergallery.js "twins", downloaded from
 // Settings → Wallpaper when wanted). With CATALOG_OUT=<folder> the catalog's files are written there too, in the
@@ -40,7 +40,7 @@ import path from 'node:path';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const src = process.argv[2];
 if (!src || !fs.statSync(src, { throwIfNoEntry: false })?.isDirectory()) {
-  console.error('usage: node tools/gen-wallpapers.mjs <source dir with signature/ lumo/ cosmos/>');
+  console.error('usage: node tools/gen-wallpapers.mjs <source dir with signature/ alma/ cosmos/>');
   process.exit(2);
 }
 const CATEGORIES = ['signature', 'lumo', 'cosmos', 'cyberpunk'];
@@ -52,7 +52,7 @@ const ENCODE = {
   // files keep full colour; the 4K one at 95 is as close to the original as JPEG gets
   cyberpunk: { base: [92, '1x1'], large: [95, '1x1'], fill: true },
   signature: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
-  lumo: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
+  alma: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
   cosmos: { base: [90, '1x1'], large: [90, '1x1'], twin: true },
 };
 const catalogOut = process.env.CATALOG_OUT ? path.resolve(process.env.CATALOG_OUT) : null;

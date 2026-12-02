@@ -5,7 +5,7 @@
 #include "../src/spell/spellsvc.h"
 #include "../src/llm/engine.h"
 #include "../src/llm/writing.h"
-#include "../src/llm/lumo.h"
+#include "../src/llm/alma.h"
 #include "../src/ui/writebus.h"
 
 #include <errno.h>
@@ -54,7 +54,7 @@ const char *wr_language(const char *c) { return c && !strcmp(c, "es") ? "Spanish
 /* (0.8.9.6.4) the target rule of writing.c: an interface language for translate (and Mail's summary/inbox), "" else */
 int wr_has_target(int a) { return a == WR_TRANSLATE; }
 int wr_target_ok(int a, const char *t) { return t && (wr_has_target(a) ? wr_language(t) != NULL : t[0] == 0); }
-int lumo_text_ok(const char *s, size_t n) { return n == 0 || strlen(s) != n ? -1 : 0; }
+int alma_text_ok(const char *s, size_t n) { return n == 0 || strlen(s) != n ? -1 : 0; }
 
 /* ---- helpers ---- */
 static void req(int conn, int op, const char *p, size_t n) {

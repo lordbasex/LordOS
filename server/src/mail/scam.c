@@ -30,7 +30,7 @@ static const struct { uint32_t bit; const char *code; int weight; } REASONS[SCAM
     { SCAM_FIRST, "first", 1 },
     { SCAM_NEW_DOMAIN, "new-domain", 2 },
     { SCAM_SIG_BAD, "sig-bad", 3 },
-    { SCAM_LUMO, "lumo", 2 },
+    { SCAM_ALMA, "alma", 2 },
 };
 
 const char *scam_code(uint32_t r) {

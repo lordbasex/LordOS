@@ -11,7 +11,7 @@
     "es": "Las apps de Debian, GTK, Qt y los grandes navegadores se abren como ventanas de LordOS, con el mismo marco y el modo oscuro.",
     "pt": "Os apps do Debian, GTK, Qt e os grandes navegadores abrem como janelas do LordOS, com a mesma moldura e o modo escuro."
   },
-  "lumo": {
+  "alma": {
     "pose": "celebrate",
     "intro": {
       "en": "Good news: you don't have to leave your favourite apps behind! They speak Wayland, and so do I, so they move right in, wear our window frame and follow light or dark mode.",

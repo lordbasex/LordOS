@@ -23,7 +23,7 @@ export const writingChoice = () => { const w = settings.get().writing || {}; ret
 export const writingOn = () => writingChoice() !== false;
 export function setWritingOn(on) { settings.set((s) => ({ ...s, writing: { ...(s.writing || {}), on: !!on } })); }
 
-// The `lumo` command (docs/AI.md "Writing from the terminal") follows the same switch and model: lord-server is told
+// The `alma` command (docs/AI.md "Writing from the terminal") follows the same switch and model: lord-server is told
 // them (lord.writing.serve) and picks the installed model itself when a command asks.
 function serveTerminal() {
   // an older lord-server, or refused (a community theme's code on the stack): skipped, told on the next change
@@ -79,7 +79,7 @@ function runJob({ model, action, target, text }, onState) {
   return () => { stop = true; try { a.cancel(id); } catch (e) { /* gone */ } };
 }
 
-// One job outside the panel (Mail's "Create with Lumo" for a signature): onState(state) as it streams, a function that
+// One job outside the panel (Mail's "Create with Alma" for a signature): onState(state) as it streams, a function that
 // cancels it, or null when Writing isn't ready. action is one of writing.c's fixed ones.
 export function writingRun({ action, target = null, text }, onState) {
   const model = writingReady();
@@ -92,7 +92,7 @@ export function writingRun({ action, target = null, text }, onState) {
 const tip4b = (job) => /^qwen3-1\.7b/.test(String(job.model || '')) && (job.action === 'improve' || job.action === 'translate');
 
 const TITLE = { fix: 'writing.action.fix', improve: 'writing.action.improve', shorter: 'writing.action.shorter',
-  // (0.8.9.6.4) Mail's Lumo menu (apps/mail/Lumo.jsx): the same panel for a tone or for "answer every question"
+  // (0.8.9.6.4) Mail's Alma menu (apps/mail/Alma.jsx): the same panel for a tone or for "answer every question"
   formal: 'writing.action.formal', friendly: 'writing.action.friendly', answer: 'writing.action.answer' };
 
 // The panel, at { x, y } of the field's box (anchor), above the windows; bounds as the field's menu has them.

@@ -8,7 +8,7 @@ LordOS's own code (the desktop environment, the display server and Wayland compo
 
 This is a summary; the [full text of the license](https://github.com/lordbasex/LordOS/blob/main/LICENSE) is the one that applies.
 
-The MIT license covers the code. It doesn't grant rights to the LordOS name, the crown logo or Lumo, the mascot: see the [Trademark and brand policy](/legal/trademark/).
+The MIT license covers the code. It doesn't grant rights to the LordOS name, the crown logo or Alma, the mascot: see the [Trademark and brand policy](/legal/trademark/).
 
 ## Third-party components bundled with LordOS
 

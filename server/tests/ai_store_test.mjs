@@ -1,10 +1,10 @@
 // ai_store_test.mjs — Settings → Artificial intelligence (sdk/aistore.js): the entries of each capability from what is
-// installed, Lumo's pieces and pose, the search and its filters with counts, the capability cards, the Voice page's
+// installed, Alma's pieces and pose, the search and its filters with counts, the capability cards, the Voice page's
 // cards, Tesseract's languages and packages, and the space the models take. node server/tests/ai_store_test.mjs
 import {
   EAR_PICK, earInUse, earPackageOk,
   CAPS, PIECES, FUNCTIONS, LEVELS, EAR_MODELS, IMAGE_MODELS, OCR_LANGS, OCR_BASE, AI_FILTERS, ocrPackageOk, tessCodes, ocrLangs, brainEntries,
-  voiceEntries, voicePage, eyeEntries, earEntries, imageEntries, imagePackageOk, pieceReady, lumoState, matchesQuery, filterEntries, filterCounts, groupByCap,
+  voiceEntries, voicePage, eyeEntries, earEntries, imageEntries, imagePackageOk, pieceReady, almaState, matchesQuery, filterEntries, filterCounts, groupByCap,
   capCard, modelBytes, sortForPage, CAP_COLOR, CAP_ICON, matchFunctions, llmFunctions, llmTryReady, BRAIN_BACKENDS, brainBackend, brainWhere, brainThreads, brainThreadsAuto, brainCores,
 } from '../../sdk/aistore.js';
 import { LLM_MODELS } from '../../sdk/llmcatalog.js';
@@ -108,23 +108,23 @@ eq('img: an unknown id changes nothing', imageEntries(['x8', null]).map((e) => e
 eq('img: x4 recommended', imageEntries().filter((e) => e.recommended).map((e) => e.id), ['img:esrgan-x4']);
 eq('img: its package on the entry', imageEntries()[1].package, 'lordos-ai-esrgan-x4-anime');
 
-// ---- Lumo ----
+// ---- Alma ----
 const all = (b = brainNone, v = voiceEntries(VOICE_LANGS, emptyScan()), e = eyeEntries(false, []), ear = []) => [...b, ...earEntries(ear), ...v, ...e, ...imageEntries()];
-eq('nothing installed, Hands on: only the Hands', lumoState(all(), { handsOn: true }).ready, 1);
-eq('Hands off: not ✓ (BUG-3 of the 0.8.9.6.2 QA)', lumoState(all()).ready, 0);
+eq('nothing installed, Hands on: only the Hands', almaState(all(), { handsOn: true }).ready, 1);
+eq('Hands off: not ✓ (BUG-3 of the 0.8.9.6.2 QA)', almaState(all()).ready, 0);
 yes('Hands off: the piece is not ready', !pieceReady('hands', all()) && pieceReady('hands', all(), { handsOn: true }));
-eq('nothing installed: asleep', lumoState(all()).pose, 'sleep');
-eq('nothing installed: what to download', lumoState(all(), { handsOn: true }).missing, ['ear', 'brain', 'voice', 'eyes']);
-eq('… and Hands to turn on when off', lumoState(all()).missing, ['ear', 'brain', 'voice', 'eyes', 'hands']);
+eq('nothing installed: asleep', almaState(all()).pose, 'sleep');
+eq('nothing installed: what to download', almaState(all(), { handsOn: true }).missing, ['ear', 'brain', 'voice', 'eyes']);
+eq('… and Hands to turn on when off', almaState(all()).missing, ['ear', 'brain', 'voice', 'eyes', 'hands']);
 yes('the brain needs a model and the engine', !pieceReady('brain', all(brainEntries(LLM_MODELS, { available: false, models: [{ id: 'qwen3-1.7b' }] }, null))));
 yes('… both installed', pieceReady('brain', all(brainOne)));
-const full = lumoState(all(brainOne, voices, eyes), { handsOn: true });
+const full = almaState(all(brainOne, voices, eyes), { handsOn: true });
 eq('everything but the Ear installed, Hands on: 4 of 5, asleep', [full.ready, full.total, full.pose], [4, 5, 'sleep']);
 eq('… the Ear to download', full.missing, ['ear']);
 eq('… talking needs the Ear', full.canTalk, false);
-const whole = lumoState(all(brainOne, voices, eyes, ['whisper-small']), { handsOn: true });
+const whole = almaState(all(brainOne, voices, eyes, ['whisper-small']), { handsOn: true });
 eq('with a Whisper model: 5 of 5, waving, talking', [whole.ready, whole.pose, whole.canTalk], [5, 'wave', true]);
-eq('… Hands off: 4 of 5, asleep', [lumoState(all(brainOne, voices, eyes, ['whisper-small'])).ready, lumoState(all(brainOne, voices, eyes, ['whisper-small'])).pose], [4, 'sleep']);
+eq('… Hands off: 4 of 5, asleep', [almaState(all(brainOne, voices, eyes, ['whisper-small'])).ready, almaState(all(brainOne, voices, eyes, ['whisper-small'])).pose], [4, 'sleep']);
 eq('nothing is coming soon any more', full.pieces.filter((p) => p.soon).map((p) => p.id), []);
 yes('the Hands are ready only when on', pieceReady('hands', all(), { handsOn: true }) && !pieceReady('hands', all(), { handsOn: false }));
 yes('the Ear is ready with a model', pieceReady('ear', all(brainOne, voices, eyes, ['whisper-base'])) && !pieceReady('ear', all(brainOne, voices, eyes)));
@@ -153,8 +153,8 @@ eq('card: ear is no longer coming soon', capCard('ear', list).soon, false);
 eq('card: ear counts what is installed', capCard('ear', earEntries(['whisper-base'])), { cap: 'ear', count: 3, installed: 1, soon: false });
 eq('card: img is no longer coming soon', capCard('img', list).soon, false);
 eq('card: img counts what is installed', capCard('img', [...list.filter((e) => e.cap !== 'img'), ...imageEntries(['x4plus'])]), { cap: 'img', count: 2, installed: 1, soon: false });
-yes('Image never counts for Lumo\'s pieces', JSON.stringify(lumoState(all(brainOne, voices, eyes), { handsOn: true }))
-  === JSON.stringify(lumoState([...all(brainOne, voices, eyes).filter((e) => e.cap !== 'img'), ...imageEntries(['x4plus', 'x4plus-anime'])], { handsOn: true })));
+yes('Image never counts for Alma\'s pieces', JSON.stringify(almaState(all(brainOne, voices, eyes), { handsOn: true }))
+  === JSON.stringify(almaState([...all(brainOne, voices, eyes).filter((e) => e.cap !== 'img'), ...imageEntries(['x4plus', 'x4plus-anime'])], { handsOn: true })));
 eq('sort: in use, recommended, installed, the rest', sortForPage([
   { id: 'a', state: 'cloud' }, { id: 'b', state: 'installed' }, { id: 'c', recommended: true, state: 'cloud' }, { id: 'd', inUse: true, state: 'installed' },
 ]).map((e) => e.id), ['d', 'c', 'b', 'a']);

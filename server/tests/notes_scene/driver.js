@@ -67,7 +67,7 @@
     const nw2 = winOf('notes')[0];
     step('the list shows the notes, a linked note folder left out', has('Welcome') && has('Hostile links') && has('ملاحظة') && !has('Linked'));
     step('reading view: headings, the table, the task list', has('Lists') && has(T.toc || 'Contents') && has('first'));
-    step('the PNG attachment is drawn in the note (no [alt] placeholder)', !has('[lumo]'));
+    step('the PNG attachment is drawn in the note (no [alt] placeholder)', !has('[alma]'));
     await shot('window-reading');
     // links: each attachment opens alone, in its app; Files never opens on the note's folder
     const txt = await opens('notes.txt');

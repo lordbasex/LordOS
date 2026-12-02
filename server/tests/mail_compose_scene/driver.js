@@ -132,7 +132,7 @@
     step('a right click on the word offers its suggestions', has(es ? /^recibo$/ : /^receive$/), line ? 'menu' : 'no line');
     await shot('compose-spelling');
     await key('Escape');
-    // (0.8.9.6.4) ✨ Create with Lumo for a signature, through an isolated app's lord.writing (stubbed here with the
+    // (0.8.9.6.4) ✨ Create with Alma for a signature, through an isolated app's lord.writing (stubbed here with the
     // broker's shapes: appMode, ready(), start/peek/take/cancel), so the SDK's app-mode path is the one drawn
     const real = lord.writing;
     let reads = 0;
@@ -149,15 +149,15 @@
     const spark = textId('✨', true);
     if (spark) click(spark);
     await sleep(1200);
-    step('the Create with Lumo sheet', !!textId(`✨ ${tm('sig.lumo.title')}`, true));
+    step('the Create with Alma sheet', !!textId(`✨ ${tm('sig.alma.title')}`, true));
     // the name comes from the account (Ana Pérez); the role and company typed
     await key('Tab'); await type('Project Lead');
     await key('Tab'); await type('Nimbus Networks');
-    const create = textId(tm('sig.lumo.create'), true);
+    const create = textId(tm('sig.alma.create'), true);
     if (create) click(create);
     await sleep(2500);
-    step('Lumo wrote a signature to use', has(/Project Lead · Nimbus Networks/) && !!textId(tm('sig.lumo.use'), true));
-    await shot('signature-lumo');
+    step('Alma wrote a signature to use', has(/Project Lead · Nimbus Networks/) && !!textId(tm('sig.alma.use'), true));
+    await shot('signature-alma');
     lord.writing = real;
     log('done');
   })();

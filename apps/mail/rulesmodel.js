@@ -112,7 +112,7 @@ export function moveRule(cfg, id, delta) {
   return { ...cfg, rules: next };
 }
 
-// ---- a rule in plain words (Lumo's "create rule", and the Rules section's "Write it in words") ----
+// ---- a rule in plain words (Alma's "create rule", and the Rules section's "Write it in words") ----
 //
 // "regla: cuando llegue correo de facturas@luz.com, movelo a Facturas"
 // "rule: mail from @newsletter.com goes to Junk"
@@ -181,7 +181,7 @@ export function parseRuleWords(text) {
   return ruleOk({ ...rule, id: 'r0' }) ? { rule } : { error: 'unclear' };
 }
 
-// one line that says what a rule does, from the t() strings the caller passes (Settings and Lumo's card)
+// one line that says what a rule does, from the t() strings the caller passes (Settings and Alma's card)
 export function describeRule(r, t) {
   const cond = (c) => (c.field === 'att' || c.field === 'list' ? t(`mail.rules.field.${c.field}`)
     : `${t(`mail.rules.field.${c.field}`)} ${t(`mail.rules.op.${c.op || 'contains'}`)} “${c.value}”`);

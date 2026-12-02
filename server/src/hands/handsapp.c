@@ -14,9 +14,9 @@ typedef struct { const char *app; int where; const Kind *kinds; int n; double to
 #define WHY     "why:offline|auth|cert|not-found|refused|too-large|timeout|error"
 #define ROLE    "inbox|sent|drafts|trash|junk|archive|all|flagged|other"
 #define ACCT    "acct:#63"
-/* who caused it: the app says person, rule or lumo (or nothing when it can't tell); `hands` is lord-server's own word,
+/* who caused it: the app says person, rule or alma (or nothing when it can't tell); `hands` is lord-server's own word,
  * stamped in handsapp_emit when an AI agent's input is the last input, and refused from an app */
-#define BY      "by:person|rule|lumo|hands"
+#define BY      "by:person|rule|alma|hands"
 
 /* Mail (apps/mail/handsevents.js, handseventsmodel.js). An account is its place in the list (0 the first), never its
  * address; a folder is its role, never its name; a message has no id here. */
@@ -49,9 +49,9 @@ static const Kind MAIL[] = {
     { "send-undone",      BY },
     { "message-sent",     ACCT " " BY },
     { "send-failed",      WHY " " BY },
-    { "dialog-opened",    "id:palette|attachments|later|labels|link|lumo-inbox|lumo-panel|lumo-label|other" },
+    { "dialog-opened",    "id:palette|attachments|later|labels|link|alma-inbox|alma-panel|alma-label|other" },
     { "dialog-closed",    "" },
-    { "settings-page",    "page:general|appearance|notifications|shortcuts|reading|composing|signatures|templates|spelling|sorting|labels|lumo" },
+    { "settings-page",    "page:general|appearance|notifications|shortcuts|reading|composing|signatures|templates|spelling|sorting|labels|alma" },
 };
 
 /* Files (apps/files/index.jsx, ops.js): a folder is told by the kind of place it is and how many entries it shows, never
@@ -154,7 +154,7 @@ int handsapp_check(int where, const char *app, const char *kind, const char *det
 }
 
 /* An AI agent's input is the last input: what this kind says was caused is the agent's. "by=person" becomes "by=hands",
- * and a kind that tells who but came without it gets "by=hands"; a rule's or Lumo's own work keeps its word. → the detail
+ * and a kind that tells who but came without it gets "by=hands"; a rule's or Alma's own work keeps its word. → the detail
  * to record (out, or the one given), NULL when it doesn't fit */
 static const char *stamp(const Kind *k, const char *detail, char *out, size_t n) {
     size_t wn = 0, vn = 0;

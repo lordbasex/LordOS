@@ -2,7 +2,7 @@
  * and tests/mail_test.c. No I/O, no locks.
  *
  * The rules live in Mail's accounts file ("rules": [ … ], display data, no secret), written by the person in Settings →
- * Rules or by Lumo's "create rule" card (apps/mail/rulesmodel.js; the person saves it). A rule:
+ * Rules or by Alma's "create rule" card (apps/mail/rulesmodel.js; the person saves it). A rule:
  *
  *   { "id":"r1", "name":"…", "on":true, "acct":"" (every account) | "<id>",
  *     "when":["new","manual"], "match":"all"|"any",

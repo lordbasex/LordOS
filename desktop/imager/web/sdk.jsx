@@ -1,6 +1,6 @@
 // sdk.jsx — the few parts of @lordos/sdk the imager's UI uses, for a browser view (the Tauri app's
 // window). The shared UI (apps/imager) is built against this module instead of LordOS's engine:
-// View, Text, Image, ScrollView, TextInput, Button, Toggle, Segmented, SearchField, Lumo,
+// View, Text, Image, ScrollView, TextInput, Button, Toggle, Segmented, SearchField, Alma,
 // LordOSLogo, useTheme, useLocale, t, tOptional, formatDate, formatNumber, createStore, useStore,
 // useKeyboard, typeScale, spacing. Styles are LordOS's (React Native-like objects, arrays of them)
 // turned into CSS; colors and sizes are Flow's (themes/default/tokens.js). docs/IMAGER.md.
@@ -192,11 +192,11 @@ export function SearchField(props) { return h(TextInput, props); }
 // The same 3D renders as the OS (sdk/mascot.js, tools/gen-mascot.py); the browser picks by its own pixel ratio:
 // the 128 px render up to 128 px, the 256 px one on a 2x screen (build-web.mjs copies both).
 const POSES = new Set(['wave', 'shield', 'celebrate', 'confused', 'sleep', 'run']);
-export function Lumo({ pose = 'confused', size = 96, alt, style }) {
+export function Alma({ pose = 'confused', size = 96, alt, style }) {
   const p = POSES.has(pose) ? pose : 'confused';
   const one = size <= 128 ? 128 : 256;
   return h('img', {
-    src: src(`asset:mascot/lumo-${p}-${one}.png`), srcSet: `${src(`asset:mascot/lumo-${p}-${one}.png`)} 1x, ${src(`asset:mascot/lumo-${p}-256.png`)} 2x`,
+    src: src(`asset:mascot/alma-${p}-${one}.png`), srcSet: `${src(`asset:mascot/alma-${p}-${one}.png`)} 1x, ${src(`asset:mascot/alma-${p}-256.png`)} 2x`,
     alt: alt || t(`mascot.${p}`), draggable: false,
     style: css([{ width: size, height: size }, style], { display: 'block', objectFit: 'contain', flexShrink: 0 }),
   });

@@ -1,4 +1,4 @@
-/* lordosmcp.c — lordos-mcp: an MCP server (stdio) that lets an AI agent (Claude Code, later Lumo's own agent) use the
+/* lordosmcp.c — lordos-mcp: an MCP server (stdio) that lets an AI agent (Claude Code, later Alma's own agent) use the
  * LordOS desktop, as Claude in Chrome lets it use a browser (docs/HANDS.md). Approved by the maintainer on 2026-11-26.
  * Installed as /usr/lib/lordos/bin/lordos-mcp, /usr/bin/lordos-mcp a link to it.
  *

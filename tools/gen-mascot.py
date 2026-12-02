@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-# gen-mascot.py — Lumo, the LordOS mascot: the runtime PNGs the UI draws, made from the 3D masters.
+# gen-mascot.py — Alma, the LordOS mascot: the runtime PNGs the UI draws, made from the 3D masters.
 #
 #   python3 tools/gen-mascot.py                 write assets/mascot/*.png from the 1024 px masters
-#   python3 tools/gen-mascot.py --import DIR    first copy new masters from DIR (lumo-<name>-{512,1024}.png),
+#   python3 tools/gen-mascot.py --import DIR    first copy new masters from DIR (alma-<name>-{512,1024}.png),
 #                                               recompressed losslessly, into assets/brand/mascot/png/
 #   python3 tools/gen-mascot.py --check         only verify that assets/mascot/ is what the masters give (make test)
 #   python3 tools/gen-mascot.py --preview OUT   also write a sheet of every render on a dark and a light background
 #
-# The masters (assets/brand/mascot/png/lumo-<name>-{512,1024}.png) are the 3D Lumo approved for 0.8.9.6.2:
+# The masters (assets/brand/mascot/png/alma-<name>-{512,1024}.png) are the 3D Alma approved for 0.8.9.6.2:
 # AI-generated raster art (no vector, model or rig), RGBA with a real transparent background. They are the
 # source of truth and are never edited here; 1024 is the high-quality master, 512 the standard one.
 #
@@ -20,8 +20,8 @@
 # The avatar has a second, tighter render ("avatar-small", up to 40 px): the same picture cropped to the head
 # and the top of the cape, without the transparent margin, so the face is as big as the box allows.
 #
-# Which file the UI draws for a size and a display scale is decided by sdk/mascot.js (lumoSource); the sizes
-# here are the ones it can choose from. See docs/LORDOS-BRAND.md ("Lumo") and docs/brand/README.md.
+# Which file the UI draws for a size and a display scale is decided by sdk/mascot.js (almaSource); the sizes
+# here are the ones it can choose from. See docs/LORDOS-BRAND.md ("Alma") and docs/brand/README.md.
 # Needs Pillow and NumPy (apt install python3-pil python3-numpy).
 import io, os, sys
 
@@ -46,9 +46,9 @@ AVATAR_SMALL_CROP = (80, 40, 944, 904)
 
 
 def load(name):
-    im = Image.open(os.path.join(MASTERS, f'lumo-{name}-1024.png'))
+    im = Image.open(os.path.join(MASTERS, f'alma-{name}-1024.png'))
     if im.mode != 'RGBA' or im.size != (1024, 1024):
-        sys.exit(f'lumo-{name}-1024.png: expected a 1024 x 1024 RGBA PNG, got {im.mode} {im.size}')
+        sys.exit(f'alma-{name}-1024.png: expected a 1024 x 1024 RGBA PNG, got {im.mode} {im.size}')
     return im
 
 
@@ -81,16 +81,16 @@ def renders():
     for name, sizes in UI_SIZES.items():
         src = load('avatar').crop(AVATAR_SMALL_CROP) if name == 'avatar-small' else load(name)
         for px in sizes:
-            out[f'lumo-{name}-{px}.png'] = png_bytes(resize(src, px))
+            out[f'alma-{name}-{px}.png'] = png_bytes(resize(src, px))
     return out
 
 
 def import_masters(src_dir):
-    """Copy lumo-<name>-{512,1024}.png from src_dir, recompressed losslessly (pixels and alpha unchanged)."""
+    """Copy alma-<name>-{512,1024}.png from src_dir, recompressed losslessly (pixels and alpha unchanged)."""
     os.makedirs(MASTERS, exist_ok=True)
     for name in NAMES:
         for px in (512, 1024):
-            f = f'lumo-{name}-{px}.png'
+            f = f'alma-{name}-{px}.png'
             im = Image.open(os.path.join(src_dir, f))
             im.load()
             if im.mode != 'RGBA' or im.size != (px, px):

@@ -1,7 +1,7 @@
 # Hands: an AI agent uses the LordOS desktop (since 0.8.9.6.2)
 
 **Hands** (Manos) lets an AI agent use the LordOS desktop the way **Claude in Chrome** lets Claude use a browser: it
-reads the windows, clicks, types, scrolls and takes screenshots. It is for **Claude Code** today and for **Lumo**'s own
+reads the windows, clicks, types, scrolls and takes screenshots. It is for **Claude Code** today and for **Alma**'s own
 agent later. The maintainer approved the design on 2026-11-26 (AGENTS.md).
 
 LordOS's desktop is drawn by lord-server from React. Every button, field, menu and list row is a node in a tree that
@@ -412,7 +412,7 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
 | `approve` | yes | yes | LordOS asks the person; anything but a yes is a no (`approval`) |
 | `full` | yes | yes | yes, without asking |
 
-- **The ceiling is the person's**, per kind of agent (Claude Code, Lumo, other programs), in Settings → Artificial
+- **The ceiling is the person's**, per kind of agent (Claude Code, Alma, other programs), in Settings → Artificial
   intelligence → Hands. Every ceiling starts at `approve`, which is what an agent could do before levels, less one thing:
   typing into a terminal now asks first. Claude Code may be given `full`.
 - **A connection may ask for less, never more**: `SetLevel` (`lordos-mcp --level readonly|safe|approve|full`, or
@@ -497,7 +497,7 @@ One line per agent call that reached the policy, written by lord-server through 
 step 4 of the plan feeds on the same lines):
 
     2026-12-02T09:48:02Z claude full pointer left_click danger app=settings button "Delete account" final person-only ok
-    2026-12-02T09:48:05Z lumo approve type danger app=terminal terminal terminal refused approval approval
+    2026-12-02T09:48:05Z alma approve type danger app=terminal terminal terminal refused approval approval
 
 `<UTC time> <kind of agent> <level> <call> [<pointer action>] <risk> [app=<id>] [<role> ["<name>"]] [terminal] [final]
 [person-only] [approved] <result> [<refusal word> <kind>]`. Closed words and numbers, the target window's app id, the
@@ -528,7 +528,7 @@ any other: let through, it leaves no line (reading can't push the lines that mat
 
 ### What levels don't cover
 
-- **Who the agent is**: a name gives a connection its kind (and with it Claude's or Lumo's ceiling) only when the
+- **Who the agent is**: a name gives a connection its kind (and with it Claude's or Alma's ceiling) only when the
   connection presents the token of the person's grant from the installed `lordos-mcp` ("Staying on"). Any other
   connection is of the kind `other` whatever it calls itself, and asks the person. The token is a file of the person's
   account: a program that already runs there can read it and present it under any name.
@@ -618,7 +618,7 @@ a wrong one, another program presenting the right one) asks the person with the 
 
 **The kind is what lord-server verified, never the name on the wire.** A token connection is `claude` only when the
 program that started `lordos-mcp` (its parent process, read from `/proc`) is a file named exactly `claude`; nothing
-gives `lumo` yet (Lumo will be lord-server's own client, vouched for there); everything else, and every connection
+gives `alma` yet (Alma will be lord-server's own client, vouched for there); everything else, and every connection
 without the token, is `other`. The name a connection reports ("Claude Code") is a label shown to the person and picks
 no ceiling. For every connection lord-server reads the program, its parent program and its controlling terminal,
 shows them in Settings → AI → Hands (the parent's whole path, so the person sees where that "claude" really is) and,
@@ -682,7 +682,7 @@ complement the tree and never replace it: an event says that something happened,
 | Source | Kind | Detail | Told by |
 |---|---|---|---|
 | `hands` | `on` | | `hands_serve` |
-| `hands` | `agent-connected`, `agent-left` | `agent=claude\|lumo\|other` | the person's Allow, the connection's end |
+| `hands` | `agent-connected`, `agent-left` | `agent=claude\|alma\|other` | the person's Allow, the connection's end |
 | `hands` | `stopped` | `why=stop\|panic\|locked\|off\|failed` | `hands_stop` |
 | `hands` | `level-changed` | `agent=…,level=readonly\|safe\|approve\|full` | the person's change of a ceiling |
 | `hands` | `approval-asked` | `agent=…` | an `approve`-level call waits for the person |
@@ -974,12 +974,12 @@ vocabulary, per app, in one table (`server/src/hands/handsapp.c` `APPS`):
   one of the key's closed words. A sender, a subject, an address, a file or folder name, a server's error text or typed
   text has nowhere to go. `handsev_emit`'s alphabet (`[a-z0-9._:=,-]`) is checked after, as the last line.
 - **Who caused it** (`by`): a kind that reports a change someone caused has the key `by`, one of `person`, `rule`,
-  `lumo`, `hands`. The app says `person` (the person's own action), `rule` (Mail: an arrival rule, a snooze waking) or
-  `lumo` (Mail: Lumo's labelling and its commands), from the real code path, and leaves it out when it can't tell (a
+  `alma`, `hands`. The app says `person` (the person's own action), `rule` (Mail: an arrival rule, a snooze waking) or
+  `alma` (Mail: Alma's labelling and its commands), from the real code path, and leaves it out when it can't tell (a
   draft saved by itself, a compose window, a message the server took later). `hands` is never the app's to say: an app
   that sends `by=hands` is refused. lord-server stamps it: when an AI agent's input is the last input
   (`hands_agent_owns_input`, the same notion that refuses the person-only natives) `by=person` is recorded as
-  `by=hands`, and a kind that has `by` but came without it gets `by=hands`; `rule` and `lumo` keep their word. A closed
+  `by=hands`, and a kind that has `by` but came without it gets `by=hands`; `rule` and `alma` keep their word. A closed
   word, never an id. It is decided at the moment the event is told, so a change the person began that ends after the
   agent's next input is recorded as `hands`.
 - **Rate**: 20 events a second per app (40 at once); more are refused.
@@ -1024,9 +1024,9 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `send-undone` | `by` | a held or scheduled message was cancelled |
 | `message-sent` | `acct` 0–63; `by` | the server took the message |
 | `send-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error`; `by` | the message was not sent |
-| `dialog-opened` | `id` `palette`, `attachments`, `later`, `labels`, `link`, `lumo-inbox`, `lumo-panel`, `lumo-label`, `other` | a sheet of the main window opened |
+| `dialog-opened` | `id` `palette`, `attachments`, `later`, `labels`, `link`, `alma-inbox`, `alma-panel`, `alma-label`, `other` | a sheet of the main window opened |
 | `dialog-closed` | — | that sheet closed |
-| `settings-page` | `page` `general`, `appearance`, `notifications`, `shortcuts`, `reading`, `composing`, `signatures`, `templates`, `spelling`, `sorting`, `labels`, `lumo` | Mail's Settings shows this page |
+| `settings-page` | `page` `general`, `appearance`, `notifications`, `shortcuts`, `reading`, `composing`, `signatures`, `templates`, `spelling`, `sorting`, `labels`, `alma` | Mail's Settings shows this page |
 
 **Files** (`apps/files/index.jsx`, `ops.js`; an app in the desktop's process, through `lord.hands.appEvent`):
 

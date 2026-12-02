@@ -1,7 +1,7 @@
 /* hands.h — "Hands" (Manos): an AI agent uses the LordOS desktop through lord-server (docs/HANDS.md). Approved by the
  * maintainer on 2026-11-26 (AGENTS.md).
  *
- * The agent is a program of the person's own (Claude Code, Lumo) talking to the session's lord-server over the session
+ * The agent is a program of the person's own (Claude Code, Alma) talking to the session's lord-server over the session
  * bus (org.lordos.Hands1, ui/handsbus.c), most often through /usr/bin/lordos-mcp (cli/lordosmcp.c). lord-server never
  * runs a command for it. What it can do is a closed list (see HandsReq): read the windows and their UI tree, press,
  * type and scroll through lord-server's own input path, take a screenshot, open an app or a file through the shell's
@@ -185,7 +185,7 @@ const char *hands_refusal_kind(int rc, int why);
 int  hands_why_of(const char *word);             /* a refusal's word back to its HANDS_WHY_*; 0 unknown */
 /* the person's ceilings by the kind a client's name gives (Settings → AI → Hands; HANDS_L_APPROVE each until set): a
  * change applies at once to every connection of that kind */
-void hands_levels(int other, int claude, int lumo);
+void hands_levels(int other, int claude, int alma);
 int  hands_level_ceiling(int kind);
 /* the QA desktop (hands_qa): its ceiling for every client (HANDS_L_APPROVE), whether `approve` asks there (0: there is
  * no person, a danger call is approved as the grant itself is) and how long an approval waits (ms; 0 the default) */
@@ -299,7 +299,7 @@ int hands_clean_steps(const char *in, char *out, size_t n);
 void hands_pic_ring(uint8_t *rgb, int w, int h, double cx, double cy, double r);
 
 /* the clients' kinds, the only thing of a client's name that reaches a log line */
-enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_LUMO };
+enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_ALMA };
 const char *hands_kind_word(int kind);
 
 /* ---- pure checks (tests/hands_test.c, the fuzz) ---- */
@@ -307,7 +307,7 @@ const char *hands_kind_word(int kind);
 /* A client's shown name: printable UTF-8 with no control, bidi or format characters, spaces collapsed, at most
  * HANDS_NAME_MAX bytes cut on a character; into out (HANDS_NAME_MAX + 1). 0, or -1 nothing left. */
 int  hands_clean_name(const char *in, char *out, size_t n);
-int  hands_kind_of(const char *name);       /* "Claude Code" → HANDS_K_CLAUDE, "Lumo" → HANDS_K_LUMO */
+int  hands_kind_of(const char *name);       /* "Claude Code" → HANDS_K_CLAUDE, "Alma" → HANDS_K_ALMA */
 /* Valid UTF-8 of at most max bytes, no NUL, and no control characters but \n and \t (allow_lines) or none at all. */
 int  hands_text_ok(const char *s, size_t n, size_t max, int allow_lines);
 int  hands_ref_ok(const char *s);           /* "" or "ref_" and 1 to 9 digits */
@@ -517,7 +517,7 @@ void hands_admin_log(const char *action, int ok, int origin);
 unsigned long hands_ai_events(void);
 /* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","cursor":"shown"|"hidden"|"none","turn":null|{"bus","name",
  * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"},
- * "levels":{"other","claude","lumo"},"approve":null|{"id","bus","name","call","action","app","text","left"}} (a client also has "level")
+ * "levels":{"other","claude","alma"},"approve":null|{"id","bus","name","call","action","app","text","left"}} (a client also has "level")
  * for the shell */
 char *hands_status_json(void);
 

@@ -345,7 +345,7 @@ sh tools/upscale/fetch-ncnn.sh && make -C server build/lord-upscale build/upscal
 sh tools/upscale/build-model-debs.sh <work> <out> <YYYY.MM.DD>   # upstream's .pth (SHA-256 pinned), converted, checked
 tools/release/apt-repo.sh build staging <out>/lordos-ai-esrgan-x4_<YYYY.MM.DD>_all.deb <out>/lordos-ai-esrgan-x4-anime_<YYYY.MM.DD>_all.deb
 tools/release/apt-repo.sh publish staging && tools/release/apt-repo.sh verify staging
-# on the VM: Settings → AI → Image → Install for each (an administrator), Files → right-click a picture → ✨ Lumo →
+# on the VM: Settings → AI → Image → Install for each (an administrator), Files → right-click a picture → ✨ Alma →
 # Enhance image (×4); then the same three commands with live
 ```
 

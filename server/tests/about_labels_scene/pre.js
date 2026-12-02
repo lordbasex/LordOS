@@ -10,7 +10,7 @@
   // neutral names in the screenshots
   if (lord.system && lord.system.info) {
     const info = lord.system.info.bind(lord.system);
-    lord.system.info = (...a) => { const r = info(...a); return r && typeof r === 'object' ? { ...r, hostname: 'lordos', user: 'lumo' } : r; };
+    lord.system.info = (...a) => { const r = info(...a); return r && typeof r === 'object' ? { ...r, hostname: 'lordos', user: 'alma' } : r; };
   }
   globalThis.__appScene = { texts, parent };
 })();

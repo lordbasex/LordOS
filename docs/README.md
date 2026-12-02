@@ -17,7 +17,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [ROADMAP.md](ROADMAP.md) | Milestones, what is done and what comes next |
 | [DESKTOP-PARITY.md](DESKTOP-PARITY.md) | What KDE Plasma and GNOME have that LordOS still lacks, in phases by priority, with what needs approval |
 | [DESIGN.md](DESIGN.md) | Design guide for LordOS apps |
-| [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Lumo mascot |
+| [LORDOS-BRAND.md](LORDOS-BRAND.md) | Logo, colours, typography and the Alma mascot |
 
 ## Install and build
 
@@ -102,9 +102,9 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [MAIL.md](MAIL.md) | Mail, Calendar, Contacts and Reminders |
 | [CLOUD.md](CLOUD.md) | Cloud: the person's cloud storage accounts (rclone) in Files, Settings and Backups (0.8.8.5) |
 | [DATABASES.md](DATABASES.md) | Databases, the MySQL / MariaDB client: connections, structure, content, queries, import and export |
-| [HANDS.md](HANDS.md) | Hands: an AI agent (Claude Code, Lumo) uses the desktop through `lordos-mcp` and `org.lordos.Hands1`, with consent, a banner, Stop, the panic key, and the system layer and passwords out of reach; since 0.8.9.6.2 |
+| [HANDS.md](HANDS.md) | Hands: an AI agent (Claude Code, Alma) uses the desktop through `lordos-mcp` and `org.lordos.Hands1`, with consent, a banner, Stop, the panic key, and the system layer and passwords out of reach; since 0.8.9.6.2 |
 | [TEXT-INPUT-SECRET.md](TEXT-INPUT-SECRET.md) | Secret fields: a password typed into lord-server's own locked buffer, never into JavaScript (`lord.secret`, `<SecretField>`); what it guarantees and which fields still use `TextInput secure` |
-| [AI.md](AI.md) | Settings → Artificial intelligence: the store around Lumo (its pieces, the brain's functions, the models of each capability) |
+| [AI.md](AI.md) | Settings → Artificial intelligence: the store around Alma (its pieces, the brain's functions, the models of each capability) |
 | [VOICE.md](VOICE.md) | Text to speech without the internet (`lord-tts`): voice packages, reading aloud from the desktop |
 | [SENTINELA.md](SENTINELA.md) | Sentinela, the process guard: rules over the Monitor's process list, a local model (llama-server in its sandbox, no network) that explains alerts; since 0.8.9.6 |
 | [SPELLING.md](SPELLING.md) | Spell checking in LordOS's text fields: lord-spell (Hunspell in its sandbox), the frames, languages, the personal dictionary shared with lord-web; ✨ AI on selected text is in AI.md; since 0.8.9.6.2 |

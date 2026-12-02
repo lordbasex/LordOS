@@ -34,7 +34,7 @@
 
 typedef struct {
     int on;                     /* the person's switch */
-    int level[3];               /* HANDS_L_* by HANDS_K_* (other, claude, lumo) */
+    int level[3];               /* HANDS_L_* by HANDS_K_* (other, claude, alma) */
 } HandsGrant;
 
 typedef struct {
@@ -93,5 +93,5 @@ size_t handsgrant_peer_line(const HandsPeer *p, char *out, size_t n);
  * a bar, not a wall: a program of the same account that starts lordos-mcp and speaks to it gets what it gets. */
 int  handsgrant_program_ok(const char *proc, long pid, const char *self);
 /* the kind of a connection that presented the token: HANDS_K_CLAUDE when its parent's program file is named exactly
- * "claude", else HANDS_K_OTHER (never from the name it reports; nothing gives HANDS_K_LUMO yet) */
+ * "claude", else HANDS_K_OTHER (never from the name it reports; nothing gives HANDS_K_ALMA yet) */
 int  handsgrant_kind(const HandsPeer *p);

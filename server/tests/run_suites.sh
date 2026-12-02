@@ -179,7 +179,7 @@ EOF
         skip "thbrk_compare.sh" "libthai-dev and python3"
     fi
 
-    # Lumo's runtime renders (assets/mascot, what sdk/mascot.js draws) are the ones the 3D masters give (tools/gen-mascot.py)
+    # Alma's runtime renders (assets/mascot, what sdk/mascot.js draws) are the ones the 3D masters give (tools/gen-mascot.py)
     if ! have python3 || ! python3 -c 'import PIL, numpy' 2>/dev/null; then skip "gen-mascot --check" "python3 with Pillow and NumPy"
     else run "gen-mascot --check (assets/mascot)" python3 -I ../tools/gen-mascot.py --check; fi
 
@@ -742,11 +742,11 @@ EOF
     if have node; then run "mail-autocorrect-test (apps/mail/autocorrect.js)" node tests/mail_autocorrect_test.mjs; fi
     if have node; then run "mail-sig-model-test (apps/mail/sigmodel.js, schedulemodel.js)" node tests/mail_sig_model_test.mjs; fi
     if have node; then run "mail-ribbon-insert-test (apps/mail/quickpartsmodel.js, emojimodel.js: quick parts, emoji, the table grid)" node tests/mail_ribbon_insert_test.mjs; fi
-    if have node; then run "mail-siglumo-test (apps/mail/siglumomodel.js, Create with Lumo)" node tests/mail_siglumo_test.mjs; fi
+    if have node; then run "mail-sigalma-test (apps/mail/sigalmamodel.js, Create with Alma)" node tests/mail_sigalma_test.mjs; fi
     # Mail roadmap stage 1: profiles, the folder pane, the list's sections and Mail's view file
     if have node; then run "mail-profiles-model-test (sdk/mailprofilesmodel.js)" node tests/mail_profiles_model_test.mjs; fi
     if have node; then run "mail-pane-model-test (apps/mail/panemodel.js)" node tests/mail_pane_model_test.mjs; fi
-    if have node; then run "mail-labels-model-test (apps/mail/labelsmodel.js: labels, the message menu, Lumo's closed-list answer, spoken alerts)" node tests/mail_labels_model_test.mjs; fi
+    if have node; then run "mail-labels-model-test (apps/mail/labelsmodel.js: labels, the message menu, Alma's closed-list answer, spoken alerts)" node tests/mail_labels_model_test.mjs; fi
     if have node; then run "mail-recipient-model-test (apps/mail/recipientmodel.js: the typed address wins, a name that looks like an address is never shown)" node tests/mail_recipient_model_test.mjs; fi
     if have node; then run "mail-action-model-test (apps/mail/actionmodel.js: the message that takes the place of one that leaves, a refusal's words)" node tests/mail_action_model_test.mjs; fi
     if have node; then run "mail-list-model-test (apps/mail/listmodel.js)" node tests/mail_list_model_test.mjs; fi
@@ -755,8 +755,8 @@ EOF
     if have node; then run "mail-layout-model-test (apps/mail/layoutmodel.js: the panes' sizes, the layouts, the grid)" node tests/mail_layout_model_test.mjs; fi
     if have node; then run "mail-safety-model-test (apps/mail/safetymodel.js, scam warnings)" node tests/mail_safety_model_test.mjs; fi
     if have node; then run "mail-crypto-model-test (apps/mail/cryptomodel.js, signing and encrypting)" node tests/mail_crypto_model_test.mjs; fi
-    if have node; then run "mail-lumo-model-test (apps/mail/lumomodel.js, Lumo in Mail)" node tests/mail_lumo_model_test.mjs; fi
-    if have node; then run "mail-lumo-command-test (apps/mail/commandmodel.js, the Lumo command panel)" node tests/mail_lumo_command_test.mjs; fi
+    if have node; then run "mail-alma-model-test (apps/mail/almamodel.js, Alma in Mail)" node tests/mail_alma_model_test.mjs; fi
+    if have node; then run "mail-alma-command-test (apps/mail/commandmodel.js, the Alma command panel)" node tests/mail_alma_command_test.mjs; fi
     if have node; then run "mail-rules-model-test (apps/mail/rulesmodel.js, sdk/mailfocusmodel.js: rules, unsubscribe and focus mode)" node tests/mail_rules_model_test.mjs; fi
     if have node; then run "mail-tools-model-test (apps/mail/toolsmodel.js, Mail stage 7: screener, receipts, snooze, quick steps, palette)" node tests/mail_tools_model_test.mjs; fi
     if have node; then run "mail-merge-model-test (apps/mail/mergemodel.js, the ribbon's mail merge: CSV, placeholders, copies, the run)" node tests/mail_merge_model_test.mjs; fi
@@ -805,7 +805,7 @@ EOF
     run "wallpaper-admin-test (wallpaper-get keeps a picture as .jpg and a video as .mp4, wallpaper-remove, still cat:<id>, the shipped catalog)" build/wallpaper-admin-test
     if have node; then run "wallpaper-gallery-test (sdk/wallpapergallery.js, Settings → Wallpaper)" node tests/wallpaper_gallery_test.mjs; else skip "wallpaper-gallery-test" node; fi
     if have node; then run "ai-store-test (sdk/aistore.js, Settings → Artificial intelligence)" node tests/ai_store_test.mjs; else skip "ai-store-test" node; fi
-    if have node; then run "upscale-model-test (sdk/upscalemodel.js, Files' ✨ Lumo and Quick actions menu)" node tests/upscale_model_test.mjs; else skip "upscale-model-test" node; fi
+    if have node; then run "upscale-model-test (sdk/upscalemodel.js, Files' ✨ Alma and Quick actions menu)" node tests/upscale_model_test.mjs; else skip "upscale-model-test" node; fi
     if have node; then run "settings-search-test (apps/settings/searchmodel.js: AI by its functions, every page by its row labels, in every language)" node tests/settings_search_test.mjs; else skip "settings-search-test" node; fi
     if have node; then run "locale-dates-test (no toLocaleString() without a locale in apps, sdk, themes)" node tests/locale_dates_test.mjs; else skip "locale-dates-test" node; fi
     if have node; then run "admin-sync-test (sdk/adminsyncmodel.js: a mirrored setting's admin action once per choice, no retry storm)" node tests/admin_sync_test.mjs; else skip "admin-sync-test" node; fi
@@ -837,8 +837,8 @@ EOF
     if have node; then run "battery-policy-test (sdk/batterypolicy.js)" node tests/battery_policy_test.mjs; else skip "battery-policy-test" node; fi
     if have node; then run "sentinela-model-test (sdk/sentinelamodel.js, sdk/llmcatalog.js)" node tests/sentinela_model_test.mjs; else skip "sentinela-model-test" node; fi
     if have node; then run "sentinela-vm-test (sdk/sentinelavm.js: the machine rules)" node tests/sentinela_vm_test.mjs; else skip "sentinela-vm-test" node; fi
-    # (0.8.9.6) Investigate with Lumo: the facts, the strict answer, the evidence, a translation fenced as data
-    if have node; then run "sentinela-investigate-test (sdk/sentinelamodel.js: Investigate and Translate with Lumo)" node --no-warnings tests/sentinela_investigate_test.mjs; else skip "sentinela-investigate-test" node; fi
+    # (0.8.9.6) Investigate with Alma: the facts, the strict answer, the evidence, a translation fenced as data
+    if have node; then run "sentinela-investigate-test (sdk/sentinelamodel.js: Investigate and Translate with Alma)" node --no-warnings tests/sentinela_investigate_test.mjs; else skip "sentinela-investigate-test" node; fi
     # (0.8.9.6) Get Info's description: the sources' order, the language and the fallback to English
     if have node; then run "describe-model-test (sdk/describemodel.js)" node --no-warnings tests/describe_model_test.mjs; else skip "describe-model-test" node; fi
     if have node; then run "avatar-model-test (apps/settings/avatarmodel.js)" node tests/avatar_model_test.mjs; else skip "avatar-model-test" node; fi
@@ -1282,7 +1282,7 @@ EOF
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-freeze-scene (sdk/lists.jsx Table sight, apps/monitor/Processes.jsx)" node tests/menubar_test.mjs monitor_freeze_scene.mjs
     else skip "monitor-freeze-scene" "node and the repository's node_modules (npm install)"; fi
-    # (0.8.9.6) Get Info's Description and Investigate with Lumo: only on the click, the closed actions, Blocklist asks first
+    # (0.8.9.6) Get Info's Description and Investigate with Alma: only on the click, the closed actions, Blocklist asks first
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "monitor-describe-scene (apps/monitor/Describe.jsx)" node tests/menubar_test.mjs monitor_describe_scene.mjs
     else skip "monitor-describe-scene" "node and the repository's node_modules (npm install)"; fi

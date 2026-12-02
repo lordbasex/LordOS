@@ -627,7 +627,7 @@ static const char SCHEMA[] =
     "\"action\":{\"type\":\"string\",\"enum\":[\"end_block\",\"pause\",\"limit\",\"monitor\",\"ignore\"]}},"
     "\"required\":[\"verdict\",\"reason\",\"action\"],\"additionalProperties\":false}";
 
-/* (0.8.9.6) "Investigate with Lumo": what the program does, why it probably runs, a risk and one action of the closed list */
+/* (0.8.9.6) "Investigate with Alma": what the program does, why it probably runs, a risk and one action of the closed list */
 static const char SCHEMA_INVESTIGATE[] =
     "{\"type\":\"object\",\"properties\":{"
     "\"what\":{\"type\":\"string\",\"maxLength\":400},"

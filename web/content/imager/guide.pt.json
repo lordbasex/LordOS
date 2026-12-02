@@ -5,7 +5,7 @@
   "lead": "Grave o LordOS em um cartão SD ou pendrive a partir do seu computador e prepare o primeiro boot do Raspberry Pi 5. Tela por tela, em uns dez minutos.",
   "version": "Versão {v} · livre e de código aberto · não coleta nada",
   "alsoIn": "Já usa o LordOS? Está em Apps → Sistema.",
-  "hello": "Oi, eu sou o Lumo! Vou com você em cada tela.",
+  "hello": "Oi, eu sou o Alma! Vou com você em cada tela.",
   "heroAlt": "LordOS Imager: escolha o seu dispositivo",
   "needTitle": "O que você precisa",
   "need": [
@@ -22,7 +22,7 @@
   "videoFallback": "O seu navegador não consegue reproduzir este vídeo. Baixe-o:",
   "tocLabel": "Passos",
   "stepWord": "Passo",
-  "tipFrom": "A dica do Lumo",
+  "tipFrom": "A dica do Alma",
   "open": "Ver maior",
   "steps": [
     {
@@ -71,7 +71,7 @@
     },
     {
       "id": "done", "title": "Pronto!",
-      "text": "O Lumo comemora e mostra o que vem depois, com o nome exato da sua placa na rede e os comandos para o login remoto e a área de trabalho remota. Um som e uma notificação avisam que terminou.",
+      "text": "O Alma comemora e mostra o que vem depois, com o nome exato da sua placa na rede e os comandos para o login remoto e a área de trabalho remota. Um som e uma notificação avisam que terminou.",
       "shots": [["19-done", "Pronto: gravado, conferido e ejetado, com os próximos passos"]]
     },
     {

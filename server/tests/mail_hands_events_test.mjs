@@ -53,16 +53,16 @@ eq(R({ op: 'open', ok: true, data: { safety: { level: 'made-up' } } }), [{ kind:
 for (const op of ['list', 'search', 'folders', 'thread', 'attachment', 'key-list', 'crypto-create', 'rules-run', 'unknown']) eq(R({ op, args: { q: 'secret' }, ok: true, data: {} }), [], `nothing for ${op}`);
 eq(M.requestEvents(st, null), [], 'no request');
 
-// who caused it: only what the caller said, and only person, rule or lumo
+// who caused it: only what the caller said, and only person, rule or alma
 eq(R({ op: 'move', args: { acct: 'a1', uids: [1], to: 'Papelera' }, ok: true, by: 'person' })[0].detail, { count: 1, to: 'trash', by: 'person' }, 'the person moved it');
 eq(R({ op: 'move', args: { acct: 'a1', uids: [1], to: 'Junk' }, ok: true, by: 'rule' })[0].detail.by, 'rule', 'a rule moved it');
-eq(R({ op: 'flag', args: { uids: [1], add: ['label2'] }, ok: true, by: 'lumo' })[0].detail, { count: 1, as: 'labeled', by: 'lumo' }, 'Lumo labelled it');
-eq(R({ op: 'delete', args: { uids: [1] }, ok: false, code: 'offline', by: 'lumo' })[0].detail, { op: 'delete', why: 'offline', by: 'lumo' }, 'a refusal says whose it was');
+eq(R({ op: 'flag', args: { uids: [1], add: ['label2'] }, ok: true, by: 'alma' })[0].detail, { count: 1, as: 'labeled', by: 'alma' }, 'Alma labelled it');
+eq(R({ op: 'delete', args: { uids: [1] }, ok: false, code: 'offline', by: 'alma' })[0].detail, { op: 'delete', why: 'offline', by: 'alma' }, 'a refusal says whose it was');
 eq(R({ op: 'draft', args: {}, ok: true, by: 'person' }), [{ kind: 'draft-saved', detail: { by: 'person' } }], 'the person saved the draft');
 eq(R({ op: 'draft', args: {}, ok: true }), [{ kind: 'draft-saved' }], 'a save by itself: nobody named');
 eq(R({ op: 'send', args: {}, ok: true, data: {}, by: 'person' }), [{ kind: 'send-accepted', detail: { by: 'person' } }], 'the person sent it');
 eq(R({ op: 'sync', args: {}, ok: true, by: 'person' }), [{ kind: 'sync-requested', detail: { by: 'person' } }], 'the person asked for a sync');
-for (const by of ['hands', 'agent', 'Lumo', '3f2a9c1e-uuid', 7, {}, null]) eq(R({ op: 'delete', args: { uids: [1] }, ok: true, by })[0].detail, { count: 1 }, `not the app's to say: ${JSON.stringify(by)}`);
+for (const by of ['hands', 'agent', 'Alma', '3f2a9c1e-uuid', 7, {}, null]) eq(R({ op: 'delete', args: { uids: [1] }, ok: true, by })[0].detail, { count: 1 }, `not the app's to say: ${JSON.stringify(by)}`);
 eq(M.requestEvents(st, { op: 'open', ok: true, data: {}, by: 'person' })[0].detail, { attachments: 0 }, 'opening a message has no author');
 
 // lord-maild's events
@@ -96,9 +96,9 @@ eq(L({ kind: 'folder' }, undefined).detail.count, 0, 'no total: zero');
 
 eq(M.sheetId(null), '', 'no sheet');
 for (const s of ['setup', 'accounts', { setup: 'dav' }, { accounts: 'a1' }, { accounts: '', confirm: true }, { password: 'a1' }, { signin: 'a1' }, { cert: {} }]) eq(M.sheetId(s), '', `a sheet of the person's own is not told: ${JSON.stringify(s)}`);
-eq(['palette', 'attachments', 'later', 'lumoInbox', 'lumoPanel'].map(M.sheetId), ['palette', 'attachments', 'later', 'lumo-inbox', 'lumo-panel'], 'the named sheets');
-eq([{ link: { h: 'https://example.com/secret' } }, { menu: 'labels' }, { lumoLabel: [{}] }, { something: 1 }, 'new-one'].map(M.sheetId), ['link', 'labels', 'lumo-label', 'other', 'other'], 'the object sheets');
-for (const id of ['palette', 'attachments', 'later', 'lumo-inbox', 'lumo-panel', 'link', 'labels', 'lumo-label', 'other']) all.push({ kind: 'dialog-opened', detail: { id } });
+eq(['palette', 'attachments', 'later', 'almaInbox', 'almaPanel'].map(M.sheetId), ['palette', 'attachments', 'later', 'alma-inbox', 'alma-panel'], 'the named sheets');
+eq([{ link: { h: 'https://example.com/secret' } }, { menu: 'labels' }, { almaLabel: [{}] }, { something: 1 }, 'new-one'].map(M.sheetId), ['link', 'labels', 'alma-label', 'other', 'other'], 'the object sheets');
+for (const id of ['palette', 'attachments', 'later', 'alma-inbox', 'alma-panel', 'link', 'labels', 'alma-label', 'other']) all.push({ kind: 'dialog-opened', detail: { id } });
 all.push({ kind: 'dialog-closed' }, { kind: 'compose-closed' }, { kind: 'list-failed', detail: { why: M.whyOf('offline') } }, { kind: 'open-failed', detail: { why: M.whyOf('x') } });
 
 eq(M.settingsEvent('labels', false), { kind: 'settings-page', detail: { page: 'labels' } }, 'a Settings page');

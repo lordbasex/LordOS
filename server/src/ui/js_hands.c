@@ -24,14 +24,14 @@
  *   lord.hands.cursor(root, ring)  the agent cursor's nodes (sdk/handscursor.js), built once by the shell: lord-server
  *                                  moves them (hands/handscur.h); refused unless they are where the cursor's layer must be
  *
- *   lord.hands.confirm(on, other, claude, lumo)  (step 3, hands/handsgrant.h) Settings → AI → Hands: the person asks for
+ *   lord.hands.confirm(on, other, claude, alma)  (step 3, hands/handsgrant.h) Settings → AI → Hands: the person asks for
  *                                  Hands on or off for good and the ceiling of each kind of agent ('readonly', 'safe',
  *                                  'approve', 'full'). Nothing changes yet: the shell locks the screen and the change is
  *                                  applied when lord-sessiond says the password was verified there. 0 waiting, -1 a bad
  *                                  level, -2 no login screen to confirm on, -3 nothing would change. The person's only
  *                                  (hands_native_guard "hands.confirm", and refused here under an agent's input)
  *   lord.hands.confirmCancel()     forgets the change that waits
- *   status().persist               {on, lockable, levels: {other, claude, lumo}, pending: null | {on, levels, left}}
+ *   status().persist               {on, lockable, levels: {other, claude, alma}, pending: null | {on, levels, left}}
  *   lord.hands.serve(true) is refused where a login screen can confirm and the grant is off: there Hands is turned on
  *   only by a confirmed change. serve(false) pauses it for this session (as the panic key does); the grant stays.
  *   lord.hands.approve(id, yes)    the approval prompt's answer (level approve): the person's only, refused like resume
@@ -159,7 +159,7 @@ static JSValue levels_obj(JSContext *c, const HandsGrant *g) {
     JSValue l = JS_NewObject(c);
     JS_SetPropertyStr(c, l, "other", JS_NewString(c, hands_level_word(g->level[HANDS_K_OTHER])));
     JS_SetPropertyStr(c, l, "claude", JS_NewString(c, hands_level_word(g->level[HANDS_K_CLAUDE])));
-    JS_SetPropertyStr(c, l, "lumo", JS_NewString(c, hands_level_word(g->level[HANDS_K_LUMO])));
+    JS_SetPropertyStr(c, l, "alma", JS_NewString(c, hands_level_word(g->level[HANDS_K_ALMA])));
     return l;
 }
 
@@ -245,7 +245,7 @@ static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (hands_qa_mode() || argc < 4) return JS_NewInt32(c, -2);
     if (verify_id > 0) return JS_NewInt32(c, -5);       /* a password is being checked for the change shown: not now */
     HandsGrant w = { JS_ToBool(c, argv[0]) > 0, { 0, 0, 0 } };
-    static const int at[3] = { HANDS_K_OTHER, HANDS_K_CLAUDE, HANDS_K_LUMO };
+    static const int at[3] = { HANDS_K_OTHER, HANDS_K_CLAUDE, HANDS_K_ALMA };
     for (int i = 0; i < 3; i++) {
         const char *s = JS_IsString(argv[1 + i]) ? JS_ToCString(c, argv[1 + i]) : NULL;
         w.level[at[i]] = s ? hands_level_of(s) : 0;

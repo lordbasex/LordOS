@@ -100,7 +100,7 @@ function RuleSheet({ rule, folders, accounts, onSave, onClose }) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Button small label={t('mail.rules.test')} disabled={!ok} onClick={runTest} />
         {test?.busy ? <Spinner size={13} /> : null}
-        {test && !test.busy ? <Text style={{ flex: 1, ...dim(th) }}>{test.error ? t('mail.lumo.failed') : t('mail.rules.tested', { count: test.count })}</Text> : null}
+        {test && !test.busy ? <Text style={{ flex: 1, ...dim(th) }}>{test.error ? t('mail.alma.failed') : t('mail.rules.tested', { count: test.count })}</Text> : null}
       </View>
       {test?.items?.length ? (
         <View style={{ gap: 2 }}>
@@ -178,7 +178,7 @@ export function Rules() {
         <Button handsDeny label={t('mail.rules.new')} onClick={() => setEdit(newRule(list))} />
         <Button handsDeny label={t('mail.rules.runNow')} disabled={!list.some((r) => r.on !== false && (r.when || []).includes('manual'))} onClick={() => runNow()} />
         {ran?.busy ? <Spinner size={13} /> : null}
-        {ran && !ran.busy ? <Text style={dim(th)}>{ran.error ? t('mail.lumo.failed') : t('mail.rules.ran', { count: ran.count })}</Text> : null}
+        {ran && !ran.busy ? <Text style={dim(th)}>{ran.error ? t('mail.alma.failed') : t('mail.rules.ran', { count: ran.count })}</Text> : null}
       </View>
       <GroupBox title={t('mail.rules.words')} footer={wordsErr || t('mail.rules.wordsHint')}>
         <View style={{ flexDirection: 'row', gap: 6 }}>

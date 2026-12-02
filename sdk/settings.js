@@ -22,7 +22,7 @@ const DEFAULTS = {
   motionBattery: 'pause',  // on battery: 'pause' | 'lower' (15 fps, pause at 20 %) | 'keep'; new key, no migration
   motionCacheMb: 1024,   // GPU memory for the loop cache (docs/MOVING-WALLPAPERS.md), 0 off; new key, no migration
   wallpaperImages: [],   // the user's own pictures, newest first: ids 'image:<name>' (sdk/wallpapers.js)
-  wallpaper: null,       // 0.8.9: null = the theme's default (Lumo Celestial; Workspaces: Cyberpunk City HD's panorama),
+  wallpaper: null,       // 0.8.9: null = the theme's default (Alma Celestial; Workspaces: Cyberpunk City HD's panorama),
                          // migration 5. 0.8.2–0.8.8: 'lumo-celestial' saved for everyone; before: 'aurora', still available
   slideshow: null,       // 0.8.9, Settings → Wallpaper in Workspaces: { on, category, every, perDisplay } (sdk/slideshowmodel.js); new key, no migration
   weather: { on: false },  // { on, unit, city }: city is the default (0.8.9.1: each widget has its own, opts.city; weathermodel.js)
@@ -128,7 +128,7 @@ const MIGRATIONS = [
     return { ...s, keyboard: null };
   }],
   [5, (s) => {            // 0.8.9: the default wallpaper became the theme's (null), so Workspaces can have its own
-    // (Cyberpunk City HD's panorama). Lumo Celestial was every user's default since 0.8.2 and was saved with the rest
+    // (Cyberpunk City HD's panorama). Alma Celestial was every user's default since 0.8.2 and was saved with the rest
     // of the settings, so it reads as a choice; nobody can tell it from one. Flow and Classic show it all the
     // same (their default); only Workspaces, new in 0.8.9, shows its own. Any other picture stays.
     return s.wallpaper === 'lumo-celestial' ? { ...s, wallpaper: null } : s;

@@ -1,6 +1,6 @@
 /* focus.h — Mail's Focused / Other split and a message's importance, the fixed rules (docs/MAIL.md "Focused and
  * Other"). Pure functions (no I/O, no locks), shared by lord-maild and tests/mail_test.c. Stage 4 of the Mail roadmap
- * puts Lumo's judgement on top; these rules stay as the fallback with the model off.
+ * puts Alma's judgement on top; these rules stay as the fallback with the model off.
  *
  * A message goes to Other when its headers say a program sent it to many people (List-Unsubscribe, List-Id,
  * Precedence: bulk/list/junk, Auto-Submitted other than "no") and its sender is not someone the person knows: an

@@ -7,7 +7,7 @@
 //   { on: true, schedule: { days: [1,2,3,4,5], from: '09:00', to: '18:00' } }   only then (to < from: past midnight)
 //
 // lord-maild marks each new message's notice Focused or not (imap.c: the fixed rules against the people the person
-// knows; what the person taught Lumo stays in Mail's own list).
+// knows; what the person taught Alma stays in Mail's own list).
 //
 //   focusModeOf(cfg)               the one in force (the active profile's, else Mail's), cleaned, or null
 //   focusActive(fm, now)           is it on right now?

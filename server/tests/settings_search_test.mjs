@@ -28,7 +28,7 @@ for (const l of langs) {
   for (const k of ['writing.name', 'sentinela.name', 'hands.name', 'settings.aiStore.cap.voice', 'settings.aiStore.cap.brain']) {
     ok(`${l}: AI found by "${cat[k]}"`, words.includes(foldSearch(cat[k])));
   }
-  ok(`${l}: AI found by "lumo"`, words.includes('lumo'));
+  ok(`${l}: AI found by "alma"`, words.includes('alma'));
   // (ws170 QA BUG-18) every row label, choice and short note of every page finds its section by its first word
   for (const [id, keys] of Object.entries(SECTION_KEYS)) {
     const all = foldSearch(sectionWords(id, tr));

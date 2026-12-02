@@ -11,7 +11,7 @@
  *   - a detail is "key=value,key=value": each key one of that kind's, each value a number within the key's bound or one
  *     of the key's closed words. Nothing else fits: no sender, subject, address, text, file or folder name can be said.
  *     handsev_emit's alphabet stays the last check, not the only one;
- *   - who caused it: a kind that reports a change has the key `by`. The app may say `person`, `rule` or `lumo` (from its
+ *   - who caused it: a kind that reports a change has the key `by`. The app may say `person`, `rule` or `alma` (from its
  *     real code path; nothing when it can't tell). `hands` is lord-server's own: when an AI agent's input is the last
  *     input (`agent`, the caller's hands_agent_owns_input) "by=person" is recorded as "by=hands" and a missing one is
  *     added; an app that says `hands` itself is refused. It is told at the moment the event is, so a change the person

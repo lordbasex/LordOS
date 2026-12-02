@@ -97,13 +97,13 @@ static int spit(const char *dir, const char *name, const char *text) {
 static size_t grant_text(const HandsGrant *g, const uint8_t *hash, char *out, size_t n) {
     char hex[65] = "-";
     if (hash) tohex(hash, 32, hex);
-    int w = snprintf(out, n, "lordos-hands-grant 1\non=%d\nother=%s\nclaude=%s\nlumo=%s\ntoken=%s\n", g->on ? 1 : 0,
+    int w = snprintf(out, n, "lordos-hands-grant 1\non=%d\nother=%s\nclaude=%s\nalma=%s\ntoken=%s\n", g->on ? 1 : 0,
                      hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), hex);
     return w > 0 && (size_t)w < n ? (size_t)w : 0;
 }
 
 /* the grant file: exactly these six lines, in this order; anything else is "off" (fail closed)
- *   lordos-hands-grant 1 / on=0|1 / other=<level> / claude=<level> / lumo=<level> / token=<64 hex of the SHA-256>|- */
+ *   lordos-hands-grant 1 / on=0|1 / other=<level> / claude=<level> / alma=<level> / token=<64 hex of the SHA-256>|- */
 static void load(void) {
     defaults();
     char dir[PATH_MAX], p[PATH_MAX + 16], buf[512];
@@ -112,7 +112,7 @@ static void load(void) {
     if (slurp(p, buf, sizeof buf) <= 0) return;
     char lv[3][16], tok[80];
     int on = -1;
-    if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nlumo=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], tok) != 5) return;
+    if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], tok) != 5) return;
     HandsGrant g = { on == 1, { hands_level_of(lv[0]), hands_level_of(lv[1]), hands_level_of(lv[2]) } };
     if ((on != 0 && on != 1) || !g.level[0] || !g.level[1] || !g.level[2]) return;
     uint8_t h[32];
@@ -339,7 +339,7 @@ int handsgrant_peer(const char *proc, long pid, HandsPeer *out) {
 
 /* the kind a connection that presented the token has, from what lord-server read itself, never from the name on the
  * wire: started by a program whose file is named exactly "claude" → Claude Code; anything else → other. Nothing gives
- * "lumo" yet: Lumo will be lord-server's own client, vouched for there. (A program of the same account can still name
+ * "alma" yet: Alma will be lord-server's own client, vouched for there. (A program of the same account can still name
  * its own file "claude": the limit docs/HANDS.md states; the parent's whole path is shown to the person.) */
 int handsgrant_kind(const HandsPeer *p) {
     return p && !strcmp(p->parent, "claude") ? HANDS_K_CLAUDE : HANDS_K_OTHER;

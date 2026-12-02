@@ -350,7 +350,7 @@ static void safety_json(JBuf *b, Account *a, Folder *f, uint32_t uid, Open *o, c
             }
         }
     }
-    /* stage 4: Lumo's judgement goes here, through scam_add(&out, SCAM_LUMO, weight) */
+    /* stage 4: Alma's judgement goes here, through scam_add(&out, SCAM_ALMA, weight) */
     scam_json(b, &out);
     if (npend) {
         jb_raw(b, ",\"rdapPending\":[");

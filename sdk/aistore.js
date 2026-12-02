@@ -1,7 +1,7 @@
-// aistore.js — Settings → Artificial intelligence (0.8.9.6.2): a store around Lumo, the pure part (apps/settings/AI.jsx,
+// aistore.js — Settings → Artificial intelligence (0.8.9.6.2): a store around Alma, the pure part (apps/settings/AI.jsx,
 // docs/AI.md; tested by server/tests/ai_store_test.mjs).
 //
-// Lumo is the sum of five pieces: the Ear (speech to text), the Brain (the language model), the Voice (reading aloud),
+// Alma is the sum of five pieces: the Ear (speech to text), the Brain (the language model), the Voice (reading aloud),
 // the Eyes (reading text in pictures) and the Hands (doing things in LordOS with your permission). Each piece is a
 // capability with its models, shown as the wallpaper gallery shows its collections: a card per model with its size,
 // memory, license and state (installed ✓, downloadable ☁, coming soon), filters with counts and a search.
@@ -16,8 +16,8 @@
 //   ear    Whisper (whisper.cpp) in the confined lord-stt helper (0.8.9.6.4; docs/VOICE.md "Dictation"), its three
 //          models as the lordos-ai-whisper-base/-small/-turbo packages; Mail's Dictate uses them
 //   img    Real-ESRGAN in the confined lord-upscale helper (sdk/upscale.js; 0.8.9.6.3), its two models as the
-//          lordos-ai-esrgan-x4 and lordos-ai-esrgan-x4-anime packages; Files' ✨ Lumo → Enhance image uses them
-//   hands  the agent's tools (Hands, docs/HANDS.md): lordos-mcp and org.lordos.Hands1, for Claude Code today and Lumo's
+//          lordos-ai-esrgan-x4 and lordos-ai-esrgan-x4-anime packages; Files' ✨ Alma → Enhance image uses them
+//   hands  the agent's tools (Hands, docs/HANDS.md): lordos-mcp and org.lordos.Hands1, for Claude Code today and Alma's
 //          own agent later; always there, on only when the person turns it on for a session
 
 import { VOICES, SOURCE_LICENSES, hasVoice } from './voicecatalog.js';
@@ -30,12 +30,12 @@ export const CAP_ICON = { brain: 'brain', ear: 'ear', voice: 'voice', eye: 'eye'
 // capabilities with nothing inside LordOS yet (the Ear came with 0.8.9.6.4)
 export const CAP_SOON = new Set([]);
 
-// Lumo's pieces, in the order of a conversation; cap: the capability that makes the piece (hands: none, it is part of LordOS)
+// Alma's pieces, in the order of a conversation; cap: the capability that makes the piece (hands: none, it is part of LordOS)
 export const PIECES = [
   { id: 'ear', cap: 'ear' }, { id: 'brain', cap: 'brain' }, { id: 'voice', cap: 'voice' }, { id: 'eyes', cap: 'eye' }, { id: 'hands', cap: null },
 ];
 
-// What Lumo can do: one brain, many functions (groups of LordOS tools, MCP later). level: 0 read only, 1 with your
+// What Alma can do: one brain, many functions (groups of LordOS tools, MCP later). level: 0 read only, 1 with your
 // permission, 2 administrator (the password always in the system's dialog, never in a chat). Sentinela and Writing
 // (✨ AI on selected text, 0.8.9.6.2; docs/AI.md "Writing") work.
 export const LEVELS = ['read', 'ask', 'admin'];
@@ -179,9 +179,9 @@ export const imageEntries = (installed = []) => {
     ramMb: m.ramMb, license: m.license, source: m.source, state: have.has(m.model) ? 'installed' : 'cloud', recommended: !!m.recommended, compare: !!m.compare }));
 };
 
-// ---- Lumo's pieces ----
+// ---- Alma's pieces ----
 
-// Image (Real-ESRGAN) is a capability but not one of Lumo's pieces: it never counts for the pieces or the pose.
+// Image (Real-ESRGAN) is a capability but not one of Alma's pieces: it never counts for the pieces or the pose.
 // entries: every entry; a piece is ready when a model of its capability is installed (the brain: a model and the
 // engine); the Hands when they are turned on (Settings → AI → Hands, docs/HANDS.md: opts.handsOn; before 0.8.9.6.2 they
 // were ✓ even when off, BUG-3 of the QA); the Ear when a Whisper model is installed (0.8.9.6.4)
@@ -192,7 +192,7 @@ export function pieceReady(id, entries, opts = {}) {
   const cap = PIECES.find((p) => p.id === id)?.cap;
   return !!cap && of(cap).some((e) => e.state === 'installed');
 }
-export function lumoState(entries, opts = {}) {
+export function almaState(entries, opts = {}) {
   const pieces = PIECES.map((p) => ({ ...p, ready: pieceReady(p.id, entries, opts), soon: false }));
   const ready = pieces.filter((p) => p.ready).length;
   // waving when every piece that exists today is installed; asleep while one you could download is missing
@@ -213,7 +213,7 @@ export function matchesQuery(e, query, label = (x) => x.name || '', capName = (c
   const hay = foldText([label(e), e.id, e.source, e.cap, capName(e.cap)].join(' '));
   return words.every((w) => hay.includes(w));
 }
-// The functions ("What Lumo can do") a search finds, by their name and description in the person's language (and
+// The functions ("What Alma can do") a search finds, by their name and description in the person's language (and
 // their id): Sentinela, Writing… name(f), desc(f) → text. Every word of the query must be in one of them.
 // The functions that use the language model (the brain's sheet, "Used by"), from FUNCTIONS: name(f) → text
 export const llmFunctions = (list = FUNCTIONS) => (list || []).filter((f) => f.ready && f.llm);

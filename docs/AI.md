@@ -1,12 +1,12 @@
 # Settings → Artificial intelligence (since 0.8.9.6.2)
 
-The AI page of Settings is a store around **Lumo**, built like the wallpaper gallery (cards, filters with counts,
+The AI page of Settings is a store around **Alma**, built like the wallpaper gallery (cards, filters with counts,
 capability pages with a breadcrumb, a sheet per model). Code: `apps/settings/AI.jsx`; the pure part, tested by
 `server/tests/ai_store_test.mjs`, is `sdk/aistore.js`. The approved mockup is the maintainer's (2026-11-25).
 
-## Lumo and its pieces
+## Alma and its pieces
 
-At the top the 3D Lumo (`sdk/mascot.js`) and the chain of its five pieces, each ✓ when installed:
+At the top the 3D Alma (`sdk/mascot.js`) and the chain of its five pieces, each ✓ when installed:
 
 | Piece | Capability | Today |
 |---|---|---|
@@ -16,13 +16,13 @@ At the top the 3D Lumo (`sdk/mascot.js`) and the chain of its five pieces, each 
 | Eyes | text recognition (Tesseract in the confined `lord-ocr` helper) | ✓ with Tesseract's English data |
 | Hands | doing things in LordOS with your permission: the agent's tools ([HANDS.md](HANDS.md): `lordos-mcp`, `org.lordos.Hands1`) | ✓ part of LordOS; on only when the person turns it on for a session |
 
-Lumo waves when every piece that exists today is installed and sleeps while one you could download is missing.
-**Talk to Lumo** stays disabled, with a "coming soon" line, until the Ear exists (Lumo's own agent loop comes later and uses
+Alma waves when every piece that exists today is installed and sleeps while one you could download is missing.
+**Talk to Alma** stays disabled, with a "coming soon" line, until the Ear exists (Alma's own agent loop comes later and uses
 the Hands' tools).
 
 ## One brain, many functions
 
-The language model is one brain; "What Lumo can do" lists its functions as groups of LordOS tools (an MCP server
+The language model is one brain; "What Alma can do" lists its functions as groups of LordOS tools (an MCP server
 later), each with its level: **read only**, **with your permission** or **administrator** (the password always in the
 system's dialog). Notes, Programs, Log audit, Sentinela, Files, Apps and windows, Machines, Settings and System. Only
 **Sentinela** works today: its card shows whether it is on (`settings.sentinela.on`) and opens its page
@@ -34,11 +34,11 @@ do nothing).
 Approved by the maintainer on 2026-11-26. With text selected in a LordOS text field (`TextInput`, `TextArea`, Notes,
 Mail's body), the right-click menu shows **✨ AI ▸ Correct spelling and grammar · Improve writing · Make it shorter ·
 Translate to** (the interface language, the spelling languages, then English, Spanish, Portuguese, French, German,
-Italian, Chinese, Japanese). Its function card is **Writing** in "What Lumo can do" (read only), with its own page
+Italian, Chinese, Japanese). Its function card is **Writing** in "What Alma can do" (read only), with its own page
 (`{ section: 'ai', page: 'writing' }`): **on whenever a model is installed** (on a system that has one and right after
 installing one); the person can turn it off there, and that choice is kept (`settings.writing.on === false` is never
 turned back on, a new model included; `sdk/writingmodel.js` `writingEnabled`: a default that depends on a model being
-present, not a migration). Without a model it is off and the menu shows nothing. It uses the model chosen for Lumo,
+present, not a migration). Without a model it is off and the menu shows nothing. It uses the model chosen for Alma,
 else the first installed.
 
 - **It runs in the shell, never in a third-party app.** `lord.writing` (`server/src/ui/js_sentinela.c`) exists in the
@@ -46,7 +46,7 @@ else the first installed.
   panel (`sdk/writing.jsx`); the app gets text back only through its field's change after the person clicks Replace.
   Since 0.8.9.6.4 (in development) an isolated **system** app (Mail) has its own `lord.writing` through the broker
   (`BOP_WRITING`, `server/src/sec/brokerspell.c`): status, start, peek, take and cancel of its own jobs only, with the
-  shell's switch and model and `writing.c`'s fixed actions; Mail uses it for "✨ Create with Lumo" (a signature from the
+  shell's switch and model and `writing.c`'s fixed actions; Mail uses it for "✨ Create with Alma" (a signature from the
   details the person typed: the fixed "signature" action, inserted only on Use).
 - **Fixed prompts.** `server/src/llm/writing.c` holds every text the model gets; JS sends only the action name, a
   target of the closed list of LordOS's 35 interface languages and the text. A short system text says the text is
@@ -78,7 +78,7 @@ else the first installed.
   time in the engine's queue with Sentinela's; Discard or Esc cancels the stream (`lord.writing.cancel`). Nothing goes
   online: the same engine and sandbox as Sentinela ([SENTINELA.md](SENTINELA.md)).
 - **The Brain's sheets:** "Used by" lists the functions that use the model from `FUNCTIONS` (`llmFunctions`: Writing,
-  Sentinela) plus Monitor's "Investigate with Lumo"; "Try it" translates with that model whenever Writing or Sentinela is
+  Sentinela) plus Monitor's "Investigate with Alma"; "Try it" translates with that model whenever Writing or Sentinela is
   on (`llmTryReady`), not only with Sentinela.
 - **Web apps:** lord-web's right-click menu has the same ✨ AI row for a page's selection; Replace goes back only to a
   focused text field whose selection is unchanged (`docs/WEBAPPS.md`, "✨ AI on a page's selection"). The menu marks the
@@ -98,19 +98,19 @@ else the first installed.
   target named in every catalog); `server/tests/spell_scene` (screenshots of the panel streaming and done);
   `build/web-ai-replace-check` (Replace in a textarea, a contenteditable box and a Lexical-like editor on the real
   WebKit, its refusals); `build/writing-real-check [model] [threads]` (by hand: the test sentences through the real
-  engine and model, as lord-server sends them); `build/lumo-test` (the command against a private bus).
+  engine and model, as lord-server sends them); `build/alma-test` (the command against a private bus).
 
-### Writing from the terminal: `lumo` (in development, awaiting the maintainer's approval)
+### Writing from the terminal: `alma` (in development, awaiting the maintainer's approval)
 
 ```
-lumo corregir "texto"        lumo correct "text"          (fix)
-lumo mejorar "texto"         lumo improve "text"
-lumo resumir < archivo       lumo summarize < file        (shorten, acortar)
-lumo traducir en "texto"     lumo translate pt "text"     (a code or a name: en, inglés, Portuguese…)
-echo texto | lumo corregir   lumo estado | status         lumo --help | --ayuda
+alma corregir "texto"        alma correct "text"          (fix)
+alma mejorar "texto"         alma improve "text"
+alma resumir < archivo       alma summarize < file        (shorten, acortar)
+alma traducir en "texto"     alma translate pt "text"     (a code or a name: en, inglés, Portuguese…)
+echo texto | alma corregir   alma estado | status         alma --help | --ayuda
 ```
 
-`/usr/bin/lumo` (a link to `/usr/lib/lordos/bin/lumo`, `server/src/cli/lumo.c`) never reaches the model itself. It asks
+`/usr/bin/alma` (a link to `/usr/lib/lordos/bin/alma`, `server/src/cli/alma.c`) never reaches the model itself. It asks
 the person's running session over the session bus: **`org.lordos.Writing1`** at `/org/lordos/Writing1`, served by
 lord-server (`server/src/ui/writebus.c`, on the portal's connection): `Status() → (state, model, engine)`,
 `Start(action, target, text) → id`, `Read(id) → (state, text)` (queued, starting, writing with the text so far, done,
@@ -119,11 +119,11 @@ prompts, the local engine in its sandbox; nothing goes online). The bus says eac
 is served, and another uid gets AccessDenied; a job belongs to the connection that started it, nobody else reads or
 cancels it, and it is cancelled when that connection leaves; at most 4 at once. The switch and the model are the
 panel's: the shell tells lord-server (`lord.writing.serve`); off, the command says to turn it on in Settings → AI →
-Writing (exit 3). The answer is written to stdout as it streams, safe for a terminal (`server/src/llm/lumo.c`
-`lumo_out_feed`: no control or bidi characters, no echoed markers or `<think>`). Verbs in English and Spanish; messages
-by the locale (`assets/locales/<lang>/lumo.json`). Exit status: 0 done, 1 the model failed or took too long, 2 a wrong
+Writing (exit 3). The answer is written to stdout as it streams, safe for a terminal (`server/src/llm/alma.c`
+`alma_out_feed`: no control or bidi characters, no echoed markers or `<think>`). Verbs in English and Spanish; messages
+by the locale (`assets/locales/<lang>/alma.json`). Exit status: 0 done, 1 the model failed or took too long, 2 a wrong
 command, 3 Writing off or no model or engine, 4 no LordOS session, 5 the text empty, too long (4,000 characters) or
-not UTF-8, 130 interrupted (the job is cancelled). No Debian package installs a `lumo` command (packages.debian.org,
+not UTF-8, 130 interrupted (the job is cancelled). No Debian package installs a `alma` command (packages.debian.org,
 trixie and sid contents, 2026-11-26).
 
 ### The engine's threads
@@ -158,7 +158,7 @@ installed, coming soon, the download's progress) and a sheet with its facts, wha
 works, and its actions.
 
 - **Brain**: Qwen3 1.7B and 4B, and the engine. Install (the engine first when missing), Remove, Use (the model
-  Sentinela and Lumo use, `settings.sentinela.model`). Try it: *Translate with Lumo* (`translateWithLumo`), when
+  Sentinela and Alma use, `settings.sentinela.model`). Try it: *Translate with Alma* (`translateWithAlma`), when
   Sentinela is on and the model is the one in use. The engine runs on the graphics card when it can (in development,
   "The Brain on the GPU" below), else on the processor.
 - **Voice**: one card per language (its standard model and own voice: install standard or HD, remove, listen to the
@@ -245,7 +245,7 @@ Approved by the maintainer on 2026-11-28 (AGENTS.md "lord-upscale"). A picture i
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause), on the graphics card through Vulkan or on the
 processor, without network, in a confined helper.
 
-- **Where.** Files: right-click a picture → **✨ Lumo ▸ Enhance image (×4)** (the general model, photos) and **Enhance
+- **Where.** Files: right-click a picture → **✨ Alma ▸ Enhance image (×4)** (the general model, photos) and **Enhance
   image (×4, anime)** (drawings, anime), each only when its model is installed; with none, **Get AI image tools…** opens
   Settings → AI → Image. The result is saved next to the original as `<name> (×4).png` (then `<name> (×4) 2.png`…;
   `sdk/upscalemodel.js` `enhancedName`), never over it; a notification shows the progress with Cancel, and its action

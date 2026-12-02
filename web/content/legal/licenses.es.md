@@ -8,7 +8,7 @@ El código propio de LordOS (el entorno de escritorio, el servidor gráfico y co
 
 Esto es un resumen; el que se aplica es el [texto completo de la licencia](https://github.com/lordbasex/LordOS/blob/main/LICENSE) (en inglés).
 
-La licencia MIT cubre el código. No da derechos sobre el nombre LordOS, el logo de la corona ni Lumo, la mascota: mirá la [Política de marca](/legal/trademark/).
+La licencia MIT cubre el código. No da derechos sobre el nombre LordOS, el logo de la corona ni Alma, la mascota: mirá la [Política de marca](/legal/trademark/).
 
 ## Componentes de terceros incluidos en LordOS
 

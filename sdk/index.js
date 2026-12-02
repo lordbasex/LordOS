@@ -50,10 +50,10 @@ export { TRIGGERS, ACTIONS, SENTINELA_DEFAULTS, factLines, presentAlert, INVESTI
 export { VM_ACTIONS, vmWhy, vmFactLines } from './sentinelavm.js';
 export {
   sentinelaAlerts, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, runSentinelaAction, sentinelaOnBattery,
-  clearSentinelaAlerts, actionLabel as sentinelaActionLabel, installLlm, removeLlm, lumoReady, investigateProcess, translateWithLumo,
+  clearSentinelaAlerts, actionLabel as sentinelaActionLabel, installLlm, removeLlm, almaReady, investigateProcess, translateWithAlma,
   sentinelaBlocked, refreshBlocked, blockProgram, unblockProgram, runInvestigateAction, setBrainBackend, setBrainThreads,
 } from './sentinela.js';
-export { describeProgram, describeApp, saveLumoTranslation, translationKey } from './describe.js';
+export { describeProgram, describeApp, saveAlmaTranslation, translationKey } from './describe.js';
 export { ShieldGlyph } from './sentinelaglyph.js';
 import { resetShortcuts } from './shortcuts.js';
 import { startAppShortcuts } from './appshortcuts.js';
@@ -133,7 +133,8 @@ export { errorText, statusText, codeError, parseCode } from './errors.js';
 export { logs } from './logs.js';
 export { parseLordLog, sortFiles, fileGroup, fileLabel, isPrevious, isOlder, levelMatch, LEVEL_MAX, cloudAccounts, inRange, rowText, exportLine, SOURCE_GROUPS, toggleGroup } from './logfile.js';
 export { LordOSLogo, LordOSGlyph, LordOSWordmark } from './logo.js';
-export { Lumo, lumoSource } from './mascot.js';
+export { Alma, almaSource } from './mascot.js';
+export { Alma as Lumo, almaSource as lumoSource } from './mascot.js';   // keep:lumo — the names until 0.8.9.6.3, for themes written then
 export { DesktopWidgets, registerWidgetType, setWidgets, desktopWidgets } from './widgets.js';
 export { BATTERY_DEFAULTS, batteryPrefs, batteryStep } from './batterypolicy.js';
 export { useDevices, deviceList, deviceName, deviceShort, deviceValue, deviceVia } from './devices.js';

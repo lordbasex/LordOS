@@ -224,7 +224,7 @@ static void pure(void) {
     char n[HANDS_NAME_MAX + 1];
     CHECK(!hands_clean_name("  Claude\x1b[31m Code\xe2\x80\xae  ", n, sizeof n) && !strcmp(n, "Claude [31m Code"), "a name cleaned: [%s]", n);
     CHECK(hands_clean_name("\x01\x02 ", n, sizeof n) == -1, "an empty name refused");
-    CHECK(hands_kind_of("Claude Code") == HANDS_K_CLAUDE && hands_kind_of("lumo") == HANDS_K_LUMO && hands_kind_of("x") == HANDS_K_OTHER, "kinds");
+    CHECK(hands_kind_of("Claude Code") == HANDS_K_CLAUDE && hands_kind_of("alma") == HANDS_K_ALMA && hands_kind_of("x") == HANDS_K_OTHER, "kinds");
     CHECK(hands_text_ok("héllo\nworld\t!", strlen("héllo\nworld\t!"), 100, 1) && !hands_text_ok("a\nb", 3, 100, 0), "lines only where allowed");
     CHECK(!hands_text_ok("a\x1b", 2, 10, 1) && !hands_text_ok("\xc3", 1, 10, 1) && !hands_text_ok("a\xe2\x80\xae" "b", 5, 10, 1), "controls, broken UTF-8 and bidi refused");
     CHECK(hands_ref_ok("") && hands_ref_ok("ref_12") && !hands_ref_ok("ref_") && !hands_ref_ok("ref_1a") && !hands_ref_ok("ref_1234567890"), "refs");
@@ -976,9 +976,9 @@ static void native_guard(void) {
     /* lord.admin.request under an agent's input: only the closed catalog actions, with their exact argument shapes
      * (maintainer-approved 2026-11-26, docs/HANDS.md) */
     struct { const char *a, *arg; int ok; } adm[] = {
-        { "wallpaper-get", "aurora-flow 2160.hevc", 1 }, { "wallpaper-get", "lumo-sea 1080.jpeg", 1 },
+        { "wallpaper-get", "aurora-flow 2160.hevc", 1 }, { "wallpaper-get", "alma-sea 1080.jpeg", 1 },
         { "wallpaper-remove", "aurora-flow 1080.h264", 1 }, { "wallpaper-login", "default", 1 },
-        { "wallpaper-login", "still lumo-dawn", 1 }, { "wallpaper-login", "still cat:city-rain", 1 },
+        { "wallpaper-login", "still alma-dawn", 1 }, { "wallpaper-login", "still cat:city-rain", 1 },
         { "wallpaper-login", "aurora-flow 2160.hevc", 1 }, { "studio-bg-get", "office-blur full", 1 },
         { "studio-bg-get", "beach 2160.h264", 1 },
         /* a person's own picture, Studio's removal, any other action */
@@ -1000,8 +1000,8 @@ static void native_guard(void) {
         { "wallpaper-get", "-x 2160.hevc", 0 }, { "wallpaper-get", "aurora .hevc", 0 }, { "wallpaper-get", "aurora\t2160.hevc", 0 },
         { "wallpaper-get", "aurora 2160.hevc\n", 0 }, { "wallpaper-remove", "aurora-flow", 0 },
         { "wallpaper-login", "default ", 0 }, { "wallpaper-login", " default", 0 }, { "wallpaper-login", "Default", 0 },
-        { "wallpaper-login", "still ", 0 }, { "wallpaper-login", "still  lumo", 0 }, { "wallpaper-login", "still /tmp/x", 0 },
-        { "wallpaper-login", "still cat:", 0 }, { "wallpaper-login", "still lumo dawn", 0 }, { "wallpaper-login", "still", 0 },
+        { "wallpaper-login", "still ", 0 }, { "wallpaper-login", "still  alma", 0 }, { "wallpaper-login", "still /tmp/x", 0 },
+        { "wallpaper-login", "still cat:", 0 }, { "wallpaper-login", "still alma dawn", 0 }, { "wallpaper-login", "still", 0 },
         { "wallpaper-login", "still cat:a/b", 0 }, { "wallpaper-login", "/home/u/me.jpg", 0 }, { "wallpaper-login", "", 0 },
         { "studio-bg-get", "office-blur", 0 }, { "studio-bg-get", "office-blur full extra", 0 },
         /* (FIX-1 of the 0.8.9.6.2 QA, approved 2026-11-26) Machines' catalog images: the list, the image it names, stop */
@@ -1044,8 +1044,8 @@ static void native_guard(void) {
         hands_admin_line(line, sizeof line, HANDS_K_CLAUDE, "wallpaper-get", 1, HANDS_ORIGIN_AGENT);
         CHECK(!strcmp(line, "hands: claude admin wallpaper-get ok"), "admin log line \"%s\"", line);
         /* (ws170 QA BUG-10b) a refused action is named, with where its run came from */
-        hands_admin_line(line, sizeof line, HANDS_K_LUMO, "wallpaper-image", 0, HANDS_ORIGIN_AGENT);
-        CHECK(!strcmp(line, "hands: lumo admin wallpaper-image refused (agent)"), "admin log line \"%s\"", line);
+        hands_admin_line(line, sizeof line, HANDS_K_ALMA, "wallpaper-image", 0, HANDS_ORIGIN_AGENT);
+        CHECK(!strcmp(line, "hands: alma admin wallpaper-image refused (agent)"), "admin log line \"%s\"", line);
         hands_admin_line(line, sizeof line, HANDS_K_CLAUDE, "battery-status", 0, HANDS_ORIGIN_OTHER);
         CHECK(!strcmp(line, "hands: claude admin battery-status refused (callback)"), "admin log line \"%s\": a callback's", line);
         hands_admin_line(line, sizeof line, HANDS_K_CLAUDE, "/home/alex/secret file", 0, HANDS_ORIGIN_OTHER);
@@ -1366,7 +1366,7 @@ static void human_mode(void) {
     CHECK(buttons == 0 && moves == 0 && ncur >= 2 && cur_events[0] == HANDS_CUR_MOVE && cur_lx != 200, "the glide moves only the cursor, injects nothing");
     CHECK(hands_timeout() >= 0 && hands_timeout() <= 16, "it wants the next frame");
     HandsReq q = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 300, .y = 300 };
-    hands_hello(":2.2", "Lumo", "");
+    hands_hello(":2.2", "Alma", "");
     hands_answer(":2.2", 1);
     char *o2 = NULL;
     CHECK(hands_call(":2.2", &q, &o2, NULL, NULL, &why) == HANDS_E_BUSY, "one action at a time: another client's waits");
@@ -1576,7 +1576,7 @@ static void turns(void) {
     hands_serve(1, NULL, 0);
     hands_hello(":4.1", "Claude Code", "/usr/bin/lordos-mcp");
     hands_answer(":4.1", 1);
-    hands_hello(":4.2", "Lumo", "");
+    hands_hello(":4.2", "Alma", "");
     hands_answer(":4.2", 1);
     clock_ms += 10000;
     {   /* the agent's cursor on the screen first (a machine-mode hover: at once) */
@@ -1882,7 +1882,7 @@ static void grants(void) {
     hands_serve(1, NULL, 0);
     hands_hello(":5.1", "Claude Code", "/usr/bin/lordos-mcp");
     hands_answer(":5.1", 1);
-    hands_hello(":5.2", "Lumo", "");
+    hands_hello(":5.2", "Alma", "");
     hands_answer(":5.2", 1);
     HandsReq md = { .call = HANDS_C_MODE, .mode = HANDS_MODE_MACHINE };
     int why = 0;
@@ -2324,7 +2324,7 @@ static void levels(void) {
     free(lj);
     {
         char *st = hands_status_json();
-        CHECK(st && strstr(st, "\"level\":\"approve\"") && strstr(st, "\"levels\":{\"other\":\"approve\",\"claude\":\"approve\",\"lumo\":\"approve\"}") && strstr(st, "\"approve\":null"),
+        CHECK(st && strstr(st, "\"level\":\"approve\"") && strstr(st, "\"levels\":{\"other\":\"approve\",\"claude\":\"approve\",\"alma\":\"approve\"}") && strstr(st, "\"approve\":null"),
               "the prompt's status says the level the connection will have: %s", st ? st : "");
         free(st);
     }
@@ -2618,13 +2618,13 @@ static void levels(void) {
     tgt_app[0] = tgt_role[0] = tgt_name[0] = 0;
     /* the line's own cleaning */
     {
-        HandsAct a = { .kind = HANDS_K_LUMO, .level = HANDS_L_APPROVE, .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .risk = HANDS_R_WRITE, .rc = HANDS_OK };
+        HandsAct a = { .kind = HANDS_K_ALMA, .level = HANDS_L_APPROVE, .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .risk = HANDS_R_WRITE, .rc = HANDS_OK };
         snprintf(a.app, sizeof a.app, "mail");
         snprintf(a.role, sizeof a.role, "listitem");
         snprintf(a.name, sizeof a.name, "Re: your password is hunter2");
         char line[400];
         hands_act_line(line, sizeof line, &a);
-        CHECK(!strcmp(line, "lumo approve pointer left_click write app=mail listitem ok"), "a line: no name for a role that isn't a control: [%s]", line);
+        CHECK(!strcmp(line, "alma approve pointer left_click write app=mail listitem ok"), "a line: no name for a role that isn't a control: [%s]", line);
         snprintf(a.role, sizeof a.role, "button");
         snprintf(a.name, sizeof a.name, "Send\n\"now\"\x1b[31m \\ \xe2\x80\xae");
         hands_act_line(line, sizeof line, &a);
@@ -2887,10 +2887,10 @@ static void persistent_grant(void) {
         if (fd >= 0) { ssize_t r = read(fd, good, sizeof good - 1); if (r > 0) good[r] = 0; close(fd); }
     }
     static const char *const forged[] = {
-        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nlumo=full\ntoken=-\n",
-        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nlumo=full\n",
-        "lordos-hands-grant 2\non=1\nother=full\nclaude=full\nlumo=full\ntoken=00\n",
-        "lordos-hands-grant 1\non=1\nother=root\nclaude=full\nlumo=full\ntoken=-\n",
+        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nalma=full\ntoken=-\n",
+        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nalma=full\n",
+        "lordos-hands-grant 2\non=1\nother=full\nclaude=full\nalma=full\ntoken=00\n",
+        "lordos-hands-grant 1\non=1\nother=root\nclaude=full\nalma=full\ntoken=-\n",
         "on=1\n", "", "\n\n\n",
     };
     /* strictly: the right values with a space, a sign, a blank line or a missing last line break are not the file */
@@ -3026,10 +3026,10 @@ static void persistent_grant(void) {
         memset(&pp, 0, sizeof pp);
         snprintf(pp.parent, sizeof pp.parent, "claude");
         CHECK(handsgrant_kind(&pp) == HANDS_K_CLAUDE, "started by a program named claude");
-        static const char *const not[] = { "claude2", "Claude", "my-claude", "claude.sh", "lumo", "bash", "" };
+        static const char *const not[] = { "claude2", "Claude", "my-claude", "claude.sh", "alma", "bash", "" };
         for (size_t i = 0; i < sizeof not / sizeof not[0]; i++) { snprintf(pp.parent, sizeof pp.parent, "%s", not[i]); CHECK(handsgrant_kind(&pp) == HANDS_K_OTHER, "parent %s: other", not[i]); }
         CHECK(handsgrant_kind(NULL) == HANDS_K_OTHER, "nobody known: other");
-        CHECK(hands_kind_of("Claude Code") == HANDS_K_CLAUDE && hands_kind_of("not claude at all") == HANDS_K_OTHER && hands_kind_of("lumox") == HANDS_K_OTHER, "a name matches whole or not at all");
+        CHECK(hands_kind_of("Claude Code") == HANDS_K_CLAUDE && hands_kind_of("not claude at all") == HANDS_K_OTHER && hands_kind_of("almax") == HANDS_K_OTHER, "a name matches whole or not at all");
     }
 
     /* Hello2's arguments */
@@ -3063,17 +3063,17 @@ static void persistent_grant(void) {
         free(stj);
     }
     /* the name on the wire picks nothing: the token with a parent that isn't claude is other; a tool that calls itself
-     * anything, started by claude, is claude; nothing gives lumo by its name */
+     * anything, started by claude, is claude; nothing gives alma by its name */
     clock_ms += 5000;
     CHECK(hands_hello_token(":8.30", "Claude Code", "/usr/bin/lordos-mcp", 1, HANDS_K_OTHER, "program=lordos-mcp parent=bash tty=pts/1", "/usr/bin/bash") == HANDS_OK, "token, started by bash");
     CHECK(hands_hello_token(":8.31", "some tool", "/usr/bin/lordos-mcp", 1, HANDS_K_CLAUDE, "program=lordos-mcp parent=claude tty=pts/1", "/usr/bin/claude") == HANDS_OK, "token, started by claude");
-    CHECK(hands_hello_token(":8.32", "Lumo", "/usr/bin/lordos-mcp", 1, HANDS_K_OTHER, "", "") == HANDS_OK, "token, calls itself Lumo");
+    CHECK(hands_hello_token(":8.32", "Alma", "/usr/bin/lordos-mcp", 1, HANDS_K_OTHER, "", "") == HANDS_OK, "token, calls itself Alma");
     {
         char *stj = hands_status_json();
         const char *a = stj ? strstr(stj, "\"bus\":\":8.30\"") : NULL, *b = stj ? strstr(stj, "\"bus\":\":8.31\"") : NULL, *c2 = stj ? strstr(stj, "\"bus\":\":8.32\"") : NULL;
         CHECK(a && !strncmp(strstr(a, "\"kind\":"), "\"kind\":\"other\"", 14), "\"Claude Code\" started by bash is other");
         CHECK(b && !strncmp(strstr(b, "\"kind\":"), "\"kind\":\"claude\"", 15), "a tool started by claude is claude");
-        CHECK(c2 && !strncmp(strstr(c2, "\"kind\":"), "\"kind\":\"other\"", 14), "calling itself Lumo gives nothing");
+        CHECK(c2 && !strncmp(strstr(c2, "\"kind\":"), "\"kind\":\"other\"", 14), "calling itself Alma gives nothing");
         free(stj);
     }
     hands_gone(":8.30"); hands_gone(":8.31"); hands_gone(":8.32");
@@ -3092,7 +3092,7 @@ static void persistent_grant(void) {
     hands_answer(":8.2", 1);
     CHECK(strstr(audit_all, "other connect prompt program=evil parent=bash tty=-"), "the person's yes is logged with who it was: %s", audit_all);
     clock_ms += 5000;
-    CHECK(hands_hello(":8.3", "Lumo", "") == HANDS_E_ASKING, "plain Hello is as before");
+    CHECK(hands_hello(":8.3", "Alma", "") == HANDS_E_ASKING, "plain Hello is as before");
     /* Stop stays a kill switch: the token lets nobody back in silently */
     CHECK(!hands_hold(), "nothing held while agents run");
     hands_stop("stop");

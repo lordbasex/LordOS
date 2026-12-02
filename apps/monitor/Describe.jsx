@@ -1,17 +1,17 @@
-// Describe.jsx — Get Info's "Description" (docs/MONITOR.md, "Descriptions") and "Investigate with Lumo"
+// Describe.jsx — Get Info's "Description" (docs/MONITOR.md, "Descriptions") and "Investigate with Alma"
 // (docs/SENTINELA.md, "Investigate"), between the command line and the tabs.
 //
 // The description comes from sdk/describe.js (describeProgram): what LordOS knows of well-known programs and its own,
 // a LordOS app's manifest, a .desktop or Flatpak app's Comment, the program's manual page, a service's Description=, or
 // its package's description (in the person's language when Debian's translation is installed). English when nothing
-// else exists, with "Translate with Lumo" while Sentinela is on (kept per language). Nothing known: "Unknown" and, with
-// Sentinela on and a local model installed, "Investigate with Lumo": on that click only, the local model reads the facts
+// else exists, with "Translate with Alma" while Sentinela is on (kept per language). Nothing known: "Unknown" and, with
+// Sentinela on and a local model installed, "Investigate with Alma": on that click only, the local model reads the facts
 // and the program's script text or a binary's metadata (read by lord-server, fenced as data) and answers what it does,
 // why it probably runs, a risk and a suggested action; the actions (End, Pause, Block its network, Blocklist) run only
 // on the person's click, only on their own processes.
 import {
-  View, Text, Button, typeScale, spacing, useTheme, useLocale, useStore, useLauncherApps, monitor, describeProgram, saveLumoTranslation,
-  translationKey, lumoReady, investigateProcess, translateWithLumo, runInvestigateAction, sentinelaPrefs, settings, wm, errorText,
+  View, Text, Button, typeScale, spacing, useTheme, useLocale, useStore, useLauncherApps, monitor, describeProgram, saveAlmaTranslation,
+  translationKey, almaReady, investigateProcess, translateWithAlma, runInvestigateAction, sentinelaPrefs, settings, wm, errorText,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { exePath } from './procgroupmodel.js';
@@ -65,18 +65,18 @@ export function DescriptionPanel({ p, d, own }) {
     return () => clearTimeout(id);
   });
   if (!p) return null;
-  const ready = lumoReady();
+  const ready = almaReady();
   const enableNote = (
     <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.35 }}>
-      {tr(ready.why === 'off' ? 'monitor.desc.lumoOff' : 'monitor.desc.lumoNoModel')}
+      {tr(ready.why === 'off' ? 'monitor.desc.almaOff' : 'monitor.desc.almaNoModel')}
       {' '}
       <Text onClick={() => wm.open('settings', { args: { section: 'ai', page: 'sentinela', nonce: Date.now() } })} style={{ fontSize: typeScale.caption, color: t.accent }}>{tr('monitor.desc.openSettings')}</Text>
     </Text>
   );
   const translate = async () => {
     setTrans('running');
-    const r = await translateWithLumo(desc.text);
-    if (r.ok) { saveLumoTranslation(translationKey(desc), lang, r.text); setTrans(null); setTick((n) => n + 1); } else setTrans({ error: r.error });
+    const r = await translateWithAlma(desc.text);
+    if (r.ok) { saveAlmaTranslation(translationKey(desc), lang, r.text); setTrans(null); setTick((n) => n + 1); } else setTrans({ error: r.error });
   };
   const investigate = async () => {
     setInv('running');
@@ -93,7 +93,7 @@ export function DescriptionPanel({ p, d, own }) {
     const r = await runInvestigateAction(p, action);
     setDone({ action, ...r });
   };
-  const srcText = desc.src === 'lumo' ? tr('monitor.desc.src.lumo') : desc.english ? tr('monitor.desc.english') : null;
+  const srcText = desc.src === 'alma' ? tr('monitor.desc.src.alma') : desc.english ? tr('monitor.desc.english') : null;
   return (
     <View style={{ gap: 6 }}>
       <Line label={tr('monitor.desc.label')}>
@@ -115,14 +115,14 @@ export function DescriptionPanel({ p, d, own }) {
         {desc.unknown && !own && inv == null ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('monitor.desc.notOwn')}</Text> : null}
       </Line>
       {inv === 'running' ? (
-        <Line label={tr('monitor.desc.lumo')}><Text style={{ fontSize: typeScale.body, color: t.textDim, textAlign: 'start' }}>{tr('monitor.desc.investigating')}</Text></Line>
+        <Line label={tr('monitor.desc.alma')}><Text style={{ fontSize: typeScale.body, color: t.textDim, textAlign: 'start' }}>{tr('monitor.desc.investigating')}</Text></Line>
       ) : inv && !inv.ok ? (
-        <Line label={tr('monitor.desc.lumo')}>
+        <Line label={tr('monitor.desc.alma')}>
           <Text style={{ fontSize: typeScale.body, color: RISK_COLOR.high, textAlign: 'start' }}>{errorText(inv.error)}</Text>
           <View style={{ flexDirection: 'row' }}><Button small label={tr('monitor.desc.again')} onClick={investigate} /></View>
         </Line>
       ) : inv && inv.ok ? (
-        <Line label={tr('monitor.desc.lumo')}>
+        <Line label={tr('monitor.desc.alma')}>
           <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start', lineHeight: 1.35 }} numberOfLines={4}>{inv.result.what}</Text>
           {inv.result.why ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', lineHeight: 1.35 }} numberOfLines={3}>{inv.result.why}</Text> : null}
           {inv.result.floored ? (
@@ -161,4 +161,4 @@ export function DescriptionPanel({ p, d, own }) {
 }
 
 // for the tests: Sentinela's switch (Settings → AI → Sentinela)
-export const lumoState = () => ({ on: !!sentinelaPrefs().on, ready: lumoReady() });
+export const almaState = () => ({ on: !!sentinelaPrefs().on, ready: almaReady() });

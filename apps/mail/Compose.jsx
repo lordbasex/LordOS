@@ -37,10 +37,10 @@ import { mailSignatures, mailTemplates } from './store.js';
 import { sigFor, sigById, addTemplate } from './sigmodel.js';
 import { FOLLOW_DAYS, followDue } from './schedulemodel.js';
 import { replaceWord, closeSuggestion, paragraphLanguages, languageAt } from './autocorrect.js';
-import { lumoComposeItems, LanguageSheet, SendInBar, TranslateSendSheet, langName } from './Lumo.jsx';
-import { useUsualHour, SendTimeHint } from './LumoPanel.jsx';
-import { ownRange, messageText, baseLang } from './lumomodel.js';
-import { keepOwnCopy } from './lumostore.js';
+import { almaComposeItems, LanguageSheet, SendInBar, TranslateSendSheet, langName } from './Alma.jsx';
+import { useUsualHour, SendTimeHint } from './AlmaPanel.jsx';
+import { ownRange, messageText, baseLang } from './almamodel.js';
+import { keepOwnCopy } from './almastore.js';
 import { sayCompose } from './handsevents.js';
 import {
   emptyDoc, docEdit, docFromText, docFromMarkdown, docToMarkdown, docToText, docToHtml, docSerialize, docParse, docImages, applySignature, docInsert,
@@ -212,7 +212,7 @@ function startDoc(initial, acct, sigs, keepLook = false) {
     const sig = sigFor(sigs, acct, initial?.kind === 'reply' || initial?.kind === 'forward' ? 'reply' : 'new');
     if (sig) d = applySignature(d, docParse(sig.doc), { place: sigs.place });
   }
-  // Lumo's reply (a smart reply or "answer every question", Lumo.jsx): at the top, for the person to edit
+  // Alma's reply (a smart reply or "answer every question", Alma.jsx): at the top, for the person to edit
   if (initial?.lead) d = docEdit(d, 0, 0, String(initial.lead), 0);
   return d;
 }
@@ -301,7 +301,7 @@ export function Compose({ draft: initial }) {
   const bodyBox = useRef(null);
   const [ctx, setCtx] = useState(null);
   const [job, setJob] = useState(null);
-  // Lumo: the language this message goes out in when it isn't the one written (a reply to a mail in another language,
+  // Alma: the language this message goes out in when it isn't the one written (a reply to a mail in another language,
   // or "Send in…"); '' none. Translated only at Send, after the person sees it (TranslateSendSheet).
   const [sendIn, setSendIn] = useState(() => (initial?.replyLang && writingReady() ? String(initial.replyLang) : ''));
   const cidSalt = useRef(rndHex()).current;
@@ -450,7 +450,7 @@ export function Compose({ draft: initial }) {
   }, []);
 
   const misspelled = () => (ed.current?.spellCount ? ed.current.spellCount() : 0);
-  // ---- Lumo (Lumo.jsx) ----
+  // ---- Alma (Alma.jsx) ----
   const textNow = () => (ed.current?.textNow ? ed.current.textNow() : d.format === 'rich' ? d.doc.text : d.body);
   const sigStart = (txt) => {
     if (d.format === 'rich') { const r = sigRange(d.doc); return r ? r[0] : -1; }
@@ -468,11 +468,11 @@ export function Compose({ draft: initial }) {
     const r = ownRange(txt, d.quote?.head || '', sigStart(txt));
     if (!r) return d;
     const mine = baseLang(locale.get().lang) || 'en';
-    const put = both ? `${text}\n\n— ${t('mail.lumo.originalIn', { lang: langName(mine) })} —\n${own}` : text;
+    const put = both ? `${text}\n\n— ${t('mail.alma.originalIn', { lang: langName(mine) })} —\n${own}` : text;
     if (d.format === 'rich') return { ...d, doc: docEdit(d.doc, r[0], r[1], put, 0) };
     return { ...d, body: `${d.body.slice(0, r[0])}${put}${d.body.slice(r[1])}` };
   };
-  const lumoApi = {
+  const almaApi = {
     original: d.kind === 'reply' && d.quote?.text ? d.quote.text : '',
     selection: () => { const a = ed.current; const rg = a?.selRange?.(); return rg && rg[1] > rg[0] ? { text: a.textNow().slice(rg[0], rg[1]), range: rg } : null; },
     own: ownPart,
@@ -480,7 +480,7 @@ export function Compose({ draft: initial }) {
     answer: () => setJob({ action: 'answer', target: null, text: messageText({ subject: d.subject, text: d.quote?.text || '' }), range: [0, 0], insert: true, model: writingReady(), at: { x: 40, y: 20 } }),
     chooseLanguage: () => setSheet('sendIn'),
   };
-  const lumoItems = lumoComposeItems(lumoApi);
+  const almaItems = almaComposeItems(almaApi);
   // "When they'll read it": the hour the first recipient usually writes back (Schedule Send at it, the person's click)
   const usual = useUsualHour(d.to.length === 1 ? d.to[0].email : '');
   // checks, then the request: now (with Undo send it waits in the outbox), or at sendAt
@@ -512,7 +512,7 @@ export function Compose({ draft: initial }) {
       sv.unsyncedSince = 0;
       dropLocal();
       setDraftErr(null);
-      // the person's own words stay on this computer (Settings → Lumo), found again by account, subject and recipient
+      // the person's own words stay on this computer (Settings → Alma), found again by account, subject and recipient
       if (translated) keepOwnCopy(`o${Date.now()}`, { lang: translated.mine, text: translated.own, at: sendAt || Date.now(), acct: d.acct, subject: d.subject, to: d.to[0]?.email || '' });
       if (undo && r.scheduled && Number.isInteger(r.id)) { setBusy(''); setHeld({ id: r.id, until: Date.now() + undo * 1000 }); return; }
       setBusy(r.scheduled ? t('mail.compose.scheduledFor', { when: whenText(sendAt || Date.now()) }) : t('mail.compose.sent'));
@@ -736,7 +736,7 @@ export function Compose({ draft: initial }) {
         <MenuButton label={t('mail.sig.menu')} icon="✍" items={sigItems} small />
         <MenuButton label={t('mail.tpl.menu')} icon="▤" items={tplItems} small />
         <Button label={`🕘 ${t('mail.compose.later')}`} onClick={() => setSheet('schedule')} />
-        {lumoItems.length ? <MenuButton label="Lumo" icon="✦" items={lumoItems} small /> : null}
+        {almaItems.length ? <MenuButton label="Alma" icon="✦" items={almaItems} small /> : null}
         <View style={{ flex: 1 }} />
         <Segmented small options={fmtOpts} value={d.format} onChange={switchFormat} />
       </View>

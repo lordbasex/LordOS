@@ -5,7 +5,7 @@ H=${1:?usage: setup.sh HOME}
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
 mkdir -p "$H/Desktop" "$H/Documents/Projects" "$H/Downloads" "$H/Music" "$H/Pictures/Trips" "$H/Videos" || exit 1
 W="$ROOT/assets/wallpapers"
-for f in lumo/lordos-lumo-aurora cyberpunk/lordos-cyberpunk-neon-cherry-avenue cosmos/lordos-stellar-voyage \
+for f in alma/lordos-lumo-aurora cyberpunk/lordos-cyberpunk-neon-cherry-avenue cosmos/lordos-stellar-voyage \
     cyberpunk/lordos-cyberpunk-sky-terrace cosmos/lordos-infinite-galaxy cyberpunk/lordos-cyberpunk-pier-and-train; do
   [ -f "$W/$f.jpg" ] && cp "$W/$f.jpg" "$H/Pictures/$(basename "$f" | sed 's/^lordos-//; s/^cyberpunk-//').jpg"
 done

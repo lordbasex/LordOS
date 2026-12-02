@@ -81,7 +81,7 @@ Homepage: https://lordos.org
 Description: Real-ESRGAN $id model for LordOS's image enhancement
  Real-ESRGAN ($file, BSD-3-Clause, github.com/xinntao/Real-ESRGAN) in ncnn's
  format, for $what. LordOS's confined lord-upscale helper uses it to enlarge
- a picture four times (Files: right-click -> Lumo -> Enhance image), on the
+ a picture four times (Files: right-click -> Alma -> Enhance image), on the
  graphics card through Vulkan or on the processor, without network.
 C
     find "$R" -type d -exec chmod 755 {} +

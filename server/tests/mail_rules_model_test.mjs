@@ -1,5 +1,5 @@
 // Mail roadmap stage 6 (docs/MAIL.md "Rules", "Unsubscribe", "Focus mode"): the rules in the accounts file and a rule in
-// plain words (apps/mail/rulesmodel.js), Lumo's two new closed commands (apps/mail/commandmodel.js) and focus mode's
+// plain words (apps/mail/rulesmodel.js), Alma's two new closed commands (apps/mail/commandmodel.js) and focus mode's
 // notices (sdk/mailfocusmodel.js). From server/: node tests/mail_rules_model_test.mjs
 import assert from 'node:assert/strict';
 import { rulesOf, ruleOk, newRule, saveRule, removeRule, moveRule, cleanRule, parseRuleWords, describeRule, isRuleOrder, RULES_MAX } from '../../apps/mail/rulesmodel.js';
@@ -55,7 +55,7 @@ ok(isRuleOrder('rule: x') && isRuleOrder('siempre que llegue') && !isRuleOrder('
 const tt = (k, v) => `${k}${v ? JSON.stringify(v) : ''}`;
 ok(describeRule(W('rule: mail from @news.com goes to junk'), tt).includes('mail.rules.act.junk'), 'described');
 
-// ---- Lumo's commands (stage 6) ----
+// ---- Alma's commands (stage 6) ----
 ok(COMMANDS.includes('rule') && COMMANDS.includes('unsubscribe'), 'closed list');
 const P = (s) => parseOrder(s);
 eq(P('regla: lo de @news.com va a la carpeta Noticias').verb, 'rule', 'rule');

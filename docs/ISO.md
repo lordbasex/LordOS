@@ -1093,7 +1093,7 @@ Seen and left for later: the installed system's GRUB prints "Booting `LordOS GNU
 
 `lordos-live-0.7.0-amd64.iso`, 963 794 944 bytes, sha256
 `999afa4009de0a67ba980e982cdeac42c2c9121f4d1fcf945346a6852919474a`, built on VM 116 from `main`
-8941033 (new brand and Lumo) with `GPU=1`; `make -C server test`: 23 passed, 0 failed, 1 skipped
+8941033 (new brand and Alma) with `GPU=1`; `make -C server test`: 23 passed, 0 failed, 1 skipped
 (bidi data not installed). `lordos_0.7.0_amd64.deb` (6.0 MB): lintian 0 errors. squashfs 843 MB,
 uncompressed system 2.5 GB, build 14.5 minutes. Screenshots in `docs/iso-final/`.
 

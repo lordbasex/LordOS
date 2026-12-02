@@ -311,10 +311,10 @@ yes('the prompt says a program of the account asked', /program running on your a
 {
   const { grantView, grantChange, shouldServe, peerOf } = await import('../../sdk/handsmodel.js');
   const off = grantView(undefined);
-  eq('grant: nothing known is off, approve, nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, pending: null });
-  const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', lumo: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
-  eq('grant: a level that is not one reads as approve', p.levels, { other: 'safe', claude: 'full', lumo: 'approve' });
-  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, left: 123 });
+  eq('grant: nothing known is off, approve, nowhere to confirm', off, { on: false, lockable: false, nopassword: false, stored: false, levels: { other: 'approve', claude: 'approve', alma: 'approve' }, pending: null });
+  const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', alma: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
+  eq('grant: a level that is not one reads as approve', p.levels, { other: 'safe', claude: 'full', alma: 'approve' });
+  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', alma: 'approve' }, left: 123 });
   yes('grant: on only when exactly true', grantView({ on: 1 }).on === false && grantView({ on: 'true' }).on === false);
   eq('grant: the same draft changes nothing', grantChange(p, { on: true, levels: p.levels }), null);
   const up = grantChange({ on: false, levels: off.levels }, { on: true, levels: { ...off.levels, claude: 'full' } });
@@ -336,12 +336,12 @@ yes('the prompt says a program of the account asked', /program running on your a
   }
   {
     const { confirmLines } = await import('../../sdk/handsmodel.js');
-    const offG = { on: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' } };
-    eq('prompt: turning on says on and every level that starts to apply', confirmLines(offG, { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } }),
-      [{ kind: 'on' }, { kind: 'level', agent: 'claude', level: 'full' }, { kind: 'level', agent: 'lumo', level: 'approve' }, { kind: 'level', agent: 'other', level: 'approve' }]);
-    const onG = { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } };
-    eq('prompt: a level change says only that level', confirmLines(onG, { on: true, levels: { other: 'approve', claude: 'safe', lumo: 'approve' } }), [{ kind: 'level', agent: 'claude', level: 'safe' }]);
-    eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', lumo: 'full' } }), [{ kind: 'off' }]);
+    const offG = { on: false, levels: { other: 'approve', claude: 'approve', alma: 'approve' } };
+    eq('prompt: turning on says on and every level that starts to apply', confirmLines(offG, { on: true, levels: { other: 'approve', claude: 'full', alma: 'approve' } }),
+      [{ kind: 'on' }, { kind: 'level', agent: 'claude', level: 'full' }, { kind: 'level', agent: 'alma', level: 'approve' }, { kind: 'level', agent: 'other', level: 'approve' }]);
+    const onG = { on: true, levels: { other: 'approve', claude: 'full', alma: 'approve' } };
+    eq('prompt: a level change says only that level', confirmLines(onG, { on: true, levels: { other: 'approve', claude: 'safe', alma: 'approve' } }), [{ kind: 'level', agent: 'claude', level: 'safe' }]);
+    eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', alma: 'full' } }), [{ kind: 'off' }]);
   }
   {
     yes('grant: no password and a kept grant are told', grantView({ nopassword: true, stored: true }).nopassword && grantView({ nopassword: true, stored: true }).stored && !grantView({ stored: 1 }).stored);

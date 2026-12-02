@@ -17,17 +17,17 @@
 #define LLM_WRITE_TOKENS    1536
 
 enum { WR_FIX = 1, WR_IMPROVE, WR_SHORTER, WR_TRANSLATE, WR_SIGNATURE,
-       /* Mail's Lumo (roadmap stage 4, 0.8.9.6.4): the text is a message, a thread or a list of messages, always data */
+       /* Mail's Alma (roadmap stage 4, 0.8.9.6.4): the text is a message, a thread or a list of messages, always data */
        WR_SUMMARY, WR_INBOX, WR_REPLIES, WR_ANSWER, WR_FORMAL, WR_FRIENDLY, WR_ASK, WR_LABEL };
 
 /* "fix", "improve", "shorter", "translate", "signature" → WR_*, else 0. "signature" (0.8.9.6.4, Mail's "Create with
- * Lumo"): a short email signature written from the details the person typed (name, role, company…), never a reply */
+ * Alma"): a short email signature written from the details the person typed (name, role, company…), never a reply */
 int wr_action(const char *name);
 /* Mail's actions (0.8.9.6.4): "summary" (a message or thread, a few points in the target language), "inbox" (a list of
  * messages, what matters today, in the target language), "replies" (three short replies, one per line, in the
  * message's language), "answer" (a reply that answers every question in the message), "formal" and "friendly" (the
  * text in another tone). The answer is only text: the app never turns it into a command. */
-/* "ask": the person's question and the emails the search found, numbered; Lumo answers from those only, in the target
+/* "ask": the person's question and the emails the search found, numbered; Alma answers from those only, in the target
  * language, naming the numbers it used. */
 /* 1 when the action takes a target language (translate, summary, inbox, ask), else 0 */
 int wr_has_target(int action);

@@ -2943,9 +2943,9 @@ static void test_scam(void) {
     scam_check(&in, &o);
     CHECK(has(&o, SCAM_FIRST) && o.level == 0 && o.score == 1);
     /* hooks for later checks */
-    scam_add(&o, SCAM_LUMO, 5);
-    CHECK(o.level == 2 && has(&o, SCAM_LUMO));
-    scam_add(&o, SCAM_LUMO, 5);
+    scam_add(&o, SCAM_ALMA, 5);
+    CHECK(o.level == 2 && has(&o, SCAM_ALMA));
+    scam_add(&o, SCAM_ALMA, 5);
     CHECK(o.score == 6);
     CHECKS(scam_code(SCAM_NEW_DOMAIN), "new-domain");
     /* JSON */

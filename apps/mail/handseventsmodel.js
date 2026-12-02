@@ -11,7 +11,7 @@
 //   whyOf(code)                a failure's closed word
 //   foldersState(accounts)     the 'folders' answer → { acct id → { folder name → role } } (kept by the caller)
 //   requestEvents(st, r)       a finished request ({ op, args, ok, data, code, by }) → [{ kind, detail }]; a change says
-//                              who caused it (`by`: person, rule or lumo) when its caller said so
+//                              who caused it (`by`: person, rule or alma) when its caller said so
 //   mailEvents(st, ev)         an event of lord-maild → [{ kind, detail }]; st.status (account id → last status) is updated
 //   viewEvent(st, src)         the list's source → { kind: 'view-changed', detail }
 //   sheetId(sheet)             Main's sheet → a closed id, or '' for one that isn't told (a person-only sheet, none)
@@ -60,9 +60,9 @@ function markedAs(args) {
 }
 
 // who caused a change, as the caller of mailRequest said it (its `by` option): the person's own action, a rule (an
-// arrival rule, a snooze waking) or Lumo (its labelling, its commands). Anything else, or nothing: not told, rather than
+// arrival rule, a snooze waking) or Alma (its labelling, its commands). Anything else, or nothing: not told, rather than
 // guessed. `hands` is never said here: lord-server stamps it when an AI agent's input is the last input.
-const BY = new Set(['person', 'rule', 'lumo']);
+const BY = new Set(['person', 'rule', 'alma']);
 export const byOf = (by) => (BY.has(by) ? { by } : {});
 
 export function requestEvents(st, r) {
@@ -136,18 +136,18 @@ export const listEvent = (src, total) => (viewOf(src) === 'search' ? { kind: 'se
 
 // Main's sheets an agent may be told of. The account, password, sign-in and certificate sheets are the person's own
 // (handsDeny): nothing is said of them, not even that one opened.
-const SHEETS = { palette: 'palette', attachments: 'attachments', later: 'later', lumoInbox: 'lumo-inbox', lumoPanel: 'lumo-panel' };
+const SHEETS = { palette: 'palette', attachments: 'attachments', later: 'later', almaInbox: 'alma-inbox', almaPanel: 'alma-panel' };
 export function sheetId(sheet) {
   if (!sheet) return '';
   if (typeof sheet === 'string') return SHEETS[sheet] || (sheet === 'setup' || sheet === 'accounts' ? '' : 'other');
   if (sheet.setup || sheet.accounts !== undefined || sheet.password || sheet.signin || sheet.cert) return '';
   if (sheet.link) return 'link';
   if (sheet.menu === 'labels') return 'labels';
-  if (sheet.lumoLabel) return 'lumo-label';
+  if (sheet.almaLabel) return 'alma-label';
   return 'other';
 }
 
-export const SETTINGS_PAGES = ['general', 'appearance', 'notifications', 'shortcuts', 'reading', 'composing', 'signatures', 'templates', 'spelling', 'sorting', 'labels', 'lumo'];
+export const SETTINGS_PAGES = ['general', 'appearance', 'notifications', 'shortcuts', 'reading', 'composing', 'signatures', 'templates', 'spelling', 'sorting', 'labels', 'alma'];
 export const settingsEvent = (page, personOnly) => (!personOnly && SETTINGS_PAGES.includes(page) ? { kind: 'settings-page', detail: { page } } : null);
 
 export const composeMode = (draft) => (draft?.draftUid ? 'draft' : draft?.kind === 'forward' ? 'forward' : draft?.kind === 'reply' ? 'reply' : 'new');

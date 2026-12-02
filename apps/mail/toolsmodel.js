@@ -124,7 +124,7 @@ export function paletteMatch(items, q) {
   return scored.sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 50);
 }
 
-// Mail stage 7, meeting prep: the text Lumo's summary reads — the meeting, the recent mail with its people and only the
+// Mail stage 7, meeting prep: the text Alma's summary reads — the meeting, the recent mail with its people and only the
 // file excerpts the person ticked in the session's sheet (name and excerpt; Mail never has their paths). Plain data (llm/writing.c fences it); every part bounded.
 export function prepText(event, mails, hits) {
   const cut = (s, n) => String(s || '').replace(/[\u0000-\u001f]+/g, ' ').slice(0, n);

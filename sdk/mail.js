@@ -61,7 +61,7 @@ let fast = null, slow = null;
 
 // One observer of every finished request and every event of lord-maild (Mail's events for Hands, apps/mail/handsevents.js):
 // told { op, args, ok, data, by } for a request ({ op, args, ok: false, code, by } when it failed) and { ev } for an event.
-// by: who the caller says caused it (mailRequest's option: 'person', 'rule' or 'lumo'; not sent to lord-maild). It only
+// by: who the caller says caused it (mailRequest's option: 'person', 'rule' or 'alma'; not sent to lord-maild). It only
 // watches: what it returns or throws changes nothing.
 let tap = null;
 export const setMailTap = (fn) => { tap = typeof fn === 'function' ? fn : null; };

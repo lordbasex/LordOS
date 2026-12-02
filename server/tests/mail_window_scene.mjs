@@ -98,7 +98,7 @@ rt.render(h(rt.View, { style: { width: 900, height: 640 } }, h(MailSettings, { i
 await flush();
 const secs = ['general', 'accounts', 'reading', 'composing', 'signatures', 'notifications', 'rules', 'autoReplies', 'inbox', 'privacy', 'shortcuts'];
 check('Settings lists its sections', secs.every((s) => shown(mailEn[`settings.section.${s}`])), secs.filter((s) => !shown(mailEn[`settings.section.${s}`])).join(','));
-check('Rules, Automatic Replies and Inbox Care (stage 6); Lumo has its own (stage 4)', shown('Rules') && shown('Lumo') && shown('Automatic Replies') && shown('Inbox Care'));
+check('Rules, Automatic Replies and Inbox Care (stage 6); Alma has its own (stage 4)', shown('Rules') && shown('Alma') && shown('Automatic Replies') && shown('Inbox Care'));
 await clickText(mailEn['settings.section.accounts'], () => shown(mailEn['settings.sendingName']));
 check('Accounts: label, sending name, color, notifications', shown(mailEn['accounts.label']) && shown(mailEn['settings.sendingName']) && shown(mailEn['accounts.color']) && shown(mailEn['settings.notifyAccount']));
 check('Accounts: profiles', shown(mailEn['profiles.title']) && shown(mailEn['profiles.add']));
@@ -147,7 +147,7 @@ await flush();
 check('Labels: the section, its columns and the defaults by name', shown(mailEn['labels.hint']) && shown(mailEn['labels.inList']) && shown(mailEn['labels.auto']) && shown(mailEn['labels.speak'])
   && shown(mailEn['labels.def.leads']) && shown(mailEn['labels.def.scam']) && shown(mailEn['labels.def.invoices']), [...texts.values()].filter((x) => /Lead|Scam/.test(String(x))).join('|'));
 check('Labels: the six old colors are there too (kept for the mail that has them)', shown(mailEn['cat.1']) && shown(mailEn['cat.6']));
-check('Labels: Lumo on new mail is offered only with a model (none here: it says so)', !shown(`✦ ${mailEn['labels.lumoNew']}`) && shown(mailEn['lumo.off']));
+check('Labels: Alma on new mail is offered only with a model (none here: it says so)', !shown(`✦ ${mailEn['labels.almaNew']}`) && shown(mailEn['alma.off']));
 const before = count(mailEn['labels.def.leads']);
 mailLabels.set((x) => ({ ...x, labels: x.labels.map((l) => ({ ...l, pane: !!l.key && !/^c\d$/.test(l.key) })) }));
 await flush();

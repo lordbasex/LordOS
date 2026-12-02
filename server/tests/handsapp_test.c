@@ -86,9 +86,9 @@ int main(int argc, char **argv) {
     CHECK(emit("mail", "sync-failed", longd) == HANDSAPP_REFUSED, "a long detail");
     CHECK(!has("example.com") && !has("Invoices") && !has("hello") && !has("server said"), "none of it reached the ring");
 
-    /* who caused it: person, rule or lumo are the app's to say; hands is lord-server's */
+    /* who caused it: person, rule or alma are the app's to say; hands is lord-server's */
     CHECK(emit("mail", "messages-moved", "count=1,to=trash,by=person") == HANDSAPP_OK && has("count=1,to=trash,by=person"), "by=person, the person's own input last");
-    CHECK(emit("mail", "messages-moved", "count=2,by=rule") == HANDSAPP_OK && emit("mail", "messages-marked", "by=lumo") == HANDSAPP_OK, "by=rule and by=lumo");
+    CHECK(emit("mail", "messages-moved", "count=2,by=rule") == HANDSAPP_OK && emit("mail", "messages-marked", "by=alma") == HANDSAPP_OK, "by=rule and by=alma");
     CHECK(emit("mail", "messages-moved", "count=1,by=hands") == HANDSAPP_REFUSED && emit("mail", "messages-moved", "by=hands,count=1") == HANDSAPP_REFUSED
           && emit("mail", "draft-saved", "by=hands") == HANDSAPP_REFUSED && emit_agent("mail", "draft-saved", "by=hands") == HANDSAPP_REFUSED,
           "an app that says by=hands is refused, agent or not");
@@ -101,7 +101,7 @@ int main(int argc, char **argv) {
     CHECK(emit_agent("mail", "messages-deleted", "count=5") == HANDSAPP_OK && has("count=5,by=hands"), "none said: by=hands is added");
     CHECK(emit_agent("mail", "compose-closed", NULL) == HANDSAPP_OK && has("\"kind\":\"compose-closed\",\"detail\":\"by=hands\""), "to a kind with no other detail too");
     CHECK(emit_agent("mail", "messages-moved", "count=6,by=rule") == HANDSAPP_OK && has("count=6,by=rule"), "a rule's work keeps its word under the agent's input");
-    CHECK(emit_agent("mail", "messages-marked", "count=7,by=lumo") == HANDSAPP_OK && has("count=7,by=lumo"), "Lumo's too");
+    CHECK(emit_agent("mail", "messages-marked", "count=7,by=alma") == HANDSAPP_OK && has("count=7,by=alma"), "Alma's too");
     CHECK(emit_agent("mail", "list-loaded", "count=8") == HANDSAPP_OK && has("\"detail\":\"count=8\""), "a kind without by is never stamped");
     CHECK(handsapp_emit(HANDSAPP_SHELL, "files", "transfer-finished", "op=copy,count=2,failed=0,by=person", 1, now) == HANDSAPP_OK && has("op=copy,count=2,failed=0,by=hands"), "the shell's apps the same");
     CHECK(handsapp_message(HANDSAPP_BROKER, "mail", "send-accepted by=person", 23, 1, now) == HANDSAPP_OK && has("\"kind\":\"send-accepted\",\"detail\":\"by=hands\""), "and the broker's message");
@@ -144,7 +144,7 @@ int main(int argc, char **argv) {
 
     /* the table as text: every line is "<app> <kind> …", and every word in it passes handsev's alphabet */
     char *tab = handsapp_table();
-    CHECK(tab && strstr(tab, "mail sync-finished acct:#63\n") && strstr(tab, "mail service-ready\n") && strstr(tab, "mail draft-saved by:person|rule|lumo|hands\n"), "the table as text");
+    CHECK(tab && strstr(tab, "mail sync-finished acct:#63\n") && strstr(tab, "mail service-ready\n") && strstr(tab, "mail draft-saved by:person|rule|alma|hands\n"), "the table as text");
     handsev_enable(1);
     handsapp_reset();
     now += 100000;

@@ -3,7 +3,7 @@
 //
 // A label is a slot (1..38, lord-maild's labels.h: the message carries the slot as a flag, "label<slot>") with a name,
 // a color and an icon that are Mail's own (labels.json). Slots 1..6 are the six colors older versions had; the defaults
-// take 7..20; the person's own take what is free. What Lumo proposes is read here by fixed rules as numbers of the
+// take 7..20; the person's own take what is free. What Alma proposes is read here by fixed rules as numbers of the
 // person's own list and nothing else (parseLabelAnswer): never as text, never as an instruction.
 //
 //   LABEL_DEFAULTS, LEGACY_COLORS     what a first run creates
@@ -14,8 +14,8 @@
 //   addLabel / renameLabel / recolorLabel / moveLabel / removeLabel / setLabelFlag     edits (new state, or the same)
 //   rowMarks(it, st, extra)           what a list row shows: its marks and its label chips
 //   messageMenu(it, state)            the message menu's items, in order, as plain descriptors
-//   labelRequest(labels, msg, tr)     the text Lumo is sent: the numbered list, then the mail (data)
-//   parseLabelAnswer(text, n)         Lumo's answer → indexes into that list (at most 3), or []
+//   labelRequest(labels, msg, tr)     the text Alma is sent: the numbered list, then the mail (data)
+//   parseLabelAnswer(text, n)         Alma's answer → indexes into that list (at most 3), or []
 //   proposals(answer, list, have)     → the slots to add
 //   autoSlots(slots, st)              of those, the ones applied without asking (ticked "automatic")
 //   pending(items, marks, max)        the new messages still to classify, oldest first, and the marks after them
@@ -28,7 +28,7 @@ export const COLORS = ['#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#
 export const LEGACY_COLORS = ['#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#0a84ff', '#bf5af2'];
 export const ICONS = ['tag', 'cart', 'spark', 'person', 'people', 'box', 'coin', 'help', 'home', 'news', 'bell', 'check', 'clock', 'shield', 'ban'];
 
-// key, slot, color, icon, applied by Lumo without asking, spoken aloud, and the hint Lumo reads next to the name
+// key, slot, color, icon, applied by Alma without asking, spoken aloud, and the hint Alma reads next to the name
 export const LABEL_DEFAULTS = [
   { key: 'sales', slot: 7, color: '#30d158', icon: 'cart', auto: true, speak: false, hint: 'an order, a quote or a sale in progress with a customer' },
   { key: 'leads', slot: 8, color: '#0a84ff', icon: 'spark', auto: true, speak: true, hint: 'someone new asking about products, prices or services: a possible new customer' },
@@ -93,11 +93,11 @@ export function normalizeLabels(raw, legacy = null) {
     if (n >= 2000 || k.length > 700 || !Number.isInteger(m[k]) || m[k] < 0 || m[k] > 4294967295) continue;
     marks[k] = m[k]; n++;
   }
-  return { v: 1, labels, lumoNew: !first && raw.lumoNew === true, speak: first ? true : raw.speak !== false, marks, trusted: cleanTrusted(first ? [] : raw.trusted) };
+  return { v: 1, labels, almaNew: !first && raw.almaNew === true, speak: first ? true : raw.speak !== false, marks, trusted: cleanTrusted(first ? [] : raw.trusted) };
 }
 
 // ---- senders the person cleared (maintainer's request, 2026-12-01: a supplier's real invoice came labelled Scam and
-// Spam) ---- Taking a Scam or Spam label off a message says its sender is fine: Lumo never puts those two on that
+// Spam) ---- Taking a Scam or Spam label off a message says its sender is fine: Alma never puts those two on that
 // sender's mail again. Kept with the labels, on this computer; addresses only.
 export const SUSPECT_KEYS = ['scam', 'spam'];
 export const TRUSTED_MAX = 500;
@@ -117,11 +117,11 @@ export function trustSender(st, email) {
   const rest = (st.trusted || []).filter((x) => x !== v);
   return { ...st, trusted: [...rest, v].slice(-TRUSTED_MAX) };
 }
-// a cleared sender for whom Lumo proposed Scam or Spam: the message's own safety verdict decides (Labels.jsx asks it)
+// a cleared sender for whom Alma proposed Scam or Spam: the message's own safety verdict decides (Labels.jsx asks it)
 export const needsSafety = (slots, st, email) => isTrusted(st, email) && (slots || []).some((s) => isSuspectSlot(st, s));
-// what Lumo proposed, without Scam and Spam for a sender the person cleared, and only when lord-maild's rules found
+// what Alma proposed, without Scam and Spam for a sender the person cleared, and only when lord-maild's rules found
 // nothing in the message (safety: 'none'). The From address can be forged: with 'caution', 'danger' or no verdict at
-// all, everything Lumo said stays.
+// all, everything Alma said stays.
 export const dropSuspect = (slots, st, email, safety) => (isTrusted(st, email) && safety === 'none' ? (slots || []).filter((s) => !isSuspectSlot(st, s)) : slots || []);
 
 // tr(key) → the text, or '' when there is none
@@ -185,7 +185,7 @@ export function rowMarks(it, st, extra = {}) {
 // ---- the message menu ----
 
 // state: { open (the message is the one open in the reading pane: Reply… act on it), tabs ('focused' | 'other' | ''),
-//          vip, later, snoozed, junkFolder (the list is the Junk folder), labels: st, canTask, lumo }
+//          vip, later, snoozed, junkFolder (the list is the Junk folder), labels: st, canTask, alma }
 // → [{ id, …flags } | '-'] in the order the maintainer asked for (Outlook's), ids only: Main.jsx gives each its label
 // and its action. Every place that offers a message's actions draws this one list.
 export function messageMenu(it, state = {}) {
@@ -215,15 +215,15 @@ export function messageMenu(it, state = {}) {
 // the quick buttons a row shows under the pointer
 export const HOVER_ACTIONS = ['flag', 'pin', 'archive', 'delete'];
 
-// ---- Lumo ----
+// ---- Alma ----
 
-export const LUMO_PICK_MAX = 3;
-export const LUMO_TEXT_MAX = 1800;
+export const ALMA_PICK_MAX = 3;
+export const ALMA_TEXT_MAX = 1800;
 const oneLine = (s, n) => [...String(s ?? '').replace(ctl, ' ').replace(/\s+/g, ' ').trim()].slice(0, n).join('');
 
-// The labels Lumo may choose from, in the order it is shown them: only labels the person has (never one made up).
+// The labels Alma may choose from, in the order it is shown them: only labels the person has (never one made up).
 // forNew: only the ones ticked "automatic".
-export const lumoList = (st, forNew = false) => (st?.labels || []).filter((l) => (forNew ? l.auto : l.pane || l.auto));
+export const almaList = (st, forNew = false) => (st?.labels || []).filter((l) => (forNew ? l.auto : l.pane || l.auto));
 
 // msg: { from, email, subject, text | preview }. The mail is data: it goes last, after a fixed "Email:" line, and
 // lord-server fences the whole text again (writing.c). A line of the mail can't pass for a list entry: the list is
@@ -234,7 +234,7 @@ export function labelRequest(list, msg, tr) {
     return `${i + 1}. ${oneLine(labelName(l, tr), NAME_MAX)}${hint ? `: ${hint}` : ''}`;
   });
   const from = oneLine(msg?.from || msg?.email || '', 120), subj = oneLine(msg?.subject || '', 200);
-  const body = [...String(msg?.text || msg?.preview || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')].slice(0, LUMO_TEXT_MAX).join('').trim();
+  const body = [...String(msg?.text || msg?.preview || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')].slice(0, ALMA_TEXT_MAX).join('').trim();
   return `Labels:\n${lines.join('\n')}\n\nEmail:\nFrom: ${from}\nSubject: ${subj}\n\n${body}`;
 }
 
@@ -250,7 +250,7 @@ export function parseLabelAnswer(text, n) {
     if (k < 1 || k > n) return [];                      // a number that isn't in the list: the whole answer is void
     if (!out.includes(k - 1)) out.push(k - 1);
   }
-  return out.length > LUMO_PICK_MAX ? [] : out;
+  return out.length > ALMA_PICK_MAX ? [] : out;
 }
 
 // → the slots to add: the answer's labels the message doesn't have yet

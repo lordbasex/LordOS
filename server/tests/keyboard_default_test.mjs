@@ -72,7 +72,7 @@ eq('migration 4: latam without a list', migrateSettings({ schema: 3, keyboard: '
 eq('migration 4: latam with a list', migrateSettings({ schema: 3, keyboard: 'latam', keyboards: [{ layout: 'latam' }] }).keyboard, 'latam');
 eq('migration 4: runs once', migrateSettings({ schema: 4, keyboard: 'latam', keyboards: null }).keyboard, 'latam');
 
-// migration 5 (0.8.9): the saved Lumo Celestial default becomes the theme's default (null; Workspaces shows its own)
+// migration 5 (0.8.9): the saved Alma Celestial default becomes the theme's default (null; Workspaces shows its own)
 eq('migration 5: the saved default', migrateSettings({ schema: 4, wallpaper: 'lumo-celestial' }), { schema: 10, wallpaper: null });
 eq('migration 5: another picture stays', migrateSettings({ schema: 4, wallpaper: 'crystal-crown' }).wallpaper, 'crystal-crown');
 eq('migration 5: a picture of the user\'s own stays', migrateSettings({ schema: 4, wallpaper: 'image:0123456789abcdef' }).wallpaper, 'image:0123456789abcdef');

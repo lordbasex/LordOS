@@ -274,7 +274,7 @@ maintainer's rule that a language ships complete, and `"partial"` was dropped: e
   cascades don't fit the interface's line heights; pending a check on the VM).
 - **What a translator needs to know** (the translators' guide on lordos.org repeats it): keep every `{variable}`
   exactly; write the plural forms of the language's rule (the table above); keep LordOS's own names in English
-  where the language keeps product names (LordOS, Flow, Classic, Lumo) and use generic words for the
+  where the language keeps product names (LordOS, Flow, Classic, Alma) and use generic words for the
   rest, never another system's brand (`tools/brand-check.mjs`); `textAlign: 'start'` is already handled by the
   code, so a right-to-left translation needs nothing special; and run `node tools/i18n-check.mjs <id>`.
 

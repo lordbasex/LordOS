@@ -74,7 +74,7 @@ Os desktops oficiais (Flow, Classic, Workspaces e Luna) agora são desenvolvidos
 
 Vá em **Ajustes → Aparência → Estilo da área de trabalho** e escolha outro. A troca é imediata, sem sair da sessão: suas janelas abertas voltam, cada uma no seu desktop, e seus ajustes ficam.
 
-Algumas coisas são de cada desktop. O Workspaces começa com um destaque rosa; o Flow e o Classic mantêm o azul. Desde a 0.8.9.6.3, cada desktop também tem seu próprio papel de parede enquanto você não escolhe um: Lumo Celestial no Flow, Royal Waves no Classic, o panorama de Cyberpunk City HD no Workspaces e Paper hills no Luna (uma imagem do catálogo; o Luna traz uma cópia em 1080p até Ajustes → Papel de parede baixar a do catálogo). Quando você mesmo escolhe um destaque ou um fundo, ele fica seu em todos os desktops. Os widgets da área de trabalho funcionam em todos desde a 0.8.9.
+Algumas coisas são de cada desktop. O Workspaces começa com um destaque rosa; o Flow e o Classic mantêm o azul. Desde a 0.8.9.6.3, cada desktop também tem seu próprio papel de parede enquanto você não escolhe um: Alma Celestial no Flow, Royal Waves no Classic, o panorama de Cyberpunk City HD no Workspaces e Paper hills no Luna (uma imagem do catálogo; o Luna traz uma cópia em 1080p até Ajustes → Papel de parede baixar a do catálogo). Quando você mesmo escolhe um destaque ou um fundo, ele fica seu em todos os desktops. Os widgets da área de trabalho funcionam em todos desde a 0.8.9.
 
 ## O primeiro início
 

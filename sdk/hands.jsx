@@ -102,9 +102,9 @@ export function setHandsMotion(m) {
 // persistent grant (lord-server's own file, hands/handsgrant.h), never of settings.json: a change is asked for with
 // confirmHands and applied by the person's password on the login screen. A connection may ask for less, never more.
 export const HANDS_LEVELS = Object.freeze(['readonly', 'safe', 'approve', 'full']);
-export const HANDS_AGENTS = Object.freeze(['claude', 'lumo', 'other']);
+export const HANDS_AGENTS = Object.freeze(['claude', 'alma', 'other']);
 // what the page shows and what a change is compared with: status().persist, or the defaults (an older lord-server, the
-// QA desktop): { on, lockable, levels: { other, claude, lumo }, pending: null | { on, levels, left } }
+// QA desktop): { on, lockable, levels: { other, claude, alma }, pending: null | { on, levels, left } }
 export const handsPersist = (st = handsStatus.get()) => grantView(st && st.persist);
 // asks lord-server for the change: it waits, and LordOS's own prompt (HandsConfirm, in the system band) asks for the
 // login password that applies it. → 0 waiting (the prompt shows), 1 applied at once (an account with no password: only
@@ -115,7 +115,7 @@ export function confirmHands(want) {
   if (!a || typeof a.confirm !== 'function') return -2;
   const w = grantView(want);
   let r = -4;
-  try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.lumo); } catch (e) { r = -4; }
+  try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.alma); } catch (e) { r = -4; }
   if (r === 0) handsConfirmResult.set(null);
   refreshHands();
   return r;
@@ -725,7 +725,7 @@ export function HandsConfirm() {
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const lines = confirmLines(p, q).map((l) => (l.kind === 'on' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.on')}`
     : l.kind === 'off' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.off')}`
-      : `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : l.agent === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}: ${t(`hands.level.${l.level}`)}`));
+      : `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : l.agent === 'alma' ? 'hands.settings.agentAlma' : 'hands.settings.agentOther')}: ${t(`hands.level.${l.level}`)}`));
   const err = res && typeof res === 'object' ? (res.result === 'wrong' ? t('errors.users.wrongPassword')
     : res.result === 'locked' ? t('errors.users.verifyLocked', { seconds: res.seconds })
       : res.result === 'nopassword' ? t('errors.users.noPassword')

@@ -468,10 +468,10 @@ export function startSentinela() {
   setInterval(() => { try { blockNotices(); } catch (e) { console.error('sentinela:', e); } }, BLOCK_NOTICE_MS);
 }
 
-// ---- (0.8.9.6) "Investigate with Lumo" (Monitor → Get Info, the person's click only; docs/SENTINELA.md "Investigate") ----
+// ---- (0.8.9.6) "Investigate with Alma" (Monitor → Get Info, the person's click only; docs/SENTINELA.md "Investigate") ----
 
-// Sentinela on, a model chosen and installed, the engine there: what Lumo needs
-export function lumoReady() {
+// Sentinela on, a model chosen and installed, the engine there: what Alma needs
+export function almaReady() {
   const p = sentinelaPrefs();
   if (!p.on || !api()) return { ok: false, why: p.on ? 'noEngine' : 'off' };
   const eng = refreshSentinelaEngine();
@@ -484,8 +484,8 @@ export function lumoReady() {
 // p: the process (Monitor's list); extra: { started, conns } (Get Info's cgroup and connections). Resolves
 // { ok: true, result: { what, why, risk, action }, evidence, ms } or { ok: false, error }.
 export async function investigateProcess(p, { started = '', conns = null } = {}) {
-  const ready = lumoReady();
-  if (!ready.ok) return { ok: false, error: `sentinela.lumo.${ready.why}` };
+  const ready = almaReady();
+  if (!ready.ok) return { ok: false, error: `sentinela.alma.${ready.why}` };
   const a = api();
   let facts = null;
   try { facts = await job(a.facts(p.pid, p.st), 15000); } catch (e) { facts = null; }
@@ -497,15 +497,15 @@ export async function investigateProcess(p, { started = '', conns = null } = {})
   if (!r) return { ok: false, error: 'llm.timeout' };
   if (!r.ok) return { ok: false, error: r.error || 'llm.failed' };
   const v = applyRiskFloor(parseInvestigation(r.content), investigationFindings(p, facts, home()));
-  if (!v) return { ok: false, error: 'sentinela.lumo.rejected', evidence: evidenceOf(r.evidence) };
+  if (!v) return { ok: false, error: 'sentinela.alma.rejected', evidence: evidenceOf(r.evidence) };
   return { ok: true, result: v, evidence: evidenceOf(r.evidence), ms: r.ms || 0, facts: facts && facts.ok ? facts : null };
 }
 
-// "Translate with Lumo": an English description into the person's language (kept per language by sdk/describe.js)
+// "Translate with Alma": an English description into the person's language (kept per language by sdk/describe.js)
 // model: try this installed model (Settings → AI's sheet) whenever a function that uses the model is on (Sentinela, or
 // Writing unless turned off), not only Sentinela's own
-export async function translateWithLumo(text, { model = null } = {}) {
-  let ready = lumoReady();
+export async function translateWithAlma(text, { model = null } = {}) {
+  let ready = almaReady();
   if (model) {
     const eng = refreshSentinelaEngine();
     const writingOff = (settings.get().writing || {}).on === false;
@@ -513,13 +513,13 @@ export async function translateWithLumo(text, { model = null } = {}) {
     ready = !api() || !eng.available ? { ok: false, why: 'noEngine' } : !eng.models.some((m) => m.id === model) ? { ok: false, why: 'noModel' }
       : !fnOn ? { ok: false, why: 'off' } : { ok: true, model };
   }
-  if (!ready.ok) return { ok: false, error: `sentinela.lumo.${ready.why}` };
+  if (!ready.ok) return { ok: false, error: `sentinela.alma.${ready.why}` };
   const nonce = Array.from({ length: 16 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
   const language = langName(locale.get().lang);
   let r = null;
   try { r = await job(api().translate(ready.model, translateSystemPrompt(language), translateInput(text, nonce)), ANSWER_MAX_MS); } catch (e) { return { ok: false, error: e.code || 'llm.failed' }; }
   const out = r && r.ok ? parseTranslation(r.content) : null;
-  return out ? { ok: true, text: out } : { ok: false, error: r && !r.ok ? r.error || 'llm.failed' : 'sentinela.lumo.rejected' };
+  return out ? { ok: true, text: out } : { ok: false, error: r && !r.ok ? r.error || 'llm.failed' : 'sentinela.alma.rejected' };
 }
 
 // ---- (0.8.9.6) the blocklist (docs/SENTINELA.md "Blocklist"): ended whenever it starts, kept by lord-server ----

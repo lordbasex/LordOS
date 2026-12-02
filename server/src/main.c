@@ -1296,7 +1296,7 @@ static void grant_apply(const HandsGrant *g, int changed) {
     /* where nothing can be confirmed the grant isn't in force: the session's own Hands, every ceiling `approve` */
     int in_force = grant_lockable();
     hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
-                 in_force ? g->level[HANDS_K_LUMO] : HANDS_L_APPROVE);
+                 in_force ? g->level[HANDS_K_ALMA] : HANDS_L_APPROVE);
     static int was_on = -1;                 /* the grant's switch as last applied (-1: not yet) */
     if (changed && !g->on && in_force && hands_on()) hands_serve(0, NULL, 0);
     /* turned on with the password (off → on): whatever was stopped before is over. A level changed while it was on

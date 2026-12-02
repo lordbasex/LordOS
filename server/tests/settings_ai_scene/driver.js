@@ -1,6 +1,6 @@
 // driver.js — goes after the theme bundle in tests/app_scene_headless.sh settings_ai_scene (0.8.9.6.2): Settings →
-// Artificial intelligence, the store around Lumo. Lumo with its five pieces and "Talk to Lumo" disabled, the search and
-// its filters with counts, "What Lumo can do" (Sentinela's card opens its page), the capabilities as cards, the Voice
+// Artificial intelligence, the store around Alma. Alma with its five pieces and "Talk to Alma" disabled, the search and
+// its filters with counts, "What Alma can do" (Sentinela's card opens its page), the capabilities as cards, the Voice
 // capability page (reading aloud, the language's models and voices, own voices), a model's sheet, the Brain page and
 // Image's sheet (Real-ESRGAN: install, Enhance a picture…, the before and after), a search. Screenshots of each; run it in Arabic too for right to
 // left. Lines start with "APP-SCENE".
@@ -36,12 +36,12 @@
     if (w) { sdk.wm.resize(w.id, 1180, 860); sdk.wm.center(w.id); }
     await sleep(2000);
     const all = shownTexts();
-    step('Lumo: its title', all.includes(t('lumo.title')));
-    step('Lumo: the five pieces', ['ear', 'brain', 'voice', 'eyes', 'hands'].every((p) => all.includes(t(`piece.${p}`))));
-    step('Lumo: Talk to Lumo, coming soon', all.includes(t('lumo.talk')) && all.includes(t('lumo.talkSoon')));
+    step('Alma: its title', all.includes(t('alma.title')));
+    step('Alma: the five pieces', ['ear', 'brain', 'voice', 'eyes', 'hands'].every((p) => all.includes(t(`piece.${p}`))));
+    step('Alma: Talk to Alma, coming soon', all.includes(t('alma.talk')) && all.includes(t('alma.talkSoon')));
     log(`pieces ready: ${all.find((s) => /\d/.test(s) && s.includes(String(5))) || '?'}`);
     step('the filters with counts', all.includes(t('filter.installed')) && all.includes(t('cap.eye')));
-    step('What Lumo can do', all.includes(t('functions')) && all.includes(sdk.t('sentinela.name')) && all.includes(t('fn.machines')));
+    step('What Alma can do', all.includes(t('functions')) && all.includes(sdk.t('sentinela.name')) && all.includes(t('fn.machines')));
     step('levels', all.includes(t('level.read')) && all.includes(t('level.ask')) && all.includes(t('level.admin')));
     step('the capabilities', all.includes(t('capabilities')) && all.includes(t('tech.img')));
     step('Whisper is listed', all.includes('Whisper Small'));
@@ -114,7 +114,7 @@
     // back: Esc on the page
     key('Escape', 1);
     await sleep(1200);
-    step('Esc goes back to the store', shownTexts().includes(t('lumo.title')));
+    step('Esc goes back to the store', shownTexts().includes(t('alma.title')));
 
     // the Brain page and a model's sheet
     sdk.wm.open('settings', { args: { section: 'ai', page: 'brain', nonce: Date.now() } });

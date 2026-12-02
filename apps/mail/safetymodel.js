@@ -22,7 +22,7 @@ export const MAX_BLOCKED = 5000;
 export const MAX_REPORTS = 200;
 
 export const REASON_ORDER = ['brand', 'name-email', 'lookalike', 'punycode', 'link-lookalike', 'links', 'dmarc', 'spf', 'dkim', 'usual-domain',
-  'replyto-free', 'replyto', 'att-double', 'att-archive', 'att-macro', 'att-risky', 'urgent', 'new-domain', 'sig-bad', 'lumo', 'first'];
+  'replyto-free', 'replyto', 'att-double', 'att-archive', 'att-macro', 'att-risky', 'urgent', 'new-domain', 'sig-bad', 'alma', 'first'];
 
 const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
 const email = (e) => str(e, 256).trim().toLowerCase();

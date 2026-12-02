@@ -12,7 +12,7 @@ import { wm } from './windows.js';
 import { useStore } from './store.js';
 import { dialogStack, dialogKey, choiceKey, defaultButton, keyOwner } from './dialogkeys.js';
 import { direction, t as tr } from './i18n.js';
-import { Lumo } from './mascot.js';
+import { Alma } from './mascot.js';
 import { optionIndex } from './handsmodel.js';
 import { Overlay, shellLayers } from './layers.js';
 import { menuStep, within } from './focusmodel.js';
@@ -316,14 +316,14 @@ export function SearchField({ value, onChange, placeholder, onSubmit, onCancel, 
 }
 
 // Empty state: an icon (a glyph or an element), a short title and one hint line, centered.
-// mascot: a Lumo pose ('confused' for errors and unavailable services, 'celebrate' for "all done",
+// mascot: a Alma pose ('confused' for errors and unavailable services, 'celebrate' for "all done",
 // 'shield' for security, 'wave' for welcome) drawn instead of the icon. Use it only where the state
 // is an outcome worth a little warmth, not for "nothing selected" panes (docs/DESIGN.md).
 export function EmptyState({ icon, mascot, title, hint, action, style }) {
   const t = useTheme();
   return (
     <View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.s, padding: spacing.xxl }, style]}>
-      {mascot ? <Lumo pose={mascot} size={112} style={{ marginBottom: spacing.xs }} />
+      {mascot ? <Alma pose={mascot} size={112} style={{ marginBottom: spacing.xs }} />
         : typeof icon === 'string' ? <Text style={{ fontSize: 40, color: t.textDim, marginBottom: spacing.xs }}>{icon}</Text> : icon}
       {/* the title and the hint take the width they have (100 %, the hint at most 360) and center their lines: shrunk to
           their own measured width, a title in a narrow sidebar broke into one line more than it was measured for, and

@@ -1,14 +1,14 @@
 // handslogmodel.js — the action log as the person reads it (Settings → Artificial intelligence → Hands; docs/HANDS.md "The
 // action log"; step 4 of the Hands plan). Pure: lines as lord-server wrote them (server/src/hands/handslog.h) to rows.
 //
-//   "<UTC time> <who> <level> <call> … <result>[ <why> <kind>]"      an agent's call (who: claude, lumo, other)
+//   "<UTC time> <who> <level> <call> … <result>[ <why> <kind>]"      an agent's call (who: claude, alma, other)
 //   "<UTC time> person hands on | off | stopped <why> | level <agent> <level>"   the person's own doing
 //
-//   parseLogLine(line) → { time (ms, or 0), who: 'claude' | 'lumo' | 'other' | 'person', what, ok } or null
+//   parseLogLine(line) → { time (ms, or 0), who: 'claude' | 'alma' | 'other' | 'person', what, ok } or null
 //   filterLogRows(rows, who) → the rows of one kind of agent ('all': every row; the person's own lines stay in every view,
 //                              since turning Hands on or off is part of every agent's story)
 
-const WHO = new Set(['claude', 'lumo', 'other', 'person']);
+const WHO = new Set(['claude', 'alma', 'other', 'person']);
 const TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})Z$/;
 
 export function parseLogLine(line) {

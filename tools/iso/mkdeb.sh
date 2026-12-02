@@ -24,11 +24,11 @@
 #   command, the guest tools discs, the GVT-g ROM, assets/machines and its logind and tmpfiles settings, are the
 #   lordos-machines package (tools/iso/mkdeb-machines.sh), and lord-sql is lordos-databases (tools/iso/mkdeb-databases.sh):
 #   optional apps whose packages this one Recommends, for the systems that had them; docs/PACKAGES.md "Optional LordOS apps")
-#   /usr/bin/lumo                         ✨ AI Writing from the terminal (docs/AI.md "Writing from the terminal"; awaiting the
-#                                         maintainer's approval): a link to /usr/lib/lordos/bin/lumo, which asks the
+#   /usr/bin/alma                         ✨ AI Writing from the terminal (docs/AI.md "Writing from the terminal"; awaiting the
+#                                         maintainer's approval): a link to /usr/lib/lordos/bin/alma, which asks the
 #                                         session's lord-server over the session bus (org.lordos.Writing1)
 #   /usr/bin/lordos-mcp                   Hands (docs/HANDS.md; approved by the maintainer on 2026-11-26): the MCP server that lets
-#                                         an AI agent (Claude Code, Lumo) use the desktop through org.lordos.Hands1; a link to
+#                                         an AI agent (Claude Code, Alma) use the desktop through org.lordos.Hands1; a link to
 #                                         /usr/lib/lordos/bin/lordos-mcp, next to lord-server for its --headless QA desktop
 #   /usr/bin/lordos-issue                 what a bug report needs, ready to paste (CONTRIBUTING.md)
 #   /usr/bin/lordos-backup                Backups from the terminal (docs/SYSTEM.md "Backups from the terminal"; approved by the
@@ -116,7 +116,7 @@ fi
 [ -x server/build/lord-browser-prefs ] || { echo "missing server/build/lord-browser-prefs (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-lid-wake ] || { echo "missing server/build/lordos-lid-wake (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-sysreport ] || { echo "missing server/build/lordos-sysreport (make -C server)" >&2; exit 1; }
-[ -x server/build/lumo ] || { echo "missing server/build/lumo (make -C server)" >&2; exit 1; }
+[ -x server/build/alma ] || { echo "missing server/build/alma (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-mcp ] || { echo "missing server/build/lordos-mcp (make -C server)" >&2; exit 1; }
 [ -x server/build/lordos-backup ] || { echo "missing server/build/lordos-backup (make -C server)" >&2; exit 1; }
 [ -x server/build/lord-sessiond ] || { echo "missing server/build/lord-sessiond (make -C server, with libssl-dev, libsrtp2-dev and libusrsctp-dev)" >&2; exit 1; }
@@ -197,10 +197,11 @@ ln -s fastfetch "$L/fallback-bin/neofetch"
 install -D -m 644 packaging/profile.d/lordos-fallback.sh "$PKG/etc/profile.d/lordos-fallback.sh"
 install -m 755 packaging/bin/lordos-issue "$PKG/usr/bin/lordos-issue"
 install -m 755 packaging/bin/lordos-dm-check "$L/lordos-dm-check"
-# ✨ AI Writing from the terminal: in the LordOS folder because it reads its texts from ../assets (lumo.json)
-install -m 755 server/build/lumo "$L/bin/lumo"
-"$STRIP" --strip-unneeded "$L/bin/lumo" 2>/dev/null || true
-ln -s ../lib/lordos/bin/lumo "$PKG/usr/bin/lumo"
+# ✨ AI Writing from the terminal: in the LordOS folder because it reads its texts from ../assets (alma.json)
+install -m 755 server/build/alma "$L/bin/alma"
+"$STRIP" --strip-unneeded "$L/bin/alma" 2>/dev/null || true
+ln -s ../lib/lordos/bin/alma "$PKG/usr/bin/alma"
+ln -s ../lib/lordos/bin/alma "$PKG/usr/bin/lumo"   # keep:lumo — the command's name until 0.8.9.6.3, kept for scripts
 # Hands: next to lord-server, which its --headless QA desktop starts (with ../themes and ../assets)
 install -m 755 server/build/lordos-mcp "$L/bin/lordos-mcp"
 "$STRIP" --strip-unneeded "$L/bin/lordos-mcp" 2>/dev/null || true
@@ -569,7 +570,7 @@ Files: usr/share/backgrounds/lordos/*
 Copyright: 2026 iPERFEX
 License: Expat
 Comment: Created by iPERFEX with an AI image generator; part of the LordOS brand
- assets. The LordOS name, the crown and Lumo shown in them are also covered by the
+ assets. The LordOS name, the crown and Alma shown in them are also covered by the
  LordOS trademark and brand policy (lordos.org).
 
 Files: usr/lib/lordos/assets/fonts/* usr/share/fonts/truetype/lordos/*

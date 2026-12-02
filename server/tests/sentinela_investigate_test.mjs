@@ -1,4 +1,4 @@
-// sentinela_investigate_test.mjs — (0.8.9.6) "Investigate with Lumo" and "Translate with Lumo" in sdk/sentinelamodel.js
+// sentinela_investigate_test.mjs — (0.8.9.6) "Investigate with Alma" and "Translate with Alma" in sdk/sentinelamodel.js
 // (docs/SENTINELA.md, "Investigate"): the facts the model reads (data only, a hostile name kept inside its quotes, the
 // person's language asked last), the strict reading of its answer (exact keys, closed values, nothing else), what
 // lord-server read of the program (known fields only), and a description fenced as data for a translation.

@@ -1,10 +1,10 @@
 // LordOS Imager: writes LordOS to an SD card or a USB stick and prepares the Raspberry Pi's first
 // boot (computer name, user, Wi-Fi, remote access, look, cooling). Steps: Device → System image →
-// Storage → Customise → Write → Done, with Lumo giving a tip at each one. docs/IMAGER.md.
+// Storage → Customise → Write → Done, with Alma giving a tip at each one. docs/IMAGER.md.
 //
 // The same files build the desktop app (desktop/imager, Tauri): only platform.js is swapped and the
 // few SDK primitives used are DOM versions there. Nothing here talks to the system directly.
-import { View, Text, ScrollView, Button, Lumo, useTheme, useLocale, useStore, typeScale, spacing, SkinHeader, appName, getApp } from '@lordos/sdk';
+import { View, Text, ScrollView, Button, Alma, useTheme, useLocale, useStore, typeScale, spacing, SkinHeader, appName, getApp } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 import { platform } from './platform.js';
 import { app, set, setOptions, STEPS, loadReleases, isBusy } from './state.js';
@@ -22,7 +22,7 @@ import { formatSize } from './ui/format.js';
 
 export const Icon = ImagerIcon;
 
-// Lumo's pose and tip for each step
+// Alma's pose and tip for each step
 const HELP = {
   device: 'wave', image: 'shield', custom: 'confused', storage: 'wave', erase: 'shield', customise: 'wave', write: 'shield',
   writing: 'run', failed: 'confused', cancelled: 'shield', untouched: 'confused', 'tab.general': 'wave', 'tab.user': 'shield', 'tab.wifi': 'wave', 'tab.remote': 'shield',
@@ -207,7 +207,7 @@ function ImagerMain() {
   if (!platform.available()) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 30, backgroundColor: t.windowBg }}>
-        <Lumo pose="confused" size={112} />
+        <Alma pose="confused" size={112} />
         <Text style={{ fontSize: typeScale.headline, fontWeight: 600, color: t.text }}>{tr('imager.unavailable.title')}</Text>
         <Text style={{ fontSize: typeScale.callout, color: t.textDim, textAlign: 'center', maxWidth: 380 }}>{tr('imager.unavailable.text')}</Text>
       </View>

@@ -30,20 +30,20 @@ import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
 import { sayView, saySheet, sayOpened, sayOpenFailed } from './handsevents.js';
-import { useLabels, nameOf, LabelChip, labelMenuItems, LabelLumoSheet, startLabels, setMailFront, mailLabels } from './Labels.jsx';
+import { useLabels, nameOf, LabelChip, labelMenuItems, LabelAlmaSheet, startLabels, setMailFront, mailLabels } from './Labels.jsx';
 import { messageMenu, bySlot, rowMarks, isSuspectSlot, trustSender as trustLabelSender } from './labelsmodel.js';
 import { successor, sameMessage, failure } from './actionmodel.js';
-import { InboxSummarySheet } from './Lumo.jsx';
-import { LumoPanel } from './LumoPanel.jsx';
-import { mailLumo, useMailLumo, teachFocused } from './lumostore.js';
-import { needsTranslation } from './lumomodel.js';
+import { InboxSummarySheet } from './Alma.jsx';
+import { AlmaPanel } from './AlmaPanel.jsx';
+import { mailAlma, useMailAlma, teachFocused } from './almastore.js';
+import { needsTranslation } from './almamodel.js';
 import { startTools, useTools, toggleVip, toggleLater, isLater, snooze, screen, runQuickStep, toTask, toNote } from './tools.js';
 import { snoozePresets } from './toolsmodel.js';
 import { Palette, LaterList, AttachmentsSheet } from './Tools.jsx';
 
-// the language a reply to msg goes out in, when Lumo should translate it (Settings → Lumo, and the sender's language
+// the language a reply to msg goes out in, when Alma should translate it (Settings → Alma, and the sender's language
 // isn't the person's); '' otherwise
-const lumoReplyLang = (msg) => (mailLumo.get().replyInTheirs ? needsTranslation(msg.text || '', locale.get().lang) : '');
+const almaReplyLang = (msg) => (mailAlma.get().replyInTheirs ? needsTranslation(msg.text || '', locale.get().lang) : '');
 import { focusApplies } from './listmodel.js';
 import { useMailPrefs, setMailPref, setMailDue, setMailSize } from './prefs.js';
 import { dueKey, dueOf, duePresets } from './prefsmodel.js';
@@ -63,7 +63,7 @@ function TitleBand({ color, q, onQ, onCancel, start }) {
   return (
     <View style={{ height: 40, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, backgroundColor: color }}>
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' }}>
-        {/* the hook for asking Lumo comes with Stage 4; today the field searches mail */}
+        {/* the hook for asking Alma comes with Stage 4; today the field searches mail */}
         <SearchField value={q} onChange={onQ} onCancel={onCancel} placeholder={t('mail.search.placeholder')} width={420} style={{ maxWidth: '70%' }} />
       </View>
       {start}
@@ -76,7 +76,7 @@ export function MailMain() {
   const { id: wid, args, focused } = useAppWindow();
   const st = useStore(mailStatus);
   const prefs = useMailPrefs();
-  const lumoPrefs = useMailLumo();             // Lumo: Focused / Other as taught (lumo.json)
+  const almaPrefs = useMailAlma();             // Alma: Focused / Other as taught (alma.json)
   const tools = useTools();                  // Mail stage 7: screener, VIP, snooze, reply later, quick steps (tools.json)
   useEffect(() => { startTools(); startLabels(); }, []);
   // (labels) spoken alerts are for when Mail is not the window in front
@@ -244,9 +244,9 @@ export function MailMain() {
   };
   const act = {
     reply: () => msg && compose(replyDraft(msg, 'reply')),
-    // Lumo's reply (a smart reply, "answer every question", or the summary's Reply): its text at the top of the draft, and
-    // the sender's language to send it in when it isn't the person's (Lumo.jsx; the person edits and sends it)
-    lumoReply: (text) => msg && compose({ ...replyDraft(msg, 'reply'), lead: text || '', replyLang: lumoReplyLang(msg) }),
+    // Alma's reply (a smart reply, "answer every question", or the summary's Reply): its text at the top of the draft, and
+    // the sender's language to send it in when it isn't the person's (Alma.jsx; the person edits and sends it)
+    almaReply: (text) => msg && compose({ ...replyDraft(msg, 'reply'), lead: text || '', replyLang: almaReplyLang(msg) }),
     replyAll: () => msg && compose(replyDraft(msg, 'all')),
     forward: async () => {
       if (!msg) return;
@@ -310,7 +310,7 @@ export function MailMain() {
       const tg = targets(it); if (!tg) return undefined;
       const has = (it.labels || []).includes(l);
       const p = change('flag', { ...tg, ...(has ? { remove: [`label${l}`] } : { add: [`label${l}`] }) });
-      // taking Scam or Spam off says the sender is fine: Lumo never puts those two on their mail again (labelsmodel.js)
+      // taking Scam or Spam off says the sender is fine: Alma never puts those two on their mail again (labelsmodel.js)
       if (has && it.email && isSuspectSlot(mailLabels.get(), l)) mailLabels.set((x) => trustLabelSender(x, it.email));
       // (a label stays on this computer when the server refuses it: lord-maild doesn't undo labels, so nothing to put back)
       if (it === sel) setSel({ ...sel, labels: has ? (sel.labels || []).filter((x) => x !== l) : [...(sel.labels || []).filter((x) => x !== l), l] });
@@ -453,7 +453,7 @@ export function MailMain() {
   const reading1 = single && opened && !!sel;   // one pane at a time, showing the message
   const step = (d) => { const n = selKey ? listApi.current?.neighbour(selKey, d) : null; if (n) openItem(n.it); };
   const wide = rootW >= 1180;                   // the command bar's labels
-  const lumo = !!writingReady();                // Summarize Inbox (Lumo.jsx): only where Lumo can write
+  const alma = !!writingReady();                // Summarize Inbox (Alma.jsx): only where Alma can write
   const commandBar = (
     <Toolbar style={{ gap: 2, paddingHorizontal: 8 }}>
       <SidebarToggle shown={paneShown} onClick={togglePane} />
@@ -482,8 +482,8 @@ export function MailMain() {
         { label: t('mail.settings.title'), onClick: () => openSettings() },
       ]} />
       <ToolbarSpacer />
-      {lumo ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} onClick={() => setSheet('lumoInbox')} /> : null}
-      <ToolbarButton icon="✦" label={wide ? t('mail.lumo.panel') : undefined} title={t('mail.lumo.panel')} onClick={() => setSheet('lumoPanel')} />
+      {alma ? <ToolbarButton icon="✦" label={wide ? t('mail.summarize') : undefined} title={t('mail.summarize')} onClick={() => setSheet('almaInbox')} /> : null}
+      <ToolbarButton icon="✦" label={wide ? t('mail.alma.panel') : undefined} title={t('mail.alma.panel')} onClick={() => setSheet('almaPanel')} />
       <ToolbarButton icon={<RailGlyph kind="panel" size={16} color={prefs.myDay ? th.accent : th.text} />} active={prefs.myDay} title={t('mail.myDay.title')}
         onClick={() => setMailPref('myDay', !prefs.myDay)} />
     </Toolbar>
@@ -497,7 +497,7 @@ export function MailMain() {
   // the account's color on each row, when more than one account shows
   const inView = scope ? accounts.filter((a) => scope.includes(a.id)) : accounts;
   const colors = inView.length > 1 ? new Map(inView.map((a) => [a.id, accountColor(a)]).filter(([, c]) => c)) : null;
-  const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf, focusYes: lumoPrefs.focusYes, focusNo: lumoPrefs.focusNo };
+  const listOpts = { scope, focused: prefs.focused, tab: prefs.tab, threaded: prefs.threaded, specialOf, focusYes: almaPrefs.focusYes, focusNo: almaPrefs.focusNo };
 
   const snoozeItems = (it) => {
     const p = snoozePresets(Date.now());
@@ -517,7 +517,7 @@ export function MailMain() {
     { label: t('mail.archive'), run: () => act.archive() }, { label: t('mail.delete'), run: () => act.remove() },
     { label: t('mail.markUnread'), run: () => act.unread() }, { label: t('mail.junk'), run: () => act.junk() },
     { label: t('mail.menu.sync'), run: act.sync }, { label: t('mail.later.title'), run: () => setSheet('later') }, { label: t('mail.attachments.title'), run: () => setSheet('attachments') },
-    { label: t('mail.lumo.panel'), run: () => setSheet('lumoPanel') }, { label: t('mail.settings.title'), run: () => openSettings() },
+    { label: t('mail.alma.panel'), run: () => setSheet('almaPanel') }, { label: t('mail.settings.title'), run: () => openSettings() },
     ...(sel ? tools.steps.map((st) => ({ label: t('mail.palette.step', { name: st.name }), run: () => quick(st, sel) })) : []),
     ...(sel ? [{ label: t('mail.snooze.tomorrow'), run: () => snoozeItems(sel)[1].onClick() }, { label: isLater(tools, sel) ? t('mail.later.remove') : t('mail.later.add'), run: () => toggleLater(sel) }] : []),
     ...accounts.filter((a) => a.kind === 'mail').flatMap((a) => acctFolders(a.id).map((f) => ({ label: t('mail.palette.goTo', { folder: folderName(f), account: a.name || a.email }), run: () => go({ kind: 'folder', acct: a.id, folder: f.name }) }))),
@@ -535,11 +535,11 @@ export function MailMain() {
       reply: { label: t('mail.reply'), onClick: act.reply }, replyAll: { label: t('mail.replyAll'), onClick: act.replyAll }, forward: { label: t('mail.forward'), onClick: act.forward },
       archive: { label: t('mail.archive'), onClick: () => act.archive(it) },
       move: { label: t('mail.moveTo'), submenu: moveItems(it) },
-      // Focused / Other learns from these moves (lumo.json; lord-maild applies them to the split)
-      toFocused: { label: t('mail.lumo.toFocused', { tab: t('mail.tab.focused') }), onClick: () => { teachFocused(it.email, true); setListRev((v) => v + 1); } },
-      toOther: { label: t('mail.lumo.toOther', { tab: t('mail.tab.other') }), onClick: () => { teachFocused(it.email, false); setListRev((v) => v + 1); } },
+      // Focused / Other learns from these moves (alma.json; lord-maild applies them to the split)
+      toFocused: { label: t('mail.alma.toFocused', { tab: t('mail.tab.focused') }), onClick: () => { teachFocused(it.email, true); setListRev((v) => v + 1); } },
+      toOther: { label: t('mail.alma.toOther', { tab: t('mail.tab.other') }), onClick: () => { teachFocused(it.email, false); setListRev((v) => v + 1); } },
       flag: { label: t('mail.flag'), submenu: flagItems(it) },
-      labels: { label: t('mail.labels.title'), submenu: labelMenuItems(it, labelsSt, { onChange: relabel, onLumo: () => setSheet({ lumoLabel: [it === sel && msg ? { ...it, text: msg.text || '' } : it] }), onManage: () => openSettings('labels') }) },
+      labels: { label: t('mail.labels.title'), submenu: labelMenuItems(it, labelsSt, { onChange: relabel, onAlma: () => setSheet({ almaLabel: [it === sel && msg ? { ...it, text: msg.text || '' } : it] }), onManage: () => openSettings('labels') }) },
       pin: { label: t('mail.pin'), onClick: () => act.pin(it) }, unpin: { label: t('mail.unpin'), onClick: () => act.pin(it) },
       snooze: { label: t('mail.snooze.title'), submenu: snoozeItems(it) },
       later: { label: t('mail.later.add'), onClick: () => toggleLater(it) }, laterRemove: { label: t('mail.later.remove'), onClick: () => toggleLater(it) },
@@ -619,7 +619,7 @@ export function MailMain() {
                 width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} />
             )) : null}
             <MessageView msg={msg} width={readW - 40} onLink={onLink} cfg={cfg} onTrustSender={trustSender} onSafety={onSafety} onReplace={setMsg}
-              thread={thread.length > 1 ? thread.map((x) => (x.folder === msg.folder && x.uid === msg.uid ? msg : x)) : null} onReply={act.lumoReply} />
+              thread={thread.length > 1 ? thread.map((x) => (x.folder === msg.folder && x.uid === msg.uid ? msg : x)) : null} onReply={act.almaReply} />
           </View>
         </ScrollView>
       ) : (
@@ -686,12 +686,12 @@ export function MailMain() {
       {typeof sheet === 'object' && sheet?.password && <PasswordPrompt acct={sheet.password} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.signin && <SignInAgain acct={sheet.signin} onClose={() => setSheet(null)} />}
       {typeof sheet === 'object' && sheet?.link && <LinkSheet link={sheet.link} onClose={() => setSheet(null)} />}
-      {sheet === 'lumoInbox' && <InboxSummarySheet scope={scope} onClose={() => setSheet(null)} />}
+      {sheet === 'almaInbox' && <InboxSummarySheet scope={scope} onClose={() => setSheet(null)} />}
       {sheet === 'palette' && <Sheet width={560}><Palette commands={paletteCommands()} onClose={() => setSheet(null)} /></Sheet>}
       {sheet === 'attachments' && <Sheet width={600}><AttachmentsSheet onClose={() => setSheet(null)} onOpen={(x) => openItem(x)} /></Sheet>}
       {sheet === 'later' && <Sheet width={520}><LaterList onClose={() => setSheet(null)} onOpen={(x) => openItem({ ...x, email: '' })} /></Sheet>}
-      {sheet === 'lumoPanel' && (
-        <LumoPanel scope={scope} specialName={specialName} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)}
+      {sheet === 'almaPanel' && (
+        <AlmaPanel scope={scope} specialName={specialName} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)}
           folderNamed={(acct, name) => { const n = String(name || '').toLowerCase(); const f = acctFolders(acct).find((x) => x.name.toLowerCase() === n || String(x.display || '').toLowerCase() === n || folderName(x).toLowerCase() === n); return f?.name || ''; }}
           onOpen={(it) => { setSheet(null); openItem(it); }} />
       )}
@@ -708,8 +708,8 @@ export function MailMain() {
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}><Button label={t('mail.close')} onClick={() => setSheet(null)} /></View>
         </Sheet>
       )}
-      {typeof sheet === 'object' && sheet?.lumoLabel && (
-        <LabelLumoSheet items={sheet.lumoLabel} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)} />
+      {typeof sheet === 'object' && sheet?.almaLabel && (
+        <LabelAlmaSheet items={sheet.almaLabel} onClose={() => setSheet(null)} onDone={() => setListRev((v) => v + 1)} />
       )}
     </View>
   );

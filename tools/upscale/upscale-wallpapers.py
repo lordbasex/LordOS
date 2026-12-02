@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# upscale-wallpapers.py — 4K and Full HD versions of LordOS's own wallpapers that exist only at 1672×941 (Signature, Lumo,
+# upscale-wallpapers.py — 4K and Full HD versions of LordOS's own wallpapers that exist only at 1672×941 (Signature, Alma,
 # Cosmos), made with LordOS's own lord-upscale (Real-ESRGAN x4plus on ncnn; docs/AI.md "Image"), never the prebuilt
 # realesrgan-ncnn-vulkan program. assets/wallpapers/README.md, "Higher resolutions".
 #

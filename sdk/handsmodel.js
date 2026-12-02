@@ -1,6 +1,6 @@
 // handsmodel.js — Hands' reader, the pure part (sdk/hands.jsx, docs/HANDS.md; tested by server/tests/hands_model_test.mjs).
 //
-// An AI agent (Claude Code, Lumo) reads a window as Claude in Chrome reads a page: LordOS's UI tree as a compact text
+// An AI agent (Claude Code, Alma) reads a window as Claude in Chrome reads a page: LordOS's UI tree as a compact text
 // tree, one line per thing a person sees or uses, with a role, a name, its state and its box, and a stable `ref_N` the
 // agent can click or set. The tree is the React host tree the runtime keeps (runtime/index.js): every node has its type,
 // its props, its children (first/next) and, for a text, its text.
@@ -541,8 +541,8 @@ export function grantView(p) {
     // page may still turn it off
     nopassword: o.nopassword === true,
     stored: o.stored === true,
-    levels: { other: grantLevel(l.other), claude: grantLevel(l.claude), lumo: grantLevel(l.lumo) },
-    pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), lumo: grantLevel(ql.lumo) },
+    levels: { other: grantLevel(l.other), claude: grantLevel(l.claude), alma: grantLevel(l.alma) },
+    pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), alma: grantLevel(ql.alma) },
       left: Number.isFinite(q.left) && q.left > 0 ? Math.floor(q.left) : 0 } : null,
   };
 }
@@ -550,11 +550,11 @@ export function grantView(p) {
 // (raises: some level goes up, which is what the warning is for)
 export function grantChange(persist, draft) {
   const p = grantView(persist), d = grantView(draft);
-  const same = p.on === d.on && ['other', 'claude', 'lumo'].every((k) => p.levels[k] === d.levels[k]);
+  const same = p.on === d.on && ['other', 'claude', 'alma'].every((k) => p.levels[k] === d.levels[k]);
   if (same) return null;
   const rank = (v) => GRANT_LEVELS.indexOf(v);
   return { on: d.on, levels: d.levels, turnsOn: d.on && !p.on, turnsOff: !d.on && p.on,
-    raises: ['other', 'claude', 'lumo'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
+    raises: ['other', 'claude', 'alma'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
 }
 // what the password prompt says is being confirmed, one line each: { kind: 'on' } | { kind: 'off' } |
 // { kind: 'level', agent, level } for every ceiling that changes (all three when Hands is being turned on, since they
@@ -564,7 +564,7 @@ export function confirmLines(persist, pending) {
   const out = [];
   if (q.on && !p.on) out.push({ kind: 'on' });
   if (!q.on && p.on) out.push({ kind: 'off' });
-  if (q.on) for (const agent of ['claude', 'lumo', 'other']) if (!p.on || q.levels[agent] !== p.levels[agent]) out.push({ kind: 'level', agent, level: q.levels[agent] });
+  if (q.on) for (const agent of ['claude', 'alma', 'other']) if (!p.on || q.levels[agent] !== p.levels[agent]) out.push({ kind: 'level', agent, level: q.levels[agent] });
   return out;
 }
 // the shell starts serving by itself only for a grant that is on, in a session that isn't serving, and not after the

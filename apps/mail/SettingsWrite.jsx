@@ -16,7 +16,7 @@ import { UNDO_CHOICES } from './schedulemodel.js';
 import { RichEditor } from './RichEditor.jsx';
 import { FormatBar, ToolButton, LinkSheet } from './FormatBar.jsx';
 import { InlinePicture, pictureFileOk } from './Pictures.jsx';
-import { SigLumoSheet } from './SigLumo.jsx';
+import { SigAlmaSheet } from './SigAlma.jsx';
 import { docParse, docFromText, docEdit, docImages, docToText, emptyDoc, intern } from './richdoc.js';
 
 function Toggled({ label, on, onChange, detail }) {
@@ -145,7 +145,7 @@ export function Signatures() {
                     const acct = mail.find((a) => mailSignatures.get().defaults[a.id]?.new === cur.id) || mail[0];
                     ed.current?.insertDoc?.(contactCard(acct));
                   }} />
-                  <ToolButton label="✨" hint={t('mail.sig.lumo.button')} onClick={() => setSheet('lumo')} />
+                  <ToolButton label="✨" hint={t('mail.sig.alma.button')} onClick={() => setSheet('alma')} />
                 </FormatBar>
                 <View style={{ height: 1, backgroundColor: th.separator }} />
                 <View style={{ height: 200 }}>
@@ -179,8 +179,8 @@ export function Signatures() {
         <ConfirmDialog destructive title={t('mail.sig.removeTitle', { name: cur.name })} okLabel={t('mail.sig.remove')} cancelLabel={t('mail.close')}
           onCancel={() => setSheet(null)} onOk={() => { setSheet(null); remove(); }} />
       )}
-      {sheet === 'lumo' && cur && (
-        <SigLumoSheet name={(mail.find((a) => mailSignatures.get().defaults[a.id]?.new === cur.id) || mail[0])?.fullName || ''} onCancel={() => setSheet(null)}
+      {sheet === 'alma' && cur && (
+        <SigAlmaSheet name={(mail.find((a) => mailSignatures.get().defaults[a.id]?.new === cur.id) || mail[0])?.fullName || ''} onCancel={() => setSheet(null)}
           onUse={(text) => { setSheet(null); ed.current?.insertDoc?.(docFromText(text)); }} />
       )}
       {sheet && typeof sheet === 'object' && 'link' in sheet && <LinkSheet link={sheet.link} onCancel={() => setSheet(null)} onDone={(href, label) => { setSheet(null); ed.current?.link?.(href, label); }} />}

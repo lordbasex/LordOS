@@ -32,7 +32,7 @@
  *   peek(id)                       { state: 'queued'|'starting'|'writing', text } while it runs, else null
  *   take(id)                       { ok, content, truncated } or { ok: false, error } once
  *   cancel(id)                     drops it or stops the answer being streamed
- *   serve(on, chosen)              the shell's Writing switch and chosen model, for the `lumo` command (ui/writebus.h) */
+ *   serve(on, chosen)              the shell's Writing switch and chosen model, for the `alma` command (ui/writebus.h) */
 #include "js_sentinela.h"
 #include "js_err.h"
 #include "../llm/engine.h"

@@ -12,7 +12,7 @@ under [Approved exceptions](#approved-exceptions); each goes into AGENTS.md as i
   recipient has a public key. Decrypt mail sent to you.
 - **Nothing that can read a private key runs where mail content is parsed for display, or where JavaScript runs.**
   `lord-server`'s JS, the isolated Mail app and `lord-maild` never see a private key, a passphrase or the vault's master
-  password, and neither does an agent (Hands or Lumo).
+  password, and neither does an agent (Hands or Alma).
 - The person decides every time a key is used for the first time in a session (the vault's own unlock prompt), and
   nothing is ever signed or decrypted without a person-initiated action (sending, opening a message).
 - OpenPGP keys made in LordOS are Ed25519 (signing) with a Curve25519 (X25519) encryption subkey, RFC 9580 v6 when the
@@ -189,7 +189,7 @@ The design it follows:
 5. **lord-server's mail path** gaining sign / encrypt / decrypt requests from the Mail app (closed broker verbs
    `BOP_MAIL_SIGN`, `BOP_MAIL_DECRYPT`, system Mail only), each tied to a person action (Send pressed, a message
    opened) and refused while Hands drives the window.
-6. **An agent never triggers a signature or a decryption.** Hands' and Lumo's tool paths get a fixed deny for these
+6. **An agent never triggers a signature or a decryption.** Hands' and Alma's tool paths get a fixed deny for these
    verbs (`handsDeny`), recorded in AGENTS.md with the rest.
 
 Approved by the maintainer on 2026-11-30. Each goes into AGENTS.md as it is built.

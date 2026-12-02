@@ -23,7 +23,7 @@ eq('an explicit on', writingEnabled(true, true), true);
 eq('off (the person\'s choice): no model', writingModel({ on: false, available: true, models: [{ id: 'qwen3-1.7b' }], chosen: 'qwen3-1.7b' }), null);
 eq('no engine', writingModel({ on: true, available: false, models: [{ id: 'qwen3-1.7b' }] }), null);
 eq('no model', writingModel({ on: true, available: true, models: [] }), null);
-eq('the model chosen for Lumo', writingModel({ on: true, available: true, models: [{ id: 'qwen3-1.7b' }, { id: 'qwen3-4b' }], chosen: 'qwen3-4b' }), 'qwen3-4b');
+eq('the model chosen for Alma', writingModel({ on: true, available: true, models: [{ id: 'qwen3-1.7b' }, { id: 'qwen3-4b' }], chosen: 'qwen3-4b' }), 'qwen3-4b');
 eq('else the first installed', writingModel({ on: true, available: true, models: [{ id: 'qwen3-1.7b' }], chosen: 'gone' }), 'qwen3-1.7b');
 eq('never in a password field', offersWriting({ secure: true, selected: 'secret', ready: true }), false);
 eq('only with a selection', [offersWriting({ selected: '', ready: true }), offersWriting({ selected: '   ', ready: true }), offersWriting({ selected: 'x', ready: true })], [false, false, true]);

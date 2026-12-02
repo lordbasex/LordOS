@@ -6,7 +6,7 @@
 // running system (install-account): lord.system.info().firstAccount.
 import {
   View, Text, Button, TextInput, ScrollView, Toggle, Segmented, SearchField, Hairline, GroupBox, FormRow, MenuButton, useTheme, useLocale, useStore, createStore,
-  admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, tOptional, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Lumo,
+  admin, keyboard, languages, setLanguage, formatBytes, locale, regionOf, localeOf, regionCountry, localeLanguage, tOptional, wm, useAppWindow, useSystemInfo, typeScale, statusText, errorText, Alma,
   useSidebar, SidebarToggle, SidebarOverlay, SkinHeader, appName, getApp,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
@@ -97,7 +97,7 @@ function Welcome() {
   const { t: tr } = useLocale();
   return (
     <View style={{ alignItems: 'center', gap: 12, paddingTop: 32 }}>
-      <Lumo pose="wave" size={128} />
+      <Alma pose="wave" size={128} />
       <Text style={{ fontSize: 26, fontWeight: 600, color: t.text, marginTop: 8 }}>{tr('installer.welcome.title')}</Text>
       <Text style={{ fontSize: 13, color: t.textDim, textAlign: 'center', maxWidth: 480, lineHeight: 1.45 }}>{tr(FIRST_ACCOUNT ? 'installer.account.welcome' : 'installer.welcome.text')}</Text>
       {!admin.available() && <Text style={{ fontSize: 12, color: '#ff453a' }}>{tr('installer.needAdmin')}</Text>}

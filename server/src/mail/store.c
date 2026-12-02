@@ -515,7 +515,7 @@ typedef struct {
     const char *ids[64]; int nids;  /* unified: only these accounts (0: all) */
     int threaded, label;
     const char *filter;             /* all, unread, flagged, att, focused, other */
-    /* (stage 4) the senders the person moved to Focused / to Other (the app's lumo.json, Lumo.jsx): at most
+    /* (stage 4) the senders the person moved to Focused / to Other (the app's alma.json, Alma.jsx): at most
      * FOCUS_LEARN_MAX addresses each, and their hash in the view's key */
     const JVal *fyes, *fno;
     uint64_t fh;

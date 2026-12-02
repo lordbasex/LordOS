@@ -1596,7 +1596,7 @@ def events():
     try:
         check('events' in a.tools(), 'the events tool is offered')
         evs, j = ev_list(a.text('events'))
-        check(ev_has(evs, 'on', src='hands') and any(e.get('kind') == 'agent-connected' and e.get('src') == 'hands' and re.fullmatch(r'agent=(claude|lumo|other)', e.get('detail', '')) for e in evs), f"Hands' own events are there: on, agent-connected ({evs})")
+        check(ev_has(evs, 'on', src='hands') and any(e.get('kind') == 'agent-connected' and e.get('src') == 'hands' and re.fullmatch(r'agent=(claude|alma|other)', e.get('detail', '')) for e in evs), f"Hands' own events are there: on, agent-connected ({evs})")
         seen = list(evs)
         time.sleep(0.8)                 # the shell's first look (what is there now is not news)
         a.text('events')

@@ -157,12 +157,12 @@ static void frames(void) {
 }
 
 static void dictfile(void) {
-    const char *text = "# my words\nLordOS\n\n  Lumo  \r\nLordOS\nbad word\nx\x1b\nñandú\n";
+    const char *text = "# my words\nLordOS\n\n  Alma  \r\nLordOS\nbad word\nx\x1b\nñandú\n";
     SpellWord w[8];
     int n = spelldict_parse(text, strlen(text), w, 8);
-    CHECK(n == 3 && !strcmp(w[0], "LordOS") && !strcmp(w[1], "Lumo") && !strcmp(w[2], "ñandú"));
+    CHECK(n == 3 && !strcmp(w[0], "LordOS") && !strcmp(w[1], "Alma") && !strcmp(w[2], "ñandú"));
     char out[256];
-    CHECK(spelldict_format(w, n, out, sizeof out) > 0 && !strcmp(out, "LordOS\nLumo\nñandú\n"));
+    CHECK(spelldict_format(w, n, out, sizeof out) > 0 && !strcmp(out, "LordOS\nAlma\nñandú\n"));
     CHECK(spelldict_format(w, n, out, 8) < 0);
     CHECK(spelldict_parse(text, strlen(text), w, 1) == 1);
 }
@@ -257,11 +257,11 @@ static void end_to_end(const char *helper, const char *probe, const char *evil) 
         FILE *f = fopen(words_file, "w");
         if (f) { fputs("\xef\xbb\xbfWebKitWord\n", f); fclose(f); }
     }
-    CHECK(spell_add_word("LordOS") == 0 && spell_add_word("Lumo") == 0 && spell_add_word("LordOS") == 0);
+    CHECK(spell_add_word("LordOS") == 0 && spell_add_word("Alma") == 0 && spell_add_word("LordOS") == 0);
     CHECK(spell_add_word("two words") < 0 && errno == EINVAL);
     CHECK(spell_add_word("x\n") < 0);
     r = spell_words_json();
-    CHECK(r && !strcmp(r, "[\"LordOS\",\"Lumo\",\"WebKitWord\"]"));
+    CHECK(r && !strcmp(r, "[\"LordOS\",\"Alma\",\"WebKitWord\"]"));
     if (r) printf("words: %s\n", r);
     free(r);
     struct stat st;
@@ -269,7 +269,7 @@ static void end_to_end(const char *helper, const char *probe, const char *evil) 
     CHECK(!stat(words_file, &st) && (st.st_mode & 0777) == 0600);
     CHECK(spell_remove_word("LordOS") == 0);
     r = spell_words_json();
-    CHECK(r && !strcmp(r, "[\"Lumo\",\"WebKitWord\"]"));
+    CHECK(r && !strcmp(r, "[\"Alma\",\"WebKitWord\"]"));
     free(r);
 
     /* the sandbox: the probe answers only if files, sockets and exec were all refused */

@@ -20,7 +20,7 @@ build/hands-test: $(HANDS_TEST_SRC) src/ui/handsbus.c $(HANDS_HDR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fsanitize=address,undefined -fno-sanitize-recover=undefined $(WARN) -std=gnu11 -o $@ $(HANDS_TEST_SRC) build/handsbus-test.o -lm
 	./$@ || { rm -f $@; exit 1; }
 
-# lordos-mcp (src/cli/lordosmcp.c, docs/HANDS.md): the MCP server (stdio) for Claude Code and Lumo's agent; it only calls
+# lordos-mcp (src/cli/lordosmcp.c, docs/HANDS.md): the MCP server (stdio) for Claude Code and Alma's agent; it only calls
 # org.lordos.Hands1, or with --headless starts a private QA desktop (a private dbus-daemon and lord-server --hands-qa).
 # libc only, plus vendored stb_image (PNG, for a recording's GIF). Installed as /usr/lib/lordos/bin/lordos-mcp with
 # /usr/bin/lordos-mcp a link to it (tools/iso/mkdeb.sh).

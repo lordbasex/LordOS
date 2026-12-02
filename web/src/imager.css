@@ -1,4 +1,4 @@
-/* The LordOS Imager guide (/imager/): its own layout on top of site.css. A hero with Lumo, a step
+/* The LordOS Imager guide (/imager/): its own layout on top of site.css. A hero with Alma, a step
    rail on wide screens, a numbered timeline with screenshots in an app-window frame, the cooling
    chooser, a dark "safe by design" band and the troubleshooting list. Light and dark. */
 
@@ -119,7 +119,7 @@
 .ig-safe{background:var(--night);color:#fff;scroll-margin-top:70px}
 .ig-safe .wrap{position:relative;padding-top:72px;padding-bottom:72px}
 .ig-safe .ig-sub{color:var(--night-text)}
-.ig-safe-lumo{position:absolute;right:24px;top:40px;width:120px;height:auto}
+.ig-safe-alma{position:absolute;right:24px;top:40px;width:120px;height:auto}
 .ig-safe-grid{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
 .ig-safe-grid li{padding:20px;border-radius:var(--ig-r);background:var(--night-card);border:1px solid var(--night-line)}
 .ig-safe-grid svg{color:#30D158}
@@ -153,7 +153,7 @@
   .ig-tilt{transform:none}
   .ig-hello{left:auto;right:0;bottom:-14px}.ig-hello img{width:96px}.ig-bubble{display:none}
   .ig-opt{grid-template-columns:1fr}
-  .ig-safe-lumo{display:none}
+  .ig-safe-alma{display:none}
 }
 @media (max-width:700px){
   .wrap{padding-left:16px;padding-right:16px}

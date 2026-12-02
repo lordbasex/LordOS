@@ -20,7 +20,7 @@
 //                 draws in, so no tooltip, drag image or community theme's surface covers them)
 //   system        system prompts: permissions, passwords and the keyring, Bluetooth pairing,
 //                 «keep this display?», the file chooser
-//   agent         Hands' banner, "Claude / Lumo is using your computer" with Stop (sdk/hands.jsx, docs/HANDS.md): part of
+//   agent         Hands' banner, "Claude / Alma is using your computer" with Stop (sdk/hands.jsx, docs/HANDS.md): part of
 //                 the system band (100 and above), which an AI agent never reads, clicks or sees, and no theme reaches; it
 //                 doesn't take the keyboard
 //   input         the input method's candidate window and the on-screen keyboard (they serve the field below)

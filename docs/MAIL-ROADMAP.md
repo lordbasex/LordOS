@@ -1,21 +1,21 @@
-# Mail roadmap: the desktop mail app with Lumo
+# Mail roadmap: the desktop mail app with Alma
 
 Approved by the maintainer on 2026-11-29: the whole plan, including the "later" items, built in stages.
-The design reference is the mockup "LordOS Mail: correo, calendario y contactos con Lumo"
+The design reference is the mockup "LordOS Mail: correo, calendario y contactos con Alma"
 (https://claude.ai/artifact/M1QnRVd4JSN1x5RH4L4PT3, 13 screens; private to the maintainer).
 
 Ground rules for every stage:
 
 - **The layout and the behaviour of a classic desktop client (Outlook for macOS), never its identity.**
   No Microsoft logos, icons, colors or product names. LordOS's own look, accent and fonts.
-- **Lumo is local.** Every Lumo feature uses LordOS's local model (`server/src/llm/`); mail never leaves the
+- **Alma is local.** Every Alma feature uses LordOS's local model (`server/src/llm/`); mail never leaves the
   computer for it. The fixed rules (signatures, domains, links) work with the model turned off.
-- **Lumo proposes; the person decides.** There are three permission tiers, shown in Settings → Lumo:
+- **Alma proposes; the person decides.** There are three permission tiers, shown in Settings → Alma:
   - **On its own:** read, summarize, sort into Focused/Other, flag scams, suggest replies, search, propose rules.
   - **Asks first:** move to Trash or Junk, archive in bulk, create or change rules, unsubscribe, mark read in bulk.
   - **Never:** send, delete forever, empty the Trash, open attachments or links, change accounts or passwords.
 
-  Every Lumo action is logged in "Lumo activity" and can be undone.
+  Every Alma action is logged in "Alma activity" and can be undone.
 - **Security exceptions are approved one by one** when their stage is designed (listed under each stage), and
   recorded in AGENTS.md. The approval of this plan is not the approval of those exceptions.
 - **Every stage ships with:**
@@ -43,11 +43,11 @@ conversations, pin, flag with a due date, categories, importance and the account
 pane on the side, at the bottom or off; My Day; Calendar, Contacts and Tasks inside the window (no new broker
 capability); accounts' label, sending name, color, icon and notifications; profiles with their own notifications;
 the Settings window with the sections that have content today. Still to do in this stage: switching profiles by
-activity or by time; the Lumo summary card (Stage 4 brings its content); a check on the dev VM with a real account
+activity or by time; the Alma summary card (Stage 4 brings its content); a check on the dev VM with a real account
 and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Scheduled folder comes with Stage 2.
 
 - **Unified title bar** in the account's accent, with the search field in the middle; it also takes questions for
-  Lumo.
+  Alma.
 - **Command bar:** New message, Delete, Archive, Move to, Flag, Mark unread, Sync, More, Summarize inbox, and a
   toggle for My Day.
 - **Folder pane:**
@@ -59,7 +59,7 @@ and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Sched
   - conversations;
   - pin, flag with a due date, color categories, importance;
   - the account's color on each row.
-- **Reading pane** on the right, at the bottom or off; the Lumo summary card sits on top of the message.
+- **Reading pane** on the right, at the bottom or off; the Alma summary card sits on top of the message.
 - **My Day:** a month grid plus the agenda and tasks of every account.
 - **Calendar, Contacts and Tasks views** inside Mail's window, through the rail. The standalone Calendar,
   Contacts and Reminders apps stay.
@@ -67,7 +67,7 @@ and a screenshot. Summarize Inbox is shown switched off until Stage 4, the Sched
 - **Profiles:** groups of accounts ("Work", "Home") with their own notifications. They can switch by activity or
   by time.
 - **Settings window** with these sections: General, Accounts, Reading, Composing, Signatures, Spelling &
-  languages, Notifications, Rules, Automatic replies, Privacy & security, Lumo, Calendar, Keyboard shortcuts.
+  languages, Notifications, Rules, Automatic replies, Privacy & security, Alma, Calendar, Keyboard shortcuts.
 
 ## Stage 2: writing and sending (8–10 agent-hours)
 
@@ -81,7 +81,7 @@ lord-maild's outbox with the Scheduled folder (Edit, Send now, Change time, Canc
 by lord-maild (remind or send again); autocorrect (replacements, capitals, one close suggestion), per-paragraph language and
 the warning before sending. Microsoft accounts use the same local queue until Stage 5. **Stage 2 is complete (0.8.9.6.4,
 in development):** spelling's wavy lines, the spell checker's suggestions and the person's dictionary, the misspelled count and
-"✨ Create with Lumo" reach the isolated Mail through the broker (`BOP_SPELL`, `BOP_WRITING`, `server/src/sec/brokerspell.c`;
+"✨ Create with Alma" reach the isolated Mail through the broker (`BOP_SPELL`, `BOP_WRITING`, `server/src/sec/brokerspell.c`;
 approved by the maintainer on 2026-11-30 for every system app). Not yet: social-network links as a menu (plain links cover them), a check on the dev VM with a real account.
 
 - **A true WYSIWYG rich text editor**, with no visible marks: bold, italic, underline, color, fonts, lists, links,
@@ -102,7 +102,7 @@ approved by the maintainer on 2026-11-30 for every system app). Not yet: social-
   - a personal dictionary and replacements;
   - a warning before sending if errors remain.
 - **Signatures:** several per account, with a logo, links, a contact card and social links. One for new messages
-  and one for replies; placed above or below the quote. "Create with Lumo".
+  and one for replies; placed above or below the quote. "Create with Alma".
 - **Schedule send:**
   - presets, a date and time, and a time zone;
   - the Scheduled folder, where a message can be edited, sent now or cancelled;
@@ -118,13 +118,13 @@ approved by the maintainer on 2026-11-30 for every system app). Not yet: social-
 rules engine in lord-maild with every rule below, the person's history read from the mail cache, the banner with its
 reasons and buttons, blocked links and attachments, Show Anyway, blocked senders moved to Junk, local impersonation
 reports, the verified badge, and tracking parameters and redirectors removed from links, built and tested headless
-(`mail-test` "scam", `mail-safety-model-test`). Lumo's judgement waits for stage 4 (`scam_add(…, SCAM_LUMO, …)`).
+(`mail-test` "scam", `mail-safety-model-test`). Alma's judgement waits for stage 4 (`scam_add(…, SCAM_ALMA, …)`).
 Approved on 2026-11-30 and built on the same branch: the optional domain-age lookup over RDAP ("Domain age"), and checking
 received OpenPGP and S/MIME signatures in the new sandboxed helper `lord-mailsig` ("Signatures"; an opaque S/MIME
 message's content is not shown yet). Signing and encrypting sent mail is designed in `docs/MAIL-SIGN-ENCRYPT.md` and waits
 for its own approval.
 
-- **Scam detector.** A fixed rules engine in C, inside lord-maild, plus Lumo's judgement:
+- **Scam detector.** A fixed rules engine in C, inside lord-maild, plus Alma's judgement:
   - the display name names a brand while the domain doesn't match it. Each person's real sender domains are
     learned from the mail they already have (e.g. Banco Galicia → galicia.ar);
   - SPF, DKIM and DMARC failures, read from Authentication-Results and checked again where possible;
@@ -145,16 +145,16 @@ for its own approval.
 - *Security approvals needed:* an optional domain-age lookup (RDAP) for links, which is a new network
   destination.
 
-## Stage 4: Lumo in Mail (14–18 agent-hours)
+## Stage 4: Alma in Mail (14–18 agent-hours)
 
-**Progress (branch `feat/mail-stage4`, in development; docs/MAIL.md "Lumo in Mail"):** built and tested headless
-(`tests/mail_lumo_scene`): summaries of a message, a conversation and today's inbox; a mail in another language shown in
+**Progress (branch `feat/mail-stage4`, in development; docs/MAIL.md "Alma in Mail"):** built and tested headless
+(`tests/mail_alma_scene`): summaries of a message, a conversation and today's inbox; a mail in another language shown in
 the reader's; replies sent in the sender's language with a preview, a back-translation, Send Both and the own copy kept
 locally (any pair of the 35 languages from Send in Another Language); suggested replies and Answer Every Question; writing
 help (correct, improve, shorten, more formal, friendlier); Focused / Other learning from the person's moves; the search
 that answers questions (the words searched for, the messages, then the answer, offline); dates found in mail offered for
-Calendar or Tasks; "When they'll read it"; the command panel with the three tiers, confirmation cards, Lumo activity and
-Undo (the exception "Lumo acting on the mailbox" was approved by the maintainer on 2026-11-30); meeting prep. Not done
+Calendar or Tasks; "When they'll read it"; the command panel with the three tiers, confirmation cards, Alma activity and
+Undo (the exception "Alma acting on the mailbox" was approved by the maintainer on 2026-11-30); meeting prep. Not done
 yet: rules written in plain words (they need stage 6's rules), commands beyond the six closed ones, and a check on a
 real model and mailbox.
 
@@ -173,18 +173,18 @@ real model and mailbox.
   - **Any pair** of the 35 languages from "Translate to…".
 - **Search that answers questions:**
   - "how much did I pay for electricity this year";
-  - Lumo shows the filters it used, then the answer;
+  - Alma shows the filters it used, then the answer;
   - it searches the local index, offline too.
-- **Rules written in plain words:** Lumo builds the rule and shows it before saving.
+- **Rules written in plain words:** Alma builds the rule and shows it before saving.
 - **Events and tasks found in mail** (appointments, due dates) are offered for Calendar or Tasks.
 - **A suggested send time,** from when the recipient usually answers ("When they'll read it").
-- **The Lumo command panel:**
+- **The Alma command panel:**
   - natural-language control over the mailbox ("delete all the spam", "archive newsletters older than 7 days");
   - the three permission tiers;
   - confirmation cards;
   - the activity log and undo.
 - **Meeting prep:** the mail, files and last conversation with each attendee.
-- *Security approvals needed:* Lumo acting on the mailbox, through closed commands with the permission tiers.
+- *Security approvals needed:* Alma acting on the mailbox, through closed commands with the permission tiers.
 
 ## Stage 5: Microsoft accounts in full (8–10 agent-hours)
 
@@ -204,7 +204,7 @@ real model and mailbox.
 
 **In development (2026-11-30, branch feat/mail-stage6):** the rules editor (conditions, exceptions, actions, Test on the
 Last 30 Days, on new mail or Run Now, a rule written in words), automatic replies for IMAP accounts, one-click
-unsubscribe and Inbox Care, focus mode, Read Aloud, and Lumo's `rule` and `unsubscribe` commands are built. Dictate (lord-stt,
+unsubscribe and Inbox Care, focus mode, Read Aloud, and Alma's `rule` and `unsubscribe` commands are built. Dictate (lord-stt,
 Whisper; docs/VOICE.md "Dictation") and Read Aloud in the isolated Mail (`BOP_VOICE`) followed on branch feat/voice-stt,
 with their approvals of 2026-11-30. Details in docs/MAIL.md, "Rules, inbox care and voice".
 
@@ -247,7 +247,7 @@ Also approved on 2026-11-29: the items only an operating system can offer.
 - Mail encrypted at rest with a key from LordOS's keyring.
 - Mail, signatures and rules in Backups.
 - Mail ↔ Notes ↔ Tasks links.
-- Lumo meeting prep across Files, Calendar and Notes.
+- Alma meeting prep across Files, Calendar and Notes.
 - Per-account network permission.
 - Focused-mail alerts on the phone.
 

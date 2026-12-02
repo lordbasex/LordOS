@@ -2,7 +2,7 @@
 
 Our own SD card and USB stick writer, with a first-run experience for LordOS on the Raspberry Pi 5:
 choose the device, the system image and the drive, customise the first boot (computer name,
-language, user, Wi-Fi, remote access, appearance, cooling), and write. Lumo gives a tip at every
+language, user, Wi-Fi, remote access, appearance, cooling), and write. Alma gives a tip at every
 step and celebrates at the end.
 
 It comes in two forms that share the same interface and the same rules:
@@ -30,7 +30,7 @@ It is not a web page: a browser can't write a whole disk.
 | **Storage** | Only removable drives (USB, SD cards): model, size, kind, labels, what is mounted. Internal disks and the disk the computer runs from are never listed, and "show all drives" doesn't exist. Too small, write-protected and over-2-TiB drives are shown disabled with the reason; a very large removable drive gets a warning. Erasing is spelled out before anything happens. |
 | **Customise** (Pi only) | A switch, then seven tabs: **General** (computer name, language: English, Español and Português as chips and "+ More languages" for the others, each only if the chosen image can start in it; time zone, keyboard layout, Wi-Fi country), **User** (full name, user name, password with confirmation and a strength hint, automatic login), **Wi-Fi** (network name, password or open network, hidden network, a scan on LordOS), **Remote access** (SSH off / keys only / password and keys, keys pasted or from a `.pub` file; LordOS remote desktop on or off), **Appearance** (Flow or Classic, light or dark, accent, wallpaper), **Cooling** (case with a fan, active cooler, passive case, nothing; a profile; a mild overclock only with a fan), **More** (Bluetooth, automatic update checks, and the statement that LordOS collects nothing). Profiles save and load everything except secrets. |
 | **Write** | A summary, then "Erase and write" asks once more. Download (if needed) → release signature → image check → write → read back and compare → first-run file → eject. Progress, speed and time left; Cancel at any time (the drive is wiped so it never looks half-written). |
-| **Done** | Lumo celebrates; next steps: put the card in the Pi 5, the first boot takes about a minute, then it is `hostname.local` on the network (`ssh user@hostname.local`, `https://hostname.local:5673`). A sound and a notification when it finishes. |
+| **Done** | Alma celebrates; next steps: put the card in the Pi 5, the first boot takes about a minute, then it is `hostname.local` on the network (`ssh user@hostname.local`, `https://hostname.local:5673`). A sound and a notification when it finishes. |
 
 **App options:** sound when finished, eject when finished, check for app updates (the desktop app;
 in LordOS the imager updates with the system), language and appearance (the desktop app; in
@@ -45,7 +45,7 @@ custom image warning, the confirmation, cancelling, the options), the desktop ap
 
 ```
 apps/imager/
-  index.jsx, ui/*.jsx      the interface: steps, Lumo's tips, dialogs (React)
+  index.jsx, ui/*.jsx      the interface: steps, Alma's tips, dialogs (React)
   state.js                 the wizard state and the write pipeline
   core/                    validators, the first-run file writer, profiles, the release list (plain JS)
   data/                    time zones and keyboard layouts (Debian 13's tzdata and xkb-data)
@@ -58,7 +58,7 @@ desktop/imager/
   src-tauri/               the Tauri shell and its commands
 ```
 
-The interface imports only View, Text, Image, ScrollView, TextInput, Button, Lumo, useTheme,
+The interface imports only View, Text, Image, ScrollView, TextInput, Button, Alma, useTheme,
 useKeyboard, t, typeScale, spacing and a store from `@lordos/sdk`; in the desktop build those come
 from `web/sdk.jsx`, which draws them with HTML and Flow's colors (light, dark or automatic).
 The texts are the same catalogs (`assets/locales/<lang>/imager.json`, plus errors, status, mascot

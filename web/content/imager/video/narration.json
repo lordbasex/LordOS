@@ -139,9 +139,9 @@
     ]},
     { "id": "done", "shot": "19-done", "step": 6, "title": "Done!", "cues": [
       { "box": [431, 460, 1123, 490],
-        "en": "Done! Lumo lists what comes next, with the commands for remote login and remote desktop.",
-        "es": "¡Listo! Lumo te muestra lo que sigue, con los comandos para el inicio de sesión remoto y el escritorio remoto.",
-        "pt": "Pronto! O Lumo mostra o que vem depois, com os comandos para o login remoto e a área de trabalho remota." }
+        "en": "Done! Alma lists what comes next, with the commands for remote login and remote desktop.",
+        "es": "¡Listo! Alma te muestra lo que sigue, con los comandos para el inicio de sesión remoto y el escritorio remoto.",
+        "pt": "Pronto! O Alma mostra o que vem depois, com os comandos para o login remoto e a área de trabalho remota." }
     ]},
     { "id": "splash", "screen": "docs/boot/splash-preview.png", "step": 7, "title": "The first boot", "cues": [
       { "en": "Put the card in the Raspberry Pi 5 and connect the power supply last.",
