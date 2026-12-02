@@ -3151,10 +3151,17 @@ int hands_approve_askable(const HandsReq *r) {
         if (!r->text || hands_chords(r->text, c, 8, &n)) return 0;
         for (int i = 0; i < n; i++) {
             if (hands_paste_chord(&c[i])) return 0;
-            /* nor a chord that opens a menu or a shortcut the prompt can't spell out: the menu key, F10 (Shift+F10 too),
-             * anything with Alt (a menu's letter) or Super (the desktop's shortcuts). What is left is what a line editor
-             * and a shell take: letters, Enter, Tab, arrows, Ctrl+letter */
-            if (c[i].code == KEY_COMPOSE || c[i].code == KEY_F10 || (c[i].mods & (HANDS_M_ALT | HANDS_M_SUPER))) return 0;
+            /* a closed list, not a list of what to refuse: Ctrl and Shift only, with a character or one of the keys a
+             * line editor and a shell take. So never the menu key, a function key, Insert, Alt or Super (with a key or
+             * alone: a lone modifier is a key code of its own), which open menus and shortcuts the prompt can't spell out */
+            if (c[i].mods & ~(unsigned)(HANDS_M_CTRL | HANDS_M_SHIFT)) return 0;
+            if (c[i].code) {
+                static const int ok[] = { KEY_ENTER, KEY_KPENTER, KEY_TAB, KEY_ESC, KEY_BACKSPACE, KEY_DELETE, KEY_HOME, KEY_END,
+                                          KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE };
+                int in = 0;
+                for (size_t k = 0; k < sizeof ok / sizeof ok[0]; k++) if (c[i].code == ok[k]) in = 1;
+                if (!in) return 0;
+            } else if (!c[i].ch[0]) return 0;
         }
     }
     return 1;

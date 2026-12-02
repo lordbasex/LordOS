@@ -2413,8 +2413,13 @@ static void levels(void) {
         HandsReq km = { .call = HANDS_C_KEY, .text = "menu", .text_len = 4 }, kf = { .call = HANDS_C_KEY, .text = "shift+F10", .text_len = 9 };
         HandsReq ka = { .call = HANDS_C_KEY, .text = "alt+e", .text_len = 5 }, ks = { .call = HANDS_C_KEY, .text = "super+v", .text_len = 7 };
         HandsReq kc = { .call = HANDS_C_KEY, .text = "ctrl+c Up Return", .text_len = 16 };
-        CHECK(!hands_approve_askable(&km) && !hands_approve_askable(&kf) && !hands_approve_askable(&ka) && !hands_approve_askable(&ks) && hands_approve_askable(&kc),
-              "approve never asks for a chord that opens a menu (the menu key, F10, Alt or Super with a key)");
+        HandsReq kl1 = { .call = HANDS_C_KEY, .text = "alt", .text_len = 3 }, kl2 = { .call = HANDS_C_KEY, .text = "super", .text_len = 5 };
+        HandsReq kf1 = { .call = HANDS_C_KEY, .text = "F1", .text_len = 2 }, ki = { .call = HANDS_C_KEY, .text = "Insert", .text_len = 6 };
+        HandsReq kn = { .call = HANDS_C_KEY, .text = "kp_1", .text_len = 4 }, ke = { .call = HANDS_C_KEY, .text = "ctrl+shift+Left Tab a", .text_len = 21 };
+        CHECK(!hands_approve_askable(&km) && !hands_approve_askable(&kf) && !hands_approve_askable(&ka) && !hands_approve_askable(&ks) && hands_approve_askable(&kc) &&
+              !hands_approve_askable(&kl1) && !hands_approve_askable(&kl2) && !hands_approve_askable(&kf1) && !hands_approve_askable(&ki) && !hands_approve_askable(&kn) &&
+              hands_approve_askable(&ke),
+              "approve asks only for a closed list of chords: Ctrl/Shift with a character or an editing key; never a menu key, a function key, Alt or Super, alone or not");
         clock_ms += 5000;
         int kk = keys, bb = buttons, sv0 = setvalues, an = audit_n;
         CHECK(call(":7.1", &pk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.1", &pv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && keys == kk,
