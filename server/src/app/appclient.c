@@ -113,16 +113,19 @@ static void marks_walk(const Node *n, int depth, float cx0, float cy0, float cx1
     if (!n || n->s.display_none || m->over) return;
     if (depth > 4096) { m->over = 1; return; }
     float x0 = n->ax, y0 = n->ay, x1 = n->ax + n->w, y1 = n->ay + n->h;
+    /* kinds: 1 a person-only surface (Hands level `full` opens it), 2 a protected node, 3 handsDeny 'never' (no level
+     * opens it). Inside a person-only surface the walk goes on, for the protected and never nodes in it. */
     if (n->hands_deny || n->protect) {
         float a0 = x0 > cx0 ? x0 : cx0, b0 = y0 > cy0 ? y0 : cy0, a1 = x1 < cx1 ? x1 : cx1, b1 = y1 < cy1 ? y1 : cy1;
         if (a1 - a0 >= 1 && b1 - b0 >= 1) {
             if (m->n >= BH_BOXES) { m->over = 1; return; }
-            m->k[m->n] = n->hands_deny ? 1 : 2;
+            /* protected wins over a person-only mark on the same node: `full` opens kind 1, never kind 2 */
+            m->k[m->n] = n->hands_deny == 3 ? 3 : n->protect ? 2 : 1;
             m->b[m->n][0] = (int16_t)floorf(a0); m->b[m->n][1] = (int16_t)floorf(b0);
             m->b[m->n][2] = (int16_t)ceilf(a1 - floorf(a0)); m->b[m->n][3] = (int16_t)ceilf(b1 - floorf(b0));
             m->n++;
         }
-        if (n->hands_deny) return;                  /* all of it, whatever is inside */
+        if (n->hands_deny == 3) return;             /* all of it, whatever is inside */
     }
     if (n->s.overflow_hidden) {                     /* what it clips away is not on the screen */
         if (x0 > cx0) cx0 = x0;
@@ -155,11 +158,11 @@ static void marks_update(AppWin *w) {
     layout_root(root, (float)w->cw, (float)w->ch);
     Marks m = { 0 };
     marks_walk(root, 0, 0, 0, (float)w->cw, (float)w->ch, &m);
-    if (m.over) { m.n = 1; m.k[0] = 1; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
+    if (m.over) { m.n = 1; m.k[0] = 3; m.b[0][0] = m.b[0][1] = 0; m.b[0][2] = (int16_t)w->cw; m.b[0][3] = (int16_t)w->ch; }
     int o = snprintf(msg, sizeof msg, "%d %d %d %d", w->key, w->cw, w->ch, m.n);
     for (int i = 0; i < m.n && o > 0 && (size_t)o < sizeof msg; i++)
         o += snprintf(msg + o, sizeof msg - (size_t)o, " %d %d %d %d %d", m.k[i], m.b[i][0], m.b[i][1], m.b[i][2], m.b[i][3]);
-    if (o <= 0 || (size_t)o >= sizeof msg) snprintf(msg, sizeof msg, "%d %d %d 1 1 0 0 %d %d", w->key, w->cw, w->ch, w->cw, w->ch);
+    if (o <= 0 || (size_t)o >= sizeof msg) snprintf(msg, sizeof msg, "%d %d %d 1 3 0 0 %d %d", w->key, w->cw, w->ch, w->cw, w->ch);
     marks_send(w, msg);
 }
 

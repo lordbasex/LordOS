@@ -12,6 +12,43 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Hands: every action declares a risk, and each agent has a level** (step 2 of the maintainer's Hands plan of
+  2026-12-01; docs/HANDS.md "Levels"). In development.
+  - **Risk**: one table next to the calls (`hands.c` `CALLS`) says `read` or `write` for each; `danger` comes from where
+    an input lands: a terminal (keys, text, a paste), a control marked final, a person-only surface, a catalog admin
+    action. A call without a declared risk fails the build, and Hands refuses to serve.
+  - **Levels**: `readonly`, `safe` (no `danger`), `approve` (`danger` asks the person with LordOS's own prompt; no answer
+    in a minute, Stop or the lock is a no) and `full`. The person sets a ceiling for Claude Code, Lumo and other
+    programs in Settings → Artificial intelligence → Hands; each starts at `approve`. A connection may ask for less
+    (`lordos-mcp --level`, the new bus method `SetLevel`), never more, and the grant prompt shows the level it gets.
+  - **`full`** reads and uses the person-only Settings pages and apps and controls marked final
+    without a lent window; they stay marked (`{person-only}`, `{final}`) and every action there is logged. Never, at any
+    level: password fields, the Passwords app, permission and password prompts, the lock screen, and Hands' own page,
+    prompts and log (`handsDeny: 'never'`, a third value).
+  - **Changed for agents at the default level**: typing or pressing keys in a terminal now waits for the person's
+    approval (it ran before), and the wallpaper, Studio and Machines catalog actions an agent could start now need
+    `full`.
+  - **The approval asks only for what it can show whole**: one line of text or keys of at most 160 bytes (×N for a key
+    pressed more than once), with the app whose window has the keys, and the yes holds only for that window. A paste
+    into a terminal (keys, middle click, its menu), a click on a terminal's menus, tabs or settings and `set_value`
+    there are refused at `approve` and `safe` instead of asked: the clipboard and a field's later effect are not what
+    the person would see.
+  - **Never opened, at any level** (security review of this step): the Terminal's Passwords bars, Mail's account setup
+    and sign-in sheets and its Accounts, work-account and Security settings, Settings → Cloud's sheets, a machine's "Allow
+    automation" and transfer-folder answers, the firewall's rule sheet, per-app switch and blocklists, Sentinela's
+    blocklist removal, removing a Flatpak app's folder. A password field that its app shows in clear (Imager's "Show")
+    stays hidden from an agent (`TextInput` `secret`). In an isolated app, a node both protected and person-only is
+    reported as protected.
+  - **Typed refusals**: `policy`, `approval`, `person-only` and the existing words, as the first word of `lordos-mcp`'s
+    error text and in its `_meta`; the tools' descriptions say what to do for each. `tools/list` offers only what the
+    connection's level allows.
+  - **The action log**: `~/.local/state/lordos/hands/actions.log`, one line per agent input and per refusal (who, level,
+    call, risk, the target's app, role and control name, how it ended), never typed text or values, never a menu
+    item's, tab's or link's name nor a name inside a person-only surface; looks that were let through leave no line, so
+    reading can't push the lines that matter out; 256 KiB, rotated once, out of `lord.fs`'s reach by its real path too
+    (a linked `~/.local/state`), shown in Settings → AI → Hands (`hands/handslog.c`).
+  - New strings in the 35 languages. Tests: `hands-test` `levels()`, the JS model tests, scenario 16 of `hands_e2e.py`.
+
 - **Hands reads and uses LordOS's isolated apps as it does the native ones** (step 1 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Isolated apps"). In development. Mail, Calendar, Contacts and the other apps that run in
   their own process were one picture to an agent: it had to work from screenshots and coordinates. Now `read_window`

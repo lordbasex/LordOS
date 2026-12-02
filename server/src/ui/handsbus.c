@@ -32,6 +32,7 @@ static const char introspect[] =
     "<method name='CloseWindow'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='AppLog'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetMode'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='SetLevel'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='Handoff'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
     "<arg type='s' direction='out'/></method>"
     "<method name='Handoff2'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
@@ -49,7 +50,7 @@ static const struct { const char *member, *sig; int call; } METHODS[] = {
     { "Scroll", "siisu", HANDS_C_SCROLL }, { "Key", "su", HANDS_C_KEY }, { "Type", "s", HANDS_C_TYPE },
     { "SetValue", "ss", HANDS_C_SETVALUE }, { "Screenshot", "siiiiu", HANDS_C_SHOT }, { "OpenApp", "s", HANDS_C_OPENAPP },
     { "OpenPath", "s", HANDS_C_OPENPATH }, { "CloseWindow", "s", HANDS_C_CLOSE }, { "AppLog", "ssu", HANDS_C_APPLOG },
-    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF },
+    { "SetMode", "s", HANDS_C_MODE }, { "Handoff", "sssu", HANDS_C_HANDOFF }, { "SetLevel", "s", HANDS_C_LEVEL },
     { "Handoff2", "sssuusii", HANDS_C_HANDOFF2 },
     /* (0.8.9.6.3) Handoff2 and the app to open and lend at the person's press (handoff's app) */
     { "Handoff3", "sssuusiis", HANDS_C_HANDOFF2 },
@@ -189,6 +190,11 @@ int handsbus_parse(const DMsg *m, HandsReq *r) {
         r->text = (char *)s2;
         r->text_len = len;
         r->amount = u ? (int)u : 100;
+        return 0;
+    case HANDS_C_LEVEL:
+        /* "readonly", "safe", "approve" or "full": the level this connection asks for (hands_set_level: only ever lower) */
+        s1 = dr_str(&d, NULL);
+        if (d.err || !(r->mode = hands_level_of(s1))) return -1;
         return 0;
     case HANDS_C_MODE:
         s1 = dr_str(&d, NULL);
@@ -339,6 +345,16 @@ static void serve(DConn *c, const DMsg *m) {
             dw_str(&b, rc == HANDS_OK ? "granted" : "asking");
             dbus_reply(c, m, "s", &b);
         } else dbus_error(c, m, err_name(rc), "hello");
+        dw_free(&b);
+        return;
+    }
+    if (r.call == HANDS_C_LEVEL) {
+        /* before the person's answer too: the prompt shows the level the connection will have */
+        char *lo = NULL;
+        int rc = hands_set_level(m->sender, r.mode, &lo);
+        if (rc == HANDS_OK) { dw_str(&b, lo ? lo : "{}"); dbus_reply(c, m, "s", &b); }
+        else dbus_error(c, m, err_name(rc), "level");
+        free(lo);
         dw_free(&b);
         return;
     }

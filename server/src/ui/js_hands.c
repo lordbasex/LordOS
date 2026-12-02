@@ -24,11 +24,20 @@
  *   lord.hands.cursor(root, ring)  the agent cursor's nodes (sdk/handscursor.js), built once by the shell: lord-server
  *                                  moves them (hands/handscur.h); refused unless they are where the cursor's layer must be
  *
+ *   lord.hands.levels(other, claude, lumo)  Settings → AI → Hands: the person's ceiling for each kind of agent
+ *                                  ('readonly', 'safe', 'approve', 'full'). Under an agent's input only a change that
+ *                                  raises none (hands_native_guard "hands.levels" refuses it before, by name, too)
+ *   lord.hands.approve(id, yes)    the approval prompt's answer (level approve): the person's only, refused like resume
+ *   lord.hands.log()               the action log's last lines (hands/handslog.h), oldest first: the person's only
+ *   lord.hands.agentOpen()         the agent whose input came last is at level `full` (sdk/focus.js)
+ *
  * lord-server calls the shell back through __lordHands(op, json) (the tree, refs, windows, opening; sdk/hands.jsx) and
  * tells it of changes through __lordHandsEvent(json). */
 #include "js_hands.h"
 #include "../hands/hands.h"
 #include "../hands/handscur.h"
+#include "../hands/handslog.h"
+#include "../fsops.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -156,7 +165,62 @@ static JSValue f_cursor(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return JS_NewBool(c, handscur_set(root, ring) == 0);
 }
 
+static JSValue f_levels(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int v[3] = { 0, 0, 0 };
+    for (int i = 0; i < 3 && i < argc; i++) {
+        const char *s = JS_IsString(argv[i]) ? JS_ToCString(c, argv[i]) : NULL;
+        v[i] = s ? hands_level_of(s) : 0;
+        if (s) JS_FreeCString(c, s);
+        if (!v[i]) v[i] = HANDS_L_APPROVE;
+    }
+    /* a raise is the person's own (the page is out of every agent's reach): under an agent's input only lower or the same */
+    if (hands_delivering() || hands_agent_owns_input())
+        for (int i = 0; i < 3; i++) if (v[i] > hands_level_ceiling(i)) return js_throw_code(c, "hands.refused", NULL);
+    /* the shell calls this at every start: the action log's folder is closed to lord.fs from then on, wherever it really is */
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
+    hands_levels(v[HANDS_K_OTHER], v[HANDS_K_CLAUDE], v[HANDS_K_LUMO]);
+    return JS_UNDEFINED;
+}
+
+static JSValue f_approve(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 2 || JS_ToInt32(c, &id, argv[0])) return JS_FALSE;
+    return JS_NewBool(c, hands_approve_answer(id, JS_ToBool(c, argv[1]) > 0) == 0);
+}
+
+static JSValue f_log(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    JSValue a = JS_NewArray(c);
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
+    char *txt = handslog_tail(400, 96 * 1024);
+    uint32_t n = 0;
+    for (char *s = txt; s && *s;) {
+        char *e = strchr(s, '\n');
+        size_t len = e ? (size_t)(e - s) : strlen(s);
+        if (len) JS_SetPropertyUint32(c, a, n++, JS_NewStringLen(c, s, len));
+        if (!e) break;
+        s = e + 1;
+    }
+    free(txt);
+    return a;
+}
+
+static JSValue f_agent_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    return JS_NewBool(c, hands_agent_open());
+}
+
 static const JSCFunctionListEntry funcs[] = {
+    JS_CFUNC_DEF("levels", 3, f_levels),
+    JS_CFUNC_DEF("approve", 2, f_approve),
+    JS_CFUNC_DEF("log", 0, f_log),
+    JS_CFUNC_DEF("agentOpen", 0, f_agent_open),
     JS_CFUNC_DEF("motion", 2, f_motion),
     JS_CFUNC_DEF("cursor", 2, f_cursor),
     JS_CFUNC_DEF("serve", 2, f_serve),

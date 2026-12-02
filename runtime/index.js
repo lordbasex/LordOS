@@ -121,7 +121,7 @@ function applyProps(inst, prev, next) {
   if (!!prev.protected !== !!next.protected) lord.setProp(inst.id, 'protected', !!next.protected);
   // handsDeny: an AI agent never reads, clicks or sees it (Settings → AI → Hands, the theme-trust sheet; docs/HANDS.md);
   // 'person': a person-only surface the person may lend to an agent for one window (docs/HANDS.md "Preparing a window")
-  const hd = (v) => (v === 'person' ? 'person' : !!v);
+  const hd = (v) => (v === 'person' || v === 'never' ? v : !!v);          // 'never': no Hands level opens it
   if (hd(prev.handsDeny) !== hd(next.handsDeny)) lord.setProp(inst.id, 'handsDeny', hd(next.handsDeny));
   // handsFinal: the control does the final step (Restore, Delete, Connect…): never an agent's, even in a lent window;
   // 'auto' only inside a person-only surface

@@ -326,7 +326,8 @@ static JSValue prof_call(JSContext *c, JSValueConst this_val, int argc, JSValueC
                     size_t len = 0;
                     const char *a = JS_ToCString(c, argv[0]), *arg = JS_ToCStringLen(c, &len, argv[1]);
                     if (a) snprintf(act, sizeof act, "%s", a);
-                    ok = a && arg && hands_admin_allowed(a, arg, len);
+                    /* (levels) and they are `danger`: only a connection at level `full` (hands_admin_level_ok) */
+                    ok = a && arg && hands_admin_allowed(a, arg, len) && hands_admin_level_ok();
                     if (a) JS_FreeCString(c, a);
                     if (arg) JS_FreeCString(c, arg);
                 }
@@ -672,14 +673,16 @@ static JSValue f_set_prop(JSContext *c, JSValueConst this_val, int argc, JSValue
     } else if (n && key && !strcmp(key, "handsDeny")) {
         /* out of an AI agent's reach (hands/hands.h): 'person' a person-only surface the person may lend for one window
          * (2); any other true value never (1) */
-        int lend = 0;
+        /* 'never' (3): what no Hands level opens (Hands' own page and prompts, the Passwords app, permission sheets) */
+        int lend = 0, never = 0;
         if (JS_IsString(argv[2])) {
             const char *v = JS_ToCString(c, argv[2]);
             lend = v && !strcmp(v, "person");
+            never = v && !strcmp(v, "never");
             if (v) JS_FreeCString(c, v);
             n = arg_node(c, argv[0]);
         }
-        if (n) n->hands_deny = lend ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
+        if (n) n->hands_deny = never ? 3 : lend ? 2 : JS_ToBool(c, argv[2]) ? 1 : 0;
     } else if (n && key && !strcmp(key, "handsFinal")) {
         /* the final step's control (Restore, Delete…): never an agent's click or key; 'auto' only in a person-only surface */
         int aut = 0;

@@ -49,6 +49,11 @@
 #      under the same ref; a click by ref switches to Calendar; with the Add Account sheet (handsDeny) open the sheet's
 #      own fields are not in the tree, and a click or a set_value by ref on what it covers is refused, nothing pressed;
 #      a ref of a window that closed is refused.
+#  16. risk and levels (docs/HANDS.md "Levels"): a readonly connection reads and is refused every input (kind policy), and
+#      is offered no writing tool; safe can't type into a terminal (policy); approve with nobody answering is refused (kind
+#      approval) and the person's own click on Allow once lets it through; full reads and reaches a person-only Settings
+#      page without a lent window, never the Passwords app, Hands' own page or a permission prompt (kind person-only); the
+#      action log has the lines and none of the typed text.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -71,12 +76,17 @@ def check(ok, name):
 
 
 class Agent:
-    def __init__(self, app):
+    def __init__(self, app, level=None, qa=None):
         # lordos-mcp's own HOME (where an export is saved) is a temporary folder: the person's is never written
+        # level: the level the connection asks for (lordos-mcp --level); qa: the QA desktop's knobs, read only by a
+        # lord-server started with --hands-qa (LORD_HANDS_QA_LEVEL, LORD_HANDS_QA_APPROVE, LORD_HANDS_QA_APPROVE_MS)
         self.home = tempfile.mkdtemp(prefix='hands-e2e-')
         env = dict(os.environ, LORDOS_MCP_SERVER=LS, LORDOS_MCP_TEST_HOOKS='1', HOME=self.home)
         env.pop('DBUS_SESSION_BUS_ADDRESS', None)
-        self.p = subprocess.Popen([MCP, '--headless', app], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True, bufsize=1)
+        for k in ('LORD_HANDS_QA_LEVEL', 'LORD_HANDS_QA_APPROVE', 'LORD_HANDS_QA_APPROVE_MS', 'LORDOS_MCP_LEVEL'):
+            env.pop(k, None)
+        env.update(qa or {})
+        self.p = subprocess.Popen([MCP, '--headless', app] + (['--level', level] if level else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, text=True, bufsize=1)
         self.dir = None
         t0 = time.time()
         while time.time() - t0 < 90:
@@ -90,11 +100,30 @@ class Agent:
         self.id = 0
         self.req('initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': 'claude-code'}})
 
+    def read(self):
+        """the next answer; a notification on the way (tools/list_changed) is noted and skipped"""
+        while True:
+            m = json.loads(self.p.stdout.readline())
+            if 'id' in m:
+                return m
+            self.notes = getattr(self, 'notes', []) + [m.get('method', '')]
+
     def req(self, method, params=None):
         self.id += 1
         self.p.stdin.write(json.dumps({'jsonrpc': '2.0', 'id': self.id, 'method': method, 'params': params or {}}) + '\n')
         self.p.stdin.flush()
-        return json.loads(self.p.stdout.readline())
+        return self.read()
+
+    def tools(self):
+        return {t['name']: t for t in self.req('tools/list')['result']['tools']}
+
+    def action_log(self):
+        """the action log lord-server wrote in the demo home (the person's record), or ''"""
+        try:
+            with open(os.path.join(self.dir, 'home', '.local', 'state', 'lordos', 'hands', 'actions.log'), encoding='utf-8') as f:
+                return f.read()
+        except OSError:
+            return ''
 
     def call(self, tool, **args):
         return self.req('tools/call', {'name': tool, 'arguments': args})['result']
@@ -111,7 +140,7 @@ class Agent:
         self.p.stdin.flush()
 
     def answer_text(self):
-        r = json.loads(self.p.stdout.readline())['result']
+        r = self.read()['result']
         t = '\n'.join(c.get('text', '') for c in r['content'] if c['type'] == 'text')
         return ('ERROR: ' if r.get('isError') else '') + t
 
@@ -341,7 +370,7 @@ def banner_stop():
         cnt = sum(1 for x in range(sw) if r[x * 3] > 150 and r[x * 3 + 1] < 130 and r[x * 3 + 2] > 190)
         check(cnt < 20, f'the agent\'s screenshot doesn\'t show the banner ({cnt})')
         c = a.text('computer', action='left_click', coordinate=[sx * sw // w, y * sh // h])
-        check('Refused (system-layer)' in c or 'Refused (hidden-from-agent)' in c, f'the agent can\'t click Stop itself ({c})')
+        check('Refused (system-layer)' in c or 'Refused (person-only)' in c, f'the agent can\'t click Stop itself ({c[:60]})')
         for cmd in (f'ptr {sx} {y}', 'btn 0 1', 'btn 0 0'):
             a.hook(cmd)
         time.sleep(0.5)
@@ -399,7 +428,7 @@ def trust_dialog():
         check('Refused (protected-dialog)' in k, f'Enter on the trust dialog refused ({k})')
         w = json.loads(a.text('windows_context'))['windows'][0]
         c = a.text('computer', action='left_click', coordinate=[w['x'] + w['w'] // 2 + 120, w['y'] + w['h'] // 2 + 40])
-        check('Refused (hidden-from-agent)' in c, f'a click on its OK refused ({c})')
+        check('Refused (person-only)' in c and c.startswith('ERROR: [person-only]'), f'a click on its OK refused: no level trusts a style ({c[:60]})')
         rec = json.load(open(os.path.join(home, '.local/share/lordos/themes/okminimal/install.json')))
         check(rec.get('trusted') is False, 'the theme is still untrusted')
     finally:
@@ -1343,6 +1372,205 @@ def isolated_tree():
             os.unlink(link)
 
 
+def kind(r):
+    return (r.get('_meta') or {}).get('org.lordos/kind', '')
+
+
+def blue_button(a):
+    """the centre of the prompt's primary button on the display (its accent blue, #0a84ff), or None"""
+    if not a.hook('frame output').startswith('ok'):
+        return None
+    w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+    xs, ys = [], []
+    for y in range(60, min(h, 520), 2):
+        for x in range(0, w, 2):
+            o = (y * w + x) * 3
+            if abs(px[o] - 10) < 14 and abs(px[o + 1] - 132) < 14 and abs(px[o + 2] - 255) < 14:
+                xs.append(x)
+                ys.append(y)
+    if len(xs) < 40:
+        return None
+    return (sum(xs) // len(xs), sum(ys) // len(ys))
+
+
+def levels():
+    print('16. risk and levels: readonly, safe, approve, full; the refusals\' kinds; the action log')
+    secret = 'echo zq-typed-secret-91'
+    # readonly, asked by the connection itself (lordos-mcp --level readonly)
+    a = Agent('notes', level='readonly')
+    try:
+        tl = a.tools()
+        check('read_window' in tl and 'find' in tl and 'windows_context' in tl and 'computer' in tl, 'readonly: the reading tools are offered')
+        check(not any(n in tl for n in ('set_value', 'open_app', 'open_path', 'close_window', 'handoff', 'hands_mode')), f'readonly: no writing tool is offered ({sorted(tl)})')
+        check(tl['computer']['inputSchema']['properties']['action']['enum'] == ['screenshot', 'zoom', 'wait'], 'readonly: computer only looks')
+        t = a.text('read_window', window_id='notes', filter='interactive')
+        check(t.startswith('window "Notes"'), 'readonly reads a window')
+        check(a.png() is not None, 'readonly takes a screenshot')
+        r = a.call('computer', action='left_click', coordinate=[400, 300])
+        check(r.get('isError') and kind(r) == 'policy' and r['content'][0]['text'].startswith('[policy]'), f'readonly can\'t click: refused, kind policy ({r["content"][0]["text"][:70]})')
+        r = a.call('computer', action='type', text=secret)
+        check(r.get('isError') and kind(r) == 'policy', 'readonly can\'t type (policy)')
+        r = a.call('set_value', ref='ref_1', value='x')
+        check(r.get('isError') and kind(r) == 'policy', 'readonly can\'t set a value, offered or not (policy)')
+        r = a.call('open_app', app='files')
+        check(r.get('isError') and kind(r) == 'policy' and 'files' not in a.text('windows_context'), 'readonly can\'t open an app (policy)')
+        log = a.action_log()
+        check(re.search(r'^\S+Z other readonly pointer left_click write refused policy policy$', log, re.M) is not None, 'the log has the refused click, with its kind')
+        check(secret not in log and 'zq-typed' not in log, 'the log never holds what was typed')
+    finally:
+        a.close()
+    # safe: reads and writes, never an action that runs code (typing into a terminal)
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'safe'})
+    try:
+        tl = a.tools()
+        check('set_value' in tl and 'open_app' in tl, 'safe: the writing tools are offered')
+        time.sleep(1.0)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        check(m is not None, f'the Terminal is open ({wc[:120]})')
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        c = a.call('computer', action='left_click', coordinate=[tx, ty])
+        check(not c.get('isError'), f'safe: a click on the terminal (it only selects) goes ({c["content"][0]["text"][:60]})')
+        r = a.call('computer', action='type', text=secret)
+        check(r.get('isError') and kind(r) == 'policy', f'safe: typing into a terminal is refused, kind policy ({r["content"][0]["text"][:80]})')
+        r = a.call('computer', action='key', text='Return')
+        check(r.get('isError') and kind(r) == 'policy', 'safe: a key into a terminal is refused (policy)')
+        r = a.call('computer', action='middle_click', coordinate=[tx, ty])
+        check(r.get('isError') and kind(r) == 'policy', 'safe: a middle click on a terminal (a paste) is refused (policy)')
+        a.text('open_app', app='notes')
+        time.sleep(1.0)
+        t = a.text('computer', action='type', text='plain words')
+        check(not t.startswith('ERROR'), f'safe: typing into Notes goes ({t[:60]})')
+        log = a.action_log()
+        check(re.search(r' safe type danger app=terminal terminal terminal refused policy policy$', log, re.M) is not None, f'the log says the refused typing was danger, into a terminal ({log[-200:]!r})')
+        check(secret not in log and 'plain words' not in log, 'the log never holds what was typed')
+        check(re.search(r' (windows|read|find|screenshot) read ok$', log, re.M) is None, 'a look that was let through leaves no line in the log')
+    finally:
+        a.close()
+    # approve: the person is asked; nobody answering is a no. Then the person's own click on Allow once.
+    a = Agent('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '6000'})
+    try:
+        time.sleep(1.0)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 2, int(m.group(3)) + int(m.group(5)) // 2) if m else (640, 400)
+        a.call('computer', action='left_click', coordinate=[tx, ty])
+        t0 = time.time()
+        a.send('computer', action='type', text=secret)
+        time.sleep(1.5)
+        at = blue_button(a)
+        check(at is not None, f'approve: LordOS\'s own prompt is on the display, with its Allow once button ({at})')
+        r = a.read()['result']
+        check(r.get('isError') and kind(r) == 'approval' and time.time() - t0 >= 5, f'approve with nobody answering: refused, kind approval, after its wait ({r["content"][0]["text"][:70]}, {time.time() - t0:.1f} s)')
+        check(blue_button(a) is None, 'the prompt is gone')
+        # (security review) a paste is never asked: the clipboard is not what the prompt would show
+        t0 = time.time()
+        r = a.call('computer', action='key', text='shift+Insert')
+        check(r.get('isError') and kind(r) == 'policy' and time.time() - t0 < 4 and blue_button(a) is None, f'approve: a paste chord into a terminal is refused at once (policy), no prompt ({r["content"][0]["text"][:70]})')
+        r = a.call('computer', action='middle_click', coordinate=[tx, ty])
+        check(r.get('isError') and kind(r) == 'policy' and blue_button(a) is None, 'approve: a middle click on a terminal (a paste) is refused (policy), no prompt')
+        a.call('computer', action='left_click', coordinate=[tx, ty])
+        # again, and now the person's click (the test hooks, a real pointer) on Allow once
+        a.send('computer', action='type', text='echo approved-by-person')
+        time.sleep(1.5)
+        at = blue_button(a)
+        if at:
+            click(a, at[0], at[1])
+            r = a.read()['result']
+            check(not r.get('isError'), f'the person\'s Allow once: it types ({r["content"][0]["text"][:60]})')
+        else:
+            a.read()
+            check(False, 'the second prompt showed')
+        log = a.action_log()
+        check(re.search(r' approve type danger app=terminal terminal terminal refused approval approval$', log, re.M) is not None, 'the log has the unanswered approval')
+        check(re.search(r' approve type danger app=terminal terminal terminal approved ok$', log, re.M) is not None, f'and the approved one ({log[-160:]!r})')
+        check(secret not in log and 'approved-by-person' not in log, 'the log never holds what was typed')
+    finally:
+        a.close()
+    # full: a person-only Settings page without a lent window; never the Passwords app, Hands' own page or a prompt
+    a = Agent('settings', qa={'LORD_HANDS_QA_LEVEL': 'full'})
+    try:
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        r = ref(t, r'row "[^"]*Network"')
+        check(r is not None, 'Settings → Network in the sidebar')
+        nb = t.count('\n')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.0)
+        page = a.text('read_window', window_id='settings', filter='interactive')
+        check(page.count('\n') > nb and 'person-only' in page, f'full: the Network page (person-only) is read without a lent window, and marked ({nb} → {page.count(chr(10))} lines)')
+        m = re.search(r'\[(ref_\d+)\][^\n]*person-only', page) or re.search(r'person-only[^\n]*\n[^\n]*\[(ref_\d+)\]', page)
+        tgl = re.search(r'(?:switch|checkbox|tab|button) "[^"\n]*" \[(ref_\d+)\](?![^\n]*final)[^\n]*', page.split('person-only', 1)[-1])
+        if tgl:
+            c = a.call('computer', action='hover', ref=tgl.group(1))
+            check(not c.get('isError'), f'full: a control of the page is reached ({c["content"][0]["text"][:60]})')
+        else:
+            print('  skipped: no plain control found on this headless Network page')
+        shot = a.png(target='window:settings')
+        check(shot is not None, 'full: the page is in the window\'s screenshot')
+        r = a.call('open_app', app='passwords')
+        check(r.get('isError') and kind(r) == 'person-only' and 'passwords' not in a.text('windows_context'), f'full: the Passwords app is never opened ({r["content"][0]["text"][:70]})')
+        # Hands' own page: Settings → Artificial intelligence → Hands
+        wm_ = re.search(r'"id":"settings"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        a.text('computer', action='left_click', ref=ref(t, r'textfield "Search"'))
+        a.text('computer', action='type', text='voice')
+        time.sleep(0.8)
+        t = a.text('read_window', window_id='settings', filter='interactive')
+        r = ref(t, r'row "✦ AI"')
+        check(r is not None, 'Settings → Artificial intelligence in the sidebar')
+        a.text('computer', action='left_click', ref=r)
+        time.sleep(1.2)
+        t = a.text('find', window_id='settings', query='Hands')
+        hr = ref(t, r'"[^"\n]*Hands[^"\n]*"')
+        if not hr:
+            t, hr = scroll_find(a, 'Hands', r'"[^"\n]*Hands[^"\n]*"', 'down')
+        check(hr is not None, 'the Hands card')
+        if hr:
+            a.text('computer', action='left_click', ref=hr)
+            time.sleep(1.2)
+            page = a.text('read_window', window_id='settings')
+            check('Let an AI agent use this computer' not in page and 'Action log' not in page and 'What each agent may do' not in page, 'full: Hands\' own page is not read (its switch, levels and log)')
+            if wm_:
+                cx, cy = int(wm_.group(1)) + int(wm_.group(3)) * 2 // 3, int(wm_.group(2)) + 300
+                c = a.call('computer', action='left_click', coordinate=[cx, cy])
+                check(c.get('isError') and kind(c) == 'person-only', f'full: a click on Hands\' own page is refused, kind person-only ({c["content"][0]["text"][:70]})')
+                w, h, rows = png_rgb(a.png())
+                fw = 1280
+                try:
+                    a.hook('frame output')
+                    fw = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))[0]
+                except Exception:
+                    pass
+                p = rows[min(h - 1, cy * w // fw)][(cx * w // fw) * 3:(cx * w // fw) * 3 + 3]
+                check(max(p) < 8, f'full: and it is black in the screenshot ({tuple(p)})')
+        log = a.action_log()
+        check(re.search(r' full pointer left_click \S+ app=settings', log) is not None, 'the log has the full agent\'s actions in Settings')
+        check(re.search(r' full pointer left_click write refused person-only person-only$', log, re.M) is not None, f'and the refused click on Hands\' page, with no name of it ({log[-200:]!r})')
+        check('Let an AI agent' not in log, 'nothing of Hands\' page in the log')
+    finally:
+        a.close()
+    # full: a permission prompt (the system band) stays out of reach
+    a = Agent('screenshots', qa={'LORD_HANDS_QA_LEVEL': 'full'})
+    try:
+        t = a.text('find', window_id='desktop', query='Capture')
+        m = re.search(r'clickable "Capture" \[ref_\d+\] @(\d+),(\d+) (\d+)x(\d+)', t)
+        check(m is not None, 'Screenshots\' Capture found')
+        if m:
+            cx, cy = int(m.group(1)) + int(m.group(3)) // 2, int(m.group(2)) + int(m.group(4)) // 2
+            for cmd in (f'ptr {cx} {cy}', 'btn 0 1', 'btn 0 0'):
+                a.hook(cmd)
+            time.sleep(1.5)
+            time.sleep(4.0)                 # the person's click: the agent yields for a moment
+            a.hook('frame output')
+            fw, fh, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+            c = a.call('computer', action='left_click', coordinate=[fw // 2, fh // 4])
+            check(c.get('isError') and kind(c) == 'person-only', f'full: a click on a permission prompt is refused, kind person-only ({c["content"][0]["text"][:80]})')
+            k = a.call('computer', action='key', text='Return')
+            check(k.get('isError') and kind(k) == 'person-only', f'full: a key while it has the keyboard is refused, kind person-only ({k["content"][0]["text"][:80]})')
+    finally:
+        a.close()
+
+
 def main():
     if not (os.access(MCP, os.X_OK) and os.access(LS, os.X_OK) and os.path.exists(os.path.join(ROOT, 'themes/default/theme.bundle.js'))
             and os.access('/usr/bin/dbus-daemon', os.X_OK) and shutil.which('node')):
@@ -1352,7 +1580,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')

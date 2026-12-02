@@ -15,6 +15,9 @@
 
 /* marks into marked[max] (their ids, *n of them): 0, or -1 with every mark undone (too many, or a black id unknown) */
 int  hands_mark_nodes(Node *root, Node *(*get)(int id), const int *black, int nblack, int *marked, int max, int *n);
+/* the same for an agent at level `full` (hands.h): of the handsDeny nodes only 'never' (3) is black; the system band and
+ * the black list as always */
+int  hands_mark_nodes_open(Node *root, Node *(*get)(int id), const int *black, int nblack, int *marked, int max, int *n);
 void hands_unmark_nodes(Node *(*get)(int id), const int *marked, int n);
 
 #endif

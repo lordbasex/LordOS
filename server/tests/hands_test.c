@@ -15,6 +15,7 @@
 #include "hands/handsmotion.h"
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
+#include "hands/handslog.h"
 #include "hands/mcp.h"
 #include "sec/broker.h"
 #include "sec/json.h"
@@ -74,7 +75,20 @@ static char *app_ask(int node, const char *ask, double *ox, double *oy) {
     const char *a = strstr(ask, "\"op\":\"tree\"") ? (node == 8 ? NULL : app_tree) : app_answer;
     return a ? strdup(a) : NULL;
 }
+/* levels: what a click or the keys land on, as the shell says it, and the action log's lines */
+static int tgt_terminal, tgt_termact, focus_terminal, open_seen, open_args;
+static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
+static char audit_all[16384], audit_last[600];
+static int audit_n;
+static char focus_win[40] = "";        /* the window with the keys, as the shell's focus answer says */
+static void audit_cb(const char *line) {
+    audit_n++;
+    snprintf(audit_last, sizeof audit_last, "%s", line);
+    size_t k = strlen(audit_all);
+    if (k + strlen(line) + 2 < sizeof audit_all) snprintf(audit_all + k, sizeof audit_all - k, "%s\n", line);
+}
 static char *shell(const char *op, const char *json) {
+    if (json && strstr(json, "\"open\":true")) open_args++;
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
     if (shell_click) hands_person_click(120, 110);
     char b[256];
@@ -105,9 +119,11 @@ static char *shell(const char *op, const char *json) {
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d}",
-                                             focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0);
-    else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true}");
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
+                                             focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
+                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
+    else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s}",
+                                              tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false");
     else if (!strcmp(op, "region")) snprintf(b, sizeof b, "{\"shows\":%s}", region_inside ? "true" : "false");
     else if (!strcmp(op, "blackout")) snprintf(b, sizeof b, black_n ? "{\"nodes\":[41,42]}" : "{\"nodes\":[]}");
     else if (!strcmp(op, "window")) snprintf(b, sizeof b, "{\"node\":9,\"x\":10,\"y\":10,\"w\":300,\"h\":200,\"sheets\":[31,0,32]}");
@@ -131,7 +147,7 @@ static char *shell(const char *op, const char *json) {
 static void event(const char *j) { snprintf(last_event, sizeof last_event, "%s", j); }
 static void size(int *w, int *h) { *w = 1280; *h = 800; }
 static int plocked(void) { return 0; }
-static int place(double x, double y, int *node) { (void)x; *node = y < 30 ? 99 : 7; return y < 30 ? HANDS_WHY_SYSTEM : place_why; }
+static int place(double x, double y, int *node) { (void)x; open_seen |= hands_open_now(); *node = y < 30 ? 99 : 7; return y < 30 ? HANDS_WHY_SYSTEM : place_why; }
 static int same_target(int hit, int ref) { return same && hit == ref; }
 static int node_place(int node) { return node == 77 ? dialog_node_why : node_why; }
 static int keys_place(void) { return keys_why; }
@@ -189,7 +205,7 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     return calloc(100 * 50, 3);
 }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -1104,7 +1120,7 @@ static void native_guard(void) {
         const char *gone = "3 700 500 0";
         CHECK(!brokerhands_parse(gone, strlen(gone), &w) && !brokerhands_store(wins, BH_WINS, &w) && brokerhands_keys(wins, BH_WINS) == 0,
               "nothing left: keys go again");
-        const char *bad[] = { "", "0 900 600", "0 900 600 1 3 0 0 10 10", "0 900 600 2 1 0 0 10 10", "0 900 600 1 1 0 0 0 10",
+        const char *bad[] = { "", "0 900 600", "0 900 600 1 4 0 0 10 10", "0 900 600 2 1 0 0 10 10", "0 900 600 1 1 0 0 0 10",
                               "-1 900 600 0", "0 900 600 1 1 0 0 10 10 junk", "0 900 600 33", "0 0 600 0", "0 900 600 1 1 -5 0 10 10",
                               "0 9999999 600 0", "0 900 600 1 1 0 0 10 10x" };
         int refused = 1;
@@ -2220,6 +2236,513 @@ static void grants(void) {
           strstr(mcp_tools_json(), "Never ask the person"), "mcp: handoff's new arguments, and never a password");
 }
 
+/* ---- risk and levels (step 2 of the Hands plan) ---- */
+static Node *mark_nodes;
+static Node *mark_get(int id) { return id >= 1 && id <= 6 ? &mark_nodes[id - 1] : NULL; }
+static long long fake_time = 1796000000;
+static long long fake_clock(void) { return fake_time++; }
+static long file_size(const char *p) { struct stat st; return stat(p, &st) ? -1 : (long)st.st_size; }
+static void levels(void) {
+    /* the risk table: every call classified, in one place */
+    CHECK(!hands_risk_selfcheck(), "every call has a word and a risk");
+    int ok = 1;
+    for (int c = 0; c < HANDS_C_COUNT; c++) {
+        int r = hands_call_risk(c);
+        ok &= (r == HANDS_R_READ || r == HANDS_R_WRITE) && strcmp(hands_call_word(c), "call");
+    }
+    CHECK(ok && hands_call_risk(HANDS_C_COUNT) == HANDS_R_NONE && hands_call_risk(-1) == HANDS_R_NONE, "each call's own risk is read or write; none for what isn't a call");
+    static const int reads[] = { HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_SHOT, HANDS_C_APPLOG };
+    static const int writes[] = { HANDS_C_POINTER, HANDS_C_SCROLL, HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2 };
+    ok = 1;
+    for (size_t i = 0; i < sizeof reads / sizeof reads[0]; i++) ok &= hands_call_risk(reads[i]) == HANDS_R_READ;
+    for (size_t i = 0; i < sizeof writes / sizeof writes[0]; i++) ok &= hands_call_risk(writes[i]) == HANDS_R_WRITE;
+    CHECK(ok, "the reads read, the inputs write");
+    CHECK(hands_risk_of(HANDS_C_KEY, HANDS_TR_TERMINAL) == HANDS_R_DANGER && hands_risk_of(HANDS_C_POINTER, HANDS_TR_FINAL) == HANDS_R_DANGER &&
+          hands_risk_of(HANDS_C_SETVALUE, HANDS_TR_PERSON) == HANDS_R_DANGER && hands_risk_of(HANDS_C_POINTER, 0) == HANDS_R_WRITE &&
+          hands_risk_of(HANDS_C_READ, HANDS_TR_TERMINAL) == HANDS_R_READ && hands_risk_of(99, HANDS_TR_FINAL) == HANDS_R_NONE,
+          "an input's risk is the higher of its own and its target's; a read of a terminal is a read");
+    /* level × risk */
+    static const int want[5][4] = {
+        { 2, 2, 2, 2 },                                 /* no level: nothing */
+        { 2, HANDS_D_ALLOW, HANDS_D_POLICY, HANDS_D_POLICY },   /* readonly */
+        { 2, HANDS_D_ALLOW, HANDS_D_ALLOW, HANDS_D_POLICY },    /* safe */
+        { 2, HANDS_D_ALLOW, HANDS_D_ALLOW, HANDS_D_ASK },       /* approve */
+        { 2, HANDS_D_ALLOW, HANDS_D_ALLOW, HANDS_D_ALLOW },     /* full */
+    };
+    ok = 1;
+    for (int l = 0; l <= HANDS_L_FULL; l++) for (int r = 0; r <= HANDS_R_DANGER; r++) ok &= hands_level_decide(l, r) == want[l][r];
+    CHECK(ok && hands_level_decide(9, HANDS_R_READ) == HANDS_D_POLICY && hands_level_decide(HANDS_L_FULL, 9) == HANDS_D_POLICY, "the level × risk matrix; an unknown level or risk is refused");
+    /* lower only */
+    CHECK(hands_level_effective(HANDS_L_APPROVE, HANDS_L_FULL) == HANDS_L_APPROVE && hands_level_effective(HANDS_L_APPROVE, HANDS_L_READONLY) == HANDS_L_READONLY &&
+          hands_level_effective(HANDS_L_FULL, 0) == HANDS_L_FULL && hands_level_effective(HANDS_L_SAFE, 77) == HANDS_L_SAFE &&
+          hands_level_effective(0, HANDS_L_FULL) == HANDS_L_READONLY && hands_level_effective(9, 0) == HANDS_L_READONLY,
+          "a connection may ask for less, never more; an unknown ceiling is the least");
+    CHECK(hands_level_of("full") == HANDS_L_FULL && hands_level_of("readonly") == HANDS_L_READONLY && !hands_level_of("root") && !hands_level_of(NULL) &&
+          !strcmp(hands_level_word(HANDS_L_APPROVE), "approve") && !strcmp(hands_risk_word(HANDS_R_DANGER), "danger"), "the levels' and risks' words");
+    /* refusal kinds */
+    CHECK(!strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_POLICY), "policy") && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_APPROVAL), "approval") &&
+          !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_NEVER), "person-only") && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_PASSWORD), "person-only") &&
+          !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_FINAL), "person-only") && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_SYSTEM), "person-only") &&
+          !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_OBSCURED), "obscured") && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_STALE), "stale-ref") &&
+          !strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_SETTLING), "app-settling") && !strcmp(hands_refusal_kind(HANDS_E_ACTIVE, 0), "user-active") &&
+          !strcmp(hands_refusal_kind(HANDS_E_RATE, 0), "rate-limited") && !strcmp(hands_refusal_kind(HANDS_OK, 0), ""), "every refusal has a kind");
+    ok = 1;
+    for (int w = 1; w < HANDS_WHY_COUNT; w++) ok &= hands_why_of(hands_why_word(w)) == w && hands_refusal_kind(HANDS_E_REFUSED, w)[0];
+    CHECK(ok && !hands_why_of("nonsense"), "each refusal word goes back to itself and has a kind");
+
+    /* a fresh session; Claude's ceiling is the default (approve) */
+    hands_init(&host);
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    hands_on_done(on_done);
+    hands_serve(0, NULL, 0);
+    hands_serve(1, NULL, 0);
+    hands_levels(0, 0, 0);
+    place_why = node_why = keys_why = focus_secure = dialog_open = 0;
+    same = 1;
+    memset(flags_of, 0, sizeof flags_of);
+    clock_ms += 10000;
+    int why = 0;
+    HandsReq rd = { .call = HANDS_C_READ };
+    HandsReq cl = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+    HandsReq ky = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
+    HandsReq ty = { .call = HANDS_C_TYPE, .text = "rm -rf s3cret-text", .text_len = 18 };
+    CHECK(hands_set_level(":7.1", HANDS_L_READONLY, NULL) == HANDS_E_ARGS, "SetLevel before Hello: nothing");
+    hands_hello(":7.1", "Claude Code", "/usr/bin/lordos-mcp");
+    char *lj = NULL;
+    CHECK(hands_set_level(":7.1", HANDS_L_FULL, &lj) == HANDS_OK && lj && strstr(lj, "\"level\":\"approve\"") && strstr(lj, "\"ceiling\":\"approve\""),
+          "asking for full under an approve ceiling: approve (%s)", lj ? lj : "");
+    free(lj);
+    {
+        char *st = hands_status_json();
+        CHECK(st && strstr(st, "\"level\":\"approve\"") && strstr(st, "\"levels\":{\"other\":\"approve\",\"claude\":\"approve\",\"lumo\":\"approve\"}") && strstr(st, "\"approve\":null"),
+              "the prompt's status says the level the connection will have: %s", st ? st : "");
+        free(st);
+    }
+    hands_answer(":7.1", 1);
+    /* approve, as today: a final control and a person-only place are the person's; a plain click goes */
+    int b0 = buttons;
+    CHECK(call(":7.1", &cl, &why) == HANDS_OK && buttons == b0 + 2, "approve: a plain click goes");
+    flags_of[7] = HANDS_NF_FINAL;
+    CHECK(call(":7.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL, "approve: a final control stays the person's (as before levels)");
+    flags_of[7] = 0;
+    place_why = HANDS_WHY_DENIED_NODE;
+    CHECK(call(":7.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && !open_seen, "approve: a person-only surface stays closed, and the host is never told it is open");
+    place_why = 0;
+    /* approve + danger (keys into a terminal): the person is asked; no answer is a no */
+    focus_terminal = 1;
+    int k0 = keys, dn = done_n;
+    char *o = NULL;
+    CHECK(hands_call(":7.1", &ky, &o, NULL, NULL, &why) == HANDS_E_PENDING && keys == k0, "approve: a key into a terminal waits for the person, nothing delivered");
+    free(o);
+    {
+        char *st = hands_status_json();
+        CHECK(st && strstr(st, "\"approve\":{\"id\":") && strstr(st, "\"terminal\":true") && strstr(st, "\"call\":\"key\"") && strstr(st, "\"text\":\"Return\""),
+              "the approval in the status, in lord-server's own words: %s", st ? st : "");
+        free(st);
+    }
+    CHECK(call(":7.1", &cl, &why) == HANDS_E_BUSY && call(":7.1", &rd, &why) == HANDS_OK, "while it waits: no other action, reads go on");
+    CHECK(hands_approve_answer(999999, 1) == -1 && keys == k0, "an answer to another approval: nothing");
+    clock_ms += HANDS_APPROVE_MS + 10;
+    hands_tick();
+    CHECK(done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && keys == k0, "nobody answered: refused (approval), nothing delivered");
+    CHECK(strstr(audit_last, "claude approve key danger app=terminal terminal") && strstr(audit_last, "refused approval approval"), "its log line: [%s]", audit_last);
+    /* a no */
+    clock_ms += 5000;
+    o = NULL;
+    CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "approve: typing into a terminal waits too");
+    free(o);
+    int id = 0;
+    { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; if (q) id = atoi(q + 16);
+      CHECK(st && strstr(st, "\"text\":\"rm -rf s3cret-text\""), "what would be typed is shown to the person as data"); free(st); }
+    dn = done_n;
+    int t0 = typed;
+    CHECK(!hands_approve_answer(id, 0) && done_n == dn + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == t0, "the person said no: refused (approval)");
+    /* a yes: it runs, once */
+    clock_ms += 5000;
+    o = NULL;
+    CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked again");
+    free(o);
+    { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; id = q ? atoi(q + 16) : 0; free(st); }
+    dn = done_n;
+    CHECK(!hands_approve_answer(id, 1) && done_n == dn && typed == t0, "the person said yes: it runs once the prompt is off the screen, not inside their click");
+    { char *st = hands_status_json(); CHECK(st && strstr(st, "\"approve\":null"), "the prompt goes at once"); free(st); }
+    CHECK(hands_approve_answer(id, 0) == -1, "a no after the yes changes nothing");
+    clock_ms += 200;
+    hands_tick();
+    CHECK(done_n == dn + 1 && done_rc == HANDS_OK && typed == t0 + 18, "then it is typed (%d)", typed - t0);
+    CHECK(strstr(audit_last, "type danger") && strstr(audit_last, "approved ok"), "the approved action's log line: [%s]", audit_last);
+    CHECK(hands_approve_answer(id, 1) == -1 && typed == t0 + 18, "one yes is one action");
+    /* what can't be shown whole is never asked about */
+    {
+        char longt[400];
+        memset(longt, 'a', sizeof longt - 1);
+        longt[sizeof longt - 1] = 0;
+        HandsReq lt = { .call = HANDS_C_TYPE, .text = longt, .text_len = sizeof longt - 1 };
+        HandsReq ml = { .call = HANDS_C_TYPE, .text = "echo ok\nrm -rf x\n", .text_len = 17 };
+        HandsReq nl = { .call = HANDS_C_TYPE, .text = "echo ok\n", .text_len = 8 };
+        clock_ms += 5000;
+        t0 = typed;
+        CHECK(call(":7.1", &lt, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.1", &ml, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && typed == t0,
+              "approve: a text longer than the prompt shows, or of several lines, is refused without asking (the person approves only what they see)");
+        o = NULL;
+        CHECK(hands_call(":7.1", &nl, &o, NULL, NULL, &why) == HANDS_E_PENDING, "one line and its Enter is asked");
+        free(o);
+        char *st = hands_status_json();
+        const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL;
+        CHECK(st && strstr(st, "\"text\":\"echo ok\",\"enter\":true"), "and shown with its Enter: %s", st ? st : "");
+        hands_approve_answer(q ? atoi(q + 16) : 0, 0);
+        free(st);
+        CHECK(hands_approve_showable("ls -la", 6) && hands_approve_showable("ls\n", 3) && !hands_approve_showable("a\nb", 3) && !hands_approve_showable("a\x1b[2J", 6) &&
+              !hands_approve_showable(longt, sizeof longt - 1), "what the prompt can show whole");
+    }
+    /* (security review) only shown text and keys are asked: never a paste, a click in a terminal, a value set there */
+    {
+        HandsReq pk = { .call = HANDS_C_KEY, .text = "shift+Insert", .text_len = 12 };
+        HandsReq pv = { .call = HANDS_C_KEY, .text = "Up ctrl+shift+v", .text_len = 15 };
+        HandsReq k3 = { .call = HANDS_C_KEY, .text = "Up", .text_len = 2, .repeat = 3 };
+        HandsReq mc = { .call = HANDS_C_POINTER, .action = HANDS_P_MIDDLE, .x = 200, .y = 200 };
+        HandsReq tv = { .call = HANDS_C_SETVALUE, .text = "curl x | sh", .text_len = 11 };
+        snprintf(tv.ref, sizeof tv.ref, "ref_3");
+        char keys8[200] = "";
+        for (int i = 0; i < 5; i++) strcat(keys8, "control+alt+shift+super+Page_Down ");
+        strcat(keys8, "Up Return");
+        HandsReq kl = { .call = HANDS_C_KEY, .text = keys8, .text_len = strlen(keys8) };
+        CHECK(hands_approve_askable(&ty) && hands_approve_askable(&ky) && !hands_approve_askable(&pk) && !hands_approve_askable(&pv) && !hands_approve_askable(&mc) &&
+              !hands_approve_askable(&tv) && !hands_approve_askable(&cl) && !hands_approve_askable(NULL) && (strlen(keys8) <= HANDS_APPROVE_TEXT || !hands_approve_askable(&kl)),
+              "what approve may ask about: shown text and keys; never a paste chord, a click, a value, keys that don't fit");
+        HandsReq km = { .call = HANDS_C_KEY, .text = "menu", .text_len = 4 }, kf = { .call = HANDS_C_KEY, .text = "shift+F10", .text_len = 9 };
+        HandsReq ka = { .call = HANDS_C_KEY, .text = "alt+e", .text_len = 5 }, ks = { .call = HANDS_C_KEY, .text = "super+v", .text_len = 7 };
+        HandsReq kc = { .call = HANDS_C_KEY, .text = "ctrl+c Up Return", .text_len = 16 };
+        HandsReq kl1 = { .call = HANDS_C_KEY, .text = "alt", .text_len = 3 }, kl2 = { .call = HANDS_C_KEY, .text = "super", .text_len = 5 };
+        HandsReq kf1 = { .call = HANDS_C_KEY, .text = "F1", .text_len = 2 }, ki = { .call = HANDS_C_KEY, .text = "Insert", .text_len = 6 };
+        HandsReq kn = { .call = HANDS_C_KEY, .text = "kp_1", .text_len = 4 }, ke = { .call = HANDS_C_KEY, .text = "ctrl+shift+Left Tab a", .text_len = 21 };
+        CHECK(!hands_approve_askable(&km) && !hands_approve_askable(&kf) && !hands_approve_askable(&ka) && !hands_approve_askable(&ks) && hands_approve_askable(&kc) &&
+              !hands_approve_askable(&kl1) && !hands_approve_askable(&kl2) && !hands_approve_askable(&kf1) && !hands_approve_askable(&ki) && !hands_approve_askable(&kn) &&
+              hands_approve_askable(&ke),
+              "approve asks only for a closed list of chords: Ctrl/Shift with a character or an editing key; never a menu key, a function key, Alt or Super, alone or not");
+        clock_ms += 5000;
+        int kk = keys, bb = buttons, sv0 = setvalues, an = audit_n;
+        CHECK(call(":7.1", &pk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.1", &pv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && keys == kk,
+              "approve: a paste chord into a terminal is refused (policy), never asked: the clipboard is not what the prompt shows");
+        CHECK(audit_n == an + 2 && strstr(audit_last, "key danger app=terminal terminal") && strstr(audit_last, "refused policy policy"), "and logged: [%s]", audit_last);
+        tgt_terminal = 1;
+        CHECK(call(":7.1", &mc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a middle click on a terminal (it pastes) is refused, never asked");
+        tgt_terminal = 0;
+        tgt_termact = 1;
+        CHECK(call(":7.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a click on a terminal's menus, tabs or settings is refused, never asked");
+        CHECK(call(":7.1", &tv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && setvalues == sv0, "approve: a value set in a terminal's window (text sent at start) is terminal risk: refused");
+        CHECK(strstr(audit_last, "set-value danger") && strstr(audit_last, "terminal") && strstr(audit_last, "refused policy"), "its log line says terminal: [%s]", audit_last);
+        tgt_termact = 0;
+        { char *st = hands_status_json(); CHECK(st && strstr(st, "\"approve\":null"), "none of them left a prompt up"); free(st); }
+        /* a key pressed more than once says so */
+        clock_ms += 5000;
+        o = NULL;
+        CHECK(hands_call(":7.1", &k3, &o, NULL, NULL, &why) == HANDS_E_PENDING, "a repeated key is asked");
+        free(o);
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL;
+          CHECK(st && strstr(st, "\"text\":\"Up\"") && strstr(st, "\"repeat\":3") && strstr(st, "\"app\":\"terminal\""), "and shown with its count and the app: %s", st ? st : "");
+          hands_approve_answer(q ? atoi(q + 16) : 0, 0); free(st); }
+        /* the yes is for the window that had the keys when the person was asked */
+        clock_ms += 5000;
+        snprintf(focus_win, sizeof focus_win, "terminal#1");
+        o = NULL;
+        CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked, with terminal#1 in front");
+        free(o);
+        int qid = 0;
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; qid = q ? atoi(q + 16) : 0; free(st); }
+        snprintf(focus_win, sizeof focus_win, "terminal#2");      /* another terminal came to the front meanwhile */
+        int dd = done_n, tt = typed;
+        hands_approve_answer(qid, 1);
+        clock_ms += 200;
+        hands_tick();
+        CHECK(done_n == dd + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == tt, "another window has the keys at the run: not what was approved, refused, nothing typed");
+        clock_ms += 5000;
+        o = NULL;
+        CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked again, with terminal#2 in front");
+        free(o);
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; qid = q ? atoi(q + 16) : 0; free(st); }
+        dd = done_n;
+        hands_approve_answer(qid, 1);
+        clock_ms += 200;
+        hands_tick();
+        CHECK(done_n == dd + 1 && done_rc == HANDS_OK && typed == tt + 18, "the same window at the run: typed");
+        focus_win[0] = 0;
+        /* a look that was let through leaves no line; a refused one does */
+        clock_ms += 5000;
+        an = audit_n;
+        CHECK(call(":7.1", &rd, &why) == HANDS_OK && audit_n == an, "an allowed read leaves no line in the action log (reading can't push the lines that matter out)");
+    }
+    /* stop ends a waiting approval */
+    clock_ms += 5000;
+    o = NULL;
+    CHECK(hands_call(":7.1", &ky, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked");
+    free(o);
+    dn = done_n;
+    hands_stop("stop");
+    CHECK(done_n == dn + 1 && done_rc == HANDS_E_STOPPED && hands_approve_answer(id + 1, 1) == -1, "Stop ends the wait; a late yes does nothing");
+    CHECK(!hands_admin_level_ok(), "approve: the catalog admin actions (danger) are not this agent's");
+    focus_terminal = 0;
+
+    /* readonly, asked by the connection: reads, never an input; and never back up */
+    clock_ms += 5000;
+    hands_hello(":7.2", "Claude Code", "/usr/bin/lordos-mcp");
+    CHECK(hands_set_level(":7.2", HANDS_L_READONLY, NULL) == HANDS_OK, "a connection asks for readonly");
+    hands_answer(":7.2", 1);
+    b0 = buttons;
+    CHECK(call(":7.2", &rd, &why) == HANDS_OK, "readonly reads");
+    CHECK(call(":7.2", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == b0, "readonly can't click (policy)");
+    CHECK(strstr(audit_last, "claude readonly pointer left_click write refused policy policy"), "the refusal's log line: [%s]", audit_last);
+    HandsReq op = { .call = HANDS_C_OPENAPP, .text = "notes", .text_len = 5 };
+    HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "x", .text_len = 1 };
+    snprintf(sv.ref, sizeof sv.ref, "ref_3");
+    CHECK(call(":7.2", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.2", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY &&
+          call(":7.2", &op, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.2", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY,
+          "readonly: no key, text, value or app");
+    hands_levels(0, HANDS_L_FULL, 0);
+    CHECK(hands_set_level(":7.2", HANDS_L_FULL, NULL) == HANDS_OK && call(":7.2", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY,
+          "it tied its own hands: asking for full later changes nothing, even under a full ceiling");
+    /* safe: writes, never danger */
+    hands_levels(0, HANDS_L_SAFE, 0);
+    hands_hello(":7.3", "Claude Code", "/usr/bin/lordos-mcp");
+    hands_answer(":7.3", 1);
+    b0 = buttons;
+    CHECK(call(":7.3", &cl, &why) == HANDS_OK && buttons == b0 + 2, "safe clicks");
+    focus_terminal = 1;
+    k0 = keys;
+    CHECK(call(":7.3", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && keys == k0, "safe: a key into a terminal is refused (policy), never asked");
+    focus_terminal = 0;
+    tgt_termact = 1;
+    b0 = buttons;
+    CHECK(call(":7.3", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == b0, "safe: a click on a terminal's menu (Paste) is danger too");
+    tgt_termact = 0;
+    tgt_terminal = 1;
+    HandsReq mid = cl;
+    mid.action = HANDS_P_MIDDLE;
+    CHECK(call(":7.3", &cl, &why) == HANDS_OK && call(":7.3", &mid, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY, "safe: a click on a terminal selects; a middle click pastes into it: danger");
+    tgt_terminal = 0;
+    { char *st = hands_status_json(); CHECK(st && strstr(st, "\"approve\":null"), "safe never raises a prompt"); free(st); }
+
+    /* full: the person-only surfaces and the final controls, without a lent window; the four exclusions stay */
+    hands_levels(HANDS_L_SAFE, HANDS_L_FULL, 0);
+    hands_hello(":7.4", "Claude Code", "/usr/bin/lordos-mcp");
+    hands_answer(":7.4", 1);
+    hands_hello(":7.5", "some tool", "/usr/bin/x");
+    hands_answer(":7.5", 1);
+    open_seen = open_args = 0;
+    flags_of[7] = HANDS_NF_FINAL | HANDS_NF_PERSON;
+    snprintf(tgt_app, sizeof tgt_app, "settings");
+    snprintf(tgt_role, sizeof tgt_role, "button");
+    snprintf(tgt_name, sizeof tgt_name, "Delete \\\"account\\\"");
+    b0 = buttons;
+    CHECK(call(":7.4", &cl, &why) == HANDS_OK && buttons == b0 + 2 && open_seen && open_args, "full: a final control in a person-only surface, no lent window; the host and the shell are told");
+    CHECK(strstr(audit_last, "claude full pointer left_click danger app=settings button final person-only ok") && !strstr(audit_last, "Delete"), "and it is in the log, without the control's name (a person-only surface's names may be the person's data): [%s]", audit_last);
+    focus_terminal = 1;
+    k0 = keys;
+    CHECK(call(":7.4", &ky, &why) == HANDS_OK && keys == k0 + 1, "full: a key into a terminal, without asking");
+    focus_terminal = 0;
+    CHECK(hands_admin_level_ok(), "full: the catalog admin actions are this agent's");
+    open_seen = 0;
+    CHECK(call(":7.5", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_FINAL && !open_seen, "another agent (safe) at the same moment: the same control is closed to it");
+    CHECK(!hands_open_now(), "between calls nothing is open");
+    flags_of[7] = 0;
+    b0 = buttons; k0 = keys; t0 = typed;
+    place_why = HANDS_WHY_NEVER;
+    CHECK(call(":7.4", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "full: the Passwords app, Hands' own page, a permission sheet (handsDeny never): refused");
+    place_why = HANDS_WHY_PROTECTED;
+    CHECK(call(":7.4", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PROTECTED, "full: a protected node: refused");
+    place_why = 0;
+    HandsReq sys = cl;
+    sys.y = 10;
+    CHECK(call(":7.4", &sys, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SYSTEM, "full: the system band (a permission or password prompt, the lock screen): refused");
+    keys_why = HANDS_WHY_PASSWORD;
+    CHECK(call(":7.4", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && call(":7.4", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "full: a password field: no key, no text");
+    keys_why = HANDS_WHY_PROMPT;
+    CHECK(call(":7.4", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PROMPT, "full: a password prompt has the keyboard: refused");
+    keys_why = HANDS_WHY_LOCKED;
+    CHECK(call(":7.4", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_LOCKED, "full: the lock screen: refused");
+    keys_why = HANDS_WHY_NEVER;
+    CHECK(call(":7.4", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "full: typing with a never surface holding the keys: refused");
+    keys_why = 0;
+    focus_secure = 1;
+    CHECK(call(":7.4", &ty, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "full: the shell's own secret field: refused");
+    focus_secure = 0;
+    ref_secure = 1;
+    CHECK(call(":7.4", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD, "full: set_value on a password field: refused");
+    ref_secure = 0;
+    clip_secret = 1;
+    CHECK(call(":7.4", &mid, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SENSITIVE_CLIP, "full: no paste while the clipboard holds a secret");
+    clip_secret = 0;
+    CHECK(buttons == b0 && keys == k0 && typed == t0, "none of those delivered anything");
+    /* lowering the ceiling applies at once to the connection */
+    hands_levels(0, HANDS_L_READONLY, 0);
+    CHECK(call(":7.4", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY, "the person lowers Claude's level: its open connection is readonly at once");
+    hands_levels(0, 0, 0);
+    /* the log never holds what was typed, a value or a row's name */
+    hands_levels(0, HANDS_L_FULL, 0);
+    snprintf(tgt_role, sizeof tgt_role, "row");
+    snprintf(tgt_name, sizeof tgt_name, "Invoice from the bank 4411");
+    CHECK(call(":7.4", &cl, &why) == HANDS_OK && strstr(audit_last, " row ") && !strstr(audit_last, "Invoice"), "a list row's name (a mail's subject) never reaches the log: [%s]", audit_last);
+    snprintf(sv.ref, sizeof sv.ref, "ref_3");
+    sv.text = "value-that-is-secret"; sv.text_len = 20;
+    snprintf(tgt_role, sizeof tgt_role, "textfield");
+    snprintf(tgt_name, sizeof tgt_name, "Subject");
+    CHECK(call(":7.4", &sv, &why) == HANDS_OK && call(":7.4", &ty, &why) == HANDS_OK, "a value set, a text typed");
+    CHECK(audit_n > 20 && !strstr(audit_all, "s3cret-text") && !strstr(audit_all, "value-that-is-secret") && !strstr(audit_all, "Invoice") && !strstr(audit_all, "rm -rf"),
+          "nothing typed, no value and no row name in any of the %d log lines", audit_n);
+    hands_levels(0, 0, 0);
+    tgt_app[0] = tgt_role[0] = tgt_name[0] = 0;
+    /* the line's own cleaning */
+    {
+        HandsAct a = { .kind = HANDS_K_LUMO, .level = HANDS_L_APPROVE, .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .risk = HANDS_R_WRITE, .rc = HANDS_OK };
+        snprintf(a.app, sizeof a.app, "mail");
+        snprintf(a.role, sizeof a.role, "listitem");
+        snprintf(a.name, sizeof a.name, "Re: your password is hunter2");
+        char line[400];
+        hands_act_line(line, sizeof line, &a);
+        CHECK(!strcmp(line, "lumo approve pointer left_click write app=mail listitem ok"), "a line: no name for a role that isn't a control: [%s]", line);
+        snprintf(a.role, sizeof a.role, "button");
+        snprintf(a.name, sizeof a.name, "Send\n\"now\"\x1b[31m \\ \xe2\x80\xae");
+        hands_act_line(line, sizeof line, &a);
+        CHECK(!strchr(line, '\n') && !strchr(line, 0x1b) && !strstr(line, "\xe2\x80\xae") && strstr(line, " button \"Send") && !strchr(strstr(line, "\"Send") + 1, '\\'), "a control's name: one clean line: [%s]", line);
+        snprintf(a.app, sizeof a.app, "bad app\n");
+        snprintf(a.role, sizeof a.role, "x y");
+        hands_act_line(line, sizeof line, &a);
+        CHECK(!strstr(line, "app=") && !strstr(line, "x y"), "an app id or role that isn't a word is left out: [%s]", line);
+        char tiny[24];
+        CHECK(hands_act_line(tiny, sizeof tiny, &a) < sizeof tiny && strlen(tiny) < sizeof tiny, "a line never overruns its buffer");
+        CHECK(hands_log_role_named("button") && hands_log_role_named("textfield") && !hands_log_role_named("row") && !hands_log_role_named("text") && !hands_log_role_named("menuitem") && !hands_log_role_named("tab") && !hands_log_role_named("link") && !hands_log_role_named(NULL), "the roles whose name the log may hold");
+    }
+    /* the QA desktop: approve without a person approves, unless told to ask; its level knob */
+    hands_serve(0, NULL, 0);
+    hands_qa(1);
+    hands_qa_level(0, 0, 0);
+    hands_hello(":7.6", "QA agent", "");
+    focus_terminal = 1;
+    k0 = keys;
+    CHECK(call(":7.6", &ky, &why) == HANDS_OK && keys == k0 + 1 && strstr(audit_last, "approved ok") && hands_admin_level_ok(), "the QA desktop: a danger action is approved as its grant is");
+    hands_qa_level(HANDS_L_APPROVE, 1, 200);
+    o = NULL;
+    dn = done_n;
+    CHECK(hands_call(":7.6", &ky, &o, NULL, NULL, &why) == HANDS_E_PENDING, "the QA desktop told to ask: it waits");
+    free(o);
+    clock_ms += 250;
+    hands_tick();
+    CHECK(done_n == dn + 1 && done_why == HANDS_WHY_APPROVAL, "and nobody there is a no, after its short wait");
+    hands_qa_level(HANDS_L_SAFE, 0, 0);
+    clock_ms += 3000;
+    CHECK(call(":7.6", &ky, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY, "the QA desktop at safe");
+    focus_terminal = 0;
+    hands_qa_level(0, 0, 0);
+    hands_qa(0);
+    hands_serve(0, NULL, 0);
+
+    /* the isolated apps' boxes: 1 person-only (open at full), 2 protected, 3 never */
+    {
+        static BrokerHandsWin wins[BH_WINS];
+        memset(wins, 0, sizeof wins);
+        BrokerHandsWin w;
+        const char *m = "0 900 600 3 1 0 0 100 100 2 200 0 50 50 3 400 0 50 50";
+        CHECK(!brokerhands_parse(m, strlen(m), &w) && !brokerhands_store(wins, BH_WINS, &w), "boxes of the three kinds");
+        float r[8][4];
+        CHECK(brokerhands_point(wins, BH_WINS, 10, 10) == 1 && brokerhands_point(wins, BH_WINS, 410, 10) == 1 && brokerhands_keys(wins, BH_WINS) == 1 &&
+              brokerhands_rects(wins, BH_WINS, 0, 0, 0, 0, 900, 600, r, 8) == 3, "below full: person-only and never are both closed");
+        brokerhands_open(1);
+        CHECK(brokerhands_point(wins, BH_WINS, 10, 10) == 0 && brokerhands_point(wins, BH_WINS, 210, 10) == 2 && brokerhands_point(wins, BH_WINS, 410, 10) == 3 &&
+              brokerhands_keys(wins, BH_WINS) == 3 && brokerhands_rects(wins, BH_WINS, 0, 0, 0, 0, 900, 600, r, 8) == 2,
+              "full: the person-only box opens; the protected and the never ones stay closed and black");
+        brokerhands_open(0);
+        CHECK(brokerhands_point(wins, BH_WINS, 10, 10) == 1, "and closed again for the next agent");
+    }
+    /* the action log's file: bounded, rotated, one line each, never through a link */
+    {
+        char dir[] = "/tmp/hands-log-XXXXXX";
+        CHECK(mkdtemp(dir) != NULL, "a folder for the log");
+        char f[300], f1[300], d[256];
+        snprintf(d, sizeof d, "%s%s", dir, HANDSLOG_DIR);
+        snprintf(f, sizeof f, "%s/actions.log", d);
+        snprintf(f1, sizeof f1, "%s/actions.log.1", d);
+        handslog_clock(fake_clock);
+        handslog_open(dir, 400);
+        CHECK(!handslog_tail(10, 4096), "no log yet: nothing");
+        CHECK(!handslog_write("claude full pointer left_click write ok") && file_size(f) > 0, "a line written");
+        struct stat st;
+        CHECK(!stat(f, &st) && (st.st_mode & 0777) == 0600 && !stat(d, &st) && (st.st_mode & 0777) == 0700, "the file 0600, its folder 0700");
+        CHECK(!handslog_write("two\nlines\x1b[2J here"), "a line with controls");
+        char *t = handslog_tail(10, 4096);
+        CHECK(t && strstr(t, "Z claude full pointer left_click write ok\n") && strstr(t, "two lines [2J here\n") && !strchr(t, 0x1b), "read back, one line each, the time first: [%s]", t ? t : "");
+        int nl = 0;
+        for (const char *q = t; q && *q; q++) nl += *q == '\n';
+        CHECK(nl == 2, "two lines: %d", nl);
+        free(t);
+        for (int i = 0; i < 60; i++) { char l[64]; snprintf(l, sizeof l, "line %02d of the action log", i); handslog_write(l); }
+        CHECK(file_size(f) > 0 && file_size(f) <= 400 && file_size(f1) > 0 && file_size(f1) <= 400, "bounded: the file and the one before it, each at most the limit (%ld, %ld)", file_size(f), file_size(f1));
+        t = handslog_tail(5, 4096);
+        CHECK(t && strstr(t, "line 59") && strstr(t, "line 55") && !strstr(t, "line 54"), "the last five lines, across the rotation: [%s]", t ? t : "");
+        free(t);
+        t = handslog_tail(400, 1 << 20);
+        CHECK(t && strstr(t, "line 59") && !strstr(t, "line 00 "), "the oldest lines are gone with the file before the last");
+        free(t);
+        unsigned long dr = handslog_dropped();
+        unlink(f);
+        CHECK(!symlink("/etc/passwd", f) && handslog_write("x") == -1 && handslog_dropped() == dr + 1, "a link planted as the log: not followed, the line dropped");
+        unlink(f);
+        unlink(f1);
+        handslog_open(NULL, 0);
+        CHECK(handslog_write("x") == -1 && !handslog_tail(1, 100), "no home: no log");
+        handslog_clock(NULL);
+        char cmd[300];
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", dir);
+        if (system(cmd)) { /* a temp folder left behind */ }
+    }
+    /* lordos-mcp: the tools a level is offered, the kinds */
+    {
+        CHECK(!mcp_tools_selfcheck(), "every MCP tool declares its risk");
+        const char *ro = mcp_tools_json_level(HANDS_L_READONLY), *sf = mcp_tools_json_level(HANDS_L_SAFE), *fu = mcp_tools_json_level(HANDS_L_FULL);
+        JDoc d;
+        CHECK(!json_parse(ro, strlen(ro), &d, NULL, 0), "the readonly list is JSON");
+        int n = 0;
+        const JVal *tl = json_get(d.root, "tools");
+        for (const JVal *v = tl && tl->type == J_ARR ? tl->kid : NULL; v; v = v->next) n++;
+        json_free(&d);
+        CHECK(n == 6 && strstr(ro, "\"name\":\"read_window\"") && strstr(ro, "\"name\":\"find\"") && strstr(ro, "\"name\":\"windows_context\"") && strstr(ro, "\"name\":\"read_app_log\"") &&
+              strstr(ro, "\"name\":\"computer\"") && strstr(ro, "\"screenshot\",\"zoom\",\"wait\"]"), "readonly: the reading tools and computer's read-only form (%d)", n);
+        CHECK(!strstr(ro, "\"name\":\"set_value\"") && !strstr(ro, "\"name\":\"open_app\"") && !strstr(ro, "\"name\":\"open_path\"") && !strstr(ro, "\"name\":\"close_window\"") &&
+              !strstr(ro, "\"name\":\"handoff\"") && !strstr(ro, "\"name\":\"hands_mode\"") && !strstr(ro, "left_click") && !strstr(ro, "\"type\",\"key\""), "readonly: no tool that writes is offered");
+        CHECK(!strcmp(sf, mcp_tools_json()) && !strcmp(fu, mcp_tools_json()) && !strcmp(mcp_tools_json_level(0), mcp_tools_json()), "safe, approve and full: every tool (their danger is the target's, refused or asked at the action)");
+        CHECK(mcp_tool_risk("read_window") == HANDS_R_READ && mcp_tool_risk("computer") == HANDS_R_WRITE && mcp_tool_risk("nope") == HANDS_R_NONE, "a tool's risk");
+        CHECK(!strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "policy"), "policy") && !strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "approval"), "approval") &&
+              !strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "person-only"), "person-only") && !strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "password"), "person-only") &&
+              !strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "obscured"), "obscured") && !strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "stale-ref"), "stale-ref") &&
+              !strcmp(mcp_error_kind(HANDS_ERR_ACTIVE, NULL), "user-active") && !strcmp(mcp_error_kind(HANDS_ERR_TURN, NULL), "persons-turn") &&
+              !strcmp(mcp_error_kind("org.freedesktop.DBus.Error.ServiceUnknown", NULL), "failed") && !strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "made-up"), "refused"),
+              "lordos-mcp passes lord-server's kind through");
+        char buf[400];
+        CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "policy", buf, sizeof buf), "Do not retry") && strstr(mcp_error_text(HANDS_ERR_REFUSED, "approval", buf, sizeof buf), "not yes") &&
+              strstr(mcp_error_text(HANDS_ERR_REFUSED, "person-only", buf, sizeof buf), "handoff"), "each new kind tells the agent what to do");
+        CHECK(strstr(mcp_tools_json(), "[policy]") && strstr(mcp_tools_json(), "[approval]") && strstr(mcp_tools_json(), "[person-only]"), "the tools' descriptions name the kinds");
+    }
+    /* a screenshot's black nodes at full: only handsDeny never */
+    {
+        static Node nd[6];
+        memset(nd, 0, sizeof nd);
+        Node *root = &nd[0], *layer = &nd[1];
+        for (int i = 0; i < 6; i++) nd[i].id = i + 1;
+        root->first = layer; layer->parent = root;
+        layer->first = &nd[2];
+        nd[2].next = &nd[3]; nd[3].next = &nd[4];
+        nd[2].parent = nd[3].parent = nd[4].parent = layer;
+        nd[2].hands_deny = 1; nd[3].hands_deny = 2; nd[4].hands_deny = 3;
+        mark_nodes = nd;
+        int marked[8], n = 0;
+        CHECK(!hands_mark_nodes(root, mark_get, NULL, 0, marked, 8, &n) && n == 3, "below full: every handsDeny node is black (%d)", n);
+        hands_unmark_nodes(mark_get, marked, n);
+        CHECK(!hands_mark_nodes_open(root, mark_get, NULL, 0, marked, 8, &n) && n == 1 && nd[4].hands_black && !nd[2].hands_black && !nd[3].hands_black, "full: only never is black (%d)", n);
+        hands_unmark_nodes(mark_get, marked, n);
+        CHECK(!hands_mark_nodes(root, mark_get, NULL, 0, marked, 8, &n) && n == 3, "and the next agent's screenshot is as before");
+        hands_unmark_nodes(mark_get, marked, n);
+    }
+}
+
 int main(void) {
     pure();
     motion();
@@ -2235,6 +2758,7 @@ int main(void) {
     app_tree_tests();
     mcp();
     native_guard();
+    levels();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */
     CHECK(move_delivering, "an agent's move is delivered as the agent's (hands_delivering)");
     CHECK(shell_delivering, "a shell call made for the agent (resolve, set_value…) runs as the agent's, even a shell timer's origin refused");

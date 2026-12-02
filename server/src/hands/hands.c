@@ -14,15 +14,71 @@
 static const char *const WHY[HANDS_WHY_COUNT] = {
     "none", "system-layer", "protected", "password", "hidden-from-agent", "allowlist", "authentication-prompt", "locked",
     "pointer-lock", "outside", "obscured", "not-editable", "protected-dialog", "sensitive-clipboard", "final-action", "grant-key",
-    "not-grantable", "outside-window", "app-settling", "grant-ended", "stale-ref",
+    "not-grantable", "outside-window", "app-settling", "grant-ended", "stale-ref", "policy", "approval", "person-only",
 };
 const char *hands_why_word(int why) { return why >= 0 && why < HANDS_WHY_COUNT ? WHY[why] : "none"; }
+int hands_why_of(const char *word) {
+    for (int i = 1; word && i < HANDS_WHY_COUNT; i++) if (!strcmp(word, WHY[i])) return i;
+    return 0;
+}
 
-static const char *const CALL[HANDS_C_COUNT] = {
-    "hello", "status", "windows", "read", "find", "pointer", "scroll", "key", "type", "set-value", "screenshot",
-    "open-app", "open-path", "close-window", "app-log", "mode", "handoff", "handoff",
+/* Every call: its word and its own risk, side by side (hands.h "risk and levels"). One row per HANDS_C_*, in the enum's
+ * order: a call added without its row fails the build (the size check below), and one with no risk or no word fails
+ * hands_risk_selfcheck, so hands_init refuses to serve. Never a default. `danger` is never a call's own: it comes from
+ * where an input lands (HANDS_TR_*). */
+static const struct { int call; const char *word; int risk; } CALLS[] = {
+    { HANDS_C_HELLO, "hello", HANDS_R_READ },             /* names the connection; changes nothing */
+    { HANDS_C_STATUS, "status", HANDS_R_READ },
+    { HANDS_C_WINDOWS, "windows", HANDS_R_READ },
+    { HANDS_C_READ, "read", HANDS_R_READ },
+    { HANDS_C_FIND, "find", HANDS_R_READ },
+    { HANDS_C_POINTER, "pointer", HANDS_R_WRITE },
+    { HANDS_C_SCROLL, "scroll", HANDS_R_WRITE },
+    { HANDS_C_KEY, "key", HANDS_R_WRITE },
+    { HANDS_C_TYPE, "type", HANDS_R_WRITE },
+    { HANDS_C_SETVALUE, "set-value", HANDS_R_WRITE },
+    { HANDS_C_SHOT, "screenshot", HANDS_R_READ },
+    { HANDS_C_OPENAPP, "open-app", HANDS_R_WRITE },
+    { HANDS_C_OPENPATH, "open-path", HANDS_R_WRITE },     /* the shell's safe open: a file that would run is only shown */
+    { HANDS_C_CLOSE, "close-window", HANDS_R_WRITE },
+    { HANDS_C_APPLOG, "app-log", HANDS_R_READ },
+    { HANDS_C_MODE, "mode", HANDS_R_WRITE },              /* how its cursor moves on the person's screen */
+    { HANDS_C_HANDOFF, "handoff", HANDS_R_WRITE },        /* puts a card on the person's screen and pauses every agent */
+    { HANDS_C_HANDOFF2, "handoff", HANDS_R_WRITE },
+    { HANDS_C_LEVEL, "level", HANDS_R_READ },             /* only ever lowers the connection's own level */
 };
-const char *hands_call_word(int call) { return call >= 0 && call < HANDS_C_COUNT ? CALL[call] : "call"; }
+_Static_assert(sizeof CALLS / sizeof CALLS[0] == HANDS_C_COUNT, "every Hands call declares its word and its risk (hands.c CALLS)");
+const char *hands_call_word(int call) { return call >= 0 && call < HANDS_C_COUNT ? CALLS[call].word : "call"; }
+int hands_call_risk(int call) { return call >= 0 && call < HANDS_C_COUNT && CALLS[call].call == call ? CALLS[call].risk : HANDS_R_NONE; }
+int hands_risk_selfcheck(void) {
+    for (int i = 0; i < HANDS_C_COUNT; i++)
+        if (CALLS[i].call != i || !CALLS[i].word || !CALLS[i].word[0] || CALLS[i].risk < HANDS_R_READ || CALLS[i].risk > HANDS_R_WRITE) return -1;
+    return 0;
+}
+static const char *const RISK[] = { "none", "read", "write", "danger" };
+const char *hands_risk_word(int r) { return r >= HANDS_R_READ && r <= HANDS_R_DANGER ? RISK[r] : "none"; }
+static const char *const LEVEL[] = { "none", "readonly", "safe", "approve", "full" };
+const char *hands_level_word(int l) { return l >= HANDS_L_READONLY && l <= HANDS_L_FULL ? LEVEL[l] : "none"; }
+int hands_level_of(const char *s) {
+    for (int i = HANDS_L_READONLY; s && i <= HANDS_L_FULL; i++) if (!strcmp(s, LEVEL[i])) return i;
+    return HANDS_L_NONE;
+}
+int hands_risk_of(int call, unsigned target) {
+    int r = hands_call_risk(call);
+    if (r == HANDS_R_NONE) return HANDS_R_NONE;
+    /* only an input's target raises it: a read of a terminal is a read */
+    return r >= HANDS_R_WRITE && (target & (HANDS_TR_TERMINAL | HANDS_TR_FINAL | HANDS_TR_PERSON | HANDS_TR_ADMIN)) ? HANDS_R_DANGER : r;
+}
+int hands_level_decide(int level, int risk) {
+    if (level < HANDS_L_READONLY || level > HANDS_L_FULL || risk < HANDS_R_READ || risk > HANDS_R_DANGER) return HANDS_D_POLICY;
+    if (risk == HANDS_R_READ) return HANDS_D_ALLOW;
+    if (risk == HANDS_R_WRITE) return level >= HANDS_L_SAFE ? HANDS_D_ALLOW : HANDS_D_POLICY;
+    return level == HANDS_L_FULL ? HANDS_D_ALLOW : level == HANDS_L_APPROVE ? HANDS_D_ASK : HANDS_D_POLICY;
+}
+int hands_level_effective(int ceiling, int asked) {
+    if (ceiling < HANDS_L_READONLY || ceiling > HANDS_L_FULL) ceiling = HANDS_L_READONLY;      /* an unknown ceiling: the least */
+    return asked >= HANDS_L_READONLY && asked < ceiling ? asked : ceiling;
+}
 
 static const char *const POINTER[HANDS_P_COUNT] = {
     "", "left_click", "right_click", "middle_click", "double_click", "triple_click", "hover", "left_click_drag",
@@ -365,6 +421,9 @@ int hands_native_guard(const char *name) {
         /* lending a window to the agent and giving it more time (docs/HANDS.md "Preparing a window"): the person's only;
          * taking it back (hands.revoke) is never refused */
         "hands.grant", "hands.renew",
+        /* (levels) the answer to an approval and the action log: the person's only. (hands.levels refuses a raise
+         * itself, js_hands.c: the shell sends the same ceilings again whenever it starts, an agent's click or not) */
+        "hands.approve", "hands.log",
         /* (0.8.9.6.3) the banner's eye: hiding the agent's idle cursor is the person's choice, never the agent's */
         "hands.hideCursor",
         /* (security review of handoff v2) emptying the Trash and deleting from it for good: the person's own, whatever
@@ -552,6 +611,67 @@ static const char *result_word(int r) {
     }
 }
 
+const char *hands_refusal_kind(int rc, int why) {
+    if (rc == HANDS_OK) return "";
+    if (rc != HANDS_E_REFUSED) return result_word(rc);
+    switch (why) {
+    case HANDS_WHY_POLICY: return "policy";
+    case HANDS_WHY_APPROVAL: return "approval";
+    /* the places and things that are the person's own: hand the turn over (some of them only `full` opens, some nothing) */
+    case HANDS_WHY_SYSTEM: case HANDS_WHY_PROTECTED: case HANDS_WHY_PASSWORD: case HANDS_WHY_DENIED_NODE: case HANDS_WHY_PROMPT:
+    case HANDS_WHY_LOCKED: case HANDS_WHY_DIALOG: case HANDS_WHY_SENSITIVE_CLIP: case HANDS_WHY_FINAL: case HANDS_WHY_GRANT_KEY:
+    case HANDS_WHY_NEVER:
+        return "person-only";
+    default: return why > 0 && why < HANDS_WHY_COUNT ? hands_why_word(why) : "refused";
+    }
+}
+
+/* never a tab's, a menu item's or a link's: those are often a file's, a folder's or a page's name */
+static const char *const LOG_ROLES[] = { "button", "checkbox", "switch", "radio", "textfield", "textarea", "combobox", "slider" };
+int hands_log_role_named(const char *role) {
+    for (size_t i = 0; role && i < sizeof LOG_ROLES / sizeof LOG_ROLES[0]; i++) if (!strcmp(role, LOG_ROLES[i])) return 1;
+    return 0;
+}
+static int word_ok(const char *s, size_t max) {
+    size_t n = s ? strlen(s) : 0;
+    if (!n || n > max) return 0;
+    for (size_t i = 0; i < n; i++) {
+        char c = s[i];
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == ':' || c == '#' || c == '@' || c == '+' || c == '-')) return 0;
+    }
+    return 1;
+}
+size_t hands_act_line(char *out, size_t n, const HandsAct *a) {
+    if (!out || !n) return 0;
+    out[0] = 0;
+    if (!a) return 0;
+    size_t k = 0;
+#define ADD(...) do { int w_ = snprintf(out + k, n - k, __VA_ARGS__); if (w_ < 0 || (size_t)w_ >= n - k) { k = n - 1; out[k] = 0; return k; } k += (size_t)w_; } while (0)
+    ADD("%s %s %s", hands_kind_word(a->kind), hands_level_word(a->level), hands_call_word(a->call));
+    if (a->call == HANDS_C_POINTER && a->action > 0 && a->action < HANDS_P_COUNT) ADD(" %s", hands_pointer_word(a->action));
+    ADD(" %s", hands_risk_word(a->risk));
+    if (word_ok(a->app, HANDS_ID_MAX)) ADD(" app=%s", a->app);
+    if (word_ok(a->role, sizeof a->role - 1)) {
+        ADD(" %s", a->role);
+        if (hands_log_role_named(a->role) && a->name[0]) {
+            /* the name: one line, no quotes, backslashes or controls, cut at a character */
+            char nm[HANDS_LOG_NAME_MAX + 1];
+            if (!clean_text(a->name, nm, sizeof nm, HANDS_LOG_NAME_MAX)) {
+                for (char *c = nm; *c; c++) if (*c == '"' || *c == '\\') *c = '\'';
+                ADD(" \"%s\"", nm);
+            }
+        }
+    }
+    if (a->target & HANDS_TR_TERMINAL) ADD(" terminal");
+    if (a->target & HANDS_TR_FINAL) ADD(" final");
+    if (a->target & HANDS_TR_PERSON) ADD(" person-only");
+    if (a->approved) ADD(" approved");
+    ADD(" %s", result_word(a->rc));
+    if (a->rc == HANDS_E_REFUSED) ADD(" %s %s", hands_why_word(a->why), hands_refusal_kind(a->rc, a->why));
+#undef ADD
+    return k;
+}
+
 size_t hands_log_line(char *out, size_t n, int kind, int call, int action, int result, int why) {
     if (!out || !n) return 0;
     int k = snprintf(out, n, "hands: %s %s%s%s %s%s%s", hands_kind_word(kind), hands_call_word(call),
@@ -611,6 +731,7 @@ typedef struct {
     char bus[64], name[HANDS_NAME_MAX + 1], exe[HANDS_EXE_MAX];
     int kind, st;
     int mode;                           /* SetMode: HANDS_MODE_DEFAULT follows the desktop's */
+    int asked;                          /* SetLevel: the lower level the connection asked for (HANDS_L_NONE: its ceiling) */
     unsigned long actions;
 } Client;
 
@@ -626,6 +747,8 @@ typedef struct {
     double t0, next;
     HandsGlide g;
     double tx, ty, width;               /* the target */
+    int approved;                       /* the person said yes to this action (level approve): its gates don't ask again */
+    char a_win[HANDS_ID_MAX + 1];       /* and the window that yes was for (S.a_win) */
     int steps[HANDS_SCROLL_STEPS], nsteps, step;
     size_t off, chars;                  /* typing */
     int held;                           /* a drag's button is down */
@@ -659,7 +782,39 @@ static struct {
     int via_grant;                      /* the call now went through the lent window (its log line names the grant) */
     int ref_final;                      /* resolve: the ref is an isolated app's control its own engine marked final */
     int k_lent, k_dialog;               /* GATE_KEYS: the keys go into the lent window; a dialog of it has the keyboard */
+    /* ---- risk and levels (hands.h) ---- */
+    int ceil[3];                        /* the person's ceiling by kind (HANDS_K_*); 0 = HANDS_L_APPROVE */
+    int qa_level, qa_ask, qa_wait;      /* the QA desktop's ceiling, whether approve asks there, an approval's wait (ms) */
+    int level;                          /* the level of the connection whose call or action runs now (0 between calls) */
+    int cur_call, cur_action;           /* that call (HANDS_C_*), its pointer action */
+    int approved;                       /* the person said yes to the call that runs now */
+    unsigned tr;                        /* what its input lands on, as the gates saw it (HANDS_TR_*) */
+    int agent_level;                    /* the level of the client whose input came last (lord.admin.request) */
+    char t_app[HANDS_ID_MAX + 1], t_role[24], t_name[HANDS_LOG_NAME_MAX + 1];   /* the target, for the action log */
+    char t_win[HANDS_ID_MAX + 1];       /* the window that has the keys, as the key gate saw it */
+    char a_win[HANDS_ID_MAX + 1];       /* an approved call runs now: the window that had the keys when the person was asked */
 } S;
+
+/* An approval waiting for the person (level approve, a danger call; hands.h): one at a time. The call is kept whole
+ * (its text owned) and runs, through every gate again, only on the person's yes (hands_approve_answer, their own
+ * input); a no, HANDS_APPROVE_MS without an answer, Stop, the panic key, the lock, the switch or the agent leaving
+ * end it as refused ("approval"). What the prompt says is put together here from the call's own words and the target
+ * the gates saw; of the call's text only the first HANDS_APPROVE_TEXT bytes, cleaned to one line, shown as what the
+ * agent would type: never a sentence of the agent's about itself. */
+static struct {
+    int on, id;
+    char bus[64];
+    HandsReq r;
+    char *text;
+    unsigned tr;
+    char app[HANDS_ID_MAX + 1];
+    char win[HANDS_ID_MAX + 1];         /* the window that had the keys when it was asked: the yes is for that one */
+    double until;
+    int go;                             /* the person said yes: it runs at the next tick, once the prompt is off the screen */
+    double go_at;
+} A;
+static int approve_seq;
+static void approve_end(int rc, int why, int reply);
 
 /* Handoff (docs/HANDS.md "Passing the turn"): the agent handed the turn to the person. One at a time. While it is on, no
  * agent reads, clicks, types or takes a picture (hands_may: HANDS_E_TURN); the agent only waits, in Handoff calls that
@@ -720,7 +875,12 @@ static void turn_end_with(const char *result, int td, const char *extra, int rep
 static void grant_end(const char *why);
 static Client *client_of(const char *bus);
 
-void hands_init(const HandsHost *h) { S.h = h; }
+void hands_init(const HandsHost *h) {
+    /* a call with no declared risk: Hands doesn't serve at all (every hands_* answers failed) */
+    if (hands_risk_selfcheck()) { fprintf(stderr, "lord-server: Hands: a call has no declared risk; Hands is off\n"); S.h = NULL; return; }
+    S.h = h;
+    S.cur_call = -1;
+}
 void hands_on_done(HandsDone fn) { S.done = fn; }
 void hands_motion(int mode, int reduce) {
     S.motion = mode == HANDS_MODE_MACHINE ? HANDS_MODE_MACHINE : HANDS_MODE_HUMAN;
@@ -778,6 +938,80 @@ void hands_person_press(void) {
 unsigned long hands_ai_events(void) { return S.events; }
 
 
+/* ---- levels ---- */
+
+static Client *client_of(const char *bus);
+static void tell(void);
+int hands_level_ceiling(int kind) {
+    if (S.qa) return S.qa_level >= HANDS_L_READONLY && S.qa_level <= HANDS_L_FULL ? S.qa_level : HANDS_L_APPROVE;
+    int c = kind >= 0 && kind <= HANDS_K_LUMO ? S.ceil[kind] : 0;
+    return c >= HANDS_L_READONLY && c <= HANDS_L_FULL ? c : HANDS_L_APPROVE;
+}
+static int level_of(const Client *k) { return k ? hands_level_effective(hands_level_ceiling(k->kind), k->asked) : HANDS_L_NONE; }
+int hands_open_now(void) { return S.level == HANDS_L_FULL; }
+int hands_agent_open(void) { return S.agent_level == HANDS_L_FULL; }
+int hands_admin_level_ok(void) {
+    return S.agent_level == HANDS_L_FULL || (S.agent_level == HANDS_L_APPROVE && S.qa && !S.qa_ask);
+}
+void hands_qa_level(int level, int ask, int wait_ms) {
+    S.qa_level = level >= HANDS_L_READONLY && level <= HANDS_L_FULL ? level : 0;
+    S.qa_ask = !!ask;
+    S.qa_wait = wait_ms > 0 && wait_ms <= HANDS_APPROVE_MS ? wait_ms : 0;
+}
+/* the call or the action of this connection runs now: its level for the gates and for main.c's place checks */
+static int is_input(int call);
+static void ctx_set(const char *bus, int call, int action) {
+    const Client *k = client_of(bus);
+    S.level = k && k->st == CS_GRANTED ? level_of(k) : HANDS_L_NONE;
+    S.cur_call = call;
+    S.cur_action = call == HANDS_C_POINTER ? action : 0;
+    if (is_input(call)) { S.agent_level = S.level; if (k) S.agent_kind = k->kind; }
+}
+static void ctx_clear(void) { S.level = HANDS_L_NONE; S.cur_call = -1; S.approved = 0; S.a_win[0] = 0; }
+static void target_clear(void) { S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = S.t_win[0] = 0; }
+/* HANDS_E_APPROVE: never sent: the level asks the person before this call goes on (hands_call starts the wait) */
+#define HANDS_E_APPROVE (-14)
+/* after the gates let an input through: its risk with what it lands on against the connection's level */
+static int risk_gate(int *why) {
+    if (!is_input(S.cur_call)) return HANDS_OK;         /* a handoff's marker, a look: not an input */
+    int risk = hands_risk_of(S.cur_call, S.tr);
+    int d = hands_level_decide(S.level, risk);
+    if (d == HANDS_D_ALLOW) return HANDS_OK;
+    if (d == HANDS_D_ASK) {
+        if (S.approved) return HANDS_OK;
+        if (S.qa && !S.qa_ask) { S.approved = 2; return HANDS_OK; }     /* the QA desktop has no person: approved as its grant is */
+        return HANDS_E_APPROVE;
+    }
+    *why = HANDS_WHY_POLICY;
+    return HANDS_E_REFUSED;
+}
+/* one line of the action log for the person (HandsHost.audit) */
+static void audit(int kind, int level, int call, int action, int rc, int why) {
+    if (!S.h || !S.h->audit || call == HANDS_C_STATUS) return;      /* Status is lordos-mcp's own poll: not an action */
+    /* a look that was let through leaves no line (an agent reads many times a second: its lines would push the ones
+     * that matter out of the bounded log). Kept: every refusal, every input, a connection's name and its level */
+    if (rc == HANDS_OK && hands_call_risk(call) == HANDS_R_READ && call != HANDS_C_HELLO && call != HANDS_C_LEVEL) return;
+    HandsAct a;
+    memset(&a, 0, sizeof a);
+    a.kind = kind; a.level = level; a.call = call; a.action = action;
+    a.target = S.tr;
+    a.risk = hands_risk_of(call, S.tr);
+    a.rc = rc; a.why = why;
+    a.approved = !!S.approved;
+    snprintf(a.app, sizeof a.app, "%s", S.t_app);
+    snprintf(a.role, sizeof a.role, "%s", S.t_role);
+    /* nothing of a person-only surface but that it was one: a control's name there may be the person's own data */
+    snprintf(a.name, sizeof a.name, "%s", S.tr & HANDS_TR_PERSON ? "" : S.t_name);
+    char line[512];
+    if (hands_act_line(line, sizeof line, &a)) S.h->audit(line);
+}
+
+void hands_levels(int other, int claude, int lumo) {
+    int v[3] = { other, claude, lumo };
+    for (int i = 0; i < 3; i++) S.ceil[i] = v[i] >= HANDS_L_READONLY && v[i] <= HANDS_L_FULL ? v[i] : 0;
+    tell();
+}
+
 char *hands_status_json(void) {
     Jb b = { 0 };
     jb_s(&b, "{\"on\":");
@@ -807,6 +1041,8 @@ char *hands_status_json(void) {
         jb_q(&b, CSW[k->st]);
         jb_s(&b, ",\"actions\":");
         jb_s(&b, a);
+        jb_s(&b, ",\"level\":");
+        jb_q(&b, hands_level_word(level_of(k)));
         jb_s(&b, "}");
     }
     char e[128];
@@ -844,7 +1080,7 @@ char *hands_status_json(void) {
     /* the lent window: whose, which, how long it has left (the banner shows it, with Take back and +15 min) */
     const Client *gc = G.on ? client_of(G.bus) : NULL;
     jb_s(&b, ",\"grant\":");
-    if (!gc) jb_s(&b, "null}");
+    if (!gc) jb_s(&b, "null");
     else {
         char t[96];
         double left = (G.until - now()) / 1000.0;
@@ -858,7 +1094,38 @@ char *hands_status_json(void) {
         /* the person-only surfaces lent with it (their handsSurface keys): the shell's keyboard focus lends only those */
         jb_s(&b, ",\"key\":");
         jb_q(&b, G.key);
-        jb_s(&b, "}}");
+        jb_s(&b, "}");
+    }
+    /* the person's ceilings, and the approval waiting for their answer (the prompt: sdk/hands.jsx HandsApprove) */
+    char lv[160];
+    snprintf(lv, sizeof lv, ",\"levels\":{\"other\":\"%s\",\"claude\":\"%s\",\"lumo\":\"%s\"},\"approve\":",
+             hands_level_word(hands_level_ceiling(HANDS_K_OTHER)), hands_level_word(hands_level_ceiling(HANDS_K_CLAUDE)),
+             hands_level_word(hands_level_ceiling(HANDS_K_LUMO)));
+    jb_s(&b, lv);
+    const Client *ac = A.on && !A.go ? client_of(A.bus) : NULL;
+    if (!ac) jb_s(&b, "null}");
+    else {
+        char t[160], shown[HANDS_APPROVE_TEXT + 8] = "";
+        double left = (A.until - now()) / 1000.0;
+        snprintf(t, sizeof t, "{\"id\":%d,\"left\":%.0f,\"terminal\":%s,\"call\":\"%s\",\"action\":\"%s\",\"bus\":", A.id, left < 0 ? 0 : left,
+                 A.tr & HANDS_TR_TERMINAL ? "true" : "false", hands_call_word(A.r.call),
+                 A.r.call == HANDS_C_POINTER ? hands_pointer_word(A.r.action) : "");
+        jb_s(&b, t);
+        jb_q(&b, A.bus);
+        jb_s(&b, ",\"name\":");
+        jb_q(&b, ac->name);
+        jb_s(&b, ",\"app\":");
+        jb_q(&b, A.app);
+        /* what would be typed or pressed, as data: one clean line, cut (the whole text is the agent's, never run as words) */
+        if ((A.r.call == HANDS_C_TYPE || A.r.call == HANDS_C_KEY) && A.text) clean_text(A.text, shown, sizeof shown, HANDS_APPROVE_TEXT);
+        jb_s(&b, ",\"text\":");
+        jb_q(&b, shown);
+        /* the text ends with a line break: Enter, which runs it (the prompt shows ⏎) */
+        size_t tl = A.text ? strlen(A.text) : 0;
+        jb_s(&b, A.r.call == HANDS_C_TYPE && tl && A.text[tl - 1] == '\n' ? ",\"enter\":true" : ",\"enter\":false");
+        /* a key call pressed more than once: said (×N) */
+        snprintf(t, sizeof t, ",\"repeat\":%d}}", A.r.call == HANDS_C_KEY && A.r.repeat > 1 ? A.r.repeat : 1);
+        jb_s(&b, t);
     }
     return jb_take(&b);
 }
@@ -890,6 +1157,13 @@ static void log_call(int kind, int call, int action, int result, int why) {
 }
 
 void hands_admin_log(const char *action, int ok, int origin) {
+    if (S.h && S.h->audit) {
+        /* the person's record: a catalog action an agent's input started (danger) */
+        char al[160];
+        snprintf(al, sizeof al, "%s %s admin %s danger %s", hands_kind_word(S.agent_kind), hands_level_word(S.agent_level),
+                 action_shape(action) ? action : "other", ok ? "ok" : "refused");
+        S.h->audit(al);
+    }
     if (!S.h || !S.h->event) return;
     char line[112], j[176];
     hands_admin_line(line, sizeof line, S.agent_kind, action, ok, origin);
@@ -923,6 +1197,7 @@ void hands_answer(const char *bus, int allow) {
 void hands_stop(const char *why_word) {
     (void)why_word;
     if (S.P.on) plan_end(HANDS_E_STOPPED, 0, NULL, 1);
+    if (A.on) approve_end(HANDS_E_STOPPED, 0, 1);
     if (T.on) turn_end("stopped", 0, 1);
     if (G.on) grant_end("stopped");
     cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
@@ -982,10 +1257,42 @@ int hands_hello(const char *bus, const char *name, const char *exe) {
     return k->st == CS_GRANTED ? HANDS_OK : k->st == CS_DENIED ? HANDS_E_DENIED : k->st == CS_STOPPED ? HANDS_E_STOPPED : HANDS_E_ASKING;
 }
 
+/* SetLevel: a connection asks for a lower level than its ceiling, in any state (before the person's answer too: the
+ * prompt then shows the level it will get). Asking for more than the ceiling changes nothing; a later call may only go
+ * lower still, never back up (a connection that tied its own hands stays tied: what read a hostile page can't untie it). */
+int hands_set_level(const char *bus, int level, char **out) {
+    if (out) *out = NULL;
+    Client *k = client_of(bus);
+    if (!S.h) return HANDS_E_FAILED;
+    if (!S.on) return HANDS_E_OFF;
+    if (!k) return HANDS_E_ARGS;                /* Hello first */
+    if (level < HANDS_L_READONLY || level > HANDS_L_FULL) return HANDS_E_ARGS;
+    int before = level_of(k);
+    if (!k->asked || level < k->asked) k->asked = level;
+    char t[128];
+    snprintf(t, sizeof t, "{\"level\":\"%s\",\"ceiling\":\"%s\"}", hands_level_word(level_of(k)), hands_level_word(hands_level_ceiling(k->kind)));
+    if (out) *out = strdup(t);
+    /* in the person's log only when it changed something for a connection they allowed (a program nobody allowed can't
+     * fill the log) */
+    if (level_of(k) != before) {
+        log_call(k->kind, HANDS_C_LEVEL, 0, HANDS_OK, 0);
+        if (k->st == CS_GRANTED) {
+            unsigned tr = S.tr;
+            char ta = S.t_app[0], tro = S.t_role[0], tn = S.t_name[0];
+            S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = 0;
+            audit(k->kind, level_of(k), HANDS_C_LEVEL, 0, HANDS_OK, 0);
+            S.tr = tr; S.t_app[0] = ta; S.t_role[0] = tro; S.t_name[0] = tn;
+        }
+        tell();
+    }
+    return HANDS_OK;
+}
+
 void hands_gone(const char *bus) {
     Client *k = client_of(bus);
     if (!k) return;
     if (S.P.on && !strcmp(S.P.bus, bus)) plan_end(HANDS_E_STOPPED, 0, NULL, 0);     /* no one to answer */
+    if (A.on && !strcmp(A.bus, bus)) approve_end(HANDS_E_STOPPED, 0, 0);
     if (T.on && !strcmp(T.bus, bus)) turn_end("stopped", 0, 0);
     if (G.on && !strcmp(G.bus, bus)) grant_end("gone");
     if (!strcmp(T.left_bus, bus)) T.left_bus[0] = 0;
@@ -996,6 +1303,7 @@ void hands_gone(const char *bus) {
 
 void hands_lost(void) {
     if (S.P.on) plan_end(HANDS_E_STOPPED, 0, NULL, 0);
+    if (A.on) approve_end(HANDS_E_STOPPED, 0, 0);
     if (T.on) turn_end("stopped", 0, 0);
     if (G.on) grant_end("gone");
     T.left_bus[0] = 0;
@@ -1019,6 +1327,8 @@ int hands_may(const char *bus, int call) {
     if (k->st == CS_STOPPED) return HANDS_E_STOPPED;
     /* the person's turn: every agent only waits (reads, pictures and Status too: what the person does now is theirs) */
     if (T.on && call != HANDS_C_HANDOFF && call != HANDS_C_HANDOFF2) return HANDS_E_TURN;
+    /* an approval waits for the person: no agent acts meanwhile (reads go on) */
+    if (A.on && (is_input(call) || call == HANDS_C_HANDOFF || call == HANDS_C_HANDOFF2)) return HANDS_E_BUSY;
     double t = now();
     if (is_input(call) && !S.qa && S.person_seen && t - S.person < HANDS_YIELD_MS) return HANDS_E_ACTIVE;
     int ok = 1;
@@ -1037,6 +1347,9 @@ static void allow_json(Jb *b) {
     /* the lent window, for its agent's calls only (the shell's reader, resolve, focus and set_value lend its person-only
      * surfaces then) */
     if (G.on && G.live) { jb_s(b, ",\"grant\":"); jb_q(b, G.window); jb_s(b, ",\"grantKey\":"); jb_q(b, G.key); }
+    /* the call's agent is at level `full`: the shell reads and reaches the person-only surfaces for it (marked), never
+     * the 'never' ones */
+    if (hands_open_now()) jb_s(b, ",\"open\":true");
 }
 
 /* the shell's answer to op: 0 with its JSON in *d, or an error (its word into *why) */
@@ -1215,8 +1528,13 @@ static int resolve(const char *ref, int *node, double *x, double *y, double box[
 }
 
 /* the app of what is at node (its window's, or the window in front for the bar and the menus) is in the allowlist */
+/* a word of a closed alphabet from the shell's answer into out, or "" */
+static void take_word(const JVal *o, const char *key, char *out, size_t n) {
+    const char *v = o ? json_str(o, key) : NULL;
+    out[0] = 0;
+    if (v && word_ok(v, n - 1)) snprintf(out, n, "%s", v);
+}
 static int allowlist_node(int node, int *why) {
-    if (!S.nallow) return HANDS_OK;
     Jb a = { 0 };
     char t[64];
     snprintf(t, sizeof t, "{\"node\":%d,", node);
@@ -1227,8 +1545,23 @@ static int allowlist_node(int node, int *why) {
     int r = ask("target", &a, &d, why);
     if (r) return r;
     int ok = json_bool(d.root, "allowed", 0);
+    /* what the action lands on, for the person's log: the window's app, the control's role and, for a control, its name
+     * (hands_act_line keeps a name only for the roles that are controls) */
+    /* a click that may run something in a terminal: a middle click on one (it pastes), any click on a terminal's menus
+     * (Paste) or on a Linux terminal emulator's window (its menus are its own) */
+    if (S.cur_call == HANDS_C_POINTER && S.cur_action != HANDS_P_HOVER &&
+        (json_bool(d.root, "termAct", 0) || (S.cur_action == HANDS_P_MIDDLE && json_bool(d.root, "terminal", 0))))
+        S.tr |= HANDS_TR_TERMINAL;
+    /* a value set from outside in a terminal's window (its preferences' "text sent at start", a profile's command): it
+     * would run later without ever being typed */
+    if (S.cur_call == HANDS_C_SETVALUE && (json_bool(d.root, "termAct", 0) || json_bool(d.root, "terminal", 0))) S.tr |= HANDS_TR_TERMINAL;
+    take_word(d.root, "app", S.t_app, sizeof S.t_app);
+    take_word(d.root, "role", S.t_role, sizeof S.t_role);
+    const char *nm = json_str(d.root, "name");
+    S.t_name[0] = 0;
+    if (nm && hands_log_role_named(S.t_role)) clean_text(nm, S.t_name, sizeof S.t_name, HANDS_LOG_NAME_MAX);
     json_free(&d);
-    if (!ok) { *why = HANDS_WHY_ALLOWLIST; return HANDS_E_REFUSED; }
+    if (S.nallow && !ok) { *why = HANDS_WHY_ALLOWLIST; return HANDS_E_REFUSED; }
     return HANDS_OK;
 }
 
@@ -1318,6 +1651,12 @@ static int gate(int kind, Gate *g, int *why) {
         int r = ask("focus", &a, &d, why);
         if (r) return r;
         int secure = json_bool(d.root, "secure", 0), denied = json_bool(d.root, "denied", 0), ok = json_bool(d.root, "allowed", 1);
+        /* the keys go into a terminal: what is typed there runs (the call's risk becomes danger) */
+        if (json_bool(d.root, "terminal", 0)) S.tr |= HANDS_TR_TERMINAL;
+        take_word(d.root, "app", S.t_app, sizeof S.t_app);
+        take_word(d.root, "win", S.t_win, sizeof S.t_win);
+        snprintf(S.t_role, sizeof S.t_role, "%s", S.tr & HANDS_TR_TERMINAL ? "terminal" : "");
+        S.t_name[0] = 0;
         /* the field's box: where the agent cursor rests and pulses while it types (only a box, never what is in it) */
         const JVal *fb = json_get(d.root, "box");
         memset(S.fbox, 0, sizeof S.fbox);
@@ -1347,12 +1686,21 @@ static int gate(int kind, Gate *g, int *why) {
         if (S.k_lent) S.via_grant = 1;
         json_free(&d);
         if (dialog) { *why = HANDS_WHY_DIALOG; return HANDS_E_REFUSED; }
-        if ((fl | dfl) & HANDS_NF_FINAL) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+        /* a final control with the keys, a person-only surface: the person's below `full`; at `full` reached, and danger */
+        if ((fl | dfl) & HANDS_NF_FINAL) {
+            if (!hands_open_now()) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+            S.tr |= HANDS_TR_FINAL;
+        }
+        /* (only where the level opened it: a window the person lent is theirs to have lent, as before levels) */
+        if (((fl | dfl) & HANDS_NF_PERSON) && hands_open_now() && !S.k_lent) S.tr |= HANDS_TR_PERSON;
         if (nw) { *why = nw == HANDS_WHY_PROTECTED ? HANDS_WHY_PASSWORD : nw; return HANDS_E_REFUSED; }
         if (secure) { *why = HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; }
         if (denied) { *why = HANDS_WHY_DENIED_NODE; return HANDS_E_REFUSED; }
         if (!ok) { *why = HANDS_WHY_ALLOWLIST; return HANDS_E_REFUSED; }
-        return HANDS_OK;
+        /* the person's yes was for the window that had the keys then: another one has them now (it closed, another came
+         * to the front while the prompt was up): not what they approved */
+        if (S.approved == 1 && S.a_win[0] && strcmp(S.a_win, S.t_win)) { *why = HANDS_WHY_APPROVAL; return HANDS_E_REFUSED; }
+        return risk_gate(why);
     }
     if (g->pointer && S.h->pointer_locked && S.h->pointer_locked()) { *why = HANDS_WHY_POINTER_LOCK; return HANDS_E_REFUSED; }
     if (g->secure) { *why = HANDS_WHY_PASSWORD; return HANDS_E_REFUSED; }
@@ -1370,8 +1718,13 @@ static int gate(int kind, Gate *g, int *why) {
     /* the final step's control (Restore, Delete, Connect…): the person's own press, in a lent window too */
     int fl = nflags(g->ref_node) | nflags(g->node);
     if (fl & HANDS_NF_LENT) S.via_grant = 1;
-    if (g->act && ((fl & HANDS_NF_FINAL) || g->ref_final)) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
-    return allowlist_node(g->node, why);
+    if (g->act && ((fl & HANDS_NF_FINAL) || g->ref_final)) {
+        if (!hands_open_now()) { *why = HANDS_WHY_FINAL; return HANDS_E_REFUSED; }
+        S.tr |= HANDS_TR_FINAL;             /* at `full` the final step is the agent's too: danger, and in the log */
+    }
+    if ((fl & HANDS_NF_PERSON) && hands_open_now() && !(fl & HANDS_NF_LENT)) S.tr |= HANDS_TR_PERSON;
+    int rc = allowlist_node(g->node, why);
+    return rc ? rc : risk_gate(why);
 }
 
 /* a ref's place, or a bare point's, through the gate */
@@ -1737,12 +2090,19 @@ static void plan_end(int rc, int why, const char *out, int reply) {
     }
     char bus[64];
     memcpy(bus, S.P.bus, sizeof bus);
-    int call = S.P.r.call, action = S.P.r.action;
+    int call = S.P.r.call, action = S.P.r.action, approved = S.P.approved;
     free(S.P.text);
     memset(&S.P, 0, sizeof S.P);
     Client *k = client_of(bus);
     if (!rc && k) { k->actions++; tell(); }
+    /* asked for in the middle of an action already begun: there is no going back to ask, it stops here */
+    if (rc == HANDS_E_APPROVE) { rc = HANDS_E_REFUSED; why = HANDS_WHY_APPROVAL; }
     log_call(k ? k->kind : HANDS_K_OTHER, call, action, rc, why);
+    /* its own line of the action log, whatever call runs now (a plan ended by another connection's call) */
+    int was = S.approved;
+    S.approved = approved;
+    audit(k ? k->kind : HANDS_K_OTHER, level_of(k), call, action, rc, why);
+    S.approved = was;
     if (reply && S.done) S.done(bus, call, rc, why, out);
 }
 
@@ -1792,6 +2152,8 @@ static int plan_start(const char *bus, const HandsReq *r, int *why) {
     S.P.r.text = S.P.text;
     snprintf(S.P.bus, sizeof S.P.bus, "%s", bus);
     S.P.on = 1;
+    S.P.approved = S.approved;
+    memcpy(S.P.a_win, S.a_win, sizeof S.P.a_win);
     if (!S.seed) S.seed = (uint32_t)now() ^ 0x9e3779b9u;
     S.P.chars = r->call == HANDS_C_TYPE ? utf8_chars(r->text, r->text_len) : 0;
     double width = g.bw >= 1 && g.bh >= 1 ? (g.bw < g.bh ? g.bw : g.bh) : 24;
@@ -1877,6 +2239,8 @@ static int wait_start(const char *bus, const HandsReq *r, const char *answer) {
     if (!S.P.text) return 0;
     snprintf(S.P.bus, sizeof S.P.bus, "%s", bus);
     S.P.on = 1;
+    S.P.approved = S.approved;
+    memcpy(S.P.a_win, S.a_win, sizeof S.P.a_win);
     S.P.phase = PH_WAIT;
     S.P.t0 = now();
     S.P.next = S.P.t0 + HANDS_WAIT_STEP_MS;
@@ -2418,9 +2782,12 @@ static void grant_tick(void) {
     else if (!lendable || strcmp(key, G.key) || !n) grant_end("surface-changed");
 }
 
+static void plan_step(void);
+static void approve_tick(void);
 void hands_tick(void) {
     turn_tick();
     grant_tick();
+    approve_tick();
     grant_lost_plan();
     if (!S.P.on || !S.h) return;
     grant_apply(S.P.bus, 0);            /* the lent window's roots for its agent's action in progress, none for another's */
@@ -2428,6 +2795,14 @@ void hands_tick(void) {
     if (!S.P.on) return;
     Client *k = client_of(S.P.bus);
     if (!S.on || !k || k->st != CS_GRANTED) { plan_end(HANDS_E_STOPPED, 0, NULL, 1); return; }
+    /* the action's own connection: its level now (the person may have lowered it meanwhile), its approval */
+    ctx_set(S.P.bus, S.P.r.call, S.P.r.action);
+    S.approved = S.P.approved;
+    memcpy(S.a_win, S.P.a_win, sizeof S.a_win);
+    plan_step();
+    ctx_clear();
+}
+static void plan_step(void) {
     double t = now(), x, y;
     int why = 0, rc;
     Gate g;
@@ -2547,12 +2922,20 @@ double hands_timeout(void) {
         if (g < 0) g = 0;
         if (tt < 0 || g < tt) tt = g;
     }
+    if (A.on) {
+        double a = (A.go ? A.go_at : A.until) - now();
+        if (a < 0) a = 0;
+        if (tt < 0 || a < tt) tt = a;
+    }
     if (!S.P.on) return tt;
     if (S.P.phase == PH_GLIDE || S.P.phase == PH_DRAG) return 8;     /* a frame (the loop paints at the display's pace) */
     double d = S.P.next - now();
     if (d < 0) d = 0;
     return tt >= 0 && tt < d ? tt : d;
 }
+
+static int call_run(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why);
+static int approve_start(const char *bus, const HandsReq *r);
 
 int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why) {
     *out = NULL;
@@ -2562,25 +2945,70 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
     Client *k = client_of(bus);
     int kind = k ? k->kind : HANDS_K_OTHER;
     int rc = hands_may(bus, r->call);
-    if (!rc && is_input(r->call)) S.agent_kind = kind;
+    if (!rc && is_input(r->call)) { S.agent_kind = kind; S.agent_level = level_of(k); }
     if (rc) {
         if (rc != HANDS_E_RATE) log_call(kind, r->call, r->action, rc, 0);
         return rc;
     }
-    /* one action at a time: there is one agent cursor (another client's input waits for it) */
-    if (S.P.on && (is_input(r->call) || r->call == HANDS_C_HANDOFF || r->call == HANDS_C_HANDOFF2)) {
-        log_call(kind, r->call, r->action, HANDS_E_BUSY, 0);
-        return HANDS_E_BUSY;
+    /* the connection's level against the call's own risk: what it never allows is refused here, before anything is
+     * looked at (the target's risk comes at the gate) */
+    int level = level_of(k);
+    int acts = is_input(r->call) || r->call == HANDS_C_HANDOFF || r->call == HANDS_C_HANDOFF2;
+    if (acts) target_clear();
+    if (hands_level_decide(level, hands_call_risk(r->call)) != HANDS_D_ALLOW) {
+        *why = HANDS_WHY_POLICY;
+        log_call(kind, r->call, r->action, HANDS_E_REFUSED, *why);
+        unsigned tr = S.tr;
+        S.tr = 0;
+        audit(kind, level, r->call, r->action, HANDS_E_REFUSED, *why);
+        S.tr = tr;
+        return HANDS_E_REFUSED;
     }
+    ctx_set(bus, r->call, r->action);
+    unsigned long ev0 = S.events;
+    rc = call_run(bus, r, out, png, png_len, why);
+    if (rc == HANDS_E_APPROVE) {
+        /* the level asks the person first. Only before anything of the call was delivered: an input that turned danger
+         * half-way (a Tab moved the keys into a terminal) stops there, refused */
+        if (*out) { free(*out); *out = NULL; }
+        int as = S.events != ev0 ? -1 : approve_start(bus, r);
+        /* -2: more than the prompt can show whole: never asked (policy: at this level a terminal takes one shown line) */
+        if (as) { rc = HANDS_E_REFUSED; *why = as == -2 ? HANDS_WHY_POLICY : HANDS_WHY_APPROVAL; }
+        else { ctx_clear(); return HANDS_E_PENDING; }
+    }
+    /* answered later, and not a human-mode action (plan_end writes that one's line when it ends): an app opening, a
+     * window closing, a handoff. Its line in the person's log now: it was let through */
+    if (rc == HANDS_E_PENDING && !(S.P.on && !strcmp(S.P.bus, bus))) audit(kind, level, r->call, r->action, HANDS_OK, 0);
+    if (rc != HANDS_E_PENDING) {
+        log_call(kind, r->call, r->action, rc, *why);
+        if (acts) audit(kind, level, r->call, r->action, rc, *why);
+        else {
+            /* a read has no target: the last action's (a plan's in progress keeps its own) is not this line's */
+            unsigned tr = S.tr;
+            char ta = S.t_app[0], tro = S.t_role[0], tn = S.t_name[0];
+            S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = 0;
+            audit(kind, level, r->call, r->action, rc, *why);
+            S.tr = tr; S.t_app[0] = ta; S.t_role[0] = tro; S.t_name[0] = tn;
+        }
+    }
+    ctx_clear();
+    return rc;
+}
+
+/* the call itself, the connection allowed and its level set (hands_call, and again after the person's yes) */
+static int call_run(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why) {
+    Client *k = client_of(bus);
+    int kind = k ? k->kind : HANDS_K_OTHER;
+    int rc;
+    (void)kind;
+    /* one action at a time: there is one agent cursor (another client's input waits for it) */
+    if (S.P.on && (is_input(r->call) || r->call == HANDS_C_HANDOFF || r->call == HANDS_C_HANDOFF2)) return HANDS_E_BUSY;
     /* the lent window: its roots for its own agent's call (looked at again now), nothing for anyone else's */
     grant_apply(bus, 1);
     if (G.live && (r->call == HANDS_C_READ || r->call == HANDS_C_FIND || r->call == HANDS_C_SHOT) && !strcmp(r->window, G.window)) S.via_grant = 1;
     if ((r->call == HANDS_C_POINTER || r->call == HANDS_C_SCROLL || r->call == HANDS_C_TYPE || r->call == HANDS_C_SETVALUE) &&
         mode_of(bus) == HANDS_MODE_HUMAN) {
-        rc = plan_start(bus, r, why);
-        if (rc == HANDS_E_PENDING) return rc;
-        log_call(kind, r->call, r->action, rc, *why);
-        return rc;
+        return plan_start(bus, r, why);
     }
     Jb a = { 0 };
     switch (r->call) {
@@ -2682,6 +3110,7 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
         rc = turn_call(bus, r, out, why);
         if (rc == HANDS_E_PENDING) { free(a.p); return rc; }
         break;
+    case HANDS_C_LEVEL: rc = hands_set_level(bus, r->mode, out); break;
     case HANDS_C_MODE: {
         /* the connection's own motion (lordos-mcp's hands_mode, a call's mode): default follows the desktop's */
         if (k) k->mode = r->mode;
@@ -2696,6 +3125,137 @@ int hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, si
     free(a.p);
     if (!rc && k) { k->actions++; if (is_input(r->call)) tell(); }
     if (rc && *out) { free(*out); *out = NULL; }
-    log_call(kind, r->call, r->action, rc, *why);
     return rc;
+}
+
+/* ---- an approval (level approve): the call waits for the person's yes ---- */
+
+/* What the person approves is what they were shown: a text for a terminal must fit the prompt whole (one line of at
+ * most HANDS_APPROVE_TEXT bytes, no control or format character; one line break at its end, shown as ⏎, is the Enter that
+ * runs it). Longer or with more lines: not asked at all (the agent sends it in pieces, each one shown). */
+int hands_approve_showable(const char *t, size_t n) {
+    if (!t) return 1;
+    if (n && t[n - 1] == '\n') n--;
+    if (n > HANDS_APPROVE_TEXT) return 0;
+    char b[HANDS_APPROVE_TEXT + 1];
+    memcpy(b, t, n);
+    b[n] = 0;
+    return hands_text_ok(b, n, HANDS_APPROVE_TEXT, 0);
+}
+int hands_approve_askable(const HandsReq *r) {
+    if (!r || (r->call != HANDS_C_TYPE && r->call != HANDS_C_KEY)) return 0;
+    if (!hands_approve_showable(r->text, r->text_len)) return 0;
+    if (r->call == HANDS_C_KEY) {
+        HandsChord c[8];
+        int n = 0;
+        if (!r->text || hands_chords(r->text, c, 8, &n)) return 0;
+        for (int i = 0; i < n; i++) {
+            if (hands_paste_chord(&c[i])) return 0;
+            /* a closed list, not a list of what to refuse: Ctrl and Shift only, with a character or one of the keys a
+             * line editor and a shell take. So never the menu key, a function key, Insert, Alt or Super (with a key or
+             * alone: a lone modifier is a key code of its own), which open menus and shortcuts the prompt can't spell out */
+            if (c[i].mods & ~(unsigned)(HANDS_M_CTRL | HANDS_M_SHIFT)) return 0;
+            if (c[i].code) {
+                static const int ok[] = { KEY_ENTER, KEY_KPENTER, KEY_TAB, KEY_ESC, KEY_BACKSPACE, KEY_DELETE, KEY_HOME, KEY_END,
+                                          KEY_PAGEUP, KEY_PAGEDOWN, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_SPACE };
+                int in = 0;
+                for (size_t k = 0; k < sizeof ok / sizeof ok[0]; k++) if (c[i].code == ok[k]) in = 1;
+                if (!in) return 0;
+            } else if (!c[i].ch[0]) return 0;
+        }
+    }
+    return 1;
+}
+static int approve_start(const char *bus, const HandsReq *r) {
+    if (A.on || !S.done) return -1;
+    /* Only what the prompt can show whole is asked for: text to type and keys to press (a list of chords that does not
+     * fit is never asked for cut). Never a paste (the clipboard is not what the person would see), a click on a
+     * terminal's menus or controls, or a value set from outside: at this level those are not the agent's */
+    if (!hands_approve_askable(r)) return -2;
+    memset(&A, 0, sizeof A);
+    A.r = *r;
+    if (r->text) {
+        A.text = malloc(r->text_len + 1);
+        if (!A.text) return -1;
+        memcpy(A.text, r->text, r->text_len);
+        A.text[r->text_len] = 0;
+    }
+    A.r.text = A.text;
+    snprintf(A.bus, sizeof A.bus, "%s", bus);
+    A.tr = S.tr;
+    snprintf(A.app, sizeof A.app, "%s", S.t_app);
+    snprintf(A.win, sizeof A.win, "%s", S.t_win);
+    A.id = ++approve_seq;
+    A.until = now() + (S.qa && S.qa_wait ? S.qa_wait : HANDS_APPROVE_MS);
+    A.on = 1;
+    tell();
+    return 0;
+}
+/* the wait ends without the call: refused ("approval"), or stopped */
+static void approve_end(int rc, int why, int reply) {
+    if (!A.on) return;
+    char bus[64];
+    memcpy(bus, A.bus, sizeof bus);
+    int call = A.r.call, action = A.r.action;
+    unsigned tr = A.tr;
+    free(A.text);
+    memset(&A, 0, sizeof A);
+    Client *k = client_of(bus);
+    log_call(k ? k->kind : HANDS_K_OTHER, call, action, rc, why);
+    unsigned was = S.tr;
+    S.tr = tr;
+    audit(k ? k->kind : HANDS_K_OTHER, level_of(k), call, action, rc, why);
+    S.tr = was;
+    tell();
+    if (reply && S.done) S.done(bus, call, rc, why, NULL);
+}
+#define HANDS_APPROVE_GO_MS 150      /* after the yes: the prompt (in the system band, which holds the keys) goes first */
+static void approve_run(void);
+static void approve_tick(void) {
+    if (A.on && A.go) { if (now() >= A.go_at) approve_run(); return; }
+    if (A.on && now() >= A.until) approve_end(HANDS_E_REFUSED, HANDS_WHY_APPROVAL, 1);
+}
+int hands_approve_answer(int id, int allow) {
+    if (!A.on || A.go || A.id != id) return -1;
+    if (!allow) { approve_end(HANDS_E_REFUSED, HANDS_WHY_APPROVAL, 1); return 0; }
+    A.go = 1;
+    A.go_at = now() + HANDS_APPROVE_GO_MS;
+    tell();                             /* the status no longer shows it: the shell takes the prompt down */
+    return 0;
+}
+/* the person said yes: the call runs, through every gate again as when it first came (the target may have changed: then
+ * it is refused like any call; it never asks twice), approved for this one run */
+static void approve_run(void) {
+    char bus[64];
+    memcpy(bus, A.bus, sizeof bus);
+    HandsReq r = A.r;
+    char *text = A.text;
+    char win[HANDS_ID_MAX + 1];
+    memcpy(win, A.win, sizeof win);
+    memset(&A, 0, sizeof A);
+    Client *k = client_of(bus);
+    int kind = k ? k->kind : HANDS_K_OTHER, level = level_of(k);
+    char *out = NULL;
+    int why = 0, rc;
+    /* the person just answered with their own click: their yield doesn't hold back the call they allowed */
+    S.person_seen = 0;
+    if (!S.on || !k || k->st != CS_GRANTED) rc = HANDS_E_STOPPED;
+    else {
+        target_clear();
+        ctx_set(bus, r.call, r.action);
+        S.approved = 1;
+        memcpy(S.a_win, win, sizeof S.a_win);
+        grant_apply(bus, 1);
+        rc = call_run(bus, &r, &out, NULL, NULL, &why);
+        if (rc == HANDS_E_APPROVE) { rc = HANDS_E_REFUSED; why = HANDS_WHY_APPROVAL; }      /* never asks twice for one call */
+    }
+    if (rc != HANDS_E_PENDING) {
+        log_call(kind, r.call, r.action, rc, why);
+        audit(kind, level, r.call, r.action, rc, why);
+        if (S.done) S.done(bus, r.call, rc, why, out);
+    }
+    ctx_clear();
+    free(out);
+    free(text);
+    tell();
 }

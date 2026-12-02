@@ -143,11 +143,11 @@ function User({ s }) {
         error={err('user', c.user.name)} hint={tr('imager.user.nameHint')} />
       <View style={{ flexDirection: 'row', gap: spacing.l }}>
         <View style={{ flex: 1 }}>
-          <Field id="pass" label={tr('imager.user.password')} value={sec.password} secure={!show} onChange={(password) => setSecrets({ password })}
+          <Field id="pass" label={tr('imager.user.password')} value={sec.password} secure={!show} secret onChange={(password) => setSecrets({ password })}
             error={c.user.name ? err('password', sec.password || (s.showErrors ? '' : undefined)) : null} />
         </View>
         <View style={{ flex: 1 }}>
-          <Field id="pass2" label={tr('imager.user.confirm')} value={sec.confirm} secure={!show} onChange={(confirm) => setSecrets({ confirm })}
+          <Field id="pass2" label={tr('imager.user.confirm')} value={sec.confirm} secure={!show} secret onChange={(confirm) => setSecrets({ confirm })}
             error={sec.confirm && sec.confirm !== sec.password ? tr('imager.err.passMismatch') : null} />
         </View>
       </View>
@@ -201,7 +201,7 @@ function Wifi({ s }) {
             options={[['wpa', tr('imager.wifi.wpa')], ['open', tr('imager.wifi.open')]]} />
           {!w.open ? (
             <View style={{ gap: 6 }}>
-              <Field id="wpass" label={tr('imager.wifi.password')} value={sec.wifiPassword} secure={!show} onChange={(wifiPassword) => setSecrets({ wifiPassword })}
+              <Field id="wpass" label={tr('imager.wifi.password')} value={sec.wifiPassword} secure={!show} secret onChange={(wifiPassword) => setSecrets({ wifiPassword })}
                 error={err('wifiPassword', sec.wifiPassword || (s.showErrors ? '' : undefined))} hint={tr('imager.wifi.passwordHint')} />
               <Press id="wshow" label={tr(show ? 'imager.user.hide' : 'imager.user.show')} onClick={() => setShow(!show)} style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 4, borderRadius: 5 }}>
                 <Text style={{ fontSize: typeScale.callout, color: t.accent }}>{tr(show ? 'imager.user.hide' : 'imager.user.show')}</Text>
