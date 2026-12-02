@@ -21,7 +21,7 @@
   "err.off": "✨ IA Scriere e dezactivată. Activeaz-o din Setări → IA → Scriere.",
   "err.noModel": "Nu e instalat niciun model IA. Instalează unul din Setări → IA → Creierul.",
   "err.noEngine": "Motorul IA nu e instalat. Instalează-l din Setări → IA → Creierul.",
-  "err.noSession": "Alma are nevoie de sesiunea ta LordOS: rulează-l într-un terminal de pe desktop.",
+  "err.noSession": "Alma are nevoie de sesiunea ta LordOS: rulează-o într-un terminal de pe desktop.",
   "err.busy": "Motorul IA e ocupat. Încearcă din nou peste câteva clipe.",
   "err.timeout": "Modelului i-a luat prea mult să răspundă. Încearcă un text mai scurt.",
   "err.failed": "Modelul nu a putut răspunde.",

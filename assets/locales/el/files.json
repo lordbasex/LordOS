@@ -363,7 +363,7 @@
   "alma.enhanceAnime": "Βελτίωση εικόνας (×4, anime)",
   "alma.getTools": "Λήψη εργαλείων εικόνας ΤΝ…",
   "alma.working": "Βελτίωση του {name}…",
-  "alma.workingBody": "Το Alma τη μεγεθύνει τέσσερις φορές με το Real-ESRGAN, σε αυτόν τον υπολογιστή.",
+  "alma.workingBody": "Η Alma τη μεγεθύνει τέσσερις φορές με το Real-ESRGAN, σε αυτόν τον υπολογιστή.",
   "alma.done": "Το {name} βελτιώθηκε",
   "alma.onGpu": "έγινε στην κάρτα γραφικών",
   "alma.onCpu": "έγινε στον επεξεργαστή",

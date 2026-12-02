@@ -966,7 +966,7 @@
   "sentinela.alma.off": "Sentinela este dezactivată. Activați-o în Setări → IA → Sentinela.",
   "sentinela.alma.noEngine": "Motorul modelului local nu este instalat.",
   "sentinela.alma.noModel": "Niciun model local nu este instalat pentru Sentinela.",
-  "sentinela.alma.rejected": "Răspunsul lui Alma nu avea forma așteptată, așa că a fost pus deoparte.",
+  "sentinela.alma.rejected": "Răspunsul Almei nu avea forma așteptată, așa că a fost pus deoparte.",
   "sentinela.blockRefused": "Programele LordOS, un interpretor de scripturi în sine și programele de bază ale sistemului nu pot fi blocate.",
   "sentinela.blockFull": "Lista de blocare este plină.",
   "sentinela.notBlocked": "Acel program nu este în lista de blocare.",

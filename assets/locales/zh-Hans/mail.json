@@ -729,7 +729,7 @@
   "alma.cmd.unread": "标为未读（{count}）",
   "alma.nothingFound": "没有符合的邮件。",
   "alma.andMore": "还有 {count} 封",
-  "alma.asksFirst": "Alma 在更改你的邮箱前会先询问。它做的每件事都记录在“Alma 活动”中，你可以在那里撤销。",
+  "alma.asksFirst": "Alma 在更改你的邮箱前会先询问。她做的每件事都记录在“Alma 活动”中，你可以在那里撤销。",
   "alma.confirm": "执行",
   "alma.undo": "撤销",
   "alma.undone": "已撤销",

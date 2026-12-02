@@ -729,7 +729,7 @@
   "alma.cmd.unread": "標為未讀（{count}）",
   "alma.nothingFound": "沒有符合的郵件。",
   "alma.andMore": "還有 {count} 封",
-  "alma.asksFirst": "Alma 在變更你的信箱前會先詢問。它做的每件事都記錄在「Alma 活動」中，你可以在那裡還原。",
+  "alma.asksFirst": "Alma 在變更你的信箱前會先詢問。她做的每件事都記錄在「Alma 活動」中，你可以在那裡還原。",
   "alma.confirm": "執行",
   "alma.undo": "還原",
   "alma.undone": "已還原",

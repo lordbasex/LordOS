@@ -10,7 +10,7 @@
   "action.translateTo": "Traduci in {language}",
   "panel.waiting": "Alma sta scrivendo…",
   "panel.timeout": "Alma ci ha messo troppo a rispondere. Prova con una selezione più breve.",
-  "panel.failed": "Alma non è riuscito a rispondere. Il tuo testo non è stato modificato.",
+  "panel.failed": "Alma non è riuscita a rispondere. Il tuo testo non è stato modificato.",
   "panel.copied": "Copiato.",
   "panel.changed": "Il testo è cambiato da quando l’hai selezionato. Copia invece il risultato.",
   "panel.local": "Su questo computer · niente va online",

@@ -21,7 +21,7 @@
   "err.off": "✨ IA Écriture est désactivée. Activez-la dans Réglages → IA → Écriture.",
   "err.noModel": "Aucun modèle d’IA n’est installé. Installez-en un dans Réglages → IA → Cerveau.",
   "err.noEngine": "Le moteur d’IA n’est pas installé. Installez-le dans Réglages → IA → Cerveau.",
-  "err.noSession": "Alma a besoin de votre session LordOS : lancez-le dans un terminal de votre bureau.",
+  "err.noSession": "Alma a besoin de votre session LordOS : lancez-la dans un terminal de votre bureau.",
   "err.busy": "Le moteur d’IA est occupé. Réessayez dans un instant.",
   "err.timeout": "Le modèle a mis trop de temps à répondre. Essayez un texte plus court.",
   "err.failed": "Le modèle n’a pas pu répondre.",

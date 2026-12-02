@@ -965,7 +965,7 @@
   "sentinela.alma.off": "Sentinela est désactivé. Activez-le dans Réglages → IA → Sentinela.",
   "sentinela.alma.noEngine": "Le moteur du modèle local n’est pas installé.",
   "sentinela.alma.noModel": "Aucun modèle local n’est installé pour Sentinela.",
-  "sentinela.alma.rejected": "La réponse de Alma n’avait pas la forme attendue ; elle a donc été écartée.",
+  "sentinela.alma.rejected": "La réponse d’Alma n’avait pas la forme attendue ; elle a donc été écartée.",
   "sentinela.blockRefused": "Les programmes de LordOS lui-même, un interpréteur de scripts en tant que tel et les programmes essentiels du système ne peuvent pas être bloqués.",
   "sentinela.blockFull": "La liste de blocage est pleine.",
   "sentinela.notBlocked": "Ce programme n’est pas dans la liste de blocage.",

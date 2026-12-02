@@ -21,7 +21,7 @@
   "err.off": "✨ AI Skrivande är av. Slå på det i Inställningar → AI → Skrivande.",
   "err.noModel": "Ingen AI-modell är installerad. Installera en i Inställningar → AI → Hjärna.",
   "err.noEngine": "AI-motorn är inte installerad. Installera den i Inställningar → AI → Hjärna.",
-  "err.noSession": "Alma behöver din LordOS-session: kör det i en terminal på ditt skrivbord.",
+  "err.noSession": "Alma behöver din LordOS-session: kör henne i en terminal på ditt skrivbord.",
   "err.busy": "AI-motorn är upptagen. Försök igen om en stund.",
   "err.timeout": "Modellen tog för lång tid på sig att svara. Prova en kortare text.",
   "err.failed": "Modellen kunde inte svara.",

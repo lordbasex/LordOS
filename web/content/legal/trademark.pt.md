@@ -1,10 +1,10 @@
-O código do LordOS é software livre sob a licença MIT, e você pode fazer quase tudo com ele. O **nome LordOS**, o **logo da coroa** e **Alma**, o mascote, são outra coisa: eles dizem às pessoas que algo vem do projeto LordOS. Esta política explica como você pode usá-los sem enganar ninguém.
+O código do LordOS é software livre sob a licença MIT, e você pode fazer quase tudo com ele. O **nome LordOS**, o **logo da coroa** e **Alma**, a mascote, são outra coisa: eles dizem às pessoas que algo vem do projeto LordOS. Esta política explica como você pode usá-los sem enganar ninguém.
 
 ## O que a marca inclui
 
 - o nome **LordOS** e o logotipo (**Lord**OS, em Plus Jakarta Sans);
 - o logo da coroa, o ícone do app, o símbolo da coroa e as suas variantes;
-- **Alma**, o guardião do LordOS, em todas as poses e desenhos.
+- **Alma**, a guardiã do LordOS, em todas as poses e desenhos.
 
 Os arquivos oficiais e as regras de uso (área de proteção, cores, tamanhos mínimos) estão no [kit de marca](https://github.com/lordbasex/LordOS/blob/main/docs/LORDOS-BRAND.md).
 
@@ -13,21 +13,21 @@ Os arquivos oficiais e as regras de uso (área de proteção, cores, tamanhos m�
 - **Mencionar o projeto** pelo nome, por exemplo "roda no LordOS", "um tema para o LordOS" ou "compatível com o LordOS".
 - **Criar links** para lordos.org ou para o repositório, com o nome ou com o logo sem modificações.
 - **Escrever sobre o LordOS**: artigos, análises, vídeos, tutoriais, livros, palestras e aulas, usando capturas de tela, o nome e o logo.
-- **Usar os logos e o Alma do kit de marca, sem modificações**, seguindo as regras dele: sem esticar, mudar as cores, trocar a fonte, adicionar efeitos ou redesenhar.
+- **Usar os logos e a Alma do kit de marca, sem modificações**, seguindo as regras dele: sem esticar, mudar as cores, trocar a fonte, adicionar efeitos ou redesenhar.
 - **Compartilhar imagens do LordOS sem modificações** (a ISO, a imagem para Raspberry Pi ou o `.deb`) como nós as publicamos, por exemplo em um espelho ou em um pendrive para um amigo.
 - **Fazer material da comunidade**, como adesivos ou papéis de parede para você ou para um grupo de usuários, desde que não o venda.
 
 ## O que precisa da nossa permissão
 
 - **Sugerir endosso:** não dê a entender que o projeto LordOS ou a iPERFEX faz, patrocina, certifica ou apoia o seu produto, serviço, empresa ou evento.
-- **Distribuições modificadas:** se você alterar o LordOS (outros pacotes, código, configurações ou identidade visual) e distribuir o resultado, não pode chamá-lo de LordOS nem usar o logo da coroa ou o Alma sem permissão por escrito.
-- **Uso comercial da marca:** vender produtos com o logo ou o Alma, ou usá-los na publicidade de um produto.
+- **Distribuições modificadas:** se você alterar o LordOS (outros pacotes, código, configurações ou identidade visual) e distribuir o resultado, não pode chamá-lo de LordOS nem usar o logo da coroa ou a Alma sem permissão por escrito.
+- **Uso comercial da marca:** vender produtos com o logo ou a Alma, ou usá-los na publicidade de um produto.
 - **Nomes e domínios:** usar "LordOS" ou algo que possa ser confundido com ele no nome de um produto, empresa, app, distribuição ou domínio.
-- **Logos ou um Alma modificados**, ou novos logos que os imitem.
+- **Logos ou uma Alma modificados**, ou novos logos que os imitem.
 
 ## Forks
 
-Forks são bem-vindos; é para isso que existe o software livre. Um fork deve ter **um nome e um logo próprios**, diferentes dos do LordOS e que não possam ser confundidos com eles, e deve remover o logo da coroa, o Alma e o logotipo LordOS do sistema e do seu site. Você pode dizer, com verdade, que ele é "baseado no LordOS".
+Forks são bem-vindos; é para isso que existe o software livre. Um fork deve ter **um nome e um logo próprios**, diferentes dos do LordOS e que não possam ser confundidos com eles, e deve remover o logo da coroa, a Alma e o logotipo LordOS do sistema e do seu site. Você pode dizer, com verdade, que ele é "baseado no LordOS".
 
 ## Como pedir permissão
 

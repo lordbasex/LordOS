@@ -26,7 +26,7 @@
   "state.denied": "negado",
   "state.stopped": "parado",
   "settings.toggle": "Deixar um agente de IA usar este computador",
-  "settings.what": "O Claude Code ou o Alma podem ler suas janelas, clicar, digitar e fazer capturas de tela, como você faria.",
+  "settings.what": "O Claude Code ou a Alma podem ler suas janelas, clicar, digitar e fazer capturas de tela, como você faria.",
   "settings.session": "Esta chave vale só para esta sessão: quando você sai da sessão, ela desliga de novo.",
   "settings.can": "O que ele pode fazer",
   "settings.can1": "Listar suas janelas e ler o que mostram: botões, campos, menus e listas.",

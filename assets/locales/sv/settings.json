@@ -889,7 +889,7 @@
   "aiStore.scriptName": "{language} ({script})",
   "aiStore.script.hans": "förenklad",
   "aiStore.script.hant": "traditionell",
-  "aiStore.desc.qwen3-1_7b": "Snabb och lätt. Den som rekommenderas för Alma och alla dess funktioner.",
+  "aiStore.desc.qwen3-1_7b": "Snabb och lätt. Den som rekommenderas för Alma och alla hennes funktioner.",
   "aiStore.desc.qwen3-4b": "Smartare, med dubbelt så mycket minne. För datorer med 16 GB eller mer.",
   "aiStore.desc.engine": "Motorn som kör språkmodellerna. LordOS egen version för Debian 13.",
   "aiStore.desc.whisper-base": "Lätt: fungerar bra på en Raspberry Pi och på äldre datorer.",

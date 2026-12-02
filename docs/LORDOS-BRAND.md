@@ -193,7 +193,7 @@ the LordOS crown and a violet cape as symbols of protection, freedom and control
 - a round, kitten-like face with big, expressive violet eyes;
 - a small, compact fantasy-creature body.
 
-Alma is curious by nature and loyal by design: a small guardian for a greater tomorrow. It
+Alma is curious by nature and loyal by design: a small guardian for a greater tomorrow. She
 watches over the system quietly and shows up only when there is something worth a little warmth:
 a welcome, a job well done, a moment of calm, or a gentle hand when something goes wrong.
 

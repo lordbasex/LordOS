@@ -965,7 +965,7 @@
   "sentinela.alma.off": "A Sentinela está desligada. Ligue-a em Ajustes → IA → Sentinela.",
   "sentinela.alma.noEngine": "O motor do modelo local não está instalado.",
   "sentinela.alma.noModel": "Nenhum modelo local está instalado para a Sentinela.",
-  "sentinela.alma.rejected": "A resposta do Alma não veio na forma esperada, então foi descartada.",
+  "sentinela.alma.rejected": "A resposta da Alma não veio na forma esperada, então foi descartada.",
   "sentinela.blockRefused": "Os programas do próprio LordOS, um interpretador de scripts em si e os programas essenciais do sistema não podem ser bloqueados.",
   "sentinela.blockFull": "A lista de bloqueio está cheia.",
   "sentinela.notBlocked": "Esse programa não está na lista de bloqueio.",

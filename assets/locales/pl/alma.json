@@ -21,7 +21,7 @@
   "err.off": "✨ AI Pisanie jest wyłączone. Włącz je w Ustawienia → AI → Pisanie.",
   "err.noModel": "Nie zainstalowano żadnego modelu AI. Zainstaluj go w Ustawienia → AI → Mózg.",
   "err.noEngine": "Silnik AI nie jest zainstalowany. Zainstaluj go w Ustawienia → AI → Mózg.",
-  "err.noSession": "Alma potrzebuje Twojej sesji LordOS: uruchom go w terminalu na swoim pulpicie.",
+  "err.noSession": "Alma potrzebuje Twojej sesji LordOS: uruchom ją w terminalu na swoim pulpicie.",
   "err.busy": "Silnik AI jest zajęty. Spróbuj ponownie za chwilę.",
   "err.timeout": "Model zbyt długo odpowiadał. Spróbuj krótszego tekstu.",
   "err.failed": "Model nie mógł odpowiedzieć.",
