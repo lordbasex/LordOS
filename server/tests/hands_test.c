@@ -2410,6 +2410,11 @@ static void levels(void) {
         CHECK(hands_approve_askable(&ty) && hands_approve_askable(&ky) && !hands_approve_askable(&pk) && !hands_approve_askable(&pv) && !hands_approve_askable(&mc) &&
               !hands_approve_askable(&tv) && !hands_approve_askable(&cl) && !hands_approve_askable(NULL) && (strlen(keys8) <= HANDS_APPROVE_TEXT || !hands_approve_askable(&kl)),
               "what approve may ask about: shown text and keys; never a paste chord, a click, a value, keys that don't fit");
+        HandsReq km = { .call = HANDS_C_KEY, .text = "menu", .text_len = 4 }, kf = { .call = HANDS_C_KEY, .text = "shift+F10", .text_len = 9 };
+        HandsReq ka = { .call = HANDS_C_KEY, .text = "alt+e", .text_len = 5 }, ks = { .call = HANDS_C_KEY, .text = "super+v", .text_len = 7 };
+        HandsReq kc = { .call = HANDS_C_KEY, .text = "ctrl+c Up Return", .text_len = 16 };
+        CHECK(!hands_approve_askable(&km) && !hands_approve_askable(&kf) && !hands_approve_askable(&ka) && !hands_approve_askable(&ks) && hands_approve_askable(&kc),
+              "approve never asks for a chord that opens a menu (the menu key, F10, Alt or Super with a key)");
         clock_ms += 5000;
         int kk = keys, bb = buttons, sv0 = setvalues, an = audit_n;
         CHECK(call(":7.1", &pk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.1", &pv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && keys == kk,

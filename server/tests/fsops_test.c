@@ -585,6 +585,13 @@ int main(void) {
         CHECK(fsops_readable(out) && !fsops_protected(out));                        /* the lexical rule alone misses it */
         fsops_protect_hands(real);
         CHECK(!fsops_readable(out) && fsops_protected(out) && !fsops_readable(real) && fsops_protected(real));
+        {   /* the folders above it hold a protected path (the Cleaner's rule), and the resolved gate knows it too */
+            char up[PATH_MAX];
+            snprintf(up, sizeof up, "%s", real);
+            char *sl = strrchr(up, '/');
+            if (sl) *sl = 0;
+            CHECK(fsops_protected_below(up) && !fsops_protected_below(real) && fsops_protected_resolved(up) && fsops_protected_resolved(real));
+        }
         snprintf(out, sizeof out, "%s-other/x", real);
         CHECK(fsops_readable(out));                                                 /* a sibling with the same prefix is not it */
         fsops_protect_hands("relative");

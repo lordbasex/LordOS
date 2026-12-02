@@ -178,6 +178,7 @@ static int resolved_hit(const char *real, const char *p) {
 }
 int fsops_protected_resolved(const char *real) {
     if (fsops_protected(real) || fsops_protected_below(real)) return 1;
+    if (hands_real[0] && (under(real, hands_real) || under(hands_real, real))) return 1;
     for (int i = 0; protect[i]; i++) {
         char p[PATH_MAX + 64];
         pathf(p, sizeof p, "%s%s", home, protect[i]);
@@ -189,6 +190,7 @@ int fsops_protected_resolved(const char *real) {
 
 /* Is a protected path strictly below real? (Cleaner's rule table: a rule's root must not hold one.) */
 int fsops_protected_below(const char *real) {
+    if (hands_real[0] && strcmp(hands_real, real) && under(hands_real, real)) return 1;   /* Hands' action log, by its real path */
     for (int i = 0; i < FSOPS_PF_COUNT; i++)
         if (pfile[i][0] && strcmp(pfile[i], real) && under(pfile[i], real)) return 1;
     for (int i = 0; protect[i]; i++) {

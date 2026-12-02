@@ -3149,7 +3149,13 @@ int hands_approve_askable(const HandsReq *r) {
         HandsChord c[8];
         int n = 0;
         if (!r->text || hands_chords(r->text, c, 8, &n)) return 0;
-        for (int i = 0; i < n; i++) if (hands_paste_chord(&c[i])) return 0;
+        for (int i = 0; i < n; i++) {
+            if (hands_paste_chord(&c[i])) return 0;
+            /* nor a chord that opens a menu or a shortcut the prompt can't spell out: the menu key, F10 (Shift+F10 too),
+             * anything with Alt (a menu's letter) or Super (the desktop's shortcuts). What is left is what a line editor
+             * and a shell take: letters, Enter, Tab, arrows, Ctrl+letter */
+            if (c[i].code == KEY_COMPOSE || c[i].code == KEY_F10 || (c[i].mods & (HANDS_M_ALT | HANDS_M_SUPER))) return 0;
+        }
     }
     return 1;
 }
