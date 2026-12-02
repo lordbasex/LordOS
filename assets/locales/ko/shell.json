@@ -981,5 +981,6 @@
   "voice.dictate.restricted": "제한으로 마이크가 차단되었습니다",
   "voice.dictate.noMicrophone": "사용 가능한 마이크가 없습니다",
   "voice.dictate.timeout": "받아쓰기를 적는 데 너무 오래 걸렸습니다",
-  "voice.dictate.failed": "받아쓰기를 적을 수 없습니다"
+  "voice.dictate.failed": "받아쓰기를 적을 수 없습니다",
+  "portalShortcuts.problem.needKeys": "{keys}은(는) 모든 앱 위에서 작동하지 않습니다: ❖를 Ctrl, Alt 또는 Shift와 키 하나와 함께 쓰세요."
 }

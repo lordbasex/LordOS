@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Sombre",
   "appearance.viewLight": "Clair",
   "appearance.hiddenSome": "{name} n’utilise pas certains réglages de LordOS ; ils ne sont donc pas affichés ici.",
-  "appearance.hiddenUndeclared": "{name} n’indique pas quels réglages de LordOS il suit ; seuls ceux que tous les styles suivent sont donc affichés ici."
+  "appearance.hiddenUndeclared": "{name} n’indique pas quels réglages de LordOS il suit ; seuls ceux que tous les styles suivent sont donc affichés ici.",
+  "kb.appshort.title": "Raccourcis d’apps",
+  "kb.appshort.hint": "Une combinaison de touches qui ouvre une app ou ramène sa fenêtre au premier plan. Utilisez ❖ avec Ctrl, Alt ou Maj et une autre touche : elle fonctionne alors par-dessus n’importe quelle app.",
+  "kb.appshort.empty": "Aucun raccourci d’app pour l’instant.",
+  "kb.appshort.add": "Ajouter un raccourci…",
+  "kb.appshort.focus": "Ramener sa fenêtre au premier plan si elle est ouverte",
+  "kb.appshort.missing": "{app} n’est plus installée."
 }

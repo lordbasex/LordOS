@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Fosca",
   "appearance.viewLight": "Clara",
   "appearance.hiddenSome": "{name} no fa servir alguns ajustos de LordOS, així que no es mostren aquí.",
-  "appearance.hiddenUndeclared": "{name} no diu quins ajustos de LordOS segueix, així que aquí només es mostren els que segueixen tots els estils."
+  "appearance.hiddenUndeclared": "{name} no diu quins ajustos de LordOS segueix, així que aquí només es mostren els que segueixen tots els estils.",
+  "kb.appshort.title": "Dreceres d’apps",
+  "kb.appshort.hint": "Una combinació de tecles que obre una app o porta la seva finestra al davant. Feu servir ❖ amb Ctrl, Alt o Maj i una tecla més, així funciona sobre qualsevol app.",
+  "kb.appshort.empty": "Encara no hi ha dreceres d’apps.",
+  "kb.appshort.add": "Afegeix una drecera…",
+  "kb.appshort.focus": "Porta la seva finestra al davant si és oberta",
+  "kb.appshort.missing": "{app} ja no està instal·lada."
 }

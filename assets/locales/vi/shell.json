@@ -981,5 +981,6 @@
   "voice.dictate.restricted": "Một hạn chế đang chặn micrô",
   "voice.dictate.noMicrophone": "Không có micrô",
   "voice.dictate.timeout": "Việc chép lại lời đọc mất quá lâu",
-  "voice.dictate.failed": "Không thể chép lại lời đọc"
+  "voice.dictate.failed": "Không thể chép lại lời đọc",
+  "portalShortcuts.problem.needKeys": "{keys} sẽ không hoạt động trên mọi ứng dụng: hãy dùng ❖ cùng Ctrl, Alt hoặc Shift và một phím nữa."
 }

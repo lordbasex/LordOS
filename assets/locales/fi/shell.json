@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "Rajoitus estää mikrofonin",
   "voice.dictate.noMicrophone": "Mikrofonia ei ole saatavilla",
   "voice.dictate.timeout": "Sanelun kirjoittaminen kesti liian kauan",
-  "voice.dictate.failed": "Sanelua ei voitu kirjoittaa"
+  "voice.dictate.failed": "Sanelua ei voitu kirjoittaa",
+  "portalShortcuts.problem.needKeys": "{keys} ei toimisi kaikkien appien päällä: käytä ❖-näppäintä yhdessä Ctrl-, Alt- tai Vaihto-näppäimen ja yhden muun näppäimen kanssa."
 }

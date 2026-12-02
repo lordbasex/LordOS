@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "एक प्रतिबंध माइक्रोफ़ोन को रोक रहा है",
   "voice.dictate.noMicrophone": "कोई माइक्रोफ़ोन उपलब्ध नहीं",
   "voice.dictate.timeout": "डिक्टेशन लिखने में बहुत समय लगा",
-  "voice.dictate.failed": "डिक्टेशन नहीं लिखा जा सका"
+  "voice.dictate.failed": "डिक्टेशन नहीं लिखा जा सका",
+  "portalShortcuts.problem.needKeys": "{keys} हर ऐप के ऊपर काम नहीं करेगा: ❖ को Ctrl, Alt या Shift और एक और कुंजी के साथ इस्तेमाल करें।"
 }

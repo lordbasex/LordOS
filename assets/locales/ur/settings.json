@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "گہرا",
   "appearance.viewLight": "ہلکا",
   "appearance.hiddenSome": "{name} LordOS کی کچھ ترتیبات استعمال نہیں کرتا، اس لیے وہ یہاں نہیں دکھائی جاتیں۔",
-  "appearance.hiddenUndeclared": "{name} یہ نہیں بتاتا کہ وہ LordOS کی کون سی ترتیبات مانتا ہے، اس لیے یہاں صرف وہی دکھائی جاتی ہیں جنہیں ہر انداز مانتا ہے۔"
+  "appearance.hiddenUndeclared": "{name} یہ نہیں بتاتا کہ وہ LordOS کی کون سی ترتیبات مانتا ہے، اس لیے یہاں صرف وہی دکھائی جاتی ہیں جنہیں ہر انداز مانتا ہے۔",
+  "kb.appshort.title": "ایپ شارٹ کٹس",
+  "kb.appshort.hint": "کلیدوں کا ایسا مجموعہ جو کوئی ایپ کھولتا ہے یا اس کی ونڈو سامنے لاتا ہے۔ ❖ کو Ctrl،‏ Alt یا Shift اور ایک اور کلید کے ساتھ استعمال کریں تاکہ یہ ہر ایپ کے اوپر کام کرے۔",
+  "kb.appshort.empty": "ابھی کوئی ایپ شارٹ کٹ نہیں ہے۔",
+  "kb.appshort.add": "شارٹ کٹ شامل کریں…",
+  "kb.appshort.focus": "اگر کھلی ہو تو اس کی ونڈو سامنے لائیں",
+  "kb.appshort.missing": "{app} اب انسٹال نہیں ہے۔"
 }

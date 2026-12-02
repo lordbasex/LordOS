@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "गहरा",
   "appearance.viewLight": "हल्का",
   "appearance.hiddenSome": "{name} LordOS की कुछ सेटिंग्स का उपयोग नहीं करता, इसलिए वे यहाँ नहीं दिखतीं।",
-  "appearance.hiddenUndeclared": "{name} यह नहीं बताता कि वह LordOS की कौन-सी सेटिंग्स मानता है, इसलिए यहाँ केवल वही दिखती हैं जिन्हें हर स्टाइल मानती है।"
+  "appearance.hiddenUndeclared": "{name} यह नहीं बताता कि वह LordOS की कौन-सी सेटिंग्स मानता है, इसलिए यहाँ केवल वही दिखती हैं जिन्हें हर स्टाइल मानती है।",
+  "kb.appshort.title": "ऐप शॉर्टकट",
+  "kb.appshort.hint": "कुंजियों का ऐसा संयोजन जो कोई ऐप खोलता है या उसकी विंडो सामने लाता है। ❖ को Ctrl, Alt या Shift और एक और कुंजी के साथ इस्तेमाल करें, ताकि यह किसी भी ऐप के ऊपर काम करे।",
+  "kb.appshort.empty": "अभी कोई ऐप शॉर्टकट नहीं है।",
+  "kb.appshort.add": "शॉर्टकट जोड़ें…",
+  "kb.appshort.focus": "खुला हो तो उसकी विंडो सामने लाएँ",
+  "kb.appshort.missing": "{app} अब इंस्टॉल नहीं है।"
 }

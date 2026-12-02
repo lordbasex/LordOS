@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "Gelap",
   "appearance.viewLight": "Terang",
   "appearance.hiddenSome": "{name} tidak memakai beberapa pengaturan LordOS, jadi pengaturan itu tidak ditampilkan di sini.",
-  "appearance.hiddenUndeclared": "{name} tidak menyebutkan pengaturan LordOS mana yang diikutinya, jadi di sini hanya ditampilkan pengaturan yang diikuti semua gaya."
+  "appearance.hiddenUndeclared": "{name} tidak menyebutkan pengaturan LordOS mana yang diikutinya, jadi di sini hanya ditampilkan pengaturan yang diikuti semua gaya.",
+  "kb.appshort.title": "Pintasan aplikasi",
+  "kb.appshort.hint": "Kombinasi tombol yang membuka aplikasi atau membawa jendelanya ke depan. Gunakan ❖ dengan Ctrl, Alt, atau Shift dan satu tombol lagi agar berfungsi di atas aplikasi apa pun.",
+  "kb.appshort.empty": "Belum ada pintasan aplikasi.",
+  "kb.appshort.add": "Tambah pintasan…",
+  "kb.appshort.focus": "Bawa jendelanya ke depan jika sedang terbuka",
+  "kb.appshort.missing": "{app} sudah tidak terpasang."
 }

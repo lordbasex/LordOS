@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "Kizuizi kinazuia maikrofoni",
   "voice.dictate.noMicrophone": "Hakuna maikrofoni",
   "voice.dictate.timeout": "Kuandika imla kulichukua muda mrefu mno",
-  "voice.dictate.failed": "Imla haikuweza kuandikwa"
+  "voice.dictate.failed": "Imla haikuweza kuandikwa",
+  "portalShortcuts.problem.needKeys": "{keys} haingefanya kazi juu ya kila programu: tumia ❖ pamoja na Ctrl, Alt au Shift na kitufe kimoja zaidi."
 }

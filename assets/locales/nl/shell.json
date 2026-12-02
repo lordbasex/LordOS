@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "Een beperking blokkeert de microfoon",
   "voice.dictate.noMicrophone": "Geen microfoon beschikbaar",
   "voice.dictate.timeout": "Het uitschrijven van het dictaat duurde te lang",
-  "voice.dictate.failed": "Het dictaat kon niet worden uitgeschreven"
+  "voice.dictate.failed": "Het dictaat kon niet worden uitgeschreven",
+  "portalShortcuts.problem.needKeys": "{keys} zou niet boven elke app werken: gebruik ❖ met Ctrl, Alt of Shift en nog een toets."
 }

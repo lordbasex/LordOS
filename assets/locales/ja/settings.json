@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "ダーク",
   "appearance.viewLight": "ライト",
   "appearance.hiddenSome": "{name} は LordOS の一部の設定を使わないため、ここには表示されません。",
-  "appearance.hiddenUndeclared": "{name} はどの LordOS の設定に従うかを示していないため、ここにはすべてのスタイルが従う設定だけが表示されます。"
+  "appearance.hiddenUndeclared": "{name} はどの LordOS の設定に従うかを示していないため、ここにはすべてのスタイルが従う設定だけが表示されます。",
+  "kb.appshort.title": "アプリのショートカット",
+  "kb.appshort.hint": "アプリを開く、またはそのウインドウを前面に出すキーの組み合わせです。❖ と Ctrl、Alt、Shift のいずれか、さらにもう 1 つのキーを使うと、どのアプリの上でも働きます。",
+  "kb.appshort.empty": "アプリのショートカットはまだありません。",
+  "kb.appshort.add": "ショートカットを追加…",
+  "kb.appshort.focus": "開いていればウインドウを前面に出す",
+  "kb.appshort.missing": "{app} はもうインストールされていません。"
 }

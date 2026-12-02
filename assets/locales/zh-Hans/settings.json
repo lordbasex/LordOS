@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "深色",
   "appearance.viewLight": "浅色",
   "appearance.hiddenSome": "{name} 不使用 LordOS 的部分设置，因此这里不显示它们。",
-  "appearance.hiddenUndeclared": "{name} 没有说明它遵循 LordOS 的哪些设置，因此这里只显示所有风格都遵循的设置。"
+  "appearance.hiddenUndeclared": "{name} 没有说明它遵循 LordOS 的哪些设置，因此这里只显示所有风格都遵循的设置。",
+  "kb.appshort.title": "应用快捷键",
+  "kb.appshort.hint": "打开某个应用或把它的窗口带到最前面的按键组合。请使用 ❖ 加 Ctrl、Alt 或 Shift 再加一个键，这样在任何应用上都有效。",
+  "kb.appshort.empty": "还没有应用快捷键。",
+  "kb.appshort.add": "添加快捷键…",
+  "kb.appshort.focus": "如果已打开，就把它的窗口带到最前面",
+  "kb.appshort.missing": "{app} 已不再安装。"
 }

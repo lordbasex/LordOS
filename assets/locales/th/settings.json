@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "มืด",
   "appearance.viewLight": "สว่าง",
   "appearance.hiddenSome": "{name} ไม่ได้ใช้การตั้งค่าบางอย่างของ LordOS จึงไม่แสดงไว้ที่นี่",
-  "appearance.hiddenUndeclared": "{name} ไม่ได้ระบุว่าทำตามการตั้งค่าใดของ LordOS จึงแสดงที่นี่เฉพาะการตั้งค่าที่ทุกสไตล์ทำตาม"
+  "appearance.hiddenUndeclared": "{name} ไม่ได้ระบุว่าทำตามการตั้งค่าใดของ LordOS จึงแสดงที่นี่เฉพาะการตั้งค่าที่ทุกสไตล์ทำตาม",
+  "kb.appshort.title": "ปุ่มลัดของแอป",
+  "kb.appshort.hint": "ชุดปุ่มที่เปิดแอปหรือนำหน้าต่างของแอปมาไว้ด้านหน้า ใช้ ❖ ร่วมกับ Ctrl, Alt หรือ Shift และอีกหนึ่งปุ่ม เพื่อให้ใช้ได้เหนือแอปใดก็ได้",
+  "kb.appshort.empty": "ยังไม่มีปุ่มลัดของแอป",
+  "kb.appshort.add": "เพิ่มปุ่มลัด…",
+  "kb.appshort.focus": "นำหน้าต่างมาไว้ด้านหน้าหากเปิดอยู่",
+  "kb.appshort.missing": "ไม่ได้ติดตั้ง {app} แล้ว"
 }

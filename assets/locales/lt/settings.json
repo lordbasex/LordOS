@@ -1256,5 +1256,11 @@
   "appearance.viewDark": "Tamsi",
   "appearance.viewLight": "Šviesi",
   "appearance.hiddenSome": "{name} nenaudoja kai kurių LordOS nustatymų, todėl jie čia nerodomi.",
-  "appearance.hiddenUndeclared": "{name} nenurodo, kurių LordOS nustatymų laikosi, todėl čia rodomi tik tie, kurių laikosi visi stiliai."
+  "appearance.hiddenUndeclared": "{name} nenurodo, kurių LordOS nustatymų laikosi, todėl čia rodomi tik tie, kurių laikosi visi stiliai.",
+  "kb.appshort.title": "Programų spartieji klavišai",
+  "kb.appshort.hint": "Klavišų derinys, kuris atveria programą arba iškelia jos langą į priekį. Naudokite ❖ su Ctrl, Alt arba Shift ir dar vienu klavišu – taip jis veikia virš bet kurios programos.",
+  "kb.appshort.empty": "Programų sparčiųjų klavišų dar nėra.",
+  "kb.appshort.add": "Pridėti spartųjį klavišą…",
+  "kb.appshort.focus": "Iškelti jos langą į priekį, jei ji atverta",
+  "kb.appshort.missing": "Programa {app} nebeįdiegta."
 }

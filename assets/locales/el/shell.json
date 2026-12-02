@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "Ένας περιορισμός μπλοκάρει το μικρόφωνο",
   "voice.dictate.noMicrophone": "Δεν υπάρχει διαθέσιμο μικρόφωνο",
   "voice.dictate.timeout": "Η καταγραφή της υπαγόρευσης άργησε πολύ",
-  "voice.dictate.failed": "Δεν ήταν δυνατή η καταγραφή της υπαγόρευσης"
+  "voice.dictate.failed": "Δεν ήταν δυνατή η καταγραφή της υπαγόρευσης",
+  "portalShortcuts.problem.needKeys": "Το {keys} δεν θα λειτουργούσε πάνω από κάθε εφαρμογή: χρησιμοποιήστε το ❖ με Ctrl, Alt ή Shift και ένα ακόμη πλήκτρο."
 }

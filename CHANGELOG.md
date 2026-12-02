@@ -12,6 +12,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Settings → Keyboard → App shortcuts** (GitHub #310; docs/SHORTCUTS.md "App shortcuts"). In development.
+  A key combination of your own that opens an installed app, or brings its window to the front when it is already
+  open (a switch per shortcut, on by default). Optional: there are none until you add one.
+  - **You pick an app, you never type a command.** The picker is the launcher's own list: LordOS apps, packaged apps,
+    Linux apps, Flatpak apps and web apps. A shortcut keeps the app's identity and the keys, nothing else, and it
+    opens the app through the same path the Dock uses.
+  - **Keys that work over any app**: ❖ with Ctrl, Alt or Shift and one more key. The field is the one Linux apps'
+    global shortcuts use (Esc stops, Backspace leaves it unassigned) and it refuses what LordOS or the theme in use
+    already has, the keys LordOS keeps, and a combination another app shortcut has.
+  - **LordOS's and the theme's shortcuts always win**: app shortcuts are asked last, in every theme.
+  - **An app that is gone opens nothing**: the app is looked up again at every press, by its identity and never by
+    its name; the row stays, marked, until you remove it.
+  - **Never an AI agent's key**: a key Hands injects runs no app shortcut.
+  - Known limit: an isolated LordOS app in front (Mail, Calendar) also receives the combination, as it does for its
+    own ❖ shortcuts.
+  - Tests: `app-shortcuts-model-test` (62 checks) and `app-shortcuts-scene` (13 checks: real key events through the
+    dispatcher and the window manager).
 - **Files: the Tags section can be taken out of the sidebar** (GitHub #303, point 6). A right click on its title
   offers Remove from Sidebar, and Files → Settings → Sidebar has its own switch for it, set apart from the
   Locations. Shown by default.

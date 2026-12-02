@@ -988,5 +988,6 @@
   "voice.dictate.restricted": "Una restrizione blocca il microfono",
   "voice.dictate.noMicrophone": "Nessun microfono disponibile",
   "voice.dictate.timeout": "La trascrizione della dettatura ha richiesto troppo tempo",
-  "voice.dictate.failed": "Impossibile trascrivere la dettatura"
+  "voice.dictate.failed": "Impossibile trascrivere la dettatura",
+  "portalShortcuts.problem.needKeys": "{keys} non funzionerebbe sopra tutte le app: usa ❖ con Ctrl, Alt o Maiusc e un altro tasto."
 }

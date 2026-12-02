@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "深色",
   "appearance.viewLight": "淺色",
   "appearance.hiddenSome": "{name} 不使用 LordOS 的部分設定，因此這裡不顯示它們。",
-  "appearance.hiddenUndeclared": "{name} 沒有說明它遵循 LordOS 的哪些設定，因此這裡只顯示所有風格都遵循的設定。"
+  "appearance.hiddenUndeclared": "{name} 沒有說明它遵循 LordOS 的哪些設定，因此這裡只顯示所有風格都遵循的設定。",
+  "kb.appshort.title": "App 快速鍵",
+  "kb.appshort.hint": "開啟某個 App 或把它的視窗帶到最前面的按鍵組合。請使用 ❖ 加 Ctrl、Alt 或 Shift 再加一個鍵，這樣在任何 App 上都有效。",
+  "kb.appshort.empty": "還沒有 App 快速鍵。",
+  "kb.appshort.add": "加入快速鍵…",
+  "kb.appshort.focus": "如果已開啟，就把它的視窗帶到最前面",
+  "kb.appshort.missing": "{app} 已不再安裝。"
 }

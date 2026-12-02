@@ -1016,6 +1016,9 @@ EOF
     # (0.8.8.8) a Linux app's global shortcuts: the sheet's rows, the combination a key names, what is refused (sdk/globalshortcutsmodel.js)
     if have node; then run "global-shortcuts-model-test (sdk/globalshortcutsmodel.js)" node tests/global_shortcuts_model_test.mjs
     else skip "global-shortcuts-model-test" "node"; fi
+    # (#310) the person's app shortcuts: which combinations, what a stored list may hold, which app a binding means now, the wiring (sdk/appshortcutsmodel.js)
+    if have node; then run "app-shortcuts-model-test (sdk/appshortcutsmodel.js)" node tests/app_shortcuts_model_test.mjs
+    else skip "app-shortcuts-model-test" "node"; fi
     # (0.8.8.8) a Linux app's ScreenCast chooser: what is offered, one or several, what lord-server gets (sdk/screencastmodel.js)
     if have node; then run "screencast-model-test (sdk/screencastmodel.js)" node tests/screencast_model_test.mjs
     else skip "screencast-model-test" "node"; fi
@@ -1451,6 +1454,11 @@ EOF
             run "shortcuts-list-scene-$th (sdk/shortcuts.js shortcutList over themes/$th)" node tests/workspaces_test.mjs shortcuts_list_scene.mjs "$th"
         done
     else skip "shortcuts-list-scene" "node and the repository's node_modules (npm install)"; fi
+    # (#310) the person's app shortcuts through the real dispatcher and window manager: a pressed combination opens its app,
+    # a theme's key wins, an app that is gone opens nothing, an AI agent's key runs none
+    if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
+        run "app-shortcuts-scene (sdk/appshortcuts.js over sdk/shortcuts.js and the window manager)" node tests/workspaces_test.mjs app_shortcuts_scene.mjs default
+    else skip "app-shortcuts-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.3) Machines and Databases as optional apps: missing, out of the launcher and offered from the Store; installed
     # during the session, back (sdk/optionalapps.js)
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

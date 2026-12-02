@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Sötét",
   "appearance.viewLight": "Világos",
   "appearance.hiddenSome": "A(z) {name} nem használja a LordOS néhány beállítását, ezért azok itt nem jelennek meg.",
-  "appearance.hiddenUndeclared": "A(z) {name} nem adja meg, mely LordOS-beállításokat követi, ezért itt csak azok jelennek meg, amelyeket minden stílus követ."
+  "appearance.hiddenUndeclared": "A(z) {name} nem adja meg, mely LordOS-beállításokat követi, ezért itt csak azok jelennek meg, amelyeket minden stílus követ.",
+  "kb.appshort.title": "Alkalmazás-gyorsbillentyűk",
+  "kb.appshort.hint": "Billentyűkombináció, amely megnyit egy alkalmazást, vagy előtérbe hozza az ablakát. Használd a ❖ billentyűt Ctrl, Alt vagy Shift és még egy billentyű társaságában, így bármely alkalmazás fölött működik.",
+  "kb.appshort.empty": "Még nincsenek alkalmazás-gyorsbillentyűk.",
+  "kb.appshort.add": "Gyorsbillentyű hozzáadása…",
+  "kb.appshort.focus": "Az ablak előtérbe hozása, ha meg van nyitva",
+  "kb.appshort.missing": "A(z) {app} már nincs telepítve."
 }

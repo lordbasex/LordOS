@@ -1256,5 +1256,11 @@
   "appearance.viewDark": "Întunecată",
   "appearance.viewLight": "Luminoasă",
   "appearance.hiddenSome": "{name} nu folosește unele setări LordOS, așa că ele nu sunt afișate aici.",
-  "appearance.hiddenUndeclared": "{name} nu spune ce setări LordOS urmează, așa că aici sunt afișate doar cele pe care le urmează toate stilurile."
+  "appearance.hiddenUndeclared": "{name} nu spune ce setări LordOS urmează, așa că aici sunt afișate doar cele pe care le urmează toate stilurile.",
+  "kb.appshort.title": "Scurtături pentru aplicații",
+  "kb.appshort.hint": "O combinație de taste care deschide o aplicație sau îi aduce fereastra în față. Folosește ❖ cu Ctrl, Alt sau Shift și încă o tastă, ca să funcționeze peste orice aplicație.",
+  "kb.appshort.empty": "Încă nu există scurtături pentru aplicații.",
+  "kb.appshort.add": "Adaugă o scurtătură…",
+  "kb.appshort.focus": "Adu fereastra în față dacă este deschisă",
+  "kb.appshort.missing": "{app} nu mai este instalată."
 }

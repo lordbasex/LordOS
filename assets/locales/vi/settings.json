@@ -1238,5 +1238,11 @@
   "appearance.viewDark": "Tối",
   "appearance.viewLight": "Sáng",
   "appearance.hiddenSome": "{name} không dùng một số cài đặt của LordOS, nên chúng không được hiển thị ở đây.",
-  "appearance.hiddenUndeclared": "{name} không cho biết nó tuân theo những cài đặt nào của LordOS, nên ở đây chỉ hiển thị những cài đặt mà mọi kiểu đều tuân theo."
+  "appearance.hiddenUndeclared": "{name} không cho biết nó tuân theo những cài đặt nào của LordOS, nên ở đây chỉ hiển thị những cài đặt mà mọi kiểu đều tuân theo.",
+  "kb.appshort.title": "Phím tắt ứng dụng",
+  "kb.appshort.hint": "Một tổ hợp phím mở ứng dụng hoặc đưa cửa sổ của nó ra trước. Hãy dùng ❖ cùng Ctrl, Alt hoặc Shift và một phím nữa để nó hoạt động trên mọi ứng dụng.",
+  "kb.appshort.empty": "Chưa có phím tắt ứng dụng nào.",
+  "kb.appshort.add": "Thêm phím tắt…",
+  "kb.appshort.focus": "Đưa cửa sổ ra trước nếu ứng dụng đang mở",
+  "kb.appshort.missing": "{app} không còn được cài đặt."
 }

@@ -1247,5 +1247,11 @@
   "appearance.viewDark": "Oscura",
   "appearance.viewLight": "Clara",
   "appearance.hiddenSome": "{name} no usa algunos ajustes de LordOS, así que no se muestran aquí.",
-  "appearance.hiddenUndeclared": "{name} no dice qué ajustes de LordOS sigue, así que aquí solo se muestran los que siguen todos los estilos."
+  "appearance.hiddenUndeclared": "{name} no dice qué ajustes de LordOS sigue, así que aquí solo se muestran los que siguen todos los estilos.",
+  "kb.appshort.title": "Atajos de apps",
+  "kb.appshort.hint": "Una combinación de teclas que abre una app o trae su ventana al frente. Usá ❖ con Ctrl, Alt o Mayús y una tecla más, así funciona sobre cualquier app.",
+  "kb.appshort.empty": "Todavía no hay atajos de apps.",
+  "kb.appshort.add": "Agregar atajo…",
+  "kb.appshort.focus": "Traer su ventana al frente si está abierta",
+  "kb.appshort.missing": "{app} ya no está instalada."
 }
