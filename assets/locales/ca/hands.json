@@ -26,7 +26,7 @@
   "state.denied": "denegat",
   "state.stopped": "aturat",
   "settings.toggle": "Deixa que un agent d’IA faci servir aquest ordinador",
-  "settings.what": "Claude Code o Lumo poden llegir les teves finestres, fer clic, escriure i fer captures de pantalla, com ho faries tu. Cada programa et pregunta primer.",
+  "settings.what": "Claude Code o Lumo poden llegir les teves finestres, fer clic, escriure i fer captures de pantalla, com ho faries tu.",
   "settings.session": "Aquest interruptor només val per a aquesta sessió: quan tanques la sessió, es torna a apagar.",
   "settings.can": "Què pot fer",
   "settings.can1": "Llistar les teves finestres i llegir el que mostren: botons, camps, menús i llistes.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Tots",
-  "settings.logYou": "Tu"
+  "settings.logYou": "Tu",
+  "settings.persist": "Mans queda activat fins que el desactivis aquí, fins i tot després de tancar la sessió, reiniciar o apagar l’ordinador.",
+  "settings.paused": "Mans està en pausa en aquesta sessió.",
+  "settings.resume": "Torna a activar",
+  "settings.confirmTitle": "Confirma aquest canvi amb la teva contrasenya",
+  "settings.confirmRefused": "Primer fes clic aquí amb el teu ratolí: un agent no pot demanar aquest canvi.",
+  "settings.levelsSession": "Mans queda activat només en aquesta sessió, els nivells no es poden canviar i cada programa et pregunta abans de connectar-se.",
+  "settings.tokenHint": "Mentre Mans està activat, lordos-mcp es connecta amb una clau desada al teu compte i no se’t torna a preguntar. Qualsevol altre programa et pregunta cada vegada i rep el nivell de «Altres programes», es digui com es digui. Desactivar Mans esborra la clau.",
+  "settings.viaToken": "Connectat amb la clau de Mans",
+  "settings.viaPrompt": "L’has permès tu",
+  "settings.viaParent": "iniciat per {program}",
+  "settings.viaTty": "terminal {tty}"
 }

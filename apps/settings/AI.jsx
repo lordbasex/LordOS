@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog, parseLogLine, filterLogRows,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsLog, parseLogLine, filterLogRows,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -794,6 +794,16 @@ function WritingPage({ ready, onBrain }) {
 export const HANDS_MCP_ADD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
 export const HANDS_MCP_QA = 'lordos-mcp --headless notes';
 
+// who is on the other end of a connection, as lord-server read it (reported, never an identity): how it was let in
+// (the grant's token, or the person's answer), the program that started it and the terminal it came from
+function clientVia(tr, c) {
+  const p = handsPeerOf(c.via);
+  const parts = [tr(c.token ? 'hands.settings.viaToken' : 'hands.settings.viaPrompt')];
+  if (p.parent) parts.push(tr('hands.settings.viaParent', { program: p.parent }));
+  if (p.tty) parts.push(tr('hands.settings.viaTty', { tty: p.tty }));
+  return parts.join(' · ');
+}
+
 function HandsPage() {
   const t = useTheme();
   const { t: tr } = useLocale();
@@ -802,7 +812,21 @@ function HandsPage() {
   useEffect(() => { refreshHands(); }, []);
   const allow = handsAllowSaved();
   const motion = handsMotionSaved();
-  const levels = handsLevelsSaved();
+  // (step 3) the grant as lord-server holds it, and what the person is choosing here: nothing changes until their
+  // password confirms it in LordOS's own prompt (sdk/hands.jsx HandsConfirm). Where nothing can confirm (lockable false:
+  // no root helper, or an account with no password) Hands is this session's only.
+  const persist = handsPersist(st);
+  const stopped = useStore(handsStopped);
+  const [draft, setDraft] = useState(null);
+  const shown = draft || { on: persist.on, levels: persist.levels };
+  const change = persist.lockable ? handsGrantChange(persist, shown) : null;
+  const [refusal, setRefusal] = useState(0);
+  useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.lumo]);
+  const levels = shown.levels;
+  const setOn = (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); };
+  const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
+  const ask = () => setRefusal(confirmHands(shown));
+  const paused = handsGrantPaused(st, stopped);
   // the action log (lord.hands.log: the person's own; newest first), read when the page opens and after each change
   const [log, setLog] = useState([]);
   const [logWho, setLogWho] = useState('all');
@@ -822,9 +846,25 @@ function HandsPage() {
           <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.toggle')}</Text>
           <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.what')}</Text>
         </View>
-        <Toggle on={!!st.on} onChange={(v) => setHandsOn(v)} />
+        <Toggle on={persist.lockable ? shown.on : !!st.on} onChange={setOn} />
       </View>
-      <Note>{tr('hands.settings.session')}</Note>
+      <Note>{tr(persist.lockable ? 'hands.settings.persist' : 'hands.settings.session')}</Note>
+      {paused ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
+          <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.paused')}</Text>
+          <Button small label={tr('hands.settings.resume')} onClick={resumeHandsGrant} />
+        </View>
+      ) : null}
+      {change && !persist.pending ? (
+        <View style={{ gap: 8, padding: 12, borderRadius: 10, border: `1px solid ${t.accent}`, backgroundColor: t.control }}>
+          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.confirmTitle')}</Text>
+          {refusal === -4 ? <Text style={{ fontSize: typeScale.caption, color: tint.error, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.confirmRefused')}</Text> : null}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Button small primary label={tr('contacts.ok')} onClick={ask} />
+            <Button small label={tr('shell.dialog.cancel')} onClick={() => { setDraft(null); setRefusal(0); }} />
+          </View>
+        </View>
+      ) : null}
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.can')}</Text>
         {['hands.settings.can1', 'hands.settings.can2', 'hands.settings.can3', 'hands.settings.can4', 'hands.settings.can5'].map(line)}
@@ -849,10 +889,12 @@ function HandsPage() {
           <View key={a} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>
               {tr(a === 'claude' ? 'hands.settings.agentClaude' : a === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}</Text>
-            <Segmented small value={levels[a]} onChange={(v) => setHandsLevel(a, v)} options={HANDS_LEVELS.map((l) => [l, tr(`hands.level.${l}`)])} />
+            <Segmented small value={levels[a]} onChange={(v) => { if (persist.lockable) setLevel(a, v); }}
+              options={HANDS_LEVELS.map((l) => [l, tr(`hands.level.${l}`), !persist.lockable && l !== levels[a]])} />
           </View>
         ))}
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.levelsHint')}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr(persist.lockable ? 'hands.settings.levelsHint' : 'hands.settings.levelsSession')}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.tokenHint')}</Text>
         <Note>{tr('hands.settings.fullWarn')}</Note>
       </View>
       {/* how the agent's cursor moves (docs/HANDS.md "The agent's cursor"): like a person, or at once */}
@@ -874,6 +916,7 @@ function HandsPage() {
           <View key={c.bus} style={{ padding: 10, gap: 2, borderRadius: 10, backgroundColor: t.control }}>
             <Text style={{ fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{`${c.name} · ${tr(`hands.state.${c.state}`)}`}</Text>
             <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start', direction: 'ltr' }}>{c.exe || tr('hands.prompt.unknownProgram')}</Text>
+            <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{clientVia(tr, c)}</Text>
             <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.actions', { count: c.actions || 0 })}</Text>
           </View>
         )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.noClients')}</Text>}

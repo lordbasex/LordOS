@@ -1673,7 +1673,8 @@ def events():
         check(len(evs) == 3 and j.get('more') is True, 'after and max: the oldest three, and more is said')
         log = a.action_log()
         n_reads = len(re.findall(r' events read ok', log))
-        check(0 < n_reads < 40, f'the reads that found events are in the action log, the empty looks are not ({n_reads} lines)')
+        # Events is a read like any other: let through, it leaves no line (reading can't push what matters out of the log)
+        check(n_reads == 0, f'a read of events leaves no line in the action log ({n_reads} lines)')
         check(a.text('read_app_log', app='hands').find('actions.log') < 0 and 'action' not in ' '.join(a.tools().keys()), 'no tool returns the action log')
     finally:
         a.close()

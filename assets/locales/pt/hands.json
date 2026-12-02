@@ -26,7 +26,7 @@
   "state.denied": "negado",
   "state.stopped": "parado",
   "settings.toggle": "Deixar um agente de IA usar este computador",
-  "settings.what": "O Claude Code ou o Lumo podem ler suas janelas, clicar, digitar e fazer capturas de tela, como você faria. Cada programa pergunta a você antes.",
+  "settings.what": "O Claude Code ou o Lumo podem ler suas janelas, clicar, digitar e fazer capturas de tela, como você faria.",
   "settings.session": "Esta chave vale só para esta sessão: quando você sai da sessão, ela desliga de novo.",
   "settings.can": "O que ele pode fazer",
   "settings.can1": "Listar suas janelas e ler o que mostram: botões, campos, menus e listas.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Todos",
-  "settings.logYou": "Você"
+  "settings.logYou": "Você",
+  "settings.persist": "O Mãos fica ligado até você desligá-lo aqui, mesmo depois de encerrar a sessão, reiniciar ou desligar o computador.",
+  "settings.paused": "O Mãos está em pausa nesta sessão.",
+  "settings.resume": "Ligar de novo",
+  "settings.confirmTitle": "Confirme esta alteração com a sua senha",
+  "settings.confirmRefused": "Primeiro clique aqui com o seu próprio mouse: um agente não pode pedir esta alteração.",
+  "settings.levelsSession": "O Mãos fica ligado só nesta sessão, os níveis não podem ser alterados e cada programa pergunta a você antes de se conectar.",
+  "settings.tokenHint": "Enquanto o Mãos está ligado, o lordos-mcp se conecta com uma chave guardada na sua conta e você não é perguntado de novo. Qualquer outro programa pergunta a cada vez e recebe o nível de “Outros programas”, seja qual for o nome que der. Desligar o Mãos apaga a chave.",
+  "settings.viaToken": "Conectado com a chave do Mãos",
+  "settings.viaPrompt": "Você permitiu",
+  "settings.viaParent": "iniciado por {program}",
+  "settings.viaTty": "terminal {tty}"
 }

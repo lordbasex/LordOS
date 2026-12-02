@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "Imlak lain sedang berjalan. Hentikannya dahulu.",
   "voice.dictateNoModel": "Imlak memerlukan model Whisper: Tetapan → AI → Telinga",
   "voice.dictateRestricted": "Satu sekatan menyekat mikrofon",
-  "voice.dictateFailed": "Imlak tidak dapat dimulakan"
+  "voice.dictateFailed": "Imlak tidak dapat dimulakan",
+  "users.verifyLocked": "Terlalu banyak kata laluan salah. Cuba lagi kemudian (saat berbaki: {seconds}).",
+  "users.noPassword": "Akaun anda tiada kata laluan, jadi tiada apa untuk mengesahkan. Ini hanya boleh dihidupkan untuk sesi ini."
 }

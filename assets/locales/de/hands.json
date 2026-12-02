@@ -26,7 +26,7 @@
   "state.denied": "abgelehnt",
   "state.stopped": "gestoppt",
   "settings.toggle": "Einen KI-Agenten diesen Computer verwenden lassen",
-  "settings.what": "Claude Code oder Lumo können deine Fenster lesen, klicken, tippen und Bildschirmfotos machen, so wie du. Jedes Programm fragt dich zuerst.",
+  "settings.what": "Claude Code oder Lumo können deine Fenster lesen, klicken, tippen und Bildschirmfotos machen, so wie du.",
   "settings.session": "Dieser Schalter gilt nur für diese Sitzung: Wenn du dich abmeldest, ist er wieder aus.",
   "settings.can": "Was es kann",
   "settings.can1": "Deine Fenster auflisten und lesen, was sie zeigen: Schaltflächen, Felder, Menüs und Listen.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Alle",
-  "settings.logYou": "Du"
+  "settings.logYou": "Du",
+  "settings.persist": "Dieser Schalter bleibt an, bis du ihn hier ausschaltest, auch nach dem Abmelden, einem Neustart oder dem Ausschalten.",
+  "settings.paused": "Für diese Sitzung pausiert.",
+  "settings.resume": "Wieder einschalten",
+  "settings.confirmTitle": "Diese Änderung mit deinem Passwort bestätigen",
+  "settings.confirmRefused": "Klicke zuerst selbst mit deiner Maus hierher: Ein Agent kann diese Änderung nicht anfordern.",
+  "settings.levelsSession": "Der Schalter gilt nur für diese Sitzung, die Stufen lassen sich nicht ändern, und jedes Programm fragt dich, bevor es sich verbindet.",
+  "settings.tokenHint": "Solange der Schalter an ist, verbindet sich lordos-mcp mit einem Schlüssel, der in deinem Konto liegt, und du wirst nicht erneut gefragt. Jedes andere Programm fragt jedes Mal und erhält die Stufe von „Andere Programme“, egal welchen Namen es angibt. Beim Ausschalten wird der Schlüssel gelöscht.",
+  "settings.viaToken": "Mit dem Schlüssel verbunden",
+  "settings.viaPrompt": "Von dir erlaubt",
+  "settings.viaParent": "gestartet von {program}",
+  "settings.viaTty": "Terminal {tty}"
 }

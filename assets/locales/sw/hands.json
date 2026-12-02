@@ -26,7 +26,7 @@
   "state.denied": "imekataliwa",
   "state.stopped": "imesimamishwa",
   "settings.toggle": "Ruhusu wakala wa AI atumie kompyuta hii",
-  "settings.what": "Claude Code au Lumo zinaweza kusoma madirisha yako, kubofya, kuandika na kupiga picha za skrini, kama ungefanya wewe. Kila programu inakuuliza kwanza.",
+  "settings.what": "Claude Code au Lumo zinaweza kusoma madirisha yako, kubofya, kuandika na kupiga picha za skrini, kama ungefanya wewe.",
   "settings.session": "Swichi hii ni ya kipindi hiki tu: ukitoka, inazimika tena.",
   "settings.can": "Kinachoweza kufanya",
   "settings.can1": "Kuorodhesha madirisha yako na kusoma yanachoonyesha: vitufe, sehemu, menyu na orodha.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Zote",
-  "settings.logYou": "Wewe"
+  "settings.logYou": "Wewe",
+  "settings.persist": "Mikono hubaki imewashwa hadi uizime hapa, hata baada ya kutoka, kuwasha upya au kuzima kompyuta.",
+  "settings.paused": "Mikono imesitishwa kwa kipindi hiki.",
+  "settings.resume": "Washa tena",
+  "settings.confirmTitle": "Thibitisha badiliko hili kwa nenosiri lako",
+  "settings.confirmRefused": "Kwanza bofya hapa kwa kipanya chako mwenyewe: wakala hawezi kuomba badiliko hili.",
+  "settings.levelsSession": "Mikono imewashwa kwa kipindi hiki tu, viwango haviwezi kubadilishwa na kila programu inakuuliza kabla ya kuunganisha.",
+  "settings.tokenHint": "Mikono ikiwa imewashwa, lordos-mcp huunganisha kwa ufunguo unaohifadhiwa kwenye akaunti yako na hutaulizwa tena. Programu nyingine yoyote huuliza kila mara na hupata kiwango cha “Programu nyingine”, bila kujali jina inalotoa. Kuzima Mikono hufuta ufunguo.",
+  "settings.viaToken": "Imeunganishwa kwa ufunguo wa Mikono",
+  "settings.viaPrompt": "Uliruhusu wewe",
+  "settings.viaParent": "imeanzishwa na {program}",
+  "settings.viaTty": "terminali {tty}"
 }

@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Toinen sanelu on käynnissä. Pysäytä se ensin.",
   "voice.dictateNoModel": "Sanelu tarvitsee Whisper-mallin: Asetukset → Tekoäly → Korva",
   "voice.dictateRestricted": "Rajoitus estää mikrofonin",
-  "voice.dictateFailed": "Sanelua ei voitu aloittaa"
+  "voice.dictateFailed": "Sanelua ei voitu aloittaa",
+  "users.verifyLocked": "Liian monta väärää salasanaa. Yritä myöhemmin uudelleen (sekunteja jäljellä: {seconds}).",
+  "users.noPassword": "Tililläsi ei ole salasanaa, joten vahvistaminen ei onnistu. Tämän voi kytkeä päälle vain tämän istunnon ajaksi."
 }

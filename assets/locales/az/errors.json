@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Başqa diktə davam edir. Əvvəlcə onu dayandırın.",
   "voice.dictateNoModel": "Diktə üçün Whisper modeli lazımdır: Parametrlər → Süni intellekt → Qulaq",
   "voice.dictateRestricted": "Məhdudiyyət mikrofonu bloklayır",
-  "voice.dictateFailed": "Diktəni başlatmaq mümkün olmadı"
+  "voice.dictateFailed": "Diktəni başlatmaq mümkün olmadı",
+  "users.verifyLocked": "Həddən çox səhv parol. Sonra yenidən cəhd edin (qalan saniyə: {seconds}).",
+  "users.noPassword": "Hesabınızın parolu yoxdur, ona görə təsdiqləmək üçün heç nə yoxdur. Bu yalnız bu sessiya üçün açıla bilər."
 }

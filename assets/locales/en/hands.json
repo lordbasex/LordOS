@@ -26,7 +26,7 @@
   "state.denied": "denied",
   "state.stopped": "stopped",
   "settings.toggle": "Let an AI agent use this computer",
-  "settings.what": "Claude Code or Lumo can read your windows, click, type and take screenshots, the way you would. Each program asks you first.",
+  "settings.what": "Claude Code or Lumo can read your windows, click, type and take screenshots, the way you would.",
   "settings.session": "This switch is for this session only: when you log out it turns off again.",
   "settings.can": "What it can do",
   "settings.can1": "List your windows and read what they show: buttons, fields, menus and lists.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "All",
-  "settings.logYou": "You"
+  "settings.logYou": "You",
+  "settings.persist": "Hands stays on until you turn it off here, even after you log out, restart or shut down.",
+  "settings.paused": "Hands is paused for this session.",
+  "settings.resume": "Turn back on",
+  "settings.confirmTitle": "Confirm this change with your password",
+  "settings.confirmRefused": "Click here with your own mouse first: an agent cannot ask for this change.",
+  "settings.levelsSession": "Hands is on for this session only, the levels cannot be changed, and every program asks you before it connects.",
+  "settings.tokenHint": "While Hands is on, lordos-mcp connects with a key kept in your account and you are not asked again. Any other program asks you every time and gets the “Other programs” level, whatever name it gives. Turning Hands off deletes the key.",
+  "settings.viaToken": "Connected with the Hands key",
+  "settings.viaPrompt": "You allowed it",
+  "settings.viaParent": "started by {program}",
+  "settings.viaTty": "terminal {tty}"
 }

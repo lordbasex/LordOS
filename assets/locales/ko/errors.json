@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "다른 받아쓰기가 진행 중입니다. 먼저 중지하세요.",
   "voice.dictateNoModel": "받아쓰기에는 Whisper 모델이 필요합니다: 설정 → AI → 귀",
   "voice.dictateRestricted": "제한으로 마이크가 차단되었습니다",
-  "voice.dictateFailed": "받아쓰기를 시작할 수 없습니다"
+  "voice.dictateFailed": "받아쓰기를 시작할 수 없습니다",
+  "users.verifyLocked": "잘못된 암호가 너무 많습니다. 나중에 다시 시도하세요(남은 초: {seconds}).",
+  "users.noPassword": "계정에 암호가 없어 확인할 방법이 없습니다. 이 세션에서만 켤 수 있습니다."
 }

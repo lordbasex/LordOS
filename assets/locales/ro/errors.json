@@ -1006,5 +1006,7 @@
   "voice.dictateBusy": "O altă dictare este în curs. Oprește-o mai întâi.",
   "voice.dictateNoModel": "Dictarea are nevoie de un model Whisper: Setări → IA → Ureche",
   "voice.dictateRestricted": "O restricție blochează microfonul",
-  "voice.dictateFailed": "Dictarea nu a putut porni"
+  "voice.dictateFailed": "Dictarea nu a putut porni",
+  "users.verifyLocked": "Prea multe parole greșite. Încearcă din nou mai târziu (secunde rămase: {seconds}).",
+  "users.noPassword": "Contul tău nu are parolă, deci nu există cu ce confirma. Aceasta se poate porni doar pentru această sesiune."
 }

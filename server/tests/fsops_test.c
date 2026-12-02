@@ -585,6 +585,15 @@ int main(void) {
         CHECK(fsops_readable(out) && !fsops_protected(out));                        /* the lexical rule alone misses it */
         fsops_protect_hands(real);
         CHECK(!fsops_readable(out) && fsops_protected(out) && !fsops_readable(real) && fsops_protected(real));
+        {   /* (step 3) the persistent grant and its token live in the same folder: closed by the real path as well */
+            char g[PATH_MAX + 16];
+            snprintf(g, sizeof g, "%s/grant", real);
+            CHECK(!fsops_readable(g) && fsops_protected(g));
+            snprintf(g, sizeof g, "%s/token", real);
+            CHECK(!fsops_readable(g) && fsops_protected(g));
+            snprintf(g, sizeof g, "%s/token.new", real);
+            CHECK(!fsops_readable(g) && fsops_protected(g));
+        }
         {   /* the folders above it hold a protected path (the Cleaner's rule), and the resolved gate knows it too */
             char up[PATH_MAX];
             snprintf(up, sizeof up, "%s", real);

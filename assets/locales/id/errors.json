@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "Dikte lain sedang berjalan. Hentikan dulu.",
   "voice.dictateNoModel": "Dikte memerlukan model Whisper: Pengaturan → AI → Telinga",
   "voice.dictateRestricted": "Sebuah pembatasan memblokir mikrofon",
-  "voice.dictateFailed": "Dikte tidak dapat dimulai"
+  "voice.dictateFailed": "Dikte tidak dapat dimulai",
+  "users.verifyLocked": "Terlalu banyak kata sandi salah. Coba lagi nanti (detik tersisa: {seconds}).",
+  "users.noPassword": "Akun Anda tidak memiliki kata sandi, jadi tidak ada yang dapat dipakai untuk mengonfirmasi. Ini hanya dapat diaktifkan untuk sesi ini."
 }

@@ -307,5 +307,47 @@ yes('the prompt says a program of the account asked', /program running on your a
   }
 }
 
+// ---- the persistent grant (step 3 of the Hands plan): what the page shows, what it would change, when the shell serves
+{
+  const { grantView, grantChange, shouldServe, peerOf } = await import('../../sdk/handsmodel.js');
+  const off = grantView(undefined);
+  eq('grant: nothing known is off, approve, nowhere to confirm', off, { on: false, lockable: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, pending: null });
+  const p = grantView({ on: true, lockable: true, levels: { other: 'safe', claude: 'full', lumo: 'root' }, pending: { on: false, levels: { claude: 'x' }, left: 123.7 } });
+  eq('grant: a level that is not one reads as approve', p.levels, { other: 'safe', claude: 'full', lumo: 'approve' });
+  eq('grant: the change that waits', p.pending, { on: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' }, left: 123 });
+  yes('grant: on only when exactly true', grantView({ on: 1 }).on === false && grantView({ on: 'true' }).on === false);
+  eq('grant: the same draft changes nothing', grantChange(p, { on: true, levels: p.levels }), null);
+  const up = grantChange({ on: false, levels: off.levels }, { on: true, levels: { ...off.levels, claude: 'full' } });
+  yes('grant: turning on with a raise', up && up.turnsOn && !up.turnsOff && up.raises && up.levels.claude === 'full');
+  const down = grantChange(p, { on: true, levels: { ...p.levels, claude: 'safe' } });
+  yes('grant: lowering a level is a change too, not a raise', down && !down.turnsOn && !down.turnsOff && !down.raises);
+  const offc = grantChange(p, { on: false, levels: p.levels });
+  yes('grant: turning off', offc && offc.turnsOff && !offc.raises);
+  yes('serve: a grant that is on, in a session not serving', shouldServe({ on: false, persist: { on: true } }, null) === true);
+  yes('serve: not when it serves already, or on the QA desktop', shouldServe({ on: true, persist: { on: true } }, null) === false && shouldServe({ qa: true, persist: { on: true } }, null) === false);
+  yes('serve: not after the panic key or a pause', shouldServe({ persist: { on: true } }, 'panic') === false && shouldServe({ persist: { on: true } }, 'off') === false);
+  yes('serve: Stop and the lock do not pause the grant', shouldServe({ persist: { on: true } }, 'stop') === true && shouldServe({ persist: { on: true } }, 'locked') === true);
+  yes('serve: never without the grant', shouldServe({ persist: { on: false } }, null) === false && shouldServe({}, null) === false && shouldServe(null, null) === false);
+  yes('serve: never while the person holds the agents stopped', shouldServe({ hold: true, persist: { on: true } }, null) === false);
+  {
+    const { grantPaused } = await import('../../sdk/handsmodel.js');
+    yes('paused: after Stop (hold), the panic key or a pause, with the grant on', grantPaused({ on: true, hold: true, persist: { on: true } }, 'stop') && grantPaused({ on: false, persist: { on: true } }, 'panic') && grantPaused({ on: false, persist: { on: true } }, 'off'));
+    yes('paused: not while it serves, without the grant or on the QA desktop', !grantPaused({ on: true, persist: { on: true } }, null) && !grantPaused({ hold: true, persist: { on: false } }, 'stop') && !grantPaused({ qa: true, hold: true, persist: { on: true } }, null));
+  }
+  {
+    const { confirmLines } = await import('../../sdk/handsmodel.js');
+    const offG = { on: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' } };
+    eq('prompt: turning on says on and every level that starts to apply', confirmLines(offG, { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } }),
+      [{ kind: 'on' }, { kind: 'level', agent: 'claude', level: 'full' }, { kind: 'level', agent: 'lumo', level: 'approve' }, { kind: 'level', agent: 'other', level: 'approve' }]);
+    const onG = { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } };
+    eq('prompt: a level change says only that level', confirmLines(onG, { on: true, levels: { other: 'approve', claude: 'safe', lumo: 'approve' } }), [{ kind: 'level', agent: 'claude', level: 'safe' }]);
+    eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', lumo: 'full' } }), [{ kind: 'off' }]);
+  }
+  eq('peer: lord-server\'s line', peerOf('program=lordos-mcp parent=claude tty=pts/3'), { program: 'lordos-mcp', parent: 'claude', tty: 'pts/3' });
+  eq('peer: unknown parts', peerOf('program=lordos-mcp parent=- tty=-'), { program: 'lordos-mcp', parent: '', tty: '' });
+  eq('peer: nothing else comes through', peerOf('program=<b>x parent=a"b tty=pts/3 extra=1 program'), { program: '', parent: '', tty: 'pts/3' });
+  eq('peer: none', peerOf(undefined), { program: '', parent: '', tty: '' });
+}
+
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

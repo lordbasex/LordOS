@@ -26,7 +26,7 @@
   "state.denied": "ditolak",
   "state.stopped": "dihentikan",
   "settings.toggle": "Benarkan ejen AI menggunakan komputer ini",
-  "settings.what": "Claude Code atau Lumo boleh membaca tetingkap anda, mengklik, menaip dan mengambil tangkapan skrin, seperti yang anda lakukan. Setiap program bertanya kepada anda dahulu.",
+  "settings.what": "Claude Code atau Lumo boleh membaca tetingkap anda, mengklik, menaip dan mengambil tangkapan skrin, seperti yang anda lakukan.",
   "settings.session": "Suis ini untuk sesi ini sahaja: apabila anda log keluar, ia dimatikan semula.",
   "settings.can": "Apa yang boleh dilakukan",
   "settings.can1": "Menyenaraikan tetingkap anda dan membaca apa yang dipaparkan: butang, medan, menu dan senarai.",
@@ -94,5 +94,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Semua",
-  "settings.logYou": "Anda"
+  "settings.logYou": "Anda",
+  "settings.persist": "Tangan kekal hidup sehingga anda mematikannya di sini, walaupun selepas log keluar, mula semula atau mematikan komputer.",
+  "settings.paused": "Tangan dijeda untuk sesi ini.",
+  "settings.resume": "Hidupkan semula",
+  "settings.confirmTitle": "Sahkan perubahan ini dengan kata laluan anda",
+  "settings.confirmRefused": "Klik di sini dahulu dengan tetikus anda sendiri: ejen tidak boleh meminta perubahan ini.",
+  "settings.levelsSession": "Tangan hidup untuk sesi ini sahaja, tahap tidak boleh ditukar dan setiap program bertanya kepada anda sebelum bersambung.",
+  "settings.tokenHint": "Semasa Tangan hidup, lordos-mcp bersambung dengan kunci yang disimpan dalam akaun anda dan anda tidak ditanya lagi. Program lain bertanya setiap kali dan mendapat tahap “Program lain”, apa jua nama yang diberikannya. Mematikan Tangan memadamkan kunci itu.",
+  "settings.viaToken": "Bersambung dengan kunci Tangan",
+  "settings.viaPrompt": "Anda membenarkannya",
+  "settings.viaParent": "dimulakan oleh {program}",
+  "settings.viaTty": "terminal {tty}"
 }

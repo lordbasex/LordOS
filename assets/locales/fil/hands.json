@@ -26,7 +26,7 @@
   "state.denied": "tinanggihan",
   "state.stopped": "inihinto",
   "settings.toggle": "Hayaang gamitin ng isang AI agent ang computer na ito",
-  "settings.what": "Kayang basahin ng Claude Code o Lumo ang iyong mga window, mag-click, mag-type at kumuha ng mga screenshot, gaya ng gagawin mo. Nagtatanong muna sa iyo ang bawat programa.",
+  "settings.what": "Kayang basahin ng Claude Code o Lumo ang iyong mga window, mag-click, mag-type at kumuha ng mga screenshot, gaya ng gagawin mo.",
   "settings.session": "Para lang sa session na ito ang switch na ito: kapag nag-log out ka, papatay ulit ito.",
   "settings.can": "Ang kaya nitong gawin",
   "settings.can1": "Ilista ang iyong mga window at basahin ang ipinapakita nila: mga button, field, menu at listahan.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Lahat",
-  "settings.logYou": "Ikaw"
+  "settings.logYou": "Ikaw",
+  "settings.persist": "Nananatiling naka-on ang Mga Kamay hanggang i-off mo ito rito, kahit pagkatapos mag-log out, mag-restart o i-shut down ang computer.",
+  "settings.paused": "Naka-pause ang Mga Kamay para sa session na ito.",
+  "settings.resume": "I-on muli",
+  "settings.confirmTitle": "Kumpirmahin ang pagbabagong ito gamit ang iyong password",
+  "settings.confirmRefused": "Mag-click muna rito gamit ang sarili mong mouse: hindi maaaring hilingin ng agent ang pagbabagong ito.",
+  "settings.levelsSession": "Naka-on ang Mga Kamay para sa session na ito lamang, hindi mapapalitan ang mga antas, at nagtatanong sa iyo ang bawat program bago kumonekta.",
+  "settings.tokenHint": "Habang naka-on ang Mga Kamay, kumokonekta ang lordos-mcp gamit ang susi na nakatago sa iyong account at hindi ka na tinatanong muli. Ang anumang ibang program ay nagtatanong sa bawat pagkakataon at nakakakuha ng antas na “Iba pang program”, anuman ang pangalang ibigay nito. Binubura ng pag-off ng Mga Kamay ang susi.",
+  "settings.viaToken": "Nakakonekta gamit ang susi ng Mga Kamay",
+  "settings.viaPrompt": "Pinayagan mo",
+  "settings.viaParent": "sinimulan ng {program}",
+  "settings.viaTty": "terminal {tty}"
 }

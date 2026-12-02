@@ -26,7 +26,7 @@
   "state.denied": "ditolak",
   "state.stopped": "dihentikan",
   "settings.toggle": "Izinkan agen AI memakai komputer ini",
-  "settings.what": "Claude Code atau Lumo dapat membaca jendela Anda, mengeklik, mengetik, dan mengambil tangkapan layar, seperti yang Anda lakukan. Setiap program bertanya kepada Anda terlebih dahulu.",
+  "settings.what": "Claude Code atau Lumo dapat membaca jendela Anda, mengeklik, mengetik, dan mengambil tangkapan layar, seperti yang Anda lakukan.",
   "settings.session": "Sakelar ini hanya untuk sesi ini: saat Anda keluar, sakelar mati lagi.",
   "settings.can": "Yang dapat dilakukan",
   "settings.can1": "Menampilkan daftar jendela Anda dan membaca isinya: tombol, kolom, menu, dan daftar.",
@@ -94,5 +94,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Semua",
-  "settings.logYou": "Anda"
+  "settings.logYou": "Anda",
+  "settings.persist": "Tangan tetap aktif sampai Anda mematikannya di sini, bahkan setelah keluar, memulai ulang, atau mematikan komputer.",
+  "settings.paused": "Tangan dijeda untuk sesi ini.",
+  "settings.resume": "Aktifkan lagi",
+  "settings.confirmTitle": "Konfirmasi perubahan ini dengan kata sandi Anda",
+  "settings.confirmRefused": "Klik di sini dulu dengan mouse Anda sendiri: agen tidak dapat meminta perubahan ini.",
+  "settings.levelsSession": "Tangan hanya aktif untuk sesi ini, tingkat tidak dapat diubah, dan setiap program bertanya kepada Anda sebelum terhubung.",
+  "settings.tokenHint": "Selama Tangan aktif, lordos-mcp terhubung dengan kunci yang disimpan di akun Anda dan Anda tidak ditanya lagi. Program lain bertanya setiap kali dan mendapat tingkat “Program lain”, apa pun nama yang diberikannya. Mematikan Tangan menghapus kunci itu.",
+  "settings.viaToken": "Terhubung dengan kunci Tangan",
+  "settings.viaPrompt": "Anda mengizinkannya",
+  "settings.viaParent": "dimulai oleh {program}",
+  "settings.viaTty": "terminal {tty}"
 }

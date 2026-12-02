@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "另一个听写正在进行。请先停止它。",
   "voice.dictateNoModel": "听写需要一个 Whisper 模型：设置 → AI → 耳朵",
   "voice.dictateRestricted": "某项限制阻止了麦克风",
-  "voice.dictateFailed": "无法开始听写"
+  "voice.dictateFailed": "无法开始听写",
+  "users.verifyLocked": "错误密码次数过多。请稍后再试（剩余秒数：{seconds}）。",
+  "users.noPassword": "你的账户没有密码，因此无法确认。只能在本次会话中开启。"
 }

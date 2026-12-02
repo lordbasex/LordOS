@@ -11,6 +11,11 @@ char *js_hands_call(const char *op, const char *json);
 char *js_hands_app_call(const char *json);
 /* a change for the shell: the clients, a prompt, Stop, a log line (__lordHandsEvent(json)) */
 void js_hands_event(const char *json);
+/* the root helper's answer to the user-verify lord.hands.confirmPassword sent: 1 when id was that request (the grant's
+ * change is applied on a yes; the shell is told only the result's word), 0 not ours */
+int  js_hands_admin_reply(int id, const char *kind, const char *text);
+/* the account was found to have no password (user-verify said so): nothing can be confirmed in this session */
+int  js_hands_no_password(void);
 
 /* where a security-state action runs: refused while an AI agent's input set it off (hands.h hands_agent_owns_input) */
 #include "../hands/hands.h"

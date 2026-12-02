@@ -631,7 +631,9 @@ static JSValue f_admin_request(JSContext *c, JSValueConst this_val, int argc, JS
     (void)this_val; (void)argc;
     size_t len = 0;
     const char *a = JS_ToCString(c, argv[0]), *arg = JS_ToCStringLen(c, &len, argv[1]);
-    int id = a && arg && admin_known(a) ? admin_send(a, arg, len) : -1;
+    /* user-verify (is this the login password?) is never JavaScript's to ask: only lord.hands.confirmPassword sends it,
+     * for a change of Hands' grant the person asked for, and JS never learns more than the prompt shows (js_hands.c) */
+    int id = a && arg && admin_known(a) && strcmp(a, "user-verify") ? admin_send(a, arg, len) : -1;
     if (a) JS_FreeCString(c, a);
     if (arg) JS_FreeCString(c, arg);
     return JS_NewInt32(c, id > 0 ? id : 0);

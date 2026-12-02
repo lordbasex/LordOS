@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "別の音声入力が進行中です。先に停止してください。",
   "voice.dictateNoModel": "音声入力には Whisper モデルが必要です：設定 → AI → 耳",
   "voice.dictateRestricted": "制限によりマイクがブロックされています",
-  "voice.dictateFailed": "音声入力を開始できませんでした"
+  "voice.dictateFailed": "音声入力を開始できませんでした",
+  "users.verifyLocked": "パスワードの誤りが多すぎます。しばらくしてからもう一度お試しください（残り秒数: {seconds}）。",
+  "users.noPassword": "このアカウントにはパスワードがないため、確認できません。このセッションの間だけオンにできます。"
 }

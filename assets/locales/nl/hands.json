@@ -26,7 +26,7 @@
   "state.denied": "geweigerd",
   "state.stopped": "gestopt",
   "settings.toggle": "Een AI-agent deze computer laten gebruiken",
-  "settings.what": "Claude Code of Lumo kunnen je vensters lezen, klikken, typen en schermafbeeldingen maken, zoals jij dat zou doen. Elk programma vraagt het je eerst.",
+  "settings.what": "Claude Code of Lumo kunnen je vensters lezen, klikken, typen en schermafbeeldingen maken, zoals jij dat zou doen.",
   "settings.session": "Deze schakelaar geldt alleen voor deze sessie: als je uitlogt, gaat hij weer uit.",
   "settings.can": "Wat het kan",
   "settings.can1": "Je vensters opsommen en lezen wat ze tonen: knoppen, velden, menu’s en lijsten.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Alle",
-  "settings.logYou": "Jij"
+  "settings.logYou": "Jij",
+  "settings.persist": "Deze schakelaar blijft aan totdat je hem hier uitzet, ook na afmelden, opnieuw opstarten of uitschakelen.",
+  "settings.paused": "Gepauzeerd voor deze sessie.",
+  "settings.resume": "Weer aanzetten",
+  "settings.confirmTitle": "Bevestig deze wijziging met je wachtwoord",
+  "settings.confirmRefused": "Klik hier eerst zelf met je muis: een agent kan deze wijziging niet aanvragen.",
+  "settings.levelsSession": "De schakelaar geldt alleen voor deze sessie, de niveaus kunnen niet worden gewijzigd en elk programma vraagt het je voordat het verbinding maakt.",
+  "settings.tokenHint": "Zolang de schakelaar aan staat, maakt lordos-mcp verbinding met een sleutel die in je account wordt bewaard en word je niet opnieuw gevraagd. Elk ander programma vraagt het elke keer en krijgt het niveau van “Andere programma's”, welke naam het ook opgeeft. Uitzetten verwijdert de sleutel.",
+  "settings.viaToken": "Verbonden met de sleutel",
+  "settings.viaPrompt": "Door jou toegestaan",
+  "settings.viaParent": "gestart door {program}",
+  "settings.viaTty": "terminal {tty}"
 }

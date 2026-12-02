@@ -1006,5 +1006,7 @@
   "voice.dictateBusy": "Trwa inne dyktowanie. Najpierw je zatrzymaj.",
   "voice.dictateNoModel": "Dyktowanie wymaga modelu Whisper: Ustawienia → AI → Ucho",
   "voice.dictateRestricted": "Ograniczenie blokuje mikrofon",
-  "voice.dictateFailed": "Nie udało się rozpocząć dyktowania"
+  "voice.dictateFailed": "Nie udało się rozpocząć dyktowania",
+  "users.verifyLocked": "Zbyt wiele błędnych haseł. Spróbuj ponownie później (pozostałe sekundy: {seconds}).",
+  "users.noPassword": "Twoje konto nie ma hasła, więc nie ma czym potwierdzić. Można to włączyć tylko na tę sesję."
 }

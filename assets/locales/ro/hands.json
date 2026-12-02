@@ -26,7 +26,7 @@
   "state.denied": "refuzat",
   "state.stopped": "oprit",
   "settings.toggle": "Permite unui agent IA să folosească acest computer",
-  "settings.what": "Claude Code sau Lumo pot să-ți citească ferestrele, să dea clic, să tasteze și să facă capturi de ecran, așa cum ai face tu. Fiecare program te întreabă mai întâi.",
+  "settings.what": "Claude Code sau Lumo pot să-ți citească ferestrele, să dea clic, să tasteze și să facă capturi de ecran, așa cum ai face tu.",
   "settings.session": "Acest comutator e valabil doar pentru sesiunea aceasta: când te deconectezi, se oprește din nou.",
   "settings.can": "Ce poate face",
   "settings.can1": "Să-ți enumere ferestrele și să citească ce arată: butoane, câmpuri, meniuri și liste.",
@@ -98,5 +98,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Toate",
-  "settings.logYou": "Tu"
+  "settings.logYou": "Tu",
+  "settings.persist": "Acest comutator rămâne pornit până îl oprești aici, chiar și după deconectare, repornire sau oprirea calculatorului.",
+  "settings.paused": "În pauză pentru această sesiune.",
+  "settings.resume": "Pornește din nou",
+  "settings.confirmTitle": "Confirmă această modificare cu parola ta",
+  "settings.confirmRefused": "Mai întâi fă clic aici cu propriul mouse: un agent nu poate cere această modificare.",
+  "settings.levelsSession": "Comutatorul este valabil doar pentru această sesiune, nivelurile nu pot fi schimbate și fiecare program te întreabă înainte de a se conecta.",
+  "settings.tokenHint": "Cât timp comutatorul este pornit, lordos-mcp se conectează cu o cheie păstrată în contul tău și nu mai ești întrebat. Orice alt program te întreabă de fiecare dată și primește nivelul „Alte programe”, indiferent ce nume își dă. Oprirea șterge cheia.",
+  "settings.viaToken": "Conectat cu cheia",
+  "settings.viaPrompt": "Permis de tine",
+  "settings.viaParent": "pornit de {program}",
+  "settings.viaTty": "terminal {tty}"
 }

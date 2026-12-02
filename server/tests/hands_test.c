@@ -16,6 +16,7 @@
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
 #include "hands/handslog.h"
+#include "hands/handsgrant.h"
 #include "hands/handsev.h"
 #include "hands/mcp.h"
 #include "sec/broker.h"
@@ -2244,6 +2245,13 @@ static Node *mark_get(int id) { return id >= 1 && id <= 6 ? &mark_nodes[id - 1] 
 static long long fake_time = 1796000000;
 static long long fake_clock(void) { return fake_time++; }
 static long file_size(const char *p) { struct stat st; return stat(p, &st) ? -1 : (long)st.st_size; }
+/* a connection whose name gives its kind: since step 3 only one that presented the grant's token (the levels below are
+ * per kind) */
+static int hello_kind(const char *bus, const char *name, const char *exe) {
+    hands_unhold();                             /* a Stop of the tests before holds the token (hands_hold) */
+    return hands_hello_token(bus, name, exe, 1, "");
+}
+
 static void levels(void) {
     /* the risk table: every call classified, in one place */
     CHECK(!hands_risk_selfcheck(), "every call has a word and a risk");
@@ -2309,7 +2317,7 @@ static void levels(void) {
     HandsReq ky = { .call = HANDS_C_KEY, .text = "Return", .text_len = 6 };
     HandsReq ty = { .call = HANDS_C_TYPE, .text = "rm -rf s3cret-text", .text_len = 18 };
     CHECK(hands_set_level(":7.1", HANDS_L_READONLY, NULL) == HANDS_E_ARGS, "SetLevel before Hello: nothing");
-    hands_hello(":7.1", "Claude Code", "/usr/bin/lordos-mcp");
+    hello_kind(":7.1", "Claude Code", "/usr/bin/lordos-mcp");
     char *lj = NULL;
     CHECK(hands_set_level(":7.1", HANDS_L_FULL, &lj) == HANDS_OK && lj && strstr(lj, "\"level\":\"approve\"") && strstr(lj, "\"ceiling\":\"approve\""),
           "asking for full under an approve ceiling: approve (%s)", lj ? lj : "");
@@ -2502,7 +2510,7 @@ static void levels(void) {
 
     /* readonly, asked by the connection: reads, never an input; and never back up */
     clock_ms += 5000;
-    hands_hello(":7.2", "Claude Code", "/usr/bin/lordos-mcp");
+    hello_kind(":7.2", "Claude Code", "/usr/bin/lordos-mcp");
     CHECK(hands_set_level(":7.2", HANDS_L_READONLY, NULL) == HANDS_OK, "a connection asks for readonly");
     hands_answer(":7.2", 1);
     b0 = buttons;
@@ -2520,7 +2528,7 @@ static void levels(void) {
           "it tied its own hands: asking for full later changes nothing, even under a full ceiling");
     /* safe: writes, never danger */
     hands_levels(0, HANDS_L_SAFE, 0);
-    hands_hello(":7.3", "Claude Code", "/usr/bin/lordos-mcp");
+    hello_kind(":7.3", "Claude Code", "/usr/bin/lordos-mcp");
     hands_answer(":7.3", 1);
     b0 = buttons;
     CHECK(call(":7.3", &cl, &why) == HANDS_OK && buttons == b0 + 2, "safe clicks");
@@ -2541,9 +2549,9 @@ static void levels(void) {
 
     /* full: the person-only surfaces and the final controls, without a lent window; the four exclusions stay */
     hands_levels(HANDS_L_SAFE, HANDS_L_FULL, 0);
-    hands_hello(":7.4", "Claude Code", "/usr/bin/lordos-mcp");
+    hello_kind(":7.4", "Claude Code", "/usr/bin/lordos-mcp");
     hands_answer(":7.4", 1);
-    hands_hello(":7.5", "some tool", "/usr/bin/x");
+    hello_kind(":7.5", "some tool", "/usr/bin/x");
     hands_answer(":7.5", 1);
     open_seen = open_args = 0;
     flags_of[7] = HANDS_NF_FINAL | HANDS_NF_PERSON;
@@ -2633,7 +2641,7 @@ static void levels(void) {
     hands_serve(0, NULL, 0);
     hands_qa(1);
     hands_qa_level(0, 0, 0);
-    hands_hello(":7.6", "QA agent", "");
+    hello_kind(":7.6", "QA agent", "");
     focus_terminal = 1;
     k0 = keys;
     CHECK(call(":7.6", &ky, &why) == HANDS_OK && keys == k0 + 1 && strstr(audit_last, "approved ok") && hands_admin_level_ok(), "the QA desktop: a danger action is approved as its grant is");
@@ -2758,6 +2766,275 @@ static void levels(void) {
         CHECK(!hands_mark_nodes(root, mark_get, NULL, 0, marked, 8, &n) && n == 3, "and the next agent's screenshot is as before");
         hands_unmark_nodes(mark_get, marked, n);
     }
+}
+
+/* ---- (step 3 of the Hands plan) the persistent grant: the confirmed change, the token, the peer ---- */
+static char grant_home[64];
+static int grant_can_lock, grant_applies, grant_changed;
+static HandsGrant grant_seen;
+static const char *grant_home_cb(void) { return grant_home[0] ? grant_home : NULL; }
+static int grant_lock_cb(void) { return grant_can_lock; }
+static void grant_apply_cb(const HandsGrant *g, int changed) { grant_applies++; grant_changed = changed; grant_seen = *g; }
+static const HandsGrantHost grant_host = { grant_home_cb, grant_lock_cb, grant_apply_cb, now };
+
+static int hello2_parse(const char *name, const char *token, HandsReq *r) {
+    DBuf body;
+    dw_init(&body);
+    dw_str(&body, name);
+    dw_str(&body, token);
+    DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = "Hello2", .dest = HANDS_BUS_NAME, .sig = "ss", .serial = 9 };
+    DBuf raw;
+    dw_init(&raw);
+    int ok = -1;
+    static DMsg m;
+    if (!dbus_build(&h, &body, &raw) && !dbus_msg_parse(raw.p, raw.n, &m)) {
+        ok = handsbus_parse(&m, r);
+        dbus_msg_free(&m);
+    }
+    dw_free(&raw);
+    dw_free(&body);
+    return ok;
+}
+
+static void grant_file(const char *name, const char *text) {
+    char p[160];
+    snprintf(p, sizeof p, "%s" HANDSGRANT_DIR "/%s", grant_home, name);
+    int fd = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+    if (fd >= 0) { if (write(fd, text, strlen(text)) < 0) fails++; close(fd); }
+}
+
+static void persistent_grant(void) {
+    snprintf(grant_home, sizeof grant_home, "/tmp/hands-grant-XXXXXX");
+    CHECK(mkdtemp(grant_home) != NULL, "a home for the grant");
+    clock_ms += 60000;                          /* never back in time: the rate buckets are the session's */
+    grant_can_lock = 0;
+    handsgrant_init(&grant_host);
+    const HandsGrant *g = handsgrant_get();
+    CHECK(!g->on && g->level[0] == HANDS_L_APPROVE && g->level[1] == HANDS_L_APPROVE && g->level[2] == HANDS_L_APPROVE, "no file: off, every level approve");
+    CHECK(grant_applies == 1 && !grant_changed, "the first load tells the host once");
+    HandsGrant want = { 1, { HANDS_L_APPROVE, HANDS_L_FULL, HANDS_L_APPROVE } };
+    CHECK(handsgrant_ask(&want) == -2, "no login screen: nothing to confirm on");
+    grant_can_lock = 1;
+    HandsGrant bad = { 1, { 0, HANDS_L_FULL, 9 } };
+    CHECK(handsgrant_ask(&bad) == -1, "a level that isn't one");
+    HandsGrant same = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE } };
+    CHECK(handsgrant_ask(&same) == -3, "nothing would change");
+    CHECK(handsgrant_verified() == 0 && !handsgrant_get()->on, "a verified password with nothing waiting changes nothing");
+    CHECK(handsgrant_ask(&want) == 0, "the change waits");
+    HandsGrant w;
+    int left = 0;
+    CHECK(handsgrant_pending(&w, &left) == 1 && w.on && w.level[HANDS_K_CLAUDE] == HANDS_L_FULL && left > 290 && left <= 300, "pending, five minutes: %d", left);
+    CHECK(!handsgrant_get()->on && !handsgrant_token_ok("0000000000000000000000000000000000000000000000000000000000000000"), "asking alone turns nothing on");
+    /* too late: forgotten */
+    clock_ms += HANDSGRANT_WAIT_MS + 1;
+    CHECK(handsgrant_verified() == 0 && !handsgrant_get()->on && !handsgrant_pending(NULL, NULL), "a change not confirmed in time is forgotten");
+    /* cancelled */
+    CHECK(handsgrant_ask(&want) == 0, "asked again");
+    handsgrant_cancel();
+    CHECK(handsgrant_verified() == 0 && !handsgrant_get()->on, "a cancelled change is never applied");
+    /* confirmed */
+    CHECK(handsgrant_ask(&want) == 0, "asked again");
+    clock_ms += 30000;
+    int before = grant_applies;
+    CHECK(handsgrant_verified() == 1, "the verified password applies it");
+    CHECK(handsgrant_get()->on && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL && grant_applies == before + 1 && grant_changed && grant_seen.on, "on, Claude at full, the host told");
+    CHECK(handsgrant_verified() == 0, "once: a second verified password finds nothing waiting");
+    char token[MCP_TOKEN_HEX + 1] = "", p[160];
+    CHECK(mcp_token_read(grant_home, token, sizeof token) == 0 && strlen(token) == 64, "lordos-mcp reads the token");
+    snprintf(p, sizeof p, "%s" HANDSGRANT_DIR "/token", grant_home);
+    struct stat st;
+    CHECK(!stat(p, &st) && (st.st_mode & 0777) == 0600 && st.st_size == 65, "the token file: 0600, 64 hex and a line break");
+    snprintf(p, sizeof p, "%s" HANDSGRANT_DIR, grant_home);
+    CHECK(!stat(p, &st) && (st.st_mode & 0777) == 0700, "its folder 0700");
+    CHECK(handsgrant_token_ok(token) == 1, "the issued token is the one");
+    grant_can_lock = 0;
+    CHECK(!handsgrant_token_ok(token), "a session with no login screen: the token opens nothing");
+    grant_can_lock = 1;
+    char wrong[65];
+    snprintf(wrong, sizeof wrong, "%s", token);
+    wrong[10] = wrong[10] == 'a' ? 'b' : 'a';
+    CHECK(!handsgrant_token_ok(wrong) && !handsgrant_token_ok("") && !handsgrant_token_ok(NULL) && !handsgrant_token_ok("abc") && !handsgrant_token_ok("ZZ"), "a wrong, short or missing token isn't");
+    {
+        char gp[160], buf[400] = "";
+        snprintf(gp, sizeof gp, "%s" HANDSGRANT_DIR "/grant", grant_home);
+        int fd = open(gp, O_RDONLY);
+        if (fd >= 0) { ssize_t r = read(fd, buf, sizeof buf - 1); if (r > 0) buf[r] = 0; close(fd); }
+        CHECK(strstr(buf, "on=1\n") && strstr(buf, "claude=full\n") && !strstr(buf, token), "the grant file holds the digest, never the token: %s", buf);
+    }
+    /* a new lord-server (a logout, a restart, a power off): the same grant and the same token */
+    handsgrant_init(&grant_host);
+    CHECK(handsgrant_get()->on && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL && handsgrant_token_ok(token), "the grant outlives the session");
+    CHECK(!handsgrant_token_ok(wrong), "and still only its own token");
+    /* a level changes: the token stays */
+    HandsGrant lower = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE } };
+    CHECK(handsgrant_ask(&lower) == 0 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL, "a level change waits too (lowering as well)");
+    CHECK(handsgrant_verified() == 1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_SAFE && handsgrant_get()->level[HANDS_K_OTHER] == HANDS_L_READONLY && handsgrant_token_ok(token),
+          "levels changed, the token kept");
+    /* the token file as lordos-mcp takes it: only a private regular file */
+    snprintf(p, sizeof p, "%s" HANDSGRANT_DIR "/token", grant_home);
+    chmod(p, 0644);
+    char t2[MCP_TOKEN_HEX + 1];
+    CHECK(mcp_token_read(grant_home, t2, sizeof t2) == -1, "a token file others can read isn't used");
+    chmod(p, 0600);
+    CHECK(mcp_token_read(grant_home, t2, sizeof t2) == 0 && !strcmp(t2, token), "private again: read");
+    CHECK(mcp_token_read("/nonexistent", t2, sizeof t2) == -1 && mcp_token_read(NULL, t2, sizeof t2) == -1 && mcp_token_read(grant_home, t2, 10) == -1, "no file, no home, a small buffer");
+    /* a grant file someone rewrote: anything that isn't exactly ours is off (fail closed) */
+    char good[400] = "";
+    {
+        char gp[160];
+        snprintf(gp, sizeof gp, "%s" HANDSGRANT_DIR "/grant", grant_home);
+        int fd = open(gp, O_RDONLY);
+        if (fd >= 0) { ssize_t r = read(fd, good, sizeof good - 1); if (r > 0) good[r] = 0; close(fd); }
+    }
+    static const char *const forged[] = {
+        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nlumo=full\ntoken=-\n",
+        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nlumo=full\n",
+        "lordos-hands-grant 2\non=1\nother=full\nclaude=full\nlumo=full\ntoken=00\n",
+        "lordos-hands-grant 1\non=1\nother=root\nclaude=full\nlumo=full\ntoken=-\n",
+        "on=1\n", "", "\n\n\n",
+    };
+    for (size_t i = 0; i < sizeof forged / sizeof forged[0]; i++) {
+        grant_file("grant", forged[i]);
+        handsgrant_reload();
+        CHECK(!handsgrant_get()->on && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_APPROVE && !handsgrant_token_ok(token), "forged grant %zu: off, approve, no token", i);
+    }
+    {
+        char junk[500];
+        snprintf(junk, sizeof junk, "%sextra\n", good);
+        grant_file("grant", junk);
+        handsgrant_reload();
+        CHECK(!handsgrant_get()->on, "trailing bytes: off");
+    }
+    grant_file("grant", good);
+    handsgrant_reload();
+    CHECK(handsgrant_get()->on && handsgrant_token_ok(token), "the real file again: on");
+    /* off: the token is deleted and no longer the one */
+    HandsGrant off = { 0, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE } };
+    CHECK(handsgrant_ask(&off) == 0 && handsgrant_get()->on, "turning it off waits for the password too");
+    CHECK(handsgrant_verified() == 1 && !handsgrant_get()->on && grant_changed && !grant_seen.on, "off");
+    CHECK(access(p, F_OK) != 0 && !handsgrant_token_ok(token) && mcp_token_read(grant_home, t2, sizeof t2) == -1, "the token is gone and no longer valid");
+    handsgrant_init(&grant_host);
+    CHECK(!handsgrant_get()->on && !handsgrant_token_ok(token), "off outlives the session as well");
+    /* on again: a new token, never the old one */
+    CHECK(handsgrant_ask(&want) == 0 && handsgrant_verified() == 1 && mcp_token_read(grant_home, t2, sizeof t2) == 0 && strcmp(t2, token) && handsgrant_token_ok(t2) && !handsgrant_token_ok(token),
+          "turned on again: a new token");
+
+    /* who is on the other end */
+    char tty[16];
+    handsgrant_tty_name((136 << 8) | 3, tty, sizeof tty);
+    CHECK(!strcmp(tty, "pts/3"), "pts/3: %s", tty);
+    handsgrant_tty_name((4 << 8) | 2, tty, sizeof tty);
+    CHECK(!strcmp(tty, "tty2"), "tty2: %s", tty);
+    handsgrant_tty_name(0, tty, sizeof tty);
+    CHECK(!tty[0], "no terminal");
+    {
+        char proc[96], d[160], f[200];
+        snprintf(proc, sizeof proc, "%s/proc", grant_home);
+        mkdir(proc, 0700);
+        snprintf(d, sizeof d, "%s/123", proc); mkdir(d, 0700);
+        snprintf(d, sizeof d, "%s/77", proc); mkdir(d, 0700);
+        snprintf(f, sizeof f, "%s/123/stat", proc);
+        int fd = open(f, O_WRONLY | O_CREAT, 0600);
+        const char *stat_line = "123 (a (weird) name) S 77 123 123 34819 123 4194304 1 0\n";
+        if (fd >= 0) { if (write(fd, stat_line, strlen(stat_line)) < 0) fails++; close(fd); }
+        snprintf(f, sizeof f, "%s/123/exe", proc);
+        CHECK(!symlink("/usr/bin/lordos-mcp", f), "exe link");
+        snprintf(f, sizeof f, "%s/77/exe", proc);
+        CHECK(!symlink("/home/someone/my secret prog$\"x", f), "parent exe link");
+        HandsPeer peer;
+        CHECK(!handsgrant_peer(proc, 123, &peer) && !strcmp(peer.program, "lordos-mcp") && !strcmp(peer.parent, "my_secret_prog__x") && !strcmp(peer.tty, "pts/3"),
+              "the peer: %s / %s / %s", peer.program, peer.parent, peer.tty);
+        char line[HANDS_VIA_MAX];
+        handsgrant_peer_line(&peer, line, sizeof line);
+        CHECK(!strcmp(line, "program=lordos-mcp parent=my_secret_prog__x tty=pts/3") && !strstr(line, "someone"), "its line holds base names only: %s", line);
+        CHECK(handsgrant_peer(proc, 999, &peer) == -1 && handsgrant_peer(proc, 0, &peer) == -1, "no such process");
+    }
+    CHECK(handsgrant_program_ok("/usr/bin/lordos-mcp", "/usr/bin/lord-server") == 1, "the lordos-mcp next to lord-server");
+    CHECK(!handsgrant_program_ok("/tmp/lordos-mcp", "/usr/bin/lord-server") && !handsgrant_program_ok("/usr/bin/lordos-mcp2", "/usr/bin/lord-server") &&
+          !handsgrant_program_ok("", "/usr/bin/lord-server") && !handsgrant_program_ok(NULL, "/usr/bin/lord-server") && !handsgrant_program_ok("/usr/bin/node", "/usr/bin/lord-server"),
+          "any other program isn't");
+
+    /* Hello2's arguments */
+    HandsReq r;
+    CHECK(hello2_parse("Claude Code", t2, &r) == 0 && r.call == HANDS_C_HELLO && !strcmp(r.window, t2), "Hello2 with a token");
+    CHECK(hello2_parse("Claude Code", "", &r) == 0 && !r.window[0], "Hello2 with none");
+    CHECK(hello2_parse("Claude Code", "abcd", &r) == -1, "a token of another length");
+    {
+        char up[65];
+        snprintf(up, sizeof up, "%s", t2);
+        up[0] = 'G';
+        CHECK(hello2_parse("Claude Code", up, &r) == -1, "a token that isn't lowercase hex");
+    }
+
+    /* the policy: the token lets a connection in with no prompt, and only it gives a name its kind */
+    hands_init(&host);
+    hands_lost();                               /* the connections of the tests before */
+    hands_unhold();                             /* and their Stop */
+    hands_serve(1, NULL, 0);
+    audit_all[0] = 0;
+    CHECK(hands_hello_token(":8.1", "Claude Code", "/usr/bin/lordos-mcp", 1, "program=lordos-mcp parent=claude tty=pts/3") == HANDS_OK, "with the token: granted, nobody asked");
+    {
+        char *stj = hands_status_json();
+        CHECK(stj && strstr(stj, "\"kind\":\"claude\"") && strstr(stj, "\"token\":true") && strstr(stj, "\"via\":\"program=lordos-mcp parent=claude tty=pts/3\""), "its row: %s", stj ? stj : "");
+        free(stj);
+    }
+    CHECK(strstr(audit_all, "claude connect token program=lordos-mcp parent=claude tty=pts/3"), "the connection is in the person's log: %s", audit_all);
+    HandsReq rd = { .call = HANDS_C_READ };
+    int why = 0;
+    CHECK(call(":8.1", &rd, &why) == HANDS_OK, "and it acts");
+    CHECK(hands_hello_token(":8.2", "Claude Code", "/tmp/evil", 0, "program=evil parent=bash tty=-") == HANDS_E_ASKING, "the same name without the token asks the person");
+    {
+        char *stj = hands_status_json();
+        const char *row = stj ? strstr(stj, "\"bus\":\":8.2\"") : NULL;
+        CHECK(row && strstr(row, "\"kind\":\"other\"") && strstr(row, "\"token\":false"), "and is of the kind other whatever it calls itself: %s", row ? row : "");
+        free(stj);
+    }
+    CHECK(!strstr(audit_all, "connect prompt"), "a connection nobody allowed isn't in the log: %s", audit_all);
+    CHECK(call(":8.2", &rd, &why) == HANDS_E_ASKING, "nothing before the person's answer");
+    hands_answer(":8.2", 1);
+    CHECK(strstr(audit_all, "other connect prompt program=evil parent=bash tty=-"), "the person's yes is logged with who it was: %s", audit_all);
+    clock_ms += 5000;
+    CHECK(hands_hello(":8.3", "Lumo", "") == HANDS_E_ASKING, "plain Hello is as before");
+    /* Stop stays a kill switch: the token lets nobody back in silently */
+    CHECK(!hands_hold(), "nothing held while agents run");
+    hands_stop("stop");
+    CHECK(hands_hello_token(":8.1", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_STOPPED, "Stop stops a token's connection too");
+    clock_ms += 5000;
+    CHECK(hands_hold() && hands_hello_token(":8.5", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_ASKING, "after Stop a new connection with a valid token asks the person");
+    {
+        char *stj = hands_status_json();
+        const char *row = stj ? strstr(stj, "\"bus\":\":8.5\"") : NULL;
+        CHECK(stj && strstr(stj, "\"hold\":true") && row && strstr(row, "\"kind\":\"other\"") && strstr(row, "\"token\":false"), "held, and that connection is other without a token: %s", stj ? stj : "");
+        free(stj);
+    }
+    hands_hold_unlocked();
+    CHECK(hands_hold(), "the password on the login screen doesn't undo a Stop");
+    CHECK(hands_unhold() == 0 && !hands_hold() && hands_unhold() == -1, "the person's Turn back on");
+    clock_ms += 5000;
+    CHECK(hands_hello_token(":8.6", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_OK, "resumed: the token is taken again");
+    hands_lost();
+    hands_away();
+    clock_ms += 5000;
+    CHECK(hands_hold() && hands_hello_token(":8.7", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_ASKING, "the screen locked: the token asks too");
+    hands_hold_unlocked();
+    clock_ms += 5000;
+    { int hh = hands_hold(), rr = hands_hello_token(":8.8", "Claude Code", "/usr/bin/lordos-mcp", 1, ""); CHECK(!hh && rr == HANDS_OK, "unlocked with the password: the token is taken again (hold %d, rc %d)", hh, rr); }
+    hands_lost();
+    hands_panic();
+    hands_hold_unlocked();
+    CHECK(hands_hold(), "the panic key holds, and a lock's unlock doesn't undo it");
+    hands_serve(1, NULL, 0);
+    clock_ms += 5000;
+    CHECK(hands_hello_token(":8.9", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_ASKING, "serving again alone doesn't lift it");
+    hands_answer(":8.9", 1);
+    CHECK(!hands_hold(), "the person's Allow on a prompt ends the hold");
+    hands_lost();
+    CHECK(hands_native_guard("hands.unhold") == HANDS_G_REFUSE, "Turn back on is the person's only");
+    hands_stop("stop");
+    hands_serve(0, NULL, 0);
+    CHECK(hands_hello_token(":8.4", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_OFF, "paused for the session: the token opens nothing");
+    CHECK(hands_native_guard("hands.confirm") == HANDS_G_REFUSE, "asking for a change of the grant is the person's only");
+    CHECK(hands_native_guard("hands.confirmCancel") == HANDS_G_NONE, "forgetting one is never refused");
 }
 
 /* ---- events (step 4 of the Hands plan): the ring, Hands' own producers, the Events call ---- */
@@ -2902,11 +3179,16 @@ static void events(void) {
     char *o = events_of(":8.1", 0, 0, &rc);
     CHECK(rc == HANDS_E_DENIED && !o, "Events before Hello: denied");
     free(o);
-    hands_hello(":8.1", "Claude Code", "/usr/bin/lordos-mcp");
-    o = events_of(":8.1", 0, 0, &rc);
+    /* (step 3) a connection without the grant's token asks, and reads nothing meanwhile; one with it is let in at once
+     * and Events is its to call like any read */
+    hands_lost();
+    clock_ms += 5000;
+    hands_unhold();
+    hands_hello(":8.21", "Claude Code", "/tmp/some-program");
+    o = events_of(":8.21", 0, 0, &rc);
     CHECK(rc == HANDS_E_ASKING && !o, "before the person's answer: nothing");
     free(o);
-    hands_answer(":8.1", 1);
+    CHECK(hello_kind(":8.1", "Claude Code", "/usr/bin/lordos-mcp") == HANDS_OK, "a token connection is granted");
     CHECK(hands_desktop_event("window-opened", "kind=native", "notes", "notes#1") == 0 && hands_desktop_event("dialog-opened", "", "notes", "notes#1") == 0 &&
           hands_desktop_event("window-opened", NULL, "files", "files#1") == 0, "the desktop's events are recorded");
     CHECK(hands_desktop_event("window-renamed", NULL, "notes", "notes#1") == -1 && hands_desktop_event("Window-Opened", NULL, NULL, NULL) == -1 &&
@@ -2918,7 +3200,9 @@ static void events(void) {
     CHECK(rc == HANDS_OK && o && strstr(o, "\"src\":\"hands\",\"kind\":\"on\"") && strstr(o, "\"kind\":\"agent-connected\",\"detail\":\"agent=claude\"") &&
           strstr(o, "\"kind\":\"window-opened\",\"app\":\"notes\",\"win\":\"notes#1\",\"detail\":\"kind=native\"") && strstr(o, "\"kind\":\"dialog-opened\"") && count_of(o, "\"seq\":") == 5,
           "the agent reads them: %s", o ? o : "");
-    CHECK(audit_n == an + 1 && strstr(audit_last, "claude approve events read ok"), "a read that found events is a line of the log: [%s]", audit_last);
+    /* Events is a read like any other: let through, it leaves no line (the security review's rule: reading can't push the
+     * lines that matter out of the bounded log) */
+    CHECK(audit_n == an, "a read of events leaves no line in the log: [%s]", audit_last);
     free(o);
     an = audit_n;
     o = events_of(":8.1", handsev_last(), 0, &rc);
@@ -3001,6 +3285,7 @@ int main(void) {
     mcp();
     native_guard();
     levels();
+    persistent_grant();
     events();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */
     CHECK(move_delivering, "an agent's move is delivered as the agent's (hands_delivering)");

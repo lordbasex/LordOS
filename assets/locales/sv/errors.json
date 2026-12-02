@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "En annan diktering pågår. Stoppa den först.",
   "voice.dictateNoModel": "Diktering behöver en Whisper-modell: Inställningar → AI → Öra",
   "voice.dictateRestricted": "En begränsning blockerar mikrofonen",
-  "voice.dictateFailed": "Dikteringen kunde inte starta"
+  "voice.dictateFailed": "Dikteringen kunde inte starta",
+  "users.verifyLocked": "För många felaktiga lösenord. Försök igen senare (sekunder kvar: {seconds}).",
+  "users.noPassword": "Ditt konto har inget lösenord, så det finns inget att bekräfta med. Detta kan bara slås på för den här sessionen."
 }

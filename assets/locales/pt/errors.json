@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Há outro ditado em andamento. Pare-o primeiro.",
   "voice.dictateNoModel": "O ditado precisa de um modelo Whisper: Ajustes → Inteligência artificial → Ouvido",
   "voice.dictateRestricted": "Uma restrição bloqueia o microfone",
-  "voice.dictateFailed": "Não foi possível iniciar o ditado"
+  "voice.dictateFailed": "Não foi possível iniciar o ditado",
+  "users.verifyLocked": "Senhas incorretas demais. Tente de novo mais tarde (segundos restantes: {seconds}).",
+  "users.noPassword": "A sua conta não tem senha, então não há com o que confirmar. Isto só pode ser ligado para esta sessão."
 }

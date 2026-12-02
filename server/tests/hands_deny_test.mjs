@@ -32,7 +32,13 @@ yes('the Store, the installer, Remote Desktop and Imager are never lent', ['stor
 // (levels, docs/HANDS.md) what no level opens, `full` included
 yes('Passwords is never an agent\'s, at any level', appDeny('passwords') === 'never' && appDeny('passwords#2') === 'never' && appNever('passwords') && NEVER_APPS.every((id) => PERSON_ONLY_APPS.includes(id) && !LENDABLE_APPS.includes(id)));
 yes('no other app is never: full opens them', PERSON_ONLY_APPS.filter((id) => id !== 'passwords').every((id) => !appNever(id) && appDeny(id) !== 'never'));
-yes('Sharing, Flatpak, Updates and Session are never lent', ['sharing', 'flatpak', 'updates', 'session'].every((id) => settingsPageDeny(id) === true));
+yes('Flatpak, Updates and Session are never lent', ['flatpak', 'updates', 'session'].every((id) => settingsPageDeny(id) === true));
+{
+  const { NEVER_SETTINGS, settingsPageNever } = await import('../../sdk/handsdeny.js');
+  yes('Privacy and Sharing are never an agent\'s, at any level: not lendable, not opened at full',
+    ['privacy', 'sharing'].every((id) => settingsPageDeny(id) === 'never' && settingsPageNever(id) && !LENDABLE_SETTINGS.includes(id) && PERSON_ONLY_SETTINGS.includes(id)) &&
+    NEVER_SETTINGS.length === 2 && !settingsPageNever('network'));
+}
 yes('an ordinary page and app: no handsDeny', settingsPageDeny('appearance') === undefined && appDeny('notes') === undefined);
 // (security scan 0.8.9.6.2, F4) the whole content column of a person-only page, its header included, and Cloud's sheets
 yes('a person-only page: the whole content column is handsDeny (header too)', /<View handsDeny=\{denied\} handsSurface=\{denied \? `settings:\$\{section\}` : undefined\} style=\{\{ flex: 1, minWidth: 0 \}\}>\s*<View style=\{\{ height: 48/.test(settingsSrc));
@@ -75,7 +81,19 @@ yes('Settings → AI → Hands is handsDeny never (its levels and its log too)',
     /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<View handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
   yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
   yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
-    /if \(v\[i\] > hands_level_ceiling\(i\)\) return js_throw_code\(c, "hands\.refused", NULL\)/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
+    // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in
+    // the native) and applied by their password on the login screen
+    /"hands\.confirm",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) && !/JS_CFUNC_DEF\("levels"/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+    /static JSValue f_confirm\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+    /if \(on && !hands_qa_mode\(\) && handsgrant_lockable\(\) && !handsgrant_get\(\)->on\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
+  // (option B, 2026-12-02) the in-place password prompt: LordOS's own, never an agent's; the password goes only from
+  // lord.hands.confirmPassword to the root helper's user-verify, which JavaScript can't ask by itself
+  yes('the password prompt is never an agent\'s and black in captures', /export function HandsConfirm\(\) \{[\s\S]*?h\(View, \{ handsDeny: 'never'[\s\S]*?h\(View, \{ protected: true[\s\S]*?h\(TextInput, \{ value: pw, onChange: setPw, secure: true/.test(hj) &&
+    /at\('system', HandsPrompt, HandsApprove, HandsConfirm,/.test(readFileSync(`${root}sdk/index.js`, 'utf8')));
+  yes('typing the password for a change is the person\'s only', /"hands\.confirm", "hands\.confirmPassword",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+    /static JSValue f_confirm_password\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
+  yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && strcmp\(a, "user-verify"\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&
+    !/user-verify/.test(readFileSync(`${root}sdk/hands.jsx`, 'utf8')) && !/user-verify/.test(readFileSync(`${root}apps/settings/AI.jsx`, 'utf8')));
   yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsops.c`, 'utf8')));
 }
 // the person-only controls outside the denied pages and apps (security scan F1, F5)

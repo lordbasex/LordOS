@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "May isa pang dictation na tumatakbo. Ihinto muna iyon.",
   "voice.dictateNoModel": "Kailangan ng dictation ang isang Whisper model: Mga Setting → AI → Tainga",
   "voice.dictateRestricted": "May restriksyong humaharang sa mikropono",
-  "voice.dictateFailed": "Hindi masimulan ang dictation"
+  "voice.dictateFailed": "Hindi masimulan ang dictation",
+  "users.verifyLocked": "Masyadong maraming maling password. Subukang muli mamaya (natitirang segundo: {seconds}).",
+  "users.noPassword": "Walang password ang iyong account, kaya walang magagamit sa pagkumpirma. Maaari lang itong i-on para sa session na ito."
 }

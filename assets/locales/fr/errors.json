@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Une autre dictée est en cours. Arrêtez-la d'abord.",
   "voice.dictateNoModel": "La dictée a besoin d'un modèle Whisper : Réglages → IA → Oreille",
   "voice.dictateRestricted": "Une restriction bloque le microphone",
-  "voice.dictateFailed": "Impossible de démarrer la dictée"
+  "voice.dictateFailed": "Impossible de démarrer la dictée",
+  "users.verifyLocked": "Trop de mots de passe incorrects. Réessayez plus tard (secondes restantes : {seconds}).",
+  "users.noPassword": "Votre compte n’a pas de mot de passe : il n’y a rien pour confirmer. Ceci ne peut être activé que pour cette session."
 }

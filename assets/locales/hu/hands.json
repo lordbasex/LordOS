@@ -26,7 +26,7 @@
   "state.denied": "elutasítva",
   "state.stopped": "leállítva",
   "settings.toggle": "MI-ügynök használhatja ezt a számítógépet",
-  "settings.what": "A Claude Code vagy a Lumo olvashatja az ablakaidat, kattinthat, gépelhet és képernyőképet készíthet, ahogy te tennéd. Minden program előbb megkérdez.",
+  "settings.what": "A Claude Code vagy a Lumo olvashatja az ablakaidat, kattinthat, gépelhet és képernyőképet készíthet, ahogy te tennéd.",
   "settings.session": "Ez a kapcsoló csak erre a munkamenetre szól: kijelentkezéskor újra kikapcsol.",
   "settings.can": "Mit tehet",
   "settings.can1": "Felsorolhatja az ablakaidat, és elolvashatja, mit mutatnak: gombokat, mezőket, menüket és listákat.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Mind",
-  "settings.logYou": "Ön"
+  "settings.logYou": "Ön",
+  "settings.persist": "Ez a kapcsoló bekapcsolva marad, amíg itt ki nem kapcsolod, kijelentkezés, újraindítás vagy leállítás után is.",
+  "settings.paused": "Szünetel ebben a munkamenetben.",
+  "settings.resume": "Visszakapcsolás",
+  "settings.confirmTitle": "Erősítsd meg ezt a módosítást a jelszavaddal",
+  "settings.confirmRefused": "Előbb kattints ide a saját egereddel: egy ügynök nem kérheti ezt a módosítást.",
+  "settings.levelsSession": "A kapcsoló csak erre a munkamenetre érvényes, a szintek nem módosíthatók, és minden program megkérdez, mielőtt csatlakozik.",
+  "settings.tokenHint": "Amíg a kapcsoló be van kapcsolva, a lordos-mcp a fiókodban tárolt kulccsal csatlakozik, és nem kérdez újra. Minden más program minden alkalommal megkérdez, és a(z) „Más programok” szintjét kapja, bármilyen nevet ad meg. A kikapcsolás törli a kulcsot.",
+  "settings.viaToken": "A kulccsal csatlakozott",
+  "settings.viaPrompt": "Te engedélyezted",
+  "settings.viaParent": "indította: {program}",
+  "settings.viaTty": "terminál: {tty}"
 }

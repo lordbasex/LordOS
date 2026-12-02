@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "另一個聽寫正在進行。請先停止它。",
   "voice.dictateNoModel": "聽寫需要一個 Whisper 模型：設定 → AI → 耳朵",
   "voice.dictateRestricted": "某項限制封鎖了麥克風",
-  "voice.dictateFailed": "無法開始聽寫"
+  "voice.dictateFailed": "無法開始聽寫",
+  "users.verifyLocked": "錯誤密碼次數過多。請稍後再試（剩餘秒數：{seconds}）。",
+  "users.noPassword": "你的帳號沒有密碼，因此無法確認。只能在本次工作階段中開啟。"
 }

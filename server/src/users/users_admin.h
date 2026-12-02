@@ -7,6 +7,7 @@
 void users_act_add(const AdminReq *r, const char *arg, size_t len);
 void users_act_del(const AdminReq *r, const char *arg, size_t len);
 void users_act_passwd(const AdminReq *r, const char *arg, size_t len);
+void users_act_verify(const AdminReq *r, const char *arg, size_t len);
 void users_act_admin(const AdminReq *r, const char *arg, size_t len);
 void users_act_avatar(const AdminReq *r, const char *arg, size_t len);
 void users_act_autologin(const AdminReq *r, const char *arg, size_t len);
@@ -23,6 +24,7 @@ int users_check_password(const char *user, const char *pass);
     { "user-add", users_act_add, A_FORK }, \
     { "user-del", users_act_del, A_FORK }, \
     { "user-passwd", users_act_passwd, A_FORK | A_ANYONE }, \
+    { "user-verify", users_act_verify, A_FORK | A_ANYONE }, \
     { "user-admin", users_act_admin, 0 }, \
     { "user-avatar", users_act_avatar, A_FORK | A_ANYONE }, \
     { "user-autologin", users_act_autologin, 0 }, \

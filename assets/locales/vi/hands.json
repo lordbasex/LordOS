@@ -26,7 +26,7 @@
   "state.denied": "đã từ chối",
   "state.stopped": "đã dừng",
   "settings.toggle": "Cho phép tác tử AI dùng máy tính này",
-  "settings.what": "Claude Code hoặc Lumo có thể đọc các cửa sổ của bạn, nhấp, gõ và chụp màn hình, giống như bạn. Mỗi chương trình đều hỏi bạn trước.",
+  "settings.what": "Claude Code hoặc Lumo có thể đọc các cửa sổ của bạn, nhấp, gõ và chụp màn hình, giống như bạn.",
   "settings.session": "Công tắc này chỉ áp dụng cho phiên này: khi bạn đăng xuất, nó sẽ tắt lại.",
   "settings.can": "Những gì nó có thể làm",
   "settings.can1": "Liệt kê các cửa sổ của bạn và đọc nội dung hiển thị: nút, ô nhập, menu và danh sách.",
@@ -94,5 +94,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Tất cả",
-  "settings.logYou": "Bạn"
+  "settings.logYou": "Bạn",
+  "settings.persist": "Tay vẫn bật cho đến khi bạn tắt nó tại đây, kể cả sau khi đăng xuất, khởi động lại hoặc tắt máy.",
+  "settings.paused": "Tay đang tạm dừng trong phiên này.",
+  "settings.resume": "Bật lại",
+  "settings.confirmTitle": "Xác nhận thay đổi này bằng mật khẩu của bạn",
+  "settings.confirmRefused": "Trước tiên hãy nhấp vào đây bằng chuột của chính bạn: tác nhân không thể yêu cầu thay đổi này.",
+  "settings.levelsSession": "Tay chỉ bật cho phiên này, không thể đổi các mức và mỗi chương trình đều hỏi bạn trước khi kết nối.",
+  "settings.tokenHint": "Khi Tay đang bật, lordos-mcp kết nối bằng một khóa lưu trong tài khoản của bạn và bạn không bị hỏi lại. Mọi chương trình khác đều hỏi mỗi lần và nhận mức “Chương trình khác”, dù nó xưng tên gì. Tắt Tay sẽ xóa khóa đó.",
+  "settings.viaToken": "Đã kết nối bằng khóa Tay",
+  "settings.viaPrompt": "Bạn đã cho phép",
+  "settings.viaParent": "khởi chạy bởi {program}",
+  "settings.viaTty": "terminal {tty}"
 }

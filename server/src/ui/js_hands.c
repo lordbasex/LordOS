@@ -24,9 +24,16 @@
  *   lord.hands.cursor(root, ring)  the agent cursor's nodes (sdk/handscursor.js), built once by the shell: lord-server
  *                                  moves them (hands/handscur.h); refused unless they are where the cursor's layer must be
  *
- *   lord.hands.levels(other, claude, lumo)  Settings → AI → Hands: the person's ceiling for each kind of agent
- *                                  ('readonly', 'safe', 'approve', 'full'). Under an agent's input only a change that
- *                                  raises none (hands_native_guard "hands.levels" refuses it before, by name, too)
+ *   lord.hands.confirm(on, other, claude, lumo)  (step 3, hands/handsgrant.h) Settings → AI → Hands: the person asks for
+ *                                  Hands on or off for good and the ceiling of each kind of agent ('readonly', 'safe',
+ *                                  'approve', 'full'). Nothing changes yet: the shell locks the screen and the change is
+ *                                  applied when lord-sessiond says the password was verified there. 0 waiting, -1 a bad
+ *                                  level, -2 no login screen to confirm on, -3 nothing would change. The person's only
+ *                                  (hands_native_guard "hands.confirm", and refused here under an agent's input)
+ *   lord.hands.confirmCancel()     forgets the change that waits
+ *   status().persist               {on, lockable, levels: {other, claude, lumo}, pending: null | {on, levels, left}}
+ *   lord.hands.serve(true) is refused where a login screen can confirm and the grant is off: there Hands is turned on
+ *   only by a confirmed change. serve(false) pauses it for this session (as the panic key does); the grant stays.
  *   lord.hands.approve(id, yes)    the approval prompt's answer (level approve): the person's only, refused like resume
  *   lord.hands.log()               the action log's last lines (hands/handslog.h), oldest first: the person's only
  *   lord.hands.agentOpen()         the agent whose input came last is at level `full` (sdk/focus.js)
@@ -46,6 +53,8 @@
 #include "../hands/handscur.h"
 #include "../hands/handslog.h"
 #include "../hands/handsapp.h"
+#include "../hands/handsgrant.h"
+#include "../admin.h"
 #include "../fsops.h"
 
 #include <stdlib.h>
@@ -69,6 +78,8 @@ static JSValue f_serve(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
             JS_FreeValue(c, v);
         }
     }
+    /* (step 3) where the login screen can confirm a change, serving follows the person's grant: never on without it */
+    if (on && !hands_qa_mode() && handsgrant_lockable() && !handsgrant_get()->on) return js_throw_code(c, "hands.refused", NULL);
     hands_serve(on, ptr, n);
     return JS_UNDEFINED;
 }
@@ -143,11 +154,40 @@ static JSValue f_turn_picture(JSContext *c, JSValueConst t, int argc, JSValueCon
     return o;
 }
 
+static JSValue levels_obj(JSContext *c, const HandsGrant *g) {
+    JSValue l = JS_NewObject(c);
+    JS_SetPropertyStr(c, l, "other", JS_NewString(c, hands_level_word(g->level[HANDS_K_OTHER])));
+    JS_SetPropertyStr(c, l, "claude", JS_NewString(c, hands_level_word(g->level[HANDS_K_CLAUDE])));
+    JS_SetPropertyStr(c, l, "lumo", JS_NewString(c, hands_level_word(g->level[HANDS_K_LUMO])));
+    return l;
+}
+
 static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
+    /* the shell asks this at every start: the folder of the action log, the grant and the token is closed to lord.fs
+     * from then on, wherever it really is (a link on its way out of the home) */
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
+    const HandsGrant *g = handsgrant_get();     /* loads it (and tells hands.c its ceilings) before the status is built */
     char *j = hands_status_json();
     JSValue v = j ? JS_ParseJSON(c, j, strlen(j), "<hands>") : JS_NULL;
     free(j);
+    if (JS_IsObject(v) && !hands_qa_mode()) {
+        JSValue p = JS_NewObject(c);
+        JS_SetPropertyStr(c, p, "on", JS_NewBool(c, g->on && handsgrant_lockable()));
+        JS_SetPropertyStr(c, p, "lockable", JS_NewBool(c, handsgrant_lockable()));
+        JS_SetPropertyStr(c, p, "levels", levels_obj(c, g));
+        HandsGrant w;
+        int left = 0;
+        if (handsgrant_pending(&w, &left)) {
+            JSValue q = JS_NewObject(c);
+            JS_SetPropertyStr(c, q, "on", JS_NewBool(c, w.on));
+            JS_SetPropertyStr(c, q, "levels", levels_obj(c, &w));
+            JS_SetPropertyStr(c, q, "left", JS_NewInt32(c, left));
+            JS_SetPropertyStr(c, p, "pending", q);
+        } else JS_SetPropertyStr(c, p, "pending", JS_NULL);
+        JS_SetPropertyStr(c, v, "persist", p);
+    }
     return v;
 }
 
@@ -175,22 +215,84 @@ static JSValue f_cursor(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     return JS_NewBool(c, handscur_set(root, ring) == 0);
 }
 
-static JSValue f_levels(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+/* (step 3) the person asks for a change of the grant; lord-sessiond's verified password applies it (handsgrant.h) */
+static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    int v[3] = { 0, 0, 0 };
-    for (int i = 0; i < 3 && i < argc; i++) {
-        const char *s = JS_IsString(argv[i]) ? JS_ToCString(c, argv[i]) : NULL;
-        v[i] = s ? hands_level_of(s) : 0;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (hands_qa_mode() || argc < 4) return JS_NewInt32(c, -2);
+    HandsGrant w = { JS_ToBool(c, argv[0]) > 0, { 0, 0, 0 } };
+    static const int at[3] = { HANDS_K_OTHER, HANDS_K_CLAUDE, HANDS_K_LUMO };
+    for (int i = 0; i < 3; i++) {
+        const char *s = JS_IsString(argv[1 + i]) ? JS_ToCString(c, argv[1 + i]) : NULL;
+        w.level[at[i]] = s ? hands_level_of(s) : 0;
         if (s) JS_FreeCString(c, s);
-        if (!v[i]) v[i] = HANDS_L_APPROVE;
     }
-    /* a raise is the person's own (the page is out of every agent's reach): under an agent's input only lower or the same */
-    if (hands_delivering() || hands_agent_owns_input())
-        for (int i = 0; i < 3; i++) if (v[i] > hands_level_ceiling(i)) return js_throw_code(c, "hands.refused", NULL);
-    /* the shell calls this at every start: the action log's folder is closed to lord.fs from then on, wherever it really is */
-    handslog_ensure(fsops_home());
-    fsops_protect_hands(handslog_dir_real());
-    hands_levels(v[HANDS_K_OTHER], v[HANDS_K_CLAUDE], v[HANDS_K_LUMO]);
+    return JS_NewInt32(c, handsgrant_ask(&w));
+}
+
+/* (step 3, the maintainer's option B of 2026-12-02) the in-place password prompt's answer. The person typed their login
+ * password in LordOS's own prompt (system band, protected, handsDeny 'never'); it goes straight to the root helper's
+ * closed action user-verify (admin.c: the socket's argument, never argv or the environment; only yes or no comes back;
+ * the limit on guessing is root's). lord-server keeps no copy: the C string is wiped before this returns. On a yes the
+ * change the person asked for (handsgrant_ask) is applied. One attempt at a time. */
+static int verify_id, no_password;
+int js_hands_no_password(void) { return no_password; }
+
+static JSValue f_confirm_password(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 1 || !JS_IsString(argv[0]) || hands_qa_mode() || verify_id > 0 || !handsgrant_pending(NULL, NULL)) return JS_FALSE;
+    size_t len = 0;
+    const char *pw = JS_ToCStringLen(c, &len, argv[0]);
+    if (!pw) return JS_EXCEPTION;
+    char buf[512];
+    int id = -1;
+    if (len > 0 && len < sizeof buf) {
+        memcpy(buf, pw, len);
+        id = admin_send("user-verify", buf, len);
+        explicit_bzero(buf, sizeof buf);
+    }
+    JS_FreeCString(c, pw);
+    if (id > 0) verify_id = id;
+    return JS_NewBool(c, id > 0);
+}
+
+int js_hands_admin_reply(int id, const char *kind, const char *text) {
+    if (verify_id <= 0 || id != verify_id) return 0;
+    if (!strcmp(kind, "LOG")) return 1;
+    verify_id = 0;
+    const char *word = "failed";
+    long secs = 0;
+    if (!strcmp(kind, "OK")) word = handsgrant_verified() == 1 ? "ok" : "failed";
+    else if (!strncmp(text, "users.wrongPassword", 19)) word = "wrong";
+    else if (!strncmp(text, "users.verifyLocked", 18)) {
+        word = "locked";
+        const char *s = strstr(text, "seconds=");
+        if (s) secs = strtol(s + 8, NULL, 10);
+        if (secs < 0 || secs > 3600) secs = 0;
+    } else if (!strncmp(text, "users.noPassword", 16)) {
+        /* nothing to confirm with: the change is forgotten and this session's Hands is the session's alone */
+        word = "nopassword";
+        no_password = 1;
+        handsgrant_cancel();
+        handsgrant_refresh();
+    } else if (!strncmp(text, "users.rescueBusy", 16)) word = "busy";
+    char j[96];
+    snprintf(j, sizeof j, "{\"t\":\"confirm\",\"result\":\"%s\",\"seconds\":%ld}", word, secs);
+    js_hands_event(j);
+    return 1;
+}
+
+/* (step 3) "Turn back on" after a Stop: the token is taken again. The person's only */
+static JSValue f_unhold(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    return JS_NewBool(c, hands_unhold() == 0);
+}
+
+static JSValue f_confirm_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)c; (void)t; (void)argc; (void)argv;
+    handsgrant_cancel();
     return JS_UNDEFINED;
 }
 
@@ -247,7 +349,10 @@ static JSValue f_app_event(JSContext *c, JSValueConst t, int argc, JSValueConst 
 }
 
 static const JSCFunctionListEntry funcs[] = {
-    JS_CFUNC_DEF("levels", 3, f_levels),
+    JS_CFUNC_DEF("confirm", 4, f_confirm),
+    JS_CFUNC_DEF("confirmCancel", 0, f_confirm_cancel),
+    JS_CFUNC_DEF("confirmPassword", 1, f_confirm_password),
+    JS_CFUNC_DEF("unhold", 0, f_unhold),
     JS_CFUNC_DEF("approve", 2, f_approve),
     JS_CFUNC_DEF("log", 0, f_log),
     JS_CFUNC_DEF("agentOpen", 0, f_agent_open),

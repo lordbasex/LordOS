@@ -26,7 +26,7 @@
   "state.denied": "rədd edilib",
   "state.stopped": "dayandırılıb",
   "settings.toggle": "Süni intellekt agentinin bu kompüterdən istifadə etməsinə icazə ver",
-  "settings.what": "Claude Code və ya Lumo sizin etdiyiniz kimi pəncərələrinizi oxuya, klikləyə, yaza və ekran şəkli çəkə bilər. Hər proqram əvvəlcə sizdən soruşur.",
+  "settings.what": "Claude Code və ya Lumo sizin etdiyiniz kimi pəncərələrinizi oxuya, klikləyə, yaza və ekran şəkli çəkə bilər.",
   "settings.session": "Bu açar yalnız bu seans üçündür: sistemdən çıxanda yenidən sönür.",
   "settings.can": "Nə edə bilər",
   "settings.can1": "Pəncərələrinizi sadalamaq və göstərdiklərini oxumaq: düymələr, sahələr, menyular və siyahılar.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Hamısı",
-  "settings.logYou": "Siz"
+  "settings.logYou": "Siz",
+  "settings.persist": "Əllər burada söndürənədək açıq qalır; sessiyadan çıxsanız, yenidən başlatsanız və ya kompüteri söndürsəniz belə.",
+  "settings.paused": "Əllər bu sessiya üçün dayandırılıb.",
+  "settings.resume": "Yenidən aç",
+  "settings.confirmTitle": "Bu dəyişikliyi parolunuzla təsdiqləyin",
+  "settings.confirmRefused": "Əvvəlcə öz siçanınızla bura klikləyin: agent bu dəyişikliyi istəyə bilməz.",
+  "settings.levelsSession": "Əllər yalnız bu sessiya üçün açıqdır, səviyyələr dəyişdirilə bilməz və hər proqram qoşulmazdan əvvəl sizdən soruşur.",
+  "settings.tokenHint": "Əllər açıq olduqda lordos-mcp hesabınızda saxlanan açarla qoşulur və sizdən yenidən soruşulmur. İstənilən başqa proqram hər dəfə soruşur və hansı adı verməsindən asılı olmayaraq “Digər proqramlar” səviyyəsini alır. Əllər söndürüləndə açar silinir.",
+  "settings.viaToken": "Əllər açarı ilə qoşulub",
+  "settings.viaPrompt": "Siz icazə verdiniz",
+  "settings.viaParent": "başladan: {program}",
+  "settings.viaTty": "terminal {tty}"
 }

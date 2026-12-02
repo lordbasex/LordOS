@@ -523,3 +523,68 @@ export function unionBox(frame, boxes) {
   }
   return [x0, y0, x1 - x0, y1 - y0];
 }
+
+// ---- the persistent grant (docs/HANDS.md "Staying on"; step 3 of the Hands plan) ----
+const GRANT_LEVELS = ['readonly', 'safe', 'approve', 'full'];
+const grantLevel = (v) => (GRANT_LEVELS.includes(v) ? v : 'approve');
+// status().persist (or a change the page built) as the page uses it; anything missing or wrong is the safe default: off,
+// every level 'approve', nowhere to confirm, nothing waiting
+export function grantView(p) {
+  const o = p && typeof p === 'object' ? p : {};
+  const l = o.levels && typeof o.levels === 'object' ? o.levels : {};
+  const q = o.pending && typeof o.pending === 'object' ? o.pending : null;
+  const ql = q && q.levels && typeof q.levels === 'object' ? q.levels : {};
+  return {
+    on: o.on === true,
+    lockable: o.lockable === true,
+    levels: { other: grantLevel(l.other), claude: grantLevel(l.claude), lumo: grantLevel(l.lumo) },
+    pending: q ? { on: q.on === true, levels: { other: grantLevel(ql.other), claude: grantLevel(ql.claude), lumo: grantLevel(ql.lumo) },
+      left: Number.isFinite(q.left) && q.left > 0 ? Math.floor(q.left) : 0 } : null,
+  };
+}
+// what the page's draft would change of the grant: null when nothing, else { on, levels, turnsOn, turnsOff, raises }
+// (raises: some level goes up, which is what the warning is for)
+export function grantChange(persist, draft) {
+  const p = grantView(persist), d = grantView(draft);
+  const same = p.on === d.on && ['other', 'claude', 'lumo'].every((k) => p.levels[k] === d.levels[k]);
+  if (same) return null;
+  const rank = (v) => GRANT_LEVELS.indexOf(v);
+  return { on: d.on, levels: d.levels, turnsOn: d.on && !p.on, turnsOff: !d.on && p.on,
+    raises: ['other', 'claude', 'lumo'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
+}
+// what the password prompt says is being confirmed, one line each: { kind: 'on' } | { kind: 'off' } |
+// { kind: 'level', agent, level } for every ceiling that changes (all three when Hands is being turned on, since they
+// start to apply then); never empty for a real change
+export function confirmLines(persist, pending) {
+  const p = grantView(persist), q = grantView(pending);
+  const out = [];
+  if (q.on && !p.on) out.push({ kind: 'on' });
+  if (!q.on && p.on) out.push({ kind: 'off' });
+  if (q.on) for (const agent of ['claude', 'lumo', 'other']) if (!p.on || q.levels[agent] !== p.levels[agent]) out.push({ kind: 'level', agent, level: q.levels[agent] });
+  return out;
+}
+// the shell starts serving by itself only for a grant that is on, in a session that isn't serving, and not after the
+// person stopped Hands for this session with the panic key or paused it ('panic', 'off')
+// paused(status, stopped): the grant is on but the person stopped the agents (Stop, the panic key, a pause): Settings
+// offers "Turn back on"
+export function grantPaused(status, stopped) {
+  const st = status && typeof status === 'object' ? status : {};
+  if (st.qa || !grantView(st.persist).on) return false;
+  return st.hold === true || (!st.on && (stopped === 'panic' || stopped === 'off'));
+}
+export function shouldServe(status, stopped) {
+  const st = status && typeof status === 'object' ? status : {};
+  if (st.qa || st.on || st.hold === true) return false;      // hold: the person stopped the agents (lord-server's own word)
+  if (stopped === 'panic' || stopped === 'off') return false;
+  return grantView(st.persist).on;
+}
+// "program · started by parent · terminal" for a connection's row, from lord-server's "program=… parent=… tty=…"
+// (handsgrant_peer_line): { program, parent, tty }, each '' when unknown; only [A-Za-z0-9._/-] ever comes through
+export function peerOf(via) {
+  const out = { program: '', parent: '', tty: '' };
+  for (const part of String(via || '').split(' ')) {
+    const m = /^(program|parent|tty)=([A-Za-z0-9._/-]{1,40})$/.exec(part);
+    if (m && m[2] !== '-') out[m[1]] = m[2];
+  }
+  return out;
+}

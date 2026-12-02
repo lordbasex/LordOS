@@ -26,7 +26,7 @@
   "state.denied": "refusé",
   "state.stopped": "arrêté",
   "settings.toggle": "Laisser un agent d’IA utiliser cet ordinateur",
-  "settings.what": "Claude Code ou Lumo peuvent lire vos fenêtres, cliquer, saisir du texte et faire des captures d’écran, comme vous le feriez. Chaque programme vous demande d’abord.",
+  "settings.what": "Claude Code ou Lumo peuvent lire vos fenêtres, cliquer, saisir du texte et faire des captures d’écran, comme vous le feriez.",
   "settings.session": "Ce réglage ne vaut que pour cette session : quand vous vous déconnectez, il se désactive.",
   "settings.can": "Ce qu’il peut faire",
   "settings.can1": "Lister vos fenêtres et lire ce qu’elles affichent : boutons, champs, menus et listes.",
@@ -96,5 +96,16 @@
   "settings.agentClaude": "Claude Code",
   "settings.agentLumo": "Lumo",
   "settings.logAll": "Tous",
-  "settings.logYou": "Vous"
+  "settings.logYou": "Vous",
+  "settings.persist": "Mains reste activé jusqu’à ce que vous le désactiviez ici, même après une déconnexion, un redémarrage ou un arrêt.",
+  "settings.paused": "Mains est en pause pour cette session.",
+  "settings.resume": "Réactiver",
+  "settings.confirmTitle": "Confirmez ce changement avec votre mot de passe",
+  "settings.confirmRefused": "Cliquez d’abord ici avec votre propre souris : un agent ne peut pas demander ce changement.",
+  "settings.levelsSession": "Mains n’est activé que pour cette session, les niveaux ne peuvent pas être modifiés et chaque programme vous demande avant de se connecter.",
+  "settings.tokenHint": "Tant que Mains est activé, lordos-mcp se connecte avec une clé conservée dans votre compte et on ne vous redemande rien. Tout autre programme vous demande à chaque fois et reçoit le niveau de « Autres programmes », quel que soit le nom qu’il donne. Désactiver Mains supprime la clé.",
+  "settings.viaToken": "Connecté avec la clé de Mains",
+  "settings.viaPrompt": "Autorisé par vous",
+  "settings.viaParent": "lancé par {program}",
+  "settings.viaTty": "terminal {tty}"
 }

@@ -35,21 +35,24 @@
 //                     the client gave, "· reported", in a layer of its own below the system band (99.5), built once out
 //                     of React's sight; lord-server moves it from C (server/src/hands/handscur.h). It also tells
 //                     lord-server Settings → AI → Hands → Agent motion and reduce motion.
-// Settings → AI → Hands turns it on for this session (lord.hands.serve; nothing on disk turns it on) and keeps the
-// allowlist the person chose in settings.hands.allow.
+// Settings → AI → Hands turns it on for good (docs/HANDS.md "Staying on"; step 3 of the Hands plan): the person asks for
+// the change (lord.hands.confirm), the screen locks, and their password on the login screen applies it. lord-server keeps
+// the switch, the levels and the token's digest in a file out of lord.fs's reach; the shell only starts serving when it
+// sees the grant on (it holds the allowlist the person chose, settings.hands.allow). Where no login screen can confirm
+// (a session lord-sessiond doesn't drive), Hands is on for the session only, as before.
 import { createElement as h, Fragment, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, screen, hostRoots, instanceOf, overlayTree, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
 import { settings } from './settings.js';
 import { windows, wm, getApp, listApps, windowTitle, appContentNodes } from './windows.js';
-import { textFocusBox } from './components.jsx';
+import { textFocusBox, TextInput } from './components.jsx';
 import { openFileWithApps } from './sysopen.js';
 import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
@@ -72,7 +75,8 @@ export const handsAllowSaved = () => {
   const a = (settings.get().hands || {}).allow;
   return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[A-Za-z0-9._:#@+-]{1,128}$/.test(x)).slice(0, 16) : [];
 };
-// on for this session only: lord-server forgets it at the next login
+// serving in this session: lord-server refuses on where a login screen can confirm and the person's grant is off; off is
+// a pause (the grant stays, and the next session serves again)
 export function setHandsOn(on, allow = handsAllowSaved()) {
   const a = api();
   if (!a) return;
@@ -93,20 +97,49 @@ export function setHandsMotion(m) {
   settings.set((s) => ({ ...s, hands: { ...(s.hands || {}), motion } }));
 }
 // ---- levels (docs/HANDS.md "Levels"; step 2 of the Hands plan) ----
-// The person's ceiling for each kind of agent: 'readonly', 'safe', 'approve' (the default) or 'full'. Kept with the
-// person's settings (settings.json is out of lord.fs's reach) and told to lord-server (lord.hands.levels, refused to an
-// agent's input when it would raise one); a connection may ask for less, never more.
+// The person's ceiling for each kind of agent: 'readonly', 'safe', 'approve' (the default) or 'full'. Part of the
+// persistent grant (lord-server's own file, hands/handsgrant.h), never of settings.json: a change is asked for with
+// confirmHands and applied by the person's password on the login screen. A connection may ask for less, never more.
 export const HANDS_LEVELS = Object.freeze(['readonly', 'safe', 'approve', 'full']);
 export const HANDS_AGENTS = Object.freeze(['claude', 'lumo', 'other']);
-const levelOk = (v) => (HANDS_LEVELS.includes(v) ? v : 'approve');
-export const handsLevelsSaved = () => {
-  const l = (settings.get().hands || {}).levels || {};
-  return { other: levelOk(l.other), claude: levelOk(l.claude), lumo: levelOk(l.lumo) };
-};
-export function setHandsLevel(agent, level) {
-  if (!HANDS_AGENTS.includes(agent) || !HANDS_LEVELS.includes(level)) return;
-  settings.set((st) => ({ ...st, hands: { ...(st.hands || {}), levels: { ...handsLevelsSaved(), [agent]: level } } }));
+// what the page shows and what a change is compared with: status().persist, or the defaults (an older lord-server, the
+// QA desktop): { on, lockable, levels: { other, claude, lumo }, pending: null | { on, levels, left } }
+export const handsPersist = (st = handsStatus.get()) => grantView(st && st.persist);
+// asks lord-server for the change: it waits, and LordOS's own prompt (HandsConfirm, in the system band) asks for the
+// login password that applies it. → 0 waiting (the prompt shows), -1 a bad level, -2 nothing to confirm with here, -3
+// nothing would change, -4 refused (an agent's input)
+export function confirmHands(want) {
+  const a = api();
+  if (!a || typeof a.confirm !== 'function') return -2;
+  const w = grantView(want);
+  let r = -4;
+  try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.lumo); } catch (e) { r = -4; }
+  if (r === 0) handsConfirmResult.set(null);
+  refreshHands();
+  return r;
 }
+// the answer to the password the person typed in the prompt: null (none yet, or a new change), 'checking', or what the
+// root helper said: { result: 'wrong' | 'locked' | 'nopassword' | 'busy' | 'failed', seconds } ('ok' closes the prompt)
+export const handsConfirmResult = createStore(null);
+// the person's password for the change that waits (lord.hands.confirmPassword: the person's only; lord-server hands it
+// to the root helper and keeps nothing). The caller clears its own field at once. → true when it was sent
+export function sendHandsPassword(password) {
+  const a = api();
+  if (!a || typeof a.confirmPassword !== 'function' || typeof password !== 'string' || !password) return false;
+  let sent = false;
+  try { sent = a.confirmPassword(password) === true; } catch (e) { sent = false; }
+  handsConfirmResult.set(sent ? 'checking' : { result: 'refused', seconds: 0 });
+  return sent;
+}
+// "Turn back on" after a Stop, the panic key or a pause (no password: the grant never left): the token is taken again
+// and this session serves. Refused to an agent's input (lord.hands.unhold, lord.hands.serve)
+export function resumeHandsGrant() {
+  const a = api();
+  if (a && typeof a.unhold === 'function') { try { a.unhold(); } catch (e) { /* refused */ } }
+  handsStopped.set(null);
+  setHandsOn(true);
+}
+export function cancelHandsConfirm() { const a = api(); if (a && typeof a.confirmCancel === 'function') { try { a.confirmCancel(); } catch (e) { /* gone */ } } handsConfirmResult.set(null); refreshHands(); }
 // the person's answer to an approval (lord.hands.approve: refused to an agent's input)
 export function approveHands(id, yes) { const a = api(); if (a && typeof a.approve === 'function') { try { a.approve(id, !!yes); } catch (e) { /* refused or gone */ } } refreshHands(); }
 // the action log's last lines, oldest first (lord.hands.log: the person's only), or []
@@ -148,6 +181,12 @@ globalThis.__lordHandsEvent = (json) => {
   try { e = JSON.parse(json); } catch (err) { return; }
   if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window, e.status.grant && e.status.grant.key); handsStatus.set(e.status); }
   else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
+  else if (e.t === 'grant') { if (e.on === true) handsStopped.set(null); refreshHands(); }    // a confirmed change
+  else if (e.t === 'confirm') {             // the root helper's word on the password typed (closed words and a number)
+    const result = ['ok', 'wrong', 'locked', 'nopassword', 'busy', 'failed'].includes(e.result) ? e.result : 'failed';
+    handsConfirmResult.set(result === 'ok' ? null : { result, seconds: Number.isFinite(e.seconds) && e.seconds > 0 ? Math.floor(e.seconds) : 0 });
+    refreshHands();
+  }
   else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z0-9_ -]+$/.test(e.line)) console.log(e.line);   // closed words and numbers (a grant's)
 };
 
@@ -664,6 +703,43 @@ export function HandsPrompt() {
 // reported name and, shown as data in a box, the whole of what it would type or press (lord-server asks only for what
 // fits whole: one clean line; a paste or a click in a terminal is never asked, hands.c hands_approve_askable), how many
 // times (×N) and the app whose window has the keys (the yes is for that window only).
+// The password prompt for a change of Hands' grant (docs/HANDS.md "Staying on"): LordOS's own, in the system band, out
+// of every agent's reach at every level (handsDeny 'never', protected: black in every capture; its field is a password
+// field, so no agent's key or text reaches it). It says exactly what the password confirms. Cancel applies nothing.
+export function HandsConfirm() {
+  const st = useStore(handsStatus);
+  const res = useStore(handsConfirmResult);
+  const [pw, setPw] = useState('');
+  const p = grantView(st && st.persist);
+  const q = p.pending;
+  useEffect(() => { if (!q) setPw(''); }, [!q]);
+  // while a change waits, its time left is read again (it is forgotten after five minutes)
+  useEffect(() => { if (!q) return undefined; const i = setInterval(refreshHands, 5000); return () => clearInterval(i); }, [!q]);
+  if (!q || st.qa) return null;
+  const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
+  const lines = confirmLines(p, q).map((l) => (l.kind === 'on' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.on')}`
+    : l.kind === 'off' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.off')}`
+      : `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : l.agent === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}: ${t(`hands.level.${l.level}`)}`));
+  const busy = res === 'checking';
+  const err = res && typeof res === 'object' ? (res.result === 'wrong' ? t('errors.users.wrongPassword')
+    : res.result === 'locked' ? t('errors.users.verifyLocked', { seconds: res.seconds })
+      : res.result === 'nopassword' ? t('errors.users.noPassword')
+        : res.result === 'busy' ? t('errors.users.rescueBusy')
+          : res.result === 'refused' ? t('hands.settings.confirmRefused') : t('errors.admin.invalidArgument')) : '';
+  const submit = () => { if (busy || !pw) return; const x = pw; setPw(''); sendHandsPassword(x); };
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
+    h(View, { protected: true, style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
+      boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
+      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.settings.confirmTitle')),
+      h(View, { style: { borderRadius: 8, padding: 10, gap: 4, backgroundColor: 'rgba(0,0,0,0.35)' } },
+        lines.map((l, i) => h(Text, { key: i, style: { fontSize: 12, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.4 } }, `• ${l}`))),
+      h(TextInput, { value: pw, onChange: setPw, secure: true, autoFocus: true, placeholder: t('greeter.password'), onSubmit: submit, onCancel: cancelHandsConfirm }),
+      err ? h(Text, { style: { fontSize: 12, color: '#ff6961', textAlign: 'start', lineHeight: 1.4 } }, err) : null,
+      h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
+        h(PromptBtn, { label: t('shell.dialog.cancel'), onClick: cancelHandsConfirm }),
+        h(PromptBtn, { primary: true, label: t('contacts.ok'), onClick: submit }))));
+}
+
 export function HandsApprove() {
   const st = useStore(handsStatus);
   const q = st.approve;
@@ -1109,20 +1185,18 @@ export function HandsCursor() {
     send();
     return () => { live = false; if (timer) clearTimeout(timer); };
   }, [motion]);
-  // the person's level for each kind of agent to lord-server (a raise is refused while an agent owns the input: sent
-  // again until it is taken, as the motion is)
-  const levels = useStore(settings, (x) => { const l = (x.hands || {}).levels || {}; return `${levelOk(l.other)}|${levelOk(l.claude)}|${levelOk(l.lumo)}`; });
+  // (step 3) the person's grant is on: this session serves, with the allowlist the shell holds. Not after the panic key
+  // or a pause in this session (the person turns it back on in Settings, no password: the grant never left)
+  const stopped = useStore(handsStopped);
+  const serveNow = shouldServe(st, stopped);
+  useEffect(() => { refreshHands(); }, []);
   useEffect(() => {
-    const a = api();
-    if (!a || typeof a.levels !== 'function') return undefined;
-    const [o, c, l] = levels.split('|');
-    let timer = 0, live = true;
-    const send = () => {
-      try { a.levels(o, c, l); refreshHands(); } catch (e) { if (live) timer = setTimeout(send, RETRY_MS); }
-    };
-    send();
-    return () => { live = false; if (timer) clearTimeout(timer); };
-  }, [levels]);
+    if (!serveNow) return undefined;
+    // refused while an agent's input came last (hands.serve is the person's): tried again until it is taken
+    setHandsOn(true);
+    const timer = setInterval(() => { if (shouldServe(handsStatus.get(), handsStopped.get())) setHandsOn(true); else clearInterval(timer); }, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [serveNow]);
   const granted = (st.clients || []).filter((c) => c.state === 'granted');
   const who = cut([...new Set(granted.map(clientName))].join(', '), 48);
   const label = t('hands.cursor.label', { client: who });

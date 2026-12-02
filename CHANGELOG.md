@@ -34,6 +34,37 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `handsapp-test` (87 checks, ASan/UBSan), 19 more in `broker-restrict-test`, `hands-event-model-test` (42),
     `mail-hands-events-test` (114, each event also checked against lord-server's table), and scenario 17 of
     `hands_e2e.py` reads Files' `folder-loaded` through the agent's `events`.
+- **Hands stays on until you turn it off, with your password** (step 3 of the maintainer's Hands plan of 2026-12-01;
+  docs/HANDS.md "Staying on"). In development.
+  - **Persistent**: the switch in Settings → AI → Hands now outlives a logout, a restart and a power off. Turning it on,
+    changing a level and turning it off are confirmed with the login password in LordOS's own prompt (system band, black
+    in captures, out of every agent's reach), which says exactly what is being confirmed. A change not confirmed in five
+    minutes is forgotten. Stop and the panic key never need the password.
+  - **A new closed root action, `user-verify`** (approved by the maintainer on 2026-12-02): it answers only whether the
+    argument is the session user's own login password. The user is never an argument, the password travels on the
+    helper's socket (never argv or the environment), is never logged and is wiped. Root keeps the limit on guessing per
+    user: one attempt at a time, 2 s before a wrong answer, 5 wrong in a row lock it for 5 minutes. Only lord-server's C
+    code sends it; `lord.admin.request` refuses it to JavaScript.
+  - **An account without a password** can't keep Hands on: there it is for the session only, as before.
+  - **Settings → Privacy and Settings → Sharing are out at every level** (the maintainer's decision of 2026-12-02): not
+    lent any more, not opened at `full`.
+  - **Token**: turning Hands on issues a key in `~/.local/state/lordos/hands/token` (0600); `lordos-mcp` presents it
+    (`Hello2`) and is granted with no prompt. lord-server keeps only its SHA-256 with the switch and the ceilings in
+    `~/.local/state/lordos/hands/grant`, both out of `lord.fs`'s reach. Turning Hands off deletes the key.
+  - **Who is connected**: only a connection with the token, from the installed `lordos-mcp`, gets the kind its name
+    gives (Claude Code, Lumo). Any other is "other" whatever it calls itself and asks the person. Settings shows, and the
+    action log records, the program, its parent program and its terminal for each connection.
+  - **Levels moved out of settings.json**: they are part of the grant and change only with the password. (They were
+    never in a release, so there is no migration.)
+  - Where nothing can confirm (no root helper, as on a developer's build), Hands is for the session only, as before,
+    with every level at "Ask me".
+  - **Stop stays a kill switch**: after Stop, the panic key, a lock or a pause, the key lets nobody back in silently. A
+    new connection asks you, as "other", until you press "Turn back on" in Settings, allow a prompt, or (after a lock
+    only) unlock the screen with your password. The key also opens nothing in a session where nothing can confirm.
+  - The limit: the key and the grant are files of your own account; a program already running in it can read or rewrite
+    them. docs/HANDS.md says so.
+  - New strings in the 35 languages. Tests: `hands-test` `persistent_grant()`, `verify-limit-test`, `hands_model_test.mjs`,
+    `hands_deny_test.mjs`, `fsops-test`.
 - **Hands: events, so an agent learns what happened without a screenshot** (step 4 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Events"). In development.
   - **A new tool, `events(after, wait, max)`** (bus method `Events`, risk `read`, offered at every level): a window
