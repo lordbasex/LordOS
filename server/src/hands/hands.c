@@ -427,6 +427,8 @@ int hands_native_guard(const char *name) {
         /* (step 3) asking for a change of the persistent grant (on, off, a level): the person's only, and then confirmed
          * with their password on the login screen; forgetting a change that waits (hands.confirmCancel) is never refused */
         "hands.confirm", "hands.confirmPassword",
+        /* a secret field (secret/secfield.h) takes the keyboard for itself: opening one is the person's own doing */
+        "secret.open",
         /* (step 3) taking the hold off after a Stop ("Turn back on"): the person's only, or Stop would be the agent's to undo */
         "hands.unhold",
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since

@@ -52,8 +52,14 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     compared with the installed `lordos-mcp` by device and inode. Settings shows the parent program's whole path.
   - **One limit on guessing**: changing your own password (`user-passwd`) checks the current one under the same count,
     delay and lockout as `user-verify`.
-  - A password's yes applies only the change it was typed for; the grant file is read byte for byte; password bytes are
-    wiped in the helper's buffer and in lord-server once sent.
+  - A password's yes applies only the change it was typed for; the grant file is read byte for byte; the helper wipes
+    its buffer after every request.
+  - **The password never exists in JavaScript**: the prompt's field is a new *secret field* (docs/TEXT-INPUT-SECRET.md).
+    lord-server takes this computer's keys itself into a locked, undumpable buffer; the shell only learns how many
+    characters there are. No native returns the text; it is used once, in C, and wiped (also on Cancel, Escape, the
+    lock, a stop and after five minutes). No copy, selection or paste; keys from an agent, a remote viewer or the test
+    hooks are dropped. `lord.secret` (`open`, `close`, `chars`) and `<SecretField>` in the SDK; other password fields
+    still use `TextInput secure`. Tests: `secfield-test`, `hands_deny_test.mjs`.
   - **Settings → Privacy and Settings → Sharing are out at every level** (the maintainer's decision of 2026-12-02): not
     lent any more, not opened at `full`.
   - **Token**: turning Hands on issues a key in `~/.local/state/lordos/hands/token` (0600); `lordos-mcp` presents it

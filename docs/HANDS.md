@@ -563,14 +563,18 @@ in place** (the maintainer's decision of 2026-12-02):
    an agent's input by name and again in the native; the page is `handsDeny: 'never'`). Nothing changes yet:
    lord-server only remembers what was asked for, for five minutes.
 2. LordOS's own prompt opens in the system band (`sdk/hands.jsx` `HandsConfirm`): `handsDeny: 'never'` and protected,
-   so no level opens it, every capture shows it black, and its field is a password field no agent's key or text
-   reaches. It says exactly what is being confirmed: Hands on or off, and each level that changes, by kind of agent.
-   Cancel applies nothing.
-3. The password goes from the field to `lord.hands.confirmPassword` (the person's only: refused by name and in the
-   native while an agent's input is the last input, so the person clicks it themselves) and from there, in C, straight
-   to the root helper's closed action **`user-verify`** (`server/src/users/users_admin.c`). lord-server wipes its copy
-   before the native returns and keeps nothing; the page's field is emptied at once. JavaScript can't send
-   `user-verify` itself (`lord.admin.request` refuses that one action) and never learns more than the prompt shows.
+   so no level opens it and every capture shows it black. It says exactly what is being confirmed: Hands on or off, and
+   each level that changes, by kind of agent. Cancel applies nothing.
+3. **The password never exists in JavaScript.** The prompt's field is a secret field (docs/TEXT-INPUT-SECRET.md,
+   `server/src/secret/secfield.c`): while it is open lord-server takes this computer's keys itself, before the shell
+   sees them, into a locked page of its own; the shell learns only how many characters there are (for the dots) and
+   that Enter or Escape was pressed. No native returns the text. Keys from an agent, a remote viewer or the test hooks
+   are dropped while it is open, and opening one is refused while an agent's input is the last input. On Enter or OK the
+   shell passes the field's handle to `lord.hands.confirmPassword` (the person's only), which consumes the buffer once,
+   in C: straight to the root helper's closed action **`user-verify`** (`server/src/users/users_admin.c`), then wiped,
+   as it is on Cancel, Escape, the lock, a stop and after five minutes. JavaScript can't send `user-verify` itself
+   (`lord.admin.request` refuses that one action). The buffer is not "encrypted": a key in the same process would be
+   theatre.
 4. `user-verify` answers one question as root: is this the session user's own login password? The user is always the
    account the helper was started for, never an argument; the password is the request's argument on the helper's socket
    (never argv, never the environment), is never logged, and is wiped. It answers yes or no and nothing else, and it
@@ -585,8 +589,7 @@ in place** (the maintainer's decision of 2026-12-02):
 
 The same count guards the other place that tells whether a password is the user's: `user-passwd`'s check of the
 current password goes through the same lock, delay and lockout, so there is one limit on guessing and no second
-oracle. The helper wipes what a request leaves in its read buffer, for every action; lord-server receives the password
-from the shell as bytes (not a string) and wipes them where they are once they are on their way.
+oracle. The helper wipes what a request leaves in its read buffer, for every action.
 
 The earlier design, a trip through the lock screen with lord-sessiond's "password verified" notice applying the change,
 is gone: the in-place prompt covers every session that has the root helper, and a session without it had no login

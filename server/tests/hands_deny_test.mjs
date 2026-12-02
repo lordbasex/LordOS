@@ -88,8 +88,31 @@ yes('Settings → AI → Hands is handsDeny never (its levels and its log too)',
     /if \(on && !hands_qa_mode\(\) && handsgrant_lockable\(\) && !handsgrant_get\(\)->on\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
   // (option B, 2026-12-02) the in-place password prompt: LordOS's own, never an agent's; the password goes only from
   // lord.hands.confirmPassword to the root helper's user-verify, which JavaScript can't ask by itself
-  yes('the password prompt is never an agent\'s and black in captures', /export function HandsConfirm\(\) \{[\s\S]*?h\(View, \{ handsDeny: 'never'[\s\S]*?h\(View, \{ protected: true[\s\S]*?h\(TextInput, \{ value: pw, onChange: setPw, secure: true/.test(hj) &&
+  yes('the password prompt is never an agent\'s and black in captures', /export function HandsConfirm\(\) \{[\s\S]*?h\(View, \{ handsDeny: 'never'[\s\S]*?h\(View, \{ protected: true[\s\S]*?h\(SecretField, \{/.test(hj) &&
     /at\('system', HandsPrompt, HandsApprove, HandsConfirm,/.test(readFileSync(`${root}sdk/index.js`, 'utf8')));
+  // the login password never exists in JavaScript: the prompt has no text field of JS's, the SDK's secret field keeps a
+  // count and a handle only, and lord.secret has no native that returns text
+  {
+    const body = hj.slice(hj.indexOf('export function HandsConfirm()'), hj.indexOf('export function HandsApprove()'));
+    const sf = readFileSync(`${root}sdk/secretfield.jsx`, 'utf8');
+    const js = readFileSync(`${root}server/src/ui/js_secfield.c`, 'utf8');
+    const mainc = readFileSync(`${root}server/src/main.c`, 'utf8');
+    yes('the prompt has no JavaScript text field and no password state', !/TextInput/.test(body) && !/setPw|value: pw|useState\(''\)/.test(body) && !/import \{[^}]*TextInput/.test(hj));
+    yes('the password is sent as the field\'s handle', /a\.confirmPassword\(handle\) === true/.test(hj) && /secfield_take\(h, verify_send, &id\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+      !/JS_ToCString|JS_GetArrayBuffer|JS_GetTypedArrayBuffer/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8').split('static JSValue f_confirm_password')[1].split('\n}')[0]));
+    yes('the SDK\'s secret field holds a count and a handle, never text', /const \[chars, setChars\] = useState\(0\);/.test(sf) && !/\bvalue\b|onChange|clipboard|selection/i.test(sf.replace(/\/\/.*$/gm, '')));
+    yes('lord.secret is open, close and chars: nothing returns what was typed',
+      (js.match(/JS_CFUNC_DEF\("[a-zA-Z]+"/g) || []).join() === 'JS_CFUNC_DEF("open",JS_CFUNC_DEF("close",JS_CFUNC_DEF("chars"' && !/JS_NewString/.test(js));
+    yes('opening a secret field is the person\'s only', /"secret\.open",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
+      /static JSValue f_open\([^)]*\) \{\n    \(void\)t; \(void\)argc; \(void\)argv;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code/.test(js));
+    yes('this computer\'s keys reach a secret field before JavaScript; injected ones are dropped',
+      /if \(pkagent_key\(ev->code, ev->value\)\) break;[^\n]*\n            if \(secfield_key\(ev->code, ev->value\)\) break;[^\n]*\n[\s\S]{0,200}js_key\(ev->code, ev->value\);/.test(mainc) &&
+      /static int prompt_blocks_injected\(int value\) \{ return pkagent_blocks_injected\(value\) \|\| secfield_blocks_injected\(value\); \}/.test(mainc) &&
+      (mainc.match(/prompt_blocks_injected\(/g) || []).length >= 8 && !/[^_]pkagent_blocks_injected\(1\)/.test(mainc.replace(/static int prompt_blocks_injected[^\n]*/, '')));
+    yes('the event to the shell carries a handle, a closed word and a number', /JSValueConst args\[3\] = \{ JS_NewInt32\(ctx, handle\), JS_NewString\(ctx, what\), JS_NewInt32\(ctx, chars > 1024 \? 1024 : \(int\)chars\) \};/.test(readFileSync(`${root}server/src/ui/js.c`, 'utf8')));
+    yes('the lock and the shell\'s end wipe it', (readFileSync(`${root}server/src/remote/mirror.c`, 'utf8').match(/hands_away\(\); secfield_wipe_all\(\);/g) || []).length >= 3 &&
+      /void js_shutdown\(void\) \{\n    secfield_wipe_all\(\);/.test(readFileSync(`${root}server/src/ui/js.c`, 'utf8')));
+  }
   yes('typing the password for a change is the person\'s only', /"hands\.confirm", "hands\.confirmPassword",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
     /static JSValue f_confirm_password\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
   yes('JavaScript can\'t ask the root helper whether a password is right', /admin_known\(a\) && strcmp\(a, "user-verify"\) \? admin_send/.test(readFileSync(`${root}server/src/ui/js_sys.c`, 'utf8')) &&

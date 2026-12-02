@@ -1,0 +1,12 @@
+/* js_secfield.h — lord.secret (see js_secfield.c). */
+#ifndef LORD_UI_JS_SECFIELD_H
+#define LORD_UI_JS_SECFIELD_H
+
+#include "quickjs.h"
+#include <stddef.h>
+
+void js_secfield_register(JSContext *c, JSValue lord);
+/* the field tells the shell (js.c): __lordSecret(handle, what, chars) */
+void js_secfield_event(int handle, const char *what, size_t chars);
+
+#endif

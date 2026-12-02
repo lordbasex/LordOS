@@ -23,6 +23,8 @@
 #include "js_weather.h"
 #include "js_sentinela.h"
 #include "js_hands.h"
+#include "js_secfield.h"
+#include "../secret/secfield.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -1011,6 +1013,7 @@ static void session_context(void) {
     js_hw_register(ctx, lord);         /* lord.display/power/bt/mime/timedate (Settings, src/hw) */
     js_voice_register(ctx, lord);      /* lord.voice: reading text aloud through lord-say (tts/speak.c, docs/VOICE.md) */
     js_sentinela_register(ctx, lord);  /* lord.sentinela: Sentinela's local model engine (llm/engine.c, docs/SENTINELA.md) */
+    js_secfield_register(ctx, lord);     /* lord.secret: a password field typed outside JavaScript (secret/secfield.h) */
     js_hands_register(ctx, lord);      /* lord.hands: an AI agent using the desktop (hands/hands.h, docs/HANDS.md) */
     js_spell_register(ctx, lord);      /* lord.spell: the spell checker through lord-spell (spell/spellsvc.c, docs/SPELLING.md) */
     if (jst_active()) jst_register_main(ctx, lord);    /* a community theme's session: its host's natives (js_theme.c) */
@@ -1364,6 +1367,7 @@ int js_app_recovery(void) {
 }
 
 void js_shutdown(void) {
+    secfield_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
     media_shutdown();                   /* the lord-media helpers belong to this context */
     if (ctx) js_wasm_shutdown(ctx);
     js_sys_fswatch_reset(ctx);          /* lord.fs.watch's watches end with the context that made them */
@@ -1824,6 +1828,16 @@ char *js_hands_app_call(const char *json) {
     JS_FreeValue(ctx, r);
     drain_jobs();
     return out;
+}
+
+/* A secret field (secret/secfield.h): "change" with the number of characters, "submit", "cancel", "closed" →
+ * __lordSecret(handle, what, chars). Never any text. */
+void js_secfield_event(int handle, const char *what, size_t chars) {
+    if (!ctx || !what) return;
+    JSValueConst args[3] = { JS_NewInt32(ctx, handle), JS_NewString(ctx, what), JS_NewInt32(ctx, chars > 1024 ? 1024 : (int)chars) };
+    JS_FreeValue(ctx, call_global("__lordSecret", 3, args));
+    JS_FreeValue(ctx, args[1]);
+    drain_jobs();
 }
 
 /* Hands: the clients changed, a prompt, Stop, a log line → __lordHandsEvent(json) */

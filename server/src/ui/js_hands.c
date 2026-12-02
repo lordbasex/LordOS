@@ -55,6 +55,7 @@
 #include "../hands/handsapp.h"
 #include "../hands/handsgrant.h"
 #include "../admin.h"
+#include "../secret/secfield.h"
 #include "../fsops.h"
 
 #include <stdlib.h>
@@ -222,8 +223,8 @@ static JSValue f_cursor(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 /* (step 3, the maintainer's option B of 2026-12-02) the in-place password prompt's answer. The person typed their login
  * password in LordOS's own prompt (system band, protected, handsDeny 'never'); it goes straight to the root helper's
  * closed action user-verify (admin.c: the socket's argument, never argv or the environment; only yes or no comes back;
- * the limit on guessing is root's). lord-server keeps no copy: the bytes the shell handed over are wiped in place before
- * this returns. One attempt at a time, and a yes applies only the change it was typed for: while an answer is awaited
+ * the limit on guessing is root's). The password never exists in JavaScript: it is typed into a secret field
+ * (secret/secfield.h), a locked page of lord-server's own, and wiped there once it is on its way. One attempt at a time, and a yes applies only the change it was typed for: while an answer is awaited
  * no other change can be asked for or the waiting one forgotten (verify_gen: the change's number, given back to
  * handsgrant_verified). */
 static int verify_id, probe_id, probed, no_password;
@@ -256,28 +257,21 @@ static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_NewInt32(c, handsgrant_ask(&w));
 }
 
-/* lord.hands.confirmPassword(bytes): the password as UTF-8 in an ArrayBuffer or a typed array's buffer, so it can be
- * wiped where it is (a JavaScript string can't be) */
+/* lord.hands.confirmPassword(handle): the handle of the secret field the person typed their password into
+ * (lord.secret.open, secret/secfield.h): its text never was in JavaScript. It is consumed here, once: handed to the
+ * root helper's user-verify and wiped, whatever the helper answers; the handle is dead afterwards. */
+static void verify_send(const char *text, size_t bytes, void *ctx) {
+    int *id = ctx;
+    *id = bytes > 0 && bytes <= 256 && !memchr(text, 0, bytes) ? admin_send("user-verify", text, bytes) : -1;
+}
 static JSValue f_confirm_password(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
-    if (argc < 1 || hands_qa_mode() || verify_id > 0 || !handsgrant_gen()) return JS_FALSE;
-    size_t len = 0, off = 0, blen = 0, per = 0;
-    uint8_t *p = NULL;
-    JSValue ab = JS_GetTypedArrayBuffer(c, argv[0], &off, &blen, &per);
-    if (!JS_IsException(ab)) {
-        size_t all = 0;
-        uint8_t *base = JS_GetArrayBuffer(c, &all, ab);
-        if (base && per == 1 && off + blen <= all) { p = base + off; len = blen; }
-        JS_FreeValue(c, ab);
-    } else {
-        JS_FreeValue(c, JS_GetException(c));
-        p = JS_GetArrayBuffer(c, &len, argv[0]);
-        if (!p) JS_FreeValue(c, JS_GetException(c));
-    }
+    int32_t h = 0;
+    if (argc < 1 || JS_ToInt32(c, &h, argv[0]) || h <= 0) return JS_FALSE;
+    if (hands_qa_mode() || verify_id > 0 || !handsgrant_gen()) { secfield_close(h); return JS_FALSE; }  /* nothing to confirm: wiped all the same */
     int id = -1;
-    if (p && len > 0 && len <= 256 && !memchr(p, 0, len)) id = admin_send("user-verify", (const char *)p, len);
-    if (p && len) explicit_bzero(p, len);
+    secfield_take(h, verify_send, &id);         /* the field is wiped and closed when this returns */
     if (id > 0) { verify_id = id; verify_gen = handsgrant_gen(); }
     return JS_NewBool(c, id > 0);
 }

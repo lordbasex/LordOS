@@ -119,6 +119,8 @@
 #include "hands/handsmark.h"
 #include "hands/handslog.h"
 #include "hands/handsgrant.h"
+#include "secret/secfield.h"
+#include "ui/js_secfield.h"
 #include "fsops.h"
 #include "hands/handscur.h"
 #include "ui/js_hands.h"
@@ -783,11 +785,20 @@ static void keyboards_check(Server *s) {
     if (now != last) { last = now; js_keyboards_event(now); }
 }
 
+/* keys and text that don't come from this computer's keyboards (a remote viewer, the screen-sharing API, the test
+ * hooks, an AI agent) are dropped while a prompt types natively: the authentication agent's (hw/pkagent.c) or a secret
+ * field (secret/secfield.h) */
+static int prompt_blocks_injected(int value) { return pkagent_blocks_injected(value) || secfield_blocks_injected(value); }
+/* the secret field tells the shell what happened, never what was typed */
+static void secfield_event(int handle, const char *what, size_t chars) { js_secfield_event(handle, what, chars); }
+static double secfield_now(void) { return now_ms(); }
+static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now };
+
 static void remote_key(int code, int value) {
     Server *s = remote_server;
     hands_person_input();                   /* a viewer at the remote desktop is a person too (hands.h) */
     if (value == 1) hands_person_press();
-    if (pkagent_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
+    if (prompt_blocks_injected(value)) return;           /* an authentication prompt takes only this computer's keys */
     if (value == 1 && code >= KEY_Q && code <= KEY_M && !remote_typed) { remote_typed = 1; keyboards_check(s); }
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) s->alt = value != 0;
@@ -937,7 +948,7 @@ static void share_text_pump(void) {
         memcpy(t, share_text_buf + share_text_off, n);
         t[n] = 0;
         js_input_flush();
-        if (!pkagent_blocks_injected(1)) js_commit_text(t);
+        if (!prompt_blocks_injected(1)) js_commit_text(t);
         share_text_len = share_text_off = 0;
         return;
     }
@@ -958,7 +969,7 @@ static void share_text_pump(void) {
                 share_key_of(dead, &dcode, &dlv) && share_key_of(base, &code, &lv)) {
                 if (osk_room() < 2) full = 1;   /* both or neither: a dead key alone would change the next letter */
                 else { osk_push(dcode, dlv); osk_push(code, lv); }
-            } else if (!pkagent_blocks_injected(1)) {
+            } else if (!prompt_blocks_injected(1)) {
                 /* no key types it: what came before goes first, then this as an input method's text */
                 js_input_flush();
                 js_commit_text(want);
@@ -984,7 +995,7 @@ static int share_restricted(const char *id) { return restrict_blocks(id, FW_R_NO
  * agent (hands_grant, marked by hands.c for the lent window's agent's calls only; docs/HANDS.md "Preparing a window");
  * any other handsDeny never */
 static int hands_node_place(const Node *n) {
-    if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
+    if (prompt_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
     /* (step 2 of the Hands plan) the connection whose call runs now is at `full`: a person-only surface (handsDeny true or
      * 'person') is its to reach without a lent window. handsDeny 'never' (3: Settings → AI → Hands, the Passwords app, the
      * permission sheets), a protected node and the system band are out at every level. */
@@ -1035,7 +1046,7 @@ static void hands_grant_mark(const int *ids, int n) {
 static int hands_place(double x, double y, int *node) {
     Node *t = ui.root ? hit_test(ui.root, (float)x, (float)y) : NULL;
     *node = t ? t->id : 0;
-    if (!t) return pkagent_blocks_injected(1) ? HANDS_WHY_PROMPT : 0;
+    if (!t) return prompt_blocks_injected(1) ? HANDS_WHY_PROMPT : 0;
     int w = hands_node_place(t);
     if (w) return w;
     /* an isolated app's window: its own handsDeny and protected boxes (BOP_HANDS_MARKS), refused as in the shell's */
@@ -1067,7 +1078,7 @@ static int hands_prompt_up(void) {
     return 0;
 }
 static int hands_keys_place(void) {
-    if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;
+    if (prompt_blocks_injected(1)) return HANDS_WHY_PROMPT;
     if (hands_prompt_up()) return HANDS_WHY_SYSTEM;
     if (wl_has_key_focus()) {
         if (wl_focus_protected()) return HANDS_WHY_PROTECTED;
@@ -1111,7 +1122,7 @@ static void hands_wheel(int dx, int dy) {
 /* one key, as the remote desktop types it: the modifiers' state follows (remote_key) */
 static void hands_keyev(int code, int value) {
     Server *s = remote_server;
-    if (pkagent_blocks_injected(value)) return;
+    if (prompt_blocks_injected(value)) return;
     brokersrv_hands_touch();
     if (code == KEY_LEFTCTRL || code == KEY_RIGHTCTRL) s->ctrl = value != 0;
     if (code == KEY_LEFTALT || code == KEY_RIGHTALT) s->alt = value != 0;
@@ -1835,6 +1846,7 @@ static void on_input(void *ud, const InputDevice *d, const struct input_event *e
             s->buttons[s->nbuttons++] = (ButtonEvent){ ev->value == 1, button, 0 };
         else if (ev->code < BTN_MISC) {
             if (pkagent_key(ev->code, ev->value)) break;   /* before JavaScript, input methods and apps */
+            if (secfield_key(ev->code, ev->value)) break;  /* a secret field: its text never reaches JavaScript (secret/secfield.h) */
             if (keylag_enabled) keylag_rx(ev->value, &ev->time);
             js_key(ev->code, ev->value);
             if (keylag_enabled) keylag_handled();
@@ -3816,6 +3828,7 @@ int main(int argc, char **argv) {
     netrec_init(ok && !s.greeter && session_user != NULL);   /* the Monitor's traffic history (monitor/netrec.c) */
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;
+    secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
     hands_qa_flag_on = hands_qa_flag;
     handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */
@@ -4015,6 +4028,8 @@ int main(int argc, char **argv) {
         tp_tick(now);                       /* touchpad: tocar, arrastrar, inercia (tp/tp.c) */
         {   /* Hands' human mode: a glide, a drag, a scroll's steps, typing; the agent cursor's ripple and fade (handscur.h) */
             hands_tick();
+            secfield_tick();                /* a secret field left open is wiped at its time limit */
+            { double sd = secfield_timeout(); if (sd >= 0 && (delay < 0 || sd < delay)) delay = sd; }
             handscur_keep(hands_acting());
             handscur_tick(now_ms());
             double hd = hands_timeout(), cd = handscur_timeout(now_ms());

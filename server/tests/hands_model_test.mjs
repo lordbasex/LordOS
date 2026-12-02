@@ -344,10 +344,6 @@ yes('the prompt says a program of the account asked', /program running on your a
     eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', lumo: 'full' } }), [{ kind: 'off' }]);
   }
   {
-    const { utf8Bytes } = await import('../../sdk/handsmodel.js');
-    eq('utf8: ASCII, two, three and four byte characters', Array.from(utf8Bytes('aé€😀')), [0x61, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xf0, 0x9f, 0x98, 0x80]);
-    eq('utf8: as the platform encodes', Array.from(utf8Bytes('contraseña ✓ 密码')), Array.from(new TextEncoder().encode('contraseña ✓ 密码')));
-    yes('utf8: empty, and bytes that can be wiped', utf8Bytes('').length === 0 && utf8Bytes('x') instanceof Uint8Array);
     yes('grant: no password and a kept grant are told', grantView({ nopassword: true, stored: true }).nopassword && grantView({ nopassword: true, stored: true }).stored && !grantView({ stored: 1 }).stored);
   }
   eq('peer: lord-server\'s line', peerOf('program=lordos-mcp parent=claude tty=pts/3'), { program: 'lordos-mcp', parent: 'claude', tty: 'pts/3' });

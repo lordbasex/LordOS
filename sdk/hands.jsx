@@ -46,13 +46,14 @@ import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
 import { settings } from './settings.js';
 import { windows, wm, getApp, listApps, windowTitle, appContentNodes } from './windows.js';
-import { textFocusBox, TextInput } from './components.jsx';
+import { textFocusBox } from './components.jsx';
+import { SecretField, closeSecret, forgetSecret } from './secretfield.jsx';
 import { openFileWithApps } from './sysopen.js';
 import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines, utf8Bytes,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
@@ -122,16 +123,14 @@ export function confirmHands(want) {
 // the answer to the password the person typed in the prompt: null (none yet, or a new change), 'checking', or what the
 // root helper said: { result: 'wrong' | 'locked' | 'nopassword' | 'busy' | 'failed', seconds } ('ok' closes the prompt)
 export const handsConfirmResult = createStore(null);
-// the person's password for the change that waits (lord.hands.confirmPassword: the person's only; lord-server hands it
-// to the root helper and keeps nothing). The caller clears its own field at once. → true when it was sent
-export function sendHandsPassword(password) {
+// the person typed their password into a secret field (sdk/secretfield.jsx: its text never was in JavaScript); its
+// handle goes to lord.hands.confirmPassword, which hands the text to the root helper in C and wipes it. → true when sent
+export function sendHandsPassword(handle) {
   const a = api();
-  if (!a || typeof a.confirmPassword !== 'function' || typeof password !== 'string' || !password) return false;
+  if (!a || typeof a.confirmPassword !== 'function' || !(handle > 0)) return false;
   let sent = false;
-  // as bytes: lord-server wipes them where they are once they are on their way to the root helper
-  const bytes = utf8Bytes(password);
-  try { sent = a.confirmPassword(bytes) === true; } catch (e) { sent = false; }
-  bytes.fill(0);
+  try { sent = a.confirmPassword(handle) === true; } catch (e) { sent = false; }
+  forgetSecret(handle);                     // consumed (or wiped) natively either way
   handsConfirmResult.set(sent ? 'checking' : { result: 'refused', seconds: 0 });
   return sent;
 }
@@ -708,40 +707,46 @@ export function HandsPrompt() {
 // fits whole: one clean line; a paste or a click in a terminal is never asked, hands.c hands_approve_askable), how many
 // times (×N) and the app whose window has the keys (the yes is for that window only).
 // The password prompt for a change of Hands' grant (docs/HANDS.md "Staying on"): LordOS's own, in the system band, out
-// of every agent's reach at every level (handsDeny 'never', protected: black in every capture; its field is a password
-// field, so no agent's key or text reaches it). It says exactly what the password confirms. Cancel applies nothing.
+// of every agent's reach at every level (handsDeny 'never', protected: black in every capture). The password is typed
+// into a secret field: lord-server takes the keys itself, and JavaScript only ever knows how many characters there are. It says exactly what the password confirms. Cancel applies nothing.
 export function HandsConfirm() {
   const st = useStore(handsStatus);
   const res = useStore(handsConfirmResult);
-  const [pw, setPw] = useState('');
+  const field = useRef(0);                  // the open secret field's handle (0 none): all this side has of the password
+  const [again, setAgain] = useState(0);
   const p = grantView(st && st.persist);
   const q = p.pending;
-  useEffect(() => { if (!q) setPw(''); }, [!q]);
   // while a change waits, its time left is read again (it is forgotten after five minutes)
   useEffect(() => { if (!q) return undefined; const i = setInterval(refreshHands, 5000); return () => clearInterval(i); }, [!q]);
+  const busy = res === 'checking';
+  // an answer that wasn't a yes: a fresh, empty field for the next try
+  useEffect(() => { if (res && typeof res === 'object' && res.result !== 'refused') setAgain((n) => n + 1); }, [res]);
   if (!q || st.qa) return null;
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const lines = confirmLines(p, q).map((l) => (l.kind === 'on' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.on')}`
     : l.kind === 'off' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.off')}`
       : `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : l.agent === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}: ${t(`hands.level.${l.level}`)}`));
-  const busy = res === 'checking';
   const err = res && typeof res === 'object' ? (res.result === 'wrong' ? t('errors.users.wrongPassword')
     : res.result === 'locked' ? t('errors.users.verifyLocked', { seconds: res.seconds })
       : res.result === 'nopassword' ? t('errors.users.noPassword')
         : res.result === 'busy' ? t('errors.users.rescueBusy')
           : res.result === 'refused' ? t('hands.settings.confirmRefused') : t('errors.admin.invalidArgument')) : '';
-  const submit = () => { if (busy || !pw) return; const x = pw; setPw(''); sendHandsPassword(x); };
+  const submit = (handle = field.current) => { if (busy || !(handle > 0)) return; field.current = 0; sendHandsPassword(handle); };
+  const cancel = () => { const handle = field.current; field.current = 0; if (handle) closeSecret(handle); cancelHandsConfirm(); };
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { protected: true, style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
       h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.settings.confirmTitle')),
       h(View, { style: { borderRadius: 8, padding: 10, gap: 4, backgroundColor: 'rgba(0,0,0,0.35)' } },
         lines.map((l, i) => h(Text, { key: i, style: { fontSize: 12, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.4 } }, `• ${l}`))),
-      h(TextInput, { value: pw, onChange: setPw, secure: true, autoFocus: true, placeholder: t('greeter.password'), onSubmit: submit, onCancel: cancelHandsConfirm }),
+      // the password: typed into lord-server's own buffer, never into JavaScript (sdk/secretfield.jsx). Not while an
+      // answer is awaited: the keyboard is everyone's again until the next try
+      busy ? null : h(SecretField, { again, placeholder: t('greeter.password'), onHandle: (handle) => { field.current = handle; }, onSubmit: submit,
+        onCancel: cancelHandsConfirm, onRefused: () => handsConfirmResult.set({ result: 'refused', seconds: 0 }) }),
       err ? h(Text, { style: { fontSize: 12, color: '#ff6961', textAlign: 'start', lineHeight: 1.4 } }, err) : null,
       h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
-        h(PromptBtn, { label: t('shell.dialog.cancel'), onClick: cancelHandsConfirm }),
-        h(PromptBtn, { primary: true, label: t('contacts.ok'), onClick: submit }))));
+        h(PromptBtn, { label: t('shell.dialog.cancel'), onClick: cancel }),
+        h(PromptBtn, { primary: true, label: t('contacts.ok'), onClick: () => submit() }))));
 }
 
 export function HandsApprove() {

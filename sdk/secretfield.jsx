@@ -1,0 +1,81 @@
+// secretfield.jsx — a password field whose text never exists in JavaScript (docs/TEXT-INPUT-SECRET.md,
+// server/src/secret/secfield.h). While it is open lord-server takes this computer's keys itself, into a locked buffer of
+// its own; this side only draws. It learns how many characters there are (for the dots) and that Enter or Escape was
+// pressed; nothing here, and no native, ever holds or returns what was typed. The text is consumed once, in C, by the
+// native the field was opened for, which is given the field's handle.
+//
+//   openSecret(fn) → handle (> 0) or 0 (refused: an agent's input came last, or no locked memory); fn(what, chars) with
+//                    what 'change' | 'submit' | 'cancel' | 'closed'
+//   closeSecret(handle)     wipes and closes it (Cancel, unmount)
+//   forgetSecret(handle)    the native consumed it: only this side's listener goes
+//   <SecretField onHandle onSubmit onCancel onRefused placeholder again />
+//                    the field as drawn: dots for the characters. onHandle(handle) each time one is open (0 when none);
+//                    onSubmit(handle) on Enter; onCancel() on Escape, or when lord-server closed it (the time limit, the
+//                    lock, a stop); onRefused() when none could be opened; `again` changing opens a fresh one.
+//
+// No selection, copy, cut, drag or paste: there is no text here to act on. Only this computer's keyboards type into it.
+import { createElement as h, useEffect, useRef, useState } from 'react';
+import { View, Text } from '@lordos/runtime';
+
+const listeners = new Map();
+globalThis.__lordSecret = (handle, what, chars) => {
+  const fn = listeners.get(handle);
+  if (fn && typeof what === 'string') fn(what, Number.isFinite(chars) && chars > 0 ? Math.floor(chars) : 0);
+};
+const api = () => (typeof lord !== 'undefined' && lord.secret && typeof lord.secret.open === 'function' ? lord.secret : null);
+
+export function openSecret(fn) {
+  const a = api();
+  if (!a) return 0;
+  let handle = 0;
+  try { handle = a.open(); } catch (e) { handle = 0; }
+  if (!(handle > 0)) return 0;
+  listeners.set(handle, fn);
+  return handle;
+}
+export function closeSecret(handle) {
+  listeners.delete(handle);
+  const a = api();
+  if (a && handle > 0) { try { a.close(handle); } catch (e) { /* gone already */ } }
+}
+export function forgetSecret(handle) { listeners.delete(handle); }
+
+// the dots a count draws (at most what fits a field; the count itself is all this side knows)
+export const secretDots = (chars) => '•'.repeat(Math.max(0, Math.min(Number.isFinite(chars) ? Math.floor(chars) : 0, 64)));
+
+export function SecretField({ onHandle, onSubmit, onCancel, onRefused, placeholder, again = 0, style }) {
+  const [chars, setChars] = useState(0);
+  const [open, setOpen] = useState(false);
+  const cb = useRef({});
+  cb.current = { onHandle, onSubmit, onCancel, onRefused };
+  const cur = useRef(0);
+  const start = () => {
+    if (cur.current) return;
+    const handle = openSecret((what, n) => {
+      if (what === 'change') { setChars(n); return; }
+      if (what === 'submit') { if (cb.current.onSubmit) cb.current.onSubmit(handle); return; }
+      // 'cancel' (Escape) and 'closed' (the time limit, the lock, a stop): lord-server wiped and closed it already
+      listeners.delete(handle);
+      if (cur.current === handle) { cur.current = 0; setOpen(false); setChars(0); if (cb.current.onHandle) cb.current.onHandle(0); }
+      if (cb.current.onCancel) cb.current.onCancel();
+    });
+    cur.current = handle;
+    setOpen(handle > 0);
+    setChars(0);
+    if (cb.current.onHandle) cb.current.onHandle(handle);
+    if (!handle && cb.current.onRefused) cb.current.onRefused();
+  };
+  useEffect(() => {
+    start();
+    return () => { const handle = cur.current; cur.current = 0; if (handle) closeSecret(handle); };
+  }, [again]);
+  // drawn as a password field: protected (black in every capture, nothing in the agent's tree), a text field to assistive
+  // technology with no value. A click opens one again when none is open (it was refused, or the limit closed it).
+  return h(View, { protected: true, accessibilityRole: 'textfield', accessibilityLabel: placeholder || undefined, accessibilityState: { secure: true },
+    onClick: () => { if (!cur.current) start(); },
+    style: [{ height: 30, borderRadius: 8, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.08)',
+      border: `1px solid ${open ? 'rgba(10,132,255,0.9)' : 'rgba(255,255,255,0.2)'}` }, style] },
+  chars ? h(Text, { style: { fontSize: 14, color: '#f5f5f7', letterSpacing: 2 } }, secretDots(chars))
+    : h(Text, { style: { fontSize: 13, color: 'rgba(235,235,245,0.45)', textAlign: 'start' } }, placeholder || ''),
+  open ? h(View, { style: { width: 1, height: 16, marginStart: 2, backgroundColor: '#f5f5f7' } }) : null);
+}
