@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "È in corso un'altra dettatura. Fermala prima.",
   "voice.dictateNoModel": "La dettatura richiede un modello Whisper: Impostazioni → IA → Orecchio",
   "voice.dictateRestricted": "Una restrizione blocca il microfono",
-  "voice.dictateFailed": "Impossibile avviare la dettatura"
+  "voice.dictateFailed": "Impossibile avviare la dettatura",
+  "users.verifyLocked": "Troppe password errate. Riprova più tardi (secondi rimasti: {seconds}).",
+  "users.noPassword": "Il tuo account non ha una password, quindi non c’è nulla con cui confermare. Si può attivare solo per questa sessione."
 }

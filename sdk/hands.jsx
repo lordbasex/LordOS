@@ -46,13 +46,13 @@ import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
 import { settings } from './settings.js';
 import { windows, wm, getApp, listApps, windowTitle, appContentNodes } from './windows.js';
-import { textFocusBox } from './components.jsx';
+import { textFocusBox, TextInput } from './components.jsx';
 import { openFileWithApps } from './sysopen.js';
 import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
 import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
@@ -60,6 +60,9 @@ import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
 import { sound } from './sound.js';
+import { desktopEvents } from './handseventsmodel.js';
+import { notifications } from './notify.js';
+import { windowSheetCount } from './layers.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
 export const handsStatus = createStore({ on: false, qa: false, allow: [], clients: [], events: 0 });
@@ -101,21 +104,41 @@ export const HANDS_AGENTS = Object.freeze(['claude', 'lumo', 'other']);
 // what the page shows and what a change is compared with: status().persist, or the defaults (an older lord-server, the
 // QA desktop): { on, lockable, levels: { other, claude, lumo }, pending: null | { on, levels, left } }
 export const handsPersist = (st = handsStatus.get()) => grantView(st && st.persist);
-// asks lord-server for the change and locks the screen: the password typed there applies it. → 0 waiting (the screen
-// locks), -1 a bad level, -2 no login screen to confirm on, -3 nothing would change, -4 refused (an agent's input)
+// asks lord-server for the change: it waits, and LordOS's own prompt (HandsConfirm, in the system band) asks for the
+// login password that applies it. → 0 waiting (the prompt shows), -1 a bad level, -2 nothing to confirm with here, -3
+// nothing would change, -4 refused (an agent's input)
 export function confirmHands(want) {
   const a = api();
   if (!a || typeof a.confirm !== 'function') return -2;
   const w = grantView(want);
   let r = -4;
   try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.lumo); } catch (e) { r = -4; }
+  if (r === 0) handsConfirmResult.set(null);
   refreshHands();
-  if (r === 0) lockForHandsConfirm();
   return r;
 }
-// the lock screen again while a change waits (the person unlocked without the password, or came back to the page)
-export function lockForHandsConfirm() { try { lord.session.lock(); } catch (e) { /* no login screen after all: the change waits and expires */ } }
-export function cancelHandsConfirm() { const a = api(); if (a && typeof a.confirmCancel === 'function') { try { a.confirmCancel(); } catch (e) { /* gone */ } } refreshHands(); }
+// the answer to the password the person typed in the prompt: null (none yet, or a new change), 'checking', or what the
+// root helper said: { result: 'wrong' | 'locked' | 'nopassword' | 'busy' | 'failed', seconds } ('ok' closes the prompt)
+export const handsConfirmResult = createStore(null);
+// the person's password for the change that waits (lord.hands.confirmPassword: the person's only; lord-server hands it
+// to the root helper and keeps nothing). The caller clears its own field at once. → true when it was sent
+export function sendHandsPassword(password) {
+  const a = api();
+  if (!a || typeof a.confirmPassword !== 'function' || typeof password !== 'string' || !password) return false;
+  let sent = false;
+  try { sent = a.confirmPassword(password) === true; } catch (e) { sent = false; }
+  handsConfirmResult.set(sent ? 'checking' : { result: 'refused', seconds: 0 });
+  return sent;
+}
+// "Turn back on" after a Stop, the panic key or a pause (no password: the grant never left): the token is taken again
+// and this session serves. Refused to an agent's input (lord.hands.unhold, lord.hands.serve)
+export function resumeHandsGrant() {
+  const a = api();
+  if (a && typeof a.unhold === 'function') { try { a.unhold(); } catch (e) { /* refused */ } }
+  handsStopped.set(null);
+  setHandsOn(true);
+}
+export function cancelHandsConfirm() { const a = api(); if (a && typeof a.confirmCancel === 'function') { try { a.confirmCancel(); } catch (e) { /* gone */ } } handsConfirmResult.set(null); refreshHands(); }
 // the person's answer to an approval (lord.hands.approve: refused to an agent's input)
 export function approveHands(id, yes) { const a = api(); if (a && typeof a.approve === 'function') { try { a.approve(id, !!yes); } catch (e) { /* refused or gone */ } } refreshHands(); }
 // the action log's last lines, oldest first (lord.hands.log: the person's only), or []
@@ -155,6 +178,11 @@ globalThis.__lordHandsEvent = (json) => {
   if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window, e.status.grant && e.status.grant.key); handsStatus.set(e.status); }
   else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
   else if (e.t === 'grant') { if (e.on === true) handsStopped.set(null); refreshHands(); }    // a confirmed change
+  else if (e.t === 'confirm') {             // the root helper's word on the password typed (closed words and a number)
+    const result = ['ok', 'wrong', 'locked', 'nopassword', 'busy', 'failed'].includes(e.result) ? e.result : 'failed';
+    handsConfirmResult.set(result === 'ok' ? null : { result, seconds: Number.isFinite(e.seconds) && e.seconds > 0 ? Math.floor(e.seconds) : 0 });
+    refreshHands();
+  }
   else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z0-9_ -]+$/.test(e.line)) console.log(e.line);   // closed words and numbers (a grant's)
 };
 
@@ -326,10 +354,12 @@ const OPS = {
       out.role = d.role;
       out.name = d.name;
       out.terminal = d.terminal;
-      // a click here may run something in a terminal: a Linux terminal emulator's window (its menus are its own), or a
-      // menu or pop-up of a terminal's window (Paste)
+      // a click or a value set here may run something in a terminal: anything in a terminal's window but the terminal
+      // view itself (a Linux emulator's whole surface, whose menus are its own; LordOS Terminal's tabs and "+", its
+      // preferences' "text sent at start", a profile's command), or a menu or pop-up of a terminal's window (Paste)
       const z = placeOf(inst).z;
-      out.termAct = (inst.type === 'surface' && !!win && terminalWindow(win)) || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
+      out.termAct = (!d.terminal && !!win && terminalWindow(win)) || (inst.type === 'surface' && !!win && terminalWindow(win))
+        || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
     }
     return out;
   },
@@ -360,7 +390,7 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '',
+    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '', win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   setvalue(a) {
@@ -660,24 +690,65 @@ export function HandsPrompt() {
         h(PromptBtn, { primary: true, label: t('hands.prompt.allow'), onClick: () => answerHands(c.bus, true) }))));
 }
 
-// Level `approve`: an agent's action that runs code (typing or pasting into a terminal) waits here for the person. In
-// the system band and 'never': no agent reads, clicks or sees it. Every word is LordOS's own; of the agent only its
-// reported name and, shown as data in a box, the first line of what it would type (cleaned and cut by lord-server).
+// Level `approve`: an agent's action that runs code (typing or pressing keys in a terminal) waits here for the person.
+// In the system band and 'never': no agent reads, clicks or sees it. Every word is LordOS's own; of the agent only its
+// reported name and, shown as data in a box, the whole of what it would type or press (lord-server asks only for what
+// fits whole: one clean line; a paste or a click in a terminal is never asked, hands.c hands_approve_askable), how many
+// times (×N) and the app whose window has the keys (the yes is for that window only).
+// The password prompt for a change of Hands' grant (docs/HANDS.md "Staying on"): LordOS's own, in the system band, out
+// of every agent's reach at every level (handsDeny 'never', protected: black in every capture; its field is a password
+// field, so no agent's key or text reaches it). It says exactly what the password confirms. Cancel applies nothing.
+export function HandsConfirm() {
+  const st = useStore(handsStatus);
+  const res = useStore(handsConfirmResult);
+  const [pw, setPw] = useState('');
+  const p = grantView(st && st.persist);
+  const q = p.pending;
+  useEffect(() => { if (!q) setPw(''); }, [!q]);
+  // while a change waits, its time left is read again (it is forgotten after five minutes)
+  useEffect(() => { if (!q) return undefined; const i = setInterval(refreshHands, 5000); return () => clearInterval(i); }, [!q]);
+  if (!q || st.qa) return null;
+  const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
+  const lines = confirmLines(p, q).map((l) => (l.kind === 'on' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.on')}`
+    : l.kind === 'off' ? `${t('hands.settings.toggle')}: ${t('cleaner.prefs.off')}`
+      : `${t(l.agent === 'claude' ? 'hands.settings.agentClaude' : l.agent === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}: ${t(`hands.level.${l.level}`)}`));
+  const busy = res === 'checking';
+  const err = res && typeof res === 'object' ? (res.result === 'wrong' ? t('errors.users.wrongPassword')
+    : res.result === 'locked' ? t('errors.users.verifyLocked', { seconds: res.seconds })
+      : res.result === 'nopassword' ? t('errors.users.noPassword')
+        : res.result === 'busy' ? t('errors.users.rescueBusy')
+          : res.result === 'refused' ? t('hands.settings.confirmRefused') : t('errors.admin.invalidArgument')) : '';
+  const submit = () => { if (busy || !pw) return; const x = pw; setPw(''); sendHandsPassword(x); };
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
+    h(View, { protected: true, style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
+      boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
+      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.settings.confirmTitle')),
+      h(View, { style: { borderRadius: 8, padding: 10, gap: 4, backgroundColor: 'rgba(0,0,0,0.35)' } },
+        lines.map((l, i) => h(Text, { key: i, style: { fontSize: 12, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.4 } }, `• ${l}`))),
+      h(TextInput, { value: pw, onChange: setPw, secure: true, autoFocus: true, placeholder: t('greeter.password'), onSubmit: submit, onCancel: cancelHandsConfirm }),
+      err ? h(Text, { style: { fontSize: 12, color: '#ff6961', textAlign: 'start', lineHeight: 1.4 } }, err) : null,
+      h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
+        h(PromptBtn, { label: t('shell.dialog.cancel'), onClick: cancelHandsConfirm }),
+        h(PromptBtn, { primary: true, label: t('contacts.ok'), onClick: submit }))));
+}
+
 export function HandsApprove() {
   const st = useStore(handsStatus);
   const q = st.approve;
   if (!q || typeof q.id !== 'number') return null;
   const who = clientName((st.clients || []).find((x) => x.bus === q.bus));
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
-  const paste = q.call === 'pointer';
+  const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
       h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.approve.title', { client: who })),
       h(Text, { style: { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 } },
-        t(paste ? 'hands.approve.paste' : 'hands.approve.terminal')),
-      !paste && q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
-        h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}`)) : null,
+        t('hands.approve.terminal')),
+      // the app id of the window with the keys: a word of LordOS's own (logApp), shown as data
+      q.app ? h(Text, { style: { fontSize: 11, fontFamily: 'monospace', color: 'rgba(235,235,245,0.7)', textAlign: 'start', direction: 'ltr' } }, `▸ ${String(q.app).slice(0, 64)}`) : null,
+      q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
+        h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}${times}`)) : null,
       h(Text, { style: { fontSize: 11, color: 'rgba(235,235,245,0.55)', textAlign: 'start' } }, t('hands.approve.note')),
       h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
         h(PromptBtn, { label: t('hands.prompt.deny'), onClick: () => approveHands(q.id, false) }),
@@ -711,6 +782,64 @@ function CursorEye({ hidden, who }) {
     backgroundColor: 'rgba(30,20,40,0.95)', pointerEvents: 'none' } },
   h(Text, { style: { fontSize: 11, color: '#ffffff', textAlign: 'start', lineHeight: 1.3 } }, label)) : null);
 }
+
+// ---- the desktop's events (docs/HANDS.md "Events"; step 4 of the Hands plan) ----
+// While Hands is on and an agent is connected, the shell looks at what it already knows of the desktop (the windows as
+// windows_context lists them, how many dialogs and sheets each has, a system prompt, the banners on screen) and tells
+// lord-server what changed, as closed words (sdk/handseventsmodel.js). Never a title or a text; a person-only or
+// protected window only opens, closes and takes the focus. Nothing is looked at while Hands is off.
+const EVENTS_LOOK_MS = 300;
+const guardedDialog = (d) => {
+  const n = d && d.node;
+  if (!n || n.deleted) return false;
+  return !!(own(n.props, 'handsDeny') || own(n.props, 'protected'));
+};
+function eventsLook() {
+  const front = frontWindow();
+  const dl = dialogStack.get();
+  const st = handsStatus.get();
+  return {
+    windows: windows.get().map((w) => {
+      const app = appOfWindow(w);
+      const mine = dl.filter((d) => d.win === w.id);
+      let sheetCount = 0;
+      try { sheetCount = wm.sheetNodes(w.id).length + windowSheetCount(w.id); } catch (e) { sheetCount = 0; }
+      return { id: w.id, app, focused: w.id === front, minimized: !!w.minimized, kind: kindOf(w), quiet: !!appDenied(app) || !!w.protected,
+        dialogs: mine.length, guarded: mine.some(guardedDialog), sheets: sheetCount };
+    }),
+    desktopDialogs: dl.filter((d) => d.win === null).length,
+    prompt: hostRoots().some((r) => (r.z === 100 || r.z === 120) && r.node && !!r.node.first),
+    notes: notifications.get().map((n) => ({ id: n.id, app: n.app })),
+    noApp: !(Array.isArray(st.allow) && st.allow.length),
+  };
+}
+let eventsPrev = null, eventsTimer = null, eventsUnsub = [];
+function eventsTick() {
+  const a = api();
+  if (!a || typeof a.event !== 'function') return;
+  let next;
+  try { next = eventsLook(); } catch (e) { return; }
+  const list = desktopEvents(eventsPrev, next);
+  eventsPrev = next;
+  for (const e of list) { try { a.event(e.kind, e.detail || '', e.app || '', e.win || ''); } catch (err) { /* an older lord-server */ } }
+}
+function eventsWatch() {
+  const st = handsStatus.get();
+  const want = !!st.on && (st.clients || []).some((c) => c.state === 'granted');
+  if (want && !eventsTimer) {
+    eventsPrev = null;
+    eventsTick();                       // the first look: what is there now is not news
+    eventsTimer = setInterval(eventsTick, EVENTS_LOOK_MS);
+    eventsUnsub = [windows.subscribe(eventsTick), dialogStack.subscribe(eventsTick), notifications.subscribe(eventsTick)];
+  } else if (!want && eventsTimer) {
+    clearInterval(eventsTimer);
+    eventsTimer = null;
+    for (const u of eventsUnsub) { try { u(); } catch (e) { /* gone */ } }
+    eventsUnsub = [];
+    eventsPrev = null;
+  }
+}
+handsStatus.subscribe(eventsWatch);
 
 // one pill at the top of every display while an agent is connected and granted (with the lent window, if any: whose,
 // how long, Take back and +15 min); a card of its own while the agent has handed the turn to the person. Its eye hides

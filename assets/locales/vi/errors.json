@@ -1004,5 +1004,7 @@
   "voice.dictateBusy": "Một lần đọc chính tả khác đang chạy. Hãy dừng nó trước.",
   "voice.dictateNoModel": "Đọc chính tả cần một mô hình Whisper: Cài đặt → AI → Tai",
   "voice.dictateRestricted": "Một hạn chế đang chặn micrô",
-  "voice.dictateFailed": "Không thể bắt đầu đọc chính tả"
+  "voice.dictateFailed": "Không thể bắt đầu đọc chính tả",
+  "users.verifyLocked": "Quá nhiều mật khẩu sai. Hãy thử lại sau (số giây còn lại: {seconds}).",
+  "users.noPassword": "Tài khoản của bạn không có mật khẩu nên không có gì để xác nhận. Chỉ có thể bật tính năng này cho phiên này."
 }

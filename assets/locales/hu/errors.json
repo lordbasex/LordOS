@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Egy másik diktálás folyamatban van. Előbb állítsd le.",
   "voice.dictateNoModel": "A diktáláshoz Whisper-modell kell: Beállítások → MI → Fül",
   "voice.dictateRestricted": "Egy korlátozás letiltja a mikrofont",
-  "voice.dictateFailed": "Nem sikerült elindítani a diktálást"
+  "voice.dictateFailed": "Nem sikerült elindítani a diktálást",
+  "users.verifyLocked": "Túl sok hibás jelszó. Próbáld újra később (hátralévő másodpercek: {seconds}).",
+  "users.noPassword": "A fiókodnak nincs jelszava, így nincs mivel megerősíteni. Ez csak erre a munkamenetre kapcsolható be."
 }

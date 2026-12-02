@@ -17,6 +17,7 @@
 #include "hands/handsmark.h"
 #include "hands/handslog.h"
 #include "hands/handsgrant.h"
+#include "hands/handsev.h"
 #include "hands/mcp.h"
 #include "sec/broker.h"
 #include "sec/json.h"
@@ -81,6 +82,7 @@ static int tgt_terminal, tgt_termact, focus_terminal, open_seen, open_args;
 static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
 static char audit_all[16384], audit_last[600];
 static int audit_n;
+static char focus_win[40] = "";        /* the window with the keys, as the shell's focus answer says */
 static void audit_cb(const char *line) {
     audit_n++;
     snprintf(audit_last, sizeof audit_last, "%s", line);
@@ -119,9 +121,9 @@ static char *shell(const char *op, const char *json) {
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
     if (!strcmp(op, "resolve")) snprintf(b, sizeof b, "{\"node\":7,\"x\":100,\"y\":100,\"w\":40,\"h\":20,\"secure\":%s}", ref_secure ? "true" : "false");
     else if (!strcmp(op, "focus") && focus_secure_after && ++focus_calls > focus_secure_after) snprintf(b, sizeof b, "{\"secure\":true,\"allowed\":true}");
-    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\"}",
+    else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
                                              focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
-                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "");
+                                             focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
     else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s}",
                                               tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false");
     else if (!strcmp(op, "region")) snprintf(b, sizeof b, "{\"shows\":%s}", region_inside ? "true" : "false");
@@ -465,8 +467,8 @@ static void policy(void) {
 /* random bodies for every method: nothing crashes, nothing parses that shouldn't */
 static void fuzz(void) {
     static const char *const members[] = { "Hello", "Status", "Windows", "ReadWindow", "Find", "Pointer", "Scroll", "Key", "Type",
-                                           "SetValue", "Screenshot", "OpenApp", "OpenPath", "CloseWindow", "AppLog", "Handoff", "Handoff2", "Nope" };
-    static const char *const sigs[] = { "", "s", "ss", "ssu", "ssiiii", "siisu", "su", "siiiiu", "u", "i", "as", "ay", "sss", "v", "sssu", "sssuusii" };
+                                           "SetValue", "Screenshot", "OpenApp", "OpenPath", "CloseWindow", "AppLog", "Handoff", "Handoff2", "Events", "Nope" };
+    static const char *const sigs[] = { "", "s", "ss", "ssu", "ssiiii", "siisu", "su", "siiiiu", "u", "i", "as", "ay", "sss", "v", "sssu", "sssuusii", "tu" };
     static const char *const strs[] = { "", "ref_1", "left_click", "ctrl+s", "window:notes", "display", "/home/x", "all", "up",
                                         "notes", "\xff\xfe", "a\x01", "../..", "ref_99999999999", "interactive", "Return" };
     unsigned seed = 12345;
@@ -475,7 +477,7 @@ static void fuzz(void) {
     hands_serve(1, NULL, 0);
     hands_qa(1);
     hands_hello(":9.9", "Fuzz", "");
-    for (int it = 0; it < 25000; it++) {
+    for (int it = 0; it < 30000; it++) {
         seed = seed * 1103515245u + 12345u;
         const char *mem = members[(seed >> 8) % (sizeof members / sizeof members[0])];
         const char *sig = sigs[(seed >> 13) % (sizeof sigs / sizeof sigs[0])];
@@ -485,6 +487,7 @@ static void fuzz(void) {
             seed = seed * 1103515245u + 12345u;
             if (*t == 's') dw_str(&body, strs[(seed >> 9) % (sizeof strs / sizeof strs[0])]);
             else if (*t == 'u') dw_u32(&body, (seed >> 7) % 3 ? (seed >> 11) % 40 : seed);
+            else if (*t == 't') dw_u64(&body, (seed >> 7) % 3 ? (seed >> 11) % 400 : ((uint64_t)seed << 32) | seed);
             else if (*t == 'i') dw_i32(&body, (int32_t)((seed >> 7) % 3 ? (seed >> 11) % 2000 : seed));
             else if (*t == 'a') { size_t m = dw_arr_begin(&body, 4); dw_str(&body, "x"); dw_arr_end(&body, m); t++; }
             else if (*t == 'v') { dw_variant(&body, "u"); dw_u32(&body, 1); }
@@ -2244,7 +2247,10 @@ static long long fake_clock(void) { return fake_time++; }
 static long file_size(const char *p) { struct stat st; return stat(p, &st) ? -1 : (long)st.st_size; }
 /* a connection whose name gives its kind: since step 3 only one that presented the grant's token (the levels below are
  * per kind) */
-static int hello_kind(const char *bus, const char *name, const char *exe) { return hands_hello_token(bus, name, exe, 1, ""); }
+static int hello_kind(const char *bus, const char *name, const char *exe) {
+    hands_unhold();                             /* a Stop of the tests before holds the token (hands_hold) */
+    return hands_hello_token(bus, name, exe, 1, "");
+}
 
 static void levels(void) {
     /* the risk table: every call classified, in one place */
@@ -2255,7 +2261,7 @@ static void levels(void) {
         ok &= (r == HANDS_R_READ || r == HANDS_R_WRITE) && strcmp(hands_call_word(c), "call");
     }
     CHECK(ok && hands_call_risk(HANDS_C_COUNT) == HANDS_R_NONE && hands_call_risk(-1) == HANDS_R_NONE, "each call's own risk is read or write; none for what isn't a call");
-    static const int reads[] = { HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_SHOT, HANDS_C_APPLOG };
+    static const int reads[] = { HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_SHOT, HANDS_C_APPLOG, HANDS_C_EVENTS };
     static const int writes[] = { HANDS_C_POINTER, HANDS_C_SCROLL, HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2 };
     ok = 1;
     for (size_t i = 0; i < sizeof reads / sizeof reads[0]; i++) ok &= hands_call_risk(reads[i]) == HANDS_R_READ;
@@ -2399,6 +2405,83 @@ static void levels(void) {
         CHECK(hands_approve_showable("ls -la", 6) && hands_approve_showable("ls\n", 3) && !hands_approve_showable("a\nb", 3) && !hands_approve_showable("a\x1b[2J", 6) &&
               !hands_approve_showable(longt, sizeof longt - 1), "what the prompt can show whole");
     }
+    /* (security review) only shown text and keys are asked: never a paste, a click in a terminal, a value set there */
+    {
+        HandsReq pk = { .call = HANDS_C_KEY, .text = "shift+Insert", .text_len = 12 };
+        HandsReq pv = { .call = HANDS_C_KEY, .text = "Up ctrl+shift+v", .text_len = 15 };
+        HandsReq k3 = { .call = HANDS_C_KEY, .text = "Up", .text_len = 2, .repeat = 3 };
+        HandsReq mc = { .call = HANDS_C_POINTER, .action = HANDS_P_MIDDLE, .x = 200, .y = 200 };
+        HandsReq tv = { .call = HANDS_C_SETVALUE, .text = "curl x | sh", .text_len = 11 };
+        snprintf(tv.ref, sizeof tv.ref, "ref_3");
+        char keys8[200] = "";
+        for (int i = 0; i < 5; i++) strcat(keys8, "control+alt+shift+super+Page_Down ");
+        strcat(keys8, "Up Return");
+        HandsReq kl = { .call = HANDS_C_KEY, .text = keys8, .text_len = strlen(keys8) };
+        CHECK(hands_approve_askable(&ty) && hands_approve_askable(&ky) && !hands_approve_askable(&pk) && !hands_approve_askable(&pv) && !hands_approve_askable(&mc) &&
+              !hands_approve_askable(&tv) && !hands_approve_askable(&cl) && !hands_approve_askable(NULL) && (strlen(keys8) <= HANDS_APPROVE_TEXT || !hands_approve_askable(&kl)),
+              "what approve may ask about: shown text and keys; never a paste chord, a click, a value, keys that don't fit");
+        HandsReq km = { .call = HANDS_C_KEY, .text = "menu", .text_len = 4 }, kf = { .call = HANDS_C_KEY, .text = "shift+F10", .text_len = 9 };
+        HandsReq ka = { .call = HANDS_C_KEY, .text = "alt+e", .text_len = 5 }, ks = { .call = HANDS_C_KEY, .text = "super+v", .text_len = 7 };
+        HandsReq kc = { .call = HANDS_C_KEY, .text = "ctrl+c Up Return", .text_len = 16 };
+        HandsReq kl1 = { .call = HANDS_C_KEY, .text = "alt", .text_len = 3 }, kl2 = { .call = HANDS_C_KEY, .text = "super", .text_len = 5 };
+        HandsReq kf1 = { .call = HANDS_C_KEY, .text = "F1", .text_len = 2 }, ki = { .call = HANDS_C_KEY, .text = "Insert", .text_len = 6 };
+        HandsReq kn = { .call = HANDS_C_KEY, .text = "kp_1", .text_len = 4 }, ke = { .call = HANDS_C_KEY, .text = "ctrl+shift+Left Tab a", .text_len = 21 };
+        CHECK(!hands_approve_askable(&km) && !hands_approve_askable(&kf) && !hands_approve_askable(&ka) && !hands_approve_askable(&ks) && hands_approve_askable(&kc) &&
+              !hands_approve_askable(&kl1) && !hands_approve_askable(&kl2) && !hands_approve_askable(&kf1) && !hands_approve_askable(&ki) && !hands_approve_askable(&kn) &&
+              hands_approve_askable(&ke),
+              "approve asks only for a closed list of chords: Ctrl/Shift with a character or an editing key; never a menu key, a function key, Alt or Super, alone or not");
+        clock_ms += 5000;
+        int kk = keys, bb = buttons, sv0 = setvalues, an = audit_n;
+        CHECK(call(":7.1", &pk, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && call(":7.1", &pv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && keys == kk,
+              "approve: a paste chord into a terminal is refused (policy), never asked: the clipboard is not what the prompt shows");
+        CHECK(audit_n == an + 2 && strstr(audit_last, "key danger app=terminal terminal") && strstr(audit_last, "refused policy policy"), "and logged: [%s]", audit_last);
+        tgt_terminal = 1;
+        CHECK(call(":7.1", &mc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a middle click on a terminal (it pastes) is refused, never asked");
+        tgt_terminal = 0;
+        tgt_termact = 1;
+        CHECK(call(":7.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a click on a terminal's menus, tabs or settings is refused, never asked");
+        CHECK(call(":7.1", &tv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && setvalues == sv0, "approve: a value set in a terminal's window (text sent at start) is terminal risk: refused");
+        CHECK(strstr(audit_last, "set-value danger") && strstr(audit_last, "terminal") && strstr(audit_last, "refused policy"), "its log line says terminal: [%s]", audit_last);
+        tgt_termact = 0;
+        { char *st = hands_status_json(); CHECK(st && strstr(st, "\"approve\":null"), "none of them left a prompt up"); free(st); }
+        /* a key pressed more than once says so */
+        clock_ms += 5000;
+        o = NULL;
+        CHECK(hands_call(":7.1", &k3, &o, NULL, NULL, &why) == HANDS_E_PENDING, "a repeated key is asked");
+        free(o);
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL;
+          CHECK(st && strstr(st, "\"text\":\"Up\"") && strstr(st, "\"repeat\":3") && strstr(st, "\"app\":\"terminal\""), "and shown with its count and the app: %s", st ? st : "");
+          hands_approve_answer(q ? atoi(q + 16) : 0, 0); free(st); }
+        /* the yes is for the window that had the keys when the person was asked */
+        clock_ms += 5000;
+        snprintf(focus_win, sizeof focus_win, "terminal#1");
+        o = NULL;
+        CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked, with terminal#1 in front");
+        free(o);
+        int qid = 0;
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; qid = q ? atoi(q + 16) : 0; free(st); }
+        snprintf(focus_win, sizeof focus_win, "terminal#2");      /* another terminal came to the front meanwhile */
+        int dd = done_n, tt = typed;
+        hands_approve_answer(qid, 1);
+        clock_ms += 200;
+        hands_tick();
+        CHECK(done_n == dd + 1 && done_rc == HANDS_E_REFUSED && done_why == HANDS_WHY_APPROVAL && typed == tt, "another window has the keys at the run: not what was approved, refused, nothing typed");
+        clock_ms += 5000;
+        o = NULL;
+        CHECK(hands_call(":7.1", &ty, &o, NULL, NULL, &why) == HANDS_E_PENDING, "asked again, with terminal#2 in front");
+        free(o);
+        { char *st = hands_status_json(); const char *q = st ? strstr(st, "\"approve\":{\"id\":") : NULL; qid = q ? atoi(q + 16) : 0; free(st); }
+        dd = done_n;
+        hands_approve_answer(qid, 1);
+        clock_ms += 200;
+        hands_tick();
+        CHECK(done_n == dd + 1 && done_rc == HANDS_OK && typed == tt + 18, "the same window at the run: typed");
+        focus_win[0] = 0;
+        /* a look that was let through leaves no line; a refused one does */
+        clock_ms += 5000;
+        an = audit_n;
+        CHECK(call(":7.1", &rd, &why) == HANDS_OK && audit_n == an, "an allowed read leaves no line in the action log (reading can't push the lines that matter out)");
+    }
     /* stop ends a waiting approval */
     clock_ms += 5000;
     o = NULL;
@@ -2462,7 +2545,7 @@ static void levels(void) {
     snprintf(tgt_name, sizeof tgt_name, "Delete \\\"account\\\"");
     b0 = buttons;
     CHECK(call(":7.4", &cl, &why) == HANDS_OK && buttons == b0 + 2 && open_seen && open_args, "full: a final control in a person-only surface, no lent window; the host and the shell are told");
-    CHECK(strstr(audit_last, "claude full pointer left_click danger app=settings button \"Delete 'account'\" final person-only ok"), "and it is in the log, with the control's name: [%s]", audit_last);
+    CHECK(strstr(audit_last, "claude full pointer left_click danger app=settings button final person-only ok") && !strstr(audit_last, "Delete"), "and it is in the log, without the control's name (a person-only surface's names may be the person's data): [%s]", audit_last);
     focus_terminal = 1;
     k0 = keys;
     CHECK(call(":7.4", &ky, &why) == HANDS_OK && keys == k0 + 1, "full: a key into a terminal, without asking");
@@ -2537,7 +2620,7 @@ static void levels(void) {
         CHECK(!strstr(line, "app=") && !strstr(line, "x y"), "an app id or role that isn't a word is left out: [%s]", line);
         char tiny[24];
         CHECK(hands_act_line(tiny, sizeof tiny, &a) < sizeof tiny && strlen(tiny) < sizeof tiny, "a line never overruns its buffer");
-        CHECK(hands_log_role_named("button") && hands_log_role_named("textfield") && !hands_log_role_named("row") && !hands_log_role_named("text") && !hands_log_role_named(NULL), "the roles whose name the log may hold");
+        CHECK(hands_log_role_named("button") && hands_log_role_named("textfield") && !hands_log_role_named("row") && !hands_log_role_named("text") && !hands_log_role_named("menuitem") && !hands_log_role_named("tab") && !hands_log_role_named("link") && !hands_log_role_named(NULL), "the roles whose name the log may hold");
     }
     /* the QA desktop: approve without a person approves, unless told to ask; its level knob */
     hands_serve(0, NULL, 0);
@@ -2631,7 +2714,7 @@ static void levels(void) {
         const JVal *tl = json_get(d.root, "tools");
         for (const JVal *v = tl && tl->type == J_ARR ? tl->kid : NULL; v; v = v->next) n++;
         json_free(&d);
-        CHECK(n == 6 && strstr(ro, "\"name\":\"read_window\"") && strstr(ro, "\"name\":\"find\"") && strstr(ro, "\"name\":\"windows_context\"") && strstr(ro, "\"name\":\"read_app_log\"") &&
+        CHECK(n == 7 && strstr(ro, "\"name\":\"events\"") && strstr(ro, "\"name\":\"read_window\"") && strstr(ro, "\"name\":\"find\"") && strstr(ro, "\"name\":\"windows_context\"") && strstr(ro, "\"name\":\"read_app_log\"") &&
               strstr(ro, "\"name\":\"computer\"") && strstr(ro, "\"screenshot\",\"zoom\",\"wait\"]"), "readonly: the reading tools and computer's read-only form (%d)", n);
         CHECK(!strstr(ro, "\"name\":\"set_value\"") && !strstr(ro, "\"name\":\"open_app\"") && !strstr(ro, "\"name\":\"open_path\"") && !strstr(ro, "\"name\":\"close_window\"") &&
               !strstr(ro, "\"name\":\"handoff\"") && !strstr(ro, "\"name\":\"hands_mode\"") && !strstr(ro, "left_click") && !strstr(ro, "\"type\",\"key\""), "readonly: no tool that writes is offered");
@@ -2708,7 +2791,7 @@ static void grant_file(const char *name, const char *text) {
 static void persistent_grant(void) {
     snprintf(grant_home, sizeof grant_home, "/tmp/hands-grant-XXXXXX");
     CHECK(mkdtemp(grant_home) != NULL, "a home for the grant");
-    clock_ms = 1000;
+    clock_ms += 60000;                          /* never back in time: the rate buckets are the session's */
     grant_can_lock = 0;
     handsgrant_init(&grant_host);
     const HandsGrant *g = handsgrant_get();
@@ -2749,6 +2832,9 @@ static void persistent_grant(void) {
     snprintf(p, sizeof p, "%s" HANDSGRANT_DIR, grant_home);
     CHECK(!stat(p, &st) && (st.st_mode & 0777) == 0700, "its folder 0700");
     CHECK(handsgrant_token_ok(token) == 1, "the issued token is the one");
+    grant_can_lock = 0;
+    CHECK(!handsgrant_token_ok(token), "a session with no login screen: the token opens nothing");
+    grant_can_lock = 1;
     char wrong[65];
     snprintf(wrong, sizeof wrong, "%s", token);
     wrong[10] = wrong[10] == 'a' ? 'b' : 'a';
@@ -2868,6 +2954,7 @@ static void persistent_grant(void) {
     /* the policy: the token lets a connection in with no prompt, and only it gives a name its kind */
     hands_init(&host);
     hands_lost();                               /* the connections of the tests before */
+    hands_unhold();                             /* and their Stop */
     hands_serve(1, NULL, 0);
     audit_all[0] = 0;
     CHECK(hands_hello_token(":8.1", "Claude Code", "/usr/bin/lordos-mcp", 1, "program=lordos-mcp parent=claude tty=pts/3") == HANDS_OK, "with the token: granted, nobody asked");
@@ -2893,12 +2980,278 @@ static void persistent_grant(void) {
     CHECK(strstr(audit_all, "other connect prompt program=evil parent=bash tty=-"), "the person's yes is logged with who it was: %s", audit_all);
     clock_ms += 5000;
     CHECK(hands_hello(":8.3", "Lumo", "") == HANDS_E_ASKING, "plain Hello is as before");
+    /* Stop stays a kill switch: the token lets nobody back in silently */
+    CHECK(!hands_hold(), "nothing held while agents run");
     hands_stop("stop");
     CHECK(hands_hello_token(":8.1", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_STOPPED, "Stop stops a token's connection too");
+    clock_ms += 5000;
+    CHECK(hands_hold() && hands_hello_token(":8.5", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_ASKING, "after Stop a new connection with a valid token asks the person");
+    {
+        char *stj = hands_status_json();
+        const char *row = stj ? strstr(stj, "\"bus\":\":8.5\"") : NULL;
+        CHECK(stj && strstr(stj, "\"hold\":true") && row && strstr(row, "\"kind\":\"other\"") && strstr(row, "\"token\":false"), "held, and that connection is other without a token: %s", stj ? stj : "");
+        free(stj);
+    }
+    hands_hold_unlocked();
+    CHECK(hands_hold(), "the password on the login screen doesn't undo a Stop");
+    CHECK(hands_unhold() == 0 && !hands_hold() && hands_unhold() == -1, "the person's Turn back on");
+    clock_ms += 5000;
+    CHECK(hands_hello_token(":8.6", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_OK, "resumed: the token is taken again");
+    hands_lost();
+    hands_away();
+    clock_ms += 5000;
+    CHECK(hands_hold() && hands_hello_token(":8.7", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_ASKING, "the screen locked: the token asks too");
+    hands_hold_unlocked();
+    clock_ms += 5000;
+    { int hh = hands_hold(), rr = hands_hello_token(":8.8", "Claude Code", "/usr/bin/lordos-mcp", 1, ""); CHECK(!hh && rr == HANDS_OK, "unlocked with the password: the token is taken again (hold %d, rc %d)", hh, rr); }
+    hands_lost();
+    hands_panic();
+    hands_hold_unlocked();
+    CHECK(hands_hold(), "the panic key holds, and a lock's unlock doesn't undo it");
+    hands_serve(1, NULL, 0);
+    clock_ms += 5000;
+    CHECK(hands_hello_token(":8.9", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_ASKING, "serving again alone doesn't lift it");
+    hands_answer(":8.9", 1);
+    CHECK(!hands_hold(), "the person's Allow on a prompt ends the hold");
+    hands_lost();
+    CHECK(hands_native_guard("hands.unhold") == HANDS_G_REFUSE, "Turn back on is the person's only");
+    hands_stop("stop");
     hands_serve(0, NULL, 0);
     CHECK(hands_hello_token(":8.4", "Claude Code", "/usr/bin/lordos-mcp", 1, "") == HANDS_E_OFF, "paused for the session: the token opens nothing");
     CHECK(hands_native_guard("hands.confirm") == HANDS_G_REFUSE, "asking for a change of the grant is the person's only");
     CHECK(hands_native_guard("hands.confirmCancel") == HANDS_G_NONE, "forgetting one is never refused");
+}
+
+/* ---- events (step 4 of the Hands plan): the ring, Hands' own producers, the Events call ---- */
+static double ev_ms = 5000;
+static double ev_clock(void) { return ev_ms; }
+static char *events_of(const char *bus, unsigned long long after, int max, int *rc_out) {
+    HandsReq r = { .call = HANDS_C_EVENTS, .after = after, .amount = max };
+    char *out = NULL;
+    uint8_t *png = NULL;
+    size_t n = 0;
+    int why = 0, rc = hands_call(bus, &r, &out, &png, &n, &why);
+    free(png);
+    clock_ms += 1000;
+    if (rc_out) *rc_out = rc;
+    return out;
+}
+static int count_of(const char *hay, const char *needle) {
+    int n = 0;
+    for (const char *p = hay; p && (p = strstr(p, needle)); p += strlen(needle)) n++;
+    return n;
+}
+static void events(void) {
+    /* the ring by itself */
+    handsev_clock(ev_clock);
+    handsev_enable(0);
+    unsigned long long base = handsev_last();
+    CHECK(handsev_emit("mail", "message-arrived", "folder=inbox,n=2") == 1 && handsev_last() == base, "off: nothing is recorded");
+    handsev_enable(1);
+    CHECK(handsev_enabled() && handsev_emit("mail", "message-arrived", "folder=inbox,n=2") == 0 && handsev_last() == base + 1, "on: recorded, numbered");
+    CHECK(handsev_emit("Mail", "x", NULL) == -1 && handsev_emit("mail", "New Message", NULL) == -1 && handsev_emit("", "x", NULL) == -1 && handsev_emit("mail", "", NULL) == -1 &&
+          handsev_emit(NULL, "x", NULL) == -1 && handsev_emit("mail", NULL, NULL) == -1, "a source or a kind outside the closed alphabet, or empty: refused");
+    CHECK(handsev_emit("mail", "x", "subject=Hello") == -1 && handsev_emit("mail", "x", "a=\"b\"") == -1 && handsev_emit("mail", "x", "from=a@b.c") == -1 &&
+          handsev_emit("mail", "x", "t=caf\xc3\xa9") == -1 && handsev_emit("mail", "x", "a=b\nc=d") == -1 && handsev_emit("mail", "x", "a=b;c") == -1,
+          "a detail with a capital, a quote, an @, a byte past ASCII, a line break: refused");
+    char longs[200];
+    memset(longs, 'a', sizeof longs - 1);
+    longs[sizeof longs - 1] = 0;
+    CHECK(handsev_emit(longs, "x", NULL) == -1 && handsev_emit("mail", longs, NULL) == -1 && handsev_emit("mail", "x", longs) == -1, "too long: refused, never cut");
+    CHECK(handsev_emit_win("desktop", "window-opened", "kind=linux", "org.gnome.Calculator", "linux#149") == 0, "a window's event carries its app's and its own id");
+    CHECK(handsev_emit_win("desktop", "window-opened", NULL, "My App", "w#1") == -1 && handsev_emit_win("desktop", "window-opened", NULL, "a", "w 1") == -1 &&
+          handsev_emit_win("desktop", "window-opened", NULL, "a\"b", "w#1") == -1, "an id with a space or a quote is no id: refused");
+    CHECK(handsev_last() == base + 2 && handsev_refused() >= 15, "refusals record nothing and are counted");
+    char *j = handsev_since(base, 0);
+    JDoc d;
+    CHECK(j && !json_parse(j, strlen(j), &d, NULL, 0), "the answer is JSON: %s", j ? j : "");
+    if (j) {
+        const JVal *evs = json_get(d.root, "events");
+        const JVal *e1 = evs && evs->type == J_ARR ? evs->kid : NULL, *e2 = e1 ? e1->next : NULL;
+        CHECK(e1 && e2 && !e2->next && json_num(e1, "seq", 0) == (double)(base + 1) && !strcmp(json_str(e1, "src"), "mail") && !strcmp(json_str(e1, "kind"), "message-arrived") &&
+              !strcmp(json_str(e1, "detail"), "folder=inbox,n=2") && json_num(e1, "t", 0) == 5000 && !json_str(e1, "app"), "the first event, whole");
+        CHECK(e2 && !strcmp(json_str(e2, "app"), "org.gnome.Calculator") && !strcmp(json_str(e2, "win"), "linux#149") && !strcmp(json_str(e2, "detail"), "kind=linux"), "the second, with its ids");
+        CHECK(json_num(d.root, "last", 0) == (double)(base + 2) && json_num(d.root, "missed", 9) == 0 && !json_bool(d.root, "more", 1), "last, nothing missed, no more");
+        json_free(&d);
+    }
+    free(j);
+    j = handsev_since(base + 1, 0);
+    CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "linux#149"), "after a number: only what came later");
+    free(j);
+    j = handsev_since(base, 1);
+    CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"more\":true") && strstr(j, "message-arrived"), "max 1: the oldest, and more is said");
+    free(j);
+    j = handsev_since(base + 2, 0);
+    CHECK(j && strstr(j, "\"events\":[]") && !strstr(j, "\"missed\":1"), "nothing new: an empty list");
+    free(j);
+    j = handsev_since(base + 999999, 0);
+    CHECK(j && strstr(j, "\"events\":[]") && strstr(j, "\"missed\":0"), "a number from the future is the present: nothing, none missed");
+    free(j);
+    /* the ring wraps: the oldest are dropped and counted as missed */
+    for (int i = 0; i < HANDSEV_RING + 10; i++) handsev_emit("mail", "tick", NULL);
+    j = handsev_since(base, 0);
+    char want[64];
+    snprintf(want, sizeof want, "\"missed\":%d", 12);
+    CHECK(j && count_of(j, "\"seq\":") == HANDSEV_RING && strstr(j, want), "after a wrap: the ring's worth, and the dropped ones counted");
+    free(j);
+    /* off empties it; numbers go on */
+    unsigned long long before_off = handsev_last();
+    handsev_enable(0);
+    j = handsev_since(0, 0);
+    CHECK(j && strstr(j, "\"events\":[]") && handsev_last() == before_off, "off: the ring is empty, the numbers are kept");
+    free(j);
+    handsev_enable(1);
+    CHECK(handsev_emit("mail", "tick", NULL) == 0 && handsev_last() == before_off + 1, "on again: the next number, never one used before");
+    /* hostile bytes, many: nothing but the alphabet is ever stored */
+    {
+        unsigned seed = 12345;
+        int stored = 0, bad = 0;
+        for (int i = 0; i < 20000; i++) {
+            char a[3][140];
+            for (int k = 0; k < 3; k++) {
+                seed = seed * 1103515245u + 12345u;
+                int len = (int)((seed >> 16) % (k == 2 ? 130 : 60));
+                for (int c = 0; c < len; c++) { seed = seed * 1103515245u + 12345u; a[k][c] = (char)((seed >> 16) & ((i & 1) ? 0xff : 0x7f)); if (!a[k][c]) a[k][c] = 'a'; }
+                a[k][len] = 0;
+            }
+            seed = seed * 1103515245u + 12345u;
+            int r = (seed >> 20) & 1 ? handsev_emit(a[0], a[1], a[2]) : handsev_emit_win("desktop", "window-opened", NULL, a[0], a[1]);
+            if (r == 0) stored++;
+        }
+        j = handsev_since(0, 0);
+        for (const char *c = j; c && *c; c++) if ((unsigned char)*c < 0x20 || (unsigned char)*c > 0x7e || *c == '\\') bad++;
+        CHECK(j && !bad && !json_parse(j, strlen(j), &d, NULL, 0), "20000 random events (%d stored): the ring is still clean JSON", stored);
+        if (j && !bad) json_free(&d);
+        free(j);
+    }
+    /* a ring of the largest events there can be: every one fits, whole */
+    {
+        char src[HANDSEV_SRC], kind[HANDSEV_KIND], det[HANDSEV_DETAIL], id[HANDSEV_ID];
+        memset(src, 'a', sizeof src - 1); src[sizeof src - 1] = 0;
+        memset(kind, 'b', sizeof kind - 1); kind[sizeof kind - 1] = 0;
+        memset(det, 'c', sizeof det - 1); det[sizeof det - 1] = 0;
+        memset(id, 'D', sizeof id - 1); id[sizeof id - 1] = 0;
+        handsev_enable(0);
+        handsev_enable(1);
+        unsigned long long b0 = handsev_last();
+        int okn = 0;
+        for (int i = 0; i < HANDSEV_RING; i++) okn += handsev_emit_win(src, kind, det, id, id) == 0;
+        j = handsev_since(b0, 0);
+        CHECK(okn == HANDSEV_RING && j && !json_parse(j, strlen(j), &d, NULL, 0) && count_of(j, "\"seq\":") == HANDSEV_RING && strstr(j, "\"more\":false"),
+              "a full ring of the largest events is answered whole (%zu bytes)", j ? strlen(j) : (size_t)0);
+        if (j) json_free(&d);
+        free(j);
+        j = handsev_since(b0, 1);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"more\":true"), "max 1 of them: one, and more");
+        free(j);
+        j = handsev_since(handsev_last() - 1, 1);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"more\":false"), "the last one alone: one, and no more");
+        free(j);
+    }
+    handsev_enable(0);
+    handsev_clock(NULL);
+
+    /* Hands' own producers and the call */
+    hands_lost();
+    hands_serve(0, NULL, 0);
+    audit_last[0] = 0;
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE);
+    CHECK(hands_desktop_event("window-opened", "kind=native", "notes", "notes#1") == 1, "Hands off: the desktop's event is not recorded");
+    unsigned long long b2 = handsev_last();
+    hands_serve(1, NULL, 0);
+    CHECK(handsev_enabled() && strstr(audit_last, "person hands on"), "turning Hands on starts the ring and is a line of the person's log: [%s]", audit_last);
+    int rc = 0;
+    char *o = events_of(":8.1", 0, 0, &rc);
+    CHECK(rc == HANDS_E_DENIED && !o, "Events before Hello: denied");
+    free(o);
+    /* (step 3) a connection without the grant's token asks, and reads nothing meanwhile; one with it is let in at once
+     * and Events is its to call like any read */
+    hands_lost();
+    clock_ms += 5000;
+    hands_unhold();
+    hands_hello(":8.21", "Claude Code", "/tmp/some-program");
+    o = events_of(":8.21", 0, 0, &rc);
+    CHECK(rc == HANDS_E_ASKING && !o, "before the person's answer: nothing");
+    free(o);
+    CHECK(hello_kind(":8.1", "Claude Code", "/usr/bin/lordos-mcp") == HANDS_OK, "a token connection is granted");
+    CHECK(hands_desktop_event("window-opened", "kind=native", "notes", "notes#1") == 0 && hands_desktop_event("dialog-opened", "", "notes", "notes#1") == 0 &&
+          hands_desktop_event("window-opened", NULL, "files", "files#1") == 0, "the desktop's events are recorded");
+    CHECK(hands_desktop_event("window-renamed", NULL, "notes", "notes#1") == -1 && hands_desktop_event("Window-Opened", NULL, NULL, NULL) == -1 &&
+          hands_desktop_event(NULL, NULL, NULL, NULL) == -1 && hands_desktop_event("window-opened", "title=My diary", "notes", "notes#1") == -1 &&
+          hands_desktop_event("notification", NULL, "linux:Some App", NULL) == -1, "a kind outside the desktop's list, a title in the detail, an id with a space: refused");
+    CHECK(hands_desktop_event_kind("sheet-closed") && !hands_desktop_event_kind("on") && !hands_desktop_event_kind(""), "the desktop's vocabulary is closed (Hands' own words aren't the shell's to say)");
+    int an = audit_n;
+    o = events_of(":8.1", b2, 0, &rc);
+    CHECK(rc == HANDS_OK && o && strstr(o, "\"src\":\"hands\",\"kind\":\"on\"") && strstr(o, "\"kind\":\"agent-connected\",\"detail\":\"agent=claude\"") &&
+          strstr(o, "\"kind\":\"window-opened\",\"app\":\"notes\",\"win\":\"notes#1\",\"detail\":\"kind=native\"") && strstr(o, "\"kind\":\"dialog-opened\"") && count_of(o, "\"seq\":") == 5,
+          "the agent reads them: %s", o ? o : "");
+    /* Events is a read like any other: let through, it leaves no line (the security review's rule: reading can't push the
+     * lines that matter out of the bounded log) */
+    CHECK(audit_n == an, "a read of events leaves no line in the log: [%s]", audit_last);
+    free(o);
+    an = audit_n;
+    o = events_of(":8.1", handsev_last(), 0, &rc);
+    CHECK(rc == HANDS_OK && o && strstr(o, "\"events\":[]") && audit_n == an, "a look that finds nothing is answered and not logged");
+    free(o);
+    /* readonly reads them too */
+    CHECK(hands_set_level(":8.1", HANDS_L_READONLY, NULL) == HANDS_OK, "the connection lowers itself to readonly");
+    o = events_of(":8.1", b2, 2, &rc);
+    CHECK(rc == HANDS_OK && o && count_of(o, "\"seq\":") == 2 && strstr(o, "\"more\":true"), "readonly reads events; max is kept");
+    free(o);
+    /* the person's doing: a level, an approval's words, Stop */
+    unsigned long long b3 = handsev_last();
+    hands_levels(HANDS_L_APPROVE, HANDS_L_FULL, HANDS_L_APPROVE);
+    CHECK(strstr(audit_last, "person hands level claude full"), "a ceiling's change is a line of the log: [%s]", audit_last);
+    o = events_of(":8.1", b3, 0, &rc);
+    CHECK(o && strstr(o, "\"kind\":\"level-changed\",\"detail\":\"agent=claude,level=full\""), "and an event: %s", o ? o : "");
+    free(o);
+    /* an allowlist: only Hands' own, the desktop's with no app and the allowed apps' */
+    const char *allow[] = { "notes" };
+    hands_serve(1, allow, 1);
+    unsigned long long b4 = handsev_last();
+    hands_desktop_event("window-opened", NULL, "files", "files#2");
+    hands_desktop_event("window-focused", NULL, "notes", "notes#1");
+    hands_desktop_event("prompt-shown", NULL, NULL, NULL);
+    hands_desktop_event("notification", NULL, "mail", NULL);
+    handsev_emit("mail", "message-arrived", "folder=inbox");
+    handsev_emit("notes", "note-saved", NULL);
+    o = events_of(":8.1", b4, 0, &rc);
+    CHECK(o && !strstr(o, "files") && !strstr(o, "mail") && strstr(o, "window-focused") && strstr(o, "prompt-shown") && strstr(o, "note-saved") && count_of(o, "\"seq\":") == 3 &&
+          strstr(o, "\"missed\":0"), "under an allowlist another app's events are not told, nor counted as missed: %s", o ? o : "");
+    free(o);
+    hands_serve(1, NULL, 0);
+    /* Stop: told, logged; turning it off empties the ring and is logged */
+    hands_stop("panic");
+    CHECK(strstr(audit_last, "person hands stopped panic"), "Stop is a line of the log: [%s]", audit_last);
+    o = events_of(":8.1", 0, 0, &rc);
+    CHECK(rc == HANDS_E_STOPPED && !o, "a stopped agent reads no events");
+    free(o);
+    hands_serve(0, NULL, 0);
+    CHECK(!handsev_enabled() && strstr(audit_last, "person hands off"), "turning Hands off stops the ring and is logged: [%s]", audit_last);
+    j = handsev_since(0, 0);
+    CHECK(j && strstr(j, "\"events\":[]"), "and nothing of before is kept");
+    free(j);
+    CHECK(!strstr(audit_all, "My diary") && !strstr(audit_all, "Some App"), "nothing refused ever reached the log");
+    /* the bus method: (t after, u max) */
+    for (int k = 0; k < 3; k++) {
+        DBuf body, raw;
+        dw_init(&body);
+        dw_init(&raw);
+        dw_u64(&body, 4294967296ULL + 7);
+        dw_u32(&body, k == 0 ? 0 : k == 1 ? 30 : HANDS_EVENTS_MAX + 1);
+        DHdr h = { .type = DBUS_CALL, .path = HANDS_BUS_PATH, .iface = HANDS_BUS_IFACE, .member = "Events", .dest = HANDS_BUS_NAME, .sig = "tu", .serial = 9 };
+        DMsg m;
+        HandsReq r;
+        int ok = -2;
+        if (!dbus_build(&h, &body, &raw) && !dbus_msg_parse(raw.p, raw.n, &m)) { ok = handsbus_parse(&m, &r); dbus_msg_free(&m); }
+        if (k == 0) CHECK(ok == 0 && r.call == HANDS_C_EVENTS && r.after == 4294967296ULL + 7 && r.amount == HANDS_EVENTS_MAX, "Events(t, 0): the number whole, the default max");
+        if (k == 1) CHECK(ok == 0 && r.amount == 30, "Events with a max");
+        if (k == 2) CHECK(ok == -1, "a max past the limit: refused");
+        dw_free(&raw);
+        dw_free(&body);
+    }
+    hands_lost();
+    hands_levels(0, 0, 0);
 }
 
 int main(void) {
@@ -2918,6 +3271,7 @@ int main(void) {
     native_guard();
     levels();
     persistent_grant();
+    events();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */
     CHECK(move_delivering, "an agent's move is delivered as the agent's (hands_delivering)");
     CHECK(shell_delivering, "a shell call made for the agent (resolve, set_value…) runs as the agent's, even a shell timer's origin refused");

@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Hi ha un altre dictat en curs. Atura'l primer.",
   "voice.dictateNoModel": "El dictat necessita un model Whisper: Configuració → IA → Orella",
   "voice.dictateRestricted": "Una restricció bloqueja el micròfon",
-  "voice.dictateFailed": "No s'ha pogut començar el dictat"
+  "voice.dictateFailed": "No s'ha pogut començar el dictat",
+  "users.verifyLocked": "Massa contrasenyes incorrectes. Torna-ho a provar més tard (segons restants: {seconds}).",
+  "users.noPassword": "El teu compte no té contrasenya, així que no hi ha res amb què confirmar. Això només es pot activar per a aquesta sessió."
 }

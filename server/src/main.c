@@ -1261,7 +1261,7 @@ static int hands_pointer_at(double *x, double *y) {
 }
 static char *hands_app_ask(int node, const char *ask, double *ox, double *oy) { return wl_hands_app_ask(node, ask, ox, oy); }
 /* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
-static void hands_audit(const char *line) { handslog_ensure(fsops_home()); handslog_write(line); }       /* the person's action log (hands/handslog.h) */
+static void hands_audit(const char *line) { handslog_ensure(fsops_home()); fsops_protect_hands(handslog_dir_real()); handslog_write(line); }       /* the person's action log (hands/handslog.h) */
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
@@ -1271,20 +1271,29 @@ static const HandsHost hands_host_impl = {
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
 static int hands_qa_flag_on;
-static int grant_lockable(void) { return !hands_qa_flag_on && !js_sys_greeter() && getenv("LORDOS_SESSIOND") != NULL && mirror_has_seat(); }
+/* a change can be confirmed here: there is a root helper to ask whether the password is right (admin.c user-verify),
+ * and the account wasn't found to have none */
+static int grant_lockable(void) { return !hands_qa_flag_on && !js_sys_greeter() && admin_fd() >= 0 && !js_hands_no_password(); }
 /* the grant as loaded or as just confirmed: its ceilings are the only ones hands.c gets on a person's desktop; turned
  * off, Hands stops serving at once. The shell turns serving on (it holds the allowlist) when it sees the grant on. */
 static void grant_apply(const HandsGrant *g, int changed) {
+    /* the grant and the token live in the action log's folder: closed to lord.fs by its real path too, from the first
+     * load on and again once a confirmed change has made the folder (handslog.h, fsops_protect_hands) */
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
     if (hands_qa_flag_on) return;
-    hands_levels(g->level[HANDS_K_OTHER], g->level[HANDS_K_CLAUDE], g->level[HANDS_K_LUMO]);
+    /* where nothing can be confirmed the grant isn't in force: the session's own Hands, every ceiling `approve` */
+    int in_force = grant_lockable();
+    hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
+                 in_force ? g->level[HANDS_K_LUMO] : HANDS_L_APPROVE);
     if (changed && !g->on && hands_on()) hands_serve(0, NULL, 0);
+    if (changed && g->on) hands_unhold();   /* turned on with the password: whatever was stopped before is over */
     if (changed) js_hands_event(g->on ? "{\"t\":\"grant\",\"on\":true}" : "{\"t\":\"grant\",\"on\":false}");
 }
 static const HandsGrantHost grant_host_impl = { fsops_home, grant_lockable, grant_apply, hands_now };
 /* lord-sessiond verified this session's password on the login screen (remote/mirror.c RP_KEYRING, uid 0 only) */
 static void remote_verified(void) {
-    int r = handsgrant_verified();
-    if (r) fprintf(stderr, "lord-server: Hands: the change the person asked for was %s\n", r > 0 ? "confirmed with the login password" : "not written");
+    hands_hold_unlocked();                  /* the person is back with their password: a stop that was only the lock is over */
 }
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }

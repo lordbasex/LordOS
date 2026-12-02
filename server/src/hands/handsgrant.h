@@ -2,12 +2,13 @@
  * maintainer on 2026-12-01).
  *
  * Hands stays on until the person turns it off: across a logout, a restart and a power off. Turning it on, changing a
- * level and turning it off are confirmed with the session's login password, and lord-server never sees that password
- * being checked: the shell asks for the change (handsgrant_ask, a person-only native), the screen locks, and the change
- * is applied only when lord-sessiond (root) says a password was just verified on the login screen for this session (the
- * notice that already opens the session's keyring: remote/mirror.c RP_KEYRING, taken only from uid 0). The login screen
- * is out of every agent's reach at every level, and it has its own limit on wrong attempts. A change that isn't
- * confirmed within HANDSGRANT_WAIT_MS is forgotten.
+ * level and turning it off are confirmed with the session's login password, in place (the maintainer's option B of
+ * 2026-12-02): the shell asks for the change (handsgrant_ask, a person-only native) and shows LordOS's own prompt, in the
+ * system band, saying exactly what is being confirmed; the password typed there goes to the root helper's closed action
+ * user-verify (admin.c, users/users_admin.c: only "is this the session user's own password?", with root's own limit on
+ * guessing), and its yes applies the change (handsgrant_verified). lord-server compares no password itself and keeps
+ * none. A change that isn't confirmed within HANDSGRANT_WAIT_MS is forgotten. An account without a password has nothing
+ * to confirm with: there Hands is the session's alone, as where there is no root helper.
  *
  * Turning it on issues a token (32 random bytes, as 64 hex digits) in
  *
@@ -39,7 +40,8 @@ typedef struct {
 typedef struct {
     /* the session user's home, or NULL while it isn't known yet */
     const char *(*home)(void);
-    /* 1 when a change can be confirmed here: lord-sessiond drives this session's monitor (there is a login screen) */
+    /* 1 when a change can be confirmed here: there is a root helper to verify the password with, and the account wasn't
+     * found to have none */
     int  (*lockable)(void);
     /* the grant as it is now: at the first load and after every confirmed change (main.c tells hands.c and the shell) */
     void (*apply)(const HandsGrant *g, int changed);
@@ -56,11 +58,14 @@ int  handsgrant_ask(const HandsGrant *want);
 void handsgrant_cancel(void);
 /* the change waiting, and the seconds left: 1, or 0 none (an expired one is dropped here) */
 int  handsgrant_pending(HandsGrant *want, int *left_s);
-/* lord-sessiond verified this session's password on the login screen: the change waiting is applied. 1 applied, 0 none
+/* the root helper said the password the person typed is right: the change waiting is applied. 1 applied, 0 none
  * waiting (or too late), -1 it couldn't be written (nothing changed) */
 int  handsgrant_verified(void);
-/* the token a connection presented: 1 when Hands is on and it is the one issued; constant time over the digest */
+/* the token a connection presented: 1 when Hands is on, a change can be confirmed in this session (lockable) and it
+ * is the one issued; constant time over the digest */
 int  handsgrant_token_ok(const char *hex);
+/* the host is told the grant again (apply, changed 0): what it may do with it changed (lockable did) */
+void handsgrant_refresh(void);
 /* what the files hold, re-read (tests; a new lord-server) */
 void handsgrant_reload(void);
 

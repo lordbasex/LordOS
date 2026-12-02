@@ -9,7 +9,8 @@ import { CATEGORY_COLORS } from './util.js';
 import { CalendarPicker, ServicesBox } from './Calendars.jsx';
 
 // handsDeny: every sheet of this file (adding an account, its servers and password, trusting a certificate, the
-// accounts panel) is the person's own, never an AI agent's (docs/HANDS.md; security scan 0.8.9.6.2, F3). Isolated,
+// accounts panel) is the person's own, never an AI agent's at any Hands level ('never': a sign-in; docs/HANDS.md;
+// security scan 0.8.9.6.2, F3). Isolated,
 // Mail draws in its own process, so lord-server's broker refuses the save itself too (brokermail.c).
 export function Sheet({ children, onClose, width = 460, handsDeny = false }) {
   const th = useTheme();
@@ -325,7 +326,7 @@ export function AccountSetup({ onClose, kind: kind0 = 'mail', preset: preset0 = 
   const davResult = useAccountResult(createdDav);
   const close = () => { if (step === 'result' && pickSave.current) pickSave.current(); onClose(); };
   return (
-    <Sheet handsDeny>
+    <Sheet handsDeny="never">
       <Text style={{ fontSize: 17, fontWeight: 700, color: th.text }}>{title}</Text>
       {step === 'who' && (
         <View style={{ gap: 8 }}>
@@ -459,7 +460,7 @@ export function CertDialog({ cert, onClose }) {
     </View>
   );
   return (
-    <Sheet width={520} handsDeny>
+    <Sheet width={520} handsDeny="never">
       <Text style={{ fontSize: 16, fontWeight: 700, color: '#ff453a' }}>{t('mail.cert.title')}</Text>
       <Text style={{ fontSize: 13, color: th.text }}>{t('mail.cert.body', { host: `${cert.host}:${cert.port}` })}</Text>
       <View style={{ padding: 10, borderRadius: 8, backgroundColor: th.control, gap: 3 }}>
@@ -493,7 +494,7 @@ export function PasswordPrompt({ acct, onClose }) {
   };
   if (notSaved) {
     return (
-      <Sheet handsDeny>
+      <Sheet handsDeny="never">
         <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.password.title')}</Text>
         <Text style={{ fontSize: 13, color: th.textDim }}>{keyringNote(notSaved)}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
@@ -503,7 +504,7 @@ export function PasswordPrompt({ acct, onClose }) {
     );
   }
   return (
-    <Sheet handsDeny>
+    <Sheet handsDeny="never">
       <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.password.title')}</Text>
       <Text style={{ fontSize: 13, color: th.textDim }}>{t('mail.password.body', { user: a?.user || acct })}</Text>
       <TextInput value={pw} onChange={setPw} secure autoFocus onSubmit={go} onCancel={onClose} />
@@ -526,7 +527,7 @@ export function SignInAgain({ acct, onClose }) {
   const [done, setDone] = useState(false);
   const go = () => { setStarted(true); mailAccounts.signIn(acct, tm('page')); };
   return (
-    <Sheet handsDeny>
+    <Sheet handsDeny="never">
       <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{tm('againTitle', { email: a?.email || acct })}</Text>
       {!started && <Text style={{ fontSize: 13, color: th.textDim }}>{tm('againBody')}</Text>}
       {started && !done && <SignInProgress acct={acct} onDone={() => setDone(true)} />}
@@ -572,7 +573,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
   };
   if (confirm && target) {
     return (
-      <Sheet width={420} handsDeny>
+      <Sheet width={420} handsDeny="never">
         <Text style={{ fontSize: 16, fontWeight: 700, color: th.text }}>{t('mail.accounts.removeTitle', { name: names.get(target.id) || target.name || target.email || target.user })}</Text>
         <Text style={{ fontSize: 13, color: th.textDim }}>{t(target.kind === 'dav' ? 'mail.accounts.removeBodyDav' : 'mail.accounts.removeBody')}</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
@@ -583,7 +584,7 @@ export function AccountsPanel({ onClose, onAdd, onPassword, onSignIn, initial = 
     );
   }
   return (
-    <Sheet width={620} handsDeny>
+    <Sheet width={620} handsDeny="never">
       <Text style={{ fontSize: 17, fontWeight: 700, color: th.text }}>{t('mail.accounts.title')}</Text>
       <View style={{ flexDirection: 'row', gap: 12, height: 440 }}>
         <View style={{ width: 200, gap: 2, backgroundColor: th.sidebarBg, borderRadius: 8, padding: 6 }}>

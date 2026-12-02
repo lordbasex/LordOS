@@ -144,6 +144,7 @@ enum {
     HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_SHOT, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE,
     HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2,
     HANDS_C_LEVEL,              /* SetLevel: a connection asks for a lower level than its ceiling (never a higher one) */
+    HANDS_C_EVENTS,             /* Events: what happened on the desktop since a sequence number (hands/handsev.h; step 4) */
     HANDS_C_COUNT,
 };
 const char *hands_call_word(int call);
@@ -232,6 +233,19 @@ int  hands_log_role_named(const char *role);    /* 1 for a role whose name the l
 /* "<kind> <level> <call>[ <action>] <risk> [app=<id>] [<role>[ \"<name>\"]] [terminal] [final] [person-only] [approved]
  *  <result>[ <why>] [<kind-of-refusal>]": no newline; the name with " and \ and controls removed. Returns its length. */
 size_t hands_act_line(char *out, size_t n, const HandsAct *a);
+
+/* ---- events (step 4 of the Hands plan; hands/handsev.h holds the ring, docs/HANDS.md "Events" the vocabulary) ----
+ * Recorded only while Hands is on; the ring is emptied when it goes off. Hands' own ("hands": on, stopped, an agent
+ * connected or left, a ceiling changed, an approval asked and answered, a turn started and ended, a window lent and
+ * returned) are emitted in hands.c. The desktop's ("desktop") come from the shell through lord.hands.event, which ends
+ * here: kind must be one of HANDS_EV_DESKTOP's closed words, detail and the ids pass handsev's alphabets. 0 recorded,
+ * 1 Hands is off, -1 refused. */
+#define HANDS_EVENTS_MAX 100                    /* events one Events call returns */
+int  hands_desktop_event(const char *kind, const char *detail, const char *app, const char *win);
+int  hands_desktop_event_kind(const char *kind);    /* 1 for a word of the desktop's vocabulary */
+/* The action log also holds the person's own doing, so it reads as one story: "person hands on", "person hands off
+ * [panic]", "person hands stopped <why>" (when an agent was connected), "person hands level <agent> <level>": closed
+ * words only, written by hands.c through HandsHost.audit. */
 
 /* pointer actions (Pointer's first argument) */
 enum {
@@ -518,6 +532,14 @@ int  hands_hello(const char *bus, const char *name, const char *exe);
  * kind is "other" whatever the name says, and the person is asked. via: "program=… parent=… tty=…" (handsgrant_peer_line),
  * shown in Settings and written to the action log with the connection, never an identity. */
 #define HANDS_VIA_MAX 128
+/* (step 3) Stop stays a kill switch: after any stop (the banner's, the panic key, a lock, Hands turned off) the token is
+ * ignored: a new connection asks the person and is "other". hands_hold: that is so now. hands_unhold: the person's "Turn
+ * back on" (lord.hands.unhold, refused to an agent's input); 0, or -1 nothing held. hands_hold_unlocked: lord-sessiond
+ * verified the password on the login screen: a hold that was only the lock is over (never one of Stop or the panic key).
+ * The person's Allow on a prompt ends any hold too. */
+int  hands_hold(void);
+int  hands_unhold(void);
+void hands_hold_unlocked(void);
 int  hands_hello_token(const char *bus, const char *name, const char *exe, int token, const char *via);
 void hands_gone(const char *bus);           /* left the bus */
 void hands_lost(void);                      /* the bus went away */
@@ -538,7 +560,12 @@ typedef struct {
     int maxdim;
     char *text;                                 /* Type, SetValue, Find, Key, AppLog pattern, OpenPath, Handoff's message (borrowed) */
     size_t text_len;
+    unsigned long long after;                   /* Events: the last sequence number the reader has; amount its max */
 } HandsReq;
+/* a call the level `approve` may ask the person about: text to type or keys to press that the prompt shows whole
+ * (hands_approve_showable), with no paste chord among the keys. Anything else that is danger at that level (a paste, a
+ * click on a terminal's menus or controls, a value set from outside) is refused ("policy"), never asked */
+int  hands_approve_askable(const HandsReq *r);
 /* HANDS_E_PENDING: a human-mode action began; its answer comes through hands_on_done's callback (r's text is copied) */
 int  hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why);
 

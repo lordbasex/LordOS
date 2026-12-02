@@ -284,6 +284,11 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('log: a terminal says only that it is one', describeTarget(term).terminal === true && describeTarget(term).name === '');
   yes('log: a password field says its label, never its value', describeTarget(pw).role === 'textfield' && describeTarget(pw).name === '' );
   yes('log: nothing of a never or protected place', describeTarget(handsBtn).role === '' && describeTarget(prot.first).role === '');
+  { // (security review) a menu item, a tab and a link are often a file's, a folder's or a page's name: role only
+    const mk = (role) => node('view', { accessibilityRole: role, onClick: noop }, [text('report-2026.pdf')], [0, 0, 100, 20]);
+    yes('log: a menu item, a tab and a link say their role, never their name',
+      ['menuitem', 'tab', 'link'].every((r) => { const d = describeTarget(mk(r)); return d.role === r && d.name === ''; }));
+  }
 }
 
 // ---- the persistent grant (step 3 of the Hands plan): what the page shows, what it would change, when the shell serves
@@ -307,6 +312,21 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('serve: not after the panic key or a pause', shouldServe({ persist: { on: true } }, 'panic') === false && shouldServe({ persist: { on: true } }, 'off') === false);
   yes('serve: Stop and the lock do not pause the grant', shouldServe({ persist: { on: true } }, 'stop') === true && shouldServe({ persist: { on: true } }, 'locked') === true);
   yes('serve: never without the grant', shouldServe({ persist: { on: false } }, null) === false && shouldServe({}, null) === false && shouldServe(null, null) === false);
+  yes('serve: never while the person holds the agents stopped', shouldServe({ hold: true, persist: { on: true } }, null) === false);
+  {
+    const { grantPaused } = await import('../../sdk/handsmodel.js');
+    yes('paused: after Stop (hold), the panic key or a pause, with the grant on', grantPaused({ on: true, hold: true, persist: { on: true } }, 'stop') && grantPaused({ on: false, persist: { on: true } }, 'panic') && grantPaused({ on: false, persist: { on: true } }, 'off'));
+    yes('paused: not while it serves, without the grant or on the QA desktop', !grantPaused({ on: true, persist: { on: true } }, null) && !grantPaused({ hold: true, persist: { on: false } }, 'stop') && !grantPaused({ qa: true, hold: true, persist: { on: true } }, null));
+  }
+  {
+    const { confirmLines } = await import('../../sdk/handsmodel.js');
+    const offG = { on: false, levels: { other: 'approve', claude: 'approve', lumo: 'approve' } };
+    eq('prompt: turning on says on and every level that starts to apply', confirmLines(offG, { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } }),
+      [{ kind: 'on' }, { kind: 'level', agent: 'claude', level: 'full' }, { kind: 'level', agent: 'lumo', level: 'approve' }, { kind: 'level', agent: 'other', level: 'approve' }]);
+    const onG = { on: true, levels: { other: 'approve', claude: 'full', lumo: 'approve' } };
+    eq('prompt: a level change says only that level', confirmLines(onG, { on: true, levels: { other: 'approve', claude: 'safe', lumo: 'approve' } }), [{ kind: 'level', agent: 'claude', level: 'safe' }]);
+    eq('prompt: turning off says off and nothing else', confirmLines(onG, { on: false, levels: { other: 'full', claude: 'full', lumo: 'full' } }), [{ kind: 'off' }]);
+  }
   eq('peer: lord-server\'s line', peerOf('program=lordos-mcp parent=claude tty=pts/3'), { program: 'lordos-mcp', parent: 'claude', tty: 'pts/3' });
   eq('peer: unknown parts', peerOf('program=lordos-mcp parent=- tty=-'), { program: 'lordos-mcp', parent: '', tty: '' });
   eq('peer: nothing else comes through', peerOf('program=<b>x parent=a"b tty=pts/3 extra=1 program'), { program: '', parent: '', tty: 'pts/3' });

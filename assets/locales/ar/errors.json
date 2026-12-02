@@ -1009,5 +1009,7 @@
   "voice.dictateBusy": "يجري إملاء آخر. أوقفه أولًا.",
   "voice.dictateNoModel": "يحتاج الإملاء إلى نموذج Whisper: الإعدادات ← الذكاء الاصطناعي ← الأذن",
   "voice.dictateRestricted": "قيد يحظر الميكروفون",
-  "voice.dictateFailed": "تعذّر بدء الإملاء"
+  "voice.dictateFailed": "تعذّر بدء الإملاء",
+  "users.verifyLocked": "كلمات مرور خاطئة كثيرة جدًا. حاول مرة أخرى لاحقًا (الثواني المتبقية: {seconds}).",
+  "users.noPassword": "حسابك بلا كلمة مرور، فلا يوجد ما يُؤكَّد به. يمكن تفعيل هذا لهذه الجلسة فقط."
 }

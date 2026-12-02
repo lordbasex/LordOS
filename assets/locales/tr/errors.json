@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Başka bir dikte sürüyor. Önce onu durdurun.",
   "voice.dictateNoModel": "Dikte için bir Whisper modeli gerekir: Ayarlar → Yapay Zekâ → Kulak",
   "voice.dictateRestricted": "Bir kısıtlama mikrofonu engelliyor",
-  "voice.dictateFailed": "Dikte başlatılamadı"
+  "voice.dictateFailed": "Dikte başlatılamadı",
+  "users.verifyLocked": "Çok fazla yanlış parola. Daha sonra yeniden dene (kalan saniye: {seconds}).",
+  "users.noPassword": "Hesabının parolası yok, bu yüzden onaylanacak bir şey yok. Bu yalnızca bu oturum için açılabilir."
 }

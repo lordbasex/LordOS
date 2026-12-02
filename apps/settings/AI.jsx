@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, lockForHandsConfirm, handsStopped, handsGrantChange, handsPeerOf, handsLog,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsLog, parseLogLine, filterLogRows,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -813,7 +813,8 @@ function HandsPage() {
   const allow = handsAllowSaved();
   const motion = handsMotionSaved();
   // (step 3) the grant as lord-server holds it, and what the person is choosing here: nothing changes until their
-  // password on the login screen confirms it. Where no login screen can (lockable false) Hands is this session's only.
+  // password confirms it in LordOS's own prompt (sdk/hands.jsx HandsConfirm). Where nothing can confirm (lockable false:
+  // no root helper, or an account with no password) Hands is this session's only.
   const persist = handsPersist(st);
   const stopped = useStore(handsStopped);
   const [draft, setDraft] = useState(null);
@@ -821,16 +822,18 @@ function HandsPage() {
   const change = persist.lockable ? handsGrantChange(persist, shown) : null;
   const [refusal, setRefusal] = useState(0);
   useEffect(() => { setDraft(null); }, [persist.on, persist.levels.other, persist.levels.claude, persist.levels.lumo]);
-  // while a change waits for the password, the seconds left are read again
-  useEffect(() => { if (!persist.pending) return undefined; const i = setInterval(refreshHands, 5000); return () => clearInterval(i); }, [!!persist.pending]);
   const levels = shown.levels;
   const setOn = (v) => { if (persist.lockable) setDraft({ ...shown, on: !!v }); else setHandsOn(v); };
   const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
   const ask = () => setRefusal(confirmHands(shown));
-  const paused = persist.on && !st.on && (stopped === 'panic' || stopped === 'off');
+  const paused = handsGrantPaused(st, stopped);
   // the action log (lord.hands.log: the person's own; newest first), read when the page opens and after each change
   const [log, setLog] = useState([]);
-  useEffect(() => { setLog(handsLog().slice(-200).reverse()); }, [st.events, (st.clients || []).length]);
+  const [logWho, setLogWho] = useState('all');
+  useEffect(() => { setLog(handsLog().slice(-400).reverse().map(parseLogLine).filter(Boolean)); }, [st.events, (st.clients || []).length, !!st.on]);
+  const logRows = filterLogRows(log, logWho).slice(0, 200);
+  const whoName = { claude: tr('hands.settings.agentClaude'), lumo: tr('hands.settings.agentLumo'), other: tr('hands.settings.agentOther'), person: tr('hands.settings.logYou') };
+  const logTime = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
   const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
   const clients = (st.clients || []).filter((c) => c.state !== 'free');
@@ -849,24 +852,15 @@ function HandsPage() {
       {paused ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, backgroundColor: t.control }}>
           <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.paused')}</Text>
-          <Button small label={tr('hands.settings.resume')} onClick={() => { handsStopped.set(null); setHandsOn(true); }} />
+          <Button small label={tr('hands.settings.resume')} onClick={resumeHandsGrant} />
         </View>
       ) : null}
-      {persist.pending ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 10, border: `1px solid ${t.accent}`, backgroundColor: t.control }}>
-          <Text style={{ flex: 1, fontSize: typeScale.caption, color: t.text, lineHeight: 1.4, textAlign: 'start' }}>
-            {tr('hands.settings.confirmWaiting', { minutes: Math.max(1, Math.ceil(persist.pending.left / 60)) })}</Text>
-          <Button small primary label={tr('hands.settings.confirmButton')} onClick={lockForHandsConfirm} />
-          <Button small label={tr('shell.dialog.cancel')} onClick={cancelHandsConfirm} />
-        </View>
-      ) : change ? (
+      {change && !persist.pending ? (
         <View style={{ gap: 8, padding: 12, borderRadius: 10, border: `1px solid ${t.accent}`, backgroundColor: t.control }}>
-          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>
-            {tr('hands.settings.confirmTitle')}</Text>
-          <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.confirmHow')}</Text>
+          <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.confirmTitle')}</Text>
           {refusal === -4 ? <Text style={{ fontSize: typeScale.caption, color: tint.error, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.confirmRefused')}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Button small primary label={tr('hands.settings.confirmButton')} onClick={ask} />
+            <Button small primary label={tr('contacts.ok')} onClick={ask} />
             <Button small label={tr('shell.dialog.cancel')} onClick={() => { setDraft(null); setRefusal(0); }} />
           </View>
         </View>
@@ -932,11 +926,21 @@ function HandsPage() {
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.logTitle')}</Text>
         <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.logHint')}</Text>
         {log.length ? (
-          <ScrollView style={{ maxHeight: 220, borderRadius: 10, backgroundColor: t.control }}>
-            <View style={{ padding: 10, gap: 2, direction: 'ltr' }}>
-              {log.map((l, i) => <Text key={`${i}:${l}`} style={{ fontSize: 11, fontFamily: 'monospace', color: t.textDim, textAlign: 'start' }}>{l}</Text>)}
-            </View>
-          </ScrollView>
+          <View style={{ gap: 6 }}>
+            <Segmented small value={logWho} onChange={setLogWho}
+              options={[['all', tr('hands.settings.logAll')], ['claude', whoName.claude], ['lumo', whoName.lumo], ['other', whoName.other]]} />
+            <ScrollView style={{ maxHeight: 260, borderRadius: 10, backgroundColor: t.control }}>
+              <View style={{ padding: 10, gap: 3 }}>
+                {logRows.map((r, i) => (
+                  <View key={`${i}:${r.time}:${r.what}`} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                    <Text style={{ width: 132, fontSize: 11, fontFamily: 'monospace', color: t.textDim, direction: 'ltr', textAlign: 'start' }}>{logTime(r.time)}</Text>
+                    <Text style={{ width: 96, fontSize: 11, fontWeight: 600, color: r.who === 'person' ? t.accent : t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{whoName[r.who]}</Text>
+                    <Text style={{ flex: 1, fontSize: 11, fontFamily: 'monospace', color: r.ok ? t.textDim : t.danger || '#ff453a', direction: 'ltr', textAlign: 'start' }}>{r.what}</Text>
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          </View>
         ) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.logEmpty')}</Text>}
       </View>
       <View style={{ gap: 6 }}>

@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Another dictation is in progress. Stop it first.",
   "voice.dictateNoModel": "Dictation needs a Whisper model: Settings → AI → Ear",
   "voice.dictateRestricted": "The microphone is blocked by a restriction",
-  "voice.dictateFailed": "Couldn't start dictation"
+  "voice.dictateFailed": "Couldn't start dictation",
+  "users.verifyLocked": "Too many wrong passwords. Try again later (seconds left: {seconds}).",
+  "users.noPassword": "Your account has no password, so there is nothing to confirm with. This can only be turned on for this session."
 }

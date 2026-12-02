@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Ein anderes Diktat läuft. Beende es zuerst.",
   "voice.dictateNoModel": "Das Diktat braucht ein Whisper-Modell: Einstellungen → KI → Ohr",
   "voice.dictateRestricted": "Eine Einschränkung blockiert das Mikrofon",
-  "voice.dictateFailed": "Das Diktat konnte nicht gestartet werden"
+  "voice.dictateFailed": "Das Diktat konnte nicht gestartet werden",
+  "users.verifyLocked": "Zu viele falsche Passwörter. Versuche es später erneut (verbleibende Sekunden: {seconds}).",
+  "users.noPassword": "Dein Konto hat kein Passwort, also gibt es nichts, womit bestätigt werden kann. Das lässt sich nur für diese Sitzung einschalten."
 }

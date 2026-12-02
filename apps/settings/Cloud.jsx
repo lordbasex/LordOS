@@ -2091,8 +2091,9 @@ export function CloudSheets({ handsDeny = false }) {
   const sh = v.sheet;
   if (!sh || !st) return null;
   const a = sh.id ? (st.accounts || []).find((x) => x.id === sh.id) : null;
+  // 'never': adding an account is a sign-in and the recovery kit is a secret, which no Hands level opens
   return (
-    <View handsDeny={handsDeny || undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
+    <View handsDeny={handsDeny ? 'never' : undefined} handsSurface={handsDeny ? 'settings:cloud' : undefined} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
       {sh.kind === 'add' ? <AddSheet st={st} /> : null}
       {sh.kind === 'cred' ? <CredSheet st={st} sheet={sh} /> : null}
       {sh.kind === 'remove' ? <RemoveSheet st={st} sheet={sh} /> : null}

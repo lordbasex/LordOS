@@ -29,8 +29,8 @@ typedef struct {
     void (*input_add)(const int *fds, int n);
     /* lord-sessiond: a notice for the user (RP_NOTICE, short printable JSON) */
     void (*notice)(const char *json);
-    /* lord-sessiond (root) just verified this session's password on the login screen (RP_KEYRING arrived): what waits
-     * for the person's password is confirmed (Hands' persistent grant, hands/handsgrant.h). The password isn't passed. */
+    /* lord-sessiond (root) just verified this session's password on the login screen (RP_KEYRING arrived): the person
+     * is back. Hands ends a hold that was only the screen locking (hands_hold_unlocked). The password isn't passed. */
     void (*verified)(void);
 } MirrorInput;
 

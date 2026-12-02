@@ -1006,5 +1006,7 @@
   "voice.dictateBusy": "Vyksta kitas diktavimas. Pirmiausia jį sustabdykite.",
   "voice.dictateNoModel": "Diktavimui reikia Whisper modelio: Nustatymai → DI → Ausis",
   "voice.dictateRestricted": "Apribojimas blokuoja mikrofoną",
-  "voice.dictateFailed": "Nepavyko pradėti diktavimo"
+  "voice.dictateFailed": "Nepavyko pradėti diktavimo",
+  "users.verifyLocked": "Per daug neteisingų slaptažodžių. Bandykite vėliau (liko sekundžių: {seconds}).",
+  "users.noPassword": "Jūsų paskyra neturi slaptažodžio, todėl nėra kuo patvirtinti. Tai galima įjungti tik šiam seansui."
 }

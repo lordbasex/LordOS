@@ -15,10 +15,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Hands stays on until you turn it off, with your password** (step 3 of the maintainer's Hands plan of 2026-12-01;
   docs/HANDS.md "Staying on"). In development.
   - **Persistent**: the switch in Settings → AI → Hands now outlives a logout, a restart and a power off. Turning it on,
-    changing a level and turning it off are confirmed with the login password: the page asks for the change, the screen
-    locks, and unlocking with the password applies it (lord-sessiond's existing "password verified" notice; lord-server
-    never checks a password and none passes through the desktop's JavaScript). No new root helper or admin action. A
-    change not confirmed in five minutes is forgotten. Stop and the panic key never need the password.
+    changing a level and turning it off are confirmed with the login password in LordOS's own prompt (system band, black
+    in captures, out of every agent's reach), which says exactly what is being confirmed. A change not confirmed in five
+    minutes is forgotten. Stop and the panic key never need the password.
+  - **A new closed root action, `user-verify`** (approved by the maintainer on 2026-12-02): it answers only whether the
+    argument is the session user's own login password. The user is never an argument, the password travels on the
+    helper's socket (never argv or the environment), is never logged and is wiped. Root keeps the limit on guessing per
+    user: one attempt at a time, 2 s before a wrong answer, 5 wrong in a row lock it for 5 minutes. Only lord-server's C
+    code sends it; `lord.admin.request` refuses it to JavaScript.
+  - **An account without a password** can't keep Hands on: there it is for the session only, as before.
+  - **Settings → Privacy and Settings → Sharing are out at every level** (the maintainer's decision of 2026-12-02): not
+    lent any more, not opened at `full`.
   - **Token**: turning Hands on issues a key in `~/.local/state/lordos/hands/token` (0600); `lordos-mcp` presents it
     (`Hello2`) and is granted with no prompt. lord-server keeps only its SHA-256 with the switch and the ceilings in
     `~/.local/state/lordos/hands/grant`, both out of `lord.fs`'s reach. Turning Hands off deletes the key.
@@ -27,11 +34,31 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     action log records, the program, its parent program and its terminal for each connection.
   - **Levels moved out of settings.json**: they are part of the grant and change only with the password. (They were
     never in a release, so there is no migration.)
-  - Where no login screen can confirm (a session lord-sessiond doesn't drive), Hands is for the session only, as before,
+  - Where nothing can confirm (no root helper, as on a developer's build), Hands is for the session only, as before,
     with every level at "Ask me".
+  - **Stop stays a kill switch**: after Stop, the panic key, a lock or a pause, the key lets nobody back in silently. A
+    new connection asks you, as "other", until you press "Turn back on" in Settings, allow a prompt, or (after a lock
+    only) unlock the screen with your password. The key also opens nothing in a session where nothing can confirm.
   - The limit: the key and the grant are files of your own account; a program already running in it can read or rewrite
     them. docs/HANDS.md says so.
-  - New strings in the 35 languages. Tests: `hands-test` `persistent_grant()`, `hands_model_test.mjs`.
+  - New strings in the 35 languages. Tests: `hands-test` `persistent_grant()`, `verify-limit-test`, `hands_model_test.mjs`,
+    `hands_deny_test.mjs`, `fsops-test`.
+- **Hands: events, so an agent learns what happened without a screenshot** (step 4 of the maintainer's Hands plan of
+  2026-12-01; docs/HANDS.md "Events"). In development.
+  - **A new tool, `events(after, wait, max)`** (bus method `Events`, risk `read`, offered at every level): a window
+    opened, closed, got the focus, was minimized or restored; a dialog or a sheet opened or closed in a window; a system
+    prompt is showing or gone; a notification arrived (its app only); and Hands' own: an agent connected or left, Stop, a
+    level changed, an approval asked and answered, the person's turn started and ended, a window lent and returned. With
+    `wait` it returns as soon as an event comes (at most 10 s).
+  - **No content, by construction**: an event is a source, a kind from a closed vocabulary, the window's and the app's
+    ids and a detail of closed words and numbers. `handsev_emit` refuses any other byte, so a title, a notification's
+    words or a dialog's text can't travel in one. A person-only or protected window only opens, closes and takes the
+    focus. Under an app allowlist, other apps' events are not told.
+  - **Only while Hands is on**: the ring (256 events) is emptied when Hands is turned off, and the shell doesn't look at
+    the desktop for events unless Hands is on and an agent is connected.
+  - **The action log reads as one story**: turning Hands on and off, Stop, the panic key and a change of a level are now
+    lines of it (`person hands …`), and Settings → Artificial intelligence → Hands shows it as rows (local time, who,
+    what, refusals in red) with a filter by agent. No call gives the log to an agent.
 - **Hands: every action declares a risk, and each agent has a level** (step 2 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Levels"). In development.
   - **Risk**: one table next to the calls (`hands.c` `CALLS`) says `read` or `write` for each; `danger` comes from where
@@ -41,18 +68,32 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     in a minute, Stop or the lock is a no) and `full`. The person sets a ceiling for Claude Code, Lumo and other
     programs in Settings → Artificial intelligence → Hands; each starts at `approve`. A connection may ask for less
     (`lordos-mcp --level`, the new bus method `SetLevel`), never more, and the grant prompt shows the level it gets.
-  - **`full`** reads and uses the person-only Settings pages and apps, Mail's account pages and controls marked final
+  - **`full`** reads and uses the person-only Settings pages and apps and controls marked final
     without a lent window; they stay marked (`{person-only}`, `{final}`) and every action there is logged. Never, at any
     level: password fields, the Passwords app, permission and password prompts, the lock screen, and Hands' own page,
     prompts and log (`handsDeny: 'never'`, a third value).
-  - **Changed for agents at the default level**: typing or pasting into a terminal now waits for the person's approval
-    (it ran before), and the wallpaper, Studio and Machines catalog actions an agent could start now need `full`.
+  - **Changed for agents at the default level**: typing or pressing keys in a terminal now waits for the person's
+    approval (it ran before), and the wallpaper, Studio and Machines catalog actions an agent could start now need
+    `full`.
+  - **The approval asks only for what it can show whole**: one line of text or keys of at most 160 bytes (×N for a key
+    pressed more than once), with the app whose window has the keys, and the yes holds only for that window. A paste
+    into a terminal (keys, middle click, its menu), a click on a terminal's menus, tabs or settings and `set_value`
+    there are refused at `approve` and `safe` instead of asked: the clipboard and a field's later effect are not what
+    the person would see.
+  - **Never opened, at any level** (security review of this step): the Terminal's Passwords bars, Mail's account setup
+    and sign-in sheets and its Accounts, work-account and Security settings, Settings → Cloud's sheets, a machine's "Allow
+    automation" and transfer-folder answers, the firewall's rule sheet, per-app switch and blocklists, Sentinela's
+    blocklist removal, removing a Flatpak app's folder. A password field that its app shows in clear (Imager's "Show")
+    stays hidden from an agent (`TextInput` `secret`). In an isolated app, a node both protected and person-only is
+    reported as protected.
   - **Typed refusals**: `policy`, `approval`, `person-only` and the existing words, as the first word of `lordos-mcp`'s
     error text and in its `_meta`; the tools' descriptions say what to do for each. `tools/list` offers only what the
     connection's level allows.
-  - **The action log**: `~/.local/state/lordos/hands/actions.log`, one line per agent action (who, level, call, risk, the
-    target's app, role and control name, how it ended), never typed text or values; 256 KiB, rotated once, out of
-    `lord.fs`'s reach, shown in Settings → AI → Hands (`hands/handslog.c`).
+  - **The action log**: `~/.local/state/lordos/hands/actions.log`, one line per agent input and per refusal (who, level,
+    call, risk, the target's app, role and control name, how it ended), never typed text or values, never a menu
+    item's, tab's or link's name nor a name inside a person-only surface; looks that were let through leave no line, so
+    reading can't push the lines that matter out; 256 KiB, rotated once, out of `lord.fs`'s reach by its real path too
+    (a linked `~/.local/state`), shown in Settings → AI → Hands (`hands/handslog.c`).
   - New strings in the 35 languages. Tests: `hands-test` `levels()`, the JS model tests, scenario 16 of `hands_e2e.py`.
 
 - **Hands reads and uses LordOS's isolated apps as it does the native ones** (step 1 of the maintainer's Hands plan of

@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Imla nyingine inaendelea. Isimamishe kwanza.",
   "voice.dictateNoModel": "Imla inahitaji modeli ya Whisper: Mipangilio → AI → Sikio",
   "voice.dictateRestricted": "Kizuizi kinazuia maikrofoni",
-  "voice.dictateFailed": "Imla haikuweza kuanza"
+  "voice.dictateFailed": "Imla haikuweza kuanza",
+  "users.verifyLocked": "Manenosiri mengi mno yasiyo sahihi. Jaribu tena baadaye (sekunde zilizobaki: {seconds}).",
+  "users.noPassword": "Akaunti yako haina nenosiri, kwa hiyo hakuna cha kuthibitishia. Hii inaweza kuwashwa kwa kipindi hiki tu."
 }

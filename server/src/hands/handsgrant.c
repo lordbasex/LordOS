@@ -131,6 +131,8 @@ void handsgrant_init(const HandsGrantHost *h) {
     defaults();
 }
 
+void handsgrant_refresh(void) { ensure(); if (S.loaded && S.h && S.h->apply) S.h->apply(&S.g, 0); }
+
 void handsgrant_reload(void) { S.loaded = 0; S.pending = 0; defaults(); ensure(); }
 
 const HandsGrant *handsgrant_get(void) { ensure(); return &S.g; }
@@ -207,6 +209,9 @@ int handsgrant_verified(void) {
 
 int handsgrant_token_ok(const char *hex) {
     ensure();
+    /* only where the grant could have been confirmed: in a session where nothing can be confirmed Hands is the session's alone
+     * (Settings says so), and a token left from another session opens nothing */
+    if (!handsgrant_lockable()) return 0;
     if (!hex || !S.g.on || !S.has_hash || strlen(hex) != HANDSGRANT_TOKEN_HEX) return 0;
     for (int i = 0; i < HANDSGRANT_TOKEN_HEX; i++) if (hexval(hex[i]) < 0) return 0;
     uint8_t h[32];

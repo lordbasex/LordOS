@@ -132,7 +132,8 @@ export function reachUp(n, lent, lentKey) {
 // What an agent's action lands on, for the person's action log (hands/handslog.h): the role of the control at n (n's own
 // or the nearest one it is in) and, only for the roles that are controls, its name. Never a row's, a text's or a list
 // item's name (a mail's subject, a file's name), never a value; a terminal says only that it is one.
-const LOG_NAMED = new Set(['button', 'tab', 'menuitem', 'checkbox', 'switch', 'radio', 'link', 'textfield', 'textarea', 'combobox', 'slider']);
+// (not a tab's, a menu item's or a link's: those are often a file's, a folder's or a page's name)
+const LOG_NAMED = new Set(['button', 'checkbox', 'switch', 'radio', 'textfield', 'textarea', 'combobox', 'slider']);
 export function describeTarget(n) {
   // nothing of a place no level opens, wherever in it the node is
   for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {
@@ -524,11 +525,29 @@ export function grantChange(persist, draft) {
   return { on: d.on, levels: d.levels, turnsOn: d.on && !p.on, turnsOff: !d.on && p.on,
     raises: ['other', 'claude', 'lumo'].some((k) => rank(d.levels[k]) > rank(p.levels[k])) };
 }
+// what the password prompt says is being confirmed, one line each: { kind: 'on' } | { kind: 'off' } |
+// { kind: 'level', agent, level } for every ceiling that changes (all three when Hands is being turned on, since they
+// start to apply then); never empty for a real change
+export function confirmLines(persist, pending) {
+  const p = grantView(persist), q = grantView(pending);
+  const out = [];
+  if (q.on && !p.on) out.push({ kind: 'on' });
+  if (!q.on && p.on) out.push({ kind: 'off' });
+  if (q.on) for (const agent of ['claude', 'lumo', 'other']) if (!p.on || q.levels[agent] !== p.levels[agent]) out.push({ kind: 'level', agent, level: q.levels[agent] });
+  return out;
+}
 // the shell starts serving by itself only for a grant that is on, in a session that isn't serving, and not after the
 // person stopped Hands for this session with the panic key or paused it ('panic', 'off')
+// paused(status, stopped): the grant is on but the person stopped the agents (Stop, the panic key, a pause): Settings
+// offers "Turn back on"
+export function grantPaused(status, stopped) {
+  const st = status && typeof status === 'object' ? status : {};
+  if (st.qa || !grantView(st.persist).on) return false;
+  return st.hold === true || (!st.on && (stopped === 'panic' || stopped === 'off'));
+}
 export function shouldServe(status, stopped) {
   const st = status && typeof status === 'object' ? status : {};
-  if (st.qa || st.on) return false;
+  if (st.qa || st.on || st.hold === true) return false;      // hold: the person stopped the agents (lord-server's own word)
   if (stopped === 'panic' || stopped === 'off') return false;
   return grantView(st.persist).on;
 }

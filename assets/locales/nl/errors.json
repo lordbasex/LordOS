@@ -1005,5 +1005,7 @@
   "voice.dictateBusy": "Er loopt al een ander dictaat. Stop dat eerst.",
   "voice.dictateNoModel": "Dicteren heeft een Whisper-model nodig: Instellingen → AI → Oor",
   "voice.dictateRestricted": "Een beperking blokkeert de microfoon",
-  "voice.dictateFailed": "Dicteren kon niet starten"
+  "voice.dictateFailed": "Dicteren kon niet starten",
+  "users.verifyLocked": "Te veel onjuiste wachtwoorden. Probeer het later opnieuw (resterende seconden: {seconds}).",
+  "users.noPassword": "Je account heeft geen wachtwoord, dus er is niets om mee te bevestigen. Dit kan alleen voor deze sessie worden aangezet."
 }
