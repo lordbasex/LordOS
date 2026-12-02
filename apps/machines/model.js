@@ -125,6 +125,17 @@ export function validateDraft(d, host, names = []) {
   return { ok: Object.keys(errors).length === 0, errors, warnings, emulated };
 }
 
+// Hardware virtualization is here, but this account may not use it yet: the closed admin action vm-kvm allows it
+// (GitHub #308: a first machine was created for KVM and then couldn't start, with nothing in the app to allow it)
+export const kvmNotAllowed = (host) => !!host && !!host.kvmDevice && !host.kvm;
+// What stands between a machine and its start, asked before lord-vm is: 'allow' (a KVM machine, and the account isn't
+// allowed yet: the window offers Allow), 'off' (a KVM machine on a computer whose virtualization is off or missing),
+// null (nothing: an emulated machine, or KVM usable)
+export const kvmGate = (m, host) => (!m || m.accel !== 'kvm' || !host || host.kvm ? null : host.kvmDevice ? 'allow' : 'off');
+// What the assistant's summary asks for before Create: the missing packages, and KVM's permission for a machine that
+// would run on it (never for an emulated one)
+export const createNeeds = (host, missing, emulated) => ({ packages: missing || [], kvm: !emulated && kvmNotAllowed(host) });
+
 // QEMU's own memory beside the guest's (machine.h, VM_OVERHEAD_*): what a machine's cgroup limit adds
 export const OVERHEAD_MB = { kvm: 384, tcg: 640 };
 export const memLimit = (m) => (m?.memoryMb || 0) + (m?.accel === 'tcg' ? OVERHEAD_MB.tcg : OVERHEAD_MB.kvm);

@@ -1183,6 +1183,11 @@ static void test_host(void) {
     m.accel = VM_ACCEL_KVM;
     pi.kvm = 0;
     CHECK(vm_machine_check_host(&m, &pi, err, sizeof err, warn, sizeof warn) == VM_E_HOST);
+    /* the answer says which it is and what to do (GitHub #308): no /dev/kvm at all, or one this account can't open */
+    pi.kvm_device = 0;
+    CHECK(vm_machine_check_host(&m, &pi, err, sizeof err, warn, sizeof warn) == VM_E_HOST && strstr(err, "firmware") && !strstr(err, "kvm group"));
+    pi.kvm_device = 1;
+    CHECK(vm_machine_check_host(&m, &pi, err, sizeof err, warn, sizeof warn) == VM_E_HOST && strstr(err, "kvm group") && !strstr(err, "firmware"));
     pi.kvm = 1;
     /* limits and budget */
     CHECK(vm_mem_limit_mb(&m) == 2048 + VM_OVERHEAD_KVM_MB);

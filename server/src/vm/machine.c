@@ -848,7 +848,11 @@ int vm_machine_check_host(const VmMachine *m, const VmHost *h, char *err, size_t
     if (warn && wn) warn[0] = 0;
     if (m->accel == VM_ACCEL_KVM) {
         if (h->arch != m->arch) return fail(err, n, VM_E_HOST, "KVM runs %s machines on a %s computer only; use emulation (tcg)", vm_arch_name(m->arch), vm_arch_name(m->arch));
-        if (!h->kvm) return fail(err, n, VM_E_HOST, "this computer's /dev/kvm can't be opened (virtualization off, or the user isn't allowed)");
+        /* which of the two it is, so the answer says what to do (GitHub #308) */
+        if (!h->kvm && !h->kvm_device)
+            return fail(err, n, VM_E_HOST, "this computer has no /dev/kvm: hardware virtualization is off in its firmware setup (Intel VT-x, AMD-V) or missing; turn it on there, or use emulation (tcg)");
+        if (!h->kvm)
+            return fail(err, n, VM_E_HOST, "this account isn't allowed to open /dev/kvm: allow it in Machines (What Machines Needs), or add the account to the kvm group and log in again");
         /* the windows devices on arm64 ask for a GICv3 (build_qemu_args); KVM gives one only on a GICv3 host */
         if (m->arch == VM_ARCH_ARM64 && m->devices == VM_DEV_WINDOWS && !h->gicv3)
             return fail(err, n, VM_E_HOST, "this computer's interrupt controller is GICv2, and KVM can't give the windows devices the GICv3 they need here; use emulation (tcg)");
@@ -1534,6 +1538,8 @@ void vm_host_probe(VmHost *h) {
     h->cpus = c > 0 ? (int)c : 1;
     struct sysinfo si;
     h->ram_mb = !sysinfo(&si) ? (long)((unsigned long long)si.totalram * si.mem_unit / (1024 * 1024)) : 0;
+    struct stat ks;
+    h->kvm_device = !stat("/dev/kvm", &ks) && S_ISCHR(ks.st_mode);
     int fd = open("/dev/kvm", O_RDWR | O_CLOEXEC);
     h->kvm = fd >= 0;
     if (fd >= 0) close(fd);

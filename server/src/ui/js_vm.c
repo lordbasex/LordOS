@@ -1175,6 +1175,10 @@ static JSValue f_create(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         int native = (!strcmp(arch, "amd64") ? VM_ARCH_AMD64 : VM_ARCH_ARM64) == host_arch();
         /* the windows devices on arm64 ask for a GICv3: on a GICv2 host (the Pi 5) the machine is emulated (4.3) */
         if (native && windows && !strcmp(arch, "arm64")) { VmHost hh; vm_host_probe(&hh); if (!hh.gicv3) native = 0; }
+        /* a computer whose virtualization is off or missing has no /dev/kvm: the machine is made emulated, as the
+         * assistant said it would be, instead of a KVM one that can't start (GitHub #308). When /dev/kvm is there and
+         * only this account's permission is missing, it stays a KVM machine: the app asks for the permission (vm-kvm) */
+        if (native) { struct stat ks; if (stat("/dev/kvm", &ks) || !S_ISCHR(ks.st_mode)) native = 0; }
         char sv[16], sm[16], sd[16];
         snprintf(sv, sizeof sv, "%d", vcpus); snprintf(sm, sizeof sm, "%d", mem); snprintf(sd, sizeof sd, "%d", disk);
         char *args[64] = { "lord-vm", "--create", dir, "--name", (char *)name, "--arch", (char *)arch, "--accel", native ? "kvm" : "tcg",
