@@ -281,6 +281,10 @@ A built-in that appears later (a user folder made afterwards) goes after the one
 folder of the person's goes last, and Settings → Sidebar → Restore the Usual Order forgets the order. Without
 `sideOrder` the usual order applies, so there is no migration: `hiddenSide` keeps its ids (`home` included).
 
+**The Tags section can be taken out** (#303, point 6): a right click on its title offers Remove from Sidebar, and
+Files → Settings → Sidebar has a switch for it, set apart from the Locations (`hiddenSide` holds `tags`). Shown by
+default; the colors a person hid one by one (Settings → Tags) stay as they were.
+
 **Locations are the local places**: This Computer, Network, the disks and servers, the Trash last. **The cloud
 accounts follow** as their own section (they are further away), then Tags. The file dialog has the same order.
 

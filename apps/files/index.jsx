@@ -1261,7 +1261,8 @@ export default function Files() {
             { label: tr('cloud.settingsMenu'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, nonce: Date.now() } }) },
             // #265: the sheet is Settings → Cloud's (person-only); Files only opens it
             ...(cloudModel.encryptOffered((cf.accounts || []).find((x) => x.id === it.id)) ? [{ label: tr('cloud.crypt.new'), onClick: () => wm.open('settings', { args: { section: 'cloud', page: it.id, sheet: 'encrypt', nonce: Date.now() } }) }] : [])] }); }} />
-        {side('tags') && <SideTitle t={t}>{tr('files.tags')}</SideTitle>}
+        {/* #303 point 6: a right click on the section's title takes it out, like a built-in item; Settings → Sidebar brings it back */}
+        {side('tags') && <View onContextMenu={(ev) => sideMenu(ev, [{ label: tr('files.side.remove'), onClick: () => hideSideItem('tags') }])}><SideTitle t={t}>{tr('files.tags')}</SideTitle></View>}
         {side('tags') && Object.entries(TAG_COLORS).filter(([color]) => !prefs.hiddenTags.includes(color)).map(([color, hex]) => (
           <SideItem key={color} t={t} label={tagName(color)} icon={<Dot color={hex} />} selected={sideSel({ type: 'tag', color })} onClick={() => navigate({ type: 'tag', color })} />
         ))}

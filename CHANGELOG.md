@@ -12,6 +12,9 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Files: the Tags section can be taken out of the sidebar** (GitHub #303, point 6). A right click on its title
+  offers Remove from Sidebar, and Files → Settings → Sidebar has its own switch for it, set apart from the
+  Locations. Shown by default.
 - **Hands: apps tell the events bus what happened, Mail first** (step 5 of the maintainer's Hands plan of 2026-12-01;
   docs/HANDS.md "App events"). In development.
   - **A closed vocabulary per app**, kept in lord-server (`server/src/hands/handsapp.c`): an event is a kind and a detail
