@@ -21,7 +21,7 @@ static const char TOOLS[] =
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\",\"description\":\"absolute path\"}},\"required\":[\"path\"]}},"
 "{\"name\":\"close_window\",\"description\":\"Close a window (the app may ask about unsaved changes).\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"}},\"required\":[\"window_id\"]}},"
-"{\"name\":\"read_window\",\"description\":\"Read a window's UI as a tree: one line per button, field, menu, list row, checkbox, tab or text, with its role, name, state, value (never a password's) and box (@x,y wxh in desktop points), and a ref_N to act on. window_id \\\"\\\" is the window in front (with the menu bar and open menus), \\\"desktop\\\" every window. A Linux app's window has no tree: take a screenshot of it.\","
+"{\"name\":\"read_window\",\"description\":\"Read a window's UI as a tree: one line per button, field, menu, list row, checkbox, tab or text, with its role, name, state, value (never a password's) and box (@x,y wxh in desktop points), and a ref_N to act on. window_id \\\"\\\" is the window in front (with the menu bar and open menus), \\\"desktop\\\" every window. A LordOS app in its own process (Mail, Calendar, Contacts, Passwords…) is read the same way: its lines hang under its `app` line and their refs work as any other. A Linux app's window has no tree: take a screenshot of it.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"},\"filter\":{\"type\":\"string\",\"enum\":[\"all\",\"interactive\"]},\"depth\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":60}}}},"
 "{\"name\":\"find\",\"description\":\"Find UI elements by words (\\\"save button\\\", \\\"search field\\\", \\\"Import\\\") in a window or the desktop; returns matching lines with their refs.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}},"
@@ -78,6 +78,10 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
         snprintf(buf, n, "Refused (not-grantable): that window can't be lent to an agent. Hand off without grant and tell the person what to do.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-ended"))
         snprintf(buf, n, "Refused (grant-ended): the lent window changed (another page), closed or its time ran out during your action, so it stopped there and the window is no longer lent. Take a screenshot, then call handoff with grant: true if you still need it.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "stale-ref"))
+        snprintf(buf, n, "Refused (stale-ref): that control is gone or changed since you read the window. Nothing was pressed. Read the window again for fresh refs.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "obscured"))
+        snprintf(buf, n, "Refused (obscured): something covers that control (a sheet, a menu, another window). Nothing was pressed. Read the window again and deal with what is on top first.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "app-settling"))
         snprintf(buf, n, "Refused (app-settling): the app hasn't finished taking your last action yet. Take a screenshot and try again in a moment.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "hidden-from-agent"))

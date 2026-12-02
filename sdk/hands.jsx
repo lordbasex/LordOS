@@ -5,7 +5,11 @@
 //   status, windows                  the displays; windows_context's list (sdk/handsmodel.js windowsList)
 //   read {window, filter, depth}     read_window: the UI tree as text with ref_N ids (handsmodel.js serializeTree)
 //   find {window, query}             find
-//   resolve {ref}                    a ref's node and box, and whether it is a secret field
+//   apps {window}                    the surfaces of that window that may be an isolated system app's (their node ids):
+//                                    lord-server asks each app for its own tree (sec/broker.h BOP_HANDS_TREE) and gives
+//                                    the answers to read and find as "apps" (sdk/handsappmodel.js)
+//   resolve {ref}                    a ref's node and box, and whether it is a secret field; a ref of an isolated app's
+//                                    node answers { app: { node, ref } }: lord-server asks that app where it is now
 //   target {node}                    whether what is at that node belongs to an allowed app
 //   focus                            whether the keys would go to a password field, a denied node, an allowed app
 //   setvalue {ref, value}            form_input: the control's own setter (handsSetValue), never a password field
@@ -47,6 +51,7 @@ import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget,
 } from './handsmodel.js';
+import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
 import { appDenied, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
@@ -101,6 +106,37 @@ globalThis.__lordHandsEvent = (json) => {
 // ---- the tree ----
 
 const refs = makeRefs();
+// the session's stand-ins for the nodes of isolated system apps (docs/HANDS.md "Isolated apps"): what their own engines
+// told lord-server about their windows, each under the surface that shows it
+const appNodes = makeAppProxies();
+// lord-server's answers for this read ("apps": [{ node, ox, oy, r }]) → opts.app for serializeTree and findNodes
+function appSplice(list) {
+  const by = new Map();
+  for (const x of Array.isArray(list) ? list.slice(0, 16) : []) {
+    if (!x || typeof x.node !== 'number' || by.has(x.node)) continue;
+    const r = parseAppReply(x.r);
+    if (r && !r.error) by.set(x.node, { ox: x.ox, oy: x.oy, r });
+  }
+  if (!by.size) return undefined;
+  return (n, box, depth, win) => {
+    const got = n && typeof n.id === 'number' ? by.get(n.id) : null;
+    if (!got || !box) return null;
+    appNodes.unfocus(n);
+    return appEntries(got.r, { ox: got.ox, oy: got.oy, clip: box, depth, win, proxy: (ref, flags) => appNodes.get(n, ref, flags) });
+  };
+}
+// the surfaces (a Linux or an isolated app's window) under roots that an agent may read: not hidden, not in a person-only
+// or protected place
+function surfacesOf(roots, lent, key) {
+  const out = [];
+  const walk = (n, d) => {
+    if (!n || d > 200 || out.length >= 8 || n.deleted || n.hidden || (n.style && n.style.display === 'none')) return;
+    if (n.type === 'surface') { if (typeof n.id === 'number' && n.id > 0 && !deniedOrProtected(n, lent, key)) out.push(n.id); return; }
+    for (let c = n.first; c; c = c.next) walk(c, d + 1);
+  };
+  for (const r of roots || []) if (r && r.node && (r.z || 0) < SYSTEM_Z) walk(r.node, 0);
+  return out;
+}
 const boxOf = (n) => { try { const b = lord.getLayout(n.id); return Array.isArray(b) && b.length >= 4 ? b : null; } catch (e) { return null; } };
 // the window a host instance is in (its WindowShell's lordWin), and the layer it hangs from
 function placeOf(inst) {
@@ -186,21 +222,36 @@ const OPS = {
     const list = windows.get().map((w) => ({ ...w, frame: shownFrame(w) }));
     return { windows: windowsList(list, { focusedId: frontWindow(), displayOf, titleOf: (w) => windowTitle(w), allow: a.allow, kindOf }) };
   },
+  apps(a) {
+    const r = rootsFor(a.window || '', a.allow);
+    if (r.error) return r;
+    return { nodes: surfacesOf(r.roots, a.grant, a.grantKey) };
+  },
   read(a) {
+    appNodes.prune();
     refs.prune();
     const r = rootsFor(a.window || '', a.allow);
     if (r.error) return r;
     const f = textFocusBox();
-    return { text: serializeTree(r.roots, { box: boxOf, refs, filter: a.filter, depth: a.depth, focused: (n) => n === f, lent: a.grant, lentKey: a.grantKey }).text };
+    return { text: serializeTree(r.roots, { box: boxOf, refs, filter: a.filter, depth: a.depth, focused: (n) => n === f || (!!n && n.appFocused === true), lent: a.grant, lentKey: a.grantKey,
+      app: appSplice(a.apps) }).text };
   },
   find(a) {
     const r = rootsFor(a.window || '', a.allow);
     if (r.error) return r;
-    return { text: findNodes(r.roots, a.query, { box: boxOf, refs, lent: a.grant, lentKey: a.grantKey }).text || '' };
+    return { text: findNodes(r.roots, a.query, { box: boxOf, refs, lent: a.grant, lentKey: a.grantKey, app: appSplice(a.apps) }).text || '' };
   },
   resolve(a) {
     const n = refs.nodeOf(a.ref);
-    if (!n || n.type === 'raw') return { error: 'not-found' };
+    if (!n || n.type === 'raw' || n.type === 'apptext') return { error: 'not-found' };
+    if (n.app) {
+      // a node of an isolated app: only its own engine knows where it is now (lord-server asks it: hands.c resolve)
+      const sf = n.surface;
+      if (!sf || sf.deleted) return { error: 'stale-ref' };
+      if (!instAllowed(sf, a.allow)) return { error: 'allowlist' };
+      if (deniedOrProtected(sf, a.grant, a.grantKey)) return { error: 'hidden-from-agent' };
+      return { app: { node: sf.id, ref: n.aref } };
+    }
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const b = boxOf(n);
     if (!b) return { error: 'not-found' };
@@ -242,7 +293,14 @@ const OPS = {
   },
   setvalue(a) {
     const n = refs.nodeOf(a.ref);
-    if (!n) return { error: 'not-found' };
+    if (!n || n.type === 'apptext') return { error: 'not-found' };
+    if (n.app) {
+      const sf = n.surface;
+      if (!sf || sf.deleted) return { error: 'stale-ref' };
+      if (!instAllowed(sf, a.allow)) return { error: 'allowlist' };
+      if (deniedOrProtected(sf, a.grant, a.grantKey)) return { error: 'hidden-from-agent' };
+      return { app: { node: sf.id, ref: n.aref } };          // its own engine sets it (hands.c do_setvalue)
+    }
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const st = own(n.props, 'accessibilityState');
     if (deniedOrProtected(n, a.grant, a.grantKey) || (st && own(st, 'secure') === true)) return { error: 'password' };

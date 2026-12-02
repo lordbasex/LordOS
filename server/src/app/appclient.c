@@ -17,8 +17,10 @@
 #include "../ui/js.h"
 #include "../ui/js_sys.h"
 #include "../ui/js_broker.h"
+#include "../ui/js_hands.h"
 #include "../sec/broker.h"
 #include "../canvas.h"
+#include "../sec/json.h"
 #include "../keyboard.h"
 #include "../inputkind.h"
 #include "../lpk.h"
@@ -188,6 +190,39 @@ static void hands_sync(uint32_t seq, int wfd) {
     js_broker_rpc(BOP_HANDS_MARKS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
 }
 
+/* Hands reads this app's own UI tree (sec/broker.h BOP_HANDS_TREE, docs/HANDS.md "Isolated apps"): the session's question
+ * {"seq":N,"op":…} is answered by the app host (runtime/app-host.js __lordHandsApp → sdk/handsappmodel.js) for the frame
+ * that is laid out now, and sent back as "<N> <json>". The session settles this app first (hands_sync above), so the
+ * agent's last input has been taken. No answer from the host, or one too large: an error object, never silence. */
+static void hands_ask(const char *ask) {
+    JDoc d;
+    uint32_t seq = 0;
+    if (!json_parse(ask, strlen(ask), &d, NULL, 0)) {
+        double s = d.root && d.root->type == J_OBJ ? json_num(d.root, "seq", 0) : 0;
+        if (s >= 1 && s <= 999999) seq = (uint32_t)s;
+        json_free(&d);
+    }
+    if (!seq) return;
+    /* every window laid out as it will be painted: the boxes the answer gives are this frame's */
+    for (int i = 0; i < MAX_WINS; i++) {
+        Node *root = wins[i].used ? win_root(&wins[i]) : NULL;
+        if (root && wins[i].cw > 0 && wins[i].ch > 0) { ui.width = (float)wins[i].cw; ui.height = (float)wins[i].ch; layout_root(root, (float)wins[i].cw, (float)wins[i].ch); }
+    }
+    char *ans = js_hands_app_call(ask);
+    size_t al = ans ? strlen(ans) : 0;
+    static const char none[] = "{\"error\":\"no-tree\"}", big[] = "{\"error\":\"too-large\"}";
+    const char *body = !ans || al < 2 || ans[0] != '{' ? none : al + 16 > BH_REPLY_MAX ? big : ans;
+    size_t bl = strlen(body);
+    char *msg = malloc(bl + 16);
+    if (msg) {
+        int o = snprintf(msg, bl + 16, "%u %s", (unsigned)seq, body);
+        int st = BST_ERROR;
+        if (o > 0) js_broker_rpc(BOP_HANDS_TREE, msg, (uint32_t)o, &st, NULL, NULL);
+        free(msg);
+    }
+    free(ans);
+}
+
 /* tell the app host (JS): "close" (the compositor asked), "focus" */
 static void win_event(const AppWin *w, const char *type) {
     char j[96];
@@ -343,6 +378,33 @@ static void win_destroy(AppWin *a) {
 
 /* ---- lord.appWindows (app host only): the app's own windows ---- */
 
+/* lord.appWindows.hit(key, x, y) → the id of the node a pointer at (x, y) of that window would reach now (0 none): the
+ * app host uses it to tell an agent's ref that is covered by something else (a sheet, a menu) from one that is not */
+static JSValue f_win_hit(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t key = -1;
+    double x = -1, y = -1;
+    if (argc < 3 || JS_ToInt32(c, &key, argv[0]) || JS_ToFloat64(c, &x, argv[1]) || JS_ToFloat64(c, &y, argv[2])) return JS_NewInt32(c, 0);
+    AppWin *a = win_by_key(key);
+    Node *r = win_root(a);
+    if (!a || !r || !(x >= 0 && y >= 0 && x < a->cw && y < a->ch)) return JS_NewInt32(c, 0);
+    Node *n = hit_test(r, (float)x, (float)y);
+    return JS_NewInt32(c, n ? n->id : 0);
+}
+/* lord.appWindows.info(key) → [w, h, focused] of that window, or null */
+static JSValue f_win_info(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t key = -1;
+    if (argc < 1 || JS_ToInt32(c, &key, argv[0])) return JS_NULL;
+    AppWin *a = win_by_key(key);
+    if (!a) return JS_NULL;
+    JSValue o = JS_NewArray(c);
+    JS_SetPropertyUint32(c, o, 0, JS_NewInt32(c, a->cw));
+    JS_SetPropertyUint32(c, o, 1, JS_NewInt32(c, a->ch));
+    JS_SetPropertyUint32(c, o, 2, JS_NewBool(c, a == kbd_win));
+    return o;
+}
+
 static JSValue f_win_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *title = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
@@ -394,6 +456,7 @@ static JSValue f_win_title(JSContext *c, JSValueConst t, int argc, JSValueConst 
 static const JSCFunctionListEntry win_funcs[] = {
     JS_CFUNC_DEF("open", 4, f_win_open), JS_CFUNC_DEF("attach", 2, f_win_attach),
     JS_CFUNC_DEF("close", 1, f_win_close), JS_CFUNC_DEF("setTitle", 2, f_win_title),
+    JS_CFUNC_DEF("hit", 3, f_win_hit), JS_CFUNC_DEF("info", 1, f_win_info),
 };
 
 void app_windows_register(JSContext *c, JSValue lord) {
@@ -729,6 +792,8 @@ int app_main(const char *id, const char *theme_bundle, const char *fonts) {
         if (rk >= 0) js_key(rk, 2);
         uint32_t hs = js_broker_hands_sync_take();
         if (hs) hands_sync(hs, wfd);
+        static char hask[BH_ASK_MAX + 64];
+        if (js_broker_hands_ask_take(hask, sizeof hask)) hands_ask(hask);
     }
     js_shutdown();
     wl_display_disconnect(dpy);

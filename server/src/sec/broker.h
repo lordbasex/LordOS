@@ -76,6 +76,11 @@ enum BrokerOp {
                          * reading only) | "dictate-start\0lang" (the microphone permission, no AI agent on the input) |
                          * "dictate-stop" | "dictate-cancel" | "dictate-state" | "dictate-take" (its own dictation only). The app
                          * gets text, never audio. See docs/VOICE.md */
+    BOP_HANDS_TREE,     /* (system apps only, 0.8.9.6.4) payload "<seq> <json>": the app's answer to the session's "hands-ask" event
+                         * of that seq (sec/brokerhands.c brokerhands_reply, at most BH_REPLY_MAX bytes): its own windows' UI
+                         * tree as lines an AI agent may read (never a handsDeny subtree, a protected node's content or a
+                         * password's value: sdk/handsappmodel.js), where one of its refs is now, or the result of setting a
+                         * field's value. It only describes the app's own window: never a power. See docs/HANDS.md */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 
@@ -156,6 +161,18 @@ int  brokerhands_rects(const BrokerHandsWin *wins, int max, double ox, double oy
 /* "ack N": the app has taken every input sent before sync N and said its boxes (1); "busy N": it couldn't get idle (input
  * or work still pending), its boxes may be stale (2: not settled, refused); 0 neither; -1 malformed */
 int  brokerhands_ack(const char *p, size_t len, uint32_t *seq);
+/* Hands reads an isolated system app's own tree (BOP_HANDS_TREE, docs/HANDS.md "Isolated apps"). The session asks with a
+ * "hands-ask" event {"seq":N,…}; the app answers "<N> <json object>". Pure, for tests (tests/hands_test.c):
+ * 0 and *seq, *json, *jlen (inside p) when the payload is "<1..999999> {…}" of at most BH_REPLY_MAX bytes, valid UTF-8
+ * with no NUL and no control character; -1 otherwise (nothing taken) */
+#define BH_REPLY_MAX (256 * 1024)
+#define BH_ASK_MAX   (8 * 1024)      /* the session's question (a set_value's text is at most HANDS_VALUE_MAX) */
+#define BH_ASK_MS    600             /* how long the session waits for the answer */
+int  brokerhands_reply(const char *p, size_t len, uint32_t *seq, const char **json, size_t *jlen);
+/* Asks the isolated SYSTEM app whose process is `pid` (never a third-party one): `ask` is a JSON object's inside
+ * ("\"op\":\"tree\",…", at most BH_ASK_MAX bytes) sent as {"seq":N,<ask>}; waits at most timeout_ms for its answer.
+ * → the answer's JSON text (malloc'd), or NULL (no such app, not a system app, no answer in time, a malformed one) */
+char *brokersrv_hands_ask(int pid, const char *ask, int timeout_ms);
 /* the same, for the isolated app whose process is `pid` (the Wayland client's); 0 for any other client */
 int  brokersrv_hands_point(int pid, double x, double y);
 int  brokersrv_hands_keys(int pid);

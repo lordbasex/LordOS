@@ -1804,6 +1804,24 @@ char *js_hands_call(const char *op, const char *json) {
     return out;
 }
 
+/* Hands in an isolated system app's process (app/appclient.c hands_ask): the session's question about this app's own
+ * windows → __lordHandsApp(json), runtime/app-host.js; its answer is JSON text (malloc'd), NULL when the host has none */
+char *js_hands_app_call(const char *json) {
+    if (!ctx || !json) return NULL;
+    JSValueConst args[1] = { JS_NewString(ctx, json) };
+    JSValue r = call_global("__lordHandsApp", 1, args);
+    JS_FreeValue(ctx, args[0]);
+    char *out = NULL;
+    if (JS_IsString(r)) {
+        size_t n = 0;
+        const char *s = JS_ToCStringLen(ctx, &n, r);
+        if (s) { out = malloc(n + 1); if (out) { memcpy(out, s, n); out[n] = 0; } JS_FreeCString(ctx, s); }
+    }
+    JS_FreeValue(ctx, r);
+    drain_jobs();
+    return out;
+}
+
 /* Hands: the clients changed, a prompt, Stop, a log line → __lordHandsEvent(json) */
 void js_hands_event(const char *json) {
     if (!ctx || !json) return;

@@ -229,6 +229,13 @@ function walkTree(roots, opts, visit) {
       if (finalHere(n, ctx)) entry.states.push('final');
       if (role === 'window') entry.win = own(n.props, 'lordWin');
       if (visit(entry) === false) { stop = true; return; }
+      // an isolated system app's window: its own tree, as its engine told the session (sdk/handsappmodel.js appEntries),
+      // spliced under the surface's line; opts.app(node, the box that shows, the depth below it, its window) → entries
+      if (role === 'app' && opts.app && depth < maxDepth) {
+        let sub = null;
+        try { sub = opts.app(n, entry.box, depth + 1, entry.win || inWin); } catch (e) { sub = null; }
+        for (const e of Array.isArray(sub) ? sub : []) if (e && e.depth <= maxDepth + 1 && visit(e) === false) { stop = true; return; }
+      }
       if (LEAF_ROLES.has(role) || depth >= maxDepth) return;
       // a final container (a row that acts at once) makes what is in it final too
       const inner = own(n.props, 'handsFinal') === true ? { ...ctx, fin: true } : ctx;
@@ -248,10 +255,14 @@ function walkTree(roots, opts, visit) {
       if (visit({ node: r.node, role: 'window', name: clean(r.title || ''), states: [], value: null, box: b, depth: 0, win: r.win }) === false) break;
       if (isProtected(r.node)) continue;
       for (let c = r.node.first; c; c = c.next) walk(c, 1, b && (r.node.style || {}).overflow === 'hidden' ? b : null, r.win, rctx);
-    } else walk(r.node, 0, null, null, { lent: false, soft: false, keys });
+    } else walk(r.node, 0, Array.isArray(opts.clip) ? opts.clip : null, null, { lent: false, soft: false, keys });
     if (stop) break;
   }
 }
+
+// the walk itself, for a caller that makes its own lines (sdk/handsappmodel.js: an isolated app's answer to the session):
+// visit(entry { node, role, name, states, value, box, depth, win }) → false stops. opts.clip: what of the root shows.
+export function collectEntries(roots, opts, visit) { walkTree(roots, opts || {}, visit); }
 
 export function serializeTree(roots, opts = {}) {
   const refs = opts.refs || makeRefs();

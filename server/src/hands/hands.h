@@ -128,6 +128,8 @@ enum {
                                  * the agent's last input (BOP_HANDS_MARKS's ack, brokersrv_hands_settle): fail closed */
     HANDS_WHY_GRANT_ENDED,      /* "grant-ended": the lent window changed (another person-only page), closed or timed out
                                  * in the middle of the agent's action: the action stops there (security scan 0.8.9.6.3 F4) */
+    HANDS_WHY_STALE,            /* "stale-ref": a ref of an isolated app's node that app no longer has (it went away, or its
+                                 * window did): read the window again; never a click on whatever is there now */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
@@ -292,6 +294,10 @@ typedef struct {
      * maxdim on its longest side; meta as shot's. NULL on failure. May be NULL. */
     uint8_t *(*pic)(int node, double x, double y, double w, double h, int maxdim, const int *black, int nblack,
                     const int *also, int nalso, int *iw, int *ih, char *meta, size_t metan);
+    /* an isolated system app's own answer about the window that node (a surface) shows (docs/HANDS.md "Isolated apps",
+     * sec/broker.h BOP_HANDS_TREE): ask is the inside of a JSON object ("\"op\":\"tree\",…"); → malloc'd JSON text and the
+     * desktop point of the window's 0,0, or NULL (not such a window, the app not settled, no answer). May be NULL. */
+    char *(*app_ask)(int node, const char *ask, double *ox, double *oy);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
