@@ -736,6 +736,8 @@ EOF
     if have node; then run "mail-draft-model-test (apps/mail/draftmodel.js, a draft never loses text)" node tests/mail_draft_model_test.mjs; fi
     if have node; then run "mail-quote-model-test (apps/mail/quotemodel.js, a reply keeps the original's look)" node tests/mail_quote_model_test.mjs; fi
     if have node; then run "appearance-model-test (sdk/appearancemodel.js, an app in a mode of its own)" node tests/appearance_model_test.mjs; fi
+    if have node && [ -d ../node_modules/esbuild ]; then run "flow-tokens-test (themes/default/tokens.js, Transparency off is solid: issue #313)" node tests/flow_tokens_test.mjs
+    else skip "flow-tokens-test" "node and the repository's node_modules (npm install)"; fi
     if have node; then run "mail-autocorrect-test (apps/mail/autocorrect.js)" node tests/mail_autocorrect_test.mjs; fi
     if have node; then run "mail-sig-model-test (apps/mail/sigmodel.js, schedulemodel.js)" node tests/mail_sig_model_test.mjs; fi
     if have node; then run "mail-ribbon-insert-test (apps/mail/quickpartsmodel.js, emojimodel.js: quick parts, emoji, the table grid)" node tests/mail_ribbon_insert_test.mjs; fi

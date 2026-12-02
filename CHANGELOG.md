@@ -941,6 +941,12 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   takes Recommends; `network-manager` is one for several desktop apps). New test `net-test managers`, from fixture
   files of the three managers.
 
+- **Flow: "Transparency effects" off no longer makes the menu bar and the Dock look more transparent** (issue
+  #313). The bar and the Dock kept their thin tint (42 % and 38–55 % alpha) whatever the switch said and only lost the
+  blur, so with it off the wallpaper showed through sharper than with it on: the switch read as reversed. With it off
+  they are now solid, like the panels and menus already were and like Classic's taskbar (`themes/default/tokens.js`
+  `menuBg`, `dockBg`, `dockBorder`). The stored setting keeps its meaning (`effects: true` is glass), so nothing is
+  migrated and nobody's choice changes. Test: `flow-tokens-test` (26 checks, both modes, both themes).
 - **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
   (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another
   person's address and bounced). Three things made it possible: the suggestions list opens over the Subject row, so a
