@@ -73,7 +73,11 @@ yes('Settings → AI → Hands is handsDeny never (its levels and its log too)',
     /ConfirmDialog cautious handsDeny="never"/.test(readFileSync(`${root}apps/settings/Appearance.jsx`, 'utf8')) && /<View handsDeny="never"/.test(readFileSync(`${root}apps/machines/vmkey.jsx`, 'utf8')));
   yes('the runtime passes never to the engine', /v === 'person' \|\| v === 'never' \? v : !!v/.test(readFileSync(`${root}runtime/index.js`, 'utf8')));
   yes('the levels and the approval\'s answer are the person\'s natives', /"hands\.approve", "hands\.log"/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) &&
-    /if \(v\[i\] > hands_level_ceiling\(i\)\) return js_throw_code\(c, "hands\.refused", NULL\)/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
+    // (step 3) the levels are the grant's: no native sets them, a change is asked for by the person only (by name and in
+    // the native) and applied by their password on the login screen
+    /"hands\.confirm",/.test(readFileSync(`${root}server/src/hands/hands.c`, 'utf8')) && !/JS_CFUNC_DEF\("levels"/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+    /static JSValue f_confirm\(JSContext \*c, JSValueConst t, int argc, JSValueConst \*argv\) \{\n    \(void\)t;\n    if \(hands_delivering\(\) \|\| hands_agent_owns_input\(\)\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')) &&
+    /if \(on && !hands_qa_mode\(\) && handsgrant_lockable\(\) && !handsgrant_get\(\)->on\) return js_throw_code\(c, "hands\.refused", NULL\);/.test(readFileSync(`${root}server/src/ui/js_hands.c`, 'utf8')));
   yes('the action log is out of lord.fs', /"\/\.local\/state\/lordos\/hands",/.test(readFileSync(`${root}server/src/fsops.c`, 'utf8')));
 }
 // the person-only controls outside the denied pages and apps (security scan F1, F5)

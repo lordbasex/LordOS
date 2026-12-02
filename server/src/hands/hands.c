@@ -421,8 +421,11 @@ int hands_native_guard(const char *name) {
         /* lending a window to the agent and giving it more time (docs/HANDS.md "Preparing a window"): the person's only;
          * taking it back (hands.revoke) is never refused */
         "hands.grant", "hands.renew",
-        /* (levels) the answer to an approval and the action log: the person's only. (hands.levels refuses a raise
-         * itself, js_hands.c: the shell sends the same ceilings again whenever it starts, an agent's click or not) */
+        /* (step 3) asking for a change of the persistent grant (on, off, a level): the person's only, and then confirmed
+         * with their password on the login screen; forgetting a change that waits (hands.confirmCancel) is never refused */
+        "hands.confirm",
+        /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since
+         * step 3: there is no native that sets them.) */
         "hands.approve", "hands.log",
         /* (0.8.9.6.3) the banner's eye: hiding the agent's idle cursor is the person's choice, never the agent's */
         "hands.hideCursor",
@@ -732,6 +735,8 @@ typedef struct {
     int kind, st;
     int mode;                           /* SetMode: HANDS_MODE_DEFAULT follows the desktop's */
     int asked;                          /* SetLevel: the lower level the connection asked for (HANDS_L_NONE: its ceiling) */
+    int token;                          /* it presented the token the person's grant issued (hands_hello_token) */
+    char via[HANDS_VIA_MAX];            /* "program=… parent=… tty=…" as handsbus.c read it, "" unknown (shown, never an identity) */
     unsigned long actions;
 } Client;
 
@@ -1035,6 +1040,8 @@ char *hands_status_json(void) {
         jb_s(&b, a);
         jb_s(&b, ",\"level\":");
         jb_q(&b, hands_level_word(level_of(k)));
+        jb_s(&b, k->token ? ",\"token\":true,\"via\":" : ",\"token\":false,\"via\":");
+        jb_q(&b, k->via);
         jb_s(&b, "}");
     }
     char e[128];
@@ -1177,10 +1184,20 @@ void hands_serve(int on, const char *const *allow, int nallow) {
     else tell();
 }
 
+/* (step 3) a connection let in, for the person's record: how (the grant's token, or their answer to the prompt) and who
+ * was on the other end as handsbus.c read it. Only connections that were let in: a program nobody allowed can't fill the log */
+static void audit_connect(const Client *k) {
+    if (!S.h || !S.h->audit || S.qa) return;
+    char line[64 + HANDS_VIA_MAX];
+    snprintf(line, sizeof line, "%s connect %s %s", hands_kind_word(k->kind), k->token ? "token" : "prompt", k->via[0] ? k->via : "program=- parent=- tty=-");
+    S.h->audit(line);
+}
+
 void hands_answer(const char *bus, int allow) {
     Client *k = client_of(bus);
     if (!k || k->st != CS_ASKING) return;
     k->st = allow ? CS_GRANTED : CS_DENIED;
+    if (allow) audit_connect(k);
     tell();
 }
 
@@ -1223,7 +1240,12 @@ void hands_qa(int on) {
     tell();
 }
 
-int hands_hello(const char *bus, const char *name, const char *exe) {
+int hands_hello(const char *bus, const char *name, const char *exe) { return hands_hello_token(bus, name, exe, 0, NULL); }
+
+/* (step 3 of the Hands plan) token: the connection presented the token of the person's grant from the installed
+ * lordos-mcp (handsbus.c checked both): granted with no prompt, and of the kind its name gives. Without it the kind is
+ * "other" whatever the name says (a name is anyone's to claim, and the kind picks the ceiling) and the person is asked. */
+int hands_hello_token(const char *bus, const char *name, const char *exe, int token, const char *via) {
     if (!bus || !bus[0] || strlen(bus) >= sizeof S.c[0].bus) return HANDS_E_ARGS;
     if (!S.h || !hands_rate_take(&S.hello, now(), 2, 8)) return HANDS_E_RATE;
     if (!S.on) return HANDS_E_OFF;
@@ -1239,8 +1261,12 @@ int hands_hello(const char *bus, const char *name, const char *exe) {
         snprintf(k->bus, sizeof k->bus, "%s", bus);
         snprintf(k->name, sizeof k->name, "%s", clean);
         snprintf(k->exe, sizeof k->exe, "%s", exe && exe[0] == '/' && hands_text_ok(exe, strlen(exe), HANDS_EXE_MAX - 1, 0) ? exe : "");
-        k->kind = hands_kind_of(clean);
-        k->st = S.qa ? CS_GRANTED : CS_ASKING;      /* every new connection asks: a grant is never a name's */
+        k->token = token && !S.qa;
+        k->kind = (k->token || S.qa) ? hands_kind_of(clean) : HANDS_K_OTHER;
+        snprintf(k->via, sizeof k->via, "%s", via && hands_text_ok(via, strlen(via), HANDS_VIA_MAX - 1, 0) ? via : "");
+        /* without the token every new connection asks: a grant is never a name's */
+        k->st = (S.qa || k->token) ? CS_GRANTED : CS_ASKING;
+        if (k->token) audit_connect(k);         /* one the person answers is logged at their yes (hands_answer) */
         log_call(k->kind, HANDS_C_HELLO, 0, k->st == CS_GRANTED ? HANDS_OK : k->st == CS_DENIED ? HANDS_E_DENIED : HANDS_E_ASKING, 0);
         tell();
     }

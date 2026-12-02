@@ -27,11 +27,11 @@ export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLang
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
 export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
-  HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog } from './hands.jsx';
+  HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, lockForHandsConfirm, handsLog } from './hands.jsx';
 import { HandsPrompt, HandsApprove, HandsBanner, HandsCursor } from './hands.jsx';
 // Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
-export { makeRefs as handsMakeRefs } from './handsmodel.js';
+export { makeRefs as handsMakeRefs, grantChange as handsGrantChange, peerOf as handsPeerOf } from './handsmodel.js';
 export { textFocusBox } from './components.jsx';
 export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor, writingRun } from './writing.jsx';
 export { writingEnabled, TRANSLATE_LANGS } from './writingmodel.js';

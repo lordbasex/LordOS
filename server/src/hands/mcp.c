@@ -4,6 +4,7 @@
 #include "../sec/json.h"
 
 #include <errno.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <sys/stat.h>
@@ -501,4 +502,24 @@ uint8_t *mcp_gif(const McpFrame *f, int n, int delay_cs, size_t *len) {
     if (o.oom) { free(o.p); return NULL; }
     *len = o.n;
     return o.p;
+}
+
+int mcp_token_read(const char *home, char *out, size_t n) {
+    if (!out || n <= MCP_TOKEN_HEX) return -1;
+    out[0] = 0;
+    char p[PATH_MAX];
+    if (!home || home[0] != '/' || (size_t)snprintf(p, sizeof p, "%s/.local/state/lordos/hands/token", home) >= sizeof p) return -1;
+    int fd = open(p, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    struct stat st;
+    char buf[MCP_TOKEN_HEX + 2];
+    ssize_t r = -1;
+    if (!fstat(fd, &st) && S_ISREG(st.st_mode) && st.st_uid == getuid() && !(st.st_mode & 077) && st.st_size == MCP_TOKEN_HEX + 1)
+        r = read(fd, buf, sizeof buf);
+    close(fd);
+    int ok = r == MCP_TOKEN_HEX + 1 && buf[MCP_TOKEN_HEX] == '\n';
+    for (int i = 0; ok && i < MCP_TOKEN_HEX; i++) ok = (buf[i] >= '0' && buf[i] <= '9') || (buf[i] >= 'a' && buf[i] <= 'f');
+    if (ok) { memcpy(out, buf, MCP_TOKEN_HEX); out[MCP_TOKEN_HEX] = 0; }
+    explicit_bzero(buf, sizeof buf);
+    return ok ? 0 : -1;
 }

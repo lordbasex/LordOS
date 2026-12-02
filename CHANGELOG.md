@@ -12,6 +12,26 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Hands stays on until you turn it off, with your password** (step 3 of the maintainer's Hands plan of 2026-12-01;
+  docs/HANDS.md "Staying on"). In development.
+  - **Persistent**: the switch in Settings → AI → Hands now outlives a logout, a restart and a power off. Turning it on,
+    changing a level and turning it off are confirmed with the login password: the page asks for the change, the screen
+    locks, and unlocking with the password applies it (lord-sessiond's existing "password verified" notice; lord-server
+    never checks a password and none passes through the desktop's JavaScript). No new root helper or admin action. A
+    change not confirmed in five minutes is forgotten. Stop and the panic key never need the password.
+  - **Token**: turning Hands on issues a key in `~/.local/state/lordos/hands/token` (0600); `lordos-mcp` presents it
+    (`Hello2`) and is granted with no prompt. lord-server keeps only its SHA-256 with the switch and the ceilings in
+    `~/.local/state/lordos/hands/grant`, both out of `lord.fs`'s reach. Turning Hands off deletes the key.
+  - **Who is connected**: only a connection with the token, from the installed `lordos-mcp`, gets the kind its name
+    gives (Claude Code, Lumo). Any other is "other" whatever it calls itself and asks the person. Settings shows, and the
+    action log records, the program, its parent program and its terminal for each connection.
+  - **Levels moved out of settings.json**: they are part of the grant and change only with the password. (They were
+    never in a release, so there is no migration.)
+  - Where no login screen can confirm (a session lord-sessiond doesn't drive), Hands is for the session only, as before,
+    with every level at "Ask me".
+  - The limit: the key and the grant are files of your own account; a program already running in it can read or rewrite
+    them. docs/HANDS.md says so.
+  - New strings in the 35 languages. Tests: `hands-test` `persistent_grant()`, `hands_model_test.mjs`.
 - **Hands: every action declares a risk, and each agent has a level** (step 2 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Levels"). In development.
   - **Risk**: one table next to the calls (`hands.c` `CALLS`) says `read` or `write` for each; `danger` comes from where

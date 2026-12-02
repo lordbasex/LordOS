@@ -140,6 +140,8 @@ static const char *err_of(const DMsg *m, char *buf, size_t n) {
 /* Hello, then wait for the person's answer: 0 granted, or the reason in why */
 /* after Hello: asks for the lower level when one was given, and learns what the connection has (the person's ceiling for
  * this kind of agent otherwise); an older lord-server without SetLevel: every tool, as before */
+static int qa_private;       /* --headless: lord-server here is lordos-mcp's own private QA desktop */
+static int try_token = 1;    /* Hello2 with the grant's token until a lord-server says it has no such method */
 static int booting;          /* --headless is opening its app (lordos-mcp's own step, before the agent's level applies) */
 static void level_sync(void) {
     DBuf b;
@@ -171,7 +173,26 @@ static int ready(char *why, size_t n) {
     DBuf b;
     dw_init(&b);
     dw_str(&b, client_name);
-    int r = call("Hello", "s", &b, &m);
+    /* (step 3) the token of the person's grant, when Hands is on for good (hands/handsgrant.h): lord-server then asks
+     * nobody. Never on the private QA desktop (it grants by itself); an older lord-server has no Hello2: Hello, as before */
+    char token[MCP_TOKEN_HEX + 1] = "";
+    int r = -2;
+    if (!qa_private && try_token && !mcp_token_read(getenv("HOME"), token, sizeof token)) {
+        DBuf b2;
+        dw_init(&b2);
+        dw_str(&b2, client_name);
+        dw_str(&b2, token);
+        explicit_bzero(token, sizeof token);
+        r = call("Hello2", "ss", &b2, &m);
+        if (b2.p) explicit_bzero(b2.p, b2.n);
+        dw_free(&b2);
+        if (r == 0 && m.error && (!strcmp(m.error, "org.freedesktop.DBus.Error.UnknownMethod") || !strcmp(m.error, HANDS_ERR_ARGS))) {
+            dbus_msg_free(&m);
+            try_token = 0;
+            r = -2;
+        }
+    }
+    if (r == -2) r = call("Hello", "s", &b, &m);
     dw_free(&b);
     if (r < 0) { err_text("org.freedesktop.DBus.Error.ServiceUnknown", NULL, why, n); return -1; }
     if (r == 0) { err_of(&m, why, n); dbus_msg_free(&m); return -1; }
@@ -946,6 +967,7 @@ int main(int argc, char **argv) {
         else { usage(stderr); return 2; }
     }
     if (headless) {
+        qa_private = 1;
         snprintf(client_name, sizeof client_name, "QA agent");
         if (qa_start(headless)) return 1;
     }

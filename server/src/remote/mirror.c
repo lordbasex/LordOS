@@ -379,6 +379,7 @@ static void handle(Client *c, int type, const unsigned char *d, uint32_t n) {
             p[n] = 0;
             vc_session_password(p);
             explicit_bzero(p, sizeof p);
+            if (cb.verified) cb.verified();
         }
         explicit_bzero((void *)d, n);
         break;

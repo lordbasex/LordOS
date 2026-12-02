@@ -118,6 +118,7 @@
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
 #include "hands/handslog.h"
+#include "hands/handsgrant.h"
 #include "fsops.h"
 #include "hands/handscur.h"
 #include "ui/js_hands.h"
@@ -1267,6 +1268,24 @@ static const HandsHost hands_host_impl = {
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
     hands_audit,
 };
+
+/* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
+static int hands_qa_flag_on;
+static int grant_lockable(void) { return !hands_qa_flag_on && !js_sys_greeter() && getenv("LORDOS_SESSIOND") != NULL && mirror_has_seat(); }
+/* the grant as loaded or as just confirmed: its ceilings are the only ones hands.c gets on a person's desktop; turned
+ * off, Hands stops serving at once. The shell turns serving on (it holds the allowlist) when it sees the grant on. */
+static void grant_apply(const HandsGrant *g, int changed) {
+    if (hands_qa_flag_on) return;
+    hands_levels(g->level[HANDS_K_OTHER], g->level[HANDS_K_CLAUDE], g->level[HANDS_K_LUMO]);
+    if (changed && !g->on && hands_on()) hands_serve(0, NULL, 0);
+    if (changed) js_hands_event(g->on ? "{\"t\":\"grant\",\"on\":true}" : "{\"t\":\"grant\",\"on\":false}");
+}
+static const HandsGrantHost grant_host_impl = { fsops_home, grant_lockable, grant_apply, hands_now };
+/* lord-sessiond verified this session's password on the login screen (remote/mirror.c RP_KEYRING, uid 0 only) */
+static void remote_verified(void) {
+    int r = handsgrant_verified();
+    if (r) fprintf(stderr, "lord-server: Hands: the change the person asked for was %s\n", r > 0 ? "confirmed with the login password" : "not written");
+}
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }
 static void remote_notice(const char *json) { js_remote_notice(json); }
@@ -3783,6 +3802,8 @@ int main(int argc, char **argv) {
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
+    hands_qa_flag_on = hands_qa_flag;
+    handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */
     if (hands_qa_flag) {
         /* the private QA desktop only (tests/hands_e2e.py): its level for every client, whether `approve` asks there
          * and how long it waits. Never read on a person's desktop. */
@@ -3794,7 +3815,7 @@ int main(int argc, char **argv) {
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */
     static const MirrorInput mirror_in = { remote_pointer, remote_button, remote_wheel, remote_key, remote_clip, remote_clients,
                                            remote_refresh, remote_resize, remote_greeter, display_attach, display_detach,
-                                           remote_scroll, remote_pinch, remote_input_add, remote_notice };
+                                           remote_scroll, remote_pinch, remote_input_add, remote_notice, remote_verified };
     if (ok && mirror_start(s.W, s.H, &mirror_in)) fprintf(stderr, "lord-server: no remote desktop (socket)\n");
     /* never for the login screen: that session has no share socket at all */
     static const ShareHost share_host = { remote_pointer, remote_button, remote_wheel, remote_scroll, remote_key, remote_clip, remote_resize, share_activity,

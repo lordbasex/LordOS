@@ -35,8 +35,11 @@
 //                     the client gave, "· reported", in a layer of its own below the system band (99.5), built once out
 //                     of React's sight; lord-server moves it from C (server/src/hands/handscur.h). It also tells
 //                     lord-server Settings → AI → Hands → Agent motion and reduce motion.
-// Settings → AI → Hands turns it on for this session (lord.hands.serve; nothing on disk turns it on) and keeps the
-// allowlist the person chose in settings.hands.allow.
+// Settings → AI → Hands turns it on for good (docs/HANDS.md "Staying on"; step 3 of the Hands plan): the person asks for
+// the change (lord.hands.confirm), the screen locks, and their password on the login screen applies it. lord-server keeps
+// the switch, the levels and the token's digest in a file out of lord.fs's reach; the shell only starts serving when it
+// sees the grant on (it holds the allowlist the person chose, settings.hands.allow). Where no login screen can confirm
+// (a session lord-sessiond doesn't drive), Hands is on for the session only, as before.
 import { createElement as h, Fragment, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, screen, hostRoots, instanceOf, overlayTree, addListener } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
@@ -49,7 +52,7 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
 import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
@@ -68,7 +71,8 @@ export const handsAllowSaved = () => {
   const a = (settings.get().hands || {}).allow;
   return Array.isArray(a) ? a.filter((x) => typeof x === 'string' && /^[A-Za-z0-9._:#@+-]{1,128}$/.test(x)).slice(0, 16) : [];
 };
-// on for this session only: lord-server forgets it at the next login
+// serving in this session: lord-server refuses on where a login screen can confirm and the person's grant is off; off is
+// a pause (the grant stays, and the next session serves again)
 export function setHandsOn(on, allow = handsAllowSaved()) {
   const a = api();
   if (!a) return;
@@ -89,20 +93,29 @@ export function setHandsMotion(m) {
   settings.set((s) => ({ ...s, hands: { ...(s.hands || {}), motion } }));
 }
 // ---- levels (docs/HANDS.md "Levels"; step 2 of the Hands plan) ----
-// The person's ceiling for each kind of agent: 'readonly', 'safe', 'approve' (the default) or 'full'. Kept with the
-// person's settings (settings.json is out of lord.fs's reach) and told to lord-server (lord.hands.levels, refused to an
-// agent's input when it would raise one); a connection may ask for less, never more.
+// The person's ceiling for each kind of agent: 'readonly', 'safe', 'approve' (the default) or 'full'. Part of the
+// persistent grant (lord-server's own file, hands/handsgrant.h), never of settings.json: a change is asked for with
+// confirmHands and applied by the person's password on the login screen. A connection may ask for less, never more.
 export const HANDS_LEVELS = Object.freeze(['readonly', 'safe', 'approve', 'full']);
 export const HANDS_AGENTS = Object.freeze(['claude', 'lumo', 'other']);
-const levelOk = (v) => (HANDS_LEVELS.includes(v) ? v : 'approve');
-export const handsLevelsSaved = () => {
-  const l = (settings.get().hands || {}).levels || {};
-  return { other: levelOk(l.other), claude: levelOk(l.claude), lumo: levelOk(l.lumo) };
-};
-export function setHandsLevel(agent, level) {
-  if (!HANDS_AGENTS.includes(agent) || !HANDS_LEVELS.includes(level)) return;
-  settings.set((st) => ({ ...st, hands: { ...(st.hands || {}), levels: { ...handsLevelsSaved(), [agent]: level } } }));
+// what the page shows and what a change is compared with: status().persist, or the defaults (an older lord-server, the
+// QA desktop): { on, lockable, levels: { other, claude, lumo }, pending: null | { on, levels, left } }
+export const handsPersist = (st = handsStatus.get()) => grantView(st && st.persist);
+// asks lord-server for the change and locks the screen: the password typed there applies it. → 0 waiting (the screen
+// locks), -1 a bad level, -2 no login screen to confirm on, -3 nothing would change, -4 refused (an agent's input)
+export function confirmHands(want) {
+  const a = api();
+  if (!a || typeof a.confirm !== 'function') return -2;
+  const w = grantView(want);
+  let r = -4;
+  try { r = a.confirm(w.on, w.levels.other, w.levels.claude, w.levels.lumo); } catch (e) { r = -4; }
+  refreshHands();
+  if (r === 0) lockForHandsConfirm();
+  return r;
 }
+// the lock screen again while a change waits (the person unlocked without the password, or came back to the page)
+export function lockForHandsConfirm() { try { lord.session.lock(); } catch (e) { /* no login screen after all: the change waits and expires */ } }
+export function cancelHandsConfirm() { const a = api(); if (a && typeof a.confirmCancel === 'function') { try { a.confirmCancel(); } catch (e) { /* gone */ } } refreshHands(); }
 // the person's answer to an approval (lord.hands.approve: refused to an agent's input)
 export function approveHands(id, yes) { const a = api(); if (a && typeof a.approve === 'function') { try { a.approve(id, !!yes); } catch (e) { /* refused or gone */ } } refreshHands(); }
 // the action log's last lines, oldest first (lord.hands.log: the person's only), or []
@@ -141,6 +154,7 @@ globalThis.__lordHandsEvent = (json) => {
   try { e = JSON.parse(json); } catch (err) { return; }
   if (e.t === 'clients' && e.status) { setLentWindow(e.status.grant && e.status.grant.window, e.status.grant && e.status.grant.key); handsStatus.set(e.status); }
   else if (e.t === 'stopped') handsStopped.set(typeof e.why === 'string' ? e.why : 'stop');
+  else if (e.t === 'grant') { if (e.on === true) handsStopped.set(null); refreshHands(); }    // a confirmed change
   else if (e.t === 'log' && typeof e.line === 'string' && /^hands: [a-z0-9_ -]+$/.test(e.line)) console.log(e.line);   // closed words and numbers (a grant's)
 };
 
@@ -1031,20 +1045,18 @@ export function HandsCursor() {
     send();
     return () => { live = false; if (timer) clearTimeout(timer); };
   }, [motion]);
-  // the person's level for each kind of agent to lord-server (a raise is refused while an agent owns the input: sent
-  // again until it is taken, as the motion is)
-  const levels = useStore(settings, (x) => { const l = (x.hands || {}).levels || {}; return `${levelOk(l.other)}|${levelOk(l.claude)}|${levelOk(l.lumo)}`; });
+  // (step 3) the person's grant is on: this session serves, with the allowlist the shell holds. Not after the panic key
+  // or a pause in this session (the person turns it back on in Settings, no password: the grant never left)
+  const stopped = useStore(handsStopped);
+  const serveNow = shouldServe(st, stopped);
+  useEffect(() => { refreshHands(); }, []);
   useEffect(() => {
-    const a = api();
-    if (!a || typeof a.levels !== 'function') return undefined;
-    const [o, c, l] = levels.split('|');
-    let timer = 0, live = true;
-    const send = () => {
-      try { a.levels(o, c, l); refreshHands(); } catch (e) { if (live) timer = setTimeout(send, RETRY_MS); }
-    };
-    send();
-    return () => { live = false; if (timer) clearTimeout(timer); };
-  }, [levels]);
+    if (!serveNow) return undefined;
+    // refused while an agent's input came last (hands.serve is the person's): tried again until it is taken
+    setHandsOn(true);
+    const timer = setInterval(() => { if (shouldServe(handsStatus.get(), handsStopped.get())) setHandsOn(true); else clearInterval(timer); }, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [serveNow]);
   const granted = (st.clients || []).filter((c) => c.state === 'granted');
   const who = cut([...new Set(granted.map(clientName))].join(', '), 48);
   const label = t('hands.cursor.label', { client: who });

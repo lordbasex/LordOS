@@ -53,6 +53,11 @@ uint8_t *mcp_gif(const McpFrame *f, int n, int delay_cs, size_t *len);
 /* A recording's export: a bare file name (letters, digits, space, . _ -, 1 to 100 bytes, ending in .gif, not starting
  * with a dot), never a path. 1 ok. */
 int mcp_export_name_ok(const char *name);
+/* (step 3 of the Hands plan) the token of the person's grant, as lord-server left it for this account's lordos-mcp in
+ * <home>/.local/state/lordos/hands/token (hands/handsgrant.h): MCP_TOKEN_HEX lowercase hex digits and a line break, a
+ * regular file of this user that nobody else can read. 0 with it in out (n > MCP_TOKEN_HEX), -1 none or not such a file */
+#define MCP_TOKEN_HEX 64
+int mcp_token_read(const char *home, char *out, size_t n);
 /* computer screenshot/zoom's save: the PNG's file name for what the agent gave ("login screen" or "login screen.png" →
  * "login screen.png"; the same rules as a recording's name, ending in .png). 0 ok, -1 not a bare name. */
 int mcp_shot_save_name(const char *save, char *out, size_t n);

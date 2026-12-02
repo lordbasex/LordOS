@@ -513,6 +513,12 @@ char *hands_status_json(void);
  * as an identity: HANDS_OK granted, HANDS_E_ASKING (a prompt
  * is up), or an error */
 int  hands_hello(const char *bus, const char *name, const char *exe);
+/* (step 3) the same for Hello2: token 1 when the connection presented the grant's token from the installed lordos-mcp
+ * (hands/handsgrant.h; handsbus.c checked both): granted with no prompt and of the kind its name gives. Otherwise the
+ * kind is "other" whatever the name says, and the person is asked. via: "program=… parent=… tty=…" (handsgrant_peer_line),
+ * shown in Settings and written to the action log with the connection, never an identity. */
+#define HANDS_VIA_MAX 128
+int  hands_hello_token(const char *bus, const char *name, const char *exe, int token, const char *via);
 void hands_gone(const char *bus);           /* left the bus */
 void hands_lost(void);                      /* the bus went away */
 /* 0 when that client may act now (on, granted, not stopped, not throttled for this kind); else HANDS_E_* */
