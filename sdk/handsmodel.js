@@ -153,6 +153,33 @@ export function describeTarget(n) {
   return { role: '', name: '', terminal: false };
 }
 
+// Where what is typed may run (hands.c HANDS_TR_TERMINAL; docs/HANDS.md "Risk"). LordOS can't see inside a Linux app
+// or a machine: an editor with a built-in terminal, a remote shell, a guest's console all take keys as commands. So every
+// Linux or X11 app's window and every window of a machine count, fail closed, except the few below.
+// TYPED_SAFE_LINUX_IDS: Wayland app ids of web browsers, where typed text goes to a page or the address bar and is not
+// run on this computer. A closed list, kept short on purpose; an app that is not here asks (approve) or is refused (safe).
+export const TYPED_SAFE_LINUX_IDS = new Set(['firefox', 'firefox-esr', 'org.mozilla.firefox', 'librewolf', 'io.gitlab.librewolf-community',
+  'chromium', 'chromium-browser', 'org.chromium.chromium', 'google-chrome', 'com.google.chrome', 'brave-browser', 'com.brave.browser',
+  'org.gnome.epiphany', 'epiphany']);
+// w: a window's record (sdk/windows.js). 'linux': a Linux or X11 app's surface that is not a LordOS package's own app,
+// a LordOS web app (lord-server said its process is lord-web) or a listed browser; 'vm': a machine's console, one of its
+// displays or one of its guest's windows (every window of Machines that is not its library, a machine's settings, its
+// snapshots or the storage view); '' otherwise. A terminal emulator is 'linux' here too (the caller names terminals).
+export function codeWindowKind(w) {
+  if (!w) return '';
+  const a = w.args || {};
+  if (a.surface) {
+    if (a.pkg || a.web) return '';
+    const id = String(a.appId || '').toLowerCase().replace(/\.desktop$/, '');
+    return id && TYPED_SAFE_LINUX_IDS.has(id) ? '' : 'linux';        // no app id: unknown, so it counts
+  }
+  if (appOfWindow(w) === 'machines') {
+    if (String(w.id || '') === 'machines' || a.configure || a.snapshots || a.storage || a.settings) return '';
+    return 'vm';
+  }
+  return '';
+}
+
 // the role of a host node, or '' for a plain container
 export function roleOf(n) {
   const p = n.props;

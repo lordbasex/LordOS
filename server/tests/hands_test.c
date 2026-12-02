@@ -77,7 +77,7 @@ static char *app_ask(int node, const char *ask, double *ox, double *oy) {
     return a ? strdup(a) : NULL;
 }
 /* levels: what a click or the keys land on, as the shell says it, and the action log's lines */
-static int tgt_terminal, tgt_termact, focus_terminal, open_seen, open_args;
+static int tgt_terminal, tgt_termact, tgt_code, focus_terminal, open_seen, open_args;
 static char tgt_app[32] = "", tgt_role[24] = "", tgt_name[96] = "";
 static char audit_all[16384], audit_last[600];
 static int audit_n;
@@ -123,8 +123,8 @@ static char *shell(const char *op, const char *json) {
     else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
                                              focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
                                              focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
-    else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s}",
-                                              tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false");
+    else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s}",
+                                              tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false", tgt_code ? "true" : "false");
     else if (!strcmp(op, "region")) snprintf(b, sizeof b, "{\"shows\":%s}", region_inside ? "true" : "false");
     else if (!strcmp(op, "blackout")) snprintf(b, sizeof b, black_n ? "{\"nodes\":[41,42]}" : "{\"nodes\":[]}");
     else if (!strcmp(op, "window")) snprintf(b, sizeof b, "{\"node\":9,\"x\":10,\"y\":10,\"w\":300,\"h\":200,\"sheets\":[31,0,32]}");
@@ -2435,6 +2435,21 @@ static void levels(void) {
         CHECK(call(":7.1", &tv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && setvalues == sv0, "approve: a value set in a terminal's window (text sent at start) is terminal risk: refused");
         CHECK(strstr(audit_last, "set-value danger") && strstr(audit_last, "terminal") && strstr(audit_last, "refused policy"), "its log line says terminal: [%s]", audit_last);
         tgt_termact = 0;
+        /* a Linux app's window or a machine's (the shell's "code"): LordOS can't see inside, so what is given to it
+         * counts as given to a terminal. A plain click there stays a click */
+        tgt_code = 1;
+        HandsReq dg = { .call = HANDS_C_POINTER, .action = HANDS_P_DRAG, .x = 100, .y = 100, .x2 = 300, .y2 = 300 };
+        bb = buttons;
+        CHECK(call(":7.1", &cl, &why) == HANDS_OK && buttons == bb + 2, "approve: a plain click in a Linux app's window stays a click (write)");
+        bb = buttons;
+        CHECK(call(":7.1", &dg, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a drag that ends on a Linux app, a machine or a terminal is a paste there: refused, never asked");
+        CHECK(strstr(audit_last, "pointer left_click_drag danger") && strstr(audit_last, "terminal") && strstr(audit_last, "refused policy"), "its log line: [%s]", audit_last);
+        CHECK(call(":7.1", &mc, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == bb, "approve: a middle click there (it pastes) is refused");
+        sv0 = setvalues;
+        CHECK(call(":7.1", &tv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && setvalues == sv0, "approve: a value set in a machine's window is refused");
+        tgt_code = 0;
+        bb = buttons;
+        CHECK(call(":7.1", &dg, &why) == HANDS_OK && buttons > bb, "a drag between plain places goes");
         { char *st = hands_status_json(); CHECK(st && strstr(st, "\"approve\":null"), "none of them left a prompt up"); free(st); }
         /* a key pressed more than once says so */
         clock_ms += 5000;

@@ -78,6 +78,8 @@
   "prompt.level": "Nivå: {level}",
   "approve.title": "{client} ber att få köra något i en terminal",
   "approve.terminal": "Den vill skicka detta till en terminal, där det kan köras som ett kommando:",
+  "approve.titleProgram": "{client} ber att få skriva i ett program som kan köra kommandon",
+  "approve.program": "Den vill skicka detta till en Linux-app eller en virtuell maskin, där det kan köras som ett kommando:",
   "approve.note": "Utan ditt svar inom en minut nekas det.",
   "approve.allow": "Tillåt en gång",
   "level.readonly": "Endast läsning",

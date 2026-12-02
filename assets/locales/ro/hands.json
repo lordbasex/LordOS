@@ -80,6 +80,8 @@
   "prompt.level": "Nivel: {level}",
   "approve.title": "{client} cere să ruleze ceva într-un terminal",
   "approve.terminal": "Vrea să trimită asta într-un terminal, unde poate rula ca o comandă:",
+  "approve.titleProgram": "{client} cere să tasteze într-un program care poate rula comenzi",
+  "approve.program": "Vrea să trimită aceasta către o aplicație Linux sau o mașină virtuală, unde poate rula ca o comandă:",
   "approve.note": "Fără răspunsul tău într-un minut, cererea este refuzată.",
   "approve.allow": "Permite o dată",
   "level.readonly": "Doar citire",

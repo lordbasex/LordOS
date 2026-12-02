@@ -78,6 +78,8 @@
   "prompt.level": "Level: {level}",
   "approve.title": "{client} asks to run something in a terminal",
   "approve.terminal": "It wants to send this to a terminal, where it can run as a command:",
+  "approve.titleProgram": "{client} asks to type into a program that can run commands",
+  "approve.program": "It wants to send this to a Linux app or a virtual machine, where it can run as a command:",
   "approve.note": "Without your answer in one minute it is refused.",
   "approve.allow": "Allow once",
   "level.readonly": "Read only",

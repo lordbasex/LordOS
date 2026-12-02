@@ -375,12 +375,24 @@ refuses to serve. There is no default.
 An input's risk is the higher of its own and its target's. The target is only known at the gate, where the click or
 the key would land, so that is where it is decided (`risk_gate`, after every other check passed):
 
-- **a terminal**: keys or text go to LordOS's Terminal or to a Linux terminal emulator's window (its Wayland app id is a
-  known emulator's, or its `.desktop` entry says `TerminalEmulator` or `Terminal=true`); a middle click on a terminal (it
-  pastes); a click anywhere in a terminal's window but on the terminal view itself (a Linux emulator's whole window,
-  whose menus are its own; LordOS Terminal's tabs and "+", its Preferences and Profiles windows) or on one of its menus
-  (Paste); and `SetValue` into any field of a terminal's window (Preferences' "text sent at start" and a profile's
-  command would run later without ever being typed). A plain click on LordOS's terminal view only selects: `write`.
+- **a place that runs what it is given** (the log's word is `terminal`). LordOS can't see inside a Linux app or a
+  machine, so this fails closed (`sdk/handsmodel.js` `codeWindowKind`, `sdk/hands.jsx` `codeWindow`):
+  - **keys, typed text and a paste** going to LordOS's Terminal, to a terminal view embedded anywhere, to **any Linux or
+    X11 app's window**, or to **a machine's window** (its console, one of its displays, a guest's window in apps mode).
+    An editor with a built-in terminal, a remote shell and a guest's console all take keys as commands. The only
+    exceptions are a LordOS web app (lord-server said its process is `lord-web`), a LordOS package's own app, and a
+    short closed list of web browsers by Wayland app id (`TYPED_SAFE_LINUX_IDS`: Firefox, LibreWolf, Chromium, Chrome,
+    Brave, Epiphany), where typed text goes to a page or the address bar and is not run on this computer. An app with
+    no app id counts. The list of terminal emulators (`TERMINAL_EMULATOR_IDS`) no longer decides this; it only tells a
+    terminal's menus apart, below.
+  - **a middle click** (it pastes) on any of those, and **a drag that ends** on one (the drop is a paste there).
+  - **a click anywhere in a terminal's window but on the terminal view itself** (a Linux terminal emulator's whole
+    window, whose menus are its own; LordOS Terminal's tabs and "+", its Preferences and Profiles windows) or on one of
+    its menus (Paste).
+  - **`SetValue`** into any field of a terminal's or a machine's window (Preferences' "text sent at start", a profile's
+    command, a machine's shell pane would run without ever being typed).
+  A plain click on LordOS's terminal view, and a plain click inside a Linux app that is not a terminal emulator, are
+  `write`.
 - **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
   only at `full`, and counted as `danger` there, so the log says so.
 - **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
@@ -411,8 +423,9 @@ start). `computer` is `write`; at `readonly` its read-only form is offered (scre
   approves is what they saw, so only what can be shown whole is asked for (`hands_approve_askable`): text to type or a
   list of keys, one line of at most 160 bytes (a final Enter shows as ⏎, a key pressed more than once as ×N). Everything
   else that is `danger` at this level is refused as `policy` without asking: longer or multi-line text, a **paste** (a
-  paste chord, a middle click, a terminal's Paste menu: the clipboard is not what the prompt would show), any click on
-  a terminal's menus, tabs or settings, and `SetValue` there. The agent types the text in short lines instead. No
+  paste chord, a middle click, a terminal's Paste menu, a drag dropped there: the clipboard or what is dragged is not
+  what the prompt would show), any click on a terminal's menus, tabs or settings, and `SetValue` there. The prompt
+  says "a terminal" for LordOS's Terminal and "a program that can run commands" for a Linux app or a machine. The agent types the text in short lines instead. No
   answer in 60 s, Stop, the lock screen, Hands turned off or the agent leaving: refused. A yes runs that one call,
   through every gate again, once the prompt is off the screen; it never asks twice, and it is for the window that had
   the keys when the person was asked: if another window has them at the run (it closed, another came to the front), it
@@ -516,8 +529,11 @@ second). No bus method, MCP tool or `lord.fs` call gives the log to an agent.
   touches either, but a program running as the person does (a Linux editor an agent drives, a command typed at `full`).
   An agent at `full` can therefore read or erase the log from a terminal; one at `safe` or `approve` that drives a Linux
   app with a file dialog can edit a file of the home folder as before levels.
-- **Linux apps other than terminals** are `write`: LordOS can't tell what a click inside one does (an IDE's built-in
-  terminal takes keys as `write`).
+- **A plain click inside a Linux app or a machine** is `write`: LordOS can't tell what a click there does (a "Run"
+  button in an editor, an icon in a guest). Keys, text, pastes and drops into them are `danger`; clicks are the gap
+  that remains below `full`.
+- **The listed browsers** take typed text as `write`: a page that is itself a shell (a cloud console, a web IDE) runs
+  what is typed, somewhere else. The list is by Wayland app id, which a program states about itself.
 - **Shell start files** (`~/.bashrc`, `~/.profile`…) are the person's own files and not in `fsops_protected` (protecting
   them would close them to the person's own editor too): an agent at `safe` that edits one through LordOS's editor has
   written something that runs later.

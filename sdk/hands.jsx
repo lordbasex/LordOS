@@ -50,6 +50,7 @@ import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget,
+  codeWindowKind,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
 import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
@@ -116,6 +117,9 @@ export function handsLog() {
 }
 // the window is a terminal's: LordOS's own, or a Linux terminal emulator's (its Wayland app id is a known emulator's, or
 // its .desktop entry says TerminalEmulator or Terminal=true): what is typed there runs
+// what is typed, pasted or dropped in the window may run: a terminal's, any Linux or X11 app's that is not a listed
+// browser or a LordOS web app, a machine's (handsmodel.js codeWindowKind: fail closed, LordOS can't see inside them)
+const codeWindow = (id) => { const w = id ? wm.get(id) : null; return !!w && (terminalWindow(id) || codeWindowKind(w) !== ''); };
 const terminalWindow = (id) => {
   const w = id ? wm.get(id) : null;
   if (!w) return false;
@@ -314,7 +318,10 @@ const OPS = {
       out.app = f ? logApp(appOfId(f)) : '';
       out.role = d.role;
       out.name = d.name;
-      out.terminal = d.terminal;
+      // a terminal view wherever it is embedded, and a machine's screen (its console, a display, a guest's window)
+      out.terminal = d.terminal || (inst.type === 'media' && !!win && codeWindowKind(wm.get(win)) === 'vm');
+      // a place that runs what it is given: a value set here, a middle click's paste or a drag's drop is one (hands.c)
+      out.code = out.terminal || (!!win && codeWindow(win));
       // a click or a value set here may run something in a terminal: anything in a terminal's window but the terminal
       // view itself (a Linux emulator's whole surface, whose menus are its own; LordOS Terminal's tabs and "+", its
       // preferences' "text sent at start", a profile's command), or a menu or pop-up of a terminal's window (Paste)
@@ -338,7 +345,8 @@ const OPS = {
     const lentFront = !!f && a.grant === f && appLendable(appOfId(f));
     const frontDenied = !!(f && appClosed(appOfId(f)) && !lentFront) || !!(fi && deniedOrProtected(fi, a.grant, a.grantKey));
     // the keys would go into a terminal (what is typed there runs): the call's risk is danger (hands.c gate)
-    const terminal = held.some((n) => n.type === 'terminal') || terminalWindow(f);
+    // (an embedded terminal view has them; or the window is a terminal's, a Linux app's or a machine's: codeWindow)
+    const terminal = held.some((n) => n.type === 'terminal') || (!!f && codeWindow(f));
     const secure = held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)) || frontDenied || !!(f && wm.get(f)?.protected);
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
@@ -663,12 +671,15 @@ export function HandsApprove() {
   const who = clientName((st.clients || []).find((x) => x.bus === q.bus));
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
   const times = typeof q.repeat === 'number' && q.repeat > 1 ? ` ×${Math.floor(q.repeat)}` : '';
+  // LordOS's own Terminal says "a terminal"; a Linux app's or a machine's window (which LordOS can't see inside) says
+  // "a program that can run commands"
+  const term = q.app === 'terminal';
   return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
-      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.approve.title', { client: who })),
+      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t(term ? 'hands.approve.title' : 'hands.approve.titleProgram', { client: who })),
       h(Text, { style: { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 } },
-        t('hands.approve.terminal')),
+        t(term ? 'hands.approve.terminal' : 'hands.approve.program')),
       // the app id of the window with the keys: a word of LordOS's own (logApp), shown as data
       q.app ? h(Text, { style: { fontSize: 11, fontFamily: 'monospace', color: 'rgba(235,235,245,0.7)', textAlign: 'start', direction: 'ltr' } }, `▸ ${String(q.app).slice(0, 64)}`) : null,
       q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },

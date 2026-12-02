@@ -78,6 +78,8 @@
   "prompt.level": "Nível: {level}",
   "approve.title": "{client} pede para executar algo em um terminal",
   "approve.terminal": "Ele quer enviar isto a um terminal, onde pode ser executado como um comando:",
+  "approve.titleProgram": "{client} pede para digitar em um programa que pode executar comandos",
+  "approve.program": "Ele quer enviar isto a um app Linux ou a uma máquina virtual, onde pode ser executado como um comando:",
   "approve.note": "Sem a sua resposta em um minuto, é recusado.",
   "approve.allow": "Permitir uma vez",
   "level.readonly": "Somente leitura",

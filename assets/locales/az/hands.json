@@ -78,6 +78,8 @@
   "prompt.level": "Səviyyə: {level}",
   "approve.title": "{client} terminalda nəsə icra etmək istəyir",
   "approve.terminal": "O bunu əmr kimi icra oluna biləcəyi terminala göndərmək istəyir:",
+  "approve.titleProgram": "{client} əmr icra edə bilən proqrama yazmaq istəyir",
+  "approve.program": "O, bunu Linux tətbiqinə və ya virtual maşına göndərmək istəyir; orada əmr kimi icra oluna bilər:",
   "approve.note": "Bir dəqiqə ərzində cavab verməsəniz, rədd edilir.",
   "approve.allow": "Bir dəfə icazə ver",
   "level.readonly": "Yalnız oxuma",

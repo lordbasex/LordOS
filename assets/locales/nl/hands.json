@@ -78,6 +78,8 @@
   "prompt.level": "Niveau: {level}",
   "approve.title": "{client} vraagt om iets in een terminal uit te voeren",
   "approve.terminal": "Het wil dit naar een terminal sturen, waar het als opdracht kan worden uitgevoerd:",
+  "approve.titleProgram": "{client} vraagt om te typen in een programma dat opdrachten kan uitvoeren",
+  "approve.program": "Het wil dit naar een Linux-app of een virtuele machine sturen, waar het als opdracht kan worden uitgevoerd:",
   "approve.note": "Zonder uw antwoord binnen een minuut wordt het geweigerd.",
   "approve.allow": "Eén keer toestaan",
   "level.readonly": "Alleen lezen",
