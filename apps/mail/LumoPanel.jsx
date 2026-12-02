@@ -44,7 +44,7 @@ async function run(cmd, res, { specialName, folderNamed }) {
     const uids = g.items.map((it) => it.uid);
     const keys = g.items.map((it) => ({ date: it.date, email: it.email || '', subject: it.subject || '' }));
     if (cmd.verb === 'read' || cmd.verb === 'unread') {
-      await mailRequest('flag', { acct: g.acct, folder: g.folder, uids, ...(cmd.verb === 'read' ? { add: ['seen'] } : { remove: ['seen'] }) });
+      await mailRequest('flag', { acct: g.acct, folder: g.folder, uids, ...(cmd.verb === 'read' ? { add: ['seen'] } : { remove: ['seen'] }) }, { by: 'lumo' });
       entry.groups.push({ acct: g.acct, from: g.folder, uids });
     } else {
       let to = cmd.verb === 'move' ? folderNamed(g.acct, cmd.to) : specialName(g.acct, dest[cmd.verb]);
@@ -53,8 +53,8 @@ async function run(cmd, res, { specialName, folderNamed }) {
       if (!to && cmd.verb === 'archive') { await mailRequest('create-folder', { acct: g.acct, name: 'Archive' }).catch(() => {}); to = 'Archive'; }
       if (!to || to === g.folder) continue;
       // Trash through "delete" (lord-maild moves it to the account's Trash; never `permanent`), the rest through "move"
-      if (cmd.verb === 'trash') await mailRequest('delete', { acct: g.acct, folder: g.folder, uids });
-      else await mailRequest('move', { acct: g.acct, folder: g.folder, uids, to });
+      if (cmd.verb === 'trash') await mailRequest('delete', { acct: g.acct, folder: g.folder, uids }, { by: 'lumo' });
+      else await mailRequest('move', { acct: g.acct, folder: g.folder, uids, to }, { by: 'lumo' });
       entry.groups.push({ acct: g.acct, from: g.folder, to, uids, keys });
     }
     entry.count += uids.length;
@@ -65,10 +65,10 @@ async function run(cmd, res, { specialName, folderNamed }) {
 async function undo(entry) {
   for (const step of undoOf(entry) || []) {
     if (step.op === 'rule-remove') { mailConfig.save(removeRule(mailConfig.get(), step.id)); continue; }
-    if (step.op === 'flag') { await mailRequest('flag', step.args); continue; }
+    if (step.op === 'flag') { await mailRequest('flag', step.args, { by: 'person' }); continue; }   // the person's Undo of Lumo's command
     const r = await mailRequest('list', { acct: step.acct, folder: step.folder, threaded: false, filter: 'all', offset: 0, count: MATCH_MAX });
     const back = findMoved(r.items || [], step.keys);
-    if (back.length) await mailRequest('move', { acct: step.acct, folder: step.folder, uids: back.map((it) => it.uid), to: step.back });
+    if (back.length) await mailRequest('move', { acct: step.acct, folder: step.folder, uids: back.map((it) => it.uid), to: step.back }, { by: 'person' });
   }
 }
 

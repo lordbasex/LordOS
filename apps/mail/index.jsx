@@ -8,6 +8,7 @@ import { Compose } from './Compose.jsx';
 import { MailMain } from './Main.jsx';
 import { MailSettings } from './Settings.jsx';
 import { useMailPrefs } from './prefs.js';
+import { startHandsEvents } from './handsevents.js';
 
 // ---- icon: an envelope on a blue tile (our own drawing) ----
 
@@ -41,6 +42,9 @@ export default function Mail() {
     </AppAppearance>
   );
 }
+
+// what happened in Mail, for an AI agent that uses it through Hands (handsevents.js): no content, dropped while Hands is off
+startHandsEvents();
 
 // The Dock's quick action: New Message (a compose window; sdk/dock.js).
 registerDockActions('mail', () => [{ id: 'compose', label: 'mail.compose.newMessage', args: { compose: true }, new: true }]);

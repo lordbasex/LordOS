@@ -263,6 +263,8 @@ EOF
     if have node; then run "launcher-grid-model-test (sdk/launchergridmodel.js, terminal programs off the launcher)" node tests/launcher_grid_model_test.mjs; fi
     if have node; then run "hands-model-test (sdk/handsmodel.js, Hands' reader)" node tests/hands_model_test.mjs; fi
     if have node; then run "hands-app-model-test (sdk/handsappmodel.js, an isolated app's tree for Hands)" node tests/hands_app_model_test.mjs; fi
+    if have node; then run "hands-event-model-test (sdk/handsevent.js: an app's event for Hands is closed words and numbers, paused while Hands is off)" node tests/hands_event_model_test.mjs; fi
+    if have node; then run "mail-hands-events-test (apps/mail/handseventsmodel.js: what Mail tells Hands, no content, all of it in lord-server's table)" node tests/mail_hands_events_test.mjs; fi
     if have node; then run "hands-events-model-test (sdk/handseventsmodel.js, the desktop's events for Hands)" node tests/hands_events_model_test.mjs; fi
     if have node; then run "hands-log-model-test (sdk/handslogmodel.js, the action log's rows)" node tests/hands_log_model_test.mjs; fi
     if have node; then run "hands-deny-test (sdk/handsdeny.js, the surfaces an agent never reaches)" node tests/hands_deny_test.mjs; fi

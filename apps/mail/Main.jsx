@@ -29,6 +29,7 @@ import { FolderPane, Rail } from './Pane.jsx';
 import { RecoveredDrafts } from './Recovered.jsx';
 import { MyDay } from './MyDay.jsx';
 import { compose, replyDraft } from './actions.js';
+import { sayView, saySheet, sayOpened, sayOpenFailed } from './handsevents.js';
 import { useLabels, nameOf, LabelChip, labelMenuItems, LabelLumoSheet, startLabels, setMailFront, mailLabels } from './Labels.jsx';
 import { messageMenu, bySlot, rowMarks, isSuspectSlot, trustSender as trustLabelSender } from './labelsmodel.js';
 import { successor, sameMessage, failure } from './actionmodel.js';
@@ -127,7 +128,8 @@ export function MailMain() {
   useNavigateButtons((d) => { if (single) setOpened(d === 'forward' && !!sel); });
 
   const srcKey = JSON.stringify(src);
-  useEffect(() => { setLoadErr(''); }, [srcKey]);
+  useEffect(() => { setLoadErr(''); sayView(src); }, [srcKey]);
+  useEffect(() => { saySheet(sheet); }, [sheet]);
   // another mailbox: a small window's sidebar closes and the list comes back (not for a message opened from elsewhere)
   const keepOpen = useRef(false);
   useEffect(() => {
@@ -169,6 +171,7 @@ export function MailMain() {
     try {
       const m = await mailRequest('open', { acct: it.acct, folder: it.folder, uid: it.uid });
       setMsg(m);
+      sayOpened(m);
       // the optional domain age (Settings → Privacy & Security): lord-maild looks up the domains it had no answer for,
       // then the message is judged again (docs/MAIL.md "Domain age")
       if (m.rdapPending?.length && mailConfig.get().rdapLookups) {
@@ -185,7 +188,7 @@ export function MailMain() {
       const mark = () => mailRequest('flag', { acct: it.acct, folder: it.folder, uids: [it.uid], add: ['seen'] }).catch(() => {});
       if (!m.seen && prefs.markRead === 'delay') setTimeout(mark, MARK_DELAY);
       else if (!m.seen && prefs.markRead === 'open') mark();
-    } catch (e) { setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
+    } catch (e) { sayOpenFailed(e.code); setMsg(null); setLoadErr(e.code === 'offline' ? t('mail.offlineNotCached') : e.code === 'too-big' ? t('mail.openTooBig')
       : e.code === 'bad-json' || e.code === 'memory' ? t('mail.openFailed', { error: e.code }) : e.message); }
   };
 
@@ -227,7 +230,7 @@ export function MailMain() {
   };
   // → a promise of whether the server made the change (never rejected)
   const change = (op, args) => {
-    const p = mailRequest(op, args).then(() => true, (e) => { failed(e); return false; });
+    const p = mailRequest(op, args, { by: 'person' }).then(() => true, (e) => { failed(e); return false; });
     setListRev((v) => v + 1);
     return p;
   };
@@ -318,7 +321,7 @@ export function MailMain() {
       const to = specialName(tg.acct, 'junk');
       return to && to !== tg.folder ? leave(it, 'move', { ...tg, to }) : undefined;
     },
-    sync: () => mailRequest('sync', {}).catch(() => {}),
+    sync: () => mailRequest('sync', {}, { by: 'person' }).catch(() => {}),
   };
 
   const onLink = (link) => {

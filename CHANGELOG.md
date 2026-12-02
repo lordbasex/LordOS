@@ -12,6 +12,28 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Hands: apps tell the events bus what happened, Mail first** (step 5 of the maintainer's Hands plan of 2026-12-01;
+  docs/HANDS.md "App events"). In development.
+  - **A closed vocabulary per app**, kept in lord-server (`server/src/hands/handsapp.c`): an event is a kind and a detail
+    of numbers and closed words. No sender, subject, address, file or folder name, server text or typed text fits, and
+    nothing can be said of a person-only surface. An account is its place in the list, a folder is its role.
+  - **Two ways in, the source never the app's to say**: a new broker verb `BOP_HANDS_EVENT` for isolated system apps
+    (the source is the connection's verified id; refused to an app that is not a system package) and
+    `lord.hands.appEvent` for the desktop's own apps (not in a community theme's `lord`). Both rate-limited per app
+    (20 a second) and dropped before being looked at while Hands is off; the SDK's `handsEvent` then pauses two seconds.
+  - **Mail** says: an account connecting, a sync started, finished or failed, new mail, the source shown, the list read,
+    a search finished, a message opened, messages moved, deleted or marked (and the server refusing it), a compose
+    window opened and closed, a draft saved, a send held for Undo, scheduled, accepted, undone, sent or failed, a sheet
+    opened and closed, the Settings page shown. **Files** says: the folder shown was read (how many entries, which kind
+    of place) and copies or moves ended (how many, how many failed).
+  - **Who caused it**: the events that report a change carry `by`, one of `person`, `rule`, `lumo`, `hands`. Mail says
+    `person`, `rule` (an arrival rule, a snooze waking) or `lumo` (its labelling, its commands) from the real code path
+    (`mailRequest`'s new `by` option, never sent to lord-maild), and nothing when it can't tell. `hands` is lord-server's
+    own stamp when an AI agent's input is the last input (it replaces `person` or is added); an app that says it is
+    refused. A closed word, never an id.
+  - Tests: `handsapp-test` (87 checks, ASan/UBSan), 19 more in `broker-restrict-test`, `hands-event-model-test` (42),
+    `mail-hands-events-test` (114, each event also checked against lord-server's table), and scenario 17 of
+    `hands_e2e.py` reads Files' `folder-loaded` through the agent's `events`.
 - **Hands: events, so an agent learns what happened without a screenshot** (step 4 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Events"). In development.
   - **A new tool, `events(after, wait, max)`** (bus method `Events`, risk `read`, offered at every level): a window

@@ -1660,6 +1660,9 @@ def events():
         seen += evs
         check(ev_has(evs, 'window-closed', app='files', win=w), f'window-closed for Files ({evs})')
         # closed words only
+        # an app's own event (docs/HANDS.md "App events"): Files said its folder was read, by the kind of place and a count
+        fl = [e for e in seen if e.get('src') == 'files' and e.get('kind') == 'folder-loaded']
+        check(bool(fl) and all(re.fullmatch(r'count=\d+,place=[a-z]+', e.get('detail', '')) for e in fl), f"Files' folder-loaded reaches the agent, as a count and a kind of place ({fl})")
         bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('src', '')) or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or
                not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', '')) or not re.fullmatch(r'[A-Za-z0-9._:#@+-]*', e.get('app', '') + e.get('win', ''))]
         check(len(seen) >= 6 and not bad, f'every event is a source, a kind, ids and closed words: no title, no text ({len(seen)} events, {bad})')

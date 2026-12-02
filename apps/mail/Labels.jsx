@@ -79,9 +79,10 @@ const targets = (it) => {
   const list = it.thread?.length ? it.thread : [{ acct: it.acct, folder: it.folder, uid: it.uid }];
   return { acct: it.acct, folder: it.folder, uids: list.filter((x) => x.folder === it.folder && x.acct === it.acct).map((x) => x.uid) };
 };
-export async function setLabel(it, slot, on) {
+// by: who labels it, for Hands' events (handseventsmodel.js byOf): the person's own menu, or Lumo's labelling
+export async function setLabel(it, slot, on, by = 'person') {
   if (!it || !bySlot(mailLabels.get(), slot)) return;
-  await mailRequest('flag', { ...targets(it), ...(on ? { add: [labelFlag(slot)] } : { remove: [labelFlag(slot)] }) }).catch(() => {});
+  await mailRequest('flag', { ...targets(it), ...(on ? { add: [labelFlag(slot)] } : { remove: [labelFlag(slot)] }) }, { by }).catch(() => {});
 }
 
 // The "Labels ▸" submenu of a message. onChange(slot, on) after each change; onManage opens Settings → Labels.
@@ -178,7 +179,7 @@ export function LabelLumoSheet({ items, onClose, onDone }) {
   const any = rows.some((r) => r.slots?.length);
   const apply = async () => {
     const done = rows.filter((r) => r.slots?.length);
-    for (const r of done) for (const s of r.slots) await setLabel(r.it, s, true);
+    for (const r of done) for (const s of r.slots) await setLabel(r.it, s, true, 'lumo');
     logLabelled(done);
     onDone?.();
     onClose();
@@ -262,7 +263,7 @@ async function classifyNew() {
       try { slots = autoSlots(await lumoPropose(it, true), mailLabels.get()); } catch (e) { break; }
       slots = await clearedSlots(it, slots);      // the model is busy or gone: next time
       if (!slots.length) continue;
-      for (const s of slots) await setLabel(it, s, true);
+      for (const s of slots) await setLabel(it, s, true, 'lumo');
       done.push({ it, slots });
       queue = alertPush(queue, slots, mailLabels.get());
     }

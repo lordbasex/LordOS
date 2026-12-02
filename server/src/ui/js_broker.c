@@ -658,6 +658,28 @@ static JSValue f_broker_text_focus(JSContext *c, JSValueConst t, int argc, JSVal
     rpc(BOP_TEXT_FOCUS, msg, (uint32_t)strlen(msg), &st, NULL, NULL);
     return JS_UNDEFINED;
 }
+/* lord.broker.handsEvent(kind, detail) → 0 recorded, 1 Hands isn't recording, -1 refused, -2 too many: something that
+ * happened in this app, for Hands' events bus (BOP_HANDS_EVENT, hands/handsapp.h). lord-server names the source and checks
+ * the kind and the detail against this app's closed table; nothing here is trusted */
+static JSValue f_broker_hands_event(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    size_t kl = 0, dl = 0;
+    const char *k = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &kl, argv[0]) : NULL;
+    const char *d = argc > 1 && JS_IsString(argv[1]) ? JS_ToCStringLen(c, &dl, argv[1]) : NULL;
+    int res = -1, st = BST_ERROR;
+    char msg[200];
+    if (k && kl && kl + dl + 1 < sizeof msg) {
+        int n = dl ? snprintf(msg, sizeof msg, "%s %s", k, d) : snprintf(msg, sizeof msg, "%s", k);
+        char *out = NULL;
+        uint32_t len = 0;
+        if (!rpc(BOP_HANDS_EVENT, msg, (uint32_t)n, &st, &out, &len))
+            res = st == BST_OK ? (out && len == 3 && !memcmp(out, "off", 3) ? 1 : 0) : st == BST_ERROR ? -2 : -1;
+        free(out);
+    }
+    if (k) JS_FreeCString(c, k);
+    if (d) JS_FreeCString(c, d);
+    return JS_NewInt32(c, res);
+}
 static JSValue f_broker_device(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc;
     const char *kind = JS_ToCString(c, argv[0]);
@@ -857,7 +879,7 @@ static const JSCFunctionListEntry clip_funcs[] = { JS_CFUNC_DEF("get", 0, f_clip
 static const JSCFunctionListEntry broker_funcs[] = {
     JS_CFUNC_DEF("request", 1, f_broker_request), JS_CFUNC_DEF("device", 2, f_broker_device), JS_CFUNC_DEF("state", 0, f_broker_state),
     JS_CFUNC_DEF("pick", 2, f_broker_pick), JS_CFUNC_DEF("fdRead", 1, f_fd_read), JS_CFUNC_DEF("fdWrite", 2, f_fd_write), JS_CFUNC_DEF("fdClose", 1, f_fd_close), JS_CFUNC_DEF("fdSize", 1, f_fd_size),
-    JS_CFUNC_DEF("menus", 1, f_broker_menus), JS_CFUNC_DEF("textFocus", 3, f_broker_text_focus), JS_CFUNC_DEF("openApp", 3, f_broker_open_app),
+    JS_CFUNC_DEF("menus", 1, f_broker_menus), JS_CFUNC_DEF("textFocus", 3, f_broker_text_focus), JS_CFUNC_DEF("openApp", 3, f_broker_open_app), JS_CFUNC_DEF("handsEvent", 2, f_broker_hands_event),
     JS_CFUNC_DEF("companion", 0, f_broker_companion), JS_CFUNC_DEF("companionSend", 1, f_broker_companion_send), JS_CFUNC_DEF("statusItem", 1, f_broker_status_item),
     JS_CFUNC_DEF("micStart", 0, f_mic_start), JS_CFUNC_DEF("micStop", 0, f_mic_stop), JS_CFUNC_DEF("micLevel", 0, f_mic_level),
 };
