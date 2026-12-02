@@ -972,6 +972,18 @@ QEMU parses guest-controlled data all day, so **assume it can be compromised**. 
 `vm-enable`, asked once, new login needed) or let the seat rule grant it. Our sessions come from `lord-sessiond`, so seat rules must be
 checked. Decision: `vm-enable`, asked the first time, one question with one sentence of explanation.
 
+**Since 0.8.9.6.4** (GitHub #308, the maintainer's decision of 2026-12-02): nothing is asked for inside the app at a first machine.
+The package `lordos-machines` Depends on what a machine of the computer's own architecture runs on (`tools/iso/mkdeb-machines.sh`:
+`qemu-system-x86`, `ovmf`, `qemu-system-modules-opengl`, `qemu-utils`, `passt`, `virtiofsd`, `swtpm`, `virgl-server` on amd64;
+`qemu-system-arm`, `qemu-efi-aarch64` and the same common ones on arm64), so the Store, `apt` and `install.sh` bring them with
+Machines; `vm-enable` stays, unchanged, as the repair for a system that lost one and as the way to add the *other* architecture's
+emulator (optional, for an emulated machine). `/dev/kvm` is allowed to the account as soon as Machines is installed
+(`apps/machines/kvmready.js`: once per session the same `vm-kvm` action is asked for quietly when `/dev/kvm` is there and the
+account can't open it; only an administrator's request is answered), and wherever that didn't happen the app asks before it is
+needed rather than failing after: the assistant's summary holds Create (`createNeeds`), What Machines Needs allows it with its
+button, and a machine's window offers Allow before a start (`kvmGate`). What is not a package stays a download for the machine that
+needs it (installer images, the Windows drivers disc, WinFsp), shown as a download, never as a missing part.
+
 **Built in the alpha** (3.9, The app): the closed admin action is `vm-kvm` (`vm-enable` installs the packages). It adds the session
 user to `kvm` for the next sessions *and* gives them `rw` on `/dev/kvm` now with a POSIX access-list entry written by the helper
 (`system.posix_acl_access`, no `setfacl` needed), so no new login is needed. udev drops the entry when it makes the device again; the
@@ -2464,7 +2476,8 @@ the ESP), Ubuntu Server 26.04.1, LordOS 0.8.9 live, virtio-win 0.1.271 (no boot 
 An `.iso` dragged from Files onto the "Use an ISO" tile is picked as if chosen in its file picker (`useFilesDrop`); another
 file says only an .iso goes there. Automatic setup of a Windows guest is **on** by default, and the person may type a
 product key (else the edition's KMS client key, 4.3.1). The requirements check is the app's **What's Missing** page with the admin
-action `vm-enable`, not the Store. The design was:
+action `vm-enable`, not the Store. (Since 0.8.9.6.4 the native engine comes as dependencies of `lordos-machines`, and that page is
+the repair path and the other architecture's emulator: 3.4.) The design was:
 
 1. **Choose:** cards.
    - Download: Debian, Ubuntu, Fedora, Kali (built 2026-11-06, 3.9, "The Linux download cards"); LordOS (its live ISO, signed with the release key; since 0.8.9.5, 3.9, "The LordOS card").

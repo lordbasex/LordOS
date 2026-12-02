@@ -181,13 +181,25 @@ find "$PKG/usr/share" "$PKG/usr/lib/lordos/assets" "$PKG/usr/lib/lordos/guest" "
 [ -d "$L/firmware" ] && find "$L/firmware" -type f -exec chmod 644 {} +
 (cd "$PKG" && find usr -type f | LC_ALL=C sort | xargs md5sum) > "$PKG/DEBIAN/md5sums"
 SIZE=$(du -sk "$PKG/usr" | awk '{print $1}')
+# What a machine of this computer's architecture runs on comes with the package (GitHub #308, the maintainer's decision
+# of 2026-12-02: installing Machines installs what it needs; the app asks for nothing at a first machine). The same
+# Debian packages, by the same names, as the admin helper's vm-enable list (server/src/vm/vm_admin.c
+# vm_missing_packages), which stays as the repair for a system that lost one and as the way to add the other
+# architecture's emulator (qemu-system-arm + qemu-efi-aarch64 on amd64, qemu-system-x86 + ovmf on arm64: optional, only
+# for an emulated machine). Not packages, so not here: installer images, the Windows drivers disc and WinFsp, which
+# Machines downloads for the machine that needs them.
+case "$ARCH" in
+    amd64) ENGINE="qemu-system-x86, ovmf, qemu-system-modules-opengl, qemu-utils, passt, virtiofsd, swtpm, virgl-server" ;;
+    arm64) ENGINE="qemu-system-arm, qemu-efi-aarch64, qemu-system-modules-opengl, qemu-utils, passt, virtiofsd, swtpm" ;;
+    *) echo "mkdeb-machines.sh: no engine list for $ARCH" >&2; exit 1 ;;
+esac
 cat > "$PKG/DEBIAN/control" <<C
 Package: lordos-machines
 Version: $VERSION
 Architecture: $ARCH
 Maintainer: LordOS <lord.basex@gmail.com>
 Installed-Size: $SIZE
-Depends: lordos (= $VERSION), libc6 (>= 2.38), libsystemd0
+Depends: lordos (= $VERSION), libc6 (>= 2.38), libsystemd0, $ENGINE
 Replaces: lordos (<< $VERSION)
 Breaks: lordos (<< $VERSION)
 Section: admin
@@ -197,7 +209,7 @@ Description: Machines for LordOS: other operating systems in windows
  The programs of LordOS's Machines app: lord-vm, which supervises each virtual
  machine in its own sandbox, lord-vmdisplay, which carries its picture, sound
  and input, the machines command, the guest tools discs and the download
- catalog. QEMU is installed by Machines itself when a machine first needs it.
+ catalog. QEMU and what a machine of this architecture runs on come with it.
  The app is part of the LordOS desktop; without this package it offers it from
  the Store. Removing it keeps the machines in the Machines folder.
 C

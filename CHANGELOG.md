@@ -916,8 +916,18 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - on a computer with no `/dev/kvm` at all a new machine is made emulated, as the assistant said it would be, instead
     of a KVM one that can't start (`lord.vm.create`);
   - lord-vm's own answer says which of the two it is and what to do (`vm_machine_check_host`, `VmHost.kvm_device`).
-  No new admin action, and `vm-kvm` is unchanged. Tests: `vm_model_test.mjs` (the gate, what Create needs, the app's
-  wiring) and `vm-test` (the two answers).
+  - **Machines comes whole** (the maintainer's decision of 2026-12-02): `lordos-machines` now Depends on what a
+    machine of the computer's architecture runs on (`qemu-system-x86`, `ovmf`, `qemu-system-modules-opengl`,
+    `qemu-utils`, `passt`, `virtiofsd`, `swtpm`, `virgl-server` on amd64; `qemu-system-arm`, `qemu-efi-aarch64` and the
+    common ones on arm64), so the Store, `apt` and `install.sh` install them with it and the app asks for nothing at a
+    first machine; an upgrade brings them as new dependencies. What Machines Needs stays as the repair for a system
+    that lost one and for the other architecture's emulator; installer images, the virtio-win drivers disc and WinFsp
+    stay downloads for the machine that needs them;
+  - `/dev/kvm` is allowed to the account as soon as Machines is installed, without logging out
+    (`apps/machines/kvmready.js`: once per session, the same `vm-kvm` action, asked for quietly; an administrator's
+    request only).
+  No new admin action; `vm-kvm` and `vm-enable` are unchanged. Tests: `vm_model_test.mjs` (the gate, what Create needs,
+  the app's wiring), `vm-test` (the two answers) and `mkdeb_optional_test.sh` (the Depends, by vm-enable's own names).
 - **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
   (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another
   person's address and bounced). Three things made it possible: the suggestions list opens over the Subject row, so a

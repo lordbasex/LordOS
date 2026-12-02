@@ -99,6 +99,8 @@ eq('bad arch', validateDraft({ ...good, arch: 'riscv64' }, pc).errors.arch, 'arc
   eq('the assistant holds Create until KVM is allowed', (asst.match(/!missing\.length && !needKvm/g) || []).length, 2);
   eq('the requirements page allows KVM with its button', /needKvm \? statusText\(await admin\.run\('vm-kvm', ''\)\)/.test(lib) && /\(!missing\.length && !needKvm\)/.test(lib), true);
   eq('the first-run screen names the missing parts', /side === 'parts'/.test(lib) && /<FirstRun host=\{host\} missing=\{missing\}/.test(lib), true);
+  const idx = readSrc(path.join(here_dir(), '../../apps/machines/index.jsx'), 'utf8'), kr = readSrc(path.join(here_dir(), '../../apps/machines/kvmready.js'), 'utf8');
+  eq('KVM is allowed once Machines is installed, quietly, once', /whenAppInstalled\('machines', kvmReadyOnce\)/.test(idx) && /if \(asked\) return;/.test(kr) && /if \(!kvmNotAllowed\(lord\.vm\.host\(\)\)\) return;/.test(kr) && /admin\.run\('vm-kvm', '', null, \{ quiet: true \}\)/.test(kr), true);
   eq('the window asks before a start', /kvmGate\(m, lord\.vm\.host\(\)\)/.test(win) && /admin\.run\('vm-kvm', ''\)/.test(win), true);
 }
 eq('request import', createRequest(good), { name: 'Debian 13', arch: 'amd64', vcpus: 2, memoryMb: 1024, diskGb: 20, network: 'shared', import: '/home/a/debian.qcow2' });

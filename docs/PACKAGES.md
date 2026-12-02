@@ -301,6 +301,13 @@ apps offers each as a card (its own icon, Install, Open, Remove) at the top of t
   needs it. They carry no JavaScript, so neither has a code manifest; the root parts of Machines (lord-sessiond's
   scopes, the admin helper's closed `vm-*` and `gpu-*` actions, the firewall's `lordos:machines`) stay in `lordos`, and
   an action that needs one of the package's files (the download catalog) refuses without it.
+- **Machines comes whole** (since 0.8.9.6.4, GitHub #308): `lordos-machines` Depends on the Debian packages a machine
+  of the computer's architecture runs on (QEMU for that architecture, its UEFI firmware, the display module,
+  `qemu-utils`, `passt`, `virtiofsd`, `swtpm`, and `virgl-server` on amd64), the same names as the admin helper's
+  `vm-enable` list. Installing it from the Store (the package engine resolves them like any Depends), with `apt` or
+  through `install.sh` (which installs the release's `lordos-machines` file with apt) brings them; an upgrade from a
+  version that didn't have them installs them as new dependencies. `vm-enable` is unchanged: the repair when one went
+  missing, and the other architecture's emulator. The download is larger for it (QEMU and its firmware).
 - **The manifest says so:** `"optional": { "package": "lordos-machines", "store": "machines" }` (`store`: its card in
   `assets/store/lordos-apps.json`), and the app's `index.jsx` exports `available()`: `lord.vm.available()` (lord-vm and
   lord-vmdisplay next to lord-server, with `bin_path`'s checks) or `lord.sql.available()` (lord-sql, `sql_available`).
