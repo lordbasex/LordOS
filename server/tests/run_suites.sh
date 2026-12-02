@@ -1660,6 +1660,18 @@ EOF
             *) bad "about-labels-scene $lg (tests/about_labels_scene, headless lord-server)" ;;
         esac
     done
+    # (0.8.9.6.4, GitHub #313, #311, #314) Flow's menu bar and Dock follow Settings → Desktop & Dock's options: nothing
+    # changes by default; Bar opacity (clear, the usual look under a window, solid with Transparency off), the search
+    # button hidden, the items in the person's order with the clock last, minimized windows in the Dock's own section
+    for c in "en dark" "ar light"; do
+        lg=${c% *} md=${c#* }
+        SCENE_TIMEOUT=80 sh tests/app_scene_headless.sh bar_dock_options_scene "$T/scene" default "$lg" "$md" >"$T/out" 2>&1
+        case $? in
+            0) ok "bar-dock-options-scene $lg $md (tests/bar_dock_options_scene, headless lord-server)" ;;
+            77) skip "bar-dock-options-scene $lg $md" "build/lord-server and themes/default/theme.bundle.js (make, npm run build)" ;;
+            *) bad "bar-dock-options-scene $lg $md (tests/bar_dock_options_scene, headless lord-server)" ;;
+        esac
+    done
     # (0.8.9.6.1) Workspaces' top band: the activity strip never over the status cluster (Arabic at 1600 px, German
     # on a narrow screen), the accent under the activity in view
     for c in "ar 1600x900" "de 1024x768" "en 1280x800"; do

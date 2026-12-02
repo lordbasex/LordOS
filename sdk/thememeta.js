@@ -66,11 +66,15 @@ const SKETCH = ['rail', 'pills', 'frame', 'menubar', 'dock', 'taskbar'];
 //   taskbar           it has Classic's taskbar and follows its position and alignment (taskbarPosition, taskbarAlign)
 //   menuBar           its bar follows Desktop & Dock → Menu Bar's items (menuBarPrefs)
 //   controlCenter     its Control Center follows the items chosen for it (menuBarPrefs cc*)
+//   barOpacity        (0.8.9.6.4, GitHub #313) its bar follows Menu Bar → Bar opacity, the usual look under a window
+//                     and the text's tone (barLookPrefs, barSurface); not listed: those rows are hidden for it
+//   dockMinimized     (0.8.9.6.4, GitHub #314) its Dock shows minimized windows in a section of their own when the
+//                     person asks for it (dockPrefs().dockMinimized, minimizedSection)
 //   windowMenu        (0.8.9.6.3, "Linux apps: one menu bar") it opens the SDK's window menu (systemMenuItems) for every
 //                     window, from the openers its "windowMenu" field names, so a Linux app's window gets no LordOS menu
 //                     row (sdk/windowmenumodel.js); not a row in Settings: a theme without it keeps the row
 export const SUPPORTS = ['accent', 'transparency', 'windowButtonSize', 'windowButtonSide', 'windowMenuTiling', 'snap', 'browserTabs',
-  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu'];
+  'dock', 'taskbar', 'menuBar', 'controlCenter', 'windowMenu', 'barOpacity', 'dockMinimized'];
 // What every theme follows without saying so, never hidden: the mode (apps get it whatever the theme draws; the Mode
 // cards stay in a style's General tab), Reduce motion and the scroll bars (the SDK's controls in every app), the
 // wallpaper (Settings → Wallpaper), ❖ + drag (lord-server moves the window; startShell starts it) and the desktops

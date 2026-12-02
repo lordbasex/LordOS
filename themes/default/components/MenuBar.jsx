@@ -9,7 +9,8 @@
 // With a menu open, the pointer on another title opens that one (sdk/menunav.js barHover; #190). Every item takes the
 // bar's whole height, so the pointer pushed against the top of the display is on it (Fitts's law; #190: the 22 px
 // items, centered in the 28 px bar, left the top 3 px of the display on the bar itself, where a click did nothing).
-import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow } from '@lordos/sdk';
+import { View, Text, useStore, sharedTicker, barDisplays, activeBarId, pinBar, wm, getApp, session, useMenusWithSpeech, t as tr, appName, formatDate, formatTime, keyboard, useSettings, direction, screen, windowAppName, LordOSGlyph, spotlight, PrivacyIndicators, StatusItems, help, menuClock, appMenuItems, recentItems, storeUpdates, windowMenuItems, menuBarPrefs, addMenuBarKeys, barIndex, barHover, webHelpItems, systemMenuItems, useLinuxMenuRow, ownMenusWindow,
+  statusItems, shownStatusIds, savedBarOrder, barOrder, barLookPrefs, barSurface, barStrip, useDockCovered } from '@lordos/sdk';
 import { memo, useState, useRef, useEffect } from 'react';
 import { Menu } from './Menu.jsx';
 
@@ -63,14 +64,34 @@ function BellGlyph({ color, dot }) {
   );
 }
 
+// Watches whether a window is at this display's bar, only while "Usual look when a window reaches the bar" is on: it
+// is this small component that follows the windows, so the bar itself never redraws for a window that moves (and with
+// the option off, the default, nothing watches at all). Draws nothing.
+function BarCovered({ area, height, onChange }) {
+  const covered = useDockCovered(barStrip(area, height), true);
+  useEffect(() => { onChange(covered); }, [covered]);
+  return null;
+}
+
 // area: the display it is on (global coordinates; the main one, or each one with "menu bar on every display")
 // clockPanel / controlCenter: that panel is open from this bar; unread: a notification came since it was last opened
 // onClock(at) / onControlCenter(at): at is the clicked item's [x, width], for the panel to open under it
 // active: the app's menus are lit here (false: dimmed, and a click first calls onActivate to light this bar)
-export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, controlCenter, onClock, clockPanel, unread, area = { x: 0, y: 0, w: screen.width, h: screen.height }, active = true, onActivate }) {
+export function MenuBar({ t: t0, height, focused, onLaunchpad, onControlCenter, controlCenter, onClock, clockPanel, unread, area = { x: 0, y: 0, w: screen.width, h: screen.height }, active = true, onActivate }) {
   const clock = useStore(clockTicker);
   const [s] = useSettings();         // the active keyboard layout lives in the settings
   const bar = menuBarPrefs(s);
+  // (GitHub #313) the bar's opacity: Settings → Desktop & Dock → Menu Bar thins the fill and the blur (100 %, the
+  // default, is this theme's own look), puts the usual look back while a window reaches the bar when asked to, and
+  // lets the person pick light or dark text. With Transparency off the solid bar wins (sdk/menubarmodel.js barSurface).
+  const lookPrefs = barLookPrefs(s);
+  const [covered, setCovered] = useState(false);
+  const watch = lookPrefs.solidCovered && lookPrefs.opacity < 100 && t0.effects !== false;
+  const look = barSurface({ bg: t0.menuBg, blur: t0.blur, text: t0.menuText, textDim: t0.menuTextDim, hover: t0.menuHover }, lookPrefs, { effects: t0.effects !== false, covered: watch && covered });
+  const t = look.clear ? { ...t0, menuBg: look.bg, blur: look.blur, menuText: look.text, menuTextDim: look.textDim, menuHover: look.hover } : t0;
+  // (GitHub #311) the movable items in the person's order (settings.menuBar.order); without one the bar is as always
+  const statusList = useStore(statusItems);
+  const savedOrder = savedBarOrder(s);
   const [open, setOpen] = useState(null);
   const refs = { logo: useRef(null), app: useRef(null), window: useRef(null), help: useRef(null), cc: useRef(null), clock: useRef(null), bell: useRef(null) };
   const appRefs = useRef({});
@@ -151,6 +172,7 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
   const anchor = open && refOf(open.name);
   return (
     <View style={{ position: 'absolute', left: 0, top: 0, width: 0, height: 0 }}>
+      {watch ? <BarCovered area={area} height={height} onChange={setCovered} /> : null}
       <View style={{
         position: 'absolute', left: area.x, top: area.y, width: area.w, height, flexDirection: 'row', alignItems: 'center',
         paddingHorizontal: 8, backgroundColor: t.menuBg, backdropFilter: `blur(${t.blur}px)`,
@@ -170,16 +192,22 @@ export function MenuBar({ t, height, focused, onLaunchpad, onControlCenter, cont
         <BarItem t={t} active={open?.name === 'window'} anchorRef={refs.window} onClick={() => toggle('window', refs.window)} onEnter={() => slide('window', refs.window)}><Label t={t} dim={dim}>{tr('shell.menu.window')}</Label></BarItem>
         {linuxOnly ? null : <BarItem t={t} active={open?.name === 'help'} anchorRef={refs.help} onClick={() => toggle('help', refs.help)} onEnter={() => slide('help', refs.help)}><Label t={t} dim={dim}>{tr('shell.menu.help')}</Label></BarItem>}
         <View style={{ flex: 1 }} />
-        {bar.keyboard ? (
-          <BarItem t={t} onClick={() => keyboard.next()}>
-            <Label t={t}>{keyboard.label(keyboard.active())}</Label>
-          </BarItem>
-        ) : null}
-        <StatusItems color={t.menuText} />
-        <PrivacyIndicators />
-        <BarItem t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><Label t={t}>⌕</Label></BarItem>
-        <BarItem t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></BarItem>
-        {bar.bell ? <BarItem t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></BarItem> : null}
+        {(() => {
+          const kb = bar.keyboard ? (
+            <BarItem key="keyboard" t={t} onClick={() => keyboard.next()}>
+              <Label t={t}>{keyboard.label(keyboard.active())}</Label>
+            </BarItem>
+          ) : null;
+          const search = bar.search ? <BarItem key="search" t={t} label={tr('shell.shortcuts.search')} onClick={() => spotlight.toggle(area)}><Label t={t}>⌕</Label></BarItem> : null;
+          const bell = bar.bell ? <BarItem key="bell" t={t} label={tr('shell.shortcuts.notifications')} active={clockPanel} anchorRef={refs.bell} onClick={() => onClock(itemAt(refs.bell))}><BellGlyph color={t.menuText} dot={unread ? t.accent : null} /></BarItem> : null;
+          const cc = <BarItem key="cc" t={t} label={tr('shell.shortcuts.quickSettings')} active={controlCenter} anchorRef={refs.cc} onClick={() => onControlCenter(itemAt(refs.cc))}><ControlGlyph t={t} /></BarItem>;
+          // the bar's own order: the layout, the status items, the privacy indicators, search, Control Center, the bell
+          if (!savedOrder) return [kb, <StatusItems key="status" color={t.menuText} />, <PrivacyIndicators key="privacy" />, search, cc, bell];
+          // the person's order for what moves; the privacy indicators, the Control Center and the clock stay at the end
+          const own = { keyboard: kb, search, bell };
+          const ids = barOrder(['keyboard', ...shownStatusIds(statusList, s), 'search', 'bell'], savedOrder);
+          return [...ids.map((id) => (id in own ? own[id] : <StatusItems key={id} only={id} color={t.menuText} />)), <PrivacyIndicators key="privacy" />, cc];
+        })()}
         <BarItem t={t} active={clockPanel} anchorRef={refs.clock} onClick={() => onClock(itemAt(refs.clock))}><Label t={t}>{clock}</Label></BarItem>
       </View>
       {cur && <Menu key={open.name} x={open.x} y={area.y + height + 2} items={cur.items} onClose={close} anchor={anchor} width={260} keys={!!open.keys} onStep={step} />}

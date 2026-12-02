@@ -230,10 +230,13 @@ export function Taskbar({ t, pos, align, area, start, onStart, onSearch, taskVie
         onEnter={() => showTip(tr('shell.classic.start'), startRef.current)} onLeave={hideTip}>
         <LordOSLogo size={26} />
       </BarButton>
-      <BarButton t={t} vert={vert} refFn={searchRef} onClick={() => { hideTip(); onSearch(); }}
-        onEnter={() => showTip(tr('shell.classic.search'), searchRef.current)} onLeave={hideTip}>
-        <SearchGlyph color={t.text} size={17} />
-      </BarButton>
+      {/* (GitHub #311) Settings → Desktop & Dock → Taskbar can hide the search button; its shortcut still opens it */}
+      {bar.search ? (
+        <BarButton t={t} vert={vert} refFn={searchRef} onClick={() => { hideTip(); onSearch(); }}
+          onEnter={() => showTip(tr('shell.classic.search'), searchRef.current)} onLeave={hideTip}>
+          <SearchGlyph color={t.text} size={17} />
+        </BarButton>
+      ) : null}
       <BarButton t={t} vert={vert} active={taskView} refFn={tvRef} onClick={() => { hideTip(); onTaskView(); }}
         onEnter={() => showTip(tr('shell.desktops.overview'), tvRef.current)} onLeave={hideTip}>
         <TaskViewGlyph color={t.text} bg={t.mode === 'dark' ? '#2a2a30' : '#eceef2'} size={19} />

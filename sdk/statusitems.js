@@ -15,6 +15,8 @@ import { View, displayAt } from '@lordos/runtime';
 import { createStore, useStore } from './store.js';
 import { workAreaOf } from './windows.js';
 import { panelPlacement, panelRoom } from './statusplace.js';
+import { settings } from './settings.js';
+import { shownStatusIds } from './menubarmodel.js';
 
 export { panelPlacement, panelRoom };
 
@@ -42,11 +44,21 @@ export function lightColor(color) {
 // vertical (0.8.9.6.3): one item under the other, each `height` tall, for a bar on the side of the display (Celeste's
 // rail); a row of them there was wider than the bar and cut (a cloud's "!" badge left alone). The column is only as
 // tall as the items that draw something, so a theme's group around it with no padding of its own vanishes when none do.
-export function StatusItems({ color, height = 22, vertical = false }) {
+// (GitHub #311, 0.8.9.6.4) In every theme the items follow Settings → Desktop & Dock → Menu Bar: one turned off there
+// (the battery, the network) isn't drawn, and they come in the person's order (settings.menuBar.order; without one, the
+// registered order, as always). only: draw just that item (a theme that places its own buttons between the items, as
+// Flow's bar does with the keyboard layout, the search and the bell, asks for them one by one in barOrder's order).
+export { shownStatusIds };
+export function StatusItems({ color, height = 22, vertical = false, only = null }) {
   const list = useStore(statusItems);
+  const menuBar = useStore(settings, (x) => x.menuBar);      // only the bar's own choices redraw the items
+  const s = { menuBar };
   if (!list.length) return null;
+  const ids = shownStatusIds(list, s).filter((id) => !only || id === only);
+  if (!ids.length) return null;
+  const by = new Map(list.map((x) => [x.id, x.Component]));
   return h(View, { style: vertical ? { flexDirection: 'column', alignItems: 'center' } : { flexDirection: 'row', alignItems: 'center', height } },
-    ...list.map(({ id, Component }) => h(Component, { key: id, color, height })));
+    ...ids.map((id) => h(by.get(id), { key: id, color, height })));
 }
 
 // A theme can put the items' panels where its own open (Workspaces: where its notifications do, under its band):

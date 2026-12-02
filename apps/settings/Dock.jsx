@@ -14,7 +14,8 @@
 import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
   spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay,
-  themeSupports, themeHides,
+  themeSupports, themeHides, useStore, statusItems, shownStatusIds, savedBarOrder, barOrder, barOrderMove, barOrderReset,
+  barLookPrefs, barLookPatch, BAR_TEXT_TONES, appName, ToolbarButton,
 } from '@lordos/sdk';
 import { useState } from 'react';
 import { Stack, Section, SettingRow, Actions, Note } from './ui.jsx';
@@ -96,27 +97,106 @@ function ResetDock({ classic }) {
 
 // What the bar shows next to the clock, in both themes. The Cleaner item (the crown) shares its key with
 // Cleaner → Settings.
-function MenuBarSection({ classic }) {
+function MenuBarSection({ classic, flow, look }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const p = menuBarPrefs(s);
+  const items = useStore(statusItems);
   // text: the row's own text keys when they differ from the setting's (the taskbar's wording in Classic)
   const row = (key, on, hint, text = key) => (
     <SettingRow key={key} label={tr(`settings.dock.menubar.${text}`)} hint={hint ? tr(`settings.dock.menubar.${text}Hint`) : undefined}>
       <Toggle small on={on} onChange={(v) => set(menuBarPatch(s, key, v))} />
     </SettingRow>
   );
+  // (GitHub #311) the items a computer doesn't have get no switch: the battery's only where one is registered
+  const has = (id) => items.some((x) => x.id === id);
   return (
-    <Section title={tr(classic ? 'settings.dock.menubar.titleTaskbar' : 'settings.dock.menubar.title')} footer={tr('settings.dock.menubar.footer')}>
-      {/* a full bar on each display: Flow's menu bar, Classic's taskbar (the same setting) */}
-      {row('everyDisplay', menuBarEveryDisplay(s), true, classic ? 'everyDisplayTaskbar' : 'everyDisplay')}
-      {getApp('cleaner') ? row('cleaner', cleanerItemShown(s), true) : null}
-      {row('keyboard', p.keyboard, true)}
-      {row('osk', p.osk, true)}
-      {row('bell', p.bell, true)}
-      {row('calendar', p.calendar, true)}
-      {row('clipboard', p.clipboard, true)}
-      {getApp('backup') ? row('backup', p.backup, true) : null}
+    <>
+      <Section title={tr(classic ? 'settings.dock.menubar.titleTaskbar' : 'settings.dock.menubar.title')} footer={tr('settings.dock.menubar.footer')}>
+        {/* a full bar on each display: Flow's menu bar, Classic's taskbar (the same setting) */}
+        {row('everyDisplay', menuBarEveryDisplay(s), true, classic ? 'everyDisplayTaskbar' : 'everyDisplay')}
+        {getApp('cleaner') ? row('cleaner', cleanerItemShown(s), true) : null}
+        {row('keyboard', p.keyboard, true)}
+        {row('osk', p.osk, true)}
+        {row('bell', p.bell, true)}
+        {row('calendar', p.calendar, true)}
+        {row('clipboard', p.clipboard, true)}
+        {getApp('backup') ? row('backup', p.backup, true) : null}
+        {flow || classic ? row('search', p.search, true) : null}
+        {has('battery') ? row('battery', p.battery) : null}
+        {has('network') ? row('network', p.network) : null}
+      </Section>
+      {look ? <BarLookSection /> : null}
+      <BarOrderSection builtIn={flow ? ['keyboard', 'search', 'bell'] : []} />
+    </>
+  );
+}
+
+// (GitHub #313) How see-through the bar is, for a style whose bar follows it (Flow; a style that lists "barOpacity").
+// 100 % is the style's own look and the default. With Appearance → Transparency off the bar is solid and these rest.
+function BarLookSection() {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const p = barLookPrefs(s);
+  const off = s.effects === false;
+  const cap = { fontSize: typeScale.caption, color: t.textDim, minWidth: 34, textAlign: 'end' };
+  return (
+    <Section footer={tr('settings.dock.menubar.opacityHint')}>
+      <SettingRow label={tr('settings.dock.menubar.opacity')} disabled={off}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s }}>
+          <Slider value={p.opacity} min={0} max={100} width={150} onChange={(v) => { if (!off) set(barLookPatch(s, 'opacity', Math.round(v / 5) * 5)); }} />
+          <Text style={cap}>{`${p.opacity} %`}</Text>
+        </View>
+      </SettingRow>
+      {p.opacity < 100 ? (
+        <SettingRow label={tr('settings.dock.menubar.solidCovered')} disabled={off}>
+          <Toggle small on={p.solidCovered} onChange={(v) => { if (!off) set(barLookPatch(s, 'solidCovered', v)); }} />
+        </SettingRow>
+      ) : null}
+      {p.opacity < 100 ? (
+        <SettingRow label={tr('settings.dock.menubar.text')} disabled={off}>
+          <Segmented small appearance="neutral" value={p.text} onChange={(v) => { if (!off) set(barLookPatch(s, 'text', v)); }}
+            options={BAR_TEXT_TONES.map((v) => [v, tr(v === 'auto' ? 'settings.appearance.mode.auto' : v === 'light' ? 'settings.light' : 'settings.dark')])} />
+        </SettingRow>
+      ) : null}
+    </Section>
+  );
+}
+
+// (GitHub #311) The order of the items that can move, in every style that draws them (sdk/statusitems.js follows it;
+// Flow's bar places its own keyboard layout, search and bell among them). The privacy indicators, the Control Center
+// and the clock keep their places. builtIn: the style's own movable buttons, in its bar's order.
+function BarOrderSection({ builtIn }) {
+  const t = useTheme();
+  const { t: tr } = useLocale();
+  const [s, set] = useSettings();
+  const list = useStore(statusItems);
+  const p = menuBarPrefs(s);
+  const on = { keyboard: p.keyboard, search: p.search, bell: p.bell, osk: p.osk, clipboard: p.clipboard, backup: p.backup, cleaner: cleanerItemShown(s) };
+  const status = shownStatusIds(list, { menuBar: { ...(s.menuBar || {}), order: undefined } });
+  const first = builtIn.filter((x) => x === 'keyboard'), last = builtIn.filter((x) => x !== 'keyboard');
+  const known = [...first, ...status, ...last].filter((id) => on[id] !== false);
+  const ids = barOrder(known, savedBarOrder(s));
+  if (ids.length < 2) return null;
+  const name = (id) => {
+    if (id.startsWith('app:')) return appName(getApp(id.slice(4))) || id.slice(4);
+    if (id.startsWith('machines:')) return appName(getApp('machines')) || id;
+    if (id.startsWith('tray:')) return id.slice(5);
+    if (id === 'cloud') return tr('settings.section.cloud');
+    if (id === 'clock') return tr('clock.tab.alarms');
+    return tr(`settings.dock.menubar.${id}`);
+  };
+  return (
+    <Section title={tr('settings.dock.menubar.order')} footer={tr('settings.dock.menubar.orderHint')}>
+      {ids.map((id, i) => (
+        <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 30 }}>
+          <Text style={{ flex: 1, minWidth: 0, fontSize: typeScale.body, color: t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name(id)}</Text>
+          <ToolbarButton small icon="↑" title={tr('settings.lang.up')} disabled={i === 0} onClick={() => set(barOrderMove(s, ids, id, -1))} />
+          <ToolbarButton small icon="↓" title={tr('settings.lang.down')} disabled={i === ids.length - 1} onClick={() => set(barOrderMove(s, ids, id, 1))} />
+        </View>
+      ))}
+      {savedBarOrder(s) ? <Actions><Button label={tr('settings.dock.menubar.orderReset')} onClick={() => set(barOrderReset(s))} /></Actions> : null}
     </Section>
   );
 }
@@ -176,7 +256,7 @@ function SnapSection() {
 }
 
 // Flow's Dock: its side, size, magnification, hiding and recent apps.
-function DockSections() {
+function DockSections({ minimized = false }) {
   const { t: tr } = useLocale();
   const [s, set] = useSettings();
   const p = dockPrefs(s);
@@ -206,6 +286,12 @@ function DockSections() {
         <SettingRow label={tr('settings.dock.recents')} hint={tr('settings.dock.recentsHint')}>
           <Toggle small on={p.dockRecents} onChange={(dockRecents) => set({ dockRecents })} />
         </SettingRow>
+        {/* (GitHub #314) minimized windows in a section of their own next to the Trash; off: into the app's icon */}
+        {minimized ? (
+          <SettingRow label={tr('settings.dock.minimized')} hint={tr('settings.dock.minimizedHint')}>
+            <Toggle small on={p.dockMinimized} onChange={(dockMinimized) => set({ dockMinimized })} />
+          </SettingRow>
+        ) : null}
       </Section>
     </>
   );
@@ -242,9 +328,9 @@ export function DockSettings() {
       <Stack>
         <DesktopsSection tr={tr} />
         <ThemeOptions theme={info} />
-        {has('dock') ? <DockSections /> : null}
+        {has('dock') ? <DockSections minimized={has('dockMinimized')} /> : null}
         <LauncherSection />
-        {has('menuBar') ? <MenuBarSection /> : null}
+        {has('menuBar') ? <MenuBarSection look={has('barOpacity')} /> : null}
         {has('controlCenter') ? <ControlCenterSection /> : null}
         {has('snap') ? <SnapSection /> : null}
         {has('windowButtonSide') ? <WindowsSection /> : null}
@@ -279,9 +365,9 @@ export function DockSettings() {
   return (
     <Stack>
       <DesktopsSection tr={tr} />
-      <DockSections />
+      <DockSections minimized />
       <LauncherSection />
-      <MenuBarSection />
+      <MenuBarSection flow look />
       <ControlCenterSection />
       <SnapSection />
       <WindowsSection />

@@ -200,3 +200,22 @@ export function dockCovered(list, active, rect, { frameOf = (w) => w, displayOf 
   }
   return false;
 }
+
+// ---- minimized windows in their own section (GitHub #314, 0.8.9.6.4) ----
+// With Settings → Desktop & Dock → "Show minimized windows in their own section" on, each minimized window has an item
+// of its own between the apps and the Trash: [{ id: 'min:<window id>', win, entry }] in the Dock's order (the apps as
+// the Dock shows them, each app's windows oldest first), so two windows of one app are two items. entries:
+// useDockEntries()'s ({ id, windows }). Off (the default): none, and a window minimizes into its app's icon as always.
+// Picture in picture is never minimized into the Dock; a window is listed once even if two entries held it.
+export function minimizedSection(entries, on) {
+  if (on !== true || !Array.isArray(entries)) return [];
+  const out = [], seen = new Set();
+  for (const e of entries) {
+    for (const w of (e && Array.isArray(e.windows) ? e.windows : [])) {
+      if (!w || !w.minimized || w.pip || w.id == null || seen.has(w.id)) continue;
+      seen.add(w.id);
+      out.push({ id: `min:${w.id}`, win: w.id, entry: e.id });
+    }
+  }
+  return out;
+}

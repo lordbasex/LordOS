@@ -32,6 +32,34 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 - **Files: the Tags section can be taken out of the sidebar** (GitHub #303, point 6). A right click on its title
   offers Remove from Sidebar, and Files → Settings → Sidebar has its own switch for it, set apart from the
   Locations. Shown by default.
+- **Menu bar and Dock: three options people asked for, all off or unchanged by default** (GitHub #313, #311, #314;
+  Settings → Desktop & Dock). In development. Nothing changes for anyone who doesn't touch them.
+  - **Bar opacity** (#313; Flow, and any style that lists `barOpacity`): a slider from 100 % (the style's own look, the
+    default) down to 0 %, where the bar has no fill and no blur. "Usual look when a window reaches the bar" puts the
+    style's bar back while a window is maximized or touches it; "Bar text" (Automatic, Light, Dark) is for a wallpaper
+    on which the style's colour can't be read through a clear bar (the engine has no text shadow and doesn't measure
+    the wallpaper, so the choice is the person's). With Transparency effects off the solid bar wins and the rows rest
+    (`sdk/menubarmodel.js` `barLookPrefs`, `barSurface`, `fadeColor`, `barStrip`; `settings.menuBar.opacity`,
+    `.solidCovered`, `.text`).
+  - **More items that can go** (#311): the search button (Flow's bar and Classic's taskbar; Super+Space still opens the
+    search), the battery's item and the network's item (every style: `<StatusItems />` follows the switches). All
+    shown by default. Never hidden and never moved: the privacy indicators (camera, microphone, screen, location, a
+    recording, a remote session), the Control Center and the clock (`BAR_PROTECTED`); Hands' banner and LordOS's
+    prompts are not bar items.
+  - **Order of the items** (#311): a list with up and down buttons and "Reset Order". The status items follow it in
+    every style that draws them (Flow, Classic, Luna, Workspaces); Flow's bar also places its keyboard layout, search
+    and bell among them. A new item (an app's tray icon that came later) is appended in the bar's own order
+    (`settings.menuBar.order`, `barOrder`, `barOrderMove`, `shownStatusIds`). Without a saved order the bar draws
+    exactly as before. Not built: dragging an item on the bar itself with Super held.
+  - **Minimized windows in their own Dock section** (#314; Flow, and any style that lists `dockMinimized`): off by
+    default, when a window still minimizes into its app's icon. On, each minimized window has an item between the apps
+    and the Trash (its app's icon with a minimize mark, the window's title as its tooltip and accessible name), and a
+    click restores it; two windows of one app are two items, and the Dock's size, magnification and hiding apply to
+    them (`settings.dockMinimized`, `sdk/dockmodel.js` `minimizedSection`). A picture of the window itself is not
+    drawn: the engine has no cheap thumbnail of a minimized window. Classic's taskbar already shows every window, so
+    the setting has no row there.
+  - Strings in all 35 languages; `theme.json` "supports" gains `barOpacity` and `dockMinimized` (docs/THEMES-GUIDE.md).
+
 - **Hands: apps tell the events bus what happened, Mail first** (step 5 of the maintainer's Hands plan of 2026-12-01;
   docs/HANDS.md "App events"). In development.
   - **A closed vocabulary per app**, kept in lord-server (`server/src/hands/handsapp.c`): an event is a kind and a detail

@@ -572,6 +572,7 @@ const FUNCTIONS = ['t', 'tOptional', 'appName', 'formatDate', 'formatTime', 'for
   'openOverview', 'closeOverview', 'toggleOverview', 'toggleShowDesktop', 'snapZoneAt', 'startDeskWidgets', 'widgetPicker',
   'statusItems', 'useIndicators', 'useThumb', 'openCalendarApp', 'webHelpItems', 'menuAction', 'startView', 'guestAppsMode',
   'setBannerPlacement', 'useSystemInfo',
+  'barLookPrefs', 'barSurface', 'barStrip', 'savedBarOrder', 'barOrder', 'shownStatusIds', 'minimizedSection', 'useDockCovered',
   'useCpuUsage', 'memUsedKB', 'mediaFormatTime', 'lordosWallpapers', 'nightActive', 'dndActive', 'useThemeFont'];
 // read access to a system model, by the capability theme.json declares; undeclared, a neutral value
 const CAPABILITY = {

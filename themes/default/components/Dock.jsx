@@ -193,8 +193,10 @@ function Poof({ poof, size, reduce }) {
   );
 }
 
+// minimized (GitHub #314): [{ id, win, Icon, name }], the minimized windows that get an item of their own between the apps
+// and the Trash (Settings → Desktop & Dock, off by default: then the list is empty); onRestore(win) brings one back.
 export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTrashContext, trashFull = false, position = 'bottom', size = 54,
-  magnify = true, maxSize = 86, hideMode = 'never', top = 0, keepOpen = false, area = { x: 0, y: 0, w: screen.width, h: screen.height } }) {
+  magnify = true, maxSize = 86, hideMode = 'never', top = 0, keepOpen = false, minimized = [], onRestore, area = { x: 0, y: 0, w: screen.width, h: screen.height } }) {
   // area: the display it is on (global coordinates); everything below is placed inside it
   const vert = position !== 'bottom';
   const [m, setM] = useState(null);             // mouse position along the Dock's axis
@@ -223,6 +225,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
       out.push({ item: it });
     }
     if (!gapDone) out.push({ gap: true });
+    if (minimized.length) { out.push({ sep: true }); for (const w of minimized) out.push({ item: { ...w, min: true } }); }
     out.push({ sep: true }, { item: trashItem });
     return flip ? out.reverse() : out;
   };
@@ -353,7 +356,7 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
     : position === 'left' ? { x: AX + MARGIN + bar + 8, y: start + iconC[i] } : { x: AR - MARGIN - bar - 8, y: start + iconC[i] });
   const hit = hovered >= 0 ? items[hovered] : null;
   const showTip = hovered >= 0 && !keepOpen;
-  const label = !hit ? '' : hit.trash ? tr('shell.trash.name') : hit.launcher ? tr('shell.menu.apps') : appName(hit);
+  const label = !hit ? '' : hit.trash ? tr('shell.trash.name') : hit.launcher ? tr('shell.menu.apps') : hit.min ? hit.name : appName(hit);
   const tip = (
     <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 7, backgroundColor: t.panelBg,
       backdropFilter: `blur(${t.blur}px)`, border: `1px solid ${t.windowBorder}` }}>
@@ -410,6 +413,17 @@ export function Dock({ t, items: list, running, onOpen, onContext, onTrash, onTr
             style={{ position: 'absolute', ...place(i), width: sizes[i], height: sizes[i], borderRadius: sizes[i] * 0.22,
               backgroundColor: trashLit ? 'rgba(255,255,255,0.22)' : 'transparent' }}>
             <TrashIcon size={sizes[i]} full={trashFull} />
+          </View>
+        ) : app.min ? (
+          // a minimized window's own item: its app's icon, a little smaller, with the minimize mark; a click restores it
+          <View key={app.id} accessibilityRole="button" accessibilityLabel={app.name} onClick={() => onRestore?.(app.win)}
+            style={{ position: 'absolute', ...place(i), width: sizes[i], height: sizes[i], alignItems: 'center', justifyContent: 'center' }}>
+            <DockGlyph Icon={app.Icon} size={Math.round(sizes[i] * 0.78)} />
+            <View style={{ position: 'absolute', right: Math.round(sizes[i] * 0.04), bottom: Math.round(sizes[i] * 0.04), width: Math.round(sizes[i] * 0.34), height: Math.round(sizes[i] * 0.34),
+              borderRadius: Math.round(sizes[i] * 0.17), backgroundColor: t.mode === 'dark' ? '#3a3a42' : '#ffffff', border: `1px solid ${t.dockBorder}`,
+              alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 3px rgba(0,0,0,0.3)', pointerEvents: 'none' }}>
+              <View style={{ width: Math.round(sizes[i] * 0.16), height: 2, borderRadius: 1, backgroundColor: t.text }} />
+            </View>
           </View>
         ) : (
           <View key={app.id} accessibilityLabel={app.launcher ? tr('shell.menu.apps') : appName(app)}

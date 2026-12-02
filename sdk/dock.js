@@ -133,6 +133,8 @@ export const DOCK_DEFAULTS = {
   dockAutohide: false,        // hides and comes back when the edge is touched
   dockIntellihide: false,     // with dockAutohide: hides only while a window covers it (dockmodel.js, #46)
   dockRecents: false,        // shows the most recently used apps that aren't pinned
+  dockMinimized: false,      // (GitHub #314, 0.8.9.6.4) minimized windows get their own section next to the Trash; off:
+                             // a window minimizes into its app's icon, as always
   taskbarPosition: 'bottom',  // 'bottom' | 'top' | 'left' | 'right' (Classic theme)
 };
 export function dockPrefs(s = settings.get()) {
@@ -143,6 +145,7 @@ export function dockPrefs(s = settings.get()) {
   Object.assign(p, dockSizes(p.dockSize, p.dockMagnifySize));
   p.dockAutohide = p.dockAutohide === true;
   p.dockIntellihide = p.dockIntellihide === true;
+  p.dockMinimized = p.dockMinimized === true;
   p.dockHide = dockHideMode(p);   // 'never' | 'overlap' | 'always'
   return p;
 }
