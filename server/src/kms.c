@@ -1,6 +1,7 @@
 /* kms.c — modesetting with kernel ioctls: connector, CRTC, dumb buffers, page flip. */
 #include "kms.h"
 #include "drmcard.h"
+#include "panelmodes.h"
 
 #include <errno.h>
 #include <drm/drm_fourcc.h>
@@ -134,6 +135,7 @@ int kms_outputs(int fd, KmsOutput *out, int max) {
         }
         free(cencs);
         if (o->connected || o->non_desktop) read_edid(fd, o->id, o);
+        if (o->connected) o->nmodes = panel_modes_add(o->type, &o->modes, o->nmodes);   /* a built-in panel: smaller sizes too */
         n++;
     }
 out:

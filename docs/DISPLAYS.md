@@ -89,6 +89,24 @@ frame reaches the last row and column, and 40 partial repaints with moving shado
 hidden boxes match a full repaint), `server/tests/display_layout_test.mjs` (the choices and tiles). Not yet checked on
 the VM or real hardware with a screenshot.
 
+## Built-in panels: more sizes
+
+A built-in panel (eDP, LVDS, DSI) usually reports only its native mode, so Settings → Displays offered a 2880×1800
+laptop nothing but 2880×1800. The display engine scales a smaller source to the panel by itself (i915's panel fitter,
+the connector's "scaling mode"; the panel keeps running its native timings), so, as KWin does, LordOS offers the
+common sizes below the native one too: 2880×1620, 2560×1600, 2560×1440, 1920×1200, 1920×1080, 1600×1200, 1600×900,
+1368×768, 1280×1024, 1280×800, 1280×720 and 1024×768 (KWin's list; 3840×2160 and 3200×1800 on larger panels), each at
+every native refresh rate (`src/panelmodes.h`, from `kms_outputs`).
+
+- Each copies a native mode's timings, so its refresh rate is the native one's; it is marked `DRM_MODE_TYPE_USERDEF`.
+  A size the panel offers itself is not added again. External monitors keep their own list.
+- Why: a smaller size at a scale is sharper than a fractional scale for some people, and it paints fewer pixels: on
+  a laptop with a 2560×1440 monitor, 1920×1200 instead of 2880×1800 takes the two displays from 8.9 to 6.0 million
+  pixels.
+- Saved and chosen like any mode (`displays.json`'s `w`, `h`, `refresh`, `mode_pick`).
+- Tested by `build/panelmodes-test`; checked on a Meteor Lake laptop (i915, 2880×1800 eDP at 60 and 120 Hz) with
+  1920×1200 at 125 %, as KDE Plasma had it.
+
 ## Numbers, identify and snapping (Settings → Displays)
 
 Like macOS's "Arrange Displays", with more than one display (extend mode):

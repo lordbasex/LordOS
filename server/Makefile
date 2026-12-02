@@ -187,6 +187,12 @@ build/runlines-test: tests/runlines_test.c src/pkg/runlines.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=gnu11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/runlines_test.c
 	./$@ || { rm -f $@; exit 1; }
+# the sizes a built-in panel is offered below its native one (src/panelmodes.h, docs/DISPLAYS.md)
+test: build/panelmodes-test
+build/panelmodes-test: tests/panelmodes_test.c src/panelmodes.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) -O1 -g $(WARN) -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -o $@ tests/panelmodes_test.c
+	./$@ || { rm -f $@; exit 1; }
 # (#291) the modifiers a display's GBM surface is asked for when the implicit layout is refused (src/gpu/gsurfmods.h)
 test: build/gsurfmods-test
 build/gsurfmods-test: tests/gsurfmods_test.c src/gpu/gsurfmods.h src/kms.h
