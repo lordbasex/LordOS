@@ -12,6 +12,29 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Added
 
+- **Hands: every action declares a risk, and each agent has a level** (step 2 of the maintainer's Hands plan of
+  2026-12-01; docs/HANDS.md "Levels"). In development.
+  - **Risk**: one table next to the calls (`hands.c` `CALLS`) says `read` or `write` for each; `danger` comes from where
+    an input lands: a terminal (keys, text, a paste), a control marked final, a person-only surface, a catalog admin
+    action. A call without a declared risk fails the build, and Hands refuses to serve.
+  - **Levels**: `readonly`, `safe` (no `danger`), `approve` (`danger` asks the person with LordOS's own prompt; no answer
+    in a minute, Stop or the lock is a no) and `full`. The person sets a ceiling for Claude Code, Lumo and other
+    programs in Settings → Artificial intelligence → Hands; each starts at `approve`. A connection may ask for less
+    (`lordos-mcp --level`, the new bus method `SetLevel`), never more, and the grant prompt shows the level it gets.
+  - **`full`** reads and uses the person-only Settings pages and apps, Mail's account pages and controls marked final
+    without a lent window; they stay marked (`{person-only}`, `{final}`) and every action there is logged. Never, at any
+    level: password fields, the Passwords app, permission and password prompts, the lock screen, and Hands' own page,
+    prompts and log (`handsDeny: 'never'`, a third value).
+  - **Changed for agents at the default level**: typing or pasting into a terminal now waits for the person's approval
+    (it ran before), and the wallpaper, Studio and Machines catalog actions an agent could start now need `full`.
+  - **Typed refusals**: `policy`, `approval`, `person-only` and the existing words, as the first word of `lordos-mcp`'s
+    error text and in its `_meta`; the tools' descriptions say what to do for each. `tools/list` offers only what the
+    connection's level allows.
+  - **The action log**: `~/.local/state/lordos/hands/actions.log`, one line per agent action (who, level, call, risk, the
+    target's app, role and control name, how it ended), never typed text or values; 256 KiB, rotated once, out of
+    `lord.fs`'s reach, shown in Settings → AI → Hands (`hands/handslog.c`).
+  - New strings in the 35 languages. Tests: `hands-test` `levels()`, the JS model tests, scenario 16 of `hands_e2e.py`.
+
 - **Hands reads and uses LordOS's isolated apps as it does the native ones** (step 1 of the maintainer's Hands plan of
   2026-12-01; docs/HANDS.md "Isolated apps"). In development. Mail, Calendar, Contacts and the other apps that run in
   their own process were one picture to an agent: it had to work from screenshots and coordinates. Now `read_window`

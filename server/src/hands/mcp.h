@@ -11,6 +11,15 @@
 
 /* tools/list's result: {"tools":[…]} with each tool's name, description and JSON Schema (static text) */
 const char *mcp_tools_json(void);
+/* the same for a connection at `level` (HANDS_L_*): only the tools its level allows (hands.h "risk and levels"); at
+ * readonly `computer` in its read-only form. HANDS_L_FULL or 0 (not known yet): every tool. Static or cached text. */
+const char *mcp_tools_json_level(int level);
+/* a tool's declared risk (HANDS_R_*); HANDS_R_NONE for a name that isn't a tool */
+int mcp_tool_risk(const char *name);
+/* 0 when every tool of the list has a declared risk and every declared tool is in the list; -1 otherwise */
+int mcp_tools_selfcheck(void);
+/* the kind of a failed call for a program: "policy", "approval", "person-only", "obscured", "stale-ref", "user-active"… */
+const char *mcp_error_kind(const char *error, const char *word);
 
 /* the agent-facing sentence for a D-Bus error name (and its closed word): never the person's data */
 const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n);

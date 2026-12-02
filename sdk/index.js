@@ -26,8 +26,9 @@ export { spellVersion, spellOn, spellLangs, spellInstalled, spellDefaults, spell
 export { SPELL_PACKAGES, spellPackageOk, packageInstalled, toggleLang, spellLanguages, spellWords, badRanges } from './spellmodel.js';
 export { useEditorSpell, EditorSquiggles, squiggleColorFor, spellHitAt, editorMenuRows } from './editorextras.jsx';
 // Hands: an AI agent using the desktop through lordos-mcp (docs/HANDS.md)
-export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands } from './hands.jsx';
-import { HandsPrompt, HandsBanner, HandsCursor } from './hands.jsx';
+export { handsStatus, handsStopped, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, answerHands, refreshHands,
+  HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog } from './hands.jsx';
+import { HandsPrompt, HandsApprove, HandsBanner, HandsCursor } from './hands.jsx';
 // Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
 export { makeRefs as handsMakeRefs } from './handsmodel.js';
@@ -556,7 +557,7 @@ function LocaleRoot({ children }) {
     at('popover', ClipboardPanel, EmojiPanel, WindowMenuFallback, KeyMoveOverlay),
     at('modal', PrintDialog, RestorePrompt, FirstStart),
     at('notification', NotificationBanner, ClipboardToast, RemoteBadge, CaptureCorner, DisplayIdentify, VoicePlayer),
-    at('system', HandsPrompt, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
+    at('system', HandsPrompt, HandsApprove, PermissionPrompt, SharePrompt, Powerbox, MailPickPrompt, KeyringPrompt, BluetoothPrompt, PolkitPrompt, PortalFilePrompt, PortalOpenPrompt, GlobalShortcutsPrompt, ScreenCastPrompt, ShotOverlay, WebAppAskPrompt, WebAppInspectPrompt, WebAppRestartPrompt, VoiceSavePrompt, DisplayConfirm, WebAppMenu),
     at('agent', HandsBanner, HandsCursor),
     at('input', OskPanel, ImeOverlay, ThemeSwitchOverlay));   // the style changing: over everything (themeswitch.jsx)
 }

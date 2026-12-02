@@ -117,6 +117,8 @@
 #include "hands/hands.h"
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
+#include "hands/handslog.h"
+#include "fsops.h"
 #include "hands/handscur.h"
 #include "ui/js_hands.h"
 
@@ -982,28 +984,34 @@ static int share_restricted(const char *id) { return restrict_blocks(id, FW_R_NO
  * any other handsDeny never */
 static int hands_node_place(const Node *n) {
     if (pkagent_blocks_injected(1)) return HANDS_WHY_PROMPT;   /* an authentication prompt takes only real keys and clicks */
-    int soft = 0;
+    /* (step 2 of the Hands plan) the connection whose call runs now is at `full`: a person-only surface (handsDeny true or
+     * 'person') is its to reach without a lent window. handsDeny 'never' (3: Settings → AI → Hands, the Passwords app, the
+     * permission sheets), a protected node and the system band are out at every level. */
+    int soft = 0, open = hands_open_now();
     for (const Node *a = n; a; a = a->parent) {
         if (a->protect) return HANDS_WHY_PROTECTED;
+        if (a->hands_deny == 3) return HANDS_WHY_NEVER;
         if (a->hands_deny == 2) soft = 1;
-        else if (a->hands_deny) return HANDS_WHY_DENIED_NODE;
+        else if (a->hands_deny && !open) return HANDS_WHY_DENIED_NODE;
         if (a->hands_grant) soft = 0;           /* what is under the lent window's root is lent */
         if (a->parent == ui.root && a->s.z_index >= HANDS_SYSTEM_Z) return HANDS_WHY_SYSTEM;
     }
-    return soft ? HANDS_WHY_DENIED_NODE : 0;
+    return soft && !open ? HANDS_WHY_DENIED_NODE : 0;
 }
 /* HANDS_NF_FINAL: marked final (handsFinal true, or 'auto' inside a person-only surface or the lent window: its menus and
  * pop-ups too); HANDS_NF_LENT: inside a person-only surface under the lent window's root */
 static int hands_node_flags(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
-    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0;
+    int fin = 0, aut = 0, soft = 0, lent = 0, root = 0, person = 0;
     for (const Node *a = n; a; a = a->parent) {
         if (a->hands_final == 1) fin = 1;
         else if (a->hands_final) aut = 1;
         if (a->hands_deny == 2) soft = 1;
+        if (a->hands_deny == 1 || a->hands_deny == 2) person = 1;
         if (a->hands_grant) { root = 1; if (soft) lent = 1; }
     }
-    return ((fin || (aut && (soft || root))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0);
+    /* HANDS_NF_PERSON: inside a person-only surface (reached at `full`, or lent): the action's risk is danger */
+    return ((fin || (aut && (soft || root || person))) ? HANDS_NF_FINAL : 0) | (lent ? HANDS_NF_LENT : 0) | (person ? HANDS_NF_PERSON : 0);
 }
 /* the lent window's roots for the call now (hands.c grant_apply): the marks before are taken off first; by id and serial,
  * so a node freed and its id reused is never marked */
@@ -1031,7 +1039,8 @@ static int hands_place(double x, double y, int *node) {
     if (w) return w;
     /* an isolated app's window: its own handsDeny and protected boxes (BOP_HANDS_MARKS), refused as in the shell's */
     int iso = wl_hands_isolated_point((float)x, (float)y, t);
-    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : iso < 0 ? HANDS_WHY_SETTLING : 0;
+    /* (at `full` the app's person-only boxes don't count: wl.c tells brokerhands; its never boxes answer 3) */
+    return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PROTECTED : iso == 3 ? HANDS_WHY_NEVER : iso < 0 ? HANDS_WHY_SETTLING : 0;
 }
 static int hands_node_place_id(int id) {
     const Node *n = id > 0 ? node_get(id) : NULL;
@@ -1064,7 +1073,7 @@ static int hands_keys_place(void) {
         if (wl_textinput_secret()) return HANDS_WHY_PASSWORD;
         /* an isolated app: a handsDeny surface open in it, a protected node (a password field may hold the keys) */
         int iso = wl_hands_isolated_keys();
-        if (iso) return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PASSWORD : HANDS_WHY_SETTLING;
+        if (iso) return iso == 1 ? HANDS_WHY_DENIED_NODE : iso == 2 ? HANDS_WHY_PASSWORD : iso == 3 ? HANDS_WHY_NEVER : HANDS_WHY_SETTLING;
     }
     return 0;
 }
@@ -1189,7 +1198,7 @@ static uint8_t *hands_capture(int kind, uint32_t display, int node, double x, do
     double lx = 0, ly = 0, lw = remote_server->W, lh = remote_server->H;
     /* isolated apps say their handsDeny and protected boxes again (wl.c paints them black in this capture) */
     wl_hands_capture_prepare();
-    if (hands_mark_nodes(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
+    if ((hands_open_now() ? hands_mark_nodes_open : hands_mark_nodes)(ui.root, hands_node_get, black, nblack, hands_marked, (int)(sizeof hands_marked / sizeof hands_marked[0]), &hands_nmarked)) {
         fprintf(stderr, "lord-server: Hands: a screenshot refused: not everything it must hide could be hidden\n");
         return NULL;
     }
@@ -1250,10 +1259,13 @@ static int hands_pointer_at(double *x, double *y) {
     return 1;
 }
 static char *hands_app_ask(int node, const char *ask, double *ox, double *oy) { return wl_hands_app_ask(node, ask, ox, oy); }
+/* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
+static void hands_audit(const char *line) { handslog_ensure(fsops_home()); handslog_write(line); }       /* the person's action log (hands/handslog.h) */
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
+    hands_audit,
 };
 
 static void remote_greeter(const char *json) { js_greeter_event(json); }
@@ -3771,6 +3783,12 @@ int main(int argc, char **argv) {
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
+    if (hands_qa_flag) {
+        /* the private QA desktop only (tests/hands_e2e.py): its level for every client, whether `approve` asks there
+         * and how long it waits. Never read on a person's desktop. */
+        const char *ql = getenv("LORD_HANDS_QA_LEVEL"), *qa = getenv("LORD_HANDS_QA_APPROVE"), *qw = getenv("LORD_HANDS_QA_APPROVE_MS");
+        hands_qa_level(ql ? hands_level_of(ql) : 0, qa && !strcmp(qa, "ask"), qw ? atoi(qw) : 0);
+    }
     if (hands_qa_flag) { hands_qa(1); js_sys_set_demo_identity(1); fprintf(stderr, "lord-server: Hands QA desktop: an agent may use this private session (docs/HANDS.md)\n"); }
     tp_route_init(&tp_host);
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */

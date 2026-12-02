@@ -353,6 +353,144 @@ windows a box is in: every window's boxes count. After an agent's input, the nex
 `busy`), else `Refused (app-settling)`: what the agent's last click opened is never missed. An app that doesn't answer is
 refused at once after that until it acks.
 
+## Levels
+
+Step 2 of the maintainer's Hands plan (approved 2026-12-01). In development. Every Hands call declares a **risk**, and
+the person gives each kind of agent a **level**, a ceiling on risk. lord-server decides both; nothing an agent sends
+can raise either.
+
+### Risk
+
+One table in `server/src/hands/hands.c` (`CALLS`): each call's word and its own risk, side by side. A call added without
+its row fails the build (a size check), and a row without a risk fails `hands_risk_selfcheck`, after which `hands_init`
+refuses to serve. There is no default.
+
+| Risk | What it is | Calls |
+|---|---|---|
+| `read` | observes, changes nothing | `Hello`, `Status`, `Windows`, `ReadWindow`, `Find`, `Screenshot` (and zoom), `AppLog`, `SetLevel` |
+| `write` | drives the desktop | `Pointer` (clicks, hover, drag), `Scroll`, `Key`, `Type`, `SetValue`, `OpenApp`, `OpenPath`, `CloseWindow`, `SetMode`, `Handoff` |
+| `danger` | runs code, touches the system, does a final step | never a call's own risk: it comes from the **target** |
+
+An input's risk is the higher of its own and its target's. The target is only known at the gate, where the click or
+the key would land, so that is where it is decided (`risk_gate`, after every other check passed):
+
+- **a terminal**: keys or text go to LordOS's Terminal or to a Linux terminal emulator's window (its Wayland app id is a
+  known emulator's, or its `.desktop` entry says `TerminalEmulator` or `Terminal=true`); a middle click on a terminal (it
+  pastes); any click on a menu of a terminal's window (Paste) or on a Linux emulator's window (its menus are its own).
+  A plain click on LordOS's Terminal only selects: `write`.
+- **a final control** (`handsFinal`: Restore, Delete, Send…) and **a person-only surface** (`handsDeny`): reached at all
+  only at `full`, and counted as `danger` there, so the log says so.
+- **the catalog admin actions** an agent's input may start (`hands_admin_allowed`: the wallpaper and Studio catalog, the
+  Machines image list): `danger`.
+
+`lordos-mcp`'s tools declare a risk the same way (`hands/mcp.c` `TOOL_RISK`; a tool without one stops `lordos-mcp` at
+start). `computer` is `write`; at `readonly` its read-only form is offered (screenshot, zoom, wait).
+
+### The four levels
+
+| Level | `read` | `write` | `danger` |
+|---|---|---|---|
+| `readonly` | yes | refused (`policy`) | refused (`policy`) |
+| `safe` | yes | yes | refused (`policy`) |
+| `approve` | yes | yes | LordOS asks the person; anything but a yes is a no (`approval`) |
+| `full` | yes | yes | yes, without asking |
+
+- **The ceiling is the person's**, per kind of agent (Claude Code, Lumo, other programs), in Settings → Artificial
+  intelligence → Hands. Every ceiling starts at `approve`, which is what an agent could do before levels, less one thing:
+  typing into a terminal now asks first. Claude Code may be given `full`.
+- **A connection may ask for less, never more**: `SetLevel` (`lordos-mcp --level readonly|safe|approve|full`, or
+  `LORDOS_MCP_LEVEL`). Asking for more than the ceiling changes nothing, and a connection that lowered itself can't go
+  back up. It is accepted before the person's answer, so LordOS's prompt shows the level the connection will have.
+- **Lowering a ceiling applies at once** to open connections. Raising one is refused while an agent's input is the last
+  input (`lord.hands.levels`), and the page that does it is out of every agent's reach.
+- **The approval** (`approve` + `danger`) is LordOS's own prompt in the system band: the agent's reported name, LordOS's
+  own sentence, and the text it would type shown as data. What the person approves is what they saw: a text for a
+  terminal must be one line of at most 160 bytes (its final Enter shows as ⏎), else it is refused without asking. No
+  answer in 60 s, Stop, the lock screen, Hands turned off or the agent leaving: refused. A yes runs that one call,
+  through every gate again, once the prompt is off the screen; it never asks twice. An action that turns `danger`
+  half-way (a Tab moved the keys into a terminal) stops there, refused.
+- **The catalog admin actions** run only at `full` (they start inside a JS call that can't wait for a prompt).
+- **The QA desktop** (`--hands-qa`): ceiling `approve` for every client, and a `danger` action is approved as its grant is
+  (nobody is there). `LORD_HANDS_QA_LEVEL`, `LORD_HANDS_QA_APPROVE=ask` and `LORD_HANDS_QA_APPROVE_MS`, read only with
+  `--hands-qa`, set its level and make it ask (tests).
+
+### What `full` opens, and what nothing opens
+
+At `full` the agent reads, sees in screenshots and uses, without a lent window: the person-only Settings pages
+(Network, Sharing, Cloud, Privacy, Users, Web apps, Flatpak, Updates, Session), the person-only apps (the Store,
+Backups, Disks, Imager, the installer, Remote Desktop), Mail's account and security pages and sheets, destructive
+confirmations, and controls marked `{final}`. They stay marked in the tree (`{person-only}` on the first lines of such a
+surface, `{final}` on its final controls), each action there is `danger`, and each goes to the action log. Below `full`
+nothing changed: those places are hidden, a lent window is the way in, and a final control is the person's.
+
+Out at every level, `full` included:
+
+1. **Password fields and protected nodes** (`protected`, a secure text field, Wayland's secret text input), and the
+   clipboard while it holds a secret.
+2. **The Passwords app** (`handsDeny: 'never'` on its window, `sdk/handsdeny.js` `NEVER_APPS`).
+3. **Every prompt in the system band**: permission, password, keyring, administrator and screen-sharing prompts, Hands'
+   own grant and approval prompts, the banner and the Your turn card, and the lock and login screens. Also the
+   permission sheets drawn in a window's layer, marked `'never'`: a Flatpak app's folder questions, Mail's file pick,
+   a community style's trust, a machine's recovery key.
+4. **Hands' own switch, levels, allowlist and log**: Settings → AI → Hands is `handsDeny: 'never'`.
+
+`handsDeny` has three values now: `true` and `'person'` (a person-only surface; `'person'` may also be lent) and `'never'`
+(no level opens it). In an isolated app's boxes they are kinds 1, 2 (protected) and 3 (never, or a whole-window mark
+made because the boxes couldn't be told). The natives an agent's input never starts (`hands_native_guard`: permissions,
+the firewall, trusting a style, power, emptying the Trash…) are refused at every level too. Sign-ins and Passwords go
+through the handoff.
+
+### Typed refusals
+
+Every refusal has a machine-readable kind (`hands_refusal_kind`), passed through by `lordos-mcp` as the first word of
+the error text in brackets and in the result's `_meta` (`org.lordos/kind`):
+
+| Kind | Meaning | What the agent does |
+|---|---|---|
+| `policy` | the connection's level never allows it | don't retry or look for another way; tell the person |
+| `approval` | the person was asked and the answer wasn't yes | don't repeat it unless asked |
+| `person-only` | the person's own place or step (a password field, a prompt, a final control, a `'never'` surface) | hand off |
+| `obscured`, `stale-ref`, `not-found` | the target moved or is covered | read the window again |
+| `app-settling`, `user-active`, `rate-limited`, `busy`, `persons-turn` | not now | wait and retry |
+| `hidden-from-agent`, `allowlist`, `grant-ended`, `not-grantable`… | the refusal's own word | as its sentence says |
+| `stopped`, `denied`, `off` | the person ended it | stop and ask |
+
+`tools/list` offers only the tools the connection's level allows (the level asked for until lord-server says what the
+connection has; `notifications/tools/list_changed` when that differs).
+
+### The action log
+
+One line per agent call that reached the policy, written by lord-server through a small module (`hands/handslog.c`;
+step 4 of the plan feeds on the same lines):
+
+    2026-12-02T09:48:02Z claude full pointer left_click danger app=settings button "Delete account" final person-only ok
+    2026-12-02T09:48:05Z lumo approve type danger app=terminal terminal terminal refused approval approval
+
+`<UTC time> <kind of agent> <level> <call> [<pointer action>] <risk> [app=<id>] [<role> ["<name>"]] [terminal] [final]
+[person-only] [approved] <result> [<refusal word> <kind>]`. Closed words and numbers, the target window's app id, the
+control's role, and its name only for the roles that are controls (button, tab, menuitem, checkbox, switch, radio, link,
+textfield, textarea, combobox, slider), cleaned to one line of 60 bytes. Never typed text, a value, a path, a query, a
+list row's or a text's name (a mail's subject, a file's name), nor anything of a place no level opens. A catalog admin
+action is a line of its own (`<kind> <level> admin <action> danger ok|refused`). `Status` is not logged.
+
+It lives in `~/.local/state/lordos/hands/actions.log` (0600, its folder 0700), outlives Hands being off, and is bounded:
+at 256 KiB the file becomes `actions.log.1` and a new one starts. The folder is in `fsops_protected` and out of
+`fsops_readable`, so no `lord.fs` call reads, changes or deletes it (Files, the editor, an agent through either). The
+person reads it in Settings → AI → Hands (`lord.hands.log`, refused to an agent's input), a page no level opens.
+
+### What levels don't cover
+
+- **Who the agent is** comes from the name the connection reports. A program of the person's account that calls itself
+  "Claude Code" gets Claude's ceiling. The grant prompt shows the name, the program and the level, and the person's
+  click is the control. Binding an identity is step 3 (a grant with the person's password and a token).
+- **The person's own files**: the ceilings are in `settings.json` and the log is a file of the person's. `lord.fs` never
+  touches either, but a program running as the person does (a Linux editor an agent drives, a command typed at `full`).
+  An agent at `full` can therefore read or erase the log from a terminal; one at `safe` or `approve` that drives a Linux
+  app with a file dialog can edit a file of the home folder as before levels.
+- **Linux apps other than terminals** are `write`: LordOS can't tell what a click inside one does.
+- **An isolated app's person-only surface at `full`** is not counted as `danger` (lord-server knows its box, not the
+  control's flags), though it is logged; while one of its password fields shows, every key into that app is refused.
+
 ## Security model
 
 ### The connection
@@ -605,6 +743,12 @@ coordinate is.
 | `server/src/cli/lordosmcp.c`, `server/src/hands/mcp.c` | lordos-mcp |
 
 ## Tests
+
+Levels: `tests/hands_test.c` `levels()` (the risk table, the level × risk matrix, lower-only, the approval's wait, no,
+yes and Stop, the exclusions at `full`, the refusal kinds, the log's redaction and rotation, the tools a level is
+offered), `tests/hands_model_test.mjs` and `hands_deny_test.mjs` (what `full` reads and what stays `'never'`), and
+scenario 16 of `tests/hands_e2e.py` (readonly, safe, approve with nobody answering and with the person's Allow once,
+full on a person-only Settings page, the Passwords app, Hands' own page and a permission prompt, the log's lines).
 
 - `build/hands-test` (`make test`, ASan and UBSan): the pure checks, the policy against a fake host (the prompt per
   connection, Stop, the panic key, the person's input, the system layer, a covered ref, set-value's gate, keys into a

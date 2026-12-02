@@ -25,7 +25,7 @@ static const char TOOLS[] =
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"},\"filter\":{\"type\":\"string\",\"enum\":[\"all\",\"interactive\"]},\"depth\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":60}}}},"
 "{\"name\":\"find\",\"description\":\"Find UI elements by words (\\\"save button\\\", \\\"search field\\\", \\\"Import\\\") in a window or the desktop; returns matching lines with their refs.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"window_id\":{\"type\":\"string\"},\"query\":{\"type\":\"string\"}},\"required\":[\"query\"]}},"
-"{\"name\":\"computer\",\"description\":\"Use the mouse and keyboard and see the screen, through LordOS's own input path. Actions: screenshot (target \\\"display\\\", \\\"display:<id>\\\" or \\\"window:<id>\\\"), left_click, right_click, middle_click, double_click, triple_click, hover (at ref or coordinate), left_click_drag (start_coordinate to coordinate), type (text), key (text: chords such as \\\"ctrl+s\\\", \\\"Return\\\", \\\"ctrl+a Delete\\\"; repeat), scroll (ref or coordinate, scroll_direction, scroll_amount), zoom (region [x0, y0, x1, y1]: a closer screenshot; screenshot and zoom take save, a file name, to also write the capture at its full resolution, with the same black areas, as ~/Pictures/LordOS QA/<save>.png for the person), wait (duration seconds, at most 10). Coordinates are pixels of the last screenshot (desktop points before any). Password fields, permission and password prompts and the lock screen are never reachable; the person's own input pauses you for a few seconds. The person sees your own violet cursor: in human mode (the live desktop's default) it glides to each target, hovers, then acts, and types at a person's pace; in machine mode every action is at once and the cursor only flashes where it lands. mode sets it for this call; hands_mode for the session. Your cursor is never in your screenshots.\","
+"{\"name\":\"computer\",\"description\":\"Use the mouse and keyboard and see the screen, through LordOS's own input path. Actions: screenshot (target \\\"display\\\", \\\"display:<id>\\\" or \\\"window:<id>\\\"), left_click, right_click, middle_click, double_click, triple_click, hover (at ref or coordinate), left_click_drag (start_coordinate to coordinate), type (text), key (text: chords such as \\\"ctrl+s\\\", \\\"Return\\\", \\\"ctrl+a Delete\\\"; repeat), scroll (ref or coordinate, scroll_direction, scroll_amount), zoom (region [x0, y0, x1, y1]: a closer screenshot; screenshot and zoom take save, a file name, to also write the capture at its full resolution, with the same black areas, as ~/Pictures/LordOS QA/<save>.png for the person), wait (duration seconds, at most 10). Coordinates are pixels of the last screenshot (desktop points before any). Password fields, permission and password prompts and the lock screen are never reachable; the person's own input pauses you for a few seconds. The person sees your own violet cursor: in human mode (the live desktop's default) it glides to each target, hovers, then acts, and types at a person's pace; in machine mode every action is at once and the cursor only flashes where it lands. mode sets it for this call; hands_mode for the session. Your cursor is never in your screenshots. Typing or pasting into a terminal runs code: at level approve LordOS asks the person first and shows them the text, so send a terminal one line of at most 160 bytes at a time; at level safe it is refused. A refusal starts with its kind in brackets: [policy] your level never allows it: do not retry or look for another way, tell the person (they set levels in Settings > AI > Hands); [approval] the person was asked and did not say yes: do not repeat it unless they ask you to; [person-only] the person's own place or step: call handoff; [obscured], [stale-ref], [not-found]: read the window again and retry; [app-settling], [user-active], [rate-limited], [busy]: wait a moment and retry; [stopped], [denied], [off]: stop and ask the person.\","
 "\"inputSchema\":{\"type\":\"object\",\"properties\":{"
 "\"action\":{\"type\":\"string\",\"enum\":[\"screenshot\",\"left_click\",\"right_click\",\"middle_click\",\"double_click\",\"triple_click\",\"hover\",\"left_click_drag\",\"type\",\"key\",\"scroll\",\"zoom\",\"wait\"]},"
 "\"ref\":{\"type\":\"string\"},\"coordinate\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":2,\"maxItems\":2},"
@@ -60,6 +60,105 @@ static const char TOOLS[] =
 
 const char *mcp_tools_json(void) { return TOOLS; }
 
+/* ---- the tools a level is offered (hands.h "risk and levels") ----
+ * Every tool's risk, next to its name: what it can do at most. tools/list leaves out the ones above the connection's
+ * level (lord-server refuses them anyway: this only keeps them out of the agent's sight). A tool of TOOLS with no row
+ * here fails mcp_tools_selfcheck, and lordos-mcp doesn't start: never a default. `computer` is both: at readonly its
+ * read-only form is offered (screenshot, zoom, wait). `record` only keeps lordos-mcp's own screenshots. */
+static const struct { const char *name; int risk; } TOOL_RISK[] = {
+    { "windows_context", HANDS_R_READ }, { "read_window", HANDS_R_READ }, { "find", HANDS_R_READ }, { "read_app_log", HANDS_R_READ },
+    { "record", HANDS_R_READ },
+    { "computer", HANDS_R_WRITE }, { "set_value", HANDS_R_WRITE }, { "open_app", HANDS_R_WRITE }, { "open_path", HANDS_R_WRITE },
+    { "close_window", HANDS_R_WRITE }, { "hands_mode", HANDS_R_WRITE }, { "handoff", HANDS_R_WRITE },
+};
+static const char COMPUTER_RO[] =
+"{\"name\":\"computer\",\"description\":\"See the screen. Your level is read-only: you can't click, type, press keys or scroll, and nothing you do changes the desktop. Actions: screenshot (target \\\"display\\\", \\\"display:<id>\\\" or \\\"window:<id>\\\"), zoom (region [x0, y0, x1, y1]: a closer screenshot), wait (duration seconds, at most 10). Password fields, prompts and what LordOS keeps from agents are black. A refusal starts with its kind in brackets: [policy] your level never allows it: do not retry, tell the person (they set levels in Settings > AI > Hands).\","
+"\"inputSchema\":{\"type\":\"object\",\"properties\":{"
+"\"action\":{\"type\":\"string\",\"enum\":[\"screenshot\",\"zoom\",\"wait\"]},"
+"\"region\":{\"type\":\"array\",\"items\":{\"type\":\"number\"},\"minItems\":4,\"maxItems\":4},"
+"\"duration\":{\"type\":\"number\",\"minimum\":0,\"maximum\":10},\"target\":{\"type\":\"string\"},"
+"\"save\":{\"type\":\"string\"}},\"required\":[\"action\"]}}";
+
+int mcp_tool_risk(const char *name) {
+    for (size_t i = 0; name && i < sizeof TOOL_RISK / sizeof TOOL_RISK[0]; i++) if (!strcmp(name, TOOL_RISK[i].name)) return TOOL_RISK[i].risk;
+    return HANDS_R_NONE;
+}
+/* the next tool object of TOOLS at or after *p: its start and length, its name into name[]; 0 when there is no more */
+static int next_tool(const char **p, const char **start, size_t *len, char *name, size_t nn) {
+    const char *s = *p;
+    while (*s && *s != '{') { if (*s == ']') return 0; s++; }
+    if (!*s) return 0;
+    int depth = 0, str = 0;
+    const char *e = s;
+    for (; *e; e++) {
+        if (str) { if (*e == '\\' && e[1]) e++; else if (*e == '"') str = 0; continue; }
+        if (*e == '"') str = 1;
+        else if (*e == '{') depth++;
+        else if (*e == '}' && !--depth) { e++; break; }
+    }
+    if (depth) return 0;
+    name[0] = 0;
+    static const char key[] = "{\"name\":\"";
+    if (!strncmp(s, key, sizeof key - 1)) {
+        const char *n = s + sizeof key - 1, *q = strchr(n, '"');
+        if (q && (size_t)(q - n) < nn) { memcpy(name, n, (size_t)(q - n)); name[q - n] = 0; }
+    }
+    *start = s;
+    *len = (size_t)(e - s);
+    *p = e;
+    return 1;
+}
+int mcp_tools_selfcheck(void) {
+    const char *p = TOOLS + 1, *s;          /* past the outer { */
+    size_t len;
+    char name[48];
+    int n = 0;
+    while (next_tool(&p, &s, &len, name, sizeof name)) {
+        if (!name[0] || mcp_tool_risk(name) == HANDS_R_NONE) return -1;
+        n++;
+    }
+    return n == (int)(sizeof TOOL_RISK / sizeof TOOL_RISK[0]) ? 0 : -1;
+}
+const char *mcp_tools_json_level(int level) {
+    static char *cache[HANDS_L_FULL + 1];
+    if (level < HANDS_L_READONLY || level >= HANDS_L_FULL) return TOOLS;        /* full, or not known yet: every tool */
+    if (cache[level]) return cache[level];
+    size_t cap = sizeof TOOLS + sizeof COMPUTER_RO + 16, k = 0;
+    char *out = malloc(cap);
+    if (!out) return "{\"tools\":[]}";
+    k += (size_t)snprintf(out + k, cap - k, "{\"tools\":[");
+    const char *p = TOOLS + 1, *s;
+    size_t len;
+    char name[48];
+    int first = 1;
+    while (next_tool(&p, &s, &len, name, sizeof name)) {
+        int risk = mcp_tool_risk(name);
+        int ro = level == HANDS_L_READONLY && !strcmp(name, "computer");
+        if (!ro && hands_level_decide(level, risk) != HANDS_D_ALLOW) continue;
+        if (!first) out[k++] = ',';
+        first = 0;
+        if (ro) { memcpy(out + k, COMPUTER_RO, sizeof COMPUTER_RO - 1); k += sizeof COMPUTER_RO - 1; }
+        else { memcpy(out + k, s, len); k += len; }
+    }
+    snprintf(out + k, cap - k, "]}");
+    cache[level] = out;
+    return out;
+}
+
+/* the kind of a failed call, for a program (hands_refusal_kind's words): from the D-Bus error's name and its word */
+const char *mcp_error_kind(const char *error, const char *word) {
+    const char *e = error ? error : "";
+    static const struct { const char *err; int rc; } MAP[] = {
+        { HANDS_ERR_OFF, HANDS_E_OFF }, { HANDS_ERR_ASKING, HANDS_E_ASKING }, { HANDS_ERR_DENIED, HANDS_E_DENIED },
+        { HANDS_ERR_STOPPED, HANDS_E_STOPPED }, { HANDS_ERR_ACTIVE, HANDS_E_ACTIVE }, { HANDS_ERR_RATE, HANDS_E_RATE },
+        { HANDS_ERR_NOTFOUND, HANDS_E_NOTFOUND }, { HANDS_ERR_ARGS, HANDS_E_ARGS }, { HANDS_ERR_BUSY, HANDS_E_BUSY },
+        { HANDS_ERR_TURN, HANDS_E_TURN },
+    };
+    if (!strcmp(e, HANDS_ERR_REFUSED)) return hands_refusal_kind(HANDS_E_REFUSED, hands_why_of(word));
+    for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; i++) if (!strcmp(e, MAP[i].err)) return hands_refusal_kind(MAP[i].rc, 0);
+    return "failed";
+}
+
 const char *mcp_error_text(const char *error, const char *word, char *buf, size_t n) {
     const char *e = error ? error : "";
     const char *w = word && hands_id_ok(word) ? word : "";
@@ -78,6 +177,12 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
         snprintf(buf, n, "Refused (not-grantable): that window can't be lent to an agent. Hand off without grant and tell the person what to do.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "grant-ended"))
         snprintf(buf, n, "Refused (grant-ended): the lent window changed (another page), closed or its time ran out during your action, so it stopped there and the window is no longer lent. Take a screenshot, then call handoff with grant: true if you still need it.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "policy"))
+        snprintf(buf, n, "Refused (policy): the level the person gave you doesn't allow this. Do not retry and do not look for another way to do it; tell the person what you needed (they set each agent's level in Settings > AI > Hands).");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "approval"))
+        snprintf(buf, n, "Refused (approval): LordOS asked the person to approve this action and the answer was not yes (they said no, or didn't answer in time). Nothing was done. Do not repeat it unless the person asks you to.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "person-only"))
+        snprintf(buf, n, "Refused (person-only): this place is the person's own at every level (Passwords, Settings > AI > Hands, a permission or password prompt). Call handoff and tell the person what to do there.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "stale-ref"))
         snprintf(buf, n, "Refused (stale-ref): that control is gone or changed since you read the window. Nothing was pressed. Read the window again for fresh refs.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "obscured"))

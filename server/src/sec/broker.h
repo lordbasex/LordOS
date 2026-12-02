@@ -148,6 +148,9 @@ int  brokerhands_store(BrokerHandsWin *wins, int max, const BrokerHandsWin *w);
  * of the app's windows a box belongs to (its Wayland toplevel and the app's window key aren't tied), so every window's
  * boxes count (fail closed: a sheet open in one window keeps the same area of the others) */
 int  brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y);
+/* the agent looked at is at Hands level `full` (hands_open_now): kind 1 boxes open for point, keys and rects; kind 3
+ * (never) is then told as 3, else as 1. Set before each use (wl.c). */
+void brokerhands_open(int open);
 /* an agent's key to the app: 1 refused while a handsDeny surface is open in any of its windows, 2 while a protected
  * node shows in one (a password field may hold the keys), 0 else */
 int  brokerhands_keys(const BrokerHandsWin *wins, int max);

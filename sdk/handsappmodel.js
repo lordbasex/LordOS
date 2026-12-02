@@ -23,7 +23,7 @@
 // value. A control marked final says {final}. What the session never takes on trust: every field of an entry is checked
 // again here (a role of the closed list, clean one-line names, known states, finite boxes cut to the surface, counts
 // and sizes bounded), so an app that lies only describes its own window, wrongly.
-import { collectEntries, clean, own, reachUp, ROLES, INTERACTIVE } from './handsmodel.js';
+import { collectEntries, clean, own, reachUp, setOpen, openLevel, ROLES, INTERACTIVE } from './handsmodel.js';
 
 export const APP_LIMITS = Object.freeze({
   entries: 1500,          // lines of one window
@@ -32,7 +32,7 @@ export const APP_LIMITS = Object.freeze({
   depth: 60,
   ref: 999999999,
 });
-const STATES = new Set(['disabled', 'checked', 'selected', 'expanded', 'busy', 'mixed', 'unchecked', 'final']);
+const STATES = new Set(['disabled', 'checked', 'selected', 'expanded', 'busy', 'mixed', 'unchecked', 'final', 'person-only']);
 const F_FOCUSED = 1, F_FINAL = 2;
 // errors an app may answer (closed words; anything else is 'failed' to the session)
 export const APP_ERRORS = new Set(['stale-ref', 'obscured', 'hidden-from-agent', 'password', 'final-action', 'not-editable', 'no-window', 'no-tree', 'too-large', 'bad-request']);
@@ -115,7 +115,7 @@ function setValueAnswer(req, env) {
   const s = secureOf(n);
   if (s.never) return { error: 'hidden-from-agent' };
   if (s.secure) return { error: 'password' };
-  if (s.final) return { error: 'final-action' };
+  if (s.final && !openLevel()) return { error: 'final-action' };      // at `full` the final step is the agent's too (hands.c asked first)
   const set = own(n.props, 'handsSetValue');
   if (typeof set !== 'function' || typeof req.value !== 'string' || req.value.length > 2000) return { error: 'not-editable' };
   try { if (set(req.value) === false) return { error: 'not-editable' }; } catch (e) { return { error: 'not-editable' }; }
@@ -124,11 +124,14 @@ function setValueAnswer(req, env) {
 
 export function appAnswer(req, env) {
   if (!req || typeof req !== 'object' || !env) return { error: 'bad-request' };
+  // req.open: the agent asking is at Hands level `full` (lord-server says so; an app's person-only surfaces are read and
+  // reached then, never its 'never' or protected nodes). Only for this answer.
+  setOpen(req.open === true);
   try {
     if (req.op === 'tree') return treeAnswer(req, env);
     if (req.op === 'resolve') return resolveAnswer(req, env);
     if (req.op === 'setvalue') return setValueAnswer(req, env);
-  } catch (e) { return { error: 'no-tree' }; }
+  } catch (e) { return { error: 'no-tree' }; } finally { setOpen(false); }
   return { error: 'bad-request' };
 }
 

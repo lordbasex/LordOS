@@ -130,6 +130,10 @@ enum {
                                  * in the middle of the agent's action: the action stops there (security scan 0.8.9.6.3 F4) */
     HANDS_WHY_STALE,            /* "stale-ref": a ref of an isolated app's node that app no longer has (it went away, or its
                                  * window did): read the window again; never a click on whatever is there now */
+    /* (step 2 of the Hands plan, 2026-12-01: risk and levels) */
+    HANDS_WHY_POLICY,           /* "policy": the connection's level never allows this (final for this connection) */
+    HANDS_WHY_APPROVAL,         /* "approval": the level asked the person and the answer wasn't yes (no, no answer in time) */
+    HANDS_WHY_NEVER,            /* "person-only": one of the places no level opens (Passwords, Hands' own page, a prompt) */
     HANDS_WHY_COUNT,
 };
 const char *hands_why_word(int why);       /* "system-layer", "protected", "password", "protected-dialog", … */
@@ -138,9 +142,96 @@ const char *hands_why_word(int why);       /* "system-layer", "protected", "pass
 enum {
     HANDS_C_HELLO = 0, HANDS_C_STATUS, HANDS_C_WINDOWS, HANDS_C_READ, HANDS_C_FIND, HANDS_C_POINTER, HANDS_C_SCROLL,
     HANDS_C_KEY, HANDS_C_TYPE, HANDS_C_SETVALUE, HANDS_C_SHOT, HANDS_C_OPENAPP, HANDS_C_OPENPATH, HANDS_C_CLOSE,
-    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2, HANDS_C_COUNT,
+    HANDS_C_APPLOG, HANDS_C_MODE, HANDS_C_HANDOFF, HANDS_C_HANDOFF2,
+    HANDS_C_LEVEL,              /* SetLevel: a connection asks for a lower level than its ceiling (never a higher one) */
+    HANDS_C_COUNT,
 };
 const char *hands_call_word(int call);
+
+/* ---- risk and levels (step 2 of the Hands plan, approved by the maintainer on 2026-12-01; docs/HANDS.md "Levels") ----
+ * Every call declares a risk next to its name (hands.c CALLS, one table: a call with none fails the build's size check
+ * and hands_risk_selfcheck, never a default):
+ *   read    observes and changes nothing;
+ *   write   drives the desktop: the pointer, keys, text, a value, opening and closing windows;
+ *   danger  runs code, touches the system or does a final step: never a call's own risk, always its TARGET's (below).
+ * An input call's risk is the higher of its own and its target's, known only at the gate, where the click or the key
+ * would land (HANDS_TR_*): the keys go into a terminal (what is typed there runs); the control is marked final
+ * (handsFinal: Restore, Delete, Send…); the place is a person-only surface (handsDeny). The two last are reached at all
+ * only at `full`; the first is what `safe` refuses and `approve` asks the person about.
+ * The levels, each a ceiling on risk:
+ *   readonly  read;   safe  read + write;   approve  danger asks the person (lord-server's own prompt; anything but a
+ *   yes is a no);   full  everything the levels govern, without asking, and the person-only surfaces without a lent
+ *   window. Out at every level: password fields and protected windows, the system band (permission, password and
+ *   authentication prompts, the lock screen, Hands' own prompt and banner), handsDeny 'never' (Settings → AI → Hands,
+ *   the Passwords app, the permission sheets), the clipboard while it holds a secret. */
+enum { HANDS_R_NONE = 0, HANDS_R_READ, HANDS_R_WRITE, HANDS_R_DANGER };
+enum { HANDS_L_NONE = 0, HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE, HANDS_L_FULL };
+enum { HANDS_TR_TERMINAL = 1, HANDS_TR_FINAL = 2, HANDS_TR_PERSON = 4, HANDS_TR_ADMIN = 8 };
+enum { HANDS_D_ALLOW = 0, HANDS_D_ASK, HANDS_D_POLICY };
+int  hands_call_risk(int call);                  /* HANDS_R_*; HANDS_R_NONE only for a call that isn't one */
+int  hands_risk_selfcheck(void);                 /* 0 every call has a risk and a word; -1 otherwise (hands_init refuses) */
+const char *hands_risk_word(int risk);           /* "read", "write", "danger" */
+const char *hands_level_word(int level);         /* "readonly", "safe", "approve", "full" */
+int  hands_level_of(const char *s);              /* those words → HANDS_L_*; HANDS_L_NONE otherwise */
+int  hands_risk_of(int call, unsigned target);   /* the higher of the call's own and its target's (HANDS_TR_*) */
+int  hands_level_decide(int level, int risk);    /* HANDS_D_ALLOW, HANDS_D_ASK (approve + danger), HANDS_D_POLICY */
+/* a connection's level: its ceiling, or what it asked for when that is lower; never above the ceiling */
+int  hands_level_effective(int ceiling, int asked);
+/* the kind of a refusal or failure, for a program to act on without reading the sentence: "policy", "approval",
+ * "person-only", else the refusal's own word ("obscured", "stale-ref", "app-settling"…) or the result's ("user-active",
+ * "rate-limited", "persons-turn"…) */
+const char *hands_refusal_kind(int rc, int why);
+int  hands_why_of(const char *word);             /* a refusal's word back to its HANDS_WHY_*; 0 unknown */
+/* the person's ceilings by the kind a client's name gives (Settings → AI → Hands; HANDS_L_APPROVE each until set): a
+ * change applies at once to every connection of that kind */
+void hands_levels(int other, int claude, int lumo);
+int  hands_level_ceiling(int kind);
+/* the QA desktop (hands_qa): its ceiling for every client (HANDS_L_APPROVE), whether `approve` asks there (0: there is
+ * no person, a danger call is approved as the grant itself is) and how long an approval waits (ms; 0 the default) */
+void hands_qa_level(int level, int ask, int wait_ms);
+#define HANDS_APPROVE_MS      60000     /* an approval waits this long for the person; then it is a no */
+#define HANDS_APPROVE_TEXT    160       /* bytes of the call's text shown in the approval prompt (what would be typed) */
+/* the person's answer to an approval prompt (lord.hands.approve, refused natively to an agent's input like resume): 0, or
+ * -1 no such approval waiting */
+int  hands_approve_answer(int id, int allow);
+/* a text for a terminal the approval prompt can show whole (one line of at most HANDS_APPROVE_TEXT bytes, a line break
+ * only at its end): 1. Anything else is never asked about: refused (policy), the agent sends it in pieces */
+int  hands_approve_showable(const char *t, size_t n);
+/* the level of the connection whose call (or human-mode action) runs now is `full`: main.c's place checks open the
+ * person-only surfaces (handsDeny true and 'person') and the final controls for it, never 'never' */
+/* SetLevel (handsbus serves it in any state, as Hello): the connection asks for `level`; only ever lower. *out (malloc'd)
+ * {"level","ceiling"}: what it has now and the person's ceiling for its kind */
+int  hands_set_level(const char *bus, int level, char **out);
+int  hands_open_now(void);
+/* the same for the agent whose input came last (the shell's own key path asks: lord.hands.agentOpen) */
+int  hands_agent_open(void);
+/* lord.admin.request under an agent's input: the catalog actions are `danger`: 1 only at `full`, or at `approve` on the
+ * QA desktop when it doesn't ask; the level is that of the connection whose input came last */
+int  hands_admin_level_ok(void);
+
+/* ---- the action log (step 2; hands/handslog.h writes it) ----
+ * One line per call that reached the policy, for the person: who, what, at what risk, on what, and how it ended. Words
+ * from closed tables, numbers, and of the target only what names a control: its window's app id, its role and, for the
+ * roles that are controls (HANDS_LOG_ROLES: button, tab, menuitem, checkbox, switch, radio, link, textfield, textarea,
+ * combobox, slider), its name cleaned to one line of HANDS_LOG_NAME_MAX bytes. Never typed text, a value, a path, a
+ * query, a list row's or a text's name (a mail's subject, a file's name), nor anything of a place no level opens. */
+#define HANDS_LOG_NAME_MAX 60
+typedef struct {
+    int kind;                               /* HANDS_K_* */
+    int level;                              /* HANDS_L_* of the connection */
+    int call, action;                       /* HANDS_C_*, HANDS_P_* */
+    int risk;                               /* HANDS_R_* (with the target's) */
+    unsigned target;                        /* HANDS_TR_* */
+    int rc, why;                            /* the result */
+    int approved;                           /* the person said yes to this call (or the QA desktop did) */
+    char app[HANDS_ID_MAX + 1];             /* the target window's app id, "" unknown */
+    char role[24];                          /* the control's role, "" a bare point or none */
+    char name[HANDS_LOG_NAME_MAX + 1];      /* its name, only for HANDS_LOG_ROLES */
+} HandsAct;
+int  hands_log_role_named(const char *role);    /* 1 for a role whose name the log may hold */
+/* "<kind> <level> <call>[ <action>] <risk> [app=<id>] [<role>[ \"<name>\"]] [terminal] [final] [person-only] [approved]
+ *  <result>[ <why>] [<kind-of-refusal>]": no newline; the name with " and \ and controls removed. Returns its length. */
+size_t hands_act_line(char *out, size_t n, const HandsAct *a);
 
 /* pointer actions (Pointer's first argument) */
 enum {
@@ -241,7 +332,8 @@ size_t hands_log_line(char *out, size_t n, int kind, int call, int action, int r
 
 /* what a node is to an agent beyond its place (HandsHost.node_flags): a control marked final (handsFinal true, or 'auto'
  * inside a person-only surface), reached only through the lent window (a handsDeny 'person' surface under its root) */
-enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2 };
+/* HANDS_NF_PERSON: inside a person-only surface (handsDeny true or 'person'), reached at `full` */
+enum { HANDS_NF_FINAL = 1, HANDS_NF_LENT = 2, HANDS_NF_PERSON = 4 };
 
 /* ---- the host: what lord-server's main.c and js.c do for it ---- */
 
@@ -298,6 +390,8 @@ typedef struct {
      * sec/broker.h BOP_HANDS_TREE): ask is the inside of a JSON object ("\"op\":\"tree\",…"); → malloc'd JSON text and the
      * desktop point of the window's 0,0, or NULL (not such a window, the app not settled, no answer). May be NULL. */
     char *(*app_ask)(int node, const char *ask, double *ox, double *oy);
+    /* one line of the action log (hands_act_line's), for the person's record. May be NULL. */
+    void (*audit)(const char *line);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
@@ -408,7 +502,8 @@ size_t hands_admin_line(char *out, size_t n, int kind, const char *action, int o
 void hands_admin_log(const char *action, int ok, int origin);
 unsigned long hands_ai_events(void);
 /* {"on","qa","allow":[…],"clients":[{"bus","name","exe","kind","state","actions"}],"events","cursor":"shown"|"hidden"|"none","turn":null|{"bus","name",
- * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"}}
+ * "message","window","lend","lendFront","mark":null|{x,y,w,h},"pressed","app","picture"},"grant":null|{"id","bus","name","window","left"},
+ * "levels":{"other","claude","lumo"},"approve":null|{"id","bus","name","call","action","app","text","left"}} (a client also has "level")
  * for the shell */
 char *hands_status_json(void);
 

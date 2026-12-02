@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, lumoReady, translateWithLumo, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsLevelsSaved, setHandsLevel, handsLog,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -785,8 +785,9 @@ function WritingPage({ ready, onBrain }) {
 }
 
 // ---- Hands: an AI agent using this computer (docs/HANDS.md) ----
-// The whole page is handsDeny: an agent never reads it, clicks it or sees it in a screenshot, so it can't turn itself on,
-// widen its allowlist or answer for the person. On is for this session only (lord-server forgets it at the next login).
+// The whole page is handsDeny 'never': an agent never reads it, clicks it or sees it in a screenshot at any level (`full`
+// included), so it can't turn itself on, widen its allowlist, raise its own level, read the action log or answer for the
+// person. On is for this session only (lord-server forgets it at the next login).
 
 // the commands the Hands page shows, each with Copy (docs/HANDS.md): -s user adds lordos-mcp for every project, not only
 // the folder the command runs in
@@ -801,12 +802,16 @@ function HandsPage() {
   useEffect(() => { refreshHands(); }, []);
   const allow = handsAllowSaved();
   const motion = handsMotionSaved();
+  const levels = handsLevelsSaved();
+  // the action log (lord.hands.log: the person's own; newest first), read when the page opens and after each change
+  const [log, setLog] = useState([]);
+  useEffect(() => { setLog(handsLog().slice(-200).reverse()); }, [st.events, (st.clients || []).length]);
   const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
   const clients = (st.clients || []).filter((c) => c.state !== 'free');
   const line = (k) => <Text key={k} style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.45, textAlign: 'start' }}>{`• ${tr(k)}`}</Text>;
   return (
-    <View handsDeny style={{ gap: 14 }}>
+    <View handsDeny="never" style={{ gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, border: `1px solid ${t.separator}`, backgroundColor: t.control }}>
         <Text style={{ fontSize: 24 }}>🖐</Text>
         <View style={{ flex: 1, gap: 3 }}>
@@ -833,6 +838,19 @@ function HandsPage() {
           {apps.map((a) => <View key={a.id} style={{ width: 180 }}><Checkbox checked={allow.includes(a.id)} label={a.name} onChange={(v) => toggleApp(a.id, v)} /></View>)}
         </View>
       </View>
+      {/* the level of each kind of agent (docs/HANDS.md "Levels"): the person's ceiling; a connection may ask for less */}
+      <View style={{ gap: 8 }}>
+        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.levelsTitle')}</Text>
+        {HANDS_AGENTS.map((a) => (
+          <View key={a} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>
+              {tr(a === 'claude' ? 'hands.settings.agentClaude' : a === 'lumo' ? 'hands.settings.agentLumo' : 'hands.settings.agentOther')}</Text>
+            <Segmented small value={levels[a]} onChange={(v) => setHandsLevel(a, v)} options={HANDS_LEVELS.map((l) => [l, tr(`hands.level.${l}`)])} />
+          </View>
+        ))}
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.levelsHint')}</Text>
+        <Note>{tr('hands.settings.fullWarn')}</Note>
+      </View>
       {/* how the agent's cursor moves (docs/HANDS.md "The agent's cursor"): like a person, or at once */}
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.motionTitle')}</Text>
@@ -855,6 +873,18 @@ function HandsPage() {
             <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.actions', { count: c.actions || 0 })}</Text>
           </View>
         )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.noClients')}</Text>}
+      </View>
+      {/* the action log (hands/handslog.h): who, what, on what, how it ended; never what was typed */}
+      <View style={{ gap: 6 }}>
+        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.logTitle')}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.logHint')}</Text>
+        {log.length ? (
+          <ScrollView style={{ maxHeight: 220, borderRadius: 10, backgroundColor: t.control }}>
+            <View style={{ padding: 10, gap: 2, direction: 'ltr' }}>
+              {log.map((l, i) => <Text key={`${i}:${l}`} style={{ fontSize: 11, fontFamily: 'monospace', color: t.textDim, textAlign: 'start' }}>{l}</Text>)}
+            </View>
+          </ScrollView>
+        ) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.logEmpty')}</Text>}
       </View>
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.howTitle')}</Text>

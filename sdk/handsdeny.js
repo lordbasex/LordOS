@@ -28,4 +28,9 @@ export const LENDABLE_APPS = Object.freeze(['backup', 'disks']);
 export const appLendable = (id) => LENDABLE_APPS.includes(String(id || '').split('#')[0]);
 // the handsDeny value for a Settings page and an app's window: 'person' (lendable), true (never), undefined (not person-only)
 export const settingsPageDeny = (id) => (settingsPageDenied(id) ? (LENDABLE_SETTINGS.includes(id) ? 'person' : true) : undefined);
-export const appDeny = (id) => (appDenied(id) ? (appLendable(id) ? 'person' : true) : undefined);
+// (step 2 of the Hands plan, 2026-12-01: levels) What no level opens, `full` included: the Passwords app (sign-ins and
+// secrets go through the handoff, the person's own hands). Its window's handsDeny is 'never'. Settings → AI → Hands, the
+// Hands prompts and the permission sheets mark themselves 'never' where they are drawn.
+export const NEVER_APPS = Object.freeze(['passwords']);
+export const appNever = (id) => NEVER_APPS.includes(String(id || '').split('#')[0]);
+export const appDeny = (id) => (appDenied(id) ? (appNever(id) ? 'never' : appLendable(id) ? 'person' : true) : undefined);

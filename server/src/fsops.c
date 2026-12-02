@@ -79,6 +79,9 @@ static int family_match(const char *real, const char *file) {
 
 int fsops_readable(const char *real) {
     if (family_match(real, pfile[FSOPS_PF_XAUTH])) return 0;       /* the X cookie (xauth.h) */
+    /* Hands' action log (hands/handslog.h): the person reads it in Settings → AI → Hands, a page no agent reaches; never
+     * through lord.fs (Files, the editor), where an agent's hands could */
+    { char hl[PATH_MAX + 64]; pathf(hl, sizeof hl, "%s%s", home, "/.local/state/lordos/hands"); if (home[0] && under(real, hl)) return 0; }
     if (fsops_allowed(real)) return 1;
     if (real[0] != '/') return 0;
     static const char *const pseudo[] = { "/proc", "/sys", "/dev", "/run", NULL };
@@ -113,6 +116,7 @@ static const char *const protect[] = { "/.local/share/applications", "/.config/a
                                            "/.config/lordos/flatpak-folders.json.tmp", /* and the file it is written to first */
                                            "/.config/lordos/machines-transfer.json",     /* (0.8.9.6.4, #292) which machines may write into their transfer folder: only the person, through lord.vm.setTransferWrite (src/vm/xferwrite.h) */
                                            "/.config/lordos/machines-transfer.json.tmp", /* and the file it is written to first */
+                                           "/.local/state/lordos/hands",    /* (step 2 of the Hands plan) the action log of what AI agents did: only lord-server writes it (hands/handslog.h) */
                                            NULL };
 
 void fsops_protect_file(int slot, const char *real) {

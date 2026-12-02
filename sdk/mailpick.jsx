@@ -35,7 +35,7 @@ function Sheet({ item }) {
   const [on, setOn] = useState({});
   const app = appName(getApp(item.app)) || item.app;
   const picked = item.hits.map((x, i) => i).filter((i) => on[i]);
-  return h(View, { handsDeny: true, style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100000 } },
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', ...mainBox(), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)', zIndex: 100000 } },
     h(View, { style: { width: 620, maxWidth: '94%', maxHeight: '86%', padding: 18, gap: 10, borderRadius: 14, backgroundColor: th.windowBg, border: `1px solid ${th.separator}`,
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
     h(Text, { style: { fontSize: 15, fontWeight: 700, color: th.text, textAlign: 'start' } }, t('powerbox.pick.title', { app, query: item.query })),
@@ -47,8 +47,8 @@ function Sheet({ item }) {
           h(Text, { style: { fontSize: 12, color: th.text, textAlign: 'start' } }, x.path || x.name),
           x.excerpt ? h(Text, { style: { fontSize: 11, color: th.textDim, textAlign: 'start' } }, x.excerpt) : null)))) : null,
     h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 } },
-      h(Button, { label: t('powerbox.cancel'), handsDeny: true, onClick: () => finish(item, null) }),
-      item.hits.length ? h(Button, { primary: true, final: true, handsDeny: true, disabled: !picked.length, label: t('powerbox.pick.share', { count: picked.length }), onClick: () => finish(item, picked) }) : null)));
+      h(Button, { label: t('powerbox.cancel'), handsDeny: 'never', onClick: () => finish(item, null) }),
+      item.hits.length ? h(Button, { primary: true, final: true, handsDeny: 'never', disabled: !picked.length, label: t('powerbox.pick.share', { count: picked.length }), onClick: () => finish(item, picked) }) : null)));
 }
 
 // Mounted in the shell with the other system prompts. One sheet at a time.

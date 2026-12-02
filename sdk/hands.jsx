@@ -49,12 +49,13 @@ import { launchApp, launcherAppsNow, windowLinuxApp } from './apps.js';
 import * as fs from './fs.js';
 import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
-  reachUp, softDenied, hardDenied, setLentWindow, lendTarget,
+  reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget,
 } from './handsmodel.js';
+import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
 import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
 import { focusedNode } from './focus.js';
 import { dialogStack } from './dialogkeys.js';
-import { appDenied, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
+import { appDenied, appNever, appLendable, LENDABLE_APPS, LENDABLE_SETTINGS } from './handsdeny.js';
 import { sound } from './sound.js';
 
 const api = () => (typeof lord !== 'undefined' && lord.hands && typeof lord.hands.serve === 'function' ? lord.hands : null);
@@ -87,6 +88,46 @@ export function setHandsMotion(m) {
   const motion = m === 'machine' ? 'machine' : 'human';
   settings.set((s) => ({ ...s, hands: { ...(s.hands || {}), motion } }));
 }
+// ---- levels (docs/HANDS.md "Levels"; step 2 of the Hands plan) ----
+// The person's ceiling for each kind of agent: 'readonly', 'safe', 'approve' (the default) or 'full'. Kept with the
+// person's settings (settings.json is out of lord.fs's reach) and told to lord-server (lord.hands.levels, refused to an
+// agent's input when it would raise one); a connection may ask for less, never more.
+export const HANDS_LEVELS = Object.freeze(['readonly', 'safe', 'approve', 'full']);
+export const HANDS_AGENTS = Object.freeze(['claude', 'lumo', 'other']);
+const levelOk = (v) => (HANDS_LEVELS.includes(v) ? v : 'approve');
+export const handsLevelsSaved = () => {
+  const l = (settings.get().hands || {}).levels || {};
+  return { other: levelOk(l.other), claude: levelOk(l.claude), lumo: levelOk(l.lumo) };
+};
+export function setHandsLevel(agent, level) {
+  if (!HANDS_AGENTS.includes(agent) || !HANDS_LEVELS.includes(level)) return;
+  settings.set((st) => ({ ...st, hands: { ...(st.hands || {}), levels: { ...handsLevelsSaved(), [agent]: level } } }));
+}
+// the person's answer to an approval (lord.hands.approve: refused to an agent's input)
+export function approveHands(id, yes) { const a = api(); if (a && typeof a.approve === 'function') { try { a.approve(id, !!yes); } catch (e) { /* refused or gone */ } } refreshHands(); }
+// the action log's last lines, oldest first (lord.hands.log: the person's only), or []
+export function handsLog() {
+  const a = api();
+  if (!a || typeof a.log !== 'function') return [];
+  try { const l = a.log(); return Array.isArray(l) ? l.filter((x) => typeof x === 'string').slice(-400) : []; } catch (e) { return []; }
+}
+// the window is a terminal's: LordOS's own, or a Linux terminal emulator's (its Wayland app id is a known emulator's, or
+// its .desktop entry says TerminalEmulator or Terminal=true): what is typed there runs
+const terminalWindow = (id) => {
+  const w = id ? wm.get(id) : null;
+  if (!w) return false;
+  if (appOfWindow(w) === 'terminal') return true;
+  const aid = w.args && w.args.appId;
+  if (!aid) return false;
+  if (TERMINAL_EMULATOR_IDS.has(String(aid).toLowerCase().replace(/\.desktop$/, ''))) return true;
+  let a = null;
+  try { a = windowLinuxApp(aid); } catch (e) { a = null; }
+  return !!a && isTerminalProgram({ ...a, kind: 'linux' });
+};
+// a person-only app as the agent whose call is answered now sees it: at `full` only the ones no level opens
+const appClosed = (id) => (openLevel() ? appNever(id) : appDenied(id));
+const logApp = (id) => { const b = String(id || '').split('#')[0]; return /^[A-Za-z0-9._:@+-]{1,128}$/.test(b) ? b : ''; };
+
 export function stopHands() { const a = api(); if (a) { try { a.stop(); } catch (e) { /* gone */ } } refreshHands(); }
 export function answerHands(bus, yes) { const a = api(); if (a) { try { a.answer(bus, !!yes); } catch (e) { /* gone */ } } refreshHands(); }
 export function refreshHands() {
@@ -261,7 +302,22 @@ const OPS = {
   },
   target(a) {
     const inst = a.node ? instanceOf(a.node) : null;
-    return { allowed: inst ? instAllowed(inst, a.allow) : !(Array.isArray(a.allow) && a.allow.length) };
+    const out = { allowed: inst ? instAllowed(inst, a.allow) : !(Array.isArray(a.allow) && a.allow.length) };
+    // for the person's action log: the window's app, the control's role and (a control's only) name; a terminal says so
+    if (inst) {
+      const { win } = placeOf(inst);
+      const f = win || frontWindow();
+      const d = describeTarget(inst);
+      out.app = f ? logApp(appOfId(f)) : '';
+      out.role = d.role;
+      out.name = d.name;
+      out.terminal = d.terminal;
+      // a click here may run something in a terminal: a Linux terminal emulator's window (its menus are its own), or a
+      // menu or pop-up of a terminal's window (Paste)
+      const z = placeOf(inst).z;
+      out.termAct = (inst.type === 'surface' && !!win && terminalWindow(win)) || (!d.terminal && !win && (z === 50 || z === 60) && !!f && terminalWindow(f));
+    }
+    return out;
   },
   // where a key would go: the text field with the keys and the node with the keyboard focus, each and every node it is
   // in (deniedOrProtected); their ids go back so lord-server checks them natively too (hands.c gate GATE_KEYS)
@@ -275,7 +331,9 @@ const OPS = {
     // a person-only app in front (sdk/handsdeny.js), or its frame in a denied place: no key, whatever holds the focus
     // (the window the person lent to this agent: its person-only surfaces are the agent's to type into, docs/HANDS.md)
     const lentFront = !!f && a.grant === f && appLendable(appOfId(f));
-    const frontDenied = !!(f && appDenied(appOfId(f)) && !lentFront) || !!(fi && deniedOrProtected(fi, a.grant, a.grantKey));
+    const frontDenied = !!(f && appClosed(appOfId(f)) && !lentFront) || !!(fi && deniedOrProtected(fi, a.grant, a.grantKey));
+    // the keys would go into a terminal (what is typed there runs): the call's risk is danger (hands.c gate)
+    const terminal = held.some((n) => n.type === 'terminal') || terminalWindow(f);
     const secure = held.some((n) => deniedOrProtected(n, a.grant, a.grantKey)) || frontDenied || !!(f && wm.get(f)?.protected);
     const nodes = held.map((n) => n.id).filter((id) => typeof id === 'number' && id > 0);
     // a dialog that owns the keyboard (Enter answers it): one an agent never answers (handsDeny, protected, the system
@@ -288,7 +346,7 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null,
+    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   setvalue(a) {
@@ -304,7 +362,8 @@ const OPS = {
     if (!instAllowed(n, a.allow)) return { error: 'allowlist' };
     const st = own(n.props, 'accessibilityState');
     if (deniedOrProtected(n, a.grant, a.grantKey) || (st && own(st, 'secure') === true)) return { error: 'password' };
-    if (reachUp(n, a.grant, a.grantKey).final) return { error: 'final-action' };      // the final step's control: the person's
+    // the final step's control: the person's (at `full` the agent's too: hands.c's gate counted it as danger first)
+    if (reachUp(n, a.grant, a.grantKey).final && !openLevel()) return { error: 'final-action' };
     const set = own(n.props, 'handsSetValue');
     if (typeof set !== 'function') return { error: 'not-editable' };
     try { if (set(String(a.value)) === false) return { error: 'not-editable' }; } catch (e) { return { error: 'not-editable' }; }
@@ -362,7 +421,7 @@ const OPS = {
     const app = matchApp([...own, ...rest], a.app);
     if (!app) return { error: 'not-found' };
     if (!allowed(a.allow, app.id)) return { error: 'allowlist' };
-    if (appDenied(app.id)) return { error: 'hidden-from-agent' };   // a person-only app (sdk/handsdeny.js)
+    if (appClosed(app.id)) return { error: appNever(app.id) ? 'person-only' : 'hidden-from-agent' };   // a person-only app (sdk/handsdeny.js)
     if (app.plain) {
       const id = wm.open(app.id);
       return id ? { window: id, app: app.id } : { error: 'not-found' };
@@ -529,7 +588,9 @@ globalThis.__lordHands = (op, json) => {
   try { a = JSON.parse(json); } catch (e) { return JSON.stringify({ error: 'failed' }); }
   const fn = Object.prototype.hasOwnProperty.call(OPS, op) ? OPS[op] : null;
   if (!fn) return JSON.stringify({ error: 'failed' });
-  try { return JSON.stringify(fn(a || {})); } catch (e) { console.error('hands:', e?.message || e); return JSON.stringify({ error: 'failed' }); }
+  // a.open: lord-server says the agent whose call this answers is at level `full` (only for this answer)
+  setOpen(!!a && a.open === true);
+  try { return JSON.stringify(fn(a || {})); } catch (e) { console.error('hands:', e?.message || e); return JSON.stringify({ error: 'failed' }); } finally { setOpen(false); }
 };
 
 // the shell surfaces tied to an allowed window (handsWin: its sheets, menus and popovers), below the system band
@@ -566,7 +627,7 @@ export function HandsPrompt() {
   const c = (st.clients || []).find((x) => x.state === 'asking');
   if (!c) return null;
   const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
-  return h(View, { handsDeny: true, style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
     h(View, { style: { marginTop: 90, width: 400, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,255,255,0.12)',
       boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
       // honest about what is known (docs/HANDS.md "Threat model"): a program of this account asked; its name and path are
@@ -576,10 +637,37 @@ export function HandsPrompt() {
       h(Text, { style: { fontSize: 12, color: '#f5f5f7', textAlign: 'start' } }, t('hands.prompt.name', { client: clientName(c) })),
       h(Text, { style: { fontSize: 11, color: 'rgba(235,235,245,0.8)', textAlign: 'start' } }, t('hands.prompt.program', { program: c.exe || t('hands.prompt.unknownProgram') })),
       h(Text, { style: { fontSize: 11, color: 'rgba(235,235,245,0.55)', textAlign: 'start' } }, t('hands.prompt.reported')),
+      // the level this connection gets (the person's ceiling for that kind of agent, or the lower one it asked for)
+      HANDS_LEVELS.includes(c.level) ? h(Text, { style: { fontSize: 12, color: c.level === 'full' ? '#ff9f0a' : '#f5f5f7', textAlign: 'start' } },
+        t('hands.prompt.level', { level: t(`hands.level.${c.level}`) })) : null,
       h(Text, { style: { fontSize: 11, color: '#ffd60a', textAlign: 'start', lineHeight: 1.4 } }, t('hands.prompt.never')),
       h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
         h(PromptBtn, { label: t('hands.prompt.deny'), onClick: () => answerHands(c.bus, false) }),
         h(PromptBtn, { primary: true, label: t('hands.prompt.allow'), onClick: () => answerHands(c.bus, true) }))));
+}
+
+// Level `approve`: an agent's action that runs code (typing or pasting into a terminal) waits here for the person. In
+// the system band and 'never': no agent reads, clicks or sees it. Every word is LordOS's own; of the agent only its
+// reported name and, shown as data in a box, the first line of what it would type (cleaned and cut by lord-server).
+export function HandsApprove() {
+  const st = useStore(handsStatus);
+  const q = st.approve;
+  if (!q || typeof q.id !== 'number') return null;
+  const who = clientName((st.clients || []).find((x) => x.bus === q.bus));
+  const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
+  const paste = q.call === 'pointer';
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: m.x, top: m.y, width: m.w, height: m.h, alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.35)' } },
+    h(View, { style: { marginTop: 90, width: 440, borderRadius: 14, padding: 20, gap: 10, backgroundColor: '#2b2b30', border: '1px solid rgba(255,159,10,0.6)',
+      boxShadow: '0 20px 60px rgba(0,0,0,0.5)' } },
+      h(Text, { style: { fontSize: 15, fontWeight: 700, color: '#f5f5f7', textAlign: 'start', lineHeight: 1.35 } }, t('hands.approve.title', { client: who })),
+      h(Text, { style: { fontSize: 12, color: 'rgba(235,235,245,0.8)', textAlign: 'start', lineHeight: 1.4 } },
+        t(paste ? 'hands.approve.paste' : 'hands.approve.terminal')),
+      !paste && q.text ? h(View, { style: { borderRadius: 8, padding: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
+        h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#f5f5f7', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, `${String(q.text).slice(0, 200)}${q.enter ? ' ⏎' : ''}`)) : null,
+      h(Text, { style: { fontSize: 11, color: 'rgba(235,235,245,0.55)', textAlign: 'start' } }, t('hands.approve.note')),
+      h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 6 } },
+        h(PromptBtn, { label: t('hands.prompt.deny'), onClick: () => approveHands(q.id, false) }),
+        h(PromptBtn, { primary: true, label: t('hands.approve.allow'), onClick: () => approveHands(q.id, true) }))));
 }
 
 function PromptBtn({ label, primary, onClick }) {
@@ -640,7 +728,7 @@ export function HandsBanner() {
   const pillGrant = turn ? null : grant;
   const lentTitle = pillGrant ? cut(String(windowTitle(wm.get(pillGrant.window)) || pillGrant.window), 40) : '';
   return h(Fragment, null, turn ? h(HandsTurn, { turn, grant, client: waiting }) : null, ds.map((d) => h(View, {
-    key: d.id, handsDeny: true,
+    key: d.id, handsDeny: 'never',
     style: { position: 'absolute', top: d.y + 6, left: d.x + Math.round(d.w / 2) - (pillGrant ? 300 : 230), width: pillGrant ? 600 : 460, gap: 4,
       paddingVertical: pillGrant ? 6 : 0, borderRadius: 17, backgroundColor: 'rgba(191,90,242,0.95)', boxShadow: '0 6px 18px rgba(0,0,0,0.35)' },
   },
@@ -786,7 +874,7 @@ function TurnTaken({ mark }) {
   if (step >= 6) return null;
   const pad = 8, a = 1 - step / 6;
   const bw = Math.max(mark.w, 20) + 2 * pad, bh = Math.max(mark.h, 20) + 2 * pad;
-  return h(View, { handsDeny: true, style: { position: 'absolute', left: mark.x + mark.w / 2 - bw / 2, top: mark.y + mark.h / 2 - bh / 2,
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: mark.x + mark.w / 2 - bw / 2, top: mark.y + mark.h / 2 - bh / 2,
     width: bw, height: bh, borderRadius: Math.min(bw, bh) / 2, opacity: a, pointerEvents: 'none',
     border: `4px solid ${AMBER}`, backgroundColor: 'rgba(255,176,32,0.35)' } });
 }
@@ -801,7 +889,7 @@ function TurnMarker({ mark }) {
   const pad = 8, ring = on ? 4 : 3;
   const bw = Math.max(mark.w, 20) + 2 * pad, bh = Math.max(mark.h, 20) + 2 * pad;
   const x = mark.x + mark.w / 2 - bw / 2, y = mark.y + mark.h / 2 - bh / 2;
-  return h(View, { handsDeny: true, style: { position: 'absolute', left: x - 6, top: y - 6, width: bw + 12, height: bh + 12, pointerEvents: 'none' } },
+  return h(View, { handsDeny: 'never', style: { position: 'absolute', left: x - 6, top: y - 6, width: bw + 12, height: bh + 12, pointerEvents: 'none' } },
     h(View, { style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, borderRadius: Math.min(bw, bh) / 2 + 6,
       border: `2px solid rgba(255,176,32,${on ? 0.55 : 0.2})`, pointerEvents: 'none' } }),
     h(View, { style: { position: 'absolute', left: 6, top: 6, width: bw, height: bh, borderRadius: Math.min(bw, bh) / 2,
@@ -853,7 +941,7 @@ function HandsTurn({ turn, grant, client }) {
     mark && !pressed ? h(TurnMarker, { mark }) : null,
     mark && pressed ? h(TurnTaken, { mark }) : null,
     h(View, {
-      handsDeny: true,
+      handsDeny: 'never',
       style: { position: 'absolute', top: place.y, left: place.x, width: place.w, paddingVertical: 12, paddingHorizontal: 16, gap: 6,
         borderRadius: 14, backgroundColor: '#2b2110', border: `2px solid ${AMBER}`, boxShadow: '0 10px 30px rgba(0,0,0,0.5)' },
     },
@@ -943,6 +1031,20 @@ export function HandsCursor() {
     send();
     return () => { live = false; if (timer) clearTimeout(timer); };
   }, [motion]);
+  // the person's level for each kind of agent to lord-server (a raise is refused while an agent owns the input: sent
+  // again until it is taken, as the motion is)
+  const levels = useStore(settings, (x) => { const l = (x.hands || {}).levels || {}; return `${levelOk(l.other)}|${levelOk(l.claude)}|${levelOk(l.lumo)}`; });
+  useEffect(() => {
+    const a = api();
+    if (!a || typeof a.levels !== 'function') return undefined;
+    const [o, c, l] = levels.split('|');
+    let timer = 0, live = true;
+    const send = () => {
+      try { a.levels(o, c, l); refreshHands(); } catch (e) { if (live) timer = setTimeout(send, RETRY_MS); }
+    };
+    send();
+    return () => { live = false; if (timer) clearTimeout(timer); };
+  }, [levels]);
   const granted = (st.clients || []).filter((c) => c.state === 'granted');
   const who = cut([...new Set(granted.map(clientName))].join(', '), 48);
   const label = t('hands.cursor.label', { client: who });

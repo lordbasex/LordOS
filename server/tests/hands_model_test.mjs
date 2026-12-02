@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -241,6 +241,49 @@ yes('the prompt says a program of the account asked', /program running on your a
   yes('lent: a destructive menu item says {final}', /menuitem "Remove account" \[ref_\d+\][^\n]*\{final\}/.test(lentMenu) && !/Rename[^\n]*\{final\}/.test(lentMenu));
   const plainMenu = serializeTree([{ node: layer, z: 50 }], { box }).text;
   yes('not lent: the same item is not final', /Remove account/.test(plainMenu) && !/Remove account[^\n]*\{final\}/.test(plainMenu));
+}
+
+// ---- levels (docs/HANDS.md "Levels"): at `full` the person-only surfaces are read and reached, marked; 'never' never ----
+{
+  const del = node('view', { accessibilityRole: 'button', onClick: noop, handsFinal: 'auto', accessibilityLabel: 'Delete account' }, [], [20, 40, 80, 20]);
+  const name = node('textinput', { accessibilityRole: 'textfield', accessibilityLabel: 'User name', value: 'ana' }, [], [20, 70, 200, 20]);
+  const pw = node('textinput', { accessibilityRole: 'textfield', accessibilityLabel: 'Password', accessibilityState: { secure: true }, value: 'hunter2' }, [], [20, 100, 200, 20]);
+  const users = node('view', { handsDeny: true }, [del, name, pw], [0, 30, 400, 200]);          // a page that is never lent
+  const net = node('view', { handsDeny: 'person', handsSurface: 'settings:network' }, [node('view', { accessibilityRole: 'button', onClick: noop }, [text('Join')], [20, 240, 60, 20])], [0, 230, 400, 60]);
+  const handsBtn = node('view', { accessibilityRole: 'switch', onClick: noop, accessibilityLabel: 'Let an AI agent use this computer' }, [], [20, 310, 60, 20]);
+  const handsPage = node('view', { handsDeny: 'never' }, [handsBtn], [0, 300, 400, 60]);
+  const prot = node('view', { protected: true }, [text('recovery key 1234')], [0, 370, 400, 20]);
+  const free = node('view', { accessibilityRole: 'button', onClick: noop }, [text('Wallpaper')], [20, 400, 80, 20]);
+  const frame = node('view', { lordWin: 'settings' }, [users, net, handsPage, prot, free], [0, 0, 400, 440]);
+  const roots = [{ node: frame, z: 0, win: 'settings', title: 'Settings' }];
+  const below = serializeTree(roots, { box }).text;
+  yes('below full: no person-only surface is read', !/Delete account|User name|Join|Let an AI agent/.test(below) && /Wallpaper/.test(below));
+  yes('below full: reachUp never, and no key in', reachUp(del).reach === 'never' && reachUp(handsBtn).reach === 'never' && !openLevel());
+  setOpen(true);
+  const full = serializeTree(roots, { box }).text;
+  setOpen(false);
+  yes('full: the person-only surfaces are read', /Delete account/.test(full) && /User name/.test(full) && /Join/.test(full) && /Wallpaper/.test(full));
+  yes('full: they are marked, and their final controls too', /button "Delete account"[^\n]*\{[^}\n]*final[^}\n]*\}/.test(full) && /\{[^}\n]*person-only[^}\n]*\}/.test(full) && !/Wallpaper[^\n]*person-only/.test(full));
+  yes('full: Hands\' own page (never) is not read', !/Let an AI agent/.test(full));
+  yes('full: a password\'s value and a protected node\'s text are not read', !/hunter2/.test(full) && !/recovery key/.test(full));
+  setOpen(true);
+  const rDel = reachUp(del), rNet = reachUp(net.first), rHands = reachUp(handsBtn), rProt = reachUp(prot.first), rFree = reachUp(free);
+  const found = findNodes(roots, 'agent', { box }).text;
+  setOpen(false);
+  yes('full: reachUp opens person-only, with final and the person mark', rDel.reach === '' && rDel.final === true && rDel.person === true && rNet.reach === '' && rNet.person === true);
+  yes('full: reachUp keeps never and protected closed', rHands.reach === 'never' && rProt.reach === 'never' && rFree.reach === '' && !rFree.person);
+  yes('full: find does not find what is never', !/Let an AI agent/.test(found || ''));
+  yes('open is only for the answer it was set for', !openLevel() && reachUp(del).reach === 'never' && !/Delete account/.test(serializeTree(roots, { box }).text));
+  // the log's description of a target
+  const row = node('view', { accessibilityRole: 'row', onClick: noop }, [text('Invoice from the bank 4411')], [0, 0, 300, 20]);
+  const term = node('terminal', {}, [], [0, 0, 300, 200]);
+  const btnText = text('Save draft');
+  const btn = node('view', { accessibilityRole: 'button', onClick: noop }, [btnText], [0, 0, 80, 20]);
+  yes('log: a button says its role and name, found from the text inside it', describeTarget(btnText).role === 'button' && describeTarget(btnText).name === 'Save draft');
+  yes('log: a row says its role, never its name', describeTarget(row.first).role === 'row' && describeTarget(row.first).name === '');
+  yes('log: a terminal says only that it is one', describeTarget(term).terminal === true && describeTarget(term).name === '');
+  yes('log: a password field says its label, never its value', describeTarget(pw).role === 'textfield' && describeTarget(pw).name === '' );
+  yes('log: nothing of a never or protected place', describeTarget(handsBtn).role === '' && describeTarget(prot.first).role === '');
 }
 
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);

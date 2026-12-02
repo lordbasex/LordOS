@@ -39,7 +39,7 @@ int brokerhands_parse(const char *p, size_t len, BrokerHandsWin *out) {
     r.used = 1; r.key = (int)key; r.w = (int)w; r.h = (int)h; r.n = (int)n;
     for (int i = 0; i < r.n; i++) {
         long k, x, y, bw, bh;
-        if (num(&s, end, 1, 2, &k) || num(&s, end, 0, 32767, &x) || num(&s, end, 0, 32767, &y) || num(&s, end, 1, 32767, &bw) || num(&s, end, 1, 32767, &bh))
+        if (num(&s, end, 1, 3, &k) || num(&s, end, 0, 32767, &x) || num(&s, end, 0, 32767, &y) || num(&s, end, 1, 32767, &bw) || num(&s, end, 1, 32767, &bh))
             return -1;
         r.k[i] = (uint8_t)k;
         r.b[i][0] = (int16_t)x; r.b[i][1] = (int16_t)y; r.b[i][2] = (int16_t)(bw > 32767 - x ? 32767 - x : bw); r.b[i][3] = (int16_t)(bh > 32767 - y ? 32767 - y : bh);
@@ -60,6 +60,11 @@ int brokerhands_store(BrokerHandsWin *wins, int max, const BrokerHandsWin *w) {
     wins[at].used = 1;
     return 0;
 }
+/* (step 2 of the Hands plan) the agent whose action is looked at is at level `full`: a person-only box (kind 1) is its to
+ * reach and to see; a protected one (2) and a never one (3: handsDeny 'never', or a whole-window mark made because the
+ * boxes couldn't be told) stay closed. Not open: 3 is told as 1, as before. */
+static int bh_open;
+void brokerhands_open(int open) { bh_open = !!open; }
 int brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y) {
     if (!wins) return 0;
     int why = 0;
@@ -68,7 +73,8 @@ int brokerhands_point(const BrokerHandsWin *wins, int max, double x, double y) {
         if (!w->used) continue;
         for (int j = 0; j < w->n; j++)
             if (x >= w->b[j][0] && y >= w->b[j][1] && x < w->b[j][0] + w->b[j][2] && y < w->b[j][1] + w->b[j][3]) {
-                if (w->k[j] == 1) return 1;
+                if (w->k[j] == 3) return bh_open ? 3 : 1;
+                if (w->k[j] == 1) { if (bh_open) continue; return 1; }
                 why = 2;
             }
     }
@@ -82,7 +88,7 @@ int brokerhands_rects(const BrokerHandsWin *wins, int max, double ox, double oy,
         const BrokerHandsWin *w = &wins[i];
         if (!w->used) continue;
         for (int j = 0; j < w->n && j < BH_BOXES; j++) {
-            if (w->k[j] != 1 && w->k[j] != 2) continue;
+            if (w->k[j] < 1 || w->k[j] > 3 || (w->k[j] == 1 && bh_open)) continue;
             double x0 = ox + w->b[j][0], y0 = oy + w->b[j][1], x1 = x0 + w->b[j][2], y1 = y0 + w->b[j][3];
             if (x0 < cx) x0 = cx;
             if (y0 < cy) y0 = cy;
@@ -103,7 +109,8 @@ int brokerhands_keys(const BrokerHandsWin *wins, int max) {
         const BrokerHandsWin *w = &wins[i];
         if (!w->used) continue;
         for (int j = 0; j < w->n; j++) {
-            if (w->k[j] == 1) return 1;
+            if (w->k[j] == 3) return bh_open ? 3 : 1;
+            if (w->k[j] == 1) { if (bh_open) continue; return 1; }
             why = 2;
         }
     }

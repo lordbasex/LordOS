@@ -4776,6 +4776,7 @@ static int hands_app_hidden(Surf *top) {
     if (!paint_capture_mode || !paint_hands_capture || !top || !top->client) return 0;
     int pid = (int)client_pid(top->client);
     if (!brokersrv_is_app_pid(pid)) return 0;
+    brokerhands_open(hands_open_now());
     return hc_is_late(pid) || brokersrv_hands_keys(pid) != 0;
 }
 static void hands_black_rect(Canvas *c, float x, float y, float w, float h) {
@@ -4789,6 +4790,7 @@ static void hands_app_black(Canvas *c, Surf *top, float ox, float oy, float x, f
     int pid = (int)client_pid(top->client);
     if (!brokersrv_is_app_pid(pid)) return;
     static float r[BH_WINS * BH_BOXES][4];
+    brokerhands_open(hands_open_now());
     int n = hc_is_late(pid) ? -1 : brokersrv_hands_rects(pid, ox, oy, x, y, w, h, r, BH_WINS * BH_BOXES);
     if (n < 0) { hands_black_rect(c, x, y, w, h); return; }
     for (int i = 0; i < n; i++) hands_black_rect(c, r[i][0], r[i][1], r[i][2], r[i][3]);
@@ -6214,7 +6216,8 @@ char *wl_hands_app_ask(int node, const char *ask, double *ox, double *oy) {
     float fx = 0, fy = 0;
     if (!alive || (int)client_pid(top->client) != pid || !origin(top, &fx, &fy)) return NULL;
     char q[BH_ASK_MAX + 1];
-    int n = snprintf(q, sizeof q, "\"ord\":%d,%s", top->top_ord, ask);
+    /* "open": the agent asking is at level `full` (the app's person-only surfaces are in its answer, marked) */
+    int n = snprintf(q, sizeof q, "\"ord\":%d,%s%s", top->top_ord, hands_open_now() ? "\"open\":true," : "", ask);
     if (n <= 0 || (size_t)n >= sizeof q) return NULL;
     char *out = brokersrv_hands_ask(pid, q, BH_ASK_MS);
     if (!out) return NULL;
@@ -6235,6 +6238,7 @@ int wl_hands_isolated_point(float x, float y, struct Node *hit) {
     t = surface_under(x, y, hit, &lx, &ly);
     top = toplevel_of(t);
     if (!top || !top->client || (int)client_pid(top->client) != pid || !origin(top, &ox, &oy)) return 1;
+    brokerhands_open(hands_open_now());
     return brokersrv_hands_point(pid, x - ox, y - oy);
 }
 /* the window with the keyboard is an isolated app's: 1 a handsDeny surface is open in it, 2 a protected node shows, -1 not
@@ -6244,6 +6248,7 @@ int wl_hands_isolated_keys(void) {
     if (!top || !top->client) return 0;
     int pid = hands_settle(top->client);
     if (pid <= 0) return pid;
+    brokerhands_open(hands_open_now());
     return brokersrv_hands_keys(pid);
 }
 int wl_focus_protected(void) {

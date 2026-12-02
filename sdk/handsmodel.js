@@ -80,6 +80,17 @@ const isProtected = (n) => !!own(n.props, 'protected');
 // handsDeny: true (or any other true value) never; 'person' a person-only surface the person may lend for one window
 export const softDenied = (n) => own(n.props, 'handsDeny') === 'person';
 export const hardDenied = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'person'; };
+// (step 2 of the Hands plan: levels) 'never': what no level opens (Hands' own page, prompts and banner, the Passwords
+// app, the permission sheets). Every other handsDeny value is a person-only surface: closed below `full`, and at `full`
+// (openNow: the level of the agent whose call is being answered, said by lord-server with each call) read and reached,
+// marked {person-only}, its 'auto' final controls marked {final}.
+export const neverDenied = (n) => own(n.props, 'handsDeny') === 'never';
+export const personSurface = (n) => { const v = own(n.props, 'handsDeny'); return !!v && v !== 'never'; };
+let openNow = false;
+export const setOpen = (v) => { openNow = v === true; };
+export const openLevel = () => openNow;
+// inside a person-only surface, as the final 'auto' rule counts it
+const softHere = (n) => (openNow ? personSurface(n) : softDenied(n));
 // the root of the lent window: its frame (lordWin) or one of its sheets, menus and pop-ups (handsWin)
 export const lentRoot = (n, lent) => !!lent && (own(n.props, 'lordWin') === lent || own(n.props, 'handsWin') === lent);
 // a person-only surface's key, as the shell's grant look names it (sdk/hands.jsx grant)
@@ -90,30 +101,55 @@ export const keySet = (key) => (typeof key === 'string' && key ? new Set(key.spl
 // key among the grant's): another page the window switched to stays out of reach until lord-server's look ends the grant
 const surfaceLent = (n, keys) => !keys || keys.has(surfaceKey(n));
 // out of reach in a walk down the tree: ctx.lent (inside the lent window's root) lends a person-only surface the person lent
-const denied = (n, ctx) => hardDenied(n) || (softDenied(n) && !(ctx && ctx.lent && surfaceLent(n, ctx.keys)));
+const denied = (n, ctx) => neverDenied(n) || (!openNow && (hardDenied(n) || (softDenied(n) && !(ctx && ctx.lent && surfaceLent(n, ctx.keys)))));
 // a node's handsFinal: true always; 'auto' inside a person-only surface or the lent window
 export const finalHere = (n, ctx) => {
   if (ctx && ctx.fin) return true;
   const f = own(n.props, 'handsFinal');
-  return f === true || (f === 'auto' && (softDenied(n) || !!(ctx && (ctx.soft || ctx.lent))));
+  return f === true || (f === 'auto' && (softHere(n) || !!(ctx && (ctx.soft || ctx.lent))));
 };
 // The same walking up from a node (its parent, or the container it hangs from): 'never' (protected, handsDeny true, a
 // person-only surface not under the lent window's root), 'lent' (inside a person-only surface of the lent window), ''
 // (free); final: the node or one it is in is marked final there
 // (lentKey: the surfaces the person lent, lord-server's grant key; a surface on the way that isn't one of them: 'never')
 export function reachUp(n, lent, lentKey) {
-  let soft = false, saw = false, fin = false, aut = false, root = false, other = false;
+  let soft = false, saw = false, fin = false, aut = false, root = false, other = false, person = false;
   const keys = keySet(lentKey);
   for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {
-    if (isProtected(p) || hardDenied(p)) return { reach: 'never', final: false };
+    if (isProtected(p) || neverDenied(p) || (!openNow && hardDenied(p))) return { reach: 'never', final: false };
     const f = own(p.props, 'handsFinal');
     if (f === true) fin = true;
     else if (f === 'auto') aut = true;
-    if (softDenied(p)) { soft = true; saw = true; if (!surfaceLent(p, keys)) other = true; }
+    if (personSurface(p)) person = true;
+    if (openNow && personSurface(p)) saw = true;         // `full`: reached, its 'auto' controls final
+    else if (softDenied(p)) { soft = true; saw = true; if (!surfaceLent(p, keys)) other = true; }
     if (lentRoot(p, lent) && !other) { soft = false; root = true; }
     if (p.isContainer) break;
   }
-  return { reach: soft ? 'never' : saw ? 'lent' : '', final: fin || (aut && (saw || root)) };
+  return { reach: soft ? 'never' : saw && !openNow ? 'lent' : '', final: fin || (aut && (saw || root)), person };
+}
+
+// What an agent's action lands on, for the person's action log (hands/handslog.h): the role of the control at n (n's own
+// or the nearest one it is in) and, only for the roles that are controls, its name. Never a row's, a text's or a list
+// item's name (a mail's subject, a file's name), never a value; a terminal says only that it is one.
+const LOG_NAMED = new Set(['button', 'tab', 'menuitem', 'checkbox', 'switch', 'radio', 'link', 'textfield', 'textarea', 'combobox', 'slider']);
+export function describeTarget(n) {
+  // nothing of a place no level opens, wherever in it the node is
+  for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {
+    if (isProtected(p) || neverDenied(p)) return { role: '', name: '', terminal: false };
+    if (p.isContainer) break;
+  }
+  for (let p = n, d = 0; p && d < 4096; p = p.parent || p.host || null, d++) {
+    if (p.isContainer) break;
+    const role = p.type === 'raw' ? '' : roleOf(p);
+    if (!role || role === 'text' || role === 'image' || role === 'group') continue;
+    if (role === 'terminal') return { role, name: '', terminal: true };
+    if (!/^[a-z]{1,23}$/.test(role)) return { role: '', name: '', terminal: false };
+    const st = own(p.props, 'accessibilityState');
+    const secret = !!(st && own(st, 'secure') === true);
+    return { role, name: LOG_NAMED.has(role) && !secret ? nameOf(p, role, null).slice(0, 60) : '', terminal: false };
+  }
+  return { role: '', name: '', terminal: false };
 }
 
 // the role of a host node, or '' for a plain container
@@ -207,7 +243,7 @@ function walkTree(roots, opts, visit) {
   const lent = typeof opts.lent === 'string' && opts.lent ? opts.lent : null;
   const keys = lent ? keySet(opts.lentKey) : null;
   const walk = (n, depth, clip, inWin, up) => {
-    const ctx = { lent: up.lent || lentRoot(n, lent), soft: up.soft || softDenied(n), keys };
+    const ctx = { lent: up.lent || lentRoot(n, lent), soft: up.soft || softHere(n), keys, said: up.said };
     if (stop || hidden(n) || denied(n, ctx)) return;
     let b = null;
     if (n.type !== 'raw' && n.id) { try { b = box(n); } catch (e) { b = null; } }
@@ -227,6 +263,8 @@ function walkTree(roots, opts, visit) {
     if (role && n.type !== 'raw') {
       const entry = { node: n, role, name: nameOf(n, role, ctx), states: statesOf(n, role), value: valueOf(n, role), box: vis || b, depth, win: inWin };
       if (finalHere(n, ctx)) entry.states.push('final');
+      // `full`: the first lines of a person-only surface say so (the agent is told where it is; each action there is logged)
+      if (openNow && ctx.soft && !ctx.said) { entry.states.push('person-only'); ctx.said = true; }
       if (role === 'window') entry.win = own(n.props, 'lordWin');
       if (visit(entry) === false) { stop = true; return; }
       // an isolated system app's window: its own tree, as its engine told the session (sdk/handsappmodel.js appEntries),
@@ -248,14 +286,16 @@ function walkTree(roots, opts, visit) {
     if (!r || !r.node || (r.z || 0) >= SYSTEM_Z) continue;
     if (r.win) {
       // a window's frame (whatever node the theme made it): its line first, its inside below it
-      const rctx = { lent: !!lent && r.win === lent, soft: softDenied(r.node), keys };
+      const rctx = { lent: !!lent && r.win === lent, soft: softHere(r.node), keys, said: false };
       if (hidden(r.node) || denied(r.node, rctx)) continue;
       let b = null;
       try { b = box(r.node); } catch (e) { b = null; }
-      if (visit({ node: r.node, role: 'window', name: clean(r.title || ''), states: [], value: null, box: b, depth: 0, win: r.win }) === false) break;
+      const wst = openNow && rctx.soft ? ['person-only'] : [];
+      if (wst.length) rctx.said = true;
+      if (visit({ node: r.node, role: 'window', name: clean(r.title || ''), states: wst, value: null, box: b, depth: 0, win: r.win }) === false) break;
       if (isProtected(r.node)) continue;
       for (let c = r.node.first; c; c = c.next) walk(c, 1, b && (r.node.style || {}).overflow === 'hidden' ? b : null, r.win, rctx);
-    } else walk(r.node, 0, Array.isArray(opts.clip) ? opts.clip : null, null, { lent: false, soft: false, keys });
+    } else walk(r.node, 0, Array.isArray(opts.clip) ? opts.clip : null, null, { lent: false, soft: false, keys, said: false });
     if (stop) break;
   }
 }
