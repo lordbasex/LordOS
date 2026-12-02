@@ -411,7 +411,13 @@ export function Compose({ draft: initial }) {
   // shown in the status line (never silent) and the copy on this computer is made at once. true: saved.
   const saveDraft = (quiet) => {
     if (!dRef.current.acct) return Promise.resolve(false);
-    if (sv.saving && sv.pending) return sv.pending;
+    if (sv.saving && sv.pending) {
+      if (quiet) return sv.pending;
+      // the person asked (Ctrl+S, the menu) while a save by itself runs: that one may fail or miss the last words, so
+      // theirs follows it and is never swallowed
+      if (!sv.again) sv.again = sv.pending.then((ok) => { sv.again = null; return ok && !dirty.current ? true : saveDraft(false); });
+      return sv.again;
+    }
     sv.saving = true;
     const at = sv.changedAt, x = dRef.current;
     sv.pending = (async () => {

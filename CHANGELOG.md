@@ -10,6 +10,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Mail: Save while a draft saves by itself is no longer lost.** Ctrl+S (or File → Save) pressed while Mail was saving
+  the draft on its own returned that save: if it failed, or missed the last words, nothing saved them until the next
+  pause. The person's save now follows it (`apps/mail/Compose.jsx` `saveDraft`). Found by `mail-draft-scene`, which
+  failed about one run in two.
+
 ### Added
 
 - **The assistant and mascot are now called Alma** (issue #312; the maintainer's decision of 2026-12-02): the name
