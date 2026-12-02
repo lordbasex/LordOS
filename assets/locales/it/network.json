@@ -15,6 +15,7 @@
   "method": "Configura",
   "more": "Wireless e VPN",
   "needAdmin": "Per modificare la configurazione serve un account amministratore.",
+  "nmHolds": "Questa interfaccia è gestita da NetworkManager. Probabilmente è stato installato insieme a un’altra app e ha preso il controllo della rete. Se la affidi a LordOS, a NetworkManager viene detto di lasciare stare questa interfaccia: fallo solo se non è la connessione che usi per amministrare questo computer da remoto.",
   "off": "Disattivata",
   "static": "Manuale",
   "status.connected": "Connessa",

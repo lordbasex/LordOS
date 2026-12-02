@@ -202,6 +202,7 @@ EOF
     run "net-test crypto" build/net-test crypto
     run "net-test errors" build/net-test errors
     run "net-test managers" build/net-test managers
+    run "net-test nmtake" build/net-test nmtake
     run "net-test ifwatch" build/net-test ifwatch
     run "net-test wake" build/net-test wake
     run "net-test wifi-saved" build/net-test wifi-saved

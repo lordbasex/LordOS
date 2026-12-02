@@ -15,6 +15,7 @@
   "method": "設定方式",
   "more": "無線網路與 VPN",
   "needAdmin": "更改設定需要管理者帳號。",
+  "nmHolds": "此介面由 NetworkManager 管理。它很可能是隨其他應用程式一起安裝的，並接管了網路。如果交由 LordOS 管理，系統會讓 NetworkManager 不再處理此介面：只有在它不是你用來遠端管理這台電腦的連線時才這樣做。",
   "off": "關閉",
   "static": "手動",
   "status.connected": "已連線",

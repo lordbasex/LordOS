@@ -15,6 +15,7 @@
   "method": "I-configure",
   "more": "Wireless at VPN",
   "needAdmin": "Kailangan ng administrator account para baguhin ang configuration.",
+  "nmHolds": "Ang NetworkManager ang namamahala sa interface na ito. Malamang na na-install ito kasama ng ibang app at kinuha nito ang network. Kapag ibinigay mo ito sa LordOS, sasabihan ang NetworkManager na pabayaan ang interface na ito: gawin lang ito kung hindi ito ang koneksyong ginagamit mo para pamahalaan ang computer na ito nang malayuan.",
   "off": "Naka-off",
   "static": "Mano-mano",
   "status.connected": "Nakakonekta",

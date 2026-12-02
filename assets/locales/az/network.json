@@ -15,6 +15,7 @@
   "method": "Konfiqurasiya",
   "more": "Simsiz və VPN",
   "needAdmin": "Konfiqurasiyanı dəyişmək üçün administrator hesabı lazımdır.",
+  "nmHolds": "Bu interfeysi NetworkManager idarə edir. Çox güman ki, başqa bir tətbiqlə birlikdə quraşdırılıb və şəbəkəni öz üzərinə götürüb. Onu LordOS-a təhvil versəniz, NetworkManager-ə bu interfeysə toxunmamaq tapşırılır: bunu yalnız bu kompüteri uzaqdan idarə etdiyiniz bağlantı deyilsə edin.",
   "off": "Söndürülüb",
   "static": "Əl ilə",
   "status.connected": "Qoşulub",

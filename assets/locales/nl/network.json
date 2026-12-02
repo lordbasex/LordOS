@@ -15,6 +15,7 @@
   "method": "Configureer",
   "more": "Draadloos en VPN",
   "needAdmin": "Voor het wijzigen van de configuratie is een beheerdersaccount nodig.",
+  "nmHolds": "Deze interface wordt beheerd door NetworkManager. Die is waarschijnlijk samen met een andere app geïnstalleerd en heeft het netwerk overgenomen. Als je de interface aan LordOS overdraagt, krijgt NetworkManager de opdracht deze interface met rust te laten: doe dit alleen als het niet de verbinding is waarmee je deze computer op afstand beheert.",
   "off": "Uit",
   "static": "Handmatig",
   "status.connected": "Verbonden",

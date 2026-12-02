@@ -30,6 +30,7 @@
 #include "vpn.h"
 #include "ifwatch.h"
 #include "wake.h"
+#include "nmtake.h"
 #include "../pkg/pkg.h"
 
 #include <net/if.h>                 /* before the linux/ ones */
@@ -40,6 +41,7 @@
 #include <signal.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <linux/netlink.h>
 #include <linux/rtnetlink.h>
 #include <stdio.h>
@@ -520,37 +522,8 @@ void net_act_config(const AdminReq *r, const char *arg, size_t len) {
     free(copy);
 }
 
-/* Hands an interface the system manages to LordOS. Only systemd-networkd can be told to let go from here (a .network
- * that marks it Unmanaged). NetworkManager and ifupdown keep theirs in their own files, which this action doesn't
- * write: it answers at once with who holds the interface and what the person can do (issue #325: before, it wrote
- * networkd's file anyway, waited three seconds and said "ifupdown?" whoever it was). */
-void net_act_manage(const AdminReq *r, const char *arg, size_t len) {
-    (void)r; (void)len;
-    if (check_if(arg, 0)) return;
-    int mgr = net_system_manager(arg);
-    if (mgr == NET_MGR_NONE) { admin_ok("net.alreadyLordos", "name", arg, NULL); return; }
-    if (mgr == NET_MGR_NETWORKMANAGER) { admin_err("net.heldNetworkManager", "name", arg, NULL); return; }
-    if (mgr == NET_MGR_IFUPDOWN) { admin_err("net.heldIfupdown", "name", arg, NULL); return; }
-    if (mgr != NET_MGR_NETWORKD) { admin_err("net.unknownInterface", "name", arg, NULL); return; }      /* lo */
-    char path[160];
-    snprintf(path, sizeof path, "/etc/systemd/network/00-lordos-%s.network", arg);
-    char body[200];
-    int n = snprintf(body, sizeof body, "# LordOS manages this interface (net-manage)\n[Match]\nName=%s\n\n[Link]\nUnmanaged=yes\n", arg);
-    if (write_file_atomic(path, body, (size_t)n, 0644)) { admin_err("sys.writeFailed", "path", path, NULL); return; }
-    char out[256];
-    const char *argv[] = { NETWORKCTL, "reload", NULL };
-    if (access(NETWORKCTL, X_OK) == 0) admin_run_capture(argv, out, sizeof out);
-    for (int i = 0; i < 30 && net_system_manager(arg) == NET_MGR_NETWORKD; i++) usleep(100000);
-    mgr = net_system_manager(arg);
-    if (mgr == NET_MGR_NETWORKD) {
-        unlink(path);
-        admin_run_capture(argv, out, sizeof out);
-        admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL);
-        return;
-    }
-    /* networkd let go and another manager shows behind it: say so instead of starting a second DHCP client */
-    if (mgr == NET_MGR_NETWORKMANAGER) { admin_err("net.heldNetworkManager", "name", arg, NULL); return; }
-    if (mgr == NET_MGR_IFUPDOWN) { admin_err("net.heldIfupdown", "name", arg, NULL); return; }
+/* LordOS starts configuring an interface nobody else holds any more: its saved configuration, or DHCP. */
+static void take_over(const char *arg) {
     int fd = nl_open(NETLINK_ROUTE, 0);
     if (fd >= 0) { rt_addr_flush(fd, rt_ifindex(arg), AF_INET); close(fd); }
     char *t = load_if_conf(arg);
@@ -561,23 +534,95 @@ void net_act_manage(const AdminReq *r, const char *arg, size_t len) {
     }
     apply_config(arg, t ? t : "method=dhcp\n");
     free(t);
+}
+
+static int wait_released(const char *arg, int mgr) {
+    for (int i = 0; i < 30 && net_system_manager(arg) == mgr; i++) usleep(100000);
+    return net_system_manager(arg);
+}
+
+/* NetworkManager lets one interface go (the widening approved on 2026-12-02, issue #325; nmtake.h): our one file in
+ * its conf.d, then its own tool with two fixed command lines and nothing else: "general reload conf", and, only if the
+ * device is still its own after that, "device set <if> managed no". <if> is the name check_if validated. --wait bounds
+ * how long nmcli may take. Returns the manager afterwards, or -1 with the error already sent. */
+static int release_networkmanager(const char *arg) {
+    char path[PATH_MAX], out[256];
+    if (!nm_installed("")) { admin_err("net.heldNetworkManager", "name", arg, NULL); return -1; }
+    if (nm_conf_path("", arg, path, sizeof path)) { admin_err("net.unknownInterface", "name", arg, NULL); return -1; }
+    int w = nm_conf_write("", arg);
+    if (w != NM_OK) { admin_err("sys.writeFailed", "path", path, NULL); return -1; }
+    const char *reload[] = { NM_NMCLI, "--wait", "5", "general", "reload", "conf", NULL };
+    admin_run_capture(reload, out, sizeof out);
+    int mgr = wait_released(arg, NET_MGR_NETWORKMANAGER);
+    if (mgr == NET_MGR_NETWORKMANAGER) {
+        const char *set[] = { NM_NMCLI, "--wait", "5", "device", "set", arg, "managed", "no", NULL };
+        admin_run_capture(set, out, sizeof out);
+        mgr = wait_released(arg, NET_MGR_NETWORKMANAGER);
+    }
+    if (mgr == NET_MGR_NETWORKMANAGER) {
+        nm_conf_remove("", arg);                    /* it didn't work: leave nothing of ours behind */
+        admin_run_capture(reload, out, sizeof out);
+        admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL);
+        return -1;
+    }
+    return mgr;
+}
+
+/* Hands an interface the system manages to LordOS. systemd-networkd is told to let go with a .network that marks it
+ * Unmanaged, NetworkManager with a file in its conf.d (release_networkmanager). ifupdown keeps its interfaces in
+ * /etc/network/interfaces, which this action doesn't edit: it answers at once with what the person can do (issue
+ * #325: before, it wrote networkd's file whoever held the interface, waited three seconds and said "ifupdown?"). */
+void net_act_manage(const AdminReq *r, const char *arg, size_t len) {
+    (void)r; (void)len;
+    if (check_if(arg, 0)) return;
+    int mgr = net_system_manager(arg);
+    if (mgr == NET_MGR_NONE) { admin_ok("net.alreadyLordos", "name", arg, NULL); return; }
+    if (mgr == NET_MGR_LOOPBACK) { admin_err("net.unknownInterface", "name", arg, NULL); return; }
+    if (mgr == NET_MGR_NETWORKD) {
+        char path[160];
+        snprintf(path, sizeof path, "/etc/systemd/network/00-lordos-%s.network", arg);
+        char body[200];
+        int n = snprintf(body, sizeof body, "# LordOS manages this interface (net-manage)\n[Match]\nName=%s\n\n[Link]\nUnmanaged=yes\n", arg);
+        if (write_file_atomic(path, body, (size_t)n, 0644)) { admin_err("sys.writeFailed", "path", path, NULL); return; }
+        char out[256];
+        const char *argv[] = { NETWORKCTL, "reload", NULL };
+        if (access(NETWORKCTL, X_OK) == 0) admin_run_capture(argv, out, sizeof out);
+        mgr = wait_released(arg, NET_MGR_NETWORKD);
+        if (mgr == NET_MGR_NETWORKD) {
+            unlink(path);
+            admin_run_capture(argv, out, sizeof out);
+            admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL);
+            return;
+        }
+    }
+    /* one after the other: networkd letting go can show NetworkManager behind it */
+    if (mgr == NET_MGR_NETWORKMANAGER && (mgr = release_networkmanager(arg)) < 0) return;
+    if (mgr == NET_MGR_IFUPDOWN) { admin_err("net.heldIfupdown", "name", arg, NULL); return; }
+    if (mgr != NET_MGR_NONE) { admin_err("net.stillSystem", "name", arg, "manager", net_manager_name(mgr), NULL); return; }
+    take_over(arg);
     admin_ok("net.managed", "name", arg, NULL);
 }
 
+/* Gives it back: LordOS stops configuring it and removes only its own files (networkd's .network, NetworkManager's
+ * conf.d file when it is exactly ours), then asks each to read its configuration again. A device NetworkManager was
+ * told "managed no" at run time comes back to it when NetworkManager next starts. */
 void net_act_unmanage(const AdminReq *r, const char *arg, size_t len) {
     (void)r; (void)len;
     if (check_if(arg, 0)) return;
     stop_if_daemons(arg);
-    char path[160];
+    char path[160], out[256];
     snprintf(path, sizeof path, NET_IF_DIR "/%s.conf", arg);
     unlink(path);
     snprintf(path, sizeof path, "/etc/systemd/network/00-lordos-%s.network", arg);
     if (unlink(path) == 0 && access(NETWORKCTL, X_OK) == 0) {
-        char out[256];
         const char *argv[] = { NETWORKCTL, "reload", NULL };
         admin_run_capture(argv, out, sizeof out);
         const char *rc[] = { NETWORKCTL, "reconfigure", arg, NULL };
         admin_run_capture(rc, out, sizeof out);
+    }
+    if (nm_conf_remove("", arg) == 1 && access(NM_NMCLI, X_OK) == 0) {
+        const char *reload[] = { NM_NMCLI, "--wait", "5", "general", "reload", "conf", NULL };
+        admin_run_capture(reload, out, sizeof out);
     }
     admin_ok("net.unmanaged", "name", arg, NULL);
 }

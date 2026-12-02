@@ -87,7 +87,7 @@ const TYPES = ['ethernet', 'wifi', 'wireguard', 'tun', 'bridge', 'veth', 'vlan',
 const typeLabel = (type, tr) => (TYPES.includes(type) ? tr(`network.type.${type}`) : type);
 
 // who holds an interface the system manages, and whether LordOS can take it (sdk/netmodel.js; issue #325)
-const { ifManagerName: managerName, ifHeldBy: heldBy } = netModel;
+const { ifManagerName: managerName, ifHeldBy: heldBy, ifManagedHint: managedHint } = netModel;
 
 const statusOf = (i, tr) => (!i.up ? tr('network.status.off') : !i.carrier && i.type !== 'wireguard' && i.type !== 'tun' ? tr('network.status.noCable')
   : i.addresses.some((a) => a.scope === 'global') ? tr('network.status.connected') : tr('network.status.noAddress'));
@@ -138,11 +138,11 @@ function InterfacePage({ name, net }) {
         <ValueRow label={tr('network.traffic')} value={tr('network.trafficValue', { rx: formatBytes(i.rxBytes), tx: formatBytes(i.txBytes) })} />
       </Section>
       {sys && heldBy(i) ? (
-        // NetworkManager or ifupdown holds it: LordOS can't take it from them, so no button that could only fail; the
-        // text says who and what to do (issue #325)
+        // ifupdown holds it: LordOS can't take it from there, so no button that could only fail; the text says what to
+        // do (issue #325)
         <Section title={tr('network.config')} footer={tr(`errors.net.${heldBy(i)}`, { name })} />
       ) : sys ? (
-        <Section title={tr('network.config')} footer={tr('network.systemManaged', { manager: managerName(i) })}>
+        <Section title={tr('network.config')} footer={tr(`network.${managedHint(i)}`, { manager: managerName(i) })}>
           {isAdmin && <SettingRow label={tr('network.manage')}><Button small final label={tr('network.manage')} onClick={() => run(setMsg, 'net-manage', name, tr('network.managedNow'))} /></SettingRow>}
         </Section>
       ) : i.type === 'wireguard' || i.type === 'tun' ? (

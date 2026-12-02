@@ -15,6 +15,7 @@
   "method": "Beállítás",
   "more": "Vezeték nélküli és VPN",
   "needAdmin": "A konfiguráció módosításához rendszergazdai fiók szükséges.",
+  "nmHolds": "Ezt a csatolót a NetworkManager kezeli. Valószínűleg egy másik alkalmazással együtt települt, és átvette a hálózatot. Ha átadja a LordOS-nek, a NetworkManager utasítást kap, hogy hagyja békén ezt a csatolót: csak akkor tegye, ha nem ezen a kapcsolaton keresztül felügyeli távolról ezt a számítógépet.",
   "off": "Ki",
   "static": "Kézi",
   "status.connected": "Csatlakozva",

@@ -15,6 +15,7 @@
   "method": "Yapılandır",
   "more": "Kablosuz ve VPN",
   "needAdmin": "Yapılandırmayı değiştirmek için bir yönetici hesabı gerekir.",
+  "nmHolds": "Bu arayüzü NetworkManager yönetiyor. Büyük olasılıkla başka bir uygulamayla birlikte kuruldu ve ağı devraldı. LordOS’a devrederseniz NetworkManager’a bu arayüzü bırakması söylenir: bunu yalnızca bu bilgisayarı uzaktan yönetmek için kullandığınız bağlantı değilse yapın.",
   "off": "Kapalı",
   "static": "Elle",
   "status.connected": "Bağlı",

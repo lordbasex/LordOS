@@ -117,9 +117,10 @@ eq('no ports', forwardedRules(undefined), []);
 
 // ---- who manages an interface (#325) ----
 {
-  const { ifManagerName, ifHeldBy } = await import('../../sdk/netmodel.js');
+  const { ifManagerName, ifHeldBy, ifManagedHint } = await import('../../sdk/netmodel.js');
   eq('networkd: its name, and the hand-over can work', [ifManagerName({ manager: 'networkd' }), ifHeldBy({ manager: 'networkd' })], ['systemd-networkd', '']);
-  eq('NetworkManager: named, and LordOS cannot take it', [ifManagerName({ manager: 'networkmanager' }), ifHeldBy({ manager: 'networkmanager' })], ['NetworkManager', 'heldNetworkManager']);
+  eq('NetworkManager: named, the hand-over can work, and the pane says how it got there', [ifManagerName({ manager: 'networkmanager' }), ifHeldBy({ manager: 'networkmanager' }), ifManagedHint({ manager: 'networkmanager' })], ['NetworkManager', '', 'nmHolds']);
+  eq('the others keep the general text', [ifManagedHint({ manager: 'networkd' }), ifManagedHint({}), ifManagedHint(undefined), ifManagedHint({ manager: 'toString' })], ['systemManaged', 'systemManaged', 'systemManaged', 'systemManaged']);
   eq('ifupdown: named, and LordOS cannot take it', [ifManagerName({ manager: 'ifupdown' }), ifHeldBy({ manager: 'ifupdown' })], ['ifupdown', 'heldIfupdown']);
   eq('an older lord-netd says nothing: systemd-networkd, the button stays', [ifManagerName({}), ifHeldBy({}), ifHeldBy(undefined)], ['systemd-networkd', '', '']);
   eq('an unknown word is not a name', [ifManagerName({ manager: '<b>x' }), ifManagerName({ manager: 'toString' }), ifHeldBy({ manager: 'toString' })], ['systemd-networkd', 'systemd-networkd', '']);
@@ -128,6 +129,8 @@ eq('no ports', forwardedRules(undefined), []);
   eq('Settings shows the held text instead of a button that can only fail', /\{sys && heldBy\(i\) \? \(\s*(\/\/[^\n]*\n\s*)*<Section title=\{tr\('network\.config'\)\} footer=\{tr\(`errors\.net\.\$\{heldBy\(i\)\}`, \{ name \}\)\} \/>/.test(pane), true);
   for (const l of ['en', 'es', 'pt']) {
     const e = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/errors.json`, import.meta.url), 'utf8'));
+    const nw = JSON.parse(readFileSync(new URL(`../../assets/locales/${l}/network.json`, import.meta.url), 'utf8'));
+    eq(`${l}: the pane's text for NetworkManager`, [nw.nmHolds.includes('NetworkManager'), nw.systemManaged.includes('{manager}')], [true, true]);
     eq(`${l}: the refusals name the manager`, [e['net.systemManaged'].includes('{manager}'), e['net.stillSystem'].includes('{manager}'), e['net.heldNetworkManager'].includes('NetworkManager'), e['net.heldIfupdown'].includes('/etc/network/interfaces')], [true, true, true, true]);
   }
 }
