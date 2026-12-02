@@ -15,6 +15,7 @@
   "method": "Määritä",
   "more": "Langaton ja VPN",
   "needAdmin": "Määritysten muuttaminen vaatii järjestelmänvalvojan tilin.",
+  "nmHolds": "Tätä liitäntää hallitsee NetworkManager. Se on todennäköisesti asennettu jonkin toisen sovelluksen mukana ja ottanut verkon hallintaansa. Jos luovutat liitännän LordOS:lle, NetworkManageria käsketään jättämään tämä liitäntä rauhaan: tee näin vain, jos se ei ole yhteys, jolla hallitset tätä tietokonetta etänä.",
   "off": "Pois",
   "static": "Käsin",
   "status.connected": "Yhdistetty",

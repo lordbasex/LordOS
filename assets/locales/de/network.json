@@ -15,6 +15,7 @@
   "method": "Konfigurieren",
   "more": "WLAN & VPN",
   "needAdmin": "Zum Ändern der Konfiguration ist ein Administratorkonto nötig.",
+  "nmHolds": "Diese Schnittstelle wird von NetworkManager verwaltet. Wahrscheinlich wurde er zusammen mit einer anderen App installiert und hat das Netzwerk übernommen. Wenn du sie an LordOS übergibst, wird NetworkManager angewiesen, diese Schnittstelle in Ruhe zu lassen: Tu das nur, wenn es nicht die Verbindung ist, über die du diesen Computer aus der Ferne verwaltest.",
   "off": "Aus",
   "static": "Manuell",
   "status.connected": "Verbunden",

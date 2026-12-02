@@ -15,6 +15,7 @@
   "method": "Cấu hình",
   "more": "Không dây & VPN",
   "needAdmin": "Cần tài khoản quản trị viên để thay đổi cấu hình.",
+  "nmHolds": "Giao diện này do NetworkManager quản lý. Nhiều khả năng nó được cài cùng với một ứng dụng khác và đã tiếp quản mạng. Nếu bạn chuyển giao cho LordOS, NetworkManager sẽ được yêu cầu để yên giao diện này: chỉ làm vậy nếu đây không phải là kết nối bạn dùng để quản trị máy tính này từ xa.",
   "off": "Tắt",
   "static": "Thủ công",
   "status.connected": "Đã kết nối",

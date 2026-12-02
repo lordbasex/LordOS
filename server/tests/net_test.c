@@ -22,6 +22,7 @@
  * resident processes stay in the background, with their output in /run/lordos/test/<name>.log,
  * so one action after another can be run from the command line. */
 #define LORD_NET_ACTIONS
+#include "../src/net/nmtake.h"
 #include "net/net.h"
 #include "net/netpriv.h"
 #include "net/vpn.h"
@@ -328,6 +329,105 @@ static int test_managers(void) {
     return bad;
 }
 
+/* The one file net-manage writes for NetworkManager (nmtake.c; issue #325): its name and text, the folders it accepts,
+ * and that nothing but our own file is ever replaced or removed. All under a folder of fixtures. */
+#define NT(x) do { if (!(x)) { printf("FAIL nmtake:%d: %s\n", __LINE__, #x); bad++; } } while (0)
+static int nt_same(const char *path, const char *want) {
+    char buf[512] = "";
+    FILE *f = fopen(path, "r");
+    if (!f) return 0;
+    size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    return !strcmp(buf, want);
+}
+static int test_nmtake(void) {
+    int bad = 0;
+    char root[] = "/tmp/lordos-net-nmtake-XXXXXX", p[600], q[600], body[320], cmd[128];
+    if (!mkdtemp(root)) { printf("FAIL nmtake: no temp folder\n"); return 1; }
+    const char *w = "wlp0s20f3";
+    /* the name: only what the kernel's interface names are; never a way out of the folder or a second line */
+    static const char *const hostile[] = { "", ".", "..", "../x", "a/b", "a b", "a\nmanaged=1", "wlan0;rm", "[device]", "a=b", "a*", "abcdefghijklmnop", "wl\tx", "é0", NULL };
+    for (int i = 0; hostile[i]; i++) {
+        NT(nm_conf_path(root, hostile[i], p, sizeof p) == NM_E_NAME);
+        NT(nm_conf_body(hostile[i], body, sizeof body) == NM_E_NAME);
+        NT(nm_conf_write(root, hostile[i]) == NM_E_NAME && nm_conf_remove(root, hostile[i]) == NM_E_NAME && nm_conf_ours(root, hostile[i]) == NM_E_NAME);
+    }
+    NT(nm_conf_path(NULL, w, p, sizeof p) == NM_E_NAME && nm_conf_path(root, w, p, 8) == NM_E_NAME && nm_conf_body(w, body, 8) == NM_E_NAME);
+    /* the path and the text, exactly */
+    NT(nm_conf_path(root, w, p, sizeof p) == 0);
+    snprintf(q, sizeof q, "%s/etc/NetworkManager/conf.d/00-lordos-wlp0s20f3.conf", root);
+    NT(!strcmp(p, q));
+    NT(nm_conf_path("", w, q, sizeof q) == 0 && !strcmp(q, "/etc/NetworkManager/conf.d/00-lordos-wlp0s20f3.conf"));
+    int len = nm_conf_body(w, body, sizeof body);
+    const char *want = "# LordOS manages this interface (net-manage). Remove this file to give it back to NetworkManager.\n"
+                       "[device-lordos-wlp0s20f3]\nmatch-device=interface-name:wlp0s20f3\nmanaged=0\n";
+    NT(len == (int)strlen(want) && !strcmp(body, want));
+    /* NetworkManager isn't there: nothing is written, nothing is made */
+    NT(!nm_installed(root) && nm_conf_write(root, w) == NM_E_DIR && nm_conf_ours(root, w) == NM_E_DIR && nm_conf_remove(root, w) == NM_E_DIR);
+    snprintf(q, sizeof q, "%s/etc", root);
+    NT(access(q, F_OK) != 0);
+    /* its folder without conf.d and without its tool: not installed; with the tool: installed, and conf.d is made */
+    NT(!mg_write(root, "/etc/NetworkManager/NetworkManager.conf", "[main]\n", 0644));
+    NT(!nm_installed(root));
+    NT(!mg_write(root, "/usr/bin/nmcli", "", 0755));
+    NT(nm_installed(root) && nm_conf_ours(root, w) == NM_E_DIR);
+    NT(nm_conf_write(root, w) == NM_OK && nt_same(p, want) && nm_conf_ours(root, w) == 1);
+    struct stat st;
+    NT(!stat(p, &st) && S_ISREG(st.st_mode) && (st.st_mode & 0777) == 0644);
+    /* again: ours is already there, nothing to do; no leftover beside it */
+    NT(nm_conf_write(root, w) == NM_OK && nt_same(p, want));
+    snprintf(q, sizeof q, "%s/etc/NetworkManager/conf.d/.00-lordos-wlp0s20f3.conf.tmp", root);
+    NT(access(q, F_OK) != 0);
+    /* a leftover of a run that died doesn't stop the next one */
+    NT(nm_conf_remove(root, w) == 1 && access(p, F_OK) != 0 && nm_conf_remove(root, w) == 0);
+    NT(!mg_write(root, "/etc/NetworkManager/conf.d/.00-lordos-wlp0s20f3.conf.tmp", "half", 0600));
+    NT(nm_conf_write(root, w) == NM_OK && nt_same(p, want) && access(q, F_OK) != 0);
+    /* someone else's file of that name: never overwritten, never removed */
+    NT(!mg_write(root, "/etc/NetworkManager/conf.d/00-lordos-wlp0s20f3.conf", "[keyfile]\nunmanaged-devices=none\n", 0644));
+    NT(nm_conf_ours(root, w) == NM_E_FOREIGN && nm_conf_write(root, w) == NM_E_FOREIGN && nm_conf_remove(root, w) == NM_E_FOREIGN);
+    NT(nt_same(p, "[keyfile]\nunmanaged-devices=none\n"));
+    /* ours with one more line is not ours */
+    snprintf(q, sizeof q, "%smanaged=1\n", want);
+    NT(!mg_write(root, "/etc/NetworkManager/conf.d/00-lordos-wlp0s20f3.conf", q, 0644));
+    NT(nm_conf_ours(root, w) == NM_E_FOREIGN && nm_conf_remove(root, w) == NM_E_FOREIGN);
+    /* a link with that name (to a file that holds our very text): not followed, not replaced */
+    NT(!unlink(p));
+    NT(!mg_write(root, "/elsewhere/target", want, 0644));
+    snprintf(q, sizeof q, "%s/elsewhere/target", root);
+    NT(!symlink(q, p));
+    NT(nm_conf_ours(root, w) == NM_E_FOREIGN && nm_conf_write(root, w) == NM_E_FOREIGN && nm_conf_remove(root, w) == NM_E_FOREIGN);
+    NT(!lstat(p, &st) && S_ISLNK(st.st_mode) && nt_same(q, want));
+    NT(!unlink(p));
+    /* a folder with that name */
+    NT(!mkdir(p, 0755) && nm_conf_write(root, w) == NM_E_FOREIGN && nm_conf_remove(root, w) == NM_E_FOREIGN && !rmdir(p));
+    /* another interface's file is its own */
+    NT(nm_conf_write(root, "enp1s0") == NM_OK && nm_conf_ours(root, "enp1s0") == 1 && nm_conf_ours(root, w) == 0);
+    NT(nm_conf_remove(root, w) == 0 && nm_conf_ours(root, "enp1s0") == 1);
+    /* conf.d writable by others: refused */
+    snprintf(q, sizeof q, "%s/etc/NetworkManager/conf.d", root);
+    NT(!chmod(q, 0777) && nm_conf_write(root, w) == NM_E_DIR && nm_conf_remove(root, "enp1s0") == NM_E_DIR);
+    NT(!chmod(q, 0775) && nm_conf_write(root, w) == NM_E_DIR);
+    NT(!chmod(q, 0755) && nm_conf_write(root, w) == NM_OK && nm_conf_remove(root, w) == 1);
+    /* conf.d is a link to another folder: refused, and nothing appears there */
+    snprintf(cmd, sizeof cmd, "%s/etc/NetworkManager/conf.d.real", root);
+    NT(!rename(q, cmd) && !symlink(cmd, q));
+    NT(nm_conf_write(root, w) == NM_E_DIR && nm_conf_ours(root, "enp1s0") == NM_E_DIR && nm_conf_remove(root, "enp1s0") == NM_E_DIR);
+    snprintf(p, sizeof p, "%s/00-lordos-wlp0s20f3.conf", cmd);
+    NT(access(p, F_OK) != 0);
+    NT(!unlink(q) && !rename(cmd, q));
+    /* NetworkManager's own folder is a link, or writable by others */
+    snprintf(q, sizeof q, "%s/etc/NetworkManager", root);
+    NT(!chmod(q, 0757) && nm_conf_write(root, w) == NM_E_DIR && !nm_installed(root) && !chmod(q, 0755));
+    snprintf(cmd, sizeof cmd, "%s/etc/NM.real", root);
+    NT(!rename(q, cmd) && !symlink(cmd, q) && nm_conf_write(root, w) == NM_E_DIR && !nm_installed(root));
+    NT(!unlink(q) && !rename(cmd, q) && nm_conf_write(root, w) == NM_OK);
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    if (system(cmd)) bad++;
+    printf("nmtake: %s\n", bad ? "BAD" : "ok");
+    return bad;
+}
+
 static void print_json(const char *what, char *j) {
     printf("%s: %s\n", what, j ? j : "(error)");
     free(j);
@@ -626,6 +726,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "crypto")) return test_crypto() ? 1 : 0;
     if (!strcmp(argv[1], "errors")) return test_errors() ? 1 : 0;
     if (!strcmp(argv[1], "managers")) return test_managers() ? 1 : 0;
+    if (!strcmp(argv[1], "nmtake")) return test_nmtake() ? 1 : 0;
     if (!strcmp(argv[1], "ifwatch")) return test_ifwatch() ? 1 : 0;
     if (!strcmp(argv[1], "wake")) return test_wake() ? 1 : 0;
     if (!strcmp(argv[1], "wifi-saved")) return test_wifi_saved() ? 1 : 0;

@@ -15,6 +15,7 @@
   "method": "Sanidi",
   "more": "Bila waya na VPN",
   "needAdmin": "Kubadilisha usanidi kunahitaji akaunti ya msimamizi.",
+  "nmHolds": "Kiolesura hiki kinasimamiwa na NetworkManager. Huenda ilisakinishwa pamoja na programu nyingine na ikachukua mtandao. Ukikikabidhi kwa LordOS, NetworkManager inaambiwa iache kiolesura hiki: fanya hivyo tu ikiwa si muunganisho unaotumia kusimamia kompyuta hii ukiwa mbali.",
   "off": "Imezimwa",
   "static": "Kwa mkono",
   "status.connected": "Imeunganishwa",

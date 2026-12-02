@@ -15,6 +15,7 @@
   "method": "구성 방법",
   "more": "무선 및 VPN",
   "needAdmin": "구성을 변경하려면 관리자 계정이 필요합니다.",
+  "nmHolds": "이 인터페이스는 NetworkManager가 관리합니다. 다른 앱과 함께 설치되어 네트워크를 넘겨받았을 가능성이 큽니다. LordOS에 넘기면 NetworkManager에 이 인터페이스를 건드리지 말라고 지시합니다. 이 컴퓨터를 원격으로 관리할 때 쓰는 연결이 아닌 경우에만 진행하세요.",
   "off": "끔",
   "static": "수동",
   "status.connected": "연결됨",

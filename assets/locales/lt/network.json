@@ -15,6 +15,7 @@
   "method": "Konfigūruoti",
   "more": "Belaidis ryšys ir VPN",
   "needAdmin": "Konfigūracijai keisti reikia administratoriaus paskyros.",
+  "nmHolds": "Šią sąsają valdo NetworkManager. Tikriausiai jis buvo įdiegtas kartu su kita programa ir perėmė tinklą. Jei perduosite ją LordOS, NetworkManager bus nurodyta šios sąsajos nebeliesti: darykite tai tik tada, jei tai nėra ryšys, kuriuo nuotoliniu būdu valdote šį kompiuterį.",
   "off": "Išjungta",
   "static": "Rankinė",
   "status.connected": "Prijungta",

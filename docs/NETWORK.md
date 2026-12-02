@@ -173,7 +173,7 @@ enabled. `lordos.service` now has `DelegateSubgroup=supervisor`.
 | Static IP | address/prefix, gateway and DNS | ✅ |
 | DNS | With systemd-resolved: `resolvectl` per interface. Without resolved: `/etc/resolv.conf`. | ✅ resolved |
 | Coexistence with systemd-networkd | System interfaces are shown but not touched. `net-manage` hands them to LordOS and `net-unmanage` gives them back. | ✅ with a test interface |
-| Coexistence with NetworkManager | Interfaces with `managed=true` in `/run/NetworkManager/devices/<ifindex>` (read without D-Bus) are system interfaces too: lord-netd doesn't start DHCP or wpa_supplicant on them. `net-manage` only knows how to take them from systemd-networkd. | ✅ code; found on a Raspberry Pi OS board (2026-10-18), where lord-netd had started a second DHCP client and wpa_supplicant |
+| Coexistence with NetworkManager | Interfaces with `managed=true` in `/run/NetworkManager/devices/<ifindex>` (read without D-Bus) are system interfaces too: lord-netd doesn't start DHCP or wpa_supplicant on them. `net-manage` takes one from NetworkManager too (since 0.8.9.6.4, issue #325): it writes `/etc/NetworkManager/conf.d/00-lordos-<if>.conf` (`managed=0` for that one interface) and runs `nmcli general reload conf`; see "Taking an interface from NetworkManager" below. | ✅ code; found on a Raspberry Pi OS board (2026-10-18), where lord-netd had started a second DHCP client and wpa_supplicant |
 | Wi-Fi WPA2-Personal and open networks | wpa_supplicant (Debian) through its control socket. The PSK is computed with PBKDF2. | ✅ scan, wrong key, connection and DHCP, reconnection on restart, forget (with mac80211_hwsim + hostapd); on real laptops Broadcom BCM43602, Intel 3165 and Intel 8265 ([HARDWARE-REPORT.md](HARDWARE-REPORT.md)) |
 | Wi-Fi WPA3 (SAE) | `sae_password` and `key_mgmt WPA-PSK SAE` | ⚠️ untested: the test hostapd is WPA2 |
 | Hidden Wi-Fi networks (since 0.8.9.6.3) | `scan_ssid=1` on every network; Settings → Wi-Fi → Join hidden network… sends `net-wifi-connect` with `hidden security=…` | ⚠️ argument parsing and the key for each security tested (`net-test wifi-hidden`, `wifi_model_test.mjs`); not yet joined against a hidden access point |
@@ -226,6 +226,41 @@ names, never arguments.
 | ![cc](control-center-network.png) | |
 | Control Center: network and active VPNs | |
 
+## Taking an interface from NetworkManager
+
+A computer installed from the ISO has no NetworkManager, and no LordOS package depends on it. It arrives with another
+package (`apt install` takes Recommends, and `network-manager` is one for several desktop apps), starts, and takes
+every device it sees: the Wi-Fi card LordOS was configuring becomes "managed by the system" and stays so across
+restarts (issue #325). Settings → Network says so on that interface's page and offers **Hand over to LordOS**; nothing
+is taken without that click.
+
+What `net-manage` does then, as root (`server/src/net/nmtake.c`, `actions.c` `release_networkmanager`; the widening
+the maintainer approved on 2026-12-02):
+
+1. The interface name is the one the action already validated (`valid_ifname`: letters, digits, `-`, `_`, `.`; under
+   16 bytes; it exists).
+2. It writes exactly `/etc/NetworkManager/conf.d/00-lordos-<if>.conf`, with a fixed text:
+
+   ```
+   # LordOS manages this interface (net-manage). Remove this file to give it back to NetworkManager.
+   [device-lordos-<if>]
+   match-device=interface-name:<if>
+   managed=0
+   ```
+
+   `/etc/NetworkManager` and `conf.d` are opened one after the other without following a link and must be root's and
+   writable by nobody else; the file is made beside itself (`O_EXCL`, `O_NOFOLLOW`, 0644) and renamed in. A file of
+   that name that isn't exactly this text (or is a link or a folder) is never overwritten: the action fails with
+   `sys.writeFailed`. Without `nmcli` or NetworkManager's folder it answers `net.heldNetworkManager` (the manual steps).
+3. It runs `/usr/bin/nmcli --wait 5 general reload conf` (fixed arguments, a clean environment) and waits up to three
+   seconds for NetworkManager to let go. Only if it still holds the device: `/usr/bin/nmcli --wait 5 device set <if>
+   managed no`. No other `nmcli` command exists in LordOS.
+4. Still NetworkManager's: the file is removed again, the configuration reloaded, and the answer is `net.stillSystem`.
+   Otherwise LordOS configures the interface as in any hand-over (its saved configuration, or DHCP).
+
+`net-unmanage` removes that file only when it is exactly ours and reloads NetworkManager's configuration. A device
+that needed step 3's second command comes back to NetworkManager when NetworkManager next starts.
+
 ## JS API: `lord.net` (read-only, without root)
 
 | Call | Returns |
@@ -260,7 +295,7 @@ replies carry only data (a count, a public key).
 | `net-restore` | — | anyone | With `lord-netd`, it runs it by itself at boot; the one each session sends answers `OK net.restoreSystem`. Without `lord-netd` (development) the first session applies it, noted in `/run/lordos/net-owner` while alive. It applies the configs in `/etc/lordos/net/if`, and free physical interfaces without a config go through DHCP (with Wi-Fi: wpa_supplicant plus the saved networks). `OK net.restored count=<n>` |
 | `net-up` / `net-down` | `if` | admin | `net-down` also stops its DHCP/wpa |
 | `net-config` | `if\nmethod=dhcp\|static\|off\naddress=ip/n\n…gateway=ip\ndns=ip…` | admin | Saves and applies. Rejects system interfaces. |
-| `net-manage` / `net-unmanage` | `if` | admin | Writes and deletes `/etc/systemd/network/00-lordos-<if>.network` (`Unmanaged=yes`) and runs `networkctl reload`. |
+| `net-manage` / `net-unmanage` | `if` | admin | From systemd-networkd: writes and deletes `/etc/systemd/network/00-lordos-<if>.network` (`Unmanaged=yes`) and runs `networkctl reload`. From NetworkManager: writes and deletes `/etc/NetworkManager/conf.d/00-lordos-<if>.conf` and runs `nmcli --wait 5 general reload conf` (and, only if the device is still NetworkManager's, `nmcli --wait 5 device set <if> managed no`). ifupdown: refused with `net.heldIfupdown`, which says what to edit. |
 | `net-wifi-scan` | `if` | anyone | One `LOG` per network with `{ ssid, bssid, freq, signal, security: open\|wep\|wpa\|wpa2\|wpa2/wpa3\|wpa3\|enterprise, known, current }`, then `OK <n>` (≈3–10 s). `current` (0.8.8.10, GitHub #167): the network the interface is joined to, from wpa_supplicant's `STATUS` (`wpa_state=COMPLETED` and its `ssid=`, `wifi_status_ssid`, tested by `net-test wifi-status`); one the scan missed is listed anyway with `SIGNAL_POLL`'s level. Read only: the same action, no new argument |
 | `net-wifi-connect` | `if\nssid\npassword` (empty if open)`[\noptions]` | anyone | `OK wifi.connecting ssid=<ssid>`. The optional fourth line (since 0.8.9.6.3; `wifi_parse_opts`, `net-test wifi-hidden`) is space-separated words from a closed list, each at most once and at most 63 bytes in all: `hidden` (saved with `"hidden": true`) and `security=open\|wpa2\|wpa3\|wpa2-wpa3` (the password must fit it, `wifi_key_mgmt`/`wifi_pass_ok`: none for open, 8–63 bytes for wpa2 and wpa2-wpa3, 8–128 for wpa3; wpa2 and wpa3 are pinned in the `.key` as `sec=`); anything else is `admin.invalidArgument`. `security=open` with no password saves the network again as open (the person chose None) instead of keeping a saved key. The result arrives as an EVENT. An empty password for a network saved with a password or a derived key joins it with the saved one and leaves its files as they are (a click on a saved network in Settings; GitHub #124, 0.8.8.8). A network an earlier version had already saved again as open can't be repaired that way, so Settings asks for the password when a network saved as open shows up as secured in the scan, and joining with it saves it again. |
 | `net-wifi-disconnect` | `if` | anyone | |
@@ -418,7 +453,7 @@ daemon <process> exit <code>   (end of "if:<if>", "wpa:<if>", "vpn:<name>")
 
 - **Nothing from the user goes to a shell or as a free-form argument.**
   - IPs, prefixes, interface names, SSIDs and keys are validated in `actions.c`.
-  - Programs have fixed paths: `/usr/sbin/wpa_supplicant`, `/usr/sbin/openvpn`, `/usr/lib/ipsec/charon`, `/usr/sbin/pppd`, `/usr/sbin/pptp`, `/usr/sbin/openconnect`, `/usr/bin/openfortivpn`, `/usr/bin/resolvectl` and `/usr/bin/networkctl`.
+  - Programs have fixed paths: `/usr/sbin/wpa_supplicant`, `/usr/sbin/openvpn`, `/usr/lib/ipsec/charon`, `/usr/sbin/pppd`, `/usr/sbin/pptp`, `/usr/sbin/openconnect`, `/usr/bin/openfortivpn`, `/usr/bin/resolvectl`, `/usr/bin/networkctl` and `/usr/bin/nmcli` (two fixed command lines, only in `net-manage` / `net-unmanage`).
   - No password goes on the command line. They go over VICI (IPsec), in 0600 files (pppd, openfortivpn) or through stdin (openconnect).
 - **wpa_supplicant.**
   - We write its config and it only has the control socket.
@@ -608,5 +643,6 @@ Already there: `openssl` (test PKI), systemd-networkd, systemd-resolved and the 
 - **VPN at boot:** a per-VPN "connect automatically" option. Today interfaces, Wi-Fi and the VPNs that were up before a `lord-netd` restart are restored, but not those from before a shutdown.
 - **After waking from sleep:** confirm on a radio that loses its association while asleep (issue #14) that the check notices it and that re-associating, or turning the card off and on, brings it back.
 - **Test `lord-netd` with a real physical NIC and Wi-Fi** on a system installed from the ISO (on VM 119 it was tested with a veth and `lord-sessiond` installed like the `.deb`).
-- **ifupdown and NetworkManager:** their interfaces show up as system ones and `net-manage` can't take them: it answers at once with `net.heldIfupdown` or `net.heldNetworkManager`, which say what the person can do (issue #325), and Settings shows that text instead of the button. Taking them over would mean writing their own configuration (`/etc/network/interfaces`, `/etc/NetworkManager/conf.d`) and telling NetworkManager to reload: a wider root action that needs the maintainer's approval.
+- **ifupdown:** its interfaces show up as system ones and `net-manage` can't take them (it would mean editing `/etc/network/interfaces`): it answers at once with `net.heldIfupdown`, which says what the person can do, and Settings shows that text instead of the button.
+- **NetworkManager, not tested against a real one:** the take-over (below) is covered by unit tests of the file and the state; `nmcli`'s two command lines have not run against a live NetworkManager yet.
 - **A computer installed from the ISO** has none of the three managers and no LordOS package depends on one. An interface LordOS configured falls to "managed by the system" there only when another package installs one (for example `apt install` of an app that Recommends `network-manager`, which then takes every device it sees).

@@ -358,5 +358,8 @@ export function normView(v) {
 const IF_MANAGERS = { networkd: 'systemd-networkd', networkmanager: 'NetworkManager', ifupdown: 'ifupdown' };
 export const ifManagerName = (i) => (i && Object.hasOwn(IF_MANAGERS, String(i.manager)) ? IF_MANAGERS[i.manager] : IF_MANAGERS.networkd);
 // The error code (errors.net.<code>) that says LordOS can't take the interface from its manager, or '' when the
-// hand-over can work: net-manage only knows how to make systemd-networkd let go.
-export const ifHeldBy = (i) => (i && i.manager === 'networkmanager' ? 'heldNetworkManager' : i && i.manager === 'ifupdown' ? 'heldIfupdown' : '');
+// hand-over can work: net-manage makes systemd-networkd and NetworkManager let go; ifupdown's is the person's to edit.
+export const ifHeldBy = (i) => (i && i.manager === 'ifupdown' ? 'heldIfupdown' : '');
+// The text key (network.<key>) under the hand-over button: NetworkManager on a LordOS system got there with another
+// package, which the pane says before the person hands the interface over.
+export const ifManagedHint = (i) => (i && i.manager === 'networkmanager' ? 'nmHolds' : 'systemManaged');

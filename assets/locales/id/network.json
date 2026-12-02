@@ -15,6 +15,7 @@
   "method": "Konfigurasi",
   "more": "Nirkabel & VPN",
   "needAdmin": "Mengubah konfigurasi memerlukan akun administrator.",
+  "nmHolds": "Antarmuka ini dikelola oleh NetworkManager. Kemungkinan besar ia terpasang bersama aplikasi lain dan mengambil alih jaringan. Jika Anda menyerahkannya ke LordOS, NetworkManager diperintahkan untuk membiarkan antarmuka ini: lakukan hanya jika ini bukan koneksi yang Anda pakai untuk mengelola komputer ini dari jarak jauh.",
   "off": "Mati",
   "static": "Manual",
   "status.connected": "Terhubung",

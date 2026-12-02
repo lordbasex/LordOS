@@ -15,6 +15,7 @@
   "method": "Konfigurera",
   "more": "Trådlöst och VPN",
   "needAdmin": "Det krävs ett administratörskonto för att ändra konfigurationen.",
+  "nmHolds": "Det här gränssnittet hanteras av NetworkManager. Det installerades troligen tillsammans med en annan app och tog över nätverket. Om du lämnar över det till LordOS blir NetworkManager tillsagd att lämna gränssnittet i fred: gör det bara om det inte är anslutningen du använder för att fjärradministrera den här datorn.",
   "off": "Av",
   "static": "Manuellt",
   "status.connected": "Ansluten",

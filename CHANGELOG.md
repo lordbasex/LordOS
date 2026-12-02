@@ -928,18 +928,27 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
     request only).
   No new admin action; `vm-kvm` and `vm-enable` are unchanged. Tests: `vm_model_test.mjs` (the gate, what Create needs,
   the app's wiring), `vm-test` (the two answers) and `mkdeb_optional_test.sh` (the Depends, by vm-enable's own names).
-- **Settings → Network says who manages an interface, and the hand-over no longer fails in silence** (#325). An
-  interface that another network manager configures was shown as "managed by the system (systemd-networkd or
+- **Settings → Network says who manages an interface, and "Hand over to LordOS" takes one from NetworkManager** (#325).
+  An interface that another network manager configures was shown as "managed by the system (systemd-networkd or
   ifupdown)" whoever it was, and "Hand over to LordOS" only knew how to take one from systemd-networkd: for
   NetworkManager or ifupdown it wrote networkd's file anyway, waited three seconds and answered "still managed by the
-  system (ifupdown?)". Now lord-netd tells which one holds it (`net/state.c` `net_system_manager`: systemd-networkd,
-  NetworkManager or ifupdown; the interface's state carries `manager`), every refusal names it, and the Network pane
-  shows the hand-over button only where it can work. For NetworkManager and ifupdown it says at once that LordOS can't
-  take the interface from them and what to do (remove the `network-manager` package, or the interface's lines in
-  `/etc/network/interfaces`, and restart). A computer installed from the ISO has none of the three, and no LordOS
-  package brings one: an interface changes hands there when another package installs one of them (apt in a terminal
-  takes Recommends; `network-manager` is one for several desktop apps). New test `net-test managers`, from fixture
-  files of the three managers.
+  system (ifupdown?)". Now:
+  - lord-netd tells which one holds it (`net/state.c` `net_system_manager`: systemd-networkd, NetworkManager or
+    ifupdown; the interface's state carries `manager`) and every refusal names it.
+  - **From NetworkManager** (a widening of the root action `net-manage` approved by the maintainer on 2026-12-02;
+    `net/nmtake.c`, docs/NETWORK.md "Taking an interface from NetworkManager"): the action writes exactly
+    `/etc/NetworkManager/conf.d/00-lordos-<if>.conf` (a fixed text, `managed=0` for that one interface; the folders
+    must be root's, never a link; a file of that name that isn't ours is never overwritten) and runs
+    `nmcli --wait 5 general reload conf`, then `nmcli --wait 5 device set <if> managed no` only if the device is still
+    NetworkManager's. Then LordOS configures the interface. `net-unmanage` removes only that file. The pane says, before
+    the click, that NetworkManager most likely arrived with another app; nothing is taken without the click.
+  - **From ifupdown** the hand-over is still not possible: the pane shows what to do (the interface's lines in
+    `/etc/network/interfaces`) instead of a button that could only fail.
+  - A computer installed from the ISO has none of the three, and no LordOS package brings one: an interface changes
+    hands there when another package installs one of them (apt in a terminal takes Recommends; `network-manager` is one
+    for several desktop apps).
+  - Tests: `net-test managers` (fixture files of the three managers) and `net-test nmtake` (the file's name and text,
+    hostile names, a linked or shared `conf.d`, our own file, someone else's). Not tested against a live NetworkManager.
 
 - **Mail compose: the address you typed is the one the message goes to, and a chip never hides the real address**
   (found by the Hands QA of 0.8.9.6.4~ws206: a test message addressed to the maintainer's own mailbox went to another

@@ -15,6 +15,7 @@
   "method": "Configurer",
   "more": "Sans fil et VPN",
   "needAdmin": "Modifier la configuration nécessite un compte administrateur.",
+  "nmHolds": "Cette interface est gérée par NetworkManager. Il a probablement été installé avec une autre application et a pris le contrôle du réseau. Si vous la confiez à LordOS, NetworkManager reçoit l’instruction de ne plus s’en occuper : ne le faites que si ce n’est pas la connexion qui vous sert à administrer cet ordinateur à distance.",
   "off": "Désactivé",
   "static": "Manuel",
   "status.connected": "Connecté",

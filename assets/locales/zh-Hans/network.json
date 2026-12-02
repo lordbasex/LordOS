@@ -15,6 +15,7 @@
   "method": "配置方式",
   "more": "无线与 VPN",
   "needAdmin": "更改配置需要管理员账户。",
+  "nmHolds": "此接口由 NetworkManager 管理。它很可能是随其他应用一起安装的，并接管了网络。如果交给 LordOS 管理，系统会让 NetworkManager 不再处理此接口：仅当它不是你用来远程管理这台电脑的连接时才这样做。",
   "off": "关闭",
   "static": "手动",
   "status.connected": "已连接",

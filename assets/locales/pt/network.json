@@ -15,6 +15,7 @@
   "method": "Configurar",
   "more": "Sem fio e VPN",
   "needAdmin": "Para alterar a configuração é preciso um usuário administrador.",
+  "nmHolds": "Esta interface é gerenciada pelo NetworkManager. Provavelmente ele foi instalado junto com outro app e assumiu a rede. Se você passá-la para o LordOS, o NetworkManager é instruído a deixar esta interface: só faça isso se não for a conexão que você usa para administrar este computador remotamente.",
   "off": "Desligada",
   "static": "Manual",
   "status.connected": "Conectada",

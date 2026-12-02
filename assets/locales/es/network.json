@@ -15,6 +15,7 @@
   "method": "Configurar",
   "more": "Inalámbrica y VPN",
   "needAdmin": "Para cambiar la configuración hace falta un usuario administrador.",
+  "nmHolds": "A esta interfaz la maneja NetworkManager. Lo más probable es que se haya instalado junto con otra app y haya tomado la red. Si la pasás a LordOS, se le indica a NetworkManager que deje esta interfaz: hacelo solo si no es la conexión con la que administrás este equipo a distancia.",
   "off": "Apagada",
   "static": "Manual",
   "status.connected": "Conectada",

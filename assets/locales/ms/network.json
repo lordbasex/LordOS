@@ -15,6 +15,7 @@
   "method": "Konfigurasikan",
   "more": "Wayarles & VPN",
   "needAdmin": "Menukar konfigurasi memerlukan akaun pentadbir.",
+  "nmHolds": "Antara muka ini diuruskan oleh NetworkManager. Kemungkinan besar ia dipasang bersama aplikasi lain dan mengambil alih rangkaian. Jika anda menyerahkannya kepada LordOS, NetworkManager diarahkan supaya membiarkan antara muka ini: lakukan hanya jika ini bukan sambungan yang anda gunakan untuk mengurus komputer ini dari jauh.",
   "off": "Mati",
   "static": "Manual",
   "status.connected": "Disambungkan",

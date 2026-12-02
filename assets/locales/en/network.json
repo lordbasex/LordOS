@@ -15,6 +15,7 @@
   "method": "Configure",
   "more": "Wireless & VPN",
   "needAdmin": "Changing the configuration needs an administrator account.",
+  "nmHolds": "NetworkManager manages this interface. It was probably installed together with another app and took over the network. If you hand it over to LordOS, NetworkManager is told to leave this interface alone: only do this if it is not the connection you use to manage this computer remotely.",
   "off": "Off",
   "static": "Manual",
   "status.connected": "Connected",

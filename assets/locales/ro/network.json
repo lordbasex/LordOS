@@ -15,6 +15,7 @@
   "method": "Configurare",
   "more": "Wireless și VPN",
   "needAdmin": "Pentru a schimba configurația este nevoie de un cont de administrator.",
+  "nmHolds": "Această interfață este gestionată de NetworkManager. Probabil a fost instalat împreună cu altă aplicație și a preluat rețeaua. Dacă o predați către LordOS, lui NetworkManager i se spune să lase această interfață: faceți asta numai dacă nu este conexiunea prin care administrați acest computer de la distanță.",
   "off": "Dezactivat",
   "static": "Manual",
   "status.connected": "Conectat",

@@ -15,6 +15,7 @@
   "method": "Configura",
   "more": "Sense fil i VPN",
   "needAdmin": "Per canviar la configuració cal un compte d’administrador.",
+  "nmHolds": "Aquesta interfície la gestiona NetworkManager. Probablement es va instal·lar juntament amb una altra app i va prendre el control de la xarxa. Si la passes a LordOS, s’indica a NetworkManager que deixi aquesta interfície: fes-ho només si no és la connexió amb què administres aquest ordinador a distància.",
   "off": "Desactivada",
   "static": "Manual",
   "status.connected": "Connectada",

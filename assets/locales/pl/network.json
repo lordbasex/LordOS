@@ -15,6 +15,7 @@
   "method": "Konfiguracja",
   "more": "Sieć bezprzewodowa i VPN",
   "needAdmin": "Zmiana konfiguracji wymaga konta administratora.",
+  "nmHolds": "Tym interfejsem zarządza NetworkManager. Prawdopodobnie został zainstalowany razem z inną aplikacją i przejął sieć. Jeśli przekażesz go LordOS, NetworkManager dostanie polecenie, by zostawił ten interfejs: zrób to tylko wtedy, gdy nie jest to połączenie, przez które zdalnie zarządzasz tym komputerem.",
   "off": "Wyłączony",
   "static": "Ręcznie",
   "status.connected": "Połączono",
