@@ -21,7 +21,7 @@
   "status.noAddress": "Ingen adress",
   "status.noCable": "Kabeln är urkopplad",
   "status.off": "Av",
-  "systemManaged": "Hanteras av systemet (systemd-networkd). LordOS visar det men ändrar det inte. Om du överlåter det till LordOS slutar systemet att konfigurera det: gör bara det om det inte är anslutningen du använder för att fjärrhantera den här datorn.",
+  "systemManaged": "Hanteras av systemet ({manager}). LordOS visar det men ändrar det inte. Om du överlåter det till LordOS slutar systemet att konfigurera det: gör bara det om det inte är anslutningen du använder för att fjärrhantera den här datorn.",
   "traffic": "Trafik",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

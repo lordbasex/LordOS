@@ -4,6 +4,7 @@
 #include "netpriv.h"
 #include "../errcode.h"
 
+#include <limits.h>
 #include <net/if.h>                 /* before the linux/ ones */
 
 #include <arpa/inet.h>
@@ -29,9 +30,11 @@
  * it appears in /etc/network/interfaces (ifupdown). networkd's state format isn't
  * public, but it has been stable for years; if it changes, the interface shows as free and
  * nothing bad happens (LordOS only touches it if the user configures it). */
-static int networkd_manages(int ifindex) {
-    char path[64], line[128];
-    snprintf(path, sizeof path, "/run/systemd/netif/links/%d", ifindex);
+/* The three readers take a root to look under ("" on the real system): tests/net_test.c "managers" gives them a folder
+ * of fixture files (issue #325: which manager holds an interface must be told, not guessed). */
+static int networkd_manages(const char *root, int ifindex) {
+    char path[PATH_MAX], line[128];
+    snprintf(path, sizeof path, "%s/run/systemd/netif/links/%d", root, ifindex);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     int managed = 0;
@@ -44,8 +47,10 @@ static int networkd_manages(int ifindex) {
     return managed;
 }
 
-static int ifupdown_manages_file(const char *path, const char *ifname, int depth) {
-    FILE *f = fopen(path, "r");
+static int ifupdown_manages_file(const char *root, const char *path, const char *ifname, int depth) {
+    char full[PATH_MAX];
+    snprintf(full, sizeof full, "%s%s", root, path);
+    FILE *f = fopen(full, "r");
     if (!f) return 0;
     char line[256];
     int found = 0;
@@ -54,13 +59,15 @@ static int ifupdown_manages_file(const char *path, const char *ifname, int depth
         if (sscanf(line, "%31s %63s", w1, w2) != 2) continue;
         if ((!strcmp(w1, "iface") || !strcmp(w1, "auto") || !strcmp(w1, "allow-hotplug")) && !strcmp(w2, ifname)) found = 1;
         if (!strcmp(w1, "source-directory") && depth == 0 && !strcmp(w2, "/etc/network/interfaces.d")) {
-            DIR *d = opendir(w2);
+            char dir[PATH_MAX];
+            snprintf(dir, sizeof dir, "%s%s", root, w2);
+            DIR *d = opendir(dir);
             struct dirent *e;
             while (d && !found && (e = readdir(d))) {
                 if (e->d_name[0] == '.') continue;
                 char p[340];
                 snprintf(p, sizeof p, "%s/%s", w2, e->d_name);
-                found = ifupdown_manages_file(p, ifname, 1);
+                found = ifupdown_manages_file(root, p, ifname, 1);
             }
             if (d) closedir(d);
         }
@@ -72,9 +79,9 @@ static int ifupdown_manages_file(const char *path, const char *ifname, int depth
 /* NetworkManager (Raspberry Pi OS, most desktop distributions, netplan with renderer NetworkManager)
  * writes one keyfile per device under /run/NetworkManager/devices/<ifindex> with "managed=true" while it
  * drives it. Read without D-Bus; if NetworkManager isn't running the folder is gone (it lives in /run). */
-static int networkmanager_manages(int ifindex) {
-    char path[64], line[128];
-    snprintf(path, sizeof path, "/run/NetworkManager/devices/%d", ifindex);
+static int networkmanager_manages(const char *root, int ifindex) {
+    char path[PATH_MAX], line[128];
+    snprintf(path, sizeof path, "%s/run/NetworkManager/devices/%d", root, ifindex);
     FILE *f = fopen(path, "r");
     if (!f) return 0;
     int managed = 0;
@@ -86,16 +93,35 @@ static int networkmanager_manages(int ifindex) {
     return managed;
 }
 
-int managed_by_system(const char *ifname) {
-    if (!strcmp(ifname, "lo")) return 1;
-    int idx = (int)if_nametoindex(ifname);
-    if (idx && networkd_manages(idx)) return 1;
-    if (idx && networkmanager_manages(idx)) return 1;
+/* Who configures the interface, looking under root: NET_MGR_*. An interface is LordOS's to configure only at
+ * NET_MGR_NONE. */
+int net_system_manager_at(const char *root, int ifindex, const char *ifname) {
+    if (!root || strlen(root) > PATH_MAX - 128) return NET_MGR_NONE;
+    if (!strcmp(ifname, "lo")) return NET_MGR_LOOPBACK;
+    if (ifindex && networkd_manages(root, ifindex)) return NET_MGR_NETWORKD;
+    if (ifindex && networkmanager_manages(root, ifindex)) return NET_MGR_NETWORKMANAGER;
     /* /etc/network/interfaces only counts if ifupdown is installed (live-boot writes that
      * file even without ifupdown: the interface would be left with nobody configuring it) */
-    if (access("/sbin/ifup", X_OK) && access("/usr/sbin/ifup", X_OK)) return 0;
-    return ifupdown_manages_file("/etc/network/interfaces", ifname, 0);
+    char a[PATH_MAX], b[PATH_MAX];
+    snprintf(a, sizeof a, "%s/sbin/ifup", root);
+    snprintf(b, sizeof b, "%s/usr/sbin/ifup", root);
+    if (access(a, X_OK) && access(b, X_OK)) return NET_MGR_NONE;
+    return ifupdown_manages_file(root, "/etc/network/interfaces", ifname, 0) ? NET_MGR_IFUPDOWN : NET_MGR_NONE;
 }
+
+int net_system_manager(const char *ifname) { return net_system_manager_at("", (int)if_nametoindex(ifname), ifname); }
+
+/* The manager's own name, as its documentation writes it (a proper noun, shown as it is in every language), and a
+ * closed word for the state the shell reads. */
+const char *net_manager_name(int m) {
+    return m == NET_MGR_NETWORKD ? "systemd-networkd" : m == NET_MGR_NETWORKMANAGER ? "NetworkManager" : m == NET_MGR_IFUPDOWN ? "ifupdown" : "";
+}
+const char *net_manager_word(int m) {
+    return m == NET_MGR_NETWORKD ? "networkd" : m == NET_MGR_NETWORKMANAGER ? "networkmanager" : m == NET_MGR_IFUPDOWN ? "ifupdown" :
+           m == NET_MGR_LOOPBACK ? "loopback" : "";
+}
+
+int managed_by_system(const char *ifname) { return net_system_manager(ifname) != NET_MGR_NONE; }
 
 int resolved_active(void) {
     char buf[64];
@@ -346,7 +372,8 @@ char *net_interfaces_json(void) {
         const char *type = link_type(k);
         char conf[128];
         snprintf(conf, sizeof conf, NET_IF_DIR "/%s.conf", k->name);
-        const char *managed = managed_by_system(k->name) ? "system" : access(conf, F_OK) == 0 ? "lordos" : "none";
+        int mgr = net_system_manager(k->name);
+        const char *managed = mgr != NET_MGR_NONE ? "system" : access(conf, F_OK) == 0 ? "lordos" : "none";
         if (!strcmp(type, "wireguard") || !strcmp(type, "tun")) {
             /* those of LordOS's VPNs */
             char meta[128];
@@ -362,6 +389,7 @@ char *net_interfaces_json(void) {
         buf_printf(&b, ",\"up\":%s,\"carrier\":%s,\"operstate\":\"%s\",\"mac\":\"%s\",\"mtu\":%d,\"master\":",
                    (k->flags & IFF_UP) ? "true" : "false", (k->flags & IFF_LOWER_UP) ? "true" : "false", k->oper, k->mac, k->mtu);
         buf_json_str(&b, master);
+        buf_printf(&b, ",\"manager\":\"%s\"", net_manager_word(mgr));        /* who holds a "system" one (#325) */
         buf_printf(&b, ",\"managed\":\"%s\",\"rxBytes\":%llu,\"txBytes\":%llu,\"rxPackets\":%llu,\"txPackets\":%llu,\"rxErrors\":%llu,\"txErrors\":%llu,\"addresses\":[",
                    managed, (unsigned long long)k->st.rx_bytes, (unsigned long long)k->st.tx_bytes,
                    (unsigned long long)k->st.rx_packets, (unsigned long long)k->st.tx_packets,

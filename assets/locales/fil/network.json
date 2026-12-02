@@ -21,7 +21,7 @@
   "status.noAddress": "Walang address",
   "status.noCable": "Nakatanggal ang cable",
   "status.off": "Naka-off",
-  "systemManaged": "Pinamamahalaan ng system (systemd-networkd). Ipinapakita ito ng LordOS pero hindi binabago. Kung ipapaubaya mo ito sa LordOS, titigil ang system sa pag-configure nito: gawin lang ito kung hindi ito ang koneksyong ginagamit mo para pamahalaan ang computer na ito nang remote.",
+  "systemManaged": "Pinamamahalaan ng system ({manager}). Ipinapakita ito ng LordOS pero hindi binabago. Kung ipapaubaya mo ito sa LordOS, titigil ang system sa pag-configure nito: gawin lang ito kung hindi ito ang koneksyong ginagamit mo para pamahalaan ang computer na ito nang remote.",
   "traffic": "Traffic",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

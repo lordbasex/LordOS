@@ -21,7 +21,7 @@
   "status.noAddress": "Hakuna anwani",
   "status.noCable": "Kebo imechomolewa",
   "status.off": "Imezimwa",
-  "systemManaged": "Kinasimamiwa na mfumo (systemd-networkd). LordOS inakionyesha lakini haikibadilishi. Ukikikabidhi kwa LordOS, mfumo huacha kukisanidi: fanya hivi tu kama si muunganisho unaoutumia kusimamia kompyuta hii ukiwa mbali.",
+  "systemManaged": "Kinasimamiwa na mfumo ({manager}). LordOS inakionyesha lakini haikibadilishi. Ukikikabidhi kwa LordOS, mfumo huacha kukisanidi: fanya hivi tu kama si muunganisho unaoutumia kusimamia kompyuta hii ukiwa mbali.",
   "traffic": "Trafiki",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

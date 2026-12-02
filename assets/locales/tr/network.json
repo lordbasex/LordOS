@@ -21,7 +21,7 @@
   "status.noAddress": "Adres yok",
   "status.noCable": "Kablo takılı değil",
   "status.off": "Kapalı",
-  "systemManaged": "Sistem tarafından yönetiliyor (systemd-networkd). LordOS onu gösterir ama değiştirmez. LordOS’a devrederseniz sistem onu yapılandırmayı bırakır: bunu yalnızca bu bilgisayarı uzaktan yönetmek için kullandığınız bağlantı değilse yapın.",
+  "systemManaged": "Sistem tarafından yönetiliyor ({manager}). LordOS onu gösterir ama değiştirmez. LordOS’a devrederseniz sistem onu yapılandırmayı bırakır: bunu yalnızca bu bilgisayarı uzaktan yönetmek için kullandığınız bağlantı değilse yapın.",
   "traffic": "Trafik",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bağ (bond)",

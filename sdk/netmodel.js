@@ -350,3 +350,13 @@ export function normView(v) {
     sort: SORTS.includes(o.sort) ? o.sort : 'most',
   };
 }
+
+// ---- who manages an interface (Settings → Network; issue #325) ----
+// lord-netd's state says `managed: 'system'` and, since 0.8.9.6.4, `manager`: which of the system's network managers
+// holds it. Their names are proper nouns, the same in every language. An older lord-netd says nothing: systemd-networkd,
+// the only one it could hand over.
+const IF_MANAGERS = { networkd: 'systemd-networkd', networkmanager: 'NetworkManager', ifupdown: 'ifupdown' };
+export const ifManagerName = (i) => (i && Object.hasOwn(IF_MANAGERS, String(i.manager)) ? IF_MANAGERS[i.manager] : IF_MANAGERS.networkd);
+// The error code (errors.net.<code>) that says LordOS can't take the interface from its manager, or '' when the
+// hand-over can work: net-manage only knows how to make systemd-networkd let go.
+export const ifHeldBy = (i) => (i && i.manager === 'networkmanager' ? 'heldNetworkManager' : i && i.manager === 'ifupdown' ? 'heldIfupdown' : '');

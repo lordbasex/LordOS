@@ -21,7 +21,7 @@
   "status.noAddress": "Sense adreça",
   "status.noCable": "Cable desconnectat",
   "status.off": "Desactivada",
-  "systemManaged": "Gestionada pel sistema (systemd-networkd). LordOS la mostra però no la canvia. Si la passes a LordOS, el sistema deixa de configurar-la: fes-ho només si no és la connexió que fas servir per gestionar aquest ordinador en remot.",
+  "systemManaged": "Gestionada pel sistema ({manager}). LordOS la mostra però no la canvia. Si la passes a LordOS, el sistema deixa de configurar-la: fes-ho només si no és la connexió que fas servir per gestionar aquest ordinador en remot.",
   "traffic": "Trànsit",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Agregació",

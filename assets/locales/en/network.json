@@ -21,7 +21,7 @@
   "status.noAddress": "No address",
   "status.noCable": "Cable unplugged",
   "status.off": "Off",
-  "systemManaged": "Managed by the system (systemd-networkd). LordOS shows it but does not change it. If you hand it over to LordOS, the system stops configuring it: only do this if it is not the connection you use to manage this computer remotely.",
+  "systemManaged": "Managed by the system ({manager}). LordOS shows it but does not change it. If you hand it over to LordOS, the system stops configuring it: only do this if it is not the connection you use to manage this computer remotely.",
   "traffic": "Traffic",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

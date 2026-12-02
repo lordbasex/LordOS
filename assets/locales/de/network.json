@@ -21,7 +21,7 @@
   "status.noAddress": "Keine Adresse",
   "status.noCable": "Kabel nicht eingesteckt",
   "status.off": "Aus",
-  "systemManaged": "Vom System verwaltet (systemd-networkd). LordOS zeigt sie an, ändert sie aber nicht. Wenn du sie an LordOS übergibst, konfiguriert das System sie nicht mehr: Tu das nur, wenn es nicht die Verbindung ist, über die du diesen Computer aus der Ferne verwaltest.",
+  "systemManaged": "Vom System verwaltet ({manager}). LordOS zeigt sie an, ändert sie aber nicht. Wenn du sie an LordOS übergibst, konfiguriert das System sie nicht mehr: Tu das nur, wenn es nicht die Verbindung ist, über die du diesen Computer aus der Ferne verwaltest.",
   "traffic": "Datenverkehr",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bündelung",

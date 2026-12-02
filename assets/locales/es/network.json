@@ -21,7 +21,7 @@
   "status.noAddress": "Sin dirección",
   "status.noCable": "Sin cable",
   "status.off": "Apagada",
-  "systemManaged": "La maneja el sistema (systemd-networkd). LordOS la muestra pero no la cambia. Si la pasás a LordOS, el sistema deja de configurarla: hacelo solo si no es la conexión por la que administrás este equipo a distancia.",
+  "systemManaged": "La maneja el sistema ({manager}). LordOS la muestra pero no la cambia. Si la pasás a LordOS, el sistema deja de configurarla: hacelo solo si no es la conexión por la que administrás este equipo a distancia.",
   "traffic": "Tráfico",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Agregada (bond)",

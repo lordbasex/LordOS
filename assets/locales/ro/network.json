@@ -21,7 +21,7 @@
   "status.noAddress": "Nicio adresă",
   "status.noCable": "Cablu deconectat",
   "status.off": "Dezactivat",
-  "systemManaged": "Gestionată de sistem (systemd-networkd). LordOS o afișează, dar nu o modifică. Dacă o predați către LordOS, sistemul nu o mai configurează: faceți asta doar dacă nu este conexiunea pe care o folosiți pentru a administra acest computer de la distanță.",
+  "systemManaged": "Gestionată de sistem ({manager}). LordOS o afișează, dar nu o modifică. Dacă o predați către LordOS, sistemul nu o mai configurează: faceți asta doar dacă nu este conexiunea pe care o folosiți pentru a administra acest computer de la distanță.",
   "traffic": "Trafic",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Agregare (bond)",

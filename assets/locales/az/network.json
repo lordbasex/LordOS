@@ -21,7 +21,7 @@
   "status.noAddress": "Ünvan yoxdur",
   "status.noCable": "Kabel ayrılıb",
   "status.off": "Söndürülüb",
-  "systemManaged": "Sistem tərəfindən idarə olunur (systemd-networkd). LordOS onu göstərir, lakin dəyişmir. Onu LordOS-a təhvil versəniz, sistem onu konfiqurasiya etməyi dayandırır: bunu yalnız bu kompüteri uzaqdan idarə etmək üçün istifadə etdiyiniz bağlantı deyilsə edin.",
+  "systemManaged": "Sistem tərəfindən idarə olunur ({manager}). LordOS onu göstərir, lakin dəyişmir. Onu LordOS-a təhvil versəniz, sistem onu konfiqurasiya etməyi dayandırır: bunu yalnız bu kompüteri uzaqdan idarə etmək üçün istifadə etdiyiniz bağlantı deyilsə edin.",
   "traffic": "Trafik",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Birləşmə (bond)",

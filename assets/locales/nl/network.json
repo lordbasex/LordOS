@@ -21,7 +21,7 @@
   "status.noAddress": "Geen adres",
   "status.noCable": "Kabel losgekoppeld",
   "status.off": "Uit",
-  "systemManaged": "Beheerd door het systeem (systemd-networkd). LordOS toont hem maar wijzigt hem niet. Als je hem overdraagt aan LordOS, stopt het systeem met het configureren ervan: doe dit alleen als het niet de verbinding is die je gebruikt om deze computer op afstand te beheren.",
+  "systemManaged": "Beheerd door het systeem ({manager}). LordOS toont hem maar wijzigt hem niet. Als je hem overdraagt aan LordOS, stopt het systeem met het configureren ervan: doe dit alleen als het niet de verbinding is die je gebruikt om deze computer op afstand te beheren.",
   "traffic": "Verkeer",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Bond",

@@ -264,6 +264,70 @@ static int test_errors(void) {
     return fails;
 }
 
+/* Who holds an interface (issue #325), from fixture files under a folder of its own: what systemd-networkd,
+ * NetworkManager and ifupdown leave on a real system. The reporter's Wi-Fi card was "managed by the system" on a
+ * computer installed from the ISO, where none of the three is there until something installs one. */
+#define MG(x) do { if (!(x)) { printf("FAIL managers:%d: %s\n", __LINE__, #x); bad++; } } while (0)
+static int mg_write(const char *root, const char *rel, const char *text, int mode) {
+    char p[512], d[512];
+    snprintf(p, sizeof p, "%s%s", root, rel);
+    snprintf(d, sizeof d, "%s", p);
+    for (char *q = d + strlen(root) + 1; *q; q++)
+        if (*q == '/') { *q = 0; mkdir(d, 0755); *q = '/'; }
+    FILE *f = fopen(p, "w");
+    if (!f) return -1;
+    fputs(text, f);
+    fclose(f);
+    return chmod(p, (mode_t)mode);
+}
+static int test_managers(void) {
+    int bad = 0;
+    char root[] = "/tmp/lordos-net-managers-XXXXXX", cmd[128];
+    if (!mkdtemp(root)) { printf("FAIL managers: no temp folder\n"); return 1; }
+    const char *w = "wlp0s20f3";
+    /* the ISO's system: nobody else manages anything; lo is never LordOS's */
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+    MG(net_system_manager_at(root, 1, "lo") == NET_MGR_LOOPBACK);
+    /* live-boot's /etc/network/interfaces without ifupdown installed: still nobody */
+    MG(!mg_write(root, "/etc/network/interfaces", "auto lo\niface lo inet loopback\n\nallow-hotplug wlp0s20f3\niface wlp0s20f3 inet dhcp\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+    /* ...and the day a package brings ifupdown in, those lines make it ifupdown's */
+    MG(!mg_write(root, "/usr/sbin/ifup", "", 0755));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    MG(net_system_manager_at(root, 2, "enp1s0") == NET_MGR_NONE);
+    /* a stanza in interfaces.d counts only through source-directory */
+    MG(!mg_write(root, "/etc/network/interfaces", "auto lo\niface lo inet loopback\n", 0644));
+    MG(!mg_write(root, "/etc/network/interfaces.d/wifi", "iface wlp0s20f3 inet dhcp\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NONE);
+    MG(!mg_write(root, "/etc/network/interfaces", "source-directory /etc/network/interfaces.d\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    /* NetworkManager installed later (a Recommends of another package) takes every device it sees */
+    MG(!mg_write(root, "/run/NetworkManager/devices/3", "[device]\nmanaged=true\nnm-owned=false\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NETWORKMANAGER);
+    MG(!mg_write(root, "/run/NetworkManager/devices/3", "[device]\nmanaged=false\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    /* systemd-networkd: configuring or configured is its own; unmanaged, pending and initialized are not */
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "# This is private data. Do not parse.\nADMIN_STATE=configured\nOPER_STATE=routable\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NETWORKD);
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=configuring\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_NETWORKD);
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=unmanaged\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);      /* networkd let go: the next one behind it shows */
+    MG(!mg_write(root, "/run/systemd/netif/links/3", "ADMIN_STATE=pending\n", 0644));
+    MG(net_system_manager_at(root, 3, w) == NET_MGR_IFUPDOWN);
+    /* the names the errors and the shell's state carry */
+    MG(!strcmp(net_manager_name(NET_MGR_NETWORKD), "systemd-networkd") && !strcmp(net_manager_name(NET_MGR_NETWORKMANAGER), "NetworkManager") &&
+       !strcmp(net_manager_name(NET_MGR_IFUPDOWN), "ifupdown") && !net_manager_name(NET_MGR_NONE)[0] && !net_manager_name(NET_MGR_LOOPBACK)[0]);
+    MG(!strcmp(net_manager_word(NET_MGR_NETWORKD), "networkd") && !strcmp(net_manager_word(NET_MGR_NETWORKMANAGER), "networkmanager") &&
+       !strcmp(net_manager_word(NET_MGR_IFUPDOWN), "ifupdown") && !strcmp(net_manager_word(NET_MGR_LOOPBACK), "loopback") && !net_manager_word(NET_MGR_NONE)[0]);
+    /* a root too long for the paths, or none: nobody (never a crash) */
+    MG(net_system_manager_at(NULL, 3, w) == NET_MGR_NONE);
+    snprintf(cmd, sizeof cmd, "rm -rf '%s'", root);
+    if (system(cmd)) bad++;
+    printf("managers: %s\n", bad ? "BAD" : "ok");
+    return bad;
+}
+
 static void print_json(const char *what, char *j) {
     printf("%s: %s\n", what, j ? j : "(error)");
     free(j);
@@ -561,6 +625,7 @@ int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "usage: net-test crypto | errors | state | monitor <s> | act <action> <arg> | daemons\n"); return 2; }
     if (!strcmp(argv[1], "crypto")) return test_crypto() ? 1 : 0;
     if (!strcmp(argv[1], "errors")) return test_errors() ? 1 : 0;
+    if (!strcmp(argv[1], "managers")) return test_managers() ? 1 : 0;
     if (!strcmp(argv[1], "ifwatch")) return test_ifwatch() ? 1 : 0;
     if (!strcmp(argv[1], "wake")) return test_wake() ? 1 : 0;
     if (!strcmp(argv[1], "wifi-saved")) return test_wifi_saved() ? 1 : 0;

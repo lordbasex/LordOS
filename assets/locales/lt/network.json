@@ -21,7 +21,7 @@
   "status.noAddress": "Nėra adreso",
   "status.noCable": "Kabelis atjungtas",
   "status.off": "Išjungta",
-  "systemManaged": "Valdo sistema (systemd-networkd). LordOS ją rodo, bet nekeičia. Jei perduosite ją LordOS, sistema nustos ją konfigūruoti: darykite tai tik tada, jei tai nėra ryšys, kuriuo šį kompiuterį valdote nuotoliniu būdu.",
+  "systemManaged": "Valdo sistema ({manager}). LordOS ją rodo, bet nekeičia. Jei perduosite ją LordOS, sistema nustos ją konfigūruoti: darykite tai tik tada, jei tai nėra ryšys, kuriuo šį kompiuterį valdote nuotoliniu būdu.",
   "traffic": "Srautas",
   "trafficValue": "↓ {rx} · ↑ {tx}",
   "type.bond": "Sujungimas (bond)",
