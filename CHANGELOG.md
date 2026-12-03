@@ -1097,6 +1097,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Changed
 
+- **Contributing: a checklist for pull requests** (`CONTRIBUTING.md`, "Pull requests", and
+  `.github/pull_request_template.md`). What to do before opening one so it can be merged as it comes: an issue first
+  for anything beyond a small fix (behaviour is decided for everyone, and the next pre-release's code is not public
+  yet); what is not taken (changes to the security rules without their own request, dependencies outside the policy
+  table, features decided against, behaviour changes with no option, unrelated changes together); a tickable list
+  (no warnings with and without the GPU path, the suite's totals, every language, a test and a case for any parser,
+  the changelog and the docs, no edits to the pinned desktop styles or generated files); a "Tested by hand" section
+  with the hardware, the version, screenshots and an honest list of what was not tested, with minimums for displays
+  and mode setting, focus and keyboard routing, and sessions and input; and what happens when a pull request can't
+  be merged as it is (we land it as the author's commit, keep the idea with credit, or close it and say why).
 - **Mail → Settings → Security says what to do (maintainer's report on ws196: "I don't understand the procedure";
   `docs/MAIL-SIGN-ENCRYPT.md` "Settings → Security").** The flat key list with an account selector and a lone Create
   button is now: **How it works** in three plain steps, each ticked once it is true; **one card per account** with its
