@@ -61,7 +61,7 @@ int vc_app_request(const char *json, int *fds, int nfds) {
     return 0;
 }
 static struct { int conn; uint32_t reqid; char acct[72], user[128], label[128], secret[128]; int answer; } put[4];
-static int nput;
+static int nput, put_fail;
 int brokerkr_put(int conn, int fd, uint32_t reqid, const char *acct, const char *user, const char *label, const char *secret, int answer) {
     (void)fd;
     if (nput < 4) {
@@ -69,7 +69,7 @@ int brokerkr_put(int conn, int fd, uint32_t reqid, const char *acct, const char 
         snprintf(put[nput].acct, 72, "%s", acct); snprintf(put[nput].user, 128, "%s", user); snprintf(put[nput].label, 128, "%s", label); snprintf(put[nput].secret, 128, "%s", secret);
         nput++;
     }
-    return 0;                                                            /* (the keyring answers later: nothing replied here) */
+    return put_fail ? -1 : 0;                                            /* (the keyring answers later: nothing replied here) */
 }
 static char re_acct[72], re_user[128], re_to[72], re_to_user[128];
 static int nre;
@@ -346,6 +346,11 @@ int main(void) {
     nput = nauth = 0;
     MLC(5, "use", "mail.auth", SPEC("password=%d", m, 0, 0), "0", "{\"acct\":\"otra\",\"user\":\"u\"}");
     CHECK(nput == 1 && !strcmp(put[0].secret, "ab c 1") && nauth == 1 && !strcmp(auth[0], "otra=ab c 1"));           /* every other password as typed */
+    /* the keyring can't be asked: said at once, and lord-maild has the password all the same */
+    MLC(1, "add"); m = num(); MLC(2, "focus", H(0, m)); tap(KEY_A);
+    nput = nauth = 0; put_fail = 1;
+    CHECK(MLC(5, "use", "mail.auth", SPEC("password=%d", m, 0, 0), "0", "{\"acct\":\"otra\",\"user\":\"u\"}") == BST_ERROR && !strcmp(rep, "keyring.failed") && nauth == 1 && !secfield_is(MAIL, m));
+    put_fail = 0;
     MLC(1, "add"); m = num(); MLC(2, "focus", H(0, m)); tap(KEY_A);
     nput = nauth = 0;
     CHECK(MLC(5, "use", "mail.auth", SPEC("password=%d", m, 0, 0), "0", "{\"acct\":\"Bad Id\",\"user\":\"u\"}") == BST_ERROR && nput == 0 && nauth == 0);

@@ -204,7 +204,10 @@ static void use(int conn, int fd, uint32_t reqid, const char *app, int pid, unsi
     SPEND();
     explicit_bzero(&args, sizeof args);
     if (!u.sent) say(fd, reqid, BST_ERROR, "sys.badArgument");   /* nothing typed, or it did not fit the request */
-    else if (!u.replied) say(fd, reqid, BST_OK, "1");            /* (mail.auth: the keyring's answer is the reply) */
+    /* mail.auth: the keyring's answer is the reply, when it comes; a keyring that could not even be asked is said now
+     * (lord-maild was given the password all the same, as before: the account works for this session) */
+    else if (v->dest == SUA_MAIL_AUTH) { if (!u.replied) say(fd, reqid, BST_ERROR, "keyring.failed"); }
+    else say(fd, reqid, BST_OK, "1");
     #undef SPEND
 }
 
