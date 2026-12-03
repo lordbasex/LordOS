@@ -16,7 +16,7 @@ int secvault_owner_ok(const char *owner) {
 static int why(const JVal *root) {
     const char *e = json_str(root, "error");
     if (!e) return SECVAULT_FAILED;
-    return !strcmp(e, "locked") || !strcmp(e, "no-keyring") ? SECVAULT_LOCKED : !strcmp(e, "not-found") ? SECVAULT_NONE : SECVAULT_FAILED;
+    return !strcmp(e, "locked") ? SECVAULT_LOCKED : !strcmp(e, "no-keyring") ? SECVAULT_NOKEYRING : !strcmp(e, "not-found") ? SECVAULT_NONE : SECVAULT_FAILED;
 }
 
 /* asks, and gives the text at path (member, or member.member2) to use; the answer's copies are wiped */

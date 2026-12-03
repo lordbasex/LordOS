@@ -2,7 +2,7 @@
 // in the Player (apps/player/streams.jsx) asked for in three fields, Address, User and Password (sdk/streamfields.jsx),
 // instead of one address with the password typed in sight. Checked: an address pasted or typed with credentials is split by
 // itself and its password is never a text of the window; the password goes to the keyring and the stream opens with
-// the same full address as before (percent-encoded); the address shown while it plays and in the saved list has no
+// the address, the user and the keyring item as the password's source (lord-server joins them); the address shown while it plays and in the saved list has no
 // credentials; what is saved in the settings has none; and a list's channel that carries them is shown without them
 // and saved split. Synthetic passwords only. Prints "ok <name>" or "FAIL <name> <detail>".
 import './battery_settings_scene_stubs.js';
@@ -44,7 +44,7 @@ lord.vault = {
   },
   poll: () => (replies.length ? JSON.stringify(replies.splice(0)) : null),
 };
-lord.media = new Proxy({ stream: (app, url, opts) => { calls.stream.push({ app, url, name: opts && opts.name }); return 7; } }, { get: (o, k) => (k in o ? o[k] : () => []) });
+lord.media = new Proxy({ stream: (app, url, opts) => { calls.stream.push({ app, url, name: opts && opts.name, user: opts && opts.user, password: opts && opts.password }); return 7; } }, { get: (o, k) => (k in o ? o[k] : () => []) });
 
 registerBuiltinApp({ id: 'player', Component: () => h(rt.View, { lordWin: 'player', style: { width: 900 } }, h(StreamsView, {})) });
 wm.open('player');
@@ -81,7 +81,10 @@ await settle();
   const set = calls.vault.find((r) => r.op === 'kr-set');
   check('Play: the password goes to the keyring, under the host', !!set && set.owner === 'player' && set.service === 'stream:rtsp://10.0.0.5:554' && set.account === 'ana' && set.secret === 'cl@ve', JSON.stringify(set));
   const s = calls.stream[0];
-  check('the stream opens with the same full address as before, encoded', !!s && s.url === 'rtsp://ana:cl%40ve@10.0.0.5:554/live?ch=1', JSON.stringify(s));
+  // the password is not joined here any more: lord-server reads the keyring item and joins it (secuse_stream_url,
+  // build/secuse-test: the same address as before, percent-encoded)
+  check('the stream opens with the address without credentials, the user, and the keyring item as the password\'s source', !!s && s.url === 'rtsp://10.0.0.5:554/live?ch=1' && s.user === 'ana'
+    && s.password?.saved?.service === 'stream:rtsp://10.0.0.5:554' && s.password.saved.account === 'ana' && !SECRET.test(JSON.stringify(s)), JSON.stringify(s));
   check('the address shown while it plays has no credentials', anyText(/^RTSP · rtsp:\/\/10\.0\.0\.5:554\/live\?ch=1$/) && !leaked() && !anyText(/ana:/));
 }
 await clickText(playerEn['streams.save'], () => (settings.get().playerStreams || []).length > 0, -1);
@@ -101,7 +104,7 @@ await clickText('rtsp://cam.example/a', () => calls.stream.length > n0, -1);
 await settle();
 {
   const s = calls.stream[calls.stream.length - 1];
-  check('…and plays with the address it was saved with', !!s && s.url === 'rtsp://beto:s3creto@cam.example/a' && !SECRET.test(String(s.name)), JSON.stringify(s));
+  check('…and plays with the address it was saved with, as it is', !!s && s.url === 'rtsp://beto:s3creto@cam.example/a' && !s.user && !s.password && !SECRET.test(String(s.name)), JSON.stringify(s));
   check('…its title and the address under the picture have none', !leaked() && anyText(/^RTSP · rtsp:\/\/cam\.example\/a$/));
 }
 process.exit(0);

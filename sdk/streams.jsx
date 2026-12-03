@@ -7,24 +7,31 @@
 //     url: the address without credentials; user: its user name (the password is in the keyring, service hostKey(url))
 //     s: { id (for <MediaView media={id}/>), status: 'idle'|'locked'|'connecting'|'playing'|'reconnecting'|'paused'|'failed',
 //          error (an error code), attempt, live (no duration), info }
-//   saveStreamPassword(app, url, user, pass)   into the keyring (Passwords), never settings.json
+//   saveStreamPassword(url, user, pass)   into the keyring (Passwords), never settings.json. pass: its text, or the
+//     form's password field (usePassword): a secret field's text is written by lord-server (docs/TEXT-INPUT-SECRET.md)
+// The password never is here when the stream opens: lord-server reads the keyring item and joins it to the address
+// itself (lord.media.stream's user and password; server/src/secret/secuse.c secuse_stream_url).
 import { useEffect, useRef, useState } from 'react';
 import { media } from './media.js';
 import { keyring } from './vault.js';
-import { hostKey, withCredentials, retryDelay, fatal } from './streammodel.js';
+import { hostKey, retryDelay, fatal } from './streammodel.js';
+import { storeSecret } from './secretfield.jsx';
 
 export const STREAM_KEYRING_APP = 'player';    // one owner for the widget and the Player: a camera's password is shared
 
 export function saveStreamPassword(url, user, pass) {
   const service = hostKey(url);
+  if (pass && typeof pass === 'object') {              // the form's field
+    const f = pass;
+    if (!service || !f.filled) { f.clear(); return Promise.resolve(false); }
+    if (f.native) return Promise.resolve(storeSecret(f.take(), { owner: STREAM_KEYRING_APP, service, account: user || '', label: service.replace(/^stream:/, '') }));
+    pass = f.text;
+    f.clear();
+  }
   if (!service || !pass) return Promise.resolve(false);
   return keyring.set(STREAM_KEYRING_APP, { service, account: user || '', secret: pass, label: service.replace(/^stream:/, '') }).then(() => true, () => false);
 }
 
-async function passwordFor(url, user) {
-  const item = await keyring.get(STREAM_KEYRING_APP, { service: hostKey(url), account: user || '' });
-  return item ? item.secret || '' : '';
-}
 
 export function useStream({ app = 'player', url, user = '', active = true, paused = false, muted = false, audio = true, name = '' }) {
   const [st, setSt] = useState({ id: null, status: 'idle', error: null, attempt: 0, live: true, info: null });
@@ -42,18 +49,16 @@ export function useStream({ app = 'player', url, user = '', active = true, pause
     const open = async () => {
       if (gen !== r.gen) return;
       setSt((s) => ({ ...s, status: r.attempt ? 'reconnecting' : 'connecting', error: s.error && r.attempt ? s.error : null }));
-      let pass = '';
-      if (user) {
-        try { pass = await passwordFor(url, user); } catch (e) {
-          if (gen !== r.gen) return;
-          setSt((s) => ({ ...s, status: 'locked', error: e.code === 'locked' ? 'locked' : 'media.streamAuth' }));
-          return;
-        }
-      }
       if (gen !== r.gen) return;
       let id = null;
-      try { id = media.stream(app, withCredentials(url, user, pass), { audio, autoplay: true, name, volume: muted ? 0 : 1 }); } catch (e) { id = null; fail(e.code || 'media.streamAddress'); return; }
-      pass = '';
+      // a stream with a user: its password is the keyring's, read and joined to the address by lord-server
+      const cred = user ? { user, password: { saved: { service: hostKey(url), account: user } } } : null;
+      try { id = media.stream(app, url, { audio, autoplay: true, name, volume: muted ? 0 : 1, ...cred }); } catch (e) {
+        id = null;
+        if (e.code === 'keyring.locked') { setSt((s) => ({ ...s, status: 'locked', error: 'locked' })); return; }
+        fail(e.code || 'media.streamAddress');
+        return;
+      }
       if (!id) { fail('media.noStreamHelper'); return; }
       r.id = id;
       setSt((s) => ({ ...s, id }));

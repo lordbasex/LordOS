@@ -10,7 +10,8 @@
 #include <stddef.h>
 
 #define SECVAULT_MS 1500
-enum { SECVAULT_OK = 0, SECVAULT_FAILED = -1, SECVAULT_LOCKED = -2, SECVAULT_NONE = -3, SECVAULT_BAD = -4 };
+/* LOCKED: the keyring is closed (the system prompt can open it); NOKEYRING: this session has none yet */
+enum { SECVAULT_OK = 0, SECVAULT_FAILED = -1, SECVAULT_LOCKED = -2, SECVAULT_NONE = -3, SECVAULT_BAD = -4, SECVAULT_NOKEYRING = -5 };
 typedef void (*SecVaultUse)(const char *text, size_t bytes, void *ctx);
 
 /* may the desktop's code keep or read a keyring item of that owner here? ("settings", "files", "databases", "player",

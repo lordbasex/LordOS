@@ -268,7 +268,7 @@ export { loginHosts, shareHosts, typedSecret, loginEntry } from './loginmodel.js
 import { KeyringPrompt } from './vault.js';
 // Mail, Calendar, Contacts and Reminders through the sandboxed helper lord-maild (docs/MAIL.md)
 // Databases: MySQL and MariaDB through the sandboxed helper lord-sql (docs/DATABASES.md)
-export { sqlAvailable, sqlRequest, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
+export { sqlAvailable, sqlRequest, sqlOpen, onSqlEvent, sqlFavorites, sqlPasswords } from './sql.js';
 export { guideFor, cleanAppPassword, stripsSpaces } from './mailguidemodel.js';   // Mail's app-password steps per provider
 export { isOauthAccount, microsoftAccount, oauthErrorKey, SIGNIN_TIMEOUT_MS, MICROSOFT_SERVERS } from './mailoauthmodel.js';   // Mail's Microsoft sign-in
 export { mailAvailable, mailSecretOk, mailRequest, onMailEvent, setMailTap, mailConfig, mailAccounts, mailStatus, autoconfig, accountNames, accountColor, OAUTH_PROVIDERS, DAV_PRESETS, davPreset, davAccountBase, linkedMailAccounts, openDavSetup, openMailAccounts, trackMailStatus, isolatedPim, pickFileFd, closeFileFd, mailCloudAccounts, mailCloudLink, mailLocalSearch } from './mail.js';

@@ -4,7 +4,7 @@
 // doesn't keep it or the server refuses it; a certificate that doesn't check asks to be trusted by its sha256. The first
 // run (and File > Import Connections) offers Sequel Ace's and Sequel Pro's favorites.
 import { View, Text, ScrollView, TextInput, FilePicker, ConfirmDialog, AutofillButton, ContextMenu, useStore, sqlAvailable, sqlPasswords, t as tr,
-  useSidebar, SidebarToggle, SidebarOverlay } from '@lordos/sdk';
+  useSidebar, SidebarToggle, SidebarOverlay, PasswordField, useLoginSecret } from '@lordos/sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePal, Icons, Dot, Btn, IconBtn, Check, Popup, Field, Box, Note, Sheet, MONO, MenuGlyph } from './ui.jsx';
 import { store, favRev, readFavorites, writeFavorites, openSession, testFavorite, prefs, setPrefs } from './conn.js';
@@ -31,7 +31,10 @@ export function Connect({ onConnected }) {
   const pickFav = (id) => { setSel(id); if (side.narrow) side.close(); };
   const [draft, setDraft] = useState(null);           // the form: a copy of the selected favorite
   const [dirty, setDirty] = useState(false);
-  const [password, setPassword] = useState('');
+  // the password: a secret field when it can be, kept in lord-server for the test, the connection and the keyring
+  // (useLoginSecret, docs/TEXT-INPUT-SECRET.md); the sheet that asks again has its own, owned here so that it outlives it
+  const sec = useLoginSecret('sql');
+  const sheetSec = useLoginSecret('sql');
   const [status, setStatus] = useState(null);         // { kind, text }
   const [busy, setBusy] = useState('');               // 'test' | 'connect'
   const [sheet, setSheet] = useState(null);
@@ -188,9 +191,10 @@ export function Connect({ onConnected }) {
     if (!avail) { setStatus({ kind: 'bad', text: errText({ code: 'unavailable' }) }); return; }
     const fav = dirty || draft.quick ? commit() : cleanFavorite(draft);
     if (!fav) return;
-    if (password) { connect(fav, password, false); return; }
-    const kept = await sqlPasswords.get(fav);
-    if (kept !== null && kept !== undefined) connect(fav, kept, false);
+    const typed = sec.source();
+    if (typed) { connect(fav, typed, false); return; }
+    const kept = await sqlPasswords.source(fav);
+    if (kept) connect(fav, kept, false);
     else setSheet({ kind: 'password', fav, error: '', keep: true });
   }
   async function test() {
@@ -199,7 +203,7 @@ export function Connect({ onConnected }) {
     if (!fav) return;
     setBusy('test'); setStatus(null);
     try {
-      const pw = password || (await sqlPasswords.get(fav)) || '';
+      const pw = sec.source() || (await sqlPasswords.source(fav)) || '';
       const r = await testFavorite(fav, pw);
       const tls = r.tls ? tr('databases.test.tls', { version: r.tls.version || '' }) : tr('databases.test.noTls');
       setStatus({ kind: 'ok', text: tr('databases.test.ok', { tls, server: r.server?.version || '', ms: r.ms }) });
@@ -210,10 +214,10 @@ export function Connect({ onConnected }) {
     } finally { setBusy(''); }
   }
   async function keepPassword() {
-    if (!password) { setStatus({ kind: 'warn', text: tr('databases.pw.typeFirst') }); return; }
+    if (!sec.any) { setStatus({ kind: 'warn', text: tr('databases.pw.typeFirst') }); return; }
     const fav = dirty || draft.quick ? commit() : cleanFavorite(draft);
     if (!fav) return;
-    const okKept = await sqlPasswords.set(fav, password);
+    const okKept = await sqlPasswords.set(fav, sec.source());
     setStatus(okKept ? { kind: 'ok', text: tr('databases.pw.kept') } : { kind: 'bad', text: tr('databases.pw.notKept') });
   }
   function trust(sh) {
@@ -268,8 +272,8 @@ export function Connect({ onConnected }) {
   const tlsOn = draft.tls.mode === 'required' || draft.tls.mode === 'verify';
   const pwField = (
     <View style={{ flexDirection: 'row', gap: 8 }}>
-      <TextInput secure value={password} onChange={setPassword} placeholder={tr('databases.pw.placeholder')} style={{ flex: 1 }} onSubmit={go} />
-      <PasswordsFill fav={draft} onFill={({ username, password: pw }) => { setPassword(pw || ''); if (username && !draft.user) set({ user: username }); }} />
+      <PasswordField field={sec.field} placeholder={tr('databases.pw.placeholder')} style={{ flex: 1 }} onSubmit={go} />
+      <PasswordsFill fav={draft} field={sec.field} onFill={sec.onFill((username) => { if (!draft.user) set({ user: username }); })} />
       <Btn label={tr('databases.pw.keep')} icon={(c) => Icons.lock(c, 12)} onClick={keepPassword} />
     </View>
   );
@@ -448,7 +452,7 @@ export function Connect({ onConnected }) {
       </ScrollView>
       {side.narrow && side.shown ? <SidebarOverlay width={260} onClose={side.close}>{favorites}</SidebarOverlay> : null}
 
-      {sheet?.kind === 'password' ? <PasswordSheet sheet={sheet} busy={busy === 'connect'} onCancel={() => setSheet(null)} onGo={(pw, keep) => connect(sheet.fav, pw, keep)} /> : null}
+      {sheet?.kind === 'password' ? <PasswordSheet sheet={sheet} busy={busy === 'connect'} sec={sheetSec} onCancel={() => setSheet(null)} onGo={(pw, keep) => connect(sheet.fav, pw, keep)} /> : null}
       {sheet?.kind === 'hostkey' ? <HostKeySheet sheet={sheet} onCancel={() => setSheet(null)} onTrust={() => trustHost(sheet)} /> : null}
       {sheet?.kind === 'cert' ? <CertSheet sheet={sheet} onCancel={() => setSheet(null)} onTrust={() => trust(sheet)} /> : null}
       {sheet?.kind === 'import' ? <ImportSheet files={sheet.files} onCancel={() => setSheet(null)} onImport={doImport} /> : null}
@@ -541,25 +545,26 @@ function FileRow({ path, onPick, onClear }) {
 
 // 🔑 next to a password field: what Databases kept for this favorite, and the Passwords entries whose host
 // field or site is exactly the favorite's host (none for a socket), while the vault is unlocked
-function PasswordsFill({ fav, onFill }) {
-  return <AutofillButton app="databases" service={sqlPasswords.service(fav)} account={fav.user || ''} host={fav.type === 'socket' ? '' : fav.host || ''} onFill={onFill} />;
+function PasswordsFill({ fav, onFill, field }) {
+  return <AutofillButton app="databases" service={sqlPasswords.service(fav)} account={fav.user || ''} host={fav.type === 'socket' ? '' : fav.host || ''} onFill={onFill} field={field} />;
 }
 
-function PasswordSheet({ sheet, busy, onCancel, onGo }) {
+// sec: the window's own useLoginSecret for this sheet (what is typed here is used after the sheet is gone: a
+// certificate or a host key to accept first, then the keyring)
+function PasswordSheet({ sheet, busy, sec, onCancel, onGo }) {
   const p = usePal();
-  const [pw, setPw] = useState('');
   const [keep, setKeep] = useState(sheet.keep !== false);
   const f = sheet.fav;
   return (
     <Sheet title={tr('databases.pw.title', { name: f.name })} onCancel={onCancel} width={440}
-      actions={[<Btn key="c" label={tr('databases.cancel')} onClick={onCancel} />, <Btn key="g" primary disabled={busy} label={busy ? tr('databases.connecting') : tr('databases.connect')} onClick={() => onGo(pw, keep)} />]}>
+      actions={[<Btn key="c" label={tr('databases.cancel')} onClick={onCancel} />, <Btn key="g" primary disabled={busy} label={busy ? tr('databases.connecting') : tr('databases.connect')} onClick={() => onGo(sec.source(), keep)} />]}>
       <Text style={{ fontSize: 12.5, color: p.dim, lineHeight: 1.4, textAlign: 'start' }}>
         {tr('databases.pw.detail', { user: f.user || '—', server: f.type === 'socket' ? f.socket : `${f.host}:${f.port}` })}
       </Text>
       {f.imported?.from ? <Text style={{ fontSize: 12, color: p.dim, lineHeight: 1.4, textAlign: 'start' }}>{tr('databases.pw.imported')}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <TextInput secure autoFocus value={pw} onChange={setPw} onSubmit={() => onGo(pw, keep)} placeholder={tr('databases.f.password')} style={{ flex: 1 }} />
-        <PasswordsFill fav={f} onFill={({ password }) => setPw(password || '')} />
+        <PasswordField autoFocus field={sec.field} onSubmit={() => onGo(sec.source(), keep)} placeholder={tr('databases.f.password')} style={{ flex: 1 }} />
+        <PasswordsFill fav={f} field={sec.field} onFill={sec.onFill()} />
       </View>
       <Check on={keep} onChange={setKeep} label={tr('databases.pw.keepIn')} />
       {sheet.error ? <Note kind="bad">{sheet.error}</Note> : null}

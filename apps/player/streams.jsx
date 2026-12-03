@@ -6,7 +6,7 @@
 // carry them in its address, and plays with them as it is.
 import {
   View, Text, MediaView, ScrollView, Button, TextInput, ToolbarButton, useTheme, useStore, settings, media, t as tr,
-  useStream, saveStreamPassword, splitCredentials, shownAddress, StreamAddressFields, streamFormValue, streamUrlOk, protocolOf, parseM3U, askKeyringUnlock, fs, typeScale,
+  useStream, saveStreamPassword, splitCredentials, shownAddress, StreamAddressFields, streamFormValue, usePassword, streamUrlOk, protocolOf, parseM3U, askKeyringUnlock, fs, typeScale,
 } from '@lordos/sdk';
 import { useEffect, useState } from 'react';
 
@@ -51,7 +51,8 @@ export function StreamsView({ onStart }) {
   const [item, setItem] = useState(null);           // { name, url, user }
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [form, setForm] = useState(null);           // { name, addr, user, pass } | { list }
+  const [form, setForm] = useState(null);           // { name, addr, user } | { list }
+  const pass = usePassword();                       // the stream's password: a secret field when it can be (sdk/streamfields.jsx)
   const [chans, setChans] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -60,7 +61,7 @@ export function StreamsView({ onStart }) {
   const openAddr = async () => {
     const sp = streamFormValue(form);
     if (!streamUrlOk(sp.url)) { setErr(tr('shell.widgets.video.failedAddress')); return; }
-    if (sp.pass) await saveStreamPassword(sp.url, sp.user, sp.pass);
+    await saveStreamPassword(sp.url, sp.user, pass);         // (the field is empty afterwards)
     setErr('');
     setForm(null);
     play({ name: (form.name || '').trim().slice(0, 60), url: sp.url, user: sp.user });
@@ -100,13 +101,13 @@ export function StreamsView({ onStart }) {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 10, flexWrap: 'wrap' }}>
-        <Button small label={tr('player.streams.open')} onClick={() => { setErr(''); setForm({ name: '', addr: '', user: '', pass: '' }); }} />
+        <Button small label={tr('player.streams.open')} onClick={() => { setErr(''); pass.clear(); setForm({ name: '', addr: '', user: '' }); }} />
         <Button small label={tr('player.streams.list')} onClick={() => { setErr(''); setForm({ list: '' }); }} />
       </View>
       {form && form.list === undefined ? (
         <View style={{ gap: 6, paddingHorizontal: 10 }}>
           <TextInput value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder={tr('shell.widgets.video.namePlaceholder')} />
-          <StreamAddressFields value={form} onChange={(v) => setForm({ ...form, ...v })} onSubmit={openAddr} autoFocus />
+          <StreamAddressFields value={form} field={pass} onChange={(v) => setForm({ ...form, ...v })} onSubmit={openAddr} autoFocus />
           <Text style={{ fontSize: typeScale.caption, color: th.textDim, textAlign: 'start' }}>{tr('shell.widgets.video.urlHint')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
             <Button small label={tr('clock.cancel')} onClick={() => setForm(null)} />

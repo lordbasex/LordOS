@@ -179,7 +179,7 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     return JS_NewInt32(c, id);
 }
 
-/* lord.mail.authKept(acct, user) → 'ok' | 'locked' | 'none' | 'failed': lord-maild is given the password the keyring
+/* lord.mail.authKept(acct, user) → 'ok' | 'locked' | 'missing' (no keyring yet) | 'none' | 'failed': lord-maild is given the password the keyring
  * keeps for that account (owner "mail", service "mail:<acct>"), read here (secret/secvault.h) and never in JavaScript:
  * what the desktop did with keyring.get and an "auth" request when lord-maild asked (sdk/mail.js answerNeedAuth), and
  * what the isolated Mail's "mail.reauth" does (sec/brokersecret.c). It decides nothing and shows nothing. */
@@ -200,7 +200,7 @@ static JSValue f_auth_kept(JSContext *c, JSValueConst t, int argc, JSValueConst 
         AuthKept a = { acct, 0 };
         snprintf(service, sizeof service, "mail:%s", acct);
         int r = secvault_keyring("mail", service, user, auth_kept_use, &a);
-        word = r == SECVAULT_OK ? (a.sent ? "ok" : "failed") : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NONE ? "none" : "failed";
+        word = r == SECVAULT_OK ? (a.sent ? "ok" : "failed") : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NOKEYRING ? "missing" : r == SECVAULT_NONE ? "none" : "failed";
     }
     if (acct) JS_FreeCString(c, acct);
     if (user) JS_FreeCString(c, user);

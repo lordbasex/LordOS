@@ -15,6 +15,7 @@ import { askKeyringUnlock } from './vault.js';
 import { useStream, saveStreamPassword } from './streams.jsx';
 import { splitCredentials, shownAddress, streamUrlOk, protocolOf, lowQuality, parseM3U } from './streammodel.js';
 import { StreamAddressFields, streamFormValue } from './streamfields.jsx';
+import { usePassword } from './passwordfield.jsx';
 import { read as readText } from './fs.js';
 import { ScrollView } from './components.jsx';
 
@@ -99,15 +100,17 @@ export function VideoSetup() {
   const v = useStore(videoSetup);
   const th = useTheme() || {};
   const o = v?.widget?.opts || {};
-  const [name, setName] = useState(''), [addr, setAddr] = useState({ addr: '', user: '', pass: '' }), [list, setList] = useState(''), [chans, setChans] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
-  useEffect(() => { if (v) { setName(o.name || ''); { const sp = splitCredentials(o.url || ''); setAddr({ addr: sp.url, user: o.user || sp.user, pass: sp.pass }); } setList(''); setChans(null); setErr(''); } }, [v]);
+  const pass = usePassword();           // the stream's password: a secret field when it can be (streamfields.jsx)
+  const [name, setName] = useState(''), [addr, setAddr] = useState({ addr: '', user: '' }), [list, setList] = useState(''), [chans, setChans] = useState(null), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { if (v) { setName(o.name || ''); { const sp = splitCredentials(o.url || ''); setAddr({ addr: sp.url, user: o.user || sp.user }); pass.clear(); if (sp.pass) { pass.plain = true; pass.setText(sp.pass); } } setList(''); setChans(null); setErr(''); } }, [v]);
   useEffect(() => (v ? addListener('keydown', (e) => { if (e.key === 'Escape') videoSetup.set(null); }) : undefined), [v]);
   if (!v) return null;
   // from: the form's three fields, or a list's channel (its address may carry its credentials)
   const save = async (from, name0) => {
     const sp = typeof from === 'string' ? splitCredentials(from.trim()) : streamFormValue(from);
     if (!streamUrlOk(sp.url)) { setErr(t('shell.widgets.video.failedAddress')); return; }
-    if (sp.pass) await saveStreamPassword(sp.url, sp.user, sp.pass);
+    // a channel's own password (in its address) or the form's field (a secret field's is written by lord-server)
+    await saveStreamPassword(sp.url, sp.user, typeof from === 'string' ? sp.pass : pass);
     v.set({ url: sp.url, user: sp.user, name: (name0 || '').trim().slice(0, 60), paused: false });
     videoSetup.set(null);
   };
@@ -132,7 +135,7 @@ export function VideoSetup() {
           {label('shell.widgets.video.nameLabel')}
           <TextInput value={name} onChange={setName} placeholder={t('shell.widgets.video.namePlaceholder')} style={field} />
           {label('shell.widgets.video.urlLabel')}
-          <StreamAddressFields value={addr} onChange={setAddr} onSubmit={() => save(addr, name)} kept={!!(o.url && o.user)} style={field} />
+          <StreamAddressFields value={addr} field={pass} onChange={setAddr} onSubmit={() => save(addr, name)} kept={!!(o.url && o.user)} style={field} />
           <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'start' }}>{t('shell.widgets.video.urlHint')}</Text>
           {label('shell.widgets.video.listLabel')}
           <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>

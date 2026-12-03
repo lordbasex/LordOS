@@ -8,6 +8,7 @@
 //   sqlFavorites.get() / save(file)      favorites.json (no passwords: those live in the keyring)
 //   sqlPasswords.get(fav) / set(fav, pw) / remove(fav) / service(fav)
 import { keyring } from './vault.js';
+import { storeSecret } from './secretfield.jsx';
 import { t } from './i18n.js';
 
 const has = () => typeof lord !== 'undefined' && typeof lord.sql !== 'undefined';
@@ -50,6 +51,23 @@ export function sqlRequest(op, args = {}) {
   });
 }
 
+// An "open" whose password is a SOURCE (docs/TEXT-INPUT-SECRET.md, server/src/ui/js_secsrc.h): a secret field's handle,
+// a kept one ({ k }) or the saved one ({ saved }: read from the keyring by lord-server). lord-server adds the password to
+// the request itself (lord.sql.open); with its text, or none, the request goes as before.
+export function sqlOpen(args = {}, password) {
+  if (!password || typeof password === 'string') return sqlRequest('open', password ? { ...args, password } : args);
+  if (!has()) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  let id;
+  // a source that can't be read (the kept one is gone, a locked keyring): asked for again, as a refused password is
+  try { id = lord.sql.open(JSON.stringify({ op: 'open', ...args }), password); } catch (e) { return Promise.reject(Object.assign(new Error(e.message), { code: 'auth' })); }
+  if (id < 0) return Promise.reject(Object.assign(new Error('unavailable'), { code: 'unavailable' }));
+  startSlow();
+  return new Promise((resolve, reject) => {
+    waiting.set(id, { resolve, reject });
+    if (!fast) fast = setInterval(pump, 12);
+  });
+}
+
 export function onSqlEvent(fn) {
   startSlow();
   listeners.add(fn);
@@ -75,8 +93,18 @@ export const sqlPasswords = {
     try { const it = await keyring.get('databases', { service: service(fav), account: fav.user || '' }); return it ? it.secret : null; }
     catch (e) { return null; }
   },
-  // → true once the keyring kept it
+  // the kept password as a source for sqlOpen ({ saved }: its name only, lord-server reads it), or null: nothing kept
+  async source(fav) {
+    try {
+      const it = (await keyring.list('databases')).find((x) => x.service === service(fav) && (x.account || '') === (fav.user || ''));
+      return it ? { saved: { service: it.service, account: it.account || '' } } : null;
+    } catch (e) { return null; }
+  },
+  // → true once the keyring kept it. password: its text, a field's handle or a kept one ({ k }): written by lord-server
   async set(fav, password) {
+    const where = { owner: 'databases', service: service(fav), account: fav.user || '', label: `${t('databases.keyring.label')} — ${fav.name}` };
+    if (typeof password === 'number') return storeSecret(password, where);
+    if (password && typeof password === 'object') return password.saved ? true : storeSecret({ k: password.k, tag: 'sql' }, where);
     try {
       await keyring.set('databases', { service: service(fav), account: fav.user || '', secret: password, label: `${t('databases.keyring.label')} — ${fav.name}` });
       return true;

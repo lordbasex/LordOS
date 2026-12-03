@@ -534,11 +534,19 @@ const ASK_AFTER_MS = 3000;    // lord-vault may still be opening it at login: no
 async function answerNeedAuth(id) {
   const a = mailAccounts.get(id);
   if (!a) { waitingKeyring.delete(id); return; }
-  const { password, trouble } = await passwordFor(a);
-  if (password) {
-    waitingKeyring.delete(id);
-    mailRequest('auth', { acct: id, password }).catch(() => {});
-    return;
+  let password = null, trouble = null;
+  if (typeof lord.mail.authKept === 'function') {
+    // lord-server reads the kept password and gives it to lord-maild itself: it is not read here (docs/TEXT-INPUT-SECRET.md)
+    const r = lord.mail.authKept(a.id, a.user || '');
+    if (r === 'ok') { waitingKeyring.delete(id); return; }
+    trouble = r === 'locked' ? 'locked' : r === 'missing' ? 'missing' : r === 'none' ? null : 'error';
+  } else {
+    ({ password, trouble } = await passwordFor(a));
+    if (password) {
+      waitingKeyring.delete(id);
+      mailRequest('auth', { acct: id, password }).catch(() => {});
+      return;
+    }
   }
   mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [id]: true } }));
   if (trouble !== 'locked' && trouble !== 'missing') { waitingKeyring.delete(id); return; }

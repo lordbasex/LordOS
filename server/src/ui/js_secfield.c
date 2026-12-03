@@ -24,8 +24,9 @@
  *                             seckeep.h): its token (> 0), or 0. The field is spent. forever: no time limit (dropped by
  *                             keepDrop, the lock, the shell's end); else ten minutes
  *   lord.secret.keepDrop(token)       wiped and gone (never refused)
- *   lord.secret.store(source, { owner, service, account, label })  a field's (its handle) or a kept password's ({ k, tag })
- *                             text written to the keyring (kr-set, built in C). → true when sent
+ *   lord.secret.store(source, { owner, service, account, label })  a field's (its handle), a kept password's ({ k, tag })
+ *                             or another keyring item's ({ from: { owner, service, account } }) text written to the
+ *                             keyring (kr-set, built in C). → true when sent
  *   lord.secret.keepSave(token, tag, entry)  a kept password saved to Passwords as the password of `entry` (the entry's
  *                             JSON with that field empty: secret/secuse.h secuse_entry_save) → 'ok' | 'locked' | 'bad' | 'failed'
  *   lord.secret.paste(handle) the clipboard's text added to the field, from lord-server's own copy (the field's menu;
@@ -105,7 +106,7 @@ static JSValue f_fill(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     if (owner) JS_FreeCString(c, owner);
     if (service) JS_FreeCString(c, service);
     if (account) JS_FreeCString(c, account);
-    return JS_NewString(c, r == SECVAULT_OK ? (f.r ? "bad" : "ok") : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NONE ? "none" : "bad");
+    return JS_NewString(c, r == SECVAULT_OK ? (f.r ? "bad" : "ok") : r == SECVAULT_LOCKED || r == SECVAULT_NOKEYRING ? "locked" : r == SECVAULT_NONE ? "none" : "bad");
 }
 
 typedef struct { const char *tag; int forever, token; } KeepTo;
@@ -137,15 +138,23 @@ static void store_use(const char *text, size_t bytes, void *ctx) {
 static JSValue f_store(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t h = 0, token = 0;
-    const char *tag = NULL;
+    const char *tag = NULL, *from_owner = NULL, *from_service = NULL, *from_account = NULL;
     if (argc > 0 && JS_IsNumber(argv[0])) JS_ToInt32(c, &h, argv[0]);
     else if (argc > 0 && JS_IsObject(argv[0])) {
-        JSValue k = JS_GetPropertyStr(c, argv[0], "k");
+        JSValue k = JS_GetPropertyStr(c, argv[0], "k"), from = JS_GetPropertyStr(c, argv[0], "from");
         JS_ToInt32(c, &token, k);
         JS_FreeValue(c, k);
         tag = prop_str(c, argv[0], "tag");
+        /* { from: { owner, service, account } }: another keyring item's secret (an item moved to another account) */
+        if (JS_IsObject(from)) { from_owner = prop_str(c, from, "owner"); from_service = prop_str(c, from, "service"); from_account = prop_str(c, from, "account"); }
+        JS_FreeValue(c, from);
     }
-    if (refused()) { if (h > 0) secfield_close(h); if (tag) JS_FreeCString(c, tag); return js_throw_code(c, "hands.refused", NULL); }
+    if (refused()) {
+        if (h > 0) secfield_close(h);
+        const char *fr0[] = { tag, from_owner, from_service, from_account };
+        for (int i = 0; i < 4; i++) if (fr0[i]) JS_FreeCString(c, fr0[i]);
+        return js_throw_code(c, "hands.refused", NULL);
+    }
     StoreTo s = { 0 };
     if (argc > 1 && JS_IsObject(argv[1])) {
         s.owner = prop_str(c, argv[1], "owner"); s.service = prop_str(c, argv[1], "service");
@@ -154,10 +163,11 @@ static JSValue f_store(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (s.owner && s.service && s.service[0] && secvault_owner_ok(s.owner)) {
         if (h > 0) secfield_take(h, store_use, &s);
         else if (token > 0 && tag) seckeep_use(token, tag, store_use, &s);
+        else if (from_owner && from_service) secvault_keyring(from_owner, from_service, from_account ? from_account : "", store_use, &s);
     }
     if (h > 0) secfield_close(h);
-    const char *fr[] = { tag, s.owner, s.service, s.account, s.label };
-    for (int i = 0; i < 5; i++) if (fr[i]) JS_FreeCString(c, fr[i]);
+    const char *fr[] = { tag, s.owner, s.service, s.account, s.label, from_owner, from_service, from_account };
+    for (int i = 0; i < 8; i++) if (fr[i]) JS_FreeCString(c, fr[i]);
     return JS_NewBool(c, s.sent);
 }
 
@@ -174,7 +184,7 @@ static JSValue f_keep_save(JSContext *c, JSValueConst t, int argc, JSValueConst 
     if (tag && s.entry) seckeep_use(token, tag, save_use, &s);
     if (tag) JS_FreeCString(c, tag);
     if (s.entry) JS_FreeCString(c, s.entry);
-    return JS_NewString(c, s.r == SECVAULT_OK ? "ok" : s.r == SECVAULT_LOCKED ? "locked" : s.r == SECVAULT_BAD ? "bad" : "failed");
+    return JS_NewString(c, s.r == SECVAULT_OK ? "ok" : s.r == SECVAULT_LOCKED || s.r == SECVAULT_NOKEYRING ? "locked" : s.r == SECVAULT_BAD ? "bad" : "failed");
 }
 
 static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {

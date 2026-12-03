@@ -61,7 +61,7 @@ int js_secsrc(JSContext *c, JSValueConst v, const char *tag, const char *owner, 
         Take t = { out, cap, SECSRC_BAD };
         if (service && service[0] && strlen(service) < 256 && (!account || strlen(account) < 256)) {
             int vr = secvault_keyring(owner, service, account ? account : "", take, &t);
-            r = vr == SECVAULT_OK ? t.n : vr == SECVAULT_LOCKED ? SECSRC_LOCKED : vr == SECVAULT_NONE ? SECSRC_NONE : SECSRC_BAD;
+            r = vr == SECVAULT_OK ? t.n : vr == SECVAULT_LOCKED || vr == SECVAULT_NOKEYRING ? SECSRC_LOCKED : vr == SECVAULT_NONE ? SECSRC_NONE : SECSRC_BAD;
         }
         if (service) JS_FreeCString(c, service);
         if (account) JS_FreeCString(c, account);
