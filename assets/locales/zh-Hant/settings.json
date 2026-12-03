@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "語音不夠：請再多說一點，至少 15 秒。",
   "ai.pv.noMic": "麥克風沒有傳來任何聲音。請檢查它是否已接上且未靜音（設定 → 聲音），然後再試一次。",
   "aiStore.alma.title": "Alma，你的助理",
+  "aiStore.alma.tagline": "LordOS 的靈魂 · 個人系統智慧",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma 會傾聽、理解、用聲音回答，並在你允許後於 LordOS 中替你做事。一切都在這部電腦上執行。",
   "aiStore.alma.ready": "{ready}/{total} 個部件已就緒",
   "aiStore.alma.talk": "與 Alma 對話",

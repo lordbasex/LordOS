@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "语音不够：请再多说一会儿，至少 15 秒。",
   "ai.pv.noMic": "麦克风没有声音。请检查它是否已连接且未静音（“设置”→“声音”），然后重试。",
   "aiStore.alma.title": "Alma，你的助手",
+  "aiStore.alma.tagline": "LordOS 的灵魂 · 个人系统智能",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma 会倾听、理解、用声音回答，并在你允许后在 LordOS 中替你做事。一切都在这台电脑上运行。",
   "aiStore.alma.ready": "{ready}/{total} 个部件已就绪",
   "aiStore.alma.talk": "与 Alma 对话",

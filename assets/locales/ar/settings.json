@@ -844,6 +844,8 @@
   "ai.pv.freeShort": "لم يكن هناك كلام كافٍ: تكلم مدة أطول قليلًا، 15 ثانية على الأقل.",
   "ai.pv.noMic": "لا يصل أي صوت من الميكروفون. تأكد أنه موصول وغير مكتوم (الإعدادات ← الصوت)، ثم حاول مجددًا.",
   "aiStore.alma.title": "Alma، مساعدتك",
+  "aiStore.alma.tagline": "روح LordOS · ذكاء النظام الشخصي",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "تستمع Alma وتفهم وتجيب بصوت وتنفّذ أمورًا في LordOS بإذنك. كل شيء يعمل على هذا الحاسوب.",
   "aiStore.alma.ready": "{ready} من {total} أجزاء جاهزة",
   "aiStore.alma.talk": "تحدّث إلى Alma",

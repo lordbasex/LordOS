@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Kifayət qədər nitq olmadı: bir az daha uzun, ən azı 15 saniyə danışın.",
   "ai.pv.noMic": "Mikrofondan səs gəlmir. Onun qoşulduğunu və səsinin bağlı olmadığını yoxlayın (Parametrlər → Səs), sonra yenidən cəhd edin.",
   "aiStore.alma.title": "Alma, sizin köməkçiniz",
+  "aiStore.alma.tagline": "LordOS-un ruhu · Şəxsi sistem intellekti",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma dinləyir, başa düşür, səslə cavab verir və icazənizlə LordOS-da işlər görür. Hər şey bu kompüterdə işləyir.",
   "aiStore.alma.ready": "{total} hissədən {ready} hazırdır",
   "aiStore.alma.talk": "Alma ilə danış",

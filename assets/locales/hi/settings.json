@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "पर्याप्त बोली नहीं थी: थोड़ा और बोलें, कम से कम 15 सेकंड।",
   "ai.pv.noMic": "माइक्रोफ़ोन से कोई आवाज़ नहीं आ रही। जाँचें कि वह जुड़ा है और म्यूट नहीं है (सेटिंग्स → ध्वनि), फिर दोबारा कोशिश करें।",
   "aiStore.alma.title": "Alma, आपकी सहायक",
+  "aiStore.alma.tagline": "LordOS की आत्मा · व्यक्तिगत सिस्टम इंटेलिजेंस",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma सुनती है, समझती है, आवाज़ में जवाब देती है और आपकी अनुमति से LordOS में काम करती है। सब कुछ इसी कंप्यूटर पर चलता है।",
   "aiStore.alma.ready": "{total} में से {ready} हिस्से तैयार",
   "aiStore.alma.talk": "Alma से बात करें",

@@ -823,6 +823,8 @@
   "ai.pv.freeShort": "Kalbos buvo per mažai: pakalbėkite ilgiau, bent 15 sekundžių.",
   "ai.pv.noMic": "Iš mikrofono negaunamas garsas. Patikrinkite, ar jis prijungtas ir neišjungtas (Nustatymai → Garsas), tada bandykite dar kartą.",
   "aiStore.alma.title": "Alma, jūsų asistentė",
+  "aiStore.alma.tagline": "LordOS siela · Asmeninis sistemos intelektas",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma klauso, supranta, atsako balsu ir su jūsų leidimu atlieka veiksmus LordOS. Viskas veikia šiame kompiuteryje.",
   "aiStore.alma.ready": "Paruošta dalių: {ready} iš {total}",
   "aiStore.alma.talk": "Kalbėtis su Alma",

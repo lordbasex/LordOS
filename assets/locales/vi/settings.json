@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "Chưa đủ giọng nói: hãy nói lâu hơn một chút, ít nhất 15 giây.",
   "ai.pv.noMic": "Không có âm thanh từ micrô. Kiểm tra micrô đã được cắm và không bị tắt tiếng (Cài đặt → Âm thanh), rồi thử lại.",
   "aiStore.alma.title": "Alma, trợ lý của bạn",
+  "aiStore.alma.tagline": "Linh hồn của LordOS · Trí tuệ hệ thống cá nhân",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma lắng nghe, hiểu, trả lời bằng giọng nói và làm việc trong LordOS khi được bạn cho phép. Mọi thứ chạy trên máy tính này.",
   "aiStore.alma.ready": "{ready}/{total} bộ phận đã sẵn sàng",
   "aiStore.alma.talk": "Nói chuyện với Alma",

@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Δεν υπήρξε αρκετή ομιλία: μιλήστε λίγο περισσότερο, τουλάχιστον 15 δευτερόλεπτα.",
   "ai.pv.noMic": "Δεν έρχεται ήχος από το μικρόφωνο. Ελέγξτε ότι είναι συνδεδεμένο και όχι σε σίγαση (Ρυθμίσεις → Ήχος) και δοκιμάστε ξανά.",
   "aiStore.alma.title": "Alma, η βοηθός σας",
+  "aiStore.alma.tagline": "Η ψυχή του LordOS · Προσωπική νοημοσύνη συστήματος",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Η Alma ακούει, καταλαβαίνει, απαντά με φωνή και κάνει πράγματα στο LordOS με την άδειά σας. Όλα εκτελούνται σε αυτόν τον υπολογιστή.",
   "aiStore.alma.ready": "{ready} από {total} κομμάτια έτοιμα",
   "aiStore.alma.talk": "Μιλήστε με την Alma",

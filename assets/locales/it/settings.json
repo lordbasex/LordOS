@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Non c’era abbastanza parlato: parla un po’ di più, almeno 15 secondi.",
   "ai.pv.noMic": "Dal microfono non arriva alcun suono. Controlla che sia collegato e non silenziato (Impostazioni → Suono), poi riprova.",
   "aiStore.alma.title": "Alma, la tua assistente",
+  "aiStore.alma.tagline": "L’anima di LordOS · Intelligenza personale di sistema",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma ascolta, capisce, risponde con la voce e fa cose in LordOS con il tuo permesso. Tutto funziona su questo computer.",
   "aiStore.alma.ready": "{ready} pezzi pronti su {total}",
   "aiStore.alma.talk": "Parla con Alma",

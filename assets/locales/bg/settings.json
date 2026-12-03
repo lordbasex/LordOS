@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Нямаше достатъчно говор: говорете малко по-дълго, поне 15 секунди.",
   "ai.pv.noMic": "От микрофона не идва звук. Проверете дали е включен и не е заглушен (Настройки → Звук), след което опитайте отново.",
   "aiStore.alma.title": "Alma, вашата помощничка",
+  "aiStore.alma.tagline": "Душата на LordOS · Личен системен интелект",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma слуша, разбира, отговаря с глас и върши неща в LordOS с ваше разрешение. Всичко работи на този компютър.",
   "aiStore.alma.ready": "{ready} от {total} части са готови",
   "aiStore.alma.talk": "Говорете с Alma",

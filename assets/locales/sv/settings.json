@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Det var inte tillräckligt med tal: prata lite längre, minst 15 sekunder.",
   "ai.pv.noMic": "Inget ljud kommer från mikrofonen. Kontrollera att den är ansluten och inte avstängd (Inställningar → Ljud) och försök igen.",
   "aiStore.alma.title": "Alma, din assistent",
+  "aiStore.alma.tagline": "LordOS själ · Personlig systemintelligens",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma lyssnar, förstår, svarar med röst och gör saker i LordOS med ditt tillstånd. Allt körs på den här datorn.",
   "aiStore.alma.ready": "{ready} av {total} delar klara",
   "aiStore.alma.talk": "Prata med Alma",

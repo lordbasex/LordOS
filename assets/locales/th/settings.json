@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "เสียงพูดไม่เพียงพอ: พูดนานขึ้นอีกนิด อย่างน้อย 15 วินาที",
   "ai.pv.noMic": "ไม่มีเสียงจากไมโครโฟน ตรวจสอบว่าเสียบอยู่และไม่ได้ปิดเสียง (การตั้งค่า → เสียง) แล้วลองอีกครั้ง",
   "aiStore.alma.title": "Alma ผู้ช่วยของคุณ",
+  "aiStore.alma.tagline": "จิตวิญญาณของ LordOS · ปัญญาประจำระบบส่วนตัว",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma ฟัง เข้าใจ ตอบด้วยเสียงพูด และทำสิ่งต่าง ๆ ใน LordOS เมื่อคุณอนุญาต ทุกอย่างทำงานบนคอมพิวเตอร์เครื่องนี้",
   "aiStore.alma.ready": "พร้อมแล้ว {ready} จาก {total} ชิ้น",
   "aiStore.alma.talk": "คุยกับ Alma",

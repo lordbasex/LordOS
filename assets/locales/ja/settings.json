@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "発話が足りませんでした：もう少し長く、15 秒以上話してください。",
   "ai.pv.noMic": "マイクから音が来ていません。接続されていてミュートになっていないか確認し（設定 → サウンド）、もう一度試してください。",
   "aiStore.alma.title": "あなたのアシスタント、Alma",
+  "aiStore.alma.tagline": "LordOS の魂 · パーソナルシステムインテリジェンス",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma は話を聞いて理解し、声で答え、あなたの許可を得て LordOS で作業をします。すべてこのコンピュータ上で動作します。",
   "aiStore.alma.ready": "{total} 個中 {ready} 個のパーツが準備完了",
   "aiStore.alma.talk": "Alma と話す",

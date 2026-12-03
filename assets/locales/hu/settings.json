@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Nem volt elég beszéd: beszélj kicsit tovább, legalább 15 másodpercig.",
   "ai.pv.noMic": "Nem jön hang a mikrofonból. Ellenőrizd, hogy be van-e dugva és nincs-e némítva (Beállítások → Hang), majd próbáld újra.",
   "aiStore.alma.title": "Alma, a segítőd",
+  "aiStore.alma.tagline": "A LordOS lelke · Személyes rendszerintelligencia",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma meghallgat, megért, hanggal válaszol, és az engedélyeddel tennivalókat végez el a LordOS-ben. Minden ezen a számítógépen fut.",
   "aiStore.alma.ready": "{total} részből {ready} kész",
   "aiStore.alma.talk": "Beszélgetés Almával",

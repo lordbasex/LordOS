@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Hindi sapat ang pagsasalita: magsalita nang mas matagal nang kaunti, hindi bababa sa 15 segundo.",
   "ai.pv.noMic": "Walang tunog na nanggagaling sa mikropono. Tingnan kung nakasaksak ito at hindi naka-mute (Mga Setting → Tunog), at subukan ulit.",
   "aiStore.alma.title": "Alma, ang iyong assistant",
+  "aiStore.alma.tagline": "Ang kaluluwa ng LordOS · Personal na system intelligence",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Nakikinig si Alma, umiintindi, sumasagot nang may boses at gumagawa ng mga bagay sa LordOS nang may pahintulot mo. Lahat ay tumatakbo sa computer na ito.",
   "aiStore.alma.ready": "{ready} sa {total} piyesa ang handa na",
   "aiStore.alma.talk": "Kausapin si Alma",

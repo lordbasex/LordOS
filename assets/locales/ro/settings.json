@@ -823,6 +823,8 @@
   "ai.pv.freeShort": "Nu a fost suficientă vorbire: vorbiți puțin mai mult, cel puțin 15 secunde.",
   "ai.pv.noMic": "Nu vine niciun sunet de la microfon. Verificați că este conectat și nu este dezactivat (Setări → Sunet), apoi încercați din nou.",
   "aiStore.alma.title": "Alma, asistenta dvs.",
+  "aiStore.alma.tagline": "Sufletul LordOS · Inteligența personală a sistemului",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma ascultă, înțelege, răspunde cu voce și face lucruri în LordOS cu permisiunea dvs. Totul rulează pe acest calculator.",
   "aiStore.alma.ready": "{ready} din {total} piese pregătite",
   "aiStore.alma.talk": "Vorbește cu Alma",

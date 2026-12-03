@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "말소리가 충분하지 않습니다. 최소 15초 이상 조금 더 길게 말하십시오.",
   "ai.pv.noMic": "마이크에서 소리가 들어오지 않습니다. 연결되어 있고 음소거되지 않았는지 확인한 후(설정 → 사운드) 다시 시도하십시오.",
   "aiStore.alma.title": "내 도우미 Alma",
+  "aiStore.alma.tagline": "LordOS의 영혼 · 개인 시스템 인텔리전스",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma는 듣고, 이해하고, 목소리로 대답하며, 내 허락을 받아 LordOS에서 작업을 합니다. 모든 것이 이 컴퓨터에서 실행됩니다.",
   "aiStore.alma.ready": "{total}개 중 {ready}개 부품 준비됨",
   "aiStore.alma.talk": "Alma와 대화하기",

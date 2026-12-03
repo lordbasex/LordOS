@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Yeterli konuşma yoktu: biraz daha uzun, en az 15 saniye konuşun.",
   "ai.pv.noMic": "Mikrofondan ses gelmiyor. Takılı ve sessize alınmamış olduğunu denetleyin (Ayarlar → Ses), sonra yeniden deneyin.",
   "aiStore.alma.title": "Alma, asistanınız",
+  "aiStore.alma.tagline": "LordOS’un ruhu · Kişisel sistem zekâsı",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma dinler, anlar, sesli yanıt verir ve izninizle LordOS’ta işler yapar. Her şey bu bilgisayarda çalışır.",
   "aiStore.alma.ready": "{total} parçadan {ready} tanesi hazır",
   "aiStore.alma.talk": "Alma ile konuş",

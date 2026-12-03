@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Usemaji haukutosha: zungumza kwa muda mrefu kidogo, angalau sekunde 15.",
   "ai.pv.noMic": "Hakuna sauti inayotoka kwenye maikrofoni. Hakikisha imechomekwa na haijanyamazishwa (Mipangilio → Sauti), kisha ujaribu tena.",
   "aiStore.alma.title": "Alma, msaidizi wako",
+  "aiStore.alma.tagline": "Roho ya LordOS · Akili binafsi ya mfumo",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma husikiliza, huelewa, hujibu kwa sauti na hufanya mambo katika LordOS kwa ruhusa yako. Kila kitu hufanya kazi kwenye kompyuta hii.",
   "aiStore.alma.ready": "Vipande {ready} kati ya {total} viko tayari",
   "aiStore.alma.talk": "Ongea na Alma",

@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Er was niet genoeg spraak: praat iets langer, minstens 15 seconden.",
   "ai.pv.noMic": "Er komt geen geluid van de microfoon. Controleer of hij aangesloten is en niet gedempt (Instellingen → Geluid) en probeer het opnieuw.",
   "aiStore.alma.title": "Alma, je assistente",
+  "aiStore.alma.tagline": "De ziel van LordOS · Persoonlijke systeemintelligentie",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma luistert, begrijpt, antwoordt met een stem en doet dingen in LordOS met jouw toestemming. Alles draait op deze computer.",
   "aiStore.alma.ready": "{ready} van {total} onderdelen klaar",
   "aiStore.alma.talk": "Praat met Alma",

@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "Puhetta ei ollut tarpeeksi: puhu hieman pidempään, vähintään 15 sekuntia.",
   "ai.pv.noMic": "Mikrofonista ei tule ääntä. Tarkista, että se on kytketty eikä mykistetty (Asetukset → Ääni), ja yritä uudelleen.",
   "aiStore.alma.title": "Alma, avustajasi",
+  "aiStore.alma.tagline": "LordOSin sielu · Henkilökohtainen järjestelmä-äly",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma kuuntelee, ymmärtää, vastaa äänellä ja tekee asioita LordOSissa luvallasi. Kaikki toimii tällä tietokoneella.",
   "aiStore.alma.ready": "{ready}/{total} osaa valmiina",
   "aiStore.alma.talk": "Puhu Almalle",

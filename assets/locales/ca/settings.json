@@ -816,6 +816,8 @@
   "ai.pv.freeShort": "No hi ha hagut prou veu: parla una mica més, com a mínim 15 segons.",
   "ai.pv.noMic": "No arriba cap so del micròfon. Comprova que estigui connectat i no silenciat (Configuració → So) i torna-ho a provar.",
   "aiStore.alma.title": "Alma, la teva assistenta",
+  "aiStore.alma.tagline": "L’ànima de LordOS · Intel·ligència personal del sistema",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma escolta, entén, respon amb veu i fa coses a LordOS amb el teu permís. Tot funciona en aquest ordinador.",
   "aiStore.alma.ready": "{ready} de {total} peces a punt",
   "aiStore.alma.talk": "Parla amb Alma",

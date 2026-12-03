@@ -809,6 +809,8 @@
   "ai.pv.freeShort": "Pertuturan tidak mencukupi: bercakap sedikit lebih lama, sekurang-kurangnya 15 saat.",
   "ai.pv.noMic": "Tiada bunyi datang dari mikrofon. Pastikan ia dipalamkan dan tidak diredamkan (Tetapan → Bunyi), kemudian cuba lagi.",
   "aiStore.alma.title": "Alma, pembantu anda",
+  "aiStore.alma.tagline": "Jiwa LordOS · Kecerdasan sistem peribadi",
+  "aiStore.alma.acronym": "A · L · M · A — Asistente Local de Memoria y Automatización",
   "aiStore.alma.sub": "Alma mendengar, memahami, menjawab dengan suara dan melakukan pelbagai perkara dalam LordOS dengan kebenaran anda. Semuanya berjalan pada komputer ini.",
   "aiStore.alma.ready": "{ready} daripada {total} bahagian sedia",
   "aiStore.alma.talk": "Bercakap dengan Alma",

@@ -218,6 +218,8 @@ function AlmaHero({ st, width }) {
       <Alma pose={st.pose} size={140} />
       <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
         <Text style={{ fontSize: typeScale.title, fontWeight: 700, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.title')}</Text>
+        <Text style={{ fontSize: typeScale.callout, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('settings.aiStore.alma.tagline')}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('settings.aiStore.alma.acronym')}</Text>
         <Text style={{ fontSize: typeScale.callout, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('settings.aiStore.alma.sub')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 4 }}>
           {st.pieces.map((p, i) => (
