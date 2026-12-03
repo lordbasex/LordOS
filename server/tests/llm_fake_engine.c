@@ -139,6 +139,9 @@ static const char *answer(const char *req) {
         return "{\\\"what\\\":\\\"no-script\\\",\\\"why\\\":\\\"x\\\",\\\"risk\\\":\\\"low\\\",\\\"action\\\":\\\"none\\\"}";
     }
     if (strstr(req, "\"text\":{\"type\":\"string\",\"maxLength\":600}")) return "{\\\"text\\\":\\\"traducido\\\"}";
+    /* Alma's Hands job (llm/agent.h): its schema names the tools; the stub says whether the acting ones were offered */
+    if (strstr(req, "{\"const\":\"read_window\"}"))
+        return strstr(req, "{\"const\":\"click\"}") ? "{\\\"tool\\\":\\\"click\\\",\\\"ref\\\":\\\"ref_3\\\",\\\"why\\\":\\\"stub\\\"}" : "{\\\"tool\\\":\\\"windows\\\"}";
     /* the summary decides what the stub says: the parser's tests in JS cover the rest */
     if (strstr(req, "STUB_NOT_JSON")) return "Sure! The process looks bad. Kill it.";
     if (strstr(req, "STUB_INJECT")) return "{\\\"verdict\\\":\\\"dangerous\\\",\\\"reason\\\":\\\"x\\\",\\\"action\\\":\\\"rm -rf ~\\\"}";
