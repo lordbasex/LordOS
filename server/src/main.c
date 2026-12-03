@@ -775,12 +775,14 @@ static void remote_wheel(int steps) {
 /* Is there a keyboard to type on (the on-screen keyboard's Automatic mode)? A viewer who typed on the
  * remote desktop has one too, until the session is back on the monitor. */
 static int remote_typed;
+static int secfield_local_keyboard;     /* a keyboard of this computer to type a secret field with (secfield_usable) */
 static void keyboards_check(Server *s) {
     static int last = -1;
     int now = input_has_keyboard(&s->input) || remote_typed;
     int local = 0;                                         /* volume buttons alone are not a way to answer it */
     for (int i = 0; i < s->input.count; i++) if (!s->input.dev[i].syskeys) local = 1;
     pkagent_set_local(local);                              /* whether a PS/2 keyboard is real is unknown until it types */
+    secfield_local_keyboard = local;
     js_input_set_keyboard(now);
     if (now != last) { last = now; js_keyboards_event(now); }
 }
@@ -792,7 +794,19 @@ static int prompt_blocks_injected(int value) { return pkagent_blocks_injected(va
 /* the secret field tells the shell what happened, never what was typed */
 static void secfield_event(int handle, const char *what, size_t chars) { js_secfield_event(handle, what, chars); }
 static double secfield_now(void) { return now_ms(); }
-static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now };
+/* paste into a secret field: lord-server's own copy of the clipboard's text, never through the shell */
+static const char *secfield_paste_text(void) {
+    /* as lord.clipboard.get answers the shell (js.c HANDS_G_CLIP): a secret on the clipboard is nobody's to paste while
+     * an AI agent is connected */
+    if (hands_active() && term_clipboard_sensitive()) return NULL;
+    const char *t = term_clipboard();
+    return t && t[0] ? t : NULL;
+}
+static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text };
+/* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
+ * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
+ * password field is an ordinary TextInput then, as before (sdk/passwordfield.jsx). */
+static int secfield_usable(void) { return secfield_local_keyboard && !mirror_viewers() && !share_holder(); }
 
 static void remote_key(int code, int value) {
     Server *s = remote_server;
@@ -3829,6 +3843,7 @@ int main(int argc, char **argv) {
     if (getenv("LORD_DAMAGE") && !strcmp(getenv("LORD_DAMAGE"), "one")) paint_multi_damage = 0;    /* one box per frame, as before 0.8.8.10 (paint.c) */
     remote_server = &s;
     secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
+    js_secfield_set_usable(secfield_usable);
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
     hands_qa_flag_on = hands_qa_flag;
     handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */

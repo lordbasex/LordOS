@@ -4,6 +4,7 @@
 // is an administrator (sudo group). Several can run at once.
 //
 //   await admin.run('locale-gen', 'pt_BR.UTF-8', (line) => showProgress(line))
+//   await admin.sent(lord.users.setPassword(name, h1, h2, h0))   // a request a native sent itself (secret fields)
 //   const off = admin.onEvent((text) => ...)    // unsolicited notices: "net link eth0 up"...
 //
 // An ERR reply is a code line (server/src/errcode.h): the promise rejects with an Error whose
@@ -53,6 +54,15 @@ export const admin = {
       if (!id) { reject(codeError('admin.unavailable')); return; }
       pending.set(id, { action, arg: quiet ? '' : arg, onLog, resolve, reject, quiet, log: [] });   // quiet: may carry a password
       if (!quiet) refreshBusy();
+    });
+  },
+  // A request a native already sent (it returned the id; 0: not sent): the natives that put the request together
+  // themselves from a secret field's text, which never is in JavaScript (lord.users.setPassword, docs/TEXT-INPUT-SECRET.md).
+  // Its answer arrives like any other. Never shown as "in progress": it carries a password.
+  sent(id, action = '') {
+    return new Promise((resolve, reject) => {
+      if (!(id > 0)) { reject(codeError('admin.unavailable')); return; }
+      pending.set(id, { action, arg: '', onLog: undefined, resolve, reject, quiet: true, log: [] });
     });
   },
   onEvent(fn) { eventListeners.add(fn); return () => eventListeners.delete(fn); },

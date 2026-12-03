@@ -13,7 +13,17 @@
 //                    onSubmit(handle) on Enter; onCancel() on Escape, or when lord-server closed it (the time limit, the
 //                    lock, a stop); onRefused() when none could be opened; `again` changing opens a fresh one.
 //
-// No selection, copy, cut, drag or paste: there is no text here to act on. Only this computer's keyboards type into it.
+//
+// A form's fields (a current password, a new one and its repeat; sdk/passwordfield.jsx draws them):
+//   addSecret(fn) → handle or 0     a field beside the ones open; it takes no key until it is given the keys. fn also
+//                                   hears 'tab' and 'backtab'
+//   focusSecret(handle) → bool      that field takes this computer's keys from now on; 0: none does
+//   sameSecret(a, b) → bool         do two open fields hold the same text? Compared by lord-server; yes or no
+//   pasteSecret(handle) → bool      lord-server adds its own copy of what was copied to the field (never through here)
+//   secretCaps() → bool             Caps Lock as the last key a field took said
+//   secretUsable() → bool           can one be typed into now (a keyboard of this computer, nobody at the remote desktop)?
+//
+// No selection, copy, cut or drag: there is no text here to act on. Only this computer's keyboards type into it.
 import { createElement as h, useEffect, useRef, useState } from 'react';
 import { View, Text } from '@lordos/runtime';
 
@@ -40,6 +50,39 @@ export function closeSecret(handle) {
 }
 export function forgetSecret(handle) { listeners.delete(handle); }
 
+export function addSecret(fn) {
+  const a = api();
+  if (!a || typeof a.add !== 'function') return 0;
+  let handle = 0;
+  try { handle = a.add(); } catch (e) { handle = 0; }
+  if (!(handle > 0)) return 0;
+  listeners.set(handle, fn);
+  return handle;
+}
+// refused (false) while an AI agent's input came last: taking the keyboard is the person's doing
+export function focusSecret(handle) {
+  const a = api();
+  if (!a || typeof a.focus !== 'function') return false;
+  try { return a.focus(handle > 0 ? handle : 0) === true; } catch (e) { return false; }
+}
+export function sameSecret(a1, a2) {
+  const a = api();
+  if (!a || typeof a.same !== 'function' || !(a1 > 0) || !(a2 > 0)) return false;
+  try { return a.same(a1, a2) === true; } catch (e) { return false; }
+}
+export function pasteSecret(handle) {
+  const a = api();
+  if (!a || typeof a.paste !== 'function' || !(handle > 0)) return false;
+  try { return a.paste(handle) === true; } catch (e) { return false; }
+}
+export function secretCaps() {
+  const a = api();
+  try { return !!(a && typeof a.caps === 'function' && a.caps()); } catch (e) { return false; }
+}
+export function secretUsable() {
+  try { const a = api(); return !!(a && typeof a.usable === 'function' && typeof a.add === 'function' && a.usable()); } catch (e) { return false; }
+}
+
 // the dots a count draws (at most what fits a field; the count itself is all this side knows)
 export const secretDots = (chars) => '•'.repeat(Math.max(0, Math.min(Number.isFinite(chars) ? Math.floor(chars) : 0, 64)));
 
@@ -54,6 +97,7 @@ export function SecretField({ onHandle, onSubmit, onCancel, onRefused, placehold
     const handle = openSecret((what, n) => {
       if (what === 'change') { setChars(n); return; }
       if (what === 'submit') { if (cb.current.onSubmit) cb.current.onSubmit(handle); return; }
+      if (what !== 'cancel' && what !== 'closed') return;     // 'tab', 'backtab': a prompt has nowhere to go
       // 'cancel' (Escape) and 'closed' (the time limit, the lock, a stop): lord-server wiped and closed it already
       listeners.delete(handle);
       if (cur.current === handle) { cur.current = 0; setOpen(false); setChars(0); if (cb.current.onHandle) cb.current.onHandle(0); }
