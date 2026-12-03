@@ -15,6 +15,11 @@
 //   pass.clear()     empties it (wiped and closed natively)
 //   pass.check(rule) native: a closed rule's answer about what is typed, from lord-server (secretfield.jsx checkSecret:
 //                    'hex64'); false when nothing is typed. NOT native: the form runs its own rule on pass.text
+//   pass.fill(source) native: a password read from Passwords or the keyring into the field by lord-server → 'ok' | 'locked'
+//                    | 'none' | 'bad'; pass.typed: the person typed it (it was not filled)
+//   pass.keep(tag, forever) native: the text kept in lord-server for the natives of `tag`, to use more than once: a
+//                    token for { k: token } (0: nothing typed); the field is empty afterwards
+//   pass.wifi(security) native: 'ok' | 'short' | 'long' | 'chars' for a Wi-Fi password (lord-server's answer)
 //   pass.strength()  native: { score, bits, common } of what is typed (lord-vault's estimate; numbers only), or null
 //   samePasswords(a, b)   do two fields hold the same text (a password and its repeat)? Compared by lord-server for
 //                    secret fields: only yes or no comes back. Two empty fields are the same.
@@ -50,7 +55,7 @@ import { windows, wm, activeDesktop } from './windows.js';
 import { oskState } from './osk.js';
 import { tabOn } from './focus.js';
 import { capsHint, capsFits, nativeDots, tabTarget, fieldKind } from './passwordfieldmodel.js';
-import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, secretStrength, pasteSecret, secretCaps, secretUsable } from './secretfield.jsx';
+import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, secretStrength, pasteSecret, secretCaps, secretUsable, fillSecret, keepSecret, wifiSecret } from './secretfield.jsx';
 
 // ---- which kind every password field is now ----
 // lord-server had no field to give (no locked memory, every one taken): the fields are ordinary ones for a while, so a
@@ -67,29 +72,50 @@ oskState.subscribe(refreshPasswordKind);
 function holder(redraw, plain) {
   const f = {
     handle: 0, chars: 0, text: '', wantKeys: false, listen: null, rekey: null, plain: !!plain,
+    filledChars: 0,     // characters lord-server put there from Passwords or the keyring (fill); 0 once the person types
+    // typed by the person here (not filled from Passwords or the keyring): what a "Save to Passwords?" is offered for
+    get typed() { return f.chars > 0 && !f.filledChars; },
     get native() { return !f.plain && kind.get() === 'secret'; },
     get filled() { return f.chars > 0; },
     // the secret field behind it, opened when first needed (a field nobody touched holds nothing)
     open() {
       if (f.handle || !f.native) return f.handle;
       f.handle = addSecret((what, n) => {
-        if (what === 'change') { if (f.chars !== n) { f.chars = n; } redraw(); return; }
+        if (what === 'change') { if (f.chars !== n) { f.chars = n; if (f.filledChars && n !== f.filledChars) f.filledChars = 0; } redraw(); return; }
         if (what === 'cancel' || what === 'closed') { forgetSecret(f.handle); f.handle = 0; f.chars = 0; redraw(); }
         if (f.listen) f.listen(what);
       });
       return f.handle;
     },
+    // native: a password read from lord-vault INTO the field by lord-server (secretfield.jsx fillSecret): 'ok', or why not
+    fill(source) {
+      if (!f.native || !f.open()) return 'bad';
+      const r = fillSecret(f.handle, source);
+      if (r === 'ok') f.filledChars = f.chars;
+      redraw();
+      return r;
+    },
+    // native: the text kept for the natives of `tag`, to use more than once ({ k: token }); the field is empty afterwards
+    keep(tag, forever) {
+      const handle = f.handle;
+      if (handle) forgetSecret(handle);
+      f.handle = 0; f.chars = 0; f.filledChars = 0;
+      if (f.rekey) f.rekey();
+      redraw();
+      return handle ? keepSecret(handle, tag, forever) : 0;
+    },
+    wifi(security) { return f.native ? (f.handle && f.chars ? wifiSecret(f.handle, security) : 'short') : 'bad'; },
     take() {
       const handle = f.handle;
       if (handle) forgetSecret(handle);
-      f.handle = 0; f.chars = 0;
+      f.handle = 0; f.chars = 0; f.filledChars = 0;
       if (f.rekey) f.rekey();           // still the field with the keys: a fresh one takes them
       redraw();
       return handle;
     },
     clear() {
       if (f.handle) closeSecret(f.handle);
-      f.handle = 0; f.chars = 0; f.text = '';
+      f.handle = 0; f.chars = 0; f.text = ''; f.filledChars = 0;
       if (f.rekey) f.rekey();
       redraw();
     },

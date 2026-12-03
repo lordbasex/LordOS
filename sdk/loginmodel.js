@@ -79,10 +79,12 @@ const KINDS = {
 export const LOGIN_KINDS = Object.keys(KINDS);
 
 // login: { kind, host, port, user, password }. null for an unknown kind, no host or no password.
-export function loginEntry({ kind, host, port, user, password } = {}) {
+// kept: the password is a kept one in lord-server (sdk/secretfield.jsx saveKept): its field is left EMPTY for lord-server
+// to fill (server/src/secret/secuse.c secuse_entry_save)
+export function loginEntry({ kind, host, port, user, password, kept } = {}) {
   const k = KINDS[kind];
   const h = String(host || '').trim();
-  if (!k || !hostOf(h) || !password) return null;
+  if (!k || !hostOf(h) || (!password && !kept)) return null;
   const who = String(user || '').trim();
   const f = [];
   if (k.cat === 'network') f.push({ k: 'device', t: 'text', v: k.device });
@@ -90,6 +92,6 @@ export function loginEntry({ kind, host, port, user, password } = {}) {
   const p = Number(port);
   if (Number.isInteger(p) && p > 0 && p < 65536) f.push({ k: 'port', t: 'number', v: String(p) });
   if (who) f.push({ k: 'username', t: 'text', v: who });
-  f.push({ k: 'password', t: 'hidden', v: String(password) });
+  f.push({ k: 'password', t: 'hidden', v: kept ? '' : String(password) });
   return { cat: k.cat, title: `${k.device} ${who ? `${who}@` : ''}${h}`, tags: [], f };
 }

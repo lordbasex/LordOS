@@ -222,6 +222,7 @@ export {
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
 export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
+export { useLoginSecret } from './loginsecret.js';   // a sign-in form's password, needed more than once (kept in lord-server)
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';

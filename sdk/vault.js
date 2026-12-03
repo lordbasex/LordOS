@@ -21,6 +21,7 @@ import { useTheme } from './theme.js';
 import { t } from './i18n.js';
 import { Button } from './components.jsx';
 import { PasswordField, usePassword } from './passwordfield.jsx';
+import { saveKept } from './secretfield.jsx';
 import { Overlay } from './layers.js';
 import { launchApp } from './apps.js';
 import { exactMatches, alreadySaved, loginEntry, loginHosts } from './loginmodel.js';
@@ -259,13 +260,20 @@ export function KeyringPrompt() {
 // The secret leaves lord-vault only when the user picks one.
 // urls: several sites the login may be kept under (a cloud provider's own and its maker's); entries found under any
 // host / hosts: exact matches only (a server reached by its address), see autofill; with urls, both.
-export function AutofillButton({ app, service, account = '', url, urls, ssid, host, hosts, onFill }) {
+// field: the form's password field (usePassword, passwordfield.jsx). When it is a secret field, the password picked is
+// read from lord-vault INTO the field by lord-server (field.fill) and never comes here: this button only lists titles
+// and user names, and onFill is given the user name alone. Without `field`, or with an ordinary one, as before.
+export function AutofillButton({ app, service, account = '', url, urls, ssid, host, hosts, onFill, field }) {
   const th = useTheme();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(null);
+  const native = () => !!(field && field.native);
   const load = async () => {
     const out = [];
-    if (service) { try { const k = await keyring.get(app, { service, account }); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, secret: k.secret }); } catch (e) { /* locked */ } }
+    if (service && native()) {
+      // only that it is there, and under which name: the keyring's list carries no secret
+      try { const k = (await keyring.list(app)).find((x) => x.service === service && (!account || x.account === account)); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, account: k.account || '' }); } catch (e) { /* locked */ }
+    } else if (service) { try { const k = await keyring.get(app, { service, account }); if (k) out.push({ kind: 'kr', title: k.label || service, username: k.account, secret: k.secret }); } catch (e) { /* locked */ } }
     if (urls && urls.length || (urls && hosts)) {
       // a provider's own sites loosely, the servers typed exactly
       const seen = new Set();
@@ -277,6 +285,11 @@ export function AutofillButton({ app, service, account = '', url, urls, ssid, ho
   };
   const pick = async (it) => {
     setOpen(false);
+    if (native()) {
+      // lord-server reads it into the field; the form is told who it is for
+      if (field.fill(it.kind === 'kr' ? { owner: app, service, account: it.account } : { entry: it.id }) === 'ok') onFill({ username: it.username || '', filled: true });
+      return;
+    }
     if (it.kind === 'kr') { onFill({ username: it.username, password: it.secret }); return; }
     try { onFill(await autofillReveal(it.id)); } catch (e) { /* locked */ }
   };
@@ -328,7 +341,7 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
     (async () => {
       const s = await passwordsState();
       if (!live) return;
-      if (!s || !loginEntry(login)) { finish('skip'); return; }
+      if (!s || !loginEntry(login.kept ? { ...login, kept: true } : login)) { finish('skip'); return; }
       if (s === 'locked') { setSt('locked'); return; }
       let list = [];
       try { list = (await vaultRequest('list')).entries || []; } catch (e) { /* locked meanwhile: asked below */ }
@@ -340,10 +353,16 @@ export function SaveLoginOffer({ login, hosts, onDone, style }) {
   if (!st) return null;
   const save = async () => {
     setSt('busy');
+    // login.kept ({ token, tag }): the password is a kept one in lord-server, which writes the entry itself
+    if (login.kept) {
+      const r = saveKept(login.kept.token, login.kept.tag, loginEntry({ ...login, kept: true }));
+      if (r === 'ok') finish('saved'); else setSt(r === 'locked' ? 'locked' : 'failed');
+      return;
+    }
     try { await saveLogin(login); finish('saved'); }
     catch (e) { setSt(e.code === 'locked' ? 'locked' : 'failed'); }
   };
-  const entry = loginEntry(login);
+  const entry = loginEntry(login.kept ? { ...login, kept: true } : login);
   return h(View, { style: { gap: 6, ...style } },
     h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
       h(Text, { style: { fontSize: 14 } }, '🔑'),
