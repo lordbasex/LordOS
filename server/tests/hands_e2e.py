@@ -61,7 +61,17 @@
 #  18. app events (docs/HANDS.md "App events"): Notes says how many notes it has, that the agent's click made one (by=hands)
 #      and that it was written to the disk; Settings says the page it shows and says nothing of a person-only page; the
 #      Terminal says its tab opened; Calendar (an isolated app, through the broker) says its view and how many events
-#      its grid read. Closed words and counts only: no title, no name, no path.
+#      its grid read, and Contacts how many cards its list shows. Closed words and counts only: no title, no name, no path.
+#  19. Alma as a Hands client (docs/HANDS.md "Alma as a client"), through the real native path: on a private desktop
+#      where Alma is let in (LORD_HANDS_QA_ALMA=1) the person (the test hooks: real keys and clicks) types an order in
+#      Alma's panel; the model is made up (build/lord-server-test's LORD_TEST_AGENT_MODEL: each job's request is a file,
+#      its answer what the test writes), everything between is the product's (the panel, lord.hands.almaAsk / almaStep /
+#      almaApprove, hands.c). Looks run by themselves, fenced as data for the model; a click shows a card and is refused
+#      (approval) until the person's press on Approve, then runs (the note exists; the trail: agent alma, the real
+#      target, approved, the model's reason); Skip tells the model the person said no; answers that are no step ask
+#      nothing; twelve steps at most; the panel's Stop and the banner's end it; text for a terminal is asked on the card
+#      and then by LordOS's own prompt (Allow once lets it through, silence refuses it); at readonly no act is offered
+#      or taken; a program that calls itself Alma is the kind other; the order is never in the trail.
 # Exit 0 passed, 1 failed, 77 skipped (no theme bundle or binaries).
 import base64, json, os, re, shutil, socket, subprocess, sys, tempfile, time, zlib
 
@@ -1742,7 +1752,7 @@ def ev_collect(a, wait=3.0, more=1.0):
 
 
 def app_events():
-    print('18. app events: Notes, Settings, the Terminal and Calendar say what happened, as closed words')
+    print('18. app events: Notes, Settings, the Terminal, Calendar and Contacts say what happened, as closed words')
     a = Agent('notes')
     try:
         time.sleep(1.2)
@@ -1792,11 +1802,357 @@ def app_events():
         seen += evs
         check(any(e.get('kind') == 'view-changed' and re.fullmatch(r'view=(day|week|month)', e.get('detail', '')) for e in evs), f'Calendar says its view ({evs}; open {t[:80]})')
         check(any(e.get('kind') == 'events-loaded' and re.fullmatch(r'count=\d+,view=(day|week|month)', e.get('detail', '')) for e in evs), 'and how many events its grid read')
+        # Contacts: isolated too; its list as a count and a closed word
+        a.text('events')
+        t = a.text('open_app', app='contacts')
+        evs = [e for e in ev_collect(a, 8, 2) if e.get('src') == 'contacts']
+        seen += evs
+        check(any(e.get('kind') == 'list-loaded' and re.fullmatch(r'count=\d+,view=all', e.get('detail', '')) for e in evs), f'Contacts says how many cards its list shows ({evs}; open {t[:80]})')
         bad = [e for e in seen if set(e) - EVENT_KEYS or not re.fullmatch(r'[a-z0-9._:-]+', e.get('kind', '')) or not re.fullmatch(r'[a-z0-9._:=, -]*', e.get('detail', ''))]
         check(len(seen) >= 8 and not bad, f'every app event is a kind and closed words ({len(seen)} events, {bad})')
         blob = json.dumps(seen)
         check('Shopping' not in blob and 'New Note' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any of them')
         no_leak(blob, 'the app events')
+    finally:
+        a.close()
+
+
+class Second(Agent):
+    """a second lordos-mcp on a QA desktop's private bus (not --headless: an ordinary client of that desktop), saying
+    its own name. Its HOME is a temporary folder with no token, so it says Hello like any program."""
+    def __init__(self, host, name, level=None):
+        self.home = tempfile.mkdtemp(prefix='hands-e2e-')
+        self.dir = host.dir
+        env = dict(os.environ, HOME=self.home, DBUS_SESSION_BUS_ADDRESS=f'unix:path={host.dir}/bus')
+        for k in ('LORD_HANDS_QA_LEVEL', 'LORD_HANDS_QA_APPROVE', 'LORD_HANDS_QA_APPROVE_MS', 'LORDOS_MCP_LEVEL', 'LORDOS_MCP_SERVER', 'LORDOS_MCP_TEST_HOOKS'):
+            env.pop(k, None)
+        self.p = subprocess.Popen([MCP] + (['--level', level] if level else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True, bufsize=1)
+        self.id = 0
+        self.req('initialize', {'protocolVersion': '2025-06-18', 'clientInfo': {'name': name}})
+
+
+# ---- 19: Alma through the real native path. The person is the test hooks (keys and clicks, as a real keyboard and
+# pointer); the model is made up (build/lord-server-test's LORD_TEST_AGENT_MODEL: each job's request is a file, its
+# answer what the test writes). Everything between is the product's: Alma's panel, lord.hands.almaAsk / almaStep /
+# almaApprove, hands.c. Alma's panel is in the system band, so no agent reads it: the test finds its buttons by colour.
+KEYCODE = dict(zip('abcdefghijklmnopqrstuvwxyz', (30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44)))
+KEYCODE[' '] = 57
+
+
+class AlmaDesk(Agent):
+    """a private desktop where Alma is let in (LORD_HANDS_QA_ALMA=1) and its model is the test's"""
+    def __init__(self, app, qa=None):
+        self.model_dir = tempfile.mkdtemp(prefix='alma-model-')
+        self.jobs = 0
+        self.orders = 0
+        Agent.__init__(self, app, qa=dict(qa or {}, LORD_HANDS_QA_ALMA='1', LORD_TEST_AGENT_MODEL=self.model_dir))
+
+    def close(self):
+        Agent.close(self)
+        shutil.rmtree(self.model_dir, ignore_errors=True)
+
+
+def alma_frame(a):
+    a.hook('frame output')
+    return ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+
+
+def alma_runs(a):
+    """the horizontal runs of the panel's violet (#bf5af2) right of the windows: [(y, x0, x1)]"""
+    w, h, px = alma_frame(a)
+    out = []
+    for y in range(56, h - 90):
+        x = 840
+        while x < w:
+            o = (y * w + x) * 3
+            if abs(px[o] - 191) < 10 and abs(px[o + 1] - 90) < 10 and abs(px[o + 2] - 242) < 10:
+                x0 = x
+                while x < w and abs(px[(y * w + x) * 3] - 191) < 10 and abs(px[(y * w + x) * 3 + 1] - 90) < 10 and abs(px[(y * w + x) * 3 + 2] - 242) < 10:
+                    x += 1
+                out.append((y, x0, x - 1))
+            x += 1
+    return out
+
+
+def alma_panel(a):
+    """the panel's box from its border: (x0, y0, x1, y1), or None when it isn't drawn"""
+    wide = [r for r in alma_runs(a) if r[2] - r[1] >= 380]
+    if not wide:
+        return None
+    return (min(r[1] for r in wide), min(r[0] for r in wide), max(r[2] for r in wide), max(r[0] for r in wide))
+
+
+def alma_approve_at(a):
+    """the centre of the card's Approve (the one filled violet button), or None when no card shows"""
+    runs = alma_runs(a)
+    if not any(330 <= r[2] - r[1] < 380 for r in runs):     # the card's own border, inside the panel's
+        return None
+    rows = [r for r in runs if 40 <= r[2] - r[1] <= 200]
+    if len(rows) < 15:
+        return None
+    ys = [r[0] for r in rows]
+    return ((min(r[1] for r in rows) + max(r[2] for r in rows)) // 2, (min(ys) + max(ys)) // 2, min(r[1] for r in rows))
+
+
+def alma_type(a, text):
+    for ch in text:
+        a.hook(f'key {KEYCODE[ch]} 1')
+        a.hook(f'key {KEYCODE[ch]} 0')
+
+
+def alma_order(a, order, model, card=None, prompt=None, stop_at=0, quiet=2.5, limit=60):
+    """The person types an order in Alma's panel and presses Enter; the made-up model answers each job with
+    model(messages, n). When a card shows, card(n) says 'approve', 'skip' or 'wait' (leave it); prompt(): LordOS's own
+    approval prompt may be up after an Approve. stop_at: the person presses the panel's Stop after that many answers.
+    → (requests: each job's parsed body, cards: how many cards showed)"""
+    if a.orders:
+        box = alma_panel(a)
+        if box:
+            click(a, box[0] + 110, box[3] - 28)         # the order's field, at the panel's bottom
+            time.sleep(0.3)
+    a.orders += 1
+    alma_type(a, order)
+    time.sleep(0.2)
+    a.hook('key 28 1')
+    a.hook('key 28 0')
+    reqs, cards, n, t_end, last = [], 0, 0, time.time() + limit, time.time()
+    while time.time() < t_end and time.time() - last < quiet:
+        path = os.path.join(a.model_dir, f'request-{a.jobs + 1}.json')
+        if os.path.exists(path):
+            a.jobs += 1
+            n += 1
+            with open(path, encoding='utf-8') as f:
+                body = json.load(f)
+            reqs.append(body)
+            tmp = os.path.join(a.model_dir, f'answer-{a.jobs}.new')
+            with open(tmp, 'w', encoding='utf-8') as f:
+                f.write(model(body['messages'], n))
+            os.rename(tmp, os.path.join(a.model_dir, f'answer-{a.jobs}.txt'))
+            last = time.time()
+            if stop_at == n:
+                time.sleep(0.6)
+                box = alma_panel(a)
+                if box:
+                    click(a, box[2] - 44, box[3] - 28)  # the panel's Stop
+                last = time.time() - quiet + 1.5
+            continue
+        at = alma_approve_at(a) if card else None
+        if at:
+            time.sleep(0.3)
+            again = alma_approve_at(a)          # still there a moment later: a card, not a frame in between
+            at = again if again and abs(again[0] - at[0]) < 4 and abs(again[1] - at[1]) < 4 else None
+        if at:
+            cards += 1
+            what = card(cards)
+            if what == 'approve':
+                click(a, at[0], at[1])
+                if prompt:
+                    time.sleep(1.5)
+                    prompt()
+            elif what == 'skip':
+                click(a, at[2] - 40, at[1])
+            else:
+                return reqs, cards
+            last = time.time()
+            time.sleep(0.5)
+            continue
+        time.sleep(0.15)
+    return reqs, cards
+
+
+def said(msgs):
+    """what the model was told last (the data between its fence, or a closed line)"""
+    return msgs[-1]['content'] if msgs else ''
+
+
+def banner_stop_at(a):
+    """where the banner's Stop is on the display (as in 3), or None"""
+    if not a.hook('frame output').startswith('ok'):
+        return None
+    w, h, px = ppm(os.path.join(a.dir, 'lordos-test-frame-output.ppm'))
+    y = 23
+    row = [px[(y * w + x) * 3:(y * w + x) * 3 + 3] for x in range(w)]
+    purple = [x for x, p in enumerate(row) if p[0] > 150 and p[1] < 130 and p[2] > 190]
+    white = [x for x, p in enumerate(row) if purple and purple[0] <= x <= purple[-1] + 40 and p[0] > 240 and p[1] > 240 and p[2] > 240]
+    if not white:
+        return None
+    return ((white[-1] + max(x for x in white if x > white[-1] - 50)) // 2, y)
+
+
+def alma_client():
+    print("19. Alma as a Hands client: lord-server's own client through the natives, a made-up model, the person at the panel")
+    J = json.dumps
+    a = AlmaDesk('notes')
+    c = None
+    try:
+        time.sleep(1.5)
+        check(alma_panel(a) is not None, "Alma's panel is on the display (the QA desktop opens it; no agent can read it)")
+        tree = a.text('read_window', window_id='', filter='all')
+        check('Alma on this computer' not in a.text('find', window_id='notes', query='Alma') and 'Alma on this computer' not in tree, 'and no agent reads it')
+        check(not a.records(agent='alma'), 'before an order nothing is the kind alma')
+        # a connection that calls itself Alma is not Alma, here either
+        c = Second(a, 'Alma', level='approve')
+        c.text('windows_context')
+        conn = a.records(type='connect', agent_name='Alma')
+        check(len(conn) == 1 and conn[0].get('agent') == 'other', f'a program that calls itself Alma is the kind other, on the QA desktop too ({conn[:1]})')
+        c.close()
+        c = None
+
+        # a look: the person types, the model reads; nobody is asked
+        script = [J({'tool': 'windows'}), J({'tool': 'read_window', 'window': 'notes'}), J({'tool': 'done', 'answer': 'Notes is open.'})]
+        reqs, cards = alma_order(a, 'what is open', lambda m, n: script[n - 1], card=lambda n: 'wait')
+        check(len(reqs) == 3 and cards == 0, f'a look: three questions to the model, no card ({len(reqs)}, {cards})')
+        m1 = reqs[0]['messages'] if reqs else []
+        check(len(m1) == 2 and m1[0]['role'] == 'system' and m1[0]['content'].startswith('You are Alma, the assistant of this LordOS computer.') and m1[1] == {'role': 'user', 'content': 'what is open'},
+              f"the model job: lord-server's fixed system text and the order the person typed ({m1[1:] if m1 else m1})")
+        check(reqs and '{"const": "click"}' in J(reqs[0]['response_format']) and '"additionalProperties": false' in J(reqs[0]['response_format']), "and the answer is held to the tools' schema")
+        d2 = said(reqs[1]['messages']) if len(reqs) > 1 else ''
+        check(re.match(r'<<<DATA [0-9a-f]{16}\n', d2) and '"id":"notes"' in d2 and re.search(r'\n>>> [0-9a-f]{16}$', d2), f'what a tool returned reaches the model fenced as data ({d2[:70]!r})')
+        d3 = said(reqs[2]['messages']) if len(reqs) > 2 else ''
+        check('window "Notes" id=notes' in d3 and reqs[2]['messages'][2] == {'role': 'assistant', 'content': '{"tool":"windows"}'}, f"then Notes' tree, after its own earlier step ({d3[:70]!r})")
+        conn = a.records(type='connect', agent='alma')
+        check(len(conn) == 1 and conn[0].get('what') == 'order' and conn[0].get('level') == 'approve' and conn[0].get('input') == {'kind': 'message', 'len': 12},
+              f"the trail: Alma let in for the person's order, at approve, the order's length and not its text ({conn[:1]})")
+        recs = a.records(agent='alma', type='call')
+        check([r.get('call') for r in recs] == ['windows', 'read'] and all(r.get('result') == 'ok' and r.get('level') == 'approve' and r.get('conn') == conn[0].get('conn') for r in recs),
+              f'and its two looks, as agent alma ({[(r.get("call"), r.get("result")) for r in recs]})')
+        check('what is open' not in a.action_log(), 'the order is nowhere in the trail (Record what agents type is off)')
+        time.sleep(3.5)
+        check('Alma' not in ''.join(x for x in [a.text('windows_context')] if 'using' in x) and banner_stop_at(a) is not None, 'the banner stays for the test agent')
+
+        # an act: lord-server looks first and the card shows what it read; only the person's press runs it
+        def model_new(m, n):
+            if n == 1:
+                return J({'tool': 'find', 'window': 'notes', 'query': 'New Note'})
+            if n == 2:
+                r = ref(said(m), r'"New Note"')
+                return J({'tool': 'click', 'ref': r or 'ref_0', 'why': 'make the note the person asked for'})
+            return J({'tool': 'done', 'answer': 'I made a note.'})
+        a.text('events')
+        seen = {}
+
+        def card_new(n):
+            # the card is up and nothing was pressed: the trail has the asking, no note exists
+            seen['asked'] = a.records(agent='alma', call='pointer', why='make the note the person asked for')
+            seen['notes'] = a.text('find', window_id='notes', query='No notes yet')
+            return 'approve'
+        reqs, cards = alma_order(a, 'make a new note', model_new, card=card_new)
+        check(cards == 1 and len(reqs) == 3, f'an act: find, a card for the click, done ({len(reqs)} questions, {cards} card)')
+        asked = seen.get('asked', [])
+        check(len(asked) == 1 and asked[0].get('result') == 'refused' and asked[0].get('refusal') == 'approval' and asked[0].get('name') == 'New Note' and asked[0].get('role') == 'button' and asked[0].get('win') == 'notes',
+              f'before the press: refused as approval, with the real target lord-server read (button "New Note" in notes) ({asked[:1]})')
+        check('No notes yet' in seen.get('notes', ''), 'and nothing was pressed')
+        evs = ev_collect(a, 3, 1)
+        check(ev_has(evs, 'note-created', src='notes', detail='by=hands'), f"after the person's press on Approve, Alma's click made the note ({[e for e in evs if e.get('src') == 'notes']})")
+        recs = a.records(agent='alma', call='pointer', why='make the note the person asked for', result='ok')
+        check(len(recs) == 1 and recs[0].get('approval') == 'yes' and recs[0].get('risk') == 'write' and recs[0].get('name') == 'New Note', f"the trail: the click, agent alma, approved by the person, its why ({recs[:1]})")
+        check(len(reqs) == 3 and said(reqs[2]['messages']).startswith('<<<DATA '), 'the model then gets the result as data')
+
+        # the person skips: nothing runs, the model is told so
+        reqs, cards = alma_order(a, 'open settings', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'open settings without being asked'}) if n == 1 else J({'tool': 'done', 'answer': 'You said no.'}),
+                                 card=lambda n: 'skip')
+        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']) == 'refused: the person said no', f"Skip: the model is told the person said no ({len(reqs)}, {cards}, {said(reqs[-1]['messages']) if reqs else ''!r})")
+        check('"id":"settings"' not in a.text('windows_context'), 'and Settings did not open')
+        recs = a.records(agent='alma', call='open-app')
+        check([(r.get('result'), r.get('approval')) for r in recs] == [('refused', None), ('refused', 'no')], f"the trail: asked, and the person's no; never a run ({[(r.get('result'), r.get('approval')) for r in recs]})")
+
+        # answers that are no step: nothing asked of lord-server, nobody asked
+        before = len(a.records(agent='alma', type='call'))
+        reqs, cards = alma_order(a, 'do something', lambda m, n: 'Sure! computer.left_click(120, 40)' if n == 1 else J({'tool': 'computer', 'action': 'key', 'text': 'ctrl+alt+t'}), card=lambda n: 'approve')
+        check(len(reqs) == 2 and cards == 0 and len(a.records(agent='alma', type='call')) == before, f'a model that answers no step, or a tool outside the closed set: no card, no call ({len(reqs)}, {cards})')
+
+        # the step bound
+        before = len(a.records(agent='alma', call='windows'))
+        reqs, cards = alma_order(a, 'look around', lambda m, n: J({'tool': 'windows'}), card=lambda n: 'wait', quiet=3.5)
+        after = len(a.records(agent='alma', call='windows'))
+        check(len(reqs) == 12 and after - before == 12, f'a model that never ends stops at twelve steps ({len(reqs)} questions, {after - before} looks)')
+
+        # the panel's Stop: Hands' own Stop
+        reqs, cards = alma_order(a, 'look again', lambda m, n: J({'tool': 'windows'}), stop_at=2, quiet=3.0)
+        check(2 <= len(reqs) <= 3, f"the panel's Stop ends the loop ({len(reqs)} questions)")
+        check('stopped the agent' in a.text('windows_context'), 'and it is Hands\' own Stop: every agent is stopped')
+        check(any(r.get('what') == 'stopped' for r in a.records(type='person')), 'the trail has the person\'s Stop')
+    finally:
+        if c:
+            c.close()
+        a.close()
+
+    # the banner's Stop ends Alma like any agent
+    a = AlmaDesk('notes')
+    try:
+        time.sleep(1.5)
+        state = {}
+
+        def model_stop(m, n):
+            if n == 2:
+                at = banner_stop_at(a)
+                state['at'] = at
+                if at:
+                    click(a, at[0], at[1])
+                    time.sleep(0.5)
+            return J({'tool': 'windows'})
+        reqs, cards = alma_order(a, 'look around', model_stop, quiet=3.0)
+        check(state.get('at') is not None and len(reqs) == 2, f"the banner's Stop (the person's click) ends Alma's order: no question after it ({len(reqs)})")
+        check(len(a.records(agent='alma', call='windows')) == 1, 'and the step the model answered after it never ran')
+    finally:
+        a.close()
+
+    # Hands' own gate on top: text for a terminal is `danger`; at approve LordOS's own prompt asks, after the card
+    a = AlmaDesk('terminal', qa={'LORD_HANDS_QA_LEVEL': 'approve', 'LORD_HANDS_QA_APPROVE': 'ask', 'LORD_HANDS_QA_APPROVE_MS': '6000'})
+    try:
+        time.sleep(1.5)
+        wc = a.text('windows_context')
+        m = re.search(r'"id":"(terminal[^"]*)"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', wc)
+        tx, ty = (int(m.group(2)) + int(m.group(4)) // 3, int(m.group(3)) + int(m.group(5)) // 2) if m else (400, 400)
+        seen = {}
+
+        def model_type(m, n):
+            if n == 1:
+                click(a, tx, ty)        # the person's own click: the terminal has the keys while Alma thinks
+                time.sleep(0.4)
+                return J({'tool': 'type', 'text': 'echo alma-approved', 'why': 'run the command the person asked for'})
+            return J({'tool': 'done', 'answer': 'Typed.'})
+
+        def allow_once():
+            at = blue_button(a)
+            seen['prompt'] = at
+            if at:
+                click(a, at[0], at[1])
+        reqs, cards = alma_order(a, 'type my line', model_type, card=lambda n: 'approve', prompt=allow_once, quiet=4.0)
+        check(cards == 1, f'text for a terminal: the card first ({cards})')
+        check(seen.get('prompt') is not None, "then LordOS's own prompt asks too (level approve, a terminal)")
+        recs = a.records(agent='alma', level='approve', call='type', risk='danger', result='ok', approval='yes')
+        check(len(recs) == 1 and recs[0].get('why') == 'run the command the person asked for', f"the person's Approve and then Allow once let it through: agent alma, danger, approved ({recs[:1]}; all: {[(r.get('result'), r.get('refusal'), r.get('risk')) for r in a.records(agent='alma', call='type')]})")
+
+        # nobody answers LordOS's prompt: refused; the model learns only the closed word
+        def model_type2(m, n):
+            if n == 1:
+                click(a, tx, ty)
+                time.sleep(0.4)
+                return J({'tool': 'type', 'text': 'echo nobody-answered', 'why': 'try without an answer'})
+            return J({'tool': 'done', 'answer': 'It was refused.'})
+        t0 = time.time()
+        reqs, cards = alma_order(a, 'run it again', model_type2, card=lambda n: 'approve', quiet=9.0)
+        check(cards == 1 and len(reqs) == 2 and said(reqs[1]['messages']) == 'refused: approval' and time.time() - t0 >= 5,
+              f"LordOS's prompt unanswered: refused after its wait, and the model is told the closed word, never a sentence ({cards}, {len(reqs)}, {said(reqs[-1]['messages']) if reqs else ''!r})")
+        check(len(a.records(agent='alma', call='type', result='refused', refusal_kind='approval', why='try without an answer', approval='timeout')) == 1, 'the trail has that refusal with its why')
+        log = a.action_log()
+        check('alma-approved' not in log and 'nobody-answered' not in log and 'type my line' not in log and 'run it again' not in log, 'and never what was typed nor the order (Record what agents type is off)')
+    finally:
+        a.close()
+
+    # readonly: Alma is offered and allowed no act
+    a = AlmaDesk('notes', qa={'LORD_HANDS_QA_LEVEL': 'readonly'})
+    try:
+        time.sleep(1.5)
+        reqs, cards = alma_order(a, 'make a note', lambda m, n: J({'tool': 'open_app', 'app': 'settings', 'why': 'w'}), card=lambda n: 'approve')
+        check(len(reqs) == 2 and cards == 0 and not a.records(agent='alma', type='call'), f'readonly: an act is not a step at all: no card, no call ({len(reqs)}, {cards})')
+        sysm = reqs[0]['messages'][0]['content'] if reqs else ''
+        check('open_app' not in sysm and '"tool":"click"' not in sysm and '{"const": "click"}' not in J(reqs[0]['response_format']) and '{"const": "windows"}' in J(reqs[0]['response_format']),
+              "and the acting tools are neither in the model's instructions nor in its schema")
+        reqs, cards = alma_order(a, 'what is open', lambda m, n: J({'tool': 'windows'}) if n == 1 else J({'tool': 'done', 'answer': 'ok'}))
+        recs = a.records(agent='alma', type='call')
+        check(len(reqs) == 2 and len(recs) == 1 and recs[0].get('level') == 'readonly' and recs[0].get('result') == 'ok', f'readonly: it still looks ({recs})')
     finally:
         a.close()
 
@@ -1810,7 +2166,7 @@ def main():
     # HANDS_E2E_ONLY=mark_menu,cursor_eye runs only those (a quicker loop while working on one)
     only = [x for x in os.environ.get('HANDS_E2E_ONLY', '').split(',') if x]
     for f in (notes_import, permission_prompt, banner_stop, trust_dialog, capture_paths, zoom_edges, agent_cursor,
-              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events):
+              theme_switch_cursor, window_popup, handoff, lend_window, lend_app, mark_menu, cursor_eye, isolated_deny, isolated_tree, levels, events, app_events, alma_client):
         if not only or f.__name__ in only:
             f()
     print(f'hands-e2e: {passes} passed, {fails} failed')

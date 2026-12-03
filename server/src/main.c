@@ -1297,7 +1297,7 @@ static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
-    NULL, hands_record,
+    NULL, hands_record, js_hands_alma_busy,
 };
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
@@ -1315,6 +1315,8 @@ static void grant_apply(const HandsGrant *g, int changed) {
     if (hands_qa_flag_on) return;
     /* where nothing can be confirmed the grant isn't in force: the session's own Hands, every ceiling `approve` */
     int in_force = grant_lockable();
+    /* "Let Alma use this computer" (hands.h "Alma"): only a grant in force and on lets Alma in */
+    hands_alma_use(in_force && g->on && g->alma, handsgrant_applied());
     hands_levels(in_force ? g->level[HANDS_K_OTHER] : HANDS_L_APPROVE, in_force ? g->level[HANDS_K_CLAUDE] : HANDS_L_APPROVE,
                  in_force ? g->level[HANDS_K_ALMA] : HANDS_L_APPROVE);
     static int was_on = -1;                 /* the grant's switch as last applied (-1: not yet) */
@@ -3863,6 +3865,8 @@ int main(int argc, char **argv) {
         const char *ql = getenv("LORD_HANDS_QA_LEVEL"), *qa = getenv("LORD_HANDS_QA_APPROVE"), *qw = getenv("LORD_HANDS_QA_APPROVE_MS");
         hands_qa_level(ql ? hands_level_of(ql) : 0, qa && !strcmp(qa, "ask"), qw ? atoi(qw) : 0);
     }
+    /* the private QA desktop only: "Let Alma use this computer" there (tests/hands_e2e.py 19); off unless asked for */
+    if (hands_qa_flag) { const char *qm = getenv("LORD_HANDS_QA_ALMA"); hands_alma_use(qm && !strcmp(qm, "1"), 0); }
     if (hands_qa_flag) { hands_qa(1); js_sys_set_demo_identity(1); fprintf(stderr, "lord-server: Hands QA desktop: an agent may use this private session (docs/HANDS.md)\n"); }
     tp_route_init(&tp_host);
     wl_warp_set_host(warp_move);                /* pointer-warp-v1 (wl/wl_warp.c) */

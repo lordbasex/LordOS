@@ -437,6 +437,9 @@ int hands_native_guard(const char *name) {
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since
          * step 3: there is no native that sets them.) */
         "hands.approve", "hands.log",
+        /* (2026-12-03, "Alma as a Hands client") Alma's order, its steps and the person's answer to a card: the desktop's
+         * own doing for the person, never set off by an agent's input */
+        "hands.almaAsk", "hands.almaStep", "hands.almaApprove",
         /* (2026-12-03) the audit trail: reading it, its settings (recording typed text, retention), clearing it and
          * noting an export are the person's only; no agent reads, filters, exports or erases its own trail */
         "hands.auditRead", "hands.auditInfo", "hands.auditSet", "hands.auditClear", "hands.auditExported", "hands.auditSentence",
@@ -1112,6 +1115,41 @@ static const char *call_bus;
 static int grant_recheck(const char *bus, int *why);
 static int grant_seq;
 
+/* Alma, lord-server's own client (hands.h "Alma"; its functions are at the end of this file). One order at a time; one
+ * step queued or running; one card waiting for the person; the last step's result for the shell to take. */
+static struct {
+    int use;                            /* the grant's "Let Alma use this computer" */
+    unsigned gen;                       /* the grant's generation: a card and its mark are that grant's */
+    int order;                          /* an order of the person's is being served: the client exists */
+    unsigned order_id;
+    unsigned long long order_hash;
+    size_t order_len;
+    int steps, asks;
+    double active_at;                   /* the last sign of life (an order's job, a step, the person's answer) */
+    unsigned long long ev_after;        /* its own place in the events */
+    int seq;                            /* steps' and cards' numbers */
+    struct { int on, id, running, preview, bound; double at; unsigned long seq0; HandsAlmaStep s; } q;
+    unsigned long own_seq;              /* S.agent_seq as Alma's own last step left it: that input is Alma's, not another agent's */
+    struct { int id, rc, why; char *out; } res;
+    struct {
+        int on, id, approved, danger;
+        unsigned gen, order_id, tr;
+        double until;
+        HandsAlmaStep s;
+        char win[HANDS_ID_MAX + 1], app[HANDS_ID_MAX + 1], role[24], title[HANDS_REC_TITLE_MAX + 1], name[HANDS_REC_NAME_MAX + 1];
+    } card;
+    /* what the person approved, for the step that runs under their mark: the gates compare where it lands with it */
+    struct { int on; unsigned tr; char win[HANDS_ID_MAX + 1], role[24], name[HANDS_REC_NAME_MAX + 1]; } bind;
+    int ctx;                            /* the call or the action that runs now is Alma's (ctx_set) */
+    int previewing;                     /* its gates run only to look (the card): nothing is delivered */
+} AL;
+static int alma_gate(int *why);
+static void alma_tick(void);
+static void alma_close(int rc);
+static void alma_done(int rc, int why, const char *out);
+static void alma_status(Jb *b);
+static int alma_is(const char *bus) { return bus && !strcmp(bus, HANDS_ALMA_BUS); }
+
 static void plan_end(int rc, int why, const char *out, int reply);
 static void wait_answer(int known);
 static void cur(int what, double x, double y, double w, double h);
@@ -1127,6 +1165,11 @@ void hands_init(const HandsHost *h) {
     S.cur_call = -1;
 }
 void hands_on_done(HandsDone fn) { S.done = fn; }
+/* a pending call's answer: to the bus (handsbus.c), or to Alma's own step */
+static void done_send(const char *bus, int call, int rc, int why, const char *out) {
+    if (alma_is(bus)) alma_done(rc, why, out);
+    else if (S.done) S.done(bus, call, rc, why, out);
+}
 void hands_motion(int mode, int reduce) {
     S.motion = mode == HANDS_MODE_MACHINE ? HANDS_MODE_MACHINE : HANDS_MODE_HUMAN;
     S.reduce = !!reduce;
@@ -1195,7 +1238,12 @@ int hands_level_ceiling(int kind) {
     int c = kind >= 0 && kind <= HANDS_K_ALMA ? S.ceil[kind] : 0;
     return c >= HANDS_L_READONLY && c <= HANDS_L_FULL ? c : HANDS_L_APPROVE;
 }
-static int level_of(const Client *k) { return k ? hands_level_effective(hands_level_ceiling(k->kind), k->asked) : HANDS_L_NONE; }
+static int level_of(const Client *k) {
+    if (!k) return HANDS_L_NONE;
+    int l = hands_level_effective(hands_level_ceiling(k->kind), k->asked);
+    /* Alma never goes above `approve`, whatever its ceiling says (hands.h "Alma") */
+    return k->kind == HANDS_K_ALMA && l > HANDS_L_APPROVE ? HANDS_L_APPROVE : l;
+}
 int hands_open_now(void) { return S.level == HANDS_L_FULL; }
 int hands_agent_open(void) { return S.agent_level == HANDS_L_FULL; }
 int hands_admin_level_ok(void) {
@@ -1214,14 +1262,16 @@ static void ctx_set(const char *bus, int call, int action) {
     S.cur_call = call;
     S.cur_action = call == HANDS_C_POINTER ? action : 0;
     if (is_input(call)) { S.agent_level = S.level; if (k) S.agent_kind = k->kind; }
+    AL.ctx = k && k->kind == HANDS_K_ALMA;
 }
-static void ctx_clear(void) { S.level = HANDS_L_NONE; S.cur_call = -1; S.approved = 0; S.a_win[0] = 0; }
+static void ctx_clear(void) { S.level = HANDS_L_NONE; S.cur_call = -1; S.approved = 0; S.a_win[0] = 0; AL.ctx = 0; }
 static void target_clear(void) { S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = S.t_win[0] = 0; memset(&S.rw, 0, sizeof S.rw); memset(&S.ra, 0, sizeof S.ra); }
 /* HANDS_E_APPROVE: never sent: the level asks the person before this call goes on (hands_call starts the wait) */
 #define HANDS_E_APPROVE (-14)
 /* after the gates let an input through: its risk with what it lands on against the connection's level */
 static int risk_gate(int *why) {
     if (!is_input(S.cur_call)) return HANDS_OK;         /* a handoff's marker, a look: not an input */
+    if (AL.ctx && alma_gate(why)) return HANDS_E_REFUSED;   /* Alma's input: only what the person's card showed */
     int risk = hands_risk_of(S.cur_call, S.tr);
     int d = hands_level_decide(S.level, risk);
     if (d == HANDS_D_ALLOW) return HANDS_OK;
@@ -1272,6 +1322,7 @@ static void rec_call(int kind, int level, int call, int action, int rc, int why,
     r.ms = RC.have ? now() - RC.t0 : -1;
     if (RC.have) { r.ev0 = RC.ev0; r.ev1 = handsev_last(); }
     r.approval = RC.approval ? RC.approval : S.approved == 1 ? HANDS_AP_YES : S.approved == 2 ? HANDS_AP_QA : HANDS_AP_NONE;
+    if (!r.approval && kind == HANDS_K_ALMA && AL.bind.on && acts) r.approval = HANDS_AP_YES;   /* the person's press on Alma's card */
     if (k) {
         r.conn = k->conn;
         snprintf(r.agent_name, sizeof r.agent_name, "%s", k->name);
@@ -1476,7 +1527,7 @@ char *hands_status_json(void) {
              hands_level_word(hands_level_ceiling(HANDS_K_ALMA)));
     jb_s(&b, lv);
     const Client *ac = A.on && !A.go ? client_of(A.bus) : NULL;
-    if (!ac) jb_s(&b, "null}");
+    if (!ac) jb_s(&b, "null");
     else {
         char t[160], shown[HANDS_APPROVE_TEXT + 8] = "";
         double left = (A.until - now()) / 1000.0;
@@ -1497,9 +1548,11 @@ char *hands_status_json(void) {
         size_t tl = A.text ? strlen(A.text) : 0;
         jb_s(&b, A.r.call == HANDS_C_TYPE && tl && A.text[tl - 1] == '\n' ? ",\"enter\":true" : ",\"enter\":false");
         /* a key call pressed more than once: said (×N) */
-        snprintf(t, sizeof t, ",\"repeat\":%d}}", A.r.call == HANDS_C_KEY && A.r.repeat > 1 ? A.r.repeat : 1);
+        snprintf(t, sizeof t, ",\"repeat\":%d}", A.r.call == HANDS_C_KEY && A.r.repeat > 1 ? A.r.repeat : 1);
         jb_s(&b, t);
     }
+    alma_status(&b);
+    jb_s(&b, "}");
     return jb_take(&b);
 }
 
@@ -1681,6 +1734,7 @@ void hands_stop(const char *why_word) {
     if (G.on) grant_end("stopped");
     cur(HANDS_CUR_HIDE, 0, 0, 0, 0);
     for (int i = 0; i < HANDS_CLIENTS; i++) if (S.c[i].st != CS_FREE) S.c[i].st = CS_STOPPED;
+    alma_close(HANDS_E_STOPPED);        /* Alma's order ends with it, and its client is gone (held like the token) */
     /* a stopped connection never acts again: the next one asks again */
     if (S.h && S.h->event) {
         char j[96];
@@ -1722,6 +1776,7 @@ int hands_hello(const char *bus, const char *name, const char *exe) { return han
  * "other" whatever the name says (a name is anyone's to claim, and the kind picks the ceiling) and the person is asked. */
 int hands_hello_token(const char *bus, const char *name, const char *exe, int token, int kind, const char *via, const char *parent) {
     if (!bus || !bus[0] || strlen(bus) >= sizeof S.c[0].bus) return HANDS_E_ARGS;
+    if (alma_is(bus)) return HANDS_E_ARGS;      /* the reserved id of lord-server's own client: never a connection's */
     if (!S.h || !hands_rate_take(&S.hello, now(), 2, 8)) return HANDS_E_RATE;
     if (!S.on) return HANDS_E_OFF;
     char clean[HANDS_NAME_MAX + 1];
@@ -1741,7 +1796,9 @@ int hands_hello_token(const char *bus, const char *name, const char *exe, int to
         /* the kind is what lord-server verified (handsbus.c: the program that started lordos-mcp), never the name the
          * connection reports: that stays a label for the person. Only the private QA desktop, where every level is the
          * desktop's own, still words its log by the name */
-        k->kind = S.qa ? hands_kind_of(clean) : k->token && (kind == HANDS_K_CLAUDE || kind == HANDS_K_ALMA) ? kind : HANDS_K_OTHER;
+        k->kind = S.qa ? hands_kind_of(clean) : k->token && kind == HANDS_K_CLAUDE ? kind : HANDS_K_OTHER;
+        /* no connection is ever Alma, on the QA desktop either: only lord-server's own client is (hands.h "Alma") */
+        if (k->kind == HANDS_K_ALMA) k->kind = HANDS_K_OTHER;
         snprintf(k->parent, sizeof k->parent, "%s", parent && parent[0] == '/' && hands_text_ok(parent, strlen(parent), HANDS_EXE_MAX - 1, 0) ? parent : "");
         snprintf(k->via, sizeof k->via, "%s", via && hands_text_ok(via, strlen(via), HANDS_VIA_MAX - 1, 0) ? via : "");
         /* without the token every new connection asks: a grant is never a name's */
@@ -1810,6 +1867,7 @@ void hands_gone(const char *bus) {
 }
 
 void hands_lost(void) {
+    alma_close(HANDS_E_STOPPED);
     if (S.P.on) plan_end(HANDS_E_STOPPED, 0, NULL, 0);
     if (A.on) approve_end(HANDS_E_STOPPED, 0, 0);
     if (T.on) turn_end("stopped", 0, 0);
@@ -2696,7 +2754,7 @@ static void plan_end(int rc, int why, const char *out, int reply) {
     }
     S.approved = was;
     free(ptext);
-    if (reply && S.done) S.done(bus, call, rc, why, out);
+    if (reply) done_send(bus, call, rc, why, out);
 }
 
 static void wheel_of(int dir, int k, int *dx, int *dy) {
@@ -2978,7 +3036,7 @@ static void turn_end_with(const char *result, int td, const char *extra, int rep
     /* the turn is the agent's again: its cursor back from rest where it was (a stop hides it right after instead) */
     if (strcmp(result, "stopped") && S.cur_shown) cur(HANDS_CUR_MOVE, S.cx, S.cy, 0, 0);
     tell();
-    if (reply && waiting && S.done) S.done(bus, call, HANDS_OK, 0, out);
+    if (reply && waiting) done_send(bus, call, HANDS_OK, 0, out);
 }
 static void turn_end(const char *result, int td, int reply) { turn_end_with(result, td, NULL, reply); }
 
@@ -3392,6 +3450,7 @@ void hands_tick(void) {
     turn_tick();
     grant_tick();
     approve_tick();
+    alma_tick();
     grant_lost_plan();
     if (!S.P.on || !S.h) return;
     grant_apply(S.P.bus, 0);            /* the lent window's roots for its agent's action in progress, none for another's */
@@ -3531,6 +3590,10 @@ double hands_timeout(void) {
     if (A.on) {
         double a = (A.go ? A.go_at : A.until) - now();
         if (a < 0) a = 0;
+        if (tt < 0 || a < tt) tt = a;
+    }
+    if (AL.order) {                     /* Alma's queued step, its card's time, the order's end */
+        double a = AL.q.on && !AL.q.running ? 20 : 250;
         if (tt < 0 || a < tt) tt = a;
     }
     if (!S.P.on) return tt;
@@ -3846,7 +3909,7 @@ int hands_approve_askable(const HandsReq *r) {
     return 1;
 }
 static int approve_start(const char *bus, const HandsReq *r) {
-    if (A.on || !S.done) return -1;
+    if (A.on || (!S.done && !alma_is(bus))) return -1;
     /* Only what the prompt can show whole is asked for: text to type and keys to press (a list of chords that does not
      * fit is never asked for cut). Never a paste (the clipboard is not what the person would see), a click on a
      * terminal's menus or controls, or a value set from outside: at this level those are not the agent's */
@@ -3909,7 +3972,7 @@ static void approve_end(int rc, int why, int reply) {
     S.tr = was;
     free(atext);
     tell();
-    if (reply && S.done) S.done(bus, call, rc, why, NULL);
+    if (reply) done_send(bus, call, rc, why, NULL);
 }
 #define HANDS_APPROVE_GO_MS 150      /* after the yes: the prompt (in the system band, which holds the keys) goes first */
 static void approve_run(void);
@@ -3958,11 +4021,482 @@ static void approve_run(void) {
     if (rc != HANDS_E_PENDING) {
         log_call(kind, r.call, r.action, rc, why);
         audit(kind, level, r.call, r.action, rc, why);
-        if (S.done) S.done(bus, r.call, rc, why, out);
+        done_send(bus, r.call, rc, why, out);
     } else if (S.P.on && !strcmp(S.P.bus, bus)) { S.P.rt0 = RC.t0; S.P.rev0 = RC.ev0; }    /* the approved action goes on over the next frames */
     memset(&RC, 0, sizeof RC);
     ctx_clear();
     free(out);
     free(text);
     tell();
+}
+
+
+/* ---- Alma: lord-server's own client (hands.h "Alma"; approved by the maintainer on 2026-12-03) ----
+ * Everything Alma does goes through hands_call as the client HANDS_ALMA_BUS: this block only decides when that client
+ * exists, queues its steps one at a time, and keeps the person's card and its mark. */
+
+static const struct { const char *word; int call; } ALMA_TOOLS[HANDS_AT_COUNT] = {
+    [HANDS_AT_WINDOWS] = { "windows", HANDS_C_WINDOWS }, [HANDS_AT_READ] = { "read_window", HANDS_C_READ },
+    [HANDS_AT_FIND] = { "find", HANDS_C_FIND }, [HANDS_AT_EVENTS] = { "events", HANDS_C_EVENTS },
+    [HANDS_AT_CLICK] = { "click", HANDS_C_POINTER }, [HANDS_AT_TYPE] = { "type", HANDS_C_TYPE },
+    [HANDS_AT_SETVALUE] = { "set_value", HANDS_C_SETVALUE }, [HANDS_AT_OPENAPP] = { "open_app", HANDS_C_OPENAPP },
+};
+int hands_alma_tool(const char *word) {
+    for (int i = 1; word && i < HANDS_AT_COUNT; i++) if (!strcmp(word, ALMA_TOOLS[i].word)) return i;
+    return HANDS_AT_NONE;
+}
+const char *hands_alma_tool_word(int tool) { return tool > 0 && tool < HANDS_AT_COUNT ? ALMA_TOOLS[tool].word : ""; }
+int hands_alma_tool_call(int tool) { return tool > 0 && tool < HANDS_AT_COUNT ? ALMA_TOOLS[tool].call : -1; }
+
+static int alma_line_ok(const char *s, size_t max) {
+    size_t n = s ? strlen(s) : 0;
+    return n > 0 && n <= max && s[0] != ' ' && s[n - 1] != ' ' && hands_text_ok(s, n, max, 0);
+}
+static int alma_ref_ok(const char *s) {
+    size_t n = s ? strlen(s) : 0;
+    return n >= 5 && n <= 10 && hands_ref_ok(s);            /* ref_ and 1 to 6 digits */
+}
+static int alma_app_ok(const char *s) {
+    size_t n = s ? strlen(s) : 0;
+    if (!n || n > HANDS_ALMA_APP_MAX || s[0] == '-') return 0;
+    for (size_t i = 0; i < n; i++) if (!((s[i] >= 'a' && s[i] <= 'z') || (s[i] >= '0' && s[i] <= '9') || s[i] == '-')) return 0;
+    return 1;
+}
+int hands_alma_parse(const char *tool, const char *const *keys, const char *const *vals, int n, const char *why, HandsAlmaStep *out) {
+    if (!out) return -1;
+    memset(out, 0, sizeof *out);
+    int t = hands_alma_tool(tool);
+    if (!t || n < 0 || n > 2 || (n && (!keys || !vals))) return -1;
+    static const char *const SHAPE[HANDS_AT_COUNT][2] = {
+        [HANDS_AT_READ] = { "window", NULL }, [HANDS_AT_FIND] = { "window", "query" }, [HANDS_AT_CLICK] = { "ref", NULL },
+        [HANDS_AT_TYPE] = { "text", NULL }, [HANDS_AT_SETVALUE] = { "ref", "value" }, [HANDS_AT_OPENAPP] = { "app", NULL },
+    };
+    int want = !!SHAPE[t][0] + !!SHAPE[t][1];
+    if (n != want) return -1;
+    for (int i = 0; i < want; i++) {
+        const char *v = NULL;
+        for (int j = 0; j < n; j++) if (keys[j] && !strcmp(keys[j], SHAPE[t][i])) { if (v) return -1; v = vals[j]; }
+        if (!v) return -1;
+        const char *key = SHAPE[t][i];
+        if (!strcmp(key, "window")) {
+            if (v[0] && !hands_id_ok(v)) return -1;
+            snprintf(out->window, sizeof out->window, "%s", v);
+        } else if (!strcmp(key, "ref")) {
+            if (!alma_ref_ok(v)) return -1;
+            snprintf(out->ref, sizeof out->ref, "%s", v);
+        } else if (!strcmp(key, "app")) {
+            if (!alma_app_ok(v)) return -1;
+            snprintf(out->app, sizeof out->app, "%s", v);
+        } else {
+            if (!alma_line_ok(v, HANDS_ALMA_LINE)) return -1;
+            snprintf(out->text, sizeof out->text, "%s", v);
+        }
+    }
+    int write = hands_call_risk(ALMA_TOOLS[t].call) == HANDS_R_WRITE;
+    if (why && why[0]) {
+        if (!alma_line_ok(why, HANDS_WHY_TEXT_MAX)) return -1;
+        snprintf(out->why, sizeof out->why, "%s", why);
+    } else if (write) return -1;                            /* an act always says why */
+    out->tool = t;
+    return 0;
+}
+
+/* the step as the call handsbus.c makes for that method (handsbus_parse's values); its text borrowed from s */
+static void alma_req(const HandsAlmaStep *s, HandsReq *r) {
+    memset(r, 0, sizeof *r);
+    r->call = ALMA_TOOLS[s->tool].call;
+    r->x = r->y = r->x2 = r->y2 = -1;
+    switch (s->tool) {
+    case HANDS_AT_READ: snprintf(r->window, sizeof r->window, "%s", s->window); r->filter = 1; r->depth = 30; break;
+    case HANDS_AT_FIND: snprintf(r->window, sizeof r->window, "%s", s->window); r->text = (char *)s->text; r->text_len = strlen(s->text); break;
+    case HANDS_AT_EVENTS: r->after = AL.ev_after; r->amount = HANDS_EVENTS_MAX; break;
+    case HANDS_AT_CLICK: r->action = HANDS_P_LEFT; snprintf(r->ref, sizeof r->ref, "%s", s->ref); break;
+    case HANDS_AT_TYPE: r->text = (char *)s->text; r->text_len = strlen(s->text); break;
+    case HANDS_AT_SETVALUE: snprintf(r->ref, sizeof r->ref, "%s", s->ref); r->text = (char *)s->text; r->text_len = strlen(s->text); break;
+    case HANDS_AT_OPENAPP: snprintf(r->app, sizeof r->app, "%s", s->app); break;
+    default: break;
+    }
+}
+static int alma_same(const HandsAlmaStep *a, const HandsAlmaStep *b) {
+    return a->tool == b->tool && !strcmp(a->window, b->window) && !strcmp(a->ref, b->ref) && !strcmp(a->app, b->app) &&
+           !strcmp(a->text, b->text) && !strcmp(a->why, b->why);
+}
+static void alma_touch(void) { AL.active_at = now(); }
+/* an agent's input is being delivered, or the last input was another agent's (Alma's own stays Alma's) */
+static int alma_foreign(void) {
+    return hands_delivering() || (S.agent_seq && S.press_seq < S.agent_seq && S.agent_seq != AL.own_seq);
+}
+/* the person's own click or key came last, and just now */
+static int alma_person_fresh(void) {
+    return !hands_delivering() && S.press_seq && S.press_seq > S.agent_seq && now() - S.person_press <= HANDS_ALMA_PRESS_MS;
+}
+static int alma_card_live(void) {
+    return AL.card.on && AL.card.gen == AL.gen && AL.card.order_id == AL.order_id && AL.order && now() <= AL.card.until;
+}
+static int alma_level(void) {
+    int l = hands_level_ceiling(HANDS_K_ALMA);
+    return l > HANDS_L_APPROVE ? HANDS_L_APPROVE : l;
+}
+
+/* the step's answer, kept for the shell (cut on a character); the step is over */
+static void alma_result(int id, int rc, int why, const char *out) {
+    free(AL.res.out);
+    memset(&AL.res, 0, sizeof AL.res);
+    AL.res.id = id;
+    AL.res.rc = rc;
+    AL.res.why = why;
+    if (out && !rc) {
+        size_t n = strlen(out);
+        if (n > HANDS_ALMA_OUT_MAX) { n = HANDS_ALMA_OUT_MAX; while (n > 0 && ((unsigned char)out[n] & 0xc0) == 0x80) n--; }
+        AL.res.out = malloc(n + 1);
+        if (AL.res.out) { memcpy(AL.res.out, out, n); AL.res.out[n] = 0; }
+    }
+    /* what its step delivered is Alma's own input (no other agent's input runs while a step of Alma's does) */
+    if (AL.q.on && AL.q.running && S.agent_seq != AL.q.seq0) AL.own_seq = S.agent_seq;
+    memset(&AL.q, 0, sizeof AL.q);
+    memset(&AL.bind, 0, sizeof AL.bind);
+    alma_touch();
+    tell();
+}
+static void alma_done(int rc, int why, const char *out) {
+    if (!AL.q.on || !AL.q.running) return;
+    if (rc == HANDS_E_APPROVE) { rc = HANDS_E_REFUSED; why = HANDS_WHY_APPROVAL; }
+    alma_result(AL.q.id, rc, why, out);
+}
+char *hands_alma_out(int id) { return id > 0 && AL.res.id == id && AL.res.out ? strdup(AL.res.out) : NULL; }
+
+/* the order is over: a step that was queued or running is answered rc, the card and its mark are gone, the client leaves */
+static void alma_close(int rc) {
+    if (AL.q.on) alma_result(AL.q.id, rc ? rc : HANDS_E_STOPPED, 0, NULL);
+    memset(&AL.card, 0, sizeof AL.card);
+    memset(&AL.bind, 0, sizeof AL.bind);
+    int was = AL.order;
+    AL.order = 0;
+    AL.steps = AL.asks = 0;
+    if (client_of(HANDS_ALMA_BUS)) hands_gone(HANDS_ALMA_BUS);      /* its action, approval and cursor end with it */
+    else if (was) tell();
+}
+
+void hands_alma_use(int on, unsigned grant_gen) {
+    on = !!on;
+    if (AL.use == on && AL.gen == grant_gen) return;
+    int was = AL.use;
+    AL.use = on;
+    AL.gen = grant_gen;                 /* a card and its mark were another grant's: alma_card_live */
+    if (was && !on) alma_close(HANDS_E_DENIED);
+    else tell();
+}
+
+static unsigned long long alma_hash(const char *s, size_t n) {
+    unsigned long long h = 1469598103934665603ULL;
+    for (size_t i = 0; i < n; i++) { h ^= (unsigned char)s[i]; h *= 1099511628211ULL; }
+    return h;
+}
+int hands_alma_order(const char *text, size_t len, int *why) {
+    int w = 0;
+    if (!why) why = &w;
+    *why = 0;
+    if (!S.h) return HANDS_E_FAILED;
+    if (!text || !len || !hands_text_ok(text, len, HANDS_ALMA_ORDER_BYTES, 1) || utf8_chars(text, len) > HANDS_ALMA_ORDER_CHARS) return HANDS_E_ARGS;
+    if (alma_foreign()) { *why = HANDS_WHY_NEVER; return HANDS_E_REFUSED; }
+    if (!S.on) return HANDS_E_OFF;
+    if (S.hold) return HANDS_E_STOPPED;
+    if (!AL.use) return HANDS_E_DENIED;
+    unsigned long long h = alma_hash(text, len);
+    Client *k = client_of(HANDS_ALMA_BUS);
+    if (AL.order && k && k->st == CS_GRANTED && AL.order_hash == h && AL.order_len == len) {
+        /* the same order goes on: one more question to the model */
+        if (++AL.asks > HANDS_ALMA_ASKS) { alma_close(HANDS_E_RATE); return HANDS_E_RATE; }
+        memset(&AL.card, 0, sizeof AL.card);        /* a card was for the step before this question */
+        alma_touch();
+        return HANDS_OK;
+    }
+    /* a new order: only the person's own, typed and sent just now */
+    if (!alma_person_fresh()) { *why = HANDS_WHY_NEVER; return HANDS_E_REFUSED; }
+    alma_close(HANDS_E_STOPPED);
+    k = NULL;
+    for (int i = 0; i < HANDS_CLIENTS && !k; i++) if (S.c[i].st == CS_FREE) k = &S.c[i];
+    if (!k) return HANDS_E_BUSY;
+    memset(k, 0, sizeof *k);
+    k->conn = ++S.conn_seq;
+    snprintf(k->bus, sizeof k->bus, "%s", HANDS_ALMA_BUS);
+    snprintf(k->name, sizeof k->name, "%s", HANDS_ALMA_NAME);
+    k->kind = HANDS_K_ALMA;
+    k->st = CS_GRANTED;
+    AL.order = 1;
+    AL.order_id++;
+    AL.order_hash = h;
+    AL.order_len = len;
+    AL.steps = 0;
+    AL.asks = 1;
+    AL.ev_after = handsev_last();
+    free(AL.res.out);
+    memset(&AL.res, 0, sizeof AL.res);
+    alma_touch();
+    /* the trail: Alma let in for an order of this length; its words only while "Record what agents type" is on */
+    if (S.h->record) {
+        HandsRec r;
+        memset(&r, 0, sizeof r);
+        r.type = "connect";
+        r.kind = HANDS_K_ALMA; r.level = level_of(k); r.conn = k->conn;
+        r.ms = -1;
+        snprintf(r.agent_name, sizeof r.agent_name, "%s", k->name);
+        snprintf(r.what, sizeof r.what, "order");
+        snprintf(r.detail, sizeof r.detail, "order=%u chars=%zu", AL.order_id, utf8_chars(text, len));
+        r.in_kind = HANDS_IN_MESSAGE;
+        r.in_len = len;
+        if (S.rec_inputs) r.in_text = text;
+        rec_emit(HANDS_RC_ACT, &r);
+    }
+    if (S.h->audit) S.h->audit("alma connect order ok");
+    ev_kind("agent-connected", "agent", hands_kind_word(HANDS_K_ALMA));
+    log_call(HANDS_K_ALMA, HANDS_C_HELLO, 0, HANDS_OK, 0);
+    tell();
+    return HANDS_OK;
+}
+
+int hands_alma_step(const HandsAlmaStep *s, int *id, int *why) {
+    int w = 0, n = 0;
+    if (!why) why = &w;
+    if (!id) id = &n;
+    *why = 0;
+    *id = 0;
+    if (!S.h) return HANDS_E_FAILED;
+    if (!s || s->tool <= HANDS_AT_NONE || s->tool >= HANDS_AT_COUNT) return HANDS_E_ARGS;
+    if (alma_foreign()) { *why = HANDS_WHY_NEVER; return HANDS_E_REFUSED; }
+    if (!S.on) return HANDS_E_OFF;
+    if (S.hold) return HANDS_E_STOPPED;
+    if (!AL.use) return HANDS_E_DENIED;
+    Client *k = client_of(HANDS_ALMA_BUS);
+    if (!AL.order || !k || k->st != CS_GRANTED) return HANDS_E_DENIED;      /* no order of the person's is being served */
+    if (AL.q.on) return HANDS_E_BUSY;                                       /* one step at a time */
+    int write = hands_call_risk(ALMA_TOOLS[s->tool].call) == HANDS_R_WRITE;
+    int asks = write && level_of(k) >= HANDS_L_SAFE;                        /* (at `readonly` hands_call refuses it by itself) */
+    int marked = asks && AL.card.approved && alma_card_live() && alma_same(&AL.card.s, s);
+    if (!marked) {
+        if (AL.steps >= HANDS_ALMA_STEPS) { *why = HANDS_WHY_POLICY; return HANDS_E_REFUSED; }
+        AL.steps++;
+    }
+    memset(&AL.q, 0, sizeof AL.q);
+    AL.q.on = 1;
+    AL.q.id = ++AL.seq;
+    AL.q.s = *s;
+    AL.q.at = now();
+    AL.q.preview = asks && !marked;
+    memset(&AL.bind, 0, sizeof AL.bind);
+    if (marked) {
+        /* the mark is consumed here, once: this step runs, and only onto what the card showed */
+        AL.q.bound = 1;
+        AL.bind.on = 1;
+        AL.bind.tr = AL.card.tr;
+        memcpy(AL.bind.win, AL.card.win, sizeof AL.bind.win);
+        memcpy(AL.bind.role, AL.card.role, sizeof AL.bind.role);
+        memcpy(AL.bind.name, AL.card.name, sizeof AL.bind.name);
+    }
+    memset(&AL.card, 0, sizeof AL.card);            /* a card is for the very next step: used now, or gone */
+    free(AL.res.out);
+    memset(&AL.res, 0, sizeof AL.res);
+    alma_touch();
+    *id = AL.q.id;
+    return HANDS_OK;
+}
+
+/* risk_gate, for an input of Alma's: 0 it may go on. Looking for a card delivers nothing; a step that runs must be the
+ * one the person's press marked, landing on the window and the control their card showed */
+static int alma_gate(int *why) {
+    if (AL.previewing) return 0;
+    const char *win = S.rw.win[0] ? S.rw.win : S.t_win;
+    const char *name = S.rw.name[0] ? S.rw.name : S.t_name;
+    if (AL.bind.on && !strcmp(AL.bind.win, win) && !strcmp(AL.bind.role, S.t_role) && !strcmp(AL.bind.name, name) &&
+        (AL.bind.tr & HANDS_TR_TERMINAL) == (S.tr & HANDS_TR_TERMINAL)) return 0;
+    *why = HANDS_WHY_APPROVAL;
+    return -1;
+}
+
+/* a record of the trail for a card that ended without its step: the person's no, or its time */
+static void alma_card_record(int approval) {
+    Client *k = client_of(HANDS_ALMA_BUS);
+    if (!k || !AL.card.on) return;
+    HandsReq r;
+    alma_req(&AL.card.s, &r);
+    __typeof__(RC) rcw = RC;
+    __typeof__(S.rw) rww = S.rw;
+    unsigned tr = S.tr;
+    char ta[HANDS_ID_MAX + 1], tw[HANDS_ID_MAX + 1], tro[24], tn[HANDS_LOG_NAME_MAX + 1];
+    memcpy(ta, S.t_app, sizeof ta); memcpy(tw, S.t_win, sizeof tw); memcpy(tro, S.t_role, sizeof tro); memcpy(tn, S.t_name, sizeof tn);
+    memset(&S.rw, 0, sizeof S.rw);
+    S.tr = AL.card.tr;
+    snprintf(S.t_app, sizeof S.t_app, "%s", AL.card.app);
+    snprintf(S.t_win, sizeof S.t_win, "%s", AL.card.win);
+    snprintf(S.t_role, sizeof S.t_role, "%s", AL.card.role);
+    S.t_name[0] = 0;
+    snprintf(S.rw.win, sizeof S.rw.win, "%s", AL.card.win);
+    snprintf(S.rw.title, sizeof S.rw.title, "%s", AL.card.title);
+    snprintf(S.rw.name, sizeof S.rw.name, "%s", AL.card.name);
+    if (AL.card.s.why[0]) hands_why(HANDS_ALMA_BUS, AL.card.s.why);
+    RC.have = 1; RC.r = &r; RC.bus = HANDS_ALMA_BUS; RC.t0 = now(); RC.ev0 = handsev_last(); RC.approval = approval;
+    audit(k->kind, level_of(k), r.call, r.action, HANDS_E_REFUSED, HANDS_WHY_APPROVAL);
+    RC = rcw;
+    S.rw = rww;
+    S.tr = tr;
+    memcpy(S.t_app, ta, sizeof ta); memcpy(S.t_win, tw, sizeof tw); memcpy(S.t_role, tro, sizeof tro); memcpy(S.t_name, tn, sizeof tn);
+}
+
+int hands_alma_approve(int card, int yes) {
+    if (!S.h || hands_delivering()) return -2;
+    if (!AL.card.on || AL.card.id != card || card <= 0 || AL.card.approved || !alma_card_live()) return -1;
+    if (!yes) {
+        alma_card_record(HANDS_AP_NO);
+        memset(&AL.card, 0, sizeof AL.card);
+        alma_touch();
+        tell();
+        return 0;
+    }
+    if (!alma_person_fresh()) return -2;
+    AL.card.approved = 1;
+    AL.card.until = now() + HANDS_ALMA_MARK_MS;
+    alma_touch();
+    tell();
+    return 0;
+}
+
+/* a write step's first time: its target through the gates as the call would go, nothing delivered. What lord-server
+ * would act on becomes the card, and the step is answered refused (`approval`); what the gates refuse anyway is refused
+ * with their word and no card */
+static void alma_preview(void) {
+    Client *k = client_of(HANDS_ALMA_BUS);
+    HandsReq r;
+    alma_req(&AL.q.s, &r);
+    int why = 0, rc = T.on ? HANDS_E_TURN : HANDS_OK, danger = 0;
+    RC.have = 1; RC.r = &r; RC.bus = HANDS_ALMA_BUS; RC.t0 = now(); RC.ev0 = handsev_last(); RC.approval = 0;
+    if (AL.q.s.why[0]) hands_why(HANDS_ALMA_BUS, AL.q.s.why);
+    target_clear();
+    memset(&S.lw, 0, sizeof S.lw);
+    ctx_set(HANDS_ALMA_BUS, r.call, r.action);
+    if (!rc) {
+        Gate g;
+        AL.previewing = 1;
+        grant_apply(HANDS_ALMA_BUS, 1);
+        if (r.call == HANDS_C_POINTER) rc = gate_ref(r.ref, 1, 1, &g, &why);
+        else if (r.call == HANDS_C_SETVALUE) rc = gate_ref(r.ref, 0, 1, &g, &why);
+        else if (r.call == HANDS_C_TYPE) rc = gate(GATE_KEYS, NULL, &why);
+        AL.previewing = 0;
+        S.via_grant = 0;
+    }
+    if (rc == HANDS_E_APPROVE) {
+        /* danger at `approve`: LordOS's own prompt will ask after the card, for what it can show whole; the rest is
+         * never asked (policy), so there is no card for it either */
+        if (hands_approve_askable(&r)) { danger = 1; rc = HANDS_OK; }
+        else { rc = HANDS_E_REFUSED; why = HANDS_WHY_POLICY; }
+    }
+    if (rc == HANDS_OK) {
+        memset(&AL.card, 0, sizeof AL.card);
+        AL.card.on = 1;
+        AL.card.id = ++AL.seq;
+        AL.card.danger = danger;
+        AL.card.gen = AL.gen;
+        AL.card.order_id = AL.order_id;
+        AL.card.tr = S.tr;
+        AL.card.until = now() + HANDS_ALMA_CARD_MS;
+        AL.card.s = AL.q.s;
+        snprintf(AL.card.win, sizeof AL.card.win, "%s", S.rw.win[0] ? S.rw.win : S.t_win);
+        snprintf(AL.card.app, sizeof AL.card.app, "%s", S.t_app);
+        snprintf(AL.card.role, sizeof AL.card.role, "%s", S.t_role);
+        snprintf(AL.card.title, sizeof AL.card.title, "%s", S.rw.title);
+        snprintf(AL.card.name, sizeof AL.card.name, "%s", S.rw.name[0] ? S.rw.name : S.t_name);
+        rc = HANDS_E_REFUSED;
+        why = HANDS_WHY_APPROVAL;
+    }
+    log_call(k ? k->kind : HANDS_K_ALMA, r.call, r.action, rc, why);
+    audit(k ? k->kind : HANDS_K_ALMA, level_of(k), r.call, r.action, rc, why);
+    memset(&RC, 0, sizeof RC);
+    ctx_clear();
+    alma_result(AL.q.id, rc, why, NULL);
+}
+
+static void alma_run(void) {
+    if (AL.q.preview) { alma_preview(); return; }
+    HandsReq r;
+    alma_req(&AL.q.s, &r);
+    AL.q.running = 1;
+    AL.q.seq0 = S.agent_seq;
+    if (AL.q.s.why[0]) hands_why(HANDS_ALMA_BUS, AL.q.s.why);
+    /* the person's own press on the card just allowed this very step: their yield doesn't hold it back */
+    if (AL.q.bound) S.person_seen = 0;
+    char *out = NULL;
+    int why = 0, id = AL.q.id;
+    int rc = hands_call(HANDS_ALMA_BUS, &r, &out, NULL, NULL, &why);
+    if (rc == HANDS_E_PENDING) { free(out); return; }       /* answered through alma_done */
+    if (AL.q.on && AL.q.id == id) {
+        if (r.call == HANDS_C_EVENTS && !rc) AL.ev_after = handsev_last();
+        alma_result(id, rc, why, out);
+    }
+    free(out);
+}
+
+static void alma_tick(void) {
+    if (!AL.order) return;
+    Client *k = client_of(HANDS_ALMA_BUS);
+    if (!S.on || S.hold || !AL.use || !k || k->st != CS_GRANTED) { alma_close(HANDS_E_STOPPED); return; }
+    if (AL.card.on && !alma_card_live()) {
+        if (!AL.card.approved) alma_card_record(HANDS_AP_TIMEOUT);
+        memset(&AL.card, 0, sizeof AL.card);
+        tell();
+    }
+    if (AL.q.on && !AL.q.running) {
+        /* a step the person just approved starts once their hand is off the mouse (their input would stop it at once) */
+        double t = now();
+        if (AL.q.bound && !S.qa && S.person_seen && t - S.person < 350 && t - AL.q.at < 2500) return;
+        alma_run();
+        return;
+    }
+    if (AL.q.on) return;
+    if (AL.card.on || (S.h->alma_busy && S.h->alma_busy())) { alma_touch(); return; }
+    if (now() - AL.active_at > HANDS_ALMA_LINGER_MS) alma_close(HANDS_OK);
+}
+
+/* ,"alma":{"use","level","order","steps","max","step":null|{"id","tool","state"},"result":null|{"id","ok","kind","word"},
+ *  "card":null|{"id","tool","win","app","title","role","name","ref","text","danger","approved","left"}}: the card is what
+ * lord-server itself would act on, for Alma's panel to show (never the model's words but its stated reason, "why") */
+static void alma_status(Jb *b) {
+    char t[256];
+    snprintf(t, sizeof t, ",\"alma\":{\"use\":%s,\"level\":\"%s\",\"order\":%s,\"steps\":%d,\"max\":%d,\"step\":", AL.use ? "true" : "false",
+             hands_level_word(alma_level()), AL.order ? "true" : "false", AL.steps, HANDS_ALMA_STEPS);
+    jb_s(b, t);
+    if (!AL.q.on) jb_s(b, "null");
+    else {
+        snprintf(t, sizeof t, "{\"id\":%d,\"tool\":\"%s\",\"state\":\"%s\"}", AL.q.id, hands_alma_tool_word(AL.q.s.tool), AL.q.running ? "running" : "queued");
+        jb_s(b, t);
+    }
+    jb_s(b, ",\"result\":");
+    if (!AL.res.id) jb_s(b, "null");
+    else {
+        snprintf(t, sizeof t, "{\"id\":%d,\"ok\":%s,\"kind\":\"%s\",\"word\":\"%s\"}", AL.res.id, AL.res.rc == HANDS_OK ? "true" : "false",
+                 hands_refusal_kind(AL.res.rc, AL.res.why), AL.res.rc == HANDS_E_REFUSED ? hands_why_word(AL.res.why) : result_word(AL.res.rc));
+        jb_s(b, t);
+    }
+    jb_s(b, ",\"card\":");
+    if (!alma_card_live()) jb_s(b, "null}");
+    else {
+        double left = (AL.card.until - now()) / 1000.0;
+        snprintf(t, sizeof t, "{\"id\":%d,\"tool\":\"%s\",\"danger\":%s,\"approved\":%s,\"left\":%.0f,\"win\":", AL.card.id, hands_alma_tool_word(AL.card.s.tool),
+                 AL.card.danger ? "true" : "false", AL.card.approved ? "true" : "false", left < 0 ? 0 : left);
+        jb_s(b, t);
+        jb_q(b, AL.card.win);
+        jb_s(b, ",\"app\":");
+        jb_q(b, AL.card.s.tool == HANDS_AT_OPENAPP ? AL.card.s.app : AL.card.app);
+        jb_s(b, ",\"title\":");
+        jb_q(b, AL.card.tr & HANDS_TR_PERSON ? "" : AL.card.title);
+        jb_s(b, ",\"role\":");
+        jb_q(b, AL.card.role);
+        jb_s(b, ",\"name\":");
+        jb_q(b, AL.card.tr & HANDS_TR_PERSON ? "" : AL.card.name);
+        jb_s(b, ",\"ref\":");
+        jb_q(b, AL.card.s.ref);
+        jb_s(b, ",\"text\":");
+        jb_q(b, AL.card.s.text);
+        jb_s(b, ",\"why\":");
+        jb_q(b, AL.card.s.why);
+        jb_s(b, "}}");
+    }
 }

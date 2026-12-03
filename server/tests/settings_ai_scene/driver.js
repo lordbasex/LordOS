@@ -167,6 +167,9 @@
     sdk.wm.open('settings', { args: { section: 'ai', page: 'hands', nonce: Date.now() } });
     await sleep(2000);
     {
+      // (2026-12-03) "Let Alma use this computer": the row and its hint are on the page (the switch is the grant's)
+      step('Hands: Let Alma use this computer is shown', !!textId(sdk.t('hands.settings.almaUse')) && !!textId(sdk.t('hands.settings.almaUseHint')));
+      await shot('hands-alma-switch');
       const CMD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
       // to the bottom of the page, where the commands are
       const title = textId(sdk.t('hands.settings.howTitle'));

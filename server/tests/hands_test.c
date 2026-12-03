@@ -227,8 +227,10 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     snprintf(meta, metan, "{\"x\":%.0f,\"y\":%.0f,\"w\":%.0f,\"h\":%.0f,\"width\":100,\"height\":50}", x, y, w, h);
     return calloc(100 * 50, 3);
 }
+static int alma_busy;                            /* Alma's model job is queued or running (HandsHost.alma_busy) */
+static int alma_busy_cb(void) { return alma_busy; }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb, alma_busy_cb };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -2887,14 +2889,15 @@ static void persistent_grant(void) {
     grant_can_lock = 0;
     handsgrant_init(&grant_host);
     const HandsGrant *g = handsgrant_get();
-    CHECK(!g->on && g->level[0] == HANDS_L_APPROVE && g->level[1] == HANDS_L_APPROVE && g->level[2] == HANDS_L_APPROVE, "no file: off, every level approve");
+    CHECK(!g->on && g->level[0] == HANDS_L_APPROVE && g->level[1] == HANDS_L_APPROVE && g->level[HANDS_K_ALMA] == HANDS_L_READONLY && !g->alma,
+          "no file: off, every level approve but Alma's, which is readonly, and Alma not let in");
     CHECK(grant_applies == 1 && !grant_changed, "the first load tells the host once");
-    HandsGrant want = { 1, { HANDS_L_APPROVE, HANDS_L_FULL, HANDS_L_APPROVE } };
+    HandsGrant want = { 1, { HANDS_L_APPROVE, HANDS_L_FULL, HANDS_L_APPROVE }, 0 };
     CHECK(handsgrant_ask(&want) == -2, "no login screen: nothing to confirm on");
     grant_can_lock = 1;
-    HandsGrant bad = { 1, { 0, HANDS_L_FULL, 9 } };
+    HandsGrant bad = { 1, { 0, HANDS_L_FULL, 9 }, 0 };
     CHECK(handsgrant_ask(&bad) == -1, "a level that isn't one");
-    HandsGrant same = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE } };
+    HandsGrant same = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY }, 0 };
     CHECK(handsgrant_ask(&same) == -3, "nothing would change");
     CHECK(handsgrant_verified(handsgrant_gen()) == 0 && !handsgrant_get()->on, "a verified password with nothing waiting changes nothing");
     CHECK(handsgrant_ask(&want) == 0, "the change waits");
@@ -2943,7 +2946,7 @@ static void persistent_grant(void) {
     CHECK(handsgrant_get()->on && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL && handsgrant_token_ok(token), "the grant outlives the session");
     CHECK(!handsgrant_token_ok(wrong), "and still only its own token");
     /* a level changes: the token stays */
-    HandsGrant lower = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE } };
+    HandsGrant lower = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
     CHECK(handsgrant_ask(&lower) == 0 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_FULL, "a level change waits too (lowering as well)");
     CHECK(handsgrant_verified(handsgrant_gen()) == 1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_SAFE && handsgrant_get()->level[HANDS_K_OTHER] == HANDS_L_READONLY && handsgrant_token_ok(token),
           "levels changed, the token kept");
@@ -2967,12 +2970,15 @@ static void persistent_grant(void) {
         "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nalma=full\ntoken=-\n",
         "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nalma=full\n",
         "lordos-hands-grant 2\non=1\nother=full\nclaude=full\nalma=full\ntoken=00\n",
+        "lordos-hands-grant 2\non=1\nother=full\nclaude=full\nalma=full\nalma-use=1\ntoken=-\n",
+        "lordos-hands-grant 3\non=1\nother=full\nclaude=full\nalma=full\nalma-use=1\ntoken=-\n",
+        "lordos-hands-grant 1\non=1\nother=full\nclaude=full\nalma=full\nalma-use=1\ntoken=-\n",
         "lordos-hands-grant 1\non=1\nother=root\nclaude=full\nalma=full\ntoken=-\n",
         "on=1\n", "", "\n\n\n",
     };
     /* strictly: the right values with a space, a sign, a blank line or a missing last line break are not the file */
     {
-        static const char *const loose[][2] = { { "on=1\n", "on= 1\n" }, { "on=1\n", "on=+1\n" }, { "on=1\n", "on=1\n\n" }, { "other=", " other=" }, { "lordos-hands-grant 1\n", "lordos-hands-grant  1\n" } };
+        static const char *const loose[][2] = { { "on=1\n", "on= 1\n" }, { "on=1\n", "on=+1\n" }, { "on=1\n", "on=1\n\n" }, { "other=", " other=" }, { "lordos-hands-grant 2\n", "lordos-hands-grant  2\n" }, { "alma-use=0\n", "alma-use= 0\n" }, { "alma-use=0\n", "alma-use=2\n" } };
         for (size_t i = 0; i < sizeof loose / sizeof loose[0]; i++) {
             char t3[500];
             const char *at = strstr(good, loose[i][0]);
@@ -3006,7 +3012,7 @@ static void persistent_grant(void) {
     CHECK(handsgrant_get()->on && handsgrant_token_ok(token), "the real file again: on");
     /* a yes applies only the change it was given for */
     {
-        HandsGrant c1 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE } }, c2 = { 1, { HANDS_L_FULL, HANDS_L_FULL, HANDS_L_FULL } };
+        HandsGrant c1 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE }, 0 }, c2 = { 1, { HANDS_L_FULL, HANDS_L_FULL, HANDS_L_FULL }, 0 };
         CHECK(handsgrant_gen() == 0, "nothing waiting: no number");
         CHECK(handsgrant_ask(&c1) == 0, "a change the person was shown");
         unsigned shown = handsgrant_gen();
@@ -3017,25 +3023,25 @@ static void persistent_grant(void) {
     }
     /* an account with no password: the kept grant may be lowered or turned off at once, never raised or turned on */
     {
-        HandsGrant up = { 1, { HANDS_L_READONLY, HANDS_L_FULL, HANDS_L_APPROVE } }, down = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE } };
-        HandsGrant bad2 = { 1, { 0, HANDS_L_SAFE, HANDS_L_APPROVE } }, same2 = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE } };
+        HandsGrant up = { 1, { HANDS_L_READONLY, HANDS_L_FULL, HANDS_L_APPROVE }, 0 }, down = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_APPROVE }, 0 };
+        HandsGrant bad2 = { 1, { 0, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 }, same2 = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
         CHECK(handsgrant_lower(&up) == -1 && handsgrant_lower(&bad2) == -1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_SAFE, "a raise is refused");
         CHECK(handsgrant_lower(&same2) == 0, "nothing to lower");
         CHECK(handsgrant_lower(&down) == 1 && handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_READONLY && handsgrant_get()->on && handsgrant_token_ok(token), "lowered at once, the token kept");
         handsgrant_init(&grant_host);
         CHECK(handsgrant_get()->level[HANDS_K_CLAUDE] == HANDS_L_READONLY && handsgrant_token_ok(token), "and it is what the file holds");
-        HandsGrant lower_back = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE } };
+        HandsGrant lower_back = { 1, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
         CHECK(handsgrant_ask(&lower_back) == 0 && handsgrant_verified(handsgrant_gen()) == 1, "(back to where the tests after expect it, with the password)");
     }
     /* off: the token is deleted and no longer the one */
-    HandsGrant off = { 0, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE } };
+    HandsGrant off = { 0, { HANDS_L_READONLY, HANDS_L_SAFE, HANDS_L_APPROVE }, 0 };
     CHECK(handsgrant_ask(&off) == 0 && handsgrant_get()->on, "turning it off waits for the password too");
     CHECK(handsgrant_verified(handsgrant_gen()) == 1 && !handsgrant_get()->on && grant_changed && !grant_seen.on, "off");
     CHECK(access(p, F_OK) != 0 && !handsgrant_token_ok(token) && mcp_token_read(grant_home, t2, sizeof t2) == -1, "the token is gone and no longer valid");
     handsgrant_init(&grant_host);
     CHECK(!handsgrant_get()->on && !handsgrant_token_ok(token), "off outlives the session as well");
     {
-        HandsGrant on2 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_READONLY } };
+        HandsGrant on2 = { 1, { HANDS_L_READONLY, HANDS_L_READONLY, HANDS_L_READONLY }, 0 };
         CHECK(handsgrant_lower(&on2) == -1 && !handsgrant_get()->on, "without a password nothing turns it on");
     }
     /* on again: a new token, never the old one */
@@ -3231,6 +3237,411 @@ static int count_of(const char *hay, const char *needle) {
     for (const char *p = hay; p && (p = strstr(p, needle)); p += strlen(needle)) n++;
     return n;
 }
+/* the grant file's format step (2026-12-03): version 2 holds "Let Alma use this computer"; a version 1 file keeps
+ * working, strictly in its own form, and reads as "off" for Alma; the person's stored ceiling for Alma is never changed */
+static void grant_format_step(void) {
+    snprintf(grant_home, sizeof grant_home, "/tmp/hands-grant-XXXXXX");
+    CHECK(mkdtemp(grant_home) != NULL, "a home for the grant");
+    char dir[160], gp[200], buf[400] = "";
+    snprintf(dir, sizeof dir, "%s/.local", grant_home); mkdir(dir, 0700);
+    snprintf(dir, sizeof dir, "%s/.local/state", grant_home); mkdir(dir, 0700);
+    snprintf(dir, sizeof dir, "%s/.local/state/lordos", grant_home); mkdir(dir, 0700);
+    snprintf(dir, sizeof dir, "%s" HANDSGRANT_DIR, grant_home); mkdir(dir, 0700);
+    grant_can_lock = 1;
+    /* an old file, as 0.8.9.6.3 wrote it, with a token's digest (the digest of 64 zeros' text is not needed: any 64 hex) */
+    static const char v1[] = "lordos-hands-grant 1\non=1\nother=safe\nclaude=full\nalma=approve\ntoken=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n";
+    grant_file("grant", v1);
+    handsgrant_init(&grant_host);
+    const HandsGrant *g = handsgrant_get();
+    CHECK(g->on && g->level[HANDS_K_OTHER] == HANDS_L_SAFE && g->level[HANDS_K_CLAUDE] == HANDS_L_FULL, "a version 1 grant still works: on, its ceilings");
+    CHECK(g->level[HANDS_K_ALMA] == HANDS_L_APPROVE, "the ceiling stored for Alma is kept as the person had it (never changed silently)");
+    CHECK(!g->alma, "and it reads as off for Let Alma use this computer");
+    /* a version 1 file is taken only in its own strict form */
+    grant_file("grant", "lordos-hands-grant 1\non=1\nother=safe\nclaude=full\nalma=approve\ntoken=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n\n");
+    handsgrant_reload();
+    CHECK(!handsgrant_get()->on, "version 1 with a blank line more: off");
+    grant_file("grant", "lordos-hands-grant 1\non=1\nother=safe\nclaude=full\nalma=approve\nalma-use=1\ntoken=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n");
+    handsgrant_reload();
+    CHECK(!handsgrant_get()->on && !handsgrant_get()->alma, "a version 1 header with version 2's line: neither form, off");
+    grant_file("grant", v1);
+    unsigned gen0 = handsgrant_applied();
+    handsgrant_reload();
+    CHECK(handsgrant_get()->on && handsgrant_applied() != gen0, "the old file again: on; the grant's generation moved");
+    /* the person turns the switch on: confirmed like a ceiling, written as version 2 */
+    HandsGrant same = *handsgrant_get();
+    CHECK(handsgrant_ask(&same) == -3, "the same grant: nothing would change");
+    HandsGrant want = same;
+    want.alma = 1;
+    CHECK(handsgrant_ask(&want) == 0 && !handsgrant_get()->alma, "turning the switch on waits for the password");
+    HandsGrant w;
+    CHECK(handsgrant_pending(&w, NULL) == 1 && w.alma == 1, "the change that waits says so");
+    unsigned gen1 = handsgrant_applied();
+    CHECK(handsgrant_verified(handsgrant_gen()) == 1 && handsgrant_get()->alma && handsgrant_get()->level[HANDS_K_ALMA] == HANDS_L_APPROVE && handsgrant_applied() != gen1,
+          "confirmed: on, the ceiling untouched, a new generation");
+    snprintf(gp, sizeof gp, "%s" HANDSGRANT_DIR "/grant", grant_home);
+    int fd = open(gp, O_RDONLY);
+    if (fd >= 0) { ssize_t r = read(fd, buf, sizeof buf - 1); if (r > 0) buf[r] = 0; close(fd); }
+    CHECK(!strncmp(buf, "lordos-hands-grant 2\non=1\nother=safe\nclaude=full\nalma=approve\nalma-use=1\ntoken=aaaa", 80), "written again as version 2: %s", buf);
+    handsgrant_init(&grant_host);
+    CHECK(handsgrant_get()->on && handsgrant_get()->alma, "and read back in a new session");
+    /* an account without a password: the switch may only go off */
+    HandsGrant up = *handsgrant_get(), down = *handsgrant_get();
+    down.alma = 0;
+    CHECK(handsgrant_lower(&down) == 1 && !handsgrant_get()->alma, "lowering turns it off at once");
+    up.alma = 1;
+    CHECK(handsgrant_lower(&up) == -1 && !handsgrant_get()->alma, "and never on");
+    grant_can_lock = 0;
+}
+
+/* a step of Alma's from its words, as lord.hands.almaStep makes it: 0 parsed */
+static int alma_step(HandsAlmaStep *s, const char *tool, const char *k1, const char *v1, const char *k2, const char *v2, const char *why) {
+    const char *keys[2] = { k1, k2 }, *vals[2] = { v1, v2 };
+    return hands_alma_parse(tool, keys, vals, k2 ? 2 : k1 ? 1 : 0, why, s);
+}
+/* the status's "alma" object as text, and a number of it */
+static char alma_st[2048];
+static const char *alma_status_now(void) {
+    char *j = hands_status_json();
+    const char *a = j ? strstr(j, "\"alma\":{") : NULL;
+    snprintf(alma_st, sizeof alma_st, "%s", a ? a : "");
+    free(j);
+    return alma_st;
+}
+static int alma_num(const char *after, const char *key) {
+    const char *a = strstr(alma_status_now(), after), *k = a ? strstr(a, key) : NULL;
+    return k ? atoi(k + strlen(key)) : -1;
+}
+/* queue a step and let hands_tick run it: its result's kind word ("" ok), or the refusal at the door ("!busy"…) */
+static const char *alma_do(const HandsAlmaStep *s) {
+    static char kind[48];
+    int id = 0, why = 0, rc = hands_alma_step(s, &id, &why);
+    if (rc) { snprintf(kind, sizeof kind, "!%s", hands_refusal_kind(rc, why)); return kind; }
+    for (int i = 0; i < 400; i++) {
+        hands_tick();
+        clock_ms += 25;
+        const char *st = alma_status_now(), *r = strstr(st, "\"result\":{\"id\":");
+        if (r && atoi(r + 15) == id) {
+            const char *k = strstr(r, "\"kind\":\"");
+            size_t n = k ? strcspn(k + 8, "\"") : 0;
+            snprintf(kind, sizeof kind, "%.*s", (int)n, k ? k + 8 : "");
+            clock_ms += 1000;
+            return kind;
+        }
+    }
+    return "!never";
+}
+static void alma_client(void) {
+    hands_init(&host);
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    hands_on_done(on_done);
+    hands_qa(0);
+    hands_serve(0, NULL, 0);
+    hands_unhold();
+    hands_alma_use(0, 1);
+    place_why = node_why = keys_why = focus_secure = dialog_open = focus_terminal = tgt_terminal = tgt_termact = tgt_code = app_ref = ref_secure = 0;
+    same = 1;
+    memset(flags_of, 0, sizeof flags_of);
+    snprintf(tgt_app, sizeof tgt_app, "notes"); snprintf(tgt_role, sizeof tgt_role, "button"); snprintf(tgt_name, sizeof tgt_name, "New Note");
+    snprintf(tgt_label, sizeof tgt_label, "New Note"); snprintf(tgt_title, sizeof tgt_title, "Notes");
+    clock_ms += 60000;
+    int why = 0, id = 0;
+    HandsAlmaStep s, look, click;
+    const char *order = "Make a new note", *other = "Open Settings";
+
+    /* ---- the closed shapes, checked in C whatever JavaScript checked ---- */
+    CHECK(hands_alma_tool("windows") == HANDS_AT_WINDOWS && hands_alma_tool("open_app") == HANDS_AT_OPENAPP && !hands_alma_tool("done") && !hands_alma_tool("screenshot") &&
+          !hands_alma_tool("key") && !hands_alma_tool("") && !hands_alma_tool(NULL), "eight tool words, no other (done is not a call)");
+    CHECK(hands_alma_tool_call(HANDS_AT_CLICK) == HANDS_C_POINTER && hands_alma_tool_call(HANDS_AT_READ) == HANDS_C_READ && hands_alma_tool_call(0) == -1, "each is one Hands call");
+    CHECK(!alma_step(&look, "windows", NULL, NULL, NULL, NULL, NULL) && !alma_step(&s, "read_window", "window", "", NULL, NULL, "see") &&
+          !alma_step(&s, "find", "window", "notes", "query", "New Note", NULL) && !alma_step(&s, "events", NULL, NULL, NULL, NULL, ""), "the looks");
+    CHECK(!alma_step(&click, "click", "ref", "ref_7", NULL, NULL, "make the note") && !alma_step(&s, "type", "text", "hello", NULL, NULL, "w") &&
+          !alma_step(&s, "set_value", "value", "x", "ref", "ref_123456", "w") && !alma_step(&s, "open_app", "app", "notes", NULL, NULL, "w"), "the acts");
+    CHECK(alma_step(&s, "click", "ref", "ref_7", NULL, NULL, NULL) && alma_step(&s, "click", "ref", "ref_7", NULL, NULL, "") && alma_step(&s, "open_app", "app", "notes", NULL, NULL, NULL),
+          "an act without its reason is not a step");
+    CHECK(alma_step(&s, "click", "ref", "ref_1234567", NULL, NULL, "w") && alma_step(&s, "click", "ref", "", NULL, NULL, "w") && alma_step(&s, "click", "ref", "7", NULL, NULL, "w") &&
+          alma_step(&s, "click", "x", "3", NULL, NULL, "w") && alma_step(&s, "click", "ref", "ref_7", "x", "3", "w") && alma_step(&s, "click", NULL, NULL, NULL, NULL, "w") &&
+          alma_step(&s, "click", "ref", "ref_7", "ref", "ref_8", "w"), "a ref that is not one, a point, a key too many, one missing, one twice");
+    CHECK(alma_step(&s, "type", "text", "", NULL, NULL, "w") && alma_step(&s, "type", "text", "a\nb", NULL, NULL, "w") && alma_step(&s, "type", "text", " a", NULL, NULL, "w") &&
+          alma_step(&s, "type", "text", "a\xe2\x80\xae" "b", NULL, NULL, "w") && alma_step(&s, "type", "text", "a\x1b[2J", NULL, NULL, "w"), "text: one clean line, no break, no control or direction character");
+    {
+        char longt[200], longw[260];
+        memset(longt, 'a', 161); longt[161] = 0;
+        memset(longw, 'b', 201); longw[201] = 0;
+        CHECK(alma_step(&s, "type", "text", longt, NULL, NULL, "w") && alma_step(&s, "type", "text", "ok", NULL, NULL, longw) && alma_step(&s, "type", "text", "ok", NULL, NULL, "a\nb"),
+              "a text over 160 bytes, a reason over 200 or of two lines");
+        longt[160] = 0; longw[200] = 0;
+        CHECK(!alma_step(&s, "type", "text", longt, NULL, NULL, longw), "exactly at the limits is taken");
+    }
+    CHECK(alma_step(&s, "open_app", "app", "Notes", NULL, NULL, "w") && alma_step(&s, "open_app", "app", "../x", NULL, NULL, "w") && alma_step(&s, "open_app", "app", "/usr/bin/sh", NULL, NULL, "w") &&
+          alma_step(&s, "open_app", "app", "-x", NULL, NULL, "w") && alma_step(&s, "read_window", "window", "a b", NULL, NULL, NULL) && alma_step(&s, "read_window", "window", "a/b", NULL, NULL, NULL),
+          "an app or a window id outside its alphabet");
+
+    /* ---- off, the switch, the person's own input ---- */
+    hands_person_press();
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_E_OFF, "Hands off: no order");
+    hands_serve(1, NULL, 0);
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE);
+    hands_person_press();
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_E_DENIED && !strstr(alma_status_now(), "\"order\":true"), "the switch is off: Alma is not let in");
+    CHECK(hands_alma_step(&look, &id, &why) == HANDS_E_DENIED, "nor any step");
+    hands_alma_use(1, 1);
+    CHECK(strstr(alma_status_now(), "\"use\":true,\"level\":\"approve\",\"order\":false"), "the switch on: %s", alma_st);
+    CHECK(hands_alma_step(&look, &id, &why) == HANDS_E_DENIED, "no order of the person's: no step, and no client");
+    {
+        char *j = hands_status_json();
+        CHECK(j && !strstr(j, "\"kind\":\"alma\""), "nothing is the kind alma before an order");
+        free(j);
+    }
+    clock_ms += HANDS_ALMA_PRESS_MS + 1;
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "an order with no fresh click or key of the person's is refused");
+    {
+        /* an agent's input came last: never Alma's order */
+        hands_hello(":9.1", "Claude Code", "/usr/bin/claude");
+        hands_answer(":9.1", 1);
+        clock_ms += HANDS_YIELD_MS + 10;
+        HandsReq r;
+        memset(&r, 0, sizeof r);
+        r.call = HANDS_C_POINTER; r.action = HANDS_P_LEFT; r.x = 100; r.y = 100; r.x2 = r.y2 = -1;
+        hands_person_press();
+        CHECK(call(":9.1", &r, &why) == HANDS_OK, "another agent clicks");
+        CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "after an agent's input the order is not the person's: refused");
+        hands_gone(":9.1");
+    }
+    CHECK(hands_alma_order("", 0, &why) == HANDS_E_ARGS && hands_alma_order("a\x01", 2, &why) == HANDS_E_ARGS, "an empty order, a control character");
+    {
+        char big[HANDS_ALMA_ORDER_CHARS + 8];
+        memset(big, 'a', HANDS_ALMA_ORDER_CHARS + 1); big[HANDS_ALMA_ORDER_CHARS + 1] = 0;
+        hands_person_press();
+        CHECK(hands_alma_order(big, strlen(big), &why) == HANDS_E_ARGS, "an order over 1,000 characters");
+    }
+
+    /* ---- the client: created for the person's order, shown, at the lower of the ceiling and approve ---- */
+    rec_all[0] = audit_all[0] = 0;
+    hands_audit_inputs(0);
+    hands_person_press();
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_OK, "the person's order: Alma's client");
+    {
+        char *j = hands_status_json();
+        CHECK(j && strstr(j, "\"bus\":\"alma\",\"name\":\"Alma\",\"exe\":\"\",\"kind\":\"alma\",\"state\":\"granted\"") && strstr(j, "\"level\":\"approve\",\"token\":false"),
+              "it counts as a client (the banner shows it): %s", j ? j : "");
+        free(j);
+    }
+    CHECK(hands_active(), "a client is active");
+    CHECK(strstr(rec_all, "\"type\":\"connect\"") && strstr(rec_all, "\"agent\":\"alma\",\"agent_name\":\"Alma\",\"level\":\"approve\",\"what\":\"order\"") &&
+          strstr(rec_all, "\"input\":{\"kind\":\"message\",\"len\":15}") && !strstr(rec_all, "Make a new note"),
+          "the trail: agent alma, the order's length and not its text: %s", rec_all);
+    CHECK(hands_hello("alma", "Alma", "") == HANDS_E_ARGS && hands_hello_token("alma", "x", "", 1, HANDS_K_ALMA, "", "") == HANDS_E_ARGS, "no connection can take the reserved id");
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_FULL);
+    CHECK(strstr(alma_status_now(), "\"level\":\"approve\""), "a ceiling of full is still approve for Alma: %s", alma_st);
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE);
+
+    /* ---- a look runs without a card; one step at a time ---- */
+    rec_all[0] = 0;
+    CHECK(!strcmp(alma_do(&look), ""), "a look runs by itself: %s", alma_st);
+    {
+        char *o = hands_alma_out(alma_num("\"result\":", "\"id\":"));
+        CHECK(o && !strcmp(o, "[]"), "its answer is kept for the shell: %s", o ? o : "(none)");
+        free(o);
+    }
+    CHECK(strstr(rec_all, "\"agent\":\"alma\"") && strstr(rec_all, "\"call\":\"windows\"") && !strstr(alma_st, "\"card\":{"), "its record is Alma's, and there is no card");
+    CHECK(hands_alma_step(&look, &id, &why) == HANDS_OK && id > 0 && hands_alma_step(&look, NULL, &why) == HANDS_E_BUSY && hands_alma_step(&click, NULL, &why) == HANDS_E_BUSY,
+          "a step while another is queued is refused: one at a time");
+    hands_tick();
+    clock_ms += 1000;
+
+    /* ---- a write step: looked at, never run, until the person's press ---- */
+    buttons = moves = 0;
+    rec_all[0] = 0;
+    CHECK(!strcmp(alma_do(&click), "approval") && !buttons, "a click without the person's mark is refused as approval, nothing delivered (%d buttons)", buttons);
+    CHECK(strstr(alma_st, "\"card\":{") && strstr(alma_st, "\"tool\":\"click\"") && strstr(alma_st, "\"win\":\"mail#2\",\"app\":\"notes\",\"title\":\"Notes\",\"role\":\"button\",\"name\":\"New Note\",\"ref\":\"ref_7\"") &&
+          strstr(alma_st, "\"why\":\"make the note\""), "the card is what lord-server read of the target: %s", alma_st);
+    CHECK(strstr(rec_all, "\"result\":\"refused\",\"refusal\":\"approval\"") && strstr(rec_all, "\"why\":\"make the note\""), "the trail has the asking, with the model's reason: %s", rec_all);
+    CHECK(!strcmp(alma_do(&click), "approval") && !buttons, "asked again without the press: refused again, a new card");
+    int card = alma_num("\"card\":", "\"id\":");
+    CHECK(card > 0 && hands_alma_approve(card + 1, 1) == -1 && hands_alma_approve(0, 1) == -1, "a card number that is not the card's");
+    clock_ms += HANDS_ALMA_PRESS_MS + 1;
+    CHECK(hands_alma_approve(card, 1) == -2, "a yes without the person's fresh press is not taken");
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == 0 && hands_alma_approve(card, 1) == -1, "the person's press marks it, once");
+    rec_all[0] = 0;
+    CHECK(!strcmp(alma_do(&click), "") && buttons == 2, "the same step now runs (%d button events)", buttons);
+    CHECK(strstr(rec_all, "\"agent\":\"alma\"") && strstr(rec_all, "\"action\":\"left_click\"") && strstr(rec_all, "\"approval\":\"yes\",\"result\":\"ok\"") && strstr(rec_all, "\"name\":\"New Note\""),
+          "the trail: Alma's click, approved by the person: %s", rec_all);
+    buttons = 0;
+    CHECK(!strcmp(alma_do(&click), "approval") && !buttons, "the mark was for one run: the same step again asks again (no replay)");
+
+    /* the mark is for that tool and those arguments */
+    card = alma_num("\"card\":", "\"id\":");
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == 0, "approved");
+    HandsAlmaStep click8, tstep;
+    alma_step(&click8, "click", "ref", "ref_8", NULL, NULL, "make the note");
+    CHECK(!strcmp(alma_do(&click8), "approval") && !buttons, "another ref under that mark: refused, and the mark is gone");
+    CHECK(!strcmp(alma_do(&click), "approval") && !buttons, "the approved step itself no longer has it");
+    /* approved for one window, what is there now is another: the gates refuse it */
+    card = alma_num("\"card\":", "\"id\":");
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == 0, "approved for the button New Note");
+    snprintf(tgt_label, sizeof tgt_label, "Delete Note"); snprintf(tgt_name, sizeof tgt_name, "Delete Note");
+    CHECK(!strcmp(alma_do(&click), "approval") && !buttons, "the ref now names another control: refused as approval, nothing pressed");
+    snprintf(tgt_label, sizeof tgt_label, "New Note"); snprintf(tgt_name, sizeof tgt_name, "New Note");
+    /* a mark waits a short time only */
+    CHECK(!strcmp(alma_do(&click), "approval"), "asked");
+    card = alma_num("\"card\":", "\"id\":");
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == 0, "approved");
+    clock_ms += HANDS_ALMA_MARK_MS + 1;
+    CHECK(!strcmp(alma_do(&click), "approval") && !buttons, "a mark not used in time is gone");
+    /* a change of the grant drops the card */
+    card = alma_num("\"card\":", "\"id\":");
+    hands_alma_use(1, 2);
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == -1, "a card made under another grant can't be approved");
+    /* the person's no: a record, no run */
+    CHECK(!strcmp(alma_do(&click), "approval"), "asked");
+    card = alma_num("\"card\":", "\"id\":");
+    rec_all[0] = 0;
+    CHECK(hands_alma_approve(card, 0) == 0 && !strstr(alma_status_now(), "\"card\":{") && strstr(rec_all, "\"approval\":\"no\",\"result\":\"refused\""), "Skip: the card is gone, the trail says no: %s", rec_all);
+    /* typing into a terminal: the card says it is danger, and Hands' own prompt follows the person's press */
+    alma_step(&tstep, "type", "text", "echo hi", NULL, NULL, "run it");
+    focus_terminal = 1;
+    snprintf(focus_win, sizeof focus_win, "terminal#1");
+    CHECK(!strcmp(alma_do(&tstep), "approval") && strstr(alma_st, "\"danger\":true") && strstr(alma_st, "\"win\":\"terminal#1\"") && strstr(alma_st, "\"text\":\"echo hi\""),
+          "text for a terminal: a card with the text whole, marked danger: %s", alma_st);
+    card = alma_num("\"card\":", "\"id\":");
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == 0, "approved on the card");
+    {
+        int tid = 0;
+        CHECK(hands_alma_step(&tstep, &tid, &why) == HANDS_OK, "the step is taken");
+        hands_tick();
+        char *j = hands_status_json();
+        const char *ap = j ? strstr(j, "\"approve\":{\"id\":") : NULL;
+        int aid = ap ? atoi(ap + 16) : 0;   /* past "approve":{"id": */
+        CHECK(aid > 0 && strstr(j, "\"terminal\":true") && strstr(ap, "\"bus\":\"alma\""), "LordOS's own approval prompt still asks (danger at approve): %s", ap ? ap : "(none)");
+        free(j);
+        int before = typed;
+        hands_person_press();
+        CHECK(hands_approve_answer(aid, 1) == 0, "the person allows it once");
+        for (int i = 0; i < 40; i++) { clock_ms += 50; hands_tick(); }
+        CHECK(typed == before + 7 && alma_num("\"result\":", "\"id\":") == tid && strstr(alma_st, "\"ok\":true"), "typed after both yeses: %s", alma_st);
+    }
+    focus_terminal = 0;
+    focus_win[0] = 0;
+
+    /* ---- the same order goes on; another one needs the person again ---- */
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_OK, "the same order again: one more question to the model");
+    clock_ms += HANDS_ALMA_PRESS_MS + 1;
+    CHECK(hands_alma_order(other, strlen(other), &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER, "another order without the person's press: refused");
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_OK, "the order being served is still served");
+
+    /* ---- the step bound ---- */
+    {
+        int ran = 0;
+        const char *k = "";
+        for (int i = 0; i < 40; i++) { k = alma_do(&look); if (*k) break; ran++; clock_ms += 200; hands_alma_order(order, strlen(order), &why); }
+        CHECK(!strcmp(k, "!policy") && alma_num("\"alma\":", "\"steps\":") == HANDS_ALMA_STEPS, "after %d steps of one order the next is refused (%s, %d more ran)", HANDS_ALMA_STEPS, k, ran);
+    }
+
+    /* ---- readonly: Alma looks, never acts, and nobody is asked ---- */
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY);
+    hands_person_press();
+    CHECK(hands_alma_order(other, strlen(other), &why) == HANDS_OK && strstr(alma_status_now(), "\"level\":\"readonly\""), "a new order of the person's at readonly: %s", alma_st);
+    buttons = 0;
+    rec_all[0] = 0;
+    CHECK(!strcmp(alma_do(&look), "") && !strcmp(alma_do(&click), "policy") && !buttons && !strstr(alma_st, "\"card\":{"), "readonly: a look runs, a click is refused as policy with no card");
+    CHECK(strstr(rec_all, "\"level\":\"readonly\"") && strstr(rec_all, "\"refusal\":\"policy\""), "and the trail says so: %s", rec_all);
+    hands_levels(HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE);
+
+    /* ---- places no level opens stay closed to Alma: refused before anybody is asked ---- */
+    node_why = HANDS_WHY_NEVER;
+    CHECK(!strcmp(alma_do(&click), "person-only") && !strstr(alma_st, "\"card\":{"), "a control in a person-only place: refused, no card");
+    node_why = 0;
+    ref_secure = 1;
+    CHECK(!strcmp(alma_do(&click), "person-only") && !strstr(alma_st, "\"card\":{"), "a password field: refused, no card");
+    ref_secure = 0;
+
+    /* ---- the order ends by itself; Alma leaves ---- */
+    alma_busy = 1;
+    for (int i = 0; i < 30; i++) { clock_ms += 500; hands_tick(); }
+    CHECK(strstr(alma_status_now(), "\"order\":true"), "while the model is being asked the order lives");
+    alma_busy = 0;
+    for (int i = 0; i < 12; i++) { clock_ms += 500; hands_tick(); }
+    {
+        char *j = hands_status_json();
+        CHECK(j && !strstr(j, "\"kind\":\"alma\"") && strstr(j, "\"order\":false"), "with nothing running or waiting the order is over and the client is gone");
+        free(j);
+    }
+    CHECK(hands_alma_step(&look, &id, &why) == HANDS_E_DENIED, "and no step runs without an order");
+
+    /* ---- Stop: ended like any agent, and held like the token ---- */
+    hands_person_press();
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_OK, "a new order");
+    CHECK(!strcmp(alma_do(&click), "approval"), "a card waits");
+    card = alma_num("\"card\":", "\"id\":");
+    CHECK(hands_alma_step(&look, &id, &why) == HANDS_OK, "a step is queued");
+    hands_stop("stop");
+    {
+        char *j = hands_status_json();
+        CHECK(j && !strstr(j, "\"kind\":\"alma\"") && strstr(j, "\"hold\":true") && strstr(j, "\"order\":false") && strstr(j, "\"card\":null"), "Stop: no client, no order, no card, held: %s", j ? j : "");
+        free(j);
+    }
+    CHECK(alma_num("\"result\":", "\"id\":") == id && strstr(alma_st, "\"kind\":\"stopped\""), "the queued step is answered stopped: %s", alma_st);
+    hands_person_press();
+    CHECK(hands_alma_approve(card, 1) == -1, "the card can't be approved after Stop");
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_E_STOPPED && hands_alma_step(&look, &id, &why) == HANDS_E_STOPPED, "held after Stop: no order, no step, even from the person's press");
+    CHECK(hands_unhold() == 0, "the person's Turn back on");
+    hands_person_press();
+    CHECK(hands_alma_order(order, strlen(order), &why) == HANDS_OK, "and then an order again");
+    /* a lock, the panic key and the switch end it too */
+    hands_away();
+    CHECK(!strstr(alma_status_now(), "\"order\":true") && hands_hold(), "a lock ends it and holds");
+    hands_unhold();
+    hands_person_press();
+    hands_alma_order(order, strlen(order), &why);
+    hands_alma_use(0, 3);
+    {
+        char *j = hands_status_json();
+        CHECK(j && !strstr(j, "\"kind\":\"alma\"") && strstr(j, "\"use\":false"), "the switch turned off: Alma is gone at once");
+        free(j);
+    }
+    hands_alma_use(1, 3);
+    hands_person_press();
+    hands_alma_order(order, strlen(order), &why);
+    hands_panic();
+    CHECK(!hands_on() && !strstr(alma_status_now(), "\"order\":true"), "the panic key ends it");
+
+    /* ---- no connection is ever Alma: on a person's desktop, with the token, on the QA desktop ---- */
+    hands_serve(1, NULL, 0);
+    hands_unhold();
+    clock_ms += 10000;
+    CHECK(hands_hello_token(":9.5", "Alma", "/usr/lib/lordos/bin/lordos-mcp", 1, HANDS_K_ALMA, "", "") == HANDS_OK, "a connection with the token, said to be alma");
+    {
+        char *j = hands_status_json();
+        const char *c5 = j ? strstr(j, "\"bus\":\":9.5\"") : NULL;
+        CHECK(c5 && !strncmp(strstr(c5, "\"kind\":"), "\"kind\":\"other\"", 14), "is other: %s", c5 ? c5 : "");
+        free(j);
+    }
+    hands_gone(":9.5");
+    hands_serve(0, NULL, 0);
+    hands_qa(1);
+    clock_ms += 10000;
+    CHECK(hands_hello(":9.6", "Alma", "") == HANDS_OK, "the QA desktop: a connection that calls itself Alma");
+    {
+        char *j = hands_status_json();
+        const char *c6 = j ? strstr(j, "\"bus\":\":9.6\"") : NULL;
+        CHECK(c6 && !strncmp(strstr(c6, "\"kind\":"), "\"kind\":\"other\"", 14), "is other there too: %s", c6 ? c6 : "");
+        free(j);
+    }
+    hands_gone(":9.6");
+    hands_qa(0);
+    hands_serve(0, NULL, 0);
+    hands_alma_use(0, 4);
+    hands_unhold();
+    CHECK(hands_native_guard("hands.almaStep") == HANDS_G_REFUSE && hands_native_guard("hands.almaApprove") == HANDS_G_REFUSE && hands_native_guard("hands.almaAsk") == HANDS_G_REFUSE,
+          "Alma's natives are never an agent's input's to set off");
+}
+
 static void events(void) {
     /* the ring by itself */
     handsev_clock(ev_clock);
@@ -3813,6 +4224,8 @@ int main(void) {
     persistent_grant();
     events();
     audit_trail();
+    grant_format_step();
+    alma_client();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */
     CHECK(move_delivering, "an agent's move is delivered as the agent's (hands_delivering)");
     CHECK(shell_delivering, "a shell call made for the agent (resolve, set_value…) runs as the agent's, even a shell timer's origin refused");

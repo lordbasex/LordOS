@@ -29,7 +29,7 @@
 #define QUEUE 8
 #define RESULTS 16
 
-enum { J_ANALYZE = 1, J_FACTS, J_INVESTIGATE, J_TRANSLATE, J_WRITE };
+enum { J_ANALYZE = 1, J_FACTS, J_INVESTIGATE, J_TRANSLATE, J_WRITE, J_AGENT };
 typedef struct { int id, kind; char model[64]; char *system, *user; int pid; unsigned long long start; int action; char target[16]; } Job;
 typedef struct { int id; char *json; } Result;
 
@@ -37,6 +37,7 @@ static struct {
     pthread_mutex_t mu;
     pthread_cond_t cv;
     int started, next_id, stop_now;
+    int run_id;                 /* the job the worker runs now (llm_running), 0 none */
     Job q[QUEUE];
     int nq;
     Result r[RESULTS];
@@ -152,9 +153,20 @@ static int prog_ok(const struct stat *st, int root_only) {
            (st->st_uid == 0 || (!root_only && st->st_uid == getuid()));
 }
 
+#ifdef LORD_TEST_HOOKS
+/* build/lord-server-test only: the made-up model of tests/hands_e2e.py 19 (test_agent_run, below) */
+static const char *test_agent_dir(void) {
+    const char *d = getenv("LORD_TEST_AGENT_MODEL");
+    return d && d[0] == '/' && strlen(d) < PATH_MAX - 64 ? d : NULL;
+}
+#endif
+
 int llm_available(void) {
     char l[PATH_MAX];
     struct stat a, b;
+#ifdef LORD_TEST_HOOKS
+    if (test_agent_dir()) return 1;
+#endif
     if (launcher_path(l, sizeof l) || stat(l, &a) || !prog_ok(&a, 0)) return 0;
     /* the engine: root's; a test's own copy may be the user's */
     return !stat(E.engine, &b) && prog_ok(&b, strcmp(E.engine, LLM_ENGINE) ? 0 : 1);
@@ -229,6 +241,9 @@ static int open_model(const char *id, struct stat *st) {
 
 char *llm_models_json(void) {
     char model_dir[PATH_MAX];
+#ifdef LORD_TEST_HOOKS
+    if (test_agent_dir()) return strdup("[{\"id\":\"qa-model\",\"bytes\":1}]");
+#endif
     pthread_mutex_lock(&E.mu);
     snprintf(model_dir, sizeof model_dir, "%s", E.model_dir);
     pthread_mutex_unlock(&E.mu);
@@ -781,7 +796,8 @@ static char *run_analyze(Job *j) {
         pthread_mutex_lock(&E.mu);
         E.state = "busy";
         pthread_mutex_unlock(&E.mu);
-        char *body = request_body(j->system, j->user, j->kind);
+        /* Alma's Hands job brings its whole request, made when it was queued (agent.c) */
+        char *body = j->kind == J_AGENT ? strdup(j->user) : request_body(j->system, j->user, j->kind);
         int status = 0;
         char *ans = NULL;
         size_t an = 0;
@@ -941,6 +957,55 @@ static char *run_write(Job *j) {
     return r ? r : run_write_once(j, 1);
 }
 
+#ifdef LORD_TEST_HOOKS
+/* build/lord-server-test only (never in the installed lord-server): a made-up model for Alma's Hands job, for
+ * tests/hands_e2e.py 19. While LORD_TEST_AGENT_MODEL names a folder, no engine is started for that job: its request is
+ * written there as request-<n>.json and its answer is what the test writes as answer-<n>.txt (n counts the jobs of
+ * this process from 1), waited for at most 30 seconds. The same variable makes llm_available say yes and
+ * llm_models_json list one model, "qa-model". */
+static char *test_agent_run(const Job *j) {
+    static int n;
+    const char *dir = test_agent_dir();
+    char p[PATH_MAX], t[PATH_MAX];
+    n++;
+    snprintf(p, sizeof p, "%s/request-%d.json", dir, n);
+    snprintf(t, sizeof t, "%s/request-%d.new", dir, n);
+    FILE *f = fopen(t, "we");
+    if (!f) return errjson("llm.failed");
+    fputs(j->user, f);
+    fclose(f);
+    rename(t, p);
+    snprintf(p, sizeof p, "%s/answer-%d.txt", dir, n);
+    for (int i = 0; i < 600; i++) {
+        f = fopen(p, "re");
+        if (f) {
+            char buf[LLM_CONTENT_MAX + 1];
+            size_t r = fread(buf, 1, sizeof buf - 1, f);
+            fclose(f);
+            buf[r] = 0;
+            size_t cap = r * 6 + 96;
+            char *out = malloc(cap);
+            if (!out) return NULL;
+            int k = snprintf(out, cap, "{\"ok\":true,\"ms\":1,\"startMs\":0,\"tokens\":1,\"content\":");
+            size_t q = json_quote(out + k, cap - (size_t)k - 2, buf);
+            snprintf(out + k + q, cap - (size_t)k - q, "}");
+            return out;
+        }
+        struct timespec ts = { 0, 50 * 1000000L };
+        nanosleep(&ts, NULL);
+    }
+    return errjson("llm.timeout");
+}
+#endif
+
+/* (2026-12-03) Alma's Hands job (agent.h): the request made when it was queued, answered as an analysis is */
+static char *run_agent(Job *j) {
+#ifdef LORD_TEST_HOOKS
+    if (test_agent_dir()) return test_agent_run(j);
+#endif
+    return run_analyze(j);
+}
+
 static void *worker(void *arg) {
     (void)arg;
     for (;;) {
@@ -991,6 +1056,7 @@ static void *worker(void *arg) {
         Job j = E.q[0];
         memmove(E.q, E.q + 1, sizeof E.q[0] * (size_t)(--E.nq));
         E.stop_now = 0;
+        E.run_id = j.id;
         char info[PATH_MAX];
         snprintf(info, sizeof info, "%s", E.dpkg_info);
         pthread_mutex_unlock(&E.mu);
@@ -1005,7 +1071,8 @@ static void *worker(void *arg) {
             pthread_mutex_lock(&E.mu);
             E.wr_id = 0;
             pthread_mutex_unlock(&E.mu);
-        } else if (j.kind == J_ANALYZE || j.kind == J_TRANSLATE) res = run_analyze(&j);
+        } else if (j.kind == J_AGENT) res = run_agent(&j);
+        else if (j.kind == J_ANALYZE || j.kind == J_TRANSLATE) res = run_analyze(&j);
         else if (j.kind == J_INVESTIGATE) res = run_investigate(&j);
         else res = llm_facts_json(j.pid, j.start, info, getenv("HOME"));
         if (!res) res = errjson("llm.failed");
@@ -1017,6 +1084,7 @@ static void *worker(void *arg) {
         free(E.r[slot].json);                    /* the oldest one never taken */
         E.r[slot].id = j.id;
         E.r[slot].json = res;
+        E.run_id = 0;
         pthread_mutex_unlock(&E.mu);
     }
     return NULL;
@@ -1096,6 +1164,33 @@ int llm_submit_write(const char *model, const char *action, const char *target, 
     int id = submit(&j);
     if (id < 0) free(j.user);
     return id;
+}
+
+/* (2026-12-03) Alma as a Hands client (agent.h): the person's order, the fixed system text, at most LLM_AGENT_TURNS
+ * earlier exchanges with what a tool returned fenced as data, the answer held to the tools' schema. acts 0: only the
+ * looking tools (Alma at `readonly`). Its result is an analysis's: {"ok":true,"content":"…",…}. */
+int llm_submit_agent(const char *model, const char *order, const LlmTurn *turns, int nturns, int acts) {
+    if (!llm_model_id_ok(model)) { errno = EINVAL; return -1; }
+    uint8_t rnd[8];
+    char nonce[17];
+    if (getrandom(rnd, sizeof rnd, 0) != (ssize_t)sizeof rnd) { errno = EAGAIN; return -1; }
+    for (int i = 0; i < 8; i++) snprintf(nonce + 2 * i, 3, "%02x", rnd[i]);
+    Job j = { .kind = J_AGENT };
+    snprintf(j.model, sizeof j.model, "%s", model);
+    j.user = llm_agent_body(order, turns, nturns, acts, nonce);
+    if (!j.user) { errno = EINVAL; return -1; }
+    int id = submit(&j);
+    if (id < 0) free(j.user);
+    return id;
+}
+
+int llm_running(int id) {
+    int r = 0;
+    pthread_mutex_lock(&E.mu);
+    if (id > 0 && E.run_id == id) r = 1;
+    for (int i = 0; i < E.nq && !r; i++) if (E.q[i].id == id) r = 1;
+    pthread_mutex_unlock(&E.mu);
+    return r;
 }
 
 char *llm_peek(int id) {

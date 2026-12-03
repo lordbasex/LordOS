@@ -268,6 +268,7 @@ EOF
     if have node; then run "hands-event-model-test (sdk/handsevent.js: an app's event for Hands is closed words and numbers, paused while Hands is off)" node tests/hands_event_model_test.mjs; fi
     if have node; then run "mail-hands-events-test (apps/mail/handseventsmodel.js: what Mail tells Hands, no content, all of it in lord-server's table)" node tests/mail_hands_events_test.mjs; fi
     if have node; then run "app-hands-events-test (apps/{calendar,contacts,notes,terminal,settings,editor}/handseventsmodel.js: what each app tells Hands, no content, all of it in lord-server's table)" node tests/app_hands_events_test.mjs; fi
+    if have node; then run "alma-hands-model-test (sdk/almahandsmodel.js: Alma's tool loop for Hands with a scripted model: closed tools, asked first, bounded, Stop)" node tests/alma_hands_model_test.mjs; fi
     if have node; then run "hands-events-model-test (sdk/handseventsmodel.js, the desktop's events for Hands)" node tests/hands_events_model_test.mjs; fi
     if have node; then run "hands-log-model-test (sdk/handslogmodel.js, the action log's rows)" node tests/hands_log_model_test.mjs; fi
     if have node; then run "hands-audit-model-test (sdk/handsauditmodel.js, the audit trail's records, filters and export)" node tests/hands_audit_model_test.mjs; fi

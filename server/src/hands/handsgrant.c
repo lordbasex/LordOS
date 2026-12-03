@@ -23,11 +23,16 @@ static struct {
     unsigned gen;                       /* of the change that waits: a yes applies only the one it was given for */
     HandsGrant want;
     double asked_at;
-} S = { .g = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_APPROVE } } };
+    unsigned applied;                   /* how many times the grant in force changed (handsgrant_applied) */
+} S = { .g = { 0, { HANDS_L_APPROVE, HANDS_L_APPROVE, HANDS_L_READONLY }, 0 } };
 
+/* no grant yet: off, every ceiling `approve` but Alma's, which is `readonly` (approved 2026-12-03: what a new grant
+ * starts from; a ceiling the person already has in a stored grant is never changed here), Alma not let in */
 static void defaults(void) {
     S.g.on = 0;
     for (int i = 0; i < 3; i++) S.g.level[i] = HANDS_L_APPROVE;
+    S.g.level[HANDS_K_ALMA] = HANDS_L_READONLY;
+    S.g.alma = 0;
     S.has_hash = 0;
     explicit_bzero(S.hash, sizeof S.hash);
 }
@@ -97,13 +102,25 @@ static int spit(const char *dir, const char *name, const char *text) {
 static size_t grant_text(const HandsGrant *g, const uint8_t *hash, char *out, size_t n) {
     char hex[65] = "-";
     if (hash) tohex(hash, 32, hex);
+    int w = snprintf(out, n, "lordos-hands-grant 2\non=%d\nother=%s\nclaude=%s\nalma=%s\nalma-use=%d\ntoken=%s\n", g->on ? 1 : 0,
+                     hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), g->alma ? 1 : 0, hex);
+    return w > 0 && (size_t)w < n ? (size_t)w : 0;
+}
+/* the same for the file's first form (version 1, before "Let Alma use this computer"): read, never written */
+static size_t grant_text_v1(const HandsGrant *g, const uint8_t *hash, char *out, size_t n) {
+    char hex[65] = "-";
+    if (hash) tohex(hash, 32, hex);
     int w = snprintf(out, n, "lordos-hands-grant 1\non=%d\nother=%s\nclaude=%s\nalma=%s\ntoken=%s\n", g->on ? 1 : 0,
                      hands_level_word(g->level[0]), hands_level_word(g->level[1]), hands_level_word(g->level[2]), hex);
     return w > 0 && (size_t)w < n ? (size_t)w : 0;
 }
 
-/* the grant file: exactly these six lines, in this order; anything else is "off" (fail closed)
- *   lordos-hands-grant 1 / on=0|1 / other=<level> / claude=<level> / alma=<level> / token=<64 hex of the SHA-256>|- */
+/* the grant file: exactly these seven lines, in this order; anything else is "off" (fail closed)
+ *   lordos-hands-grant 2 / on=0|1 / other=<level> / claude=<level> / alma=<level> / alma-use=0|1 /
+ *   token=<64 hex of the SHA-256>|-
+ * A file of version 1 (the six lines without alma-use, as written before 2026-12-03) is still taken, strictly in its
+ * own form: the switch and the ceilings as they were, "Let Alma use this computer" off. It is written again as
+ * version 2 at the person's next confirmed change. */
 static void load(void) {
     defaults();
     char dir[PATH_MAX], p[PATH_MAX + 16], buf[512];
@@ -111,10 +128,14 @@ static void load(void) {
     snprintf(p, sizeof p, "%s/grant", dir);
     if (slurp(p, buf, sizeof buf) <= 0) return;
     char lv[3][16], tok[80];
-    int on = -1;
-    if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], tok) != 5) return;
-    HandsGrant g = { on == 1, { hands_level_of(lv[0]), hands_level_of(lv[1]), hands_level_of(lv[2]) } };
-    if ((on != 0 && on != 1) || !g.level[0] || !g.level[1] || !g.level[2]) return;
+    int on = -1, use = 0, v1 = 0;
+    if (sscanf(buf, "lordos-hands-grant 2\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\nalma-use=%d\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], &use, tok) != 6) {
+        use = 0;
+        v1 = 1;
+        if (sscanf(buf, "lordos-hands-grant 1\non=%d\nother=%15[a-z]\nclaude=%15[a-z]\nalma=%15[a-z]\ntoken=%79[0-9a-f-]\n", &on, lv[0], lv[1], lv[2], tok) != 5) return;
+    }
+    HandsGrant g = { on == 1, { hands_level_of(lv[0]), hands_level_of(lv[1]), hands_level_of(lv[2]) }, use == 1 };
+    if ((on != 0 && on != 1) || (use != 0 && use != 1) || !g.level[0] || !g.level[1] || !g.level[2]) return;
     uint8_t h[32];
     int has = !unhex(tok, h, 32);
     if (!has && strcmp(tok, "-")) return;
@@ -122,7 +143,7 @@ static void load(void) {
     /* strictly: the file must be, byte for byte, what store() writes for these values (sscanf alone forgives spaces,
      * signs and blank lines) */
     char again[256];
-    if (!grant_text(&g, has ? h : NULL, again, sizeof again) || strcmp(again, buf)) return;
+    if (!(v1 ? grant_text_v1 : grant_text)(&g, has ? h : NULL, again, sizeof again) || strcmp(again, buf)) return;
     S.g = g;
     S.has_hash = has && g.on;
     if (S.has_hash) memcpy(S.hash, h, 32);
@@ -146,7 +167,9 @@ void handsgrant_init(const HandsGrantHost *h) {
 
 void handsgrant_refresh(void) { ensure(); if (S.loaded && S.h && S.h->apply) S.h->apply(&S.g, 0); }
 
-void handsgrant_reload(void) { S.loaded = 0; S.pending = 0; defaults(); ensure(); }
+void handsgrant_reload(void) { S.loaded = 0; S.pending = 0; S.applied++; defaults(); ensure(); }
+
+unsigned handsgrant_applied(void) { return S.applied; }
 
 const HandsGrant *handsgrant_get(void) { ensure(); return &S.g; }
 
@@ -161,7 +184,8 @@ int handsgrant_ask(const HandsGrant *w) {
     if (!handsgrant_lockable()) return -2;
     HandsGrant want = *w;
     want.on = w->on ? 1 : 0;
-    if (want.on == S.g.on && !memcmp(want.level, S.g.level, sizeof want.level)) return -3;
+    want.alma = w->alma ? 1 : 0;
+    if (want.on == S.g.on && want.alma == S.g.alma && !memcmp(want.level, S.g.level, sizeof want.level)) return -3;
     S.want = want;
     S.pending = 1;
     S.gen++;
@@ -194,9 +218,11 @@ int handsgrant_lower(const HandsGrant *w) {
     if (!w || !S.loaded) return -1;
     HandsGrant g = *w;
     g.on = w->on ? 1 : 0;
+    g.alma = w->alma ? 1 : 0;
     if (g.on && !S.g.on) return -1;
+    if (g.alma && !S.g.alma) return -1;         /* letting Alma in is never a lowering */
     for (int i = 0; i < 3; i++) if (g.level[i] < HANDS_L_READONLY || g.level[i] > S.g.level[i]) return -1;
-    if (g.on == S.g.on && !memcmp(g.level, S.g.level, sizeof g.level)) return 0;
+    if (g.on == S.g.on && g.alma == S.g.alma && !memcmp(g.level, S.g.level, sizeof g.level)) return 0;
     S.pending = 0;
     if (store(&g, g.on && S.has_hash ? S.hash : NULL)) return -2;
     if (!g.on) {
@@ -206,6 +232,7 @@ int handsgrant_lower(const HandsGrant *w) {
         explicit_bzero(S.hash, sizeof S.hash);
     }
     S.g = g;
+    S.applied++;
     if (S.h->apply) S.h->apply(&S.g, 1);
     return 1;
 }
@@ -239,6 +266,7 @@ int handsgrant_verified(unsigned gen) {
     S.g = g;
     S.has_hash = has;
     if (has) memcpy(S.hash, hash, 32); else explicit_bzero(S.hash, sizeof S.hash);
+    S.applied++;
     if (S.h->apply) S.h->apply(&S.g, 1);
     return 1;
 }
@@ -338,8 +366,8 @@ int handsgrant_peer(const char *proc, long pid, HandsPeer *out) {
 }
 
 /* the kind a connection that presented the token has, from what lord-server read itself, never from the name on the
- * wire: started by a program whose file is named exactly "claude" → Claude Code; anything else → other. Nothing gives
- * "alma" yet: Alma will be lord-server's own client, vouched for there. (A program of the same account can still name
+ * wire: started by a program whose file is named exactly "claude" → Claude Code; anything else → other. Nothing here
+ * ever gives "alma": Alma is lord-server's own client (hands.h "Alma"), never a connection. (A program of the same account can still name
  * its own file "claude": the limit docs/HANDS.md states; the parent's whole path is shown to the person.) */
 int handsgrant_kind(const HandsPeer *p) {
     return p && !strcmp(p->parent, "claude") ? HANDS_K_CLAUDE : HANDS_K_OTHER;

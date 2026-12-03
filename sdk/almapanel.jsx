@@ -1,0 +1,138 @@
+// almapanel.jsx — Alma's panel on the desktop, "act on this computer" (docs/HANDS.md "Alma as a client"; approved by
+// the maintainer on 2026-12-03). Drawn by LordOS in the agent layer (105: the system band, above every layer a theme
+// draws in, so nothing of a theme covers it), `handsDeny: 'never'`: no agent, Alma included, reads, clicks or sees it.
+// Opened from Settings → Artificial intelligence → Hands while "Let Alma use this computer" is on.
+//
+// The person types an order. Each step shows as it happens; a look runs by itself; a click, a text, a value or an app
+// waits on a card that says what lord-server itself would act on (status().alma.card: the window, the control by its
+// name, the text whole) and, apart, Alma's stated reason as its own words. Only the person's press on Approve goes on
+// (lord.hands.almaApprove, made in that press); Skip drops it. Stop is Hands' own Stop.
+import { createElement as h, useEffect, useRef, useState } from 'react';
+import { View, Text, screen, addListener } from '@lordos/runtime';
+import { useStore } from './store.js';
+import { t } from './i18n.js';
+import { TextInput } from './components.jsx';
+import { handsStatus } from './hands.jsx';
+import { ALMA_TOOLS, ALMA_ORDER_MAX, cardView } from './almahandsmodel.js';
+import { almaHands, startAlmaOrder, answerAlmaCard, stopAlma, closeAlmaPanel, almaHandsModel } from './almahands.js';
+
+const W = 400, VIOLET = '#bf5af2', BG = '#241b2e', DIM = 'rgba(255,255,255,0.7)';
+let at = null;                          // where the person dragged it (this session)
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+
+function Btn({ label, primary, final, onClick, disabled }) {
+  return h(View, { onClick: disabled ? undefined : onClick, accessibilityRole: 'button', accessibilityLabel: label, handsFinal: final ? true : undefined,
+    style: { paddingHorizontal: 14, height: 28, borderRadius: 14, justifyContent: 'center', opacity: disabled ? 0.5 : 1,
+      backgroundColor: primary ? VIOLET : 'rgba(255,255,255,0.12)' } },
+  h(Text, { style: { fontSize: 12, fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap' } }, label));
+}
+const Line = ({ children, color = '#ffffff', size = 12, bold }) => h(Text, { style: { fontSize: size, fontWeight: bold ? 700 : 400, color, textAlign: 'start', lineHeight: 1.35 } }, children);
+// data shown as data: monospace, left to right, in its own box
+const Data = ({ children }) => h(View, { style: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10, backgroundColor: 'rgba(0,0,0,0.35)' } },
+  h(Text, { style: { fontSize: 12, fontFamily: 'monospace', color: '#ffffff', textAlign: 'start', direction: 'ltr', lineHeight: 1.4 } }, children));
+
+const isWrite = (tool) => !!ALMA_TOOLS[tool] && ALMA_TOOLS[tool].risk === 'write';
+function stateText(l) {
+  if (l.state === 'ok') return t('hands.alma.state.ok');
+  if (l.state === 'declined') return t('hands.alma.state.declined');
+  if (l.state === 'refused') return t('hands.alma.state.refused', { why: l.kind || 'refused' });
+  return t('hands.alma.state.running');
+}
+// a step's row: what it was, in LordOS's words (the model's target is only a ref or an id: shown as data on the card)
+function StepRow({ l }) {
+  const what = isWrite(l.tool) ? t(`hands.alma.card.${l.tool}`) : t(`hands.alma.read.${l.tool}`);
+  const color = l.state === 'refused' ? '#ff9f0a' : l.state === 'declined' ? DIM : '#ffffff';
+  return h(View, { style: { flexDirection: 'row', gap: 8 } },
+    h(Text, { style: { width: 18, fontSize: 12, color: DIM, textAlign: 'end' } }, `${l.n}.`),
+    h(Text, { style: { flex: 1, fontSize: 12, color, textAlign: 'start', lineHeight: 1.35 } }, l.state === 'asking' ? what : `${what} · ${stateText(l)}`));
+}
+
+// the card: every field but `why` is lord-server's own word about what it would do
+function Card({ card }) {
+  const control = [card.role, card.name ? `“${cut(card.name, 60)}”` : ''].filter(Boolean).join(' ');
+  const win = cut(card.title || card.app || card.win || '—', 60);
+  return h(View, { style: { gap: 6, padding: 10, borderRadius: 10, border: `1px solid ${VIOLET}`, backgroundColor: 'rgba(191,90,242,0.12)' } },
+    h(Line, { bold: true, color: VIOLET }, t('hands.alma.card.title')),
+    h(Line, { bold: true, size: 13 }, t(`hands.alma.card.${card.tool}`)),
+    card.tool === 'open_app' ? h(Line, null, t('hands.alma.card.app', { app: cut(card.app || '—', 64) }))
+      : card.tool === 'type' ? h(Line, null, t('hands.alma.card.keys', { window: win }))
+        : h(Line, null, t('hands.alma.card.window', { window: win })),
+    control && card.tool !== 'open_app' && card.tool !== 'type' ? h(Line, null, t('hands.alma.card.control', { control })) : null,
+    card.text ? h(Data, null, card.text) : null,
+    h(Line, { color: DIM, size: 11 }, t('hands.alma.card.real')),
+    card.danger ? h(Line, { color: '#ff9f0a', size: 11 }, t('hands.alma.card.danger')) : null,
+    card.why ? h(Line, { color: DIM, size: 11 }, t('hands.alma.card.reason')) : null,
+    card.why ? h(Data, null, card.why) : null,
+    h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 2 } },
+      h(Btn, { label: t('hands.alma.card.skip'), onClick: () => answerAlmaCard(false) }),
+      h(Btn, { primary: true, final: true, label: t('hands.alma.card.approve'), onClick: () => answerAlmaCard(true) })));
+}
+
+function endText(e) {
+  if (!e) return '';
+  if (e.end === 'done') return e.answer || t('hands.alma.state.ok');
+  if (e.end === 'stopped') return t('hands.alma.end.stopped');
+  if (e.end === 'step-limit') return t('hands.alma.end.limit', { max: e.steps });
+  if (e.end === 'refused') return t('hands.alma.end.refused');
+  if (e.end === 'off') return t('hands.alma.end.off');
+  if (e.end === 'no-model') return t('hands.settings.almaNeedsModel');
+  return e.steps ? t('hands.alma.end.error') : t('hands.alma.end.model');
+}
+
+export function AlmaPanel() {
+  const s = useStore(almaHands);
+  const st = useStore(handsStatus);
+  const [text, setText] = useState('');
+  const [, moved] = useState(0);
+  const drag = useRef(null);
+  useEffect(() => {
+    const offMove = addListener('pointermove', (e) => {
+      const g = drag.current;
+      if (!g) return;
+      at = { x: Math.max(0, Math.min(screen.width - W, g.x + e.x - g.px)), y: Math.max(0, Math.min(screen.height - 60, g.y + e.y - g.py)) };
+      moved((n) => n + 1);
+    });
+    const offUp = addListener('pointerup', () => { drag.current = null; });
+    return () => { offMove(); offUp(); };
+  }, []);
+  const alma = st.alma && typeof st.alma === 'object' ? st.alma : null;
+  if (!s.open || !alma || !alma.use) return null;
+  const m = screen.displays.find((d) => d.main) || screen.displays[0] || { x: 0, y: 0, w: screen.width, h: screen.height };
+  const place = at || { x: m.x + m.w - W - 24, y: m.y + 64 };
+  const held = st.hold === true || !st.on;
+  const send = () => { if (startAlmaOrder(text)) setText(''); };
+  const lines = [...s.lines].sort((a, b) => a.n - b.n).slice(-6);
+  // the card is drawn from lord-server's own status, field by field: the loop's copy only says that one is being asked
+  const live = s.card ? cardView(alma.card) : null;
+  const card = live && live.id === s.card.id ? live : null;
+  const noModel = !s.running && !almaHandsModel();
+  return h(View, {
+    handsDeny: 'never', keepTextFocus: true,
+    style: { position: 'absolute', left: place.x, top: place.y, width: W, paddingVertical: 12, paddingHorizontal: 14, gap: 8, borderRadius: 14,
+      backgroundColor: BG, border: `2px solid ${VIOLET}`, boxShadow: '0 10px 30px rgba(0,0,0,0.5)' },
+  },
+  h(View, { onMouseDown: (e) => { drag.current = { x: place.x, y: place.y, px: e.x, py: e.y }; }, style: { flexDirection: 'row', alignItems: 'center', gap: 8, cursor: 'move' } },
+    h(View, { style: { width: 10, height: 10, borderRadius: 5, backgroundColor: VIOLET } }),
+    h(Text, { style: { flex: 1, fontSize: 14, fontWeight: 700, color: '#ffffff', textAlign: 'start' } }, t('hands.alma.title')),
+    s.running ? h(Text, { style: { fontSize: 11, color: DIM, whiteSpace: 'nowrap' } }, t('hands.alma.steps', { n: Math.min(alma.steps || 0, alma.max || s.max), max: alma.max || s.max })) : null,
+    h(View, { onClick: closeAlmaPanel, accessibilityRole: 'button', accessibilityLabel: t('shell.dialog.cancel'),
+      style: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' } },
+    h(Text, { style: { fontSize: 13, color: '#ffffff' } }, '×'))),
+  held ? h(Line, { color: '#ff9f0a' }, t('hands.alma.held')) : null,
+  alma.level === 'readonly' ? h(Line, { color: DIM, size: 11 }, t('hands.alma.readonly')) : null,
+  s.order ? h(View, { style: { gap: 3 } }, h(Line, { color: DIM, size: 11 }, t('hands.alma.you')), h(Data, null, cut(s.order, 400))) : null,
+  lines.length ? h(View, { style: { gap: 3 } }, ...lines.map((l) => h(StepRow, { key: l.n, l }))) : null,
+  card ? h(Card, { card }) : null,
+  s.thinking ? h(Line, { color: DIM }, t('hands.alma.thinking')) : null,
+  s.end ? h(View, { style: { gap: 3 } },
+    s.end.end === 'done' && s.end.answer ? h(Line, { color: DIM, size: 11 }, t('hands.alma.end.answer')) : null,
+    h(Line, { color: s.end.end === 'done' ? '#ffffff' : '#ff9f0a' }, cut(endText(s.end), 1000))) : null,
+  s.running ? h(View, { style: { flexDirection: 'row', justifyContent: 'flex-end' } }, h(Btn, { label: t('hands.banner.stop'), onClick: stopAlma }))
+    : h(View, { style: { gap: 6 } },
+      !s.order ? h(Line, { color: DIM, size: 11 }, t('hands.alma.intro')) : null,
+      noModel ? h(Line, { color: '#ff9f0a', size: 11 }, t('hands.settings.almaNeedsModel')) : null,
+      h(View, { style: { flexDirection: 'row', alignItems: 'center', gap: 8 } },
+        h(View, { style: { flex: 1 } },
+          h(TextInput, { value: text, onChange: (v) => setText(String(v).slice(0, ALMA_ORDER_MAX)), placeholder: t('hands.alma.placeholder'), onSubmit: send, autoFocus: !s.order, spellCheck: false, writing: false })),
+        h(Btn, { primary: true, label: t(s.order ? 'hands.alma.new' : 'hands.alma.send'), onClick: send, disabled: held || noModel || !text.trim() }))));
+}
