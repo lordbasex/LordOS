@@ -195,5 +195,37 @@ for (let i = 0; i < 4000 && fuzzOk; i++) {
 }
 yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surface', fuzzOk);
 
+// (ws216 QA, bug B) a switch is set like a check box, through the handler a click runs; one whose handler makes a call
+// that is refused to an agent's input says person-only (not "not-editable"), and a busy one says not-editable
+{
+  let on = false, flips = 0, busy = false;
+  // sdk/components.jsx Toggle's own setter, over a flip() as its click runs
+  const flip = () => { flips++; on = !on; };
+  const setter = (v) => { const want = /^(1|true|on|yes|checked)$/i.test(String(v)); if (want === !!on) return true; if (busy) return false; flip(); return true; };
+  const sw = node('view', { accessibilityRole: 'switch', accessibilityState: { checked: false }, onClick: flip, handsSetValue: setter }, [], [700, 80, 42, 24]);
+  const guarded = node('view', { accessibilityRole: 'switch', accessibilityState: { checked: false }, onClick: noop,
+    handsSetValue: () => { throw Object.assign(new Error('refused'), { code: 'hands.refused' }); } }, [], [700, 120, 42, 24]);
+  const broken = node('view', { accessibilityRole: 'switch', accessibilityState: { checked: false }, onClick: noop, handsSetValue: () => { throw new Error('boom'); } }, [], [700, 160, 42, 24]);
+  const bare = node('view', { accessibilityRole: 'switch', accessibilityState: { checked: false }, onClick: noop }, [], [700, 200, 42, 24]);
+  const never = node('view', { handsDeny: true }, [node('view', { accessibilityRole: 'switch', accessibilityState: { checked: false }, onClick: flip, handsSetValue: setter }, [], [700, 240, 42, 24])], [600, 230, 200, 40]);
+  const root2 = node('view', {}, [sw, guarded, broken, bare, never], [0, 0, 900, 600]);
+  const refs2 = makeRefs();
+  const env2 = { root: () => root2, size: () => [900, 600], box, refs: refs2, focused: () => false, hit: null };
+  const tree = appAnswer({ op: 'tree', ord: 0 }, env2);
+  const rows = tree.e.filter((r) => r[1] === 'switch');
+  eq('the switches the agent sees (never the one in a person-only surface)', rows.map((r) => r[4]), ['unchecked', 'unchecked', 'unchecked', 'unchecked']);
+  const set = (i, value) => appAnswer({ op: 'setvalue', ord: 0, ref: rows[i][9], value }, env2);
+  eq('a switch takes true', [set(0, 'true'), on, flips], [{ ok: true }, true, 1]);
+  eq('true again changes nothing', [set(0, 'true'), on, flips], [{ ok: true }, true, 1]);
+  eq('and false turns it off', [set(0, 'false'), on, flips], [{ ok: true }, false, 2]);
+  busy = true;
+  eq('a busy switch is not set', [set(0, 'on'), on, flips], [{ error: 'not-editable' }, false, 2]);
+  eq('a handler refused to the agent\'s input: person-only', set(1, 'true'), { error: 'person-only' });
+  eq('a handler that fails otherwise: not-editable', set(2, 'true'), { error: 'not-editable' });
+  eq('a switch with no setter: not-editable', set(3, 'true'), { error: 'not-editable' });
+  const hiddenRef = Number(/\d+/.exec(refs2.refOf(never.first))[0]);
+  eq('a switch in a person-only surface is refused as its click is, its handler never run', [appAnswer({ op: 'setvalue', ord: 0, ref: hiddenRef, value: 'true' }, env2), flips], [{ error: 'hidden-from-agent' }, 2]);
+}
+
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

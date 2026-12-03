@@ -599,6 +599,7 @@
   "dock.menubar.order": "Elementų tvarka",
   "dock.menubar.orderHint": "Privatumo indikatoriai, spartieji nustatymai ir laikrodis visada lieka savo vietoje.",
   "dock.menubar.orderReset": "Atkurti tvarką",
+  "dock.menubar.trayItem": "Programos piktograma",
   "dock.cc.title": "Valdymo centras",
   "dock.cc.footer": "Tamsus režimas, skaidrumas, garsas, akcento spalva ir darbalaukio fonas lieka visada.",
   "dock.windows.title": "Pavadinimo juostos",

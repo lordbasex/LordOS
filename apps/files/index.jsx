@@ -414,7 +414,16 @@ export default function Files() {
     if (args.ask === 'restoreAll') askRestoreAll();
     if (args.sheet === 'trashSettings') setSheet('settings:advanced');
   }, [args?.nonce]);
-  useEffect(() => { const id = setInterval(() => setVolumes(fs.volumes()), 4000); return () => clearInterval(id); }, []);
+  // the disks are looked at every 4 s; the window draws again only when they changed (the list is a new array each time:
+  // every look drew the whole window, 231 nodes, and gave its menus again; ws216 QA, bug L)
+  useEffect(() => {
+    const id = setInterval(() => {
+      let next;
+      try { next = fs.volumes(); } catch (e) { return; }
+      setVolumes((old) => { try { return JSON.stringify(old) === JSON.stringify(next) ? old : next; } catch (e) { return next; } });
+    }, 4000);
+    return () => clearInterval(id);
+  }, []);
   useEffect(() => { const id = setTimeout(() => setDebounced(query.trim()), 280); return () => clearTimeout(id); }, [query]);
   useEffect(() => { if (!msg) return undefined; const id = setTimeout(() => setMsg(null), 4000); return () => clearTimeout(id); }, [msg]);
   useEffect(() => { if (errs.length) { setMsg(errs[errs.length - 1]); jobErrors.set([]); } }, [errs]);

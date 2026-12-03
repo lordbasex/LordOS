@@ -19,6 +19,8 @@ const items = createStore({});            // id → item
 const menus = createStore({});            // id → { items, display }: the layout to show and the display asked from
 const off = new Map();                    // id → unregister
 const pixels = new Map();                 // id → { pix, px }: a new object only for a new pixmap (<Image pixels>)
+// the items now (id → item), for a list that names them (Settings → Desktop & Dock → Order of the items)
+export const useTrayItems = () => useStore(items);
 let asked = null;                         // { id, at, display }: the last click or right click, and the display it was on
 
 function pixelsOf(item) {

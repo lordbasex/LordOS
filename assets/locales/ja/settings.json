@@ -585,6 +585,7 @@
   "dock.menubar.order": "項目の順序",
   "dock.menubar.orderHint": "プライバシーインジケータ、クイック設定、時計は常に同じ場所に残ります。",
   "dock.menubar.orderReset": "順序をリセット",
+  "dock.menubar.trayItem": "アプリのアイコン",
   "dock.cc.title": "コントロールセンター",
   "dock.cc.footer": "ダークモード、透明度、サウンド、アクセントカラー、壁紙は常に表示されます。",
   "dock.windows.title": "タイトルバー",

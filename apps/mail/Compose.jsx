@@ -78,6 +78,7 @@ const rndHex = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStar
 function Pill({ th, on, color, label, onClick }) {
   return (
     <View onClick={onClick} accessibilityRole="switch" accessibilityState={{ checked: on }}
+      handsSetValue={(v) => { if (/^(1|true|on|yes|checked)$/i.test(String(v)) !== !!on) onClick?.(); return true; }}
       style={{ flexDirection: 'row', alignItems: 'center', height: 24, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1,
         borderColor: on ? color : th.border || '#8884', backgroundColor: on ? `${color}26` : 'transparent' }}>
       <Text style={{ fontSize: 12, fontWeight: on ? 600 : 400, color: on ? th.text : th.textDim }}>{label}</Text>

@@ -68,8 +68,8 @@
     },
     {
      "path": "components/Launchpad.jsx",
-     "size": 4759,
-     "sha256": "53b9f28c963410c569e2aa01ad25e633cd14abc5a08da09578e45e9c59a4e522"
+     "size": 4910,
+     "sha256": "bea0d34d9374175cb7b5577a6f384b8e0dd896612831017504c16edb6890d825"
     },
     {
      "path": "components/Menu.jsx",

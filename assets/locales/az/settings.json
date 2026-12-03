@@ -592,6 +592,7 @@
   "dock.menubar.order": "Elementlərin sırası",
   "dock.menubar.orderHint": "Məxfilik göstəriciləri, sürətli parametrlər və saat həmişə öz yerində qalır.",
   "dock.menubar.orderReset": "Sıranı sıfırla",
+  "dock.menubar.trayItem": "Tətbiq nişanı",
   "dock.cc.title": "İdarəetmə mərkəzi",
   "dock.cc.footer": "Qaranlıq rejim, şəffaflıq, səs, vurğu rəngi və divar kağızı həmişə qalır.",
   "dock.windows.title": "Başlıq panelləri",

@@ -293,6 +293,8 @@ import { DisplayConfirm, BluetoothPrompt, PolkitPrompt, PortalOpenPrompt, WebApp
 import { GlobalShortcutsPrompt } from './globalshortcuts.jsx';
 export { KeyComboField, useGlobalShortcuts, checkGlobalShortcut, setGlobalShortcut, forgetGlobalShortcuts } from './globalshortcuts.jsx';
 import { startTray } from './trayitems.jsx';
+export { useTrayItems } from './trayitems.jsx';
+export { trayNames } from './traymodel.js';
 // Settings → Displays: numbering, Identify (a big number on each real display) and magnetic arrangement
 export { identifyDisplays, identifying as identifyingDisplays, IDENTIFY_MS } from './displaysui.jsx';
 import { DisplayIdentify } from './displaysui.jsx';

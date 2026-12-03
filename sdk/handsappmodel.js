@@ -23,7 +23,7 @@
 // value. A control marked final says {final}. What the session never takes on trust: every field of an entry is checked
 // again here (a role of the closed list, clean one-line names, known states, finite boxes cut to the surface, counts
 // and sizes bounded), so an app that lies only describes its own window, wrongly.
-import { collectEntries, clean, own, reachUp, setOpen, openLevel, ROLES, INTERACTIVE } from './handsmodel.js';
+import { collectEntries, clean, own, reachUp, setOpen, openLevel, setterError, ROLES, INTERACTIVE } from './handsmodel.js';
 
 export const APP_LIMITS = Object.freeze({
   entries: 1500,          // lines of one window
@@ -35,7 +35,7 @@ export const APP_LIMITS = Object.freeze({
 const STATES = new Set(['disabled', 'checked', 'selected', 'expanded', 'busy', 'mixed', 'unchecked', 'final', 'person-only']);
 const F_FOCUSED = 1, F_FINAL = 2;
 // errors an app may answer (closed words; anything else is 'failed' to the session)
-export const APP_ERRORS = new Set(['stale-ref', 'obscured', 'hidden-from-agent', 'password', 'final-action', 'not-editable', 'no-window', 'no-tree', 'too-large', 'bad-request']);
+export const APP_ERRORS = new Set(['stale-ref', 'obscured', 'hidden-from-agent', 'password', 'final-action', 'not-editable', 'person-only', 'no-window', 'no-tree', 'too-large', 'bad-request']);
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
@@ -118,7 +118,7 @@ function setValueAnswer(req, env) {
   if (s.final && !openLevel()) return { error: 'final-action' };      // at `full` the final step is the agent's too (hands.c asked first)
   const set = own(n.props, 'handsSetValue');
   if (typeof set !== 'function' || typeof req.value !== 'string' || req.value.length > 2000) return { error: 'not-editable' };
-  try { if (set(req.value) === false) return { error: 'not-editable' }; } catch (e) { return { error: 'not-editable' }; }
+  try { if (set(req.value) === false) return { error: 'not-editable' }; } catch (e) { return { error: setterError(e) }; }
   return { ok: true };
 }
 

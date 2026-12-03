@@ -14,6 +14,25 @@ export function trayInitial(item) {
   return s ? Array.from(s)[0].toUpperCase() : '•';
 }
 
+// An item's name where a list names it (Settings → Desktop & Dock → Order of the items, GitHub #311): its title, else
+// its tooltip's first line; one line, at most 60 characters; '' when the app gave neither. Never its id: that is the
+// number lord-server gave it (ws216 QA: the list showed an item named just "1").
+export function trayName(item) {
+  const s = String((item && (item.title || item.tooltip)) || '').split('\n')[0].replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
+  return Array.from(s).slice(0, 60).join('');
+}
+// ids → { id: name }: each item's own name; one without a name gets `fallback` (a translated "App icon"), and the
+// second, third… of those a number after it, so two rows never read the same.
+export function trayNames(ids, items, fallback) {
+  const out = {};
+  let n = 0;
+  for (const id of Array.isArray(ids) ? ids : []) {
+    const name = trayName(items && items[id]);
+    out[id] = name || (++n > 1 ? `${fallback} ${n}` : String(fallback));
+  }
+  return out;
+}
+
 // What the menu says first: the tooltip, or the title.
 export const trayHeader = (item) => (item && (item.tooltip || item.title)) || '';
 

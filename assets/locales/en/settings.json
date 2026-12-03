@@ -592,6 +592,7 @@
   "dock.menubar.order": "Order of the items",
   "dock.menubar.orderHint": "The privacy indicators, the quick settings and the clock always keep their place.",
   "dock.menubar.orderReset": "Reset Order",
+  "dock.menubar.trayItem": "App icon",
   "dock.cc.title": "Control Center",
   "dock.cc.footer": "Dark mode, transparency, sound, the accent color and the wallpaper always stay.",
   "dock.windows.title": "Title bars",

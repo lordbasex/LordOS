@@ -599,6 +599,7 @@
   "dock.menubar.order": "Kolejność elementów",
   "dock.menubar.orderHint": "Wskaźniki prywatności, szybkie ustawienia i zegar zawsze zachowują swoje miejsce.",
   "dock.menubar.orderReset": "Przywróć kolejność",
+  "dock.menubar.trayItem": "Ikona aplikacji",
   "dock.cc.title": "Centrum sterowania",
   "dock.cc.footer": "Tryb ciemny, przezroczystość, dźwięk, kolor akcentu i tapeta zawsze zostają.",
   "dock.windows.title": "Paski tytułu",

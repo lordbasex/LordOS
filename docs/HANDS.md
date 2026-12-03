@@ -41,8 +41,8 @@ MCP server over stdio; each tool is one or two calls to lord-server's `org.lordo
 
 | Claude in Chrome | lordos-mcp | What it does |
 |---|---|---|
-| `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package), frame |
-| `tabs_create`, `navigate` | `open_app(app)` | opens an app as the launcher's search finds it: a LordOS app's id or shown name, a Linux, Flatpak or web app's shown name, its plain `.desktop` Name or a `Name[xx]` in any language the file has, `desktop:<id>` or `<id>`, a word of its name; answers its window id once its tree is there (`"ready":true`; at most 3 s, then `"ready":false`). An app that brings its own window (a Linux or Flatpak app, an isolated one) answers that window's real id (`linux#149`) once it maps (at most 10 s; none in time: `"window":null`, `"ready":false`). No app of that name: "No app named …" |
+| `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package), frame. An isolated LordOS app (`lord-server --app mail`) brings its own surface, so its window id is `linux#N`; it is named by its real app id (`"app":"mail"`) and its kind is `package`, here and in the desktop's events (`sdk/handsmodel.js` `shownApp`, `windowKind`). Only the name: the allowlist, the person-only apps and the terminal and typed-text rules (`codeWindowKind`) still read the window manager's own word, so under an allowlist such a window is matched, and named, as `linux` |
+| `tabs_create`, `navigate` | `open_app(app)` | opens an app as the launcher's search finds it: a LordOS app's id or shown name, a Linux, Flatpak or web app's shown name, its plain `.desktop` Name or a `Name[xx]` in any language the file has, `desktop:<id>` or `<id>`, a word of its name; answers its window id once its tree is there (`"ready":true`; at most 3 s, then `"ready":false`). An app that brings its own window (a Linux or Flatpak app, an isolated one) answers that window's real id (`linux#149`) once it maps (at most 10 s; none in time: `"window":null`, `"ready":false`). An isolated LordOS app that is already running is only brought forward by the launcher, so its existing window is the answer (`runningIsolated`; at most 3 s). No app of that name: "No app named …" |
 | `navigate` | `open_path(path)` | a file or folder of the home folder or a disk in its default app, through `openFileWithApps` with `untrusted` (a file that would run code is only shown in Files) |
 | `tabs_close` | `close_window(window_id)` | closes a window (the app may ask about unsaved changes); a Linux app's goes a moment later and the answer waits for it (`closed:true`; at most 2.5 s, then `closed:false`) |
 | `read_page` | `read_window(window_id, filter, depth)` | the UI tree as text (below) |
@@ -485,6 +485,11 @@ the error text in brackets and in the result's `_meta` (`org.lordos/kind`):
 | `person-only` | the person's own place or step (a password field, a prompt, a final control, a `'never'` surface) | hand off |
 | `obscured`, `stale-ref`, `not-found` | the target moved or is covered | read the window again |
 | `app-settling`, `user-active`, `rate-limited`, `busy`, `persons-turn` | not now | wait and retry |
+
+A window that `windows_context` lists but that the shell has not drawn yet (just mapped, restored or brought to this
+desktop, a busy shell) answers `app-settling` to `read_window`, `find` and its screenshot, not `not-found`
+(`sdk/handsmodel.js` `unframedWindow`): it is there, and the agent is told to wait and try again. Minimized or on a
+hidden desktop it has nothing to read: `not-found`, as before.
 | `hidden-from-agent`, `allowlist`, `grant-ended`, `not-grantable`… | the refusal's own word | as its sentence says |
 | `stopped`, `denied`, `off` | the person ended it | stop and ask |
 
@@ -931,7 +936,7 @@ the order they were made. The answer is `N {…}`: one JSON object, valid UTF-8,
 |---|---|
 | `tree` | `{w,h,e:[[depth, role, name, value, states, x, y, w, h, ref, flags]…],cut}`: the same walk as the shell's reader (`collectEntries`), so a `handsDeny` subtree, a person-only surface, a hidden node, a protected node's content and a secret field's value never leave the app. At most 1,500 lines and 200 KiB; `cut` says it stopped there |
 | `resolve` | where `ref` is now: `{x,y,w,h,secure,final}`, or `stale-ref` (gone, or not in that window), `hidden-from-agent`, `obscured` (the app's own hit test at its centre reaches something else: a sheet, a menu) |
-| `setvalue` | runs the control's own setter with the checks the shell makes (`password`, `final-action`, `not-editable`), after the same `resolve` |
+| `setvalue` | runs the control's own setter with the checks the shell makes (`password`, `final-action`, `not-editable`), after the same `resolve`. A switch (`Toggle`) is set as a check box is, through the handler its click runs. A setter whose handler makes a call that is refused to an agent's input (`hands.refused`: a guarded save, a sensitive native) answers `person-only`, as the same click would be refused; `not-editable` means only that the control has no value to set this way (not a field, a value that doesn't fit, a busy switch), and lordos-mcp says so ("click it instead") |
 
 **What the session believes.** Nothing beyond "this app says this about its own window". `appEntries` checks every
 field again: a role of the closed list (never `window` or `app`), a name and a value cleaned to one line and cut, the

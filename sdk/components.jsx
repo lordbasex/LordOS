@@ -158,7 +158,7 @@ export function Toggle({ on, onChange, small, focusable = true, busy = false, pe
   const w = small ? 36 : 42, h = small ? 20 : 24, k = h - 4;
   return (
     <View onClick={flip} focusable={focusable} accessibilityRole="switch" accessibilityState={{ checked: !!shown }} handsFinal={finalOf(final, true)}
-      handsSetValue={(v) => { const want = /^(1|true|on|yes)$/i.test(String(v)); if (want !== !!on) flip(); }}
+      handsSetValue={(v) => { const want = /^(1|true|on|yes|checked)$/i.test(String(v)); if (want === !!shown) return true; if (waiting) return false; flip(); return true; }}
       style={{ width: w, height: h, borderRadius: h / 2, direction: 'ltr',
       backgroundColor: shown ? t.accent : t.control, opacity: waiting ? 0.7 : 1 }}>
       <View style={{ position: 'absolute', top: 2, left: shown ? w - k - 2 : 2, width: k, height: k, borderRadius: k / 2,

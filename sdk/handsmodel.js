@@ -60,6 +60,10 @@ export function own(props, key) {
   try { d = Object.getOwnPropertyDescriptor(props, key); } catch (e) { return undefined; }
   return d && 'value' in d ? d.value : undefined;
 }
+// what a control's own setter (handsSetValue) answered by throwing: the same sensitive call a click on it would have made
+// was refused to the agent's input (hands.refused: js.c's guard, the broker's guarded saves) → 'person-only', so the
+// agent hands the step over; anything else → 'not-editable' (the control has no value to set this way)
+export const setterError = (e) => (e && typeof e === 'object' && own(e, 'code') === 'hands.refused' ? 'person-only' : 'not-editable');
 const str = (v) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 // one line of plain text: no controls, bidi marks or line breaks, at most max characters
 export function clean(s, max = NAME_MAX) {
@@ -440,12 +444,47 @@ export function blackoutNodes(roots, kept) {
 export const appOfWindow = (w) => String((w && (w.app || w.id)) || '').split('#')[0];
 export const allowed = (allow, app) => !Array.isArray(allow) || !allow.length || allow.includes(app);
 
+// The app a window is NAMED by to the agent (windows_context, the desktop's events), never what a rule keys on. An
+// isolated LordOS app (lord-server --app mail: Mail, Calendar, a package's own app) brings its own surface, so the
+// window manager knows its window as "linux#N" and appOfWindow says "linux" (ws216 QA, bug O); it is named by its real
+// app id here, its kind is 'package', and its window id stays "linux#N" (refs, close_window, a screenshot's target and
+// the surface's own records are keyed by it). Any other Linux or X11 app's window is named exactly as before. The
+// allowlist, the person-only apps, the terminal and typed-text rules (codeWindowKind) keep reading appOfWindow and the
+// window's args; so under an allowlist (allow non-empty) the name stays the word the allowlist matched, "linux".
+const APP_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+export const isolatedAppOf = (w) => {
+  const a = w && w.args;
+  const id = a && a.surface && a.pkg && typeof a.appId === 'string' ? a.appId : '';
+  return APP_ID.test(id) ? id : '';
+};
+export const shownApp = (w, allow) => ((Array.isArray(allow) && allow.length) ? '' : isolatedAppOf(w)) || appOfWindow(w);
+// 'linux' a Linux or X11 app's surface, 'package' an isolated LordOS app's or a native window of a package's app, else 'native'
+export const windowKind = (w, isPackage) => {
+  const a = w && w.args;
+  if (a && a.surface) return isolatedAppOf(w) ? 'package' : 'linux';
+  return isPackage && isPackage(appOfWindow(w)) ? 'package' : 'native';
+};
+
+// open_app on an isolated LordOS app that is already running: its window (the last one it mapped), which the launcher
+// only brings forward; no new window comes, so open_app answers this one instead of waiting for one that never maps
+// (ws216 QA, bug M: {"window":null,"ready":false} with Mail open).
+export const runningIsolated = (list, appId) => {
+  const mine = (list || []).filter((w) => w && isolatedAppOf(w) === appId);
+  return mine.length ? mine[mine.length - 1] : null;
+};
+// A window the agent named is in the window list but the shell has no frame for it in its tree (or no box yet). When it
+// should be showing (not minimized, on the desktop in view) the desktop has not drawn it yet (a window just mapped,
+// restored or brought to this desktop, a shell that is behind): 'app-settling', which tells the agent to wait and try
+// again; 'not-found' would send it to look for a window that is there. Minimized or on a hidden desktop it has nothing
+// to read or capture: 'not-found', as before.
+export const unframedWindow = (w, shown) => (w && !w.minimized && shown ? 'app-settling' : 'not-found');
+
 // windows_context's list: id, app, title, display, focused, minimized, kind, frame
 export function windowsList(list, { focusedId, displayOf, titleOf, allow, kindOf } = {}) {
   return (list || []).filter((w) => w && allowed(allow, appOfWindow(w))).map((w) => {
     const f = w.frame || w;
     return {
-      id: w.id, app: appOfWindow(w), title: clean(titleOf ? titleOf(w) : w.title || ''), display: displayOf ? displayOf(w) : null,
+      id: w.id, app: shownApp(w, allow), title: clean(titleOf ? titleOf(w) : w.title || ''), display: displayOf ? displayOf(w) : null,
       focused: w.id === focusedId, minimized: !!w.minimized, kind: kindOf ? kindOf(w) : 'native',
       x: Math.round(f.x || 0), y: Math.round(f.y || 0), w: Math.round(f.w || 0), h: Math.round(f.h || 0),
     };

@@ -585,6 +585,7 @@
   "dock.menubar.order": "Thứ tự các mục",
   "dock.menubar.orderHint": "Các chỉ báo quyền riêng tư, cài đặt nhanh và đồng hồ luôn giữ nguyên vị trí.",
   "dock.menubar.orderReset": "Đặt lại thứ tự",
+  "dock.menubar.trayItem": "Biểu tượng ứng dụng",
   "dock.cc.title": "Trung tâm điều khiển",
   "dock.cc.footer": "Chế độ tối, trong suốt, âm thanh, màu nhấn và hình nền luôn được giữ.",
   "dock.windows.title": "Thanh tiêu đề",

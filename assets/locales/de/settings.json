@@ -592,6 +592,7 @@
   "dock.menubar.order": "Reihenfolge der Elemente",
   "dock.menubar.orderHint": "Die Datenschutzanzeigen, die Schnelleinstellungen und die Uhr behalten immer ihren Platz.",
   "dock.menubar.orderReset": "Reihenfolge zurücksetzen",
+  "dock.menubar.trayItem": "App-Symbol",
   "dock.cc.title": "Kontrollzentrum",
   "dock.cc.footer": "Dunkelmodus, Transparenz, Ton, Akzentfarbe und Hintergrundbild bleiben immer.",
   "dock.windows.title": "Titelleisten",

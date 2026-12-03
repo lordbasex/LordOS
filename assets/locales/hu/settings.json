@@ -592,6 +592,7 @@
   "dock.menubar.order": "Az elemek sorrendje",
   "dock.menubar.orderHint": "Az adatvédelmi jelzők, a gyorsbeállítások és az óra mindig a helyükön maradnak.",
   "dock.menubar.orderReset": "Sorrend visszaállítása",
+  "dock.menubar.trayItem": "Alkalmazásikon",
   "dock.cc.title": "Vezérlőközpont",
   "dock.cc.footer": "A sötét mód, az átlátszóság, a hang, a kiemelőszín és a háttérkép mindig megmarad.",
   "dock.windows.title": "Címsorok",

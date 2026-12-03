@@ -67,6 +67,8 @@ static int shell_click;                          /* a press "on the marker" from
 /* an isolated system app's nodes (docs/HANDS.md "Isolated apps"): the shell names one as { app: { node, ref } } and the
  * host's app_ask answers for the app's own engine */
 static int app_ref, shell_setvalue_app, app_asks;
+static int win_settling;                         /* the shell lists the window but has no frame for it yet (ws216 QA, bug M) */
+static int open_running;                         /* open_app on an isolated app that is already running: its own window */
 static char apps_nodes[64] = "{\"nodes\":[]}", read_args[4096], app_last_ask[512];
 static const char *app_answer, *app_tree;
 static char *app_ask(int node, const char *ask, double *ox, double *oy) {
@@ -116,6 +118,7 @@ static char *shell(const char *op, const char *json) {
                       turn_gone ? "true" : "false", turn_title, turn_person_only ? "true" : "false", turn_dialog, turn_prompt ? "true" : "false");
         return strdup(b);
     }
+    if (win_settling && (!strcmp(op, "apps") || !strcmp(op, "read") || !strcmp(op, "find") || !strcmp(op, "window"))) return strdup("{\"error\":\"app-settling\"}");
     if (!strcmp(op, "apps")) { snprintf(b, sizeof b, "%s", apps_nodes); return strdup(b); }
     if ((!strcmp(op, "read") || !strcmp(op, "find")) && json) snprintf(read_args, sizeof read_args, "%s", json);
     if (app_ref && (!strcmp(op, "resolve") || !strcmp(op, "setvalue"))) { shell_setvalue_app += !strcmp(op, "setvalue"); return strdup("{\"app\":{\"node\":7,\"ref\":12}}"); }
@@ -134,6 +137,7 @@ static char *shell(const char *op, const char *json) {
     /* close_window and open_app (FIX-2, FIX-3): a window closing a moment later, a tree drawing over a few frames */
     else if (!strcmp(op, "close")) snprintf(b, sizeof b, "{\"closed\":%s}", close_at_once ? "true" : "false");
     else if (!strcmp(op, "gone")) snprintf(b, sizeof b, "{\"gone\":%s}", ++gone_looks > gone_after ? "true" : "false");
+    else if (!strcmp(op, "open") && open_running) snprintf(b, sizeof b, "{\"window\":\"linux#6\",\"app\":\"mail\"}");
     else if (!strcmp(op, "open") && open_launches) snprintf(b, sizeof b, "{\"window\":\"launch-1\",\"app\":\"desktop:lordos-toolkit-audit\"}");
     else if (!strcmp(op, "open")) snprintf(b, sizeof b, "{\"window\":\"notes\",\"app\":\"notes\"}");
     /* a launched app (ws170 QA BUG-15): no window for launch_after looks, then linux#149 and its tree */
@@ -809,7 +813,28 @@ static void app_tree_tests(void) {
     CHECK(call(":4.1", &sv, &why) == HANDS_E_FAILED, "no ok from the app: failed");
     app_answer = "{\"error\":\"not-editable\"}";
     CHECK(call(":4.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NOT_EDITABLE, "not a field: not-editable");
+    /* (ws216 QA, bug B) the control's own setter made a call that is refused to an agent's input: the person's, not "not-editable" */
+    app_answer = "{\"error\":\"person-only\"}";
+    CHECK(call(":4.1", &sv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && !strcmp(hands_refusal_kind(HANDS_E_REFUSED, why), "person-only"),
+          "a setter refused to the agent's input: person-only");
     app_ref = 0;
+    /* (ws216 QA, bug M) a window that is listed but not drawn yet: read, find and its screenshot say app-settling (wait and
+     * retry), never not-found, and nothing is captured */
+    {
+        HandsReq sr = { .call = HANDS_C_READ, .depth = 30 }, sf = { .call = HANDS_C_FIND, .text = "save", .text_len = 4 };
+        HandsReq ss = { .call = HANDS_C_SHOT, .shot = HANDS_SHOT_WINDOW };
+        snprintf(sr.window, sizeof sr.window, "linux#6");
+        snprintf(sf.window, sizeof sf.window, "linux#6");
+        snprintf(ss.window, sizeof ss.window, "linux#6");
+        int s0 = shots;
+        win_settling = 1;
+        CHECK(call(":4.1", &sr, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING, "read: a window not drawn yet is settling, not gone");
+        CHECK(call(":4.1", &sf, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING, "find: the same");
+        CHECK(call(":4.1", &ss, &why) == HANDS_E_REFUSED && why == HANDS_WHY_SETTLING && shots == s0, "screenshot of it: the same, nothing captured");
+        CHECK(!strcmp(hands_refusal_kind(HANDS_E_REFUSED, HANDS_WHY_SETTLING), "app-settling"), "its kind tells the agent to wait and retry");
+        win_settling = 0;
+        CHECK(call(":4.1", &sr, &why) == HANDS_OK, "read: once it is drawn");
+    }
 
     /* read and find: each surface's app is asked for its own tree; the answers go to the shell as escaped strings */
     snprintf(apps_nodes, sizeof apps_nodes, "{\"nodes\":[7,8,7000000000,-1,\"x\"]}");
@@ -1156,6 +1181,13 @@ static void mcp(void) {
     char b[256];
     CHECK(strstr(mcp_error_text(HANDS_ERR_ACTIVE, NULL, b, sizeof b), "user is active"), "user active");
     CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "password", b, sizeof b), "(password)"), "a refusal's word");
+    {   /* (ws216 QA, bug B) not-editable has its own sentence: not the policy one ("never lets an agent reach") */
+        char big[512];
+        CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "not-editable", big, sizeof big), "(not-editable)") && strstr(big, "no value an agent can set") &&
+              strstr(big, "Click it instead") && !strstr(big, "never lets an agent"), "not-editable: %s", big);
+        CHECK(!strcmp(mcp_error_kind(HANDS_ERR_REFUSED, "not-editable"), "not-editable"), "not-editable: its kind");
+        CHECK(strstr(mcp_error_text(HANDS_ERR_REFUSED, "app-settling", big, sizeof big), "try again") && !strstr(big, "is gone"), "app-settling: wait and retry");
+    }
     CHECK(!strstr(mcp_error_text(HANDS_ERR_REFUSED, "a b\x01", b, sizeof b), "\x01"), "a word that isn't one is not echoed");
     /* nothing back from lord-server: find says so instead of a bare "done" (QA ws168) */
     CHECK(!strcmp(mcp_empty_text("find", "Apply button", b, sizeof b), "No matches for \"Apply button\". Try other words, or read_window for the whole tree."), "find: no matches, %s", b);
@@ -1342,6 +1374,17 @@ static void waits(void) {
     CHECK(run_until_done(20000) == 1 && !strcmp(done_out, "{\"window\":null,\"app\":\"desktop:lordos-toolkit-audit\",\"ready\":false}") &&
           clock_ms - t0 > 3100 && clock_ms - t0 <= 10100, "open: no window in time (%s, %.0f ms)", done_out, clock_ms - t0);
     open_launches = 0;
+    /* (ws216 QA, bug M) an isolated app that is already running: the shell names its window, which is answered ready as
+     * soon as it holds, never the launch's ten seconds and {"window":null} */
+    int held[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+    memcpy(ready_seq, held, sizeof held);
+    open_running = 1; ready_looks = 0; done_n = 0;
+    snprintf(o.app, sizeof o.app, "mail");
+    t0 = clock_ms;
+    CHECK(hands_call(":3.1", &o, &out, NULL, NULL, &why) == HANDS_E_PENDING, "open: an isolated app already running");
+    CHECK(run_until_done(12000) == 1 && done_rc == HANDS_OK && !strcmp(done_out, "{\"window\":\"linux#6\",\"app\":\"mail\",\"ready\":true}") &&
+          clock_ms - t0 <= 3100, "open: its existing window, ready (%s, %.0f ms)", done_out, clock_ms - t0);
+    open_running = 0;
     hands_gone(":3.1");
 }
 

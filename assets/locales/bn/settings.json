@@ -592,6 +592,7 @@
   "dock.menubar.order": "আইটেমের ক্রম",
   "dock.menubar.orderHint": "গোপনীয়তা নির্দেশক, দ্রুত সেটিংস এবং ঘড়ি সবসময় নিজের জায়গায় থাকে।",
   "dock.menubar.orderReset": "ক্রম রিসেট করুন",
+  "dock.menubar.trayItem": "অ্যাপ আইকন",
   "dock.cc.title": "কন্ট্রোল সেন্টার",
   "dock.cc.footer": "ডার্ক মোড, স্বচ্ছতা, শব্দ, অ্যাকসেন্ট রং ও ওয়ালপেপার সবসময় থাকে।",
   "dock.windows.title": "টাইটেল বার",

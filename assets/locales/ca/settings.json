@@ -592,6 +592,7 @@
   "dock.menubar.order": "Ordre dels elements",
   "dock.menubar.orderHint": "Els indicadors de privadesa, la configuració ràpida i el rellotge sempre conserven el seu lloc.",
   "dock.menubar.orderReset": "Restableix l’ordre",
+  "dock.menubar.trayItem": "Icona d’aplicació",
   "dock.cc.title": "Centre de control",
   "dock.cc.footer": "El mode fosc, la transparència, el so, el color d’èmfasi i el fons de pantalla sempre hi són.",
   "dock.windows.title": "Barres de títol",
