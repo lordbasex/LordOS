@@ -3,6 +3,8 @@
 #include "../src/secret/secuse.h"
 #include "../src/secret/seccheck.h"
 #include "../src/secret/secuse_app.h"
+#include "../src/sec/json.h"
+#include <stdlib.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -249,6 +251,129 @@ int main(void) {
         CHECK(is(b, n, "{\"op\":\"strength\",\"password\":\"a\\\"b\"}") && secuse_strength(b, sizeof b, "", 0) == -1 && secuse_strength(b, 20, "abc", 3) == -1);
         #undef ARGS
     }
+    /* ---- stage 3 ---- */
+    /* Wi-Fi: what apps/settings/wifimodel.js connectArg gave (tests/wifi_model_test.mjs has the same vectors) */
+    {
+        const char *p3[] = { "wlan0", "Casa", "hunter2222" }, *p4[] = { "wlan0", "Oculta", "hunter2222", "hidden security=wpa2" }, *open4[] = { "wlan0", "Abierta", "", "hidden security=open" };
+        const char *saved[] = { "wlan0", "Casa", "" };
+        size_t l3[] = { 5, 4, 10 }, l4[] = { 5, 6, 10, 20 }, lo[] = { 5, 7, 0, 20 }, ls[] = { 5, 4, 0 };
+        n = secuse_lines(b, sizeof b, p3, l3, 3);
+        CHECK(is(b, n, "wlan0\nCasa\nhunter2222"));
+        n = secuse_lines(b, sizeof b, p4, l4, 4);
+        CHECK(is(b, n, "wlan0\nOculta\nhunter2222\nhidden security=wpa2"));
+        n = secuse_lines(b, sizeof b, open4, lo, 4);
+        CHECK(is(b, n, "wlan0\nAbierta\n\nhidden security=open"));
+        n = secuse_lines(b, sizeof b, saved, ls, 3);          /* a saved network: an empty line, lord-netd has the key */
+        CHECK(is(b, n, "wlan0\nCasa\n"));
+        /* a share's mount: sdk/lan.js [kind, addr, share, user, domain, password].join('\n') */
+        const char *m6[] = { "smb", "192.168.1.20", "Fotos", "ana", "CASA", "cl ave" }, *guest[] = { "nfs", "10.0.0.2", "export/datos", "", "", "" };
+        size_t lm[] = { 3, 12, 5, 3, 4, 6 }, lg[] = { 3, 8, 12, 0, 0, 0 };
+        n = secuse_lines(b, sizeof b, m6, lm, 6);
+        CHECK(is(b, n, "smb\n192.168.1.20\nFotos\nana\nCASA\ncl ave"));
+        n = secuse_lines(b, sizeof b, guest, lg, 6);
+        CHECK(is(b, n, "nfs\n10.0.0.2\nexport/datos\n\n\n"));
+        const char *evil[] = { "smb", "192.168.1.20", "Fotos", "ana", "CASA", "x\nsmb" };
+        size_t le[] = { 3, 12, 5, 3, 4, 5 };
+        CHECK(secuse_lines(b, sizeof b, evil, le, 6) == -1);
+    }
+    /* the "wifi" rule: tests/wifi_model_test.mjs's lengths (hiddenError) */
+    {
+        char p[160];
+        memset(p, 'a', sizeof p);
+        CHECK(seccheck_wifi(p, 8, "wpa2") == SECWIFI_OK && seccheck_wifi(p, 63, "wpa2") == SECWIFI_OK && seccheck_wifi(p, 7, "wpa2") == SECWIFI_SHORT && seccheck_wifi(p, 64, "wpa2") == SECWIFI_LONG);
+        CHECK(seccheck_wifi(p, 63, "wpa2-wpa3") == SECWIFI_OK && seccheck_wifi(p, 64, "wpa2-wpa3") == SECWIFI_LONG);
+        CHECK(seccheck_wifi(p, 64, "wpa3") == SECWIFI_OK && seccheck_wifi(p, 128, "wpa3") == SECWIFI_OK && seccheck_wifi(p, 129, "wpa3") == SECWIFI_LONG && seccheck_wifi(p, 0, "wpa3") == SECWIFI_SHORT);
+        CHECK(seccheck_wifi("ñandúes", 9, "wpa2") == SECWIFI_OK && seccheck_wifi("ñandú", 6, "wpa2") == SECWIFI_SHORT);     /* bytes, as utf8Length */
+        CHECK(seccheck_wifi("abc\tdefgh", 9, "wpa2") == SECWIFI_CHARS && seccheck_wifi("abcdefg\x7f", 8, "wpa2") == SECWIFI_CHARS && seccheck_wifi("a\x01", 2, "wpa2") == SECWIFI_CHARS);
+        CHECK(seccheck_wifi(p, 8, "open") == SECWIFI_BAD && seccheck_wifi(p, 8, "wep") == SECWIFI_BAD && seccheck_wifi(p, 8, NULL) == SECWIFI_BAD && seccheck_wifi(NULL, 0, "wpa2") == SECWIFI_BAD);
+        CHECK(!strcmp(seccheck_wifi_word(SECWIFI_OK), "ok") && !strcmp(seccheck_wifi_word(SECWIFI_SHORT), "short") && !strcmp(seccheck_wifi_word(SECWIFI_LONG), "long")
+              && !strcmp(seccheck_wifi_word(SECWIFI_CHARS), "chars") && !strcmp(seccheck_wifi_word(SECWIFI_BAD), "bad") && !strcmp(seccheck_wifi_word(99), "bad"));
+    }
+    /* a VPN's configuration: byte for byte what vpnform.js configLines builds with the text (the fixture both tests read) */
+    {
+        FILE *f = fopen("tests/vpn_secret_fixture.json", "rb");
+        static char fx[65536], out[65536];
+        size_t fl = f ? fread(fx, 1, sizeof fx - 1, f) : 0;
+        if (f) fclose(f);
+        JDoc d;
+        int parsed = fl > 0 && !json_parse(fx, fl, &d, NULL, 0), cases = 0;
+        CHECK(parsed && d.root->type == J_ARR);
+        for (const JVal *cs = parsed ? d.root->kid : NULL; cs; cs = cs->next, cases++) {
+            const char *lines = json_str(cs, "lines"), *expected = json_str(cs, "expected"), *key[3], *val[3];
+            size_t vn[3];
+            int k = 0;
+            const JVal *sec = json_get(cs, "secrets");
+            for (const JVal *m = sec ? sec->kid : NULL; m && k < 3; m = m->next, k++) { key[k] = m->key; val[k] = m->str; vn[k] = m->len; }
+            char want[65536];
+            int wl = snprintf(want, sizeof want, "pptp\nMi VPN\n%s", expected);
+            n = secuse_vpn_config(out, sizeof out, "pptp\nMi VPN", lines, key, val, vn, k);
+            if (!(n == wl && !memcmp(out, want, (size_t)wl))) printf("  case: %s\n", json_str(cs, "name"));
+            CHECK(lines && expected && n == wl && !memcmp(out, want, (size_t)wl));
+        }
+        CHECK(cases == 10);
+        if (parsed) json_free(&d);
+        /* what is refused */
+        const char *k1[] = { "password" }, *v1[] = { "x" }, *k2[] = { "password", "password" }, *v2[] = { "x", "y" }, *kb[] = { "user" }, *nl[] = { "a\nserver=evil" };
+        size_t n1[] = { 1 }, n2[] = { 1, 1 }, nn[] = { 13 };
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "server=s\npassword=", k1, v1, n1, 1) > 0);
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "server=s", k1, v1, n1, 1) == -1);                   /* a field with no place */
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "server=s\npassword=", NULL, NULL, NULL, 0) == -1);  /* a place with no field */
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "password=\npassword=", k1, v1, n1, 1) == -1);       /* the same place twice */
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "password=", k2, v2, n2, 2) == -1);                  /* the same secret twice */
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "user=", kb, v1, n1, 1) == -1);                      /* not one of the three secrets */
+        CHECK(secuse_vpn_config(out, sizeof out, "pptp\nv", "server=s\npassword=", k1, nl, nn, 1) == -1);        /* a line end in what was typed */
+        CHECK(secuse_vpn_config(out, sizeof out, "", "password=", k1, v1, n1, 1) == -1 && secuse_vpn_config(out, 12, "pptp\nv", "server=s\npassword=", k1, v1, n1, 1) == -1);
+        n = secuse_vpn_config(out, sizeof out, "pptp\nv", "user=\npassword=x", NULL, NULL, NULL, 0);            /* "user=" and a password with text are ordinary lines */
+        CHECK(is(out, n, "pptp\nv\nuser=\npassword=x"));
+        n = secuse_vpn_config(out, sizeof out, "wireguard\nv", "", NULL, NULL, NULL, 0);
+        CHECK(is(out, n, "wireguard\nv\n"));
+    }
+    /* a request with one more member (lord-sql's open) */
+    {
+        const char *rq = "{\"op\":\"open\",\"fav\":\"f1\",\"database\":\"tienda\"}";
+        n = secuse_json_member(b, sizeof b, rq, strlen(rq), "password", "cl\"ave", 6);
+        CHECK(is(b, n, "{\"password\":\"cl\\\"ave\",\"op\":\"open\",\"fav\":\"f1\",\"database\":\"tienda\"}"));
+        const char *own = "{\"op\":\"open\",\"password\":\"mine\"}";
+        CHECK(secuse_json_member(b, sizeof b, own, strlen(own), "password", "x", 1) == -1 && secuse_json_member(b, sizeof b, rq, strlen(rq), "password", "", 0) == -1);
+        CHECK(secuse_json_member(b, sizeof b, rq, strlen(rq), "pass word", "x", 1) == -1 && secuse_json_member(b, sizeof b, rq, strlen(rq), "", "x", 1) == -1 && secuse_json_member(b, sizeof b, "[]", 2, "password", "x", 1) == -1);
+        CHECK(secuse_json_member(b, sizeof b, own, strlen(own), "token", "x", 1) > 0);       /* only its own name is the one refused */
+    }
+    /* the keyring's requests, as sdk/vault.js keyring.set and keyring.get sent them */
+    n = secuse_kr_set(b, sizeof b, "settings", "wifi:Casa \"1\"", "", "Wi-Fi Casa", "cl\\ave", 6);
+    CHECK(is(b, n, "{\"op\":\"kr-set\",\"owner\":\"settings\",\"service\":\"wifi:Casa \\\"1\\\"\",\"account\":\"\",\"secret\":\"cl\\\\ave\",\"label\":\"Wi-Fi Casa\"}"));
+    CHECK(secuse_kr_set(b, sizeof b, "", "s", "", "", "x", 1) == -1 && secuse_kr_set(b, sizeof b, "o", "", "", "", "x", 1) == -1 && secuse_kr_set(b, sizeof b, "o", "s", "", "", "", 0) == -1 && secuse_kr_set(b, 30, "o", "s", "", "", "x", 1) == -1);
+    n = secuse_kr_get(b, sizeof b, "files", "smb://10.0.0.2/Fotos", "ana");
+    CHECK(is(b, n, "{\"op\":\"kr-get\",\"owner\":\"files\",\"service\":\"smb://10.0.0.2/Fotos\",\"account\":\"ana\"}"));
+    /* a Passwords entry's password, and a login saved to Passwords */
+    n = secuse_entry_reveal(b, sizeof b, "0123456789abcdef0123456789abcdef");
+    CHECK(is(b, n, "{\"op\":\"reveal\",\"v\":\"main\",\"id\":\"0123456789abcdef0123456789abcdef\",\"k\":\"password\",\"i\":0}"));
+    CHECK(secuse_entry_reveal(b, sizeof b, "x\",\"k\":\"pin") == -1 && secuse_entry_reveal(b, sizeof b, "") == -1 && secuse_entry_reveal(b, sizeof b, "ABCDEF") == -1);
+    {
+        const char *en = "{\"cat\":\"network\",\"title\":\"NAS\",\"f\":[{\"k\":\"host\",\"t\":\"text\",\"v\":\"nas\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"}]}";
+        n = secuse_entry_save(b, sizeof b, en, strlen(en), "cl\"ave", 6);
+        CHECK(is(b, n, "{\"op\":\"save\",\"v\":\"main\",\"entry\":{\"cat\":\"network\",\"title\":\"NAS\",\"f\":[{\"k\":\"host\",\"t\":\"text\",\"v\":\"nas\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"cl\\\"ave\"}]}}"));
+        const char *none = "{\"cat\":\"network\",\"f\":[]}", *two = "{\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"},{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"\"}]}";
+        const char *filled = "{\"f\":[{\"k\":\"password\",\"t\":\"hidden\",\"v\":\"mine\"}]}";
+        CHECK(secuse_entry_save(b, sizeof b, none, strlen(none), "x", 1) == -1 && secuse_entry_save(b, sizeof b, two, strlen(two), "x", 1) == -1 && secuse_entry_save(b, sizeof b, filled, strlen(filled), "x", 1) == -1);
+        CHECK(secuse_entry_save(b, sizeof b, en, strlen(en), "", 0) == -1 && secuse_entry_save(b, sizeof b, "[1]", 3, "x", 1) == -1 && secuse_entry_save(b, 60, en, strlen(en), "x", 1) == -1);
+    }
+    /* a stream's address joined with its credentials: sdk/streammodel.js withCredentials (tests/stream_model_test.mjs) */
+    n = secuse_stream_url(b, sizeof b, "rtsp://h:554/x?a=1", "ana", "p@s:s/w?o#r%d 1", 15);
+    CHECK(is(b, n, "rtsp://ana:p%40s%3As%2Fw%3Fo%23r%25d%201@h:554/x?a=1"));
+    n = secuse_stream_url(b, sizeof b, "rtsp://h/x", "a@b", "p:w/d", 5);
+    CHECK(is(b, n, "rtsp://a%40b:p%3Aw%2Fd@h/x"));
+    n = secuse_stream_url(b, sizeof b, "rtsp://[2001:db8::7]:554/x", "ana", "a:b", 3);
+    CHECK(is(b, n, "rtsp://ana:a%3Ab@[2001:db8::7]:554/x"));
+    n = secuse_stream_url(b, sizeof b, "rtsp://h/x", "ana", NULL, 0);
+    CHECK(is(b, n, "rtsp://ana@h/x"));
+    n = secuse_stream_url(b, sizeof b, "rtsp://h/x", "ana@casa", "contraseña €", 15);
+    CHECK(is(b, n, "rtsp://ana%40casa:contrase%C3%B1a%20%E2%82%AC@h/x"));
+    n = secuse_stream_url(b, sizeof b, "rtsp://h/x", "a-_.!~*'()Z9", "x", 1);
+    CHECK(is(b, n, "rtsp://a-_.!~*'()Z9:x@h/x"));
+    n = secuse_stream_url(b, sizeof b, "https://e.org/live@cam/a.m3u8", "u", "p", 1);     /* an @ after the host part is the path's */
+    CHECK(is(b, n, "https://u:p@e.org/live@cam/a.m3u8"));
+    CHECK(secuse_stream_url(b, sizeof b, "rtsp://old:x@h/x", "ana", "n", 1) == -1 && secuse_stream_url(b, sizeof b, "h/x", "ana", "n", 1) == -1 && secuse_stream_url(b, sizeof b, "RTSP://h/x", "ana", "n", 1) == -1);
+    CHECK(secuse_stream_url(b, sizeof b, "rtsp://h/x", "", NULL, 0) == -1 && secuse_stream_url(b, 15, "rtsp://h/x", "ana", "n", 1) == -1 && secuse_stream_url(b, sizeof b, "://h", "a", "n", 1) == -1);
     printf("secuse-test: %d checks, %d failed\n", run, bad);
     return bad ? 1 : 0;
 }

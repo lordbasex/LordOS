@@ -7,6 +7,7 @@
  *   snapshot(id, device) → bool   the session's picture as the device's card picture (rdesk/thumb.c)
  *   forgetSnapshot(device)         removes it (the device was removed) */
 #include "js_rdesk.h"
+#include "js_secsrc.h"
 #include "../media/media_int.h"
 #include "../rdesk/proto.h"
 #include "../doc/wire.h"
@@ -129,12 +130,18 @@ static int wants_sound(JSContext *c, int argc, JSValueConst *argv) {
 static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 6) return JS_NewInt32(c, 0);
-    const char *proto = JS_ToCString(c, argv[0]), *host = JS_ToCString(c, argv[1]), *user = JS_ToCString(c, argv[3]), *dom = JS_ToCString(c, argv[4]), *pw = JS_ToCString(c, argv[5]);
+    /* the password is a source (js_secsrc.h, docs/TEXT-INPUT-SECRET.md): its text as before, a secret field's handle, a
+     * kept one of the family "rdesk" ({ k }: typed once, used again when the connection drops), or the saved one
+     * ({ saved }: the keyring item Remote Desk kept, owner "files", read here) */
+    char pw[SECSRC_MAX];
+    int pn = js_secsrc(c, argv[5], "rdesk", "files", pw, sizeof pw);
+    if (pn < 0) return js_secsrc_throw(c, pn);
+    const char *proto = JS_ToCString(c, argv[0]), *host = JS_ToCString(c, argv[1]), *user = JS_ToCString(c, argv[3]), *dom = JS_ToCString(c, argv[4]);
     int port = 0, id = 0, slot = -1;
     JS_ToInt32(c, &port, argv[2]);
     for (int i = 0; i < MAX_SESS; i++) if (!sess[i].used) { slot = i; break; }
     char bin[PATH_MAX];
-    if (slot >= 0 && proto && host && user && dom && pw && (!strcmp(proto, "rdp") || !strcmp(proto, "vnc")) && rconnect_host_ok(host) && rdesk_user_ok(user) &&
+    if (slot >= 0 && proto && host && user && dom && (!strcmp(proto, "rdp") || !strcmp(proto, "vnc")) && rconnect_host_ok(host) && rdesk_user_ok(user) &&
         rconnect_user_ok(dom) && port >= 0 && port < 65536 && strlen(pw) < 256 && !helper_path(bin, sizeof bin)) {
         int sv[2];
         if (!socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) {
@@ -184,7 +191,7 @@ static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     if (host) JS_FreeCString(c, host);
     if (user) JS_FreeCString(c, user);
     if (dom) JS_FreeCString(c, dom);
-    if (pw) JS_FreeCString(c, pw);
+    explicit_bzero(pw, sizeof pw);
     return JS_NewInt32(c, id);
 }
 

@@ -107,6 +107,10 @@ int  secfield_check_as(int owner, int handle, int (*rule)(const char *text, size
 int  secfield_take_all_as(int owner, const int *handles, int n, void (*use)(const char *const *text, const size_t *bytes, void *ctx), void *ctx);
 /* the owner of the field with the keys (0: the shell's, or no field has them; see secfield_active) */
 int  secfield_active_owner(void);
+/* A field's text put there by lord-server itself (a password read from lord-vault for it: lord.secret.fill), in place
+ * of what it held: one line, no control characters, whole or not at all. Its owner is told "change". 0 set, -1 not an
+ * open field, or text it can't hold (then the field is as it was) */
+int  secfield_set(int handle, const char *text, size_t bytes);
 /* a closed rule's answer about what a field holds now (secret/seccheck.h: a word or a number, never text). Nothing is
  * consumed: the field stays open with what it holds. -1 not an open field or no rule */
 int  secfield_check(int handle, int (*rule)(const char *text, size_t bytes));

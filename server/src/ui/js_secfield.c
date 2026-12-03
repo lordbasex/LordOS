@@ -16,6 +16,18 @@
  *   lord.secret.check(handle, rule)  a closed rule's answer about what the field holds (secret/seccheck.h), never text,
  *                             and the field stays as it is: 'hex64' → true or false (a machine's recovery key);
  *                             'strength' → { score, bits, common } (numbers from lord-vault's estimate, secstrength.h) or null
+ *                             'wifi' (third argument: 'wpa2' | 'wpa2-wpa3' | 'wpa3') → 'ok' | 'short' | 'long' | 'chars' | 'bad'
+ *   lord.secret.fill(handle, source)  a password read from lord-vault INTO the field, in C (secret/secvault.h), in place of
+ *                             what it held: source { owner, service, account } (a keyring item of the desktop's own
+ *                             apps) or { entry } (a Passwords entry's password). → 'ok' | 'locked' | 'none' | 'bad'
+ *   lord.secret.keep(handle, tag, forever)  the field's text moved to a kept page for the natives of `tag` (secret/
+ *                             seckeep.h): its token (> 0), or 0. The field is spent. forever: no time limit (dropped by
+ *                             keepDrop, the lock, the shell's end); else ten minutes
+ *   lord.secret.keepDrop(token)       wiped and gone (never refused)
+ *   lord.secret.store(source, { owner, service, account, label })  a field's (its handle) or a kept password's ({ k, tag })
+ *                             text written to the keyring (kr-set, built in C). → true when sent
+ *   lord.secret.keepSave(token, tag, entry)  a kept password saved to Passwords as the password of `entry` (the entry's
+ *                             JSON with that field empty: secret/secuse.h secuse_entry_save) → 'ok' | 'locked' | 'bad' | 'failed'
  *   lord.secret.paste(handle) the clipboard's text added to the field, from lord-server's own copy (the field's menu;
  *                             Ctrl+V and Shift+Insert do it without the shell): true when added
  *   lord.secret.caps()        Caps Lock as the last key a field took said (the "Caps Lock is on" hint)
@@ -33,6 +45,10 @@
 #include "../secret/secfield.h"
 #include "../secret/seccheck.h"
 #include "../secret/secstrength.h"
+#include "../secret/seckeep.h"
+#include "../secret/secvault.h"
+#include "../hw/pkfield.h"
+#include <string.h>
 #include "../hands/hands.h"
 
 static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -64,6 +80,103 @@ static JSValue f_same(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
     return JS_NewBool(c, secfield_same(a, b));
 }
 
+static const char *wifi_security;
+static int wifi_rule(const char *text, size_t bytes) { return seccheck_wifi(text, bytes, wifi_security); }
+
+/* ---- stage 3: lord-vault → a field, and a password kept for more than one use ---- */
+static int refused(void) { return hands_delivering() || hands_agent_owns_input(); }
+typedef struct { int handle, r; } FillTo;
+static void fill_use(const char *text, size_t bytes, void *ctx) { FillTo *f = ctx; f->r = secfield_set(f->handle, text, bytes); }
+static const char *prop_str(JSContext *c, JSValueConst o, const char *name) {
+    JSValue v = JS_GetPropertyStr(c, o, name);
+    const char *s = JS_IsString(v) ? JS_ToCString(c, v) : NULL;
+    JS_FreeValue(c, v);
+    return s;
+}
+static JSValue f_fill(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (refused()) return js_throw_code(c, "hands.refused", NULL);
+    int32_t h = 0;
+    if (argc < 2 || JS_ToInt32(c, &h, argv[0]) || h <= 0 || !JS_IsObject(argv[1]) || secfield_owner(h) != 0) return JS_NewString(c, "bad");
+    const char *entry = prop_str(c, argv[1], "entry"), *owner = prop_str(c, argv[1], "owner"), *service = prop_str(c, argv[1], "service"), *account = prop_str(c, argv[1], "account");
+    FillTo f = { h, -1 };
+    int r = entry ? secvault_entry(entry, fill_use, &f) : owner && service ? secvault_keyring(owner, service, account ? account : "", fill_use, &f) : SECVAULT_BAD;
+    if (entry) JS_FreeCString(c, entry);
+    if (owner) JS_FreeCString(c, owner);
+    if (service) JS_FreeCString(c, service);
+    if (account) JS_FreeCString(c, account);
+    return JS_NewString(c, r == SECVAULT_OK ? (f.r ? "bad" : "ok") : r == SECVAULT_LOCKED ? "locked" : r == SECVAULT_NONE ? "none" : "bad");
+}
+
+typedef struct { const char *tag; int forever, token; } KeepTo;
+static void keep_use(const char *text, size_t bytes, void *ctx) { KeepTo *k = ctx; k->token = seckeep_put(k->tag, text, bytes, k->forever); }
+static JSValue f_keep(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0;
+    if (argc > 0) JS_ToInt32(c, &h, argv[0]);
+    if (refused()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    const char *tag = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    KeepTo k = { tag, argc > 2 && JS_ToBool(c, argv[2]) > 0, -1 };
+    if (tag && h > 0) secfield_take(h, keep_use, &k);
+    if (h > 0) secfield_close(h);
+    if (tag) JS_FreeCString(c, tag);
+    return JS_NewInt32(c, k.token > 0 ? k.token : 0);
+}
+static JSValue f_keep_drop(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t k = 0;
+    if (argc > 0) JS_ToInt32(c, &k, argv[0]);
+    return JS_NewBool(c, seckeep_drop(k) == 0);         /* dropping wipes: never refused */
+}
+
+typedef struct { const char *owner, *service, *account, *label; int sent; } StoreTo;
+static void store_use(const char *text, size_t bytes, void *ctx) {
+    StoreTo *s = ctx;
+    s->sent = !secvault_keyring_set(s->owner, s->service, s->account ? s->account : "", s->label ? s->label : "", text, bytes);
+}
+static JSValue f_store(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t h = 0, token = 0;
+    const char *tag = NULL;
+    if (argc > 0 && JS_IsNumber(argv[0])) JS_ToInt32(c, &h, argv[0]);
+    else if (argc > 0 && JS_IsObject(argv[0])) {
+        JSValue k = JS_GetPropertyStr(c, argv[0], "k");
+        JS_ToInt32(c, &token, k);
+        JS_FreeValue(c, k);
+        tag = prop_str(c, argv[0], "tag");
+    }
+    if (refused()) { if (h > 0) secfield_close(h); if (tag) JS_FreeCString(c, tag); return js_throw_code(c, "hands.refused", NULL); }
+    StoreTo s = { 0 };
+    if (argc > 1 && JS_IsObject(argv[1])) {
+        s.owner = prop_str(c, argv[1], "owner"); s.service = prop_str(c, argv[1], "service");
+        s.account = prop_str(c, argv[1], "account"); s.label = prop_str(c, argv[1], "label");
+    }
+    if (s.owner && s.service && s.service[0] && secvault_owner_ok(s.owner)) {
+        if (h > 0) secfield_take(h, store_use, &s);
+        else if (token > 0 && tag) seckeep_use(token, tag, store_use, &s);
+    }
+    if (h > 0) secfield_close(h);
+    const char *fr[] = { tag, s.owner, s.service, s.account, s.label };
+    for (int i = 0; i < 5; i++) if (fr[i]) JS_FreeCString(c, fr[i]);
+    return JS_NewBool(c, s.sent);
+}
+
+typedef struct { const char *entry; size_t n; int r; } SaveTo;
+static void save_use(const char *text, size_t bytes, void *ctx) { SaveTo *s = ctx; s->r = secvault_entry_save(s->entry, s->n, text, bytes); }
+static JSValue f_keep_save(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (refused()) return js_throw_code(c, "hands.refused", NULL);
+    int32_t token = 0;
+    if (argc < 3 || JS_ToInt32(c, &token, argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2])) return JS_NewString(c, "bad");
+    const char *tag = JS_ToCString(c, argv[1]);
+    SaveTo s = { NULL, 0, SECVAULT_BAD };
+    s.entry = JS_ToCStringLen(c, &s.n, argv[2]);
+    if (tag && s.entry) seckeep_use(token, tag, save_use, &s);
+    if (tag) JS_FreeCString(c, tag);
+    if (s.entry) JS_FreeCString(c, s.entry);
+    return JS_NewString(c, s.r == SECVAULT_OK ? "ok" : s.r == SECVAULT_LOCKED ? "locked" : s.r == SECVAULT_BAD ? "bad" : "failed");
+}
+
 static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int32_t h = 0;
@@ -71,6 +184,15 @@ static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     const char *name = JS_ToCString(c, argv[1]);
     SecCheck rule = seccheck_rule(name);
     int strength = name && !strcmp(name, "strength");
+    if (name && !strcmp(name, "wifi")) {                /* a closed word about a Wi-Fi password (seccheck.h) */
+        const char *sec = argc > 2 && JS_IsString(argv[2]) ? JS_ToCString(c, argv[2]) : NULL;
+        wifi_security = sec;
+        int r = secfield_check(h, wifi_rule);
+        wifi_security = NULL;
+        if (sec) JS_FreeCString(c, sec);
+        JS_FreeCString(c, name);
+        return JS_NewString(c, seccheck_wifi_word(r < 0 ? SECWIFI_BAD : r));
+    }
     if (name) JS_FreeCString(c, name);
     if (strength) {                                     /* three numbers from lord-vault's estimate, or null */
         int score = 0, bits = 0, common = 0;
@@ -125,7 +247,12 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("add", 0, f_add),
     JS_CFUNC_DEF("focus", 1, f_focus),
     JS_CFUNC_DEF("same", 2, f_same),
-    JS_CFUNC_DEF("check", 2, f_check),
+    JS_CFUNC_DEF("check", 3, f_check),
+    JS_CFUNC_DEF("fill", 2, f_fill),
+    JS_CFUNC_DEF("keep", 3, f_keep),
+    JS_CFUNC_DEF("keepDrop", 1, f_keep_drop),
+    JS_CFUNC_DEF("store", 2, f_store),
+    JS_CFUNC_DEF("keepSave", 3, f_keep_save),
     JS_CFUNC_DEF("paste", 1, f_paste),
     JS_CFUNC_DEF("caps", 0, f_caps),
     JS_CFUNC_DEF("usable", 0, f_usable),

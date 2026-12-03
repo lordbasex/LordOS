@@ -14,6 +14,8 @@
  *   - the decoder (lord-media) never receives a path: lord-server opens the file and passes the fd. */
 #include "../media/streamurl.h"
 #include "js_media.h"
+#include "js_secsrc.h"
+#include "../secret/secuse.h"
 #include "../media/media_int.h"
 #include "../media/mstudio.h"
 #include "ui.h"
@@ -195,7 +197,11 @@ static int url_arg(JSContext *c, JSValueConst v, char *out, size_t n) {
     return ok;
 }
 
-/* stream(app, url, { audio, hw, autoplay, udp, volume, appName, name }) → id: a player like play()'s */
+/* stream(app, url, { audio, hw, autoplay, udp, volume, appName, name, user, password }) → id: a player like play()'s.
+ * user and password (docs/TEXT-INPUT-SECRET.md): the address comes WITHOUT credentials and they are joined to it here,
+ * percent-encoded (secuse_stream_url: what sdk/streammodel.js withCredentials did), so the password needs never be in
+ * JavaScript. password is a source (js_secsrc.h): its text, or the saved one ({ saved: { service, account } }: the
+ * keyring item kept for that camera, owner "player", read here). */
 static JSValue f_stream(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     if (argc < 2) return JS_EXCEPTION;
@@ -204,6 +210,24 @@ static JSValue f_stream(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     static char url[STREAM_URL_MAX + 1];
     JSValue ret = JS_NULL;
     if (!app || !url_arg(c, argv[1], url, sizeof url)) { ret = js_throw_code(c, "media.streamAddress", NULL); goto out; }
+    if (JS_IsObject(o)) {
+        char user[256] = "", pw[SECSRC_MAX];
+        opt_str(c, o, "user", user, sizeof user);
+        JSValue pv = JS_GetPropertyStr(c, o, "password");
+        int pn = js_secsrc(c, pv, NULL, "player", pw, sizeof pw);
+        JS_FreeValue(c, pv);
+        if (pn < 0) { ret = js_throw_code(c, pn == SECSRC_LOCKED ? "keyring.locked" : pn == SECSRC_REFUSED ? "hands.refused" : "media.streamAuth", NULL); goto out; }
+        if (user[0] || pn > 0) {
+            static char joined[STREAM_URL_MAX + 1];
+            int jn = secuse_stream_url(joined, sizeof joined - 1, url, user, pw, (size_t)pn);
+            int ok = jn > 0;
+            if (ok) { joined[jn] = 0; ok = stream_url_ok(joined); }
+            if (ok) memcpy(url, joined, (size_t)jn + 1);
+            explicit_bzero(joined, sizeof joined);
+            explicit_bzero(pw, sizeof pw);
+            if (!ok) { ret = js_throw_code(c, "media.streamAddress", NULL); goto out; }
+        }
+    }
     MediaSrc *s = media_src_new(SK_PLAYER, app);
     if (!s) { ret = js_throw_code(c, "media.tooMany", NULL); goto out; }
     int ring = -1, render = -1;

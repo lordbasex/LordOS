@@ -248,6 +248,23 @@ int secfield_same(int a, int b) {
     return x->f.len == y->f.len && d == 0;
 }
 
+int secfield_set(int handle, const char *text, size_t bytes) {
+    Slot *s = slot_of(handle);
+    if (!s || !text || !bytes || bytes >= PKF_MAX || memchr(text, 0, bytes)) return -1;
+    char one[PKF_MAX];
+    memcpy(one, text, bytes);
+    one[bytes] = 0;
+    PkField was = s->f;                     /* validated whole before anything changes (pkf_add adds all or nothing) */
+    size_t len = s->f.len;
+    s->f.len = 0;
+    int ok = pkf_add(&s->f, one);
+    explicit_bzero(one, sizeof one);
+    if (!ok) { s->f = was; s->f.len = len; return -1; }
+    if (len > s->f.len) explicit_bzero(s->f.buf + s->f.len, len - s->f.len);   /* nothing of the longer text it held is left */
+    tell(handle, "change", pkf_chars(&s->f));
+    return 0;
+}
+
 int secfield_check(int handle, int (*rule)(const char *text, size_t bytes)) {
     Slot *s = slot_of(handle);
     return s && rule ? rule(s->f.buf, s->f.len) : -1;

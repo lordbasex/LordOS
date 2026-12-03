@@ -15,6 +15,7 @@
  * screen), and it lends the monitor with RP_DISPLAY (the card and the input as fds).
  * Protocol: proto.h. */
 #include "../secret/secfield.h"
+#include "../secret/seckeep.h"
 #include "mirror.h"
 #include "proto.h"
 #include "share.h"
@@ -184,7 +185,7 @@ static void drop(Client *c) {
     int had = c->who[0] != 0;
     release_keys(c);
     /* lord-sessiond went away from the monitor's session: nobody vouches for who is at the screen */
-    if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); }
+    if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
     close_fds(c);
     close(c->fd);
     free(c->in);
@@ -328,7 +329,7 @@ static void handle(Client *c, int type, const unsigned char *d, uint32_t n) {
         }
         break;
     case RP_UNDISPLAY:
-        if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); }   /* before anything else is composed */
+        if (c->seat) { share_session(SHARE_S_LEFT); portal_cast_away(1); cast_end_all(); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }   /* before anything else is composed */
         if (c->seat && cb.undisplay) cb.undisplay();
         break;
     case RP_VIDEO:
@@ -584,8 +585,8 @@ void mirror_session(const char *json) {
      * drawing behind the lock (docs/SESSIONS.md) */
     /* a text console (Ctrl+Alt+Fn) locks the session too (lord-sessiond, vt_away) */
     /* and every AI agent stops (Hands, hands.h): the lock screen is never an agent's */
-    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); hands_away(); secfield_wipe_all(); }
-    else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); hands_away(); secfield_wipe_all(); }
+    if (strstr(json, "\"lock\"") || strstr(json, "\"vt\"")) { share_session(SHARE_S_LOCK); portal_cast_away(1); cast_end_all(); vc_lock_all("screen"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
+    else if (strstr(json, "\"switch\"")) { share_session(SHARE_S_SWITCH); portal_cast_away(1); cast_end_all(); vc_lock_all("switch"); hands_away(); secfield_wipe_all(); seckeep_wipe_all(); }
     send_json(RP_SESSION, json, 0);
 }
 void mirror_greeter(const char *json) { send_json(RP_GREETER, json, 1); }

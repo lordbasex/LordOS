@@ -26,6 +26,7 @@
 #include "js_secfield.h"
 #include "js_brokersecret.h"
 #include "../secret/secfield.h"
+#include "../secret/seckeep.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
 #include "js_err.h"
@@ -1369,7 +1370,7 @@ int js_app_recovery(void) {
 }
 
 void js_shutdown(void) {
-    secfield_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
+    secfield_wipe_all(); seckeep_wipe_all();                /* a secret field's shell is going away: what was typed is wiped */
     media_shutdown();                   /* the lord-media helpers belong to this context */
     if (ctx) js_wasm_shutdown(ctx);
     js_sys_fswatch_reset(ctx);          /* lord.fs.watch's watches end with the context that made them */
