@@ -48,7 +48,7 @@ export function Connect({ onConnected }) {
   useEffect(() => {
     const f = sel === QUICK ? null : file.favorites.find((x) => x.id === sel);
     setDraft(f ? normalizeFavorite(f) : blankFavorite({ quick: true, host: '127.0.0.1' }));
-    setDirty(false); setPassword(''); setStatus(nextStatus.current); nextStatus.current = null;
+    setDirty(false); sec.done(); setStatus(nextStatus.current); nextStatus.current = null;
   }, [sel]);
   // the file changed (saved here, an import): the form shows what was saved, unless it has edits of its own
   useEffect(() => {
