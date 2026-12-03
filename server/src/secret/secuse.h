@@ -19,4 +19,27 @@ int secuse_user_add(char *out, size_t cap, const char *name, const char *full, c
  * the password as a JSON string (", \ and control characters escaped; the bytes above 0x7f as they are: UTF-8) */
 int secuse_keyring_unlock(char *out, size_t cap, const char *pass, size_t pass_n);
 
+/* ---- stage 1 (docs/TEXT-INPUT-SECRET.md "Who uses one") ---- */
+
+/* an argument of lines, as [a, b, c].join('\n') gave: n parts (at most SECUSE_PARTS) of bytes[i] bytes each, joined by a
+ * line end. A part with a line end or a NUL is refused; an empty part is a line with nothing (whether that is allowed is
+ * the caller's to say). ssh-root (mode, password), ssh-root-key (add|remove, password, key or fingerprint),
+ * ssh-root-password (password, new password), admin-rescue (the password alone) */
+#define SECUSE_PARTS 8
+int secuse_lines(char *out, size_t cap, const char *const *part, const size_t *bytes, int n);
+/* remote-ice's argument: the lines JavaScript built without the password (turn=, turn_transport=, turn_fp=, turn_user=),
+ * then turn_pass=<pass> as its last line. `lines` may not carry a turn_pass line of its own, nor a NUL or a \r */
+int secuse_ice(char *out, size_t cap, const char *lines, const char *pass, size_t pass_n);
+/* the login screen's request to lord-sessiond: {"t":"login","user":"…","pass":"…"}, as JSON.stringify gave. Only " and \
+ * are escaped (lord-sessiond's reader knows no other escape); a control character in either is refused. An empty
+ * password is a request too (an account without one, the live system's) */
+int secuse_greeter_login(char *out, size_t cap, const char *user, const char *pass, size_t pass_n);
+/* the installer's job (install-run, install-account) with the password as its "password" member: `job` is the JSON object
+ * JavaScript built without it, and comes out as {"password":"…",<the rest>}. Refused: a job that is not one object, one
+ * that already has a "password" member (the root side would take the last), a member name with an escape (it could
+ * spell one), an empty password */
+int secuse_install_job(char *out, size_t cap, const char *job, size_t job_n, const char *pass, size_t pass_n);
+/* Terminal's Files mode as root: {"op":"open","sid":<sid>,"root":true,"password":"…"} (term/sftpc.c) */
+int secuse_sftp_root(char *out, size_t cap, int sid, const char *pass, size_t pass_n);
+
 #endif

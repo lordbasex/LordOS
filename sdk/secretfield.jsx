@@ -19,6 +19,8 @@
 //                                   hears 'tab' and 'backtab'
 //   focusSecret(handle) → bool      that field takes this computer's keys from now on; 0: none does
 //   sameSecret(a, b) → bool         do two open fields hold the same text? Compared by lord-server; yes or no
+//   checkSecret(handle, rule) → bool  a closed rule's answer about what a field holds (server/src/secret/seccheck.h:
+//                                   'hex64'), asked of lord-server; never the text, and the field stays as it is
 //   pasteSecret(handle) → bool      lord-server adds its own copy of what was copied to the field (never through here)
 //   secretCaps() → bool             Caps Lock as the last key a field took said
 //   secretUsable() → bool           can one be typed into now (a keyboard of this computer, nobody at the remote desktop)?
@@ -69,6 +71,11 @@ export function sameSecret(a1, a2) {
   const a = api();
   if (!a || typeof a.same !== 'function' || !(a1 > 0) || !(a2 > 0)) return false;
   try { return a.same(a1, a2) === true; } catch (e) { return false; }
+}
+export function checkSecret(handle, rule) {
+  const a = api();
+  if (!a || typeof a.check !== 'function' || !(handle > 0)) return false;
+  try { return a.check(handle, String(rule)) === true; } catch (e) { return false; }
 }
 export function pasteSecret(handle) {
   const a = api();

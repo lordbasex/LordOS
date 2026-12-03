@@ -80,6 +80,9 @@ int  secfield_caps(void);                   /* Caps Lock as the last key a field
 int  secfield_paste(int handle);
 /* do two open fields hold the same text (a password and its repeat)? 1 yes, 0 no or not two open fields */
 int  secfield_same(int a, int b);
+/* a closed rule's answer about what a field holds now (secret/seccheck.h: a word or a number, never text). Nothing is
+ * consumed: the field stays open with what it holds. -1 not an open field or no rule */
+int  secfield_check(int handle, int (*rule)(const char *text, size_t bytes));
 /* a key of this computer's keyboards, before anything else sees it (main.c on_input): 1 taken (never passed on) */
 int  secfield_key(int code, int value);
 /* the keys held are no longer known (the session left the monitor: they are released where lord-server can't see) */

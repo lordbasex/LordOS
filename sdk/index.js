@@ -221,7 +221,7 @@ export {
   AppHost, useAppWindow, useKeyboard, focusToken, restoreFocus, pasteIntoFocused, FloatingWindows, useWindowState, useFilesDrop, FilesDropHint,
 } from './components.jsx';
 // A form's password field whose text never exists in JavaScript when it can be typed natively (docs/TEXT-INPUT-SECRET.md)
-export { PasswordField, usePassword, samePasswords } from './passwordfield.jsx';
+export { PasswordField, usePassword, samePasswords, refreshPasswordKind } from './passwordfield.jsx';
 export { sortDrop, dropCount } from './filedrop.js';
 // Keyboard focus (sdk/focus.js): a highlighted item that skips separators, for lists that open from a focusable control
 export { menuStep } from './focusmodel.js';

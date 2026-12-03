@@ -2769,8 +2769,10 @@ static JSValue f_remote_status(JSContext *c, JSValueConst this_val, int argc, JS
     return o;
 }
 
+static JSValue f_remote_set_ice(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv);    /* below, with the secret fields' */
 static const JSCFunctionListEntry remote_funcs[] = {
     JS_CFUNC_DEF("status", 0, f_remote_status),
+    JS_CFUNC_DEF("setIce", 2, f_remote_set_ice),
 };
 
 /* ---- lord.ssh: state of remote login (SSH) for Settings → Sharing (read-only) ----
@@ -2863,6 +2865,144 @@ static JSValue f_ssh_status(JSContext *c, JSValueConst this_val, int argc, JSVal
 
 static const JSCFunctionListEntry ssh_funcs[] = {
     JS_CFUNC_DEF("status", 0, f_ssh_status),
+};
+
+/* ---- more requests built from secret fields (stage 1, docs/TEXT-INPUT-SECRET.md "Who uses one") ----
+ * Each is the handle variant of a request JavaScript already sent with lord.admin.request: the same closed action, the
+ * same argument, put together here from the fields' buffers (secret/secuse.c) and validated on the root side as ever.
+ * The person's doing only; every field named is wiped and closed whatever happens; → the request's id, or 0: not sent.
+ *
+ *   lord.users.rescue(handle)                              admin-rescue: root's password
+ *   lord.sshroot.set(mode, adminHandle)                    ssh-root: "off|key|password \n password"
+ *   lord.sshroot.key(op, adminHandle, text)                ssh-root-key: "add|remove \n password \n key line or fingerprint"
+ *   lord.sshroot.password(adminHandle, newHandle, repeat)  ssh-root-password: "password \n new root password"
+ *   lord.remote.setIce(lines, passHandle)                  remote-ice: the lines given, then turn_pass=<the field>
+ *   lord.install.start(action, job, passHandle, repeat)    install-run | install-account: the job with "password" added */
+static void users_secret_close(int a, int b, int c);    /* below: the fields named are closed whatever the call was */
+typedef struct { const char *action, *pre, *post; int n, id; } SecretLines;
+static void secret_lines_send(const char *const *text, const size_t *bytes, void *ctx) {
+    SecretLines *u = ctx;
+    const char *part[SECUSE_PARTS];
+    size_t len[SECUSE_PARTS];
+    int k = 0;
+    if (u->pre) { part[k] = u->pre; len[k++] = strlen(u->pre); }
+    for (int i = 0; i < u->n; i++) {
+        if (!bytes[i]) return;              /* every password of these requests is typed */
+        part[k] = text[i]; len[k++] = bytes[i];
+    }
+    if (u->post) { part[k] = u->post; len[k++] = strlen(u->post); }
+    char arg[SECUSE_MAX * 2];
+    int n = secuse_lines(arg, sizeof arg, part, len, k);
+    u->id = n > 0 ? admin_send(u->action, arg, (size_t)n) : -1;
+    explicit_bzero(arg, sizeof arg);
+}
+/* pre and post: the lines before and after the fields' (NULL: none); h[n]: the fields, in the argument's order */
+static int secret_lines(const char *action, const char *pre, const int *h, int n, const char *post) {
+    SecretLines u = { action, pre, post, n, -1 };
+    if (admin_fd() >= 0) secfield_take_all(h, n, secret_lines_send, &u);
+    return u.id > 0 ? u.id : 0;
+}
+static int secret_refused(void) { return hands_delivering() || hands_agent_owns_input(); }
+static int32_t arg_handle(JSContext *c, int argc, JSValueConst *argv, int i) {
+    int32_t h = 0;
+    if (argc > i) JS_ToInt32(c, &h, argv[i]);
+    return h;
+}
+
+static JSValue f_users_rescue(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 0);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    int id = h > 0 ? secret_lines("admin-rescue", NULL, &h, 1, NULL) : 0;
+    users_secret_close(h, 0, 0);
+    return JS_NewInt32(c, id);
+}
+
+static JSValue f_sshroot_set(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 1);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *mode = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    int ok = mode && (!strcmp(mode, "off") || !strcmp(mode, "key") || !strcmp(mode, "password"));
+    int id = ok && h > 0 ? secret_lines("ssh-root", mode, &h, 1, NULL) : 0;
+    users_secret_close(h, 0, 0);
+    if (mode) JS_FreeCString(c, mode);
+    return JS_NewInt32(c, id);
+}
+
+static JSValue f_sshroot_key(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 1);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *op = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *text = argc > 2 && JS_IsString(argv[2]) ? JS_ToCString(c, argv[2]) : NULL;
+    int ok = op && text && text[0] && (!strcmp(op, "add") || !strcmp(op, "remove"));
+    int id = ok && h > 0 ? secret_lines("ssh-root-key", op, &h, 1, text) : 0;
+    users_secret_close(h, 0, 0);
+    if (op) JS_FreeCString(c, op);
+    if (text) JS_FreeCString(c, text);
+    return JS_NewInt32(c, id);
+}
+
+static JSValue f_sshroot_password(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int ha = arg_handle(c, argc, argv, 0), hn = arg_handle(c, argc, argv, 1), hr = arg_handle(c, argc, argv, 2);
+    if (secret_refused()) { users_secret_close(ha, hn, hr); return js_throw_code(c, "hands.refused", NULL); }
+    int hs[2] = { ha, hn };
+    /* the new password and its repeat must be the same text: compared here, where the text is */
+    int id = ha > 0 && hn > 0 && secfield_same(hn, hr) ? secret_lines("ssh-root-password", NULL, hs, 2, NULL) : 0;
+    users_secret_close(ha, hn, hr);
+    return JS_NewInt32(c, id);
+}
+
+typedef struct { const char *action, *text; size_t text_n; int id, ice; } SecretJob;
+static void secret_job_send(const char *text, size_t bytes, void *ctx) {
+    SecretJob *u = ctx;
+    size_t cap = u->text_n + 2 * bytes + 64;
+    char *arg = cap <= ADMIN_ARG_MAX ? malloc(cap) : NULL;
+    if (!arg) return;
+    int n = u->ice ? secuse_ice(arg, cap, u->text, text, bytes) : secuse_install_job(arg, cap, u->text, u->text_n, text, bytes);
+    u->id = n > 0 ? admin_send(u->action, arg, (size_t)n) : -1;
+    explicit_bzero(arg, cap);
+    free(arg);
+}
+
+static JSValue f_remote_set_ice(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 1);
+    if (secret_refused()) { users_secret_close(h, 0, 0); return js_throw_code(c, "hands.refused", NULL); }
+    size_t len = 0;
+    const char *lines = argc > 0 && JS_IsString(argv[0]) ? JS_ToCStringLen(c, &len, argv[0]) : NULL;
+    SecretJob u = { "remote-ice", lines, len, -1, 1 };
+    if (lines && strlen(lines) == len && admin_fd() >= 0 && h > 0) secfield_take(h, secret_job_send, &u);
+    users_secret_close(h, 0, 0);
+    if (lines) JS_FreeCString(c, lines);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+
+static JSValue f_install_start(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int h = arg_handle(c, argc, argv, 2), hr = arg_handle(c, argc, argv, 3);
+    if (secret_refused()) { users_secret_close(h, hr, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *action = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    size_t len = 0;
+    const char *job = argc > 1 && JS_IsString(argv[1]) ? JS_ToCStringLen(c, &len, argv[1]) : NULL;
+    int ok = action && job && (!strcmp(action, "install-run") || !strcmp(action, "install-account"));
+    SecretJob u = { action, job, len, -1, 0 };
+    if (ok && admin_fd() >= 0 && h > 0 && secfield_same(h, hr)) secfield_take(h, secret_job_send, &u);
+    users_secret_close(h, hr, 0);
+    if (action) JS_FreeCString(c, action);
+    if (job) JS_FreeCString(c, job);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+
+static const JSCFunctionListEntry sshroot_funcs[] = {
+    JS_CFUNC_DEF("set", 2, f_sshroot_set),
+    JS_CFUNC_DEF("key", 3, f_sshroot_key),
+    JS_CFUNC_DEF("password", 3, f_sshroot_password),
+};
+static const JSCFunctionListEntry install_funcs[] = {
+    JS_CFUNC_DEF("start", 4, f_install_start),
 };
 
 /* ---- Hands' QA desktop (lord-server --headless --hands-qa, docs/HANDS.md): a demo identity, never the real account ----
@@ -3007,6 +3147,7 @@ static const JSCFunctionListEntry users_funcs[] = {
     JS_CFUNC_DEF("list", 0, f_users_list),
     JS_CFUNC_DEF("setPassword", 4, f_users_set_password),
     JS_CFUNC_DEF("create", 5, f_users_create),
+    JS_CFUNC_DEF("rescue", 1, f_users_rescue),
 };
 
 /* ---- lord.session: lock and switch user (lord-sessiond, docs/SESSIONS.md) ---- */
@@ -3087,8 +3228,35 @@ static JSValue f_greeter_send(JSContext *c, JSValueConst this_val, int argc, JSV
     return JS_NewBool(c, ok && mirror_has_seat());
 }
 
+/* lord.greeter.login(user, handle): the sign-in request with the password typed into a secret field (secret/secfield.h,
+ * docs/TEXT-INPUT-SECRET.md): {"t":"login","user":…,"pass":…}, as lord.greeter.send sent it, built here from the field's
+ * buffer and sent to lord-sessiond the same way. handle 0, or a field with nothing typed: an empty password (an account
+ * without one, the live system's). The field is wiped and closed whatever happens. → true when it was sent */
+typedef struct { const char *user; int sent; } GreeterLogin;
+static void greeter_login_send(const char *text, size_t bytes, void *ctx) {
+    GreeterLogin *g = ctx;
+    char j[SECUSE_MAX];
+    int n = secuse_greeter_login(j, sizeof j - 1, g->user, text, bytes);
+    if (n > 0) { j[n] = 0; mirror_greeter(j); g->sent = 1; }
+    explicit_bzero(j, sizeof j);
+}
+static JSValue f_greeter_login(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t h = 0;
+    if (argc > 1) JS_ToInt32(c, &h, argv[1]);
+    if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    const char *user = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    GreeterLogin g = { user, 0 };
+    if (user && h > 0 && secfield_chars(h) > 0) secfield_take(h, greeter_login_send, &g);
+    else if (user) greeter_login_send(NULL, 0, &g);
+    if (h > 0) secfield_close(h);
+    if (user) JS_FreeCString(c, user);
+    return JS_NewBool(c, g.sent && mirror_has_seat());
+}
+
 static const JSCFunctionListEntry greeter_funcs[] = {
     JS_CFUNC_DEF("send", 1, f_greeter_send),
+    JS_CFUNC_DEF("login", 2, f_greeter_login),
 };
 
 /* lord.apps.launchPackage(id): launches a .lpk app as its own isolated process (app_spawn,
@@ -3190,6 +3358,8 @@ void js_sys_register(JSContext *c, JSValue lord) {
     add_object(c, lord, "ssh", ssh_funcs, sizeof ssh_funcs / sizeof ssh_funcs[0]);
     add_object(c, lord, "session", session_funcs, sizeof session_funcs / sizeof session_funcs[0]);
     add_object(c, lord, "users", users_funcs, sizeof users_funcs / sizeof users_funcs[0]);
+    add_object(c, lord, "sshroot", sshroot_funcs, sizeof sshroot_funcs / sizeof sshroot_funcs[0]);
+    add_object(c, lord, "install", install_funcs, sizeof install_funcs / sizeof install_funcs[0]);
     if (greeter_mode) add_object(c, lord, "greeter", greeter_funcs, sizeof greeter_funcs / sizeof greeter_funcs[0]);
     JS_SetPropertyStr(c, lord, "quit", JS_NewCFunction(c, f_quit, "quit", 0));
     JS_SetPropertyStr(c, lord, "measureText", JS_NewCFunction(c, f_measure_text, "measureText", 3));

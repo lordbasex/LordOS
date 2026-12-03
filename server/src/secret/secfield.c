@@ -212,6 +212,11 @@ int secfield_same(int a, int b) {
     return x->f.len == y->f.len && d == 0;
 }
 
+int secfield_check(int handle, int (*rule)(const char *text, size_t bytes)) {
+    Slot *s = slot_of(handle);
+    return s && rule ? rule(s->f.buf, s->f.len) : -1;
+}
+
 void secfield_wipe_all(void) {
     for (int i = 0; i < SECFIELD_MAX; i++) if (slots[i].handle) drop(&slots[i], "closed");
     focus = 0;

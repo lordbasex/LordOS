@@ -432,6 +432,9 @@ int hands_native_guard(const char *name) {
         /* the handle variants of requests that were already the person's only (admin.request, vault.request): the
          * password comes from a secret field instead of a string (docs/TEXT-INPUT-SECRET.md) */
         "users.setPassword", "users.create", "vault.unlockLogin",
+        /* (stage 1) more of them: the login screen's sign-in, root's password (admin-rescue, ssh-root*), the TURN password,
+         * the installer's account, a machine's recovery key, sudo's password in Terminal's Files mode */
+        "greeter.login", "users.rescue", "sshroot.", "remote.setIce", "install.start", "vm.keyEnterSecret", "sftp.openRoot",
         /* (step 3) taking the hold off after a Stop ("Turn back on"): the person's only, or Stop would be the agent's to undo */
         "hands.unhold",
         /* (levels) the answer to an approval and the action log: the person's only. (The ceilings are the grant's since

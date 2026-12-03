@@ -4,13 +4,17 @@
 // hands the field's HANDLE to the native that needs the password, which reads it in C and wipes it.
 //
 //   const pass = usePassword();                         one per field of the form
-//   <PasswordField field={pass} placeholder onSubmit onCancel autoFocus style />
+//   <PasswordField field={pass} placeholder onSubmit onCancel autoFocus hold style />
+//                    hold: the field takes the keys back when lord-server closed it under it (the time limit): the login
+//                    screen's, where nothing else can be typed into and a press of the mouse must never be needed
 //   pass.native      is it a secret field now? (see "When it is an ordinary field")
 //   pass.chars       characters typed (both kinds); pass.filled = chars > 0
 //   pass.take()      native: the field's handle for the native that consumes it (0: nothing typed). The native wipes and
 //                    closes the field whatever it answers, so this side forgets it: the field is empty afterwards
 //   pass.text        NOT native: the text, as a TextInput's value ('' when native: there is none here)
 //   pass.clear()     empties it (wiped and closed natively)
+//   pass.check(rule) native: a closed rule's answer about what is typed, from lord-server (secretfield.jsx checkSecret:
+//                    'hex64'); false when nothing is typed. NOT native: the form runs its own rule on pass.text
 //   samePasswords(a, b)   do two fields hold the same text (a password and its repeat)? Compared by lord-server for
 //                    secret fields: only yes or no comes back. Two empty fields are the same.
 //
@@ -41,10 +45,14 @@ import { windows, wm, activeDesktop } from './windows.js';
 import { oskState } from './osk.js';
 import { tabOn } from './focus.js';
 import { capsHint, capsFits, nativeDots, tabTarget, fieldKind } from './passwordfieldmodel.js';
-import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, pasteSecret, secretCaps, secretUsable } from './secretfield.jsx';
+import { addSecret, closeSecret, forgetSecret, focusSecret, sameSecret, checkSecret, pasteSecret, secretCaps, secretUsable } from './secretfield.jsx';
 
 // ---- which kind every password field is now ----
-const kindNow = () => fieldKind({ usable: secretUsable(), osk: !!oskState.get().visible });
+// lord-server had no field to give (no locked memory, every one taken): the fields are ordinary ones for a while, so a
+// password can always be typed (the login screen's above all)
+const NO_FIELD_MS = 10 * 60 * 1000;
+let noFieldAt = 0;
+const kindNow = () => fieldKind({ usable: !(noFieldAt && Date.now() - noFieldAt < NO_FIELD_MS) && secretUsable(), osk: !!oskState.get().visible });
 const kind = createStore(kindNow());
 // asked again whenever a field mounts, is pressed or is given the keys, and when the on-screen keyboard comes or goes
 export function refreshPasswordKind() { const k = kindNow(); if (k !== kind.get()) kind.set(k); return k; }
@@ -80,6 +88,7 @@ function holder(redraw) {
       if (f.rekey) f.rekey();
       redraw();
     },
+    check(rule) { return !!(f.native && f.handle && f.chars && checkSecret(f.handle, rule)); },
     setText(v) { f.text = String(v == null ? '' : v); f.chars = [...f.text].length; redraw(); },
   };
   return f;
@@ -108,7 +117,7 @@ export function samePasswords(a, b) {
 // ---- the secret kind, drawn ----
 let keysOwner = null;        // the token of the field lord-server types into now
 
-function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, style, size = 13 }) {
+function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, hold, style, size = 13 }) {
   const t = useTheme();
   const win = useContext(AppWindowContext);
   const order = useContext(fieldFocus.Order);
@@ -118,13 +127,21 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, style,
   const [blink, setBlink] = useState(true);
   const [menu, setMenu] = useState(null);
   const cb = useRef({});
-  cb.current = { onSubmit, onCancel, order };
+  const alive = useRef(true);
+  cb.current = { onSubmit, onCancel, order, hold };
 
   // lord-server types into this field from now on; false: it can't (an agent's input came last, no field to be had)
   const giveKeys = () => {
     if (refreshPasswordKind() !== 'secret') { field.wantKeys = true; return false; }   // drawn again as an ordinary field, with the keys
     const handle = field.open();
-    if (!handle || !focusSecret(handle)) return false;
+    if (!handle) {
+      // no field to be had: drawn again as an ordinary one, with the keys (an agent's input is refused at focus, below)
+      noFieldAt = Date.now();
+      field.wantKeys = true;
+      refreshPasswordKind();
+      return false;
+    }
+    if (!focusSecret(handle)) return false;
     keysOwner = token;
     return true;
   };
@@ -139,7 +156,13 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, style,
       // Escape emptied it and keeps the keys here, as in any field; closed by lord-server (the lock, a stop, a prompt of
       // the system's, the time limit): the keys are no longer this field's
       if (what === 'cancel') { if (fieldFocus.has(token) && !giveKeys()) fieldFocus.drop(token); if (cb.current.onCancel) cb.current.onCancel(); return; }
-      if (what === 'closed') { if (keysOwner === token) keysOwner = null; fieldFocus.drop(token); }
+      if (what === 'closed') {
+        const mine = keysOwner === token;
+        if (mine) keysOwner = null;
+        // hold: a fresh field takes the keys, once lord-server is done closing (it may be closing every one)
+        if (mine && cb.current.hold) { setTimeout(() => { if (alive.current && fieldFocus.has(token) && keysOwner !== token && !giveKeys()) fieldFocus.drop(token); }, 0); return; }
+        fieldFocus.drop(token);
+      }
     };
     // its secret field was consumed or emptied while it has the keys: lord-server types into a fresh one
     field.rekey = () => { if (keysOwner === token) { keysOwner = null; if (fieldFocus.has(token) && !giveKeys()) fieldFocus.drop(token); } };
@@ -164,8 +187,11 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, style,
     if (autoFocus) fieldFocus.take(token);
     return () => {
       offWin(); offDesk(); if (typeof offLayer === 'function') offLayer();
+      alive.current = false;
       field.listen = null; field.rekey = null;
       if (keysOwner === token) { keysOwner = null; focusSecret(0); }
+      // gone with nothing typed: nothing is held natively for it (what was typed stays its form's, to use or to clear)
+      if (field.handle && !field.chars) { closeSecret(field.handle); field.handle = 0; }
       fieldFocus.remove(token, sync, order);
     };
   }, []);
@@ -212,10 +238,10 @@ function SecretInput({ field, placeholder, onSubmit, onCancel, autoFocus, style,
     items: [{ label: tr('shell.textMenu.paste'), onClick: () => { fieldFocus.take(token); if (field.open()) pasteSecret(field.handle); } }] }) : null);
 }
 
-export function PasswordField({ field, placeholder, onSubmit, onCancel, autoFocus, style, size }) {
+export function PasswordField({ field, placeholder, onSubmit, onCancel, autoFocus, hold, style, size }) {
   const k = useStore(kind);
   useEffect(() => { refreshPasswordKind(); }, []);
-  if (k === 'secret') return h(SecretInput, { field, placeholder, onSubmit, onCancel, autoFocus, style, size });
+  if (k === 'secret') return h(SecretInput, { field, placeholder, onSubmit, onCancel, autoFocus, hold, style, size });
   // an ordinary password field, as before (see the top of this file)
   const keys = field.wantKeys;
   field.wantKeys = false;

@@ -67,6 +67,9 @@ static void use_all(const char *const *text, const size_t *bytes, void *ctx) {
     for (int i = 0; i < all_n && i < 3; i++) { size_t n = bytes[i] < 63 ? bytes[i] : 63; memcpy(all[i], text[i], n); all[i][n] = 0; }
 }
 
+static size_t check_bytes;
+static int count_a(const char *text, size_t bytes) { int n = 0; check_bytes = bytes; for (size_t i = 0; i < bytes; i++) n += text[i] == 'a'; return n; }
+
 int main(void) {
     secfield_init(&host);
     /* closed: keys pass, nothing is held */
@@ -315,6 +318,20 @@ int main(void) {
     CHECK(secfield_caps() && !strcmp(ev_log, "change:0 "));
     tap(KEY_CAPSLOCK);
     CHECK(!secfield_caps() && secfield_chars(a) == 0);
+    secfield_wipe_all();
+
+    /* ---- a check (secret/seccheck.h's rules): an answer about the text, nothing consumed, nothing told ---- */
+    a = secfield_add();
+    secfield_focus(a);
+    tap(KEY_A); tap(KEY_B);
+    ev_log[0] = 0; uses = 0;
+    CHECK(secfield_check(a, count_a) == 1 && secfield_check(a, count_a) == 1);      /* asked twice: still there */
+    CHECK(secfield_chars(a) == 2 && secfield_active() == a && !ev_log[0] && check_bytes == 2);
+    CHECK(secfield_check(a, NULL) == -1 && secfield_check(a + 1, count_a) == -1 && secfield_check(0, count_a) == -1);
+    CHECK(secfield_take(a, use, NULL) == 0 && uses == 1 && !strcmp(got, "ab"));     /* and it is used as ever afterwards */
+    CHECK(secfield_check(a, count_a) == -1 && secfield_test_clean());              /* a consumed field answers nothing */
+    b = secfield_add();
+    CHECK(secfield_check(b, count_a) == 0 && check_bytes == 0);                     /* an empty one: the rule's to say */
     secfield_wipe_all();
     printf("secfield-test: %d checks, %d failed\n", run, bad);
     return bad ? 1 : 0;

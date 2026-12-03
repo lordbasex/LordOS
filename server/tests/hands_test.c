@@ -1005,6 +1005,16 @@ static void native_guard(void) {
     /* a shell re-mounted by a theme switch the agent clicked registers its cursor again and re-sends the person's motion
      * (QA ws168: the violet cursor never came back): neither is on the closed list; the cursor's nodes are checked in
      * handscur.c and motion refuses only a change */
+    /* (stage 1, docs/TEXT-INPUT-SECRET.md) the natives that use a secret field's text are the person's only; asking a
+     * closed rule about a field, and the string natives beside them that were never on the list, are as they were */
+    {
+        static const char *const s1[] = { "greeter.login", "users.rescue", "sshroot.set", "sshroot.key", "sshroot.password", "remote.setIce", "install.start",
+                                          "vm.keyEnterSecret", "sftp.openRoot" };
+        for (size_t i = 0; i < sizeof s1 / sizeof s1[0]; i++) CHECK(hands_native_guard(s1[i]) == HANDS_G_REFUSE, s1[i]);
+        CHECK(hands_native_guard("secret.check") == HANDS_G_NONE && hands_native_guard("secret.close") == HANDS_G_NONE, "lord.secret.check and close: not refused");
+        CHECK(hands_native_guard("remote.status") == HANDS_G_NONE && hands_native_guard("vm.keyEnter") == HANDS_G_NONE && hands_native_guard("sftp.request") == HANDS_G_NONE
+              && hands_native_guard("greeter.send") == HANDS_G_NONE && hands_native_guard("users.list") == HANDS_G_NONE, "the natives beside them: as before");
+    }
     CHECK(hands_native_guard("hands.cursor") == HANDS_G_NONE, "lord.hands.cursor: a re-mounted shell registers it again");
     CHECK(hands_native_guard("hands.motion") == HANDS_G_NONE, "lord.hands.motion: not refused by name");
     hands_motion(HANDS_MODE_HUMAN, 0);
