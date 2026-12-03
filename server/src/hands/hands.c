@@ -969,6 +969,7 @@ typedef struct {
     int held;                           /* a drag's button is down */
     double until;                       /* PH_WAIT: the last moment it waits */
     int seen;                           /* PH_WAIT (open_app): the window's node count at the last look */
+    int asking;                         /* PH_WAIT (close_window): the window shows a dialog or a sheet of its own (the last look) */
     double rt0;                         /* the audit trail: when its call came, and the last event then */
     unsigned long long rev0;
 } Plan;
@@ -2800,10 +2801,17 @@ static void plan_act(double t) {
  * A Linux app's window closes when the app lets go of it, a moment after it was asked (close answered closed:false
  * though it went); a new window draws its first tree a few frames after wm.open (a find right after open_app found
  * nothing). Both wait, over the next frames and never blocking the desktop, for at most HANDS_CLOSE_WAIT_MS or
- * HANDS_OPEN_WAIT_MS: close until the window is gone ({"closed":true}, false at the limit), open until the window's
- * tree has nodes and the same count twice in a row ("ready":true, false at the limit). The person's input answers at
- * once with what is there; Stop ends it as any action. Polled through the shell's "gone" and "ready". */
-#define HANDS_CLOSE_WAIT_MS 2500
+ * HANDS_OPEN_WAIT_MS: close until the window is gone ({"closed":true}), open until the window's tree has nodes and the
+ * same count twice in a row ("ready":true, false at the limit). The person's input answers at once with what is there;
+ * Stop ends it as any action. Polled through the shell's "gone" and "ready".
+ * A window that is still there is never just "closed":false (QA ws219, H-1: Mail's compose window saves its draft
+ * before it goes, up to 6 s, and the answer said false for a window that then closed). The answer says which it is:
+ *   {"closed":false,"dialog":true}   the window shows a dialog or a sheet of its own (the app is asking, e.g. about
+ *                                    unsaved changes): answered as soon as it is seen, not at the limit;
+ *   {"closed":false,"closing":true}  asked to close and not gone yet when the answer was given (the limit, or the
+ *                                    person's input): it may still close; windows_context or events will say.
+ * The limit is long enough for an app's own close flow (a draft saved first). */
+#define HANDS_CLOSE_WAIT_MS 8000
 #define HANDS_OPEN_WAIT_MS 3000
 #define HANDS_LAUNCH_WAIT_MS 10000     /* an app that brings its own window (a Linux app starting): longer */
 #define HANDS_WAIT_STEP_MS 60
@@ -2850,7 +2858,7 @@ static int wait_look(void) {
     JDoc d;
     int done = 0;
     if (!json_parse(r, strlen(r), &d, NULL, 0) && d.root && d.root->type == J_OBJ) {
-        if (S.P.r.call == HANDS_C_CLOSE) done = json_bool(d.root, "gone", 0);
+        if (S.P.r.call == HANDS_C_CLOSE) { done = json_bool(d.root, "gone", 0); S.P.asking = !done && json_bool(d.root, "asking", 0); }
         else {
             /* an app that brings its own window (open_app's "launch-N"): the shell names the window it brought */
             const char *w = json_str(d.root, "window");
@@ -2868,7 +2876,7 @@ static int wait_look(void) {
 static void wait_answer(int known) {
     int ok = known >= 0 ? known : wait_look();
     char out[512];
-    if (S.P.r.call == HANDS_C_CLOSE) snprintf(out, sizeof out, "{\"closed\":%s}", ok ? "true" : "false");
+    if (S.P.r.call == HANDS_C_CLOSE) snprintf(out, sizeof out, ok ? "{\"closed\":true}" : S.P.asking ? "{\"closed\":false,\"dialog\":true}" : "{\"closed\":false,\"closing\":true}");
     else {
         /* the window that opened (a launched app's real one, "linux#149", once it came; null when none came in time),
          * the app, and whether the window's tree was there */
@@ -3466,6 +3474,8 @@ static void plan_step(void) {
     case PH_WAIT:
         if (t < S.P.next) return;
         if (wait_look()) { wait_answer(1); return; }
+        /* close_window: the app asks (a dialog or a sheet of that window): said now, there is nothing to wait for */
+        if (S.P.r.call == HANDS_C_CLOSE && S.P.asking) { wait_answer(0); return; }
         if (t >= S.P.until) { wait_answer(0); return; }
         S.P.next = t + HANDS_WAIT_STEP_MS;
         return;

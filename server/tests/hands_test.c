@@ -54,7 +54,7 @@ static int place_why, node_why, same, keys_why, focus_secure, region_inside, ref
 static int moves, buttons, keys, typed, shots, setvalues, last_black;
 static char last_event[512];
 static int shell_delivering, move_delivering;
-static int close_at_once, gone_after, gone_looks, ready_looks, ready_seq[8], open_launches, launch_after;   /* hands_delivering() seen inside a shell call and an agent move */
+static int close_at_once, gone_after, gone_looks, gone_asking_after, ready_looks, ready_seq[8], open_launches, launch_after;   /* hands_delivering() seen inside a shell call and an agent move */
 /* Handoff's look (the shell's "turn"): what the fake window is now */
 static int turn_gone, turn_person_only, turn_dialog, turn_prompt, turn_err, turn_looks, turn_front_seen;
 static char turn_title[64] = "pCloud - Sign in";
@@ -150,7 +150,10 @@ static char *shell(const char *op, const char *json) {
     else if (!strcmp(op, "read")) snprintf(b, sizeof b, "{\"text\":\"window \\\"Notes\\\" [ref_1]\"}");
     /* close_window and open_app (FIX-2, FIX-3): a window closing a moment later, a tree drawing over a few frames */
     else if (!strcmp(op, "close")) snprintf(b, sizeof b, "{\"closed\":%s}", close_at_once ? "true" : "false");
-    else if (!strcmp(op, "gone")) snprintf(b, sizeof b, "{\"gone\":%s}", ++gone_looks > gone_after ? "true" : "false");
+    else if (!strcmp(op, "gone")) {
+        int gone = ++gone_looks > gone_after;
+        snprintf(b, sizeof b, "{\"gone\":%s,\"asking\":%s}", gone ? "true" : "false", !gone && gone_asking_after && gone_looks > gone_asking_after ? "true" : "false");
+    }
     else if (!strcmp(op, "open") && open_running) snprintf(b, sizeof b, "{\"window\":\"linux#6\",\"app\":\"mail\"}");
     else if (!strcmp(op, "open") && open_launches) snprintf(b, sizeof b, "{\"window\":\"launch-1\",\"app\":\"desktop:lordos-toolkit-audit\"}");
     else if (!strcmp(op, "open")) snprintf(b, sizeof b, "{\"window\":\"notes\",\"app\":\"notes\"}");
@@ -1344,17 +1347,34 @@ static void waits(void) {
     CHECK(hands_call(":3.1", &k, &out, NULL, NULL, &why) == HANDS_E_BUSY, "close: no other input meanwhile");
     CHECK(run_until_done(3000) == 1 && done_rc == HANDS_OK && done_call == HANDS_C_CLOSE && !strcmp(done_out, "{\"closed\":true}"),
           "close: answered closed:true once it went (%s, %d looks)", done_out, gone_looks);
-    /* one that never goes: false at the limit, never longer */
-    gone_after = 1000000; gone_looks = 0; done_n = 0;
+    /* QA ws219, H-1: Mail's compose window saves its draft before it goes (up to 6 s). The answer said closed:false at
+     * 2.5 s for a window that then closed. It waits for the app's own close now: gone after 5 s is closed:true */
+    gone_after = 5000 / 60; gone_looks = 0; done_n = 0;
     double t0 = clock_ms;
+    CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: a window that saves first");
+    CHECK(run_until_done(10000) == 1 && !strcmp(done_out, "{\"closed\":true}") && clock_ms - t0 > 4500 && clock_ms - t0 < 6500,
+          "close: a window that goes after 5 s is closed:true (%s, %.0f ms)", done_out, clock_ms - t0);
+    /* one that never goes: never a bare false. At the limit it says the window was asked and had not gone yet */
+    gone_after = 1000000; gone_looks = 0; done_n = 0;
+    t0 = clock_ms;
     CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: a window that stays");
-    CHECK(run_until_done(10000) == 1 && !strcmp(done_out, "{\"closed\":false}") && clock_ms - t0 <= 2600,
-          "close: closed:false at the limit (%.0f ms)", clock_ms - t0);
-    /* the person's input while it waits: answered with what is there, never "user active" */
+    CHECK(run_until_done(20000) == 1 && !strcmp(done_out, "{\"closed\":false,\"closing\":true}") && clock_ms - t0 <= 8100 && clock_ms - t0 >= 7900,
+          "close: at the limit, not closed and still closing (%s, %.0f ms)", done_out, clock_ms - t0);
+    /* the app asks (a dialog or a sheet of that window, a dialog window of its own): said as soon as it is seen */
+    gone_after = 1000000; gone_asking_after = 2; gone_looks = 0; done_n = 0;
+    t0 = clock_ms;
+    CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: a window whose app asks");
+    CHECK(run_until_done(20000) == 1 && !strcmp(done_out, "{\"closed\":false,\"dialog\":true}") && clock_ms - t0 < 400 && gone_looks == 3,
+          "close: the app is asking: said at once (%s, %.0f ms, %d looks)", done_out, clock_ms - t0, gone_looks);
+    /* asking, then the person answers and it goes before the next look: closed */
+    gone_after = 1; gone_asking_after = 0; gone_looks = 0; done_n = 0;
+    CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING && run_until_done(3000) == 1 && !strcmp(done_out, "{\"closed\":true}"), "close: gone at the second look (%s)", done_out);
+    gone_asking_after = 0;
+    /* the person's input while it waits: answered with what is there, never "user active", and never a bare false */
     gone_after = 1000000; gone_looks = 0; done_n = 0;
     CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: waiting again");
     hands_person_input();
-    CHECK(done_n == 1 && done_rc == HANDS_OK && !strcmp(done_out, "{\"closed\":false}") && !hands_acting(), "close: the person's input answers at once (%s)", done_out);
+    CHECK(done_n == 1 && done_rc == HANDS_OK && !strcmp(done_out, "{\"closed\":false,\"closing\":true}") && !hands_acting(), "close: the person's input answers at once (%s)", done_out);
     clock_ms += 4000;
     /* open_app: its tree grows, then holds: ready once the same count comes twice */
     HandsReq o = { .call = HANDS_C_OPENAPP };

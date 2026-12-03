@@ -583,7 +583,20 @@ const OPS = {
   },
   // close_window and open_app wait for it to happen (hands.c PH_WAIT): the window is gone; how many nodes its tree has
   // now (0 before its frame and content are laid out). Only for the window the agent itself just closed or opened.
-  gone(a) { return { gone: !wm.get(String(a.window || '')) }; },
+  // asking: the window is still there and shows a dialog or a sheet of its own, or a dialog window that belongs to it
+  // (a Linux app's "Save changes?"): the app is asking, so close_window says so instead of waiting (QA ws219, H-1).
+  // Only that one is there, nothing of what it says.
+  gone(a) {
+    const id = String(a.window || '');
+    const w = wm.get(id);
+    if (!w) return { gone: true };
+    let asking = false;
+    try {
+      asking = dialogStack.get().some((d) => d.win === id) || wm.sheetNodes(id).length + windowSheetCount(id) > 0
+        || windows.get().some((x) => x.id !== id && x.args && x.args.parent === id);
+    } catch (e) { asking = false; }
+    return { gone: false, asking };
+  },
   // Handoff: one look at what the person's turn waits on. Only what the shell knows of the window (there, its title, a
   // person-only surface in it) and of the desktop (the dialog that owns the keyboard, a system prompt); no content, no
   // tree. front: no window named, the one in front then (its id goes back).

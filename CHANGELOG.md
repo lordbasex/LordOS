@@ -10,6 +10,17 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands: `close_window` says what happened to the window** (QA ws219, H-1; `server/src/hands/hands.c` `wait_start`,
+  `wait_answer`, `sdk/hands.jsx` `gone`). On a Mail compose window with unsaved text it answered `{"closed":false}`
+  although the window closed: Mail saves the draft before it lets the window go (up to 6 s), and the answer was given
+  at 2.5 s, or at once when the person touched the mouse. Now the wait is as long as an app's own close flow (8 s) and
+  a window that is still there is never a bare `false`: `{"closed":false,"dialog":true}` when it shows a dialog or a
+  sheet of its own, or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said
+  as soon as it is seen), and `{"closed":false,"closing":true}` when it was asked and had not gone yet (the limit, or
+  the person's input ended the wait): it may still close, and `windows_context` or `events` say. The tool's
+  description and docs/HANDS.md say so. Not seen by the session: a sheet an isolated app draws inside its own surface
+  (that case answers `closing`). Test: `build/hands-test` (gone after 5 s is `closed:true`; the limit; the app asking
+  answered at the third look; the person's input).
 - **Mail Settings → Import and export: the account pop-up shows a whole address** (QA ws219, UI-2;
   `apps/mail/Tools.jsx`, `layoutmodel.js` `dropdownWidth`). It was 180 px wide whatever it held
   ("iperfexteam@hotmail..."). The account and the format pop-ups are now as wide as their longest option needs,
