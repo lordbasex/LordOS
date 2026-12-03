@@ -12,6 +12,13 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ### Fixed
 
+- **A wrapping row breaks its lines at each child's minimum width** (`server/src/ui/layout.c`). A child that grows
+  (`flex: 1`) with a `minWidth` was counted at its basis, 0, when the engine broke a `flexWrap` row into lines, so the
+  children after it stayed on its line and ran past the row's edge. In Settings → Appearance, the style search, its
+  filters and "Install from a File…" were one line and the button was cut off at the window's edge. Lines are now
+  broken with each child's size within its min and max (CSS's hypothetical main size), in layout and in the row's
+  measured height alike, so the button goes to a second line and nothing draws over what follows. Test
+  `test_wrap_min_width` in `server/tests/engine_test.c`.
 - **The Debian installer installs Machines and Databases on a new system** (`tools/install/install.sh`, installer
   version 2; it replaced the `install.sh` of the 0.8.9.6.3-beta release on 2026-11-30, with `SHA256SUMS` re-signed and
   the tag unchanged). `lordos` 0.8.9.6.3 recommends `lordos-themes`, `lordos-machines` and `lordos-databases`, but on a
