@@ -20,6 +20,7 @@ import {
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import { createElement } from 'react';
+import { systemLanguage, greeterLanguage, pickedLanguage } from './greeterlang.js';
 import { makeInbox } from './inbox.js';
 
 const send = (msg) => { try { return lord.greeter.send(JSON.stringify(msg)); } catch (e) { return false; } };
@@ -207,6 +208,16 @@ function lanAddress() {
 
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
+// the system's language for this screen, from lord-sessiond's last hello (null before the first): a module
+// variable, since the screen is drawn again from scratch when its language changes
+let systemLang = null;
+// the language menu: the person's choice stays (picking the system's own goes back to following the system)
+function pickLanguage(id) {
+  const p = pickedLanguage(id, systemLang);
+  settings.set({ languageChosen: p.chosen });
+  setLanguage(p.language);
+}
+
 function Greeter() {
   const { lang } = useStore(locale);
   const s = useStore(settings);
@@ -250,13 +261,14 @@ function Greeter() {
         const variants = String(m.variants || '').split(',');
         const kbs = layouts.map((l, i) => ({ layout: l, variant: variants[i] || '' }));
         if (JSON.stringify(settings.get().keyboards) !== JSON.stringify(kbs)) keyboard.set(kbs);
-        // language: the one chosen here before or the system's (if there is no catalog, English)
+        // language: the system's, unless the person picked another in this screen's menu (themes/greeter/greeterlang.js).
+        // zh_TW → zh-Hant (sdk/localename.js); a partial language without this screen's texts yet: English
         const shipped = languages().filter((l) => !l.user).map((l) => l.id);
-        if (!shipped.includes(settings.get().language)) {
-          // zh_TW → zh-Hant (sdk/localename.js); a partial language without this screen's texts yet: English
-          const sys = languageOfLocale(String(m.lang || ''), shipped);
-          setLanguage(sys && lord.locale.catalog(sys, 'greeter') ? sys : 'en');
-        }
+        systemLang = systemLanguage(m.lang, shipped, languageOfLocale, (id) => !!lord.locale.catalog(id, 'greeter'));
+        const cur = settings.get();
+        const gl = greeterLanguage({ saved: cur.language, chosen: cur.languageChosen, automatic: systemLang, shipped });
+        if (gl.language !== cur.language) setLanguage(gl.language);
+        if (!!cur.languageChosen !== gl.chosen) settings.set({ languageChosen: gl.chosen });
         // region: the computer's, for the clock and the date (lt_LT: 24 hours, #45). This screen has no
         // choice of its own, so it follows /etc/default/locale even when that changes while it shows.
         const reg = regionOf(m.lang || '');
@@ -423,7 +435,7 @@ function Greeter() {
             </View>
           </View>
         ) : null}
-        {menu === 'lang' ? <PopupList right={20 + (kbs.length > 1 ? 160 : 100)} onClose={() => setMenu(null)} onPick={(id) => setLanguage(id)}
+        {menu === 'lang' ? <PopupList right={20 + (kbs.length > 1 ? 160 : 100)} onClose={() => setMenu(null)} onPick={pickLanguage}
           items={langs.flatMap((l, i) => [...(i === core.length && i > 0 ? [['-']] : []), [l.id, l.name, l.id === lang]])} /> : null}
         {menu === 'kb' ? <PopupList right={20 + 100} onClose={() => setMenu(null)} onPick={(i) => settings.set({ keyboardIndex: Number(i) })}
           items={kbs.map((k, i) => [String(i), keyboard.list().find((x) => x.id === k.layout)?.name || k.layout, i === kbIdx])} /> : null}
