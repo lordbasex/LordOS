@@ -364,7 +364,8 @@ int hands_clean_steps(const char *in, char *out, size_t n);
 /* the picture's marker: an amber ring of radius r (and a dark edge) around (cx, cy) on an RGB picture */
 void hands_pic_ring(uint8_t *rgb, int w, int h, double cx, double cy, double r);
 
-/* the clients' kinds, the only thing of a client's name that reaches a log line */
+/* the clients' kinds, the only thing of a client's name that reaches a log line. HANDS_K_ALMA is never a connection's:
+ * only lord-server's own client is (below, "Alma") */
 enum { HANDS_K_OTHER = 0, HANDS_K_CLAUDE, HANDS_K_ALMA };
 const char *hands_kind_word(int kind);
 
@@ -373,7 +374,7 @@ const char *hands_kind_word(int kind);
 /* A client's shown name: printable UTF-8 with no control, bidi or format characters, spaces collapsed, at most
  * HANDS_NAME_MAX bytes cut on a character; into out (HANDS_NAME_MAX + 1). 0, or -1 nothing left. */
 int  hands_clean_name(const char *in, char *out, size_t n);
-int  hands_kind_of(const char *name);       /* "Claude Code" → HANDS_K_CLAUDE, "Alma" → HANDS_K_ALMA */
+int  hands_kind_of(const char *name);       /* "Claude Code" → HANDS_K_CLAUDE, "Alma" → HANDS_K_ALMA (a label: hello gives no connection that kind) */
 /* Valid UTF-8 of at most max bytes, no NUL, and no control characters but \n and \t (allow_lines) or none at all. */
 int  hands_text_ok(const char *s, size_t n, size_t max, int allow_lines);
 int  hands_ref_ok(const char *s);           /* "" or "ref_" and 1 to 9 digits */
@@ -474,6 +475,8 @@ typedef struct {
     void (*audit)(const char *line);
     /* one record of the audit trail: cls HANDS_RC_*, body hands_rec_json's. May be NULL. */
     void (*record)(int cls, const char *body);
+    /* Alma (below): the model job of the order being served is queued or running (llm/engine.h). May be NULL. */
+    int  (*alma_busy)(void);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
@@ -638,5 +641,83 @@ typedef struct {
 int  hands_approve_askable(const HandsReq *r);
 /* HANDS_E_PENDING: a human-mode action began; its answer comes through hands_on_done's callback (r's text is copied) */
 int  hands_call(const char *bus, const HandsReq *r, char **out, uint8_t **png, size_t *png_len, int *why);
+
+/* ---- Alma: lord-server's own Hands client (approved by the maintainer on 2026-12-03, point by point; docs/HANDS.md
+ * "Alma as a client", AGENTS.md "Alma as a Hands client") ----
+ * Alma, LordOS's built-in assistant, uses the desktop through this same file: a client with no bus connection, whose id
+ * is the reserved word HANDS_ALMA_BUS (no bus name can be it: hands_hello_token refuses it, and no connection is ever of
+ * the kind HANDS_K_ALMA). It exists only while Hands is on and not held, the person's "Let Alma use this computer" is
+ * on (the grant's switch, hands_alma_use) and an order of the person's own is being served (hands_alma_order: started
+ * right after their real click or key, never under an agent's input). Its level is the lower of the person's ceiling
+ * for Alma and `approve`. It counts as a client: the banner shows it; Stop, the panic key, a lock and turning Hands off
+ * end it, and after a stop it is held like the token (hands_hold).
+ *
+ * The model never calls anything (sdk/almahandsmodel.js reads its answer strictly into a step). A step is one of eight
+ * tool words, each exactly one existing call made as that client through hands_call: the same gate, level, exclusions,
+ * rate limits, approval prompt and audit trail as a call that came over the bus.
+ *   windows → Windows      read_window(window) → ReadWindow, interactive      find(window, query) → Find
+ *   events → Events        click(ref) → Pointer left_click at a ref           type(text) → Type
+ *   set_value(ref, value) → SetValue                                           open_app(app) → OpenApp
+ * One step at a time: a step is queued here and run by hands_tick (never inside the JavaScript call that asked for
+ * it); another one asked meanwhile is refused (HANDS_E_BUSY). At most HANDS_ALMA_STEPS steps for one order.
+ *
+ * Asked first, enforced here: a `write` step (click, type, set_value, open_app) never runs because JavaScript said
+ * so. Its first hands_alma_step only looks: the step's target goes through the gates as the call itself would, and
+ * what lord-server would act on (the window, its app and title, the control's role and name, the text or value, the app
+ * to open) becomes the card (hands_status_json "alma".card): what Alma's panel shows is read back from here, never the
+ * model's description. The step is answered refused, `approval`. The person's own press on that card
+ * (hands_alma_approve: only right after their real click, never under an agent's input) marks it, once; the next
+ * hands_alma_step with the same tool, arguments and reason, for the same order and under the same grant, consumes the
+ * mark and runs, and the gates then refuse it (`approval`) when what the action lands on is no longer the window and
+ * the control the card showed. A different step, HANDS_ALMA_MARK_MS without it, a change of the grant, a new order, Stop:
+ * the mark is gone. Hands' own approval prompt (danger at `approve`: text for a terminal) still follows. */
+#define HANDS_ALMA_BUS         "alma"
+#define HANDS_ALMA_NAME        "Alma"
+#define HANDS_ALMA_STEPS       12        /* steps for one order (sdk/almahandsmodel.js ALMA_STEPS_MAX) */
+#define HANDS_ALMA_ASKS        40        /* model jobs for one order */
+#define HANDS_ALMA_LINE        160       /* bytes of a text, a value or a query: what the approval prompt shows whole */
+#define HANDS_ALMA_APP_MAX     64
+#define HANDS_ALMA_ORDER_CHARS 1000      /* characters of the person's order */
+#define HANDS_ALMA_ORDER_BYTES 4000
+#define HANDS_ALMA_OUT_MAX     9600      /* bytes of a step's answer kept for the shell (the model reads 2400 characters) */
+#define HANDS_ALMA_PRESS_MS    5000      /* how fresh the person's own click or key must be to start an order or approve a card */
+#define HANDS_ALMA_CARD_MS     120000    /* a card waits this long for the person; then it is a no */
+#define HANDS_ALMA_MARK_MS     10000     /* an approved card's mark waits this long for its step */
+#define HANDS_ALMA_LINGER_MS   3000      /* with nothing running or waiting for this long the order is over and Alma leaves */
+enum { HANDS_AT_NONE = 0, HANDS_AT_WINDOWS, HANDS_AT_READ, HANDS_AT_FIND, HANDS_AT_EVENTS, HANDS_AT_CLICK, HANDS_AT_TYPE,
+       HANDS_AT_SETVALUE, HANDS_AT_OPENAPP, HANDS_AT_COUNT };
+typedef struct {
+    int tool;                                   /* HANDS_AT_* */
+    char window[HANDS_ID_MAX + 1], ref[16], app[HANDS_ALMA_APP_MAX + 1];
+    char text[HANDS_ALMA_LINE + 1];             /* type's text, set_value's value, find's query */
+    char why[HANDS_WHY_TEXT_MAX + 1];           /* the model's stated reason: required for a write step */
+} HandsAlmaStep;
+int  hands_alma_tool(const char *word);         /* "windows" … "open_app" → HANDS_AT_*; HANDS_AT_NONE otherwise */
+const char *hands_alma_tool_word(int tool);
+int  hands_alma_tool_call(int tool);            /* the HANDS_C_* it is; -1 */
+/* the closed shapes, checked again here whatever JavaScript checked: n (key, value) pairs must be exactly the tool's
+ * arguments (window: "" or an id; ref: ref_ and 1 to 6 digits; app: [a-z0-9][a-z0-9-]{0,63}; text, value, query: one
+ * clean line of 1 to HANDS_ALMA_LINE bytes with no space at its ends), why one clean line of at most
+ * HANDS_WHY_TEXT_MAX bytes, required for a write tool. 0 with *out filled, or -1 */
+int  hands_alma_parse(const char *tool, const char *const *keys, const char *const *vals, int n, const char *why, HandsAlmaStep *out);
+/* the grant's "Let Alma use this computer" and the grant's generation (handsgrant_applied): a change ends what Alma was
+ * doing and drops any card or mark */
+void hands_alma_use(int on, unsigned grant_gen);
+/* the order the model is being asked about (js_hands.c, before each model job). A new order starts only from the
+ * person's own input: HANDS_E_REFUSED (HANDS_WHY_NEVER) under an agent's input or without a real click or key in the
+ * last HANDS_ALMA_PRESS_MS; it ends the order before and creates the client. The same order again goes on (at most
+ * HANDS_ALMA_ASKS times). HANDS_OK, or HANDS_E_OFF, _STOPPED (held), _DENIED (the switch is off), _ARGS, _BUSY (no room
+ * for a client), _RATE */
+int  hands_alma_order(const char *text, size_t len, int *why);
+/* one step of the order being served: queued (its number in *id; its answer comes in the status, "alma".result), or
+ * refused at once: HANDS_E_OFF, _STOPPED, _DENIED (the switch is off, or no order of the person's), _BUSY (a step is
+ * queued or running), _REFUSED with HANDS_WHY_NEVER (an agent's input) or HANDS_WHY_POLICY (the order's steps are used
+ * up), _ARGS */
+int  hands_alma_step(const HandsAlmaStep *s, int *id, int *why);
+/* the person's answer to the card: yes marks it once (only right after their own click or key, never under an agent's
+ * input), no drops it. 0, -1 no such card (or it ran out), -2 not the person's own press */
+int  hands_alma_approve(int card, int yes);
+/* the answer text of the step whose result the status shows (malloc'd; NULL none) */
+char *hands_alma_out(int id);
 
 #endif

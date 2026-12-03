@@ -29,4 +29,7 @@ void js_hands_audit_ready(void);
 #include "js_err.h"
 #define HANDS_GUARD(c) do { if (hands_agent_owns_input()) return js_throw_code((c), "hands.refused", NULL); } while (0)
 
+/* Alma as a Hands client: the model job of the order being served is queued or running (HandsHost.alma_busy) */
+int  js_hands_alma_busy(void);
+
 #endif

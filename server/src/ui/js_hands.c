@@ -62,6 +62,26 @@
  *                                  numbers, app and win ids. Never a title or any text: the alphabets refuse it.
  *                                  0 recorded, 1 Hands is off, -1 refused
  *
+ *   (Alma as a Hands client, approved 2026-12-03; hands/hands.h "Alma", docs/HANDS.md "Alma as a client". The desktop's
+ *   own context only; in hands_native_guard and refused here while an agent's input is delivered. No other native
+ *   reaches Hands' gate.)
+ *   lord.hands.almaAsk(model, order, turns)  one question to the model for the person's order (llm/agent.h: the order at
+ *                                  most 1,000 characters; turns at most four of { said, data } or { said, got }; the
+ *                                  system text, the fence around data and the answer's schema are C's). A new order
+ *                                  starts Alma's client, only right after the person's own click or key; the same order
+ *                                  again goes on. → { ok: true, id } (the job: lord.sentinela.take(id)) or
+ *                                  { ok: false, kind } (Hands' closed word, or 'failed' with error: an llm.* code)
+ *   lord.hands.almaStep(tool, args, why)  one step of that order: tool one of the eight words, args exactly that tool's
+ *                                  (strings), why the model's reason (required for click, type, set_value, open_app).
+ *                                  Checked again in C and queued: → { ok: true, id }, its answer later in
+ *                                  status().alma.result; or { ok: false, kind, word } at once. A write step without the
+ *                                  person's mark answers kind 'approval' and status().alma.card says what lord-server
+ *                                  would act on
+ *   lord.hands.almaApprove(card, yes)  the person's press on that card: true marks it once for the next almaStep with
+ *                                  the same tool, arguments and reason; false drops it. The person's only: refused
+ *                                  unless their own click or key came last. → true when taken
+ *   status().alma                  { use, level, order, steps, max, step, result: null | { id, ok, kind, word, out }, card }
+ *
  * lord-server calls the shell back through __lordHands(op, json) (the tree, refs, windows, opening; sdk/hands.jsx) and
  * tells it of changes through __lordHandsEvent(json). */
 #include "js_hands.h"
@@ -74,7 +94,9 @@
 #include "../admin.h"
 #include "../secret/secfield.h"
 #include "../fsops.h"
+#include "../llm/engine.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <time.h>
 #include <string.h>
@@ -180,6 +202,22 @@ static JSValue levels_obj(JSContext *c, const HandsGrant *g) {
     return l;
 }
 
+/* status().alma.result.out: the answer text of Alma's last step (hands_alma_out), kept out of the events' status */
+static void alma_out(JSContext *c, JSValueConst st) {
+    JSValue a = JS_GetPropertyStr(c, st, "alma");
+    JSValue r = JS_IsObject(a) ? JS_GetPropertyStr(c, a, "result") : JS_UNDEFINED;
+    if (JS_IsObject(r)) {
+        JSValue idv = JS_GetPropertyStr(c, r, "id");
+        int32_t id = 0;
+        JS_ToInt32(c, &id, idv);
+        JS_FreeValue(c, idv);
+        char *o = hands_alma_out(id);
+        if (o) { JS_SetPropertyStr(c, r, "out", JS_NewString(c, o)); free(o); }
+    }
+    JS_FreeValue(c, r);
+    JS_FreeValue(c, a);
+}
+
 static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     /* the shell asks this at every start: the folder of the action log, the grant and the token is closed to lord.fs
@@ -190,6 +228,7 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
     char *j = hands_status_json();
     JSValue v = j ? JS_ParseJSON(c, j, strlen(j), "<hands>") : JS_NULL;
     free(j);
+    if (JS_IsObject(v)) alma_out(c, v);
     if (JS_IsObject(v) && !hands_qa_mode()) {
         JSValue p = JS_NewObject(c);
         JS_SetPropertyStr(c, p, "on", JS_NewBool(c, g->on && handsgrant_lockable()));
@@ -198,12 +237,14 @@ static JSValue f_status(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
         JS_SetPropertyStr(c, p, "stored", JS_NewBool(c, g->on));
         JS_SetPropertyStr(c, p, "lockable", JS_NewBool(c, handsgrant_lockable()));
         JS_SetPropertyStr(c, p, "levels", levels_obj(c, g));
+        JS_SetPropertyStr(c, p, "almaUse", JS_NewBool(c, g->alma));
         HandsGrant w;
         int left = 0;
         if (handsgrant_pending(&w, &left)) {
             JSValue q = JS_NewObject(c);
             JS_SetPropertyStr(c, q, "on", JS_NewBool(c, w.on));
             JS_SetPropertyStr(c, q, "levels", levels_obj(c, &w));
+            JS_SetPropertyStr(c, q, "almaUse", JS_NewBool(c, w.alma));
             JS_SetPropertyStr(c, q, "left", JS_NewInt32(c, left));
             JS_SetPropertyStr(c, p, "pending", q);
         } else JS_SetPropertyStr(c, p, "pending", JS_NULL);
@@ -261,7 +302,8 @@ static JSValue f_confirm(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
     if (hands_qa_mode() || argc < 4) return JS_NewInt32(c, -2);
     if (verify_id > 0) return JS_NewInt32(c, -5);       /* a password is being checked for the change shown: not now */
-    HandsGrant w = { JS_ToBool(c, argv[0]) > 0, { 0, 0, 0 } };
+    /* (2026-12-03) the fifth argument is "Let Alma use this computer"; without it the switch stays as it is */
+    HandsGrant w = { JS_ToBool(c, argv[0]) > 0, { 0, 0, 0 }, argc > 4 ? JS_ToBool(c, argv[4]) > 0 : handsgrant_get()->alma };
     static const int at[3] = { HANDS_K_OTHER, HANDS_K_CLAUDE, HANDS_K_ALMA };
     for (int i = 0; i < 3; i++) {
         const char *s = JS_IsString(argv[1 + i]) ? JS_ToCString(c, argv[1 + i]) : NULL;
@@ -356,6 +398,123 @@ static JSValue f_approve(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
     if (argc < 2 || JS_ToInt32(c, &id, argv[0])) return JS_FALSE;
     return JS_NewBool(c, hands_approve_answer(id, JS_ToBool(c, argv[1]) > 0) == 0);
+}
+
+/* ---- Alma as a Hands client (hands/hands.h "Alma") ---- */
+
+static int alma_job;                /* the model job of the order being served, 0 none */
+int js_hands_alma_busy(void) { return alma_job > 0 && llm_running(alma_job); }
+
+static JSValue alma_no(JSContext *c, int rc, int why, const char *error) {
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "ok", JS_FALSE);
+    JS_SetPropertyStr(c, o, "kind", JS_NewString(c, rc ? hands_refusal_kind(rc, why) : "failed"));
+    JS_SetPropertyStr(c, o, "word", JS_NewString(c, rc == HANDS_E_REFUSED ? hands_why_word(why) : rc ? hands_result_word(rc) : "failed"));
+    if (error) JS_SetPropertyStr(c, o, "error", JS_NewString(c, error));
+    return o;
+}
+static JSValue alma_yes(JSContext *c, int id) {
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "ok", JS_TRUE);
+    JS_SetPropertyStr(c, o, "id", JS_NewInt32(c, id));
+    return o;
+}
+/* a primitive string of at most max bytes with no NUL inside (malloc'd), or NULL */
+static char *alma_str(JSContext *c, JSValueConst v, size_t max) {
+    if (!JS_IsString(v)) return NULL;
+    size_t n = 0;
+    const char *s = JS_ToCStringLen(c, &n, v);
+    char *o = s && n <= max && strlen(s) == n ? strdup(s) : NULL;
+    if (s) JS_FreeCString(c, s);
+    return o;
+}
+
+static JSValue f_alma_ask(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 3 || !JS_IsArray(c, argv[2])) return alma_no(c, HANDS_E_ARGS, 0, NULL);
+    char *model = alma_str(c, argv[0], 48), *order = alma_str(c, argv[1], LLM_AGENT_ORDER_BYTES);
+    char *said[LLM_AGENT_TURNS] = { 0 }, *got[LLM_AGENT_TURNS] = { 0 }, *data[LLM_AGENT_TURNS] = { 0 };
+    LlmTurn turns[LLM_AGENT_TURNS];
+    int n = 0, bad = !model || !order;
+    JSValue lv = JS_GetPropertyStr(c, argv[2], "length");
+    int32_t len = 0;
+    JS_ToInt32(c, &len, lv);
+    JS_FreeValue(c, lv);
+    if (len < 0 || len > LLM_AGENT_TURNS) bad = 1;
+    for (; !bad && n < len; n++) {
+        JSValue e = JS_GetPropertyUint32(c, argv[2], (uint32_t)n);
+        JSValue vs = JS_GetPropertyStr(c, e, "said"), vg = JS_GetPropertyStr(c, e, "got"), vd = JS_GetPropertyStr(c, e, "data");
+        said[n] = alma_str(c, vs, LLM_AGENT_SAID_MAX);
+        if (JS_IsString(vd)) data[n] = alma_str(c, vd, LLM_AGENT_DATA_BYTES);
+        else got[n] = alma_str(c, vg, 64);
+        if (!said[n] || (!data[n] && !got[n])) bad = 1;
+        turns[n].said = said[n]; turns[n].got = got[n]; turns[n].data = data[n];
+        JS_FreeValue(c, vs); JS_FreeValue(c, vg); JS_FreeValue(c, vd); JS_FreeValue(c, e);
+        if (bad) { n++; break; }
+    }
+    JSValue out;
+    int why = 0, rc = bad ? HANDS_E_ARGS : hands_alma_order(order, strlen(order), &why);
+    if (rc) out = alma_no(c, rc, why, NULL);
+    else {
+        /* the acting tools are offered to the model only when Alma's level lets it act at all */
+        int lvl = hands_level_ceiling(HANDS_K_ALMA);
+        int id = llm_submit_agent(model, order, turns, n, lvl >= HANDS_L_SAFE);
+        if (id < 0) out = alma_no(c, 0, 0, errno == EBUSY ? "llm.busy" : "sys.badArgument");
+        else { alma_job = id; out = alma_yes(c, id); }
+    }
+    for (int i = 0; i < LLM_AGENT_TURNS; i++) { free(said[i]); free(got[i]); free(data[i]); }
+    free(model);
+    free(order);
+    return out;
+}
+
+static JSValue f_alma_step(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 2 || !JS_IsString(argv[0])) return alma_no(c, HANDS_E_ARGS, 0, NULL);
+    char *tool = alma_str(c, argv[0], 16), *why = argc > 2 && JS_IsString(argv[2]) ? alma_str(c, argv[2], HANDS_WHY_TEXT_MAX) : NULL;
+    char *keys[3] = { 0 }, *vals[3] = { 0 };
+    int n = 0, bad = !tool || (argc > 2 && JS_IsString(argv[2]) && !why);
+    /* the arguments: an object's own keys, each a string; one too many, or anything that is not a string, is refused */
+    if (JS_IsObject(argv[1]) && !JS_IsArray(c, argv[1])) {
+        JSPropertyEnum *tab = NULL;
+        uint32_t cnt = 0;
+        if (JS_GetOwnPropertyNames(c, &tab, &cnt, argv[1], JS_GPN_STRING_MASK | JS_GPN_SYMBOL_MASK)) bad = 1;
+        else {
+            if (cnt > 2) bad = 1;
+            for (uint32_t i = 0; !bad && i < cnt; i++) {
+                JSValue kv = JS_AtomToString(c, tab[i].atom), vv = JS_GetProperty(c, argv[1], tab[i].atom);
+                keys[n] = alma_str(c, kv, 16);
+                vals[n] = alma_str(c, vv, HANDS_ALMA_LINE);
+                if (!keys[n] || !vals[n]) bad = 1;
+                n++;
+                JS_FreeValue(c, kv);
+                JS_FreeValue(c, vv);
+            }
+            for (uint32_t i = 0; i < cnt; i++) JS_FreeAtom(c, tab[i].atom);
+            js_free(c, tab);
+        }
+    } else if (!JS_IsUndefined(argv[1]) && !JS_IsNull(argv[1])) bad = 1;
+    HandsAlmaStep s;
+    JSValue out;
+    if (bad || hands_alma_parse(tool, (const char *const *)keys, (const char *const *)vals, n, why, &s)) out = alma_no(c, HANDS_E_ARGS, 0, NULL);
+    else {
+        int id = 0, w = 0, rc = hands_alma_step(&s, &id, &w);
+        out = rc ? alma_no(c, rc, w, NULL) : alma_yes(c, id);
+    }
+    for (int i = 0; i < 3; i++) { free(keys[i]); free(vals[i]); }
+    free(tool);
+    free(why);
+    return out;
+}
+
+static JSValue f_alma_approve(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int32_t id = 0;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    if (argc < 1 || JS_ToInt32(c, &id, argv[0])) return JS_FALSE;
+    return JS_NewBool(c, hands_alma_approve(id, argc < 2 || JS_ToBool(c, argv[1]) > 0) == 0);
 }
 
 static JSValue f_log(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -553,6 +712,9 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("confirmPassword", 1, f_confirm_password),
     JS_CFUNC_DEF("unhold", 0, f_unhold),
     JS_CFUNC_DEF("approve", 2, f_approve),
+    JS_CFUNC_DEF("almaAsk", 3, f_alma_ask),
+    JS_CFUNC_DEF("almaStep", 3, f_alma_step),
+    JS_CFUNC_DEF("almaApprove", 2, f_alma_approve),
     JS_CFUNC_DEF("log", 0, f_log),
     JS_CFUNC_DEF("auditRead", 6, f_audit_read),
     JS_CFUNC_DEF("auditInfo", 0, f_audit_info),
