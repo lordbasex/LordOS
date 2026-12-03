@@ -585,6 +585,7 @@
   "dock.menubar.order": "ลำดับของรายการ",
   "dock.menubar.orderHint": "ตัวบ่งชี้ความเป็นส่วนตัว การตั้งค่าด่วน และนาฬิกาจะอยู่ที่เดิมเสมอ",
   "dock.menubar.orderReset": "รีเซ็ตลำดับ",
+  "dock.menubar.trayItem": "ไอคอนแอป",
   "dock.cc.title": "ศูนย์ควบคุม",
   "dock.cc.footer": "โหมดมืด ความโปร่งใส เสียง สีเน้น และภาพพื้นหลังจะอยู่เสมอ",
   "dock.windows.title": "แถบชื่อเรื่อง",

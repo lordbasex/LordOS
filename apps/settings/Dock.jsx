@@ -15,7 +15,7 @@ import {
   View, Text, Button, useTheme, useLocale, useSettings, Toggle, Slider, Segmented, dockPrefs, dockHideSettings, DOCK_HIDE_MODES, DOCK_SIZE_MIN, DOCK_SIZE_MAX, DOCK_MAGNIFY_MAX, dock, themes,
   spacing, typeScale, menuBarPrefs, menuBarPatch, cleanerItemShown, getApp, menuBarEveryDisplay,
   themeSupports, themeHides, useStore, statusItems, shownStatusIds, savedBarOrder, barOrder, barOrderMove, barOrderReset,
-  barLookPrefs, barLookPatch, BAR_TEXT_TONES, appName, ToolbarButton,
+  barLookPrefs, barLookPatch, BAR_TEXT_TONES, appName, ToolbarButton, useTrayItems, trayNames,
 } from '@lordos/sdk';
 import { useState } from 'react';
 import { Stack, Section, SettingRow, Actions, Note } from './ui.jsx';
@@ -178,11 +178,14 @@ function BarOrderSection({ builtIn }) {
   const first = builtIn.filter((x) => x === 'keyboard'), last = builtIn.filter((x) => x !== 'keyboard');
   const known = [...first, ...status, ...last].filter((id) => on[id] !== false);
   const ids = barOrder(known, savedBarOrder(s));
+  const tray = useTrayItems();
   if (ids.length < 2) return null;
+  // an app's tray item by its title (or its tooltip), never the number lord-server gave it; "App icon" when it has none
+  const trayOf = trayNames(ids.filter((id) => id.startsWith('tray:')).map((id) => id.slice(5)), tray, tr('settings.dock.menubar.trayItem'));
   const name = (id) => {
     if (id.startsWith('app:')) return appName(getApp(id.slice(4))) || id.slice(4);
     if (id.startsWith('machines:')) return appName(getApp('machines')) || id;
-    if (id.startsWith('tray:')) return id.slice(5);
+    if (id.startsWith('tray:')) return trayOf[id.slice(5)];
     if (id === 'cloud') return tr('settings.section.cloud');
     if (id === 'clock') return tr('clock.tab.alarms');
     return tr(`settings.dock.menubar.${id}`);

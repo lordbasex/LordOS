@@ -592,6 +592,7 @@
   "dock.menubar.order": "Orden de los elementos",
   "dock.menubar.orderHint": "Los indicadores de privacidad, los ajustes rápidos y el reloj siempre conservan su lugar.",
   "dock.menubar.orderReset": "Restablecer orden",
+  "dock.menubar.trayItem": "Icono de aplicación",
   "dock.cc.title": "Centro de control",
   "dock.cc.footer": "El modo oscuro, la transparencia, el sonido, el color de acento y el fondo de pantalla quedan siempre.",
   "dock.windows.title": "Barras de título",

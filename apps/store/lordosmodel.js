@@ -59,6 +59,24 @@ export function isInstalled(a, probe) {
 }
 export const installedItems = (items, probe) => (items || []).filter((a) => isInstalled(a, probe));
 
+// Apps LordOS → Installed, one row per app (ws216 QA: the column said "Installed 8" over "All 7" with seven things
+// installed). An optional LordOS app (Machines, Databases) is an entry of the shop whose package brings a packaged
+// .lpk app with the same id as the entry (kind deb) opens: one thing, which was listed and counted twice. owned: the installed
+// entries, each with its packaged app (`pkg`, for its trust and "Modified by you" under the row) when it has one; rest:
+// the installed .lpk apps that are no entry's; count: owned + rest, the number the second column shows.
+// isIn(a): the entry is installed; packages: the installed .lpk apps ([{ id }]).
+export function installedSplit(items, isIn, packages) {
+  const list = Array.isArray(packages) ? packages.filter((p) => p && typeof p.id === 'string') : [];
+  const taken = new Set();
+  const owned = (items || []).filter((a) => isIn(a)).map((a) => {
+    const pkg = a.kind === 'deb' && a.open && a.open.app ? list.find((p) => p.id === a.open.app && !taken.has(p.id)) || null : null;
+    if (pkg) taken.add(pkg.id);
+    return { item: a, pkg };
+  });
+  const rest = list.filter((p) => !taken.has(p.id));
+  return { owned, rest, count: owned.length + rest.length };
+}
+
 // The card's action: Open (installed, with somewhere to open), View (installed, nothing to open: its page has Remove),
 // Get (not installed).
 export const actionOf = (a, installed) => (installed ? (a && a.open ? 'open' : 'view') : 'get');

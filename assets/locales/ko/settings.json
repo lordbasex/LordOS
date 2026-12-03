@@ -585,6 +585,7 @@
   "dock.menubar.order": "항목 순서",
   "dock.menubar.orderHint": "개인정보 표시기, 빠른 설정, 시계는 항상 제자리를 지킵니다.",
   "dock.menubar.orderReset": "순서 재설정",
+  "dock.menubar.trayItem": "앱 아이콘",
   "dock.cc.title": "제어 센터",
   "dock.cc.footer": "다크 모드, 투명도, 사운드, 강조 색상, 배경화면은 항상 표시됩니다.",
   "dock.windows.title": "제목 막대",

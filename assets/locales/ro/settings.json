@@ -599,6 +599,7 @@
   "dock.menubar.order": "Ordinea elementelor",
   "dock.menubar.orderHint": "Indicatorii de confidențialitate, setările rapide și ceasul își păstrează mereu locul.",
   "dock.menubar.orderReset": "Resetează ordinea",
+  "dock.menubar.trayItem": "Pictogramă de aplicație",
   "dock.cc.title": "Centru de control",
   "dock.cc.footer": "Modul întunecat, transparența, sunetul, culoarea de accent și imaginea de fundal rămân mereu.",
   "dock.windows.title": "Bare de titlu",

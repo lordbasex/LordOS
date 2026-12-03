@@ -592,6 +592,7 @@
   "dock.menubar.order": "Kohteiden järjestys",
   "dock.menubar.orderHint": "Tietosuojan ilmaisimet, pika-asetukset ja kello pysyvät aina paikoillaan.",
   "dock.menubar.orderReset": "Palauta järjestys",
+  "dock.menubar.trayItem": "Sovelluskuvake",
   "dock.cc.title": "Ohjauskeskus",
   "dock.cc.footer": "Tumma tila, läpinäkyvyys, ääni, korostusväri ja taustakuva pysyvät aina.",
   "dock.windows.title": "Otsikkopalkit",

@@ -191,7 +191,9 @@ const char *mcp_error_text(const char *error, const char *word, char *buf, size_
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "obscured"))
         snprintf(buf, n, "Refused (obscured): something covers that control (a sheet, a menu, another window). Nothing was pressed. Read the window again and deal with what is on top first.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "app-settling"))
-        snprintf(buf, n, "Refused (app-settling): the app hasn't finished taking your last action yet. Take a screenshot and try again in a moment.");
+        snprintf(buf, n, "Refused (app-settling): the app or its window isn't settled yet (it hasn't finished taking your last action, or the window is there but not drawn yet). Nothing was done. Wait a moment and try again.");
+    else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "not-editable"))
+        snprintf(buf, n, "Refused (not-editable): this control has no value an agent can set this way (it isn't a field, a switch, a list or a slider, the value doesn't fit it, or it is busy). Nothing was changed. Click it instead, or read the window again.");
     else if (!strcmp(e, HANDS_ERR_REFUSED) && !strcmp(w, "hidden-from-agent"))
         snprintf(buf, n, "Refused (hidden-from-agent): a person-only surface. Call handoff (with grant: true if you need to prepare that window; for a person-only app or Settings page you can't open, with app: and grant: true, so the person's press opens it and lends it to you) instead of giving up.");
     else if (!strcmp(e, HANDS_ERR_REFUSED)) snprintf(buf, n, "Refused (%s): LordOS never lets an agent reach that place or field.", w[0] ? w : "refused");

@@ -56,7 +56,8 @@ export function Launchpad({ t, apps, onOpen, onClose, area = { x: 0, y: 0, w: sc
                 onContextMenu={(e) => { e.stopPropagation(); setCtx({ app: a, x: e.x, y: e.y }); }}
                 style={{ width: CELL, alignItems: 'center', gap: 10 }}>
                 <a.Icon size={ICON} />
-                <Text style={{ fontSize: 13, fontWeight: 500, color: '#fff', whiteSpace: 'nowrap', maxWidth: CELL - 10, overflow: 'hidden' }}>{appName(a)}</Text>
+                {/* a name wider than its cell ends with "…" instead of being cut mid-letter ("Información del sist") */}
+                <Text style={{ fontSize: 13, fontWeight: 500, color: '#fff', whiteSpace: 'nowrap', maxWidth: CELL - 10, overflow: 'hidden', textOverflow: 'ellipsis' }}>{appName(a)}</Text>
               </View>
             ))}
           </View>

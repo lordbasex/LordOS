@@ -40,7 +40,7 @@
 #  10 also: the violet pill stays during the turn (waiting), above the card;
 #  13. the banner's eye: the person's press hides the agent's idle cursor; the agent's next action shows it again;
 #   5 also saves a screenshot and a zoom (computer save): full resolution in ~/Pictures/LordOS QA, the same black areas.
-#  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail, a "linux" window to the agent) takes
+#  14. (ws187 QA) an isolated app's handsDeny surface: Mail (lord-server --app mail: window linux#N, app "mail", kind package) takes
 #      the agent's click and typing in its search field; its Add Account sheet (handsDeny) then refuses a click on it and
 #      typing (hidden-from-agent), as a session window's would; typing right after the click that opened it is refused
 #      too (the app says its boxes again after the agent's input, before the next action).
@@ -1230,7 +1230,7 @@ def isolated_deny():
         a.text('open_app', app='mail')
         win = None
         for _ in range(40):
-            m = re.search(r'\{"id":"(linux#\d+)","app":"linux","title":"Mail"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
+            m = re.search(r'\{"id":"(linux#\d+)","app":"mail","title":"Mail"[^}]*"x":(-?\d+),"y":(-?\d+),"w":(\d+),"h":(\d+)', a.text('windows_context'))
             if m:
                 win = m
                 break
@@ -1288,7 +1288,7 @@ def isolated_tree():
         a.text('open_app', app='mail')
         win = None
         for _ in range(40):
-            m = re.search(r'\{"id":"(linux#\d+)","app":"linux","title":"Mail"', a.text('windows_context'))
+            m = re.search(r'\{"id":"(linux#\d+)","app":"mail","title":"Mail"', a.text('windows_context'))
             if m:
                 win = m.group(1)
                 break

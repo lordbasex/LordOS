@@ -620,6 +620,7 @@
   "dock.menubar.order": "ترتيب العناصر",
   "dock.menubar.orderHint": "مؤشرات الخصوصية والإعدادات السريعة والساعة تحتفظ دائمًا بمكانها.",
   "dock.menubar.orderReset": "إعادة تعيين الترتيب",
+  "dock.menubar.trayItem": "أيقونة تطبيق",
   "dock.cc.title": "مركز التحكم",
   "dock.cc.footer": "يبقى دائمًا الوضع الداكن والشفافية والصوت ولون التمييز والخلفية.",
   "dock.windows.title": "أشرطة العنوان",

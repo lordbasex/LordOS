@@ -287,6 +287,7 @@ EOF
     if have node; then run "logfile-test (sdk/logfile.js)" node tests/logfile_test.mjs; fi
     if have node; then run "browserframe-notes-test (sdk/browserframe.js, #222)" node tests/browserframe_notes_test.mjs; fi
     if have node; then run "menubar-model-test (sdk/menubarmodel.js, sdk/ticker.js)" node tests/menubar_model_test.mjs; fi
+    if have node; then run "app-menus-model-test (sdk/appmenusmodel.js: the menu bar is told only when an app's menus changed)" node tests/app_menus_model_test.mjs; fi
     if have node; then run "themes-sync-test (tools/themes-sync.mjs: themes/<id> is the pinned LordOS-themes commit)" node tests/themes_sync_test.mjs; fi
     if have node; then run "codesig-pkgs-test (lordos-themes: codesig.c's package table = tools/code-manifest.mjs, no overlap)" node tests/codesig_pkgs_test.mjs; fi
     sh tests/sign_code_test.sh >"$T/out" 2>&1

@@ -585,6 +585,7 @@
   "dock.menubar.order": "Urutan item",
   "dock.menubar.orderHint": "Indikator privasi, pengaturan cepat, dan jam selalu tetap di tempatnya.",
   "dock.menubar.orderReset": "Atur ulang urutan",
+  "dock.menubar.trayItem": "Ikon aplikasi",
   "dock.cc.title": "Pusat Kontrol",
   "dock.cc.footer": "Mode gelap, transparansi, suara, warna aksen, dan wallpaper selalu ada.",
   "dock.windows.title": "Bilah judul",

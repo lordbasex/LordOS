@@ -13,6 +13,7 @@ import { webWindowTitles, profileHex } from './webappsmodel.js';
 import { SNAP_ZONES, snapRect, zoneAt, snapNext, dwellZone, SNAP_DWELL_MS, snapAllowed } from './snap.js';
 import { protectOnOpen, protectOnReopen, protectPatch } from './protectmodel.js';
 import { settings } from './settings.js';
+import { stableMenus, appMenuPlan, appMenuWire } from './appmenusmodel.js';
 import { packAppIcon } from './appskins.jsx';
 import { FIRST_DESKTOP, onDesktop, visibleOn, mountedOn, focusedOn, keyboardWindow, windowHidden, addDesktop, removeDesktop, withName, moveDesktopTo, cleanLayer, outOfSight } from './desktopmodel.js';
 
@@ -164,6 +165,7 @@ export function keepWindowsInWorkAreas() {
 }
 // Menus of each window: id → [{ label, items: [{ label, hint, onClick, disabled, checked } | '-'] }]
 export const appMenus = createStore({});
+const menuRecs = new Map();          // window id → what its menu bar entry is made from (appmenusmodel.js stableMenus)
 
 // chrome: what the theme's frame adds around the content (borders and title bar), { w, h, menu }, or a function that
 // returns it now (the title bar's height follows Settings → Appearance → Window options → Window buttons, windowbuttons.js);
@@ -450,6 +452,7 @@ export const wm = {
       return false;
     }
     guards.delete(id);
+    menuRecs.delete(id);
     appMenus.set((m) => { if (!(id in m)) return m; const n = { ...m }; delete n[id]; return n; });
     windows.set((ws) => ws.filter((w) => w.id !== id));
     return true;
@@ -542,7 +545,11 @@ export const wm = {
     // In an isolated app (lord-server --app) the menus go to the system menu bar through the
     // broker: they are serialized (no onClick, with an id per item) and clicks come back as an event.
     if (typeof lord !== 'undefined' && typeof lord.appId === 'string') { sendAppMenus(menus); return; }   // only in the app process
-    appMenus.set((m) => ({ ...m, [id]: menus }));
+    // told to the menu bar only when what it draws changed; a click still runs the app's newest handler
+    // (appmenusmodel.js stableMenus)
+    const r = stableMenus(menuRecs.get(id), menus);
+    if (r.rec) menuRecs.set(id, r.rec); else menuRecs.delete(id);
+    if (r.changed || !(id in appMenus.get())) appMenus.set((m) => ({ ...m, [id]: r.shown }));
   },
   get: (id) => windows.get().find((w) => w.id === id) || null,
   // The window in front of the showing desktop.
@@ -686,19 +693,19 @@ export function useWindowsOutOfSight(ids) {
 // ---- menus of an isolated app: serialize to the broker and receive the clicks ----
 const appMenuHandlers = new Map();
 let appMenuSeq = 1;
+// The ids of the last send stay while what the menu bar shows is the same (appmenusmodel.js appMenuPlan): the handlers
+// are replaced by the newest ones under the same ids, and neither the broker nor the shell hears of it. An app that
+// gives its menus on every render (Mail) made the session's menu bars draw again each time (ws216 QA, bug L).
+let appMenuKey = null, appMenuIds = [];
 function sendAppMenus(menus) {
+  const plan = appMenuPlan(menus);
+  const same = plan.key === appMenuKey && appMenuIds.length === plan.slots.length;
+  if (!same) appMenuIds = plan.slots.map(() => `m${appMenuSeq++}`);
   appMenuHandlers.clear();
-  const ser = (menus || []).map((g) => ({
-    label: g.label,
-    items: (g.items || []).map((it) => {
-      if (it === '-' || it == null) return '-';
-      const mid = `m${appMenuSeq++}`;
-      if (typeof it.onClick === 'function') appMenuHandlers.set(mid, it.onClick);
-      const sub = it.submenu ? it.submenu.map((s) => (s === '-' ? '-' : (() => { const sid = `m${appMenuSeq++}`; if (s.onClick) appMenuHandlers.set(sid, s.onClick); return { label: s.label, hint: s.hint, disabled: !!s.disabled, checked: !!s.checked, id: sid }; })())) : undefined;
-      return { label: it.label, hint: it.hint, disabled: !!it.disabled, checked: !!it.checked, id: mid, submenu: sub };
-    }),
-  }));
-  try { lord.broker.menus(JSON.stringify(ser)); } catch (e) { /* server without broker */ }
+  plan.slots.forEach((fn, i) => { if (fn) appMenuHandlers.set(appMenuIds[i], fn); });
+  if (same) return;
+  appMenuKey = plan.key;
+  try { lord.broker.menus(JSON.stringify(appMenuWire(plan.ser, (i) => appMenuIds[i]))); } catch (e) { appMenuKey = null; /* server without broker: tried again next time */ }
 }
 // Called by the app host when the user picks an item in the system menu bar.
 export function appMenuClick(itemId) { const fn = appMenuHandlers.get(itemId); if (fn) try { fn(); } catch (e) { console.error('menu:', e); } }

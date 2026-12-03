@@ -592,6 +592,7 @@
   "dock.menubar.order": "Objektens ordning",
   "dock.menubar.orderHint": "Integritetsindikatorerna, snabbinställningarna och klockan behåller alltid sin plats.",
   "dock.menubar.orderReset": "Återställ ordning",
+  "dock.menubar.trayItem": "Appikon",
   "dock.cc.title": "Kontrollcenter",
   "dock.cc.footer": "Mörkt läge, transparens, ljud, accentfärgen och bakgrundsbilden finns alltid kvar.",
   "dock.windows.title": "Namnlister",

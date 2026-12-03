@@ -18,7 +18,7 @@ import { isMine, isSettings, installedFilters, filterInstalled, filterOk, system
 import { DebianSettings, LordOSSettings, refreshLists } from './sectionsettings.js';
 import { FilterChips, OriginChips, OriginColumn } from './origincol.js';
 import { NativeDetail, NativeResults, NativeShop, nativeHits, nativeItem, nativeRows, openNative, useNative } from './lordospages.js';
-import { nameKey, nativeCats } from './lordosmodel.js';
+import { nameKey, nativeCats, installedSplit } from './lordosmodel.js';
 import { EndsContext, MoreButton, makeEnds, usePaged } from './endless.js';
 import { WebAppsPage, WebCategory, WebDiscover, WebInstalled, WebResults, WebSettings, webCatalog, webHits, webCategoryCounts } from './webapps.js';
 import { WebAppDetail } from './webdetail.js';
@@ -213,15 +213,19 @@ function LordOSInstalled({ query, onOpen, go }) {
   const { items, installed } = useNative();
   const [msg, setMsg] = useState(null);
   const [asking, setAsking] = useState(null);       // Remove asks first (ConfirmRemove)
+  // one row per app: an optional LordOS app's packaged .lpk goes under its own entry's row (lordosmodel.js installedSplit)
+  const split = installedSplit(items, (a) => installed.has(a.id), list);
+  const pkgOf = new Map(split.owned.filter((x) => x.pkg).map((x) => [x.item.id, x.pkg]));
   const rows = nativeRows(items, installed).filter((a) => matches(query, [a.name, a.native.id, a.native.package], [a.comment]));
-  const shown = list.filter((p) => matches(query, [p.name, p.id], [p.description]));
+  const shown = split.rest.filter((p) => matches(query, [p.name, p.id], [p.description]));
   return (
     <View>
       <debian.Progress />
       <Message msg={msg} />
       <List title={tr('store.lordos.catalogTitle')} count={rows.length || null} empty={tr('store.lordos.noneNative')}>
         {rows.map((a) => (
-          <AppRow key={a.id} icon={<a.Icon size={40} />} name={a.name} detail={a.comment} extra={tr('store.kind.native')}>
+          <AppRow key={a.id} icon={<a.Icon size={40} />} name={a.name} detail={a.comment} extra={tr('store.kind.native')}
+            below={pkgOf.get(a.native.id) ? <PkgManage pkg={pkgOf.get(a.native.id)} onMsg={setMsg} /> : undefined}>
             <Button small label={tr('store.ai.view')} onClick={() => onOpen(a.native.id)} />
             {a.native.open ? <Button small label={tr('store.open')} onClick={() => openNative(a.native, go)} /> : null}
           </AppRow>
@@ -458,8 +462,10 @@ export default function Store() {
   const webInstalled = useWebApps().length;
   const allApps = useLauncherApps({ all: true });
   const debInstalled = useMemo(() => allApps.filter((a) => systemOf(a) === 'debian').length, [allApps]);
-  const lpkInstalled = useStore(packageList).length;
-  const mineCount = src === 'flathub' ? fhInstalled : src === 'web' ? webInstalled : src === 'debian' ? debInstalled : src === 'lordos' ? nat.installed.size + lpkInstalled : 0;
+  // LordOS's: the rows its Installed page lists (an optional app and its packaged .lpk are one: lordosmodel.js installedSplit)
+  const lpkList = useStore(packageList);
+  const lordosInstalled = useMemo(() => installedSplit(nat.items, (a) => nat.installed.has(a.id), lpkList).count, [nat.items, nat.installed, lpkList]);
+  const mineCount = src === 'flathub' ? fhInstalled : src === 'web' ? webInstalled : src === 'debian' ? debInstalled : src === 'lordos' ? lordosInstalled : 0;
   const remember = () => { if (!app) listAt.current = { key: listKey, y: scroll.current?.offset() || 0 }; };
   const openDeb = (name) => { remember(); setApp({ name, ai: false }); };
   const openAi = (name) => { remember(); setApp({ name, ai: true }); };

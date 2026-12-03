@@ -1,7 +1,7 @@
 // hands_model_test.mjs — Hands' reader (sdk/handsmodel.js, docs/HANDS.md): the UI tree as text with ref_N ids. Refs stay
 // the same for a node while it lives; a password's value, a protected node's text, a handsDeny node and the system band
 // never come out; find; the windows list and the allowlist; and the prompt's texts claim nothing is verified.
-import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS } from '../../sdk/handsmodel.js';
+import { serializeTree, findNodes, makeRefs, roleOf, windowsList, matchApp, filterLog, allowed, clean, blackoutNodes, optionIndex, unionBox, reachUp, lendTarget, setOpen, openLevel, describeTarget, codeWindowKind, TYPED_SAFE_LINUX_IDS, shownApp, isolatedAppOf, windowKind, runningIsolated, unframedWindow, setterError, appOfWindow } from '../../sdk/handsmodel.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -350,6 +350,35 @@ yes('the prompt says a program of the account asked', /program running on your a
   eq('peer: unknown parts', peerOf('program=lordos-mcp parent=- tty=-'), { program: 'lordos-mcp', parent: '', tty: '' });
   eq('peer: nothing else comes through', peerOf('program=<b>x parent=a"b tty=pts/3 extra=1 program'), { program: '', parent: '', tty: 'pts/3' });
   eq('peer: none', peerOf(undefined), { program: '', parent: '', tty: '' });
+}
+
+// (ws216 QA, bug O) an isolated LordOS app's window is named by its real app id and kind 'package'; its id stays linux#N;
+// a Linux or X11 app's window is named exactly as before, and the rules (appOfWindow, codeWindowKind) read what they read
+{
+  const mail = { id: 'linux#6', app: 'linux', title: 'Mail', args: { surface: 6, appId: 'mail', pkg: true }, x: 10, y: 20, w: 900, h: 600 };
+  const fox = { id: 'linux#7', app: 'linux', title: 'Firefox', args: { surface: 7, appId: 'firefox' }, x: 0, y: 0, w: 5, h: 5 };
+  const xterm = { id: 'linux#8', app: 'linux', title: 'xterm', args: { surface: 8, appId: 'xterm', x11: true }, x: 0, y: 0, w: 5, h: 5 };
+  const anon = { id: 'linux#9', app: 'linux', args: { surface: 9, appId: '' }, x: 0, y: 0, w: 5, h: 5 };
+  const notes = { id: 'notes', app: 'notes', title: 'Notes', x: 0, y: 0, w: 5, h: 5 };
+  const isPkg = (id) => id === 'someapp';
+  const l = windowsList([mail, fox, xterm, anon, notes, { id: 'someapp', app: 'someapp', x: 0, y: 0, w: 1, h: 1 }], { focusedId: 'linux#6', kindOf: (w) => windowKind(w, isPkg) });
+  eq('windows: an isolated app by its own id, kind package, the window id unchanged', [l[0].id, l[0].app, l[0].kind, l[0].title, l[0].focused], ['linux#6', 'mail', 'package', 'Mail', true]);
+  eq('windows: a Linux, an X11 and an unnamed app exactly as before', l.slice(1, 4).map((w) => [w.id, w.app, w.kind]), [['linux#7', 'linux', 'linux'], ['linux#8', 'linux', 'linux'], ['linux#9', 'linux', 'linux']]);
+  eq('windows: native and a package\'s native window as before', l.slice(4).map((w) => [w.app, w.kind]), [['notes', 'native'], ['someapp', 'package']]);
+  eq('the rules still key on the window manager\'s word', [appOfWindow(mail), appOfWindow(fox)], ['linux', 'linux']);
+  eq('the terminal and typed-text rule is untouched', [codeWindowKind(mail), codeWindowKind(fox), codeWindowKind(xterm), codeWindowKind(anon), codeWindowKind({ id: 'linux#3', args: { surface: 3, appId: 'code' } })], ['', '', 'linux', 'linux', 'linux']);
+  eq('an app id that is no id is not a name', [isolatedAppOf({ id: 'linux#1', args: { surface: 1, pkg: true, appId: 'a b\n' } }), isolatedAppOf({ id: 'linux#1', args: { surface: 1, pkg: true, appId: 7 } }), isolatedAppOf({ id: 'mail', args: { pkg: true, appId: 'mail' } }), isolatedAppOf(null)], ['', '', '', '']);
+  // under an allowlist the name stays the word the allowlist matched: listed for "linux", never for "mail"
+  eq('allowlist: matched and named by the same word', [windowsList([mail, notes], { allow: ['linux'] }).map((w) => [w.id, w.app, w.kind]), windowsList([mail, notes], { allow: ['mail'] }).length, shownApp(mail, ['linux']), shownApp(mail, []), shownApp(mail)],
+    [[['linux#6', 'linux', 'native']], 0, 'linux', 'mail', 'mail']);
+  // (bug M) open_app on a running isolated app: its window; a window listed but not drawn yet is settling
+  eq('running: the app\'s last window, by its id only', [runningIsolated([mail, fox, { ...mail, id: 'linux#12' }], 'mail')?.id, runningIsolated([mail, fox], 'firefox'), runningIsolated([fox, notes], 'mail'), runningIsolated(null, 'mail')], ['linux#12', null, null, null]);
+  eq('a listed window with no frame yet: settling when it should show; gone when minimized, hidden or unknown',
+    [unframedWindow(mail, true), unframedWindow({ ...mail, minimized: true }, true), unframedWindow(mail, false), unframedWindow(null, true)], ['app-settling', 'not-found', 'not-found', 'not-found']);
+  // (bug B) a setter that threw: the agent's refusal is the person's step, anything else is "no value to set"
+  const refused = Object.assign(new Error('refused'), { code: 'hands.refused' });
+  eq('a setter refused to the agent\'s input is person-only, any other error not-editable',
+    [setterError(refused), setterError(new Error('x')), setterError(null), setterError('hands.refused'), setterError({ get code() { return 'hands.refused'; } })], ['person-only', 'not-editable', 'not-editable', 'not-editable', 'not-editable']);
 }
 
 console.log(`hands-model-test: ${pass} passed, ${fail} failed`);

@@ -585,6 +585,7 @@
   "dock.menubar.order": "項目順序",
   "dock.menubar.orderHint": "隱私指示器、快速設定和時鐘一律保持原位。",
   "dock.menubar.orderReset": "重設順序",
+  "dock.menubar.trayItem": "應用程式圖示",
   "dock.cc.title": "控制中心",
   "dock.cc.footer": "深色模式、透明效果、聲音、強調色和背景圖片會一直保留。",
   "dock.windows.title": "標題列",

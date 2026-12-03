@@ -592,6 +592,7 @@
   "dock.menubar.order": "ترتیب موارد",
   "dock.menubar.orderHint": "نشانگرهای حریم خصوصی، تنظیمات سریع و ساعت همیشه سر جای خود می‌مانند.",
   "dock.menubar.orderReset": "بازنشانی ترتیب",
+  "dock.menubar.trayItem": "نماد برنامه",
   "dock.cc.title": "مرکز کنترل",
   "dock.cc.footer": "حالت تیره، شفافیت، صدا، رنگ تأکید و تصویر زمینه همیشه می‌مانند.",
   "dock.windows.title": "نوارهای عنوان",

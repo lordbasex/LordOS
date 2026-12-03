@@ -1530,6 +1530,8 @@ static int app_error(const char *e, int *why) {
         { "stale-ref", HANDS_WHY_STALE }, { "obscured", HANDS_WHY_OBSCURED }, { "hidden-from-agent", HANDS_WHY_DENIED_NODE },
         { "password", HANDS_WHY_PASSWORD }, { "final-action", HANDS_WHY_FINAL }, { "not-editable", HANDS_WHY_NOT_EDITABLE },
         { "no-window", HANDS_WHY_STALE },
+        /* the control's own setter made a call that is refused to an agent's input (hands.refused), as its click would */
+        { "person-only", HANDS_WHY_NEVER },
     };
     for (size_t i = 0; i < sizeof MAP / sizeof MAP[0]; i++) if (!strcmp(e, MAP[i].word)) { *why = MAP[i].why; return HANDS_E_REFUSED; }
     return HANDS_E_FAILED;

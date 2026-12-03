@@ -50,6 +50,66 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   - Tests: `build/mail-test` (the Gmail `LIST`, `imap_list_item` / `imap_list_display` now shared with lord-maild, the
     large `SEARCH` with a fuzzer, the sync rules), `tests/mail_list_model_test.mjs`, `tests/mail_foldertree_test.mjs`.
     No new exception, helper, native or broker verb; no new text.
+- **QA of the ws216 build on the real desktop: seven fixes** (Hands, the menu bar's cost, Settings, the Store, Flow's
+  launcher).
+  - **The menu bars no longer draw themselves again for every render of an app (bug L).** The session log showed, for
+    minutes while an agent worked, `stall: 57.9 ms js __lordTick [shell; react made 0, changed 664]` (also 759 and 824).
+    Cause: an app gives its menus again whenever it draws (Mail's `wm.setMenus` effect has no dependency list, Files'
+    depends on lists it builds on every render and Files looked at the disks every 4 s with a new array each time), always
+    with new arrays and new handlers, and the menu bar took each as a change and drew itself whole, on every display.
+    Now the bar is told only when what it draws changed (labels, hints, marks, separators, submenus): it keeps the same
+    object, whose handlers call whatever the app gave last, so a click still runs the newest closure
+    (`sdk/appmenusmodel.js` `stableMenus`, `sdk/windows.js` `wm.setMenus`). An isolated app keeps the ids of its last
+    send while its menus look the same and sends nothing to the broker (`appMenuPlan`, `sendAppMenus`), and Files draws
+    again for its disks only when they changed (`apps/files/index.jsx`). Measured on the private headless desktop
+    (`lordos-mcp --headless mail`, one 1280×800 display, `LORD_STALL_MS=1.5`, 24 s): an agent setting Mail's search
+    field 18 times made the shell draw its menu bar again at least 13 times before (60 nodes and 2.9 ms each; 19 more
+    lines were cut by the log's cap) and 0 times after; with Files open and nobody touching it, the Files window (231
+    nodes, 18 to 33 ms) and the bar (63 nodes, 7 ms) drew again every 4 s before and never after. The three-display
+    numbers of the report (664 nodes, 58 ms) were not measured: the headless desktop has one display.
+    `tests/app_menus_model_test.mjs` (27 checks: 199 renders with the same menus tell the bar nothing, a click after
+    them runs the newest handler, a real change is told once, an isolated app's ids and slots).
+  - **Hands: `set_value` on a switch, and an honest "not-editable" (bug B).** The refusal read "LordOS never lets an agent
+    reach that place or field", the policy sentence, for a control that simply could not be set that way. `not-editable`
+    now has its own text ("this control has no value an agent can set this way … Click it instead"). The SDK's `Toggle`
+    already had a setter, and on the private headless desktop the eleven switches the demo Mail's Settings show (General,
+    Reading, Composing, Spelling, Alma, Sorting) all take `set_value`. The one way a switch's setter answered
+    `not-editable` is a handler that throws, and the handler that throws for an agent is a save its input may not make
+    (Mail's accounts file beyond the display fields, such as Privacy's domain-age switch: the broker answers
+    `hands.refused`). Found by reading the code: that section needs an account, which the demo desktop has not, so this
+    last step was not reproduced end to end. Such a setter now answers `person-only`, the refusal the same click gets, so
+    the agent hands the step over (`sdk/handsmodel.js` `setterError`, `sdk/handsappmodel.js`, `sdk/hands.jsx`, `hands.c`
+    `app_error`). `Toggle`'s setter also says `true` when the switch
+    already has the value, refuses a busy switch instead of answering ok, and accepts `checked`; Mail's Signed / Encrypted
+    pills (a switch with no setter) take `set_value` through their own click. No refusal changed: a secure, final,
+    person-only or `never` control is refused before any setter runs.
+  - **Hands: a window that is listed but not drawn yet is "settling", and `open_app` answers the window an isolated app
+    already has (bug M).** `open_app mail` with Mail open answered `{"window":null,"ready":false}` after ten seconds: the
+    launcher only brings a running isolated app forward, so no new window ever came. It now answers that window
+    (`runningIsolated`). `read_window`, `find` and a window's screenshot answered `[not-found]` for a window
+    `windows_context` listed when the shell had no frame for it in its tree; they now answer `[app-settling]` (wait and
+    retry) when the window should be showing, and `not-found` only when it is minimized, on a hidden desktop or gone
+    (`unframedWindow`). The moment itself was not reproduced on the headless desktop (closing two windows and minimizing a
+    third never lost a frame there); the busy shell of bug L is the likely reason the real one was behind.
+  - **Hands: an isolated LordOS app is named by its own id (bug O).** Mail was `{"id":"linux#6","app":"linux","kind":"linux"}`
+    in `windows_context` and in the events. It is now `"app":"mail"`, `"kind":"package"`; the window id stays `linux#6`
+    (refs, `close_window`, screenshots and the surface's records are keyed by it). Only the name changed: the allowlist,
+    the person-only apps and the terminal and typed-text rules still read the window manager's word and the window's
+    args, and under an allowlist the window is matched and named `linux` as before (`shownApp`, `windowKind`).
+  - **Settings → Desktop & Dock → Order of the items no longer lists an item called "1" (bug I).** An app's tray icon was
+    shown by the number lord-server gave it. It is shown by its title (or its tooltip's first line), and "App icon" when
+    the app gave neither (`sdk/traymodel.js` `trayNames`; one new text, `settings.dock.menubar.trayItem`, in all 35
+    languages).
+  - **Store → LordOS apps: "Installed 8" over "All 7" (bug J).** An optional LordOS app (Machines, Databases) is an entry
+    of the shop whose package brings a packaged app with the same id: it was listed twice on Installed and counted
+    twice. One row now, with the packaged app's trust line under it, and the count is the rows listed
+    (`apps/store/lordosmodel.js` `installedSplit`).
+  - **Flow's launcher ends a long name with "…" (bug K)** instead of cutting it mid-letter ("Información del sist"):
+    the launcher's grid in `themes/default/components/`, themes pinned to LordOS-themes-official@ce1b782 (a local
+    commit, not pushed). Seen on the private headless desktop in Spanish ("Copias de seguri…", "Información del s…").
+  - Tests: `build/hands-test` (1000), `hands_model_test.mjs` (154), `hands_app_model_test.mjs` (74),
+    `tray_model_test.mjs` (49), `store_lordos_test.mjs` (41), `app_menus_model_test.mjs` (27); `tests/hands_e2e.py`
+    (236 checks on the private headless desktop) expects Mail's window as app `mail`.
 
 - **Appearance: Apply is always in view** (the maintainer's request of 2026-12-03). Apply was only in the large panel at
   the top of Settings → Appearance: someone who picked a style at the bottom of the gallery on a small screen saw nothing

@@ -45,7 +45,7 @@ import { View, Text, Image, screen, hostRoots, instanceOf, overlayTree, addListe
 import { createStore, useStore } from './store.js';
 import { t, appName } from './i18n.js';
 import { settings } from './settings.js';
-import { windows, wm, getApp, listApps, windowTitle, appContentNodes } from './windows.js';
+import { windows, wm, getApp, listApps, windowTitle, appContentNodes, onActiveDesktop } from './windows.js';
 import { textFocusBox } from './components.jsx';
 import { SecretField, closeSecret, forgetSecret } from './secretfield.jsx';
 import { openFileWithApps } from './sysopen.js';
@@ -55,6 +55,7 @@ import {
   serializeTree, findNodes, makeRefs, own, allowed, appOfWindow, windowsList, matchApp, filterLog, SYSTEM_Z, blackoutNodes, unionBox,
   reachUp, softDenied, hardDenied, setLentWindow, lendTarget, setOpen, openLevel, describeTarget, grantView, shouldServe, confirmLines,
   codeWindowKind,
+  setterError, shownApp, windowKind, runningIsolated, unframedWindow,
 } from './handsmodel.js';
 import { TERMINAL_EMULATOR_IDS, isTerminalProgram } from './launchergridmodel.js';
 import { appEntries, parseAppReply, makeAppProxies } from './handsappmodel.js';
@@ -264,6 +265,8 @@ const deniedOrProtected = (inst, lent, key) => {
   return false;
 };
 const frameInst = (id) => { const node = wm.frameNode(id); return node ? instanceOf(node) : null; };
+// the window is listed but has no frame in the tree (handsmodel.js unframedWindow): settling when it should be showing
+const noFrame = (id) => { const w = wm.get(id); let shown = false; try { shown = !!w && onActiveDesktop(w); } catch (e) { shown = false; } return unframedWindow(w, shown); };
 const layer = (z) => hostRoots().find((r) => r.z === z);
 
 // the roots to read: "desktop" every layer below the system band; a window (or "" the one in front) with the menu
@@ -282,7 +285,7 @@ function rootsFor(window, allow) {
   if (!id || !wm.get(id)) return { error: 'not-found' };
   if (!allowed(allow, appOfId(id))) return { error: 'allowlist' };
   const f = frameInst(id);
-  if (!f) return { error: 'not-found' };
+  if (!f) return { error: noFrame(id) };
   const roots = [{ node: f, z: 0, win: id, title: windowTitle(wm.get(id)) }];
   if (id === frontWindow()) for (const z of [20, 50, 60]) { const l = layer(z); if (l && l.node.first) roots.push(l); }
   return { roots };
@@ -297,7 +300,7 @@ function displayOf(w) {
   const d = screen.displays.find((x) => cx >= x.x && cx < x.x + x.w && cy >= x.y && cy < x.y + x.h) || screen.displays[0];
   return d ? d.id : 0;
 }
-const kindOf = (w) => (w.args && w.args.surface ? 'linux' : getApp(appOfWindow(w))?.package ? 'package' : 'native');
+const kindOf = (w) => windowKind(w, (id) => !!getApp(id)?.package);
 
 // open_app's launches waiting for their window: token → { before: the window ids then, app, desktopId }
 const launches = new Map();
@@ -421,7 +424,7 @@ const OPS = {
     if (reachUp(n, a.grant, a.grantKey).final && !openLevel()) return { error: 'final-action' };
     const set = own(n.props, 'handsSetValue');
     if (typeof set !== 'function') return { error: 'not-editable' };
-    try { if (set(String(a.value)) === false) return { error: 'not-editable' }; } catch (e) { return { error: 'not-editable' }; }
+    try { if (set(String(a.value)) === false) return { error: 'not-editable' }; } catch (e) { return { error: setterError(e) }; }
     return { ok: true };
   },
   window(a) {
@@ -433,7 +436,7 @@ const OPS = {
     const b = node ? boxOf({ id: node }) : null;
     // its sheets (a modal of its own: Settings → Wallpaper's sheet, a file dialog), painted over it as Screenshots does
     const sheets = (wm.sheetNodes ? wm.sheetNodes(id) : []).filter((n) => typeof n === 'number' && n > 0);
-    if (!b) return { error: 'not-found' };
+    if (!b || !(b[2] >= 1 && b[3] >= 1)) return { error: noFrame(id) };
     // and its own open menus and pop-ups (a Dropdown's list, a context menu: Overlay's handsWin, in the popover and menu
     // layers, never the system band), painted over it, the capture grown to hold one that reaches past its edge
     // (ws170 QA BUG-17: Settings → AI → Voice's open language list was missing from the window's screenshot)
@@ -480,6 +483,13 @@ const OPS = {
     if (app.plain) {
       const id = wm.open(app.id);
       return id ? { window: id, app: app.id } : { error: 'not-found' };
+    }
+    // an isolated LordOS app that is already running: the launcher only brings its window forward, so that window is the
+    // answer (no new one will map; handsmodel.js runningIsolated)
+    const had = getApp(app.id)?.isolated ? runningIsolated(windows.get(), app.id) : null;
+    if (had) {
+      if (!launchApp(app.id)) return { error: 'not-found' };
+      return { window: had.id, app: app.id };
     }
     // an app that brings its own window (a Linux or Flatpak app, an isolated one): launched as the launcher does, and
     // its window is the one that appears next (hands.c waits for it through "ready", which names it; ws170 QA BUG-15)
@@ -824,7 +834,8 @@ function eventsLook() {
       const mine = dl.filter((d) => d.win === w.id);
       let sheetCount = 0;
       try { sheetCount = wm.sheetNodes(w.id).length + windowSheetCount(w.id); } catch (e) { sheetCount = 0; }
-      return { id: w.id, app, focused: w.id === front, minimized: !!w.minimized, kind: kindOf(w), quiet: !!appDenied(app) || !!w.protected,
+      // named by its real app id (an isolated LordOS app's window; handsmodel.js shownApp); `quiet` keeps the rule's own id
+      return { id: w.id, app: shownApp(w, st.allow), focused: w.id === front, minimized: !!w.minimized, kind: kindOf(w), quiet: !!appDenied(app) || !!w.protected,
         dialogs: mine.length, guarded: mine.some(guardedDialog), sheets: sheetCount };
     }),
     desktopDialogs: dl.filter((d) => d.win === null).length,
