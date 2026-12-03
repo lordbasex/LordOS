@@ -1613,7 +1613,7 @@ def levels():
         a.close()
 
 
-EVENT_KEYS = {'seq', 't', 'src', 'kind', 'app', 'win', 'detail'}
+EVENT_KEYS = {'seq', 't', 'src', 'kind', 'app', 'win', 'detail', 'n'}
 
 def ev_list(text):
     """events' answer → (its events, the whole answer), or ([], {}) when it is no JSON"""
@@ -1707,8 +1707,16 @@ def events():
         blob = json.dumps(seen)
         check('Shopping' not in blob and 'Documents' not in blob and 'Alex' not in blob, 'nothing the windows show is in any event')
         no_leak(blob, 'the events')
+        # (QA ws219, EV-1) a reader that never read (after 0) is given the present: the newest three, what it was not given
+        # counted as missed, and last at the newest number; a reader that is up to date reads on in order, with more
         evs, j = ev_list(a.text('events', after=0, max=3))
-        check(len(evs) == 3 and j.get('more') is True, 'after and max: the oldest three, and more is said')
+        newest = max(e['seq'] for e in seen)
+        check(len(evs) == 3 and j.get('more') is False and j.get('missed', 0) >= len(seen) - 3 and j.get('last', 0) >= newest and evs[-1]['seq'] >= newest,
+              f"after 0 and max 3: the newest three, the rest counted as missed ({j.get('missed')}, last {j.get('last')})")
+        first = min(e['seq'] for e in seen)
+        evs, j = ev_list(a.text('events', after=first, max=2))
+        check(len(evs) == 2 and j.get('more') is True and j.get('missed') == 0 and evs[0]['seq'] > first and evs[0]['seq'] < evs[1]['seq'] <= newest,
+              f"from a number it read, max 2: the next two in order, and more is said ({[e['seq'] for e in evs]})")
         log = a.action_log()
         acts = [json.loads(l) for l in open(os.path.join(a.dir, 'home', '.local', 'state', 'lordos', 'hands', 'audit.jsonl'), encoding='utf-8') if l.startswith('{')]
         n_reads = len([r for r in acts if r.get('call') == 'events'])
