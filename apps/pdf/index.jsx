@@ -558,7 +558,8 @@ export default function PdfViewer() {
     if (editField.f.type === 'text') {
       fieldEditor = (
         <View style={{ position: 'absolute', left: l, top: tp, width: Math.max(60, v.width) }}>
-          <TextInput autoFocus value={editField.value} onChange={(x) => setEditField((f) => ({ ...f, value: x }))} onSubmit={() => commitField(editField.value)}
+          {/* a field the document marks as a password is typed hidden (out of captures and an AI agent's tree) */}
+          <TextInput autoFocus secure={!!editField.f.password} value={editField.value} onChange={(x) => setEditField((f) => ({ ...f, value: x }))} onSubmit={() => commitField(editField.value)}
             onCancel={() => setEditField(null)} size={Math.max(10, Math.min(18, v.height * 0.6))} style={{ height: Math.max(22, v.height) }} />
         </View>
       );

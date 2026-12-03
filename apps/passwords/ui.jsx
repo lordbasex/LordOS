@@ -201,7 +201,9 @@ export function QrImage({ qr, scale = 5 }) {
 
 // ---- multi-line field (notes, private keys, seed phrases) ----
 
-export function TextArea({ value, onChange, placeholder, minHeight = 90, mono, secure }) {
+// secure: the text is drawn as dots, while it is typed too (the editor's eye shows it); secret: a hidden field's area,
+// shown or not: the protected fill in every capture and nothing in an AI agent's tree
+export function TextArea({ value, onChange, placeholder, minHeight = 90, mono, secure, secret }) {
   const th = useTheme();
   const token = useRef({}).current;
   const [focus, setFocus] = useState(false);
@@ -217,9 +219,9 @@ export function TextArea({ value, onChange, placeholder, minHeight = 90, mono, s
     else if (e.key === 'Escape') { releaseTextFocus(token); setFocus(false); }
     else if (e.char) set(v + e.char);
   };
-  const shown = secure && !focus ? String(value || '').replace(/[^\n]/g, '•') : value;
+  const shown = secure ? String(value || '').replace(/[^\n]/g, '•') : value;
   return (
-    <View onMouseDown={() => { takeTextFocus(token, onKey, () => setFocus(false)); setFocus(true); }}
+    <View protected={secure || secret ? true : undefined} onMouseDown={() => { takeTextFocus(token, onKey, () => setFocus(false)); setFocus(true); }}
       style={{ minHeight, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 7, backgroundColor: th.inputBg, border: `1px solid ${focus ? th.accent : th.separator}` }}>
       {value ? <Text style={{ fontSize: 13, color: th.text, lineHeight: 18, fontFamily: mono ? 'monospace' : undefined }}>{shown}{focus ? '▏' : ''}</Text>
         : <Text style={{ fontSize: 13, color: th.textDim }}>{focus ? '▏' : placeholder || ''}</Text>}
