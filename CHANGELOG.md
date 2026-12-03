@@ -10,6 +10,19 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Mail: the switches saved in the accounts file are refused to an agent by Hands itself, not after the fact** (QA
+  ws219, AUD-2; `apps/mail/Settings.jsx`, `Care.jsx`, `Tools.jsx`). In Settings → Notifications the per-account and
+  per-profile switches and the focus mode were marked person-only, so at level `full` Hands let a click or `set_value
+  true` through; lord-server then refused the app's save (`hands.refused`, shown in the window's red status line), but
+  the agent had already been answered with success ("done") and the audit trail said `ok`. No level changes those
+  fields, so their controls are now `handsDeny="never"`: the per-account and per-profile switches, every control of the
+  focus mode (its switch, Always / On a schedule, the days, the two times), and in Identities the Name and Address
+  fields, Add, Remove and "Use the network". Hands refuses the click and `set_value` up front with the kind
+  `person-only`, and the trail records the refusal. The marks are on the controls, not their rows: the labels stay
+  readable to an agent, and nothing changes for the person (their click saves, a failed save is still said).
+  Tests: `tests/mail_window_scene.mjs` (which switches are `never`, the labels outside the mark, `set_value` and a
+  click by ref refused at `full` with nothing saved, the first switch still an agent's, the person's click saved,
+  Identities' controls), `tests/hands_app_model_test.mjs`.
 - **Hands' audit trail names the control inside an isolated app, and the app by its real id** (QA ws219, AUD-1;
   `server/src/hands/hands.c` `app_resolve` / `ref_app_target`, `sdk/handsappmodel.js`, `sdk/hands.jsx` `recApp`).
   A click by ref on Mail's "≡ All" was on record as `"role":"app"` with the whole surface's box and no name, and
