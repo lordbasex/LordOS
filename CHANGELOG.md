@@ -10,6 +10,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Mail compose: Copy formatting says its state at every change of it** (QA ws219, UI-1; `apps/mail/RichEditor.jsx`).
+  The QA saw the toolbar's Copy formatting button stay pressed after the format had been applied to the next mouse
+  selection, until something else drew the ribbon again. That was not reproduced on a private desktop with the isolated
+  Mail (a drag in both directions, a double and a triple click, from a selection and from a caret, a drag ending
+  outside the editor, the one-row bar, agent input in human and in machine mode: the button followed every time), so
+  the cause seen on the maintainer's desktop is not known. What changed: the editor no longer relies on the selection
+  or the document also changing for the toolbar to hear of it. Every change of the painter (armed, applied, given up
+  by a second press or Escape) goes through one place (`setPainter`) that counts it, draws the editor again and
+  reports its state (`onSel`). Test: `tests/mail_ribbon_scene.mjs` (pressed while it waits; not pressed after a double
+  click's selection got the format, after a second press, after Escape), which also passes on the code before.
 - **Mail: the switches saved in the accounts file are refused to an agent by Hands itself, not after the fact** (QA
   ws219, AUD-2; `apps/mail/Settings.jsx`, `Care.jsx`, `Tools.jsx`). In Settings → Notifications the per-account and
   per-profile switches and the focus mode were marked person-only, so at level `full` Hands let a click or `set_value
