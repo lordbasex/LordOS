@@ -713,6 +713,9 @@ EOF
     # a password field's eye and its Caps Lock hint, shown and hidden (sdk/passwordfieldmodel.js)
     if have node; then run "password-field-test (sdk/passwordfieldmodel.js)" node tests/password_field_test.mjs
     else skip "password-field-test" "node"; fi
+    # the password fields typed outside JavaScript (docs/TEXT-INPUT-SECRET.md): Users, the keyring's prompt, Backups
+    if have node && [ -d ../node_modules/esbuild ]; then run "secret-fields-scene (sdk/passwordfield.jsx, apps/settings/Users.jsx, sdk/vault.js KeyringPrompt, apps/backup)" node tests/textfield_menu_test.mjs secret_fields_scene.mjs
+    else skip "secret-fields-scene" "node and npm install"; fi
     if have node; then run "textarea-model-test (sdk/textareamodel.js)" node tests/textarea_model_test.mjs; fi
     if have node; then run "filekinds-test (sdk/filekinds.js)" node tests/filekinds_test.mjs; fi
     if have node; then run "thumb-cache-test (sdk/thumbcache.js)" node tests/thumb_cache_test.mjs; fi

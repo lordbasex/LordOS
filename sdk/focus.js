@@ -185,6 +185,10 @@ function after(e) {
   reveal(to, a.root);
 }
 
+// Tab or Shift+Tab pressed where no key event comes from (the password field typed outside JavaScript,
+// passwordfield.jsx): the focus moves on from the text field that has the keys, as after().
+export function tabOn(back) { after({ key: 'Tab', shift: !!back, ctrl: false, alt: false, meta: false }); }
+
 setKeyFocus({ before, after });
 
 // A press of the pointer ends the keyboard focus everywhere; Tab then goes on from where it pressed.

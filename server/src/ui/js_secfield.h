@@ -8,5 +8,7 @@
 void js_secfield_register(JSContext *c, JSValue lord);
 /* the field tells the shell (js.c): __lordSecret(handle, what, chars) */
 void js_secfield_event(int handle, const char *what, size_t chars);
+/* lord.secret.usable(): main.c's answer (a keyboard of this computer, no remote viewer, no share through the API) */
+void js_secfield_set_usable(int (*fn)(void));
 
 #endif

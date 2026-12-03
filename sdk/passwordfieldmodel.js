@@ -10,6 +10,13 @@
 //   capsAfter(caps, e)              → Caps Lock after a key event: e.caps when the event says (runtime/keymap.js), else as it was
 //   capsHint({ secure, focused, caps }) → is "Caps Lock is on" shown: a focused password field with Caps Lock on
 //   capsFits(room, textW, labelW)   → does the hint fit in words beside the text (room: the field's width for both), or only as ⇪
+//
+// The password field typed outside JavaScript (passwordfield.jsx, docs/TEXT-INPUT-SECRET.md):
+//   fieldKind({ usable, osk })      → 'secret' (lord-server types it) or 'text' (a TextInput with `secure`, as before):
+//                                     a secret field takes only this computer's keyboards, so it is 'text' when one can't
+//                                     be typed into (usable false) or while the on-screen keyboard is open
+//   nativeDots(chars)               → the dots a count draws (the count is all JavaScript knows), at most 512
+//   tabTarget(order, token, back)   → the field Tab goes to inside a form (FormFields), or null: on to the window's next control
 
 export function revealAfter(shown, what) {
   if (what === 'toggle') return !shown;
@@ -29,3 +36,14 @@ export const capsHint = ({ secure, focused, caps } = {}) => !!(secure && focused
 
 // the words need their own width and a gap after the text typed so far; a narrow field keeps just the ⇪
 export const capsFits = (room, textW, labelW) => room > 0 && textW + labelW + 12 <= room;
+
+export const fieldKind = ({ usable, osk } = {}) => (usable && !osk ? 'secret' : 'text');
+
+export const nativeDots = (chars) => '•'.repeat(Math.max(0, Math.min(Number.isFinite(chars) ? Math.floor(chars) : 0, 512)));
+
+export function tabTarget(order, token, back) {
+  if (!Array.isArray(order) || order.length < 2) return null;
+  const i = order.indexOf(token);
+  if (i < 0) return null;
+  return order[(i + (back ? order.length - 1 : 1)) % order.length];
+}

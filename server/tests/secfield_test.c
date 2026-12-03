@@ -13,7 +13,7 @@ static int run, bad;
 #define CHECK(c) do { run++; if (!(c)) { bad++; printf("FAILED line %d: %s\n", __LINE__, #c); } } while (0)
 
 /* ---- the stand-in keyboard ---- */
-static int ctrl, alt, altgr, meta, shift, dead_acute;
+static int ctrl, alt, altgr, meta, shift, caps_on, dead_acute;
 void kb_key(int code, int value, KeyInfo *k) {
     memset(k, 0, sizeof *k);
     if (code == KEY_LEFTCTRL) ctrl = value != 0;
@@ -21,12 +21,14 @@ void kb_key(int code, int value, KeyInfo *k) {
     if (code == KEY_RIGHTALT) altgr = value != 0;
     if (code == KEY_LEFTMETA) meta = value != 0;
     if (code == KEY_LEFTSHIFT) shift = value != 0;
-    k->ctrl = ctrl; k->alt = alt || altgr; k->altgr = altgr; k->meta = meta; k->shift = shift;
+    if (code == KEY_CAPSLOCK && value == 1) caps_on = !caps_on;
+    k->ctrl = ctrl; k->alt = alt || altgr; k->altgr = altgr; k->meta = meta; k->shift = shift; k->caps = caps_on;
     if (!value) return;
     const char *chr = "";
     switch (code) {
     case KEY_A: chr = shift ? "A" : "a"; break;
     case KEY_B: chr = "b"; break;
+    case KEY_V: chr = ctrl ? "" : "v"; break;
     case KEY_E: chr = dead_acute ? "é" : altgr ? "€" : "e"; dead_acute = 0; break;
     case KEY_N: chr = "ñ"; break;
     case KEY_SPACE: chr = " "; break;
@@ -49,13 +51,21 @@ static void on_event(int handle, const char *what, size_t chars) {
 }
 static double clock_ms = 1000;
 static double now(void) { return clock_ms; }
-static const SecFieldHost host = { on_event, now };
+static const char *clip;
+static const char *paste(void) { return clip; }
+static const SecFieldHost host = { on_event, now, paste };
 
 static void tap(int code) { secfield_key(code, 1); secfield_key(code, 0); }
 static char got[600];
 static size_t got_n;
 static int uses;
 static void use(const char *text, size_t bytes, void *ctx) { (void)ctx; uses++; got_n = bytes < sizeof got ? bytes : 0; memcpy(got, text, got_n); got[got_n] = 0; }
+static char all[3][64];
+static int all_uses, all_n;
+static void use_all(const char *const *text, const size_t *bytes, void *ctx) {
+    all_uses++; all_n = *(int *)ctx;
+    for (int i = 0; i < all_n && i < 3; i++) { size_t n = bytes[i] < 63 ? bytes[i] : 63; memcpy(all[i], text[i], n); all[i][n] = 0; }
+}
 
 int main(void) {
     secfield_init(&host);
@@ -82,8 +92,13 @@ int main(void) {
     secfield_key(KEY_LEFTCTRL, 1); tap(KEY_A); secfield_key(KEY_LEFTCTRL, 0);
     secfield_key(KEY_LEFTMETA, 1); tap(KEY_A); secfield_key(KEY_LEFTMETA, 0);
     secfield_key(KEY_LEFTALT, 1); tap(KEY_A); secfield_key(KEY_LEFTALT, 0);
-    tap(KEY_TAB); tap(KEY_F5); tap(KEY_LEFT);
+    tap(KEY_F5); tap(KEY_LEFT);
     CHECK(secfield_chars(h) == 7 && !ev_log[0]);
+    /* Tab and Shift+Tab type nothing: the shell is told, so it can move the focus */
+    tap(KEY_TAB);
+    secfield_key(KEY_LEFTSHIFT, 1); tap(KEY_TAB); secfield_key(KEY_LEFTSHIFT, 0);
+    secfield_key(KEY_LEFTCTRL, 1); tap(KEY_TAB); secfield_key(KEY_LEFTCTRL, 0);
+    CHECK(secfield_chars(h) == 7 && !strcmp(ev_log, "tab:7 backtab:7 "));
     /* Backspace: one whole character at a time */
     tap(KEY_BACKSPACE);
     CHECK(secfield_chars(h) == 6 && secfield_test_bytes() == 13);
@@ -164,6 +179,143 @@ int main(void) {
     int h9 = secfield_open();
     CHECK(secfield_key(KEY_B, 0) == 0 && secfield_chars(h9) == 0);
     secfield_close(h9);
+
+    /* ---- a form: several fields, one with the keys ---- */
+    CHECK(secfield_count() == 0);
+    int a = secfield_add(), b = secfield_add(), c = secfield_add();
+    CHECK(a > h9 && b > a && c > b && secfield_count() == 3 && secfield_active() == 0);
+    /* open, but none has the keys: the keyboard is everyone's, and injected keys are not dropped */
+    CHECK(secfield_key(KEY_A, 1) == 0 && secfield_key(KEY_A, 0) == 0 && !secfield_blocks_injected(1) && secfield_test_bytes() == 0);
+    CHECK(secfield_focus(a + 100) == -1 && secfield_active() == 0);
+    CHECK(secfield_focus(a) == 0 && secfield_active() == a && secfield_blocks_injected(1));
+    tap(KEY_A); tap(KEY_B);
+    /* a key that went down in a field and comes up after the keys left it is still the field's */
+    secfield_key(KEY_N, 1);
+    CHECK(secfield_focus(b) == 0);
+    CHECK(secfield_key(KEY_N, 0) == 1);
+    tap(KEY_A); tap(KEY_B);
+    CHECK(secfield_chars(a) == 3 && secfield_chars(b) == 2 && secfield_chars(c) == 0);
+    CHECK(!secfield_same(a, b) && !secfield_same(a, a) && !secfield_same(a, 0) && !secfield_same(b, c));
+    tap(KEY_N);
+    CHECK(secfield_same(a, b) && secfield_same(b, a));  /* both hold "abñ" now */
+    CHECK(secfield_focus(c) == 0);
+    tap(KEY_A); tap(KEY_B); tap(KEY_N);
+    CHECK(secfield_same(a, c) && secfield_same(c, a) && secfield_same(a, b) == secfield_same(b, a));
+    tap(KEY_BACKSPACE);
+    CHECK(!secfield_same(a, c));                        /* a prefix is not the same */
+    /* the keys given back: the fields keep what they hold */
+    CHECK(secfield_focus(0) == 0 && secfield_key(KEY_A, 1) == 0 && secfield_chars(a) == 3 && secfield_chars(c) == 2);
+    secfield_key(KEY_A, 0);
+    /* Escape wipes only the field with the keys */
+    secfield_focus(c);
+    ev_log[0] = 0;
+    tap(KEY_ESC);
+    CHECK(!strcmp(ev_log, "cancel:0 ") && ev_handle == c && secfield_count() == 2 && secfield_active() == 0 && secfield_chars(a) == 3);
+    /* the fields of one request, used together and once, in the order asked */
+    int n2 = 2;
+    CHECK(secfield_take_all((int[]){ b, a }, 2, use_all, &n2) == 0 && all_uses == 1 && !strcmp(all[0], "abñ") && !strcmp(all[1], "abñ"));
+    CHECK(secfield_count() == 0 && secfield_test_clean() && secfield_take_all((int[]){ b, a }, 2, use_all, &n2) == -1 && all_uses == 1);
+    /* a dead handle or one given twice: nothing is used, and the open ones named are wiped all the same */
+    a = secfield_add(); b = secfield_add();
+    secfield_focus(a); tap(KEY_A);
+    CHECK(secfield_take_all((int[]){ a, a }, 2, use_all, &n2) == -1 && all_uses == 1 && secfield_count() == 1 && secfield_test_clean());
+    CHECK(secfield_take_all((int[]){ b, a }, 2, use_all, &n2) == -1 && all_uses == 1 && secfield_count() == 0);
+    CHECK(secfield_take_all((int[]){ 1, 2, 3, 4, 5 }, 5, use_all, &n2) == -1 && secfield_take_all(NULL, 0, use_all, &n2) == -1);
+    /* a field with nothing typed is given as empty: its user decides (the current password of another user's account) */
+    a = secfield_add(); b = secfield_add();
+    secfield_focus(a); tap(KEY_B);
+    CHECK(secfield_take_all((int[]){ a, b }, 2, use_all, &n2) == 0 && all_uses == 2 && !strcmp(all[0], "b") && !all[1][0]);
+    /* no more than SECFIELD_MAX; a prompt's field wipes them all */
+    int f[SECFIELD_MAX + 1];
+    for (int i = 0; i <= SECFIELD_MAX; i++) f[i] = secfield_add();
+    CHECK(f[SECFIELD_MAX - 1] > 0 && f[SECFIELD_MAX] == -1 && secfield_count() == SECFIELD_MAX);
+    secfield_focus(f[1]); tap(KEY_A);
+    ev_n = 0;
+    int p = secfield_open();
+    CHECK(p > f[SECFIELD_MAX - 1] && ev_n == SECFIELD_MAX && secfield_count() == 1 && secfield_active() == p && secfield_test_bytes() == 0);
+    /* the time limit is each field's own */
+    int q = secfield_add();
+    clock_ms += SECFIELD_MAX_MS / 2;
+    int r = secfield_add();
+    clock_ms += SECFIELD_MAX_MS / 2;
+    secfield_tick();
+    CHECK(secfield_count() == 1 && secfield_chars(r) == 0 && secfield_close(q) == -1 && secfield_close(p) == -1);
+    CHECK(secfield_timeout() == SECFIELD_MAX_MS / 2);
+    secfield_wipe_all();
+
+    /* ---- a form's field leaves the shell its shortcuts and the keys that never type; a prompt's field takes them all ---- */
+    a = secfield_add();
+    secfield_focus(a);
+    ev_log[0] = 0;
+    CHECK(secfield_key(KEY_LEFTALT, 1) == 0 && secfield_key(KEY_TAB, 1) == 0 && secfield_key(KEY_TAB, 0) == 0 && secfield_key(KEY_LEFTALT, 0) == 0);
+    CHECK(secfield_key(KEY_LEFTMETA, 1) == 0 && secfield_key(KEY_A, 1) == 0 && secfield_key(KEY_A, 0) == 0 && secfield_key(KEY_LEFTMETA, 0) == 0);
+    CHECK(secfield_key(KEY_LEFTCTRL, 1) == 0 && secfield_key(KEY_A, 1) == 0 && secfield_key(KEY_A, 0) == 0 && secfield_key(KEY_LEFTCTRL, 0) == 0);
+    CHECK(secfield_key(KEY_VOLUMEUP, 1) == 0 && secfield_key(KEY_VOLUMEUP, 0) == 0 && secfield_key(KEY_F5, 1) == 0 && secfield_key(KEY_BRIGHTNESSUP, 1) == 0);
+    CHECK(secfield_chars(a) == 0 && !ev_log[0]);
+    /* what types is never passed on: letters, Shift and AltGr with them, Caps Lock, the keys that edit */
+    CHECK(secfield_key(KEY_LEFTSHIFT, 1) == 1 && secfield_key(KEY_A, 1) == 1 && secfield_key(KEY_A, 0) == 1 && secfield_key(KEY_LEFTSHIFT, 0) == 1);
+    CHECK(secfield_key(KEY_RIGHTALT, 1) == 1 && secfield_key(KEY_E, 1) == 1 && secfield_key(KEY_E, 0) == 1 && secfield_key(KEY_RIGHTALT, 0) == 1);
+    CHECK(secfield_key(KEY_BACKSPACE, 1) == 1 && secfield_key(KEY_BACKSPACE, 0) == 1 && secfield_key(KEY_LEFT, 1) == 1 && secfield_key(KEY_DELETE, 1) == 1);
+    CHECK(secfield_key(KEY_KPLEFTPAREN, 1) == 1 && secfield_chars(a) == 1);
+    secfield_key(KEY_LEFT, 0); secfield_key(KEY_DELETE, 0); secfield_key(KEY_KPLEFTPAREN, 0);
+    /* a shortcut begun before the field had the keys is still a shortcut */
+    secfield_focus(0);
+    CHECK(secfield_key(KEY_LEFTCTRL, 1) == 0);
+    secfield_focus(a);
+    CHECK(secfield_key(KEY_A, 1) == 0 && secfield_key(KEY_A, 0) == 0 && secfield_key(KEY_LEFTCTRL, 0) == 0 && secfield_chars(a) == 1);
+    /* the session left the monitor with Ctrl down (its release is never seen): forgotten, so the field types again */
+    CHECK(secfield_key(KEY_LEFTCTRL, 1) == 0 && secfield_key(KEY_A, 1) == 0);
+    secfield_keys_reset();
+    CHECK(secfield_key(KEY_A, 1) == 1 && secfield_key(KEY_A, 0) == 1 && secfield_chars(a) == 2);
+    /* a prompt's field: every key is taken */
+    p = secfield_open();
+    CHECK(secfield_key(KEY_LEFTALT, 1) == 1 && secfield_key(KEY_TAB, 1) == 1 && secfield_key(KEY_TAB, 0) == 1 && secfield_key(KEY_LEFTALT, 0) == 1);
+    CHECK(secfield_key(KEY_VOLUMEUP, 1) == 1 && secfield_key(KEY_VOLUMEUP, 0) == 1 && secfield_key(KEY_F5, 1) == 1 && secfield_key(KEY_F5, 0) == 1);
+    secfield_wipe_all();
+
+    /* ---- paste: the clipboard's text, from lord-server's own copy; one line, whole or not at all ---- */
+    a = secfield_add();
+    secfield_focus(a);
+    clip = NULL;
+    CHECK(secfield_paste(a) == -1 && secfield_chars(a) == 0);
+    clip = "pásword 1\n";                              /* a line end after it is not part of it */
+    ev_log[0] = 0;
+    CHECK(secfield_paste(a) == 0 && secfield_chars(a) == 9 && !strcmp(ev_log, "change:9 "));
+    secfield_key(KEY_LEFTCTRL, 1); tap(KEY_V); secfield_key(KEY_LEFTCTRL, 0);              /* Ctrl+V */
+    CHECK(secfield_chars(a) == 18);
+    secfield_key(KEY_LEFTSHIFT, 1); tap(KEY_INSERT); secfield_key(KEY_LEFTSHIFT, 0);       /* Shift+Insert */
+    CHECK(secfield_chars(a) == 27);
+    tap(KEY_INSERT);                                    /* Insert alone pastes nothing */
+    CHECK(secfield_chars(a) == 27);
+    clip = "two\nlines";
+    CHECK(secfield_paste(a) == -1 && secfield_chars(a) == 27);
+    clip = "tab\there";
+    CHECK(secfield_paste(a) == -1);
+    clip = "bad \xff utf8";
+    CHECK(secfield_paste(a) == -1 && secfield_chars(a) == 27);
+    clip = "";
+    CHECK(secfield_paste(a) == -1);
+    static char big[PKF_MAX + 8];
+    memset(big, 'x', PKF_MAX - 1);                      /* does not fit: nothing of it is added */
+    clip = big;
+    CHECK(secfield_paste(a) == -1 && secfield_chars(a) == 27);
+    CHECK(secfield_paste(a + 1) == -1);
+    b = secfield_add();
+    clip = "pásword 1";
+    CHECK(secfield_paste(b) == 0 && !secfield_same(a, b));    /* a field without the keys can be pasted into (the menu) */
+    secfield_wipe_all();
+    CHECK(secfield_test_clean());
+
+    /* ---- Caps Lock: the shell is told when it changes (its hint), and nothing is typed ---- */
+    a = secfield_add();
+    secfield_focus(a);
+    ev_log[0] = 0;
+    CHECK(!secfield_caps());
+    tap(KEY_CAPSLOCK);
+    CHECK(secfield_caps() && !strcmp(ev_log, "change:0 "));
+    tap(KEY_CAPSLOCK);
+    CHECK(!secfield_caps() && secfield_chars(a) == 0);
+    secfield_wipe_all();
     printf("secfield-test: %d checks, %d failed\n", run, bad);
     return bad ? 1 : 0;
 }

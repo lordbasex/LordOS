@@ -30,6 +30,9 @@
 #include "caret.h"
 #include "grapheme.h"
 #include "../admin.h"
+#include "../secret/secfield.h"
+#include "../secret/secuse.h"
+#include "../hands/hands.h"
 #include "../apps.h"
 #include "../term/termapp.h"
 #include "../lpk.h"
@@ -2939,8 +2942,71 @@ static JSValue f_users_list(JSContext *c, JSValueConst this_val, int argc, JSVal
     return o;
 }
 
+/* Settings → Users with secret fields (secret/secfield.h, docs/TEXT-INPUT-SECRET.md): the passwords are typed into
+ * fields whose text never exists in JavaScript, and the root helper's request is put together here from their buffers.
+ * The same closed actions with the same argument as lord.admin.request('user-passwd' | 'user-add', …) sent before (the
+ * root side validates it as ever, users_admin.c); the request's id comes back and its answer arrives at __lordAdmin like
+ * any other. Every field named is wiped and closed whatever happens. The person's doing only, as lord.admin.request.
+ *
+ *   lord.users.setPassword(name, newHandle, repeatHandle, currentHandle)   currentHandle 0: another account's
+ *   lord.users.create(name, fullName, passwordHandle, repeatHandle, admin)
+ *   → the request's id, or 0: not sent (no helper, a field that is not open or is empty, or the repeat differs) */
+typedef struct { const char *name, *full; int admin, id, add; } UsersSecret;
+static void users_secret_send(const char *const *text, const size_t *bytes, void *ctx) {
+    UsersSecret *u = ctx;
+    char arg[SECUSE_MAX];
+    int n = u->add ? secuse_user_add(arg, sizeof arg, u->name, u->full, text[0], bytes[0], u->admin)
+                   : secuse_user_passwd(arg, sizeof arg, u->name, text[0], bytes[0], text[1], bytes[1]);
+    u->id = n > 0 ? admin_send(u->add ? "user-add" : "user-passwd", arg, (size_t)n) : -1;
+    explicit_bzero(arg, sizeof arg);
+}
+/* the fields named are closed whatever the call was */
+static void users_secret_close(int a, int b, int c) {
+    if (a > 0) secfield_close(a);
+    if (b > 0) secfield_close(b);
+    if (c > 0) secfield_close(c);
+}
+static JSValue f_users_set_password(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t hn = 0, hr = 0, hc = 0;
+    if (argc > 1) JS_ToInt32(c, &hn, argv[1]);
+    if (argc > 2) JS_ToInt32(c, &hr, argv[2]);
+    if (argc > 3) JS_ToInt32(c, &hc, argv[3]);
+    if (hands_delivering() || hands_agent_owns_input()) { users_secret_close(hn, hr, hc); return js_throw_code(c, "hands.refused", NULL); }
+    const char *name = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    UsersSecret u = { name, NULL, 0, -1, 0 };
+    /* the new password and its repeat must be the same text: compared here, where the text is */
+    if (name && admin_fd() >= 0 && hn > 0 && secfield_same(hn, hr)) {
+        int hs[2] = { hn, hc };
+        secfield_take_all(hs, hc > 0 ? 2 : 1, users_secret_send, &u);
+    }
+    users_secret_close(hn, hr, hc);
+    if (name) JS_FreeCString(c, name);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+static JSValue f_users_create(JSContext *c, JSValueConst this_val, int argc, JSValueConst *argv) {
+    (void)this_val;
+    int32_t hp = 0, hr = 0;
+    if (argc > 2) JS_ToInt32(c, &hp, argv[2]);
+    if (argc > 3) JS_ToInt32(c, &hr, argv[3]);
+    if (hands_delivering() || hands_agent_owns_input()) { users_secret_close(hp, hr, 0); return js_throw_code(c, "hands.refused", NULL); }
+    const char *name = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *full = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    UsersSecret u = { name, full, argc > 4 && JS_ToBool(c, argv[4]) > 0, -1, 1 };
+    if (name && full && admin_fd() >= 0 && hp > 0 && secfield_same(hp, hr)) {
+        int hs[1] = { hp };
+        secfield_take_all(hs, 1, users_secret_send, &u);
+    }
+    users_secret_close(hp, hr, 0);
+    if (name) JS_FreeCString(c, name);
+    if (full) JS_FreeCString(c, full);
+    return JS_NewInt32(c, u.id > 0 ? u.id : 0);
+}
+
 static const JSCFunctionListEntry users_funcs[] = {
     JS_CFUNC_DEF("list", 0, f_users_list),
+    JS_CFUNC_DEF("setPassword", 4, f_users_set_password),
+    JS_CFUNC_DEF("create", 5, f_users_create),
 };
 
 /* ---- lord.session: lock and switch user (lord-sessiond, docs/SESSIONS.md) ---- */

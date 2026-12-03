@@ -514,6 +514,23 @@ export function releaseTextFocus(token, onChange) {
   handlers.delete(token);
   if (focused === token) setFocus(null);
 }
+// A field of the SDK's own that is not a TextInput: the password field typed outside JavaScript (passwordfield.jsx).
+// It is a text field to everything here: it has the keys (handler: what a key event does, though its keys do not come
+// this way), a place in its form's Tab order, a box Tab goes on from, and the menu a field opens.
+export const fieldFocus = {
+  Order: FieldOrder,
+  add(token, handler, sync, box, order) { handlers.set(token, handler); focusSubs.add(sync); boxes.set(token, box); order?.push(token); },
+  remove(token, sync, order) {
+    if (order && order.includes(token)) order.splice(order.indexOf(token), 1);
+    focusSubs.delete(sync); handlers.delete(token); boxes.delete(token);
+    if (focused === token) setFocus(null);
+  },
+  // press: during a press of the pointer (so the press is not taken as a click elsewhere)
+  take(token, press) { if (press) focusedNow = true; if (handlers.has(token) && focused !== token) setFocus(token); },
+  drop(token) { if (focused === token) setFocus(null); },
+  has: (token) => focused === token,
+  Menu: (props) => <FieldMenu {...props} />,
+};
 export const textFocusOwner = () => focused;
 // the box (host instance) of the TextInput or TextArea with the keys, null for none or an app's own field: Hands asks
 // whether the keys would go to a password field (sdk/hands.jsx)
