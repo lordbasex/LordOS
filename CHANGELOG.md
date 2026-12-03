@@ -10,6 +10,11 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Docs: a study of desktop extensions** (`docs/EXTENSIONS.md`, linked from `docs/README.md` and from
+  `docs/ROADMAP.md` "Before 1.0"). A feasibility study and a design proposal for JS-only extensions of the desktop:
+  which extension points are realistic, why the app menus of pull request #319 can't be one, a stage 1 design (one
+  QuickJS runtime per extension, data only, LordOS draws), its security analysis and the effort. Nothing is built and
+  it is not scheduled: it is decided after a small prototype and the community's proposals.
 - **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
   `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
   tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the
