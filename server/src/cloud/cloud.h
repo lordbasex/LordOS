@@ -33,6 +33,9 @@ char *cloud_state_json(void);
 char *cloud_providers(int *req);                                /* rclone's backends, asked every time (17.2 item 1) */
 
 /* account_id: Sign In Again for that account, whatever name is given */
+/* 1 when the provider `kind` marks the field `name` secret (rclone's own list of its options; before that list is known,
+ * the three names every provider uses). What may come from a secret field (ui/js_cloud.c). */
+int cloud_field_secret(const char *kind, const char *name);
 char *cloud_begin_signin(const char *kind, const char *name, const char *client_id, const char *client_secret, const char *account_id);
 int   cloud_signin_url(const char *id, char *url, size_t n);    /* 0: the address of that sign-in */
 void  cloud_cancel_signin(const char *id);

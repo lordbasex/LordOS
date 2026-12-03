@@ -32,6 +32,9 @@
 
 #include "../fsops.h"
 #include "../hands/hands.h"
+#include "../secret/secfield.h"
+#include "../secret/secuse.h"
+#include "js_secsrc.h"
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -110,13 +113,69 @@ static JSValue f_providers(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return req_or(c, r, req);
 }
 
+/* ---- secrets typed into secret fields (docs/TEXT-INPUT-SECRET.md, stage 4) ----
+ * JavaScript builds its object WITHOUT the secrets and names each one's field: { name: handle }. lord-server writes each
+ * field's text into the object here, so the text is never a JavaScript string. A source is a secret field's handle or,
+ * as before, text (an ordinary field). */
+
+/* the names of a closed list (NULL-terminated), or, with `kind`, only what that provider marks secret */
+static int secret_allowed(const char *kind, const char *const *names, const char *name) {
+    if (kind) return cloud_field_secret(kind, name);
+    for (int i = 0; names && names[i]; i++) if (!strcmp(names[i], name)) return 1;
+    return 0;
+}
+
+/* json with the members of `map` added: malloc (the caller wipes and frees it; *len its length), or NULL: *why is the
+ * error. Every field named is spent whatever happens. An empty source adds nothing. */
+static void free_names(JSContext *c, JSPropertyEnum *tab, uint32_t n) { for (uint32_t i = 0; tab && i < n; i++) JS_FreeAtom(c, tab[i].atom); if (tab) js_free(c, tab); }
+static char *with_secrets(JSContext *c, const char *json, JSValueConst map, const char *kind, const char *const *names, size_t *len, const char **why) {
+    *why = "cloud.badArgument";
+    size_t n = strlen(json), cap = n + 16;
+    JSPropertyEnum *tab = NULL;
+    uint32_t cnt = 0;
+    if (JS_IsObject(map) && JS_GetOwnPropertyNames(c, &tab, &cnt, map, JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY)) return NULL;
+    if (cnt > 16) { free_names(c, tab, cnt); return NULL; }
+    cap += (size_t)cnt * (SECSRC_MAX * 6 + 80);
+    char *cur = malloc(cap), *nxt = malloc(cap);
+    int bad = !cur || !nxt;
+    if (!bad) memcpy(cur, json, n + 1);
+    for (uint32_t i = 0; i < cnt; i++) {
+        const char *name = JS_AtomToCString(c, tab[i].atom);
+        JSValue v = JS_GetProperty(c, map, tab[i].atom);
+        char pw[SECSRC_MAX];
+        int pn = js_secsrc(c, v, NULL, NULL, NULL, pw, sizeof pw);       /* (spends the field, allowed or not) */
+        JS_FreeValue(c, v);
+        if (pn == SECSRC_REFUSED) *why = "hands.refused";
+        if (pn < 0 || !name || !secret_allowed(kind, names, name)) bad = 1;
+        else if (pn > 0 && !bad) {
+            int m = secuse_json_member(nxt, cap, cur, n, name, pw, (size_t)pn);
+            if (m < 0) bad = 1;
+            else { char *x = cur; explicit_bzero(cur, cap); cur = nxt; nxt = x; n = (size_t)m; }
+        }
+        explicit_bzero(pw, sizeof pw);
+        if (name) JS_FreeCString(c, name);
+    }
+    free_names(c, tab, cnt);
+    if (nxt) { explicit_bzero(nxt, cap); free(nxt); }
+    if (bad) { if (cur) { explicit_bzero(cur, cap); free(cur); } return NULL; }
+    *len = n;
+    return cur;
+}
+static void secret_free(char *j) { if (j) { explicit_bzero(j, strlen(j)); free(j); } }
+
 static JSValue f_begin(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *k = arg(c, argc, argv, 0), *n = arg(c, argc, argv, 1);
-    const char *id = argc > 2 ? prop(c, argv[2], "clientId") : NULL, *sec = argc > 2 ? prop(c, argv[2], "clientSecret") : NULL;
+    const char *id = argc > 2 ? prop(c, argv[2], "clientId") : NULL;
     const char *acc = argc > 2 ? prop(c, argv[2], "accountId") : NULL;
-    JSValue r = k && n ? parsed(c, cloud_begin_signin(k, n, id, sec, acc)) : err(c, "cloud.badArgument");
-    fr(c, k); fr(c, n); fr(c, id); fr(c, sec); fr(c, acc);
+    /* the person's own client's secret: a source (a secret field's handle, or its text as before) */
+    char sec[SECSRC_MAX] = "";
+    JSValue sv = argc > 2 && JS_IsObject(argv[2]) ? JS_GetPropertyStr(c, argv[2], "clientSecret") : JS_UNDEFINED;
+    int sn = js_secsrc(c, sv, NULL, NULL, NULL, sec, sizeof sec);
+    JS_FreeValue(c, sv);
+    JSValue r = sn < 0 ? err(c, sn == SECSRC_REFUSED ? "hands.refused" : "cloud.badArgument") : k && n ? parsed(c, cloud_begin_signin(k, n, id, sn > 0 ? sec : NULL, acc)) : err(c, "cloud.badArgument");
+    explicit_bzero(sec, sizeof sec);
+    fr(c, k); fr(c, n); fr(c, id); fr(c, acc);
     return r;
 }
 
@@ -144,10 +203,19 @@ static JSValue f_add(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     const char *f = JS_IsString(s) ? JS_ToCString(c, s) : NULL;
     JS_FreeValue(c, s);
     const char *acc = argc > 3 ? prop(c, argv[3], "accountId") : NULL;
+    /* { secrets: { name: handle } }: the fields this provider marks secret, typed into secret fields; lord-server writes
+     * them into the fields here. A name the provider does not mark secret is refused: nothing else is taken from a field. */
+    JSValue sm = argc > 3 && JS_IsObject(argv[3]) ? JS_GetPropertyStr(c, argv[3], "secrets") : JS_UNDEFINED;
+    const char *why = NULL;
+    size_t fl = 0;
+    char *full = k && f && JS_IsObject(sm) ? with_secrets(c, f, sm, k, NULL, &fl, &why) : NULL;
+    int refused = JS_IsObject(sm) && !full;
+    JS_FreeValue(c, sm);
     int req = 0;
     /* the call first: it sets req (C leaves the order of a call's arguments unspecified) */
-    char *res_ = (k && n && f) ? cloud_add(k, n, f, acc, &req) : NULL;
-    JSValue r = (k && n && f) ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    char *res_ = (k && n && f && !refused) ? cloud_add(k, n, full ? full : f, acc, &req) : NULL;
+    JSValue r = refused ? err(c, why ? why : "cloud.badArgument") : (k && n && f) ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    secret_free(full);
     fr(c, k); fr(c, n); fr(c, f); fr(c, acc);
     return r;
 }
@@ -278,12 +346,20 @@ static JSValue f_link(JSContext *c, JSValueConst t, int argc, JSValueConst *argv
 
 static JSValue f_answer(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
-    const char *st = arg(c, argc, argv, 0), *v = arg(c, argc, argv, 1);
+    const char *st = arg(c, argc, argv, 0), *v = NULL;
+    /* the answer: its text, or (what rclone asks for as a password) a secret field's handle */
+    char sec[SECSRC_MAX] = "";
+    if (argc > 1 && js_secsrc_is(c, argv[1])) {
+        int sn = js_secsrc(c, argv[1], NULL, NULL, NULL, sec, sizeof sec);
+        if (sn <= 0) { fr(c, st); explicit_bzero(sec, sizeof sec); return err(c, sn == SECSRC_REFUSED ? "hands.refused" : "cloud.badValue"); }
+    } else v = arg(c, argc, argv, 1);
     int req = 0, apply = 1;      /* { applyToOthers } (N4), true unless said */
     if (argc > 2 && JS_IsObject(argv[2])) { JSValue x = JS_GetPropertyStr(c, argv[2], "applyToOthers"); if (JS_IsBool(x)) apply = JS_ToBool(c, x) > 0; JS_FreeValue(c, x); }
     /* the call first: it sets req (C leaves the order of a call's arguments unspecified) */
-    char *res_ = (st && v) ? cloud_answer(st, v, apply, &req) : NULL;
-    JSValue r = (st && v) ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    const char *val = v ? v : sec[0] ? sec : NULL;
+    char *res_ = (st && val) ? cloud_answer(st, val, apply, &req) : NULL;
+    JSValue r = (st && val) ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    explicit_bzero(sec, sizeof sec);
     fr(c, st); fr(c, v);      /* not wiped: it may be the JS string's own memory */
     return r;
 }
@@ -378,9 +454,36 @@ static JSValue f_crypt_draft(JSContext *c, JSValueConst t, int argc, JSValueCons
     if (gate) return err(c, gate);
     const char *id = arg(c, argc, argv, 0), *folder = arg(c, argc, argv, 1), *o = NULL;
     JSValue s = json_arg(c, argc, argv, 2, &o);
+    /* { passphrase, salt, again }: secret fields' handles. The repeat is compared here, in lord-server, and what does not
+     * match is not used; the passphrase and the salt are written into the options here. */
+    static const char *const crypt_names[] = { "passphrase", "salt", NULL };
+    const char *why = NULL;
+    size_t fl = 0;
+    char *full = NULL;
+    int refused = 0;
+    if (argc > 3 && JS_IsObject(argv[3])) {
+        JSValue pv = JS_GetPropertyStr(c, argv[3], "passphrase"), av = JS_GetPropertyStr(c, argv[3], "again"), sv = JS_GetPropertyStr(c, argv[3], "salt");
+        int ph = 0, ah = 0, sh = 0;
+        if (JS_IsNumber(pv)) JS_ToInt32(c, &ph, pv);
+        if (JS_IsNumber(av)) JS_ToInt32(c, &ah, av);
+        if (JS_IsNumber(sv)) JS_ToInt32(c, &sh, sv);
+        if (!JS_IsUndefined(av) && (ph <= 0 || ah <= 0 || !secfield_same(ph, ah))) { refused = 1; why = "cloud.badArgument"; }
+        if (ah > 0) secfield_close(ah);
+        if (refused) { if (ph > 0) secfield_close(ph); if (sh > 0) secfield_close(sh); }
+        else {
+            JSValue m = JS_NewObject(c);
+            if (!JS_IsUndefined(pv)) JS_SetPropertyStr(c, m, "passphrase", JS_DupValue(c, pv));
+            if (!JS_IsUndefined(sv)) JS_SetPropertyStr(c, m, "salt", JS_DupValue(c, sv));
+            full = with_secrets(c, o ? o : "{}", m, NULL, crypt_names, &fl, &why);
+            JS_FreeValue(c, m);
+            refused = !full;
+        }
+        JS_FreeValue(c, pv); JS_FreeValue(c, av); JS_FreeValue(c, sv);
+    }
     int req = 0;
-    char *res_ = id && folder ? cloud_crypt_draft(id, folder, o ? o : "{}", &req) : NULL;
-    JSValue r = id && folder ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    char *res_ = id && folder && !refused ? cloud_crypt_draft(id, folder, full ? full : o ? o : "{}", &req) : NULL;
+    JSValue r = refused ? err(c, why ? why : "cloud.badArgument") : id && folder ? req_or(c, res_, req) : err(c, "cloud.badArgument");
+    secret_free(full);
     fr(c, id); fr(c, folder); fr(c, o);      /* not wiped: it may be the JS string's own memory */
     JS_FreeValue(c, s);
     return r;
@@ -504,8 +607,8 @@ static const JSCFunctionListEntry fns[] = {
     JS_CFUNC_DEF("beginSignIn", 3, f_begin),
     JS_CFUNC_DEF("openSignInPage", 1, f_open_signin),
     JS_CFUNC_DEF("cancelSignIn", 1, f_cancel_signin),
-    JS_CFUNC_DEF("add", 3, f_add),
-    JS_CFUNC_DEF("cryptDraft", 3, f_crypt_draft),
+    JS_CFUNC_DEF("add", 4, f_add),
+    JS_CFUNC_DEF("cryptDraft", 4, f_crypt_draft),
     JS_CFUNC_DEF("exportKit", 3, f_export_kit),
     JS_CFUNC_DEF("addCrypt", 2, f_add_crypt),
     JS_CFUNC_DEF("cryptDrop", 0, f_crypt_drop),

@@ -70,7 +70,8 @@ export const cloud = {
   providers: () => (has() ? later(lord.cloud.providers()).then((l) => (Array.isArray(l) ? l : l && l.error ? Promise.reject(l) : [])) : Promise.reject({ error: 'cloud.unavailable' })),
   // { accountId }: Sign In Again for that account (its id, whatever the name)
   beginSignIn: (kind, name, opts = {}) => (has() ? lord.cloud.beginSignIn(String(kind), String(name), {
-    clientId: opts.clientId ? String(opts.clientId) : '', clientSecret: opts.clientSecret ? String(opts.clientSecret) : '',
+    // clientSecret: its text, or a secret field's handle (a number: lord-server takes the text itself, docs/TEXT-INPUT-SECRET.md)
+    clientId: opts.clientId ? String(opts.clientId) : '', clientSecret: typeof opts.clientSecret === 'number' ? opts.clientSecret : opts.clientSecret ? String(opts.clientSecret) : '',
     accountId: opts.accountId ? String(opts.accountId) : '',
   }) : { error: 'cloud.unavailable' }),
   openSignInPage(id) {
@@ -82,9 +83,13 @@ export const cloud = {
   cancelSignIn: (id) => has() && lord.cloud.cancelSignIn(String(id)),
   // { id } | { question: { state, name, help, type, examples, isPassword, required, default } } | { error } (17.2 item 3)
   add: (kind, name, fields = {}, opts = {}) => (has() ? later(lord.cloud.add(String(kind), String(name), fields,
-    { accountId: opts.accountId ? String(opts.accountId) : '' })) : Promise.resolve({ error: 'cloud.unavailable' })),
+    // opts.secrets: { name: handle } for the fields the provider marks secret, typed into secret fields (lord-server
+    // writes them into the fields itself and refuses any other name)
+    { accountId: opts.accountId ? String(opts.accountId) : '', ...(opts.secrets && Object.keys(opts.secrets).length ? { secrets: opts.secrets } : {}) })) : Promise.resolve({ error: 'cloud.unavailable' })),
   // opts.applyToOthers (default true): a host's new key also for the other accounts that kept its old one (N4)
   answer: (state, value, opts = {}) => maybe('answer', String(state), String(value ?? ''), { applyToOthers: opts.applyToOthers !== false }),
+  // a password rclone asks for, typed into a secret field: its handle
+  answerSecret: (state, handle) => maybe('answer', String(state), Number(handle) || 0, { applyToOthers: true }),
   emptyTrash: (id) => maybe('emptyTrash', String(id)),
   measure: (id) => maybe('measure', String(id)),
   cancelMeasure: (id) => maybe('cancelMeasure', String(id)),
@@ -99,7 +104,8 @@ export const cloud = {
     ...(opts.encoding ? { encoding: String(opts.encoding) } : {}),
     ...(opts.passphrase ? { passphrase: String(opts.passphrase) } : {}),
     ...(opts.salt ? { salt: String(opts.salt) } : {}),
-  }),
+    // secrets: { passphrase, again, salt }: secret fields' handles; the repeat is compared in lord-server
+  }, ...(opts.secrets ? [opts.secrets] : [])),
   // labels: the kit's texts in the person's language (no secret); name: the folder's name in Files
   exportKit: (target, path, labels = {}) => maybe('exportKit', String(target), String(path), { ...labels }),
   addCrypt: (name, { confirmed = false } = {}) => maybe('addCrypt', String(name), { confirmed: !!confirmed }),
