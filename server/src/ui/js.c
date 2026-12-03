@@ -24,6 +24,7 @@
 #include "js_sentinela.h"
 #include "js_hands.h"
 #include "js_secfield.h"
+#include "js_brokersecret.h"
 #include "../secret/secfield.h"
 #include "../hands/hands.h"
 #include "../term/term.h"
@@ -1318,6 +1319,7 @@ static void app_context(const char *app_id) {
     JS_SetPropertyStr(ctx, lord, "version", JS_NewString(ctx, LORD_VERSION));
     js_broker_register(ctx, lord, app_id);         /* fs/clipboard/perms through the broker + appId */
     js_vault_register_app(ctx, lord);              /* Passwords only: its own channel to lord-vault */
+    js_brokersecret_register(ctx, lord);           /* lord.secret through the broker (the session refuses all but the system apps) */
     js_sys_register_app(ctx, lord);                /* lord.text (language, direction) and lord.image */
     js_wasm_register(ctx, g);                      /* WebAssembly for the app's loadWasm */
     JS_SetPropertyStr(ctx, g, "lord", lord);

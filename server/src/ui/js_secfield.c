@@ -14,7 +14,8 @@
  *   lord.secret.chars(handle) the number of characters typed
  *   lord.secret.same(a, b)    do two open fields hold the same text (a password and its repeat)? true or false
  *   lord.secret.check(handle, rule)  a closed rule's answer about what the field holds (secret/seccheck.h), never text,
- *                             and the field stays as it is: 'hex64' → true or false (a machine's recovery key)
+ *                             and the field stays as it is: 'hex64' → true or false (a machine's recovery key);
+ *                             'strength' → { score, bits, common } (numbers from lord-vault's estimate, secstrength.h) or null
  *   lord.secret.paste(handle) the clipboard's text added to the field, from lord-server's own copy (the field's menu;
  *                             Ctrl+V and Shift+Insert do it without the shell): true when added
  *   lord.secret.caps()        Caps Lock as the last key a field took said (the "Caps Lock is on" hint)
@@ -31,6 +32,7 @@
 #include "js_err.h"
 #include "../secret/secfield.h"
 #include "../secret/seccheck.h"
+#include "../secret/secstrength.h"
 #include "../hands/hands.h"
 
 static JSValue f_open(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -68,7 +70,17 @@ static JSValue f_check(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
     if (argc < 2 || JS_ToInt32(c, &h, argv[0]) || !JS_IsString(argv[1])) return JS_FALSE;
     const char *name = JS_ToCString(c, argv[1]);
     SecCheck rule = seccheck_rule(name);
+    int strength = name && !strcmp(name, "strength");
     if (name) JS_FreeCString(c, name);
+    if (strength) {                                     /* three numbers from lord-vault's estimate, or null */
+        int score = 0, bits = 0, common = 0;
+        if (secstrength(h, &score, &bits, &common)) return JS_NULL;
+        JSValue o = JS_NewObject(c);
+        JS_SetPropertyStr(c, o, "score", JS_NewInt32(c, score));
+        JS_SetPropertyStr(c, o, "bits", JS_NewInt32(c, bits));
+        JS_SetPropertyStr(c, o, "common", JS_NewBool(c, common));
+        return o;
+    }
     return JS_NewBool(c, rule && secfield_check(h, rule) == 1);
 }
 

@@ -16,6 +16,8 @@
  * Everything is validated here; none of this runs programs or opens caller paths without validating them. */
 #include "js_hands.h"
 #include "js_vault.h"
+#include "js_brokersecret.h"
+#include "../sec/broker.h"
 #include "js_sys.h"
 #include "js_err.h"
 #include "../fsops.h"
@@ -261,6 +263,49 @@ static JSValue fa_request(JSContext *c, JSValueConst t, int argc, JSValueConst *
     return JS_NewInt32(c, (int32_t)id);
 }
 
+/* lord.vault.requestSecret(verb, fields, json, { fds }) → the request's id (docs/TEXT-INPUT-SECRET.md "Isolated apps"):
+ * a request whose secret members are typed into secret fields, which are the session's. This process names a verb of
+ * the session's closed table (secret/secuse_app.c: "vault.unlock", "vault.create"…), the fields ("name=handle,…") and
+ * the plain members; the session puts the request together and hands it to lord-vault as this app's own (app-req),
+ * and the answer comes here, on this app's channel, under the id returned (lord.vault.poll), as any other. -2: a repeat
+ * differs, and nothing was sent. */
+static JSValue fa_request_secret(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (app_fd < 0) return js_throw_code(c, "vault.unavailable", NULL);
+    if (argc < 3 || !JS_IsString(argv[0]) || !JS_IsString(argv[1]) || !JS_IsString(argv[2])) return js_throw_code(c, "sys.badArgument", NULL);
+    int fds[VW_MAX_FDS], nf = 0;
+    if (argc > 3 && JS_IsObject(argv[3])) {
+        JSValue arr = JS_GetPropertyStr(c, argv[3], "fds");
+        if (JS_IsArray(c, arr)) {
+            JSValue lv = JS_GetPropertyStr(c, arr, "length");
+            int32_t n = 0;
+            JS_ToInt32(c, &n, lv);
+            JS_FreeValue(c, lv);
+            for (int i = 0; i < n && nf < VW_MAX_FDS; i++) {
+                JSValue v = JS_GetPropertyUint32(c, arr, (uint32_t)i);
+                int32_t fd = -1;
+                JS_ToInt32(c, &fd, v);
+                JS_FreeValue(c, v);
+                if (fd > 2) fds[nf++] = fd;
+            }
+        }
+        JS_FreeValue(c, arr);
+    }
+    const char *verb = JS_ToCString(c, argv[0]), *fields = JS_ToCString(c, argv[1]), *json = JS_ToCString(c, argv[2]);
+    uint32_t id = app_next++;
+    if (app_next > 0x7fffffff) app_next = 1;
+    char out[128];
+    int st = verb && fields && json ? js_brokersecret_use(verb, fields, id, json, fds, nf, out, sizeof out) : -1;
+    if (verb) JS_FreeCString(c, verb);
+    if (fields) JS_FreeCString(c, fields);
+    if (json) JS_FreeCString(c, json);
+    for (int i = 0; i < nf; i++) close(fds[i]);        /* the powerbox fds are spent (the session has its own copies) */
+    if (st == BST_OK && !strcmp(out, "1")) { app_inflight++; return JS_NewInt32(c, (int32_t)id); }
+    if (st == BST_OK && !strcmp(out, "mismatch")) return JS_NewInt32(c, -2);       /* a repeat differs: nothing was sent */
+    if (st == BST_ERROR && !strcmp(out, "hands.refused")) return js_throw_code(c, "hands.refused", NULL);
+    return js_throw_code(c, st == BST_ERROR ? "sys.badArgument" : "vault.unavailable", NULL);
+}
+
 static JSValue fa_poll(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t; (void)argc; (void)argv;
     if (app_fd < 0) return JS_NULL;
@@ -331,6 +376,7 @@ static JSValue fa_noop(JSContext *c, JSValueConst t, int argc, JSValueConst *arg
 static const JSCFunctionListEntry vault_app_funcs[] = {
     JS_CFUNC_DEF("available", 0, fa_available),
     JS_CFUNC_DEF("request", 2, fa_request),
+    JS_CFUNC_DEF("requestSecret", 4, fa_request_secret),
     JS_CFUNC_DEF("poll", 0, fa_poll),
     JS_CFUNC_DEF("pending", 0, fa_pending),
     JS_CFUNC_DEF("lock", 1, fa_lock),
