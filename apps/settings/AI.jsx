@@ -28,7 +28,7 @@ import {
   takeName, errorText, fs, LLM_MODELS, packagesForModel, sentinelaEngine, sentinelaPrefs, setSentinelaPrefs, refreshSentinelaEngine, installLlm, setBrainBackend, setBrainThreads, Slider,
   removeLlm, almaReady, translateWithAlma, ENGINE_PACKAGE, writingChoice, writingEnabled, setWritingOn,
   upscaleModels, enhanceImage, openFileWithApps, dictationModels,
-  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsLog, parseLogLine, filterLogRows,
+  Checkbox, CommandBlock, listApps, appName, handsStatus, setHandsOn, setHandsAllow, handsAllowSaved, handsMotionSaved, setHandsMotion, stopHands, refreshHands, HANDS_LEVELS, HANDS_AGENTS, handsPersist, confirmHands, cancelHandsConfirm, resumeHandsGrant, handsStopped, handsGrantChange, handsGrantPaused, handsPeerOf, handsAuditInfo, setHandsAudit, clearHandsAudit, wm, ConfirmDialog, formatNumber,
 } from '@lordos/sdk';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -793,6 +793,8 @@ function WritingPage({ ready, onBrain }) {
 
 // the commands the Hands page shows, each with Copy (docs/HANDS.md): -s user adds lordos-mcp for every project, not only
 // the folder the command runs in
+// what the audit trail's settings offer: days kept, and MiB (hands/handsaudit.h holds the bounds)
+const AUDIT_DAYS = [7, 30, 90, 365], AUDIT_MB = [16, 64, 256, 1024];
 export const HANDS_MCP_ADD = 'claude mcp add -s user lordos-mcp -- lordos-mcp';
 export const HANDS_MCP_QA = 'lordos-mcp --headless notes';
 
@@ -832,13 +834,13 @@ function HandsPage() {
   const setLevel = (a, v) => setDraft({ ...shown, levels: { ...shown.levels, [a]: v } });
   const ask = () => setRefusal(confirmHands(shown));
   const paused = handsGrantPaused(st, stopped);
-  // the action log (lord.hands.log: the person's own; newest first), read when the page opens and after each change
-  const [log, setLog] = useState([]);
-  const [logWho, setLogWho] = useState('all');
-  useEffect(() => { setLog(handsLog().slice(-400).reverse().map(parseLogLine).filter(Boolean)); }, [st.events, (st.clients || []).length, !!st.on]);
-  const logRows = filterLogRows(log, logWho).slice(0, 200);
-  const whoName = { claude: tr('hands.settings.agentClaude'), alma: tr('hands.settings.agentAlma'), other: tr('hands.settings.agentOther'), person: tr('hands.settings.logYou') };
-  const logTime = (ms) => { const d = new Date(ms); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`; };
+  // the audit trail (docs/HANDS.md "The audit trail"): read and exported in Logs; here only its settings, the person's
+  // alone like the rest of this page: recording what agents type (off by default), how long and how much is kept, Clear
+  const [audit, setAudit] = useState(() => handsAuditInfo());
+  const [clearing, setClearing] = useState(false);
+  useEffect(() => { setAudit(handsAuditInfo()); }, [st.events, (st.clients || []).length, !!st.on]);
+  const auditSet = (patch) => { if (!audit) return; setHandsAudit({ inputs: audit.inputs, days: audit.days, mb: audit.mb, ...patch }); setAudit(handsAuditInfo()); };
+  const auditBytes = audit ? (audit.bytes.actions || 0) + (audit.bytes.reads || 0) + (audit.bytes.control || 0) : 0;
   const apps = listApps().map((a) => ({ id: a.id, name: appName(a) || a.name || a.id })).sort((a, b) => a.name.localeCompare(b.name));
   const toggleApp = (id, on) => setHandsAllow(on ? [...new Set([...allow, id])] : allow.filter((x) => x !== id));
   const clients = (st.clients || []).filter((c) => c.state !== 'free');
@@ -934,27 +936,42 @@ function HandsPage() {
           </View>
         )) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.noClients')}</Text>}
       </View>
-      {/* the action log (hands/handslog.h): who, what, on what, how it ended; never what was typed */}
-      <View style={{ gap: 6 }}>
-        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.logTitle')}</Text>
-        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.logHint')}</Text>
-        {log.length ? (
-          <View style={{ gap: 6 }}>
-            <Segmented small value={logWho} onChange={setLogWho}
-              options={[['all', tr('hands.settings.logAll')], ['claude', whoName.claude], ['alma', whoName.alma], ['other', whoName.other]]} />
-            <ScrollView style={{ maxHeight: 260, borderRadius: 10, backgroundColor: t.control }}>
-              <View style={{ padding: 10, gap: 3 }}>
-                {logRows.map((r, i) => (
-                  <View key={`${i}:${r.time}:${r.what}`} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
-                    <Text style={{ width: 132, fontSize: 11, fontFamily: 'monospace', color: t.textDim, direction: 'ltr', textAlign: 'start' }}>{logTime(r.time)}</Text>
-                    <Text style={{ width: 96, fontSize: 11, fontWeight: 600, color: r.who === 'person' ? t.accent : t.text, textAlign: 'start', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{whoName[r.who]}</Text>
-                    <Text style={{ flex: 1, fontSize: 11, fontFamily: 'monospace', color: r.ok ? t.textDim : t.danger || '#ff453a', direction: 'ltr', textAlign: 'start' }}>{r.what}</Text>
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
+      {/* the audit trail (hands/handsaudit.h): read, filtered and exported in Logs → "Alma - Hands"; its settings here */}
+      <View style={{ gap: 8 }}>
+        <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditTitle')}</Text>
+        <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.auditHint')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <Button small label={tr('hands.settings.auditOpen')} onClick={() => wm.open('logs', { new: true, args: { source: 'hands' } })} />
+          {audit ? <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.auditUse', { size: formatBytes(auditBytes) })}</Text> : null}
+        </View>
+        {audit && audit.ready ? (
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Toggle small on={!!audit.inputs} onChange={(v) => auditSet({ inputs: !!v })} accessibilityLabel={tr('hands.settings.auditInputs')} />
+              <Text style={{ flex: 1, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditInputs')}</Text>
+            </View>
+            <Note>{tr('hands.settings.auditInputsHint')}</Note>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditDays')}</Text>
+              <Segmented small value={audit.days} onChange={(v) => auditSet({ days: v })}
+                options={AUDIT_DAYS.map((d) => [d, tr('hands.settings.auditDaysN', { n: formatNumber(d, 0) })])} />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Text style={{ width: 150, fontSize: typeScale.body, color: t.text, textAlign: 'start' }}>{tr('hands.settings.auditSize')}</Text>
+              <Segmented small value={audit.mb} onChange={(v) => auditSet({ mb: v })}
+                options={AUDIT_MB.map((m) => [m, formatBytes(m * 1024 * 1024)])} />
+            </View>
+            <Text style={{ fontSize: typeScale.caption, color: t.textDim, lineHeight: 1.4, textAlign: 'start' }}>{tr('hands.settings.auditKeepHint')}</Text>
+            <View style={{ flexDirection: 'row' }}>
+              <Button small destructive label={tr('hands.settings.auditClear')} onClick={() => setClearing(true)} />
+            </View>
           </View>
-        ) : <Text style={{ fontSize: typeScale.caption, color: t.textDim, textAlign: 'start' }}>{tr('hands.settings.logEmpty')}</Text>}
+        ) : null}
+        {clearing ? (
+          <ConfirmDialog destructive handsDeny="never" title={tr('hands.settings.auditClearTitle')} detail={tr('hands.settings.auditClearDetail')}
+            okLabel={tr('hands.settings.auditClearOk')} onCancel={() => setClearing(false)}
+            onOk={() => { setClearing(false); clearHandsAudit(); setAudit(handsAuditInfo()); }} />
+        ) : null}
       </View>
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: typeScale.body, fontWeight: 600, color: t.text, textAlign: 'start' }}>{tr('hands.settings.howTitle')}</Text>

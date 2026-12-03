@@ -152,7 +152,10 @@ export function describeTarget(n) {
     if (!/^[a-z]{1,23}$/.test(role)) return { role: '', name: '', terminal: false };
     const st = own(p.props, 'accessibilityState');
     const secret = !!(st && own(st, 'secure') === true);
-    return { role, name: LOG_NAMED.has(role) && !secret ? nameOf(p, role, null).slice(0, 60) : '', terminal: false };
+    // label and node: for the audit trail's record (hands.c rw_take): the accessible name of whatever role it is, and
+    // the node whose box it is; a secret field has neither name
+    const full = secret ? '' : String(nameOf(p, role, null) || '');
+    return { role, name: LOG_NAMED.has(role) ? full.slice(0, 60) : '', label: full.slice(0, 160), node: p, terminal: false };
   }
   return { role: '', name: '', terminal: false };
 }

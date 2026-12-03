@@ -118,6 +118,7 @@
 #include "hands/handsimg.h"
 #include "hands/handsmark.h"
 #include "hands/handslog.h"
+#include "hands/handsaudit.h"
 #include "hands/handsgrant.h"
 #include "secret/secfield.h"
 #include "ui/js_secfield.h"
@@ -1272,12 +1273,17 @@ static int hands_pointer_at(double *x, double *y) {
 }
 static char *hands_app_ask(int node, const char *ask, double *ox, double *oy) { return wl_hands_app_ask(node, ask, ox, oy); }
 /* the person's action log (hands/handslog.h); its place is known once the session's home is (js_sys_init) */
-static void hands_audit(const char *line) { handslog_ensure(fsops_home()); fsops_protect_hands(handslog_dir_real()); handslog_write(line); }       /* the person's action log (hands/handslog.h) */
+/* (2026-12-03) the audit trail (hands/handsaudit.h) took the place of actions.log's lines: one record per call, in the
+ * same folder. The old file is no longer written; what it holds stays readable (lord.hands.log, "older entries") */
+static void hands_record(int cls, const char *body) {
+    js_hands_audit_ready();
+    handsaudit_append(cls == HANDS_RC_READ ? HANDSAUDIT_READS : cls == HANDS_RC_CONTROL ? HANDSAUDIT_CONTROL : HANDSAUDIT_ACTS, body);
+}
 static const HandsHost hands_host_impl = {
     hands_shell, js_hands_event, hands_size, hands_pointer_locked, hands_place, hands_same_target, hands_node_place_id, hands_keys_place,
     hands_move, hands_button, hands_wheel, hands_key, hands_type, hands_shot, hands_now, hands_clip_sensitive,
     hands_cursor_ev, hands_pointer_at, hands_node_flags, hands_grant_mark, hands_pic, hands_app_ask,
-    hands_audit,
+    NULL, hands_record,
 };
 
 /* ---- Hands' persistent grant (hands/handsgrant.h; step 3 of the Hands plan, approved 2026-12-01) ---- */
@@ -4032,6 +4038,8 @@ int main(int argc, char **argv) {
             { double sd = secfield_timeout(); if (sd >= 0 && (delay < 0 || sd < delay)) delay = sd; }
             handscur_keep(hands_acting());
             handscur_tick(now_ms());
+            handsaudit_tick();              /* the audit trail's buffered looks are written within a second */
+            { double ad = handsaudit_timeout(); if (ad >= 0 && (delay < 0 || ad < delay)) delay = ad; }
             double hd = hands_timeout(), cd = handscur_timeout(now_ms());
             if (hd >= 0 && (delay < 0 || hd < delay)) delay = hd;
             if (cd >= 0 && (delay < 0 || cd < delay)) delay = cd;

@@ -149,7 +149,7 @@ export function exportLine(e, when, level, label) {
 
 // #199: the sidebar's groups, each one folded with its disclosure triangle like Mail's folders; which are folded is the
 // user's (settings.json "logs": { collapsed }). Anything not a group is dropped, so a stale or edited file can't grow it.
-export const SOURCE_GROUPS = ['journal', 'session', 'apps', 'web', 'old'];
+export const SOURCE_GROUPS = ['journal', 'alma', 'session', 'apps', 'web', 'old'];
 export function toggleGroup(collapsed, g) {
   const cur = (Array.isArray(collapsed) ? collapsed : []).filter((x) => SOURCE_GROUPS.includes(x));
   const next = cur.includes(g) ? cur.filter((x) => x !== g) : SOURCE_GROUPS.includes(g) ? [...cur, g] : cur;

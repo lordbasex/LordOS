@@ -20,6 +20,10 @@ int  js_hands_no_password(void);
  * first load */
 void js_hands_probe_password(void);
 
+/* the audit trail's store is open (hands/handsaudit.h) once the session's home is known, its folder closed to lord.fs
+ * and the person's "Record what agents type" told to hands.c: main.c before a record, the natives before a read */
+void js_hands_audit_ready(void);
+
 /* where a security-state action runs: refused while an AI agent's input set it off (hands.h hands_agent_owns_input) */
 #include "../hands/hands.h"
 #include "js_err.h"

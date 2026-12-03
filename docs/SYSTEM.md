@@ -645,6 +645,10 @@ LordOS's log viewer.
     `adm`) it is read like the user's own; otherwise an administrator gets it through the closed
     action `logs-system`; anyone else is told it needs an administrator;
   - **Kernel:** the kernel's messages (`_TRANSPORT=kernel`) from the readable journal;
+  - **Alma - Hands:** the audit trail of what AI agents did through Hands: one record per call, with its own
+    table, filters, time range, search, detail and export (`apps/logs/hands.jsx`; docs/HANDS.md "The audit
+    trail" has the record's fields and the exported file's schema). The row and the view are `handsDeny:
+    'never'`: no agent reads, opens or exports its own trail;
   - **LordOS:** the user's LordOS log files (see "Log files" below): the session's (`compositor`,
     `shell`, each with its previous session's `.prev`, then `xwayland`, `cloud`; a file's `.old`, the
     older part its 16 MB cap moved aside, is shown as "(older part)"), then **Apps** (`apps/<app>.log`),
