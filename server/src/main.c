@@ -1594,6 +1594,9 @@ static void display_attach(const int *fds, int n, int flags) {
     int card = dup(fds[0]);             /* kms_attach closes its fd when it fails */
     int keep = (flags & RP_DISPLAY_KEEP) != 0;
     uevent_set_card(uevent_card_of_fd(fds[0]));     /* only this card's drm uevents are display hotplugs (a parked one's too) */
+    /* back on the screen (the start, another VT or session left, the computer woke up): whatever was plugged in or out
+     * meanwhile sent its uevent to nobody or none at all, so the connectors are probed again, once */
+    kms_request_probe();
     if (kms_attach(&o0->kms, fds[0], keep)) {
         o0->kms.fd = -1;
         if (card >= 0 && n <= PARK_MAX) {

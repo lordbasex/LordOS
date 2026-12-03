@@ -292,6 +292,27 @@ int main(void) {
     check(lists == lists0 + 1, "and sends the list");
     check(plan(&p) == 3 && in_plan(&p, 60), "the display plugged in is in the plan");
 
+    /* the computer wakes up and no uevent came for the monitor unplugged while it slept: the connectors are probed
+     * and the plan made again, as for a hot-plug */
+    set_outputs(DRM_MODE_CONNECTOR_eDP, 1, 1, 0);
+    probes0 = probes; lists0 = lists; seq0 = display_hotplug_seq();
+    display_resumed();
+    check(probes == probes0 + 1, "waking probes the connectors");
+    check(display_hotplug_seq() == seq0 + 1, "and a parked card is tried again");
+    check(display_take_resync() == 1 && lists == lists0 + 1, "and asks for a new plan and sends the list");
+    check(plan(&p) == 2 && !in_plan(&p, 60), "the display unplugged while asleep is gone");
+    /* the lid: the plan that follows is made from a fresh look at the connectors */
+    probes0 = probes;
+    display_set_lid(1);
+    display_set_lid(1);
+    check(probes == probes0 + 1, "a lid change probes once (the same state again doesn't)");
+    display_set_lid(0);
+    check(probes == probes0 + 2 && display_take_resync() == 1, "and so does opening it");
+    /* brightness steps after all that still probe nothing */
+    probes0 = probes;
+    display_backlight_changed();
+    check(probes == probes0 && display_take_resync() == 0, "a backlight change after a wake: still no probe, no plan");
+
     char dir[64];                       /* displays.json is only written on "Keep" */
     snprintf(dir, sizeof dir, "%s/.config/lordos", home);
     rmdir(dir);

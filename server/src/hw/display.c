@@ -411,6 +411,7 @@ void display_set_lid(int closed) {
     if (closed == D.lid) return;
     D.lid = closed;
     fprintf(stderr, "displays: the lid is %s\n", closed ? "closed" : "open");
+    kms_request_probe();                /* a dock or a monitor may have changed with it: the plan is made from what is there now */
     auto_resync();                      /* main.c drops the built-in panel or brings it back */
     notify_list();
 }
@@ -813,19 +814,28 @@ void display_backlight_changed(void) { notify_list(); }
 static unsigned hotplug_seq;
 unsigned display_hotplug_seq(void) { return hotplug_seq; }
 
-void display_hotplug(void) {
+/* A monitor may have come or gone: the connectors are probed again, main.c makes a new plan (one equal to what is
+ * shown changes nothing) and the theme gets the list. Without the card (another session is on the screen, or a card
+ * parked with nothing connected) the probe stays asked for the next kms_outputs. */
+static void rescan(const char *why) {
     hotplug_seq++;
-    kms_request_probe();                /* a monitor may have come or gone: probe the connectors again */
+    kms_request_probe();
     Kms *k = kms();
     if (k) {
         KmsOutput outs[KMS_MAX_OUTPUTS];
         int n = kms_outputs(k->fd, outs, KMS_MAX_OUTPUTS);
-        fprintf(stderr, "displays: hotplug, %d connected\n", connected_count(outs, n));
+        fprintf(stderr, "displays: %s, %d connected\n", why, connected_count(outs, n));
         kms_outputs_free(outs, n);
         D.dirty = 1;                    /* main.c opens the new display or closes the one unplugged */
     }
     notify_list();
 }
+
+void display_hotplug(void) { rescan("hotplug"); }
+
+/* The computer woke up. A monitor plugged in or out while it slept may come with no uevent at all (the kernel sends
+ * one only when it notices the change itself), and kms_outputs no longer probes by itself, so it is asked here. */
+void display_resumed(void) { rescan("awake again"); }
 
 /* ---- idle ---- */
 
