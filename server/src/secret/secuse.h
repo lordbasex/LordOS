@@ -39,6 +39,8 @@ int secuse_greeter_login(char *out, size_t cap, const char *user, const char *pa
  * that already has a "password" member (the root side would take the last), a member name with an escape (it could
  * spell one), an empty password */
 int secuse_install_job(char *out, size_t cap, const char *job, size_t job_n, const char *pass, size_t pass_n);
+/* lord-vault's {"op":"strength","password":"…"} (secret/secstrength.c: how strong is what a field holds) */
+int secuse_strength(char *out, size_t cap, const char *pass, size_t pass_n);
 /* Terminal's Files mode as root: {"op":"open","sid":<sid>,"root":true,"password":"…"} (term/sftpc.c) */
 int secuse_sftp_root(char *out, size_t cap, int sid, const char *pass, size_t pass_n);
 

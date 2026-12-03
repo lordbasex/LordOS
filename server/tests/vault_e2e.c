@@ -8,6 +8,7 @@
 #include "vault/vjson.h"
 #include "vault/vwire.h"
 #include "vault/smem.h"
+#include "secret/secuse_app.h"
 
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -164,7 +165,8 @@ int main(void) {
     /* App channel (vc_attach_app): what the sandboxed Passwords process (lord-server --app) uses.
      * Same API on its own socket; a lock from the control channel reaches it as an event. */
     {
-        int afd = vc_attach_app();
+        unsigned tag = 0;
+        int afd = vc_attach_app(&tag);
         check(afd >= 0, "app channel: attach");
         if (afd >= 0) {
             VMsg m;
@@ -181,6 +183,45 @@ int main(void) {
                 vw_msg_free(&m, &vw_malloc);
             }
             check(locked_ev, "app channel: lock event");
+            /* app-req (0.8.9.6.4): a request of the app's that lord-server put together from a secret field
+             * (secret/secuse_app.c), sent on the control channel and handled as the app's own: the answer comes to the
+             * app, on its channel, under the app's id. Synthetic passwords. */
+            {
+                const SuaVerb *v = sua_find("vault.unlock", "passwords");
+                SuaArgs a;
+                static char rq[SUA_REQ_MAX], ctl[2 * SUA_REQ_MAX + 128];
+                check(tag > 0 && v && !sua_args(v, "{\"method\":\"password\"}", 21, &a), "app-req: the channel has a tag, the verb is the table's");
+                const char *pws[] = { "no es esta", "a\"b\\c \",\"op\":\"lock", "Contraseña maestra 1" };
+                int want_ok[] = { 0, 0, 1 };
+                for (int k = 0; k < 3; k++) {
+                    const char *t[SUA_FIELDS] = { pws[k] };
+                    size_t b[SUA_FIELDS] = { strlen(pws[k]) };
+                    int rn = sua_vault_request(v, &a, t, b, rq, sizeof rq);
+                    int cn = rn > 0 ? sua_vault_ctl(ctl, sizeof ctl - 1, tag, 41u + (unsigned)k, rq, (size_t)rn) : -1;
+                    if (cn > 0) ctl[cn] = 0;
+                    check(cn > 0 && !vc_app_request(ctl, NULL, 0), "app-req: sent on the control channel");
+                    int seen = 0, good = 0, badjson = 0;
+                    while (!seen && vw_recv(afd, &m, &vw_malloc) == 0) {
+                        if (m.kind == VW_REP && m.id == 41u + (unsigned)k) { seen = 1; good = ok(m.json); badjson = strstr(m.json, "bad-json") != NULL; }
+                        vw_msg_free(&m, &vw_malloc);
+                    }
+                    check(seen && good == want_ok[k] && !badjson, k == 0 ? "app-req: a wrong password is answered to the app, under its id"
+                          : k == 1 ? "app-req: a password with quotes and a backslash is one string (nothing of it is a member)" : "app-req: the right password unlocks, as the app's own request");
+                }
+                /* a tag that is no channel's: nothing is answered to anyone; the next request of the app's is the next answer */
+                int cn = sua_vault_ctl(ctl, sizeof ctl - 1, tag + 1000, 50, "{\"op\":\"lock\"}", 13);
+                if (cn > 0) ctl[cn] = 0;
+                vc_app_request(ctl, NULL, 0);
+                usleep(50000);
+                vw_send(afd, VW_REQ, 51, "{\"op\":\"list\"}", 13, NULL, 0);
+                int first = 0, listed = 0;
+                while (!first && vw_recv(afd, &m, &vw_malloc) == 0) {
+                    if (m.kind == VW_REP) { first = (int)m.id; listed = ok(m.json) && strstr(m.json, "Banco Ejemplo") != NULL; }
+                    vw_msg_free(&m, &vw_malloc);
+                }
+                check(first == 51 && listed, "app-req: another tag reaches no channel (the vault stayed unlocked, nothing answered)");
+                r = req("{\"op\":\"lock\"}", NULL, 0);
+            }
             close(afd);
             r = req("{\"op\":\"unlock\",\"method\":\"password\",\"password\":\"Contraseña maestra 1\"}", NULL, 0);
             check(ok(r), "unlock again after the app channel closed");

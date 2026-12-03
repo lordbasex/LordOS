@@ -87,6 +87,12 @@ enum BrokerOp {
                          * (numbers and closed words only: no text, name or address fits); rate-limited per app; dropped
                          * before it is looked at while Hands isn't recording. → "on" recorded, "off" not recording. It only
                          * adds a line an AI agent may read: never a power. See docs/HANDS.md "App events" */
+    BOP_SECRET,         /* (system apps only, 0.8.9.6.4) secret fields: password fields whose text never is in the app (secret/
+                         * secfield.h; approved by the maintainer on 2026-12-03). The field lives in the session's lord-server;
+                         * the app owns a handle. payload "add" | "focus\0h" | "close\0h" | "chars\0h" | "same\0a\0b" |
+                         * "paste\0h" | "check\0h\0rule" | "caps" | "usable" | "use\0verb\0fields\0rid\0json" (+ files): the one
+                         * use of the fields named, through the CLOSED table of secret/secuse_app.c. Events come back as
+                         * "secret" {h, what, chars, caps}. See sec/brokersecret.c, docs/TEXT-INPUT-SECRET.md */
     BOP_EVENT = 100,    /* server → app, unrequested (reqid 0): payload "type\0json" */
 };
 
@@ -117,7 +123,7 @@ void brokersrv_resolve(uint32_t reqid, int allow);
 int  brokersrv_count(void);
 /* The app on broker fd `fd` was spawned with a channel to lord-vault (system Passwords app): it may
  * use BOP_VAULT_FIDO. */
-void brokersrv_set_vault(int fd);
+void brokersrv_set_vault(int fd, unsigned tag);
 /* The app on broker fd `fd` is a system package (assets/sysapps, verified by app_package_dir): it
  * keeps the keyring owner and lord-maild access it had in-process. */
 void brokersrv_set_system(int fd);
@@ -138,6 +144,13 @@ const char *brokersrv_app_of_pid(int pid);
 /* The compositor delivered a paste (Ctrl+V, Shift+Insert, the clipboard panel) to isolated app `app`'s window: it
  * may read the clipboard once, right away (brokerclip.h, bclip_paste_gesture). */
 void brokersrv_paste_gesture(const char *app);
+/* The compositor's keyboard went to the window of process `pid` (0: to no app): an isolated app's secret field has the
+ * keys only while one of its windows has the keyboard (sec/brokersecret.c). */
+void brokersecret_wl_focus(int pid);
+/* a secret field of the isolated app in process `owner` (secret/secfield.h owner_event): told to that app alone */
+void brokersecret_event(int owner, int handle, const char *what, size_t chars);
+/* can a secret field be typed into now? (main.c secfield_usable) */
+void brokersecret_set_usable(int (*fn)(void));
 /* Hands: 1 when an isolated app's request op is refused (the keyring, the FIDO key, a secret to the clipboard on an AI
  * agent's input; the clipboard's secret while an agent is connected). Pure, for tests (tests/hands_test.c). */
 int  brokersrv_hands_refuses(int op, int agent_owns, int active, int sensitive);

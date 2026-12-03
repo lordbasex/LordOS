@@ -148,6 +148,15 @@ int secuse_install_job(char *out, size_t cap, const char *job, size_t job_n, con
     return done(&o);
 }
 
+int secuse_strength(char *out, size_t cap, const char *pass, size_t pass_n) {
+    Out o = { out, cap, 0, 0 };
+    if (!out || !pass || !pass_n) return -1;
+    puts_(&o, "{\"op\":\"strength\",\"password\":\"");
+    jtext(&o, pass, pass_n);
+    puts_(&o, "\"}");
+    return done(&o);
+}
+
 int secuse_sftp_root(char *out, size_t cap, int sid, const char *pass, size_t pass_n) {
     Out o = { out, cap, 0, 0 };
     char head[64];

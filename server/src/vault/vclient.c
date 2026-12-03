@@ -478,10 +478,17 @@ void vc_prompt_done(unsigned prompt, int ok) {
     ctl(j, NULL, 0);
 }
 
-int vc_attach_app(void) {
+int vc_attach_app(unsigned *tag) {
+    static unsigned next_tag;
     int sv[2];
     if (socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, sv)) return -1;
     int give = sv[1];
-    if (ctl("{\"op\":\"attach\"}", &give, 1) < 0) { close(sv[0]); return -1; }
+    char j[64];
+    unsigned t = ++next_tag;
+    snprintf(j, sizeof j, "{\"op\":\"attach\",\"tag\":%u}", t);
+    if (ctl(j, &give, 1) < 0) { close(sv[0]); return -1; }
+    if (tag) *tag = t;
     return sv[0];
 }
+
+int vc_app_request(const char *json, int *fds, int nfds) { return ctl(json, fds, nfds) < 0 ? -1 : 0; }

@@ -29,7 +29,8 @@ typedef struct {
     int autolock_s;            /* 0 = never (the session keyring) */
 } Vault;
 
-typedef struct { int fd, role; VwRx rx; } Chan;
+/* tag: an app channel's name for lord-server's control channel (attach's "tag", > 0; 0: none): the channel an app-req is for */
+typedef struct { int fd, role; VwRx rx; unsigned tag; } Chan;
 
 extern Vault vaults[V_COUNT];
 extern int vault_dirfd;

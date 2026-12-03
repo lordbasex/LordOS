@@ -803,7 +803,7 @@ static const char *secfield_paste_text(void) {
     const char *t = term_clipboard();
     return t && t[0] ? t : NULL;
 }
-static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text };
+static const SecFieldHost secfield_host_impl = { secfield_event, secfield_now, secfield_paste_text, brokersecret_event };
 /* can a secret field be typed into now (lord.secret.usable)? Only this computer's keyboards type into one: not without
  * one, not while a remote-desktop viewer is connected, not while the screen-sharing API holds the session. The SDK's
  * password field is an ordinary TextInput then, as before (sdk/passwordfield.jsx). */
@@ -3854,6 +3854,7 @@ int main(int argc, char **argv) {
     remote_server = &s;
     secfield_init(&secfield_host_impl);     /* password fields typed outside JavaScript (secret/secfield.h) */
     js_secfield_set_usable(secfield_usable);
+    brokersecret_set_usable(secfield_usable);   /* and an isolated system app's (sec/brokersecret.c) */
     hands_init(&hands_host_impl);           /* Hands (hands/hands.h): off until the person turns it on, or --hands-qa */
     hands_qa_flag_on = hands_qa_flag;
     handsgrant_init(&grant_host_impl);      /* the persistent grant: loaded once the session's home is known */

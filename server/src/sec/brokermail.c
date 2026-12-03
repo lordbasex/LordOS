@@ -23,6 +23,8 @@
  * Replies and events go back as "mail" events in chunks of at most CHUNK bytes ('C' = more follow,
  * 'F' = last), queued per app and sent without ever blocking the compositor. */
 #include "broker_int.h"
+#include "../secret/secuse.h"
+#include "../secret/secuse_app.h"
 #include "json.h"
 #include "../mail/graphgate.h"
 #include "../mail/mailc.h"
@@ -239,6 +241,16 @@ static int attachment_path(const char *rel, size_t rl, char *real, size_t n) {
     if (!realpath(full, tmp) || strncmp(tmp, base, strlen(base))) return -1;
     if ((size_t)snprintf(real, n, "%s", tmp) >= n) return -1;
     return 0;
+}
+
+int brokermail_auth(int conn, int fd, const char *acct, const char *pass, size_t pass_n) {
+    if (role_of(conn, brokersrv_conn_app(conn)) != ROLE_MAIL) return -1;
+    char j[SECUSE_MAX];
+    int n = sua_mail_auth(j, sizeof j, acct, pass, pass_n);
+    int owner = n > 0 ? ensure_owner(conn, fd, ROLE_MAIL) : -1;
+    int id = owner > 0 ? mail_request_as(owner, j, (size_t)n, NULL, 0) : -1;
+    explicit_bzero(j, sizeof j);
+    return id > 0 ? 0 : -1;
 }
 
 void brokermail_handle(int conn, int fd, uint32_t reqid, const char *app, char *payload, uint32_t len, int *fds, int nfds) {
