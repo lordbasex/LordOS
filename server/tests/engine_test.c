@@ -2589,6 +2589,41 @@ static void test_grow_wrap_height(void) {
     CHECK(next->ay >= row->ay + words->h - 0.5f, "the next item (y %g) overlaps the wrapped text (ends at %g)", next->ay, row->ay + words->h);
 }
 
+/* A wrapping row whose first child grows with a minWidth (flex: 1, minWidth 260: Settings → Appearance's style
+ * search, its filters and "Install from a File…"): the lines are broken with each child's size within its min and
+ * max, as CSS's hypothetical main size. Counted at its basis (0), the field kept the button on its line, which ran
+ * past the row's edge and was cut off; and the row has to measure the lines layout makes, or the second line
+ * draws over what follows. */
+static void test_wrap_min_width(void) {
+    ui_reset();
+    Node *root = view(NULL);
+    ui.root = root;
+    sn(root, "width", 600);
+    Node *row = view(root);
+    ss(row, "flexDirection", "row");
+    ss(row, "flexWrap", "wrap");
+    sn(row, "gap", 12);
+    Node *field = view(row);
+    sn(field, "flexGrow", 1); sn(field, "flexShrink", 1); sn(field, "flexBasis", 0);      /* flex: 1 */
+    sn(field, "minWidth", 260); sn(field, "height", 28);
+    Node *filters = view(row);
+    sn(filters, "width", 270); sn(filters, "height", 24);
+    Node *button = view(row);
+    sn(button, "width", 130); sn(button, "height", 28);
+    Node *next = view(root);
+    sn(next, "height", 20);
+    layout_root(root, 600, 400);
+    /* 260 + 12 + 270 = 542 fit in 600; with the button (+ 12 + 130) they don't: it starts the second line */
+    CHECK(fabsf(button->ax - row->ax) < 0.5f && button->ay >= row->ay + 28 - 0.5f,
+          "the button stayed on the first line (x %g, y %g)", button->ax - row->ax, button->ay - row->ay);
+    CHECK(button->ax + button->w <= row->ax + row->w + 0.5f, "the button runs past the row (%g > %g)",
+          button->ax + button->w, row->ax + row->w);
+    CHECK(field->w >= 260 - 0.5f, "the field is %g wide, under its minWidth 260", field->w);
+    CHECK(fabsf(row->h - (28 + 12 + 28)) < 0.5f, "the row measures %g high, want two lines (68)", row->h);
+    CHECK(next->ay >= button->ay + button->h - 0.5f, "the next item (y %g) overlaps the second line (ends at %g)",
+          next->ay, button->ay + button->h);
+}
+
 /* The clock panel's month calendar (#197): a 340 px panel with a 1 px border and 12 px of padding. Its days were a
  * wrapping row of cells (340 − 24) / 7 wide, which forgot the border: 7 cells were 2 px wider than the 314 px row,
  * so every week had six days. Now each week is a row of seven flex: 1 cells, which fit any width. */
@@ -4967,6 +5002,7 @@ int main(int argc, char **argv) {
     CHECK(!gc_all.bad && gc_all.frames > 1000 && gc_all.partial > gc_all.frames / 2, "scissor: %d frames, %d partial, %d differ", gc_all.frames, gc_all.partial, gc_all.bad);
     printf("scissor over the damage pipeline and fuzz: %d frames, %d partial, %.1f %% of the pixels composed, %d differ\n", gc_all.frames, gc_all.partial, gc_all.px * 100.0 / (gc_all.px_all ? gc_all.px_all : 1), gc_all.bad);
     test_grow_wrap_height();
+    test_wrap_min_width();
     test_month_rows();
     test_wrap_basis_height();
     test_wrap_in_max_width();

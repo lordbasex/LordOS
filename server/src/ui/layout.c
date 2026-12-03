@@ -140,7 +140,10 @@ static void measure(Node *n, float aw, float ah, float *ow, float *oh) {
                      * summary measures wider than its basis; breaking with that made a grid of cards
                      * measure more lines than it lays out, a blank band under it: 0.8.8.4, #37) */
                     float b = res(c->s.basis, lim), e = res(s->row ? c->s.width : c->s.height, lim);
-                    float cm = !isnan(b) ? b + (s->row ? mh : mv) : !isnan(e) ? e + (s->row ? mh : mv) : s->row ? c_w : c_h;
+                    float cm = !isnan(b) ? b : !isnan(e) ? e : NAN;
+                    /* within the child's min and max, as layout_node breaks the lines (a flex: 1 child with a minWidth) */
+                    if (!isnan(cm)) cm = clamp_dim(cm, s->row ? c->s.min_w : c->s.min_h, s->row ? c->s.max_w : c->s.max_h, lim) + (s->row ? mh : mv);
+                    else cm = s->row ? c_w : c_h;
                     float cc = s->row ? c_h : c_w;
                     if (in_line && line_m + s->gap + cm > lim + 0.5f) {
                         if (line_m > tot_m) tot_m = line_m;
@@ -372,7 +375,12 @@ static void layout_node(Node *n, float w, float h) {
             while (end < k) {
                 const float *mg = node_margin(kids[end]);
                 float mm = row ? mg[EDGE_L] + mg[EDGE_R] : mg[EDGE_T] + mg[EDGE_B];
-                float add = (end > start ? s->gap : 0) + size_main[end] + mm;
+                /* the child's size within its min and max (CSS's hypothetical main size): a flex: 1 child with a
+                 * minWidth has a basis of 0, and counted as 0 it kept the next ones on its line, which then ran past
+                 * the parent's edge (Settings → Appearance: the "Install from a File…" button cut off) */
+                const Style *ks = &kids[end]->s;
+                float hyp = clamp_dim(size_main[end], row ? ks->min_w : ks->min_h, row ? ks->max_w : ks->max_h, main);
+                float add = (end > start ? s->gap : 0) + hyp + mm;
                 if (end > start && len + add > main + 0.5f) break;
                 len += add;
                 if (outer_cross[end] > lc) lc = outer_cross[end];
