@@ -20,6 +20,41 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
   (`apps/settings/Appearance.jsx` `AppearanceBar`, `apps/settings/index.jsx`; `tests/appearance_bar_scene.mjs`, 12
   checks). No new texts.
 
+- **Mail: QA of build ws216 on the real desktop, seven fixes in Settings and the editor.**
+  - **A refused or failed save is said, never silent.** lord-server refuses an AI agent's input that changes most of
+    Mail's accounts file (`hands.refused`, by design and unchanged). The Settings window used to hide it: a switch in
+    Notifications or the focus mode did not move, Identities' Add even cleared its fields, and the error only reached
+    the app's log. Every page now saves through one helper (`apps/mail/saving.js`, `savemodel.js`): a refusal or a
+    failure shows its reason in a status line at the bottom of the window (over the page and over its sheet) until the
+    next save that goes well or another page; a form keeps what was typed (Identities, a profile's name), New Rule's
+    sheet stays open, and the cloud mailbox services switch starts no sign-in for a change that was not saved. The switches
+    an agent can never flip (which account and which profile notifies, the whole focus mode group) are marked
+    `handsDeny`, so Hands' UI tree says they are the person's own. No new native call or broker verb; the refusal
+    itself is untouched.
+  - **Switches have names for Hands and screen readers.** A `Toggle` inside a `FormRow` now carries the row's label as
+    its accessible name (SDK: `Toggle` takes `accessibilityLabel` and `handsDeny`, `FormRow` gives its label through
+    `RowLabelContext`), in every app that uses the SDK's form rows; Mail's rules list names each rule's switch. The UI
+    tree used to say `switch {checked}` and nothing else.
+  - **A page's sheet covers the whole pane.** New Rule and "Create a signature with Alma" dimmed only the column of the
+    page they were opened from, and the page's text showed around the sheet. Mail's Settings window now has a host of
+    the pane's size and its sheets are drawn there (SDK: `<Portal host>` in `sdk/layers.js`; `apps/mail/Setup.jsx`
+    `Sheet`, `SheetHostContext`). Sheets of Mail's main window are as before.
+  - **Accounts are named by their own name or address.** Identities, Import and export and the command palette's "go
+    to folder" named two accounts of one provider by the provider's name both; they now use the same names as Notifications (the
+    person's label, else the address). In Identities the hint "Off: this account doesn't connect to its servers" is
+    shown only while the switch is off.
+  - **Import and export: "Mail on this computer" no longer cuts its line of text** (the box had no vertical padding).
+  - **Copy formatting works in one press, as in a word processor.** Press it once: it takes the format at the caret
+    (or the selection's) and waits; the next selection made with the mouse gets the format and the button turns off.
+    A press while it waits, or Escape, gives up. It used to need a second press after selecting. The button's pressed
+    state is the editor's own (`state().painter`), no longer a module variable (`apps/mail/ribbon/core.jsx`,
+    `RichEditor.jsx` `armFormat`). The hint now says "Select the text to format." in all 35 languages.
+  - **Read / Unread: a regression test.** The selection's part of the fix of af781ea4f moved to
+    `apps/mail/actionmodel.js` (`isUnread`, `withRead`, `openedRead`) with its checks.
+  - Tests: `mail_save_model_test.mjs` (new, 11 checks), `mail_action_model_test.mjs` (+11), `mail_window_scene.mjs`
+    (+7: the refusal said and cleared, New Rule's sheet, the switches' names and marks), `mail_editor_table_scene.mjs`
+    (+10: the painter through the ribbon's command, the mouse and Escape).
+
 - **Mail: Save while a draft saves by itself is no longer lost.** Ctrl+S (or File → Save) pressed while Mail was saving
   the draft on its own returned that save: if it failed, or missed the last words, nothing saved them until the next
   pause. The person's save now follows it (`apps/mail/Compose.jsx` `saveDraft`). Found by `mail-draft-scene`, which

@@ -1,6 +1,6 @@
 // mail_action_model_test.mjs — apps/mail/actionmodel.js: the message that takes the place of one that leaves, and the
 // words for a change the server did not make. Prints "mail-action-model-test: N passed, M failed"; exits 1 on a failure.
-import { successor, sameMessage, failure } from '../../apps/mail/actionmodel.js';
+import { successor, sameMessage, failure, isUnread, withRead, openedRead } from '../../apps/mail/actionmodel.js';
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log(`FAIL ${m}`); } };
@@ -31,6 +31,23 @@ eq(failure(null), { key: 'mail.action.failedPlain', args: {} }, 'nothing known')
 eq(failure({}), { key: 'mail.action.failedPlain', args: {} }, 'an empty error');
 const hostile = failure(err('server', `NO line one\r\nline two\u0000\u001b[31m ${'x'.repeat(400)}`));
 ok(hostile.key === 'mail.action.failed' && !/[\u0000-\u001f]/.test(hostile.args.reason) && hostile.args.reason.length <= 160 && hostile.args.reason.startsWith('NO line one line two'), 'the server\'s text: one clean line, cut');
+
+// Read / Unread on the open message (QA ws216): opening marks it read, and the selection must learn it
+const fresh = { acct: 'a', folder: 'INBOX', uid: 7, seen: false };
+ok(isUnread(fresh), 'an unseen message is unread: the command marks it read');
+const opened = openedRead(fresh);
+ok(opened.seen === true && !isUnread(opened) && opened.uid === 7 && fresh.seen === false, 'after opening marked it read, the command marks it unread (and the selection it came from is untouched)');
+ok(isUnread(withRead(opened, false)) && withRead(opened, false).seen === false, 'Read / Unread on a read message: unread');
+ok(!isUnread(withRead(fresh, true)), 'and on an unread one: read');
+ok(isUnread(withRead(withRead(opened, false), !false)) === false, 'a refusal puts it back');
+// a conversation: unreadN counts its unread messages
+const conv = { acct: 'a', folder: 'INBOX', uid: 9, seen: true, unreadN: 2 };
+ok(isUnread(conv), 'a conversation with unread messages is unread whatever its last message says');
+eq(openedRead(conv).unreadN, 1, 'opening one of them: one less');
+eq(openedRead({ ...conv, unreadN: 0 }).unreadN, 0, 'never below none');
+eq([withRead(conv, true).unreadN, withRead(conv, false).unreadN], [0, 1], 'the command: all read, or one unread');
+ok(!('unreadN' in withRead(fresh, true)) && !('unreadN' in openedRead(fresh)), 'a single message never gets a count');
+ok(isUnread(null) === false && isUnread(undefined) === false, 'nothing selected is not unread');
 
 console.log(`mail-action-model-test: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
