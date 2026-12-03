@@ -138,7 +138,8 @@ function SectionHead({ k, top }) {
 // colors: account id → its color (only when more than one account shows). prefs: Mail's view file (due dates).
 // labels: Mail's labels (labels.json); extraOf(it) → { snoozed, later, vip } (the marks lord-maild doesn't know);
 // onQuick(kind, it): a row's quick button.
-export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors, prefs, api, labels, extraOf, onQuick }) {
+// empty: the text key of an empty list (listmodel.js emptyKey: no messages, or the folder is not read yet).
+export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors, prefs, api, labels, extraOf, onQuick, empty }) {
   const th = useTheme();
   const box = useRef(null);
   const { h } = useSize(box);
@@ -234,7 +235,7 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
       {rows}
       {!total && !data.loading ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'center' }}>{src.kind === 'search' ? t('mail.search.none') : t('mail.empty')}</Text>
+          <Text style={{ fontSize: 13, color: th.textDim, textAlign: 'center' }}>{t(empty || (src.kind === 'search' ? 'mail.search.none' : 'mail.empty'))}</Text>
         </View>
       ) : null}
       {bar > 0 && <View onMouseDown={(e) => { drag.current = { py: e.y, y0: yy }; }} style={{ position: 'absolute', [rtl ? 'left' : 'right']: 2, width: 6, borderRadius: 3, height: bar,

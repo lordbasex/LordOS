@@ -60,5 +60,17 @@ void imap_utf7_encode(const char *in, char *out, size_t cap);
 size_t imap_uidset(const uint32_t *uids, size_t n, char *out, size_t cap);
 /* Splits "1:5,7" into the uids (ascending, up to max; "*" is ignored). Returns the count. */
 size_t imap_parse_uidset(const char *s, uint32_t *out, size_t max);
+/* One LIST (or XLIST) response: its flags as text, each followed by a space ("\\All \\HasNoChildren "), its hierarchy
+ * delimiter (0 for NIL) and its mailbox name exactly as the server wrote it (modified UTF-7; a quoted string, a literal
+ * or an atom). 1 ok; 0 not a LIST response, or one without a name. */
+int imap_list_item(const IResp *r, char *flags, size_t fcap, char *delim, char *name, size_t ncap);
+/* What the sidebar calls a folder: its last level, decoded ("[Gmail]/Sent Mail" → "Sent Mail", "Envoy&AOk-s" →
+ * "Envoyés"). Only the folder's own delimiter splits: "[Gmail]Papelera" is one name, not "Papelera" under "[Gmail]". */
+void imap_list_display(const char *name, char delim, char *out, size_t cap);
+/* An untagged SEARCH response ("* SEARCH 4 9 12 (MODSEQ 77)") read without one value per number: a folder of 200,000
+ * messages and more answers UID SEARCH ALL with one line of that many numbers, more than imap_parse() takes
+ * (IMAP_MAX_VALUES). The numbers (1 … 2^32-1) are appended to *u (realloc'd; *n and *cap follow), up to `max` in all.
+ * 1 the response was a SEARCH; 0 it is another response (nothing touched); -1 out of memory, or more than `max`. */
+int imap_search_uids(const char *buf, size_t len, uint32_t **u, size_t *n, size_t *cap, size_t max);
 
 #endif

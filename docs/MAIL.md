@@ -255,8 +255,34 @@ then each folder, inbox first:
 Then the worker waits in **IDLE** on the inbox (refreshed every 25 minutes; without IDLE it polls
 every 5 minutes). A new message interrupts the IDLE, the inbox syncs, and new unread messages
 become a notification ("2 new messages", with Open). UI requests (open, flags, move, delete,
-drafts) interrupt the IDLE through an eventfd. Every 15 minutes all folders sync again. Gmail's
-"All Mail" is not synced in the background.
+drafts) interrupt the IDLE through an eventfd. Every 15 minutes all folders sync again.
+
+**The "all mail" archive** (`\All`: Gmail's "[Gmail]/All Mail", "[Gmail]/Todos"…) is the whole mailbox a second
+time, so the background sync leaves it out until the person opens it (`jobq.c` `sync_all_takes`). Opening any folder
+but the Inbox sends `sync` with that folder (`apps/mail/listmodel.js` `openSync`): lord-maild reads it at once, between
+two batches of whatever is syncing (`JOB_URGENT`), and an opened archive is then read with the other folders. Opened
+while another sync runs, a folder brings its newest 1,000 messages first and the rest as a job of its own
+(`sync_part`).
+
+**What an empty list means.** The `folders` answer carries `"sync"` for each folder (`jobq.c` `folder_sync_state`):
+`none` (never read), `run` (being read), `done` (read, now or in an earlier run) or `failed` (the server refused it,
+the connection went, or its answer could not be right). Only `done` shows "No messages"; the others show "Waiting for
+the first sync…" or "Can't reach the server right now…" (`listmodel.js` `emptyKey`).
+
+**Very large folders.** `UID SEARCH ALL` answers with one line of as many numbers as the folder has messages; it is
+read as numbers (`imapp.c` `imap_search_uids`, at most 4 million), not as a parsed response (200,000 values). A search
+that is refused, too long, or names nothing in a folder that has messages leaves the cache as it was and marks the
+folder `failed`. The folder's index is written after every batch while the folder is small and less often as it grows
+(`sync_save_every`). During a long download of another folder the Inbox is read once a minute between two batches
+(`imap.c` `inbox_between`), so new mail is not hidden for as long as the download lasts.
+
+**What ends "syncing".** The account's status is `sync` from the connection until it comes to rest (IDLE, or the
+5-minute poll without it), and during every full sync. A full sync the connection cut starts again with the next
+connection. A connection that ends within two minutes and before the account came to rest is tried again after 5, 10,
+20 … 300 seconds (`reconnect_wait`), and the account shows as offline meanwhile. A response that cannot be read to its
+end closes the connection. A folder the server refuses is marked `failed` and the sync goes on with the next one.
+With `LORD_MAIL_DEBUG=1` lord-maild logs each command it sends (a login's arguments left out) and why a folder was
+not synced ("… not synced").
 
 #### Changes shown at once (0.8.9.6.4, in development)
 

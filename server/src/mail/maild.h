@@ -171,6 +171,24 @@ int job_is_sync(int kind);
 Job *job_take(Job **head, int min_prio, int with_sync);      /* the first waiting job of at least that priority (jobq.c) */
 Job *job_take_urgent(Account *a, int min_prio, int with_sync);
 int job_drop_prefetch(Job **head, Job **dropped);            /* the queued prefetches out of the queue (jobq.c); → how many */
+/* ---- what a sync reads, and what the folder list says meanwhile (jobq.c, pure; tests/mail_test.c) ---- */
+/* A full sync reads every folder that can be selected, except the "all mail" archive (the whole mailbox a second time)
+ * until the person has opened it in this run. */
+int sync_all_takes(const char *special, int noselect, int opened);
+/* How many of a folder's `want` new messages one sync brings: all of them when it is the worker's own job, the newest
+ * SYNC_NESTED_FIRST when it runs inside another sync (a folder the person opened while the mailbox downloads): the rest
+ * comes as a job of its own, so a huge folder never keeps every other click waiting. */
+#define SYNC_NESTED_FIRST 1000
+size_t sync_part(size_t want, int nested);
+/* The folder's index is written again every this many batches (of 250): 1 for a small folder, more as it grows, so
+ * downloading n messages writes a few times n lines and not n * n / 500. */
+int sync_save_every(int n);
+/* "run" being read | "failed" the last try failed | "done" read at least once (now or in an earlier run) | "none" never:
+ * an empty list is only "No messages" when it says "done". */
+const char *folder_sync_state(int syncing, int failed, int synced, uint32_t uidvalidity);
+/* Seconds to wait before connecting again when the last `fails` connections ended before the account came to rest
+ * (0 → at once, then 5, 10, 20 … 300): a mailbox that drops us every time is never hammered, nor shown as syncing. */
+int reconnect_wait(int fails);
 enum { J_SYNC_ALL = 1, J_SYNC_FOLDER, J_FETCH_BODY, J_FLAGS, J_MOVE, J_DELETE, J_APPEND_DRAFT, J_EXPUNGE_DRAFT,
        J_SEND, J_DAV_SYNC, J_DAV_PUT, J_DAV_DELETE, J_DAV_COLLECTION, J_TEST, J_IMAGE, J_CREATE_FOLDER,
        J_IMPORT, J_EXPORT };   /* Mail stage 7: import (mailimpd.c, lord-mailimport) and export */
@@ -247,6 +265,9 @@ typedef struct Folder {
     int dirty;
     int sorted;
     int synced;                     /* synced at least once in this run */
+    /* what the folder list says of it (jobq.c folder_sync_state): being read now; the last try failed (the server
+     * refused it, or answered something that can't be right); the person opened it in this run (sync_all_takes) */
+    int syncing, failed, opened;
 } Folder;
 
 typedef struct {

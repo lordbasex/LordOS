@@ -849,7 +849,22 @@ static void handle_request(uint32_t id, const char *json, size_t len, int *fds, 
         for (int i = 0; i < naccounts; i++) {
             Account *a = accounts[i];
             if (!a || a->stop || (acct && strcmp(acct, a->id))) continue;
-            Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : folder ? J_SYNC_FOLDER : J_SYNC_ALL, 0, folder ? 5 : 1);
+            if (folder && a->kind[0] != 'd') {
+                /* a folder the person opened: read now, between two batches of whatever syncs (JOB_URGENT), and from now
+                 * on with the others (the "all mail" archive is only read once opened: jobq.c sync_all_takes). Asked
+                 * again while it waits: once is enough. */
+                pthread_mutex_lock(&G);
+                Folder *f = store_folder(a, folder, 0);
+                if (f) f->opened = 1;
+                pthread_mutex_unlock(&G);
+                if (!f) continue;
+                pthread_mutex_lock(&a->qmu);
+                int queued = 0;
+                for (Job *q = a->jobs; q && !queued; q = q->next) queued = q->kind == J_SYNC_FOLDER && q->prio >= JOB_URGENT && !strcmp(q->folder, folder);
+                pthread_mutex_unlock(&a->qmu);
+                if (queued) continue;
+            }
+            Job *j = job_new(a->kind[0] == 'd' ? J_DAV_SYNC : folder ? J_SYNC_FOLDER : J_SYNC_ALL, 0, folder ? JOB_URGENT : 1);
             if (!j) continue;
             if (folder) snprintf(j->folder, sizeof j->folder, "%s", folder);
             job_push(a, j);

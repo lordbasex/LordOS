@@ -385,7 +385,10 @@ void store_folders_json(JBuf *b) {
             jb_raw(b, ",\"special\":"); jb_str(b, f->special);
             char d[2] = { f->delim ? f->delim : '/', 0 };
             jb_raw(b, ",\"delim\":"); jb_str(b, d);
-            jb_printf(b, ",\"total\":%d,\"unread\":%d,\"noselect\":%s}", f->n, f->unread < 0 ? 0 : f->unread, f->noselect ? "true" : "false");
+            /* "sync": what an empty list means (jobq.c folder_sync_state): "done" no messages; "none" / "run" not read
+             * yet; "failed" the last try did not work */
+            jb_printf(b, ",\"total\":%d,\"unread\":%d,\"noselect\":%s,\"sync\":\"%s\"}", f->n, f->unread < 0 ? 0 : f->unread, f->noselect ? "true" : "false",
+                      f->noselect ? "done" : folder_sync_state(f->syncing, f->failed, f->synced, f->uidvalidity));
         }
         free(sorted);
         jb_raw(b, "]}");
