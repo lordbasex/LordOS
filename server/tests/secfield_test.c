@@ -53,7 +53,15 @@ static double clock_ms = 1000;
 static double now(void) { return clock_ms; }
 static const char *clip;
 static const char *paste(void) { return clip; }
-static const SecFieldHost host = { on_event, now, paste };
+/* an isolated app's fields: what its owner alone is told */
+static char own_log[512];
+static int own_n, own_last;
+static void on_owner(int owner, int handle, const char *what, size_t chars) {
+    own_n++; own_last = owner;
+    size_t l = strlen(own_log);
+    snprintf(own_log + l, sizeof own_log - l, "%d/%d:%s:%zu ", owner, handle, what, chars);
+}
+static const SecFieldHost host = { on_event, now, paste, on_owner };
 
 static void tap(int code) { secfield_key(code, 1); secfield_key(code, 0); }
 static char got[600];
@@ -333,6 +341,71 @@ int main(void) {
     b = secfield_add();
     CHECK(secfield_check(b, count_a) == 0 && check_bytes == 0);                     /* an empty one: the rule's to say */
     secfield_wipe_all();
+    /* ---- an isolated app's fields (stage 2): a field is its owner's alone ---- */
+    {
+        enum { A = 4001, B = 4002 };
+        CHECK(secfield_count() == 0 && secfield_add_for(0) == -1 && secfield_add_for(-3) == -1);
+        int s1 = secfield_add();                        /* the shell's */
+        int a1 = secfield_add_for(A), a2 = secfield_add_for(A), b1 = secfield_add_for(B);
+        CHECK(s1 > 0 && a1 > s1 && a2 > a1 && b1 > a2 && secfield_count() == 4 && secfield_count_of(A) == 2 && secfield_count_of(B) == 1 && secfield_count_of(0) == 1);
+        CHECK(secfield_owner(s1) == 0 && secfield_owner(a1) == A && secfield_owner(b1) == B && secfield_owner(999) == -1);
+        CHECK(secfield_is(A, a1) && !secfield_is(B, a1) && !secfield_is(0, a1) && secfield_is(0, s1) && !secfield_is(A, s1) && !secfield_is(A, 0));
+        /* the shell's natives never reach an app's field: to them the handle is not an open one */
+        CHECK(secfield_focus(a1) == -1 && secfield_close(a1) == -1 && secfield_chars(a1) == 0 && secfield_paste(a1) == -1 && secfield_check(a1, count_a) == -1);
+        CHECK(secfield_same(a1, a2) == 0 && secfield_take(a1, use, NULL) == -1 && secfield_count_of(A) == 2);
+        { int hs[2] = { s1, a1 }, n = 2; all_uses = 0; CHECK(secfield_take_all(hs, 2, use_all, &n) == -1 && all_uses == 0 && secfield_is(A, a1)); }
+        s1 = secfield_add();                            /* (the set named a shell field too: that one was spent) */
+        /* nor an app the shell's, or another app's */
+        CHECK(secfield_focus_as(A, s1) == -1 && secfield_focus_as(A, b1) == -1 && secfield_close_as(A, b1) == -1 && secfield_close_as(B, s1) == -1);
+        CHECK(secfield_chars_as(A, b1) == 0 && secfield_paste_as(A, b1) == -1 && secfield_same_as(A, a1, b1) == 0 && secfield_check_as(B, a1, count_a) == -1);
+        CHECK(secfield_focus_as(0, a1) == -1 && secfield_close_as(0, s1) == -1 && secfield_chars_as(-1, a1) == -1);
+        /* its own: the keys, and only its owner is told */
+        ev_log[0] = 0; own_log[0] = 0; ev_n = own_n = 0;
+        CHECK(secfield_focus_as(A, a1) == 0 && secfield_active() == a1 && secfield_active_owner() == A);
+        tap(KEY_A); tap(KEY_B);
+        CHECK(secfield_chars_as(A, a1) == 2 && ev_n == 0 && own_n == 2 && own_last == A);
+        { char want[64]; snprintf(want, sizeof want, "%d/%d:change:1 %d/%d:change:2 ", A, a1, A, a1); CHECK(!strcmp(own_log, want)); }
+        tap(KEY_ENTER);
+        CHECK(strstr(own_log, ":submit:2 ") && ev_n == 0);
+        /* giving the keys back: only by who has them */
+        CHECK(secfield_focus_as(B, 0) == 0 && secfield_active() == a1);
+        CHECK(secfield_focus(0) == 0 && secfield_active() == a1);
+        CHECK(secfield_focus_as(A, 0) == 0 && secfield_active() == 0 && secfield_active_owner() == 0);
+        CHECK(secfield_focus(s1) == 0 && secfield_focus_as(A, 0) == 0 && secfield_active() == s1 && secfield_focus(0) == 0);
+        /* a rule and the repeat, of its own fields */
+        secfield_focus_as(A, a2); tap(KEY_A); tap(KEY_B);
+        CHECK(secfield_same_as(A, a1, a2) == 1 && secfield_same_as(B, a1, a2) == 0 && secfield_check_as(A, a2, count_a) == 1);
+        /* used once, by its owner */
+        { int hs[2] = { a1, a2 }, n = 2; all_uses = 0;
+          CHECK(secfield_take_all_as(B, hs, 2, use_all, &n) == -1 && all_uses == 0 && secfield_count_of(A) == 2);
+          CHECK(secfield_take_all_as(A, hs, 2, use_all, &n) == 0 && all_uses == 1 && !strcmp(all[0], "ab") && !strcmp(all[1], "ab") && secfield_count_of(A) == 0); }
+        /* no more than SECFIELD_APP_MAX for one app, whatever is free */
+        int h[SECFIELD_APP_MAX + 1];
+        for (int i = 0; i <= SECFIELD_APP_MAX; i++) h[i] = secfield_add_for(A);
+        CHECK(h[SECFIELD_APP_MAX - 1] > 0 && h[SECFIELD_APP_MAX] == -1 && secfield_count_of(A) == SECFIELD_APP_MAX && secfield_add_for(B) > 0);
+        /* its connection is gone: every field of it wiped and closed, nobody told, the others as they were */
+        secfield_focus_as(A, h[0]); tap(KEY_A);
+        own_n = 0; ev_n = 0;
+        secfield_owner_gone(A);
+        CHECK(secfield_count_of(A) == 0 && secfield_active() == 0 && own_n == 0 && ev_n == 0 && secfield_count_of(B) == 2 && secfield_is(0, s1));
+        CHECK(secfield_key(KEY_A, 1) == 0 && secfield_key(KEY_A, 0) == 0);      /* the keyboard is everyone's again */
+        /* the lock: every owner's fields, each told its own */
+        own_log[0] = 0; ev_log[0] = 0;
+        secfield_wipe_all();
+        { char want[64]; snprintf(want, sizeof want, "%d/%d:closed:0 ", B, b1); CHECK(strstr(own_log, want) && !strcmp(ev_log, "closed:0 ") && secfield_count() == 0 && secfield_test_clean()); }
+        /* a prompt's field (the shell's) wipes an app's too, and the time limit closes an app's and tells it */
+        b1 = secfield_add_for(B);
+        own_log[0] = 0;
+        int p2 = secfield_open();
+        CHECK(p2 > 0 && secfield_count() == 1 && strstr(own_log, ":closed:0 "));
+        secfield_close(p2);
+        b1 = secfield_add_for(B);
+        own_log[0] = 0;
+        clock_ms += SECFIELD_MAX_MS + 1;
+        secfield_tick();
+        CHECK(secfield_count() == 0 && strstr(own_log, ":closed:0 "));
+        (void)b1;
+    }
     printf("secfield-test: %d checks, %d failed\n", run, bad);
     return bad ? 1 : 0;
 }
