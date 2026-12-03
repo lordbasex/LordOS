@@ -147,9 +147,12 @@ void hw_dispatch(const struct pollfd *p, int n) {
         if (!p[i].revents) continue;
         if (p[i].fd == uevent_fd()) {
             int m = uevent_dispatch();
-            if (m & UEV_DRM) display_hotplug();
+            /* a monitor may have come or gone: probe and arrange. A backlight change alone only sends the list again
+             * (it carries the backlight; display_hotplug sends it too) */
+            int disp = uevent_displays(m);
+            if (disp == UEV_DISPLAYS_PROBE) display_hotplug();
+            else if (disp == UEV_DISPLAYS_LIST) display_backlight_changed();
             if (m & UEV_POWER) { power_changed(); hidpp_kick(); }   /* a Logitech device woke up: ask lord-hidpp again */
-            if (m & UEV_BACKLIGHT) display_backlight_changed();      /* the list carries the backlight; no monitor changed */
             if (m & UEV_VIDEO) { hw_emit("cameras", "{}"); camuse_rewatch(); }   /* a camera came or went: sdk/cameras.js lists them again */
         } else if (p[i].fd == sysbus_fd()) sysbus_dispatch();
         else if (p[i].fd == notifyd_fd()) notifyd_dispatch();

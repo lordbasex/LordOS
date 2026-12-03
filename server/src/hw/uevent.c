@@ -61,11 +61,14 @@ int uevent_card_of_fd(int dfd) {
 int uevent_parse(const char *buf, int len) {
     const char *at = len > 0 ? memchr(buf, '@', (size_t)len) : NULL;
     if (!at) return 0;                                          /* udev's own (libudev) messages have no '@' header */
-    int kind = 0, seen = 0, card = -1, card_name = -1, card_path = -1;
+    int kind = 0, seen = 0, card = -1, card_name = -1, card_path = -1, drm_path = 0;
     for (int off = 0; off < len;) {
         const char *s = buf + off;
         size_t n = strnlen(s, (size_t)(len - off));
-        if (off == 0) card = card_of_path(at + 1, s + n);       /* the header: "ACTION@devpath" */
+        if (off == 0) {                                         /* the header: "ACTION@devpath" */
+            card = card_of_path(at + 1, s + n);
+            for (const char *q = at + 1; !drm_path && q + 5 <= s + n; q++) drm_path = !strncmp(q, "/drm/", 5);
+        }
         else if (n > 10 && !strncmp(s, "SUBSYSTEM=", 10)) {
             const char *v = s + 10;
             seen = 1;
@@ -76,12 +79,19 @@ int uevent_parse(const char *buf, int len) {
         } else if (n > 8 && !strncmp(s, "DEVPATH=", 8)) card_path = card_of_path(s + 8, s + n);
         off += (int)n + 1;
     }
-    if (!seen || kind != UEV_DRM) return kind;
+    /* a datagram that names no subsystem (cut short) under a card's drm folder: nothing says it isn't a monitor
+     * coming or going, so it counts as one (a probe too many costs less than a list of monitors left stale) */
+    if (!seen && drm_path) kind = UEV_DRM;
+    if (kind != UEV_DRM) return kind;
     /* a drm uevent of another card (an Intel iGPU a GVT-g machine starts on) isn't a change of the displays shown */
     if (card_name >= 0) card = card_name;
     else if (card_path >= 0) card = card_path;
     if (own_card >= 0 && card >= 0 && card != own_card) return 0;
     return UEV_DRM;
+}
+
+int uevent_displays(int mask) {
+    return mask & UEV_DRM ? UEV_DISPLAYS_PROBE : mask & UEV_BACKLIGHT ? UEV_DISPLAYS_LIST : UEV_DISPLAYS_NONE;
 }
 
 int uevent_dispatch(void) {
