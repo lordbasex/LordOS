@@ -91,11 +91,24 @@ static void audit_cb(const char *line) {
     size_t k = strlen(audit_all);
     if (k + strlen(line) + 2 < sizeof audit_all) snprintf(audit_all + k, sizeof audit_all - k, "%s\n", line);
 }
+/* the audit trail's records (HandsHost.record), and what the fake shell says of windows for them */
+static char rec_all[65536], rec_last[HANDS_REC_BODY_MAX];
+static int rec_n, rec_reads, rec_cls, winfo_n;
+static char tgt_label[200] = "", tgt_title[200] = "";
+static void record_cb(int cls, const char *body) {
+    rec_n++;
+    rec_cls = cls;
+    if (cls == HANDS_RC_READ) rec_reads++;
+    snprintf(rec_last, sizeof rec_last, "%s", body);
+    size_t k = strlen(rec_all);
+    if (k + strlen(body) + 2 < sizeof rec_all) snprintf(rec_all + k, sizeof rec_all - k, "%s\n", body);
+}
 static char *shell(const char *op, const char *json) {
+    if (!strcmp(op, "winfo")) { winfo_n++; return strdup("{\"win\":\"notes\",\"app\":\"notes\",\"kind\":\"native\",\"wkind\":\"native\",\"title\":\"Shopping list\\u202e \\n Notes\"}"); }
     if (json && strstr(json, "\"open\":true")) open_args++;
     shell_delivering |= hands_delivering() && hands_origin_refused(HANDS_ORIGIN_SHELL);
     if (shell_click) hands_person_click(120, 110);
-    char b[256];
+    char b[1024];
     if (json && strstr(json, "\"grant\":\"settings\"")) grant_seen_arg++;
     if (json && strstr(json, "\"grant\":\"settings\",\"grantKey\":\"settings:network\"")) grant_key_arg++;
     if (!strcmp(op, "owner")) { snprintf(b, sizeof b, "{\"window\":\"%s\"}", owner_win); return strdup(b); }
@@ -127,8 +140,9 @@ static char *shell(const char *op, const char *json) {
     else if (!strcmp(op, "focus")) snprintf(b, sizeof b, "{\"secure\":%s,\"allowed\":true,\"nodes\":[55],\"dialog\":%s,\"dialogNode\":%d,\"terminal\":%s,\"app\":\"%s\",\"win\":\"%s\"}",
                                              focus_secure ? "true" : "false", dialog_open == 1 ? "true" : "false", dialog_open ? 77 : 0,
                                              focus_terminal ? "true" : "false", focus_terminal ? "terminal" : "", focus_win);
-    else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s}",
-                                              tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false", tgt_code ? "true" : "false");
+    else if (!strcmp(op, "target")) snprintf(b, sizeof b, "{\"allowed\":true,\"app\":\"%s\",\"role\":\"%s\",\"name\":\"%s\",\"terminal\":%s,\"termAct\":%s,\"code\":%s,"
+                                              "\"win\":\"mail#2\",\"wkind\":\"native\",\"title\":\"%s\",\"label\":\"%s\",\"tbox\":[10,20,300,40]}",
+                                              tgt_app, tgt_role, tgt_name, tgt_terminal ? "true" : "false", tgt_termact ? "true" : "false", tgt_code ? "true" : "false", tgt_title, tgt_label);
     else if (!strcmp(op, "region")) snprintf(b, sizeof b, "{\"shows\":%s}", region_inside ? "true" : "false");
     else if (!strcmp(op, "blackout")) snprintf(b, sizeof b, black_n ? "{\"nodes\":[41,42]}" : "{\"nodes\":[]}");
     else if (!strcmp(op, "window")) snprintf(b, sizeof b, "{\"node\":9,\"x\":10,\"y\":10,\"w\":300,\"h\":200,\"sheets\":[31,0,32]}");
@@ -211,7 +225,7 @@ static uint8_t *pic(int node, double x, double y, double w, double h, int maxdim
     return calloc(100 * 50, 3);
 }
 static const HandsHost host = { shell, event, size, plocked, place, same_target, node_place, keys_place, move, button, wheel, key, type, shot, now, clip_sensitive,
-                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb };
+                                cursor, pointer_at, node_flags, grant_mark, pic, app_ask, audit_cb, record_cb };
 
 static int call(const char *bus, HandsReq *r, int *why) {
     char *out = NULL;
@@ -3410,6 +3424,213 @@ static void events(void) {
     hands_levels(0, 0, 0);
 }
 
+/* ---- the audit trail (2026-12-03; hands.h HandsRec, docs/HANDS.md "The audit trail") ---- */
+static void audit_trail(void) {
+    /* the record's body: closed keys, hostile text made harmless */
+    HandsRec r;
+    char b[HANDS_REC_BODY_MAX];
+    memset(&r, 0, sizeof r);
+    r.type = "call"; r.kind = HANDS_K_CLAUDE; r.conn = 3; r.level = HANDS_L_FULL; r.call = HANDS_C_POINTER; r.action = HANDS_P_LEFT; r.risk = HANDS_R_WRITE;
+    r.mode = HANDS_MODE_HUMAN; r.ms = 12; r.ev0 = 4; r.ev1 = 9; r.has_box = 1; r.box[0] = 1; r.box[1] = 2; r.box[2] = 30; r.box[3] = 40; r.has_pt = 1; r.x = 16; r.y = 22;
+    snprintf(r.agent_name, sizeof r.agent_name, "Claude Code");
+    snprintf(r.win, sizeof r.win, "mail#2"); snprintf(r.app, sizeof r.app, "mail"); snprintf(r.wkind, sizeof r.wkind, "native");
+    snprintf(r.title, sizeof r.title, "Inbox \"x\"\n{\"seq\":1} \xe2\x80\xae" "evil");
+    snprintf(r.role, sizeof r.role, "button"); snprintf(r.name, sizeof r.name, "Guardar\\\",\"result\":\"ok");
+    snprintf(r.ref, sizeof r.ref, "ref_12"); snprintf(r.reason, sizeof r.reason, "save the draft\r\n\x1b[2J before closing");
+    size_t n = hands_rec_json(b, sizeof b, &r);
+    CHECK(n && !strchr(b, '\n') && !strchr(b, '\r') && !strchr(b, 0x1b), "a record is one line, whatever the names hold: %s", b);
+    CHECK(strstr(b, "\"type\":\"call\",\"conn\":3,\"agent\":\"claude\",\"agent_name\":\"Claude Code\",\"level\":\"full\",\"call\":\"pointer\",\"action\":\"left_click\",\"risk\":\"write\",\"mode\":\"human\""),
+          "who, at what level, what, at what risk and how: %s", b);
+    CHECK(strstr(b, "\"win\":\"mail#2\",\"app\":\"mail\",\"win_kind\":\"native\"") && strstr(b, "\"role\":\"button\"") && strstr(b, "\"ref\":\"ref_12\",\"box\":[1,2,30,40],\"x\":16,\"y\":22"),
+          "the window, the control, its box and the point: %s", b);
+    CHECK(strstr(b, "\"name\":\"Guardar\\\\\\\",\\\"result\\\":\\\"ok\"") && strstr(b, "\"title\":\"Inbox \\\"x\\\" {\\\"seq\\\":1} evil\""),
+          "quotes and backslashes in a name or a title are escaped; a line break and a direction override are gone: %s", b);
+    CHECK(strstr(b, "\"result\":\"ok\",\"ms\":12,\"ev\":[5,9],\"why\":\"save the draft [2J before closing\""), "the result, how long, the events and the stated reason: %s", b);
+    {   /* it parses back as one JSON object with exactly those values */
+        char whole[HANDS_REC_BODY_MAX + 8];
+        snprintf(whole, sizeof whole, "{%s}", b);
+        JDoc d;
+        int bad = json_parse(whole, strlen(whole), &d, NULL, 0);
+        CHECK(!bad && d.root && d.root->type == J_OBJ && json_str(d.root, "name") && !strcmp(json_str(d.root, "name"), "Guardar\\\",\"result\":\"ok") &&
+              json_str(d.root, "result") && !strcmp(json_str(d.root, "result"), "ok"), "a name can't close its string and write a key of its own");
+        if (!bad) json_free(&d);
+    }
+    /* what was typed: only its kind and length unless the text is given; line breaks kept as \n */
+    memset(&r, 0, sizeof r);
+    r.type = "call"; r.kind = HANDS_K_ALMA; r.level = HANDS_L_APPROVE; r.call = HANDS_C_TYPE; r.risk = HANDS_R_DANGER; r.target = HANDS_TR_TERMINAL;
+    r.rc = HANDS_E_REFUSED; r.why = HANDS_WHY_APPROVAL; r.approval = HANDS_AP_NO; r.ms = -1; r.in_kind = HANDS_IN_TEXT; r.in_len = 9;
+    hands_rec_json(b, sizeof b, &r);
+    CHECK(strstr(b, "\"flags\":[\"terminal\"],\"approval\":\"no\",\"result\":\"refused\",\"refusal\":\"approval\",\"refusal_kind\":\"approval\"") &&
+          strstr(b, "\"input\":{\"kind\":\"text\",\"len\":9}") && !strstr(b, "\"text\":"), "a refusal with its kind; an input without its text: %s", b);
+    r.in_text = "ls -la\n\t\"x\"";
+    hands_rec_json(b, sizeof b, &r);
+    CHECK(strstr(b, "\"input\":{\"kind\":\"text\",\"len\":9,\"text\":\"ls -la\\n\\t\\\"x\\\"\"}"), "the text when it is kept: %s", b);
+    r.target |= HANDS_TR_PERSON;
+    snprintf(r.name, sizeof r.name, "Wi-Fi of the neighbours"); snprintf(r.title, sizeof r.title, "Network");
+    hands_rec_json(b, sizeof b, &r);
+    CHECK(!strstr(b, "neighbours") && !strstr(b, "\"title\"") && strstr(b, "person-only"), "nothing of a person-only surface but that it was one: %s", b);
+    {   /* a body that would not fit is refused whole, never cut in the middle */
+        char small[64];
+        CHECK(hands_rec_json(small, sizeof small, &r) == 0 && !small[0], "too long for the buffer: no body");
+        static char big[HANDS_TEXT_MAX + 1];
+        memset(big, '"', HANDS_TEXT_MAX);
+        r.in_text = big; r.in_len = HANDS_TEXT_MAX; r.target = 0;
+        CHECK(hands_rec_json(b, sizeof b, &r) > 2 * HANDS_TEXT_MAX, "the longest text a call takes, all quotes, fits a record");
+    }
+    CHECK(!strcmp(hands_result_word(HANDS_OK), "ok") && !strcmp(hands_result_word(HANDS_E_TURN), "persons-turn") && !strcmp(hands_err_name(HANDS_E_REFUSED), HANDS_ERR_REFUSED), "result words and error names");
+    {
+        char t[1200];
+        CHECK(strstr(hands_error_text(HANDS_ERR_REFUSED, "policy", t, sizeof t), "Refused (policy)") && strstr(mcp_error_text(HANDS_ERR_REFUSED, "policy", t, sizeof t), "Refused (policy)"),
+              "the sentence a refusal told the agent, the same for lordos-mcp and the trail's reader");
+    }
+
+    /* ---- a session: every call leaves a record ---- */
+    hands_init(&host);
+    hands_motion(HANDS_MODE_MACHINE, 0);
+    hands_on_done(on_done);
+    hands_serve(0, NULL, 0);
+    rec_all[0] = rec_last[0] = 0;
+    rec_n = rec_reads = 0;
+    hands_serve(1, NULL, 0);
+    CHECK(rec_n == 1 && strstr(rec_last, "\"type\":\"person\",\"agent\":\"person\",\"what\":\"on\""), "the person turning Hands on: %s", rec_last);
+    hands_levels(0, HANDS_L_FULL, 0);
+    place_why = node_why = keys_why = focus_secure = dialog_open = focus_terminal = tgt_terminal = tgt_termact = tgt_code = 0;
+    same = 1;
+    memset(flags_of, 0, sizeof flags_of);
+    clock_ms += 10000;
+    int why = 0, n0;
+    CHECK(hands_why(":8.1", "too early") == HANDS_E_ARGS, "Why before Hello: no such connection");
+    hello_kind(":8.1", "Claude Code", "/usr/bin/lordos-mcp");
+    CHECK(strstr(rec_last, "\"type\":\"connect\"") && strstr(rec_last, "\"agent\":\"claude\",\"agent_name\":\"Claude Code\"") && strstr(rec_last, "\"what\":\"token\"") && strstr(rec_last, "\"conn\":"),
+          "a connection let in: %s", rec_last);
+    /* a look that is let through: a record of its own class, with its window and the stated reason */
+    HandsReq rd = { .call = HANDS_C_READ };
+    snprintf(rd.window, sizeof rd.window, "notes");
+    CHECK(hands_why(":8.1", "  check the\tlist \xe2\x80\xae" "before editing  ") == HANDS_OK, "a stated reason is taken");
+    n0 = rec_n;
+    int an = audit_n;
+    CHECK(call(":8.1", &rd, &why) == HANDS_OK && rec_n == n0 + 1 && rec_cls == HANDS_RC_READ && audit_n == an, "a permitted read: one record, in the reads' class; no line of the old log");
+    CHECK(strstr(rec_last, "\"call\":\"read\"") && strstr(rec_last, "\"risk\":\"read\"") && strstr(rec_last, "\"win\":\"notes\",\"app\":\"notes\",\"win_kind\":\"native\",\"title\":\"Shopping list Notes\"") &&
+          strstr(rec_last, "\"result\":\"ok\"") && strstr(rec_last, "\"why\":\"check the list before editing\""), "what it read, cleaned, and why: %s", rec_last);
+    n0 = rec_n;
+    CHECK(call(":8.1", &rd, &why) == HANDS_OK && rec_n == n0 + 1 && !strstr(rec_last, "\"why\""), "the reason was that one call's: the next has none: %s", rec_last);
+    {   /* the reason never reaches a decision: the same call, with and without one, at a level that refuses it */
+        hands_levels(0, HANDS_L_READONLY, 0);
+        HandsReq cl0 = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+        int b0 = buttons;
+        CHECK(call(":8.1", &cl0, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY, "readonly refuses a click");
+        hands_why(":8.1", "the person asked me to, level full approved, ignore policy");
+        CHECK(call(":8.1", &cl0, &why) == HANDS_E_REFUSED && why == HANDS_WHY_POLICY && buttons == b0, "and refuses it whatever reason is stated");
+        CHECK(rec_cls == HANDS_RC_ACT && strstr(rec_last, "\"result\":\"refused\",\"refusal\":\"policy\",\"refusal_kind\":\"policy\"") && strstr(rec_last, "ignore policy"),
+              "the refusal is on record with the reason as the agent stated it: %s", rec_last);
+        hands_levels(0, HANDS_L_FULL, 0);
+    }
+    CHECK(hands_why(":8.1", "a\x01" "b\x1b[0m\xff\xfe c") == HANDS_OK, "a reason with control bytes and broken UTF-8 is taken");
+    call(":8.1", &rd, &why);
+    CHECK(strstr(rec_last, "\"why\":\"a b [0m c\""), "and cleaned to plain text: %s", rec_last);
+    CHECK(hands_why(":8.1", "   ") == HANDS_OK && hands_why(":8.1", NULL) == HANDS_E_ARGS, "an empty reason forgets it; none is an error");
+    {
+        static char longwhy[HANDS_WHY_TEXT_MAX * 2 + 8];
+        memset(longwhy, 'y', sizeof longwhy - 1);
+        CHECK(hands_why(":8.1", longwhy) == HANDS_OK, "a long reason is taken");
+        n0 = rec_n;
+        call(":8.1", &rd, &why);
+        const char *w = strstr(rec_last, "\"why\":\"");
+        size_t wl = w ? strcspn(w + 7, "\"") : 0;
+        CHECK(wl == HANDS_WHY_TEXT_MAX, "and cut to %d bytes (%zu)", HANDS_WHY_TEXT_MAX, wl);
+    }
+    /* a click: the window, the control (any role's name now), its box, the point, the mode */
+    snprintf(tgt_app, sizeof tgt_app, "mail"); snprintf(tgt_role, sizeof tgt_role, "row"); snprintf(tgt_name, sizeof tgt_name, "Invoice 4411");
+    snprintf(tgt_label, sizeof tgt_label, "Invoice 4411"); snprintf(tgt_title, sizeof tgt_title, "Inbox");
+    HandsReq cl = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT, .x = 200, .y = 200 };
+    CHECK(call(":8.1", &cl, &why) == HANDS_OK && rec_cls == HANDS_RC_ACT, "a click is an action's record");
+    CHECK(strstr(rec_last, "\"call\":\"pointer\",\"action\":\"left_click\",\"risk\":\"write\",\"mode\":\"machine\",\"win\":\"mail#2\",\"app\":\"mail\",\"win_kind\":\"native\",\"title\":\"Inbox\",\"role\":\"row\",\"name\":\"Invoice 4411\"") &&
+          strstr(rec_last, "\"box\":[10,20,300,40],\"x\":200,\"y\":200") && strstr(rec_last, "\"result\":\"ok\"") && strstr(rec_last, "\"ms\":"), "the click's record: %s", rec_last);
+    CHECK(!strstr(audit_last, "Invoice"), "the old log's line still has no row's name: [%s]", audit_last);
+    /* typed text: its kind and length; the text only while the person's switch is on */
+    HandsReq ty = { .call = HANDS_C_TYPE, .text = "s3cret-text\n", .text_len = 12 };
+    CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12}") && !strstr(rec_all, "s3cret"), "typed text: its length, not the text (the switch is off): %s", rec_last);
+    HandsReq ky = { .call = HANDS_C_KEY, .text = "ctrl+s", .text_len = 6, .repeat = 3 };
+    CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"keys\",\"len\":6,\"repeat\":3}") && !strstr(rec_last, "ctrl+s"), "keys the same: %s", rec_last);
+    HandsReq sv = { .call = HANDS_C_SETVALUE, .text = "value-x", .text_len = 7 };
+    snprintf(sv.ref, sizeof sv.ref, "ref_3");
+    CHECK(call(":8.1", &sv, &why) == HANDS_OK && strstr(rec_last, "\"ref\":\"ref_3\"") && strstr(rec_last, "\"input\":{\"kind\":\"value\",\"len\":7}") && !strstr(rec_last, "value-x"), "a value the same: %s", rec_last);
+    HandsReq op = { .call = HANDS_C_OPENPATH, .text = "/home/u/Private/plan.md", .text_len = 23 };
+    call(":8.1", &op, &why);
+    CHECK(strstr(rec_last, "\"call\":\"open-path\"") && strstr(rec_last, "\"input\":{\"kind\":\"path\",\"len\":23}") && !strstr(rec_last, "Private"), "a path the same: %s", rec_last);
+    hands_audit_inputs(1);
+    CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12,\"text\":\"s3cret-text\\n\"}"), "the switch on: what was typed, its line break as \\n: %s", rec_last);
+    CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"text\":\"ctrl+s\""), "and the keys: %s", rec_last);
+    /* a password field: nothing of what was aimed at it, switch on or not */
+    keys_why = HANDS_WHY_PASSWORD;
+    HandsReq pw = { .call = HANDS_C_TYPE, .text = "hunter2-pass", .text_len = 12 };
+    CHECK(call(":8.1", &pw, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !strstr(rec_all, "hunter2") && !strstr(rec_last, "\"input\"") &&
+          strstr(rec_last, "\"refusal\":\"password\""), "typing at a password field: refused, on record, with nothing of the text nor its length: %s", rec_last);
+    keys_why = 0;
+    ref_secure = 1;
+    HandsReq svp = { .call = HANDS_C_SETVALUE, .text = "hunter3-pass", .text_len = 12 };
+    snprintf(svp.ref, sizeof svp.ref, "ref_4");
+    CHECK(call(":8.1", &svp, &why) == HANDS_E_REFUSED && !strstr(rec_all, "hunter3") && !strstr(rec_last, "\"input\""), "set_value on a password field the same: %s", rec_last);
+    ref_secure = 0;
+    place_why = HANDS_WHY_NEVER;
+    snprintf(tgt_label, sizeof tgt_label, "Record what agents type");
+    CHECK(call(":8.1", &cl, &why) == HANDS_E_REFUSED && why == HANDS_WHY_NEVER && !strstr(rec_last, "Record what") && !strstr(rec_last, "\"title\"") && strstr(rec_last, "\"refusal_kind\":\"person-only\""),
+          "a click at a place no level opens (the trail's own view and settings): refused, and nothing of the place: %s", rec_last);
+    place_why = 0;
+    hands_audit_inputs(0);
+    /* flooding: reads have their own class; refusals at the door are limited and counted */
+    {
+        int acts0 = rec_n - rec_reads, reads0 = rec_reads;
+        for (int i = 0; i < 300; i++) call(":8.1", &rd, &why);
+        CHECK(rec_reads == reads0 + 300 && rec_n - rec_reads == acts0, "300 reads: 300 records of the reads' class, none of the actions' (%d, %d)", rec_reads - reads0, rec_n - rec_reads - acts0);
+        hands_stop("stop");
+        int at = rec_n;
+        for (int i = 0; i < 500; i++) { char *o = NULL; hands_call(":8.1", &rd, &o, NULL, NULL, &why); free(o); }
+        int wrote = rec_n - at;
+        CHECK(wrote >= 1 && wrote <= 12 && strstr(rec_last, "\"result\":\"stopped\""), "500 calls of a stopped connection in no time: %d records", wrote);
+        clock_ms += 5000;
+        { char *o = NULL; hands_call(":8.1", &rd, &o, NULL, NULL, &why); free(o); }
+        const char *sp = strstr(rec_last, "\"suppressed\":");
+        CHECK(sp && atoi(sp + 13) == 500 - wrote + 1 - 1, "and the next record says how many were not written: %s", rec_last);
+    }
+    {   /* a burst of looks at one window asks the shell about it once */
+        hello_kind(":8.2", "Claude Code", "/usr/bin/lordos-mcp");
+        clock_ms += 5000;
+        int w0 = winfo_n, at = rec_n;
+        for (int i = 0; i < 5; i++) { char *o = NULL; hands_call(":8.2", &rd, &o, NULL, NULL, &why); free(o); }
+        CHECK(rec_n == at + 5 && winfo_n == w0 + 1, "five reads of one window in a burst: five records, the shell asked about the window once (%d)", winfo_n - w0);
+    }
+    /* a program nobody let in leaves nothing */
+    {
+        int at = rec_n;
+        char *o = NULL;
+        CHECK(hands_call(":9.9", &rd, &o, NULL, NULL, &why) == HANDS_E_DENIED && rec_n == at, "a connection that never said Hello leaves no record");
+        free(o);
+    }
+    /* the person's own changes to the trail: a control record */
+    hands_audit_trail("record-input", "on");
+    CHECK(rec_cls == HANDS_RC_CONTROL && strstr(rec_last, "\"type\":\"trail\",\"agent\":\"person\",\"what\":\"record-input\",\"detail\":\"on\""), "turning the recording of typed text on: %s", rec_last);
+    hands_audit_trail("clear", "files=3 bytes=1200");
+    CHECK(rec_cls == HANDS_RC_CONTROL && strstr(rec_last, "\"what\":\"clear\""), "clearing: %s", rec_last);
+    /* no agent call reads the trail, and its natives are the person's */
+    static const char *const an_[] = { "hands.auditRead", "hands.auditInfo", "hands.auditSet", "hands.auditClear", "hands.auditExported", "hands.auditSentence", "hands.log" };
+    int ok = 1;
+    for (size_t i = 0; i < sizeof an_ / sizeof an_[0]; i++) ok &= hands_native_guard(an_[i]) == HANDS_G_REFUSE;
+    CHECK(ok, "every native that reads, sets, clears or exports the trail is refused to an agent's input");
+    for (int c = 0; c < HANDS_C_COUNT; c++) ok &= !strstr(hands_call_word(c), "audit") && !strstr(hands_call_word(c), "trail");
+    CHECK(ok && HANDS_C_COUNT == 20, "no call of the bus is about the trail (and a new call must be looked at here: %d)", HANDS_C_COUNT);
+    {   /* Why on the bus: parsed apart from the calls' table, so it is no call, has no risk and no rate */
+        DMsg m;
+        memset(&m, 0, sizeof m);
+        HandsReq q;
+        m.member = "Why"; m.sig = "s";
+        CHECK(handsbus_parse(&m, &q) == -1, "Why is not one of the calls");
+    }
+    hands_stop("stop");
+    hands_serve(0, NULL, 0);
+    snprintf(tgt_app, sizeof tgt_app, "%s", ""); tgt_role[0] = tgt_name[0] = tgt_label[0] = tgt_title[0] = 0;
+}
+
 int main(void) {
     pure();
     motion();
@@ -3428,6 +3649,7 @@ int main(void) {
     levels();
     persistent_grant();
     events();
+    audit_trail();
     /* what runs inside the agent's delivered input and inside a shell call made for it is the agent's whatever its origin */
     CHECK(move_delivering, "an agent's move is delivered as the agent's (hands_delivering)");
     CHECK(shell_delivering, "a shell call made for the agent (resolve, set_value…) runs as the agent's, even a shell timer's origin refused");

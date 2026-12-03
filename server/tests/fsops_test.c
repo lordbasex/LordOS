@@ -585,6 +585,18 @@ int main(void) {
         CHECK(fsops_readable(out) && !fsops_protected(out));                        /* the lexical rule alone misses it */
         fsops_protect_hands(real);
         CHECK(!fsops_readable(out) && fsops_protected(out) && !fsops_readable(real) && fsops_protected(real));
+        {   /* (2026-12-03) the audit trail's files (hands/handsaudit.h): every stream, every rotated segment, its settings and
+             * the file they are written to first, by the path as written and by the real one */
+            static const char *const names[] = { "audit.jsonl", "audit.1.jsonl", "audit.31.jsonl", "audit-reads.jsonl", "audit-reads.3.jsonl",
+                                                 "audit-control.jsonl", "audit-control.1.jsonl", "audit.conf", "audit.conf.tmp" };
+            for (size_t i = 0; i < sizeof names / sizeof names[0]; i++) {
+                char g[PATH_MAX + 64];
+                snprintf(g, sizeof g, "%s/.local/state/lordos/hands/%s", H, names[i]);
+                CHECK(fsops_protected(g) && !fsops_readable(g));
+                snprintf(g, sizeof g, "%s/%s", real, names[i]);
+                CHECK(fsops_protected(g) && !fsops_readable(g));
+            }
+        }
         {   /* (step 3) the persistent grant and its token live in the same folder: closed by the real path as well */
             char g[PATH_MAX + 16];
             snprintf(g, sizeof g, "%s/grant", real);

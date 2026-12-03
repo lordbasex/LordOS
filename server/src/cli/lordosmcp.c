@@ -675,11 +675,33 @@ static char *handoff(const JVal *a) {
     }
 }
 
+/* a tool's optional `why` (docs/HANDS.md "The audit trail"): the agent's own short reason, sent to lord-server before
+ * the call it is for (Why), which keeps it in that call's record for the person and uses it for nothing else. Cleaned
+ * here to one line (lord-server cleans and cuts it again); a lord-server without Why answers an error that is ignored */
+static void send_why(const char *text) {
+    char w[256], cut[HANDS_TURN_MSG_MAX + 1];
+    if (!text || !text[0] || ready(w, sizeof w)) return;
+    if (hands_clean_message(text, cut, sizeof cut)) return;         /* one clean line of valid UTF-8, or nothing */
+    DBuf b;
+    DMsg m;
+    dw_init(&b);
+    dw_str(&b, cut);
+    int r = call("Why", "s", &b, &m);
+    dw_free(&b);
+    if (r >= 0) dbus_msg_free(&m);
+}
+
 static char *tools_call(const JVal *params) {
     const char *name = params ? json_str(params, "name") : NULL;
     const JVal *a = params ? json_get(params, "arguments") : NULL;
     if (a && a->type != J_OBJ) a = NULL;
     if (!name) return text_result("tool name missing.", 1);
+    {
+        /* only for a tool whose call lord-server records: not a recording's frames, not a plain wait */
+        const char *act = str_arg(a, "action");
+        if (strcmp(name, "record") && strcmp(name, "hands_mode") && strcmp(name, "events") && !(!strcmp(name, "computer") && act && !strcmp(act, "wait")))
+            send_why(str_arg(a, "why"));
+    }
     if (!strcmp(name, "windows_context")) return tool_simple("Windows", NULL, NULL, NULL, 0);
     if (!strcmp(name, "open_app")) {
         const char *app = str_arg(a, "app");

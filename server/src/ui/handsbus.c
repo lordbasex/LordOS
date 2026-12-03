@@ -35,6 +35,7 @@ static const char introspect[] =
     "<method name='AppLog'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetMode'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='SetLevel'><arg type='s' direction='in'/><arg type='s' direction='out'/></method>"
+    "<method name='Why'><arg type='s' direction='in'/></method>"
     "<method name='Events'><arg type='t' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='out'/></method>"
     "<method name='Handoff'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/>"
     "<arg type='s' direction='out'/></method>"
@@ -285,22 +286,7 @@ typedef struct {
 static Caller callers[HANDSBUS_CALLERS];
 static uint32_t ask_bus(DConn *c, const char *member, const char *sender);
 
-static const char *err_name(int rc) {
-    switch (rc) {
-    case HANDS_E_OFF: return HANDS_ERR_OFF;
-    case HANDS_E_ASKING: return HANDS_ERR_ASKING;
-    case HANDS_E_DENIED: return HANDS_ERR_DENIED;
-    case HANDS_E_STOPPED: return HANDS_ERR_STOPPED;
-    case HANDS_E_ACTIVE: return HANDS_ERR_ACTIVE;
-    case HANDS_E_REFUSED: return HANDS_ERR_REFUSED;
-    case HANDS_E_RATE: return HANDS_ERR_RATE;
-    case HANDS_E_NOTFOUND: return HANDS_ERR_NOTFOUND;
-    case HANDS_E_ARGS: return HANDS_ERR_ARGS;
-    case HANDS_E_BUSY: return HANDS_ERR_BUSY;
-    case HANDS_E_TURN: return HANDS_ERR_TURN;
-    default: return HANDS_ERR_FAILED;
-    }
-}
+static const char *err_name(int rc) { return hands_err_name(rc); }
 
 /* A human-mode action answers later (hands.h HANDS_E_PENDING): its call kept here until hands.c's done callback. One at a
  * time, as hands.c runs one. */
@@ -353,6 +339,17 @@ void handsbus_test_self(const char *path, const char *proc) { mcp_self = path; m
 static Caller *caller_of(const char *name);
 static void serve(DConn *c, const DMsg *m) {
     HandsReq r;
+    /* Why (2026-12-03, the audit trail): the reason this connection states for its next call, one line of plain text.
+     * It goes to that call's record and nowhere else: not a call of the table, no risk, no rate, no answer but "done" */
+    if (m->member && !strcmp(m->member, "Why")) {
+        DRd wd;
+        uint32_t wl = 0;
+        const char *ws = NULL;
+        if (m->sig && !strcmp(m->sig, "s")) { dr_init(&wd, m); ws = dr_str(&wd, &wl); if (wd.err) ws = NULL; }
+        if (!ws || wl > HANDS_WHY_TEXT_MAX * 4 || hands_why(m->sender, ws)) dbus_error(c, m, HANDS_ERR_ARGS, "arguments");
+        else dbus_reply(c, m, NULL, NULL);
+        return;
+    }
     if (handsbus_parse(m, &r)) {
         int known = 0;
         for (size_t i = 0; i < sizeof METHODS / sizeof METHODS[0]; i++) if (!strcmp(m->member, METHODS[i].member)) known = 1;

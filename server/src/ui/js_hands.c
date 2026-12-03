@@ -36,6 +36,22 @@
  *   only by a confirmed change. serve(false) pauses it for this session (as the panic key does); the grant stays.
  *   lord.hands.approve(id, yes)    the approval prompt's answer (level approve): the person's only, refused like resume
  *   lord.hands.log()               the action log's last lines (hands/handslog.h), oldest first: the person's only
+ *   (the audit trail, hands/handsaudit.h, docs/HANDS.md "The audit trail"; all the person's only: refused to an agent's
+ *   input by hands_native_guard and here while it is delivered. Read by the Logs app's "Alma - Hands" source and by
+ *   Settings → AI → Hands, both handsDeny 'never'. No path, no file name: closed arguments, bounded pages)
+ *   lord.hands.auditRead(stream, seg, off, from, to, after)  one page (at most HANDSAUDIT_PAGE bytes) of a stream
+ *                                  ('actions', 'reads' or 'control'): {text, seg, off, done}; text is whole JSON lines
+ *                                  whose time is within [from, to] ms (0 open) and whose seq is above `after`
+ *   lord.hands.auditInfo()         {ready, schema, session, lastSeq, bytes: {actions, reads, control}, seg0: {…} (the
+ *                                  current segments' sizes, for a reader that follows them), dropped, inputs, days, mb,
+ *                                  limits: {daysMin, daysMax, mbMin, mbMax}}
+ *   lord.hands.auditSet(inputs, days, mb)  "Record what agents type", how many days and MiB are kept: true when set;
+ *                                  each change leaves a record in the control stream
+ *   lord.hands.auditClear()        deletes every action and read record (the control stream stays, with a record of
+ *                                  this clearing): how many files went, -1 failed
+ *   lord.hands.auditExported(n, format, system)  the person exported n records ('jsonl' or 'csv', with the system's log
+ *                                  lines or not): a record in the control stream
+ *   lord.hands.auditSentence(result, refusal)  what a failed call told the agent (hands_error_text), for the reader
  *   lord.hands.agentOpen()         the agent whose input came last is at level `full` (sdk/focus.js)
  *   lord.hands.appEvent(app, kind, detail)  something that happened in one of the desktop's own apps, for Hands' events bus
  *                                  (hands/handsapp.h): only an app, a kind and a detail of the closed table (numbers and
@@ -52,6 +68,7 @@
 #include "../hands/hands.h"
 #include "../hands/handscur.h"
 #include "../hands/handslog.h"
+#include "../hands/handsaudit.h"
 #include "../hands/handsapp.h"
 #include "../hands/handsgrant.h"
 #include "../admin.h"
@@ -360,6 +377,151 @@ static JSValue f_log(JSContext *c, JSValueConst t, int argc, JSValueConst *argv)
     return a;
 }
 
+/* ---- the audit trail (hands/handsaudit.h) ---- */
+
+void js_hands_audit_ready(void) {
+    handslog_ensure(fsops_home());
+    fsops_protect_hands(handslog_dir_real());
+    if (handsaudit_ready() || !handslog_dir_real()[0]) return;
+    handsaudit_open(handslog_dir_real(), NULL);
+    hands_audit_inputs(handsaudit_conf()->inputs);
+    static int at_exit;
+    if (!at_exit) { at_exit = 1; atexit(handsaudit_flush); }
+}
+
+static int audit_stream(JSContext *c, JSValueConst v) {
+    const char *s = JS_IsString(v) ? JS_ToCString(c, v) : NULL;
+    int r = !s ? -1 : !strcmp(s, "actions") ? HANDSAUDIT_ACTS : !strcmp(s, "reads") ? HANDSAUDIT_READS : !strcmp(s, "control") ? HANDSAUDIT_CONTROL : -1;
+    if (s) JS_FreeCString(c, s);
+    return r;
+}
+static long long audit_num(JSContext *c, JSValueConst v) {
+    double d = 0;
+    if (JS_ToFloat64(c, &d, v) || !(d >= 0) || d > 9e15) return 0;
+    return (long long)d;
+}
+
+static JSValue f_audit_read(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    js_hands_audit_ready();
+    int st = argc > 0 ? audit_stream(c, argv[0]) : -1;
+    if (st < 0) return JS_NULL;
+    long long seg = argc > 1 ? audit_num(c, argv[1]) : 0, off = argc > 2 ? audit_num(c, argv[2]) : 0;
+    long long from = argc > 3 ? audit_num(c, argv[3]) : 0, to = argc > 4 ? audit_num(c, argv[4]) : 0, after = argc > 5 ? audit_num(c, argv[5]) : 0;
+    if (seg > 1024) return JS_NULL;
+    int nseg = 0, done = 1;
+    long long noff = 0;
+    char *txt = handsaudit_read(st, (int)seg, off, from, to, (unsigned long long)after, &nseg, &noff, &done);
+    if (!txt) return JS_NULL;
+    JSValue o = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "text", JS_NewString(c, txt));
+    JS_SetPropertyStr(c, o, "seg", JS_NewInt32(c, nseg));
+    JS_SetPropertyStr(c, o, "off", JS_NewFloat64(c, (double)noff));
+    JS_SetPropertyStr(c, o, "done", JS_NewBool(c, done));
+    free(txt);
+    return o;
+}
+
+static JSValue f_audit_info(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering()) return js_throw_code(c, "hands.refused", NULL);
+    js_hands_audit_ready();
+    HandsAuditInfo i;
+    handsaudit_info(&i);
+    const HandsAuditConf *cf = handsaudit_conf();
+    JSValue o = JS_NewObject(c), b = JS_NewObject(c), l = JS_NewObject(c);
+    JS_SetPropertyStr(c, o, "ready", JS_NewBool(c, handsaudit_ready()));
+    JS_SetPropertyStr(c, o, "schema", JS_NewInt32(c, HANDSAUDIT_SCHEMA));
+    JS_SetPropertyStr(c, o, "session", JS_NewString(c, i.session));
+    JS_SetPropertyStr(c, o, "lastSeq", JS_NewFloat64(c, (double)i.last_seq));
+    JS_SetPropertyStr(c, b, "actions", JS_NewFloat64(c, (double)i.bytes[HANDSAUDIT_ACTS]));
+    JS_SetPropertyStr(c, b, "reads", JS_NewFloat64(c, (double)i.bytes[HANDSAUDIT_READS]));
+    JS_SetPropertyStr(c, b, "control", JS_NewFloat64(c, (double)i.bytes[HANDSAUDIT_CONTROL]));
+    JS_SetPropertyStr(c, o, "bytes", b);
+    {
+        JSValue z = JS_NewObject(c);
+        JS_SetPropertyStr(c, z, "actions", JS_NewFloat64(c, (double)i.seg0[HANDSAUDIT_ACTS]));
+        JS_SetPropertyStr(c, z, "reads", JS_NewFloat64(c, (double)i.seg0[HANDSAUDIT_READS]));
+        JS_SetPropertyStr(c, z, "control", JS_NewFloat64(c, (double)i.seg0[HANDSAUDIT_CONTROL]));
+        JS_SetPropertyStr(c, o, "seg0", z);
+    }
+    JS_SetPropertyStr(c, o, "dropped", JS_NewFloat64(c, (double)i.dropped));
+    JS_SetPropertyStr(c, o, "inputs", JS_NewBool(c, cf->inputs));
+    JS_SetPropertyStr(c, o, "days", JS_NewInt32(c, cf->days));
+    JS_SetPropertyStr(c, o, "mb", JS_NewInt32(c, cf->mb));
+    JS_SetPropertyStr(c, l, "daysMin", JS_NewInt32(c, HANDSAUDIT_DAYS_MIN));
+    JS_SetPropertyStr(c, l, "daysMax", JS_NewInt32(c, HANDSAUDIT_DAYS_MAX));
+    JS_SetPropertyStr(c, l, "mbMin", JS_NewInt32(c, HANDSAUDIT_MB_MIN));
+    JS_SetPropertyStr(c, l, "mbMax", JS_NewInt32(c, HANDSAUDIT_MB_MAX));
+    JS_SetPropertyStr(c, o, "limits", l);
+    return o;
+}
+
+static JSValue f_audit_set(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    js_hands_audit_ready();
+    if (argc < 3 || !handsaudit_ready()) return JS_FALSE;
+    HandsAuditConf was = *handsaudit_conf(), n = was;
+    int32_t days = 0, mb = 0;
+    if (JS_ToInt32(c, &days, argv[1]) || JS_ToInt32(c, &mb, argv[2])) return JS_FALSE;
+    n.inputs = JS_ToBool(c, argv[0]) > 0;
+    n.days = days;
+    n.mb = mb;
+    if (n.inputs == was.inputs && n.days == was.days && n.mb == was.mb) return JS_TRUE;
+    /* turning the recording of typed text on is written before it takes effect, turning it off after: the record of
+     * the change is in the trail either way, and it never holds a text itself */
+    if (handsaudit_set(&n)) return JS_FALSE;
+    hands_audit_inputs(n.inputs);
+    char d[64];
+    if (n.inputs != was.inputs) hands_audit_trail("record-input", n.inputs ? "on" : "off");
+    if (n.days != was.days) { snprintf(d, sizeof d, "days=%d was=%d", n.days, was.days); hands_audit_trail("retention", d); }
+    if (n.mb != was.mb) { snprintf(d, sizeof d, "mb=%d was=%d", n.mb, was.mb); hands_audit_trail("size", d); }
+    return JS_TRUE;
+}
+
+static JSValue f_audit_clear(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t; (void)argc; (void)argv;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    js_hands_audit_ready();
+    HandsAuditInfo i;
+    handsaudit_info(&i);
+    int n = handsaudit_clear();
+    char d[96];
+    snprintf(d, sizeof d, "files=%d bytes=%llu", n, i.bytes[HANDSAUDIT_ACTS] + i.bytes[HANDSAUDIT_READS]);
+    if (n >= 0) hands_audit_trail("clear", d);
+    return JS_NewInt32(c, n);
+}
+
+static JSValue f_audit_exported(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    if (hands_delivering() || hands_agent_owns_input()) return js_throw_code(c, "hands.refused", NULL);
+    js_hands_audit_ready();
+    long long n = argc > 0 ? audit_num(c, argv[0]) : 0;
+    const char *f = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    char d[96];
+    snprintf(d, sizeof d, "records=%lld format=%s system=%d typed=%d", n, f && !strcmp(f, "csv") ? "csv" : "jsonl",
+             argc > 2 && JS_ToBool(c, argv[2]) > 0, handsaudit_conf()->inputs);
+    if (f) JS_FreeCString(c, f);
+    hands_audit_trail("export", d);
+    return JS_UNDEFINED;
+}
+
+static JSValue f_audit_sentence(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    const char *res = argc > 0 && JS_IsString(argv[0]) ? JS_ToCString(c, argv[0]) : NULL;
+    const char *why = argc > 1 && JS_IsString(argv[1]) ? JS_ToCString(c, argv[1]) : NULL;
+    char buf[1200] = "";
+    int rc = 0;
+    /* the result's word back to its code (hands_result_word), then the sentence lordos-mcp says for it */
+    for (int r = HANDS_E_TURN; res && r < 0; r++) if (r != HANDS_E_PENDING && !strcmp(res, hands_result_word(r))) rc = r;
+    if (rc) hands_error_text(hands_err_name(rc), why && hands_why_of(why) ? why : "", buf, sizeof buf);
+    if (res) JS_FreeCString(c, res);
+    if (why) JS_FreeCString(c, why);
+    return JS_NewString(c, buf);
+}
+
 static JSValue f_event(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *v[4] = { NULL, NULL, NULL, NULL };
@@ -392,6 +554,12 @@ static const JSCFunctionListEntry funcs[] = {
     JS_CFUNC_DEF("unhold", 0, f_unhold),
     JS_CFUNC_DEF("approve", 2, f_approve),
     JS_CFUNC_DEF("log", 0, f_log),
+    JS_CFUNC_DEF("auditRead", 6, f_audit_read),
+    JS_CFUNC_DEF("auditInfo", 0, f_audit_info),
+    JS_CFUNC_DEF("auditSet", 3, f_audit_set),
+    JS_CFUNC_DEF("auditClear", 0, f_audit_clear),
+    JS_CFUNC_DEF("auditExported", 3, f_audit_exported),
+    JS_CFUNC_DEF("auditSentence", 2, f_audit_sentence),
     JS_CFUNC_DEF("agentOpen", 0, f_agent_open),
     JS_CFUNC_DEF("event", 4, f_event),
     JS_CFUNC_DEF("motion", 2, f_motion),

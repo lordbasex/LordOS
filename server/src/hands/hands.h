@@ -234,6 +234,72 @@ int  hands_log_role_named(const char *role);    /* 1 for a role whose name the l
  *  <result>[ <why>] [<kind-of-refusal>]": no newline; the name with " and \ and controls removed. Returns its length. */
 size_t hands_act_line(char *out, size_t n, const HandsAct *a);
 
+/* ---- the audit trail (asked for by the maintainer on 2026-12-03; hands/handsaudit.h stores it, docs/HANDS.md "The
+ * audit trail" is its schema) ----
+ * One record per agent call that reached a connection the person let in, the looks that were let through included
+ * (HANDS_RC_READ: their own stream, so they can't push the rest out), plus the person's own doing, each connection
+ * and each catalog action. hands.c fills a HandsRec and hands_rec_json writes its body: closed keys, closed words,
+ * numbers, and of what the call landed on its window (id, app, kind, title), the control's role, name and box.
+ * Never what a place no level opens holds (no name, no title there), never a name or a title inside a person-only
+ * surface, never screen content. What was typed (text, keys, a value, a path, a query, a message) is in the record
+ * only while the person's switch "Record what agents type" is on (hands_audit_inputs); otherwise its kind and length.
+ * A text refused because it was aimed at a password or protected place is never kept, switch or not. `why` is the
+ * agent's own stated reason (Why, below): data for the reader, never read by any gate. */
+enum { HANDS_RC_ACT = 0, HANDS_RC_READ, HANDS_RC_CONTROL };
+enum { HANDS_AP_NONE = 0, HANDS_AP_YES, HANDS_AP_NO, HANDS_AP_TIMEOUT, HANDS_AP_STOPPED, HANDS_AP_QA };
+enum { HANDS_IN_NONE = 0, HANDS_IN_TEXT, HANDS_IN_KEYS, HANDS_IN_VALUE, HANDS_IN_PATH, HANDS_IN_QUERY, HANDS_IN_PATTERN, HANDS_IN_MESSAGE };
+#define HANDS_REC_NAME_MAX   80
+#define HANDS_REC_TITLE_MAX  120
+#define HANDS_WHY_TEXT_MAX   200        /* bytes of an agent's stated reason */
+#define HANDS_REC_BODY_MAX   7600       /* bytes of a record's body at most (handsaudit.h HANDSAUDIT_LINE holds it) */
+typedef struct {
+    const char *type;                       /* "call", "connect", "person", "admin", "trail" */
+    unsigned conn;                          /* the connection's number in this session, 0 none */
+    int kind;                               /* HANDS_K_*; -1 the person */
+    char agent_name[HANDS_NAME_MAX + 1];    /* the name the connection gave (reported, not verified) */
+    int level, call, action, risk;
+    const char *act;                        /* a call's own closed word where it has one: a scroll's direction, a
+                                             * screenshot's target kind, a mode, a level, "lend" */
+    int amount;                             /* a scroll's steps, 0 none */
+    unsigned target;                        /* HANDS_TR_* */
+    int lent;                               /* the call went through the lent window */
+    int mode;                               /* HANDS_MODE_HUMAN or _MACHINE for an input, 0 otherwise */
+    int rc, why;
+    int approval;                           /* HANDS_AP_* */
+    char win[HANDS_ID_MAX + 1], app[HANDS_ID_MAX + 1], wkind[16], title[HANDS_REC_TITLE_MAX + 1];
+    char role[24], name[HANDS_REC_NAME_MAX + 1], ref[16];
+    int has_box, has_pt, has_pt2;
+    double box[4], x, y, x2, y2;
+    double ms;                              /* how long the call took, -1 unknown */
+    unsigned long long ev0, ev1;            /* the events it produced: after ev0 up to ev1 (equal: none) */
+    char reason[HANDS_WHY_TEXT_MAX + 1];    /* the agent's stated reason, "" none */
+    int in_kind;                            /* HANDS_IN_* */
+    size_t in_len;                          /* its bytes */
+    int in_repeat;                          /* Key's repeat, 0 none */
+    const char *in_text;                    /* what was typed, only when it may be kept (NULL otherwise) */
+    unsigned suppressed;                    /* refusals at the door not written since the last record (their rate limit) */
+    char what[24], detail[128];             /* "person", "connect", "admin", "trail": a closed word and its detail */
+} HandsRec;
+/* the record's body (the inside of a JSON object, no braces, no line break), at most n bytes: its length, 0 too long */
+size_t hands_rec_json(char *out, size_t n, const HandsRec *r);
+/* "Record what agents type" (handsaudit.h audit.conf; the person's only): 1 typed text is kept in the records */
+void hands_audit_inputs(int on);
+/* the person changed something of the trail itself (js_hands.c, person-only natives): one HANDS_RC_CONTROL record,
+ * what a closed word ("record-input", "retention", "size", "clear", "export"), detail closed words and numbers */
+void hands_audit_trail(const char *what, const char *detail);
+/* Why (handsbus.c): the reason a connection states for its next call: one line, hands_clean_message's rules, at most
+ * HANDS_WHY_TEXT_MAX bytes; kept for that call's record and forgotten with it. Nothing reads it but the record.
+ * HANDS_OK, HANDS_E_ARGS (not a text, or no such connection) */
+int  hands_why(const char *bus, const char *text);
+/* the D-Bus error name of a result (HANDS_ERR_*), for handsbus.c and the record's sentence */
+const char *hands_err_name(int rc);
+/* the agent-facing sentence for a D-Bus error name (and its closed word), as lordos-mcp says it (mcp_error_text) and
+ * as the audit trail's reader shows it: never the person's data */
+const char *hands_error_text(const char *error, const char *word, char *buf, size_t n);
+/* the result's closed word: "ok", "off", "asking", "denied", "stopped", "user-active", "refused", "rate-limited",
+ * "not-found", "failed", "args", "busy", "persons-turn" */
+const char *hands_result_word(int rc);
+
 /* ---- events (step 4 of the Hands plan; hands/handsev.h holds the ring, docs/HANDS.md "Events" the vocabulary) ----
  * Recorded only while Hands is on; the ring is emptied when it goes off. Hands' own ("hands": on, stopped, an agent
  * connected or left, a ceiling changed, an approval asked and answered, a turn started and ended, a window lent and
@@ -404,8 +470,10 @@ typedef struct {
      * sec/broker.h BOP_HANDS_TREE): ask is the inside of a JSON object ("\"op\":\"tree\",…"); → malloc'd JSON text and the
      * desktop point of the window's 0,0, or NULL (not such a window, the app not settled, no answer). May be NULL. */
     char *(*app_ask)(int node, const char *ask, double *ox, double *oy);
-    /* one line of the action log (hands_act_line's), for the person's record. May be NULL. */
+    /* one line of the action log (hands_act_line's), as it was before the audit trail: tests read it. May be NULL. */
     void (*audit)(const char *line);
+    /* one record of the audit trail: cls HANDS_RC_*, body hands_rec_json's. May be NULL. */
+    void (*record)(int cls, const char *body);
 } HandsHost;
 
 void hands_init(const HandsHost *h);
