@@ -3656,6 +3656,51 @@ static void audit_trail(void) {
     HandsReq op = { .call = HANDS_C_OPENPATH, .text = "/home/u/Private/plan.md", .text_len = 23 };
     call(":8.1", &op, &why);
     CHECK(strstr(rec_last, "\"call\":\"open-path\"") && strstr(rec_last, "\"input\":{\"kind\":\"path\",\"len\":23}") && !strstr(rec_last, "Private"), "a path the same: %s", rec_last);
+    /* QA ws219, AUD-1: a click by ref on a control of an isolated app (Mail's window is linux#N, its inside the app's
+     * own). The shell sees only the surface (role app, the whole surface's box, no name); the record names the control
+     * as the app's own engine did when it resolved the ref: role, accessible name, the control's own box. */
+    {
+        char keep_app[32], keep_role[24], keep_label[200];
+        memcpy(keep_app, tgt_app, sizeof keep_app); memcpy(keep_role, tgt_role, sizeof keep_role); memcpy(keep_label, tgt_label, sizeof keep_label);
+        snprintf(tgt_app, sizeof tgt_app, "mail"); snprintf(tgt_role, sizeof tgt_role, "app"); tgt_name[0] = 0; tgt_label[0] = 0;
+        app_ref = 1;
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"secure\":false,\"final\":false,\"role\":\"button\",\"name\":\"\u2261 All\",\"person\":false}";
+        HandsReq ac = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT };
+        snprintf(ac.ref, sizeof ac.ref, "ref_5");
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK, "a click by ref in an isolated app (%d)", why);
+        CHECK(strstr(rec_last, "\"app\":\"mail\"") && strstr(rec_last, "\"role\":\"button\",\"name\":\"\u2261 All\",\"ref\":\"ref_5\",\"box\":[340,260,90,28]") && !strstr(rec_last, "\"role\":\"app\"") &&
+              !strstr(rec_last, "[10,20,300,40]"), "its record names the control: role, name and the control's own box on the desktop: %s", rec_last);
+        /* set_value by ref the same */
+        HandsReq asv = { .call = HANDS_C_SETVALUE, .text = "true", .text_len = 4 };
+        snprintf(asv.ref, sizeof asv.ref, "ref_5");
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"secure\":false,\"final\":false,\"role\":\"switch\",\"name\":\"Threaded\",\"person\":false,\"ok\":true}";
+        CHECK(call(":8.1", &asv, &why) == HANDS_OK && strstr(rec_last, "\"call\":\"set-value\"") && strstr(rec_last, "\"role\":\"switch\",\"name\":\"Threaded\"") && strstr(rec_last, "\"box\":[340,260,90,28]"),
+              "set_value by ref in an isolated app: the switch by its name (%d): %s", why, rec_last);
+        /* what an app says is checked again: a role outside the alphabet or one that is the session's to name is not
+         * taken (the shell's word stays), a name is cleaned to one line and cut */
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"role\":\"window\",\"name\":\"line one\\nline two \u202e x\"}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"app\"") && strstr(rec_last, "\"name\":\"line one line two x\""), "a role that is not an app's to give is not taken; the name is cleaned: %s", rec_last);
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"role\":\"Bu tton\\\"\",\"name\":7}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"app\"") && !strstr(rec_last, "\"name\""), "junk is not a role or a name: %s", rec_last);
+        /* a control in a person-only surface (the app's own word; reached at `full` only): on record as person-only, danger,
+         * and without its name whatever the app sent; a secret field has no name either */
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"role\":\"switch\",\"name\":\"Focus mode\",\"person\":true}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"switch\"") && !strstr(rec_last, "Focus mode") && strstr(rec_last, "\"person-only\"") && strstr(rec_last, "\"risk\":\"danger\"") &&
+              !strstr(rec_last, "\"title\""), "a person-only control of an app: its role, never its name or the window's title: %s", rec_last);
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"secure\":true,\"role\":\"textfield\",\"name\":\"Passphrase\"}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !strstr(rec_last, "Passphrase"), "a secret field of an app: refused, and no name on record: %s", rec_last);
+        /* refused by the app's own engine (a handsDeny 'never' place): refused, nothing of the place */
+        app_answer = "{\"error\":\"hidden-from-agent\"}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && strstr(rec_last, "\"result\":\"refused\"") && strstr(rec_last, "\"refusal_kind\":\"person-only\"") &&
+              !strstr(rec_last, "\"name\"") && !strstr(rec_last, "\"title\""), "a click by ref the app refuses: on record as refused, with no name: %s", rec_last);
+        CHECK(call(":8.1", &asv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && strstr(rec_last, "\"call\":\"set-value\"") && strstr(rec_last, "\"result\":\"refused\""), "and set_value there: refused up front, on record: %s", rec_last);
+        /* the next action by a bare point is not named by the last ref's control */
+        app_answer = NULL;
+        app_ref = 0;
+        snprintf(tgt_role, sizeof tgt_role, "app");
+        CHECK(call(":8.1", &cl, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"app\"") && strstr(rec_last, "\"box\":[10,20,300,40]") && !strstr(rec_last, "Threaded"), "a bare point after it: the shell's word again: %s", rec_last);
+        memcpy(tgt_app, keep_app, sizeof tgt_app); memcpy(tgt_role, keep_role, sizeof tgt_role); memcpy(tgt_label, keep_label, sizeof tgt_label);
+    }
     hands_audit_inputs(1);
     CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12,\"text\":\"s3cret-text\\n\"}"), "the switch on: what was typed, its line break as \\n: %s", rec_last);
     CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"text\":\"ctrl+s\""), "and the keys: %s", rec_last);

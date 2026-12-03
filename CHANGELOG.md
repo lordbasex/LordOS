@@ -10,6 +10,23 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Hands' audit trail names the control inside an isolated app, and the app by its real id** (QA ws219, AUD-1;
+  `server/src/hands/hands.c` `app_resolve` / `ref_app_target`, `sdk/handsappmodel.js`, `sdk/hands.jsx` `recApp`).
+  A click by ref on Mail's "≡ All" was on record as `"role":"app"` with the whole surface's box and no name, and
+  `"app":"linux"` next to `"win_kind":"package"`. Now an action by ref in an isolated app (a click, a scroll,
+  `set_value`) is recorded like one in a native window: the app's own engine says the control's role, accessible name
+  and box when it resolves the ref (the answer of the existing `resolve` question gains `role`, `name` and `person`;
+  no new question, verb or native), and lord-server checks them again: a role is a lowercase word and never `window`
+  or `app`, a name is cleaned to one line and cut to 80 bytes, a secret field has no name, and a control in a
+  person-only surface (reached at `full`) is flagged `person-only`, counted as `danger` as in a native window, and
+  has neither its name nor the window's title on record. A refusal at a place no level opens records nothing of the
+  place, as before. `app` is the isolated app's own id (`mail`), the one lord-server verified (`own`), as
+  `windows_context` says it; under an allowlist it stays `linux`. Hands' approval prompt names that app too.
+  Not done: an action at a bare point inside an isolated app still says role `app` and the surface's box (naming the
+  control there needs a fourth question to the app, which is the maintainer's to approve).
+  Tests: `build/hands-test` (the record of a click and of `set_value` by ref in an app; a junk role or name; a
+  person-only control; a secret field; a refusal; the next bare point not named by the last ref),
+  `tests/hands_app_model_test.mjs` (`resolve`'s role and name, a person-only surface at `full`, `never` at every level).
 - **Hands' events: one app can no longer fill the ring, and a reader that is behind is given the present** (QA ws219,
   EV-1; `server/src/hands/handsev.c`, docs/HANDS.md "Events"). With Mail repeating one event, the ring of 256 held
   nothing else; an agent calling `events` got "missed 154" and then the oldest events that survived, call after call,
