@@ -4,12 +4,12 @@
 // initials, the account's color, unread, the conversation's size, attachment, pin, flag and its due date, importance,
 // labels and the preview. Under the pointer a row shows its quick buttons (flag, pin, archive, delete): the same
 // actions as the message menu (labelsmodel.js messageMenu).
-import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
+import { View, Text, useTheme, t, mailRequest, addListener, direction, handsNews, handsForget } from '@lordos/sdk';
 import { sayList, sayListFailed } from './handsevents.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listDate } from './util.js';
 import { RailGlyph } from './glyphs.jsx';
-import { dateBounds, listArgs, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf } from './listmodel.js';
+import { dateBounds, listArgs, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf, sameList } from './listmodel.js';
 import { dueOf, dueState } from './prefsmodel.js';
 import { rowMarks, HOVER_ACTIONS } from './labelsmodel.js';
 import { LabelChip } from './Labels.jsx';
@@ -147,7 +147,8 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
   const [data, setData] = useState({ total: 0, items: new Map(), ver: null, loading: true, pinned: 0, cuts: null });
   const want = useRef(null);
   const lastRev = useRef(rev);
-  const told = useRef('');
+  const told = useRef({});
+  const again = useRef(null);            // reads what shows again without drawing (api.reload)
   // the bounds change at midnight; checked once a minute
   const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => { const id = setInterval(() => setDay(new Date().toDateString()), 60000); return () => clearInterval(id); }, []);
@@ -174,9 +175,12 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
         const { op, ...args } = base;
         const r = await mailRequest(op, op === 'search' ? args : { ...args, offset: first, count: last - first });
         if (!alive || want.current !== key) return;
-        // told to Hands' events bus once per source and reload, not per scroll (handsevents.js)
-        if (told.current !== `${srcKey}|${rev}`) { told.current = `${srcKey}|${rev}`; sayList(src, op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total); }
+        // told to Hands' events bus when the view or how many it holds changed: a list read again that holds the same is
+        // not news, and neither is a scroll (handsevents.js; QA ws219 EV-1: one event per reload filled the bus)
+        const count = op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total;
+        if (handsNews(told.current, `${srcKey}|${count}`) && !sayList(src, count)) handsForget(told.current);
         setData((old) => {
+          if (op !== 'search' && sameList(old, r, first, srcKey)) return old;      // read again, and nothing changed
           if (op === 'search') {
             // a search comes whole: the profile's accounts only, with its own date sections
             const list = (r.items || []).filter((it) => inScope(it, opts.scope));
@@ -189,6 +193,7 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
         });
       } catch (e) { if (alive) { sayListFailed(e.code); setData((o) => ({ ...o, loading: false, error: e.code })); } }
     };
+    again.current = () => { if (alive) run(); };
     const fresh = lastSrc.current !== srcKey;
     lastSrc.current = srcKey;
     const missing = fresh || data.src !== srcKey || base.op !== 'search' && (() => { for (let i = first; i < Math.min(last, data.total || last); i++) if (!data.items.has(i)) return true; return data.ver === null; })();
@@ -220,6 +225,8 @@ export function MessageList({ src, opts, rev, selected, onSelect, onMenu, colors
   // keyboard selection needs the neighbours (the window asks through `api`)
   if (api) {
     api.current = {
+      // lord-maild said a folder changed: what shows is read again, and drawn again only if it differs (sameList)
+      reload: () => { if (again.current) again.current(); },
       neighbour: (key, d) => {
         for (const [i, it] of data.items) if (`${it.acct}|${it.folder}|${it.uid}` === key) {
           const n = data.items.get(i + d);

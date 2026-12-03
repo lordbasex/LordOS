@@ -10,6 +10,117 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **The stall detector names an isolated app's own stalls by the app** (QA ws219, L; `runtime/events.js`
+  `__lordStallWho`, docs/MAIN-THREAD.md). In `apps/mail.log` every stall read `[shell; …]`, because an isolated app's
+  tree has no window frame of its own; Mail's own redraws were taken for the desktop's bars. In an app's process the
+  line now says `[app mail; …]`.
+- **Hands: `close_window` says what happened to the window** (QA ws219, H-1; `server/src/hands/hands.c` `wait_start`,
+  `wait_answer`, `sdk/hands.jsx` `gone`). On a Mail compose window with unsaved text it answered `{"closed":false}`
+  although the window closed: Mail saves the draft before it lets the window go (up to 6 s), and the answer was given
+  at 2.5 s, or at once when the person touched the mouse. Now the wait is as long as an app's own close flow (8 s) and
+  a window that is still there is never a bare `false`: `{"closed":false,"dialog":true}` when it shows a dialog or a
+  sheet of its own, or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said
+  as soon as it is seen), and `{"closed":false,"closing":true}` when it was asked and had not gone yet (the limit, or
+  the person's input ended the wait): it may still close, and `windows_context` or `events` say. The tool's
+  description and docs/HANDS.md say so. Not seen by the session: a sheet an isolated app draws inside its own surface
+  (that case answers `closing`). Test: `build/hands-test` (gone after 5 s is `closed:true`; the limit; the app asking
+  answered at the third look; the person's input).
+- **Mail Settings → Import and export: the account pop-up shows a whole address** (QA ws219, UI-2;
+  `apps/mail/Tools.jsx`, `layoutmodel.js` `dropdownWidth`). It was 180 px wide whatever it held
+  ("iperfexteam@hotmail..."). The account and the format pop-ups are now as wide as their longest option needs,
+  measured with the real font, between the usual 180 px and 420 px (what fits beside the row's label; longer is cut
+  with an ellipsis as before). Test: `tests/mail_layout_model_test.mjs`.
+- **Mail compose: Copy formatting says its state at every change of it** (QA ws219, UI-1; `apps/mail/RichEditor.jsx`).
+  The QA saw the toolbar's Copy formatting button stay pressed after the format had been applied to the next mouse
+  selection, until something else drew the ribbon again. That was not reproduced on a private desktop with the isolated
+  Mail (a drag in both directions, a double and a triple click, from a selection and from a caret, a drag ending
+  outside the editor, the one-row bar, agent input in human and in machine mode: the button followed every time), so
+  the cause seen on the maintainer's desktop is not known. What changed: the editor no longer relies on the selection
+  or the document also changing for the toolbar to hear of it. Every change of the painter (armed, applied, given up
+  by a second press or Escape) goes through one place (`setPainter`) that counts it, draws the editor again and
+  reports its state (`onSel`). Test: `tests/mail_ribbon_scene.mjs` (pressed while it waits; not pressed after a double
+  click's selection got the format, after a second press, after Escape), which also passes on the code before.
+- **Mail: the switches saved in the accounts file are refused to an agent by Hands itself, not after the fact** (QA
+  ws219, AUD-2; `apps/mail/Settings.jsx`, `Care.jsx`, `Tools.jsx`). In Settings → Notifications the per-account and
+  per-profile switches and the focus mode were marked person-only, so at level `full` Hands let a click or `set_value
+  true` through; lord-server then refused the app's save (`hands.refused`, shown in the window's red status line), but
+  the agent had already been answered with success ("done") and the audit trail said `ok`. No level changes those
+  fields, so their controls are now `handsDeny="never"`: the per-account and per-profile switches, every control of the
+  focus mode (its switch, Always / On a schedule, the days, the two times), and in Identities the Name and Address
+  fields, Add, Remove and "Use the network". Hands refuses the click and `set_value` up front with the kind
+  `person-only`, and the trail records the refusal. The marks are on the controls, not their rows: the labels stay
+  readable to an agent, and nothing changes for the person (their click saves, a failed save is still said).
+  Tests: `tests/mail_window_scene.mjs` (which switches are `never`, the labels outside the mark, `set_value` and a
+  click by ref refused at `full` with nothing saved, the first switch still an agent's, the person's click saved,
+  Identities' controls), `tests/hands_app_model_test.mjs`.
+- **Hands' audit trail names the control inside an isolated app, and the app by its real id** (QA ws219, AUD-1;
+  `server/src/hands/hands.c` `app_resolve` / `ref_app_target`, `sdk/handsappmodel.js`, `sdk/hands.jsx` `recApp`).
+  A click by ref on Mail's "≡ All" was on record as `"role":"app"` with the whole surface's box and no name, and
+  `"app":"linux"` next to `"win_kind":"package"`. Now an action by ref in an isolated app (a click, a scroll,
+  `set_value`) is recorded like one in a native window: the app's own engine says the control's role, accessible name
+  and box when it resolves the ref (the answer of the existing `resolve` question gains `role`, `name` and `person`;
+  no new question, verb or native), and lord-server checks them again: a role is a lowercase word and never `window`
+  or `app`, a name is cleaned to one line and cut to 80 bytes, a secret field has no name, and a control in a
+  person-only surface (reached at `full`) is flagged `person-only`, counted as `danger` as in a native window, and
+  has neither its name nor the window's title on record. A refusal at a place no level opens records nothing of the
+  place, as before. `app` is the isolated app's own id (`mail`), the one lord-server verified (`own`), as
+  `windows_context` says it; under an allowlist it stays `linux`. Hands' approval prompt names that app too.
+  Not done: an action at a bare point inside an isolated app still says role `app` and the surface's box (naming the
+  control there needs a fourth question to the app, which is the maintainer's to approve).
+  Tests: `build/hands-test` (the record of a click and of `set_value` by ref in an app; a junk role or name; a
+  person-only control; a secret field; a refusal; the next bare point not named by the last ref),
+  `tests/hands_app_model_test.mjs` (`resolve`'s role and name, a person-only surface at `full`, `never` at every level).
+- **Hands' events: one app can no longer fill the ring, and a reader that is behind is given the present** (QA ws219,
+  EV-1; `server/src/hands/handsev.c`, docs/HANDS.md "Events"). With Mail repeating one event, the ring of 256 held
+  nothing else; an agent calling `events` got "missed 154" and then the oldest events that survived, call after call,
+  minutes behind and never reaching what had just happened. Three changes in lord-server:
+  - **The same event again is that event once more.** An event with the same source, kind, detail and ids as the last
+    one of that source and kind, within 10 s of it (`HANDSEV_SAME_MS`), takes no new place: it moves to the front
+    under a new number with a count (`"n":100`; `seq` and `t` are of the last time). A reader that had read it is told
+    again, so `wait` still returns when it happens.
+  - **No source owns the ring.** A source holds at most 192 of the 256 places (`HANDSEV_SHARE`); past that its own
+    oldest event goes, never another source's.
+  - **A reader behind gets the newest.** When events after the reader's number already left the ring, or it never read
+    (`after` 0), `Events` answers the newest `max` events, `missed` counts every event it was not given, `more` is
+    false and `last` is the present. A reader that is up to date still reads on in order with `more`. `missed` is
+    exact: lord-server keeps the numbers that left the ring as runs (an event said again leaves its old number, which
+    is not a loss).
+  The `events` tool's description and docs/HANDS.md say so. Tests: `build/hands-test` (`events()`: a reader behind,
+  a hundred identical events as one place, there-and-back as three, the window, 2,000 events of one app with another
+  source's 40 all kept and `missed` exact), `build/handsapp-test` (600 `list-loaded` at four a second: one event with
+  `n` 600, the note saved and the sync still in the ring).
+- **Mail no longer reads and draws its whole window again every time lord-maild speaks** (QA ws219 on the maintainer's
+  desktop, bugs L and EV-1; three accounts, a unified inbox of about 14,800 messages). Mail's own log showed, for as
+  long as it was open, `stall: 54.1 ms js __lordTick [shell; react made 0, changed 625]` alternating with `changed 0`,
+  and Hands' events bus got `mail list-loaded count=14864,view=unified` every few seconds, sometimes several a second.
+  Those stall lines were Mail's own process, not the desktop's: an isolated app has no window frame of its own in its
+  tree, so the stall detector calls its tree "shell". The cause was a chain, fixed at each link:
+  - **lord-maild** said `status` "idle" each time an account's worker went back to rest, that is after every job (each
+    body fetched ahead is one), and `changed` after reading every folder of every account at each full sync, whether
+    or not anything in it had changed (a server without CONDSTORE has every folder read in full each time). Now a
+    status is an event only when the status or its error differs from the last one said (`acct_status`,
+    `acct_status_same`), and a folder read again is `changed` only when its messages, its unread count or its "read at
+    least once" state changed (`sync_folder_run`, `folder_view_changed`).
+  - **Mail's window** (`apps/mail/Main.jsx`) answered every `changed`, `folders`, `status` and `ready` by reading the
+    folders and the list again and by changing its own state, which draws the whole window: every row, the folder
+    pane, the toolbar. Now `eventReload` (`listmodel.js`) says what an event needs (the same status again: nothing; a
+    new status: the folder pane; a folder changed: the list too); the folder list and the accounts file keep the same
+    state when the answer is the same; and the list reads itself again without the window knowing
+    (`List.jsx`/`Grid.jsx` `api.reload`) and keeps its state when the answer holds the rows it already shows
+    (`sameList`: the same version, total, sections and items). The account store (`sdk/mail.js`) is no longer told a
+    status or an unread count it already had.
+  - **`list-loaded`** is told when the view or its count changed, not at every reload; the same for Calendar's
+    `events-loaded` (the same days read again with as many events) and Files' `folder-loaded` (the same folder listed
+    again with as many entries), which had the same mistake. The other apps' emitters were checked and tell changes
+    only (`sdk/handseventmodel.js` `isNews`).
+  - lord-maild's list `version` is sent as a number JavaScript holds exactly (53 bits): past that, two versions one
+    change apart read as the same number, and the list could keep rows of the version before.
+  Measured on a private headless desktop with the isolated Mail over a made-up mailbox of 14,864 messages saying
+  `changed` twice a second and `idle` every two seconds: before, 15 whole-window redraws and 4,920 nodes restyled every
+  5 s, 31 `list-loaded` in 26 s; after, 0 redraws, 0 nodes, 1 `list-loaded`. Not measured: the maintainer's own desktop.
+  Tests: `tests/mail_list_model_test.mjs`, `tests/hands_event_model_test.mjs`, `tests/mail_window_scene.mjs` (twenty
+  `changed` and `idle` in a row: the list is read again, not one node is drawn, Hands is told nothing; a message marked
+  elsewhere redraws its row; a new message is `list-loaded` once), `build/mail-test` (`jobq`).
 - **Hands: seven more apps say what happened in them, as closed words** (the maintainer's "Hands to 100 %" plan;
   docs/HANDS.md "App events"). Until now only Mail (and three kinds of Files) told Hands' events bus anything, so an agent
   took a screenshot to learn that a note was saved, a command ended or a page opened. Now, inside the same closed table

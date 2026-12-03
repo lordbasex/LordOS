@@ -116,7 +116,7 @@ export default function CalendarApp() {
   // editor's sheet. Closed words and a count, never a title or a date
   useEffect(() => { startHandsEvents(); }, []);
   useEffect(() => { sayView(view); }, [view]);
-  useEffect(() => { if (evQ.data) sayLoaded(view, evQ.data); }, [evQ.data]);
+  useEffect(() => { if (evQ.data) sayLoaded(view, evQ.data, rangeFrom.getTime(), rangeTo.getTime()); }, [evQ.data]);
   useEffect(() => { if (evQ.error) sayLoadFailed(); }, [evQ.error]);
   useEffect(() => { saySheet(sheet); }, [sheet]);
 

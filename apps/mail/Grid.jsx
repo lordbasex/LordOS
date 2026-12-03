@@ -4,14 +4,14 @@
 // the same model (listmodel.js), with the date sections while the order is lord-maild's own (newest first). A click on a
 // column's header sorts: that needs the whole list here, so it works up to GRID_SORT_MAX messages (a search comes
 // whole). From and Received are resized by their edge. A message opens in place of the grid (Main.jsx).
-import { View, Text, useTheme, t, mailRequest, addListener, direction } from '@lordos/sdk';
+import { View, Text, useTheme, t, mailRequest, addListener, direction, handsNews, handsForget } from '@lordos/sdk';
 import { sayList, sayListFailed } from './handsevents.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { listDate } from './util.js';
 import { rowMarks } from './labelsmodel.js';
 import { RailGlyph } from './glyphs.jsx';
 import { useSize } from './List.jsx';
-import { dateBounds, listArgs, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf } from './listmodel.js';
+import { dateBounds, listArgs, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf, sameList } from './listmodel.js';
 import { gridColumns, nextSort, sortPlan, sortItems, isDefaultSort, GRID_RESIZE, GRID_SORT_MAX, clampW } from './layoutmodel.js';
 import { setMailSize } from './prefs.js';
 import { Splitter } from './Splitter.jsx';
@@ -85,7 +85,8 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
   const [all, setAll] = useState(null);                      // { key, list }: the whole list, for a sort done here
   const want = useRef(null);
   const lastRev = useRef(rev);
-  const told = useRef('');
+  const told = useRef({});
+  const again = useRef(null);            // reads what shows again without drawing (api.reload)
   const [day, setDay] = useState(() => new Date().toDateString());
   useEffect(() => { const id = setInterval(() => setDay(new Date().toDateString()), 60000); return () => clearInterval(id); }, []);
   const bounds = useMemo(() => dateBounds(Date.now(), 1), [day]);
@@ -141,9 +142,12 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
         const { op, ...args } = base;
         const r = await mailRequest(op, op === 'search' ? args : { ...args, offset: first, count: last - first });
         if (!alive || want.current !== key) return;
-        // told to Hands' events bus once per source and reload, not per scroll (handsevents.js)
-        if (told.current !== `${srcKey}|${rev}`) { told.current = `${srcKey}|${rev}`; sayList(src, op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total); }
+        // told to Hands' events bus when the view or how many it holds changed: a list read again that holds the same is
+        // not news, and neither is a scroll (handsevents.js; QA ws219 EV-1: one event per reload filled the bus)
+        const count = op === 'search' ? (r.items || []).filter((it) => inScope(it, opts.scope)).length : r.total;
+        if (handsNews(told.current, `${srcKey}|${count}`) && !sayList(src, count)) handsForget(told.current);
         setData((old) => {
+          if (op !== 'search' && sameList(old, r, first, srcKey)) return old;      // read again, and nothing changed
           if (op === 'search') {
             const list = (r.items || []).filter((it) => inScope(it, opts.scope));
             return { total: list.length, items: new Map(list.map((it, k) => [k, it])), ver: null, loading: false, src: srcKey, pinned: 0, cuts: cutsOf(list.map((it) => it.date), bounds) };
@@ -154,6 +158,7 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
         });
       } catch (e) { if (alive) { sayListFailed(e.code); setData((o) => ({ ...o, loading: false, error: e.code })); } }
     };
+    again.current = () => { if (alive) run(); };
     const fresh = lastSrc.current !== srcKey;
     lastSrc.current = srcKey;
     const missing = fresh || data.src !== srcKey || !search && (() => { for (let i = first; i < Math.min(last, data.total || last); i++) if (!data.items.has(i)) return true; return data.ver === null; })();
@@ -192,6 +197,8 @@ export function MessageGrid({ src, opts, rev, selected, onSelect, onOpen, onMenu
   });
   if (api) {
     api.current = {
+      // lord-maild said a folder changed: what shows is read again, and drawn again only if it differs (sameList)
+      reload: () => { if (again.current) again.current(); },
       neighbour: (key, d) => {
         const find = () => {
           if (sorted) return sorted.findIndex((it) => keyOf(it) === key);

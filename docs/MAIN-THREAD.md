@@ -23,6 +23,10 @@ Always on, in every session (`server/src/ui/js.c`):
   what ran, whose it was (the window of the node the event was for, or of the last node React touched;
   `shell` for the theme's own bars and panels), how many nodes React made and changed, and where the
   JavaScript was when it passed the limit: a stack sampled from QuickJS's interrupt handler.
+  An isolated app (`lord-server --app mail`) has its own detector and its own log (`apps/mail.log`): its lines
+  say `app mail` there. Until QA ws219 they said `shell` too (an app's tree has no window frame of its own), and
+  Mail redrawing its whole window at every event of lord-maild was read as the desktop's bars doing it; which log
+  a stall line is in says whose thread stalled.
 - Every native `lord.<namespace>.<function>()` call is timed too; one longer than 20 ms is logged by name
   (`stall: 63.1 ms call media.hwDecode`). The core drawing calls (`lord.setStyle`, `lord.appendChild`, …) are
   not wrapped.

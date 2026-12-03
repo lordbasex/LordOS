@@ -9,6 +9,7 @@ import { updateAccount } from './saving.js';
 import { useEffect, useState } from 'react';
 import { useTools, setTools, seedApproved, toggleVip } from './tools.js';
 import { QUICK_ACTIONS, paletteMatch, normEmail } from './toolsmodel.js';
+import { dropdownWidth, estimate } from './layoutmodel.js';
 
 // product names go in as parameters (tools/brand-check.mjs): the formats are theirs
 const BRANDS = { appleMail: 'Apple Mail', outlook: 'Outlook' };
@@ -17,12 +18,15 @@ const mailAccts = () => { try { return mailAccounts.list().filter((a) => a.kind 
 // two accounts of one provider can be told apart (sdk accountNames, as the Notifications page names them)
 const acctName = (a) => { try { return accountNames(mailAccounts.list()).get(a.id) || a.email || a.name || a.id; } catch (e) { return a.email || a.name || a.id; } };
 
-function Toggled({ label, on, onChange, detail }) {
+// a pop-up button as wide as its longest option needs (layoutmodel.js dropdownWidth), measured with the real font
+const fitWidth = (labels) => dropdownWidth(labels, (s, size, weight) => { try { return lord.measureText(s, size, weight); } catch (e) { return estimate(s, size, weight); } });
+
+function Toggled({ label, on, onChange, detail, handsDeny }) {
   const th = useTheme();
   return (
     <FormRow label={label}>
       <View style={{ alignItems: 'flex-end', gap: 2 }}>
-        <Toggle on={on} onChange={onChange} />
+        <Toggle on={on} onChange={onChange} handsDeny={handsDeny} />
         {detail ? <Text style={{ fontSize: 11, color: th.textDim, textAlign: 'end' }}>{detail}</Text> : null}
       </View>
     </FormRow>
@@ -135,10 +139,11 @@ export function Transfer() {
   return (
     <>
       <GroupBox footer={t('mail.transfer.hint', BRANDS)}>
-        <FormRow label={t('mail.transfer.account')}><Dropdown value={acct} onChange={setAcct} options={accts.map((a) => [a.id, acctName(a)])} /></FormRow>
+        <FormRow label={t('mail.transfer.account')}><Dropdown width={fitWidth(accts.map(acctName))} value={acct} onChange={setAcct} options={accts.map((a) => [a.id, acctName(a)])} /></FormRow>
         <FormRow label={t('mail.transfer.folder')}><TextInput value={folder} onChange={setFolder} style={{ width: 220 }} /></FormRow>
         <FormRow label={t('mail.transfer.format')}>
-          <Dropdown value={fmt} onChange={setFmt} options={[['mbox', t('mail.transfer.mbox', BRANDS)], ['eml', t('mail.transfer.eml')], ['pst', t('mail.transfer.pst', BRANDS)]]} />
+          <Dropdown width={fitWidth([t('mail.transfer.mbox', BRANDS), t('mail.transfer.eml'), t('mail.transfer.pst', BRANDS)])} value={fmt} onChange={setFmt}
+            options={[['mbox', t('mail.transfer.mbox', BRANDS)], ['eml', t('mail.transfer.eml')], ['pst', t('mail.transfer.pst', BRANDS)]]} />
         </FormRow>
         {!isolatedPim() ? <FormRow label={t('mail.transfer.path')}><TextInput value={path} onChange={setPath} style={{ width: 260 }} /></FormRow> : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -157,7 +162,10 @@ export function Transfer() {
   );
 }
 
-// an account's identities (other From addresses, each with its name) and its network permission (Settings → Accounts)
+// an account's identities (other From addresses, each with its name) and its network permission (Settings → Accounts).
+// Everything here is saved in the accounts file, which lord-server lets only the person change at every Hands level:
+// the fields, Add, Remove and the switch are handsDeny 'never', so an agent's click or set_value is refused by Hands up
+// front (QA ws219, AUD-2), and the list of addresses and the labels stay readable where the page is.
 export function AccountExtras({ acct }) {
   const th = useTheme();
   const a = mailAccounts.get(acct);
@@ -172,16 +180,16 @@ export function AccountExtras({ acct }) {
       {aliases.map((x) => (
         <View key={x.email} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 }}>
           <Text style={{ flex: 1, fontSize: 13, color: th.text, textAlign: 'start' }}>{x.name ? `${x.name} <${x.email}>` : x.email}</Text>
-          <Button small label={t('mail.tools.remove')} onClick={() => save({ aliases: aliases.filter((y) => y.email !== x.email) })} />
+          <Button small handsDeny="never" label={t('mail.tools.remove')} onClick={() => save({ aliases: aliases.filter((y) => y.email !== x.email) })} />
         </View>
       ))}
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+      <View handsDeny="never" style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
         <TextInput value={name} onChange={setName} placeholder={t('mail.identities.name')} style={{ width: 150 }} />
         <TextInput value={email} onChange={setEmail} placeholder={t('mail.tools.address')} style={{ flex: 1 }} />
         <Button label={t('mail.tools.add')} disabled={!normEmail(email) || aliases.length >= 20}
           onClick={async () => { if (await save({ aliases: [...aliases.filter((y) => y.email !== normEmail(email)), { name: name.trim().slice(0, 150), email: normEmail(email) }] })) { setName(''); setEmail(''); } }} />
       </View>
-      <Toggled label={t('mail.network.label')} on={!a.networkOff} onChange={(v) => save({ networkOff: !v })} detail={a.networkOff ? t('mail.network.hint') : undefined} />
+      <Toggled handsDeny="never" label={t('mail.network.label')} on={!a.networkOff} onChange={(v) => save({ networkOff: !v })} detail={a.networkOff ? t('mail.network.hint') : undefined} />
     </GroupBox>
   );
 }

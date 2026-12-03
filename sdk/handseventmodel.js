@@ -6,6 +6,9 @@
 //   eventWord(v)            v when it is a word of the bus's alphabet ([a-z0-9._:-], 1 to 31 bytes), '' otherwise
 //   eventDetail(obj)        { count: 3, to: 'trash' } → 'count=3,to=trash'; a number is floored and kept in 0..999999, a
 //                           value that is neither a number nor a word drops its key; at most four keys
+//   isNews(memo, key)       true (and remembered in memo.key) when key is not what memo was last told: an event says
+//                           something happened, so a list read again that holds the same as before is not one. The
+//                           caller keeps `memo` ({}); it calls forget(memo) when the event was not recorded
 //   backoff(state, res, now)  the sender's pause after lord-server said Hands isn't recording: → the time until which
 //                           nothing is sent (so an app costs the session nothing while Hands is off)
 
@@ -27,6 +30,13 @@ export function eventDetail(obj) {
   }
   return out.join(',');
 }
+
+export function isNews(memo, key) {
+  if (!memo || memo.key === key) return false;
+  memo.key = key;
+  return true;
+}
+export const forget = (memo) => { if (memo) delete memo.key; };
 
 // res: the native's answer (0 recorded, 1 Hands isn't recording, -1 refused, -2 too many)
 export const backoff = (until, res, now) => (res === 1 ? now + EVENT_OFF_MS : until);

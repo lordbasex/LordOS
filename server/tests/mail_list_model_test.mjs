@@ -1,7 +1,7 @@
 // Mail's message list: the request and the date sections over the virtual list (apps/mail/listmodel.js), from server/:
 // node tests/mail_list_model_test.mjs
 import assert from 'node:assert/strict';
-import { dateBounds, listArgs, focusApplies, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf, openSync, emptyKey } from '../../apps/mail/listmodel.js';
+import { dateBounds, listArgs, focusApplies, sections, layout, itemTop, visible, scrollFor, inScope, cutsOf, openSync, emptyKey, eventReload, sameList } from '../../apps/mail/listmodel.js';
 
 // ---- the bounds: today, yesterday, this week, this month, newest first ----
 const wed = new Date(2026, 10, 25, 15, 30);            // Wednesday 25 November 2026
@@ -134,5 +134,43 @@ assert.equal(emptyKey({ kind: 'unified' }, gmail('done')), 'mail.empty');
 assert.equal(emptyKey({ kind: 'search', q: 'x' }, gmail('none')), 'mail.search.none');
 assert.equal(emptyKey({ kind: 'folder', acct: 'gone', folder: 'X' }, gmail('none')), 'mail.empty');
 assert.equal(emptyKey(null, null), 'mail.empty');
+
+// ---- QA ws219 (EV-1, L): what an event of lord-maild has the window read again, and an answer that changes nothing ----
+{
+  const seen = {};
+  assert.equal(eventReload({ ev: 'changed', acct: 'a', folder: 'INBOX' }, seen), 'list');
+  assert.equal(eventReload({ ev: 'folders', acct: 'a' }, seen), 'list');
+  assert.equal(eventReload({ ev: 'ready' }, seen), 'list');
+  assert.equal(eventReload({ ev: 'status', acct: 'a', status: 'idle', error: '' }, seen), 'folders', 'the first status of an account');
+  // lord-maild said "idle" after every job: the same status again asks for nothing
+  for (let i = 0; i < 50; i++) assert.equal(eventReload({ ev: 'status', acct: 'a', status: 'idle', error: '' }, seen), '');
+  assert.equal(eventReload({ ev: 'status', acct: 'b', status: 'idle', error: '' }, seen), 'folders', 'another account');
+  assert.equal(eventReload({ ev: 'status', acct: 'a', status: 'sync', error: '' }, seen), 'folders', 'a new status: the folder pane only');
+  assert.equal(eventReload({ ev: 'status', acct: 'a', status: 'offline', error: 'connection lost' }, seen), 'folders');
+  assert.equal(eventReload({ ev: 'status', acct: 'a', status: 'offline', error: 'connection lost' }, seen), '');
+  assert.equal(eventReload({ ev: 'status', acct: 'a', status: 'offline', error: 'no route' }, seen), 'folders', 'another error');
+  for (const ev of [{ ev: 'new', acct: 'a' }, { ev: 'sent' }, { ev: 'pim-changed' }, { ev: 'cert' }, {}, null, undefined, { ev: 7 }]) assert.equal(eventReload(ev, seen), '');
+
+  const item = (uid, extra = {}) => ({ acct: 'a', folder: 'INBOX', uid, subject: `s${uid}`, seen: true, flagged: false, labels: [], ...extra });
+  const key = 'k1';
+  const old = { src: key, total: 14864, ver: 41, pinned: 1, cuts: [2, 3, 9, 40], loading: false, items: new Map([[10, item(1)], [11, item(2)], [12, item(3)]]) };
+  const r = () => ({ total: 14864, version: 41, pinned: 1, cuts: [2, 3, 9, 40], items: [item(1), item(2), item(3)] });
+  assert.equal(sameList(old, r(), 10, key), true, 'the same rows read again');
+  assert.equal(sameList(old, { ...r(), items: [item(2), item(3)] }, 11, key), true, 'a part of them');
+  assert.equal(sameList(old, r(), 10, 'k2'), false, 'another source');
+  assert.equal(sameList(old, { ...r(), version: 42 }, 10, key), false, 'another version');
+  assert.equal(sameList(old, { ...r(), total: 14865 }, 10, key), false, 'another total');
+  assert.equal(sameList(old, { ...r(), pinned: 0 }, 10, key), false, 'another pinned count');
+  assert.equal(sameList(old, { ...r(), cuts: [3, 3, 9, 40] }, 10, key), false, 'a message crossed a date section');
+  assert.equal(sameList(old, { ...r(), cuts: undefined }, 10, key), false);
+  assert.equal(sameList(old, { ...r(), items: [item(1), item(2, { seen: false }), item(3)] }, 10, key), false, 'a row marked unread');
+  assert.equal(sameList(old, { ...r(), items: [item(1), item(2), item(3), item(4)] }, 10, key), false, 'a row the list does not have yet');
+  assert.equal(sameList(old, r(), 11, key), false, 'the same rows at other places');
+  assert.equal(sameList({ ...old, error: 'offline' }, r(), 10, key), false, 'a list that failed is always drawn again');
+  assert.equal(sameList({ ...old, loading: true }, r(), 10, key), false, 'the first answer');
+  assert.equal(sameList({ ...old, ver: null }, { ...r(), version: null }, 10, key), false, 'a search has no version');
+  assert.equal(sameList(null, r(), 10, key), false);
+  assert.equal(sameList(old, { total: 14864, version: 41, pinned: 1, cuts: [2, 3, 9, 40] }, 10, key), true, 'no rows asked for');
+}
 
 console.log('mail-list-model-test: ok');

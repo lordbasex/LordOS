@@ -82,7 +82,10 @@ function useCfg() {
   return mailConfig.get();
 }
 
-// handsDeny: a switch whose change lord-server refuses to an AI agent's input (brokermail.c), marked so for Hands
+// handsDeny: a switch whose change lord-server refuses to an AI agent's input (brokermail.c), marked so for Hands.
+// 'never' for the ones saved in the accounts file: no level changes them, so Hands refuses the click and set_value up
+// front instead of answering "done" for a save that is then refused (QA ws219, AUD-2). The row's label is outside the
+// mark: an agent still reads which switch it is.
 function Toggled({ label, on, onChange, detail, handsDeny }) {
   const th = useTheme();
   return (
@@ -306,8 +309,10 @@ function Profiles({ cfg, names }) {
 
 
 // Which account and which profile notifies, and the focus mode, are fields of the accounts file that lord-server lets
-// only the person change (brokermail.c): their controls are marked for Hands (handsDeny). The first switch (all of
-// Mail's notifications) is one an agent may flip.
+// only the person change (brokermail.c) at every Hands level: their controls are handsDeny 'never', so an agent's click
+// or set_value is refused by Hands itself, and said so, before the app is asked (QA ws219, AUD-2: at level `full` the
+// click went through, the save was refused, and the agent was told "done"). The first switch (all of Mail's
+// notifications) is one an agent may flip.
 function Notifications() {
   const cfg = useCfg();
   const names = accountNames(cfg.accounts);
@@ -321,12 +326,12 @@ function Notifications() {
       </GroupBox>
       {mail.length ? (
         <GroupBox title={t('mail.settings.perAccount')}>
-          {mail.map((a) => <Toggled key={a.id} handsDeny label={names.get(a.id) || a.email} on={on && a.notify !== false} onChange={(v) => updateAccount(a.id, { notify: v })} />)}
+          {mail.map((a) => <Toggled key={a.id} handsDeny="never" label={names.get(a.id) || a.email} on={on && a.notify !== false} onChange={(v) => updateAccount(a.id, { notify: v })} />)}
         </GroupBox>
       ) : null}
       {profiles.length ? (
         <GroupBox title={t('mail.profiles.title')} footer={t('mail.settings.profileNotifyHint')}>
-          {profiles.map((p) => <Toggled key={p.id} handsDeny label={p.name || t('mail.profiles.untitled')} on={p.notify} onChange={(v) => saveCfg((c) => updateMailProfile(c, p.id, { notify: v }))} />)}
+          {profiles.map((p) => <Toggled key={p.id} handsDeny="never" label={p.name || t('mail.profiles.untitled')} on={p.notify} onChange={(v) => saveCfg((c) => updateMailProfile(c, p.id, { notify: v }))} />)}
         </GroupBox>
       ) : null}
       <FocusMode />

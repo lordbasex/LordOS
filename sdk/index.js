@@ -36,6 +36,7 @@ import { HandsPrompt, HandsApprove, HandsConfirm, HandsBanner, HandsCursor } fro
 // Hands in an isolated system app's own process (runtime/app-host.js __lordHandsApp)
 export { appAnswer as handsAppAnswer } from './handsappmodel.js';
 export { handsEvent } from './handsevent.js';
+export { isNews as handsNews, forget as handsForget } from './handseventmodel.js';
 export { makeRefs as handsMakeRefs, grantChange as handsGrantChange, grantPaused as handsGrantPaused, peerOf as handsPeerOf } from './handsmodel.js';
 export { textFocusBox } from './components.jsx';
 export { WritingPanel, writingReady, writingOn, writingChoice, setWritingOn, writingMenuFor, writingRun } from './writing.jsx';

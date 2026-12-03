@@ -98,11 +98,14 @@ yes('a stand-in: the surface and the app\'s ref', !!stand && stand.app === true 
 yes('the app\'s ref names the real node, in the app', refs.nodeOf(`ref_${stand.aref}`) === attach);
 
 // ---- resolve: where a ref is now, asked of the app ----
-eq('resolve: its box in the window', appAnswer({ op: 'resolve', ord: 0, ref: stand.aref }, env), { x: 90, y: 10, w: 80, h: 28, secure: false, final: false });
+// (QA ws219, AUD-1) and what it is, for the audit trail's record: the role and the name the tree gave that very node
+eq('resolve: its box in the window, its role and its name', appAnswer({ op: 'resolve', ord: 0, ref: stand.aref }, env), { x: 90, y: 10, w: 80, h: 28, secure: false, final: false, role: 'button', name: 'Attach', person: false });
 const sendStand = sessRefs.nodeOf(/button "Send" \[(ref_\d+)\]/.exec(out)[1]);
 yes('resolve: a final control says final', appAnswer({ op: 'resolve', ord: 0, ref: sendStand.aref }, env).final === true);
 const pwdStand = sessRefs.nodeOf(/textfield "Passphrase" \[(ref_\d+)\]/.exec(out)[1]);
 yes('resolve: a secure field says secure', appAnswer({ op: 'resolve', ord: 0, ref: pwdStand.aref }, env).secure === true);
+yes('resolve: a secure field has a role and no name (the record never holds one)', appAnswer({ op: 'resolve', ord: 0, ref: pwdStand.aref }, env).role === 'textfield' && appAnswer({ op: 'resolve', ord: 0, ref: pwdStand.aref }, env).name === '');
+yes('resolve: a final control is named too', appAnswer({ op: 'resolve', ord: 0, ref: sendStand.aref }, env).role === 'button' && appAnswer({ op: 'resolve', ord: 0, ref: sendStand.aref }, env).name === 'Send');
 covered = true;
 eq('resolve: covered by a sheet: obscured, never a click on the sheet', appAnswer({ op: 'resolve', ord: 0, ref: stand.aref }, env), { error: 'obscured' });
 covered = false;
@@ -225,6 +228,22 @@ yes('fuzz: 4,000 hostile answers, never a forged line or a box outside the surfa
   eq('a switch with no setter: not-editable', set(3, 'true'), { error: 'not-editable' });
   const hiddenRef = Number(/\d+/.exec(refs2.refOf(never.first))[0]);
   eq('a switch in a person-only surface is refused as its click is, its handler never run', [appAnswer({ op: 'setvalue', ord: 0, ref: hiddenRef, value: 'true' }, env2), flips], [{ error: 'hidden-from-agent' }, 2]);
+  // (QA ws219, AUD-1 and AUD-2) what resolve says of a control for the audit trail's record. In a person-only surface,
+  // reached at `full` only (req.open), it says so and gives no name; under handsDeny 'never' it is refused at every level.
+  const named = node('view', { accessibilityRole: 'switch', accessibilityLabel: 'Focus mode', accessibilityState: { checked: false }, onClick: noop, handsSetValue: setter }, [], [700, 300, 42, 24]);
+  const inPerson = node('view', { accessibilityRole: 'switch', accessibilityLabel: 'Notify me', accessibilityState: { checked: false }, onClick: noop, handsSetValue: setter }, [], [700, 340, 42, 24]);
+  const inNever = node('view', { accessibilityRole: 'switch', accessibilityLabel: 'Saved in the accounts file', accessibilityState: { checked: false }, onClick: noop, handsSetValue: setter }, [], [700, 380, 42, 24]);
+  const root3 = node('view', {}, [named, node('view', { handsDeny: 'person', handsSurface: 'mail:x' }, [inPerson], [600, 330, 200, 40]), node('view', { handsDeny: 'never' }, [inNever], [600, 370, 200, 40])], [0, 0, 900, 600]);
+  const refs3 = makeRefs();
+  const env3 = { root: () => root3, size: () => [900, 600], box, refs: refs3, focused: () => false, hit: null };
+  const refN = (n) => Number(/\d+/.exec(refs3.refOf(n))[0]);
+  const res = (n, open) => appAnswer({ op: 'resolve', ord: 0, ref: refN(n), ...(open ? { open: true } : {}) }, env3);
+  eq('resolve names a control: role and name', [res(named).role, res(named).name, res(named).person], ['switch', 'Focus mode', false]);
+  eq('a control of a person-only surface, below full: hidden', res(inPerson), { error: 'hidden-from-agent' });
+  eq('at full it is reached, marked person-only, and its name is not said', [res(inPerson, true).role, res(inPerson, true).name, res(inPerson, true).person], ['switch', '', true]);
+  eq('under handsDeny never: refused at full too', [res(inNever), res(inNever, true)], [{ error: 'hidden-from-agent' }, { error: 'hidden-from-agent' }]);
+  eq('and so is setting it, its handler never run', [appAnswer({ op: 'setvalue', ord: 0, ref: refN(inNever), value: 'true', open: true }, env3), flips], [{ error: 'hidden-from-agent' }, 2]);
+  yes('the tree at full has the person-only switch and never the other', (() => { const t3 = JSON.stringify(appAnswer({ op: 'tree', ord: 0, open: true }, env3)); return t3.includes('Notify me') && !t3.includes('Saved in the accounts file'); })());
 }
 
 console.log(`hands-app-model-test: ${pass} passed, ${fail} failed`);

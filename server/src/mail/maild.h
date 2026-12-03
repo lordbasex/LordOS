@@ -111,6 +111,8 @@ struct Account {
     /* state */
     char status[24];                /* "idle" | "sync" | "offline" | "auth" | "cert" | "error" */
     char last_error[200];
+    char told_error[200];           /* the error of the last "status" event sent (acct_status) */
+    int status_told;                /* a "status" event was sent for this account */
     int64_t last_sync;
     int initial_done;
 };
@@ -186,6 +188,12 @@ int sync_save_every(int n);
 /* "run" being read | "failed" the last try failed | "done" read at least once (now or in an earlier run) | "none" never:
  * an empty list is only "No messages" when it says "done". */
 const char *folder_sync_state(int syncing, int failed, int synced, uint32_t uidvalidity);
+/* A "status" event is news only when the status or its error differs from the last one sent for the account (told: one
+ * was sent). The worker says "idle" every time it goes back to rest; each of those had Mail read and draw again. */
+int acct_status_same(const char *had, const char *had_error, int told, const char *status, const char *error);
+/* A folder read again from the server changed what a list or the folder pane shows of it (its version counts every
+ * message added, removed or marked): only then is "changed" said after the read. */
+int folder_view_changed(uint32_t ver0, int n0, int unread0, int synced0, uint32_t ver, int n, int unread, int synced);
 /* Seconds to wait before connecting again when the last `fails` connections ended before the account came to rest
  * (0 → at once, then 5, 10, 20 … 300): a mailbox that drops us every time is never hammered, nor shown as syncing. */
 int reconnect_wait(int fails);

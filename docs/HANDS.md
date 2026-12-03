@@ -48,7 +48,7 @@ the person's audit trail and changes nothing about what is allowed ("The audit t
 | `tabs_context` | `windows_context` | the windows: id, app, title, display, focused, minimized, kind (native, linux, package), frame. An isolated LordOS app (`lord-server --app mail`) brings its own surface, so its window id is `linux#N`; it is named by its real app id (`"app":"mail"`) and its kind is `package`, here and in the desktop's events (`sdk/handsmodel.js` `shownApp`, `windowKind`). Only the name: the allowlist, the person-only apps and the terminal and typed-text rules (`codeWindowKind`) still read the window manager's own word, so under an allowlist such a window is matched, and named, as `linux` |
 | `tabs_create`, `navigate` | `open_app(app)` | opens an app as the launcher's search finds it: a LordOS app's id or shown name, a Linux, Flatpak or web app's shown name, its plain `.desktop` Name or a `Name[xx]` in any language the file has, `desktop:<id>` or `<id>`, a word of its name; answers its window id once its tree is there (`"ready":true`; at most 3 s, then `"ready":false`). An app that brings its own window (a Linux or Flatpak app, an isolated one) answers that window's real id (`linux#149`) once it maps (at most 10 s; none in time: `"window":null`, `"ready":false`). An isolated LordOS app that is already running is only brought forward by the launcher, so its existing window is the answer (`runningIsolated`; at most 3 s). No app of that name: "No app named …" |
 | `navigate` | `open_path(path)` | a file or folder of the home folder or a disk in its default app, through `openFileWithApps` with `untrusted` (a file that would run code is only shown in Files) |
-| `tabs_close` | `close_window(window_id)` | closes a window (the app may ask about unsaved changes); a Linux app's goes a moment later and the answer waits for it (`closed:true`; at most 2.5 s, then `closed:false`) |
+| `tabs_close` | `close_window(window_id)` | closes a window. A Linux or an isolated app's window goes when the app lets go of it (Mail's compose window saves its draft first), and the answer waits for it: `closed:true` once it is gone, at most 8 s. A window still there is never a bare `closed:false`: `{closed:false, dialog:true}` when it shows a dialog or a sheet of its own or a dialog window that belongs to it (the app is asking, for example about unsaved changes; said as soon as it is seen), `{closed:false, closing:true}` when it was asked and had not gone yet at the limit or when the person's input ended the wait (it may still close: `windows_context` or `events` say) |
 | `read_page` | `read_window(window_id, filter, depth)` | the UI tree as text (below) |
 | `find` | `find(window_id, query)` | words matched against roles, names and values; the best lines with their refs, or `No matches for "<query>"` (never a bare `done`; `read_app_log` likewise says `No log lines`) |
 | `computer` | `computer(action, …, mode)` | `screenshot` (`display`, `display:<id>`, `window:<id>`), `left_click`, `right_click`, `middle_click`, `double_click`, `triple_click`, `hover` (at a `ref` or a `coordinate`), `left_click_drag` (`start_coordinate` → `coordinate`), `type` (`text`), `key` (`text`: `ctrl+s`, `Return`, `ctrl+a Delete`, the keypad's `KP_0`…`KP_9`, `KP_Add`, `KP_Subtract`, `KP_Multiply`, `KP_Divide`, `KP_Decimal`, `KP_Enter`, `Num_Lock`; `repeat`), `scroll` (`scroll_direction`, `scroll_amount`), `zoom` (`region` [x0, y0, x1, y1]); `save` on `screenshot` and `zoom` (below), `wait` (`duration`, at most 10 s); `mode` `human` or `machine` for this call (below) |
@@ -553,8 +553,8 @@ and must not expect any key but the first six.
 | `what`, `detail` | for `connect`: `token`, `prompt` or `qa`, and `program=… parent=… tty=…`; for `person`: `on`, `off`, `stopped`, `level` and its closed words; for `admin`: the action's name; for `trail`: `record-input` (`on`/`off`), `retention`, `size`, `clear`, `export`, and numbers |
 | `risk` | `read`, `write` or `danger`, with what the call landed on |
 | `mode` | `human` or `machine` (pointer, scroll, type, set_value) |
-| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes. **No title of a person-only or protected window** |
-| `role`, `name`, `ref`, `box` | the control the input landed on: its role, its accessible name cut to 80 bytes (any role's; none for a secret field), the ref the agent used, its box `[x, y, w, h]` in desktop points |
+| `win`, `app`, `win_kind`, `title` | the window: its id, its app's id, `native`, `isolated`, `package`, `linux`, `web` or `machine`, and its title cut to 120 bytes. **No title of a person-only or protected window**. An isolated LordOS app's window (Mail: `linux#N`, kind `package`) has that app's own id as `app` (`mail`), the one lord-server verified, as `windows_context` names it; under an allowlist it stays the word the allowlist matched (`linux`) |
+| `role`, `name`, `ref`, `box` | the control the input landed on: its role, its accessible name cut to 80 bytes (any role's; none for a secret field), the ref the agent used, its box `[x, y, w, h]` in desktop points. **In an isolated app**, an action by ref names the control exactly as in a native window: the app's own engine says its role, its name and its box when it resolves the ref (`resolve`, "Isolated apps"), and lord-server checks them again (a role is a lowercase word and never `window` or `app`; a name is cleaned to one line; no name of a secret field or of a control in a person-only surface, which is flagged `person-only`). An action at a bare point there still says role `app` and the surface's box: the session sees one surface (asking the app what is at a point would be a fourth question to the app, not built) |
 | `x`, `y`, `x2`, `y2` | the point the agent gave (and a drag's end) |
 | `flags` | of `terminal` (what is typed there runs), `final`, `person-only`, `admin`, `lent` (through a lent window) |
 | `approval` | the person was asked: `yes`, `no`, `timeout`, `stopped`; `qa`: the private QA desktop approved it |
@@ -802,7 +802,7 @@ complement the tree and never replace it: an event says that something happened,
 - **Only while Hands is on.** `hands_serve` turns the ring on (`handsev_enable`), turning Hands off empties it. Nothing
   about the desktop is recorded while Hands is off, and the shell doesn't even look (its watcher runs only while Hands is
   on and an agent is connected).
-- **No content.** An event is `{seq, t, src, kind[, app][, win][, detail]}`: a source (`hands`, `desktop`, or an app's id
+- **No content.** An event is `{seq, t, src, kind[, app][, win][, detail][, n]}`: a source (`hands`, `desktop`, or an app's id
   for its own events), a kind from that source's closed vocabulary, the app's and the window's ids as `windows_context`
   gives them, and a detail of closed words and numbers (`key=value,key=value`). `handsev_emit` refuses any byte outside
   `[a-z0-9._:-]` in a source or a kind, outside that plus `= ,` and a space in a detail, and outside
@@ -816,6 +816,14 @@ complement the tree and never replace it: an event says that something happened,
   the desktop's that name no app, and those of the allowed apps; the rest are skipped and not counted as missed.
 - **Bounded.** A ring of 256 events (`HANDSEV_RING`); older ones are dropped and counted in `missed`. The shell tells at
   most 48 events per look. Sequence numbers only grow and are never reused in a session.
+- **Something happened, once.** The same event (source, kind, detail and ids) coming again within 10 s
+  (`HANDSEV_SAME_MS`) of the last time is that event happening again, not a new place in the ring: it moves to the
+  front under a new number with a count, `"n"`, and its `t` and `seq` are those of the last time. A reader that had
+  read it is told again (so `wait` still returns), and a hundred of them hold one place. An app tells an event when
+  something changed, not each time it reads the same thing again: a list read again that holds as many as before is
+  not `list-loaded` (QA ws219: Mail said it at every reload, several a second, and filled the ring).
+- **No source owns the ring.** A source may hold at most 192 of the 256 places (`HANDSEV_SHARE`); past that its own
+  oldest event goes, never another source's, so the last 64 events of everything else are always there to read.
 
 ### The vocabulary
 
@@ -851,10 +859,17 @@ refused like them before the grant, after Stop and during the person's turn) ans
     {"events":[{"seq":41,"t":123456,"src":"desktop","kind":"window-opened","app":"files","win":"files","detail":"kind=native"}],
      "last":41,"missed":0,"more":false}
 
-`after` 0 gives all the ring holds; `max` 0 means 100 (the most one call returns; `more` says there are others). The MCP
-tool `events(after, wait, max)` remembers the last number it was given, so a bare `events` continues from there. With
-`wait` (seconds, at most 10) lordos-mcp asks again every 250 ms until an event comes or the time is up; lord-server keeps
-no call waiting. `missed` > 0 means the agent should look at the desktop again.
+`max` 0 means 100 (the most one call returns). A reader that is up to date reads on in order: the next `max` events
+after `after`, and `more` says there are others. A reader that is **behind** is given the present instead: when events
+after `after` already left the ring, or `after` is 0 (it never read), the answer holds the **newest** `max` events,
+`missed` counts every event after `after` it was not given (pushed out of the ring, emptied when Hands went off, or
+older than the ones answered), `more` is false and `last` is the newest number, so the next call goes on from now.
+(Before QA ws219 it got the oldest events that survived and, with events still coming, never reached the present.)
+`missed` is exact for the losses lord-server still remembers (256 runs of numbers) and never more than were lost. An
+event with `"n":N` happened N times in a row. The MCP tool `events(after, wait, max)` remembers the last number it was
+given, so a bare `events` continues from there. With `wait` (seconds, at most 10) lordos-mcp asks again every 250 ms
+until an event comes or the time is up; lord-server keeps no call waiting. `missed` > 0 means the agent should look at
+the desktop again.
 
 The shell's side is `sdk/handseventsmodel.js` (pure: two looks at the desktop to a list of events) and the watcher in
 `sdk/hands.jsx`, which takes a look every 300 ms and at each change of the windows, the dialog stack and the banners,
@@ -1070,7 +1085,7 @@ the order they were made. The answer is `N {…}`: one JSON object, valid UTF-8,
 | `op` | The app answers |
 |---|---|
 | `tree` | `{w,h,e:[[depth, role, name, value, states, x, y, w, h, ref, flags]…],cut}`: the same walk as the shell's reader (`collectEntries`), so a `handsDeny` subtree, a person-only surface, a hidden node, a protected node's content and a secret field's value never leave the app. At most 1,500 lines and 200 KiB; `cut` says it stopped there |
-| `resolve` | where `ref` is now: `{x,y,w,h,secure,final}`, or `stale-ref` (gone, or not in that window), `hidden-from-agent`, `obscured` (the app's own hit test at its centre reaches something else: a sheet, a menu) |
+| `resolve` | where `ref` is now and what it is: `{x,y,w,h,secure,final,role,name,person}` (`role` and `name` as the tree gave that node, for the audit trail's record only: never given back to the agent; `name` empty for a secret field and in a person-only surface; `person`: it is in one, reached at `full`), or `stale-ref` (gone, or not in that window), `hidden-from-agent`, `obscured` (the app's own hit test at its centre reaches something else: a sheet, a menu) |
 | `setvalue` | runs the control's own setter with the checks the shell makes (`password`, `final-action`, `not-editable`), after the same `resolve`. A switch (`Toggle`) is set as a check box is, through the handler its click runs. A setter whose handler makes a call that is refused to an agent's input (`hands.refused`: a guarded save, a sensitive native) answers `person-only`, as the same click would be refused; `not-editable` means only that the control has no value to set this way (not a field, a value that doesn't fit, a busy switch), and lordos-mcp says so ("click it instead") |
 
 **What the session believes.** Nothing beyond "this app says this about its own window". `appEntries` checks every
@@ -1145,7 +1160,7 @@ password, sign-in and certificate sheets and its `accounts`, `microsoft`, `ident
 | `sync-requested` | `by` | the person or the agent asked for a sync (Mail → Synchronize) |
 | `new-mail` | `acct` 0–63; `count` 0–9999; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | new messages arrived |
 | `view-changed` | `view` `folder`, `unified`, `search`, `scheduled`, `tray`, `other`; `folder` `inbox`, `sent`, `drafts`, `trash`, `junk`, `archive`, `all`, `flagged`, `other` | the list shows another source |
-| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read (once per source and reload, not per scroll) |
+| `list-loaded` | `count` 0–999999; `view` `folder`, `unified`, `scheduled`, `tray`, `other` | the list on the screen was read and its view or its count changed (not per scroll, and not for a reload that holds as many as before) |
 | `list-failed` | `why` `offline`, `auth`, `cert`, `not-found`, `refused`, `too-large`, `timeout`, `error` | the list could not be read |
 | `search-finished` | `count` 0–999999 | a search ended, with how many messages |
 | `message-opened` | `attachments` 0–999; `safety` `none`, `caution`, `danger` | the reading pane shows a message |
@@ -1177,7 +1192,7 @@ process** (Files, Notes, Terminal, Settings, Text Editor) through `lord.hands.ap
 
 | Kind | Detail | When |
 |---|---|---|
-| `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read |
+| `folder-loaded` | `count` 0–999999; `place` `folder`, `home`, `recent`, `apps`, `trash`, `network`, `tag`, `search`, `archive`, `other` | the folder shown was read: another place, or another number of entries (not for the same folder listed again with as many) |
 | `folder-failed` | — | the folder could not be read |
 | `transfer-finished` | `op` `copy`, `move`; `count` 0–9999; `failed` 0–9999; `by` | copies or moves ended |
 | `trash-finished` | `op` `trash`, `restore`; `count` 0–9999; `failed` 0–9999; `by` | items went to the Trash, or came back from it. Deleting for good and emptying the Trash are the person's own (their confirmations are `handsDeny`) and have no word |
@@ -1188,7 +1203,7 @@ the window's own calls):
 | Kind | Detail | When |
 |---|---|---|
 | `view-changed` | `view` `day`, `week`, `month` | the grid shows another view |
-| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read (again after every change) |
+| `events-loaded` | `count` 0–99999; `view` `day`, `week`, `month` | the grid's events were read: another view, other days, or another number of events (not for the same days read again with as many) |
 | `load-failed` | — | they could not be read |
 | `editor-opened` | `mode` `new`, `edit`, `calendar` | the sheet of an event, or of a calendar's name and color, opened |
 | `editor-closed` | — | that sheet closed |
@@ -1312,7 +1327,8 @@ and scenario 16 of `tests/hands_e2e.py` (the records of a refused click, of typi
 unanswered and answered; looks in their own stream; `why` in one record only).
 
 Events: `tests/hands_test.c` `events()` (the ring: the alphabets' refusals, numbering, `after`, `max` and `more`, the
-wrap and `missed`, off emptying it, 20000 random events leaving clean JSON; Hands' own producers; the call before Hello,
+wrap and `missed`, a reader behind given the newest with the true count, the same event again as one place with `n`,
+one source held to its share, off emptying it, 20000 random events leaving clean JSON; Hands' own producers; the call before Hello,
 before the answer, at `readonly`, under an allowlist, after Stop; the log's lines for on, off, Stop and a ceiling; the bus
 method's arguments), `tests/hands_events_model_test.mjs` (the shell's diff: every kind, a person-only window, an id that
 is no id, a storm cut), `tests/hands_log_model_test.mjs` (the log's rows and filter) and scenario 17 of

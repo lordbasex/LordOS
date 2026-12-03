@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   LAYOUTS, sizeClass, estimate, sideMin, listMin, sideBounds, listBounds, clampW, panes, normalizeSizes, dragWidth, gridColumns, gridFits,
   nextSort, sortPlan, sortItems, subjectKey, isDefaultSort, SIDE_ROW, LIST_ROW, GRID_RESIZE, GRID_FIXED, GRID_SUBJECT_MIN, GRID_SORT_MAX, RAIL_W, READ_MIN, MYDAY_W, SIDE_MAX,
+  dropdownWidth, DROPDOWN,
 } from '../../apps/mail/layoutmodel.js';
 import { normalizePrefs, setPref, setSize, PREFS_DEFAULTS } from '../../apps/mail/prefsmodel.js';
 
@@ -147,5 +148,18 @@ eq(ids(sortItems(items, { key: 'size', dir: 'asc' })), [4, 1, 3, 2], 'an unknown
 eq(sortItems(null, null), []); eq(items.length, 5, 'the input is not changed');
 eq(subjectKey('  RE: Fwd:  re : Hola '), 'hola'); eq(subjectKey('Rex: a'), 'rex: a'); eq(subjectKey(null), '');
 ok(estimate('abcd', 10) > 0 && estimate('abcd', 10, 600) > estimate('abcd', 10) - 1 && estimate('', 10) === 0 && estimate(null) === 0);
+
+// QA ws219, UI-2: Settings → Import and export's account pop-up was 180 px whatever it held, so an address was cut
+{
+  const w = dropdownWidth(['Work', 'iperfexteam@hotmail.example']);
+  ok(w >= estimate('iperfexteam@hotmail.example', DROPDOWN.font) + 2 * DROPDOWN.pad + DROPDOWN.arrow && w <= DROPDOWN.max, `an address fits whole (${w})`);
+  eq(dropdownWidth(['Work', 'Home']), DROPDOWN.min, 'short names: the usual width');
+  eq(dropdownWidth([]), DROPDOWN.min); eq(dropdownWidth(null), DROPDOWN.min);
+  eq(dropdownWidth(['x'.repeat(300)]), DROPDOWN.max, 'never wider than the row has room for');
+  eq(dropdownWidth(['x'.repeat(300)], estimate, 260), 260, 'a narrower limit');
+  eq(dropdownWidth(['x'.repeat(300)], estimate, 20), DROPDOWN.min, 'a limit below the usual width is not taken');
+  eq(dropdownWidth(['abc'], () => NaN), DROPDOWN.min, 'a measure that fails');
+  ok(dropdownWidth(['a much longer account name here'], (s) => s.length * 9) === Math.ceil(31 * 9 + 2 * DROPDOWN.pad + DROPDOWN.gap + DROPDOWN.arrow + DROPDOWN.slack), 'the real measure is used');
+}
 
 console.log(`mail-layout-model-test: ${n} checks passed`);

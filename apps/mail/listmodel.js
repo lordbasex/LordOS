@@ -10,6 +10,8 @@
 //   listArgs(src, opts)             the `list` request for a source ({ kind: 'unified' | 'folder' | 'search', … })
 //   focusApplies(src, folders)      Focused / Other only splits an inbox
 //   openSync(src, specialOf)        the `sync` request for a folder the person just opened, or null
+//   eventReload(ev, seen)           what an event of lord-maild has the window read again: 'list', 'folders' or ''
+//   sameList(old, r, first, key)    an answer that holds what the list already shows (nothing to draw again)
 //   emptyKey(src, accounts, opts)   what an empty list says: no messages, not read yet, or not read because it failed
 //   sections(total, pinned, cuts, bounds)   [{ key, first, count }] in order, the empty ones left out
 //   layout(secs, row, head)         { height, secs: [{ …, y }] } (y: the section header's top)
@@ -58,6 +60,36 @@ export function openSync(src, specialOf = () => '') {
   if (!src || src.kind !== 'folder' || !src.acct || !src.folder) return null;
   if (specialOf(src.acct, src.folder) === 'inbox') return null;
   return { op: 'sync', acct: src.acct, folder: src.folder };
+}
+
+// What an event of lord-maild asks the window to read again: 'list' (the folder pane and the list), 'folders' (the
+// folder pane only: its counts and what an empty folder says) or '' (nothing). An account that says the status it
+// already had is no news: lord-maild said "idle" after every job it ran, and each one had the whole window read and
+// drawn again (QA ws219, EV-1 and L). seen: { account id → its last status and error }, kept by the caller.
+export function eventReload(ev, seen = {}) {
+  if (!ev || typeof ev.ev !== 'string') return '';
+  if (ev.ev === 'changed' || ev.ev === 'folders' || ev.ev === 'ready') return 'list';
+  if (ev.ev !== 'status') return '';
+  const id = String(ev.acct || ''), now = `${ev.status || ''}\n${ev.error || ''}`;
+  if (seen[id] === now) return '';
+  seen[id] = now;
+  return 'folders';
+}
+
+// A `list` answer that holds exactly what the list already has at those rows: the state is kept as it is, so React
+// draws nothing. old: the list's state ({ src, total, ver, pinned, cuts, items: Map(index → item), error }); r: the
+// answer; first: the index of its first item; key: the source's key. The items are compared whole: a flag set on one
+// message changes that row and nothing else in the answer. Never for a search (its answer is the whole list).
+export function sameList(old, r, first, key) {
+  if (!old || !r || old.src !== key || old.error || old.loading) return false;
+  if (old.ver === null || old.ver !== r.version || old.total !== r.total || (old.pinned || 0) !== (r.pinned || 0)) return false;
+  if (JSON.stringify(old.cuts || null) !== JSON.stringify(Array.isArray(r.cuts) ? r.cuts : null)) return false;
+  const items = r.items || [];
+  for (let k = 0; k < items.length; k++) {
+    const had = old.items.get(first + k);
+    if (!had || JSON.stringify(had) !== JSON.stringify(items[k])) return false;
+  }
+  return true;
 }
 
 // The text of an empty list. A folder lord-maild has not read yet is not an empty folder: `accounts` is its `folders`

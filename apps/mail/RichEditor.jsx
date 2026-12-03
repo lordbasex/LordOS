@@ -38,6 +38,11 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   const token = useRef({}).current;
   const st = useRef({ undo: [], redo: [], last: 0, w: 300, h: 200, pending: null, auto: null });
   const [sel, setSel] = useState({ a: 0, b: 0 });
+  // The format painter's state as the toolbar must know it: counted at every change of it (armed, applied, given up), so
+  // the editor always draws again and says its state (onSel) when the painter stops waiting, whatever else did or did
+  // not change in that turn (QA ws219, UI-1: the button stayed pressed after the format was applied).
+  const [paintRev, setPaintRev] = useState(0);
+  const setPainter = (style) => { st.current.painter = style ? { ...style } : null; setPaintRev((n) => n + 1); };
   const [scroll, setScroll] = useState(0);
   const [focus, setFocusState] = useState(false);
   const [blink, setBlink] = useState(true);
@@ -440,7 +445,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
         return insertTyped('    ');
       }
       case 'Escape':
-        if (st.current.painter) { st.current.painter = null; return setSel({ ...sel }); }      // the format painter gives up first
+        if (st.current.painter) return setPainter(null);                                        // the format painter gives up first
         if (hi > lo) return setSel({ a: sel.b, b: sel.b });
         return onEscape?.();
       default: break;
@@ -481,7 +486,7 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
   st.current.paintUp = () => {
     const style = st.current.painter;
     if (!style || hi <= lo) return;
-    st.current.painter = null;
+    setPainter(null);
     commit(docFormat(doc, lo, hi, paintPatch(style)), sel.a, sel.b);
   };
   if (apiRef) apiRef.current = {
@@ -515,17 +520,17 @@ export function RichEditor({ doc, onChange, colors, apiRef, autoFocus, padding =
     // waits, state().painter is true and Escape gives up.
     copyFormat: () => { const src = lo === hi ? { ...typingStyle(doc, lo), ...(st.current.pending || {}) } : styleOf(doc, lo); return Object.fromEntries(PAINT_KEYS.filter((k) => src[k] !== undefined).map((k) => [k, src[k]])); },
     applyFormat: (style) => {
-      if (!style) { st.current.painter = null; setSel({ ...sel }); return; }
-      if (hi > lo) { st.current.painter = null; commit(docFormat(doc, lo, hi, paintPatch(style)), sel.a, sel.b); return; }
-      st.current.painter = { ...style };
-      setSel({ ...sel });
+      if (!style) { setPainter(null); return; }
+      if (hi > lo) { setPainter(null); commit(docFormat(doc, lo, hi, paintPatch(style)), sel.a, sel.b); return; }
+      setPainter(style);
     },
-    armFormat: (style) => { st.current.painter = style ? { ...style } : null; setSel({ ...sel }); },
+    armFormat: (style) => setPainter(style),
     // the description of the selected picture (one picture selected: fmt.img)
     imageAlt: (alt) => { if (hi !== lo + 1 || text[lo] !== OBJ || !styleOf(doc, lo).img) return false; commit(docFormat(doc, lo, hi, { alt: String(alt || '').trim() || null }), sel.a, sel.b); return true; },
   };
-  // also when the format painter starts or stops waiting, so the toolbar's state (state().painter) follows it
-  useEffect(() => { onSel?.(lo, hi); }, [lo, hi, doc, !!st.current.painter]);
+  // also at every change of the format painter (armed, applied, given up: paintRev), so the toolbar's state
+  // (state().painter) follows it
+  useEffect(() => { onSel?.(lo, hi); }, [lo, hi, doc, paintRev]);
   useEffect(() => {
     if (!focus) return undefined;
     ime.attach(token, () => st.current.caret(), { inline: true });

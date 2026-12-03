@@ -187,6 +187,14 @@ function trackOauth(ev) {
   });
 }
 const bumpStatus = () => mailStatus.set((s) => ({ ...s, rev: s.rev + 1 }));
+// An account's status as lord-maild says it. The same status and error as before, with nothing to take off the "sign
+// in" marks, keeps the store as it is: nobody draws again for an account that said "idle" twice (QA ws219, L).
+function statusAfterEvent(s, ev) {
+  const had = s.accounts[ev.acct], authFailed = authAfterStatus(s.authFailed, ev.acct, ev.status);
+  const sameAuth = authFailed === s.authFailed || JSON.stringify(authFailed) === JSON.stringify(s.authFailed);
+  if (had && had.status === ev.status && (had.error || '') === (ev.error || '') && sameAuth) return s;
+  return { ...s, accounts: { ...s.accounts, [ev.acct]: { status: ev.status, error: ev.error } }, authFailed };
+}
 
 const service = (id) => `mail:${id}`;
 
@@ -397,7 +405,7 @@ export const OAUTH_PROVIDERS = {
 let started = false;
 
 async function refreshCounts() {
-  try { const c = await mailRequest('counts'); mailStatus.set((s) => ({ ...s, unread: c.unread || 0 })); } catch (e) { /* not running */ }
+  try { const c = await mailRequest('counts'); const unread = c.unread || 0; mailStatus.set((s) => (s.unread === unread ? s : { ...s, unread })); } catch (e) { /* not running */ }
 }
 
 function openMessage(acct, folder, uid) {
@@ -415,8 +423,7 @@ export function trackMailStatus() {
   onMailEvent(async (ev) => {
     trackOauth(ev);
     if (ev.ev === 'status') {
-      mailStatus.set((s) => ({ ...s, accounts: { ...s.accounts, [ev.acct]: { status: ev.status, error: ev.error } },
-        authFailed: authAfterStatus(s.authFailed, ev.acct, ev.status) }));
+      mailStatus.set((s) => statusAfterEvent(s, ev));
     } else if (ev.ev === 'cert') mailStatus.set((s) => ({ ...s, certs: [...s.certs.filter((c) => !(c.acct === ev.acct && c.host === ev.host)), ev] }));
     else if (ev.ev === 'auth-failed') mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));
     else if (ev.ev === 'need-auth' && ev.oauth) {
@@ -529,8 +536,7 @@ export function startMail() {
     } else if (ev.ev === 'auth-failed') {
       mailStatus.set((s) => ({ ...s, authFailed: { ...s.authFailed, [ev.acct]: true } }));
     } else if (ev.ev === 'status') {
-      mailStatus.set((s) => ({ ...s, accounts: { ...s.accounts, [ev.acct]: { status: ev.status, error: ev.error } },
-        authFailed: authAfterStatus(s.authFailed, ev.acct, ev.status) }));
+      mailStatus.set((s) => statusAfterEvent(s, ev));
     } else if (ev.ev === 'cert') {
       mailStatus.set((s) => ({ ...s, certs: [...s.certs.filter((c) => !(c.acct === ev.acct && c.host === ev.host)), ev] }));
     } else if (ev.ev === 'new') {

@@ -54,7 +54,7 @@ static int place_why, node_why, same, keys_why, focus_secure, region_inside, ref
 static int moves, buttons, keys, typed, shots, setvalues, last_black;
 static char last_event[512];
 static int shell_delivering, move_delivering;
-static int close_at_once, gone_after, gone_looks, ready_looks, ready_seq[8], open_launches, launch_after;   /* hands_delivering() seen inside a shell call and an agent move */
+static int close_at_once, gone_after, gone_looks, gone_asking_after, ready_looks, ready_seq[8], open_launches, launch_after;   /* hands_delivering() seen inside a shell call and an agent move */
 /* Handoff's look (the shell's "turn"): what the fake window is now */
 static int turn_gone, turn_person_only, turn_dialog, turn_prompt, turn_err, turn_looks, turn_front_seen;
 static char turn_title[64] = "pCloud - Sign in";
@@ -150,7 +150,10 @@ static char *shell(const char *op, const char *json) {
     else if (!strcmp(op, "read")) snprintf(b, sizeof b, "{\"text\":\"window \\\"Notes\\\" [ref_1]\"}");
     /* close_window and open_app (FIX-2, FIX-3): a window closing a moment later, a tree drawing over a few frames */
     else if (!strcmp(op, "close")) snprintf(b, sizeof b, "{\"closed\":%s}", close_at_once ? "true" : "false");
-    else if (!strcmp(op, "gone")) snprintf(b, sizeof b, "{\"gone\":%s}", ++gone_looks > gone_after ? "true" : "false");
+    else if (!strcmp(op, "gone")) {
+        int gone = ++gone_looks > gone_after;
+        snprintf(b, sizeof b, "{\"gone\":%s,\"asking\":%s}", gone ? "true" : "false", !gone && gone_asking_after && gone_looks > gone_asking_after ? "true" : "false");
+    }
     else if (!strcmp(op, "open") && open_running) snprintf(b, sizeof b, "{\"window\":\"linux#6\",\"app\":\"mail\"}");
     else if (!strcmp(op, "open") && open_launches) snprintf(b, sizeof b, "{\"window\":\"launch-1\",\"app\":\"desktop:lordos-toolkit-audit\"}");
     else if (!strcmp(op, "open")) snprintf(b, sizeof b, "{\"window\":\"notes\",\"app\":\"notes\"}");
@@ -1344,17 +1347,34 @@ static void waits(void) {
     CHECK(hands_call(":3.1", &k, &out, NULL, NULL, &why) == HANDS_E_BUSY, "close: no other input meanwhile");
     CHECK(run_until_done(3000) == 1 && done_rc == HANDS_OK && done_call == HANDS_C_CLOSE && !strcmp(done_out, "{\"closed\":true}"),
           "close: answered closed:true once it went (%s, %d looks)", done_out, gone_looks);
-    /* one that never goes: false at the limit, never longer */
-    gone_after = 1000000; gone_looks = 0; done_n = 0;
+    /* QA ws219, H-1: Mail's compose window saves its draft before it goes (up to 6 s). The answer said closed:false at
+     * 2.5 s for a window that then closed. It waits for the app's own close now: gone after 5 s is closed:true */
+    gone_after = 5000 / 60; gone_looks = 0; done_n = 0;
     double t0 = clock_ms;
+    CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: a window that saves first");
+    CHECK(run_until_done(10000) == 1 && !strcmp(done_out, "{\"closed\":true}") && clock_ms - t0 > 4500 && clock_ms - t0 < 6500,
+          "close: a window that goes after 5 s is closed:true (%s, %.0f ms)", done_out, clock_ms - t0);
+    /* one that never goes: never a bare false. At the limit it says the window was asked and had not gone yet */
+    gone_after = 1000000; gone_looks = 0; done_n = 0;
+    t0 = clock_ms;
     CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: a window that stays");
-    CHECK(run_until_done(10000) == 1 && !strcmp(done_out, "{\"closed\":false}") && clock_ms - t0 <= 2600,
-          "close: closed:false at the limit (%.0f ms)", clock_ms - t0);
-    /* the person's input while it waits: answered with what is there, never "user active" */
+    CHECK(run_until_done(20000) == 1 && !strcmp(done_out, "{\"closed\":false,\"closing\":true}") && clock_ms - t0 <= 8100 && clock_ms - t0 >= 7900,
+          "close: at the limit, not closed and still closing (%s, %.0f ms)", done_out, clock_ms - t0);
+    /* the app asks (a dialog or a sheet of that window, a dialog window of its own): said as soon as it is seen */
+    gone_after = 1000000; gone_asking_after = 2; gone_looks = 0; done_n = 0;
+    t0 = clock_ms;
+    CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: a window whose app asks");
+    CHECK(run_until_done(20000) == 1 && !strcmp(done_out, "{\"closed\":false,\"dialog\":true}") && clock_ms - t0 < 400 && gone_looks == 3,
+          "close: the app is asking: said at once (%s, %.0f ms, %d looks)", done_out, clock_ms - t0, gone_looks);
+    /* asking, then the person answers and it goes before the next look: closed */
+    gone_after = 1; gone_asking_after = 0; gone_looks = 0; done_n = 0;
+    CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING && run_until_done(3000) == 1 && !strcmp(done_out, "{\"closed\":true}"), "close: gone at the second look (%s)", done_out);
+    gone_asking_after = 0;
+    /* the person's input while it waits: answered with what is there, never "user active", and never a bare false */
     gone_after = 1000000; gone_looks = 0; done_n = 0;
     CHECK(hands_call(":3.1", &c, &out, NULL, NULL, &why) == HANDS_E_PENDING, "close: waiting again");
     hands_person_input();
-    CHECK(done_n == 1 && done_rc == HANDS_OK && !strcmp(done_out, "{\"closed\":false}") && !hands_acting(), "close: the person's input answers at once (%s)", done_out);
+    CHECK(done_n == 1 && done_rc == HANDS_OK && !strcmp(done_out, "{\"closed\":false,\"closing\":true}") && !hands_acting(), "close: the person's input answers at once (%s)", done_out);
     clock_ms += 4000;
     /* open_app: its tree grows, then holds: ready once the same count comes twice */
     HandsReq o = { .call = HANDS_C_OPENAPP };
@@ -3258,12 +3278,109 @@ static void events(void) {
     CHECK(j && strstr(j, "\"events\":[]") && strstr(j, "\"missed\":0"), "a number from the future is the present: nothing, none missed");
     free(j);
     /* the ring wraps: the oldest are dropped and counted as missed */
-    for (int i = 0; i < HANDSEV_RING + 10; i++) handsev_emit("mail", "tick", NULL);
+    char det[32];
+    for (int i = 0; i < HANDSEV_RING + 10; i++) { snprintf(det, sizeof det, "n=%d", i); handsev_emit(i % 2 ? "mail" : "notes", "tick", det); }
     j = handsev_since(base, 0);
     char want[64];
     snprintf(want, sizeof want, "\"missed\":%d", 12);
     CHECK(j && count_of(j, "\"seq\":") == HANDSEV_RING && strstr(j, want), "after a wrap: the ring's worth, and the dropped ones counted");
     free(j);
+    /* QA ws219 (EV-1): a reader whose place left the ring is given the present, the newest ones, and the true count of
+     * what it was not given; it used to get the oldest that survived and stayed minutes behind */
+    j = handsev_since(base, 5);
+    snprintf(want, sizeof want, "\"missed\":%d", 12 + HANDSEV_RING - 5);
+    char newest[64], lastis[64];
+    snprintf(newest, sizeof newest, "\"detail\":\"n=%d\"", HANDSEV_RING + 9);
+    snprintf(lastis, sizeof lastis, "\"last\":%llu,", handsev_last());
+    CHECK(j && count_of(j, "\"seq\":") == 5 && strstr(j, want) && strstr(j, newest) && strstr(j, lastis) && strstr(j, "\"more\":false") && !strstr(j, "\"detail\":\"n=10\""),
+          "a reader behind, max 5: the newest five, everything else counted as missed, at the present: %s", j ? j : "");
+    free(j);
+    j = handsev_since(handsev_last(), 5);
+    CHECK(j && strstr(j, "\"events\":[]") && strstr(j, "\"missed\":0"), "and its next call, from that last: nothing, none missed");
+    free(j);
+    j = handsev_since(0, 3);
+    CHECK(j && count_of(j, "\"seq\":") == 3 && strstr(j, newest) && strstr(j, "\"more\":false"), "a reader that never read (after 0): the newest, not the oldest");
+    free(j);
+    /* a reader that is up to date still reads on in order */
+    {
+        unsigned long long at = handsev_last();
+        for (int i = 0; i < 6; i++) { snprintf(det, sizeof det, "k=%d", i); handsev_emit("mail", "tock", det); }
+        j = handsev_since(at, 2);
+        CHECK(j && count_of(j, "\"seq\":") == 2 && strstr(j, "\"detail\":\"k=0\"") && strstr(j, "\"detail\":\"k=1\"") && strstr(j, "\"more\":true") && strstr(j, "\"missed\":0"),
+              "up to date, max 2: the next two in order, more to come, none missed");
+        free(j);
+    }
+    /* the same event again within HANDSEV_SAME_MS is that event once more: one place, a count, the newest number */
+    {
+        handsev_enable(0);
+        handsev_enable(1);
+        unsigned long long b0 = handsev_last();
+        CHECK(handsev_emit("notes", "note-saved", NULL) == 0 && handsev_emit("desktop", "window-focused", NULL) == 0, "two other events first");
+        for (int i = 0; i < 100; i++) { ev_ms += 300; CHECK(handsev_emit("mail", "list-loaded", "count=14864,view=unified") == 0, "a repeat is taken"); }
+        j = handsev_since(b0, 0);
+        snprintf(lastis, sizeof lastis, "\"seq\":%llu,", b0 + 102);
+        CHECK(j && count_of(j, "\"seq\":") == 3 && count_of(j, "list-loaded") == 1 && strstr(j, "\"n\":100") && strstr(j, lastis) && strstr(j, "note-saved") && strstr(j, "window-focused") &&
+              strstr(j, "\"missed\":0"), "a hundred identical events hold one place with n 100 and the last number; the others are still there, none missed: %s", j ? j : "");
+        free(j);
+        /* a reader that had read it hears of it again */
+        unsigned long long seen = handsev_last();
+        ev_ms += 300;
+        handsev_emit("mail", "list-loaded", "count=14864,view=unified");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"n\":101") && strstr(j, "\"missed\":0"), "said again after a reader read it: given again, one more, nothing missed");
+        free(j);
+        /* another detail, another kind, another window or a later time is another event */
+        handsev_emit("mail", "list-loaded", "count=14865,view=unified");
+        handsev_emit("mail", "list-loaded", "count=14864,view=unified");
+        j = handsev_since(seen + 1, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 2 && !strstr(j, "\"n\":"), "the count changed and came back: two events, not one more of the first");
+        free(j);
+        seen = handsev_last();
+        ev_ms += HANDSEV_SAME_MS + 1;
+        handsev_emit("mail", "list-loaded", "count=14864,view=unified");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && !strstr(j, "\"n\":"), "the same after the window: an event of its own");
+        free(j);
+        seen = handsev_last();
+        handsev_emit_win("desktop", "window-focused", NULL, "mail", "linux#1");
+        handsev_emit_win("desktop", "window-focused", NULL, "notes", "notes");
+        handsev_emit_win("desktop", "window-focused", NULL, "mail", "linux#1");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 3 && !strstr(j, "\"n\":"), "the focus going there and back is three events");
+        free(j);
+        handsev_emit_win("desktop", "window-focused", NULL, "mail", "linux#1");
+        j = handsev_since(seen, 0);
+        CHECK(j && count_of(j, "\"seq\":") == 3 && strstr(j, "\"n\":2"), "the same window focused twice in a row: one event, twice");
+        free(j);
+    }
+    /* one source can't own the ring: past its share its own oldest goes, the others' last events stay */
+    {
+        handsev_enable(0);
+        handsev_enable(1);
+        unsigned long long b0 = handsev_last();
+        for (int i = 0; i < 40; i++) { snprintf(det, sizeof det, "n=%d", i); handsev_emit_win("desktop", "window-opened", det, "notes", "notes"); }
+        for (int i = 0; i < 2000; i++) { snprintf(det, sizeof det, "count=%d", i); handsev_emit("mail", "list-loaded", det); }
+        j = handsev_since(b0, 0);
+        snprintf(want, sizeof want, "\"missed\":%d", 2040 - HANDSEV_RING);
+        CHECK(j && count_of(j, "window-opened") == 40 && count_of(j, "list-loaded") == HANDSEV_RING - 40 && strstr(j, "\"detail\":\"count=1999\"") && strstr(j, want),
+              "2000 events of one app: the other source's 40 are all still in the ring, and the missed count is exact");
+        free(j);
+        /* and a source alone past its share still keeps the ring's worth of its newest */
+        handsev_enable(0);
+        handsev_enable(1);
+        b0 = handsev_last();
+        for (int i = 0; i < 1000; i++) { snprintf(det, sizeof det, "count=%d", i); handsev_emit("mail", "list-loaded", det); }
+        j = handsev_since(b0, 0);
+        CHECK(j && count_of(j, "list-loaded") == HANDSEV_RING && strstr(j, "\"detail\":\"count=999\"") && strstr(j, "\"missed\":744"), "alone, a source has the whole ring");
+        free(j);
+        /* a reader much further behind than the losses kept: counted by the numbers, never more than were lost */
+        j = handsev_since(0, 1);
+        CHECK(j && count_of(j, "\"seq\":") == 1 && strstr(j, "\"detail\":\"count=999\""), "a reader from 0: the newest one");
+        free(j);
+    }
+    handsev_enable(0);
+    handsev_enable(1);
+    handsev_emit("mail", "tick", NULL);
     /* off empties it; numbers go on */
     unsigned long long before_off = handsev_last();
     handsev_enable(0);
@@ -3305,7 +3422,8 @@ static void events(void) {
         handsev_enable(1);
         unsigned long long b0 = handsev_last();
         int okn = 0;
-        for (int i = 0; i < HANDSEV_RING; i++) okn += handsev_emit_win(src, kind, det, id, id) == 0;
+        /* (each a little different: the same event again would be one place, counted) */
+        for (int i = 0; i < HANDSEV_RING; i++) { det[0] = (char)('a' + i % 26); det[1] = (char)('a' + i / 26); okn += handsev_emit_win(i % 2 ? src : "desktop", kind, det, id, id) == 0; }
         j = handsev_since(b0, 0);
         CHECK(okn == HANDSEV_RING && j && !json_parse(j, strlen(j), &d, NULL, 0) && count_of(j, "\"seq\":") == HANDSEV_RING && strstr(j, "\"more\":false"),
               "a full ring of the largest events is answered whole (%zu bytes)", j ? strlen(j) : (size_t)0);
@@ -3558,6 +3676,51 @@ static void audit_trail(void) {
     HandsReq op = { .call = HANDS_C_OPENPATH, .text = "/home/u/Private/plan.md", .text_len = 23 };
     call(":8.1", &op, &why);
     CHECK(strstr(rec_last, "\"call\":\"open-path\"") && strstr(rec_last, "\"input\":{\"kind\":\"path\",\"len\":23}") && !strstr(rec_last, "Private"), "a path the same: %s", rec_last);
+    /* QA ws219, AUD-1: a click by ref on a control of an isolated app (Mail's window is linux#N, its inside the app's
+     * own). The shell sees only the surface (role app, the whole surface's box, no name); the record names the control
+     * as the app's own engine did when it resolved the ref: role, accessible name, the control's own box. */
+    {
+        char keep_app[32], keep_role[24], keep_label[200];
+        memcpy(keep_app, tgt_app, sizeof keep_app); memcpy(keep_role, tgt_role, sizeof keep_role); memcpy(keep_label, tgt_label, sizeof keep_label);
+        snprintf(tgt_app, sizeof tgt_app, "mail"); snprintf(tgt_role, sizeof tgt_role, "app"); tgt_name[0] = 0; tgt_label[0] = 0;
+        app_ref = 1;
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"secure\":false,\"final\":false,\"role\":\"button\",\"name\":\"\u2261 All\",\"person\":false}";
+        HandsReq ac = { .call = HANDS_C_POINTER, .action = HANDS_P_LEFT };
+        snprintf(ac.ref, sizeof ac.ref, "ref_5");
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK, "a click by ref in an isolated app (%d)", why);
+        CHECK(strstr(rec_last, "\"app\":\"mail\"") && strstr(rec_last, "\"role\":\"button\",\"name\":\"\u2261 All\",\"ref\":\"ref_5\",\"box\":[340,260,90,28]") && !strstr(rec_last, "\"role\":\"app\"") &&
+              !strstr(rec_last, "[10,20,300,40]"), "its record names the control: role, name and the control's own box on the desktop: %s", rec_last);
+        /* set_value by ref the same */
+        HandsReq asv = { .call = HANDS_C_SETVALUE, .text = "true", .text_len = 4 };
+        snprintf(asv.ref, sizeof asv.ref, "ref_5");
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"secure\":false,\"final\":false,\"role\":\"switch\",\"name\":\"Threaded\",\"person\":false,\"ok\":true}";
+        CHECK(call(":8.1", &asv, &why) == HANDS_OK && strstr(rec_last, "\"call\":\"set-value\"") && strstr(rec_last, "\"role\":\"switch\",\"name\":\"Threaded\"") && strstr(rec_last, "\"box\":[340,260,90,28]"),
+              "set_value by ref in an isolated app: the switch by its name (%d): %s", why, rec_last);
+        /* what an app says is checked again: a role outside the alphabet or one that is the session's to name is not
+         * taken (the shell's word stays), a name is cleaned to one line and cut */
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"role\":\"window\",\"name\":\"line one\\nline two \u202e x\"}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"app\"") && strstr(rec_last, "\"name\":\"line one line two x\""), "a role that is not an app's to give is not taken; the name is cleaned: %s", rec_last);
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"role\":\"Bu tton\\\"\",\"name\":7}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"app\"") && !strstr(rec_last, "\"name\""), "junk is not a role or a name: %s", rec_last);
+        /* a control in a person-only surface (the app's own word; reached at `full` only): on record as person-only, danger,
+         * and without its name whatever the app sent; a secret field has no name either */
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"role\":\"switch\",\"name\":\"Focus mode\",\"person\":true}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"switch\"") && !strstr(rec_last, "Focus mode") && strstr(rec_last, "\"person-only\"") && strstr(rec_last, "\"risk\":\"danger\"") &&
+              !strstr(rec_last, "\"title\""), "a person-only control of an app: its role, never its name or the window's title: %s", rec_last);
+        app_answer = "{\"x\":40,\"y\":60,\"w\":90,\"h\":28,\"secure\":true,\"role\":\"textfield\",\"name\":\"Passphrase\"}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_E_REFUSED && why == HANDS_WHY_PASSWORD && !strstr(rec_last, "Passphrase"), "a secret field of an app: refused, and no name on record: %s", rec_last);
+        /* refused by the app's own engine (a handsDeny 'never' place): refused, nothing of the place */
+        app_answer = "{\"error\":\"hidden-from-agent\"}";
+        CHECK(call(":8.1", &ac, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && strstr(rec_last, "\"result\":\"refused\"") && strstr(rec_last, "\"refusal_kind\":\"person-only\"") &&
+              !strstr(rec_last, "\"name\"") && !strstr(rec_last, "\"title\""), "a click by ref the app refuses: on record as refused, with no name: %s", rec_last);
+        CHECK(call(":8.1", &asv, &why) == HANDS_E_REFUSED && why == HANDS_WHY_DENIED_NODE && strstr(rec_last, "\"call\":\"set-value\"") && strstr(rec_last, "\"result\":\"refused\""), "and set_value there: refused up front, on record: %s", rec_last);
+        /* the next action by a bare point is not named by the last ref's control */
+        app_answer = NULL;
+        app_ref = 0;
+        snprintf(tgt_role, sizeof tgt_role, "app");
+        CHECK(call(":8.1", &cl, &why) == HANDS_OK && strstr(rec_last, "\"role\":\"app\"") && strstr(rec_last, "\"box\":[10,20,300,40]") && !strstr(rec_last, "Threaded"), "a bare point after it: the shell's word again: %s", rec_last);
+        memcpy(tgt_app, keep_app, sizeof tgt_app); memcpy(tgt_role, keep_role, sizeof tgt_role); memcpy(tgt_label, keep_label, sizeof tgt_label);
+    }
     hands_audit_inputs(1);
     CHECK(call(":8.1", &ty, &why) == HANDS_OK && strstr(rec_last, "\"input\":{\"kind\":\"text\",\"len\":12,\"text\":\"s3cret-text\\n\"}"), "the switch on: what was typed, its line break as \\n: %s", rec_last);
     CHECK(call(":8.1", &ky, &why) == HANDS_OK && strstr(rec_last, "\"text\":\"ctrl+s\""), "and the keys: %s", rec_last);

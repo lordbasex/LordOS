@@ -205,6 +205,10 @@ const terminalWindow = (id) => {
 // a person-only app as the agent whose call is answered now sees it: at `full` only the ones no level opens
 const appClosed = (id) => (openLevel() ? appNever(id) : appDenied(id));
 const logApp = (id) => { const b = String(id || '').split('#')[0]; return /^[A-Za-z0-9._:@+-]{1,128}$/.test(b) ? b : ''; };
+// the app a record names a window by: an isolated LordOS app's own id (lord-server's word, handsmodel.js shownApp), as
+// windows_context names it; before, a record said "linux" for Mail's window while its kind said "package" (QA ws219,
+// AUD-1). Under an allowlist it stays the word the allowlist matched.
+const recApp = (id, allow) => (id ? logApp(shownApp(wm.get(id) || { id }, allow)) : '');
 
 // (the audit trail, docs/HANDS.md) a window for a record: its id, its kind in closed words and its title; no title of a
 // window whose inside an agent never sees (a person-only app, a protected window): the record says only which app
@@ -407,7 +411,7 @@ const OPS = {
       const { win } = placeOf(inst);
       const f = win || frontWindow();
       const d = describeTarget(inst);
-      out.app = f ? logApp(appOfId(f)) : '';
+      out.app = recApp(f, a.allow);
       out.role = d.role;
       out.name = d.name;
       // (the audit trail) the window it is in, and the control's own name and box
@@ -456,7 +460,7 @@ const OPS = {
     }
     // the field's box only (where the agent cursor rests and pulses while it types), never what is in it
     const fb = box && !box.deleted ? boxOf(box) : null;
-    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: f ? logApp(appOfId(f)) : '', ...recWindow(f), win: f ? String(f) : '',
+    return { secure, nodes, dialog, dialogNode, box: fb ? fb.slice(0, 4) : null, terminal, app: recApp(f, a.allow), ...recWindow(f), win: f ? String(f) : '',
       allowed: !(Array.isArray(a.allow) && a.allow.length) || (!!f && allowed(a.allow, appOfId(f))) };
   },
   // (the audit trail) the window a look, a close or a handoff names ("" the one in front), for its record: its id, app
@@ -464,7 +468,7 @@ const OPS = {
   winfo(a) {
     const id = String(a.window || frontWindow() || '');
     if (!id || !wm.get(id) || !allowed(a.allow, appOfId(id))) return { win: /^[A-Za-z0-9._:#@+-]{1,128}$/.test(id) ? id : '' };
-    return { app: logApp(appOfId(id)), ...recWindow(id) };
+    return { app: recApp(id, a.allow), ...recWindow(id) };
   },
   setvalue(a) {
     const n = refs.nodeOf(a.ref);
@@ -579,7 +583,20 @@ const OPS = {
   },
   // close_window and open_app wait for it to happen (hands.c PH_WAIT): the window is gone; how many nodes its tree has
   // now (0 before its frame and content are laid out). Only for the window the agent itself just closed or opened.
-  gone(a) { return { gone: !wm.get(String(a.window || '')) }; },
+  // asking: the window is still there and shows a dialog or a sheet of its own, or a dialog window that belongs to it
+  // (a Linux app's "Save changes?"): the app is asking, so close_window says so instead of waiting (QA ws219, H-1).
+  // Only that one is there, nothing of what it says.
+  gone(a) {
+    const id = String(a.window || '');
+    const w = wm.get(id);
+    if (!w) return { gone: true };
+    let asking = false;
+    try {
+      asking = dialogStack.get().some((d) => d.win === id) || wm.sheetNodes(id).length + windowSheetCount(id) > 0
+        || windows.get().some((x) => x.id !== id && x.args && x.args.parent === id);
+    } catch (e) { asking = false; }
+    return { gone: false, asking };
+  },
   // Handoff: one look at what the person's turn waits on. Only what the shell knows of the window (there, its title, a
   // person-only surface in it) and of the desktop (the dialog that owns the keyboard, a system prompt); no content, no
   // tree. front: no window named, the one in front then (its id goes back).

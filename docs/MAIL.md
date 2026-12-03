@@ -197,9 +197,13 @@ The Settings window says so instead of failing silently: every page saves the ac
 `apps/mail/saving.js` (`saveCfg`, `updateAccount`; the logic is `savemodel.js`, `mail_save_model_test.mjs`), and a save
 that is refused (`hands.refused`) or fails shows its reason in the window's status line, over the page and its sheet,
 until the next save that goes well. The save answers false, so a form keeps what was typed and a sheet stays open. The
-controls whose save an agent can never make are marked `handsDeny` (which account or profile notifies, the focus mode),
-and every switch carries its row's label as its accessible name (`FormRow` gives it to `Toggle`), so Hands' UI tree
-tells them apart.
+controls whose save an agent can never make are marked `handsDeny="never"` (which account or profile notifies, the
+focus mode's controls, and in Identities the fields, Add, Remove and "Use the network"): Hands itself refuses an
+agent's click or `set_value` on them at every level, with the kind `person-only`, and the audit trail records the
+refusal. (Until QA ws219 they were person-only surfaces: at level `full` the click went through, the app's save was
+refused and the agent was still told "done".) The marks are on the controls, not on their rows, so the labels stay
+readable, and every switch carries its row's label as its accessible name (`FormRow` gives it to `Toggle`), so Hands'
+UI tree tells them apart.
 
 ### Mail's view file
 

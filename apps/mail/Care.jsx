@@ -343,23 +343,23 @@ function FocusEditor({ fm, onChange }) {
   const set = (p) => onChange(cleanMailFocusMode({ ...v, ...p }));
   return (
     <>
-      <FormRow label={t('mail.focus.on')}><Toggle on={!!v.on} onChange={(on) => set({ on })} /></FormRow>
+      <FormRow label={t('mail.focus.on')}><Toggle handsDeny="never" on={!!v.on} onChange={(on) => set({ on })} /></FormRow>
       {v.on ? (
         <>
           <FormRow label={t('mail.focus.when')}>
-            <Segmented small value={sc ? 'schedule' : 'always'} onChange={(w) => set({ schedule: w === 'schedule' ? { days: [1, 2, 3, 4, 5], from: '09:00', to: '18:00' } : null })}
-              options={[['always', t('mail.focus.always')], ['schedule', t('mail.focus.schedule')]]} />
+            <Own><Segmented small value={sc ? 'schedule' : 'always'} onChange={(w) => set({ schedule: w === 'schedule' ? { days: [1, 2, 3, 4, 5], from: '09:00', to: '18:00' } : null })}
+              options={[['always', t('mail.focus.always')], ['schedule', t('mail.focus.schedule')]]} /></Own>
           </FormRow>
           {sc ? (
             <View style={{ gap: 6 }}>
-              <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
+              <Own style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
                 {DAYS.map((d) => <Checkbox key={d} label={weekdayName(d, true)} checked={sc.days.includes(d)} onChange={(on) => set({ schedule: { ...sc, days: on ? [...sc.days, d] : sc.days.filter((x) => x !== d) } })} />)}
-              </View>
+              </Own>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <Text style={{ fontSize: 12, color: th.text }}>{t('mail.focus.from')}</Text>
-                <View style={{ width: 70 }}><TextInput value={sc.from} onChange={(from) => /^\d{2}:\d{2}$/.test(from) && set({ schedule: { ...sc, from } })} /></View>
+                <Own style={{ width: 70 }}><TextInput value={sc.from} onChange={(from) => /^\d{2}:\d{2}$/.test(from) && set({ schedule: { ...sc, from } })} /></Own>
                 <Text style={{ fontSize: 12, color: th.text }}>{t('mail.focus.to')}</Text>
-                <View style={{ width: 70 }}><TextInput value={sc.to} onChange={(to) => /^\d{2}:\d{2}$/.test(to) && set({ schedule: { ...sc, to } })} /></View>
+                <Own style={{ width: 70 }}><TextInput value={sc.to} onChange={(to) => /^\d{2}:\d{2}$/.test(to) && set({ schedule: { ...sc, to } })} /></Own>
               </View>
             </View>
           ) : null}
@@ -370,7 +370,10 @@ function FocusEditor({ fm, onChange }) {
 }
 
 // handsDeny: the focus mode is a field of the accounts file only the person changes (lord-server refuses an AI agent's
-// input, brokermail.c), so the whole group is marked for Hands; a refused or failed save is said by the window (saving.js)
+// input, brokermail.c, at every Hands level). Each control that saves it is 'never' (Own): Hands refuses an agent's
+// click or set_value on it up front, with the labels around it still readable (QA ws219, AUD-2). The group itself stays
+// a person-only surface as before. A refused or failed save is said by the window (saving.js).
+const Own = ({ children, style }) => <View handsDeny="never" style={style}>{children}</View>;
 export function FocusMode() {
   const cfg = useCfg();
   const profiles = mailProfiles(cfg);

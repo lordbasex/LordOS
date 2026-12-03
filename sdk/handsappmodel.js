@@ -89,7 +89,7 @@ function nodeOfRef(req, env) {
 function secureOf(n) {
   const up = reachUp(n, null, null);
   const st = own(n.props, 'accessibilityState');
-  return { never: up.reach !== '', secure: up.reach !== '' || !!(st && own(st, 'secure') === true), final: up.final };
+  return { never: up.reach !== '', secure: up.reach !== '' || !!(st && own(st, 'secure') === true), final: up.final, person: !!up.person };
 }
 
 function resolveAnswer(req, env) {
@@ -106,7 +106,20 @@ function resolveAnswer(req, env) {
   // a pointer at its centre reaches it (or what it holds, or what holds it): not a sheet or a menu over it
   const hit = env.hit ? env.hit(ord, (x0 + x1) / 2, (y0 + y1) / 2) : null;
   if (env.hit && (!hit || !(within(hit, n) || within(n, hit)))) return { error: 'obscured' };
-  return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0), secure: s.secure, final: s.final };
+  // what it is, for the audit trail's record of the action (lord-server keeps it, an agent is never given it): the role
+  // and the accessible name the tree gives this very node. No name of a secret field, nor of a control in a person-only
+  // surface (reached at `full` only): the record holds no name from those.
+  const what = describe(n, env, size);
+  return { x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0), secure: s.secure, final: s.final,
+    role: what.role, name: s.secure || s.person ? '' : what.name, person: s.person };
+}
+
+// the role and the name the tree's own walk gives a node (collectEntries: the same rules as a read), '' when none
+function describe(n, env, size) {
+  let got = null;
+  try { collectEntries([{ node: n, z: 0 }], { box: env.box, depth: 1, clip: [0, 0, size[0], size[1]] }, (x) => { if (x.node === n) got = x; return false; }); } catch (e) { got = null; }
+  const role = got && typeof got.role === 'string' && ROLES.has(got.role) && got.role !== 'window' && got.role !== 'app' && got.role !== 'protected' ? got.role : '';
+  return { role, name: role ? clean(typeof got.name === 'string' ? got.name : '', APP_LIMITS.name) : '' };
 }
 
 function setValueAnswer(req, env) {

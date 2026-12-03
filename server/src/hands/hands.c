@@ -972,6 +972,7 @@ typedef struct {
     int held;                           /* a drag's button is down */
     double until;                       /* PH_WAIT: the last moment it waits */
     int seen;                           /* PH_WAIT (open_app): the window's node count at the last look */
+    int asking;                         /* PH_WAIT (close_window): the window shows a dialog or a sheet of its own (the last look) */
     double rt0;                         /* the audit trail: when its call came, and the last event then */
     unsigned long long rev0;
 } Plan;
@@ -1003,6 +1004,9 @@ static struct {
     Plan P;
     int via_grant;                      /* the call now went through the lent window (its log line names the grant) */
     int ref_final;                      /* resolve: the ref is an isolated app's control its own engine marked final */
+    /* resolve: the ref is a control of an isolated app, as its own engine named it (the audit trail's record says the
+     * control, not the app's whole surface): role, accessible name, its own box on the desktop, in a person-only surface */
+    struct { int have, person; char role[24], name[HANDS_REC_NAME_MAX + 1]; double box[4]; } ra;
     int k_lent, k_dialog;               /* GATE_KEYS: the keys go into the lent window; a dialog of it has the keyboard */
     /* ---- risk and levels (hands.h) ---- */
     int ceil[3];                        /* the person's ceiling by kind (HANDS_K_*); 0 = HANDS_L_APPROVE */
@@ -1212,7 +1216,7 @@ static void ctx_set(const char *bus, int call, int action) {
     if (is_input(call)) { S.agent_level = S.level; if (k) S.agent_kind = k->kind; }
 }
 static void ctx_clear(void) { S.level = HANDS_L_NONE; S.cur_call = -1; S.approved = 0; S.a_win[0] = 0; }
-static void target_clear(void) { S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = S.t_win[0] = 0; memset(&S.rw, 0, sizeof S.rw); }
+static void target_clear(void) { S.tr = 0; S.t_app[0] = S.t_role[0] = S.t_name[0] = S.t_win[0] = 0; memset(&S.rw, 0, sizeof S.rw); memset(&S.ra, 0, sizeof S.ra); }
 /* HANDS_E_APPROVE: never sent: the level asks the person before this call goes on (hands_call starts the wait) */
 #define HANDS_E_APPROVE (-14)
 /* after the gates let an input through: its risk with what it lands on against the connection's level */
@@ -1930,7 +1934,15 @@ static int app_ask_doc(int node, const char *ask, JDoc *d, double *ox, double *o
     memset(d, 0, sizeof *d);
     return rc;
 }
+/* a role as an app's engine says it for the record: a lowercase word; a window or a surface is never an app's to name */
+static int app_role_ok(const char *s) {
+    size_t n = s ? strlen(s) : 0;
+    if (!n || n > 23) return 0;
+    for (size_t i = 0; i < n; i++) if (s[i] < 'a' || s[i] > 'z') return 0;
+    return strcmp(s, "window") && strcmp(s, "app");
+}
 static int app_resolve(int node, double ref, double box[4], int *secure, int *final, int *why) {
+    memset(&S.ra, 0, sizeof S.ra);
     if (!(ref >= 1 && ref <= 999999999) || ref != (double)(long)ref) { *why = HANDS_WHY_STALE; return HANDS_E_REFUSED; }
     char q[64];
     snprintf(q, sizeof q, "\"op\":\"resolve\",\"ref\":%ld", (long)ref);
@@ -1941,11 +1953,24 @@ static int app_resolve(int node, double ref, double box[4], int *secure, int *fi
     double x = json_num(d.root, "x", -1), y = json_num(d.root, "y", -1), w = json_num(d.root, "w", 0), h = json_num(d.root, "h", 0);
     *secure = json_bool(d.root, "secure", 0);
     *final = json_bool(d.root, "final", 0);
+    /* what the control is, for the audit trail's record (never given back to the agent): the role and the accessible
+     * name the app's own tree gives it. Checked again here: a closed alphabet for the role, a clean line for the name;
+     * no name of a secret field or of a control in a person-only surface (the record would drop it anyway). */
+    int person = json_bool(d.root, "person", 0);
+    char role[24] = "", name[HANDS_REC_NAME_MAX + 1] = "";
+    const char *ro = json_str(d.root, "role"), *nm = json_str(d.root, "name");
+    if (app_role_ok(ro)) snprintf(role, sizeof role, "%s", ro);
+    if (nm && nm[0] && !*secure && !person && clean_text(nm, name, sizeof name, HANDS_REC_NAME_MAX)) name[0] = 0;
     json_free(&d);
     /* a box inside a window: nothing an app says puts the agent's pointer far from its own surface (the gate then checks
      * that the point hits that very surface: same_target) */
     if (!(x >= 0 && y >= 0 && w >= 1 && h >= 1 && x <= 32767 && y <= 32767 && w <= 32767 && h <= 32767)) { *why = HANDS_WHY_STALE; return HANDS_E_REFUSED; }
     box[0] = ox + x; box[1] = oy + y; box[2] = w; box[3] = h;
+    S.ra.have = 1;
+    S.ra.person = person;
+    memcpy(S.ra.role, role, sizeof S.ra.role);
+    memcpy(S.ra.name, name, sizeof S.ra.name);
+    memcpy(S.ra.box, box, sizeof S.ra.box);
     return HANDS_OK;
 }
 /* read and find: the surfaces of the window that may be an isolated app's (the shell's "apps"), each app's own tree
@@ -2002,6 +2027,7 @@ static int resolve(const char *ref, int *node, double *x, double *y, double box[
     jb_s(&a, "}");
     JDoc d;
     S.ref_final = 0;
+    memset(&S.ra, 0, sizeof S.ra);
     int r = ask("resolve", &a, &d, why);
     if (r) return r;
     const JVal *app = json_get(d.root, "app");
@@ -2096,6 +2122,18 @@ static int allowlist_node(int node, int *why) {
     if (S.nallow && !ok) { *why = HANDS_WHY_ALLOWLIST; return HANDS_E_REFUSED; }
     return HANDS_OK;
 }
+/* The ref was a control of an isolated app: the shell saw only the app's surface there (role `app`, the whole surface's
+ * box, no name). The record names the control as the app's own engine did when it resolved the ref, exactly as for a
+ * native window (QA ws219, AUD-1). The window (its id, kind, title and app) stays the shell's word. */
+static void ref_app_target(void) {
+    if (!S.ra.have) return;
+    if (S.ra.role[0]) memcpy(S.t_role, S.ra.role, sizeof S.t_role);
+    snprintf(S.rw.name, sizeof S.rw.name, "%s", S.ra.name);
+    S.t_name[0] = 0;
+    if (S.ra.name[0] && hands_log_role_named(S.t_role)) clean_text(S.ra.name, S.t_name, sizeof S.t_name, HANDS_LOG_NAME_MAX);
+    memcpy(S.rw.box, S.ra.box, sizeof S.rw.box);
+    S.rw.has_box = S.ra.box[2] > 0 && S.ra.box[3] > 0;
+}
 
 /* ---- the gate: every action passes here (pointer, drag, scroll, set-value, keys, typing) ----
  * GATE_POINT: a place on the screen and, when a ref named it, that ref's own node: inside the desktop; not the system
@@ -2113,6 +2151,7 @@ typedef struct {
     double bw, bh;              /* out: the ref's box (a glide's target size), 0 a bare point */
     int act;                    /* a click, a drag's start or set_value: never on a control marked final (handsFinal) */
     int ref_final;              /* the ref is an isolated app's control its own engine marked final */
+    int ref_app;                /* the ref is an isolated app's control (S.ra says what it is) */
 } Gate;
 
 /* HANDS_NF_* of a node through the host (0 without one) */
@@ -2256,7 +2295,10 @@ static int gate(int kind, Gate *g, int *why) {
         S.tr |= HANDS_TR_FINAL;             /* at `full` the final step is the agent's too: danger, and in the log */
     }
     if ((fl & HANDS_NF_PERSON) && hands_open_now() && !(fl & HANDS_NF_LENT)) S.tr |= HANDS_TR_PERSON;
+    /* an isolated app's control in a person-only surface (its own engine's word; reached only at `full`): the same */
+    if (g->ref_app && S.ra.person && hands_open_now()) S.tr |= HANDS_TR_PERSON;
     int rc = allowlist_node(g->node, why);
+    if (g->ref_app) ref_app_target();
     return rc ? rc : risk_gate(why);
 }
 
@@ -2268,6 +2310,7 @@ static int gate_ref(const char *ref, int pointer, int act, Gate *g, int *why) {
     double box[4] = { 0 };
     int rc = resolve(ref, &g->ref_node, &g->x, &g->y, box, &g->secure, why);
     g->ref_final = S.ref_final;
+    g->ref_app = !rc && S.ra.have;
     g->bw = box[2];
     g->bh = box[3];
     return rc ? rc : gate(GATE_POINT, g, why);
@@ -2761,10 +2804,17 @@ static void plan_act(double t) {
  * A Linux app's window closes when the app lets go of it, a moment after it was asked (close answered closed:false
  * though it went); a new window draws its first tree a few frames after wm.open (a find right after open_app found
  * nothing). Both wait, over the next frames and never blocking the desktop, for at most HANDS_CLOSE_WAIT_MS or
- * HANDS_OPEN_WAIT_MS: close until the window is gone ({"closed":true}, false at the limit), open until the window's
- * tree has nodes and the same count twice in a row ("ready":true, false at the limit). The person's input answers at
- * once with what is there; Stop ends it as any action. Polled through the shell's "gone" and "ready". */
-#define HANDS_CLOSE_WAIT_MS 2500
+ * HANDS_OPEN_WAIT_MS: close until the window is gone ({"closed":true}), open until the window's tree has nodes and the
+ * same count twice in a row ("ready":true, false at the limit). The person's input answers at once with what is there;
+ * Stop ends it as any action. Polled through the shell's "gone" and "ready".
+ * A window that is still there is never just "closed":false (QA ws219, H-1: Mail's compose window saves its draft
+ * before it goes, up to 6 s, and the answer said false for a window that then closed). The answer says which it is:
+ *   {"closed":false,"dialog":true}   the window shows a dialog or a sheet of its own (the app is asking, e.g. about
+ *                                    unsaved changes): answered as soon as it is seen, not at the limit;
+ *   {"closed":false,"closing":true}  asked to close and not gone yet when the answer was given (the limit, or the
+ *                                    person's input): it may still close; windows_context or events will say.
+ * The limit is long enough for an app's own close flow (a draft saved first). */
+#define HANDS_CLOSE_WAIT_MS 8000
 #define HANDS_OPEN_WAIT_MS 3000
 #define HANDS_LAUNCH_WAIT_MS 10000     /* an app that brings its own window (a Linux app starting): longer */
 #define HANDS_WAIT_STEP_MS 60
@@ -2811,7 +2861,7 @@ static int wait_look(void) {
     JDoc d;
     int done = 0;
     if (!json_parse(r, strlen(r), &d, NULL, 0) && d.root && d.root->type == J_OBJ) {
-        if (S.P.r.call == HANDS_C_CLOSE) done = json_bool(d.root, "gone", 0);
+        if (S.P.r.call == HANDS_C_CLOSE) { done = json_bool(d.root, "gone", 0); S.P.asking = !done && json_bool(d.root, "asking", 0); }
         else {
             /* an app that brings its own window (open_app's "launch-N"): the shell names the window it brought */
             const char *w = json_str(d.root, "window");
@@ -2829,7 +2879,7 @@ static int wait_look(void) {
 static void wait_answer(int known) {
     int ok = known >= 0 ? known : wait_look();
     char out[512];
-    if (S.P.r.call == HANDS_C_CLOSE) snprintf(out, sizeof out, "{\"closed\":%s}", ok ? "true" : "false");
+    if (S.P.r.call == HANDS_C_CLOSE) snprintf(out, sizeof out, ok ? "{\"closed\":true}" : S.P.asking ? "{\"closed\":false,\"dialog\":true}" : "{\"closed\":false,\"closing\":true}");
     else {
         /* the window that opened (a launched app's real one, "linux#149", once it came; null when none came in time),
          * the app, and whether the window's tree was there */
@@ -3427,6 +3477,8 @@ static void plan_step(void) {
     case PH_WAIT:
         if (t < S.P.next) return;
         if (wait_look()) { wait_answer(1); return; }
+        /* close_window: the app asks (a dialog or a sheet of that window): said now, there is nothing to wait for */
+        if (S.P.r.call == HANDS_C_CLOSE && S.P.asking) { wait_answer(0); return; }
         if (t >= S.P.until) { wait_answer(0); return; }
         S.P.next = t + HANDS_WAIT_STEP_MS;
         return;

@@ -44,7 +44,7 @@ import { Palette, LaterList, AttachmentsSheet } from './Tools.jsx';
 // the language a reply to msg goes out in, when Alma should translate it (Settings → Alma, and the sender's language
 // isn't the person's); '' otherwise
 const almaReplyLang = (msg) => (mailAlma.get().replyInTheirs ? needsTranslation(msg.text || '', locale.get().lang) : '');
-import { focusApplies, openSync, emptyKey } from './listmodel.js';
+import { focusApplies, openSync, emptyKey, eventReload } from './listmodel.js';
 import { useMailPrefs, setMailPref, setMailDue, setMailSize } from './prefs.js';
 import { dueKey, dueOf, duePresets } from './prefsmodel.js';
 import CalendarApp from '../calendar/index.jsx';
@@ -136,18 +136,39 @@ export function MailMain() {
     if (side.narrow && side.shown) side.close();
     if (keepOpen.current) keepOpen.current = false; else setOpened(false);
   }, [srcKey]);
-  const loadFolders = () => mailRequest('folders').then((r) => setFolders(r.accounts || [])).catch(() => {});
+  // the folder list as lord-maild has it now; the same answer as before keeps the same state (nothing is drawn again)
+  const loadFolders = () => mailRequest('folders').then((r) => {
+    const next = r.accounts || [];
+    setFolders((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+  }).catch(() => {});
+  // lord-maild's events: what changed is read again (listmodel.js eventReload), at most every 400 ms. An account saying
+  // the status it already had asks for nothing; a new status only for the folder pane; the list is read again when a
+  // folder changed, and draws again only if what it shows did (sameList).
   useEffect(() => {
     loadFolders();
-    let timer = null;
+    let timer = null, list = false;
+    const seen = {};
     const off = onMailEvent((ev) => {
-      if (ev.ev === 'changed' || ev.ev === 'folders' || ev.ev === 'status' || ev.ev === 'ready') {
-        if (!timer) timer = setTimeout(() => { timer = null; loadFolders(); setListRev((v) => v + 1); }, 400);
-      }
+      const what = eventReload(ev, seen);
+      if (!what) return;
+      if (what === 'list') list = true;
+      if (!timer) timer = setTimeout(() => {
+        timer = null;
+        loadFolders();
+        if (!list) return;
+        list = false;
+        // the list reads itself again (List.jsx api.reload): no state of this window changes for it
+        const reload = listApi.current && listApi.current.reload;
+        if (typeof reload === 'function') reload(); else setListRev((v) => v + 1);
+      }, 400);
     });
     return () => { off(); if (timer) clearTimeout(timer); };
   }, []);
-  useEffect(() => mailStatus.subscribe(() => setCfg(mailConfig.get())), []);
+  // the accounts file, read again when the store says something changed; the same file keeps the same state
+  useEffect(() => mailStatus.subscribe(() => {
+    const next = mailConfig.get();
+    setCfg((old) => (JSON.stringify(old) === JSON.stringify(next) ? old : next));
+  }), []);
 
   // opened from a notification or another app (Calendar and Contacts: Add Account → setup 'dav'; setup 'mail': Add Account;
   // Account Settings / Remove Account → accounts, on one of theirs)

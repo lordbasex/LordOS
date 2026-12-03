@@ -730,7 +730,9 @@ void store_list_json(JBuf *b, const JVal *args) {
     if (cnt > 500) cnt = 500;
     if (none || (!sc.special[0] && (!sc.acct || !sc.folder))) { jb_raw(b, "{\"total\":0,\"items\":[]}"); return; }
     if (build_view(&sc)) { jb_raw(b, "{\"total\":0,\"items\":[],\"error\":\"memory\"}"); return; }
-    jb_printf(b, "{\"total\":%d,\"messages\":%d,\"version\":%llu", view.ng, view.n, (unsigned long long)view.ver);
+    /* the version as a number JavaScript holds exactly (53 bits): past that, two versions one change apart read as the
+     * same number there, and the list kept rows of the version before */
+    jb_printf(b, "{\"total\":%d,\"messages\":%d,\"version\":%llu", view.ng, view.n, (unsigned long long)(view.ver & ((1ull << 53) - 1)));
     /* the date sections (docs/MAIL.md "Lists"): the pinned conversations first, then for each of the bounds the app sends
      * (ms, newest first: the start of today, of yesterday, …) how many of the others are as new or newer */
     int pinned = 0;

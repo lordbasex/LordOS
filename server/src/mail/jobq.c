@@ -33,6 +33,14 @@ const char *folder_sync_state(int syncing, int failed, int synced, uint32_t uidv
     return syncing ? "run" : failed ? "failed" : synced || uidvalidity ? "done" : "none";
 }
 
+int acct_status_same(const char *had, const char *had_error, int told, const char *status, const char *error) {
+    return told && had && had_error && status && error && !strcmp(had, status) && !strcmp(had_error, error);
+}
+
+int folder_view_changed(uint32_t ver0, int n0, int unread0, int synced0, uint32_t ver, int n, int unread, int synced) {
+    return ver != ver0 || n != n0 || unread != unread0 || synced != synced0;
+}
+
 int reconnect_wait(int fails) {
     if (fails <= 0) return 0;
     int s = 5;

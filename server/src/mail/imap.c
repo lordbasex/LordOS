@@ -639,6 +639,9 @@ static int sync_folder_run(Imap *im, Folder *f, int *gone_out) {
     pthread_mutex_lock(&G);
     uint32_t old_next = f->uidnext;
     int known = f->uidvalidity != 0;
+    /* what the lists and the folder pane show of this folder, before: a read that changed none of it tells nobody */
+    uint32_t ver0 = f->version;
+    int n0 = f->n, unread0 = f->unread, synced0 = f->synced;
     if (f->uidvalidity && si.uidvalidity && f->uidvalidity != si.uidvalidity) { store_clear(a, f); known = 0; }
     if (si.uidvalidity) f->uidvalidity = si.uidvalidity;
     int unchanged = f->synced && si.uidnext && f->uidnext == si.uidnext && si.hms && f->modseq == si.hms && (uint32_t)f->n == im->exists;
@@ -750,8 +753,12 @@ static int sync_folder_run(Imap *im, Folder *f, int *gone_out) {
     }
     f->dirty = 1;
     store_save(a, f);
+    /* A folder read again that holds what it held (a server without CONDSTORE answers every read in full) is not a
+     * change: saying "changed" for each one had Mail read its folders and its list again, and draw its whole window,
+     * for every folder of every account at each full sync (QA ws219, EV-1 and L). */
+    int changed = folder_view_changed(ver0, n0, unread0, synced0, f->version, f->n, f->unread, f->synced);
     pthread_mutex_unlock(&G);
-    folder_event(a, f, "changed");
+    if (changed) folder_event(a, f, "changed");
     if (fc.nnews) {
         JBuf b;
         jb_init(&b);

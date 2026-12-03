@@ -20,6 +20,11 @@
 #define HANDSEV_KIND    32
 #define HANDSEV_DETAIL  96
 #define HANDSEV_ID      129     /* an app's or a window's id (hands.h HANDS_ID_MAX + 1) */
+/* the same event (source, kind, detail and ids) coming again within this many ms of the last time is that event once
+ * more: it keeps one place in the ring, with a count ("n") and its newest number */
+#define HANDSEV_SAME_MS 10000
+/* the places one source may hold of a full ring: past them its own oldest event goes, never another source's */
+#define HANDSEV_SHARE   192
 
 /* on: start recording; off: stop and empty the ring (sequence numbers keep growing, never reused) */
 void handsev_enable(int on);
@@ -31,8 +36,11 @@ int  handsev_emit(const char *src, const char *kind, const char *detail);
  * ([A-Za-z0-9._:#@+-], 1..HANDSEV_ID-1 bytes: an id has no space, so it carries no sentence). -1 on any other byte */
 int  handsev_emit_win(const char *src, const char *kind, const char *detail, const char *app, const char *win);
 /* the events after sequence number `after`, oldest first, at most `max`: a malloc'd JSON text
- * {"events":[{"seq":N,"t":ms,"src":"…","kind":"…","detail":"…"}],"last":N,"missed":N} (the caller frees); missed counts
- * events the ring dropped before the reader got to them. NULL on no memory */
+ * {"events":[{"seq":N,"t":ms,"src":"…","kind":"…","detail":"…","n":N}],"last":N,"missed":N,"more":bool} (the caller
+ * frees). "n" (only when above 1): how many times in a row it happened; "t" and "seq" are of the last time.
+ * A reader whose place left the ring, or that never read (after 0), gets the NEWEST `max` events instead of the
+ * oldest that survived: missed counts every event after `after` it is not given (pushed out, emptied when Hands went
+ * off, or older than the ones answered), more is false and last is the present. NULL on no memory */
 char *handsev_since(unsigned long long after, int max);
 /* the same for one reader: keep (may be NULL: all) says 1 for an event that reader may be told (an allowlist of apps);
  * an event it may not is skipped and not counted as missed. Events about a window also carry "app" and "win". */

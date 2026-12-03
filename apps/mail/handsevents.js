@@ -6,7 +6,7 @@ import { handsEvent, setMailTap } from '@lordos/sdk';
 import { foldersState, requestEvents, mailEvents, viewEvent, listEvent, sheetId, settingsEvent, composeMode, whyOf } from './handseventsmodel.js';
 
 const st = { order: [], roles: {}, status: {} };
-const say = (e) => { if (e && e.kind) handsEvent('mail', e.kind, e.detail); };
+const say = (e) => (e && e.kind ? handsEvent('mail', e.kind, e.detail) : false);
 
 let started = false;
 export function startHandsEvents() {
@@ -27,6 +27,7 @@ export function startHandsEvents() {
 }
 
 export const sayView = (src) => say(viewEvent(st, src));
+// → true when Hands recorded it (the list tells the same view and count once: List.jsx, Grid.jsx)
 export const sayList = (src, total) => say(listEvent(src, total));
 export const sayListFailed = (code) => say({ kind: 'list-failed', detail: { why: whyOf(code) } });
 export const sayOpened = (m) => { for (const e of requestEvents(st, { op: 'open', ok: true, data: m || {} })) say(e); };

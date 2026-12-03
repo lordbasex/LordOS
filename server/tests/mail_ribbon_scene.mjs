@@ -73,6 +73,35 @@ await key('s', 's', ctrl);
 await flush();
 const dr = lastOp('draft');
 check('Bold from the ribbon: what is typed next is bold', !!dr && /<(b|strong)\b|font-weight/.test(dr.args?.html || dr.html || ''), JSON.stringify(dr?.args?.html || dr?.html || '').slice(0, 200));
+
+// ---- Copy formatting (the format painter): the button is pressed only while it waits (QA ws219, UI-1) ----
+// One press arms it, the next selection made with the mouse gets the format and the painter is done. The button stayed
+// highlighted after that until something else drew the ribbon again.
+{
+  const find = (pred) => { let hit = null; const walk = (n, d) => { if (!n || d > 400 || hit) return; if (pred(n)) { hit = n; return; } for (let c = n.first; c; c = c.next) walk(c, d + 1); }; for (const r of rt.hostRoots()) walk(r.node, 0); return hit; };
+  const painter = () => find((n) => n.props?.accessibilityRole === 'button' && n.props?.accessibilityLabel === M('ribbon.core.painter'));
+  const pressed = () => painter()?.props?.accessibilityState?.selected === true;
+  const area = () => find((n) => typeof n.props?.onMouseDown === 'function' && typeof n.props?.onWheel === 'function');
+  check('Copy formatting is there, not pressed', !!painter() && !pressed() && !!area());
+  await click(painter().id);
+  check('one press: it waits for a selection, and shows it', pressed());
+  // a double click in the text selects a word: the next selection made with the mouse
+  const a = area().id;
+  __lordEvent('down', a, 30, 20, 0); __lordEvent('up', a, 30, 20, 0);
+  __lordEvent('down', a, 30, 20, 0); __lordEvent('up', a, 30, 20, 0);
+  await flush(); await flush();
+  check('the format is applied to it and the button is no longer pressed', !pressed());
+  // a second press while it waits gives up, and so does Escape
+  await click(painter().id);
+  check('armed again', pressed());
+  await click(painter().id);
+  check('a second press gives up', !pressed());
+  await click(painter().id);
+  __lordEvent('down', a, 30, 20, 0); __lordEvent('up', a, 30, 20, 0);
+  await flush();
+  await key('Escape');
+  check('Escape gives up', !pressed());
+}
 const sent = dr?.args?.options || dr?.options;
 check('at their defaults the message\'s options say nothing, so the draft request carries none', !!dr && sent === undefined, JSON.stringify(sent));
 await key('a', 'a', ctrl);

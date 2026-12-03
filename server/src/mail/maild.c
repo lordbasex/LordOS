@@ -398,9 +398,15 @@ Account *acct_get(const char *id) {
 
 void acct_status(Account *a, const char *status, const char *err) {
     pthread_mutex_lock(&G);
+    /* the status it already had, said again with the same error (the worker says "idle" each time it goes back to
+     * rest, after every job): not an event, so nobody reads or draws anything again for it (QA ws219, EV-1 and L) */
+    int same = acct_status_same(a->status, a->told_error, a->status_told, status, err ? err : "");
     snprintf(a->status, sizeof a->status, "%s", status);
     if (err) snprintf(a->last_error, sizeof a->last_error, "%s", err);
+    snprintf(a->told_error, sizeof a->told_error, "%s", err ? err : "");
+    a->status_told = 1;
     pthread_mutex_unlock(&G);
+    if (same) return;
     JBuf b;
     jb_init(&b);
     jb_raw(&b, "{\"ev\":\"status\",\"acct\":"); jb_str(&b, a->id);

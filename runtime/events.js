@@ -33,7 +33,11 @@ globalThis.__lordReactOps = () => ops.total;
 globalThis.__lordStallWho = (what) => {
   const at = what === '__lordEvent' || what === '__lordGesture' ? instances.get(lastEventId) : ops.last;
   const win = (at && windowOf(at)) || (ops.last && windowOf(ops.last));
-  const out = `${win ? `window ${win}` : 'shell'}; react made ${ops.created}, changed ${ops.updated}`;
+  // In an isolated app's own process (lord-server --app mail) nothing is the desktop's: its tree has no window frame, so
+  // every run read "shell" in the app's log, and Mail's own redraws were taken for the desktop's (QA ws219, L). It says
+  // whose process it is: "app mail".
+  const own = typeof lord !== 'undefined' && typeof lord.appId === 'string' && /^[A-Za-z0-9._-]{1,64}$/.test(lord.appId) ? `app ${lord.appId}` : 'shell';
+  const out = `${win ? `window ${win}` : own}; react made ${ops.created}, changed ${ops.updated}`;
   return out;
 };
 // a timer tick is a run of its own: the counts start again (the prelude's __lordTick, wrapped once)
