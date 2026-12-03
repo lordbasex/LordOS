@@ -1183,6 +1183,10 @@ An update of the package through the Store and `apt` (`CHANGELOG.md`, "0.8.9.5-b
   author, Signed, Unsigned), how a person is warned, whether app makers get a developer mode to install their own
   unsigned build, the signed app repository, and the claims on the site and in the paper.
 
+- [ ] **Desktop extensions (under study, not scheduled).** [EXTENSIONS.md](EXTENSIONS.md) is a study of JS-only
+  desktop extensions (2026-12-03): nothing is built and no release is assigned; it is decided after a small prototype
+  and the community's proposals.
+
 - [x] **Clipboard Snippets, first step of [#205](https://github.com/lordbasex/LordOS/issues/205)** (approved by the
   maintainer on 2026-11-22; `SPOTLIGHT.md`, `CHANGELOG.md`): a Snippets tab in the full clipboard panel (❖⇧V) with
   named texts the person keeps, edits, renames, reorders and deletes, pasted like a history entry; "Save as snippet" on

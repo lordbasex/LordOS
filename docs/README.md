@@ -57,6 +57,7 @@ Website: [lordos.org](https://lordos.org) · Brand kit: [LORDOS-BRAND.md](LORDOS
 | [THEMES-GUIDE.md](THEMES-GUIDE.md) | How to build a LordOS appearance (theme): anatomy, tokens, frames, building, verified code, testing |
 | [THEMES-PLAN.md](THEMES-PLAN.md) | Plan: many appearances, community themes from a file, a theme store with review and signing |
 | [design/THEMES-CATALOG.md](design/THEMES-CATALOG.md) | Design: the one signed catalog of desktop styles (lordos.org/themes/catalog.json), its schema, signing, publishing, the `lordos-themes` package plan |
+| [EXTENSIONS.md](EXTENSIONS.md) | Study (2026-12-03, nothing built, not scheduled): JS-only desktop extensions, which extension points are realistic, the stage 1 design and its security analysis |
 | [WORKSPACES.md](WORKSPACES.md) | Workspaces (since 0.8.9): activities, tiling per display, effects styles, performance, what is deferred |
 | [LAYERS.md](LAYERS.md) | The desktop's stacking order: what is drawn and clicked above what |
 | [SPOTLIGHT.md](SPOTLIGHT.md) | Search and the advanced clipboard |
