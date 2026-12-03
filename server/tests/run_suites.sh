@@ -1293,6 +1293,7 @@ EOF
     # (0.8.9.6.2) Settings with its sidebar and home page replaced by stubs: each page stays Settings' own
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then
         run "settings-skin-scene (apps/settings regions, sdk/appskins.jsx)" node tests/menubar_test.mjs settings_skin_scene.mjs
+        run "appearance-bar-scene (apps/settings/Appearance.jsx: the picked style and Apply under the page)" node tests/menubar_test.mjs appearance_bar_scene.mjs
     else skip "settings-skin-scene" "node and the repository's node_modules (npm install)"; fi
     # (0.8.9.6.2) the Terminal with its tab bar, status bar and context menu stubbed: no skin action types into a session
     if have node && [ -d ../node_modules/esbuild ] && [ -d ../node_modules/react-reconciler ]; then

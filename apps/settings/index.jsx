@@ -24,7 +24,7 @@ import { PrivacySettings } from './Privacy.jsx';
 import { PrintersSettings } from './Printers.jsx';
 import { TrackpadSettings } from './Trackpad.jsx';
 import { DockSettings } from './Dock.jsx';
-import { Appearance } from './Appearance.jsx';   // (0.8.9.6.3) Appearance: the styles gallery, the catalog, each style's page
+import { Appearance, AppearanceBar } from './Appearance.jsx';   // (0.8.9.6.3) Appearance: the styles gallery, the catalog, each style's page
 import { WallpaperGallery } from './WallpaperGallery.jsx';
 import { subPage, placeOf, splitPlace } from './subpage.js';   // Wallpaper: the gallery (0.8.9.6.2)
 import { SwitcherSettings } from './Switcher.jsx';
@@ -669,6 +669,8 @@ export default function Settings() {
             </View>
           </View>
         </ScrollView>
+        {/* Appearance: the picked style and its Apply stay in view under the page, however far down it is scrolled */}
+        {section === 'appearance' ? <AppearanceBar /> : null}
       </View>)}
       {side.narrow && side.shown ? <SidebarOverlay width={220} onClose={side.close}>{sidebar}</SidebarOverlay> : null}
       {/* Cloud's sheets: inside this window, over its content, never in the shell's modal layer (docs/CLOUD.md 18.2) */}

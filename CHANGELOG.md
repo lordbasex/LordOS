@@ -10,6 +10,16 @@ of the matching [GitHub release](https://github.com/lordbasex/LordOS/releases), 
 
 ## [Unreleased]
 
+- **Appearance: Apply is always in view** (the maintainer's request of 2026-12-03). Apply was only in the large panel at
+  the top of Settings → Appearance: someone who picked a style at the bottom of the gallery on a small screen saw nothing
+  change and had to scroll up to find the button, and some took the pick for the change. Now a picked style gets a bar
+  under the page that does not scroll, with its picture, its name, the same buttons as the panel (Apply, In use,
+  Install, Update, Remove) and Style Settings; the picked card shows those buttons too; and a double click on a card
+  applies it. A click still only picks, so the preview can be looked at first, and a community style still asks for
+  trust. The new buttons are final for Hands like the old one, and an agent's double click only picks
+  (`apps/settings/Appearance.jsx` `AppearanceBar`, `apps/settings/index.jsx`; `tests/appearance_bar_scene.mjs`, 12
+  checks). No new texts.
+
 - **Mail: Save while a draft saves by itself is no longer lost.** Ctrl+S (or File → Save) pressed while Mail was saving
   the draft on its own returned that save: if it failed, or missed the last words, nothing saved them until the next
   pause. The person's save now follows it (`apps/mail/Compose.jsx` `saveDraft`). Found by `mail-draft-scene`, which
