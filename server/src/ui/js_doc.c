@@ -25,6 +25,11 @@
 #include "../doc/proto.h"
 #include "../doc/wire.h"
 #include "../fsops.h"
+#include "../secret/secfield.h"
+#include "../secret/seckeep.h"
+#include "../secret/secuse.h"
+#include "../hands/hands.h"
+#include "js_secsrc.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -130,6 +135,31 @@ static JSValue f_available(JSContext *c, JSValueConst t, int argc, JSValueConst 
     return JS_NewBool(c, doc_available() == 0);
 }
 
+/* ---- a protected PDF's password (docs/TEXT-INPUT-SECRET.md, stage 4) ----
+ * It is typed into a secret field and given to `open` as a source (js_secsrc.h): the field's handle, or a kept one
+ * ({ k }) so that the document opens again (after lord-doc was restarted, Reopen) without asking. A kept one is ONE
+ * document's: its target is the file's identity (device and inode), which lord-server reads itself from the file the
+ * session opened and from the path the password is kept for. JavaScript never names the target. */
+#define PDF_IDS 32
+static struct { int sid; char id[48]; } pdf_ids[PDF_IDS];
+static void file_id(int fd, char *out, size_t cap) {
+    struct stat st;
+    out[0] = 0;
+    if (fd >= 0 && !fstat(fd, &st)) snprintf(out, cap, "%llx:%llx", (unsigned long long)st.st_dev, (unsigned long long)st.st_ino);
+}
+static void pdf_id_set(int sid, const char *id) {
+    int k = -1;
+    for (int i = 0; i < PDF_IDS; i++) { if (pdf_ids[i].sid == sid) { k = i; break; } if (k < 0 && !pdf_ids[i].sid) k = i; }
+    if (k < 0) k = sid % PDF_IDS;                         /* full: the oldest habit loses its kept password's use, nothing else */
+    pdf_ids[k].sid = sid;
+    snprintf(pdf_ids[k].id, sizeof pdf_ids[k].id, "%s", id);
+}
+static const char *pdf_id(int sid) {
+    for (int i = 0; i < PDF_IDS; i++) if (sid > 0 && pdf_ids[i].sid == sid && pdf_ids[i].id[0]) return pdf_ids[i].id;
+    return NULL;
+}
+static void pdf_id_gone(int sid) { for (int i = 0; i < PDF_IDS; i++) if (pdf_ids[i].sid == sid) { pdf_ids[i].sid = 0; pdf_ids[i].id[0] = 0; } }
+
 static JSValue f_open_pdf(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     const char *p = arg_str(c, argc, argv, 0);
@@ -139,9 +169,30 @@ static JSValue f_open_pdf(JSContext *c, JSValueConst t, int argc, JSValueConst *
     if (bad) return throw_path(c);
     int fd = open_file(real);
     if (fd < 0) return js_throw_code(c, "fs.openFailed", "errno", lerr_errno(errno), NULL);
+    char id[48];
+    file_id(fd, id, sizeof id);
     DocInitFd init = { fd, "file" };
     int sid = doc_session("pdf", &init, 1);
+    if (sid > 0 && id[0]) pdf_id_set(sid, id);
     return sid > 0 ? JS_NewInt32(c, sid) : js_throw_code(c, "doc.noHelper", NULL);
+}
+
+/* lord.doc.keepPassword(path, handle) → token (> 0) or 0: the field's text kept for that document (tag "doc", target
+ * the file's identity), until lord.secret.keepDrop, the screen's lock or the session's end. The field is spent. */
+typedef struct { const char *target; int token; } DocKeep;
+static void doc_keep_use(const char *text, size_t bytes, void *ctx) { DocKeep *k = ctx; k->token = seckeep_put("doc", k->target, text, bytes, 1); }
+static JSValue f_keep_password(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
+    (void)t;
+    int h = arg_int(c, argc, argv, 1, 0);
+    if (hands_delivering() || hands_agent_owns_input()) { if (h > 0) secfield_close(h); return js_throw_code(c, "hands.refused", NULL); }
+    const char *p = arg_str(c, argc, argv, 0);
+    char real[PATH_MAX], id[48] = "";
+    if (p && !resolve_read(p, real)) { int fd = open_file(real); file_id(fd, id, sizeof id); if (fd >= 0) close(fd); }
+    if (p) JS_FreeCString(c, p);
+    DocKeep k = { id, -1 };
+    if (h > 0 && id[0]) secfield_take(h, doc_keep_use, &k);
+    if (h > 0) secfield_close(h);
+    return JS_NewInt32(c, k.token > 0 ? k.token : 0);
 }
 
 static JSValue f_open_blob(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
@@ -169,6 +220,18 @@ static JSValue f_request(JSContext *c, JSValueConst t, int argc, JSValueConst *a
     int prio = arg_int(c, argc, argv, 3, 0);
     int to = arg_int(c, argc, argv, 4, timeout);
     if (to < 0 || to > 600000) to = timeout;
+    /* open's password as a source (above): written into the request here, as its "password" */
+    if (code == DQ_PDF_OPEN && argc > 5 && !JS_IsUndefined(argv[5]) && !JS_IsNull(argv[5])) {
+        char pw[SECSRC_MAX], full[4096 + SECSRC_MAX * 6];
+        int pn = js_secsrc(c, argv[5], "doc", pdf_id(sid), NULL, pw, sizeof pw);
+        int n = pn > 0 && json ? secuse_json_member(full, sizeof full, json, len, "password", pw, (size_t)pn) : -1;
+        explicit_bzero(pw, sizeof pw);
+        if (json) JS_FreeCString(c, json);
+        if (pn < 0) { explicit_bzero(full, sizeof full); return js_secsrc_throw(c, pn); }
+        int id = n > 0 ? doc_request(sid, code, full, (size_t)n, NULL, 0, prio, to) : 0;
+        explicit_bzero(full, sizeof full);
+        return n > 0 ? JS_NewInt32(c, id) : js_throw_code(c, "sys.badArgument", NULL);
+    }
     int id = doc_request(sid, code, json, len, NULL, 0, prio, to);
     if (json) JS_FreeCString(c, json);
     return JS_NewInt32(c, id);
@@ -412,7 +475,7 @@ static JSValue f_cancel(JSContext *c, JSValueConst t, int argc, JSValueConst *ar
 static JSValue f_close(JSContext *c, JSValueConst t, int argc, JSValueConst *argv) {
     (void)t;
     int sid = arg_int(c, argc, argv, 0, 0);
-    if (sid > 0 && sid != util_sid) doc_close(sid);
+    if (sid > 0 && sid != util_sid) { doc_close(sid); pdf_id_gone(sid); }
     return JS_UNDEFINED;
 }
 
@@ -488,7 +551,8 @@ static const JSCFunctionListEntry doc_funcs[] = {
     JS_CFUNC_DEF("available", 0, f_available),
     JS_CFUNC_DEF("openPdf", 1, f_open_pdf),
     JS_CFUNC_DEF("openBlob", 1, f_open_blob),
-    JS_CFUNC_DEF("request", 5, f_request),
+    JS_CFUNC_DEF("request", 6, f_request),
+    JS_CFUNC_DEF("keepPassword", 2, f_keep_password),
     JS_CFUNC_DEF("savePdf", 2, f_save_pdf),
     JS_CFUNC_DEF("arcList", 1, f_arc_list),
     JS_CFUNC_DEF("arcExtract", 4, f_arc_extract),
